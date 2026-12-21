@@ -6,10 +6,6 @@
 // The load-bearing rules (the ones the harness pins):
 //   - a bubble that touches a free enemy TRAPS it; the trapped bubble floats
 //     up; touch it to pop: chain pay BASE_PAY[kind]×ladder and fruit/transform drops.
-//   - a pop HATCHES the enemy's baby at the pop spot (#9484, the arcade's
-//     signature loop): the baby is re-trappable, pays its own bounty plus a
-//     guaranteed fruit, and never hatches a second stage. Flame and lightning
-//     burn clean — no baby.
 //   - an un-popped trap releases the enemy ANGRY after ESCAPE ticks and the
 //     chain resets; max-size bubbles block walking; small ones pass through.
 //   - letter bubbles carry E,X,T,E,N,D in order; all six = EXTEND = 1UP.
@@ -92,13 +88,6 @@ export const CFG = {
     // flips, and it pauses for nothing: a trapped monsta is not hunting.
     monstaSpd: 1.2,
     monstaSwitch: 240,
-    // The hatch (#9484): a popped adult leaves its baby — the re-trap
-    // economy the arcade is built on (trap -> pop -> baby -> item). The
-    // baby patrols quicker than the adult's stroll (0.85 vs 0.55) but
-    // stays inside the fairness band: strictly under walkSpd (1.1, the
-    // player answers it) and blubbaSpd (1.3, the chase still does). It
-    // pays a fixed bounty and ALWAYS drops a fruit. Flame/lightning burn clean.
-    babySpd: 0.85, babyPay: 200, babyGrace: 90,
     // The escape promise (#7288): the warn leads Blubba by hurryTicks, and
     // hurryTicks >= worst door walk (265t, the cave 45/51/78 floor corners)
     // + 30t reaction slack — run at HURRY UP! and the door is always beaten,
@@ -114,17 +103,6 @@ export const CFG = {
     // clears in 720t once the hunt commits). The planner's priced commit
     // reads this; thinking is never priced, because thinking traps.
     stallTicks: 600,
-    // THE FINISHER CLOCK (#9484). A finisher-shaped roster — ≤ 3 free, no
-    // boss — is a different cave: the hatch economy (#9484 item 1) means
-    // every adult pop leaves a baby, the fire law (|dy| < 14) cannot reach
-    // an out-of-band walker from any row it patrols, and the priced commit
-    // (6a) is the only law that traps them — and the commit needs walking
-    // runway to land. Measured L2 seed 0: the last pop at lt=6283, Blubba
-    // on the budget at 6738 (sil 455), stallTicks armed the commit at 6883
-    // — 23 ticks before the collection (Dblubba@6906 ×10, the census's
-    // whole L2 line). The finisher clock bites at finisherTicks so the
-    // commit lands inside the budget instead of after it.
-    finisherTicks: 180,
 }
 
 // The shop catalog (#7378 bullet 1). Costs are tuned against the door grant
@@ -332,83 +310,16 @@ function popTrapped(gs, b, byFlame) {
     gs.kills++
     gs.progressT = gs.levelT // a pop is progress — the stall price resets (#7607)
     if (byFlame) {
-        // flame burns clean: no hatch — the fire is the power fantasy
         addScore(gs, CFG.flamePts, { kind: 'flameKill' })
         gs.events.push({ type: 'flameKill', x: e.x, y: e.y, pts: CFG.flamePts })
-        releaseDrop(gs, e.x, e.y, gs.chain, b.letter)
-    } else if (e.baby) {
-        // The baby's own pay (#9484): a fixed bounty that keeps the chain
-        // running, plus the generous dropper — a baby pop ALWAYS pays a
-        // fruit on top (a letter in the bubble still rides along).
-        gs.chain++
-        addScore(gs, CFG.babyPay, { kind: 'babyPop' })
-        gs.events.push({ type: 'babyPop', chain: gs.chain, pts: CFG.babyPay, x: e.x, y: e.y, kind: e.kind })
-        if (b.letter) gs.items.push({ id: gs._nextId++, kind: 'letter', ch: b.letter, x: e.x, y: e.y, vy: 0, life: CFG.letterLife, grounded: false })
-        gs.items.push({ id: gs._nextId++, kind: 'fruit', fruit: (gs.kills + gs.seed) % FRUITS.length, x: e.x, y: e.y, vy: 0, life: CFG.fruitLife, grounded: false })
     } else {
         gs.chain++
         // per-enemy pay: the harder the family, the more the pop is worth
         const pts = chainPay(gs.chain - 1, BASE_PAY[e.kind] ?? BASE_PAY.zenchan)
         addScore(gs, pts, { kind: 'pop', chain: gs.chain })
         gs.events.push({ type: 'pop', chain: gs.chain, pts, x: e.x, y: e.y, kind: e.kind })
-        releaseDrop(gs, e.x, e.y, gs.chain, b.letter)
-        // The hatch (#9484): the arcade's signature loop — trap, pop, baby,
-        // item. The baby is a NEW enemy (fresh id: the pop proof's "roster
-        // lost it" law still holds), and it never hatches a second stage.
-        hatchBaby(gs, e, b.x, b.y)
     }
-}
-
-// The hatch (#9484): popping a trapped adult leaves its baby at the pop
-// spot. The baby is a fresh enemy — smaller, quicker, and never a second
-// stage. Walkers fall from the pop point by the item's own gravity law
-// (landSurface) and patrol the span they land on; floaters keep the sweep
-// at a dampened reach. A baby trapped mid-fall keeps falling once the
-// bubble lets it go — the fall flag outlives the trap state.
-function hatchBaby(gs, e, x, y) {
-    if (e.kind === 'boss' || e.baby) return
-    const float = e.kind === 'pulppul'
-    const bx = clamp(x, half, W - half)
-    const by = clamp(y, FIELD_Y0 + 12, H - 12)
-    const baby = {
-        id: gs._nextId++, kind: e.kind,
-        x: bx, y: by,
-        dir: e.dir || 1, state: float ? 'float' : 'walk',
-        trapT: 0, angry: false, angryUntil: 0, snail: false, hp: 1,
-        // The landing span is priced at hatch (#9484): the fall is purely
-        // vertical, so the platform below is knowable — the planner never
-        // sees a spanless walker mid-air. Landing re-derives the same value.
-        span: float ? null : predictLanding(gs, bx, by + 8),
-        phase: (e.phase + 97) % 256, diveT: 0, hot: false, hotSince: 0,
-        // home drives the escape restore (home ? walk : float): a walker
-        // baby always has one, a floater never does
-        home: float ? null : { x: bx, y: by },
-        baby: true, falling: !float, vy: float ? 0 : -0.6,
-        // The hatch grace (#9484): a baby that pops out AT the popper's own
-        // position must not kill on the hatch tick — the same 90-tick
-        // non-lethal window the player's spawn carries (invuln: 90), flashed
-        // on screen so the window is visible, not hidden.
-        grace: CFG.babyGrace,
-    }
-    gs.enemies.push(baby)
-    gs.events.push({ type: 'hatch', id: baby.id, kind: e.kind, x: baby.x, y: baby.y })
-}
-
-// The landing span, priced from the hatch point (#9484): the fall is vertical
-// (x never changes), so the surface the baby lands on is the highest platform
-// top below its hatch feet — the same law landSurface enforces, predicted one
-// step ahead so a falling baby is never a spanless walker to the planner.
-function predictLanding(gs, x, feet0) {
-    let surf = null
-    for (const p of gs.lv.platforms) {
-        if (x >= p.c0 * CELL - 2 && x <= (p.c1 + 1) * CELL + 2) {
-            const top = platTop(p.row)
-            if (top >= feet0 - 2 && (surf === null || top < surf)) surf = top
-        }
-    }
-    if (surf === null) return { row: FLOOR_ROW, c0: 0, c1: COLS - 1 }
-    return gs.lv.platforms.find((p) => platTop(p.row) === surf &&
-        x >= p.c0 * CELL - 2 && x <= (p.c1 + 1) * CELL + 2) || { row: FLOOR_ROW, c0: 0, c1: COLS - 1 }
+    releaseDrop(gs, e.x, e.y, gs.chain, b.letter)
 }
 
 function releaseDrop(gs, x, y, chain, letter) {
@@ -571,9 +482,6 @@ function hitBoss(gs, e, n) {
 function updateEnemies(gs) {
     for (const e of gs.enemies) {
         if (e.state === 'trap') continue
-        // The hatch grace ticks down only while the baby is loose (#9484) —
-        // a trapped baby keeps its window until the bubble lets it go.
-        if (e.baby && e.grace > 0) e.grace--
         // The burst ends by law (#7335): one calm event at the deadline,
         // then the enemy moves and reads as the enemy it was before.
         // Hand-built enemies without a deadline keep the old permanent
@@ -583,26 +491,10 @@ function updateEnemies(gs) {
             gs.events.push({ type: 'calm', id: e.id, x: e.x, y: e.y })
         }
         const speedMul = e.angry ? CFG.angryMul : 1
-        if (e.baby && e.falling) {
-            // The hatch fall (#9484): gravity to the surface below — the
-            // item's own law — then the landing span takes the patrol.
-            e.vy = Math.min(2.4, e.vy + 0.18)
-            const prevFeet = e.y + 8
-            e.y += e.vy
-            const surf = e.vy >= 0 ? landSurface(gs, e.x, prevFeet, e.y + 8) : null
-            if (surf !== null || e.y >= H - 8) {
-                e.y = (surf !== null ? surf : H) - 8
-                e.vy = 0
-                e.falling = false
-                e.span = gs.lv.platforms.find((p) => surf !== null && platTop(p.row) === surf &&
-                    e.x >= p.c0 * CELL - 2 && e.x <= (p.c1 + 1) * CELL + 2) || { row: FLOOR_ROW, c0: 0, c1: COLS - 1 }
-            }
-        } else if (e.state === 'float') {
-            // the sweep rides the CAVE clock (#7395): same entry, same sweep;
-            // a baby pulppul sweeps the same shape at a dampened reach (#9484)
-            const damp = e.baby ? 0.6 : 1
-            e.x += Math.cos((gs.levelT + e.phase) / (e.angry ? 46 : 64)) * (e.angry ? 1.3 : 0.75) * damp
-            e.y += Math.sin((gs.levelT + e.phase) / (e.angry ? 30 : 52)) * (e.angry ? 0.85 : 0.55) * damp
+        if (e.state === 'float') {
+            // the sweep rides the CAVE clock (#7395): same entry, same sweep
+            e.x += Math.cos((gs.levelT + e.phase) / (e.angry ? 46 : 64)) * (e.angry ? 1.3 : 0.75)
+            e.y += Math.sin((gs.levelT + e.phase) / (e.angry ? 30 : 52)) * (e.angry ? 0.85 : 0.55)
             if (e.x < half) e.x = half
             if (e.x > W - half) e.x = W - half
             e.y = clamp(e.y, FIELD_Y0 + 12, H - 12)
@@ -630,7 +522,7 @@ function updateEnemies(gs) {
             // their row), so the hunt happens along its own floor. The
             // snail does not hunt: water slows it like everything else.
             let hunting = false
-            if (e.kind === 'monsta' && !e.snail && !e.baby) {
+            if (e.kind === 'monsta' && !e.snail) {
                 hunting = ((gs.levelT + e.phase) % (2 * CFG.monstaSwitch)) < CFG.monstaSwitch
                 if (hunting !== e.hot) {
                     e.hot = hunting
@@ -638,10 +530,10 @@ function updateEnemies(gs) {
                     gs.events.push({ type: 'monstaToggle', id: e.id, hot: hunting, x: e.x, y: e.y })
                 }
             }
-            let sp = e.baby ? CFG.babySpd : e.kind === 'tongling' ? 1.0 : hunting ? CFG.monstaSpd : 0.55
+            let sp = e.kind === 'tongling' ? 1.0 : hunting ? CFG.monstaSpd : 0.55
             if (e.snail) sp = 0.3
             sp *= speedMul
-            if (e.kind === 'tongling' && !e.snail && !e.baby) {
+            if (e.kind === 'tongling' && !e.snail) {
                 const p = nearestPlayer(gs, e)
                 if (p && Math.abs(p.y - e.y) < 10 && Math.sign(p.x - e.x) === e.dir) sp = Math.max(sp, 1.7 * speedMul)
             }
@@ -656,16 +548,10 @@ function updateEnemies(gs) {
             e.y = e.snail ? H - 8 : platTop(e.span.row) - 8
             // walkers drop into the water line when the floor is water
             if (gs.lv.water && e.span.row >= FLOOR_ROW) e.y = H - 8
-            // The baby hop (#9484): a small sim-owned bounce off the landing
-            // surface — the frame draws what the sim moved, never a fake.
-            if (e.baby && !e.snail) e.y -= Math.abs(Math.sin((gs.levelT + e.phase) / 8)) * 3
         }
         // deadly touch
         for (const p of gs.players) {
             if (p.deadT > 0 || p.invuln > 0) continue
-            // a hatching baby is not yet deadly (#9484) — the window is
-            // flashed on screen, and it matches the player's own spawn invuln
-            if (e.baby && e.grace > 0) continue
             const hitR = e.kind === 'boss' ? 16 : 8
             if (Math.abs(p.x - e.x) < hitR + 6 && Math.abs(p.y - e.y) < 13) {
                 killPlayer(gs, p, e.kind)
@@ -942,7 +828,7 @@ export function stateHash(gs) {
         gs.tick, gs.level, gs.lives, gs.score, gs.chain, gs.letterProg, gs.kills, gs.end || '-', gs.levelPhase, gs.coins, gs.pendingPower || '', gs.pendingShield ? 'SHLD' : '',
         ...gs.players.map((p) => `${p.id}${p.x.toFixed(2)},${p.y.toFixed(2)}${p.onGround ? 'G' : ''}${p.power || ''}${p.shield ? 'S' : ''}${p.deadT}`),
         ...gs.bubbles.map((b) => `${b.id}${b.kind}${b.x.toFixed(1)},${b.y.toFixed(1)}r${b.r.toFixed(1)}t${b.trapped || 0}${b.letter || ''}`),
-        ...gs.enemies.map((e) => `${e.id}${e.kind}${e.state}${e.x.toFixed(1)},${e.y.toFixed(1)}d${e.dir}${e.angry ? 'A' : ''}${e.snail ? 'S' : ''}${e.baby ? 'B' : ''}${e.falling ? 'F' : ''}${e.baby && e.grace > 0 ? 'g' : ''}h${e.hp}${e.trapT}`),
+        ...gs.enemies.map((e) => `${e.id}${e.kind}${e.state}${e.x.toFixed(1)},${e.y.toFixed(1)}d${e.dir}${e.angry ? 'A' : ''}${e.snail ? 'S' : ''}h${e.hp}${e.trapT}`),
         ...gs.items.map((it) => `${it.id}${it.kind}${it.x.toFixed(1)},${it.y.toFixed(1)}l${it.life}`),
         ...gs.blubbas.map((b) => `${b.id}${b.x.toFixed(1)},${b.y.toFixed(1)}`),
         gs.door.open ? 'DOOR' : '-',

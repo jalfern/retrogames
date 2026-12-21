@@ -311,7 +311,7 @@ function climbFlightThreat(gs, p, cx, margin = 18) {
         // row — pricing it only stalls (measured: the L3 blubba wall). Below-row
         // walkers are the falling band's (#7138), not the climb's.
         if (w.y >= p.y - 13) continue
-        let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+        let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
         if (w.snail) sp = 0.3
         sp *= w.angry ? CFG.angryMul : 1
         // The projection WALKS the patrol, not a ray (#7607 stage 8). Two
@@ -766,180 +766,6 @@ function firePricesHit(gs, idx, cand, targetId) {
     return false
 }
 
-// THE HARD POP ROLLOUT (#9484). Tactic 3's branch B, extracted verbatim so
-// seam 7 can price the dodge's yield on the SAME law tactic 3 then runs —
-// one copy, no drift. The bubble rises and sine-drifts while the pilot routes
-// across tiers, so hand-drawn intercepts lose to the box: every candidate
-// input rolls the REAL sim to the horizon, and the pop event is the price
-// (1000 + slack), the escape a -200, a death the candidate's end. quick stops
-// at the first surviving popper — all seam 7 needs is the promise that a pop
-// EXISTS and the pilot lives through its own #7395 tail.
-function hardPopPlan(gs, idx, quick = false) {
-    const p = gs.players[idx]
-    if (!p || p.deadT > 0 || gs.end) return null
-    const trapped = gs.bubbles.filter((b) => b.trapped)
-    if (!trapped.length) return null
-    const trappedOf = (b) => gs.enemies.find((e) => e.id === b.trapped)
-    const distTo = (bb) => Math.hypot(bb.x - p.x, bb.y - p.y)
-    const rush = gs.blubbas.length > 0 // Blubba is here: nearest pop, no cross-map saves
-    // Pop order is deadline-aware: slack = escape countdown minus travel time
-    // (the bubble closest to losing its passenger first, but never one it
-    // cannot reach); with Blubba on screen it is nearest-first rush.
-    const b = trapped.sort((x, y) => {
-        if (rush) return distTo(x) - distTo(y)
-        const sx = CFG.escapeTicks - (trappedOf(x)?.trapT ?? 0) - distTo(x) / 1.3
-        const sy = CFG.escapeTicks - (trappedOf(y)?.trapT ?? 0) - distTo(y) / 1.3
-        const rx = sx >= 0, ry = sy >= 0
-        if (rx !== ry) return rx ? -1 : 1 // reachable before it escapes, first
-        return rx ? sx - sy || distTo(x) - distTo(y) : distTo(x) - distTo(y)
-    })[0]
-    const deadline = CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0)
-    // THE RISE-INTO-ROW HORIZON (#9484). The pop is CONTACT (sim: |dx| <
-    // r+popR-4, |dy| < 13) — a trapped bubble rises (floatV) up through
-    // the pilot's band while the pilot routes into its column, so the
-    // meeting can land 100t+ after the trap. The flat 70 cap was blind
-    // to it: L1 seed 0 trapped z39 61px BELOW the pilot (lt=5290,
-    // (101,152) vs (177,91)); the bubble needed ~114t to reach the
-    // contact band, every candidate ran out the horizon before the
-    // meeting, and the bubble escaped angry at 5590 — the measured L1
-    // wall (8 deaths, cleared=1). The rise price lifts the horizon ONLY
-    // for a grounded pilot with the bubble clearly below (>40px — a
-    // rise-into-row geometry, not a same-band or jump case): an
-    // airborne pilot's rising band would flicker riseTicks every jump
-    // tick and diverge L0's census line (measured: escapes at 1472/
-    // 1886). Base = the old min(deadline+6, 70) law; the deadline still
-    // caps. Everything else stays byte-identical.
-    const rise = p.onGround && b.y - p.y > 40 ? Math.ceil((b.y - p.y - 13) / -CFG.floatV) : 0
-    const base = clamp(deadline + 6, 12, 70)
-    const horizon = clamp(Math.min(deadline + 6, Math.max(base, rise + 60)), 12, 220)
-    const bossPop = gs.enemies.find((e) => e.kind === 'boss')
-    const candidates = []
-    for (const cx2 of [-1, 0, 1]) {
-        for (const cy2 of [-1, 0, 1]) {
-            if (cy2 > 0 && p.onGround && p.y + 8 < H - 2) continue // never drop through our own platform
-            if (cy2 < 0 && !p.onGround) continue // no jump in mid-air
-            candidates.push({ left: cx2 < 0, right: cx2 > 0, up: cy2 < 0, down: cy2 > 0, fire: false })
-        }
-    }
-    const roll = (cand) => gs.players.map((_, i2) => (i2 === idx ? cand : null))
-    let bestIn = null, bestScore = -Infinity
-    let diedBest = null, diedKey = -Infinity
-    let popAlive = false
-    // THE EARLIEST SURVIVING POP (#9484 seam 7's gate). popK is the min k
-    // across candidates that pop AND survive their #7395 tail; seam 7 yields
-    // the dodge only when that pop sits past the dodge's own horizon. A pop
-    // inside the dodge's window needs no yield — its rollout already survives
-    // it, and the ungated yield fired on L0's opening dance too (pops
-    // 1138→1117, 2021→1837; census 8→9).
-    let popK = -1
-    for (const cand of candidates) {
-        // A jump the boss owns is a death the deadline-bound horizon can be
-        // too short to see: the 2122 death was a desperate pop jump toward
-        // an UNREACHABLE ceiling bubble (L20's top platform is row 8, the
-        // bubble parked at row 2) that met the bob at k=12 — one tick past
-        // the horizon (deadline 3 + 6). The boss tracks the column, so the
-        // apex contact is certain; the rollout would reject the jump if it
-        // ran long enough. Skip it here and let a safe candidate (wait,
-        // walk) win — an unreachable bubble escapes, the pilot does not die
-        // for it.
-        if (cand.up && bossPop && bossJumpThreat(gs, p, bossPop)) continue
-        const c = clone(gs)
-        let evFrom = c.events.length
-        let score = 0
-        let diedAt = -1
-        let done = false
-        let popped = -1
-        let escapedAt = -1
-        for (let k = 0; k < horizon && !done; k++) {
-            step(c, roll(cand))
-            if (popped < 0 && escapedAt < 0) {
-                for (let j = evFrom; j < c.events.length; j++) {
-                    const t = c.events[j].type
-                    if (t === 'pop') { score += 1000 + (horizon - k) * 2; popped = k; break }
-                    if (t === 'escape') { score -= 200; escapedAt = k; break } // the target is gone angry
-                }
-                evFrom = c.events.length
-            }
-            const cp = c.players[idx]
-            if (!cp || cp.deadT > 0 || c.end) { diedAt = k; break }
-            if (popped >= 0) {
-                // #7395: a pop is not the end of the story. The old rollout
-                // stopped AT the pop event — an AIR pop left the pilot
-                // mid-arc and the arc's rest was invisible: the L4
-                // tArr-2475 death RU-popped the bubble at k=3 and rose into
-                // the r6 zenchan's bounce at k=5, priced a clean win. A pop
-                // that kills you next tick is not a win. Air pops now roll
-                // the arc's remainder (36 ticks — rise + fall); a death in
-                // the tail prices the candidate as the death it is. Ground
-                // pops stop as before (the dodge owns the row pre-pop).
-                if (cp.onGround || k - popped >= 36) { done = true; break }
-                continue
-            }
-            if (escapedAt >= 0) {
-                // THE HORIZON'S +6 BECOMES REAL (#8667). The escape used to
-                // end the candidate AT the escape tick (`done = true`), so
-                // the horizon's own deadline+6 padding — exactly the ticks
-                // the pincer needs to land — was never priced: the freed
-                // passenger materializes on its span row, the walkers close
-                // on the landing zone, and the death arrives one tick past
-                // the blind ending. The -200 for the lost pop stands; the
-                // approach checkpoints are meaningless now (the target is
-                // gone — `c.bubbles.find` would score -100 for a bubble that
-                // no longer exists), and the death check above prices
-                // whatever the slack holds. The candidate simply runs out
-                // the horizon.
-                continue
-            }
-            if (done) break
-            if (k % 5 === 4) {
-                const tb = c.bubbles.find((x) => x.id === b.id)
-                if (!tb) { score -= 100; break } // popped/escaped without an event we can see
-                const d = Math.hypot(tb.x - cp.x, tb.y - cp.y)
-                score += 2700 / (d + 60) // close on it — hyperbolic, never flat at range
-                let td = Infinity
-                for (const e of c.enemies) if (e.state !== 'trap') td = Math.min(td, Math.hypot(e.x - cp.x, e.y - cp.y))
-                for (const bb of c.blubbas) td = Math.min(td, Math.hypot(bb.x - cp.x, bb.y - cp.y))
-                score += 0.05 * Math.min(td, 60) // but not into a face
-            }
-        }
-        if (diedAt >= 0) {
-            // every route dies inside the deadline: take the one that
-            // survives longest instead of standing in the killer's path
-            const key = diedAt * 100000
-            if (key > diedKey) { diedKey = key; diedBest = cand }
-            continue
-        }
-        if (popped >= 0) {
-            popAlive = true
-            if (popK < 0 || popped < popK) popK = popped
-            // QUICK'S BREAK IS THE GATE'S OWN (#9484): a surviving pop the
-            // dodge can price (k ≤ 30) ends the scan — no yield is needed,
-            // and scanning further would only risk reporting a later pop as
-            // the earliest. A k > 30 survivor keeps the scan running: another
-            // candidate might pop inside the dodge's window after all.
-            if (quick && popK <= 30) break
-        }
-        if (score > bestScore) { bestScore = score; bestIn = cand }
-    }
-    return { b, bestIn, diedBest, popAlive, popK }
-}
-
-// THE POP YIELD'S LATCH (#9484, seam 7's second half). The seam-7 gate
-// re-prices every tick and popK decays as the predicted pop tick nears —
-// but a committed jump's flight does not shrink with it. Measured L1 seed
-// 0: the gate fires lt=5303 (LU pops at k=40 alive), tactic 3 commits the
-// jump; at lt=5313 popK hits 30, the gate goes quiet, the dodge reclaims
-// mid-arc and flees RU off the pop column — the bubble pins to the ceiling
-// and escapes angry at 5590, the 8-death family, cleared=1. The latch holds
-// the yield for the flight: once a pop is priced past the dodge's horizon
-// the dodge stays yielded WHILE THE POP IS STILL ALIVE (popAlive — it
-// releases the tick no surviving pop remains, measured 5324), or the
-// latched bubble stops being trapped, or the cave/life changes. L0 never
-// arms it: no L0 pop is ever reported with popK > 30 (measured max 16),
-// so L0's census line cannot move. Keyed per gs (WeakMap) and per player —
-// bobcheck re-imports the planner per cell, so the state is per-run.
-const popLatches = new WeakMap()
-
 export function decide(gs, idx = 0) {
     const inp = INP()
     const p = gs.players[idx]
@@ -947,42 +773,6 @@ export function decide(gs, idx = 0) {
     const pr = clamp(rowFeet(p.y + 8), 1, FLOOR_ROW)
     const pc = clamp(Math.floor(p.x / CELL), 0, COLS - 1)
     const free = gs.enemies.filter((e) => e.state !== 'trap')
-
-    // THE STALL HUNT READS THE WALK ROSTER (#9484). The cave clock prices
-    // waiting (progressT, #7607), but the measured L1 wander showed the price
-    // firing against the wrong target: for 4400 ticks (t=8400-12862, probe5)
-    // the NEAREST enemy was the hovering pulppul every tick, so 6a's
-    // `e.state === 'walk'` gate never opened, the dodge kept juggling the
-    // floater, the pilot never fired (zero fires in the whole window), and
-    // Blubba collected at 12862 — a death loop the sim's own hatch economy
-    // made worse: nothing trapped, nothing popped, no baby, no bounty. When
-    // the clock bites — grounded, nothing trapped waiting to pop, no boss,
-    // cave silent for stallTicks or more — the commit target is the nearest
-    // WALKER (adult or baby: both are state 'walk' with a priced span,
-    // sim.js hatchBaby), because walkers are the only roster the fire
-    // geometry can trap and the only thing the door counts down to a clear.
-    // Floaters change rows (the dodge's own law); the stall hunt does not
-    // chase them. Computed once: tactic 2's stall yield and tactic 6's
-    // commit/steer both read it.
-    // THE FINISHER CLOCK (#9484): stallTicks prices a MID-CAVE stall — with
-    // a full roster the engage guards still trap naturally while the clock
-    // runs. A finisher roster (≤ 3 free, no boss) has no such slack: the
-    // hatch economy leaves a baby per adult pop, the out-of-band walkers
-    // (mid-row tongling, deep-row zenchan) are un-fireable from the pilot's
-    // wandering row, and Blubba's budget arrives on its own clock — the
-    // measured L2 wall armed the commit 23 ticks before the collection.
-    // One law, three readers: stallHunt below, 6a's commit gate, and 6c's
-    // ladder arm. Non-finisher rosters keep stallTicks byte-identical.
-    const finisher = free.length <= 3 && !gs.enemies.some((x) => x.kind === 'boss')
-    const silNow = gs.levelT - gs.progressT
-    const clockBites = silNow >= CFG.stallTicks || (finisher && silNow >= CFG.finisherTicks)
-    const stallHunt = p.onGround && !gs.bubbles.some((b) => b.trapped)
-        && !gs.enemies.some((x) => x.kind === 'boss')
-        && clockBites
-    const stallWalker = stallHunt
-        ? free.filter((x) => x.state === 'walk')
-            .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
-        : null
 
     // The dip danger for this tick (#7335), computed once: 1b's flight has no
     // boss-safe scan, 1c's reposition must not climb into a loaded dip, and
@@ -1056,13 +846,10 @@ export function decide(gs, idx = 0) {
     // prediction), hold the flight, fire on the tick the trap closes. The
     // branch yields to survival first: Blubba within 70 px, any other free
     // enemy within 46 px, or an owned bubble in flight all fall through to
-    // the old tactics (the dodge, the pop). The Blubba yield prices its own
-    // exception (#9484): an airborne fire-now whose trap lands before his
-    // contact is not a gamble under the chase — it IS the answer to it.
-    // Grounded with no valid plan also falls through — tactic 6's engage
-    // still walks the row under the floater, and the plan is re-derived
-    // every tick, so the jump commits the moment the walk + the sweep phase
-    // line up.
+    // the old tactics (the dodge, the pop). Grounded with no valid plan also
+    // falls through — tactic 6's engage still walks the row under the
+    // floater, and the plan is re-derived every tick, so the jump commits the
+    // moment the walk + the sweep phase line up.
     {
         const ownsBubble = gs.bubbles.some((b) => b.owner === p.id && b.kind !== 'flame')
         const blubbaNear = gs.blubbas.some((bb) => Math.hypot(bb.x - p.x, bb.y - p.y) < 70)
@@ -1072,7 +859,7 @@ export function decide(gs, idx = 0) {
         // #7315 measurement: 34 escapes feeding three ANGRY deaths on cave 9).
         // A trapped bubble within one hunt+pop cycle of escaping pops first.
         const popDebt = gs.enemies.some((e) => e.state === 'trap' && e.trapT > CFG.escapeTicks - 120)
-        if (!ownsBubble && !popDebt) {
+        if (!ownsBubble && !blubbaNear && !popDebt) {
             let hunt = null
             for (const e of free) {
                 if (e.state !== 'float') continue
@@ -1085,38 +872,6 @@ export function decide(gs, idx = 0) {
                 if (plan) { hunt = { e, plan }; break }
             }
             if (hunt) {
-                // THE BLUBBA YIELD PRICES ITS OWN EXCEPTION (#9484, the L2
-                // finisher wall). The 70 px yield guards the COMMIT — a
-                // grounded jump announced into Blubba's face is what kills
-                // (the measured wall: blubbaAt 6300, chain pauses held the
-                // arrival to 6845, the 6869 commit rode under it). But the
-                // trace at lt=6890 showed the yield also guarding the FIRE:
-                // the committed arc's window opened (f=0, trap+12) with
-                // Blubba at 64 px and the branch refused — the pilot fell
-                // through to a wander (RD) and was collected at 6967 with
-                // the roster one pop short (census: traps=11 pops=5, 16x
-                // Dblubba@6967). A fire-now whose trap closes before
-                // Blubba can make contact is not a gamble under the chase —
-                // it IS the answer to it: the trap pops, the door opens,
-                // and the run starts with Blubba behind, not in front. The
-                // margin is priced against the live chase: trapIn + 10 ticks
-                // of slack against the nearest Blubba's Euclidean distance
-                // over his live speed — the ramp only adds (the cap stays
-                // under fastSpd) and the fire drifts the pilot AWAY from a
-                // chasing Blubba, so d/spd is the pessimistic contact time.
-                // Airborne + fire-now only: a grounded commit (fireIn >= 8)
-                // never matches, so the no-jump-into-his-face law stands
-                // byte-identical, and a hold (fireIn > 0) keeps yielding.
-                const pl0 = hunt.plan
-                let blubbaOk = !blubbaNear
-                if (blubbaNear && !p.onGround && pl0.fireIn === 0) {
-                    let bd = Infinity, bs = CFG.blubbaSpd
-                    for (const bb of gs.blubbas) {
-                        const d = Math.hypot(bb.x - p.x, bb.y - p.y)
-                        if (d < bd) { bd = d; bs = bb.spd || CFG.blubbaSpd }
-                    }
-                    blubbaOk = pl0.trapIn + 10 < bd / bs
-                }
                 // The commitment is ~40 ticks of an announced vertical arc:
                 // every OTHER free enemy must stay out of the contact band
                 // (|dx| < 14, |dy| < 13) for the whole flight. Floaters are
@@ -1146,7 +901,7 @@ export function decide(gs, idx = 0) {
                 // into the dip's descent path exactly like the 3157-class
                 // death did. The floater waits; the dip passes; the plan is
                 // re-derived every tick.
-                if (!threatened && !dipDanger && blubbaOk) {
+                if (!threatened && !dipDanger) {
                     const pl = hunt.plan
                     if (pl.jump) { inp.up = true; return inp }
                     if (!p.onGround) {
@@ -1565,7 +1320,7 @@ export function decide(gs, idx = 0) {
         let clear = true
         for (const w of free) {
             if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
-            let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+            let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
             if (w.snail) sp = 0.3
             sp *= w.angry ? 1.6 : 1
             const isHot = w.kind === 'monsta' && w.hot && !w.snail
@@ -1631,81 +1386,6 @@ export function decide(gs, idx = 0) {
             if (dDead || dThreat) dodgeYields = true
         }
     }
-    // THE STALL YIELD (#9484). The dodge's juggling is the measured L1 death
-    // loop: a pulppul hovering inside 52px keeps `near` non-empty every tick,
-    // the distance roll flip-flops the pilot between corners (probe5's
-    // t=8400-12862 window: mostly AIR, inputs left/right/idle only), the
-    // engage's grounded fire gate never opens, and the linger clock collects
-    // at 12862. The dodge survives nothing while the cave is silent — the
-    // stall hunt is the only mechanism that resets progressT, and its own
-    // guards (first-hop threat price, clearance ≥ 20, directional head guard,
-    // boss stand-down) price the route the dodge's 30-tick roll never sees.
-    // Yield only when the hunt is armed (grounded, silent cave, a walker to
-    // commit to); every other cave keeps the dodge byte-identical.
-    // THE POINT-BLANK EXCEPTION (#9484, the L2 finisher wall). Measured
-    // seed 0, lt=5659-5680: the pilot landed at pc=3 on tongling's own row,
-    // the finisher clock (180 silent ticks, ≤3 free) armed the hunt, the
-    // yield disarmed the dodge — and the tick fell to the NEXT tactic in
-    // line, tactic 4 (loot), which steered RIGHT into a tongling closing
-    // LEFT at |dx|=14: contact at lt=5680, four attempts, every one. The
-    // yield promises the hunt, but the hunt's commit (6a) sits BEHIND the
-    // loot/door/posture tactics, and none of them prices a walker at
-    // contact range. Inside the band there is also no row to commit to —
-    // the pilot already stands on the walker's row — so the dodge's own
-    // rollout (the real sim, per candidate) is the only law that sees the
-    // contact. Withhold the yield there; the dodge keeps the fight it was
-    // already winning. Outside the band (the L1 pulppul juggle, walker far)
-    // the yield stands byte-identical.
-    const walkerClose = near.some((n) => n.state === 'walk'
-        && Math.abs(n.x - p.x) < 40
-        && ((n.dir < 0) === (n.x > p.x) || Math.abs(n.x - p.x) < 16))
-    if (!dodgeYields && near.length && stallHunt && stallWalker && !walkerClose) dodgeYields = true
-    // Seam 7 — THE TRAPPED BUBBLE'S DEADLINE IS THE PRICE THE DODGE CANNOT
-    // SEE (#9484, the L1 wall). Measured L1 seed 0: z39 trapped lt=5290 and
-    // the dodge owned EVERY tick of the window — at lt=5303 the pilot was
-    // grounded at (170,120) with the bubble at (113,145), and hardPopPlan on
-    // the REAL sim pops LU at k=40 alive (tail included), yet the dodge's
-    // distance roll — 30 ticks, no pop term, the ≈287-t escape deadline past
-    // its horizon — still fled RU off the pop column (tongling 46px out on
-    // the same row). The RU arc never committed: the bubble out-ran the 46px
-    // apex, pinned to the ceiling and escaped angry at 5590 — the 8-death
-    // family, cleared=1. The yield: when tactic 3's hard pop finds a
-    // candidate that pops AND survives its own #7395 tail PAST THE DODGE'S
-    // OWN HORIZON (popK > 30 — the gate below), the pop owns the tick — the
-    // same handoff seams 1/3 make for the locked slot, priced
-    // here on the bubble's own escape deadline instead of a hunter, and
-    // promised by the very loop tactic 3 then runs (one copy of the law:
-    // hardPopPlan). Every cave without a live pop keeps its census line
-    // byte-identical — a doomed ride (no popper) leaves the dodge in charge,
-    // and tactic 3's doom hold keeps its premise.
-    if (!dodgeYields && near.length && gs.bubbles.some((b) => b.trapped)) {
-        const popPlan = hardPopPlan(gs, idx, true)
-        // THE GATE (#9484): yield ONLY the pop the dodge cannot price. The
-        // dodge's rollout survives 30 ticks (32 for a jump); a pop inside
-        // that window the dodge takes itself — the ungated yield fired on
-        // L0's opening dance too and moved its pop timings (1138→1117,
-        // 2021→1837), the run diverged (deaths 8→10, deep-cave 4→14), the
-        // boss hunt lost a hit (3→2). The measured L1 wall is the blind
-        // case the yield exists for: LU pops at k=40, past every horizon.
-        // THE LATCH (see popLatches): the gate's price decays with the
-        // clock; a committed jump's flight does not. Hold the yield while
-        // the priced pop is still alive, release the tick it is not.
-        let latch = popLatches.get(gs)?.get(idx)
-        if (latch && (latch.level !== gs.level || gs.levelT < latch.levelT)) latch = null // new cave or life
-        if (latch && !gs.bubbles.some((b) => b.id === latch.id && b.trapped)) latch = null // popped or escaped
-        if (latch && !popPlan?.popAlive) latch = null // the pop died: the dodge re-prices this tick
-        if (latch) {
-            dodgeYields = true
-        } else {
-            popLatches.get(gs)?.delete(idx)
-            if (popPlan && popPlan.popAlive && popPlan.popK > 30) {
-                let m = popLatches.get(gs)
-                if (!m) { m = new Map(); popLatches.set(gs, m) }
-                m.set(idx, { id: popPlan.b.id, level: gs.level, levelT: gs.levelT })
-                dodgeYields = true
-            }
-        }
-    }
     if (near.length && !dodgeYields) {
         const candidates = []
         for (const cx2 of [-1, 0, 1]) {
@@ -1745,25 +1425,7 @@ export function decide(gs, idx = 0) {
             const c = clone(gs)
             let score = 0
             let diedAt = -1
-            // THE JUMP'S LANDING IS THE HONEST PRICE (#9484). Measured L1
-            // death family (probe9: deaths t=5666/7784, a perfect 2118-tick
-            // cycle): the dodge commits RU off the shaft floor (144.6,152)
-            // over the oncoming zenchan; the flight descends through row 120
-            // at x≈177 where the tongling closes ~1.3/t. The kill lands at
-            // k=30 — at k=29 the band is |dx|≈14 (sim kills <14, sim.js:659,
-            // and both sides keep moving) — ONE STEP past the old 30-t
-            // window, so the rollout priced the dance and never the landing.
-            // A JUMP commits to a ballistic arc: its landing is the price the
-            // candidate makes, and the flight (apex ≈k20) + landing + closing
-            // step reaches k≈31 — so jump candidates roll k<32. Grounded
-            // candidates commit to nothing (the pilot re-decides every tick),
-            // so a hold-death at k=30/31 is a hold artifact and they keep the
-            // 30-t window — measured, the blunt 32-for-all perturbed the L0
-            // opening into a fall onto the hatching baby (probe8-fix,
-            // deaths t=1355/2830 over a baseline that cleared L0 at t=3217).
-            // The distance score keeps its k=9/19/29 ticks either way.
-            const hz = cand.up ? 32 : 30
-            for (let k = 0; k < hz; k++) {
+            for (let k = 0; k < 30; k++) {
                 step(c, roll(cand))
                 const cp = c.players[idx]
                 if (!cp || cp.deadT > 0 || c.end) { diedAt = k; break }
@@ -1958,33 +1620,7 @@ export function decide(gs, idx = 0) {
             // floater/boss is near or a walker crosses into |dy|<13.
             if (!climb && p.onGround && aboveEveryWindow(gs.lv, b)
                 && CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0) > 64) {
-                // THE BLUBBA RELEASE (#9484 wall #2). The hold's premise
-                // prices the escape against the DODGE's world — and Blubba
-                // is outside it: he lives in gs.blubbas, never gs.enemies,
-                // so free/near/dodge do not see him and the dodge
-                // deliberately excludes him as a trigger. Measured L2 (the
-                // census's 16 × blubba@6993): trap 6902, hold entry 6953
-                // with escape-left 248, Blubba at d=61.6 closing 1.3/t —
-                // contact at 6990, death 6993, 209 ticks before the rescue
-                // the hold was waiting for. The hold is honest only while
-                // the escape beats the contact; when it does not, the
-                // freeze IS the death and standing is not a strategy.
-                // Release falls to hardPopPlan below, which steps the REAL
-                // sim with Blubba in it (rush mode, td includes blubbas):
-                // the stand prices as the death it is (contact inside the
-                // 70-tick horizon) and the flight survives it — the priced
-                // release target is the rollout's survive-longest pick.
-                // The honest verdict on this wall: the release delays the
-                // L2 death (~6993 → ~7172) but does not prevent it — the
-                // poppable window at trap time (6902-6925, above=n) was the
-                // winnable move and the rollout hopped off it instead;
-                // that squander is the next wall's trace, not this rule's.
-                const escapeLeft = CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0)
-                const contactFirst = gs.blubbas.some((bl) => {
-                    const d = Math.hypot(p.x - bl.x, p.y - bl.y)
-                    return (d - 12) / (bl.spd || CFG.blubbaSpd) < escapeLeft
-                })
-                if (!contactFirst) return inp
+                return inp
             }
             if (climb) {
                 const here = climb.r === pr && Math.abs(climb.c - pc) <= 1
@@ -2079,13 +1715,104 @@ export function decide(gs, idx = 0) {
             }
         }
         // B) the hard pop — the bubble rises and sine-drifts while the pilot
-        //    routes across tiers, so hand-drawn intercepts lose to the box.
-        //    The rollout lives in hardPopPlan (#9484): seam 7 prices the
-        //    dodge's yield on the same loop, so the promise and the action
-        //    are one copy of the law.
-        const plan = hardPopPlan(gs, idx)
-        if (plan && plan.bestIn) return plan.bestIn
-        if (plan && plan.diedBest) return plan.diedBest
+        //    routes across tiers, so hand-drawn intercepts lose to the box
+        const deadline = CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0)
+        const horizon = clamp(deadline + 6, 12, 70)
+        const bossPop = gs.enemies.find((e) => e.kind === 'boss')
+        const candidates = []
+        for (const cx2 of [-1, 0, 1]) {
+            for (const cy2 of [-1, 0, 1]) {
+                if (cy2 > 0 && p.onGround && p.y + 8 < H - 2) continue // never drop through our own platform
+                if (cy2 < 0 && !p.onGround) continue // no jump in mid-air
+                candidates.push({ left: cx2 < 0, right: cx2 > 0, up: cy2 < 0, down: cy2 > 0, fire: false })
+            }
+        }
+        let bestIn = null, bestScore = -Infinity
+        let diedBest = null, diedKey = -Infinity
+        for (const cand of candidates) {
+            // A jump the boss owns is a death the deadline-bound horizon can be
+            // too short to see: the 2122 death was a desperate pop jump toward
+            // an UNREACHABLE ceiling bubble (L20's top platform is row 8, the
+            // bubble parked at row 2) that met the bob at k=12 — one tick past
+            // the horizon (deadline 3 + 6). The boss tracks the column, so the
+            // apex contact is certain; the rollout would reject the jump if it
+            // ran long enough. Skip it here and let a safe candidate (wait,
+            // walk) win — an unreachable bubble escapes, the pilot does not die
+            // for it.
+            if (cand.up && bossPop && bossJumpThreat(gs, p, bossPop)) continue
+            const c = clone(gs)
+            let evFrom = c.events.length
+            let score = 0
+            let diedAt = -1
+            let done = false
+            let popped = -1
+            let escapedAt = -1
+            for (let k = 0; k < horizon && !done; k++) {
+                step(c, roll(cand))
+                if (popped < 0 && escapedAt < 0) {
+                    for (let j = evFrom; j < c.events.length; j++) {
+                        const t = c.events[j].type
+                        if (t === 'pop') { score += 1000 + (horizon - k) * 2; popped = k; break }
+                        if (t === 'escape') { score -= 200; escapedAt = k; break } // the target is gone angry
+                    }
+                    evFrom = c.events.length
+                }
+                const cp = c.players[idx]
+                if (!cp || cp.deadT > 0 || c.end) { diedAt = k; break }
+                if (popped >= 0) {
+                    // #7395: a pop is not the end of the story. The old rollout
+                    // stopped AT the pop event — an AIR pop left the pilot
+                    // mid-arc and the arc's rest was invisible: the L4
+                    // tArr-2475 death RU-popped the bubble at k=3 and rose into
+                    // the r6 zenchan's bounce at k=5, priced a clean win. A pop
+                    // that kills you next tick is not a win. Air pops now roll
+                    // the arc's remainder (36 ticks — rise + fall); a death in
+                    // the tail prices the candidate as the death it is. Ground
+                    // pops stop as before (the dodge owns the row pre-pop).
+                    if (cp.onGround || k - popped >= 36) { done = true; break }
+                    continue
+                }
+                if (escapedAt >= 0) {
+                    // THE HORIZON'S +6 BECOMES REAL (#8667). The escape used to
+                    // end the candidate AT the escape tick (`done = true`), so
+                    // the horizon's own deadline+6 padding — exactly the ticks
+                    // the pincer needs to land — was never priced: the freed
+                    // passenger materializes on its span row, the walkers close
+                    // on the landing zone, and the death arrives one tick past
+                    // the blind ending. L28's ×6 zenchan@402 wall: the LU hop
+                    // fell into monsta HOT at dx=1.2 on the escape tick plus
+                    // one (t=403), and the rollout had already called the
+                    // candidate clean at t=402. The -200 for the lost pop
+                    // stands; the approach checkpoints are meaningless now
+                    // (the target is gone — `c.bubbles.find` would score -100
+                    // for a bubble that no longer exists), and the death check
+                    // above prices whatever the slack holds. The candidate
+                    // simply runs out the horizon.
+                    continue
+                }
+                if (done) break
+                if (k % 5 === 4) {
+                    const tb = c.bubbles.find((x) => x.id === b.id)
+                    if (!tb) { score -= 100; break } // popped/escaped without an event we can see
+                    const d = Math.hypot(tb.x - cp.x, tb.y - cp.y)
+                    score += 2700 / (d + 60) // close on it — hyperbolic, never flat at range
+                    let td = Infinity
+                    for (const e of c.enemies) if (e.state !== 'trap') td = Math.min(td, Math.hypot(e.x - cp.x, e.y - cp.y))
+                    for (const bb of c.blubbas) td = Math.min(td, Math.hypot(bb.x - cp.x, bb.y - cp.y))
+                    score += 0.05 * Math.min(td, 60) // but not into a face
+                }
+            }
+            if (diedAt >= 0) {
+                // every route dies inside the deadline: take the one that
+                // survives longest instead of standing in the killer's path
+                const key = diedAt * 100000
+                if (key > diedKey) { diedKey = key; diedBest = cand }
+                continue
+            }
+            if (score > bestScore) { bestScore = score; bestIn = cand }
+        }
+        if (bestIn) return bestIn
+        if (diedBest) return diedBest
         // nothing worked inside the deadline: route under it anyway (the old
         // steer) — the next decide re-targets whatever is left
         const bc = clamp(Math.floor(b.x / CELL), 0, COLS - 1)
@@ -2207,21 +1934,6 @@ export function decide(gs, idx = 0) {
                 // x while the hold read it as "on posture". One column off
                 // is a steer away (below), not a hold.
                 if (posture.cells.some((cell) => cell.r === pr && cell.c === pc)) {
-                    // PX-HONEST HOLD (#9484): the scan proves the commit at
-                    // the cell CENTRE (c*CELL+8) and the trap window is
-                    // px-tight — an 8 px offset failed the live hunt for 358
-                    // straight ticks while Blubba converged (Dblubba@6958:
-                    // the pilot held pc=6 at px=96, the proof lived at 104,
-                    // and steer-to-own-cell is a stand-still, so the hold
-                    // had no way home). Hold only at the proven px;
-                    // otherwise walk to centre. 1b runs first and owns any
-                    // commit that opens mid-walk.
-                    const cen = pc * CELL + 8
-                    if (Math.abs(p.x - cen) > 2) {
-                        if (p.x < cen) inp.right = true
-                        else inp.left = true
-                        return inp
-                    }
                     return inp // hold — empty input; 1b owns the commit
                 }
                 let best = null
@@ -2337,23 +2049,12 @@ export function decide(gs, idx = 0) {
         // The dodge rollout owns anything closing after the landing; a held
         // row at zero budget is a death row, and the priced risk is the
         // arcade's own answer. Thinking is never priced — thinking traps.
-        // THE COMMIT TARGET (#9484): the stall hunt reads the WALK ROSTER,
-        // not the nearest enemy. Measured L1: the pulppul was nearest for
-        // 4400 straight ticks, `e.state === 'walk'` never opened, and the
-        // clock collected. stallWalker is the nearest free walker (adult or
-        // baby — babies are 'walk' with a priced span); when it is not the
-        // nearest enemy, the commit re-derives its row from IT, never from
-        // the floater's hover. No stall (or no walker): the old gate stands
-        // byte-identical — `ce` falls back to `e` and the stall conditions
-        // below still veto a non-stalled cave.
-        const ce = stallWalker || (e.state === 'walk' ? e : null)
-        const cRow = ce ? (ce.span ? clamp(ce.span.row, 1, FLOOR_ROW) : clamp(rowFeet(ce.y + 8), 1, FLOOR_ROW)) : -1
-        if (p.onGround && ce && cRow !== pr
+        if (p.onGround && e.state === 'walk' && targetRow !== pr
             && !gs.bubbles.some((b) => b.trapped)
             && !gs.enemies.some((x) => x.kind === 'boss')
-            && clockBites) {
-            const sx0 = ce.span ? ce.span.c0 * CELL : ce.x - 8
-            const sx1 = ce.span ? (ce.span.c1 + 1) * CELL : ce.x + 8
+            && gs.levelT - gs.progressT >= CFG.stallTicks) {
+            const sx0 = e.span ? e.span.c0 * CELL : e.x - 8
+            const sx1 = e.span ? (e.span.c1 + 1) * CELL : e.x + 8
             // The commit's flight is the ROUTE'S FIRST HOP from the current
             // cell — steer hops the BFS path, it never walks to the cell
             // first (measured: L22 t=949 priced the far cell's OWN column
@@ -2363,8 +2064,8 @@ export function decide(gs, idx = 0) {
             // makes; threatened, no cell is committable — the ladder (6c,
             // the same price on the same route) owns the climb from here.
             let firstHopThreat = false
-            if (cRow < pr) {
-                const route6a = bfsPath(gs, pr, pc, cRow, clamp(Math.floor(ce.x / CELL), 0, COLS - 1))
+            if (targetRow < pr) {
+                const route6a = bfsPath(gs, pr, pc, targetRow, clamp(Math.floor(e.x / CELL), 0, COLS - 1))
                 let legC = -1
                 if (route6a && route6a.length) {
                     const nk = route6a[0]
@@ -2374,9 +2075,9 @@ export function decide(gs, idx = 0) {
             }
             let bestC = -1, bestClear = -1
             for (let c = 0; c < COLS && !firstHopThreat; c++) {
-                if (!stand(gs.lv, cRow, c)) continue
+                if (!stand(gs.lv, targetRow, c)) continue
                 const cx = c * CELL + 8
-                const dx = cx - ce.x
+                const dx = cx - e.x
                 // fire-range gate: gap from the cell to the patrol span. The
                 // walker turns at the span edges, so gap < 130 means the
                 // walker WILL pass within firing distance of this cell.
@@ -2386,7 +2087,7 @@ export function decide(gs, idx = 0) {
                 // when the walker's own heading moves AWAY from it; a walker
                 // walking toward the cell owns it.
                 if (Math.abs(dx) < 16) continue
-                const away = (dx > 0 && ce.dir < 0) || (dx < 0 && ce.dir > 0)
+                const away = (dx > 0 && e.dir < 0) || (dx < 0 && e.dir > 0)
                 if (Math.abs(dx) < 34 && !away) continue
                 // (the flight-window price of stage 3 moved UP to the
                 // first-hop gate: the hop the pilot actually makes, not a
@@ -2395,26 +2096,13 @@ export function decide(gs, idx = 0) {
                 // landing.)
                 let clear = Infinity
                 for (const w of free) {
-                    if (w.state !== 'walk' || !w.span || w.span.row !== cRow) continue
+                    if (w.state !== 'walk' || !w.span || w.span.row !== targetRow) continue
                     // the same patrol speeds the drop-guard projects (#7605's
                     // monsta rides monstaSpd while hot — the price sees them too)
-                    let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                    let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                     if (w.snail) sp = 0.3
                     sp *= w.angry ? CFG.angryMul : 1
-                    // SWEEP, not a snapshot (#9484's death family): the old
-                    // tick+48 read was blind to a walker that CROSSES the cell
-                    // mid-window — the L1 retry loop died every time on a
-                    // tongling that passed the landing at tick+12 while the
-                    // snapshot put it 36px beyond. The swept interval (span-edge
-                    // turn included) prices the whole window; the ≥20 threshold
-                    // and the max-clearance pick keep their old meanings.
-                    const wlo6 = w.span.c0 * CELL + HALF, whi6 = w.span.c1 * CELL + HALF
-                    const d6 = sp * 48
-                    const leg6 = w.dir > 0 ? whi6 - w.x : w.x - wlo6
-                    let slo, shi
-                    if (d6 <= leg6) { const x1 = w.x + w.dir * d6; slo = Math.min(w.x, x1); shi = Math.max(w.x, x1) }
-                    else { const E = w.dir > 0 ? whi6 : wlo6; const x2 = E - w.dir * (d6 - leg6); slo = Math.min(w.x, x2); shi = Math.max(w.x, x2) }
-                    clear = Math.min(clear, Math.max(slo - cx, cx - shi, 0))
+                    clear = Math.min(clear, Math.abs(w.x + w.dir * sp * 48 - cx))
                 }
                 // safest valid cell wins (best projected clearance) — the
                 // fire-range gate above already guarantees it is shootable, so
@@ -2428,13 +2116,9 @@ export function decide(gs, idx = 0) {
             // projection tick is a death, not a commit (#7607's first cut
             // measured the band — contact kills at |dx|<14, so 20 is the
             // band plus slack). No clear cell → the old guards stand.
-            if (bestC >= 0 && bestClear >= 20) { steer(gs, p, pr, pc, cRow, bestC, inp); return inp }
+            if (bestC >= 0 && bestClear >= 20) { steer(gs, p, pr, pc, targetRow, bestC, inp); return inp }
         }
-        // THE COLUMN TRACK (#9484): when the stall hunt is armed the fallback
-        // column reads the WALKER — tracking the nearest enemy's column was
-        // the wander itself (the pulppul hovered at x=206-248 and the pilot
-        // paced its edges for 4400 ticks, zero fires). No stall: old line.
-        const tc = clamp(Math.floor((stallWalker || e).x / CELL), 0, COLS - 1)
+        const tc = clamp(Math.floor(e.x / CELL), 0, COLS - 1)
         // 6c) THE CLIMB PRICES ITS ROUTE (#7607 stage 8 — the L22 density
         // wall). The measured wall: GRAVEYARD 02 opens with the floor pair
         // trapped and popped (t=62-233), and every survivor then sits on
@@ -2497,14 +2181,10 @@ export function decide(gs, idx = 0) {
         // progress (measured: L20's baseline C4559 clear became a 3-attempt
         // sil=9381 hang — the hold starved the hunt of its trap window and
         // the generic steer never recovered). No boss, no ladder.
-        // THE LADDER READS THE WALK ROSTER TOO (#9484): same disease as 6a's
-        // old gate — the nearest enemy was a floater, so the climb ladder
-        // never armed while the cave went silent. ce/cRow: no stall → the
-        // old line byte-identical (ce = e, cRow = targetRow for a walker).
-        if (cRow < pr && ce && p.onGround
+        if (targetRow < pr && e.state === 'walk' && p.onGround
             && !gs.enemies.some((x) => x.kind === 'boss')
-            && clockBites) {
-            const route = bfsPath(gs, pr, pc, cRow, tc)
+            && gs.levelT - gs.progressT >= CFG.stallTicks) {
+            const route = bfsPath(gs, pr, pc, targetRow, tc)
             let legC = -1
             if (route && route.length) {
                 const nk = route[0]
@@ -2523,7 +2203,7 @@ export function decide(gs, idx = 0) {
                     let clear = Infinity
                     for (const w of free) {
                         if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
-                        let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                        let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                         if (w.snail) sp = 0.3
                         sp *= w.angry ? CFG.angryMul : 1
                         clear = Math.min(clear, Math.abs(w.x + w.dir * sp * 48 - px))
@@ -2618,7 +2298,7 @@ export function decide(gs, idx = 0) {
             let threatened = false, hotThreat = false
             for (const w of free) {
                 if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
-                let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                 if (w.snail) sp = 0.3
                 // Angry-for-the-whole-flight is the conservative read (#7335):
                 // a burst that cools mid-fall only makes this projection
@@ -2697,7 +2377,7 @@ export function decide(gs, idx = 0) {
                         let clear = Infinity
                         for (const w of free) {
                             if (w.state !== 'walk' || !w.span || w.span.row !== r2) continue
-                            let wsp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                            let wsp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                             if (w.snail) wsp = 0.3
                             wsp *= w.angry ? CFG.angryMul : 1
                             const wlo = w.span.c0 * CELL + HALF, whi = w.span.c1 * CELL + HALF
@@ -2706,25 +2386,9 @@ export function decide(gs, idx = 0) {
                             // while hot, so a cell it can reach IS the
                             // landing — a straight-line read calls it clear
                             // (#7607 stage 4).
-                            let px
-                            if (w.kind === 'monsta' && w.hot && !w.snail) {
-                                px = clamp(nearX, wlo, whi)
-                            } else {
-                                // SWEEP the fall window, not a snapshot (#9484):
-                                // the old (rt+48) single read let a walker CROSS
-                                // the landing mid-fall — the measured L1 loop
-                                // landed on a tongling that passed the cell at
-                                // tick+12 while tick+rt+48 read it beyond. The
-                                // closest point of the swept path (span-edge turn
-                                // included) prices the whole fall; the ≥20 gate
-                                // keeps its meaning.
-                                const d8 = wsp * (rt + 48)
-                                const leg8 = w.dir > 0 ? whi - w.x : w.x - wlo
-                                let lo8, hi8
-                                if (d8 <= leg8) { const x1 = w.x + w.dir * d8; lo8 = Math.min(w.x, x1); hi8 = Math.max(w.x, x1) }
-                                else { const E = w.dir > 0 ? whi : wlo; const x2 = E - w.dir * (d8 - leg8); lo8 = Math.min(w.x, x2); hi8 = Math.max(w.x, x2) }
-                                px = clamp(nearX, lo8, hi8)
-                            }
+                            const px = w.kind === 'monsta' && w.hot && !w.snail
+                                ? clamp(nearX, wlo, whi)
+                                : clamp(w.x + w.dir * wsp * (rt + 48), wlo, whi)
                             clear = Math.min(clear, Math.abs(px - nearX))
                         }
                         if (clear < 20) continue // a landing cell a walker owns is a death
