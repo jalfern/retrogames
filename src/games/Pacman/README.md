@@ -50,6 +50,17 @@ other axis; a 180 is instant; turns start up to 4px early).
   → 1, cleared maze → +1) and paints the round's fruit as a HUD icon.
   Round 1 below 700 outside the tunnels is byte-identical to pre-#3661 (the
   identity floor is pinned in `pacmancheck §progression`).
+- **Cruise Elroy (#9546):** the Dossier's red surge — `elroyActive` lifts
+  Blinky ALONE (×`ELROY_FACTOR` 1.25) while he is hunting and the board's
+  remaining dots fall under the round's threshold (`elroyThreshold`: round 1
+  surges at 24 dots left, one dot tighter per round, floor 8). It stacks AFTER
+  the #3661 ladder (the ladder lifts every ghost; the surge lifts the red one)
+  and is a hunt law — never scared, never dead, never on a cleared board. The
+  exact machine table is UNVERIFIED in-repo (the same stance as the fruit table
+  and the 1UP chime); the pinned spec is dice-free, adds no rand draw, and can
+  never fire below the 700-point identity floor (24 < 170 dots left), so
+  round-1 replay stays byte-identical. `pacmancheck` carries the threshold law,
+  the hunt-law gating and the stacked-rate legs.
 - **Round lift & briefs (#3667):** a cleared maze is now LIVE — the tick the
   last pellet/energizer goes (`mazeCleared`, dots AND power) the world enters
   `freeze` (90t wall flash), then after rounds 1-2 (the arcade's two shorts,
@@ -157,7 +168,7 @@ other axis; a 180 is instant; turns start up to 4px early).
 
 ## Verify
 ```
-npm run pacmancheck            # 256 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws, #5095 waves/tones/dare, #9377 the siren, #9628 the 1UP
+npm run pacmancheck            # 269 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws, #5095 waves/tones/dare, #9377 the siren, #9628 the 1UP, #9546 cruise elroy
 npm run pacmancheck -- --mutate  # 53 mutants, all must die
 npm run pacprogressiondrive  # real Chrome: HUD fruit paint vs probe, ladder cheats, restart (advisory #737)
 npm run pacmandrive  # real Chrome: the human loop end to end + the #9377 siren bed (advisory)
@@ -231,10 +242,14 @@ npm run feedbackcheck          # pin law + rollout floor (48)
   HUD (top centre), the game-over terminal (SCORE + NEW RECORD!/HIGH SCORE) and
   the attract card when the band has room. Draw-side only — never a sim field,
   never a dice draw, and the demo ride never writes it.
-- **No Cruise Elroy.** Per the Dossier, Blinky (red) surges once the dots left
+- ~~**No Cruise Elroy.** Per the Dossier, Blinky (red) surges once the dots left
   on the board fall under the level's threshold; here every ghost's speed is
   score-stage only (#3661), so the end-of-level red surge a veteran expects
-  never arrives.
+  never arrives.~~ Shipped by #9546: `elroyActive` + `ELROY_FACTOR` — Blinky
+  alone surges ×1.25 while hunting under the round's dot threshold (round 1:
+  24 dots left, −1 per round, floor 8), stacking after the #3661 ladder;
+  scared/dead/cleared never surge. Pinned spec, dice-free, identity floor
+  untouched (`pacmancheck` elroy legs + two mutants).
 - **No two-player alternate.** The cabinet seats two players alternating lives;
   this build is single-player only.
 - ~~**Game over is an un-cued dead end.** The cabinet returns to attract after the
