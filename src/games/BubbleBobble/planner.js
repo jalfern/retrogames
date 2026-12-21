@@ -2146,6 +2146,21 @@ export function decide(gs, idx = 0) {
                 // x while the hold read it as "on posture". One column off
                 // is a steer away (below), not a hold.
                 if (posture.cells.some((cell) => cell.r === pr && cell.c === pc)) {
+                    // PX-HONEST HOLD (#9484): the scan proves the commit at
+                    // the cell CENTRE (c*CELL+8) and the trap window is
+                    // px-tight — an 8 px offset failed the live hunt for 358
+                    // straight ticks while Blubba converged (Dblubba@6958:
+                    // the pilot held pc=6 at px=96, the proof lived at 104,
+                    // and steer-to-own-cell is a stand-still, so the hold
+                    // had no way home). Hold only at the proven px;
+                    // otherwise walk to centre. 1b runs first and owns any
+                    // commit that opens mid-walk.
+                    const cen = pc * CELL + 8
+                    if (Math.abs(p.x - cen) > 2) {
+                        if (p.x < cen) inp.right = true
+                        else inp.left = true
+                        return inp
+                    }
                     return inp // hold — empty input; 1b owns the commit
                 }
                 let best = null
