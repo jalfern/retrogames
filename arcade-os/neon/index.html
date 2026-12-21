@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en" data-skin="glass" data-handed="right" data-opacity="med" data-scale="std">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Arcade OS • Sunset Run (Neon)</title>
+  <meta name="theme-color" content="#211041" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Arcade OS" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app" data-phase="ready" data-mode="stick" data-orient="portrait" data-driving="false">
+    <!-- Full-bleed Sunset Run canvas (original course unchanged) -->
+    <canvas id="stage" aria-label="Sunset Run course"></canvas>
+
+    <!-- Optional safe-area visual inspector (toggled in Screen sheet) -->
+    <div id="safe-guide" class="safe-guide" hidden aria-hidden="true">
+      <div class="safe-guide-box">
+        <span class="safe-guide-tag">SAFE PLAY AREA</span>
+      </div>
+    </div>
+
+    <!-- Course progress hairline pinned to top safe edge -->
+    <div class="progress-track" aria-hidden="true">
+      <div id="progress-fill" class="progress-fill"></div>
+    </div>
+
+    <!-- Slim floating top telemetry + shell controls -->
+    <header id="hud-top" class="hud-top">
+      <div class="hud-left">
+        <div id="hud-score-pill" class="hud-pill hud-score-pill" aria-live="polite" aria-label="Gates hit">
+          <svg class="ico-gate" viewBox="0 0 16 14" fill="none" aria-hidden="true">
+            <path d="M2 12.5V5l2.2-2.5h7.6L14 5v7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6 6.6 8 8.6l2-2" stroke="#fffbcf" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="hud-kicker">GATES</span>
+          <span id="hud-score" class="hud-num">0<span class="hud-dim">/20</span></span>
+        </div>
+        <span id="hud-mode-badge" class="mode-badge">FLOW</span>
+      </div>
+
+      <div id="hud-speed-pill" class="hud-pill hud-speed-pill" aria-label="Speed">
+        <span id="hud-speed" class="speed-num">0</span>
+        <span class="speed-unit">KM/H</span>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-controller" class="hud-btn hud-btn-ctrl" type="button" aria-label="Choose controller">
+          <svg class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="2" y="5.5" width="16" height="9" rx="4.5" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M6.5 8v4M4.5 10h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="13.2" cy="9.2" r="1" fill="currentColor"/>
+            <circle cx="15.2" cy="11" r="1" fill="currentColor"/>
+          </svg>
+          <span id="btn-controller-label" class="hud-btn-text">STICK</span>
+        </button>
+
+        <button id="btn-screen" class="hud-btn" type="button" aria-label="Screen and fullscreen options">
+          <svg id="ico-fs-enter" class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3.5 7.5V4.5a1 1 0 0 1 1-1h3M12.5 3.5h3a1 1 0 0 1 1 1v3M16.5 12.5v3a1 1 0 0 1-1 1h-3M7.5 16.5h-3a1 1 0 0 1-1-1v-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <svg id="ico-fs-exit" class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true" hidden>
+            <path d="M7.5 3.5v3a1 1 0 0 1-1 1h-3M16.5 7.5h-3a1 1 0 0 1-1-1v-3M12.5 16.5v-3a1 1 0 0 1 1-1h3M3.5 12.5h3a1 1 0 0 1 1 1v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <button id="btn-pause" class="hud-btn" type="button" aria-label="Pause or resume">
+          <svg id="ico-pause" class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="5.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/>
+            <rect x="11.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/>
+          </svg>
+          <svg id="ico-play" class="ico" viewBox="0 0 20 20" fill="none" aria-hidden="true" hidden>
+            <path d="M6.5 4.8 15.5 10l-9 5.2V4.8Z" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Non-blocking upper-sky start banner (instant play: tap DRIVE or touch any control) -->
+    <section id="overlay-ready" class="overlay-ready" aria-label="Start Sunset Run">
+      <div class="ready-card">
+        <div class="ready-head">
+          <span class="ready-eyebrow">ARCADE OS • NEON</span>
+          <h1 class="ready-title">SUNSET RUN</h1>
+          <p class="ready-sub">Thread the 20 mint gates. Steer or tap below to launch immediately.</p>
+        </div>
+        <div class="ready-actions">
+          <button id="btn-start" class="btn-primary" type="button">DRIVE NOW</button>
+          <button id="btn-ready-screen" class="btn-ghost" type="button">SCREEN</button>
+        </div>
+        <div class="quick-presets" role="group" aria-label="Quick controller choice">
+          <button class="chip is-active" data-quick-mode="stick" type="button">Stick</button>
+          <button class="chip" data-quick-mode="ribbon" type="button">Ribbon</button>
+          <button class="chip" data-quick-mode="dpad" type="button">Lanes</button>
+          <button class="chip" data-quick-mode="point" type="button">Touch</button>
+          <button class="chip" data-quick-mode="tilt" type="button">Tilt</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Touch Controller Decks -->
+    <div id="controls" class="controls" aria-label="Touch controls">
+
+      <!-- 1. FLOATING ANALOG STICK (flow) -->
+      <div id="deck-stick" class="deck deck-split" data-deck="stick">
+        <div id="stick-zone" class="steer-wing stick-zone" aria-label="Floating analog steering">
+          <div id="stick-base" class="stick-base">
+            <div class="stick-ring-ticks" aria-hidden="true"></div>
+            <div id="stick-arc" class="stick-arc" aria-hidden="true"></div>
+            <div id="stick-nub" class="stick-nub"></div>
+          </div>
+          <span class="zone-hint">STEER</span>
+        </div>
+        <div id="stick-pedals" class="pedal-wing" data-pedal-cluster>
+          <button class="pedal pedal-boost" data-pedal="boost" type="button" aria-label="Boost">
+            <span class="pedal-glyph">▲</span>
+            <span class="pedal-label">BOOST</span>
+          </button>
+          <button class="pedal pedal-brake" data-pedal="brake" type="button" aria-label="Brake">
+            <span class="pedal-glyph">▼</span>
+            <span class="pedal-label">BRAKE</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. PRECISION STEER RIBBON (flow • one-hand or two-hand) -->
+      <div id="deck-ribbon" class="deck deck-ribbon" data-deck="ribbon">
+        <div class="ribbon-shell">
+          <button class="ribbon-tab pedal-brake" data-pedal="brake" type="button" aria-label="Brake">
+            <span class="pedal-glyph">▼</span>
+            <span class="pedal-label">BRK</span>
+          </button>
+
+          <div id="ribbon-track" class="ribbon-track" aria-label="Horizontal steering ribbon">
+            <div class="ribbon-cues" aria-hidden="true">
+              <span>▲ BOOST</span>
+              <span>SLIDE TO STEER</span>
+              <span>▼ BRAKE</span>
+            </div>
+            <div class="ribbon-ticks" aria-hidden="true">
+              <i></i><i></i><i class="is-center"></i><i></i><i></i>
+            </div>
+            <div id="ribbon-fill" class="ribbon-fill" aria-hidden="true"></div>
+            <div id="ribbon-puck" class="ribbon-puck" aria-hidden="true"></div>
+          </div>
+
+          <button class="ribbon-tab pedal-boost" data-pedal="boost" type="button" aria-label="Boost">
+            <span class="pedal-glyph">▲</span>
+            <span class="pedal-label">BST</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. LANE STEP ROCKER (step • discrete 5-lane + swipe) -->
+      <div id="deck-dpad" class="deck deck-split deck-dpad" data-deck="dpad">
+        <div id="lane-pips" class="lane-pips" aria-label="Current lane">
+          <span class="lane-pip" data-lane="-2"></span>
+          <span class="lane-pip" data-lane="-1"></span>
+          <span class="lane-pip is-active" data-lane="0"></span>
+          <span class="lane-pip" data-lane="1"></span>
+          <span class="lane-pip" data-lane="2"></span>
+        </div>
+        <div class="steer-wing dpad-wing">
+          <div id="dpad-rocker" class="dpad-rocker" role="group" aria-label="Lane rocker">
+            <button id="dpad-left" class="dpad-key" data-dir="-1" type="button" aria-label="Step left lane">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 6.5 8.5 12l6 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="dpad-pivot" aria-hidden="true"></div>
+            <button id="dpad-right" class="dpad-key" data-dir="1" type="button" aria-label="Step right lane">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.5 6.5 15.5 12l-6 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <span class="zone-hint">TAP OR SWIPE ROAD</span>
+        </div>
+        <div id="dpad-pedals" class="pedal-wing" data-pedal-cluster>
+          <button class="pedal pedal-boost" data-pedal="boost" type="button" aria-label="Boost">
+            <span class="pedal-glyph">▲</span>
+            <span class="pedal-label">BOOST</span>
+          </button>
+          <button class="pedal pedal-brake" data-pedal="brake" type="button" aria-label="Brake">
+            <span class="pedal-glyph">▼</span>
+            <span class="pedal-label">BRAKE</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. DIRECT ROAD TOUCH (point • direct placement) -->
+      <div id="deck-point" class="deck deck-point" data-deck="point">
+        <div id="point-zone" class="point-zone" aria-label="Direct touch road placement">
+          <div id="point-rail" class="point-rail" aria-hidden="true">
+            <div class="point-notches">
+              <i></i><i></i><i class="is-center"></i><i></i><i></i>
+            </div>
+            <div id="point-reticle" class="point-reticle">
+              <span class="point-beam"></span>
+            </div>
+          </div>
+          <span class="point-hint">DRAG ANYWHERE TO PLACE CAR</span>
+        </div>
+        <div id="point-pedals" class="point-pedals" data-pedal-cluster>
+          <button class="pedal pedal-compact pedal-boost" data-pedal="boost" type="button" aria-label="Boost">
+            <span class="pedal-glyph">▲</span>
+            <span class="pedal-label">BST</span>
+          </button>
+          <button class="pedal pedal-compact pedal-brake" data-pedal="brake" type="button" aria-label="Brake">
+            <span class="pedal-glyph">▼</span>
+            <span class="pedal-label">BRK</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 5. TILT STEER (flow • DeviceOrientation + dual-thumb pedals) -->
+      <div id="deck-tilt" class="deck deck-tilt" data-deck="tilt">
+        <button id="tilt-brake" class="tilt-wing-pedal pedal-brake" data-pedal="brake" type="button" aria-label="Brake">
+          <span class="pedal-glyph">▼</span>
+          <span class="pedal-label">BRAKE</span>
+        </button>
+
+        <div class="tilt-center">
+          <div id="tilt-gauge" class="tilt-gauge" aria-label="Tilt level indicator">
+            <div class="tilt-center-mark" aria-hidden="true"></div>
+            <div id="tilt-fill" class="tilt-fill" aria-hidden="true"></div>
+            <div id="tilt-bubble" class="tilt-bubble" aria-hidden="true"></div>
+          </div>
+          <div class="tilt-actions">
+            <button id="btn-tilt-perm" class="tilt-pill tilt-pill-accent" type="button" hidden>ENABLE MOTION</button>
+            <button id="btn-tilt-zero" class="tilt-pill" type="button">RE-CENTER</button>
+          </div>
+          <span id="tilt-hint" class="zone-hint">TILT PHONE TO STEER</span>
+        </div>
+
+        <button id="tilt-boost" class="tilt-wing-pedal pedal-boost" data-pedal="boost" type="button" aria-label="Boost">
+          <span class="pedal-glyph">▲</span>
+          <span class="pedal-label">BOOST</span>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="overlay-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="modal-card">
+        <span id="pause-reason" class="modal-kicker">PAUSED</span>
+        <h2 id="pause-title" class="modal-title">RUN HELD</h2>
+        <div class="modal-stats">
+          <div><span class="stat-k">GATES</span><strong id="pause-gates">0/20</strong></div>
+          <div><span class="stat-k">TIME</span><strong id="pause-time">0.0s</strong></div>
+          <div><span class="stat-k">MODE</span><strong id="pause-mode">STICK</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-resume" class="btn-primary" type="button">RESUME</button>
+          <button id="btn-restart" class="btn-secondary" type="button">RESTART</button>
+          <button id="btn-pause-config" class="btn-ghost" type="button">CONTROLLERS &amp; SCREEN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Course Complete Overlay -->
+    <div id="overlay-done" class="overlay-modal" hidden role="dialog" aria-modal="true" aria-labelledby="done-title">
+      <div class="modal-card modal-card-done">
+        <span class="modal-kicker">FINISH LINE</span>
+        <h2 id="done-title" class="modal-title">SUNSET CLEAR</h2>
+        <div class="modal-stats">
+          <div><span class="stat-k">GATES</span><strong id="done-gates">0/20</strong></div>
+          <div><span class="stat-k">ACCURACY</span><strong id="done-acc">0%</strong></div>
+          <div><span class="stat-k">TIME</span><strong id="done-time">0.0s</strong></div>
+        </div>
+        <p id="done-controller-note" class="modal-note">Completed with Floating Stick (flow)</p>
+        <div class="modal-actions">
+          <button id="btn-again" class="btn-primary" type="button">RUN AGAIN</button>
+          <button id="btn-try-another" class="btn-secondary" type="button">TRY ANOTHER CONTROLLER</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Half-Sheet Drawer: Controllers / Visuals / Screen & Fullscreen -->
+    <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+    <aside id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Arcade OS Controls and Screen">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div class="sheet-tabs" role="tablist">
+          <button id="tab-controls" class="sheet-tab is-active" role="tab" aria-selected="true" data-tab="controls" type="button">Controller</button>
+          <button id="tab-screen" class="sheet-tab" role="tab" aria-selected="false" data-tab="screen" type="button">Screen</button>
+        </div>
+        <button id="btn-sheet-close" class="sheet-close" type="button" aria-label="Close panel">DONE</button>
+      </div>
+
+      <!-- TAB 1: CONTROLLERS & VISUAL ALTERNATIVES -->
+      <div id="panel-controls" class="sheet-body" role="tabpanel">
+        <div class="section-head">
+          <span>Choose Controller</span>
+          <span class="section-sub">Switching mode resets the test run cleanly</span>
+        </div>
+        <div class="preset-grid" role="radiogroup" aria-label="Controller presets">
+          <button class="preset-card is-active" data-preset="stick" role="radio" aria-checked="true" type="button">
+            <div class="preset-top"><strong>Floating Stick</strong><span class="pill-mode">FLOW</span></div>
+            <p>Thumb blooms anywhere on the left; roll-friendly Boost/Brake pedals right.</p>
+            <span class="preset-tag">Default • Racers &amp; Twin-Stick</span>
+          </button>
+          <button class="preset-card" data-preset="ribbon" role="radio" aria-checked="false" type="button">
+            <div class="preset-top"><strong>Steer Ribbon</strong><span class="pill-mode">FLOW</span></div>
+            <p>Precision horizontal thumb strip with 5 gate ticks &amp; up/down one-hand boost.</p>
+            <span class="preset-tag">One-Hand • Paddles &amp; Arcade</span>
+          </button>
+          <button class="preset-card" data-preset="dpad" role="radio" aria-checked="false" type="button">
+            <div class="preset-top"><strong>Lane Rocker</strong><span class="pill-mode">STEP</span></div>
+            <p>Crisp 1-lane step rocker + swipe-to-step with live 5-lane pips.</p>
+            <span class="preset-tag">Grid, Frogger &amp; Lane Hoppers</span>
+          </button>
+          <button class="preset-card" data-preset="point" role="radio" aria-checked="false" type="button">
+            <div class="preset-top"><strong>Direct Touch</strong><span class="pill-mode">POINT</span></div>
+            <p>No steering pad. Slide beneath the car on a glowing road alignment rail.</p>
+            <span class="preset-tag">Shmups, Breakout &amp; Touch</span>
+          </button>
+          <button class="preset-card" data-preset="tilt" role="radio" aria-checked="false" type="button">
+            <div class="preset-top"><strong>Tilt Steer</strong><span class="pill-mode">FLOW</span></div>
+            <p>Screen-rotated motion steering with Re-Center &amp; wide Brake/Boost wings.</p>
+            <span class="preset-tag">Tilt Racers • Fallback Slider</span>
+          </button>
+        </div>
+
+        <div class="section-head">
+          <span>Visual Style</span>
+          <span class="section-sub">Controls adapt automatically to screen brightness</span>
+        </div>
+        <div class="seg-group" data-setting="skin" role="group" aria-label="Visual skin">
+          <button class="seg-btn is-active" data-val="glass" type="button">Ghost Glass</button>
+          <button class="seg-btn" data-val="bezel" type="button">Arcade Bezel</button>
+          <button class="seg-btn" data-val="minimal" type="button">Minimal</button>
+        </div>
+
+        <div class="tuning-grid">
+          <div class="tuning-item">
+            <span class="tuning-label">Handedness</span>
+            <div class="seg-group seg-compact" data-setting="handed">
+              <button class="seg-btn is-active" data-val="right" type="button">Right</button>
+              <button class="seg-btn" data-val="left" type="button">Left</button>
+            </div>
+          </div>
+          <div class="tuning-item">
+            <span class="tuning-label">Opacity</span>
+            <div class="seg-group seg-compact" data-setting="opacity">
+              <button class="seg-btn" data-val="low" type="button">Low</button>
+              <button class="seg-btn is-active" data-val="med" type="button">Med</button>
+              <button class="seg-btn" data-val="high" type="button">High</button>
+            </div>
+          </div>
+          <div class="tuning-item">
+            <span class="tuning-label">Size</span>
+            <div class="seg-group seg-compact" data-setting="scale">
+              <button class="seg-btn" data-val="compact" type="button">Sm</button>
+              <button class="seg-btn is-active" data-val="std" type="button">Md</button>
+              <button class="seg-btn" data-val="large" type="button">Lg</button>
+            </div>
+          </div>
+          <div class="tuning-item">
+            <span class="tuning-label">Haptics</span>
+            <button id="toggle-haptics" class="toggle-pill is-on" type="button" aria-pressed="true">ON</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: SCREEN, FULLSCREEN, IOS WEB APP & SAFE AREAS -->
+      <div id="panel-screen" class="sheet-body" role="tabpanel" hidden>
+        <div id="screen-status-card" class="screen-card">
+          <div class="screen-card-top">
+            <span id="screen-mode-pill" class="pill-mode">NORMAL TAB</span>
+            <span id="screen-browser-label" class="section-sub">Detecting browser…</span>
+          </div>
+          <p id="screen-guidance" class="screen-guidance"></p>
+          <div class="screen-cta-row">
+            <button id="btn-sheet-fs" class="btn-primary btn-sm" type="button">ENTER FULLSCREEN</button>
+            <button id="btn-orient-lock" class="btn-secondary btn-sm" type="button">LOCK ORIENTATION</button>
+          </div>
+          <p id="screen-action-note" class="screen-note" hidden></p>
+        </div>
+
+        <div id="ios-install-card" class="ios-card">
+          <div class="ios-card-title">iPhone Fullscreen Web App Launch</div>
+          <ol class="ios-steps">
+            <li>Play right away in Safari, or rotate to landscape to shrink browser bars.</li>
+            <li>For zero browser chrome, tap Safari <strong>Share</strong> and choose <strong>Add to Home Screen</strong>.</li>
+            <li>Launch <strong>Arcade OS</strong> from the Home Screen — safe areas keep HUD &amp; controls clear of the Dynamic Island and home indicator.</li>
+          </ol>
+        </div>
+
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span>Auto-pause when rotating mid-run</span>
+            <button id="toggle-rot-pause" class="toggle-pill is-on" type="button" aria-pressed="true">ON</button>
+          </label>
+          <label class="toggle-row">
+            <span>Show safe-area boundary guide</span>
+            <button id="toggle-safe-guide" class="toggle-pill" type="button" aria-pressed="false">OFF</button>
+          </label>
+        </div>
+
+        <div class="telemetry-box" aria-label="Observed viewport telemetry">
+          <div class="telemetry-title">Live Viewport Telemetry</div>
+          <dl class="telemetry-grid">
+            <div><dt>Viewport</dt><dd id="tel-vp">—</dd></div>
+            <div><dt>VisualVP</dt><dd id="tel-vvp">—</dd></div>
+            <div><dt>DPR / Orient</dt><dd id="tel-dpr">—</dd></div>
+            <div><dt>Safe T/R/B/L</dt><dd id="tel-safe">—</dd></div>
+            <div><dt>Display Mode</dt><dd id="tel-disp">—</dd></div>
+            <div><dt>Fullscreen API</dt><dd id="tel-fs">—</dd></div>
+          </dl>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Fixed original Sunset Run course (unchanged) -->
+  <script src="./run.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
