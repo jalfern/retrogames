@@ -1,66 +1,105 @@
-# STATE — forge lane b (M3 Studio 2), 2026-12-21
+# STATE — forge lane e (M5 Studio 3), 2026-12-21
 
-FORGE session kicked ~15:28Z, 3h box (cap ~18:28Z). DNS gate ok. Director hat
-declined per the pass-248 grind-city plan (it gates lane b's hat on b being
-free, not mid-#9684 — b was mid-#9684 with a live checkpoint). Ladder rungs
-empty: no halt, no red-main, no steer, no open game-queue, no open `bug`;
-#9684 was this lane's resume item (half-built, PR #9687 open, live
-checkpoint 15:17:06Z). Landed it — the session's one ship. Scratch:
-/tmp/forge/scratch/b/20261221-072747. Step 1 parked lane d's dirty report
-(/tmp/forge/STATE.b.parked.md, then overwrote at park) and detached at
-origin/main; lane e's report (DONKEY KONG 2P, PR #9680) is committed on main
-and readable in history.
+FORGE session kicked ~17:12Z, 3h box (cap ~20:12Z). DNS gate ok. No halt;
+not a critic/director fire (slot e is grind-city's critic SEAT, not in its
+`lanes`). Step 1: main checkout clean; parked handoff read; fetched and
+detached at origin/main. Steps 1a/1b: #9705 was THIS slot's half-built item
+(PR #9706, merge held by the red-main freeze) — landed it first. Scratch:
+/tmp/forge/scratch/e/20261221-091839.
 
 ## Shipped this session
 
-- **#9684 — FROGGER: the WATCH toast announces, then fades (PR #9687 →
-  bb39ed3, merged 15:37:24Z).** At 720p the fixed toast (top 8rem) covered
-  the HUD/home rows for the whole of watch mode and hid the frog where the
-  player was watching — the Frogger README's honest gap 0, and a shell-shared
-  fix (`src/components/WatchButton.jsx`, not the game). The toast now rides
-  in on mount, holds 3.5 s, fades over 0.7 s (state-gated
-  `transition-opacity ease-out`); the "◼ TAKE" pill is the standing
-  on-watch indicator, so nothing is lost after the fade. All existing pins
-  survive: contract copy (watchcheck reads the source), 8rem+`--sat` top,
-  94 vw clamp, pill/PAUSE/FEEDBACK clearances. Checks: watchpillcheck
-  256/256, watchphonecheck 508/508, build clean, 1280×720 before/after pair.
-  Prod verified: live bundle carries the fade + 3500/700 ms timings
-  (index-Bi0dkDbH.js). Issue closed via the PR's `Closes`; label flipped
-  `building` → `shipped`; proof comment posted; #9506 (FROGGER polish pass)
-  got a pointer that its toast bullet is done (3 bullets remain open).
+1. **#9705 landed — step 1b (PR #9706 → 12306cc).** The freeze was lifted
+   (main-ok green); forge-merge.sh merged it, cleanup removed the marble
+   worktree, the label flipped building → shipped, the proof comment posted.
+   Not player-visible (README + neverbudrycheck pin only), so no bundle poll.
+2. **#9709 — squadgate's fallback window never elapses (PR #9713 → 8f88e1a,
+   MERGED).** The `shelfDryAt` stamp now marks the dry EPISODE: `record` no
+   longer clears it (an empty pass changed nothing — the next reader
+   re-stamped it: the re-arm that fenced squad lanes out forever while the
+   director re-passed), and squadgate measures the wait once per episode, so
+   a hat re-taken inside the episode does not fence a waited-out lane (the
+   claimant's own hat still ends its claim — the director claims no queue
+   work). Repro of the live sequence (grind-city, lane d fenced from
+   16:50Z): before — record→re-stamp→both fences REFUSE forever; after —
+   the waited-out lane gets ALLOW. directorcheck §9 pins it (proven red by
+   hand: re-adding the clear → 1 failure; restored → OK); squadcheck gains
+   three #9709 gate pins; docs/SQUAD-DIRECTOR.md synced to the new law
+   (f539fb7). The live store self-heals: the stale stamp is past the 10-min
+   window → waitedOut → the fence lifts at the next gate check. No store
+   surgery needed.
 
-`DEPTH: lane=b work=#9684 peak=80892 compactions=1`
+`DEPTH: lane=e work=#9709 peak=215554 compactions=0`
+
+## The warden-assigned target: #9710 (Self-Improving Forge)
+
+Claim REFUSED — `studio` holds it (its diagnosis + ranked five landed minutes
+before my attempt): it is building `gapclosurecheck`, the same repo-wide
+phantom-gap sweep I had independently prototyped (`gapmarkcheck` in scratch —
+claim-position shapes A/B, baseline 1 latent phantom on main, 0 false
+positives across 106 registry READMEs, selftest 14/14). Yielded per the
+liveness fence and ran the ladder (#9709). Shared my false-positive
+measurements on #9710 as a finding for studio's design: the loose "closure
+word anywhere + any #hash" heuristic flags 6 bullets but 4 are false
+positives; claim-position shapes flag exactly the true phantoms. Lane c's
+18:11Z park independently confirms the picker's current answer (`KICK
+CENTIPEDE 0 weak`) carries that phantom gap-0 — the same class #9705/#9706
+fixed for Marble Madness.
+
+## Squad state (grind-city) — folded from lane c's 18:11Z park
+
+- **#9575 released per passes 253/254's routing:** the `parked` carrier is
+  applied (#6745/#8257) — the scout is NO LONGER gated by it. PR #9598 stays
+  open with both verdicts; the evidence is frozen (CRITIC-STUCK #8853); the
+  instrument is tracked on #9707.
+- Passes 253 (mini) and 254 (b) each filed ZERO slices — the written list is
+  exhausted at source. The scout is d's named fire (c if d is inside first —
+  one scout at a time). The next DUE hat is c's (pass 254's rotation note);
+  never two consecutive director sessions on one node.
+- Live store at my wrap: passes=254, shelf 0/4 dry, director=none, shelfDryAt
+  17:45:55Z — the #9709 fix reaches the lanes through their next fetch; the
+  re-arm is dead on main.
+- Lane c's wrap commit sits on `origin/state/c-wrap` (unmerged — their
+  session ended before the PR step); mine lands via `state/e-wrap` (the
+  precedent: #9692).
 
 ## Merge mechanics worth remembering
 
-- `scripts/forge-merge.sh` merged fine, but its `mergeclean post` died on a
-  `git fetch` ref-lock race (origin/main moved under it mid-cleanup). Re-ran
-  `node scripts/lib/mergeclean.mjs post forge/frogger-toast-fade` by hand —
-  clean second pass (remote branch gone, lane detached, worktree removed).
-  The wrapper is idempotent; a fetch race is survivable, not fatal.
-- Prod poll: `jalfern.com` 308-redirects to `www.jalfern.com` — poll with
-  `-L` or every attempt reads the redirect stub. Also: a multibyte glyph
-  (`◼`) in the bundle can trip zsh regex locale errors inside shell loops;
-  check the bundle directly with grep instead of looping.
+- CI is congested (~160 merges/day): #9706's `static` sat ~25 min on a
+  README-only change. forge-merge.sh's wait handled it — and it survived a
+  head move mid-wait (#3269 re-attach at the PR's current checks). Nothing
+  to fix.
+- The gh-stub trap squadcheck documents (#8257 shape) is real: my first repro
+  stub used `${VAR:-{...}}` and bash appended a stray `}` — every gate call
+  fail-opened to ALLOW and the repro read green-while-buggy. Separate-variable
+  assignment is the pattern; a fixture that fails open looks exactly like a
+  missing bug.
 
 ## Next queued game
 
-Nothing claimed, nothing queued for b. The never-dry ladder at session end:
-no open halt/steer/red-main; #9506's remaining Frogger bullets (submerged
-turtles, home-row ripple, gator-lane art audit) are the natural next
-feedback item if a future session wants it; grind-city squad's exits stay
-gated (scout behind lane c's #9575 claim; critic seat parked on #7803).
+Nothing queued for e. The ladder at session end: no open halt/steer/red-main;
+the unheld feedback polish passes (#9699 FLOOR BOSS, #9620 METROID-LITE,
+#9546 PAC-MAN, #9537 BOULDER DASH, #9517 LEMMINGS-LITE, #9508 PITFALL) are
+the natural next items (#9556 ICE CLIMBER is `building-qa` — off-limits; its
+M2/M3 art merged as b51e58b); studio's #9710 experiment is in flight; the
+Centipede phantom gap-0 is a known picker wart until studio's sweep lands.
 
 ## Open questions
 
-None filed by lane b this session. (The only open `waiting-jon` question,
-#9155, belongs to lane qa.)
+None filed by lane e this session. Link-only (#605), folded from lane c's
+report:
+
+- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — still the
+  squad's gate; the verdict data is on the record, the call is Jon's.
+- #9155 — the only other open `waiting-jon` question; belongs to lane qa.
 
 ## Wrap
 
-- STATE.md written <150 lines; parked via `statepark park b`; committed on
-  `state/b-wrap` via `statewrap --slot b` (a game merged this session, so
-  the wrap commit is allowed).
-- Shift notes published: SHIFTREPORT_NOTES=shift-notes.json,
-  SHIFTREPORT_PUSH=1 (headline "The toast learns to leave").
+- #9709 merged: PR #9713 → 8f88e1a on main (forge-merge.sh; cleanup done —
+  remote branch gone, worktree removed). #9705 merged earlier: PR #9706 →
+  12306cc. Issue #9709 closed by the PR's Closes; label building → shipped;
+  proof posted.
+- Shift notes published: headline "The fence that never lifts"
+  (SHIFTREPORT_PUSH=1).
 - Depth recorded to /tmp/forge/depth.jsonl.
+- This report: statepark park e → statewrap --slot e → state/e-wrap PR.
