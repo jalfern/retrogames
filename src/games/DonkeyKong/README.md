@@ -26,7 +26,7 @@ physics at 60 Hz.
 
 ## Verify
 ```
-npm run kongcheck            # rules + seat pins + 24-seed watch sweep
+npm run kongcheck            # rules + seat pins + alternating cabinet + 24-seed watch sweep
 npm run kongcheck -- --mutant # 17 planted bugs, every one must turn it red
 npm run kongcheck -- --mutant  # determinism + rule gates + rule mutants
 npm run kongdrive              # real Chrome: keys, seat, finale crash, restart
@@ -50,9 +50,23 @@ Ports: the browser checks read `DEV_PORT` (slot a 5173 / slot b 5178 / QA 5176).
   rAF loop and the QA contract feed): fresh attract world, PRESS overlay and
   VirtualControls return, watching clears. A looped demo that dies to barrels
   simply loops again — the cabinet never stops breathing. (Readability/feel.)
-- **OPEN (#9384 scout round 1): no second player.** The cabinet shipped player
+- **CLOSED (#9676 — the cabinet alternates).** The arcade shipped player
   alternating — P1 and P2 trade turns on the death, both books on the score
-  table. Ours is single-player only: one book, one life pool. (Mode.)
+  table; ours was single-player only. Now `2` on the attract (or the over
+  card) opens the alternating game and `1` returns to solo (Defender #3533
+  convention — a restart keeps the mode of the game you just left). P1's
+  terminal death banks `book1` and hands the climb to seat 2: fresh lives,
+  fresh fuse, fresh finale, and the deck rewound to the run's seed — both
+  seats face the same barrel pattern, `?seed=N` replays both turns
+  byte-equal. P2's terminal banks `book2`; the over card is the score table
+  (both books + PLAYER 1/2 WINS / TIE GAME) over the #9519 PRESS cue and the
+  attract loop. Per Jon's multiplayer law the CPU holds seat 2 by default —
+  the WATCH autopilot (`watchStep`) drives it, byte-equal to the watcher on
+  the same seed — and any climb key from a human joins (the #3630 law). The
+  mode keys are keyboard-only: the pad never dispatches digits, so the phone
+  path stays 1P with one touchpad. `stateHash` gains a
+  `T<turn>|<book1>|<book2>|<p2cpu>` channel on 2P runs only — every solo
+  witness stays byte-identical. (Mode.)
 - **CLOSED (#9507 — the run now opens with the climb-in movie).** The arcade's
   stage one introduces itself: DK carries Pauline up the tower, she calls
   HELP! from her perch, he answers with the first roar — and only then do the
@@ -301,3 +315,39 @@ folklore, and never sell a number here as "the arcade's". The one scoring
 fact Wikipedia does carry: bonus life at 7,000 — modelled since #9384 (the
 Honest-gaps bullet above carries the law); the remainder of the ledger stays
 unpriced.
+
+## Two players alternating (#9676 — the cabinet's turn door)
+
+The arcade (Williams 1981) shipped two players alternating on one cabinet;
+this is the mode the scout (#9384) found missing. The rules live in `sim.js`
+(`endTurn`), the shell only voices and tags them.
+
+- **The doors.** Both terminal doors (crush and capture at 0 lives) call
+  `endTurn(gs, ev)`. Solo takes the #9519 over door untouched. In 2P, P1's
+  terminal banks `book1`, sets `turn = 2`, zeroes `score`, restores
+  `START_LIVES`, clears `bonusLife` (the 7,000 pays once per player), resets
+  `lap` (escalation is per player) and **rewinds `rngState` to the run seed —
+  the fair deck**: both seats face the same barrel pattern, and `?seed=N`
+  replays both turns byte-equal. P2's terminal banks `book2` and takes the
+  over door; the shell's card is the score table (books + verdict) and the
+  #9519 beat/loop still ends the game.
+- **The CPU seat.** Jon's multiplayer law (AGENTS 2026-10-11): a CPU opponent
+  is the default. On P2's turn `p2cpu` holds the wheel and the sim drives
+  `watchStep` — the same proven route the WATCH seat uses (kongcheck pins the
+  two byte-equal on one seed). A human at the keyboard joins with the first
+  climb key (the #3630 law): the shell clears `p2cpu` and the key drives from
+  that tick; the watcher yields the wheel the same way.
+- **The mode keys.** `2` opens the alternating game, `1` returns to solo —
+  on the attract and the over card only, `startRun(mode)` with `null` keeping
+  the last mode (Defender #3533). Keyboard-only: VirtualControls never
+  dispatches digits, so phones keep the 1P tap-to-start path and one
+  touchpad. The attract teaches the key with one cycling line (rule #365).
+- **The witness.** `stateHash` appends `T<turn>|<book1>|<book2>|<p2cpu>`
+  only when `twoP` — a solo hash stays byte-identical, so every seeded floor
+  and replay witness above keeps its green. `cloneWorld` carries the books:
+  a rollout is the same world the seat plays in.
+- **Driving it.** DEV: `__dkTest.start(true)` opens the cabinet, `kill()`
+  sets up either door honestly (the sim decides turn or over), `probe()`
+  reads `twoP/turn/book1/book2/p2cpu`. DebugKit carries the same two cheats
+  plus the live state line. Visual leg on #9676: attract mode line, P1 tag,
+  handoff flash (`P2 CLIMBS - CPU SEAT`), score-table card, phone 1P pad.

@@ -127,14 +127,19 @@ const DonkeyKongGame = () => {
         }
 
         // Fresh run: seed regenerated (?seed=N wins), whole board rebuilt.
-        const startRun = () => {
+        // #9676 — `mode` picks the alternating cabinet (true = two players),
+        // null keeps the mode of the game you just left (Defender #3533
+        // convention — a restart never silently drops a 2P game).
+        const startRun = (mode = null) => {
+            const is2P = mode === null ? gs.twoP === true : mode === true
             seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)
-            gs = makeRun(seed)
+            gs = makeRun(seed, { twoPlayer: is2P })
             keys.ArrowLeft = keys.ArrowRight = keys.ArrowUp = keys.ArrowDown = keys.Space = false
             setAttractUi(false)
             gs.watching = false // watch never lingers — a new run starts in your hands
             setWatching(false)
             denyFx = 0 // fresh run: no leftover juice chrome
+            turnFlashUntil = 0 // #9676 — no leftover handoff flash
             noClimbCooldown = 0
             introTicks = INTRO_TICKS // #9507 — every run starts with the movie
             introPhaseFired = -1
@@ -149,6 +154,9 @@ const DonkeyKongGame = () => {
         // juice-only shell state (never hashed, never counted).
         let denyFx = 0
         let noClimbCooldown = 0
+        // #9676 — the seat-2 handoff flash: while it lives, the capsule names
+        // whose climb the cabinet just handed over (shell juice, never hashed).
+        let turnFlashUntil = 0
         // #9507 — the climb-in movie countdown (see INTRO_* above). Shell-side
         // only: the sim never ticks while it runs, so nothing below reads it.
         let introTicks = 0
@@ -191,6 +199,26 @@ const DonkeyKongGame = () => {
                 if (gs.attract || gs.over) { startRun(); seat(); return }
                 if (gs.watching) release(); else seat()
                 return
+            }
+
+            // #9676 — the mode keys (Defender #3533 / Missile Command #3630
+            // convention): `2` opens the cabinet's alternating two-player game,
+            // `1` returns to solo. Keyboard-only per Jon's multiplayer law — the
+            // pad never dispatches digits, so the phone path stays 1P.
+            if ((gs.attract || gs.over) && !e.repeat && (e.code === 'Digit1' || e.code === 'Digit2')) {
+                startRun(e.code === 'Digit2')
+                return
+            }
+
+            // #9676 — seat 2's join (the #3630 law): the CPU yields the climb
+            // to a human at the keyboard the moment a climb key lands. The key
+            // falls through and drives from this tick.
+            if (gs.twoP && gs.turn === 2 && gs.p2cpu && !gs.over && !gs.attract
+                && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'Space')) {
+                gs.p2cpu = false
+                if (gs.watching) release() // the watcher yields the wheel they just took
+                audioController.playTone(523, 0.09, 'square', 0.12)
+                audioController.playTone(784, 0.12, 'square', 0.12, 0.1)
             }
 
             // #9507 — any other key skips the climb-in movie, and the skipping
@@ -303,6 +331,14 @@ const DonkeyKongGame = () => {
                 audioController.playSweep(180, 45, 0.9, 'sawtooth')
             }
             if (ev.over && !gs.attract && gs.watching) release(false) // the run ends in your hands (silent)
+            // #9676 — P1 is out: the cabinet hands the climb to seat 2. Two
+            // rising calls (the HELP! family) and the handoff flash; the CPU
+            // takes the wheel until a human joins.
+            if (ev.p2turn) {
+                audioController.playTone(523, 0.07, 'square', 0.5)
+                audioController.playTone(784, 0.12, 'square', 0.5, 0.1)
+                turnFlashUntil = gs.tickN + 120
+            }
             // #9519 — the over card is not a dead end: after its beat the sim
             // stamps ev.attract and the cabinet loops itself back to the demo.
             // The fresh world clears every book; any key or tap starts the run.
@@ -1108,7 +1144,8 @@ const DonkeyKongGame = () => {
             ctx.fillStyle = '#ffffff'
             ctx.font = `${10 * scale}px monospace`
             ctx.textAlign = 'left'
-            ctx.fillText(`SCORE`, sx + 4 * scale, sy - 12 * scale)
+            // #9676 — the alternating cabinet's tag: whose climb is live.
+            ctx.fillText(gs.twoP ? (gs.turn === 1 ? 'P1 SCORE' : 'P2 SCORE') : 'SCORE', sx + 4 * scale, sy - 12 * scale)
             ctx.fillStyle = '#00ffff'
             ctx.fillText(`${gs.score}`, sx + 4 * scale, sy - 4 * scale)
 
@@ -1276,6 +1313,22 @@ const DonkeyKongGame = () => {
                 ctx.textAlign = 'start'
             }
 
+            // #9676 — the seat-2 handoff flash: the capsule names whose climb
+            // the cabinet just handed over (same capsule voice as the attract
+            // lines; shell juice, never hashed, never counted). Drawn after
+            // the world, in world space, so the backdrop cannot paint it out.
+            if (turnFlashUntil > gs.tickN) {
+                const msg = gs.p2cpu ? 'P2 CLIMBS - CPU SEAT' : 'P2 CLIMBS'
+                ctx.textAlign = 'center'
+                ctx.font = '8px monospace'
+                const w = 0.6 * 8 * msg.length
+                ctx.fillStyle = 'rgba(0,0,0,0.82)'
+                ctx.fillRect(GW / 2 - w / 2 - 5, GH - 23, w + 10, 13)
+                ctx.fillStyle = '#ffff00'
+                ctx.fillText(msg, GW / 2, GH - 14)
+                ctx.textAlign = 'start'
+            }
+
             // Attract mode overlay
             if (gs.attract) {
                 attractTick++
@@ -1320,6 +1373,16 @@ const DonkeyKongGame = () => {
                 ctx.font = '12px monospace'
                 ctx.textAlign = 'center'
                 ctx.fillText('GAME OVER', GW / 2, GH / 2)
+                // #9676 — the score table: both books and the cabinet's verdict
+                // ride the card — the alternating cabinet names the higher book.
+                if (gs.twoP) {
+                    ctx.font = '9px monospace'
+                    ctx.fillStyle = '#ffffff'
+                    ctx.fillText(`P1 ${gs.book1}   P2 ${gs.book2}`, GW / 2, GH / 2 + 14)
+                    const tie = gs.book1 === gs.book2
+                    ctx.fillStyle = tie ? '#ffff00' : (gs.book1 > gs.book2 ? '#ff8080' : '#80ff80')
+                    ctx.fillText(tie ? 'TIE GAME' : (gs.book1 > gs.book2 ? 'PLAYER 1 WINS' : 'PLAYER 2 WINS'), GW / 2, GH / 2 + 26)
+                }
                 // #9519 — the card answers itself: a blinking PRESS cue (same
                 // capsule voice as the attract overlay) says any key takes the
                 // fresh run, and after OVER_RETURN_TICKS the cabinet loops to
@@ -1328,7 +1391,7 @@ const DonkeyKongGame = () => {
                 if (Math.floor(gs.tickN / 24) % 2 === 0) {
                     const cue = { text: PRESS, size: 7, col: '#ffff00' }
                     const w = estWidth(cue)
-                    const cy = GH / 2 + 10
+                    const cy = GH / 2 + (gs.twoP ? 40 : 10) // #9676 — the table steps the cue down
                     ctx.fillStyle = 'rgba(0,0,0,0.82)'
                     ctx.fillRect(Math.round(GW / 2 - w / 2) - 5, Math.round(cy - cue.size * 0.9) - 2, Math.round(w + 10), Math.round(cue.size * 1.3) + 4)
                     ctx.font = `${cue.size}px monospace`
@@ -1384,7 +1447,10 @@ const DonkeyKongGame = () => {
                         }
                         // The watcher and the attract demo own the wheel; held
                         // keys only reach the tick when the human is driving.
-                        const input = gs.attract || gs.watching ? null : heldInput()
+                        // #9676 — so does the CPU seat: seat 2's turn is the
+                        // proven route's until a human joins.
+                        const cpuSeat = gs.twoP && gs.turn === 2 && gs.p2cpu
+                        const input = gs.attract || gs.watching || cpuSeat ? null : heldInput()
                         applyEvents(tickDonkeyKong(gs, input))
                         accumulator -= FIXED_DT
                     }
@@ -1422,6 +1488,10 @@ const DonkeyKongGame = () => {
                     flames: gs.fireballs.map(f => [Math.round(f.x), Math.round(f.y), f.onLadder ? 1 : 0]), // #3796 patrol readout
                     lap: gs.lap, // #3796 — escalation witness
                     bonusLife: gs.bonusLife ? 1 : 0, // #9384 — the cabinet's 1UP book
+                    // #9676 — the alternating cabinet's readout for the drive
+                    // harness (seat, books, and whose seat the CPU holds)
+                    twoP: gs.twoP ? 1 : 0, turn: gs.turn,
+                    book1: gs.book1, book2: gs.book2, p2cpu: gs.p2cpu ? 1 : 0,
                     // #3618 half-rung state for the drive harness
                     hang: gs.player.hanging,
                     brk: gs.player.climbLadder && gs.player.climbLadder.broken
@@ -1515,6 +1585,8 @@ const DonkeyKongGame = () => {
                     `score ${gs.score}  bonus ${gs.bonus}  lives ${gs.lives}  barrels ${gs.barrels.length}  1UP ${gs.bonusLife ? 'yes' : 'no'}`,
                     `jumpman ${Math.round(gs.player.x)},${Math.round(gs.player.y)} climb ${gs.player.climbing}  watching ${gs.watching}`,
                     `seed ${gs.seed}  tick ${gs.tickN}  over ${gs.over}`,
+                    // #9676 — the alternating cabinet's live state
+                    `mode ${gs.twoP ? '2P alternating' : 'solo'}  turn P${gs.turn}  books ${gs.book1}/${gs.book2}  seat2 ${gs.p2cpu ? 'CPU' : 'human'}`,
                 ],
                 actions: [
                     { label: 'Drop a barrel on the player', run: () => { gs.deathTimer = 0; gs.barrels.push({ x: gs.player.x, y: gs.player.y + 4, w: 10, h: 10, vx: 0, vy: 0, rot: 0, onLadder: false, falling: false }) } },
@@ -1522,6 +1594,11 @@ const DonkeyKongGame = () => {
                     // #3786 — burn the fuse to a single step from zero so the
                     // capture law is one second of watching, not fifty.
                     { label: 'Burn fuse to 100', run: () => { gs.bonus = 100; gs.bonusTick = 0 } },
+                    // #9676 — open the alternating cabinet (the mode key's cheat
+                    // twin), and set up the terminal honestly: lives at one, the
+                    // death spinning — the sim's own door decides turn or over.
+                    { label: 'Start 2P alternating game', run: () => startRun(true) },
+                    { label: 'Force terminal (lives 1, death)', run: () => { gs.lives = 1; gs.deathTimer = 90 } },
                 ],
             })
         }
