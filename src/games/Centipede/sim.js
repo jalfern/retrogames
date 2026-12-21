@@ -14,6 +14,28 @@ export const INVULN_TICKS = 90   // ~1.5 s blinking grace after a respawn
 export const scoreForSegment = (isHead) => (isHead ? 100 : 10)
 export const MUSHROOM_POINTS = 1
 
+// #9554 — THE FOUR-SHOT MUSHROOM. Wikipedia (verbatim): "each takes four
+// shots to destroy". Pre-law the garden spawned health-3 caps, so the
+// arcade's four-shot chew was really a three-shot chew. Dice-free: a constant.
+export const MUSHROOM_HEALTH = 4
+
+// #9554 — THE EXTRA LIFE. Wikipedia (verbatim): "An extra life is awarded
+// every 12,000 points." A pure threshold law: the run tracks the next
+// threshold, every crossing banks one life, and the next one rolls forward
+// (12,000 / 24,000 / …). Dice-free.
+export const EXTRA_LIFE_EVERY = 12000
+
+// The award law, pure: how many lives a payment of `score` against the
+// current threshold banks, and where the next threshold lands. A single fat
+// payment can cross more than one threshold at once. Dice-free — the run
+// state stays in index.jsx; the arithmetic lives here where the gate can
+// pin it.
+export const extraLifeAward = (score, nextExtraAt) => {
+    let lives = 0
+    while (score >= nextExtraAt) { lives++; nextExtraAt += EXTRA_LIFE_EVERY }
+    return { lives, nextExtraAt }
+}
+
 // --- The menagerie (#3604): the garden's three wandering threats ----------
 // 1981 point table, continued: spider pays proximity bands — the closer the
 // kill, the braver the shot. 900/600/300 are the arcade's published values;
@@ -52,7 +74,7 @@ export const munchCue = (distance) => {
 // chewing apart under shots. Poison survives every fate except a full
 // rebuild (startRun): the garden remembers.
 export const poisonMushroom = (m) => {
-    if (m.poison || m.health < 3) return false
+    if (m.poison || m.health < MUSHROOM_HEALTH) return false
     m.poison = true
     return true
 }
@@ -68,9 +90,9 @@ export const REVIVE_POINTS = 5
 export function reviveGarden(field) {
     let revived = 0
     for (const m of field) {
-        if (m.poison || m.health < 3) {
+        if (m.poison || m.health < MUSHROOM_HEALTH) {
             m.poison = false
-            m.health = 3
+            m.health = MUSHROOM_HEALTH
             revived++
         }
     }
@@ -106,8 +128,8 @@ export const STING_FLASH = 8 // frames the venom spark glows
 export const CHOMP_FRAMES = 6 // jaw-clamp frames on the devouring spider
 export const biteFlash = (x, y) => ({ x: x + 8, y: y + 8, vx: 0, vy: 0, life: BITE_FLASH, max: BITE_FLASH, flash: true, color: '#ffffff' })
 export const stingFlash = (x, y) => ({ x: x + 8, y: y + 8, vx: 0, vy: 0, life: STING_FLASH, max: STING_FLASH, flash: true, color: '#ffe27a' })
-// The scorpion stings the column: segments it touches turn red and race —
-// the same venom law the caps obey.
+// The scorpion stings the column: segments it touches take the same venom
+// law the caps obey — the red mark, and the armed dive (#9554).
 export const scorpionStings = (scorpion, seg) => (
     Math.abs(scorpion.x - seg.x) < STING_REACH && Math.abs(scorpion.y - seg.y) < STING_REACH
 )
@@ -150,7 +172,7 @@ export function mushroomField(rand, width, height) {
             if (!seats(cells)) continue
             for (const [cx2, cy2] of cells) {
                 taken.add(cx2 + ',' + cy2)
-                field.push({ x: cx2 * CELL_SIZE, y: cy2 * CELL_SIZE, health: 3 })
+                field.push({ x: cx2 * CELL_SIZE, y: cy2 * CELL_SIZE, health: MUSHROOM_HEALTH })
             }
             seated = true
         }
@@ -160,7 +182,7 @@ export function mushroomField(rand, width, height) {
         field.push({
             x: Math.floor(rand() * cols) * CELL_SIZE,
             y: (top + Math.floor(rand() * span)) * CELL_SIZE,
-            health: 3,
+            health: MUSHROOM_HEALTH,
         })
     }
     return field
@@ -240,6 +262,27 @@ export const crawlClamp = (c, height) => {
         c.crawl = false
     }
     return c.crawl
+}
+
+// #9554 — THE POISON DIVE. Wikipedia (verbatim): "A centipede touching a
+// poison mushroom will attack straight down toward the bottom, then return
+// to normal behavior upon reaching it." Before this law venom was a flat
+// double-speed rule (`c.fast ? 2 : 1`) — red meant "faster", never "angrier".
+// Now the venom law has teeth: touching a poisoned cap (or taking a scorpion
+// sting) arms a straight-down attack at POISON_DIVE_SPEED. The dive skips
+// the turn/drop/cap-bounce laws entirely — nothing redirects it — until the
+// crawl floor pins it (#9387), at which point normal behavior resumes.
+// c.fast stays the red mark (the #3726 QA contract and the segment renderer
+// read it); c.dive is the attack state. Dice-free: a pure function of
+// position, so ?seed=N replays stay bit-exact.
+export const POISON_DIVE_SPEED = CELL_SIZE / 4 // 4 px/tick — a committed lunge
+
+export const poisonSegment = (c, height) => {
+    c.fast = true // the red mark: renderer, QA contract, the sting guard
+    // Arm the attack only from above the floor: a segment already crawling
+    // IS at the bottom — there is no "straight down toward the bottom" left.
+    if (!c.crawl && c.y < crawlFloor(height)) c.dive = true
+    return c.dive === true
 }
 
 // #9567 — SIDE-HEADS, the second half of the bottom law. Same Wikipedia

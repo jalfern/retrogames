@@ -13,9 +13,10 @@ flea answers anyone foolish enough to fire into empty sky.
 - **Technique:** chunky 16px pixel sprites over a near-black gradient
   garden; everything generated in code, no assets.
 - **Palette and light:** no moon — the garden lights itself. Cap colors carry
-  the laws (teal full, amber chewed, pink near-gone, red scorpion venom,
-  green the chain's body), cream stems, an earth-and-grass strip under the
-  pad; spore dither and stalk silhouettes give the mid-field depth.
+  the laws (violet full, then teal → amber → pink as the cap is chewed down,
+  red scorpion venom, green the chain's body), cream stems, an earth-and-grass
+  strip under the pad; spore dither and stalk silhouettes give the mid-field
+  depth.
 - **The one thing that gets real care:** the zapper's glide (ART.md rule 2) —
   it leans into travel, a thrust plume flickers under the skirt while moving,
   spent sparks settle and fade after the motion ends; the life pips stay
@@ -56,8 +57,11 @@ flea answers anyone foolish enough to fire into empty sky.
 - **Scorpion** — the quicksilver streak. Crosses the garden band at 4 px/tick
   with a zigzag dip, poisoning every *full* cap it passes (`poisonMushroom`
   refuses already-chewed ones — the arcade's dying caps don't double-dip).
-  Poisoned caps render red; a centipede segment that crosses venom turns red
-  (`c.fast`) and races at double pace until the wave rebuilds. One shot, 1000.
+  Poisoned caps render red; a centipede segment that crosses venom keeps the
+  red mark (`c.fast`) and — while above the crawl floor — commits to a
+  straight-down dive (`poisonSegment`, `POISON_DIVE_SPEED` = 4 px/tick),
+  returning to normal behavior the moment the floor pins it (#9554, the
+  arcade law verbatim). One shot, 1000.
   Exits the far side; the cadence restarts.
 - **Flea** — the reward you summon. A bullet that flies clear out of the
   field was aimed at empty sky; the sky answers with a flea at that column
@@ -234,28 +238,41 @@ identical seeded drives answer identically including what was seen en route.
   cap. The scatter (position, direction) rolls on the run's stream at spawn
   only, so `?seed=N` replays stay bit-exact. Proof: centipedechek §waveladder
   (13 pins, 4 mutants).
-- **Mushroom shots**: Wikipedia (verbatim) "each takes four shots to
-  destroy"; ours is `health: 3` (the "port baseline" above). The arcade
-  chews faster than we do.
+- **Mushroom shots**: CLOSED (#9554) — Wikipedia (verbatim) "each takes four
+  shots to destroy"; the garden now obeys. `MUSHROOM_HEALTH = 4` in `sim.js`
+  — every spawn, heal, and guard reads the law, never a bare 3 — and the full
+  cap wears a violet fourth-shot skin (`MUSHROOM_SKIN[4]`) above the
+  teal/amber/pink chew ladder (cap widths 14/12/10/8, toadstool spots on the
+  full cap only). Proof: centipedechek §#9554 (30 pins, 9 mutants).
 - **CLOSED — Flea motion (#9554)**: Wikipedia (verbatim) "Fleas drop
   vertically and disappear upon touching the bottom of the screen,
   occasionally leaving a trail of mushrooms in their path when only a few
   mushrooms are in the player movement area". The port now obeys: a vertical
   drop (no drift, no bounce, no life timer), exit at `f.y >= state.height`,
-  and a trail of fresh health-3 caps at row crossings while the garden holds
+  and a trail of fresh full caps (`MUSHROOM_HEALTH` = 4, #9554) at row
+  crossings while the garden holds
   ≤ 8 caps (`TRAIL_FEW`), dice on the run's stream (`TRAIL_DICE`) so seeded
   replays stay bit-exact. It no longer *eats* the caps it touches — the
   arcade trail adds, it does not subtract. Points (200) and two shots to
   kill were already the arcade's. Proof: centipedechek §menagerie (4 pins,
   3 mutants) + centipedadrive's sky-shot summon.
-- **Poisoned centipede**: Wikipedia (verbatim) "A centipede touching a
-  poison mushroom will attack straight down toward the bottom, then return
-  to normal behavior upon reaching it." Ours instead doubles its horizontal
-  speed for the rest of the wave (`c.fast`) — the venom races, it doesn't
-  dive.
-- **Extra life**: Wikipedia (verbatim) "An extra life is awarded every
-  12,000 points." Ours has no extra-life mechanic at all — three lives or
-  game over.
+- **Poisoned centipede**: CLOSED (#9554) — Wikipedia (verbatim) "A centipede
+  touching a poison mushroom will attack straight down toward the bottom,
+  then return to normal behavior upon reaching it." The port now obeys:
+  `poisonSegment(c, height)` in `sim.js` keeps the red mark and arms the dive
+  only while the segment is above the crawl floor; the movement block gives
+  the dive its own straight-down branch (turns and cap-bounces cannot
+  redirect it), and the floor pin releases it (`c.dive = false; c.vy = 0`)
+  so normal behavior resumes verbatim. The old "double pace" venom rule is
+  gone; both poison sources (cap contact, scorpion sting) route through the
+  same law. The QA contract counts live dives (`diving`) beside the red
+  segments. Proof: centipedechek §#9554.
+- **Extra life**: CLOSED (#9554) — Wikipedia (verbatim) "An extra life is
+  awarded every 12,000 points." Every score site pays through one `addScore`
+  helper; the pure `extraLifeAward(score, nextExtraAt)` law in `sim.js` banks
+  a life on each crossing of `EXTRA_LIFE_EVERY` = 12,000 and rolls the next
+  threshold (12,000 / 24,000 / …) — a fat payment can cross two at once. A
+  rising-triad chime marks the award. Proof: centipedechek §#9554.
 - **UNVERIFIED — on-screen shot cap**: the common account is that the
   arcade allows a single dart on screen at a time; Wikipedia is silent, and
   no allowed source was witnessed. Ours caps at 3 (`fireBullet`). Marked
