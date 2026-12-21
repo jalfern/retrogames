@@ -246,23 +246,35 @@ await wait(500)
     // top 0.75-4.75rem+). Pre-#4268 the row sat at top-2 — ARCADE printed
     // over the pips/BEAM and the phone score printed over PAUSE.
     // Bounding boxes can catch what a glance missed.
-    {
-        const clash = await page.evaluate(() => {
-            const rects = sel => [...document.querySelectorAll(sel)]
-                .map(el => el.getBoundingClientRect())
-                .filter(b => b.width > 2 && b.height > 2)
-            const hits = []
-            const chrome = rects('[data-nav="arcade"], [data-nav="pause"], [data-nav="linkpads"], [data-feedback="open"], [data-watch-toggle]')
-            for (const h of rects('[data-hud]')) {
-                for (const c of chrome) {
-                    if (h.left < c.right && c.left < h.right && h.top < c.bottom && c.top < h.bottom) {
-                        hits.push(`${h.width.toFixed(0)}x${h.height.toFixed(0)}@${Math.round(h.left)},${Math.round(h.top)} x chrome@${Math.round(c.left)},${Math.round(c.top)}`)
-                    }
+    const hudChromeClash = () => page.evaluate(() => {
+        const rects = sel => [...document.querySelectorAll(sel)]
+            .map(el => el.getBoundingClientRect())
+            .filter(b => b.width > 2 && b.height > 2)
+        const hits = []
+        const chrome = rects('[data-nav="arcade"], [data-nav="pause"], [data-nav="linkpads"], [data-feedback="open"], [data-watch-toggle]')
+        for (const h of rects('[data-hud]')) {
+            for (const c of chrome) {
+                if (h.left < c.right && c.left < h.right && h.top < c.bottom && c.top < h.bottom) {
+                    hits.push(`${h.width.toFixed(0)}x${h.height.toFixed(0)}@${Math.round(h.left)},${Math.round(h.top)} x chrome@${Math.round(c.left)},${Math.round(c.top)}`)
                 }
             }
-            return hits
-        })
+        }
+        return hits
+    })
+    {
+        const clash = await hudChromeClash()
         r.check('HUD pills sit clear of the chrome pills (#4268)', clash.length === 0, clash.slice(0, 3).join(' | '))
+        // ---- #9495: the same contract at phone portrait. The row is full-width
+        // and the WATCH dock owns the right corner; at 390px the left cluster ran
+        // under the pill and the score printed over it. The dock column is now
+        // reserved in the row — pin the check at the size that broke, so a
+        // wide-viewport-only green cannot hide the phone overlap.
+        await page.setViewportSize({ width: 390, height: 844 })
+        await wait(300)
+        const phoneClash = await hudChromeClash()
+        r.check('the phone-portrait HUD clears the WATCH dock (#9495)', phoneClash.length === 0, phoneClash.slice(0, 3).join(' | '))
+        await page.setViewportSize({ width: 900, height: 640 })
+        await wait(300)
     }
     // ---- #4269 art pass: the shared shell footer stays opted out ----
     // JALFERN.COM + METROID-LITE printed over the floor row the hunter walks
