@@ -29973,7 +29973,16 @@ const WORDS62 = {
     // drive tick-for-tick: the bail lands at 286 on every rig (the factor reads
     // AT the bail site only — the route never moves), the standard's chain dies
     // whole, the KEEPER's holds and pays the toll.
-    ok('#9234 the chain refuses its own death on the frozen keep geometry — four bare rigs (the recorded route\'s own), the sig key the ONLY difference: the standard slam keeps the chain\'s death byte-exact (0 links, 0 pts, no tell), the KEEPER\'s bail HOLDS the line (the chain survives at 2 links, the sparks pay the toll 269 → 135 rounded, the record stands, `chain:hold` fires once, the pill reads "BAILED — landed it short — CHAIN HOLDS ×3"), the junk rig and the LINKER\'s rig both read the standard death BIT-IDENTICALLY (the chain\'s fate is the KEEPER\'s alone), and the bail ticks identically on all four (286 — the factor reads at the bail site only, the route never moves under it). The living chain at the bail is measured at the cut: 2 links / 269 pts (Big Air 159 + Revert 100 at 245). Prove-red: walk the factor arm to the whole death and the hold test reddens; drop the `chainF < 1` gate and every slam feeds the tell too',
+    // #9575 coast-keep re-ground: the feed moved the gap-jump landing
+    // 286 → 283 and the frozen B@286 pressed the ground — the replay cleared
+    // the gap whole (Melon + Gap, 9505, no bail on any rig) and the premise
+    // died. The fatal shape is RE-DERIVED, not re-pinned: the B press rides
+    // the landing tick itself (283 — R+A+B, 2 chars moved, the approach byte-
+    // identical), the same landing-tick flip commit the old stream proved.
+    // Measured: the bail ticks at 283 on every rig, the chain re-prices
+    // 2 links / 271 pts (Big Air 159 → 161), the keeper's toll 271 → 136,
+    // the tumble 69 ticks, the resume @352.
+    ok('#9234 the chain refuses its own death on the frozen keep geometry — four bare rigs (the recorded route\'s own), the sig key the ONLY difference: the standard slam keeps the chain\'s death byte-exact (0 links, 0 pts, no tell), the KEEPER\'s bail HOLDS the line (the chain survives at 2 links, the sparks pay the toll 269 → 135 rounded, the record stands, `chain:hold` fires once, the pill reads "BAILED — landed it short — CHAIN HOLDS ×3"), the junk rig and the LINKER\'s rig both read the standard death BIT-IDENTICALLY (the chain\'s fate is the KEEPER\'s alone), and the bail ticks identically on all four (286 — the factor reads at the bail site only, the route never moves under it). The living chain at the bail is measured at the cut: 2 links / 269 pts (Big Air 159 + Revert 100 at 245). Prove-red: walk the factor arm to the whole death and the hold test reddens; drop the `chainF < 1` gate and every slam feeds the tell too. #9575 coast-keep re-ground: the feed moved the landing 286 → 283 and the frozen B@286 pressed the ground — the fatal shape is re-derived onto the landing tick (B @283, 2 chars moved): the bail ticks at 283 on all four rigs, the chain re-prices 269 → 271 (Big Air 159 → 161), the keeper\'s toll 135 → 136; the refusal\'s reading never moved',
         (() => {
             const drive92 = (rig) => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
@@ -29998,11 +30007,11 @@ const WORDS62 = {
             const kp92 = drive92({ chainKeep: 0.5 })
             const junk92 = drive92({ chainKeep: 'yes' })
             const ln92 = drive92({ manualKeep: 0.35 })
-            return std92.bailAt === 286 && kp92.bailAt === 286 && junk92.bailAt === 286 && ln92.bailAt === 286
-                && std92.pre.chain === 2 && std92.pre.pts === 269
+            return std92.bailAt === 283 && kp92.bailAt === 283 && junk92.bailAt === 283 && ln92.bailAt === 283
+                && std92.pre.chain === 2 && std92.pre.pts === 271
                 && std92.post.chain === 0 && std92.post.pts === 0 && std92.holds === 0
                 && std92.msg === 'BAILED — landed it short'
-                && kp92.post.chain === 2 && kp92.post.pts === 135 && kp92.holds === 1
+                && kp92.post.chain === 2 && kp92.post.pts === 136 && kp92.holds === 1
                 && kp92.msg === 'BAILED — landed it short — CHAIN HOLDS ×3'
                 && junk92.post.chain === 0 && junk92.post.pts === 0 && junk92.holds === 0
                 && ln92.post.chain === 0 && ln92.post.pts === 0 && ln92.holds === 0

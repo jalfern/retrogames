@@ -143,6 +143,18 @@
 //       open-loop replay reproduces the recorded drive tick-for-tick (0 hash
 //       mismatches over 420). grindcheck's #8921 rows re-pin the vt band
 //       (5.251 → 5.257) and #9077's resume pop re-measures 6.75 @212.
+// #9575 (2026-12-21) — keep RE-DERIVED: the coast-keep feed moved the
+//       gap-jump landing 286 → 283 — the frozen B@286 (the landing-tick flip
+//       commit that could never complete, "BAILED — landed it short") now
+//       pressed the ground and the replay cleared the gap whole (Melon + Gap,
+//       9505, no bail on any rig); the law's premise died. The fix re-derives
+//       the fatal shape, not the pins: the B press rides the LANDING TICK
+//       itself (283 — R+A+B; 2 chars moved, the approach byte-identical).
+//       Measured on all four rigs: the bail ticks at 283, the living chain
+//       re-prices 2 links / 271 pts (Big Air 159 → 161), the keeper's toll
+//       271 → 136 (CHAIN HOLDS ×3), the junk + Linker rigs read the standard
+//       death byte-identically, the tumble runs 69 ticks, the resume @352.
+//       grindcheck's #9234 row re-pins to the measured values.
 // v0  = the planner's win line (#9575 re-cut): the whole word on the
 //       carried line — S@14/K@302/A@872/T@918/E@1023, win at 1023, score
 //       20890, max speed 9.81 m/s (the #9258 freeze's 14/303/867/915/1023
@@ -211,23 +223,26 @@ export const STREAMS = {
   //       way after the roster recording measured STALE (the carry stream's
   //       recorded Linker carry is dead on the shipped sim — no manual words,
   //       the route moved under the frozen pads; measured: the replay rides a
-  //       trick line that banks at 9495). The slice's own clause (#8764's, via
-  //       #8522 item 1) rides the re-derived stream: keep embeds the carry
-  //       route's first 286 ticks VERBATIM (the trick build — Big Air + Revert
-  //       at 245, the chain living at 2 links / 269 pts) and appends the
-  //       measured bail tail: the B hold @286 — the rider reaches the gap's
-  //       landing in the air and reads short ("BAILED — landed it short", the
-  //       chain living at the bail), then a neutral 173-tick ride-out (the
-  //       tumble 286-414, the resume @415). The A/B pair: the same text under
-  //       the bare rig (the chain dies whole — 0 links / 0 pts) vs the
-  //       chainKeep key (the chain HOLDS — 2 links, the sparks pay the toll
-  //       269 → 135 rounded, the record stands, `chain:hold` fires; measured,
+  //       trick line that banks at 9495), and re-derived AGAIN at #9575 (the
+  //       coast-keep feed moved the gap's landing 286 → 283 — the frozen
+  //       B@286 pressed the ground and the replay cleared the gap whole). The
+  //       slice's own clause (#8764's, via #8522 item 1) rides the re-derived
+  //       stream: keep rides the carry route's approach verbatim to the
+  //       landing (the trick build — Big Air + Revert at 244, the chain
+  //       living at 2 links / 271 pts) and the fatal press rides the LANDING
+  //       TICK itself: the B @283 (R+A+B — the flip commit can never complete,
+  //       the rider reads short, "BAILED — landed it short", the chain living
+  //       at the bail), then a neutral ride-out (the tumble 283-351, 69
+  //       ticks, the resume @352). The A/B pair: the same text under the bare
+  //       rig (the chain dies whole — 0 links / 0 pts) vs the chainKeep key
+  //       (the chain HOLDS — 2 links, the sparks pay the toll 271 → 136
+  //       rounded, the record stands, `chain:hold` fires; measured,
   //       tick-for-tick, the junk and the Linker rigs reading the standard
   //       death byte-identically). ?rider=keeper seats the rig on the harness
   //       reset (empty card = barefoot — the stance multiplies zero, so the
   //       sheet IS the only difference). The open-loop replay reproduces the
   //       recorded drive tick-for-tick.
-  keep: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASSSSSSSSSSSSSSSSSSSSSSSSSSSSSSgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 460
+  keep: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASSSSSSSSSSSSSSSSSSSSSSSSSSSySSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 460
   // coping = #8921 THE COPING STREAM (v13 = makeBot(13), seed 7, #9575 re-record, frozen
   //       headless against the shipped sim, 420 ticks): the DARE hunt's own
   //       approach (v12's byte — settle north-ish off the spawn, push to
