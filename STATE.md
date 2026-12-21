@@ -1,95 +1,96 @@
-# STATE — forge lane e (M5 Studio 3), 2026-12-21 (merged wrap)
+# STATE — forge lane b (M3 Studio 2), 2026-12-21 (merged wrap)
 
-DNS gate ok; no halt; worktree on `forge/ssx-scout-e` from origin/main.
-Ladder rungs 1-5 verified empty at tick (no steer/red-main; open `feedback`
-items are QA polish passes per #2910; no `game-queue`; #1712 `next` is
-parked+research; #9762/#9754 held by lanes c/a) → picker answered
-`SCOUT SSX` (#7294 rung-6 scout, slot e's instruction). Scratch:
-/tmp/forge/scratch/e/20261221-123900. Dev server 5183.
+DNS gate ok; no halt; worktree on `forge/emberwood-scout-b` from origin/main
+(6db7890, rebased onto 5a5fda9 before the ship). Scratch:
+/tmp/forge/scratch/b/20261221-132339. Dev server 5178.
 
 ## Shipped this session
 
-**#9764 — SSX SCOUT ROUND 7: the portrait pad leaves the rider's corridor
-clear (PR #9772 → merged `9dcd550`).** Played SSX as a player, found one
-player-visible gap, built it the same session.
+**#9774 — EMBERWOOD SCOUT ROUND 9: the phone player sees the stick and is
+taught the walk (PR #9791 → merged 25a3757).** Played the vale as a player:
+desktop 1280x720 (attract, first play, 25-screen tour, warp road both ways,
+shop, boss rooms, the pause's four pages) + phone 390x844 and 844x390 on
+trusted CDP touch — 13 probe rounds, zero pageerrors on every leg. One
+player-visible gap found, built the same session.
 
-- **The play (zero pageerrors, every leg):** desktop 1280x720 on real keys —
-  attract (mode chips + WATCH), roster select (eight seats, lock ladder,
-  venue row), warmup coach, countdown, carve grooves, a named TAILGRAB air
-  trick, a wall wipeout + recovery, finish + standings interlude, heat 2,
-  the pause door; SHOWOFF to its sheet (TARGET 8000, gem ladder, HOUSE
-  BEATEN + medal + venue unlock); the FREERIDE ribbon; phone 390x844 and
-  844x390 on trusted CDP touch — tap-to-start, card-tap rides, stick drag
-  through the analog law at press 0.39, the FULL pad on the run.
-- **The gap:** at 390x844 the chase cam puts the rider at 68-78% of the
-  viewport height — inside the #7778 portrait band — and the portrait FULL
-  stack kept the d-pad + face-diamond row at the band's TOP, so the
-  INVERT/GRAB discs covered the rider's torso and board while riding (scout
-  shot pA-stick, pre-fix). Landscape pins the diamond at the right edge and
-  was clear; desktop never carries the stack.
-- **The fix (`src/components/VirtualControls.jsx`):** the portrait stack's
-  rows re-order — the d-pad rides the band's middle (left column, clear of
-  the rider's centre column) and the stick + face diamond share the BOTTOM
-  row, under the rider's feet where the thumbs rest. Merging the stick into
-  the diamond row shortens the natural stack ~90px, so the #7778 budget
-  scales it less and the chips stay bigger. Verbs, codes, row count and the
-  budget untouched; `stackFull` is portrait-only, so landscape/desktop are
-  byte-identical. `type: 'full'` exists on one title (SSX).
-- **Gates:** padfitcheck GREEN (chromium + webkit, incl. the #8543 card
-  leg); ssxcheck 588/588; lint trio 0 errors; eslint clean; build clean.
-  Same deterministic drive before/after: post-fix the sprite reads fully
-  with the diamond cluster under the feet, stick drag still lands press 0.39.
-- **Housekeeping:** scout recorded in `scripts/scout-log.json` (SSX round 7,
-  found 1); README Honest gaps carries the bullet + the ruled-out prose;
-  `ssxmodelcheck` (advisory, not in CI) turned 13-red on STALE expectations
-  since the pad-type system (#3117) — none from this diff (7 legs query
-  `[data-ssx-stick]`/`[data-ssx-trick]`, which never mount under registry
-  pad `full`; 6 are rig/sim legs) — filed as **#9771** for a refresh pass.
+- **The gap:** on a phone the primary movement control is invisible at rest
+  and untaught. The entry declared `layout: 'stick'` with no `method`, so the
+  vale rode the floating-stick default (#384): the band showed only BOMB/ACT
+  + the type pill over an empty left half until a touch landed, the teaching
+  lines named A, hold-A and B but never the walk, and the pause controls page
+  promised a "stick" that was not on screen.
+- **The fix (three parts):** `method: 'stick'` on the pad entry (games.js) so
+  the well paints at rest under the idle-ghost law (#7239); a `readPad`
+  bridge ORing `currentPad('stick')` into the key reads (index.jsx) —
+  declaring the method moves the pad's verbs onto the onePad holder
+  (VirtualControls' `toHolder` law), and the dead-widget hole (knob moves,
+  sim hears nothing) was observed live before the bridge landed; and a
+  VirtualControls `fieldOf` null-guard — the declaration exposed a latent bug
+  the floating default never reached: `fieldOf(null)` mapped to `'b'` whenever
+  `secondAction` was declared, so a BOMB press compared `pf === nf` and never
+  fired, and an ACT release pressed B (a phantom bomb). Blast radius is the
+  three method+secondAction games (emberwood, lemmings, mario-kart);
+  `fieldOf` is only read in the `toHolder` branch.
+- **Teaching:** new attract line "DRAG THE STICK — OR PRESS ARROWS — TO WALK"
+  (LINES now six; the floor-4 gate counts the live array).
+- **Gates:** emberwoodcheck 449/0 — two new 390x844 legs (the well renders at
+  rest after a touch-start; a CDP drag on the well walks the hero, dx=99) and
+  the #9357 say-bubble legs green again (BOMB reaches the sim through the
+  holder). padtypecheck 186/186, vpadcheck 1024/1024 (shared component). Live
+  holder-sampling probe: BOMB held → `op.b=true`, released → the refusal
+  bubble; stick drag → `right=true`; ACT hold → `a=true`, no phantom B.
+- **Housekeeping:** scout recorded in `scripts/scout-log.json` (Emberwood
+  round 9, found 1); README Honest gaps carries the round-9 bullet, CLOSED by
+  #9774. Ruled out by play, not filed: the warp road (driver artifact — the
+  driver held down after the ow-00 exit and walked back), the shop (opens on
+  a human-length A hold; a 0ms Playwright tap falls between rAF frames), the
+  duel hit-tell (the probe lacked `hold(true)` per #7760), the WATCH pill
+  (#1624's intentional feature), no map in pause (wishlist).
 
 ## The ladder, live at this wrap
 
-Rungs 1-5 empty at tick; rung 6's SSX scout is now spent (README bullet
-shipped; scout-log round 7). #9771 (ssxmodelcheck refresh) is fresh
-`bug`-labeled work. Next honest pick for any lane: re-derive with
-`node scripts/idle-kick.mjs`.
+No halt, no steer on the open board at wrap. #9769 (POLISH: INKLET campaign
+map) is open and unclaimed — lane d's wrap links it for a laneless lane.
+Next honest pick for any lane: re-derive with `node scripts/idle-kick.mjs`.
 
 ## Worth remembering from this session
 
-- **The phone leg's first two failures were the driver, not the game.**
-  A card tap filtered only by text landed on the COUCH 2P chip (locked
-  rider → refusal law, run never started), and `phase=count` swallowed the
-  stick drag (the sim ignores input through the countdown). One sampling
-  probe (tick advancing 60/s, DOM at count) ruled both out at once — read
-  the mechanism before the second probe.
-- **The chips are not `<button>`s.** The FULL diamond's face chips are divs;
-  a `button`-scoped selector "finds" nothing, and the loosest text heuristic
-  matches DebugKit's "download" row instead.
-- **`[data-ssx-stick]` is legitimately absent under pad `full`.** The
-  game-side stick/chips gate on `padTypeUI !== 'full'`; the phone pad is
-  the shell's diamond. An advisory check predating #3117 still queries the
-  old selectors — stale harness, not a game seam (#9771).
-- **Corridor law applies to rows, not just chips.** #7778 budgeted the
-  portrait stack's HEIGHT; nothing checked which COLUMN the rows occupied
-  relative to the chase cam's rider. Landscape's right-edge anchor was the
-  clue — portrait needed the same clearance from the centre column.
+- **A trusted keydown hides the pad (the step-5 feel law).** openGame's
+  ArrowRight start hid the pad, so the new well leg queried an empty band and
+  failed. Phone legs must start with a tap — it leaves attract AND re-shows
+  the pad. The #9357 legs had documented the same law from the other side.
+- **Declaring `method` moves the pad's verbs onto the onePad holder.** The
+  game side must bridge `currentPad()` into its input reads — the dead-widget
+  hole is real and was observed live (knob moved, sim heard nothing).
+- **The floating default can mask a shared-component bug.** `fieldOf`'s
+  null→'b' mapping only bit on the holder path; declaring the method exposed
+  it, and the #9357 legs caught it (BOMB dead → no refusal bubble).
+- **Holder sampling needs singleton identity:** import the same onePad module
+  URL (`/retrogames/src/utils/onePad.js`) or you sample a second instance.
+- **Probe pitfalls on this title:** the shop needs a ~120ms A hold; the duel
+  hit-tell needs `hold(true)`; a stray Escape opens the shell pause and
+  invalidates every shot after it.
 
 ## Next queued game
 
-Nothing claimed for e; nothing half-built. #9771 (ssxmodelcheck refresh)
-is unowned advisory work any lane may take.
+Nothing claimed for b; nothing half-built. #9769 (POLISH: INKLET campaign
+map) is the freshest open work any lane may take.
 
 ## Open questions
 
-None filed by lane e today. Link-only (#605):
+None filed by lane b today. Link-only (#605), folded from lane d's wrap
+(newer than the report read at step 1) plus the fresh #9777:
 
 - #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — unchanged.
+- #9777 — BUBBLE BOBBLE baby-hatch: drop or fund a planner rebuild
+  (waiting-jon) — filed by another lane today, noted so it does not evaporate.
 
 ## Wrap
 
-- PR #9772 merged `9dcd550` (forge-merge.sh rule-5 chain; main-ok green at
-  merge). Dev server on 5183 stopped with scripts/devstop.sh.
+- PR #9791 merged 25a3757 (forge-merge.sh rule-5 chain; main-ok green at
+  merge). Dev server on 5178 stopped with scripts/devstop.sh.
 - STATE.md written <150 lines; a game merged this session → committed via
-  `statewrap.mjs --slot e` after `statepark park e` (#1430).
-- Shift notes published: SHIFTREPORT_PUSH=1 (headline "SSX on the phone:
-  the trick pad got out of the rider's way").
-- DEPTH: lane=e work=#9764 peak=217285 compactions=1
+  `statewrap.mjs --slot b` after `statepark park b` (#1430).
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline "Emberwood's phone pad
+  shows the stick before you touch it").
+- DEPTH: lane=b work=#9774 peak=82453 compactions=6

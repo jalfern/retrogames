@@ -51,6 +51,22 @@ strip), hero select, attract replaying `plan(2)`'s deathless first-person run.
   before you walk it, and the side panel's rows were re-spaced to close the
   dead band above the narrator strip. Art-only; no gameplay change.
 
+## Polish pass (#9785, follow-up to the #9781 art pass)
+
+- **Grain survives the upscale.** The #7702 speckles read as flat paint once
+  224×200 was letterboxed up: each slab now carries its OWN pit/glint pair
+  (the slab tone pushed toward black / pulled toward white — on the ceiling
+  toward the wall `lite`, so the vault still reads unlit), two of each per
+  stone, 2px on near stones where the mark still reads after the scale.
+  Still seeded and hashed per cell (no `Math.random`, no shimmer), still
+  world-projected from cell-local coords.
+- **Gold reads as gold three tiles out.** The pickup is now a shaded
+  coin-pile silhouette baked locally in this shell: bright upper coins, one
+  glint, a shadowed base row that grounds the pile — stepped, not a smear.
+  The shared `art.js` gold is untouched; the overhead GAUNTLET keeps its own.
+- Art-only: no gameplay, controls or difficulty change; the shared Gauntlet
+  engine (`sim.js`, `art.js`, …) is untouched.
+
 ## Controls
 
 Arrow Left/Right: turn · Up/Down: walk along the facing · Space / A: sword ·
@@ -59,3 +75,6 @@ X / F / B: arrow or spell · C on the hero screen: CPU partner · ?: pause.
 ## Verify
 
 Covered by the shared harness: `npm run gauntletcheck` (and `-- --mutate`).
+The first-person shell also wires the DEV game contract (`window.__game` —
+#9784): `CONTRACT_ONLY=four-halls npm run contractcheck` proves reset/step/
+determinism/release against a live dev server.

@@ -10,6 +10,7 @@ import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { audioController } from '../../utils/AudioController'
+import { currentPad } from '../../utils/onePad'
 import { createSim, stepSim, simState, spawnRoom, saveState, loadState, RISE_AFTER } from './sim.js'
 import { padToInput as padToInputShared } from './input.js'
 import { createRenderer } from './render.js'
@@ -145,12 +146,17 @@ export default function Emberwood() {
         const keys = new Set()
         let prevA = false, prevB = false, prevUp = false, prevDn = false
         const readPad = () => {
-            const lx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0)
-            const ly = (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0)
-            const a = keys.has('Space') || keys.has('KeyZ')
-            const b = keys.has('KeyX')
-            const up = keys.has('ArrowUp') || keys.has('KeyW')
-            const dn = keys.has('ArrowDown') || keys.has('KeyS')
+            // #9774 — one pad per tick: a declared `method` moves the pad's verbs
+            // onto the onePad holder (VirtualControls toHolder law), so the tick
+            // ORs the holder in beside the keys Set. Keyboard and pad ride the
+            // same read; a scripted __game.step still bypasses both.
+            const op = currentPad('stick')
+            const lx = ((keys.has('ArrowRight') || keys.has('KeyD')) || op.right ? 1 : 0) - ((keys.has('ArrowLeft') || keys.has('KeyA')) || op.left ? 1 : 0)
+            const ly = ((keys.has('ArrowDown') || keys.has('KeyS')) || op.down ? 1 : 0) - ((keys.has('ArrowUp') || keys.has('KeyW')) || op.up ? 1 : 0)
+            const a = keys.has('Space') || keys.has('KeyZ') || op.a
+            const b = keys.has('KeyX') || op.b
+            const up = (keys.has('ArrowUp') || keys.has('KeyW')) || op.up
+            const dn = (keys.has('ArrowDown') || keys.has('KeyS')) || op.down
             const inp = {
                 lx, ly,
                 aHeld: a, aPressed: a && !prevA, aReleased: !a && prevA,
@@ -719,10 +725,13 @@ export default function Emberwood() {
 
 // #1511 first-minute goal clarity: a newcomer must leave the attract knowing
 // (1) the vale is explored screen by screen, (2) the goal — find the shrine —
-// and (3) the three verbs with their buttons: A sword, hold-A bow, B bomb.
-// The old lines were evocative but indirect; these teach, in the vale's voice.
+// (3) the three verbs with their buttons: A sword, hold-A bow, B bomb, and
+// (#9774) (0) the walk — the five lines never named the move control, and on a
+// phone the stick was the only way to walk. The old lines were evocative but
+// indirect; these teach, in the vale's voice.
 const LINES = [
     'WANDER THE VALE — EVERY SCREEN HIDES ITS GIFTS',
+    'DRAG THE STICK — OR PRESS ARROWS — TO WALK',
     'FIND THE SHRINE — THE CINDER WYRM SLEEPS BENEATH',
     'A — SLASH WITH YOUR SWORD',
     'HOLD A — DRAW THE BOW, RELEASE TO LOOSE',

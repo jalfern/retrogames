@@ -561,6 +561,29 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   button (a synthesized Playwright tap never reaches the exBind buttons), and
   pin bubble-bottom ≤ band-top and ≤ any bottom-half type chip's top; a
   desktop leg pins the 96px anchor with no pad.)
+- **(scout 2026-12-21, #9774 round 9) On a phone the move control is invisible
+  at rest and untaught.** The entry declares `layout: 'stick'` but no `method`,
+  so the vale rides the floating-stick default (#384): at 390x844 the pad band
+  shows only the BOMB/ACT chips and the "PAD · STICK ▸" pill over an empty left
+  half — the well and knob render only after a touchstart lands there, so a
+  first-time thumb sees no move control at all (observed in live play: a fresh
+  phone session stands still until the empty band is dragged by accident). The
+  teaching lines name A, hold-A and B but never the walk, and the pause
+  controls page promises a "stick" that is not on screen. — **CLOSED by #9774**
+  (the entry now declares `method: 'stick'`, so the well paints at rest under
+  the idle-ghost law #7239 like every declared-method title, and a teaching
+  line names the walk — "DRAG THE STICK — OR PRESS ARROWS — TO WALK".
+  Declaring the method also moves the pad verbs onto the onePad holder
+  (VirtualControls' `toHolder` law), so `readPad` now ORs `currentPad('stick')`
+  into its key reads — the dead-widget hole (knob moves, sim hears nothing)
+  was observed live before the bridge landed. The declaration exposed a real
+  VirtualControls bug the floating default never reached: `fieldOf(null)`
+  mapped to `'b'` whenever `secondAction` was declared, so a BOMB press
+  compared `pf === nf` and never pressed, and an ACT *release* pressed B (a
+  phantom bomb); null now maps to null. `emberwoodcheck` gates both halves on
+  a 390x844 phone: the well renders at rest after a touch-start (a trusted
+  keydown hides the pad — the step-5 feel law), and a CDP drag on the well
+  walks the hero through the bridge.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 

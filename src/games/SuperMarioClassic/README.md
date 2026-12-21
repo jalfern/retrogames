@@ -54,17 +54,27 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
 
 ## Honest gaps vs the original
 
-Ranked from the #9736 art-pass critique (gap 1 — the coin's spin language — shipped
-in that pass; the rest stay here, unowned):
+Ranked from the #9736 art-pass critique; gaps 1 (the coin's spin language),
+2 (Mario's motion set) and 3 (the goomba's face) have shipped, the rest stay
+here, unowned:
 
-- **Mario's motion set is stand + run + jump only**: no walk frames, no fall
-  pose distinct from the jump spread, and no death animation (ART.md bar 2 and
-  bar 5 both ask for them). (#9736 gap 2)
-- **The goomba's eyes are oversized white squares** — 3x4 on a 14px body; the
-  era carries smaller angled eyes under the angry brow. (#9736 gap 3)
 - **Hills and bushes are flat two-tone lobe unions**: the original's hill wears
   a ridge/dot face and its bush a darker base course; the 2-tone language is
   right but the interior detail is missing. (#9736 gap 4)
 - **Attract message cycling is unverified** (ART.md bar 6): one frame shows the
   title banner plus one bottom-band message; whether messages cycle
   one-at-a-time over time has not been measured. (#9736 gap 5)
+
+(The motion-set gap shipped in #9741: the jump arc split into a rise spread and
+a fall stride — arms lifted a notch, one knee tucked, the other leg reaching —
+and death got a real animation: a 12-tick freeze on the stiff arms-up pose, the
+pop, then a flailing tumble (arms and legs alternating every 4 ticks) out of
+frame. Big and small share the pose language; same palette, same 1px/2px
+grammar. Walk cadence already scales with speed (`anim += |vx|`), so the run
+frames needed no new art.)
+
+(The goomba's-eyes gap shipped in #9788: the era's face — smaller angled
+whites (a 3x2 block with a 1px outer-top step, 7 px of white per eye where the
+stare carried 12) under a two-step brow that slopes down toward the middle,
+the pupil riding the inner edge under the brow's inner tip. Same palette, same
+1px/2px grammar; the stare became a scowl. Before/after in the PR.)

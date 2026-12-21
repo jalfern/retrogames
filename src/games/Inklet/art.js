@@ -121,16 +121,48 @@ export function makePaper(w, h) {
     g.fillStyle = PALETTE.paper
     g.fillRect(0, 0, w, h)
     const rng = seedRng('inklet-paper-v1')
-    // fibers: short graphite hairs, barely there
-    for (let i = 0; i < 1500; i++) {
+    // fibers: short hairs, graphite and sepia — the tooth of the sheet (#9779:
+    // at 0.02 alpha and 0.7 px they were sub-perceptual, the page read flat)
+    for (let i = 0; i < 2400; i++) {
         const x = rng() * w, y = rng() * h
         const a = rng() * Math.PI, l = 2 + rng() * 7
-        g.strokeStyle = `rgba(138,130,114,${0.02 + rng() * 0.045})`
-        g.lineWidth = 0.7
+        const sepia = rng() < 0.45
+        g.strokeStyle = sepia
+            ? `rgba(164,140,100,${0.08 + rng() * 0.09})`
+            : `rgba(128,122,108,${0.07 + rng() * 0.08})`
+        g.lineWidth = 0.8
         g.beginPath()
         g.moveTo(x, y)
         g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l)
         g.stroke()
+    }
+    // speckle: paper tooth — dark and light flecks so the sheet catches the
+    // lamp light instead of reading as a flat cream fill; same cream/sepia
+    // family, no new hue, no grid (the look page's MINESWEEPER prohibition)
+    for (let i = 0; i < 3600; i++) {
+        const x = rng() * w, y = rng() * h
+        const r = 0.5 + rng() * 0.9
+        const dark = rng() < 0.6
+        g.fillStyle = dark
+            ? `rgba(150,132,100,${0.08 + rng() * 0.10})`
+            : `rgba(255,252,240,${0.09 + rng() * 0.11})`
+        g.beginPath()
+        g.arc(x, y, r, 0, Math.PI * 2)
+        g.fill()
+    }
+    // mottle: slow light-and-shade unevenness, the way a real sheet dips and
+    // lifts under raking light — what makes the tooth read at a glance, not
+    // just up close (#9779). Soft radial dips, never edges or bands.
+    for (let i = 0; i < 26; i++) {
+        const bx = rng() * w, by = rng() * h, br = 50 + rng() * 130
+        const lift = rng() < 0.5
+        const rg = g.createRadialGradient(bx, by, br * 0.15, bx, by, br)
+        rg.addColorStop(0, lift ? 'rgba(255,250,235,0.09)' : 'rgba(170,150,110,0.075)')
+        rg.addColorStop(1, 'rgba(170,150,110,0)')
+        g.fillStyle = rg
+        g.beginPath()
+        g.arc(bx, by, br, 0, Math.PI * 2)
+        g.fill()
     }
     // two old blots, half a shade deeper than paper
     for (const [bx, by, br] of [[w * 0.22, h * 0.78, 46], [w * 0.83, h * 0.2, 34]]) {

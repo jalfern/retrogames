@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife, ELROY_ROUND1_DOTS, ELROY_FLOOR_DOTS, ELROY_FACTOR, elroyThreshold, elroyActive } from '../src/games/Pacman/move.js'
+import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife, makeAlternate, alternateJoin, resetAlternate, alternateDeath, ALTERNATE_LIVES, ELROY_ROUND1_DOTS, ELROY_FLOOR_DOTS, ELROY_FACTOR, elroyThreshold, elroyActive } from '../src/games/Pacman/move.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -222,6 +222,29 @@ console.log('attract (rule 6)')
     ok(on > 0 && off > 0, 'the press prompt blinks', `on ${on} off ${off}`)
     ok(parseFloat(DIM.match(/([\d.]+)\)$/)?.[1]) >= 0.3, 'the maze dims behind the attract text', DIM)
     ok(pressMsg(true) === 'TAP TO START' && pressMsg(false).includes('ARROW'), 'touch phones get TAP, keyboards get ARROW (#420)')
+    ok(pressMsg(false).includes('2P'), 'the press line coins the second seat (#9546)', pressMsg(false))
+}
+
+// ------------------------------------- two-player alternate (#9546 r4) ----
+// The cabinet's second coin slot: P1 rides the run; on P1's last death the
+// seat passes to P2 with a fresh set of lives on the SAME maze (score and
+// dots carry); the ride ends on P2's last death. One player: the last life
+// ends the ride, exactly as before the alternate existed.
+console.log('two-player alternate (#9546 round 4)')
+{
+    const alt = makeAlternate()
+    ok(!alt.on && alt.turn === 1, 'the machine defaults to one player', JSON.stringify(alt))
+    ok(ALTERNATE_LIVES === 3, "the cabinet's default set is three lives a seat", String(ALTERNATE_LIVES))
+    ok(alternateDeath(alt) === 'over', 'single player: the last life ends the ride')
+    alternateJoin(alt)
+    ok(alt.on && alt.turn === 1, 'the second coin seats player 1 first')
+    ok(alternateDeath(alt) === 'p2' && alt.turn === 2, "P1's last death passes the seat to P2")
+    ok(alternateDeath(alt) === 'over', "P2's last death ends the ride")
+    resetAlternate(alt)
+    ok(!alt.on && alt.turn === 1, 'the terminal re-arms single player')
+    const fresh = makeAlternate()
+    alternateJoin(fresh)
+    ok(fresh.turn === 1, 'a fresh alternate always starts on seat 1')
 }
 
 // ------------------------------------------------------- seed pin (#1473 b15) ----

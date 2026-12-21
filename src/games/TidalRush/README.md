@@ -4273,18 +4273,22 @@ accessibility twin, not the live chip).
     sprint permanently on, draining the meter the player never asked to
     spend. The old `tidalpadcheck` BOOST leg missed both because it pressed
     A *first* — A's release latched `b`, and the B tap then read the stale
-    latch, proving the latch instead of the button. **BUILT (#9780, same
-    session).** `fieldOf` now maps only the declared codes: `'Space' → 'a'`,
-    `secondAction.code → 'b'`, everything else (including `null`) → no
-    field. A fresh BOOST press lands `held.b`; a release clears it; SPIN
-    leaves `b` alone. Games without a `secondAction` are untouched (their
-    `fieldOf` already returned `null` for non-Space). The fix is in the
-    shared pad (`src/components/VirtualControls.jsx`) because that is where
-    the one-line defect lives — every method game's actzone reads it — and
-    Tidal Rush is simply the cabinet where a player felt it. Proof:
-    `tidalpadcheck` re-ordered so BOOST runs *first* on a fresh pad, with
-    two new release gates (proved red pre-fix — "BOOST … b=false", "SPIN
-    release … b=true" — green after): 15/15, the storm lock's advisory
-    flake rerun once per the harness rule and green. Sim, hash and the six-
-    bit wire never see a byte — this is the input boundary, the same place
+    latch, proving the latch instead of the button. **BUILT (#9780, same session — and found twice).** The fix itself had
+    already shipped hours earlier by lane b: EMBERWOOD's scout round 9
+    (#9774 → PR #9791, `25a3757`) traced the same latent defect
+    independently — their words: `fieldOf(null)` mapped to `'b'` whenever
+    secondAction was declared, "so a BOMB press compared pf===nf and never
+    fired, and an ACT release pressed B (a phantom bomb). null now maps to
+    null" — and their null-guard (`c == null ? null : …`) is on main. This
+    PR's merge resolution takes that fix verbatim (on the reachable inputs —
+    actCode only ever takes null / 'Space' / secondAction.code — it is
+    identical to the stricter declared-code mapping this round drafted);
+    what this PR adds is TIDAL RUSH's proof. Two lanes, one day, the same
+    one-line defect, found by playing two different cabinets — the strongest
+    confirmation it was real and player-visible. Proof: `tidalpadcheck`
+    re-ordered so BOOST runs *first* on a fresh pad, with two new release
+    gates (proved red pre-fix — "BOOST … b=false", "SPIN release … b=true"
+    — green under the null-guard): 15/15, the storm lock's advisory flake
+    rerun once per the harness rule and green. Sim, hash and the six-bit
+    wire never see a byte — this is the input boundary, the same place
     the #6168 steer flip lives.

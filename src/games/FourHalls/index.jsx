@@ -12,7 +12,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
+import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { LEVELS, W, H, HEROES, HERO_ORDER, MONSTERS } from '../Gauntlet/levels.js'
 import { makeGame, step, stateHash, CFG, doorAt } from '../Gauntlet/sim.js'
 import { plan, decide } from '../Gauntlet/planner.js'
@@ -48,12 +48,20 @@ const floorTones = (mat) => {
         // the masonry pops and the depth cue reads. #7702: five tones spread
         // across base→dark (0.22–0.78) instead of three squeezed into the
         // middle — at 224x200 the old 0.34–0.66 band read as one flat colour.
-        // Entries 5–7: the joint (mortar pushed darker so it still cuts against
-        // the wider stone spread) and the two grain speckle shades (a dark pit
-        // and a faint glint), all memoized with the tones.
+        // Entry 5: the joint (mortar pushed darker so it still cuts against
+        // the wider stone spread).
+        // #9785: entries 6+ are the grain — a pit/glint pair per slab tone
+        // (pit = the slab pushed toward black, glint = the slab pulled toward
+        // white). The old single dark+light pair read as flat paint once the
+        // 224-wide view was letterboxed up: a speckle only survives the
+        // upscale if it is the stone's OWN shade pushed far enough to cut.
         t = [mixHex(mat.base, mat.dark, 0.22), mixHex(mat.base, mat.dark, 0.36), mixHex(mat.base, mat.dark, 0.5),
             mixHex(mat.base, mat.dark, 0.64), mixHex(mat.base, mat.dark, 0.78),
-            mixHex(mat.mortar, '#000000', 0.3), mixHex(mat.dark, '#000000', 0.45), mixHex(mat.lite, '#ffffff', 0.18)]
+            mixHex(mat.mortar, '#000000', 0.3)]
+        for (let k = 0; k < 5; k++) {
+            t.push(mixHex(t[k], '#000000', 0.62))  // pit: slab k, near-black
+            t.push(mixHex(t[k], '#ffffff', 0.42))  // glint: slab k, chalked
+        }
         FLOOR_TONES.set(mat, t)
     }
     return t
@@ -99,16 +107,67 @@ const ceilingTones = (mat) => {
     let t = CEIL_TONES.get(mat)
     if (!t) {
         // #7702: same wider spread as the floor (five slabs across 0.1–0.74
-        // toward near-black); entries 5–7 are the grout, the dark grain pit and
-        // a dim glint (lite pulled most of the way back to dark — the vault is
-        // unlit, so its sparkle stays faint).
+        // toward near-black); entry 5 is the grout, darkened like the floor's
+        // mortar is darker than every floor tone.
+        // #9785: entries 6+ mirror the floor's grain — a pit/glint pair per
+        // slab. The glint mixes toward the wall LITE (not white) and stays a
+        // speck, so the vault still reads unlit while the stone surface stops
+        // reading as flat paint at play scale.
         t = [mixHex(mat.dark, '#07070d', 0.1), mixHex(mat.dark, '#07070d', 0.26), mixHex(mat.dark, '#07070d', 0.42),
             mixHex(mat.dark, '#07070d', 0.58), mixHex(mat.dark, '#07070d', 0.74),
-            mixHex(mat.mortar, '#000000', 0.62), mixHex(mat.dark, '#000000', 0.5), mixHex(mat.dark, mat.lite, 0.3)]
+            mixHex(mat.mortar, '#000000', 0.62)]
+        for (let k = 0; k < 5; k++) {
+            t.push(mixHex(t[k], '#000000', 0.55))  // pit: slab k, near-black
+            t.push(mixHex(t[k], mat.lite, 0.55))   // glint: slab k, torch-kissed
+        }
         CEIL_TONES.set(mat, t)
     }
     return t
 }
+
+// #9785: the flagstone passes carry per-slab grain shades — five pit/glint
+// pairs memoized alongside the slab tones (see floorTones/ceilingTones), so a
+// speckle is always the SAME stone darkened or lit, never a foreign colour
+// fighting the slab it sits on.
+
+// #9785: the gold pickup as a shaded coin-pile silhouette, baked locally —
+// the shared Gauntlet gold is a flat 8x6 blob that smears into one yellow
+// mass once it decimates at corridor distance. This one is wider, stepped
+// like a spilled hoard, and banded light-on-top / dark-at-the-base so the
+// mass reads GOLD three tiles out: bright upper coins, one glint, a dark
+// shadowed base row that grounds the pile. Era palette, code-drawn, one
+// frame; the shared art.js is untouched (Gauntlet keeps its own gold).
+const COIN_PILE = {
+    pal: { y: '#ffd23f', o: '#c99a1e', k: '#6b4d00', w: '#fff3c4' },
+    rows: [
+        '    yy     ',
+        '   ywy     ',
+        '  yyyoy    ',
+        ' yyooyoy   ',
+        ' yyyyooyy  ',
+        'yoyyooyoyy ',
+        'kkoyyoyokk ',
+        ' kkkkkkkk  ',
+        '  kkkkkk   ',
+    ],
+}
+const bakeSprite = (def, white = false) => {
+    const h = def.rows.length, w = def.rows[0].length
+    const cv = document.createElement('canvas')
+    cv.width = w; cv.height = h
+    const c = cv.getContext('2d')
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const ch = def.rows[y][x]
+            if (ch === ' ') continue
+            c.fillStyle = white ? '#ffffff' : def.pal[ch]
+            c.fillRect(x, y, 1, 1)
+        }
+    }
+    return cv
+}
+let coinFrames = null
+const COIN_FRAMES = () => coinFrames || (coinFrames = [bakeSprite(COIN_PILE)])
 
 const FourHallsGame = () => {
     const stageRef = useRef(null)
@@ -312,31 +371,37 @@ const FourHallsGame = () => {
                     hh = Math.imul(hh ^ (hh >>> 13), 1274126177)
                     hh ^= hh >>> 16
                     const v = (hh >>> 0) % 10
+                    const sIdx = v < 1 ? 0 : v < 4 ? 1 : v < 7 ? 2 : v < 9 ? 3 : 4
                     ctx.beginPath()
                     ctx.moveTo(sp[0], sp[1])
                     for (let k = 1; k < n; k++) ctx.lineTo(sp[k * 2], sp[k * 2 + 1])
                     ctx.closePath()
                     ctx.globalAlpha = fog
-                    ctx.fillStyle = v < 1 ? tones[0] : v < 4 ? tones[1] : v < 7 ? tones[2] : v < 9 ? tones[3] : tones[4]
+                    ctx.fillStyle = tones[sIdx]
                     ctx.fill()
                     ctx.strokeStyle = tones[5]
                     ctx.lineWidth = Math.max(1, Math.min(2.5, VH / (30 * tAvg)))
                     ctx.stroke()
-                    // #7702: seeded grain — a dark pit and a faint glint per
-                    // stone, projected from cell-local coords so they land inside
-                    // the quad and stay put between frames (hash salts, no
-                    // Math.random). Only on stones big enough to show a pixel.
+                    // #9785: seeded grain that survives the upscale — two pits
+                    // and two glints per stone, drawn in the slab's OWN shade
+                    // family (tones[6+2k] pit / tones[7+2k] glint) and pushed
+                    // far enough from it to cut, 2px on near stones where the
+                    // mark still reads after the letterbox scale. Projected
+                    // from cell-local coords so they stay put between frames
+                    // (hash salts, no Math.random).
                     if (bx1 - bx0 > 10 && by1 - by0 > 7) {
-                        for (let g = 0; g < 2; g++) {
-                            const ux = 0.15 + 0.7 * (((hh >>> (4 + g * 7)) & 255) / 255)
-                            const uy = 0.15 + 0.7 * (((hh >>> (12 + g * 5)) & 255) / 255)
+                        const mark = bx1 - bx0 > 22 && by1 - by0 > 14 ? 2 : 1
+                        for (let g = 0; g < 4; g++) {
+                            const ux = 0.12 + 0.76 * (((hh >>> (3 + g * 7)) & 255) / 255)
+                            const uy = 0.12 + 0.76 * (((hh >>> (11 + g * 5)) & 255) / 255)
                             const gdx = i + ux - h.x, gdy = j + uy - h.y
                             const gtx = finv * (fdy * gdx - fdx * gdy)
                             const gty = finv * (-fpy * gdx + fpx * gdy)
                             if (gty < 0.3) continue
-                            ctx.fillStyle = g === 0 ? tones[6] : tones[7]
-                            ctx.globalAlpha = g === 0 ? fog : fog * 0.55
-                            ctx.fillRect((VW / 2) * (1 + gtx / gty), VH / 2 + VH / (2 * gty), 1, 1)
+                            const pit = g % 2 === 0
+                            ctx.fillStyle = pit ? tones[6 + sIdx * 2] : tones[7 + sIdx * 2]
+                            ctx.globalAlpha = pit ? fog : fog * 0.85
+                            ctx.fillRect((VW / 2) * (1 + gtx / gty), VH / 2 + VH / (2 * gty), mark, mark)
                         }
                     }
                 }
@@ -399,30 +464,35 @@ const FourHallsGame = () => {
                     hh = Math.imul(hh ^ (hh >>> 13), 1274126177)
                     hh ^= hh >>> 16
                     const v = (hh >>> 0) % 10
+                    const sIdx = v < 1 ? 0 : v < 4 ? 1 : v < 7 ? 2 : v < 9 ? 3 : 4
                     ctx.beginPath()
                     ctx.moveTo(sp[0], sp[1])
                     for (let k = 1; k < n; k++) ctx.lineTo(sp[k * 2], sp[k * 2 + 1])
                     ctx.closePath()
                     ctx.globalAlpha = fog
-                    ctx.fillStyle = v < 1 ? ctones[0] : v < 4 ? ctones[1] : v < 7 ? ctones[2] : v < 9 ? ctones[3] : ctones[4]
+                    ctx.fillStyle = ctones[sIdx]
                     ctx.fill()
                     ctx.strokeStyle = ctones[5]
                     ctx.lineWidth = Math.max(1, Math.min(2.5, VH / (30 * tAvg)))
                     ctx.stroke()
-                    // #7702: the floor's grain mirrored — one dark pit and one
-                    // faint glint per slab, projected from cell-local coords into
-                    // the mirrored quad (same salts discipline, no Math.random).
+                    // #9785: the floor's grain mirrored — two pits and two
+                    // glints per slab in the slab's own shade family (ceiling
+                    // glints mix toward the wall lite, not white, so the vault
+                    // still reads unlit), 2px on near slabs. Same salts
+                    // discipline, no Math.random.
                     if (bx1 - bx0 > 10 && by1 - by0 > 7) {
-                        for (let g = 0; g < 2; g++) {
-                            const ux = 0.15 + 0.7 * (((hh >>> (4 + g * 7)) & 255) / 255)
-                            const uy = 0.15 + 0.7 * (((hh >>> (12 + g * 5)) & 255) / 255)
+                        const mark = bx1 - bx0 > 22 && by1 - by0 > 14 ? 2 : 1
+                        for (let g = 0; g < 4; g++) {
+                            const ux = 0.12 + 0.76 * (((hh >>> (3 + g * 7)) & 255) / 255)
+                            const uy = 0.12 + 0.76 * (((hh >>> (11 + g * 5)) & 255) / 255)
                             const gdx = i + ux - h.x, gdy = j + uy - h.y
                             const gtx = finv * (fdy * gdx - fdx * gdy)
                             const gty = finv * (-fpy * gdx + fpx * gdy)
                             if (gty < 0.3) continue
-                            ctx.fillStyle = g === 0 ? ctones[6] : ctones[7]
-                            ctx.globalAlpha = g === 0 ? fog : fog * 0.55
-                            ctx.fillRect((VW / 2) * (1 + gtx / gty), VH / 2 - VH / (2 * gty), 1, 1)
+                            const pit = g % 2 === 0
+                            ctx.fillStyle = pit ? ctones[6 + sIdx * 2] : ctones[7 + sIdx * 2]
+                            ctx.globalAlpha = pit ? fog : fog * 0.85
+                            ctx.fillRect((VW / 2) * (1 + gtx / gty), VH / 2 - VH / (2 * gty), mark, mark)
                         }
                     }
                 }
@@ -561,7 +631,15 @@ const FourHallsGame = () => {
                         lit++
                         // light pool: radial, 'lighter', clipped to the columns
                         // whose wall is not nearer than the sconce
-                        const r = Math.max(6, (1.6 * VH) / ty)
+                        // #9781 art pass: the pool was a tint, not a pour — the
+                        // look page's "torches pour amber pools onto brick" is
+                        // the world's one light story, and at 0.42*fog alpha a
+                        // 1.6-radius falloff the sconces read as dots on red.
+                        // The pool now carries: wider radius, hotter core, a
+                        // fatter mid stop so the amber wash reaches the floor
+                        // band under the sconce. Clip, fog and flicker laws
+                        // untouched — light still never leaks through corners.
+                        const r = Math.max(7, (2.0 * VH) / ty)
                         ctx.save()
                         ctx.beginPath()
                         let any = false
@@ -577,10 +655,10 @@ const FourHallsGame = () => {
                         if (any) {
                             ctx.clip()
                             ctx.globalCompositeOperation = 'lighter'
-                            const a = 0.42 * fog * flick
+                            const a = 0.78 * fog * flick
                             const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, r)
                             g.addColorStop(0, `rgba(255,158,64,${a.toFixed(3)})`)
-                            g.addColorStop(0.45, `rgba(255,110,40,${(a * 0.45).toFixed(3)})`)
+                            g.addColorStop(0.45, `rgba(255,110,40,${(a * 0.6).toFixed(3)})`)
                             g.addColorStop(1, 'rgba(255,90,30,0)')
                             ctx.fillStyle = g
                             ctx.fillRect(sx - r, ry0, r * 2, rh)
@@ -624,7 +702,10 @@ const FourHallsGame = () => {
         }
 
         const drawSprite = (name, wx, wy, scale, yOff, glowCol) => {
-            const frames = SP[name]
+            // #9785: gold draws the locally-baked coin pile, not the shared
+            // art.js blob — SP is a module singleton in Gauntlet/art.js, so
+            // overwriting SP.gold would leak into the overhead build.
+            const frames = name === 'gold' ? COIN_FRAMES() : SP[name]
             if (!frames || !frames.length) return
             const img = frames[(gs.tick >> 4) % frames.length]
             const h = gs.hero
@@ -899,8 +980,14 @@ const FourHallsGame = () => {
             const dt = Math.min(now - last, 250)
             last = now
             if (pausedRef.current) return
-            acc += dt
-            while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS }
+            // #9784: while the contract drives (step closed the loop lock) the
+            // real-time loop stops simulating — it keeps drawing, so frame()
+            // always shows the live canvas (Gauntlet's law, #7780/#3586).
+            if (contractHoldsLoop()) { acc = 0 }
+            else {
+                acc += dt
+                while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS }
+            }
             draw()
             const h = hudRef.current
             if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
@@ -987,6 +1074,48 @@ const FourHallsGame = () => {
 
         // ------------------------------------------------------------- DEV hook ----
         if (import.meta.env.DEV) {
+            // #9784: the shared game contract — QA bots, replays and RL drive
+            // the shell through window.__game like every wired title
+            // (docs/GAME-SHELL.md). The Gauntlet sim underneath is shared and
+            // camera-agnostic; this shell owns the pad→keys mapping.
+            let cPrev = { a: false, b: false }
+            exposeGame({
+                watchSfx: watchSfxLog, // #1654 the shared handoff blip log
+                id: 'four-halls',
+                method: 'stick',
+                buttons: ['left', 'right', 'up', 'down', 'a', 'b'],
+                reads: ['left', 'right', 'up', 'down', 'a', 'b'],
+                reset: (seed) => {
+                    // Same seed domain as startPlay (#1473): the sim derives
+                    // its rng from seed % 97, so the pin lands here too and
+                    // reset(seed) rebuilds the SAME halls, every time.
+                    gs = makeGame(((seed >>> 0) % 97) | 0, 'warrior', { levelCount: 4 })
+                    gs.partnerOn = false
+                    keys.l = keys.r = keys.u = keys.d = false
+                    keys.swordEdge = false; keys.arrowEdge = false
+                    cPrev = { a: false, b: false }
+                    demoAt = 0
+                    watchingRef.current = false; setWatching(false) // #1637 the contract drives, not the brain
+                    setMode('play')
+                },
+                tick: (pad) => {
+                    keys.l = !!pad.left; keys.r = !!pad.right; keys.u = !!pad.up; keys.d = !!pad.down
+                    // Sword/arrow are edge verbs (doFrameSim clears the edges
+                    // after every tick) — one press, one swing, Gauntlet's way.
+                    keys.swordEdge = !!pad.a && !cPrev.a
+                    keys.arrowEdge = !!pad.b && !cPrev.b
+                    cPrev = { a: !!pad.a, b: !!pad.b }
+                    doFrameSim()
+                },
+                state: () => ({
+                    tick: gs.tick, score: gs.score, done: !!gs.end,
+                    seed: gs.seed, hero: gs.heroKey, level: gs.level, lives: gs.lives,
+                    keys: gs.keys, gold: gs.gold, hp: gs.hero.hp,
+                    x: +gs.hero.x.toFixed(2), y: +gs.hero.y.toFixed(2),
+                    hash: stateHash(gs),
+                }),
+                canvas: () => canvas,
+            })
             window.__fourHallsTest = {
                 watchSfx: watchSfxLog, // #1654 the shared handoff blip log
                 state: () => gs,
@@ -1034,6 +1163,7 @@ const FourHallsGame = () => {
         exposeFeedbackState(() => ({ tick: gs.tick, score: gs.score, done: !!gs.end, seed: gs.seed, hero: gs.heroKey, level: gs.level }))
         return () => {
             unexposeFeedbackState()
+            unexposeGame() // #1711: safe every build — clears the armed capture outside DEV too
             cancelAnimationFrame(raf)
             if (canvas.parentNode === wrap) wrap.removeChild(canvas)
             window.removeEventListener('keydown', onKeyDown)

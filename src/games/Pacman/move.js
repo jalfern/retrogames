@@ -314,6 +314,21 @@ export function stepExtraLife(tr, score) {
 }
 export function resetExtraLife(tr) { tr.awarded = false }
 
+// ---- two-player ALTERNATE (#9546 round 4) --------------------------------
+// The cabinet's second coin slot: P1 rides the run; on P1's last death the
+// seat passes to P2 with a fresh set of lives on the SAME maze — the score
+// and the dots carry; the ride ends on P2's last death. Pure seat law: the
+// lives counter, the keyboard seats and the announce stay in the shell.
+export const ALTERNATE_LIVES = 3 // the cabinet's default set, per seat
+export function makeAlternate() { return { on: false, turn: 1 } }
+export function alternateJoin(alt) { alt.on = true; alt.turn = 1 }
+export function resetAlternate(alt) { alt.on = false; alt.turn = 1 }
+export function alternateDeath(alt) {
+    if (!alt.on) return 'over' // one player: the last life ends the ride
+    if (alt.turn === 1) { alt.turn = 2; return 'p2' }
+    return 'over' // P2's last death ends the ride
+}
+
 // ---------------------------------------------------------------------------
 // FRUIT (#1517, stage-keyed #3661) — the arcade drops bonus fruit twice per
 // stage: it appears the moment Pac-Man eats the 70th and 170th pellet (of 240),

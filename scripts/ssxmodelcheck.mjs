@@ -16,6 +16,15 @@ const NEIGHBOURS = [
     ['grabFlat', 'grabIndy'], ['grabIndy', 'grabMethod'], ['grabSalis', 'grabFlat'], ['grabNose', 'grabTail'],
 ]
 const DIFF_MIN = 40
+// #9771: the mirror pair — flat (left reach, +yaw twist) vs indy (right
+// reach, -yaw twist) — narrows under the #967/#971/#980 arm IK: both reach
+// hands snap onto the same nose-edge band, so the crop keeps only the torso
+// twist and the elbow side. Measured separation 22.0–34.0 counts against a
+// 4.0 same-pose noise floor (three stable re-captures, drift 0.0; the run1
+// 22.0 and the probe 34.0 differ only by where the demo hero stands when the
+// pause lands). 12 = half the worst separation, 3x the noise. The reach-side
+// law itself is gated precisely by REACH_HAND below (flat=l, indy=r, d<=0.2).
+const DIFF_MIN_PAIR = { 'grabFlat|grabIndy': 12 }
 const SETTLE = 900
 
 const chanDiff = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0)
@@ -121,7 +130,8 @@ r.check('paused scene is stable (same-pose diff small)', same < 8, same.toFixed(
 
 for (const [a, b] of NEIGHBOURS) {
     const d = chanDiff(sigs[a], sigs[b])
-    r.check(`poses ${a} vs ${b} distinct`, d > DIFF_MIN, `diff ${d.toFixed(1)}`)
+    const floor = DIFF_MIN_PAIR[`${a}|${b}`] ?? DIFF_MIN
+    r.check(`poses ${a} vs ${b} distinct`, d > floor, `diff ${d.toFixed(1)} (floor ${floor})`)
 }
 
 await pressQuestion()
@@ -129,12 +139,37 @@ await page.evaluate(() => window.__ssxTest.setPose(null))
 await page.waitForFunction(() => window.__ssxTest.probe().tick > 300, null, { timeout: 15000 })
 await page.waitForTimeout(200)
 
+// #9771: the boot lands on SELECT — its demo sim runs (the pose capture above
+// rode it) but keys never reach a sim there: ArrowRight/Space belong to the
+// menu, and the old ArrowUp/Space legs below read the menu's no-ops as rig
+// failures. Space confirms the venue — the session's first ride is always the
+// warmup practice slope (sim.js: "Warmup stays solo"), and the practice line
+// chains straight into heat 1 (#8002 item 5). place() (#8544 QA hook) drops
+// the rider just short of the practice line so the chain fires in seconds
+// instead of the ~38 s descent; the rig legs then run on the real 6-rider race
+// they were always meant to test.
+await page.keyboard.press('Space')
+await page.waitForFunction(() => {
+    const p = window.__ssxTest.probe()
+    return p.screen === 'play' && p.mode === 'warmup'
+}, null, { timeout: 15000 })
+await page.evaluate(() => window.__ssxTest.place(733, 12))
+await page.waitForFunction(() => {
+    const p = window.__ssxTest.probe()
+    return p.screen === 'play' && p.mode === 'race' && p.phase === 'run' && window.__ssxTest.riders().length === 6
+}, null, { timeout: 30000 })
+
+// real keys on the race — tuck is a held input (sim.js: r.tuck = !!inp.tuck)
 await page.keyboard.down('ArrowUp')
 await page.waitForTimeout(600)
 const tk = await page.evaluate(() => ({ p: window.__ssxTest.probe().p.tuck, h: window.__ssxTest.hero().pose }))
 r.check('real ArrowUp -> sim tuck -> hero tuck', tk.p === true && tk.h === 'tuck', JSON.stringify(tk))
 await page.keyboard.up('ArrowUp')
 
+// #9771: a second, different Space — on the race this is the jump-charge
+// input (hold compresses, release snaps the ollie); heroPose only maps it to
+// crouch while the rider is grounded (tumble/air/grab precede it), and the
+// start slope is clean this early in the run.
 await page.keyboard.down('Space')
 await page.waitForTimeout(350)
 const cr = await page.evaluate(() => ({ h: window.__ssxTest.hero().pose }))
@@ -244,20 +279,35 @@ const shd = shadowBy.day
 r.check('sun is a real shadow caster, not a fake blob',
     shd.enabled && shd.lightCast && shd.blob === false && shd.casters >= 8, JSON.stringify(shd))
 r.check('terrain receives the cast shadows', shd.receivers >= 1, `receivers ${shd.receivers}`)
-r.check('shadow box follows the pack tightly', Math.abs(shd.follow) < 2 && shd.ortho <= 20 && shd.mapSize >= 512,
+// #9771: the ortho pin was stale, not drifting — #5746 deliberately widened
+// the shadow box from ±16 m to ±26 m so the pack keeps its own shadow on the
+// whole course. The tightness law is carried by follow (hero vs sun-target
+// distance; sun.target follows g.riders[0], so structurally ~0).
+r.check('shadow box follows the pack tightly', Math.abs(shd.follow) < 2 && shd.ortho <= 26 && shd.mapSize >= 512,
     JSON.stringify({ follow: shd.follow, ortho: shd.ortho, mapSize: shd.mapSize }))
 r.check('shadow light is per-theme',
     new Set(['day', 'night', 'dusk'].map((t) => `${shadowBy[t].sun}/${shadowBy[t].hemi}`)).size === 3,
     JSON.stringify(Object.fromEntries(Object.entries(shadowBy).map(([t, v]) => [t, `${v.sun}/${v.hemi}`]))))
-
 // ---- #844: touch trick-pad + wipeout scene (fresh page, pad forced on) ----
+// #9771: the old flow missed two things. SSX's pad default is 'full'
+// (games.js #3108), which unmounts BOTH the stick and the trick row — and
+// the page never left SELECT, where `play` is false, so nothing mounted and
+// every leg below read nulls. ?padtype=stick forces the mount type
+// (urlPadType wins over storage; stick is in the game's supports), and
+// Space confirms the venue so the pad appears over the warmup run — solo,
+// on the slope, which is all these legs need.
 const page2 = await browser.newPage({ viewport: { width: 480, height: 800 } })
 page2.on('pageerror', () => { pageErrors++ })
-await page2.goto(`${URL}&touchpad=1`, { waitUntil: 'load' })
+await page2.goto(`${URL}&touchpad=1&padtype=stick`, { waitUntil: 'load' })
 await page2.waitForFunction(() => !!window.__ssxTest, null, { timeout: 15000 })
 r.check('touch trick-pad layer mounts (?touchpad=1)', await page2.evaluate(() => window.__ssxTest.touchpad()))
 await page2.keyboard.press('ArrowRight')
 await page2.waitForFunction(() => window.__ssxTest.cam().phase === 'run', null, { timeout: 10000 }).catch(() => {})
+await page2.keyboard.press('Space')
+await page2.waitForFunction(() => {
+    const p = window.__ssxTest.probe()
+    return p.screen === 'play' && p.phase === 'run'
+}, null, { timeout: 15000 })
 await page2.waitForTimeout(1200)
 const trBtns = await page2.evaluate(() => Array.from(document.querySelectorAll('[data-ssx-trick]')).map((b) => b.dataset.ssxTrick))
 r.check('pad carries GRAB/FLIP/INV trick buttons (FRNT retired — #894 tilt steers flips)', trBtns.join(',') === 'KeyX,KeyZ,KeyV', trBtns.join(','))

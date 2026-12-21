@@ -17,7 +17,10 @@ export const INFO_MSGS = [
     'A POWER PELLET FLIPS THE HUNT',
 ]
 
-export const pressMsg = (touch) => (touch ? 'TAP TO START' : 'PRESS ARROW KEYS TO START')
+// #9546: the press line doubles as the cabinet's coin slots — arrows for the
+// single-player run, '2' for the two-player alternate (desktop keyboard only,
+// Jon 2026-10-11: no second on-screen touchpad — phones never see the 2P hint).
+export const pressMsg = (touch) => (touch ? 'TAP TO START' : 'PRESS ARROWS · PRESS 2 FOR 2P')
 
 const CHAR_EM = 0.6
 

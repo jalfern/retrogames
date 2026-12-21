@@ -2706,6 +2706,49 @@ if (!SKIP_BROWSER) {
             `#9357 desktop: no pad drawn, the bubble keeps its 6rem anchor (bottom gap=${md && md.bubble !== null ? md.innerH - md.bubble : 'n/a'}px)`)
         await withBudget(pd.close(), 10000, 'desktop bubble page close')
     })
+    await phoneLeg('#9774 the fixed stick well renders at rest and walks the hero', async (br) => {
+        // Scout round 9 gate: the vale declares method:'stick' so the pad well
+        // stays visible at rest under the idle-ghost law (#7239) instead of the
+        // floating default (#384) hiding the only move control on a phone.
+        // Declaring method also moves the pad verbs onto the onePad holder
+        // (VirtualControls toHolder law), so this leg proves BOTH halves: the
+        // well paints at rest AND dragging it walks the hero — the dead-widget
+        // regression (knob moves, sim hears nothing) was observed live on
+        // 2026-12-21 before the readPad holder bridge landed.
+        // Start with a TOUCH, not openGame's ArrowRight: a trusted keydown
+        // hides the pad (step-5 feel law, VirtualControls onKey -> hidden),
+        // and the well under test is exactly what that hide takes away. The
+        // tap leaves attract AND re-shows the pad (touchstart -> shown) — the
+        // honest phone-player flow this gate exists for (#9357 hit the same
+        // law from the other side).
+        const pg = await openGame(br, { url: URL, viewport: { width: 390, height: 844 }, start: false, hook: '__emberwoodTest', touch: true, dsf: 1 })
+        await pg.touchscreen.tap(195, 400)
+        try {
+            await pg.waitForSelector('[data-vc="fixedstick"]', { timeout: 4000 })
+        } catch { /* the cok below reports the miss honestly */ }
+        const well = await pg.evaluate(() => {
+            const z = document.querySelector('[data-vc="fixedstick"]')
+            if (!z) return null
+            const r = z.getBoundingClientRect()
+            return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
+        })
+        cok(well !== null, '#9774: the fixed stick well renders on a phone (method stick)')
+        if (well) {
+            const before = await pg.evaluate(() => window.__emberwoodTest.heroPos())
+            const cdp = await pg.context().newCDPSession(pg)
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: well.x, y: well.y }] })
+            for (let i = 1; i <= 6; i++) {
+                await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: well.x + i * 10, y: well.y }] })
+                await pg.waitForTimeout(60)
+            }
+            await pg.waitForTimeout(900)
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+            const after = await pg.evaluate(() => window.__emberwoodTest.heroPos())
+            cok(Math.abs(after.x - before.x) > 4,
+                `#9774: dragging the well walks the hero (dx=${Math.round(after.x - before.x)} — the holder bridge feeds the sim)`)
+        }
+        await withBudget(pg.close(), 10000, 'fixed-stick page close')
+    })
 } else {
     console.log('(Chrome leg skipped: EMBERWOOD_NO_BROWSER=1)')
 }
