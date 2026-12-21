@@ -17,7 +17,7 @@ import {
     compileTable, sanitizeDef, validateSmith, SMITH_REFS, SMITH_LIMITS, bumperZoneOk, zoneGuidePath, tiltImpulse, soloBed, SOLO_CAP,
 } from './sim.js'
 import { tiltVec } from '../../components/padTypes.js'
-import { PAL, PAL_EMBER, SCORE_X, SCORE_Y, SCORE_DIGITS, drawSevenSeg, paintField, PRESS, MESSAGES, MESSAGES_EMBER, drawDMD, dmdIdle, skinAt, skinsFor, parseStyle, styleIndex, kitIndex, styleWarn, KIT_STORE, ATTRACT_DMD, textFit, marqueeFit, LAMP_UNLIT, LAMP_SINGLE, LAMP_SET, jackpotNow, lampClass, lampLook, lampFill } from './art.js'
+import { PAL, PAL_EMBER, SCORE_X, SCORE_Y, SCORE_DIGITS, drawSevenSeg, paintField, PRESS, MESSAGES, MESSAGES_EMBER, drawDMD, dmdIdle, skinAt, skinsFor, parseStyle, styleIndex, kitIndex, styleWarn, KIT_STORE, ATTRACT_DMD, textFit, marqueeFit, paintHighGlass, paintGameOverCard, LAMP_UNLIT, LAMP_SINGLE, LAMP_SET, jackpotNow, lampClass, lampLook, lampFill } from './art.js'
 
 const FIXED_DT = 1000 / 60
 
@@ -1653,16 +1653,11 @@ const PinballGame = () => {
                     ctx.restore()
                     // #9442: the backglass high rides under the selected card's
                     // kit badge — the row always answers "what's the best here?"
+                    // #9505 gap 4: it answers from behind glass now — a dark
+                    // plate with a gold rim, not a sticker on the art.
                     const hi = hisRef.current[c.tb.id] || 0
                     if (isSel && hi > 0) {
-                        ctx.save()
-                        ctx.textAlign = 'center'
-                        ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 6
-                        ctx.fillStyle = '#ffd166'
-                        const hf = textFit(`HIGH ${String(Math.min(999999, hi)).padStart(6, '0')}`, 126, [9, 8, 7])
-                        ctx.font = `bold ${hf.size}px monospace`
-                        ctx.fillText(hf.text, badgeX, badgeY + 15)
-                        ctx.restore()
+                        paintHighGlass(ctx, `HIGH ${String(Math.min(999999, hi)).padStart(6, '0')}`, badgeX, badgeY + 15, 126)
                     }
                 }
             }
@@ -1764,6 +1759,15 @@ const PinballGame = () => {
                 drawAttract(now)
             } else if (screenRef.current === 'edit') drawEditor(now)
             else drawTable(gs)
+            // #9505 gap 3: the results card is painted glass on the canvas —
+            // same dark-glass language as the DMD strip, kit rim, sheen. The
+            // old DOM card is gone; the sim's hiRef ledger feeds the paint.
+            if (screenRef.current === 'over') {
+                paintGameOverCard(ctx, {
+                    score: gs.score, isNew: hiRef.current.isNew, prev: hiRef.current.prev,
+                    k: skinAt(CABS[cabRef.current].tb.id, skinRef.current[cabRef.current]), t: now,
+                })
+            }
         }
         raf = requestAnimationFrame(frame)
 
@@ -2343,24 +2347,9 @@ const PinballGame = () => {
                     )}
                 </div>
             )}
-            {screen === 'over' && (() => {
-                const k = skinAt(CABS[cabRef.current].tb.id, skinRef.current[cabRef.current])
-                return (
-                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2">
-                        <p className="font-mono text-2xl font-bold text-rose-300" style={{ textShadow: '0 0 12px rgba(255,61,94,0.8)' }}>GAME OVER</p>
-                        <p className="font-mono text-sm text-amber-200">FINAL {String(gsRef.current.score).padStart(6, '0')}</p>
-                        {/* #9442: the backglass line — a new best shouts, an old
-                            best waits quietly under the final */}
-                        <p className={`font-mono text-[11px] ${hiRef.current.isNew ? 'font-bold text-rose-300' : 'text-white/70'}`}
-                            style={hiRef.current.isNew ? { textShadow: '0 0 10px rgba(255,61,94,0.9)' } : undefined}>
-                            {hiRef.current.isNew ? 'NEW HIGH SCORE!' : `HIGH ${String(hiRef.current.prev).padStart(6, '0')}`}
-                        </p>
-                        {/* #3237 tail: the dress reaches the results screen */}
-                        <p className="font-mono text-[11px]" style={{ color: k.pal.dmd, textShadow: `0 0 8px ${k.pal.dmd}` }}>◆ KIT {k.label}</p>
-                        <p className="font-mono text-[11px] text-white/70">PICK A CABINET</p>
-                    </div>
-                )
-            })()}
+            {/* #9505 gap 3: the results card is canvas-painted glass now —
+                paintGameOverCard in art.js draws it over the table in the
+                DMD strip's dark-glass language. No DOM card left to read. */}
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'PINBALL')} onResume={() => setPaused(false)} />}
             <VirtualControls visible={(screen === 'play' || screen === 'attract' || screen === 'edit') && !paused} secondAction={{ label: screen === 'attract' ? (cabIdx === 2 && CABS[2]?.saved ? 'REDESIGN' : 'KIT') : screen === 'edit' ? 'TOOL' : 'NUDGE', code: 'KeyB' }} />
         </div>

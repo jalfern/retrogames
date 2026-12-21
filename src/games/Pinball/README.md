@@ -420,6 +420,10 @@ a score milestone. Both are here now, in this table's units:
   `NEW HIGH SCORE!` when the run beat it, else the old `HIGH <score>` waits
   under FINAL; the attract row wears `HIGH <score>` in gold under the selected
   card's kit badge, so the row always answers "what's the best here?".
+  Both the card and the attract line are **canvas-painted glass** (`paintGameOverCard`,
+  `paintHighGlass` in art.js) — the cabinet illusion extends to the results: dark
+  glass, kit-color rim, a sheen band, reflection. There is no DOM card to read:
+  the harness reads sim state (`window.__pinballTest.state()`), never markup.
 
 Proof: `pinballcheck` §#9442 — nine pins (threshold literals on both tables,
 below-threshold silence, the crossing pay + call + event, once-per-run, hash
