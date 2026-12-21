@@ -180,7 +180,7 @@ rep.check('drawn wedge matches logical head (in play)', px1.n >= 60 && px1.off >
 
 // 4 — powered ride: chase the nearest scared ghost; kills (+200 each) are
 // evidence, their absence an honest note — the spec's die/restart legs stay
-let kills = 0, killPts = 0, lastChain = '?'
+let kills = 0, killPts = 0, lastChain = '?', sawPopup = false
 {
     let p = await probe()
     let prevS = p ? p.score : 0
@@ -195,13 +195,23 @@ let kills = 0, killPts = 0, lastChain = '?'
         await sleep(120)
         const q = await probe()
         if (!q) break
-        if (q.score >= prevS + 200) { kills++; killPts += q.score - prevS } // #5087: deltas ride 200/400/800/1600
+        if (q.score >= prevS + 200) {
+            kills++; killPts += q.score - prevS // #5087: deltas ride 200/400/800/1600
+            // #9546: the cabinet posts the rung as a value card — the probe
+            // must show one up inside the 60t (~1 s) window, polled at 120 ms.
+            if (typeof q.popups === 'number' && q.popups >= 1) sawPopup = true
+        }
         prevS = q.score
         p = q
         if (typeof p.chain === 'number') lastChain = p.chain
     }
 }
 rep.info('ghosts eaten while powered', kills ? `${kills} (+${killPts}, chain rung ${lastChain})` : 'none this seed (advisory)')
+if (kills > 0) {
+    rep.check('the eaten ghost posts its chain value as a popup (#9546)', sawPopup, `kills=${kills} sawPopup=${sawPopup}`)
+} else {
+    rep.skip('value-card popup', 'no ghost eaten this seed (advisory)')
+}
 if (sawPower) {
     const exp = await until(p => p.power === 0, 9000)
     rep.check('the fright window expires on the world timer', !!exp && exp.power === 0, `power=${exp?.power}`)
