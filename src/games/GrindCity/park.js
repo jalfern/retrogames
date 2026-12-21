@@ -189,42 +189,92 @@ function contourNoise(x, z, s) {
 const distToBox = (x, z, b) => Math.max(b[0] - x, x - b[1], b[2] - z, z - b[3], 0)
 // contourAt — the poured undulation × the keepout gate. Zero on every ridden
 // surface and at the plaza's edge; ±0.8 m in the open pour between the lines.
+//
+// #9638 — the gate is a product of smoothsteps in [0,1], so two shortcuts are
+// bit-identical to the full product for every finite input: a point OUTSIDE a
+// group's dilated bbox has every one of that group's terms at exactly 1.0 (ss
+// clamps t to 1, and g × 1.0 === g), and once g hits 0 every further [0,1]
+// factor leaves it 0 (IEEE 0 × finite = 0). The bbox skips (the *_BOX consts
+// below, dilated by each group's own widest fade) and the early returns keep
+// the multiplication order of the survivors — the mesh builder samples this
+// field ~1.8M times per build and the nightly's 20 s boot window (#1040) is
+// the law it has to fit under. The value returned is the same value, bit for
+// bit: field-hash.mjs proves it over a dense off-lattice lattice.
 function contourAt(x, z) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return 0
     let g = 1
     // the plaza's edge fade — the district seam never feels the contour
     g *= 1 - ss(44, 47, Math.abs(x))
     g *= 1 - ss(44, 47, Math.abs(z))
+    if (g <= 0) return 0
     // the feature footprints and the rail corridor
-    for (const b of CONTOUR_KEEP) g *= ss(0, 2.5, distToBox(x, z, b))
+    if (inBox(x, z, KEEP_BOX)) {
+        for (const b of CONTOUR_KEEP) {
+            g *= ss(0, 2.5, distToBox(x, z, b))
+            if (g <= 0) return 0
+        }
+    }
     // the bowl and the secret's hole — dilated past their own lips
     const r2 = ((x - 38) / 8) ** 2 + ((z + 7) / 9) ** 2
     g *= ss(1.0, 1.45, r2)
     const r3 = ((x - SECRET.x) / SECRET.r) ** 2 + ((z - SECRET.z) / SECRET.r) ** 2
     g *= ss(1.0, 1.35, r3)
+    if (g <= 0) return 0
     // the wear corridors — the park's own record of the ridden lines
-    for (const L of WEAR_LINES) g *= ss(L.w + 2.0, L.w + 4.5, lineDist(L.pts, x, z))
+    for (const [L, lb] of WEAR_GATES) {
+        if (!inBox(x, z, lb)) continue // this line's term is exactly 1.0
+        g *= ss(L.w + 2.0, L.w + 4.5, lineDist(L.pts, x, z))
+        if (g <= 0) return 0
+    }
     // the frozen lines' corridors — the cruise trace and the win-line legs
     const cruise = CONTOUR_FROZEN[0]
-    for (let k = 0; k + 1 < cruise.length; k++) {
-        const [ax, az] = cruise[k], [bx, bz] = cruise[k + 1]
-        const dx = bx - ax, dz = bz - az
-        const L2 = dx * dx + dz * dz
-        const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0
-        g *= ss(2.5, 5.0, Math.hypot(x - (ax + dx * t), z - (az + dz * t)))
+    if (inBox(x, z, CRUISE_BOX)) {
+        for (let k = 0; k + 1 < cruise.length; k++) {
+            const [ax, az] = cruise[k], [bx, bz] = cruise[k + 1]
+            const dx = bx - ax, dz = bz - az
+            const L2 = dx * dx + dz * dz
+            const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0
+            g *= ss(2.5, 5.0, Math.hypot(x - (ax + dx * t), z - (az + dz * t)))
+            if (g <= 0) return 0
+        }
     }
-    for (const b of CONTOUR_FROZEN[1]) g *= ss(2.5, 5.0, distToBox(x, z, b))
+    if (inBox(x, z, LEGS_BOX)) {
+        for (const b of CONTOUR_FROZEN[1]) {
+            g *= ss(2.5, 5.0, distToBox(x, z, b))
+            if (g <= 0) return 0
+        }
+    }
     // the frozen streams' own footprints (the measured wander past the
     // corridors) and slice 139's flat stretch — the lines replay byte-identical
     // on the flat ground inside
-    for (const b of CONTOUR_TRACKS) g *= ss(0, 2.5, distToBox(x, z, b))
+    if (inBox(x, z, TRACKS_BOX)) {
+        for (const b of CONTOUR_TRACKS) {
+            g *= ss(0, 2.5, distToBox(x, z, b))
+            if (g <= 0) return 0
+        }
+    }
     // the live-bot families' wander footprints — the closed-loop pins replay
     // byte-identical on the flat ground inside (measured, see CONTOUR_BOTS)
-    for (const b of CONTOUR_BOTS) g *= ss(0, 2.5, distToBox(x, z, b))
+    if (inBox(x, z, BOTS_BOX)) {
+        for (const b of CONTOUR_BOTS) {
+            g *= ss(0, 2.5, distToBox(x, z, b))
+            if (g <= 0) return 0
+        }
+    }
     // the collectibles' pads
-    for (const [px, pz] of CONTOUR_PADS) g *= ss(1.6, 4.0, Math.hypot(x - px, z - pz))
+    if (inBox(x, z, PADS_BOX)) {
+        for (const [px, pz] of CONTOUR_PADS) {
+            g *= ss(1.6, 4.0, Math.hypot(x - px, z - pz))
+            if (g <= 0) return 0
+        }
+    }
     // the dressing anchors — #8948/#9042's flat-concrete law
-    for (const [px, pz] of CONTOUR_DRESS) g *= ss(1.6, 4.0, Math.hypot(x - px, z - pz))
+    if (inBox(x, z, DRESS_BOX)) {
+        for (const [px, pz] of CONTOUR_DRESS) {
+            g *= ss(1.6, 4.0, Math.hypot(x - px, z - pz))
+            if (g <= 0) return 0
+        }
+    }
     if (g <= 0) return 0
     // the pour itself — two octaves of the park's own grain
     return g * (0.55 * contourNoise(x, z, 11) + 0.25 * contourNoise(x, z, 23))
@@ -313,12 +363,32 @@ export function parkHeight(x, z) {
     return h + contourAt(x, z)
 }
 
+// #9638 — the fields are pure, the memo never changes a byte. buildPark
+// samples the same (x,z) through gradAt four times per mesh point
+// (concreteColor ×3 + groundWear's slope) and shadeAt twice on the plaza
+// field (groundWear's crown + groundShadeAt's AO), and StrictMode builds the
+// mesh twice per DEV boot — the memo collapses every re-sample to one
+// computation per key. Exact float keys (Map's SameValueZero; a different
+// float is a miss, never a wrong hit), nested per column so the 486-column
+// lattice stays compact. The cap bounds memory and CLEARS on overflow: a
+// cleared memo recomputes the identical value, so the cap only ever trades
+// speed, never a byte. The shared {gx,gz} object is read-only — no caller
+// mutates a gradient (grep-proved at the fix).
+const FIELD_MEMO_CAP = 8192
+const shadeMemo = new Map()
+const gradMemo = new Map()
+
 /** Baked shading factor for the renderer (#3233 tail) — VISUAL ONLY, the sim
  *  never sees it. Shape-curvature AO from the same height field: concave
  *  transitions (pipe throats, bowl floors, trench lips, wall bases) sit darker,
  *  convex crowns (copings, kicker tips, roof-deck edges) catch a touch of sun.
  *  1 = flat plaza. Samples an 8-point ring; the sim physics never call this. */
 export function shadeAt(x, z) {
+    const col = shadeMemo.get(x)
+    if (col !== undefined) {
+        const hit = col.get(z)
+        if (hit !== undefined) return hit
+    }
     const R = 1.7
     let s = 0
     for (let k = 0; k < 8; k++) {
@@ -326,16 +396,31 @@ export function shadeAt(x, z) {
         s += parkHeight(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * parkHeight(x, z)) / 8
-    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+    const out = 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+    if (shadeMemo.size >= FIELD_MEMO_CAP) shadeMemo.clear()
+    let m = shadeMemo.get(x)
+    if (m === undefined) { m = new Map(); shadeMemo.set(x, m) }
+    m.set(z, out)
+    return out
 }
 
-/** Central-difference surface gradient {gx,gz}. */
+/** Central-difference surface gradient {gx,gz}. (#9638: memoized like shadeAt.) */
 export function gradAt(x, z) {
+    const col = gradMemo.get(x)
+    if (col !== undefined) {
+        const hit = col.get(z)
+        if (hit !== undefined) return hit
+    }
     const e = 0.22
-    return {
+    const out = {
         gx: (parkHeight(x + e, z) - parkHeight(x - e, z)) / (2 * e),
         gz: (parkHeight(x, z + e) - parkHeight(x, z - e)) / (2 * e),
     }
+    if (gradMemo.size >= FIELD_MEMO_CAP) gradMemo.clear()
+    let m = gradMemo.get(x)
+    if (m === undefined) { m = new Map(); gradMemo.set(x, m) }
+    m.set(z, out)
+    return out
 }
 
 // ── Ground wear (#3941 slice 197): THE GROUND REMEMBERS ───────────────────
@@ -366,6 +451,53 @@ const WEAR_LINES = [
     // the spot line: across the stair rail on the pad
     { id: 'spotline', w: 1.4, pts: [[15.5, -1.2], [18, -0.4], [20.4, 1.8]] },
 ]
+
+// #9638 — contourAt's gate prefilters. Each group's bounding box dilated by
+// its own widest fade: a point outside the dilated box sits past every one of
+// that group's smoothstep tops, so every term is exactly 1.0 and the loop is
+// skipped bit-identically (g × 1.0 === g). Computed once at module load from
+// the same constants the loops read — initialized before the first
+// module-scope parkHeight call (GAP_LIP), so contourAt never sees a TDZ.
+const inBox = (x, z, b) => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3]
+const dilateBoxes = (boxes, m) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+    for (const b of boxes) {
+        if (b[0] < x0) x0 = b[0]
+        if (b[1] > x1) x1 = b[1]
+        if (b[2] < z0) z0 = b[2]
+        if (b[3] > z1) z1 = b[3]
+    }
+    return [x0 - m, x1 + m, z0 - m, z1 + m]
+}
+const dilatePts = (pts, m) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+    for (const [px, pz] of pts) {
+        if (px < x0) x0 = px
+        if (px > x1) x1 = px
+        if (pz < z0) z0 = pz
+        if (pz > z1) z1 = pz
+    }
+    return [x0 - m, x1 + m, z0 - m, z1 + m]
+}
+const KEEP_BOX = dilateBoxes(CONTOUR_KEEP, 2.5)
+const CRUISE_BOX = dilatePts(CONTOUR_FROZEN[0], 5.0)
+const LEGS_BOX = dilateBoxes(CONTOUR_FROZEN[1], 5.0)
+const TRACKS_BOX = dilateBoxes(CONTOUR_TRACKS, 2.5)
+const BOTS_BOX = dilateBoxes(CONTOUR_BOTS, 2.5)
+const PADS_BOX = dilatePts(CONTOUR_PADS, 4.0)
+const DRESS_BOX = dilatePts(CONTOUR_DRESS, 4.0)
+// each wear line with its own dilated bbox (the fade tops differ per width)
+const WEAR_GATES = WEAR_LINES.map((L) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+    for (const [px, pz] of L.pts) {
+        if (px < x0) x0 = px
+        if (px > x1) x1 = px
+        if (pz < z0) z0 = pz
+        if (pz > z1) z1 = pz
+    }
+    const m = L.w + 4.5
+    return [L, [x0 - m, x1 + m, z0 - m, z1 + m]]
+})
 
 /** Deterministic integer hash → 0..1 (park.js carries no RNG; the wear must
  *  replay identically with the mesh). */
