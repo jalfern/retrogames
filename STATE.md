@@ -1,89 +1,95 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-21 (merged wrap)
+# STATE — forge lane e (M5 Studio 3), 2026-12-21 (merged wrap)
 
-DNS gate ok; no halt; checkout parked + detached at origin/main at step 1
-(lane c's wrap was the newest parked report — its one open-question link
-folded below). Scratch: /tmp/forge/scratch/a/20261221-121640.
+DNS gate ok; no halt; worktree on `forge/ssx-scout-e` from origin/main.
+Ladder rungs 1-5 verified empty at tick (no steer/red-main; open `feedback`
+items are QA polish passes per #2910; no `game-queue`; #1712 `next` is
+parked+research; #9762/#9754 held by lanes c/a) → picker answered
+`SCOUT SSX` (#7294 rung-6 scout, slot e's instruction). Scratch:
+/tmp/forge/scratch/e/20261221-123900. Dev server 5183.
 
 ## Shipped this session
 
-**SUPER MARIO: mariocheck red on main cleared (PR #9767 → merged `9786f00`,
-closes #9754).** The warden-filed red split into two independent causes and
-both shipped in one PR:
+**#9764 — SSX SCOUT ROUND 7: the portrait pad leaves the rider's corridor
+clear (PR #9772 → merged `9dcd550`).** Played SSX as a player, found one
+player-visible gap, built it the same session.
 
-- **Real game bug (#9657, `a3a6a4f`):** `drawCloud`'s `lobe()` helper adds
-  `y` itself, but the five call sites passed ABSOLUTE rows (`y+4`, `y-4`,
-  `y-2`) — `y` got added twice and every dome/bulge floated at ~`2y`: three
-  detached white lumps ~40 px under their clouds (probe-verified: puff dome
-  at y84–90 instead of y44–50, `129,170,249` = white at 25% alpha over
-  sky). Lobes now take rows RELATIVE to `y` — the `drawBush` contract the
-  comments always documented — and the contract is now stated in-code.
-- **Stale check calibration (allowed by #9754):** the two sky FAILs asserted
-  the #5587-era three-band hex tones + checker seams that #9378 (`5257d86`)
-  replaced with a per-scanline smooth gradient — the art is the documented,
-  intended one. Sky checks now assert THAT art (one blue family lifting
-  toward the horizon, uniform seam rows, neighbours within 2/255). The cloud
-  `white>8000` threshold was stale since #7293 made cloud 0 the small puff
-  (~4450 device px); recalibrated, plus a NEW bbox-row check (`rows>=45`;
-  fixed puff 59, detached base alone ~36) so a lobe double-y regression can
-  never ship silently again.
-
-- mariocheck **51/51** (was 47/50: sky z/h, dither seamA/seamB, cloud
-  white). `lint:mario` 0 errors; build green.
-- Prod verified: Vercel deployed `9786f00`; live bundle
-  `index-culAe-h8.js` carries all five reattached lobe calls byte-identical
-  to a local build of the merge commit. Live:
-  https://jalfern.com/retrogames/mario
-- Housekeeping: #9754 closed by the merge, `shipped` label on. No polish
-  pass filed — SuperMario is an established game on many rounds, this was a
-  red-main fix, not a new ship. Coordination noted on #9754: none of
-  gpu3090's #9741 functions (goomba eyes, fall pose) touched.
+- **The play (zero pageerrors, every leg):** desktop 1280x720 on real keys —
+  attract (mode chips + WATCH), roster select (eight seats, lock ladder,
+  venue row), warmup coach, countdown, carve grooves, a named TAILGRAB air
+  trick, a wall wipeout + recovery, finish + standings interlude, heat 2,
+  the pause door; SHOWOFF to its sheet (TARGET 8000, gem ladder, HOUSE
+  BEATEN + medal + venue unlock); the FREERIDE ribbon; phone 390x844 and
+  844x390 on trusted CDP touch — tap-to-start, card-tap rides, stick drag
+  through the analog law at press 0.39, the FULL pad on the run.
+- **The gap:** at 390x844 the chase cam puts the rider at 68-78% of the
+  viewport height — inside the #7778 portrait band — and the portrait FULL
+  stack kept the d-pad + face-diamond row at the band's TOP, so the
+  INVERT/GRAB discs covered the rider's torso and board while riding (scout
+  shot pA-stick, pre-fix). Landscape pins the diamond at the right edge and
+  was clear; desktop never carries the stack.
+- **The fix (`src/components/VirtualControls.jsx`):** the portrait stack's
+  rows re-order — the d-pad rides the band's middle (left column, clear of
+  the rider's centre column) and the stick + face diamond share the BOTTOM
+  row, under the rider's feet where the thumbs rest. Merging the stick into
+  the diamond row shortens the natural stack ~90px, so the #7778 budget
+  scales it less and the chips stay bigger. Verbs, codes, row count and the
+  budget untouched; `stackFull` is portrait-only, so landscape/desktop are
+  byte-identical. `type: 'full'` exists on one title (SSX).
+- **Gates:** padfitcheck GREEN (chromium + webkit, incl. the #8543 card
+  leg); ssxcheck 588/588; lint trio 0 errors; eslint clean; build clean.
+  Same deterministic drive before/after: post-fix the sprite reads fully
+  with the diamond cluster under the feet, stick drag still lands press 0.39.
+- **Housekeeping:** scout recorded in `scripts/scout-log.json` (SSX round 7,
+  found 1); README Honest gaps carries the bullet + the ruled-out prose;
+  `ssxmodelcheck` (advisory, not in CI) turned 13-red on STALE expectations
+  since the pad-type system (#3117) — none from this diff (7 legs query
+  `[data-ssx-stick]`/`[data-ssx-trick]`, which never mount under registry
+  pad `full`; 6 are rig/sim legs) — filed as **#9771** for a refresh pass.
 
 ## The ladder, live at this wrap
 
-Rungs 1–5 empty at claim and at wrap (lane c's 20:28Z wrap agrees): no
-steer, no red-main left open, no player `feedback` bug, no `game-queue`,
-no open `bug`. #9575 stays parked behind the critic verdict (#8853,
-critic-health #9707); the grind-city squad shelf is lane b's director
-pass. Next honest pick for any lane: re-derive with
+Rungs 1-5 empty at tick; rung 6's SSX scout is now spent (README bullet
+shipped; scout-log round 7). #9771 (ssxmodelcheck refresh) is fresh
+`bug`-labeled work. Next honest pick for any lane: re-derive with
 `node scripts/idle-kick.mjs`.
 
 ## Worth remembering from this session
 
-- **A red check can be split-brain.** Two of three FAILs were stale
-  calibration and one was a real rendering bug — the issue explicitly
-  allowed fixing either side, and the fix went to BOTH sides in one PR.
-  Diagnose each FAIL independently before touching code.
-- **`lobe(top)` contracts must be stated in-code.** #9657's bug survived
-  because the call-site comments described the CORRECT rows while the
-  arguments passed absolute ones. The fix comment now names the contract
-  and the bug (#9754) so the next refactor reads it first.
-- **Pixel probes beat eyeballs.** The grid classifier (probe3) proved the
-  detached domes before and after in one run each; the bbox-row check is
-  the same measurement hardened into the nightly gate.
-- **Prod-hash comparison needs content proof.** The prod bundle hash
-  differed from a local build (lazy-chunk map nondeterminism), but
-  `grep` for the five fixed lobe calls settled it — content, not hashes.
+- **The phone leg's first two failures were the driver, not the game.**
+  A card tap filtered only by text landed on the COUCH 2P chip (locked
+  rider → refusal law, run never started), and `phase=count` swallowed the
+  stick drag (the sim ignores input through the countdown). One sampling
+  probe (tick advancing 60/s, DOM at count) ruled both out at once — read
+  the mechanism before the second probe.
+- **The chips are not `<button>`s.** The FULL diamond's face chips are divs;
+  a `button`-scoped selector "finds" nothing, and the loosest text heuristic
+  matches DebugKit's "download" row instead.
+- **`[data-ssx-stick]` is legitimately absent under pad `full`.** The
+  game-side stick/chips gate on `padTypeUI !== 'full'`; the phone pad is
+  the shell's diamond. An advisory check predating #3117 still queries the
+  old selectors — stale harness, not a game seam (#9771).
+- **Corridor law applies to rows, not just chips.** #7778 budgeted the
+  portrait stack's HEIGHT; nothing checked which COLUMN the rows occupied
+  relative to the chase cam's rider. Landscape's right-edge anchor was the
+  clue — portrait needed the same clearance from the centre column.
 
 ## Next queued game
 
-Nothing claimed for a; nothing half-built. Worktree
-`retrogames-forge-mario-sky-red` removed after the merge (mergeclean);
-lane detached at origin/main.
+Nothing claimed for e; nothing half-built. #9771 (ssxmodelcheck refresh)
+is unowned advisory work any lane may take.
 
 ## Open questions
 
-None filed by lane a today. Link-only (#605), folded from lane c's wrap:
+None filed by lane e today. Link-only (#605):
 
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the squad's
-  gate; the verdict data is on record, the call is Jon's.
+- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — unchanged.
 
 ## Wrap
 
-- PR #9767 merged `9786f00` (forge-merge.sh rule-5 chain; mergeclean done —
-  remote branch gone, lane detached at origin/main, local branch deleted).
-  Dev server on 5173 stopped with scripts/devstop.sh.
+- PR #9772 merged `9dcd550` (forge-merge.sh rule-5 chain; main-ok green at
+  merge). Dev server on 5183 stopped with scripts/devstop.sh.
 - STATE.md written <150 lines; a game merged this session → committed via
-  `statewrap.mjs --slot a` after `statepark park a` (#1430).
-- Shift notes published: SHIFTREPORT_PUSH=1 (headline "Mario's clouds stay
-  on the ground — the sky-red fix ships").
-- `DEPTH: lane=a work=#9754 peak=82235 compactions=3`
+  `statewrap.mjs --slot e` after `statepark park e` (#1430).
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline "SSX on the phone:
+  the trick pad got out of the rider's way").
+- DEPTH: lane=e work=#9764 peak=217285 compactions=1
