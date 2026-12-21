@@ -8,7 +8,8 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { GW, GH, TOP_PLAT, makeRun, tickDonkeyKong, stateHash, BRACE_WIDTH, BRACE_PLATE, BRACE_PAD, barrelRideFrame, BARREL_SPEED, POPUP_LIFE, CAPTURE_TICKS, CAPTURE_GRAB_END, captureScene } from './sim.js'
-import { attractFrame, estWidth, DIM, PRESS } from './attract.js'
+import { attractFrame, DIM, PRESS } from './attract.js'
+import { drawBlockText, blockWidth, textCells, ROWS } from './font.js'
 
 // #9507 — the climb-in movie: the arcade's signature stage-one intro. DK
 // takes Pauline at the tower's foot, carries her up to his home girder, she
@@ -36,54 +37,17 @@ const INTRO_TICKS = INTRO_CLIMB + INTRO_SETTLE + INTRO_HELP + INTRO_ROAR
 // draw our own: a 7-row bitmap per glyph at an integer cell size on the
 // 224×256 world canvas (crisp through any integer-ish upscale), red with a
 // dark drop-shade. Original arrangement, generated in code (docs/ART.md).
-const TITLE_GLYPHS = {
-    D: [0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110],
-    O: [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-    N: [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
-    K: [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
-    E: [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
-    Y: [0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100],
-    G: [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110],
-    ' ': null,
-}
-const TITLE_COLS = 5 // bitmap columns per glyph
-const TITLE_ROWS = 7 // bitmap rows per glyph
-const TITLE_TRACK = 1 // letter tracking, in cells
-const TITLE_SPACE = 3 // the word space, in cells
-
-function titleCells(text) {
-    let cells = 0
-    for (const ch of text) cells += (ch === ' ' ? TITLE_SPACE : TITLE_COLS + TITLE_TRACK)
-    return cells - TITLE_TRACK
-}
-
-// Draw `text` centred on (cx, cy) as block capitals; cell = integer px.
+//
+// #9507 — the face is promoted to ./font.js and the whole frame rides it:
+// HUD, HELP!, popups, turn flash, game-over card and attract lines were all
+// still `monospace` fillText — the same serif bug #4318 retired for the title.
+// The wrapper below keeps the attract call's centred-on-cy geometry.
 function drawBlockTitle(ctx, text, cx, cy, col, shade) {
     const p = Math.max(2, Math.min(
-        Math.floor((GW * 0.9) / titleCells(text)),
-        Math.floor((GH * 0.15) / TITLE_ROWS),
+        Math.floor((GW * 0.9) / textCells(text)),
+        Math.floor((GH * 0.15) / ROWS),
     ))
-    const w = (titleCells(text)) * p
-    let x = Math.round(cx - w / 2)
-    const top = Math.round(cy - (TITLE_ROWS * p) / 2)
-    for (const ch of text) {
-        const g = TITLE_GLYPHS[ch]
-        if (g) {
-            for (let r = 0; r < TITLE_ROWS; r++) {
-                for (let c = 0; c < TITLE_COLS; c++) {
-                    if (!(g[r] & (1 << (TITLE_COLS - 1 - c)))) continue
-                    const px = x + c * p
-                    const py = top + r * p
-                    ctx.fillStyle = shade // drop-shade peeks right…
-                    ctx.fillRect(px + p, py, p, p)
-                    ctx.fillRect(px, py + p, p, p)
-                    ctx.fillStyle = col
-                    ctx.fillRect(px, py, p, p)
-                }
-            }
-        }
-        x += (ch === ' ' ? TITLE_SPACE : TITLE_COLS + TITLE_TRACK) * p
-    }
+    drawBlockText(ctx, text, cx, cy - (ROWS * p) / 2, p, col, shade, 'center')
 }
 
 const DonkeyKongGame = () => {
@@ -881,10 +845,8 @@ const DonkeyKongGame = () => {
             // (#3786: or once the counter has paid — the arm being out is the
             // #3796 "he has her" cue that cuts the call off).
             if (calling) {
-                ctx.fillStyle = '#ffffff'
-                ctx.font = '5px monospace'
-                ctx.textAlign = 'center'
-                ctx.fillText('HELP!', gx + 4, gy - 4)
+                // #9507 — the call is video text now, not a serif caption.
+                drawBlockText(ctx, 'HELP!', gx + 4, gy - 10, 1, '#ffffff', '', 'center')
             }
             // #3796 — the heart (§Plot: it appears as he takes her, and
             // broke the arcade way: two halves drifting apart).
@@ -1140,25 +1102,23 @@ const DonkeyKongGame = () => {
         }
 
         const drawHUD = (sx, sy, scale) => {
-            // Draw in screen space
-            ctx.fillStyle = '#ffffff'
-            ctx.font = `${10 * scale}px monospace`
-            ctx.textAlign = 'left'
+            // Draw in screen space. #9507 — the cabinet's video type: block
+            // capitals at an integer cell (the 10px-serif equivalent), the
+            // same face the attract title has always worn.
+            const p = Math.max(1, Math.round(scale))
+            const labelTop = sy - 12 * scale - ROWS * p
+            const valueTop = sy - 4 * scale - ROWS * p
             // #9676 — the alternating cabinet's tag: whose climb is live.
-            ctx.fillText(gs.twoP ? (gs.turn === 1 ? 'P1 SCORE' : 'P2 SCORE') : 'SCORE', sx + 4 * scale, sy - 12 * scale)
-            ctx.fillStyle = '#00ffff'
-            ctx.fillText(`${gs.score}`, sx + 4 * scale, sy - 4 * scale)
+            drawBlockText(ctx, gs.twoP ? (gs.turn === 1 ? 'P1 SCORE' : 'P2 SCORE') : 'SCORE',
+                sx + 4 * scale, labelTop, p, '#ffffff', '', 'left')
+            drawBlockText(ctx, `${gs.score}`, sx + 4 * scale, valueTop, p, '#00ffff', '', 'left')
 
             // #3786 — BONUS rides the HUD centre, arcade-style: white label,
             // yellow counter, the hundreds stepping down while the board is
             // live. It freezes with the death/win/collapse animations and
             // holds full in attract — the same laws the sim keeps.
-            ctx.textAlign = 'center'
-            ctx.fillStyle = '#ffffff'
-            ctx.fillText(`BONUS`, sx + (GW / 2) * scale, sy - 12 * scale)
-            ctx.fillStyle = '#ffff00'
-            ctx.fillText(`${gs.bonus}`, sx + (GW / 2) * scale, sy - 4 * scale)
-            ctx.textAlign = 'left'
+            drawBlockText(ctx, 'BONUS', sx + (GW / 2) * scale, labelTop, p, '#ffffff', '', 'center')
+            drawBlockText(ctx, `${gs.bonus}`, sx + (GW / 2) * scale, valueTop, p, '#ffff00', '', 'center')
 
             // Lives
             ctx.fillStyle = '#ffffff'
@@ -1298,19 +1258,17 @@ const DonkeyKongGame = () => {
             noClimbCooldown = Math.max(0, noClimbCooldown - 1)
 
             // #3761 — obstacle-bonus popups: the +100/+50 the books pay become
-            // readable mid-frame on a muted phone. Cyan like the HUD score, 7px
-            // mono like the HELP!/OIL labels, rising and fading on the deny
-            // chevron's clock language. House FX (the arcade's own popup
-            // behavior is unverified — see #3761); the sim's books are the law.
+            // readable mid-frame on a muted phone. Cyan like the HUD score on
+            // the block face (#9507 — the 7px mono they wore is gone), rising
+            // and fading on the deny chevron's clock language. House FX (the
+            // arcade's own popup behavior is unverified — see #3761); the
+            // sim's books are the law.
             if (gs.popups.length) {
-                ctx.textAlign = 'center'
-                ctx.font = '7px monospace'
                 for (const q of gs.popups) {
                     const a = Math.max(0, Math.min(1, (POPUP_LIFE - q.age) / 24))
-                    ctx.fillStyle = `rgba(0, 255, 255, ${a.toFixed(3)})`
-                    ctx.fillText(q.text, q.x, q.y - 2 - q.age * 0.25)
+                    drawBlockText(ctx, q.text, q.x, q.y - 2 - q.age * 0.25 - ROWS, 1,
+                        `rgba(0, 255, 255, ${a.toFixed(3)})`, '', 'center')
                 }
-                ctx.textAlign = 'start'
             }
 
             // #9676 — the seat-2 handoff flash: the capsule names whose climb
@@ -1319,14 +1277,10 @@ const DonkeyKongGame = () => {
             // the world, in world space, so the backdrop cannot paint it out.
             if (turnFlashUntil > gs.tickN) {
                 const msg = gs.p2cpu ? 'P2 CLIMBS - CPU SEAT' : 'P2 CLIMBS'
-                ctx.textAlign = 'center'
-                ctx.font = '8px monospace'
-                const w = 0.6 * 8 * msg.length
+                const w = blockWidth(msg, 1)
                 ctx.fillStyle = 'rgba(0,0,0,0.82)'
                 ctx.fillRect(GW / 2 - w / 2 - 5, GH - 23, w + 10, 13)
-                ctx.fillStyle = '#ffff00'
-                ctx.fillText(msg, GW / 2, GH - 14)
-                ctx.textAlign = 'start'
+                drawBlockText(ctx, msg, GW / 2, GH - 21, 1, '#ffff00', '', 'center')
             }
 
             // Attract mode overlay
@@ -1334,7 +1288,6 @@ const DonkeyKongGame = () => {
                 attractTick++
                 ctx.fillStyle = DIM
                 ctx.fillRect(0, 0, GW, GH)
-                ctx.textAlign = 'center'
                 for (const l of attractFrame(attractTick, GW, GH)) {
                     // Scrim plate behind each line — the block title and the
                     // info line ride the dim, but pink-girder art still
@@ -1342,11 +1295,11 @@ const DonkeyKongGame = () => {
                     // reads on the art (the world stays visible behind it).
                     if (l.text === 'DONKEY KONG') {
                         const p = Math.max(2, Math.min(
-                            Math.floor((GW * 0.9) / titleCells(l.text)),
-                            Math.floor((GH * 0.15) / TITLE_ROWS),
+                            Math.floor((GW * 0.9) / textCells(l.text)),
+                            Math.floor((GH * 0.15) / ROWS),
                         ))
-                        const w = titleCells(l.text) * p
-                        const h = TITLE_ROWS * p
+                        const w = textCells(l.text) * p
+                        const h = ROWS * p
                         const cy = l.y - l.size * 0.35
                         ctx.fillStyle = 'rgba(0,0,0,0.82)'
                         ctx.fillRect(Math.round(l.x - w / 2) - 6, Math.round(cy - h / 2) - 4, Math.round(w + 12), Math.round(h + 8))
@@ -1355,33 +1308,35 @@ const DonkeyKongGame = () => {
                         drawBlockTitle(ctx, l.text, l.x, cy, l.col, '#4d0808')
                         continue
                     }
-                    const w = estWidth(l)
+                    // #9507 — the info lines ride the block face too. The cell
+                    // size fits the line's own width (six cells a letter is
+                    // wider than the 0.6em mono metric attract.js sizes
+                    // against), and the capsule wraps the glyph box.
+                    const p = Math.max(1, Math.min(
+                        Math.round(l.size / 10),
+                        Math.floor((GW * 0.92) / textCells(l.text)),
+                    ))
+                    const w = blockWidth(l.text, p)
                     ctx.fillStyle = 'rgba(0,0,0,0.82)'
-                    ctx.fillRect(Math.round(l.x - w / 2) - 5, Math.round(l.y - l.size * 0.9) - 2, Math.round(w + 10), Math.round(l.size * 1.3) + 4)
-                    ctx.font = `${l.size}px monospace`
-                    ctx.fillStyle = l.col
-                    ctx.fillText(l.text, l.x, l.y)
+                    ctx.fillRect(Math.round(l.x - w / 2) - 5, Math.round(l.y - ROWS * p) - 2, Math.round(w + 10), ROWS * p + 4)
+                    drawBlockText(ctx, l.text, l.x, l.y - ROWS * p, p, l.col, '', 'center')
                 }
-                ctx.textAlign = 'start'
             }
 
             // Game over
             if (gs.over) {
                 ctx.fillStyle = 'rgba(0,0,0,0.5)'
                 ctx.fillRect(0, 0, GW, GH)
-                ctx.fillStyle = '#ff0000'
-                ctx.font = '12px monospace'
-                ctx.textAlign = 'center'
-                ctx.fillText('GAME OVER', GW / 2, GH / 2)
+                // #9507 — the card is video text: the block face at the
+                // title's scale, the table beneath it a cell smaller.
+                drawBlockText(ctx, 'GAME OVER', GW / 2, GH / 2 - ROWS, 2, '#ff0000', '#4d0808', 'center')
                 // #9676 — the score table: both books and the cabinet's verdict
                 // ride the card — the alternating cabinet names the higher book.
                 if (gs.twoP) {
-                    ctx.font = '9px monospace'
-                    ctx.fillStyle = '#ffffff'
-                    ctx.fillText(`P1 ${gs.book1}   P2 ${gs.book2}`, GW / 2, GH / 2 + 14)
+                    drawBlockText(ctx, `P1 ${gs.book1}   P2 ${gs.book2}`, GW / 2, GH / 2 + 8, 1, '#ffffff', '', 'center')
                     const tie = gs.book1 === gs.book2
-                    ctx.fillStyle = tie ? '#ffff00' : (gs.book1 > gs.book2 ? '#ff8080' : '#80ff80')
-                    ctx.fillText(tie ? 'TIE GAME' : (gs.book1 > gs.book2 ? 'PLAYER 1 WINS' : 'PLAYER 2 WINS'), GW / 2, GH / 2 + 26)
+                    drawBlockText(ctx, tie ? 'TIE GAME' : (gs.book1 > gs.book2 ? 'PLAYER 1 WINS' : 'PLAYER 2 WINS'),
+                        GW / 2, GH / 2 + 20, 1, tie ? '#ffff00' : (gs.book1 > gs.book2 ? '#ff8080' : '#80ff80'), '', 'center')
                 }
                 // #9519 — the card answers itself: a blinking PRESS cue (same
                 // capsule voice as the attract overlay) says any key takes the
@@ -1389,14 +1344,13 @@ const DonkeyKongGame = () => {
                 // attract on its own. The blink rides gs.tickN, which keeps
                 // advancing while the over branch returns.
                 if (Math.floor(gs.tickN / 24) % 2 === 0) {
-                    const cue = { text: PRESS, size: 7, col: '#ffff00' }
-                    const w = estWidth(cue)
+                    // #9507 — the cue rides the block face too: capsule wraps
+                    // the glyph box, blink unchanged (it's the attract voice).
+                    const w = blockWidth(PRESS, 1)
                     const cy = GH / 2 + (gs.twoP ? 40 : 10) // #9676 — the table steps the cue down
                     ctx.fillStyle = 'rgba(0,0,0,0.82)'
-                    ctx.fillRect(Math.round(GW / 2 - w / 2) - 5, Math.round(cy - cue.size * 0.9) - 2, Math.round(w + 10), Math.round(cue.size * 1.3) + 4)
-                    ctx.font = `${cue.size}px monospace`
-                    ctx.fillStyle = cue.col
-                    ctx.fillText(PRESS, GW / 2, cy)
+                    ctx.fillRect(Math.round(GW / 2 - w / 2) - 5, Math.round(cy - ROWS) - 2, w + 10, ROWS + 4)
+                    drawBlockText(ctx, PRESS, GW / 2, cy - ROWS, 1, '#ffff00', '', 'center')
                 }
             }
 
