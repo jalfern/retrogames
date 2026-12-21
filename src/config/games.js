@@ -832,7 +832,7 @@ export const GAMES = [
     {
         path: '/emberwood',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: 'BOMB', code: 'KeyX' }], aLabel: 'ACT', analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', method: 'stick', buttons: [{ label: 'BOMB', code: 'KeyX' }], aLabel: 'ACT', analog: false , supports: ['stick', 'full'], reason: 'top-down vale — 8-way walk over tiles, so the thumb keeps a FIXED stick: the well stays visible at rest (idle-ghost law #7239) where the floating default left phones with an invisible, untaught move control · #4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         genre: 'adventure',
         added: '2026-10-21',

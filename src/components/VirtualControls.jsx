@@ -484,10 +484,14 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         syncHeld()
     }, [toHolder, fire, syncHeld])
 
-    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- react-compiler bails on this component once the #8296 verb subscription is in; callback byte-identical to main, probes-verified
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- react-compiler bails on this component once the #8296 verb subscription is in; the #9774 fieldOf null-guard below is the only change since, holder path probes-verified
     const setActCode = useCallback((code) => {
         const prev = actCode.current
-        const fieldOf = (c) => (c === 'Space' ? 'a' : (secondAction ? 'b' : null))
+        // #9774 — fieldOf(null) must stay null: with secondAction declared,
+        // the old form mapped every non-Space code (including the null that
+        // touchStart/touchEnd pass as "no code") to 'b', so a BOMB press
+        // compared pf===nf and never pressed, and an ACT release pressed B.
+        const fieldOf = (c) => (c == null ? null : (c === 'Space' ? 'a' : (secondAction ? 'b' : null)))
         if (toHolder) {
             const pf = fieldOf(prev), nf = fieldOf(code)
             if (pf && pf !== nf) release(pf)
