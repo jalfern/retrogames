@@ -1607,7 +1607,24 @@ export function decide(gs, idx = 0) {
     // boss stand-down) price the route the dodge's 30-tick roll never sees.
     // Yield only when the hunt is armed (grounded, silent cave, a walker to
     // commit to); every other cave keeps the dodge byte-identical.
-    if (!dodgeYields && near.length && stallHunt && stallWalker) dodgeYields = true
+    // THE POINT-BLANK EXCEPTION (#9484, the L2 finisher wall). Measured
+    // seed 0, lt=5659-5680: the pilot landed at pc=3 on tongling's own row,
+    // the finisher clock (180 silent ticks, ≤3 free) armed the hunt, the
+    // yield disarmed the dodge — and the tick fell to the NEXT tactic in
+    // line, tactic 4 (loot), which steered RIGHT into a tongling closing
+    // LEFT at |dx|=14: contact at lt=5680, four attempts, every one. The
+    // yield promises the hunt, but the hunt's commit (6a) sits BEHIND the
+    // loot/door/posture tactics, and none of them prices a walker at
+    // contact range. Inside the band there is also no row to commit to —
+    // the pilot already stands on the walker's row — so the dodge's own
+    // rollout (the real sim, per candidate) is the only law that sees the
+    // contact. Withhold the yield there; the dodge keeps the fight it was
+    // already winning. Outside the band (the L1 pulppul juggle, walker far)
+    // the yield stands byte-identical.
+    const walkerClose = near.some((n) => n.state === 'walk'
+        && Math.abs(n.x - p.x) < 40
+        && ((n.dir < 0) === (n.x > p.x) || Math.abs(n.x - p.x) < 16))
+    if (!dodgeYields && near.length && stallHunt && stallWalker && !walkerClose) dodgeYields = true
     // Seam 7 — THE TRAPPED BUBBLE'S DEADLINE IS THE PRICE THE DODGE CANNOT
     // SEE (#9484, the L1 wall). Measured L1 seed 0: z39 trapped lt=5290 and
     // the dodge owned EVERY tick of the window — at lt=5303 the pilot was
