@@ -280,6 +280,11 @@ const MissileCommandGame = () => {
         const P2_BATT = { KeyZ: 0, KeyX: 1, KeyC: 2 }
         let p2Batt = null // the battery seat 2 named since the last tick
         let joinFlashUntil = 0 // "PLAYER 2 JOINED" card, on the sim clock
+        // #9540 — the dead-battery tell: a dry low click, nothing else in the
+        // palette this short and this low (pew is a flat 600 triangle, the
+        // threats are saw and square). A dud must not read as a missed
+        // keypress — the arcade clicked; so do we.
+        const dud = () => audioController.playTone(120, 0.035, 'square', 0.05)
 
         const seat = () => {
             if (gs.twoP) return // #3630 slice 2: watch is solo-only — in hot-seat
@@ -500,7 +505,9 @@ const MissileCommandGame = () => {
                 // fireBattery answers only a live `playing` run of the duty seat).
                 if (!attractUiRef.current && !(gs.twoP && gs.turn === 2)) {
                     const battery = e.code === 'Digit1' ? 0 : e.code === 'Digit3' ? 2 : 1
-                    fireBattery(gs, battery, gs.crosshair.x, gs.crosshair.y)
+                    // #9540 — a named battery that cannot answer says so: false
+                    // while the raid is live is a dead/empty dud, not a miss.
+                    if (!fireBattery(gs, battery, gs.crosshair.x, gs.crosshair.y) && gs.state === 'playing') dud()
                 }
                 return
             }
@@ -554,7 +561,10 @@ const MissileCommandGame = () => {
                     // #3760 — the named battery answers on P2's wave from any
                     // aim (the arcade's three-button law is seat 2's too);
                     // off-duty the latch is swallowed whole, never queued.
-                    if (p2Batt !== null) fireBattery(gs, p2Batt, gs.crosshair.x, gs.crosshair.y)
+                    // #9540 — and a dead/empty answer clicks (the same dud as
+                    // seat 1's; the break's false answers stay silent).
+                    if (p2Batt !== null && !fireBattery(gs, p2Batt, gs.crosshair.x, gs.crosshair.y)
+                        && gs.state === 'playing') dud()
                 }
                 p2Fire = false
                 p2Batt = null
@@ -650,8 +660,24 @@ const MissileCommandGame = () => {
                     audioController.playTone(880, 0.09, 'square', 0.12, 0.22)
                     audioController.playTone(1320, 0.14, 'square', 0.10, 0.32)
                 }
+                // #9540 — the wave card prints its bonus; the air confirms it:
+                // a soft triangle rise (E4→B4, then E5). The palette's payout
+                // voice — pew is a flat 600, every threat is saw/square/noise;
+                // nothing else rises gently, so a chime is never a warning.
+                else if (ev === 'wave') {
+                    audioController.playSweep(330, 494, 0.14, 'triangle', 0.09)
+                    audioController.playTone(659, 0.12, 'triangle', 0.08, 0.12)
+                }
+                // #9540 — THE END is no longer silent: the raid's last voice is
+                // a long descending saw into a low square thud. The palette's
+                // only long descent (smart bombs chirp twice short, the ferry
+                // rides up) — the end falls and does not return.
+                else if (ev === 'over') {
+                    audioController.playSweep(392, 98, 0.9, 'sawtooth', 0.12)
+                    audioController.playTone(98, 0.4, 'square', 0.10, 0.72)
+                }
             }
-            if (gs.over && !wasOver) release(false) // the raid ends in your hands (silent)
+            if (gs.over && !wasOver) release(false) // the raid ends in your hands (#9540: the 'over' event above speaks for it)
         }
 
         // ---------- draw (the look is the game's own, verbatim) ----------
@@ -1145,7 +1171,7 @@ const MissileCommandGame = () => {
                 ctx.font = '40px monospace'
                 ctx.fillText(`WAVE COMPLETE`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
                 ctx.font = '20px monospace'
-                ctx.fillText(`BONUS POINTS`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 40)
+                ctx.fillText(`BONUS: ${gs.lastBonus}`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 40)
                 // #3630 slice 2: name the incoming defender — turn has already
                 // flipped with the bonus, so gs.turn IS the next wave's seat.
                 if (gs.twoP) {

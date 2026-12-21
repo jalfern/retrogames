@@ -1090,7 +1090,7 @@ console.log('component wiring: pin, report, restart, seat')
     ok(/if \(gs\.turn === 2 && !gs\.p2cpu && !gs\.over && !attractUiRef\.current\) \{/.test(src) &&
         /else if \(e\.code in P2_BATT\) p2Batt = P2_BATT\[e\.code\]/.test(src),
         '#3760: the latch arms only on the seat\'s own wave against a human seat — off-duty presses join but never latch')
-    ok(/if \(p2Batt !== null\) fireBattery\(gs, p2Batt, gs\.crosshair\.x, gs\.crosshair\.y\)/.test(src),
+    ok(/if \(p2Batt !== null && !fireBattery\(gs, p2Batt, gs\.crosshair\.x, gs\.crosshair\.y\)/.test(src),
         '#3760: the named shot rides fireBattery — dud gates and the per-battery speed law apply for free')
     ok(/p2Fire = false\n\s*p2Batt = null/.test(src),
         '#3760: edge latch — swallowed off-duty, never queued for the next wave')
@@ -1422,6 +1422,44 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         /GROUND_Y - 72/.test(sx) && /x > 240 && x < 560 && y < 70/.test(sx))
     ok('the sky paints under every sprite — before the ground line',
         sx.indexOf('ctx.fillStyle = skyGradient(ctx)') < sx.indexOf("ctx.fillStyle = '#ffff00' // Yellow ground line"))
+}
+
+// #9540 — the wave card's promise and the palette's last silences: the sim
+// records the exact bonus it pays, the card prints it, 'wave' chimes, 'over'
+// speaks, and a dead/empty battery clicks instead of swallowing the press.
+console.log('#9540: the card prints what the ledger pays; every action speaks')
+{
+    // Bonus, to the point: drain the sky, let ONE tick clear the wave, and the
+    // recorded bonus must equal 100/city + 50/silo-ammo exactly — and the
+    // ledger rises by precisely that much (a drained tick kills nothing, so
+    // the delta is the bonus alone).
+    const g = makeRun(954001)
+    g.spawning = false
+    g.warheads = []; g.blasts = []; g.saucers = []
+    g.saucersLeftInWave = 0; g.smartLeftInWave = 0; g.missilesLeftInWave = 0
+    const cities = citiesAlive(g)
+    const ammo = g.silos.filter((s) => s.alive).reduce((n, s) => n + s.ammo, 0)
+    const before = g.score
+    let guard = 0
+    while (g.state !== 'waveEnd' && guard++ < 10) tickMc(g, null)
+    ok(g.state === 'waveEnd', 'a drained sky clears the wave (setup)')
+    ok(g.lastBonus === 100 * cities + 50 * ammo,
+        'lastBonus is exact — 100 per city + 50 per silo round left',
+        `${g.lastBonus} vs ${100 * cities + 50 * ammo}`)
+    ok(g.score - before === g.lastBonus,
+        'the ledger pays exactly what the card will print',
+        `${g.score - before} vs ${g.lastBonus}`)
+    ok(g.silos.every((s) => !s.alive || s.ammo === 10), 'the refill law still holds after the payout')
+
+    const sx = readFileSync('src/games/MissileCommand/index.jsx', 'utf8')
+    ok(/BONUS: \$\{gs\.lastBonus\}/.test(sx) && !/BONUS POINTS/.test(sx),
+        'the wave card prints the number — the promise is kept on screen')
+    ok(/ev === 'wave'/.test(sx), "the 'wave' card is no longer silent — a chime rides the event loop")
+    ok(/ev === 'over'/.test(sx), "THE END is no longer silent — 'over' has a handler")
+    ok(/const dud = \(\) => audioController\.playTone\(120, 0\.035, 'square', 0\.05\)/.test(sx),
+        'the dead-battery click is wired — a dry low tell, nothing else in the palette')
+    ok((sx.match(/&& gs\.state === 'playing'\) dud\(\)/g) || []).length === 2,
+        "both seats click a false fireBattery while the raid is live (the break's false stays silent)")
 }
 
 console.log(`\n${passes} passed, ${fails} failed`)

@@ -220,7 +220,7 @@ waves pays 100 per living city and 50 per spare missile, then reloads.
 
 ## Verify
 ```
-npm run missilecmdcheck             # 182 checks: raid replay, sweep 24 seeds waves 1-5 clean,
+npm run missilecmdcheck             # 197 checks: raid replay, sweep 24 seeds waves 1-5 clean,
                                   #   doctrine pins (safe altitude, urgency, cover), saucers
                                   #   (byte-exact gate, entry/launch/kill/hold), deep doctrine
                                   #   A/B waves 6-10, #3711 deep-wave cluster (deficit gate
@@ -239,6 +239,8 @@ npm run missilecmdcheck             # 182 checks: raid replay, sweep 24 seeds wa
                                   #   board, per-seat credits, dice-parity trace, CPU-seat
                                   #   defense), p2 batteries (#3760: named law rides P2's
                                   #   wave, own magazines, kill pays score2, seat-agnostic sim), wiring
+                                  #   (#9540: lastBonus exact to the point, ledger delta = the
+                                  #   printed bonus, card/wave/over/dud-click wiring pinned)
 npm run missilecmdcheck -- --mutant # 53 mutants, all must die
 npm run mcbatterydrive            # live browser three-button drive (13 checks): FAST pad
                                   #   declared, KeyB spends ONLY the center magazine, keys
@@ -286,19 +288,24 @@ npm run attractcheck              # attract screen rule 6
   pointer), and a deliberate touch tap-to-aim-and-fire on the board's right
   half (the left half is the stick zone). Proven by scripts/mctouchdrive.mjs
   (14/14, prove-red documented in its header).
-- **OPEN** The WAVE COMPLETE card says BONUS POINTS and shows no number — the
-  bonus lands in the corner ledger while the card promises a value it never
-  prints; the 'wave' event has no sound handler, so the card is silent too
-  (ART.md bar 4: a sound on every action). THE END is silent the same way
-  ('over' has no handler).
+- **CLOSED (#9540)** The WAVE COMPLETE card said BONUS POINTS and showed no
+  number, and the card was silent. The sim now records the exact bonus it
+  pays (`gs.lastBonus` = 100/city + 50/silo-ammo, traced by
+  missilecmdcheck) and the card prints it; the 'wave' event chimes a soft
+  triangle rise, and 'over' ends the raid on a long descending saw — THE END
+  speaks (ART.md bar 4: a sound on every action).
 - **OPEN** Losing a city or a silo sounds exactly like a routine intercept —
   both are the generic 'boom'; the game's gravest negative event has no voice
   of its own (ART.md bar 4, death).
-- **OPEN** A held Space machine-guns the magazine — 13 interceptors in a
-  0.55 s hold (OS-shaped auto-repeat keydowns); no edge latch, where the house
-  law (MissileBattle keepplay) fires exactly one per press.
-- **OPEN** Pressing a dead or empty battery is silent — fireFrom returns false
-  with no sound or tell; a dud is indistinguishable from a missed keypress.
+- **CLOSED (#9540, PR #9572)** A held Space machine-gunned the magazine —
+  13 interceptors in a 0.55 s hold (OS-shaped auto-repeat keydowns). The
+  fire button is edge-latched (`e.repeat` guard atop handleKeyDown, the house
+  law); proven by mctouchdrive leg 10 (1 genuine press + 12 repeats → exactly
+  one interceptor).
+- **CLOSED (#9540)** Pressing a dead or empty battery was silent — a dud was
+  indistinguishable from a missed keypress. Both seats' named-battery keys
+  now answer a false `fireBattery` with a dry low click while the raid is
+  live (the wave break's false answers stay silent).
 - **OPEN** No personal best anywhere — a score-attack run that remembers
   nothing; 63 of 112 titles keep a localStorage best and the original cabinet
   displayed one (in-repo sourcing is thin; noted honestly).
