@@ -149,6 +149,9 @@ const DefenderGame = () => {
                     audioController.playSweep(200, 500 + Math.min(500, sim.wave * 80), 0.25, 'square', 0.08)
                 }
                 else if (ev.t === 'die') { audioController.playNoise(0.25, 0.25); audioController.playTone(70, 0.3, 'sawtooth', 0.2) }
+                // #9391: the hostiles answer — a short falling zap per muzzle,
+                // mutants hotter than landers, quiet enough to sit under the mix
+                else if (ev.t === 'eshot') { audioController.playSweep(ev.from === 'mutant' ? 760 : 520, 170, 0.07, 'square', 0.045) }
                 // #3533: a seat handoff — two notes (P1 warm, P2 bright) and a PLAYER N card
                 else if (ev.t === 'turn') {
                     const root = ev.player === 2 ? 700 : 500
@@ -737,6 +740,26 @@ const DefenderGame = () => {
                     }
                 })
             })
+
+            // Hostile rounds (#9391): the cabinet's answer — short hot dashes
+            // aimed where the fighter was when the muzzle spoke. Lander rounds
+            // burn amber, hunting-mutant rounds burn the mutant's own red.
+            if (!sim.over) {
+                ctx.lineWidth = 2
+                sim.shots.forEach((sh) => {
+                    const col = sh.from === 'mutant' ? '#ff5555' : '#ffb35c'
+                    atSeam((off) => {
+                        const x = sh.x + off
+                        if (x >= cameraX - 20 && x <= camR + 20) {
+                            ctx.strokeStyle = col
+                            ctx.beginPath()
+                            ctx.moveTo(x, sh.y)
+                            ctx.lineTo(x - sh.vx * 2.2, sh.y - sh.vy * 2.2)
+                            ctx.stroke()
+                        }
+                    })
+                })
+            }
 
             // Particles — #1907: kills read by COLOR (green lander, red mutant,
             // orange wreck, gold human), like the cabinet's bursts.

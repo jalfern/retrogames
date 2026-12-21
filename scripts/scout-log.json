@@ -218,5 +218,13 @@
     "issues": [
       "#9387"
     ]
+  },
+  "Defender": {
+    "last": "2026-12-20T17:10:00Z",
+    "found": 6,
+    "note": "scout (SCOUT DEFENDER round, #9391, slot c): played as a player - attract (demo moves, lit-pixel diff), a desktop 1280x720 human run on real keys (east leg with volleys, climb, the WATCH seat's signature chain: +250 catch and +500 RESCUED popups, waves 1->4, bonus life at 10k, humans 5->4), a deliberate crash (death freeze + respawn) and the GAME OVER card with its restart cue, plus both phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, stick drag walks, BOMB/FIRE chips on the pad); zero pageerrors on every leg. 6 player-visible bullets in the README: the hostiles never shoot (the cabinet's landers and mutants fire projectiles - a ship is lost to an enemy OR its projectile; this port kills by contact only - TOP GAP, built same session), five humanoids where the cabinet carries ten, no wave-end bonus for the survivors, the planet never explodes nor returns after the overrun, the second wave roster (baiters/bombers/pods/swarmers) missing, and landers dropping all at once instead of staggered teleports. Ruled out by play, not filed: the phone BOMB chip read unchanged on my first tap - my own chip-coordinate error (I hit FIRE), the pad itself dispatches both verbs; the radar-on-top layout is this port's declared look, not a missing mechanic.",
+    "issues": [
+      "#9391"
+    ]
   }
 }

@@ -77,6 +77,20 @@ export const DEATH_FREEZE = 30      // ~0.5 s the machine holds the dead frame
 export const BOMBS_PER_WAVE = 3
 export const BOMB_SCREEN = 1000
 
+// #9391 scout round — the cabinet's hostiles shoot back. Landers fire at the
+// fighter and hunting mutants fire while they chase ("a ship is lost if it is
+// hit by an enemy or its projectiles"). rand-FREE by law: the fire schedule
+// derives from per-enemy tick counters seeded off geometry and the aim off the
+// fire-tick's own vector, so the seed stream cannot shift by a single draw.
+export const SHOT_SPEED = 2.6        // px/tick — loose like the cabinet's aim, dodgeable
+export const SHOT_LIFE = 160         // ticks in flight before the round burns out
+export const SHOT_BOX_X = 180        // engagement window: |wrap dx| to open fire
+export const SHOT_BOX_Y = 80         // engagement window: |dy| to open fire
+export const LANDER_FIRE_EVERY = 300 // one lander round every ~5 s
+export const MUTANT_FIRE_EVERY = 210 // a hunting mutant every ~3.5 s
+export const SHOT_HIT_X = 9          // the kill box a round has to land in
+export const SHOT_HIT_Y = 7
+
 // #2167: thrust-hum pitch from the fighter's speed, finite AT THE SOURCE.
 // A non-finite vx (any physics edge) must not silence the hum into a dropped
 // audio cue — the arcade hum stays pitched, the NaN is named by the gates.
@@ -299,7 +313,35 @@ const wallVeto = (s, input) => {
     return input
 }
 
-export const watchRoute = (s) => wallVeto(s, cruiseRoute(s))
+// #9391: the round veto — narrow BY LAW. Only a round already inside 70 px and
+// closing gets a say, and it says it on the VERTICAL axis only: the job keeps
+// its lane, its gun and its facing, because the wide-band veto measured WORSE
+// (5/20 + 9/20 — it panicked the route out of its own evasions and muzzled it).
+// The cabinet's pilot breaks the line at the last moment; so does the route:
+// climb with a climbing round, drop off a diving one only when the wireframe
+// leaves room. Terrain safety stays above it (wallVeto runs after this).
+const shotVeto = (s, input) => {
+    if (!s.eshots || s.over || s.player.dark > 0) return input
+    const p = s.player
+    for (const sh of s.shots) {
+        const dx = wrapDelta(sh.x - p.x)
+        const dy = sh.y - p.y
+        if (dx * dx + dy * dy > 4900) continue
+        if (dx * sh.vx + dy * sh.vy >= 0) continue
+        input.up = false
+        input.down = false
+        // 96, not 56: a down-press runs ~15 ticks before the round leaves the
+        // band and vy builds to ~7 — the 56 px window let the hull grind a
+        // riser mid-evacuation (the witness set's one terrain death measured
+        // at #9391). Clearance has to cover the SINK, like the terrain seat.
+        if (sh.vy >= 0 && groundAt(s.terrain, p.x) - p.y > 96) input.down = true
+        else input.up = true
+        break
+    }
+    return input
+}
+
+export const watchRoute = (s) => wallVeto(s, shotVeto(s, cruiseRoute(s)))
 
 const cruiseRoute = (s) => {
     const input = { left: false, right: false, up: false, down: false, fire: false }
@@ -681,7 +723,7 @@ const cruiseRoute = (s) => {
 // One full simulation step. `input` = {left,right,up,down,fire}; the planet
 // wrap, scoring, abduction chain, mutation and terminal all live here, driven
 // by a single mulberry32 stream `rand` (seedRng(seed)).
-export function createSim({ rand, height, twoPlayer = false }) {
+export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
     const s = {
         tick: 0,
         score: 0,
@@ -700,6 +742,8 @@ export function createSim({ rand, height, twoPlayer = false }) {
         humans: [],
         enemies: [],
         lasers: [],
+        shots: [],          // #9391: hostile rounds in flight (landers + mutants)
+        eshots: eshots !== false, // #9391: the fire law; tests of older laws pin it off
         particles: [],
         player: { x: 200, y: 200, vx: 3, vy: 0, facing: 1, cooldown: 0, dark: 0, invuln: 0 },
         carrying: null,
@@ -833,6 +877,9 @@ export function createSim({ rand, height, twoPlayer = false }) {
                 flashBurst(e.x, e.y, '#ff5555')
             }
         }
+        // #9391: the blast eats the rounds already in flight inside the window —
+        // a detonation that leaves incoming fire alive reads as a broken promise.
+        s.shots = s.shots.filter((sh) => Math.abs(wrapDelta(sh.x - p.x)) > BOMB_SCREEN / 2)
         // The detonation ring — fixed pattern, deterministic, no rand.
         for (let i = 0; i < 16; i++) {
             s.particles.push({ x: p.x, y: p.y, vx: Math.cos(i * Math.PI / 8) * 7, vy: Math.sin(i * Math.PI / 8) * 7, life: 18, col: '#ffffff' })
@@ -977,6 +1024,26 @@ export function createSim({ rand, height, twoPlayer = false }) {
             l.life -= 1
         })
         s.lasers = s.lasers.filter((l) => l.life > 0)
+
+        // --- Hostile rounds in flight (#9391): wrap-aware, burn out off the
+        // sky, and honest — a round inside the kill box kills the fighter under
+        // the same grace law as every other death (dark/invuln honored). ---
+        s.shots.forEach((sh) => {
+            sh.x = ((sh.x + sh.vx) % WORLD_WIDTH + WORLD_WIDTH) % WORLD_WIDTH
+            sh.y += sh.vy
+            sh.life -= 1
+        })
+        s.shots = s.shots.filter((sh) => sh.life > 0 && sh.y > 30 && sh.y < height + 60)
+        if (p.dark <= 0 && p.invuln <= 0) {
+            for (const sh of s.shots) {
+                if (Math.abs(wrapDelta(sh.x - p.x)) < SHOT_HIT_X && Math.abs(sh.y - p.y) < SHOT_HIT_Y) {
+                    sh.life = 0
+                    die()
+                    break
+                }
+            }
+            s.shots = s.shots.filter((sh) => sh.life > 0)
+        }
 
         // --- Humans ---
         s.humans.forEach((h) => {
@@ -1142,6 +1209,32 @@ export function createSim({ rand, height, twoPlayer = false }) {
             e.y = Math.max(55, Math.min(groundAt(s.terrain, e.x) - 2, e.y))
         })
 
+        // --- Hostile fire (#9391): the cabinet's landers and mutants shoot back.
+        // rand-FREE: the cooldown seed is the enemy's own spawn geometry (no draw
+        // from the stream), the aim is the fire-tick's vector, the cadence is a
+        // constant — so the seedpin law holds and the stream cannot shift. A
+        // hunting mutant fires while it chases; a lander fires at the fighter
+        // whenever the pair sits inside the engagement window. ---
+        if (s.eshots && p.dark <= 0) {
+            for (const e of s.enemies) {
+                if (e.dead || e.type === 'meteor') continue
+                if (e.type === 'mutant' && e.state !== 'hunt') continue
+                if (e.cool == null) e.cool = 90 + (Math.abs(Math.round(e.x)) % 150)
+                e.cool -= 1
+                const dx = wrapDelta(e.x - p.x)
+                const dy = e.y - p.y
+                if (Math.abs(dx) > SHOT_BOX_X || Math.abs(dy) > SHOT_BOX_Y || e.cool > 0) continue
+                const d = Math.hypot(dx, dy) || 1
+                s.shots.push({
+                    x: e.x, y: e.y,
+                    vx: (-dx / d) * SHOT_SPEED, vy: (-dy / d) * SHOT_SPEED,
+                    life: SHOT_LIFE, from: e.type,
+                })
+                e.cool = e.type === 'mutant' ? MUTANT_FIRE_EVERY : LANDER_FIRE_EVERY
+                s.events.push({ t: 'eshot', from: e.type })
+            }
+        }
+
         // --- Laser hits: the arcade's scoring table ---
         s.lasers.forEach((l) => {
             s.enemies.forEach((e) => {
@@ -1259,6 +1352,7 @@ export function createSim({ rand, height, twoPlayer = false }) {
             s.bombs = BOMBS_PER_WAVE // #3443 (Jon #2016): 3 per wave — the wave beat restocks
             s.waveClock = WAVE_TIME // #3453: new wave, fresh countdown
             s.urgent = false
+            s.shots = [] // #9391: the wave beat clears the sky of hostile rounds
             s.celebrate = 100 // #1907: the planet-exploses celebration beat before the new wave settles
             s.events.push({ t: 'wave', pts: SCORE_WAVE })
         }
