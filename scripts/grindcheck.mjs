@@ -114,9 +114,17 @@
 // v12's dare hunt 1080 → 4396 at 7201), and EVERY frozen stream is stale
 // (the recordings predate the law — the #9114/#9233/#9258 recipe: re-derive
 // headless against the shipped sim, freeze the text, verify tick-for-tick).
-// The v4/v5 rail-latch, v7 heel and v12 dare signatures were ALREADY pending
-// above (#8520) — coast-keep re-measured them, it did not break them; the
-// planner re-tune debt (#8520's honest brake / route change) is unchanged.
+// The v4/v5 rail-latch and v12 dare signatures were ALREADY pending above
+// (#8520 — their rows were re-cut on main to accept grind=0 / the loss);
+// coast-keep re-measured them, it did not break them. The v7 heel is
+// DIFFERENT — NEW breakage: the wall seat's approach shifted (the bot at
+// i=4 now crosses the wall's x band at z≤10, grade 0.24, missing the z=12
+// wall band by 1–2 m; hFired=false on every seed), so the plant gate never
+// passes and the Heelflip rows redden. The fix is #8520's own class — an
+// honest brake or a route change, the airborne ≤5 law and the wall seat
+// itself untouched — and it is NOT optional: the Heelflip is the v7 line's
+// reason to exist (#5018 slice-119 honesty — without it the tour's Heelflip
+// callout would lie). PENDING, planner re-tune, next #9575 session.
 // This branch adds the law's rows: the coast row (economy-derived decay band
 // + both edges + the crouch ordering), the pump-beats-cruise row, and the
 // coastdragless prove-red (coastKeep = 1 — the coast row alone reddens).
