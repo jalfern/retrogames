@@ -270,6 +270,9 @@ void main(){
         // hollow green under it, cool scree and warm ochre around the rock.
         const DRY = new THREE.Color(0x9aa63e), LUSH = new THREE.Color(0x35682f)
         const SCREE = new THREE.Color(0x6f6b64), OCHRE = new THREE.Color(0xa08c58)
+        // #9674 — regional pair for the grass band (see the macro block below):
+        // warm olive and cool seaweed, same palette family as DRY/LUSH.
+        const OLIVE = new THREE.Color(0x7a7d35), SEAWEED = new THREE.Color(0x3d7a5e)
         for (let i = 0; i < pos.count; i++) {
             const x = pos.getX(i)
             const z = pos.getZ(i) - 40
@@ -310,6 +313,7 @@ void main(){
             // beach band (hb < 9) stays sand; steep grass faces carried by
             // slopeRock count as rock here too, so scree/ochre follow the
             // #8375 rock law instead of stopping at the 52 m contour.
+            const m0 = fbm2(x * 0.0065 + 17.3, z * 0.0065 - 61.7)
             const m1 = fbm2(x * 0.022 + 91.3, z * 0.022 - 47.1)
             const m2 = fbm2(x * 0.034 - 23.7, z * 0.034 + 68.9)
             const rockish = hb >= 52 || slopeRock > 0.25
@@ -321,8 +325,17 @@ void main(){
                     if (ochre > 0) c.lerp(OCHRE, ochre)
                 }
             } else if (hb >= 9) {
-                const dry = clamp((m1 - 0.5) * 3.4, 0, 1) * 0.8
-                const lush = clamp((0.5 - m1) * 3.4, 0, 1) * 0.72
+                // #9674 — regional macro: the ~45 m patches average out to a
+                // uniform sheet at chase distance (gap 1 of the #9674 pass).
+                // A ~150 m field first shifts the whole grass band between
+                // warm olive and cool seaweed, so the isle reads in regions
+                // from altitude; the patch macros then run on top as before,
+                // with a touch more reach (3.4 → 4.0 spread, higher gains).
+                const warm = clamp((m0 - 0.5) * 2.6, 0, 1)
+                if (warm > 0) c.lerp(OLIVE, warm * 0.55)
+                else c.lerp(SEAWEED, -warm * 0.55)
+                const dry = clamp((m1 - 0.5) * 4.0, 0, 1) * 0.9
+                const lush = clamp((0.5 - m1) * 4.0, 0, 1) * 0.8
                 if (dry > 0) c.lerp(DRY, dry)
                 if (lush > 0) c.lerp(LUSH, lush)
             }
