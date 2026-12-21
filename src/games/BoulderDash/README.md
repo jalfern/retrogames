@@ -272,9 +272,24 @@ slide resumes only on ground.
   him? does slime dissolve him? can a falling boulder kill him? Today he is
   immune to all four — the wall stops, the fire passes, the slime ignores, the
   rock is blocked by him.
-- **Volman and Milo — the originals' bounce-killers — are absent.** The bouncing
-  balls that ricochet off steel and kill on contact never appear in any cave;
-  next scout round's top candidate.
+- **SHIPPED (#9672): Volman and Milo — the originals' bounce-killers — now
+  ricochet in SLIDERS LEDGE (top gap, built this session).** The bouncing balls
+  of the originals appeared in no cave; every threat was environmental. BUILT:
+  a pair of iron balls — Volman (warm core), Milo (cool core) — that step one
+  cell per 3-tick CA cadence and reflect off any solid cell (dirt, steel, rock,
+  wall, man), per-axis, so a diagonal ball skims a wall instead of stalling.
+  Contact kills BOTH directions (RICOCHETED). The originals' ghost law holds:
+  fire does not slow a Volman and he eats no gems — fire, slime and gems are all
+  ghosted through. Containment is the cave's job: the SLIDERS LEDGE vault is a
+  steel ring behind ONE dirt door facing the riser (the GOSSAMER HOLLOW
+  pattern); the planner's road never meets the pair and chipping the door lets
+  them loose. Honest simplifications: pure billiards — fixed diagonal
+  ping-pong cycles, hand-verified per cave, not the originals' varied move
+  AIs; no ball-ball law (the pair passes through each other — in this vault
+  they never share a cell on the same tick); and one honest edge — a reflection
+  that still faces rock slides along the first open axis instead of freezing
+  (the door-open trap; a sealed ring provably cannot produce it, and a 1×1
+  pocket waits, which is diggable).
 - **FIRST CUT is dormant — the opening cave carries no boulder at all.** The
   construction rule that isolates demo hazards (and keeps the harvest out of the
   dodge lottery) means the game's signature falling rock only arrives at cave 2;

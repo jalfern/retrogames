@@ -111,6 +111,7 @@ const DashGame = () => {
         let turnSeen = 0, forkSeen = 0, dropHeard = 0, flapHeard = 0, dronesHeard = 0, ferrySeen = 0, doneSeen = 0
         let slideSeen = 0   // #2468 receipts: the rumbled ticks of a wall walking its lane
         let bmHeard = 0     // #9433 receipts: the rumbles of waking Boulder Men
+        let bounceHeard = 0 // #9672 receipts: the pings of ricocheting iron
         // #3599 art pass (renderer only — sim untouched): the digger gets era
         // motion. Legs pedal ONLY while actually moving (they used to cycle on
         // raw tick, pedalling on air while standing still), the body faces the
@@ -167,6 +168,9 @@ const DashGame = () => {
                 // approach. Both quiet; the cave already owns the loud noises.
                 else if (e.type === 'bmWake') { bmHeard++; audioController.playSweep(110, 42, 0.3, 'sawtooth', 0.055); audioController.playNoise(0.16, 0.045) }
                 else if (e.type === 'bmStep') { audioController.playTone(64, 0.045, 'triangle', 0.028); audioController.playNoise(0.03, 0.016) }
+                // #9672: iron on rock — a bright, dry ping. The pair tells you
+                // where they are by how they sound; the cave owns the low noises.
+                else if (e.type === 'bounce') { bounceHeard++; audioController.playTone(1240, 0.04, 'square', 0.016); audioController.playNoise(0.025, 0.012) }
                 else if (e.type === 'amoeba') {
                     audioController.playTone(170 + ((e.x * 7 + e.y * 13) % 60), 0.03, 'sine', 0.022)
                     amoBorn.set(e.y * W + e.x, gs.tick)   // painter: flash fresh heads (#2417)
@@ -244,7 +248,7 @@ const DashGame = () => {
             // #2438: a flutter-named cause for the no-ignite critter — 'COOKED'
             // belongs to the firefly; the butterfly EATES you, it does not burn.
             const allFlutter = gs.flies.length > 0 && gs.flies.every((f) => f.ignites === 0)
-            const causeNames = { boulder: 'BURIED', pushwall: 'FLATTENED', amoeba: 'ENGULFED', fire: 'INCINERATED', boulderman: 'HUNTED', fly: allFlutter ? 'EATEN' : 'COOKED' }
+            const causeNames = { boulder: 'BURIED', pushwall: 'FLATTENED', amoeba: 'ENGULFED', fire: 'INCINERATED', boulderman: 'HUNTED', fly: allFlutter ? 'EATEN' : 'COOKED', volman: 'RICOCHETED' }
             const cause = won ? (levelIdx >= LEVELS.length - 1 ? 'EVERY CAVE CRACKED' : 'CAVE CLEARED') : gs.end === 'time' ? 'THE CLOCK RAN OUT' : (causeNames[gs.deathCause] || 'BURIED')
             setEnd({ score: gs.score, gems: gs.have, need: meta.need, won, cause, last: won && levelIdx >= LEVELS.length - 1 })
             overAtRef.current = performance.now()
@@ -818,6 +822,22 @@ const DashGame = () => {
                 }
             }
 
+            // #9672: Volman and Milo — the originals' bouncing balls. Iron
+            // spheres with a live core: Volman burns amber, Milo burns ice.
+            // The core is the tell — in the dark a ball reads as a pair of
+            // eyes watching you, because that is what it is.
+            for (const b of gs.balls) {
+                const bx = b.x * TS, by = b.y * TS
+                const warm = b.id === 0
+                ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(bx - 1, by - 1, TS + 2, TS + 2)
+                ctx.fillStyle = '#3a3f4a'; ctx.beginPath(); ctx.arc(bx + 8, by + 8, 6, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#5a616e'; ctx.beginPath(); ctx.arc(bx + 7, by + 7, 4.5, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = warm ? '#ffb347' : '#7fd8ff'
+                ctx.beginPath(); ctx.arc(bx + 8, by + 8, 2.5, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = warm ? '#fff2d0' : '#e8fbff'
+                ctx.beginPath(); ctx.arc(bx + 6.5, by + 6.5, 1.2, 0, Math.PI * 2); ctx.fill()
+            }
+
             // the digger — #3599 art pass: a 1984 miner, not a colour stack.
             // Shaded overalls with straps, a face that looks where you walk, a
             // pick that swings when soil breaks, and a two-frame step earned by
@@ -1025,6 +1045,10 @@ const DashGame = () => {
                         men, menAwake: [...gs.bmAwoke].map((i) => [i % W, (i - (i % W)) / W]),
                         menAt: (() => { for (let i = 0; i < gs.grid.length; i++) if (gs.grid[i] === BOULDERMAN) return [i % W, (i - (i % W)) / W]; return null })(),
                         bmExt: gs.bmExt, bmRumbles: bmHeard,
+                        // #9672 the pair, live: where Volman and Milo are right
+                        // now, whether this cave declares them, ping receipts.
+                        balls: gs.balls.map((b) => [b.x, b.y]),
+                        ballExt: gs.ballExt, bounces: bounceHeard,
                     }
                 },
                 // the next arrow the PROVEN planner would press from here — the

@@ -460,11 +460,27 @@ export const LEVELS = [
         // construction: silencing wallMomentum strands the planner in this
         // cave (its only route runs straight through the shaft), and
         // silencing gravity parks the bolt on the corridor roof.
+        //
+        // AND THE PAIR IN THE VAULT (#9672). West of the riser the cave hides
+        // its own gallery: a steel-ringed vault (the GOSSAMER HOLLOW pattern)
+        // behind ONE dirt door facing the riser. Inside, Volman and Milo — the
+        // originals' bouncing balls — ricochet on 12-beat cycles, never
+        // touching the door, weaving past each other without ever sharing a
+        // cell on the same tick. The digger's road (seam, riser, tube) never
+        // meets them: the ring is void to the planner's route and the door is
+        // the only breach. Chip it open and the pair is loose in the cave — a
+        // ball stepping onto the digger is a kill, and so is the reverse.
+        // 'bounce' is on the prove list for the same reason: silence volman
+        // and the advertised ricochet never fires.
         name: 'SLIDERS LEDGE', timeTicks: 2400, need: 6,
         spawn: { x: 3, y: 18 }, exit: { x: 36, y: 10 },
         momentum: true,
-        proves: ['dig', 'push', 'fell', 'slide', 'crush'],
+        proves: ['dig', 'push', 'fell', 'slide', 'crush', 'bounce'],
         bolts: [[23, 10, 'E']],
+        // #9672: Volman and Milo — two iron balls on diagonal headings, hand-
+        // verified: each traces a 12-step ping-pong inside the vault, neither
+        // ever touches the door cell, and their bands cross without collision.
+        balls: [{ x: 9, y: 13, dx: 1, dy: 1 }, { x: 13, y: 12, dx: -1, dy: 1 }],
         build() {
             const c = new Carve()
             c.shell()
@@ -485,6 +501,14 @@ export const LEVELS = [
             c.rect(33, 9, 37, 10, EMPTY)               // the exit gallery, rows 9-10
             c.row(8, 22, 37, STEEL)                    // the gallery roof — no dig around, only the ladder
             c.set(23, 10, PUSHWALL)                    // the vault bolt, at the tube's lip over the shaft
+            // #9672: the pair's gallery — a steel-ringed vault west of the
+            // riser, one dirt door at (15,12) facing the riser column. The
+            // interior stays empty and off the digger's road; the ring is
+            // void to the planner; the door is the only breach.
+            c.rect(8, 12, 14, 15, EMPTY)
+            c.row(11, 7, 15, STEEL); c.row(16, 7, 15, STEEL)
+            c.col(7, 11, 16, STEEL); c.col(15, 11, 16, STEEL)
+            c.set(15, 12, DIRT)                          // the door — the ring's only gap
             return c.g
         },
     },
