@@ -22,6 +22,7 @@ const TOUCH = typeof window !== 'undefined' &&
 // floor pass through untouched.
 const DEATH_TICKS = 66 // spin-collapse (~1.1 s)
 const READY_TICKS = 48 // READY! flash before respawn (~0.8 s)
+const OVER_HOLD = 180 // #9546: GAME OVER holds ~3 s, then the ride returns to attract
 
 const PacmanGame = () => {
     const canvasRef = useRef(null)
@@ -100,6 +101,13 @@ const PacmanGame = () => {
         let seed = Math.floor(Math.random() * 1000000)
         let rand = seedRng(seed)
         let tickN = 0
+        // #9546: the house high-score slot (arcade.pacman.top) — the cabinet's
+        // chase, loaded once at mount, private-mode safe. Draw-side only: never
+        // a sim field, never a dice draw, and the attract demo never writes it
+        // (#9586's arcade.asteroids.top precedent).
+        let topScore = 0
+        try { topScore = Number(localStorage.getItem('arcade.pacman.top')) || 0 } catch { /* private mode */ }
+        let overT = 0 // #9546: GAME OVER hold clock — the terminal waits, then the ride returns to attract
 
         const resetPositions = () => {
             Object.assign(pacman, makePacman())
@@ -130,23 +138,22 @@ const PacmanGame = () => {
             fruitTr.pellets = 0; fruitTr.dropped = 0; fruitTr.fruit = null
         }
 
-        const resetGame = () => {
-            let dotsLeft = false
-            for (let r = 0; r < ROWS; r++) {
-                for (let c = 0; c < COLS; c++) {
-                    if (map[r][c] === 2 || map[r][c] === 3) dotsLeft = true
-                }
-            }
-            if (!dotsLeft) {
-                round++ // #3661: a cleared maze is a new round — new fruit, shorter fright
-                resetLevel()
-                return
-            }
-
-            resetPositions()
+        // #9546: the terminal is a moment, not a dead end — after the hold the
+        // machine hands itself back to the attract demo (coin-op: the cabinet
+        // never waits for a player). A full reset: fresh map, fresh demo
+        // driver, re-armed 1UP — everything a human start rebuilds.
+        const returnToAttract = () => {
+            isAttractMode = true
+            gs.score = 0
+            round = 1
+            lives = 3
+            resetExtraLife(extraLifeTr) // #9628: the next run starts with the 1UP armed
             gameOver = false
+            overT = 0
             phase = ''; phaseT = 0
-            deathTr = null // #7832: a fresh run never resumes mid-collapse
+            deathTr = null // #7832: never resume mid-collapse
+            lastStage = 0; stageFlash = 0
+            resetLevel() // rebuilds map + positions + wave + attract driver + fruit
         }
 
         let viewWidth = 0, viewHeight = 0
@@ -215,7 +222,12 @@ const PacmanGame = () => {
                 return
             }
             if (gameOver) {
-                if (rand() < 0.05) resetGame();
+                // #9546: the terminal holds 3 s (OVER_HOLD), then the machine
+                // hands itself back to the attract demo — the old random
+                // self-restart resumed the SAME run with the score intact;
+                // a coin-op cabinet never does that.
+                overT++
+                if (overT >= OVER_HOLD) returnToAttract()
                 return
             }
 
@@ -314,6 +326,13 @@ const PacmanGame = () => {
                         if (lives <= 0) {
                             gameOver = true
                             lives = 3
+                            overT = 0 // #9546: the hold clock starts with the terminal
+                            // #9546: bank the chase at the terminal — the score is
+                            // final at this instant; the attract demo never writes.
+                            if (!isAttractMode && gs.score > topScore) {
+                                topScore = gs.score
+                                try { localStorage.setItem('arcade.pacman.top', String(topScore)) } catch { /* private mode */ }
+                            }
                         }
                         audioController.playSweep(400, 100, 0.5, 'sawtooth', 0.2)
                         // #7832: the capture beat — freeze here and play the
@@ -989,6 +1008,15 @@ const PacmanGame = () => {
                 ctx.font = '24px monospace'
                 ctx.textAlign = 'center'
                 ctx.fillText("GAME OVER", COLS * CELL_SIZE / 2, ROWS * CELL_SIZE / 2)
+                // #9546: the terminal keeps the score visible and names the
+                // chase — NEW RECORD when this ride IS the record (the bank
+                // already ran at the terminal; the demo's score never claims it).
+                const isRecord = !isAttractMode && gs.score > 0 && gs.score >= topScore
+                ctx.font = '12px monospace'
+                ctx.fillStyle = '#ffffff'
+                ctx.fillText(`SCORE ${gs.score}`, COLS * CELL_SIZE / 2, ROWS * CELL_SIZE / 2 + 22)
+                ctx.fillStyle = isRecord ? '#ffd23f' : '#9aa4b2'
+                ctx.fillText(isRecord ? 'NEW RECORD!' : `HIGH SCORE ${topScore}`, COLS * CELL_SIZE / 2, ROWS * CELL_SIZE / 2 + 38)
             }
 
             if (isAttractMode && !phase) {
@@ -1000,8 +1028,9 @@ const PacmanGame = () => {
                 // If the viewport leaves no band (near-square canvas), fall back to
                 // the maze-centre slab so the card is never clipped.
                 const dock = (viewHeight - mapHeight * scale) / (2 * scale)
+                const roomy = dock >= DOCK + 8 // #9546: the band must fit the chase line too
                 const slabY = dock >= DOCK ? mapHeight + 4 : mapHeight / 2 - 38
-                const slabH = dock >= DOCK ? 40 : 54
+                const slabH = dock >= DOCK ? (roomy ? 54 : 40) : 54
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.62)'
                 ctx.fillRect((mapWidth - 240) / 2, slabY, 240, slabH)
                 ctx.strokeStyle = 'rgba(255, 210, 63, 0.45)'
@@ -1012,6 +1041,14 @@ const PacmanGame = () => {
                     ctx.font = `${l.size}px monospace`
                     ctx.fillStyle = l.col
                     ctx.fillText(l.text, l.x, l.y)
+                }
+                // #9546: the house record rides the attract card when the band
+                // has room — the demo itself never writes the slot.
+                if (roomy) {
+                    ctx.font = '10px monospace'
+                    ctx.fillStyle = '#ffd23f'
+                    ctx.textAlign = 'center'
+                    ctx.fillText(`HIGH SCORE ${topScore}`, mapWidth / 2, slabY + 46)
                 }
             }
 
@@ -1026,6 +1063,11 @@ const PacmanGame = () => {
                 ctx.font = '14px monospace'
                 ctx.textAlign = 'left'
                 ctx.fillText(`SCORE: ${gs.score}`, (viewWidth - mapWidth * scale) / 2, hudY - 6)
+                // #9546: the chase rides the HUD too — the house record, top
+                // centre, the arcade's own placement (never the demo's score).
+                ctx.textAlign = 'center'
+                ctx.fillStyle = '#ffd23f'
+                ctx.fillText(`HIGH SCORE: ${topScore}`, viewWidth / 2, hudY - 6)
                 ctx.textAlign = 'right'
                 const hudRight = (viewWidth + mapWidth * scale) / 2
                 for (let i = 0; i < lives; i++) {
@@ -1103,6 +1145,7 @@ const PacmanGame = () => {
                 lives = 3
                 resetExtraLife(extraLifeTr) // #9628: the fresh run re-arms the 1UP
                 gameOver = false
+                overT = 0 // #9546: the hold clock never rides into a fresh run
                 isAttractMode = false
             }
             // #420: desktop keys write THE one pad (the touch d-pad does the same);
