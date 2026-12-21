@@ -264,7 +264,13 @@ This PR ships the ground (item 1) only; one feature per PR — the other two
   run; renderer-side only, sim hashes untouched.
 - The between-wave breather is a two-second `WAVE CLEAR +N` toast; the arcade
   paused on a scoring screen that counted each surviving city and base, so the
-  player saw what the bonus was made of. Open.
+  player saw what the bonus was made of. — **CLOSED (#9494):** the breather IS
+  the scoring screen now — during the clear phase a panel counts every
+  surviving city (lamps, ×10) and every battery's tubes (×5), then the bonus
+  and the score (duo: the 1P/2P ledger the old toast carried); the bare-total
+  toast is gone. Renderer-side only, sim hashes untouched; `missileplay` pins
+  the breakdown on a drained wave (solo + duo) via the `drain` rig. Open: the
+  panel auto-advances with the 170-tick breather rather than waiting a key.
 - No initials entry: the arcade's table asked for three-letter initials before
   a score was kept; this one files date + score automatically, so a record is
   anonymous. Open.
