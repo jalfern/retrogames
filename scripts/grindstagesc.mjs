@@ -21,19 +21,27 @@
 // One-off stage verification (the standing laws live in grindcheck).
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 // #9768 — the roster reads the LIVE registry (#9607's law: the check counts
-// what the cabinet counts). The ladder legs below keep their established 11
-// seed shapes — crown proofs are a separate law; the GRID reads STAGES.
+// what the cabinet counts). The ladder legs ride the RUNGS seed table behind
+// its table-vs-registry guard; the lease's movers read the park's own pure
+// seed math (the chip's truth IS leaseMoversAt — grindcheck WORDS71 pins the
+// table itself, this leg pins the chip's wiring to it).
 import { STAGES, PARKS, LADDER, numWord } from '../src/games/GrindCity/levels.js'
+import { leaseMoversAt } from '../src/games/GrindCity/park.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 await requireDevServer(BASE)
 const browser = await launch()
 const r = new Report('grindstagesc')
 
+// #9768 — the movers are the park's pure seed math, read live (#9607's
+// law): the seed-2 row's hardcoded pattern was stale the day the park table
+// moved FOOT's letters (leaseMoversAt's own comment tells that story) — a
+// mirror of a mirror. The chip's wiring to the math is what this leg pins;
+// grindcheck WORDS71 pins the table.
 const CASES = [
-    { seed: 3, tag: 'THE DRAIN', line: 'S DRAIN · K LIP · A LAND · T FLOOR · E DOOR', movers: [false, false, false, false, false] },
-    { seed: 1, tag: 'THE TIP', line: 'S TIP · K LAND · A FLOOR · T RAIL · E DOOR', movers: [true, true, true, true, false] },
-    { seed: 2, tag: 'THE FOOT', line: 'S FOOT · K LIP · A LAND · T FLOOR · E DOOR', movers: [true, true, false, false, false] },
+    { seed: 3, tag: 'THE DRAIN', line: 'S DRAIN · K LIP · A LAND · T FLOOR · E DOOR', movers: leaseMoversAt(3) },
+    { seed: 1, tag: 'THE TIP', line: 'S TIP · K LAND · A FLOOR · T RAIL · E DOOR', movers: leaseMoversAt(1) },
+    { seed: 2, tag: 'THE FOOT', line: 'S FOOT · K LIP · A LAND · T FLOOR · E DOOR', movers: leaseMoversAt(2) },
 ]
 
 for (const c of CASES) {

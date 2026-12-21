@@ -6582,7 +6582,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             3-up picker and the landscape 7-up row set the
                             cell size, and a wide desktop window centers the
                             same row instead of stretching the vignettes. */}
-                        <div data-q="stage-grid" className="mx-auto mt-2 grid w-full max-w-[400px] gap-1.5 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:max-w-[720px] [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1">
+                        <div data-q="stage-grid" className="mx-auto mt-2 grid w-full max-w-[400px] grid-cols-3 gap-1.5 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:max-w-[720px] [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1">
                             {STAGES.map((_, i) => {
                                 const cap = LADDER.some((b) => b.capstone === i)
                                 const sel = stageSel === i
