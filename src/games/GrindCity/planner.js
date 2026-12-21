@@ -222,6 +222,33 @@ export const WP_DARE = [
     { x: 17, z: 12, r: 3.5 },     // the east bank — the circuit's return hinge
 ]
 
+// #9575 re-ground — the HEEL route. v7 rode WP verbatim, and the coast-keep
+// feed moved the wall approach: the hotter gap landing (8.65 vs 8.43 m/s,
+// 0.4 m farther north) widened the post-landing swing until the bot crossed
+// the bank's fade at z ≈ 14.3 ON its convex shoulder instead of the flat
+// plaza a metre south (main: z ≈ 13.8). The shoulder launched it airborne;
+// it landed on the mound face with the landing grace still armed, and the
+// #7850 window (20 ticks) outlasted the face's climb window (~14) — the
+// plant gate could never fire again (hFired=false on every seed, the v7
+// rows red). The fix is the route, not the seat: leg 4 aims AT the seat
+// itself — the mound's east face at z ≈ 12 (grad 0.85–1.04, the band the
+// gate already reads) — so the swing's post-peak homing pulls the line
+// south of the fade and the bot rolls into the face grounded, grace long
+// expired, the plant honest exactly where main's line pays it. Leg 6 is
+// the pipe mouth and legs 7+ are WP verbatim: the letter choreography (T
+// rides the pipe run) and every other station ride where v0 rides them.
+// #9575 re-ground (2): the seat leg alone still crossed the face ~10 ticks
+// into the #7850 grace — the intermediate leg (−10,13) gives the homing a
+// second beat further west, so the crossing rides the leg AFTER the seat
+// and the un-pumped approach holds it past the grace at pressable speed
+// (press measured t411, slope 1.10, speed 3.50, grace expired — identical
+// on all five graded seeds). v0–v6 and v8+ never read this table: pins hold.
+export const WP_HEEL = WP.slice(0, 4).concat([
+    { x: -5, z: 12, r: 2.5 },     // leg 4 — the mound's east-face seat (the gate's own band)
+    { x: -10, z: 13, r: 3.5 },    // leg 5 — the seat's west shoulder: the crossing's second beat
+    { x: -25, z: 4, r: 3.5 },     // leg 6 — the halfpipe mouth, where WP leg 4 sat
+], WP.slice(5))
+
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
 
 // #8921 — the hunt's own bytes, shared: v12's DARE approach and v13's COPING
@@ -794,9 +821,10 @@ function botInner(st, bot) {
     // Slice 128: the MEGA loop rides the SAME table, so it shares the advance.
     if ((bot.v === 8 || bot.v === 9) && bot.i === 7 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 8
 
-    // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT, v6 rides WP_RIM)
-    if (bot.i < (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP).length) {
-        const w = (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP)[bot.i]
+    // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT, v6 rides WP_RIM,
+    // v7 rides WP_HEEL — #9575 re-ground)
+    if (bot.i < (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 7 ? WP_HEEL : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP).length) {
+        const w = (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 7 ? WP_HEEL : bot.v === 4 ? WP_RAIL : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP)[bot.i]
         if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) bot.i++
         const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
         const s = Math.max(-1, Math.min(1, err * 2.6))
@@ -804,8 +832,20 @@ function botInner(st, bot) {
         if (s < -0.12) pad.left = true
     }
 
-    // pump the transitions
-    if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true
+    // pump the transitions — #9575 re-ground: v7's heel approach rides WITHOUT
+    // the pump. The coast-keep feed lands the heel line hotter than main's, and
+    // the pump's drive (+0.03/tick on the shoulder grade and the face) carried
+    // the seat crossing ~10 ticks early: the bot was on the seat at slope 1.21
+    // with the #7850 landing grace still armed (it cannot press inside the
+    // grace — that wait is law), bled off the saddle, and the mouth bearing
+    // pulled it along the contour. Letting the approach ride un-pumped holds
+    // the crossing on the face past the grace at pressable speed — the wall is
+    // paid by the ride, not by the pump: the planner's own brake policy, no
+    // sim law touched. Scoped to v7 pre-press from the seat leg on: the
+    // drop-in, the kicker lip (the gap choreography's own speed) and every
+    // other style's plan are untouched; post-press the pump rides again.
+    const v7NoPump = bot.v === 7 && !bot.hFired && bot.i >= 4
+    if (st.slope > 0.18 && st.speed < 10 && !st.air && !v7NoPump) pad.b = true
 
     // #3941 slice 29 — PUSH OFF: a stalled flat crawl was the complaint itself
     // (#3406), so the autopilot kicks too — slow, flat, grounded, not mid-
@@ -835,8 +875,19 @@ function botInner(st, bot) {
     // landing settles clean, paying the wall's own tier beside the flick. The
     // showcase banks the heel flick it shows (slice 119 honesty). Purely
     // additive: every other style's plan is untouched.
+    // #9575 re-ground — the seat leg is WP_HEEL's re-aim: the coast-keep feed
+    // widened the post-landing swing until the bot crossed the bank's fade ON
+    // its crest and launched (landing on the face with the #7850 grace still
+    // armed — the 20-tick window outlasted the climb, hFired=false on every
+    // seed). The re-aimed legs pull the crossing onto the crest's south flank
+    // and the flight now lands CLEAN on the plaza below the face; but the
+    // flight passes inside the seat targets' radii, so the legs advance
+    // mid-air and the climb that follows rides legs 5–6. The gate reads all
+    // three seat-approach legs — the seat, the band and the grace wait are
+    // untouched; only the leg index follows the re-aimed table, exactly as
+    // #8520's re-aimed legs moved their gates' rides.
     if (bot.v === 7) {
-        if (!bot.hFired && bot.i === 4 && !st.air && !st.grinding && !st.manual && bot.seq < 0 &&
+        if (!bot.hFired && (bot.i === 4 || bot.i === 5 || bot.i === 6) && !st.air && !st.grinding && !st.manual && bot.seq < 0 &&
             bot.gseq === 0 && bot.cool === 0 && st.manualT <= 0 &&
             st.x <= -4 && st.z > 11 && st.slope >= 0.70 && st.speed >= 3.5) {
             bot.hFired = true; bot.cool = 90
