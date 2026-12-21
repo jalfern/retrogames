@@ -410,10 +410,11 @@ export async function sheetDiffPct(aPath, bPath) {
 //   history:        readPrVerdictHistory output (oldest first), EXCLUDING the
 //                   fire being assessed.
 //   currentBlocking: this fire's blockingSet.
-//   sheetIdentical: the materiality measurement against the most recent prior
-//                   REJECT fire's stored judging-after sheet. true = the
-//                   evidence is substantially identical; false = it changed
-//                   materially (ledger resets); null = unmeasured (never trip).
+//   sheetIdentical: the materiality measurement against the prior REJECT
+//                   fire's stored sheets for the cameras the blocked
+//                   qualities ride on. true = the evidence is substantially
+//                   identical; false = it changed materially (ledger
+//                   resets); null = unmeasured (never trip).
 export function stuckAssess({ history, currentBlocking, sheetIdentical }) {
   if (!currentBlocking || !currentBlocking.length) return { state: 'pass-or-cant' }
   const prior = (history || []).filter((h) => h.verdict === 'REJECT' && h.blocking && h.blocking.length)
