@@ -113,7 +113,9 @@
     "last": "2026-12-20T23:10:00Z",
     "found": 4,
     "note": "scout (SCOUT MISSILE BATTLE round 1, #9467, slot d): played as a player — attract (autopilot demo firing, HUD hidden), a full desktop run on real keys + sky clicks (launch/boom/split/cityHit/baseHit/deny beats captured; my own click-play lost wave 1 at score 125 — the slack rule and the autopilot's proven run say the wave is holdable, the driver was the weak hand), the dark-map end card with its EMPTY hall of fame, the pause card, phone legs 390x844 + 844x390 on CDP touch (tap-to-start, tap-fire 17 shots, same deterministic beats; portrait HUD wraps but reads, landscape one line), and a YOU+CPU duo wave (sector line + seat card + per-seat ledgers; the CPU out-scored me 785-115); zero pageerrors on every leg. found: 4 — TOP built + shipped same session: the HALL OF FAME only remembered completed defenses, so every dark-map run (the arcade's normal ending, and what an early run actually ends as) left the table empty forever; finish() now writes the board on every end and missileplay's dark-map leg pins that a lost run enters it (proved red pre-fix). OPEN: the last CITY LOST toast paints over the end card headline; the between-wave breather is a two-second toast where the arcade paused on a scoring screen counting each surviving city and base; no initials entry — the arcade's table asked for three letters. Ruled out by play, not filed: banner/clear-phase input death (the arcade's between-wave pause, by design), the 900ms over-screen guard (anti-misclick), wave-1 loss difficulty (slack rule holds), 2P sector law (worked).",
-    "issues": ["#9467"]
+    "issues": [
+      "#9467"
+    ]
   },
   "MetroidLite": {
     "last": "2026-12-20T22:40:00Z",
@@ -127,7 +129,9 @@
     "last": "2026-12-20T17:20:00Z",
     "found": 4,
     "note": "scout (SCOUT ASTEROIDS, #9383, slot d rotation, first round for this title): played as a player - attract with the demo live (tick 2->166, the demo banked 490 before the first key), a desktop run on real keys at 1280x720 (thrust/rotate/fire hands banked the first 20, then the DEV panel's own 'Drop a rock on the ship' cheat played the collision law three times: three lives spent, three rocks intact, score frozen at 20 - the ram gap measured live), GAME OVER + any-key restart, a 60 s seated WATCH run (wave 2, 21670, five lives, zero deaths), and both phone legs on trusted CDP touch (390x844 + 844x390: tap-to-start, floating-stick zone drag rotates, FIRE chip present) plus a DOM probe of the pad in both layouts; zero pageerrors on every leg. found: 4. (1) CLOSED same session (top) - the ram law: the 1979 cabinet's hull-to-rock collision broke the rock too (split chain + table + bloom, like a shot); ours took the life and left the rock untouched - tickAsteroids now runs the hit path on the ram on the seeded stream; six asteroidscheck gates + one mutant, prove-red at rammed.hit=false, 149/0 green; the saucer-bonus gate world takes invulnUntil=1e9 because its ship sat on the rock it tested. (2) OPEN - hyperspace unreachable on phone: the registry pad declares no verbs, so faceLayout hides B and the secondAction HYPERSPACE prop is dropped in silence (DOM-probed in both layouts; stick + FIRE only). (3) OPEN - no HIGH SCORE anywhere (the cabinet shows it; the house pattern arcade.<slug>.top exists in four sibling games). (4) OPEN - the saucer hover warble is uniform for both sizes where the cabinet throbs slow-low (large) vs fast-high (small). Ruled out by play/probe, not filed: rock rotation (#4423 draw-time tumble), hyperspace arrival mercy (#2001 documented decision, not relitigated), saucer path/aim laws (#2001/#3553/#3568 already scrutinized), death hull debris (#6189), the phone FIRE chip (present as a span - my first probe only searched <button> tags), the stick zone (bottom-left anchor, works), wave-1 rock count and respawn grace (unverified against the cabinet - not filed on memory).",
-    "issues": ["#9383"]
+    "issues": [
+      "#9383"
+    ]
   },
   "SimCityMin": {
     "last": "2026-12-20T23:20:00Z",
@@ -151,7 +155,9 @@
     "last": "2026-12-20T17:55:00Z",
     "found": 4,
     "note": "scout (SCOUT DONKEY KONG round 1, #9384, slot e): played as a player — attract (the demo moves), a human desktop run on real keys (ground mallet picked up and shattered by held swings, six-ladder climb to girder 2, honest barrel deaths and respawns, the drum lit and a flame climbing, the seat's own autopilot banking a full lap to 4200), the game-over card, and both phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, stick drag dx=75, up-drag climb, jump chip); zero pageerrors on every leg. found: 4 — (1) the GAME OVER card is the whole curtain with no restart cue; (2) no player-alternating mode the cabinet shipped; (3) the run begins cold, no climb-in movie; (4) the prose-carried 7,000 bonus life promoted to a bullet and BUILT same session as the top gap (BONUS_LIFE_SCORE law, once per run, dice-free, rides cloneWorld + stateHash; kongcheck §bonus-life proved red by flipping >= to > and green restored; kongdrive 23/23 pays it live and carries it across the capture rebuild). Ruled out by play, not filed: DK animates (chest-beat cadence + throw pose), HELP! calls during play and stops when the tower answers, popup grammar, fire law, half-rungs, corner pair, phone HUD readability — the portrait letterbox dead space is the shared shell scaling law, not game code.",
-    "issues": ["#9384"]
+    "issues": [
+      "#9384"
+    ]
   },
   "Pitfall": {
     "last": "2026-12-20T17:17:33Z",
@@ -167,5 +173,13 @@
     "last": "2026-12-20T20:40:00Z",
     "found": 7,
     "note": "scout (SCOUT MARBLE MADNESS round 1, #9437, slot d): played as a player would - attract x2 (diorama + demo pilot clearing live), a real-key desktop run (inertia glide measured: hold 1.2s -> v=0.186, decay 0.186->0.179 over 1.2s), the WATCH campaign on real clicks, a 390x844 phone leg on CDP touch (tap-to-start + stick drag steers: pos 17.5,2.5 -> 15,0), death + game-over + restart. found 7, all in the README: (1) the goal ring is off-screen at race start with no direction/distance cue while the attract diorama shows the whole course - steering by feel; (2) timeUp is the quietest death - no sfx case, no banner, no shake, no particles, marble hidden, vs full juice on every other death; (3) phone cabinet is a letterbox ~1/3 of the viewport, HUD ~8px, stick zone far from the pad chrome; (4) pad shows a FIRE button for a game with no fire verb and Space unhandled; (5) attract hint 'Y - WATCH THE PROVEN ROUTE' actually starts a plain run (attract keys take the start branch); (6) mid-run WATCH seats re-plan from the live marble and the re-plan is not the proven route: 2 of 2 mid-run seats (tick 21, tick ~78) died on ULTIMATE / game over with 6 deaths each while the tick-0 seat wins COURSE COMPLETE 731700 - yet every seating is advertised as THE PROVEN ROUTE; (7) no two-player mode (the 1984 cabinet shipped simultaneous 2P; AGENTS default = CPU opponent). Building (1) this session: an on-screen goal compass. Main RED (#9398, studio-owned) - ship = push + PR, no merge."
+  },
+  "Adventure": {
+    "last": "2026-12-20T19:25:00Z",
+    "found": 3,
+    "note": "scout (SCOUT ADVENTURE round, #9409, slot d): played as a player — attract with the SELECT GAME picker and the WATCH seat, a desktop wander (5 rooms, the bridge picked up), cross-room nav into the Dragon Lair, the hunt to the death card (mouth-open bite at 4 px), restart on a real key, a full Y-seat win (score 6, ~116 s), and both phone legs on trusted CDP touch (tap-to-start + floating-stick walk 0→4 on 390x844 and 844x390); zero pageerrors on every leg. found: 3 — the manual's post-death rite missing (eaten offered rise-in-same-world vs the last-resort re-deal; the port only had the re-deal — TOP, built + shipped same session: sim.rise + the two-verb death card + the phone RISE chip + the guide line; adventurecheck 244/0 + one mutant; live proof: die in the Lair, R rises at the start post with the world intact, Space still re-deals), the dragons never fleeing a sword-bearing player (the 2600 difficulty switch's flee setting), and the one-directional bat (the cart's bat could be caught and carried and could carry dragons off). Ruled out by play, not filed: the 2 s death flash before the card (paced, not missing), the yellow dot on the gold floor (the dark edge restores contrast, documented), the wipe band mid-sweep (transient juice), the floating stick's idle ghost (#7239 wake-on-touch), nav stalls in the Blue Labyrinth mazes (my driver's naive walk, not the game). First round for this title.",
+    "issues": [
+      "#9409"
+    ]
   }
 }

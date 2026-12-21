@@ -1044,6 +1044,7 @@ export const GAMES = [
             { text: 'Walk its matching key up to a gate and it rises — or drop the key in front (Space).' },
             { text: 'Carry the bridge straight through any wall — it stays set and keeps the way open.' },
             { text: 'The magnet pulls loose items toward you as you walk.' },
+            { text: 'Eaten by a dragon? R rises you in the SAME world; any other key starts a new one.' },
         ]
     },
     {
