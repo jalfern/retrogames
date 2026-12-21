@@ -917,7 +917,23 @@ function Hud({ hud, level, onSwap }) {
     const ss = String(secs % 60).padStart(2, '0')
     return (
         <>
-            <div className="heist-hud-left absolute font-mono pointer-events-none" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+            {/* The job stack is the only HUD text with no backing: world lights ride
+                through it as the camera turns (#9515). The scrim is the bottom-scrim's
+                own night ink (rgba(2,8,14,…)) faded to nothing so the corner stays
+                graded, and the padding/negative-margin pair grows the box around the
+                text without moving a glyph — the HEAT row below keeps the same rail.
+                The text-shadow is the msg toast's idiom one step tighter for 8–16 px
+                lines. */}
+            <div
+                className="heist-hud-left absolute font-mono pointer-events-none"
+                style={{
+                    top: 'calc(4.75rem + var(--sat, 0px))',
+                    padding: '0.45rem 2.75rem 0.9rem 0.55rem',
+                    margin: '-0.45rem 0 0 -0.55rem',
+                    background: 'radial-gradient(ellipse 95% 110% at 8% 12%, rgba(2,8,14,0.66), rgba(2,8,14,0.38) 46%, rgba(2,8,14,0) 74%)',
+                    textShadow: '0 1px 6px rgba(0,0,0,0.9)',
+                }}
+            >
                 <p className="text-[8px] sm:text-[10px] tracking-[0.3em] text-cyan-200/55">{level.sub}</p>
                 <p className="text-[11px] sm:text-base font-black tracking-[0.16em] text-[#ffb45c]">{hud.objective}</p>
                 <p className="text-[9px] sm:text-[11px] tracking-[0.2em] text-cyan-100/60 mt-1">
