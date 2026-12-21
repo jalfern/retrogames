@@ -20,10 +20,14 @@
 //     7. click-to-start opens at a FULL magazine
 //     8. single Space = one shot; a mouse click = one shot at the click point
 //     9. a mouse parked below the canvas clamps the crosshair onto the board
+//    10. holding Space never machine-guns — a held button is ONE press
+//        (#9540 item 4: the arcade's discrete-press law; browser auto-repeat
+//        re-delivers keydown with repeat=true and the handler swallows them)
 //   zero pageerrors on both pages.
 //
 // Prove-red: neuter touchRecently() (the shield) and legs 3/4/6 go red; drop
-// the justStarted() guard and leg 7 goes red.
+// the justStarted() guard and leg 7 goes red; drop the e.repeat guard and
+// leg 10 goes red (12 repeat keydowns each spend an interceptor).
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
 const BASE = `http://localhost:${process.env.DEV_PORT || 5181}/retrogames/missilecommand`
@@ -189,6 +193,25 @@ const clientOf = (page) => async (gx, gy) => page.evaluate(({ gx, gy }) => {
     const ch = (await probe()).crosshair
     rep.check('a mouse parked below the canvas clamps the crosshair onto the board',
         ch[1] <= 600 && ch[0] <= 800, JSON.stringify(ch))
+    {
+        // #9540 item 4 — the arcade's discrete-press law: one press, one
+        // interceptor, and a held button is one press. The scout measured the
+        // leak: holding Space machine-gunned 13 missiles in 0.55 s because the
+        // handler fired on EVERY keydown and the browser re-delivers held keys
+        // as auto-repeat. Dispatch one genuine press then 12 auto-repeats
+        // (repeat=true, the shape real held-key events carry) and count the
+        // magazine: exactly one may be spent.
+        const before = await probe()
+        await page.evaluate(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }))
+            for (let i = 0; i < 12; i++)
+                window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', repeat: true, bubbles: true }))
+        })
+        await sleep(200)
+        const mid = await probe()
+        rep.check('holding Space never machine-guns — a held button is one press (#9540 discrete-press law)',
+            before.ammo - mid.ammo === 1, `spent ${before.ammo - mid.ammo}`)
+    }
     await page.close()
 }
 
