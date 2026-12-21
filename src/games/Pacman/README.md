@@ -61,6 +61,14 @@ other axis; a 180 is instant; turns start up to 4px early).
   never fire below the 700-point identity floor (24 < 170 dots left), so
   round-1 replay stays byte-identical. `pacmancheck` carries the threshold law,
   the hunt-law gating and the stacked-rate legs.
+- **Value cards (#9546):** the cabinet posts what a catch was worth — the
+  eaten ghost's chain rung (200/400/800/1600) at the ghost's drawn centre and
+  the fruit's price at the drop tile — in pale phosphor blue for ~1 s on the
+  world clock (`POPUP_TICKS` 60), then a fade over the last fifth; the cards
+  clear the instant Pac is caught (the hit door + `resetPositions`). Draw-side
+  only: never a sim field, never a dice draw, the round-1 identity floor
+  untouched. `__pacTest.popups` carries the on-screen count and
+  `pacmandrive`'s popup leg proves a kill posts one in a real browser.
 - **Round lift & briefs (#3667):** a cleared maze is now LIVE — the tick the
   last pellet/energizer goes (`mazeCleared`, dots AND power) the world enters
   `freeze` (90t wall flash), then after rounds 1-2 (the arcade's two shorts,
@@ -168,7 +176,7 @@ other axis; a 180 is instant; turns start up to 4px early).
 
 ## Verify
 ```
-npm run pacmancheck            # 269 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws, #5095 waves/tones/dare, #9377 the siren, #9628 the 1UP, #9546 cruise elroy
+npm run pacmancheck            # 270 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws, #5095 waves/tones/dare, #9377 the siren, #9628 the 1UP, #9546 cruise elroy + value cards
 npm run pacmancheck -- --mutate  # 53 mutants, all must die
 npm run pacprogressiondrive  # real Chrome: HUD fruit paint vs probe, ladder cheats, restart (advisory #737)
 npm run pacmandrive  # real Chrome: the human loop end to end + the #9377 siren bed (advisory)

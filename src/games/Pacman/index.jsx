@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { press, release, currentPad } from '../../utils/onePad'
-import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, makeSiren, stepSiren, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep, makeExtraLife, stepExtraLife, resetExtraLife, EXTRA_LIFE_TONES } from './move'
+import { MAP, COLS, ROWS, CELL_SIZE, FRUIT_POS, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, makeSiren, stepSiren, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep, makeExtraLife, stepExtraLife, resetExtraLife, EXTRA_LIFE_TONES } from './move'
 import { attractFrame, DIM, DOCK } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -23,6 +23,7 @@ const TOUCH = typeof window !== 'undefined' &&
 const DEATH_TICKS = 66 // spin-collapse (~1.1 s)
 const READY_TICKS = 48 // READY! flash before respawn (~0.8 s)
 const OVER_HOLD = 180 // #9546: GAME OVER holds ~3 s, then the ride returns to attract
+const POPUP_TICKS = 60 // #9546: the value card rides ~1 s on the world clock, then fades
 
 const PacmanGame = () => {
     const canvasRef = useRef(null)
@@ -108,6 +109,10 @@ const PacmanGame = () => {
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.pacman.top')) || 0 } catch { /* private mode */ }
         let overT = 0 // #9546: GAME OVER hold clock — the terminal waits, then the ride returns to attract
+        // #9546: the cabinet's value cards — the eaten-ghost rung and the
+        // fruit's price, posted where they fell. Draw-side only: the sim
+        // never sees them, and no dice draw ever touches them.
+        let popups = []
 
         const resetPositions = () => {
             Object.assign(pacman, makePacman())
@@ -119,6 +124,9 @@ const PacmanGame = () => {
             // resetLevel) clears the ghost chain — the arcade counter starts
             // over with the respawn; only a fresh pellet re-arms the ladder.
             ghostChainReset(ghostChain)
+            // #9546: the value cards clear with the respawn — the cabinet's
+            // display never outlives the ride that earned it.
+            popups = []
             // #5095: the arcade restarts the wave pattern when Pac is caught,
             // and the attract driver re-arms its dare with the fresh ride.
             resetWave(waveTr)
@@ -190,6 +198,10 @@ const PacmanGame = () => {
         const update = () => {
             tickN++
             if (pausedRef.current) return
+            // #9546: the value cards ride the world clock like everything
+            // else — each tick ages one, the spent ones fall away (phase
+            // clocks included, so nothing survives into READY!).
+            popups = popups.filter(p => --p.t > 0)
             // #3667 item 1: a round is lifting — the world stops stepping and
             // only the phase clock runs (WORLD ticks, dice-free: the seed
             // stream rides through the freeze/brief untouched).
@@ -293,13 +305,21 @@ const PacmanGame = () => {
             // on the world timer; the KIND and its value follow the round
             // (#3661). The attract demo never drops fruit.
             if (!isAttractMode) {
-                gs.score += stepFruit(fruitTr, eaten === 'dot' || eaten === 'power', pacman, {
+                const fruitPaid = stepFruit(fruitTr, eaten === 'dot' || eaten === 'power', pacman, {
                     eat: (kind) => {
                         // #3667 item 2: the arpeggio grows with the value
                         fruitEatTones(kind).forEach((f, i) =>
                             audioController.playTone(f, 0.09, 'square', 0.18, i * 0.07))
                     }
                 }, round)
+                gs.score += fruitPaid
+                // #9546: the cabinet posts the fruit's price where it fell —
+                // a draw-side value card, the sim never sees it.
+                if (fruitPaid > 0) popups.push({
+                    x: FRUIT_POS.x * CELL_SIZE + CELL_SIZE / 2,
+                    y: FRUIT_POS.y * CELL_SIZE + CELL_SIZE / 2,
+                    text: String(fruitPaid), t: POPUP_TICKS
+                })
             }
 
             // GHOST AI — pure per-ghost step from ./move (seeded stream; see
@@ -317,10 +337,22 @@ const PacmanGame = () => {
                         // #5095 item 2: the tone climbs with the rung — the
                         // chain is audible, not just scoreable (n is already
                         // post-increment, so the rung is n-1, capped).
-                        gs.score += ghostChainEat(ghostChain)
+                        const paid = ghostChainEat(ghostChain)
+                        gs.score += paid
+                        // #9546: the cabinet posts the rung where the ghost
+                        // fell — a draw-side value card at the ghost's drawn
+                        // centre; the sim never sees it.
+                        popups.push({
+                            x: (g.x + (g.nextDir?.x || 0) * g.progress) * CELL_SIZE + CELL_SIZE / 2,
+                            y: (g.y + (g.nextDir?.y || 0) * g.progress) * CELL_SIZE + CELL_SIZE / 2,
+                            text: String(paid), t: POPUP_TICKS
+                        })
                         audioController.playTone(ghostEatTone(ghostChain.n - 1), 0.1, 'square', 0.2)
                     },
                     hit: () => {
+                        // #9546: the cabinet's display never outlives the ride —
+                        // the value cards clear the instant Pac is caught.
+                        popups = []
                         deaths++
                         lives--
                         if (lives <= 0) {
@@ -971,6 +1003,23 @@ const PacmanGame = () => {
                     const gy = (g.y + (g.nextDir?.y || 0) * g.progress) * CELL_SIZE
                     drawGhost(ctx, gx, gy, g.color, g.state, g.nextDir || g.dir, pacman.powerTimer)
                 })
+
+                // #9546: the cabinet's value cards — the eaten-ghost rung and
+                // the fruit's price, posted where they fell in pale phosphor
+                // blue (a hue none of the maze furniture wears), fading over
+                // the last fifth of their world-clock life. Draw-side only.
+                if (popups.length) {
+                    ctx.save()
+                    ctx.font = '10px monospace'
+                    ctx.textAlign = 'center'
+                    ctx.textBaseline = 'middle'
+                    ctx.fillStyle = '#8fd4ff'
+                    for (const p of popups) {
+                        ctx.globalAlpha = p.t > 20 ? 1 : p.t / 20
+                        ctx.fillText(p.text, p.x, p.y)
+                    }
+                    ctx.restore()
+                }
             } else {
                 // #7832: the spin-collapse — the mouth keeps opening (the wedge
                 // narrows to a sliver) while the sliver spins, shrinks and fades
@@ -1189,6 +1238,7 @@ const PacmanGame = () => {
                     attract: isAttractMode,
                     power: pacman.poweredUp ? pacman.powerTimer : 0,
                     chain: ghostChain.n, // #5087: ghost rung already paid this energizer (0–4)
+                    popups: popups.length, // #9546: value cards on screen — the drive's popup leg reads this
                     wave: waveMode(waveTr), // #5095: scatter | chase — the wave clock is visible to QA
                     extraLife: extraLifeTr.awarded ? 1 : 0, // #9628: the 1UP already paid this game (0/1)
                     siren: sirenTr.mode, // #9377: silent | normal | fright — the bed's mode is visible to QA

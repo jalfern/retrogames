@@ -930,8 +930,11 @@ console.log('the energizer bites: instant reversal, 200→1600 chain, blue re-em
     // resets ride the pellet and respawn
     const ix = readFileSync('src/games/Pacman/index.jsx', 'utf8')
     ok(/frighten\(ghosts\)/.test(ix), 'the pellet branch runs the reversal law')
-    ok(/gs\.score \+= ghostChainEat\(ghostChain\)/.test(ix) && !/gs\.score \+= 200\b/.test(ix),
+    ok(/const paid = ghostChainEat\(ghostChain\)/.test(ix) && /gs\.score \+= paid/.test(ix) &&
+        !/gs\.score \+= 200\b/.test(ix),
         'catches pay the escalating chain — the flat 200 is gone')
+    ok(/popups\.push\(/.test(ix) && /POPUP_TICKS/.test(ix) && /__pacTest/.test(ix),
+        'the catch and the fruit post their value cards (#9546)')
     ok((ix.match(/ghostChainReset\(ghostChain\)/g) || []).length === 2,
         'the chain resets on a fresh pellet AND in resetPositions (death/restart)',
         `${(ix.match(/ghostChainReset\(ghostChain\)/g) || []).length} resets`)
