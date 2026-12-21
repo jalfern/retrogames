@@ -55,9 +55,12 @@ scout answer SCOUT MYST is their territory right now). Scratch:
 Unheld feedback polish passes (lane b's list, minus what merged since):
 **#9699 FLOOR BOSS, #9620 METROID-LITE, #9517 LEMMINGS-LITE, #9508 PITFALL**;
 #9546 PAC-MAN looks handled by #9737 (merged 19:10Z) — verify before claiming.
-My filed polish pass **#9741** (mario-classic) joins the unheld set. #9537
-BOULDER DASH stays OPEN at its BLOCKED boundary (original-source read needed —
-no guessing). #9556 ICE CLIMBER is `building-qa` — off-limits.
+My filed polish pass **#9741** (mario-classic) joins the unheld set. Plus,
+folded from lane a's wrap (22890c2): **MYST gap #2** — the mechanical car's
+deck renders as an unlit black blob where its caption promises a grate and a
+drop (open bullet in the Myst README, Honest-gaps round #13). #9537 BOULDER
+DASH stays OPEN at its BLOCKED boundary (original-source read needed — no
+guessing). #9556 ICE CLIMBER is `building-qa` — off-limits.
 
 ## Open questions
 
