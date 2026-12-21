@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { press, release, currentPad } from '../../utils/onePad'
-import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, makeSiren, stepSiren, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep } from './move'
+import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, makeSiren, stepSiren, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep, makeExtraLife, stepExtraLife, resetExtraLife, EXTRA_LIFE_TONES } from './move'
 import { attractFrame, DIM, DOCK } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -62,6 +62,9 @@ const PacmanGame = () => {
         // both pure in ./move; the wave rides gs so stepGhost sees the mode.
         const waveTr = makeWaveTimer()
         const attractTr = makeAttractDriver()
+        // #9628: the 1UP tracker — one extra life at 7,000 points, once per
+        // game (pure law in ./move; the door below pays it at the HUD edge)
+        const extraLifeTr = makeExtraLife()
         gs.waveTr = waveTr // stepGhost reads the wave mode off gs (pure in ./move)
 
         let ghosts = [
@@ -369,6 +372,18 @@ const PacmanGame = () => {
                 lastStage = stNow
             }
             if (stageFlash > 0) stageFlash--
+
+            // #9628: THE 1UP — the cabinet pays one extra life at 7,000
+            // points (the default dip-switch), once per game, with its chime.
+            // The demo ride never pays it (#4190: the demo's score/lives are
+            // not the player's); the human-start door re-arms the tracker
+            // with the fresh run. One check per tick, after every scoring
+            // door (dot, fruit, chain) has moved gs.score.
+            if (!isAttractMode && stepExtraLife(extraLifeTr, gs.score)) {
+                lives++
+                EXTRA_LIFE_TONES.forEach((f, i) =>
+                    audioController.playTone(f, 0.08, 'square', 0.2, i * 0.09))
+            }
         }
 
         // Pre-compute wall contour loops once (recalculated on level reset)
@@ -1086,6 +1101,7 @@ const PacmanGame = () => {
                 resetLevel()
                 gs.score = 0
                 lives = 3
+                resetExtraLife(extraLifeTr) // #9628: the fresh run re-arms the 1UP
                 gameOver = false
                 isAttractMode = false
             }
@@ -1131,6 +1147,7 @@ const PacmanGame = () => {
                     power: pacman.poweredUp ? pacman.powerTimer : 0,
                     chain: ghostChain.n, // #5087: ghost rung already paid this energizer (0–4)
                     wave: waveMode(waveTr), // #5095: scatter | chase — the wave clock is visible to QA
+                    extraLife: extraLifeTr.awarded ? 1 : 0, // #9628: the 1UP already paid this game (0/1)
                     siren: sirenTr.mode, // #9377: silent | normal | fright — the bed's mode is visible to QA
                     dare: attractTr.dare > 0 ? 1 : 0, // #5095: the attract driver is in a risk window
                     fruit: fruitTr.fruit ? { x: fruitTr.fruit.x, y: fruitTr.fruit.y, kind: fruitTr.fruit.kind || 'cherry' } : null,
@@ -1160,6 +1177,10 @@ const PacmanGame = () => {
                 { label: 'Next round', run: () => { round++ } },
                 { label: 'Round → 14', run: () => { round = 14 } },
                 { label: 'Score → 5000', run: () => { gs.score = 5000 } },
+                // #9628: one dot from the 1UP — the next pellet crosses 7,000
+                { label: 'Score → 6990', run: () => { gs.score = 6990 } },
+                // #9628: past the line — the door pays the wedge next tick
+                { label: 'Score → 7500', run: () => { gs.score = 7500 } },
                 // #3667: ride the clear → freeze → brief → round++ machine without eating 240 dots
                 { label: 'Clear maze', run: () => { for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (map[r][c] === 2 || map[r][c] === 3) map[r][c] = 0 } },
             ],

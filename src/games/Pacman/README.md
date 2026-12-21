@@ -139,11 +139,25 @@ other axis; a 180 is instant; turns start up to 4px early).
   (kind art in `index.jsx drawFruit`). The fruit timer rides through
   lives (only a new stage resets it), like the arcade. Dead ghosts now render
   pupils facing their heading — the classic eyes-home direction cue.
+- **The 1UP (#9628):** the arcade's default dip-switch pays one extra life at
+  7,000 points (`EXTRA_LIFE_SCORE`). The moment a game's score REACHES the
+  line — a dot, a fruit or a chain that carries it over all pay — the cabinet
+  grants the extra wedge with a rising two-tone chime (`EXTRA_LIFE_TONES`;
+  the exact arcade pitches stay UNVERIFIED in-repo, the pinned-spec stance of
+  `GHOST_EAT_TONES`), once per game. The law is pure in `move.js`
+  (`makeExtraLife`/`stepExtraLife`/`resetExtraLife`); the door in `index.jsx`
+  checks once per tick after every scoring door and never pays the attract
+  demo (#4190: the demo's score/lives are not the player's). The human-start
+  door re-arms the tracker with the fresh run; rounds within one game never
+  re-arm it — the score, and the paid flag, ride through the ladder.
+  `pacmancheck §the 1UP` pins the crossing, the once-per-game cap, the jump
+  and the re-arm; `pacmandrive` legs 5b/6b prove the door and the real dot
+  crossing in a real browser.
 
 ## Verify
 ```
-npm run pacmancheck            # 244 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws, #5095 waves/tones/dare, #9377 the siren
-npm run pacmancheck -- --mutate  # 51 mutants, all must die
+npm run pacmancheck            # 256 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws, #5095 waves/tones/dare, #9377 the siren, #9628 the 1UP
+npm run pacmancheck -- --mutate  # 53 mutants, all must die
 npm run pacprogressiondrive  # real Chrome: HUD fruit paint vs probe, ladder cheats, restart (advisory #737)
 npm run pacmandrive  # real Chrome: the human loop end to end + the #9377 siren bed (advisory)
 npm run feedbackcheck          # pin law + rollout floor (48)
@@ -200,10 +214,14 @@ npm run feedbackcheck          # pin law + rollout floor (48)
   faster fright band rides the energizer, and silence falls once every ghost is
   eyes — with the loop answering each pulse by one short warble sweep. The exact
   bands and cadence are this repo's pinned spec (Dossier-sourced laws).
-- **No extra life at 7,000 points.** The arcade cabinet awards one extra life
+- ~~**No extra life at 7,000 points.** The arcade cabinet awards one extra life
   at 7,000 points (the default dip-switch setting) with its chime; here lives
   are fixed at 3 for the whole game, so a long run never earns the fourth
-  wedge the cabinet's players remember.
+  wedge the cabinet's players remember.~~ Shipped by #9628: `EXTRA_LIFE_SCORE`
+  (7,000 — the default dip-switch) and the pure crossing law in `move.js`; the
+  door pays one extra wedge per game with a rising two-tone chime, the demo
+  ride never pays (#4190), and the human-start door re-arms the tracker. The
+  exact chime pitches stay UNVERIFIED in-repo (the `GHOST_EAT_TONES` stance).
 - **No HIGH SCORE call-out.** The arcade paints HIGH SCORE at the top centre of
   the cabinet HUD; our HUD carries SCORE, lives, ROUND and the fruit icon but
   never the best run — Galaga and Joust keep the board here, PAC-MAN does not.
