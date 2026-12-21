@@ -45,6 +45,13 @@ below. Light falls from above; depth answers with hue, not just value.
   script, tick for tick, behind three layers of parallax.
 - `attract.js` holds the cycling attract copy (`<AttractMessage>` + the
   attractcheck audit).
+- Events are the sim's only voice channel: `step()` clears `g.events` each
+  tick and the component drain speaks them (`fire`, `bomb`, `boom`, …). The
+  jump branches got an optional sink (#9616): `stepBody(b, inp, grid, ev)`
+  pushes `{type:'jump'}` / `{type:'jump2'}` only when the caller passes a
+  sink — the player call does, ghosts/crawlers/bombs never do, so the flow
+  machine's planning stays pure and ART.md rule 4's "a sound on every
+  action" finally holds.
 
 ## WATCH (#1637 batch 23) — Y replays the proven route, fresh roads only
 
@@ -73,14 +80,23 @@ that never started), re-seats on a new road, and releases.
   #9461: `startPlay()` now clears `toast`/`toastMsg` the way `reset()` does;
   metroidplay gates the leak with real keys — start inside a live demo toast
   opens a silent run, and the run's own beacon toast still speaks.
-- On phone portrait the WATCH pill sits on the score readout: the HUD row
+- ~~On phone portrait the WATCH pill sits on the score readout: the HUD row
   (pips + three chips + score) and the pill share `top: 4.75rem`, and at
-  390 px the row runs under the pill — the score prints "000" and stops.
-  Measured at 390x844: the score rect ends under the pill rect.
-- Jump is the cave's only silent action — ART.md rule 4 names jump; every
+  390 px the row runs under the pill — the score prints "000" and stops.~~
+  #9495/#9535 (`8d552a1`): the score keeps its own line — the WATCH dock
+  column is reserved and the HUD cluster wraps. Reproduced healed
+  2026-12-21 at 390x844: score rect x 12–72 on its own line, pill
+  x 266–378, overlap area 0. The bullet rode a fix that already shipped;
+  struck so no picker chases the phantom (#3672 law: shipped work is no gap).
+- ~~Jump is the cave's only silent action — ART.md rule 4 names jump; every
   other action (fire, bomb, boom, crack, bulk, item, save, hit, death, kill,
   relic, start) has a synthesized voice, and the space jump's second press —
-  the signature move — is silent too.
+  the signature move — is silent too.~~
+  #9616: the jump speaks — `stepBody`'s optional sink (the player call
+  only) emits `jump` on the ground branch and `jump2` on the second press;
+  the drain voices them as rising square chirps (240→720 Hz / 0.12 s and
+  480→1440 Hz / 0.14 s — the signature move an octave up, the relic's
+  opening register). metroidcheck pins both events, proven able to fail.
 - The cave has no music bed at all: SFX only, while every sibling title seats
   a bed (#2336 filed the same wound on GardenGuard) and the engine already
   carries an unused A-minor `underground` cave bed; the original Metroid's
@@ -93,8 +109,9 @@ that never started), re-seats on a new road, and releases.
 ## Verify
 
 ```bash
-npm run metroidcheck      # 49 checks: sim purity, the script's zero-hit win,
-                          # parallax factor law, gadget rules, beacon saves
+npm run metroidcheck      # 53 checks: sim purity, the script's zero-hit win,
+                          # parallax factor law, gadget rules, beacon saves,
+                          # the jump's voice (#9616)
 npm run metroidplay       # browser drive: real keys, predicted star pixels
 npm run watchcheck -- --only metroid   # the WATCH pilot + batch-23 source pins
 npm run lint:metroid
