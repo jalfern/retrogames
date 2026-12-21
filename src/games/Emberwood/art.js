@@ -124,12 +124,18 @@ export function makeTextures() {
         // as dark squares. Solid base (no rnd() draws: this texture is built in
         // a seeded sequence and extra calls would shift every later texture).
         g.fillStyle = '#356a32'; g.fillRect(0, 0, 16, 16)
+        // #9644: crop rows — a furrow shadow at the foot and golden heads on
+        // the blade tips, so the plot reads as tilled grain, not bare sticks.
+        // (Seven rnd() draws as before: #2440's seeded sequence must not shift.)
+        g.fillStyle = '#2a5428'; g.fillRect(0, 13, 16, 3)
         for (let x = 1; x < 15; x += 2) {
             const hgt = 7 + Math.floor(rnd() * 5)
             g.fillStyle = '#6fae4e'
             g.fillRect(x, 16 - hgt, 1, hgt)
             g.fillStyle = '#8cc45f'
             g.fillRect(x, 16 - hgt, 1, 2)
+            g.fillStyle = '#d9c06a'
+            g.fillRect(x, 16 - hgt, 1, 1)
             g.fillStyle = '#4c8438'
             g.fillRect(x + 1, 16 - hgt + 2, 1, hgt - 2)
         }
@@ -314,9 +320,24 @@ export function makeTextures() {
     T.roof = (() => {
         const [c, g] = mk(16, 16)
         g.fillStyle = '#a04a3c'; g.fillRect(0, 0, 16, 16)
+        // #9644: courses, not a grid — a lit lip over each shingle row and a
+        // seam staggered per course, so the roof reads as overlapped tiles at
+        // diorama scale instead of a flat red checker.
         g.fillStyle = '#84382e'
         for (let y = 3; y < 16; y += 4) g.fillRect(0, y, 16, 1)
-        for (let y = 1; y < 16; y += 4) for (let x = (y % 8 === 1 ? 0 : 8); x < 16; x += 8) g.fillRect(x, y, 1, 2)
+        g.fillStyle = '#c06052'
+        for (let y = 1; y < 16; y += 4) g.fillRect(0, y, 16, 1)
+        g.fillStyle = '#6e2c24'
+        for (let y = 0; y < 16; y += 4) for (let x = (y % 8 === 0 ? 3 : 7); x < 16; x += 8) g.fillRect(x, y + 1, 1, 2)
+        return c
+    })()
+    // #9644: the market awning — red/cream stripes with a scalloped hem.
+    T.awning = (() => {
+        const [c, g] = mk(16, 12)
+        for (let x = 0; x < 16; x += 4) { g.fillStyle = (x / 4) % 2 ? '#e8d8b0' : '#c8503c'; g.fillRect(x, 0, 4, 9) }
+        g.fillStyle = '#e8d8b0'; for (let x = 0; x < 16; x += 4) g.fillRect(x, 9, 3, 3)
+        g.fillStyle = '#c8503c'; for (let x = 1; x < 16; x += 4) g.fillRect(x, 9, 2, 2)
+        g.fillStyle = '#8a3628'; g.fillRect(0, 0, 16, 1)
         return c
     })()
     T.bridge = (() => {
