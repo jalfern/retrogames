@@ -27,6 +27,20 @@
   so the grain stays grain — texture inside the flags — while the hairlines
   carry the masonry read at every zoom. Same declared technique, reordered
   and thinned; no new material, no palette change.
+- **Family law revision (#9527 look pass).** The page said one room tone and
+  grey-stone walls everywhere; the polish issue asked for palette coherence
+  per room family and one consistent stroke language, and the issue wins.
+  Rooms keep the cart's declared hues (the ROOMS table is law and the mutant
+  gates pin it), but each of the four families now derives its own voice from
+  them: the wall hue share (castle 0.8 grey-stone, overworld 0.35 hedge
+  green, labyrinth 0.5 brick blue/red, lair 0.7), the floor course height
+  (12/16/8/12 px) and grain density, and ONE motif per family in the same
+  1px/2px stroke grammar — castle banners on the bottom wall, overworld
+  tufts, labyrinth corner studs, lair embers. The same pass gave the player
+  a true-dark outline and a facing notch, the HUD strip a gate-state glyph
+  and a hand-item colour badge for phone legibility, and the rise rite its
+  own gold ring. Gated in `adventurecheck`: family table, sound coverage,
+  HUD reads and rise juice; prove-red on the family and coverage laws.
 
 ## Engine notes
 

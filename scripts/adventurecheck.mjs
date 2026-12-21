@@ -1852,6 +1852,29 @@ const stepEv = (s, inp) => { s.step(inp); const ev = [...s.events]; s.events.len
     ok(cfg.includes('Space: Drop Item / Release Bat'), 'the controls teach the bat release')
     ok(cfg.includes('touch it to catch it'), 'the guide tab teaches the two-way bat')
 }
+{
+    // #9527 look-pass laws (static pins): the family wall language, the sound
+    // coverage law, the phone HUD reads and the rise juice.
+    const idx = readFileSync(IDX.pathname, 'utf8')
+    const simSrc = readFileSync(SIMF.pathname, 'utf8')
+    const fams = [...idx.matchAll(/(castle|overworld|labyrinth|lair): \{ desat: ([\d.]+), course: (\d+), dark: ([\d.]+), light: ([\d.]+), motif: '(\w+)'/g)]
+        .map((m) => ({ family: m[1], desat: +m[2], course: +m[3], motif: m[6] }))
+    ok(fams.length === 4, `the family table carries all four families (${fams.length})`)
+    ok(new Set(fams.map((f) => f.desat)).size === 4, 'the family wall language keeps four distinct hue shares (grey-stone-everywhere is dead)')
+    ok(fams.every((f) => ['banner', 'tuft', 'stud', 'ember'].includes(f.motif)), 'every family carries one motif in the stroke grammar')
+    ok(idx.includes('wallTones(room.bg, fam)'), 'the walls are toned by the family, not by grey')
+    ok(idx.includes('const fam = familyOf(room.id)'), 'drawRoom asks the family law')
+    // sound coverage: every event kind the sim raises has a voice in the shell
+    const evs = [...new Set([...simSrc.matchAll(/sim\.events\.push\('(\w+)'\)/g)].map((m) => m[1]))]
+    ok(evs.length >= 13, `the sim raises ${evs.length} event kinds`)
+    for (const ev of evs) ok(idx.includes(`ev === '${ev}'`), `every sim event has a voice (${ev})`)
+    // phone HUD: the gate glyph and the hand badge
+    ok(idx.includes('if (hudRoom.gate) {') && idx.includes('sim.gateOpen[hudRoom.gateKey]'), 'the HUD carries a gate-state glyph')
+    ok(idx.includes('ctx.measureText(label).width'), 'the hand readout carries a colour badge')
+    // the player reads in every room, and the rise has its own juice
+    ok(idx.includes("ctx.fillStyle = '#101010'"), 'the player outline is true dark (reads on every floor)')
+    ok(simSrc.includes('sim.riseAt = sim.tick') && idx.includes('RISE_GLOW_TICKS'), 'the rise rite carries its own juice')
+}
 
 // --------------------------------------------------------------- mutants -----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
@@ -2106,6 +2129,12 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#9527: a laden bat still grabs dragons (one-thing-at-a-time dead)', SM,
             '!bat.carrying && !bat.dragon && bat.room === sim.room',
             '!bat.dragon && bat.room === sim.room'],
+        ['#9527: the family wall language greys out (one desat for all)', I,
+            `overworld: { desat: 0.35`,
+            `overworld: { desat: 0.8`],
+        ['#9527: the batdrop voice is deleted (the coverage law dies)', I,
+            `else if (ev === 'batdrop') audioController.playTone(300, 0.1, 'triangle')`,
+            `// voice removed`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

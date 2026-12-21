@@ -11,6 +11,9 @@ import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, 
 import { makeRoute, watchVoice } from './route.js'
 import { createSim, ROOMS, COLORS, GW, GH, PLAYER_SPEED, R, WALL_T, SIDE_GAP_Y, SIDE_GAP_H, GATE_ZONE, ROOM_WIPE_TICKS, VARIANTS, DEFAULT_VARIANT, stateHash } from './sim.js'
 
+// #9527 — the rise rite's ring fade window, in ticks (400 ms at 60 fps).
+const RISE_GLOW_TICKS = 24
+
 const AdventureGame = () => {
     const canvasRef = useRef(null)
     const containerRef = useRef(null)
@@ -61,6 +64,9 @@ const AdventureGame = () => {
         let isAttractMode = true
         let dropQueued = false
         const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, Space: false }
+        // #9527 — the direction the avatar last walked toward, for the facing
+        // notch on its square (draw-only; the hitbox never moves).
+        const facing = { x: 0, y: 0 }
 
         // Attract wander runs on its own fixed stream: pre-start draws must
         // never consume the pinned game stream.
@@ -283,6 +289,7 @@ const AdventureGame = () => {
         }
 
         const drawRoom = (room) => {
+            const fam = familyOf(room.id)
             ctx.fillStyle = room.bg
             ctx.fillRect(0, 0, GW, GH)
 
@@ -300,8 +307,11 @@ const AdventureGame = () => {
             const floorLight = room.bg === COLORS.black ? '#3a3a3a' : lighten(room.bg, 28)
             const grout = room.bg === COLORS.black ? '#161616' : darken(room.bg, 34)
             // Layer 1 — course tone bands (even courses a hair darker).
-            for (let gy = 0; gy < GH; gy += 12) {
-                if ((gy / 12) % 2 === 0) {
+            // The course height is the family's (#9527): castles and the lair
+            // cut 12px flags, overworlds 16px open-field flags, labyrinths a
+            // tight 8px brick course.
+            for (let gy = 0; gy < GH; gy += fam.course) {
+                if ((gy / fam.course) % 2 === 0) {
                     ctx.fillStyle = room.bg === COLORS.black ? '#120e0e' : darken(room.bg, 8)
                     ctx.fillRect(0, gy, GW, 12)
                 }
@@ -318,12 +328,12 @@ const AdventureGame = () => {
                     const h = speckleHash(room.id, gx, gy)
                     const hx = ((h * 733) % 5) | 0
                     const hy = ((h * 521) % 5) | 0
-                    if (h < 0.32) {
+                    if (h < fam.dark) {
                         if (gx + hx + 3 <= GW) {
                             ctx.fillStyle = floorDark
                             ctx.fillRect(gx + hx, gy + hy, 3, 2)
                         }
-                    } else if (h > 0.68) {
+                    } else if (h > fam.light) {
                         if (gx + hx + 2 <= GW) {
                             ctx.fillStyle = floorLight
                             ctx.fillRect(gx + hx, gy + hy, 2, 1)
@@ -344,14 +354,42 @@ const AdventureGame = () => {
             // flag per course (running bond, 16px pitch). Without the joints
             // the courses read as ruled scanlines instead of flagstones
             // (#7584 gap 1); drawn last, they read at every zoom.
-            for (let gy = 0; gy < GH; gy += 12) {
+            for (let gy = 0; gy < GH; gy += fam.course) {
                 // The grout seam at the course boundary — a hairline dark
                 // line reads the course as a coursed surface.
                 ctx.fillStyle = grout
-                ctx.fillRect(0, gy + 11, GW, 1)
-                const jOff = ((gy / 12) % 2) * 8
+                ctx.fillRect(0, gy + fam.course - 1, GW, 1)
+                const jOff = ((gy / fam.course) % 2) * 8
                 ctx.fillStyle = grout
-                for (let jx = jOff; jx < GW; jx += 16) ctx.fillRect(jx, gy, 1, 11)
+                for (let jx = jOff; jx < GW; jx += 16) ctx.fillRect(jx, gy, 1, fam.course - 1)
+            }
+
+            // #9527 family motifs, floor half — drawn before the walls so the
+            // stone paints over anything that lands on it. Overworlds grow
+            // grass tufts (a 2px blade + a 1px tip in the room's lit green);
+            // the lair keeps embers (single 1px coals in the lair purple).
+            // Same 1px/2px stroke grammar as the grain and the walls.
+            if (fam.motif === 'tuft') {
+                ctx.fillStyle = lighten(room.bg, 60)
+                for (let gy = 8; gy < GH - 8; gy += 24) {
+                    for (let gx = 8; gx < GW - 8; gx += 24) {
+                        const h = speckleHash(room.id * 7 + 3, gx, gy)
+                        if (h < 0.42) {
+                            const tx = gx + (((h * 91) % 10) | 0)
+                            const ty = gy + (((h * 57) % 10) | 0)
+                            ctx.fillRect(tx, ty, 2, 1)
+                            ctx.fillRect(tx + 1, ty - 1, 1, 1)
+                        }
+                    }
+                }
+            } else if (fam.motif === 'ember') {
+                ctx.fillStyle = '#803080'
+                for (let gy = 12; gy < GH - 12; gy += 40) {
+                    for (let gx = 12; gx < GW - 12; gx += 40) {
+                        const h = speckleHash(room.id * 13 + 5, gx, gy)
+                        if (h < 0.5) ctx.fillRect(gx + (((h * 71) % 14) | 0), gy + (((h * 43) % 14) | 0), 1, 1)
+                    }
+                }
             }
 
             // Draw walls — stone masonry in a tone derived from the room's
@@ -361,7 +399,7 @@ const AdventureGame = () => {
             // camouflages into its own room. The one-pixel light strip along
             // each wall's INNER edge (facing the walkable room, as the cart's
             // lit stone read from above) keeps the top-lit read.
-            const tones = wallTones(room.bg)
+            const tones = wallTones(room.bg, fam)
             const wallBase = tones.base
             const wallLight = tones.light
             const wallShadow = room.bg === COLORS.black ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.28)'
@@ -444,6 +482,32 @@ const AdventureGame = () => {
                 }
             }
 
+            // #9527 family motifs, wall half — one per family in the same
+            // stroke grammar. Castles hang two banners on the back wall
+            // (2px of the wall's lit tone flanked by mortar seams); the
+            // labyrinths stud every wall corner with a 1px pin of the wall
+            // light so the lattice reads as brickwork joints, not bare bands.
+            if (fam.motif === 'banner') {
+                // The banners hang on the BOTTOM wall: the HUD strip covers
+                // the top 10 px of the world, so a back-wall banner would be
+                // invisible in play (the look pass's first screenshot caught
+                // it). Foyers carry no bottom wall — the banner waits for one.
+                for (const bx of [24, GW - 26]) {
+                    if (!room.walls.some((w) => w.y >= GH - w.h - 1 && w.x <= bx && w.x + w.w >= bx + 2)) continue
+                    ctx.fillStyle = tones.light
+                    ctx.fillRect(bx, GH - WALL_T, 2, WALL_T)
+                    ctx.fillStyle = tones.mortar
+                    ctx.fillRect(bx - 1, GH - WALL_T, 1, WALL_T)
+                    ctx.fillRect(bx + 2, GH - WALL_T, 1, WALL_T)
+                }
+            } else if (fam.motif === 'stud') {
+                ctx.fillStyle = tones.light
+                for (const wall of room.walls) {
+                    ctx.fillRect(wall.x, wall.y, 1, 1)
+                    ctx.fillRect(wall.x + wall.w - 1, wall.y + wall.h - 1, 1, 1)
+                }
+            }
+
             // Draw gate (portcullis)
             if (room.gate) {
                 if (!sim.gateOpen[room.gateKey]) {
@@ -520,21 +584,46 @@ const AdventureGame = () => {
             return `rgb(${r},${g},${b})`
         }
 
-        // Wall stone for a room (#5809): take the room's bg, desaturate it
-        // 80% toward its own luminance (the leftover hue hint keeps the
-        // palette coherent), then re-level against the floor — bright floors
-        // get shadowed stone (×0.5), dark floors lit stone (lifted toward
-        // 150). Returns base fill, the +36 inner light edge, and the −26
-        // mortar joint, all derived from one tone so masonry never
-        // disappears into the wall it marks. Pure drawing — consumes no rand.
-        const wallTones = (hex) => {
+        // #9527 look pass — the room-family law. Every room belongs to one of
+        // four families, and the family is what makes a hue a PLACE: how much
+        // of the room's hue survives into the wall stone (a castle is grey
+        // stone with a hue rumour, an overworld hedge keeps its green, a
+        // labyrinth brick keeps its blue/red), the floor's course height and
+        // grain density, and ONE motif per family drawn in the same 1px/2px
+        // stroke grammar as everything else (banner, tuft, stud, ember). The
+        // ROOMS table keeps the cart's declared hues — it is law and the
+        // mutant gates pin it; the family is the derived voice on top.
+        const FAMILIES = {
+            castle: { desat: 0.8, course: 12, dark: 0.32, light: 0.68, motif: 'banner' },
+            overworld: { desat: 0.35, course: 16, dark: 0.22, light: 0.78, motif: 'tuft' },
+            labyrinth: { desat: 0.5, course: 8, dark: 0.4, light: 0.6, motif: 'stud' },
+            lair: { desat: 0.7, course: 12, dark: 0.32, light: 0.68, motif: 'ember' },
+        }
+        const familyOf = (id) => {
+            if (id === R.DRAGON_LAIR || id === R.SECRET) return FAMILIES.lair
+            const name = ROOMS[id].name
+            if (name.includes('Castle') || name.includes('Foyer')) return FAMILIES.castle
+            if (name.includes('Overworld')) return FAMILIES.overworld
+            return FAMILIES.labyrinth
+        }
+
+        // Wall stone for a room (#5809): take the room's bg, desaturate it by
+        // the family's share toward its own luminance (#9527 — the family
+        // decides how much hue the stone keeps), then re-level against the
+        // floor — bright floors get shadowed stone (×0.5), dark floors lit
+        // stone (lifted toward 150). Returns base fill, the +36 inner light
+        // edge, and the −26 mortar joint, all derived from one tone so
+        // masonry never disappears into the wall it marks. Pure drawing —
+        // consumes no rand.
+        const wallTones = (hex, fam) => {
+            const desat = fam ? fam.desat : 0.8
             const r = parseInt(hex.slice(1, 3), 16)
             const g = parseInt(hex.slice(3, 5), 16)
             const b = parseInt(hex.slice(5, 7), 16)
             const lum = 0.299 * r + 0.587 * g + 0.114 * b
-            let R = r + (lum - r) * 0.8
-            let G = g + (lum - g) * 0.8
-            let B = b + (lum - b) * 0.8
+            let R = r + (lum - r) * desat
+            let G = g + (lum - g) * desat
+            let B = b + (lum - b) * desat
             if (lum >= 70) {
                 R *= 0.5
                 G *= 0.5
@@ -572,15 +661,28 @@ const AdventureGame = () => {
             const bw = frame ? player.w + 2 : player.w
             // The paddle is pure yellow (#ffff00) but the Gold Castle floor is
             // gold (#c8a000) — same hue family, so the dot vanished there.
-            // A 1px dark edge restores value contrast on every room (drawn
-            // only; the hitbox never moves).
-            ctx.fillStyle = '#6b5200'
+            // #9527: the edge is true dark (#101010), not the hue-relative
+            // #6b5200 that vanished on the gold floor — black-on-yellow reads
+            // in every room (drawn only; the hitbox never moves).
+            if (keys.ArrowLeft) { facing.x = -1; facing.y = 0 }
+            else if (keys.ArrowRight) { facing.x = 1; facing.y = 0 }
+            else if (keys.ArrowUp) { facing.x = 0; facing.y = -1 }
+            else if (keys.ArrowDown) { facing.x = 0; facing.y = 1 }
+            ctx.fillStyle = '#101010'
             ctx.fillRect(bx - 1, player.y - 1, bw + 2, player.h + 2)
             ctx.fillStyle = COLORS.yellow
             ctx.fillRect(bx, player.y, bw, player.h)
             if (frame) {
                 ctx.fillStyle = COLORS.white
                 ctx.fillRect(bx + bw - 2, player.y + 1, 1, 2)
+            }
+            // #9527 — the facing notch: 2x2 of the outline on the edge the
+            // avatar last walked toward, so the square has a front.
+            ctx.fillStyle = '#101010'
+            if (facing.x !== 0) {
+                ctx.fillRect(facing.x < 0 ? bx - 1 : bx + bw - 1, player.y + ((player.h / 2) | 0) - 1, 2, 2)
+            } else if (facing.y !== 0) {
+                ctx.fillRect(bx + ((bw / 2) | 0) - 1, facing.y < 0 ? player.y - 1 : player.y + player.h - 1, 2, 2)
             }
         }
 
@@ -826,6 +928,25 @@ const AdventureGame = () => {
 
             // Player
             drawPlayer()
+            // #9527 — the rise rite's juice: a gold ring swelling from the
+            // avatar and fading over RISE_GLOW_TICKS (tick-driven, so replays
+            // and screenshots stay stable). The death flash's pacing stays as
+            // documented — this is the other half of the rite, not a
+            // re-litigation of it.
+            if (sim.riseAt != null) {
+                const phase = (sim.tick - sim.riseAt) / RISE_GLOW_TICKS
+                if (phase >= 0 && phase < 1) {
+                    const rad = 4 + phase * 26
+                    ctx.globalAlpha = 0.55 * (1 - phase)
+                    ctx.strokeStyle = COLORS.gold
+                    ctx.lineWidth = 2
+                    ctx.strokeRect(
+                        (sim.player.x + sim.player.w / 2 - rad) | 0,
+                        (sim.player.y + sim.player.h / 2 - rad) | 0,
+                        (rad * 2) | 0, (rad * 2) | 0)
+                    ctx.globalAlpha = 1
+                }
+            }
 
             // The creator's room — "Created by Warren Robinett", the text
             // changing color continuously, per the original easter egg
@@ -892,16 +1013,37 @@ const AdventureGame = () => {
 
             // Room name HUD
             if (!isAttractMode && !sim.won) {
+                const hudRoom = ROOMS[sim.room]
                 ctx.fillStyle = 'rgba(0,0,0,0.6)'
                 ctx.fillRect(0, 0, GW, 10)
                 ctx.fillStyle = COLORS.white
                 ctx.font = '6px monospace'
                 ctx.textAlign = 'left'
-                ctx.fillText(ROOMS[sim.room].name, 4, 7)
+                ctx.fillText(hudRoom.name, 4, 7)
+                // #9527 — gate-state glyph: a 6x6 mini portcullis in the
+                // strip (the cart's portcullis read, phone-legible): bars
+                // down in the gate colour while closed, lifted stub bars in
+                // white once the rite opens it.
+                if (hudRoom.gate) {
+                    const open = !!sim.gateOpen[hudRoom.gateKey]
+                    const gx = (GW / 2 - 3) | 0
+                    ctx.fillStyle = open ? COLORS.white : hudRoom.gateColor
+                    ctx.fillRect(gx, 2, 6, 1)
+                    for (let i = 0; i < 3; i++) ctx.fillRect(gx + 1 + i * 2, 3, 1, open ? 2 : 5)
+                }
                 if (sim.carrying) {
                     ctx.textAlign = 'right'
                     const item = sim.items.find((i) => i.id === sim.carrying)
-                    ctx.fillText(item ? item.name : '', GW - 4, 7)
+                    const label = item ? item.name : ''
+                    ctx.fillText(label, GW - 4, 7)
+                    // #9527 — the hand readout carries the item's own colour
+                    // as a 4x4 badge with a 1px seat seam: what is in hand
+                    // reads at phone size without parsing the name.
+                    const wpx = ctx.measureText(label).width
+                    ctx.fillStyle = item ? item.color : COLORS.white
+                    ctx.fillRect((GW - 8 - wpx) | 0, 3, 4, 4)
+                    ctx.fillStyle = '#101010'
+                    ctx.fillRect((GW - 8 - wpx) | 0, 6, 4, 1)
                 }
             }
 

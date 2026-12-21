@@ -1146,6 +1146,9 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
         sim.player.x = 80
         sim.player.y = 150
         sim.carrying = null
+        // #9527 — the rise ring's start tick (the shell draws the juice);
+        // presentation-only, never folded into the world hash.
+        sim.riseAt = sim.tick
         sim.events.push('rise')
         return true
     }
