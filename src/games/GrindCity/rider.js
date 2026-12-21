@@ -322,7 +322,28 @@ function sampleClip(clip, time) {
 
 // Pure target composition — grindcheck drives it with a fake sampler, so the
 // pose grammar itself is provable in Node without the GLB or real THREE clips.
-export function composeHeroTargets(base, C, twist, reach, lead, t, sq = 0, push = 0) {
+// #9474 — THE ROLL BREATHES: the pack's skate clip is a welded stance (two
+// sessions' screenshots, seconds apart, read the SAME wide-armed frame — and
+// skate and skate-stand read alike), so a cruise frame is the same frame
+// forever while the air/grind/manual/stall/tumble poses all move. This is the
+// stride cycle the roll was missing: a phase clock (the world clock, quickened
+// by speed) drives opposing arm pitch on the balance arms, a torso bob and
+// knee flex on the stride, the root riding half of the bob, and a roll of the
+// weight into the carve that already leans the torso. `stride` is the AMPLITUDE
+// SCALE the caller gates on grounded + speed (dead at rest, fuller at line
+// speed); 0 — every old caller, every pinned law, every stand/air/grind pose —
+// writes nothing and the pose stays byte-exact pre-9474.
+export const ROLL_CYCLE = {
+    cad: 3.4,                  // rad/s at stride 0; quickens with stride
+    quicken: 0.9,              // extra rad/s at stride 1 — the stride runs faster
+    arm: 0.16,                 // rad of opposing arm pitch at stride 1
+    torso: 0.075,              // rad of torso pitch bob at stride 1
+    leg: 0.10,                 // rad of knee flex per leg at stride 1
+    rootY: 0.014,              // m of root rise on the bob at stride 1
+    sway: 0.12,                // rad of torso roll into the carve at stride 1
+}
+
+export function composeHeroTargets(base, C, twist, reach, lead, t, sq = 0, push = 0, stride = 0) {
     const [crouch, lean] = [C[2], C[3]]
     const O = OFFS
     const rec = recBeat(sq)   // #8812 — the landing's recovery beat, dead on a clean land
@@ -381,6 +402,35 @@ export function composeHeroTargets(base, C, twist, reach, lead, t, sq = 0, push 
         const holding = reach & (i === lead ? 1 : 2)
         if (holding) spread = Math.max(spread, O.reachOut)
         qb(names[i], pitch, 0, sgns[i] * spread)
+    }
+    // #9474 — the stride cycle rides ON TOP of the composed stance: a second
+    // multiply onto whatever qb/pb already wrote (qb/pb compose onto the clip
+    // base, so calling them again would replace, not add). stride 0 skips the
+    // whole block — every stand/air/grind pose and every old caller stays
+    // byte-exact.
+    if (stride > 0 && t !== undefined) {
+        const R = ROLL_CYCLE
+        const ph = t * (R.cad + R.quicken * stride)
+        const sw = Math.sin(ph)        // arm swing: lead and trail opposed
+        const bob = Math.sin(ph * 2)   // two rises per stride — the deck's beat
+        const dq = (name, x, y, z) => {
+            const b = out[name] && out[name].q
+            if (!b) return
+            tmpE.set(x * FACE, y, z * FACE)
+            tmpQ.setFromEuler(tmpE)
+            const q = new THREE.Quaternion(b[0], b[1], b[2], b[3]).multiply(tmpQ)
+            out[name].q = [q.x, q.y, q.z, q.w]
+        }
+        dq(names[0], sw * stride * R.arm, 0, 0)
+        dq(names[1], -sw * stride * R.arm, 0, 0)
+        // the torso bobs on the stride and rolls its weight into the carve —
+        // the carve already pitches it (lean above); this is the roll axis it
+        // never wrote, so a hard carve leans AND loads the turn
+        dq('torso', bob * stride * R.torso, 0, C[3] * stride * R.sway)
+        dq('leg-left', bob * stride * R.leg, 0, 0)
+        dq('leg-right', -bob * stride * R.leg, 0, 0)
+        const rp = out.root && out.root.p
+        if (rp) out.root.p = [rp[0], rp[1] + bob * stride * R.rootY, rp[2]]
     }
     return out
 }
@@ -1007,7 +1057,13 @@ export function attachRider(rig, { ghost = false } = {}) {
             const base = clip ? sampleClip(clip, dur ? t % dur : 0) : {}
             const lead = s.sw ? 1 : 0
             const reach = (D[6] > 1.5 ? 1 : 0) | (D[7] > 1.5 ? 2 : 0)   // poseSkater's hands bitmask, re-read from the wind-blended rz spread
-            const targets = composeHeroTargets(base, D, twist, reach, lead, t, sq, push)
+            // #9474 — the stride cycle is the grounded cruise's only motion:
+            // gated on the ground (the air/grind/manual/stall poses own their
+            // states), dead at rest (the stand clip owns that), fuller the
+            // faster the roll runs.
+            const rolling = !s.air && !s.grind && !s.manual && !s.stall && s.phase !== 'tumble'
+            const stride = rolling ? Math.min(1, Math.max(0, ((s.speed || 0) - 1.2) / 5)) : 0
+            const targets = composeHeroTargets(base, D, twist, reach, lead, t, sq, push, stride)
             // #4359 (item 2): while a grab is held, the reach arms aim at the
             // deck's edge and ride it through flips — the flip arrives raw
             // (deck.rotation.y's formula, same as poseSkater's).
@@ -1019,7 +1075,7 @@ export function attachRider(rig, { ghost = false } = {}) {
             if (grab && reach) grabArmTargets(targets, D, reach, lead, flipRad, grab, gripT, railSide)
             // #4643 — facing diagnostics for grindriderface: which grammar side
             // this stance rides (lead arm index + the trail leg the push kicks).
-            hero.diag = { clip: clipName, lead, reach, kick: lead === 0 ? 'leg-right' : 'leg-left', push, rail: railSide }
+            hero.diag = { clip: clipName, lead, reach, kick: lead === 0 ? 'leg-right' : 'leg-left', push, rail: railSide, stride }   // #9474 — the stride the cycle rides, observable by any harness leg
             const a = ghost ? 0.36 : 0.34
             for (const name of Object.keys(targets)) {
                 const b = bones[name]

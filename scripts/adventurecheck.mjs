@@ -1558,6 +1558,41 @@ console.log('#3482 the Blue Castle and the duplicate chalice (either cup wins)')
     ok(dg.room === R.BLUE_CASTLE, 'the hunter follows through the new door (seam law rides every exit)', `dragon=${dg.room}`)
 }
 
+// ------------------------------------------------ #9409 — the rise rite -----
+console.log('\n#9409 scout round: death offers rise-in-same-world or a new world')
+{
+    const sim = createSim(seedRng(77))
+    sim.gateOpen.goldKey = true
+    const key = sim.items.find((i) => i.id === 'goldKey')
+    key.x = 40; key.y = 30
+    sim.carrying = 'bridge'
+    const bridge = sim.items.find((i) => i.id === 'bridge')
+    sim.dead = true
+    sim.deathTimer = 120
+    const refused = sim.rise()
+    ok(refused === false, 'rise is refused while the death flash still runs', `rise=${refused}`)
+    sim.deathTimer = 0
+    const loot = (s) => s.items.filter((i) => i.id !== 'bridge').map((i) => `${i.id}:${i.room},${i.x},${i.y},${i.carried}`).join('|')
+    const before = loot(sim)
+    ok(sim.rise() === true, 'rise revives the avatar once the card is up')
+    ok(sim.dead === false && sim.deathTimer === 0, 'the avatar is alive again', `dead=${sim.dead}`)
+    ok(sim.room === R.GOLD_CASTLE && sim.player.x === 80 && sim.player.y === 150, 'rise lands at the start post', `room=${sim.room}`)
+    ok(loot(sim) === before, 'the world keeps every other item exactly where it lay')
+    ok(sim.gateOpen.goldKey === true, 'an opened gate stays opened through the rite')
+    ok(bridge.carried === false && bridge.room === R.GOLD_CASTLE && bridge.x === 80 && bridge.y === 150, 'the bite drops the hand on the floor where the player fell', `bridge=${bridge.room},${bridge.x},${bridge.y},carried=${bridge.carried}`)
+    step(sim, {})
+    ok(sim.carrying === 'bridge', 'the dropped bridge is pickable again (no stranded carried flag)', `carrying=${sim.carrying}`)
+}
+{
+    const idx = readFileSync(IDX.pathname, 'utf8')
+    ok(idx.includes("e.code === 'KeyR' && sim.dead && sim.deathTimer <= 0"), 'the shell routes R to the rite on the death card')
+    ok(idx.includes('R — RISE IN THIS WORLD') && idx.includes('ANY OTHER KEY — A NEW WORLD'), 'the death card states both verbs')
+    ok(idx.includes("secondAction={{ label: 'RISE', code: 'KeyR' }}"), 'the phone pad carries the RISE verb')
+    ok(idx.includes("ev === 'rise'"), 'the rite sounds')
+    const cfg = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    ok(cfg.includes('R rises you in the SAME world'), 'the guide tab teaches the rite')
+}
+
 // --------------------------------------------------------------- mutants -----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('\nmutants (each MUST turn the suite red)')
@@ -1687,8 +1722,12 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#1572: the variant never reaches the sim (SELECT GAME is a lie)', I,
             'sim = createSim(seedRng(seed), variant)',
             'sim = createSim(seedRng(seed))'],
+        // re-pinned by the #9409 scout round: the readout moved from index.jsx's
+        // 0.82/28 frame into attract.js (0.54/24) when the attract art was
+        // extracted — the anchor tracked the old bytes, so the mutant never
+        // planted and the suite cried anchor-missing instead of dying.
         ['#1572: the attract hides the variant (no dot-matrix readout)', AF,
-            "{ text: String(variant), x: w / 2, y: h * 0.82, size: 28, col: '#ffff00', glow: 0 },",
+            "{ text: String(variant), x: w / 2, y: h * 0.54, size: 24, col: '#ffff00', glow: 0 },",
             ''],
         ['#1591: state().hash drops the digest (the nightly false softlock returns)', I,
             'hash: stateHash(sim),',
@@ -1773,6 +1812,9 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#3564: the renderer ignores the breathe (the dot pulses in code, not on screen)', I,
             'const frame = sim.breathe',
             'const frame = false'],
+        ['#9409: rise strands the carried item (the drop flag never resets)', SM,
+            'if (item) { item.carried = false; item.room = sim.room; item.x = sim.player.x; item.y = sim.player.y }',
+            'if (item) { item.room = sim.room }'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

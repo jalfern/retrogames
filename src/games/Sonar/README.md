@@ -14,8 +14,14 @@ position is literally unreachable from the draw path).
   perceptual curve, never a linear one.
 - **Palette and light:** abyss black `#020509` ground; one cyan family
   (150,225,255) carries terrain, wavefronts and the diver's own-light pool;
-  one warm yellow (`#ffdd55`) — the forehead lamp, the only warm light in the
-  game. Night with a reason: the dark IS the fog of war, heard not seen.
+  one warm yellow (`#ffdd55`) — the forehead lamp, the only warm *light* the
+  game emits. One warm *object* hue: the pearl rose family — the bead's
+  white→rose→shadow core (#7373) and the hollow `rgba(255,190,225)` ghost
+  ring that survives the fade — reserved for the objective and its memory,
+  the marks still lit on the fade frame most of play lives in. Threat marks
+  are the only heat scale (cold violet-blue → burn red by proximity, #2365);
+  the vent's teal swirl (`rgba(90,240,200)`, #2367) is the only green.
+  Night with a reason: the dark IS the fog of war, heard not seen.
 - **The one thing that gets real care:** the diver — two-phase fin kick,
   rim-light, lamp cone, and the bubble wake that keeps rising, wobbling and
   settling after the last stroke ends (ART.md Rule 2's trailing element).

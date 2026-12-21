@@ -170,7 +170,10 @@ const KaratekaGame = () => {
                 flash--
             }
             if (screenRef.current === 'play' && s.phase === 'banner') {
-                text5(ctx, 'THE COLLAPSING BRIDGE', W / 2 - textWidth('THE COLLAPSING BRIDGE', 3) / 2, 76, '#f8d800', 3)
+                // Two centered lines at scale 3: 22 chars on one line advance
+                // 393px on a 320px canvas, so the card read clipped (#9365).
+                text5(ctx, 'THE COLLAPSING', W / 2 - textWidth('THE COLLAPSING', 3) / 2, 62, '#f8d800', 3)
+                text5(ctx, 'BRIDGE', W / 2 - textWidth('BRIDGE', 3) / 2, 81, '#f8d800', 3)
             }
             ctx.restore()
         }

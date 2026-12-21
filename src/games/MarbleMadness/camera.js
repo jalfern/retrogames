@@ -54,3 +54,30 @@ export function narrowness(heights, grid, r, c) {
 export function targetZoom(heights, grid, r, c) {
     return ZOOM_BASE * (1 + PUSH_GAIN * narrowness(heights, grid, r, c))
 }
+
+// #9437 scout round 1 — the goal compass. The cabinet's overview showed the
+// whole course at once; the push-in camera loses the goal ring off-screen at
+// race start and in every narrow section, so the player steered by feel (the
+// scout's top gap). When the ring is off-canvas this says where an edge
+// chevron should sit and which way it points; null while the ring is visible.
+// Pure geometry: a ray from the marble's screen px toward the goal's screen
+// px, first hit on the viewport's inset rect, backed off a few px so the
+// chevron never clips an edge. No rng, no Date, no DOM — audited like the rest.
+export function goalCompass(gx, gy, mx, my, view) {
+    const { w, h, top, margin, slack } = view
+    // ring visible? its centre inside the canvas (slack covers the ring's bob
+    // and its on-screen radius) — then the world already points the way.
+    if (gx >= -slack && gx <= w + slack && gy >= -slack && gy <= h + slack) return null
+    const dx = gx - mx, dy = gy - my
+    if (!(dx || dy)) return null
+    const x0 = margin, y0 = top + margin, x1 = w - margin, y1 = h - margin
+    // the marble is anchored mid-frame, so at least one exit is finite; clamp
+    // anyway so a weird caller can never emit an off-canvas point.
+    const tx = dx > 0 ? (x1 - mx) / dx : dx < 0 ? (x0 - mx) / dx : Infinity
+    const ty = dy > 0 ? (y1 - my) / dy : dy < 0 ? (y0 - my) / dy : Infinity
+    const t = Math.min(tx, ty)
+    const len = Math.hypot(dx, dy) || 1
+    const px = Math.min(x1, Math.max(x0, mx + dx * t - (dx / len) * 9))
+    const py = Math.min(y1, Math.max(y0, my + dy * t - (dy / len) * 9))
+    return { x: px, y: py, angle: Math.atan2(dy, dx) }
+}

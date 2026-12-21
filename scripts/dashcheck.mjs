@@ -34,7 +34,7 @@ const MUT = args.includes('--mutate')
 const mapArg = args.includes('--map') ? +args[args.indexOf('--map') + 1] : null
 const MUT_NAME = process.env.DASH_MUT || null
 
-const { W, H, EMPTY, DIRT, BOULDER, DIAMOND, STEEL, FIRE, AMO_HEAD, AMO_BODY, PUSHWALL, CFG } = sim
+const { W, H, EMPTY, DIRT, BOULDER, DIAMOND, STEEL, FIRE, AMO_HEAD, AMO_BODY, PUSHWALL, BOULDERMAN, CFG } = sim
 
 const TOKEN = {
     dig: 'dig', fell: 'fell', roll: 'roll', convert: 'gemlost', fly: 'ignite', burn: 'spread',
@@ -74,6 +74,7 @@ const MUTANTS = {
     push: 'push walls stop sliding — SLIME VAULT stays bolted shut',
     pushCrush: 'walls stop crushing rocks — the boulder chokes the choke corridor forever',
     wallMomentum: 'walls forget their shove — SLIDERS LEDGE parks the bolt in its own landing shaft and seals the corridor',
+    bm: 'the hunting boulder never wakes — THE CHUTE stops hunting and the man laws go quiet',
 }
 
 if (MUT_NAME) {
@@ -126,6 +127,9 @@ function runPlanner(levelIdx) {
 // from the spawn? Gems are enterable doors; boulder/fire/steel are walls.
 function digReachable(meta, grid) {
     const seen = new Uint8Array(W * H)
+    // #9433: the man's cell is not diggable — walking into it is death, so the
+    // audit counts it as a wall (the seeding lives in makeGame, not the grid).
+    const manAt = new Set((meta.boulderman || []).map(([x, y]) => y * W + x))
     const q = [meta.spawn.y * W + meta.spawn.x]
     seen[q[0]] = 1
     for (let h = 0; h < q.length; h++) {
@@ -134,7 +138,7 @@ function digReachable(meta, grid) {
             const nx = x + dx, ny = y + dy
             if (nx < 1 || nx >= W - 1 || ny < 1 || ny >= H - 1) continue
             const j = ny * W + nx, t = grid[j]
-            if (t === STEEL || t === BOULDER) continue
+            if (t === STEEL || t === BOULDER || manAt.has(j)) continue
             if (!seen[j]) { seen[j] = 1; q.push(j) }
         }
     }
@@ -512,7 +516,10 @@ for (let i = 0; i < LEVELS.length; i++) {
     // THE FROZEN FLOOR: the five pre-#2428 caves replay to their recorded
     // hashes — the variant state never perturbs a classic wave, byte for byte.
     {
-        const recorded = { 0: 'e2536bb0', 1: 'afc3579', 2: 'fb495932', 3: '580a2db5', 4: 'fd18f2fb' }
+        // (#9433: THE CHUTE's recorded hash moved on purpose — the hunting
+        // boulder moved in; its replay determinism is pinned again in the
+        // BOULDER MAN section, and the new value below is that pinned digest.)
+        const recorded = { 0: 'e2536bb0', 1: '4d309fcc', 2: 'fb495932', 3: '580a2db5', 4: 'fd18f2fb' }
         for (let i = 0; i <= 4; i++) {
             const { meta, grid } = buildLevel(i)
             const g = sim.makeGame(meta, grid)
@@ -1078,6 +1085,76 @@ for (let i = 0; i < LEVELS.length; i++) {
             'the SLIDERS LEDGE bolt mark drifted — the arrow would promise a shove that cannot happen')
         ok(grid[12 * W + 23] === DIRT && grid[12 * W + 24] === EMPTY,
             'the corridor mouth law drifted — a parked bolt must seal the only road (that is what makes momentum load-bearing)')
+    }
+}
+
+// -------------------------------------------------- BOULDER MAN (#9433) ----
+{
+    section('BOULDER MAN (#9433) — the hunting boulder: wake, chase, contact, gravity, the sealed lair')
+    const mkB = (bm, ops = [], player = [5, 10]) => {
+        const g = new Uint8Array(W * H).fill(DIRT)
+        for (let x = 0; x < W; x++) { g[x] = STEEL; g[(H - 1) * W + x] = STEEL }
+        for (let y = 0; y < H; y++) { g[y * W] = STEEL; g[y * W + W - 1] = STEEL }
+        for (let x = 1; x < W - 1; x++) g[10 * W + x] = EMPTY   // one open corridor
+        for (const [x, y, t] of ops) g[y * W + x] = t
+        return sim.makeGame({ spawn: { x: player[0], y: player[1] }, exit: { x: player[0], y: player[1] }, need: 1, timeTicks: 600, flies: [], boulderman: bm }, g)
+    }
+    const manAt = (g) => { for (let i = 0; i < g.grid.length; i++) if (g.grid[i] === BOULDERMAN) return [i % W, (i - (i % W)) / W]; return null }
+    // the seed: the man IS a cell, asleep, out of wake range
+    {
+        const g = mkB([[12, 10]])
+        ok(g.grid[10 * W + 12] === BOULDERMAN && g.bmExt === true, 'the man did not seed — the cave has no hunter to hunt')
+        for (let t = 0; t < 8; t++) sim.step(g)
+        ok(g.bmAwoke.size === 0 && g.grid[10 * W + 12] === BOULDERMAN, 'a man woke from across the cave — the wake law has no range')
+    }
+    // wake on proximity, the chase lane closes, contact is death
+    {
+        const g = mkB([[12, 10]])
+        sim.playerMove(g, 'ArrowRight')            // (6,10): Manhattan 6 == CFG.bmWake
+        let woke = false, nearest = 12
+        for (let t = 0; t < 60 && g.player.alive; t++) {
+            sim.step(g)
+            for (const e of g.events) if (e.type === 'bmWake') woke = true
+            const m = manAt(g); if (m) nearest = Math.min(nearest, m[0])
+        }
+        ok(woke, 'the man never woke as the digger closed — proximity is not enough')
+        ok(nearest === 6, `the man did not walk its chase lane into the digger (nearest x ${nearest}) — one cell per pass, closing`)
+        ok(!g.player.alive && g.deathCause === 'boulderman', `the man did not kill on contact (cause ${g.deathCause}) — HUNTED must be real`)
+    }
+    // never digs: sealed behind dirt the man wakes but stays put — the honest
+    // simplification the README names, pinned so it can never quietly become a digger
+    {
+        const g = mkB([[12, 10]], [[8, 10, DIRT], [9, 10, DIRT], [10, 10, DIRT], [11, 10, DIRT]])
+        for (let k = 0; k < 3; k++) sim.playerMove(g, 'ArrowRight')   // dig to (8,10), distance 4
+        for (let t = 0; t < 12; t++) sim.step(g)
+        ok(g.bmAwoke.size === 1, 'the man did not wake through the dirt wall — wake is Manhattan distance, not line of sight')
+        ok(g.grid[10 * W + 12] === BOULDERMAN, 'the man dug through dirt — it walks open ground only')
+    }
+    // gravity: open the floor under an awake man and it falls like any rock
+    {
+        const g = mkB([[12, 10]])
+        for (let k = 0; k < 3; k++) sim.playerMove(g, 'ArrowRight')   // (8,10), distance 4
+        for (let t = 0; t < 4; t++) sim.step(g)
+        ok(g.bmAwoke.size === 1, 'the adjacent man did not wake — the wake range drifted')
+        g.grid[11 * W + 12] = EMPTY
+        for (let t = 0; t < 3; t++) sim.step(g)
+        ok(g.grid[11 * W + 12] === BOULDERMAN && g.grid[10 * W + 12] === EMPTY,
+            'the man did not fall when the floor gave — gravity must own him like every other rock')
+    }
+    // the opt-in is exclusive and the hunt is a pure function: only THE CHUTE
+    // folds man state, and its replay reproduces the wake-for-wake digest.
+    {
+        for (let i = 0; i < LEVELS.length; i++) {
+            const m = buildLevel(i)
+            ok(sim.makeGame(m.meta, m.grid).bmExt === (i === 1),
+                `LEVEL ${i} folds man state it does not own — the #9433 opt-in must stay exclusive to THE CHUTE`)
+        }
+        const { meta, grid } = buildLevel(1)
+        const cmds = runPlanner(1).cmds
+        const ra = sim.replay(meta, grid, cmds)
+        const rb = sim.replay(meta, grid, cmds)
+        ok(sim.stateHash(ra) === sim.stateHash(rb), 'THE CHUTE replays differ with the man aboard — the hunt is not a pure function')
+        ok(ra.win === true && ra.player.alive, 'the man broke the chute run — the sealed lair must never touch the planned route')
     }
 }
 

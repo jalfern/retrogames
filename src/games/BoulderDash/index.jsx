@@ -21,7 +21,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { LEVELS, buildLevel } from './levels.js'
-import { makeGame, planRun, planStep, step, playerMove, stateHash, CFG, W, H, EMPTY, DIRT, BOULDER, DIAMOND, STEEL, FIRE, AMO_HEAD, AMO_BODY, PUSHWALL } from './sim.js'
+import { makeGame, planRun, planStep, step, playerMove, stateHash, CFG, W, H, EMPTY, DIRT, BOULDER, DIAMOND, STEEL, FIRE, AMO_HEAD, AMO_BODY, PUSHWALL, BOULDERMAN } from './sim.js'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
@@ -110,6 +110,7 @@ const DashGame = () => {
         let lastTurnSfx = -99, lastDropSfx = -99, lastForkSfx = -99, lastFlapSfx = -99, lastDroneSfx = -99
         let turnSeen = 0, forkSeen = 0, dropHeard = 0, flapHeard = 0, dronesHeard = 0, ferrySeen = 0, doneSeen = 0
         let slideSeen = 0   // #2468 receipts: the rumbled ticks of a wall walking its lane
+        let bmHeard = 0     // #9433 receipts: the rumbles of waking Boulder Men
         // #3599 art pass (renderer only — sim untouched): the digger gets era
         // motion. Legs pedal ONLY while actually moving (they used to cycle on
         // raw tick, pedalling on air while standing still), the body faces the
@@ -161,6 +162,11 @@ const DashGame = () => {
                 // away down the corridor they cannot yet see.
                 else if (e.type === 'slide') { slideSeen++; audioController.playTone(41, 0.06, 'sawtooth', 0.035); audioController.playNoise(0.05, 0.025) }
                 else if (e.type === 'crush') { audioController.playNoise(0.1, 0.08); audioController.playTone(46, 0.12, 'triangle', 0.07); audioController.playTone(980, 0.09, 'square', 0.022) }
+                // #9433: the man tells you he is alive before he reaches you —
+                // a low wake rumble through the rock, then a soft step on each
+                // approach. Both quiet; the cave already owns the loud noises.
+                else if (e.type === 'bmWake') { bmHeard++; audioController.playSweep(110, 42, 0.3, 'sawtooth', 0.055); audioController.playNoise(0.16, 0.045) }
+                else if (e.type === 'bmStep') { audioController.playTone(64, 0.045, 'triangle', 0.028); audioController.playNoise(0.03, 0.016) }
                 else if (e.type === 'amoeba') {
                     audioController.playTone(170 + ((e.x * 7 + e.y * 13) % 60), 0.03, 'sine', 0.022)
                     amoBorn.set(e.y * W + e.x, gs.tick)   // painter: flash fresh heads (#2417)
@@ -238,7 +244,7 @@ const DashGame = () => {
             // #2438: a flutter-named cause for the no-ignite critter — 'COOKED'
             // belongs to the firefly; the butterfly EATES you, it does not burn.
             const allFlutter = gs.flies.length > 0 && gs.flies.every((f) => f.ignites === 0)
-            const causeNames = { boulder: 'BURIED', pushwall: 'FLATTENED', amoeba: 'ENGULFED', fire: 'INCINERATED', fly: allFlutter ? 'EATEN' : 'COOKED' }
+            const causeNames = { boulder: 'BURIED', pushwall: 'FLATTENED', amoeba: 'ENGULFED', fire: 'INCINERATED', boulderman: 'HUNTED', fly: allFlutter ? 'EATEN' : 'COOKED' }
             const cause = won ? (levelIdx >= LEVELS.length - 1 ? 'EVERY CAVE CRACKED' : 'CAVE CLEARED') : gs.end === 'time' ? 'THE CLOCK RAN OUT' : (causeNames[gs.deathCause] || 'BURIED')
             setEnd({ score: gs.score, gems: gs.have, need: meta.need, won, cause, last: won && levelIdx >= LEVELS.length - 1 })
             overAtRef.current = performance.now()
@@ -569,7 +575,7 @@ const DashGame = () => {
                             ctx.fillStyle = 'rgba(255,255,255,0.35)'
                             ctx.fillRect(px + 4, py + 6 + ((speck(x + 7, y + 3) * (TS - 11)) | 0), TS - 8, 1)
                         }
-                    } else if (t === BOULDER) {
+                    } else if (t === BOULDER || t === BOULDERMAN) {
                         // #5631 art pass: a boulder is mass, not a sticker — a
                         // shaded sphere (light from the upper-left), a
                         // deterministic crack per cell, and a contact shadow
@@ -579,6 +585,11 @@ const DashGame = () => {
                         // rock — grey rim, near-white body, white specular,
                         // near-black crack. The old blue-grey read as slate;
                         // the Spectrum/C64 boulder is a white stone.
+                        // #9433: the Boulder Man shares this sphere ASLEEP —
+                        // indistinguishable from a boulder, the original's
+                        // trick. AWAKE he opens two dark eyes with a lit glint
+                        // and leans a pixel on the CA's own cadence: same rock
+                        // family, now unmistakably alive.
                         const cx = px + 8, cy = py + 8
                         const below = y + 1 < H ? gs.grid[(y + 1) * W + x] : STEEL
                         if (below !== EMPTY && below !== FIRE) {
@@ -594,6 +605,19 @@ const DashGame = () => {
                         if (cv === 0) { ctx.fillRect(cx + 1, cy, 4, 1); ctx.fillRect(cx + 4, cy + 1, 1, 3) }
                         else if (cv === 1) { ctx.fillRect(cx - 5, cy + 2, 3, 1); ctx.fillRect(cx - 3, cy + 1, 1, 2); ctx.fillRect(cx + 1, cy + 4, 3, 1) }
                         else { ctx.fillRect(cx - 1, cy + 1, 1, 4); ctx.fillRect(cx, cy + 4, 3, 1) }
+                        // #9433: the wake tell — asleep he is a boulder; awake,
+                        // two dark sockets with a white glint, leaning a pixel
+                        // on the man's own 4-tick cadence so he breathes instead
+                        // of blinking. One warm-dark pair, no new hue.
+                        if (t === BOULDERMAN && gs.bmAwoke.has(y * W + x)) {
+                            const lean = (gs.tick >> 2) % 2 ? 1 : 0
+                            ctx.fillStyle = '#1c1208'
+                            ctx.fillRect(cx - 4 + lean, cy - 3, 3, 3)
+                            ctx.fillRect(cx + 1 + lean, cy - 3, 3, 3)
+                            ctx.fillStyle = '#ffffff'
+                            ctx.fillRect(cx - 3 + lean, cy - 2, 1, 1)
+                            ctx.fillRect(cx + 2 + lean, cy - 2, 1, 1)
+                        }
                     } else if (t === DIAMOND) {
                         // #5159 art pass: a gem sits EMBEDDED in the earth like
                         // the original — the same soil fill + dither as a dirt
@@ -952,12 +976,13 @@ const DashGame = () => {
         if (import.meta.env.DEV) {
             window.__dashTest = {
                 probe: () => {
-                    let boulders = 0, gems = 0, fires = 0, slime = 0, bolts = 0, heads = 0
+                    let boulders = 0, gems = 0, fires = 0, slime = 0, bolts = 0, heads = 0, men = 0
                     const headDirs = new Set()
                     const kinds = [0, 0, 0, 0]
                     const boltAt = []
                     for (let i = 0; i < gs.grid.length; i++) {
                         if (gs.grid[i] === BOULDER) boulders++
+                        else if (gs.grid[i] === BOULDERMAN) men++
                         else if (gs.grid[i] === DIAMOND) gems++
                         else if (gs.grid[i] === FIRE) fires++
                         else if (gs.grid[i] === AMO_HEAD || gs.grid[i] === AMO_BODY) slime++
@@ -994,6 +1019,12 @@ const DashGame = () => {
                         // still carry momentum ([x, y, dir, live]).
                         slides: slideSeen,
                         mom: [...gs.wallMom.entries()].map(([i, m]) => [i % W, (i - (i % W)) / W, m.dir, m.live ? 1 : 0]),
+                        // #9433 the hunting boulder, live: how many rocks wear
+                        // the man's cell, which of them are awake and where,
+                        // and the rumble receipts.
+                        men, menAwake: [...gs.bmAwoke].map((i) => [i % W, (i - (i % W)) / W]),
+                        menAt: (() => { for (let i = 0; i < gs.grid.length; i++) if (gs.grid[i] === BOULDERMAN) return [i % W, (i - (i % W)) / W]; return null })(),
+                        bmExt: gs.bmExt, bmRumbles: bmHeard,
                     }
                 },
                 // the next arrow the PROVEN planner would press from here — the

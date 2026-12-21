@@ -45,7 +45,7 @@ const COVERAGE = {
     ramp: (s) => s.slope > 0 && s.airTicks > 0,
     line: (s) => s.maxSpeed >= 9 && s.dist > 100,   // #9258 re-ground: the re-cut line measures maxSpeed 9.65 / dist 137.4 (the >= 10 floor predates the #8520 fold — the #8694 freeze already measured 9.81 on the shipped sim, under it); the win line's speed and distance stand
     ladder: (s) => s.deepManual >= 1080 && s.manualTicks > 0,   // #8097: THE PIVOT's climb — the chip really showed MANUAL 1080 while the steer was held
-    bar: (s) => s.grind > 0,   // #8096: the bar detour — the mark window seats ON the steel (1531 is the latch tick — the sheet shows the ride); the run's grind counter is the proof the steel was ridden (the tour's later rails add to it — the detour is the seated feature, not the only one)
+    bar: (s) => s.grind > 0,   // #8096: the bar detour — the mark window seats ON the steel (1179 is the latch tick — the sheet shows the ride); the run's grind counter is the proof the steel was ridden (the tour's later rails add to it — the detour is the seated feature, not the only one)
     roster: (s) => s.manualTicks > 0 && s.deepManual >= 720 && s.grind === 0,   // #8220: THE LINKER carries the manual — the hold really ran (manualTicks: the held steer's own counter) and the chip really showed the Linker's ceiling MANUAL 720; no steel (the run shows the verb, not the spot line the dead railWindow sig rode)
 }
 

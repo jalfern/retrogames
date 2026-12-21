@@ -254,6 +254,38 @@ slide resumes only on ground.
   a dead end where it spent itself against a decoy gem.
 
 ## Honest gaps
+- **SHIPPED (#9449): the cave never hunts you — the original's Boulder Man was
+  absent (top gap, built this session).** Boulder Dash's signature active
+  threat is a boulder that comes alive and walks the tunnels toward Rockford;
+  every hazard here was environmental (gravity, fire, slime, walls). BUILT:
+  the man wakes when the digger comes within its wake, steps toward the player
+  through open cells on the CA's own cadence, falls and crushes like any rock,
+  and kills on contact (HUNTED). THE CHUTE carries one, sealed in an EMPTY
+  lair whose only door is dirt: asleep he is drawn as an ordinary boulder (the
+  original's trick), awake he opens two eyes and leans on the CA's cadence;
+  breach the door and he walks at you. Browser-verified end to end: sleep →
+  wake rumble → chase contained by the dirt door → breach → HUNTED, zero
+  pageerrors. Honest simplifications, same boundary as the amoeba gap below:
+  fixed wake radius (Manhattan 6) and cadence (one cell per 4 ticks), and it
+  never digs. BLOCKED sub-laws, all needing an original-source read in-repo
+  (no guessing, amoeba precedent): can a push wall crush him? does fire consume
+  him? does slime dissolve him? can a falling boulder kill him? Today he is
+  immune to all four — the wall stops, the fire passes, the slime ignores, the
+  rock is blocked by him.
+- **Volman and Milo — the originals' bounce-killers — are absent.** The bouncing
+  balls that ricochet off steel and kill on contact never appear in any cave;
+  next scout round's top candidate.
+- **FIRST CUT is dormant — the opening cave carries no boulder at all.** The
+  construction rule that isolates demo hazards (and keeps the harvest out of the
+  dodge lottery) means the game's signature falling rock only arrives at cave 2;
+  a player holding the original feels the opening cave as empty.
+- **Phone portrait: the HUD row collides at 390 px.** The score digits run under
+  the PAUSE chip and the mute glyph — #2875's insets clear desktop aspects, not
+  390 px width. Readability.
+- **Phone portrait: the stage is a letterboxed band with ~300 px of dead black
+  above and below it.** Playfield cells land at ~10 px and taps outside the band
+  do nothing — the floating stick is the only full-screen control. Feel/readability
+  on the commonest grip.
 - **BLOCKED** (original-read: the corner-priority and player-reactive wave laws
   are exactly what BD II source or long play footage would settle; neither is
   in the repo and FORGE.md's network boundary forbids guessing — slot-a lane

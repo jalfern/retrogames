@@ -261,8 +261,19 @@ const MissileBattleGame = () => {
             // held, the higher ledger does (the arcade's separate score columns)
             const winner = gs.twoP ? (gs.out[0] ? 2 : gs.out[1] ? 1 : (gs.pscore[0] >= gs.pscore[1] ? 1 : 2)) : 0
             setEnd({ win, score: sc, twoP: gs.twoP, pscore: gs.pscore.slice(), winner })
-            if (win) localStorage.setItem('missilebattle.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+            // #9467 scout: the arcade entered EVERY game's score — a dark map
+            // is its normal ending, and a table that only remembers completed
+            // defenses stays empty on the runs a new player actually has.
+            localStorage.setItem('missilebattle.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
+            // #9494: the end card lands on the same frame as the last CITY
+            // LOST toast. The toast's 500 ms fade would ghost it through the
+            // card's translucent scrim, over the headline (ART.md Rule 6's
+            // family: text over text). Kill it on the spot — no fade — and
+            // let startPlay hand the fade back to the next run.
+            toast = 0
+            const tEl = hudRef.current.toast
+            if (tEl) { tEl.style.transition = 'none'; tEl.style.opacity = '0' }
             setMode('over')
         }
 
@@ -835,6 +846,8 @@ const MissileBattleGame = () => {
             keys.l = keys.r = keys.u = keys.d = keys.f = keys.fTap = false
             tap.on = false
             watchingRef.current = false; setWatching(false); watchHeldRef.current = new Map() // #1637 a new run starts with the keys in your hand
+            const tEl = hudRef.current.toast // #9494: finish() froze the toast mid-kill; unfreeze its fade
+            if (tEl) tEl.style.transition = ''
             setMode('play')
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }

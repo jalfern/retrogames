@@ -157,6 +157,14 @@ const AdventureGame = () => {
                 startRun()
             }
             if (terminal()) {
+                // #9409 — the manual's post-death rite: R rises the avatar in
+                // the SAME world; every other key is the last resort, a new one.
+                if (e.code === 'KeyR' && sim.dead && sim.deathTimer <= 0 && !sim.won) {
+                    sim.rise()
+                    playEvents()
+                    e.preventDefault()
+                    return
+                }
                 startRun()
                 return
             }
@@ -198,6 +206,7 @@ const AdventureGame = () => {
                 else if (ev === 'bridge') audioController.playNoise(0.1, 0.25)
                 else if (ev === 'secret') { audioController.playSweep(300, 900, 0.5, 'triangle'); audioController.playTone(1200, 0.1, 'square') }
                 else if (ev === 'win') audioController.playSweep(400, 1200, 1.0, 'square')
+                else if (ev === 'rise') audioController.playSweep(400, 1000, 0.5, 'triangle')
             }
             sim.events.length = 0
         }
@@ -854,10 +863,11 @@ const AdventureGame = () => {
                 ctx.fillStyle = COLORS.red
                 ctx.font = '10px monospace'
                 ctx.textAlign = 'center'
-                ctx.fillText('SLAIN BY DRAGON', GW / 2, GH / 2 - 6)
+                ctx.fillText('SLAIN BY DRAGON', GW / 2, GH / 2 - 12)
                 ctx.fillStyle = COLORS.white
                 ctx.font = '7px monospace'
-                ctx.fillText('PRESS ANY KEY', GW / 2, GH / 2 + 10)
+                ctx.fillText('R — RISE IN THIS WORLD', GW / 2, GH / 2 + 2)
+                ctx.fillText('ANY OTHER KEY — A NEW WORLD', GW / 2, GH / 2 + 14)
             }
 
             // Room name HUD
@@ -1036,7 +1046,7 @@ const AdventureGame = () => {
                     </div>}
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'ADVENTURE')} onResume={handleResume} />}
             </div>
-            <VirtualControls />
+            <VirtualControls secondAction={{ label: 'RISE', code: 'KeyR' }} />
         </div>
     )
 }

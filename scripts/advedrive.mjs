@@ -113,8 +113,14 @@ await holdTo('ArrowDown', async () => (await probe()).y > 170, 'east corridor do
 await holdTo('ArrowLeft', async () => { const q = await probe(); return q.x < 82 && q.x > 62 }, 'west along the floor')
 await holdTo('ArrowDown', async () => (await probe()).room === 8, 'south gap into Blue Lab 2')
 // Blue Lab 2: east over the pillar head (y≈8), down the east column past the
-// pocket, right through the keep door.
-await holdTo('ArrowRight', async () => (await probe()).x > 138, 'east over the pillar')
+// pocket, right through the keep door. The pocket wall {90,60,50,4} ends at
+// x=140 and the east wall takes over at x=156 — the slot x 140..156 is the
+// only lane down to the door band (y 70..120), so the east hold must land the
+// box left edge clear of 140. The old x>138 fired at 138.4-139.6 depending on
+// poll phase — a per-run coin flip between clear and wedged-on-the-wall-end
+// (#9409 verify, 2026-12-20: advedrive stalled at 8:139,49 while lane d's run
+// lucked past). Aim at the slot's middle so every landing clears.
+await holdTo('ArrowRight', async () => (await probe()).x > 144, 'east over the pillar, clear of the pocket wall end')
 await holdTo('ArrowDown', async () => (await probe()).y > 78, 'east column down to the gap lane')
 await holdTo('ArrowRight', async () => (await probe()).room === 18, 'through the keep door', 20000)
 p = await probe()

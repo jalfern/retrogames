@@ -10,7 +10,8 @@ import { spawnSync } from 'node:child_process'
 import { attractFrame, INFO_MSGS, HOLD, PRESS, FOOTER, DIM, HUD, estWidth } from '../src/games/Frogger/attract.js'
 import { makeLane, DIVE_CYCLE, deathStyle, bankEdgeX, SPLAT_BANK_PAD, makeRun, tickFrogger, watchStep,
     ROW_FREEZE, timeBonus, TIME_LIMIT, START_ROW, ROAD_BOT, CELL, W,
-    addScore, die, ONE_UP_AT, LADY_BONUS, RIVER_CFG, RIVER_TOP, HOUSE_COLS, spansOf, speedMult } from '../src/games/Frogger/sim.js'
+    addScore, die, ONE_UP_AT, LADY_BONUS, RIVER_CFG, RIVER_TOP, HOUSE_COLS, spansOf, speedMult,
+    hop as simHop, jawOpen, gatorMouthAt, GATOR_CYCLE, GATOR_OPEN, GATOR_MOUTH } from '../src/games/Frogger/sim.js'
 import { OPENING_VERSE, ONE_UP_STING, GAME_OVER_STING, freqOf } from '../src/games/Frogger/tunes.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -132,6 +133,98 @@ console.log('off-board death is distinct from a water splash')
     const src = readFileSync('src/games/Frogger/index.jsx', 'utf8')
     ok(/deathStyle\(\s*frog\.cause\s*\)/.test(src), 'the death animation consults deathStyle(cause)')
     ok(!/cause === 'time' \? '#ffe14d' : 'rgba\(160,210,255/.test(src), 'no hard-coded blue ring for every death')
+}
+
+// ---------------- the alligator row (#9402 scout, Wikipedia §Gameplay) -------
+// "The upper half consists of a river with logs, alligators, and turtles… By
+// jumping on swiftly moving logs and the backs of alligators and turtles, the
+// player can guide the frog to safety. The player must avoid snakes, otters,
+// and the open mouths of alligators." The backs ride like logs; the mouth at
+// the head end kills while the jaws are open. Every law below is the shipped
+// rule, pinned so it cannot rot into a decorative gator.
+console.log('the alligator row (#9402)')
+{
+    // §Gameplay: the river carries alligators — row 3 of four river lanes.
+    ok(RIVER_CFG.length === 4, 'the river keeps four lanes', `${RIVER_CFG.length}`)
+    ok(RIVER_CFG[2].kind === 'gator', 'the gator lane sits in the river (row 3)', RIVER_CFG[2].kind)
+    ok(RIVER_CFG.filter(l => l.kind === 'gator').length === 1, 'exactly one gator lane')
+
+    // The jaw cycle: open for the LAST GATOR_OPEN ticks of every GATOR_CYCLE,
+    // on the lane's own phase — the dt projection matches the lane.t state.
+    const gl = makeLane({ ...RIVER_CFG[2], phase: 0 }, seedRng(7))
+    let openTicks = 0
+    for (let t = 0; t < GATOR_CYCLE; t++) if (jawOpen({ ...gl, t })) openTicks++
+    ok(openTicks === GATOR_OPEN, 'the jaws are open exactly GATOR_OPEN ticks per cycle',
+        `${openTicks}/${GATOR_CYCLE}`)
+    ok(!jawOpen({ ...gl, t: 0 }) && jawOpen({ ...gl, t: GATOR_CYCLE - 1 }),
+        'the cycle opens at its end and shuts at its start')
+    // The dt projection sees the opening one tick ahead.
+    ok(jawOpen({ ...gl, t: GATOR_CYCLE - GATOR_OPEN - 1 }, 1) && !jawOpen({ ...gl, t: GATOR_CYCLE - GATOR_OPEN - 1 }, 0),
+        'the dt projection sees the opening one tick ahead')
+    ok(!jawOpen({ kind: 'log', t: GATOR_CYCLE - 1 }), 'a log lane never opens jaws')
+
+    // A world with a known gator geometry: first fully-on-board span, jaws set.
+    const GATOR_IDX = RIVER_CFG.findIndex(l => l.kind === 'gator')
+    const gatorWorld = (open) => {
+        const gs = makeRun(31)
+        const lane = gs.riverLanes[GATOR_IDX]
+        lane.t = open ? GATOR_CYCLE - 10 : 100 // open: mod 230 ≥ 192 · closed: 100 < 192
+        const s = spansOf(lane).find(sp => sp.x >= 0 && sp.x + sp.w <= W)
+        const m0 = lane.dir > 0 ? s.x + s.w - GATOR_MOUTH : s.x
+        return { gs, lane, s, zoneX: m0 + GATOR_MOUTH / 2 }
+    }
+
+    // Landing in the OPEN mouth is the jaws' death — not a splash, not a squash.
+    {
+        const { gs, zoneX } = gatorWorld(true)
+        gs.frog.row = RIVER_TOP + GATOR_IDX + 1 // the lane beneath the gators
+        gs.frog.x = zoneX
+        const r = simHop(gs, 0, -1)
+        ok(r && r.kind === 'died' && r.cause === 'gator', 'landing in an open mouth is a gator death',
+            r ? `${r.kind}/${r.cause}` : 'null')
+        ok(gs.frog.state === 'dying' && gs.frog.cause === 'gator', 'the frog dies on the tick')
+    }
+    // The CLOSED mouth rides like the rest of the back (§Gameplay: "the backs
+    // of alligators" carry the frog).
+    {
+        const { gs, zoneX } = gatorWorld(false)
+        gs.frog.row = RIVER_TOP + GATOR_IDX + 1
+        gs.frog.x = zoneX
+        const r = simHop(gs, 0, -1)
+        ok(r && r.kind === 'hopped' && gs.frog.state === 'alive' && gs.frog.riding === GATOR_IDX,
+            'a closed mouth carries the frog (it rides)', r ? r.kind : 'null')
+    }
+    // The rider the jaws catch: standing IN the zone when the cycle opens kills
+    // exactly like landing in it — on the shipped tick, with the lane marching.
+    {
+        const { gs, lane, zoneX } = gatorWorld(false)
+        lane.t = GATOR_CYCLE - GATOR_OPEN - 2 // two ticks from opening
+        gs.frog.row = RIVER_TOP + GATOR_IDX
+        gs.frog.x = zoneX
+        gs.frog.riding = GATOR_IDX
+        gs.frog.state = 'alive'
+        let died = null
+        for (let t = 0; t < 4 && !died; t++) died = tickFrogger(gs).died
+        ok(died === 'gator', 'the jaws catch a rider the moment they open', `${died}`)
+    }
+    // gatorMouthAt is jaw-gated: the same px is water-safe with the jaws shut.
+    {
+        const { gs, zoneX } = gatorWorld(true)
+        ok(gatorMouthAt(gs, RIVER_TOP + GATOR_IDX, zoneX), 'the open mouth covers its zone')
+        gs.riverLanes[GATOR_IDX].t = 100
+        ok(!gatorMouthAt(gs, RIVER_TOP + GATOR_IDX, zoneX), 'the closed mouth is not the mouth')
+        ok(!gatorMouthAt(gs, RIVER_TOP + GATOR_IDX + 2, zoneX), 'the mouth check is row-scoped')
+    }
+
+    // #1508's distinct-death law: the jaws' snap is its own mark and sound.
+    const snap = deathStyle('gator')
+    ok(snap.kind === 'snap', 'the gator death is a snap', snap.kind)
+    ok(['squash', 'ripple', 'splat'].every(k => k !== snap.kind),
+        'the snap reuses no other death mark')
+    const src = readFileSync('src/games/Frogger/index.jsx', 'utf8')
+    ok(/st\.kind === 'snap'/.test(src), 'the shell draws the snap')
+    ok(/cause === 'gator'/.test(src), 'the shell sounds the gator death')
+    ok(/jawOpen/.test(src), 'the shell draws the jaws open/closed from jawOpen')
 }
 
 // ---------------- difficulty eases after level 5 (#3854, Wikipedia §Gameplay) ----

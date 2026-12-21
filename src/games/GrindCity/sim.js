@@ -189,7 +189,7 @@ const GRIND_DY = 0.52         // latch vertical tolerance
 // (or dropping onto it) drop the trucks onto the lip and ride it.
 const LIP_DOWN = 0.30         // m of extra downward latch reach for lip rails
 const CHAIN_BANK_T = 0.6      // s of clean riding that commits a combo
-const MANUAL_GRACE = 0.22     // s after landing a manual press still counts
+const MANUAL_GRACE = 0.34     // s after landing a manual press still counts (#9490: the ~20-frame THPS1 buffer — 0.34 measures 20 frames at a 6.7 ms boundary margin; 1/3 sat ON the boundary)
 const RUN_TIME = 120
 const FREE_TIME = 300
 export const SCORE_GOAL = 1200
@@ -2547,6 +2547,15 @@ export function stateOf(s) {
         // additive like airSpin — hashState hashes the raw sim, so RUN_V,
         // pins and the replay wire stay frozen.
         airPlant: s.air && s.airTrick ? s.airTrick.plant === true : false,
+        // #9419 (squad slice — the line trace): does the air carry a priced
+        // trick element (grab/spin/flip/plant — the very elements land() and
+        // latch pay)? NOT merely the slot: every ollie opens an airTrick, so
+        // the gate reads the elements themselves — a plain ollie draws no
+        // trace, because it is not a trick and pays nothing. The cabinet's
+        // rotation arc rides this gate. Presentation-channel additive like
+        // airPlant above — hashState hashes the raw sim, so RUN_V, pins and
+        // the replay wire stay frozen.
+        airTrickOn: !!(s.air && s.airTrick && (s.airTrick.grab || s.airTrick.flip || s.airTrick.plant || s.airTrick.spin !== 0)),
         // #3941 slice 38: the manual's live committed target (mirror of airSpin)
         manualTarget: s.manual ? (s.manual.target || 0) : 0,
         // #3941 slice 39: the two windows the teach chip names the ask by,

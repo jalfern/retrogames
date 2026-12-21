@@ -197,3 +197,22 @@ FIELD) — the honest decline is wired for every other key.
   scatter hash and the existing fire law (douse rings, spread, burnout)
   owns the aftermath — the manual's "control the scattered fires", with
   no second mechanic bolted on.
+- ~~The attract screen named no map and locked the pointer to scenario 0:
+  the cycle said pick-a-map in spirit over a city that never said WHICH
+  city, and a mouse or a thumb — every phone player — could only ever get
+  RIVERBEND. SMOKESTACK and EMBERFALL (the tornado map) were keyboard-only,
+  unreachable on touch.~~
+  #9472: shipped — the attract carries the map door: three chips named from
+  SCEN (name + the blurb the run-start toast already uses, so the copy
+  cannot drift), each chip firing the same Digit keydown the keyboard fires,
+  pointer and keyboard riding one path. A tap on empty space still starts
+  the default map; the rule-6 census (one cycling message, one raw paragraph)
+  is untouched — the chips are controls, not copy. `cityplay` pins all three
+  chips on mouse AND on a thumb tap.
+- Tool costs are invisible: the legend strip under the canvas names the nine
+  tools but never prices them (`TOOLTIPS` in the shell is dead code), so a
+  $160 fire station reads as free until the ledger ticks. The 1989 palette
+  carried the price of every tool.
+- The win card never reads back `simcitymin.best`: the best year per map is
+  written to localStorage and never shown, so a returning player gets no
+  personal-best line on the CITY CHARTER card.

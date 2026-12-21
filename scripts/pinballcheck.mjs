@@ -278,7 +278,7 @@ if (MUT) {
     console.log(`[mutant] ${a.note} — check must go red`)
 }
 
-const { makeGame, stepGame, stateOf, stateHash, resetBall, TABLE, W, H, BALL_R, mulberry32, demoPad, demoOver, compileTable, sanitizeDef, SMITH_REFS, SMITH_LIMITS, bumperZoneOk, zoneGuidePath, tiltImpulse, TILT_NUDGE, soloBed, SOLO_FLOOR, SOLO_BASE, SOLO_CAP, SOLO_HEAT_AT } = await import('../src/games/Pinball/sim.js')
+const { makeGame, stepGame, stateOf, stateHash, resetBall, TABLE, TABLE_TWO, W, H, BALL_R, mulberry32, demoPad, demoOver, compileTable, sanitizeDef, SMITH_REFS, SMITH_LIMITS, bumperZoneOk, zoneGuidePath, tiltImpulse, TILT_NUDGE, soloBed, SOLO_FLOOR, SOLO_BASE, SOLO_CAP, SOLO_HEAT_AT } = await import('../src/games/Pinball/sim.js')
 const { PAL_NOIR, PAL_GLACIER, PAL_INFERNO, LAMP_UNLIT, LAMP_SINGLE, LAMP_SET, LAMP_JACKPOT, jackpotNow, lampClass, lampLook, lampFill } = await import('../src/games/Pinball/art.js')
 const { SKINS, skinsFor, skinAt, parseStyle, styleIndex, PAL, PAL_EMBER, PAL_TIDE, PAL_TOXIC, kitIndex, styleWarn, KIT_STORE, ATTRACT_DMD, FONT, textFit, marqueeFit } = await import('../src/games/Pinball/art.js')
 
@@ -573,6 +573,47 @@ const setBall = (gs, x, y, vx, vy) => { gs.bx = x; gs.by = y; gs.vx = vx; gs.vy 
     drive(gsd, {}, 70)                              // ~1.1 s later
     drive(gsd, { b: true }, 3); clear(gsd)
     r.check('nudges spaced over the decay window do NOT accumulate into a tilt', !gsd.tilt && gsd.nudgeMeter === 1)
+}
+
+// #9442 scout: TILT forfeits the ladder — the real cabinet pays nothing on a
+// tilted drain; the flippers-dying penalty was already here, the forfeit is
+// the other half of the rule.
+{
+    const gs = makeGame(73); gs.launched = true
+    gs.bankHits = 3; gs.mult = 2                       // a ladder worth 3 x 50 x 2 = 300
+    gs.tilt = true                                     // the machine is tilted
+    const before = gs.score
+    gs.by = 999; clear(gs); drive(gs, {}, 4)           // the tilted ball drains
+    r.check('TILT forfeits the ladder — a tilted drain pays zero', gs.score === before, `+${gs.score - before}`)
+    r.check('the dead ladder is zeroed (lastBonus 0, bankHits 0)', gs.lastBonus === 0 && gs.bankHits === 0)
+    const lost = clear(gs).filter((e) => e.type === 'bonuslost')
+    r.check('the forfeit is announced once, carrying the dead ladder value',
+        lost.length === 1 && lost[0].value === 300, `lost=${lost.length}`)
+    r.check('the forfeit rides the event bus — the strip moves on to the next ball',
+        stateOf(gs).dmd.text === 'BALL 2', stateOf(gs).dmd.text)
+    r.check('the tilted drain still costs the ball and the next ball is live', gs.balls === 2 && !gs.tilt)
+}
+{
+    // an empty ladder on tilt: nothing to forfeit, nothing said — the call is
+    // for a real loss, not a ritual.
+    const gs = makeGame(74); gs.launched = true; gs.tilt = true
+    const before = gs.score
+    gs.by = 999; clear(gs); drive(gs, {}, 4)
+    r.check('a tilted drain with an empty ladder pays nothing and says nothing',
+        gs.score === before && clear(gs).filter((e) => e.type === 'bonuslost').length === 0)
+}
+{
+    // the last ball: the forfeit is the strip's last word — the sim keeps it
+    // through the over phase; the shell parks the glass over it (#9442 item 2).
+    const gs = makeGame(75); gs.launched = true
+    gs.bankHits = 2; gs.mult = 3; gs.tilt = true      // 2 x 50 x 3 = 300
+    gs.balls = 1
+    const before = gs.score
+    gs.by = 999; clear(gs); drive(gs, {}, 4)
+    r.check('the last tilted ball forfeits and the game ends',
+        gs.done && gs.phase === 'over' && gs.score === before, `+${gs.score - before}`)
+    r.check('BONUS LOST is the last word on the strip at game over (sim truth — the shell parks the glass over it)',
+        stateOf(gs).dmd.text === 'BONUS LOST', stateOf(gs).dmd.text)
 }
 
 // --------------------------------------------- tilt-to-nudge (#3237) ----
@@ -2199,6 +2240,19 @@ const wrap = (gs) => {
         sh2.includes('textFit(mt, CARD_W - 10') && sh2.includes('mf.size'))
 }
 
+// #9442 scout: the results card reserves the strip — at game over the DMD
+// glass rests (no announce, no crawl) so the backglass card's lines never
+// paint over live strip text. The park is a pure draw-time law over gs.phase.
+{
+    const sh = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src/games/Pinball/index.jsx'), 'utf8')
+    r.check('#9442 the strip parks at game over — the card owns the glass',
+        /const stripOver = gs\.phase === 'over';/.test(sh) &&
+        /text: !stripOver && gs\.msg\.t > 0 \? gs\.msg\.text : ''/.test(sh) &&
+        /idle: stripOver \? '' : dmdIdle\(/.test(sh))
+    r.check('#9442 the bonuslost call rides the shell sound map (falling, opposite the chime)',
+        sh.includes("case 'bonuslost':") && /playSweep\(392, 98, 0\.28/.test(sh))
+}
+
 // --- 8c. the save chase (#3766, #3446 item 2 completed) ----------------------
 // #3250 shipped the rescue; #3468 gave the LEFT save a lamp-chase and a
 // grapple voice — but the right save still flashed in silence-equivalent, the
@@ -2576,6 +2630,35 @@ const wrap = (gs) => {
         /ctx\.strokeStyle = 'rgba\(0,0,0,0\.28\)'; ctx\.lineWidth = 7\.5/.test(idxSrc) &&
         /ctx\.strokeStyle = 'rgba\(0,0,0,0\.18\)'; ctx\.lineWidth = 2/.test(idxSrc) &&
         /ctx\.lineWidth = 1\.6/.test(idxSrc))
+}
+
+// ---------------------------------------- #9442 the backglass & the REPLAY ----
+// The scout round (#9442) found the score evaporating at game over: no high
+// score, no score-milestone free play. The award is a TABLE RULE (falsy = no
+// replay, so a future table can opt out); the backglass is shell truth.
+{
+    const cross = (tb, at) => { const gs = makeGame(7, tb); gs.score = at; stepGame(gs, {}); return gs }
+    r.check('#9442 the REPLAY is a table rule — cabinet-one asks 12000, ember asks 15000',
+        TABLE.rules.replayScore === 12000 && TABLE_TWO.rules.replayScore === 15000)
+    const below = cross(TABLE, TABLE.rules.replayScore - 1)
+    r.check('#9442 one tick below the threshold pays nothing', below.replay === false && below.balls === 3)
+    const g2 = cross(TABLE, TABLE.rules.replayScore)
+    const hBefore = stateHash(cross(TABLE, TABLE.rules.replayScore - 1))
+    r.check('#9442 crossing the threshold pays one free ball and calls it on the DMD',
+        g2.replay === true && g2.balls === 4 && stateOf(g2).dmd.text === 'REPLAY!' && g2.events.some((e) => e.type === 'replay'))
+    stepGame(g2, {})
+    r.check('#9442 the REPLAY is once per run — a second tick never re-pays', g2.balls === 4 && g2.replay === true)
+    r.check('#9442 the hash covers the award (a replayed run replays differently)', stateHash(g2) !== hBefore)
+    const g3 = cross(TABLE_TWO, TABLE_TWO.rules.replayScore)
+    r.check('#9442 ember mirrors the law at its hotter ask', g3.replay === true && g3.balls === 4)
+    r.check('#9442 smith layouts ride the house rules by reference — the replay is the chassis\'s, never a new one',
+        compileTable(SMITH_REFS.nova).tb.rules === TABLE.rules)
+    const idxSrc = readFileSync(new URL('../src/games/Pinball/index.jsx', import.meta.url), 'utf8')
+    r.check('#9442 the backglass is shell truth — the store key, the once-per-run commit and the results line all exist',
+        /retrogames\.pinball\.hiscores/.test(idxSrc) && /NEW HIGH SCORE!/.test(idxSrc) && /hiRef\.current\.committed/.test(idxSrc) && /HIGH \$\{String\(hiRef\.current\.prev\)/.test(idxSrc))
+    const artSrc = readFileSync(new URL('../src/games/Pinball/art.js', import.meta.url), 'utf8')
+    r.check('#9442 the REPLAY shout reads hot on the strip (the free-play call is a milestone, not a crawl)',
+        /JET LANE\|SAVE\|REPLAY/.test(artSrc))
 }
 
 restoreAll()

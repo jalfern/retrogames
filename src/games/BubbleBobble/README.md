@@ -158,7 +158,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (135 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (140 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -620,6 +620,20 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
     merged with gamepad slot 2), and `__game.reset(seed, 2)` +
     `__game.step([p1, p2])` fill it with a driven model; every source arrives
     as THE one pad and `padToBob` folds it for the sim.
+3. **The lightning payoff lands silent — CLOSED (#9456, scout 2026-12-20,
+   lane e):** a
+   chain-9 pop drops LIGHTNING and `zap()` kills every free enemy at once —
+   the sim pushes a `zapKill` per kill (plus a `score` event each), but
+   `index.jsx` handles neither: the roster simply ceases to exist behind the
+   one LIGHTNING! toast and the shake — no per-kill burst, no zap sound at
+   the enemy, no score readout. The original pairs its screen-wide flash with
+   visible per-enemy feedback; here the biggest reward in the game reads as
+   enemies teleporting. Shipped in #9456: per-kill pop burst + impact ring
+   (rings capped so a full-roster volley stays readable), one aggregate zap
+   sweep under the loop, the volley total riding the `LIGHTNING! ZAP +N`
+   toast, and a bobcheck coverage check that every event type the sim emits
+   is handled in the UI or declared internal-only — proved red on `zapKill`
+   before the handler, green with it.
 
 ## Verify
 

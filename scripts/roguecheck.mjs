@@ -14,6 +14,8 @@ import {
   isThrowable, shootRay, watchStep, advanceMonsters, MONSTER_DEFS, MONSTER_ENERGY, qaSeatLevel,
   getItemName, shackles, trapWeights, xpNeeded, checkLevel, handleQuaff,
   POTION_TYPES,
+  // #9414 — rings
+  RING_TYPES, RING_STONES, buildRingStoneMap, pickRingType, playerAC, ringEat,
 } from '../src/games/Rogue/sim.js'
 
 let pass = 0, fail = 0
@@ -1297,6 +1299,211 @@ console.log('trap personality (#3588): fx stamps, grudge pitch, HUD shackles, so
 // ── #3592 §amulet — the Amulet of Yendor (Rogue, 1980): dlvl 20 goal object
 // and the you-win terminal. Spawn law, BFS reachability, byte-honest shallow
 // replay, and the win driven through the REAL reducer.
+console.log('\nrings (#9414)')
+{
+    // The roster: init.c's r_magic table verbatim — 13 types, weights sum to
+    // 100, the cart's mi_name spellings ("dexterity" for ADDHIT, "increase
+    // damage", "aggravate monster", "slow digestion") and the "saphire"
+    // typo in the stone list, both preserved.
+    ok('RING_TYPES is the 13-entry r_magic roster with verbatim mi_names',
+        RING_TYPES.length === 13
+        && RING_TYPES.reduce((a, r) => a + r.weight, 0) === 100
+        && RING_TYPES[7].name === 'dexterity'
+        && RING_TYPES[8].name === 'increase damage'
+        && RING_TYPES[6].name === 'aggravate monster'
+        && RING_TYPES[10].name === 'slow digestion',
+        JSON.stringify(RING_TYPES.map(r => r.name)))
+    ok('RING_STONES is the 20-stone list, "saphire" typo verbatim',
+        RING_STONES.length === 20 && RING_STONES.includes('saphire') && RING_STONES.includes('lapus lazuli'))
+
+    // The weight walk reaches every type: each cumulative boundary rolls
+    // that type (pick_one's law), and the extremes land on first/last.
+    {
+        let acc = 0, reach = true
+        for (let i = 0; i < RING_TYPES.length; i++) {
+            if (pickRingType(acc) !== i) reach = false
+            acc += RING_TYPES[i].weight
+        }
+        ok('the weight walk reaches every ring type (pick_one law)', reach && pickRingType(0) === 0 && pickRingType(99) === 12)
+    }
+
+    // buildRingStoneMap: private stream — ZERO draws from the main rng (the
+    // dungeon stays byte-identical), 13 distinct stones spliced without
+    // replacement (init_stones law), deterministic per seed.
+    {
+        // Stream-does-not-advance law: seed → draw → build → draw must equal
+        // seed → draw → draw (the build slipped in without consuming a step).
+        setSeed(42)
+        const a1 = rng(0, 999999)
+        const m1 = buildRingStoneMap(42)
+        const a2 = rng(0, 999999)
+        setSeed(42)
+        const b1 = rng(0, 999999)
+        const b2 = rng(0, 999999)
+        const keys = Object.keys(m1)
+        const vals = keys.map(k => m1[k])
+        ok('buildRingStoneMap draws nothing from the main rng stream',
+            a1 === b1 && a2 === b2,
+            `${a1}/${a2} vs ${b1}/${b2}`)
+        ok('buildRingStoneMap splices 13 distinct stones (init_stones law)',
+            keys.length === 13 && new Set(vals).size === 13 && vals.every(v => v >= 0 && v < 20))
+        ok('buildRingStoneMap is deterministic per seed',
+            JSON.stringify(buildRingStoneMap(7)) === JSON.stringify(buildRingStoneMap(7)))
+    }
+
+    // Curse law, things.c `when 5` verbatim, scanned over real generated
+    // dungeons: stat rings (0,1,7,8) roll o_ac rnd(3) — 0 → -1 AND cursed,
+    // 1 → +1, 2 → +2 never cursed; AGGR(6)/TELEPORT(11) always cursed, o_ac
+    // 0; every other ring o_ac 0, never cursed.
+    {
+        let law = true, sawRing = 0
+        for (const s of [1, 2, 3, 7, 42, 123, 90210, 3579]) {
+            for (let lv = 1; lv <= 6; lv++) {
+                const st = qaSeatLevel(createInitialState(s), lv)
+                for (const it of st.items) {
+                    if (it.type !== '=') continue
+                    sawRing++
+                    const t = it.subtype
+                    if (t === 0 || t === 1 || t === 7 || t === 8) {
+                        if (![-1, 1, 2].includes(it.o_ac)) law = false
+                        if (it.o_ac === -1 && !it.cursed) law = false
+                        if (it.o_ac > 0 && it.cursed) law = false
+                    } else if (t === 6 || t === 11) {
+                        if (!it.cursed || it.o_ac !== 0) law = false
+                    } else {
+                        if (it.cursed || it.o_ac !== 0) law = false
+                    }
+                    if (t < 0 || t > 12) law = false
+                }
+            }
+        }
+        ok('every generated ring obeys the curse law (things.c when 5)', law && sawRing > 0, `saw ${sawRing} rings`)
+    }
+
+    // The naming law, tr_name verbatim: known → "a<ring_num> ring of
+    // <mi_name>(<stone>)" with the ISKNOW-only stat ladder; unknown →
+    // "a(n) <stone> ring" on the vowelstr law; worn → the hand suffix.
+    {
+        const st = createInitialState(1)
+        const stone = RING_STONES[st.ringStoneMap[0]]
+        const prot = { type: '=', subtype: 0, o_ac: 2, cursed: false, x: st.player.x, y: st.player.y }
+        const cursed = { type: '=', subtype: 6, o_ac: 0, cursed: true, x: st.player.x, y: st.player.y }
+        const known = { ...st, identifiedRings: { 0: true } }
+        ok('a known stat ring names "a +2 ring of protection(<stone>)"',
+            getItemName(prot, known) === `a +2 ring of protection(${stone})`, getItemName(prot, known))
+        ok('an unknown ring names on the vowelstr law ("a/an <stone> ring")',
+            getItemName(prot, st) === `a${'aeiou'.includes(stone[0]) ? 'n' : ''} ${stone} ring`, getItemName(prot, st))
+        ok('a worn ring carries the hand suffix (reference identity)',
+            getItemName(prot, { ...known, player: { ...st.player, rings: { left: prot, right: null } } })
+                === `a +2 ring of protection(${stone}) (on left hand)`)
+        ok('AGGR/TELEPORT never carry a ring_num (only the four stat rings do)',
+            getItemName(cursed, { ...st, identifiedRings: { 6: true } }) === `a ring of aggravate monster(${RING_STONES[st.ringStoneMap[6]]})`,
+            getItemName(cursed, { ...st, identifiedRings: { 6: true } }))
+    }
+
+    // Wear flow through the reducer: SHOW_WEAR_RING → WEAR_RING → (both
+    // hands bare) wear_hand → WEAR_HAND. The ring LEAVES the pack; ADDSTR
+    // walks str up capped 18 with maxStr untouched; AGGR sets every monster
+    // chasing; the third ring is refused, verbatim.
+    {
+        const st = createInitialState(1)
+        const mk = (subtype, o_ac, cursed) => ({ type: '=', subtype, o_ac, cursed, x: st.player.x, y: st.player.y })
+        const str0 = st.player.str, maxStr0 = st.player.maxStr
+        let s = { ...st, player: { ...st.player, inventory: [mk(1, 2, false), mk(9, 0, false), mk(6, 0, true)] } }
+        s = stepGame(s, { type: 'SHOW_WEAR_RING' })
+        const menuOk = s.phase === 'wear_ring'
+        s = stepGame(s, { type: 'WEAR_RING', index: 0 })
+        const askOk = s.phase === 'wear_hand' && s.pendingRing === 0
+        s = stepGame(s, { type: 'WEAR_HAND', hand: 'left' })
+        const woreOk = s.player.rings.left?.subtype === 1 && s.player.inventory.length === 2
+        const strOk = s.player.str === Math.min(18, str0 + 2) && s.player.maxStr === maxStr0
+        s = stepGame(s, { type: 'WEAR_RING', index: 0 }) // regen now first in pack
+        const autoOk = s.player.rings.right?.subtype === 9 && s.phase === 'playing'
+        s = stepGame(s, { type: 'WEAR_RING', index: 0 }) // aggr — both hands full? no: pack has it, hands full → refuse
+        const capOk = s.messages[s.messages.length - 1] === 'You already have a ring on each hand' && s.player.inventory.length === 1
+        // aggr worn → aggravate: every monster chasing (misc.c:340-360)
+        const st2 = { ...st, player: { ...st.player, inventory: [mk(6, 0, true)] },
+            monsters: st.monsters.map(m => ({ ...m, chasing: false })) }
+        const s2 = stepGame(stepGame(stepGame(st2, { type: 'SHOW_WEAR_RING' }), { type: 'WEAR_RING', index: 0 }), { type: 'WEAR_HAND', hand: 'left' })
+        const aggrOk = s2.monsters.every(m => m.chasing) && s2.player.rings.left?.cursed === true
+        ok('P → ring menu → hand prompt → worn: ring leaves the pack', menuOk && askOk && woreOk)
+        ok('ADDSTR wear: sequential +1 capped 18, maxStr untouched (ring_on law)', strOk)
+        ok('one hand bare → auto-fill (LEFT preferred, then RIGHT)', autoOk)
+        ok('two hands worn → "You already have a ring on each hand", verbatim', capOk)
+        ok('AGGR wear aggravates every monster, cursed ring still wearable', aggrOk)
+    }
+
+    // Take-off law: curse blocks removal verbatim (two spaces); ADDSTR walks
+    // back down (floor 3, cap 18); the message is "Was wearing %s" with the
+    // hand cleared BEFORE naming (no suffix, no period).
+    {
+        const st = createInitialState(1)
+        const stone = RING_STONES[st.ringStoneMap[1]]
+        const good = { type: '=', subtype: 1, o_ac: 2, cursed: false, x: st.player.x, y: st.player.y }
+        const cursed = { type: '=', subtype: 0, o_ac: -1, cursed: true, x: st.player.x, y: st.player.y }
+        let s = { ...st, identifiedRings: { 1: true }, player: { ...st.player, rings: { left: good, right: cursed } } }
+        const str0 = st.player.str
+        s = stepGame(s, { type: 'SHOW_TAKE_OFF_RING' })
+        const menuOk = s.phase === 'takeoff_ring'
+        s = stepGame(s, { type: 'TAKE_OFF_RING', hand: 'right' })
+        const curseMsg = s.messages[s.messages.length - 1] === "You can't.  It appears to be cursed."
+        const curseHeld = s.player.rings.right?.subtype === 0
+        s = stepGame(s, { type: 'TAKE_OFF_RING', hand: 'left' })
+        const offMsg = s.messages[s.messages.length - 1] === `Was wearing a +2 ring of add strength(${stone})`
+        const offOk = s.player.rings.left === null && s.player.inventory.some(i => i === good)
+        const strBack = s.player.str === Math.max(3, str0 - 2)
+        const bare = stepGame({ ...st, player: { ...st.player } }, { type: 'SHOW_TAKE_OFF_RING' })
+        const bareMsg = bare.messages[bare.messages.length - 1] === "You aren't wearing any rings" && bare.phase === 'playing'
+        ok('R → take-off menu; cursed ring refuses, verbatim two spaces', menuOk && curseMsg && curseHeld)
+        ok('uncursed take-off: "Was wearing %s", hand cleared before naming, ring back in pack', offMsg && offOk)
+        ok('ADDSTR take-off walks str down (floor 3, maxStr untouched)', strBack)
+        ok('nothing worn → "You aren\'t wearing any rings", no menu', bareMsg)
+    }
+
+    // Combat + defense law: PROTECT adjusts playerAC (LEFT preferred, ONE
+    // ring — else-if); increase damage / dexterity ride playerAttack.
+    {
+        const st = createInitialState(1)
+        const base = playerAC(st.player)
+        const mk = (subtype, o_ac) => ({ type: '=', subtype, o_ac, cursed: false, x: st.player.x, y: st.player.y })
+        const left = playerAC({ ...st.player, rings: { left: mk(0, 2), right: mk(0, 1) } })
+        const right = playerAC({ ...st.player, rings: { left: null, right: mk(0, 1) } })
+        const cursed = playerAC({ ...st.player, rings: { left: mk(0, -1), right: null } })
+        ok('PROTECT: +o_ac to playerAC, LEFT preferred, ONE ring only',
+            left === base + 2 && right === base + 1 && cursed === base - 1)
+        // ringEat law: REGEN +2, SUSTSTR +1, SEARCH 33% → 1, DIGEST 50% → -1
+        setSeed(9)
+        const eatRegen = ringEat(mk(9, 0)) === 2
+        const eatSust = ringEat(mk(2, 0)) === 1
+        let sawSearch = false, sawDigest = false
+        for (let i = 0; i < 200; i++) {
+            if (ringEat(mk(3, 0)) === 1) sawSearch = true
+            if (ringEat(mk(10, 0)) === -1) sawDigest = true
+        }
+        ok('ringEat: REGEN +2, SUSTSTR +1, SEARCH/DIGEST roll their carts', eatRegen && eatSust && sawSearch && sawDigest)
+        // REGEN worn → +1 hp per move turn, capped at maxHp, silent
+        const hurt = { ...st, monsters: [], player: { ...st.player, hp: 1, rings: { left: mk(9, 0), right: null } } }
+        const after = stepGame(hurt, { type: 'MOVE', dx: 0, dy: 0 })
+        ok('REGEN daemon heals +1 per turn, capped at maxHp', after.player.hp === 2)
+    }
+
+    // Replay law: two interleaved runs wearing rings stay byte-identical —
+    // the ring rolls ride the main stream through the reducer only.
+    {
+        const seed = 3
+        const acts = [
+            { type: 'SHOW_WEAR_RING' }, { type: 'WEAR_RING', index: 0 }, { type: 'WEAR_HAND', hand: 'left' },
+            { type: 'MOVE', dx: 1, dy: 0 }, { type: 'MOVE', dx: 0, dy: 1 },
+            { type: 'SHOW_TAKE_OFF_RING' }, { type: 'TAKE_OFF_RING', hand: 'left' },
+        ]
+        // seat a ring in the pack first (deterministic, same for both runs)
+        const seat = (s) => ({ ...s, player: { ...s.player, inventory: [{ type: '=', subtype: 3, o_ac: 0, cursed: false, x: s.player.x, y: s.player.y }] } })
+        let A = seat(createInitialState(seed)), B = seat(createInitialState(seed)), junk = seat(createInitialState(seed))
+        for (const m of acts) { A = stepGame(A, m); junk = stepGame(junk, m); B = stepGame(B, m); junk = stepGame(junk, m) }
+        ok('ring actions replay byte-identical under interleaving', hash(A) === hash(B))
+    }
+}
+
 console.log('\namulet (#3592)')
 {
     const SEEDS = [1, 2, 3, 7, 42, 123, 90210, 3579]
@@ -1340,7 +1547,14 @@ console.log('\namulet (#3592)')
     // the map/monsters/rooms/doors bytes and the stream position must NOT
     // move, so STRUCT (captured from origin/main before #3709) is pinned
     // alongside, and it is what the re-capture is honest against.
-    const GOLDEN = [{"s":1,"d":2340384036,"rs":1872778111},{"s":2,"d":3926563746,"rs":-782446962},{"s":3,"d":2869179020,"rs":-1045788049},{"s":7,"d":1075585698,"rs":545165580},{"s":42,"d":1815430235,"rs":1368824876},{"s":123,"d":419023640,"rs":-1004575632},{"s":90210,"d":3116411587,"rs":-1982086897},{"s":3579,"d":1303989324,"rs":-1677620143}]
+    // #9414 re-captured the GOLDEN `d` values a third time: rings are item
+    // content (the ring pass pushes `=` entries onto the item list), so `d`
+    // legitimately moves on the seeds that spawn one. The honesty law is the
+    // same: STRUCT (map/monsters/rooms/doors) and `rs` (randState) did NOT
+    // move — the ring pass borrows the rng stream and rewinds it, and
+    // buildRingStoneMap draws on a private xorshift32 keyed off the seed.
+    // Verified rs-identical on all eight seeds before re-capture.
+    const GOLDEN = [{"s":1,"d":2117962873,"rs":1872778111},{"s":2,"d":2573027398,"rs":-782446962},{"s":3,"d":2869179020,"rs":-1045788049},{"s":7,"d":1075585698,"rs":545165580},{"s":42,"d":1815430235,"rs":1368824876},{"s":123,"d":1125238996,"rs":-1004575632},{"s":90210,"d":3116411587,"rs":-1982086897},{"s":3579,"d":1303989324,"rs":-1677620143}]
     const STRUCT = [{"s":1,"h":779035881},{"s":2,"h":3717885415},{"s":3,"h":399348114},{"s":7,"h":1246328651},{"s":42,"h":1245065075},{"s":123,"h":3083977333},{"s":90210,"h":449214001},{"s":3579,"h":3712766020}]
     const djb2 = (x) => { let h = 5381; for (let i = 0; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) >>> 0; return h }
     const shallow = GOLDEN.every((g) => {

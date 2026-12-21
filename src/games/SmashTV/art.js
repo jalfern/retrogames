@@ -362,31 +362,47 @@ export function buildFloor(roomIdx, seed, w = 256) {
         g.beginPath(); g.arc(cx, cy, 4 + rnd() * 7, a0, a0 + 0.5 + rnd() * 0.7); g.stroke()
     }
     // studio center logo: a cracked SMASH diamond — a soft floor decal under the
-    // action, not a hazard zone (the old 6px glow edge played right over the actors)
+    // action, not a hazard zone. Painted in the stroke language (#8577): flat
+    // fills and hard 1px pixel runs, no anti-aliased diagonals. The old
+    // lineWidth-4 stroke ring read as a translucent vector hologram over the
+    // concrete — smooth diagonals in a frame of pixel steps, and the loudest
+    // thing on the board despite the decal's value.
     const mx = Math.round(w / 2)
     const dTop = 86, dMid = 113, dBot = 144, dHalf = 28
-    g.fillStyle = 'rgba(255,93,93,0.11)'
-    g.strokeStyle = 'rgba(255,93,93,0.20)'
-    g.lineWidth = 4
-    g.beginPath(); g.moveTo(mx, dTop); g.lineTo(mx + dHalf, dMid); g.lineTo(mx, dBot); g.lineTo(mx - dHalf, dMid); g.closePath(); g.fill(); g.stroke()
-    g.strokeStyle = 'rgba(255,120,110,0.34)'
-    g.lineWidth = 1
-    g.beginPath(); g.moveTo(mx, dTop); g.lineTo(mx + dHalf, dMid); g.lineTo(mx, dBot); g.lineTo(mx - dHalf, dMid); g.closePath(); g.stroke()
-    // cracks: seeded hairlines crawling in from two vertices toward the heart
-    g.strokeStyle = 'rgba(255,150,140,0.32)'
+    const up = dMid - dTop, dn = dBot - dMid
+    const halfAt = (y) => (y < dMid
+        ? Math.round((dHalf * (y - dTop)) / up)
+        : Math.round((dHalf * (dBot - y)) / dn))
+    // worn paint field: flat low-alpha red laid row by row, edges never blurred
+    for (let y = dTop; y <= dBot; y++) {
+        const hw = halfAt(y)
+        if (hw > 0) px(g, mx - hw, y, hw * 2, 1, 'rgba(255,93,93,0.07)')
+    }
+    // 1px paint rim stepping the silhouette; the vertex rows hw=0 cap the points
+    for (let y = dTop; y <= dBot; y++) {
+        const hw = halfAt(y)
+        px(g, mx - hw, y, 1, 1, 'rgba(255,93,93,0.30)')
+        px(g, mx + hw, y, 1, 1, 'rgba(255,93,93,0.30)')
+    }
+    // cracks: seeded hairlines crawling in from two vertices toward the heart,
+    // stepped 1px runs so the break in the paint keeps the pixel language
     const crack = (x0, y0, x1, y1) => {
         let x = x0, y = y0
-        g.beginPath(); g.moveTo(x, y)
-        for (let i = 0; i < 4; i++) {
-            x += (x1 - x) / (5 - i) + (rnd() - 0.5) * 6
-            y += (y1 - y) / (5 - i) + (rnd() - 0.5) * 4
-            g.lineTo(Math.round(x) + 0.5, Math.round(y) + 0.5)
+        for (let i = 1; i <= 9; i++) {
+            const nx = x0 + Math.round(((x1 - x0) * i) / 9 + (rnd() - 0.5) * 4)
+            const ny = y0 + Math.round(((y1 - y0) * i) / 9 + (rnd() - 0.5) * 3)
+            while (x !== nx || y !== ny) {
+                px(g, x, y, 1, 1, 'rgba(10,6,8,0.45)')
+                x += Math.sign(nx - x)
+                y += Math.sign(ny - y)
+            }
+            x = nx
+            y = ny
         }
-        g.stroke()
+        px(g, x, y, 1, 1, 'rgba(10,6,8,0.45)')
     }
     crack(mx - dHalf, dMid, mx + 5, dMid + 2)
     crack(mx, dBot, mx - 7, dMid + 1)
-    g.lineWidth = 1
     // broadcast gantry along the top edge (#6031): the chrome border frame paints
     // over floor rows 0-8, so an audience band drawn up there survived only as
     // its body tips - colored 1px dashes dangling into the arena, read as a

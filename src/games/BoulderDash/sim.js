@@ -62,6 +62,7 @@ export const FIREFLY = 6               // never stored in the grid; flies are en
 export const AMO_HEAD = 7
 export const AMO_BODY = 8
 export const PUSHWALL = 9
+export const BOULDERMAN = 10             // #9433: the original's hunting boulder — a boulder that walks
 // #2428 — the Boulder Dash II amoeba FAMILY rides on the slime cells as variant
 // codes (the wave is still ONE automaton, it just steps differently): 0 is the
 // #2411 classic wave, 1 the two-phase gait (extend, then corner), 2 the dropper
@@ -111,6 +112,16 @@ export const CFG = {
     push: true,                       // #2411: push walls slide sideways one cell per shove
     pushCrush: true,                  // …and crush whatever rock stands in the way
     wallMomentum: true,               // #2468: a wall shoved off a ledge keeps sliding where it lands
+    // #9433: the Boulder Man family — the original's hunting boulder. Wake law:
+    // a sleeping man wakes when the digger steps within bmWake (Manhattan).
+    // Chase law: an awake man steps one cell toward the player every bmEvery
+    // ticks, horizontal axis first, through EMPTY cells only (it never digs —
+    // the honest simplification the README names). Gravity law: it falls and
+    // crushes like any rock. Contact law: its cell, or it stepping onto the
+    // digger, is death.
+    bm: true,
+    bmEvery: 4,                       // CA ticks between wake/chase passes — the man's cadence
+    bmWake: 6,                        // Manhattan distance that wakes a sleeping man
 }
 
 export const DIRS = {
@@ -162,6 +173,14 @@ export function stateHash(g) {
     if (g.momExt) {
         for (const [i, m] of [...g.wallMom.entries()].sort((a, b) => a[0] - b[0])) {
             s += `|w${i}:${m.dir}${m.live ? '!' : ''}`
+        }
+    }
+    // #9433: every man cell's index + wake state rides the hash in `boulderman`
+    // caves only — the grid char alone can fold a man onto an amoeba generation
+    // char, and the block breaks every fold (old caves never reach it).
+    if (g.bmExt) {
+        for (let i = 0; i < g.grid.length; i++) {
+            if (g.grid[i] === BOULDERMAN) s += `|m${i}${g.bmAwoke.has(i) ? '!' : ''}`
         }
     }
     return hash(s)
@@ -217,11 +236,21 @@ export function makeGame(level, grid) {
         // hash keeps its pre-#2468 shape — byte-identity for old caves.
         wallMom: new Map(),
         momExt: !!(level && level.momentum),
+        // #9433: the Boulder Man family — cells that wake on proximity. The
+        // awake set rides the hash ONLY in `boulderman` caves (the momExt
+        // opt-in pattern), so caves without a man replay byte-identical.
+        bmAwoke: new Set(),
+        bmExt: !!(level && (level.boulderman || []).length),
         deathCause: null,
         cmds: [],                                       // recorded {tick,dir} — replay fuel
         events: [],
     }
     for (const f of g.flies) if (inBounds(f.x, f.y)) g.flyAt[idx(f.x, f.y)] = f.id
+    // #9433: the level's hunting boulders seed as BOULDERMAN cells — sleeping
+    // until the digger's wake reaches them (boulderMan below).
+    for (const [x, y] of ((level && level.boulderman) || [])) {
+        if (inBounds(x, y)) g.grid[idx(x, y)] = BOULDERMAN
+    }
     const pVar = AMO_VARIANT[(level && level.amoebaVariant) || 'classic'] || 0
     const pDir = amoDirIdx(g.amoDir)
     for (let i = 0; i < g.grid.length; i++) {
@@ -275,6 +304,7 @@ export function playerMove(g, dir) {
     if (flyId >= 0) { killPlayer(g, 'fly'); return false }
 
     const t = cell(g, nx, ny)
+    if (t === BOULDERMAN) { killPlayer(g, 'boulderman'); return false }  // #9433: contact is death
     if (t === STEEL || t === BOULDER) return false                 // solid: blocked
     if (t === AMO_HEAD || t === AMO_BODY) { killPlayer(g, 'amoeba'); return false }  // slime is death (#2411)
     if (t === FIRE) { killPlayer(g, 'fire'); return false }
@@ -342,14 +372,14 @@ function gravity(g) {
         for (let x = 0; x < W; x++) {
             const i = idx(x, y)
             const t = g.grid[i]
-            if (t !== BOULDER && t !== DIAMOND && t !== PUSHWALL) continue
-            const moving = t === BOULDER ? g.movingB.has(i) : t === DIAMOND ? g.movingD.has(i) : false
+            if (t !== BOULDER && t !== DIAMOND && t !== PUSHWALL && t !== BOULDERMAN) continue
+            const moving = (t === BOULDER || t === BOULDERMAN) ? g.movingB.has(i) : t === DIAMOND ? g.movingD.has(i) : false
             const below = cell(g, x, y + 1)
             if (below === EMPTY || below === FIRE) {
                 g.grid[i] = EMPTY
                 g.grid[idx(x, y + 1)] = t
                 if (below === FIRE) g.burn[idx(x, y + 1)] = 0
-                if (t === BOULDER) mvB.add(idx(x, y + 1)); else if (t === DIAMOND) mvD.add(idx(x, y + 1))
+                if (t === BOULDER || t === BOULDERMAN) mvB.add(idx(x, y + 1)); else if (t === DIAMOND) mvD.add(idx(x, y + 1))
                 // #2468: a falling wall carries its shove — and the fall is
                 // what converts the arm into live momentum. From the cell it
                 // lands in, it slides (wallSlide below).
@@ -359,14 +389,15 @@ function gravity(g) {
                     g.wallMom.set(idx(x, y + 1), { dir: m.dir, live: true })
                 }
                 g.events.push({ type: 'fell', x, y: y + 1, kind: t })
-                if ((t === BOULDER || t === PUSHWALL) && CFG.fallKill && g.player.alive && g.player.x === x && g.player.y === y + 1) {
-                    killPlayer(g, t === PUSHWALL ? 'pushwall' : 'boulder')
+                if ((t === BOULDER || t === BOULDERMAN || t === PUSHWALL) && CFG.fallKill && g.player.alive && g.player.x === x && g.player.y === y + 1) {
+                    killPlayer(g, t === PUSHWALL ? 'pushwall' : t === BOULDERMAN ? 'boulderman' : 'boulder')
                 }
                 continue
             }
             // blocked straight down by another rock: try to level out sideways.
             // Push walls never roll — a wall that leans is not a wall (#2411).
-            if (CFG.roll && t !== PUSHWALL && (below === BOULDER || below === DIAMOND)) {
+            // The man never rolls either: it walks (#9433).
+            if (CFG.roll && t !== PUSHWALL && t !== BOULDERMAN && (below === BOULDER || below === DIAMOND)) {
                 let rolled = false
                 for (const dx of [-1, 1]) {
                     if (cell(g, x + dx, y) === EMPTY && cell(g, x + dx, y + 1) === EMPTY) {
@@ -760,6 +791,50 @@ function fireflies(g) {
 }
 
 // --------------------------------------------------------------- the tick ----
+// ------------------------------------------------- CA: the Boulder Man (#9433) ----
+// The original's hunting boulder: a boulder that wakes and walks. Wake law — a
+// sleeping man wakes when the digger stands within CFG.bmWake (Manhattan).
+// Chase law — an awake man steps one cell toward the digger every CFG.bmEvery
+// ticks, horizontal axis first, through EMPTY cells only: it never digs (the
+// honest simplification the README names), and fire, steel, slime and rock all
+// block it. Contact law — the man stepping onto the digger is a kill, the same
+// cause as a fall. Gravity law lives in gravity(): it falls and crushes like
+// any rock. No RNG, one cell per pass — deterministic like everything here.
+function boulderMan(g) {
+    if (!CFG.bm || !g.bmExt || g.tick % CFG.bmEvery !== 0) return
+    const p = g.player
+    for (let i = 0; i < g.grid.length; i++) {
+        if (g.grid[i] !== BOULDERMAN) continue
+        const x = i % W, y = (i - x) / W
+        if (!g.bmAwoke.has(i)) {
+            if (p.alive && Math.abs(p.x - x) + Math.abs(p.y - y) <= CFG.bmWake) {
+                g.bmAwoke.add(i)
+                g.events.push({ type: 'bmWake', x, y })
+            }
+            continue
+        }
+        if (!p.alive) return
+        // chase: one cell toward the digger, horizontal first, EMPTY only
+        const dx = Math.sign(p.x - x), dy = Math.sign(p.y - y)
+        const order = dx !== 0 ? [[dx, 0], [0, dy]] : [[0, dy]]
+        for (const [mx, my] of order) {
+            if (mx === 0 && my === 0) continue
+            const nx = x + mx, ny = y + my
+            if (!inBounds(nx, ny)) continue
+            const j = idx(nx, ny)
+            if (g.grid[j] !== EMPTY) continue             // never digs; only open air gives
+            g.grid[i] = EMPTY
+            g.grid[j] = BOULDERMAN
+            g.bmAwoke.delete(i)
+            g.bmAwoke.add(j)
+            g.events.push({ type: 'bmStep', x: nx, y: ny })
+            if (nx === p.x && ny === p.y) killPlayer(g, 'boulderman')   // contact law
+            break
+        }
+        if (!g.player.alive) return
+    }
+}
+
 export function step(g) {
     g.events.length = 0
     if (g.end) return g
@@ -770,6 +845,7 @@ export function step(g) {
     fire(g)
     amoeba(g)
     fireflies(g)
+    boulderMan(g)
 
     // a boulder could roll the very tick a gem converted, and a fire could burn
     // out from under a resting rock — settle the standing test after all CA
@@ -809,7 +885,7 @@ function bfsField(g, startCells) {
             const nx = x + dx, ny = y + dy
             if (!inBounds(nx, ny)) continue
             const j = idx(nx, ny); const t = g.grid[j]
-            if (t === STEEL || t === BOULDER || t === FIRE || g.flyAt[j] >= 0) continue
+            if (t === STEEL || t === BOULDER || t === BOULDERMAN || t === FIRE || g.flyAt[j] >= 0) continue
             if (t === AMO_HEAD || t === AMO_BODY) continue                 // slime is void to a route
             if (g.carryExt && g.mineCells.has(j) && !(g.dropCells.has(j) && t === DIAMOND)) continue   // #2463: the dive lane is the transports' — the digger routes to the pad's face; a pad carrying a delivery opens for collection
             if (t === PUSHWALL) {

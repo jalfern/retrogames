@@ -385,8 +385,18 @@ ok(parseGaps('## Honest gaps\n- a gap that merely disclaims a shortcut in review
         '#2488: TidyBot wash hum shipped in #2283 — the CLOSED marker must hold')
     ok(!gapsOf('CometDrift').some((s) => /banking cue/i.test(s)),
         '#2488: CometDrift banking cue shipped in #706 — the CLOSED marker must hold')
-    ok(gapsOf('BoulderDash').length === 0,
-        '#2488: BoulderDash transport prose justifies itself clause by clause (strand test) — nothing scores')
+    // #2488's BoulderDash pin used to hold the whole list at zero — true when
+    // the shelf's only gaps were the transport disclaimers. The scout ladder
+    // (#7294) then grew REAL open gaps into that README (Volman/Milo, the
+    // dormant first cave, two phone-portrait notes), and pinning emptiness
+    // forever is the #991 trap in another shape: a shelf re-growing honest
+    // work must never redden main. The intent survives as narrow pins, the
+    // pattern TenDeep/PickRush/TidyBot/CometDrift already use: the transport
+    // prose stays off the ladder, and the shipped man bullet's marker holds.
+    ok(!gapsOf('BoulderDash').some((s) => /transport|ferry|butterfly|cargo/i.test(s)),
+        '#2488: BoulderDash transport prose justifies itself clause by clause (strand test) — it must not score')
+    ok(!gapsOf('BoulderDash').some((s) => /Boulder Man/i.test(s)),
+        '#9449: the shipped Boulder Man bullet must stay declined — the SHIPPED (#9449) marker holds')
     ok(!gapsOf('Dogfight').some((s) => /Circus can be won at hp 1/i.test(s)),
         '#2488: Dogfight hp-1 Circus is documented intent with a Jon-gated knob — it must not score')
 }

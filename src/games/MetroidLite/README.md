@@ -64,6 +64,32 @@ route desyncs). The watchcheck pilot seats on an idled fresh road, advances
 untouched, takes over, declines mid-route (silently — no blip for a guide
 that never started), re-seats on a new road, and releases.
 
+## Honest gaps
+
+- ~~The attract demo's last toast leaks into the fresh run: press start within
+  ~1.5 s of a demo pickup/save/relic and the run opens on "POWER BEAM
+  ACQUIRED" (or "THE RELIC IS YOURS") while the BEAM chip stays dim and X
+  fires nothing — the HUD asserts an event the run never had.~~
+  #9461: `startPlay()` now clears `toast`/`toastMsg` the way `reset()` does;
+  metroidplay gates the leak with real keys — start inside a live demo toast
+  opens a silent run, and the run's own beacon toast still speaks.
+- On phone portrait the WATCH pill sits on the score readout: the HUD row
+  (pips + three chips + score) and the pill share `top: 4.75rem`, and at
+  390 px the row runs under the pill — the score prints "000" and stops.
+  Measured at 390x844: the score rect ends under the pill rect.
+- Jump is the cave's only silent action — ART.md rule 4 names jump; every
+  other action (fire, bomb, boom, crack, bulk, item, save, hit, death, kill,
+  relic, start) has a synthesized voice, and the space jump's second press —
+  the signature move — is silent too.
+- The cave has no music bed at all: SFX only, while every sibling title seats
+  a bed (#2336 filed the same wound on GardenGuard) and the engine already
+  carries an unused A-minor `underground` cave bed; the original Metroid's
+  identity is half its soundtrack.
+- The final third is empty: past room D there is no enemy and no hazard
+  anywhere — room E, the shaft and the relic hall carry zero crawlers and zero
+  spikes (the shaft's only cost is lost breath), so the climax a player saves
+  for is a walk; the original swarms its late areas.
+
 ## Verify
 
 ```bash

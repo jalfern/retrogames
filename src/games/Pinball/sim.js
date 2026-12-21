@@ -196,6 +196,10 @@ export const TABLE = {
         ramp: 25, rampSet: 500, lane: 25, laneSweep: 100,
         lock: 500, multiball: 1000, mbDouble: 2,
         orbit: 100, orbitSet: 500, magnet: 50,
+        // #9442: the cabinet's score-milestone REPLAY — crossing this once per
+        // run pays one free ball (the machine's free-play award, in this
+        // table's unit). Smith tables compile without it: falsy = no replay.
+        replayScore: 12000,
     },
 };
 
@@ -291,6 +295,7 @@ export const TABLE_TWO = {
         ramp: 30, rampSet: 600, lane: 30, laneSweep: 150,
         lock: 400, multiball: 1200, mbDouble: 2,
         orbit: 150, orbitSet: 600, magnet: 75,
+        replayScore: 15000,   // #9442: the hotter table asks more for its free play
     },
 };
 
@@ -369,6 +374,7 @@ export function makeGame(seed = 1, cab = 0) {
         lastLeft: false, lastRight: false, lastB: false,
         // ---- rung 2 ----
         locks: 0, multiball: false, extraBall: 0, saveT: 0, saveUsed: false,
+        replay: false,   // #9442: the score-milestone REPLAY is once per run
         rampHits: 0, rampLit: false,
         // ---- rung 3 ----
         orbits: 0, orbitBank: 0, orbitLit: false, orbitFlash: 0, orbitArmFlash: 0,
@@ -1057,6 +1063,15 @@ export function stepGame(gs, pad = {}) {
     // from the plunger (a locked ball costs nothing — the lane feeds again).
     if (!gs.done && gs.pucks.length === 0) feedBall(gs);
 
+    // #9442: the score-milestone REPLAY — the cabinet's free-play award in
+    // this table's unit (one free ball). Once per run; a table without the
+    // rule (smith layouts) never fires it, and a done game never scores.
+    if (!gs.done && !gs.replay && T.rules.replayScore && gs.score >= T.rules.replayScore) {
+        gs.replay = true; gs.balls += 1;
+        say(gs, 'REPLAY!');
+        gs.events.push({ type: 'replay' });
+    }
+
     if (gs.rampFlash > 0) gs.rampFlash -= 1;
     if (gs.kbFlash > 0) gs.kbFlash -= 1;
     if (gs.rampLFlash > 0) gs.rampLFlash -= 1;
@@ -1167,8 +1182,16 @@ function drain(gs) {
     const T = gs.table;
     // bonus pays the drop-target ladder this ball collected, × mult
     const bonus = gs.bankHits * T.rules.bonusPerTarget * gs.mult;
-    gs.lastBonus = bonus; gs.score += bonus; gs.bankHits = 0;
-    if (bonus > 0) { say(gs, `BONUS +${bonus}`); gs.events.push({ type: 'bonus', value: bonus }); }
+    if (gs.tilt) {
+        // #9442 scout: the real cabinet forfeits the collected bonus on tilt —
+        // the tilted ball drains and the ladder pays nothing. The flippers
+        // dying was already the penalty; the forfeit is the other half.
+        gs.lastBonus = 0; gs.bankHits = 0;
+        if (bonus > 0) { say(gs, 'BONUS LOST'); gs.events.push({ type: 'bonuslost', value: bonus }); }
+    } else {
+        gs.lastBonus = bonus; gs.score += bonus; gs.bankHits = 0;
+        if (bonus > 0) { say(gs, `BONUS +${bonus}`); gs.events.push({ type: 'bonus', value: bonus }); }
+    }
     gs.events.push({ type: 'drain' });
     gs.balls -= 1; gs.drainFx = 30;
     if (gs.balls <= 0) {
@@ -1234,7 +1257,7 @@ export function stateOf(gs) {
         power: gs.power,
         // ---- rung 2 ----
         liveBalls: gs.pucks.length, locks: gs.locks,
-        multiball: gs.multiball, extraBall: gs.extraBall,
+        multiball: gs.multiball, extraBall: gs.extraBall, replay: gs.replay,
         rampHits: gs.rampHits, saveT: gs.saveT, kbUsed: gs.kbUsed,
         kbSweep: gs.kbSweep, kbSweepL: gs.kbSweepL,   // #3766 display-only signal (not hashed)
         // #3432: the flank devices are observable state too — the hash must move when they do
@@ -1256,7 +1279,7 @@ export function stateHash(gs) {
         q(gs.ang.L), q(gs.ang.R), gs.tick, gs.score, gs.balls,
         gs.targetDown.map((d) => (d ? 1 : 0)).join(''), gs.mult, gs.tilt ? 1 : 0,
         gs.spinnerTurns, gs.launched ? 1 : 0,
-        gs.locks, gs.multiball ? 1 : 0, gs.extraBall, gs.rampHits, gs.saveUsed ? 1 : 0, gs.kbUsed ? 1 : 0,
+        gs.locks, gs.multiball ? 1 : 0, gs.extraBall, gs.replay ? 1 : 0, gs.rampHits, gs.saveUsed ? 1 : 0, gs.kbUsed ? 1 : 0,
         gs.rampLHits, gs.rampLLit ? 1 : 0, gs.kbLUsed ? 1 : 0,
         gs.orbitBank, gs.orbitLit ? 1 : 0, gs.magCharge, gs.magHold, gs.magTouched ? 1 : 0,
         gs.seed >>> 0];

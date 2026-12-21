@@ -754,3 +754,34 @@ not a player-settable threshold; the callout replacement still drops the intro
 queue when it fires (by design); the read still names ONE target at a time —
 the rings mark both wrecks, but the line names the one the nose is on (by
 design since #6988: cycling or a dual read is a taste call, not a gap).
+
+## The cabinet remembers (scout round, #9454)
+
+The rung-6 scout round played the game as a player — attract, a full desktop
+session on real keys with a ~300 ms state probe (survey → winch → stow cycles
+to score 1400, the storm ramp live, the strike fuse warning on its ~9 s cadence),
+three probe iterations to learn the winch state machine, a sea leg, and both
+phone legs at 390×844 (tap seats; the stick pad and the WINCH chip render; zero
+pageerrors). One player-visible gap: **the cabinet had no memory** — no TOP or
+HIGH SCORE anywhere, no localStorage in the game at all, while the repo ships
+`arcade.<game>.top` a dozen times over (Joust, QBert, Tetris…).
+
+Built the same session, Joust's law verbatim: `arcade.skyhooksalvage.top`
+behind try/catch (private mode forgets, never throws), loaded at mount, and
+**live-updated the moment the score passes the record** — a tab closed mid-run
+still keeps the best run flown. The over-card reads `TOP <n>` and tags
+`NEW HIGH SCORE` when the run set it; the attract card gains a `TOP <n>` line
+once a record exists; `top` joins the harness feedback state.
+
+**Honest gaps after this:** the record is per-browser only — the arcade has no
+backend by law, so there is no shared board to beat; and a fresh install's
+attract shows no TOP line until a first record exists (nothing to beat yet, by
+design). The scout's ruled-outs live on #9454: the deck set-down is reachable
+(the attract win-proof flies it and the carry HUD states the band — the probe's
+miss was skill), the strike cadence fires on schedule, and the sea leg's 210 m
+climb was a probe artifact (stale held keys), not a game law.
+
+**Pins:** browser proof — score a record, die (the over-card tags NEW HIGH
+SCORE), reload (the attract card shows TOP), fly a worse run and die (TOP shows
+without the tag), localStorage key read back; eslint, `skyhookcheck` and the
+build stay green.

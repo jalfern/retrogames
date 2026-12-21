@@ -81,6 +81,33 @@ await wait(1200)
     r.check('the attract route resets to hunt again (looped demo)', relicSeen, 'the demo never reached the relic')
 }
 
+// ---- #9461: the demo's toast must not ride into the fresh run ----
+// The scout opened a run seconds after a demo pickup and got "POWER BEAM
+// ACQUIRED" over a hunter with a dim BEAM chip — startPlay() reset gs/evLog/
+// shake/flash but not the toast. Gate the leak with real keys, then prove the
+// fix did not just mute the toast: the run's own first beacon still speaks.
+{
+    await page.reload({ waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__metroidTest, null, { timeout: 30000 })
+    await wait(800)
+    let sawToast = false
+    for (let i = 0; i < 400 && !sawToast; i++) {
+        sawToast = !!(await probe()).toast // the demo's first save/pickup toast
+        if (!sawToast) await wait(25)
+    }
+    r.check('the attract demo raises a toast', sawToast, 'no toast seen in the demo window')
+    await tap('KeyZ') // start INSIDE the toast window — the leak's exact shape
+    await wait(250)
+    const t = await probe()
+    r.check('a fresh run opens silent (#9461)', t.screen === 'play' && t.toast === null, `screen=${t.screen} toast=${JSON.stringify(t.toast)}`)
+    await hold('ArrowRight', 1200) // beacon A is two tiles east of spawn
+    const s2 = await probe()
+    r.check('the fresh run\'s own toast still works', s2.toast === 'BEACON SYNCED', `toast=${JSON.stringify(s2.toast)} x=${s2.player.x}`)
+    await page.reload({ waitUntil: 'load' }) // restore attract for the blocks below
+    await page.waitForFunction(() => !!window.__metroidTest, null, { timeout: 30000 })
+    await wait(800)
+}
+
 // ---- real keys start a fresh run and drive the body ----
 await tap('KeyZ')
 await wait(500)
@@ -219,23 +246,35 @@ await wait(500)
     // top 0.75-4.75rem+). Pre-#4268 the row sat at top-2 — ARCADE printed
     // over the pips/BEAM and the phone score printed over PAUSE.
     // Bounding boxes can catch what a glance missed.
-    {
-        const clash = await page.evaluate(() => {
-            const rects = sel => [...document.querySelectorAll(sel)]
-                .map(el => el.getBoundingClientRect())
-                .filter(b => b.width > 2 && b.height > 2)
-            const hits = []
-            const chrome = rects('[data-nav="arcade"], [data-nav="pause"], [data-nav="linkpads"], [data-feedback="open"], [data-watch-toggle]')
-            for (const h of rects('[data-hud]')) {
-                for (const c of chrome) {
-                    if (h.left < c.right && c.left < h.right && h.top < c.bottom && c.top < h.bottom) {
-                        hits.push(`${h.width.toFixed(0)}x${h.height.toFixed(0)}@${Math.round(h.left)},${Math.round(h.top)} x chrome@${Math.round(c.left)},${Math.round(c.top)}`)
-                    }
+    const hudChromeClash = () => page.evaluate(() => {
+        const rects = sel => [...document.querySelectorAll(sel)]
+            .map(el => el.getBoundingClientRect())
+            .filter(b => b.width > 2 && b.height > 2)
+        const hits = []
+        const chrome = rects('[data-nav="arcade"], [data-nav="pause"], [data-nav="linkpads"], [data-feedback="open"], [data-watch-toggle]')
+        for (const h of rects('[data-hud]')) {
+            for (const c of chrome) {
+                if (h.left < c.right && c.left < h.right && h.top < c.bottom && c.top < h.bottom) {
+                    hits.push(`${h.width.toFixed(0)}x${h.height.toFixed(0)}@${Math.round(h.left)},${Math.round(h.top)} x chrome@${Math.round(c.left)},${Math.round(c.top)}`)
                 }
             }
-            return hits
-        })
+        }
+        return hits
+    })
+    {
+        const clash = await hudChromeClash()
         r.check('HUD pills sit clear of the chrome pills (#4268)', clash.length === 0, clash.slice(0, 3).join(' | '))
+        // ---- #9495: the same contract at phone portrait. The row is full-width
+        // and the WATCH dock owns the right corner; at 390px the left cluster ran
+        // under the pill and the score printed over it. The dock column is now
+        // reserved in the row — pin the check at the size that broke, so a
+        // wide-viewport-only green cannot hide the phone overlap.
+        await page.setViewportSize({ width: 390, height: 844 })
+        await wait(300)
+        const phoneClash = await hudChromeClash()
+        r.check('the phone-portrait HUD clears the WATCH dock (#9495)', phoneClash.length === 0, phoneClash.slice(0, 3).join(' | '))
+        await page.setViewportSize({ width: 900, height: 640 })
+        await wait(300)
     }
     // ---- #4269 art pass: the shared shell footer stays opted out ----
     // JALFERN.COM + METROID-LITE printed over the floor row the hunter walks

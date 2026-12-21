@@ -1003,6 +1003,22 @@ const PILOTS = [
             // watcher never presses left/right; bag stacking can clear a row by
             // luck over a long window, but luck never slides a piece.
             const adv = (x, y) => y.slides > x.slides + 1
+            // #9362 — the resume window can legitimately end in a top-out: the
+            // level-9 bag ends the watch planner's run at a fixed lock count,
+            // and a loaded runner (#2036 tick debt; nightly 50622374622 lost
+            // this check at throttle-8 speed, locally reproducible) spends its
+            // whole 18 s ceiling inside that death. On 'over' the slide counter
+            // goes blind (probe reports 0 outside 'play'), so a slides-only
+            // predicate fails a run that DID resume — the note itself shows the
+            // well continuing from c (score 400->800, lines 1->2, locks 6->14:
+            // grown, never reset). Accept terminal continuation: the run ended
+            // but kept growing from where the player left it. A restart — the
+            // regression this check guards — resets every counter and still
+            // fails; a stalled prover (well alive, no slides) still fails at
+            // the ceiling. Window 1 stays strict: there, slides is the only
+            // proof the watcher drives at all (idle pieces lock too).
+            const advResume = (x, y) => adv(x, y) ||
+                (y.screen === 'over' && y.locks > x.locks && y.score >= x.score && y.lines >= x.lines)
             const b = await pollAdvance(page, probe, adv, a, 6000)
             rep.check('tetris: the planner drives the pieces untouched (an idle watcher never slides one)',
                 adv(a, b), `slides ${a.slides} -> ${b.slides}, lines ${a.lines} -> ${b.lines}, score ${a.score} -> ${b.score}, locks ${a.locks} -> ${b.locks}`)
@@ -1013,9 +1029,9 @@ const PILOTS = [
             await key(page, 'KeyY')
             rep.check('tetris: Y re-seats the planner mid-run', await watching())
             const c = await probe()
-            const d = await pollAdvance(page, probe, adv, c, 6000)
-            rep.check('tetris: resumes from where the player left it', adv(c, d),
-                `slides ${c.slides} -> ${d.slides}, lines ${c.lines} -> ${d.lines}, score ${c.score} -> ${d.score}, locks ${c.locks} -> ${d.locks}`)
+            const d = await pollAdvance(page, probe, advResume, c, 6000)
+            rep.check('tetris: resumes from where the player left it', advResume(c, d),
+                `slides ${c.slides} -> ${d.slides}, lines ${c.lines} -> ${d.lines}, score ${c.score} -> ${d.score}, locks ${c.locks} -> ${d.locks}, screen ${d.screen}`)
             await key(page, 'KeyY')
             rep.check('tetris: Y again releases the planner', !(await watching()))
         },
@@ -1239,9 +1255,18 @@ const PILOTS = [
             rep.check('MYST: the route resumed from the dock at full length', armed && len1 >= full - 8 && len1 <= full,
                 `suffix ${len1} of ${full} (2-3 moves already run at read time)`)
             // The island moves on ITS clock (world pace, not wall ms): wait for
-            // the route to actually shorten, capped so a stalled watch is red.
+            // the route to actually shorten AND the node to leave the dock,
+            // capped so a stalled watch is red. watchLen drops the moment the
+            // watcher TAKES an entry (i++ runs before doAction), and the route's
+            // opening entries are the dock-side marker clicks (#7937) — the node
+            // only changes at the third take (move dockBeach -> cliffPath).
+            // Waiting only for the shortening read `node dock` at i=1-2 while
+            // the claim needed i>=3 (nightly 50655199601: route 156 -> 154,
+            // node still dock; the green runs passed on poll-alignment luck).
+            // Wait for the claim itself, not its proxy.
             const moved = await page.waitForFunction(
-                (l1) => window.__mystTest.watchLen() < l1, len1, { timeout: 10000 }).then(() => true, () => false)
+                (l1) => window.__mystTest.watchLen() < l1 && window.__mystTest.probe().node !== 'dock',
+                len1, { timeout: 15000 }).then(() => true, () => false)
             const p = await page.evaluate(() => window.__mystTest.probe())
             const len2 = await page.evaluate(() => window.__mystTest.watchLen())
             rep.check('MYST: the island moves on its own', moved && p.node !== 'dock' && len2 < len1,
