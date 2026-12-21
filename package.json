@@ -201,6 +201,8 @@
     "forgecheck": "node scripts/forgecheck.mjs",
     "forgecapcheck": "node scripts/forgecapcheck.mjs",
     "scratchprunecheck": "node scripts/scratchprunecheck.mjs",
+    "stashsweep": "node scripts/lib/stash-sweep.mjs",
+    "stashsweepcheck": "node scripts/stashsweepcheck.mjs",
     "dailylogcheck": "node scripts/dailylogcheck.mjs",
     "jonqcheck": "node scripts/jonqcheck.mjs",
     "pulsecheck": "node scripts/pulsecheck.mjs",
