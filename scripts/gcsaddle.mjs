@@ -28,12 +28,13 @@ import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { SESSIONS, lettersAt, ARC_D, SADDLE_YAWS, SADDLE_ARCS } from '../src/games/GrindCity/park.js'
 
 // The frozen bank ticks — grindcheck WORDS62 (the laws' own pins, re-grounded
-// by coast-keep in #9575). Copied, not imported: grindcheck is a
-// runner, not a module.
+// by coast-keep in #9575 and re-measured on the #9560 merge: TIP's A rides
+// the plate's east lip at 876, FOOT's T the south lip at 865). Copied, not
+// imported: grindcheck is a runner, not a module.
 const WORDS62 = {
     0: { S: 44, K: 233, A: 302, T: 872, E: 1023 },
-    1: { S: 14, K: 302, A: 872, T: 918, E: 1023 },
-    2: { S: 70, K: 233, A: 302, T: 872, E: 1023 },
+    1: { S: 14, K: 302, A: 876, T: 918, E: 1023 },
+    2: { S: 70, K: 233, A: 302, T: 865, E: 1023 },
 }
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
 const WITNESSES = [19530, 7, 5]          // one seed per lease (layout 0/1/2)

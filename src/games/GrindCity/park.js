@@ -2098,10 +2098,14 @@ export const SADDLE_ARCS = [
     // and the plate floor stays flat east — but row 2 (A/LAND) is FOOT's own
     // now: A took the deck's west corner (4,12), so its five crossing planes
     // read the west-corner carve, not the drain's (5,13) landing row.
+    // #9575 merge re-ground: with coast-keep's held-crouch feed under #9560's
+    // west-corner station, row 2 re-measures to the TIP's landing shape with
+    // the middle plane's own carve (-0.030452 vs TIP's -0.069619) — gcsaddle
+    // paste-ready, drift 0.313333 vs the pre-merge row, all laws hold.
     [
         [-0.069619, -0.069619, -0.069619, -0.069619, -0.069619],
         [0.087048, 0.087048, 0.087048, 0.087048, 0.087048],
-        [-0.226285, -0.265452, -0.343785, -0.382952, -0.461285],
+        [0.047881, 0.008715, -0.030452, -0.108785, -0.147952],
         [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
         [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
