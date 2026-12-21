@@ -1305,6 +1305,9 @@ const DefenderGame = () => {
                 }),
                 // #4305: DEV-only — extinction script for the desperation leg
                 killHumans: () => { if (sim) sim.humans.forEach((h) => { if (h.state !== 'carried') h.state = 'dead' }) },
+                // #9626: DEV-only — field wipe for the planet-destruction leg
+                // (the wave beat needs an empty field; same precedent as killHumans)
+                clearField: () => { if (sim) sim.enemies.length = 0 },
             }
         }
 
