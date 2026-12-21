@@ -461,17 +461,17 @@ function botInner(st, bot) {
             if (bot.barP === 21 && !st.air && !st.grinding) {
                 bot.barP = 22
             }
-            if (bot.barP >= 22 && bot.barP <= 34) {
+            if (bot.barP >= 22 && bot.barP <= 41) {
                 bot.barP++   // the grace walk — a neutral pad rides out MANUAL_GRACE
                 return pad
             }
-            if (bot.barP === 35) {
+            if (bot.barP === 42) {
                 pad.a = true     // the flip's press — the ollie's own aEdge (grace spent, deck flat)
                 pad.right = true // the sweep's steer — ONE tick: the hold dies before the rot-180 boundary
-                bot.barP = 36
+                bot.barP = 43
                 return pad
             }
-            if (bot.barP >= 36 && bot.barP < 90) {
+            if (bot.barP >= 43 && bot.barP < 90) {
                 if (!st.air && !st.grinding && bot.barP >= 45) bot.barP = 90
                 else bot.barP++
                 return pad
