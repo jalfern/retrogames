@@ -766,6 +766,149 @@ function firePricesHit(gs, idx, cand, targetId) {
     return false
 }
 
+// THE HARD POP ROLLOUT (#9484). Tactic 3's branch B, extracted verbatim so
+// seam 7 can price the dodge's yield on the SAME law tactic 3 then runs —
+// one copy, no drift. The bubble rises and sine-drifts while the pilot routes
+// across tiers, so hand-drawn intercepts lose to the box: every candidate
+// input rolls the REAL sim to the horizon, and the pop event is the price
+// (1000 + slack), the escape a -200, a death the candidate's end. quick stops
+// at the first surviving popper — all seam 7 needs is the promise that a pop
+// EXISTS and the pilot lives through its own #7395 tail.
+function hardPopPlan(gs, idx, quick = false) {
+    const p = gs.players[idx]
+    if (!p || p.deadT > 0 || gs.end) return null
+    const trapped = gs.bubbles.filter((b) => b.trapped)
+    if (!trapped.length) return null
+    const trappedOf = (b) => gs.enemies.find((e) => e.id === b.trapped)
+    const distTo = (bb) => Math.hypot(bb.x - p.x, bb.y - p.y)
+    const rush = gs.blubbas.length > 0 // Blubba is here: nearest pop, no cross-map saves
+    // Pop order is deadline-aware: slack = escape countdown minus travel time
+    // (the bubble closest to losing its passenger first, but never one it
+    // cannot reach); with Blubba on screen it is nearest-first rush.
+    const b = trapped.sort((x, y) => {
+        if (rush) return distTo(x) - distTo(y)
+        const sx = CFG.escapeTicks - (trappedOf(x)?.trapT ?? 0) - distTo(x) / 1.3
+        const sy = CFG.escapeTicks - (trappedOf(y)?.trapT ?? 0) - distTo(y) / 1.3
+        const rx = sx >= 0, ry = sy >= 0
+        if (rx !== ry) return rx ? -1 : 1 // reachable before it escapes, first
+        return rx ? sx - sy || distTo(x) - distTo(y) : distTo(x) - distTo(y)
+    })[0]
+    const deadline = CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0)
+    // THE RISE-INTO-ROW HORIZON (#9484). The pop is CONTACT (sim: |dx| <
+    // r+popR-4, |dy| < 13) — a trapped bubble rises (floatV) up through
+    // the pilot's band while the pilot routes into its column, so the
+    // meeting can land 100t+ after the trap. The flat 70 cap was blind
+    // to it: L1 seed 0 trapped z39 61px BELOW the pilot (lt=5290,
+    // (101,152) vs (177,91)); the bubble needed ~114t to reach the
+    // contact band, every candidate ran out the horizon before the
+    // meeting, and the bubble escaped angry at 5590 — the measured L1
+    // wall (8 deaths, cleared=1). The rise price lifts the horizon ONLY
+    // for a grounded pilot with the bubble clearly below (>40px — a
+    // rise-into-row geometry, not a same-band or jump case): an
+    // airborne pilot's rising band would flicker riseTicks every jump
+    // tick and diverge L0's census line (measured: escapes at 1472/
+    // 1886). Base = the old min(deadline+6, 70) law; the deadline still
+    // caps. Everything else stays byte-identical.
+    const rise = p.onGround && b.y - p.y > 40 ? Math.ceil((b.y - p.y - 13) / -CFG.floatV) : 0
+    const base = clamp(deadline + 6, 12, 70)
+    const horizon = clamp(Math.min(deadline + 6, Math.max(base, rise + 60)), 12, 220)
+    const bossPop = gs.enemies.find((e) => e.kind === 'boss')
+    const candidates = []
+    for (const cx2 of [-1, 0, 1]) {
+        for (const cy2 of [-1, 0, 1]) {
+            if (cy2 > 0 && p.onGround && p.y + 8 < H - 2) continue // never drop through our own platform
+            if (cy2 < 0 && !p.onGround) continue // no jump in mid-air
+            candidates.push({ left: cx2 < 0, right: cx2 > 0, up: cy2 < 0, down: cy2 > 0, fire: false })
+        }
+    }
+    const roll = (cand) => gs.players.map((_, i2) => (i2 === idx ? cand : null))
+    let bestIn = null, bestScore = -Infinity
+    let diedBest = null, diedKey = -Infinity
+    let popAlive = false
+    for (const cand of candidates) {
+        // A jump the boss owns is a death the deadline-bound horizon can be
+        // too short to see: the 2122 death was a desperate pop jump toward
+        // an UNREACHABLE ceiling bubble (L20's top platform is row 8, the
+        // bubble parked at row 2) that met the bob at k=12 — one tick past
+        // the horizon (deadline 3 + 6). The boss tracks the column, so the
+        // apex contact is certain; the rollout would reject the jump if it
+        // ran long enough. Skip it here and let a safe candidate (wait,
+        // walk) win — an unreachable bubble escapes, the pilot does not die
+        // for it.
+        if (cand.up && bossPop && bossJumpThreat(gs, p, bossPop)) continue
+        const c = clone(gs)
+        let evFrom = c.events.length
+        let score = 0
+        let diedAt = -1
+        let done = false
+        let popped = -1
+        let escapedAt = -1
+        for (let k = 0; k < horizon && !done; k++) {
+            step(c, roll(cand))
+            if (popped < 0 && escapedAt < 0) {
+                for (let j = evFrom; j < c.events.length; j++) {
+                    const t = c.events[j].type
+                    if (t === 'pop') { score += 1000 + (horizon - k) * 2; popped = k; break }
+                    if (t === 'escape') { score -= 200; escapedAt = k; break } // the target is gone angry
+                }
+                evFrom = c.events.length
+            }
+            const cp = c.players[idx]
+            if (!cp || cp.deadT > 0 || c.end) { diedAt = k; break }
+            if (popped >= 0) {
+                // #7395: a pop is not the end of the story. The old rollout
+                // stopped AT the pop event — an AIR pop left the pilot
+                // mid-arc and the arc's rest was invisible: the L4
+                // tArr-2475 death RU-popped the bubble at k=3 and rose into
+                // the r6 zenchan's bounce at k=5, priced a clean win. A pop
+                // that kills you next tick is not a win. Air pops now roll
+                // the arc's remainder (36 ticks — rise + fall); a death in
+                // the tail prices the candidate as the death it is. Ground
+                // pops stop as before (the dodge owns the row pre-pop).
+                if (cp.onGround || k - popped >= 36) { done = true; break }
+                continue
+            }
+            if (escapedAt >= 0) {
+                // THE HORIZON'S +6 BECOMES REAL (#8667). The escape used to
+                // end the candidate AT the escape tick (`done = true`), so
+                // the horizon's own deadline+6 padding — exactly the ticks
+                // the pincer needs to land — was never priced: the freed
+                // passenger materializes on its span row, the walkers close
+                // on the landing zone, and the death arrives one tick past
+                // the blind ending. The -200 for the lost pop stands; the
+                // approach checkpoints are meaningless now (the target is
+                // gone — `c.bubbles.find` would score -100 for a bubble that
+                // no longer exists), and the death check above prices
+                // whatever the slack holds. The candidate simply runs out
+                // the horizon.
+                continue
+            }
+            if (done) break
+            if (k % 5 === 4) {
+                const tb = c.bubbles.find((x) => x.id === b.id)
+                if (!tb) { score -= 100; break } // popped/escaped without an event we can see
+                const d = Math.hypot(tb.x - cp.x, tb.y - cp.y)
+                score += 2700 / (d + 60) // close on it — hyperbolic, never flat at range
+                let td = Infinity
+                for (const e of c.enemies) if (e.state !== 'trap') td = Math.min(td, Math.hypot(e.x - cp.x, e.y - cp.y))
+                for (const bb of c.blubbas) td = Math.min(td, Math.hypot(bb.x - cp.x, bb.y - cp.y))
+                score += 0.05 * Math.min(td, 60) // but not into a face
+            }
+        }
+        if (diedAt >= 0) {
+            // every route dies inside the deadline: take the one that
+            // survives longest instead of standing in the killer's path
+            const key = diedAt * 100000
+            if (key > diedKey) { diedKey = key; diedBest = cand }
+            continue
+        }
+        if (popped >= 0) popAlive = true
+        if (score > bestScore) { bestScore = score; bestIn = cand }
+        if (quick && popAlive) break
+    }
+    return { b, bestIn, diedBest, popAlive }
+}
+
 export function decide(gs, idx = 0) {
     const inp = INP()
     const p = gs.players[idx]
@@ -1422,6 +1565,27 @@ export function decide(gs, idx = 0) {
     // Yield only when the hunt is armed (grounded, silent cave, a walker to
     // commit to); every other cave keeps the dodge byte-identical.
     if (!dodgeYields && near.length && stallHunt && stallWalker) dodgeYields = true
+    // Seam 7 — THE TRAPPED BUBBLE'S DEADLINE IS THE PRICE THE DODGE CANNOT
+    // SEE (#9484, the L1 wall). Measured L1 seed 0: z39 trapped lt=5290 and
+    // the dodge owned EVERY tick of the window — at lt=5303 the pilot was
+    // grounded at (170,120) with the bubble at (113,145), and hardPopPlan on
+    // the REAL sim pops LU at k=40 alive (tail included), yet the dodge's
+    // distance roll — 30 ticks, no pop term, the ≈287-t escape deadline past
+    // its horizon — still fled RU off the pop column (tongling 46px out on
+    // the same row). The RU arc never committed: the bubble out-ran the 46px
+    // apex, pinned to the ceiling and escaped angry at 5590 — the 8-death
+    // family, cleared=1. The yield: when tactic 3's hard pop finds a
+    // candidate that pops AND survives its own #7395 tail, the pop owns the
+    // tick — the same handoff seams 1/3 make for the locked slot, priced
+    // here on the bubble's own escape deadline instead of a hunter, and
+    // promised by the very loop tactic 3 then runs (one copy of the law:
+    // hardPopPlan). Every cave without a live pop keeps its census line
+    // byte-identical — a doomed ride (no popper) leaves the dodge in charge,
+    // and tactic 3's doom hold keeps its premise.
+    if (!dodgeYields && near.length && gs.bubbles.some((b) => b.trapped)) {
+        const popPlan = hardPopPlan(gs, idx, true)
+        if (popPlan && popPlan.popAlive) dodgeYields = true
+    }
     if (near.length && !dodgeYields) {
         const candidates = []
         for (const cx2 of [-1, 0, 1]) {
@@ -1769,121 +1933,13 @@ export function decide(gs, idx = 0) {
             }
         }
         // B) the hard pop — the bubble rises and sine-drifts while the pilot
-        //    routes across tiers, so hand-drawn intercepts lose to the box
-        const deadline = CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0)
-        // THE RISE-INTO-ROW HORIZON (#9484). The pop is CONTACT (sim: |dx| <
-        // r+popR-4, |dy| < 13) — a trapped bubble rises (floatV) up through
-        // the pilot's band while the pilot routes into its column, so the
-        // meeting can land 100t+ after the trap. The flat 70 cap was blind
-        // to it: L1 seed 0 trapped z39 61px BELOW the pilot (lt=5290,
-        // (101,152) vs (177,91)); the bubble needed ~114t to reach the
-        // contact band, every candidate ran out the horizon before the
-        // meeting, and the bubble escaped angry at 5590 — the measured L1
-        // wall (8 deaths, cleared=1). The rise price lifts the horizon ONLY
-        // for a grounded pilot with the bubble clearly below (>40px — a
-        // rise-into-row geometry, not a same-band or jump case): an
-        // airborne pilot's rising band would flicker riseTicks every jump
-        // tick and diverge L0's census line (measured: escapes at 1472/
-        // 1886). Base = the old min(deadline+6, 70) law; the deadline still
-        // caps. Everything else stays byte-identical.
-        const rise = p.onGround && b.y - p.y > 40 ? Math.ceil((b.y - p.y - 13) / -CFG.floatV) : 0
-        const base = clamp(deadline + 6, 12, 70)
-        const horizon = clamp(Math.min(deadline + 6, Math.max(base, rise + 60)), 12, 220)
-        const bossPop = gs.enemies.find((e) => e.kind === 'boss')
-        const candidates = []
-        for (const cx2 of [-1, 0, 1]) {
-            for (const cy2 of [-1, 0, 1]) {
-                if (cy2 > 0 && p.onGround && p.y + 8 < H - 2) continue // never drop through our own platform
-                if (cy2 < 0 && !p.onGround) continue // no jump in mid-air
-                candidates.push({ left: cx2 < 0, right: cx2 > 0, up: cy2 < 0, down: cy2 > 0, fire: false })
-            }
-        }
-        let bestIn = null, bestScore = -Infinity
-        let diedBest = null, diedKey = -Infinity
-        for (const cand of candidates) {
-            // A jump the boss owns is a death the deadline-bound horizon can be
-            // too short to see: the 2122 death was a desperate pop jump toward
-            // an UNREACHABLE ceiling bubble (L20's top platform is row 8, the
-            // bubble parked at row 2) that met the bob at k=12 — one tick past
-            // the horizon (deadline 3 + 6). The boss tracks the column, so the
-            // apex contact is certain; the rollout would reject the jump if it
-            // ran long enough. Skip it here and let a safe candidate (wait,
-            // walk) win — an unreachable bubble escapes, the pilot does not die
-            // for it.
-            if (cand.up && bossPop && bossJumpThreat(gs, p, bossPop)) continue
-            const c = clone(gs)
-            let evFrom = c.events.length
-            let score = 0
-            let diedAt = -1
-            let done = false
-            let popped = -1
-            let escapedAt = -1
-            for (let k = 0; k < horizon && !done; k++) {
-                step(c, roll(cand))
-                if (popped < 0 && escapedAt < 0) {
-                    for (let j = evFrom; j < c.events.length; j++) {
-                        const t = c.events[j].type
-                        if (t === 'pop') { score += 1000 + (horizon - k) * 2; popped = k; break }
-                        if (t === 'escape') { score -= 200; escapedAt = k; break } // the target is gone angry
-                    }
-                    evFrom = c.events.length
-                }
-                const cp = c.players[idx]
-                if (!cp || cp.deadT > 0 || c.end) { diedAt = k; break }
-                if (popped >= 0) {
-                    // #7395: a pop is not the end of the story. The old rollout
-                    // stopped AT the pop event — an AIR pop left the pilot
-                    // mid-arc and the arc's rest was invisible: the L4
-                    // tArr-2475 death RU-popped the bubble at k=3 and rose into
-                    // the r6 zenchan's bounce at k=5, priced a clean win. A pop
-                    // that kills you next tick is not a win. Air pops now roll
-                    // the arc's remainder (36 ticks — rise + fall); a death in
-                    // the tail prices the candidate as the death it is. Ground
-                    // pops stop as before (the dodge owns the row pre-pop).
-                    if (cp.onGround || k - popped >= 36) { done = true; break }
-                    continue
-                }
-                if (escapedAt >= 0) {
-                    // THE HORIZON'S +6 BECOMES REAL (#8667). The escape used to
-                    // end the candidate AT the escape tick (`done = true`), so
-                    // the horizon's own deadline+6 padding — exactly the ticks
-                    // the pincer needs to land — was never priced: the freed
-                    // passenger materializes on its span row, the walkers close
-                    // on the landing zone, and the death arrives one tick past
-                    // the blind ending. L28's ×6 zenchan@402 wall: the LU hop
-                    // fell into monsta HOT at dx=1.2 on the escape tick plus
-                    // one (t=403), and the rollout had already called the
-                    // candidate clean at t=402. The -200 for the lost pop
-                    // stands; the approach checkpoints are meaningless now
-                    // (the target is gone — `c.bubbles.find` would score -100
-                    // for a bubble that no longer exists), and the death check
-                    // above prices whatever the slack holds. The candidate
-                    // simply runs out the horizon.
-                    continue
-                }
-                if (done) break
-                if (k % 5 === 4) {
-                    const tb = c.bubbles.find((x) => x.id === b.id)
-                    if (!tb) { score -= 100; break } // popped/escaped without an event we can see
-                    const d = Math.hypot(tb.x - cp.x, tb.y - cp.y)
-                    score += 2700 / (d + 60) // close on it — hyperbolic, never flat at range
-                    let td = Infinity
-                    for (const e of c.enemies) if (e.state !== 'trap') td = Math.min(td, Math.hypot(e.x - cp.x, e.y - cp.y))
-                    for (const bb of c.blubbas) td = Math.min(td, Math.hypot(bb.x - cp.x, bb.y - cp.y))
-                    score += 0.05 * Math.min(td, 60) // but not into a face
-                }
-            }
-            if (diedAt >= 0) {
-                // every route dies inside the deadline: take the one that
-                // survives longest instead of standing in the killer's path
-                const key = diedAt * 100000
-                if (key > diedKey) { diedKey = key; diedBest = cand }
-                continue
-            }
-            if (score > bestScore) { bestScore = score; bestIn = cand }
-        }
-        if (bestIn) return bestIn
-        if (diedBest) return diedBest
+        //    routes across tiers, so hand-drawn intercepts lose to the box.
+        //    The rollout lives in hardPopPlan (#9484): seam 7 prices the
+        //    dodge's yield on the same loop, so the promise and the action
+        //    are one copy of the law.
+        const plan = hardPopPlan(gs, idx)
+        if (plan && plan.bestIn) return plan.bestIn
+        if (plan && plan.diedBest) return plan.diedBest
         // nothing worked inside the deadline: route under it anyway (the old
         // steer) — the next decide re-targets whatever is left
         const bc = clamp(Math.floor(b.x / CELL), 0, COLS - 1)
