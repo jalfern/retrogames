@@ -160,20 +160,32 @@ try {
     // triggered before it falls back to the default queue — while a director
     // pass is actively planning (a fresh hat), or inside one warden pass of
     // the shelf being stamped dry. The warden's pulse stamps `shelfDryAt`
-    // (director.mjs stampShelfDry); `record` clears it when the replan is
-    // answered. Fail-open everywhere: no store, no stamp, a dead hat → the
+    // (director.mjs stampShelfDry); a state change — the shelf wet again —
+    // clears it. Fail-open everywhere: no store, no stamp, a dead hat → the
     // old immediate fallback stands — the gate must never strand a lane.
+    //
+    // #9709: the wait is measured from the stamp ONCE per dry episode. A
+    // lane that has waited a full warden pass past it is not re-fenced by
+    // the same dry shelf — not by the window, and not by a hat re-taken
+    // inside the episode: the re-take IS the stall (every answered pass
+    // used to re-arm the fence against the lanes that already waited it
+    // out). The claimant's OWN hat still ends its claim: the director
+    // claims no queue work, waited or not.
     const squadJson = readSquadJson(storeRoot(sq.game, { root: flag('store') }))
     if (squadJson) {
-        const hat = directorOf(squadJson)
-        if (hat) {
-            refuse(norm(hat) === norm(lane)
-                ? `lane ${lane} holds the ${sq.game} hat — finish the pass or \`end\` it; the director claims no queue work`
-                : `lane ${lane} is on squad "${sq.game}" — a director pass is running (lane ${hat}); wait for the replan, not the default queue`)
-        }
         const dryAt = squadJson.shelfDryAt ? Date.parse(squadJson.shelfDryAt) : NaN
         const waitMs = Number(process.env.FORGE_FALLBACK_WAIT_MS || WARDEN_PASS_MS)
-        if (Number.isFinite(dryAt) && Date.now() - dryAt < waitMs) {
+        const waitedOut = Number.isFinite(dryAt) && Date.now() - dryAt >= waitMs
+        const hat = directorOf(squadJson)
+        if (hat) {
+            if (norm(hat) === norm(lane)) {
+                refuse(`lane ${lane} holds the ${sq.game} hat — finish the pass or \`end\` it; the director claims no queue work`)
+            }
+            if (!waitedOut) {
+                refuse(`lane ${lane} is on squad "${sq.game}" — a director pass is running (lane ${hat}); wait for the replan, not the default queue`)
+            }
+        }
+        if (Number.isFinite(dryAt) && !waitedOut) {
             refuse(`lane ${lane} is on squad "${sq.game}" — the dry shelf triggered a replan at ${squadJson.shelfDryAt}; wait one warden pass before falling back`)
         }
     }

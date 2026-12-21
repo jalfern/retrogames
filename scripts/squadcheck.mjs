@@ -342,6 +342,22 @@ writeWaitSquad({ shelfDryAt: new Date(Date.now() - 5 * 60 * 1000).toISOString() 
 writeWaitSquad({ shelfDryAt: new Date(Date.now() - 11 * 60 * 1000).toISOString() });
 ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }) === 'ALLOW',
     '#8295: a stamp older than the warden-pass window lifts the wait');
+// #9709: the wait is measured from the stamp ONCE per dry episode — a lane
+// that waited a full warden pass is not re-fenced by the same dry shelf.
+// A hat re-taken inside the episode (the director's loop: record → re-take
+// → pass) must not fence the waited-out lane; the claimant's OWN hat still
+// ends its claim — the director claims no queue work, waited or not.
+writeWaitSquad({ shelfDryAt: new Date(Date.now() - 11 * 60 * 1000).toISOString(), directing: { lane: 'd', at: new Date().toISOString() } });
+ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }) === 'ALLOW',
+    '#9709: a waited-out lane is not re-fenced by a hat re-taken inside the same dry episode');
+writeWaitSquad({ shelfDryAt: new Date(Date.now() - 11 * 60 * 1000).toISOString(), directing: { lane: 'c', at: new Date().toISOString() } });
+ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }).startsWith('REFUSE')
+    && /finish the pass/.test(gate('c', plainFb, { shelfRows: DRY, store: waitStore })),
+    '#9709: the waited-out claimant still cannot claim while IT holds the hat');
+writeWaitSquad({ shelfDryAt: new Date().toISOString(), directing: { lane: 'd', at: new Date().toISOString() } });
+ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }).startsWith('REFUSE')
+    && /wait for the replan/.test(gate('c', plainFb, { shelfRows: DRY, store: waitStore })),
+    '#9709: a FRESH stamp + fresh hat still fences — the wait is real until one warden pass elapses');
 // no store at all (the hermetic default) → fail-open, immediate fallback
 ok(gate('c', plainFb, { shelfRows: DRY }) === 'ALLOW',
     '#8295: with no squad store the gate fails open — the wait never strands a lane');
