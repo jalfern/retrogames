@@ -2678,9 +2678,14 @@ export const beatsLine = (prev, run) => {
  *  twiddling, no run-length ambiguity, and the round-trip is exact. Code =
  *  seed · score · ticks · body (numbers in canonical base36, which lets
  *  decode reject non-canonical junk). Total: garbage, oversized or
- *  out-of-alphabet input decodes to null — never throws, never half-rides. */
+ *  out-of-alphabet input decodes to null — never throws, never half-rides.
+ *  #9571: an OPTIONAL fifth clause — the rig — rides after the body when the
+ *  line was skated on a body worth naming (the eight RIG_WIRE_KEYS in wink
+ *  hundredths, four B64 chars a slot); a barefoot line keeps the four-part
+ *  shape byte-identical, and every pre-clause code still decodes. */
 export const SHARE_MAX_TICKS = 7500     // the full 2:00 clock, plus settle headroom
 export const SHARE_MAX_CODE = 8192
+const RIG_SLOT_MAX = 36 ** 4 - 1        // #9571: four B64 chars per wire slot — 16796.15 in wink units
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 const B64V = Object.fromEntries([...B64].map((c, i) => [c, i]))
 export function encodeLine(line) {
@@ -2692,14 +2697,37 @@ export function encodeLine(line) {
         if (!Number.isInteger(w) || w < 0 || w > 63) return null
         body += B64[w]
     }
-    const code = `${line.seed.toString(36)}.${line.score.toString(36)}.${line.log.length.toString(36)}.${body}`
+    // #9571 — THE RIG RIDES THE SHARE WIRE TOO: the guest demo must re-live
+    // the record's physics, not a stranger's. The optional fifth clause
+    // carries the eight wire keys (RIG_WIRE_KEYS — the bank's closed set) in
+    // wink hundredths, four B64 chars a slot: the slot map is bijective, so
+    // the form is canonical and junk (length, alphabet) refuses the whole
+    // code. The clause rides only when the rig rides SOMETHING — an all-zero
+    // (or absent) rig leaves the code four-part, byte-identical to the
+    // pre-clause shape, so a barefoot host shares the old code shape and a
+    // v1-era code is the same words. A slot over the wire cap refuses the
+    // code like an oversized log; validRig is the junk bar (the bank's own).
+    let rigPart = ''
+    if (line.rig !== undefined && line.rig !== null) {
+        if (!validRig(line.rig)) return null
+        let any = false
+        for (const k of RIG_WIRE_KEYS) {
+            const h = Math.round((line.rig[k] || 0) * 100)
+            if (h > RIG_SLOT_MAX) return null
+            if (h > 0) any = true
+            rigPart += B64[Math.floor(h / 46656) % 36] + B64[Math.floor(h / 1296) % 36]
+                + B64[Math.floor(h / 36) % 36] + B64[h % 36]
+        }
+        if (!any) rigPart = ''
+    }
+    const code = `${line.seed.toString(36)}.${line.score.toString(36)}.${line.log.length.toString(36)}.${body}` + (rigPart ? `.${rigPart}` : '')
     return code.length <= SHARE_MAX_CODE ? code : null
 }
 export function decodeLine(code) {
     if (typeof code !== 'string' || code.length < 3 || code.length > SHARE_MAX_CODE) return null
     const parts = code.split('.')
-    if (parts.length !== 4) return null
-    const [seedS, scoreS, ticksS, body] = parts
+    if (parts.length !== 4 && parts.length !== 5) return null
+    const [seedS, scoreS, ticksS, body, rigS] = parts
     const seed = Number.parseInt(seedS, 36)
     const score = Number.parseInt(scoreS, 36)
     const ticks = Number.parseInt(ticksS, 36)
@@ -2713,7 +2741,29 @@ export function decodeLine(code) {
         if (v === undefined) return null
         log[i] = v
     }
-    return { seed, score, log }
+    // #9571: the rig clause — five parts carry the eight wire keys in
+    // RIG_WIRE_KEYS order, four B64 chars each in wink hundredths. Length or
+    // alphabet junk refuses the whole code; a clause that rides nothing
+    // decodes to no rig — the barefoot floor, the same words as a four-part
+    // code. The wire's precision is hundredths (no real rig value is below
+    // it — stances are multiples of 0.05), and the decode is the wire's
+    // integer over 100, so the round-trip with encodeLine is exact.
+    let rig
+    if (parts.length === 5) {
+        if (rigS.length !== RIG_WIRE_KEYS.length * 4) return null
+        rig = {}
+        for (let ki = 0; ki < RIG_WIRE_KEYS.length; ki++) {
+            let h = 0
+            for (let j = 0; j < 4; j++) {
+                const v = B64V[rigS[ki * 4 + j]]
+                if (v === undefined) return null
+                h = h * 36 + v
+            }
+            if (h > 0) rig[RIG_WIRE_KEYS[ki]] = h / 100
+        }
+        if (Object.keys(rig).length === 0) rig = undefined
+    }
+    return rig === undefined ? { seed, score, log } : { seed, score, log, rig }
 }
 
 /** Stored-bank law (#3381): what may live in localStorage — the same shape
