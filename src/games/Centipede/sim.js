@@ -19,6 +19,13 @@ export const MUSHROOM_POINTS = 1
 // arcade's four-shot chew was really a three-shot chew. Dice-free: a constant.
 export const MUSHROOM_HEALTH = 4
 
+// The arcade's shooter law (Atari, Inc. 1981 manual, "The Firing Mechanism"):
+// the player's gun holds ONE shot in flight — "It is very important that you
+// understand the difference between repeat fire and rapid-fire… the CENTIPEDE
+// Shooter" does not machine-gun; the next dart waits for the last to land,
+// hit or miss. The old < 3 cap let three darts ride the screen at once.
+export const MAX_BULLETS = 1
+
 // #9554 — THE EXTRA LIFE. Wikipedia (verbatim): "An extra life is awarded
 // every 12,000 points." A pure threshold law: the run tracks the next
 // threshold, every crossing banks one life, and the next one rolls forward
