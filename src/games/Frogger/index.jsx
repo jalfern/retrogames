@@ -672,51 +672,62 @@ const FroggerGame = () => {
         // "open mouths of alligators"); jaws closed = a mouth-line seam. Rect-only,
         // the board's pixel language; the mouth zone the sim kills on is the head
         // end, one cell deep.
-        const drawGator = (x, w, h, dir, open) => {
+        // #9506 river audit — the gator now shares the river's lane language:
+        // it sits IN the water like a log or turtle (body reaches the waterline,
+        // the same rgba contact shade darkens the water row), and it swims like
+        // a creature — a 2-frame tail sway on the turtle's fin cycle, one notch
+        // slower and heavier (tick/12 vs the fins' tick/9). Furniture doesn't
+        // move; a log that snaps is not furniture.
+        const drawGator = (x, w, h, dir, open, tick) => {
             const body = '#2f7a3a'
             const rim = '#4fae57'
             const shade = '#1c4a24'
-            // back band: rim light on top, shaded underside, plate seams
+            // back band: rim light on top, shaded underside, plate seams below
             ctx.fillStyle = body
-            ctx.fillRect(x, h - 11, w, 9)
+            ctx.fillRect(x, h - 10, w, 9)
             ctx.fillStyle = rim
-            ctx.fillRect(x, h - 11, w, 2)
+            ctx.fillRect(x, h - 10, w, 2)
             ctx.fillStyle = shade
-            ctx.fillRect(x, h - 4, w, 2)
+            ctx.fillRect(x, h - 3, w, 2)
+            ctx.fillStyle = 'rgba(0,0,0,0.3)'               // waterline shade, the log's own
+            ctx.fillRect(x + 1, h - 1, w - 2, 2)
             ctx.fillStyle = '#25632e'
-            for (let i = 6; i < w - 14; i += 8) ctx.fillRect(x + i, h - 10, 1, 6)
-            // tail: tapered steps at the rear end
+            for (let i = 6; i < w - 14; i += 8) ctx.fillRect(x + i, h - 8, 1, 5)
+            // tail: tapered steps at the rear end, swaying on the swim cycle
             const tailX = dir > 0 ? x : x + w - 6
+            const sway = Math.floor(tick / 12) % 2
             ctx.fillStyle = body
-            ctx.fillRect(tailX, h - 9, 6, 5)
+            ctx.fillRect(tailX, h - 8 + sway, 6, 5)
             ctx.fillStyle = shade
-            ctx.fillRect(dir > 0 ? tailX + 4 : tailX, h - 7, 2, 3)
-            // head at the drift end, eye on top
+            ctx.fillRect(dir > 0 ? tailX + 4 : tailX, h - 6 + sway, 2, 3)
+            // head at the drift end, lifted above the back, eye on top
             const headX = dir > 0 ? x + w - 12 : x
             ctx.fillStyle = body
-            ctx.fillRect(headX, h - 13, 12, 8)
+            ctx.fillRect(headX, h - 12, 12, 8)
             ctx.fillStyle = rim
-            ctx.fillRect(headX, h - 13, 12, 2)
+            ctx.fillRect(headX, h - 12, 12, 2)
             ctx.fillStyle = '#175a24'
-            ctx.fillRect(dir > 0 ? headX + 8 : headX + 1, h - 15, 3, 3)
+            ctx.fillRect(dir > 0 ? headX + 8 : headX + 1, h - 14, 3, 3)
             ctx.fillStyle = '#ffe14d'
+            // top socket row: the lifted upper prong (drawn later, h-13..h-10)
+            // must not swallow the eye when the jaws open
             ctx.fillRect(dir > 0 ? headX + 9 : headX + 2, h - 14, 1, 1)
             if (open) {
                 // jaws apart: dark gap with teeth, upper prong lifted, lower dropped
                 ctx.fillStyle = '#0b2a12'
-                ctx.fillRect(headX + (dir > 0 ? 4 : 0), h - 10, 8, 4)
+                ctx.fillRect(headX + (dir > 0 ? 4 : 0), h - 9, 8, 4)
                 ctx.fillStyle = '#ffffff'
-                ctx.fillRect(headX + (dir > 0 ? 5 : 1), h - 10, 1, 1)
-                ctx.fillRect(headX + (dir > 0 ? 8 : 4), h - 10, 1, 1)
-                ctx.fillRect(headX + (dir > 0 ? 5 : 1), h - 7, 1, 1)
-                ctx.fillRect(headX + (dir > 0 ? 8 : 4), h - 7, 1, 1)
+                ctx.fillRect(headX + (dir > 0 ? 5 : 1), h - 9, 1, 1)
+                ctx.fillRect(headX + (dir > 0 ? 8 : 4), h - 9, 1, 1)
+                ctx.fillRect(headX + (dir > 0 ? 5 : 1), h - 6, 1, 1)
+                ctx.fillRect(headX + (dir > 0 ? 8 : 4), h - 6, 1, 1)
                 ctx.fillStyle = body
-                ctx.fillRect(headX + (dir > 0 ? 2 : 0), h - 14, 10, 3)
-                ctx.fillRect(headX + (dir > 0 ? 2 : 0), h - 5, 10, 3)
+                ctx.fillRect(headX + (dir > 0 ? 2 : 0), h - 13, 10, 3)
+                ctx.fillRect(headX + (dir > 0 ? 2 : 0), h - 4, 10, 3)
             } else {
                 // closed: a mouth-line seam along the snout
                 ctx.fillStyle = shade
-                ctx.fillRect(dir > 0 ? headX + 5 : headX, h - 8, 7, 1)
+                ctx.fillRect(dir > 0 ? headX + 5 : headX, h - 7, 7, 1)
             }
         }
 
@@ -770,7 +781,7 @@ const FroggerGame = () => {
                 spansOf(lane).forEach(s => {
                     if (s.x > W || s.x + s.w < 0) return
                     if (lane.kind === 'log') drawLog(s.x, s.w, y + CELL / 2)
-                    else if (lane.kind === 'gator') drawGator(s.x, s.w, y + CELL / 2, lane.dir, jawOpen(lane))
+                    else if (lane.kind === 'gator') drawGator(s.x, s.w, y + CELL / 2, lane.dir, jawOpen(lane), gs.tickN)
                     // #9506 — warn a beat before the lane dives (same 45-tick
                     // window the attract seat treats as "diving soon").
                     else drawTurtles(s.x, s.w, y + CELL / 2, surfaced(lane), lane.dir, gs.tickN,
