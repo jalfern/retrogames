@@ -214,14 +214,29 @@ const MystGame = () => {
       return Math.max(0, Math.min(1, (rocketH(ride, t) - 24) / 110))
     }
 
+    // #9752 — the cage's own prose promises a shudder ("the cage shudders and
+    // sinks down its rails, cables singing"), but the glide ran smooth and the
+    // motor hiss outlasted a third of the slide. While a cage mesh is actually
+    // sliding, the cage shudders on its cables — a deterministic rotation
+    // jitter coupled to the remaining slide — and the rails clank at a fixed
+    // cadence under the hiss. The camera stays still (the still-camera law):
+    // the mechanism shudders, never the view. No entropy: the jitter is sin of
+    // the world clock, the clank cadence is the sim clock's own.
+    let rideClankT = -1
     const updateMech = (s, dt) => {
       const k = Math.min(1, dt * 2.4)
       const F = s.flags
+      const shudder = (m, v, phase) => {
+        const amp = Math.min(0.045, v * 0.005)
+        m.o.rotation.z = Math.sin(wt * 47 + phase) * amp
+        m.o.rotation.x = Math.sin(wt * 61 + phase * 2.3) * amp * 0.6
+        if (v > 0.05 && wt - rideClankT > 0.42) { rideClankT = wt; sfx('clank') }
+      }
       for (const m of mech) {
         switch (m.kind) {
-          case 'cageWalk': m.o.position.y += ((F.mechCarDown ? 0.6 : 15) - m.o.position.y) * k; break
-          case 'cageTop': m.o.position.y += ((F.mechCarDown ? m.y0 - 16 : m.y0) - m.o.position.y) * k; break
-          case 'cageShaft': m.o.position.y += ((F.mechCarDown ? m.y0 : m.y0 + 3.2) - m.o.position.y) * k; break
+          case 'cageWalk': { const d = (F.mechCarDown ? 0.6 : 15) - m.o.position.y; m.o.position.y += d * k; shudder(m, Math.abs(d), 0); break }
+          case 'cageTop': { const d = (F.mechCarDown ? m.y0 - 16 : m.y0) - m.o.position.y; m.o.position.y += d * k; shudder(m, Math.abs(d), 2.1); break }
+          case 'cageShaft': { const d = (F.mechCarDown ? m.y0 : m.y0 + 3.2) - m.o.position.y; m.o.position.y += d * k; shudder(m, Math.abs(d), 4.2); break }
           case 'doorTop': { const o = F.mechDoorOpen ? 1 : 0; m.o.position.x += (m.x0 + 1.95 * o - m.o.position.x) * k; m.o.rotation.y += (-0.9 * o - m.o.rotation.y) * k; break }
           case 'plateD': m.o.position.y += ((F.mechPlateD ? m.y0 - 0.07 : m.y0) - m.o.position.y) * k; break
           // #7937 — the forechamber's seam holds a warm light once the count
