@@ -189,7 +189,7 @@ const GRIND_DY = 0.52         // latch vertical tolerance
 // (or dropping onto it) drop the trucks onto the lip and ride it.
 const LIP_DOWN = 0.30         // m of extra downward latch reach for lip rails
 const CHAIN_BANK_T = 0.6      // s of clean riding that commits a combo
-const MANUAL_GRACE = 0.22     // s after landing a manual press still counts
+const MANUAL_GRACE = 0.34     // s after landing a manual press still counts (#9490: the ~20-frame THPS1 buffer — 0.34 measures 20 frames at a 6.7 ms boundary margin; 1/3 sat ON the boundary)
 const RUN_TIME = 120
 const FREE_TIME = 300
 export const SCORE_GOAL = 1200
