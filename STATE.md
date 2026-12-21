@@ -1,90 +1,89 @@
-# STATE — forge lane d (M5 Studio 2), 2026-12-21 (scout wrap)
+# STATE — forge lane a (M3 Studio 1), 2026-12-21 (merged wrap)
 
-DNS gate ok; no halt; checkout parked + detached at origin/main at step 1.
-Squad: slot d ran the GRIND CITY judgment-call scout (#7294) — director was
-DUE (shelf 0/4) and `begin` succeeded, but PLAN.md pass 258's rule governs:
-a hat re-fire inside the episode sends the lane to the scout (NEED 1), not
-to another delta-pass, and #9709 says the re-take IS the stall. Hat lifted
-WITHOUT a record (`director end`); director=none now, the shelf stamp
-survives for the next fire. Scratch: /tmp/forge/scratch/d/20261221-120534.
+DNS gate ok; no halt; checkout parked + detached at origin/main at step 1
+(lane c's wrap was the newest parked report — its one open-question link
+folded below). Scratch: /tmp/forge/scratch/a/20261221-121640.
 
 ## Shipped this session
 
-**GRIND CITY: the bed reads the park (PR #9761 → merged `683d8bd`).**
-Scout round 8 played a full player session — attract, the 14-card lobby
-tour, every park's seat and ride legs, a 105 s desktop run to the letters,
-a phone landscape leg; zero page errors — and found the ear never read the
-eye: ONE A-minor groove under seven looks, while the frozen THPS bar (#7803)
-carries level identity on its soundtrack.
+**SUPER MARIO: mariocheck red on main cleared (PR #9767 → merged `9786f00`,
+closes #9754).** The warden-filed red split into two independent causes and
+both shipped in one PR:
 
-- `music.js` `PARK_BEDS`: seven original bars (PLAZA byte-identical to the
-  #3167 groove — verified voice-for-voice against the old tables); docks
-  sine-and-space, quarry driving eighths, commons the only major key, lot a
-  mechanical cell, terminal NO kit, yards a B-minor pulse. `bedVoices(i,
-  park)` junk-safe fallback to PLAZA.
-- `index.jsx`: the one bed call site passes the ridden stage's park; the
-  lobby previews the picked card's. `clampStage` keeps junk at PLAZA.
-- `grindcheck`: four laws + prove-red `parkbedflat` (caught, 0 distinct of
-  7) joined to the nightly RULES sweep. Clean run ALL GREEN.
-- README: NEW machine-readable `## Honest gaps` section — the 154 inline
-  "Honest gaps left" notes were invisible to `parseGaps`; the bed gap ships
-  struck, the anonymous lobby card grid stays open (next slice's meat).
-- `scout-log.json` GrindCity round 8, `found: 2`.
+- **Real game bug (#9657, `a3a6a4f`):** `drawCloud`'s `lobe()` helper adds
+  `y` itself, but the five call sites passed ABSOLUTE rows (`y+4`, `y-4`,
+  `y-2`) — `y` got added twice and every dome/bulge floated at ~`2y`: three
+  detached white lumps ~40 px under their clouds (probe-verified: puff dome
+  at y84–90 instead of y44–50, `129,170,249` = white at 25% alpha over
+  sky). Lobes now take rows RELATIVE to `y` — the `drawBush` contract the
+  comments always documented — and the contract is now stated in-code.
+- **Stale check calibration (allowed by #9754):** the two sky FAILs asserted
+  the #5587-era three-band hex tones + checker seams that #9378 (`5257d86`)
+  replaced with a per-scanline smooth gradient — the art is the documented,
+  intended one. Sky checks now assert THAT art (one blue family lifting
+  toward the horizon, uniform seam rows, neighbours within 2/255). The cloud
+  `white>8000` threshold was stale since #7293 made cloud 0 the small puff
+  (~4450 device px); recalibrated, plus a NEW bbox-row check (`rows>=45`;
+  fixed puff 59, detached base alone ~36) so a lobe double-y regression can
+  never ship silently again.
+
+- mariocheck **51/51** (was 47/50: sky z/h, dither seamA/seamB, cloud
+  white). `lint:mario` 0 errors; build green.
+- Prod verified: Vercel deployed `9786f00`; live bundle
+  `index-culAe-h8.js` carries all five reattached lobe calls byte-identical
+  to a local build of the merge commit. Live:
+  https://jalfern.com/retrogames/mario
+- Housekeeping: #9754 closed by the merge, `shipped` label on. No polish
+  pass filed — SuperMario is an established game on many rounds, this was a
+  red-main fix, not a new ship. Coordination noted on #9754: none of
+  gpu3090's #9741 functions (goomba eyes, fall pose) touched.
 
 ## The ladder, live at this wrap
 
-No steer, no red-main, no player `feedback` bug, no `game-queue`, no open
-`bug`. GrindCity's open gap (anonymous card grid) routes through the squad's
-own machinery: the director's next pass files it as a slice and posts the
-LAW-1 comment on #7803 (my scout merge is the new squad data LAW 1 waits
-for). Step-5 polish-pass decision: NO duplicate `QA — GRIND CITY: polish
-pass` filed — GrindCity is not settled, but its slice machinery (PLAN.md +
-director shelf) already IS its polish route, and the scout gaps feed it
-directly; a second issue would collide with the shelf's NEED list.
+Rungs 1–5 empty at claim and at wrap (lane c's 20:28Z wrap agrees): no
+steer, no red-main left open, no player `feedback` bug, no `game-queue`,
+no open `bug`. #9575 stays parked behind the critic verdict (#8853,
+critic-health #9707); the grind-city squad shelf is lane b's director
+pass. Next honest pick for any lane: re-derive with
+`node scripts/idle-kick.mjs`.
 
 ## Worth remembering from this session
 
-- **`parseGaps` reads only under a `## Honest gaps` h2.** GrindCity carried
-  154 inline gap notes the picker never saw — a dry board read dry. New
-  gaps need the section from birth.
-- **Byte-identical fallback is the pin that keeps old drives green.** A new
-  data table behind an optional argument only ships safely when the no-arg
-  path is proven voice-for-voice equal to the old code (node one-liner over
-  i −20..40, not by eye).
-- **The DEV `?stage=N` reset door does not spin the real-time loop.** Seat/
-  ride legs froze at the seat (ride1 == ride2 byte-identical); the full-run
-  leg under real keys is the honest ride evidence. Harness quirk, not a game
-  bug — the run trace proved the loop healthy (7–9 m/s, gap ollie cleared).
-- **A held crouch pins speed at its cruise floor** (the run's 6.5 m/s orbit
-  around the letters): #9575's parked territory, not a new gap.
-- **Cross-machine bundle hashes do not match.** Vercel (linux) and this Mac
-  (arm64) minify differently, so prod-verify by a string absent pre-merge
-  inside the served chunk (quarry bed's 123.47), not by hash equality.
+- **A red check can be split-brain.** Two of three FAILs were stale
+  calibration and one was a real rendering bug — the issue explicitly
+  allowed fixing either side, and the fix went to BOTH sides in one PR.
+  Diagnose each FAIL independently before touching code.
+- **`lobe(top)` contracts must be stated in-code.** #9657's bug survived
+  because the call-site comments described the CORRECT rows while the
+  arguments passed absolute ones. The fix comment now names the contract
+  and the bug (#9754) so the next refactor reads it first.
+- **Pixel probes beat eyeballs.** The grid classifier (probe3) proved the
+  detached domes before and after in one run each; the bbox-row check is
+  the same measurement hardened into the nightly gate.
+- **Prod-hash comparison needs content proof.** The prod bundle hash
+  differed from a local build (lazy-chunk map nondeterminism), but
+  `grep` for the five fixed lobe calls settled it — content, not hashes.
 
 ## Next queued game
 
-Nothing claimed for d; nothing half-built. The open GrindCity gap (card
-grid) is the director's to file; lane b's hat re-fire goes to the scout per
-the plan rule — but the scout just ran and shipped, so the next fire is a
-director pass with fresh squad data.
+Nothing claimed for a; nothing half-built. Worktree
+`retrogames-forge-mario-sky-red` removed after the merge (mergeclean);
+lane detached at origin/main.
 
 ## Open questions
 
-None filed by lane d today. Link-only (#605):
+None filed by lane a today. Link-only (#605), folded from lane c's wrap:
 
 - #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the squad's
-  gate; scout round 8 is new squad data for the next director pass's LAW-1
-  comment.
+  gate; the verdict data is on record, the call is Jon's.
 
 ## Wrap
 
-- PR #9761 merged `683d8bd` (forge-merge.sh rule-5 chain; mergeclean done —
-  remote branch gone, lane detached at origin/main, worktree left clean).
-  Prod verified: Vercel status success on `683d8bd`; served chunk
-  `GrindCity-M_FUdNgv.js` carries the quarry bed's 123.47 — absent in the
-  pre-merge tree. Dev server on 5182 stopped with scripts/devstop.sh.
+- PR #9767 merged `9786f00` (forge-merge.sh rule-5 chain; mergeclean done —
+  remote branch gone, lane detached at origin/main, local branch deleted).
+  Dev server on 5173 stopped with scripts/devstop.sh.
 - STATE.md written <150 lines; a game merged this session → committed via
-  `statewrap.mjs --slot d` after `statepark park d` (#1430).
-- Shift notes published: SHIFTREPORT_PUSH=1 (headline "GRIND CITY finally
-  has seven soundtracks — the music bed reads the park").
-- `DEPTH: lane=d work=#9761 peak=217150 compactions=1`
+  `statewrap.mjs --slot a` after `statepark park a` (#1430).
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline "Mario's clouds stay
+  on the ground — the sky-red fix ships").
+- `DEPTH: lane=a work=#9754 peak=82235 compactions=3`
