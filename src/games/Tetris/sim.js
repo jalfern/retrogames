@@ -39,6 +39,17 @@ export const SCORE_LINES = [0, 40, 100, 300, 1200]
 export const SCORE_CAP = 999999
 export const PIECE_NAMES = ['L', 'J', 'O', 'S', 'Z', 'I', 'T']
 
+// #9489 — the cartridge's TOP SCORE table: top three, six-letter names. Pure
+// merge so tetrischeck can pin it without a browser: new entries (score > 0)
+// join the board, the best three survive, highest first. The cart erases this
+// on power-off; we persist it in localStorage — a deliberate web deviation
+// (README). Returns a fresh array; never mutates the input.
+export function mergeTop3(list, name, score) {
+    const out = [...(list || [])].filter((e) => e && e.score > 0)
+    if (score > 0) out.push({ name: String(name || 'AAA').slice(0, 6), score })
+    return out.sort((a, b) => b.score - a.score).slice(0, 3)
+}
+
 // ---- B-TYPE (the NES cartridge's fixed-lines game, issue #4265) ----
 // Official 1989 manual (Nintendo, transcribed at world-of-nintendo.com):
 //   "game B where you play for the highest score at the 25th line… the
@@ -228,7 +239,9 @@ function finishClear(s) {
     if (s.mode === 'B' && s.lines >= B_TARGET) {
         // The 25th line ends the game and pays the clear bonus
         // (real + LEVEL x 1000 + HEIGHT x 1000, capped like every score).
-        const bonus = Math.min(SCORE_CAP - s.score, (s.startLevel + s.height) * 1000)
+        // High-speed heart levels (#9489): the manual's LEVEL No. is the
+        // -10-corrected one — LEVEL 15 plays the bonus as LEVEL 5.
+        const bonus = Math.min(SCORE_CAP - s.score, ((s.startLevel >= 10 ? s.startLevel - 10 : s.startLevel) + s.height) * 1000)
         s.score = Math.min(SCORE_CAP, s.score + bonus)
         s.complete = true
         s.over = true
