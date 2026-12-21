@@ -2691,10 +2691,20 @@ const PitfallGame = () => {
                 // Swamp (#5193) — the ROM's BLUEPIT: static blue water, no
                 // pulse. A bog on contact, drawn wide and calm like the hole
                 // it is; the scene-3 vine is the swing over.
+                // #9508 round 3 — the bog now carries the hole's hazard
+                // language: an olive rim lip (the same lip drawPit rounds its
+                // opening with) cuts the top edge out of the background blue,
+                // and a deep stratum sinks the bottom toward the cave dark, so
+                // the pool reads as water cut INTO the ground instead of the
+                // background band showing through the olive.
                 ctx.fillStyle = '#386890'
                 ctx.fillRect(330, 354, 140, 116)
+                ctx.fillStyle = '#2A5578'
+                ctx.fillRect(330, 432, 140, 38)
                 ctx.fillStyle = '#4A7CA8'
                 ctx.fillRect(335, 356, 130, 3)
+                ctx.fillStyle = '#646410'
+                ctx.fillRect(327, 351, 146, 3)
             } else if (holePattern !== 'none') {
                 const isCrocWater = roomType === 'croc_pit'
                 const holeColor = isCrocWater ? '#386890' : '#000000'
