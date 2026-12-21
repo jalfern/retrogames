@@ -115,6 +115,31 @@ export function watchHorizon(stage) {
     return 8 + 2 * (stage || 0)
 }
 
+// ---------------------------------------------------------------------------
+// CRUISE ELROY (#9546) — the Dossier's red surge: Blinky alone outpaces the
+// pack while he is HUNTING, once the board's remaining dots fall under the
+// round's threshold. The #3661 ladder lifts every ghost equally; this is the
+// one ghost-specific lift, and it is the end-of-level pressure a veteran
+// expects. The exact machine table is UNVERIFIED in-repo (the same stance as
+// FRUIT's value table and the 1UP chime): this repo pins its own spec, in the
+// #3631 tradition — round 1 surges with 24 dots left, the threshold tightens
+// one dot per round, floor 8, so the surge stays an end-of-level event on
+// every round. Dice-free and pure: no rand draw, so the seed stream stands;
+// and below 700 points at most 70 pellets are gone (≥170 left), far above any
+// threshold, so the round-1 identity floor is untouched.
+// ---------------------------------------------------------------------------
+export const ELROY_ROUND1_DOTS = 24
+export const ELROY_FLOOR_DOTS = 8
+export const ELROY_FACTOR = 1.25 // +25 % — clears the pack (0.06–0.075), never past Pac-Man (0.15)
+export function elroyThreshold(round) {
+    const r = Math.max(1, round || 1)
+    return Math.max(ELROY_FLOOR_DOTS, ELROY_ROUND1_DOTS - (r - 1))
+}
+export function elroyActive(g, gs) {
+    const left = gs.dotsLeft || 0
+    return g.type === 'blinky' && g.state === 'chase' && left > 0 && left <= elroyThreshold(gs.round)
+}
+
 // Ghosts crawl on the tunnel mouths — row 14 OUTSIDE the ghost-house walls
 // (x ≤ 9 / x ≥ 18). The house interior (x 11–16) is not a tunnel.
 export const TUNNEL_X_MAX = 9
@@ -840,6 +865,10 @@ export function stepGhost(g, gs, rand, hooks = {}) {
         // today's baseline); scared/dead multipliers and the tunnel crawl then
         // stack on top, in this fixed order.
         currentSpeed *= SPEED_STAGES[speedStage(gs.score)].ghost
+        // #9546: Cruise Elroy stacks after the ladder — the ladder lifts every
+        // ghost, the surge lifts the red one alone, and elroyActive's state
+        // check keeps it a hunt law (never scared, never dead).
+        if (elroyActive(g, gs)) currentSpeed *= ELROY_FACTOR
         if (g.state === 'scared') currentSpeed *= 0.6
         if (g.state === 'dead') currentSpeed *= 3.0
         if (ghostSlowsAt(Math.round(g.x), Math.round(g.y))) currentSpeed *= 0.5

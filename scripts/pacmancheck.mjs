@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife } from '../src/games/Pacman/move.js'
+import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife, ELROY_ROUND1_DOTS, ELROY_FLOOR_DOTS, ELROY_FACTOR, elroyThreshold, elroyActive } from '../src/games/Pacman/move.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -438,6 +438,46 @@ console.log('progression: score stages, tunnel crawl, round-keyed fruit, energiz
         return Math.abs(g.x - 13) + Math.abs(g.y - 8)
     }
     ok(ghostRun(6000) > ghostRun(0), 'a stage-4 ghost covers more ground than stage 1', `${ghostRun(6000)} vs ${ghostRun(0)}`)
+
+    // Cruise Elroy (#9546): the Dossier's red surge — Blinky alone outpaces
+    // the pack while hunting once the board's dots fall under the round's
+    // threshold. Same one-step-from-rest pattern as the tunnel legs below:
+    // with nextDir preset on open ground (13,8 — the #3661 test's spot),
+    // progress IS the per-tick rate, so the legs read the multipliers off.
+    const elroyRun = (type, dotsLeft, score = 0, state = 'chase') => {
+        const g = { id: 1, x: 13, y: 8, color: '#ff0000', path: [], progress: 0, speed: type === 'blinky' ? 0.08 : 0.075, state, type, penTimer: 0, nextDir: { x: 1, y: 0 } }
+        const gs = { map: cloneMap(), pacman: { x: 1, y: 20, dir: { x: 1, y: 0 }, progress: 0 }, score, dotsLeft, round: 1 }
+        stepGhost(g, gs, seedRng(9546), {})
+        return g.progress
+    }
+    ok(elroyThreshold(1) === ELROY_ROUND1_DOTS && elroyThreshold(2) === ELROY_ROUND1_DOTS - 1 &&
+        elroyThreshold(17) === ELROY_FLOOR_DOTS && elroyThreshold(30) === ELROY_FLOOR_DOTS &&
+        elroyThreshold(undefined) === ELROY_ROUND1_DOTS && elroyThreshold(0) === ELROY_ROUND1_DOTS,
+        'the elroy threshold tightens one dot per round to a floor (#9546)',
+        `${elroyThreshold(1)} ${elroyThreshold(2)} ${elroyThreshold(17)} ${elroyThreshold(30)}`)
+    ok(elroyActive({ type: 'blinky', state: 'chase' }, { dotsLeft: 24, round: 1 }) &&
+        !elroyActive({ type: 'blinky', state: 'chase' }, { dotsLeft: 25, round: 1 }) &&
+        !elroyActive({ type: 'blinky', state: 'chase' }, { dotsLeft: 0, round: 1 }) &&
+        !elroyActive({ type: 'pinky', state: 'chase' }, { dotsLeft: 24, round: 1 }) &&
+        !elroyActive({ type: 'blinky', state: 'scared' }, { dotsLeft: 24, round: 1 }) &&
+        !elroyActive({ type: 'blinky', state: 'dead' }, { dotsLeft: 24, round: 1 }) &&
+        !elroyActive({ type: 'blinky', state: 'chase' }, { round: 1 }),
+        'elroyActive is a hunt law: the red ghost only, under the threshold, never scared/dead/cleared/fieldless (#9546)')
+    ok(elroyActive({ type: 'blinky', state: 'chase' }, { dotsLeft: 20, round: 5 }) &&
+        !elroyActive({ type: 'blinky', state: 'chase' }, { dotsLeft: 21, round: 5 }),
+        'the threshold follows the round (round 5 surges at 20 dots left)')
+    ok(Math.abs(elroyRun('blinky', 24) - 0.08 * ELROY_FACTOR) < 1e-9,
+        'Blinky surges once the board is under the threshold', `${elroyRun('blinky', 24)}`)
+    ok(Math.abs(elroyRun('blinky', 25) - 0.08) < 1e-9,
+        'Blinky keeps the base rate one dot above the threshold', `${elroyRun('blinky', 25)}`)
+    ok(Math.abs(elroyRun('pinky', 24) - 0.075) < 1e-9,
+        'the pack does NOT surge — the lift is the red ghost alone', `${elroyRun('pinky', 24)}`)
+    ok(Math.abs(elroyRun('blinky', 24, 6000) - 0.08 * 1.2 * ELROY_FACTOR) < 1e-9,
+        'the surge stacks AFTER the #3661 ladder (stage 4: 0.08 × 1.2 × 1.25)', `${elroyRun('blinky', 24, 6000)}`)
+    ok(Math.abs(elroyRun('blinky', 24, 0, 'scared') - 0.08 * 0.6) < 1e-9,
+        'a scared Blinky never surges — fright beats the hunt law', `${elroyRun('blinky', 24, 0, 'scared')}`)
+    ok(ELROY_ROUND1_DOTS < TOTAL_PELLETS - 70,
+        'the surge can never fire below the 700-point identity floor', `${ELROY_ROUND1_DOTS} < ${TOTAL_PELLETS - 70}`)
 
     // tunnel crawl: the mouths (row 14 x ≤ 9 / x ≥ 18) halve the base speed;
     // the ghost-house span of the same row does NOT
@@ -1294,6 +1334,12 @@ if (process.argv.includes('--mutate')) {
         ['the 1UP pays twice (#9628)', F,
             `if (tr.awarded || (score || 0) < EXTRA_LIFE_SCORE) return false`,
             `if ((score || 0) < EXTRA_LIFE_SCORE) return false`],
+        ['cruise elroy never fires (#9546)', F,
+            `if (elroyActive(g, gs)) currentSpeed *= ELROY_FACTOR`,
+            `if (false) currentSpeed *= ELROY_FACTOR`],
+        ['the elroy threshold never tightens (#9546)', F,
+            `return Math.max(ELROY_FLOOR_DOTS, ELROY_ROUND1_DOTS - (r - 1))`,
+            `return ELROY_ROUND1_DOTS`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
