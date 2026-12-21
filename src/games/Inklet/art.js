@@ -60,17 +60,29 @@ function resample(pts, step = 9) {
 // The hand-drawn line: perpendicular wobble around the true polyline, drawn
 // as one quadratic curve through midpoints. amp is in px; the physics never
 // sees any of it — this is the sketch over the machine.
-export function wobblyPath(ctx, pts, seed, amp = 1.5) {
+export function wobblyPath(ctx, pts, seed, amp = 1.5, deform = null) {
     if (pts.length < 2) return
     const rng = seedRng(ptsSeed(pts) + '#' + seed)
     const rs = resample(pts, 9)
+    // arc-length parameter for the deform: t in 0..1 along the resampled path
+    const cum = [0]
+    for (let i = 1; i < rs.length; i++) cum.push(cum[i - 1] + Math.hypot(rs[i][0] - rs[i - 1][0], rs[i][1] - rs[i - 1][1]))
+    const total = cum[cum.length - 1] || 1
     const wob = rs.map((p, i) => {
         if (i === 0 || i === rs.length - 1) return p // anchors stay true
         const a = rs[Math.max(0, i - 1)], b = rs[Math.min(rs.length - 1, i + 1)]
         const dx = b[0] - a[0], dy = b[1] - a[1]
         const l = Math.hypot(dx, dy) || 1
         const o = (rng() * 2 - 1) * amp
-        return [p[0] + (-dy / l) * o, p[1] + (dx / l) * o]
+        let x = p[0] + (-dy / l) * o, y = p[1] + (dx / l) * o
+        // the ring deform (#9757 #2) rides INTERIOR samples only: anchors
+        // pinned, true points untouched, and the rng stream never changes —
+        // so the wobble seed can't flicker frame to frame
+        if (deform) {
+            const d = deform(cum[i] / total)
+            if (d) { x += d[0]; y += d[1] }
+        }
+        return [x, y]
     })
     ctx.beginPath()
     ctx.moveTo(wob[0][0], wob[0][1])
@@ -144,7 +156,7 @@ export function makePaper(w, h) {
 }
 
 // ------------------------------------------------------- world geometry ----
-export function drawSeg(ctx, s) {
+export function drawSeg(ctx, s, ring = null, age = 0) {
     const pts = [[s.x1, s.y1], [s.x2, s.y2]]
     ctx.save()
     ctx.lineCap = 'round'
@@ -177,22 +189,44 @@ export function drawSeg(ctx, s) {
         const dx = s.x2 - s.x1, dy = s.y2 - s.y1
         const len = Math.hypot(dx, dy) || 1
         const nx = -dy / len, ny = dx / len // band normal
+        // the ring (#9757 #2): a struck band deforms like a fixed-ends string
+        // — two modes with sin(nπt) shape, each starting at zero displacement
+        // (an impulse), decaying τ = 0.32/n s, dead after 0.9 s. The deform
+        // is an offset on interior samples only, so the anchor pins never
+        // move and the two-colour language holds: ink strands, paper between.
+        let deform = null
+        if (ring && age >= 0 && age < 0.9) {
+            const W = 2 * Math.PI * 5.5 // fundamental: 5.5 Hz
+            const modes = [
+                [1, ring.amp * Math.sin(Math.PI * ring.u), 0.32],
+                [2, ring.amp * Math.sin(2 * Math.PI * ring.u) / 2, 0.16],
+            ]
+            deform = (t) => {
+                let ox = 0, oy = 0
+                for (const [n, a, tau] of modes) {
+                    const g = a * Math.sin(n * Math.PI * t) * Math.sin(n * W * age) * Math.exp(-age / tau)
+                    ox += ring.dx * g; oy += ring.dy * g
+                }
+                return [ox, oy]
+            }
+        }
         ctx.strokeStyle = PALETTE.ink
         ctx.lineWidth = 2.4
         for (const off of [-1.7, 1.7]) {
             wobblyPath(ctx, [
                 [s.x1 + nx * off, s.y1 + ny * off],
                 [s.x2 + nx * off, s.y2 + ny * off],
-            ], `band${s.x1}${s.y1}${off}`, 1.1)
+            ], `band${s.x1}${s.y1}${off}`, 1.1, deform)
             ctx.stroke()
         }
-        // tension sheen — a faint highlight riding the upper strand
+        // tension sheen — a faint highlight riding the upper strand, ringing
+        // with the strands so the band moves as one piece
         ctx.strokeStyle = PALETTE.inkFaint
         ctx.lineWidth = 1
         wobblyPath(ctx, [
             [s.x1 - nx * 2.8, s.y1 - ny * 2.8],
             [s.x2 - nx * 2.8, s.y2 - ny * 2.8],
-        ], `bandhi${s.x1}${s.y1}`, 0.7)
+        ], `bandhi${s.x1}${s.y1}`, 0.7, deform)
         ctx.stroke()
         // anchor pins: an ink dot with a cross tick through it at each end
         ctx.fillStyle = PALETTE.ink

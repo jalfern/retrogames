@@ -166,6 +166,8 @@ export function createSim(level) {
         d.contact = false
         let maxImpact = 0
         let impactPt = null
+        let impactN = null // the max-impact contact's normal + segment (#9757 #2)
+        let impactSeg = null
         for (const s of d.segs) {
             const cp = closestOnSegment(d.x, d.y, s.x1, s.y1, s.x2, s.y2)
             const dx = d.x - cp.x
@@ -216,7 +218,7 @@ export function createSim(level) {
                 nvx += jn * nx
                 nvy += jn * ny
                 d.vx = nvx; d.vy = nvy
-                if (-vn > maxImpact) { maxImpact = -vn; impactPt = { x: cp.x, y: cp.y } }
+                if (-vn > maxImpact) { maxImpact = -vn; impactPt = { x: cp.x, y: cp.y }; impactN = { x: nx, y: ny }; impactSeg = s }
             }
             d.contact = true
             d.contactN = { x: nx, y: ny }
@@ -249,7 +251,10 @@ export function createSim(level) {
         } else {
             d.airTime += dt
         }
-        if (maxImpact > 90 && impactPt) emit({ kind: 'bounce', speed: maxImpact, x: impactPt.x, y: impactPt.y })
+        // the bounce carries the contact normal + segment so the shell can
+        // ring the band it struck (#9757 #2): nx/ny point away from the
+        // surface at the max-impact contact, seg is the struck segment clone.
+        if (maxImpact > 90 && impactPt) emit({ kind: 'bounce', speed: maxImpact, x: impactPt.x, y: impactPt.y, nx: impactN.x, ny: impactN.y, seg: impactSeg })
 
         // pit + well
         if (d.y - d.r > d.killY) { die('pit'); return }
