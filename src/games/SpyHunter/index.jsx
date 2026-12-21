@@ -441,14 +441,18 @@ const SpyHunterGame = () => {
                 ctx.fillStyle = PATCH[p.t]
                 ctx.fillRect(p.x, py, p.w, p.h)
             }
-            // river
+            // river: one blue family in three tonal steps, shore to far channel
+            // (#9479 gap #1) — the same 2-3 tone language the road got in #9404,
+            // plus a dark waterline seam so the band stops hard-cutting into the
+            // rumble curb. Integer rects only, matching the 1:1 pixel contract.
             ctx.fillStyle = '#2a5fd0'
             ctx.fillRect(ROAD_R + 6, 0, W - ROAD_R - 6, H)
-            ctx.fillStyle = '#5d8fe8'
-            for (let i = 0; i < 6; i++) {
-                const wy = (i * 40 + scr * 1.15) % (H + 20) - 10
-                ctx.fillRect(ROAD_R + 14 + (i % 3) * 10, wy, 8, 2)
-            }
+            ctx.fillStyle = '#2352b4'
+            ctx.fillRect(ROAD_R + 40, 0, W - ROAD_R - 40, H)
+            ctx.fillStyle = '#3169da'
+            ctx.fillRect(ROAD_R + 6, 0, 10, H)
+            ctx.fillStyle = '#173a80'
+            ctx.fillRect(ROAD_R + 6, 0, 2, H)
             // road: one asphalt family in three lanes — the tints step by two
             // values only, so the surface reads as one poured road divided by
             // wear, not three mismatched patches. Shoulders get a darker apron
@@ -556,17 +560,33 @@ const SpyHunterGame = () => {
                 ctx.fillRect(px, wy, 1, ph)
                 ctx.fillRect(px + pw - 1, wy, 1, ph)
             }
-            // river: deterministic ripple rows — 2px light dashes + 1px dark seam
-            for (let y = 0; y < H; y += 5) {
-                const wy = (y + scr * 1.15) % (H + 20) - 10
+            // river ripples (#9479 gap #1): two deterministic layers scrolling at
+            // different rates — slow wide dark seams + fast narrow light caps, on
+            // different row pitches (4 vs 6) so they drift in and out of phase
+            // instead of gridding. Sparse foam glints ride the fast layer.
+            // texHash only, every rect integer, 1:1 pixel contract.
+            for (let y = 0; y < H; y += 4) {
+                const wy = Math.floor((y + scr * 0.55) % (H + 16)) - 8
                 if (wy < 0 || wy >= H) continue
-                const rx = ROAD_R + 10 + Math.floor(texHash(3, y) * 30)
-                if (texHash(7, y) < 0.5) {
-                    ctx.fillStyle = '#4d7fe0'
-                    ctx.fillRect(rx, wy, 10, 2)
-                } else {
-                    ctx.fillStyle = '#20499c'
-                    ctx.fillRect(rx, wy, 9, 1)
+                if (texHash(11, y) < 0.85) {
+                    const rw = 12 + Math.floor(texHash(13, y) * 11)
+                    const rx = ROAD_R + 9 + Math.floor(texHash(17, y) * (W - ROAD_R - 11 - rw))
+                    ctx.fillStyle = '#1d4694'
+                    ctx.fillRect(rx, wy, rw, 1)
+                }
+            }
+            for (let y = 2; y < H; y += 6) {
+                const wy = Math.floor((y + scr * 1.15) % (H + 16)) - 8
+                if (wy < 0 || wy >= H) continue
+                if (texHash(19, y) < 0.6) {
+                    const cw = 5 + Math.floor(texHash(23, y) * 7)
+                    const cx = ROAD_R + 9 + Math.floor(texHash(29, y) * (W - ROAD_R - 11 - cw))
+                    ctx.fillStyle = '#5d8fe8'
+                    ctx.fillRect(cx, wy, cw, 1)
+                    if (texHash(31, y) < 0.1 && wy > 0) {
+                        ctx.fillStyle = '#cfe0ff'
+                        ctx.fillRect(cx + Math.floor(cw / 2), wy - 1, 1, 1)
+                    }
                 }
             }
             // palms
