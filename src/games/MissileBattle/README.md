@@ -258,7 +258,10 @@ This PR ships the ground (item 1) only; one feature per PR — the other two
   reverting the write by hand).
 - The last `CITY LOST` toast paints over the end card's headline on every dark
   run — the sixth city's toast and `THE MAP WENT DARK` share the frame (text
-  over text; ART.md Rule 6's family). Open.
+  over text; ART.md Rule 6's family). — **CLOSED (#9494):** the toast's 500 ms
+  fade ghosted through the card's translucent scrim, so `finish()` now kills the
+  toast on the spot (no fade) and `startPlay` hands the fade back to the next
+  run; renderer-side only, sim hashes untouched.
 - The between-wave breather is a two-second `WAVE CLEAR +N` toast; the arcade
   paused on a scoring screen that counted each surviving city and base, so the
   player saw what the bonus was made of. Open.
