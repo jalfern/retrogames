@@ -343,6 +343,22 @@ if (( FG )); then
     WD=$!
     wait $OC; STATUS=$?
     kill $WD 2>/dev/null
+    # #9642: same hold as forge.sh — the client can exit while the server-side
+    # session still works; `session exit=` waits for this node's tap stream to
+    # go quiet (cap 20 min = slotlive's patience, #8724). merge = install,
+    # fail-open: no lib / no stream (builder, mbp have no tap) -> as before.
+    QUIESCE="$LOG_DIR/quiesce.mjs"
+    git -C "$REPO" show origin/main:scripts/lib/quiesce.mjs > "$QUIESCE" 2>/dev/null \
+        || cp "$REPO/scripts/lib/quiesce.mjs" "$QUIESCE" 2>/dev/null || true
+    case "$NODE" in
+        mini|mini2|studio|gpu3090) QSTREAM="$LOG_DIR/stream-$NODE.log" ;;
+        *) QSTREAM="" ;;
+    esac
+    if [[ -s "$QUIESCE" && -n "$QSTREAM" && -e "$QSTREAM" ]]; then
+        node "$QUIESCE" --stream "$QSTREAM" --grace 90 --cap 1800 >/dev/null 2>&1
+        QRC=$?
+        echo "$(date): exit hold rc=$QRC (#9642)" >> "$LOG"
+    fi
     echo "$(date): session exit=$STATUS" >> "$LOG"
     exit $STATUS
 fi
