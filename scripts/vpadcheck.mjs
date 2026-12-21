@@ -596,7 +596,11 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
     // no second button, so an empty button list is the honest declaration.
     const batch1 = {
         '/mario-classic': 'KeyX', '/galaga': null, '/pong': null, '/invaders': null,
-        '/pacman': null, '/asteroids': null, '/donkeykong': null, '/centipede': null,
+        '/pacman': null,
+        // #9496: ASTEROIDS left the move-/fire-only set — the 1979 cabinet's
+        // hyperspace button IS this game's #2001 panic reserve; it rides B as
+        // ShiftLeft, the code the sim already hears (Defender #3443 precedent).
+        '/asteroids': 'ShiftLeft', '/donkeykong': null, '/centipede': null,
         // #3443: DEFENDER left the move-/fire-only set — Jon's #2016 answer A
         // put the smart bomb on B (ShiftLeft, 3 per wave).
         '/defender': 'ShiftLeft', '/pitfall': null,

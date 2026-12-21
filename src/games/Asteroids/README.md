@@ -220,14 +220,16 @@ npm run lint:asteroids
   ours took the life and left the rock untouched (played live: three drops on
   the ship, three lives spent, three rocks intact, score frozen). Ramming was
   never a pure loss. Fixed same session — see "#9383 — the ram law".
-- **OPEN — hyperspace is unreachable on a phone:** the cabinet's fourth button
-  (and this game's own #2001 panic reserve) is Shift-only. The registry `pad`
-  entry declares no verbs, so `faceLayout` hides B and the component's
-  `secondAction={{ label: 'HYPERSPACE', code: 'ShiftLeft' }}` prop is dropped
-  in silence — the phone pad carries FIRE and an invisible stick, in BOTH
-  layouts (DOM-probed). A phone player can never panic-jump. Fix direction:
-  declare the verb in the registry `pad` so the chip renders; the component
-  law is already right.
+- **CLOSED by #9496:** hyperspace was unreachable on a phone — the cabinet's
+  fourth button (and this game's own #2001 panic reserve) is Shift-only, and
+  the registry `pad` entry declared no verbs, so `faceLayout` hid B and the
+  component's `secondAction={{ label: 'HYPERSPACE', code: 'ShiftLeft' }}` prop
+  was dropped in silence: the phone pad carried FIRE and an invisible stick in
+  BOTH layouts, and a phone player could never panic-jump. Fixed by declaring
+  the verb in the registry `pad` (`buttons: [{ label: 'HYPERSPACE', code:
+  'ShiftLeft' }]`, the Defender #3443 BOMB precedent) — the component law was
+  already right, and the chip now renders and dispatches the code the game
+  hears.
 - **OPEN — no HIGH SCORE:** the cabinet keeps and shows the machine's high
   score; the house pattern exists (`arcade.<slug>.top` in ArmorOptional /
   Autobattle / BigLoop / BlueBlur). Our HUD is SCORE / WAVE / spares only —

@@ -906,7 +906,12 @@ export const GAMES = [
     {
         path: '/asteroids',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        // #9496 — the pad carries the cabinet's fourth button: B = HYPERSPACE
+        // (ShiftLeft, the code the game already hears). Without the declaration
+        // faceLayout hid B and the component's secondAction prop was dropped in
+        // silence — a phone player could never panic-jump (Defender #3443 BOMB
+        // precedent: same stick layout, same declared code).
+        pad: { layout: 'stick', buttons: [{ label: 'HYPERSPACE', code: 'ShiftLeft' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'claude',
         genre: 'shooter',
         added: '2026-02-26',
