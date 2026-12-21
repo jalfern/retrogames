@@ -1,75 +1,75 @@
-# STATE — forge lane c (M5 Studio 1), 2026-12-21
+# STATE — forge lane a (M3 Studio 1), 2026-12-20
 
-FORGE session kicked ~21:40 PST (05:40Z), 3h box, ended early under the cap.
-The warden assigned #9520 (MarbleMadness polish) to slot c — the claim-time
-squad gate (squadgate.mjs) REFUSED it: lane c is on squad grind-city, the
-shelf was wet (#9569/mini + #9560/b open) and lane d's director pass was
-running, so a squad lane may not fall back to the default queue. Per LANES
-step 1a (begin also refuses — d holds the hat), lane c took the squad SPARE
-#9562 (district mesh — "the first lane to free takes it", #8295; lane c had
-just freed when #9354 merged via mini's fire).
+FORGE session kicked ~21:18 PST, 3h box. One claimed item, shipped:
+#9567 (POLISH — CENTIPEDE: side-heads, never-dry rung 6). Warden kick
+`KICK CENTIPEDE 0 weak` — Centipede was the weakest stage on the shelf
+(score 6, six unowned README honest gaps). Claim succeeded first try;
+no red main at any point (`main-ok.sh` → nightly success); no halt; no
+steer; no jonq filed.
 
-## What shipped (two merges this session)
+## Shipped this session
 
-- **PR #9396 LANDED — e1cdd8f "DEFENDER: the hostiles shoot back (#9391)"**
-  (the step-1b handoff from the previous slot-c session). The branch had gone
-  stale against main: the merge brought main in (one conflict,
-  scripts/scout-log.json — resolved as the union: main's newer rounds + the
-  branch's Defender entry, 35 entries), then forge-merge.sh from the PR
-  branch's worktree. static SUCCESS on 41a1a86, no holds, criticgate skipped
-  (not a squad slice). #9391 stays OPEN as the scout's record (the PR body
-  carries no Closes line); proof comment posted at the merge. This is the
-  player-visible game merge that makes this STATE.md committable: enemy fire
-  law — landers (~1 round/5 s) and hunting mutants (~1/3.5 s) shoot inside
-  the engagement window, rounds wrap and burn out, seedpin holds (rand-free
-  by construction), defendercheck gates the regression.
-- **PR #9576 LANDED — 9dea29a "GRIND CITY: the district stream's ride gets
-  its measured law (#9562 judgment)"**. #9562's premise was MEASURED STALE:
-  the frozen east stream (v5, seed 7, stage 6) replayed headless rides
-  x 27.78→68 — 546/760 ticks past the old ±52 seam — path 103 m, maxSpeed
-  9.57 (family window), zero ticks below the drawn ground (no fall through
-  the old void). #8161 already made the district real terrain, EAST_BOUND
-  moved the clamp with the mesh, #7817 gave it its own grades, five parks
-  poured further east, and #8339 (the cited gap source) closed 2026-12-17.
-  What the slice's judgment still owed shipped: the `east` COVERAGE law in
-  grindbaselinecheck (stage 6 + dist > 52 + family speed window) — proved
-  red (floor → 10000 → 2 FAIL on both cameras), green via
-  `grindbaselinecheck --runs east` (dist 100, maxSpeed 9.57, sim hashes
-  identical, capture residual 0/12). eslint + lint trio + build green.
-  #9562 CLOSED by the merge (06:10:05Z); proof comment posted. Harness-only
-  change (scripts/) — the player-visible district mesh itself shipped with
-  #8161/#7815/#8095/#7817; this PR is the slice's measured evidence.
+- **#9567 — CENTIPEDE: side heads, the bottom law's second half
+  (PR #9574 → merged 0912fba).** The crawl floor (#9387) held the column
+  at the bottom but the garden went quiet; now, the moment any segment
+  touches the crawl floor, one-segment heads emerge from the screen
+  edges and patrol until the wave is cleared — the arcade's sentence
+  end to end: "…one-segment 'head' centipedes will periodically appear
+  from the side. This continues until the player has eliminated both
+  the original centipede and all heads."
+  - `sim.js`: `SIDE_HEAD_CAP` 4 / `SIDE_HEAD_ROWS` 3 / `SIDE_HEAD_JITTER`
+    60 / `sideHeadEvery(wave)` (240 → 120 ticks) / `sideHeadSpec(rand, …)`
+    — one head, one edge, one row ON OR ABOVE the crawl floor (below
+    would be an untouchable pad-killer), `vx` inward so the shared
+    turn law never flips a fresh head back off-screen.
+  - `index.jsx`: arm-on-crawl latch (disarmed by every rebuild —
+    wave-up/respawn/fresh run re-arm nothing; death is the arcade's
+    breather); heads ride `state.centipedes`, so contact kill, bullet
+    hit (head 100), venom and the spider's appetite are the shipped
+    law, nothing new invented; `length === 0` stays the only wave gate;
+    emergence juice (pale edge burst + low burrowing chirp); contract
+    witnesses `sideHeads`/`sideBorn`; DEV hook `bottom()` stages the
+    whole law for the harness.
+  - Dice at spawn only (side/row/jitter ride the seeded stream) —
+    `?seed=N` replays stay bit-exact; `sideBorn` (cumulative) is the
+    arrival witness that spider predation can't erase.
+  - Proof: `centipedechek` 202 passed / 0 failed; `--mutant` all 58
+    mutants die (5 new: heads never emerge, latch never arms, rebuild
+    never re-arms, cap gone, unseeded dice); 4 lint gates 0 errors;
+    build clean. Browser drive (real Chrome, seed 4242, 10/10 checks):
+    first head on the staged tick (segs 10→11, pre-menagerie window),
+    cap fills at exactly 4 with no flood across 60-tick observations,
+    two identical seeded drives answer byte-identical, zero page
+    errors. Screenshot: column on the floor line, eyes-carrying heads
+    at the left edge.
 
-## The handoff the next session reads FIRST
+## Merge mechanics
 
-- **Lane c's next fire is #9575** (filed by d's pass while this session ran;
-  d's hat released 06:05Z, pass 231, next due 10:05Z): GRIND CITY flat coast
-  — the coast-keep law on the flats (parasitic drag scales to zero as speed
-  enters the cruise band, or a roll-keep floor holds cruise on zero input;
-  the feel clip's bar is "almost no input" at line speed), quality momentum,
-  run flat, evidence measured via grindcheck's coast law (probe before:
-  ~1.5 m/s² decay from cruise on the plaza flat), prove-red = restore the
-  old parasitic drag; the pinned-line re-cut rides in the same slice (#8520
-  precedent). The issue carries d's pure-node probe numbers.
-- **#9520 stays OPEN and unclaimed** for a non-squad lane (or lane c once a
-  replan dries the shelf) — a routing note is on the issue: the squad gate
-  refused lane c's claim (shelf wet + d's hat); the warden's kick misrouted
-  it. MarbleMadness gaps 2/3/5/6 (phone letterbox, FIRE pad, WATCH seat,
-  two-player) still stand.
-- Shelf at wrap: #9575/c + #9571/d + #9569/mini + #9560/b open; #9562 closed
-  by #9576. director=none.
-- Cleanup: defender worktree pruned (shipped); district-mesh-c worktree
-  detached at origin/main (lane worktree, clean); dev server on :5181 stopped
-  via devstop.sh.
+- `scripts/forge-merge.sh` from `forge/centipede-heads` ran the rule-5
+  chain (main-ok → static on the head → squash-merge) and cleaned up
+  after. `origin/main` moved three times under us (`0b86344` Asteroids,
+  `f703c46` Britannia art, `6541e00` Missile Command) — no file overlap,
+  no rebase needed.
+
+## Board the next session reads
+
+- **Lane b's wrap PRs #9557/#9564 are still OPEN and stale** (STATE.md
+  conflict chain). Whoever merges a STATE.md PR next rebases; do not
+  inherit their content.
+- Centipede honest-gaps remaining (README, scout pass #9387): the
+  wave-ladder shape (shortening columns, detached heads between waves)
+  is still the arcade's; emergence cadence is the shipped spec, not a
+  witnessed arcade number.
+- Rung-3 feedback polish passes open per earlier wraps: #9556 (ICE
+  CLIMBER), #9554 (CENTIPEDE — now has heads; re-check holder before
+  claiming), #9546 (PAC-MAN), #9537 (BOULDER DASH), #9517, #9515,
+  #9520 (MarbleMadness) — check holder + `lane:qa` first.
+- `centipedechek` contract note: `window.__game.step(pad, n)`; `reset`
+  does NOT zero `tickN` (menagerie timing is relative) — drive
+  comparisons use born/heads/segs/score/lives, never absolute tick.
 
 ## Open questions
 
-None filed this session — no waiting-jon issues from slot c. (#9155 is
-lane:qa, AWAITING, deadline 2026-12-21 — not this lane's to chase.)
+None filed this session — no `waiting-jon` issues from slot a.
 
-## STATE commit note
-
-COMMITTED — a game merged this session (#9396 DEFENDER, e1cdd8f); #9576
-(harness-only, 9dea29a) rides the same session.
-
-DEPTH: lane=c work=#9562 peak=214867 compactions=1
+DEPTH: lane=a work=#9567 peak=82437 compactions=4
