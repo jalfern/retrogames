@@ -1005,10 +1005,19 @@ const SuperMarioGame = () => {
             ctx.fillStyle = C.goomba
             ctx.fillRect(x, y + 6, 14, 4)      // body
             ctx.fillStyle = C.goombaShade; ctx.fillRect(x, y + 8, 14, 2) // underside shade
-            // eyes — whites with an angry brow riding the top row
-            ctx.fillStyle = C.white; ctx.fillRect(x + 2, y + 3, 3, 4); ctx.fillRect(x + 9, y + 3, 3, 4)
-            ctx.fillStyle = C.goombaFoot; ctx.fillRect(x + 2, y + 3, 3, 1); ctx.fillRect(x + 9, y + 3, 3, 1)
-            ctx.fillStyle = C.black; ctx.fillRect(x + 3, y + 4, 1, 2); ctx.fillRect(x + 10, y + 4, 1, 2)
+            // eyes — the era's face (#9788): smaller angled whites (a 3x2 block
+            // with a 1px outer-top step, 7 px of white where the stare carried
+            // 12) under a two-step brow that slopes down toward the middle,
+            // the pupil riding the inner edge under the brow's inner tip —
+            // a scowl, not a stare. Same palette, same 1px/2px grammar.
+            ctx.fillStyle = C.goombaFoot
+            ctx.fillRect(x + 2, y + 2, 2, 1); ctx.fillRect(x + 3, y + 3, 2, 1)   // brow, outer-high
+            ctx.fillRect(x + 10, y + 2, 2, 1); ctx.fillRect(x + 9, y + 3, 2, 1)  // brow, mirrored
+            ctx.fillStyle = C.white
+            ctx.fillRect(x + 2, y + 3, 1, 1); ctx.fillRect(x + 2, y + 4, 3, 2)   // white, stepped
+            ctx.fillRect(x + 11, y + 3, 1, 1); ctx.fillRect(x + 9, y + 4, 3, 2)  // white, mirrored
+            ctx.fillStyle = C.black
+            ctx.fillRect(x + 4, y + 4, 1, 2); ctx.fillRect(x + 9, y + 4, 1, 2)   // pupils, inner-lower
             // feet
             ctx.fillStyle = C.goombaFoot
             if (step === 0) { ctx.fillRect(x, y + 10, 5, 4); ctx.fillRect(x + 9, y + 10, 5, 4) }
