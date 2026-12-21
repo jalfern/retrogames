@@ -754,3 +754,15 @@ the gate-off-screen rule and the virtue+distance wording are untouched — only
 the legibility backing is new. Harness: britanniacheck pins the measured label
 (`lbl`, `lw`), the plate fill and geometry, and the `fillText` that draws it
 over the pill (+1 gate; proven to fail when the plate color mutates).
+
+## Biome edges melt into a dithered band (#9566, art & fidelity pass)
+
+The walk view's terrain switched per tile: each tile's 16px shade blocks kept
+their own biome palette, so every grass / dirt / mountain / forest border was
+a hard square staircase — the opposite of the soft, continuous ground
+`drawTile` exists for. Now a tile whose four-neighbour differs in terrain
+checks its outer 16px sub-block ring with an 8px checker of the neighbour's
+mid tone, on a global parity so the band runs continuously through tiles; the
+two borders interlock into a ~32px melt. Draw-time only — world hashes, the
+sim, controls and difficulty are untouched. Before/after stills ride the PR
+under `docs/art/britannia-edge-dither/`.
