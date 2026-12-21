@@ -107,6 +107,7 @@ export function makeRun(seed, opts = {}) {
         rand: rng,
         tick: 0,
         score: 0, // player 1's ledger (solo runs live here, verbatim)
+        lastBonus: 0, // #9540 — the wave-end bonus just paid; the card prints it
         // #3630 slice 2 — the alternating seat. turn is the player defending
         // the CURRENT wave; score2 is player 2's ledger; p2cpu marks the seat
         // the certified gunnerStep drives until a human joins on the keyboard.
@@ -206,6 +207,7 @@ function nextWave(gs) {
     let bonus = 0
     gs.cities.forEach((c) => { if (c.alive) bonus += 100 })
     gs.silos.forEach((s) => { if (s.alive) bonus += s.ammo * 50; s.ammo = 10 })
+    gs.lastBonus = bonus // #9540 — the card shows what the ledger pays
     addScore(gs, bonus)
     gs.waveBreak = WAVE_BREAK_TICKS // world seconds, never setTimeout (#1525)
     gs.events.push('wave')
