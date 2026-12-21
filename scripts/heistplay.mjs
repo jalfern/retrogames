@@ -213,12 +213,22 @@ r.check('world mounted for the briefing', perf.calls > 0, `${perf.calls} draw ca
 // draw calls: at the brief the cast is already on stage, and a total would punish the
 // rig for existing. What batching buys is a *level* of a few dozen meshes, so that is
 // what gets pinned.
+//
+// Pin history: 50 was calibrated when the batched level stood at 48. #9515's affordance
+// hardware (bullets 2-3) found the level already at its per-material floor — 52, every
+// furniture piece baked per material by bakeMeshes, every junk prop bucketed per
+// material — and added exactly two InstancedMesh kinds: the yard's bin latches (one
+// mesh for every hide-spot bin) and the loot piles' scuffs (one mesh for the whole job,
+// instances scale-zero until a pile is swiped). 54 = 52 + those two. The fence still
+// means what it always meant: a level that stops batching reads as hundreds, not
+// fifty-four. The next pass that needs a mesh merges materials or bumps this number
+// with a written reason here.
 const levelMeshes = await api(() => {
     let n = 0
     window.__heistTest.world().group.traverse(o => { if (o.isMesh) n++ })
     return n
 })
-r.check('level geometry stays batched', levelMeshes <= 50, `${levelMeshes} meshes for a whole job (${perf.calls} calls, ${perf.progs} programs)`)
+r.check('level geometry stays batched', levelMeshes <= 54, `${levelMeshes} meshes for a whole job (${perf.calls} calls, ${perf.progs} programs)`)
 r.check('triangle budget is sane', perf.tris > 2000 && perf.tris < 900000, `${perf.tris} tris`)
 
 // The brief screen is a drone orbit: prove the establishment shot exists, because a
