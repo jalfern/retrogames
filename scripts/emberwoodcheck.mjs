@@ -1586,7 +1586,16 @@ if (!SKIP_BROWSER) {
                 cok(s0.deathT < RISE_AFTER, `death observed inside the rise window (deathT=${s0.deathT})`)
                 const cardEarly = await page.evaluate(() => document.body.innerText.includes('ASH FALLS'))
                 cok(!cardEarly, 'the death card is NOT on screen while the rise is still gated')
-                await page.keyboard.press('KeyZ')
+                // A key TAP (keyboard.press) can land entirely between two rAF
+                // frames and readPad() never samples it — the shell decodes keys
+                // per frame from the held-keys set, so a HELD press (down, hold
+                // across frames, up) is the deterministic tap. Measured
+                // 2026-12-21 under load 12.7: tap -> the sim never saw the
+                // press; held -> the action fired every time. Same law as the
+                // #9357 desktop leg below.
+                await page.keyboard.down('KeyZ')
+                await page.waitForTimeout(120)
+                await page.keyboard.up('KeyZ')
                 await page.waitForTimeout(250)
                 const s1 = await page.evaluate(() => window.__emberwoodTest.state())
                 cok(s1.death === true, 'A inside the gate does not rise (the missing card was not lying)')
@@ -1594,12 +1603,24 @@ if (!SKIP_BROWSER) {
                     await page.waitForTimeout(100)
                     if ((await page.evaluate(() => window.__emberwoodTest.state())).deathT >= RISE_AFTER) break
                 }
-                const cardLate = await page.evaluate(() => document.body.innerText.includes('ASH FALLS'))
+                // The card renders at deathT > RISE_AFTER on the next PAINTED
+                // frame, and under load the rendered hud lags the sim state —
+                // wait for the text itself, never a fixed settle.
+                let cardLate = false
+                try {
+                    await page.waitForFunction(() => document.body.innerText.includes('ASH FALLS'), null, { timeout: 10000 })
+                    cardLate = true
+                } catch { /* the cok below reports the miss */ }
                 cok(cardLate, 'the death card lands once the window opens')
-                await page.keyboard.press('KeyZ')
-                await page.waitForTimeout(300)
-                const s2 = await page.evaluate(() => window.__emberwoodTest.state())
-                cok(s2.death === false, 'A once the window is open rises Ash again')
+                await page.keyboard.down('KeyZ')
+                await page.waitForTimeout(120)
+                await page.keyboard.up('KeyZ')
+                let risen = false
+                try {
+                    await page.waitForFunction(() => window.__emberwoodTest.state().death === false, null, { timeout: 5000 })
+                    risen = true
+                } catch { /* the cok below reports the miss */ }
+                cok(risen, 'A once the window is open rises Ash again')
             }
         }
 
@@ -2666,14 +2687,23 @@ if (!SKIP_BROWSER) {
                 `#9357 ${vp.tag} ${vp.width}x${vp.height}: the say bubble clears the pad band and any bottom-half type chip (bubble bottom=${m ? m.bubble : 'n/a'} vs band top=${bandTop}, chip top=${m ? m.pillTop : 'n/a'}${m && m.pillLower ? ' (bottom half)' : ''})`)
             await withBudget(pg.close(), 10000, `${vp.tag} bubble page close`)
         }
-        // desktop: no pad drawn -> --vcpad-h unset -> the 6rem anchor holds
+        // desktop: no pad drawn -> --vcpad-h unset -> the 6rem anchor holds.
+        // The bubble needs a REAL sampled press: keyboard.press (tap) can land
+        // entirely between two rAF frames and readPad() never sees it (measured
+        // 2026-12-21: tap -> no bubble element at all; held down/up across
+        // frames -> the bubble at gap=96). And the old message coerced a null
+        // bubble to 0 ("bottom gap=760px" for a MISSING bubble) — report n/a.
         const pd = await openGame(br, { url: URL, viewport: { width: 900, height: 760 }, start: true, hook: '__emberwoodTest' })
         await pd.waitForTimeout(400)
-        await pd.keyboard.press('KeyX')
-        await pd.waitForTimeout(400)
+        await pd.keyboard.down('KeyX')
+        await pd.waitForTimeout(120)
+        await pd.keyboard.up('KeyX')
+        try {
+            await pd.waitForFunction(() => !!document.querySelector('[data-msg-bubble]'), null, { timeout: 5000 })
+        } catch { /* measure() below reports the miss honestly */ }
         const md = await measure(pd)
-        cok(md && md.vcpad === 0 && Math.abs(md.innerH - md.bubble - 96) <= 2,
-            `#9357 desktop: no pad drawn, the bubble keeps its 6rem anchor (bottom gap=${md ? md.innerH - md.bubble : 'n/a'}px)`)
+        cok(md && md.vcpad === 0 && md.bubble !== null && Math.abs(md.innerH - md.bubble - 96) <= 2,
+            `#9357 desktop: no pad drawn, the bubble keeps its 6rem anchor (bottom gap=${md && md.bubble !== null ? md.innerH - md.bubble : 'n/a'}px)`)
         await withBudget(pd.close(), 10000, 'desktop bubble page close')
     })
 } else {
