@@ -111,6 +111,35 @@ export const PUSH_CAP = 11.0   // m/s ceiling of a standing push — 6.5 → 8.0
 export const CROUCH_KEEP = 0.35   // the two drag losses × this while committed
 export const CROUCH_STEER = 0.55  // steering authority × this — low and steady tracks wide
 export const CROUCH_MIN = 7.0     // m/s — inside the push band, so driving and holding are a real fork; #8520: 5.5 → 7.0 to stay ABOVE the new cruise floor (CRUISE_MIN 6.5 < CROUCH_MIN < PUSH_CAP 11 — the slice-139 ordering law)
+// ── #9575 COAST-KEEP ON THE FLATS ──────────────────────────────────────────
+// The feel clip's bar is almost no input at line speed: a skater who has
+// earned cruise speed keeps it without working. Before, the plaza's parasitic
+// roll bled EVERY flat tick — a pinned coast from 9.6 fell to 8.51 in ten
+// seconds and from 11 to 9.76, while the held crouch (CROUCH_KEEP 0.35) held
+// 10.55 — so keeping line speed demanded a verb (the crouch, or the push).
+// The coast-keep law hands the keep back to the coast: on flat (gm < 0.18,
+// the same bound the floor and the push read) the rolling resistance scales
+// toward zero INSIDE the cruise band (CRUISE_MIN, PUSH_CAP], so a rider
+// coasting at line speed keeps it with no input at all.
+// Both edges keep the old law, and the two constraints hold by construction:
+//   • at/below CRUISE_MIN the full drag still rides and the floor still lifts
+//     — the stall-recovery law (#8520) is untouched;
+//   • above PUSH_CAP the full drag still bleeds — MAXV is earned by the pump
+//     and the drops, never passively held (the push caps at PUSH_CAP, so the
+//     band's top IS the line speed the coast keeps), and the push still pays
+//     to climb from the floor into the band.
+// The pump is a transition verb (slope > 0.18 ⇒ gm ≥ 0.18 ⇒ this flat gate is
+// structurally shut there), so no pump line reads it and none is made
+// worthless; the crouch's own keep STACKS on top (a committed rider inside the
+// band keeps even harder — the posture is still the tightest hold). COAST_KEEP
+// is a share, not a switch: a hair of bleed is left so the flat still reads as
+// concrete, not ice. Measured: the grindcheck coast leg + scripts/gcstall.mjs.
+export const COAST_KEEP = 0.12   // the roll's share inside the cruise band — parasitic drag scaled toward zero, a hair of bleed left
+// The cruise band's drag share: 1 (the full parasitic law) at/below the floor
+// and above the cap, COAST_KEEP inside — the band is where a line cruises, and
+// inside it the coast keeps. Junk-safe: a non-finite speed reads 1 (full drag).
+export const coastKeepAt = (v) =>
+  Number.isFinite(v) && v > CRUISE_MIN && v <= PUSH_CAP ? COAST_KEEP : 1
 const OLLIE_VY = 4.6
 // WALL PLANT (#3941 slice 35 — the walls get a verb): drive INTO a steep wall
 // and press A. The board plants and converts the CLIMB you were carrying
@@ -2246,7 +2275,12 @@ export function step(s, input, dt = 1 / 60) {
     // 12 bled the pinned lines' steering too (v0 median 7.99 → 7.72); 10 keeps
     // the brake strictly stronger than the old law at every speed ≥ 8.
     s.speed -= Math.abs(turn) * Math.min(s.speed, 10) * CARVE * keep
-    s.speed -= s.speed * ROLL * dt * keep
+    // #9575 COAST-KEEP: on the flats the parasitic roll scales toward zero
+    // inside the cruise band (CRUISE_MIN, PUSH_CAP], so a coasting rider at
+    // line speed keeps it — the crouch is no longer the only way to cruise.
+    // Off the flats the full law rides; the crouch's own keep stacks on top.
+    const coastKeep = gm < 0.18 ? coastKeepAt(s.speed) : 1
+    s.speed -= s.speed * ROLL * dt * keep * coastKeep
     s.speed = Math.max(0, Math.min(MAXV, s.speed))
 
     // an inherent cruise floor: gentle ground never hard-sticks — a slow
