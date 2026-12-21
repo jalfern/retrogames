@@ -311,7 +311,7 @@ function climbFlightThreat(gs, p, cx, margin = 18) {
         // row — pricing it only stalls (measured: the L3 blubba wall). Below-row
         // walkers are the falling band's (#7138), not the climb's.
         if (w.y >= p.y - 13) continue
-        let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+        let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
         if (w.snail) sp = 0.3
         sp *= w.angry ? CFG.angryMul : 1
         // The projection WALKS the patrol, not a ray (#7607 stage 8). Two
@@ -1320,7 +1320,7 @@ export function decide(gs, idx = 0) {
         let clear = true
         for (const w of free) {
             if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
-            let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+            let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
             if (w.snail) sp = 0.3
             sp *= w.angry ? 1.6 : 1
             const isHot = w.kind === 'monsta' && w.hot && !w.snail
@@ -2099,7 +2099,7 @@ export function decide(gs, idx = 0) {
                     if (w.state !== 'walk' || !w.span || w.span.row !== targetRow) continue
                     // the same patrol speeds the drop-guard projects (#7605's
                     // monsta rides monstaSpd while hot — the price sees them too)
-                    let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                    let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                     if (w.snail) sp = 0.3
                     sp *= w.angry ? CFG.angryMul : 1
                     clear = Math.min(clear, Math.abs(w.x + w.dir * sp * 48 - cx))
@@ -2203,7 +2203,7 @@ export function decide(gs, idx = 0) {
                     let clear = Infinity
                     for (const w of free) {
                         if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
-                        let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                        let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                         if (w.snail) sp = 0.3
                         sp *= w.angry ? CFG.angryMul : 1
                         clear = Math.min(clear, Math.abs(w.x + w.dir * sp * 48 - px))
@@ -2298,7 +2298,7 @@ export function decide(gs, idx = 0) {
             let threatened = false, hotThreat = false
             for (const w of free) {
                 if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
-                let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                 if (w.snail) sp = 0.3
                 // Angry-for-the-whole-flight is the conservative read (#7335):
                 // a burst that cools mid-fall only makes this projection
@@ -2377,7 +2377,7 @@ export function decide(gs, idx = 0) {
                         let clear = Infinity
                         for (const w of free) {
                             if (w.state !== 'walk' || !w.span || w.span.row !== r2) continue
-                            let wsp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                            let wsp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                             if (w.snail) wsp = 0.3
                             wsp *= w.angry ? CFG.angryMul : 1
                             const wlo = w.span.c0 * CELL + HALF, whi = w.span.c1 * CELL + HALF

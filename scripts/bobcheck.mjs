@@ -259,6 +259,52 @@ function walkIntoAndPop(gs) {
     ok(gs.score - before2 === popPts + dropPts, 'the delta is the pop plus the same-tick drop pickup (the ledger, not the table)', `delta=${gs.score - before2} pop=${popPts} drop=${dropPts}`)
     ok(chainPay(5, BASE_PAY.pulppul) === 2000 && chainPay(5, BASE_PAY.tongling) === 3000 && chainPay(5, BASE_PAY.gouyu) === 1500, 'the ladder scales the per-enemy base (chain-6: 1500 / 2000 / 3000)')
 }
+// The hatch loop (#9484): trap -> pop -> baby -> item is the arcade's
+// signature. A popped adult leaves its baby at the pop spot — a FRESH id
+// (the pop proof's "roster lost it" law holds), the baby falls to the
+// surface below by the item's own gravity law, is re-trappable, and its
+// pop pays a fixed bounty plus a guaranteed fruit; no second stage hatches.
+{
+    const gs = makeGame(0)
+    const P = platformOf(gs)
+    rig(gs, P.row, 2, 8, 'zenchan')
+    ok(trapOnce(gs), 'the adult zenchan gets TRAPPED')
+    ok(walkIntoAndPop(gs), 'the player pops the trapped zenchan')
+    ok(!gs.enemies.some((e) => e.id === 900), 'the popped adult left the roster (the pop-proof law)')
+    const baby = gs.enemies.find((e) => e.baby)
+    ok(!!baby && baby.kind === 'zenchan', 'the pop hatched a zenchan baby')
+    ok(!!baby && baby.id !== 900, 'the baby is a fresh enemy, not the adult reborn')
+    // the fall: gravity to the surface below, then the landing span
+    let landed = false
+    for (let i = 0; i < 300 && !landed; i++) { step(gs, {}); landed = !baby.falling }
+    ok(landed && !!baby.span, 'the baby fell to a surface and took its landing span')
+    // re-trap the baby and pop it: fixed bounty + guaranteed fruit, no hatch
+    baby.state = 'trap'; baby.trapT = 0
+    gs.bubbles.push({ id: 950, kind: 'bubble', owner: 0, x: baby.x, y: baby.y, vx: 0, vy: 0, r: 8, max: CFG.bubbleMax, life: 200, letter: null, trapped: baby.id, hitIds: null, wob: 1 })
+    gs.players[0].x = baby.x; gs.players[0].y = baby.y; gs.players[0].vy = 0
+    gs.events.length = 0
+    step(gs, {})
+    const bpop = gs.events.find((e) => e.type === 'babyPop')
+    ok(!!bpop && bpop.pts === CFG.babyPay, `the baby pop pays the fixed bounty (${CFG.babyPay})`, `bpop=${JSON.stringify(bpop)}`)
+    ok(!gs.enemies.some((e) => e.baby), 'the baby is gone — no second stage hatches')
+    const fruit = gs.items.find((it) => it.kind === 'fruit') || gs.events.find((e) => e.type === 'fruit')
+    ok(!!fruit, 'the baby pop always drops a fruit (the generous dropper)')
+}
+{
+    // flame burns clean (#9484): a flame-popped trap leaves no baby — the
+    // fire is the power fantasy, the bubble is the economy
+    const gs = makeGame(0)
+    const P = platformOf(gs)
+    rig(gs, P.row, 2, 8, 'zenchan')
+    ok(trapOnce(gs), 'the adult gets TRAPPED for the flame test')
+    const bb = gs.bubbles.find((x) => x.trapped)
+    ok(!!bb, 'the trap bubble exists')
+    gs.bubbles.push({ id: 951, kind: 'flame', owner: 0, x: bb.x, y: bb.y, vx: 0, vy: 0, r: 7, max: 10, life: 40, letter: null, trapped: null, hitIds: [] })
+    gs.events.length = 0
+    step(gs, {})
+    ok(gs.events.some((e) => e.type === 'flameKill'), 'the flame pops the trapped bubble')
+    ok(!gs.enemies.some((e) => e.baby), 'flame burns clean — no baby hatches')
+}
 {
     const gs = makeGame(0)
     const P = platformOf(gs)
