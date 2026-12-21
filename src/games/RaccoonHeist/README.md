@@ -189,10 +189,10 @@ raising of the pin, not an accidental overshoot.
 | | Keyboard | Touch |
 |---|---|---|
 | Move | WASD / arrows | floating stick (re-anchors under the thumb) |
-| Sprint / Crouch | Shift or R / C or Ctrl | — / CROUCH |
+| Sprint / Crouch | Shift or R / C or Ctrl | SPRINT (toggle) / CROUCH |
 | Work | **E / Space / Z — tap to take, hold to chew** | big button, ring lights up when there is a verb |
 | Lure / Crew | F or B / Q or X | LURE (with a count) / CREW |
-| Look | drag, wheel to zoom, G to recentre | drag the right half |
+| Look | drag, wheel to zoom, G to recentre | drag the right half, pinch to zoom, CAM recentres |
 | Pause | `?` | `?` |
 
 The shared `<VirtualControls />` is deliberately **not** used: a discrete arrow-key pad
@@ -200,6 +200,23 @@ cannot express an analog thumb, and a 3D game driven by an 8-way tap-pad feels l
 shopping trolley through a letterbox. Arrow/Space are still handled, so key-driven harness
 code works. The pad is gated behind `isTouch() || ?pad=1` — on a mouse-and-keyboard
 machine it would just be two discs covering the level.
+
+SPRINT rides the right-hand cluster as a **toggle**, not a hold: the right thumb cannot
+hold it and work the action button at once. The engine makes a toggle safe — wind only
+drains while the stick is pushed (`mag > 0.1`), so an armed sprint that stops moving
+recovers, and under the wind floor the sim walks anyway. Before this button existed the
+dash lived only in three keyboard codes, so on a phone the escape half of the stealth
+economy did not exist at all: a spotted raccoon could walk (caught) or crouch (still
+caught, slower).
+
+The camera's fixes ride the same pad. **CAM** (beside SPRINT) is the twin of `G`: one
+tap pushes the same `'cam'` action the `KeyG` handler pushes, so it recentres through
+the engine's own path, not a copy of it. **Pinch** on the look surface is the twin of
+the wheel — two fingers, multiplicative ratio, the same 4.5–13 m clamp, spread =
+closer. One finger is still the orbit drag; a second cancels the drag (two thumbs
+orbiting one stick is how a camera ends up inside a wall) and lifting back to one
+re-anchors it, so the orbit never skips. Before these existed the pad's own footer told
+phone players to press `G` — a key their device does not have.
 
 ## Verifying
 
@@ -303,6 +320,36 @@ nearby watcher's `los / align / cover / light / rate / det`.
 
 ## Known gaps
 
+- ~~**SPRINT had no touch control**: the dash the sim calls "how you actually escape"
+  lived only in three keyboard codes, so on a phone the escape half of the stealth
+  economy did not exist — a spotted raccoon could walk (caught) or crouch (still
+  caught, slower), and this README's own controls table listed touch sprint as
+  "—".~~ **CLOSED by #9420** (scout): SPRINT is now a toggle on the pad's right-hand
+  cluster, amber when armed (the game's loud ink; CROUCH keeps the quiet green). A
+  toggle, not a hold: the right thumb cannot hold it and work the action button at
+  once, and the engine already makes a toggle safe — wind drains only while the stick
+  is pushed, so an armed sprint that stops moving recovers, and under the wind floor
+  the sim walks anyway. The registry controls line and the pause card say so on every
+  device, and `heistplay` taps the real button and pins that a stick-pushed sprint
+  drains wind above walk speed.
+- ~~**The camera's one-tap fixes have no touch equivalents, and the pad tells phone
+  players to press a key their device does not have**: `G` recentres behind the
+  raccoon and the wheel zooms, both keyboard/mouse-only, while the touch-only pad's
+  own footer hint reads "DRAG RIGHT SIDE = LOOK · G RECENTRE". Drag covers orbit, but
+  a player who swings the camera into the bank facade (one cell from spawn — the scout
+  frame has a quarter of the phone screen as brick) has only slow manual orbit to fix
+  it, and no pinch-zoom at all.~~ **CLOSED by #9420** (scout, slot a): the pad wears a
+  CAM button beside SPRINT — one tap pushes the same `'cam'` action the `KeyG` handler
+  pushes — and two fingers on the look surface pinch-zoom through the wheel's own
+  clamp (4.5–13 m, spread = closer). The footer, attract card and registry controls now
+  say what each device actually has, and `heistplay` taps the real CAM button and drives
+  synthetic two-pointer events on the canvas: a real-tap pin for the button, real
+  pointer events for the gesture.
+- **The HUD job line has no scrim and world lights ride behind it**: at phone size
+  "Job 01 · ten minutes past midnight" (cyan at 55% over the dark band) crosses lit
+  windows and lamp halos as the camera turns, and the sub-line plus the CART row lose
+  contrast exactly when the world is brightest behind them. The msg toast carries a
+  text-shadow; these two rows carry nothing.
 - **The camera now has an escape hatch, and the corner that needed it is pinned.** At
   `--throttle 64` (≈6 fps) the north-west pocket used to red two checks: the *actor* ends up
   8 cm inside `fur1` — the simulation puts the raccoon inside the mesh at a low frame rate —
