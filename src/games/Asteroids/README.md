@@ -154,9 +154,10 @@ this head in the full sweep).
 ## Sound ladder (#2001)
 Runtime-synthesized, all through `audioController`: the arcade's two-tone
 heartbeat whose tempo climbs as the field thins (`beat = max(22, 14 +
-rocks × 14)` ticks), the two-tone hover warble while any saucer is on
-screen, an arrival sweep, the alien's shot tick, and a stepped kill
-explosion. The shot is now a descending saw sweep, not a bare tick.
+rocks × 14)` ticks), the per-size hover throb while saucers are on screen
+(slow and low for the large, fast and high for the small — #9496), an
+arrival sweep, the alien's shot tick, and a stepped kill explosion. The shot
+is now a descending saw sweep, not a bare tick.
 
 ## Look polish (#2001)
 The vector bar of docs/ART.md. #8632 re-tuned the phosphor burn to match:
@@ -238,9 +239,11 @@ npm run lint:asteroids
   writes), shown as a `TOP` line under SCORE on the HUD panel, on the attract
   screen, and on GAME OVER beside FINAL SCORE. Draw-side only — never a sim
   field, never the dice stream.
-- **OPEN — the saucer's hover throb does not tell sizes apart:** the cabinet's
-  signature sound is a per-saucer throb — slow and low for the large, fast and
-  high for the small — how a player names the threat by ear. The shell plays
-  one uniform 560/470 warble for ANY saucer on screen (`gs.saucers.length > 0`
-  branch in `index.jsx`), so the 1000-point pinpoint shooter sounds exactly
-  like the 200-point sprayer.
+- **CLOSED by #9496:** the saucer's hover throb now tells sizes apart — the
+  cabinet's law: slow and low for the large, fast and high for the small, how
+  a player names the threat by ear. The shell keeps a Map keyed by saucer
+  identity (shell-side only, pruned as saucers leave the field): the 200-point
+  sprayer throbs every 12 ticks at 392/330 Hz, the 1000-point pinpoint shooter
+  every 6 at 659/554 — two alarms throb independently, phase-decorrelated off
+  `s.phase`. The uniform 560/470 warble that made every saucer sound alike is
+  gone (pinned in `asteroidscheck`, with a mutant that re-plants the old bug).
