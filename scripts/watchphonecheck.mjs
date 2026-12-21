@@ -179,9 +179,14 @@ ok(mounted === entries.length - Object.keys(SKIP_ATTRACT).length,
 // z-45) ride over the canvas edge at that width, so the HUD must clear them.
 {
     const src = read('src/games/BoulderDash/index.jsx')
-    ok(/left-\[calc\(5\.5rem[_+]+var\(--sal,0px\)\)\]/.test(src)
-        && /right: 'calc\(8\.25rem \+ var\(--sar, 0px\)\)'/.test(src),
-        'bd: HUD strip is inset clear of the ARCADE / PAUSE+mute chrome cluster')
+    // #9537: the dock stacks into two rows below sm and the insets tighten to
+    // the phone chrome — but the #2875 clearance is the law at EVERY width:
+    // the phone floor is left 4.75rem (ARCADE ends ≈4.25rem) / right 7.75rem
+    // (PAUSE+mute end ≈7.75rem), and sm-and-up keeps the old 5.5/8.25rem.
+    ok(/left-\[calc\(4\.75rem[_+]+var\(--sal,0px\)\)\]/.test(src)
+        && /right-\[calc\(7\.75rem[_+]+var\(--sar,0px\)\)\]/.test(src)
+        && /sm:right-\[calc\(8\.25rem[_+]+var\(--sar,0px\)\)\]/.test(src),
+        'bd: HUD strip is inset clear of the ARCADE / PAUSE+mute chrome cluster — the #2875 clearance holds at the phone floor too (#9537)')
     ok(/min-\[1200px\]:left-\[8\.5rem\]/.test(src),
         'bd: HUD clears the >=1200px SideRails (#5159 — the left board used to sit on the cave name)')
     ok(/>TIME</.test(src) && /hud\.timeSec/.test(src),

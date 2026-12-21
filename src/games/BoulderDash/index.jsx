@@ -1178,7 +1178,7 @@ const DashGame = () => {
                     boards at z-45) ride over the canvas edge; the 5.5rem inset put
                     the cave name under the left board. The right inset (8.25rem)
                     already clears the right one. */}
-                <div className="absolute top-2 left-[calc(4.75rem+var(--sal,0px))] sm:left-[calc(5.5rem+var(--sal,0px))] min-[1200px]:left-[8.5rem] right-[calc(7rem+var(--sar,0px))] sm:right-[calc(8.25rem+var(--sar,0px))] flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center gap-1 sm:gap-3 text-amber-50 font-mono text-xs whitespace-nowrap">
+                <div className="absolute top-2 left-[calc(4.75rem+var(--sal,0px))] sm:left-[calc(5.5rem+var(--sal,0px))] min-[1200px]:left-[8.5rem] right-[calc(7.75rem+var(--sar,0px))] sm:right-[calc(8.25rem+var(--sar,0px))] flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center gap-1 sm:gap-3 text-amber-50 font-mono text-xs whitespace-nowrap">
                     {/* #9537: below sm the one nowrap dock overflowed its inset box
                         at 390 px — the score landed under the mute glyph and PAUSE.
                         Now two stacked rows (level+clock / gems+score); the groups
