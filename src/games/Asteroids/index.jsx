@@ -62,6 +62,12 @@ const AsteroidsGame = () => {
         // edge and let the loop consume it (held sampling alone loses taps).
         let hyperLatch = false
 
+        // #9496 — HIGH SCORE: the cabinet keeps the machine's best across
+        // runs. House pattern `arcade.<slug>.top` (ArmorOptional/BigLoop/…).
+        // Draw-side only: never a sim field, never the dice stream.
+        let topScore = 0
+        try { topScore = Number(localStorage.getItem('arcade.asteroids.top') || 0) || 0 } catch { /* private mode */ }
+
         const seat = () => {
             gs.watching = true
             setWatching(true)
@@ -255,6 +261,13 @@ const AsteroidsGame = () => {
             }
             if (gs.saucers.length > 0 && gs.tickN % 8 === 0) {
                 audioController.playTone(gs.tickN % 16 === 0 ? 560 : 470, 0.045, 'square', 0.05)
+            }
+            // #9496 — the terminal banks the high score (house pattern). ev.over
+            // is stamped every tick past the end, so the compare is the guard:
+            // once banked, score > topScore is false. Attract never writes.
+            if (ev.over && !gs.attract && gs.score > topScore) {
+                topScore = gs.score
+                try { localStorage.setItem('arcade.asteroids.top', String(topScore)) } catch { /* private mode */ }
             }
             if (ev.over && !gs.attract && gs.watching) release(false) // the run ends in your hands (silent)
         }
@@ -534,20 +547,21 @@ const AsteroidsGame = () => {
             if (!gs.attract) {
                 // A plain band, the same plain-rect language as the rest
                 // of the frame (no roundRect dependency).
-                const hudH = 32
+                const hudH = 48 // #9496 — two rows: SCORE over TOP on the left
                 ctx.fillStyle = 'rgba(12,14,24,0.62)'
                 ctx.fillRect(6, 4, gs.width - 12, hudH)
                 ctx.strokeStyle = 'rgba(207,227,255,0.16)'
                 ctx.lineWidth = 1
                 ctx.strokeRect(6.5, 4.5, gs.width - 13, hudH)
 
-                drawStrokeText(ctx, `SCORE ${gs.score}`, 16, 12, 15, { color: '#eaf6ff' })
-                drawStrokeText(ctx, `WAVE ${gs.wave}`, gs.width / 2, 12, 15, { color: '#eaf6ff', align: 'center' })
+                drawStrokeText(ctx, `SCORE ${gs.score}`, 16, 11, 15, { color: '#eaf6ff' })
+                drawStrokeText(ctx, `TOP ${topScore}`, 16, 31, 11, { color: '#eaf6ff' }) // #9496 — the chase, always on the panel
+                drawStrokeText(ctx, `WAVE ${gs.wave}`, gs.width / 2, 20, 15, { color: '#eaf6ff', align: 'center' })
                 const spareSize = 0.48
                 for (let i = 0; i < Math.max(0, gs.lives - 1); i++) {
                     const bx = gs.width - 22 - i * 24
                     ctx.save()
-                    ctx.translate(bx, 19)
+                    ctx.translate(bx, 28)
                     ctx.rotate(-Math.PI / 2)
                     ctx.scale(spareSize, spareSize)
                     ctx.beginPath()
@@ -605,12 +619,14 @@ const AsteroidsGame = () => {
                 const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(gs.tickN / 18))
                 beamText("PRESS ANY KEY TO START", gs.width / 2, gs.height - 50, 20, pulse)
                 beamText("ATTRACT MODE", gs.width / 2, 50, 20)
+                beamText(`HIGH SCORE ${topScore}`, gs.width / 2, 74, 12) // #9496 — the cabinet shows the chase on the demo too
             }
             if (gs.over) {
                 beamText('GAME OVER', gs.width / 2, gs.height / 2 - 8, 22)
                 beamText(`FINAL SCORE ${gs.score}`, gs.width / 2, gs.height / 2 + 14, 14)
+                beamText(`HIGH SCORE ${topScore}`, gs.width / 2, gs.height / 2 + 34, 12) // #9496 — FINAL == HIGH means a new record
                 if (Math.floor(gs.tickN / 30) % 2 === 0) {
-                    beamText('PRESS ANY KEY TO PLAY AGAIN', gs.width / 2, gs.height / 2 + 36, 12)
+                    beamText('PRESS ANY KEY TO PLAY AGAIN', gs.width / 2, gs.height / 2 + 56, 12)
                 }
             }
         }
@@ -620,6 +636,7 @@ const AsteroidsGame = () => {
                 state: () => ({
                     attract: gs.attract, over: gs.over, score: gs.score, lives: gs.lives, wave: gs.wave,
                     shipX: gs.ship.x, shipY: gs.ship.y, angle: gs.ship.angle, rocks: gs.asteroids.length,
+                    top: topScore, // #9496 — QA reads the banked high score
                 }),
                 // #1637 b26 — the watch contract the pilot drives against.
                 watching: () => gs.watching,

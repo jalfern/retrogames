@@ -230,10 +230,14 @@ npm run lint:asteroids
   'ShiftLeft' }]`, the Defender #3443 BOMB precedent) — the component law was
   already right, and the chip now renders and dispatches the code the game
   hears.
-- **OPEN — no HIGH SCORE:** the cabinet keeps and shows the machine's high
-  score; the house pattern exists (`arcade.<slug>.top` in ArmorOptional /
-  Autobattle / BigLoop / BlueBlur). Our HUD is SCORE / WAVE / spares only —
-  the score chase that drives every arcade run has no surface here.
+- **CLOSED by #9496:** no HIGH SCORE — the cabinet keeps and shows the
+  machine's best, ours had no surface for the score chase. Now on the house
+  slot `arcade.asteroids.top` (ArmorOptional/BigLoop pattern): loaded at
+  mount (private-mode safe), banked at the terminal when the run beats it
+  (`ev.over` re-stamps every tick, so the compare is the guard; attract never
+  writes), shown as a `TOP` line under SCORE on the HUD panel, on the attract
+  screen, and on GAME OVER beside FINAL SCORE. Draw-side only — never a sim
+  field, never the dice stream.
 - **OPEN — the saucer's hover throb does not tell sizes apart:** the cabinet's
   signature sound is a per-saucer throb — slow and low for the large, fast and
   high for the small — how a player names the threat by ear. The shell plays
