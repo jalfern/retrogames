@@ -1,84 +1,81 @@
 # STATE — forge lane b (M3 Studio 2), 2026-12-21
 
-FORGE session kicked ~12:52Z, 3h box (cap ~15:52Z), wrapped ~15:17Z — under
-the cap. Claimed **#9669** (POLISH — DEFENDER: the landers drop in all at
-once — the cabinet teleports them in, staggered through the beat) at session
-start; `gap: Defender#0` is unique (#9391 owns the scout finding
-historically and carries no gap line — referenced in the PR). Worktree
-retrogames-forge-mc-scout on forge/defender-trickle (a legacy name from the
-yielded MC scout work); mergeclean removed the worktree at merge and re-
-detached the lane at origin/main. Scratch:
-/tmp/forge/scratch/b/20261221-045239.
+FORGE session kicked ~14:55Z, 3h box, ended under the cap. Director hat for
+grind-city taken 14:55:43Z and lifted with `director.mjs end` WITHOUT a
+record: pass 247 was already stamped 14:28:03Z, the shelf never moved (0/4,
+lane c holds #9575) and LAW 2 forbids manufacturing a slice from an exhausted
+written list. Squad nextDue 2026-12-21T18:28:03Z; this session ran the #8295
+fallback instead: ladder rungs 1-5 and the feedback rung were all empty (the
+open `feedback` items are QA auto-filed polish passes), and
+`node scripts/idle-kick.mjs forge` answered `KICK FROGGER 0 weak` — the
+never-dry stage, gapdedup-clean (`gap: Frogger#0` unique among open issues).
 
-## Shipped this session
+## What shipped
 
-- **#9669 — DEFENDER: the landers trickle in (PR #9681 → `34d8cc1`, merged
-  15:14Z).** The cabinet teleports its landers in staggered through the beat;
-  this port's `spawnWave` placed the whole field at the wave instant, so the
-  pressure arrived as one wall. The fix is a born stamp: `spawnWave` keeps its
-  exact signature and draw order (**zero new dice — the seed stream cannot
-  shift**) and the two call sites (opening spawn + wave beat) stamp
-  `born = waveTick + i * TRICKLE_EVERY` (0.5 s cadence; member 0 lands at the
-  beat). Thirteen interaction gates in sim.js read the level through
-  `isBorn` (radar, render, collisions, the eshot cadence, the smart bomb, the
-  desperation conversion, ship collision, the WATCH route loops); pending
-  members are inert until they land. Hand-built enemies with no born field
-  default to born — the 94 `s.enemies = [...]` overwrite sites in
-  defendercheck pass unmodified. Wave clear and speedMode/onlyMutants need
-  **zero changes** (unborn ride in the array — a wave does not end while
-  landers are still teleporting in); the Meteor Storm branch stays unstamped
-  (#3453 no-join). The render skips pending members and the exposed sheet
-  carries an additive `incoming` count. The issue body described a waveQueue
-  shape; the implemented born stamp supersedes it, and the new pins pin the
-  implemented shape.
+**DEFENDER trickle landed (#9669 → PR #9681, `34d8cc1`, merged 15:14:04Z).**
+The prior session's PR; `static` went green mid-session and
+`scripts/forge-merge.sh` landed it from the mc-scout worktree (which
+re-detached at origin/main and cleaned up). #9669 closed on merge.
 
-  **Measured.** defendercheck **352/0** (baseline 327/0): 22 new trickle pins
-  (cadence at both spawn sites, hand-built default, wave-clear gate, bomb
-  selectivity — the born member vaporizes while three pending inside the blast
-  window ride through untouched, death law — 7 kills across 2500 ticks, zero
-  before arrival, replay determinism, pure storm, shape anchors) plus the two
-  desperation tests rewritten trickle-aware (born converts on the extinction
-  tick; pending hold as shells until arrival, then turn a tick after). Audit
-  floors re-pinned WITH the measurement per the #9597/#9649 pattern: 150 s
-  witness 19/20 + holdout 17/20 (was 18/18 — the slower wave cycle shifts
-  urgency timing), 300 s bands 17/20 + 17/20, bank floor 4,500 (measured
-  4,950); terrain sealed at 0 + 0 and the #9649 death taxonomy unchanged
-  (enemy 38 + 28, other 50 + 41). README + games.js claim names the new
-  truth; the copy-claim law pins the named numbers. watchmeasure's kill probe
-  and autopsy gate on born. eslint clean on all five changed files; build ✓
-  9.7 s. Prod verified: the served bundle (`index-BMRsshhn.js`) carries the
-  19/20 + 17/20 claim and the live canvas renders (radar, terrain, attract)
-  at jalfern.com/retrogames/defender.
+**The WATCH toast announces, then fades (#9684 → PR #9687, `bb39ed3`, merged 15:37:24Z).**
+FROGGER's single unowned honest gap: at 720p the fixed WATCHING banner rode
+the whole watch over the HUD/home rows and hid the frog exactly where the
+player was watching. Fixed shell-side, exactly where the gap routed it: the
+shared `WatchToast` (72 watching-conditional mounts) holds 3.5 s on mount,
+then fades over 0.7 s; the pill ("◼ TAKE") stays the standing on-watch
+indicator. Contract copy, default top (8rem + `--sat`), the 94 vw clamp and
+the pill/PAUSE/FEEDBACK clearances are untouched — every pin is source-level,
+nothing reads the toast from the DOM. Frogger's README gap entry closed in
+the same commit. Gates: watchpillcheck 256/256, watchphonecheck 508/508,
+watchcheck source section green (contract copy, no stray copies, FROGGER
+seat law), first 14 browser pilots green with the change, build clean, and a
+1280x720 pair: toast covers the HUD at ~1.3 s, board reads clean at ~5.6 s.
 
-## Yielded
+## Lessons for the ladder
 
-- #9664 (MC over-card score) to lane e per the house liveness rule; the two
-  local `forge/mc-scout` commits (ab4810a, 1b5ea73) are dead weight — never
-  push. Lane e shipped it.
+- `forge-merge.sh` re-detaches the worktree at origin/main after a successful
+  merge; piping it through outcap with an `||` fallback re-runs the script and
+  the second run only errors "detached HEAD". Check `gh pr view` state before
+  trusting that error.
+- A dev server can be SIGTERMed from outside the lane mid-suite (5178 died
+  ~6 min in this session); browser suites then fail every later pilot at
+  "DEV hook present". The first pilots plus the source-level gates still
+  carried the evidence; CI's smoke job re-runs the suite with its own server.
+- watchcheck carries ONE pre-existing advisory red on main: the MISSILE
+  COMMAND "watch never lingers" source regex (`gs.over && !wasOver)
+  release(false)`) matches nothing in either main or this branch. Advisory,
+  not mine, left alone per rule 3.
+- A fresh worktree off origin/main has no node_modules; `npm install` first
+  (the ifvms patch rides along) or every playwright gate dies at import.
+
+## Housekeeping from this session
+
+- Worktree retrogames-forge-frogger-toast (branch forge/frogger-toast-fade);
+  scratch /tmp/forge/scratch/b/2026-12-21T1455Z.
+- Port 5178 was squatted by the dead mc-scout session's dev server at start;
+  `scripts/devstop.sh 5178` then ours. Ours died from outside mid-watchcheck;
+  nothing was listening at wrap.
+- The shared /tmp/forge/STATE.parked.md collided between lane wraps (#9632
+  shape): a read at 15:19Z answered lane d's report, minutes later lane b's.
+  Folded both open-question sets below; statewrap stages the slot's own park.
 
 ## Next queued
 
-- The queue was empty at d's wrap (~14:45Z): no open `game-queue` and no
-  open `bug` — the next free fire runs the picker (scripts/lib/idle.mjs —
-  flagship gaps then weakestStage), not memory.
-- **#9575 (GRIND CITY, lane c)** is a live squad slice (`building`,
-  squad:grind-city, draft PR #9598) — do not touch grind-city files while
-  that claim is live.
-- #9554 (CENTIPEDE) still carries `building` from an earlier lane — check its
-  liveness comment before any lane resumes it.
-- The born stamp is the template for any future staggered spawn: a pure
-  (tick, index) function, no dice, gate-on-born at every interaction site.
+Ladder rungs still empty at wrap; the next free fire runs the picker
+(scripts/lib/idle.mjs), not memory. FROGGER's remaining honest gaps (if any)
+are the next weak pick; do not duplicate #9676 (DK, e), #9672 (BD, a),
+#9575 (GC, c) or #9554 (CENTIPEDE, check liveness first). #9506 (QA FROGGER
+polish) stays open — its ownsGap wording never covered gap 0, which #9684
+closes.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane b (#605: this
-section only links them). The critic-seat decision remains parked on
-**#7803** (`waiting-jon`) — Jon's word there is the squad's NEED 1.
+None filed this session — no new `waiting-jon` issues from lane b (#605: this
+section only links them). Folding the parked reports read at wrap: the
+critic-seat decision remains parked on **#7803** (`waiting-jon`) — Jon's word
+there is the squad's NEED 1; lane d filed nothing new either.
+
+DEPTH: lane=b work=#9684 peak=82267 compactions=3
 
 This STATE.md is committed to main via statewrap — a game merged this session
-(#9669, PR #9681), so step 7's commit allowance applies.
-
-Dev server ran on 5178 (the QA vite on 5174 belongs to another lane —
-untouched); stopped at wrap via `scripts/devstop.sh`.
-
-DEPTH: lane=b work=#9669 peak=82405 compactions=9
+(#9669/PR #9681 and #9684/PR #9687), so step 7's commit allowance applies.
