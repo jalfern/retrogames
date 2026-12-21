@@ -658,7 +658,7 @@ export const STANDERS = [
     // #9513 — the corridor's crowd edges: standing figures where the line
     // passes, seated on the plaza's flat and clear of the ridden ground —
     // watching the run, never a new density pass
-    { x: 8.2, z: -13.5, ry: Math.PI * 0.6, kind: 'watch' },    // the gap-lane east shoulder
+    { x: 8.2, z: -13.25, ry: Math.PI * 0.6, kind: 'watch' },    // the gap-lane east shoulder
     { x: 12.5, z: -14.0, ry: Math.PI * 1.2, kind: 'lean' },
     { x: 9.5, z: 12.0, ry: Math.PI * 0.3, kind: 'watch' },     // the cruise's east wiggle margin
     { x: -23.0, z: 6.5, ry: Math.PI * 0.5, kind: 'lean' },
@@ -1789,7 +1789,11 @@ export const PLAZA_CORRIDOR_ANCHORS = [
     // the diagonal, planters closing its west edge
     { kind: 'planter', x: -22.8, z: 1.8, ry: -0.2, s: 1 },
     { kind: 'curb', x: -20.5, z: 3.8, ry: -0.3, s: 1 },
-    { kind: 'lamp', x: -21.25, z: 8, ry: 0, s: 1 },
+    // the lens lane: the judging cam rides 3.6 m side-on, so anything tall
+    // inside that lane reads as a full-height pillar in front of the skater
+    // (#9513 critic pass) — the north end closes with a planter instead; the
+    // lamp run stays south of the lane at -22.5,-3
+    { kind: 'planter', x: -22.5, z: 7.81, ry: -0.1, s: 1 },
     { kind: 'curb', x: -22.0, z: 0.5, ry: 1.25, s: 1 },
     { kind: 'lamp', x: -22.5, z: -3.0, ry: 0, s: 1 },
     { kind: 'planter', x: -22.0, z: -6.5, ry: 0.15, s: 1 },
