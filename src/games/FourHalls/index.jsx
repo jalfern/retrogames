@@ -561,7 +561,15 @@ const FourHallsGame = () => {
                         lit++
                         // light pool: radial, 'lighter', clipped to the columns
                         // whose wall is not nearer than the sconce
-                        const r = Math.max(6, (1.6 * VH) / ty)
+                        // #9781 art pass: the pool was a tint, not a pour — the
+                        // look page's "torches pour amber pools onto brick" is
+                        // the world's one light story, and at 0.42*fog alpha a
+                        // 1.6-radius falloff the sconces read as dots on red.
+                        // The pool now carries: wider radius, hotter core, a
+                        // fatter mid stop so the amber wash reaches the floor
+                        // band under the sconce. Clip, fog and flicker laws
+                        // untouched — light still never leaks through corners.
+                        const r = Math.max(7, (2.0 * VH) / ty)
                         ctx.save()
                         ctx.beginPath()
                         let any = false
@@ -577,10 +585,10 @@ const FourHallsGame = () => {
                         if (any) {
                             ctx.clip()
                             ctx.globalCompositeOperation = 'lighter'
-                            const a = 0.42 * fog * flick
+                            const a = 0.78 * fog * flick
                             const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, r)
                             g.addColorStop(0, `rgba(255,158,64,${a.toFixed(3)})`)
-                            g.addColorStop(0.45, `rgba(255,110,40,${(a * 0.45).toFixed(3)})`)
+                            g.addColorStop(0.45, `rgba(255,110,40,${(a * 0.6).toFixed(3)})`)
                             g.addColorStop(1, 'rgba(255,90,30,0)')
                             ctx.fillStyle = g
                             ctx.fillRect(sx - r, ry0, r * 2, rh)
