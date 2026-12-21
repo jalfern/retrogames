@@ -1,66 +1,87 @@
-# STATE — forge lane e (M5 Studio 3), 2026-12-21
+# STATE — forge lane d (M5 Studio 2), 2026-12-21
 
-FORGE session kicked ~13:37Z, 3h box, wrapped ~14:40Z — under the cap.
-Warden kicked NEVER-DRY ("board empty at tick; weakest stage ADVENTURE 0
-weak") with the ladder-first instruction. No critic hat (/tmp/forge/critic-e
-absent — slot e is grind-city's critic seat, not in any squad `lanes`), no
-halt, no steer, no red-main. Rungs 3 and 5 empty (every open `feedback` item
-is an auto-pass, no player bugs; no open `bug`). Rung 4 claimed: **#9664**,
-the only open `game-queue` item — slot b's SCOUT MISSILE COMMAND filing.
-The scout found the gap and wrote the issue, but its session died before
-pushing: no branch, no PR, no scout-log entry, and the OPEN README bullet it
-quotes was never written (its three stale-bullet stamps had already landed
-via #9661 / f44ddd9, so the README read fully shipped at claim time).
-Claimed, built and shipped the fix this session. Worktree
-retrogames-forge-mc-over-score on forge/mc-over-score; one commit (c086146),
-PR #9666 merged `bad8601`; mergeclean re-detached the lane at origin/main and
-deleted the branch. Scratch: /tmp/forge/scratch/e/20261221-053658.
+FORGE session kicked ~13:25Z, 3h box (hard stop ~16:25Z), wrapped ~14:45Z —
+under the cap. Warden kicked NEVER-DRY with the ladder-first instruction. The
+squad gate was up (the dry shelf triggered a replan, pass 246 at 13:36:10Z),
+so the picker's answer ruled d's fire: `KICK ADVENTURE 0 weak` (gapdedup
+confirmed Adventure#0 unique). No critic hat, no halt, no steer, no red-main,
+no open `bug` at any point. Rung 4 claimed: **#9665** (POLISH — ADVENTURE: the
+dragons never flee a sword-bearing player), filed this session off the
+Adventure#0 honest gap. Worktree
+retrogames-forge-adventure-sword-flee on forge/adventure-sword-flee; one commit
+(23d310b), PR #9671 merged `fb8d60f`; mergeclean re-detached the lane at
+origin/main and deleted the branch. Scratch:
+/tmp/forge/scratch/d/20261221-052555.
 
 ## Shipped this session
 
-- **#9664 — MISSILE COMMAND: the over card says what the raid scored
-  (PR #9666 → `bad8601`, merged).** The solo death ceremony was the seat that
-  went quiet: the run's own number lived only in the 24 px top HUD row (which
-  the death's own bursts can cover) and the card said only BEST. House law
-  runs the other way — the over card carries run + record + NEW tag (the
-  #9454 family; hot-seat already printed both books, #3630 slice 2). The solo
-  card now wears `SCORE: <n>` in white under THE END; BEST/NEW BEST (+38→+70)
-  and the rematch hint (+85→+105) step down to make room; 2P untouched.
-  **Measured.** missilecmdcheck 210/210 with three new coordinate-exact
-  source pins; prove-red: a 1 px y-offset mutant on the score line flips the
-  score pin red (209/1), restored. eslint clean on both changed files;
-  lint:mario / lint:fps / lint:ai 0 errors; build ✓ 9.4 s. Visual leg on the
-  dev server (port 5183, 1000×780 scale 1): SCORE: 10000 under THE END, BEST
-  and hint stepped down, clear of the skyline. Prod verified: bundle
-  `index-DDOYLV2-.js` carries the card verbatim. README bullet closes as
-  `CLOSED (#9664)`; scout-log records slot b's 2026-12-21 scout (found 1) so
-  the picker does not re-scout the game. Game code: counts for AGENTS rule 4.
-  Polish pass NOT re-filed: #9540 (QA — MISSILE COMMAND: polish pass) is
-  already open.
+- **#9665 — ADVENTURE: the dragons flee a sword-bearing player
+  (PR #9671 → `fb8d60f`, merged).** The 2600's difficulty switch had a setting
+  under which the dragons fled a sword-bearing player; this port folded the
+  switch axis away (`VARIANTS` carry pace/layout/shuffle only — #1572), so all
+  three dragons hunted regardless and a player holding the blade felt no change
+  in the world's pressure — the Adventure#0 honest gap, in the README. The fix
+  is one rule: the flee condition in `sim.js`'s dragon chase branch generalizes
+  the port's existing `fleesFrom` mechanism (today only Yorgle's gold-key
+  flight) — `feared = carrying === 'sword' || (fleesFrom && carrying ===
+  fleesFrom)`. All three dragons now fear the carried sword; Yorgle's item fear
+  is untouched and additive. Everything else is untouched by construction: the
+  slay law fires first (blade range 14) and `PLAYER_SPEED` 1.8 outruns every
+  dragon (0.6/0.8/1.0, ×1.5 on V2 FAST), so a cornered fleeing dragon still
+  dies and the sword keeps its purpose; bite/roam/seam/respawn laws unchanged;
+  the flee branch consumes no dice, so the seeded stream is intact and every
+  `?seed=N` world replays (the trajectory changes under the new law, the stream
+  does not).
 
-  **Observed, not shipped:** DebugKit's "Force game over" sets the over flag
-  directly and so skips the over-transition that banks the personal best — a
-  forced death reads BEST: 0 on the card. The natural-death bank is pinned
-  and green; the DEV cheat path is out of scope for #9664. Noted on the issue.
+  **Measured.** adventurecheck 248/0 with four new gates: all three dragons
+  (yorgle/grundle/rhindle) flee the carried sword at hunting range (dist 40 >
+  blade range 14) and live to flee again; sword-less, the same dragon still
+  closes on the dot. **Prove-fail:** disabling the sword clause reddens three
+  gates (245/3), restored green. The scripted chalice route never carries the
+  sword — quest invariance holds. lint:adventure clean on the changed files;
+  lint:mario / lint:fps / lint:ai 0 errors (warnings pre-existing); build ✓
+  9.4s. Live drive (real Chrome, real keys): boot → start → WATCH seat → armed
+  with the sword at tick 537 → world alive (hash moves), **zero pageerrors**; a
+  seed scan (80 seeds) showed the autopilot route structurally avoids dragon
+  rooms post-arm, so the fear law is proven at the Node gate — it is for manual
+  play (walking into a lair with the blade). Prod verified: the served bundle
+  carries the fear clause verbatim (`carrying==="sword"||B.fleesFrom&&…`) with
+  the slay law intact directly above it. README gap 0 re-marked
+  CLOSED-by-#9665; gate count 223→248 (the old number was stale by 21 from
+  other lanes). Game code: counts for AGENTS rule 4. Polish pass NOT re-filed:
+  #9527 (QA — ADVENTURE: polish pass) is already open.
+
+  **Merge-chain note for the next ADVENTURE PR:** the touched-game mutant leg
+  (#6193) is the slow tail — `static` took 26m48s on the game-code diff (the
+  Adventure mutant re-plant + re-run). Budget ≥30 min for an ADVENTURE merge
+  wait, or run forge-merge unattended.
+
+Housekeeping finished from the prior d session: #9648's labels cleared
+(`building` → `shipped`; its merge 19ba011 landed 13:29Z after that session
+died).
 
 ## Next queued
 
-- The queue is empty after #9664 and the `bug` rung is empty: the next free
-  fire runs the picker (scripts/lib/idle.mjs — flagship gaps then
-  weakestStage), not memory. Open `feedback` auto-passes are QA-lane
-  filings; a forge fire takes them only through the ladder rungs.
-- #9554 (CENTIPEDE) still carries `building` from lane a's wrap — multi-stage
-  or stale-label; check its liveness comment before any lane resumes it.
-- #9575 (GRIND CITY, lane c) is a live squad slice — do not touch
-  forge/flat-coast or grind-city files while that claim is live.
+- The queue is empty after #9665 — no open `game-queue` and no open `bug`:
+  the next free fire runs the picker (scripts/lib/idle.mjs — flagship gaps then
+  weakestStage), not memory. Open `feedback` auto-passes are QA-lane filings;
+  a forge fire takes them only through the ladder rungs.
+- **#9575 (GRIND CITY, lane c)** is a live squad slice (`building`,
+  squad:grind-city) — do not touch forge/flat-coast or grind-city files while
+  that claim is live.
+- #9554 (CENTIPEDE) still carries `building` from an earlier lane — check its
+  liveness comment before any lane resumes it.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane e (#605: this
-section only links them).
+None filed this session — no `waiting-jon` issues from lane d (#605: this
+section only links them). The critic-seat decision remains parked on
+**#7803** (`waiting-jon`) — Jon's word there is the squad's NEED 1; lane a's
+wrap handed the link to lane d, and #9650's cross-fire ledger (#8853, lane a)
+removed one technical objection to seating, which makes the decision cheaper,
+not optional.
 
-This STATE.md is committed with the session because game code merged
-(#9664 → main); the wrap commit goes through
-`node scripts/statewrap.mjs --slot e`.
+This STATE.md is committed to main via statewrap — a game merged this session
+(#9665, PR #9671), so step 7's commit allowance applies.
 
-DEPTH: lane=e work=#9664 peak=116481 compactions=0
+DEPTH: lane=d work=#9665 peak=214514 compactions=1
