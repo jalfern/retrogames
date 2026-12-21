@@ -41,16 +41,19 @@ const RUNNER_BEDS = ['runnerCity', 'runnerForge', 'runnerOrbit']
 const PALETTE = [
     // ZONE 1 — NEON MEGACITY (GREEN HILL): night city, sky traffic, green-cyan neon
     { sky0: '#04081a', sky1: '#0c1b38', accent: '#3dffa2', ring: '#8dffd6',
-        panel0: '#111c30', panel1: '#090f1e', seam: 'rgba(110,220,255,0.12)',
-        spike: '#b8ffe2', window: '#54f2c0', glow: 'rgba(61,255,162,' },
+        panel0: '#111c30', panel1: '#090f1e', seam: 'rgba(110,220,255,0.20)',
+        spike: '#b8ffe2', window: '#54f2c0', glow: 'rgba(61,255,162,',
+        deck: '36,58,92' },
     // ZONE 2 — MOLTEN FOUNDRY (EMBER GAUNTLET): furnaces, sparks, heat
     { sky0: '#160505', sky1: '#401306', accent: '#ff7a2e', ring: '#ffd27d',
-        panel0: '#2a1214', panel1: '#16090b', seam: 'rgba(255,160,90,0.12)',
-        spike: '#ffd9b0', window: '#ff9a4d', glow: 'rgba(255,122,46,' },
+        panel0: '#2a1214', panel1: '#16090b', seam: 'rgba(255,160,90,0.20)',
+        spike: '#ffd9b0', window: '#ff9a4d', glow: 'rgba(255,122,46,',
+        deck: '74,33,33' },
     // ZONE 3 — ORBIT (SKY LOOP): stars, a planet on the horizon, station struts
     { sky0: '#01020a', sky1: '#0b1233', accent: '#5b93ff', ring: '#a9c6ff',
-        panel0: '#0e1630', panel1: '#070b1a', seam: 'rgba(130,180,255,0.12)',
-        spike: '#cfe0ff', window: '#8fb4ff', glow: 'rgba(91,147,255,' },
+        panel0: '#0e1630', panel1: '#070b1a', seam: 'rgba(130,180,255,0.20)',
+        spike: '#cfe0ff', window: '#8fb4ff', glow: 'rgba(91,147,255,',
+        deck: '32,48,92' },
 ]
 
 // deterministic per-frame elements (no flicker, no RNG at draw time)
@@ -192,12 +195,22 @@ const deckTex = (zone, P) => {
     cv.width = W; cv.height = H
     const g = cv.getContext('2d')
     const rnd = srand(zone * 31337 + 17)
+    // #9379: an opaque lit metal face under the plate work. The strip used to be
+    // transparent over the void texture, so the ridden band sat DARKER than the
+    // sky behind it and the highway read as a neon line over a gap; the face gives
+    // the course its mass (mid-tone between sky and neon) and fades out at the
+    // foot so the void still shows through below. Seeded layout untouched.
+    const face = g.createLinearGradient(0, 0, 0, H)
+    face.addColorStop(0, `rgba(${P.deck},0.94)`)
+    face.addColorStop(0.72, `rgba(${P.deck},0.86)`)
+    face.addColorStop(1, `rgba(${P.deck},0)`)
+    g.fillStyle = face; g.fillRect(0, 0, W, H)
     // top bevel: the neon edge catches light on the plate lip, shade sits under it
-    g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(0, 0, W, 1)
-    g.fillStyle = 'rgba(0,0,0,0.34)'; g.fillRect(0, 1, W, 2)
+    g.fillStyle = 'rgba(255,255,255,0.24)'; g.fillRect(0, 0, W, 1)
+    g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, 1, W, 2)
     // the edge's own glow spills a few px onto the plate
     const tint = g.createLinearGradient(0, 0, 0, 14)
-    tint.addColorStop(0, P.glow + '0.10)')
+    tint.addColorStop(0, P.glow + '0.16)')
     tint.addColorStop(1, P.glow + '0)')
     g.fillStyle = tint; g.fillRect(0, 0, W, 14)
     // plate rows: horizontal seams with a light line under each dark one, and
@@ -209,28 +222,30 @@ const deckTex = (zone, P) => {
             // #7277 fix 2: mid-tone contrast lifted so the plate rows read at
             // play distance (they evaporated past ~2x zoom at 0.03/0.07); the
             // seeded layout is untouched — same rnd sequence, alphas only.
-            g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.13)'
+            // #9379: lifted again over the new opaque face — on transparent
+            // pixels these alphas had nothing to shade, so the rows never read.
+            g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.17)'
             g.fillRect(px, y0, Math.min(pw, W - px), 16)
             px += pw
         }
-        g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, y0 + 16, W, 1)
-        g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(0, y0 + 17, W, 1)
+        g.fillStyle = 'rgba(0,0,0,0.50)'; g.fillRect(0, y0 + 16, W, 1)
+        g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(0, y0 + 17, W, 1)
     }
     // speck grain + wear: the surface is used, not printed
     for (let k = 0; k < 240; k++) {
-        g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.10)'
+        g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.13)'
         g.fillRect(Math.floor(rnd() * W), 3 + Math.floor(rnd() * (H - 6)), 1, 1)
     }
     for (let k = 0; k < 7; k++) {
         const x0 = rnd() * W, y0 = 6 + rnd() * (H - 12), ln = 6 + rnd() * 9
-        g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 1
+        g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 1
         g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + ln, y0 + (rnd() - 0.5) * 3); g.stroke()
     }
     // bolt clusters at a seeded few plate corners
     for (let k = 0; k < 10; k++) {
         const x0 = Math.floor(rnd() * (W - 4)), y0 = 4 + Math.floor(rnd() * 3) * 17
-        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x0, y0, 2, 2)
-        g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(x0, y0 - 1, 1, 1)
+        g.fillStyle = 'rgba(0,0,0,0.40)'; g.fillRect(x0, y0, 2, 2)
+        g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(x0, y0 - 1, 1, 1)
     }
     // the strip's foot fades into the void haze the frame already paints
     const fade = g.createLinearGradient(0, H - 10, 0, H)
@@ -904,14 +919,14 @@ const MomentumGame = () => {
                 for (let wx = Math.ceil(x1 / 28) * 28; wx < x2; wx += 28) {
                     const wxs = wx - dx0, wys = yAt(wx) - dy0
                     ctx.beginPath(); ctx.moveTo(wxs, wys + 2); ctx.lineTo(wxs, Math.min(botCl, wys + 26)); ctx.stroke()
-                    ctx.fillStyle = 'rgba(255,255,255,0.10)'
+                    ctx.fillStyle = 'rgba(255,255,255,0.16)'
                     ctx.fillRect(wxs - 0.5, wys + 4, 1.5, 1.5)
                 }
                 ctx.strokeStyle = P.glow + '0.28)'; ctx.lineWidth = 5
                 ctx.beginPath(); ctx.moveTo(px1, py1); ctx.lineTo(px2, py2); ctx.stroke()
                 ctx.strokeStyle = P.accent; ctx.lineWidth = 2
                 ctx.beginPath(); ctx.moveTo(px1, py1); ctx.lineTo(px2, py2); ctx.stroke()
-                ctx.strokeStyle = P.glow + '0.14)'; ctx.lineWidth = 1
+                ctx.strokeStyle = P.glow + '0.18)'; ctx.lineWidth = 1
                 ctx.beginPath(); ctx.moveTo(px1, py1 + 9); ctx.lineTo(px2, py2 + 9); ctx.stroke()
                 // ---- #4171 substructure depth: the void under the deck moves ----
                 // Two dashed energy rails + deeper pylons below the seams; the dash
