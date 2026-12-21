@@ -345,11 +345,15 @@ nearby watcher's `los / align / cover / light / rate / det`.
   say what each device actually has, and `heistplay` taps the real CAM button and drives
   synthetic two-pointer events on the canvas: a real-tap pin for the button, real
   pointer events for the gesture.
-- **The HUD job line has no scrim and world lights ride behind it**: at phone size
+- **The HUD job line has no scrim and world lights ride behind it**: ~~at phone size
   "Job 01 · ten minutes past midnight" (cyan at 55% over the dark band) crosses lit
   windows and lamp halos as the camera turns, and the sub-line plus the CART row lose
   contrast exactly when the world is brightest behind them. The msg toast carries a
-  text-shadow; these two rows carry nothing.
+  text-shadow; these two rows carry nothing.~~ **CLOSED (#9515, QA mini)**: the stack
+  now sits on its own night-ink scrim — the bottom scrim's `rgba(2,8,14,…)` faded to
+  nothing, grown around the text by a padding/negative-margin pair so no glyph moves
+  and the HEAT row keeps the same rail — plus the msg toast's text-shadow idiom one
+  step tighter for 8–16 px lines.
 - **The camera now has an escape hatch, and the corner that needed it is pinned.** At
   `--throttle 64` (≈6 fps) the north-west pocket used to red two checks: the *actor* ends up
   8 cm inside `fur1` — the simulation puts the raccoon inside the mesh at a low frame rate —
