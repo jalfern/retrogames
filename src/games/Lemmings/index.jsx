@@ -126,8 +126,13 @@ const STEEL_BANDS = (() => {
     return out
 })()
 
+// #9517 art pass: the original's lemmings are white fur-creatures, not little
+// clothed humans. The whole body is one warm Amiga white; the hair cap is a
+// muted straw tuft (the hairstyle, not a hat) and the feet a shade deeper so
+// they plant on the ground. Dark eyes + the straw tuft carry the read at phone
+// size; the skill badges (gold climber / blue digger) are untouched.
 const LEM_COLORS = {
-    body: '#3fae4a', head: '#ffd9a0', hair: '#8a3b12', pants: '#2a5f9e',
+    body: '#e9e2cb', head: '#f6f1e1', hair: '#c9b283', pants: '#d0c4a7',
 }
 
 // #3844 OH NO! — the original screams over every death; this is the cry made
@@ -1136,11 +1141,11 @@ const LemGame = () => {
                     ctx.fillStyle = Math.floor(gs.tick / 3) % 2 ? '#ffd83d' : '#ff8c42'   // #3879 fuse spark spits
                     ctx.fillRect(px + 3, py - 2, 1, 1)
                 }
-                // #3879 LOOK: the little brown figures — a hair cap (fringe, a
-                // side strand at the back, a flick that flutters mid-stride) and
-                // a four-frame walk: the body bobs a pixel off the ground while
-                // a foot swings. Landing squash flattens the whole figure for a
-                // beat (knees, then relax) on the WORLD clock.
+                // #3879 LOOK (recoloured #9517 — white fur-creatures): a hair cap
+                // (fringe, a side strand at the back, a flick that flutters
+                // mid-stride) and a four-frame walk: the body bobs a pixel off
+                // the ground while a foot swings. Landing squash flattens the
+                // whole figure for a beat (knees, then relax) on the WORLD clock.
                 const walking = L.state === 'walk'
                 const ph = Math.floor(gs.tick / 6 + L.id) % 4
                 const flat = (squash[L.id] || 0) > 0
