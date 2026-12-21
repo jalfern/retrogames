@@ -1,10 +1,5 @@
 [
   {
-    "readme": "src/games/MarbleMadness/README.md",
-    "issue": 9437,
-    "reason": "#9705: words between 'by' and the hash broke the CLOSED-by law; the re-mark ships in open PR #9706 — this entry drains on that merge."
-  },
-  {
     "readme": "src/games/Centipede/README.md",
     "issue": 9554,
     "reason": "em-dash 'CLOSED —' form matches no closure law (lane e sweep 2026-12-21); re-mark suggested on #9554 — drains when its owner re-marks."
