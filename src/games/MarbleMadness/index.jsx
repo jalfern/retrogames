@@ -31,9 +31,12 @@ const isoY = (x, y, z) => OY + (x + y) * (TH / 2) - z * TZ
 // cabinet's per-section push-in: `camZoom` eases toward `camera.js`'s target,
 // tightening on the narrow sky bridges and pulling back over open aprons. All of
 // it is painter-side only; the deterministic sim in sim.js never sees it.
+// #9520 gap 2: the anchor X is scale-invariant (the world pass fits the design
+// width to the CSS width, so k*ANCHOR_X is always the frame's centre); the
+// anchor Y is set by resize() — 40% of the frame whatever its shape — so a tall
+// phone cabinet sees more course instead of letterboxing it.
 let camZoom = ZOOM_BASE
 const ANCHOR_X = W / 2
-const ANCHOR_Y = Math.round(H * 0.40)
 
 // #5375 art pass — skirts are texture, not flat fills (ART.md bar 3): each
 // skirt quad gets a vertical shade gradient (light at the top seam, dark into
@@ -66,6 +69,7 @@ const attractScript = () => {
 
 const MarbleMadnessGame = () => {
     const canvasRef = useRef(null)
+    const boxRef = useRef(null) // #9520 gap 2: the measured stage (cabinet box)
     const [paused, setPaused] = React.useState(false)
     const pausedRef = useRef(false)
     const [watching, setWatching] = React.useState(false) // #1637 WATCH: marblecheck's autopilot runs the course
@@ -85,6 +89,74 @@ const MarbleMadnessGame = () => {
         canvas.width = W
         canvas.height = H
         ctx.imageSmoothingEnabled = false
+
+        // #9520 gap 2 — the measured stage. The old box was `w-full
+        // max-w-[720px] aspect-[4/3]`: on a 390×844 phone the 512×384 canvas
+        // landed as 354×265 CSS between black bands (a third of the viewport),
+        // the 11px HUD strip rendered at ~7.7px, and the drag zone floated far
+        // above the pad chrome. resize() fits the box to the viewport (Asteroids'
+        // #3460 shape): 4:3 when it fits, height-fit on short landscape (the
+        // latent 640×426 overflow dies with it), and on TALL viewports the box
+        // fills the height (aspect capped 1:2) so the cabinet reaches the pad.
+        // The canvas then renders 1:1 CSS×dpr — no downscale — and the painter
+        // splits: the WORLD pass scales by k = cssW/512 (design space, marble
+        // anchored at 40% of whatever frame), the CHROME pass (HUD, banners,
+        // attract card, GAME OVER, compass) draws at cs = max(1, k) so text
+        // never renders below its designed px. Desktop answers cw×ch = 512×384
+        // and anchor 154 — the present layout, unchanged to the pixel.
+        let cssW = W
+        let cssH = H
+        let k = 1
+        let cs = 1
+        let cw = W
+        let ch = H
+        let dpr = 1
+        let anchorY = Math.round(H * 0.40)
+        const resize = () => {
+            const box = boxRef.current
+            const parent = box?.parentElement
+            if (!box || !parent || !canvas) return
+            const availW = parent.clientWidth - 32 // the p-4 shell
+            const availH = parent.clientHeight - 32
+            if (availW <= 0 || availH <= 0) return
+            const capW = Math.min(720, availW)
+            let boxW
+            let boxH
+            // the border-2 box is border-box: size it so the CONTENT (what the
+            // canvas fills) is the exact ratio — desktop then answers
+            // cw×ch = 512×384 and anchor 154, the present layout to the pixel.
+            if (availH > availW * 2) {
+                // tall portrait: fill the height, aspect capped 1:2
+                boxW = capW
+                boxH = Math.min(availH, capW * 2)
+            } else if ((capW - 4) * 3 / 4 + 4 <= availH) {
+                // 4:3 fits — the present behaviour
+                boxW = capW
+                boxH = Math.round((boxW - 4) * 3 / 4) + 4
+            } else {
+                // short landscape: height-fit (#3460 — the stage fits the
+                // viewport, not just the width cap)
+                boxH = availH
+                boxW = Math.min(720, Math.round((boxH - 4) * 4 / 3) + 4)
+            }
+            box.style.width = `${boxW}px`
+            box.style.height = `${boxH}px`
+            const rect = canvas.getBoundingClientRect() // content box, CSS px
+            if (rect.width <= 0 || rect.height <= 0) return
+            dpr = window.devicePixelRatio || 1
+            canvas.width = Math.max(1, Math.round(rect.width * dpr))
+            canvas.height = Math.max(1, Math.round(rect.height * dpr))
+            ctx.imageSmoothingEnabled = false // a canvas.width write resets it
+            cssW = rect.width
+            cssH = rect.height
+            k = cssW / W
+            cs = Math.max(1, k)
+            cw = cssW / cs
+            ch = cssH / cs
+            anchorY = Math.round((cssH * 0.40) / k)
+        }
+        window.addEventListener('resize', resize)
+        resize()
 
         let mode = 'attract'
         // #1637 mirror the mode for the shared WATCH chrome (toast/pill/hint)
@@ -115,7 +187,7 @@ const MarbleMadnessGame = () => {
         let camIsoX = 0
         let camIsoY = 0
         const resetCam = () => { cam.wx = gs.m.x; cam.wy = gs.m.y; cam.z = gs.m.z; cam.init = true; camZoom = ZOOM_BASE }
-        const toScreen = (x, y, z) => [ANCHOR_X + camZoom * (isoX(x, y) - camIsoX), ANCHOR_Y + camZoom * (isoY(x, y, z) - camIsoY)]
+        const toScreen = (x, y, z) => [ANCHOR_X + camZoom * (isoX(x, y) - camIsoX), anchorY + camZoom * (isoY(x, y, z) - camIsoY)]
         const marblePx = () => { const mm = gs.m; const s = toScreen(mm.x, mm.y, mm.z); return { x: s[0], y: s[1] - 5 * camZoom } }
         // Background depth pass (#4884 art & fidelity): the old starfield was
         // seeded `% 100`, so all seventy stars sat in a 100px band up top and
@@ -126,12 +198,16 @@ const MarbleMadnessGame = () => {
         // and slow drifting dust motes over the void so the space under the
         // course reads as depth. The vignette below darkens the void toward the
         // bottom edge; the course paints over it and stays bright.
+        // #9520 gap 2: the sky seeds are NORMALIZED (0..1) and stretched to the
+        // frame at draw time — stable across resizes (no re-seed jump when a
+        // phone's chrome slides), and the tall cabinet's void keeps the same
+        // three-tier texture the #4884 pass built.
         const stars = []
-        for (let i = 0; i < 70; i++) stars.push([(i * 173) % W, (i * 97) % H, (i * 37) % 3])
+        for (let i = 0; i < 70; i++) stars.push([((i * 173) % 997) / 997, ((i * 97) % 991) / 991, (i * 37) % 3])
         const deep = []
-        for (let i = 0; i < 60; i++) deep.push([(i * 211 + 53) % W, (i * 149 + 29) % H])
+        for (let i = 0; i < 60; i++) deep.push([((i * 211 + 53) % 997) / 997, ((i * 149 + 29) % 991) / 991])
         const dust = []
-        for (let i = 0; i < 26; i++) dust.push([(i * 211) % W, 150 + ((i * 137) % (H - 150)), 0.10 + (i % 4) * 0.04, 0.08 + (i % 3) * 0.06])
+        for (let i = 0; i < 26; i++) dust.push([((i * 211) % 997) / 997, 0.39 + 0.61 * (((i * 137) % 991) / 991), 0.10 + (i % 4) * 0.04, 0.08 + (i % 3) * 0.06])
 
         // ---- audio -----------------------------------------------------------
         // #1752: the races finally sing. A continuous virtuosic bed (original,
@@ -297,31 +373,39 @@ const MarbleMadnessGame = () => {
         }
 
         const draw = () => {
-            const sky = ctx.createLinearGradient(0, 0, 0, H)
+            // #9520 gap 2: one canvas pixel-pair per CSS pixel×dpr — the base
+            // transform is reset every frame; the world pass then scales by k
+            // and the chrome pass by cs (both see design-fitted coordinates).
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+            const sky = ctx.createLinearGradient(0, 0, 0, cssH)
             sky.addColorStop(0, SKY_TOP)
             sky.addColorStop(1, SKY_BOT)
             ctx.fillStyle = sky
-            ctx.fillRect(0, 0, W, H)
+            ctx.fillRect(0, 0, cssW, cssH)
             // #4884: bottom depth vignette FIRST (it darkens the void, not the
             // stars), then the field on top: deep tier + drifting void dust.
-            const vg = ctx.createLinearGradient(0, H * 0.55, 0, H)
+            // #9520 gap 2: the sky tiers live in CSS space now (normalized
+            // seeds stretched to the frame) — the tall cabinet's void keeps the
+            // texture at any shape.
+            const vg = ctx.createLinearGradient(0, cssH * 0.55, 0, cssH)
             vg.addColorStop(0, 'rgba(4,2,14,0)')
             vg.addColorStop(1, 'rgba(4,2,14,0.45)')
             ctx.fillStyle = vg
-            ctx.fillRect(0, (H * 0.55) | 0, W, H - ((H * 0.55) | 0))
+            ctx.fillRect(0, (cssH * 0.55) | 0, cssW, cssH - ((cssH * 0.55) | 0))
             ctx.fillStyle = 'rgba(255,255,255,0.7)'
-            for (const [sx, sy, tw] of stars) {
+            for (const [su, sv, tw] of stars) {
                 if ((gs.tick >> 4) % 3 === tw % 3) continue
-                ctx.fillRect(sx, sy, 1, 1)
+                ctx.fillRect(su * cssW, sv * cssH, 1, 1)
             }
             ctx.fillStyle = 'rgba(190,205,255,0.30)'
-            for (const [sx, sy] of deep) ctx.fillRect(sx, sy, 1, 1)
-            for (const [dx, dy, al, sp] of dust) {
+            for (const [su, sv] of deep) ctx.fillRect(su * cssW, sv * cssH, 1, 1)
+            for (const [su, sv, al, sp] of dust) {
                 ctx.fillStyle = `rgba(200,214,255,${al})`
-                ctx.fillRect((dx + gs.tick * sp) % W, dy, 1, 1)
+                ctx.fillRect((su * cssW + gs.tick * sp) % cssW, sv * cssH, 1, 1)
             }
 
             ctx.save()
+            ctx.scale(k, k) // #9520 gap 2: the world pass — design space, fitted to the CSS width
             if (shake > 0) {
                 shake--
                 ctx.translate((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4)
@@ -339,7 +423,7 @@ const MarbleMadnessGame = () => {
             // #1758 item 5 — push in over the narrow bridges: ease the zoom toward
             // this cell's corridor width (painter-side; the sim never sees it).
             camZoom += (targetZoom(gs.heights, GRID, Math.floor(cm.y), Math.floor(cm.x)) - camZoom) * ZOOM_SMOOTH
-            ctx.translate(ANCHOR_X, ANCHOR_Y)
+            ctx.translate(ANCHOR_X, anchorY)
             ctx.scale(camZoom, camZoom)
             ctx.translate(-camIsoX, -camIsoY)
 
@@ -672,6 +756,13 @@ const MarbleMadnessGame = () => {
             particles = particles.filter((p) => p.life > 0)
             ctx.restore()
 
+            // #9520 gap 2: the chrome pass — HUD, banners, attract card, GAME
+            // OVER and the goal compass draw in chrome units at cs = max(1, k):
+            // desktop (k>1) keeps its exact present layout (cw×ch = 512×384),
+            // a phone renders the HUD at its designed 11px instead of 7.7px.
+            ctx.save()
+            ctx.scale(cs, cs)
+
             // #9437 scout round 1 — the goal compass. The push-in camera loses
             // the gold ring off-screen at race start and in every narrow
             // section (the attract diorama never had this problem — it frames
@@ -684,7 +775,9 @@ const MarbleMadnessGame = () => {
                 const gz = gs.heights[gc.r]?.[gc.c] ?? 0
                 const [gx, gy] = toScreen(gc.c + 0.5, gc.r + 0.5, gz)
                 const mp = marblePx()
-                const comp = goalCompass(gx, gy, mp.x, mp.y, { w: W, h: H, top: 20, margin: 14, slack: 14 })
+                // design space -> chrome space (#9520 gap 2): the world points
+                // ride k, the chrome divides by cs — desktop's k/cs is exactly 1.
+                const comp = goalCompass(gx * k / cs, gy * k / cs, mp.x * k / cs, mp.y * k / cs, { w: cw, h: ch, top: 20, margin: 14, slack: 14 })
                 if (comp) {
                     ctx.save()
                     ctx.globalAlpha = 0.72 + 0.28 * Math.sin(gs.tick * 0.09)
@@ -718,7 +811,7 @@ const MarbleMadnessGame = () => {
             // race banners stay attract-suppressed in consumeEvents.)
             {
                 ctx.fillStyle = 'rgba(8,8,24,0.85)'
-                ctx.fillRect(0, 0, W, 20)
+                ctx.fillRect(0, 0, cw, 20)
                 ctx.font = 'bold 11px monospace'
                 ctx.textAlign = 'left'
                 ctx.fillStyle = '#8fd8c8'
@@ -726,15 +819,15 @@ const MarbleMadnessGame = () => {
                 const secs = Math.max(0, Math.ceil(gs.timeT / 60))
                 ctx.textAlign = 'center'
                 ctx.fillStyle = secs <= 10 ? (secs & 1 ? '#ff4050' : '#ffd75e') : '#ffffff'
-                ctx.fillText(`TIME ${secs}${gs.carry ? ` (+${Math.round(gs.carry / 60)} CARRY)` : ''}`, W / 2, 14)
+                ctx.fillText(`TIME ${secs}${gs.carry ? ` (+${Math.round(gs.carry / 60)} CARRY)` : ''}`, cw / 2, 14)
                 ctx.textAlign = 'right'
                 ctx.fillStyle = '#ffffff'
-                ctx.fillText(`SCORE ${gs.score}`, W - 60, 14)
+                ctx.fillText(`SCORE ${gs.score}`, cw - 60, 14)
                 for (let i = 0; i < gs.lives; i++) {
                     ctx.fillStyle = '#ff4050'
-                    ctx.beginPath(); ctx.arc(W - 44 + i * 11, 10, 4, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.arc(cw - 44 + i * 11, 10, 4, 0, Math.PI * 2); ctx.fill()
                     ctx.fillStyle = 'rgba(255,255,255,0.7)'
-                    ctx.beginPath(); ctx.arc(W - 45 + i * 11, 9, 1.2, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.arc(cw - 45 + i * 11, 9, 1.2, 0, Math.PI * 2); ctx.fill()
                 }
             }
 
@@ -743,47 +836,53 @@ const MarbleMadnessGame = () => {
                 ctx.textAlign = 'center'
                 ctx.font = 'bold 22px monospace'
                 ctx.fillStyle = 'rgba(0,0,0,0.55)'
-                ctx.fillRect(0, H / 2 - 34, W, 40)
+                ctx.fillRect(0, ch / 2 - 34, cw, 40)
                 ctx.fillStyle = '#ffd75e'
-                ctx.fillText(banner.text, W / 2, H / 2 - 6)
+                ctx.fillText(banner.text, cw / 2, ch / 2 - 6)
             }
 
             if (mode === 'attract') {
+                // #9520 gap 2: the card keeps its 60px desktop offset (clear of
+                // the 20px HUD band — #1758 item 3, ART.md rule 6) and rides the
+                // frame's centre on a tall cabinet, so the pin below reads the
+                // same law at any shape.
+                const cardTop = Math.max(60, Math.round(ch / 2 - 132))
                 ctx.fillStyle = 'rgba(5,5,20,0.55)'
-                ctx.fillRect(0, 60, W, 136)
+                ctx.fillRect(0, cardTop, cw, 136)
                 ctx.textAlign = 'center'
                 ctx.font = 'bold 34px monospace'
                 ctx.fillStyle = '#ff4050'
-                ctx.fillText('MARBLE', W / 2 + 2, 104)
+                ctx.fillText('MARBLE', cw / 2 + 2, cardTop + 44)
                 ctx.fillStyle = '#ffd75e'
-                ctx.fillText('MADNESS', W / 2 + 2, 138)
+                ctx.fillText('MADNESS', cw / 2 + 2, cardTop + 78)
                 ctx.fillStyle = '#8fd8c8'
                 ctx.font = 'bold 34px monospace'
-                ctx.fillText('MARBLE', W / 2, 102)
+                ctx.fillText('MARBLE', cw / 2, cardTop + 42)
                 ctx.fillStyle = '#fff'
-                ctx.fillText('MADNESS', W / 2, 136)
+                ctx.fillText('MADNESS', cw / 2, cardTop + 76)
                 if ((gs.tick >> 5) % 2 === 0) {
                     ctx.font = 'bold 13px monospace'
                     ctx.fillStyle = '#ffffff'
-                    ctx.fillText('PRESS ANY KEY TO START', W / 2, 166)
+                    ctx.fillText('PRESS ANY KEY TO START', cw / 2, cardTop + 106)
                 }
                 ctx.font = '10px monospace'
                 ctx.fillStyle = '#a8c8e8'
-                ctx.fillText('ATTRACT MODE — DEMO PILOT RUNS THE SIX RACES', W / 2, 186)
+                ctx.fillText('ATTRACT MODE — DEMO PILOT RUNS THE SIX RACES', cw / 2, cardTop + 126)
             }
 
             if (gs.end === 'over') {
                 ctx.fillStyle = 'rgba(5,5,20,0.7)'
-                ctx.fillRect(0, H / 2 - 44, W, 88)
+                ctx.fillRect(0, ch / 2 - 44, cw, 88)
                 ctx.textAlign = 'center'
                 ctx.font = 'bold 26px monospace'
                 ctx.fillStyle = '#ff4050'
-                ctx.fillText('GAME OVER', W / 2, H / 2 - 10)
+                ctx.fillText('GAME OVER', cw / 2, ch / 2 - 10)
                 ctx.font = 'bold 12px monospace'
                 ctx.fillStyle = '#ffffff'
-                ctx.fillText(`FINAL SCORE ${gs.score}`, W / 2, H / 2 + 12)
-                if ((gs.tick >> 5) % 2 === 0) ctx.fillText('PRESS ANY KEY TO TRY AGAIN', W / 2, H / 2 + 32)
+                ctx.fillText(`FINAL SCORE ${gs.score}`, cw / 2, ch / 2 + 12)
+                if ((gs.tick >> 5) % 2 === 0) ctx.fillText('PRESS ANY KEY TO TRY AGAIN', cw / 2, ch / 2 + 32)
             }
+            ctx.restore() // #9520 gap 2: close the chrome pass
         }
 
         // ---- loop ------------------------------------------------------------
@@ -939,6 +1038,10 @@ const MarbleMadnessGame = () => {
             ],
         })
         window.__marble = { CFG, getGs: () => gs, mode: () => mode, toScreen, marblePx, musicSpy: () => audioController._musicState(), musicPeak: () => audioController._peak(), wobbleSpy: () => ({ t: wob, kb: wobbleAt(wob) }),
+            // #9520 gap 2: the measured stage — marbleplay's phone/landscape/
+            // desktop legs read the fit (box, world scale k, chrome scale cs,
+            // chrome space cw×ch, anchor) straight off the live painter.
+            layout: () => ({ cssW, cssH, k, cs, cw, ch, anchorY, dpr, canvasW: canvas.width, canvasH: canvas.height }),
             // #1637 watchcheck pilot drives these
             watching: () => watchingRef.current, watchSfx: watchSfxLog,
             probe: () => ({ screen: mode === 'play' ? (gs.end ? 'over' : 'play') : mode, score: gs.score, clears: gs.clears, deaths: gs.deaths, lives: gs.lives, end: gs.end, x: gs.m.x, y: gs.m.y, race: gs.raceIdx }),
@@ -959,6 +1062,7 @@ const MarbleMadnessGame = () => {
 
         return () => {
             unexposeFeedbackState()
+            window.removeEventListener('resize', resize)
             window.removeEventListener('keydown', onKeyDown)
             window.removeEventListener('keyup', onKeyUp)
             canvas.removeEventListener('pointerdown', onPointerDown)
@@ -973,7 +1077,7 @@ const MarbleMadnessGame = () => {
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center p-4">
-            <div className="relative w-full max-w-[720px] aspect-[4/3] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
+            <div ref={boxRef} className="relative w-full max-w-[720px] aspect-[4/3] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
                 <canvas ref={canvasRef} className="block w-full h-full" />
                 {/* #1637 WATCH — the autopilot runs the course; any input takes over.
                     (pill first in the DOM: the phone contract reads the pill's

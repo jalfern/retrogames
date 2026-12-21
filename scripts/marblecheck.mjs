@@ -332,8 +332,42 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
         /SCORE \$\{gs\.score\}/.test(hud) && /gs\.lives/.test(hud))
     ok('rule 6 kept: race banners still never stack onto the attract card',
         /\/\/ the race banners are gameplay text[\s\S]*?if \(mode !== 'attract'\)[\s\S]*?raceStart/.test(idxSrc))
+    // #9520 gap 2 amended this pin in place (the slice-183/184/185 precedent):
+    // the chrome pass draws in chrome units (cw×ch) and the attract card rides
+    // the frame centre on a tall cabinet — the LAW is unchanged: cardTop is
+    // Math.max(60, …), so the card clears the 20px HUD band at ANY frame shape.
     ok('the attract card sits clear of the 20px HUD band (text never over the HUD)',
-        /ctx\.fillRect\(0, 60, W, 136\)/.test(idxSrc))
+        /const cardTop = Math\.max\(60, Math\.round\(ch \/ 2 - 132\)\)/.test(idxSrc) &&
+        /ctx\.fillRect\(0, cardTop, cw, 136\)/.test(idxSrc))
+}
+
+// ------------------------- phone cabinet (#9520 gap 2) ----------------------
+// The measured stage: resize() fits the box to the viewport (4:3 when it fits,
+// height-fit on short landscape — #3460's law — and height-filling on tall
+// portrait, aspect capped 1:2); the canvas renders 1:1 CSS×dpr; the painter
+// splits WORLD (scale k = cssW/512, design space, marble anchored at 40% of
+// whatever frame) from CHROME (scale cs = max(1, k) — text never renders below
+// its designed px). Desktop answers cw×ch = 512×384 and anchor 154, its
+// present layout to the pixel. The sim never sees any of it (painter-side
+// law). marbleplay's phone/landscape/desktop legs measure the live fit; these
+// pins keep the seams from being silently dropped by a later refactor.
+{
+    const idxSrc = readFileSync(new URL('../src/games/MarbleMadness/index.jsx', import.meta.url), 'utf8')
+    ok('the stage is measured: resize() listens on window and renders 1:1 CSS×dpr',
+        /window\.addEventListener\('resize', resize\)/.test(idxSrc) &&
+        /canvas\.width = Math\.max\(1, Math\.round\(rect\.width \* dpr\)\)/.test(idxSrc) &&
+        /window\.removeEventListener\('resize', resize\)/.test(idxSrc))
+    ok('the box fits the viewport at every shape: tall fills (capped 1:2), 4:3 when it fits, short height-fits (#3460)',
+        /availH > availW \* 2/.test(idxSrc) && /boxH = Math\.min\(availH, capW \* 2\)/.test(idxSrc) &&
+        /boxH = Math\.round\(\(boxW - 4\) \* 3 \/ 4\) \+ 4/.test(idxSrc) &&
+        /boxH = availH/.test(idxSrc) && /Math\.round\(\(boxH - 4\) \* 4 \/ 3\) \+ 4/.test(idxSrc))
+    ok('the painter splits world (k) from chrome (cs = max(1, k) — never below design px)',
+        /ctx\.scale\(k, k\)/.test(idxSrc) && /ctx\.scale\(cs, cs\)/.test(idxSrc) &&
+        /cs = Math\.max\(1, k\)/.test(idxSrc))
+    ok('the marble anchors at 40% of whatever frame; the anchor X stays scale-invariant',
+        /anchorY = Math\.round\(\(cssH \* 0\.40\) \/ k\)/.test(idxSrc) && /const ANCHOR_X = W \/ 2/.test(idxSrc))
+    ok('the sky tiers are normalized seeds (stable across resizes, no re-seed jump)',
+        /stars\.push\(\[\(\(i \* 173\) % 997\) \/ 997/.test(idxSrc) && /su \* cssW, sv \* cssH, 1, 1/.test(idxSrc))
 }
 
 // ------------------------------ steely knock spin/wobble (#1758 item 4) ----
@@ -498,8 +532,12 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
             }
             return true
         })())
+        // #9520 gap 2 amended this pin in place: the compass points ride the
+        // design->chrome conversion (×k, ÷cs — exactly 1 on desktop), so the
+        // seam call carries the conversion; the law (painter draws it in screen
+        // space off camera.js, sim untouched) is unchanged.
         ok('compass seam pinned: the painter draws it in screen space off camera.js, sim untouched',
-            /goalCompass\(gx, gy, mp\.x, mp\.y/.test(idxSrc) &&
+            /goalCompass\(gx \* k \/ cs, gy \* k \/ cs, mp\.x \* k \/ cs, mp\.y \* k \/ cs/.test(idxSrc) &&
             !/goalCompass|compass/.test(readFileSync(new URL('../src/games/MarbleMadness/sim.js', import.meta.url), 'utf8')))
     }
 
