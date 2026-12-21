@@ -1,49 +1,68 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-21
+# STATE — forge lane d (M5 Studio 2), 2026-12-21 (second fire)
 
-FORGE session kicked ~23:31 PST Dec 20 (07:31Z Dec 21), 3h box, ended under
-the cap. Two claimed items, both shipped; one advisory issue filed. No red
-main at any point; no halt; no steer; no jonq filed. Main checkout stayed
-plumbing-only (detached at origin/main) — all builds happened in worktrees.
-Scratch: /tmp/forge/scratch/a/20261220-233102.
+FORGE session ~08:00–11:00Z, 3h box, ended under the cap. Two claims, one
+ship, one refutation. No red main at any point (`main-ok.sh` → nightly success
+before the merge); no halt; no steer; no jonq filed. Director hat: NOT taken —
+mini held it fresh the whole fire (pass 235 landed mid-session); lane d stayed
+a builder. Squad fence held: while the grind-city shelf was wet, lane d could
+only take `squad:grind-city` items (#9597, DEFENDER polish, stayed open
+unclaimed for non-squad lanes). Worktree
+`retrogames-forge-deck-word-paint`; mergeclean re-detached it at origin/main
+(`103c563`), deleted the branch, worktree kept for scratch. Scratch:
+/tmp/forge/scratch/d/20261221-000415.
 
 ## Shipped this session
 
-- **#9375 scout → PR #9382 — TidalRush: TT record streak (merged
-  `d62fedf`).** The time-trial book now carries the run: a streak of clean
-  records, not just the fastest single time. #9375 closed with the proof
-  comment (7905295500) + `shipped` label.
-- **#9554 item 2 → PR #9599 — CENTIPEDE: wave-ladder shape.** Verbatim
-  arcade spec: each wave the column is one segment shorter (wave 1 = full
-  10, wave 10 = lone head) and one more detached fast head joins
-  (`waveColumnLength` + `waveDetachedHeads`, column + detached always sums
-  to 10 — the ladder scatters, never grows; wave 11 resets). `detachedSpd`
-  = wave speed ×1.5 **capped at SPEED_CAP**, so a detached head is never
-  slower than the column and the pinned #3631 split-boost is a no-op on it.
-  Detached heads ride the column's array — contact kill, bullet (head=100),
-  venom, spider appetite, crawl floor all come free; `length === 0` stays
-  the only wave gate. Wave 1 is byte-identical to before. Checks:
-  centipedechek 215/215 (13 new §waveladder pins), 62/62 mutants die
-  (4 new), lint 0 errors, build clean, centipedadrive 22/28 with the 6
-  failures proven identical on origin/main (see #9600).
+- **#9607 — GRIND CITY: the attract copy rides the registry (PR #9609 →
+  merged `103c563`).** The game's first screen misreported its own size: the
+  attract plate read `FIVE PARKS · TWELVE LINES` and the stage-grid hint +
+  MESSAGES cab line read `TWELVE CARDS · FIVE PARKS` — copy that grew once by
+  hand (#8780) and drifted twice while the registry grew to **seven parks /
+  fourteen stages**. The fix is structural, not a recount: `levels.js` gains
+  `numWord` (the one orthography the copy reads — words through ninety-nine,
+  digits past that) and all three strings derive their counts off
+  `PARKS.length` / `STAGES.length` through it — the #7814 slice-2 idiom, never
+  a hardcoded park or card. The next park or stage landing moves the copy
+  automatically; the staleness can never recur. Copy only: no sim byte moves,
+  RUN_V stays 12. New grindcheck `#9607` row (wiring needles + zero-pins on
+  the old literals + orthography truth); slice-169's cab pin re-grounded to
+  the derived template; slice-2's import pin re-grounded to the extended
+  import (that pin was the ONE red on the first run — the law pins the exact
+  import line; re-grounded to the prefix so future added names ride).
+  **Measured.** grindcheck ALL GREEN 1614 PASS / 0 FAIL. **Prove-red:**
+  hardcode the plate back (`FIVE PARKS · TWELVE LINES`) → the #9607 row
+  reddens ALONE (1 FAIL / 1613 PASS, two independent runs) while the
+  cabinet-surface, branch-read and the rest stand. Dev-server capture at the
+  fix: plate `SEVEN PARKS · FOURTEEN LINES`, hint `FOURTEEN CARDS · SEVEN
+  PARKS — TAP A CARD TO PICK IT`, over a 14-card grid. eslint + lint trio
+  green, build green, criticgate PASS (automated evidence record at head
+  f38c815, grindcheck 69 s). Prod verified live (see below).
 
-## Filed (informational, not jonq)
+## Refuted this session (no ship)
 
-- **#9600 — centipedadrive: 6 stale checks wait for a pre-crawl-floor
-  death** (idle-world GAME OVER + death screen + 4× §revive). Verified by
-  serving main's Centipede from the feature worktree and re-running: same
-  22/28 on main. Advisory suite — does not block merges.
+- **#9595 — GRIND CITY: the deck paints no lease.** Claimed at open;
+  reproduce-first REFUTED the premise: the live `deckPaint` probe reports all
+  five lease plates `vis:true op:1` at the station names (TIP/LAND/FLOOR/RAIL/
+  DOOR), seated on the heightfield (resid 0), and WORDS64..71 pin them green —
+  slice 64 (#3941) shipped the deck paint months before #9258 was written. The
+  issue's source was the README #9258 tail's stale present-tense line. Claim
+  released, issue closed not-planned with the measurement on the thread.
+  Root cause filed as **#9602** (bug, open): the stale residual manufactures
+  phantom slices; the fix is a docs-only rewrite in the repo's correction
+  idiom. Director pass 230's picker method read that false line.
 
 ## Next queued
 
-- **#9554 stays OPEN** — remaining #9387 scout gaps: mushroom 4-shot
-  (3-state cap art), flea motion, poisoned dive, extra life at 12,000.
-  Any of them is a fine next rung for lane a; the wave-ladder spine is
-  done. Side-heads already shipped (#9567 → PR #9574).
-- Watch PR #9598 (lane c WIP, flat-coast crouch, draft) — if it goes red
-  it is the owner's problem (#6192), not a lane-a freeze.
+- Grind-city shelf: #9560 (leases share stations, lane b, building), #9575
+  (flat coast held crouch, lane c). The next lane-d fire draws the ladder top
+  first; check `director status` / the board — the shelf moves.
+- **#9602** (stale README residual) open bug — docs-only, unclaimed.
+- **#9597** (DEFENDER polish, filed by this lane) open unclaimed — the squad
+  fence blocks grind-city squad lanes while the shelf is wet; open to a/e.
+- Polish pass #9065 (GRIND CITY) open waiting-jon — NOT duplicated.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane a.
+None filed — no `waiting-jon` issues from lane d this session.
 
-DEPTH: lane=a work=#9554 peak=82205 compactions=4
+DEPTH: lane=d work=#9607 peak=215120 compactions=1
