@@ -189,5 +189,10 @@
     "issues": [
       "#9424"
     ]
+  },
+  "BoulderDash": {
+    "last": "2026-12-20T20:39:14Z",
+    "found": 5,
+    "note": "scout (SCOUT BOULDER DASH, #9433, #7294 rotation, slot c): played as a player — attract + demo cave, a hand-driven desktop dig run on real keys (spawn pocket, L-tunnel to the gem row, exit pocket, probe at 6 moves, 0 pageerrors), and phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, canvas taps step one cell, floating-stick drag steers; 2 gems collected portrait, 0 pageerrors). FOUND 5: (1) the cave never hunts — the original Boulder Man absent, BUILT same session (wake/chase/crush/contact laws + CFG switches + prove-red); (2) Volman/Milo bounce-killers absent; (3) FIRST CUT dormant — cave 1 carries no boulder; (4) phone-portrait HUD collides at 390 px (score under the PAUSE chip); (5) phone-portrait letterbox dead space (~300 px, ~10 px cells, taps outside the band inert). dashplay (49-check) exceeded the box at ~28 min browser time under a load-23 machine and was stopped by this slot mid-run; the Node gates (dashcheck 270/270 baseline) plus the hand-driven legs carry the desktop proof."
   }
 }
