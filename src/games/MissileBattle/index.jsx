@@ -152,6 +152,13 @@ const MissileBattleGame = () => {
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
+    // #9704 — the initials ritual: a score that EARNS a row opens three letter
+    // slots on the end card before the record files. entryRef is the mutable
+    // twin the key handler drives; `entry` is its render mirror; `litRow` is the
+    // index of the row the ritual just filed (the light-up, session-only).
+    const entryRef = useRef(null)
+    const [entry, setEntry] = useState(null)
+    const [litRow, setLitRow] = useState(-1)
     const [watching, setWatching] = useState(false) // #1637 WATCH: the intercept solver takes the keys
     const watchingRef = useRef(false)
     // #4827 THE CABINET HAS SIDES — GameChrome's 124px rails (z-45, ≥1200px)
@@ -285,6 +292,41 @@ const MissileBattleGame = () => {
             }
         }
 
+        // #9704 — the arcade's table asked for three-letter initials before it
+        // kept a record that earned a row. The ritual is renderer-side only: the
+        // sim and its frozen hashes never see it, and the write happens on the
+        // third confirm. Defined with the rest of the loop's furniture so the
+        // effect's dep array stays [setMode] — every name below is a ref or a
+        // stable setter.
+        const syncEntry = () => setEntry(entryRef.current ? { slot: entryRef.current.slot, letters: entryRef.current.letters.slice(), done: entryRef.current.done } : null)
+        const cycleLetter = (dir) => {
+            const en = entryRef.current
+            if (!en || en.done) return
+            const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+            const i = ABC.indexOf(en.letters[en.slot])
+            en.letters[en.slot] = ABC[(i + dir + 26) % 26]
+            audioController.playTone(520, 0.04, 'square', 0.03)
+            syncEntry()
+        }
+        const confirmLetter = () => {
+            const en = entryRef.current
+            if (!en || en.done) return
+            if (en.slot < 2) {
+                en.slot += 1
+                audioController.playSweep(520, 760, 0.09, 'square', 0.04)
+                syncEntry()
+                return
+            }
+            // the third letter files the row with its initials — and lights it up
+            const rec = { score: en.score, date: en.date, initials: en.letters.join('') }
+            const written = [...board(), rec].sort((a, b) => b.score - a.score).slice(0, 8)
+            localStorage.setItem('missilebattle.board', JSON.stringify(written))
+            en.done = true
+            setLitRow(written.indexOf(rec))
+            audioController.playSweep(620, 1240, 0.22, 'square', 0.05)
+            syncEntry()
+        }
+
         const finish = (win) => {
             const sc = gs.score
             // duo verdict: a sole sector still standing holds the sky; if both
@@ -294,7 +336,18 @@ const MissileBattleGame = () => {
             // #9467 scout: the arcade entered EVERY game's score — a dark map
             // is its normal ending, and a table that only remembers completed
             // defenses stays empty on the runs a new player actually has.
-            localStorage.setItem('missilebattle.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+            // #9704: a score that EARNS a row (the top 8) opens the initials
+            // ritual instead of filing anonymously; a score that earns nothing
+            // files as before and simply does not stay.
+            const row = { score: sc, date: new Date().toISOString().slice(2, 10) }
+            const next = [...board(), row].sort((a, b) => b.score - a.score)
+            if (next.indexOf(row) < 8) {
+                entryRef.current = { slot: 0, letters: ['A', 'A', 'A'], score: sc, date: row.date, done: false }
+                setLitRow(-1)
+            } else {
+                localStorage.setItem('missilebattle.board', JSON.stringify(next.slice(0, 8)))
+            }
+            syncEntry()
             overAtRef.current = performance.now()
             // #9494: the end card lands on the same frame as the last CITY
             // LOST toast. The toast's 500 ms fade would ghost it through the
@@ -889,6 +942,7 @@ const MissileBattleGame = () => {
             const tEl = hudRef.current.toast // #9494: finish() froze the toast mid-kill; unfreeze its fade
             if (tEl) tEl.style.transition = ''
             bonusData = null // #9494: the next run's first clear rebuilds the scoring screen
+            entryRef.current = null; setLitRow(-1); syncEntry() // #9704: the ritual belongs to the run that just ended
             setMode('play')
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
@@ -902,7 +956,20 @@ const MissileBattleGame = () => {
                 if (e.code === 'KeyM') { cycleMode(); return } // #2473 SOLO → +CPU → 2 HUMAN (desktop keyboard option, Jon's rule)
                 startPlay(); return
             }
-            if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
+            if (sc === 'over') {
+                // #9704: the ritual eats its own keys — stick/arrows cycle the
+                // letter, A confirms it; nothing else skips the card while the
+                // prompt is open (held arrows repeat-cycle, like a spun stick).
+                const en = entryRef.current
+                if (en && !en.done) {
+                    if (e.code === 'ArrowUp' || e.code === 'ArrowRight') cycleLetter(1)
+                    else if (e.code === 'ArrowDown' || e.code === 'ArrowLeft') cycleLetter(-1)
+                    else if (e.code === 'Space') confirmLetter()
+                    return
+                }
+                if (performance.now() - overAtRef.current > 900) setMode('attract')
+                return
+            }
             if (pausedRef.current || e.repeat) return
             // #1637 WATCH: Y hands the sky to the solver; any driving key takes it back.
             if (isWatchKey(e)) { watchingRef.current = !watchingRef.current; setWatching(watchingRef.current); if (watchingRef.current) playWatchStart(); else playWatchStop(); return }
@@ -924,7 +991,13 @@ const MissileBattleGame = () => {
         const onPointer = (e) => {
             const sc = screenRef.current
             if (sc === 'attract') { startPlay(); return }
-            if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
+            if (sc === 'over') {
+                // #9704: the pad is the ritual's surface — a stray background tap
+                // must not skip the prompt; the card's keys eat their own input.
+                if (entryRef.current && !entryRef.current.done) return
+                if (performance.now() - overAtRef.current > 900) setMode('attract')
+                return
+            }
             if (sc !== 'play' || pausedRef.current) return
             // #1637 WATCH: an aim tap is the player driving — hand back first.
             if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() }
@@ -975,6 +1048,8 @@ const MissileBattleGame = () => {
                     twoP: gs.twoP, seat: gs.seat, cpu: gs.cpu.slice(), pscore: gs.pscore.slice(), out: gs.out.slice(),
                     mode: modeRef.current,
                     board: board(), evLog: evLog.slice(-90),
+                    // #9704: the initials ritual's state — the harness waits on it
+                    entry: entryRef.current ? { slot: entryRef.current.slot, letters: entryRef.current.letters.slice(), done: entryRef.current.done } : null,
                 }),
                 start: startPlay,
                 watching: () => watchingRef.current, // #1637 watchcheck: is the solver firing?
@@ -1070,6 +1145,7 @@ const MissileBattleGame = () => {
                     keys.l = keys.r = keys.u = keys.d = keys.f = keys.fTap = false
                     tap.on = false
                     prevA = false; demoAt = 0
+                    entryRef.current = null; setLitRow(-1); syncEntry() // #9704: a reset run owes no initials
                     setMode('play')
                 },
                 tick: (pad) => {
@@ -1177,10 +1253,24 @@ const MissileBattleGame = () => {
                     <div className="bg-black/50 border border-amber-400/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-amber-300 font-bold mb-1 tracking-widest">HALL OF FAME</div>
                         {board().map((r, i) => (
-                            <div key={i} className="flex justify-between gap-2"><span>{i + 1}.</span><span>{r.date}</span><span>{r.score}</span></div>
+                            <div key={i} data-newrow={i === litRow ? '1' : undefined} className={`flex justify-between gap-2${i === litRow ? ' text-amber-300 font-bold' : ''}`}><span>{i + 1}.</span><span className="tracking-widest">{r.initials || '···'}</span><span>{r.date}</span><span>{r.score}</span></div>
                         ))}
                     </div>
-                    <p className="mt-5 animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                    {/* #9704 — the cabinet's ritual: a qualifying score waits on its
+                        three letters; the filed row lights up once the third confirms. */}
+                    {entry && !entry.done ? (
+                        <div className="mt-4 flex flex-col items-center gap-1.5">
+                            <p className="text-amber-300 font-bold tracking-widest text-sm">ENTER INITIALS</p>
+                            <div className="flex gap-2.5">
+                                {entry.letters.map((ch, i) => (
+                                    <span key={i} className={`w-11 h-12 flex items-center justify-center text-2xl font-black border-2 rounded ${i === entry.slot ? 'border-amber-300 bg-amber-400/15 text-amber-200 animate-pulse' : 'border-amber-400/30 text-amber-100/70'}`}>{ch}</span>
+                                ))}
+                            </div>
+                            <p className="text-[10px] text-white/55 tracking-widest">▲▼ CYCLE · SPACE CONFIRM</p>
+                        </div>
+                    ) : (
+                        <p className="mt-5 animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                    )}
                 </div>
             )}
 
@@ -1204,7 +1294,9 @@ const MissileBattleGame = () => {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls visible={play && !paused} />
+            {/* #9704: the pad rides visible through the initials ritual — on a
+                phone the stick IS the arrows and the A button IS Space. */}
+            <VirtualControls visible={(play && !paused) || !!(entry && !entry.done)} />
         </div>
     )
 }

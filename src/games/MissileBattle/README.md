@@ -273,4 +273,12 @@ This PR ships the ground (item 1) only; one feature per PR — the other two
   panel auto-advances with the 170-tick breather rather than waiting a key.
 - No initials entry: the arcade's table asked for three-letter initials before
   a score was kept; this one files date + score automatically, so a record is
-  anonymous. Open.
+  anonymous. — **CLOSED by #9704** (a qualifying score — one that earns a top-8
+  row — opens a three-slot entry on the end card: the stick/arrows cycle the
+  letter, Space confirms each, and the row files with its initials and lights
+  up; a score that earns nothing files anonymously as before, #9467's law
+  standing. Renderer-side only — `sim.js` and its frozen replay hashes are
+  untouched; the pad rides visible through the entry so a phone plays the
+  ritual; `missileplay` pins it on a dark run — entry opens, the stick cycles,
+  Space ×3 files `ZAA` and lights the row — plus a non-qualifying-skip leg on
+  a stocked table).
