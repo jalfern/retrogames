@@ -1449,13 +1449,16 @@ console.log('shell wiring: seed, terminal, seat chrome')
     ok(/if \(isWatchKey\(e\)\)/.test(IDX) && /isTakeoverKey\(e\)/.test(IDX), 'Y toggles; driving keys take over')
     ok(IDX.includes('playWatchStart') && IDX.includes('playWatchStop') && IDX.includes('watchSfx: watchSfxLog'),
         'seat blips logged through the shared watch chrome')
-    const RUN0 = IDX.match(/const startRun = \(\) => \{[\s\S]*?\n        \}/)
+    const RUN0 = IDX.match(/const startRun = \([^)]*\) => \{[\s\S]*?\n        \}/)
     ok(!!RUN0 && /watching = false/.test(RUN0[0]), 'watch never lingers into a fresh human run')
     ok(/if \(ev\.over && !gs\.attract && gs\.watching\) release\(false\)/.test(IDX),
         'the terminal releases the watcher (silent, racer rule)')
     ok(/<AttractWatchButton/.test(IDX) && IDX.includes('WATCH_ATTRACT_HINT'), 'attract carries the shared WATCH hint')
-    ok(/const input = gs\.attract \|\| gs\.watching \? null : heldInput\(\)/.test(IDX),
-        'the watcher owns the wheel — held keys never mute the driver')
+    // #9676 — the law widened: the watcher AND the CPU seat own the wheel; held
+    // keys only reach the tick when a human is driving.
+    ok(/const cpuSeat = gs\.twoP && gs\.turn === 2 && gs\.p2cpu/.test(IDX)
+        && /const input = gs\.attract \|\| gs\.watching \|\| cpuSeat \? null : heldInput\(\)/.test(IDX),
+        'the watcher owns the wheel — held keys never mute the driver (nor the CPU seat\'s)')
     ok(/handleCanvasTap/.test(IDX), 'phones can tap the field to start/restart/take over')
     ok(/DONKEY KONG[\s\S]{0,400}WATCH_HELP/.test(REG), 'the registry advertises the proven route')
     ok(/attractFrame\(attractTick, GW, GH\)/.test(IDX), 'the attract layout rides the shared cycle')
@@ -1728,6 +1731,29 @@ console.log('alternating cabinet #9676: the turn door, the fair deck, the CPU se
     ok(/const ev = \{[^}]*p2turn: false[^}]*\}/.test(SIM), 'the event index carries p2turn: false')
     ok(/twoP: gs\.twoP,[\s\S]{0,200}?p2cpu: gs\.p2cpu,/.test(SIM),
         'cloneWorld carries the alternating books — a rollout is the same world the seat plays in')
+
+    // ---- shell wiring: the mode keys, the join, the tag and the table ----
+    const ATT = readFileSync('src/games/DonkeyKong/attract.js', 'utf8')
+    ok(/if \(\(gs\.attract \|\| gs\.over\) && !e\.repeat && \(e\.code === 'Digit1' \|\| e\.code === 'Digit2'\)\)/.test(IDX)
+        && /startRun\(e\.code === 'Digit2'\)/.test(IDX),
+        'the mode keys open the cabinet: `2` alternating, `1` solo — on attract and the over card only')
+    ok(/const is2P = mode === null \? gs\.twoP === true : mode === true/.test(IDX)
+        && /makeRun\(seed, \{ twoPlayer: is2P \}\)/.test(IDX),
+        'a restart keeps the mode of the game you just left (Defender #3533 convention)')
+    ok(/gs\.p2cpu = false/.test(IDX) && /ArrowDown' \|\| e\.code === 'Space'\)\) \{/.test(IDX),
+        'seat 2\'s join: a climb key hands the CPU\'s seat to a human (the #3630 law)')
+    ok(/if \(ev\.p2turn\) \{/.test(IDX) && /turnFlashUntil = gs\.tickN \+ 120/.test(IDX),
+        'the shell voices the handoff and flashes the seat change on ev.p2turn')
+    ok(/gs\.turn === 1 \? 'P1 SCORE' : 'P2 SCORE'/.test(IDX),
+        'the HUD tags whose climb is live')
+    ok(/P1 \$\{gs\.book1\}   P2 \$\{gs\.book2\}/.test(IDX) && /PLAYER 1 WINS/.test(IDX) && /TIE GAME/.test(IDX),
+        'the over card is the score table: both books and the cabinet\'s verdict')
+    ok(/const cy = GH \/ 2 \+ \(gs\.twoP \? 40 : 10\)/.test(IDX),
+        'the table steps the PRESS cue down — solo keeps its beat')
+    ok(/PRESS 2 FOR TWO PLAYERS/.test(ATT),
+        'the attract teaches the mode key (one cycling line, rule #365)')
+    ok(/twoP: gs\.twoP \? 1 : 0, turn: gs\.turn/.test(IDX) && /book1: gs\.book1, book2: gs\.book2/.test(IDX),
+        'the drive harness reads the cabinet: probe carries the books and the seat')
 }
 
 // ------------------------------------------------------------------ mutants ----
@@ -1901,6 +1927,19 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#3761 popups never expire (the board litters stale bonuses forever)', S,
             `if (gs.popups[i].age >= POPUP_LIFE) gs.popups.splice(i, 1)`,
             `if (false && gs.popups[i].age >= POPUP_LIFE) gs.popups.splice(i, 1)`],
+        // #9676 — the alternating cabinet's laws must bite too.
+        ['#9676 the turn door never banks book1 (the table loses P1)', S,
+            `gs.book1 = gs.score`,
+            `gs.book1 = 0`],
+        ['#9676 the deck is not rewound (P2 faces a different pattern)', S,
+            `gs.rngState = gs.seed | 0 // the same deck for both seats`,
+            `// the rewind removed`],
+        ['#9676 the CPU seat never drives (P2 turns go inert)', S,
+            `const cpuSeat = gs.twoP && gs.turn === 2 && gs.p2cpu`,
+            `const cpuSeat = false`],
+        ['#9676 the score table never names a verdict', I,
+            `tie ? 'TIE GAME' : (gs.book1 > gs.book2 ? 'PLAYER 1 WINS' : 'PLAYER 2 WINS')`,
+            `tie ? 'DRAW' : (gs.book1 > gs.book2 ? 'X' : 'Y')`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
