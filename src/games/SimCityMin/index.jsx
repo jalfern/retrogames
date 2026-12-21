@@ -190,12 +190,18 @@ const SimCityMinGame = () => {
 
         const finish = (win) => {
             resetToast() // over-mode never advances gs.tick — no lingering line
-            setEnd({ win, why: gs.endWhy, year: gs.year, pop: gs.pop, funds: gs.funds, score: gs.score })
+            // #9504: the best-year memory used to be write-only — the win card
+            // never read it back, so a returning player saw no personal-best
+            // line at the one moment it matters. Read + update, then carry the
+            // number into the card.
+            let bestYear = null
             if (win) {
                 const best = JSON.parse(localStorage.getItem('simcitymin.best') || '{}')
                 const k = `s${gs.sc}`
                 if (!best[k] || gs.year < best[k]) { best[k] = gs.year; localStorage.setItem('simcitymin.best', JSON.stringify(best)) }
+                bestYear = best[k]
             }
+            setEnd({ win, why: gs.endWhy, year: gs.year, pop: gs.pop, funds: gs.funds, score: gs.score, best: bestYear })
             overAtRef.current = performance.now()
             setMode('over')
         }
@@ -783,14 +789,26 @@ const SimCityMinGame = () => {
             // #4358 legibility: idle labels read as grey-on-black fog; the strip now
             // carries a colour legend — a chip of each tool's tile colour before its
             // name — so the menu teaches the world it paints (docs/ART.md HUD clarity).
+            // #9504: the 1989 cabinet priced every tool cursor — a $160 fire
+            // station that reads as free until the ledger ticks is a trap, so
+            // the strip carries the price next to the name (TOOLTIPS, the cost
+            // table, was dead code until now). Slots widened 56→72 to fit
+            // "PLANT $150" at 11px mono; the row still ends inside PXW.
             TOOLNAMES.forEach((nm, i) => {
-                const bx = 6 + i * 56
+                const bx = 6 + i * 72
                 const sel = i === toolIdx && screenRef.current === 'play'
                 ctx.fillStyle = TOOLCOLS[i]
                 ctx.fillRect(bx, PXH - 13, 6, 6)
                 ctx.fillStyle = sel ? TOOLCOLS[i] : '#a7afbd'
                 ctx.fillText(nm, bx + 9, PXH - 6)
-                if (sel) { ctx.fillRect(bx - 3, PXH - 16, 52, 2) }
+                const nameW = ctx.measureText(nm).width
+                // price one step smaller (9px): at 11px "PLANT $150" overruns
+                // the 72px slot and touches the next tool's chip
+                ctx.font = 'bold 9px monospace'
+                ctx.fillStyle = sel ? '#cfd6e9' : '#7d8694'
+                ctx.fillText(`$${TOOLTIPS[i]}`, bx + 9 + nameW + 3, PXH - 6)
+                ctx.font = 'bold 11px monospace'
+                if (sel) { ctx.fillRect(bx - 3, PXH - 16, 68, 2) }
             })
         }
 
@@ -975,8 +993,16 @@ const SimCityMinGame = () => {
                     watchRun = null; watchAt = 0 // a restore hands the city back to you
                     watchingRef.current = false; setWatching(false)
                     if (gs.end) {
-                        // reproduce the end screen finish() would have shown
-                        setEnd({ win: gs.end === 'win', why: gs.endWhy, year: gs.year, pop: gs.pop, funds: gs.funds, score: gs.score })
+                        // reproduce the end screen finish() would have shown —
+                        // #9504: read the best-year back for the card, but never
+                        // write it here; a restore replays a finish, it is not a
+                        // new charter
+                        let bestYear = null
+                        if (gs.end === 'win') {
+                            const best = JSON.parse(localStorage.getItem('simcitymin.best') || '{}')
+                            bestYear = best[`s${gs.sc}`] ?? null
+                        }
+                        setEnd({ win: gs.end === 'win', why: gs.endWhy, year: gs.year, pop: gs.pop, funds: gs.funds, score: gs.score, best: bestYear })
                         overAtRef.current = performance.now()
                         setMode('over')
                     } else {
@@ -1102,7 +1128,13 @@ const SimCityMinGame = () => {
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : 'text-red-400'}`}>{end.win ? 'CITY CHARTER EARNED' : 'THE CITY STALLED'}</h2>
                     <p className="text-lg mb-1">{end.win ? `chartered at ${end.pop} by year ${end.year}` : `${end.why} — ${end.pop} residents by year ${end.year}`}</p>
-                    <p className="text-sm text-amber-200/80 mb-4">funds ${end.funds} · score {end.score}</p>
+                    <p className={`text-sm text-amber-200/80 ${end.win && end.best != null ? 'mb-1' : 'mb-4'}`}>funds ${end.funds} · score {end.score}</p>
+                    {/* #9504 — the personal-best line the win moment used to hide. */}
+                    {end.win && end.best != null && (
+                        <p className={`text-sm mb-3 ${end.best === end.year ? 'text-yellow-200' : 'text-amber-200/60'}`}>
+                            {end.best === end.year ? 'new personal best on this map' : `personal best on this map: year ${end.best}`}
+                        </p>
+                    )}
                     <p className="text-xs text-amber-100/70 mb-4">every dollar: the city planner that proved this map winnable ended with a ledger exact to the cent — the city played here is the same engine</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>

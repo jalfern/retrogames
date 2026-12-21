@@ -209,10 +209,18 @@ FIELD) — the honest decline is wired for every other key.
   the default map; the rule-6 census (one cycling message, one raw paragraph)
   is untouched — the chips are controls, not copy. `cityplay` pins all three
   chips on mouse AND on a thumb tap.
-- Tool costs are invisible: the legend strip under the canvas names the nine
+- ~~Tool costs are invisible: the legend strip under the canvas names the nine
   tools but never prices them (`TOOLTIPS` in the shell is dead code), so a
   $160 fire station reads as free until the ledger ticks. The 1989 palette
-  carried the price of every tool.
-- The win card never reads back `simcitymin.best`: the best year per map is
+  carried the price of every tool.~~
+  #9504: shipped — the strip now reads `NAME $cost` per tool (slots widened
+  56→72px; name at 11px mono, price at 9px so `PLANT $150` stays inside its
+  slot), and `TOOLTIPS` is wired to the `CFG.cost` table it was meant to
+  display.
+- ~~The win card never reads back `simcitymin.best`: the best year per map is
   written to localStorage and never shown, so a returning player gets no
-  personal-best line on the CITY CHARTER card.
+  personal-best line on the CITY CHARTER card.~~
+  #9504: shipped — `finish()` carries the best year into the card: a new
+  record reads `new personal best on this map`, an older one reads
+  `personal best on this map: year N`. `restore()` shows the same line from
+  storage without rewriting it (a replay is not a new charter).
