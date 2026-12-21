@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process'
 import {
     createSim, wrapDelta, groundAt, makeTerrain, makeHumans, spawnWave,
     livesForScore, humansAlive,
-    SCORE_LANDER, SCORE_MUTANT, SCORE_CATCH, SCORE_DELIVER, SCORE_WAVE,
+    SCORE_LANDER, SCORE_MUTANT, SCORE_CATCH, SCORE_DELIVER, SCORE_WAVE, SCORE_HUMAN_SAVED,
     BONUS_LIFE_EVERY, START_LIVES, WORLD_WIDTH, HUMAN_COUNT, DEATH_FREEZE, RESPAWN_DELAY, INVULN_TICKS, watchRoute,
     thrustHum, BOMBS_PER_WAVE, BOMB_SCREEN, MUTANT_SPEED, SPEEDER_SPEED,
     LANDER_SPEED, WAVE_TIME, URGENT_LANDER_SPEED,
@@ -83,8 +83,8 @@ console.log('seeded planet: terrain, humans, waves and the whole stream replay')
 // --------------------------------------------------------- arcade scoring ----
 console.log('1981 scoring law')
 {
-    ok(SCORE_LANDER === 150 && SCORE_MUTANT === 1500 && SCORE_CATCH === 250 && SCORE_DELIVER === 500 && SCORE_WAVE === 1000,
-        'table: lander 150 / mutant 1500 / catch 250 / deliver 500 / wave 1000')
+    ok(SCORE_LANDER === 150 && SCORE_MUTANT === 1500 && SCORE_CATCH === 250 && SCORE_DELIVER === 500 && SCORE_WAVE === 1000 && SCORE_HUMAN_SAVED === 100 && SCORE_HUMAN_SAVED * HUMAN_COUNT === SCORE_WAVE,
+        'table: lander 150 / mutant 1500 / catch 250 / deliver 500 / wave-end 100 per survivor (ten = the 1,000 cap)')
     ok(BONUS_LIFE_EVERY === 10000 && START_LIVES === 3, 'extra ship every 10,000, three lives to start')
     ok(livesForScore(9999) === 0 && livesForScore(10000) === 1 && livesForScore(25000) === 2, 'bonus ladder by the table')
 
@@ -281,8 +281,86 @@ console.log('the ship can die (pre-port it could not): lives, grace, GAME OVER')
     w.enemies = []
     w.score = 0
     w.player.invuln = 100000
+    const wExpect = humansAlive(w.humans) * SCORE_HUMAN_SAVED // #9612: the beat pays the street that lived
     w.step({})
-    ok(w.wave === 2 && w.score === SCORE_WAVE && w.enemies.length === 9, 'wiping every enemy clears the wave (+1000, nine fresh landers)', `w=${w.wave} s=${w.score} n=${w.enemies.length}`)
+    ok(w.wave === 2 && w.score === wExpect && w.enemies.length === 9, `wiping every enemy clears the wave (+${wExpect} for the street that lived, nine fresh landers)`, `w=${w.wave} s=${w.score} n=${w.enemies.length}`)
+}
+
+// ------------------------------------------------- wave-end survivor bonus (#9612) --
+// The cabinet's wave-end rule, verbatim: the beat pays a bonus for every
+// humanoid still ALIVE when the wave is completed (~100 each, up to 1,000 with
+// all ten saved — Grokipedia/MobyGames/Gamia). This port paid a flat +1000 and
+// nothing for the survivors; now the payment IS the living count. The law is
+// arithmetic — count x 100, zero new seed draws — and it reads the sim's own
+// humansAlive: the same living count #9597's restock and #4305's guard read.
+console.log('wave-end survivor bonus (#9612): the beat pays for the street that lived')
+{
+    ok(SCORE_HUMAN_SAVED === 100 && SCORE_HUMAN_SAVED * HUMAN_COUNT === SCORE_WAVE,
+        'table: 100 per living humanoid; ten saved pays the cabinet\'s 1,000 cap', `${SCORE_HUMAN_SAVED}`)
+
+    const clearWave = (s) => {
+        s.enemies.forEach((e) => { e.dead = true })
+        s.enemies = []
+        s.player.invuln = 100000
+        s.step({})
+        return s.events.find((e) => e.t === 'wave')
+    }
+
+    // Ten alive at the beat: the cabinet's cap, and the event carries it.
+    const full = newSim(71)
+    full.score = 0
+    const fev = clearWave(full)
+    ok(full.score === SCORE_WAVE && fev && fev.pts === SCORE_WAVE,
+        'ten saved pays the 1,000 cap and the wave event carries the paid pts', `s=${full.score} pts=${fev && fev.pts}`)
+
+    // Partial street: the dead pay nothing — 3 gone means 7 x 100.
+    const part = newSim(72)
+    part.score = 0
+    let killed = 0
+    for (const h of part.humans) { if (killed < 3 && h.state === 'walk') { h.state = 'dead'; killed += 1 } }
+    const pev = clearWave(part)
+    ok(part.score === 7 * SCORE_HUMAN_SAVED && pev && pev.pts === 7 * SCORE_HUMAN_SAVED,
+        'a partial street pays per head — 7 living x 100 = 700, the dead pay nothing', `s=${part.score} pts=${pev && pev.pts}`)
+
+    // Dead street: the beat pays NOTHING — saving humans is the point and the
+    // beat finally says so (#4305's guard reads the same zero).
+    const dead = newSim(73)
+    dead.score = 0
+    dead.humans.forEach((h) => { h.state = 'dead' })
+    const dev = clearWave(dead)
+    ok(dead.score === 0 && dev && dev.pts === 0,
+        'a dead street pays nothing — the wave beat never pays for a lost planet', `s=${dead.score} pts=${dev && dev.pts}`)
+
+    // The living count is the sim's own: carried and falling humans are ALIVE.
+    const live = newSim(74)
+    live.score = 0
+    live.humans[0].state = 'carried'; live.carrying = 0
+    live.humans[1].state = 'falling'
+    live.humans[2].state = 'dead'
+    const lev = clearWave(live)
+    ok(lev && lev.pts === (HUMAN_COUNT - 1) * SCORE_HUMAN_SAVED,
+        'carried and falling humans count ALIVE at the beat (the humansAlive law)', `pts=${lev && lev.pts}`)
+
+    // Seedpin: the payment is arithmetic, not dice. Static: the wave block's
+    // rand budget is exactly the beat's two existing draws (spawnWave,
+    // repopulateHumans) — the payment expression adds none. Dynamic: the same
+    // planet scripts identically through a partial-street beat (the stream
+    // fingerprint carries the score, so a shifted draw would redden the
+    // replay law at the top of this file).
+    const simSrc = readFileSync('src/games/Defender/sim.js', 'utf8')
+    const block = simSrc.slice(simSrc.indexOf('// --- Wave clear ---'), simSrc.indexOf('// --- Particles ---'))
+    const drawBudget = (block.match(/rand[,)]/g) || []).length
+    ok(!/wavePts[^\n]*\brand\b/.test(block) && drawBudget === 2,
+        'the survivor payment draws ZERO rand — the beat keeps its two existing draws', `budget=${drawBudget}`)
+    const runBeat = () => {
+        const s = newSim(76)
+        s.score = 0
+        s.humans.forEach((h, i) => { if (i < 4) h.state = 'dead' })
+        clearWave(s)
+        for (let i = 0; i < 50; i++) s.step({ fire: i % 7 === 0 })
+        return `${s.score}|${s.enemies.map((e) => `${e.type}${e.x.toFixed(2)},${e.y.toFixed(2)}`).join(';')}|${s.humans.map((h) => `${h.state[0]}${h.x.toFixed(2)}`).join(';')}`
+    }
+    ok(runBeat() === runBeat(), 'a partial-street beat replays identically — the payment shifts no stream', runBeat().slice(0, 48))
 }
 
 // ------------------------------------------------------------- hot-seat 2P (#3533) --
@@ -758,6 +836,8 @@ console.log('presentation pass #1907: color tells, rescue staging, celebration, 
     ok(/sim\.celebrate > 0/.test(src) && /WAVE CLEARED/.test(src) && /GET READY/.test(src),
         'the wave clear shows the planet-explosion banner AND the new-wave countdown tell')
     ok(/RESCUED/.test(src), 'the delivery names itself: +500 RESCUED popup (b19 behaviour made legible)')
+    ok(/ev\.pts > 0/.test(src) && /SAVED/.test(src),
+        'the wave beat names itself: the survivor bonus pops +N SAVED over the ship (#9612 — a dead street pays 0 and stays silent)')
     ok(/\+250/.test(src), 'the catch pops +250 over the rescue point')
     ok(/const wrapBlink = cameraX \+ viewWidth > WORLD_WIDTH/.test(src),
         'radar player dot takes priority — blinks big across a wrap pass')
@@ -2192,6 +2272,12 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#9597 the wave beat never restocks the street (repopulate deleted)', S,
             `if (!s.overrun && humansAlive(s.humans) > 0) s.humans = repopulateHumans(rand, s.terrain, s.humans)`,
             `/* dry street */`],
+        ['#9612 the wave beat pays flat again (the survivor law deleted)', S,
+            `const wavePts = humansAlive(s.humans) * SCORE_HUMAN_SAVED`,
+            `const wavePts = SCORE_WAVE`],
+        ['#9612 the survivor bonus goes silent (the beat stops naming itself)', I,
+            'if (ev.pts > 0) popups.push({ x: sim.player.x, y: sim.player.y - 18, text: `+${ev.pts} SAVED`, life: 90 })',
+            '/* silent beat */'],
         ['#4704 snap dead (edges back to the nominal index — mountains straddle again)', S,
             `for (let d = 1; d <= n; d++) { // nearest valley floor, earlier side first`,
             `for (let d = 1; d <= 0; d++) { // nearest valley floor, earlier side first`],
