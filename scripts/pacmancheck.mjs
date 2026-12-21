@@ -1219,9 +1219,16 @@ if (process.argv.includes('--mutate')) {
             : { kind: 'key', points: 5000 }
     }`,
             ``],
+        // Re-pinned after #9546 (bd18b5f) removed the old single round++ site:
+        // the clear now lifts through the #3667 freeze/brief machine, which
+        // advances the round at TWO places — hold both or the mutant overclaims.
         ['the round never advances on a cleared maze (#3661)', 'src/games/Pacman/index.jsx',
-            `                round++ // #3661: a cleared maze is a new round — new fruit, shorter fright`,
-            `                // round held (mutant)`],
+            `                    else { round++; resetLevel(); phase = ''; phaseT = 0 }
+                } else if (phase === 'brief' && phaseT >= BRIEF_TICKS) {
+                    round++ // the short ends — the ladder climbs`,
+            `                    else { resetLevel(); phase = ''; phaseT = 0 }
+                } else if (phase === 'brief' && phaseT >= BRIEF_TICKS) {
+                    // round held (mutant)`],
         ['#3667: maze clear ignores energizers', 'src/games/Pacman/move.js',
             `if (map[r][c] === 2 || map[r][c] === 3) return false`,
             `if (map[r][c] === 2) return false`],
