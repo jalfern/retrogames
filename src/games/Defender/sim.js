@@ -122,7 +122,17 @@ export function makeTerrain(rand, width, height) {
     return pts
 }
 
+// #9626: the floorless sky. A destroyed planet's terrain is null, and every
+// ground reader (the ship's floor clamp, the autopilot's seat/wall/shot laws,
+// the walk/fall/haul geometry) asks groundAt — the dead planet's answer is a
+// floor so deep no law can reach it: the wall veto never grinds, the seat
+// never dives, and the terrain kill (which reads the same number) never
+// fires. Finite, never Infinity: the lookaheads subtract groundAt from
+// groundAt (the rise law), and Infinity - Infinity is NaN.
+export const VOID_DEPTH = 1e6
+
 export function groundAt(pts, x) {
+    if (!pts) return VOID_DEPTH
     const w = pts.length * 10 - 10
     let xi = x % w
     if (xi < 0) xi += w
@@ -189,7 +199,7 @@ export function makeHumans(rand, pts) {
 // never resurrected — its slot stays 'dead', invisible to the renderer and
 // to every hunter); the seed stream is the sim's own rand, so the witness
 // cannot shift. The caller skips an overrun planet (#4305's desperation law
-// fired; gap 2's planet restoration owns that state).
+// fired; #9626's planet restoration owns that state until the fifth wave).
 export function repopulateHumans(rand, pts, humans) {
     const out = humans.slice() // indices hold: s.carrying and e.carry point here
     let alive = 0
@@ -781,6 +791,7 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         waveClock: WAVE_TIME,  // #3453: per-wave countdown; at 0 the landers go urgent
         urgent: false,
         overrun: false,        // #4305: desperation law fired — every human lost, the planet is mutants-only
+        planetDead: false,     // #9626: the planet blew — terrain null, open space, until the fifth wave rebuilds it
         bonus: false,          // #3453: the fifth wave is a Meteor Storm
         meteorsDown: 0,        // rocks vaporized this bonus wave (12 in 5 s = +5,000)
         bonusTimer: 0,         // the storm's 5-second full-clear window
@@ -1029,9 +1040,16 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         p.x = ((p.x + p.vx) % WORLD_WIDTH + WORLD_WIDTH) % WORLD_WIDTH
         p.y += p.vy
         if (p.y < 60) p.y = 60
-        const ceil = groundAt(s.terrain, p.x)
-        if (p.dark <= 0 && p.invuln <= 0 && ceil - p.y < 8) { die(); return s }
-        if (p.y > groundAt(s.terrain, p.x) - 8) p.y = groundAt(s.terrain, p.x) - 8
+        if (s.planetDead) {
+            // #9626: open space — no wireframe, no floor hazard. The screen's
+            // bottom edge is the limit (the planet's deepest sample was
+            // height-20; the hull stays a hair above it).
+            if (p.y > height - 16) p.y = height - 16
+        } else {
+            const ceil = groundAt(s.terrain, p.x)
+            if (p.dark <= 0 && p.invuln <= 0 && ceil - p.y < 8) { die(); return s }
+            if (p.y > ceil - 8) p.y = ceil - 8
+        }
         if (p.cooldown > 0) p.cooldown -= 1
 
         // --- Smart bomb (#3443): edge-triggered B, never during dark/death ---
@@ -1299,6 +1317,27 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         s.enemies = s.enemies.filter((e) => !e.dead)
         s.lasers = s.lasers.filter((l) => l.life > 0)
 
+        // --- Planet-destruction law (#9626): the cabinet's own beat — the
+        // Atari 2600 manual: "When all live Humanoids have been destroyed ...
+        // the city blows up and disappears"; the Williams arcade manual: "With
+        // every fifth wave, a destroyed planet reappears and all ten humanoids
+        // are replaced." The instant the last humanoid dies (the desperation
+        // law's own trigger — a falling or carried human still counts ALIVE),
+        // the terrain leaves the world: the fighter flies open space, the
+        // starfield is the world, and groundAt's VOID_DEPTH floor retires the
+        // terrain kill and the seat laws with it. The blow draws NO dice —
+        // the seed stream cannot shift on a world that merely lost its planet
+        // (the restoration at the fifth wave is the only draw, and only a
+        // dead planet pays for it). The scanner keeps its red: the HUD reads
+        // overrun OR planetDead, so the empty-field extinction (no lander to
+        // convert, #4305's flag silent) still tells the player the planet is
+        // lost.
+        if (!s.planetDead && humansAlive(s.humans) === 0) {
+            s.planetDead = true
+            s.terrain = null
+            s.events.push({ t: 'planetDead', wave: s.wave })
+        }
+
         // --- Desperation law (#4305): the Williams manual's own line —
         // "If all Humans are killed, all Landers turn into Mutants." Once the
         // planet's humans are extinct, every surviving lander turns hostile on
@@ -1372,6 +1411,26 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
             const wavePts = humansAlive(s.humans) * SCORE_HUMAN_SAVED
             addScore(wavePts)
             s.wave += 1
+            // #9626: the fifth wave rebuilds the world — the Williams arcade
+            // manual: "With every fifth wave, a destroyed planet reappears and
+            // all ten humanoids are replaced" (the Atari manual counts the
+            // takeover in waves: "revert to Humanoids in Wave 5 or a multiple
+            // of Wave 5"). A destroyed planet comes back exactly at the wave
+            // beat that opens wave 5, 10, 15 …: fresh terrain rolls off the
+            // seeded stream, ten NEW humanoids walk it, and the lost-planet
+            // flags clear. In this port the fifth wave is also the Meteor
+            // Storm (#3453) — the planet is reborn AS the storm arrives, the
+            // Atari manual's own beat ("the rebirth of the Earth attracts more
+            // Aliens"). The draws belong to the dead planet alone: a living
+            // world never reaches this branch, so every stream that did not
+            // lose its planet is untouched by construction.
+            if (s.planetDead && s.wave % BONUS_WAVE_EVERY === 0) {
+                s.terrain = makeTerrain(rand, WORLD_WIDTH, height)
+                s.humans = makeHumans(rand, s.terrain)
+                s.planetDead = false
+                s.overrun = false // the planet is not lost anymore — the scanner's red retires
+                s.events.push({ t: 'planetRestored', wave: s.wave })
+            }
             // #3453: every fifth wave is the Meteor Storm — the cabinet's bonus
             // wave. No landers join a storm; the column IS the wave.
             if (s.wave % BONUS_WAVE_EVERY === 0) {

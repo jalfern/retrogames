@@ -200,6 +200,26 @@ const DefenderGame = () => {
                     audioController.playSweep(320, 70, 0.6, 'square', 0.1, null, 0.25)
                     popups.push({ x: sim.player.x, y: sim.player.y - 26, text: 'PLANET OVERRUN', life: 110 })
                 }
+                // #9626: the planet blows — the wireframe vanishes into open
+                // space. The overrun voices above are the hunt beginning; this
+                // is the planet's own boom (one noise crack under a subsonic
+                // fall). No popup: the vanished terrain IS the tell, and the
+                // overrun sheet already names the moment.
+                else if (ev.t === 'planetDead') {
+                    audioController.playNoise(0.45, 0.5)
+                    audioController.playSweep(130, 35, 0.8, 'sawtooth', 0.2)
+                }
+                // #9626: the fifth wave rebuilds the world — a rising three-note
+                // rebirth over the storm's entry (the planet is restored AS the
+                // Meteor Storm arrives; the Atari manual's "the rebirth of the
+                // Earth attracts more Aliens"). The popup rides above the
+                // storm's so the two never overlap.
+                else if (ev.t === 'planetRestored') {
+                    audioController.playTone(392, 0.12, 'square', 0.12)
+                    audioController.playTone(523, 0.14, 'square', 0.12, 0.1)
+                    audioController.playTone(659, 0.24, 'square', 0.14, 0.2)
+                    popups.push({ x: sim.player.x, y: sim.player.y - 44, text: 'PLANET RESTORED', life: 120 })
+                }
                 // #3443: the smart bomb's boom — a subsonic sweep under a white
                 // noise crack, layered over the per-kill pops already fired.
                 else if (ev.t === 'bomb') { audioController.playNoise(0.3, 0.3); audioController.playSweep(90, 30, 0.45, 'sawtooth', 0.22); audioController.playFilteredNoise(0.55, 0.24, 140, 0.08) } // #3453 item 3: a low-passed rumble rolls in just after the crack — three voices, a cabinet-sized boom
@@ -532,10 +552,16 @@ const DefenderGame = () => {
             // (see TERRAIN_BANDS); #4704: each edge sits at a valley floor
             // (terrainBandBounds, sim.js) so whole mountains render one tone.
             // Deterministic by terrain content; no RNG touched.
+            // #9626: the floorless sky — a destroyed planet's terrain is null
+            // and the whole wireframe stands down (the starfield IS the world);
+            // the scanner's band echo empties with the cache. nPts moves to the
+            // frame level and turns null-safe: the scanner reads it inside the
+            // (empty) echo loop.
             ctx.lineWidth = 2
+            const nPts = sim.terrain ? sim.terrain.length - 1 : 0
+            if (!sim.terrain) { bandTerrain = null; bandRuns = [] }
             if (bandTerrain !== sim.terrain) {
                 bandTerrain = sim.terrain
-                const nPts = sim.terrain.length - 1
                 const vb = terrainBandBounds(sim.terrain)
                 bandRuns = vb.map((s, k) => {
                     let e = vb[(k + 1) % vb.length]
@@ -553,7 +579,6 @@ const DefenderGame = () => {
                     return { s, e, lo, hi }
                 })
             }
-            const nPts = sim.terrain.length - 1
             // #5509: a solid mass under the ridge — the band wireframe is the
             // rim light, not the body. One path per seam copy, dark and cool,
             // so the coloured bands read as glow along the ridge line.
@@ -561,6 +586,9 @@ const DefenderGame = () => {
             // ground. A vertical depth gradient, faint strata contours parallel
             // to the surface, 1px speckle and a rim bounce under the ridge
             // light: all deterministic by terrain index, no RNG touched.
+            // #9626: the whole mass/band pass stands down on a dead planet —
+            // open space draws no wireframe.
+            if (sim.terrain) {
             atSeam((off) => {
                 ctx.beginPath()
                 for (let i = 0; i <= nPts; i++) {
@@ -683,6 +711,7 @@ const DefenderGame = () => {
                     ctx.globalAlpha = 1
                 }
             })
+            }
 
             // Humans
             sim.humans.forEach((h) => {
@@ -1007,7 +1036,7 @@ const DefenderGame = () => {
                 const secsLeft2 = Math.max(0, Math.ceil(sim.waveClock / 60))
                 ctx.fillStyle = sim.urgent ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#ffd23f') : '#9fe39f'
                 ctx.fillText(`WAVE ${sim.wave}  ${String(secsLeft2).padStart(2, '0')}`, viewWidth / 2, MINIMAP_HEIGHT + 16)
-                ctx.fillStyle = sim.overrun ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#7a1f1f') : '#ffffff'
+                ctx.fillStyle = (sim.overrun || sim.planetDead) ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#7a1f1f') : '#ffffff'
                 ctx.fillText(`${sim.humans.filter((h) => h.state !== 'dead').length}/${HUMAN_COUNT}`, viewWidth / 2, MINIMAP_HEIGHT + 32)
                 // shared bomb stock, centered
                 for (let i = 0; i < sim.bombs; i++) {
@@ -1048,7 +1077,7 @@ const DefenderGame = () => {
                 const secsLeft = Math.max(0, Math.ceil(sim.waveClock / 60))
                 ctx.fillStyle = sim.urgent ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#ffd23f') : '#9fe39f'
                 ctx.fillText(`WAVE ${sim.wave}  ${String(secsLeft).padStart(2, '0')}`, viewWidth - 8, MINIMAP_HEIGHT + 16)
-                ctx.fillStyle = sim.overrun ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#7a1f1f') : '#ffffff'
+                ctx.fillStyle = (sim.overrun || sim.planetDead) ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#7a1f1f') : '#ffffff'
                 ctx.fillText(`${sim.humans.filter((h) => h.state !== 'dead').length}/${HUMAN_COUNT}`, viewWidth - 8, MINIMAP_HEIGHT + 32)
                 // remaining ships
                 for (let i = 0; i < sim.lives - 1; i++) {
@@ -1262,6 +1291,7 @@ const DefenderGame = () => {
                     active: sim ? sim.active : 0,
                     players: sim ? sim.players.map((p) => ({ score: p.score, lives: p.lives })) : undefined,
                     overrun: sim ? sim.overrun : false, // #4305: desperation law has fired
+                    planetDead: sim ? sim.planetDead : false, // #9626: the planet blew — open space until the fifth wave
                     // #7053: drive surface — the floating score beats as drawn and
                     // the storm's rock count, so a browser drive can assert the
                     // +250 popup at a meteor kill instead of guessing from pixels.
@@ -1275,6 +1305,9 @@ const DefenderGame = () => {
                 }),
                 // #4305: DEV-only — extinction script for the desperation leg
                 killHumans: () => { if (sim) sim.humans.forEach((h) => { if (h.state !== 'carried') h.state = 'dead' }) },
+                // #9626: DEV-only — field wipe for the planet-destruction leg
+                // (the wave beat needs an empty field; same precedent as killHumans)
+                clearField: () => { if (sim) sim.enemies.length = 0 },
             }
         }
 

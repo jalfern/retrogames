@@ -214,6 +214,61 @@ r.check('the QA contract declares b (bots/replays can press the bomb)', !!meta &
         `pre=[${preSamples}] post=[${postSamples}]`)
 }
 
+// planet-destruction law (#9626) on the live board: the extinction BLOWS the
+// planet — the probe flips planetDead, the ground band's wireframe ink drops
+// to the starfield, field wipes ride the beats to wave 5, and the fifth wave
+// rebuilds the world: flags clear, ten walkers, PLANET RESTORED on the sheet,
+// and the Meteor Storm arrives on the same beat.
+{
+    await page.evaluate(() => window.__game.reset(11))
+    await page.waitForTimeout(250)
+    // Bright ink in the ground band (the bottom 20%: ridge strokes, band rim
+    // light, the yellow humans) vs the starfield's sparse points — the blow
+    // empties it. Measured on this board: 1019 -> 70 (14x), so the 0.35 ratio
+    // carries a wide margin; the sky gradient above the ridge is NOT sampled
+    // (it stays — open space IS the same sky).
+    const groundInk = () => page.evaluate(() => {
+        const c = document.querySelector('canvas')
+        const g = c.getContext('2d')
+        const y0 = Math.floor(c.height * 0.8)
+        const d = g.getImageData(0, y0, c.width, c.height - y0).data
+        let ink = 0
+        for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 300) ink++
+        return ink
+    })
+    const preInk = await groundInk()
+    await page.evaluate(() => window.__defenderTest.killHumans())
+    let dead = null
+    for (let i = 0; i < 60; i++) {
+        dead = await probe()
+        if (dead.planetDead === true) break
+        await page.waitForTimeout(50)
+    }
+    r.check('extinction blows the planet on the live board (probe.planetDead)',
+        dead.planetDead === true && dead.overrun === true && dead.humans === 0,
+        JSON.stringify({ d: dead.planetDead, o: dead.overrun, h: dead.humans }))
+    await page.waitForTimeout(400) // the blow's frames settle; the wireframe is gone
+    const postInk = await groundInk()
+    r.check('open space reads in pixels — the ground band empties to the starfield',
+        postInk < preInk * 0.35, `pre=${preInk} post=${postInk}`)
+    // Ride the beats to wave 5: wipe the field, let the beat turn the wave.
+    let fifth = null
+    for (let w = 2; w <= 5; w++) {
+        await page.evaluate(() => window.__defenderTest.clearField())
+        for (let i = 0; i < 120; i++) {
+            fifth = await probe()
+            if (fifth.wave >= w) break
+            await page.waitForTimeout(50)
+        }
+    }
+    r.check('the fifth wave rebuilds the world on the live board',
+        fifth.wave === 5 && fifth.planetDead === false && fifth.overrun === false && fifth.humans === 10,
+        JSON.stringify({ w: fifth.wave, d: fifth.planetDead, o: fifth.overrun, h: fifth.humans, lives: fifth.lives }))
+    r.check('the rebirth names itself and the storm arrives on the same beat',
+        fifth.popups.some((p) => p.text === 'PLANET RESTORED') && fifth.meteors === 12,
+        JSON.stringify({ popups: fifth.popups.map((p) => p.text), meteors: fifth.meteors }))
+}
+
 r.check('zero page errors across the whole drive', errors.length === 0, errors.join(' | '))
 
 clearTimeout(HARD)
