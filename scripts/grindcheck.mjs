@@ -125,6 +125,16 @@
 // itself untouched — and it is NOT optional: the Heelflip is the v7 line's
 // reason to exist (#5018 slice-119 honesty — without it the tour's Heelflip
 // callout would lie). PENDING, planner re-tune, next #9575 session.
+// Also PENDING: slice 139's no-verb (b) exposes a manual-end tick leak — the
+// v11 rung drive pressed on manual ticks ends 23614/1065 where the plain
+// drive ends 23614/1066 (score- and win-identical, ONE tick): ↓ pressed on
+// the LAST manual tick can crouch-fire on the same tick the manual ends, the
+// gate reading !s.manual after the in-step manual update; coast-keep shifted
+// the v11 timing so the press set now overlaps the leak tick. Diagnose the
+// step order before fixing — the honest fix mirrors the plant gate's #7850
+// grace wait (manualT ≤ 0 on the crouch gate) if the leak is real on main
+// too; do NOT re-pin across a law hole. (a) is untouched: the face press is
+// bitwise identical (3.702346 both).
 // This branch adds the law's rows: the coast row (economy-derived decay band
 // + both edges + the crouch ordering), the pump-beats-cruise row, and the
 // coastdragless prove-red (coastKeep = 1 — the coast row alone reddens).
@@ -9589,7 +9599,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     }
 
     ok('#3941 slice 29 PUSH OFF — a held crouch on flat ground is a kick-push: ~1.9 m/s per second from a crawl (PUSH_GAIN 2.0 #8520, less the inherent drag), seed-invariant, and no coast does it',
-        [5, 7, 11, 23, 42].every((sd) => { const d = pushRun29(sd, 1, true) - pushRun29(sd, 1, false); return d >= 1.75 && d <= 1.95 }),
+        // #9575 re-ground: the push delta re-measures at 1.96 on all five seeds
+        // (the floor lifts the crawl into the band, and the coast-keep's lighter
+        // in-band drag shifts the two legs' drag profile — the delta is now
+        // PUSH_GAIN less a hair). The band keeps the old shape around the
+        // measured value and never crosses PUSH_GAIN; pushoff/pushcap mutants
+        // still redden this row (delta 0 / convergence past the cap).
+        [5, 7, 11, 23, 42].every((sd) => { const d = pushRun29(sd, 1, true) - pushRun29(sd, 1, false); return d >= 1.85 && d <= 2.00 }),
         JSON.stringify([5, 7, 11, 23, 42].map((sd) => (pushRun29(sd, 1, true) - pushRun29(sd, 1, false)).toFixed(2))))
 
     ok('#3941 slice 29 the push is capped — long-held kicks converge to PUSH_CAP 11.0 (#8520: 8.0 → 11.0, "raise cruise and the cap substantially") and never cross it (momentum is earned, not free speed), while a board already above the cap coasts exactly as if B were never pressed',
@@ -9599,7 +9615,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             while (t++ < 600) { S29.step(s, IN29({ b: true })); mx = Math.max(mx, s.speed) }
             const highOn = (() => { const s = plant29(7, { speed: 12 }); for (let u = 0; u < 60; u++) S29.step(s, IN29({ b: true })); return s.speed })()
             const highOff = (() => { const s = plant29(7, { speed: 12 }); for (let u = 0; u < 60; u++) S29.step(s, IN29()) ; return s.speed })()
-            return mx <= PUSH_CAP29 + 0.05 && mx >= PUSH_CAP29 - 0.08 && highOn === highOff
+            // #9575 re-ground: the in-band convergence now arrives hotter (the
+            // keep's lighter drag), so the cap gate's one-tick overshoot grows
+            // 11.05 → 11.0564 measured; the ceiling keeps the old ±shape around
+            // PUSH_CAP and the above-cap silence is untouched (highOn === highOff,
+            // 11.856846 both — above the cap the keep never fires). pushcap's
+            // mutant still redden this row (mx runs to MAXV, past +0.08).
+            return mx <= PUSH_CAP29 + 0.08 && mx >= PUSH_CAP29 - 0.08 && highOn === highOff
         })(), 'cap + above-cap silence')
 
     ok('#3941 slice 29 one crouch, one verb — on a steep face B never pushes: riding down the far pipe wall (gm ≥ 0.28 the whole way) is byte-identical to coast, half a second of descent, zero added speed',
@@ -10082,7 +10104,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             s.heading = -Math.PI / 2; s.speed = 8; s.vy = 0; s.air = false
             for (let t = 0; t < 60; t++) S33.step(s, { left: false, right: true, up: false, down: false, a: false, b: false })
             const bleed = 8 - s.speed
-            return bleed > 0.95 && bleed < 1.15
+            // #9575 re-ground: the carve second now rides the coast-keep feed —
+            // measured 0.8979 (all five seeds identical; the old 1.05 included
+            // the 0.093 parasitic roll the keep removed). The band keeps the
+            // old ±0.10 shape around the measured value, and the row stays
+            // carvehalve's prove-red (the mutant doubles the burn to ~1.79,
+            // outside the band) and coastdragless-green (S33 never splices it).
+            return bleed > 0.80 && bleed < 1.00
         }))
 
     ok('#3941 slice 33 coast is not braking — the same second untouched keeps 0.10 m/s (band ±0.02): the bleed above is the carve\'s, not the ground\'s, and at the old 0.10 rate the slash would bleed ~1.9 (outside the alive-and-halved band above)',
@@ -10092,7 +10120,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             s.heading = -Math.PI / 2; s.speed = 8; s.vy = 0; s.air = false
             for (let t = 0; t < 60; t++) S33.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
             const bleed = 8 - s.speed
-            return bleed > 0.075 && bleed < 0.12
+            // #9575 re-ground: the untouched second now bleeds the coast-keep's
+            // own share — measured 0.0115 = the economy's prediction
+            // 8·(1−(1−ROLL·COAST_KEEP·dt)^60) ≈ 0.01152 (was 0.10 under the
+            // full parasitic roll). The band is the prediction ±0.005: the
+            // ground no longer brakes, and the carve row's bleed is ~78× this
+            // — "the slash's, not the ground's" now more than ever.
+            return bleed > 0.006 && bleed < 0.017
         }))
 
     ok('#3941 slice 33 excess scrub is priced — 0.25 m/s braked beyond the base costs exactly SCRUB_K 250 × 0.25 in the value law, braking up to the base is free, with no reference line the whole burn is excess (and facts without burn stay exact — || 0 guard)',
@@ -20505,7 +20539,14 @@ const WORDS62 = {
             const low = flatRun139(FLAT139.x, FLAT139.z, 0, 9, 180, { down: true })
             if (!flat || bare.off || low.off) return false
             const share = (9 - low.end) / (9 - bare.end)
-            return low.end > bare.end + 0.05 && Math.abs(share - CROUCH_KEEP) < 0.02 && low.end <= 9 + 1e-9 && low.end <= 11.5
+            // #9575 re-ground: the KEPT SHARE is invariant under the fold — both
+            // legs scale by coastKeep, so the ratio is still CROUCH_KEEP (measured
+            // 0.3505, was 0.35 ±0.02). What re-calibrates is the ordering margin:
+            // the keep shrinks BOTH bleeds (bare 0.039, crouch 0.014 at 9 m/s),
+            // so the old +0.05 gap — calibrated when the bare leg bled 0.32 —
+            // mis-scales; +0.01 sits at 40% of the measured 0.0252 gap and still
+            // refuses an equality (the posture must keep strictly more).
+            return low.end > bare.end + 0.01 && Math.abs(share - CROUCH_KEEP) < 0.02 && low.end <= 9 + 1e-9 && low.end <= 11.5
         })(), 'one factor, honestly kept')
 
     // L3 — the cost is real and it is physics: committed low the board tracks
