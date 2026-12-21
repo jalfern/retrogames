@@ -656,6 +656,10 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
     // near = dense, large, bright white-cyan; about a third of the near
     // brightest burn warm. The colony's interior swaps the cold sky for the
     // wound's own motes — spore-light drifting in the marrow (#8024)
+    // #9802 rung-7: the spore tiers sink two luminance steps below the star
+    // ladder — the field reads as marrow depth behind the action, not a
+    // confetti wall competing with threats; the far-to-near ramp and the
+    // 1px/2px grammar are untouched, only the steps drop.
     const F = [0.13, 0.27, 0.46, 0.75]
     const spore = !!biome.spore
     for (let l = 0; l < 4; l++) {
@@ -667,7 +671,7 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
             // hugging the core — the feathered radial bloom this replaced (#5447)
             // read as lens bokeh at play scale; one chunky pixel language
             if (l >= 2 && st.b > 0.78) {
-                ctx.fillStyle = warm || spore ? 'rgba(255,190,110,0.28)' : 'rgba(150,180,215,0.24)'
+                ctx.fillStyle = spore ? 'rgba(255,190,110,0.14)' : warm ? 'rgba(255,190,110,0.28)' : 'rgba(150,180,215,0.24)'
                 const bx = sx | 0, by = st.y | 0
                 const sz = l === 3 ? 2 : 1
                 ctx.fillRect(bx - 1, by, 1, sz)
@@ -677,13 +681,13 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
             }
             let fill
             if (l === 3)
-                fill = tw ? (warm || spore ? '#ffedd6' : '#ffffff') : (warm || spore ? '#ffcf96' : '#c8dcff')
+                fill = tw ? (spore ? '#d9a878' : warm ? '#ffedd6' : '#ffffff') : (spore ? '#b9855c' : warm ? '#ffcf96' : '#c8dcff')
             else if (l === 2)
-                fill = spore ? (st.b > 0.85 ? '#e0b488' : '#a87850') : (st.b > 0.85 ? '#c4dcf4' : '#89aed4')
+                fill = spore ? (st.b > 0.85 ? '#b08058' : '#8a5c3c') : (st.b > 0.85 ? '#c4dcf4' : '#89aed4')
             else if (l === 1)
-                fill = spore ? '#7a5038' : '#5e76a0'
+                fill = spore ? '#5e3c28' : '#5e76a0'
             else
-                fill = spore ? '#42281a' : '#2a3a58'
+                fill = spore ? '#342014' : '#2a3a58'
             const sz = l === 3 ? 2 : l === 2 && st.b > 0.85 ? 2 : 1
             ctx.fillStyle = fill
             ctx.fillRect(sx | 0, st.y | 0, sz, sz)
