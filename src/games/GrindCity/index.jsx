@@ -16,7 +16,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, ladderCap, RUNG_FLOW_CAP, DARE_KICK_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
-import { STAGES, LADDER, PARKS, clampStage } from './levels.js'
+import { STAGES, LADDER, PARKS, clampStage, numWord } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { armRival, makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
@@ -344,7 +344,9 @@ const MESSAGES = [
     'HOLD ◀/▶ THROUGH A SPIN — BIG AIRS COMMIT 360s AND BEYOND · RELEASE TO FREEZE IT',
     'CLEAN TRICKS CHARGE THE SPECIAL METER · REVERTS + MEGA AIRS COUNT DOUBLE · FULL = IT FIRES ON YOUR NEXT AIR — SCORE ×2',
     'THREE CHALLENGES TOUR THE PARK — GAP BIG AIR · 2 REVERTS · ROOF MEGA — EACH PAYS + A TOUR BONUS',
-    'TWELVE CARDS · FIVE PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500',
+    // #9607 — the copy is a function of the registry (levels.js), never a
+    // hardcoded count: the next park or stage landing moves this line with it.
+    `${numWord(STAGES.length)} CARDS · ${numWord(PARKS.length)} PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500`,
 ]
 
 // #3941 slice 169 — the trophy: a device that has crowned the top rung rides
@@ -6429,7 +6431,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             on the title. */}
                         <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6 [@media(max-height:500px)]:py-2">
                         <div data-q="attract-title" className="text-6xl [@media(max-height:500px)]:text-4xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
-                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80 [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-[11px]">FIVE PARKS · TWELVE LINES</div>
+                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80 [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-[11px]">{numWord(PARKS.length)} PARKS · {numWord(STAGES.length)} LINES</div>
                         {best && (
                             <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1 ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>
                                 {allTime ? 'ALL-TIME BEST LINE' : 'BEST LINE'} {best.score} PTS · {best.letters}/5{best.won ? ' ★ GOALS' : ''}
@@ -6551,7 +6553,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             The capstones are read off LADDER (the branch
                             crowns — never hardcoded indices) and wear a gold
                             edge + 👑; the seat fills gold. */}
-                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1">TWELVE CARDS · FIVE PARKS — TAP A CARD TO PICK IT</div>
+                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1">{numWord(STAGES.length)} CARDS · {numWord(PARKS.length)} PARKS — TAP A CARD TO PICK IT</div>
                         <div data-q="stage-grid" className="mt-2 grid grid-cols-3 gap-1.5 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1">
                             {STAGES.map((_, i) => {
                                 const cap = LADDER.some((b) => b.capstone === i)
