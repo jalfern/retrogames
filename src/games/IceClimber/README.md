@@ -98,20 +98,22 @@ carrot + condor down/revive + the shoulder stack) and on phone (390×844
 portrait, 844×390 landscape). Player-visible gaps against the NES original
 (Ice Climber, 1984), worst first:
 
-- **No ground animals on any mountain.** The original walks every stage with
-  animals — Topi marching the ground row, Nitpicker sine-swooping, polar
-  bears charging the late stages. The clone had exactly ONE threat across all
-  three mountains (the CONDOR PASS condor); FIRST FROST and THE STACK carried
-  none, so the "climb while dodging" loop of the original was missing.
+- **CLOSED (#9465, PR #9480)** No ground animals on any mountain. The
+  original walks every stage with animals — Topi marching the ground row,
+  Nitpicker sine-swooping, polar bears charging the late stages. The clone had
+  exactly ONE threat across all three mountains (the CONDOR PASS condor);
+  FIRST FROST and THE STACK carried none, so the "climb while dodging" loop of
+  the original was missing.
   **Built this round:** ground beasts on every mountain (`sim.js` beasts,
   per-stage bands in `levels.js`, jump-over-able, `icecheck` proves the down).
-- **The phone P2 pad was decorative.** The bottom-centre chip row (◀ ▲ ▼ ▶ J)
-  reads as a working d-pad and does nothing: `VirtualControls` sliced the
-  `secondPad` prop keys with a three-character offset that never matches, so
-  every chip fired `undefined`. The co-op half of this title's own pitch —
-  "a phone can host P2 too" — was unplayable on a phone, and P1's move is an
-  invisible left-half drag-stick, so the phone screen showed one button plus
-  a lie. **Fixed this round** (`p2Code` reads the prop key as given).
+- **CLOSED (#9465, PR #9480)** The phone P2 pad was decorative. The
+  bottom-centre chip row (◀ ▲ ▼ ▶ J) reads as a working d-pad and does
+  nothing: `VirtualControls` sliced the `secondPad` prop keys with a
+  three-character offset that never matches, so every chip fired `undefined`.
+  The co-op half of this title's own pitch — "a phone can host P2 too" — was
+  unplayable on a phone, and P1's move is an invisible left-half drag-stick,
+  so the phone screen showed one button plus a lie.
+  **Fixed this round** (`p2Code` reads the prop key as given).
 - **Three mountains, one silhouette.** The original's eight stages change
   palette, geometry and hazards; M1–M3 here are the same ice tower renamed,
   with a different carrot row. No sense of ascending a range.

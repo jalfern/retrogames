@@ -251,7 +251,7 @@ This PR ships the ground (item 1) only; one feature per PR — the other two
 - The HALL OF FAME only remembered completed defenses — a run that ended in a
   dark map (the arcade's normal ending, and what an early run actually ends
   as) never entered the table, so a losing player saw an empty board forever.
-  The arcade entered EVERY game's score. — **CLOSED by this PR (#9467 scout
+  The arcade entered EVERY game's score. — **CLOSED (#9467, scout
   round):** `finish()` writes the board on every end, win or dark — the same
   score the end card shows is the row the table keeps — and `missileplay`'s
   dark-map leg now pins that a lost run enters the hall of fame (proved red by
