@@ -865,6 +865,9 @@ const SuperMarioGame = () => {
                 while (px < w && tops[px]) px++
                 run(a, px - 1)
             }
+            // The contour is handed back so a face pass can detail the same
+            // union drawLobes filled (#9807) — one source of truth for tops.
+            return { rx, tops }
         }
 
         // Sky cloud: four overlapping lobes, tallest right of centre, flat base
@@ -874,8 +877,16 @@ const SuperMarioGame = () => {
 
         // Bush: three lobes, middle tallest, light-green top contour over the
         // dark body, seated on the ground line (decor draws behind the tiles).
+        // #9807 gap 4: the original's bush sits on a darker base course where
+        // it meets the ground — 2px of pipe-dark along the baseline, inside the
+        // silhouette (the lobes' run is contiguous across the full 48px, so the
+        // band never floats off a tapered edge).
         const BUSH_LOBES = [[8, 2, 8], [24, 5, 10], [40, 2, 8]]
-        const drawBush = (x, y) => drawLobes(x, y + 16, 48, BUSH_LOBES, C.bush, C.bushLight)
+        const drawBush = (x, y) => {
+            drawLobes(x, y + 16, 48, BUSH_LOBES, C.bush, C.bushLight)
+            ctx.fillStyle = C.pipeDark
+            ctx.fillRect(Math.round(x), y + 14, 48, 2)
+        }
 
         // Mid-ground depth layers (#7876 art pass): the sky was a single flat
         // plane — one scroll plane between sky and foreground. Two layers give
@@ -890,6 +901,29 @@ const SuperMarioGame = () => {
         // Mound chain, big/small alternating; the last column stays on screen
         // until the camera has moved 107*16/0.55 px — past the level's right edge.
         const HILLS = [[2, 0], [9, 1], [16, 0], [23, 1], [30, 0], [37, 1], [44, 0], [51, 1], [58, 0], [65, 1], [72, 0], [79, 1], [86, 0], [93, 1], [100, 0], [107, 1]]
+
+        // Ridge/dot face (#9807 gap 4): the original's mounds wear a contour
+        // ridge and a stippled face; ours were flat unions. The face reuses the
+        // cap's green on the dark body — the same inversion the original runs
+        // dark-on-light: a 2px ridge traces the contour 3px under the sunlit
+        // band, and 1px dots sit in fixed horizontal rows (4px apart, staggered
+        // 2px per row into a diamond lattice — the tile-stipple order the era
+        // draws with), clipped 7px under the contour so the taper keeps a clean
+        // rim. One path, one fill per mound.
+        const drawHillFace = (rx, baseY, tops) => {
+            ctx.fillStyle = C.bush
+            ctx.beginPath()
+            for (let i = 0; i < tops.length; i++) {
+                const t = tops[i]
+                if (t >= 7) ctx.rect(rx + i, baseY - t + 3, 1, 2)
+                if (t >= 11) {
+                    for (let h = 4; h <= t - 7; h += 4) {
+                        if ((i + 2 * (h >> 2)) % 4 === 0) ctx.rect(rx + i, baseY - h, 1, 1)
+                    }
+                }
+            }
+            ctx.fill()
+        }
 
         const drawFlag = () => {
             const fx = level.flagCol * TILE + 8
@@ -1249,7 +1283,8 @@ const SuperMarioGame = () => {
                         const sx = hc * TILE - cam * 0.55
                         const w = tier ? 58 : 112
                         if (sx < -w || sx > VIEW_W) continue
-                        drawLobes(sx, 13 * TILE, w, tier ? HILL_LOBES_SMALL : HILL_LOBES_BIG, C.pipeDark, C.bush)
+                        const mound = drawLobes(sx, 13 * TILE, w, tier ? HILL_LOBES_SMALL : HILL_LOBES_BIG, C.pipeDark, C.bush)
+                        drawHillFace(mound.rx, 13 * TILE, mound.tops)
                     }
                 }
                 for (const c of level.decor.clouds) {

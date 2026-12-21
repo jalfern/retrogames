@@ -55,12 +55,9 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
 ## Honest gaps vs the original
 
 Ranked from the #9736 art-pass critique; gaps 1 (the coin's spin language),
-2 (Mario's motion set) and 3 (the goomba's face) have shipped, the rest stay
-here, unowned:
+2 (Mario's motion set), 3 (the goomba's face) and 4 (the hills/bushes
+interior) have shipped, the rest stay here, unowned:
 
-- **Hills and bushes are flat two-tone lobe unions**: the original's hill wears
-  a ridge/dot face and its bush a darker base course; the 2-tone language is
-  right but the interior detail is missing. (#9736 gap 4)
 - **Attract message cycling is unverified** (ART.md bar 6): one frame shows the
   title banner plus one bottom-band message; whether messages cycle
   one-at-a-time over time has not been measured. (#9736 gap 5)
@@ -78,3 +75,11 @@ whites (a 3x2 block with a 1px outer-top step, 7 px of white per eye where the
 stare carried 12) under a two-step brow that slopes down toward the middle,
 the pupil riding the inner edge under the brow's inner tip. Same palette, same
 1px/2px grammar; the stare became a scowl. Before/after in the PR.)
+
+(The hills/bushes interior shipped in #9807: the mound wears a 2px cap-green
+ridge tracing its contour 3px under the sunlit band, plus a staggered 1px
+dot lattice in fixed 4px rows on the face — the tile-stipple order the era
+draws with, clipped 7px under the contour so the taper keeps a clean rim; the
+bush sits on a 2px pipe-dark base course where it meets the ground. Same
+palette, same 1px/2px grammar, one batched path fill per mound; before/after
+in the PR.)
