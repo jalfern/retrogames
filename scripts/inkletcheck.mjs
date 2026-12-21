@@ -20,8 +20,12 @@
 //  - --mutate proves the audit can fail: strip the wind / the band / the well
 //    and the solver must lose every level it was winning.
 
-import { createSim, solveLevel, strokeCost, stateHash } from '../src/games/Inklet/physics.js'
+import { createSim, solveLevel, strokeCost, stateHash, STROKE_R } from '../src/games/Inklet/physics.js'
 import { LEVELS } from '../src/games/Inklet/levels.js'
+import {
+    newSketch, bakeSketch, clampInk, starsFor, playableReason, codeFromSketch, sketchFromCode,
+    validateSketch, SKETCH_INK_MIN, SKETCH_INK_MAX, SKETCH_WELL_R, SHELF_CAP, SKETCH_KINDS,
+} from '../src/games/Inklet/userlevels.js'
 
 const MUT = process.argv.slice(2).includes('--mutate')
 const MARGIN = 60 // ink the budget must keep over the cheapest recipe
@@ -215,6 +219,107 @@ if (MUT) {
     sim.release()
     for (let t = 0; t < 120 && !sim.dead && !sim.won; t++) sim.step()
     ok(sim.dead, 'spikes did not kill under mutation — the hazard arm is dead')
+}
+
+// ---------------------------------------------------------- user sketches ---- (#9798)
+// the sketch mode's pure logic, audited in node: the shape of a sketch, its
+// bake into a level the real createSim accepts, and the share codes. The
+// shelf storage and the editor are DOM-side — they ride on these guarantees.
+section('USER SKETCHES')
+{
+    // a sketch with everything: a floor stroke, a well under the spawn
+    const sk = newSketch(3)
+    sk.name = 'TEST BED ★'
+    sk.ink = 900
+    sk.spawn = { x: 480, y: 100 }
+    sk.well = { x: 480, y: 400 }
+    sk.strokes = [{ kind: 'ground', pts: [[200, 500], [480, 520], [760, 500]] }]
+
+    // the gate: no well, no play
+    ok(playableReason({ ...sk, well: null }) !== null, 'a well-less sketch was declared playable')
+    ok(bakeSketch({ ...sk, well: null }) === null, 'bake produced a level from a well-less sketch')
+    ok(playableReason(sk) === null, 'a complete sketch was refused')
+
+    // the bake: strokes expand to tagged capsules with the campaign's radii
+    const lv = bakeSketch(sk)
+    ok(lv && lv.segs.length === 2, `bake produced ${lv ? lv.segs.length : 0} segs from a 2-point stroke`)
+    ok(lv.segs.every((s) => s.user === true), 'a baked seg lost its user tag — the shell would double-draw')
+    ok(lv.segs.every((s) => s.r === 6), 'a ground seg lost the campaign radius (6)')
+    ok(lv.well.r === SKETCH_WELL_R, 'the baked well lost the campaign radius')
+    ok(lv.ink === 900 && lv.killY === sk.killY, 'the bake lost the budget or the pit line')
+
+    // the bake rides the REAL physics: a drop straight into the well wins
+    {
+        const sim = createSim(lv)
+        sim.release()
+        let won = false
+        for (let t = 0; t < 600 && !sim.dead && !sim.won; t++) { sim.step(); if (sim.won) won = true }
+        ok(won, 'a baked sketch with the well under the spawn did not win — the bake broke the sim contract')
+    }
+
+    // every nib kind bakes to a live sim without throwing, at the campaign radii
+    for (const kind of SKETCH_KINDS) {
+        const s2 = { ...sk, strokes: [{ kind, pts: [[100, 300], [300, 320], [500, 300]] }] }
+        const l2 = bakeSketch(s2)
+        ok(l2 && l2.segs.length === 2, `kind ${kind} did not bake to segments`)
+        const want = kind === 'ink' ? STROKE_R : kind === 'spike' ? 4 : 6
+        ok(l2.segs.every((s) => s.r === want), `kind ${kind} baked at r=${l2.segs[0].r}, want ${want}`)
+        let threw = false
+        try { const sim = createSim(l2); sim.release(); for (let t = 0; t < 120 && !sim.dead && !sim.won; t++) sim.step() } catch { threw = true }
+        ok(!threw, `kind ${kind} threw inside createSim/step`)
+    }
+
+    // stars by budget economy: a third of the budget is a masterpiece
+    ok(starsFor(300, 1200) === 3, 'spending a quarter of the budget did not earn 3 stars')
+    ok(starsFor(408, 1200) === 3, 'spending exactly 34% did not earn 3 stars')
+    ok(starsFor(409, 1200) === 2, 'spending 34.1% still earned 3 stars — the threshold is soft')
+    ok(starsFor(804, 1200) === 2, 'spending exactly 67% did not earn 2 stars')
+    ok(starsFor(805, 1200) === 1, 'spending 67.1% still earned 2 stars')
+    ok(starsFor(1200, 1200) === 1, 'spending the whole budget earned more than 1 star')
+
+    // the ink clamp: the budget never leaves the page
+    ok(clampInk(99999) === SKETCH_INK_MAX, 'clampInk let the budget past the maximum')
+    ok(clampInk(-5) === SKETCH_INK_MIN, 'clampInk let the budget below the minimum')
+    ok(clampInk(NaN) === 1200, 'clampInk did not fall back to the default on NaN')
+
+    // codes: round-trip, UTF-8, and refusal of garbage
+    const code = codeFromSketch(sk)
+    ok(code.startsWith('INK1.'), 'a sketch code lost its INK1. prefix')
+    const back = sketchFromCode(code)
+    ok(back.ok, `a good code was refused: ${back.why}`)
+    ok(back.sketch.name === sk.name, 'the code round-trip mangled a UTF-8 name')
+    ok(back.sketch.ink === sk.ink, 'the code round-trip changed the budget')
+    ok(back.sketch.well.x === sk.well.x && back.sketch.well.y === sk.well.y, 'the code round-trip moved the well')
+    ok(back.sketch.strokes.length === 1 && back.sketch.strokes[0].kind === 'ground', 'the code round-trip lost a stroke')
+    ok(back.sketch.strokes[0].pts.length === 3, 'the code round-trip lost stroke points')
+    // a well-less sketch shares too (work in progress): the code says no well
+    const code2 = codeFromSketch({ ...sk, well: null })
+    const back2 = sketchFromCode(code2)
+    ok(back2.ok && back2.sketch.well === null, 'a well-less sketch did not round-trip as well-less')
+    for (const bad of ['', 'nope', 'INK1.', 'INK1.!!!!', 'INK2.abc', '   ']) {
+        ok(!sketchFromCode(bad).ok, `the code parser accepted garbage: ${JSON.stringify(bad)}`)
+    }
+
+    // validate: an old or hand-edited save can never crash play
+    ok(!validateSketch({ ...sk, v: 2 }).ok, 'validate accepted a future-version sketch')
+    ok(!validateSketch(null).ok, 'validate accepted null')
+    const v = validateSketch({ v: 1, name: 42, ink: 'lots', spawn: null, well: null, killY: -99, strokes: [{ kind: 'ink', pts: [[0, 0], ['x', 5]] }, { kind: 'plasma', pts: [[1, 1], [2, 2]] }, null] })
+    ok(v.ok, `validate refused a repairable sketch: ${v.why}`)
+    ok(v.sketch.name === 'SKETCH', 'validate did not replace a non-string name')
+    ok(v.sketch.ink === 1200, 'validate did not fall back to the default ink')
+    ok(v.sketch.strokes.length === 0, 'validate kept malformed strokes')
+    const v2 = validateSketch({ v: 1, name: 'x'.repeat(80), ink: 1e9, spawn: { x: -500, y: 99999 }, well: { x: 1e9, y: -1e9 }, killY: 1e9, strokes: [] })
+    ok(v2.ok && v2.sketch.name.length <= 24, 'validate let a runaway name through')
+    ok(v2.sketch.ink === SKETCH_INK_MAX, 'validate let a runaway budget through')
+    ok(v2.sketch.spawn.x >= 20 && v2.sketch.spawn.y <= 540, 'validate let a spawn off the page')
+    ok(v2.sketch.well.x <= 940 && v2.sketch.well.y >= 20, 'validate let a well off the page')
+    ok(v2.sketch.killY <= 900, 'validate let a pit line off the world')
+
+    // the shelf cap is a number the shell can trust
+    ok(Number.isInteger(SHELF_CAP) && SHELF_CAP > 0 && SHELF_CAP <= 64, 'SHELF_CAP is not a sane integer')
+
+    // determinism: the same sketch always bakes to the same machine
+    ok(stateHash(createSim(bakeSketch(sk))) === stateHash(createSim(bakeSketch(JSON.parse(JSON.stringify(sk))))), 'the same sketch baked to two different sims')
 }
 
 // ------------------------------------------------------------------- verdict ----

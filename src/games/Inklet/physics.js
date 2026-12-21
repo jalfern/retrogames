@@ -21,8 +21,8 @@ export const DT = 1 / 60 // seconds per tick (the shell's FIXED_DT is this x1000
 const SUBSTEPS = 4
 const GRAVITY = 1500 // px/s^2 — a snappy desk-lamp fall
 const MAX_SPEED = 1300 // px/s — keeps substep travel under the contact radius
-const DROPLET_R = 13
-const STROKE_R = 4 // drawn ink is a capsule this thick
+export const DROPLET_R = 13
+export const STROKE_R = 4 // drawn ink is a capsule this thick
 const AIR_DRAG = 0.06 // per-second linear damping
 const REST_SPEED = 9 // below this, a supported droplet on near-flat ground sleeps
 const KAPPA = 0.4 // solid-sphere inertia factor I = kappa*m*r^2

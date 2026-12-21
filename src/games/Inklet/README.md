@@ -26,6 +26,11 @@
   both strands and the sheen together, amplitude scaled by impact speed. The
   two-colour bar holds: the deform is displacement of the same ink lines,
   never a new stroke, glow or hue.
+- **The editor and the shelf (#9798):** the same paper, the same two colours —
+  the editor's chips are wobbly ink rects on cream, the shelf is paper slips
+  with torn edges, and every stroke the nib lays down is drawn with the
+  campaign's own art (wobbly ink for live lines, the machine's own geometry for
+  ground and spikes). No new screen invents a look; the sketchbook grows a page.
 - **What it must not look like:** MINESWEEPER (a grid of flat tiles — nothing
   here is gridded; every line wobbles like a hand drew it) and BOULDER DASH
   (pixel caves with hard edges — this is ink on paper, soft and hand-made).
@@ -72,20 +77,53 @@ lo-fi default Rule 1 exists against.
   on stroke set, a speed-scaled twang on band bounces (main sweep + quiet
   overtone, #9757) and the older dull thud on other bounces, splash on death,
   chime on the well, rustle on reset.
+- `userlevels.js` — pure sketch logic (#9798), no React/DOM/localStorage so
+  inkletcheck audits it in node: the sketch shape (`{v, name, ink, spawn, well,
+  killY, strokes}`), `bakeSketch` (strokes expand into capsule segs tagged
+  `user` at the campaign's own radii — ink/spike r4, ground/band r6 — with the
+  hand's strokes riding along as `userStrokes` for WYSIWYG rendering), the
+  INK1. share codes (utf8-safe base64url of a compact payload), `validateSketch`
+  (clamps every number into the page, drops malformed strokes — an old or
+  hand-edited save can never crash play), and `starsFor` (budget economy: ≤34%
+  of the playtest budget is 3 stars, ≤67% is 2, else 1). The shelf (eight
+  slips, `inklet.sketches.v1`) and the editor live in the shell.
+- Sketch mode (#9798): the editor draws free with four nibs (ink · ground ·
+  band · spike — each baked into the campaign's own material), places the
+  droplet and the well by dragging, and sets a playtest budget (200–2000,
+  default 1200). Building costs no ink; the budget is the playtest's ink for
+  mid-flight catches. PLAYTEST runs the *same* `createSim` as the campaign on
+  the baked level — there is no solver recipe for a user sketch, and that is
+  the honest design: the player proves their own page by winning it on the
+  real physics. A win from the editor returns to the nib; a win from the shelf
+  returns to the shelf and updates the slip's best. `drawWorld` skips
+  `user`-tagged segs during a playtest and renders `userStrokes` through the
+  shared `drawUserStroke` helper the editor uses — what the nib drew is
+  exactly what the playtest shows. Attract grows a second tab (MY SKETCHES ·
+  K); ESC in a sketch playtest leaves it (campaign play keeps its pause).
 - Contract: `exposeGame({ id: 'inklet', buttons, reset, tick, state, canvas })`,
-  method `pointer`; `unexposeGame()` on cleanup.
+  method `pointer`; `unexposeGame()` on cleanup. `reset()` loads a campaign
+  level and clears any playtest. `window.__inkletTest.sketch` drives the whole
+  editor (open/draw/place/spawn/budget/playtest/save/code/ingest/shelf) for QA.
 
 ## Verify
 
 ```bash
 npm run inkletcheck        # boots, rules, winnable (real sim), SLACK (budget-1 re-solve), deterministic replay
                            # + the band-bounce event contract (#9757: normal unit + oriented, seg.kind)
+                           # + USER SKETCHES (#9798: bake → real sim wins, every nib kind, starsFor
+                           #   thresholds, code round-trip + garbage refusal, validate clamps)
 ```
 
 ## Honest gaps
 
-- No level editor and no user levels: the seven dioramas are hand-built and
-  the solver's recipes are the proof, not a generated content pipeline.
+- (The level-editor gap shipped with MY SKETCHES, #9798: draw your own
+  diorama with four nibs, place the droplet and the well, playtest it on the
+  real physics, keep it on a shelf of eight slips, share it as an INK1. code.
+  What v1 deliberately leaves out: import is a paste-into-prompt (no QR, no
+  URL hash), a sketch has no ghost-trajectory preview before the drop, there
+  is no in-editor renaming (the slip keeps its SKETCH n name), and codes are
+  one-way — a shared sketch lands on the receiver's shelf, not in their
+  editor's undo history.)
 
 (The campaign-map gap shipped with THE SKETCHBOOK, #9769: the attract sheet
 grows a sketchbook tab, the map strings the seven pages on one ink trail with
