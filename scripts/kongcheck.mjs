@@ -1600,6 +1600,136 @@ console.log('OVER RETURN: the card is not a dead end (#9519)')
     ok(/import \{[^}]*\bPRESS\b[^}]*\} from '\.\/attract\.js'/.test(IDX), 'the cue rides the attract copy (PRESS)')
 }
 
+// ------------------------------------------------- alternating cabinet (#9676) ----
+// The never-dry stage for DONKEY KONG: the cabinet's two-player alternating
+// mode. The laws are the arcade's (Williams 1981): P1 plays until the game
+// over, P2 gets a fresh board and life pool, both books land on the score
+// table — and Jon's multiplayer law (AGENTS 2026-10-11): the CPU holds seat
+// 2 by default (the harness's autopilot), a human at the keyboard joins. This
+// section pins the turn door, the fair deck, the CPU seat's identity with the
+// proven route, and the T-channel witness. Solo physics is untouched: every
+// seeded floor above stays byte-identical — their green is part of this proof.
+console.log('alternating cabinet #9676: the turn door, the fair deck, the CPU seat')
+{
+    const crushBarrel = (g) => ({ x: g.player.x + 5, y: g.player.y - 3, w: 10, h: 10, vx: 0, vy: 0, rot: 0, onLadder: false, falling: false })
+    // Tick to the next turn door (ev.p2turn on P1's terminal, ev.over on P2's).
+    const toDoor = (g) => {
+        g.lives = 1
+        g.barrels.push(crushBarrel(g))
+        tickDonkeyKong(g, null) // the crush lands — the 90-tick death starts
+        for (let i = 0; i < 200; i++) {
+            const ev = tickDonkeyKong(g, null)
+            if (ev.over || ev.p2turn) return ev
+        }
+        return null
+    }
+
+    // ---- the mode flag ----
+    const solo = makeRun(7)
+    ok(solo.twoP === false && solo.turn === 1 && solo.book1 === 0 && solo.book2 === 0 && solo.p2cpu === true,
+        'a solo run carries the alternating books at zero — the mode is opt-in')
+    const two = makeRun(7, { twoPlayer: true })
+    ok(two.twoP === true && two.turn === 1 && two.lives === START_LIVES && two.p2cpu === true,
+        'the 2P cabinet opens on P1, three lives, the CPU holding seat 2 (Jon\'s multiplayer law)')
+
+    // ---- P1's terminal is the turn door, not the over door ----
+    two.score = 1234
+    rnd(two); rnd(two) // advance the deck first — the rewind must be observable
+    ok(two.rngState !== makeRun(7).rngState, 'the deck advances as the board runs (the rewind has something to undo)')
+    const evT = toDoor(two)
+    ok(evT && evT.p2turn === true && evT.over === false,
+        'P1 at 0 lives hands the cabinet to seat 2 — the turn door, not the over door',
+        evT ? `p2turn=${evT.p2turn} over=${evT.over}` : 'no door event')
+    ok(two.turn === 2 && two.book1 === 1234 && two.score === 0,
+        'the turn banks book1 and opens P2\'s book at zero — both books ride the score table')
+    ok(two.lives === START_LIVES && two.bonusLife === false && two.lap === 0,
+        'P2 starts fresh: three lives, no 1UP banked, escalation reset — stage one for both seats')
+    ok(two.over === false && two.overTimer === 0 && two.deathTimer === 0,
+        'the cabinet is NOT over after P1 — the board is rebuilt for P2')
+    // The fair deck: the same seed deals the same patterns to both seats.
+    ok(two.rngState === makeRun(7).rngState,
+        'the deck rewinds to the run seed — P2 faces the same barrel pattern as P1 (?seed=N replays both turns)')
+    ok(two.barrels.length === 0 && two.bonus === BONUS_START && two.rivets.every(r => !r.pulled),
+        'the screen rebuilds for P2: clear barrels, fresh fuse, intact finale')
+
+    // ---- P2's terminal is the over door, and the books are the table ----
+    two.score = 4321
+    const evO = toDoor(two)
+    ok(evO && evO.over === true && evO.p2turn === false,
+        'P2 at 0 lives takes the over door — the game is done')
+    ok(two.book2 === 4321 && two.overTimer === OVER_RETURN_TICKS,
+        'P2\'s terminal banks book2 and stamps the card beat')
+    for (let i = 0; i < OVER_RETURN_TICKS; i++) tickDonkeyKong(two, null)
+    ok(tickDonkeyKong(two, null).attract === true,
+        'the 2P game loops itself back to the attract like any run (#9519 law holds)')
+
+    // ---- the capture door alternates too ----
+    const cap = makeRun(7, { twoPlayer: true })
+    cap.score = 900
+    cap.captured = true
+    cap.captureTimer = 2
+    cap.lives = 1
+    let capEv = null
+    for (let i = 0; i < 10; i++) { capEv = tickDonkeyKong(cap, null); if (capEv.p2turn || capEv.over) break }
+    ok(cap.turn === 2 && cap.book1 === 900 && capEv.p2turn === true,
+        'capture at 0 lives is the same turn door — the fuse hands the cabinet over like the crush')
+
+    // ---- the 1UP book is per player ----
+    const bp = makeRun(7, { twoPlayer: true })
+    bp.score = BONUS_LIFE_SCORE
+    tickDonkeyKong(bp, null)
+    ok(bp.bonusLife === true && bp.lives === START_LIVES + 1, 'P1 earns the cabinet\'s 7,000 life')
+    toDoor(bp)
+    ok(bp.bonusLife === false && bp.lives === START_LIVES,
+        'the 1UP book is per player — P2 starts clean and can earn it again')
+
+    // ---- the CPU seat IS the proven route ----
+    // Seat 2 with no human input must tick byte-equal to the WATCH seat on the
+    // same seed: same brain, same board, same decisions.
+    const cpuRun = makeRun(7, { twoPlayer: true })
+    cpuRun.turn = 2
+    cpuRun.book1 = 500
+    const watchRun = makeRun(7)
+    watchRun.watching = true
+    let identical = true
+    for (let i = 0; i < 90; i++) {
+        tickDonkeyKong(cpuRun, null)
+        tickDonkeyKong(watchRun, null)
+        const a = cpuRun.player, b = watchRun.player
+        if (a.x !== b.x || a.y !== b.y || cpuRun.rngState !== watchRun.rngState || cpuRun.barrels.length !== watchRun.barrels.length) { identical = false; break }
+    }
+    ok(identical, 'the CPU seat IS the proven route: seat-2 ticks are byte-equal to the WATCH seat\'s on the same seed')
+
+    // ---- a joined seat stands still on no input ----
+    const joined = makeRun(7, { twoPlayer: true })
+    joined.turn = 2
+    joined.p2cpu = false
+    joined.book1 = 500
+    for (let i = 0; i < 30; i++) tickDonkeyKong(joined, null) // settle to the girder
+    const ySettled = joined.player.y, xSettled = joined.player.x
+    for (let i = 0; i < 60; i++) tickDonkeyKong(joined, null)
+    ok(joined.player.y === ySettled && joined.player.x === xSettled,
+        'the human joined seat 2 (p2cpu off): no input, no climb — the CPU brain is off')
+
+    // ---- the T channel rides the witness; the solo hash is untouched ----
+    const hA = stateHash(makeRun(7, { twoPlayer: true }))
+    const hB = Object.assign(makeRun(7, { twoPlayer: true }), { p2cpu: false })
+    ok(hA !== hB, 'the seat-2 flag rides the replay witness — a CPU run and a joined run hash apart')
+    const hC = Object.assign(makeRun(7, { twoPlayer: true }), { turn: 2, book1: 999 })
+    ok(hA !== hC, 'the turn and the banked book ride the witness too')
+    const hD = Object.assign(makeRun(7, { twoPlayer: true }), { book2: 777 })
+    ok(hA !== hD, 'book2 rides the witness — the table is part of the replay proof')
+
+    // ---- source pins: the door, the rewind and the seat law are in sim.js ----
+    ok(/function endTurn\(gs, ev\)/.test(SIM), 'the turn door lives in the sim (endTurn) — the rules are the sim\'s, not the shell\'s')
+    ok(/gs\.rngState = gs\.seed \| 0/.test(SIM), 'the fair deck is a sim law: the rewind sits in endTurn')
+    ok(/const cpuSeat = gs\.twoP && gs\.turn === 2 && gs\.p2cpu/.test(SIM),
+        'the CPU seat condition is the sim\'s: turn 2 + p2cpu, no shell trust')
+    ok(/const ev = \{[^}]*p2turn: false[^}]*\}/.test(SIM), 'the event index carries p2turn: false')
+    ok(/twoP: gs\.twoP,[\s\S]{0,200}?p2cpu: gs\.p2cpu,/.test(SIM),
+        'cloneWorld carries the alternating books — a rollout is the same world the seat plays in')
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')

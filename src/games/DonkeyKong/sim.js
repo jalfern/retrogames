@@ -309,6 +309,14 @@ export function makeRun(seed, opts = {}) {
         tickN: 0,
         score: 0,
         lives: START_LIVES,
+        // #9676 — the cabinet's alternating mode (Jon's multiplayer law: the
+        // CPU holds seat 2 by default, a human at the keyboard joins; the
+        // books are the score table).
+        twoP: opts.twoPlayer === true,
+        turn: 1,
+        book1: 0,
+        book2: 0,
+        p2cpu: true,
         bonusLife: false, // #9384 — the cabinet's 7,000 pays once per run; a fresh run clears it
         over: false,
         overTimer: 0, // #9519 — the GAME OVER card's countdown to the attract loop
@@ -408,6 +416,31 @@ function killPlayer(gs, ev) {
     if (gs.deathTimer > 0) return
     gs.deathTimer = 90
     ev.died = true
+}
+
+// #9676 — the alternating cabinet's turn door. P1's terminal banks book1 and
+// hands the climb to seat 2: fresh lives, fresh fuse, fresh finale, and the
+// deck rewound to the run's seed — both players face the same barrel pattern
+// (the fair cabinet; ?seed=N replays both turns byte-equal). P2's terminal
+// banks book2; a solo terminal takes the over door untouched (#9519).
+function endTurn(gs, ev) {
+    if (gs.twoP && gs.turn === 1) {
+        gs.book1 = gs.score
+        gs.turn = 2
+        gs.score = 0
+        gs.lives = START_LIVES
+        gs.bonusLife = false // the cabinet's 7,000 pays once per player
+        gs.lap = 0           // escalation is per player — both face stage one fresh
+        gs.rngState = gs.seed | 0 // the same deck for both seats
+        gs.p2cpu = true      // Jon's law: the CPU holds seat 2 until a human joins
+        resetPlayer(gs)
+        ev.p2turn = true
+        return
+    }
+    if (gs.twoP) gs.book2 = gs.score // P2's terminal banks the second book
+    gs.over = true
+    gs.overTimer = OVER_RETURN_TICKS // #9519 — the card's beat starts here
+    ev.over = true
 }
 
 function spawnBarrel(gs, ev) {
@@ -739,7 +772,7 @@ function attractPlan(gs) {
 // human input, watchStep drives instead.
 // ---------------------------------------------------------------------------
 export function tickDonkeyKong(gs, input = null) {
-    const ev = { jump: false, jumpedBarrel: 0, passedBarrel: 0, died: false, respawn: false, captured: false, won: false, over: false, attract: false, barrel: false, hammerUp: false, swing: false, hammered: 0, hammerDown: false, climbed: false, hang: false, noClimb: false, reached: false, pull: false, rivet: false, collapse: false, fire: 0, fireOut: false, extraLife: false, barrelVoices: [] }
+    const ev = { jump: false, jumpedBarrel: 0, passedBarrel: 0, died: false, respawn: false, captured: false, won: false, over: false, p2turn: false, attract: false, barrel: false, hammerUp: false, swing: false, hammered: 0, hammerDown: false, climbed: false, hang: false, noClimb: false, reached: false, pull: false, rivet: false, collapse: false, fire: 0, fireOut: false, extraLife: false, barrelVoices: [] }
     const p = gs.player
     gs.tickN++
     // #3761 — popups age at the top of the tick, so the tick that pays a
@@ -770,9 +803,7 @@ export function tickDonkeyKong(gs, input = null) {
         if (gs.deathTimer <= 0) {
             gs.lives--
             if (gs.lives <= 0) {
-                gs.over = true
-                gs.overTimer = OVER_RETURN_TICKS // #9519 — the card's beat starts here
-                ev.over = true
+                endTurn(gs, ev) // #9676 — solo takes the over door; 2P alternates
             } else {
                 resetPlayer(gs)
                 ev.respawn = true
@@ -790,9 +821,7 @@ export function tickDonkeyKong(gs, input = null) {
         if (gs.captureTimer <= 0) {
             gs.lives--
             if (gs.lives <= 0) {
-                gs.over = true
-                gs.overTimer = OVER_RETURN_TICKS // #9519 — capture at 0 lives takes the same door
-                ev.over = true
+                endTurn(gs, ev) // #9676 — capture at 0 lives takes the same door
             } else {
                 resetPlayer(gs)
                 ev.respawn = true
@@ -898,7 +927,11 @@ export function tickDonkeyKong(gs, input = null) {
     if (gs.attract) {
         plan = attractPlan(gs)
     } else {
-        const act = input || (gs.watching ? watchStep(gs) : {})
+        // #9676 — Jon's multiplayer law: the CPU holds seat 2 by default; the
+        // proven route drives P2's turn until a human joins (the shell clears
+        // p2cpu on the first climb key).
+        const cpuSeat = gs.twoP && gs.turn === 2 && gs.p2cpu
+        const act = input || (gs.watching ? watchStep(gs) : cpuSeat ? (watchStep(gs) || {}) : {})
         plan = {
             moveDir: (act.right ? 1 : 0) - (act.left ? 1 : 0),
             wantJump: !!act.jump && p.grounded && !p.climbing,
@@ -1359,6 +1392,13 @@ function cloneWorld(gs) {
         fireTimer: gs.fireTimer,
         lap: gs.lap,
         bonusLife: gs.bonusLife, // #9384 — the 1UP book rides the rollout clone
+        // #9676 — the alternating cabinet's books ride the clone too: a rollout
+        // is the same world the seat plays in.
+        twoP: gs.twoP,
+        turn: gs.turn,
+        book1: gs.book1,
+        book2: gs.book2,
+        p2cpu: gs.p2cpu,
         platforms: gs.platforms,
         ladders: gs.ladders,
         hammers: gs.hammers.map(h => ({ ...h })),
@@ -1661,6 +1701,7 @@ export function stateHash(gs) {
     s += `H${gs.hammer}|${gs.swingSeq}|${gs.hammers.map(h => (h.taken ? 1 : 0)).join('')}|`
     s += `R${gs.rivetPhase ? 1 : 0}${gs.rivets.map(r => (r.pulled ? 1 : 0)).join('')}|${gs.pullTimer}|${gs.collapse}|${Math.round(gs.dkFall * 1e4)}|`
     s += `F${gs.lap}|${gs.fireTimer}|${gs.bonusLife ? 1 : 0}|` // #3796 — the fire clock and the escalation ride the witness; #9384 — the 1UP book too
+    if (gs.twoP) s += `T${gs.turn}|${gs.book1}|${gs.book2}|${gs.p2cpu ? 1 : 0}|` // #9676 — the alternating mode rides the witness; a solo hash stays byte-identical
     s += `${r4(p.x)},${r4(p.y)},${r4(p.vx)},${r4(p.vy)},${p.grounded ? 1 : 0},${p.climbing ? 1 : 0},${p.dir},${p.jumpedBarrels.size}|${p.passedBarrels.size}|`
     s += gs.barrels.map(b => `${r4(b.x)},${r4(b.y)},${r4(b.vx)},${r4(b.vy)},${b.onLadder ? 1 : 0},${b.falling ? 1 : 0},${b.ladderBot || 0},${b.takenBits || 0},${b.ladderIdx ?? -1}`).join(';')
     s += `|f${gs.fireballs.map(f => `${r4(f.x)},${r4(f.y)},${r4(f.vx)},${r4(f.vy)},${f.onLadder ? 1 : 0},${f.ladderIdx ?? -1}`).join(';')}`
