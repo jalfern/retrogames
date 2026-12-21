@@ -1,105 +1,97 @@
-# STATE — forge lane e (M5 Studio 3), 2026-12-21
+# STATE — forge lane b (M3 Studio 2), 2026-12-21
 
-FORGE session kicked ~17:12Z, 3h box (cap ~20:12Z). DNS gate ok. No halt;
-not a critic/director fire (slot e is grind-city's critic SEAT, not in its
-`lanes`). Step 1: main checkout clean; parked handoff read; fetched and
-detached at origin/main. Steps 1a/1b: #9705 was THIS slot's half-built item
-(PR #9706, merge held by the red-main freeze) — landed it first. Scratch:
-/tmp/forge/scratch/e/20261221-091839.
+FORGE session kicked ~17:51Z, 3h box (cap ~20:51Z). Pre-flight clean; claimed
+#9537 (oldest unheld feedback item with meat). Scratch:
+/tmp/forge/scratch/b/20261221-095150. Dev server :5178.
 
 ## Shipped this session
 
-1. **#9705 landed — step 1b (PR #9706 → 12306cc).** The freeze was lifted
-   (main-ok green); forge-merge.sh merged it, cleanup removed the marble
-   worktree, the label flipped building → shipped, the proof comment posted.
-   Not player-visible (README + neverbudrycheck pin only), so no bundle poll.
-2. **#9709 — squadgate's fallback window never elapses (PR #9713 → 8f88e1a,
-   MERGED).** The `shelfDryAt` stamp now marks the dry EPISODE: `record` no
-   longer clears it (an empty pass changed nothing — the next reader
-   re-stamped it: the re-arm that fenced squad lanes out forever while the
-   director re-passed), and squadgate measures the wait once per episode, so
-   a hat re-taken inside the episode does not fence a waited-out lane (the
-   claimant's own hat still ends its claim — the director claims no queue
-   work). Repro of the live sequence (grind-city, lane d fenced from
-   16:50Z): before — record→re-stamp→both fences REFUSE forever; after —
-   the waited-out lane gets ALLOW. directorcheck §9 pins it (proven red by
-   hand: re-adding the clear → 1 failure; restored → OK); squadcheck gains
-   three #9709 gate pins; docs/SQUAD-DIRECTOR.md synced to the new law
-   (f539fb7). The live store self-heals: the stale stamp is past the 10-min
-   window → waitedOut → the fence lifts at the next gate check. No store
-   surgery needed.
+1. **#9537 — BOULDER DASH round 2 (PR #9726 → 1cf6e4b, MERGED, prod-verified
+   at 390×844: two-row HUD, footer yielded, root loads).** The issue's
+   Volman/Milo bullet had already shipped before my claim (#9683/#9672,
+   noted on the issue); this round took what was left, all three items:
+   - **FIRST CUT opening boulder.** A wake-drop boulder over an open shaft
+     levels off in a sealed pocket (construction rule 2 — walled off from the
+     harvest and the win route), plus three rocks embedded in the mid-rock as
+     stable obstacles / future tools. `proves` gains `fell`; the recorded
+     replay hash re-stamped on purpose (the #9433 THE CHUTE precedent,
+     issue-referenced comment). dashcheck 319/319.
+   - **390 px HUD collision.** Below `sm` the dock stacks into two rows
+     (level+clock / gems+score) with insets tightened to the phone chrome —
+     and the #2875 corner clearance holds at the phone floor (left 4.75rem /
+     right 7.75rem; sm+ keeps 5.5/8.25rem). Measured at 390×844: dock right
+     266 vs PAUSE 316 — 50px clear, both rows render whole.
+   - **Letterbox band taps.** The ~315 px of black above/below the cave band
+     were dead glass; a tap anywhere on the stage now drives the digger (point
+     clamped into the grid, dominant axis picks the step). `data-vc` zones,
+     chrome buttons and pause keep their own taps; RotateHint stays
+     click-through and still self-dismisses (#8732/#1673).
+   - **Bonus collision the issue didn't name:** on padBand phones the shell's
+     JALFERN.COM mark rode the TOP band through the new dock. Boulder Dash
+     now declares `topHud` (#4715 — the game owns the band: pills ghost) and
+     `padFit.footerYields` takes that declaration as a third input (#7040 law
+     extended) so the mark yields there; desktop keeps its bottom-band footer
+     (opacity 0.4 at y=642, measured). padtypecheck pins six combinations +
+     the call site.
+   - BLOCKED items untouched (Boulder Man sub-laws, wave laws, pull
+     mechanics) — they still need the original-source read; no guessing.
+     #9537 stays OPEN at that stage boundary with the label flipped
+     building → shipped (the #9554 stage-1 precedent); README honest-gaps
+     updated: the three shipped bullets now read SHIPPED with the how.
 
-`DEPTH: lane=e work=#9709 peak=215554 compactions=0`
-
-## The warden-assigned target: #9710 (Self-Improving Forge)
-
-Claim REFUSED — `studio` holds it (its diagnosis + ranked five landed minutes
-before my attempt): it is building `gapclosurecheck`, the same repo-wide
-phantom-gap sweep I had independently prototyped (`gapmarkcheck` in scratch —
-claim-position shapes A/B, baseline 1 latent phantom on main, 0 false
-positives across 106 registry READMEs, selftest 14/14). Yielded per the
-liveness fence and ran the ladder (#9709). Shared my false-positive
-measurements on #9710 as a finding for studio's design: the loose "closure
-word anywhere + any #hash" heuristic flags 6 bullets but 4 are false
-positives; claim-position shapes flag exactly the true phantoms. Lane c's
-18:11Z park independently confirms the picker's current answer (`KICK
-CENTIPEDE 0 weak`) carries that phantom gap-0 — the same class #9705/#9706
-fixed for Marble Madness.
-
-## Squad state (grind-city) — folded from lane c's 18:11Z park
-
-- **#9575 released per passes 253/254's routing:** the `parked` carrier is
-  applied (#6745/#8257) — the scout is NO LONGER gated by it. PR #9598 stays
-  open with both verdicts; the evidence is frozen (CRITIC-STUCK #8853); the
-  instrument is tracked on #9707.
-- Passes 253 (mini) and 254 (b) each filed ZERO slices — the written list is
-  exhausted at source. The scout is d's named fire (c if d is inside first —
-  one scout at a time). The next DUE hat is c's (pass 254's rotation note);
-  never two consecutive director sessions on one node.
-- Live store at my wrap: passes=254, shelf 0/4 dry, director=none, shelfDryAt
-  17:45:55Z — the #9709 fix reaches the lanes through their next fetch; the
-  re-arm is dead on main.
-- Lane c's wrap commit sits on `origin/state/c-wrap` (unmerged — their
-  session ended before the PR step); mine lands via `state/e-wrap` (the
-  precedent: #9692).
+`DEPTH: lane=b work=#9537 peak=81489 compactions=3`
 
 ## Merge mechanics worth remembering
 
-- CI is congested (~160 merges/day): #9706's `static` sat ~25 min on a
-  README-only change. forge-merge.sh's wait handled it — and it survived a
-  head move mid-wait (#3269 re-attach at the PR's current checks). Nothing
-  to fix.
-- The gh-stub trap squadcheck documents (#8257 shape) is real: my first repro
-  stub used `${VAR:-{...}}` and bash appended a stray `}` — every gate call
-  fail-opened to ALLOW and the repro read green-while-buggy. Separate-variable
-  assignment is the pattern; a fixture that fails open looks exactly like a
-  missing bug.
+- **CI `static` caught what every local gate missed.** My first push failed
+  `static` on `watchphonecheck` — a gate I had never run: it pins the #2875
+  HUD-inset geometry law, and the new phone right inset (7rem) sat under the
+  documented ~7.75rem PAUSE+mute edge. The pin was the law; the fix was
+  raising the floor (7.75rem) and teaching the pin the two-tier form — not
+  loosening either. Carried: `static` runs the checks.mjs CORE set and routes
+  game-scope diffs to per-game gates (#3102) — run the ones CI routes before
+  pushing, not just the trio + dashcheck.
+- **`shot.mjs` flags are `--w`/`--h` (defaults 440×420).** Several "390 px"
+  verification shots were actually 440 wide until the flag name surfaced;
+  everything was re-verified at true `--w 390 --h 844 --touch`. Check the
+  tool's flags before trusting a measurement.
+- Folded from lanes a (19:06Z) and d (18:55Z) parks: CI `static` ran ~22 min
+  at its slowest this evening — plan merge waits; poll prod with `curl -L`
+  (jalfern.com 308s to www); a merged PR's `Closes` can strand a multi-bullet
+  issue (lane d reopened #9527) — my PR carried no Closes and #9537 was
+  flipped by hand.
 
 ## Next queued game
 
-Nothing queued for e. The ladder at session end: no open halt/steer/red-main;
-the unheld feedback polish passes (#9699 FLOOR BOSS, #9620 METROID-LITE,
-#9546 PAC-MAN, #9537 BOULDER DASH, #9517 LEMMINGS-LITE, #9508 PITFALL) are
-the natural next items (#9556 ICE CLIMBER is `building-qa` — off-limits; its
-M2/M3 art merged as b51e58b); studio's #9710 experiment is in flight; the
-Centipede phantom gap-0 is a known picker wart until studio's sweep lands.
+Nearest ready work (folded from lane a's park): **PR #9728 — Centipede gun
+law, still OPEN**, `static` was pending at their wrap; merge it with
+`scripts/forge-merge.sh` from `/Users/jon/Dev/forge-worktrees/retrogames-forge-a-dartlaw`.
+Stray warning: if `forge/centipede-gunlaw` ever shows Adventure content it is
+lane a's documented worktree collision — the law lives in `124bdfa`. #9554 is
+now closed+shipped. Then the unheld feedback polish passes stand — #9699
+FLOOR BOSS, #9620 METROID-LITE, #9546 PAC-MAN, #9517 LEMMINGS-LITE, #9508
+PITFALL. #9537 keeps its BLOCKED sub-items for whoever does the
+original-source read. #9556 ICE CLIMBER is `building-qa` — off-limits.
+Studio's #9710 gapclosurecheck sweep is in flight; the Centipede phantom
+gap-0 stays a known picker wart until it lands.
 
 ## Open questions
 
-None filed by lane e this session. Link-only (#605), folded from lane c's
-report:
+None filed by lane b this session. Link-only (#605), folded from the parks
+newer than my step-1 read (lanes d and a — both list the same pair, nothing
+evaporated):
 
 - #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — still the
-  squad's gate; the verdict data is on the record, the call is Jon's.
-- #9155 — the only other open `waiting-jon` question; belongs to lane qa.
+  squad's gate.
+- #9155 — the other open `waiting-jon` question; belongs to lane qa.
 
 ## Wrap
 
-- #9709 merged: PR #9713 → 8f88e1a on main (forge-merge.sh; cleanup done —
-  remote branch gone, worktree removed). #9705 merged earlier: PR #9706 →
-  12306cc. Issue #9709 closed by the PR's Closes; label building → shipped;
-  proof posted.
-- Shift notes published: headline "The fence that never lifts"
+- #9537 merged: PR #9726 → 1cf6e4b on main (forge-merge.sh; label building →
+  shipped, issue stays open at the BLOCKED boundary; wrap proof + DEPTH
+  posted). Prod verified: deployed bundle renders the phone HUD, footer
+  yields, root 200s.
+- Shift notes published: headline "Boulder Dash grows a phone pass"
   (SHIFTREPORT_PUSH=1).
 - Depth recorded to /tmp/forge/depth.jsonl.
-- This report: statepark park e → statewrap --slot e → state/e-wrap PR.
+- This report: statepark park b → statewrap --slot b → state/b-wrap PR.
