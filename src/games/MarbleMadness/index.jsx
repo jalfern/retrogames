@@ -3,7 +3,7 @@ import { audioController } from '../../utils/AudioController'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
-import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
+import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, NO_GUIDE, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
 import { makeGame, step, CFG } from './sim.js'
@@ -74,6 +74,17 @@ const MarbleMadnessGame = () => {
     const pausedRef = useRef(false)
     const [watching, setWatching] = React.useState(false) // #1637 WATCH: marblecheck's autopilot runs the course
     const watchingRef = useRef(false)
+    // #9520 gap 5: WATCH seating honesty. The proven route is decide()'s BFS
+    // arc-steer from tick zero with zero input — on a fresh unsteered run the
+    // live marble is still exactly on plan()'s own trajectory (sim.js is pure:
+    // same seed, same zero input, bit-identical state), so the seat continues
+    // it. One steer and the marble left that line: no guide exists from here,
+    // and Y declines with the shared no-guide copy instead of re-planning a
+    // fake route from the live marble. droveRef gates the seat; canSeat
+    // mirrors it for the pill's disabled state.
+    const droveRef = useRef(false)
+    const [canSeat, setCanSeat] = React.useState(true)
+    const [noGuide, setNoGuide] = React.useState(false)
     const [screen, setScreen] = React.useState('attract') // #1637 mirror of the effect's mode for the WATCH chrome
     const screenRef = useRef('attract')
 
@@ -291,12 +302,20 @@ const MarbleMadnessGame = () => {
             gs.events.length = 0
         }
 
+        // #9520 gap 5: the no-guide chip — the shared decline copy plus a
+        // ~1.5 s fuse (#1663 law, RobotLab's polish). Cleared on every fresh
+        // bench so a new run never inherits the last one's refusal.
+        let ngTimer = 0
+        const clearNoGuide = () => { clearTimeout(ngTimer); setNoGuide(false) }
+
         const startRun = () => {
             const pin = seedFromQuery()
             gs = makeGame(pin != null ? pin >>> 0 : 0)
             mode = 'play'
             screenState('play')
             watchingRef.current = false; setWatching(false) // #1637 a new run starts in your hands
+            droveRef.current = false; setCanSeat(true) // #9520 gap 5: a fresh bench seats again
+            clearNoGuide()
             script = null
             particles = []
             resetCam()
@@ -319,6 +338,8 @@ const MarbleMadnessGame = () => {
             mode = 'attract'
             screenState('attract')
             watchingRef.current = false; setWatching(false) // #1637 watch never lingers
+            droveRef.current = false; setCanSeat(true) // #9520 gap 5: the bench resets with the demo
+            clearNoGuide()
             particles = []
             resetCam()
             banner = null
@@ -920,7 +941,10 @@ const MarbleMadnessGame = () => {
                 const gi = mode === 'play'
                     // #1637 WATCH: decide() is the same BFS arc-steer that
                     // generates the attract script and marblecheck grades — it
-                    // re-decides from the live marble every tick.
+                    // re-decides from the live marble every tick. #9520 gap 5:
+                    // seating is gated to a fresh unsteered bench at the key,
+                    // so this re-plan always continues plan()'s own trajectory
+                    // — never a fake route re-planned from a steered marble.
                     ? (watchingRef.current ? decide(gs) : inp())
                     : (script && scriptT < script.length ? script[scriptT++] : { left: false, right: false, up: false, down: false })
                 if (mode === 'play') {
@@ -967,11 +991,17 @@ const MarbleMadnessGame = () => {
                 if (isWatchKey(e)) { watchingRef.current = true; setWatching(true); playWatchStart() }
                 return
             }
-            // #1637 WATCH: Y seats the BFS autopilot at any live course state
-            // (it re-decides from the marble every tick); any input takes over.
+            // #1637/#9520 gap 5 WATCH: Y seats the BFS autopilot — but only on
+            // a run that never left the proven line (no steer since startRun;
+            // there the live marble IS plan()'s own trajectory, so decide()'s
+            // every-tick re-plan continues the proven route bit for bit). Once
+            // steered, the marble is off that line and no guide exists from
+            // here: Y declines with the shared no-guide copy, silently — a
+            // declined guide that blipped is a red check. Any input takes over.
             if (isWatchKey(e)) {
                 if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() }
-                else if (!gs.end) { watchingRef.current = true; setWatching(true); playWatchStart() }
+                else if (!gs.end && !droveRef.current) { watchingRef.current = true; setWatching(true); playWatchStart(); clearNoGuide() }
+                else if (!gs.end) { setNoGuide(true); clearTimeout(ngTimer); ngTimer = setTimeout(() => setNoGuide(false), 1500) } // #1663 ~1.5 s fuse
                 return
             }
             if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }
@@ -979,7 +1009,13 @@ const MarbleMadnessGame = () => {
             if (e.code === 'ArrowRight') keys.ArrowRight = true
             if (e.code === 'ArrowUp') keys.ArrowUp = true
             if (e.code === 'ArrowDown') keys.ArrowDown = true
-            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault()
+            // #9520 gap 5: steering takes the marble off the proven line — from
+            // here the tick-0 seat no longer applies, and the pill dims itself.
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+                droveRef.current = true
+                setCanSeat(false)
+                e.preventDefault()
+            }
         }
         const onKeyUp = (e) => {
             if (e.code === 'ArrowLeft') keys.ArrowLeft = false
@@ -996,6 +1032,8 @@ const MarbleMadnessGame = () => {
             const k = press(wx, wy)
             keys.ArrowLeft = k.left; keys.ArrowRight = k.right
             keys.ArrowUp = k.up; keys.ArrowDown = k.down
+            // #9520 gap 5: a drag that actually steers has left the proven line.
+            if (k.left || k.right || k.up || k.down) { droveRef.current = true; setCanSeat(false) }
         }
         const onPointerDown = (e) => {
             if (pausedRef.current) return
@@ -1042,9 +1080,12 @@ const MarbleMadnessGame = () => {
             // desktop legs read the fit (box, world scale k, chrome scale cs,
             // chrome space cw×ch, anchor) straight off the live painter.
             layout: () => ({ cssW, cssH, k, cs, cw, ch, anchorY, dpr, canvasW: canvas.width, canvasH: canvas.height }),
-            // #1637 watchcheck pilot drives these
+            // #1637 watchcheck pilot drives these. #9520 gap 5: probe carries
+            // the steer flag (the honest-decline family reads it); restart
+            // hands the harness a fresh bench to re-seat on.
             watching: () => watchingRef.current, watchSfx: watchSfxLog,
-            probe: () => ({ screen: mode === 'play' ? (gs.end ? 'over' : 'play') : mode, score: gs.score, clears: gs.clears, deaths: gs.deaths, lives: gs.lives, end: gs.end, x: gs.m.x, y: gs.m.y, race: gs.raceIdx }),
+            restart: () => startRun(),
+            probe: () => ({ screen: mode === 'play' ? (gs.end ? 'over' : 'play') : mode, score: gs.score, clears: gs.clears, deaths: gs.deaths, lives: gs.lives, end: gs.end, x: gs.m.x, y: gs.m.y, race: gs.raceIdx, drove: droveRef.current }),
             camSpy: () => { const mm = gs && gs.m; return { zoom: camZoom, target: mm ? targetZoom(gs.heights, GRID, Math.floor(mm.y), Math.floor(mm.x)) : ZOOM_BASE, cell: mm ? [Math.floor(mm.x), Math.floor(mm.y)] : null } },
             // #9520 gap 1: the death landing is painter-side — the live gate
             // reads the banner/burst/shake the events actually produced.
@@ -1083,9 +1124,19 @@ const MarbleMadnessGame = () => {
                     (pill first in the DOM: the phone contract reads the pill's
                     window clean of the attract block's bottom anchor; z keeps look) */}
                 {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
+                {/* #9520 gap 5: the honest decline — the shared no-guide copy
+                    plus WHEN the guide is available (#1663 teach law), in the
+                    same 8rem lane as WatchToast (the two never show at once:
+                    the decline rides !watching). */}
+                {screen === 'play' && noGuide && !watching && (
+                    <div data-marble-decline="1" className="absolute z-50 left-1/2 -translate-x-1/2 max-w-[94vw] bg-black/85 border border-amber-500 text-amber-100 font-mono text-[11px] font-bold tracking-widest px-3 py-1 rounded-full shadow-lg pointer-events-none text-center uppercase" style={{ top: 'calc(8rem + var(--sat, 0px))' }}>
+                        {NO_GUIDE}
+                        <div className="mt-1 text-[10px] tracking-wider text-amber-200/90 normal-case">THE PROVEN ROUTE STARTS AT TICK ZERO — Y SEATS ONLY AN UNSTEERED RUN</div>
+                    </div>
+                )}
                 {(screen === 'play' || screen === 'over') && !paused && (
                     <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
-                        <WatchButton on={watching} />
+                        <WatchButton on={watching} disabled={!watching && !canSeat} />
                     </div>
                 )}
                 {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.

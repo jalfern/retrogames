@@ -289,6 +289,64 @@ r.check('#9520 gap 4: every other attract key still starts a plain run (no seat)
     y2.mode === 'play' && y2.watching === false, JSON.stringify(y2))
 await page2.close(); await page3.close()
 
+// ---- #9520 gap 5: the seat is the route, but only from tick zero ----
+// The tick-0 seat IS the proven route (on a fresh unsteered bench the live
+// marble is plan()'s own trajectory — same pure sim, same zero input). One
+// steer and it left that line: Y declines — no blip (a declined guide that
+// sounded is a red check), the shared no-guide copy, a teach chip — while the
+// pill dims to "no guide yet". A fresh bench seats again. The scout's trial
+// died 2/2 ULTIMATE campaigns while the old pin blessed exactly this.
+const page6 = await openGame(browser, { url: URL, hook: '__marble', start: false, viewport: { width: 820, height: 680 } })
+page6.on('pageerror', (e) => errors.push(String(e)))
+await settle(400)
+await page6.keyboard.press('Space')                       // fresh bench, no steer yet
+await settle(500)
+await page6.keyboard.press('KeyY')
+await settle(400)
+const seat1 = await page6.evaluate(() => ({
+    watching: window.__marble.watching(), sfx: window.__marble.watchSfx().at(-1), drove: window.__marble.probe().drove,
+    pill: (() => { const b = document.querySelector('[data-watch-toggle="1"]'); return b ? { dim: b.className.includes('opacity-40'), title: b.title } : null })(),
+}))
+r.check('#9520 gap 5: Y seats the fresh unsteered bench — the tick-0 seat IS the route (start blip, pill live)',
+    seat1.watching === true && seat1.sfx === 'start' && seat1.drove === false && seat1.pill && !seat1.pill.dim && seat1.pill.title === 'stop watching — take over',
+    JSON.stringify(seat1))
+await page6.keyboard.down('ArrowLeft')                    // one steer leaves the proven line
+await settle(250)
+await page6.keyboard.up('ArrowLeft')
+const took = await page6.evaluate(() => ({
+    watching: window.__marble.watching(), drove: window.__marble.probe().drove, sfxN: window.__marble.watchSfx().length,
+    // the shared pill never sets DOM disabled (house pattern: opacity-40 dim +
+    // title flip + a JS guard that ignores the press) — read the contract face
+    pill: (() => { const b = document.querySelector('[data-watch-toggle="1"]'); return b ? { dim: b.className.includes('opacity-40'), title: b.title } : null })(),
+}))
+r.check('#9520 gap 5: steering takes over AND marks the run off-script (stop blip, pill dims to no-guide)',
+    took.watching === false && took.drove === true && took.pill && took.pill.dim && took.pill.title === 'no guide yet',
+    JSON.stringify(took))
+await page6.keyboard.press('KeyY')                        // off the line: the honest decline
+await settle(350)
+const dec = await page6.evaluate(() => ({
+    watching: window.__marble.watching(), sfxN: window.__marble.watchSfx().length,
+    chip: (document.querySelector('[data-marble-decline="1"]') || { textContent: '' }).textContent,
+}))
+r.check('#9520 gap 5: after steering Y declines — silent (no start blip), shared copy + teach chip',
+    dec.watching === false && dec.sfxN === took.sfxN && dec.chip.includes('no guide yet') && dec.chip.includes('TICK ZERO'),
+    JSON.stringify({ watching: dec.watching, sfxBefore: took.sfxN, sfxAfter: dec.sfxN, chip: dec.chip.slice(0, 80) }))
+await page6.evaluate(() => window.__marble.restart())    // a fresh bench matches plan() again
+await settle(400)
+const decGone = await page6.evaluate(() => ({ chip: !!document.querySelector('[data-marble-decline="1"]'), drove: window.__marble.probe().drove }))
+r.check('#9520 gap 5: the fresh bench clears the decline (chip gone, steer flag reset)',
+    !decGone.chip && decGone.drove === false, JSON.stringify(decGone))
+await page6.keyboard.press('KeyY')
+await settle(400)
+const seat2 = await page6.evaluate(() => ({ watching: window.__marble.watching(), sfx: window.__marble.watchSfx().at(-1) }))
+r.check('#9520 gap 5: Y seats again on the fresh bench (start blip)',
+    seat2.watching === true && seat2.sfx === 'start', JSON.stringify(seat2))
+await page6.keyboard.press('KeyY')                        // release
+await settle(250)
+const rel = await page6.evaluate(() => ({ watching: window.__marble.watching(), sfx: window.__marble.watchSfx().at(-1) }))
+r.check('#9520 gap 5: Y again releases the watcher (stop blip)', rel.watching === false && rel.sfx === 'stop', JSON.stringify(rel))
+await page6.close()
+
 // ---- #9520 gap 2+3: the phone cabinet (measured stage, honest pad) ----
 // Desktop first: the chrome space stays 512×384 with anchor 154 — the present
 // layout to the pixel (the world/chrome scales collapse to one number when

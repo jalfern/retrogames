@@ -266,7 +266,7 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
         MUSIC_STEPS[AERIAL_RACE] === MA.step)
     ok('bed starts where the run starts (pins target the scheduling assignment)',
         /const bed = bedFor\(ev\.race\)/.test(idxSrc) && /startMusic\(bed\)/.test(idxSrc) &&
-        /startRun[\s\S]{0,700}startMusic\(bedFor\(0\)\)/.test(idxSrc) &&
+        /startRun[\s\S]{0,900}startMusic\(bedFor\(0\)\)/.test(idxSrc) && // #9520 gap 5 widened 700->900: the honest seat gate added two lines inside startRun
         /setMusicStep\(musicStepFor\(ev\.race\)\)/.test(idxSrc))
     ok('silence is wired (over/win stop the bed; unmount never leaves it running; hits duck)',
         /case 'over': audioController\.stopMusic\(\)/.test(idxSrc) &&
@@ -668,6 +668,40 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
         /\{ type: 'timeUp' \}/.test(simSrc) && !/audioController|duckMusic/.test(simSrc))
     ok('gap 4: Y on the attract screen seats the WATCH autopilot after startRun (the hint stops lying)',
         /startRun\(\)\s*\n\s*audioController\.unlock\?\.\(\)[\s\S]{0,900}?if \(isWatchKey\(e\)\) \{ watchingRef\.current = true; setWatching\(true\); playWatchStart\(\) \}/.test(idxSrc))
+}
+
+// #9520 gap 5 (scout round #2): WATCH seating honesty. The mid-run seat used
+// to re-plan decide() from the LIVE marble and call every seating "THE PROVEN
+// ROUTE" — the scout's trial died 2/2 ULTIMATE campaigns, because one steer
+// puts the marble off plan()'s trajectory and no route from there is proven.
+// Now the seat is gated to a fresh unsteered bench (there the live marble IS
+// plan()'s own state — same pure sim, same zero input, bit-identical), and
+// off the line Y declines: shared no-guide copy, ~1.5 s teach fuse, and NOT
+// a blip (a declined guide that sounded is a red check). The pill dims and
+// titles itself "no guide yet" off the line. Mutants tried: the always-seat
+// branch, a playWatchStart on the decline, and a dropped steer mark — each
+// took exactly its gate down (see PR).
+{
+    const idx = readFileSync(new URL('../src/games/MarbleMadness/index.jsx', import.meta.url), 'utf8')
+    ok('gap 5: the decline speaks the shared no-guide copy (watch.js NO_GUIDE, never bespoke text)',
+        /import \{[^}]*\bNO_GUIDE\b[^}]*\} from '\.\.\/\.\.\/utils\/watch'/.test(idx) &&
+        /\{NO_GUIDE\}/.test(idx))
+    ok('gap 5: steering marks the run off-script — arrow keys AND a drag that actually presses',
+        /droveRef\.current = true\s*\n\s*setCanSeat\(false\)\s*\n\s*e\.preventDefault\(\)/.test(idx) &&
+        /if \(k\.left \|\| k\.right \|\| k\.up \|\| k\.down\) \{ droveRef\.current = true; setCanSeat\(false\) \}/.test(idx))
+    ok('gap 5: every fresh bench resets the steer flag (startRun AND startAttract)',
+        (idx.match(/droveRef\.current = false; setCanSeat\(true\)/g) || []).length === 2)
+    ok('gap 5: mid-run Y seats only an unsteered run, and the decline branch never blips',
+        /else if \(!gs\.end && !droveRef\.current\) \{ watchingRef\.current = true; setWatching\(true\); playWatchStart\(\); clearNoGuide\(\) \}\s*\n\s*else if \(!gs\.end\) \{ setNoGuide\(true\); clearTimeout\(ngTimer\); ngTimer = setTimeout\(\(\) => setNoGuide\(false\), 1500\) \}/.test(idx) &&
+        (idx.match(/playWatchStart\(\)/g) || []).length === 2) // attract-Y + the fresh-bench seat; a decline blip makes 3
+    ok('gap 5: the decline chip teaches WHEN Y seats, ~1.5 s fuse (#1663 law)',
+        /data-marble-decline="1"/.test(idx) &&
+        /THE PROVEN ROUTE STARTS AT TICK ZERO — Y SEATS ONLY AN UNSTEERED RUN/.test(idx) &&
+        /setTimeout\(\(\) => setNoGuide\(false\), 1500\)/.test(idx))
+    ok('gap 5: the pill disables itself off the proven line (a tap cannot fire the guide)',
+        /<WatchButton on=\{watching\} disabled=\{!watching && !canSeat\} \/>/.test(idx))
+    ok('gap 5: the harness can read the steer flag and take a fresh bench',
+        /drove: droveRef\.current/.test(idx) && /restart: \(\) => startRun\(\)/.test(idx))
 }
 
 if (fails) {
