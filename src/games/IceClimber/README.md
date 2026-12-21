@@ -1,5 +1,31 @@
 # ICE CLIMBER CO-OP
 
+## The look (#9556)
+
+**Remember seeing:** three mountains that each read as *their own* place — a
+blue-night tower, a violet-rose spur, a teal serac stack — under a sky that
+changes with every stage.
+
+**Technique:** screen-resolution flat shapes; the massif gets cell-deterministic
+shading, the sky a 3-stop gradient. Pixel sprites would fight the bore.
+
+**Palette and light:** one palette per stage, keyed off `gs.level` — M1 FIRST
+FROST is blue night (the baseline), M2 CONDOR PASS burns at dusk
+(violet-rose, taller darker jags), M3 THE STACK chills into aurora teal.
+Sky, stars, ridges, rock, snowfield, shelf and ice stops all follow it; the
+seeded micro-texture (wedge lips, mottle, sparkle) is shared — texture reads
+on any base.
+
+**Per-stage silhouette:** the invariant core (massif cols 5–9, bore col 8,
+shelf row 6, pocket col 7, beast band cols 1–4) is the game; identity grows on
+the right flank, cols 10–12 — M2 a wind-carved spur, M3 stepped seracs.
+
+**Real care:** the shelf — the goal surface wears the same drift-crest
+language as the snowfield: jagged moon-white crest, grain, sparkle, drip.
+
+**Must not look like:** Mr. Do! (flat cartoon platforms) or Icy Tower
+(candy gradient towers) — this is one mountain seen under three lights.
+
 `/ice-climber` — the arcade's first local-2P title. Two climbers bore a frozen
 massif from the inside; every tile punched is gone forever.
 
@@ -114,9 +140,15 @@ portrait, 844×390 landscape). Player-visible gaps against the NES original
   unplayable on a phone, and P1's move is an invisible left-half drag-stick,
   so the phone screen showed one button plus a lie.
   **Fixed this round** (`p2Code` reads the prop key as given).
-- **Three mountains, one silhouette.** The original's eight stages change
-  palette, geometry and hazards; M1–M3 here are the same ice tower renamed,
-  with a different carrot row. No sense of ascending a range.
+- **CLOSED (#9556, this PR)** Three mountains, one silhouette. The original's
+  eight stages change palette, geometry and hazards; M1–M3 here were the same
+  ice tower renamed, with a different carrot row. No sense of ascending a
+  range. **Built this round:** per-stage palettes (blue night / dusk
+  violet-rose / aurora teal — sky, stars, ridges, ice, rock, snowfield,
+  shelf all keyed off `gs.level`, look page at the top of this README) and
+  right-flank silhouettes (M2 spur, M3 stepped seracs) grown outside the
+  invariant core. The original's eight-stage range is still out of scope —
+  three mountains, three identities is the rung-7 bar.
 - **No hammer.** The original's iconic swing-and-clear power-up is absent;
   there is no counterplay at all — dodge, eat it, revive.
 - **No vegetable bonus round.** The original's condor steals vegetables

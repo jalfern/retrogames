@@ -14,6 +14,8 @@
 //           the condor's far side of every patrol — the only safe stand.
 //   L3 only PLAT row 3, cols 8-10: the carrot shelf, three cells above the
 //           single-jump ceiling of the game (rise 2.1). Nobody is that tall.
+// Plus #9556: right-flank silhouette terrain (spur / stacked seracs) that
+// gives each mountain its own profile without touching the core above.
 //
 // Ground beasts (#9465): every mountain walks with one animal on the floor
 // row, same fixed-patrol idiom as the condors. The band lives in the OPEN
@@ -39,6 +41,17 @@ function mountain(extra = {}) {
     c.rect(5, 6, 9, 29, ICE)                     // the massif — the shaft lives here
     c.rect(8, 6, 10, 6, PLAT)                    // summit shelf
     if (extra.high) c.rect(8, 3, 10, 3, PLAT)    // the carrot shelf (L3 only)
+    // #9556: per-stage silhouettes, grown OUTSIDE the invariant core (the
+    // massif cols 5-9, the bore col 8, the shelf row 6 cols 8-10, the pocket
+    // col 7, the beast band cols 1-4 and the corridor rows 30-31 all stay
+    // put). Everything here is right-flank terrain the route never walks:
+    // the shelf ops top out at x 10.35, the L3 stack lands on row 3, and the
+    // condor patrols at y 4.5 — far above these rows.
+    if (extra.spur) c.rect(11, 18, 12, 29, ICE)  // CONDOR PASS: a wind-carved spur
+    if (extra.stack) {                           // THE STACK: seracs stacked in steps
+        c.rect(10, 24, 12, 29, ICE)
+        c.rect(11, 18, 12, 23, ICE)
+    }
     return c.g
 }
 
@@ -62,7 +75,7 @@ export const LEVELS = [
         birds: [{ x: 12.6, y: 4.5, min: 8.9, max: 13.2, spd: 0.04, dir: -1 }],
         beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.03, dir: -1 }],
         proves: ['dig', 'dodge'],
-        build: () => mountain(),
+        build: () => mountain({ spur: true }),
     },
     {
         // The co-op bill comes due: the carrot shelf hangs three cells over
@@ -75,7 +88,7 @@ export const LEVELS = [
         spawn: { x: 2.5, y: 32 }, carrot: [10, 1],
         beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.035, dir: -1 }],
         proves: ['dig', 'shoulder'],
-        build: () => mountain({ high: true }),
+        build: () => mountain({ high: true, stack: true }),
     },
 ]
 
