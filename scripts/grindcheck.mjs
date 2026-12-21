@@ -20618,7 +20618,7 @@ const WORDS62 = {
     // L7 — attract-invisible by construction, and PROVEN: neither the attract
     // planner nor any bot presses the posture key, so the whole pinned board
     // — witness, searched line, the rung demo — stands byte-exact.
-    ok('#3941 slice 139 the attract never learns the key — planner.js contains no `pad.down = true` (the demo pads simply do not duck), so the physics sits outside every attract line by construction; proven by driving: witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds, the searched line still lands 36813 at tick 2630, and the v11 rung demo still banks its CAP kick at tick 452 (#8322 stall-speed re-ground — the stall feed banks the rung 2 ticks earlier; the kick itself is unchanged) — this slice moved not one attract byte #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324; the attract never learns the key',
+    ok('#3941 slice 139 the attract never learns the key — planner.js contains no `pad.down = true` (the demo pads simply do not duck), so the physics sits outside every attract line by construction; proven by driving: witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds, the searched line still lands 36813 at tick 2630, and the v11 rung demo still banks its CAP kick at tick 452 (#8322 stall-speed re-ground — the stall feed banks the rung 2 ticks earlier; the kick itself is unchanged) — this slice moved not one attract byte #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324. #9575 re-ground: the frozen lines re-price on coast-keep — witness 20890/1024 on five seeds, searched 40451/2327; the attract never learns the key',
         !/pad\.down\s*=\s*true/.test(planSrc139)
         && (() => {
             const wit = (seed) => {
@@ -20630,8 +20630,8 @@ const WORDS62 = {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
-            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1024/true')
-                && `${stateOf(se).score}/${t}` === '39918/2324'
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '20890/1024/true')
+                && `${stateOf(se).score}/${t}` === '40451/2327'
         })())
 
     // L8 — the cabinet tells the SAME quantity the physics commits to: one gate
@@ -20849,7 +20849,7 @@ const WORDS62 = {
     // L4 — the attract never learns the key. planner.js has no pad.down; the
     // witness and the searched line — both of which GRIND, so the new branch
     // runs on every attract rail — pay and byte exactly as before.
-    ok('#3941 slice 140 the attract never learns the key — planner.js contains no `pad.down = true`, and the pinned lines stand byte-exact AFTER a physics change that sits inside tryLatch itself: witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds and the searched line still lands 36813 at tick 2630 — the spread-in flag keeps bare grind objects byte-identical, so this slice moved not one attract byte #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324; the attract never learns the key',
+    ok('#3941 slice 140 the attract never learns the key — planner.js contains no `pad.down = true`, and the pinned lines stand byte-exact AFTER a physics change that sits inside tryLatch itself: witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds and the searched line still lands 36813 at tick 2630 — the spread-in flag keeps bare grind objects byte-identical, so this slice moved not one attract byte #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324. #9575 re-ground: the frozen lines re-price on coast-keep — witness 20890/1024 on five seeds, searched 40451/2327; the attract never learns the key',
         !/pad\.down\s*=\s*true/.test(planSrc140)
         && (() => {
             const wit = (seed) => {
@@ -20861,8 +20861,8 @@ const WORDS62 = {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
-            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1024/true')
-                && `${stateOf(se).score}/${t}` === '39918/2324'
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '20890/1024/true')
+                && `${stateOf(se).score}/${t}` === '40451/2327'
         })())
 
     // L5 — the cabinet tells the sim's OWN flag: play-only, no re-derived
@@ -20971,7 +20971,7 @@ const WORDS62 = {
 
     // L4 — the wire reads the sim; the attract never learns the key. The
     // curve re-prices every stomp, and no attract line ever earned one.
-    ok('#3941 slice 141 the wire and the attract — stateOf carries grindSq, the refused share in hundredths straight off the grind object (read = commit; bare grinds read 0), and the attract never learns the key: planner.js holds no `pad.down = true`, and the pinned lines stand byte-exact AFTER a physics change that re-prices every stomp — witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds and the searched line still lands 36813 at tick 2630 (the planners never hold ↓ at a bite, so no attract rail ever earns an sq; bare grind objects stay byte-identical because sq spreads only on a hit) #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324; sq spreads only on a hit',
+    ok('#3941 slice 141 the wire and the attract — stateOf carries grindSq, the refused share in hundredths straight off the grind object (read = commit; bare grinds read 0), and the attract never learns the key: planner.js holds no `pad.down = true`, and the pinned lines stand byte-exact AFTER a physics change that re-prices every stomp — witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds and the searched line still lands 36813 at tick 2630 (the planners never hold ↓ at a bite, so no attract rail ever earns an sq; bare grind objects stay byte-identical because sq spreads only on a hit) #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324. #9575 re-ground: the frozen lines re-price on coast-keep — witness 20890/1024 on five seeds, searched 40451/2327; sq spreads only on a hit',
         !/pad\.down\s*=\s*true/.test(planSrc141)
         && (() => {
             const wit = (seed) => {
@@ -20984,8 +20984,8 @@ const WORDS62 = {
             let t = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
             const clean = latch141(8, 0.519, null, {})
-            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1024/true')
-                && `${stateOf(se).score}/${t}` === '39918/2324'
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '20890/1024/true')
+                && `${stateOf(se).score}/${t}` === '40451/2327'
                 && !clean.off && clean.wire === 0
         })())
 
