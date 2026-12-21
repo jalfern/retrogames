@@ -189,7 +189,10 @@ export function squadGamesOf(squads) {
 // feedback to the squad; the warden triage labels what it can at arrival).
 // Same idiom as namesSettled (#7248): the game name on word boundaries —
 // "Ultima I" must not match "Ultima III" work — plus the glued dir form
-// ("GrindCity" = grindcity, the registry's own spelling).
+// ("GrindCity" = grindcity, the registry's own spelling) and the slug's own
+// hyphenated form ("grind-city nightly boot timeout" — the nightlybot filing
+// shape, #9648: without it a squad-titled filing reads as plain queue work
+// and gets fenced by hats that do not apply to it).
 const reEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export function titleSquadSlug(title, squads) {
     const t = String(title || '').trim()
@@ -200,6 +203,9 @@ export function titleSquadSlug(title, squads) {
         const glued = s.game.replace(/-/g, '')
         if (new RegExp(`\\b${reEsc(spaced)}\\b`, 'i').test(t)) return s.game
         if (glued && new RegExp(`(?<![a-z0-9])${reEsc(glued)}(?![a-z0-9])`, 'i').test(t)) return s.game
+        // The hyphenated form differs from the glued one only when the slug
+        // carries a hyphen — skip the redundant regex otherwise (#9648).
+        if (glued !== s.game && new RegExp(`(?<![a-z0-9])${reEsc(s.game)}(?![a-z0-9])`, 'i').test(t)) return s.game
     }
     return null
 }
