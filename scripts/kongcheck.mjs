@@ -14,7 +14,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { START_LIVES, BONUS_START, BONUS_DROP, BONUS_TICK, BONUS_LIFE_SCORE, CAPTURE_TICKS, CAPTURE_REACH_END, CAPTURE_GRAB_END, captureScene, BARREL_SPEED, HAMMER_SWINGS, HAMMER_SWING_TICKS, RIVET_SCORE, PULL_TICKS, COLLAPSE_TICKS, RIVET_X, DK_PLAT, TOP_PLAT, DK_FALL_STOP, BREAK_FRACS, BARREL_CLICK_EVERY, BARREL_CLICK_RANGE, barrelBoardVoice, barrelDangleVoice, barrelRollClick, BRACE_WIDTH, BRACE_PLATE, BRACE_PAD, barrelRideFrame, spanBoardY, spawnFireball, fireSpeed, FIRE_SPAWN_FIRST, FIRE_SPAWN_EVERY, FIRE_SPEED_MAX, makeRun, tickDonkeyKong, watchStep, stateHash, rnd, getPlatformY, buildLevel, platformIndex } from '../src/games/DonkeyKong/sim.js'
+import { START_LIVES, BONUS_START, BONUS_DROP, BONUS_TICK, BONUS_LIFE_SCORE, CAPTURE_TICKS, OVER_RETURN_TICKS, CAPTURE_REACH_END, CAPTURE_GRAB_END, captureScene, BARREL_SPEED, HAMMER_SWINGS, HAMMER_SWING_TICKS, RIVET_SCORE, PULL_TICKS, COLLAPSE_TICKS, RIVET_X, DK_PLAT, TOP_PLAT, DK_FALL_STOP, BREAK_FRACS, BARREL_CLICK_EVERY, BARREL_CLICK_RANGE, barrelBoardVoice, barrelDangleVoice, barrelRollClick, BRACE_WIDTH, BRACE_PLATE, BRACE_PAD, barrelRideFrame, spanBoardY, spawnFireball, fireSpeed, FIRE_SPAWN_FIRST, FIRE_SPAWN_EVERY, FIRE_SPEED_MAX, makeRun, tickDonkeyKong, watchStep, stateHash, rnd, getPlatformY, buildLevel, platformIndex } from '../src/games/DonkeyKong/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { parseGaps } from './lib/idle.mjs'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -202,7 +202,11 @@ console.log('half-rungs: broken ladders climb part-way (#3618)')
         'the double-board gap is closed with the span body law (CLOSED marker reaches parseGaps)')
     ok(!gaps.some(g => /timer-zero capture law is unmodelled/i.test(g)),
         '#3786 closed the timer-zero gap — the fuse, the bank and the capture ship (CLOSED marker reaches parseGaps)')
-    ok(gaps.length === 0, 'no honest gap remains open on the shelf — #3796 closed the oil-drum flame', `gaps=${gaps.length}`)
+    // #9519: the shelf carries honest OPEN gaps again — #9384's scout logged
+    // two real ones (no second player, cold start) — so the law is no longer
+    // "none may exist": CLOSED bullets must never score as open weakness.
+    ok(gaps.every(g => /^\*\*OPEN\b/.test(g)) && !gaps.some(g => /GAME OVER card is the whole curtain|7,000 pays a life/i.test(g)),
+        'closed gaps stay closed — only honest OPEN bullets score on the shelf', `gaps=${gaps.length}`)
 }
 
 // ------------------------------------------------------------- core physics ----
@@ -1503,12 +1507,90 @@ console.log('deny answer: the refused climb answers loudly (#3147)')
         'deny: the mallet trade refuses climbs (ev.noClimb, no mount)')
 }
 
+// --------------------------------------------------- over return (#9519) ----
+// #9519 — the GAME OVER card is not a dead end. Both terminal doors (death at
+// 0 lives, capture at 0 lives) stamp the card's beat, the over branch counts
+// it down in silence, the beat pays ev.attract exactly once — and past the
+// beat the event is re-stamped every tick so no batched rig can swallow it.
+// The book rides stateHash; cloneWorld forces it to zero (rollouts never see
+// the terminal); the shell swaps in a fresh attract world on the event and
+// blinks the attract's own PRESS cue on the card meanwhile.
+console.log('OVER RETURN: the card is not a dead end (#9519)')
+{
+    // One forced crush death at the last life — the door the run dies by.
+    const terminal = (g) => {
+        g.lives = 1
+        g.barrels.push({ x: g.player.x + 5, y: g.player.y - 3, w: 10, h: 10, vx: 0, vy: 0, rot: 0, onLadder: false, falling: false })
+        tickDonkeyKong(g, null) // the crush lands — the 90-tick death starts
+        for (let i = 0; i < 200; i++) if (tickDonkeyKong(g, null).over) return true
+        return false
+    }
+    const t = makeRun(7)
+    t.attract = false
+    ok(terminal(t), 'the run reaches the terminal (death at 0 lives)')
+    ok(t.overTimer === OVER_RETURN_TICKS, 'the death door stamps the card beat (OVER_RETURN_TICKS)', `overTimer=${t.overTimer}`)
+    // The beat is silent, pays exactly once, then re-stamps every tick.
+    let attractAt = -1, reFired = 0, stayedOver = true
+    for (let i = 0; i < OVER_RETURN_TICKS + 30; i++) {
+        const ev = tickDonkeyKong(t, null)
+        if (!ev.over) stayedOver = false
+        if (ev.attract) { if (attractAt < 0) attractAt = i; reFired++ }
+    }
+    ok(stayedOver, 'the terminal world stays terminal through the whole beat')
+    ok(attractAt === OVER_RETURN_TICKS - 1, 'ev.attract fires exactly on the beat (4 s at 60 fps)', `attractAt=${attractAt}`)
+    ok(reFired === 31, 'past the beat the event re-stamps every tick (a batched rig cannot swallow it)', `reFired=${reFired}`)
+    // The capture door takes the same beat — the fuse at 0 lives ends like any death.
+    const c = makeRun(8)
+    c.attract = false
+    c.lives = 1
+    c.captureTimer = 1
+    const evC = tickDonkeyKong(c, null)
+    ok(evC.over && c.overTimer === OVER_RETURN_TICKS, 'the capture door stamps the same beat')
+    // The book rides the replay witness: two over worlds one beat apart hash apart.
+    const h1 = stateHash(Object.assign(makeRun(3), { over: true, overTimer: 120 }))
+    const h2 = stateHash(Object.assign(makeRun(3), { over: true, overTimer: 119 }))
+    ok(h1 !== h2, 'the over beat rides the replay witness hash', `${h1} vs ${h2}`)
+    // The cabinet never stops breathing: even the attract demo loops itself.
+    const demo = makeRun(11, { attract: true })
+    ok(terminal(demo), 'the attract demo can reach the terminal too (the door has no attract guard)')
+    for (let i = 0; i < OVER_RETURN_TICKS - 1; i++) tickDonkeyKong(demo, null)
+    ok(tickDonkeyKong(demo, null).attract === true, 'the demo loops itself back to the start of the beat — the cabinet breathes forever')
+    // Source pins: the clone forces the beat to zero, the shell consumes the
+    // event, and the card blinks the attract's own copy.
+    ok(/overTimer: 0, \/\/ #9519 — rollouts never see the terminal/.test(SIM),
+        'cloneWorld forces the beat to zero — rollouts never see the terminal')
+    ok(/const ev = \{[^}]*attract: false[^}]*\}/.test(SIM), 'the event index carries attract: false')
+    ok(/if \(ev\.attract && !gs\.attract\)[\s\S]{0,260}?makeRun\(seed, \{ attract: true \}\)/.test(IDX),
+        'the shell swaps in a fresh attract world on ev.attract')
+    ok(/if \(ev\.attract && !gs\.attract\)[\s\S]{0,260}?setAttractUi\(true\)/.test(IDX),
+        'the loop restores the PRESS overlay (and hides the pad) with the fresh world')
+    ok(/Math\.floor\(gs\.tickN \/ 24\) % 2 === 0/.test(IDX) && /fillText\(PRESS, GW \/ 2, cy\)/.test(IDX),
+        'the over card blinks the attract PRESS cue')
+    ok(/import \{[^}]*\bPRESS\b[^}]*\} from '\.\/attract\.js'/.test(IDX), 'the cue rides the attract copy (PRESS)')
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
     const I = 'src/games/DonkeyKong/index.jsx'
     const S = 'src/games/DonkeyKong/sim.js'
     const MUTANTS = [
+        ['#9519 the over card never stamps its beat (death door)', S,
+            `gs.overTimer = OVER_RETURN_TICKS // #9519 — the card's beat starts here`,
+            `gs.overTimer = 1 // #9519 — the card's beat starts here`],
+        ['#9519 the beat pays a tick late (the one-shot drifts)', S,
+            `if (gs.overTimer === 0) ev.attract = true`,
+            `if (gs.overTimer === 1) ev.attract = true`],
+        ['#9519 the cabinet never loops (past-beat stamp stolen)', S,
+            `        } else {
+            ev.attract = true
+        }`,
+            `        } else {
+            ev.attract = false
+        }`],
+        ['#9519 the shell ignores the loop event (cabinet dead-ends)', I,
+            `if (ev.attract && !gs.attract) {`,
+            `if (false) {`],
         ['human start ignores ?seed (pin removed)', I,
             `seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)`,
             `seed = Math.floor(Math.random() * 1000000)`],

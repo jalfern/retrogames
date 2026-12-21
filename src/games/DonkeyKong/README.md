@@ -36,11 +36,20 @@ npm run contractcheck        # the exposeGame contract (in contractGames)
 Ports: the browser checks read `DEV_PORT` (slot a 5173 / slot b 5178 / QA 5176).
 
 ## Honest gaps (vs the arcade original)
-- **OPEN (#9384 scout round 1): the GAME OVER card is the whole curtain.** The
-  last life lands on a frozen board and one red GAME OVER — no restart cue.
-  The attract teaches PRESS ANY KEY TO START and any key or tap does restart
-  the run, but the over surface never says so: a player who just lost all
-  three lives is left tapping a silent card. (Readability/feel.)
+- **CLOSED (#9519 — the GAME OVER card answers itself).** The last
+  life used to land on a frozen board and one red GAME OVER — a silent dead
+  end, though any key or tap does restart. Now the card blinks PRESS ANY KEY
+  TO START (the attract's own cue and capsule voice, `OVER_RETURN_TICKS`
+  law) and, after 240 over-ticks (4 s at 60 fps), the cabinet loops itself
+  back to the attract demo: `sim.js` books `gs.overTimer` at both terminal
+  doors (death at 0 lives, capture at 0 lives), counts it down in the over
+  branch and stamps `ev.attract` — re-stamped every tick past the beat so a
+  batched-tick rig can't swallow the one-shot — the book rides `cloneWorld`
+  (clones force it to 0: rollouts never see the terminal) and `stateHash`.
+  The shell consumes `ev.attract` in `applyEvents` (the single sink both the
+  rAF loop and the QA contract feed): fresh attract world, PRESS overlay and
+  VirtualControls return, watching clears. A looped demo that dies to barrels
+  simply loops again — the cabinet never stops breathing. (Readability/feel.)
 - **OPEN (#9384 scout round 1): no second player.** The cabinet shipped player
   alternating — P1 and P2 trade turns on the death, both books on the score
   table. Ours is single-player only: one book, one life pool. (Mode.)
@@ -49,7 +58,7 @@ Ports: the browser checks read `DEV_PORT` (slot a 5173 / slot b 5178 / QA 5176).
   perch, the HELP! call, the first roar — and only then do the barrels fly.
   Ours spawns Mario beside the oil drum with the field already live: the tower
   never introduces itself. (Content/feel.)
-- **CLOSED by this PR (#9384 — the cabinet's 7,000 pays a life):** Wikipedia
+- **CLOSED (#9384 — the cabinet's 7,000 pays a life):** Wikipedia
   carries exactly one scoring fact for the 1981 cabinet — a bonus life at
   7,000 points — and this README has carried it as an unmodelled gap since
   #3761. `BONUS_LIFE_SCORE` 7000 is now law in `sim.js`: the tick that takes
