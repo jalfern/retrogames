@@ -1090,8 +1090,14 @@ const MetroidGame = () => {
                 {/* #4268 art pass: dock the HUD below the chrome column (ARCADE/FEEDBACK
                     left, PAUSE/PADS right sit at 0.75-4.75rem) — at top-2 the ARCADE pill
                     landed on the energy pips and BEAM, and the phone score printed over
-                    PAUSE. Same idiom as the WATCH pill below. */}
-                <div className="absolute left-3 right-3 flex items-center gap-3 text-cyan-50 font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+                    PAUSE. Same idiom as the WATCH pill below.
+                    #9495: the row is full-width but the right corner belongs to the
+                    WATCH dock — at 390px the cluster ran under the pill and the score
+                    printed over it (measured: score 235-295 x pill 266-378 @390x844).
+                    Reserve the dock's column (112px pill + 8px gap + the right safe
+                    area) and let the cluster wrap: phones carry the score on its own
+                    line, wide screens keep the single row. */}
+                <div className="absolute left-3 right-3 flex flex-wrap items-center gap-3 text-cyan-50 font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))', paddingRight: 'calc(7.5rem + var(--sar, 0px))' }}>
                     <span data-hud="energy" ref={setHud('energy')} className="text-red-400 text-sm tracking-widest" />
                     <span data-hud="beam" ref={setHud('beam')} className="border border-cyan-400/70 text-cyan-300 px-1.5 py-0.5 rounded">BEAM</span>
                     <span data-hud="bomb" ref={setHud('bomb')} className="border border-orange-400/70 text-orange-300 px-1.5 py-0.5 rounded">BOMB</span>
