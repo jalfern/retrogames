@@ -215,6 +215,17 @@ void main(){
     float spec = pow(max(dot(r, v), 0.0), 120.0);
     float glint = clamp(0.55 + 0.9 * n2 + 0.5 * sin(vW.x * 0.7 + uTime * 3.0), 0.0, 1.4);
     col += vec3(1.0,0.95,0.8) * spec * glint;
+    // #9674 gap 3 — crest light that travels: the pow-120 lobe lit only the
+    // mirror path, so at cruise height the swell outside the glitter read as
+    // flat teal (the #8654 tone rode the horizon, not the frame). A broad
+    // sheen lobe scatters sun scatter around the path, and sunward-tilted
+    // crest faces catch a cool diffuse kiss scaled by wave height — light ON
+    // the water, not one stripe of it. Fragment-only; the Gerstner table and
+    // the sim's wave skim are untouched.
+    float sheen = pow(max(dot(r, v), 0.0), 14.0);
+    col += vec3(1.0, 0.95, 0.80) * sheen * (0.10 + 0.14 * n1);
+    float kiss = max(dot(tN, uSun), 0.0);
+    col += vec3(0.72, 0.86, 0.94) * kiss * kiss * smoothstep(-0.6, 3.0, vH) * 0.24;
     // whitecaps (#4159): a bare crest threshold painted every row full-width —
     // comb-stripes that read as geometry, not weather. Crests now pass a raised
     // band AND break into drifting patches: fine-scale value noise carved
