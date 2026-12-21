@@ -93,7 +93,7 @@ divergence centipedadrive caught (a fresh board is a fresh shot). Report
 ## Verify
 ```
 npm run centipedechek            # field replay + scoring law + menagerie law + wiring + sound grammar (218)
-npm run centipedechek -- --mutant  # 34 mutants, all must die
+npm run centipedechek -- --mutant  # 65 mutants, all must die
 npm run centipedadrive          # real Chrome: sky-shot summon, seeded rollout, honest death
 npm run lint:centipede
 ```
