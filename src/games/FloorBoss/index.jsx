@@ -30,7 +30,7 @@ import {
     makeGame, step, state, stateHash, createAutopilot, clickCell, setTool,
     toggleAuto, hireRobot, nextShift, rungPrice, rushNow,
     COLS, ROWS, SHIFT, STRIKES, RACK_COST, ROBOT_COST, RACK_CAP, STOW_PAY,
-    BAY_CELL, OUT_CELLS, ARM_CELL, ARM_REACH, MAX_ROBOTS, REPAIR_TICKS, cornerEscapes, laneEscapes, kneeEscapes, swingMarkers, flowMarks, flowHeat, liveKnees, liveTails, liveRights,
+    BAY_CELL, OUT_CELLS, ARM_CELL, ARM_REACH, MAX_ROBOTS, REPAIR_TICKS, RACK_SPOTS, cornerEscapes, laneEscapes, kneeEscapes, swingMarkers, flowMarks, flowHeat, liveKnees, liveTails, liveRights,
 } from './sim.js'
 
 const SIM_MS = 1000 / 60
@@ -698,6 +698,42 @@ const FloorBossGame = () => {
             c.restore()
             c.strokeStyle = 'rgba(201,151,31,0.62)'; c.lineWidth = 1.5
             c.strokeRect(fw - 122, fh - 86, 114, 78)
+            // #9604 gap 2 — station zone paint. The stow/pick stations mid-field
+            // floated without floor context: the walkway and the dock hatch had
+            // paint, the working stations had none, so the mid-field read empty
+            // between events (crates and a gantry disc on a bare grid). Same
+            // faded-amber paint language as the walkway, under the light pool,
+            // draw-only: a machine pad under the arm+bay cells, and a painted
+            // storage band with a pallet-bay corner tick at each curated rack
+            // spot. The bays mark the organized block (the house layout and the
+            // autopilot both build there); racks may legally land on any floor
+            // cell, so the paint is zone structure, not a constraint — the same
+            // reading the unconstraining walkway already has.
+            const stowX = ARM_CELL.x * TILE, stowY = ARM_CELL.y * TILE
+            c.fillStyle = 'rgba(201,151,31,0.08)'
+            c.fillRect(stowX + 1, stowY + 1, TILE - 2, 2 * TILE - 2)
+            c.strokeStyle = 'rgba(201,151,31,0.45)'; c.lineWidth = 1.5
+            c.strokeRect(stowX + 1.5, stowY + 1.5, TILE - 3, 2 * TILE - 3)
+            c.strokeStyle = 'rgba(201,151,31,0.65)'; c.lineWidth = 2
+            for (const [cx, cy, sx, sy] of [[stowX + 1, stowY + 1, 1, 1], [stowX + TILE - 1, stowY + 1, -1, 1], [stowX + 1, stowY + 2 * TILE - 1, 1, -1], [stowX + TILE - 1, stowY + 2 * TILE - 1, -1, -1]]) {
+                c.beginPath(); c.moveTo(cx + 6 * sx, cy); c.lineTo(cx, cy); c.lineTo(cx, cy + 6 * sy); c.stroke()
+            }
+            // storage band: the curated spot block (cols 12-22, rows 3-7) plus a
+            // tile of margin each side, so the band frames the block symmetrically
+            const bandX0 = 11 * TILE, bandX1 = 24 * TILE, bandY0 = 3 * TILE, bandY1 = 8 * TILE
+            c.fillStyle = 'rgba(201,151,31,0.06)'
+            c.fillRect(bandX0, bandY0, bandX1 - bandX0, bandY1 - bandY0)
+            c.strokeStyle = 'rgba(201,151,31,0.40)'; c.lineWidth = 1.5
+            c.strokeRect(bandX0 + 0.5, bandY0 + 0.5, bandX1 - bandX0 - 1, bandY1 - bandY0 - 1)
+            // pallet bays: four corner ticks at each curated spot — the painted
+            // footprint a rack stands in, and the structure the mid-field lacked
+            c.strokeStyle = 'rgba(201,151,31,0.55)'; c.lineWidth = 1.5
+            for (const sp of RACK_SPOTS) {
+                const bx0 = sp.x * TILE + 3, by0 = sp.y * TILE + 3, bs = TILE - 6, a = 5
+                for (const [cx, cy, sx, sy] of [[bx0, by0, 1, 1], [bx0 + bs, by0, -1, 1], [bx0, by0 + bs, 1, -1], [bx0 + bs, by0 + bs, -1, -1]]) {
+                    c.beginPath(); c.moveTo(cx + a * sx, cy); c.lineTo(cx, cy); c.lineTo(cx, cy + a * sy); c.stroke()
+                }
+            }
             // light pool: a cool lift at the shift's centre falling away to the
             // perimeter, then the edge vignette the old painter had
             // (#8043: lift 0.10→0.17 and vignette 0.30→0.24 — the pool is the
