@@ -59,6 +59,12 @@ const ensureSetup = async (o) => {
     }
     return false
 }
+// #9704: stock the table with eight rows no realistic run earns — the rig that
+// keeps every OTHER lost run's single-key restart pre-ritual (a qualifying
+// score opens the initials prompt instead; the ritual leg clears the table
+// on purpose, the skip leg stocks it on purpose).
+const stockTable = () => page.evaluate(() => localStorage.setItem('missilebattle.board',
+    JSON.stringify(Array.from({ length: 8 }, (_, i) => ({ score: 900000 - i, date: '26-12-21', initials: 'AAA' })))))
 
 await page.goto(URL, { waitUntil: 'load' })
 try {
@@ -69,6 +75,9 @@ try {
 }
 r.check('DEV hook exists', true)
 await wait(800)
+// #9704: a deterministic table before anything else — rows left by a previous
+// harness run would change which lost runs qualify for the initials ritual.
+await stockTable()
 
 // ---- attract: the autopilot's proven run plays itself in a real tab ----
 {
@@ -267,8 +276,11 @@ r.check('the banner hands the sky over to the script', !!st, `phase=${(await pro
     await setup({ twoP: false }) // hand the board back to solo for the next block
 }
 
-// ---- the map goes dark, a key brings it back ----
+// ---- the map goes dark, the initials ritual, a key brings it back ----
 {
+    // #9704: the ritual is deterministic — an EMPTY table so the lost run's
+    // score always earns a row (the board persists across harness runs).
+    await page.evaluate(() => localStorage.removeItem('missilebattle.board'))
     await ensureSetup({ wave: 1, quiet: true })
     await waitPlay()
     for (let i = 1; i < 6; i++) await setup({ killCity: i })
@@ -283,14 +295,60 @@ r.check('the banner hands the sky over to the script', !!st, `phase=${(await pro
     await wait(1400)
     let o = await probe()
     r.check('the over screen is up', o.screen === 'over', `screen=${o.screen}`)
+    // #9704: the arcade asked for three-letter initials before it kept a
+    // qualifying record — the ritual opens instead of the anonymous auto-file.
+    r.check('a qualifying score opens the initials entry', !!(o.entry && !o.entry.done), JSON.stringify(o.entry))
+    r.check('the entry UI is on the card', (await page.locator('text=ENTER INITIALS').count()) > 0)
+    // the stick cycles the letter — down from A wraps to Z — and nothing files yet
+    await page.keyboard.press('ArrowDown')
+    await wait(150)
+    o = await probe()
+    r.check('the stick cycles the letter', !!(o.entry && o.entry.letters[0] === 'Z' && o.entry.slot === 0), JSON.stringify(o.entry))
+    r.check('nothing files while the entry is open', o.board.length === 0, JSON.stringify(o.board))
+    // Space confirms each letter; the third files the row with its initials
+    await page.keyboard.press('Space'); await wait(150)
+    await page.keyboard.press('Space'); await wait(150)
+    o = await probe()
+    r.check('Space confirms and advances the slot', !!(o.entry && o.entry.slot === 2 && o.entry.letters[0] === 'Z'), JSON.stringify(o.entry))
+    await page.keyboard.press('Space'); await wait(250)
+    o = await probe()
+    const rec = o.board.find((b) => b.score === o.score)
     // #9467 scout: the arcade entered EVERY game's score — a dark map is its
-    // normal ending, not a void. A lost run must still enter the hall of fame.
-    r.check('a lost run still enters the hall of fame', o.board.some((b) => b.score === o.score),
-        `board=${JSON.stringify(o.board)} score=${o.score}`)
+    // normal ending, not a void. A lost run must still enter the hall of fame,
+    // now through the ritual.
+    r.check('a lost run still enters the hall of fame', !!rec, `board=${JSON.stringify(o.board)} score=${o.score}`)
+    r.check('the record files with its initials', !!(rec && rec.initials === 'ZAA'), JSON.stringify(rec))
+    r.check('the filed row lights up', (await page.locator('[data-newrow="1"]').count()) === 1)
+    r.check('the entry closes back to the card', !!(o.entry && o.entry.done), JSON.stringify(o.entry))
     await page.keyboard.press('KeyZ')
     await wait(400)
     o = await probe()
     r.check('one press returns to attract with a clean board', o.screen === 'attract' || o.screen === 'play', `screen=${o.screen}`)
+    await page.keyboard.press('KeyZ')
+    const fresh = await waitPlay()
+    r.check('and it plays again immediately', !!fresh, `phase=${(await probe()).phase}`)
+    // #9704: stock the table high again — the next lost run (the duo block)
+    // must earn no row, so its single-key restart stays the pre-ritual behavior.
+    await stockTable()
+}
+
+// ---- a score that earns no row files anonymously — no prompt (#9704) ----
+{
+    await stockTable()
+    await ensureSetup({ wave: 1, quiet: true })
+    await waitPlay()
+    for (let i = 1; i < 6; i++) await setup({ killCity: i })
+    await setup({ spawn: { kind: 'icbm', x: 54, y: 170, vy: 1.5, ti: 0 } })
+    const dark = await waitEv((ev) => ev.type === 'lose', 160)
+    r.check('the run ends below the table', !!dark)
+    await wait(1400)
+    const o = await probe()
+    r.check('a non-qualifying score gets no initials prompt', !(o.entry && !o.entry.done), JSON.stringify(o.entry))
+    r.check('the table is untouched — eight high rows stand', o.board.length === 8 && o.board[0].score === 900000, JSON.stringify(o.board))
+    // the card's old contract holds: one key returns to attract, one key plays
+    await page.keyboard.press('KeyZ')
+    await wait(400)
+    r.check('one press returns to attract', (await probe()).screen === 'attract', `screen=${(await probe()).screen}`)
     await page.keyboard.press('KeyZ')
     const fresh = await waitPlay()
     r.check('and it plays again immediately', !!fresh, `phase=${(await probe()).phase}`)
