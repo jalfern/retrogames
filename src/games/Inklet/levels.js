@@ -1,4 +1,4 @@
-// levels.js — the six paper dioramas of INKLET stage 1 (#9714).
+// levels.js — the seven paper dioramas of INKLET (#9714 stage 1, #9747 stage 2).
 //
 // World: 960x600 logical px, y down. Every level is a hand-built vignette:
 // static geometry (ground / bounce / spike capsules), optional wind zones,
@@ -131,6 +131,30 @@ export const LEVELS = [
             { name: 'bridge, deflector, catcher', strokes: [[[290, 284], [470, 296]], [[465, 115], [575, 75]], [[560, 230], [710, 255]]] },
             { name: 'bridge, high deflector, catcher', strokes: [[[290, 284], [470, 296]], [[440, 130], [550, 90]], [[560, 230], [710, 255]]] },
             { name: 'bridge, low deflector, catcher', strokes: [[[290, 286], [470, 298]], [[490, 145], [600, 105]], [[560, 230], [710, 255]]] },
+        ],
+    },
+    {
+        // Stage 2 (#9747): the rubber band. The sim's `bounce` material
+        // (restitution 0.85) finally rides a diorama — the band gives the
+        // droplet its energy back, and the ink's job is the last stretch.
+        name: 'THE TRAMPOLINE',
+        hint: 'The band gives back everything it catches. Let the droplet fall onto it — then draw a slide under the rebound to carry it onto the pedestal.',
+        ink: 360,
+        spawn: { x: 85, y: 140 },
+        well: { x: 850, y: 352, r: 26 },
+        killY: 660,
+        segs: [
+            { x1: 30, y1: 150, x2: 240, y2: 195, r: 6, kind: 'ground' }, // high left shelf
+            { x1: 240, y1: 575, x2: 930, y2: 575, r: 4, kind: 'spike' }, // spike floor
+            { x1: 300, y1: 440, x2: 640, y2: 520, r: 6, kind: 'bounce' }, // the rubber band, strung down-right
+            { x1: 760, y1: 380, x2: 930, y2: 380, r: 6, kind: 'ground' }, // right pedestal
+        ],
+        winds: [],
+        stars: [200, 280],
+        solutions: [
+            { name: 'early catcher', strokes: [[[585, 348], [750, 384]]] },
+            { name: 'slide catcher', strokes: [[[600, 340], [770, 382]]] },
+            { name: 'low catcher', strokes: [[[570, 356], [748, 386]]] },
         ],
     },
 ]

@@ -17,8 +17,8 @@
 //    budget of cost-1 must make the solver LOSE (the budget is load-bearing).
 //  - replay is real: two runs of one script agree on stateHash; a script with
 //    one moved point does not.
-//  - --mutate proves the audit can fail: strip the wind / the well and the
-//    solver must lose every level it was winning.
+//  - --mutate proves the audit can fail: strip the wind / the band / the well
+//    and the solver must lose every level it was winning.
 
 import { createSim, solveLevel, strokeCost, stateHash } from '../src/games/Inklet/physics.js'
 import { LEVELS } from '../src/games/Inklet/levels.js'
@@ -178,6 +178,14 @@ if (MUT) {
         const level = LEVELS.find((l) => l.name === name)
         const r = solveLevel({ ...level, winds: [] })
         ok(!r.win, `${name}: still wins with ZERO wind — the fan is decoration, not a mechanic`)
+    }
+    // M4: strip the rubber band — THE TRAMPOLINE must become unsolvable.
+    // Every recipe rides the rebound; without the band the droplet dies on
+    // the spikes before any catcher is touched (#9747).
+    {
+        const level = LEVELS.find((l) => l.name === 'THE TRAMPOLINE')
+        const r = solveLevel({ ...level, segs: level.segs.filter((s) => s.kind !== 'bounce') })
+        ok(!r.win, 'THE TRAMPOLINE: still wins with ZERO band — the trampoline is decoration, not a mechanic')
     }
     // M2: neutralise the well — every level must become unsolvable.
     for (const level of LEVELS) {

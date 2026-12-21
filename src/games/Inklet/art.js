@@ -168,6 +168,45 @@ export function drawSeg(ctx, s) {
         }
         ctx.stroke()
         ctx.fill()
+    } else if (s.kind === 'bounce') {
+        // rubber band: two taut strands with an anchor pin at each end — the
+        // only springy thing on the page (MAT.bounce e=0.85, #9747). Two-color
+        // language: ink navy strands, a faint tension sheen, paper showing
+        // between them. The wobble keeps the anchors true, so the pins sit
+        // exactly on the segment ends.
+        const dx = s.x2 - s.x1, dy = s.y2 - s.y1
+        const len = Math.hypot(dx, dy) || 1
+        const nx = -dy / len, ny = dx / len // band normal
+        ctx.strokeStyle = PALETTE.ink
+        ctx.lineWidth = 2.4
+        for (const off of [-1.7, 1.7]) {
+            wobblyPath(ctx, [
+                [s.x1 + nx * off, s.y1 + ny * off],
+                [s.x2 + nx * off, s.y2 + ny * off],
+            ], `band${s.x1}${s.y1}${off}`, 1.1)
+            ctx.stroke()
+        }
+        // tension sheen — a faint highlight riding the upper strand
+        ctx.strokeStyle = PALETTE.inkFaint
+        ctx.lineWidth = 1
+        wobblyPath(ctx, [
+            [s.x1 - nx * 2.8, s.y1 - ny * 2.8],
+            [s.x2 - nx * 2.8, s.y2 - ny * 2.8],
+        ], `bandhi${s.x1}${s.y1}`, 0.7)
+        ctx.stroke()
+        // anchor pins: an ink dot with a cross tick through it at each end
+        ctx.fillStyle = PALETTE.ink
+        ctx.strokeStyle = PALETTE.ink
+        ctx.lineWidth = 2.2
+        for (const [px, py] of [[s.x1, s.y1], [s.x2, s.y2]]) {
+            ctx.beginPath()
+            ctx.moveTo(px - nx * 7.5, py - ny * 7.5)
+            ctx.lineTo(px + nx * 7.5, py + ny * 7.5)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.arc(px, py, 3.2, 0, Math.PI * 2)
+            ctx.fill()
+        }
     } else {
         // ground: a heavy ink line with hatching beneath — the paper is the floor
         ctx.strokeStyle = PALETTE.ink

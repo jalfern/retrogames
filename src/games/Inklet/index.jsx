@@ -20,7 +20,7 @@ import { LEVELS } from './levels.js'
 import { PALETTE, HAND, makePaper, drawStroke, drawSeg, drawWind, drawWell, drawDroplet, drawTrail, splatter } from './art.js'
 
 const SIM_MS = 1000 / 60
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI']
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII']
 const starsKey = 'inklet.stars'
 const loadStars = () => { try { const s = JSON.parse(localStorage.getItem(starsKey) || '[]'); return Array.from({ length: LEVELS.length }, (_, i) => s[i] || 0) } catch { return LEVELS.map(() => 0) } }
 
