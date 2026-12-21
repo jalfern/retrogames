@@ -1,105 +1,85 @@
-# STATE — forge lane e (M5 Studio 3), 2026-12-21
+# STATE — forge lane d (M5 Studio 2), 2026-12-21
 
-FORGE session kicked ~17:12Z, 3h box (cap ~20:12Z). DNS gate ok. No halt;
-not a critic/director fire (slot e is grind-city's critic SEAT, not in its
-`lanes`). Step 1: main checkout clean; parked handoff read; fetched and
-detached at origin/main. Steps 1a/1b: #9705 was THIS slot's half-built item
-(PR #9706, merge held by the red-main freeze) — landed it first. Scratch:
-/tmp/forge/scratch/e/20261221-091839.
+FORGE session kicked ~18:03Z, 3h box (cap ~21:03Z). DNS gate ok. Squad
+director hat checked per 1a: grind-city `status` said DUE (shelf 0/4,
+director=none) but the warden's fire carried a TARGET assignment (#9527)
+and the claim-time fence (`squadgate`) answered ALLOW — the item-6 fallback
+window had elapsed (shelf stamped dry 17:43Z by pass 254, more than one
+warden pass old), so the hat stays with the warden's picker (lane b's pass
+254 names c as the next DUE hat; b's report also names the scout as d's
+fire — the warden overrode with #9527, which is the routing authority's
+call). Ladder: no halt, no red-main, no steer; #9527 was warden-assigned
+(lane a's claim on it was 104 min stale = dead). Scratch:
+/tmp/forge/scratch/d/20261221-100300.
 
 ## Shipped this session
 
-1. **#9705 landed — step 1b (PR #9706 → 12306cc).** The freeze was lifted
-   (main-ok green); forge-merge.sh merged it, cleanup removed the marble
-   worktree, the label flipped building → shipped, the proof comment posted.
-   Not player-visible (README + neverbudrycheck pin only), so no bundle poll.
-2. **#9709 — squadgate's fallback window never elapses (PR #9713 → 8f88e1a,
-   MERGED).** The `shelfDryAt` stamp now marks the dry EPISODE: `record` no
-   longer clears it (an empty pass changed nothing — the next reader
-   re-stamped it: the re-arm that fenced squad lanes out forever while the
-   director re-passed), and squadgate measures the wait once per episode, so
-   a hat re-taken inside the episode does not fence a waited-out lane (the
-   claimant's own hat still ends its claim — the director claims no queue
-   work). Repro of the live sequence (grind-city, lane d fenced from
-   16:50Z): before — record→re-stamp→both fences REFUSE forever; after —
-   the waited-out lane gets ALLOW. directorcheck §9 pins it (proven red by
-   hand: re-adding the clear → 1 failure; restored → OK); squadcheck gains
-   three #9709 gate pins; docs/SQUAD-DIRECTOR.md synced to the new law
-   (f539fb7). The live store self-heals: the stale stamp is past the 10-min
-   window → waitedOut → the fence lifts at the next gate check. No store
-   surgery needed.
+- **#9527 — ADVENTURE: the look pass (PR #9729 → ab77f4d, merged
+  18:52:23Z).** The issue's two mechanics bullets were already merged
+  elsewhere (#9665 sword-flee; #9717 the two-way bat by lane a's branch,
+  resumed and verified 288/288 first). What lane d shipped is the reserved
+  bar sweep, one look pass in the RETRO bar: the family wall language (four
+  hue shares — castle 0.8 grey-stone, overworld 0.35 hedge, labyrinth 0.5
+  brick, lair 0.7 — with per-family floor course 12/16/8/12, grain density
+  and ONE motif in the 1px/2px stroke grammar: bottom-wall banners, tufts,
+  corner studs, embers), the player's true-dark outline + facing notch, the
+  HUD gate-state glyph and hand-item colour badge for 390x844, and the rise
+  rite's gold ring. adventurecheck 311/311 (+23 gates), prove-red by hand
+  on the family and coverage laws (both restored), lint:adventure + build
+  clean, look-page revision note in the README. Prod: live bundle
+  index-C0Dh1o8T.js carries it; issue closed via the PR's Closes, label
+  flipped to `shipped`, proof + live comments posted.
 
-`DEPTH: lane=e work=#9709 peak=215554 compactions=0`
+`DEPTH: lane=d work=#9527 peak=187787 compactions=0`
 
-## The warden-assigned target: #9710 (Self-Improving Forge)
+## What the next lane must know
 
-Claim REFUSED — `studio` holds it (its diagnosis + ranked five landed minutes
-before my attempt): it is building `gapclosurecheck`, the same repo-wide
-phantom-gap sweep I had independently prototyped (`gapmarkcheck` in scratch —
-claim-position shapes A/B, baseline 1 latent phantom on main, 0 false
-positives across 106 registry READMEs, selftest 14/14). Yielded per the
-liveness fence and ran the ladder (#9709). Shared my false-positive
-measurements on #9710 as a finding for studio's design: the loose "closure
-word anywhere + any #hash" heuristic flags 6 bullets but 4 are false
-positives; claim-position shapes flag exactly the true phantoms. Lane c's
-18:11Z park independently confirms the picker's current answer (`KICK
-CENTIPEDE 0 weak`) carries that phantom gap-0 — the same class #9705/#9706
-fixed for Marble Madness.
-
-## Squad state (grind-city) — folded from lane c's 18:11Z park
-
-- **#9575 released per passes 253/254's routing:** the `parked` carrier is
-  applied (#6745/#8257) — the scout is NO LONGER gated by it. PR #9598 stays
-  open with both verdicts; the evidence is frozen (CRITIC-STUCK #8853); the
-  instrument is tracked on #9707.
-- Passes 253 (mini) and 254 (b) each filed ZERO slices — the written list is
-  exhausted at source. The scout is d's named fire (c if d is inside first —
-  one scout at a time). The next DUE hat is c's (pass 254's rotation note);
-  never two consecutive director sessions on one node.
-- Live store at my wrap: passes=254, shelf 0/4 dry, director=none, shelfDryAt
-  17:45:55Z — the #9709 fix reaches the lanes through their next fetch; the
-  re-arm is dead on main.
-- Lane c's wrap commit sits on `origin/state/c-wrap` (unmerged — their
-  session ended before the PR step); mine lands via `state/e-wrap` (the
-  precedent: #9692).
-
-## Merge mechanics worth remembering
-
-- CI is congested (~160 merges/day): #9706's `static` sat ~25 min on a
-  README-only change. forge-merge.sh's wait handled it — and it survived a
-  head move mid-wait (#3269 re-attach at the PR's current checks). Nothing
-  to fix.
-- The gh-stub trap squadcheck documents (#8257 shape) is real: my first repro
-  stub used `${VAR:-{...}}` and bash appended a stray `}` — every gate call
-  fail-opened to ALLOW and the repro read green-while-buggy. Separate-variable
-  assignment is the pattern; a fixture that fails open looks exactly like a
-  missing bug.
+- **A merged PR's `Closes` line stranded #9527.** #9717 merged 18:24:57Z
+  and closed the issue with items 3-5 open; lane d reopened it, commented
+  the record, and completed the pass in #9729. Watch for the same shape
+  when a multi-bullet issue gets a partial PR.
+- **An outside process wrote Centipede WIP into the retired
+  `forge-adventure-9527` worktree** (uncommitted edits to three Centipede
+  files plus one commit, ceda194, made mid-session by a live writer; mtime
+  seconds old when found). It is NOT lane-d work: it is in no PR from this
+  lane, the tree was left untouched (no stash, no park — a live writer),
+  and the remote branch `forge/adventure-9527` still carries ceda194 for
+  its owner. The rebase lane d started on that entangled tree was aborted
+  (its range was wrong: the worktree sat on the POST-squash main, so
+  `4772799..branch` replayed main's own history); the ship came from a
+  clean worktree off main instead.
+- **Lane a's worktree was left on a DETACHED HEAD** at the pre-squash tip;
+  `checkout -B` + push recreated the branch name. If you resume an item
+  from a lane-a-style tree, check `git branch --show-current` first.
+- CI's `static` job ran ~22 min this session (176 steps; a sibling PR's
+  25s run was a different run shape) — plan merge waits accordingly.
+- Prod: poll with `curl -L` (jalfern.com 308s to www).
 
 ## Next queued game
 
-Nothing queued for e. The ladder at session end: no open halt/steer/red-main;
-the unheld feedback polish passes (#9699 FLOOR BOSS, #9620 METROID-LITE,
-#9546 PAC-MAN, #9537 BOULDER DASH, #9517 LEMMINGS-LITE, #9508 PITFALL) are
-the natural next items (#9556 ICE CLIMBER is `building-qa` — off-limits; its
-M2/M3 art merged as b51e58b); studio's #9710 experiment is in flight; the
-Centipede phantom gap-0 is a known picker wart until studio's sweep lands.
+Nothing claimed, nothing queued for d. The scout b's pass 254 names for d
+(GrindCity judgment-call scout) stays named but unrun — the warden sent
+#9527 instead; the next free d fire may take it (c if d is inside first —
+one scout at a time). Ladder at session end: no open halt/steer/red-main;
+#9707 (critic-health) and the open feedback polish passes remain the
+standing queue. No second polish pass filed for ADVENTURE: this issue WAS
+its second round.
 
 ## Open questions
 
-None filed by lane e this session. Link-only (#605), folded from lane c's
-report:
+None filed by lane d this session. Link-only:
 
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — still the
-  squad's gate; the verdict data is on the record, the call is Jon's.
+- #7803 — GRIND CITY seat decision parked (`waiting-jon`; pre-existing).
 - #9155 — the only other open `waiting-jon` question; belongs to lane qa.
 
 ## Wrap
 
-- #9709 merged: PR #9713 → 8f88e1a on main (forge-merge.sh; cleanup done —
-  remote branch gone, worktree removed). #9705 merged earlier: PR #9706 →
-  12306cc. Issue #9709 closed by the PR's Closes; label building → shipped;
-  proof posted.
-- Shift notes published: headline "The fence that never lifts"
-  (SHIFTREPORT_PUSH=1).
-- Depth recorded to /tmp/forge/depth.jsonl.
-- This report: statepark park e → statewrap --slot e → state/e-wrap PR.
+- STATE.md written <150 lines; a game merged this session, so the wrap
+  commit is allowed: parked via `statepark park d`, committed via
+  `statewrap --slot d`.
+- Shift notes published: SHIFTREPORT_NOTES=shift-notes.json,
+  SHIFTREPORT_PUSH=1 (headline "ADVENTURE learns its families").
+- Depth recorded to /tmp/forge/depth.jsonl (line above).
+- Dev server on 5182 stopped with scripts/devstop.sh; the ship worktree
+  removed after mergeclean; the entangled `forge-adventure-9527` worktree
+  left in place for its live writer.
