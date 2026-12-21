@@ -608,6 +608,30 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
     ok('grain varies cell to cell (>=3 tints in an 8x8 patch)', spread.size >= 3, `${spread.size} tints`)
 }
 
+// #9520 gaps 1+4 (scout round #1): the quietest death now lands with sound,
+// shake, burst and banner; the attract hint stops lying about Y. Proven red
+// this session: the death-branch membership mutant and the Y-seating mutant
+// each took exactly their gate down (1 FAILURE, restore -> green). The sfx
+// and banner gates are string pins on the same wiring.
+{
+    const idxSrc = readFileSync(new URL('../src/games/MarbleMadness/index.jsx', import.meta.url), 'utf8')
+    const simSrc = readFileSync(new URL('../src/games/MarbleMadness/sim.js', import.meta.url), 'utf8')
+    ok('gap 1: timeUp has a sfx case — buzzer (square saw-down) + noise bed + duck',
+        /case 'timeUp':[^\n]*playSweep\([^\n]*'square'[^\n]*\)/.test(idxSrc) &&
+        /case 'timeUp':[^\n]*playNoise\(/.test(idxSrc) &&
+        /case 'timeUp':[^\n]*duckMusic\(/.test(idxSrc))
+    ok('gap 1: timeUp joins the shake/particle death branch (parity with shatter/void/munch)',
+        /ev\.type === 'shatter' \|\| ev\.type === 'void' \|\| ev\.type === 'munch' \|\| ev\.type === 'timeUp'/.test(idxSrc) &&
+        /const ex = ev\.x \?\? gs\.m\.x, ey = ev\.y \?\? gs\.m\.y/.test(idxSrc))
+    ok('gap 1: the TIME UP! banner clears inside the dying beat (never stacks onto GAME OVER)',
+        /banner = \{ text: 'TIME UP!', t: (\d+), big: true \}/.test(idxSrc) &&
+        Number(idxSrc.match(/banner = \{ text: 'TIME UP!', t: (\d+)/)[1]) < CFG.deathT)
+    ok('gap 1 stays painter-side: the sim event carries no coords, sim.js knows no audio',
+        /\{ type: 'timeUp' \}/.test(simSrc) && !/audioController|duckMusic/.test(simSrc))
+    ok('gap 4: Y on the attract screen seats the WATCH autopilot after startRun (the hint stops lying)',
+        /startRun\(\)\s*\n\s*audioController\.unlock\?\.\(\)[\s\S]{0,900}?if \(isWatchKey\(e\)\) \{ watchingRef\.current = true; setWatching\(true\); playWatchStart\(\) \}/.test(idxSrc))
+}
+
 if (fails) {
     console.log(`\n${fails} FAILURE(S)`)
     process.exit(1)
