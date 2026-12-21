@@ -429,41 +429,48 @@ function botInner(st, bot) {
                 bot.barP++
                 return pad
             }
-            // #8096 — THE HOP + GRACE + LANDING FLIP. The ride's exit is the
-            // hop the grind branch chose at x ≥ 16.65 (the law lives there) —
-            // #8520 re-ground: the deep-angle bite lands east of the threshold
-            // (17.65), so the hop is the latch tick's own choice: the crawl's
-            // arc lands ≈(19.76, 5.5) heading EAST at the floor's 6.5 — flat,
-            // but every landing arms MANUAL_GRACE 0.22 s, and a press inside it
-            // starts a manual, never the ollie (measured: the landing-tick
-            // press paid a one-tick manual and the board rolled off the rim
-            // unpoped). So the grace is walked out on the ground — 13 neutral
-            // ticks (22-34: no steer, the roll keeps the speed the floor pays)
-            // — ending at ≈21.17, 0.36 m WEST of the bowl rim's drop-away at
-            // 21.53 (the walk at the old 3.2 crawl ended 21.78, PAST the cliff:
-            // the press fired in mid-air, paid no pop, and the board fell into
-            // the bowl — the re-ground's whole reason) — and the ollie (35: a
-            // clean aEdge, the deck flat, slope ≈ 0) pops the 180° sweep: RIGHT
-            // is held ONE tick only, so hold-to-spin dies before the rot-180
-            // boundary (≈ tick 32) — the target freezes at 180, no 360
-            // extension — and |rot| = 180 ≥ 180 − 35 − pad at the ≈51-tick
-            // landing: the spin completes, never a short-rotation bail. The arc
-            // carries the heading east → SOUTH → west (radius ≈1.1 m at the
-            // floor's 6.5 m/s; the rot-90 bulge reaches x ≈ 22.3 at y ≈ 0.9 —
-            // airborne over the rim's fall, ground −0.4 at the bulge's foot,
-            // never the bowl) and lands on the south floor at ≈(18.9, 7.6)
-            // heading west at 6.5 m/s (measured hdg 183.6°) — 2.6 m west of the
-            // rim, 6 m east of the trench, 65 ticks after the hop landing.
-            // barP: 20 the ride (grind branch), 21 the hop flight, 22-34 the
-            // grace, 35 the press, 36-89 the flight (landing seen at ≥ 45 →
-            // 90 = the detour is done; the gate reads barP 0, so nothing
-            // re-arms — one detour per ride).
+            // #8096 — THE HOP + MANUAL RIDE-OUT + LANDING FLIP. The ride's
+            // exit is the hop the grind branch chose at x ≥ 16.65 (the law
+            // lives there) — #8520 re-ground: the deep-angle bite lands east
+            // of the threshold (17.65), so the hop is the latch tick's own
+            // choice: its arc lands ≈(19.83, 5.5) on the hop's own 2.70 crawl
+            // — flat, but every landing arms MANUAL_GRACE, and #9490 widened
+            // it to the ~20-frame THPS1 buffer (0.34 s), so a press inside the
+            // window starts a manual, never the ollie (measured: the
+            // landing-tick press paid a one-tick manual and the board rolled
+            // off the rim unpopped). So the grace is CRAWLED out on the manual
+            // itself — the press arms at the walk's first tick, and the floor
+            // law refuses mid-manual (!s.manual, #8220's law): the board
+            // crawls at 2.5-2.7 m/s, the 22 ticks to the press covering 0.94 m
+            // where the floor's 6.5 would cover 2.38 m and roll off the cliff
+            // (the old neutral walk's whole failure). The crawl saves the rim
+            // at ANY curve (measured clearance 0.73-0.84 m across curve
+            // amounts 0-20) — the curve is 8 ticks (22-29) north off the rim's
+            // line and only tunes the flip's landing: the press fires at
+            // (20.77, 5.32), 0.78 m WEST of the drop-away, grounded. Release
+            // at 42 (the manual pays and ends — t never reaches 0.35, no spin
+            // commits), press at 43 (aEdge, window spent, deck flat) — the
+            // ollie pops the 180° sweep: RIGHT is held ONE tick only, so
+            // hold-to-spin dies before the rot-180 boundary — the target
+            // freezes at 180, no 360 extension — and the spin completes, never
+            // a short-rotation bail (measured: zero bails on every seed). The
+            // crawl's tighter arc (radius v/ω ≈ 0.42
+            // at the 2.5 crawl vs 1.1 at the floor's 6.5) stays wholly west of
+            // the rim's drop-away and lands on the south floor at ≈(19.03,
+            // 7.84) heading west at 6.5 m/s (measured hdg 170.2° — 9.8° off
+            // west, inside the fence's 28° window) — 2.5 m west of the rim, 6 m
+            // east of the trench, 73 ticks after the hop landing. barP: 20 the
+            // ride (grind branch), 21 the hop flight, 22-41 the ride-out (A
+            // held; LEFT 22-29), 42 the release, 43 the press, 44-89 the
+            // flight window (the landing at dt 73 falls past the window's own
+            // end — the shared tour walk rides the last ticks; the gate reads
+            // barP 0, so nothing re-arms — one detour per ride).
             if (bot.barP === 21 && !st.air && !st.grinding) {
                 bot.barP = 22
             }
             if (bot.barP >= 22 && bot.barP <= 41) {
-                pad.a = true      // EXPERIMENT: manual ride-out — tax 0.96, the floor law refuses (!s.manual)
-                pad.left = true   // curve north off the rim's line
+                pad.a = true      // the manual ride-out — the floor law refuses mid-manual (!s.manual): the crawl
+                if (bot.barP >= 22 && bot.barP <= 29) pad.left = true   // the curve — 8 ticks north off the rim's line
                 bot.barP++
                 return pad
             }
@@ -473,18 +480,12 @@ function botInner(st, bot) {
                 return pad
             }
             if (bot.barP === 43) {
-                pad.a = true      // the ollie — aEdge, window spent
-                pad.right = true  // the sweep's steer — ONE tick
+                pad.a = true      // the ollie — aEdge, window spent, deck flat
+                pad.right = true  // the sweep's steer — ONE tick: the hold dies before the rot-180 boundary
                 bot.barP = 44
                 return pad
             }
-            if (bot.barP === 42) {
-                pad.a = true     // the flip's press — the ollie's own aEdge (grace spent, deck flat)
-                pad.right = true // the sweep's steer — ONE tick: the hold dies before the rot-180 boundary
-                bot.barP = 43
-                return pad
-            }
-            if (bot.barP >= 43 && bot.barP < 90) {
+            if (bot.barP >= 44 && bot.barP < 90) {
                 if (!st.air && !st.grinding && bot.barP >= 45) bot.barP = 90
                 else bot.barP++
                 return pad

@@ -634,7 +634,7 @@ const chipRig = () => page.evaluate(() => {
                 if (q.spotOut && !q.grinding && !q.air) {
                     window.__spotRec.out++
                     if (!window.__spotRec.outText) window.__spotRec.outText = chip() || ''
-                    // the manual grace after landing is MANUAL_GRACE = 0.22 s
+                    // the manual grace after landing is MANUAL_GRACE = 0.34 s
                     // of WORLD time — an IPC round trip can eat it whole. Fire
                     // the press in-page the tick the landing shows, through the
                     // same keysRef a real key feeds; 0.13 s is ~8 world ticks.

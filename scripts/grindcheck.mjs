@@ -2433,7 +2433,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     let t = 0
     while (t++ < 40 && !s.air) step(s, { a: true })
     while (t++ < 200 && s.air) step(s, { a: true })          // stay aboard through the landing
-    step(s, { a: false })                                     // edge-reset inside the 0.22 s grace
+    step(s, { a: false })                                     // edge-reset inside the 0.34 s grace
     step(s, { a: true })                                      // press again = manual
     const s1 = stateOf(s)
     ok('manual tell: lands into MANUAL at its base value',
@@ -22402,15 +22402,21 @@ const WORDS62 = {
             // OWN gate: the step reads gm at the tick's START position (the
             // integration rides AFTER the floor line), so the tick the floor
             // promises is the one that STARTED grounded, non-manual, on
-            // gm < 0.18 ground — and such a tick ENDS at ≥ CRUISE_MIN. Measured
-            // from the first settled tick after the cash (the landing tick pays
-            // the fall; the floor's first word is the next tick). The QP fade's
-            // gm ≥ 0.18 carve and the hill crests' boundary ticks are the floor
-            // law's own exceptions, measured nowhere.
+            // gm < 0.18 ground — and such a tick ENDS at ≥ CRUISE_MIN and
+            // ENDS non-manual. #9490 re-ground: the manual's own crawl window
+            // is the floor law's refusal BY DESIGN (#8220: the manual verb
+            // refuses the floor — the detour's 20-tick ride-out crawls at
+            // 2.5-2.7 and the floor never promised it; a tick that STARTS
+            // non-manual and ENDS manual is the manual's arming tick, not the
+            // floor's). Measured from the first settled tick after the cash
+            // (the landing tick pays the fall; the floor's first word is the
+            // next tick). The QP fade's gm ≥ 0.18 carve and the hill crests'
+            // boundary ticks are the floor law's own exceptions, measured
+            // nowhere.
             const g152 = gradAt(s.x, s.z)
             const gm152 = Math.hypot(g152.gx, g152.gz)
             const gnd152 = !s.air && !s.grind
-            if (m.cash && t > m.cash && prevGnd152 && !prevMan152 && prevGm152 < 0.18 && gnd152 && st.speed < minFloor) minFloor = st.speed
+            if (m.cash && t > m.cash && prevGnd152 && !prevMan152 && prevGm152 < 0.18 && gnd152 && !st.manual && st.speed < minFloor) minFloor = st.speed
             prevGm152 = gm152; prevGnd152 = gnd152; prevMan152 = s.manual
         }
         return { m, postTellMin, postTellMax, postBalMin, postBalMax, loudTicks, maxSimmer, wireMono, firstWire, lastWire, bail, holes, stalls, frozen, laps, minSpd, minFloor, maxH, bar }
@@ -22439,7 +22445,7 @@ const WORDS62 = {
             && r.postBalMin >= 0.48 && r.postBalMax <= 0.68
             && r.wireMono && r.lastWire === r.m.byte && r.m.byte === Math.round(r.postTellMax * 4 + Math.min(100, r.maxSimmer))))
 
-    ok('#3941 slice 152 the ride-out tours the CLOSED circuit — after the cash the board laps WP_DARE at least four times before the loop\'s own clock ends the ride (measured eight on every seed), with ZERO bails, ZERO trench dips, ZERO stalls and ZERO frozen ticks, and never below CRUISE_MIN 6.5 on the ground the floor\'s OWN law governs (#8520 momentum re-ground: the step reads the grade at the tick\'s START position and integrates after the floor line, so the promised tick is the one that STARTED grounded, non-manual, on gm < 0.18 ground — measured from the first settled tick after the cash, every one ENDS at the floor or above, measured 6.5: the landing tick pays the fall at 4.96, and the floor law\'s own exceptions — air, the QP fade\'s gm ≥ 0.18 carve dipping to 6.24, the hill crests\' boundary ticks — are measured nowhere) and never above 0.6 m of terrain under the wheels (measured 0.47 — the QP fade roll the arc crosses)',
+    ok('#3941 slice 152 the ride-out tours the CLOSED circuit — after the cash the board laps WP_DARE at least four times before the loop\'s own clock ends the ride (measured eight on every seed), with ZERO bails, ZERO trench dips, ZERO stalls and ZERO frozen ticks, and never below CRUISE_MIN 6.5 on the ground the floor\'s OWN law governs (#8520 momentum re-ground: the step reads the grade at the tick\'s START position and integrates after the floor line, so the promised tick is the one that STARTED grounded, non-manual, on gm < 0.18 ground — measured from the first settled tick after the cash, every one ENDS at the floor or above, measured 6.5: the landing tick pays the fall at 4.96, and the floor law\'s own exceptions — air, the manual\'s own crawl window (#9490: the floor law refuses mid-manual BY DESIGN — #8220 — and the detour\'s 20-tick ride-out crawls at 2.5-2.7 where the floor never promised; the sampler counts a tick only when it ENDS non-manual), the QP fade\'s gm ≥ 0.18 carve dipping to 6.24, the hill crests\' boundary ticks — are measured nowhere) and never above 0.6 m of terrain under the wheels (measured 0.47 — the QP fade roll the arc crosses)',
         R152.every((r) => r.laps >= 4 && !r.bail && r.holes === 0 && r.stalls === 0 && r.frozen === 0
             && r.minFloor >= CRUISE_MIN && r.maxH <= 0.6))
 
@@ -22460,7 +22466,7 @@ const WORDS62 = {
             return voids === 0 && maxH <= 0.8 && maxG < 1.3
         })())
 
-    ok('#8096 the bar hunt\'s choreography is the planner\'s OWN — source and site: the gate\'s bite window stands exactly once — z 5.4-5.6, x 14.5-16.5, WRAPPED heading -1.4..-2.3 (the return chord\'s own corridor, straddling the bar\'s own line — #8520 re-ground: the pop must land ON the line so the sweep\'s RETURN bite is deep enough that the grace walk ends west of the bowl rim\'s drop-away; the wrap because the tour\'s laps leave the raw heading integrator at -462° and the gate\'s southwest ask is a wrapped quantity); the ride mark `if (bot.barP === 9) bot.barP = 20` exactly once (the grind branch — the ride-out block never sees a grind tick, it returns above); the hop press `if (bot.barP === 20 && st.x >= 16.65)` exactly once (the mid-rail exit — #8520: the bite lands east of the threshold, so the hop is the latch tick\'s own choice; the descent stays clear of tryLatch\'s tip guard, t 0.97 = x 18.82, so the bar can never re-latch the steel it just left — measured ONE episode, ONE exit on every seed); the hop landing `bot.barP === 21 && !st.air && !st.grinding` exactly once; the grace walk `bot.barP >= 22 && bot.barP <= 34` exactly once (13 neutral ticks — every landing arms MANUAL_GRACE 0.22 s and a press inside it starts a manual, never the ollie: measured, the landing-tick press paid a one-tick manual and the board rolled off the rim unpopped); the flip press `bot.barP === 35` exactly once (A + right, ONE tick — the hold dies before the rot-180 boundary and the target freezes at 180, no 360 extension); the flight window `bot.barP >= 36 && bot.barP < 90` exactly once (landing seen at ≥ 45 → 90 = the detour is done; the gate reads barP 0, so nothing re-arms — one detour per ride); and sim.js stays SOLITARY: not one barP anywhere in the engine — the choreography is the planner\'s',
+    ok('#8096 the bar hunt\'s choreography is the planner\'s OWN — source and site: the gate\'s bite window stands exactly once — z 5.4-5.6, x 14.5-16.5, WRAPPED heading -1.4..-2.3 (the return chord\'s own corridor, straddling the bar\'s own line — #8520 re-ground: the pop must land ON the line so the sweep\'s RETURN bite is deep enough that the ride-out ends west of the bowl rim\'s drop-away; the wrap because the tour\'s laps leave the raw heading integrator at -462° and the gate\'s southwest ask is a wrapped quantity); the ride mark `if (bot.barP === 9) bot.barP = 20` exactly once (the grind branch — the ride-out block never sees a grind tick, it returns above); the hop press `if (bot.barP === 20 && st.x >= 16.65)` exactly once (the mid-rail exit — #8520: the bite lands east of the threshold, so the hop is the latch tick\'s own choice; the descent stays clear of tryLatch\'s tip guard, t 0.97 = x 18.82, so the bar can never re-latch the steel it just left — measured ONE episode, ONE exit on every seed); the hop landing `bot.barP === 21 && !st.air && !st.grinding` exactly once; the ride-out `bot.barP >= 22 && bot.barP <= 41` exactly once (20 manual-crawl ticks — every landing arms MANUAL_GRACE 0.34 s, the ~20-frame THPS1 buffer (#9490), and a press inside it starts a manual, never the ollie: measured, the landing-tick press paid a one-tick manual and the board rolled off the rim unpopped — so the manual itself rides out the window, and the floor law refuses mid-manual (!s.manual, #8220\'s law): the board crawls at 2.5-2.7 m/s where the floor\'s 6.5 would roll it off the cliff); the curve `bot.barP >= 22 && bot.barP <= 29` exactly once (8 ticks north off the rim\'s line — the crawl saves the rim at ANY curve, measured clearance 0.73-0.84 m across curve amounts 0-20; the curve only tunes the flip\'s landing); the release `bot.barP === 42` exactly once (the manual pays and ends — t never reaches 0.35, no spin commits); the flip press `bot.barP === 43` exactly once (A + right, ONE tick — the hold dies before the rot-180 boundary and the target freezes at 180, no 360 extension); the flight window `bot.barP >= 44 && bot.barP < 90` exactly once (the detour\'s own dt-73 landing falls past the window\'s end — the shared tour walk rides the last ticks and the landing; the ≥ 45 landing check stays as the net for a shorter arc; the gate reads barP 0, so nothing re-arms — one detour per ride); and sim.js stays SOLITARY: not one barP anywhere in the engine — the choreography is the planner\'s',
         plannerSrc152 === plannerRaw152
         && (plannerRaw152.match(/st\.z >= 5\.4 && st\.z <= 5\.6/g) || []).length === 1
         && (plannerRaw152.match(/st\.x >= 14\.5 && st\.x <= 16\.5/g) || []).length === 1
@@ -22468,12 +22474,14 @@ const WORDS62 = {
         && (plannerRaw152.match(/if \(bot\.barP === 9\) bot\.barP = 20/g) || []).length === 1
         && (plannerRaw152.match(/if \(bot\.barP === 20 && st\.x >= 16\.65\) \{/g) || []).length === 1
         && (plannerRaw152.match(/if \(bot\.barP === 21 && !st\.air && !st\.grinding\) \{/g) || []).length === 1
-        && (plannerRaw152.match(/bot\.barP >= 22 && bot\.barP <= 34/g) || []).length === 1
-        && (plannerRaw152.match(/bot\.barP === 35/g) || []).length === 1
-        && (plannerRaw152.match(/bot\.barP >= 36 && bot\.barP < 90/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP >= 22 && bot\.barP <= 41/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP >= 22 && bot\.barP <= 29/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP === 42/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP === 43/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP >= 44 && bot\.barP < 90/g) || []).length === 1
         && !/barP/.test(simRaw152))
 
-    ok('#8096 the detour rides the bar and lands it — on seeds 1, 7 AND 42, byte-identical: the return chord\'s pop — fired WHERE THE CHORD CROSSES THE BAR\'S OWN LINE (#8520 re-ground: the 6.5 cruise floor\'s faster approach made the old pop-from-south bite at 17.75/vt 3.22, whose hop crawl landed 20.38 and whose grace walk rolled PAST the bowl rim\'s drop-away at 21.53 — the press fired in mid-air and the board fell into the bowl; #8648 A re-ground again: the hunt\'s faster cash shifts the tour\'s phase, the pop still fires ON the line and the bite lands a tick earlier at 17.72) — bites the bar as a Tailslide at x 17.65-17.75 riding EAST (#8801 re-anchor: the direction at the bite names the slide — the return chord\'s pad rides LEFT at the bite, measured Tailslide on seeds 1/7/42, seed-invariant; the vt/travel/dCharge/x bytes never moved, the name is economy only) (travel +1, the measured 2.695 m/s crawl — the deep-angle return bite\'s |along| × the bar\'s coping, above the 2.2 floor; the bite pays +3: the sweep\'s completed Spin, the slide commit, and the bar\'s EXTRA), ONE grind and ONE exit per ride (the hop is the latch tick\'s own choice — the bite lands east of the 16.65 threshold; exit x ≤ 18.5, never the tip: the end pop lands inside the bowl\'s reach where the cruise floor cannot turn the ≈90° before the drop-away), the hop lands flat at x 19.5-20.5 (z 5.5 ±0.3, ground ≤ 0.05 — measured 19.83), the grace is walked out and the ollie flip — 65 ticks later, the 13-tick walk ending 0.29 m WEST of the drop-away — puts the board on the south floor: z ≥ 6.5, x 18.5-21.5, ground ≤ 0.1, speed ≥ 3.5, heading west within 28° of 180° — and the tour\'s own legs above stay clean from there (measured: exit x 17.76, hop landing (19.83, 5.50), flip press (21.24, 5.50) grounded on flat 0.00, flip landing (18.97, 7.55) hdg 183.6°, dt 65)',
+    ok('#8096 the detour rides the bar and lands it — on seeds 1, 7 AND 42, byte-identical: the return chord\'s pop — fired WHERE THE CHORD CROSSES THE BAR\'S OWN LINE (#8520 re-ground: the 6.5 cruise floor\'s faster approach made the old pop-from-south bite at 17.75/vt 3.22, whose hop crawl landed 20.38 and whose grace walk rolled PAST the bowl rim\'s drop-away at 21.53 — the press fired in mid-air and the board fell into the bowl; #8648 A re-ground again: the hunt\'s faster cash shifts the tour\'s phase, the pop still fires ON the line and the bite lands a tick earlier at 17.72) — bites the bar as a Tailslide at x 17.65-17.75 riding EAST (#8801 re-anchor: the direction at the bite names the slide — the return chord\'s pad rides LEFT at the bite, measured Tailslide on seeds 1/7/42, seed-invariant; the vt/travel/dCharge/x bytes never moved, the name is economy only) (travel +1, the measured 2.695 m/s crawl — the deep-angle return bite\'s |along| × the bar\'s coping, above the 2.2 floor; the bite pays +3: the sweep\'s completed Spin, the slide commit, and the bar\'s EXTRA), ONE grind and ONE exit per ride (the hop is the latch tick\'s own choice — the bite lands east of the 16.65 threshold; exit x ≤ 18.5, never the tip: the end pop lands inside the bowl\'s reach where the cruise floor cannot turn the ≈90° before the drop-away), the hop lands flat at x 19.5-20.5 (z 5.5 ±0.3, ground ≤ 0.05 — measured 19.83), the grace is crawled out on the manual and the ollie flip — 73 ticks later, the 20-tick ride-out (8-tick curve) ending 0.78 m WEST of the drop-away — puts the board on the south floor: z ≥ 6.5, x 18.5-21.5, ground ≤ 0.1, speed ≥ 3.5, heading west within 28° of 180° — and the tour\'s own legs above stay clean from there (measured: exit x 17.76, hop landing (19.83, 5.50), flip press (20.77, 5.32) grounded on flat 0.00, flip landing (19.03, 7.84) hdg 170.2°, dt 73)',
         R152.every((r) => r.bar.latch > 0 && r.bar.name === 'Tailslide' && r.bar.vt === 2.695424123132949 && r.bar.travel === 1   // #8801: the bite's name moved Boardslide→Tailslide (the pad rides LEFT at the bite); every physics byte stands
             && r.bar.dCharge === 3 && r.bar.x >= 17.65 && r.bar.x <= 17.75
             && r.bar.episodes === 1 && r.bar.exits === 1 && r.bar.exitX <= 18.5
@@ -22482,7 +22490,7 @@ const WORDS62 = {
             && r.bar.land1.z >= 5.2 && r.bar.land1.z <= 5.8 && r.bar.land1.h <= 0.05
             && r.bar.land2 && r.bar.land2.z >= 6.5 && r.bar.land2.x >= 18.5 && r.bar.land2.x <= 21.5
             && r.bar.land2.h <= 0.1 && r.bar.land2.spd >= 3.5
-            && r.bar.land2.t - r.bar.land1.t >= 55 && r.bar.land2.t - r.bar.land1.t <= 70
+            && r.bar.land2.t - r.bar.land1.t >= 68 && r.bar.land2.t - r.bar.land1.t <= 78
             && Math.abs(Math.atan2(Math.sin(r.bar.land2.hdg - Math.PI), Math.cos(r.bar.land2.hdg - Math.PI))) <= 0.5))
 }
 
