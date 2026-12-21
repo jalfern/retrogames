@@ -472,16 +472,20 @@ const BeeGame = () => {
         // so the 20→86 m aerial-perspective ramp cannot wash it out, breathing
         // on the world clock. Drained heads lose their light with the head
         // itself — the tell never lies about state.
+        // #9579 art pass: the 40–86 m haze band ate the old soft core — a
+        // brighter, tighter core and a wider distance clamp so the beacon holds
+        // the look page's "read from a hundred metres out" bar at the meadow edge.
         const haloTex = keep(texFrom(64, 64, (x, w) => {
             const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2)
-            g.addColorStop(0, 'rgba(255,224,150,0.9)')
-            g.addColorStop(0.4, 'rgba(255,196,96,0.42)')
+            g.addColorStop(0, 'rgba(255,238,186,1)')
+            g.addColorStop(0.3, 'rgba(255,206,110,0.6)')
+            g.addColorStop(0.65, 'rgba(255,186,86,0.16)')
             g.addColorStop(1, 'rgba(255,180,80,0)')
             x.fillStyle = g
             x.fillRect(0, 0, w, w)
         }))
         const haloMat = keep(new THREE.SpriteMaterial({
-            map: haloTex, transparent: true, depthWrite: false, fog: false, opacity: 0.5,
+            map: haloTex, transparent: true, depthWrite: false, fog: false, opacity: 0.85,
         }))
 
         // #3912: the goal must pull the eye. Flat Lambert spheres sank to dark
@@ -940,7 +944,7 @@ const BeeGame = () => {
                     // distance-clamped so a patch keeps a readable angular size
                     // from hover AND altitude; breathe on the world clock
                     const d = Math.hypot(n.f.x - b.x, n.f.z - b.z)
-                    const s = Math.min(2.2, Math.max(0.5, d * 0.06)) * (0.9 + 0.1 * Math.sin(gs.t * 3.1 + n.f.sway))
+                    const s = Math.min(3.4, Math.max(0.6, d * 0.075)) * (0.9 + 0.1 * Math.sin(gs.t * 3.1 + n.f.sway))
                     n.halo.scale.set(s, s, 1)
                 }
             }
