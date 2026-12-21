@@ -10,7 +10,7 @@ import { makeGame, step, stepOk, stateHash, CFG } from '../src/games/MarbleMadne
 import { RACES, GRID, BREAKDROP, buildHeights, FINALE_RACE, MENACE_RACE, AERIAL_RACE, MUSIC_STEPS, PAIRS, TILE_TINTS, tileTint, bedFor, musicStepFor } from '../src/games/MarbleMadness/levels.js'
 import { busLevel, leadVibrato, dynamicsFor, SWELL_BASE, VIB_MAX_CENTS } from '../src/games/MarbleMadness/dynamics.js'
 import { wobbleAt, knockVibrato, WOBBLE_TICKS, KNOCK_TURNS, KNOCK_VIB_CENTS, KNOCK_VIB_HZ } from '../src/games/MarbleMadness/wobble.js'
-import { corridorWidth, narrowness, targetZoom, ZOOM_BASE, PUSH_GAIN, ZOOM_SMOOTH, OPEN_WIDTH, TIGHT_WIDTH } from '../src/games/MarbleMadness/camera.js'
+import { corridorWidth, narrowness, targetZoom, goalCompass, ZOOM_BASE, PUSH_GAIN, ZOOM_SMOOTH, OPEN_WIDTH, TIGHT_WIDTH } from '../src/games/MarbleMadness/camera.js'
 import { trampRest, trampVz, TRAMP } from '../src/games/MarbleMadness/trampoline.js'
 import { plan, bfsPath } from '../src/games/MarbleMadness/planner.js'
 import { MUSIC, MUSIC_BUS } from '../src/utils/AudioController.js'
@@ -464,6 +464,44 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
             readFileSync(new URL('../src/games/MarbleMadness/sim.js', import.meta.url), 'utf8')))
     ok('the camera law is pure (no rng, no Date, no DOM/audio in camera.js)',
         !/Math\.random|new Date|document|window|audioController|performance\./.test(camSrc))
+
+    // #9437 scout round 1 — the goal compass: the push-in camera loses the
+    // goal ring off-screen and the player steered by feel; the compass is the
+    // cabinet overview's "you are here", rebuilt as pure geometry.
+    {
+        const view = { w: 512, h: 384, top: 20, margin: 14, slack: 14 }
+        ok('compass is silent while the goal ring is on-screen',
+            goalCompass(256, 200, 256, 154, view) === null &&
+            goalCompass(520, 190, 256, 154, view) === null, // within slack of the right edge
+            'on-canvas ring must not paint an arrow')
+        const se = goalCompass(600, 500, 256, 154, view)
+        ok('compass appears when the ring is off-canvas, pointing at it from the inset edge',
+            se && se.x <= 512 - 14 && se.y <= 384 - 14 && se.x >= 14 && se.y >= 34 &&
+            se.angle > 0.5 && se.angle < 1.1, // down-right, roughly the ray's own bearing
+            se ? `x=${se.x.toFixed(1)} y=${se.y.toFixed(1)} angle=${se.angle.toFixed(2)}` : 'null')
+        const n = goalCompass(256, -80, 256, 154, view)
+        ok('compass pins to the top band, never under the HUD',
+            n && Math.abs(n.x - 256) < 1e-9 && n.y >= 34 && n.angle < -1.5,
+            n ? `y=${n.y.toFixed(1)} angle=${n.angle.toFixed(2)}` : 'null')
+        const w = goalCompass(-90, 154, 256, 154, view)
+        ok('compass pins to the left edge pointing left',
+            w && Math.abs(w.y - 154) < 1e-9 && w.x >= 14 && Math.abs(w.angle - Math.PI) < 1e-9,
+            w ? `x=${w.x.toFixed(1)} angle=${w.angle.toFixed(2)}` : 'null')
+        ok('compass never emits NaN or an off-canvas point (sweep)', (() => {
+            for (let gx = -200; gx <= 712; gx += 38) for (let gy = -200; gy <= 584; gy += 38) {
+                for (const [mx, my] of [[256, 154], [14, 34], [498, 370]]) {
+                    const c = goalCompass(gx, gy, mx, my, view)
+                    if (!c) continue
+                    if (!Number.isFinite(c.x) || !Number.isFinite(c.y) || !Number.isFinite(c.angle)) return false
+                    if (c.x < 14 - 1e-9 || c.x > 498 + 1e-9 || c.y < 34 - 1e-9 || c.y > 370 + 1e-9) return false
+                }
+            }
+            return true
+        })())
+        ok('compass seam pinned: the painter draws it in screen space off camera.js, sim untouched',
+            /goalCompass\(gx, gy, mp\.x, mp\.y/.test(idxSrc) &&
+            !/goalCompass|compass/.test(readFileSync(new URL('../src/games/MarbleMadness/sim.js', import.meta.url), 'utf8')))
+    }
 
     // seams pinned in the painter
     ok('seam pinned: the zoom eases toward the per-cell target every frame',
