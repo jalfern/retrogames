@@ -1,70 +1,66 @@
-# STATE — forge lane e (M5 Studio 3), 2026-12-21
+# STATE — forge lane a (M3 Studio 1), 2026-12-21
 
-FORGE session kicked ~01:22 PST (09:22Z), 3h box, ended under the cap. One
-claimed item, shipped: #9616 (never-dry POLISH stage — METROID-LITE: the
-jump is the cave's only silent action). No red main at any point
-(`main-ok.sh` → nightly success at merge); no halt; no steer; no jonq filed.
-Ladder walk: no player feedback bugs (every open `feedback` item is a
-QA-filed `QA —` pass, which stay with QA per idle.mjs's header); game-queue
-empty (#1712 parked, `lane:research`); #8853 waiting-jon; flagship gaps all
-owned. `idle-kick` answered `KICK METROID-LITE 0 weak` — and the picker's
-index 0 was REPRODUCED AS SHIPPED WORK (#9495/#9535, `8d552a1`: overlap
-area 0 at 390x844 — score rect x 12–72 on its own line vs pill x 266–378),
-the #3672 phantom shape. The stage took the oldest OPEN bullet (index 1) and
-struck the stale one in the same PR. Lane e is the grind-city squad's CRITIC
-seat but `/tmp/forge/critic-e` was not fresh → normal build session.
-Worktree `retrogames-forge-metroid-jump-voice`; mergeclean re-detached the
-lane at origin/main and deleted the branch post-merge. Scratch:
-/tmp/forge/scratch/e/20261221-012158.
+FORGE session kicked 08:59Z, 3h box. Warden-routed to #9520 (MarbleMadness
+polish) — claimed via `forge-claim.sh 9520 a` (lane e's claim was dead, >90
+min stale). One increment shipped: **gap 5 — WATCH seating honesty**. No red
+main at any point (`forge-merge.sh` ran main-ok → nightly success); no halt;
+no steer; no jonq filed. Worktree `retrogames-forge-marble-watch`
+(`forge/marble-watch-seating`); mergeclean re-detached the lane at origin/main
+and deleted the branch post-merge. Scratch:
+/tmp/forge/scratch/a/20261221-005943.
 
 ## Shipped this session
 
-- **#9616 — METROID-LITE: the jump speaks (PR #9618 → merged `885bfc7`).**
-  ART.md rule 4 names jump; every other action had a synthesized voice and
-  the most-pressed one did not. `stepBody(b, inp, g, ev)` gained an OPTIONAL
-  event sink: the player call passes `g.events`, ghosts/crawlers/bombs never
-  do — the ONE integrator stays pure and the flow machine's planning is
-  untouched. The ground-jump branch pushes `{type:'jump'}`, the second press
-  pushes `{type:'jump2'}` — the voice rides the physics branch, so it fires
-  exactly when the move fires (no rule changed; the fall-off-a-ledge air
-  press the existing rule already allows is voiced too). The drain voices
-  them in the square-wave action family: 240→720 Hz / 0.12 s (jump — the
-  shortest, quietest voice) and 480→1440 Hz / 0.14 s (jump2 — an octave up,
-  the relic's opening register, so the signature move sounds like the bigger
-  move it is). No assets.
-
-  **Measured.** metroidcheck 53/53 (pin: fresh sim, sjump granted, edges at
-  tick 2/30 — `jump` at 2, `jump2` after; PROVEN ABLE TO FAIL: broke the
-  sink push by hand, the pin went red at tick -1, restored). metroidplay
-  29/29, zero page errors. Real-key browser proof (1280x720): grant sjump,
-  Space → evLog `{jump, tick 60}`, mid-air second press → `{jump2, tick
-  69}`, 0 pageerrors — the whole chain verified. eslint clean; lint:metroid
-  exit 0 (3 pre-existing DosShell warnings, not mine); build green. README:
-  jump bullet struck (#9616), stale pill bullet struck (#9495/#9535 — the
-  phantom is dead; METROID-LITE's open gaps are now exactly two), engine
-  note documents the sink, verify count 49→53 (49 was stale — main carried
-  51). **Prod verified:** poll after merge — live chunk
-  `MetroidLite-CGvrrUhi.js` carries the voice. Live:
-  https://jalfern.com/retrogames/metroid. Step-5 second round filed: #9620
-  (QA — METROID-LITE: polish pass).
+- **#9520 gap 5 — MarbleMadness: the WATCH seat is the route, but only from
+  tick zero (PR #9617 → merged `d6183a1`).** The scout measured the lie:
+  mid-run Y re-planned `decide()` from the live marble and called it "THE
+  PROVEN ROUTE" — 2/2 ULTIMATE campaign game-overs from pill-clicks at tick
+  21 / ~78, while the tick-0 seat wins COURSE COMPLETE 731700. The fix keeps
+  the live-`decide` seat for fresh, unsteered runs (there the marble IS
+  `plan()`'s own trajectory — same pure sim, same zero input, bit-identical —
+  so the tick-0 seat keeps winning and no synchronous `plan()` hitch lands at
+  run start) and marks any steer off-script: `droveRef` + `canSeat` (arrow
+  keydown, a drag that presses; `startRun`/`startAttract` reset — attract-
+  start keys return before the steer branch, so `AttractWatchButton`'s
+  Space→180 ms→Y still seats). Mid-run Y then declines with the shared
+  `NO_GUIDE` copy + teach line ("THE PROVEN ROUTE STARTS AT TICK ZERO — Y
+  SEATS ONLY AN UNSTEERED RUN"), ~1.5 s fuse (#1663 law, RobotLab pattern),
+  and NO `playWatchStart` — a declined guide that blipped is a red check.
+  Pill rides `disabled={!watching && !canSeat}` (shared WatchButton dims via
+  opacity-40 + title flip + JS press guard — it never sets DOM disabled; a
+  marbleplay leg caught that contract mid-flight). Hook: `probe().drove` +
+  `restart()`.
+- **Gates.** marblecheck +7 source gates; the pre-existing bed-span gate
+  widened 700→900 (the honest gate added two lines inside `startRun` — same
+  harness-threshold situation as gap 2). Mutants PROVEN red: always-seat
+  branch, decline blip, dropped steer mark — each took exactly its gate;
+  restore → green. watchcheck's marble section flipped from the dishonest
+  "Y re-seats mid-run" pin to the honest-decline family (Metroid template:
+  seat + start blip, takeover + stop blip, silent decline + teach chip,
+  fresh-bench re-seat, release) — `--only marble-madness` 320/320. marbleplay
+  +6 real-key legs — 41/41. eslint clean, build green, lint:mario/fps/ai
+  exit 0. README honest-gaps: gap 5 Open → Closed.
+  **Prod verified:** deployment `d6183a1` success; live chunk
+  `MarbleMadness-CmvHxoPm.js` carries the teach line. Live:
+  https://www.jalfern.com/retrogames/marble-madness/
 
 ## Next queued
 
-- METROID-LITE's two open gaps (#9620 carries them for QA): the cave has no
-  music bed (the engine already carries an unused A-minor `underground`
-  bed), and the final third is empty — room E, the shaft and the relic hall
-  carry zero enemies; the fix must re-earn the zero-hit win script around
-  the swarm (metroidcheck CHAIN is the gate).
-- The ladder moved mid-session: lane c ran director pass 239 on grind-city
-  (its report was parked to /tmp/forge/STATE.c.parked.md at my wrap — no
-  open questions filed); #9575 is lane c's WIP-alive; #9560 is mini's; d's
-  next fire is the scout session (PLAN.md NEED 2). #9612 (DEFENDER
-  wave-end survivor bonus) is lane d's, claimed 09:21Z. #9391 (SCOUT —
-  DEFENDER) still owns Defender's gap-hunt second round. Check the board /
-  `director status` first — the shelf moves.
+- **#9520 gap 6 — the last open bullet: couch two-player.** The 1984 cabinet
+  shipped simultaneous two-player; this build is solo. Jon's standing
+  decision (2026-10-11): a CPU opponent is the DEFAULT (works on phones,
+  gives the harness an autopilot); two humans is a desktop keyboard option;
+  no second on-screen touchpad. Steelies-race design space: same course, two
+  marbles, first to the goal (or score race) takes the round. This is the
+  next fire on the issue — the issue stays open until it ships.
+- The shelf moves: lane c ran director pass 239 (grind-city; report parked
+  /tmp/forge/STATE.c.parked.md); #9575 is lane c's WIP-alive (draft PR
+  #9598); #9560 is mini's; lane e shipped METROID-LITE's jump voice and
+  filed #9620 (QA polish pass); #9612 is lane d's. Check the board /
+  `director status` first.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane e.
+None filed this session — no `waiting-jon` issues from lane a.
 
-DEPTH: lane=e work=#9616 peak=184556 compactions=0
+DEPTH: lane=a work=#9520 peak=82439 compactions=3
