@@ -769,7 +769,14 @@ void main(){
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, buildAtlas());
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    // #9801: magnification is NEAREST, not LINEAR. The atlas is 128px a tile;
+    // bilinear magnification turned every 2px bevel and mortar seam into a
+    // soft ramp, so a one-pace wall read as one airbrushed slab (#6721's own
+    // complaint) and the GL view spoke a different visual language than the
+    // game's crisp pixel HUD. Nearest keeps the masonry's edges hard at play
+    // scale — the era had no bilinear chip — while minification still rides
+    // the mipmaps, so distance stays smooth into the fog.
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const extAniso = gl.getExtension('EXT_texture_filter_anisotropic');
