@@ -917,6 +917,24 @@ void main(){
         return g
     }
     const craft = { plane: buildPlane(), glider: buildGlider(), belt: buildBelt() }
+    // #9674 gap 2 — hull rim: an inverted-hull dark outline on every craft
+    // part, so the hull reads over the mid-green fields as plainly as over
+    // the sea (session-1 critique: the white/red hull sank into the isle at
+    // chase distance). One shared BackSide shell per part, 8% proud — the
+    // silhouette carries the craft against any backdrop. Presentation only:
+    // never hashed, no sim truth. Additive exhaust cones are skipped (they
+    // are MeshBasic, not Lambert) so a dark shell never shades the flames.
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0x171b22, side: THREE.BackSide })
+    Object.values(craft).forEach((c) => {
+        const parts = []
+        c.traverse((o) => { if (o.isMesh && o.material.isMeshLambertMaterial) parts.push(o) })
+        parts.forEach((o) => {
+            const rim = new THREE.Mesh(o.geometry, rimMat)
+            rim.scale.setScalar(1.08)
+            rim.userData.outline = true
+            o.add(rim)
+        })
+    })
     // #3429 — remote pilots share these exact procedural hulls: one tinted
     // clone set per seat, posed from that seat's locked-step instance. No pose
     // bytes ever travel — lockstep means every box computes the same truth —
@@ -928,7 +946,7 @@ void main(){
         const tint = PILOT_COLORS[seat % PILOT_COLORS.length]
         const clones = { plane: craft.plane.clone(true), glider: craft.glider.clone(true), belt: craft.belt.clone(true) }
         Object.values(clones).forEach((c) => c.traverse((o) => {
-            if (o.isMesh) {
+            if (o.isMesh && !o.userData.outline) { // #9674 gap 2 — rims stay dark, never seat-tinted
                 o.material = o.material.clone()
                 o.material.color = new THREE.Color(tint) // vertex colors survive: color multiplies
                 o.castShadow = false
