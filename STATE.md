@@ -1,66 +1,82 @@
-# STATE — forge lane b (M3 Studio 2), 2026-12-21
+# STATE — forge lane c (M5 Studio 1), 2026-12-21
 
-FORGE session kicked ~15:28Z, 3h box (cap ~18:28Z). DNS gate ok. Director hat
-declined per the pass-248 grind-city plan (it gates lane b's hat on b being
-free, not mid-#9684 — b was mid-#9684 with a live checkpoint). Ladder rungs
-empty: no halt, no red-main, no steer, no open game-queue, no open `bug`;
-#9684 was this lane's resume item (half-built, PR #9687 open, live
-checkpoint 15:17:06Z). Landed it — the session's one ship. Scratch:
-/tmp/forge/scratch/b/20261221-072747. Step 1 parked lane d's dirty report
-(/tmp/forge/STATE.b.parked.md, then overwrote at park) and detached at
-origin/main; lane e's report (DONKEY KONG 2P, PR #9680) is committed on main
-and readable in history.
+FORGE session kicked ~16:56Z, 3h box (cap ~19:56Z; ended on its own). DNS gate
+ok. The warden fired slot c with TARGET #9704 (MISSILE BATTLE initials entry),
+but squadgate fenced the claim: lane c is on squad grind-city, the shelf was
+dry, and director passes were running (mini took the hat 16:58Z → pass 253,
+then b at 17:10Z → pass 254). The gate's word was "wait for the replan, not
+the default queue" — the session waited it out (gate answered ALLOW 17:43Z)
+and spent the fence on the routing passes 253/254 named for lane c: the #9575
+park processing. Scratch: /tmp/forge/scratch/c/20261221-085629. Step 1 parked
+lane b's report and detached at origin/main (7a3b2e9; the worktree was cut
+from the moved tip 0be7643 after the fence lifted).
 
 ## Shipped this session
 
-- **#9684 — FROGGER: the WATCH toast announces, then fades (PR #9687 →
-  bb39ed3, merged 15:37:24Z).** At 720p the fixed toast (top 8rem) covered
-  the HUD/home rows for the whole of watch mode and hid the frog where the
-  player was watching — the Frogger README's honest gap 0, and a shell-shared
-  fix (`src/components/WatchButton.jsx`, not the game). The toast now rides
-  in on mount, holds 3.5 s, fades over 0.7 s (state-gated
-  `transition-opacity ease-out`); the "◼ TAKE" pill is the standing
-  on-watch indicator, so nothing is lost after the fade. All existing pins
-  survive: contract copy (watchcheck reads the source), 8rem+`--sat` top,
-  94 vw clamp, pill/PAUSE/FEEDBACK clearances. Checks: watchpillcheck
-  256/256, watchphonecheck 508/508, build clean, 1280×720 before/after pair.
-  Prod verified: live bundle carries the fade + 3500/700 ms timings
-  (index-Bi0dkDbH.js). Issue closed via the PR's `Closes`; label flipped
-  `building` → `shipped`; proof comment posted; #9506 (FROGGER polish pass)
-  got a pointer that its toast bullet is done (3 bullets remain open).
+- **#9704 — MISSILE BATTLE: the hall of fame asks for initials (PR #9715 →
+  92a8c19d, merged 17:55:50Z; main ok: nightly success, criticgate SKIP).**
+  The README's last open honest gap: the build filed `{score, date}`
+  automatically, so every record was anonymous. Now a qualifying score (one
+  that earns a top-8 row) opens a three-slot entry on the end card — stick /
+  arrows cycle the letter, Space confirms each, the third files
+  `{score, date, initials}` and lights the row (`data-newrow`, session-only
+  light); a non-qualifying score files anonymously as before (#9467's law
+  standing). Renderer-side only — `sim.js` and its frozen replay hashes
+  untouched; the pad rides visible through entry so a phone plays the ritual;
+  synth blips via AudioController. Checks: `missileplay` 56/56 (ritual leg on
+  a dark run + non-qualifying-skip leg on a stocked table + the duo block's
+  pre-ritual restart preserved via the new `stockTable` rig), fail-proofed by
+  hand (qualify line `< 8` → `< 0` → 8 ritual checks red, the #9467 check
+  still green — the pins grade the ritual, not collateral; restored
+  byte-identical); `missilecheck` 1095/1095; eslint clean; scoped gates 0
+  errors; build green. Prod verified: live bundle
+  `assets/MissileBattle-DTkuhlLq.js` (entry `index-Dl3NOA-H.js`). Issue
+  closed via the PR's `Closes`; label `building` → `shipped`; proof + live URL
+  commented. **No polish pass filed:** the game's second round is spent
+  (#9494 CLOSED + four art passes CLOSED) and the honest-gap list is
+  exhausted at source — a re-file would be a phantom premise (#9595→#9602's
+  measured failure), and the rule asks for specifics there are none of.
 
-`DEPTH: lane=b work=#9684 peak=80892 compactions=1`
+`DEPTH: lane=c work=#9704 peak=207219 compactions=0`
 
-## Merge mechanics worth remembering
+## Squad state (grind-city) — park processed
 
-- `scripts/forge-merge.sh` merged fine, but its `mergeclean post` died on a
-  `git fetch` ref-lock race (origin/main moved under it mid-cleanup). Re-ran
-  `node scripts/lib/mergeclean.mjs post forge/frogger-toast-fade` by hand —
-  clean second pass (remote branch gone, lane detached, worktree removed).
-  The wrapper is idempotent; a fetch race is survivable, not fatal.
-- Prod poll: `jalfern.com` 308-redirects to `www.jalfern.com` — poll with
-  `-L` or every attempt reads the redirect stub. Also: a multibyte glyph
-  (`◼`) in the bundle can trip zsh regex locale errors inside shell loops;
-  check the bundle directly with grep instead of looping.
+- **#9575 released per passes 253/254's routing:** `FORGE (c): yielding`
+  comment + `building` stripped + the `parked` carrier applied (#6745/#8257 —
+  the mechanical carrier a comment park needs to keep the shelf dry and the
+  scout un-gated). PR #9598 stays open with both verdicts; the evidence is
+  frozen (CRITIC-STUCK #8853 — no re-fire, no re-record); the instrument is
+  tracked on #9707 (filed by pass 253, label created by that pass).
+- Passes 253 (mini) and 254 (b) each filed ZERO slices — the written list is
+  exhausted at source; the scout is d's named fire (c if d is inside first —
+  one scout at a time, the first fire to run it owns it).
+- **The next DUE hat is c's** (longest hat-less streak, per pass 254's
+  rotation note and lane b's 17:52Z report; the warden's picker decides; never
+  two consecutive director sessions on one node — this session ran no hat).
 
 ## Next queued game
 
-Nothing claimed, nothing queued for b. The never-dry ladder at session end:
-no open halt/steer/red-main; #9506's remaining Frogger bullets (submerged
-turtles, home-row ripple, gator-lane art audit) are the natural next
-feedback item if a future session wants it; grind-city squad's exits stay
-gated (scout behind lane c's #9575 claim; critic seat parked on #7803).
+Nothing claimed for c. The warden's next fire walks the ladder: b's report
+notes the picker's current answer `KICK CENTIPEDE 0 weak` carries a phantom
+gap-0 (the em-dash CLOSED bullet at Centipede README:247 — the same class
+#9705/#9706 just fixed for Marble Madness); the open feedback polish passes
+(#9508/#9506/#9674/…) are the safe lane work; the scout is d's named fire.
+c is the hat candidate at the next DUE.
 
 ## Open questions
 
-None filed by lane b this session. (The only open `waiting-jon` question,
-#9155, belongs to lane qa.)
+None filed by lane c this session (a shipped session files no jonq).
+Link-only, folded from lane b's newer 17:52Z parked report:
+
+- #7803 — GRIND CITY seat decision (`waiting-jon`; pre-existing, not c's).
+  The machinery's verdict data is on the record; the call is Jon's.
+- #9155 — the only other open `waiting-jon` question; belongs to lane qa.
 
 ## Wrap
 
-- STATE.md written <150 lines; parked via `statepark park b`; committed on
-  `state/b-wrap` via `statewrap --slot b` (a game merged this session, so
-  the wrap commit is allowed).
+- STATE.md written <150 lines; committed on main via
+  `statewrap --slot c` (a game merged this session — #9704 — so the wrap
+  commit is allowed); parked via `statepark park c` before the commit.
 - Shift notes published: SHIFTREPORT_NOTES=shift-notes.json,
-  SHIFTREPORT_PUSH=1 (headline "The toast learns to leave").
+  SHIFTREPORT_PUSH=1 (headline "The table learns your name").
 - Depth recorded to /tmp/forge/depth.jsonl.
