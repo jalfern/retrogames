@@ -586,6 +586,8 @@ const FloorBossGame = () => {
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296
         }
         let floorTex = null
+        // #9699: the cursor's last cell + the tick it arrived — the decal's settle ramp
+        let cursorCell = { x: -1, y: -1, at: -99 }
         const buildFloorTex = () => {
             const fw = COLS * TILE, fh = ROWS * TILE
             const tex = document.createElement('canvas')
@@ -1341,19 +1343,60 @@ const FloorBossGame = () => {
             }
         }
 
+        // #9699 gap 3: the cursor was a bare pulsing #ffd23f bracket pair — the
+        // brightest, plainest glyph on the field — drawn ON TOP of the baked
+        // light pool while the floor's own zone paint (#c9971f amber: walkway
+        // dashes, dock hatch, machine pad, pallet-bay ticks) is faded and BAKED
+        // UNDER it. Beside the painted pads and bays it read as a UI overlay
+        // floating on the floor instead of standing on it. Now it is a painted
+        // position decal in the floor's own language: a fill wash at the
+        // walkway-lane alpha, a worn stencil outline whose chips and worn side
+        // are seeded per cell (same cell, same wear every frame), and a centre
+        // datum cross — every alpha scaled by an analytic pool+vignette factor
+        // so the mark darkens at the perimeter exactly like the baked paint
+        // does (and sprites standing on the cell are NOT tinted). A short
+        // settle ramp gives the move its juice without a UI pulse. Draw-only:
+        // the sim never sees a glyph. The duel bracket (#2555) stays a bracket
+        // — it marks the opponent, not the room.
         const paintCursor = (tick) => {
             if (screenRef.current !== 'play') return
             const x = PX(gs.cursor.x), y = PY(gs.cursor.y)
-            const pulse = 0.55 + Math.sin(tick * 0.18) * 0.3
-            ctx.strokeStyle = `rgba(255,210,63,${pulse})`; ctx.lineWidth = 2
-            const c = 7
-            for (const [ox, oy, sx, sy] of [[0, 0, 1, 1], [TILE, 0, -1, 1], [0, TILE, 1, -1], [TILE, TILE, -1, -1]]) {
-                ctx.beginPath()
-                ctx.moveTo(x + ox + c * sx, y + oy)
-                ctx.lineTo(x + ox, y + oy)
-                ctx.lineTo(x + ox, y + oy + c * sy)
-                ctx.stroke()
+            if (cursorCell.x !== gs.cursor.x || cursorCell.y !== gs.cursor.y) cursorCell = { x: gs.cursor.x, y: gs.cursor.y, at: tick }
+            const ramp = Math.min(1, (tick - cursorCell.at) / 6) // wet paint settles in
+            // the room's light at the cell: the bake's pool (hot core, dark rim)
+            // and vignette, approximated at the cell centre — the same reason
+            // the baked paint fades at the perimeter
+            const fw = COLS * TILE, fh = ROWS * TILE
+            const mx = x + TILE / 2, my = y + TILE / 2
+            const dPool = Math.hypot(mx - (GX + fw / 2), my - (GY + fh * 0.46))
+            const tPool = Math.max(0, Math.min(1, (dPool - TILE * 2) / (Math.max(fw, fh) * 0.62 - TILE * 2)))
+            const dVig = Math.hypot(mx - (GX + fw / 2), my - (GY + fh / 2))
+            const tVig = Math.max(0, Math.min(1, (dVig - Math.min(fw, fh) * 0.42) / (Math.max(fw, fh) * 0.78 - Math.min(fw, fh) * 0.42)))
+            const lightF = Math.max(0.5, Math.min(1.15, (1.10 - 0.38 * tPool) * (1 - 0.30 * tVig)))
+            // per-cell stable wear: same cell, same chips every frame
+            const w = fbRand((gs.cursor.x * 73856093) ^ (gs.cursor.y * 19349663) ^ 0x9699)
+            const sideA = [0.34 + w() * 0.26, 0.34 + w() * 0.26, 0.34 + w() * 0.26, 0.34 + w() * 0.26]
+            const worn = (w() * 4) | 0
+            const ins = 3
+            ctx.globalAlpha = (0.55 + 0.45 * ramp) * lightF
+            // fill wash — the walkway lane's own alpha, so the cell reads as a painted zone
+            ctx.fillStyle = 'rgba(201,151,31,0.10)'
+            ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2)
+            // worn stencil outline: dashed, per-side alpha, one side worn through
+            ctx.setLineDash([6 + w() * 3, 3 + w() * 4])
+            ctx.lineDashOffset = w() * 8
+            ctx.lineWidth = 1.5
+            const cn = [[x + ins, y + ins], [x + TILE - ins, y + ins], [x + TILE - ins, y + TILE - ins], [x + ins, y + TILE - ins]]
+            for (let s = 0; s < 4; s++) {
+                const a = cn[s], b = cn[(s + 1) % 4]
+                ctx.strokeStyle = `rgba(201,151,31,${(s === worn ? 0.1 : sideA[s]).toFixed(2)})`
+                ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke()
             }
+            ctx.setLineDash([]); ctx.lineDashOffset = 0
+            // centre datum — the painted alignment mark that anchors the cell
+            ctx.strokeStyle = 'rgba(201,151,31,0.5)'
+            ctx.beginPath(); ctx.moveTo(mx - 4, my); ctx.lineTo(mx + 4, my); ctx.moveTo(mx, my - 4); ctx.lineTo(mx, my + 4); ctx.stroke()
+            ctx.globalAlpha = 1
             if (gs.tool === 'rack') {
                 ctx.globalAlpha = 0.5
                 ctx.strokeStyle = '#c96a1f'; ctx.lineWidth = 2; ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4)

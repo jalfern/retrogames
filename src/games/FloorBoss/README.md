@@ -72,6 +72,15 @@ score; three expired orders and you're fired. Quota: 1000.
   painter clocks (truck back-in/park/drive-off, ghost arcs) advance in WORLD
   ticks (`gs.tick` deltas per paint, clamp 8), never display frames — software
   Chrome paints ~11 fps and wall-frame waits flaked `floorbossplay` on main.
+- **Cursor decal (#9699 gap 3):** the manager cursor is painted floor, not a UI
+  bracket — a fill wash at the walkway-lane alpha, a worn stencil outline whose
+  chips and worn-through side are seeded per cell (same cell, same wear every
+  frame), and a centre datum cross, all in the floor's `#c9971f` amber scaled by
+  an analytic pool+vignette factor so the mark darkens at the perimeter exactly
+  like the baked paint and sprites standing on the cell are not tinted. A short
+  settle ramp gives the move its juice without a UI pulse. Draw-only: the sim
+  never sees a glyph. The duel bracket (#2555) stays a bracket — it marks the
+  opponent, not the room.
 - **Load-out** (#1911): shipping is physical. A packed order stages a parcel
   (`{n: item count}`) on the dock pad; the pad caps at `PAD_CAP` 3 and a full
   pad holds the next ship on the line (silent wait, never a fine). Call law:
