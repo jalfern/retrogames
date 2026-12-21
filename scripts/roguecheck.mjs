@@ -1554,7 +1554,11 @@ console.log('\namulet (#3592)')
     // move — the ring pass borrows the rng stream and rewinds it, and
     // buildRingStoneMap draws on a private xorshift32 keyed off the seed.
     // Verified rs-identical on all eight seeds before re-capture.
-    const GOLDEN = [{"s":1,"d":2117962873,"rs":1872778111},{"s":2,"d":2573027398,"rs":-782446962},{"s":3,"d":2869179020,"rs":-1045788049},{"s":7,"d":1075585698,"rs":545165580},{"s":42,"d":1815430235,"rs":1368824876},{"s":123,"d":1125238996,"rs":-1004575632},{"s":90210,"d":3116411587,"rs":-1982086897},{"s":3579,"d":1303989324,"rs":-1677620143}]
+    // #9500 gap 1 re-captured `d` a fourth time: the ring pass now REPLACES
+    // its host item (the cart's law) instead of co-locating an extra ring, so
+    // item population moves on the seeds that spawn one. Same honesty law,
+    // verified: `rs` and STRUCT byte-identical on all eight seeds.
+    const GOLDEN = [{"s":1,"d":2622549322,"rs":1872778111},{"s":2,"d":655832091,"rs":-782446962},{"s":3,"d":2869179020,"rs":-1045788049},{"s":7,"d":1075585698,"rs":545165580},{"s":42,"d":1815430235,"rs":1368824876},{"s":123,"d":3570488621,"rs":-1004575632},{"s":90210,"d":3116411587,"rs":-1982086897},{"s":3579,"d":1303989324,"rs":-1677620143}]
     const STRUCT = [{"s":1,"h":779035881},{"s":2,"h":3717885415},{"s":3,"h":399348114},{"s":7,"h":1246328651},{"s":42,"h":1245065075},{"s":123,"h":3083977333},{"s":90210,"h":449214001},{"s":3579,"h":3712766020}]
     const djb2 = (x) => { let h = 5381; for (let i = 0; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) >>> 0; return h }
     const shallow = GOLDEN.every((g) => {
@@ -1568,6 +1572,27 @@ console.log('\namulet (#3592)')
     })
     ok('dlvl 1 dungeons + stream replay byte-identical to the pre-#3592 cart (structure goldens)', shallow)
     ok('#3709 — the cipher widening moved no map/monster/room/door byte (struct goldens)', structOk)
+
+    // #9500 gap 1 — the cart's replacement law: a ring REPLACES the item it
+    // hangs on, so its square holds the ring and nothing else (the rare
+    // exception is the item loop itself stacking a second item on the cell).
+    // Under the old co-locate law EVERY ring shared its square with a host,
+    // so "most rings stand alone" is the red/green invariant, and the 5%
+    // spawn law keeps the population honest (~1-in-20 items is a ring).
+    let ringTotal = 0, ringAlone = 0, itemTotal = 0
+    for (let s = 1; s <= 200; s++) {
+      const st = createInitialState(s)
+      itemTotal += st.items.length
+      for (const it of st.items) {
+        if (it.type !== '=') continue
+        ringTotal++
+        if (st.items.filter(o => o.x === it.x && o.y === it.y).length === 1) ringAlone++
+      }
+    }
+    ok('#9500 gap 1 — rings replace their host: most rings stand alone on their square',
+      ringTotal > 0 && ringAlone / ringTotal > 0.7)
+    ok('#9500 gap 1 — the 5% spawn law keeps the ring share honest',
+      ringTotal / itemTotal > 0.03 && ringTotal / itemTotal < 0.07)
 
     let spawnOk = true, reachOk = true, noneShallow = true
     for (const s of SEEDS) {
@@ -1697,6 +1722,31 @@ console.log('art: material body + idle motion (#5275)')
         && /key=\{isHero \? `hero-\$\{state\.turn\}` : x\}/.test(idxSrc))
     ok('the hero tick is silenced under prefers-reduced-motion',
         /rogue-hero-tick/.test(guard))
+}
+
+// ── O. the phone arm (#9500) — every menu is selectable by tap, not only by
+//    letter key. The dead end: menus answered pointer ONLY with closeMenu
+//    (#9475 tap-anywhere-cancels), so a phone player could open quaff/read/
+//    eat/wear/drop and never choose. The fix's law: ONE module-scope table
+//    (MENU_SELECT_ACTION) feeds both the keydown arm and the render's tap arm
+//    — #9476's "same list, never drift" law, extended to touch.
+console.log('view: the phone arm (#9500)')
+{
+    const src = readFileSync(fileURLToPath(new URL('../src/games/Rogue/index.jsx', import.meta.url)), 'utf8')
+    ok('MENU_SELECT_ACTION is one module-scope table covering every select menu',
+        /const MENU_SELECT_ACTION = \{[\s\S]*?drop: 'DROP_ITEM'[\s\S]*?quaff: 'QUAFF_ITEM'[\s\S]*?read: 'READ_ITEM'[\s\S]*?wield: 'WIELD_ITEM'[\s\S]*?wear: 'WEAR_ITEM'[\s\S]*?eat: 'EAT_ITEM'[\s\S]*?throw: 'AIM_THROW'[\s\S]*?wear_ring: 'WEAR_RING'/.test(src))
+    ok('the old inline menuPhases table is gone (no second source of truth)',
+        !/const menuPhases = \{/.test(src))
+    ok('the keydown arm dispatches through the table',
+        /if \(MENU_SELECT_ACTION\[phase\]\) \{[\s\S]*?dispatch\(\{ type: MENU_SELECT_ACTION\[phase\], index: shown\[idx\]\.i \}\)/.test(src))
+    ok('menu entries are tappable: the render dispatches the same table (pack index)',
+        /onPointerDown=\{MENU_SELECT_ACTION\[phase\] \? \(e\) => \{[\s\S]*?e\.stopPropagation\(\)[\s\S]*?dispatch\(\{ type: MENU_SELECT_ACTION\[phase\], index: i \}\)/.test(src))
+    ok('the hand choice has touch twins: L/R buttons dispatch WEAR_HAND',
+        /\{\[\['L', 'left'\], \['R', 'right'\]\][\s\S]*?dispatch\(\{ type: 'WEAR_HAND', hand \}\)/.test(src))
+    ok('takeoff rows are tappable: each dispatches TAKE_OFF_RING for its hand',
+        /worn\.map[\s\S]*?onPointerDown=\{\(e\) => \{ e\.stopPropagation\(\); dispatch\(\{ type: 'TAKE_OFF_RING', hand \}\) \}\}/.test(src))
+    ok('the inventory rows stay inert (the table has no inventory key)',
+        !/inventory:\s*'/.test(src.split('const MENU_SELECT_ACTION')[1].split('}')[0]))
 }
 
 console.log(`\nroguecheck: ${pass} pass, ${fail} fail`)

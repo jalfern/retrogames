@@ -488,10 +488,10 @@ export function generateDungeon(dungeonLevel, ringStoneMap = null) {
   // via the pick_one weight walk, stone from the per-game ringStoneMap. The
   // whole pass BORROWS the rng stream (getRandState/setRandState) and rewinds
   // it, so the main stream never shifts — the trap pass below runs on the
-  // same law, and every replay pin stays byte-identical. Documented deviation:
-  // the cart's 5% REPLACES the item with a ring of the same square; the port
-  // drops an EXTRA co-located ring at 5% on every placement (gold included),
-  // keeping the host item.
+  // same law. #9500 gap 1: the cart's 5% REPLACES the item with the ring of
+  // the same square (one item stays on the floor); the port used to keep the
+  // host and drop an EXTRA co-located ring, doubling those squares. The
+  // in-place swap keeps the roll law byte-identical and fixes the population.
   if (ringStoneMap) {
     const savedRand = getRandState()
     const itemCount = items.length
@@ -513,7 +513,7 @@ export function generateDungeon(dungeonLevel, ringStoneMap = null) {
         } else if (typeIdx === 6 || typeIdx === 11) {
           cursed = true
         }
-        items.push({ type: '=', subtype: typeIdx, o_ac: oAc, cursed, x: host.x, y: host.y })
+        items[i] = { type: '=', subtype: typeIdx, o_ac: oAc, cursed, x: host.x, y: host.y }
       }
     }
     setRandState(savedRand)

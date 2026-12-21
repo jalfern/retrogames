@@ -277,13 +277,13 @@ snake's line + blip (mutants: unplugged emit → 2 red; deleted line → 1 red).
   hunger clock, AGGR aggravates every monster, TELEPORT jumps 2% of moves
   silently. Naming is `tr_name` verbatim (known → `a +2 ring of
   protection(<stone>)`; unknown → `a(n) <stone> ring`). What stays honestly
-  open: the cart's 5% ring-on-item roll REPLACES the item — the port drops an
-  extra co-located ring instead; identify names every ring of a kind (the
+  open: identify names every ring of a kind (the
   cart's S_IDENT is one item); the `r_guess` naming prompt is skipped;
   SEEINVIS is a no-op (no invisibility exists); the cart's dart-trap STR
   drain has no port counterpart, so SUSTSTR guards only the poison quaff;
   and STEALTH rides the port's deterministic wake check, not the cart's
-  `ISMEAN` roll.
+  `ISMEAN` roll. The cart's replacement law — which this entry once listed
+  as open — closed by #9500 below.
 - **CLOSED by #3697:** level-up dice — with a ruling. Fetched from the BSD
   Restoration Project (`github.com/RoguelikeRestorationProject/rogue3.6`),
   the cart's real law is: `check_level` walks the whole `e_levels` ladder, so
@@ -336,6 +336,26 @@ snake's line + blip (mutants: unplugged emit → 2 red; deleted line → 1 red).
    arrive, SUST_STR and the hunger/searching family are the natural first
    members. roguecheck +11 pins (cart value, one-rung-only, one d10, fx Δ,
    greet order, no-op at cap, nine-subtype coverage, struct goldens).
+- **CLOSED by #9500:** the phone arm + the ring replacement law — the two
+  player-visible gaps the polish scout sized first. (1) Phone item use was a
+  dead end: the pad opened the quaff/read/wear/eat/drop menus, but every
+  menu screen's only pointer handler was #9475's tap-anywhere-cancels and
+  the pad unmounted while a menu was open — a phone player could never
+  select an entry. One module-scope table (`MENU_SELECT_ACTION`) now feeds
+  the keydown arm AND the render's tap arm — #9476's "same list, never
+  drift" law extended to touch — so tapping an entry IS its letter; the
+  hand choice grows L/R buttons and takeoff rows are tappable. Taps outside
+  the list still cancel (#9475 honored); inventory rows stay inert.
+  (2) The ring pass keeps the cart's law: the 5% ring-on-item roll
+  REPLACES the host item instead of dropping an extra co-located ring —
+  rings stand alone on their square (92% measured over 200 seeds; the rest
+  are item-loop stacks), the 5% spawn share holds, and the GOLDEN `d` pins
+  were re-captured for the shift under #9414's honesty law, verified: `rs`
+  and STRUCT byte-identical on all eight seeds. roguecheck +9 pins (the two
+  gap-1 laws, the six phone-arm source pins, re-captured goldens).
+  Still open from this file: identify names every ring of a kind (the
+  cart's S_IDENT is one item — it needs a target-pick menu, deferred), and
+  the `r_guess` naming prompt (no text input on phones yet).
 - Food is the only light-source clock; no lamp/oil and torch-lit radius.
   **BLOCKED** (#3766 audit): the 1980 original carries no lamp, no oil and no
   torch radius — Wikipedia §Gameplay/§User interface (checked 2026-11-27) names

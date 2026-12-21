@@ -113,11 +113,11 @@
     ]
   },
   "Rogue": {
-    "last": "2026-12-20T21:05:00Z",
-    "found": 1,
-    "note": "scout (FORGE slot a, #9414): built the cart-faithful ring system - 13-type r_magic roster on cart weights with verbatim mi_names (saphire/dexterity typos kept), borrowed-slice generation (randState pins prove the main stream never moves), things.c when-5 curse law, tr_name cipher, P/R wear/take-off menus with verbatim messages, PROTECT/ADDSTR/ADDHIT/ADDDAM/REGEN/SUSTSTR/SEARCH/DIGEST/AGGR/TELEPORT effects, ringEat hunger daemon. 24 new roguecheck pins (241/0); GOLDEN d re-captured, rs+STRUCT unmoved. A pin caught a real law violation mid-build: two-hands-worn wear silently overwrote the right hand instead of refusing - fixed same commit. PR #9450 open, unmerged (main red #9398) — landed after the freeze cleared.",
+    "last": "2026-12-21T08:30:00Z",
+    "found": 2,
+    "note": "Build scout for #9500 (polish pass). Sized gap 1 at play distance first (the issue's ask): over 300 seeds x dlvl 1-10, 4.89% of item placements are rings and 0.85 co-located pair-cells per dungeon — a player meets one ring in ~53% of floors; the replacement-law change is player-visible but sparse, ship it with an honest README note, not fanfare. Two gaps found: (1) PHONE ITEM-USE IS A DEAD END — the d-pad opens quaff/read/wear_ring/eat/drop menus, but every menu screen's only pointer handler is onPointerDown={closeMenu} (#9475's tap-anywhere-cancels) and the pad unmounts while a menu is open, so a phone player can never select an entry; item use is keyboard-only today. (2) gap 2's skipped r_guess naming prompt sits behind that same dead-end menu chain — phone-visible the moment item use works. Gap 5 (flee greedy vs room-routing) is NOT player-noticeable in short corridors — leave for a dedicated routing PR. Prior scout (#9414) kept its findings: rings already half-shipped; stone-map names are ASCII-art, not meaning.",
     "issues": [
-      "#9414"
+      "#9500"
     ]
   },
   "MissileBattle": {
