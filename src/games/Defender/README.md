@@ -17,7 +17,8 @@ could not score, lose a life or die) and put every die on one seeded stream.
   surface (+500). A lander that reaches the ground **empty mutates into a
   mutant (1500)** and chases you; a lander that lands holding a human kills it.
 - **Arcade score table**: lander 150, mutant 1500, catch 250, delivery 500,
-  wave clear 1000, extra ship every 10,000. 3 lives, ~0.5 s death freeze (the
+  wave-end bonus 100 per living humanoid (ten saved pays the 1,000 cap),
+  extra ship every 10,000. 3 lives, ~0.5 s death freeze (the
   cabinet holds the wreck on screen) + ~1 s dark + ~2 s blinking respawn grace.
   The grace expires ON THE CLOCK (#3445 — it used to freeze after the dark, so
   the pilot was immortal from its first crash on); then you are mortal again and
@@ -158,13 +159,15 @@ move and the landerless wave runs its speeders — see Honest gaps). **The claim
 is re-earned at #9597's ten: the patrol survives its horizon on 20/20 witness
 seeds and 19/20 holdout seeds** at the 150 s horizon under the doubled rescue
 economy — holdout 5091 bleeds out at wave 1 (the busier planet's honest cost;
-it survived the five-human world); banks min 25,400 + 12,700 among survivors
-(the dead seed banks 1,900), waves 20/20 + 19/20, hauls 90 + 97 deliveries on
-98 + 110 catches — the economy doubled with the street — haul deaths 7 + 10
-and the seam's terrain cost 1 + 1, all still mortal (186 honest lives spent
-across 40 runs, worst seed bleeds 9 + 9; the floors moved WITH the
-measurement, law unchanged; WITNESS pins the claim to the witness so copy and
-measurement cannot drift apart).
+it survived the five-human world); banks min 25,200 + 12,700 among survivors
+(the dead seed banks 1,900 — #9612 re-earned the witness floor: the wave
+beat's survivor bonus moved it 25,400 → 25,200, one beat paying 800 for a
+street of eight; the holdout floor never moved), waves 20/20 + 19/20, hauls
+90 + 97 deliveries on 98 + 110 catches — the economy doubled with the street
+— haul deaths 7 + 10 and the seam's terrain cost 1 + 1, all still mortal
+(186 honest lives spent across 40 runs, worst seed bleeds 9 + 9; the floors
+moved WITH the measurement, law unchanged; WITNESS pins the claim to the
+witness so copy and measurement cannot drift apart).
 
 ## Honest gaps
 
@@ -200,11 +203,24 @@ measurement cannot drift apart).
   every-fifth-wave restock is noted in the engine notes; the issue's wave-beat
   rule is what ships. The audit-set floors moved WITH the measurement (#9597
   re-pin) and the repopulation laws are pinned in defendercheck's §ten.
-- **OPEN (#9391) — no wave-end bonus for the survivors.** The cabinet pays a
-  bonus for every humanoid still alive when the wave is completed (~100 each,
-  up to 1,000 with all ten saved — Grokipedia/MobyGames/Gamia); this port pays
-  the flat +1000 wave clear and nothing for the street that lived. Saving
-  humans is the point of the game and the wave beat never says so.
+- **CLOSED by #9612 (2026-12-21) — the wave beat pays the street that lived.**
+  The cabinet pays a bonus for every humanoid still alive when the wave is
+  completed (~100 each, up to 1,000 with all ten saved —
+  Grokipedia/MobyGames/Gamia); this port paid the flat +1000 and nothing for
+  the survivors. Now the beat pays 100 per LIVING humanoid (`humansAlive` —
+  the same count #9597's restock and #4305's guard read; carried and falling
+  humans count ALIVE), ten saved pays SCORE_WAVE's 1,000 cap, and a dead
+  street pays NOTHING — saving humans is the point and the beat finally says
+  so (+N SAVED pops over the ship; the silent dead street is the scanner's
+  red's own tell). The law is arithmetic: count x 100, zero new seed draws,
+  the seedpin holds by construction, and the wave event carries the paid pts.
+  The audit floors moved WITH the measurement — witness banks min 25,400 →
+  25,200, holdout unchanged (12,700 + the dead seed's 1,900); survival 20/20
+  + 19/20 and the hauls, death rates and lives are untouched. defendercheck's
+  survivor-bonus section pins the laws — ten-paid-cap, partial-paid-per-head,
+  dead-street-pays-nothing, carried/falling count ALIVE, the event carries the
+  pts, the payment draws zero rand and replays identically — and two mutants
+  own it (flat-again, silent-beat).
 - **OPEN (#9391) — the planet never explodes and never comes back.** Lose
   every humanoid and the cabinet's planet blows: you fly open space with all
   landers now mutants, and the fifth wave restores the planet with ten new

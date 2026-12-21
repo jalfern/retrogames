@@ -14,7 +14,9 @@
 // mutant (1500) and hunts the ship — and so does one that reaches the TOP with
 // its catch: the hauled human turns hostile there (#3453, the original's own
 // mutant genesis). Clearing every lander and mutant resurfaces
-// the wave (+1000). 3 lives, extra ship every 10,000, ~0.5 s death freeze
+// the wave — and pays the cabinet's survivor bonus, 100 per humanoid that
+// lived (#9612; ten saved = the 1,000 cap). 3 lives, extra ship every 10,000,
+// ~0.5 s death freeze
 // (#1531), respawn grace, and the
 // run ends honestly at GAME OVER. Documented gaps (see README): hyperspace,
 // meteor-swarm bonus. Every position-based collision reads the wrap through
@@ -44,12 +46,14 @@ export const WAVE_TIME = 60 * 60            // seconds × ticks-per-second
 export const URGENT_LANDER_SPEED = LANDER_SPEED * 1.5
 
 // Arcade score table: lander 150, mutant 1500, falling human caught 250,
-// carried human delivered 500, wave cleared 1000, extra ship every 10,000.
+// carried human delivered 500, wave-end bonus 100 per living humanoid (ten
+// saved pays the cabinet's 1,000 cap), extra ship every 10,000.
 export const SCORE_LANDER = 150
 export const SCORE_MUTANT = 1500
 export const SCORE_CATCH = 250
 export const SCORE_DELIVER = 500
-export const SCORE_WAVE = 1000
+export const SCORE_WAVE = 1000 // #9612: the cap — all ten saved
+export const SCORE_HUMAN_SAVED = 100 // #9612: the cabinet's per-survivor bonus
 export const BONUS_LIFE_EVERY = 10000
 // #3453 — the 1981 Meteor Storm. Every fifth wave is a BONUS wave: twelve
 // meteors streak west across the planet in a staggered column, each worth 250,
@@ -1356,7 +1360,17 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
 
         // --- Wave clear ---
         if (s.enemies.length === 0) {
-            addScore(SCORE_WAVE)
+            // #9612 — the cabinet's wave-end rule, verbatim: the beat pays for
+            // the street that LIVED. 100 per living humanoid (walk, abducted,
+            // carried, falling — the same humansAlive count #9597's restock and
+            // #4305's guard read); ten saved pays SCORE_WAVE's 1,000 cap, and a
+            // dead street pays NOTHING — saving humans is the point of the game
+            // and the beat finally says so. Deterministic: count x 100, zero
+            // new seed draws, the seed-pin holds by construction. The
+            // desperation law above ran earlier this tick, so an overrun street
+            // reads its post-extinction truth (zero living) on this very beat.
+            const wavePts = humansAlive(s.humans) * SCORE_HUMAN_SAVED
+            addScore(wavePts)
             s.wave += 1
             // #3453: every fifth wave is the Meteor Storm — the cabinet's bonus
             // wave. No landers join a storm; the column IS the wave.
@@ -1375,7 +1389,7 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
             s.urgent = false
             s.shots = [] // #9391: the wave beat clears the sky of hostile rounds
             s.celebrate = 100 // #1907: the planet-exploses celebration beat before the new wave settles
-            s.events.push({ t: 'wave', pts: SCORE_WAVE })
+            s.events.push({ t: 'wave', pts: wavePts }) // #9612: the event carries what the beat paid
             // #9597: the wave beat restores the street to the cabinet's ten —
             // a rescue in flight lands normally, the dead stay dead, and a
             // DEAD street stays dead. The guard reads the living count, not

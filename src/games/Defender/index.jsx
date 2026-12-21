@@ -147,6 +147,11 @@ const DefenderGame = () => {
                     audioController.playTone(root * 1.26, 0.09, 'square', 0.12, 0.09)
                     audioController.playTone(root * 1.5, 0.16, 'square', 0.12, 0.18)
                     audioController.playSweep(200, 500 + Math.min(500, sim.wave * 80), 0.25, 'square', 0.08)
+                    // #9612: the beat names itself — the survivor bonus pops at
+                    // the ship, the street that lived made legible. A dead
+                    // street pays 0 and stays silent: the scanner's red is its
+                    // own tell (#4305's law owns that state).
+                    if (ev.pts > 0) popups.push({ x: sim.player.x, y: sim.player.y - 18, text: `+${ev.pts} SAVED`, life: 90 })
                 }
                 else if (ev.t === 'die') { audioController.playNoise(0.25, 0.25); audioController.playTone(70, 0.3, 'sawtooth', 0.2) }
                 // #9391: the hostiles answer — a short falling zap per muzzle,
