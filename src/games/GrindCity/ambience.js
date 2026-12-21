@@ -4,7 +4,7 @@
 // math for that backdrop: a skyline ring, plaza walkers and ring-road traffic.
 // Zero THREE, zero randomness (every jitter derives from the index), Node-safe —
 // grindcheck laws it directly. The sim never imports this file.
-import { parkHeight, park2Height, park3Height, park4Height, park5Height, park6Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
+import { parkHeight, park2Height, park3Height, park4Height, park5Height, park6Height, park7Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
 
 // deterministic hash — same tower, same world, every run
 const fr = (i, salt) => {
@@ -655,6 +655,15 @@ export const STANDERS = [
     // placed (the fifth sheet's NPC law: how they stand, where they sit).
     { x: -12.4, z: -23.4, ry: Math.PI * 0.95, kind: 'watch' },
     { x: -5.8, z: -19.6, ry: Math.PI * 1.05, kind: 'phone' },
+    // #9513 — the corridor's crowd edges: standing figures where the line
+    // passes, seated on the plaza's flat and clear of the ridden ground —
+    // watching the run, never a new density pass
+    { x: 8.2, z: -13.25, ry: Math.PI * 0.6, kind: 'watch' },    // the gap-lane east shoulder
+    { x: 12.5, z: -14.0, ry: Math.PI * 1.2, kind: 'lean' },
+    { x: 9.5, z: 12.0, ry: Math.PI * 0.3, kind: 'watch' },     // the cruise's east wiggle margin
+    { x: -23.0, z: 6.5, ry: Math.PI * 0.5, kind: 'lean' },
+    { x: -21.0, z: 1.5, ry: Math.PI * 0.8, kind: 'phone' },    // the west diagonal's edge
+    { x: -28.6, z: -27.5, ry: Math.PI * 0.2, kind: 'watch' },  // the west field the late run faces
 ]
 
 /** Pose of stander i at world time t: breathing, a slow weight shift, and a
@@ -1239,6 +1248,38 @@ export const EAST_CROWD_LOOKS = crowdLooks(EAST_CROWD, 300, 1)
 export const QUARRY_CROWD_LOOKS = crowdLooks(QUARRY_CROWD, 330, 2)
 export const TERMINAL_CROWD_LOOKS = crowdLooks(TERMINAL_CROWD, 360, 3)
 
+// THE YARDS — freight hands at the shift hour (#9266), not plaza pedestrians:
+// leaners against the stack faces on the two faces the line never rides (the
+// west strip beside row A, the east faces of row B — the weaving lane and the
+// ledges stay clear), watchers on the ballast by the lamp row, one on his
+// phone, and one walker circuit on the worn rail head's edge (yard-track,
+// z -23: the circuit walks the ballast shoulder 1.4 south of the rail centre,
+// clear of the ridden steel and of the run-out's line east of x 334). Same
+// laws as the three districts: anchors inside PARK7 (x 288..336, z -48..48)
+// on flat ballast (park7Height 0), the YARDS_KIT clearance law, draw-only —
+// the sim never imports this, so nothing here can touch a rule.
+export const YARDS_CROWD = [
+    { x: 289.2, z: -37, ry: Math.PI * 0.5, kind: 'lean' },    // A1's west face
+    { x: 289.2, z: -17, ry: Math.PI * 0.5, kind: 'lean' },    // A3's west face
+    { x: 305.2, z: -29, ry: -Math.PI * 0.5, kind: 'lean' },   // B2's east face
+    { x: 305.2, z: 5, ry: -Math.PI * 0.5, kind: 'lean' },     // B5's east face
+    { x: 301.5, z: 31.5, ry: Math.PI * 0.8, kind: 'watch' },  // the lamp row
+    { x: 327.5, z: -19.5, ry: Math.PI * 1.2, kind: 'watch' },
+    { x: 308.5, z: 33, ry: -Math.PI * 0.4, kind: 'phone' },
+]
+// the walker circuit — a two-point shuttle on the rail head's edge, the
+// #8727 law generic over its seating field (park7Height's own floor)
+export const YARDS_WALKER = { path: [[321.5, -24.4], [333.5, -24.4]], speed: 1.15 }
+
+export function yardsCrowdPose(i, t) { return crowdIdlePose(YARDS_CROWD[i % YARDS_CROWD.length], park7Height, i, t) }
+export function yardsWalkerPose(i, t) { return shuttlePose(YARDS_WALKER, i, t, park7Height) }
+
+// the wardrobe law's fourth salt window (#7800 item 2): the yards' hands are
+// their own crowd, never the plaza's re-hued — 390/391 keeps the window off
+// east (300), quarry (330) and terminal (360).
+export const YARDS_CROWD_LOOKS = crowdLooks(YARDS_CROWD, 390, 4)
+export const YARDS_WALKER_LOOKS = crowdLooks([YARDS_WALKER], 391, 5)
+
 // #8820 — THE TERMINAL: the sixth park's grade — the FIRST indoors. Every
 // other park wears the sky as its ceiling; the terminal wears a roof, and
 // its light is the building's own: cool daylight spills through the skylight
@@ -1727,6 +1768,75 @@ const PLAZA_LINE_ANCHORS = [
 ]
 export const PLAZA_LINE_KIT = PLAZA_LINE_ANCHORS.map((a) => ({ ...a }))
 
+// ── #9513 — THE CORRIDOR GETS ITS STREET: the surrounds the line rides through ──
+// The scout round (222) read the stage-1 run at eye level: the corridor the
+// line ACTUALLY rides — the gap-lane shoulders the drop-in roll crosses, the
+// margins flanking the frozen flat run, the west field the late run faces —
+// wears bare jointed concrete while the dressed bands sit mid-distance. This
+// kit places the plaza line's skated features in designed surrounds: curb
+// lines and planted insets the lips sit in, kiosk mass and lamp runs along
+// the ride's edges, planters and benches at the shoulders — the fifth sheet's
+// street at eye level beside the lane, not behind it. Same law as #8948 and
+// #9204, extended not broken: explicit anchors, zero randomness (the street
+// is designed, not scattered), draw-only (sim.js hears zero bytes), seated
+// through groundHeightAt, and clear of every feature band by #8948's margins,
+// of every win-line leg by #9042's predicate, and of the frozen cruise
+// polyline by the same 1.5 m the lens->skater line keeps. Two NEW kinds join
+// the renderer's box/cylinder language: the curb (a stone edge course with a
+// planted inset — the street's line beside the ridden ground) and the kiosk
+// (a shop box with an awning in the street's AWNING_HUES family; no kiosk on
+// the shelf — docs/MODELS.md enumerated — named here, never silent). The
+// crowd edges are STANDERS' own: standing figures where the line passes,
+// seated on parkHeight, never a new density pass. grindcheck's #9513 law
+// measures every predicate; MUT=corridoroff proves it red.
+export const PLAZA_CORRIDOR_ANCHORS = [
+    // the gap-lane east shoulder — the drop-in roll's right field: kiosk mass
+    // and a lamp run at eye level, the curb line under it, shoulders of planting
+    { kind: 'kiosk', x: 9.0, z: -12.0, ry: Math.PI, s: 1 },
+    { kind: 'kiosk', x: 12.6, z: -12.0, ry: Math.PI - 0.12, s: 1 },
+    { kind: 'lamp', x: 8.0, z: -9.0, ry: 0, s: 1 },
+    { kind: 'lamp', x: 11.5, z: -9.0, ry: 0, s: 1 },
+    { kind: 'lamp', x: 13.5, z: -9.0, ry: 0, s: 1 },
+    { kind: 'curb', x: 9.5, z: -6.0, ry: 0, s: 1 },
+    { kind: 'curb', x: 13.6, z: -6.0, ry: 0, s: 1 },
+    { kind: 'planter', x: 13.5, z: -8.0, ry: 0.1, s: 1 },
+    { kind: 'planter', x: 13.5, z: -4.0, ry: -0.15, s: 1 },
+    { kind: 'bench', x: 13.0, z: -11.0, ry: Math.PI + 0.3, s: 1 },
+    { kind: 'bollard', x: 8.2, z: -3.0, ry: 0, s: 1 },
+    { kind: 'curb', x: 14.0, z: 1.0, ry: 0, s: 1 },
+    // the cruise's east wiggle margin — the shoulder's outer edge, where the
+    // frozen flat run circles: a curb, a kiosk and a lamp east of the wiggle
+    { kind: 'curb', x: 10.5, z: 12.5, ry: 0, s: 1 },
+    { kind: 'kiosk', x: 12.5, z: 13.5, ry: -1.2, s: 1 },
+    { kind: 'lamp', x: 10.0, z: 14.5, ry: 0, s: 1 },
+    // the gap-lane west shoulder — the narrow ribbon west of the lane head:
+    // a curb-and-planted line separating the roll from the deck's fade
+    { kind: 'curb', x: 1.2, z: -13.0, ry: Math.PI / 2, s: 1 },
+    { kind: 'planter', x: 1.2, z: -10.0, ry: 0.2, s: 1 },
+    { kind: 'lamp', x: 1.2, z: -7.0, ry: 0, s: 1 },
+    { kind: 'curb', x: 1.2, z: -4.0, ry: Math.PI / 2, s: 1 },
+    { kind: 'bollard', x: 1.2, z: -1.5, ry: 0, s: 1 },
+    // the west diagonal's margins — the lens-side edge of the frozen run and
+    // the column below #9204's pocket: curb course, kiosk and lamp flanking
+    // the diagonal, planters closing its west edge
+    { kind: 'planter', x: -22.8, z: 1.8, ry: -0.2, s: 1 },
+    { kind: 'curb', x: -20.5, z: 3.8, ry: -0.3, s: 1 },
+    // the lens lane: the judging cam rides 3.6 m side-on, so anything tall
+    // inside that lane reads as a full-height pillar in front of the skater
+    // (#9513 critic pass) — the north end closes with a planter instead; the
+    // lamp run stays south of the lane at -22.5,-3
+    { kind: 'planter', x: -22.5, z: 7.81, ry: -0.1, s: 1 },
+    { kind: 'curb', x: -22.0, z: 0.5, ry: 1.25, s: 1 },
+    { kind: 'lamp', x: -22.5, z: -3.0, ry: 0, s: 1 },
+    { kind: 'planter', x: -22.0, z: -6.5, ry: 0.15, s: 1 },
+    { kind: 'kiosk', x: -22.0, z: -9.5, ry: 0.9, s: 1 },
+    // the west field the late run faces — the north-west column closing the
+    // view instead of opening to the ring road
+    { kind: 'lamp', x: -28.6, z: -26.0, ry: 0, s: 1 },
+    { kind: 'curb', x: -28, z: -24.5, ry: Math.PI / 2, s: 1 },
+]
+export const PLAZA_CORRIDOR_KIT = PLAZA_CORRIDOR_ANCHORS.map((a) => ({ ...a }))
+
 // ── #9001 — the camera's prop keep-off: the dressing props become solid bodies ──
 // camrig.js's sight-line walk treats them the way L4 treats the rails: a prop
 // column on the skater→ideal line stops the camera before it, so the post never
@@ -1740,13 +1850,34 @@ const PROP_FOOTPRINT = {
     palm: 0.35, tree: 0.35, oak: 0.35, pine: 0.3, lamp: 0.14, bin: 0.34,
     planter: 0.6, flower: 0.5, stop: 1.0, shelter: 1.0, verge: 0.8, barrier: 0.5,
     bench: 0.55, hydrant: 0.18, sign: 0.16, signpost: 0.16, gravel: 0.9,
+    curb: 0.6, kiosk: 1.2,
 }
 const PROP_TOP = {
     palm: 7.0, tree: 6.0, oak: 6.5, pine: 5.5, lamp: 3.2, bin: 0.92,
     planter: 0.65, flower: 0.5, stop: 2.6, shelter: 2.6, verge: 0.4, barrier: 1.0,
     bench: 0.5, hydrant: 0.6, sign: 2.2, signpost: 2.6, gravel: 0.5,
+    curb: 0.45, kiosk: 2.8,
 }
 export const CAM_PROP_SLACK = 0.35  // lens near plane 0.1 + bail-shake budget 0.25 — the same derivation CAM_RAIL_R carries
+// #9354 rework — one derivation, two sets. `toPropCollider` is the kit→column
+// shape (footprint + slack, top from PROP_TOP, ground from parkHeight); the
+// plaza BAND kit's OCCLUDING columns are named once (`BAND_KIT_OCCLUDERS`) so
+// they can join PROP_COLLIDERS (the refusal set the sight-line walk reads) AND
+// stand as their own `BAND_KIT_COLLIDERS`. The mid-line cap (camrig) reads that
+// set ALONE, so it fades/swings only for the flat line's occluder class — the
+// park's airs, blocked by none of these plaza columns, keep their before
+// framing (the seat's verdict on #9354: the broad prop+band cap pulled the
+// park leg's lens in to a close-up where the before framing was wide).
+const toPropCollider = (k) => {
+    const s = k.s || 1
+    const y0 = parkHeight(k.x, k.z)
+    return {
+        x: k.x, z: k.z, kind: k.kind,
+        y0, y1: y0 + (PROP_TOP[k.kind] || 1.5) * s,
+        r: (PROP_FOOTPRINT[k.kind] || 0.3) * s + CAM_PROP_SLACK,
+    }
+}
+const BAND_KIT_OCCLUDERS = PLAZA_BAND_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5)
 export const PROP_COLLIDERS = [
     ...STREETLINE_KIT, ...LOT_KIT,
     // #9160 — the commons line kit's OCCLUDING columns join the refusal set:
@@ -1764,15 +1895,27 @@ export const PROP_COLLIDERS = [
     // (no PROP_TOP entry — the table speaks for them) stand below it and
     // stay off the set, #9001's own low-kind law.
     ...PLAZA_LINE_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
-].map((k) => {
-    const s = k.s || 1
-    const y0 = parkHeight(k.x, k.z)
-    return {
-        x: k.x, z: k.z, kind: k.kind,
-        y0, y1: y0 + (PROP_TOP[k.kind] || 1.5) * s,
-        r: (PROP_FOOTPRINT[k.kind] || 0.3) * s + CAM_PROP_SLACK,
-    }
-})
+    // #9513 — the corridor kit's OCCLUDING columns join through the same
+    // filter: kiosk 2.8 and lamp 3.2 stand above the lens->skater line; the
+    // curb's low course and the planters stay off it, #9001's own low-kind law.
+    ...PLAZA_CORRIDOR_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
+    // #9354 — the plaza BAND kit's OCCLUDING columns join through the same
+    // filter: its two sign posts (2.2) and the lamp (3.2) stand above the
+    // lens→skater line; the benches (0.5), planters (0.65) and the bollards
+    // (no PROP_TOP entry) stay below it, #9001's own low-kind law. The band
+    // is draw-only mid-ground (#9042), so its signs sat in NO refusal set:
+    // the recorded flat line's frame-03 put the chase lens behind a band sign
+    // and the skater out of frame for ~0.5 s — the slab ate two-thirds of the
+    // frame. The walk now stops before the post like any L7 column. (#9354
+    // rework: named once in BAND_KIT_OCCLUDERS so the mid-line cap can read
+    // exactly this class and nothing else.)
+    ...BAND_KIT_OCCLUDERS,
+].map(toPropCollider)
+// #9354 rework — the band kit's occluding columns in collider shape as their
+// OWN set: the mid-line cap's whole world (camrig.bandKitClearance). Same
+// derivation as PROP_COLLIDERS' entries — a column here IS the same column
+// there, so the cap and the endpoint walk can never disagree about the post.
+export const BAND_KIT_COLLIDERS = BAND_KIT_OCCLUDERS.map(toPropCollider)
 
 // ── #9054 — THE BAND IS SOLID: the street wall's face joins the camera's refusal set ──
 // camrig's sight-line walk read the ground, the rails and PROP_COLLIDERS and

@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3518,6 +3518,104 @@ export function stepParticles(p, dt) {
     p.geo.attributes.position.needsUpdate = true
 }
 
+// ── #9419 — the line's own trace: a rotation arc per airborne trick ────────
+// The board's world path, ribboned while an airborne trick is alive: a
+// spin's path orbits, a flip's runs straighter under the turning deck —
+// the path trace is the rotation made visible, the way the feel reference
+// traces its arc. Ours alone: gold (the line's colour, the score's voice),
+// normal-blended — additive blew the stroke to white over the pale
+// concrete — tapering tail-to-head like a brushstroke, fading TRACE_FADE
+// seconds after touchdown. One arc per air: the cabinet clears the buffer on the rising
+// edge, so a chained line carries one short curve per trick, not one long
+// smear. Presentation by construction: the sim never hears about it — the
+// cabinet feeds it stateOf's own airTrickOn gate and the board's rendered
+// world spot — so RUN_V, pins and the replay wire stay frozen.
+export const TRACE_N = 12        // samples ≈ 0.2 s at 60 fps — a short curve
+export const TRACE_FADE = 0.6    // s after the air ends before the trace is gone
+
+export function buildTrace(scene) {
+    const geo = new THREE.BufferGeometry()
+    const pos = new Float32Array(TRACE_N * 2 * 3)
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    // vertex alpha is the comet: full at the board, gone at the tail — a
+    // flat solid ribbon read as a wedge of geometry, the fade reads as a
+    // stroke the board leaves behind. (traceCol, not col: the slice-170/172
+    // source laws count `BufferAttribute(col, 4)` to ONE site each — the
+    // park's and the polish strips'; this ribbon must not join their count.)
+    const traceCol = new Float32Array(TRACE_N * 2 * 4)
+    geo.setAttribute('color', new THREE.BufferAttribute(traceCol, 4))
+    const idx = []
+    for (let i = 0; i < TRACE_N - 1; i++) {
+        const a = i * 2
+        idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3)
+    }
+    geo.setIndex(idx)
+    const mat = new THREE.MeshBasicMaterial({
+        color: 0xffd35e, transparent: true, opacity: 0, side: THREE.DoubleSide,
+        fog: false, depthWrite: false, vertexColors: true,
+    })
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.frustumCulled = false
+    mesh.visible = false
+    scene.add(mesh)
+    return { mesh, geo, pos, mat, samples: [], fade: 0 }
+}
+
+export function pushTrace(trace, x, y, z) {
+    trace.samples.push(x, y, z)
+    while (trace.samples.length > TRACE_N * 3) trace.samples.splice(0, 3)
+}
+
+export function clearTrace(trace) {
+    trace.samples.length = 0
+    trace.mat.opacity = 0
+    trace.mesh.visible = false
+}
+
+export function stepTrace(trace, camera, dt) {
+    if (trace.fade > 0) trace.fade = Math.max(0, trace.fade - dt / TRACE_FADE)
+    const n = trace.samples.length / 3
+    if (trace.fade <= 0 || n < 2) {
+        if (trace.fade <= 0) trace.samples.length = 0
+        trace.mat.opacity = 0
+        trace.mesh.visible = false
+        return
+    }
+    const p = trace.pos
+    const col = trace.geo.attributes.color.array
+    const cam = camera.position
+    for (let i = 0; i < n; i++) {
+        const x = trace.samples[i * 3], y = trace.samples[i * 3 + 1], z = trace.samples[i * 3 + 2]
+        let dx, dy, dz
+        if (i < n - 1) {
+            dx = trace.samples[(i + 1) * 3] - x
+            dy = trace.samples[(i + 1) * 3 + 1] - y
+            dz = trace.samples[(i + 1) * 3 + 2] - z
+        } else {
+            dx = x - trace.samples[(n - 2) * 3]
+            dy = y - trace.samples[(n - 2) * 3 + 1]
+            dz = z - trace.samples[(n - 2) * 3 + 2]
+        }
+        // camera-facing width: cross(segment, view), normalised
+        const vx = cam.x - x, vy = cam.y - y, vz = cam.z - z
+        let wx = dy * vz - dz * vy, wy = dz * vx - dx * vz, wz = dx * vy - dy * vx
+        const wl = Math.hypot(wx, wy, wz) || 1
+        wx /= wl; wy /= wl; wz /= wl
+        const t = i / (n - 1)                    // 0 = tail (oldest), 1 = head (newest)
+        const w = 0.015 + 0.05 * t               // a hairline: thin tail → full at the board
+        p[i * 6] = x - wx * w; p[i * 6 + 1] = y - wy * w; p[i * 6 + 2] = z - wz * w
+        p[i * 6 + 3] = x + wx * w; p[i * 6 + 4] = y + wy * w; p[i * 6 + 5] = z + wz * w
+        // the comet: alpha 0 at the tail, 1 at the board
+        col[i * 8] = 1; col[i * 8 + 1] = 1; col[i * 8 + 2] = 1; col[i * 8 + 3] = t * t
+        col[i * 8 + 4] = 1; col[i * 8 + 5] = 1; col[i * 8 + 6] = 1; col[i * 8 + 7] = t * t
+    }
+    trace.geo.attributes.position.needsUpdate = true
+    trace.geo.attributes.color.needsUpdate = true
+    trace.geo.setDrawRange(0, (n - 1) * 6)
+    trace.mat.opacity = 0.7 * trace.fade
+    trace.mesh.visible = true
+}
+
 // ── #3941 slice 11 — the city around the plaza (#3964 finding 7) ──────────
 // Flat dusk towers at r 72–150 (all data + math in ambience.js, pure): beyond
 // every ride line, well inside the sky dome, deep in the fog band so distance
@@ -5341,7 +5439,7 @@ export function buildCity(scene) {
         // the kits, one material set, one swap list. #9204 — the plaza line's
         // dressing joins the same walk: the cruise band's families ride the
         // same draw as the mid-ground row's.
-        const STREETLINE_DRESS = [...STREETLINE_KIT, ...PLAZA_BAND_KIT, ...PLAZA_LINE_KIT]
+        const STREETLINE_DRESS = [...STREETLINE_KIT, ...PLAZA_BAND_KIT, ...PLAZA_LINE_KIT, ...PLAZA_CORRIDOR_KIT]
         STREETLINE_DRESS.forEach((c, ci) => {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
@@ -5520,6 +5618,36 @@ export function buildCity(scene) {
                 const face = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.42, 0.03), bulbMat)
                 face.position.set(0, 1.95, 0.045)
                 grp.add(pad, post, panel, face)
+            } else if (c.kind === 'curb') {
+                // #9513 — the street's edge course: a stone strip with a
+                // planted inset, the line beside the ridden ground — boxes
+                // and cones only, the kit's own language, no new machinery
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.14, 0.5), stoneMat)
+                strip.position.y = 0.07
+                const inset = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.28), soilMat)
+                inset.position.y = 0.13
+                grp.add(strip, inset)
+                for (let j = 0; j < 3; j++) {
+                    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 5), vergeMat2)
+                    tuft.position.set(-1.2 + j * 1.2, 0.28, 0)
+                    grp.add(tuft)
+                }
+            } else if (c.kind === 'kiosk') {
+                // #9513 — the shop box with the street's awning: a concrete
+                // shop front, a counter recess, the awning in the street's
+                // AWNING_HUES family and a lit sign face — the fifth sheet's
+                // shopfront mass at eye level beside the lane
+                const awn = new THREE.MeshStandardMaterial({ color: AWNING_HUES[ci % AWNING_HUES.length], roughness: 0.85 })
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 1.4), stoneMat)
+                body.position.y = 1.1
+                const counter = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.06), ironMat)
+                counter.position.set(0, 1.0, 0.71)
+                const awning = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 0.9), awn)
+                awning.position.set(0, 2.25, 0.55)
+                awning.rotation.x = 0.28
+                const face = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.35, 0.04), bulbMat)
+                face.position.set(0, 1.9, 0.72)
+                grp.add(body, counter, awning, face)
             } else {
                 // #8972 — the verge: ground language (#8840), drawn with the
                 // curb, never replacing it. The 19.6 m moss strip stays; it
@@ -6271,7 +6399,7 @@ export function buildFigure(look) {
     }
 }
 export function buildLife(scene) {
-    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [], lotCrowd: [], eastCrowd: [], quarryCrowd: [], terminalCrowd: [] }
+    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [], lotCrowd: [], eastCrowd: [], quarryCrowd: [], terminalCrowd: [], yardsCrowd: [], yardsWalker: [] }
     // #8320 — one figure builder for walkers and standers: same proportions,
     // same wardrobe law, same joints; only the poses differ (stepLife).
     // #9140 — the builder lives at module scope (exported buildFigure); the
@@ -6349,6 +6477,22 @@ export function buildLife(scene) {
         life.terminalCrowd.push(fig)
         terminalCrowdSwaps.push({ fig, i: ci, look })
     })
+    // #9266 — THE YARDS wears its hands at the shift hour: the same figure
+    // builder and the same wardrobe law as the three districts' crowds
+    // (#9272), the freight hands' own salt window (390/391). The walker
+    // circuit rides the code wardrobe like the commons' walkers do — the gait
+    // law below owns its legs, the rig's mixer is not in this pass.
+    const yardsCrowdSwaps = []
+    YARDS_CROWD.forEach((c, ci) => {
+        const look = YARDS_CROWD_LOOKS[ci % YARDS_CROWD_LOOKS.length]
+        const fig = makeFigure(look)
+        scene.add(fig.g)
+        life.yardsCrowd.push(fig)
+        yardsCrowdSwaps.push({ fig, i: ci, look })
+    })
+    const yardsWalkerFig = makeFigure(YARDS_WALKER_LOOKS[0])
+    scene.add(yardsWalkerFig.g)
+    life.yardsWalker.push(yardsWalkerFig)
     // #8351 — the library pedestrian pass: the walkers AND the standers ride
     // the shelf's Kenney rig once the GLB lands; the code wardrobes above are
     // the fallback until — or if — it does.
@@ -6362,6 +6506,8 @@ export function buildLife(scene) {
     // #9272 — the three districts' crowds join the same idle pass: the rig's
     // idle clip on the library bodies, the code wardrobe the fallback.
     swapStanders(eastCrowdSwaps)
+    // #9266 — the yards' idle hands join the same idle pass
+    swapStanders(yardsCrowdSwaps)
     swapStanders(quarryCrowdSwaps)
     swapStanders(terminalCrowdSwaps)
     // One car, two boxes: body + cab, sun-faded hue. #8519 — traffic sits on
@@ -6644,6 +6790,32 @@ export function stepLife(life, t, react) {
     poseCrowd(life.eastCrowd, eastCrowdPose)
     poseCrowd(life.quarryCrowd, quarryCrowdPose)
     poseCrowd(life.terminalCrowd, terminalCrowdPose)
+    // #9266 — the yards' hands breathe on the ballast, and the walker keeps
+    // the rail head's edge circuit on the plaza's own gait law (#8891's
+    // carrier seat, the rig's legs answering to the mixer when it lands)
+    poseCrowd(life.yardsCrowd, yardsCrowdPose)
+    life.yardsWalker.forEach((w, i) => {
+        const p = yardsWalkerPose(i, t)
+        w.g.position.set(p.x, p.y + p.bob, p.z)
+        w.g.rotation.y = p.heading
+        if (w.mixer) {
+            const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
+            w._lifeT = t
+            if (dt > 0) w.mixer.update(dt)
+        } else {
+            const s = Math.sin(p.phase)
+            w.thighL.rotation.x = -s * 0.55
+            w.thighR.rotation.x = s * 0.55
+            w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
+            w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
+            w.shL.rotation.x = s * 0.42
+            w.shR.rotation.x = -s * 0.42
+            w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
+            w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
+            w.torso.rotation.y = s * 0.09
+            w.torso.rotation.x = -0.05
+        }
+    })
     life.cars.forEach((c, j) => {
         const p = carPose(j, t)
         c.g.position.set(p.x, p.y, p.z)

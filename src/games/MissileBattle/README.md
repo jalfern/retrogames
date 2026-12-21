@@ -8,6 +8,29 @@ initial commit (`/missilecommand`, still there, untouched) — this is the
 harnessable rebuild #73 asked for: *"vector-field simulation + deterministic
 attack waves."*
 
+## Look (ART.md Rule 1)
+
+- **What the player should remember seeing:** six cities and three batteries
+  seated on a mountain ridge under a star sky, and the moment a chained blast
+  swallows a splitting warhead whole.
+- **Technique:** 256×224 canvas at 1:1 sim units — flat vector shapes with
+  glow trails (missiles, interceptors, blast rings), everything else pixel-flat;
+  no sprites, no assets.
+- **Palette and light:** night navy to horizon bloom with a fixed star field
+  (#3990), and one reason for it: the sky is the battlefield's negative space —
+  every trail and chain reads against it. Structures carry the only colour:
+  teal cities, violet batteries, cyan-west / amber-east in the duo sectors.
+- **The one thing that gets real care:** the blast chain — material hue per
+  source (`iv`/`chain`/`city`/`base`/`dud`), an expanding shockwave ring at the
+  edge, and the crater the ridge keeps after a structure falls (#3979).
+- **What it must not look like:** POLARITY — same navy void and stars, but
+  there the field is a fog under the ship; here the ground is data (a named
+  RIDGE table) and the sky is empty on purpose. SPACE INVADERS — same dark
+  sky, but a marching sprite grid; here every enemy is a named script entry.
+- **Ours.** Cities, batteries, ridge and the MIRV menagerie are original
+  designs; Missile Command (Atari, 1980) is the bar for feel and rules, never
+  a model sheet.
+
 ## File boundaries
 
 | file | job |
@@ -225,3 +248,29 @@ This PR ships the ground (item 1) only; one feature per PR — the other two
   on. Carried from #3975 item 3. — **CLOSED by #4007** (segmented hull/belly/nose
   with cockpit + bomb-bay flash on each drop, same one-feature-per-PR lane; also
   left its gap text behind — closed here for honesty).
+- The HALL OF FAME only remembered completed defenses — a run that ended in a
+  dark map (the arcade's normal ending, and what an early run actually ends
+  as) never entered the table, so a losing player saw an empty board forever.
+  The arcade entered EVERY game's score. — **CLOSED by this PR (#9467 scout
+  round):** `finish()` writes the board on every end, win or dark — the same
+  score the end card shows is the row the table keeps — and `missileplay`'s
+  dark-map leg now pins that a lost run enters the hall of fame (proved red by
+  reverting the write by hand).
+- The last `CITY LOST` toast paints over the end card's headline on every dark
+  run — the sixth city's toast and `THE MAP WENT DARK` share the frame (text
+  over text; ART.md Rule 6's family). — **CLOSED (#9494):** the toast's 500 ms
+  fade ghosted through the card's translucent scrim, so `finish()` now kills the
+  toast on the spot (no fade) and `startPlay` hands the fade back to the next
+  run; renderer-side only, sim hashes untouched.
+- The between-wave breather is a two-second `WAVE CLEAR +N` toast; the arcade
+  paused on a scoring screen that counted each surviving city and base, so the
+  player saw what the bonus was made of. — **CLOSED (#9494):** the breather IS
+  the scoring screen now — during the clear phase a panel counts every
+  surviving city (lamps, ×10) and every battery's tubes (×5), then the bonus
+  and the score (duo: the 1P/2P ledger the old toast carried); the bare-total
+  toast is gone. Renderer-side only, sim hashes untouched; `missileplay` pins
+  the breakdown on a drained wave (solo + duo) via the `drain` rig. Open: the
+  panel auto-advances with the 170-tick breather rather than waiting a key.
+- No initials entry: the arcade's table asked for three-letter initials before
+  a score was kept; this one files date + score automatically, so a record is
+  anonymous. Open.

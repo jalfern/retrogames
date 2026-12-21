@@ -191,7 +191,7 @@ if (MUTI > -1 && !MUT) {
     writeFileSync(stamp, `pid ${process.pid} bare-sweep #6224\n`)
     const finish = (code) => { try { rmSync(stamp, { force: true }) } catch { /* stamp already gone */ } process.exit(code) }
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'slidepose', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'ghostrig', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'slidepose', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
@@ -1212,6 +1212,27 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 2.1, 0.35), 0, 1, 0, undefined); return Math.abs(t['arm-left'].q[2]) > 0.6 && t['arm-left'].q[2] > 0 && Math.abs(t['arm-right'].q[2]) < 0.25 })()
         && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 2, 0, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && t['arm-right'].q[2] < 0 })()
         && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 1, 1, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && Math.abs(t['arm-left'].q[2]) < 0.25 })())
+    // #9474 — the roll breathes: the stride cycle is the grounded cruise's
+    // only motion. stride 0 must stay the byte-exact eight-arg pose (every
+    // law above keeps reading it), and a clocked stride swings the balance
+    // arms opposed and bobs the root on the deck's beat — the cycle the
+    // welded skate clip never had.
+    ok('#9474 the roll cycle: stride 0 is the byte-exact old pose; a clocked stride swings the arms opposed, flips across the phase and bobs the root',
+        (() => {
+            const eight = POSEMOD.composeHeroTargets(base7(), Cc(0.3), 0, 0, 0, 0.7, 0, 0)
+            const zero = POSEMOD.composeHeroTargets(base7(), Cc(0.3), 0, 0, 0, 0.7, 0, 0, 0)
+            const R = POSEMOD.ROLL_CYCLE
+            const cad = R.cad + R.quicken
+            const at = (t) => POSEMOD.composeHeroTargets(base7(), Cc(0.3), 0, 0, 0, t, 0, 0, 1)
+            const a = at(1 / cad)                 // ph = 1.0 rad: sin +0.84
+            const b = at((1 + Math.PI) / cad)     // ph = 1+π: sin -0.84 — opposed swing
+            const rHi = at((Math.PI / 4) / cad)   // bob = sin(π/2) = +1
+            const rLo = at(((3 * Math.PI) / 4) / cad)   // bob = sin(3π/2) = -1
+            return JSON.stringify(zero) === JSON.stringify(eight)
+                && a['arm-left'].q[0] > 0.05 && a['arm-right'].q[0] < -0.05
+                && b['arm-left'].q[0] < -0.05 && b['arm-right'].q[0] > 0.05
+                && rHi.root.p[1] > rLo.root.p[1] + 1e-6
+        })())
     // real board on real THREE: four wheels, the poseSkater spin contract, trucks.
     const mkMats = () => ({ deck: new T.MeshStandardMaterial(), grip: new T.MeshStandardMaterial(), wheel: new T.MeshStandardMaterial(), pad: new T.MeshStandardMaterial(), foot: new T.MeshStandardMaterial(), sole: new T.MeshStandardMaterial(), helm: new T.MeshStandardMaterial() })
     const bRig = () => ({ deck: new T.Group(), mats: mkMats(), wheels: [] })
@@ -2412,7 +2433,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     let t = 0
     while (t++ < 40 && !s.air) step(s, { a: true })
     while (t++ < 200 && s.air) step(s, { a: true })          // stay aboard through the landing
-    step(s, { a: false })                                     // edge-reset inside the 0.22 s grace
+    step(s, { a: false })                                     // edge-reset inside the 0.34 s grace
     step(s, { a: true })                                      // press again = manual
     const s1 = stateOf(s)
     ok('manual tell: lands into MANUAL at its base value',
@@ -2853,6 +2874,40 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         ok('#3941 honesty: the witness line is frozen — same win, same score, ONE paid air, one revert, ONE challenge, zero stance flips, zero specials (score re-grounded by slice 41\'s grab economy: the named Melon pays 110 raw, +150 banked — ticks identical, physics unmoved. #7800 momentum re-ground, banner governs: 20896/t1044, and the faster pipe pass pays one Big Air and reaches one challenge the old economy left unpaid. #8520 fold: ROLL 0.012 + the relief band — the pipe pass pays NO Big Air and reaches NO challenge at the folded arrival speeds (big=0, chal=0 measured; the rise reads below the band), rev stands at 1, score 19530 at tick 1024)',
             stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && wSw === 0 && wSp === 0 && wChal === 0 && stateOf(wit).score === 19530,
             `score=${stateOf(wit).score} big=${wBig} rev=${wRev} sw=${wSw} sp=${wSp} chal=${wChal}`)
+    }
+    // #9419 (squad slice — THE LINE WEARS ITS OWN TRACE): presentation by
+    // construction, proven at the wire. The readout and the arc ride two
+    // additive stateOf fields — the bank's own pair (chain/chainPts/mult) and
+    // airTrickOn, does the air carry a PRICED element. Three laws in one: the
+    // gate reads ELEMENTS not the slot (every ollie opens an airTrick, so the
+    // slot alone would draw an arc on an ollie that pays nothing); the pair
+    // the readout shows IS the bank product (read = commit — the bank pays
+    // round(chainPts × mult), so the live ticks show exactly what the bank
+    // will pay); and the field is a boolean on every tick of a driven run
+    // (additive wire — old readers read undefined, it never carries a
+    // half-state). prove-red: MUT=airtrickslot reads the slot, not the
+    // elements — the plain ollie draws and this row reddens.
+    {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        let boolTicks = 0, boolBad = 0
+        const tick = (p) => { step(s, p); const a = stateOf(s); boolTicks++; if (typeof a.airTrickOn !== 'boolean') boolBad++; return a }
+        for (let i = 0; i < 30; i++) tick({})
+        let st = tick({ a: true })                       // ollie: air, slot open, no element
+        const gateOllie = st.air && st.airTrickOn === false
+        for (let i = 0; i < 4; i++) tick({})
+        st = tick({ a: true, up: true })                 // the grab edge: element present
+        const gateGrab = st.air && st.airTrickOn === true && st.airGrab === 'Method'
+        let landed = null
+        for (let i = 0; i < 80 && !landed; i++) { const q = tick({}); if (!q.air && q.chain > 0) landed = q }
+        // read = commit: the last live tick's pair is exactly what the bank pays
+        const pair = landed ? Math.round(landed.chainPts * landed.mult) : -1
+        const scoreAtLand = landed ? landed.score : -1
+        for (let i = 0; i < 80; i++) { st = tick({}); if (st.chain === 0) break }
+        const bankDelta = st.score - scoreAtLand
+        const readCommit = pair > 0 && bankDelta === pair
+        ok('#9419 the line trace wires to the economy, not to a look — the arc gate reads PRICED elements, not the open slot (a plain ollie draws nothing, a Method grab air draws), the readout\'s live pair IS the bank product (read = commit: the bank pays exactly what the last live tick showed), and airTrickOn is a boolean on every tick of a driven run (additive wire, old readers read undefined)',
+            gateOllie && gateGrab && readCommit && boolBad === 0,
+            `ollie=${gateOllie} grab=${gateGrab} pair=${pair} bank=+${bankDelta} boolBad=${boolBad}/${boolTicks}`)
     }
     {
         const sea = makeGame(7, 'run'); sea.phase = 'play'
@@ -3539,7 +3594,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
 }
 
 // ── rival ghost (#3941 slice 6): the park races its own record ──────────
-import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADBAND, PACE_DEADBAND_L, PACE_FLIP_CD, PACE_MIN_SPAN, PACE_WINDOW, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
+import { armRival, makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADBAND, PACE_DEADBAND_L, PACE_FLIP_CD, PACE_MIN_SPAN, PACE_WINDOW, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
 {
     // Fallback rival = witness recital. The pro that haunts every cold plaza
     // is the graded witness line itself — same win, same pin, so the rival
@@ -3567,6 +3622,94 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
     ok('#3941 ghost: a truncated line pays fewer — facts are computed from the log',
         partial.score < facts.score && partial.allTick === null && partial.letters < bl.letters,
         `partial=${partial.score}/${partial.allTick} full=${facts.score}`)
+
+    // ── #9561 THE RIG RIDES THE WIRE: the ghost re-lives the stance it
+    // recorded in ────────────────────────────────────────────────────────────
+    // #7970's law: the rider's stance MULTIPLIES the gear rig (pop/roll/land).
+    // A record banked on a paid kit was skated on that body; a ghost that
+    // re-lives it barefoot races physics the record never rode. The bank now
+    // carries the run's rig (validBank's rig clause), and armRival applies it
+    // at arm time — the ghost's stance fields, and the rig-shaped physics its
+    // pose grammar reads, match the record on every tick of the chase.
+    // MUT=ghostrig drops the rig at the arm (the wire keeps it, the ghost
+    // arms barefoot) — the arm and honesty laws see red ALONE while the bank
+    // laws, the wiring pins, the witness and the rest of the suite stand.
+    {
+        const REC_RIG = { pop: 8, roll: 4, save: 1, land: 4 }   // the full flat kit (DebugKit's shape)
+        // Skate the record: the witness seed under a paid kit, the bot's own
+        // recital on THAT body — pads and rig are one unit.
+        const s = makeGame(bl.seed, 'run', 0)
+        applyRig(s, REC_RIG)
+        s.phase = 'play'
+        const bot = makeBot()
+        const rlog = []
+        let rAllTick = null
+        while (!s.done && rlog.length < 120 * 60 + 600) {
+            const p = botPad(stateOf(s), bot)
+            rlog.push(packIn(p))
+            step(s, p); s.events.length = 0
+            if (rAllTick === null && Object.keys(s.letters).length === 5) rAllTick = s.tick
+        }
+        const F = { score: s.score, letters: Object.keys(s.letters).length, won: !!s.won, allTick: rAllTick }
+        const bank = { v: 1, seed: bl.seed, log: rlog, score: F.score, letters: F.letters, won: F.won, stage: 0, rig: REC_RIG }
+        // The wire law: the rig rides the bank; junk refuses it; absence is honest.
+        ok('#9561 rig-wire: an honest rig rides the bank; a v1 bank without one still passes',
+            validBank(bank) === true && validBank({ ...bank, rig: undefined }) === true)
+        ok('#9561 rig-wire: a junk rig refuses the bank like any other corruption',
+            validBank({ ...bank, rig: { pop: -1 } }) === false &&
+            validBank({ ...bank, rig: { pop: '8' } }) === false &&
+            validBank({ ...bank, rig: { roll: NaN } }) === false &&
+            validBank({ ...bank, rig: [] }) === false &&
+            validBank({ ...bank, rig: null }) === false)
+        // The arm law: the ghost's rig fields equal the record's rig at arm
+        // time; a record with no rig still arms barefoot (the standard death shape).
+        const armed = armRival(bank.seed, bank.stage, MUT === 'ghostrig' ? undefined : bank.rig)
+        ok("#9561 rig-wire: the rival arms on the record's rig — pop/roll/save/land equal at arm time",
+            armed.rig.pop === REC_RIG.pop && armed.rig.roll === REC_RIG.roll &&
+            armed.rig.save === REC_RIG.save && armed.rig.land === REC_RIG.land,
+            `armed=${JSON.stringify(armed.rig)}`)
+        ok('#9561 rig-wire: a record with no rig still arms barefoot — junk-safe floor',
+            (() => { const b = armRival(bank.seed, 0); return b.rig.pop === 0 && b.rig.roll === 0 && b.rig.save === 0 && b.rig.land === 0 })())
+        // The honesty law: the rigged record re-lives EXACTLY — score, letters,
+        // won, all-five tick — because the ghost now rides the body it recorded on.
+        const rf = raceFrom(bank.seed, bank.log, bank.stage, MUT === 'ghostrig' ? undefined : bank.rig)
+        ok('#9561 rig-wire: the rigged record re-lives exactly — the ghost IS the line it rode',
+            rf.score === F.score && rf.letters === F.letters && rf.won === F.won && rf.allTick === F.allTick,
+            `rf=${rf.score}/${rf.letters}/${rf.allTick} F=${F.score}/${F.letters}/${F.allTick}`)
+        // The witness leg the slice names: the saved record arms, the chase
+        // rides — and the ghost's stance fields read the record's rig on EVERY
+        // tick of the drive. sim.js writes s.rig only inside applyRig (the arm
+        // door); this per-tick pin is the proof nothing in step() eats it
+        // mid-run — the stance the pose grammar reads is the record's stance
+        // from the first tick to the last.
+        const drive = armRival(bank.seed, bank.stage, MUT === 'ghostrig' ? undefined : bank.rig)
+        const stanceHeld = () => drive.rig.pop === REC_RIG.pop && drive.rig.roll === REC_RIG.roll
+            && drive.rig.save === REC_RIG.save && drive.rig.land === REC_RIG.land
+        let stanceTicks = 0
+        let stanceBad = stanceHeld() ? -1 : 0
+        for (let i = 0; i < bank.log.length && drive.phase === 'play'; i++) {
+            step(drive, unpackIn(bank.log[i])); stanceTicks++
+            if (!stanceHeld() && stanceBad < 0) stanceBad = stanceTicks
+        }
+        ok('#9561 rig-wire witness: the saved record arms the rival and the stance rides EVERY tick of the chase',
+            stanceBad < 0 && stanceTicks === bank.log.length,
+            `ticks=${stanceTicks}/${bank.log.length}${stanceBad > 0 ? ` stance lost at tick ${stanceBad}` : ''}`)
+        // The rig is not decorative: a barefoot re-live of the same pads pays a
+        // different line — the old shape, the one this slice closed.
+        const bare = raceFrom(bank.seed, bank.log, bank.stage)
+        ok('#9561 rig-wire: the rig is not decorative — a barefoot re-live of the same pads pays differently',
+            bare.score !== F.score || bare.letters !== F.letters || bare.allTick !== F.allTick,
+            `bare=${bare.score}/${bare.letters}/${bare.allTick} rigged=${F.score}/${F.letters}/${F.allTick}`)
+        // The wiring: the cabinet banks the rig, carries it on both record
+        // sources, and arms the rival through armRival.
+        const cabRig = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok("#9561 rig-wire wiring: the bank carries the run's rig, both record sources ride it, and the cabinet arms the rival through armRival",
+            /bestRig = \{ \.\.\.sim\.rig \}/.test(cabRig) &&
+            (cabRig.match(/stage: bestStage, rig: bestRig \}/g) || []).length === 2 &&
+            /stage: storedBank\.stage \?\? 0, rig: storedBank\.rig \}/.test(cabRig) &&
+            /armRival\(rv\.seed, rv\.stage, rv\.rig\)/.test(cabRig) &&
+            /import \{ armRival, makeBotLine,/.test(cabRig))
+    }
 
     // Verdict law: total, symmetric, and it never flatters the player.
     // MUT=verdict lets ties count as wins — the dead-heat pin sees red.
@@ -3901,8 +4044,9 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
             // slice 183 amended the pin in place: the import grew the pace voice;
             // slice 184 grew it again — the axis law and the word quantum ride
             // the same import; slice 185 grew it once more — the flip state
-            // machine rides the same import.
-            /import \{ makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
+            // machine rides the same import; #9561 grew it once more — armRival,
+            // the rig-armed rival, rides the same import.
+            /import \{ armRival, makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
         // slice 183 — THE PACE VOICE: the tick-stamped ring, its two clears
         // (the run re-arms it, the chip's hide empties it — a paused, replayed
         // or finished chip never carries a stale pace), the trim to the window,
@@ -4152,7 +4296,9 @@ import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity
         // railflow/RUNG_FLOW bytes it already carries are the economy's, not
         // the read's), and the ghost import pin is undisturbed
         !/\bflowRead\b|\bflowCallStep\b|\bFLOW_CHIP_AT\b|\bFLOW_SPEED|\bFLOW_CHAIN|\bFLOW_T2\b|\bFLOW_T3\b|\bFLOW_CALL/.test(simRawF) &&
-        /import \{ makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabF))
+        // #9561: the pin amended in place — armRival (the rig-armed rival)
+        // rides the same ghost import.
+        /import \{ armRival, makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabF))
 }
 
 // ── the flow pays (#3941 slice 187): the gauge becomes a gift ──────────────
@@ -7448,7 +7594,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             /e\.startsWith\('stage:'\) && e\.endsWith\(':clear'\)/.test(cab7) &&
             /unlockStage\(Math\.min\(n \+ 1, STAGES\.length - 1\)\)/.test(cab7) &&
             /makeGame\(seedFromQuery\(\) \?\? freshSeed\(\), m, stageSelRef\.current\)/.test(cab7) &&
-            /makeGame\(rv\.seed, 'run', rv\.stage\)/.test(cab7) &&
+            // #9561: the ghost's arm rides armRival — the rung still rides the
+            // ghost (rv.stage), and the rig rides with it (rv.rig).
+            /armRival\(rv\.seed, rv\.stage, rv\.rig\)/.test(cab7) &&
             /window\.localStorage\.setItem\(STAGES_KEY, packStages\(n\)\)/.test(cab7))
     }
 }
@@ -22347,15 +22495,21 @@ const WORDS62 = {
             // OWN gate: the step reads gm at the tick's START position (the
             // integration rides AFTER the floor line), so the tick the floor
             // promises is the one that STARTED grounded, non-manual, on
-            // gm < 0.18 ground — and such a tick ENDS at ≥ CRUISE_MIN. Measured
-            // from the first settled tick after the cash (the landing tick pays
-            // the fall; the floor's first word is the next tick). The QP fade's
-            // gm ≥ 0.18 carve and the hill crests' boundary ticks are the floor
-            // law's own exceptions, measured nowhere.
+            // gm < 0.18 ground — and such a tick ENDS at ≥ CRUISE_MIN and
+            // ENDS non-manual. #9490 re-ground: the manual's own crawl window
+            // is the floor law's refusal BY DESIGN (#8220: the manual verb
+            // refuses the floor — the detour's 20-tick ride-out crawls at
+            // 2.5-2.7 and the floor never promised it; a tick that STARTS
+            // non-manual and ENDS manual is the manual's arming tick, not the
+            // floor's). Measured from the first settled tick after the cash
+            // (the landing tick pays the fall; the floor's first word is the
+            // next tick). The QP fade's gm ≥ 0.18 carve and the hill crests'
+            // boundary ticks are the floor law's own exceptions, measured
+            // nowhere.
             const g152 = gradAt(s.x, s.z)
             const gm152 = Math.hypot(g152.gx, g152.gz)
             const gnd152 = !s.air && !s.grind
-            if (m.cash && t > m.cash && prevGnd152 && !prevMan152 && prevGm152 < 0.18 && gnd152 && st.speed < minFloor) minFloor = st.speed
+            if (m.cash && t > m.cash && prevGnd152 && !prevMan152 && prevGm152 < 0.18 && gnd152 && !st.manual && st.speed < minFloor) minFloor = st.speed
             prevGm152 = gm152; prevGnd152 = gnd152; prevMan152 = s.manual
         }
         return { m, postTellMin, postTellMax, postBalMin, postBalMax, loudTicks, maxSimmer, wireMono, firstWire, lastWire, bail, holes, stalls, frozen, laps, minSpd, minFloor, maxH, bar }
@@ -22384,7 +22538,7 @@ const WORDS62 = {
             && r.postBalMin >= 0.48 && r.postBalMax <= 0.68
             && r.wireMono && r.lastWire === r.m.byte && r.m.byte === Math.round(r.postTellMax * 4 + Math.min(100, r.maxSimmer))))
 
-    ok('#3941 slice 152 the ride-out tours the CLOSED circuit — after the cash the board laps WP_DARE at least four times before the loop\'s own clock ends the ride (measured eight on every seed), with ZERO bails, ZERO trench dips, ZERO stalls and ZERO frozen ticks, and never below CRUISE_MIN 6.5 on the ground the floor\'s OWN law governs (#8520 momentum re-ground: the step reads the grade at the tick\'s START position and integrates after the floor line, so the promised tick is the one that STARTED grounded, non-manual, on gm < 0.18 ground — measured from the first settled tick after the cash, every one ENDS at the floor or above, measured 6.5: the landing tick pays the fall at 4.96, and the floor law\'s own exceptions — air, the QP fade\'s gm ≥ 0.18 carve dipping to 6.24, the hill crests\' boundary ticks — are measured nowhere) and never above 0.6 m of terrain under the wheels (measured 0.47 — the QP fade roll the arc crosses)',
+    ok('#3941 slice 152 the ride-out tours the CLOSED circuit — after the cash the board laps WP_DARE at least four times before the loop\'s own clock ends the ride (measured eight on every seed), with ZERO bails, ZERO trench dips, ZERO stalls and ZERO frozen ticks, and never below CRUISE_MIN 6.5 on the ground the floor\'s OWN law governs (#8520 momentum re-ground: the step reads the grade at the tick\'s START position and integrates after the floor line, so the promised tick is the one that STARTED grounded, non-manual, on gm < 0.18 ground — measured from the first settled tick after the cash, every one ENDS at the floor or above, measured 6.5: the landing tick pays the fall at 4.96, and the floor law\'s own exceptions — air, the manual\'s own crawl window (#9490: the floor law refuses mid-manual BY DESIGN — #8220 — and the detour\'s 20-tick ride-out crawls at 2.5-2.7 where the floor never promised; the sampler counts a tick only when it ENDS non-manual), the QP fade\'s gm ≥ 0.18 carve dipping to 6.24, the hill crests\' boundary ticks — are measured nowhere) and never above 0.6 m of terrain under the wheels (measured 0.47 — the QP fade roll the arc crosses)',
         R152.every((r) => r.laps >= 4 && !r.bail && r.holes === 0 && r.stalls === 0 && r.frozen === 0
             && r.minFloor >= CRUISE_MIN && r.maxH <= 0.6))
 
@@ -22405,7 +22559,7 @@ const WORDS62 = {
             return voids === 0 && maxH <= 0.8 && maxG < 1.3
         })())
 
-    ok('#8096 the bar hunt\'s choreography is the planner\'s OWN — source and site: the gate\'s bite window stands exactly once — z 5.4-5.6, x 14.5-16.5, WRAPPED heading -1.4..-2.3 (the return chord\'s own corridor, straddling the bar\'s own line — #8520 re-ground: the pop must land ON the line so the sweep\'s RETURN bite is deep enough that the grace walk ends west of the bowl rim\'s drop-away; the wrap because the tour\'s laps leave the raw heading integrator at -462° and the gate\'s southwest ask is a wrapped quantity); the ride mark `if (bot.barP === 9) bot.barP = 20` exactly once (the grind branch — the ride-out block never sees a grind tick, it returns above); the hop press `if (bot.barP === 20 && st.x >= 16.65)` exactly once (the mid-rail exit — #8520: the bite lands east of the threshold, so the hop is the latch tick\'s own choice; the descent stays clear of tryLatch\'s tip guard, t 0.97 = x 18.82, so the bar can never re-latch the steel it just left — measured ONE episode, ONE exit on every seed); the hop landing `bot.barP === 21 && !st.air && !st.grinding` exactly once; the grace walk `bot.barP >= 22 && bot.barP <= 34` exactly once (13 neutral ticks — every landing arms MANUAL_GRACE 0.22 s and a press inside it starts a manual, never the ollie: measured, the landing-tick press paid a one-tick manual and the board rolled off the rim unpopped); the flip press `bot.barP === 35` exactly once (A + right, ONE tick — the hold dies before the rot-180 boundary and the target freezes at 180, no 360 extension); the flight window `bot.barP >= 36 && bot.barP < 90` exactly once (landing seen at ≥ 45 → 90 = the detour is done; the gate reads barP 0, so nothing re-arms — one detour per ride); and sim.js stays SOLITARY: not one barP anywhere in the engine — the choreography is the planner\'s',
+    ok('#8096 the bar hunt\'s choreography is the planner\'s OWN — source and site: the gate\'s bite window stands exactly once — z 5.4-5.6, x 14.5-16.5, WRAPPED heading -1.4..-2.3 (the return chord\'s own corridor, straddling the bar\'s own line — #8520 re-ground: the pop must land ON the line so the sweep\'s RETURN bite is deep enough that the ride-out ends west of the bowl rim\'s drop-away; the wrap because the tour\'s laps leave the raw heading integrator at -462° and the gate\'s southwest ask is a wrapped quantity); the ride mark `if (bot.barP === 9) bot.barP = 20` exactly once (the grind branch — the ride-out block never sees a grind tick, it returns above); the hop press `if (bot.barP === 20 && st.x >= 16.65)` exactly once (the mid-rail exit — #8520: the bite lands east of the threshold, so the hop is the latch tick\'s own choice; the descent stays clear of tryLatch\'s tip guard, t 0.97 = x 18.82, so the bar can never re-latch the steel it just left — measured ONE episode, ONE exit on every seed); the hop landing `bot.barP === 21 && !st.air && !st.grinding` exactly once; the ride-out `bot.barP >= 22 && bot.barP <= 41` exactly once (20 manual-crawl ticks — every landing arms MANUAL_GRACE 0.34 s, the ~20-frame THPS1 buffer (#9490), and a press inside it starts a manual, never the ollie: measured, the landing-tick press paid a one-tick manual and the board rolled off the rim unpopped — so the manual itself rides out the window, and the floor law refuses mid-manual (!s.manual, #8220\'s law): the board crawls at 2.5-2.7 m/s where the floor\'s 6.5 would roll it off the cliff); the curve `bot.barP >= 22 && bot.barP <= 29` exactly once (8 ticks north off the rim\'s line — the crawl saves the rim at ANY curve, measured clearance 0.73-0.84 m across curve amounts 0-20; the curve only tunes the flip\'s landing); the release `bot.barP === 42` exactly once (the manual pays and ends — t never reaches 0.35, no spin commits); the flip press `bot.barP === 43` exactly once (A + right, ONE tick — the hold dies before the rot-180 boundary and the target freezes at 180, no 360 extension); the flight window `bot.barP >= 44 && bot.barP < 90` exactly once (the detour\'s own dt-73 landing falls past the window\'s end — the shared tour walk rides the last ticks and the landing; the ≥ 45 landing check stays as the net for a shorter arc; the gate reads barP 0, so nothing re-arms — one detour per ride); and sim.js stays SOLITARY: not one barP anywhere in the engine — the choreography is the planner\'s',
         plannerSrc152 === plannerRaw152
         && (plannerRaw152.match(/st\.z >= 5\.4 && st\.z <= 5\.6/g) || []).length === 1
         && (plannerRaw152.match(/st\.x >= 14\.5 && st\.x <= 16\.5/g) || []).length === 1
@@ -22413,12 +22567,14 @@ const WORDS62 = {
         && (plannerRaw152.match(/if \(bot\.barP === 9\) bot\.barP = 20/g) || []).length === 1
         && (plannerRaw152.match(/if \(bot\.barP === 20 && st\.x >= 16\.65\) \{/g) || []).length === 1
         && (plannerRaw152.match(/if \(bot\.barP === 21 && !st\.air && !st\.grinding\) \{/g) || []).length === 1
-        && (plannerRaw152.match(/bot\.barP >= 22 && bot\.barP <= 34/g) || []).length === 1
-        && (plannerRaw152.match(/bot\.barP === 35/g) || []).length === 1
-        && (plannerRaw152.match(/bot\.barP >= 36 && bot\.barP < 90/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP >= 22 && bot\.barP <= 41/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP >= 22 && bot\.barP <= 29/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP === 42/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP === 43/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP >= 44 && bot\.barP < 90/g) || []).length === 1
         && !/barP/.test(simRaw152))
 
-    ok('#8096 the detour rides the bar and lands it — on seeds 1, 7 AND 42, byte-identical: the return chord\'s pop — fired WHERE THE CHORD CROSSES THE BAR\'S OWN LINE (#8520 re-ground: the 6.5 cruise floor\'s faster approach made the old pop-from-south bite at 17.75/vt 3.22, whose hop crawl landed 20.38 and whose grace walk rolled PAST the bowl rim\'s drop-away at 21.53 — the press fired in mid-air and the board fell into the bowl; #8648 A re-ground again: the hunt\'s faster cash shifts the tour\'s phase, the pop still fires ON the line and the bite lands a tick earlier at 17.72) — bites the bar as a Tailslide at x 17.65-17.75 riding EAST (#8801 re-anchor: the direction at the bite names the slide — the return chord\'s pad rides LEFT at the bite, measured Tailslide on seeds 1/7/42, seed-invariant; the vt/travel/dCharge/x bytes never moved, the name is economy only) (travel +1, the measured 2.695 m/s crawl — the deep-angle return bite\'s |along| × the bar\'s coping, above the 2.2 floor; the bite pays +3: the sweep\'s completed Spin, the slide commit, and the bar\'s EXTRA), ONE grind and ONE exit per ride (the hop is the latch tick\'s own choice — the bite lands east of the 16.65 threshold; exit x ≤ 18.5, never the tip: the end pop lands inside the bowl\'s reach where the cruise floor cannot turn the ≈90° before the drop-away), the hop lands flat at x 19.5-20.5 (z 5.5 ±0.3, ground ≤ 0.05 — measured 19.83), the grace is walked out and the ollie flip — 65 ticks later, the 13-tick walk ending 0.29 m WEST of the drop-away — puts the board on the south floor: z ≥ 6.5, x 18.5-21.5, ground ≤ 0.1, speed ≥ 3.5, heading west within 28° of 180° — and the tour\'s own legs above stay clean from there (measured: exit x 17.76, hop landing (19.83, 5.50), flip press (21.24, 5.50) grounded on flat 0.00, flip landing (18.97, 7.55) hdg 183.6°, dt 65)',
+    ok('#8096 the detour rides the bar and lands it — on seeds 1, 7 AND 42, byte-identical: the return chord\'s pop — fired WHERE THE CHORD CROSSES THE BAR\'S OWN LINE (#8520 re-ground: the 6.5 cruise floor\'s faster approach made the old pop-from-south bite at 17.75/vt 3.22, whose hop crawl landed 20.38 and whose grace walk rolled PAST the bowl rim\'s drop-away at 21.53 — the press fired in mid-air and the board fell into the bowl; #8648 A re-ground again: the hunt\'s faster cash shifts the tour\'s phase, the pop still fires ON the line and the bite lands a tick earlier at 17.72) — bites the bar as a Tailslide at x 17.65-17.75 riding EAST (#8801 re-anchor: the direction at the bite names the slide — the return chord\'s pad rides LEFT at the bite, measured Tailslide on seeds 1/7/42, seed-invariant; the vt/travel/dCharge/x bytes never moved, the name is economy only) (travel +1, the measured 2.695 m/s crawl — the deep-angle return bite\'s |along| × the bar\'s coping, above the 2.2 floor; the bite pays +3: the sweep\'s completed Spin, the slide commit, and the bar\'s EXTRA), ONE grind and ONE exit per ride (the hop is the latch tick\'s own choice — the bite lands east of the 16.65 threshold; exit x ≤ 18.5, never the tip: the end pop lands inside the bowl\'s reach where the cruise floor cannot turn the ≈90° before the drop-away), the hop lands flat at x 19.5-20.5 (z 5.5 ±0.3, ground ≤ 0.05 — measured 19.83), the grace is crawled out on the manual and the ollie flip — 73 ticks later, the 20-tick ride-out (8-tick curve) ending 0.78 m WEST of the drop-away — puts the board on the south floor: z ≥ 6.5, x 18.5-21.5, ground ≤ 0.1, speed ≥ 3.5, heading west within 28° of 180° — and the tour\'s own legs above stay clean from there (measured: exit x 17.76, hop landing (19.83, 5.50), flip press (20.77, 5.32) grounded on flat 0.00, flip landing (19.03, 7.84) hdg 170.2°, dt 73)',
         R152.every((r) => r.bar.latch > 0 && r.bar.name === 'Tailslide' && r.bar.vt === 2.695424123132949 && r.bar.travel === 1   // #8801: the bite's name moved Boardslide→Tailslide (the pad rides LEFT at the bite); every physics byte stands
             && r.bar.dCharge === 3 && r.bar.x >= 17.65 && r.bar.x <= 17.75
             && r.bar.episodes === 1 && r.bar.exits === 1 && r.bar.exitX <= 18.5
@@ -22427,7 +22583,7 @@ const WORDS62 = {
             && r.bar.land1.z >= 5.2 && r.bar.land1.z <= 5.8 && r.bar.land1.h <= 0.05
             && r.bar.land2 && r.bar.land2.z >= 6.5 && r.bar.land2.x >= 18.5 && r.bar.land2.x <= 21.5
             && r.bar.land2.h <= 0.1 && r.bar.land2.spd >= 3.5
-            && r.bar.land2.t - r.bar.land1.t >= 55 && r.bar.land2.t - r.bar.land1.t <= 70
+            && r.bar.land2.t - r.bar.land1.t >= 68 && r.bar.land2.t - r.bar.land1.t <= 78
             && Math.abs(Math.atan2(Math.sin(r.bar.land2.hdg - Math.PI), Math.cos(r.bar.land2.hdg - Math.PI))) <= 0.5))
 }
 
@@ -29164,7 +29320,7 @@ const WORDS62 = {
     // #8520 re-ground: the momentum model (MAXV 14.0 + the route re-tune) drives the frozen
     // v4 route off every rail — measured: NO grind latch in 5000 ticks (the old model latched
     // at tick 1068, vt 4.644). v12 — the momentum-sim recording, committed and frozen on both
-    // sides — latches at tick 72 with vt 5.316, ABOVE the 2.2 floor where the factor is
+    // sides — latches at tick 34 with vt 5.251, ABOVE the 2.2 floor where the factor is
     // visible (the old model's v12 clamp sat AT the floor, 2.200, so #8764 could not ride it
     // then). Every assertion is unchanged: the same refusal law on a stream that still latches.
     ok('#8764 the bite refuses its own loss on the frozen v12 geometry — three bare rigs (the recorded route\'s own rig), the sig key the ONLY difference: the standard bite keeps the curve byte-exact, the BUFFER\'s latch keeps MORE at the same tick (its loss halved by the one factor), the junk rig reads the standard share BIT-IDENTICALLY, and the `bite:refuse` tell fires ONLY under the finite (0,1) key. Source: the refusal is ONE inserted block AFTER the curve (the curve line itself never moved — every slice-141/142 pin and plant stands), the vt line spends `bite`, and the factor-1 path hands the curve back unmodified (the bit-identity guard is the ternary\'s first arm). Prove-red: walk the factor arm to `kept` and the refusal test reddens; drop the `biteF < 1` gate and the standard bites feed the tell too',
@@ -29546,10 +29702,10 @@ const WORDS62 = {
         runHalf <= 10 && runOne <= 20 && tailMin >= 1.0,
         `run<0.5=${runHalf} run<1.0=${runOne} tailMin=${tailMin.toFixed(2)}`)
     const barC9077 = driveC9077(STREAMS.v12, 2200)
-    const segC9077 = barC9077.slice(1500, 2001)
+    const segC9077 = barC9077.slice(1149, 1650)
     const barMean = segC9077.reduce((x, y) => x + y) / segC9077.length
-    ok('#9077 THE BAR CARRIES — the v12 mark window averages real speed: the early escape re-routes the run under the same pads (the #7780 caveat), and the window 1500-2000 averages over 5 m/s (measured 5.24 — the crawl died at 0.5-1.4; the capped re-arm plateau dips to 1.5 inside the window and the line recovers to 6.5+ by the landing, the honest shape of a committed escape)',
-        barMean >= 5, `mean1500-2000=${barMean.toFixed(2)}`)
+    ok('#9077 THE BAR CARRIES — the v12 mark window averages real speed: the #9524 re-cut seats the window on the re-recorded detour (the gate press 1150 through the recovery), and the window 1149-1649 averages over 5 m/s (measured 5.99 — the manual walk-out is the floor at 2.55, no tick under 1.0 inside the window, and the sweep lands the SWITCH at 6.5 by 1299, the honest shape of a committed escape)',
+        barMean >= 5, `mean1149-1649=${barMean.toFixed(2)}`)
     const copC9077 = driveC9077(STREAMS.coping, 420)
     const copPop = Math.max(...copC9077.slice(195, 215))
     ok('#9077 THE COPING IS UNTOUCHED — the committed escape never fires on the #8921 washout: the bail@67 tumble and the resume pop stand (the pop reads over 6.0 in 195-215, measured 6.5 — the lift of the cruise floor itself, byte-identical to the pre-fix stream; the #8921 law above pins the geometry and passed unchanged)',
@@ -30313,6 +30469,202 @@ const WORDS62 = {
         && AMBC9204.PROP_COLLIDERS.some((p) => Math.abs(p.x + 18) < 0.01 && Math.abs(p.z - 8) < 0.01)
         && !AMBC9204.PROP_COLLIDERS.some((p) => Math.abs(p.x + 20.25) < 0.01 && Math.abs(p.z - 7.25) < 0.01),
         `bad=${bad9204.length}${bad9204.length ? ': ' + bad9204.map((c) => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''} dressed=${dressed9204}/${KIT9204.length} kit=${KIT9204.length} open=${open9204} uncovered=${uncovered9204}`)
+}
+
+// ── #9513 — THE CORRIDOR GETS ITS STREET: the surrounds law ──
+// The scout round (222) read the stage-1 run at eye level: the corridor the
+// line ACTUALLY rides — the gap-lane shoulders the drop-in roll crosses, the
+// margins flanking the frozen flat run, the west field the late run faces —
+// wears bare jointed concrete while the dressed bands sit mid-distance. The
+// fix names the law in code (PLAZA_CORRIDOR_ANCHORS + PLAZA_CORRIDOR_KIT in
+// ambience.js) and seats the plaza line's skated features in designed
+// surrounds: curb lines and planted insets the lips sit in, kiosk mass and
+// lamp runs along the ride's edges, planters and benches at the shoulders,
+// and the crowd edges — six new STANDERS anchors where the line passes,
+// standing figures seated on the plaza's flat, never a new density pass. Two
+// NEW kinds join the renderer's own box/cylinder language: the curb (a stone
+// edge course with a planted inset) and the kiosk (a shop box with an awning
+// in the street's AWNING_HUES family; no kiosk on the shelf — docs/MODELS.md
+// enumerated — named here, never silent). Same law as #8948 and #9204,
+// extended not broken: explicit anchors, zero randomness, draw-only (sim.js
+// hears zero bytes), seated through groundHeightAt, clear of every feature
+// band by #8948's margins, of every win-line leg by #9042's predicate, and of
+// the frozen cruise polyline by the same 1.5 m the lens->skater line keeps.
+// The kit joins PROP_COLLIDERS through the same >= 1.5 m filter (#9001's
+// camera keep-off teeths only the occluding columns: the kiosk 2.8 and lamp
+// 3.2 stand above the lens->skater line; the curb's low course and the
+// planters stay off it). Prove-red: MUT=corridoroff empties
+// PLAZA_CORRIDOR_ANCHORS — the distributed dressing count falls to zero and
+// the wire row reddens.
+{
+    const ambRaw9513 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const artRaw9513 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9513 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: empty the corridor kit — the surrounds return to bare concrete
+    const ambMut9513 = MUT === 'corridoroff'
+        ? ambRaw9513.replace(/const PLAZA_CORRIDOR_ANCHORS = \[[\s\S]*?\n\]/, 'const PLAZA_CORRIDOR_ANCHORS = []')
+        : ambRaw9513
+    const n9513 = (s, sub) => s.split(sub).length - 1
+    const slice9513 = (s) => {
+        const i = s.indexOf('const PLAZA_CORRIDOR_ANCHORS = [')
+        const j = s.indexOf('export const PLAZA_CORRIDOR_KIT')
+        return i >= 0 && j > i ? s.slice(i, j) : ''
+    }
+    const slc9513 = slice9513(ambMut9513)
+    const PLAZA_CORRIDOR_KINDS9513 = ['curb', 'kiosk', 'lamp', 'planter', 'bench', 'bollard']
+    const kinds9513 = PLAZA_CORRIDOR_KINDS9513.filter((k) => slc9513.includes(`kind: '${k}'`)).length
+    const anchorCount9513 = (slc9513.match(/kind: '/g) || []).length
+    const spine9513 = ['curb', 'kiosk', 'lamp', 'planter'].every((k) => slc9513.includes(`kind: '${k}'`))
+    ok('#9513 the corridor surrounds law — the line\'s ridden corridor is dressed with the plaza\'s own shipped families plus two new street kinds, designed not scattered: PLAZA_CORRIDOR_KIT seats the skated features in designed surrounds along the gap-lane shoulders the drop-in roll crosses, the cruise\'s east wiggle margin, the west diagonal\'s margins and the west field the late run faces (curb lines and planted insets the lips sit in, kiosk mass and lamp runs at eye level beside the lane, planters and benches at the shoulders), the two new kinds (curb, kiosk) draw in the renderer\'s own box/cylinder language, the kit joins PROP_COLLIDERS through the same >= 1.5 m filter so the camera\'s sight-line walk refuses only its occluding columns, the crowd edges are STANDERS\' own (six standing figures where the line passes, never a new density pass), and the sim hears none of it; prove-red: MUT=corridoroff empties PLAZA_CORRIDOR_ANCHORS and the distributed-dressing count falls to zero',
+        n9513(ambMut9513, 'export const PLAZA_CORRIDOR_KIT = PLAZA_CORRIDOR_ANCHORS.map((a) => ({ ...a }))') === 1
+        && anchorCount9513 >= 26
+        && kinds9513 >= 5
+        && spine9513
+        && n9513(artRaw9513, '...PLAZA_CORRIDOR_KIT') === 1
+        && n9513(artRaw9513, "c.kind === 'curb'") === 1
+        && n9513(artRaw9513, "c.kind === 'kiosk'") === 1
+        && n9513(ambMut9513, '...PLAZA_CORRIDOR_KIT.filter(') === 1
+        && n9513(ambMut9513, 'curb: 0.6, kiosk: 1.2') === 1
+        && n9513(ambMut9513, 'curb: 0.45, kiosk: 2.8') === 1
+        && n9513(ambMut9513, "#9513 — the corridor's crowd edges") === 1
+        && !/PLAZA_CORRIDOR/.test(simRaw9513),
+        `anchors=${anchorCount9513} kinds=${kinds9513}/6 spine=${spine9513} artJoin=${n9513(artRaw9513, '...PLAZA_CORRIDOR_KIT')} curbBranch=${n9513(artRaw9513, "c.kind === 'curb'")} kioskBranch=${n9513(artRaw9513, "c.kind === 'kiosk'")} simClean=${!/PLAZA_CORRIDOR/.test(simRaw9513)}`)
+
+    // the runtime row — the shipped scene wears the law: every corridor anchor
+    // sits on flat plaza concrete, in bounds, off every feature band by #8948's
+    // expanded margins and off every win-line leg by #9042's strict predicate
+    // (block-local copies — its literals are block-scoped), >= 1.5 m from the
+    // frozen cruise polyline (the lens->skater line stays clear), out of the
+    // secret bowl; the six new crowd-edge standers wear the same predicates;
+    // every anchor carries scene geometry at eye level or mid-ground (the kit
+    // renderer covers every kind it names — a dropped kind reddens this row);
+    // the dressing is DISTRIBUTED along the corridor (every named zone wears
+    // its share — no cluster replaces the bare field); and the refusal set
+    // carries the kit's OCCLUDING columns only (the kiosk columns stand in
+    // PROP_COLLIDERS; the curb's low course and the planters stay off it —
+    // #9001's post law)
+    const ctx9513 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc9513 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9513 }) },
+        configurable: true, writable: true,
+    })
+    const THREE9513 = await import('three')
+    const AMBC9513 = await import('../src/games/GrindCity/ambience.js')
+    const AA9513 = await import('../src/games/GrindCity/art.js')
+    // guarded: pre-fix the exports don't exist yet — the reproduce reddens the
+    // rows through the length thresholds, not a crash (a crash without the
+    // verdict tail is a harness fault, #6203)
+    const KIT9513 = AMBC9513.PLAZA_CORRIDOR_KIT || []
+    const STAND9513 = (AMBC9513.STANDERS || []).slice(-6)
+    const scene9513 = new THREE9513.Scene()
+    AA9513.buildPark(scene9513)
+    await AA9513.buildCity(scene9513)
+    scene9513.updateMatrixWorld(true)
+    const meshes9513 = []
+    scene9513.traverse((o) => { if (o.isMesh) meshes9513.push(o.getWorldPosition(new THREE9513.Vector3())) })
+    const PB9513_BANDS = [
+        [-1, 13, -31, -17],      // the drop-in ramp
+        [-12, 30, -48, -31],     // the deck slab and its west fade seat
+        [-45, -25, -22, 10],     // the halfpipe
+        [-3, 13, 4, 10],         // the trench
+        [-1, 11, 1, 4.5],        // kicker K1
+        [-20, -14, -6.5, -3.5],  // kicker K2
+        [15.5, 21, -13.5, 1],    // THE SPOT and its pad
+        [-16, -2, -8, 4],        // the plaza rail's corridor
+        [21.5, 31.5, -6.5, 5],   // the apron
+    ]
+    const PB9513_LEGS = [
+        [2.9, 7.3, -25.5, -3.3],    // leg 0: drop-in bottom → gap-lane head
+        [2.0, 5.9, -6.3, 14.1],     // leg 1: the gap lane south
+        [-1.8, 5.0, 11.1, 17.8],    // leg 2: the south turn
+        [-9.0, 1.2, 4.7, 17.8],     // leg 3: the west climb
+        [-20.1, -6.0, -12.8, 7.7],  // leg 4: the west diagonal
+        [-28.0, -17.1, -30.3, -9.8],// leg 5: the north-west curve
+        [-28.0, -9.2, -36.8, -27.3],// leg 6: the north edge east
+    ]
+    // the frozen cruise polyline — byte-identical to #9204's (the same trace,
+    // ticks 340-700): my margins flank the same ridden path
+    const CRUISE9513 = [
+        [7.13, 12.78], [6.2, 12.17], [5.49, 13.01], [6.29, 13.72], [6.99, 12.95],
+        [6.25, 12.25], [5.56, 12.96], [6.24, 13.66], [6.93, 13], [6.29, 12.31],
+        [5.08, 12.66], [3.74, 12.63], [2.45, 12.27], [1.17, 11.9], [-0.1, 11.54],
+        [-1.38, 11.17], [-2.65, 10.81], [-3.92, 10.45], [-5.18, 10.09], [-6.43, 9.73],
+        [-7.69, 9.37], [-8.94, 9.02], [-10.2, 8.66], [-11.45, 8.3], [-12.71, 7.94],
+        [-13.96, 7.59], [-15.2, 7.23], [-16.45, 6.88], [-17.68, 6.48], [-18.9, 6.08],
+        [-20.12, 5.68], [-21.34, 5.28], [-22.56, 4.92], [-23.8, 4.62], [-25.03, 4.32],
+        [-26.32, 4.01], [-27.69, 3.67],
+    ]
+    const distToPath9513 = (x, z) => {
+        let best = Infinity
+        for (let i = 0; i + 1 < CRUISE9513.length; i++) {
+            const [ax, az] = CRUISE9513[i], [bx, bz] = CRUISE9513[i + 1]
+            const dx = bx - ax, dz = bz - az
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+            best = Math.min(best, Math.hypot(x - (ax + dx * t), z - (az + dz * t)))
+        }
+        return best
+    }
+    const legal9513 = (c) => {
+        if (c.x < -BOUND || c.x > BOUND || c.z < -BOUND || c.z > BOUND) return false
+        if (Math.abs(parkHeight(c.x, c.z)) > 1e-9) return false
+        for (const [x0, x1, z0, z1] of PB9513_BANDS) {
+            if (c.x > x0 - 1.5 && c.x < x1 + 1.5 && c.z > z0 - 1.5 && c.z < z1 + 1.5) return false
+        }
+        for (const [x0, x1, z0, z1] of PB9513_LEGS) {
+            if (c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1) return false
+        }
+        const r2 = ((c.x - SECRET.x) / SECRET.r) ** 2 + ((c.z - SECRET.z) / SECRET.r) ** 2
+        if (r2 < 1.2) return false
+        if (distToPath9513(c.x, c.z) < 1.5) return false
+        return true
+    }
+    const bad9513 = KIT9513.filter((c) => !legal9513(c))
+    const badStand9513 = STAND9513.filter((c) => !legal9513(c))
+    const dressed9513 = KIT9513.filter((c) => meshes9513.some((p) =>
+        Math.abs(p.x - c.x) < 1 && Math.abs(p.z - c.z) < 1 && p.y > 0.2 && p.y < 3.4)).length
+    // the DISTRIBUTED law: every named zone of the corridor wears its share —
+    // the gap-lane shoulders (z <= 2), the cruise's east wiggle margin (z >= 11),
+    // the west diagonal's margins (x <= -18, mid-z) and the west field (z <= -24)
+    const zone9513 = (fn) => KIT9513.filter(fn).length
+    const zShoulder9513 = zone9513((c) => c.z <= 2)
+    const zWiggle9513 = zone9513((c) => c.z >= 11)
+    const zDiagonal9513 = zone9513((c) => c.x <= -18 && c.z > -10 && c.z < 10)
+    const zField9513 = zone9513((c) => c.z <= -24)
+    if (prevDoc9513 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc9513, configurable: true, writable: true })
+    ok('#9513 the corridor surrounds\' runtime row — the shipped scene wears the law: every PLAZA_CORRIDOR_KIT anchor sits on flat plaza concrete, in bounds, off every feature band by #8948\'s expanded margins and off every win-line leg by #9042\'s strict predicate, >= 1.5 m from the frozen cruise polyline and out of the secret bowl; the six new crowd-edge standers wear the same predicates; every anchor carries scene geometry at eye level or mid-ground (the kit renderer covers every kind it names — a dropped kind reddens this row); the dressing is DISTRIBUTED along the corridor (every named zone wears its share — no cluster replaces the bare field); and the refusal set carries the kit\'s OCCLUDING columns only (the kiosk columns stand in PROP_COLLIDERS; the curb\'s low course and the planters stay off it — #9001\'s post law)',
+        bad9513.length === 0 && badStand9513.length === 0 && STAND9513.length === 6
+        && dressed9513 === KIT9513.length
+        && KIT9513.length >= 26
+        && zShoulder9513 >= 8 && zWiggle9513 >= 2 && zDiagonal9513 >= 4 && zField9513 >= 2
+        && AMBC9513.PROP_COLLIDERS.some((p) => Math.abs(p.x - 9) < 0.01 && Math.abs(p.z + 12) < 0.01)
+        && AMBC9513.PROP_COLLIDERS.some((p) => Math.abs(p.x + 22) < 0.01 && Math.abs(p.z + 9.5) < 0.01)
+        && !AMBC9513.PROP_COLLIDERS.some((p) => Math.abs(p.x - 9.5) < 0.01 && Math.abs(p.z + 6) < 0.01)
+        && !AMBC9513.PROP_COLLIDERS.some((p) => Math.abs(p.x - 13.5) < 0.01 && Math.abs(p.z + 8) < 0.01),
+        `bad=${bad9513.length}${bad9513.length ? ': ' + bad9513.map((c) => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''} standBad=${badStand9513.length} dressed=${dressed9513}/${KIT9513.length} kit=${KIT9513.length} zones=${zShoulder9513}/${zWiggle9513}/${zDiagonal9513}/${zField9513}`)
+}
+
+// #9354 — THE BAND'S SIGNS JOIN THE REFUSAL SET: the plaza band kit (#9042's
+// draw-only mid-ground, seated AHEAD and BESIDE the flat line's legs) put two
+// sign posts and a lamp in NO camera refusal set, so the recorded flat line's
+// frame-03 (2747d4e, run-flat-game) put the chase lens behind a sign post and
+// the skater out of frame for ~0.5 s — the slab ate two-thirds of the frame.
+// The occluding kinds join PROP_COLLIDERS through the #9204 >= 1.5 m filter;
+// the benches, planters and bollards stand below the lens->skater line and
+// stay off it (#9001's post law). Draw-only: sim.js hears zero bytes.
+// Prove-red: drop the #9354 filter line from PROP_COLLIDERS and the sign
+// columns fall out of the set — this row reddens.
+{
+    const AMBC9354 = await import('../src/games/GrindCity/ambience.js')
+    const has = (x, z) => AMBC9354.PROP_COLLIDERS.some((p) => Math.abs(p.x - x) < 0.01 && Math.abs(p.z - z) < 0.01)
+    ok('#9354 the band kit\'s occluding columns stand in the refusal set: the sign post at -4.2,-17.6, the sign at 0.8,-14.8 and the lamp at -2.6,-19.9 are in PROP_COLLIDERS (the sight-line walk stops before the post like any L7 column), and the low kinds stay off it — the bench at -13,-24.2 and the planter at -16,-25 stand below the lens->skater line (#9204\'s own filter)',
+        has(-4.2, -17.6) && has(0.8, -14.8) && has(-2.6, -19.9)
+        && !has(-13, -24.2) && !has(-16, -25),
+        `signA=${has(-4.2, -17.6)} signB=${has(0.8, -14.8)} lamp=${has(-2.6, -19.9)} benchOff=${!has(-13, -24.2)} planterOff=${!has(-16, -25)}`)
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the

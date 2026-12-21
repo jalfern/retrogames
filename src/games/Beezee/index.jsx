@@ -229,15 +229,44 @@ const BeeGame = () => {
         // #8499 fix #1: macro mottle. The tile grain survives minification but
         // the plane it tiles still reads as one flat green at flight height, so
         // the field gets low-frequency lush/dry patches in VERTEX colour —
-        // geometry-scale variation, which no mip chain can smear. One seeded
-        // fbm, shared with the tuft tints below, so a dry patch of ground grows
-        // dry tufts. Square plane: fog ends at 86 m = the old circle's rim, so
-        // the corners are 100 % fog and the silhouette never shows.
+        // geometry-scale variation, which no mip chain can smear. Shared with
+        // the tuft tints below, so a dry patch of ground grows dry tufts.
+        // Square plane: fog ends at 86 m = the old circle's rim, so the corners
+        // are 100 % fog and the silhouette never shows.
+        // #9458: the old product-of-sines lattice had structural zero lines
+        // (entire 86 m directions with no gold at all) and a mean-0.5 mix that
+        // lerped to one olive mid-tone at flight height. Seeded value-noise
+        // fbm gives isotropic 10–40 m patches; the phase offset puts the spawn
+        // at a green/mid edge with the first gold blob metres away and ~20 %
+        // of the field gold — "meadow green WITH dry-gold patches" reads on
+        // the plane itself, not only on the tufts.
+        const hash2 = (ix, iz) => {
+            let h = Math.imul(ix, 374761393) + Math.imul(iz, 668265263)
+            h = Math.imul(h ^ (h >>> 13), 1274126177)
+            return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+        }
+        const vnoise = (x, z) => {
+            const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz
+            const sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz)
+            const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1)
+            return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz
+        }
         const mottle = (x, z) => {
-            const n = Math.sin(x * 0.12 + 1.7) * Math.sin(z * 0.1 - 0.6)
-                + 0.5 * Math.sin(x * 0.3 - 3.1) * Math.sin(z * 0.26 + 2.2)
-                + Math.sin(x * 0.055 + 0.4) * Math.cos(z * 0.06 + 2.8)
-            return Math.max(0, Math.min(1, 0.5 + n * 0.26))
+            // #9458: phase/frequency/gain tuned offline against the REAL spawn
+            // view (chase cam (2.1, 1.4, 5.5) looking −z, 96° h-fov): the old
+            // phase parked every gold blob behind the spawn, and gain 2.0 let
+            // the green→gold transition smear into an olive wash over the whole
+            // band. 32.5 m x-shift + 1.4× frequency + gain 3.5 measure (on the
+            // actual 65×65 vertex grid) ~77 % lush green + ~17 % crisp gold in
+            // the visible band, first blob metres ahead of the hive.
+            x += 32.5
+            const n = vnoise(x * 0.049 + 0.4375, z * 0.049 + 0.6125)
+                + 0.5 * vnoise(x * 0.126 + 32.825, z * 0.126 - 10.725)
+                + 0.25 * vnoise(x * 0.308 - 4.35, z * 0.308 + 22.75)
+            // bias green + smoothstep: patches get crisp cores instead of a
+            // uniform mid-tone wash (mean-0.5 mixes read flat from the air)
+            const t = Math.max(0, Math.min(1, (n - 0.875) * 3.5 + 0.15))
+            return t * t * (3 - 2 * t)
         }
         const gTex = keep(grassTex())
         gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping
@@ -250,7 +279,11 @@ const BeeGame = () => {
         {
             const p = gGeo.attributes.position
             const cols = new Float32Array(p.count * 3)
-            const lush = new THREE.Color(0.8, 1.05, 0.9), dry = new THREE.Color(1.32, 1.2, 0.52), c = new THREE.Color()
+            // #9458: real hue poles, not near-white tints. The tile's own g/r
+            // is ~3, so "dry gold" needs vColor.r/vColor.g > 3 or the patch can
+            // never out-yellow the green; old poles (0.8,1.05,0.9)/(1.32,1.2,0.52)
+            // both landed as pale washed green = flat at flight height.
+            const lush = new THREE.Color(0.62, 1.06, 0.92), dry = new THREE.Color(3.1, 1.6, 0.45), c = new THREE.Color()
             for (let i = 0; i < p.count; i++) {
                 c.lerpColors(lush, dry, mottle(p.getX(i), p.getZ(i)))
                 cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b

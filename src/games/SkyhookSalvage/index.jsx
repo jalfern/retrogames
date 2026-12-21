@@ -57,6 +57,10 @@ const SIM_MS = 1000 / 60
 const ATTRACT_SEED = 0x5EA7E1
 
 // slice 4: three ways to die — the over-card names the killer
+// The cabinet's memory (scout #9454): the best run ever flown, kept the way
+// Joust keeps `arcade.joust.top` — private mode just forgets, never throws.
+const TOP_KEY = 'arcade.skyhooksalvage.top'
+const loadTop = () => { try { return Number(localStorage.getItem(TOP_KEY) || 0) || 0 } catch { return 0 } }
 const OVER_TITLE = { crash: 'SPLASHDOWN', struck: 'STRUCK', ground: 'GROUNDED' }
 const OVER_COLOR = { crash: '#ff8d80', struck: '#d8ecff', ground: '#ffd9a0' }
 const OVER_LINE = {
@@ -117,6 +121,8 @@ export default function SkyhookSalvageGame() {
     const [screen, setScreen] = useState('attract')   // attract | play | over
     const [paused, setPaused] = useState(false)
     const [result, setResult] = useState(null)
+    const [top, setTop] = useState(loadTop)   // the record, for the cards
+    const topRef = useRef(top)                // the loop writes this, not state
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const [narrowUI, setNarrowUI] = useState(false)
@@ -507,6 +513,12 @@ export default function SkyhookSalvageGame() {
         // the spray and the bolt juice: the sim never sees these.
         const flareRng = mulberry32(0x51E7) // juice rng — presentation only
         const flareGeo = new THREE.SphereGeometry(0.5, 8, 8)
+        // #9491: the payoff wears weight — every flare carries the halo shell
+        // the wreck strobes and the rig beacons wear (art.js's answer): a
+        // FILLED contract reads as a burning signal across the area, not a
+        // dot on the water. Same additive language, a sibling mesh so the
+        // core's climb-stretch never squashes the glow.
+        const flareHaloGeo = new THREE.SphereGeometry(1, 10, 10)
         const flarePool = []
         for (let i = 0; i < 12; i++) {
             const m = new THREE.Mesh(flareGeo, new THREE.MeshBasicMaterial({
@@ -516,7 +528,14 @@ export default function SkyhookSalvageGame() {
             m.visible = false
             m.frustumCulled = false
             scene.add(m)
-            flarePool.push({ mesh: m, life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })
+            const halo = new THREE.Mesh(flareHaloGeo, new THREE.MeshBasicMaterial({
+                color: 0xaef4c4, transparent: true, opacity: 0,
+                blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+            }))
+            halo.visible = false
+            halo.frustumCulled = false
+            scene.add(halo)
+            flarePool.push({ mesh: m, halo, life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })
         }
         const throwFlare = (x, y, z) => {
             for (let i = 0; i < 3; i++) {
@@ -537,6 +556,14 @@ export default function SkyhookSalvageGame() {
         // — presentation state —
         let flash = 0
         let shake = 0
+        // #9491: the crew answers — 0.9 s after the stack's volley the far
+        // side of the deck fires back and the filled rig's crown blinks its
+        // reply; the payout is a conversation, not a light
+        let answerIn = 0
+        let blinkIn = 0
+        let answerRig = null
+        let answerX = 0
+        let answerZ = 0
         let urgentPrev = false // the crawl's rising edge — the voice fires once per entry
         let camInit = false
         let msgs = []           // { text, ttl } — one shown at a time, top-centre
@@ -589,7 +616,8 @@ export default function SkyhookSalvageGame() {
             flash = 0; shake = 0; urgentPrev = false; camInit = false; msgs = []
             vantageBlend = 0; vantageAimed = false
             boltLife = 0; bolt.visible = false
-            for (const f of flarePool) { f.life = 0; f.mesh.visible = false; f.mesh.material.opacity = 0 }
+            for (const f of flarePool) { f.life = 0; f.mesh.visible = false; f.mesh.material.opacity = 0; f.halo.visible = false; f.halo.material.opacity = 0 }
+            answerIn = 0; blinkIn = 0; answerRig = null
             cellFlick = 0; flickCell = -1
             for (let i = 0; i < VAPOR_MAX; i++) { vaporLife[i] = 0; vaporPos[i * 3 + 1] = -9999 }
             vaporAcc = 0; windEase.x = 0; windEase.z = 0; moonEase.v = 0
@@ -621,6 +649,18 @@ export default function SkyhookSalvageGame() {
             audioController.playSweep(660, 1320, 0.4, 'triangle', 0.13)   // the flare's whistle up
             audioController.playTone(988, 0.25, 'sine', 0.1, 0.18)        // the pay chime, higher
             audioController.playNoise(0.5, 0.06)                          // burning hiss
+            // #9491: the burn crackles — staggered filtered ticks under the
+            // hiss, the signal's weight in the ear to match the eye
+            audioController.playFilteredNoise(0.05, 0.09, 2200, 0.10)
+            audioController.playFilteredNoise(0.06, 0.08, 1600, 0.24)
+            audioController.playFilteredNoise(0.05, 0.07, 2600, 0.38)
+            audioController.playFilteredNoise(0.08, 0.06, 1300, 0.55)
+            // and the answer: the far side of the deck fires back, the crown
+            // of the filled rig blinks its reply (the loop counts it down)
+            answerIn = 0.9
+            answerX = ev.x - 6.5
+            answerZ = ev.z - 6.5
+            answerRig = rigVis.find((v) => Math.abs(v.r.x - ev.x) < 1 && Math.abs(v.r.z - ev.z) < 1) || null
         }
         const drainEvents = () => {
             for (const ev of gs.events) {
@@ -724,7 +764,7 @@ export default function SkyhookSalvageGame() {
                 } else if (ev.type === 'crash') {
                     screenRef.current = 'over'
                     setScreen('over')
-                    setResult({ score: gs.score, area: gs.area, seed: gs.seed, over: gs.over })
+                    setResult({ score: gs.score, area: gs.area, seed: gs.seed, over: gs.over, top: topRef.current })
                     audioController.stopLoopEngine()
                     audioController.stopLoopNoise()
                     audioController.stopLoopWind()
@@ -988,8 +1028,31 @@ export default function SkyhookSalvageGame() {
                     1.3 + Math.max(0, f.vy) * 0.05,
                     0.8 + (1 - k) * 0.5,
                 )
-                if (f.life <= 0) { f.mesh.visible = false; f.mesh.material.opacity = 0 }
+                // the halo rides the core: wider, softer, breathing with the
+                // burn — the glow that makes the core read as a signal (#9491)
+                f.halo.position.set(f.x, f.y, f.z)
+                f.halo.visible = true
+                f.halo.material.opacity = f.mesh.material.opacity * 0.38
+                f.halo.scale.setScalar(3.4 + (1 - k) * 2.4 + flareRng() * 0.5)
+                if (f.life <= 0) {
+                    f.mesh.visible = false; f.mesh.material.opacity = 0
+                    f.halo.visible = false; f.halo.material.opacity = 0
+                }
             }
+
+            // #9491: the crew's answer — the far stack fires back and the
+            // crown of the filled rig blinks its reply for a beat
+            if (answerIn > 0) {
+                answerIn -= dt
+                if (answerIn <= 0) {
+                    const ay = seaHeight(gs.sea, answerX, answerZ, gs.t, gs.storm)
+                    throwFlare(answerX, ay + RIG_DECK + 12.5, answerZ)
+                    audioController.playTone(1318, 0.12, 'sine', 0.12)
+                    audioController.playTone(988, 0.16, 'sine', 0.1, 0.1)
+                    blinkIn = 1.4
+                }
+            }
+            if (blinkIn > 0) blinkIn -= dt
 
             rainCells = gs.cells // the rain shears inside the sim's systems
             // #6424: the approach's weather tease rides the same refresh — the
@@ -1079,14 +1142,18 @@ export default function SkyhookSalvageGame() {
                 // reads as rhythm at distance even when the hue cannot; T1
                 // keeps the shipped 2.0 s / 0.14 s beat, law.
                 const fl = tierFlare(v.r.tier)
-                v.beacon.visible = ((t + v.r.x * 0.07) % fl.period) < fl.on
+                // #9491: the crew's reply — during the answer beat the filled
+                // rig's crown HOLDS lit against the cadence blink: the payout
+                // is answered, not just fired
+                const answering = blinkIn > 0 && v === answerRig
+                v.beacon.visible = ((t + v.r.x * 0.07) % fl.period) < fl.on || answering
                 // night legibility (#6432): the halos keep the rig reading at
                 // range — the beacon's tier-coloured halo waits faint between
                 // blinks and swells when the core fires; the flame's glow
                 // flickers with the flame. Same additive language as the wreck
                 // strobes, so both hearths read as one family.
-                v.beaconHalo.material.opacity = v.beacon.visible ? 0.5 : 0.16
-                v.beaconHalo.scale.setScalar(v.beacon.visible ? 3.4 : 2.8)
+                v.beaconHalo.material.opacity = answering ? 0.85 : (v.beacon.visible ? 0.5 : 0.16)
+                v.beaconHalo.scale.setScalar(answering ? 4.4 : (v.beacon.visible ? 3.4 : 2.8))
                 // and the deck spill (#6424): the flash lands on the deck
                 // around the derrick foot — a tier-coloured pool that swells
                 // with the blink, the upgrade's colour read at range.
@@ -1252,6 +1319,13 @@ export default function SkyhookSalvageGame() {
             }
             if (hud.storm) hud.storm.style.width = `${Math.min(100, gs.storm * 100)}%`
             if (hud.score) hud.score.textContent = `SCORE ${gs.score}`
+            // the record lives the moment it is passed (Joust's law): a tab
+            // closed mid-run still keeps the best run flown
+            if (gs.score > topRef.current) {
+                topRef.current = gs.score
+                setTop(gs.score)
+                try { localStorage.setItem(TOP_KEY, String(gs.score)) } catch { /* private mode */ }
+            }
             if (hud.alt) hud.alt.textContent = `ALT ${Math.max(0, Math.round(s.y - seaHeight(gs.sea, s.x, s.z, t, gs.storm)))}m`
             if (hud.hdg) {
                 const deg = ((s.heading * 180 / Math.PI) % 360 + 360) % 360
@@ -1477,7 +1551,7 @@ export default function SkyhookSalvageGame() {
             draw: () => draw(SIM_MS / 1000),
         })
         exposeFeedbackState(() => ({
-            seed: gs.seed, tick: gs.tick, score: gs.score, done: gs.done, area: gs.area,
+            seed: gs.seed, tick: gs.tick, score: gs.score, done: gs.done, area: gs.area, top: topRef.current,
         }))
 
         if (import.meta.env.DEV) {
@@ -1980,6 +2054,11 @@ export default function SkyhookSalvageGame() {
                         CLEAR THE AREA — BUT THE WEATHER TURNS.<br />
                         <span style={{ color: '#ffc857' }}>AN AMBER RING IS WHERE THE BOLT FALLS — CLIMB ABOVE IT.</span>
                     </div>
+                    {top > 0 && (
+                        <div style={{ color: '#9fb4c2', fontSize: 13, letterSpacing: 2 }}>
+                            TOP {top}
+                        </div>
+                    )}
                     <div style={{ color: '#ffd9a0', fontSize: 13, letterSpacing: 2, marginTop: 8 }}>
                         TAP OR PRESS ANY KEY TO TAKE THE STICK
                     </div>
@@ -1997,7 +2076,8 @@ export default function SkyhookSalvageGame() {
                     </div>
                     <div style={{ color: '#9fb4c2', fontSize: 13, letterSpacing: 1.5, lineHeight: 1.9 }}>
                         {OVER_LINE[result.over] || OVER_LINE.crash}<br />
-                        SCORE {result.score} · AREA {result.area} · SEED {result.seed}
+                        SCORE {result.score} · AREA {result.area} · SEED {result.seed}<br />
+                        TOP {result.top}{result.score >= result.top && result.score > 0 ? ' — NEW HIGH SCORE' : ''}
                     </div>
                     <div style={{ color: '#ffd9a0', fontSize: 13, letterSpacing: 2, marginTop: 8 }}>
                         TAP OR PRESS ANY KEY TO FLY AGAIN

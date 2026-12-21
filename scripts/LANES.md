@@ -83,6 +83,17 @@ MAY TAKE, never what it is.
   keep the newest 20 plus anything <3 days, older only with a confirmed verdict in the
   squad store; symlinks are refused, never followed out of `/tmp/forge`; anything
   uncertain is kept and logged. `npm run scratchprunecheck` proves the whole rule.
+- **Never bare `git stash pop`/`push` in a lane** (#9525). All worktrees share
+  one `refs/stash`: a top-of-stack operation in any worktree can eat another
+  lane's uncommitted work — two losses on 2026-12-20. The checkpoint
+  commit+push per increment is already the sanctioned way to carry dirt; a
+  stash is a last resort. If you must stash: `git stash push -m "<lane>:
+  <issue> wip"`, and bring it back only by an explicit ref whose message names
+  your lane (`git stash list | grep <lane>` → `git stash apply stash@{n}`) —
+  never pop the top, and never drop an entry you did not make. The stack is
+  listed, read-only, with ages and owner notes by `npm run stashsweep`; stale
+  entries (≥7 days) are handed back to their owners, not swept away.
+  `npm run stashsweepcheck` proves the sweeper's read-only shape.
 
 ## The one ladder (every lane draws from it — a lane takes the top item nobody else holds)
 

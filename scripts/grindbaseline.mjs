@@ -78,19 +78,19 @@ const RUNS = [
     // ?rider=pivot seats the stance on the harness reset (index.jsx's boot).
     { id: 'ladder', feature: 'THE PIVOT\'s manual ladder — the climb to Manual1080', seed: 7, stream: 'man', ticks: 575, markFrom: 226, rider: 'pivot' },
     // #8096 — the bar detour: the dare brain's own steel ride.
-    // v12 is makeBot(12) at seed 7, frozen (re-recorded #8694): the pop-sweep
-    // lands the latch at 1531 (Boardslide, vt 4.21 — the bar's EXTRA deposit
-    // 100, steel:coping), the chosen hop leaves the steel at 1535 (x ≥ 16.65,
+    // v12 is makeBot(12) at seed 7, frozen (#9524 re-record against the merged
+    // sim): the pop-sweep lands the latch at 1179 (Tailslide:110 + Spin:40,
+    // steel:rail, vt 2.70), the chosen hop leaves the steel at 1180 (x ≥ 16.65,
     // east of tryLatch's tip guard — the hop can never re-bite), the hop
-    // flight 1535-1580 lands at 1581 and walks out MANUAL_GRACE on neutral
-    // pads 1582-1594, and the sweep press at 1595 (a + right ONE tick — the
-    // 180 rotation pays Spin 40 + the switch multiplier, never a
-    // short-rotation bail) lands 1642 at (19.71, 6.85) heading west 4.19 —
-    // the south floor, 6 m east of the trench, 1.5 m west of the bowl. The
-    // mark window seats the frames ON the detour: 1531 rides the steel (the
-    // latch tick), 1561 the hop's flight, 1591 the grace walk-out, 1621 the
+    // flight 1180-1225 lands at 1226 and the manual arms ONE tick inside the
+    // grace at 1227, riding 1227-1246 (Manual:52 pays on the release at 1247),
+    // and the sweep press at 1248 (a + right ONE tick — the 180 rotation pays
+    // Spin 40 + the switch multiplier, never a short-rotation bail) lands 1299
+    // at (19.03, 7.84) heading west at 6.5 — the SWITCH! TRICKS +25%. The
+    // mark window seats the frames ON the detour: 1179 rides the steel (the
+    // latch tick), 1209 the hop's flight, 1239 the grace walk-out, 1269 the
     // sweep's flight.
-    { id: 'bar', feature: 'the bar detour — ride, chosen hop, grace walk-out, ollie sweep', seed: 7, stream: 'v12', ticks: 2200, markFrom: 1501 },
+    { id: 'bar', feature: 'the bar detour — ride, chosen hop, grace walk-out, ollie sweep', seed: 7, stream: 'v12', ticks: 2200, markFrom: 1149 },
     // #8220 — the roster's sixth ride, re-cut by Jon's #8248-C answer: THE
     // LINKER's verb is the CARRY — the manual refuses its own losses (the
     // entry toll and the hold's carve/roll drag, one factor). The pads are
@@ -155,6 +155,37 @@ const RUNS = [
     // re-records (the east legs' law); ?stage=10 seats the rung on the harness
     // reset (index.jsx).
     { id: 'commons', feature: 'THE COMMONS — the ladder\'s fourth park, the city\'s green edge', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 10 },
+    // #9543 — THE QUARRY: the descent's third park's own run (the breadth law —
+    // one run in every level; the recorder carried no QUARRY entry until this
+    // slice, one of the ladder's last two cards never ridden in front of the
+    // critic). The pads are open-loop v5's flat cruise on the pit's ground (the
+    // terrain east of the district across the tram corridor — the capstone's
+    // flow line rides west to the plaza's steel); what the run shows is the
+    // card itself — the STAGE chip and the card's own tour ride the HUD. The
+    // mark window seats on the measured span (the #9233 idiom): the plunge
+    // 640-760 at 12.1 → 14.03 → 11.3 m/s — the capstone's own flow line —
+    // then the west exit flow 790-1000 at 9.3 → 8.9 (the window's minimum
+    // speed 8.93: no stall and no bail inside it); the stall-and-crawl at
+    // 520-610 (speed 1.0-3.2, the chase lens clipping the pit wall) is
+    // measured and left outside. ?stage=9 seats the rung on the harness reset
+    // (index.jsx); the run's own counters: stage 9, dist 118.1, slope 67.
+    { id: 'quarry', feature: 'THE QUARRY — the descent\'s third park, the pit east of the district', seed: 7, stream: 'v5', ticks: 1000, markFrom: 640, stage: 9 },
+    // #9543 — THE YARDS: the descent's seventh park's own run and the ladder's
+    // LAST card (the breadth law — one run in every level; the recorder carried
+    // no YARDS entry until this slice — the other of the two cards never ridden
+    // in front of the critic, and the run #9266's yards crowd was judged
+    // without: its verdict barNote named run "yards" and the recording did not
+    // carry it — this entry is the remedy the barNote asked for). The pads are
+    // open-loop v5's flat cruise on the freight side of the transit hall — the
+    // park's own climb (the crossbeam ride) closes the tour above the yard;
+    // what the run shows is the card itself — the STAGE chip and the card's own
+    // tour ride the HUD. The mark window seats on the measured span (the #9233
+    // idiom): the apron cruise 340-670 at 6.5-7.0 m/s with the freight band —
+    // #9266's own crowd — inside frames 4-8; the early stop-and-go at 130-170
+    // (0.7 m/s at 150, the air ticks' home) is measured and left outside.
+    // ?stage=13 seats the rung on the harness reset (index.jsx); the run's own
+    // counters: stage 13, dist 83.0, max speed 8.62.
+    { id: 'yards', feature: 'THE YARDS — the descent\'s seventh park, the freight side of the transit hall', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 13 },
     // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
     // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
     // the DARE hunt's own approach and deck-gate press (@11, a + right one
@@ -369,7 +400,7 @@ try {
                 try {
                     browser = await launch()
                     const url = `${base}/retrogames/grind-city?seed=${run.seed}${cam === 'judge' ? '&judgecam=1' : ''}${run.stage != null ? `&stage=${run.stage}` : ''}${run.rider != null ? `&rider=${run.rider}` : ''}`
-                    const page = await openGame(browser, { url, viewport: { width: 900, height: 620 }, hook: '__game' })
+                    const page = await openGame(browser, { url, viewport: { width: 900, height: 620 }, hook: '__game', hookWait: 60000 })
                     await page.waitForFunction(() => !!window.__game, { timeout: 45000 })
                     const out = await page.evaluate(DRIVE, { seed: run.seed, ticks: run.ticks, marks: runMarks(run), pat: patStr(run), chars: CHARS })
                     if (!out.metaId || out.metaId !== 'grind-city') throw new Error(`page did not mount grind-city (got ${out.metaId})`)

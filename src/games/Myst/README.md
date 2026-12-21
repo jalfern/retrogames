@@ -340,6 +340,30 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #12, #9361, slot c, 2026-12-20): the island
+was played as a player would — attract, a desktop tour of all 28 settled
+arrival frames at 1280×720 (the goto pose is the canonical arrival pose, #9028),
+and a phone leg at 390×844; zero pageerrors across every run. Bullet 1 is the
+top gap: built + shipped in this PR. The written list below stays closed.
+
+1. ~~**The Selenitic terraces arrive as a flat green sheet — half the arrival
+   frame is one smooth color, and the caption's switchback steps never read.**
+   `selGate`'s caption promises "terraces cut into the mountain flank —
+   switchback steps climb toward the summit", but the floor the player stands on
+   was a thin `moss` slab of TX.selen — the SKY's own hue — tiled flat at eye
+   level: the bottom ~45% of the arrival frame was one untextured green gradient
+   (#7885's law: the ground leaves its sky's hue family), and the switchback
+   steps the caption hangs on read as two anonymous grey boxes against it.
+   #9016 gave the summit ledge (selTop) the plateau treatment; the terrace below
+   it never got it.~~
+   **CLOSED by this PR (slot c)** — the terrace now wears the #9016 treatment:
+   a selenG gravel bed (the Selenitic ground, tiled at gravel scale) with a
+   dressed-stone curb at the lip, flagstones and grit boulders set into it, the
+   bed top held at 4.44 so the tufts and boulders keep their seats. The ground
+   leaves its sky's hue family and the arrival frame reads as cut stone terraces
+   with the steps dressed against them. Proven by the before/after arrival pair
+   (desktop + phone) and mystviewcheck 104/104 + mystcheck 1207/0 holding.
+
 Scout notes (SCOUT MYST rotation #11, #9314, slot a, 2026-12-20): the island
 was played as a player would — a 156-action desktop organic run on real keys,
 settled arrival frames for all 28 nodes at 1280×720, and the phone legs at

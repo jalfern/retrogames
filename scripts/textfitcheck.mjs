@@ -263,9 +263,13 @@ const FIT_AUDIT = () => {
     if (root && vis(root)) {
         const body = root.querySelector('[data-help-body]')
         const br = R(body)
+        // #9529: scrollHeight > clientHeight alone is no longer a clip — an
+        // oversized page MARKS itself scrollable (overflow-y auto/scroll) and
+        // every pixel stays reachable. Unreachable text is the #1099 law.
+        const scrollable = /auto|scroll/.test(getComputedStyle(body).overflowY)
         help = {
             fit: root.getAttribute('data-help-fit'),
-            clipped: body.scrollHeight > body.clientHeight + 2 ||
+            clipped: (body.scrollHeight > body.clientHeight + 2 && !scrollable) ||
                 br.top < -2 || br.bottom > vh + 2 || br.left < -2 || br.right > vw + 2,
             pages: root.querySelectorAll('[data-help-pager]').length ? root.querySelector('[data-help-page]').getAttribute('data-help-page') : null,
             resume: (() => {
@@ -298,6 +302,30 @@ const HELP_CTL_AUDIT = () => {
         totalRows: kids.filter((el) => el.getAttribute('data-ctl') === 'row').length,
         fits: h <= body.clientHeight - 12,
         rows: rowsShown,
+    }
+}
+
+// #9529 — per-page reachability of the CURRENT help page. The #1099 law is
+// "no text unreachable": a page taller than the body must mark itself
+// scrollable AND the scroll must actually move (probe it), or its bottom
+// pixels are clipped. Pages that fit are never clipped.
+const HELP_PAGE_AUDIT = () => {
+    const root = document.querySelector('[data-help-fit]')
+    const body = root && root.querySelector('[data-help-body]')
+    if (!body) return null
+    const scrollable = /auto|scroll/.test(getComputedStyle(body).overflowY)
+    const overflows = body.scrollHeight > body.clientHeight + 2
+    let unreachable = false
+    if (scrollable && overflows) {
+        const before = body.scrollTop
+        body.scrollTop = body.scrollHeight
+        unreachable = !(body.scrollTop > before)
+        body.scrollTop = before
+    }
+    const pageEl = root.querySelector('[data-help-page]')
+    return {
+        page: pageEl ? pageEl.getAttribute('data-help-page') : null,
+        clipped: (overflows && !scrollable) || unreachable,
     }
 }
 
@@ -418,13 +446,26 @@ async function auditView(pages) {
                         // stay whole on one page whenever it fits the body.
                         const firstCtl = await page.evaluate(HELP_CTL_AUDIT)
                         const perPage = [firstCtl.rows]
+                        // #9529: walk EVERY page auditing reachability — page 1
+                        // alone was the old coverage, and an oversized page
+                        // (TIDAL RUSH's 1233px description) slipped through.
+                        const pageAudits = []
+                        const aud1 = await page.evaluate(HELP_PAGE_AUDIT)
+                        if (aud1) pageAudits.push(aud1)
                         const total = parseInt((b.help.pages || '1/1').split('/')[1], 10)
                         for (let i = 1; i < total; i++) {
                             await page.click('[data-help-next]').catch(() => {})
                             await page.waitForTimeout(120)
                             perPage.push((await page.evaluate(HELP_CTL_AUDIT)).rows)
+                            const aud = await page.evaluate(HELP_PAGE_AUDIT)
+                            if (aud) pageAudits.push(aud)
                         }
                         ctlAudits.push({ label, ...firstCtl, perPage })
+                        const badPages = pageAudits.filter((p) => p.clipped)
+                        ok(`${label}: help pages all reachable (#9529)`,
+                            badPages.length === 0,
+                            badPages.map((p) => `page ${p.page} clipped`).join(', ') ||
+                            `${pageAudits.length} walked`)
                         if (b.help.fit === 'paged') {
                             paged.push({ label })
                             await page.click('[data-help-prev]').catch(() => {})

@@ -19,6 +19,13 @@ const PAL = {
     kin: { h: '#4a3324', s: '#e8b98a', k: '#f5d76e' }, // shirt comes from the roster
 }
 
+// The contour ink: a value below the darkest floor board. The GLOOM is dark on
+// dark — without a 1px ring the horde reads as floating eyes, not as shapes
+// moving through the room (#9481). The eyes stay the brightest cold point.
+const OUTLINE = '#120c1c'
+const OUTLINE_INK = { b: OUTLINE, B: OUTLINE, e: OUTLINE, E: OUTLINE, f: OUTLINE }
+const OUTLINE_OFFSETS = [[-1, 0], [1, 0], [0, -1], [0, 1]]
+
 const HERO_MAP = [
     '.hhhh.',
     'hhhhhh',
@@ -340,7 +347,12 @@ export function paint(ctx, gs, fx, tick, attract = false) {
         ctx.scale(1 + bob * 0.08, 1 - bob * 0.08)
         const telFlash = e.kind === 'teleporter' && e.tg > 0
             && ((tick >> Math.max(0, Math.round((e.tg / CFG.telegraphTicks) * 3))) & 1) === 0
-        drawMap(ctx, frame ? GLOOM_MAP2 : GLOOM_MAP, PAL.gloom, -4, -4,
+        // the contour first: the same map stamped at the four neighbours in
+        // near-black, then the body on top — a crisp 1px silhouette ring on
+        // rug and planks alike, every caste riding it (#9481).
+        const gmap = frame ? GLOOM_MAP2 : GLOOM_MAP
+        for (const [ox, oy] of OUTLINE_OFFSETS) drawMap(ctx, gmap, PAL.gloom, -4 + ox, -4 + oy, OUTLINE_INK)
+        drawMap(ctx, gmap, PAL.gloom, -4, -4,
             e.kind === 'blocker' ? { b: '#5d5673', B: '#403a55' }
                 : e.kind === 'carapace' ? { b: '#cfc3a5', B: '#9a8c6c' }
                     : e.kind === 'teleporter' ? (telFlash ? { b: '#efe6ff', B: '#b79aff' } : { b: '#7a5aa8', B: '#463268' })

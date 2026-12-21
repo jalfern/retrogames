@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { press, release, currentPad } from '../../utils/onePad'
-import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep } from './move'
+import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, makeSiren, stepSiren, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep } from './move'
 import { attractFrame, DIM, DOCK } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -53,6 +53,7 @@ const PacmanGame = () => {
         const fruitTr = makeFruitTracker() // bonus fruit (#1517)
         // #3677 item 1: tunnel-crawl rumble tracker (pure law in ./move)
         const rumbleTr = makeTunnelRumble()
+        const sirenTr = makeSiren() // #9377: the background warble's pulse state
         // #5087: escalating ghost-chain tracker (pure arithmetic in ./move) —
         // 200/400/800/1600 across one energizer, reset by a new pellet (the
         // power branch below) and by death/restart (resetPositions).
@@ -331,6 +332,29 @@ const PacmanGame = () => {
             if (stepTunnelRumble(rumbleTr, ghosts)) {
                 audioController.playFilteredNoise(0.5, 0.07, 320)
                 audioController.playFilteredNoise(0.34, 0.045, 220, 0.18)
+            }
+
+            // #9377: THE SIREN — the arcade's background warble. The law is
+            // pure in ./move (pitch + tempo climb with the eaten fraction, the
+            // fright band while the energizer burns, silence once every ghost
+            // is eyes); the component only answers each fire with one short
+            // sweep of the warble's two tones — sim, dice and the round-1
+            // identity floor never see it. Silent through the capture
+            // collapse, the READY! flash and the round-lift machine, like the
+            // cabinet.
+            if (phase === '' && !deathTr && !gameOver) {
+                const fire = stepSiren(sirenTr, {
+                    dotsLeft: TOTAL_PELLETS - fruitTr.pellets,
+                    dotsTotal: TOTAL_PELLETS,
+                    power: pacman.poweredUp ? pacman.powerTimer : 0,
+                    hunting: ghosts.some(g => g.state !== 'dead'),
+                    round,
+                })
+                if (fire) {
+                    const f = fire.up ? fire.freq : Math.round(fire.freq * 0.78)
+                    audioController.playSweep(f, fire.up ? Math.round(f * 1.16) : Math.round(f * 0.9),
+                        0.09, 'triangle', 0.05)
+                }
             }
 
             // #3667 item 3: stage-lift tell — when the score ladder climbs,
@@ -1107,6 +1131,7 @@ const PacmanGame = () => {
                     power: pacman.poweredUp ? pacman.powerTimer : 0,
                     chain: ghostChain.n, // #5087: ghost rung already paid this energizer (0–4)
                     wave: waveMode(waveTr), // #5095: scatter | chase — the wave clock is visible to QA
+                    siren: sirenTr.mode, // #9377: silent | normal | fright — the bed's mode is visible to QA
                     dare: attractTr.dare > 0 ? 1 : 0, // #5095: the attract driver is in a risk window
                     fruit: fruitTr.fruit ? { x: fruitTr.fruit.x, y: fruitTr.fruit.y, kind: fruitTr.fruit.kind || 'cherry' } : null,
                     phase: phase, phaseT: phaseT, // #3667: the round-lift machine, visible to QA
@@ -1126,7 +1151,7 @@ const PacmanGame = () => {
                 `pac ${pacman.x},${pacman.y} p${pacman.progress.toFixed(2)} dir ${pacman.dir.x},${pacman.dir.y} spd ${pacman.speed}`,
                 `ghosts ${ghosts.map(g => `${g.type}:${g.x},${g.y}/${g.state}`).join(' ')}`,
                 `fruit ${fruitTr.fruit ? `@${fruitTr.fruit.x},${fruitTr.fruit.y} t${fruitTr.fruit.timer} ${fruitTr.fruit.kind || 'cherry'}` : '-'} pellets ${fruitTr.pellets} dropped ${fruitTr.dropped}`,
-                `round ${round}  stage ${speedStage(gs.score)}  energizer ${energizerTicks(round)}t  seed ${seed}  tick ${tickN}`,
+                `round ${round}  stage ${speedStage(gs.score)}  energizer ${energizerTicks(round)}t  seed ${seed}  tick ${tickN}  siren ${sirenTr.mode}`,
             ],
             actions: [
                 { label: 'Reset positions', run: () => resetPositions() },

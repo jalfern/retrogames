@@ -145,6 +145,67 @@ export function stepTunnelRumble(tr, ghosts) {
     return fire
 }
 
+// ------------------------------------------------------------- the siren ----
+// #9377 — the arcade's background voice: the warble the maze hums between
+// cues. An oscillating two-tone whose pitch AND tempo climb as the dots run
+// out, a faster fright band while the energizer burns, and silence once every
+// ghost has been eaten (eyes on the road home). Laws sourced to the Pac-Man
+// Dossier (siren pitch/tempo with the dot count, the fright tone, the silence
+// with all ghosts eaten); the exact bands and cadence are this repo's pinned
+// spec. Pure + dice-free like the #3677 rumble: the component answers each
+// fire with a short sweep — the sim, the seed stream and the hash never see
+// it, so the round-1 identity floor stands.
+export const SIREN_PULSE_FULL = 26    // ticks between warble halves, full board
+export const SIREN_PULSE_EMPTY = 10   // …empty board (the tempo law)
+export const SIREN_FREQ_LOW = 170     // Hz, full board (the pitch law)
+export const SIREN_FREQ_HIGH = 430    // Hz, empty board
+export const SIREN_FREQ_FRIGHT = 520  // Hz, the fright band
+export const TOTAL_PELLETS = MAP.flat().filter(v => v === 2 || v === 3).length
+
+export function makeSiren() {
+    return { cd: 0, up: true, mode: 'silent' }
+}
+
+// the eaten fraction 0..1 — the single axis every law below reads
+export function sirenEaten(dotsLeft, dotsTotal) {
+    const t = dotsTotal > 0 ? dotsLeft / dotsTotal : 1
+    return Math.max(0, Math.min(1, 1 - t))
+}
+
+// silent once every ghost is eyes; the fright band while the energizer burns;
+// the climb warble in between
+export function sirenMode(dotsLeft, power, hunting) {
+    if (!hunting) return 'silent'
+    return power > 0 ? 'fright' : 'normal'
+}
+
+export function sirenPulseEvery(dotsLeft, dotsTotal, mode) {
+    const e = sirenEaten(dotsLeft, dotsTotal)
+    const every = Math.round(SIREN_PULSE_FULL - (SIREN_PULSE_FULL - SIREN_PULSE_EMPTY) * e)
+    return mode === 'fright' ? Math.max(4, Math.round(every * 0.6)) : every
+}
+
+export function sirenFreq(dotsLeft, dotsTotal, mode, round) {
+    const e = sirenEaten(dotsLeft, dotsTotal)
+    const lift = 1 + 0.05 * Math.max(0, (round || 1) - 1) // the arcade's per-level base
+    if (mode === 'fright') return Math.round(SIREN_FREQ_FRIGHT * lift)
+    return Math.round((SIREN_FREQ_LOW + (SIREN_FREQ_HIGH - SIREN_FREQ_LOW) * e) * lift)
+}
+
+// one call per world tick; {mode, up, freq, every} on a pulse tick, null
+// otherwise. `up` alternates so the component can warble two tones.
+export function stepSiren(tr, st) {
+    const mode = sirenMode(st.dotsLeft, st.power, st.hunting)
+    tr.mode = mode
+    if (mode === 'silent') { tr.cd = 0; return null }
+    if (tr.cd > 0) tr.cd--
+    if (tr.cd > 0) return null
+    const every = sirenPulseEvery(st.dotsLeft, st.dotsTotal, mode)
+    tr.cd = every
+    tr.up = !tr.up
+    return { mode, up: tr.up, freq: sirenFreq(st.dotsLeft, st.dotsTotal, mode, st.round), every }
+}
+
 // Energizer duration decays with the round and vanishes entirely from round 14
 // (the pellet still scores — the fright does not come back). Round 1 = the old
 // POWER_TICKS exactly.

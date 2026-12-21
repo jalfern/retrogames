@@ -125,6 +125,57 @@ gate red in marbleplay; drop the `secsLeft > WARN_SECS` guard in `leadVibrato`
 
 ## Honest gaps (filed for the QA lane)
 
+*Scout round #1 (#9437, 2026-12-20, slot d) — played as a player would
+(attract, real-key desktop run, WATCH campaign, phone touch leg, game over):
+seven player-visible bullets below.*
+
+- *The goal is invisible when it matters: at race start — and in every
+  push-in section — the gold ring sits 20-30 tiles off-screen and the play
+  view carries no cue for where the goal is or how far. The attract diorama
+  shows the whole course and the ring; the player's first live view loses
+  the map and they steer by feel. Closed by the goal compass (#9437): when
+  the ring is off-canvas, a gold edge chevron in the ring's own language
+  points at it and a tile count names the distance; it stays silent while
+  the ring is visible.*
+- *Running out of time is the quietest death in the game: `timeUp` has no
+  sfx case, no banner, no shake and no particles, and the dying phase hides
+  the marble — the run simply ends with the ball vanishing into nothing.
+  Every other death (shatter / void / munch / steely knock) lands with
+  sound, shake and a particle burst. Closed by #9520: timeUp now lands with
+  a cabinet buzzer (square saw-down + noise bed, music ducked), the same
+  shake-12 death burst on the marble's own tile (the sim event carries no
+  coords — the painter reads gs.m on the tick it fired, so sim.js, the state
+  hashes and the attract replay stay bit-identical) and a TIME UP! banner
+  tied to the dying beat (t 88 < CFG.deathT 90 — it clears exactly when the
+  GAME OVER card lands). marblecheck pins the wiring source-side and proved
+  red on the branch mutant; marbleplay catches the banner + burst live.*
+- *On a phone the cabinet is a letterbox: the 4:3 canvas fills about a third
+  of a 390×844 viewport between black bands, the HUD strip reads at ~8px,
+  and the stick's drag zone (the canvas) sits far above the pad chrome at
+  the page bottom. Open — scout round #1.*
+- *The pad shows a FIRE button for a game with no fire verb: the A button
+  rides the stick layout with the default FIRE label (desktop attract, phone
+  play) and Space is unhandled in this game — a big red button that does
+  nothing. Open — scout round #1.*
+- *The attract hint "Y — WATCH THE PROVEN ROUTE" does not do what it says on
+  the attract screen: every key there — Y included — takes the attract
+  branch and starts a plain run; Y only seats the autopilot once a run is
+  live. Closed by #9520: Y on the attract screen now starts the run AND
+  seats the WATCH autopilot (seated after startRun, which clears the seat by
+  design — #1637), and the tick-0 seat IS the proven route (the scout's own
+  trial wins COURSE COMPLETE 731700 from it). Every other attract key still
+  starts a plain run; marbleplay proves both legs on fresh pages.*
+- *Seating WATCH away from the proven script's phase re-plans from the live
+  marble, and the re-plan is not the proven route: mid-run seats died on
+  ULTIMATE and ended the campaign in game over in 2 of 2 trials (pill-click
+  at tick 21 and at tick ~78, 6 deaths each), while the tick-0 seat wins
+  (COURSE COMPLETE, 731700). The toast and pill call every seating "THE
+  PROVEN ROUTE", and the pill is the affordance a mid-run player actually
+  sees. Open — scout round #1.*
+- *The 1984 cabinet shipped simultaneous two-player; this build is solo
+  only — no CPU opponent and no second keyboard seat. Open — scout round
+  #1.*
+
 *Gap 1 of the first pass asked for "the Marsyas full theme" — closed by #1752
 with an original bed in the same idiom; a literal transcription stays
 policy-permanent (AudioController header).*

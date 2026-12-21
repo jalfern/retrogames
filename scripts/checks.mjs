@@ -17,7 +17,7 @@ export const CORE = {
 // here; the rewritten check is browser-only (requireDevServer hard-exits, and no
 // --mutate path survives the rewrite), so it froze the browser-free nightly
 // static job red every night from 2026-11-06 (#601). Smoke carries it now.
-'runwaycheck', 'claimcheck', 'lanelivecheck', 'neverbudrycheck', 'outcapcheck', 'robokitcheck', 'tpscheck', 'lanecheck', 'testwindowcheck', 'settledcheck', 'directorcheck', 'scoutcheck', 'squadcheck', 'saturationcheck', 'sleepwatchcheck', 'dnscheck', 'rewritecheck', 'watchsoakcheck', 'watchphonecheck', 'watchpillcheck', 'watchrespawncheck', 'watchlayoutcheck', 'watchbudgetcheck', 'nightlyverdictcheck', 'worktreepurgecheck', 'scratchprunecheck', 'mergecheck', 'plumbingcheck', ['muteguardcheck', true], 'reactcheck', ['keycheck', true], 'auditbotcheck',
+'runwaycheck', 'claimcheck', 'lanelivecheck', 'neverbudrycheck', 'outcapcheck', 'robokitcheck', 'tpscheck', 'lanecheck', 'testwindowcheck', 'settledcheck', 'directorcheck', 'scoutcheck', 'squadcheck', 'saturationcheck', 'sleepwatchcheck', 'dnscheck', 'rewritecheck', 'watchsoakcheck', 'watchphonecheck', 'watchpillcheck', 'watchrespawncheck', 'watchlayoutcheck', 'watchbudgetcheck', 'nightlyverdictcheck', 'worktreepurgecheck', 'scratchprunecheck', 'stashsweepcheck', 'mergecheck', 'plumbingcheck', ['muteguardcheck', true], 'reactcheck', ['keycheck', true], 'auditbotcheck',
     // #1711: the take-grader's offline proof (relaysim + synth takes, loopback
     // only, no gh, no browser — verified #601-safe) on the nightly board.
     'gradeselftest'],
@@ -393,6 +393,10 @@ export const MANUAL_CHECKS = [
   // server); advisory from the lane: npm run furlongcheck.
   "scripts/furlongcheck.mjs",
   "scripts/gardencheck.mjs",
+  // #9542: GRIND CITY — the career-ledger DOM-UI gate (browser-driven; needs
+  // the dev server): the stats screen's counters hold to sim.stats off the
+  // live DOM; advisory from the lane: npm run gcstatscheck.
+  "scripts/gcstatscheck.mjs",
   // #5417: GOSSAMER — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run gossamercheck.
   "scripts/gossamercheck.mjs",

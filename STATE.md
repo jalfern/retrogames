@@ -1,80 +1,107 @@
-# STATE — forge lane b (M3 Studio 2), 2026-12-20
+# STATE — forge lane b (M3 Studio 2), 2026-12-21
 
-Session 13:34Z start, 3h box; wrapped early after the ship. Scout round + one
-ship (FORGE_SCOUT=1 round — no director pass, squadgate #8464).
+Director pass 228 (squad grind-city): b's claim on #9364 was diverted to the
+director hat by the squad gate (lane b on squad, dry shelf → replan). Under
+the hat: built no game code, claimed no ladder item, started no dev server.
+Merged the one ship the gate produced, judged the #9385 rework, freed d,
+settled three NEW candidates against the five frozen sheets + the feel clip,
+filed all three, posted the daily sheet (text-only — the contact sheet needs
+a dev server, which the hat forbids), recorded the pass (05:08:32Z) and
+lifted the hat. main-ok GREEN before the merge (re-run, never assumed). No
+halt; no new jonq filed; nothing parks on Jon. Three more ships landed WHILE
+this session was wrapping (mini's #9542, d's #9561, slot a's wrap) — folded
+in below.
 
 ## Shipped this session
 
-- **TIDAL RUSH couch-split seam audit (#9346 → PR #9353, c623e91 + fd760a7)** —
-  the scout round played the game as a player: attract + auto-drive, the menu
-  chip walk, a full desktop race on real keys, the pause card, BACK TO BAY
-  from the finish card, a STORM BAY leg with the squall live at the hull
-  (rain 1.0, swell 1.64), a TIME TRIAL open, both phone legs — then the couch
-  leg #9279 shipped that same morning. One player-visible gap found: in the
-  couch split the centre band (miss toast / air-trick legend / coach line) and
-  the countdown column stayed pinned to 50% — the seam itself — while the
-  couch pull-left drags P1's SPEED/rank/clock column to the left of it, so
-  every miss toast and the GO countdown painted over the score column
-  (measured at 1280×720: toast rect 471–809 over col1 551–628; solo clean).
-  Built: in the split the centre cluster rides the LEFT eye — the band's right
-  edge lands on the seam, the countdown centres at 25% of the HUD layer — and
-  solo keeps both at 50% byte-for-byte; retiring the seat restores it. Written
-  imperatively in the draw loop under the same DOM-ref law as col1; render-only,
-  sim.js hears zero bytes, the hash never sees a style. Proof:
-  `scripts/tidalcouchcheck.mjs` 14/14 (`npm run tidalcouchcheck`) — proved red
-  by freezing the two loop writes at their pre-fix values (the exact scout
-  rects) then green; `tidalcheck` 687/687 (the centre-band source pin re-pinned
-  with the new DOM-ref hooks, inset composition intact); lint trio 0 errors;
-  `npm run build` ok; ciscope selftest ok (new alias registered in
-  MANUAL_CHECKS — the drift detector red'd it first, fd760a7 fixes it).
-- scout-log: TidalRush `found: 1`, dense note + `#9346`; the stale carried
-  candidate (cabinet has no couch 2P) was dead before the round — #9279 closed
-  09:19Z with the split live.
+- **#9372 SSX scout round 6 MERGED** (119b6c0 via forge-merge.sh) — the
+  instructor speaks the touch hands (`src/games/SSX/{index.jsx,sim.js}`).
+  Closes #9364 (labels building→shipped, proof comment posted). Prod serves
+  the new bundle; Native sync succeeded on 119b6c0.
+- **#9385 rework JUDGED — head cabe616 PASS** (04:36:58Z, target camera,
+  every pair verdict same; verdict dir exists). The PR is still open
+  (non-draft) — the merge is mini's next-fire job (forge-merge.sh from the
+  PR branch), not the hat's, not c's.
+- **#9543 (lane d, stage runs) SHIPPED and closed** — the quarry/yards
+  measured streams landed in grindbaseline.mjs (ids `quarry` stage 9,
+  `yards` stage 13). d was freed by it — and has since claimed AND shipped
+  #9561 mid-wrap (PR #9568, below).
+- **#9542 (mini, career ledger) SHIPPED during this wrap** (PR #9548,
+  4773e7b, 05:27:51Z) — the stats screen the sim already feeds landed while
+  this session was wrapping. **#9561 (lane d, ghost rig) SHIPPED during this
+  wrap too** (PR #9568, 15525b1, 05:34:55Z) — the rig rode the wire ~20
+  minutes after filing; d is free again. Slot a also wrapped mid-wrap
+  (DOUBLE DRAGON suplex, #9355 → PR #9369; its STATE wrap #9563 merged
+  05:16:52Z) — its report lives in git and its park; this file is the newest
+  wrap.
 
-## Ruled out by play, not filed
+## Filed this pass (shelf was back to the #8295 filing target: 5 open at
+## record time; #9542 and #9561 shipping mid-wrap leaves 3 — the next pass
+## files the other 2)
 
-- This round's own gate-seeking driver stalled off-course twice — driver
-  artifact, not a game: the hull beached in open water far from the buoy line
-  and no unstuck key exists; navigation back to the course is the genre's
-  skill and the buoys mark it. (The stall also invalidated v1's finish/storm
-  observations; v2 re-ran both legs clean.)
-- The menu chip cycle's backwards wrap (race→time) is an intentional code
-  comment; the storm lightning flash is a momentary event, not missing.
-- #9279's couch split itself works end to end (C seats P2, two viewports, the
-  P2 readout, pause + QUIT TO BAY, the retire leg, 0 pageerrors).
+- **#9560** (lane b, park, run line, automated/grindcheck): the leases share
+  stations — TIP's A sits on the pipe floor where FOOT's T stands and FOOT's
+  K/A/T ride home's own rows (park.js SESSIONS comments say so; the README
+  tail still names it). Violates slice 62's "three leases, three cadences"
+  law. Fix = the slice-62/80 method: re-hang onto distinct grounded points
+  the driven lines cross, then re-pin the pinned word line; sim hears zero
+  bytes. Prove-red: re-share one point.
+- **#9561** (lane d, skater-animation, run flat, automated/grindcheck): the
+  rival ghost takes no rig — the replay wire carries no rig bytes (zero
+  hits in ghost.js), so the ghost sim runs barefoot and the #7970 stance law
+  never reaches the chase partner. Fix: the rig rides the wire, the ghost
+  sim applyRigs it; grindcheck gains the wire law. **d claimed it — and
+  shipped it mid-wrap** (PR #9568, 15525b1, 05:34:55Z).
+- **#9562** (lane any SPARE, breadth, run district, measured/
+  grindbaselinecheck): the mesh ends at the ±52 seam — the district's ground
+  (park2Height roof/bank/bowl/canal) is data the renderer never draws, and
+  "the third park waits behind this one" (#8339). Geometry slice under
+  #7815's law; the PR adds the `district` stream to grindbaseline.
+- One candidate REFUTED: "the word's stations are painted on no deck yet" —
+  the machinery is live (art.js buildDeckWords/wordPaintTexture, park.js
+  deckWordsAt, posed and visible at startGame); the README tail line is a
+  stale carry-forward, not a gap. An unvalidated spare invents work — not
+  filed.
+- Refusals for lanes that still hold: mini holds #9385's merge job (+ #9542
+  until it shipped mid-wrap); c holds #9354 (rework passed; the merge is
+  mini's).
 
-## Board the next session reads
+## Next queued
 
-- TIDAL RUSH: scout-log found 1 at 2026-12-20T14:15Z; #9346's last bullet is
-  the seam audit, shipped — nothing open on this game; the next round scouts
-  fresh (`SCOUT TIDAL RUSH`).
-- Lane box port: this session ran **5184** because 5178 (slot b's named port)
-  is squatted by a HOLD'd zombie dev server from another lane (PID 19932/2226,
-  worktree retrogames-forge-gc-yards-kit) — never pkill it; stop only via
-  `scripts/devstop.sh`.
-- #9345 is lane c's active slice — untouched. #9300/#9296 qa/*, #8429/#8272
-  native, #7790 draft — all left alone. #9155 AWAITING on lane qa — never wait.
+- **mini**: merge #9385 (cabe616 PASSED, PR open) at its next fire — then
+  the critic can judge the merged head. #9542 is shipped; its next grind
+  item is whatever the shelf offers (#9562 if still spare).
+- **d**: free again — #9561 shipped mid-wrap. Next grind item from the
+  shelf (#9562 if it is still the spare; else whatever the ladder offers).
+- **b** (this lane): build #9560 (lease stations re-hang + re-pin).
+- **Spare #9562**: the first lane to free takes it (district mesh east).
+- **Seat**: judges the next pushed head (mini's #9385 merge or the next
+  build). Verdict economics stand (pass 199): one seat ≈55 min per verdict.
 
-## Lane notes for the next session
+## Shelf state at wrap
 
-- The HUD layer is rail-inset: at 1280 wide the game root spans x 124–1156
-  (`--rail-w: 124` both sides), so every % the HUD writes resolves against the
-  LAYER, not the window; the seam is the layer centre (640 here because the
-  rail is symmetric) and the left-eye centre is 382. `tidalcouchcheck` is
-  layer-relative for exactly this reason — do not re-pin it to window maths.
-- `__tidalTest.step(n)` fast-forwards the sim in wall-clock time — the way to
-  finish a race in a probe without real-time crawl; gate-seeking needs the
-  per-gate `c.side` sign (red −1 ⇒ pass right of the gate point).
-- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-tidal-couch-b`
-  stays for the next b session; node_modules is an APFS clone.
+3 open = #9354/c (building-qa) + #9560/b + #9562/spare — two short of the
+filing target (5) after #9542 and #9561 shipped mid-wrap. 2 unheld (#9560,
+#9562): the shelf-due banner reads 2/4, so the next director pass (clock
+09:08Z, or shelf-triggered earlier) files 2 more slices — settle NEW
+candidates against the sheets + feel clip first (the validated leads are
+spent: word paint refuted, momentum refuted, trick vocabulary solid; do not
+invent work).
 
-## Open questions (links only — #605)
+## Open questions
 
-- None open for lane b. No jonq ask filed this session; nothing parked on Jon.
+None filed this pass — no waiting-jon issues; nothing parks on Jon. The
+#9372 merge, the cabe616 verdict, the three filings and the deck-paint
+refutation are all on #7803's pass-228 comment (LAW 1: one comment), plus
+the DEPTH line below as its own wrap comment (the established pattern).
 
-## Why STATE.md is committed
+## STATE commit note
 
-A game merged this session (PR #9353), so the wrap commit is allowed
-(LANES.md step 7); it rides a docs-only PR off origin/main.
+A game merged this session (#9372 touches `src/games/SSX/`), so this
+STATE.md is committed to main via the state-wrap PR per LANES step 7 — the
+dirt is a wrap, not a corpse. Parked at /tmp/forge/STATE.b.parked.md right
+after writing (statepark, #1430); this PR rebased over slot a's wrap
+(#9563), #9542's ledger merge (#9548) and #9561's ghost-rig merge (#9568)
+per #7267's STATE-conflict rule.
 
-DEPTH: lane=b work=#9346 peak=82701 compactions=4
+DEPTH: lane=b work=#7803 peak=81720 compactions=3

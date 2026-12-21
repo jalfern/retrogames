@@ -118,6 +118,32 @@ const SEAT_RGB = { 1: '57,210,255', 2: '255,180,94', 0: '208,214,235' }
 // #2510 item 5: the rescue beat's spark colour — the survivor's sector hue
 const SEAT_HEX = { 1: '#39d2ff', 2: '#ffb45e' }
 
+// #9494 bullet 2: the arcade paused between waves on a scoring screen that
+// counted each surviving city and base, so the player saw what the bonus was
+// made of — the bare-total toast is replaced by the breakdown itself. Same
+// pixel language as the seat card: flat mono text, lamps in sector hues.
+const bonusRows = (d, gs) => {
+    const lamps = gs.cities.map((c, i) => {
+        const rgb = SEAT_RGB[SEAT_OF_CITY[i]]
+        return `<span style="display:inline-block;width:7px;height:7px;margin:0 3px;background:rgba(${rgb},${c.alive ? 0.95 : 0.16})${c.alive ? `;box-shadow:0 0 6px rgba(${rgb},0.75)` : ''}"></span>`
+    }).join('')
+    const tubes = gs.bases.map((b) => (b.alive ? b.ammo : '—')).join(' · ')
+    const row = (label, mid, val) => `<div style="display:flex;justify-content:space-between;gap:14px;margin-top:5px;font-size:11px">`
+        + `<span style="color:rgba(255,255,255,0.72);letter-spacing:0.14em">${label}</span>`
+        + `<span style="color:rgba(255,255,255,0.5)">${mid}</span>`
+        + `<span style="color:#ffe27a;font-weight:700">+${val}</span></div>`
+    const bonus = d.ammo * 5 + d.cities * 10
+    return `<div style="font-size:15px;font-weight:900;letter-spacing:0.3em;color:#ffe27a;text-shadow:0 0 14px #000">WAVE ${d.wave + 1} CLEAR</div>`
+        + `<div style="margin-top:9px">${lamps}</div>`
+        + row('CITIES', `${d.cities}/6 ×10`, d.cities * 10)
+        + row('TUBES', `${tubes} ×5`, d.ammo * 5)
+        + `<div style="border-top:1px solid rgba(255,255,255,0.22);margin:8px 0 6px"></div>`
+        + `<div style="display:flex;justify-content:space-between;gap:14px;font-size:13px"><span style="letter-spacing:0.2em;color:#ffe27a;font-weight:900">BONUS</span><span style="color:#ffe27a;font-weight:900">+${bonus}</span></div>`
+        + (d.pscore
+            ? `<div style="display:flex;justify-content:space-between;gap:14px;margin-top:6px;font-size:11px"><span style="color:rgba(255,255,255,0.72);letter-spacing:0.14em">1P</span><span style="color:#8fd8ff;font-weight:700">${String(d.pscore[0]).padStart(6, '0')}</span><span style="color:rgba(255,255,255,0.72);letter-spacing:0.14em">2P</span><span style="color:#ffb45e;font-weight:700">${String(d.pscore[1]).padStart(6, '0')}</span></div>`
+            : `<div style="margin-top:6px;font-size:11px;color:rgba(255,255,255,0.72);letter-spacing:0.14em">SCORE <span style="color:#fff;font-weight:700">${String(d.score).padStart(6, '0')}</span></div>`)
+}
+
 const MissileBattleGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -169,6 +195,9 @@ const MissileBattleGame = () => {
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
+        // #9494 bullet 2: the between-wave scoring screen — the clear event's
+        // own breakdown, keyed so the panel rebuilds once per clear.
+        let bonusData = null, bonusSeq = 0
         // #2483 item 4: the crossed sector band strobes red when a seat
         // reaches over the line — the refusal is seen as well as heard.
         let denyFlash = 0, denyBand = -1
@@ -241,9 +270,10 @@ const MissileBattleGame = () => {
                     })
                 }
                 else if (e.type === 'clear') {
-                    say(e.pscore
-                        ? `WAVE CLEAR — P1 ${e.pscore[0]} · P2 ${e.pscore[1]}`
-                        : `WAVE CLEAR +${e.ammo * 5 + e.cities * 10}`)
+                    // #9494 bullet 2: the arcade paused on a scoring screen that
+                    // counted each surviving city and base — the breakdown
+                    // replaces the bare-total toast for the whole breather.
+                    bonusData = { wave: e.wave, ammo: e.ammo, cities: e.cities, score: e.score, pscore: e.pscore || null, key: ++bonusSeq }
                     audioController.playSweep(400, 1200, 0.4, 'square', 0.06)
                 }
                 else if (e.type === 'banner')
@@ -261,8 +291,19 @@ const MissileBattleGame = () => {
             // held, the higher ledger does (the arcade's separate score columns)
             const winner = gs.twoP ? (gs.out[0] ? 2 : gs.out[1] ? 1 : (gs.pscore[0] >= gs.pscore[1] ? 1 : 2)) : 0
             setEnd({ win, score: sc, twoP: gs.twoP, pscore: gs.pscore.slice(), winner })
-            if (win) localStorage.setItem('missilebattle.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+            // #9467 scout: the arcade entered EVERY game's score — a dark map
+            // is its normal ending, and a table that only remembers completed
+            // defenses stays empty on the runs a new player actually has.
+            localStorage.setItem('missilebattle.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
+            // #9494: the end card lands on the same frame as the last CITY
+            // LOST toast. The toast's 500 ms fade would ghost it through the
+            // card's translucent scrim, over the headline (ART.md Rule 6's
+            // family: text over text). Kill it on the spot — no fade — and
+            // let startPlay hand the fade back to the next run.
+            toast = 0
+            const tEl = hudRef.current.toast
+            if (tEl) { tEl.style.transition = 'none'; tEl.style.opacity = '0' }
             setMode('over')
         }
 
@@ -809,6 +850,16 @@ const MissileBattleGame = () => {
                         + `<div style="margin-top:8px">${lamps}</div>`
                 }
             }
+            // #9494 bullet 2: the scoring screen holds the breather — what the
+            // bonus was made of, counted city by city, tube by tube.
+            if (h.bonus) {
+                const bonusOn = screenRef.current === 'play' && gs.phase === 'clear' && !!bonusData
+                h.bonus.style.opacity = bonusOn ? '1' : '0'
+                if (bonusOn && h.bonus.dataset.key !== String(bonusData.key)) {
+                    h.bonus.dataset.key = String(bonusData.key)
+                    h.bonus.innerHTML = bonusRows(bonusData, gs)
+                }
+            }
         }
 
         const frame = (ts) => {
@@ -835,6 +886,9 @@ const MissileBattleGame = () => {
             keys.l = keys.r = keys.u = keys.d = keys.f = keys.fTap = false
             tap.on = false
             watchingRef.current = false; setWatching(false); watchHeldRef.current = new Map() // #1637 a new run starts with the keys in your hand
+            const tEl = hudRef.current.toast // #9494: finish() froze the toast mid-kill; unfreeze its fade
+            if (tEl) tEl.style.transition = ''
+            bonusData = null // #9494: the next run's first clear rebuilds the scoring screen
             setMode('play')
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
@@ -908,6 +962,8 @@ const MissileBattleGame = () => {
             window.__mbTest = {
                 probe: () => ({
                     screen: screenRef.current, tick: gs.tick, wave: gs.wave, phase: gs.phase,
+                    // #9494 bullet 2: is the between-wave scoring screen up?
+                    bonusOn: hudRef.current.bonus ? hudRef.current.bonus.style.opacity === '1' : false,
                     score: gs.score, end: gs.end, fired: gs.fired, firedBy: gs.firedBy, kills: gs.kills,
                     aim: { x: +gs.aim.x.toFixed(1), y: +gs.aim.y.toFixed(1) },
                     cities: gs.cities.map((c) => c.alive),
@@ -935,6 +991,11 @@ const MissileBattleGame = () => {
                     // freshWave ~4.3 s later wipes planted warheads and relits
                     // cities (#1174). This entry never reaches its launch tick.
                     if (opts.quiet) gs.queue = [{ t: Number.MAX_SAFE_INTEGER, kind: 'icbm', x0: 128, ti: -1, spd: Number.MAX_SAFE_INTEGER }]
+                    // #9494: drain spends the script NOW — the emptied queue reads
+                    // as wave-clear on the first play tick (#1174's old accident,
+                    // on purpose): the rig the between-wave scoring screen is
+                    // proved with.
+                    if (opts.drain) gs.queue = []
                     if (opts.ammo) opts.ammo.forEach((a, i) => { if (gs.bases[i]) gs.bases[i].ammo = a })
                     if (opts.spawn) {
                         const s = opts.spawn
@@ -1077,6 +1138,13 @@ const MissileBattleGame = () => {
                     the seat's colour, its word, its cities still lit. */}
                 <div className="absolute inset-0 flex items-center justify-center">
                     <div ref={setHud('card')} className="bg-black/60 border border-white/25 rounded-lg px-8 py-5 text-center font-mono transition-opacity duration-200" style={{ opacity: 0 }} />
+                </div>
+                {/* #9494 bullet 2: the arcade paused between waves on a scoring
+                    screen — each surviving city and base counted, so the player
+                    saw what the bonus was made of. The breather IS the screen;
+                    the old bare-total toast is gone. */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                    <div data-hud="bonus" ref={setHud('bonus')} className="bg-black/70 border border-amber-200/25 rounded-lg px-6 py-4 text-center font-mono transition-opacity duration-200" style={{ opacity: 0 }} />
                 </div>
             </div>
 

@@ -103,7 +103,7 @@ export async function openMario(browser, { url = URL_DEFAULT, viewport = { width
     return openGame(browser, { url, viewport, start, wait, hook: '__marioTest' })
 }
 
-export async function openGame(browser, { url, viewport = { width: 900, height: 760 }, start = false, wait = 400, hook = '__marioTest', touch = false, decline = false, dsf = 2, relay = false } = {}) {
+export async function openGame(browser, { url, viewport = { width: 900, height: 760 }, start = false, wait = 400, hook = '__marioTest', touch = false, decline = false, dsf = 2, relay = false, hookWait = 15000 } = {}) {
     // `touch: true` is the phone driver's way in: hasTouch flips the
     // page's touch capabilities and isMobile makes the primary pointer
     // coarse, so a game that withholds its pad from desktops still shows
@@ -127,7 +127,11 @@ export async function openGame(browser, { url, viewport = { width: 900, height: 
     })
     await page.goto(url, { waitUntil: 'load' })
     try {
-        await page.waitForFunction((h) => !!window[h], hook, { timeout: 15000 })
+        // hookWait is a CAP, not a delay — a fast node still answers in under a
+        // second. Lane d's node mounts a dsf-2 WebGL first frame in ~27.5 s
+        // (software GL in the headless shell; the #7294 scout note's recipe), so
+        // callers that record there pass a patient cap (#9543).
+        await page.waitForFunction((h) => !!window[h], hook, { timeout: hookWait })
     } catch {
         console.error(`window.${hook} is missing.`)
         console.error('That hook only exists on the DEV server — this check must target `npm run dev`, not a built bundle.')

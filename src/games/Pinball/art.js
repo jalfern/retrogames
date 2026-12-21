@@ -568,7 +568,7 @@ function hotScroll(text, t, T) {
 export function drawDMD(ctx, view, pal = PAL) {
     const { x, y, cols, rows, dot } = DMD;
     // bezel + dark glass
-    const hot = /TILT|MULTIBALL|MULT x[0-9]|ORBIT SET|ORBIT LOCK|RAMP SET|JET LANE|SAVE/.test(view.text);
+    const hot = /TILT|MULTIBALL|MULT x[0-9]|ORBIT SET|ORBIT LOCK|RAMP SET|JET LANE|SAVE|REPLAY/.test(view.text);
     const multi = view.text.startsWith('MULTIBALL');
     // #3313 item 2 heat tell: a sustained warmth (0..1) riding the solo-bed
     // swell. The glow rises with the run but never flashes — a hot message

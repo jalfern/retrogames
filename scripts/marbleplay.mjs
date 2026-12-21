@@ -151,6 +151,15 @@ r.check('a void death costs a life but keeps the bed running',
 // is a death, and lives=1 under it means the next death ends the run
 // (void corners vary by race and 1UPs refill lives — the clock does neither).
 await gsq(() => { const g = window.__marble.getGs(); g.lives = 1; g.timeT = 2 })
+// #9520 gap 1: the clock running out is no longer the quietest death in the
+// game — the TIME UP! banner lands in the dying beat with the death burst on
+// the marble's own tile (parity with shatter/void/munch). Mutant: drop
+// `|| ev.type === 'timeUp'` from the death branch and the gate below goes red
+// (marblecheck pins the same wire source-side).
+await page.waitForFunction(() => window.__marble.deathSpy().banner === 'TIME UP!', null, { timeout: 6000 }).catch(() => {})
+const d1 = await gsq(() => ({ ...window.__marble.deathSpy(), lives: window.__marble.getGs().lives }))
+r.check('#9520 gap 1: timeUp lands — TIME UP! banner + death burst, lives gone',
+    d1.banner === 'TIME UP!' && d1.particles > 0 && d1.lives === 0, JSON.stringify(d1))
 await page.waitForFunction(() => window.__marble.getGs().end === 'over', null, { timeout: 5000 }).catch(() => {})
 await settle(300)
 m = await spy()
@@ -254,6 +263,31 @@ const camW = await camSpy()
 r.check('back over an open apron the camera pulls out — zoom converges down to base',
     camW.zoom < camN.zoom - 0.2 && Math.abs(camW.target - ZOOM_BASE) < 1e-9 && Math.abs(camW.zoom - ZOOM_BASE) < 0.12,
     JSON.stringify({ cell: wCell, zoom: camW.zoom.toFixed(2), target: camW.target.toFixed(2), was: camN.zoom.toFixed(2) }))
+
+// ---- #9520 gap 4: the attract hint tells the truth ----
+// Y on the attract screen starts the run AND seats the WATCH autopilot (the
+// tick-0 seat IS the proven route — the scout's trial wins COURSE COMPLETE
+// from it). Every other attract key still starts a plain run. Fresh pages:
+// the suite's page left attract long ago.
+const page2 = await openGame(browser, { url: URL, hook: '__marble', start: false, viewport: { width: 820, height: 680 } })
+page2.on('pageerror', (e) => errors.push(String(e)))
+await settle(400)
+const hint = await page2.evaluate(() => (document.querySelector('[data-attract-hint]') || { textContent: '' }).textContent)
+await page2.keyboard.press('KeyY')
+await settle(500)
+const y1 = await page2.evaluate(() => ({ mode: window.__marble.mode(), watching: window.__marble.watching() }))
+r.check('#9520 gap 4: Y on attract starts the run AND seats the proven route',
+    hint.includes('WATCH THE PROVEN ROUTE') && y1.mode === 'play' && y1.watching === true,
+    JSON.stringify({ hint, ...y1 }))
+const page3 = await openGame(browser, { url: URL, hook: '__marble', start: false, viewport: { width: 820, height: 680 } })
+page3.on('pageerror', (e) => errors.push(String(e)))
+await settle(400)
+await page3.keyboard.press('ArrowRight')
+await settle(500)
+const y2 = await page3.evaluate(() => ({ mode: window.__marble.mode(), watching: window.__marble.watching() }))
+r.check('#9520 gap 4: every other attract key still starts a plain run (no seat)',
+    y2.mode === 'play' && y2.watching === false, JSON.stringify(y2))
+await page2.close(); await page3.close()
 
 r.check('zero page errors', errors.length === 0, errors.join(' | '))
 r.exit(browser)

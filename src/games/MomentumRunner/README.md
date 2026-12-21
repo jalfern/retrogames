@@ -153,3 +153,19 @@ Painters only; `sim.js` untouched (`runnercheck` green).
 - **Pit voids** get the same fill in the pit loop; a screen-anchored bottom fog
   (`rgba(2,5,10,0→0.40)` over the bottom 110px) sinks the lowest layer into
   haze. No new per-frame draws beyond the pattern fills already budgeted.
+
+## Art & fidelity pass — the deck gets mass (#9379)
+Painters only; `sim.js` untouched (`runnercheck` 321/321 green).
+- **Opaque lit deck face** (`deckTex`): the strip used to be transparent plate
+  work over the void texture, so the ridden band sat darker than the sky behind
+  it and the highway read as a neon line over a gap. The strip now carries a
+  per-zone metal face (`PALETTE.deck`, rgb triplet) at 0.94→0 alpha, fading out
+  at the foot so the void still shows below; plate-row, seam, bevel, grain and
+  bolt alphas lifted once more to read over it. Seeded layout untouched — same
+  `rnd` sequence, alphas and face only.
+- **Seam/rivet/underline lift**: vertical seam alpha 0.12→0.20, rivet dots
+  0.10→0.16, the secondary underline 0.14→0.18, so the deck's joints read at
+  play zoom without touching the neon edge's dominance.
+- Rung-7 art pass, gap #1 of the #9379 critique (the ridden surface had no
+  mass; on the 16-game contact sheet the frame was the shelf's darkest,
+  emptiest cell). Gaps 2–3 (hero presence, zone identity) stay filed there.

@@ -61,10 +61,19 @@ const MUTS = {
     // #9078 L9 — gut the surround/crowd cap: the lot head's body eases out
     // through the far-city mass's face (the sheet's frame-01, ~55 ticks of pale
     // wall) and the east head's lens seats in the haze bank's band — red.
-    masscap: [['const target = Math.min(blocked ? s : d, sSC)', 'const target = blocked ? s : d']],
+    masscap: [['const target = Math.min(blocked ? s : d, midCap)', 'const target = blocked ? s : d']],
     // #9078 L10 — gut the cap's crowd term: the body lands inside a figure's
     // column and stays there — red.
     crowdclear: [['const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0\n                    && crowdClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t, crowd) >= 0', 'const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0']],
+    // #9354 — gut the band-kit half of the mid-line cap: the band sign's post
+    // stands between lens and skater with a CLEAR endpoint, and the body eases
+    // out past it — red (the cap's row is the witness).
+    ptcap: [['const target = Math.min(blocked ? s : d, midCap)', 'const target = Math.min(blocked ? s : d, sSC)']],
+    // #9354 rework — RE-WIDEN the cap to the broad prop+band terms (the first
+    // cut's bug): a non-band-kit column mid-line caps the body, the park leg's
+    // lens is pulled in to a close-up — red (the rework row is the witness).
+    capwide: [['const clearPB = (t) => bandKitClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0',
+        'const clearPB = (t) => propClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0 && bandClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0']],
     railpush: [['if (h.d < CAM_RAIL_R && pos.y < h.y + CAM_RAIL_R) pos.y = h.y + CAM_RAIL_R', ';']],
     riseflat: [['pos.y = Math.max(pos.y, floor + CAM_MARGIN)', ';']],
     liftsnap: [['lift += Math.max(-maxStep, Math.min(maxStep, dl))', 'lift = liftT']],
@@ -107,7 +116,7 @@ const CAM = await (async () => {
         .replace(/from '\.\/ambience\.js'/g, `from '${abs('ambience.js')}'`)
     return import(camUrl(src))
 })()
-const { makeCamRig, camPose, camClearance, camPinch, bandClearance, LIFT_RATE, LIFT_MAX, LIFT_DEPTH_K, LIFT_DEPTH_MAX, CAM_MARGIN, CAM_FLOOR_MARGIN, CAM_MIN_D, CAM_PIN_SNAP, PIN_RATE, CAM_RAIL_R, SHAKE_KEEP, FOV_PIN, camBank, CAM_BANK_GAIN, CAM_BANK_MAX, rideJuice, FOV_RIDE, RIDE_BACK, RIDE_LEAD, RIDE_FAST } = CAM
+const { makeCamRig, camPose, camClearance, camPinch, bandClearance, propClearance, LIFT_RATE, LIFT_MAX, LIFT_DEPTH_K, LIFT_DEPTH_MAX, CAM_MARGIN, CAM_FLOOR_MARGIN, CAM_MIN_D, CAM_PIN_SNAP, PIN_RATE, CAM_RAIL_R, SHAKE_KEEP, FOV_PIN, camBank, CAM_BANK_GAIN, CAM_BANK_MAX, rideJuice, FOV_RIDE, RIDE_BACK, RIDE_LEAD, RIDE_FAST } = CAM
 
 // Independent physical bound for L4 (never reads CAM_RAIL_R, so a mutated
 // radius can't make its own row trivially true): bar 0.055 + near plane 0.1 +
@@ -292,15 +301,21 @@ const lineFloor = (sk, p, n = 16) => {
             const o = obligations[i]
             if (o.blocked !== f.blocked) { obligations.splice(i, 1); continue }   // state flipped: target reset
             if (t >= o.by) {
-                // only a real failure if the target itself is still reachable
-                if (f.s < o.need - 1e-6 && f.d >= o.need - 1e-6) frozen++
+                // only a real failure if the target itself is still reachable —
+                // endpoint AND the mid-line cap must both still want the growth
+                // (#9354: a cap that dropped below the need holds the pin by
+                // design, not by a frozen rig)
+                if (f.s < o.need - 1e-6 && f.d >= o.need - 1e-6 && f.cap >= o.need - 1e-6) frozen++
                 obligations.splice(i, 1)
             }
         }
         if (f.d > CAM_MIN_D) {
-            const target = f.blocked ? f.s : f.d   // when blocked, s IS the placed pin
+            // #9354: the mid-line cap (mass/crowd/prop/band) caps the target even
+            // when the endpoint is clear — the model must carry it or a capped
+            // pin reads as frozen against the bare endpoint.
+            const target = f.blocked ? f.s : Math.min(f.d, f.cap)   // when blocked, s IS the placed pin
             const want = Math.min(f.d, Math.max(f.s, target))
-            if (want > f.s + 0.5) obligations.push({ by: t + 12, need: f.s + PIN_RATE * dt * 6, blocked: f.blocked })
+            if (want > f.s + 0.5) obligations.push({ by: t + 12, need: f.s + PIN_RATE * dt * 6, blocked: f.blocked, cap: f.cap })
         }
     }
     ok('#4369 L5 the pin always reaches for its target at PIN_RATE (no frozen rig)',
@@ -978,6 +993,55 @@ function drive9078(stage, tick) {
     ok('#9078 L10 a figure column on the sight line stops the body before it (the cap fires mid-line, not at the endpoint)',
         d >= 0 && p.z > c.z,
         `body ${d.toFixed(2)} m off the nearest column, ${(p.z - c.z).toFixed(2)} m on the skater's side (radius ${(CROWD_R + 0.3).toFixed(2)} m)`)
+}
+{
+    // #9354 — THE BAND SIGN'S POST CAPS THE BODY MID-LINE: frame-03's geometry.
+    // The plaza band kit's sign post stood BETWEEN lens and skater while the
+    // ideal lens sat clear of it — the endpoint-only walk never ran, so the
+    // refusal-set half (the post joining PROP_COLLIDERS, grindcheck's #9354
+    // row) alone could not move that frame. The cap walks the same line with
+    // the prop+band terms: the body stops on the skater's side of the post.
+    // Column-BETWEEN geometry, the #9078 L10 row's idiom — and measured clean
+    // at every tick: flat plaza ground (y = ground+1.2 rides between the
+    // margin and the post's 2.2 m top), the endpoint clear of every term, and
+    // the sign the ONLY block on the whole 12 m line (no figure, rail, band
+    // face or surround near it). The ptcap mutant's body eases out past the
+    // post — red.
+    const AMB9354 = await import('../src/games/GrindCity/ambience.js')
+    const post = AMB9354.PROP_COLLIDERS.find((c) => c.kind === 'sign' && Math.abs(c.x + 4.2) < 0.01 && Math.abs(c.z + 17.6) < 0.01)
+    const rig = makeCamRig()
+    const sk = { x: post.x, y: post.y0 + 1.2, z: post.z + 6 }
+    const p = { x: post.x, y: post.y0 + 1.2, z: post.z - 6 }
+    const r = rig.place(p, sk, dt, 300)
+    ok('#9354 a band sign post on the sight line caps the body before it (the cap fires mid-line, not at the endpoint)',
+        r.blocked === false && r.cap < r.d && p.z > post.z && propClearance(p.x, p.y, p.z) >= 0,
+        `endpoint clear (blocked ${r.blocked}), cap ${r.cap.toFixed(2)} < d ${r.d.toFixed(2)}, body ${(p.z - post.z).toFixed(2)} m on the skater's side (post r ${post.r.toFixed(2)} m at z ${post.z})`)
+}
+{
+    // #9354 rework — THE PARK AIR KEEPS ITS BEFORE FRAMING: the regression the
+    // seat's verdict named on the first cut. A NON-band-kit column (a street
+    // line's palm) standing mid-line with a CLEAR endpoint — the exact geometry
+    // that pulled the park leg's lens in to a close-up under the broad
+    // prop+band cap (park 4 → 3, BEFORE better). The scoped cap reads
+    // BAND_KIT_COLLIDERS ALONE, so this column is not its world: the cap does
+    // NOT fire, the pin stays at the full distance, the wide third-person
+    // framing survives. Measured clean at every tick — flat ground, and no
+    // rail, band face, surround or figure on the line, so the palm is the ONLY
+    // prop on it and the endpoint clears it. This is the cap's complement to
+    // the #9354 row above: that row proves the cap fires for the band kit's
+    // post, this one proves it stays out of every other kit's column. Re-widen
+    // the cap to propClearance (the capwide mutant) and this row reddens.
+    const AMB9354R = await import('../src/games/GrindCity/ambience.js')
+    const palm = AMB9354R.PROP_COLLIDERS.find((c) => c.kind === 'palm' && Math.abs(c.x + 31) < 0.01 && Math.abs(c.z + 39.5) < 0.01)
+    const rigR = makeCamRig()
+    const gcR = parkHeight(palm.x, palm.z)
+    const skR = { x: palm.x, y: gcR + 1.2, z: palm.z + 6 }
+    const pR = { x: palm.x, y: gcR + 1.2, z: palm.z - 6 }
+    const rR = rigR.place(pR, skR, dt, 300)
+    ok('#9354 rework a non-band-kit column mid-line does NOT cap — the park airs keep their before framing (the seat\'s regression, now scoped out)',
+        rR.blocked === false && rR.cap >= rR.d - 1e-9 && rR.s >= rR.d - 1e-9
+        && propClearance(palm.x, gcR + 1.2, palm.z) < 0,
+        `endpoint clear (blocked ${rR.blocked}), cap ${rR.cap.toFixed(2)} = d ${rR.d.toFixed(2)} (no cap), pin ${rR.s.toFixed(2)} at full distance, palm mid-line blocks (propClearance ${propClearance(palm.x, gcR + 1.2, palm.z).toFixed(2)} m)`)
 }
 
 if (MUT) {

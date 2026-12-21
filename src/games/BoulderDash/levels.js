@@ -34,6 +34,10 @@
 //      win ever riding on dodging it — and a `--mutate` that silences the rule
 //      silences the token, turning the gate red. Fire, in particular, is boxed
 //      behind steel: the wall is the lesson, the chain never crosses it.
+//   3. the BOULDER MAN (#9433) sleeps in a sealed lair — an EMPTY pocket whose
+//      only door is dirt. He wakes on proximity but never digs, so the planned
+//      route (which treats him as a wall) never meets him; a player who breaches
+//      the lair meets him face to face. THE CHUTE carries the only man so far.
 
 import { W, H, EMPTY, DIRT, BOULDER, DIAMOND, STEEL, AMO_HEAD, PUSHWALL } from './sim.js'
 
@@ -75,6 +79,8 @@ export const LEVELS = [
         name: 'THE CHUTE', timeTicks: 1800, need: 6,
         spawn: { x: 3, y: 18 }, exit: { x: 37, y: 2 },
         proves: ['fell', 'roll'],
+        // #9433: the hunting boulder sleeps in its lair — see the pocket below.
+        boulderman: [[29, 15]],
         build() {
             const c = new Carve()
             c.shell()
@@ -88,6 +94,13 @@ export const LEVELS = [
             c.set(17, 5, EMPTY)
             c.set(17, 3, BOULDER); c.set(17, 4, BOULDER)
             c.seam(18, 8, 14)                           // stable harvest
+            // #9433: the man's lair — an isolated pocket in the east rock, far
+            // from the chute demo, the harvest and the planned route. The dirt
+            // around it is the door: the man wakes when the digger comes near,
+            // but he never digs (the honest simplification) — breach the wall
+            // and he walks at you through the opening. Mine the floor under
+            // him and gravity does the rest.
+            c.rect(28, 14, 30, 16, EMPTY)
             return c.g
         },
     },

@@ -19,13 +19,13 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLA
 import { STAGES, LADDER, PARKS, clampStage } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
-import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
+import { armRival, makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed, giftLand } from './music.js'
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA, chipText, padVerbsFor } from './coach.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildTrace, pushTrace, clearTrace, stepTrace, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig } from './art.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -373,6 +373,11 @@ const GrindCityGame = () => {
     // for the chips/screen (the closure owns the truth); `shopOpen` is the till.
     const [shopV, setShopV] = useState(null)   // null = store not read yet
     const [shopOpen, setShopOpen] = useState(false)
+    // #9542 — the career ledger: the sim counts tricks/grinds/chains every run
+    // and throws the career away; `ledgerV` mirrors the persisted book for the
+    // chips/screen (the closure owns the truth), `statsOpen` is the screen.
+    const [ledgerV, setLedgerV] = useState(null)   // null = book not read yet
+    const [statsOpen, setStatsOpen] = useState(false)
     // #7970 — who you ride as: one stance over the gear rig (multipliers, never
     // free units). Mirrors for the shop screen; the loop closure owns the truth.
     const [riderV, setRiderV] = useState(defaultRider)
@@ -392,6 +397,7 @@ const GrindCityGame = () => {
         return () => mq.removeEventListener('change', on)
     }, [])
     const shopOpenRef = useRef(false)
+    const statsOpenRef = useRef(false)   // #9542 — the ledger screen's own gate
     // #4173 — the SOLD deflate moment: a one-shot flag set on the transaction
     // tick (presentation-only, like keeperTalk), so reopening the till over
     // long-gone socks never fakes a fresh sale.
@@ -481,6 +487,9 @@ const GrindCityGame = () => {
     const hud = useRef({
         score: { current: null }, time: { current: null }, combo: { current: null },
         msg: { current: null }, mult: { current: null }, flash: { current: null },
+        // #9419 (squad slice — the line trace): the live line readout — the
+        // unbanked chain's points × multiplier, top-centre under the clock.
+        lineReadout: { current: null },
         letters: { current: null }, gap: { current: null }, tgt: { current: null },
         // #3941 slice 61 — the session chip: which drop-in moment this seed
         // parked the word's first letter at (THE TIP / THE DRAIN / THE FOOT)
@@ -542,6 +551,9 @@ const GrindCityGame = () => {
         // #3941 slice 16 — the shop bridge (same pattern as share/resume):
         // the attract/over chips and the shop screen call into the loop.
         shopFn: { current: null },
+        // #9542 — the ledger bridge (same pattern as the till): the attract/over
+        // chips and the stats screen call into the loop.
+        statsFn: { current: null },
         // #8321 — the stage-select bridges (same pattern as shop/resume): the
         // grid's chips and the mode buttons call into the loop.
         pickStageFn: { current: null },
@@ -674,6 +686,10 @@ const GrindCityGame = () => {
         attachRider(rig)
         attachRider(ghostRig, { ghost: true })
         const fx = buildParticles(scene, LITE ? 0.5 : 1)
+        // #9419 (squad slice — the line trace): the rotation arc — the board's
+        // own world path ribboned while an airborne trick lives. One gold
+        // ribbon in the scene's space; the sim never hears about it.
+        const trace = buildTrace(scene)
         // #3941 slice 11 (#3964 finding 7): the plaza sits inside a city —
         // skyline towers, lamps and signs against the walls, walkers on circuits
         // and traffic on a ring road. Backdrop only: no physics, no scoring.
@@ -906,6 +922,24 @@ const GrindCityGame = () => {
             if (loaded) shop = loaded
         } catch { /* no storage — a fresh card waits at the counter */ }
         setShopV({ ...shop })
+        // #9542 — the career ledger: the sim counts a career every run (tricks
+        // landed, grinds held, best chain) and throws it away; the book keeps
+        // it. Same trust gate as every gc store: a junk store falls back to a
+        // fresh book, and with no storage at all the screen still reads this
+        // visit's counts — only persistence is skipped.
+        const LEDGER_KEY = 'grindcity.ledger.v1'
+        let ledger = { v: 1, tricks: 0, grinds: 0, bestChain: 0 }
+        try {
+            const rawL = window.localStorage.getItem(LEDGER_KEY)
+            const l = rawL !== null ? JSON.parse(rawL) : null
+            if (l && Number.isFinite(l.tricks) && Number.isFinite(l.grinds) && Number.isFinite(l.bestChain)) {
+                ledger = { v: 1, tricks: Math.max(0, Math.floor(l.tricks)), grinds: Math.max(0, Math.floor(l.grinds)), bestChain: Math.max(0, Math.floor(l.bestChain)) }
+            }
+        } catch { /* no storage — this visit's book starts empty */ }
+        setLedgerV({ ...ledger })
+        const persistLedger = () => {
+            try { window.localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger)) } catch { /* this visit still counts */ }
+        }
         // #7970 — the rider's own store (grindcity.rider.v1): who you ride as is
         // not what you bought, so the card stays untouched. Junk rides THE LOCAL.
         // #8097 — the harness names the ride the way it names the rung (?rider=):
@@ -935,6 +969,11 @@ const GrindCityGame = () => {
             say(keeperGreet(shop, shopVisits))
         }
         const closeShop = () => { shopOpenRef.current = false; setShopOpen(false); clearTalk(); clearTimeout(soldFlashTimer.current); setSoldFlash(false); setSockLost(0) }   // the clerk stops mid-syllable when the customer leaves
+        // #9542 — the ledger screen: the same bridge family as the till, but the
+        // book is quiet — no keeper, no chatter, one chime. The recap is the
+        // run's story; this is the career's ledger. Both, never one for the other.
+        const openStats = () => { statsOpenRef.current = true; setStatsOpen(true); audioController.playTone(440, 0.05, 'square', 0.04) }
+        const closeStats = () => { statsOpenRef.current = false; setStatsOpen(false) }
         // Buying paints the live rig the tick it's paid for — the shop joy is
         // wearing it out the door. The buy-back badge earns its own jingle.
         const doBuy = (id) => {
@@ -1005,6 +1044,7 @@ const GrindCityGame = () => {
             audioController.playTone(390, 0.07, 'square', 0.05, 0.05)
         }
         hud.shopFn.current = { open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell, rider: doRider }
+        hud.statsFn.current = { open: openStats, close: closeStats }   // #9542 — the ledger bridge
         // #3941 slice 13: the attract demo — which beats the riding bot has
         // demonstrated this visit (memory only, never stored: watching is not
         // practice). demoId/demoT mirror the live chip's latch for the demo.
@@ -1207,6 +1247,7 @@ const GrindCityGame = () => {
         let bestSeed = 0         // #3374: the seed + pad log of that run — attract re-rides them
         let bestStage = 0        // #3941 slice 7: the rung that best line rode — the ghost re-lives it there
         let bestLog = []
+        let bestRig = null       // #9561: the rig the best line wore — the rig rides the wire, so the ghost re-lives the stance it recorded in (#7970)
         let attractIdx = 0
         // ── rival ghost (#3941 slice 6) ─────────────────────────────────────
         // A second sim instance re-riding the target line (all-time record ›
@@ -1507,13 +1548,18 @@ const GrindCityGame = () => {
         // chase to the tick a resumed run left from, so pace stays honest.
         const startGhost = (skip = 0) => {
             const rv = storedBank
-                ? { seed: storedBank.seed, log: storedBank.log, src: 'ALL-TIME', stage: storedBank.stage ?? 0 }
+                ? { seed: storedBank.seed, log: storedBank.log, src: 'ALL-TIME', stage: storedBank.stage ?? 0, rig: storedBank.rig }
                 : bestLog.length
-                    ? { seed: bestSeed, log: bestLog, src: 'YOUR BEST', stage: bestStage }
+                    ? { seed: bestSeed, log: bestLog, src: 'YOUR BEST', stage: bestStage, rig: bestRig }
                     : (ghostMemo || (ghostMemo = (() => { const b = makeBotLine(); return { seed: b.seed, log: b.log, src: 'THE PRO', stage: 0 } })()))
             // #3941 slice 7: re-live the record on ITS rung — stage money was
             // earned under stage rules, so the ghost skates the same ones.
-            ghostSim = makeGame(rv.seed, 'run', rv.stage); ghostSim.phase = 'play'
+            // #9561: the rig rides the wire too — armRival applies the record's
+            // rig at arm time, so the ghost re-lives the stance it recorded in
+            // (#7970: the stance multiplies the rig; a barefoot ghost races
+            // physics the record never rode). No rig (v1 banks, the witness
+            // recital) arms barefoot — slice 6's shape, byte-identical.
+            ghostSim = armRival(rv.seed, rv.stage, rv.rig)
             ghostLog = rv.log; ghostIdx = 0; ghostSrc = rv.src
             ghostAllTick = null; playerAllTick = null
             prevGhostProx = false; ghostPingCd = 0
@@ -1803,6 +1849,9 @@ const GrindCityGame = () => {
         let proxTicks159 = 0       // proximity ticks since the last kissVoices() read (QA telemetry)
         let flashT159 = 0          // glow clock for the kissed flash third (1.2 = the sim's dareFlashT window)
         let proxArmed159 = true    // the quiet-rise latch — groan-style: armed until it speaks
+        let linePulse = 0          // #9419 — the readout's growth pulse (s left, armed on a chainPts rise, decayed on pdt84)
+        let lastLinePts = 0        // #9419 — last frame's chainPts: the pulse's rising edge
+        let traceWas = false       // #9419 — last frame's airTrickOn: the arc's rising edge (one arc per air)
         const sound = (e) => {
             // #3379: attract ducks its bed to 0.6 so the banked line sits under the title.
             // The trick/land/bail/win voices used to play at street gain over that ducked
@@ -1975,6 +2024,12 @@ const GrindCityGame = () => {
             // nothing else reaches the game (no accidental drop-in mid-shop).
             if (shopOpenRef.current) {
                 if (c === 'Escape' || c === 'Backquote' || c === 'Slash' && ev.shiftKey) closeShop()
+                return
+            }
+            // #9542 — the ledger is open: same law as the till. Escape closes;
+            // nothing else reaches the game while the book is read.
+            if (statsOpenRef.current) {
+                if (c === 'Escape' || c === 'Backquote' || c === 'Slash' && ev.shiftKey) closeStats()
                 return
             }
             if (c === 'Escape' || c === 'Backquote' || c === 'Slash' && ev.shiftKey) {
@@ -2362,6 +2417,12 @@ const GrindCityGame = () => {
             const gb = bankGems(shop, pendingResult.gems + flowGiftN)
             if (gb.added > 0) { shop = gb.shop; persistShop(); setShopV({ ...shop }) }
             pendingResult.gemBank = gb.added
+            // #9542 — the career ledger banks where the wallet banks: the run's
+            // own counts join the book at the one finisher (attract lines return
+            // above, so the bots never bank). tricks/grinds are sums across the
+            // career; bestChain is the max — a chain is a peak, never a total.
+            ledger = { v: 1, tricks: ledger.tricks + sim.stats.tricks, grinds: ledger.grinds + sim.stats.grinds, bestChain: Math.max(ledger.bestChain, sim.stats.bestChain) }
+            persistLedger(); setLedgerV({ ...ledger })
             // #3941 slice 190 — THE WALLET TELLS: the cap stops eating in
             // silence. gemLost is the honest difference between what this run
             // asked to bank (gems + gift, the SAME number bankGems just read)
@@ -2410,6 +2471,7 @@ const GrindCityGame = () => {
                     bestSeed = sim.seed
                     bestLog = inputLog.slice()
                     bestStage = sim.stage   // #3941 slice 7: the ghost re-lives the record on its own rung
+                    bestRig = { ...sim.rig }   // #9561: the rig rides the wire — sim.rig is the truth the run wore (a resumed run's rig restored from its pack), copied so neither the bank nor the session best can be mutated after the fact
                     attractIdx = 0
                     // #3381: this visit just skated the best line, so the
                     // ALL-TIME marker waits for a later load. If the line also
@@ -2419,7 +2481,7 @@ const GrindCityGame = () => {
                     setAllTime(false)
                     const storedRec = storedBank && { score: storedBank.score, letters: storedBank.letters, won: storedBank.won }
                     if (beatsLine(storedRec, cand)) {
-                        storedBank = { v: 1, seed: bestSeed, log: bestLog, score: cand.score, letters: cand.letters, won: cand.won, stage: bestStage }
+                        storedBank = { v: 1, seed: bestSeed, log: bestLog, score: cand.score, letters: cand.letters, won: cand.won, stage: bestStage, rig: bestRig }   // #9561: the rig rides the bank — the rival re-lives the record on the body it recorded on
                         try { window.localStorage.setItem(STORE_KEY, JSON.stringify(storedBank)) } catch { /* no storage — the session remembers anyway */ }
                         if (pendingResult) pendingResult.allTime = true
                     }
@@ -3579,6 +3641,19 @@ const GrindCityGame = () => {
             }
             const ta84 = PERF ? performance.now() : 0
             stepParticles(fx.sparks, worldDt84); stepParticles(fx.spray, worldDt84); stepParticles(fx.burst, worldDt84); stepParticles(fx.dust, worldDt84)
+            // #9419 (squad slice — the line trace): the rotation arc rides the
+            // same world clock — it freezes on pause, like the particles. Fed
+            // vst (the board's rendered world spot), gated by stateOf's
+            // airTrickOn: a plain ollie draws nothing, a trick air draws. One
+            // arc per air: the buffer clears on the rising edge; after
+            // touchdown the ribbon keeps its samples and fades over
+            // TRACE_FADE seconds — presentation by construction, the sim
+            // never hears about any of it.
+            const traceOn = !!(st.air && st.airTrickOn)
+            if (traceOn && !traceWas) clearTrace(trace)
+            traceWas = traceOn
+            if (traceOn) { pushTrace(trace, vst.x, vst.y, vst.z); trace.fade = 1 }
+            stepTrace(trace, camera, worldDt84)
             // #3941 slice 198 — the water's own clocks ride the world's tempo:
             // cooldowns and ripples freeze exactly like the particles on pause.
             // Slice 202 — the same tick hands the live rings' field to the
@@ -4585,6 +4660,23 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac163 ? ` \u00b7 ${frac163}` : ''}` : frac163 ? `RISK ${frac163}` : ''
             if (lineTxt && hud.combo.current) hud.combo.current.textContent = hud.combo.current.textContent ? `${hud.combo.current.textContent} \u00b7 ${lineTxt}` : lineTxt
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
+            // #9419 (squad slice — the line trace): the live line readout — the
+            // unbanked line's points × multiplier, the eye's home mid-run. It
+            // reads the very pair the bank pays (chainPts × mult IS the bank's
+            // own product — #3233 read=commit), lives exactly as long as the
+            // chain (the tick it banks or bails, chain → 0, it clears), and
+            // pulses on every growth. Cabinet-side pulse on the pdt84 clock —
+            // the slice-8 presentation law: no sim field, no RUN_V.
+            if (st.chainPts > lastLinePts) linePulse = 0.18
+            lastLinePts = st.chainPts
+            if (linePulse > 0) linePulse = Math.max(0, linePulse - pdt84)
+            if (hud.lineReadout.current) {
+                const live = st.chain > 0
+                hud.lineReadout.current.textContent = live ? `${st.chainPts}\u00d7${st.mult}` : ''
+                const k = linePulse / 0.18
+                hud.lineReadout.current.style.opacity = live ? '1' : '0'
+                hud.lineReadout.current.style.transform = `translate(-50%,0) scale(${(1 + 0.22 * k).toFixed(3)})`
+            }
             // #3941 slice 156 — the kick timer decrements with the cabinet's own
             // pdt84 and retires on expiry; the msg tail and the flash suffix
             // below both read it, so ONE clock governs both voices.
@@ -5227,7 +5319,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         buf: BUF, aa: AA, lite: LITE, shadow: SHA,
                         cw: renderer.domElement.width, ch: renderer.domElement.height }
                 },
-                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) }, flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null }),
+                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, ledger: { ...ledger }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) }, flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -6082,6 +6174,12 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             where the run clock lives: the clock yields it the
                             band (mark bottom ≈ 52px + sat) and sits below. */}
                         <div ref={hud.time} className="absolute left-1/2 top-2 -translate-x-1/2 text-3xl font-bold text-white drop-shadow-[0_2px_0_rgba(0,0,0,.8)] [@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(3.5rem+var(--sat,0px))]" />
+                        {/* #9419 (squad slice — the line trace): the live line
+                            readout — points × multiplier, the eye's home
+                            mid-run, right under the clock the eye already
+                            visits. Gold = the line's own colour. MOUNT IS THE
+                            GATE: it lives in the play fragment alone. */}
+                        <div ref={hud.lineReadout} data-q="line-readout" className="pointer-events-none absolute left-1/2 top-[11%] whitespace-nowrap text-3xl font-black italic tracking-wide text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150 [@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(6.5rem+var(--sat,0px))]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         <div ref={hud.score} className="absolute bottom-3 left-3 text-4xl font-black italic text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.mult} className="absolute bottom-16 left-3 text-xl font-black italic text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.combo} data-q="pts" className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
@@ -6312,16 +6410,16 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             grammar as the crown card (rounded, black/60 family);
                             the blur is what keeps a gold card from reading as ink
                             on the title. */}
-                        <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6">
-                        <div data-q="attract-title" className="text-6xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
-                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80">FIVE PARKS · TWELVE LINES</div>
+                        <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6 [@media(max-height:500px)]:py-2">
+                        <div data-q="attract-title" className="text-6xl [@media(max-height:500px)]:text-4xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
+                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80 [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-[11px]">FIVE PARKS · TWELVE LINES</div>
                         {best && (
-                            <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>
+                            <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1 ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>
                                 {allTime ? 'ALL-TIME BEST LINE' : 'BEST LINE'} {best.score} PTS · {best.letters}/5{best.won ? ' ★ GOALS' : ''}
                             </div>
                         )}
                         {sharedPts != null && (
-                            <div className="mt-2 text-sm font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">SHARED LINE · {sharedPts} PTS</div>
+                            <div className="mt-2 text-sm font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-xs">SHARED LINE · {sharedPts} PTS</div>
                         )}
                         {/* #8321 — the mode buttons ARE the phone's drop-in: tap
                             RUN n / FREE SKATE and the seat's card rides in that
@@ -6333,7 +6431,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             none — the shop chip and resume line opt in the same
                             way), and Enter/Space on a focused chip rides the
                             shop chip's own keyboard arm. */}
-                        <div className="mt-6 sm:mt-8 flex gap-3 text-sm font-bold tracking-widest">
+                        <div className="mt-6 sm:mt-8 flex gap-3 text-sm font-bold tracking-widest [@media(max-height:500px)]:mt-2">
                             <button type="button" data-q="mode-run" onPointerDown={(e) => { e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('run') }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('run') } }} className={`pointer-events-auto rounded border px-3 py-1 ${mode === 'run' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>◀ RUN {stageSel + 1}</button>
                             <button type="button" data-q="mode-free" onPointerDown={(e) => { e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('free') }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('free') } }} className={`pointer-events-auto rounded border px-3 py-1 ${mode === 'free' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>FREE SKATE ▶</button>
                         </div>
@@ -6351,7 +6449,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             narrow screens — but the GRID stays, because the
                             grid is the answer to "I don't know if I can jump
                             to other levels". */}
-                        <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
+                        <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1 ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
                             {/* #3941 slice 169 — a complete ladder wears the ★. */}
                             ▲▼ {ladderDone ? '★ ' : ''}
                             {/* #5697 slice 170 — THE FINAL CARD's lobby face: the
@@ -6373,7 +6471,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             const park = PARKS.find((p) => p.id === br.park)
                             const cards = br.cards.length
                             return (
-                                <div data-q="stage-park" className={`mt-1 max-w-[88vw] text-center text-[9px] tracking-[0.14em] text-white/35 ${coachCard ? 'max-sm:hidden' : ''}`}>
+                                <div data-q="stage-park" className={`mt-1 max-w-[88vw] text-center text-[9px] tracking-[0.14em] text-white/35 [@media(max-height:500px)]:mt-0.5 ${coachCard ? 'max-sm:hidden' : ''}`}>
                                     {`${park ? park.name : br.park} · BRANCH ${br.branch + 1} OF ${LADDER.length} · ${cards} ${cards === 1 ? 'CARD' : 'CARDS'}`}
                                 </div>
                             )
@@ -6408,12 +6506,18 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             or the gold badge — so first-timers keep the clean
                             column QA asked for (#4080 item 1). Keyboard: Tab + Enter. */}
                         {shopV && (shopV.wallet > 0 || shopV.buyback || shopV.owned.length > 0) && (
-                            <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP{shopV.buyback ? ' · THE GAME OWNED' : ''}</span>
+                            <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1 ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP{shopV.buyback ? ' · THE GAME OWNED' : ''}</span>
+                        )}
+                        {/* #9542 — the ledger: the career the sim counts and the
+                            run throws away. It reads from the attract (and the
+                            over card), like the till does. Keyboard: Tab + Enter. */}
+                        {ledgerV && (
+                            <span data-q="stats-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() } }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/50 bg-black/50 px-3 py-1 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1">THE LEDGER</span>
                         )}
                         {/* #3470 waiting line — a run left mid-page waits right here;
                             R or tap continues it at the exact tick. */}
                         {pendingV && (
-                            <span data-q="resume-line" onPointerDown={(e) => { e.stopPropagation(); if (hud.resumeFn.current) hud.resumeFn.current() }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/60 bg-black/50 px-3 py-1 text-sm font-black italic tracking-[0.12em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse sm:tracking-[0.2em]">LINE WAITS · {pendingV.sim.score} PTS — R / TAP</span>
+                            <span data-q="resume-line" onPointerDown={(e) => { e.stopPropagation(); if (hud.resumeFn.current) hud.resumeFn.current() }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/60 bg-black/50 px-3 py-1 text-sm font-black italic tracking-[0.12em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse sm:tracking-[0.2em] [@media(max-height:500px)]:mt-1">LINE WAITS · {pendingV.sim.score} PTS — R / TAP</span>
                         )}
                         {/* #3941 slice 11 (#3964 finding 4): a visitor who has
                             never dropped in gets the line explained in one card —
@@ -6430,8 +6534,8 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             The capstones are read off LADDER (the branch
                             crowns — never hardcoded indices) and wear a gold
                             edge + 👑; the seat fills gold. */}
-                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">TWELVE CARDS · FIVE PARKS — TAP A CARD TO PICK IT</div>
-                        <div data-q="stage-grid" className="mt-2 grid grid-cols-3 gap-1.5">
+                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1">TWELVE CARDS · FIVE PARKS — TAP A CARD TO PICK IT</div>
+                        <div data-q="stage-grid" className="mt-2 grid grid-cols-3 gap-1.5 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1">
                             {STAGES.map((_, i) => {
                                 const cap = LADDER.some((b) => b.capstone === i)
                                 const sel = stageSel === i
@@ -6446,15 +6550,15 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             })}
                         </div>
                         {coachCard && (
-                            <div data-q="coach-card" className="mt-3 rounded border border-[#7dffb0]/40 bg-black/50 px-4 py-2 text-center">
+                            <div data-q="coach-card" className="mt-3 rounded border border-[#7dffb0]/40 bg-black/50 px-4 py-2 text-center [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:py-1">
                                 <div className="text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0]">FIRST LINE?</div>
-                                <div data-q="coach-lead" className="mt-1 max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85">{demoV.done ? 'SEEN IT ALL — NOW DROP IN' : 'WATCH THE LOCAL — LAND CLEAN TO BANK'}</div>
+                                <div data-q="coach-lead" className="mt-1 max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85 [@media(max-height:500px)]:mt-0.5">{demoV.done ? 'SEEN IT ALL — NOW DROP IN' : 'WATCH THE LOCAL — LAND CLEAN TO BANK'}</div>
                                 {/* #3941 slice 159 (#5556 gap #6) — the walk-by
                                     nudge: the FIRST LINE? card also names the
                                     hunt's prize, so a visitor learns the deck
                                     edge exists before the board ever bites. */}
-                                <div data-q="coach-hunt" className="mt-1 text-[10px] font-black tracking-[0.12em] text-[#ff8a3d]">THE DECKEDGE · LIP PAY 1.9 — HUNT IT</div>
-                                <div data-q="coach-tally" className="mt-1 text-[10px] font-black tracking-[0.14em]">
+                                <div data-q="coach-hunt" className="mt-1 text-[10px] font-black tracking-[0.12em] text-[#ff8a3d] [@media(max-height:500px)]:mt-0.5">THE DECKEDGE · LIP PAY 1.9 — HUNT IT</div>
+                                <div data-q="coach-tally" className="mt-1 text-[10px] font-black tracking-[0.14em] [@media(max-height:500px)]:mt-0.5">
                                     {DEMO_BEATS.map((id, i) => (
                                         <span key={id}>
                                             {i > 0 && <span className="text-white/25"> · </span>}
@@ -6467,7 +6571,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                 )}
                             </div>
                         )}
-                        <div className="mt-5 sm:mt-10"><AttractMessage messages={[...MESSAGES, ...(ladderDone ? [LADDER_DONE_MSG] : []), PRESS]} /></div>
+                        <div className="mt-5 sm:mt-10 [@media(max-height:500px)]:mt-2"><AttractMessage messages={[...MESSAGES, ...(ladderDone ? [LADDER_DONE_MSG] : []), PRESS]} /></div>
                         </div>
                         </div>
                     </div>
@@ -6567,6 +6671,11 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             the gems you just banked are warm. */}
                         {shopV && (shopV.wallet > 0 || shopV.buyback || shopV.owned.length > 0) && (
                             <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP — NEW GEAR</span>
+                        )}
+                        {/* #9542 — the ledger is loudest right after a run: the
+                            career the run just fed is warm in the book. */}
+                        {ledgerV && (
+                            <span data-q="stats-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() } }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/50 bg-black/50 px-3 py-1 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">THE LEDGER</span>
                         )}
                         <div className="mt-6 animate-pulse text-sm font-bold tracking-[0.4em] text-[#ffd35e]">SPACE — BACK TO THE PLAZA · S — SHARE</div>
                     </div>
@@ -6731,6 +6840,33 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     {sockLost > 0 && <div data-q="sock-lost" className="mt-3 max-w-[92vw] text-center text-[11px] font-black italic tracking-[0.16em] text-[#ff4d4d]">TILL FULL — {sockLost} ◆ LOST</div>}
                     {shopV.buyback && <div data-q="buyback" className="mt-3 max-w-[92vw] animate-pulse text-center text-[11px] font-black italic tracking-[0.16em] text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.5)]">◆ YOU BOUGHT BACK THE GAME ◆ THANKS FOR KEEPING THE PLAZA ALIVE</div>}
                     <div data-q="shop-exit" className="mt-4 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
+                </div>
+            )}
+            {/* #9542 — THE LEDGER: the career's book. The sim counts tricks
+                landed, grinds held and the best chain every single run, and the
+                run throws the career away — the book keeps it (grindcity.ledger.v1,
+                banked at the one finisher where the wallet banks). The recap is
+                the run's story, this is the career's ledger — both, never one for
+                the other. The shop's own language (mono, black, gem-green and
+                gold), never a copied layout: a chain is a peak, so it wears gold
+                and the sums wear green. */}
+            {statsOpen && ledgerV && (
+                <div data-q="stats-screen" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#0a0a12] font-mono select-none" onPointerDown={() => { if (hud.statsFn.current) hud.statsFn.current.close() }}>
+                    <div className="text-2xl font-black italic tracking-[0.25em] text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">THE LEDGER</div>
+                    <div className="mt-1 text-[10px] font-bold tracking-[0.3em] text-white/50">THE CAREER'S BOOK — EVERY RUN COUNTS</div>
+                    <div className="mt-6 flex items-baseline gap-3">
+                        <span className="text-[10px] font-bold tracking-[0.3em] text-white/50">TRICKS LANDED</span>
+                        <span data-q="stats-tricks" className="text-3xl font-black italic text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">{ledgerV.tricks}</span>
+                    </div>
+                    <div className="mt-3 flex items-baseline gap-3">
+                        <span className="text-[10px] font-bold tracking-[0.3em] text-white/50">GRINDS HELD</span>
+                        <span data-q="stats-grinds" className="text-3xl font-black italic text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">{ledgerV.grinds}</span>
+                    </div>
+                    <div className="mt-3 flex items-baseline gap-3">
+                        <span className="text-[10px] font-bold tracking-[0.3em] text-white/50">BEST CHAIN</span>
+                        <span data-q="stats-chain" className="text-3xl font-black italic text-[#ffd700] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">{ledgerV.bestChain}</span>
+                    </div>
+                    <div data-q="stats-exit" className="mt-6 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
                 </div>
             )}
             <VirtualControls visible={screen === 'play' && !paused} />

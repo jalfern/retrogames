@@ -238,6 +238,35 @@ r.check('the banner hands the sky over to the script', !!st, `phase=${(await pro
         `phase=${q.phase} wave=${q.wave} cities=${q.cities.filter(Boolean).length}`)
 }
 
+// ---- #9494 bullet 2: the between-wave scoring screen ----
+// The arcade paused on a screen that counted each surviving city and base;
+// a drained wave must raise the panel with the true breakdown — cities ×10,
+// tubes ×5, the bonus and the ledger — not the old bare-total toast.
+{
+    await ensureSetup({ wave: 1, drain: true })
+    // the panel rides syncHud's 80 ms throttle — wait for it to be UP, not
+    // just for the phase to flip, or the probe lands in the throttle window
+    await page.waitForFunction(() => { const p = window.__mbTest.probe(); return p.phase === 'clear' && p.bonusOn === true }, null, { timeout: 15000 })
+    const b = await probe()
+    r.check('a drained wave raises the scoring screen', b.bonusOn === true, `phase=${b.phase} bonusOn=${b.bonusOn}`)
+    const ammo = b.bases.filter((x) => x.alive).reduce((n, x) => n + x.ammo, 0)
+    const cities = b.cities.filter(Boolean).length
+    const panel = await page.evaluate(() => document.querySelector('[data-hud="bonus"]')?.textContent || '')
+    r.check('the panel counts every city and tube (the arcade breakdown)',
+        panel.includes('WAVE 2 CLEAR') && panel.includes(`+${cities * 10}`) && panel.includes(`+${ammo * 5}`) && panel.includes(`+${cities * 10 + ammo * 5}`),
+        `panel="${panel}" cities=${cities} tubes=${ammo}`)
+    r.check('and the score carries the same bonus', b.score === cities * 10 + ammo * 5, `score=${b.score}`)
+    // duo: the ledger line replaces the solo SCORE line (the old toast's P1/P2)
+    await setup({ wave: 1, drain: true, twoP: true, cpu: [false, true] })
+    await page.waitForFunction(() => { const p = window.__mbTest.probe(); return p.phase === 'clear' && p.bonusOn === true }, null, { timeout: 15000 })
+    const d2 = await probe()
+    const panel2 = await page.evaluate(() => document.querySelector('[data-hud="bonus"]')?.textContent || '')
+    r.check('the duo panel keeps the seat ledger', d2.bonusOn === true && panel2.includes('1P') && panel2.includes('2P')
+        && panel2.includes(String(d2.pscore[0]).padStart(6, '0')) && panel2.includes(String(d2.pscore[1]).padStart(6, '0')),
+        `bonusOn=${d2.bonusOn} panel="${panel2}"`)
+    await setup({ twoP: false }) // hand the board back to solo for the next block
+}
+
 // ---- the map goes dark, a key brings it back ----
 {
     await ensureSetup({ wave: 1, quiet: true })
@@ -254,6 +283,10 @@ r.check('the banner hands the sky over to the script', !!st, `phase=${(await pro
     await wait(1400)
     let o = await probe()
     r.check('the over screen is up', o.screen === 'over', `screen=${o.screen}`)
+    // #9467 scout: the arcade entered EVERY game's score — a dark map is its
+    // normal ending, not a void. A lost run must still enter the hall of fame.
+    r.check('a lost run still enters the hall of fame', o.board.some((b) => b.score === o.score),
+        `board=${JSON.stringify(o.board)} score=${o.score}`)
     await page.keyboard.press('KeyZ')
     await wait(400)
     o = await probe()

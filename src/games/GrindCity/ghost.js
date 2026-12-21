@@ -9,7 +9,7 @@
 //
 // Pure module: no DOM, no three.js, no randomness beyond sim.js's seeded rng.
 
-import { makeGame, step, stateOf, packIn, unpackIn } from './sim.js'
+import { makeGame, step, stateOf, packIn, unpackIn, applyRig } from './sim.js'
 import { makeBot, botPad } from './planner.js'
 
 /** Fixed seed for the witness-bot fallback rival — every plaza without a
@@ -33,6 +33,22 @@ export function makeBotLine(seed = RIVAL_SEED) {
     return { seed, log, score: s.score, letters: Object.keys(s.letters).length, won: !!s.won }
 }
 
+/** Arm the rival sim for a recorded line (#9561 — the rig rides the wire).
+ *  The record's rig is applied at arm time, so the ghost re-lives the record
+ *  on the same body it recorded on: #7970's law is that the rider's stance
+ *  MULTIPLIES the gear rig (pop/roll/land), and a ghost on a default body
+ *  races physics the record never rode. A record with no rig (v1 banks, the
+ *  witness recital) arms barefoot — applyRig's floor — byte-identical to
+ *  slice 6's bare sim. The arm is the whole door: makeGame + play phase +
+ *  the rig, in that order, so the ghost's first stepped tick already reads
+ *  the record's stance. */
+export function armRival(seed, stage = 0, rig) {
+    const s = makeGame(seed, 'run', stage)
+    s.phase = 'play'
+    if (rig) applyRig(s, rig)
+    return s
+}
+
 /** Re-live a recorded line and report its race facts. The cabinet tracks the
  *  ghost live (it re-steps the log itself), but grindcheck uses this to PROVE
  *  the re-sim identity: same seed + same pads ⇒ same score, same letters, and
@@ -41,9 +57,13 @@ export function makeBotLine(seed = RIVAL_SEED) {
  *  #3941 slice 7: pass the record's stage so the ghost re-lives the tour money
  *  it actually earned — a stage-2 record re-run under stage-0 rules would race
  *  a lower score than the one it recorded. Omitted/old banks mean stage 0,
- *  which is byte-identical to slice 6's behaviour. */
-export function raceFrom(seed, log, stage = 0) {
-    const s = makeGame(seed, 'run', stage); s.phase = 'play'
+ *  which is byte-identical to slice 6's behaviour.
+ *  #9561: pass the record's rig so the re-live rides the body the pads were
+ *  recorded on — the identity law extends to rigged records (a barefoot
+ *  re-live of rigged pads is a different line, not the record). Omitted rig
+ *  means barefoot — byte-identical to the pre-#9561 shape. */
+export function raceFrom(seed, log, stage = 0, rig) {
+    const s = armRival(seed, stage, rig)
     let allTick = null
     for (let i = 0; i < log.length && s.phase === 'play'; i++) {
         step(s, unpackIn(log[i])); s.events.length = 0

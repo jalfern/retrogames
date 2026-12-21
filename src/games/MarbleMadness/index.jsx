@@ -10,7 +10,7 @@ import { makeGame, step, CFG } from './sim.js'
 import { RACES, GRID, W, H, TW, TH, TZ, PAIRS, SKY_TOP, SKY_BOT, SIDE1, SIDE2, tileTint, bedFor, musicStepFor } from './levels.js'
 import { dynamicsFor } from './dynamics.js'
 import { wobbleAt, knockVibrato, WOBBLE_TICKS } from './wobble.js'
-import { ZOOM_BASE, ZOOM_SMOOTH, targetZoom } from './camera.js'
+import { ZOOM_BASE, ZOOM_SMOOTH, targetZoom, goalCompass } from './camera.js'
 import { plan, bfsPath, press, decide } from './planner.js'
 import { padState } from '../../utils/padState'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
@@ -147,6 +147,10 @@ const MarbleMadnessGame = () => {
                 case 'shatter': audioController.playNoise(0.25, 0.3); audioController.playSweep(900, 120, 0.3, 'sawtooth', 0.18); audioController.duckMusic(0.55, 0.5); break
                 case 'void': audioController.playSweep(700, 90, 0.45, 'sine', 0.18); audioController.duckMusic(0.55, 0.5); break
                 case 'munch': audioController.playSweep(500, 90, 0.2, 'square', 0.2); audioController.duckMusic(0.55, 0.5); break
+                // #9520 gap 1: the clock running out was the quietest death in
+                // the game — no sfx case at all. The cabinet's answer is a
+                // buzzer: a low square saw-down under a noise bed, music ducked.
+                case 'timeUp': audioController.playSweep(320, 55, 0.55, 'square', 0.2); audioController.playNoise(0.2, 0.22); audioController.duckMusic(0.5, 0.55); break
                 case 'acid': audioController.playSweep(300, 80, 0.35, 'sawtooth', 0.18); break
                 case 'bounce': audioController.playSweep(250, 700, 0.15, 'sine', 0.16); break
                 case 'throw': audioController.playSweep(200, 900, 0.2, 'triangle', 0.15); break
@@ -180,11 +184,21 @@ const MarbleMadnessGame = () => {
                     if (ev.type === 'raceClear') banner = { text: `RACE CLEAR  +${ev.pts}`, t: 120, big: true }
                     if (ev.type === '1up') banner = { text: '1UP!', t: 90, big: true }
                     if (ev.type === 'win') banner = { text: 'COURSE COMPLETE!', t: 240, big: true }
+                    // #9520 gap 1: TIME UP! — t tied to the dying beat
+                    // (CFG.deathT 90): the banner clears exactly when the GAME
+                    // OVER card lands, never stacking onto it.
+                    if (ev.type === 'timeUp') banner = { text: 'TIME UP!', t: 88, big: true }
                 }
-                if (ev.type === 'shatter' || ev.type === 'void' || ev.type === 'munch') {
+                // #9520 gap 1: timeUp joins the death branch — the burst lands on
+                // the marble's own tile. The sim event carries no coordinates
+                // (sim.js stays untouched: hashes and the attract replay stay
+                // bit-identical), and consumeEvents runs the tick the event
+                // fired, so gs.m IS the spot the clock ran out on.
+                if (ev.type === 'shatter' || ev.type === 'void' || ev.type === 'munch' || ev.type === 'timeUp') {
                     shake = 12
+                    const ex = ev.x ?? gs.m.x, ey = ev.y ?? gs.m.y
                     for (let i = 0; i < 16; i++) particles.push({
-                        x: isoX(ev.x, ev.y), y: isoY(ev.x, ev.y, ev.z ?? gs.m.z),
+                        x: isoX(ex, ey), y: isoY(ex, ey, ev.z ?? gs.m.z),
                         vx: (Math.random() - 0.5) * 3.4, vy: -Math.random() * 3 - 0.4, life: 46,
                         c: ['#ff5060', '#ffb060', '#fff', '#d03040'][i % 4],
                     })
@@ -658,6 +672,46 @@ const MarbleMadnessGame = () => {
             particles = particles.filter((p) => p.life > 0)
             ctx.restore()
 
+            // #9437 scout round 1 — the goal compass. The push-in camera loses
+            // the gold ring off-screen at race start and in every narrow
+            // section (the attract diorama never had this problem — it frames
+            // the whole course), so the player steered by feel. While the ring
+            // is off-canvas, an edge chevron in the ring's own gold points at
+            // it and a tile count names the distance. Painter-only; the sim
+            // never sees it and stateHash is untouched.
+            if (gs.phase === 'play' && !gs.end && gs.race) {
+                const gc = gs.race.goal
+                const gz = gs.heights[gc.r]?.[gc.c] ?? 0
+                const [gx, gy] = toScreen(gc.c + 0.5, gc.r + 0.5, gz)
+                const mp = marblePx()
+                const comp = goalCompass(gx, gy, mp.x, mp.y, { w: W, h: H, top: 20, margin: 14, slack: 14 })
+                if (comp) {
+                    ctx.save()
+                    ctx.globalAlpha = 0.72 + 0.28 * Math.sin(gs.tick * 0.09)
+                    ctx.translate(comp.x, comp.y)
+                    ctx.rotate(comp.angle)
+                    // chevron in the ring's gold with the world's dark 1px rim
+                    ctx.beginPath()
+                    ctx.moveTo(7, 0); ctx.lineTo(-5, -6); ctx.lineTo(-2, 0); ctx.lineTo(-5, 6)
+                    ctx.closePath()
+                    ctx.fillStyle = '#ffd75e'
+                    ctx.strokeStyle = 'rgba(6,8,24,0.8)'
+                    ctx.lineWidth = 1.5
+                    ctx.fill(); ctx.stroke()
+                    ctx.restore()
+                    // distance in tiles, gold on dark, inboard of the chevron
+                    const dist = Math.max(1, Math.round(Math.hypot(gc.c + 0.5 - gs.m.x, gc.r + 0.5 - gs.m.y)))
+                    const tx = comp.x - Math.cos(comp.angle) * 17
+                    const ty = comp.y - Math.sin(comp.angle) * 17 + 3
+                    ctx.font = 'bold 9px monospace'
+                    ctx.textAlign = 'center'
+                    ctx.fillStyle = 'rgba(6,8,24,0.85)'
+                    ctx.fillText(`GOAL ${dist}`, tx + 1, ty + 1)
+                    ctx.fillStyle = '#ffd75e'
+                    ctx.fillText(`GOAL ${dist}`, tx, ty)
+                }
+            }
+
             // ---- HUD (drawn in every mode: the cabinet's attract bled the live
             // race/timer/score of the demo — #1758 item 3. The attract card starts
             // at y=60, clear of this 20px band, so ART.md rule 6 still holds, and
@@ -803,6 +857,15 @@ const MarbleMadnessGame = () => {
             if (mode === 'attract' || gs.end) {
                 startRun()
                 audioController.unlock?.()
+                // #9520 gap 4: the attract hint promises "Y — WATCH THE PROVEN
+                // ROUTE" — but Y used to fall through this branch and start a
+                // plain run like any key. Y here now seats the autopilot into
+                // the run it just started (startRun clears the seat by design,
+                // #1637 — seat AFTER), so the hint tells the truth, and the
+                // tick-0 seat IS the proven route (the scout's trial: the
+                // tick-0 seat wins COURSE COMPLETE 731700). Every other
+                // attract key still starts a plain run.
+                if (isWatchKey(e)) { watchingRef.current = true; setWatching(true); playWatchStart() }
                 return
             }
             // #1637 WATCH: Y seats the BFS autopilot at any live course state
@@ -879,7 +942,10 @@ const MarbleMadnessGame = () => {
             // #1637 watchcheck pilot drives these
             watching: () => watchingRef.current, watchSfx: watchSfxLog,
             probe: () => ({ screen: mode === 'play' ? (gs.end ? 'over' : 'play') : mode, score: gs.score, clears: gs.clears, deaths: gs.deaths, lives: gs.lives, end: gs.end, x: gs.m.x, y: gs.m.y, race: gs.raceIdx }),
-            camSpy: () => { const mm = gs && gs.m; return { zoom: camZoom, target: mm ? targetZoom(gs.heights, GRID, Math.floor(mm.y), Math.floor(mm.x)) : ZOOM_BASE, cell: mm ? [Math.floor(mm.x), Math.floor(mm.y)] : null } } }
+            camSpy: () => { const mm = gs && gs.m; return { zoom: camZoom, target: mm ? targetZoom(gs.heights, GRID, Math.floor(mm.y), Math.floor(mm.x)) : ZOOM_BASE, cell: mm ? [Math.floor(mm.x), Math.floor(mm.y)] : null } },
+            // #9520 gap 1: the death landing is painter-side — the live gate
+            // reads the banner/burst/shake the events actually produced.
+            deathSpy: () => ({ shake, particles: particles.length, banner: banner ? banner.text : null }) }
 
         // #1473 seedpin: report the run seed every build (hazard waves are pure
         // tick functions; seed travels with the state for exact replays).

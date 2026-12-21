@@ -21,6 +21,10 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
     const mirrorRef = useRef(null)
     const touchRef = useRef(null)
     const [groups, setGroups] = useState(null)
+    // #9529: per-page overflow flags — a page whose packed height exceeds the
+    // body can never be paged INTO fitting (an oversized block claims a page
+    // and still overflows), so that page scrolls instead of clipping.
+    const [pageOver, setPageOver] = useState([])
     const [page, setPage] = useState(0)
     // hint starts on: it renders only while pages > 1, and the effect below
     // schedules its 3 s fade (no synchronous setState in an effect body).
@@ -199,7 +203,16 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
         const cqIdx = bs.findIndex((b) => b.key === 'cq')
         const together = chIdx >= 0 && cqIdx > chIdx ? [{ from: chIdx, to: cqIdx }] : []
         const g = packPages(heights, avail, 8, together)
+        // #9529: mark the pages whose packed height exceeds the body — those
+        // pages scroll (see the body's class below) instead of clipping. Same
+        // gap rule as the packer: 8px between blocks sharing a page.
+        const over = g.map((idxs) => {
+            let h = 0
+            for (let i = 0; i < idxs.length; i++) h += heights[idxs[i]] + (i > 0 ? 8 : 0)
+            return h > avail
+        })
         setGroups(g)
+        setPageOver(over)
         setPage((p) => Math.min(p, g.length - 1))
     }, [])
 
@@ -222,6 +235,11 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
     const visible = groups
         ? (groups[Math.min(page, groups.length - 1)] || []).map((i) => blocks[i])
         : blocks
+    // #9529: the current page is taller than the body → it SCROLLS. The two
+    // classes pair: justify-center on overflowed flex content pushes the top
+    // of the content out of the scrollport, where no scroll can reach it, so
+    // an overflowing page starts at the top instead.
+    const overNow = !!pageOver[Math.min(page, pageOver.length - 1)]
 
     // #4984: the pager (and its hint) mount only once groups exceed one page —
     // i.e. AFTER measure() packed the pages against the PRE-pager body height.
@@ -256,6 +274,14 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
         }
     }, [page])
 
+    // #9529: an oversized page scrolls; the scroll container survives page
+    // swaps, so landing on a new page starts at its top — a stale offset
+    // would otherwise leak across pages (or clamp mid-content).
+    useEffect(() => {
+        const body = bodyRef.current
+        if (body && body.scrollTop) body.scrollTop = 0
+    }, [page])
+
     const onPointerDown = (e) => { touchRef.current = e.clientX }
     const onPointerUp = (e) => {
         if (touchRef.current == null) return
@@ -281,7 +307,7 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
             // viewport, escaping any container; for root-mounted titles the box
             // is identical (their root is fixed inset-0), so the sheet reads
             // the same everywhere.
-            className="fixed inset-0 bg-black/95 flex flex-col items-center text-white z-50 p-6 font-mono overflow-hidden"
+            className="fixed inset-0 bg-black/95 flex flex-col items-center text-white z-50 p-6 [@media(max-height:500px)]:px-4 [@media(max-height:500px)]:pt-3 [@media(max-height:500px)]:pb-[calc(env(safe-area-inset-bottom)+0.5rem)] font-mono overflow-hidden"
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
         >
@@ -301,7 +327,7 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
                     {blocks}
                 </div>
 
-                <div data-help-body="" ref={bodyRef} className="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-hidden">
+                <div data-help-body="" ref={bodyRef} className={`absolute inset-0 flex flex-col items-center gap-2 ${overNow ? 'overflow-y-auto justify-start' : 'justify-center overflow-hidden'}`}>
                     {visible}
                 </div>
             </div>
@@ -350,9 +376,12 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
             {/* #6168 slice 3 — an optional pinned action menu, above the mute
                 row and RESUME (outside the paged body, so the help pager never
                 competes with it). The cursor rides `actionSel`; ▲▼/A/ENTER are
-                the game's keys, a tap picks directly. */}
+                the game's keys, a tap picks directly. #9518: on a short
+                viewport (phone landscape, 844x390) the vertical menu alone ate
+                140px of the column and crushed the paged body to a sliver —
+                there it packs as one centered row instead. */}
             {actions?.length > 0 && (
-                <div data-season-menu="" className="mt-2 flex flex-col gap-1 w-full max-w-xs shrink-0">
+                <div data-season-menu="" className="mt-2 flex flex-col gap-1 w-full max-w-xs shrink-0 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:flex-wrap [@media(max-height:500px)]:justify-center [@media(max-height:500px)]:w-auto [@media(max-height:500px)]:max-w-full">
                     {actionsTitle && (
                         <div className="text-center text-[10px] tracking-[0.3em] text-gray-400">{actionsTitle}</div>
                     )}
@@ -395,12 +424,14 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
 
             <button
                 onClick={onResume}
-                className="mt-4 mb-1 px-8 py-3 bg-[#ff0000] text-white font-bold text-xl hover:bg-[#cc0000] transition-colors border-2 border-white animate-pulse"
+                className="mt-4 mb-1 px-8 py-3 bg-[#ff0000] text-white font-bold text-xl hover:bg-[#cc0000] transition-colors border-2 border-white animate-pulse [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:py-2 [@media(max-height:500px)]:text-lg"
             >
                 RESUME GAME
             </button>
 
-            <div className="text-sm text-gray-500 mb-1">
+            {/* #9518: the "Press '?'…" line is redundant with the pager hint on
+                a short viewport — it buys 24px for the help body there. */}
+            <div className="text-sm text-gray-500 mb-1 [@media(max-height:500px)]:hidden">
                 Press '?' or click Resume to continue
             </div>
         </div>

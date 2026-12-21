@@ -316,6 +316,51 @@ r.check('#3949: the end card offers RETRY (the arcade continue — a lost run mu
     r.check('the riders the player trained reached the exit', p.exited >= 3, `exited=${p.exited}`)
 }
 
+// #9424 round-2 scout: a cleared ledge must ADVANCE — the 1991 rule. The win
+// card is the only place this can be tested, and the run just won: this is it.
+// (Round 1 found the gap: the card promised a series but offered only RETRY,
+// so boards 2–8 were unreachable in normal play.)
+{
+    await wait(1200)   // the card's 900 ms settle must pass before ENTER counts
+    const nextLabel = await page.evaluate(() => {
+        const b = document.querySelector('[data-lem-next]')
+        return b ? b.textContent.trim() : null
+    })
+    r.check("#9424: the win card offers NEXT LEDGE (clear advances — the original's rule)",
+        nextLabel !== null && /NEXT/.test(nextLabel), `btn=${nextLabel}`)
+    await key('Enter')
+    await wait(500)
+    {
+        const p = await probe()
+        r.check('#9424: NEXT LEDGE loads the next board, live (THE MASSIF)',
+            p.screen === 'play' && p.level === 1 && p.name === 'THE MASSIF',
+            `level=${p.level} name=${p.name} screen=${p.screen}`)
+    }
+    // Restore for the legs below — a live MASSIF run must not leak into them.
+    // Crank the SPEED DIAL (real keys) so the squad releases fast, wait for
+    // every body, then N — the original's panic button — wipes them and the
+    // run ends in defeat. The loss card returns and the existing KeyJ→attract
+    // leg continues exactly as before.
+    for (let i = 0; i < 8; i++) await key('BracketRight')
+    for (let i = 0; i < 60; i++) {
+        const q = await probe()
+        if (q.spawned >= q.spawnCount) break
+        await wait(500)
+    }
+    let q = await probe()
+    if (q.screen === 'play') await key('KeyN')   // nothing left to arm: the run already ended
+    let ended = null
+    for (let i = 0; i < 30; i++) {
+        ended = await probe()
+        if (ended.screen === 'over') break
+        await wait(500)
+    }
+    r.check('#9424: the next board is playable to its own end (NUKE closes it)',
+        ended && ended.screen === 'over', `screen=${ended && ended.screen}`)
+    r.check('#9424: a LOST run offers no NEXT LEDGE (advance is earned, not given)',
+        await page.evaluate(() => !document.querySelector('[data-lem-next]')))
+}
+
 // restart + pause
 await wait(1100)
 await key('KeyJ')

@@ -14,6 +14,13 @@
 //           the condor's far side of every patrol — the only safe stand.
 //   L3 only PLAT row 3, cols 8-10: the carrot shelf, three cells above the
 //           single-jump ceiling of the game (rise 2.1). Nobody is that tall.
+//
+// Ground beasts (#9465): every mountain walks with one animal on the floor
+// row, same fixed-patrol idiom as the condors. The band lives in the OPEN
+// approach (cols 1-4) because that is the only ground a full jump (rise 2.1)
+// clears — under the massif the jump ceiling is 0.5 and a beast there would
+// be a wall, not a dodge. The band's left reach (min - 0.75) stays clear of
+// the spawn at 2.5, so an idle climber is never touched before the walk.
 
 import { W, H, EMPTY, ICE, ROCK, PLAT } from './sim.js'
 
@@ -41,6 +48,7 @@ export const LEVELS = [
         // out onto the shelf, take the carrot. No hazard, one muscle.
         name: 'FIRST FROST',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 5],
+        beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.025, dir: -1 }],
         proves: ['dig'],
         build: () => mountain(),
     },
@@ -52,6 +60,7 @@ export const LEVELS = [
         name: 'CONDOR PASS',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 5],
         birds: [{ x: 12.6, y: 4.5, min: 8.9, max: 13.2, spd: 0.04, dir: -1 }],
+        beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.03, dir: -1 }],
         proves: ['dig', 'dodge'],
         build: () => mountain(),
     },
@@ -64,6 +73,7 @@ export const LEVELS = [
         // a head (two cells up, short arm) cannot lean the last step.
         name: 'THE STACK',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 1],
+        beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.035, dir: -1 }],
         proves: ['dig', 'shoulder'],
         build: () => mountain({ high: true }),
     },

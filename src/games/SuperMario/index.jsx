@@ -184,19 +184,22 @@ const HILL_GRAIN_SMALL = [
     [16, 5, 0], [26, 8, 1], [11, 14, 1], [19, 16, 0],
 ]
 
-// ---- Sky gradient (#5587 art pass; #7286 polish gap 1) -------------------
+// ---- Sky gradient (#5587 art pass; #7286 polish gap 1; #9378 art pass) -----
 // The surface sky was three hard bands (72-88 px each) joined by 2 px checker
 // seams: at play distance the bands read as stripes and the seams as
 // artifacts. The fix stays inside the era AND inside ART.md bar #3: the same
-// blue family sampled as EIGHT narrow 30-row steps (deep zenith → base →
-// lifted horizon, the in-between tones mixed in code). Each step differs from
-// its neighbour by only ~6/255 per channel, so at play distance the steps read
-// as one gradient with no seam and no dither noise — the "narrower band
-// steps" half of the critique, chosen over a dithered falloff after a
-// screenshot pass showed the checker speckle reading as grain at 2x zoom.
-// Rendered once into an offscreen canvas at logical resolution and blitted per
-// frame (smoothing is off). The underground/castle sky stays flat: the dark
-// biomes have no horizon glow.
+// blue family mixed in code, deep zenith → base → lifted horizon. #7286
+// sampled it as eight narrow 30-row steps and rejected a dithered falloff
+// after a screenshot pass showed the checker speckle reading as grain at 2x
+// zoom. The #9378 pass found eight steps still banded at desktop scale — a
+// ~6/255 step spread over an ~88 screen-px stripe reads as a stripe, not a
+// gradient. So the steps go away entirely: one mixed row per scanline (240
+// rows, once, into the cached canvas). Neighbour rows differ by <1/255, so
+// there is no step, no seam and no dither noise — the grain lesson of #7286
+// and the gradient of bar #3 in the same move. Rendered once into an
+// offscreen canvas at logical resolution and blitted per frame (smoothing is
+// off). The underground/castle sky stays flat: the dark biomes have no
+// horizon glow.
 function mixHex(a, b, t) {
     const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16)
     const out = [16, 8, 0].map(s => {
@@ -205,7 +208,6 @@ function mixHex(a, b, t) {
     })
     return '#' + out.map(v => v.toString(16).padStart(2, '0')).join('')
 }
-const SKY_STEPS = 8
 let skyGradCache = null
 function skyGradientCanvas() {
     if (!skyGradCache) {
@@ -213,11 +215,10 @@ function skyGradientCanvas() {
         skyGradCache.width = VIEW_W
         skyGradCache.height = VIEW_H
         const g = skyGradCache.getContext('2d')
-        const band = VIEW_H / SKY_STEPS
-        for (let k = 0; k < SKY_STEPS; k++) {
-            const t = k / (SKY_STEPS - 1)
+        for (let y = 0; y < VIEW_H; y++) {
+            const t = y / (VIEW_H - 1)
             g.fillStyle = t <= 0.5 ? mixHex(C.skyDeep, C.sky, t * 2) : mixHex(C.sky, C.skyLight, (t - 0.5) * 2)
-            g.fillRect(0, Math.round(k * band), VIEW_W, Math.ceil(band))
+            g.fillRect(0, y, VIEW_W, 1)
         }
     }
     return skyGradCache

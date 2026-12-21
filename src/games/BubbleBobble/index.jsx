@@ -20,7 +20,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { CELL, COLS, W, H, FIELD_Y0, FLOOR_ROW, LETTERS, fruitStage } from './levels.js'
-import { makeGame, step, stateHash, CFG, SHOP_ITEMS } from './sim.js'
+import { makeGame, step, stateHash, CFG, SHOP_ITEMS, zap } from './sim.js'
 import { plan, decide } from './planner.js'
 import { makeSlot, setSlotKind, padFor } from '../../utils/slotSources'
 import { slotPad } from '../../utils/onePad'
@@ -97,6 +97,11 @@ const Bob = () => {
         const handleEvents = (evts) => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 260) evLog.splice(0, evLog.length - 260)
+            // #9456: the lightning volley lands as ONE readout and ONE crackle,
+            // never seven toasts in one frame — count the zapKills up front so
+            // the LIGHTNING! branch can carry the volley total in its own toast
+            const zapN = evts.reduce((n, e) => n + (e.type === 'zapKill' ? 1 : 0), 0)
+            let zapRings = 0
             for (const e of evts) {
                 if (e.type === 'blow') audioController.playSweep(300, 520, 0.08, 'sine', 0.05)
                 else if (e.type === 'trap') { say('TRAPPED!'); audioController.playSweep(620, 300, 0.14, 'sine', 0.07); burst(e.x, e.y, 5, '#cfe8ff'); ring(e.x, e.y, '#bfe0ff') }
@@ -108,7 +113,11 @@ const Bob = () => {
                 else if (e.type === 'letter') { say(e.ch); audioController.playTone(880, 0.09, 'square', 0.07) }
                 else if (e.type === 'extend') { say('EXTEND! 1UP'); audioController.playSweep(440, 1760, 0.5, 'square', 0.09) }
                 else if (e.type === 'power') { say('POWER-UP!'); audioController.playSweep(330, 880, 0.3, 'triangle', 0.08) }
-                else if (e.type === 'lightning') { say('LIGHTNING!'); audioController.playNoise(0.25, 0.1); audioController.playSweep(2000, 200, 0.35, 'sawtooth', 0.08); shake = 8 }
+                else if (e.type === 'lightning') { say(zapN ? `LIGHTNING! ZAP +${zapN * 100}` : 'LIGHTNING!'); audioController.playNoise(0.25, 0.1); audioController.playSweep(2000, 200, 0.35, 'sawtooth', 0.08); shake = 8 }
+                // #9456: each zapped enemy pops where it stood — burst on every
+                // kill, ring on the first four so a full-roster volley stays
+                // readable; the volley's own voice is one sweep below the loop
+                else if (e.type === 'zapKill') { burst(e.x, e.y, 5, '#bfe8ff'); if (zapRings < 4) { ring(e.x, e.y, '#dff0ff'); zapRings++ } }
                 else if (e.type === 'flame') audioController.playNoise(0.08, 0.05)
                 else if (e.type === 'flameKill') { say(`+${e.pts}`); burst(e.x, e.y, 8, '#ff9f3f') }
                 else if (e.type === 'snail') say('SPLASH! SNAIL')
@@ -130,6 +139,13 @@ const Bob = () => {
                 else if (e.type === 'shopBuy') { say(`${e.item.toUpperCase()} — NEXT CAVE`); audioController.playSweep(523, 1046, 0.22, 'square', 0.08) }
                 else if (e.type === 'shopDeny') { say('NO!'); audioController.playSweep(180, 110, 0.18, 'sawtooth', 0.06) }
                 else if (e.type === 'shieldBreak') { say('SHIELD DOWN'); audioController.playNoise(0.1, 0.08); audioController.playSweep(900, 280, 0.25, 'triangle', 0.08); shake = 5 }
+            }
+            if (zapN) {
+                // one descending crackle under the whole volley; the toast
+                // already rode the LIGHTNING! branch when the flash is in the
+                // same batch (it always is — sim.js pushes them together)
+                audioController.playSweep(1600, 180, 0.28, 'sawtooth', 0.07)
+                if (!evts.some((e) => e.type === 'lightning')) say(`ZAP +${zapN * 100}`)
             }
         }
 
@@ -1003,6 +1019,7 @@ const Bob = () => {
                 setKeys: (k) => { keys.l = !!k.l; keys.r = !!k.r; keys.u = !!k.u; keys.d = !!k.d; if (k.f) keys.fEdge = true },
                 plan: (seed = 0, opts) => plan(seed, opts),
                 decide: (i = 0) => decide(gs, i),
+                zapNow: () => zap(gs), // #9456 DEV proof: drive the real zap path for the feedback shot
                 restart: () => { gs = makeGame(0, { players: modeRef.current === 3 ? 2 : modeRef.current === 2 ? 2 : 1 }) },
                 events: () => evLog,
                 probe: () => ({

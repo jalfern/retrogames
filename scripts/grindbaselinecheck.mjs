@@ -26,7 +26,10 @@ const args = process.argv.slice(2)
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null }
 const full = args.includes('--full')
 const cross = opt('--cross')
-const runs = full ? 'flat,rail,flip,ramp,line,bar' : 'flat'
+// #9543: the ladder's last two cards join the full set (the breadth law's own
+// coverage — measured, not claimed), and --runs re-records only the named runs
+// (the barNote idiom: "re-record both sides with --runs yards").
+const runs = opt('--runs') || (full ? 'flat,rail,flip,ramp,line,bar,quarry,yards' : 'flat')
 const ROOT = '/tmp/forge/grindbaseline-check'
 const A = join(ROOT, 'a'), B = join(ROOT, 'b')
 rmSync(A, { recursive: true, force: true }); rmSync(B, { recursive: true, force: true })
@@ -45,8 +48,10 @@ const COVERAGE = {
     ramp: (s) => s.slope > 0 && s.airTicks > 0,
     line: (s) => s.maxSpeed >= 9 && s.dist > 100,   // #9258 re-ground: the re-cut line measures maxSpeed 9.65 / dist 137.4 (the >= 10 floor predates the #8520 fold — the #8694 freeze already measured 9.81 on the shipped sim, under it); the win line's speed and distance stand
     ladder: (s) => s.deepManual >= 1080 && s.manualTicks > 0,   // #8097: THE PIVOT's climb — the chip really showed MANUAL 1080 while the steer was held
-    bar: (s) => s.grind > 0,   // #8096: the bar detour — the mark window seats ON the steel (1531 is the latch tick — the sheet shows the ride); the run's grind counter is the proof the steel was ridden (the tour's later rails add to it — the detour is the seated feature, not the only one)
+    bar: (s) => s.grind > 0,   // #8096: the bar detour — the mark window seats ON the steel (1179 is the latch tick — the sheet shows the ride); the run's grind counter is the proof the steel was ridden (the tour's later rails add to it — the detour is the seated feature, not the only one)
     roster: (s) => s.manualTicks > 0 && s.deepManual >= 720 && s.grind === 0,   // #8220: THE LINKER carries the manual — the hold really ran (manualTicks: the held steer's own counter) and the chip really showed the Linker's ceiling MANUAL 720; no steel (the run shows the verb, not the spot line the dead railWindow sig rode)
+    quarry: (s) => s.stage === 9 && s.dist > 60 && s.maxSpeed > 10,   // #9543: the run's measured rung AND its measured legs — stage 9 seated on the reset (the east leg's law) and the capstone's plunge ridden: dist 118.1, max speed 14.03 measured; the floors catch a frozen run (dist ~0) or an unseated one (never reaching the pit's speed)
+    yards: (s) => s.stage === 13 && s.dist > 50 && s.maxSpeed > 7,   // #9543: the same law on the ladder's last card — stage 13, dist 83.0 and max speed 8.62 measured on the apron cruise; the run #9266's verdict barNote asked for and the recording never carried
 }
 
 const port = process.env.DEV_PORT || ''
@@ -69,7 +74,8 @@ ok(!!shaA && !!shaB, `both outdirs hold a sha dir (${shaA} / ${shaB})`)
 if (cross) ok(shaA !== shaB, 'cross mode: the two sides are different commits')
 const dirs = (root, sha) => readdirSync(join(root, sha)).filter((d) => d.startsWith('run-')).sort()
 const dA = dirs(A, shaA), dB = dirs(B, shaB)
-ok(dA.length === (full ? 12 : 2), `${dA.length} run/cam dirs in A (expect ${full ? 12 : 2})`)
+const runIds = runs.split(',')
+ok(dA.length === runIds.length * 2, `${dA.length} run/cam dirs in A (expect ${runIds.length * 2})`)
 ok(JSON.stringify(dA) === JSON.stringify(dB), 'B recorded the same run/cam dirs')
 
 for (const d of dA) {
@@ -112,4 +118,5 @@ for (const d of dA) {
 }
 
 if (fail.length) { console.log(`grindbaselinecheck: ${fail.length} FAIL`); process.exit(1) }
-console.log(`grindbaselinecheck: PASS (${full ? 'full' : 'quick'}${cross ? ', cross ' + cross : ''}${unstable.length ? `, ${unstable.length} unstable-capture` : ''})`)
+const mode = full ? 'full' : (opt('--runs') ? `runs ${opt('--runs')}` : 'quick')
+console.log(`grindbaselinecheck: PASS (${mode}${cross ? ', cross ' + cross : ''}${unstable.length ? `, ${unstable.length} unstable-capture` : ''})`)

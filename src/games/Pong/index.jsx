@@ -370,6 +370,19 @@ const PongGame = () => {
             // one color, so no stop may carry a hue the phosphor field never
             // shows; the mass reads, the tint is gone.
             const drawPaddle = (x, y, strike, faceRight) => {
+                // #9440-art — phosphor bloom: the tube's light bleeds. A faint
+                // luminance-only halo rides behind the bar — the ball's glow
+                // language (#5471) extended to the paddle, so the bar reads as
+                // emitting light like the rest of the cabinet. Same white ramp,
+                // no hue, no geometry moved.
+                const bloom = ctx.createRadialGradient(
+                    x + 5, y + PADDLE_HEIGHT / 2, 4,
+                    x + 5, y + PADDLE_HEIGHT / 2, 36
+                )
+                bloom.addColorStop(0, 'rgba(255, 255, 255, 0.10)')
+                bloom.addColorStop(1, 'rgba(255, 255, 255, 0)')
+                ctx.fillStyle = bloom
+                ctx.fillRect(x + 5 - 36, y + PADDLE_HEIGHT / 2 - 36, 72, PADDLE_HEIGHT + 72)
                 const g = ctx.createLinearGradient(x, 0, x + 10, 0)
                 if (faceRight) {
                     g.addColorStop(0, '#ffffff')
@@ -523,6 +536,18 @@ const PongGame = () => {
                 // placement is the machine's. Pure draw call: no sim, seed or
                 // geometry change.
                 const band = scorePairCx(state.left.score, state.right.score, scoreH, state.width)
+                // #9440-art — the score band blooms too: one faint
+                // luminance-only halo per face (the ball's glow language), so
+                // the digits read as phosphor on the tube, not painted-on type.
+                const bloomAt = (cx, cy, r, a) => {
+                    const g = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r)
+                    g.addColorStop(0, `rgba(255, 255, 255, ${a})`)
+                    g.addColorStop(1, 'rgba(255, 255, 255, 0)')
+                    ctx.fillStyle = g
+                    ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
+                }
+                bloomAt(band.left, 12 + scoreH / 2, scoreH * 1.1, 0.09)
+                bloomAt(band.right, 12 + scoreH / 2, scoreH * 1.1, 0.09)
                 drawBlockScore(ctx, band.left, 12, state.left.score, scoreH, 'rgba(255, 255, 255, 0.85)')
                 drawBlockScore(ctx, band.right, 12, state.right.score, scoreH, 'rgba(255, 255, 255, 0.85)')
                 // #3576 — the target, on the table for the whole match (not only on the

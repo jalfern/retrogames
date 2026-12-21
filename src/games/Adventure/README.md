@@ -106,6 +106,25 @@ batch). The scripted route lives in `adventurecheck.mjs` and wins at tick
 
 ## Honest gaps (vs the original)
 
+- **CLOSED by #9409 — built in the same scout session: death offered no
+  resurrection.** The cart's manual made reincarnation (a wholly new world)
+  the LAST resort: eaten, the player could instead rise again in the SAME
+  world — item positions, gates and dragons preserved — while this port sent
+  every key on the death card to a re-dealt run, so one bite cost the whole
+  quest. The rise rite now ships: `sim.rise()` (R on the death card, the
+  phone pad's RISE chip) revives the avatar at the start post with the world
+  exactly as the dragon left it; the hand's item drops on the floor where the
+  player fell; any other key remains the last resort. Gated in
+  `adventurecheck` (eight rite gates + one mutant).
+- **OPEN — the dragons never flee a sword-bearing player.** The 2600's
+  difficulty switch had a setting that made the dragons flee when the player
+  carried the sword; here all three hunt regardless — Yorgle's only flight is
+  from the gold key. A player holding the blade feels no change in the
+  world's pressure.
+- **OPEN — the bat is one-directional.** The cart's bat could be caught and
+  carried (with whatever it held, sometimes breaking free), and could carry
+  dragons off; this port's bat only steals and swaps items.
+
 - **CLOSED by #3441, box tightened by #3552:** collisions ignored exact
   room-warp edges — dragons never followed between rooms. The seam law now runs:
   a living, jaw-open dragon whose `DRAGON_BOX` body rect genuinely overlaps the
@@ -500,3 +519,29 @@ Gated in `adventurecheck` 223/0 (+7 §3552 pins; route wins V1/V2/V3 10/10) and
 `advedrive` 10/10 real Chrome. Left open: none — the drop-the-key gate rite
 manual claim closed with the #3766 audit above (the guide tab shipped with
 #1572); the gate-rite bullet was the last honest gap and is now marked CLOSED.
+
+## Restored in the #9409 scout round — the rise rite
+
+The scout round played the cart as a player would (attract, a desktop run,
+the Dragon Lair hunt to the death card, both phone legs) and held it against
+the manual: eaten, the player chooses — rise in the same world, or take the
+last resort and re-deal. The port only had the last resort.
+
+- `sim.rise()` (`sim.js`): legal only on the death card (`dead` and
+  `deathTimer <= 0`, never after a win). It clears the death, drops the hand
+  on the floor where the player fell (the drop law's `carried` reset, so the
+  item is pickable again), and returns the avatar to the start post —
+  room, gates, loot, dragons and bat untouched. The `rise` event drives
+  `audioController` in `index.jsx`.
+- `index.jsx`: the death card now states both verbs ("R — RISE IN THIS
+  WORLD" / "ANY OTHER KEY — A NEW WORLD"); `KeyR` on the card routes to the
+  rite, every other key stays the reincarnation it was; `VirtualControls`
+  carries the same verb as the phone pad's RISE chip (`secondAction`).
+- `src/config/games.js`: the guide tab teaches the rite (the fold-out sheet
+  taught it; the gray-dot secret still stays Robinett's).
+
+Gated in `adventurecheck`: the #9409 section — refused during the flash,
+revives on the card, start post, world preserved loot-for-loot, opened gate
+stays opened, the dropped bridge pickable again — plus one mutant (the drop
+flag never resets, which strands the carried item) that must turn the suite
+red.

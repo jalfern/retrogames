@@ -545,6 +545,22 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   tick past it does) and a Chrome leg (the card is NOT on screen while the
   rise is gated, A under the gated window does nothing, the card lands once
   the window opens, A rises). Proved red by reading the old dead window.)
+- **(scout 2026-12-20, #9357 round 8) On a phone the world's say bubble renders
+  under the pad band, with the type chip sitting on its text.** The BOMB
+  refusal ("NO BOMBS IN THE SATCHEL") anchors at a fixed 6rem from the wrap's
+  bottom — but the pad band (#8920, ~122px incl. the "PAD · STICK ▸" chip)
+  owns that strip: at 390x844 the chip covers the bubble's second line
+  (observed in live play: BOMB tapped on the pad, the refusal rendered
+  half-hidden behind the pill), and at 844x390 the pill sits mid-line. The
+  bottom-anchored trade prompt (bottom-40) shares the un-modeled anchor. —
+  **CLOSED by #9357** (both lift by the published band:
+  `bottom: calc(6rem + var(--vcpad-h, 0px))` and `calc(10rem + …)` — unset on
+  desktop (no pad drawn) the fallback keeps the old anchors byte-identical.
+  `emberwoodcheck` gates all three: portrait + landscape phone legs reveal the
+  pad with a bare tap, fire the refusal with a CDP tap on the pad's own BOMB
+  button (a synthesized Playwright tap never reaches the exBind buttons), and
+  pin bubble-bottom ≤ band-top and ≤ any bottom-half type chip's top; a
+  desktop leg pins the 96px anchor with no pad.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 

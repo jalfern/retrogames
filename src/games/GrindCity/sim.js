@@ -189,7 +189,7 @@ const GRIND_DY = 0.52         // latch vertical tolerance
 // (or dropping onto it) drop the trucks onto the lip and ride it.
 const LIP_DOWN = 0.30         // m of extra downward latch reach for lip rails
 const CHAIN_BANK_T = 0.6      // s of clean riding that commits a combo
-const MANUAL_GRACE = 0.22     // s after landing a manual press still counts
+const MANUAL_GRACE = 0.34     // s after landing a manual press still counts (#9490: the ~20-frame THPS1 buffer — 0.34 measures 20 frames at a 6.7 ms boundary margin; 1/3 sat ON the boundary)
 const RUN_TIME = 120
 const FREE_TIME = 300
 export const SCORE_GOAL = 1200
@@ -2547,6 +2547,15 @@ export function stateOf(s) {
         // additive like airSpin — hashState hashes the raw sim, so RUN_V,
         // pins and the replay wire stay frozen.
         airPlant: s.air && s.airTrick ? s.airTrick.plant === true : false,
+        // #9419 (squad slice — the line trace): does the air carry a priced
+        // trick element (grab/spin/flip/plant — the very elements land() and
+        // latch pay)? NOT merely the slot: every ollie opens an airTrick, so
+        // the gate reads the elements themselves — a plain ollie draws no
+        // trace, because it is not a trick and pays nothing. The cabinet's
+        // rotation arc rides this gate. Presentation-channel additive like
+        // airPlant above — hashState hashes the raw sim, so RUN_V, pins and
+        // the replay wire stay frozen.
+        airTrickOn: !!(s.air && s.airTrick && (s.airTrick.grab || s.airTrick.flip || s.airTrick.plant || s.airTrick.spin !== 0)),
         // #3941 slice 38: the manual's live committed target (mirror of airSpin)
         manualTarget: s.manual ? (s.manual.target || 0) : 0,
         // #3941 slice 39: the two windows the teach chip names the ask by,
@@ -2715,6 +2724,21 @@ export function decodeLine(code) {
  *  waited mid-run must not lose its record on the next visit. The SHORTER
  *  SHARE_MAX_TICKS law stays the wire cap (encodeLine): share codes stay
  *  short and honest, long lines just replay locally. */
+// #9561 — THE RIG RIDES THE WIRE: the bank now carries the run's rig, so the
+// rival ghost re-lives the record on the body it recorded on (#7970: the
+// rider's stance MULTIPLIES the rig — pop/roll/land — and a ghost on a
+// default body races physics the record never rode). applyRig is the junk-safe
+// door at arm time (missing, non-finite or negative reads 0 — barefoot is the
+// floor); the bank law is stricter than the floor: a rig field that is not a
+// finite non-negative number refuses the whole bank, like any other corruption.
+// Absence is honest — v1 banks predate the field and re-live barefoot,
+// byte-identical to slice 6's shape. The key set is the eight applyRig reads;
+// a future sig key rides by adding it here (the wire stays a closed set).
+export const RIG_WIRE_KEYS = ['pop', 'roll', 'save', 'land', 'ladderMax', 'manualKeep', 'biteKeep', 'chainKeep']
+export const validRig = (r) => !!r && typeof r === 'object' && !Array.isArray(r)
+    && RIG_WIRE_KEYS.every((k) => r[k] === undefined
+        || (typeof r[k] === 'number' && Number.isFinite(r[k]) && r[k] >= 0))
+
 export const validBank = (b) => !!b && typeof b === 'object' && !Array.isArray(b) && b.v === 1
     && Number.isInteger(b.seed) && b.seed >= 0 && b.seed <= 0xffffffff
     && Array.isArray(b.log) && b.log.length >= REPLAY_MIN && b.log.length <= RUN_MAX
@@ -2727,6 +2751,9 @@ export const validBank = (b) => !!b && typeof b === 'object' && !Array.isArray(b
     // honest absence means stage 0 (the only stage that existed); a junk value
     // is refused like any other corruption.
     && (b.stage === undefined || (Number.isInteger(b.stage) && b.stage >= 0 && b.stage < STAGES.length))
+    // #9561: the rig rides the bank (law above) — junk refuses the bank, and
+    // honest absence re-lives the record barefoot.
+    && (b.rig === undefined || validRig(b.rig))
 
 // ── career ladder persistence (#3941 slice 7) — the shelf remembers how far
 // you climbed. `unlocked` = highest reachable stage index; a crown raises it.

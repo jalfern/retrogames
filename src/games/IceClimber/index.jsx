@@ -551,6 +551,37 @@ const IceGame = () => {
                 ctx.beginPath(); ctx.ellipse(px, py + 2.5, 5, 1.5, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#ffcf3f'; ctx.fillRect(px + (b.dir > 0 ? 6 : -9), py - 2, 3, 2)
             }
+            // ground beasts (#9465): the animal owns the floor row. Same
+            // moonlit-rim-over-ink language as the condors — a hazard reads as
+            // a hazard at a glance — scaled to its 1-cell height (CELL 16px),
+            // with a 2-frame trot riding gs.tick like the climbers' stride.
+            for (const e of gs.beasts) {
+                const px = e.x * CELL, py = e.y * CELL   // py = the snow line
+                const trot = Math.floor(gs.tick / 6) % 2
+                const face = e.dir > 0 ? 1 : -1
+                // contact shadow on the packed snow
+                ctx.fillStyle = 'rgba(20,32,72,0.35)'
+                ctx.beginPath(); ctx.ellipse(px, py - 1, 8, 2, 0, 0, Math.PI * 2); ctx.fill()
+                // moonlit rim underlay, then the ink body over it
+                ctx.fillStyle = '#c3d3f2'
+                ctx.beginPath(); ctx.ellipse(px, py - 7, 8, 5.5, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#332a3a'
+                ctx.beginPath(); ctx.ellipse(px, py - 6, 7, 4.5, 0, 0, Math.PI * 2); ctx.fill()
+                // head + ear toward the facing
+                ctx.beginPath(); ctx.ellipse(px + face * 7, py - 8, 4, 3, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath()
+                ctx.moveTo(px + face * 5, py - 10); ctx.lineTo(px + face * 7, py - 14); ctx.lineTo(px + face * 9, py - 10)
+                ctx.closePath(); ctx.fill()
+                // trotting legs — the diagonal pairs swap every 6 ticks
+                ctx.strokeStyle = '#332a3a'; ctx.lineWidth = 2.5
+                const s1 = trot ? 3 : -3, s2 = trot ? -3 : 3
+                ctx.beginPath()
+                ctx.moveTo(px - 4, py - 3); ctx.lineTo(px - 4 + s1, py)
+                ctx.moveTo(px + 4, py - 3); ctx.lineTo(px + 4 + s2, py)
+                ctx.stroke()
+                // coal-spark eye
+                ctx.fillStyle = '#ffcf3f'; ctx.fillRect(px + face * 8, py - 9, 2, 2)
+            }
             // climbers — retro anim (#4660, ART.md rule 2): the two heroes were
             // the only things on screen that moved without animating. Pose phase
             // rides gs.tick ONLY — a deterministic 2-frame cycle goldens can pin.
@@ -760,6 +791,7 @@ const IceGame = () => {
                             at: { x: Math.round(c.x * CELL), y: Math.round((c.y - 1) * CELL) },
                         })),
                         birds: gs.birds.map(b => ({ x: Math.round(b.x * 100) / 100, dir: b.dir })),
+                        beasts: gs.beasts.map(e => ({ x: Math.round(e.x * 100) / 100, y: e.y, dir: e.dir })),
                         boreRows: bore, evLog: evLog.slice(-90),
                     }
                 },

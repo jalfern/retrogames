@@ -123,6 +123,58 @@ npm run doscheck -- --quick # Zork + King's Quest seams in Chrome (--quick skips
   `--steps` is a JSON array of `{down|up, wait}` for real keyboard input.
   `--no-start` skips the initial keypress, so attract/menu shots are possible.
 
+### Key TAPs vs held presses (#9541)
+
+`keyboard.press()` is a TAP: keydown and keyup fire back-to-back, and both can land
+entirely between two rAF frames. A game that decodes keys per frame from a held-keys
+set (`keys.add(e.code)` on keydown, `keys.delete` on keyup, sampled in the loop)
+never sees the tap — the press is real for the page and invisible to the sim. Two
+failure shapes, one worse than the other:
+
+- **"DOES something" legs fail randomly under load** and read as flaky advisory
+  noise — rule 3 then says rerun once and move on, and the race stays.
+- **"DOES nothing" legs pass VACUOUSLY**: "A inside the gate does not rise" passes
+  because the press never registered at all. A vacuous pass is worse than a red one.
+
+The fix idiom — a held press that outlives a frame, then wait on the observable,
+never a fixed settle (reference: `emberwoodcheck`'s fixed legs, #9374 / 3dcdb22):
+
+```js
+await page.keyboard.down('KeyK')   // the shell decodes keys per frame from the
+await page.waitForTimeout(120)     // held-keys set, so the press must be HELD
+await page.keyboard.up('KeyK')     // across frames to be seen at all
+await page.waitForFunction(() => window.__emberwoodTest.state().bubble, null, { timeout: 5000 })
+```
+
+Measured under load 12.7: tap -> the sim never saw the press; held -> fired every time.
+
+**Which keys are racy is a property of the HANDLER, not of the key.** Event-driven
+handlers — attract-start ("any key"), screen transitions, menu cursors — fire on the
+keydown event itself and are immune (MarbleMadness is entirely event-driven; SSX's
+select screen handles Space/arrows in `onKeyDown` and only reaches `keys.add` during
+play). Per-frame samplers (`readPad`-style: steer / throttle / jump / grab read from
+the held set each frame) are the vulnerable class.
+
+**Audit (Dec 2026, #9541):** every `*check`/`*play`/`*drill` script that taps keys
+was audited against every game that decodes a held set — ArenaArchery, Beezee,
+CivilizationV, Dogfight, Emberwood, Lemmings, LunarLander, MarbleRush, MarbleMadness,
+OutRun, RaccoonHeist, RobotLab, SSX, SaveTheFamilies, SmashTV, Tempest, TidalRush.
+Verdict: **no proven-racy leg.** Every tap targets an event-driven handler (attract
+start, select confirm, menu cursor); every in-play held key uses the held idiom
+(`down`/`up` around the action) or a `waitForFunction` poll. The scripts for the most
+exposed titles (Beezee, MarbleRush, OutRun, RobotLab, SaveTheFamilies) tap zero real
+keys — they drive through sim hooks. The one proven instance (Emberwood, #9374) is
+fixed and is the reference above.
+
+The standing rule for a new leg: **classify the target key by its handler before
+choosing the idiom.** Tap = event-driven transition (screen change, menu pick,
+attract start). Held = anything the loop samples per frame. When in doubt, hold —
+the held idiom fires event-driven handlers too (the keydown event still happens),
+and only the tap has a silent failure mode. The exception is a NEGATIVE leg
+("a press does NOTHING"): a tap that never registers proves nothing, so a negative
+leg on a held-decoded key must first prove the same press CAN fire the observable
+(or drive the negative through a sim hook) — otherwise it is vacuous.
+
 ### CI
 `.github/workflows/ci.yml` scopes work per changed file (#601); `nightly.yml` runs
 everything. The scope table lives in `scripts/checks.mjs` (one source of truth:

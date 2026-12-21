@@ -50,13 +50,23 @@ and the audit pins it (`revive=false` must fail the forced-accident pin).
   bail was 60000). Entry-relative so a PROGNOSIS clone aged deep into a
   session still gets its full remaining budget; `icecheck` pins all three
   properties (trimmed value, scaling loop, aged-state resume).
-- `scripts/icecheck.mjs` — the Node audit (59 checks, 6 mutants).
+- `scripts/icecheck.mjs` — the Node audit (88 checks, 7 mutants).
 - `scripts/iceplay.mjs` — the browser proof (17 checks): simultaneous keys,
   tiles deleted by real keystrokes, paint-follows-physics, a stack-jump win
   won with real fingers, condor down, partner revive, pause door.
 
 ## The rules worth remembering
 
+- **The beast band lives in the OPEN approach, by geometry (#9465).** A full
+  jump rises 2.1 — enough to clear a 1.0-tall beast only where the head row
+  finds no ice. Cols 2–4 are the only ground that clears; under the massif the
+  jump ceiling is 0.5 and a beast there would be a wall, so every band ends
+  short of the flank (col 5) and the autopilot's hop gate clone-verifies each
+  hop against the triangle-wave patrol before committing (the jump stalls on
+  the massif face, so landing safety is phase-dependent — hand math is not
+  trustworthy, the clone is). A downed climber is immune to beasts; a body
+  knocked down INSIDE a band's reach cannot be safely walked to — revive it
+  from outside the band, or wait for the patrol to turn.
 - **DOWN is a verb (#3151).** Off a partner's head it dismounts; on a PLAT
   shelf it drops through (the classic); on solid ground it answers with a
   crouch tell; held while climbing it cuts the grip into a dive (`CFG.dive`,
@@ -80,6 +90,44 @@ and the audit pins it (`revive=false` must fail the forced-accident pin).
   between recorded ticks; a replay that advanced "on clear" desynced by two
   no-op ticks the autopilot pushed after its own carrot grab. Reproducing
   the solve means reproducing the planner's bookkeeping, not just the physics.
+
+## Honest gaps (scout play-as-player round, 2026-12-20, #9465)
+
+Played as a player on desktop (1280×720, both key sets, organic bore +
+carrot + condor down/revive + the shoulder stack) and on phone (390×844
+portrait, 844×390 landscape). Player-visible gaps against the NES original
+(Ice Climber, 1984), worst first:
+
+- **No ground animals on any mountain.** The original walks every stage with
+  animals — Topi marching the ground row, Nitpicker sine-swooping, polar
+  bears charging the late stages. The clone had exactly ONE threat across all
+  three mountains (the CONDOR PASS condor); FIRST FROST and THE STACK carried
+  none, so the "climb while dodging" loop of the original was missing.
+  **Built this round:** ground beasts on every mountain (`sim.js` beasts,
+  per-stage bands in `levels.js`, jump-over-able, `icecheck` proves the down).
+- **The phone P2 pad was decorative.** The bottom-centre chip row (◀ ▲ ▼ ▶ J)
+  reads as a working d-pad and does nothing: `VirtualControls` sliced the
+  `secondPad` prop keys with a three-character offset that never matches, so
+  every chip fired `undefined`. The co-op half of this title's own pitch —
+  "a phone can host P2 too" — was unplayable on a phone, and P1's move is an
+  invisible left-half drag-stick, so the phone screen showed one button plus
+  a lie. **Fixed this round** (`p2Code` reads the prop key as given).
+- **Three mountains, one silhouette.** The original's eight stages change
+  palette, geometry and hazards; M1–M3 here are the same ice tower renamed,
+  with a different carrot row. No sense of ascending a range.
+- **No hammer.** The original's iconic swing-and-clear power-up is absent;
+  there is no counterplay at all — dodge, eat it, revive.
+- **No vegetable bonus round.** The original's condor steals vegetables
+  between stages into a bonus stage; here the carrot is an instant clear
+  pickup and the condor never takes anything.
+- **No time pressure.** The original's per-stage timer forces the climb; here
+  a player can idle on the summit shelf forever, and there is no summit
+  blizzard either.
+
+Feel notes (what already reads well): the UP-only bore answers while it
+works (chip every 3 ticks); down → partner-touch revive is legible at a
+glance (body sprite + heart tick); the shoulder stack is unmistakable; phone
+portrait keeps HUD, stage name and pad out of each other's way.
 
 - **CLOSED by #4665:** ~~the attract WATCH pill pinned at shell-relative
   `bottom:'24%'` sat over the demo's lower-center exactly where the autopilot
