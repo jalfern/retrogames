@@ -462,7 +462,20 @@ function botInner(st, bot) {
                 bot.barP = 22
             }
             if (bot.barP >= 22 && bot.barP <= 41) {
-                bot.barP++   // the grace walk — a neutral pad rides out MANUAL_GRACE
+                pad.a = true      // EXPERIMENT: manual ride-out — tax 0.96, the floor law refuses (!s.manual)
+                pad.left = true   // curve north off the rim's line
+                bot.barP++
+                return pad
+            }
+            if (bot.barP === 42) {
+                // release: the manual pays and ends (!a); no spin (t never > 0.35)
+                bot.barP = 43
+                return pad
+            }
+            if (bot.barP === 43) {
+                pad.a = true      // the ollie — aEdge, window spent
+                pad.right = true  // the sweep's steer — ONE tick
+                bot.barP = 44
                 return pad
             }
             if (bot.barP === 42) {
