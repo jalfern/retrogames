@@ -432,6 +432,7 @@
     "claimcheck": "node scripts/claimcheck.mjs",
     "lanelivecheck": "node scripts/lanelivecheck.mjs",
     "lanecheck": "node scripts/lanecheck.mjs",
+    "statewrapcheck": "node scripts/statewrapcheck.mjs",
     "testwindowcheck": "node scripts/testwindowcheck.mjs",
     "dnscheck": "node scripts/dnscheck.mjs --selftest",
     "settledcheck": "node scripts/settledcheck.mjs",

@@ -222,6 +222,12 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run lanecheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #9632: the step-7 STATE wrap commit — a sandbox replay of the tear
+      # (a parallel lane's report landing on the shared path between a
+      # session's write and its commit); the wrap must carry the slot's own
+      # parked report. Node-only, throwaway repos, no network.
+      - run: npm run statewrapcheck
+        if: contains(fromJSON(env.KEYS), 'core')
       # #7248: Jon's settled/paused list — every done-when proven against the
       # real seed + the real lanes.mjs bin. Node-only, ~1 s.
       - run: npm run settledcheck

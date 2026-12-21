@@ -651,7 +651,15 @@ Then the rungs, in order:
      `/tmp/forge/STATE.parked.md`; #1430 — right after writing, also run
      `node scripts/statepark.mjs park <slot>` so the handoff lands on your
      slot-scoped path, where no parallel lane's step-1 revert or stale re-park
-     can touch it; if `node scripts/statepark.mjs read` answers a report newer
+     can touch it; the wrap COMMIT itself goes through
+     `node scripts/statewrap.mjs --slot <slot> --message "STATE: <slot> wrap — …"`
+     — never stage the shared path by hand: STATE.md in the main checkout is
+     the common write target, and a parallel lane's report landing between
+     your write and your `git add` gets staged instead (#9632 — f9ce4c6
+     carried lane b's report under a slot-e title). The script stages the
+     slot's own parked report — restoring it over foreign content — and
+     header-checks the staged blob before committing; if
+     `node scripts/statepark.mjs read` answers a report newer
      than what you read at step 1, fold its open questions into your report so
      nothing evaporates between lanes).
    - **Depth line (#7501):** at wrap, run
