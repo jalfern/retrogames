@@ -971,7 +971,7 @@ export const GAMES = [
         label: 'DEFENDER',
         theme: 'dark',
         description: 'Protect the humanoids from abduction in this side-scrolling shooter.',
-        controls: ['Arrow Keys: Move', 'Space: Shoot', 'Shift: Smart bomb (3 per wave)', WATCH_HELP + ' — the patrol survives its horizon on 20/20 witness seeds and 19/20 holdout seeds, banks waves and hauls the humans home — re-measured at every commit (#9597)']
+        controls: ['Arrow Keys: Move', 'Space: Shoot', 'Shift: Smart bomb (3 per wave)', WATCH_HELP + ' — the patrol survives its horizon on 18/20 witness seeds and 18/20 holdout seeds, banks waves and hauls the humans home — re-measured at every commit (#9649)']
     },
     {
         path: '/pitfall',

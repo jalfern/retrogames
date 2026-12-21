@@ -182,18 +182,17 @@ patrol still climbs clear of the terrain and stays out of the dark. Any
 driving key or a tap hands the wheel back (shared blips). Since #3445 the seat
 is **mortal**, and since #3456 the planet is honest too (hunt mutants actually
 move and the landerless wave runs its speeders — see Honest gaps). **The claim
-is re-earned at #9597's ten: the patrol survives its horizon on 20/20 witness
-seeds and 19/20 holdout seeds** at the 150 s horizon under the doubled rescue
-economy — holdout 5091 bleeds out at wave 1 (the busier planet's honest cost;
-it survived the five-human world); banks min 25,200 + 12,700 among survivors
-(the dead seed banks 1,900 — #9612 re-earned the witness floor: the wave
-beat's survivor bonus moved it 25,400 → 25,200, one beat paying 800 for a
-street of eight; the holdout floor never moved), waves 20/20 + 19/20, hauls
-90 + 97 deliveries on 98 + 110 catches — the economy doubled with the street
-— haul deaths 7 + 10 and the seam's terrain cost 1 + 1, all still mortal
-(186 honest lives spent across 40 runs, worst seed bleeds 9 + 9; the floors
-moved WITH the measurement, law unchanged; WITNESS pins the claim to the
-witness so copy and measurement cannot drift apart).
+is re-earned at #9649's roster: the patrol survives its horizon on 18/20
+witness seeds and 18/20 holdout seeds** at the 150 s horizon — the second wave
+roster's floating mines and pursuit discs cost the old 20/20 + 19/20, and the
+attribution probe pins the drop to the new classes (mines 10 + 10, disc contact
+14 + 11, while rounds 37 + 33 and terrain 1 + 1 held flat — a fairness-stable
+cost, not a regression); banks min 27,000 + 1,900, waves 20/20 + 19/20, hauls
+67 + 59 deliveries on 85 + 65 catches, haul deaths 17 + 4 and the seam's
+terrain cost 1 + 1, all still mortal (209 honest lives spent across 40 runs,
+worst seed bleeds 10 + 10; the floors moved WITH the measurement, law unchanged;
+WITNESS pins the claim to the witness so copy and measurement cannot drift
+apart).
 
 ## Honest gaps
 
