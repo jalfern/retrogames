@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { mushroomField, scoreForSegment, MUSHROOM_POINTS, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
+import { mushroomField, scoreForSegment, MUSHROOM_POINTS, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -149,6 +149,40 @@ console.log('#3631 wave speed ladder: waves race, cuts accelerate')
     ok(/wave \+= 1/.test(src), 'a cleared field rebuilds one rung faster')
     ok(/wave = 1 \/\/ #3631/.test(src), 'a fresh run restarts the ladder at wave 1')
     ok(/wave, \/\/ #3631/.test(src) && /rearSpd:/.test(src), 'QA contract exposes the ladder rung and the fastest live chain')
+}
+
+// ------------------------------------------- #9554 wave-ladder shape ----
+console.log('#9554 wave-ladder shape: shorter column, more fast heads')
+{
+    ok(LADDER_BASE === 10 && LADDER_RUNG === 10 && DETACHED_SPEED_UP === 1.5,
+        'the ladder opens on the arcade 10, cycles 10→1, detached heads race ×1.5')
+    ok(waveColumnLength(1) === 10 && waveColumnLength(9) === 2 && waveColumnLength(10) === 1,
+        'each wave the column sheds one segment; wave 10 seats a lone head')
+    ok(waveColumnLength(11) === 10 && waveColumnLength(20) === 1 && waveColumnLength(21) === 10,
+        'the ladder repeats full-length after the cycle exhausts')
+    ok(waveDetachedHeads(1) === 0 && waveDetachedHeads(10) === 9 && waveDetachedHeads(11) === 0,
+        'one detached head joins per wave, in lockstep — and resets with the column')
+    let sums = true
+    for (let w = 1; w <= 40; w++) if (waveColumnLength(w) + waveDetachedHeads(w) !== LADDER_BASE) sums = false
+    ok(sums, 'column + detached always sums to the base — the ladder scatters, never grows')
+    ok(detachedSpd(1) === 1.5 && detachedSpd(40) === SPEED_CAP,
+        'detached heads race over the column pace, capped at the shipped speed ceiling')
+    let neverSlow = true
+    for (let w = 1; w <= 40; w++) if (detachedSpd(w) < waveSpeed(w)) neverSlow = false
+    ok(neverSlow, 'a detached head is never slower than the column on its wave')
+    ok(waveColumnLength(7) === waveColumnLength(7) && waveDetachedHeads(7) === waveDetachedHeads(7),
+        'the ladder is dice-free — pure function of the wave')
+    const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
+    ok(/const colLen = waveColumnLength\(wave\)/.test(src) && /for \(let i = 1; i < colLen; i\+\+\)/.test(src),
+        'the spawn seats the wave-length column')
+    ok(/for \(let i = 0; i < waveDetachedHeads\(wave\); i\+\+\)/.test(src),
+        'the spawn scatters the wave\'s detached heads')
+    ok(/detached: true/.test(src) && /spd: dSpd/.test(src),
+        'detached heads ride the segment array at their own faster pace')
+    ok(/x: Math\.floor\(rand\(\) \* Math\.max\(1, state\.width - 16\)\)/.test(src),
+        'the scatter rolls on the run stream — ?seed=N replays the ladder')
+    ok(/detached: state\.centipedes\.filter\(\(c\) => c\.detached\)\.length/.test(src),
+        'QA contract witnesses the live detached heads')
 }
 
 // --------------------------------------------------------- arcade scoring ----
@@ -705,6 +739,19 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['cuts never accelerate the rear chain', I,
             `state.centipedes[j].spd = splitSpd(state.centipedes[j].spd)`,
             `void j`],
+        // #9554 — the wave-ladder shape is a law too.
+        ['the column never shortens (fixed 10 forever)', S,
+            `LADDER_BASE - ((wave - 1) % LADDER_RUNG)`,
+            `LADDER_BASE`],
+        ['detached heads never join the wave', S,
+            `export const waveDetachedHeads = (wave) => (wave - 1) % LADDER_RUNG`,
+            `export const waveDetachedHeads = (wave) => 0`],
+        ['the spawn ignores the ladder length', I,
+            `const colLen = waveColumnLength(wave)`,
+            `const colLen = 10`],
+        ['detached heads spawn at the column pace (not faster)', I,
+            `spd: dSpd,`,
+            `spd: spd,`],
         // #3632 — the sound grammar is a law too: silent or flat-cued, it dies.
         ['the swarm is silent (no munch)', I,
             `audioController.playTone(munchAlt ? cue.freq : Math.round(cue.freq * 0.75), 0.03, 'square', 0.05)`,

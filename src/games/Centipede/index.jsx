@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { attractFrame, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { CELL_SIZE, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from './sim.js'
+import { CELL_SIZE, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from './sim.js'
 
 // CENTIPEDE (#1473 batch 16) — the Feb port's score was dead, one touch was
 // instant hard-reset, cut bodies never grew heads, and the mushroom field
@@ -217,11 +217,35 @@ const CentipedeGame = () => {
             sideHeadAt = 0
             // #3631 — the wave the field rebuilds on sets the column's pace.
             const spd = waveSpeed(wave)
+            // #9554 — the wave-ladder shape: each wave the column is one segment
+            // shorter and one more detached, faster head joins it (Wikipedia).
+            // The total stays LADDER_BASE — the ladder scatters the swarm into
+            // faster heads, it never grows it.
+            const colLen = waveColumnLength(wave)
             // Head
             state.centipedes.push({ x: state.width / 2, y: MARQUEE_H, vx: CENTIPEDE_SPEED, vy: 0, head: true, spd })
             // Body
-            for (let i = 1; i < 10; i++) {
+            for (let i = 1; i < colLen; i++) {
                 state.centipedes.push({ x: state.width / 2 - i * CELL_SIZE, y: MARQUEE_H, vx: CENTIPEDE_SPEED, vy: 0, head: false, spd })
+            }
+            // #9554 — the detached heads: lone single-segment heads racing over
+            // the column's pace, scattered across the top band on the run's
+            // stream (dice at spawn only, so ?seed=N replays bit-exact). They
+            // ride this same array, so every law they meet — contact kill, bullet
+            // hit (head = 100), venom, the spider's appetite, the crawl floor —
+            // is the shipped law, and `length === 0` stays the only wave gate:
+            // the field rebuilds once the column AND all detached heads are gone.
+            const dSpd = detachedSpd(wave)
+            for (let i = 0; i < waveDetachedHeads(wave); i++) {
+                state.centipedes.push({
+                    x: Math.floor(rand() * Math.max(1, state.width - 16)),
+                    y: MARQUEE_H,
+                    vx: rand() < 0.5 ? CENTIPEDE_SPEED : -CENTIPEDE_SPEED,
+                    vy: 0,
+                    head: true,
+                    detached: true,
+                    spd: dSpd,
+                })
             }
         }
 
@@ -1416,6 +1440,7 @@ const CentipedeGame = () => {
                 stings: stingsTotal, // #3726 — scorpion stings this run
                 sideHeads: state.centipedes.filter((c) => c.side).length, // #9567 — emerged heads alive
                 sideBorn: sideHeadsBorn, // #9567 — heads emerged this run
+                detached: state.centipedes.filter((c) => c.detached).length, // #9554 — wave-ladder fast heads alive
                 fast: state.centipedes.filter((c) => c.fast).length, // #3726 — red segments live
                 playerX: Math.round(state.player.x),
                 playerY: Math.round(state.player.y),

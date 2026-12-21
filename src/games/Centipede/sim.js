@@ -177,6 +177,38 @@ export const SPEED_CAP = 2
 export const waveSpeed = (wave) => Math.min(1 + (wave - 1) * WAVE_RAMP, SPEED_CAP)
 export const splitSpd = (spd) => Math.min((spd || 1) * SPLIT_BOOST, SPEED_CAP)
 
+// #9554 — WAVE-LADDER SHAPE, the arcade's difficulty curve. Wikipedia
+// (verbatim): "The initial centipede is 10 or 12 segments long, including the
+// head; each successive centipede is one segment shorter and accompanied by one
+// detached, faster-moving head. This pattern continues until all segments are
+// separate heads, after which it repeats with a single full-length centipede."
+// Before this law every wave spawned the same fixed 10-segment column with only
+// the speed ramp above (#3631). Now each wave the column is one segment shorter
+// and one more detached fast head joins it — until the column is a lone head
+// (all segments separate) and the ladder repeats full-length. The TOTAL segment
+// count stays LADDER_BASE: the ladder redistributes the swarm, it never grows
+// it, so a late wave is not a bigger wave — it is the same hundred points
+// scattered into faster, harder-to-track heads. Dice-free: pure functions of
+// the wave, so ?seed=N replays the whole ladder.
+export const LADDER_BASE = 10         // the opening column — the arcade's 10
+export const LADDER_RUNG = 10         // one shortening cycle: 10→1, then repeat
+export const DETACHED_SPEED_UP = 1.5  // detached heads race this far over the column
+
+// The column sheds one segment per wave and snaps back to full length after
+// LADDER_RUNG waves: wave 1 seats the whole 10, wave 10 seats a lone head.
+export const waveColumnLength = (wave) => LADDER_BASE - ((wave - 1) % LADDER_RUNG)
+// One detached head joins per wave, in lockstep with the shortening — wave 1
+// none, wave 10 nine. Column + detached always sums to LADDER_BASE.
+export const waveDetachedHeads = (wave) => (wave - 1) % LADDER_RUNG
+// The detached head's pace: the wave speed × DETACHED_SPEED_UP (the "faster"
+// of the Wikipedia sentence), capped at SPEED_CAP — the shipped speed ceiling
+// (#3631) is the ceiling for everything, so a column cut's split-boost is a
+// no-op on a detached head rather than a slow-down (splitSpd would otherwise
+// pull a >cap pace back down to the cap on every hit below it). From wave 6 up
+// the detached heads simply ride the cap while the column is still climbing —
+// faster or equal, never slower, and never decelerating. Dice-free.
+export const detachedSpd = (wave) => Math.min(waveSpeed(wave) * DETACHED_SPEED_UP, SPEED_CAP)
+
 // #9387 — THE BOTTOM LAW. Wikipedia (verbatim): "Once the centipede reaches
 // the bottom of the screen, it stays within the player area and one-segment
 // 'head' centipedes will periodically appear from the side. This continues
