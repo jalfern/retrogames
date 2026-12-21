@@ -137,6 +137,15 @@ console.log('component wiring: pin, terminal, restart, HUD')
     ok(/handleCanvasTap/.test(src), 'phones can tap the field to start/restart')
     ok(/exposeGame\(\{[\s\S]*?id: 'asteroids'/.test(src), 'QA contract exposeGame wired')
     ok(/GAME OVER/.test(src) && /FINAL SCORE/.test(src), 'the terminal says GAME OVER and keeps the score visible')
+    // #9496 — HIGH SCORE: the cabinet's chase on the house slot, banked at the
+    // terminal, never touching the sim or the dice stream.
+    ok(/let topScore = 0[\s\S]{0,200}?localStorage\.getItem\('arcade\.asteroids\.top'\)/.test(src) &&
+        /catch \{ \/\* private mode \*\/ \}/.test(src),
+        'high score loads from the house slot at mount (private-mode safe)')
+    ok(/if \(ev\.over && !gs\.attract && gs\.score > topScore\)[\s\S]{0,240}?localStorage\.setItem\('arcade\.asteroids\.top'/.test(src),
+        'the terminal banks the high score; attract never writes, the compare guards the repeat')
+    ok(/TOP \$\{topScore\}/.test(src) && /HIGH SCORE \$\{topScore\}/.test(src),
+        'the HUD panel and the terminal screens both carry the chase')
     // #1637 b26 — the seat: shared chrome, blips, takeover, never-linger.
     ok(/if \(isWatchKey\(e\)\)/.test(src) && /isTakeoverKey\(e\)/.test(src), 'Y toggles; driving keys take over')
     ok(src.includes('playWatchStart') && src.includes('playWatchStop') && src.includes('watchSfx: watchSfxLog'),
