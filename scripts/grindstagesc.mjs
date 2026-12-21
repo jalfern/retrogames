@@ -95,8 +95,23 @@ const RUNGS = [
     { n: 7, name: 'THE ROOF LINE', short: 'ROOFS', wire: true, launch: LAUNCH_GAP },                // THE CANAL FLIGHT · BIG AIR — the EAST branch's second card (#8095); the gap gate is a landing-context gate, the launch rides the resume wire
     { n: 8, name: 'THE BOWL LINE', short: 'BOWL', seed: { chal: 2, railGrabCnt: 2 } },               // DOCK STEEL TWICE · GRAB ×2 — the EAST branch's third card and crown (#8219); the grab2 counter gate, the same seed shape rung 3 rides
     { n: 9, name: 'THE QUARRY LINE', short: 'QUARRY', seed: { chal: 2, railGrabCnt: 2 } },               // OLD STEEL TWICE · GRAB ×2 — THE QUARRY (#7770), the ladder's new end and the quarry branch's capstone; the grab2 counter gate closes the tour               // DOCK STEEL TWICE · GRAB ×2 — the EAST branch's third card and crown (#8219); the grab2 counter gate, the same seed shape rung 3 rides
-    { n: 10, name: 'THE COMMONS LINE', short: 'COMMONS', seed: { chal: 2, railGrabCnt: 2 } },             // K4 LAW — same grammar, the green's ground (#8727): the commons branch's capstone and the ladder's new end; the grab2 counter gate closes the tour
+    { n: 10, name: 'THE COMMONS LINE', short: 'COMMONS', seed: { chal: 2, railGrabCnt: 2 } },             // K4 LAW — same grammar, the green's ground (#8727): the commons branch's capstone; the grab2 counter gate closes the tour
+    // #9768 — the table extends to the registry's end: the LOT, TERMINAL and
+    // YARDS branches (#9761's scout found the lobby gap ON these parks' cards).
+    // LOT's capstone gate is grab2 — the counter shape rung 4 rides. TERMINAL's
+    // and YARDS's are roofMega — a LANDING-CONTEXT gate (OBJ_CTX), so the tour
+    // rides the resume wire like rung 1; fromSeat launches from the park's own
+    // drop-in seat (the ground every park guarantees) instead of the plaza's
+    // calibrated spot — the amplitude base follows the seat's y.
+    { n: 11, name: 'THE LOT LINE', short: 'LOT', seed: { chal: 2, railGrabCnt: 2 } },                     // THE LONG RIDE WEST · GRAB ×2 — the LOT branch's card and capstone; the grab2 counter gate, the same shape rung 4 rides
+    { n: 12, name: 'THE TERMINAL LINE', short: 'TERMINAL', wire: true, fromSeat: true, launch: LAUNCH_ROOF }, // THE SHAFT ANSWERS · MEGA AIR — landing-context gate; rung 1's launch shape from the terminal's seat
+    { n: 13, name: 'THE YARDS LINE', short: 'YARDS', wire: true, fromSeat: true, launch: LAUNCH_ROOF },    // THE STACKS ANSWER · MEGA AIR — landing-context gate; rung 1's launch shape from the yards' seat
 ]
+
+// #9768 — the seed table and the registry must agree: the walk reads RUNGS,
+// the cabinet reads STAGES (#9607's law). A divergence is a stale table, not
+// a new world — the table extends with the registry or the check stops here.
+if (RUNGS.length !== STAGES.length) throw new Error(`grindstagesc: RUNGS table has ${RUNGS.length} rungs, the registry has ${STAGES.length} — extend the table (#9607)`)
 
 // #9768 — the branch read is derived from the LIVE registry, never a stale
 // table (#9607's law): a rung's park line is the lobby's own grammar over
@@ -136,16 +151,18 @@ for (const g of RUNGS) {
         park: document.querySelector('[data-q="stage-park"]')?.textContent || '',
     }))
     r.check(`rung ${g.n + 1}: the lobby line names the rung`,
-        lobby.line.includes(`STAGE ${g.n + 1}/${RUNGS.length} · ${g.name}`), `"${lobby.line}"`)
+        lobby.line.includes(`STAGE ${g.n + 1}/${STAGES.length} · ${g.name}`), `"${lobby.line}"`)
     r.check(`rung ${g.n + 1}: the lobby reads the branch the card rides`,
         lobby.park === g.park, `"${lobby.park}" want "${g.park}"`)
-    if (g.n === 5 || g.n === 8 || g.n === 9 || g.n === 10) {
+    // #9768 — the crown reads off the registry, never a hardcoded rung list
+    // (#9607's law): the capstone seats (STAGES' own flag, which agrees with
+    // LADDER) wear the crown's face in the detail line; every plain rung's
+    // line wears none (#8219 — the crown rides the branch's LAST card).
+    const cap = STAGES[g.n].capstone || g.n === STAGES.length - 1
+    if (cap) {
         r.check(`rung ${g.n + 1}: the lobby line wears the crown (#5697 + #7814 — a capstone reads as picking THE moment)`,
             lobby.final.includes('👑') && lobby.final.includes(g.name), `"${lobby.final}"`)
-    }
-    if (g.n === 6 || g.n === 7) {
-        // #8219 — the crown moved again: rungs 7 and 8's lobby lines are plain
-        // rungs now (the branch's crown rides its last card)
+    } else {
         r.check(`rung ${g.n + 1}: the lobby line wears no crown (#8219 — the branch's crown moved to its last card)`,
             lobby.final === '', `"${lobby.final}"`)
     }
@@ -156,20 +173,20 @@ for (const g of RUNGS) {
     const st = await page.evaluate(() => window.__grindTest.state())
     r.check(`rung ${g.n + 1}: the run rides the picked rung`, st.stage === g.n, `stage=${st.stage}`)
     // the in-play chip wears the rung's own name — the TOP rung (the ladder's
-    // end) wears the 👑 in pure gold; PLAZA's capstone and the branch's middle
-    // cards keep plain-rung chips. #8727: the crown follows the ladder's end
-    // (the commons now — rung 10 of 11), the denominator reads STAGES.length,
+    // end) wears the 👑 in pure gold; the capstones and the branch's middle
+    // cards keep plain-rung chips. #9768: the end is the registry's end — the
+    // yards' card, rung 14 of 14 — and the denominator reads STAGES.length,
     // so the next park's card just extends the table.
-    const chipWant = g.n === RUNGS.length - 1
-        ? `👑 STAGE ${g.n + 1}/${RUNGS.length} · ${g.short}`
-        : `STAGE ${g.n + 1}/${RUNGS.length} · ${g.short}`
+    const chipWant = g.n === STAGES.length - 1
+        ? `👑 STAGE ${g.n + 1}/${STAGES.length} · ${g.short}`
+        : `STAGE ${g.n + 1}/${STAGES.length} · ${g.short}`
     const chipGot = await waitOr(page,
         (w) => { const el = document.querySelector('[data-q="stage-chip"]'); return (el?.textContent || '') === w ? el.textContent : null },
         chipWant, 5000)
     r.check(`rung ${g.n + 1}: the stage chip wears the rung's face`, chipGot === chipWant, `got "${chipGot}" want "${chipWant}"`)
-    if (g.n === RUNGS.length - 1) {
+    if (g.n === STAGES.length - 1) {
         const gold = await page.evaluate(() => getComputedStyle(document.querySelector('[data-q="stage-chip"]')).color)
-        r.check(`rung ${g.n + 1}: the chip wears pure gold (#8219 — the ladder's end card no longer looks like a plain rung; the end moved with #8727's commons)`,
+        r.check(`rung ${g.n + 1}: the chip wears pure gold (#8219 — the ladder's end card no longer looks like a plain rung; #9768 — the end is the registry's end, the yards)`,
             gold === 'rgb(255, 215, 0)', gold)
     }
     // close the tour through the REAL gate
@@ -180,17 +197,21 @@ for (const g of RUNGS) {
         // launch rides the resume wire (the snapshot wire's own law: a
         // mid-launch pack IS a paused-then-resumed run). The apex is real
         // physics; the gate closes on the real end-of-land chalCheck.
-        wire = await page.evaluate((launch) => {
+        wire = await page.evaluate(({ launch, fromSeat }) => {
             const p = window.__grindTest.snapshot()
             Object.assign(p.sim, {
                 ...launch,
+                // #9768 — fromSeat: the launch rides the park's OWN drop-in
+                // seat (the run just dropped there) instead of the plaza's
+                // calibrated spot; the amplitude base follows the seat's y.
+                ...(fromSeat ? { x: p.sim.x, z: p.sim.z, y: p.sim.y, launchY: p.sim.y, airTop: p.sim.y } : {}),
                 grind: null, stall: null, manual: null,
                 specialT: 0, grindCd: 0, manualT: 0, chal: 2,
             })
             window.__grindTest.restore(p)
             const s = window.__grindTest.state()
             return { x: s.x, z: s.z, air: s.air, vy: s.vy }
-        }, g.launch)
+        }, { launch: g.launch, fromSeat: !!g.fromSeat })
     } else {
         await page.evaluate((seed) => window.__grindTest.teleport(seed), g.seed)
     }
@@ -198,7 +219,7 @@ for (const g of RUNGS) {
     r.check(`rung ${g.n + 1}: the real gate law crowns the tour`, cleared === true,
         `stageClear=${cleared}${wire ? ` wire=${JSON.stringify(wire)}` : ''}`)
     // the cleared chip turns green and drops the "/N" — the run's fact
-    const chipCleared = g.n === RUNGS.length - 1
+    const chipCleared = g.n === STAGES.length - 1
         ? `👑 STAGE ${g.n + 1} ✓ ${g.short}`
         : `STAGE ${g.n + 1} ✓ ${g.short}`
     const chipDone = await waitOr(page,
@@ -213,10 +234,10 @@ for (const g of RUNGS) {
         if (!el || parseFloat(getComputedStyle(el).opacity) <= 0.5) return null
         return { title: el.querySelector('[data-q="crown-title"]')?.textContent || '', sub: el.querySelector('[data-q="crown-sub"]')?.textContent || '' }
     }, null, 5000)
-    const titleWant = g.n === RUNGS.length - 1 ? '★ THE PARK IS YOURS ★' : `RUNG ${g.n + 1} CLEARED — ${g.name} ✓`
+    const titleWant = g.n === STAGES.length - 1 ? '★ THE PARK IS YOURS ★' : `RUNG ${g.n + 1} CLEARED — ${g.name} ✓`
     r.check(`rung ${g.n + 1}: the crown card names the crown (#5697)`,
         !!card && card.title === titleWant, card ? `"${card.title}"` : '(no card)')
-    const subWant = g.n === RUNGS.length - 1 ? 'EVERY RUNG CROWNED · THE LADDER IS YOURS' : `${g.short} TOUR · ${RUNGS[g.n + 1].name} NEXT`
+    const subWant = g.n === STAGES.length - 1 ? 'EVERY RUNG CROWNED · THE LADDER IS YOURS' : `${g.short} TOUR · ${RUNGS[g.n + 1].name} NEXT`
     r.check(`rung ${g.n + 1}: the ceremony speaks the next card (#8321 — NEXT, not UNLOCKED)`,
         !!card && card.sub === subWant, card ? `"${card.sub}"` : '(no card)')
     // the shelf remembers: the crown still records (it gates nothing now);
@@ -225,7 +246,7 @@ for (const g of RUNGS) {
         try { return JSON.parse(window.localStorage.getItem('grindcity.stages.v1')) } catch { return null }
     })
     r.check(`rung ${g.n + 1}: the shelf remembers the climb`,
-        !!store && store.v === 1 && store.unlocked === Math.min(g.n + 1, RUNGS.length - 1) && store.done === (g.n === RUNGS.length - 1),
+        !!store && store.v === 1 && store.unlocked === Math.min(g.n + 1, STAGES.length - 1) && store.done === (g.n === STAGES.length - 1),
         JSON.stringify(store))
     r.check(`rung ${g.n + 1}: zero page errors`, errors.length === 0, errors.slice(0, 2).join(' | '))
     await page.close()
@@ -237,8 +258,8 @@ for (const g of RUNGS) {
 // tier — the pre-#7814 fresh-shelf behavior, for everyone now), ArrowUp ×(N−1)
 // climbs from card 1 to the ladder's end, the ring wraps, and Space drops
 // into the last card with no crown ever landing. (#9768 — the counts read
-// the registry, the walk reads the table; the ladder legs above keep their
-// established seed shapes.)
+// the registry; the ladder legs above ride the seed table behind its
+// table-vs-registry guard.)
 {
     const page = await openGame(browser, { url: `${BASE}?seed=7`, hook: '__grindTest', wait: 400 })
     const errors = []

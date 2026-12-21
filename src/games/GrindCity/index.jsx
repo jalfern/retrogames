@@ -6577,7 +6577,12 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             own short name up front: the THPS-picker law — the
                             player chooses by look, not by number. */}
                         <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1">{numWord(STAGES.length)} CARDS · {numWord(PARKS.length)} PARKS — TAP A CARD TO PICK IT</div>
-                        <div data-q="stage-grid" className="mt-2 grid grid-cols-3 gap-1.5 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1">
+                        {/* #9768 — the grid is width-capped so a face keeps its
+                            native 10:3 read at every viewport: the phone's
+                            3-up picker and the landscape 7-up row set the
+                            cell size, and a wide desktop window centers the
+                            same row instead of stretching the vignettes. */}
+                        <div data-q="stage-grid" className="mx-auto mt-2 grid w-full max-w-[400px] gap-1.5 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:max-w-[720px] [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1">
                             {STAGES.map((_, i) => {
                                 const cap = LADDER.some((b) => b.capstone === i)
                                 const sel = stageSel === i
