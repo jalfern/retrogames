@@ -16949,8 +16949,15 @@ open). The route drift's third landing is closed.
 future sim change can move the route under the pads again (the recorder's
 documented caveat; the --flags route-changed mark is the honest report, and
 the #9258 row is the canary that catches it); TIP and FOOT still share the
-K/A/T stations (slice 62's gap, unchanged); the word's stations are painted
-on no deck yet (slice 63's gap, unchanged).
+K/A/T stations (slice 62's gap, unchanged). An earlier note here wrongly
+claimed the word's stations are painted on no deck yet (slice 63's gap,
+unchanged) — slice 64 (#3941, TEACH BY RIDING) had already shipped the deck
+paint before #9258 was written: deckWordsAt (park.js) is the paint table,
+buildDeckWords / wordPaintTexture / seatWordGeometry (art.js) build and seat
+the decal plates, the view loop poses them every frame and wipes each as its
+letter banks (index.jsx), and grindcheck's `#3941 slice 64 paint == steered
+== named` row pins it green on main (the WORDS64–67 laws stand). The
+residual is CLOSED — the line was stale at #9258's writing time (#9602).
 
 #9474 — THE ROLL BREATHES: the stride cycle the welded stance never had
 
