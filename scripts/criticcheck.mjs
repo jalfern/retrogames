@@ -66,7 +66,7 @@ import {
   sameDeclared, SIM_BOUND_QUALITIES,
   resolveEndpoint, judgeCall, buildSheet, fmtTick, markerLine, pool,
   recordingRuns, recordingCamSplit, referenceSheets, simTracesIdentical,
-  blockingSet, readPrVerdictHistory, sheetDiffPct, stuckAssess,
+  blockingSet, readPrVerdictHistory, sheetDiffPct, stuckAssess, ledgerSheetPairs,
 } from './lib/critic.mjs'
 import { zeroCallRecord } from './lib/zerocall.mjs'
 import { parseSliceMeta, renderSliceMeta, sliceMetaErrors } from './lib/squadplan.mjs'
@@ -293,6 +293,26 @@ function sectionA() {
   ok(runPairVerdict([r0, { answer: 'NORTH', order: r1.order }]).side === 'cant', 'disagreement after the swap is "can\'t tell", never a coin flip')
   ok(runPairVerdict([{ answer: 'SAME', order: r0.order }, { answer: 'SAME', order: r1.order }]).side === 'same', 'agreement: SAME both runs')
   ok(runPairVerdict([r0, { answer: null, order: r1.order }]).side === 'cant', 'an unparseable run is "can\'t tell"')
+  // #9707: agreement generalizes from "both of two" to "most of N" — a verdict
+  // counts only on a STRICT MAJORITY of the swapped runs naming the same
+  // physical side; no strict majority is "can't tell". At temp 0 the blocking
+  // letter on unchanged evidence is a coin flip, and two-run unanimity let
+  // aligned confabulation REJECT — #9598's stuck fire blocked `effects`
+  // because both swapped runs happened to name the same fabricated side while
+  // the judge described the camera under it.
+  const mB0 = { answer: 'NORTH', order: ['before', 'after'] } // -> before
+  const mB1 = { answer: 'SOUTH', order: ['after', 'before'] } // -> before
+  const mA = { answer: 'SOUTH', order: ['before', 'after'] }  // -> after
+  const mS = { answer: 'SAME', order: ['after', 'before'] }   // -> same
+  ok(runPairVerdict([mB0, mB1, mA, mS]).side === 'cant', '#9707: a 2-2 split across four swapped runs is "can\'t tell" — never a coin-flip REJECT')
+  ok(runPairVerdict([mB0, mB1, mB1, mA]).side === 'before', '#9707: 3 of 4 naming the same physical side count (before) — a majority, not unanimity')
+  ok(runPairVerdict([mB0, mB1, mS, mB1]).side === 'before', '#9707: 3 before + 1 same still counts — the majority is across ALL runs and SAME never vetoes it')
+  ok(runPairVerdict([mB0, mB1, { answer: null, order: ['before', 'after'] }, { answer: null, order: ['after', 'before'] }]).side === 'cant', '#9707: unparseable runs vote cant — 2 before + 2 cant is no strict majority')
+  ok(runPairVerdict([mB0, mB1, { answer: null, order: ['before', 'after'] }, mB1]).side === 'before', '#9707: 3 of 4 with one unparseable still counts — a cant vote does not veto a majority')
+  ok(runPairVerdict([mB0, mB1, mB1, mB0], { simIdentical: true, qualityKey: 'effects' }).side === 'same', '#9707+#8828: a majority winner on a sim-bound quality reads same under byte-identical sims')
+  ok(runPairVerdict([mB0, mB1, mA, mS], { simIdentical: true, qualityKey: 'effects' }).side === 'cant', '#9707+#8828: no strict majority -> cant; the sim override needs a winner to downgrade')
+  const dId = (answer, order) => ({ answer, order, text: 'Both clips are identical.' })
+  ok(runPairVerdict([dId('NORTH', ['before', 'after']), dId('SOUTH', ['after', 'before']), dId('NORTH', ['before', 'after']), dId('SOUTH', ['before', 'after'])]).side === 'same', '#9707+#8828: 3 letters name before while every text declares identity -> reads same (incoherent), not a REJECT')
   ok(normalizeRun('SOUTH', ['after', 'before']) === 'before', 'normalize: SOUTH in a swapped run is the before recording')
   // #8828: an identical-pixel / byte-identical-sim pair must not REJECT via
   // incoherent judge verdicts. The 116dbac fixture: effects' two runs name
@@ -1353,6 +1373,35 @@ async function sectionE() {
   ok(missing === null, 'sheetDiffPct: a missing sheet -> null (unmeasured, never trips)')
   const moved = await sheetDiffPct(pA, pC)
   ok(moved === 100, 'sheetDiffPct: a dimension mismatch is a material change (100%), no Chrome needed')
+
+  // #9707: ledgerSheetPairs — the materiality measurement is the FULL evidence
+  // pair: for every camera the blocked qualities ride on, the before AND the
+  // after sheet (the ledger's first shape measured the after side only: a
+  // fire whose before side moved while its after side did not would trip
+  // stuck on a pair that actually changed).
+  const pairRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-ledgerpairs-'))
+  const putSheet = (dir, name) => { const d = path.join(pairRoot, dir); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, name), 'x') }
+  for (const side of ['cur', 'prev']) {
+    for (const f of ['judging-before-abs.png', 'judging-after-abs.png', 'game-before-abs.png', 'game-after-abs.png']) putSheet(side, f)
+  }
+  // effects rides the judging camera, look the game camera — both sides of both.
+  const lp = ledgerSheetPairs(path.join(pairRoot, 'cur'), path.join(pairRoot, 'prev'), ['effects', 'look'])
+  ok(lp.length === 4, `ledgerSheetPairs: both sides of both blocked cameras are measured (effects->judging, look->game): ${lp.length} pairs`)
+  ok(lp.every(([c, p]) => c.startsWith(path.join(pairRoot, 'cur')) && p.startsWith(path.join(pairRoot, 'prev'))), 'ledgerSheetPairs: the current fire is the left leg, the prior fire the right')
+  ok(lp.some(([c]) => /judging-before-abs\.png$/.test(c)) && lp.some(([c]) => /game-before-abs\.png$/.test(c)), 'ledgerSheetPairs: the BEFORE side is measured too — a moved before side resets the ledger (#9707)')
+  // Per-side sheet fallback: no abs sheet on the current side -> the first
+  // worded sheet present on BOTH sides pairs instead.
+  fs.rmSync(path.join(pairRoot, 'cur', 'judging-before-abs.png'))
+  putSheet('cur', 'judging-before-NORTH.png')
+  putSheet('prev', 'judging-before-NORTH.png')
+  const lp2 = ledgerSheetPairs(path.join(pairRoot, 'cur'), path.join(pairRoot, 'prev'), ['effects'])
+  ok(lp2.length === 2 && lp2.some(([c, p]) => /judging-before-NORTH\.png$/.test(c) && /judging-before-NORTH\.png$/.test(p)), 'ledgerSheetPairs: no abs sheet on one side -> the worded sheet pairs instead')
+  // A side missing everywhere falls back to the other side — never invents a
+  // pair (today's after-only behavior).
+  fs.rmSync(path.join(pairRoot, 'cur', 'judging-before-NORTH.png'))
+  const lp3 = ledgerSheetPairs(path.join(pairRoot, 'cur'), path.join(pairRoot, 'prev'), ['effects'])
+  ok(lp3.length === 1 && /judging-after-abs\.png$/.test(lp3[0][0]), 'ledgerSheetPairs: before sheets missing on the current side -> the after-only pair, never invented')
+  fs.rmSync(pairRoot, { recursive: true, force: true })
 
   fs.rmSync(root, { recursive: true, force: true })
 }

@@ -20,7 +20,10 @@
 //   - one fresh stateless call per verdict, no tools by construction (the
 //     API path has no file tools to improvise with — #7511 round 3);
 //   - run each pair twice with the order swapped; a verdict counts only if
-//     both runs agree, otherwise it is "can't tell";
+//     both runs agree, otherwise it is "can't tell" (#9707 generalizes the
+//     agreement to a strict majority of N swapped runs — the judge's default
+//     is now 4; a majority of two IS the two-run unanimity, so 2-run calls
+//     behave exactly as before);
 //   - route-changed pairs are judged on absolute quality only (each sheet
 //     against the rubric line), and the verdict says so;
 //   - the pass rule (#8522, Jon 2026-12-17 — "that rule is clearly too
@@ -190,24 +193,42 @@ export function sameDeclared(text) {
   return !/\b(?:not|never|n't)\b/i.test(m[1])
 }
 
-// The agreement rule (#7554's recipe, #7781 item 3): two swapped runs, both
-// normalized; equal counts, unequal is "can't tell". #8828 adds two honest
-// downgrades on top of agreement — opts.simIdentical with a sim-bound
-// qualityKey, or every run's text declaring identity while the letters name
-// a side; both read `same` with a note instead of blocking a merge.
+// The agreement rule (#7554's recipe, #7781 item 3): swapped runs, normalized
+// to the physical side; a verdict counts only if the runs agree, otherwise
+// "can't tell". #9707 generalizes agreement from "both of two" to "most of
+// N": a verdict counts only on a STRICT MAJORITY of the swapped runs naming
+// the same physical side; no strict majority is "can't tell". At temp 0 the
+// blocking letter on unchanged evidence is a coin flip (continuous batching),
+// and two-run unanimity let aligned confabulation REJECT — #9598's stuck
+// fire blocked `effects` because both swapped runs happened to name the same
+// fabricated side while the judge described the camera under it. Under the
+// majority rule a first fire's reading is already noise-filtered; 2-run calls
+// behave exactly as before (a majority of two IS unanimity). #8828 adds two
+// honest downgrades on top of the winning side — opts.simIdentical with a
+// sim-bound qualityKey, or every run's text declaring identity while the
+// letters name a side; both read `same` with a note instead of blocking a
+// merge.
 export function runPairVerdict(runResults, opts = {}) {
   const sides = runResults.map((r) => normalizeRun(r.answer, r.order))
-  if (sides.some((s) => s === null)) return { side: 'cant', sides }
-  if (sides[0] === sides[1]) {
-    if (opts.simIdentical && SIM_BOUND_QUALITIES.includes(opts.qualityKey)) {
-      return { side: 'same', sides, note: `sim traces byte-identical — the judge named ${sides[0]}, which cannot differ; reads same (#8828)` }
-    }
-    if (sides[0] !== 'same' && runResults.every((r) => sameDeclared(r.text))) {
-      return { side: 'same', sides, note: `both texts declare the clips identical while the letters name ${sides[0]} — incoherent; reads same (#8828)` }
-    }
-    return { side: sides[0], sides }
+  if (!sides.length) return { side: 'cant', sides }
+  // Tally the votes. An unparseable run votes 'cant' — it is never dropped
+  // (#7554: an unparseable run is a can't-tell), so a majority must clear
+  // the cant votes too.
+  const tally = { before: 0, after: 0, same: 0, cant: 0 }
+  for (const s of sides) tally[s ?? 'cant']++
+  const n = sides.length
+  let winner = null, wins = 0
+  for (const k of ['before', 'after', 'same', 'cant']) {
+    if (tally[k] * 2 > n && tally[k] > wins) { winner = k; wins = tally[k] }
   }
-  return { side: 'cant', sides }
+  if (!winner || winner === 'cant') return { side: 'cant', sides }
+  if (opts.simIdentical && SIM_BOUND_QUALITIES.includes(opts.qualityKey)) {
+    return { side: 'same', sides, note: `sim traces byte-identical — the judge named ${winner}, which cannot differ; reads same (#8828)` }
+  }
+  if (winner !== 'same' && runResults.every((r) => sameDeclared(r.text))) {
+    return { side: 'same', sides, note: `every text declares the clips identical while the letters name ${winner} — incoherent; reads same (#8828)` }
+  }
+  return { side: winner, sides }
 }
 
 // The pass rule (#8522, Jon 2026-12-17): the critic advises more than it
@@ -403,6 +424,29 @@ export async function sheetDiffPctMulti(pairs) {
 // Single-pair convenience (and the section E entry point): same conventions.
 export async function sheetDiffPct(aPath, bPath) {
   return (await sheetDiffPctMulti([[aPath, bPath]]))[0]
+}
+
+// #9707: the ledger's materiality pairs — the FULL evidence a REJECT rode on:
+// for every camera the blocked qualities use, the BEFORE and the AFTER sheet
+// (the abs sheet when both fires carry it, else the first worded sheet
+// present on both sides). The ledger's first shape measured the after side
+// only: a fire whose BEFORE side moved while its after side did not would
+// trip stuck on a pair that actually changed — the evidence is the pair, so
+// the measurement is the pair. sheetDiffPctMulti owns the conventions
+// downstream: an unmeasurable pair stays null and stuckAssess never trips on
+// null (fail-open — a stuck finding needs proof, never a guess).
+export function ledgerSheetPairs(sheetDir, priorDir, blockingKeys) {
+  const cams = [...new Set((blockingKeys || []).map((k) => QUALITIES.find((q) => q.key === k)?.camera).filter(Boolean))]
+  const pairs = []
+  for (const cam of cams) {
+    for (const side of ['before', 'after']) {
+      for (const f of [`${cam}-${side}-abs.png`, `${cam}-${side}-NORTH.png`, `${cam}-${side}-SOUTH.png`]) {
+        const cur = join(sheetDir, f), prev = join(priorDir, f)
+        if (existsSync(cur) && existsSync(prev)) { pairs.push([cur, prev]); break }
+      }
+    }
+  }
+  return pairs
 }
 
 // #8853: is this REJECT stuck on its evidence? Pure logic — criticcheck runs
