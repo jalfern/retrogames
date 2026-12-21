@@ -2018,6 +2018,10 @@ const SuperMarioGame = () => {
             // One union path per cloud: stacked same-colour fillRects each
             // anti-alias their own edges at fractional device scale, and the
             // blend gaps read as horizontal striation across the lobes.
+            // top/h are ROWS RELATIVE TO y (the drawBush lobe contract): the
+            // rect adds y itself. #9657 passed absolute rows (y+4, y-4, y-2)
+            // and y got added twice — every dome/bulge floated at ~2y, a
+            // detached white lump 40 px under its cloud (#9754).
             const lobe = (lx, lw, top, h) => {
                 for (let i = top; i < top + h; i += 2) {
                     const inset = i === top ? 3 : i === top + 2 ? 1 : 0
@@ -2025,17 +2029,17 @@ const SuperMarioGame = () => {
                 }
             }
             if (v === 0) {            // puff, 24x14 footprint
-                lobe(6, 12, y + 4, 6)           // dome: rows y+4, y+6, y+8
-                ctx.rect(x + 4, y + 8, 16, 6)   // flat base, square bottom
+                lobe(6, 12, 4, 6)             // dome: rows y+4, y+6, y+8
+                ctx.rect(x + 4, y + 8, 16, 6) // flat base, square bottom
             } else if (v === 2) {     // stratus, 48x12 footprint
-                lobe(8, 12, y - 2, 4)           // left bulge: rows y-2, y+0, y+2
-                lobe(28, 12, y - 2, 4)          // right bulge (mirror)
-                ctx.rect(x + 8, y + 2, 32, 2)   // mid band top, ends rounded in
-                ctx.rect(x + 6, y + 4, 36, 2)   // mid band
-                ctx.rect(x, y + 6, 48, 6)       // wide base, flat full-width bottom
+                lobe(8, 12, -2, 4)            // left bulge: rows y-2, y+0, y+2
+                lobe(28, 12, -2, 4)           // right bulge (mirror)
+                ctx.rect(x + 8, y + 2, 32, 2) // mid band top, ends rounded in
+                ctx.rect(x + 6, y + 4, 36, 2) // mid band
+                ctx.rect(x, y + 6, 48, 6)     // wide base, flat full-width bottom
             } else {                  // classic two-lobe, 36x18 footprint
-                lobe(4, 12, y - 4, 8)           // left bulge: rows y-4..y+2
-                lobe(20, 12, y - 4, 8)          // right bulge (mirror)
+                lobe(4, 12, -4, 8)            // left bulge: rows y-4..y+2
+                lobe(20, 12, -4, 8)           // right bulge (mirror)
                 ctx.rect(x + 4, y + 2, 28, 4)   // valley floor between the bulges
                 ctx.rect(x + 2, y + 6, 32, 2)   // base top row, corners rounded in
                 ctx.rect(x, y + 8, 36, 6)       // base slab, flat full-width bottom

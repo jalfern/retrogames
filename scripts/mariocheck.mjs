@@ -183,12 +183,15 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
 
 {
     // #5587 art pass — the surface sky was one flat fill (the largest flat area
-    // of the frame; ART.md bar #3 names skies). Now an era dithered gradient:
-    // three tones of one blue family joined by 1 px checker seams. Probe the
-    // live canvas in play: each band's MODE color is its tone (decor columns are
-    // the minority), and both seam rows carry exactly two colors — a checker,
-    // not a hard line. Rows chosen clear of decor: clouds bottom out <= y56,
-    // seam A 88..92, seam B 156..160, hill crowns start at y164.
+    // of the frame; ART.md bar #3 names skies). The #5587 era answered with
+    // three hard tones joined by 1 px checker seams; #9378 replaced bands AND
+    // seams with one mixed row per scanline — deep zenith → base → lifted
+    // horizon, neighbours <1/255 apart, no step, no seam, no dither noise.
+    // This check asserts THAT art: the three band rows read as one blue family
+    // lightening toward the horizon, and at seam height the rows are uniform
+    // (a checker seam reads 2 colors in a row) with neighbours within 2/255
+    // (a hard band jumps). Rows chosen clear of decor: clouds bottom out
+    // <= y76 (puff y54, classic y66, stratus y76), hill crowns start at y164.
     await fresh()
     await page.evaluate(() => window.__marioTest.start())
     await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
@@ -208,14 +211,23 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
             for (const [k, n] of counts) if (n > best) { best = n; mode = k }
             return { mode, distinct: counts.size }
         }
-        return { zenith: rowInfo(64), mid: rowInfo(120), horizon: rowInfo(162), seamA: rowInfo(90), seamB: rowInfo(158) }
+        return {
+            zenith: rowInfo(64), mid: rowInfo(120), horizon: rowInfo(162),
+            seamA: rowInfo(90), seamA2: rowInfo(92), seamB: rowInfo(158), seamB2: rowInfo(160),
+        }
     })
-    r.check('#5587 sky gradient: zenith / middle / horizon bands each read as their own tone',
-        sky.zenith.mode === '72,124,232' && sky.mid.mode === '92,148,252' && sky.horizon.mode === '116,168,252',
+    const rgb = (s) => s.split(',').map(Number)
+    const blue = ([r, g, b]) => b > 200 && b > g && g > r
+    const lift = (a, b) => a[0] <= b[0] && a[1] <= b[1] && a[2] <= b[2] && (a[0] + a[1] + a[2]) < (b[0] + b[1] + b[2])
+    const close = (a, b) => Math.abs(a[0] - b[0]) <= 2 && Math.abs(a[1] - b[1]) <= 2 && Math.abs(a[2] - b[2]) <= 2
+    const z = rgb(sky.zenith.mode), m = rgb(sky.mid.mode), h = rgb(sky.horizon.mode)
+    r.check('#5587 sky gradient: zenith / middle / horizon rows are one blue family, deep above and lifting toward the horizon (#9378 smooth gradient)',
+        blue(z) && blue(m) && blue(h) && lift(z, m) && lift(m, h),
         JSON.stringify({ z: sky.zenith.mode, m: sky.mid.mode, h: sky.horizon.mode }))
-    r.check('#5587 sky dither: both tone changes are checker seams (two colors in the row), not hard lines',
-        sky.seamA.distinct === 2 && sky.seamB.distinct === 2,
-        `seamA=${sky.seamA.distinct} seamB=${sky.seamB.distinct}`)
+    r.check('#9378 sky smoothness: seam-height rows uniform (checker dither would read 2 colors) and neighbours within 2/255 (a hard band would jump)',
+        sky.seamA.distinct === 1 && sky.seamB.distinct === 1 &&
+        close(rgb(sky.seamA.mode), rgb(sky.seamA2.mode)) && close(rgb(sky.seamB.mode), rgb(sky.seamB2.mode)),
+        `seamA=${sky.seamA.distinct}(${sky.seamA.mode}) seamB=${sky.seamB.distinct}(${sky.seamB.mode})`)
 }
 
 {
@@ -427,14 +439,17 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
 
 {
     // #6109 gap 3 — the cloud was the only silhouette in the frame not mirrored
-    // about its own axis: the top band inset 4/8 of the 36 px base (2 columns
-    // off centre) and the two crown lobes differing in both dimensions (left
-    // 12x8 at y-4, right 10x8 at y-2 reaching past the band). Now every lobe
-    // mirrors the base about x+18. Probe the live canvas at cam=0 (teleport
-    // pins it): cloud 0 sits at logical x128..164, y36..54. Binarise white over
-    // sky, mirror the mask about its own centre axis, count disagreeing
-    // mirror pairs. The old cloud measured 2254/22684 (9.9%); a symmetric
-    // sprite lands in the AA rounding budget (measured 2).
+    // about its own axis. Probe the live canvas at cam=0 (teleport pins it) and
+    // binarise white over sky in the band x118..174, y32..62: the sprite must
+    // be present, and the mask mirrored about its own centre axis must land in
+    // the AA rounding budget (the old cloud measured 2254/22684 pairs
+    // disagreed; a symmetric sprite measures 0..2).
+    // Recalibrated twice as the art evolved: #7293 made cloud 0 the small v0
+    // puff (i % 3 = 0), not the classic 36x18 the 8000 threshold was set for
+    // (puff measures ~4450 device px); #9754 fixed the #9657 lobe double-y bug
+    // that left the dome detached ~40 px under its base — the bbox row span
+    // below pins the dome back onto the base (puff spans 59 device rows, the
+    // detached base alone ~36).
     await fresh()
     await page.evaluate(() => window.__marioTest.start())
     await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
@@ -471,10 +486,12 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
                 if (mask[r][c] !== mask[r][m]) mism++
             }
         }
-        return { white, mism, pairs }
+        return { white, mism, pairs, rows: maxY - minY + 1 }
     })
     r.check('#6109 cloud: sprite present in the sky band (no cloud: zero white)',
-        cloud.white > 8000, `white=${cloud.white}`)
+        cloud.white > 2000, `white=${cloud.white}`)
+    r.check('#9754 cloud: the dome sits on its base — one connected sprite, not a detached lump',
+        cloud.rows >= 45, `rows=${cloud.rows}`)
     r.check('#6109 cloud: mirror-symmetric about its centre axis (old cloud: 2254/22684 pairs disagreed)',
         cloud.pairs > 1000 && cloud.mism <= 200, `mism=${cloud.mism} pairs=${cloud.pairs}`)
 }
