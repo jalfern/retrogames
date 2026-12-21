@@ -1801,20 +1801,59 @@ const BUILDERS = {
     valve.rotation.x = 1.3; valve.userData.spin = 0.15; valve.userData.noPick = true
   },
   mechCar(g) {
-    // #9028 — a thin cylinder, not a CircleGeometry disk: the view probe's env
-    // class skips CircleGeometry (sky/water/star disks), which hid the grate
-    // from the view grid entirely; a solid plate with thickness reads as floor.
-    const grate = mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.06, 14), mat(TX.iron, { metalness: 0.5, roughness: 0.4 }), 0, 0, -6.4, g)
-    grate.userData.spot = 'cageOut'; grate.userData.landmark = 'mechCageGrate'
+    // #9745 — the deck grates over the drop: an iron rim ring and seven cross
+    // slats with open gaps between them, not the sealed #9028 plate. Through
+    // the gaps the shaft below reads; the slats stay chord BOXES because the
+    // view probe's env class would file a CircleGeometry floor as sky.
+    const grateIron = mat(TX.iron, { metalness: 0.5, roughness: 0.4 })
+    const rim = mesh(new THREE.TorusGeometry(1.5, 0.09, 8, 22), mat(TX.iron, { metalness: 0.55, roughness: 0.35 }), 0, 0, -6.4, g)
+    rim.rotation.x = Math.PI / 2; rim.userData.landmark = 'mechCageGrate'; rim.userData.noPick = true
+    for (const dz of [-1.26, -0.84, -0.42, 0, 0.42, 0.84, 1.26]) {
+      const half = Math.sqrt(2.25 - dz * dz) - 0.06
+      const slat = mesh(new THREE.BoxGeometry(half * 2, 0.07, 0.3), grateIron, 0, 0, -6.4 + dz, g)
+      slat.userData.landmark = 'mechCageGrate'
+      if (dz === -1.26) slat.userData.spot = 'cageOut' // step out on the open gantry side
+    }
+    // the stringers under the slats: the carriers that make the floor a part
+    for (const sx of [-0.75, 0.75]) {
+      const st = mesh(new THREE.BoxGeometry(0.12, 0.1, 2.6), grateIron, sx, -0.1, -6.4, g)
+      st.userData.landmark = 'mechCageGrate'; st.userData.noPick = true
+    }
     // the cage around the player: thin bars, all round, open at the gantry side
     for (let k = 0; k < 14; k++) {
       const a = k * (Math.PI * 2 / 14)
       if (Math.abs(Math.cos(a) + 1) < 0.35) continue
       mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.2), mat(TX.brass, { metalness: 0.7 }), Math.sin(a) * 1.5, 1.1, -6.4 + Math.cos(a) * 1.5, g).userData.noPick = true
     }
-    mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.1, 14), mat(TX.brass, { metalness: 0.7 }), 0, 2.25, -6.4, g).userData.noPick = true
+    // #9745 — the cage crown is an open torus: the old solid disk was a canopy
+    // that threw the sun's whole shadow onto the deck (the near-black slab).
+    const crown = mesh(new THREE.TorusGeometry(1.55, 0.09, 8, 22), mat(TX.brass, { metalness: 0.7 }), 0, 2.25, -6.4, g)
+    crown.rotation.x = Math.PI / 2; crown.userData.noPick = true
     // rails dropping away, and the gear wall sliding past as the cage climbs
     for (const rz of [12, 18, 26]) for (const rx of [-1.6, 1.6]) mesh(new THREE.BoxGeometry(0.14, 30, 0.14), mat(TX.brass, { metalness: 0.6 }), rx, 4, rz - 6.4, g).userData.noPick = true
+    // #9745 — the drop below: an open rust shaft (BackSide, so the probe's env
+    // class keeps it out of the solids), four brass rails carrying it down, and
+    // a black foot so the depth reads as depth and never as a clipped void
+    const shaft = mesh(new THREE.CylinderGeometry(4.6, 5.4, 44, 18, 1, true), mat(TX.mechG, { side: THREE.BackSide, roughness: 0.9 }), 0, -22.2, -6.4, g)
+    shaft.userData.noPick = true
+    for (const rx of [-1.2, 1.2]) for (const rz of [-1.2, 1.2]) mesh(new THREE.BoxGeometry(0.14, 44, 0.14), mat(TX.brass, { metalness: 0.6 }), rx, -22, -6.4 + rz, g).userData.noPick = true
+    const foot = mesh(new THREE.CircleGeometry(5.4, 18), new THREE.MeshStandardMaterial({ color: 0x07080c, roughness: 1 }), 0, -44.1, -6.4, g)
+    foot.rotation.x = -Math.PI / 2; foot.userData.noPick = true
+    const deep = new THREE.PointLight(0x4a6a8a, 2.2, 34, 2); deep.position.set(0, -16, -6.4); g.add(deep)
+    // #9745 — the cage lantern: a caged bulb on a radial arm off a gantry-side
+    // bar, below the eye line so it accents the frame corner instead of pressing
+    // on the lens. It breathes on the flicker law (#8687) with its wash inside
+    // the glass, so the grate reads as lit machine part, not silhouette.
+    const barA = 2 * (Math.PI * 2 / 14)
+    const bx = Math.sin(barA), bz = Math.cos(barA)
+    const lx = bx * 1.36, lz = -6.4 + bz * 1.36
+    bar(g, mat(TX.brass, { metalness: 0.7 }), bx * 1.5, 1.02, -6.4 + bz * 1.5, lx, 1.02, lz, 0.025)
+    const glass = mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffc070, emissive: 0xff8a30, emissiveIntensity: 1.5, transparent: true, opacity: 0.92 }), lx, 1.02, lz, g)
+    glass.userData.flicker = true; glass.userData.noPick = true
+    const wash = new THREE.PointLight(0xff9a40, 6, 11, 2)
+    wash.userData.washBase = 6
+    glass.add(wash)
+    mesh(new THREE.CylinderGeometry(0.04, 0.075, 0.1, 8), mat(TX.brass, { metalness: 0.7 }), lx, 1.14, lz, g).userData.noPick = true
     gear(g, TX.mech, 2.6, -3.6, 2.6, 5.6, 0.6, null, { column: 0 })
     gear(g, TX.mech, 1.6, 3.2, 5.5, 7.6, -0.9, null, { column: 0 })
     forgeLamp(g, 'mechCar')
