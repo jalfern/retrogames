@@ -43,7 +43,8 @@ flea answers anyone foolish enough to fire into empty sky.
   arcade never plants mushrooms in the player zone (a walled-in start).
   `mushroomField` in `sim.js` clamps both edges; centipedechek sweeps 12
   seeds. The flea's mushroom rain obeys the same bands.
-- Mushrooms take three hits (port baseline) and shrink per state.
+- Mushrooms take three hits (port baseline — Wikipedia says four, see
+  Honest gaps) and shrink per state.
 
 ## The menagerie (#3604)
 - **Spider** — the bouncing eater. Enters from a side inside its roaming
@@ -156,3 +157,61 @@ identical seeded drives answer identically including what was seen en route.
   proven to fail on a dead push. Spider-chomp and sting-entry tells stay
   #3733's (QA lane). The arcade's exact destruction frames remain UNVERIFIED;
   this is arcade-close grammar, not a claim about the original's output.
+
+### Scout pass #9387 (2026-12-20) — fresh gaps vs the Wikipedia article
+("Centipede (video game)", accessed 2026-12-20; quotes verbatim):
+
+- ~~The column has no bottom behavior — it sinks off-screen and the wave
+  can never end.~~ **#9387, fixed this session**: the movement law had zero
+  bottom handling — every wall/cap bounce drops the segment +16px with no
+  floor, `c.vy` is pinned to 0 by the block itself, and nothing culls or
+  recovers. A headless copy of the block alone (sink-sim; 3 canvas sizes ×
+  3 seeds) sank all 10 segments past `y = height` within ~7,000–9,500
+  ticks, `y` strictly monotone, length constant — and bullets fly upward
+  only (despawn `y < 0`), the spider's band ends at `height-16` with a 12px
+  reach (can't eat below `height-4`), the wave ends only at
+  `length === 0`: an uncontested wave could "end" only via player death.
+  The fix is the arcade's crawl law — Wikipedia (verbatim): "Once the
+  centipede reaches the bottom of the screen, it stays within the player
+  area and one-segment 'head' centipedes will periodically appear from the
+  side. This continues until the player has eliminated both the original
+  centipede and all heads." Ours now clamps the column to a crawl floor
+  (`crawlFloor(height)` in `sim.js` = `height-48`, a row the zapper can
+  actually shoot: bullets are first tested at `player.y-8`, so the
+  shootable window is `c.y ∈ (height-58, height-34)`) where it slides
+  horizontally and wall-bounces without dropping, still contact-killing on
+  the way. Dice-free — zero `rand()` per tick — so `?seed=N` replays stay
+  bit-exact.
+- **Side-heads** (the same Wikipedia sentence): after bottoming out,
+  one-segment heads should periodically appear from the side until the
+  original and all heads are eliminated. NOT built — the crawl floor is
+  this session's scope; heads are the next rung.
+- **Wave-ladder shape**: Wikipedia (verbatim) "The initial centipede is 10
+  or 12 segments long, including the head; each successive centipede is one
+  segment shorter and accompanied by one detached, faster-moving head. This
+  pattern continues until all segments are separate heads, after which it
+  repeats with a single full-length centipede." Ours spawns a fixed
+  10-segment column every wave with a pure speed ramp (#3631, above) — no
+  shortening, no detached heads. The monotone climb is ours; the
+  segment-shortening ladder is the arcade's.
+- **Mushroom shots**: Wikipedia (verbatim) "each takes four shots to
+  destroy"; ours is `health: 3` (the "port baseline" above). The arcade
+  chews faster than we do.
+- **Flea motion**: Wikipedia (verbatim) "Fleas drop vertically and
+  disappear upon touching the bottom of the screen, occasionally leaving a
+  trail of mushrooms in their path when only a few mushrooms are in the
+  player movement area". Ours dives diagonally and *bounces* off a floor at
+  `height-40` (#3632), and *removes* the mushrooms it touches rather than
+  leaving a trail. Points (200) and two shots to kill match.
+- **Poisoned centipede**: Wikipedia (verbatim) "A centipede touching a
+  poison mushroom will attack straight down toward the bottom, then return
+  to normal behavior upon reaching it." Ours instead doubles its horizontal
+  speed for the rest of the wave (`c.fast`) — the venom races, it doesn't
+  dive.
+- **Extra life**: Wikipedia (verbatim) "An extra life is awarded every
+  12,000 points." Ours has no extra-life mechanic at all — three lives or
+  game over.
+- **UNVERIFIED — on-screen shot cap**: the common account is that the
+  arcade allows a single dart on screen at a time; Wikipedia is silent, and
+  no allowed source was witnessed. Ours caps at 3 (`fireBullet`). Marked
+  UNVERIFIED per repo law; not changed this session.
