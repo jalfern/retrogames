@@ -16,6 +16,10 @@
   stretch along velocity in the air, the squash on landing, the spin while
   rolling — and the ink trail that drops behind it and settles into paper stains
   that fade. The hero should feel wet.
+- **The rubber band (stage 2, #9747):** two taut ink-navy strands with an
+  anchor pin at each end and a faint tension sheen on the upper one — paper
+  showing between the strands. It is the only springy thing on the page, and
+  it stays in the two-colour language: no new hue, no neon rubber.
 - **What it must not look like:** MINESWEEPER (a grid of flat tiles — nothing
   here is gridded; every line wobbles like a hand drew it) and BOULDER DASH
   (pixel caves with hard edges — this is ink on paper, soft and hand-made).
@@ -36,10 +40,15 @@ lo-fi default Rule 1 exists against.
   MINESWEEPER precedent), VirtualControls hidden while drawing is the verb.
 - `physics.js` — pure JS sim core: semi-implicit Euler at fixed dt with substeps,
   circle-vs-capsule collision (droplet vs every segment, drawn or world),
-  friction + spin, restitution, wind zones, spikes, pits, the goal well. No
+  friction + spin, restitution (the contact impulse reflects: an approach
+  rebounds at `-e·vn` — ground thuds at 8%, ink at 35%, the rubber band at
+  85%; #9747), wind zones, spikes, pits, the goal well. No
   `Math.random` in the sim — juice only.
-- `levels.js` — the six paper dioramas: geometry, hazards, wind, ink budget,
-  star thresholds, and the recipe solutions the solver sim-verified.
+- `levels.js` — the seven paper dioramas: geometry, hazards, wind, ink budget,
+  star thresholds, and the recipe solutions the solver sim-verified. Stage 2
+  (#9747) adds THE TRAMPOLINE — the first diorama to ride the `bounce`
+  material; the band is strung down-right so its rebound carries the droplet
+  toward the pedestal, and the natural arc falls just short of it.
 - `art.js` — paper grain, wobbly ink strokes, the droplet's poses and trail,
   the splatter and the well splash. All generated in code.
 - Sound (AudioController, synthesized): pencil scratch per drawn segment, plink
@@ -54,11 +63,11 @@ lo-fi default Rule 1 exists against.
 npm run inkletcheck        # boots, rules, winnable (real sim), SLACK (budget-1 re-solve), deterministic replay
 ```
 
-## Honest gaps (stage 1)
+## Honest gaps
 
-- The sim carries a `bounce` material (restitution 0.85) but no stage-1
-  diorama uses it yet — a trampoline page is the obvious stage 2.
 - Stars are per-level bests in localStorage; there is no campaign map or
   total on the arcade menu. The clear screen sums them once.
-- No level editor and no user levels: the six dioramas are hand-built and
+- No level editor and no user levels: the seven dioramas are hand-built and
   the solver's recipes are the proof, not a generated content pipeline.
+
+(The stage-1 bounce gap shipped in #9747: THE TRAMPOLINE, stage 2.)
