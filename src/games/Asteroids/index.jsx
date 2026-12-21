@@ -172,11 +172,15 @@ const AsteroidsGame = () => {
         // ------------------------------------------------------------------
         // #2001 sound ladder — the machine's heartbeat: a two-tone bass thrum
         // whose tempo climbs as the field thins (danger = fewer rocks), and
-        // the two-tone hover warble of any saucer on screen. Silent on
+        // the per-size hover throb of the saucers on screen (#9496). Silent on
         // attract and at the terminal.
         let heartTick = 0
         const kiteLog = [] // #3706 — DEV witness of saucer bounties the pilot banks live
         let heartHi = false
+        // #9496 gap 3 — per-saucer throb state, keyed by saucer object identity
+        // (shell-side only; the sim never sees it). { next: tick of the next
+        // throb, hi: which tone of the pair comes next }.
+        const throbAt = new Map()
         // #2001 look polish — explosion blooms. The sim stamps a flash per kill
         // (radius scales with what died); the shell decays them on sim ticks so a
         // paused or contract-held board never melts its own juice.
@@ -259,8 +263,25 @@ const AsteroidsGame = () => {
                 heartTick = 0
                 heartHi = false
             }
-            if (gs.saucers.length > 0 && gs.tickN % 8 === 0) {
-                audioController.playTone(gs.tickN % 16 === 0 ? 560 : 470, 0.045, 'square', 0.05)
+            // #9496 gap 3 — the throb tells sizes apart, the cabinet's law: slow
+            // and low for the 200-point sprayer, fast and high for the 1000-point
+            // pinpoint shooter — how a player names the threat by ear. A Map keyed
+            // by saucer identity (shell-side only — the sim never sees it),
+            // pruned as saucers leave the field, so two alarms throb
+            // independently; s.phase decorrelates the first alternation — no die
+            // leaves the stream.
+            if (throbAt.size > 0) {
+                const alive = new Set(gs.saucers)
+                for (const s of throbAt.keys()) if (!alive.has(s)) throbAt.delete(s)
+            }
+            for (const s of gs.saucers) {
+                let t = throbAt.get(s)
+                if (t === undefined) { t = { next: gs.tickN, hi: s.phase >= Math.PI }; throbAt.set(s, t) }
+                if (gs.tickN >= t.next) {
+                    audioController.playTone(s.big ? (t.hi ? 392 : 330) : (t.hi ? 659 : 554), 0.045, 'square', 0.05)
+                    t.hi = !t.hi
+                    t.next = gs.tickN + (s.big ? 12 : 6)
+                }
             }
             // #9496 — the terminal banks the high score (house pattern). ev.over
             // is stamped every tick past the end, so the compare is the guard:

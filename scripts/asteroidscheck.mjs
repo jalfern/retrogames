@@ -505,13 +505,17 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
     }
 
     // Shell wiring: all three alarm events make sound, the heartbeat ladder
-    // and the warble are wired, the hulls draw as wire-frame ellipses, and
+    // and the per-size throb are wired, the hulls draw as wire-frame ellipses, and
     // the QA state reports the alarm count.
     ok(/ev\.saucerSpawn\) audioController\./.test(srcIndex) && /ev\.saucerShot\) audioController\./.test(srcIndex) &&
         /ev\.saucerKilled\) \{/.test(srcIndex), 'all three saucer events make sound')
     ok(/const beat = Math\.max\(22, 14 \+ gs\.asteroids\.length \* 14\)/.test(srcIndex),
         'heartbeat tempo is the rock-count ladder (fewer rocks = faster pulse)')
-    ok(/gs\.saucers\.length > 0 && gs\.tickN % 8 === 0/.test(srcIndex), 'hover warble runs while a saucer is on screen')
+    ok(/throbAt\.get\(s\)/.test(srcIndex) && /throbAt\.set\(s, t\)/.test(srcIndex),
+        'the hover throb is keyed per saucer (#9496 — two alarms throb independently)')
+    ok(/s\.big \? \(t\.hi \? 392 : 330\) : \(t\.hi \? 659 : 554\)/.test(srcIndex) &&
+        /t\.next = gs\.tickN \+ \(s\.big \? 12 : 6\)/.test(srcIndex),
+        'the throb tells sizes apart — slow and low for the big, fast and high for the small (#9496)')
     ok(/ctx\.ellipse\(0, 0, r, r \* 0\.42/.test(srcIndex), 'saucers draw as wire-frame hulls (ART: lines only)')
     ok(/rocks: gs\.asteroids\.length, saucers: gs\.saucers\.length/.test(srcIndex), 'QA contract state reports saucers')
 }
@@ -881,6 +885,11 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         score: 0,`,
             `        tickN: 0,
         score: seed % 97,`],
+        // #9496 gap 3 — the throb must tell sizes apart; the uniform warble is
+        // the pre-fix bug, so re-planting it has to turn the pins red.
+        ['the throb forgets sizes (one uniform warble for every saucer)', I,
+            `audioController.playTone(s.big ? (t.hi ? 392 : 330) : (t.hi ? 659 : 554), 0.045, 'square', 0.05)`,
+            `audioController.playTone(560, 0.045, 'square', 0.05)`],
         // b26 driver mutants — the seat itself.
         ['the driver is muted (watch coasts forever)', S,
             `input || (gs.watching ? watchStep(gs) : null)`,
