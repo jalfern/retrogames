@@ -1926,18 +1926,16 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         }`,
             `        // de-wedge removed`],
         ['the inner bounce re-traps the bat in one room (roam removed)', SM,
-            `        const { bat } = sim
-        bat.x += bat.vx
-        bat.y += bat.vy
+            `            bat.x += bat.vx
+            bat.y += bat.vy
 
-        // Bat randomly changes direction (seeded dice, #1473)`,
-            `        const { bat } = sim
-        bat.x += bat.vx
-        bat.y += bat.vy
-        if (bat.x < 10 || bat.x > GW - 20) bat.vx *= -1
-        if (bat.y < 10 || bat.y > GH - 20) bat.vy *= -1
+            // Bat randomly changes direction (seeded dice, #1473)`,
+            `            bat.x += bat.vx
+            bat.y += bat.vy
+            if (bat.x < 10 || bat.x > GW - 20) bat.vx *= -1
+            if (bat.y < 10 || bat.y > GH - 20) bat.vy *= -1
 
-        // Bat randomly changes direction (seeded dice, #1473)`],
+            // Bat randomly changes direction (seeded dice, #1473)`],
         ['the portcullis no longer holds for the bat (gate check removed)', SM,
             `                return sim.gateOpen[ROOMS[bat.room].gateKey] ? CASTLE_INSIDES[bat.room] : -1`,
             `                return CASTLE_INSIDES[bat.room]  // gate check removed`],
