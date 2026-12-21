@@ -314,9 +314,12 @@ export function plan(ev) {
     // sustained hum (a static drone, not a falling intonation).
     case 'bookVoice': P.push({ type: 'sweep', f0: 130, f1: 98, dur: 0.8, wave: 'triangle', vol: 0.06 }, { type: 'tone', f: 196, dur: 0.5, wave: 'sine', vol: 0.035, delay: 0.2 }); break
     // The Mechanical cage and door: the cage motor is a low cable-hiss under a
-    // rising brake whine; bolts are a hard clank; the plates thud; the latch
-    // bites with a double click. Each distinct, so the harness can tell them.
-    case 'motor': P.push({ type: 'sweep', f0: 70, f1: 150, dur: 0.7, wave: 'sawtooth', vol: 0.07 }, { type: 'noise', dur: 0.6, vol: 0.05 }); break
+    // rising brake whine, held for the length of a cage slide (#9752 — the
+    // glide runs ~2 s and the hiss used to cut a third of it short); bolts are
+    // a hard clank — also the rail clank the ride's shudder schedules; the
+    // plates thud; the latch bites with a double click. Each distinct, so the
+    // harness can tell them.
+    case 'motor': P.push({ type: 'sweep', f0: 70, f1: 150, dur: 1.3, wave: 'sawtooth', vol: 0.07 }, { type: 'noise', dur: 1.2, vol: 0.05 }); break
     case 'clank': P.push({ type: 'tone', f: 140, dur: 0.12, wave: 'square', vol: 0.08 }, { type: 'noise', dur: 0.18, vol: 0.1 }); break
     case 'plate': P.push({ type: 'tone', f: 320, dur: 0.07, wave: 'triangle', vol: 0.05 }); break
     case 'latch': P.push({ type: 'noise', dur: 0.1, vol: 0.1 }, { type: 'tone', f: 90, dur: 0.09, wave: 'square', vol: 0.07, delay: 0.07 }); break
