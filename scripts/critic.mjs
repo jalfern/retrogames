@@ -6,7 +6,7 @@
 //                            [--run <id>] [--route-changed] [--reference <ref-dir>]
 //                            [--pr <n>] [--post] [--store <squad-slug>]
 //                            [--out <json>] [--provider omlx]
-//                            [--only animation,board] [--runs 2]
+//                            [--only animation,board] [--runs 4]
 //
 // #7995's pass law + #8522's relaxed bar, mechanical: with --pr the judge
 // reads the closing slice issue's meta block and the PR's labels. A `run:`
@@ -44,8 +44,10 @@
 // `judge` is the critic step of #7781: for each quality in the rubric it asks
 // the judge model (a fresh stateless call, no tools — the engine in
 // scripts/lib/critic.mjs owns the recipe #7554 measured) to compare the
-// before/after contact sheets, runs each pair twice with the order swapped,
-// counts a verdict only when both runs agree, scores each sheet absolutely
+// before/after contact sheets, runs each pair four times with the order
+// swapped (#9707: two runs per order — the agreement rule takes a strict
+// majority across all of them, so one confabulated read no longer blocks),
+// scores each sheet absolutely
 // against its rubric line (the SCORES lines of the brief's format, and the
 // whole judgement for `--route-changed` pairs), applies the squad's strictness
 // pass rule, names the gaps when a reference is on file, and prints the
@@ -93,7 +95,7 @@ import {
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule,
   resolveEndpoint, judgeCall, buildSheet, recordingFrames, recordingRuns, recordingCamSplit,
   simTracesIdentical, referenceSheets, formatVerdict,
-  blockingSet, readPrVerdictHistory, sheetDiffPctMulti, stuckAssess, SHEET_STUCK_DIFF_PCT,
+  blockingSet, readPrVerdictHistory, sheetDiffPctMulti, stuckAssess, SHEET_STUCK_DIFF_PCT, ledgerSheetPairs,
   markerLine, postComment, pool,
 } from './lib/critic.mjs'
 import { zeroCallRecord } from './lib/zerocall.mjs'
@@ -123,7 +125,7 @@ async function judge() {
   const routeChanged = has('route-changed')
   const refDir = arg('reference', '')
   const pr = arg('pr', '')
-  const runs = Math.max(2, +arg('runs', 2))
+  const runs = Math.max(2, +arg('runs', 4))
   const only = arg('only', '').split(',').map((s) => s.trim()).filter(Boolean)
   const quals = QUALITIES.filter((q) => !only.length || only.includes(q.key) || only.includes(q.name))
   if (!quals.length) die(`--only matched no quality (${only.join(', ')})`)
@@ -263,7 +265,9 @@ async function judge() {
 
   // Pair leg (#7554's recipe): per quality, `runs` calls — the order swaps
   // every run (run 0: NORTH=before, SOUTH=after; run 1 inverted; …). Both
-  // sheets go in ONE call, named by the word printed on them.
+  // sheets go in ONE call, named by the word printed on them. The agreement
+  // rule (#9707) reads ALL of them: a strict majority must name the same
+  // physical side, so one confabulated read no longer blocks.
   if (!routeChanged) {
     // #8828: byte-identical-sim detection. The sim trace is a pure function of
     // (sim, seed, pads) — frames can still differ (presentation-only slice),
@@ -282,7 +286,8 @@ async function judge() {
       for (let r = 0; r < runs; r++) {
         // run r even: NORTH=before SOUTH=after; odd: swapped (the order
         // swap #7554's agreement rule requires). The agreement rule reads
-        // the first two runs; runs>2 keeps alternating for the record.
+        // every run (#9707: strict majority across the N swapped runs);
+        // runs>2 keeps alternating, and each run informs the verdict.
         const [nPath, sPath] = r % 2 === 0 ? [sBeforeN, sAfterS] : [sAfterN, sBeforeS]
         const order = r % 2 === 0 ? ['before', 'after'] : ['after', 'before']
         pairJobs.push({ q, r, order, nPath, sPath })
@@ -295,8 +300,8 @@ async function judge() {
     })
     for (const q of quals) {
       const mine = results.filter((x) => x.q.key === q.key).sort((a, b) => a.r - b.r)
-      const firstTwo = mine.slice(0, 2).map((x) => ({ answer: x.answer, order: x.order, text: x.text }))
-      const v = runPairVerdict(firstTwo, { simIdentical: sim.identical, qualityKey: q.key })
+      const allRuns = mine.map((x) => ({ answer: x.answer, order: x.order, text: x.text }))
+      const v = runPairVerdict(allRuns, { simIdentical: sim.identical, qualityKey: q.key })
       pairVerdicts[q.key] = v.note ? { side: v.side, note: v.note } : { side: v.side }
       pairRuns[q.key] = mine.map((x) => ({ run: x.r, order: x.order, answer: x.answer, secs: x.secs, promptTokens: x.promptTokens, text: (x.text || x.error || '').slice(0, 400) }))
       console.error(`critic: ${q.key} -> ${v.side} (${mine.map((x) => x.answer).join('/')})${v.note ? ` — ${v.note}` : ''}`)
@@ -425,21 +430,15 @@ async function judge() {
       const prior = history.filter((h) => h.verdict === 'REJECT' && h.blocking.length)
       const lastPrior = prior.length ? prior[prior.length - 1] : null
       if (lastPrior) {
-        // Materiality across the evidence the REJECT actually rode on: the
-        // after-side sheets of every camera the blocked qualities use (the
-        // judging camera for animation/board/tricks/effects, the game camera
-        // for camera/park/look/momentum). Per camera the abs sheet (no word
-        // band) when both fires carry it, else the first worded sheet on both
-        // sides. ALL cameras must measure identical for the ledger to hold —
-        // one unmeasured pair keeps the fire fail-open (never a trip).
-        const cams = [...new Set(currentBlocking.map((k) => QUALITIES.find((q) => q.key === k)?.camera).filter(Boolean))]
-        const pairs = []
-        for (const cam of cams) {
-          for (const f of [`${cam}-after-abs.png`, `${cam}-after-NORTH.png`, `${cam}-after-SOUTH.png`]) {
-            const cur = join(sheetDir, f), prev = join(lastPrior.dir, f)
-            if (existsSync(cur) && existsSync(prev)) { pairs.push([cur, prev]); break }
-          }
-        }
+        // Materiality across the FULL evidence pair the REJECT rode on
+        // (#9707): the before AND after sheets of every camera the blocked
+        // qualities use (the judging camera for animation/board/tricks/
+        // effects, the game camera for camera/park/look/momentum). Per
+        // camera per side the abs sheet (no word band) when both fires carry
+        // it, else the first worded sheet on both sides (ledgerSheetPairs).
+        // ALL pairs must measure identical for the ledger to hold — one
+        // unmeasured pair keeps the fire fail-open (never a trip).
+        const pairs = ledgerSheetPairs(sheetDir, lastPrior.dir, currentBlocking)
         if (pairs.length) {
           const diffs = await sheetDiffPctMulti(pairs)
           const measured = diffs.filter((d) => d != null)
