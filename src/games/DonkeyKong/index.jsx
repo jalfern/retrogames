@@ -10,6 +10,19 @@ import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, s
 import { GW, GH, TOP_PLAT, makeRun, tickDonkeyKong, stateHash, BRACE_WIDTH, BRACE_PLATE, BRACE_PAD, barrelRideFrame, BARREL_SPEED, POPUP_LIFE, CAPTURE_TICKS, CAPTURE_GRAB_END, captureScene } from './sim.js'
 import { attractFrame, estWidth, DIM, PRESS } from './attract.js'
 
+// #9507 — the climb-in movie: the arcade's signature stage-one intro. DK
+// takes Pauline at the tower's foot, carries her up to his home girder, she
+// slides onto the top girder and calls HELP! — then he beats his chest and
+// roars, and only after that do the barrels fly. Shell-side cinematic: the
+// sim does not tick during the movie (the tick-0 law holds), so determinism,
+// stateHash and the contract are untouched. Any input skips it (and the
+// skipping press still lands); WATCH and the contract reset skip it wholly.
+const INTRO_CLIMB = 150 // DK carries her from the foot girder to girder 5
+const INTRO_SETTLE = 20 // she hops from his hands to her perch
+const INTRO_HELP = 44   // the HELP! call, wave and all
+const INTRO_ROAR = 36   // chest-beat + the roar
+const INTRO_TICKS = INTRO_CLIMB + INTRO_SETTLE + INTRO_HELP + INTRO_ROAR
+
 // DONKEY KONG — shell only since #1637 b27: canvas, sound, chrome, seat.
 // The world, physics and dice live in sim.js (seeded, Node-provable by
 // kongcheck); WATCH (Y) seats the proven route the sweep certifies — climb
@@ -103,6 +116,8 @@ const DonkeyKongGame = () => {
         const seat = () => {
             gs.watching = true
             setWatching(true)
+            introTicks = 0 // the WATCH seat runs from tick 0 — no movie
+            introPhaseFired = -1
             playWatchStart()
         }
         const release = (blip = true) => {
@@ -121,6 +136,8 @@ const DonkeyKongGame = () => {
             setWatching(false)
             denyFx = 0 // fresh run: no leftover juice chrome
             noClimbCooldown = 0
+            introTicks = INTRO_TICKS // #9507 — every run starts with the movie
+            introPhaseFired = -1
         }
 
         // =============================================
@@ -132,6 +149,10 @@ const DonkeyKongGame = () => {
         // juice-only shell state (never hashed, never counted).
         let denyFx = 0
         let noClimbCooldown = 0
+        // #9507 — the climb-in movie countdown (see INTRO_* above). Shell-side
+        // only: the sim never ticks while it runs, so nothing below reads it.
+        let introTicks = 0
+        let introPhaseFired = -1 // edge trigger for the movie's audio cues
         const resize = () => {
             if (containerRef.current && canvas) {
                 const { width, height } = containerRef.current.getBoundingClientRect()
@@ -172,6 +193,11 @@ const DonkeyKongGame = () => {
                 return
             }
 
+            // #9507 — any other key skips the climb-in movie, and the skipping
+            // press still lands (a held ArrowRight walks from the very next
+            // tick). The watch key above never reaches here: Y seats from tick 0.
+            if (introTicks > 0) introTicks = 0
+
             if (overStarts()) {
                 startRun()
             }
@@ -192,6 +218,7 @@ const DonkeyKongGame = () => {
         // run is a takeover (the contract).
         const handleCanvasTap = () => {
             if (pausedRef.current) return
+            if (introTicks > 0) { introTicks = 0; return } // #9507 — the tap skips the movie
             if (overStarts()) startRun()
             else if (gs.watching) release()
         }
@@ -588,14 +615,17 @@ const DonkeyKongGame = () => {
             for (const [ry, rx, rw, c] of runs) box(rx, ry, rw, 1, c)
         }
 
-        const drawDK = () => {
-            // DK position: on 6th platform (index 5), left side
+        const drawDK = (atX, atY, pose) => {
+            // DK position: on 6th platform (index 5), left side. The optional
+            // overrides (#9507) let the climb-in movie pose him at a free spot
+            // — pose 2/3 are the carry-climb frames; undefined keeps the run.
             const dkPlat = gs.platforms[5]
-            const dkX = 16
+            const dkX = atX !== undefined ? atX : 16
             // #3598 — when the girders go, the ape goes with them: he drops
             // off the tower onto the barrel pile below (dkFall, sim-owned).
-            const dkY = (dkPlat ? dkPlat.y + dkPlat.slope * (dkX + 14 - dkPlat.x) : 72) - 28 + gs.dkFall
-            const dkAnimFrame = Math.floor(gs.tickN / 16) % 2 // chest-beat cadence
+            const dkY = atY !== undefined ? atY
+                : (dkPlat ? dkPlat.y + dkPlat.slope * (dkX + 14 - dkPlat.x) : 72) - 28 + gs.dkFall
+            const dkAnimFrame = pose !== undefined ? pose : Math.floor(gs.tickN / 16) % 2 // chest-beat cadence
             const s = 1 // pixel scale
 
             // #5649 art pass — DK was a flat fill: era shading gives him a 1px
@@ -658,10 +688,19 @@ const DonkeyKongGame = () => {
                 // Beat chest pose 1
                 arm(-2, 8, 6, 4, -4, 8, 3, 4)
                 arm(24, 8, 6, 4, 28, 8, 3, 4)
-            } else {
+            } else if (dkAnimFrame === 1) {
                 // Beat chest pose 2
                 arm(0, 6, 4, 6, 0, 11, 4, 3)
                 arm(22, 6, 4, 6, 22, 11, 4, 3)
+            } else if (dkAnimFrame === 2) {
+                // Carry-climb A (intro movie #9507): arms raised overhead,
+                // she rides on the fists.
+                arm(3, -7, 4, 8, 3, -11, 4, 4)
+                arm(19, -7, 4, 8, 19, -11, 4, 4)
+            } else {
+                // Carry-climb B: the arms pump through the climb
+                arm(1, -5, 4, 8, 1, -9, 4, 4)
+                arm(21, -5, 4, 8, 21, -9, 4, 4)
             }
             // #3796 — the grab: when the fuse hits zero the ape's arm REACHES
             // across and the hand closes (captureScene drives it; the old pose
@@ -682,7 +721,7 @@ const DonkeyKongGame = () => {
             box(16, 24, 6, 2, FUR_D)
         }
 
-        const drawPauline = () => {
+        const drawPauline = (atX, atY, over) => {
             const topPlat = gs.platforms[6]
             const px = topPlat ? topPlat.x + topPlat.w / 2 - 4 : 108
             const base = topPlat ? topPlat.y + topPlat.slope * (px + 4 - topPlat.x) - 20 : 28
@@ -700,8 +739,12 @@ const DonkeyKongGame = () => {
             // at the girders' left end. Her call cuts off the instant the arm
             // is out.
             const scene = captureScene(gs.captureTimer)
-            const gx = scene ? scene.px : px
-            const gy = scene ? scene.py : py
+            let gx = scene ? scene.px : px
+            let gy = scene ? scene.py : py
+            // #9507 — the intro movie poses her at free coordinates (in his
+            // hands, mid-hop to the perch); undefined keeps the run geometry.
+            if (atX !== undefined) gx = atX
+            if (atY !== undefined) gy = atY
             // #5649 art pass — she was a flat pink triangle with pink hair.
             // #8984 pass — the triangle still read as a traffic cone at play
             // scale: the dark hair vanished into the void so the head floated,
@@ -711,8 +754,11 @@ const DonkeyKongGame = () => {
             // skirt with a bright hem, and a two-frame wave on a 2px raised arm
             // (ART.md bar 2). Visual only — footprint, capture scene and sim
             // untouched.
-            const calling = gs.tickN % 60 < 40 && gs.collapse === 0 && !scene
-            const wave = Math.floor(gs.tickN / 12) % 2
+            // #9507 — `over` lets the movie drive the call and the wave clock
+            // (the sim never ticks during it); undefined keeps the run rules.
+            const calling = over ? !!over.help
+                : (gs.tickN % 60 < 40 && gs.collapse === 0 && !scene)
+            const wave = over ? (over.wave || 0) : Math.floor(gs.tickN / 12) % 2
             const DRESS = '#ff88aa'
             const DRESS_D = '#c85078'
             const DRESS_L = '#ffb8cc'
@@ -827,6 +873,45 @@ const DonkeyKongGame = () => {
                     ctx.fillRect(hx + 4 + drift + 1, hy + 4, 2, 2)
                 }
             }
+        }
+
+        // #9507 — the climb-in movie: every run opens with DK carrying
+        // Pauline up the tower, her HELP! call, then his first roar before
+        // the barrels start flying. Shell-side only: the loop consumes
+        // introTicks and never ticks the sim, so determinism holds (the
+        // contract and WATCH seat zero the movie at their own reset paths).
+        // Choreography reads the elapsed clock, not gs.tickN — the sim is
+        // frozen for the whole 250-tick film.
+        const drawIntro = () => {
+            const elapsed = INTRO_TICKS - introTicks
+            let dkX = 16, dkY = 44, dkPose = 0
+            let gx = 108, gy = 28, pHelp = false, pWave = 0
+
+            if (elapsed < INTRO_CLIMB) {
+                // CLIMB: foot girder (y=232) up to girder 5 (y=72), on a
+                // 2-frame carry cadence; she rides on his raised fists.
+                const u = elapsed / INTRO_CLIMB
+                dkY = 204 - 160 * u
+                dkPose = 2 + (Math.floor(elapsed / 8) % 2)
+                gx = dkX + 10
+                gy = dkY - 28
+            } else if (elapsed < INTRO_CLIMB + INTRO_SETTLE) {
+                // SETTLE: she hops from his hands to her perch on the top
+                // girder — a short arc across, landing at gy 28.
+                const u = (elapsed - INTRO_CLIMB) / INTRO_SETTLE
+                gx = 26 + (108 - 26) * u
+                gy = 16 + (28 - 16) * u - Math.sin(u * Math.PI) * 8
+            } else if (elapsed < INTRO_CLIMB + INTRO_SETTLE + INTRO_HELP) {
+                // HELP!: she calls from the perch while he watches from 5.
+                pHelp = true
+                pWave = Math.floor((elapsed - INTRO_CLIMB - INTRO_SETTLE) / 12) % 2
+            } else {
+                // ROAR: the chest-beat answers her — the tower's first roar.
+                dkPose = Math.floor((elapsed - INTRO_CLIMB - INTRO_SETTLE - INTRO_HELP) / 8) % 2
+            }
+
+            drawDK(dkX, dkY, dkPose)
+            drawPauline(gx, gy, { help: pHelp, wave: pWave })
         }
 
         const drawJumpman = () => {
@@ -1063,6 +1148,24 @@ const DonkeyKongGame = () => {
             const offsetX = (viewWidth - GW * scale) / 2
             const offsetY = (viewHeight - GH * scale) / 2 + 12 * scale
 
+            // #9507 — the climb-in movie replaces the whole frame: no HUD,
+            // intact girders, just the tower and the two of them on it. Any
+            // key/tap skips it and the skip press still lands on the board.
+            if (introTicks > 0) {
+                ctx.save()
+                ctx.translate(offsetX, offsetY)
+                ctx.scale(scale, scale)
+                drawBackdrop()
+                gs.platforms.forEach((p, i) => {
+                    drawGirder(p, 0, 0)
+                    if (i === TOP_PLAT) drawRivets()
+                })
+                gs.ladders.forEach(l => drawLadder(l))
+                drawIntro()
+                ctx.restore()
+                return
+            }
+
             // HUD above the game area
             drawHUD(offsetX, offsetY, scale)
 
@@ -1253,6 +1356,32 @@ const DonkeyKongGame = () => {
                 if (!contractHoldsLoop()) {
                     accumulator += frameTime
                     while (accumulator >= FIXED_DT) {
+                        // #9507 — the climb-in movie runs on the shell's own
+                        // clock: the sim does NOT tick during it (tick-0 law —
+                        // contract reset/seat skip the intro entirely), and any
+                        // key/tap skips ahead. Phase cues fire on the elapsed
+                        // ticks, edge-triggered, only after the start gesture
+                        // (autoplay law).
+                        if (introTicks > 0) {
+                            const elapsed = INTRO_TICKS - introTicks
+                            if (introPhaseFired === -1 && elapsed >= INTRO_CLIMB) {
+                                introPhaseFired = 0 // she lands on the top girder
+                                audioController.playTone(300, 0.06, 'square', 0.5)
+                            }
+                            if (introPhaseFired === 0 && elapsed >= INTRO_CLIMB + INTRO_SETTLE) {
+                                introPhaseFired = 1 // HELP! — two rising calls
+                                audioController.playTone(660, 0.09, 'square', 0.5)
+                                audioController.playTone(880, 0.09, 'square', 0.5, 0.12)
+                            }
+                            if (introPhaseFired === 1 && elapsed >= INTRO_CLIMB + INTRO_SETTLE + INTRO_HELP) {
+                                introPhaseFired = 2 // the roar — a falling growl + noise
+                                audioController.playSweep(140, 55, 0.55, 'sawtooth', 0.6)
+                                audioController.playNoise(0.35, 0.35)
+                            }
+                            introTicks--
+                            accumulator -= FIXED_DT
+                            continue
+                        }
                         // The watcher and the attract demo own the wheel; held
                         // keys only reach the tick when the human is driving.
                         const input = gs.attract || gs.watching ? null : heldInput()
@@ -1307,6 +1436,8 @@ const DonkeyKongGame = () => {
                 // watchcheck pilot presses Y like a player; this is the fallback).
                 seat: () => {
                     if (gs.attract || gs.over) startRun()
+                    introTicks = 0 // #9507 — the seat runs from tick 0, no movie
+                    introPhaseFired = -1
                     if (!gs.watching) { gs.watching = true; setWatching(true) }
                     return gs.watching
                 },
@@ -1408,6 +1539,8 @@ const DonkeyKongGame = () => {
                 setWatching(false)
                 denyFx = 0 // fresh run: no leftover juice chrome
                 noClimbCooldown = 0
+                introTicks = 0 // #9507 tick-0 law: the contract never sees the movie
+                introPhaseFired = -1
             },
             tick: (pad) => {
                 applyEvents(tickDonkeyKong(gs, {

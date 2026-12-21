@@ -146,6 +146,13 @@ await sleep(300)
 const a5 = await p()
 rep.check('looped attract + any key -> new run', !a5.attract && !a5.over, `attract=${a5.attract} over=${a5.over}`)
 
+// #9507 — the fresh run opens with the climb-in movie (the sim is frozen
+// while it plays), and the wall-clock laws below measure a LIVE board. A
+// real player taps through the film, so does the drive: KeyZ is off the pad
+// map, so the skip press lands without touching play.
+await page.keyboard.press('KeyZ')
+await sleep(150)
+
 // #3754 — the walk-past 50, live and deterministic: DEV rig mirrors the
 // Node test (barrel rolls past below a grounded runner) against the shipped
 // shell on the fresh restart — the browser half of the law, no seed luck.

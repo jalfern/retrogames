@@ -53,11 +53,25 @@ Ports: the browser checks read `DEV_PORT` (slot a 5173 / slot b 5178 / QA 5176).
 - **OPEN (#9384 scout round 1): no second player.** The cabinet shipped player
   alternating — P1 and P2 trade turns on the death, both books on the score
   table. Ours is single-player only: one book, one life pool. (Mode.)
-- **OPEN (#9384 scout round 1): the run begins cold.** The arcade's stage one
-  opens with the climb-in movie — DK carries Pauline up the tower to her
-  perch, the HELP! call, the first roar — and only then do the barrels fly.
-  Ours spawns Mario beside the oil drum with the field already live: the tower
-  never introduces itself. (Content/feel.)
+- **CLOSED (#9507 — the run now opens with the climb-in movie).** The arcade's
+  stage one introduces itself: DK carries Pauline up the tower, she calls
+  HELP! from her perch, he answers with the first roar — and only then do the
+  barrels fly. The movie is shell-side (`drawIntro` in `index.jsx`, `INTRO_*`
+  clocks): a 250-tick film — CLIMB 150 (foot girder to girder 5 on a 2-frame
+  carry cadence, her riding his raised fists), SETTLE 20 (the hop to the top
+  girder), HELP! 44 (the wave and the call, its own wave clock), ROAR 36 (the
+  chest-beat answer) — with three edge-triggered audio cues (landing blip, two
+  rising calls, the falling growl + noise) fired from the loop, after the
+  starting keypress, so the autoplay law holds. The sim never ticks during the
+  film: the loop consumes `introTicks` inside the accumulator, `draw()`
+  swaps in an intact-tower frame with no HUD, and the tick-0 law keeps the
+  contract, the WATCH seat and `__dkTest.seat` at a clean zero — stateHash,
+  replays and the drive harness never see a movie tick. Any key or tap skips
+  it and the skip press still lands on the board (the skip branch falls
+  through to the key map, so a held arrow walks from the next tick). All art
+  is the game's own sprite idiom at free positions — `drawDK`/`drawPauline`
+  grew optional position/pose overrides; the run path is byte-identical.
+  (Content/feel.)
 - **CLOSED (#9384 — the cabinet's 7,000 pays a life):** Wikipedia
   carries exactly one scoring fact for the 1981 cabinet — a bonus life at
   7,000 points — and this README has carried it as an unmodelled gap since
