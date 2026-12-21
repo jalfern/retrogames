@@ -393,6 +393,10 @@ export const MANUAL_CHECKS = [
   // server); advisory from the lane: npm run furlongcheck.
   "scripts/furlongcheck.mjs",
   "scripts/gardencheck.mjs",
+  // #9542: GRIND CITY — the career-ledger DOM-UI gate (browser-driven; needs
+  // the dev server): the stats screen's counters hold to sim.stats off the
+  // live DOM; advisory from the lane: npm run gcstatscheck.
+  "scripts/gcstatscheck.mjs",
   // #5417: GOSSAMER — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run gossamercheck.
   "scripts/gossamercheck.mjs",

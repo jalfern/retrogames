@@ -373,6 +373,11 @@ const GrindCityGame = () => {
     // for the chips/screen (the closure owns the truth); `shopOpen` is the till.
     const [shopV, setShopV] = useState(null)   // null = store not read yet
     const [shopOpen, setShopOpen] = useState(false)
+    // #9542 — the career ledger: the sim counts tricks/grinds/chains every run
+    // and throws the career away; `ledgerV` mirrors the persisted book for the
+    // chips/screen (the closure owns the truth), `statsOpen` is the screen.
+    const [ledgerV, setLedgerV] = useState(null)   // null = book not read yet
+    const [statsOpen, setStatsOpen] = useState(false)
     // #7970 — who you ride as: one stance over the gear rig (multipliers, never
     // free units). Mirrors for the shop screen; the loop closure owns the truth.
     const [riderV, setRiderV] = useState(defaultRider)
@@ -392,6 +397,7 @@ const GrindCityGame = () => {
         return () => mq.removeEventListener('change', on)
     }, [])
     const shopOpenRef = useRef(false)
+    const statsOpenRef = useRef(false)   // #9542 — the ledger screen's own gate
     // #4173 — the SOLD deflate moment: a one-shot flag set on the transaction
     // tick (presentation-only, like keeperTalk), so reopening the till over
     // long-gone socks never fakes a fresh sale.
@@ -545,6 +551,9 @@ const GrindCityGame = () => {
         // #3941 slice 16 — the shop bridge (same pattern as share/resume):
         // the attract/over chips and the shop screen call into the loop.
         shopFn: { current: null },
+        // #9542 — the ledger bridge (same pattern as the till): the attract/over
+        // chips and the stats screen call into the loop.
+        statsFn: { current: null },
         // #8321 — the stage-select bridges (same pattern as shop/resume): the
         // grid's chips and the mode buttons call into the loop.
         pickStageFn: { current: null },
@@ -913,6 +922,24 @@ const GrindCityGame = () => {
             if (loaded) shop = loaded
         } catch { /* no storage — a fresh card waits at the counter */ }
         setShopV({ ...shop })
+        // #9542 — the career ledger: the sim counts a career every run (tricks
+        // landed, grinds held, best chain) and throws it away; the book keeps
+        // it. Same trust gate as every gc store: a junk store falls back to a
+        // fresh book, and with no storage at all the screen still reads this
+        // visit's counts — only persistence is skipped.
+        const LEDGER_KEY = 'grindcity.ledger.v1'
+        let ledger = { v: 1, tricks: 0, grinds: 0, bestChain: 0 }
+        try {
+            const rawL = window.localStorage.getItem(LEDGER_KEY)
+            const l = rawL !== null ? JSON.parse(rawL) : null
+            if (l && Number.isFinite(l.tricks) && Number.isFinite(l.grinds) && Number.isFinite(l.bestChain)) {
+                ledger = { v: 1, tricks: Math.max(0, Math.floor(l.tricks)), grinds: Math.max(0, Math.floor(l.grinds)), bestChain: Math.max(0, Math.floor(l.bestChain)) }
+            }
+        } catch { /* no storage — this visit's book starts empty */ }
+        setLedgerV({ ...ledger })
+        const persistLedger = () => {
+            try { window.localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger)) } catch { /* this visit still counts */ }
+        }
         // #7970 — the rider's own store (grindcity.rider.v1): who you ride as is
         // not what you bought, so the card stays untouched. Junk rides THE LOCAL.
         // #8097 — the harness names the ride the way it names the rung (?rider=):
@@ -942,6 +969,11 @@ const GrindCityGame = () => {
             say(keeperGreet(shop, shopVisits))
         }
         const closeShop = () => { shopOpenRef.current = false; setShopOpen(false); clearTalk(); clearTimeout(soldFlashTimer.current); setSoldFlash(false); setSockLost(0) }   // the clerk stops mid-syllable when the customer leaves
+        // #9542 — the ledger screen: the same bridge family as the till, but the
+        // book is quiet — no keeper, no chatter, one chime. The recap is the
+        // run's story; this is the career's ledger. Both, never one for the other.
+        const openStats = () => { statsOpenRef.current = true; setStatsOpen(true); audioController.playTone(440, 0.05, 'square', 0.04) }
+        const closeStats = () => { statsOpenRef.current = false; setStatsOpen(false) }
         // Buying paints the live rig the tick it's paid for — the shop joy is
         // wearing it out the door. The buy-back badge earns its own jingle.
         const doBuy = (id) => {
@@ -1012,6 +1044,7 @@ const GrindCityGame = () => {
             audioController.playTone(390, 0.07, 'square', 0.05, 0.05)
         }
         hud.shopFn.current = { open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell, rider: doRider }
+        hud.statsFn.current = { open: openStats, close: closeStats }   // #9542 — the ledger bridge
         // #3941 slice 13: the attract demo — which beats the riding bot has
         // demonstrated this visit (memory only, never stored: watching is not
         // practice). demoId/demoT mirror the live chip's latch for the demo.
@@ -1987,6 +2020,12 @@ const GrindCityGame = () => {
                 if (c === 'Escape' || c === 'Backquote' || c === 'Slash' && ev.shiftKey) closeShop()
                 return
             }
+            // #9542 — the ledger is open: same law as the till. Escape closes;
+            // nothing else reaches the game while the book is read.
+            if (statsOpenRef.current) {
+                if (c === 'Escape' || c === 'Backquote' || c === 'Slash' && ev.shiftKey) closeStats()
+                return
+            }
             if (c === 'Escape' || c === 'Backquote' || c === 'Slash' && ev.shiftKey) {
                 if (screenRef.current !== 'attract') {
                     pausedRef.current = !pausedRef.current
@@ -2372,6 +2411,12 @@ const GrindCityGame = () => {
             const gb = bankGems(shop, pendingResult.gems + flowGiftN)
             if (gb.added > 0) { shop = gb.shop; persistShop(); setShopV({ ...shop }) }
             pendingResult.gemBank = gb.added
+            // #9542 — the career ledger banks where the wallet banks: the run's
+            // own counts join the book at the one finisher (attract lines return
+            // above, so the bots never bank). tricks/grinds are sums across the
+            // career; bestChain is the max — a chain is a peak, never a total.
+            ledger = { v: 1, tricks: ledger.tricks + sim.stats.tricks, grinds: ledger.grinds + sim.stats.grinds, bestChain: Math.max(ledger.bestChain, sim.stats.bestChain) }
+            persistLedger(); setLedgerV({ ...ledger })
             // #3941 slice 190 — THE WALLET TELLS: the cap stops eating in
             // silence. gemLost is the honest difference between what this run
             // asked to bank (gems + gift, the SAME number bankGems just read)
@@ -5267,7 +5312,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         buf: BUF, aa: AA, lite: LITE, shadow: SHA,
                         cw: renderer.domElement.width, ch: renderer.domElement.height }
                 },
-                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) }, flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null }),
+                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, ledger: { ...ledger }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) }, flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -6456,6 +6501,12 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         {shopV && (shopV.wallet > 0 || shopV.buyback || shopV.owned.length > 0) && (
                             <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1 ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP{shopV.buyback ? ' · THE GAME OWNED' : ''}</span>
                         )}
+                        {/* #9542 — the ledger: the career the sim counts and the
+                            run throws away. It reads from the attract (and the
+                            over card), like the till does. Keyboard: Tab + Enter. */}
+                        {ledgerV && (
+                            <span data-q="stats-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() } }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/50 bg-black/50 px-3 py-1 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1">THE LEDGER</span>
+                        )}
                         {/* #3470 waiting line — a run left mid-page waits right here;
                             R or tap continues it at the exact tick. */}
                         {pendingV && (
@@ -6613,6 +6664,11 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             the gems you just banked are warm. */}
                         {shopV && (shopV.wallet > 0 || shopV.buyback || shopV.owned.length > 0) && (
                             <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP — NEW GEAR</span>
+                        )}
+                        {/* #9542 — the ledger is loudest right after a run: the
+                            career the run just fed is warm in the book. */}
+                        {ledgerV && (
+                            <span data-q="stats-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() } }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/50 bg-black/50 px-3 py-1 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">THE LEDGER</span>
                         )}
                         <div className="mt-6 animate-pulse text-sm font-bold tracking-[0.4em] text-[#ffd35e]">SPACE — BACK TO THE PLAZA · S — SHARE</div>
                     </div>
@@ -6777,6 +6833,33 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     {sockLost > 0 && <div data-q="sock-lost" className="mt-3 max-w-[92vw] text-center text-[11px] font-black italic tracking-[0.16em] text-[#ff4d4d]">TILL FULL — {sockLost} ◆ LOST</div>}
                     {shopV.buyback && <div data-q="buyback" className="mt-3 max-w-[92vw] animate-pulse text-center text-[11px] font-black italic tracking-[0.16em] text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.5)]">◆ YOU BOUGHT BACK THE GAME ◆ THANKS FOR KEEPING THE PLAZA ALIVE</div>}
                     <div data-q="shop-exit" className="mt-4 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
+                </div>
+            )}
+            {/* #9542 — THE LEDGER: the career's book. The sim counts tricks
+                landed, grinds held and the best chain every single run, and the
+                run throws the career away — the book keeps it (grindcity.ledger.v1,
+                banked at the one finisher where the wallet banks). The recap is
+                the run's story, this is the career's ledger — both, never one for
+                the other. The shop's own language (mono, black, gem-green and
+                gold), never a copied layout: a chain is a peak, so it wears gold
+                and the sums wear green. */}
+            {statsOpen && ledgerV && (
+                <div data-q="stats-screen" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#0a0a12] font-mono select-none" onPointerDown={() => { if (hud.statsFn.current) hud.statsFn.current.close() }}>
+                    <div className="text-2xl font-black italic tracking-[0.25em] text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">THE LEDGER</div>
+                    <div className="mt-1 text-[10px] font-bold tracking-[0.3em] text-white/50">THE CAREER'S BOOK — EVERY RUN COUNTS</div>
+                    <div className="mt-6 flex items-baseline gap-3">
+                        <span className="text-[10px] font-bold tracking-[0.3em] text-white/50">TRICKS LANDED</span>
+                        <span data-q="stats-tricks" className="text-3xl font-black italic text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">{ledgerV.tricks}</span>
+                    </div>
+                    <div className="mt-3 flex items-baseline gap-3">
+                        <span className="text-[10px] font-bold tracking-[0.3em] text-white/50">GRINDS HELD</span>
+                        <span data-q="stats-grinds" className="text-3xl font-black italic text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">{ledgerV.grinds}</span>
+                    </div>
+                    <div className="mt-3 flex items-baseline gap-3">
+                        <span className="text-[10px] font-bold tracking-[0.3em] text-white/50">BEST CHAIN</span>
+                        <span data-q="stats-chain" className="text-3xl font-black italic text-[#ffd700] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">{ledgerV.bestChain}</span>
+                    </div>
+                    <div data-q="stats-exit" className="mt-6 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
                 </div>
             )}
             <VirtualControls visible={screen === 'play' && !paused} />

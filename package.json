@@ -29,6 +29,7 @@
     "filmstrip": "node scripts/filmstrip.mjs",
     "filmstripcheck": "node scripts/filmstripcheck.mjs",
     "grindbaseline": "node scripts/grindbaseline.mjs",
+    "gcstatscheck": "node scripts/gcstatscheck.mjs",
     "grindbaselinecheck": "node scripts/grindbaselinecheck.mjs",
     "portraitsweep": "node scripts/portraitsweep.mjs",
     "oceancheck": "node scripts/oceancheck.mjs",
