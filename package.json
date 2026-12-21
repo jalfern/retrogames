@@ -179,6 +179,7 @@
     "lint:lem": "eslint src/games/Lemmings src/components src/utils src/config src/main.jsx scripts",
     "lint:zelda": "eslint src/games/Zelda src/components src/utils src/config src/main.jsx scripts",
     "lemcheck": "node scripts/lemcheck.mjs",
+    "inkletcheck": "node scripts/inkletcheck.mjs",
     "zeldacheck": "node scripts/zeldacheck.mjs",
     "emberwoodcheck": "node scripts/emberwoodcheck.mjs",
     "zeldaplay": "node scripts/zeldaplay.mjs",
