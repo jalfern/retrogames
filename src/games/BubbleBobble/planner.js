@@ -1461,7 +1461,25 @@ export function decide(gs, idx = 0) {
             const c = clone(gs)
             let score = 0
             let diedAt = -1
-            for (let k = 0; k < 30; k++) {
+            // THE JUMP'S LANDING IS THE HONEST PRICE (#9484). Measured L1
+            // death family (probe9: deaths t=5666/7784, a perfect 2118-tick
+            // cycle): the dodge commits RU off the shaft floor (144.6,152)
+            // over the oncoming zenchan; the flight descends through row 120
+            // at x≈177 where the tongling closes ~1.3/t. The kill lands at
+            // k=30 — at k=29 the band is |dx|≈14 (sim kills <14, sim.js:659,
+            // and both sides keep moving) — ONE STEP past the old 30-t
+            // window, so the rollout priced the dance and never the landing.
+            // A JUMP commits to a ballistic arc: its landing is the price the
+            // candidate makes, and the flight (apex ≈k20) + landing + closing
+            // step reaches k≈31 — so jump candidates roll k<32. Grounded
+            // candidates commit to nothing (the pilot re-decides every tick),
+            // so a hold-death at k=30/31 is a hold artifact and they keep the
+            // 30-t window — measured, the blunt 32-for-all perturbed the L0
+            // opening into a fall onto the hatching baby (probe8-fix,
+            // deaths t=1355/2830 over a baseline that cleared L0 at t=3217).
+            // The distance score keeps its k=9/19/29 ticks either way.
+            const hz = cand.up ? 32 : 30
+            for (let k = 0; k < hz; k++) {
                 step(c, roll(cand))
                 const cp = c.players[idx]
                 if (!cp || cp.deadT > 0 || c.end) { diedAt = k; break }
