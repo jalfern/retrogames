@@ -1432,6 +1432,42 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         && warden.includes('SLOT_LIVE_SEES="$(node "$SLV"')
         && (warden.match(/saw \$\{SLOT_LIVE_SEES:-LIVE\}/g) || []).length >= 2,
         'G21 the witness evidence rides the verdict: CLI prints `LIVE <why> <detail>`, slot_live captures it, both skip-kick logs name it (#8724)')
+    // G22 — #9642 (2026-12-21): `session exit=` was written the moment the
+    // opencode CLIENT died, but the session lives on in the server-side loop —
+    // slot e logged exit=0 at 10:52Z, merged a PR at 11:00Z, and the warden
+    // kicked it 11:12Z on the strength of a line that lied. Both FG wrappers
+    // now hold the line until the slot's tap stream goes quiet (quiesce.mjs;
+    // its cap is hard-clamped to 20 min so #8724's law holds here too).
+    {
+        const q = read('lib/quiesce.mjs')
+        ok(forge.includes('origin/main:scripts/lib/quiesce.mjs') && forge.includes('exit hold rc=')
+            && forge.indexOf('exit hold rc=') < forge.indexOf('session exit=$STATUS'),
+            'G22a forge.sh materialises quiesce from origin/main and holds BEFORE the exit line (merge = install)')
+        ok(qafa.includes('origin/main:scripts/lib/quiesce.mjs') && qafa.includes('exit hold rc=')
+            && qafa.indexOf('exit hold rc=') < qafa.indexOf('session exit=$STATUS'),
+            'G22b forge-qa.sh holds the same way; nodes without a tap (builder, mbp) fail open to the old shape')
+        ok(q.includes("num('--cap', 1800)") && q.includes('), 1800)'),
+            'G22c quiesce hard-clamps its cap to 1800 s — the hold can never outlive #8724\'s 20-min law')
+        // behaviour, for real: quiet ⇒ 0, missing ⇒ 2, moving-to-cap ⇒ 1
+        const runQ = (args) => {
+            try { execFileSync(process.execPath, [join(here, 'lib', 'quiesce.mjs'), ...args], { stdio: 'ignore' }); return 0 }
+            catch (e) { return e.status }
+        }
+        const tmp = mkdtempSync(join(tmpdir(), 'lanecheck-quiesce-'))
+        const tap = join(tmp, 'stream-x.log')
+        try {
+            ok(runQ(['--stream', join(tmp, 'no-such.log')]) === 2, 'G22d missing stream ⇒ rc 2 (fail-open)')
+            ok(runQ([]) === 2, 'G22e no --stream ⇒ rc 2')
+            writeFileSync(tap, 'tokens\n')
+            const ago = new Date(Date.now() - 10 * 60000)
+            utimesSync(tap, ago, ago)
+            ok(runQ(['--stream', tap, '--grace', '90']) === 0, 'G22f stream quiet 10 min ⇒ rc 0, hold passes')
+            writeFileSync(tap, 'tokens\n')   // fresh mtime: inside grace, so only the cap ends it
+            const t0 = Date.now()
+            ok(runQ(['--stream', tap, '--grace', '60', '--cap', '1']) === 1 && Date.now() - t0 < 15000,
+                'G22g stream inside grace but past a 1 s cap ⇒ rc 1 (caller proceeds; #2797 is the backstop)')
+        } finally { rmSync(tmp, { recursive: true, force: true }) }
+    }
 }
 
 // ---- H. ORPHAN WITNESS (#6163) ----------------------------------------------

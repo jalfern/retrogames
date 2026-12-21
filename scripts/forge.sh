@@ -418,6 +418,27 @@ if (( FG )); then
     # land before that (the `session exit=` tail stays the log's last line —
     # slotlive's done-when discriminator reads its last 200 chars, #7575).
     [[ -n "$WD" ]] && wait $WD 2>/dev/null
+    # #9642: the client can exit while its server-side session still works —
+    # `session exit=` must not claim done while the slot's tap stream is still
+    # moving (witnessed 2026-12-21: slot e logged exit=0 at 10:52Z, merged a PR
+    # at 11:00Z, and the warden kicked it 11:12Z on the strength of that line).
+    # Hold the line until the stream is quiet; cap 20 min = slotlive's own
+    # patience (#8724), so a still-working session is never held past it.
+    # merge = install (the capwatch pattern), fail-open: no lib / no stream ->
+    # the line lands exactly as before. The hold also keeps THIS launchd job
+    # alive, so the warden's kickstart is a no-op instead of a duplicate fire.
+    QUIESCE="$LOG_DIR/quiesce.mjs"
+    git -C "$REPO" show origin/main:scripts/lib/quiesce.mjs > "$QUIESCE" 2>/dev/null \
+        || cp "$REPO/scripts/lib/quiesce.mjs" "$QUIESCE" 2>/dev/null || true
+    case "$SLOT" in
+        a) QSTREAM="$LOG_DIR/stream-builder.log" ;;
+        *) QSTREAM="$LOG_DIR/stream-builder$SLOT.log" ;;
+    esac
+    if [[ -s "$QUIESCE" && -e "$QSTREAM" ]]; then
+        node "$QUIESCE" --stream "$QSTREAM" --grace 90 --cap 1800 >/dev/null 2>&1
+        QRC=$?
+        echo "$(date): exit hold rc=$QRC (#9642)" >> "$LOG"
+    fi
     echo "$(date): session exit=$STATUS" >> "$LOG"
     exit $STATUS
 fi
