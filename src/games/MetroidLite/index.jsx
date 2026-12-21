@@ -278,6 +278,15 @@ const MetroidGame = () => {
             if (evLog.length > 240) evLog.splice(0, evLog.length - 240)
             for (const e of evts) {
                 if (e.type === 'fire') audioController.playSweep(1200, 500, 0.09, 'square', 0.05)
+                // #9616 — the cave's most-pressed action was its only silent
+                // one. Rising chirps in the game's square-wave action family:
+                // the jump is the shortest, quietest voice (it must not
+                // shout); the space jump's second press — the signature move
+                // — reads an octave up with a longer tail (480 is the
+                // relic's opening register, so the double-jump sounds like
+                // the bigger move it is).
+                else if (e.type === 'jump') audioController.playSweep(240, 720, 0.12, 'square', 0.05)
+                else if (e.type === 'jump2') audioController.playSweep(480, 1440, 0.14, 'square', 0.06)
                 else if (e.type === 'bomb') audioController.playTone(180, 0.08, 'triangle', 0.05)
                 else if (e.type === 'boom') { audioController.playNoise(0.3, 0.12); audioController.playSweep(160, 40, 0.35, 'sawtooth', 0.09); shake = Math.max(shake, 4) }
                 else if (e.type === 'crack') { audioController.playNoise(0.12, 0.07); shake = Math.max(shake, 2) }
