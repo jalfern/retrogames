@@ -462,6 +462,23 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(gaps.length === 0,
         '#6989: parseGaps(TidalRush README) === 0 — named-unit closures never phantom-kick the never-dry stage')
 }
+{
+    // #9705: the phantom that re-kicked MARBLE MADNESS gap 0 every tick. The
+    // scout-round bullet for the GOAL COMPASS (#9437, shipped — goalCompass()
+    // in camera.js, wired in index.jsx) read "Closed by the goal compass
+    // (#9437)": words sit between "by" and the hash, so no CLOSED-by law
+    // (/CLOSED by #\d+/, /CLOSED \(#\d+/, named units) matches and the
+    // shipped bullet survived parseGaps as open gap 0 — the documented
+    // #3813/#4025/#6989/#9658 failure mode, where a lane following the kick
+    // files POLISH against completed work. The fix re-marks the notation
+    // ("Closed by #9437 (the goal compass)") — one phrase, the prose stays
+    // (#3672 law) — and this pin holds the declined state: every scout-round
+    // bullet has shipped (#9437 compass + the six #9520 closures), so the
+    // list is EMPTY and nothing phantom remains to kick.
+    const gaps = parseGaps(read('src/games/MarbleMadness/README.md'))
+    ok(gaps.length === 0,
+        '#9705: parseGaps(MarbleMadness README) === 0 — a shipped bullet whose closure text matches no CLOSED-by law must not phantom-kick the never-dry stage')
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')
