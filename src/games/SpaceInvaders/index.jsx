@@ -46,10 +46,14 @@ const SPR = {
 }
 const ROW_SPRITE = ['squid', 'crab', 'crab', 'octo', 'octo'] // #3517 five bands: squid 30 / crab 20 / octopus 10
 const ROW_COL = ['#ff3b30', '#ffffff', '#ffffff', '#9be7ff', '#9be7ff'] // squid red, crab white, octopus cyan (#3517 bands)
+// #9406 — top-light two-tone: each band's darker tone, same hue family. The
+// bottom band of a creature sprite takes it, so the fleet carries volume like
+// the forts' #8167 mass instead of reading as flat stamps. Draw-only.
+const ROW_SHADE = ['#a32420', '#b0b4ba', '#b0b4ba', '#5d9db8', '#5d9db8']
 
-const drawSprite = (ctx, rows, x, y, col) => {
-    ctx.fillStyle = col
+const drawSprite = (ctx, rows, x, y, col, dark) => {
     for (let r = 0; r < rows.length; r++) {
+        ctx.fillStyle = dark && r >= rows.length - 3 ? dark : col
         for (let c = 0; c < rows[r].length; c++) {
             if (rows[r][c] === '1') ctx.fillRect(x + c, y + r, 1, 1)
         }
@@ -497,7 +501,7 @@ const SpaceInvadersGame = () => {
             for (const i of world.invaders) {
                 if (!i.alive) continue
                 const sp = SPR[ROW_SPRITE[i.row]][frame]
-                drawSprite(ctx, sp, i.x + (INVADER_W - sp[0].length) / 2, i.y, ROW_COL[i.row])
+                drawSprite(ctx, sp, i.x + (INVADER_W - sp[0].length) / 2, i.y, ROW_COL[i.row], ROW_SHADE[i.row])
             }
 
             // the four destructible forts (original overlay green), 2x2 bricks.
@@ -539,7 +543,11 @@ const SpaceInvadersGame = () => {
             // the saucer's tier colour tracks its shot count — 50 red, 100 amber,
             // 150 gold, 300 white. The draw reads the same table the sim pays out.
             const UFO_TIER_COL = { 50: '#ff3b30', 100: '#ffaa00', 150: '#ffe066', 300: '#ffffff' }
-            if (world.ufo) drawSprite(ctx, SPR.ufo, world.ufo.x, UFO_Y, UFO_TIER_COL[ufoBounty(world.ufo.shots)])
+            const UFO_TIER_SHADE = { 50: '#a32420', 100: '#a86f00', 150: '#a8913f', 300: '#b0b4ba' }
+            if (world.ufo) {
+                const bounty = ufoBounty(world.ufo.shots)
+                drawSprite(ctx, SPR.ufo, world.ufo.x, UFO_Y, UFO_TIER_COL[bounty], UFO_TIER_SHADE[bounty])
+            }
 
             // shots
             ctx.fillStyle = '#ffffff'
@@ -589,7 +597,7 @@ const SpaceInvadersGame = () => {
 
             // player cannon — blinks during respawn
             const blink = world.phase === 'dying' && Math.floor(world.tick / 6) % 2 === 0
-            if (!blink) drawSprite(ctx, SPR.player, Math.round(world.playerX), PLAYER_Y, '#ffffff')
+            if (!blink) drawSprite(ctx, SPR.player, Math.round(world.playerX), PLAYER_Y, '#ffffff', '#b0b4ba')
 
             // green ground line
             ctx.fillStyle = '#00ff00'
@@ -597,7 +605,7 @@ const SpaceInvadersGame = () => {
 
             // remaining lives (original shows n-1 spare cannons bottom-left)
             for (let l = 0; l < world.lives - 1 && world.phase !== 'over'; l++) {
-                drawSprite(ctx, SPR.player, 4 + l * 16, GH - 8, '#00e5ff')
+                drawSprite(ctx, SPR.player, 4 + l * 16, GH - 8, '#00e5ff', '#0090a6')
             }
             drawPixelText(ctx, `WAVE ${world.wave}`, GW - 4, GH - 1, '#ffffff', 1, 'right')
 
