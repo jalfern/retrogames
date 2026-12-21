@@ -28,12 +28,12 @@ import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { SESSIONS, lettersAt, ARC_D, SADDLE_YAWS, SADDLE_ARCS } from '../src/games/GrindCity/park.js'
 
 // The frozen bank ticks — grindcheck WORDS62 (the laws' own pins, re-grounded
-// by the stall-speed build in c1dd311). Copied, not imported: grindcheck is a
+// by coast-keep in #9575). Copied, not imported: grindcheck is a
 // runner, not a module.
 const WORDS62 = {
-    0: { S: 44, K: 235, A: 306, T: 867, E: 1023 },
-    1: { S: 14, K: 303, A: 872, T: 915, E: 1023 },   // #9560: TIP's A moved to the plate's east lip (-34,-3.8)
-    2: { S: 70, K: 235, A: 303, T: 861, E: 1023 },   // #9560: FOOT's A -> deck west corner (4,12), T -> plate south lip (-35.5,-4.5)
+    0: { S: 44, K: 233, A: 302, T: 872, E: 1023 },
+    1: { S: 14, K: 302, A: 872, T: 918, E: 1023 },
+    2: { S: 70, K: 233, A: 302, T: 872, E: 1023 },
 }
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
 const WITNESSES = [19530, 7, 5]          // one seed per lease (layout 0/1/2)
@@ -103,8 +103,8 @@ const law = (name, ok, detail = '') => {
 // ── 1. the yaw table: headings at the bank ticks ────────────────────────────
 const live66 = WITNESSES.map((sd) => ({ sd, ...ride66(sd) }))
 for (const d of live66) {
-    law(`slice 66 pin stands on ${d.sd}: won, 19530, t1024, SKATE`,
-        d.won && d.score === 19530 && d.t === 1024 && d.order === 'SKATE' && d.heads.length === 5,
+    law(`slice 66 pin stands on ${d.sd}: won, 20890, t1024, SKATE`,
+        d.won && d.score === 20890 && d.t === 1024 && d.order === 'SKATE' && d.heads.length === 5,
         `won=${d.won} score=${d.score} t=${d.t} order=${d.order}`)
     law(`slice 66 floor crossing travels EAST on ${d.sd} (x advances > 2 m over ±40 ticks)`,
         d.cross.x1 - d.cross.x0 > 2, `Δx=${(d.cross.x1 - d.cross.x0).toFixed(2)}`)
@@ -121,7 +121,7 @@ for (const [li, sibs] of Object.entries(SIBLINGS)) {
 // ── 2. the arc table: crossings against the NEW yaw axis ───────────────────
 const live67 = WITNESSES.map((sd, li) => ride67(sd, newYaws[li]))
 for (const d of live67) {
-    law(`slice 67 pin stands: won, 19530, t1024`, d.won && d.score === 19530 && d.tEnd === 1024,
+    law(`slice 67 pin stands: won, 20890, t1024`, d.won && d.score === 20890 && d.tEnd === 1024,
         `won=${d.won} score=${d.score} t=${d.tEnd}`)
 }
 const newArcs = live67.map((d) => d.ys)

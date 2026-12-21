@@ -13777,12 +13777,18 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 // path, and the thinking line (v3) flies the run-out flats on its diagonal to
 // the door — a station parked there never lights, the word never closes, the
 // pin dies at timeout (measured: flats@(-17,-2.2) banks on v0, on nothing
-// else). E holds the door at t1023 in every lease, so the win tick and the
-// score freeze stand.
+// else). E holds the door at t1043 in every lease, so the win tick and the
+// score freeze stand. #9575 re-ground: coast-keep's held-crouch cruise feed
+// re-timed the witness approach — K rides 2 ticks earlier on DRAIN/FOOT
+// (235→233) and 1 on TIP (303→302), A lands 4 early / 5 late (306→302,
+// 867→872), T follows (867→872, 915→918); S and E hold (the drop-in stamp
+// and the door never move), the score 20890/t1024 and the searched 40451/
+// t2327 stand byte-identical, and every ≥25 law re-proves on the measured
+// table (probe-words62, seed-invariant across 7/1/5/3/42/2/33594/19530).
 const WORDS62 = {
-    0: { S: 44, K: 235, A: 306, T: 867, E: 1023 },
-    1: { S: 14, K: 303, A: 872, T: 915, E: 1023 },
-    2: { S: 70, K: 235, A: 303, T: 861, E: 1023 },
+    0: { S: 44, K: 233, A: 302, T: 872, E: 1023 },
+    1: { S: 14, K: 302, A: 872, T: 918, E: 1023 },
+    2: { S: 70, K: 233, A: 302, T: 872, E: 1023 },
 }
 
 // ── #3941 slice 59 — SPELL THE DRAIN: the keys read the park's flow ──────

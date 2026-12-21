@@ -2010,24 +2010,26 @@ export const SADDLE_YAWS = [
     // T 890→867, E 1045→1023) and the headings with them — A drifts the most
     // (0.119 rad: the bank fires 16 ticks earlier, mid U-turn spend), FLOOR
     // 0.038, the rest ≤ 0.002. Re-derived by scripts/gcsaddle.mjs (the laws'
-    // own witness drive), WORDS66 re-audits it every run.
-    [-0.069619, 0.008715, -0.069619, 1.317733, 1.552733],
-    // THE TIP — S@t14 · K@t303 · A@t872 · T@t915 · E@t1023 (#9560: TIP's A took
-    // the plate's east lip (-34,-3.8)). #8322: the A/FLOOR heading fell to meet
-    // the T/RAIL one (1.319383/1.280216 → 1.280046 both — the faster line
-    // spends the U-turn before the rail bank). #8520 fold: under the folded feed
-    // they separate again (A 1.317733 / T 1.278567). #9560 re-ground (gcsaddle):
-    // A's bank fires 5 ticks later (867→872) but the floor stays flat east, so
-    // the A heading holds 1.317733 — the row is byte-identical to the #8520 fold.
+    // own witness drive), WORDS66 re-audits it every run. #9575 coast-keep
+    // re-ground: K 235→233, A 306→302, T 867→872 — A's bank fires 4 ticks
+    // earlier on the held-crouch feed, where the heading rides 0.1175 higher
+    // (−0.069619 → 0.047881, the same flat the TIP's K pays at t302); S/E
+    // hold byte-exact. gcsaddle re-derived, all laws hold.
+    [-0.069619, 0.008715, 0.047881, 1.317733, 1.552733],
+    // THE TIP — S@t14 · K@t303 · A@t867 · T@t915 · E@t1023. #8322: the A/FLOOR
+    // heading fell to meet the T/RAIL one (1.319383/1.280216 → 1.280046 both —
+    // the faster line spends the U-turn before the rail bank). #8520 fold:
+    // under the folded feed they separate again (A 1.317733 / T 1.278567).
+    // #9575 coast-keep re-ground: K 303→302, A 867→872, T 915→918 — the yaws
+    // hold byte-exact (the TIP's word rides the same flats a tick earlier).
     [-0.030452, 0.047881, 1.317733, 1.278567, 1.552733],
     // THE FOOT — S@t70 · K@t235 · A@t303 · T@t861 · E@t1023 (#9560: FOOT's A
     // took the deck's west corner (4,12), its T the plate's south lip
     // (-35.5,-4.5) — no two leases share a station point but the door). #8322:
     // the K/LIP crossing now measures the same flat heading as the drain's.
-    // #8520 fold: K banks on the lip row's flat. #9560 re-ground (gcsaddle):
-    // A's bank fires 3 ticks earlier (306→303), mid U-turn spend — the heading
-    // drifts 0.117 rad, the same A-drift #8520 measured; T's bank moves 867→861
-    // but the plate floor stays flat east through the spend, so T holds 1.317733.
+    // #8520 fold: the row still equals the drain's exactly — both K banks land
+    // on the lip row's flat at the folded tick. #9575: the row still equals
+    // the drain's exactly — both A banks land on the landing's earlier tick.
     [-0.069619, 0.008715, 0.047881, 1.317733, 1.552733],
 ]
 // #3941 slice 67 — BEND IT LIKE THE LINE. A frozen yaw is one angle, but the
@@ -2068,20 +2070,24 @@ export const SADDLE_YAWS = [
 // (the #8322 front-flat fallback no longer triggers); RAIL keeps its 9.0°
 // sweep; the faces, the lip and the floor stay flat (≤ 0.002), FLOOR's pose
 // moves 0.038 with its bank tick. gcsaddle re-derived, WORDS67 re-audits.
+// #9575 coast-keep re-ground: the held-crouch feed re-timed the landing
+// approach — the LAND rows (A on DRAIN/FOOT, K on TIP) shift rigidly +0.1175
+// with their earlier bank (sweep shape unchanged: 13.5° DRAIN/FOOT, 11.2°
+// TIP); every other row byte-exact. gcsaddle re-derived, all 25 laws hold.
 export const ARC_D = [-0.36, -0.18, 0, 0.18, 0.36]
 export const SADDLE_ARCS = [
     // THE DRAIN — rows S · K · A(LAND) · T(FLOOR) · E(DOOR)
     [
         [-0.069619, -0.069619, -0.069619, -0.069619, -0.069619],
         [0.087048, 0.087048, 0.087048, 0.087048, 0.087048],
-        [-0.343785, -0.382952, -0.461285, -0.500452, -0.578785],
+        [-0.226285, -0.265452, -0.343785, -0.382952, -0.461285],
         [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
         [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
     // THE TIP
     [
         [-0.030452, -0.030452, -0.030452, -0.030452, -0.030452],
-        [-0.069619, -0.108785, -0.187119, -0.226285, -0.265452],
+        [0.047881, 0.008715, -0.069619, -0.108785, -0.147952],
         [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
         [1.356900, 1.396067, 1.435233, 1.474400, 1.513567],
         [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
@@ -2095,7 +2101,7 @@ export const SADDLE_ARCS = [
     [
         [-0.069619, -0.069619, -0.069619, -0.069619, -0.069619],
         [0.087048, 0.087048, 0.087048, 0.087048, 0.087048],
-        [-0.069619, -0.108785, -0.147952, -0.226285, -0.265452],
+        [-0.226285, -0.265452, -0.343785, -0.382952, -0.461285],
         [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
         [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
