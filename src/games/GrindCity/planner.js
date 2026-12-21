@@ -96,7 +96,7 @@ export const WP_AIR = [{ x: 4.8, z: -16, r: 3.0 }].concat(WP.slice(1))
 // (~530 ticks later, the clock was never the constraint). v0–v3 keep WP exactly
 // as they are: the witness/searched pins and the finding itself stay untouched.
 export const WP_RAIL = WP.slice(0, 7).concat([
-    { x: -9, z: -1, r: 1.0 },   // pop zone — #8520 re-ground: the hotter pipe-exit feed froze the old (−12.8,−4.2) seat's deadband at 307°, perpendicular to the rail (along −0.17 vs the 1.6 floor); (−9,−1) re-aims it to 327.4° — measured latching, seed-invariant byte-identical
+    { x: -7, z: -1, r: 1.0 },   // pop zone — #8520 re-ground: the hotter pipe-exit feed froze the old (−12.8,−4.2) seat's deadband at 307°, perpendicular to the rail (along −0.17 vs the 1.6 floor); (−9,−1) re-aims it to 327.4° — measured latching, seed-invariant byte-identical. #9575 re-ground: coast-keep's flatter feed carried the (−9,−1) approach across the line at along 1.34 — under the 1.6 floor, so no latch at all (0t/NO-COMMIT ×7). (−7,−1) re-aims the fall back parallel to the rail: measured latching at along ≥ 1.6, grind 122t, Feeble:70 commits, win 21730 — the #8520 score restored byte-exact, seed-invariant across 3/5/7/11/42/101/999
     { x: LIT('E').x, z: LIT('E').z, r: 1.9 },  // letter E — the post-grind letter (slice 60: derived)
     { x: -2, z: 12, r: 5.0 },       // cruise tail
 ])
