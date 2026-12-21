@@ -39,14 +39,15 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2026-12-20T09:37:17Z",
-    "found": 2,
-    "note": "scout (SCOUT DOUBLE DRAGON round 5, #9291, slot d): played as a player - attract demo (60 tps), the kidnapping movie on real keys (held + HELP! bubble, skipped on a key), a ~300 s organic desktop run at 1280x720 (waves 1-3, score 4000 after a continue), the continue countdown card, and both phone legs on trusted CDP touch (390x844 + 844x390: tap seats and skips the movie, d-pad hold walks dx=130.8, JUMP/KICK/PUNCH chips fire, 0 pageerrors on every leg; the passive-listener console echo is the known cosmetic one). found: 2. TOP gap built + shipped same session: a straight press leaned on the street's squat barrels instead of walking round them - the goons wear moveEntity k-slip (real thugs walk AROUND the barrels) but the fighters wore no slip, so a held forward froze the seat on the wood while the wave gate waited on leadX and the clock spent lives (headless seed 1: frozen x=419 vs the 560 trigger, clock deaths at ticks 5944/11884 with foes empty; browser wave-3 window = the same freeze at TIME 10). Fix: a refused horizontal step with no depth wanted takes the enemy law's slip (down lane first, then up, inside the band); depth input never slipped. ddragoncheck #9291 trio + the wood-denial pin re-held lane-held; prove-red lifts the slip. OPEN (next round): the run has no ending - the rescue banner (2.5 s) is the whole curtain, gs.cleared/gs.loop never shown, the arcade's ending sequence (twist message + closing card) missing. Ruled out by play, not filed: the movie skip + grace, the meter/clock/extra-life laws, the phone band law (#9218 holds on both viewports), the continue countdown, roster/props/grapple/music (owned by #7775). Prior round stands: 2026-12-20T05:05Z (#9218, slot a) found 1 (the thumb-band reserve, built there).",
+    "last": "2026-12-20T15:19:15Z",
+    "found": 1,
+    "note": "scout (SCOUT DOUBLE DRAGON round 6, #9355, slot a): played as a player - attract demo, the kidnapping movie on real keys, an organic desktop run at 1280x720 on the street (waves 1-3, the hoist/heave prop chain watched live), and both phone legs on trusted CDP touch (390x844 + 844x390); zero pageerrors on every leg. found: 1. TOP gap built + shipped same session: the grip had two roads where the arcade had three - the suplex (#7775 gap 4, A inside the hair-grab) was absent; a hold spent only on the knee and the shoulder. Fix: A in the grip commits the lift - six beats up, eight hung, the slam on beat 14 hurls the man BEHIND the dragon (-p.face) at flight/mass (#2935's weight law rides the arm, the giant flies short), five points on the slab (Williams/Linda die on it, Amon flies at one), the crossing law bites standing men once each, own-hand KO poses; the render clock e.suplex is juice (the art's beats ride it, the hash carries an explicit suplex bit and never the clock), no jump out of the lift, the grip's safety net drops the man on any interruption, the thug's grab never takes a suplexing seat, and the CPU brain works its own landed sequence - deliberate, so the winnable proof stays whole; a human seat owns the throw. ddragoncheck #9355 section: 20 node gates (trigger/lock/clock/beats/slam/direction/mass/KO/drop-law/thug/hash/paint); prove-red suplex-blind kills the trigger and names the shut road. Ruled out by play/probe, not filed: the props-as-weapons candidate (sim.js already closes #7775 gap 3 - the hoist/heave chain ships), and the 'tan figures' by the street barrels = the shared SKIN (#d8a06a) hanging arms of every standing figure in the idle pose (art.js), not stray bodies. Prior round stands: 2026-12-20T09:37Z (#9291, slot d) found 2 (the barrel slip, built there; the missing ending, closed by #9299).",
     "issues": [
       "#8970",
       "#9153",
       "#9218",
-      "#9291"
+      "#9291",
+      "#9355"
     ]
   },
   "Emberwood": {

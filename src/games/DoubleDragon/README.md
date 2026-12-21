@@ -362,8 +362,9 @@ S4 (the second dragon, #2807):
 - **The grip's sequence**: PUNCH in the grip is the knee (one point, the man
   reels WHERE he is held — the wobble is the read, the hold never slides);
   three knees and the next punch IS the shoulder. KICK in the grip is the
-  shoulder at any time. The generic `fighterAttack` never sees a grip press —
-  the grip branch owns the seat's inputs while the hold lives.
+  shoulder at any time. A in the grip is the suplex (below). The generic
+  `fighterAttack` never sees a grip press — the grip branch owns the seat's
+  inputs while the hold lives.
 - **The slip-free**: hold the grip 90 ticks and the man slips out onto his
   feet, reeling into a stagger with a 12-tick press cooldown — the re-grab is
   earned, never a loop. Any other road out of the grip (a knockdown landing,
@@ -834,6 +835,32 @@ Roster notes: joined BOTH lists at once — `scripts/lib/contractGames.mjs`
 of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
+
+- **CLOSED by #9355 — the grip had two roads where the arcade had three: the
+  suplex was absent** (scout #7294 round 6, slot a, played as a player: the
+  attract demo, the kidnapping movie on real keys, an organic desktop run on
+  the street, both phone legs): #7775's gap 4 named the arcade's signature
+  throw — A inside the hair-grab — and nothing had ever shipped it. A player
+  who knew the original could lean, grab and knee, but the hold's third road
+  did not exist: the grip spent only on the knee and the shoulder. **STRUCK —
+  shipped this session (#9355, branch `forge/dd-scout-6`)**: A inside the grip
+  commits the lift — six beats up, eight hung, and the slam on the hang's end
+  leaves the man FLUNG BEHIND the dragon (`-p.face`, the shoulder's own mirror)
+  at `flight / mass` (#2935's weight law rides the arm — the giant flies
+  short), five points on the slab (Williams and Linda die on it; Amon takes
+  the five and flies at one), the crossing law biting every standing man the
+  flight crosses once each, and the own-hand KO posing over the body. The
+  man's render clock (`e.suplex`) is juice by law — the art's lift/arch/slam
+  poses ride it, the hash never hears it and carries an explicit suplex bit
+  instead; there is no jump out of the lift, the grip's safety net drops the
+  man on any interruption (total damage, total exposure), the thug's grab
+  never takes a suplexing seat, and the CPU brain works the knee sequence it
+  landed — deliberate, so the winnable proof stays whole; a human seat owns
+  the throw. Pinned by ddragoncheck's #9355 section (20 node gates: the
+  trigger and its lock, the clock's beat-for-beat ride, the no-jump law, the
+  slam's release and voice, the behind-law, the mass law, the KO thread, the
+  drop law, the thug's hands, the hash bit and the paint of all four beats).
+  Prove-red: `suplex-blind` kills the trigger and the harm names the shut road.
 
 - **CLOSED by #9291 — a straight press leaned on the wood instead of walking
   round it** (scout #7294 round 5, slot d, played as a player: attract, the

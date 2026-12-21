@@ -106,6 +106,15 @@ export const CFG = {
         throwDmg: 2,      // the shoulder's impact
         throwSpeed: 4.6,  // the hurl's velocity — divided by the man's MASS (#2935's weight law rides the arm: the giant flies short)
         throwFriction: 0.88, // the flight's glide — a thrown body travels (~7× v) and lands flat
+        // #9355 (#7775 gap 4): the suplex — the arcade's other half of the
+        // grapple. A inside the grip is the lift: the man rises overhead, the
+        // dragon hangs, and the slam hurls him BEHIND him on his head. Lift +
+        // hang are the commitment (the grip is locked, the man is helpless —
+        // total damage for total exposure); the slam is the payoff. dmg 5
+        // one-shots the light carriers (Williams 4, Linda 5) and leaves the
+        // heavy flying on a thread (Amon 6); mass divides the hurl like the
+        // shoulder's own.
+        suplex: { lift: 6, arch: 8, total: 26, dmg: 5, flight: 5.0 },
         crossDmg: 1,      // a standing man the flight crosses takes one knockdown blow, once each
         crossReach: 9,    // the crossing's x-window — the body is a lane event
         chainWindow: 40,  // a hot punch chain cools after this many ticks without a landed punch
@@ -1308,7 +1317,9 @@ function fighterAttack(gs, p, kind) {
         || p.state === 'grab' || p.state === 'knee' || p.state === 'shoulder'
         || p.state === 'uppercut' || p.state === 'elbow'
         // #8314: the tail's committed beats own their own presses too.
-        || p.state === 'spinkick' || p.state === 'headbutt') return
+        || p.state === 'spinkick' || p.state === 'headbutt'
+        // #9355: the suplex's lift-hang-slam owns the seat whole.
+        || p.state === 'suplex') return
     // #7775 gap 3: the heavy in hand answers the press first — PUNCH heaves it
     // overhead, KICK shoves it from the hands (the foot's own laws). The carry
     // outranks the spin: a load overhead is committed, and the surround heel is
@@ -1600,6 +1611,33 @@ function flingHeld(gs, p, e) {
     gs.events.push(blue(p.tag, 'shoulder'))
 }
 
+// #9355 (#7775 gap 4): the suplex's release — the arcade's own read: the man
+// leaves the hands OVERHEAD and lands on his head BEHIND the dragon. Same
+// laws the shoulder rides whole (mass divides the hurl, the flight crosses
+// the street one knockdown blow at a time, a kill on the release rides
+// killEnemy's law — payout, fury, flair, dropped steel); the one difference
+// is the direction: the shoulder hurls where the dragon faces, the suplex
+// hurls the way his back points. The held law keeps him in the hold until
+// this tick — the slam is the only road out but the air.
+function suplexSlam(gs, p, e) {
+    const S = CFG.closePlay.suplex
+    const dir = -p.face
+    e.hp -= S.dmg
+    e.flash = 6
+    e.flingDir = dir
+    e.flightHits = []
+    e.kb = 0
+    if (e.hp <= 0) {
+        killEnemy(gs, e, p.tag)
+        e.kb = dir * S.flight / (CFG.knock.mass[e.kind] || 1)
+        return
+    }
+    e.state = 'flung'; e.stateT = 0
+    e.kb = dir * S.flight / (CFG.knock.mass[e.kind] || 1)
+    e.flingBy = p.tag
+    gs.events.push(blue(p.tag, 'suplex'))
+}
+
 export function updateFighter(gs, p, pad) {
     // #8314: the double-tap edges — captured before ANY early return so the
     // tap memory never rots in a state the machine skips (dying, out, knock).
@@ -1641,7 +1679,7 @@ export function updateFighter(gs, p, pad) {
     // but the grip's own sequence (a knockdown landing here, a state flip)
     // puts the man back on his feet. playerDies releases his own directly;
     // this is the safety net for every other road.
-    if (p.holdId != null && p.state !== 'grab' && p.state !== 'knee' && p.state !== 'shoulder') {
+    if (p.holdId != null && p.state !== 'grab' && p.state !== 'knee' && p.state !== 'shoulder' && p.state !== 'suplex') {
         const h = gs.enemies.find((e) => e.id === p.holdId && e.state === 'held')
         if (h) { h.state = 'stagger'; h.stateT = CFG.hitstun; h.kb = 0 }
         p.holdId = null; p.knees = 0; p.holdT = 0
@@ -1702,7 +1740,14 @@ export function updateFighter(gs, p, pad) {
             p.stateT += 1
             p.holdT += 1
             if (p.state === 'grab') {
-                if (pad.b && p.pressCooldown <= 0) {
+                if ((pad.a || pad.jump) && p.pressCooldown <= 0) {
+                    // #9355 (#7775 gap 4): the suplex — A inside the grip is
+                    // the lift. The man's render clock starts here (the art's
+                    // lift/arch/slam beats ride it; juice law, never the hash);
+                    // the state machine below owns the rest of the commitment.
+                    p.state = 'suplex'; p.stateT = 0; p.pressCooldown = 6
+                    held.suplex = 0
+                } else if (pad.b && p.pressCooldown <= 0) {
                     p.state = 'shoulder'; p.stateT = 0; p.pressCooldown = 6
                 } else if (pad.punch && p.pressCooldown <= 0) {
                     p.pressCooldown = 4
@@ -1736,6 +1781,23 @@ export function updateFighter(gs, p, pad) {
             p.holdId = null; p.knees = 0; p.holdT = 0
         }
         if (p.stateT >= CFG.closePlay.shoulderTotal) { p.state = 'idle'; p.stateT = 0 }
+    } else if (p.state === 'suplex') {
+        // #9355 (#7775 gap 4): the suplex's beat — the lift (the man rises
+        // overhead, render clock riding), the hang (the dragon holds him
+        // there, locked and helpless), and the SLAM on the hang's end: the
+        // release rides suplexSlam, the pose holds a beat past it (the
+        // landing's read). The grip's lock keeps the man close over the whole
+        // commitment; a hit anywhere in it is the arcade's own punish — the
+        // drop law puts the man back on his feet.
+        p.stateT += 1
+        const S = CFG.closePlay.suplex
+        const held = gs.enemies.find((e) => e.id === p.holdId && e.state === 'held')
+        if (held) held.suplex = (held.suplex || 0) + 1
+        if (p.stateT === S.lift + S.arch) {
+            if (held) { held.suplex = null; suplexSlam(gs, p, held) }
+            p.holdId = null; p.knees = 0; p.holdT = 0
+        }
+        if (p.stateT >= S.total) { p.state = 'idle'; p.stateT = 0 }
     }
 
     // attack state machines
@@ -1810,7 +1872,10 @@ export function updateFighter(gs, p, pad) {
     if ((pad.a || pad.jump) && p.z === 0 && !p.hoist && p.state !== 'punch' && p.state !== 'kick' && p.state !== 'spin' && p.state !== 'throw' && p.state !== 'whip' && p.state !== 'bat'
         && p.state !== 'grab' && p.state !== 'knee' && p.state !== 'shoulder' && p.state !== 'uppercut'
         // #8314: no jump out of the tail's committed beats either.
-        && p.state !== 'spinkick' && p.state !== 'headbutt') {
+        && p.state !== 'spinkick' && p.state !== 'headbutt'
+        // #9355: no jump out of the suplex — the lift is the commitment, and
+        // A already spent itself there (the trigger above outranks this block).
+        && p.state !== 'suplex') {
         p.z = 0.001; p.zv = CFG.jumpV
         p.state = 'jump'; p.stateT = 0
         gs.events.push(blue(p.tag, 'jump'))
@@ -1878,9 +1943,12 @@ export function updateFighter(gs, p, pad) {
     // #8288: the man rides the grip — locked in front of the dragon, on the
     // dragon's lane, facing his holder. The grip's lock IS the position
     // truth (the held law forces his kb to zero; the slide never moves him).
-    if (p.holdId != null && (p.state === 'grab' || p.state === 'knee')) {
+    if (p.holdId != null && (p.state === 'grab' || p.state === 'knee' || p.state === 'suplex')) {
         const held = gs.enemies.find((e) => e.id === p.holdId && e.state === 'held')
-        if (held) { held.x = clamp(p.x + p.face * 9, 8, STAGE_W - 8); held.y = p.y; held.face = -p.face; held.kb = 0 }
+        // #9355: the suplex's lock rides close — the man is OVERHEAD for the
+        // lift and the hang, not out in front; the hold's x-truth stays the
+        // holder's law (the art lifts him the rest of the way, draw-only).
+        if (held) { held.x = clamp(p.x + p.face * (p.state === 'suplex' ? 3 : 9), 8, STAGE_W - 8); held.y = p.y; held.face = -p.face; held.kb = 0 }
     }
 
     // #8288: the hair-grab is a WALK-IN — the arcade never gave it a button.
@@ -2269,6 +2337,9 @@ function updateEnemy(gs, e) {
         // own (the grip's drop law would only untangle it a tick later).
         if (grabOk && b.z === 0 && b.inv <= 0 && b.state !== 'grabbed'
             && b.state !== 'dying' && b.state !== 'grab' && b.state !== 'knee' && b.state !== 'shoulder'
+            // #9355: a dragon mid-suplex is not free stock either — the thug's
+            // hands would untangle a man already overhead a tick later.
+            && b.state !== 'suplex'
             && adx <= CFG.grabRange && Math.abs(dy) <= 5 && e.attackCooldown <= 0
             && attackerCount(gs) < attackerCap(gs)) {
             e.state = 'grab'; e.stateT = 0
@@ -3040,6 +3111,9 @@ export function dragonBrain(gs, b, ally = null) {
         return g
     }
     if (b.state === 'shoulder' || b.state === 'uppercut' || b.state === 'elbow') return pad
+    // #9355: the suplex is the seat's own commitment — the brain works the
+    // knee sequence it landed and never interrupts a lift it did not start.
+    if (b.state === 'suplex') return pad
     // S4: the duel is won and the ropes are waiting — walk to Marian and cut
     if (gs.stage === 4 && rescueReady(gs)) {
         const m = gs.marian
@@ -3330,6 +3404,11 @@ export function stateHash(gs) {
         // bit; the tap memory never rides it (the presses precedent).
         mix(p.state === 'spinkick' ? 1 : 0)
         mix(p.state === 'headbutt' ? 1 : 0)
+        // #9355: the suplex carries its own bit too — the grip bit above is
+        // the shoulder's family, and a man overhead at the same pixel as a
+        // man in front differs in what comes next (the slam is committed).
+        // The man's own render clock never rides it (the juice law).
+        mix(p.state === 'suplex' ? 1 : 0)
     }
     mixFighter(gs.billy)
     mix(gs.jimmy ? 1 : 0)

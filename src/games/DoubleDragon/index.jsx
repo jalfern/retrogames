@@ -158,6 +158,12 @@ export default function DoubleDragon() {
             knee_b: () => audioController.playTone(208, 0.05, 'square', 0.11),
             shoulder: () => { audioController.playSweep(420, 90, 0.18, 'sawtooth', 0.13); shake = Math.max(shake, 3) },
             shoulder_b: () => { audioController.playSweep(460, 100, 0.18, 'sawtooth', 0.13); shake = Math.max(shake, 2) },
+            // #9355 (#7775 gap 4): the suplex's slam — the grip's heaviest
+            // release: a low sweep under a noise thud, the pad answering on
+            // the impact. The blue seat's copy steps up in pitch like the
+            // family's own (#2857 seat law).
+            suplex: () => { audioController.playSweep(360, 60, 0.22, 'sawtooth', 0.15); audioController.playNoise(0.09, 0.16); shake = Math.max(shake, 4) },
+            suplex_b: () => { audioController.playSweep(400, 70, 0.22, 'sawtooth', 0.15); audioController.playNoise(0.09, 0.14); shake = Math.max(shake, 3) },
             uppercut: () => { audioController.playSweep(180, 720, 0.16, 'square', 0.13); audioController.playNoise(0.04, 0.06) },
             uppercut_b: () => { audioController.playSweep(196, 784, 0.16, 'square', 0.13); audioController.playNoise(0.04, 0.055) },
             thud: () => { audioController.playTone(60, 0.12, 'square', 0.15); shake = Math.max(shake, 2) },
