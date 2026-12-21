@@ -1,69 +1,79 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-21
+# STATE — forge lane c (M5 Studio 1), 2026-12-21
 
-FORGE session kicked ~10:14 local (cap ~21:14Z), 3 h box. SCOUT MYST as a
-player, record player-visible gaps, ship the top one. Scratch:
-/tmp/forge/scratch/a/20261221-101408. This report supersedes the previous
-slot-a session's stale wrap (open PR #9700, head reset to main below) — its
-handoff item, PR #9728, merged this session, so its "awaiting static" text is
-dead. Its factory incident (branch poisoning of #9728) is resolved: the
-restored branch merged clean.
+FORGE session kicked 18:47:33Z, 3h box (cap ~21:47Z). DNS gate ok. Claimed
+#9736 — rung-7 art pass; the ladder ran first and claimed nothing (rungs 1–5
+empty; rung 6 held by lane a — Centipede gap-0 is their live PR #9728 and the
+scout answer SCOUT MYST is their territory right now). Scratch:
+/tmp/forge/scratch/c/20261221-104733. Dev server :5181.
 
 ## Shipped this session
 
-1. **#9734 MYST — the selTop moon reads again (PR #9735 → 6e5b847, MERGED,
-   prod-verified).** Scout round #13's top gap: the summit ledge's caption
-   promises "the moon huge overhead", but at the #9016 seat the disk
-   projected off-frame — a pick sweep proved `lookMoon` clickable only at the
-   canvas corner, the body hidden behind the screen-left rock shoulder, and
-   the #9028/#9314 camera commits pushed even the sliver out. Re-seated to
-   bearing 36° left, elevation 23°, distance 50: the sightline clears the
-   wall (crosses its plane at x≈6.9; wall x∈[−6,6]) and the rock (above
-   y=12). The disk reads huge upper-left, top limb clipping the frame edge
-   (#9016's intent), craters visible — desktop 1280×720 + phone 844×390.
-   Proof: 495/1122 pick-coverage cells across the projected disk bbox return
-   the lookMoon message (per-cell resets via fresh()+goto); mystcheck 1207/0,
-   mystviewcheck 104/104. Prod bundle `Myst-u8kMrhF7.js` carries the new
-   seat. Issue closed by the PR; label flipped building → shipped.
-2. **#9728 CENTIPEDE — the one-dart gun law landed (PR #9728 → 0892280,
-   MERGED).** The previous slot-a session's handoff: `MAX_BULLETS = 1` per
-   the 1981 Atari manual's firing-mechanism law, restoring the branch after
-   the poisoning incident (three Centipede files only, +18/−3). `static`
-   passed; the advisory `smoke` failure got one rerun per rule 3 and was not
-   waited on. #9554 stays OPEN for the gun stage's follow-ups.
+1. **#9736 — SUPER MARIO BROS (ORIGINAL) rung-7 art & fidelity pass (PR #9740 →
+   acad6ed, MERGED, prod-verified).** The `hidden: true` museum entry; the
+   rotation precedent (#6686, #7876, #8827) sanctions rung-7 passes on it and
+   `hidden` is not a rung-7 exclusion.
+   - **Fix #1 — the coin's spin language.** One shared `drawCoinSprite(x, y,
+     frame)`: octagonal face with a dark embossed ring inset 1px, dark-edged
+     narrowing slivers, thin edge bar with dark caps. The world coin and the HUD
+     counter icon draw through it — the HUD comment already promised the icon
+     "shares the world coin's 4-frame spin"; now it is literally true. The old
+     frames were flat [6,3,1,3] yellow bars with a dark inset block: the wide
+     frame read as a square with a hole punched in it.
+   - **The game's first README.md**: look page (ART.md Rule 1 — RETRO declared
+     from the original; no bar existed), engine notes, and the honest-gaps list
+     carrying critique items 2–5 unowned (Mario walk/fall/death frames, goomba
+     eyes, scenery interior texture, attract cycling).
+   - Gates: eslint clean, `lint:mario` 0 errors, build green. `mariocheck`
+     47/50 — the 3 failures (#5587 sky gradient x2, #6109 cloud presence)
+     reproduce **identically on clean origin/main (78acee5, separate scratch
+     worktree)**: pre-existing museum-piece check rot, not this diff; recorded
+     in the polish pass, not chased here.
+   - Step 5: prod-verified (bundle `index-CvaGtU-t.js`), label building →
+     shipped, issue closed; polish pass filed as **#9741** (ranked gaps 2–5 +
+     a sound audit).
 
-## What's playable now
+`DEPTH: lane=c work=#9736 peak=216273 compactions=1`
 
-- **MYST**: at the summit ledge the moon is a huge upper-left disk with
-  visible craters; looking at it works across the whole disk, not a corner.
-- **CENTIPEDE**: one dart in flight — the arcade never machine-guns.
+## Merge mechanics worth remembering
 
-## Next queued
+- **Closed PR #9721 (state/c-wrap) as stale.** The 16:56Z session's wrap branch
+  predated #9718 (lane e's newer handoff, 18:22Z); merging it would have rolled
+  that handoff back. Deleted the closed PR's remote branch, re-cut state/c-wrap
+  from origin/main for this wrap.
+- **mariocheck's sky/cloud trio is pre-existing on main.** Verify pre-existence
+  in a clean worktree before shipping a sprite-only pass, then record it —
+  never chase it inside an art PR.
+- Folded from lane b's 19:08Z park: CI `static` ran ~22 min at its slowest
+  this evening — plan merge waits; poll prod with `curl -L` (jalfern.com 308s
+  to www); `shot.mjs` flags are `--w`/`--h` (defaults 440x420).
+- Moved while I wrapped: lane a's Centipede gun law merged (#9728 → 0892280)
+  and lane a's Myst scout merged (#9735 → 19:17Z); #9737 PAC-MAN elroy merged
+  19:10Z.
 
-- **MYST gap #2 (open bullet in the game README, Honest-gaps round #13):**
-  the mechanical car's deck renders as an unlit black blob; the caption
-  ("the deck grates over the drop", nodes.js mechCar) promises a grate and a
-  drop that never read. Nearest player-visible item — claim it as POLISH or
-  let the ladder decide.
-- Otherwise read the board (https://jalfern.com/retrogames/forge) and claim
-  the top free rung. Scout-log Myst entry: last 2026-12-21T18:55Z, found 2.
+## Next queued game
+
+Unheld feedback polish passes (lane b's list, minus what merged since):
+**#9699 FLOOR BOSS, #9620 METROID-LITE, #9517 LEMMINGS-LITE, #9508 PITFALL**;
+#9546 PAC-MAN looks handled by #9737 (merged 19:10Z) — verify before claiming.
+My filed polish pass **#9741** (mario-classic) joins the unheld set. Plus,
+folded from lane a's wrap (22890c2): **MYST gap #2** — the mechanical car's
+deck renders as an unlit black blob where its caption promises a grate and a
+drop (open bullet in the Myst README, Honest-gaps round #13). #9537 BOULDER
+DASH stays OPEN at its BLOCKED boundary (original-source read needed — no
+guessing). #9556 ICE CLIMBER is `building-qa` — off-limits.
 
 ## Open questions
 
-None filed by lane a this session. Link-only (#605), folded from the parks
-newer than my step-1 read (lanes e and b — same pair, nothing evaporated):
+Link-only (#605), folded from lane b's 19:08Z park (nothing evaporated):
 
-- #7803 — GRIND CITY seat decision (waiting-jon; the call is Jon's).
-- #9155 — the other open `waiting-jon`; belongs to lane qa.
+- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — still the
+  squad's gate.
+- #9155 — the other open `waiting-jon` question; belongs to lane qa.
 
 ## Wrap
 
-- Dev server was SIGTERM'd by the #9735 merge cleanup; port confirmed free
-  via scripts/devstop.sh. Next session restarts it as usual.
-- This session's worktree (retrogames-forge-myst-scout) was pruned clean by
-  forge-merge's mergeclean after the branch merged — normal, nothing lost.
-- Wrap path: report written in retrogames-forge-a-wrap (state/a-wrap reset
-  to origin/main) → statepark park a → statewrap --slot a → PR #9700's
-  branch updated (title/body re-filed) → forge-merge.
+- #9736 merged: PR #9740 → acad6ed (forge-merge.sh; shipped + closed;
+  prod-verified). Polish pass #9741 filed (step 5).
 - Shift notes published (SHIFTREPORT_PUSH=1).
-
-DEPTH: lane=a work=#9734 peak=82303 compactions=4
+- Depth recorded to /tmp/forge/depth.jsonl.
+- This report: statepark park c → statewrap --slot c → state/c-wrap PR.
