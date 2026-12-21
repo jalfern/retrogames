@@ -95,6 +95,33 @@ export const MUTANT_FIRE_EVERY = 210 // a hunting mutant every ~3.5 s
 export const SHOT_HIT_X = 9          // the kill box a round has to land in
 export const SHOT_HIT_Y = 7
 
+// #9649 — the second wave roster. The cabinet's post-first-stage additions
+// (Wikipedia, the source the README gap cites): "Baiters are fast moving discs
+// that will shoot at or crash into the player ship. Bombers continually
+// deposit floating mines throughout the playfield. Pods are slow moving objects
+// that burst into a group of swarmers when shot. Swarmers, like baiters, home
+// in on the player ship while shooting at it." Jarvis's own design intent
+// (Retro Gamer, cited in the same article): swarmers and pods attack the SHIP,
+// never the astronauts; baiters exist to stop the fighter lingering. Every die
+// below rides the sim's seeded stream; the mine drop and the fire cadences are
+// geometry-seeded and rand-FREE, the #9391 law.
+export const BAITER_SPEED = 3.2       // fast discs — faster than a hunting mutant
+export const SWARMER_SPEED = 2.7      // pod-burst hunters, a shade under a baiter
+export const BOMBER_DRIFT = 0.5       // slow dridders that layer the sky
+export const POD_DRIFT = 0.3          // slower still — the burst is their bite
+export const BAITER_FIRE_EVERY = 240  // a baiter round every ~4 s
+export const SWARMER_FIRE_EVERY = 270 // a swarmer round every ~4.5 s
+export const BOMBER_DROP_EVERY = 200  // a mine every ~3.3 s — "continually"
+export const MINE_SINK = 0.22         // mines FLOAT down, slowly
+export const MINE_LIFE = 900          // ~15 s of floating before the burn-out
+export const MINE_HIT_X = 10          // the kill box a mine has to land in
+export const MINE_HIT_Y = 10
+export const SWARM_BURST = 3          // a pod bursts into three swarmers
+export const SCORE_BAITER = 500       // this port's own table, scaled to the
+export const SCORE_BOMBER = 400       // cabinet's (lander 150 / mutant 1500 /
+export const SCORE_POD = 200          // meteor 250): the pod pays least because
+export const SCORE_SWARMER = 300      // shooting it feeds three hunters back
+
 // #2167: thrust-hum pitch from the fighter's speed, finite AT THE SOURCE.
 // A non-finite vx (any physics edge) must not silence the hum into a dropped
 // audio cue — the arcade hum stays pitched, the NaN is named by the gates.
@@ -212,8 +239,28 @@ export function repopulateHumans(rand, pts, humans) {
     return out
 }
 
+// #9649 — the wave's roster shape. Wave one is the cabinet's first stage:
+// landers only. Every wave after the first staggers the next member in —
+// baiters at 2, bombers at 3, pods at 4, swarmers at 6 (the fifth wave is the
+// Meteor Storm and rides pure, #3453's no-join law) — then the mix persists
+// and the counts keep growing, so late waves finally change shape. Pure
+// function of the wave number: zero draws, pinned exactly.
+export function rosterCounts(wave) {
+    if (wave < 2) return { baiter: 0, bomber: 0, pod: 0, swarmer: 0 }
+    const grow = (base, from, every, cap) => (wave < from ? 0 : Math.min(base + Math.floor((wave - from) / every), cap))
+    return {
+        baiter: grow(2, 2, 4, 4),
+        bomber: grow(1, 3, 5, 2),
+        pod: grow(1, 4, 6, 2),
+        swarmer: grow(2, 6, 4, 4),
+    }
+}
+
 // Wave field: the original opened with 8 landers; each wave adds one, capped
-// at 12 so late waves stay survivable.
+// at 12 so late waves stay survivable. #9649: from wave two the field also
+// carries the second-wave roster — every member's place draws off the seeded
+// stream (two draws each, plus one drift vx for the two dridders), so the
+// wave-1 stream is untouched and every wave-2+ world replays bit-exact.
 export function spawnWave(rand, wave, height) {
     const landers = []
     const count = Math.min(7 + wave, 12)
@@ -227,6 +274,20 @@ export function spawnWave(rand, wave, height) {
             state: 'wander',
             carry: null,
         })
+    }
+    const roster = rosterCounts(wave)
+    const sky = () => 60 + rand() * Math.max(60, height * 0.45)
+    for (let i = 0; i < roster.baiter; i++) {
+        landers.push({ x: rand() * WORLD_WIDTH, y: sky(), vx: 0, vy: 0, type: 'baiter', state: 'hunt', carry: null })
+    }
+    for (let i = 0; i < roster.bomber; i++) {
+        landers.push({ x: rand() * WORLD_WIDTH, y: sky(), vx: (rand() - 0.5) * BOMBER_DRIFT, vy: 0, type: 'bomber', state: 'drift', carry: null })
+    }
+    for (let i = 0; i < roster.pod; i++) {
+        landers.push({ x: rand() * WORLD_WIDTH, y: sky(), vx: (rand() - 0.5) * POD_DRIFT, vy: 0, type: 'pod', state: 'drift', carry: null })
+    }
+    for (let i = 0; i < roster.swarmer; i++) {
+        landers.push({ x: rand() * WORLD_WIDTH, y: sky(), vx: 0, vy: 0, type: 'swarmer', state: 'hunt', carry: null })
     }
     return landers
 }
@@ -358,7 +419,12 @@ const wallVeto = (s, input) => {
 const shotVeto = (s, input) => {
     if (!s.eshots || s.over || s.player.dark > 0) return input
     const p = s.player
-    for (const sh of s.shots) {
+    // #9649: the mines join the scan — they float slow and straight, so the
+    // same 70 px closing law and the same vertical-axis answer apply. One
+    // brain drives attract, seat and proof; a hazard it cannot see is a
+    // broken promise.
+    const hazards = s.mines.length ? s.shots.concat(s.mines) : s.shots
+    for (const sh of hazards) {
         const dx = wrapDelta(sh.x - p.x)
         const dy = sh.y - p.y
         if (dx * dx + dy * dy > 4900) continue
@@ -778,6 +844,7 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         enemies: [],
         lasers: [],
         shots: [],          // #9391: hostile rounds in flight (landers + mutants)
+        mines: [],          // #9649: floating mines in flight (bombers' weapon)
         eshots: eshots !== false, // #9391: the fire law; tests of older laws pin it off
         particles: [],
         player: { x: 200, y: 200, vx: 3, vy: 0, facing: 1, cooldown: 0, dark: 0, invuln: 0 },
@@ -880,6 +947,29 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         }
     }
 
+    // #9649: "Pods are slow moving objects that burst into a group of swarmers
+    // when shot" (Wikipedia). The burst is a fixed fan — three swarmers at
+    // 60° steps below the horizontal, rand-FREE, the seedpin holds by
+    // construction; the burst is the pod's bite, not a bonus. A BOMB-killed pod
+    // does NOT burst: the detonation cleared the window itself, and a burst
+    // into it would read as a broken promise (#9391's round-eating law,
+    // applied to the burst).
+    const podBurst = (e) => {
+        for (let i = 0; i < SWARM_BURST; i++) {
+            const ang = Math.PI / 2 + (i - 1) * (Math.PI / 3) // straight down ±60°
+            s.enemies.push({
+                x: e.x + Math.cos(ang) * 16,
+                y: e.y + Math.sin(ang) * 16,
+                vx: Math.cos(ang) * 1.6,
+                vy: Math.sin(ang) * 1.6,
+                type: 'swarmer',
+                state: 'hunt',
+                carry: null,
+            })
+        }
+        s.events.push({ t: 'podBurst', x: e.x, y: e.y })
+    }
+
     // #3443 — the smart bomb (Jon's #2016 answer A). One press vaporizes every
     // hostile inside the 1000 px screen window around the fighter, wrap-aware,
     // each dying at its table value; a hauler's cargo drops FALLING (catchable,
@@ -907,6 +997,25 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
                 }
             } else if (e.type === 'meteor') {
                 meteorKill(e, flashBurst)
+            } else if (e.type === 'baiter') {
+                addScore(SCORE_BAITER)
+                s.events.push({ t: 'killBaiter', pts: SCORE_BAITER })
+                flashBurst(e.x, e.y, '#ff5ea8')
+            } else if (e.type === 'bomber') {
+                addScore(SCORE_BOMBER)
+                s.events.push({ t: 'killBomber', pts: SCORE_BOMBER })
+                flashBurst(e.x, e.y, '#7b8cff')
+            } else if (e.type === 'pod') {
+                // #9649: the bomb kills the pod SILENTLY — no burst. The
+                // detonation cleared the window itself; spawning three hunters
+                // into it would read as a broken promise (#9391's law).
+                addScore(SCORE_POD)
+                s.events.push({ t: 'killPod', pts: SCORE_POD })
+                flashBurst(e.x, e.y, '#8affd4')
+            } else if (e.type === 'swarmer') {
+                addScore(SCORE_SWARMER)
+                s.events.push({ t: 'killSwarm', pts: SCORE_SWARMER })
+                flashBurst(e.x, e.y, '#c77dff')
             } else {
                 addScore(SCORE_MUTANT)
                 s.events.push({ t: 'killMutant', pts: SCORE_MUTANT })
@@ -916,6 +1025,8 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         // #9391: the blast eats the rounds already in flight inside the window —
         // a detonation that leaves incoming fire alive reads as a broken promise.
         s.shots = s.shots.filter((sh) => Math.abs(wrapDelta(sh.x - p.x)) > BOMB_SCREEN / 2)
+        // #9649: and the mines — the same law, the same window.
+        s.mines = s.mines.filter((m) => Math.abs(wrapDelta(m.x - p.x)) > BOMB_SCREEN / 2)
         // The detonation ring — fixed pattern, deterministic, no rand.
         for (let i = 0; i < 16; i++) {
             s.particles.push({ x: p.x, y: p.y, vx: Math.cos(i * Math.PI / 8) * 7, vy: Math.sin(i * Math.PI / 8) * 7, life: 18, col: '#ffffff' })
@@ -1088,6 +1199,29 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
             s.shots = s.shots.filter((sh) => sh.life > 0)
         }
 
+        // --- Floating mines (#9649): the bomber's weapon. They float DOWN
+        // through the playfield and burn out; a mine inside the kill box kills
+        // the fighter under the same grace law as a round (dark/invuln
+        // honored). The smart bomb eats them in its window (#9391's law) and
+        // the wave beat clears them. Lasers pass through: a mine is a hazard,
+        // not a target — the same law hostile rounds live under. ---
+        s.mines.forEach((m) => {
+            m.x = ((m.x + m.vx) % WORLD_WIDTH + WORLD_WIDTH) % WORLD_WIDTH
+            m.y += m.vy
+            m.life -= 1
+        })
+        s.mines = s.mines.filter((m) => m.life > 0 && m.y < height + 40)
+        if (p.dark <= 0 && p.invuln <= 0) {
+            for (const m of s.mines) {
+                if (Math.abs(wrapDelta(m.x - p.x)) < MINE_HIT_X && Math.abs(m.y - p.y) < MINE_HIT_Y) {
+                    m.life = 0
+                    die()
+                    break
+                }
+            }
+            s.mines = s.mines.filter((m) => m.life > 0)
+        }
+
         // --- Humans ---
         s.humans.forEach((h) => {
             if (h.state === 'walk') {
@@ -1140,6 +1274,42 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
                 // moves, and the route's braces/dodges face a real hunter.
                 e.x = ((e.x + e.vx) % WORLD_WIDTH + WORLD_WIDTH) % WORLD_WIDTH
                 e.y += e.vy
+            } else if (e.type === 'baiter' || e.type === 'swarmer') {
+                // #9649: the fast pursuit discs — "will shoot at or crash into
+                // the player ship" (baiters), "home in on the player ship while
+                // shooting at it" (swarmers). They never abduct and never care
+                // about the humans: the ship IS the target (Jarvis's intent,
+                // Retro Gamer via Wikipedia). The chase draws seeded dice off
+                // the stream — the same jitter law the mutant's chase uses —
+                // so the world replays bit-exact under ?seed=N.
+                const cap = e.type === 'baiter' ? BAITER_SPEED : SWARMER_SPEED
+                const dx = wrapDelta(p.x - e.x)
+                const dy = p.y - e.y
+                e.vx += Math.sign(dx) * 0.16
+                e.vy += Math.sign(dy) * 0.16
+                if (rand() < 0.02) e.vy += (rand() - 0.5) * 2
+                e.vx = Math.max(-cap, Math.min(cap, e.vx))
+                e.vy = Math.max(-cap, Math.min(cap, e.vy))
+                e.x += e.vx
+                e.y += e.vy
+            } else if (e.type === 'bomber' || e.type === 'pod') {
+                // #9649: the slow dridders. A bomber layers the sky with mines
+                // — the drop clock seeds off the bomber's own geometry, the
+                // #9391 rand-FREE law, so the stream cannot shift; the renderer
+                // reads e.cool for the chute telegraph. A pod never fires: its
+                // bite is the burst (the laser-hit branch owns it). Both drift
+                // and bob from tick + own x — deterministic, zero draws.
+                e.x += e.vx
+                e.y += Math.sin((s.tick + e.x) * 0.03) * 0.12
+                if (e.type === 'bomber' && s.eshots) {
+                    if (e.cool == null) e.cool = 60 + (Math.abs(Math.round(e.x)) % 120)
+                    e.cool -= 1
+                    if (e.cool <= 0) {
+                        s.mines.push({ x: e.x, y: e.y + 10, vx: e.vx * 0.5, vy: MINE_SINK, life: MINE_LIFE })
+                        e.cool = BOMBER_DROP_EVERY
+                        s.events.push({ t: 'mineDrop', x: e.x, y: e.y + 10 })
+                    }
+                }
             } else {
                 const held = e.carry !== null ? s.humans[e.carry] : null
                 if (e.state === 'wander') {
@@ -1261,6 +1431,10 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         if (s.eshots && p.dark <= 0) {
             for (const e of s.enemies) {
                 if (e.dead || e.type === 'meteor') continue
+                // #9649: a bomber's weapon is the mine layer and a pod's is the
+                // burst — neither joins the round family (and the bomber's
+                // e.cool stays the drop clock, seeded in its own step branch).
+                if (e.type === 'bomber' || e.type === 'pod') continue
                 if (e.type === 'mutant' && e.state !== 'hunt') continue
                 if (e.cool == null) e.cool = 90 + (Math.abs(Math.round(e.x)) % 150)
                 e.cool -= 1
@@ -1273,7 +1447,10 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
                     vx: (-dx / d) * SHOT_SPEED, vy: (-dy / d) * SHOT_SPEED,
                     life: SHOT_LIFE, from: e.type,
                 })
-                e.cool = e.type === 'mutant' ? MUTANT_FIRE_EVERY : LANDER_FIRE_EVERY
+                e.cool = e.type === 'mutant' ? MUTANT_FIRE_EVERY
+                    : e.type === 'baiter' ? BAITER_FIRE_EVERY
+                    : e.type === 'swarmer' ? SWARMER_FIRE_EVERY
+                    : LANDER_FIRE_EVERY
                 s.events.push({ t: 'eshot', from: e.type })
             }
         }
@@ -1297,6 +1474,23 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
                         }
                     } else if (e.type === 'meteor') {
                         meteorKill(e, (x, y, c) => killFx(x, y, 8, c, 'shard'))
+                    } else if (e.type === 'baiter') {
+                        addScore(SCORE_BAITER)
+                        s.events.push({ t: 'killBaiter', pts: SCORE_BAITER })
+                        killFx(e.x, e.y, 10, '#ff5ea8', 'crack') // the fast disc cracks magenta (#9649)
+                    } else if (e.type === 'bomber') {
+                        addScore(SCORE_BOMBER)
+                        s.events.push({ t: 'killBomber', pts: SCORE_BOMBER })
+                        killFx(e.x, e.y, 12, '#7b8cff', 'puff') // the heavy drifter puffs indigo
+                    } else if (e.type === 'pod') {
+                        addScore(SCORE_POD)
+                        s.events.push({ t: 'killPod', pts: SCORE_POD })
+                        killFx(e.x, e.y, 8, '#8affd4', 'puff')
+                        podBurst(e) // the burst is the pod's bite — three swarmers, fixed fan
+                    } else if (e.type === 'swarmer') {
+                        addScore(SCORE_SWARMER)
+                        s.events.push({ t: 'killSwarm', pts: SCORE_SWARMER })
+                        killFx(e.x, e.y, 8, '#c77dff', 'crack') // the pod's children crack violet
                     } else {
                         addScore(SCORE_MUTANT)
                         s.events.push({ t: 'killMutant', pts: SCORE_MUTANT })
@@ -1447,6 +1641,7 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
             s.waveClock = WAVE_TIME // #3453: new wave, fresh countdown
             s.urgent = false
             s.shots = [] // #9391: the wave beat clears the sky of hostile rounds
+            s.mines = [] // #9649: and of the mines the bombers layered into it
             s.celebrate = 100 // #1907: the planet-exploses celebration beat before the new wave settles
             s.events.push({ t: 'wave', pts: wavePts }) // #9612: the event carries what the beat paid
             // #9597: the wave beat restores the street to the cabinet's ten —
