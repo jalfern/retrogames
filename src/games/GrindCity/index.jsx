@@ -2888,7 +2888,13 @@ const GrindCityGame = () => {
                 // bed (the lobby never swells), replay rides none (the frozen sim
                 // answers tier 0 by the phase gate anyway). Tier 0 is byte-identical.
                 bedGain = (attractMode ? 0.6 : 1) * bedSwell(sim.chain.length, sim.speed) * bedDrop(r) * (attractMode || replayMode ? 1 : flowBed(flowRead(sim).tier))
-                for (const n of bedVoices(bedT / STEP)) {
+                // scout round 8 — the bed reads the park: a run rides its own
+                // stage's park, the lobby previews the picked card's (the ear
+                // answers for the park the eye is already showing). Junk stages
+                // clamp to 0 = PLAZA = the shipped groove, so stage 0 and every
+                // pinned drive keep their byte-identical voice.
+                const bedParkKey = STAGES[clampStage(attractMode ? stageSelRef.current : sim.stage)].park
+                for (const n of bedVoices(bedT / STEP, bedParkKey)) {
                     if (n.hat) AC.playNoise(n.d, n.g * bedGain)
                     else AC.playTone(n.f, n.d, n.type, n.g * bedGain)
                 }

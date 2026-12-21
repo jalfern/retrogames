@@ -17216,3 +17216,26 @@ the win rows and the rest of the suite hold.
 
 **HONEST GAPS.** None opened — the written gap list stays exhausted; the
 scout (the honest source of the next meat gap) is the next round.
+
+## Honest gaps
+
+Scout round 8 (2026-12-21, lane d — a full player session against the
+frozen THPS PS2-era bar: attract, the fourteen-card lobby tour, every
+park's seat and ride legs, a 105-second desktop run to the letters, a
+phone landscape leg; zero page errors):
+
+~~The music bed never reads the park — one A-minor pentatonic groove
+under all seven looks and seven lights, while the THPS bar (#7803)
+carries level identity on its soundtrack~~ shipped this PR: seven
+original park beds (`PARK_BEDS` in music.js — the docks get space and
+sine, the quarry a driving eighth, the commons the shelf's only major
+key, the terminal no kit at all), the cabinet schedules the ridden
+stage's park (the lobby previews the picked card's), PLAZA keeps the
+#3167 groove byte-identical, four grindcheck laws with prove-red
+mutant `parkbedflat`.
+
+- The lobby's card grid is anonymous: fourteen numbered cards and a
+  crown, and a park's name, look and light only appear once its card is
+  selected — picking a stage means opening fourteen envelopes to guess
+  the contents. A THPS-era picker shows each level's face (art and name)
+  up front.

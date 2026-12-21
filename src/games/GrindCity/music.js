@@ -2,25 +2,103 @@
 // Pure code, no DOM/AudioContext: the cabinet schedules these voices from its
 // sim ticks (pause stops the clock → the bed stops too; the replay runs the
 // sim's silent path). grindcheck proves the laws; gcdrive proves the wiring.
-// The groove is ours — an original sunbaked A-minor pentatonic loop, nothing
-// sampled or borrowed.
+// The grooves are ours — nothing sampled or borrowed. ONE groove for the whole
+// shelf was scout round 8's finding: seven parks wear seven looks and seven
+// lights, and the ear heard the same sunbaked A-minor loop in all of them —
+// the THPS bar the squad froze (#7803) carries level identity on its
+// soundtrack, so the bed reads the park now: seven original bars, PLAZA
+// keeping the shipped #3167 groove byte-identical.
 
 export const STEP = 7   // sim ticks per eighth note — ~129 BPM at 60 Hz
 export const BAR = 16   // eighths per loop
 
-// Bass: syncopated, low, triangle. A–F–G walk under the line.
-const BASS = { 0: 110.0, 3: 110.0, 6: 87.31, 8: 110.0, 11: 98.0, 14: 82.41 }
-// Riff: pentatonic answer-phrase, quiet square so SFX stay on top.
-const RIFF = { 2: 587.33, 5: 659.25, 7: 440.0, 10: 523.25, 13: 880.0 }
+// The voice model per bed: bass/riff tables (eighth index → Hz), the hat law
+// ('odd' | 'even' | 'none' | an index array), and the note lengths/gains/waves.
+// PLAZA is the #3167 groove verbatim — bass triangle A–F–G walk, square
+// pentatonic answer, hats on the odd eighths — so stage 0, the attract line and
+// every pinned drive keep their exact voice byte for byte.
+export const PARK_BEDS = {
+    // Sun-baked plaza: the shipped groove, untouched.
+    PLAZA: {
+        bass: { 0: 110.0, 3: 110.0, 6: 87.31, 8: 110.0, 11: 98.0, 14: 82.41 },
+        riff: { 2: 587.33, 5: 659.25, 7: 440.0, 10: 523.25, 13: 880.0 },
+        hats: 'odd', hatD: 0.03, hatG: 0.016,
+        bassD: 0.22, bassG: 0.05, bassType: 'triangle',
+        riffD: 0.09, riffG: 0.028, riffType: 'square',
+    },
+    // The docks at dusk: D minor 7th, round sine bass, long dub riff, hats on
+    // the even eighths and quieter — the haze gets space, not drive.
+    'east-district': {
+        bass: { 0: 73.42, 6: 55.0, 8: 87.31, 14: 65.41 },
+        riff: { 3: 293.66, 7: 349.23, 11: 440.0, 13: 293.66 },
+        hats: 'even', hatD: 0.025, hatG: 0.012,
+        bassD: 0.26, bassG: 0.048, bassType: 'sine',
+        riffD: 0.14, riffG: 0.024, riffType: 'triangle',
+    },
+    // The quarry at shift: E minor with a driving eighth bass and off-beat
+    // stabs — the pit's climb answers with motion.
+    'the-quarry': {
+        bass: { 0: 82.41, 2: 82.41, 4: 98.0, 6: 82.41, 8: 123.47, 10: 98.0, 12: 82.41, 14: 73.42 },
+        riff: { 1: 659.25, 5: 587.33, 9: 493.88, 12: 659.25 },
+        hats: [3, 7, 11, 15], hatD: 0.03, hatG: 0.018,
+        bassD: 0.16, bassG: 0.052, bassType: 'sawtooth',
+        riffD: 0.08, riffG: 0.028, riffType: 'square',
+    },
+    // The commons' green edge: C major pentatonic, bouncing bass, bright run —
+    // the morning park gets the major key the shelf never used.
+    'the-commons': {
+        bass: { 0: 130.81, 4: 98.0, 8: 130.81, 12: 87.31 },
+        riff: { 2: 523.25, 5: 587.33, 7: 659.25, 10: 783.99, 13: 523.25 },
+        hats: 'odd', hatD: 0.025, hatG: 0.014,
+        bassD: 0.2, bassG: 0.05, bassType: 'triangle',
+        riffD: 0.1, riffG: 0.026, riffType: 'triangle',
+    },
+    // The lot mid-build: F minor mechanical cell — the same two notes answered,
+    // hats on the bar's quarters and the push, a structure going up.
+    'the-lot': {
+        bass: { 0: 87.31, 3: 87.31, 6: 65.41, 8: 87.31, 11: 77.78, 14: 65.41 },
+        riff: { 4: 349.23, 6: 349.23, 10: 415.3, 12: 349.23, 14: 349.23 },
+        hats: [0, 4, 8, 12, 14], hatD: 0.028, hatG: 0.016,
+        bassD: 0.18, bassG: 0.05, bassType: 'square',
+        riffD: 0.07, riffG: 0.026, riffType: 'square',
+    },
+    // The terminal hall: G minor, sparse and indoor — half-note roots, two wide
+    // notes, NO hats (the hall does not carry a kit), the lowest gains on the
+    // shelf so the SFX own the room.
+    'the-terminal': {
+        bass: { 0: 98.0, 8: 87.31 },
+        riff: { 4: 392.0, 12: 466.16 },
+        hats: 'none', hatD: 0.03, hatG: 0.016,
+        bassD: 0.5, bassG: 0.045, bassType: 'sine',
+        riffD: 0.3, riffG: 0.022, riffType: 'sine',
+    },
+    // The freight side at shift hour: B minor pulse — fast bass, a blue-note
+    // answer and hats on the odd eighths plus the two pushes.
+    'the-yards': {
+        bass: { 0: 61.74, 4: 61.74, 8: 92.5, 12: 61.74 },
+        riff: { 2: 493.88, 6: 440.0, 10: 369.99, 14: 493.88 },
+        hats: [1, 3, 4, 5, 7, 9, 11, 12, 13, 15], hatD: 0.026, hatG: 0.015,
+        bassD: 0.14, bassG: 0.052, bassType: 'triangle',
+        riffD: 0.09, riffG: 0.027, riffType: 'square',
+    },
+}
 
-// Voices for eighth-note index i (any integer — wraps into the bar).
-// Tone: {f, d, g, type}; hat: {hat:true, d, g}. Rests return fewer voices.
-export function bedVoices(i) {
+// Voices for eighth-note index i (any integer — wraps into the bar), in the
+// park's bed. Tone: {f, d, g, type}; hat: {hat:true, d, g}. Rests return fewer
+// voices. `park` is the ridden stage's park key (STAGES[].park); anything
+// missing or junk falls back to PLAZA — the shipped groove — so every old call
+// site and every pinned drive answers byte-identically.
+export function bedVoices(i, park) {
+    const b = (typeof park === 'string' && PARK_BEDS[park]) || PARK_BEDS.PLAZA
     const s = ((i % BAR) + BAR) % BAR
     const v = []
-    if (BASS[s] !== undefined) v.push({ f: BASS[s], d: 0.22, g: 0.05, type: 'triangle' })
-    if (RIFF[s] !== undefined) v.push({ f: RIFF[s], d: 0.09, g: 0.028, type: 'square' })
-    if (s % 2 === 1) v.push({ hat: true, d: 0.03, g: 0.016 })
+    if (b.bass[s] !== undefined) v.push({ f: b.bass[s], d: b.bassD, g: b.bassG, type: b.bassType })
+    if (b.riff[s] !== undefined) v.push({ f: b.riff[s], d: b.riffD, g: b.riffG, type: b.riffType })
+    const hat = b.hats === 'odd' ? s % 2 === 1
+        : b.hats === 'even' ? s % 2 === 0
+            : b.hats === 'none' ? false
+                : b.hats.includes(s)
+    if (hat) v.push({ hat: true, d: b.hatD, g: b.hatG })
     return v
 }
 
