@@ -2682,7 +2682,11 @@ export const beatsLine = (prev, run) => {
  *  #9571: an OPTIONAL fifth clause — the rig — rides after the body when the
  *  line was skated on a body worth naming (the eight RIG_WIRE_KEYS in wink
  *  hundredths, four B64 chars a slot); a barefoot line keeps the four-part
- *  shape byte-identical, and every pre-clause code still decodes. */
+ *  shape byte-identical, and every pre-clause code still decodes.
+ *  #9585: an OPTIONAL clause after the rig — the rung — rides as ONE base36
+ *  char when the record was skated on a rung worth naming; stage 0 keeps the
+ *  pre-clause shape byte-identical. The two clause shapes never collide (32
+ *  chars vs 1), so the form stays canonical both ways. */
 export const SHARE_MAX_TICKS = 7500     // the full 2:00 clock, plus settle headroom
 export const SHARE_MAX_CODE = 8192
 const RIG_SLOT_MAX = 36 ** 4 - 1        // #9571: four B64 chars per wire slot — 16796.15 in wink units
@@ -2720,14 +2724,29 @@ export function encodeLine(line) {
         }
         if (!any) rigPart = ''
     }
-    const code = `${line.seed.toString(36)}.${line.score.toString(36)}.${line.log.length.toString(36)}.${body}` + (rigPart ? `.${rigPart}` : '')
+    // #9585 — THE STAGE RIDES THE SHARE WIRE TOO: a stage-2 record's guest
+    // must re-live the rung it earned, not the plaza's rung 0. The optional
+    // clause after the rig carries the rung as ONE base36 char (bijective, so
+    // canonical): the clause rides only when the record rode a rung worth
+    // naming — stage 0 (or absent) leaves the code at its pre-clause shape,
+    // byte-identical, so a stage-less host shares the old code and every
+    // pre-clause code still decodes. Junk refuses the whole code: a
+    // non-integer, a negative, or a rung clampStage would clamp to 0
+    // (over-cap — the wire is a closed set; a ladder past 36 rungs widens the
+    // clause, the same note the rig's closed key set carries).
+    let stagePart = ''
+    if (line.stage !== undefined && line.stage !== null) {
+        if (!Number.isInteger(line.stage) || line.stage < 0 || line.stage >= STAGES.length) return null
+        if (line.stage > 0) stagePart = B64[line.stage]
+    }
+    const code = `${line.seed.toString(36)}.${line.score.toString(36)}.${line.log.length.toString(36)}.${body}` + (rigPart ? `.${rigPart}` : '') + (stagePart ? `.${stagePart}` : '')
     return code.length <= SHARE_MAX_CODE ? code : null
 }
 export function decodeLine(code) {
     if (typeof code !== 'string' || code.length < 3 || code.length > SHARE_MAX_CODE) return null
     const parts = code.split('.')
-    if (parts.length !== 4 && parts.length !== 5) return null
-    const [seedS, scoreS, ticksS, body, rigS] = parts
+    if (parts.length !== 4 && parts.length !== 5 && parts.length !== 6) return null
+    const [seedS, scoreS, ticksS, body, fifthS, sixthS] = parts
     const seed = Number.parseInt(seedS, 36)
     const score = Number.parseInt(scoreS, 36)
     const ticks = Number.parseInt(ticksS, 36)
@@ -2741,29 +2760,49 @@ export function decodeLine(code) {
         if (v === undefined) return null
         log[i] = v
     }
-    // #9571: the rig clause — five parts carry the eight wire keys in
-    // RIG_WIRE_KEYS order, four B64 chars each in wink hundredths. Length or
-    // alphabet junk refuses the whole code; a clause that rides nothing
-    // decodes to no rig — the barefoot floor, the same words as a four-part
-    // code. The wire's precision is hundredths (no real rig value is below
-    // it — stances are multiples of 0.05), and the decode is the wire's
-    // integer over 100, so the round-trip with encodeLine is exact.
-    let rig
-    if (parts.length === 5) {
-        if (rigS.length !== RIG_WIRE_KEYS.length * 4) return null
-        rig = {}
+    // #9571 + #9585: the clauses. The fifth part is the rig (eight wire keys
+    // in RIG_WIRE_KEYS order, four B64 chars each in wink hundredths) OR —
+    // the shape a barefoot record shares — ONE base36 char naming the rung;
+    // the sixth part is the stage clause after a rig. The two shapes never
+    // collide (32 chars vs 1), so the form stays canonical; length, alphabet
+    // or over-cap junk refuses the whole code. A clause that rides nothing
+    // decodes to absence — the barefoot/rung-0 floor, the same words as a
+    // pre-clause code. The wire's precision is hundredths (no real rig value
+    // is below it — stances are multiples of 0.05), and the decode is the
+    // wire's integer over 100, so the round-trip with encodeLine is exact.
+    const rigClause = (s) => {
+        if (s.length !== RIG_WIRE_KEYS.length * 4) return null
+        const r = {}
         for (let ki = 0; ki < RIG_WIRE_KEYS.length; ki++) {
             let h = 0
             for (let j = 0; j < 4; j++) {
-                const v = B64V[rigS[ki * 4 + j]]
+                const v = B64V[s[ki * 4 + j]]
                 if (v === undefined) return null
                 h = h * 36 + v
             }
-            if (h > 0) rig[RIG_WIRE_KEYS[ki]] = h / 100
+            if (h > 0) r[RIG_WIRE_KEYS[ki]] = h / 100
         }
-        if (Object.keys(rig).length === 0) rig = undefined
+        return Object.keys(r).length === 0 ? undefined : r
     }
-    return rig === undefined ? { seed, score, log } : { seed, score, log, rig }
+    const stageChar = (s) => {
+        const v = B64V[s]
+        if (v === undefined || v >= STAGES.length) return null   // alphabet junk or over-cap
+        return v > 0 ? v : undefined                             // rung 0 rides nothing
+    }
+    let rig, stage
+    if (parts.length === 5) {
+        if (fifthS.length === RIG_WIRE_KEYS.length * 4) rig = rigClause(fifthS)
+        else stage = stageChar(fifthS)
+        if (rig === null || stage === null) return null
+    } else if (parts.length === 6) {
+        rig = rigClause(fifthS)
+        stage = stageChar(sixthS)
+        if (rig === null || stage === null) return null
+    }
+    const out = { seed, score, log }
+    if (rig !== undefined) out.rig = rig
+    if (stage !== undefined) out.stage = stage
+    return out
 }
 
 /** Stored-bank law (#3381): what may live in localStorage — the same shape
