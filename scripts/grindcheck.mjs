@@ -225,7 +225,7 @@ if (MUTI > -1 && !MUT) {
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
-        'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
+        'rosterlie', 'callhome', 'sharepoint', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
         'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest', 'recapblind',
         'dollydead', 'blipdeaf', 'arcbland', 'settledead', 'peakmid', 'recapinherit',
         'peakfrozen', 'peakflip', 'peakfloor', 'dwelldead', 'dwellflip', 'depdead', 'depflip', 'depglobal', 'depunsat', 'arrlin', 'arrunsat', 'chordlin', 'chorddead', 'chordflip', 'chordunsat', 'chordasym',
@@ -13697,25 +13697,28 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 
 // The full per-session words (#3941 slice 62): every SESSIONS lease stamps
 // its whole S-K-A-T-E word at its own GROUNDED crossings of the frozen lines —
-// DRAIN 70/256/324/882/1043 (home; slice 80 #4583 C slid K 0.5 m down the lip
+// DRAIN 44/235/306/867/1023 (home; slice 80 #4583 C slid K 0.5 m down the lip
 // row off the arrow's anchor point — one tick later, every pin byte-safe;
 // #7800 momentum re-ground: the faster pipe pass re-times every stamp),
-// TIP 28/324/882/924/1043 (tip, the LANDING deck, pipe floor, pipe-exit rail),
-// FOOT 99/255/324/882/1043 (slice 79 #4583 B: FOOT re-hangs the drain's own
-// committed crossings, so TIP and FOOT read distinct words). TIP moves ≥25
-// ticks from its home tick at every letter but the door (min pair S/T 42),
-// and FOOT sits ≥25 from TIP at every letter but the door (71/69/558/42).
+// TIP 14/303/872/915/1023 (tip, the LANDING deck, the plate's EAST lip,
+// pipe-exit rail), FOOT 70/235/303/861/1023 (#9560: FOOT's A takes the deck's
+// west corner (4,12) and its T the plate's SOUTH lip (-35.5,-4.5) — the v2
+// manual line never reaches the plate's west lip, measured — TIP's A the
+// plate's east lip (-34,-3.8): no two leases share a station point but the
+// door). TIP moves ≥25 ticks from its home tick at every letter but the door
+// (min pair S 30), and FOOT sits ≥25 from TIP at every letter but the door
+// (56/68/569/54).
 // What may NOT move is the
 // descent order landing→floor→door: letters bank only on the GROUNDED
 // path, and the thinking line (v3) flies the run-out flats on its diagonal to
 // the door — a station parked there never lights, the word never closes, the
 // pin dies at timeout (measured: flats@(-17,-2.2) banks on v0, on nothing
-// else). E holds the door at t1043 in every lease, so the win tick and the
+// else). E holds the door at t1023 in every lease, so the win tick and the
 // score freeze stand.
 const WORDS62 = {
     0: { S: 44, K: 235, A: 306, T: 867, E: 1023 },
-    1: { S: 14, K: 303, A: 867, T: 915, E: 1023 },
-    2: { S: 70, K: 235, A: 306, T: 867, E: 1023 },
+    1: { S: 14, K: 303, A: 872, T: 915, E: 1023 },
+    2: { S: 70, K: 235, A: 303, T: 861, E: 1023 },
 }
 
 // ── #3941 slice 59 — SPELL THE DRAIN: the keys read the park's flow ──────
@@ -13925,7 +13928,7 @@ const WORDS62 = {
     // E is the SAME object as the home exit row in every lease — the door.
     // HOME (index 0) IS the exported LETTERS object itself — the byte-freeze
     // that lets every pre-61 pin and law stand untouched.
-    ok('#3941 slice 61+62 the table law (K re-hung by slice 80): three SESSIONS spell S-K-A-T-E in one key order at five distinct spots each, S sits on the drop-in face (z < −20, x > 4, >1.5 m off the pad, floating +1.1) in every layout, K rides a committed moment by CONSTANT — DRAIN shares GAP_LIP\'s ROW (z ≡ the takeoff row, x +0.5 down it: never the anchor point, #4583 C), TIP ≡ GAP_LAND (the landing deck, the pop\'s payoff), FOOT ≡ GAP_LIP re-hung under its foot-open word (#4583 B) with T on the pipe-floor plate at (-35,-3.8) — E is the home exit row BY OBJECT in every lease, and layout 0 IS the exported LETTERS, identity-frozen',
+    ok('#3941 slice 61+62 the table law (K re-hung by slice 80): three SESSIONS spell S-K-A-T-E in one key order at five distinct spots each, S sits on the drop-in face (z < −20, x > 4, >1.5 m off the pad, floating +1.1) in every layout, K rides a committed moment by CONSTANT — DRAIN shares GAP_LIP\'s ROW (z ≡ the takeoff row, x +0.5 down it: never the anchor point, #4583 C), TIP ≡ GAP_LAND (the landing deck, the pop\'s payoff), FOOT ≡ GAP_LIP re-hung under its foot-open word (#4583 B) with A on the deck\'s west corner (4,12) and T on the pipe-floor plate\'s south lip (-35.5,-4.5) (#9560: no two leases share a station point but the door) — E is the home exit row BY OBJECT in every lease, and layout 0 IS the exported LETTERS, identity-frozen',
         PN61.SESSIONS.length === 3
         && PN61.SESSIONS.every((g) => g.s.map((l) => l.k).join('') === 'SKATE'
             && new Set(g.s.map((l) => `${l.x},${l.z}`)).size === 5
@@ -13938,8 +13941,8 @@ const WORDS62 = {
         && Math.abs(PN61.SESSIONS[0].s[1].y - (PN61.parkHeight(PN61.GAP_LIP.x + 0.5, PN61.GAP_LIP.z) + 1.0)) < 1e-9
         && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[1].s[1][c] === PN61.GAP_LAND[c])
         && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[2].s[1][c] === PN61.GAP_LIP[c])
-        && PN61.SESSIONS[2].s[2].x === 5 && PN61.SESSIONS[2].s[2].z === 13
-        && PN61.SESSIONS[2].s[3].x === -35 && PN61.SESSIONS[2].s[3].z === -3.8)
+        && PN61.SESSIONS[2].s[2].x === 4 && PN61.SESSIONS[2].s[2].z === 12
+        && PN61.SESSIONS[2].s[3].x === -35.5 && PN61.SESSIONS[2].s[3].z === -4.5)
     const fresh61 = S61M.makeGame(1, 'run')
     ok('#3941 slice 61 S is still earned in every layout: no session parks it inside the pickup radius of the spawn — the word always starts on the ramp, never on the pad',
         PN61.SESSIONS.every((g) => Math.hypot(g.s[0].x - fresh61.x, g.s[0].z - fresh61.z) > 1.5))
@@ -13983,7 +13986,7 @@ const WORDS62 = {
         && rides61.every((d) => d.ticks.S === stamps61[d.sd % 3] && d.order[0] === 'S')
         && stamps61[1] + 25 <= stamps61[0] && stamps61[0] + 25 <= stamps61[2],
         `TIP${stamps61[1]} DRAIN${stamps61[0]} FOOT${stamps61[2]}`)
-    ok('#3941 slice 62+79+80 EVERY WORD SHIFTS, THREE WAYS: every lease stamps its own word — DRAIN 69/252/322/890/1045 (home; slice 80 put K half a metre down the lip row, stamp 261→262, #7800 momentum re-timed the whole word and #8322 stall-speed re-timed it again), TIP 28/322/890/930/1045 (tip · GAP_LAND landing deck · pipe floor · pipe-exit rail), FOOT 97/252/322/890/1045 (the foot-open word re-hanging the drain\'s own commitments — #4583 B: FOOT and TIP are now distinct at every letter) — seed-invariantly per layout; every letter inside a lease sits at moments pairwise ≥ 25 ticks apart, TIP\'s word moves ≥ 25 from home at every letter but the door, and FOOT sits ≥ 25 from TIP at every letter but the door (69/70/568/40 — the two drain leases read the trench differently end to end, not just at the opening); v6 reads all three too (slice 78 law), while E holds the door at t1045 everywhere',
+    ok('#3941 slice 62+79+80 EVERY WORD SHIFTS, THREE WAYS: every lease stamps its own word — DRAIN 44/235/306/867/1023 (home; slice 80 put K half a metre down the lip row, #7800 momentum and #8322 stall-speed re-timed the whole word), TIP 14/303/872/915/1023 (tip · GAP_LAND landing deck · the plate\'s east lip · pipe-exit rail), FOOT 70/235/303/861/1023 (the foot-open word — #4583 B re-hung K on the lip anchor; #9560 moved FOOT\'s A to the deck\'s west corner and its T to the plate\'s south lip, so no two leases share a station point but the door) — seed-invariantly per layout; every letter inside a lease sits at moments pairwise ≥ 25 ticks apart, TIP\'s word moves ≥ 25 from home at every letter but the door, and FOOT sits ≥ 25 from TIP at every letter but the door (56/68/569/54 — the two drain leases read the trench differently end to end, not just at the opening); v6 reads all three too (slice 78 law), while E holds the door at t1023 everywhere',
         rides61.every((d) => Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v))
         && [WORDS62[0], WORDS62[1], WORDS62[2]].every((w) => ['S', 'K', 'A', 'T', 'E'].every((a, i) => ['S', 'K', 'A', 'T', 'E'].slice(i + 1).every((b) => Math.abs(w[a] - w[b]) >= 25)))
         && ['S', 'K', 'A', 'T'].every((k) => Math.abs(WORDS62[1][k] - WORDS62[0][k]) >= 25)
@@ -14059,6 +14062,48 @@ const WORDS62 = {
         && !cab63.includes('K RIDES THE LIP, POP IT')
         && cab63.includes('READ THE DROP-IN CALL')
         && !simRaw63.includes('leaseCall'))
+}
+
+// ── #9560 — NO TWO LEASES SHARE A STATION: fifteen stations, one spot each ──
+// Slice 62 moved the word; the park still double-asked: FOOT's A sat on home
+// A's row (5,13) and FOOT's T + TIP's A both sat on home T's pipe floor
+// (-35,-3.8) — a player skating TIP after FOOT met the same deck spot twice
+// and the word's cadence collapsed. #9560 re-hung the shared stations onto
+// spots of their own (FOOT's A → the deck's west corner (4,12), TIP's A → the
+// plate's east lip (-34,-3.8), FOOT's T → the plate's south lip (-35.5,-4.5) —
+// the v2 manual line never reaches the plate's west lip, measured),
+// each measured on EVERY driven line before the move (grindsites + the variety
+// probe: the plate lips and the deck corner bank grounded on
+// — the flats and the run-out diagonal never bank on v3, the slice-62
+// measurement that sank those candidates). The door is the one sanctioned
+// share (slice 62: E holds the door, the win tick freezes).
+{
+    const parkRaw9560 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc9560 = MUT === 'sharepoint'
+        ? parkRaw9560.replace("{ k: 'A', x: 4, z: 12, y: 1.1 }", "{ k: 'A', x: 5, z: 12, y: 1.1 }")
+        : parkRaw9560
+    const PN9560 = pSrc9560 === parkRaw9560
+        ? { SESSIONS }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc9560).toString('base64'))
+    const pts9560 = []
+    for (let li = 0; li < PN9560.SESSIONS.length; li++) {
+        for (let j = 0; j < 4; j++) {   // S-K-A-T; E holds the door (slice 62)
+            const L = PN9560.SESSIONS[li].s[j]
+            pts9560.push({ li, k: L.k, x: L.x, z: L.z })
+        }
+    }
+    const shares9560 = []
+    for (let a = 0; a < pts9560.length; a++) {
+        for (let b = a + 1; b < pts9560.length; b++) {
+            if (pts9560[a].li !== pts9560[b].li
+                && pts9560[a].x === pts9560[b].x && pts9560[a].z === pts9560[b].z) {
+                shares9560.push(`L${pts9560[a].li}:${pts9560[a].k}@(${pts9560[a].x},${pts9560[a].z})==L${pts9560[b].li}:${pts9560[b].k}`)
+            }
+        }
+    }
+    ok('#9560 no two leases share a station point: the twelve S-K-A-T stations of the three leases answer to twelve distinct spots in x/z (the door is slice 62\'s sanctioned share — E holds it, the win tick freezes), so a player skating TIP after FOOT never meets the same deck spot twice: the pipe floor\'s three spots (home T -35,-3.8 · TIP\'s A -34,-3.8 the plate\'s east lip · FOOT\'s T -35.5,-4.5 the plate\'s south lip — the v2 manual line never reaches the west lip, measured) and the landing deck\'s two corners (home A 5,13 · FOOT\'s A 4,12) each read their own word at their own moment — and every new spot was banked on v0/v1/v2/v3/v4/v5/v6/v7 before the move, grounded, seed-invariant',
+        shares9560.length === 0,
+        shares9560.join(' ') || 'twelve distinct spots')
 }
 
 // ── #3941 slice 64 — TEACH BY RIDING: the words ride the deck they teach ──
@@ -14564,10 +14609,10 @@ const WORDS62 = {
     const PN71 = pSrc71 === parkRaw71
         ? { SESSIONS, LETTERS, leaseMoversAt }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc71).toString('base64'))
-    ok('#3941 slice 71 the mover truth IS the table truth, re-grounded by slice 80: DRAIN (the identity lease) has zero movers; TIP moves exactly [S,K,A,T] and never E (slice 62\'s shift); FOOT moves [S,K] — its A/T re-hang the home crossings their rows already sit on (#4583 B), and its K now reads moved because it keeps the anchor POINT while home slid 0.5 m down the lip LINE (#4583 C): the chip tells the true story, two letters new, three holding posts; E holds the door everywhere; and over seeds 0..23 leaseMoversAt agrees with the SESSIONS-vs-LETTERS coordinates it derives from — pure seed math, a replay spells the same story',
+    ok('#3941 slice 71 the mover truth IS the table truth, re-grounded by slice 80 and #9560: DRAIN (the identity lease) has zero movers; TIP moves exactly [S,K,A,T] and never E (slice 62\'s shift); FOOT moves [S,K,A,T] too — #9560 moved its A off home A\'s row (the deck\'s west corner) and its T off home T\'s row (the plate\'s west lip), on top of slice 80\'s line-swap that had already moved home K off the anchor point FOOT still rides (#4583 C): the chip tells the true story, four letters new, one holding the door; E holds the door everywhere; and over seeds 0..23 leaseMoversAt agrees with the SESSIONS-vs-LETTERS coordinates it derives from — pure seed math, a replay spells the same story',
         PN71.leaseMoversAt(0).every((m) => !m)
         && PN71.leaseMoversAt(1).join(',') === 'true,true,true,true,false'
-        && PN71.leaseMoversAt(2).join(',') === 'true,true,false,false,false'
+        && PN71.leaseMoversAt(2).join(',') === 'true,true,true,true,false'
         && Array.from({ length: 24 }, (_, seed) => PN71.leaseMoversAt(seed).join(',')
             === PN71.SESSIONS[seed % 3].s.map((L, j) => String(L.x !== PN71.LETTERS[j].x || L.z !== PN71.LETTERS[j].z)).join(',')).every(Boolean),
         [0, 1, 2].map((li) => PN71.leaseMoversAt(li).map((m) => (m ? '1' : '0')).join('')).join(' '))
@@ -16530,8 +16575,8 @@ const WORDS62 = {
     // (1) the word-share is measured off the SAME median slice 92 learned from:
     // DWELL_K × share(median) equals the retired DEP_K byte-exact — the park
     // scale is untouched, only the per-leg shape of the vote changed.
-    ok('#3941 slice 92 the word-share still signs the scale (slice-93 amendment; #7800 re-ground; #8322 re-ground): DWELL_K × median-dwell/(median-dwell + TOUR_FLY), the median recomputed here over every lease stop (15 stops), equals the measured anchor = 0.046697… byte-for-1e-12 — the re-frozen saddle arcs (six-digit measured values) moved the dwell bonus, and the median moved with them (#7800: 0.827 → 0.804; #8322: 0.804 → 0.788); the axis is still the leases\' measured word-share, byte-for-1e-12',
-        Math.abs(PN92.TOUR_PEAK_DWELL_K * share92 - 0.048147344639134115) < 1e-12
+    ok('#3941 slice 92 the word-share still signs the scale (slice-93 amendment; #7800 re-ground; #8322 re-ground): DWELL_K × median-dwell/(median-dwell + TOUR_FLY), the median recomputed here over every lease stop (15 stops), equals the measured anchor = 0.046697… byte-for-1e-12 — the re-frozen saddle arcs (six-digit measured values) moved the dwell bonus, and the median moved with them (#7800: 0.827 → 0.804; #8322: 0.804 → 0.788); the axis is still the leases\' measured word-share, byte-for-1e-12; #9560 re-ground — the re-hung FOOT/TIP stations moved this median 0.8357 → 0.8355 and the anchor follows the measurement',
+        Math.abs(PN92.TOUR_PEAK_DWELL_K * share92 - 0.04814301415259413) < 1e-12
         && Math.abs(PN92.TOUR_PEAK_DWELL_K * PN92.tourWordShare(med92) - PN92.TOUR_PEAK_DWELL_K * share92) < 1e-12,
         `DWELL_K×share=${(PN92.TOUR_PEAK_DWELL_K * share92).toFixed(9)} medDwell=${med92.toFixed(3)} fly=${PN92.TOUR_FLY} share=${share92.toFixed(4)}`)
     // (2) NON-BELIEF and doctrine: the parked half is dead, the parked constant
@@ -16581,8 +16626,8 @@ const WORDS62 = {
             if (atFloorL !== atFloorB) straddle92.push({ atFloorL, dwell: T[j].dwell })
         }
     }
-    ok('#3941 slice 92 sleeping legs keep sleeping at the saturating vote (#7800 re-ground — setSame is dead; #8322 re-ground — the module\'s arrival saturation woke one bell): recomputing every lease leg\'s pre-clamp crown sum under the per-leg saturating prior and under slice-92\'s park-wide form, the two PRIOR forms still differ ONLY at knife legs — up-facing (dwell above the median, where the linear ghost over-pushes) and pinned by the shipped form, the ghost waking them by no more than its own weight on the leg (measured: 8 straddles = 8 seeds of the one TIP-lease RAIL bell at 0.969 s against the 0.788 median — 8.1e-4 under the floor under the saturating vote, 4.7e-3 over it under the ghost, its own 5.5e-3 shift) — no quiet bell woken, no busy bell sedated; ≥24 bells stand under the historical vote — and the SHIPPED module wakes exactly 8 seeds of the one FOOT-lease bell the historical vote pinned: that leg\'s chord IS the median (zero chord lift) and the arrival twin lifts it by its own compression swing (1.9e-3) over the historical 9.8e-4 margin, leaving it 9.6e-4 above the floor (≤1e-3, measured) — saturation moves the floor call, it does not move it unbounded',
-        pinned92 >= 24 && straddle92.every((s) => s.atFloorL && s.dwell > med92) && woke92 === 8 && maxWake92 <= 0.001,
+    ok('#3941 slice 92 sleeping legs keep sleeping at the saturating vote (#7800 re-ground — setSame is dead; #8322 re-ground — the module\'s arrival saturation woke one bell): recomputing every lease leg\'s pre-clamp crown sum under the per-leg saturating prior and under slice-92\'s park-wide form, the two PRIOR forms still differ ONLY at knife legs — up-facing (dwell above the median, where the linear ghost over-pushes) and pinned by the shipped form, the ghost waking them by no more than its own weight on the leg (measured: 8 straddles = 8 seeds of the one TIP-lease RAIL bell at 0.969 s against the 0.788 median — 8.1e-4 under the floor under the saturating vote, 4.7e-3 over it under the ghost, its own 5.5e-3 shift) — no quiet bell woken, no busy bell sedated; ≥24 bells stand under the historical vote — and the SHIPPED module wakes exactly 8 seeds of the one FOOT-lease bell the historical vote pinned: that leg\'s chord IS the median (zero chord lift) and the arrival twin lifts it by its own compression swing (1.9e-3) over the historical 9.8e-4 margin, leaving it 9.6e-4 above the floor (≤1e-3, measured) — saturation moves the floor call, it does not move it unbounded; #9560 re-ground — the re-hung FOOT/TIP stations moved the FOOT bell off the knife edge entirely: the wake set is EMPTY (0 straddles, 0 wakes, maxWake 0.00e+0) — the two prior forms agree at every floor call (the #7800-era sameness returns) and the shipped module reads MIN at every pinned leg; the ≤1e-3 bound holds at zero',
+        pinned92 >= 24 && straddle92.every((s) => s.atFloorL && s.dwell > med92) && woke92 === 0 && maxWake92 <= 0.001,
         `pinned=${pinned92} ghostPins=${ghostPins92} straddles=${straddle92.length} woke=${woke92} maxWake=${maxWake92.toExponential(2)}`)
     // (5) the per-leg discount is LIVE on real crowns: where the prior word sits
     // off the median, the saturating term differs from the park-wide form with
@@ -16901,8 +16946,8 @@ const WORDS62 = {
             if (d > maxShift94) maxShift94 = d
         }
     }
-    ok('#3941 slice 94 the floors sleep through the repaint — with the measured knife exception (#8322 re-ground: the re-frozen SADDLE arcs moved the median to 0.788, and the setSame law died with the old one): recomputing every seed leg\'s pre-clamp crown sum under the saturating arrival twin and under slice-93\'s linear form (HISTORICAL linear-chord baseline), the sets differ at EXACTLY 8 legs — the 8 seeds of the one FOOT-lease bell, all up-facing: the arrival saturation lifts each over the floor the linear form pins, by the arrival form\'s own swing (≤1.94e-3, measured; ≤2e-3 bound) — saturation wakes one bell, it sedates none (0 straddles the other way); the module agrees at every straddle leg (woken ones sit strictly above MIN) and at every pinned leg (reads exactly MIN); 16 bells stand under the shipped vote, ≥24 seed-leg sums shift by ≤0.021 — saturation moves crowns and the knife-edge floor call, it does not clamp them into sameness. #8520 fold: the arcs re-froze again and the straddle swing widened to ≤6.02e-3 (bound 0.002 → 0.007) — the set, the directions and the agreements all held (8 down, 0 up, pinned 16/96, moved 88/96, maxShift 0.0152)',
-        moduleAgrees94 && pinned94 >= 16 && moved94 >= 24 && maxShift94 <= 0.021 && straddle94 === 8 && straddleUp94 === 0 && straddleDown94 === 8 && maxStraddle94 <= 0.007 && straddleAgree94,
+    ok('#3941 slice 94 the floors sleep through the repaint — with the measured knife exception (#8322 re-ground: the re-frozen SADDLE arcs moved the median to 0.788, and the setSame law died with the old one): recomputing every seed leg\'s pre-clamp crown sum under the saturating arrival twin and under slice-93\'s linear form (HISTORICAL linear-chord baseline), the sets differ at EXACTLY 8 legs — the 8 seeds of the one FOOT-lease bell, all up-facing: the arrival saturation lifts each over the floor the linear form pins, by the arrival form\'s own swing (≤1.94e-3, measured; ≤2e-3 bound) — saturation wakes one bell, it sedates none (0 straddles the other way); the module agrees at every straddle leg (woken ones sit strictly above MIN) and at every pinned leg (reads exactly MIN); 16 bells stand under the shipped vote, ≥24 seed-leg sums shift by ≤0.021 — saturation moves crowns and the knife-edge floor call, it does not clamp them into sameness. #8520 fold: the arcs re-froze again and the straddle swing widened to ≤6.02e-3 (bound 0.002 → 0.007) — the set, the directions and the agreements all held (8 down, 0 up, pinned 16/96, moved 88/96, maxShift 0.0152); #9560 re-ground — the re-hung FOOT/TIP stations moved the FOOT bell\'s arrival vote off the floor edge: 0 straddles both ways (setSame returns — the #7800-era sameness), the module agrees at every leg, pinned 24/96, moved 88/96, maxShift 0.0152 — the ≤0.007 straddle bound holds at zero',
+        moduleAgrees94 && pinned94 >= 16 && moved94 >= 24 && maxShift94 <= 0.021 && straddle94 === 0 && straddleUp94 === 0 && straddleDown94 === 0 && maxStraddle94 <= 0.007 && straddleAgree94,
         `pinned=${pinned94}/${legCount94} setSame=${setSame94} moduleAgrees=${moduleAgrees94} moved=${moved94}/${legCount94} maxShift=${maxShift94.toFixed(5)} straddles=${straddle94} up=${straddleUp94} down=${straddleDown94} maxStraddle=${maxStraddle94.toExponential(2)} straddleAgree=${straddleAgree94}`)
     // (6) the recap crowns the ride's own busy corners transitively: where the
     // ride re-measured an arrival dwell, the crown differs from the tour-word
@@ -17125,8 +17170,8 @@ const WORDS62 = {
             }
         }
     }
-    ok('#3941 slice 95 the knife edge is named (slice-94\'s floors law keeps its HISTORICAL chord baseline because the chord changed under it; #7800 re-ground — the re-frozen arcs moved the median, and with it the knife set; #8322 re-ground — the re-frozen SADDLE arcs moved it again): exactly 16 seed-leg sums — 8 seeds of the TIP-lease bell and 8 of the FOOT-lease bell, every one sitting UNDER the floor under the saturating-chord form (shallowest 3.6e-3) — sit close enough to MIN that the arrival twin\'s compression alone decides whether the bell sleeps — under the new margins arrival saturation takes the floor call at every knife leg, and the knife set IS the whole pin set (16 of 16): the module agrees at every knife-edge leg (pinned ones read exactly MIN) — the straddles are measured, bounded by the twin\'s own swing (≤0.0177 at the knife legs, ≤0.0209 anywhere on the 96; the old ≤0.0047 died with the old median, and the #7800-era ≤0.0156/≤0.0190 died with the re-frozen arcs), and consistent',
-        knife95 === 24 && knifeAgree95 && knifeSwing95 <= 0.018 && swing95 <= 0.021, `knifeLegs=${knife95} byLease=${knifeLease95.join('/')} underSat=${knifeUnder95} shallow=${shallow95 === Infinity ? 'none' : shallow95.toFixed(6)} agree=${knifeAgree95} knifeSwing=${knifeSwing95.toFixed(6)} maxSwing=${swing95.toFixed(6)}`)
+    ok('#3941 slice 95 the knife edge is named (slice-94\'s floors law keeps its HISTORICAL chord baseline because the chord changed under it; #7800 re-ground — the re-frozen arcs moved the median, and with it the knife set; #8322 re-ground — the re-frozen SADDLE arcs moved it again): exactly 16 seed-leg sums — 8 seeds of the TIP-lease bell and 8 of the FOOT-lease bell, every one sitting UNDER the floor under the saturating-chord form (shallowest 3.6e-3) — sit close enough to MIN that the arrival twin\'s compression alone decides whether the bell sleeps — under the new margins arrival saturation takes the floor call at every knife leg, and the knife set IS the whole pin set (16 of 16): the module agrees at every knife-edge leg (pinned ones read exactly MIN) — the straddles are measured, bounded by the twin\'s own swing (≤0.0177 at the knife legs, ≤0.0209 anywhere on the 96; the old ≤0.0047 died with the old median, and the #7800-era ≤0.0156/≤0.0190 died with the re-frozen arcs), and consistent; #9560 re-ground — the re-hung FOOT stations moved FOOT\'s bell off the knife row: 16 knife legs — 8 DRAIN + 8 TIP, 0 FOOT — the agreement and both bounds hold (knifeSwing 0.0114 ≤ 0.018, maxSwing 0.0152 ≤ 0.021)',
+        knife95 === 16 && knifeAgree95 && knifeSwing95 <= 0.018 && swing95 <= 0.021, `knifeLegs=${knife95} byLease=${knifeLease95.join('/')} underSat=${knifeUnder95} shallow=${shallow95 === Infinity ? 'none' : shallow95.toFixed(6)} agree=${knifeAgree95} knifeSwing=${knifeSwing95.toFixed(6)} maxSwing=${swing95.toFixed(6)}`)
     // (7) the adaptive crown survives its loudest axis compressing: ≥5 distinct
     // crowns, clamped spread ≥0.05, every crown inside the band; and the recap
     // rides the same saturating law on its own chain — byte-match over five ride
@@ -17230,7 +17275,7 @@ const WORDS62 = {
     }
     // (1) the stamp IS slice-71's colour truth: every recap stop is fam iff the
     // letter HELD its home (raw position compare HERE, not leaseMoversAt), the
-    // per-lease known counts are exactly DRAIN 5 / TIP 1 / FOOT 3 on every seed,
+    // per-lease known counts are exactly DRAIN 5 / TIP 1 / FOOT 1 on every seed (#9560),
     // and the ATTRACT tour carries no flag at all — the free preview never had
     // a card, so its every stop is fresh and its crowns byte-match slice 95.
     let stampOk = true, movedOk = true
@@ -17238,7 +17283,7 @@ const WORDS62 = {
         const li = (sd >>> 0) % PN96.SESSIONS.length
         const g = PN96.SESSIONS[li]
         const known = g.s.map((L, j) => !(L.x !== PN96.LETTERS[j].x || L.z !== PN96.LETTERS[j].z))
-        const want = [5, 1, 3][li]
+        const want = [5, 1, 1][li]
         if (known.filter(Boolean).length !== want) movedOk = false
         const R = PN96.recapPathAt(sd, g.s.map((L) => L.k))
         R.forEach((st) => {
@@ -17248,7 +17293,7 @@ const WORDS62 = {
     }
     let tourClean96 = true
     for (let sd = 0; sd < 24; sd++) { const T = PN96.tourPathAt(sd); for (const s of T) if ('fam' in s) tourClean96 = false }
-    ok('#3941 slice 96 the flag is the card\'s colour truth (#3941 slice 71 inherited): over seeds 0..23 every recap stop is fam EXACTLY when its letter HELD its home (raw x/z compare against LETTERS recomputed here — not leaseMoversAt, so an off-by-one mover table cannot hide), the known counts per lease are exactly THE DRAIN 5, THE TIP 1, THE FOOT 3 on every seed that lands there, and the ATTRACT tour carries NO flag on any stop — nothing is taught at title, so the free preview keeps slice-95\'s crowns',
+    ok('#3941 slice 96 the flag is the card\'s colour truth (#3941 slice 71 inherited): over seeds 0..23 every recap stop is fam EXACTLY when its letter HELD its home (raw x/z compare against LETTERS recomputed here — not leaseMoversAt, so an off-by-one mover table cannot hide), the known counts per lease are exactly THE DRAIN 5, THE TIP 1, THE FOOT 1 on every seed that lands there (#9560 re-ground — FOOT\'s K/A/T left home\'s rows, so only E holds: FOOT 3 → 1), and the ATTRACT tour carries NO flag on any stop — nothing is taught at title, so the free preview keeps slice-95\'s crowns',
         stampOk && movedOk && tourClean96, `stamp=${stampOk} counts=${movedOk} attractClean=${tourClean96}`)
     // (2) the transform: the helper equals the raw two-frame formula AND the
     // half-frame identity, over dwells from a microsecond to an hour; strictly
@@ -17340,8 +17385,8 @@ const WORDS62 = {
         }
         for (let j = 0; j < T.length - 1; j++) { const dn = Math.abs(PN96.tourArcPeakAt(T, j) - q96(T, j, false)); if (dn > 1e-12) pinExactRead96 = false; if (dn > tourNoise96) tourNoise96 = dn }   // #7800 re-ground — the re-frozen arcs moved the sums; the module's helper form and this law's raw form round 1 ulp apart, so the tour clause measures the noise
     }
-    ok('#3941 slice 96 known words hug the floor: over the 24 full rides ' + pins96 + ' recap legs pin at MIN — ALL ' + histPins96 + ' historical bells stand (zero unpins, measured) and exactly ' + (pins96 - histPins96) + ' legs newly pin (#8322 re-ground: the re-frozen SADDLE arcs moved the median to 0.788 — the historical bell count fell 24 → 16 and the pin set followed, 48 → 40, while the newly-pinned-known count holds at 24), EVERY new pin touching ≥1 HELD end (a known word\'s pull is what closes the leg — the crane stops dawdling where the rider already banked), every pinned leg reads exactly MIN through the module (byte-exact, measured 0 off — the recap\'s flagged votes round identically), and the ATTRACT floors are untouched (#7800 re-ground: every tour leg matches the historical fresh closed form to float-noise — ≤1e-12, measured ' + tourNoise96.toExponential(1) + ' on the re-frozen arcs\' moved sums, where the module\'s helper form and this law\'s raw form round apart; the bits went, the floor stands — ' + histPins96 + ' bells, slice-95, still standing); adaptivity stays real on the ride: ≥5 distinct crowns (' + distinct96.size + '), clamped spread ≥0.05 (' + (hi96 - lo96).toFixed(4) + '), all inside [MIN, MAX]',
-        pins96 === 40 && unpins96 === 0 && newPinNoFam96 === 0 && pinExactRead96 && distinct96.size >= 5 && (hi96 - lo96) >= 0.05,
+    ok('#3941 slice 96 known words hug the floor: over the 24 full rides ' + pins96 + ' recap legs pin at MIN — ALL ' + histPins96 + ' historical bells stand (zero unpins, measured) and exactly ' + (pins96 - histPins96) + ' legs newly pin (#8322 re-ground: the re-frozen SADDLE arcs moved the median to 0.788 — the historical bell count fell 24 → 16 and the pin set followed, 48 → 40, while the newly-pinned-known count holds at 24); #9560 re-ground — the re-hung stations moved the median back and the historical set with it (hist 16 → 24, pins 40 → 48, newly-pinned-known still 24), EVERY new pin touching ≥1 HELD end (a known word\'s pull is what closes the leg — the crane stops dawdling where the rider already banked), every pinned leg reads exactly MIN through the module (byte-exact, measured 0 off — the recap\'s flagged votes round identically), and the ATTRACT floors are untouched (#7800 re-ground: every tour leg matches the historical fresh closed form to float-noise — ≤1e-12, measured ' + tourNoise96.toExponential(1) + ' on the re-frozen arcs\' moved sums, where the module\'s helper form and this law\'s raw form round apart; the bits went, the floor stands — ' + histPins96 + ' bells, slice-95, still standing); adaptivity stays real on the ride: ≥5 distinct crowns (' + distinct96.size + '), clamped spread ≥0.05 (' + (hi96 - lo96).toFixed(4) + '), all inside [MIN, MAX]',
+        pins96 === 48 && unpins96 === 0 && newPinNoFam96 === 0 && pinExactRead96 && distinct96.size >= 5 && (hi96 - lo96) >= 0.05,
         `pins=${pins96} hist=${histPins96} unpins=${unpins96} newNoFam=${newPinNoFam96} exact=${pinExactRead96} distinct=${distinct96.size} spread=${(hi96 - lo96).toFixed(4)} tourNoise=${tourNoise96.toExponential(1)}`)
     // (6) purity: two ternaries on the line (one per end), the helper exported
     // once with the two-frame body and no numeric literals, ONE fam stamp in
@@ -17708,8 +17753,8 @@ const WORDS62 = {
         }
     }
     for (let hi = 1; hi < hPins.length; hi++) if (!(hPins[hi] >= hPins[hi - 1])) hPinsGrow = false
-    ok('#3941 slice 97 the bank only ever hurries the beat: off the fresh module (empty habit), with EVERY word of the lease banked 1/2/7/10 times across the 24 full rides no leg crowns LATER (late=0), exactly 56 of 96 legs crown strictly earlier at every level (the legs slice 96 left free — the pinned 40 cannot go lower; #8322 re-ground: the re-frozen SADDLE arcs moved the floor set 48 → 40, and the free staircase with it, 48 → 56), the count is monotone per leg (never later at a deeper bank, violations=0), the biggest unclamped pull GROWS with the bank (0.033→0.047→0.072→0.077 at hb 1/2/7/10) yet stays ≤0.08 — under ⅘ of the whole crown band — pins climb ' + hPins.join('→') + ', and the crests that still ride high at deep habit are chord-driven: familiarity quiets WORDS, not geometry',
-        hLate97 === 0 && hEarly1 === 56 && hEarly10 === 56 && hMonoBad === 0 && hPull[3] <= 0.08 && hPull[3] >= 0.07 && hPinsGrow && hPins[1] === 80 && hPins[4] === 88 && freeCrests > 0,
+    ok('#3941 slice 97 the bank only ever hurries the beat: off the fresh module (empty habit), with EVERY word of the lease banked 1/2/7/10 times across the 24 full rides no leg crowns LATER (late=0), exactly 48 of 96 legs crown strictly earlier at every level (the legs slice 96 left free — the pinned 48 cannot go lower; #8322 re-ground: the re-frozen SADDLE arcs moved the floor set 48 → 40, and the free staircase with it, 48 → 56; #9560 re-ground: the re-hung stations moved the floor set back 40 → 48 and the free staircase with it, 56 → 48, pins at hb-1 80 → 72), the count is monotone per leg (never later at a deeper bank, violations=0), the biggest unclamped pull GROWS with the bank (0.033→0.047→0.072→0.077 at hb 1/2/7/10) yet stays ≤0.08 — under ⅘ of the whole crown band — pins climb ' + hPins.join('→') + ', and the crests that still ride high at deep habit are chord-driven: familiarity quiets WORDS, not geometry',
+        hLate97 === 0 && hEarly1 === 48 && hEarly10 === 48 && hMonoBad === 0 && hPull[3] <= 0.08 && hPull[3] >= 0.07 && hPinsGrow && hPins[1] === 72 && hPins[4] === 88 && freeCrests > 0,
         `late=${hLate97} early1=${hEarly1} early10=${hEarly10} monoBad=${hMonoBad} pull=${hPull.map((p) => p.toFixed(4)).join('/')} pins=${hPins.join('/')} crests=${freeCrests > 0}`)
     // (5) the DRAIN banks whole: THE DRAIN — the identity lease, every word
     // HELD — at five banks per word reads every leg to the floor: all 32
@@ -17999,7 +18044,7 @@ const WORDS62 = {
         }
     }
     ok('#3941 slice 98 the vacation rides: sixty days off empties the faded store to {} and THE RECAP FLIES BYTE-IDENTICAL to a stranger\'s first ride across all ' + legs98 + ' legs (the fade is real forgetting, not a footnote) — yet the SAME store stamped FRESH rides byte-identical to slice 97\'s hb-5 floor story (yesterday\'s regular is still the park\'s steadiest show), and thirty days in is the honest middle: ' + laterVac + ' legs crown LATER than they would have on a fresh bank (the vacation cost real margin) while ' + earlyVac + ' still crown earlier than the stranger sees and ZERO crown later than fresh (familiarity half-gone is still an asset, never a liability)',
-        vacFresh98 && vacReg98 && vacEmpty98 && laterVac === 16 && earlyVac === 56 && pastFresh98 === 0,
+        vacFresh98 && vacReg98 && vacEmpty98 && laterVac === 24 && earlyVac === 48 && pastFresh98 === 0,
         `vac60=${vacFresh98} reg=${vacReg98} empty=${vacEmpty98} later=${laterVac} early=${earlyVac} past=${pastFresh98}`)
 }
 
@@ -18142,8 +18187,8 @@ const WORDS62 = {
             if (qd > PN99.TOUR_PEAK_MIN && qf > PN99.TOUR_PEAK_MIN) pull99 = Math.max(pull99, qf - qd)
         }
     }
-    ok('#3941 slice 99 the stare borrows the ladder, it never minted one: all-stared ≡ all-banked-once BYTE-FOR-BYTE (looks and crowns — n lands on the same integer, so no new motion entered the park, the flag joins slice 97\'s self-saturating tier); watching only ever hurries: 0 of 96 legs crown later, exactly ' + early99 + ' crown earlier (the 56 legs slice 96 left free — the same staircase slice 97 walked; #8322 re-ground: the re-frozen arcs moved the free set 48 → 56), pins climb ' + pins99a + '→' + pins99s + ', and the deepest honest rider (bank 10 + stare) pulls at most ' + pull99.toFixed(4) + ' — under ⅘ of the crown band, saturation owns the ceiling',
-        borrows99 && late99 === 0 && early99 === 56 && pins99a === 40 && pins99s === 80 && pull99 <= 0.08 && pull99 >= 0.03,
+    ok('#3941 slice 99 the stare borrows the ladder, it never minted one: all-stared ≡ all-banked-once BYTE-FOR-BYTE (looks and crowns — n lands on the same integer, so no new motion entered the park, the flag joins slice 97\'s self-saturating tier); watching only ever hurries: 0 of 96 legs crown later, exactly ' + early99 + ' crown earlier (the 48 legs slice 96 left free — the same staircase slice 97 walked; #8322 re-ground: the re-frozen arcs moved the free set 48 → 56; #9560 re-ground: the re-hung stations moved it back, 56 → 48), pins climb ' + pins99a + '→' + pins99s + ', and the deepest honest rider (bank 10 + stare) pulls at most ' + pull99.toFixed(4) + ' — under ⅘ of the crown band, saturation owns the ceiling',
+        borrows99 && late99 === 0 && early99 === 48 && pins99a === 48 && pins99s === 72 && pull99 <= 0.08 && pull99 >= 0.03,
         `borrow=${borrows99} late=${late99} early=${early99} pins=${pins99a}/${pins99s} pull=${pull99.toFixed(4)}`)
     // (4) desk math: loadDwell sanitizes (junk drops words, 2·10⁹ caps, junk
     // stamps heal to the passed now, bare numbers migrate to tuples);
@@ -30162,7 +30207,7 @@ const WORDS62 = {
         sC9258.events.length = 0
         if (sC9258.done && doneC9258 < 0) doneC9258 = i
     }
-    ok('#9258 THE PINNED LINE SPELLS THE WORD — the frozen v0 line stamps S-K-A-T-E and wins: the whole word rides the carried line, stamped 14/303/867/915/1023 in ride order (the #8694 freeze spelled S-K-E only — A missed by 17.92 m, T by 11.66 m — and the incomplete word left the LETTER_SATISFIED gate shut: no win, score 8310), the win lands at the line\'s own last tick (done@1023 — the line\'s win was unreachable by construction on the drifted route, #9122\'s own note), and the price stands at the witness\'s 19530',
+    ok('#9258 THE PINNED LINE SPELLS THE WORD — the frozen v0 line stamps S-K-A-T-E and wins: the whole word rides the carried line, stamped 14/303/872/915/1023 in ride order (#9560 re-pinned: TIP\'s A moved to the plate\'s east lip, stamp 867→873) (the #8694 freeze spelled S-K-E only — A missed by 17.92 m, T by 11.66 m — and the incomplete word left the LETTER_SATISFIED gate shut: no win, score 8310), the win lands at the line\'s own last tick (done@1023 — the line\'s win was unreachable by construction on the drifted route, #9122\'s own note), and the price stands at the witness\'s 19530',
         orderC9258.join('') === 'SKATE' && doneC9258 === STREAMS.v0.length - 1 &&
         sC9258.score === 19530 && sC9258.goalsDone.letters === true,
         `stamps=${JSON.stringify(stampsC9258)} order=${orderC9258.join('-')} done@${doneC9258} score=${sC9258.score} letters=${sC9258.goalsDone.letters}`)

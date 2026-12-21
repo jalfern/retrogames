@@ -16948,8 +16948,10 @@ open). The route drift's third landing is closed.
 **Honest gaps left:** the freeze's staleness is a standing caveat — any
 future sim change can move the route under the pads again (the recorder's
 documented caveat; the --flags route-changed mark is the honest report, and
-the #9258 row is the canary that catches it); TIP and FOOT still share the
-K/A/T stations (slice 62's gap, unchanged). An earlier note here wrongly
+the #9258 row is the canary that catches it); TIP and FOOT still shared the
+K/A/T stations (slice 62's gap — CLOSED by #9560: the shared stations were
+re-hung onto spots of their own, the plate's lips and the deck's corners). An
+earlier note here wrongly
 claimed the word's stations are painted on no deck yet (slice 63's gap,
 unchanged) — slice 64 (#3941, TEACH BY RIDING) had already shipped the deck
 paint before #9258 was written: deckWordsAt (park.js) is the paint table,
@@ -17169,3 +17171,48 @@ cabinet-surface, branch-read and the rest of the suite stand.
 **HONEST GAPS.** None opened. The #9258 tail's "painted on no deck yet"
 residual is a separate stale line (#9602) — the deck paint itself shipped
 with slice 64 and is pinned by WORDS64..71.
+
+## NO TWO LEASES SHARE A STATION (#9560 — the leases stop re-asking each other's questions: squad slice, park · line · lease stations, lane mini)
+
+The park's three leases were supposed to be three words with three cadences
+(slice 62's law: "every letter is at a new spot everywhere except E"). They
+weren't: FOOT's A sat on home A's row (5,13) and FOOT's T + TIP's A both sat
+on home T's pipe floor (-35,-3.8) — a player skating TIP after FOOT met the
+same deck spot twice, and the lease card's roster painted an identity the
+deck did not carry.
+
+**The fix is a re-hang, measured before it was made.** grindsites' bank law
+(hypot < 1.5, |dy| < 2.2, GROUNDED path) was run over the candidate table
+first, then over the variety lines too: the plate's east lip (-34,-3.8) and
+south lip (-35.5,-4.5) and the deck's west corner (4,12) bank on
+v0/v1/v2/v3/v4/v5/v6/v7, seed-invariantly — the plate's WEST lip (-36,-3.8)
+was measured and REJECTED (the v2 manual line never reaches it; a FOOT seed
+would never close its word); the flats and the run-out diagonal never bank on
+v3 (the slice-62 measurement that sank those candidates stands). FOOT's A →
+(4,12) the deck's west corner, TIP's A → (-34,-3.8) the plate's east lip,
+FOOT's T → (-35.5,-4.5) the plate's south lip.
+The plate's NAME follows the plate: stationName's FLOOR rule widened from the
+exact point to the plate's own 1.5 m band (the LIP row's band precedent), so
+the rosters read unchanged — FLOOR, LAND, LIP, RAIL, DOOR all still name the
+steered spot. sim.js hears zero bytes: the word's law, the anchors and the
+win gate are untouched; the descent order landing→floor→door never moves.
+
+**The stamps moved with the stations.** WORDS62 re-pinned: TIP's A
+867→872, FOOT's A 306→303, FOOT's T 867→861 (the witness 19530/t1024, the
+searched 39918/t2324 and the win tick stand byte-identical — E holds the
+door). The cadence laws hold at every letter: TIP ≥25 from home (min pair
+S 30), FOOT ≥25 from TIP (56/68/569/54), within-lease pairwise ≥25.
+
+**The laws.** grindcheck's `#9560 no two leases share a station point` row
+pins the twelve S-K-A-T stations pairwise distinct in x/z across the three
+leases (the door is slice 62's sanctioned share). WORDS71 re-ground: FOOT now
+moves [S,K,A,T] — its A/T left the home rows — and the chip tells the true
+story on every lease.
+
+**Prove-red.** `sharepoint` re-shares one point (FOOT's A back onto TIP's K
+landing spot (5,12) — the same stamp the deck banks, so every other row
+stands) and the #9560 row reddens ALONE while the pinned word line (#9258),
+the win rows and the rest of the suite hold.
+
+**HONEST GAPS.** None opened — the written gap list stays exhausted; the
+scout (the honest source of the next meat gap) is the next round.

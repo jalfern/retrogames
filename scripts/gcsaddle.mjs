@@ -32,8 +32,8 @@ import { SESSIONS, lettersAt, ARC_D, SADDLE_YAWS, SADDLE_ARCS } from '../src/gam
 // runner, not a module.
 const WORDS62 = {
     0: { S: 44, K: 235, A: 306, T: 867, E: 1023 },
-    1: { S: 14, K: 303, A: 867, T: 915, E: 1023 },
-    2: { S: 70, K: 235, A: 306, T: 867, E: 1023 },
+    1: { S: 14, K: 303, A: 872, T: 915, E: 1023 },   // #9560: TIP's A moved to the plate's east lip (-34,-3.8)
+    2: { S: 70, K: 235, A: 303, T: 861, E: 1023 },   // #9560: FOOT's A -> deck west corner (4,12), T -> plate south lip (-35.5,-4.5)
 }
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
 const WITNESSES = [19530, 7, 5]          // one seed per lease (layout 0/1/2)
