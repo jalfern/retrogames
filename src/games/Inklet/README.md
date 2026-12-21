@@ -56,4 +56,9 @@ npm run inkletcheck        # boots, rules, winnable (real sim), SLACK (budget-1 
 
 ## Honest gaps (stage 1)
 
-- (none yet — filled as the build lands; see the ship comment on #9714)
+- The sim carries a `bounce` material (restitution 0.85) but no stage-1
+  diorama uses it yet — a trampoline page is the obvious stage 2.
+- Stars are per-level bests in localStorage; there is no campaign map or
+  total on the arcade menu. The clear screen sums them once.
+- No level editor and no user levels: the six dioramas are hand-built and
+  the solver's recipes are the proof, not a generated content pipeline.

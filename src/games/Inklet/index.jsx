@@ -49,6 +49,11 @@ const InkletGame = () => {
 
         let li = 0
         let sim = createSim(LEVELS[0])
+        // the contract counts SHELL ticks: the interstitials freeze the sim
+        // (a dead droplet must not keep falling), but a held-loop run must
+        // still bank 600 ticks. runTick is the harness-visible clock; sim.tick
+        // stays the pure sim's own counter, and the hash rides on it.
+        let runTick = 0
         let raf = 0, last = 0, acc = 0
         const trail = []      // paper stains: {x,y,r,rot,life}
         let parts = []        // splatter juice
@@ -156,6 +161,7 @@ const InkletGame = () => {
         const loadLevel = (i) => {
             li = i
             sim = createSim(LEVELS[i])
+            runTick = 0
             trail.length = 0; parts = []
             outcome = null; outT = 0; earned = 0
             inkFlash = 0; squash = 0; hintOn = true
@@ -205,9 +211,16 @@ const InkletGame = () => {
         }
 
         // ----------------------------------------------------------- render ----
-        const text = (s, x, y, size, col, align = 'left', glow = 0) => {
+        const text = (s, x, y, size, col, align = 'left', glow = 0, halo = false) => {
             ctx.font = `${size >= 20 ? '700' : '600'} ${size}px ${HAND}`
             ctx.textAlign = align
+            if (halo) {
+                // paper halo: copy over ink lines stays readable
+                ctx.strokeStyle = 'rgba(246,239,220,0.85)'
+                ctx.lineWidth = 5
+                ctx.lineJoin = 'round'
+                ctx.strokeText(s, x, y)
+            }
             if (glow) { ctx.shadowColor = col; ctx.shadowBlur = glow }
             ctx.fillStyle = col
             ctx.fillText(s, x, y)
@@ -241,6 +254,11 @@ const InkletGame = () => {
 
         const drawHud = () => {
             const lv = LEVELS[li]
+            // the paper band: the spike beds run under the HUD row on some
+            // dioramas — the meter and the verbs need clean paper to read on,
+            // but the band stays translucent so the hazards stay legible
+            ctx.fillStyle = 'rgba(246,239,220,0.62)'
+            ctx.fillRect(0, H - 46, W, 46)
             text(`${ROMAN[li]} · ${lv.name}`, 16, 30, 19, PALETTE.ink)
             const best = loadStars()[li]
             if (best > 0) text('★'.repeat(best) + '☆'.repeat(3 - best), W - 16, 30, 17, PALETTE.vermilion, 'right')
@@ -291,10 +309,10 @@ const InkletGame = () => {
             if (sc === 'attract') {
                 ctx.fillStyle = 'rgba(246,239,220,0.55)'
                 ctx.fillRect(0, 0, W, H)
-                text('INKLET', W / 2, H / 2 - 64, 52, PALETTE.ink, 'center', 6)
-                text('draw the road — release the droplet', W / 2, H / 2 - 18, 18, PALETTE.vermilion, 'center')
-                text('every stroke you draw becomes real machinery on the paper', W / 2, H / 2 + 12, 13, PALETTE.graphite, 'center')
-                if (Math.floor(sim.tick / 26) % 2 === 0) text('TAP OR PRESS ANY KEY', W / 2, H / 2 + 62, 15, PALETTE.ink, 'center', 3)
+                text('INKLET', W / 2, H / 2 - 64, 52, PALETTE.ink, 'center', 6, true)
+                text('draw the road — release the droplet', W / 2, H / 2 - 18, 18, PALETTE.vermilion, 'center', 0, true)
+                text('every stroke you draw becomes real machinery on the paper', W / 2, H / 2 + 12, 13, PALETTE.graphite, 'center', 0, true)
+                if (Math.floor(sim.tick / 26) % 2 === 0) text('TAP OR PRESS ANY KEY', W / 2, H / 2 + 62, 15, PALETTE.ink, 'center', 3, true)
                 text('the demo is the audit\u2019s own solution, replayed', W / 2, H - 24, 12, PALETTE.graphite, 'center')
             } else if (sc === 'clear') {
                 ctx.fillStyle = 'rgba(246,239,220,0.72)'
@@ -316,6 +334,7 @@ const InkletGame = () => {
             draw()
         }
         const doFrameSim = () => {
+            runTick++
             const sc = screenRef.current
             if (sc === 'attract') { tickDemo(); return }
             if (sc !== 'play') return
@@ -451,6 +470,7 @@ const InkletGame = () => {
                     setMode('play')
                 },
                 tick: (pad) => {
+                    runTick++
                     // the scripted finger: pointer samples drive the same stroke
                     // machine as the real touch path, edges included
                     const pt = pad.pointer || {}
@@ -481,8 +501,8 @@ const InkletGame = () => {
                     else doSim()
                 },
                 state: () => ({
-                    tick: sim.tick, done: outcome === 'win' && li === LEVELS.length - 1,
-                    level: li, name: LEVELS[li].name,
+                    tick: runTick, done: outcome === 'win' && li === LEVELS.length - 1,
+                    seed: li, level: li, name: LEVELS[li].name,
                     x: +sim.x.toFixed(3), y: +sim.y.toFixed(3),
                     vx: +sim.vx.toFixed(3), vy: +sim.vy.toFixed(3),
                     pinned: sim.pinned, dead: sim.dead, won: sim.won,
@@ -509,7 +529,7 @@ const InkletGame = () => {
         last = performance.now()
         raf = requestAnimationFrame(frame)
         exposeFeedbackState(() => ({
-            tick: sim.tick, level: li, ink: +sim.ink.toFixed(1),
+            tick: runTick, seed: li, level: li, ink: +sim.ink.toFixed(1),
             done: outcome === 'win' && li === LEVELS.length - 1, hash: stateHash(sim),
         }))
 
