@@ -545,7 +545,7 @@ export const PARK2_RAILS = [
     // LINE sentence, #8890's list's last unowned link, the #8974 bench
     // sentence's own shape one park further east. The quay wore no steel — no
     // East rail reaches it (LINE A rides z -18, LINE B z 20, each a district's
-    // width off the strips) — so the census drop-in lands the rider on the
+    // width off the strips) — so the drop-in lands the rider on the
     // LEAD-IN itself and the link catches its tip pop: two collinear steels on
     // the north strip's own axis (z -4.75), the LINK LAW's two laws — collinear
     // on the exit ray, and the catch DROPS under the lead-in's tip. The drop IS
