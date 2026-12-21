@@ -155,6 +155,37 @@ const RUNS = [
     // re-records (the east legs' law); ?stage=10 seats the rung on the harness
     // reset (index.jsx).
     { id: 'commons', feature: 'THE COMMONS — the ladder\'s fourth park, the city\'s green edge', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 10 },
+    // #9543 — THE QUARRY: the descent's third park's own run (the breadth law —
+    // one run in every level; the recorder carried no QUARRY entry until this
+    // slice, one of the ladder's last two cards never ridden in front of the
+    // critic). The pads are open-loop v5's flat cruise on the pit's ground (the
+    // terrain east of the district across the tram corridor — the capstone's
+    // flow line rides west to the plaza's steel); what the run shows is the
+    // card itself — the STAGE chip and the card's own tour ride the HUD. The
+    // mark window seats on the measured span (the #9233 idiom): the plunge
+    // 640-760 at 12.1 → 14.03 → 11.3 m/s — the capstone's own flow line —
+    // then the west exit flow 790-1000 at 9.3 → 8.9 (the window's minimum
+    // speed 8.93: no stall and no bail inside it); the stall-and-crawl at
+    // 520-610 (speed 1.0-3.2, the chase lens clipping the pit wall) is
+    // measured and left outside. ?stage=9 seats the rung on the harness reset
+    // (index.jsx); the run's own counters: stage 9, dist 118.1, slope 67.
+    { id: 'quarry', feature: 'THE QUARRY — the descent\'s third park, the pit east of the district', seed: 7, stream: 'v5', ticks: 1000, markFrom: 640, stage: 9 },
+    // #9543 — THE YARDS: the descent's seventh park's own run and the ladder's
+    // LAST card (the breadth law — one run in every level; the recorder carried
+    // no YARDS entry until this slice — the other of the two cards never ridden
+    // in front of the critic, and the run #9266's yards crowd was judged
+    // without: its verdict barNote named run "yards" and the recording did not
+    // carry it — this entry is the remedy the barNote asked for). The pads are
+    // open-loop v5's flat cruise on the freight side of the transit hall — the
+    // park's own climb (the crossbeam ride) closes the tour above the yard;
+    // what the run shows is the card itself — the STAGE chip and the card's own
+    // tour ride the HUD. The mark window seats on the measured span (the #9233
+    // idiom): the apron cruise 340-670 at 6.5-7.0 m/s with the freight band —
+    // #9266's own crowd — inside frames 4-8; the early stop-and-go at 130-170
+    // (0.7 m/s at 150, the air ticks' home) is measured and left outside.
+    // ?stage=13 seats the rung on the harness reset (index.jsx); the run's own
+    // counters: stage 13, dist 83.0, max speed 8.62.
+    { id: 'yards', feature: 'THE YARDS — the descent\'s seventh park, the freight side of the transit hall', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 13 },
     // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
     // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
     // the DARE hunt's own approach and deck-gate press (@11, a + right one
@@ -369,7 +400,7 @@ try {
                 try {
                     browser = await launch()
                     const url = `${base}/retrogames/grind-city?seed=${run.seed}${cam === 'judge' ? '&judgecam=1' : ''}${run.stage != null ? `&stage=${run.stage}` : ''}${run.rider != null ? `&rider=${run.rider}` : ''}`
-                    const page = await openGame(browser, { url, viewport: { width: 900, height: 620 }, hook: '__game' })
+                    const page = await openGame(browser, { url, viewport: { width: 900, height: 620 }, hook: '__game', hookWait: 60000 })
                     await page.waitForFunction(() => !!window.__game, { timeout: 45000 })
                     const out = await page.evaluate(DRIVE, { seed: run.seed, ticks: run.ticks, marks: runMarks(run), pat: patStr(run), chars: CHARS })
                     if (!out.metaId || out.metaId !== 'grind-city') throw new Error(`page did not mount grind-city (got ${out.metaId})`)
