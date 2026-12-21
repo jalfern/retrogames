@@ -493,15 +493,27 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // before the issue closed (17:07:21Z); the picker answered `KICK
     // CENTIPEDE 0 weak` from then on. The fix re-marks the notation
     // ("CLOSED (#9554) — Flea motion") — one phrase, the prose stays (#3672
-    // law) — and this pin holds the declined state: the flea bullet leaves
-    // the open list, and the honest UNVERIFIED shot-cap bullet remains the
-    // only gap Centipede still owes (the re-mark removes the phantom and
+    // law) — and this pin held the declined state: the flea bullet leaves
+    // the open list, and the honest UNVERIFIED shot-cap bullet remained the
+    // only gap Centipede still owed (the re-mark removes the phantom and
     // nothing else).
+    // #9762: the world moved twice more. #9728 shipped the one-dart gun law
+    // (MAX_BULLETS = 1, the Atari 1981 manual, "The Firing Mechanism") but
+    // left the shot-cap bullet reading "UNVERIFIED … not changed this
+    // session" — stale prose, so the picker kept phantom-kicking CENTIPEDE 0
+    // against shipped work (the #3672/#3813/#6989/#9658/#9705 family in its
+    // newest shape: a bullet with NO closure marker at all). #9762 closed the
+    // bullet per the notation law (leading ~~ + the #9728 evidence, the
+    // prose stays as history). This pin holds THAT declined state: the
+    // shot-cap bullet leaves the open list and Centipede owes no gap at all —
+    // the closure removed the phantom and nothing else.
     const gaps = parseGaps(read('src/games/Centipede/README.md'))
     ok(!gaps.some((g) => /Flea motion/.test(g)),
         '#9718: the shipped flea-motion bullet (#9554) declines — its em-dash re-mark matches the by-less CLOSED law and must not phantom-kick the never-dry stage')
-    ok(gaps.length === 1 && /UNVERIFIED — on-screen shot cap/.test(gaps[0]),
-        "#9718: the honest UNVERIFIED shot-cap bullet remains Centipede's only open gap — the re-mark removed the phantom and nothing else")
+    ok(!gaps.some((g) => /UNVERIFIED — on-screen shot cap/.test(g)),
+        '#9762: the shot-cap bullet declines too — #9728 shipped the one-dart law and the bullet is closed per notation law, so it must not phantom-kick the never-dry stage')
+    ok(gaps.length === 0,
+        '#9762: Centipede owes no open gap — the flea re-mark AND the shot-cap closure removed the phantoms and nothing else; an empty list is the honest state, not a regression')
 }
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
