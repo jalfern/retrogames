@@ -69,6 +69,46 @@ console.log('1979 scoring law')
     ok(START_LIVES === 3, 'the machine starts you with 3 lives')
 }
 
+// --------------------------------------------------------------- ram law ----
+console.log('ram law (#9383): the machine\'s collision broke the rock too')
+{
+    // One rock parked on the ship, hull meets rock: the ship pays the life
+    // AND the rock takes the shot's hit — split chain, table, bloom. The
+    // port had half the law (life only); the cabinet paid for the rock too.
+    const ram = (size) => {
+        const gs = makeRun(5, { width: 600, height: 800 })
+        gs.attract = false
+        gs.invulnUntil = 0
+        gs.saucers = []
+        // a spectator rock far away: an empty field would roll the next wave
+        // and the refill would mask the split law this gate is proving
+        gs.asteroids = [
+            { x: gs.ship.x, y: gs.ship.y, vx: 0, vy: 0, size, vertices: [] },
+            { x: 60, y: 60, vx: 0, vy: 0, size: 40, vertices: [] },
+        ]
+        const ev = tickAsteroids(gs, { left: false, right: false, thrust: false, fire: false })
+        return { gs, ev }
+    }
+    const big = ram(40)
+    ok(big.ev.died === true && big.gs.lives === START_LIVES - 1, 'a ram costs the life', `lives=${big.gs.lives}`)
+    ok(big.gs.score === scoreForSize(40), 'the rammed rock pays its table', `score=${big.gs.score}`)
+    ok(big.gs.asteroids.length === 3 && big.gs.asteroids.filter(a => a.size === 20).length === 2,
+        'the rammed rock splits like a shot (large → two mediums)', `rocks=${big.gs.asteroids.length}`)
+    ok(big.ev.smashed >= 1 && big.ev.flash.length >= 1, 'the ram blooms and sounds like a kill')
+    const small = ram(10)
+    ok(small.gs.score === scoreForSize(10) && small.gs.asteroids.length === 1,
+        'a rammed small rock is fully destroyed (the chain stops)', `rocks=${small.gs.asteroids.length}`)
+    // The respawn grace covers the ram: an invulnerable hull passes through.
+    const grace = makeRun(5, { width: 600, height: 800 })
+    grace.attract = false
+    grace.invulnUntil = grace.tickN + INVULN_TICKS
+    grace.saucers = []
+    grace.asteroids = [{ x: grace.ship.x, y: grace.ship.y, vx: 0, vy: 0, size: 40, vertices: [] }]
+    const gev = tickAsteroids(grace, { left: false, right: false, thrust: false, fire: false })
+    ok(gev.died === false && grace.asteroids.length === 1 && grace.score === 0,
+        'the grace window covers the ram (no death, rock untouched)', `died=${gev.died} rocks=${grace.asteroids.length}`)
+}
+
 // ------------------------------------------------------- component wiring ----
 console.log('component wiring: pin, terminal, restart, HUD')
 {
@@ -383,6 +423,7 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
     {
         const gs = makeRun(555, { width: 600, height: 800 })
         gs.attract = false
+        gs.invulnUntil = 1e9 // the gate is about the alien's gun, not the hull on the rock
         gs.asteroids = [{ x: 300, y: 400, vx: 0, vy: 0, size: 40, vertices: [] }]
         gs.bullets.push({ x: 300, y: 430, vx: 0, vy: -1, life: 50, hostile: true, owner: 'small' })
         const ev = tickAsteroids(gs, null)
@@ -822,6 +863,10 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['the ship cannot die (pre-port terminal theft)', S,
             `if (shipAlive(gs) && gs.tickN >= gs.invulnUntil && !gs.attract) {`,
             `if (false && shipAlive(gs) && gs.tickN >= gs.invulnUntil && !gs.attract) {`],
+        ['the rammed rock survives (1979 collision law halved again)', S,
+            `            rammed.hit = true
+            addScore(gs, scoreForSize(rammed.size))`,
+            `            rammed.hit = false`],
         ['restart keeps the score', S,
             `        tickN: 0,
         score: 0,`,

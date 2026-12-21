@@ -12,9 +12,11 @@ rocks, don't touch them.
 - 3 lives, bonus life every 10,000 points (`livesForScore`).
 - Rocks split large→medium→small (size/2 chain, splits stop at size ≤ 15).
 - Ship vs rock (restored — the Feb port's ship could not die): collision
-  takes a life; the ship returns dark after ~1 s with ~2 s of blinking
-  invulnerability. 0 lives = GAME OVER (`done: true`), any key/click/tap
-  restarts (`startRun`).
+  takes a life AND the rock takes the hit — split chain, the 20/50/100 table
+  and the bloom, exactly like a shot (#9383: the cabinet's collision broke the
+  rock too; ramming was never a pure loss). The ship returns dark after ~1 s
+  with ~2 s of blinking invulnerability. 0 lives = GAME OVER (`done: true`),
+  any key/click/tap restarts (`startRun`).
 - Wave clear refills the field: wave 1 opens with the port baseline 6 rocks,
   +1 per wave, capped at 11.
 - Momentum physics: thrust along the nose, friction 0.99, wrap everywhere.
@@ -174,10 +176,26 @@ tick-exact in both the sim and the drawn ship's visibility gate (#2001
 backlog item "sprite↔state after death-respawn", sim + wiring half; a pixel
 probe would need the live seat).
 
+## #9383 — the ram law
+
+The scout round played the collision law live: a rock dropped ON the ship three
+times (the DEV panel's own cheat) — three lives spent, three rocks intact, the
+score frozen at 20. The 1979 machine paid for the rock too: hull and rock meet,
+the rock takes the hit exactly like a shot — split chain (size > 15 → two
+halves), the 20/50/100 table, the particle spray, the sized bloom — and the
+ship pays the life. `tickAsteroids` now runs that hit path on the ram (the same
+seeded dice as the bullet path), and the hit rock is filtered in the same tick.
+Gates: six in `asteroidscheck`'s ram-law section (big ram = life + 20 + two
+mediums + bloom; small ram = fully destroyed, the chain stops; the grace window
+covers the ram) + one mutant ("the rammed rock survives"). The saucer-bonus
+gate's world now sets `invulnUntil = 1e9` — its ship sat on the rock it was
+testing, and the ram law honestly touches it now. Prove-red: `rammed.hit =
+false` turns the split and small gates red; restored green at 149/0.
+
 ## Verify
 ```
-npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting rules (136 gates)
-npm run asteroidscheck -- --mutant  # 31 mutants (6 b16 + 7 b26 driver + 6 saucer/heartbeat + 3 hyperspace + 3 look polish + 2 panic reserve + 2 learning curve + 2 kiting dance), all must die
+npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram rules (149 gates)
+npm run asteroidscheck -- --mutant  # 32 mutants (6 b16 + 7 b26 driver + 6 saucer/heartbeat + 3 hyperspace + 3 look polish + 2 panic reserve + 2 learning curve + 2 kiting dance + 1 ram law), all must die
 ASTEROID_SWEEP=fast npm run asteroidscheck  # 12-seed × 60 s sweep (what the mutant children run)
 npm run watchcheck -- --only asteroids      # live seat: seat/blips/takeover/re-seat
 npm run lint:asteroids
@@ -197,3 +215,26 @@ npm run lint:asteroids
   state holds what JSON can't copy, the blessed omission: the seeded stream rides
   `gs.rngState` and mid-rollout JSON round-trips would fork dice the live world
   never rolled.
+- **CLOSED by #9383:** the ram law — on the 1979 cabinet a hull-to-rock
+  collision broke the rock too (split chain + table + bloom, like a shot);
+  ours took the life and left the rock untouched (played live: three drops on
+  the ship, three lives spent, three rocks intact, score frozen). Ramming was
+  never a pure loss. Fixed same session — see "#9383 — the ram law".
+- **OPEN — hyperspace is unreachable on a phone:** the cabinet's fourth button
+  (and this game's own #2001 panic reserve) is Shift-only. The registry `pad`
+  entry declares no verbs, so `faceLayout` hides B and the component's
+  `secondAction={{ label: 'HYPERSPACE', code: 'ShiftLeft' }}` prop is dropped
+  in silence — the phone pad carries FIRE and an invisible stick, in BOTH
+  layouts (DOM-probed). A phone player can never panic-jump. Fix direction:
+  declare the verb in the registry `pad` so the chip renders; the component
+  law is already right.
+- **OPEN — no HIGH SCORE:** the cabinet keeps and shows the machine's high
+  score; the house pattern exists (`arcade.<slug>.top` in ArmorOptional /
+  Autobattle / BigLoop / BlueBlur). Our HUD is SCORE / WAVE / spares only —
+  the score chase that drives every arcade run has no surface here.
+- **OPEN — the saucer's hover throb does not tell sizes apart:** the cabinet's
+  signature sound is a per-saucer throb — slow and low for the large, fast and
+  high for the small — how a player names the threat by ear. The shell plays
+  one uniform 560/470 warble for ANY saucer on screen (`gs.saucers.length > 0`
+  branch in `index.jsx`), so the 1000-point pinpoint shooter sounds exactly
+  like the 200-point sprayer.
