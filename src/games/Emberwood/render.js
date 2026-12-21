@@ -399,6 +399,39 @@ void main(){
         return { group: g, mats, facing: t.facing }
     }
 
+    // #9644: the market — stalls on the plaza corners north of the pond. Decor
+    // only: the sim never sees render props, so the hero's walk stays exactly
+    // as it was, and these tiles carry no wander route (the keeper's loop ends
+    // at x=9, the elder and colporter stay south).
+    const TOWN_STALLS = [[10, 2], [11, 2], [10, 4]]
+    function putStall(x, y) {
+        const g = new THREE.Group()
+        const wood = new THREE.MeshLambertMaterial({ color: '#6e4c28' })
+        for (const dx of [-6, 6]) {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 11), wood)
+            p.position.set(dx, 0, 5.5)
+            if (!lite) p.castShadow = true
+            g.add(p)
+        }
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(14, 7, 5), new THREE.MeshLambertMaterial({ color: '#7c5a34' }))
+        counter.position.set(0, 0, 2.5)
+        if (!lite) { counter.castShadow = true; counter.receiveShadow = true }
+        g.add(counter)
+        ;['#c8503c', '#d8b060', '#7aa050'].forEach((col, i) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 2.4), new THREE.MeshLambertMaterial({ color: col }))
+            b.position.set(-4 + i * 4, 0.5, 6.2)
+            g.add(b)
+        })
+        const aw = new THREE.Mesh(new THREE.PlaneGeometry(17, 11),
+            new THREE.MeshLambertMaterial({ map: T('awning'), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }))
+        aw.rotation.x = -0.35
+        aw.position.set(0, 1.5, 11.4)
+        if (!lite) aw.castShadow = true
+        g.add(aw)
+        g.position.set(FX(x * TS + 8), y * TS + 8, 0)
+        screenGroup.add(g); staticMeshes.push(g)
+    }
+
     const tileTexKey = (ch) => ({
         '.': 'grass', '"': 'tallgrass', ',': 'path', '~': 'water', 'T': 'grass', '#': 'stone', 'a': 'ash', 'v': 'crag',
         '=': 'grass', 'H': 'house', 'R': 'roof', 'I': 'grass', 'C': 'stone', 'S': 'stairs', '<': 'stone', 'A': 'cinderface',
@@ -707,13 +740,38 @@ void main(){
                     sg.position.set(FX(x * TS + 8), y * TS + 6, 8)
                     screenGroup.add(sg); staticMeshes.push(sg)
                 }
+                if (id === 'ow-11' && TOWN_STALLS.some(([sx, sy]) => sx === x && sy === y)) putStall(x, y)
                 if (ch === '<') {
                     const pt = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({ map: T('portal'), transparent: true }))
                     pt.position.set(FX(x * TS + 8), y * TS + 8, 0.2)
                     screenGroup.add(pt); staticMeshes.push(pt)
                 }
                 const h = SOLID_H[ch]
-                if (h && ch !== 'T' && ch !== 'I' && ch !== '<' && ch !== 'C') {
+                if (ch === 'H' || ch === 'R') {
+                    // #9644: the shop reads as a house at last — plank walls with
+                    // door and lit window below (the house texture existed but the
+                    // 3D pass never wore it), shingled courses above and a ridge
+                    // cap so the roof has a silhouette. The old build wore the
+                    // roof texture on every face of both rows at one height: a
+                    // flat red grid with no ridge and no wall.
+                    const hh = ch === 'R' ? WALL_H : 9
+                    const roofM = new THREE.MeshLambertMaterial({ map: T('roof') })
+                    const mats = ch === 'R'
+                        ? [roofM, roofM, roofM, roofM, roofM, roofM]
+                        : [new THREE.MeshLambertMaterial({ map: T('house') }), new THREE.MeshLambertMaterial({ map: T('house') }),
+                            new THREE.MeshLambertMaterial({ map: T('house') }), new THREE.MeshLambertMaterial({ map: T('house') }),
+                            new THREE.MeshLambertMaterial({ map: T('roof'), color: '#6e322a' }), new THREE.MeshLambertMaterial({ map: T('roof'), color: '#6e322a' })]
+                    const box = new THREE.Mesh(new THREE.BoxGeometry(TS, TS, hh), mats)
+                    box.position.set(FX(x * TS + 8), y * TS + 8, hh / 2)
+                    if (!lite) { box.castShadow = true; box.receiveShadow = true }
+                    screenGroup.add(box); staticMeshes.push(box)
+                    if (ch === 'R') {
+                        const cap = new THREE.Mesh(new THREE.BoxGeometry(TS, 6, 3), new THREE.MeshLambertMaterial({ color: '#84382e' }))
+                        cap.position.set(FX(x * TS + 8), y * TS + 8, WALL_H + 1.5)
+                        if (!lite) cap.castShadow = true
+                        screenGroup.add(cap); staticMeshes.push(cap)
+                    }
+                } else if (h && ch !== 'T' && ch !== 'I' && ch !== '<' && ch !== 'C') {
                     // #7752: on the snowline the rock faces wear snow caps.
                     const topKey = ch === '#' ? 'wallTop' : (ch === 'H' || ch === 'R' ? 'roof' : (ch === '=' ? 'fence' : (snow ? 'snowCrag' : 'rock')))
                     // #9644 art pass: the cave's masonry wears warm rock, not the
@@ -924,7 +982,14 @@ void main(){
         const cached = new Set(texCache.values())
         screenGroup.traverse(o => {
             if (o.geometry && !shelfShared.has(o.geometry)) o.geometry.dispose()
-            if (o.material) { if (o.material.map && !cached.has(o.material.map) && !shelfShared.has(o.material.map)) o.material.map.dispose(); if (!shelfShared.has(o.material)) o.material.dispose() }
+            // #9644: a mesh may carry a material ARRAY (the shop's per-face
+            // walls/roof/eave). Array.prototype.map is truthy and has no
+            // .dispose, so flatten first or the traverse throws here.
+            const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : [])
+            for (const m of mats) {
+                if (m.map && !cached.has(m.map) && !shelfShared.has(m.map)) m.map.dispose()
+                if (!shelfShared.has(m)) m.dispose()
+            }
         })
         scene.remove(screenGroup)
         screenGroup = new THREE.Group()
