@@ -137,6 +137,7 @@ export const GAMES = [
     { id: 'chain-reaction', path: '/chain-reaction' }, // #7426: same seat as contractGames (#1568)
     { id: 'autobattle', path: '/autobattle' }, // #7427: same seat as contractGames (#1568)
     { id: 'inklet', path: '/inklet' }, // #9714: same seat as contractGames (#1568, #2806)
+    { id: 'four-halls', path: '/four-halls' }, // #9784: same seat as contractGames (#1568, #2806)
 ]
 const CAP = 9000
 // #7336: the boot wait per attempt. One attempt times out -> reload and wait
