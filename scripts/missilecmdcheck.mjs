@@ -19,7 +19,7 @@
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import {
-    chooseEnemySpawn, makeRun, tickMc, gunnerStep, citiesAlive, fireAt, fireBattery, startWave, winner,
+    chooseEnemySpawn, makeRun, tickMc, gunnerStep, citiesAlive, fireAt, fireBattery, startWave, winner, runBest,
     SCREEN_WIDTH, SAFE_Y, WAVE_BREAK_TICKS, PROVEN_WAVES, attractFerry, ATTRACT_FERRY_EVERY,
     attractSmart, ATTRACT_SMART_EVERY,
     SAUCER_FIRST_WAVE, SAUCER_SCORE,
@@ -1043,7 +1043,12 @@ console.log('component wiring: pin, report, restart, seat')
     // the watch spine
     ok(/isWatchKey\(e\)/.test(src) && /isTakeoverKey\(e\)/.test(src), 'Y seats, any driving key takes over')
     ok(/import\.meta\.env\.DEV/.test(src) && /window\.__mcTest/.test(src), '__mcTest is DEV-only')
-    ok(/gs\.over && !wasOver\) release\(false\)/.test(src), 'watch never lingers into GAME OVER (silent)')
+    // #9540 item 6 reshaped the transition into a block — the best ledger is
+    // banked before the silent release. Pin the RULE, not the one-liner: the
+    // over transition must still release the watch silently. The 1200-char
+    // bound keeps it honest — no other release(false) follows the block, so
+    // dropping the release from it turns this red.
+    ok(/gs\.over && !wasOver\) \{[\s\S]{0,1200}?release\(false\)/.test(src), 'watch never lingers into GAME OVER (silent)')
     // #3707 teach-the-knot deltas live in this file — pin their wiring so a
     // refactor cannot silently drop the tell or the crowd-kill voice.
     ok(/ev === 'multikill'/.test(src), '#3707: the stacked crowd-kill note is wired to the event loop')
@@ -1460,6 +1465,76 @@ console.log('#9540: the card prints what the ledger pays; every action speaks')
         'the dead-battery click is wired — a dry low tell, nothing else in the palette')
     ok((sx.match(/&& gs\.state === 'playing'\) dud\(\)/g) || []).length === 2,
         "both seats click a false fireBattery while the raid is live (the break's false stays silent)")
+}
+
+// #9540 items 3+6 — the loss speaks for itself, and the book remembers.
+// The scout round left the fire path green but a city falling was a silent
+// boom: the detonation's generic voice said "explosion" whether the fireball
+// took a warhead or a town. Now the loss pushes its own event and carries the
+// kill juice — and the juice draws NO dice, so every byte pin stays untouched.
+console.log('#9540: city/silo loss events + juice; the personal best')
+{
+    const blast = (x, y) => ({ x, y, radius: 6, growing: false, center: false, color: '#ffffff' })
+
+    // A fireball over a town burns it down — and the tick says so.
+    const gs = makeRun(4242)
+    const town = gs.cities[0]
+    gs.blasts.push(blast(town.x, town.y))
+    let cityLoss = false
+    for (let i = 0; i < 20 && !cityLoss; i++) {
+        tickMc(gs, null)
+        cityLoss = gs.events.includes('cityloss')
+    }
+    ok(!town.alive, 'the fireball burns the city down')
+    ok(cityLoss, "the city loss pushes its own event — the silent boom is no longer the town's eulogy")
+    ok(gs.flash !== null && gs.debris.length >= 6, 'the loss carries the kill juice — a flash and falling debris')
+
+    // Dice-free by law: the fragments fall the same under ANY seed — if a die
+    // ever rides the loss, the byte-pin discipline (#3638) is broken and this
+    // goes red first.
+    const gsB = makeRun(99)
+    const townB = gsB.cities[0]
+    gsB.blasts.push(blast(townB.x, townB.y))
+    for (let i = 0; i < 20 && !gsB.events.includes('cityloss'); i++) tickMc(gsB, null)
+    ok(JSON.stringify(gs.debris) === JSON.stringify(gsB.debris),
+        'the loss juice draws no dice — two seeds fall fragment-identical (byte pins untouched)')
+
+    // The last city falls: the loss speaks first, THE END second — the order
+    // the shell voices them in.
+    const gs3 = makeRun(7)
+    gs3.cities.forEach((c) => gs3.blasts.push(blast(c.x, c.y)))
+    let finalEvents = null
+    for (let i = 0; i < 20 && finalEvents === null; i++) {
+        tickMc(gs3, null)
+        if (gs3.events.includes('over')) finalEvents = gs3.events.slice()
+    }
+    ok(finalEvents !== null && finalEvents.indexOf('cityloss') >= 0 && finalEvents.indexOf('cityloss') < finalEvents.indexOf('over'),
+        "the last city's loss rides ahead of 'over' — the lament, then THE END")
+
+    // A battery dies to its own event — the metal crack, not the town's.
+    const gs4 = makeRun(11)
+    const battery = gs4.silos[0]
+    gs4.blasts.push(blast(battery.x, battery.y))
+    let siloLoss = false
+    for (let i = 0; i < 20 && !siloLoss; i++) {
+        tickMc(gs4, null)
+        siloLoss = gs4.events.includes('siloloss')
+    }
+    ok(!battery.alive && siloLoss, "the silo loss pushes 'siloloss' — the battery's own voice")
+
+    // runBest: the best single ledger the raid earned (hot-seat: the higher book).
+    const g1 = makeRun(7)
+    g1.score = 1234
+    ok(runBest(g1) === 1234, 'solo: the run best is the score')
+    const g2 = makeRun(7, { twoPlayer: true })
+    g2.score = 100
+    g2.score2 = 900
+    ok(runBest(g2) === 900, 'hot-seat: the higher book is the run best')
+
+    // The shell wires both: the loss voices and the book.
+    const sx = readFileSync('src/games/MissileCommand/index.jsx', 'utf8')
+    ok(/ev === 'cityloss'/.test(sx) && /ev === 'siloloss'/.test(sx), 'both loss events have voices in the shell')
+    ok(/missilecommand\.best/.test(sx) && /runBest\(gs\)/.test(sx), 'the personal best is banked to localStorage through runBest')
 }
 
 console.log(`\n${passes} passed, ${fails} failed`)

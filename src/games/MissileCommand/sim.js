@@ -155,6 +155,12 @@ export function makeRun(seed, opts = {}) {
 
 export const citiesAlive = (gs) => gs.cities.filter((c) => c.alive).length
 
+// #9540 item 6 — the book remembers: a run's personal best is the best single
+// ledger the raid earned. Hot-seat keeps two books (#3630 manual §6); the
+// higher one is the run, so neither seat's night is measured against the
+// other's. Solo: score2 stays 0 and the score is the run.
+export const runBest = (gs) => Math.max(gs.score, gs.score2 || 0)
+
 // #3630 slice 2: every credit belongs to the player whose wave is live
 // (manual §6). In solo play the gate never opens, so gs.score moves exactly
 // as before — the byte pins hold.
@@ -669,6 +675,29 @@ export function tickMc(gs, cmd = null) {
                 const dy = t.y - e.y
                 if (Math.sqrt(dx * dx + dy * dy) < e.radius) {
                     t.alive = false
+                    // #9540 item 3 — the loss speaks for itself: the detonation's
+                    // generic boom said "explosion" whether the fireball took a
+                    // warhead or a town, and the city fell in silence under it.
+                    // Now the loss pushes its own event (the shell voices a low
+                    // lament for a city, a dry metal crack for a battery) and
+                    // carries the kill juice — flash + falling debris. Dice-free
+                    // by law: the fragment pattern is derived from the fragment
+                    // index alone, so every seeded trace and byte pin stays
+                    // untouched (the #3638 discipline).
+                    const fire = gs.cities.includes(t)
+                    gs.events.push(fire ? 'cityloss' : 'siloloss')
+                    gs.flash = { x: t.x, y: t.y, t: 4 }
+                    for (let i = 0; i < 6; i++) {
+                        gs.debris.push({
+                            x: t.x, y: t.y,
+                            vx: ((i % 3) - 1) * 1.4 + (i < 3 ? -0.35 : 0.35),
+                            vy: -(1.0 + (i % 3) * 0.55),
+                            life: 22 + (i % 4) * 6,
+                            color: fire
+                                ? (i % 3 === 0 ? '#ff4040' : i % 3 === 1 ? '#ff9a3d' : '#ffffff')
+                                : (i % 3 === 0 ? '#d6d8e2' : i % 3 === 1 ? '#ffffff' : '#ffd23d'),
+                        })
+                    }
                     if (gs.cities.every((c) => !c.alive)) {
                         gs.over = true
                         gs.state = 'gameOver'

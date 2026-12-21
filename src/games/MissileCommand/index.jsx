@@ -6,7 +6,7 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { GAMES } from '../../config/games'
 import { attractFrame, DIM } from './attract.js'
-import { makeRun, tickMc, gunnerStep, fireAt, fireBattery, startWave, citiesAlive, attractFerry, attractSmart, winner, addScore, CITY_EVERY, REVIVE_FX_TICKS, SCREEN_WIDTH, SCREEN_HEIGHT, GROUND_Y } from './sim.js'
+import { makeRun, tickMc, gunnerStep, fireAt, fireBattery, startWave, citiesAlive, attractFerry, attractSmart, winner, addScore, runBest, CITY_EVERY, REVIVE_FX_TICKS, SCREEN_WIDTH, SCREEN_HEIGHT, GROUND_Y } from './sim.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 
@@ -243,6 +243,12 @@ const MissileCommandGame = () => {
     const [rotHint, setRotHint] = React.useState(false)
     const rotHintRef = useRef(false)
 
+    // #9540 item 6 — the book remembers: the personal best rides in a ref so
+    // the draw loop reads it without a re-render, loaded once from localStorage
+    // (the TidyBot convention — try/catch, private mode just keeps it in-run).
+    const bestRef = useRef(0)
+    const newBestRef = useRef(false) // this raid just set it — the card says so
+
     // Resume callback
     const handleResume = () => {
         setPaused(false)
@@ -260,6 +266,8 @@ const MissileCommandGame = () => {
         // replays the entire raid and the WATCH seat drives the SAME physics
         // the missilecmdcheck sweep certifies (waves 1-5 clean on 100 seeds).
         let gs = makeRun(Math.floor(Math.random() * 1000000))
+        // #9540 item 6 — load the banked personal best once on mount.
+        try { bestRef.current = Number(localStorage.getItem('missilecommand.best')) || 0 } catch { bestRef.current = 0 }
         let attractTick = 0
         let armUntil = 0 // mouse-arming grace after a seat: pill taps (and the
                          // compat mousemove a touch leaves behind) must not
@@ -435,6 +443,7 @@ const MissileCommandGame = () => {
         const startRun = (mode = null) => {
             const is2P = mode === null ? gs.twoP === true : mode === true
             gs = makeRun(seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000), { twoPlayer: is2P })
+            newBestRef.current = false // #9540 item 6 — a fresh raid starts without the callout
             startedAt = performance.now() // the starting gesture never fires (#9407)
             attractUiRef.current = false
             setAttractUi(false)
@@ -601,6 +610,23 @@ const MissileCommandGame = () => {
             for (const ev of gs.events) {
                 if (ev === 'pew') audioController.playTone(600, 0.05, 'triangle')
                 else if (ev === 'boom') audioController.playTone(100, 0.2, 'noise', 0.5)
+                // #9540 item 3 — the loss speaks: a city falls to a long fire
+                // bed under a low two-step square lament (D3 down to A2 — the
+                // handoff jingle falls in a higher register and never rides a
+                // noise bed; 'over' is one long saw sweep; boom is bare noise),
+                // and a battery dies to a tight crack and a dry G2 fall. A loss
+                // must never be mistaken for an intercept — the detonation's
+                // boom is the impact; these are the eulogies on top of it.
+                else if (ev === 'cityloss') {
+                    audioController.playNoise(0.55, 0.45)
+                    audioController.playTone(147, 0.3, 'square', 0.13)
+                    audioController.playTone(110, 0.42, 'square', 0.11, 0.22)
+                }
+                else if (ev === 'siloloss') {
+                    audioController.playNoise(0.18, 0.5)
+                    audioController.playTone(196, 0.09, 'square', 0.2)
+                    audioController.playTone(98, 0.16, 'square', 0.16, 0.07)
+                }
                 // #3638 saucer mix pass — the warble is two-part and loud enough
                 // to cut the wave-6 bed (was a single 0.07 sweep, buried under
                 // pew/boom); cruise launches growl below the ICBM whistle; the
@@ -684,7 +710,18 @@ const MissileCommandGame = () => {
                     audioController.playTone(98, 0.4, 'square', 0.10, 0.72)
                 }
             }
-            if (gs.over && !wasOver) release(false) // the raid ends in your hands (#9540: the 'over' event above speaks for it)
+            if (gs.over && !wasOver) {
+                // #9540 item 6 — the book remembers: the raid's best ledger is
+                // banked the moment the sky goes quiet, before the card is read.
+                const run = runBest(gs)
+                newBestRef.current = false
+                if (run > bestRef.current) {
+                    bestRef.current = run
+                    newBestRef.current = true
+                    try { localStorage.setItem('missilecommand.best', String(run)) } catch { /* private mode — the card still counts the run */ }
+                }
+                release(false) // the raid ends in your hands (#9540: the 'over' event above speaks for it)
+            }
         }
 
         // ---------- draw (the look is the game's own, verbatim) ----------
@@ -1157,6 +1194,15 @@ const MissileCommandGame = () => {
                 // #5810: cyan WAVE row — #0000ff on the navy starfield failed contrast
                 ctx.fillStyle = '#00ffff'
                 ctx.fillText(`WAVE: ${gs.wave}`, SCREEN_WIDTH / 2, 60)
+                // #9540 item 6 — the personal best rides under the WAVE row,
+                // dim so it never competes with the live score; absent until
+                // the first raid is banked.
+                if (bestRef.current > 0) {
+                    ctx.font = '20px monospace'
+                    ctx.fillStyle = '#999999'
+                    ctx.fillText(`BEST: ${bestRef.current}`, SCREEN_WIDTH / 2, 90)
+                    ctx.font = '24px monospace'
+                }
             }
             }
 
@@ -1195,7 +1241,7 @@ const MissileCommandGame = () => {
                 // #3630 slice 2: the hot-seat verdict — winner plus both books.
                 // Zero-padded like the corners (#3689) — the final tally keeps
                 // its fixed width too.
-                let hintY = SCREEN_HEIGHT / 2 + 55 // solo: right under THE END
+                let hintY = SCREEN_HEIGHT / 2 + 85 // solo: BEST under THE END, hint under that
                 if (gs.twoP) {
                     const w = winner(gs)
                     ctx.font = '30px monospace'
@@ -1204,7 +1250,20 @@ const MissileCommandGame = () => {
                     ctx.font = '20px monospace'
                     ctx.fillStyle = '#ffffff'
                     ctx.fillText(`P1 ${String(gs.score).padStart(6, '0')}   P2 ${String(gs.score2).padStart(6, '0')}`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 85)
-                    hintY = SCREEN_HEIGHT / 2 + 115
+                    hintY = SCREEN_HEIGHT / 2 + 145
+                }
+                // #9540 item 6 — the card remembers too: the run's best ledger,
+                // blinking yellow when THIS raid set it. The best is banked the
+                // moment the sky goes quiet, so the number on the card is always
+                // this raid's when the callout rides.
+                ctx.font = '20px monospace'
+                const bestY = SCREEN_HEIGHT / 2 + (gs.twoP ? 115 : 38)
+                if (newBestRef.current) {
+                    ctx.fillStyle = Math.floor(gs.tick / 20) % 2 === 0 ? '#ffff00' : '#ffffff'
+                    ctx.fillText(`NEW BEST: ${bestRef.current}`, SCREEN_WIDTH / 2, bestY)
+                } else {
+                    ctx.fillStyle = '#999999'
+                    ctx.fillText(`BEST: ${bestRef.current}`, SCREEN_WIDTH / 2, bestY)
                 }
                 // #3689: the winner screen invites a rematch — the mode keys
                 // are otherwise only in the attract cycle and PauseOverlay.
@@ -1261,7 +1320,7 @@ const MissileCommandGame = () => {
         mountDbg({
             title: 'MISSILE COMMAND',
             getState: () => [
-                `score ${gs.score}  wave ${gs.wave}  state ${gs.state}`,
+                `score ${gs.score}  best ${bestRef.current}${newBestRef.current ? ' (new!)' : ''}  wave ${gs.wave}  state ${gs.state}`,
                 `cities ${citiesAlive(gs)}/6  ammo ${gs.silos.map((s) => (s.alive ? s.ammo : 'x')).join(',')}  warheads ${gs.warheads.length}  saucers ${gs.saucers.length}`,
                 `smarts ${gs.warheads.filter((m) => m.smart && !m.dead).length}  seed ${gs.seed}  tick ${gs.tick}  watch ${gs.watch}`,
                 `bonus-city bank ${gs.revivePending} (next ${gs.cityNext})  rising ${gs.reviveFx.length}`,
@@ -1290,7 +1349,7 @@ const MissileCommandGame = () => {
                 watchSfx: watchSfxLog,
                 screen: () => (attractUiRef.current ? 'attract' : gs.state === 'gameOver' ? 'over' : 'play'),
                 probe: () => ({
-                    tick: gs.tick, score: gs.score, wave: gs.wave, done: gs.over,
+                    tick: gs.tick, score: gs.score, best: bestRef.current, wave: gs.wave, done: gs.over,
                     cities: citiesAlive(gs), silos: gs.silos.filter((s) => s.alive).length,
                     warheads: gs.warheads.length, abms: gs.abms.length, saucers: gs.saucers.length,
                     saucerAt: gs.saucers.map((s) => ({ x: Math.round(s.x), y: Math.round(s.y), dir: s.dir, speed: s.speed })),
