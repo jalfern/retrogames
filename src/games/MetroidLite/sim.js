@@ -183,7 +183,7 @@ export function solid(g, x, y) {
 // The ONE integrator. Player, flow-machine ghosts, crawlers and bombs all
 // step through this — which is what keeps the flow machine honest: it can
 // only promise landings a real body survives.
-export function stepBody(b, inp, g) {
+export function stepBody(b, inp, g, ev) {
     // Standing at rest, one gravity tick (0.36 px) floats the feet off the
     // floor for exactly one tick before the pin catches them — so a raw
     // onGround read oscillates true/false every other frame, and a keyboard
@@ -197,8 +197,13 @@ export function stepBody(b, inp, g) {
     if (!inp.left && !inp.right) b.vx *= b.onGround ? PHY.fric : PHY.airFric
     b.vx = Math.max(-PHY.maxV, Math.min(PHY.maxV, b.vx))
     if (Math.abs(b.vx) < 0.05) b.vx = 0
-    if (inp.jump && b.groundFrames > 0) { b.vy = PHY.jumpV; b.onGround = false; b.dbl = false; b.groundFrames = 0 }
-    else if (inp.jump2 && b.groundFrames <= 0 && CFG.doubleJump && !b.dbl) { b.vy = PHY.jumpV; b.dbl = true }
+    // #9616 — the jump speaks (ART.md rule 4 names it; every other action
+    // already had a voice). The sink is optional and only the player call
+    // passes it: ghosts, crawlers and bombs keep the integrator pure. The
+    // push rides the physics branch — the voice fires exactly when the move
+    // fires, never a hair before or after.
+    if (inp.jump && b.groundFrames > 0) { b.vy = PHY.jumpV; b.onGround = false; b.dbl = false; b.groundFrames = 0; if (ev) ev.push({ type: 'jump' }) }
+    else if (inp.jump2 && b.groundFrames <= 0 && CFG.doubleJump && !b.dbl) { b.vy = PHY.jumpV; b.dbl = true; if (ev) ev.push({ type: 'jump2' }) }
     if (inp.cut && b.vy < 0) b.vy *= PHY.cut
     b.vy = Math.min(b.vy + PHY.grav, PHY.maxFall)
 
@@ -464,7 +469,7 @@ export function step(g, inp = {}) {
             jump: inp.jumpEdge,
             jump2: inp.jumpEdge && !g.p.dbl && g.abil.sjump,
             cut: inp.jumpCut,
-        }, g.world.grid)
+        }, g.world.grid, g.events)
         if (inp.fireEdge && !inp.down) fireBeam(g)
         else if (inp.fireEdge || inp.bombEdge) dropBomb(g)
 
