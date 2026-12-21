@@ -108,33 +108,32 @@
 // from 11, crouch 10.94 vs coast 10.84 at 10 s). Both edges keep the old law:
 // at/below the floor the stall law is untouched, above PUSH_CAP full drag
 // still bleeds (MAXV stays earned). The pump reads gm ≥ 0.18 and never sees
-// the flat keep. PENDING on this branch (the banner governs, the titles keep
-// their history): the re-ground the fold owes — ~90 pins moved with the feed
-// (scores, ticks, decay bands, and the pending families' re-measurements:
-// v12's dare hunt 1080 → 4396 at 7201), and EVERY frozen stream is stale
-// (the recordings predate the law — the #9114/#9233/#9258 recipe: re-derive
-// headless against the shipped sim, freeze the text, verify tick-for-tick).
-// The v4/v5 rail-latch and v12 dare signatures were ALREADY pending above
-// (#8520 — their rows were re-cut on main to accept grind=0 / the loss);
-// coast-keep re-measured them, it did not break them. The v7 heel is
-// DIFFERENT — NEW breakage: the wall seat's approach shifted (the bot at
-// i=4 now crosses the wall's x band at z≤10, grade 0.24, missing the z=12
-// wall band by 1–2 m; hFired=false on every seed), so the plant gate never
-// passes and the Heelflip rows redden. The fix is #8520's own class — an
-// honest brake or a route change, the airborne ≤5 law and the wall seat
-// itself untouched — and it is NOT optional: the Heelflip is the v7 line's
-// reason to exist (#5018 slice-119 honesty — without it the tour's Heelflip
-// callout would lie). PENDING, planner re-tune, next #9575 session.
-// Also PENDING: slice 139's no-verb (b) exposes a manual-end tick leak — the
-// v11 rung drive pressed on manual ticks ends 23614/1065 where the plain
-// drive ends 23614/1066 (score- and win-identical, ONE tick): ↓ pressed on
-// the LAST manual tick can crouch-fire on the same tick the manual ends, the
-// gate reading !s.manual after the in-step manual update; coast-keep shifted
-// the v11 timing so the press set now overlaps the leak tick. Diagnose the
-// step order before fixing — the honest fix mirrors the plant gate's #7850
-// grace wait (manualT ≤ 0 on the crouch gate) if the leak is real on main
-// too; do NOT re-pin across a law hole. (a) is untouched: the face press is
-// bitwise identical (3.702346 both).
+// the flat keep. The re-ground the fold owed has LANDED (the banner governs,
+// the titles keep their history): across the branch's sessions grindcheck
+// went 85 → 28 → 18 → 0 — every moved pin re-cut to measured values with a
+// #9575 clause (the witness + searched families, the RAIL latch's re-aim,
+// WORDS62 + the saddle tables, the tour-dwell cascade 92-99 — the fourth
+// re-ground of that pin family), and the frozen streams re-derived the
+// #9114/#9233/#9258 recipe: v0 re-recorded (makeBot(0) seed 7, 0/1024 hash
+// mismatches, the word stamps 14/302/872/918/1023 at 20890), coping
+// re-recorded (makeBot(13), 3/420 pads moved — the state-gated bite never
+// broke; the vt band re-prices 5.251 → 5.257), keep RE-DERIVED (the feed
+// moved the gap's landing 286 → 283; the fatal B press re-seated on the
+// landing tick — the bail ticks at 283 on all four rigs, the living chain
+// re-prices 2 links / 271 pts, the keeper's toll 136). The v4/v5 rail-latch
+// and v12 dare signatures were ALREADY pending above (#8520 — their rows
+// were re-cut on main to accept grind=0 / the loss); coast-keep re-measured
+// them, it did not break them, and their rows ride green without
+// re-recording. The v7 heel's NEW breakage is FIXED on this branch (the
+// heel line's route pays the wall — the planner's approach re-aims the
+// crossing; the airborne ≤5 law and the wall seat untouched): all five
+// Heelflip rows ride green, seed-invariant — the tour's Heelflip callout
+// tells the truth again (#5018 slice-119 honesty). Slice 139's manual-end
+// tick leak is plugged too: the crouch gate reads the manual's decision-time
+// liveness — the ↓-on-the-last-manual-tick crouch-fire is gone, and (a)
+// stays bitwise identical (3.702346 both). Every family the paragraphs above
+// named pending or red is re-cut and green: grindcheck ALL GREEN — 1617
+// rows, 0 failures.
 // This branch adds the law's rows: the coast row (economy-derived decay band
 // + both edges + the crouch ordering), the pump-beats-cruise row, and the
 // coastdragless prove-red (coastKeep = 1 — the coast row alone reddens).
