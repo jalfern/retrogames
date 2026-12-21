@@ -30648,6 +30648,25 @@ const WORDS62 = {
         `bad=${bad9513.length}${bad9513.length ? ': ' + bad9513.map((c) => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''} standBad=${badStand9513.length} dressed=${dressed9513}/${KIT9513.length} kit=${KIT9513.length} zones=${zShoulder9513}/${zWiggle9513}/${zDiagonal9513}/${zField9513}`)
 }
 
+// #9354 — THE BAND'S SIGNS JOIN THE REFUSAL SET: the plaza band kit (#9042's
+// draw-only mid-ground, seated AHEAD and BESIDE the flat line's legs) put two
+// sign posts and a lamp in NO camera refusal set, so the recorded flat line's
+// frame-03 (2747d4e, run-flat-game) put the chase lens behind a sign post and
+// the skater out of frame for ~0.5 s — the slab ate two-thirds of the frame.
+// The occluding kinds join PROP_COLLIDERS through the #9204 >= 1.5 m filter;
+// the benches, planters and bollards stand below the lens->skater line and
+// stay off it (#9001's post law). Draw-only: sim.js hears zero bytes.
+// Prove-red: drop the #9354 filter line from PROP_COLLIDERS and the sign
+// columns fall out of the set — this row reddens.
+{
+    const AMBC9354 = await import('../src/games/GrindCity/ambience.js')
+    const has = (x, z) => AMBC9354.PROP_COLLIDERS.some((p) => Math.abs(p.x - x) < 0.01 && Math.abs(p.z - z) < 0.01)
+    ok('#9354 the band kit\'s occluding columns stand in the refusal set: the sign post at -4.2,-17.6, the sign at 0.8,-14.8 and the lamp at -2.6,-19.9 are in PROP_COLLIDERS (the sight-line walk stops before the post like any L7 column), and the low kinds stay off it — the bench at -13,-24.2 and the planter at -16,-25 stand below the lens->skater line (#9204\'s own filter)',
+        has(-4.2, -17.6) && has(0.8, -14.8) && has(-2.6, -19.9)
+        && !has(-13, -24.2) && !has(-16, -25),
+        `signA=${has(-4.2, -17.6)} signB=${has(0.8, -14.8)} lamp=${has(-2.6, -19.9)} benchOff=${!has(-13, -24.2)} planterOff=${!has(-16, -25)}`)
+}
+
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
 // `--mutate` parent reads — a crash without them is a harness fault, not a survivor.
 // A missed plant anchor (exit 2) is a harness fault too: the child ran pristine.
