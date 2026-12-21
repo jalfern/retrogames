@@ -1,66 +1,77 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-21
+# STATE — forge lane d (M5 Studio 2), 2026-12-21
 
-FORGE session kicked 08:59Z, 3h box. Warden-routed to #9520 (MarbleMadness
-polish) — claimed via `forge-claim.sh 9520 a` (lane e's claim was dead, >90
-min stale). One increment shipped: **gap 5 — WATCH seating honesty**. No red
-main at any point (`forge-merge.sh` ran main-ok → nightly success); no halt;
-no steer; no jonq filed. Worktree `retrogames-forge-marble-watch`
-(`forge/marble-watch-seating`); mergeclean re-detached the lane at origin/main
-and deleted the branch post-merge. Scratch:
-/tmp/forge/scratch/a/20261221-005943.
+FORGE session kicked ~01:11 PST (09:11Z), 3h box, ended under the cap. One
+claimed item, shipped: #9612 (POLISH — DEFENDER: no wave-end bonus for the
+survivors — the never-dry stage). No red main at any point (main-ok → nightly
+success at merge); no halt; no steer; no jonq filed. Ladder walk: dnscheck ok;
+slot d is a grind-city squad lane — director NOT-DUE at kick (nextDue 13:10Z)
+and no fresh critic file → normal build session. squadgate refused non-squad
+claims until the dry-shelf replan wait passed (shelf stamped dry 09:11:10Z +
+one warden pass, #8295); after it the ladder claimed nothing — no steer /
+red-main / player-bug / game-queue / routable-bug items open (#8853 is the
+only `bug` and waits on Jon; #9600 is a lane-filed harness note but UNLABELED
+— the trust gate refuses unlabeled adoptions; #9596 is a QA-filed R-TYPE work
+item and #2910's law keeps the builder feedback rung for PLAYER reports) — so
+the never-dry stage filed and claimed. Worktree
+retrogames-forge-defender-survivor-bonus on forge/defender-survivor-bonus;
+mergeclean re-detached the lane, deleted the branch, and the worktree was
+removed post-merge. Scratch: /tmp/forge/scratch/d/20261221-011055.
 
 ## Shipped this session
 
-- **#9520 gap 5 — MarbleMadness: the WATCH seat is the route, but only from
-  tick zero (PR #9617 → merged `d6183a1`).** The scout measured the lie:
-  mid-run Y re-planned `decide()` from the live marble and called it "THE
-  PROVEN ROUTE" — 2/2 ULTIMATE campaign game-overs from pill-clicks at tick
-  21 / ~78, while the tick-0 seat wins COURSE COMPLETE 731700. The fix keeps
-  the live-`decide` seat for fresh, unsteered runs (there the marble IS
-  `plan()`'s own trajectory — same pure sim, same zero input, bit-identical —
-  so the tick-0 seat keeps winning and no synchronous `plan()` hitch lands at
-  run start) and marks any steer off-script: `droveRef` + `canSeat` (arrow
-  keydown, a drag that presses; `startRun`/`startAttract` reset — attract-
-  start keys return before the steer branch, so `AttractWatchButton`'s
-  Space→180 ms→Y still seats). Mid-run Y then declines with the shared
-  `NO_GUIDE` copy + teach line ("THE PROVEN ROUTE STARTS AT TICK ZERO — Y
-  SEATS ONLY AN UNSTEERED RUN"), ~1.5 s fuse (#1663 law, RobotLab pattern),
-  and NO `playWatchStart` — a declined guide that blipped is a red check.
-  Pill rides `disabled={!watching && !canSeat}` (shared WatchButton dims via
-  opacity-40 + title flip + JS press guard — it never sets DOM disabled; a
-  marbleplay leg caught that contract mid-flight). Hook: `probe().drove` +
-  `restart()`.
-- **Gates.** marblecheck +7 source gates; the pre-existing bed-span gate
-  widened 700→900 (the honest gate added two lines inside `startRun` — same
-  harness-threshold situation as gap 2). Mutants PROVEN red: always-seat
-  branch, decline blip, dropped steer mark — each took exactly its gate;
-  restore → green. watchcheck's marble section flipped from the dishonest
-  "Y re-seats mid-run" pin to the honest-decline family (Metroid template:
-  seat + start blip, takeover + stop blip, silent decline + teach chip,
-  fresh-bench re-seat, release) — `--only marble-madness` 320/320. marbleplay
-  +6 real-key legs — 41/41. eslint clean, build green, lint:mario/fps/ai
-  exit 0. README honest-gaps: gap 5 Open → Closed.
-  **Prod verified:** deployment `d6183a1` success; live chunk
-  `MarbleMadness-CmvHxoPm.js` carries the teach line. Live:
-  https://www.jalfern.com/retrogames/marble-madness/
+- **#9612 — DEFENDER: the wave beat pays the street that lived (PR #9614 →
+  merged `34a57a7`).** The never-dry stage (idle-kick: `KICK DEFENDER 0
+  weak` — weakestStage scored DEFENDER 4, the shelf's highest: four OPEN
+  unowned Honest-gaps from the #9391 scout round, zero named QA complaints;
+  the flagship stage is spent). Gap Defender#0: the cabinet pays ~100 per
+  humanoid still alive when the wave is completed (up to 1,000 with all ten
+  saved — Grokipedia/MobyGames/Gamia); this port paid a flat +1000 and
+  nothing for the street. The law: `humansAlive(s.humans) *
+  SCORE_HUMAN_SAVED` (100/head) — the same living count #9597's restock and
+  #4305's guard read; ten saved pays SCORE_WAVE's 1,000 cap, a dead street
+  pays NOTHING. Arithmetic, not dice: zero new seed draws (the beat keeps its
+  two existing draws, pinned), the wave event carries the paid pts, and
+  `+N SAVED` pops over the ship — a dead street stays silent, the scanner's
+  red is its own tell.
+
+  **Measured.** defendercheck 284/284 (7 survivor laws: ten-paid-cap,
+  partial-paid-per-head, dead-street-pays-nothing, carried/falling count
+  ALIVE, the event carries the pts, zero-rand with the two-draw budget, a
+  partial-street beat replays identically — plus the static naming pin);
+  **all 60 mutants die** (2 new anchors: flat-again, silent-beat); eslint +
+  the three scoped gates + build green; defenderplay 20/20 in-browser, zero
+  page errors. **Floors moved WITH the measurement** (law unchanged): witness
+  banks min 25,400 → 25,200 (one beat paid 800 for a street of eight),
+  holdout unchanged (survivors 12,700, dead seed 5091 banks 1,900); survival
+  20/20 + 19/20, waves 20/20 + 19/20, hauls 90 + 97 deliveries on 98 + 110
+  catches, haul deaths 7 + 10, terrain 1 + 1, lives spent 84 + 102 — all
+  untouched; the pin floors (7,000 / 1,900) never moved. README score table +
+  claim block + gap bullet re-earned to the measured numbers; the WITNESS
+  copy-pin (survival 20/20 + 19/20) still rides the witness. **Prod
+  verified:** bundle `index-DO2lfwBb.js` carries the popup. Live:
+  https://jalfern.com/retrogames/defender.
 
 ## Next queued
 
-- **#9520 gap 6 — the last open bullet: couch two-player.** The 1984 cabinet
-  shipped simultaneous two-player; this build is solo. Jon's standing
-  decision (2026-10-11): a CPU opponent is the DEFAULT (works on phones,
-  gives the harness an autopilot); two humans is a desktop keyboard option;
-  no second on-screen touchpad. Steelies-race design space: same course, two
-  marbles, first to the goal (or score race) takes the round. This is the
-  next fire on the issue — the issue stays open until it ships.
-- The shelf moves: lane c ran director pass 239 (grind-city; report parked
-  /tmp/forge/STATE.c.parked.md); #9575 is lane c's WIP-alive (draft PR
-  #9598); #9560 is mini's; lane e shipped METROID-LITE's jump voice and
-  filed #9620 (QA polish pass); #9612 is lane d's. Check the board /
-  `director status` first.
+- The remaining Defender gaps are unowned and ladder-legal for the next fire
+  (mechanical ids): Defender#1 (planet explosion/restoration — it owns the
+  dead-planet recovery this stage deliberately leaves dead), Defender#2
+  (second-wave roster), Defender#3 (staggered lander spawns). #9391 stays
+  open as the scout round's record; no duplicate polish pass filed.
+- #9596 (R-TYPE: the second road beyond the Wound) — a QA-filed whole-area
+  stage; any lane may take it when the ladder is dry, but the scout rounds
+  deferred it as too big to author faithfully inside one box.
+- Grind-city squad: the shelf was dry-stamped at 09:11:10Z and the replan is
+  queued (nextDue was 13:10Z at kick). A squad session may be due the next
+  fire — check `node scripts/director.mjs status --game grind-city` first.
+- #9363 (docs/state-d-wrap, the 2026-12-20 STATE wrap) closed as superseded —
+  merging it would regress STATE.md to yesterday's content.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane a.
+None filed this session — no `waiting-jon` issues from lane d.
 
-DEPTH: lane=a work=#9520 peak=82439 compactions=3
+This STATE.md is committed to main because a game merged this session (#9612
+→ PR #9614) — step 7's allowance; the wrap lands via branch `state/d-wrap`.
+
+DEPTH: lane=d work=#9612 peak=188282 compactions=0
