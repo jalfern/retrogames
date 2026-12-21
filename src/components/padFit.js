@@ -119,4 +119,11 @@ export function chipHome(barH, viewH, viewW, canvas, barTop, sal = 0, sar = 0) {
 // docked AND the footer owns the top band, the footer fades out; on desktop
 // (footer owns the bottom band) or with the chip above the bar, it keeps the
 // band untouched. Pure, so padtypecheck pins the law.
-export const footerYields = (padBand, chipDocked) => padBand === true && chipDocked === true
+//
+// #9537 — the same law covers a game that OWNS the top band: a registry
+// `topHud` route (the #4715 declaration) paints its HUD in that band on every
+// phone, so the watermark has no home there and fades like the chip does.
+// Boulder Dash's phone HUD is the case that surfaced it: the top-centre mark
+// printed grey through the level/clock/score dock at 390×844.
+export const footerYields = (padBand, chipDocked, topHud = false) =>
+    padBand === true && (chipDocked === true || topHud === true)

@@ -290,17 +290,29 @@ slide resumes only on ground.
   that still faces rock slides along the first open axis instead of freezing
   (the door-open trap; a sealed ring provably cannot produce it, and a 1×1
   pocket waits, which is diggable).
-- **FIRST CUT is dormant — the opening cave carries no boulder at all.** The
-  construction rule that isolates demo hazards (and keeps the harvest out of the
-  dodge lottery) means the game's signature falling rock only arrives at cave 2;
-  a player holding the original feels the opening cave as empty.
-- **Phone portrait: the HUD row collides at 390 px.** The score digits run under
-  the PAUSE chip and the mute glyph — #2875's insets clear desktop aspects, not
-  390 px width. Readability.
-- **Phone portrait: the stage is a letterboxed band with ~300 px of dead black
-  above and below it.** Playfield cells land at ~10 px and taps outside the band
-  do nothing — the floating stick is the only full-screen control. Feel/readability
-  on the commonest grip.
+- **SHIPPED (#9537): FIRST CUT is no longer dormant — the opening cave carries
+  the signature rock.** The construction rule that isolates demo hazards keeps
+  the harvest out of the dodge lottery, so the wake-drop boulder sits over an
+  open shaft that levels off in a SEALED pocket (walled off from the harvest and
+  the route — construction rule 2), and three more rocks rest embedded in the
+  mid-rock as stable obstacles, each one a tool once freed. The cave's `proves`
+  now carries `fell` as well as `dig`, and its recorded replay hash moved on
+  purpose (the #9433 precedent).
+- **SHIPPED (#9537): phone portrait HUD no longer collides at 390 px.** Below
+  `sm` the dock stacks into two rows (level+clock / gems+score) and the insets
+  tighten to the phone chrome; the score keeps its own row end with ~38 px of
+  clearance to PAUSE. The route also declares `topHud` (#4715: the game owns the
+  top band), so the chrome pills ghost and — on padBand phones, where the
+  JALFERN.COM mark would ride the same band — the footer yields (#7040 law,
+  extended in `padFit.footerYields`).
+- **SHIPPED (#9537): the letterboxed bands are play surface, not dead glass.**
+  In phone portrait the stage is a band with ~315 px of black above and below;
+  a tap anywhere on the stage now drives the cave — the point is clamped into
+  the grid, so tapping the band below the rock steps the digger down and the
+  band above steps up (the dominant axis of the clamped point). `data-vc` pad
+  zones, chrome buttons and the pause overlay keep their own taps. The card is
+  still a letterbox (640×352 at 390 px is a 215 px band) — the bands now answer
+  instead of ignoring.
 - **BLOCKED** (original-read: the corner-priority and player-reactive wave laws
   are exactly what BD II source or long play footage would settle; neither is
   in the repo and FORGE.md's network boundary forbids guessing — slot-a lane

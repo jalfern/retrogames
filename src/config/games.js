@@ -417,6 +417,11 @@ export const GAMES = [
         component: BoulderDashGame,
         label: 'BOULDER DASH',
         theme: 'dark',
+        // #9537: the game owns the top band — its DOM HUD dock (level/clock/
+        // gems/score) paints there at every width, so the chrome pills ghost
+        // (#4715) and, on padBand phones where the JALFERN.COM mark would ride
+        // the same band, the footer yields (#7040 law, extended).
+        topHud: true,
         description: 'Dig deep, grab the gems, and do not be under the rock when it drops. A cellular-automata cave: boulders and diamonds fall through the dirt you carve, a boulder crushes you while a dropped gem gives up and turns to dirt, and a firefly wanders its steel cell turning everything it touches into a chain of flame that steel alone respects. Four hand-carved caves, each proven winnable by a planner that ships in the repo (the attract demo is its route, replayed move for move); gather the gem quota, then reach the exit before the clock runs out.',
         controls: ['Arrow Keys / D-pad: Dig dirt and move (one cell per tap, hold to keep going)', 'Collect the GEM quota, then dig to the exit door', 'Boulders fall and crush you — read which rocks are actually moving', 'A gem that falls turns to dirt — do not cut the paydirt out from under it', 'The firefly burns everything but steel — the wall is your strategy', WATCH_HELP + ' — the solver that proves every cave winnable digs its own route', '?: Pause and read the controls']
     },

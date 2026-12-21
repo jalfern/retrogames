@@ -521,7 +521,9 @@ for (let i = 0; i < LEVELS.length; i++) {
         // (#9433: THE CHUTE's recorded hash moved on purpose — the hunting
         // boulder moved in; its replay determinism is pinned again in the
         // BOULDER MAN section, and the new value below is that pinned digest.)
-        const recorded = { 0: 'e2536bb0', 1: '4d309fcc', 2: 'fb495932', 3: '580a2db5', 4: 'fd18f2fb' }
+        // (#9537: FIRST CUT's hash moved on purpose — the wake-drop boulder and
+        // the three embedded rocks moved in; the fell token now proves here too.)
+        const recorded = { 0: '56b89b58', 1: '4d309fcc', 2: 'fb495932', 3: '580a2db5', 4: 'fd18f2fb' }
         for (let i = 0; i <= 4; i++) {
             const { meta, grid } = buildLevel(i)
             const g = sim.makeGame(meta, grid)
