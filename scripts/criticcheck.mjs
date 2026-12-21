@@ -66,6 +66,7 @@ import {
   sameDeclared, SIM_BOUND_QUALITIES,
   resolveEndpoint, judgeCall, buildSheet, fmtTick, markerLine, pool,
   recordingRuns, recordingCamSplit, referenceSheets, simTracesIdentical,
+  blockingSet, readPrVerdictHistory, sheetDiffPct, stuckAssess,
 } from './lib/critic.mjs'
 import { zeroCallRecord } from './lib/zerocall.mjs'
 import { parseSliceMeta, renderSliceMeta, sliceMetaErrors } from './lib/squadplan.mjs'
@@ -1286,12 +1287,83 @@ async function sectionD() {
   }
 }
 
+// ------------------------------------------------------------ section E
+// #8853: the cross-fire ledger — pure logic on fixture records, no endpoint
+// and no Chrome (the sheet diff's unmeasurable paths are its only async part).
+// The pins: a REJECT that repeats on substantially identical evidence trips
+// the gauge-stuck finding (repeat OR rotated), changed or unmeasured evidence
+// never trips, and the store read is fail-open.
+
+async function sectionE() {
+  say('')
+  say('section E — the #8853 cross-fire ledger')
+
+  // blockingSet: only side 'before' blocks (#8522's pass rule).
+  const bs = blockingSet({ animation: { side: 'before' }, look: { side: 'before' }, board: { side: 'same' }, camera: { side: 'cant' }, park: { side: 'after' } })
+  ok(bs.length === 2 && bs[0] === 'animation' && bs[1] === 'look', 'blockingSet: the qualities that read before, sorted')
+  ok(blockingSet({}).length === 0 && blockingSet(null).length === 0, 'blockingSet: empty/null verdicts -> empty signature')
+
+  // readPrVerdictHistory: fixture store — this PR's REJECTs + PASS, another
+  // PR's REJECT, a fire failure, and an unparseable record; only the PR's
+  // successful fires come back, oldest first, with their blocking signatures.
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-ledger-'))
+  const put = (head, file, rec) => {
+    const d = path.join(root, 'grind-city', 'verdicts', head)
+    fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, file), JSON.stringify(rec))
+    return d
+  }
+  put('aaa111', 'verdict-2026-12-19T01-22.json', { stamp: '2026-12-19T01:22:00.000Z', verdict: 'REJECT', headSha: 'aaa111', pr: 4242, pairVerdicts: { animation: { side: 'before' } } })
+  put('bbb222', 'verdict-2026-12-19T01-44.json', { stamp: '2026-12-19T01:44:00.000Z', verdict: 'REJECT', headSha: 'bbb222', pr: 4242, pairVerdicts: { animation: { side: 'before' }, look: { side: 'before' } } })
+  put('ccc333', 'verdict-2026-12-19T02-00.json', { stamp: '2026-12-19T02:00:00.000Z', verdict: 'PASS', headSha: 'ccc333', pr: 4242, pairVerdicts: {} })
+  put('ddd444', 'verdict-2026-12-19T03-00.json', { stamp: '2026-12-19T03:00:00.000Z', verdict: 'REJECT', headSha: 'ddd444', pr: 9999, pairVerdicts: { look: { side: 'before' } } })
+  put('eee555', 'verdict-2026-12-19T04-00.json', { stamp: '2026-12-19T04:00:00.000Z', fireFailed: 'zero successful judge calls', verdict: null, headSha: 'eee555', pr: 4242 })
+  const junkDir = path.join(root, 'grind-city', 'verdicts', 'fff666')
+  fs.mkdirSync(junkDir, { recursive: true })
+  fs.writeFileSync(path.join(junkDir, 'verdict-x.json'), '{ not json')
+  const hist = readPrVerdictHistory(root, 'grind-city', 4242)
+  ok(hist.length === 3, `readPrVerdictHistory: the PR's three successful fires come back (got ${hist.length}) — other PRs, fire failures and junk excluded`)
+  ok(hist[0].stamp < hist[1].stamp && hist[1].stamp < hist[2].stamp, 'readPrVerdictHistory: oldest first')
+  ok(hist[0].blocking.join(',') === 'animation' && hist[1].blocking.join(',') === 'animation,look', 'readPrVerdictHistory: each fire carries its blocking signature')
+  ok(hist[2].verdict === 'PASS', 'readPrVerdictHistory: the PASS rides the history (it is not a prior reject)')
+  ok(readPrVerdictHistory(root, 'no-such-squad', 4242).length === 0, 'readPrVerdictHistory: absent store -> empty history (fail-open)')
+
+  // stuckAssess — the trip rule on fixtures.
+  ok(stuckAssess({ history: hist, currentBlocking: [], sheetIdentical: true }).state === 'pass-or-cant', 'stuckAssess: no blocking signature -> not a reject, no assessment')
+  ok(stuckAssess({ history: [], currentBlocking: ['look'], sheetIdentical: true }).state === 'fresh', 'stuckAssess: first REJECT in the store -> fresh, judged on its own')
+  ok(stuckAssess({ history: hist.filter((h) => h.verdict === 'PASS'), currentBlocking: ['look'], sheetIdentical: true }).state === 'fresh', 'stuckAssess: a prior PASS is not a prior reject -> fresh')
+  const reset = stuckAssess({ history: hist, currentBlocking: ['look'], sheetIdentical: false })
+  ok(reset.state === 'fresh' && /materially changed/.test(reset.note || ''), 'stuckAssess: evidence materially changed -> ledger resets, fresh judgment')
+  const unmeasured = stuckAssess({ history: hist, currentBlocking: ['look'], sheetIdentical: null })
+  ok(unmeasured.state === 'fresh' && /fail-open/.test(unmeasured.note || ''), 'stuckAssess: unmeasured materiality never trips (fail-open; the gate keeps its conservative read)')
+  const rep = stuckAssess({ history: hist, currentBlocking: ['animation'], sheetIdentical: true })
+  ok(rep.state === 'stuck' && rep.trip === true && rep.repeat.join(',') === 'animation' && rep.rotated.length === 0, 'stuckAssess: same quality twice on identical evidence -> stuck, repeat')
+  const rot = stuckAssess({ history: hist, currentBlocking: ['effects'], sheetIdentical: true })
+  ok(rot.state === 'stuck' && rot.trip === true && rot.repeat.length === 0 && rot.rotated.join(',') === 'effects', 'stuckAssess: a rotated quality on identical evidence -> stuck too (#8747: five fires, five signatures)')
+  const lastReject = hist.filter((h) => h.verdict === 'REJECT').pop()
+  ok(rep.priorHead === lastReject.head && rep.priorStamp === lastReject.stamp, 'stuckAssess: the trip names the prior REJECT it repeats (a later PASS does not hide it)')
+
+  // sheetDiffPct — the unmeasurable paths only (no Chrome in the check):
+  // a missing sheet, and a dimension mismatch (the layout moved = material).
+  const png = (w, h) => { const b = Buffer.alloc(24); b.write('\x89PNG\r\n\x1a\n', 0, 'latin1'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b }
+  const pA = path.join(root, 'a.png'), pC = path.join(root, 'c.png')
+  fs.writeFileSync(pA, png(480, 270))
+  fs.writeFileSync(pC, png(960, 540))
+  const missing = await sheetDiffPct(pA, path.join(root, 'nope.png'))
+  ok(missing === null, 'sheetDiffPct: a missing sheet -> null (unmeasured, never trips)')
+  const moved = await sheetDiffPct(pA, pC)
+  ok(moved === 100, 'sheetDiffPct: a dimension mismatch is a material change (100%), no Chrome needed')
+
+  fs.rmSync(root, { recursive: true, force: true })
+}
+
 // ------------------------------------------------------------ main
 
 sectionA()
 sectionB()
 await sectionC()
 await sectionD()
+await sectionE()
 
 say('')
 say(`criticcheck: ${pass} ok, ${fail} fail`)
