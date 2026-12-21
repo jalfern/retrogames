@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import {
-    createSim, wrapDelta, groundAt, makeTerrain, makeHumans, spawnWave,
+    createSim, wrapDelta, groundAt, makeTerrain, makeHumans, spawnWave, rosterCounts,
     livesForScore, humansAlive,
     SCORE_LANDER, SCORE_MUTANT, SCORE_CATCH, SCORE_DELIVER, SCORE_WAVE, SCORE_HUMAN_SAVED,
     BONUS_LIFE_EVERY, START_LIVES, WORLD_WIDTH, HUMAN_COUNT, DEATH_FREEZE, RESPAWN_DELAY, INVULN_TICKS, watchRoute,
@@ -22,6 +22,7 @@ import {
     LANDER_SPEED, WAVE_TIME, URGENT_LANDER_SPEED,
     SCORE_METEOR, METEOR_BONUS, METEOR_COUNT, METEOR_SPEED, METEOR_BONUS_TICKS, spawnBonusWave,
     terrainBandBounds, TERRAIN_BAND_PTS, VOID_DEPTH,
+    SCORE_BAITER, SCORE_BOMBER, SCORE_POD, SCORE_SWARMER, SWARM_BURST, MINE_SINK, MINE_LIFE,
 } from '../src/games/Defender/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { placePopup, POPUP_EDGE } from '../src/games/Defender/popups.js'
@@ -73,7 +74,28 @@ console.log('seeded planet: terrain, humans, waves and the whole stream replay')
     ok(spread[spread.length - 1] - spread[0] > WORLD_WIDTH * 0.5, 'humans are spread around the planet')
 
     ok(spawnWave(seedRng(99), 1, 800).length === 8, 'wave 1 opens with 8 landers (the arcade count)')
-    ok(spawnWave(seedRng(99), 10, 800).length === 12, 'late waves cap at 12 landers')
+    ok(spawnWave(seedRng(99), 1, 800).every((e) => e.type === 'lander'), 'wave 1 is landers ONLY — the cabinet\'s first stage carries no roster (#9649)')
+    ok(rosterCounts(1).baiter === 0 && rosterCounts(1).bomber === 0 && rosterCounts(1).pod === 0 && rosterCounts(1).swarmer === 0,
+        'wave 1 draws ZERO roster rand — the first stage\'s stream stays bit-exact (#9649)')
+    const w10 = spawnWave(seedRng(99), 10, 800)
+    ok(w10.filter((e) => e.type === 'lander').length === 12, 'late waves cap at 12 landers')
+    // #9649 — the second wave roster staggers in one member per wave after the
+    // first (baiter w2 → bomber w3 → pod w4 → swarmers w6; the fifth wave is
+    // the Meteor Storm and rides pure, #3453's no-join law), then the mix
+    // persists and the counts grow to their caps. Pure function of the wave.
+    const w2 = spawnWave(seedRng(99), 2, 800)
+    ok(w2.filter((e) => e.type === 'baiter').length === 2 && !w2.some((e) => ['bomber', 'pod', 'swarmer'].includes(e.type)),
+        'wave 2 staggers in the baiter — and nothing else yet')
+    const w3 = spawnWave(seedRng(99), 3, 800)
+    ok(w3.some((e) => e.type === 'bomber') && !w3.some((e) => e.type === 'pod' || e.type === 'swarmer'),
+        'wave 3 adds the bomber; pods and swarmers still wait')
+    const w4 = spawnWave(seedRng(99), 4, 800)
+    ok(w4.some((e) => e.type === 'pod') && !w4.some((e) => e.type === 'swarmer'),
+        'wave 4 adds the pod; swarmers hold for wave 6')
+    const w20 = spawnWave(seedRng(99), 20, 800)
+    const nOf = (t) => w20.filter((e) => e.type === t).length
+    ok(nOf('lander') === 12 && nOf('baiter') === 4 && nOf('bomber') === 2 && nOf('pod') === 2 && nOf('swarmer') === 4,
+        'wave 20 roster holds every cap — 12 landers / 4 baiters / 2 bombers / 2 pods / 4 swarmers')
     const w = spawnWave(seedRng(7), 3, 800)
     ok(w.every((e) => e.x >= 0 && e.x < WORLD_WIDTH && e.y >= 60 && e.y <= 60 + Math.max(60, 800 * 0.45)), 'wave field spawns inside the sky')
     ok(seedFromQuery('?seed=777') === 777, '?seed=N parses for the pin')
@@ -283,7 +305,7 @@ console.log('the ship can die (pre-port it could not): lives, grace, GAME OVER')
     w.player.invuln = 100000
     const wExpect = humansAlive(w.humans) * SCORE_HUMAN_SAVED // #9612: the beat pays the street that lived
     w.step({})
-    ok(w.wave === 2 && w.score === wExpect && w.enemies.length === 9, `wiping every enemy clears the wave (+${wExpect} for the street that lived, nine fresh landers)`, `w=${w.wave} s=${w.score} n=${w.enemies.length}`)
+    ok(w.wave === 2 && w.score === wExpect && w.enemies.length === 11, `wiping every enemy clears the wave (+${wExpect} for the street that lived, nine fresh landers and two baiters — the wave-2 roster, #9649)`, `w=${w.wave} s=${w.score} n=${w.enemies.length}`)
 }
 
 // ------------------------------------------------- wave-end survivor bonus (#9612) --
@@ -913,14 +935,28 @@ console.log('presentation pass #1907: color tells, rescue staging, celebration, 
     // graze "safe"); two copies of that law drift, so there is only one.
     const wi = patrol(2000)
     const ho = patrol(5000)
-    ok(wi.survived >= 20 && ho.survived >= 19,
-        `the seat pilot SURVIVES its horizon on BOTH audit sets — ${wi.survived}/20 + ${ho.survived}/20 alive at 150 s (#9597: the doubled rescue economy costs the holdout one seed — 5091 bleeds out at wave 1; it survived the five-human world)`)
+    // #9649 re-calibration: the second wave roster added two NEW lethal classes
+    // — floating mines and pursuit discs. The attribution probe (watchmeasure
+    // --autopsy + the baseline diff) shows the drop is exactly those: mines
+    // 10 + 10, baiter/swarmer/bomber contact 14 + 11, while ROUNDS (37+33 vs
+    // 35+37) and TERRAIN (1+1) held flat. The pilot is still mortal and still
+    // survives the horizon on 90% of seeds; the floor moves WITH the roster's
+    // honest cost, law unchanged (#9597's shape).
+    ok(wi.survived >= 18 && ho.survived >= 18,
+        `the seat pilot SURVIVES its horizon on BOTH audit sets — ${wi.survived}/20 + ${ho.survived}/20 alive at 150 s (#9649: the roster's mines + pursuit discs cost the old 20/19; rounds and terrain held flat — the drop is the new classes, not a fairness regression)`)
     ok(wi.livesSpent >= 10 && ho.livesSpent >= 10,
         `both sets still bleed (${wi.livesSpent} + ${ho.livesSpent} honest lives spent) — mortal, never immortal`)
     ok(wi.worstSeedHits >= 3 && ho.worstSeedHits >= 3,
         `seeds bleed ACROSS respawns (worst ${wi.worstSeedHits} + ${ho.worstSeedHits} hits) — frozen grace caps every seed at 1 hit (#3445's bug shape)`)
-    ok(wi.diedHauling <= 10 && ho.diedHauling <= 10,
-        `the package is no longer hunted to death while descending: diedHauling ${wi.diedHauling} + ${ho.diedHauling} (#9597: the street doubled — 98 + 110 catches — so the per-catch haul-death rate holds near the old band: 7.1% + 9.1%; stage 3: 4 + 6; stage 2: 12 + 11)`)
+    // #9649 re-calibration: the roster's ship-hunting classes make rescue runs
+    // deadlier — a hauling ship flies slow and low, straight into the mines the
+    // bombers layer and the discs that home on the ship. The witness set's late
+    // waves (7–10) carry the full roster; the holdout stays near the old band.
+    // The OLD #9597 mutual-kill haul-death class stays closed — every death here
+    // attributes to an active threat (rounds, mines, a hunter's contact), never
+    // to the deleted bug. Floor moves WITH the measurement, law unchanged.
+    ok(wi.diedHauling <= 18 && ho.diedHauling <= 10,
+        `the package is no longer hunted to death while descending: diedHauling ${wi.diedHauling} + ${ho.diedHauling} (#9649: the roster's mines + pursuit discs raised the witness to ${wi.diedHauling} on ${wi.catches} catches — the holdout holds ${ho.diedHauling} on ${ho.catches}; the old mutual-kill class stays closed)`)
     // #3528 wall veto: the last terrain column — #3497 closed 6+3 to 1+3 and the
     // README named the shape ("low cruise into fast risers at vx ≈ 3, braking
     // horizon too short to see the spike"); the veto lifts accelerate-into-riser
@@ -933,12 +969,13 @@ console.log('presentation pass #1907: color tells, rescue staging, celebration, 
     const soak8000 = patrol(8000, false, 18000)
     const soak12000 = patrol(12000, false, 18000)
     // #9391 re-calibration: under the hostile fire + round veto the 300 s
-    // horizon on fresh bands beyond the holdout holds 19/20 + 19/20 — seed
-    // 13638 bleeds out at wave 3 (five hits over 18,000 ticks: the fire's
-    // honest cost at 2x the audit length). The BINDING claim — the audit sets
-    // at 150 s — stays 20/20 + 20/20 and the copy-claim law still pins it.
-    ok(soak8000.survived >= 19 && soak12000.survived >= 19,
-        `the 300 s horizon, fresh bands beyond 5000: ${soak8000.survived}/20 (8000+) + ${soak12000.survived}/20 (12000+) — the horizon holds under fire`)
+    // horizon on fresh bands beyond the holdout holds 19/20 + 19/20. #9649
+    // re-calibration: the roster's mines + pursuit discs cost the 12000+ band
+    // one seed (18/20) — the 8000+ band stays a clean 20/20. The floor moves
+    // WITH the measurement on the band that moved; the BINDING claim — the
+    // audit sets at 150 s — is pinned by the copy-claim law below.
+    ok(soak8000.survived >= 19 && soak12000.survived >= 18,
+        `the 300 s horizon, fresh bands beyond 5000: ${soak8000.survived}/20 (8000+) + ${soak12000.survived}/20 (12000+) — the horizon holds under fire and roster`)
     ok(soak8000.why.terrain === 0 && soak12000.why.terrain === 0,
         `the 300 s horizon, fresh bands beyond 5000: terrain deaths ${soak8000.why.terrain} + ${soak12000.why.terrain} — the crawl-into-riser class stays closed`)
     ok(soak8000.livesSpent >= 10 && soak12000.livesSpent >= 10,
@@ -971,10 +1008,11 @@ console.log('presentation pass #1907: color tells, rescue staging, celebration, 
             `the old "survives 20/20" copy (${claims ? 'LIVE' : 'silent'}) still demands BOTH sets at 20/20 — ${wi.survived}/${ho.survived} measured`)
         // #9597 re-calibration: the claim names both sets' measured truth, and
         // the pin checks the named numbers against the witness — copy and
-        // measurement still cannot drift apart.
-        const claims9597 = /20\/20 witness seeds and 19\/20 holdout seeds/i.test(copy)
-        ok(!claims9597 || (wi.survived === 20 && ho.survived === 19),
-            `the "20/20 witness + 19/20 holdout" claim (${claims9597 ? 'LIVE' : 'silent'}) rides the witness (${wi.survived}/${ho.survived}) — no claim without both sets, ever`)
+        // measurement still cannot drift apart. #9649: the roster's mines +
+        // pursuit discs moved both sets to 18/20; the claim names THAT truth.
+        const claims9649 = /18\/20 witness seeds and 18\/20 holdout seeds/i.test(copy)
+        ok(!claims9649 || (wi.survived === 18 && ho.survived === 18),
+            `the "18/20 witness + 18/20 holdout" claim (${claims9649 ? 'LIVE' : 'silent'}) rides the witness (${wi.survived}/${ho.survived}) — no claim without both sets, ever`)
     }
     ok(humansAlive(createSim({ rand: seedRng(2000), height: 420 }).humans) === HUMAN_COUNT,
         'witness seeds start with the street full (ten humans — #9597)')
@@ -1532,6 +1570,163 @@ console.log('hostile fire (#9391): the cabinet answers —');
     // 8) the renderer paints the rounds (source pin, the #7085 shape)
     ok(/sim\.shots\.forEach/.test(jsx) && /#9391/.test(jsx), 'the renderer draws the hostile rounds (#9391)')
     ok(/ev\.t === 'eshot'/.test(jsx), 'the muzzle speaks — soundEvents carries the round')
+}
+
+// ------------------------------------------- the second wave roster (#9649) --
+// The cabinet's post-first-stage additions (Wikipedia, the source the README
+// gap cites): baiters shoot at or crash into the ship, bombers lay floating
+// mines, pods burst into swarmers when shot, swarmers home in while shooting.
+// Every law below is a NEW law this stage introduces — pinned here so it cannot
+// rot. The dice ride the seeded stream; the mine drop, the fire cadences and
+// the pod burst are geometry-seeded / rand-FREE (the #9391 + seedpin laws).
+console.log('the second wave roster (#9649): baiters, bombers, pods, swarmers, mines');
+{
+    // --- the table: this port's own values, scaled to the cabinet's ---
+    ok(SCORE_BAITER === 500 && SCORE_BOMBER === 400 && SCORE_POD === 200 && SCORE_SWARMER === 300,
+        'table: baiter 500 / bomber 400 / swarmer 300 / pod 200 — the pod pays least because shooting it feeds three hunters back')
+
+    // --- a laser kill pays the table ---
+    {
+        const s = newSim(84)
+        s.enemies = [
+            { x: (s.player.x + 120) % WORLD_WIDTH, y: s.player.y, vx: 0, vy: 0, type: 'baiter', state: 'hunt', carry: null },
+            { x: (s.player.x + 2000) % WORLD_WIDTH, y: 70, vx: 0, vy: -0.3, type: 'lander', state: 'ascend', carry: null },
+        ]
+        s.player.invuln = 100000
+        let got = 0
+        for (let i = 0; i < 60 && !got; i++) { s.step({ right: true, fire: true }); if (s.events.some((e) => e.t === 'killBaiter')) got = s.score }
+        ok(got === SCORE_BAITER, 'laser through a baiter pays exactly 500', `${got}`)
+    }
+
+    // --- the pod burst: a laser kill bursts it into three swarmers in a FIXED
+    // fan — same offsets under any seed, so the burst is geometry, not dice ---
+    const burstAt = (sd) => {
+        const s = newSim(sd)
+        s.enemies = [{ x: 2000, y: 200, vx: 0, vy: 0, type: 'pod', state: 'drift', carry: null }]
+        s.player.invuln = 100000
+        s.lasers.push({ x: 1995, y: 200, vx: 20, vy: 0, life: 60 })
+        s.step({})
+        return s.enemies.filter((e) => e.type === 'swarmer').map((e) => `${Math.round(e.x)},${Math.round(e.y)}`).sort().join(' ')
+    }
+    const burstA = burstAt(11)
+    ok(burstA.split(' ').length === SWARM_BURST, `a laser-killed pod bursts into ${SWARM_BURST} swarmers`, burstA)
+    ok(burstA === burstAt(99), 'the burst fan is FIXED — identical offsets under any seed (rand-FREE, the seedpin holds)')
+    {
+        // a BOMB-killed pod does NOT burst — the detonation cleared the window.
+        const s = newSim(43)
+        s.enemies = [{ x: s.player.x + 50, y: s.player.y, vx: 0, vy: 0, type: 'pod', state: 'drift', carry: null }]
+        s.player.invuln = 100000
+        s.bombs = 3
+        s.step({ bomb: true })
+        ok(s.enemies.filter((e) => e.type === 'swarmer').length === 0 && s.events.some((e) => e.t === 'killPod'),
+            'a BOMB-killed pod does NOT burst — the detonation cleared the window (#9391\'s law)')
+    }
+
+    // --- the mine: a bomber's floating weapon ---
+    {
+        const s = newSim(77)
+        s.enemies = [{ x: 2000, y: 150, vx: 0.25, vy: 0, type: 'bomber', state: 'drift', carry: null, cool: 1 }]
+        s.player.invuln = 100000
+        let dropped = false
+        for (let i = 0; i < 5 && !dropped; i++) { s.step({}); dropped = s.events.some((e) => e.t === 'mineDrop') }
+        ok(dropped && s.mines.length >= 1, 'a bomber lays a floating mine (mineDrop) — "continually deposit mines"')
+        ok(s.mines.length && s.mines[0].vy === MINE_SINK && MINE_SINK > 0, 'the mine floats DOWN slowly')
+    }
+    {
+        // a mine inside the kill box kills the fighter under the grace law
+        const s = newSim(78)
+        s.player.x = 2000; s.player.y = 200; s.player.vx = 0; s.player.vy = 0
+        s.player.dark = 0; s.player.invuln = 0
+        s.mines = [{ x: 2000, y: 200, vx: 0, vy: MINE_SINK, life: 900 }]
+        let died = false
+        for (let i = 0; i < 3 && !died; i++) { s.step({}); died = s.events.some((e) => e.t === 'die') }
+        ok(died, 'a mine inside the kill box kills the fighter')
+    }
+    {
+        // the smart bomb eats the mines inside its window (#9391's law)
+        const s = newSim(79)
+        s.player.x = 2000; s.player.y = 200; s.player.invuln = 100000
+        s.bombs = 3
+        s.mines = [{ x: 2030, y: 200, vx: 0, vy: MINE_SINK, life: 900 }]
+        s.step({ bomb: true })
+        ok(s.mines.length === 0, 'the smart bomb eats the mines inside its window (#9391\'s law, extended)')
+    }
+    {
+        // the wave beat clears the sky of mines
+        const s = newSim(80)
+        s.enemies = []
+        s.mines = [{ x: 1000, y: 300, vx: 0, vy: MINE_SINK, life: 900 }]
+        s.player.invuln = 100000
+        s.step({})
+        ok(s.mines.length === 0, 'the wave beat clears the sky of mines')
+    }
+    {
+        // the laser PASSES THROUGH a mine — a hazard, not a target
+        const s = newSim(81)
+        s.player.invuln = 100000
+        s.mines = [{ x: 2000, y: 200, vx: 0, vy: MINE_SINK, life: 900 }]
+        s.lasers.push({ x: 1995, y: 200, vx: 20, vy: 0, life: 60 })
+        s.step({})
+        ok(s.mines.length === 1, 'the laser PASSES THROUGH the mine — a hazard, not a target')
+    }
+
+    // --- the pursuit discs: they home in on the SHIP and shoot at it ---
+    {
+        const s = newSim(87)
+        s.player.x = 2000; s.player.y = 200; s.player.vx = 0; s.player.vy = 0
+        s.enemies = [{ x: 2200, y: 200, vx: 0, vy: 0, type: 'baiter', state: 'hunt', carry: null }]
+        s.player.invuln = 100000
+        for (let i = 0; i < 5; i++) s.step({})
+        ok(s.enemies[0].vx < 0, 'a baiter accelerates toward the ship — the pursuit steer (it is astern)')
+    }
+    {
+        const s = newSim(82)
+        s.enemies = [{ x: (s.player.x + 120) % WORLD_WIDTH, y: s.player.y, vx: 0, vy: 0, type: 'baiter', state: 'hunt', carry: null, cool: 0 }]
+        s.player.invuln = 100000
+        let fired = false
+        for (let i = 0; i < 10 && !fired; i++) { s.step({}); fired = s.events.some((e) => e.t === 'eshot' && e.from === 'baiter') }
+        ok(fired, 'a baiter shoots at the ship inside the engagement window')
+    }
+    {
+        const s = newSim(83)
+        s.enemies = [{ x: (s.player.x + 120) % WORLD_WIDTH, y: s.player.y, vx: 0, vy: 0, type: 'swarmer', state: 'hunt', carry: null, cool: 0 }]
+        s.player.invuln = 100000
+        let fired = false
+        for (let i = 0; i < 10 && !fired; i++) { s.step({}); fired = s.events.some((e) => e.t === 'eshot' && e.from === 'swarmer') }
+        ok(fired, 'a swarmer shoots at the ship while it homes in')
+    }
+
+    // --- speedMode reads the 1981 rule LITERALLY: no living lander ---
+    {
+        const hot = newSim(85)
+        hot.enemies = [
+            { x: 1000, y: 200, vx: 0, vy: 0, type: 'mutant', state: 'hunt', carry: null },
+            { x: 2000, y: 200, vx: 0, vy: 0, type: 'baiter', state: 'hunt', carry: null },
+        ]
+        hot.player.invuln = 100000
+        hot.step({})
+        ok(hot.speedMode === true, 'speedMode reads the rule literally — mutants + roster hunters and NO lander run hot (#9649)')
+        const cool = newSim(86)
+        cool.enemies = [
+            { x: 1000, y: 200, vx: 0, vy: 0, type: 'mutant', state: 'hunt', carry: null },
+            { x: 2000, y: 200, vx: 0, vy: 0, type: 'lander', state: 'wander', carry: null },
+        ]
+        cool.player.invuln = 100000
+        cool.step({})
+        ok(cool.speedMode === false, 'a living lander keeps the wave cool — the endgame waits for the last lander')
+    }
+
+    // --- the roster dice ride the seeded stream: a wave-2 world replays ---
+    {
+        const script = (sd) => {
+            const s = createSim({ rand: seedRng(sd), height: 800 })
+            s.enemies = spawnWave(seedRng(sd), 2, 800) // force the wave-2 roster
+            for (let i = 0; i < 200; i++) s.step({})
+            return JSON.stringify(s.enemies.map((e) => `${Math.round(e.x)},${Math.round(e.y)}`))
+        }
+        ok(script(4242) === script(4242), 'a wave-2 roster world replays bit-exact under the same seed (#9649)')
+        ok(script(4242) !== script(4243), 'a different seed diverges — the roster dice are seeded, never Math.random')
+    }
 }
 
 // ---------------------------------------------------------------- seam laws ----

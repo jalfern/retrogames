@@ -182,18 +182,17 @@ patrol still climbs clear of the terrain and stays out of the dark. Any
 driving key or a tap hands the wheel back (shared blips). Since #3445 the seat
 is **mortal**, and since #3456 the planet is honest too (hunt mutants actually
 move and the landerless wave runs its speeders — see Honest gaps). **The claim
-is re-earned at #9597's ten: the patrol survives its horizon on 20/20 witness
-seeds and 19/20 holdout seeds** at the 150 s horizon under the doubled rescue
-economy — holdout 5091 bleeds out at wave 1 (the busier planet's honest cost;
-it survived the five-human world); banks min 25,200 + 12,700 among survivors
-(the dead seed banks 1,900 — #9612 re-earned the witness floor: the wave
-beat's survivor bonus moved it 25,400 → 25,200, one beat paying 800 for a
-street of eight; the holdout floor never moved), waves 20/20 + 19/20, hauls
-90 + 97 deliveries on 98 + 110 catches — the economy doubled with the street
-— haul deaths 7 + 10 and the seam's terrain cost 1 + 1, all still mortal
-(186 honest lives spent across 40 runs, worst seed bleeds 9 + 9; the floors
-moved WITH the measurement, law unchanged; WITNESS pins the claim to the
-witness so copy and measurement cannot drift apart).
+is re-earned at #9649's roster: the patrol survives its horizon on 18/20
+witness seeds and 18/20 holdout seeds** at the 150 s horizon — the second wave
+roster's floating mines and pursuit discs cost the old 20/20 + 19/20, and the
+attribution probe pins the drop to the new classes (mines 10 + 10, disc contact
+14 + 11, while rounds 37 + 33 and terrain 1 + 1 held flat — a fairness-stable
+cost, not a regression); banks min 27,000 + 1,900, waves 20/20 + 19/20, hauls
+67 + 59 deliveries on 85 + 65 catches, haul deaths 17 + 4 and the seam's
+terrain cost 1 + 1, all still mortal (209 honest lives spent across 40 runs,
+worst seed bleeds 10 + 10; the floors moved WITH the measurement, law unchanged;
+WITNESS pins the claim to the witness so copy and measurement cannot drift
+apart).
 
 ## Honest gaps
 
@@ -277,11 +276,39 @@ witness so copy and measurement cannot drift apart).
   through the draws + seed honesty, and the tells by copy. Six mutants own
   it: blow-never, blow-hum, void-floor-reachable, restore-early,
   floor-branch-lives, rebirth-unnamed — each red-proved.
-- **OPEN (#9391) — the second wave roster is missing.** After the first stage
-  the cabinet adds baiters (fast discs that shoot or ram), bombers (drop
-  floating mines), pods and swarmers (Wikipedia); this port's waves are
-  landers, mutants and the storm's rocks only, so late waves never change
-  shape.
+- **CLOSED by #9649 (2026-12-21) — the second wave roster was missing.** After
+  the first stage the cabinet grows the roster (Wikipedia — the source this gap
+  cited): "Baiters are fast moving discs that will shoot at or crash into the
+  player ship. Bombers continually deposit floating mines throughout the
+  playfield. Pods are slow moving objects that burst into a group of swarmers
+  when shot. Swarmers, like baiters, home in on the player ship while shooting
+  at it." Jarvis's own design intent (Retro Gamer, via the same article):
+  swarmers and pods attack the SHIP, never the astronauts, and baiters exist to
+  stop the fighter lingering. This port's waves were landers, mutants and the
+  storm's rocks only, so late waves never changed shape. Now the roster staggers
+  in one member per wave after the first — baiter at wave 2, bomber at 3, pod at
+  4, swarmers at 6 (the fifth wave is the Meteor Storm and rides pure, #3453's
+  no-join law) — then the mix persists and the counts grow to their caps (wave
+  20: 12 landers / 4 baiters / 2 bombers / 2 pods / 4 swarmers). The baiters and
+  swarmers pursue the ship and fire inside the #9391 engagement window; the
+  bombers layer the sky with floating mines that sink slowly, kill under the
+  grace law, are eaten by the smart bomb and cleared by the wave beat — and the
+  laser PASSES THROUGH them (a mine is a hazard, not a target); a pod bursts
+  into three swarmers when shot (a fixed fan, rand-FREE — the seedpin holds by
+  construction) and a BOMB-killed pod does NOT burst (the detonation cleared the
+  window, #9391's law). The table is this port's own, scaled to the cabinet's
+  (lander 150 / mutant 1500 / meteor 250): baiter 500 / bomber 400 / swarmer
+  300 / pod 200 — the pod pays least because shooting it feeds three hunters
+  back. Every die rides the seeded stream; the mine drop, the fire cadences and
+  the burst fan are geometry-seeded / rand-FREE, so the wave-1 stream stays
+  bit-exact and every wave-2+ world replays under ?seed=N. speedMode now reads
+  the 1981 rule LITERALLY — no living lander, not "every enemy a mutant" — so a
+  dead planet's converted wave (mutants + roster, no landers) runs hot like the
+  cabinet's does. The audit floors moved WITH the measurement (#9649 re-pin):
+  survival 20/19 → 18/18, and the attribution probe pins the cost to the new
+  classes (mines 10 + 10, pursuit-disc contact 14 + 11) while rounds (37 + 33)
+  and terrain (1 + 1) held flat — a fairness-stable cost, law unchanged.
+  Red-proved: disabling podBurst reddens the burst law.
 - **OPEN (#9391) — landers drop in all at once.** The cabinet's landers
   teleport into the level in staggered waves through the beat; this port's
   `spawnWave` places the whole field at the wave instant, so the pressure
