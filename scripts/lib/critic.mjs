@@ -268,6 +268,174 @@ export function namedVerdictWord({ pairVerdicts, absScores, target, routeChanged
   return "CAN'T TELL"
 }
 
+// ------------------------------------------------------- cross-fire ledger
+//
+// #8853: the pair leg's agreement rule (#7554) checks two swapped runs WITHIN
+// one fire, but nothing checked fires against each other — and the store shows
+// what that cost. PR #8747's five REJECTs blocked five different signatures
+// (animation, animation, camera+look, effects, look) on sheets lane a measured
+// near-identical (mean abs diff 2.945/255, delta confined to background
+// bands); #9385 fired twice at the SAME head four minutes apart and blocked a
+// different quality each time; #9410 took three REJECTs across three heads.
+// At temp 0 the blocking letter on an unchanged sheet is a coin flip (the
+// judge is non-deterministic via continuous batching — lane a's flip
+// reproduction), so a gauge that rotates its block across near-identical
+// evidence is one unstable instrument reading noise, and every rejection sent
+// the worker to chase a different phantom (Jon on #8855: "we have to be
+// careful about getting stuck blocking something and letting the workers keep
+// trying and failing").
+//
+// The ledger's answer is bounded retries on MEASURED evidence, not a bypass:
+// the verdict stays REJECT and the gate keeps blocking; what changes is that a
+// second-or-later REJECT on substantially identical evidence says
+// CRITIC-STUCK — do not re-record on this evidence, take another slice
+// (#8522 item 3) — and files the ledger on a critic-health issue so the
+// instrument failure is tracked apart from slice quality. The materiality
+// measurement (the pixels, not the judge's mood and not the worker's intent)
+// is the "material reason to expect a different outcome" test: unchanged
+// evidence refuses the spin; changed evidence resets the ledger and the fresh
+// judgment stands alone. Fail-open everywhere: an unreadable store or an
+// unmeasured sheet never trips — the gate's conservative read stands.
+
+// The qualities a fire judged WORSE — the blocking signature. A REJECT exists
+// only when this is non-empty (#8522's pass rule blocks only on side 'before').
+export function blockingSet(pairVerdicts) {
+  return Object.keys(pairVerdicts || {})
+    .filter((k) => pairVerdicts[k] && pairVerdicts[k].side === 'before')
+    .sort()
+}
+
+// #8853: the PR's filed verdict history from the squad store — every verdict
+// record whose `pr` matches, oldest first. Fail-open: an unreadable or absent
+// store reads as empty history (today's behaviour), never a new failure mode.
+// Zero-call fire failures never reach the store (#8462 exits before filing);
+// the fireFailed filter is defence in depth for hand-filed records.
+export function readPrVerdictHistory(storeRoot, slug, pr) {
+  const out = []
+  try {
+    const root = join(storeRoot, slug, 'verdicts')
+    if (!existsSync(root)) return out
+    const prNum = Number(pr)
+    for (const headDir of readdirSync(root)) {
+      const d = join(root, headDir)
+      let files
+      try { files = readdirSync(d).filter((f) => /^verdict-.*\.json$/.test(f)) } catch { continue }
+      for (const f of files) {
+        let rec
+        try { rec = JSON.parse(readFileSync(join(d, f), 'utf8')) } catch { continue }
+        if (rec.fireFailed || rec.pr == null || Number(rec.pr) !== prNum) continue
+        out.push({
+          stamp: String(rec.stamp || ''), head: String(rec.headSha || headDir || '').toLowerCase(),
+          dir: d, file: f, verdict: String(rec.verdict || '').toUpperCase(),
+          blocking: blockingSet(rec.pairVerdicts),
+        })
+      }
+    }
+  } catch { /* fail-open: empty history */ }
+  return out.sort((a, b) => a.stamp.localeCompare(b.stamp))
+}
+
+// #8853: the sheet-pixel materiality between two fires — the percent of pixels
+// that differ beyond a per-channel tolerance (encoding noise), the filmstrip's
+// jitter convention applied across fires instead of within one. Sheets are
+// composed by the same builder at the same geometry, so identical evidence
+// composes identical dimensions; a dimension mismatch IS a material change
+// (the layout moved). Fail-open: anything unmeasurable returns null and
+// stuckAssess never trips on null — a stuck finding needs proof, never a guess.
+export const SHEET_STUCK_DIFF_PCT = Number(process.env.CRITIC_STUCK_DIFF_PCT || 1)
+const SHEET_DIFF_TOL = 12
+
+const pngDims = (buf) => {
+  if (buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47) return null
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20)
+  return w && h ? { w, h } : null
+}
+
+// #8853: batch sheet diff — ONE Chrome for all pairs (a fire may block
+// qualities on both cameras; spinning Chrome per pair would tax every reject).
+// Per pair: missing sheet -> null (unmeasured), dimension mismatch -> 100 (the
+// layout moved = material), else the percent of pixels differing beyond the
+// tolerance. Fail-open: a pair Chrome cannot decode is null, never a guess.
+export async function sheetDiffPctMulti(pairs) {
+  const out = pairs.map(() => null)
+  const measurable = []
+  for (let i = 0; i < pairs.length; i++) {
+    const [aPath, bPath] = pairs[i]
+    try {
+      if (!existsSync(aPath) || !existsSync(bPath)) continue
+      const da = pngDims(readFileSync(aPath)), db = pngDims(readFileSync(bPath))
+      if (!da || !db) continue
+      if (da.w !== db.w || da.h !== db.h) { out[i] = 100; continue }
+      measurable.push(i)
+    } catch { /* unmeasurable */ }
+  }
+  if (!measurable.length) return out
+  let browser
+  try {
+    browser = await launchChrome({ channel: 'chrome', quiet: true })
+    const page = await browser.newPage()
+    const res = await page.evaluate(async ([items, tol]) => {
+      const load = (s) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = `data:image/png;base64,${s}` })
+      const cv = document.createElement('canvas')
+      const ctx = cv.getContext('2d', { willReadFrequently: true })
+      const draw = (img) => { cv.width = img.width; cv.height = img.height; ctx.drawImage(img, 0, 0); return ctx.getImageData(0, 0, cv.width, cv.height).data }
+      const per = []
+      for (const [a64, b64] of items) {
+        const [ia, ib] = await Promise.all([load(a64), load(b64)])
+        const da = draw(ia), db = draw(ib)
+        let diff = 0
+        for (let i = 0; i < da.length; i += 4) {
+          if (Math.abs(da[i] - db[i]) > tol || Math.abs(da[i + 1] - db[i + 1]) > tol || Math.abs(da[i + 2] - db[i + 2]) > tol) diff++
+        }
+        per.push((diff / (da.length / 4)) * 100)
+      }
+      return per
+    }, [measurable.map((i) => [readFileSync(pairs[i][0]).toString('base64'), readFileSync(pairs[i][1]).toString('base64')]), SHEET_DIFF_TOL])
+    measurable.forEach((i, k) => { out[i] = Math.round((res[k] ?? 0) * 100) / 100 })
+  } catch {
+    /* everything unmeasurable stays null — fail-open */
+  } finally {
+    if (browser) await browser.close().catch(() => {})
+  }
+  return out
+}
+
+// Single-pair convenience (and the section E entry point): same conventions.
+export async function sheetDiffPct(aPath, bPath) {
+  return (await sheetDiffPctMulti([[aPath, bPath]]))[0]
+}
+
+// #8853: is this REJECT stuck on its evidence? Pure logic — criticcheck runs
+// it on fixture records, no endpoint and no Chrome.
+//   history:        readPrVerdictHistory output (oldest first), EXCLUDING the
+//                   fire being assessed.
+//   currentBlocking: this fire's blockingSet.
+//   sheetIdentical: the materiality measurement against the most recent prior
+//                   REJECT fire's stored judging-after sheet. true = the
+//                   evidence is substantially identical; false = it changed
+//                   materially (ledger resets); null = unmeasured (never trip).
+export function stuckAssess({ history, currentBlocking, sheetIdentical }) {
+  if (!currentBlocking || !currentBlocking.length) return { state: 'pass-or-cant' }
+  const prior = (history || []).filter((h) => h.verdict === 'REJECT' && h.blocking && h.blocking.length)
+  if (!prior.length) return { state: 'fresh', note: 'first REJECT on this PR in the store — judged on its own' }
+  const last = prior[prior.length - 1]
+  if (sheetIdentical !== true) {
+    return {
+      state: 'fresh',
+      note: sheetIdentical === false
+        ? 'evidence materially changed since the last reject — fresh judgment, ledger reset'
+        : 'sheet materiality unmeasured — no trip (fail-open; the gate keeps its conservative read)',
+    }
+  }
+  const repeat = currentBlocking.filter((q) => last.blocking.includes(q))
+  const rotated = currentBlocking.filter((q) => !last.blocking.includes(q))
+  return {
+    state: 'stuck', trip: true, repeat, rotated,
+    priorStamp: last.stamp, priorHead: last.head, priorBlocking: last.blocking,
+    note: `two rejects on substantially identical evidence — ${repeat.length ? `repeat: [${repeat.join(', ')}]` : ''}${repeat.length && rotated.length ? '; ' : ''}${rotated.length ? `rotated: [${rotated.join(', ')}]` : ''} — the gauge is stuck on this evidence`,
+  }
+}
+
 // ---------------------------------------------------------------- endpoint
 
 export async function resolveEndpoint(provider = 'omlx') {

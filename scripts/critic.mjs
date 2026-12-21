@@ -93,6 +93,7 @@ import {
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule,
   resolveEndpoint, judgeCall, buildSheet, recordingFrames, recordingRuns, recordingCamSplit,
   simTracesIdentical, referenceSheets, formatVerdict,
+  blockingSet, readPrVerdictHistory, sheetDiffPctMulti, stuckAssess, SHEET_STUCK_DIFF_PCT,
   markerLine, postComment, pool,
 } from './lib/critic.mjs'
 import { zeroCallRecord } from './lib/zerocall.mjs'
@@ -405,10 +406,63 @@ async function judge() {
     console.error(`critic: JUDGE FIRE FAILED (#8462) — ${callMeta.calls} calls, ${callMeta.errors} errors, ZERO successful judge calls${ep ? ` on ${ep.base}` : ''}. No judgment was rendered: no marker posted, no store record filed, no reject counted. Re-fire when the endpoint answers — the seat can re-kick the same head. Record: ${out}`)
     process.exit(3)
   }
+  // #8853: the cross-fire ledger. A REJECT that repeats on substantially
+  // identical evidence is a stuck gauge, not a second degradation — the
+  // verdict stays REJECT and the merge gate keeps blocking (untouched), but
+  // the fire says CRITIC-STUCK: do not re-record on this evidence, take
+  // another slice (#8522 item 3). The materiality measurement is the
+  // "material reason to expect a different outcome" test: unchanged evidence
+  // refuses the spin, changed evidence resets the ledger and the fresh
+  // judgment stands alone. Fail-open: an unreadable store or an unmeasured
+  // sheet never trips — the gate's conservative read stands.
+  let ledger = null
+  if (verdict === 'REJECT' && pr && slug) {
+    try {
+      const history = readPrVerdictHistory(storeRoot, slug, pr)
+      const currentBlocking = blockingSet(pairVerdicts)
+      let sheetIdentical = null
+      let diffPct = null
+      const prior = history.filter((h) => h.verdict === 'REJECT' && h.blocking.length)
+      const lastPrior = prior.length ? prior[prior.length - 1] : null
+      if (lastPrior) {
+        // Materiality across the evidence the REJECT actually rode on: the
+        // after-side sheets of every camera the blocked qualities use (the
+        // judging camera for animation/board/tricks/effects, the game camera
+        // for camera/park/look/momentum). Per camera the abs sheet (no word
+        // band) when both fires carry it, else the first worded sheet on both
+        // sides. ALL cameras must measure identical for the ledger to hold —
+        // one unmeasured pair keeps the fire fail-open (never a trip).
+        const cams = [...new Set(currentBlocking.map((k) => QUALITIES.find((q) => q.key === k)?.camera).filter(Boolean))]
+        const pairs = []
+        for (const cam of cams) {
+          for (const f of [`${cam}-after-abs.png`, `${cam}-after-NORTH.png`, `${cam}-after-SOUTH.png`]) {
+            const cur = join(sheetDir, f), prev = join(lastPrior.dir, f)
+            if (existsSync(cur) && existsSync(prev)) { pairs.push([cur, prev]); break }
+          }
+        }
+        if (pairs.length) {
+          const diffs = await sheetDiffPctMulti(pairs)
+          const measured = diffs.filter((d) => d != null)
+          diffPct = measured.length ? Math.max(...measured) : null
+          sheetIdentical = pairs.length && measured.length === pairs.length && measured.every((d) => d <= SHEET_STUCK_DIFF_PCT)
+        }
+      }
+      ledger = stuckAssess({ history, currentBlocking, sheetIdentical })
+      ledger.sheetDiffPct = diffPct
+      ledger.thresholdPct = SHEET_STUCK_DIFF_PCT
+      if (ledger.state === 'stuck') {
+        console.error(`critic: CRITIC-STUCK (#8853) — this REJECT repeats on substantially identical evidence (sheet diff ${diffPct ?? '?'}% ≤ ${SHEET_STUCK_DIFF_PCT}%; prior fire ${ledger.priorStamp} at ${(ledger.priorHead || '').slice(0, 7)} blocked [${ledger.priorBlocking.join(', ')}], this one blocks [${currentBlocking.join(', ')}]). ${ledger.note}. Do NOT re-record or re-fire on this evidence: the verdict stays REJECT and the merge stays blocked, the slice parks on a critic-health issue and the lane takes another slice (#8522 item 3).`)
+      }
+    } catch (e) {
+      console.error(`critic: ledger read failed (${String(e.message).split('\n')[0]}) — the verdict stands, no stuck assessment (#8853 fail-open)`)
+      ledger = null
+    }
+  }
   const record = {
     stamp, verdict, target, strictness, strictnessGiven, run: filterRun || null, lowWhy: lowWhy || null, barNote: barNote || null,
     routeChanged, targetCant, cantToJon: targetCant,
     pairVerdicts, pairRuns, absScores, gaps, meta, headSha: headSha || null, pr: pr || null,
+    criticLedger: ledger,
     body,
   }
   // #8347: defense in depth — even with the key stripped from meta and the
@@ -430,6 +484,11 @@ async function judge() {
         routeChanged, targetCant, cantToJon: targetCant, calls: callMeta.calls, secs: callMeta.secs,
         promptTokens: callMeta.promptTokens, completionTokens: callMeta.completionTokens,
         machine: ep?.machine ?? null, model: ep?.model ?? null,
+        // #8853: critic failures tracked separately from slice quality —
+        // `stuck` counts gauge failures on unchanged evidence apart from
+        // plain rejections; the measured sheet diff rides along.
+        stuck: ledger?.state === 'stuck' ? true : undefined,
+        sheetDiffPct: ledger?.sheetDiffPct ?? null,
       }) + '\n')
       storeRel = `${slug}/verdicts/${headSha || 'no-head'}/${storeFile}`
       sha256 = createHash('sha256').update(readFileSync(join(dir, storeFile))).digest('hex')
@@ -439,7 +498,10 @@ async function judge() {
     }
   }
 
-  const posted = pr && has('post') ? markerLine(verdict, headSha, storeRel, sha256) + '\n\n' + body : null
+  const stuckNote = ledger?.state === 'stuck'
+    ? `\n\nCRITIC-STUCK (#8853): this REJECT repeats on substantially identical evidence — sheet diff ${ledger.sheetDiffPct ?? 'unmeasured'}% against the ${ledger.thresholdPct}% threshold; the prior fire (${ledger.priorStamp}, head ${(ledger.priorHead || '?').slice(0, 7)}) blocked [${(ledger.priorBlocking || []).join(', ')}], this one blocks [${blockingSet(pairVerdicts).join(', ')}]. ${ledger.note}. The judge's blocking letter on unchanged evidence is noise, not a second degradation: do NOT re-record or re-fire on this evidence. The verdict stays REJECT and the merge stays blocked (the gate is untouched); the slice parks on the critic-health issue this fire files, and the lane takes another slice (#8522 item 3).`
+    : ''
+  const posted = pr && has('post') ? markerLine(verdict, headSha, storeRel, sha256) + '\n\n' + body + stuckNote : null
   console.log('')
   console.log(posted ? markerLine(verdict, headSha, storeRel, sha256) : '')
   console.log(body)
@@ -449,6 +511,44 @@ async function judge() {
     if (!sha256) console.error('critic: WARNING — no store record behind this marker: the merge gate refuses a PASS that is not store-backed (#7995); re-run with --store <slug>')
     postComment({ pr, body: posted })
     console.error(`critic: verdict posted on PR #${pr} (the merge gate reads the marker and re-hashes the store record)`)
+  }
+
+  // #8853: critic failures tracked separately from slice quality — a stuck
+  // gauge files (or appends to) ONE critic-health issue per PR, carrying the
+  // ledger: heads, blocking sets, the measured sheet diff. This is the
+  // instrument's repair ticket, not a question and not a park on Jon: the
+  // slice itself follows #8522 item 3 (the lane takes another slice). Fail-open
+  // like the third-reject note: a filing trouble never changes the exit code.
+  if (posted && ledger?.state === 'stuck') {
+    try {
+      const repo = process.env.REPO || 'jalfern/retrogames'
+      const title = `critic gauge stuck on ${slug || 'squad'} PR #${pr} — repeat REJECT on unchanged evidence`
+      const ledgerLines = [
+        `CRITIC-STUCK on PR #${pr} (head ${(headSha || '?').slice(0, 7)}, target "${target}", store ${slug || '<none>'}).`,
+        '',
+        `${ledger.note}.`,
+        `Sheet diff vs the prior fire: ${ledger.sheetDiffPct ?? 'unmeasured'}% (threshold ${ledger.thresholdPct}%).`,
+        `Prior fire: ${ledger.priorStamp} at head ${(ledger.priorHead || '?').slice(0, 7)}, blocked [${(ledger.priorBlocking || []).join(', ')}].`,
+        `This fire: ${stamp}, blocked [${blockingSet(pairVerdicts).join(', ')}].`,
+        '',
+        'The merge gate is untouched — the REJECT still blocks. The lane takes another slice (#8522 item 3); this issue tracks the INSTRUMENT: the pair leg rotates its blocking quality across near-identical sheets (#8853: #8747 five fires, five signatures; #9385 two fires at one head; #9410 three fires).',
+      ].join('\n')
+      let existing = []
+      try {
+        existing = JSON.parse(execFileSync('gh', ['issue', 'list', '--repo', repo, '--label', 'critic-health', '--state', 'open', '--limit', '100', '--json', 'number,title'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }))
+      } catch { existing = [] }
+      const hit = existing.find((i) => i.title === title)
+      if (hit) {
+        execFileSync('gh', ['issue', 'comment', String(hit.number), '--repo', repo, '--body-file', '-'], { input: ledgerLines, encoding: 'utf8' })
+        console.error(`critic: stuck ledger appended to critic-health issue #${hit.number}`)
+      } else {
+        try { execFileSync('gh', ['label', 'create', 'critic-health', '--repo', repo, 'color', 'e11111', '--description', 'critic instrument failures, tracked apart from slice quality (#8853)'], { encoding: 'utf8', stdio: 'ignore' }) } catch { /* exists */ }
+        const url = execFileSync('gh', ['issue', 'create', '--repo', repo, '--title', title, '--body-file', '-', '--label', 'critic-health'], { input: ledgerLines, encoding: 'utf8' }).trim()
+        console.error(`critic: stuck ledger filed as critic-health issue — ${url}`)
+      }
+    } catch (e) {
+      console.error(`critic: critic-health issue failed (${String(e.message).split('\n')[0].slice(0, 120)}) — the verdict stands`)
+    }
   }
 
   // Third-reject note (#8522 item 3, replacing #7781 item 8 / #7941's
