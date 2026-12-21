@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { attractFrame, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { CELL_SIZE, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp } from './sim.js'
+import { CELL_SIZE, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from './sim.js'
 
 // CENTIPEDE (#1473 batch 16) — the Feb port's score was dead, one touch was
 // instant hard-reset, cut bodies never grew heads, and the mushroom field
@@ -80,6 +80,9 @@ const CentipedeGame = () => {
         let munchAlt = false           // two-syllable click-et-a texture
         let scorpionAt = SCORPION_EVERY // tick the next scorpion crosses
         let fleaAt = 0                  // earliest tick a high shot may summon again
+        let sideHeadsArmed = false      // #9567 — the column bottomed out; heads are coming
+        let sideHeadAt = 0              // #9567 — tick of the next emergence
+        let sideHeadsBorn = 0           // #9567 — heads emerged this run (witness)
 
         // --- #3604 menagerie: fairness of entry + the mushroom rain --------
         // The spider enters on a side, in its roaming band (never inside the
@@ -206,6 +209,12 @@ const CentipedeGame = () => {
 
         const spawnCentipede = () => {
             state.centipedes = []
+            // #9567 — a rebuilt column re-arms nothing: side heads belong to
+            // the wave that bottomed out and die with it (they ride this same
+            // array), so the emergence latch resets with every rebuild —
+            // wave-up, respawn, fresh run. Death is the arcade's breather.
+            sideHeadsArmed = false
+            sideHeadAt = 0
             // #3631 — the wave the field rebuilds on sets the column's pace.
             const spd = waveSpeed(wave)
             // Head
@@ -252,6 +261,7 @@ const CentipedeGame = () => {
             revivedTotal = 0 // #3664
             bitesTotal = 0 // #3726
             stingsTotal = 0 // #3726
+            sideHeadsBorn = 0 // #9567
             over = false
             isAttractMode = false
             init()
@@ -632,6 +642,31 @@ const CentipedeGame = () => {
                     killPlayer()
                 }
             })
+
+            // #9567 — SIDE-HEADS: the second half of the bottom law. The moment
+            // the column's front touches the crawl floor the garden fights back:
+            // one-segment heads emerge from the screen edges and patrol the
+            // player band — same array, same laws (contact kill, bullet hit,
+            // venom, the spider's appetite) — until the wave is cleared. The
+            // latch arms once; every emergence dice (side, row, jitter) rides
+            // the run's stream, so ?seed=N replays stay bit-exact.
+            if (!sideHeadsArmed && state.centipedes.some((c) => c.crawl)) {
+                sideHeadsArmed = true
+                sideHeadAt = tickN + sideHeadEvery(wave)
+            }
+            if (sideHeadsArmed && state.centipedes.length) {
+                const heads = state.centipedes.filter((c) => c.side).length
+                if (heads < SIDE_HEAD_CAP && tickN >= sideHeadAt) {
+                    const seg = sideHeadSpec(rand, wave, state.width, state.height)
+                    state.centipedes.push(seg)
+                    sideHeadsBorn++
+                    sideHeadAt = tickN + sideHeadEvery(wave) + Math.floor(rand() * SIDE_HEAD_JITTER)
+                    // The emergence tells: a pale burst at the edge cell and a
+                    // low burrowing chirp — the head announces where it lands.
+                    burst(seg.x, seg.y, '#ffffff', 5, 0)
+                    audioController.playSweep(240, 90, 0.16, 'sawtooth', 0.08)
+                }
+            }
 
             // #3632 — THE MUNCH. The swarm is never silent: its column clacks
             // as it moves, two syllables alternating, and munchCue (sim.js)
@@ -1347,6 +1382,7 @@ const CentipedeGame = () => {
                 revivedTotal = 0 // #3664
                 bitesTotal = 0 // #3726
                 stingsTotal = 0 // #3726
+                sideHeadsBorn = 0 // #9567
                 over = false
                 isAttractMode = false
                 keys.ArrowLeft = keys.ArrowRight = keys.ArrowUp = keys.ArrowDown = keys.Space = false
@@ -1378,6 +1414,8 @@ const CentipedeGame = () => {
                 rearSpd: Math.round(100 * state.centipedes.reduce((m, c) => Math.max(m, c.spd || 1), 1)) / 100,
                 bites: bitesTotal, // #3726 — spider devours this run
                 stings: stingsTotal, // #3726 — scorpion stings this run
+                sideHeads: state.centipedes.filter((c) => c.side).length, // #9567 — emerged heads alive
+                sideBorn: sideHeadsBorn, // #9567 — heads emerged this run
                 fast: state.centipedes.filter((c) => c.fast).length, // #3726 — red segments live
                 playerX: Math.round(state.player.x),
                 playerY: Math.round(state.player.y),
@@ -1433,6 +1471,17 @@ const CentipedeGame = () => {
                     if (!seg) return false
                     state.scorpion = { x: seg.x, y: seg.y, vx: 4, vy: 0, wobble: 0 }
                     return true
+                },
+                // #9567 — stage the bottom law on demand: pin the whole column
+                // to the crawl floor and arm the emergence clock, so the harness
+                // can watch side-heads arrive without waiting out the descent
+                // (the next ticks' laws do the rest — no sim bypass).
+                bottom: () => {
+                    const floor = crawlFloor(state.height)
+                    state.centipedes.forEach((c) => { c.y = floor; c.crawl = true })
+                    sideHeadsArmed = true
+                    sideHeadAt = tickN
+                    return state.centipedes.length
                 },
             }
         }

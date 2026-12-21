@@ -209,3 +209,47 @@ export const crawlClamp = (c, height) => {
     }
     return c.crawl
 }
+
+// #9567 — SIDE-HEADS, the second half of the bottom law. Same Wikipedia
+// sentence the crawl law quotes: "…one-segment 'head' centipedes will
+// periodically appear from the side. This continues until the player has
+// eliminated both the original centipede and all heads." Before this law the
+// floor held the column but the garden went quiet — bottoming out was the
+// end of the threat instead of its climax. Now, once the column's front
+// touches the floor, one-segment heads emerge from the screen edges and
+// patrol the player band until the wave is cleared. They ride the column's
+// own array, so every law they meet (contact kill, bullet hit, venom, the
+// spider's appetite) is the shipped law, and `length === 0` stays the only
+// wave gate: the field rebuilds when the column AND all heads are gone —
+// the Wikipedia sentence, exactly.
+// Dice at spawn only (side, row, cadence jitter ride the run's stream —
+// the menagerie's own pattern), so ?seed=N replays stay bit-exact.
+
+export const SIDE_HEAD_CAP = 4     // heads alive at once — screen fairness
+export const SIDE_HEAD_ROWS = 3    // emergence rows on/above the crawl floor
+export const SIDE_HEAD_JITTER = 60 // ticks of randomness under each gap
+
+// The emergence cadence (ticks): ~4 s at wave 1, tightening 20 per wave to a
+// 2 s floor. Arcade cadence is UNVERIFIED — this is the honest shipped spec,
+// the same spirit as the menagerie's cadences.
+export const sideHeadEvery = (wave) => Math.max(120, 240 - (wave - 1) * 20)
+
+// The emergence spec: one head, one edge, one row. Rows sit ON or ABOVE the
+// crawl floor — the band the zapper can actually shoot from the pad (#9387's
+// window math); a row below it would be an untouchable pad-killer, a tax
+// instead of a threat. vx points inward, so the shared turn/drop law never
+// flips a freshly-arrived head back off the screen; the wall bounces walk it
+// down a row at a time until the floor pins it (the crawl law, untouched).
+export const sideHeadSpec = (rand, wave, width, height) => {
+    const fromLeft = rand() < 0.5
+    const row = Math.floor(rand() * SIDE_HEAD_ROWS)
+    return {
+        x: fromLeft ? 0 : width - 16,
+        y: crawlFloor(height) - row * CELL_SIZE,
+        vx: fromLeft ? 2 : -2,
+        vy: 0,
+        head: true,
+        side: true,
+        spd: waveSpeed(wave),
+    }
+}
