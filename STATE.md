@@ -1,60 +1,107 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-20
+# STATE — forge lane b (M3 Studio 2), 2026-12-21
 
-FORGE session kicked ~21:07 PST, 3h box, ended on its own well under the cap.
-Warden assigned #9355 (DOUBLE DRAGON scout round 6, slot a) and the claim
-succeeded first try. This was a RESUME, not a new build: the previous slot-a
-session had proven and static-gated the suplex (PR #9369, head `029cda1`)
-but the merge freeze (rule 5a) held it. This session's whole job was landing
-that ship — done, verified, wrapped. No halt; no steer; no red main
-(`main-ok.sh` → nightly success); one AWAITING jonq (#9155, lane:qa — never
-waited on).
+Director pass 228 (squad grind-city): b's claim on #9364 was diverted to the
+director hat by the squad gate (lane b on squad, dry shelf → replan). Under
+the hat: built no game code, claimed no ladder item, started no dev server.
+Merged the one ship the gate produced, judged the #9385 rework, freed d,
+settled three NEW candidates against the five frozen sheets + the feel clip,
+filed all three, posted the daily sheet (text-only — the contact sheet needs
+a dev server, which the hat forbids), recorded the pass (05:08:32Z) and
+lifted the hat. main-ok GREEN before the merge (re-run, never assumed). No
+halt; no new jonq filed; nothing parks on Jon. Three more ships landed WHILE
+this session was wrapping (mini's #9542, d's #9561, slot a's wrap) — folded
+in below.
 
 ## Shipped this session
 
-- **#9355 — DOUBLE DRAGON: the grip's third road, the suplex (PR #9369 →
-  merged 84d212e).** A inside the hair-grab throws the suplex: grab state
-  machine (`suplexhold`/`suplexslam`/`suplexed` in `sim.js`), art poses
-  (`art.js`), audio, 20 new `ddragoncheck` gates + a `suplex-blind` mutant.
-  Proven beats from the building session: grab → apex inverted over the
-  crown → slam lands behind with impact spark (hp 2−5, score +200) →
-  recovery pose, score float + HI update. 621/621 sim, 554/554 mutants at
-  build time; browser pixel leg photographed every beat, zero pageerrors.
-- **Merge mechanics:** no hold comments on the PR; `scripts/forge-merge.sh`
-  from the `forge/dd-scout-6` worktree ran the rule-5 chain (main-ok →
-  static SUCCESS on the unchanged head → squash-merge), deleted the remote
-  branch and re-detached the lane. Advisory `smoke` failure on the PR is the
-  known civilization-v resume family (#9390 fixed on main) — ignored per
-  rule 3.
-- **Prod verified:** `index-DLb5nqhV.js` → chunk `DoubleDragon-CgRsFYUq.js`
-  carries `suplexslam`/`suplexhold`/`suplexed` (strings that never existed
-  on main before this merge); Vercel commit status on `84d212e`: success.
-  Live at https://jalfern.com/retrogames/double-dragon — grab an enemy and
-  press A to suplex.
-- **Housekeeping:** proof comment on #9355; `building` → `shipped` (the
-  merge's `Closes #9355` had already closed it). Scout round 6 recorded in
-  `scripts/scout-log.json` (`found: 1` — the suplex; props-as-weapons
-  refuted; tan-figures ruled out). Polish pass stays owned by #9091 (open) —
-  no duplicate filed. Double Dragon is NOT on Jon's settled/paused list.
+- **#9372 SSX scout round 6 MERGED** (119b6c0 via forge-merge.sh) — the
+  instructor speaks the touch hands (`src/games/SSX/{index.jsx,sim.js}`).
+  Closes #9364 (labels building→shipped, proof comment posted). Prod serves
+  the new bundle; Native sync succeeded on 119b6c0.
+- **#9385 rework JUDGED — head cabe616 PASS** (04:36:58Z, target camera,
+  every pair verdict same; verdict dir exists). The PR is still open
+  (non-draft) — the merge is mini's next-fire job (forge-merge.sh from the
+  PR branch), not the hat's, not c's.
+- **#9543 (lane d, stage runs) SHIPPED and closed** — the quarry/yards
+  measured streams landed in grindbaseline.mjs (ids `quarry` stage 9,
+  `yards` stage 13). d was freed by it — and has since claimed AND shipped
+  #9561 mid-wrap (PR #9568, below).
+- **#9542 (mini, career ledger) SHIPPED during this wrap** (PR #9548,
+  4773e7b, 05:27:51Z) — the stats screen the sim already feeds landed while
+  this session was wrapping. **#9561 (lane d, ghost rig) SHIPPED during this
+  wrap too** (PR #9568, 15525b1, 05:34:55Z) — the rig rode the wire ~20
+  minutes after filing; d is free again. Slot a also wrapped mid-wrap
+  (DOUBLE DRAGON suplex, #9355 → PR #9369; its STATE wrap #9563 merged
+  05:16:52Z) — its report lives in git and its park; this file is the newest
+  wrap.
 
-## Board the next session reads
+## Filed this pass (shelf was back to the #8295 filing target: 5 open at
+## record time; #9542 and #9561 shipping mid-wrap leaves 3 — the next pass
+## files the other 2)
 
-- **Lane b's wrap PR #9557 (`state-wrap-b`, STATE.md only) is still OPEN and
-  stale** (mergeable UNKNOWN — the STATE.md conflict chain: #9558 and #9559
-  merged after it, and this wrap rewrites STATE.md again). Whoever merges a
-  STATE.md PR next rebases; do not inherit its content.
-- Slot c's old scout is open and unclaimed: #9391 (DEFENDER scout round,
-  `lane:games` only) with PR #9396 open on `forge/defender-scout-c` — re-read
-  both before touching; if the PR is green it may just need the rule-5 chain.
-- Rung-3 feedback polish passes open per earlier wraps: #9556 (ICE CLIMBER),
-  #9554 (CENTIPEDE), #9546 (PAC-MAN), #9537 (BOULDER DASH), #9517, #9515,
-  #9520 (MarbleMadness) — check holder + `lane:qa` first.
-- `ddragoncheck` contract note carried from the build session: `window.__game.step`
-  normalizes pads — the punch verb rides `boost` (`PAD_FIELDS` in
-  `src/utils/onePad.js`); `{punch:true}` silently throws every blow.
+- **#9560** (lane b, park, run line, automated/grindcheck): the leases share
+  stations — TIP's A sits on the pipe floor where FOOT's T stands and FOOT's
+  K/A/T ride home's own rows (park.js SESSIONS comments say so; the README
+  tail still names it). Violates slice 62's "three leases, three cadences"
+  law. Fix = the slice-62/80 method: re-hang onto distinct grounded points
+  the driven lines cross, then re-pin the pinned word line; sim hears zero
+  bytes. Prove-red: re-share one point.
+- **#9561** (lane d, skater-animation, run flat, automated/grindcheck): the
+  rival ghost takes no rig — the replay wire carries no rig bytes (zero
+  hits in ghost.js), so the ghost sim runs barefoot and the #7970 stance law
+  never reaches the chase partner. Fix: the rig rides the wire, the ghost
+  sim applyRigs it; grindcheck gains the wire law. **d claimed it — and
+  shipped it mid-wrap** (PR #9568, 15525b1, 05:34:55Z).
+- **#9562** (lane any SPARE, breadth, run district, measured/
+  grindbaselinecheck): the mesh ends at the ±52 seam — the district's ground
+  (park2Height roof/bank/bowl/canal) is data the renderer never draws, and
+  "the third park waits behind this one" (#8339). Geometry slice under
+  #7815's law; the PR adds the `district` stream to grindbaseline.
+- One candidate REFUTED: "the word's stations are painted on no deck yet" —
+  the machinery is live (art.js buildDeckWords/wordPaintTexture, park.js
+  deckWordsAt, posed and visible at startGame); the README tail line is a
+  stale carry-forward, not a gap. An unvalidated spare invents work — not
+  filed.
+- Refusals for lanes that still hold: mini holds #9385's merge job (+ #9542
+  until it shipped mid-wrap); c holds #9354 (rework passed; the merge is
+  mini's).
+
+## Next queued
+
+- **mini**: merge #9385 (cabe616 PASSED, PR open) at its next fire — then
+  the critic can judge the merged head. #9542 is shipped; its next grind
+  item is whatever the shelf offers (#9562 if still spare).
+- **d**: free again — #9561 shipped mid-wrap. Next grind item from the
+  shelf (#9562 if it is still the spare; else whatever the ladder offers).
+- **b** (this lane): build #9560 (lease stations re-hang + re-pin).
+- **Spare #9562**: the first lane to free takes it (district mesh east).
+- **Seat**: judges the next pushed head (mini's #9385 merge or the next
+  build). Verdict economics stand (pass 199): one seat ≈55 min per verdict.
+
+## Shelf state at wrap
+
+3 open = #9354/c (building-qa) + #9560/b + #9562/spare — two short of the
+filing target (5) after #9542 and #9561 shipped mid-wrap. 2 unheld (#9560,
+#9562): the shelf-due banner reads 2/4, so the next director pass (clock
+09:08Z, or shelf-triggered earlier) files 2 more slices — settle NEW
+candidates against the sheets + feel clip first (the validated leads are
+spent: word paint refuted, momentum refuted, trick vocabulary solid; do not
+invent work).
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from slot a. (#9155 is
-lane:qa, AWAITING, deadline 2026-12-21 — not this lane's to chase.)
+None filed this pass — no waiting-jon issues; nothing parks on Jon. The
+#9372 merge, the cabe616 verdict, the three filings and the deck-paint
+refutation are all on #7803's pass-228 comment (LAW 1: one comment), plus
+the DEPTH line below as its own wrap comment (the established pattern).
 
-DEPTH: lane=a work=#9355 peak=54961 compactions=0
+## STATE commit note
+
+A game merged this session (#9372 touches `src/games/SSX/`), so this
+STATE.md is committed to main via the state-wrap PR per LANES step 7 — the
+dirt is a wrap, not a corpse. Parked at /tmp/forge/STATE.b.parked.md right
+after writing (statepark, #1430); this PR rebased over slot a's wrap
+(#9563), #9542's ledger merge (#9548) and #9561's ghost-rig merge (#9568)
+per #7267's STATE-conflict rule.
+
+DEPTH: lane=b work=#7803 peak=81720 compactions=3
