@@ -30370,6 +30370,183 @@ const WORDS62 = {
         `bad=${bad9204.length}${bad9204.length ? ': ' + bad9204.map((c) => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''} dressed=${dressed9204}/${KIT9204.length} kit=${KIT9204.length} open=${open9204} uncovered=${uncovered9204}`)
 }
 
+// ── #9513 — THE CORRIDOR GETS ITS STREET: the surrounds law ──
+// The scout round (222) read the stage-1 run at eye level: the corridor the
+// line ACTUALLY rides — the gap-lane shoulders the drop-in roll crosses, the
+// margins flanking the frozen flat run, the west field the late run faces —
+// wears bare jointed concrete while the dressed bands sit mid-distance. The
+// fix names the law in code (PLAZA_CORRIDOR_ANCHORS + PLAZA_CORRIDOR_KIT in
+// ambience.js) and seats the plaza line's skated features in designed
+// surrounds: curb lines and planted insets the lips sit in, kiosk mass and
+// lamp runs along the ride's edges, planters and benches at the shoulders,
+// and the crowd edges — six new STANDERS anchors where the line passes,
+// standing figures seated on the plaza's flat, never a new density pass. Two
+// NEW kinds join the renderer's own box/cylinder language: the curb (a stone
+// edge course with a planted inset) and the kiosk (a shop box with an awning
+// in the street's AWNING_HUES family; no kiosk on the shelf — docs/MODELS.md
+// enumerated — named here, never silent). Same law as #8948 and #9204,
+// extended not broken: explicit anchors, zero randomness, draw-only (sim.js
+// hears zero bytes), seated through groundHeightAt, clear of every feature
+// band by #8948's margins, of every win-line leg by #9042's predicate, and of
+// the frozen cruise polyline by the same 1.5 m the lens->skater line keeps.
+// The kit joins PROP_COLLIDERS through the same >= 1.5 m filter (#9001's
+// camera keep-off teeths only the occluding columns: the kiosk 2.8 and lamp
+// 3.2 stand above the lens->skater line; the curb's low course and the
+// planters stay off it). Prove-red: MUT=corridoroff empties
+// PLAZA_CORRIDOR_ANCHORS — the distributed dressing count falls to zero and
+// the wire row reddens.
+{
+    const ambRaw9513 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const artRaw9513 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9513 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: empty the corridor kit — the surrounds return to bare concrete
+    const ambMut9513 = MUT === 'corridoroff'
+        ? ambRaw9513.replace(/const PLAZA_CORRIDOR_ANCHORS = \[[\s\S]*?\n\]/, 'const PLAZA_CORRIDOR_ANCHORS = []')
+        : ambRaw9513
+    const n9513 = (s, sub) => s.split(sub).length - 1
+    const slice9513 = (s) => {
+        const i = s.indexOf('const PLAZA_CORRIDOR_ANCHORS = [')
+        const j = s.indexOf('export const PLAZA_CORRIDOR_KIT')
+        return i >= 0 && j > i ? s.slice(i, j) : ''
+    }
+    const slc9513 = slice9513(ambMut9513)
+    const PLAZA_CORRIDOR_KINDS9513 = ['curb', 'kiosk', 'lamp', 'planter', 'bench', 'bollard']
+    const kinds9513 = PLAZA_CORRIDOR_KINDS9513.filter((k) => slc9513.includes(`kind: '${k}'`)).length
+    const anchorCount9513 = (slc9513.match(/kind: '/g) || []).length
+    const spine9513 = ['curb', 'kiosk', 'lamp', 'planter'].every((k) => slc9513.includes(`kind: '${k}'`))
+    ok('#9513 the corridor surrounds law — the line\'s ridden corridor is dressed with the plaza\'s own shipped families plus two new street kinds, designed not scattered: PLAZA_CORRIDOR_KIT seats the skated features in designed surrounds along the gap-lane shoulders the drop-in roll crosses, the cruise\'s east wiggle margin, the west diagonal\'s margins and the west field the late run faces (curb lines and planted insets the lips sit in, kiosk mass and lamp runs at eye level beside the lane, planters and benches at the shoulders), the two new kinds (curb, kiosk) draw in the renderer\'s own box/cylinder language, the kit joins PROP_COLLIDERS through the same >= 1.5 m filter so the camera\'s sight-line walk refuses only its occluding columns, the crowd edges are STANDERS\' own (six standing figures where the line passes, never a new density pass), and the sim hears none of it; prove-red: MUT=corridoroff empties PLAZA_CORRIDOR_ANCHORS and the distributed-dressing count falls to zero',
+        n9513(ambMut9513, 'export const PLAZA_CORRIDOR_KIT = PLAZA_CORRIDOR_ANCHORS.map((a) => ({ ...a }))') === 1
+        && anchorCount9513 >= 26
+        && kinds9513 >= 5
+        && spine9513
+        && n9513(artRaw9513, '...PLAZA_CORRIDOR_KIT') === 1
+        && n9513(artRaw9513, "c.kind === 'curb'") === 1
+        && n9513(artRaw9513, "c.kind === 'kiosk'") === 1
+        && n9513(ambMut9513, '...PLAZA_CORRIDOR_KIT.filter(') === 1
+        && n9513(ambMut9513, 'curb: 0.6, kiosk: 1.2') === 1
+        && n9513(ambMut9513, 'curb: 0.45, kiosk: 2.8') === 1
+        && n9513(ambMut9513, "#9513 — the corridor's crowd edges") === 1
+        && !/PLAZA_CORRIDOR/.test(simRaw9513),
+        `anchors=${anchorCount9513} kinds=${kinds9513}/6 spine=${spine9513} artJoin=${n9513(artRaw9513, '...PLAZA_CORRIDOR_KIT')} curbBranch=${n9513(artRaw9513, "c.kind === 'curb'")} kioskBranch=${n9513(artRaw9513, "c.kind === 'kiosk'")} simClean=${!/PLAZA_CORRIDOR/.test(simRaw9513)}`)
+
+    // the runtime row — the shipped scene wears the law: every corridor anchor
+    // sits on flat plaza concrete, in bounds, off every feature band by #8948's
+    // expanded margins and off every win-line leg by #9042's strict predicate
+    // (block-local copies — its literals are block-scoped), >= 1.5 m from the
+    // frozen cruise polyline (the lens->skater line stays clear), out of the
+    // secret bowl; the six new crowd-edge standers wear the same predicates;
+    // every anchor carries scene geometry at eye level or mid-ground (the kit
+    // renderer covers every kind it names — a dropped kind reddens this row);
+    // the dressing is DISTRIBUTED along the corridor (every named zone wears
+    // its share — no cluster replaces the bare field); and the refusal set
+    // carries the kit's OCCLUDING columns only (the kiosk columns stand in
+    // PROP_COLLIDERS; the curb's low course and the planters stay off it —
+    // #9001's post law)
+    const ctx9513 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc9513 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9513 }) },
+        configurable: true, writable: true,
+    })
+    const THREE9513 = await import('three')
+    const AMBC9513 = await import('../src/games/GrindCity/ambience.js')
+    const AA9513 = await import('../src/games/GrindCity/art.js')
+    // guarded: pre-fix the exports don't exist yet — the reproduce reddens the
+    // rows through the length thresholds, not a crash (a crash without the
+    // verdict tail is a harness fault, #6203)
+    const KIT9513 = AMBC9513.PLAZA_CORRIDOR_KIT || []
+    const STAND9513 = (AMBC9513.STANDERS || []).slice(-6)
+    const scene9513 = new THREE9513.Scene()
+    AA9513.buildPark(scene9513)
+    await AA9513.buildCity(scene9513)
+    scene9513.updateMatrixWorld(true)
+    const meshes9513 = []
+    scene9513.traverse((o) => { if (o.isMesh) meshes9513.push(o.getWorldPosition(new THREE9513.Vector3())) })
+    const PB9513_BANDS = [
+        [-1, 13, -31, -17],      // the drop-in ramp
+        [-12, 30, -48, -31],     // the deck slab and its west fade seat
+        [-45, -25, -22, 10],     // the halfpipe
+        [-3, 13, 4, 10],         // the trench
+        [-1, 11, 1, 4.5],        // kicker K1
+        [-20, -14, -6.5, -3.5],  // kicker K2
+        [15.5, 21, -13.5, 1],    // THE SPOT and its pad
+        [-16, -2, -8, 4],        // the plaza rail's corridor
+        [21.5, 31.5, -6.5, 5],   // the apron
+    ]
+    const PB9513_LEGS = [
+        [2.9, 7.3, -25.5, -3.3],    // leg 0: drop-in bottom → gap-lane head
+        [2.0, 5.9, -6.3, 14.1],     // leg 1: the gap lane south
+        [-1.8, 5.0, 11.1, 17.8],    // leg 2: the south turn
+        [-9.0, 1.2, 4.7, 17.8],     // leg 3: the west climb
+        [-20.1, -6.0, -12.8, 7.7],  // leg 4: the west diagonal
+        [-28.0, -17.1, -30.3, -9.8],// leg 5: the north-west curve
+        [-28.0, -9.2, -36.8, -27.3],// leg 6: the north edge east
+    ]
+    // the frozen cruise polyline — byte-identical to #9204's (the same trace,
+    // ticks 340-700): my margins flank the same ridden path
+    const CRUISE9513 = [
+        [7.13, 12.78], [6.2, 12.17], [5.49, 13.01], [6.29, 13.72], [6.99, 12.95],
+        [6.25, 12.25], [5.56, 12.96], [6.24, 13.66], [6.93, 13], [6.29, 12.31],
+        [5.08, 12.66], [3.74, 12.63], [2.45, 12.27], [1.17, 11.9], [-0.1, 11.54],
+        [-1.38, 11.17], [-2.65, 10.81], [-3.92, 10.45], [-5.18, 10.09], [-6.43, 9.73],
+        [-7.69, 9.37], [-8.94, 9.02], [-10.2, 8.66], [-11.45, 8.3], [-12.71, 7.94],
+        [-13.96, 7.59], [-15.2, 7.23], [-16.45, 6.88], [-17.68, 6.48], [-18.9, 6.08],
+        [-20.12, 5.68], [-21.34, 5.28], [-22.56, 4.92], [-23.8, 4.62], [-25.03, 4.32],
+        [-26.32, 4.01], [-27.69, 3.67],
+    ]
+    const distToPath9513 = (x, z) => {
+        let best = Infinity
+        for (let i = 0; i + 1 < CRUISE9513.length; i++) {
+            const [ax, az] = CRUISE9513[i], [bx, bz] = CRUISE9513[i + 1]
+            const dx = bx - ax, dz = bz - az
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+            best = Math.min(best, Math.hypot(x - (ax + dx * t), z - (az + dz * t)))
+        }
+        return best
+    }
+    const legal9513 = (c) => {
+        if (c.x < -BOUND || c.x > BOUND || c.z < -BOUND || c.z > BOUND) return false
+        if (Math.abs(parkHeight(c.x, c.z)) > 1e-9) return false
+        for (const [x0, x1, z0, z1] of PB9513_BANDS) {
+            if (c.x > x0 - 1.5 && c.x < x1 + 1.5 && c.z > z0 - 1.5 && c.z < z1 + 1.5) return false
+        }
+        for (const [x0, x1, z0, z1] of PB9513_LEGS) {
+            if (c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1) return false
+        }
+        const r2 = ((c.x - SECRET.x) / SECRET.r) ** 2 + ((c.z - SECRET.z) / SECRET.r) ** 2
+        if (r2 < 1.2) return false
+        if (distToPath9513(c.x, c.z) < 1.5) return false
+        return true
+    }
+    const bad9513 = KIT9513.filter((c) => !legal9513(c))
+    const badStand9513 = STAND9513.filter((c) => !legal9513(c))
+    const dressed9513 = KIT9513.filter((c) => meshes9513.some((p) =>
+        Math.abs(p.x - c.x) < 1 && Math.abs(p.z - c.z) < 1 && p.y > 0.2 && p.y < 3.4)).length
+    // the DISTRIBUTED law: every named zone of the corridor wears its share —
+    // the gap-lane shoulders (z <= 2), the cruise's east wiggle margin (z >= 11),
+    // the west diagonal's margins (x <= -18, mid-z) and the west field (z <= -24)
+    const zone9513 = (fn) => KIT9513.filter(fn).length
+    const zShoulder9513 = zone9513((c) => c.z <= 2)
+    const zWiggle9513 = zone9513((c) => c.z >= 11)
+    const zDiagonal9513 = zone9513((c) => c.x <= -18 && c.z > -10 && c.z < 10)
+    const zField9513 = zone9513((c) => c.z <= -24)
+    if (prevDoc9513 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc9513, configurable: true, writable: true })
+    ok('#9513 the corridor surrounds\' runtime row — the shipped scene wears the law: every PLAZA_CORRIDOR_KIT anchor sits on flat plaza concrete, in bounds, off every feature band by #8948\'s expanded margins and off every win-line leg by #9042\'s strict predicate, >= 1.5 m from the frozen cruise polyline and out of the secret bowl; the six new crowd-edge standers wear the same predicates; every anchor carries scene geometry at eye level or mid-ground (the kit renderer covers every kind it names — a dropped kind reddens this row); the dressing is DISTRIBUTED along the corridor (every named zone wears its share — no cluster replaces the bare field); and the refusal set carries the kit\'s OCCLUDING columns only (the kiosk columns stand in PROP_COLLIDERS; the curb\'s low course and the planters stay off it — #9001\'s post law)',
+        bad9513.length === 0 && badStand9513.length === 0 && STAND9513.length === 6
+        && dressed9513 === KIT9513.length
+        && KIT9513.length >= 26
+        && zShoulder9513 >= 8 && zWiggle9513 >= 2 && zDiagonal9513 >= 4 && zField9513 >= 2
+        && AMBC9513.PROP_COLLIDERS.some((p) => Math.abs(p.x - 9) < 0.01 && Math.abs(p.z + 12) < 0.01)
+        && AMBC9513.PROP_COLLIDERS.some((p) => Math.abs(p.x + 22) < 0.01 && Math.abs(p.z + 9.5) < 0.01)
+        && !AMBC9513.PROP_COLLIDERS.some((p) => Math.abs(p.x - 9.5) < 0.01 && Math.abs(p.z + 6) < 0.01)
+        && !AMBC9513.PROP_COLLIDERS.some((p) => Math.abs(p.x - 13.5) < 0.01 && Math.abs(p.z + 8) < 0.01),
+        `bad=${bad9513.length}${bad9513.length ? ': ' + bad9513.map((c) => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''} standBad=${badStand9513.length} dressed=${dressed9513}/${KIT9513.length} kit=${KIT9513.length} zones=${zShoulder9513}/${zWiggle9513}/${zDiagonal9513}/${zField9513}`)
+}
+
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
 // `--mutate` parent reads — a crash without them is a harness fault, not a survivor.
 // A missed plant anchor (exit 2) is a harness fault too: the child ran pristine.
