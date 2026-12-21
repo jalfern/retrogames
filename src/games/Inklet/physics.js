@@ -207,9 +207,14 @@ export function createSim(level) {
                 let nvx = d.vx + tx * j
                 let nvy = d.vy + ty * j
                 d.spin -= j / (KAPPA * d.r) // torque of the friction impulse
-                // restitution on the normal component
-                nvx += -mat.e * vn * nx
-                nvy += -mat.e * vn * ny
+                // restitution on the normal component: apply the FULL impulse
+                // jn = -(1+e)·vn along the normal, so an approach vn rebounds
+                // at -e·vn — ground thuds at 8%, ink at 35%, the rubber band
+                // at 85%. (The old `-e·vn·n` term left v_n = vn·(1-e): still
+                // approaching, so NOTHING ever bounced — #9747's trampoline
+                // page is what exposed it.)
+                nvx += jn * nx
+                nvy += jn * ny
                 d.vx = nvx; d.vy = nvy
                 if (-vn > maxImpact) { maxImpact = -vn; impactPt = { x: cp.x, y: cp.y } }
             }
