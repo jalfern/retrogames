@@ -1,0 +1,70 @@
+# SUPER MARIO BROS (ORIGINAL) — the museum one-shot build
+
+The registry's `hidden: true` entry: the pristine first-pass engine generated in
+a single prompt before any iteration, reachable from the main Mario title's
+Options menu (`?`). It plays end to end (1-1 overworld, 1-2 underground, flag,
+castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
+
+## Look page (ART.md Rule 1, written with the #9736 art pass)
+
+- **What the player should remember seeing:** a 256x240 NES window — banded
+  blue sky with dithered seams, a brick ground band, and a small red-capped
+  runner stomping goombas under a black HUD band of pixel glyphs.
+- **Technique:** code pixel sprites at the original's resolution — 16px tiles,
+  1px/2px rect strokes, stepped-lobe scenery unions, a 5x7 glyph font for every
+  string. Never ripped art; the named classic is the bar for feel, never a
+  model sheet.
+- **Palette and light:** flat noon daylight — the sky blue #5c94fc family in
+  four banded steps, brick orange #c84c0c for ground and brick, NES green
+  #00a800 for scenery. No night, no glow: the era's light is flat and bright.
+- **The one thing that gets real care:** the coin's spin — an octagonal yellow
+  face with an embossed dark ring inset 1px, narrowing to dark-edged slivers
+  and a thin edge bar; the same sprite draws in the world and in the HUD
+  counter (#9736).
+- **What it must not look like:** SUPER MARIO, the sibling main title — this
+  one keeps the framer of the pre-iteration build; and BOULDER DASH, whose
+  horizon is its own letterbox grammar rather than the cart's brick-and-?
+  language.
+- **Ours:** engine, glyphs, scenery and spin language are all generated in
+  code from the era's rules; nothing is copied from the original's sprites.
+
+## Engine notes
+
+- One `useEffect` loop, fixed timestep (`FIXED_DT = 1000/60`), scaling the
+  256x240 viewBox to fit with letterbox bands; `imageSmoothingEnabled = false`.
+- Tiles: GROUND/BRICK/QUESTION/SOLID/USED/PIPE on a 15-row grid; two levels
+  (`LEVEL_1` overworld, `LEVEL_2` underground) built from compact def tables.
+- All text draws through the `GLYPHS` 5x7 bitmap font (`drawText`), never
+  `ctx.fillText` — one stroke language across HUD, attract and popups.
+- Decor parallax: far hazy cloud band at 0.2x, sky clouds at 0.4x with slow
+  wind, hill mounds at 0.55x seated on the ground line (#7876), bushes and
+  clouds in the foreground plane. Decor draws behind tiles; no gameplay effect.
+- Juice: the `OUCH!` hit popup, invulnerability blink, coin/HUD spin, goomba
+  squash frame, flag slide and castle at the level end.
+- Shell plumbing: attract first (any key or tap starts), `?` PauseOverlay via
+  the registry entry, `VirtualControls` with the stick pad + RUN/FIRE buttons
+  and `tapStart`, footer opted out (`footer: 'none'`, #6684), top HUD band
+  (`topHud: true`, #4715) so the in-canvas band owns its corners.
+
+## Verify
+
+- `npm run mariocheck` — boots, core rules hold, the level can be cleared.
+- `npm run lint:mario` — the scoped gate covering this directory.
+- Visual: `node scripts/shot.mjs --url http://localhost:$DEV_PORT/retrogames/mario-classic --out x.png --w 1280 --h 720 --scale 1` (attract: add `--no-start`).
+
+## Honest gaps vs the original
+
+Ranked from the #9736 art-pass critique (gap 1 — the coin's spin language — shipped
+in that pass; the rest stay here, unowned):
+
+- **Mario's motion set is stand + run + jump only**: no walk frames, no fall
+  pose distinct from the jump spread, and no death animation (ART.md bar 2 and
+  bar 5 both ask for them). (#9736 gap 2)
+- **The goomba's eyes are oversized white squares** — 3x4 on a 14px body; the
+  era carries smaller angled eyes under the angry brow. (#9736 gap 3)
+- **Hills and bushes are flat two-tone lobe unions**: the original's hill wears
+  a ridge/dot face and its bush a darker base course; the 2-tone language is
+  right but the interior detail is missing. (#9736 gap 4)
+- **Attract message cycling is unverified** (ART.md bar 6): one frame shows the
+  title banner plus one bottom-band message; whether messages cycle
+  one-at-a-time over time has not been measured. (#9736 gap 5)

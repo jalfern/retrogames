@@ -1057,12 +1057,42 @@ const SuperMarioGame = () => {
             ctx.fillStyle = C.black; ctx.fillRect(x + 4, y + 10, 1, 2); ctx.fillRect(x + 7, y + 10, 1, 2)
         }
 
+        // Coin spin language (#9736 art pass, ranked gap 1). The old frames were
+        // widths [6,3,1,3] of flat yellow rects with a coinDark block inset: the
+        // wide frame read as a yellow square with a dark hole, the narrow ones as
+        // bare bars — in the world and in the HUD counter alike. The era's coin
+        // reads as an octagonal yellow face with a dark embossed ring inset 1px
+        // and a yellow centre, narrowing to dark-edged slivers and a thin edge
+        // bar. One sprite language, two call sites: the world coin and the HUD
+        // icon (the HUD comment already promises the icon shares the spin).
+        const COIN_W = [6, 3, 1, 3]
+        const drawCoinSprite = (x, y, f) => {
+            const w = COIN_W[f]
+            const ox = x + ((6 - w) >> 1)
+            if (w === 1) {
+                // edge-on: thin rim with dark caps so it reads as a spinning edge
+                ctx.fillStyle = C.coin; ctx.fillRect(ox, y + 1, 1, 6)
+                ctx.fillStyle = C.coinDark; ctx.fillRect(ox, y, 1, 1); ctx.fillRect(ox, y + 7, 1, 1)
+                return
+            }
+            // octagonal body — corners cut, so the face reads round at 1x
+            ctx.fillStyle = C.coin
+            ctx.fillRect(ox + 1, y, w - 2, 8)
+            ctx.fillRect(ox, y + 1, w, 6)
+            ctx.fillStyle = C.coinDark
+            if (w === 6) {
+                // face frame: dark ring inset 1px — yellow margin outside, yellow centre inside
+                ctx.fillRect(ox + 1, y + 1, 4, 1); ctx.fillRect(ox + 1, y + 6, 4, 1)
+                ctx.fillRect(ox + 1, y + 2, 1, 4); ctx.fillRect(ox + 4, y + 2, 1, 4)
+            } else {
+                // narrowing frames: dark edges ride the silhouette
+                ctx.fillRect(ox, y + 1, 1, 6); ctx.fillRect(ox + w - 1, y + 1, 1, 6)
+            }
+        }
+
         const drawCoin = (co) => {
             const x = px(co.x), y = px(co.y)
-            const f = Math.floor(co.anim) % 4
-            const w = [6, 3, 1, 3][f]
-            ctx.fillStyle = C.coin; ctx.fillRect(x + (6 - w) / 2, y, w, 8)
-            ctx.fillStyle = C.coinDark; ctx.fillRect(x + (6 - w) / 2, y + 2, Math.max(1, w - 1), 4)
+            drawCoinSprite(x, y, Math.floor(co.anim) % 4)
         }
 
         const drawHUD = () => {
@@ -1082,10 +1112,7 @@ const SuperMarioGame = () => {
             // coin — the HUD icon shares the world coin's 4-frame spin, so the
             // counter reads as the same object the player collects
             const cf = Math.floor(tick / 6) % 4
-            const cw = [6, 3, 1, 3][cf]
-            const cx = 82 + ((6 - cw) >> 1)
-            ctx.fillStyle = C.coin; ctx.fillRect(cx, 19, cw, 8)
-            if (cw > 2) { ctx.fillStyle = C.coinDark; ctx.fillRect(cx, 21, cw - 1, 4) }
+            drawCoinSprite(82, 19, cf)
             drawText('x' + String(coins).padStart(2, '0'), 92, 19, C.white)
 
             drawText('WORLD', 150, 6, C.white, 1, 'center')
