@@ -825,6 +825,13 @@ function hardPopPlan(gs, idx, quick = false) {
     let bestIn = null, bestScore = -Infinity
     let diedBest = null, diedKey = -Infinity
     let popAlive = false
+    // THE EARLIEST SURVIVING POP (#9484 seam 7's gate). popK is the min k
+    // across candidates that pop AND survive their #7395 tail; seam 7 yields
+    // the dodge only when that pop sits past the dodge's own horizon. A pop
+    // inside the dodge's window needs no yield — its rollout already survives
+    // it, and the ungated yield fired on L0's opening dance too (pops
+    // 1138→1117, 2021→1837; census 8→9).
+    let popK = -1
     for (const cand of candidates) {
         // A jump the boss owns is a death the deadline-bound horizon can be
         // too short to see: the 2122 death was a desperate pop jump toward
@@ -902,11 +909,19 @@ function hardPopPlan(gs, idx, quick = false) {
             if (key > diedKey) { diedKey = key; diedBest = cand }
             continue
         }
-        if (popped >= 0) popAlive = true
+        if (popped >= 0) {
+            popAlive = true
+            if (popK < 0 || popped < popK) popK = popped
+            // QUICK'S BREAK IS THE GATE'S OWN (#9484): a surviving pop the
+            // dodge can price (k ≤ 30) ends the scan — no yield is needed,
+            // and scanning further would only risk reporting a later pop as
+            // the earliest. A k > 30 survivor keeps the scan running: another
+            // candidate might pop inside the dodge's window after all.
+            if (quick && popK <= 30) break
+        }
         if (score > bestScore) { bestScore = score; bestIn = cand }
-        if (quick && popAlive) break
     }
-    return { b, bestIn, diedBest, popAlive }
+    return { b, bestIn, diedBest, popAlive, popK }
 }
 
 export function decide(gs, idx = 0) {
@@ -1575,8 +1590,9 @@ export function decide(gs, idx = 0) {
     // the same row). The RU arc never committed: the bubble out-ran the 46px
     // apex, pinned to the ceiling and escaped angry at 5590 — the 8-death
     // family, cleared=1. The yield: when tactic 3's hard pop finds a
-    // candidate that pops AND survives its own #7395 tail, the pop owns the
-    // tick — the same handoff seams 1/3 make for the locked slot, priced
+    // candidate that pops AND survives its own #7395 tail PAST THE DODGE'S
+    // OWN HORIZON (popK > 30 — the gate below), the pop owns the tick — the
+    // same handoff seams 1/3 make for the locked slot, priced
     // here on the bubble's own escape deadline instead of a hunter, and
     // promised by the very loop tactic 3 then runs (one copy of the law:
     // hardPopPlan). Every cave without a live pop keeps its census line
@@ -1584,7 +1600,14 @@ export function decide(gs, idx = 0) {
     // and tactic 3's doom hold keeps its premise.
     if (!dodgeYields && near.length && gs.bubbles.some((b) => b.trapped)) {
         const popPlan = hardPopPlan(gs, idx, true)
-        if (popPlan && popPlan.popAlive) dodgeYields = true
+        // THE GATE (#9484): yield ONLY the pop the dodge cannot price. The
+        // dodge's rollout survives 30 ticks (32 for a jump); a pop inside
+        // that window the dodge takes itself — the ungated yield fired on
+        // L0's opening dance too and moved its pop timings (1138→1117,
+        // 2021→1837), the run diverged (deaths 8→10, deep-cave 4→14), the
+        // boss hunt lost a hit (3→2). The measured L1 wall is the blind
+        // case the yield exists for: LU pops at k=40, past every horizon.
+        if (popPlan && popPlan.popAlive && popPlan.popK > 30) dodgeYields = true
     }
     if (near.length && !dodgeYields) {
         const candidates = []
