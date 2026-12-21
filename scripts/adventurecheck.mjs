@@ -6,7 +6,8 @@
 // impossible. This gate pins what is true now: one seeded stream at every
 // human start (?seed=N replays the world), the openable-gate law (park the
 // matching key in front of its gate), the bridge wall-pass, dragon law
-// (chase/bite/slay/flee), honest terminals — and a scripted run that
+// (chase/bite/slay/flee), the two-way bat (catch/ride/cargo/squirm), honest
+// terminals — and a scripted run that
 // actually carries the chalice to the Gold Castle.
 // `--mutant` re-plants pre-port bugs; every mutant MUST turn something red.
 //
@@ -15,7 +16,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { createSim, ROOMS, R, GW, GH, PLAYER_SPEED, MAX_ITEMS, ITEM_INSTANCES, DRAGON_RESPAWN_TICKS, EXITS, CASTLE_INSIDES, SIDE_GAP_Y, SIDE_GAP_H, ROOM_WIPE_TICKS, stateHash } from '../src/games/Adventure/sim.js'
+import { createSim, ROOMS, R, GW, GH, PLAYER_SPEED, MAX_ITEMS, ITEM_INSTANCES, DRAGON_RESPAWN_TICKS, EXITS, CASTLE_INSIDES, SIDE_GAP_Y, SIDE_GAP_H, ROOM_WIPE_TICKS, BAT_GRAB_COOLDOWN, BAT_BREAK_FREE_P, CHEW_TICKS, stateHash } from '../src/games/Adventure/sim.js'
 import { seedRng } from '../src/utils/gameContract.js'
 import { makeRoute } from '../src/games/Adventure/route.js'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -1621,6 +1622,237 @@ console.log('\n#9409 scout round: death offers rise-in-same-world or a new world
     ok(cfg.includes('R rises you in the SAME world'), 'the guide tab teaches the rite')
 }
 
+console.log('\n#9527 the two-way bat: catch, ride, dragon cargo, squirm-free')
+// The cart's single button left contact as the only way to hold the bat, so
+// touching it takes the bat — cargo and all — and Space (the drop verb) is
+// the only release. The laws pinned here are the ones the cart shipped: the
+// held bat rides over the player's head through room seams; seeded dice let
+// it squirm free (~4 s, one roll per catch); an unladen bat takes a live
+// dragon on contact and the carried dragon is inert; the drop lands in the
+// next room the bat crosses into with a grab immunity. Death freezes the
+// catch on the bite tick itself — step returns early once dead is already
+// set, so the guard only ever proves itself mid-step, where the bite lands.
+const stepEv = (s, inp) => { s.step(inp); const ev = [...s.events]; s.events.length = 0; return ev }
+{
+    // catch on contact: the squirm deadline is rolled ONCE at the catch —
+    // uniform over ~1/BAT_BREAK_FREE_P ticks (one die per catch, not per
+    // tick — the world's stream stays as still as the law allows).
+    const sim = createSim(seedRng(5))
+    const t0 = sim.tick
+    sim.bat.room = sim.room
+    sim.bat.x = sim.player.x; sim.bat.y = sim.player.y
+    const ev = stepEv(sim, {})
+    ok(ev.includes('batcatch'), 'touching the bat catches it (the cart\'s one button)')
+    ok(sim.bat.held === true, 'the caught bat is held')
+    ok(sim.bat.breakAt > t0 && sim.bat.breakAt <= t0 + Math.ceil(1 / BAT_BREAK_FREE_P),
+        'the squirm deadline is one seeded roll inside its range', `breakAt-t0=${sim.bat.breakAt - t0}`)
+}
+{
+    // the held bat follows over the player's head and through room seams.
+    const sim = createSim(seedRng(5))
+    sim.bat.room = sim.room
+    sim.bat.x = sim.player.x; sim.bat.y = sim.player.y
+    stepEv(sim, {})
+    sim.bat.breakAt = sim.tick + 1000   // past any squirm: this gate rides
+    sim.player.x += 6; sim.player.y -= 3
+    stepEv(sim, {})
+    ok(sim.bat.x === sim.player.x && sim.bat.y === sim.player.y - 14,
+        'the held bat rides over the player\'s head', `bat=(${sim.bat.x},${sim.bat.y}) player=(${sim.player.x},${sim.player.y})`)
+    ok(sim.bat.room === sim.room, 'the held bat follows through room seams')
+}
+{
+    // Space releases the bat on the spot (the drop verb).
+    const sim = createSim(seedRng(5))
+    sim.bat.room = sim.room
+    sim.bat.x = sim.player.x; sim.bat.y = sim.player.y
+    stepEv(sim, {})
+    const ev = stepEv(sim, { drop: true })
+    ok(ev.includes('batfree'), 'Space releases the caught bat')
+    ok(sim.bat.held === false && sim.bat.breakAt === 0, 'the released bat is free and un-deadlined')
+}
+{
+    // squirm-free: the seeded countdown fires batfree on its own.
+    const sim = createSim(seedRng(5))
+    sim.bat.held = true
+    sim.bat.breakAt = sim.tick          // due next tick
+    sim.bat.room = sim.room
+    const ev = stepEv(sim, {})
+    ok(ev.includes('batfree'), 'the held bat squirms free when its deadline comes')
+    ok(sim.bat.held === false, 'the squirming bat is no longer held')
+}
+{
+    // a held bat never steals: the steal loop lives in the roaming branch,
+    // so a caught bat's cargo rides instead of swapping.
+    const sim = createSim(seedRng(5))
+    sim.bat.room = sim.room
+    sim.bat.held = true
+    sim.bat.breakAt = sim.tick + 5000
+    const item = sim.items.find((i) => i.id === 'chalice')
+    item.room = sim.room; item.carried = false
+    item.x = sim.bat.x; item.y = sim.bat.y
+    const ev = stepEv(sim, {})
+    ok(!ev.includes('steal') && item.carried === false, 'a held bat does not steal (cargo rides, never swaps)')
+}
+{
+    // grab: an unladen bat takes a live dragon on contact; the dragon goes
+    // inert (mouth shut) and rides the bat.
+    const sim = createSim(seedRng(9))
+    const d = sim.dragons.find((x) => x.alive)
+    d.room = sim.room; d.grabCd = 0
+    sim.bat.room = sim.room
+    sim.bat.x = d.x; sim.bat.y = d.y
+    const ev = stepEv(sim, {})
+    ok(ev.includes('batgrab'), 'an unladen bat grabs a live dragon on contact')
+    ok(d.carried === true && sim.bat.dragon === d.id, 'the dragon rides the bat')
+    ok(d.mouthOpen === false, 'the grabbed dragon shuts its mouth (inert)')
+}
+{
+    // one thing at a time: a laden bat ignores dragons — with an item OR
+    // with a dragon already in its claws.
+    const sim = createSim(seedRng(9))
+    const d = sim.dragons.find((x) => x.alive)
+    d.room = sim.room; d.grabCd = 0
+    sim.bat.room = sim.room
+    sim.bat.carrying = 'chalice'
+    sim.bat.x = d.x; sim.bat.y = d.y
+    const ev = stepEv(sim, {})
+    ok(!ev.includes('batgrab') && d.carried === false, 'a bat holding an item ignores dragons')
+    const sim2 = createSim(seedRng(9))
+    const cargo = sim2.dragons.filter((x) => x.alive)[0]
+    const prey = sim2.dragons.filter((x) => x.alive)[1]
+    cargo.room = sim2.room; cargo.carried = true
+    prey.room = sim2.room; prey.grabCd = 0
+    sim2.bat.room = sim2.room
+    sim2.bat.dragon = cargo.id
+    sim2.bat.x = prey.x; sim2.bat.y = prey.y
+    const ev2 = stepEv(sim2, {})
+    ok(!ev2.includes('batgrab') && prey.carried === false, 'a bat already carrying a dragon ignores the next one')
+}
+{
+    // grab cooldown: a just-dropped dragon is immune for BAT_GRAB_COOLDOWN —
+    // the decrement runs before the check, so the grab fires exactly on the
+    // tick the counter hits zero.
+    const sim = createSim(seedRng(9))
+    const d = sim.dragons.find((x) => x.alive)
+    d.room = sim.room; d.x = 30; d.y = 30; d.speed = 0; d.mouthOpen = false; d.grabCd = 10
+    sim.player.x = GW - 30; sim.player.y = GH - 30
+    sim.bat.room = sim.room
+    sim.bat.x = d.x; sim.bat.y = d.y
+    let grabbed = -1
+    for (let i = 1; i <= 10; i++) {
+        sim.bat.vx = 0; sim.bat.vy = 0     // pin the bat on the dragon every tick
+        const ev = stepEv(sim, {})
+        if (ev.includes('batgrab')) { grabbed = i; break }
+    }
+    ok(grabbed === 10, 'the just-dropped dragon is immune until the cooldown expires exactly', `grabbed=${grabbed}`)
+    ok(d.carried === true, 'the cooldown-expired dragon is then grabbed')
+}
+{
+    // inertness: the carried dragon runs NO AI of its own. It rides at the
+    // bat's feet, so the player is parked at hunting distance from THERE —
+    // under any self-AI the mouth would open. (The ride sync legitimately
+    // moves the dragon's position; that is the law, not a breach.)
+    const sim = createSim(seedRng(9))
+    for (const o of sim.dragons) { o.alive = false; o.respawnAt = Infinity }
+    const d = sim.dragons[0]
+    d.room = sim.room; d.carried = true; d.mouthOpen = false; d.alive = true
+    sim.bat.dragon = d.id; sim.bat.room = sim.room
+    sim.bat.x = 90; sim.bat.y = 50         // the bat's own home post — clean ground
+    sim.bat.vx = 0; sim.bat.vy = 0
+    sim.player.x = 105; sim.player.y = 60  // 15 px from the dragon's feet at (90,60)
+    let mouth = false, dead = false
+    for (let i = 0; i < 12; i++) {
+        sim.bat.vx = 0; sim.bat.vy = 0
+        stepEv(sim, {})
+        if (d.mouthOpen) mouth = true
+        if (sim.dead) dead = true
+    }
+    ok(!mouth, 'the carried dragon runs no AI of its own (mouth stays shut at hunting distance)')
+    ok(!dead, 'the carried dragon never bites the player beside it')
+    ok(d.carried === true, 'the dragon stays carried through the inert window')
+}
+{
+    // the chew signal excludes the carried dragon: a dragon in the bat's
+    // claws never chews, even with its mouth forced open (full parity
+    // window stepped, so a hunting jaw would have fired).
+    const sim = createSim(seedRng(9))
+    for (const o of sim.dragons) { o.alive = false; o.respawnAt = Infinity }
+    const d = sim.dragons[0]
+    d.room = sim.room; d.carried = true; d.mouthOpen = true; d.alive = true
+    sim.bat.dragon = d.id; sim.bat.room = sim.room
+    let chewed = false
+    for (let i = 0; i < CHEW_TICKS + 2; i++) {
+        stepEv(sim, {})
+        if (sim.chew) chewed = true
+    }
+    ok(!chewed, 'the carried dragon never chews (excluded from the chew signal)')
+}
+{
+    // death freezes the catch ON THE BITE TICK: the dragon's bite lands
+    // mid-step and the bat AI runs later in the same step — that is the only
+    // place the guard can prove itself (a pre-dead sim returns early).
+    const sim = createSim(seedRng(5))
+    const d = sim.dragons.find((x) => x.alive)
+    d.room = sim.room; d.speed = 0; d.mouthOpen = true
+    d.x = sim.player.x + 4; d.y = sim.player.y       // bite distance (< 8)
+    sim.bat.room = sim.room
+    sim.bat.x = sim.player.x; sim.bat.y = sim.player.y   // would catch if unfrozen
+    sim.bat.vx = 0; sim.bat.vy = 0
+    const ev = stepEv(sim, {})
+    ok(ev.includes('death'), 'the staged bite lands (the death is real, not assumed)')
+    ok(!ev.includes('batcatch') && sim.bat.held === false, 'the catch stays frozen on the bite tick itself')
+    ok(sim.dead === true, 'the sim is dead by the end of the bite tick')
+}
+{
+    // drop on crossing: the bat drops its dragon in the next room it crosses
+    // into on its own wings; the landing is clear and immune.
+    const sim = createSim(seedRng(12))
+    const d = sim.dragons.find((x) => x.alive)
+    d.room = sim.room; d.carried = true; d.grabCd = 0
+    sim.bat.dragon = d.id
+    const room0 = sim.bat.room
+    let dropAt = -1
+    for (let t = 0; t < 3000; t++) {
+        const ev = stepEv(sim, {})
+        if (ev.includes('batdrop')) { dropAt = t + 1; break }
+    }
+    ok(dropAt > 0, 'a roaming bat drops its dragon at the next room seam', `dropAt=${dropAt}`)
+    ok(d.carried === false && sim.bat.dragon === null, 'the dropped dragon is off the bat')
+    ok(d.grabCd === BAT_GRAB_COOLDOWN, 'the landing grants the grab immunity', `grabCd=${d.grabCd}`)
+    ok(d.room === sim.bat.room && d.room !== room0, 'the dragon lands in the room the bat crossed into', `room0=${room0} now=${d.room}`)
+    ok(d.x === sim.bat.x && d.y === sim.bat.y, 'the dragon lands exactly where the bat was')
+}
+{
+    // stateHash folds every new bit — a pinned seed replays, and a world
+    // that changed its bat bits is a different world to the bot.
+    const a = createSim(seedRng(21))
+    const b = createSim(seedRng(21))
+    b.bat.breakAt = 999999
+    ok(stateHash(a) !== stateHash(b), 'stateHash folds the squirm deadline (breakAt)')
+    const c = createSim(seedRng(21))
+    c.bat.held = true
+    ok(stateHash(a) !== stateHash(c), 'stateHash folds the held bit')
+    const e = createSim(seedRng(21))
+    e.dragons[0].carried = true
+    ok(stateHash(a) !== stateHash(e), 'stateHash folds the carried bit')
+    const f = createSim(seedRng(21))
+    f.dragons[0].grabCd = 50
+    ok(stateHash(a) !== stateHash(f), 'stateHash folds the grab cooldown')
+}
+{
+    // the shell, the route and the registry carry the law (static pins).
+    const idx = readFileSync(IDX.pathname, 'utf8')
+    ok(idx.includes('if (dragon.carried) return'), 'drawDragon skips the carried dragon (drawBat draws it in its claws)')
+    ok(idx.includes("ev === 'batcatch'") && idx.includes("ev === 'batfree'") && idx.includes("ev === 'batgrab'") && idx.includes("ev === 'batdrop'"), 'all four bat verbs sound')
+    ok(idx.includes('if (sim.bat.dragon) {'), 'drawBat draws the dangling cargo')
+    const route = readFileSync(new URL('../src/games/Adventure/route.js', import.meta.url), 'utf8')
+    ok(route.includes('if (sim.bat.held) { yield { drop: true }; yield {} }'), 'the route releases a held bat before the trade loop')
+    ok(route.includes('if (sim.bat.held) { burst--; yield {}; continue }'), 'the route rides out a forced hold without spending credit')
+    const cfg = readFileSync(GAMES.pathname, 'utf8')
+    ok(cfg.includes('Space: Drop Item / Release Bat'), 'the controls teach the bat release')
+    ok(cfg.includes('touch it to catch it'), 'the guide tab teaches the two-way bat')
+}
+
 // --------------------------------------------------------------- mutants -----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('\nmutants (each MUST turn the suite red)')
@@ -1843,6 +2075,39 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#9409: rise strands the carried item (the drop flag never resets)', SM,
             'if (item) { item.carried = false; item.room = sim.room; item.x = sim.player.x; item.y = sim.player.y }',
             'if (item) { item.room = sim.room }'],
+        ['#9527: the catch never takes (contact does not hold the bat)', SM,
+            'bat.held = true',
+            'if (false) bat.held = true'],
+        ['#9527: the held bat rides UNDER the player (the follow law flipped)', SM,
+            'bat.y = player.y - 14',
+            'bat.y = player.y + 14'],
+        ['#9527: Space never releases (the drop verb is dead on the bat)', SM,
+            'if (input && input.drop) {',
+            'if (false) {'],
+        ['#9527: the squirm never fires (the deadline is ignored)', SM,
+            'if (sim.tick >= bat.breakAt) {',
+            'if (false) {'],
+        ['#9527: the grab immunity is ignored (a dropped dragon is snatched again)', SM,
+            'dragon.room !== bat.room || dragon.grabCd > 0) continue',
+            'dragon.room !== bat.room) continue'],
+        ['#9527: the carried dragon still hunts (the inert skip is dead)', SM,
+            'if (dragon.carried) continue',
+            'if (false) continue'],
+        ['#9527: the dropped dragon is snatched the instant it lands (no immunity)', SM,
+            'cargo.grabCd = BAT_GRAB_COOLDOWN',
+            'cargo.grabCd = 0'],
+        ['#9527: the carried dragon chews (the chew signal ignores the claws)', SM,
+            'd.alive && !d.carried && d.room === sim.room && d.mouthOpen',
+            'd.alive && d.room === sim.room && d.mouthOpen'],
+        ['#9527: stateHash drops the squirm deadline (two worlds collide)', SM,
+            '${b.held ? 1 : 0}${b.breakAt}',
+            '${b.held ? 1 : 0}'],
+        ['#9527: the catch fires on the death tick (death does not freeze it)', SM,
+            '!sim.dead && !sim.won',
+            '!sim.won'],
+        ['#9527: a laden bat still grabs dragons (one-thing-at-a-time dead)', SM,
+            '!bat.carrying && !bat.dragon && bat.room === sim.room',
+            '!bat.dragon && bat.room === sim.room'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
