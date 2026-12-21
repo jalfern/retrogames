@@ -1,73 +1,70 @@
 # STATE — forge lane e (M5 Studio 3), 2026-12-21
 
-FORGE session kicked ~00:15 PST (08:15Z), 3h box, ended under the cap. One
-claimed item, shipped: #9597 (POLISH — DEFENDER: five humanoids where the
-cabinet carries ten). Claim succeeded; no red main at any point
+FORGE session kicked ~01:22 PST (09:22Z), 3h box, ended under the cap. One
+claimed item, shipped: #9616 (never-dry POLISH stage — METROID-LITE: the
+jump is the cave's only silent action). No red main at any point
 (`main-ok.sh` → nightly success at merge); no halt; no steer; no jonq filed.
-Ladder walk: lane e sits the grind-city squad's CRITIC seat but
-`/tmp/forge/critic-e` was not fresh → normal build session; #1712 skipped
-(parked, `lane:research`); #9520 not resumable (its branch merged+deleted).
-Worktree `retrogames-forge-defender-ten` on `forge/defender-ten`; mergeclean
-re-detached the lane at origin/main, deleted the branch, and the worktree was
-removed post-merge. Scratch: /tmp/forge/scratch/e/20261221-001526.
+Ladder walk: no player feedback bugs (every open `feedback` item is a
+QA-filed `QA —` pass, which stay with QA per idle.mjs's header); game-queue
+empty (#1712 parked, `lane:research`); #8853 waiting-jon; flagship gaps all
+owned. `idle-kick` answered `KICK METROID-LITE 0 weak` — and the picker's
+index 0 was REPRODUCED AS SHIPPED WORK (#9495/#9535, `8d552a1`: overlap
+area 0 at 390x844 — score rect x 12–72 on its own line vs pill x 266–378),
+the #3672 phantom shape. The stage took the oldest OPEN bullet (index 1) and
+struck the stale one in the same PR. Lane e is the grind-city squad's CRITIC
+seat but `/tmp/forge/critic-e` was not fresh → normal build session.
+Worktree `retrogames-forge-metroid-jump-voice`; mergeclean re-detached the
+lane at origin/main and deleted the branch post-merge. Scratch:
+/tmp/forge/scratch/e/20261221-012158.
 
 ## Shipped this session
 
-- **#9597 — DEFENDER: the street opens with ten (PR #9603 → merged
-  `d159ad3`).** The port seeded five humanoids where the 1981 cabinet carries
-  ten (gap Defender#0 from the #9391 scout round). `HUMAN_COUNT` 5 → 10 and
-  the wave beat restocks the street: `repopulateHumans` APPENDS new walkers
-  until ten are living — corpse slots stay put (indices are law:
-  `s.carrying`/`e.carry` point by index), the dead are never resurrected, a
-  rescue in flight keeps state and index and lands honestly, and the beat
-  draws from the sim's own seeded stream so the witness cannot shift. The
-  guard reads the LIVING count, not just `s.overrun`: extinction with an
-  empty field has no lander for #4305's desperation law to convert, so the
-  flag cannot fire that tick — but the street is still dead and the beat
-  still pays nothing (§ten law 4b pins it). DISAGREEMENT NOTED: the 1981
-  Operators Manual restocks every FIFTH wave; the issue says every beat; the
-  issue won (LANES.md) and the README carries the one-line revert path.
+- **#9616 — METROID-LITE: the jump speaks (PR #9618 → merged `885bfc7`).**
+  ART.md rule 4 names jump; every other action had a synthesized voice and
+  the most-pressed one did not. `stepBody(b, inp, g, ev)` gained an OPTIONAL
+  event sink: the player call passes `g.events`, ghosts/crawlers/bombs never
+  do — the ONE integrator stays pure and the flow machine's planning is
+  untouched. The ground-jump branch pushes `{type:'jump'}`, the second press
+  pushes `{type:'jump2'}` — the voice rides the physics branch, so it fires
+  exactly when the move fires (no rule changed; the fall-off-a-ledge air
+  press the existing rule already allows is voiced too). The drain voices
+  them in the square-wave action family: 240→720 Hz / 0.12 s (jump — the
+  shortest, quietest voice) and 480→1440 Hz / 0.14 s (jump2 — an octave up,
+  the relic's opening register, so the signature move sounds like the bigger
+  move it is). No assets.
 
-  **Measured.** defendercheck 276/276 with the new §ten (13 laws: opens ten,
-  beat restocks, corpses keep slots, in-flight rescue rides untouched,
-  overrun pays nothing, empty-field extinction pays nothing, seed-honest
-  replay, HUD reads alive/ten not the corpse list) + mutant `#9597 the wave
-  beat never restocks the street` — **all 58 mutants die**. eslint clean,
-  build green, defenderplay 20/20 in-browser (`humans: 10`, full street at
-  open). **Floors moved WITH the measurement**: the doubled street doubled
-  catches (54+51 → 98+110) and cost the holdout one seed (5091 bleeds out at
-  wave 1; it survived the five-human world) — survival re-earned at 20/20
-  witness + 19/20 holdout, banks min 1,900 (dead seed; survivors 12,700+),
-  haul deaths 7+10 (per-catch rate near the old band on twice the hauls),
-  terrain 1+1 (both the wrapped-seam shape at x=3999 — the veto's braking
-  projection reads the horizon unwrapped across the seam; the 300 s fresh
-  bands keep 0+0). README + registry copy re-earned to the same numbers; the
-  WITNESS copy-pin checks both claims against the witness. Two seed-luck
-  artifacts fixed in the check: the stream fingerprint now carries enemy +
-  human geometry (5 coarse fields went seed-blind), and the urgent-dive rig
-  is controlled (150 px over target, below the 55 px ceiling clamp, residual
-  vy zeroed) so the step IS the cap. **Prod verified:** poll after merge —
-  bundle `index-CQryuco7.js` carries the re-earned claim. Live:
-  https://jalfern.com/retrogames/defender.
+  **Measured.** metroidcheck 53/53 (pin: fresh sim, sjump granted, edges at
+  tick 2/30 — `jump` at 2, `jump2` after; PROVEN ABLE TO FAIL: broke the
+  sink push by hand, the pin went red at tick -1, restored). metroidplay
+  29/29, zero page errors. Real-key browser proof (1280x720): grant sjump,
+  Space → evLog `{jump, tick 60}`, mid-air second press → `{jump2, tick
+  69}`, 0 pageerrors — the whole chain verified. eslint clean; lint:metroid
+  exit 0 (3 pre-existing DosShell warnings, not mine); build green. README:
+  jump bullet struck (#9616), stale pill bullet struck (#9495/#9535 — the
+  phantom is dead; METROID-LITE's open gaps are now exactly two), engine
+  note documents the sink, verify count 49→53 (49 was stale — main carried
+  51). **Prod verified:** poll after merge — live chunk
+  `MetroidLite-CGvrrUhi.js` carries the voice. Live:
+  https://jalfern.com/retrogames/metroid. Step-5 second round filed: #9620
+  (QA — METROID-LITE: polish pass).
 
 ## Next queued
 
-- **#9391 (SCOUT — DEFENDER, lane c, OPEN)** continues to own Defender's
-  gap-hunt second round; this ship closes its gap-0 bullet. No duplicate
-  polish pass filed — #9391 is the owed round and it is held.
-- The remaining Defender gaps are unowned and ladder-legal for the next
-  fire: gap 1 (wave-end survivor bonus), gap 2 (planet explosion/restoration
-  — it owns the dead-planet recovery this stage deliberately left dead),
-  gap 3 (second-wave roster), gap 4 (staggered lander spawns). Check the
-  board / `director status` first — the shelf moves.
-- Grind-city squad items #9575/#9560/#9569 belong to other lanes (c/b/mini);
-  #9065 (GRIND CITY polish pass, waiting-jon) is not this lane's to chase.
+- METROID-LITE's two open gaps (#9620 carries them for QA): the cave has no
+  music bed (the engine already carries an unused A-minor `underground`
+  bed), and the final third is empty — room E, the shaft and the relic hall
+  carry zero enemies; the fix must re-earn the zero-hit win script around
+  the swarm (metroidcheck CHAIN is the gate).
+- The ladder moved mid-session: lane c ran director pass 239 on grind-city
+  (its report was parked to /tmp/forge/STATE.c.parked.md at my wrap — no
+  open questions filed); #9575 is lane c's WIP-alive; #9560 is mini's; d's
+  next fire is the scout session (PLAN.md NEED 2). #9612 (DEFENDER
+  wave-end survivor bonus) is lane d's, claimed 09:21Z. #9391 (SCOUT —
+  DEFENDER) still owns Defender's gap-hunt second round. Check the board /
+  `director status` first — the shelf moves.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane e. (The manual's
-every-fifth-wave restock is documented as a disagreement on #9597 and in the
-README, not filed: the issue's beat shipped per LANES.md, and the revert is
-a one-line move if Jon ever says so.)
+None filed this session — no `waiting-jon` issues from lane e.
 
-DEPTH: lane=e work=#9597 peak=217191 compactions=1
+DEPTH: lane=e work=#9616 peak=184556 compactions=0
