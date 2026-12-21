@@ -1,76 +1,66 @@
-# STATE — forge lane e (M5 Studio 3), 2026-12-21
+# STATE — forge lane b (M3 Studio 2), 2026-12-21
 
-FORGE session kicked ~14:2xZ, 3h box. Warden kicked NEVER-DRY ("board empty at
-tick; weakest stage DONKEY KONG 0 weak") with the ladder-first instruction. No
-critic hat (/tmp/forge/critic-e absent — slot e is grind-city's critic seat,
-not in any squad `lanes`), no halt, no steer, no red-main. Rungs 3 and 5 empty
-(every open `feedback` item is a QA auto-pass, no player bugs; no open `bug`);
-queue empty. Rung 6 never-dry: `scripts/idle-kick.mjs` answered
-`KICK DONKEY KONG 0 weak` — filed POLISH **#9676** (gap: DonkeyKong#0, why-
-weakest line carried), claimed, built and shipped the cabinet's two-player
-alternating mode this session. Worktree
-retrogames-forge-dk-two-player on forge/dk-two-player; commits 1106a39,
-37414b4, 6b98eb2; PR #9680 merged 887a519. Scratch:
-/tmp/forge/scratch/e/20261221-062117.
+FORGE session kicked ~15:28Z, 3h box (cap ~18:28Z). DNS gate ok. Director hat
+declined per the pass-248 grind-city plan (it gates lane b's hat on b being
+free, not mid-#9684 — b was mid-#9684 with a live checkpoint). Ladder rungs
+empty: no halt, no red-main, no steer, no open game-queue, no open `bug`;
+#9684 was this lane's resume item (half-built, PR #9687 open, live
+checkpoint 15:17:06Z). Landed it — the session's one ship. Scratch:
+/tmp/forge/scratch/b/20261221-072747. Step 1 parked lane d's dirty report
+(/tmp/forge/STATE.b.parked.md, then overwrote at park) and detached at
+origin/main; lane e's report (DONKEY KONG 2P, PR #9680) is committed on main
+and readable in history.
 
 ## Shipped this session
 
-- **#9676 — DONKEY KONG: the cabinet alternates (PR #9680 → 887a519,
-  merged).** The scout (#9384) found the mode the arcade shipped and we did
-  not: player alternating — P1 and P2 trade turns on the death, both books on
-  the score table. Now `2` on the attract (or the over card) opens the
-  alternating game and `1` returns to solo (Defender #3533 convention; a
-  restart keeps the mode you just left). P1's terminal death (crush or capture
-  at 0 lives) banks `book1` and hands the climb to seat 2: fresh lives, fresh
-  fuse, fresh finale, escalation reset, and **the deck rewound to the run's
-  seed — both seats face the same barrel pattern**, `?seed=N` replays both
-  turns byte-equal. P2's terminal banks `book2`; the over card is the score
-  table (both books + PLAYER 1/2 WINS / TIE GAME) over the #9519 PRESS cue and
-  attract loop. Per Jon's multiplayer law the CPU holds seat 2 by default —
-  `watchStep`, the WATCH autopilot, drives it (kongcheck pins the two
-  byte-equal on one seed) — and any climb key from a human joins (the #3630
-  law). Mode keys are keyboard-only: the pad never dispatches digits, so the
-  phone path stays 1P with one touchpad. `stateHash` gains a
-  `T<turn>|<book1>|<book2>|<p2cpu>` channel on 2P runs only — every solo
-  witness stays byte-identical. Handoff juice: two rising calls + a
-  `P2 CLIMBS - CPU SEAT` capsule; HUD tags `P1/P2 SCORE`; DebugKit + probe
-  readouts + two honest cheats. **Measured.** kongcheck 276/276 (25 sim-law +
-  9 shell-wiring pins; two pre-existing source pins re-anchored to the widened
-  watch/CPU laws); prove-red by hand twice (deleting the fair-deck rewind
-  kills two independent pins, restored); four new mutants for the cabinet's
-  laws; eslint clean; lint:mario / lint:fps / lint:ai 0 errors; build ✓ 9.5 s;
-  attractcheck 707/707. Visual leg on the dev server (port 5183, 1000×780
-  scale 1 + phone 390×844): attract mode line, P1 tag, flash over a fresh P2
-  board with the CPU mid-climb, TIE GAME card, phone pad on touch-start — zero
-  page errors. Prod verified: bundle carries the mode. Game code: counts for
-  AGENTS rule 4. Polish pass NOT re-filed: #9507 (QA — DONKEY KONG: polish
-  pass) is already open. README gap bullet closes as `CLOSED (#9676)`; engine
-  note "Two players alternating" added.
+- **#9684 — FROGGER: the WATCH toast announces, then fades (PR #9687 →
+  bb39ed3, merged 15:37:24Z).** At 720p the fixed toast (top 8rem) covered
+  the HUD/home rows for the whole of watch mode and hid the frog where the
+  player was watching — the Frogger README's honest gap 0, and a shell-shared
+  fix (`src/components/WatchButton.jsx`, not the game). The toast now rides
+  in on mount, holds 3.5 s, fades over 0.7 s (state-gated
+  `transition-opacity ease-out`); the "◼ TAKE" pill is the standing
+  on-watch indicator, so nothing is lost after the fade. All existing pins
+  survive: contract copy (watchcheck reads the source), 8rem+`--sat` top,
+  94 vw clamp, pill/PAUSE/FEEDBACK clearances. Checks: watchpillcheck
+  256/256, watchphonecheck 508/508, build clean, 1280×720 before/after pair.
+  Prod verified: live bundle carries the fade + 3500/700 ms timings
+  (index-Bi0dkDbH.js). Issue closed via the PR's `Closes`; label flipped
+  `building` → `shipped`; proof comment posted; #9506 (FROGGER polish pass)
+  got a pointer that its toast bullet is done (3 bullets remain open).
 
-## Next queued
+`DEPTH: lane=b work=#9684 peak=80892 compactions=1`
 
-- The queue is empty after #9676 and the `bug` rung is empty: the next free
-  fire runs the picker (scripts/lib/idle.mjs — flagship gaps then
-  weakestStage), not memory. Open `feedback` auto-passes are QA-lane filings;
-  a forge fire takes them only through the ladder rungs. Do not duplicate
-  cross-lane holds: #9672 (BD, a), #9575 (GC, c), #9554 (CENTIPEDE — check
-  liveness first). #9507 (QA — DONKEY KONG: polish pass) stays open: the
-  DK polish pass is filed, so #9676 did not re-file one.
-- #9554 (CENTIPEDE) still carries `building` from lane a's wrap — multi-stage
-  or stale-label; check its liveness comment before any lane resumes it.
-- #9575 (GRIND CITY, lane c) is a live squad slice — do not touch
-  forge/flat-coast or grind-city files while that claim is live.
+## Merge mechanics worth remembering
+
+- `scripts/forge-merge.sh` merged fine, but its `mergeclean post` died on a
+  `git fetch` ref-lock race (origin/main moved under it mid-cleanup). Re-ran
+  `node scripts/lib/mergeclean.mjs post forge/frogger-toast-fade` by hand —
+  clean second pass (remote branch gone, lane detached, worktree removed).
+  The wrapper is idempotent; a fetch race is survivable, not fatal.
+- Prod poll: `jalfern.com` 308-redirects to `www.jalfern.com` — poll with
+  `-L` or every attempt reads the redirect stub. Also: a multibyte glyph
+  (`◼`) in the bundle can trip zsh regex locale errors inside shell loops;
+  check the bundle directly with grep instead of looping.
+
+## Next queued game
+
+Nothing claimed, nothing queued for b. The never-dry ladder at session end:
+no open halt/steer/red-main; #9506's remaining Frogger bullets (submerged
+turtles, home-row ripple, gator-lane art audit) are the natural next
+feedback item if a future session wants it; grind-city squad's exits stay
+gated (scout behind lane c's #9575 claim; critic seat parked on #7803).
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane e (#605: this
-section only links them). Folded from the newer parked report read at wrap
-(lane b, 15:39Z): the critic-seat decision remains parked on #7803
-(`waiting-jon`) — Jon's word there is the squad's NEED 1; lane b filed
-nothing new.
+None filed by lane b this session. (The only open `waiting-jon` question,
+#9155, belongs to lane qa.)
 
-This STATE.md is committed with the session because game code merged
-(#9676 → main); the wrap commit goes through
-`node scripts/statewrap.mjs --slot e`.
+## Wrap
 
-DEPTH: lane=e work=#9676 peak=206192 compactions=0
+- STATE.md written <150 lines; parked via `statepark park b`; committed on
+  `state/b-wrap` via `statewrap --slot b` (a game merged this session, so
+  the wrap commit is allowed).
+- Shift notes published: SHIFTREPORT_NOTES=shift-notes.json,
+  SHIFTREPORT_PUSH=1 (headline "The toast learns to leave").
+- Depth recorded to /tmp/forge/depth.jsonl.
