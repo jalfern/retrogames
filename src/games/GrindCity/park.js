@@ -1611,6 +1611,9 @@ export const LETTERS = [
     { k: 'K', x: GAP_LIP.x + 0.5, z: GAP_LIP.z, y: parkHeight(GAP_LIP.x + 0.5, GAP_LIP.z) + 1.0 },  // the pop — K rides the lip LINE beside the anchor (#4583 slice 80)
     { k: 'A', x: 5, z: 13, y: 1.1 },                             // north landing, past the trench
     { k: 'T', x: -35, z: -3.8, y: -2.8 + 1.1 },                  // pipe-floor plate — the deep commit
+    // (#9560 slice 222: home keeps the pipe floor's deepest point — THE DRAIN's T
+    // stays here; THE TIP's A and THE FOOT's T, which used to share it, re-hung
+    // onto their own trough points, TIP 2.0 m near-side and FOOT 1.2 m far.)
     { k: 'E', x: -12, z: -1, y: 1.1 },                           // exit run-out — closes at speed
 ]
 
@@ -1651,6 +1654,10 @@ export const LETTERS = [
 //     the LANDING at TIP (K rides GAP_LAND structurally). Never
 //     mid-lane: that was slice 60's finding, and it holds in every lease —
 //     only the flavor of commitment changes.
+//     (#9560 slice 222: FOOT's K steps off the anchor POINT onto the ROW's near
+//     side — GAP_LIP.x − 0.5 — so the lip law now reads: the ROW at home AND at
+//     FOOT, opposite sides of the anchor a metre apart; the POINT belongs to the
+//     arrow alone. A committed moment in every lease, no shared station.)
 // TIP's word moves ≥ 25 ticks from its home tick at every letter (min pair
 // S 30), and FOOT sits ≥ 25 ticks from TIP's stamps at every letter — three
 // leases, three words, three cadences; every letter is at a new spot everywhere
@@ -1669,6 +1676,10 @@ export const LETTERS = [
 //               pop's payoff spot) · THE FLOOR t868 — A on the pipe floor,
 //               the deep commit · THE RAIL t911 — the pipe-exit lip that
 //               aims the diagonal · exit.
+//               (#9560 slice 222: A leaves the pipe-floor POINT for the trough's
+//               NEAR side (-33,-3) — t882 bot · t1521 sea, identical on both TIP
+//               seeds; FOOT's T takes the FAR side 2.0 m away, so the two leases
+//               no longer share the deep spot.)
 //   THE FOOT  — the same descent, opened at the other end of the ramp: foot
 //               t102 — S earned all the way down the face, 73 ticks behind the
 //               TIP's instant commit · lip · landing deck · floor · exit.
@@ -1688,6 +1699,16 @@ export const LETTERS = [
 //               CAN answer. Landing → floor → rail → door is
 // the grounded descent every line shares. The win is order-free (slice 24),
 // the drain spell is not.
+//               UPDATE #9560 slice 222: the shared spots are gone. FOOT's K/A/T
+//               re-hang onto points the SAME witness lines already pass, one to
+//               a side — K the lip ROW's near side (t235 everywhere), A a metre
+//               off home's row on the landing deck (t306 everywhere), T the
+//               trough's FAR point (t868 bot · t1538 sea); TIP's A takes the
+//               trough's NEAR point (t882 bot · t1521 sea — both TIP seeds agree).
+//               FOOT's A/T no longer
+//               sit on home rows, and no two leases share a station point except
+//               the door — grindcheck's distinctness law pins it, prove-red:
+//               FOOT's A back on home's row reddens it alone.
 // E holds the door in every lease — the closing letter stays on the exit
 // blast, so the win fires at the same tick everywhere and the score freeze
 // (identity-free banks, +50×5) never moved. All stations sit on GROUNDED
@@ -1713,7 +1734,7 @@ export const SESSIONS = [
         s: [
             { k: 'S', x: 5.4, z: -28.5, y: parkHeight(5.4, -28.5) + 1.1 },   // t29 — just off the roll-over
             { k: 'K', x: GAP_LAND.x, z: GAP_LAND.z, y: GAP_LAND.y },           // t331 — THE LANDING (structural: GAP_LAND)
-            { k: 'A', x: -35, z: -3.8, y: -2.8 + 1.1 },                         // t868 — THE FLOOR (same pose as home T)
+            { k: 'A', x: -33, z: -3, y: -2.8 + 1.1 },                            // t882 — THE FLOOR re-hung onto the trough's NEAR point (#9560 slice 222: 2.0 m off FOOT's T, 2.2 m off DRAIN's T — no two leases share a spot)
             { k: 'T', x: -27, z: -2.7, y: parkHeight(-27, -2.7) + 1.1 },        // t911 — THE RAIL — pipe-exit lip
             LETTERS[4],                                                          // THE exit — E holds the door
         ],
@@ -1723,9 +1744,16 @@ export const SESSIONS = [
         spots: ['FOOT', 'LIP', 'LAND', 'FLOOR', 'DOOR'],
         s: [
             { k: 'S', x: 6.2, z: -21.8, y: parkHeight(6.2, -21.8) + 1.1 },   // t102 — earned all the way down
-            { k: 'K', x: GAP_LIP.x, z: GAP_LIP.z, y: GAP_LIP.y },              // t261 — THE LIP (structural: GAP_LIP — the pop commit, re-hung deeper)
-            { k: 'A', x: 5, z: 13, y: 1.1 },                                    // t332 — THE LAND, the north landing deck (home A's row)
-            { k: 'T', x: -35, z: -3.8, y: -2.8 + 1.1 },                         // t868 — THE FLOOR — the deep commit (home T's row)
+            // (#9560 slice 222 — the leases stop sharing spots. FOOT's K/A/T re-hang
+            // onto points the SAME witness lines already pass, one to a side: K steps
+            // 0.5 m off the anchor along the lip ROW (home K sits the other way, so
+            // the two lip stations are 1 m apart and the pop commit still marks K),
+            // A leaves home's row for 1 m of the landing deck, T takes the trough's
+            // FAR point while TIP's A takes the NEAR one — no two leases share a
+            // station point anywhere except the door, which every lease holds.)
+            { k: 'K', x: GAP_LIP.x - 0.5, z: GAP_LIP.z, y: parkHeight(GAP_LIP.x - 0.5, GAP_LIP.z) + 1.0 },  // t235 — THE LIP re-hung onto the lip ROW's near side (#9560 slice 222: still a committed moment, still structural on GAP_LIP)
+            { k: 'A', x: 5.6, z: 12.8, y: 1.1 },                                // t306 — THE LAND re-hung 1 m off home's row (#9560 slice 222: the same deck crossing, a distinct station)
+            { k: 'T', x: -34.2, z: -4.65, y: -2.8 + 1.1 },                      // t868 bot · t1538 sea — THE FLOOR re-hung onto the trough's FAR point (#9560 slice 222: 2.0 m from TIP's A, 1.2 m from DRAIN's T — the pipe floor is no longer shared)
             LETTERS[4],                                                          // THE exit — E holds the door
         ],
     },
@@ -1743,10 +1771,14 @@ export const sessionTagAt = (seed) => SESSIONS[(seed >>> 0) % SESSIONS.length].t
 //   LIP   — the kicker's pop ROW: GAP_LIP's z-line (slice 57's takeoff
 //           constant), within half a metre of the anchor column — home K rides
 //           the line 0.5 m down it (#4583 slice 80), FOOT sits on the anchor
-//           itself (#4583 B);
+//           itself (#4583 B); (#9560 slice 222: FOOT's K steps to the ROW's
+//           near side instead — the two lip stations a metre apart, both read
+//           LIP, the anchor column stays the arrow's);
 //   FLOOR / RAIL — the pipe floor plate (-35,-3.8, the deepest commit the
 //           line reaches) and the pipe-exit lip (-27,-2.7, the rail that aims
 //           the diagonal to the door) — the two measured descent crossings;
+//           (#9560 slice 222: FLOOR grows to the trough PLATE — home's T,
+//           FOOT's T and TIP's A all read FLOOR; RAIL stays the exact point);
 //   LAND  — the north landing deck: the z-band that holds GAP_LAND (z 12, the
 //           paid-landing constant) and the home A row (z 13) — the same deck
 //           crossing, 1 m of paint apart;
@@ -1763,7 +1795,11 @@ export const PIPE_RAIL = { x: -27, z: -2.7 }
 export const stationName = (L) => {
     if (L.x === LETTERS[4].x && L.z === LETTERS[4].z) return 'DOOR'
     if (Math.abs(L.z - GAP_LIP.z) < 0.05 && Math.abs(L.x - GAP_LIP.x) <= 0.55) return 'LIP'
-    if (Math.abs(L.x - PIPE_FLOOR.x) < 0.05 && Math.abs(L.z - PIPE_FLOOR.z) < 0.05) return 'FLOOR'
+    // (#9560 slice 222: FLOOR grows from the single pipe-floor point to the
+    // trough PLATE that holds all three floor stations — home's T (-35,-3.8),
+    // FOOT's T (-34.2,-4.65) and TIP's A (-32.6,-4.2) all read FLOOR, and the
+    // pipe-exit rail (-27,-2.7) stays outside the box, so TIP's T keeps RAIL.)
+    if (L.x >= -37.5 && L.x <= -32.5 && L.z >= -6 && L.z <= -1) return 'FLOOR'
     if (Math.abs(L.x - PIPE_RAIL.x) < 0.05 && Math.abs(L.z - PIPE_RAIL.z) < 0.05) return 'RAIL'
     if (L.x >= 4 && L.z >= LAND_Z0 && L.z <= LAND_Z1) return 'LAND'
     return L.z < FACE_TIP_Z ? 'TIP' : L.z < FACE_FOOT_Z ? 'DRAIN' : 'FOOT'
@@ -1785,7 +1821,9 @@ export const leaseCallAt = (seed) => {
 // slice 61), so DRAIN has ZERO movers; TIP re-sits S-K-A-T (slice 62) and
 // reads [S,K,A,T] moved; FOOT re-hangs the drain and reads [S,K] — its A/T/E
 // sit on home rows, and slice 80's line-swap moved home K off the anchor point
-// FOOT still rides, so K lights moved too. The
+// FOOT still rides, so K lights moved too. (#9560 slice 222: FOOT's A/T leave
+// home rows for their own landing/trough points and K steps off home's lip
+// point along the row — FOOT now reads [S,K,A,T] moved, E its only holder.) The
 // chip can never claim a move that the table denies, and hide one the table
 // made — grindcheck WORDS71 pins the pattern per lease and the equality to
 // the coordinates. Pure seed math like leaseCallAt; the sim never sees it.
@@ -1920,11 +1958,14 @@ export const SADDLE_ARCS = [
     ],
     // THE FOOT — rows S · K(LIP) · A(LAND) · T(FLOOR) · E(DOOR): the drain's
     // crossings under a foot-open word (#4583 B), so rows 1–3 are the DRAIN's
-    // measured rows at the same ticks the line already pays them
+    // measured rows at the same ticks the line already pays them — EXCEPT row 2,
+    // re-frozen by #9560 slice 222: FOOT's A left home's row for 1 m of the
+    // landing deck, so the A crossing now rides the carve at the new offsets
+    // (the same sweep the TIP's landing pays a station over, re-sampled)
     [
         [-0.069619, -0.069619, -0.069619, -0.069619, -0.069619],
         [0.087048, 0.087048, 0.087048, 0.087048, 0.087048],
-        [-0.343785, -0.382952, -0.461285, -0.500452, -0.578785],
+        [-0.265452, -0.343785, -0.382952, -0.422119, -0.500452],
         [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
         [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
