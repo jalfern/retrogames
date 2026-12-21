@@ -99,6 +99,10 @@ export function deathStyle(cause) {
     if (cause === 'off') return { kind: 'splat', color: '#ff7a5c' }
     // #9402 — the jaws clamp: a green snap, distinct from squash/splat/ripple.
     if (cause === 'gator') return { kind: 'snap', color: '#3fae4f' }
+    // #9506 — the gap between homes is grass, not water: the frog drops into
+    // the band, so its mark is a dark hole with debris — never the water
+    // ripple ringing over land (#1508's distinct-death law).
+    if (cause === 'homegap') return { kind: 'hole', color: '#79c96f' }
     return { kind: 'ripple', color: 'rgba(160,210,255,0.9)' } // water / default
 }
 
@@ -446,8 +450,10 @@ export function hop(gs, dx, dy) {
             if (!res) return { kind: 'died', cause: 'wall', row }
             return { kind: 'home', row, fly: res.fly, bonus: res.bonus, lady: res.lady }
         }
-        die(gs, 'water')
-        return { kind: 'died', cause: 'water', row }
+        // #9506 — a gap between homes is not water: its own death, so the FX
+        // never rings a water ripple over the grass band.
+        die(gs, 'homegap')
+        return { kind: 'died', cause: 'homegap', row }
     } else if (row >= RIVER_TOP && row <= RIVER_BOT) {
         // #9402 — landing in an open mouth is the jaws' death, not a splash.
         if (gatorMouthAt(gs, row, nx)) { die(gs, 'gator'); return { kind: 'died', cause: 'gator', row } }
