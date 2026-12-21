@@ -13,6 +13,7 @@ export const INFO_MSGS = [
     'HAMMERS SMASH BARRELS',
     'CLIMB TO THE TOP FOR HER',
     'PULL HER RIVETS - TOPPLE DK',
+    'PRESS 2 FOR TWO PLAYERS', // #9676 — the alternating cabinet's mode key
 ]
 
 export const PRESS = 'PRESS ANY KEY TO START'
