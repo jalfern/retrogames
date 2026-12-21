@@ -503,12 +503,27 @@ void main(){
             sv.set(s, s, s)
         })
         plant(palms, 0.8, 0.7, 0.12)
-        inst(pineGeo, scatterMat, pines, ([x, h, z, r2, r3], p, eu, sv) => {
+        // Gap 4 (#9674): the tree line read as one clone stamped 330 times —
+        // identical dark cones on one scale law. Two body plans (slender spruce
+        // / broad-crowned pine) picked by a position hash, a wider scale range,
+        // a touch of lean and a per-instance tint (the rocks' own setColorAt
+        // mechanism, #6395) break the repetition. Placement, counts and the sim
+        // stay untouched — instance matrices and colors only.
+        const pineMesh = inst(pineGeo, scatterMat, pines, ([x, h, z, r2, r3], p, eu, sv) => {
             p.set(x, h - 0.1, z)
-            eu.set(0, r3 * Math.PI * 2, 0)
-            const s = 0.75 + r2 * 0.85
-            sv.set(s, s * (0.85 + r3 * 0.4), s)
+            eu.set((r2 - 0.5) * 0.07, r3 * Math.PI * 2, (r3 - 0.5) * 0.07)
+            const spruce = shash(x * 0.731 + z * 1.913) < 0.5
+            const s = 0.7 + r2 * 1.0
+            const wide = spruce ? 0.78 + r3 * 0.24 : 1.04 + r3 * 0.32
+            const tall = spruce ? 1.05 + r3 * 0.35 : 0.76 + r2 * 0.24
+            sv.set(s * wide, s * tall, s * wide)
         })
+        const pc = new THREE.Color()
+        pines.forEach((_, i) => {
+            const t1 = shash(i * 23 + 6), t2 = shash(i * 29 + 8), t3 = shash(i * 31 + 10)
+            pineMesh.setColorAt(i, pc.setRGB(0.86 + t1 * 0.24, 0.88 + t2 * 0.22, 0.84 + t3 * 0.26))
+        })
+        if (pineMesh.instanceColor) pineMesh.instanceColor.needsUpdate = true
         const rockMat = new THREE.MeshLambertMaterial({ color: 0xffffff })
         const rc = new THREE.Color()
         const rockMesh = inst(rockGeo, rockMat, rocks, ([x, h, z, r2, r3], p, eu, sv) => {
