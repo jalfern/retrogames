@@ -780,6 +780,49 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #7294 round 7 (forge slot e, 2026-12-21, #9764) — played: attract
+(the mode chips + the WATCH pill), the roster select (eight seats, the lock
+ladder, the secret-venue row), a desktop race on real keys (warmup coach,
+countdown, carve grooves, a named TAILGRAB air trick, a wall wipeout and its
+recovery, the finish + the standings interlude, heat 2, the pause door),
+SHOWOFF to its sheet (TARGET 8000, the gem ladder, HOUSE BEATEN + the medal +
+the venue unlock), the FREERIDE ribbon, and both phone legs on trusted CDP
+touch (390x844 + 844x390: tap-to-start, the card tap that rides, the stick
+drag through the analog law at press 0.39, the FULL pad on the run); zero
+pageerrors on every leg. One player-visible bullet; built and shipped the
+same session.
+
+- **CLOSED (#9764, forge slot e 2026-12-21): on a portrait phone the FULL
+  pad's face diamond sat on the rider.** At 390x844 the chase cam puts the
+  rider at 68-78% of the viewport height — inside the #7778 portrait band —
+  and the portrait stack kept the d-pad + face-diamond row at the band's TOP,
+  so the INVERT/GRAB discs covered the rider's torso and board while riding:
+  the pose and the board edge, this game's whole read, sat under the player's
+  own trick chips (scout shot pA-stick, pre-fix). Landscape (844x390) pinned
+  the diamond at the right edge and was clear; desktop never carried the stack
+  at all. Fix = the portrait stack's rows re-order: the d-pad rides the band's
+  middle (left column, clear of the rider's centre column) and the stick +
+  face diamond share the band's BOTTOM row, under the rider's feet where the
+  thumbs rest; merging the stick into the diamond row also shortens the
+  natural stack by ~90 px, so the #7778 budget scales it less and the chips
+  stay bigger. Verbs, codes, row count and the height budget are untouched;
+  landscape and desktop are byte-identical (`stackFull` is portrait-only).
+  Proof: the same deterministic drive before and after — the portrait leg on
+  trusted touch at 390x844: before, the chip circles shared the rider sprite's
+  coordinates; after, the sprite reads fully with the diamond cluster under
+  the feet (scout shot pA-stick, post-fix), the stick drag still lands an
+  analog press 0.39, and `padfitcheck`'s portraitStackFit plus
+  `ssxmodelcheck`'s touch end-to-end stay green.
+
+Ruled out by play, not filed (prose, not a bullet): the dusk SHOWOFF gems
+reading as small dots among the ambient motes is the authored tier ladder —
+facet, spin and halo in the tier colour (#8544), hue-separated from the
+white/pink motes and gated by ssxcheck; the landscape WATCH pill sitting at
+the bottom-centre of the corridor is the permanent affordance (#1624);
+Escape not leaving a run is the shelf's pause-resume-only law (every
+PauseOverlay on the shelf carries resume alone); the "AIR" suffix on a
+grab-only trick is the naming law, not a missing name.
+
 ### Scout (forge slot b, 2026-12-20, #9364) — played: attract (the mode
 picker — one tap from RACE to SHOWOFF), the roster select with its locked
 ladder, a desktop race on real keys (warmup into heat 1: organic carve,

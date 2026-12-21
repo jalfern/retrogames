@@ -1295,17 +1295,28 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     <div className="flex items-end" style={{ gap: sz.gap }}>{shR && shChip(shR)}{shR2 && shChip(shR2)}</div>
                 </div>
             ) : null}
-            <div className="pointer-events-auto flex justify-between items-center select-none" style={{ gap: sz.gap }}>
+            {/* Scout round 7 (#9764): the band's rows re-order — the d-pad rides
+                the band's middle (left column, clear of the rider's centre
+                column) and the stick + face diamond share the BOTTOM row, under
+                the rider's feet where the thumbs rest. At 390x844 the chase cam
+                puts the rider at 68-78% of the height, inside the #7778 band;
+                with the diamond row on top the INVERT/GRAB discs covered the
+                torso and the board (scout shot pA-stick). Merging the stick into
+                the diamond row also shortens the natural stack (~90px), so the
+                #7778 budget scales it less and the chips stay bigger. */}
+            <div className="pointer-events-auto flex justify-start items-center select-none" style={{ gap: sz.gap }}>
                 <div className="relative shrink-0" style={{ width: dFull, height: dFull }}>
                     <span aria-hidden="true" className="absolute rounded-full border border-white/25 pointer-events-none" style={{ left: -8, top: -8, right: -8, bottom: -8 }} />
                     {fullDpadBox}
                 </div>
+            </div>
+            <div className="pointer-events-auto flex justify-between items-center select-none" style={{ gap: sz.gap }}>
+                <div className="flex justify-start items-center shrink-0">{fullStickBox}</div>
                 <div className="relative shrink-0" style={{ width: btnFull * 3, height: faceGridH }}>
                     <span aria-hidden="true" className="absolute rounded-full border border-white/25 pointer-events-none" style={{ left: 0, right: 0, top: (faceGridH - btnFull * 3) / 2, height: btnFull * 3 }} />
                     {faceGrid}
                 </div>
             </div>
-            <div className="pointer-events-auto flex justify-start select-none">{fullStickBox}</div>
         </>
     ) : null
 
