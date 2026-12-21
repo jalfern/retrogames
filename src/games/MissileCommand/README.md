@@ -272,7 +272,7 @@ npm run attractcheck              # attract screen rule 6
 ```
 
 ## Honest gaps
-- **CLOSED** (same session) The phone fire path spent double and lost the aim.
+- **CLOSED (#9415, same session)** The phone fire path spent double and lost the aim.
   Measured on trusted CDP touch: every FIRE tap fired TWO interceptors — the
   pad's Space keydown at the stick-aimed crosshair, then the browser's compat
   mouse events (a face-button tap synthesizes mousemove+mousedown ~5 ms after
@@ -294,9 +294,12 @@ npm run attractcheck              # attract screen rule 6
   missilecmdcheck) and the card prints it; the 'wave' event chimes a soft
   triangle rise, and 'over' ends the raid on a long descending saw — THE END
   speaks (ART.md bar 4: a sound on every action).
-- **OPEN** Losing a city or a silo sounds exactly like a routine intercept —
-  both are the generic 'boom'; the game's gravest negative event has no voice
-  of its own (ART.md bar 4, death).
+- **CLOSED (#9540, PR #9643)** Losing a city or a silo sounded exactly like a
+  routine intercept — both rode the generic 'boom'. The sim now pushes its own
+  `cityloss` / `siloloss` events and the shell gives each a eulogy of its own
+  (a long fire bed under a low two-step square lament for a city; a tight
+  crack and a dry G2 fall for a battery), so a loss can never be mistaken for
+  an intercept; missilecmdcheck pins both events and both voices.
 - **CLOSED (#9540, PR #9572)** A held Space machine-gunned the magazine —
   13 interceptors in a 0.55 s hold (OS-shaped auto-repeat keydowns). The
   fire button is edge-latched (`e.repeat` guard atop handleKeyDown, the house
@@ -306,9 +309,10 @@ npm run attractcheck              # attract screen rule 6
   indistinguishable from a missed keypress. Both seats' named-battery keys
   now answer a false `fireBattery` with a dry low click while the raid is
   live (the wave break's false answers stay silent).
-- **OPEN** No personal best anywhere — a score-attack run that remembers
-  nothing; 63 of 112 titles keep a localStorage best and the original cabinet
-  displayed one (in-repo sourcing is thin; noted honestly).
+- **CLOSED (#9540, PR #9643)** No personal best anywhere — a score-attack run
+  that remembered nothing. The raid's best book (hot-seat: the higher of the
+  two) is banked to `localStorage['missilecommand.best']` at game over and the
+  end card wears BEST / NEW BEST; missilecmdcheck pins the ledger and the save.
 - **BLOCKED** The two-player game (shipped, #3630 slice 2) does not expose the
   arcade's game-number table (games 18–34 selected waves-per-game, starting wave
   and smart-bomb on/off with the dial). The structure is sourced (manual §6,
