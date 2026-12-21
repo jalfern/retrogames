@@ -103,6 +103,20 @@ section('CORE RULES (the verbs, asserted on the real sim)')
     const ev1 = sim7.step()
     const ev2 = sim7.step()
     ok(Array.isArray(ev1) && ev2.length === 0, 'step() re-delivered events — the drain is broken')
+
+    // the bounce event carries the contact normal + struck segment (#9757 #2):
+    // the shell rings the band it struck, so the event must say which way the
+    // surface pushed and what was hit — a unit normal pointing away from it.
+    const sim8 = createSim({ ...TEST, segs: [{ x1: 0, y1: 300, x2: 300, y2: 300, r: 6, kind: 'bounce' }] })
+    sim8.release()
+    let bounce = null
+    for (let t = 0; t < 240 && !bounce; t++) {
+        for (const e of sim8.step()) if (e.kind === 'bounce') bounce = e
+    }
+    ok(bounce && bounce.speed > 90, `a band hit did not emit a bounce event (got ${bounce ? Math.round(bounce.speed) : 'none'}) — the band is deaf`)
+    ok(bounce && Math.abs(Math.hypot(bounce.nx, bounce.ny) - 1) < 0.01, 'the bounce normal is not unit — the ring would deform along the wrong axis')
+    ok(bounce && bounce.ny < 0, 'the bounce normal points into the surface — a droplet falling from above must be pushed along −n')
+    ok(bounce && bounce.seg && bounce.seg.kind === 'bounce', 'the bounce event does not carry the struck segment — the shell cannot tell band from ground')
 }
 
 // ------------------------------------------------------------- solvability ----

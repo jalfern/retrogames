@@ -62,6 +62,7 @@ const InkletGame = () => {
         let earned = 0        // stars earned this win
         let inkFlash = 0      // meter flash on a refused stroke
         let squash = 0        // landing squash timer
+        let bandRing = null   // struck-band ring: {x1,y1,x2,y2,u,amp,dx,dy,born} (#9757 #2)
         let hintOn = true     // the level's hint line until the first verb
         let toast = 0, toastMsg = ''
         let nibAt = 0         // nib-scratch throttle
@@ -78,6 +79,24 @@ const InkletGame = () => {
         const demo = { li: 0, phase: 'draw', si: 0, pi: 0, pts: [], sim: null, hold: 0 }
 
         // ------------------------------------------------------------ juice ----
+        // seed the ring on the segment a bounce struck (#9757 #2). Geometry is
+        // stored, NOT the seg reference: physics collides against clones of
+        // level.segs while drawWorld draws the originals, so identity would
+        // never match — drawWorld matches by coordinates instead.
+        const ringBand = (e) => {
+            if (!e.seg || e.seg.kind !== 'bounce') return
+            const s = e.seg
+            const dx = s.x2 - s.x1, dy = s.y2 - s.y1
+            const len2 = dx * dx + dy * dy || 1
+            const u = Math.max(0, Math.min(1, ((e.x - s.x1) * dx + (e.y - s.y1) * dy) / len2))
+            bandRing = {
+                x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, u,
+                amp: Math.max(1.2, Math.min(6.5, e.speed * 0.006)),
+                dx: -e.nx, dy: -e.ny, // pushed away from the droplet, then it rings
+                born: runTick,
+            }
+        }
+
         const handleEvents = (evts) => {
             for (const e of evts) {
                 if (e.kind === 'stroke') {
@@ -92,7 +111,18 @@ const InkletGame = () => {
                     audioController.playNoise(0.05, 0.028)
                     squash = 1
                 } else if (e.kind === 'bounce') {
-                    audioController.playSweep(260 + e.speed * 0.25, 140, 0.08, 'sine', 0.04)
+                    if (e.seg && e.seg.kind === 'bounce') {
+                        // the band twang (#9757 #3): a speed-keyed string pluck —
+                        // a triangle voice falling to a third plus a quiet
+                        // fifth overtone a hair late. Distinct from the land
+                        // thud's noise; harder hits ring higher and louder.
+                        const f0 = 200 + Math.min(320, e.speed * 0.5)
+                        audioController.playSweep(f0, f0 * 0.32, 0.14, 'triangle', 0.045)
+                        audioController.playSweep(f0 * 1.5, f0 * 0.45, 0.09, 'sine', 0.02, null, 0.012)
+                        ringBand(e)
+                    } else {
+                        audioController.playSweep(260 + e.speed * 0.25, 140, 0.08, 'sine', 0.04)
+                    }
                     squash = 1
                 } else if (e.kind === 'die') {
                     audioController.playNoise(0.3, 0.09)
@@ -130,6 +160,15 @@ const InkletGame = () => {
                     audioController.playTone(880, 0.1, 'triangle', 0.04)
                     audioController.playTone(1318, 0.16, 'triangle', 0.04, 0.09)
                     parts = parts.concat(splatter(e.x, e.y, [PALETTE.vermilion, PALETTE.ink], 18, 170))
+                } else if (e.kind === 'bounce') {
+                    // the attract hears the band too (#9757): half-volume
+                    // twang + the ring — heard, never graded
+                    if (e.seg && e.seg.kind === 'bounce') {
+                        const f0 = 200 + Math.min(320, e.speed * 0.5)
+                        audioController.playSweep(f0, f0 * 0.32, 0.14, 'triangle', 0.022)
+                        audioController.playSweep(f0 * 1.5, f0 * 0.45, 0.09, 'sine', 0.01, null, 0.012)
+                        ringBand(e)
+                    }
                 } else if (e.kind === 'die') {
                     parts = parts.concat(splatter(e.x, e.y, [PALETTE.ink, PALETTE.vermilion], 26, 220))
                 }
@@ -164,7 +203,7 @@ const InkletGame = () => {
             runTick = 0
             trail.length = 0; parts = []
             outcome = null; outT = 0; earned = 0
-            inkFlash = 0; squash = 0; hintOn = true
+            inkFlash = 0; squash = 0; bandRing = null; hintOn = true
             live.active = false; live.pts = []; live.moved = false
             tapCand = null
         }
@@ -232,7 +271,12 @@ const InkletGame = () => {
             ctx.drawImage(paper, 0, 0)
             const view = screenRef.current === 'attract' && demo.sim ? demo.sim : sim
             for (const w of view.winds) drawWind(ctx, w, view.tick)
-            for (const s of view.level.segs) drawSeg(ctx, s)
+            for (const s of view.level.segs) {
+                // the ring is matched by geometry, not identity (#9757 #2)
+                const ring = bandRing && bandRing.x1 === s.x1 && bandRing.y1 === s.y1 &&
+                    bandRing.x2 === s.x2 && bandRing.y2 === s.y2 ? bandRing : null
+                drawSeg(ctx, s, ring, ring ? (runTick - ring.born) / 60 : 0)
+            }
             drawWell(ctx, view.well, view.tick)
             drawTrail(ctx, trail)
             for (const st of view.strokes) drawStroke(ctx, st.pts, 's' + st.pts.length + st.cost)

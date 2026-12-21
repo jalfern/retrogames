@@ -20,6 +20,12 @@
   anchor pin at each end and a faint tension sheen on the upper one — paper
   showing between the strands. It is the only springy thing on the page, and
   it stays in the two-colour language: no new hue, no neon rubber.
+- **The band rings on impact (#9757):** a fast drop snaps the band and it
+  twangs — a standing-wave deform (anchor ends pinned, mid-span bowing away
+  from the droplet's push, two modes, decaying in under a second) that rides
+  both strands and the sheen together, amplitude scaled by impact speed. The
+  two-colour bar holds: the deform is displacement of the same ink lines,
+  never a new stroke, glow or hue.
 - **What it must not look like:** MINESWEEPER (a grid of flat tiles — nothing
   here is gridded; every line wobbles like a hand drew it) and BOULDER DASH
   (pixel caves with hard edges — this is ink on paper, soft and hand-made).
@@ -43,17 +49,29 @@ lo-fi default Rule 1 exists against.
   friction + spin, restitution (the contact impulse reflects: an approach
   rebounds at `-e·vn` — ground thuds at 8%, ink at 35%, the rubber band at
   85%; #9747), wind zones, spikes, pits, the goal well. No
-  `Math.random` in the sim — juice only.
+  `Math.random` in the sim — juice only. Band bounces emit `{nx, ny, seg}`
+  (surface normal at the max-impact site + the segment itself) so the shell can
+  seed the ring without knowing the contact geometry (#9757).
 - `levels.js` — the seven paper dioramas: geometry, hazards, wind, ink budget,
   star thresholds, and the recipe solutions the solver sim-verified. Stage 2
   (#9747) adds THE TRAMPOLINE — the first diorama to ride the `bounce`
   material; the band is strung down-right so its rebound carries the droplet
   toward the pedestal, and the natural arc falls just short of it.
 - `art.js` — paper grain, wobbly ink strokes, the droplet's poses and trail,
-  the splatter and the well splash. All generated in code.
+  the splatter and the well splash. All generated in code. `wobblyPath` takes
+  an optional per-sample offset fn, so a ringing band reuses the exact same
+  wobble seeds (no flicker) with the deformed path.
+- Band ring (#9757): the shell keeps one `bandRing` (segment coords, unit
+  normal, age) seeded on any band bounce — play and attract alike. `drawSeg`
+  displaces interior samples along `−normal` by `a₁·sin(πt)·sin(ωt)·e^(−t/τ)`
+  plus a half-amplitude second mode; anchors stay pinned, dead after 0.9 s.
+  Physics simulates clones of `level.segs` while drawing uses the originals,
+  so the ring is matched to the drawn band by coordinate equality, not object
+  identity.
 - Sound (AudioController, synthesized): pencil scratch per drawn segment, plink
-  on stroke set, boing per bounce, splash on death, chime on the well, rustle
-  on reset.
+  on stroke set, a speed-scaled twang on band bounces (main sweep + quiet
+  overtone, #9757) and the older dull thud on other bounces, splash on death,
+  chime on the well, rustle on reset.
 - Contract: `exposeGame({ id: 'inklet', buttons, reset, tick, state, canvas })`,
   method `pointer`; `unexposeGame()` on cleanup.
 
@@ -61,6 +79,7 @@ lo-fi default Rule 1 exists against.
 
 ```bash
 npm run inkletcheck        # boots, rules, winnable (real sim), SLACK (budget-1 re-solve), deterministic replay
+                           # + the band-bounce event contract (#9757: normal unit + oriented, seg.kind)
 ```
 
 ## Honest gaps
@@ -70,4 +89,6 @@ npm run inkletcheck        # boots, rules, winnable (real sim), SLACK (budget-1 
 - No level editor and no user levels: the seven dioramas are hand-built and
   the solver's recipes are the proof, not a generated content pipeline.
 
-(The stage-1 bounce gap shipped in #9747: THE TRAMPOLINE, stage 2.)
+(The stage-1 bounce gap shipped in #9747: THE TRAMPOLINE, stage 2. The band
+ring (#9757 #2) and impact-speed twang (#3) shipped here; the rest of #9757
+stays open on the issue.)
