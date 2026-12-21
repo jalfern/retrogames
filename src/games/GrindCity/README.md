@@ -17002,3 +17002,50 @@ wiring pins and the rest of the suite stand).
 Honest gaps left: the attract re-ride and the shared-line re-live still step
 their banked pads barefoot — the wire now carries the rig for them (a future
 slice's one-line door), but the rival ghost was this slice's area.
+
+## THE RE-LIVES WEAR THE RIG (#9571 — the skater-animation axis: the attract card and the guest line step their banked pads on the body they recorded on, squad slice, lane d)
+
+#9561 put the rig on the bank wire and the rival's arm — the ghost re-lives
+the record on the body it recorded on. What its own tail named as left: the
+attract re-ride and the shared-line re-live still stepped their banked pads
+barefoot. "The banked line plays back exactly as ridden" (#3374) was a lie
+for a rigged bank, and the `?line=` guest code raced physics the guest never
+rode — #7970's law again: the rider's stance MULTIPLIES the gear rig
+(pop/roll/land), and a barefoot re-live of rigged pads is a different line,
+not the record.
+
+Both doors are arm-time `applyRig` now — the same junk-safe floor the rival's
+arm uses. The cabinet seeds `bestRig` from `storedBank.rig` on a cold plaza
+(a v1 bank rides barefoot — honest absence), and every re-arm wears it: the
+initial arm (the guest line's own rig from the codec, else the bank's),
+`toAttract`, the guest-line end, and the wrap re-arm — so the session-best
+path wears the rig too where the run wore one (`bestRig = {...sim.rig}` at
+the bank fold, #9561's copy, now actually read back). The share codec gains
+the door's wire: an OPTIONAL fifth clause carries the eight `RIG_WIRE_KEYS`
+(the bank's closed set) in wink hundredths, four B64 chars a slot —
+bijective, so canonical; junk (length, alphabet, over-cap, a `validRig`
+failure) refuses the whole code. An all-zero rig leaves the code four-part,
+byte-identical to the pre-clause shape: a barefoot host shares the old code,
+and every pre-clause code still decodes. THE PRO stays barefoot — the pinned
+witness is byte-identical.
+
+grindcheck gains the re-live identity laws: every rider's stance rig over
+the full kit survives encode→decode exactly and re-encodes to the same code
+(canonical both ways); a record skated under THE PIVOT's sig rig
+(`ladderMax: 1080`) shares, decodes and re-lives EXACTLY (21875/5/1001 —
+score, letters, won, the all-five tick); a barefoot guest on the same pads
+pays a different line (6170/3 — the rig is load-bearing through the wire); a
+barefoot host shares the old four-part code and the guest re-lives it
+barefoot exactly (19530/5 — the witness); and the wiring pins (bestRig seeds
+from the bank, all four re-arms wear it, the share code carries it, the reset
+forgets it) — proved red by MUT=reliverig dropping the rig at the guest
+re-live's arm (the identity law dies ALONE while the bank laws, the witness
+pins, the rival's rig laws and the codec's own round-trips stand).
+
+Honest gaps left: the attract re-ride re-lives the banked line on stage 0
+even when the record was banked on a higher rung — the bank carries `stage`
+and the rival re-lives its own rung (#3941 slice 7), but the plaza's re-ride
+and the share wire never read it: a stage-2 record's attract demo skates the
+plaza's rules, not the rung it earned, and a shared line carries no stage.
+(The rig axis itself is closed — bank, rival, attract re-ride, guest line,
+replay tape and the waiting-line pack all wear the record's body.)
