@@ -18,6 +18,17 @@ export const CELL = 20
 export const COLS = 13
 export const W = COLS * CELL
 export const DIVE_CYCLE = 4.5 * 60
+// #9402 scout — the alligator row. Wikipedia §Gameplay (the sourcing this
+// engine already cites for the turtle dive and the scoring laws): "The upper
+// half consists of a river with logs, alligators, and turtles… By jumping on
+// swiftly moving logs and the backs of alligators and turtles, the player can
+// guide the frog to safety. The player must avoid snakes, otters, and the open
+// mouths of alligators." The backs ride like logs; the mouth at the head end
+// kills while the jaws are open. Jaws cycle on the lane's seeded phase, the
+// same machinery as the turtles' dive (lane.t, one phase per lane).
+export const GATOR_CYCLE = 4 * 60
+export const GATOR_OPEN = 48
+export const GATOR_MOUTH = CELL
 
 // Row map (top to bottom): 0 = homes, 1-4 = river, 5 = median,
 // 6-10 = road (8 is the rest lane), 11 = start.
@@ -59,7 +70,14 @@ export const SCORE_WRAP = 100000
 export const RIVER_CFG = [
     { dir: 1, speed: 0.6, kind: 'log', widths: [3], gap: 2.4 },
     { dir: -1, speed: 0.75, kind: 'turtle', widths: [2, 2], gap: 2.6, dive: true },
-    { dir: 1, speed: 1.0, kind: 'log', widths: [2, 2], gap: 2.4 },
+    // #9402 scout — row 3 was a plain log lane; the original river carries
+    // alligators here ("river with logs, alligators, and turtles"). Four river
+    // lanes stay four, so every seeded phase draw keeps its place in the
+    // stream and the roads/lady/fly stay byte-identical per seed. Wide gators
+    // (3 cells, 40 px of safe back each) at the original log lane's pitch:
+    // the lane must stay a usable escape surface for the seat's descent chain
+    // (turtle → gator → the left-bound log beneath), not just a hazard.
+    { dir: 1, speed: 1.0, kind: 'gator', widths: [3, 3], gap: 2.4 },
     { dir: -1, speed: 1.1, kind: 'log', widths: [1], gap: 2.7 }
 ]
 export const ROAD_CFG = {
@@ -79,6 +97,8 @@ export function deathStyle(cause) {
     if (cause === 'car') return { kind: 'squash', color: '#5adb5a' }
     if (cause === 'time') return { kind: 'ripple', color: '#ffe14d' }
     if (cause === 'off') return { kind: 'splat', color: '#ff7a5c' }
+    // #9402 — the jaws clamp: a green snap, distinct from squash/splat/ripple.
+    if (cause === 'gator') return { kind: 'snap', color: '#3fae4f' }
     return { kind: 'ripple', color: 'rgba(160,210,255,0.9)' } // water / default
 }
 
@@ -128,6 +148,37 @@ export const mod = (v, c) => ((v % c) + c) % c
 
 export const surfaced = lane => !lane.dive || mod(lane.t, DIVE_CYCLE) < DIVE_UP
 
+// #9402 — the gator's jaws: open for the last GATOR_OPEN ticks of every
+// GATOR_CYCLE, on the lane's seeded phase (dt projects the same arithmetic
+// the tick takes, like the dive phase). Pure so froggercheck can pin it.
+export const jawOpen = (lane, dt = 0) =>
+    lane.kind === 'gator' && mod(lane.t + dt, GATOR_CYCLE) >= GATOR_CYCLE - GATOR_OPEN
+
+// The mouth zone: the head end — the leading edge of travel — one cell deep.
+// The zone itself, jaws open or closed: the seat's planner refuses to land
+// there (a closed mouth is a loaded gun — the ride cannot shift the frog out
+// of it), while the physics below stays jaw-aware so a human may still take
+// the risk and ride a closed mouth.
+export const gatorZoneAt = (gs, row, x, dt = 0, m = 1) => {
+    if (row < RIVER_TOP || row > RIVER_BOT) return false
+    const lane = gs.riverLanes[row - RIVER_TOP]
+    if (lane.kind !== 'gator') return false
+    return lane.items.some(it => {
+        const sx = mod(it.x + lane.dir * lane.speed * m * dt, lane.cycle) - lane.maxW * CELL
+        const m0 = lane.dir > 0 ? sx + it.w * CELL - GATOR_MOUTH : sx
+        return x >= m0 - 2 && x <= m0 + GATOR_MOUTH + 2
+    })
+}
+
+// Touching the zone while the jaws are open is the original's "open mouths of
+// alligators" death; with the jaws closed the head rides like the rest.
+export const gatorMouthAt = (gs, row, x, dt = 0, m = 1) => {
+    if (row < RIVER_TOP || row > RIVER_BOT) return false
+    const lane = gs.riverLanes[row - RIVER_TOP]
+    if (!jawOpen(lane, dt)) return false
+    return gatorZoneAt(gs, row, x, dt, m)
+}
+
 const laneAt = (gs, row) => (row >= RIVER_TOP && row <= RIVER_BOT)
     ? gs.riverLanes[row - RIVER_TOP]
     : (gs.roadLanes[row] || null)
@@ -142,6 +193,8 @@ export function supportAt(gs, row, x) {
     if (!lane) return row >= ROAD_TOP && row <= ROAD_BOT
     if (row >= ROAD_TOP) return !spansOf(lane).some(s => x + 8 > s.x + 2 && x - 8 < s.x + s.w - 2)
     if (!surfaced(lane)) return false
+    // #9402 — an open gator mouth is water, not a back: no support there.
+    if (lane.kind === 'gator' && gatorMouthAt(gs, row, x)) return false
     return spansOf(lane).some(s => x >= s.x - 4 && x <= s.x + s.w + 4)
 }
 
@@ -396,6 +449,8 @@ export function hop(gs, dx, dy) {
         die(gs, 'water')
         return { kind: 'died', cause: 'water', row }
     } else if (row >= RIVER_TOP && row <= RIVER_BOT) {
+        // #9402 — landing in an open mouth is the jaws' death, not a splash.
+        if (gatorMouthAt(gs, row, nx)) { die(gs, 'gator'); return { kind: 'died', cause: 'gator', row } }
         if (supportAt(gs, row, nx)) frog.riding = row - RIVER_TOP
         else { die(gs, 'water'); return { kind: 'died', cause: 'water', row } }
     }
@@ -438,10 +493,19 @@ export function demoStep(gs) {
     } else {
         const lane = gs.riverLanes[r - RIVER_TOP]
         const diving = lane.dive && DIVE_UP - mod(lane.t, DIVE_CYCLE) < 45
-        const fwd = supportAt(gs, r - 1, frog.x) || (r - 1 === HOME_ROW && houseAt(frog.x) >= 0 && !gs.houses[houseAt(frog.x)].filled)
+        // #9402 — the demo keeps the seat's law: open jaws are never a landing,
+        // and a ride on an open gator hops sideways out of the mouth's reach.
+        const upLane = r - 1 >= RIVER_TOP && r - 1 <= RIVER_BOT ? gs.riverLanes[r - 1 - RIVER_TOP] : null
+        const upOpen = !!upLane && upLane.kind === 'gator' && jawOpen(upLane)
+        const gatorOpen = lane.kind === 'gator' && jawOpen(lane)
+        const fwd = (supportAt(gs, r - 1, frog.x) && !upOpen)
+            || (r - 1 === HOME_ROW && houseAt(frog.x) >= 0 && !gs.houses[houseAt(frog.x)].filled)
         if (fwd && !diving && supportAt(gs, r, frog.x + CELL)) hop(gs, 1, -1)
         else if (fwd && !diving && supportAt(gs, r, frog.x)) hop(gs, 0, -1)
-        else if (diving) {
+        else if (gatorOpen) {
+            const d = gs.rand() < 0.5 ? -1 : 1
+            if (supportAt(gs, r, frog.x + d * CELL) && frog.x + d * CELL > CELL && frog.x + d * CELL < W - CELL) hop(gs, d, 0)
+        } else if (diving) {
             const d = gs.rand() < 0.5 ? -1 : 1
             const s = spansOf(lane).some(sp => frog.x + d * CELL >= sp.x + 2 && frog.x + d * CELL <= sp.x + sp.w - 2)
             if (s && frog.x + d * CELL > CELL && frog.x + d * CELL < W - CELL) hop(gs, d, 0)
@@ -481,6 +545,31 @@ const supportedAtT = (gs, row, x, dt, m) => {
         return true
     }
     if (lane.dive && mod(lane.t + dt, DIVE_CYCLE) >= DIVE_UP) return false
+    // #9402 — a gator back supports; the mouth zone never does for the seat,
+    // jaws open or closed (a closed mouth is a loaded gun — the ride cannot
+    // shift the frog out of it). The tail of an open-jawed gator is safe
+    // ground. The physics keeps the jaw-aware rule for human hands.
+    //
+    // The margin is 5, not 2, because of the SAME-TICK DRIFT: the lane
+    // advances before the hop and the riding physics drifts the frog AFTER
+    // it (dir*speed*m, ≤1.8 px on the gator lane at the m cap), so the shipped
+    // tick checks the mouth at the post-drift position while a dt=0 check sees
+    // the landing px. A frog landing 1 px clear drifts into the jaws inside
+    // one tick (seed 1000 t3131, pre-gator-density). Judging at ±5 means any
+    // landing the seat takes is ≥1.2 px clear of the shipped zone after the
+    // drift — and the seat never stands in the widened band, so it never
+    // needs the narrower one.
+    if (lane.kind === 'gator') {
+        for (const it of lane.items) {
+            const sx = spanAt(lane, it, dt, m)
+            if (x >= sx - 4 && x <= sx + it.w * CELL + 4) {
+                const m0 = lane.dir > 0 ? sx + it.w * CELL - GATOR_MOUTH : sx
+                if (x >= m0 - 5 && x <= m0 + GATOR_MOUTH + 5) return false
+                return true
+            }
+        }
+        return false
+    }
     for (const it of lane.items) {
         const sx = spanAt(lane, it, dt, m)
         if (x >= sx - 4 && x <= sx + it.w * CELL + 4) return true
@@ -569,6 +658,8 @@ function greedyRun(gs, m, dt0, row0, x0, riding0, time0) {
             const lane = gs.riverLanes[riding]
             x += lane.dir * lane.speed * m
             if (lane.dive && mod(lane.t + dt, DIVE_CYCLE) >= DIVE_UP) return { died: dt, home: 0, bestDist: bestD }
+            // #9402 — the jaws catch a rider the drift carries into the mouth.
+            if (lane.kind === 'gator' && gatorMouthAt(gs, row, x, dt, m)) return { died: dt, home: 0, bestDist: bestD }
         }
         if (crushedAtT(gs, row, x, dt, m)) return { died: dt, home: 0, bestDist: bestD }
         if (x < CELL * 0.4 || x > W - CELL * 0.4) return { died: dt, home: 0, bestDist: bestD }
@@ -594,6 +685,8 @@ function greedyRun(gs, m, dt0, row0, x0, riding0, time0) {
                 continue
             }
             if (nr < HOME_ROW) continue
+            // #9402 — the gator mouth zone is denied by supportedAtT below,
+            // jaws open or not; the tail of an open-jawed gator is safe ground.
             if (nr >= RIVER_TOP && hitsNoGo(nr, nx)) continue // #2869: no re-entering the stall
             if (!supportedAtT(gs, nr, nx, dt, m)) continue
             if (crushedAtT(gs, nr, nx, dt, m)) continue
@@ -664,6 +757,12 @@ function rollout(gs, dx, dy) {
         if (hi >= 0 && !gs.houses[hi].filled) return { ok: true, value: 1e6 + WATCH_HORIZON }
         return { ok: true, value: 1 } // wall or water at the homes row = a loss
     } else if (row >= RIVER_TOP && row <= RIVER_BOT) {
+        // #9402 — the seat never lands in a gator's mouth zone: supportedAtT
+        // below denies the zone (jaws open or not), so a landing there scores
+        // as the splash it would be. The tail of an open-jawed gator is safe
+        // ground and scores like any other back — rejecting the whole lane
+        // while the jaws are open deadlocked the candidate set (every option
+        // value-2, tie-break hopped up into the turtles).
         if (supportedAtT(gs, row, x, 0, m)) riding = row - RIVER_TOP
         else return { ok: true, value: 2 } // splash on landing
     }
@@ -684,6 +783,8 @@ function rollout(gs, dx, dy) {
             const dd = distToBank(gs, xx)
             if (dd < bestD) bestD = dd
             if (lane.dive && mod(lane.t + dt, DIVE_CYCLE) >= DIVE_UP) { survived = dt; break }
+            // #9402 — the carried ride ends in the jaws if the mouth opens on it.
+            if (lane.kind === 'gator' && gatorMouthAt(gs, RIVER_TOP + r.riding, xx, dt, m)) { survived = dt; break }
             if (xx < CELL * 0.4 || xx > W - CELL * 0.4) { survived = dt; break }
         }
     }
@@ -784,6 +885,9 @@ export function tickFrogger(gs, humanHop = null) {
             const lane = gs.riverLanes[frog.riding]
             frog.x += lane.dir * lane.speed * m
             if (!surfaced(lane)) { die(gs, 'water'); ev.died = 'water' }
+            // #9402 — the ride drifts the frog into the jaws: standing in an
+            // open mouth kills exactly like landing in one.
+            else if (lane.kind === 'gator' && gatorMouthAt(gs, frog.row, frog.x)) { die(gs, 'gator'); ev.died = 'gator' }
         }
         if (frog.state === 'alive') {
             if (crushAt(gs, frog.row, frog.x)) { die(gs, 'car'); ev.died = 'car' }

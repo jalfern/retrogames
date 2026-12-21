@@ -14,7 +14,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { START_LIVES, BONUS_START, BONUS_DROP, BONUS_TICK, CAPTURE_TICKS, CAPTURE_REACH_END, CAPTURE_GRAB_END, captureScene, BARREL_SPEED, HAMMER_SWINGS, HAMMER_SWING_TICKS, RIVET_SCORE, PULL_TICKS, COLLAPSE_TICKS, RIVET_X, DK_PLAT, TOP_PLAT, DK_FALL_STOP, BREAK_FRACS, BARREL_CLICK_EVERY, BARREL_CLICK_RANGE, barrelBoardVoice, barrelDangleVoice, barrelRollClick, BRACE_WIDTH, BRACE_PLATE, BRACE_PAD, barrelRideFrame, spanBoardY, spawnFireball, fireSpeed, FIRE_SPAWN_FIRST, FIRE_SPAWN_EVERY, FIRE_SPEED_MAX, makeRun, tickDonkeyKong, watchStep, stateHash, rnd, getPlatformY, buildLevel, platformIndex } from '../src/games/DonkeyKong/sim.js'
+import { START_LIVES, BONUS_START, BONUS_DROP, BONUS_TICK, BONUS_LIFE_SCORE, CAPTURE_TICKS, CAPTURE_REACH_END, CAPTURE_GRAB_END, captureScene, BARREL_SPEED, HAMMER_SWINGS, HAMMER_SWING_TICKS, RIVET_SCORE, PULL_TICKS, COLLAPSE_TICKS, RIVET_X, DK_PLAT, TOP_PLAT, DK_FALL_STOP, BREAK_FRACS, BARREL_CLICK_EVERY, BARREL_CLICK_RANGE, barrelBoardVoice, barrelDangleVoice, barrelRollClick, BRACE_WIDTH, BRACE_PLATE, BRACE_PAD, barrelRideFrame, spanBoardY, spawnFireball, fireSpeed, FIRE_SPAWN_FIRST, FIRE_SPAWN_EVERY, FIRE_SPEED_MAX, makeRun, tickDonkeyKong, watchStep, stateHash, rnd, getPlatformY, buildLevel, platformIndex } from '../src/games/DonkeyKong/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { parseGaps } from './lib/idle.mjs'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -290,6 +290,48 @@ console.log('rules: gravity, jump, crush, dive, arc, lap, terminal')
     }
     ok(scoreEv === 1 && g2.score === 100, 'clearing a barrel underfoot scores our house 100 (#3761: the arcade price could not be verified)', `score=${g2.score}`)
     ok(!!jumpPop && jumpPop.text === '+100' && jumpPop.age === 0, 'the jump-over books its +100 as a popup at the barrel (#3761)', JSON.stringify(jumpPop))
+
+    // #9384 §bonus-life — the cabinet's one sourced scoring fact (Wikipedia,
+    // carried by the README's scoring-honesty note): a bonus life at 7,000
+    // points. Once per run, score-driven and dice-free, so every seeded barrel
+    // floor stays byte-identical; the book rides cloneWorld and the state hash,
+    // and a fresh run clears it. The pay path is the walk-past rig: +50 across
+    // the bar is the award tick.
+    {
+        const bl = makeRun(11)
+        bl.attract = false
+        tickDonkeyKong(bl, null)
+        ok(bl.bonusLife === false && bl.lives === START_LIVES,
+            'bonus-life rig: a fresh run starts three lives with no 1UP booked', `lives=${bl.lives} bonusLife=${bl.bonusLife}`)
+        bl.player.x = 150; bl.player.y = 176
+        for (let i = 0; i < 10; i++) tickDonkeyKong(bl, null)
+        ok(bl.player.grounded, 'bonus-life rig: the runner settles grounded on a girder')
+        bl.score = BONUS_LIFE_SCORE - 50
+        bl.barrels.push({ x: 120, y: 222, w: 10, h: 10, vx: BARREL_SPEED, vy: 0, rot: 0, onLadder: false, falling: false })
+        let evExtra = 0
+        let upPop = null
+        const lives0 = bl.lives
+        for (let i = 0; i < 80; i++) {
+            const evb = tickDonkeyKong(bl, null)
+            evExtra += evb.extraLife ? 1 : 0
+            if (evb.extraLife && bl.popups.length) upPop = { ...bl.popups[bl.popups.length - 1] }
+        }
+        ok(evExtra === 1 && bl.lives === lives0 + 1 && bl.bonusLife === true,
+            'crossing 7,000 pays the cabinet bonus life — exactly once', `evExtra=${evExtra} lives=${bl.lives} bonusLife=${bl.bonusLife}`)
+        ok(bl.score === BONUS_LIFE_SCORE, 'the paying tick is the walk-past 50 that crosses the bar', `score=${bl.score}`)
+        ok(!!upPop && upPop.text === '1UP', 'the 1UP pops at the runner like every other book (#3761)', JSON.stringify(upPop))
+        // the bar never re-pays: a second crossing books nothing
+        bl.score = BONUS_LIFE_SCORE + 2000
+        for (let i = 0; i < 30; i++) evExtra += tickDonkeyKong(bl, null).extraLife ? 1 : 0
+        ok(evExtra === 1 && bl.lives === lives0 + 1, 'the bonus life never re-pays above the bar', `evExtra=${evExtra} lives=${bl.lives}`)
+        // the book rides the replay witness and the clone
+        const hTrue = stateHash(bl)
+        bl.bonusLife = false
+        const hFalse = stateHash(bl)
+        bl.bonusLife = true
+        ok(hTrue !== hFalse, 'the 1UP book rides stateHash — a replay witness cannot miss it', `${hTrue} vs ${hFalse}`)
+        ok(makeRun(11).bonusLife === false, 'a fresh run clears the book (once per RUN, not per board)')
+    }
 
     // #3754 §obstacle-bonus — our scoreboard pays BOTH halves of the obstacle
     // bonus: jump-over 100 (pinned just above) and WALK-PAST 50. #3761: the

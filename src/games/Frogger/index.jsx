@@ -10,7 +10,7 @@ import { OPENING_VERSE, ONE_UP_STING, GAME_OVER_STING, freqOf } from './tunes.js
 import {
     CELL, COLS, W, HOME_ROW, RIVER_TOP, RIVER_BOT, MEDIAN_ROW, ROAD_TOP, ROAD_BOT, START_ROW,
     TIME_LIMIT, HOP_ANIM, DIE_ANIM, DIVE_CYCLE, ROW_FREEZE, SCORE_WRAP,
-    makeRun, tickFrogger, hop as simHop, supportAt as simSupportAt, spansOf, surfaced, houseAt, deathStyle, bankEdgeX, stateHash,
+    makeRun, tickFrogger, hop as simHop, supportAt as simSupportAt, spansOf, surfaced, houseAt, deathStyle, bankEdgeX, stateHash, jawOpen,
 } from './sim.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 // #6564 art pass — one pixel language on the frame: every canvas string draws
@@ -116,6 +116,11 @@ const FroggerGame = () => {
             } else if (cause === 'wall') {
                 // a head-on bump into a filled home: a flat bonk, no splash
                 audioController.playTone(160, 0.14, 'square', 0.13)
+            } else if (cause === 'gator') {
+                // #9402 — the jaws clamping shut: a quick high snap and a dry
+                // bite noise, distinct from the water splash and the bonk.
+                audioController.playSweep(900, 240, 0.1, 'square', 0.13)
+                audioController.playNoise(0.1, 0.12)
             } else {
                 audioController.playSweep(320, 60, 0.35, 'sawtooth', 0.15)
                 audioController.playNoise(0.25, 0.15)
@@ -628,6 +633,60 @@ const FroggerGame = () => {
 
         const HOUSE_COUNT = 5
 
+        // #9402 scout — the alligator: a long green back with plate seams and a
+        // head at the drift end, tail tapered at the rear. Jaws open = the dark
+        // toothed gap with lifted/lowered prongs (the lethal mouth, §Gameplay's
+        // "open mouths of alligators"); jaws closed = a mouth-line seam. Rect-only,
+        // the board's pixel language; the mouth zone the sim kills on is the head
+        // end, one cell deep.
+        const drawGator = (x, w, h, dir, open) => {
+            const body = '#2f7a3a'
+            const rim = '#4fae57'
+            const shade = '#1c4a24'
+            // back band: rim light on top, shaded underside, plate seams
+            ctx.fillStyle = body
+            ctx.fillRect(x, h - 11, w, 9)
+            ctx.fillStyle = rim
+            ctx.fillRect(x, h - 11, w, 2)
+            ctx.fillStyle = shade
+            ctx.fillRect(x, h - 4, w, 2)
+            ctx.fillStyle = '#25632e'
+            for (let i = 6; i < w - 14; i += 8) ctx.fillRect(x + i, h - 10, 1, 6)
+            // tail: tapered steps at the rear end
+            const tailX = dir > 0 ? x : x + w - 6
+            ctx.fillStyle = body
+            ctx.fillRect(tailX, h - 9, 6, 5)
+            ctx.fillStyle = shade
+            ctx.fillRect(dir > 0 ? tailX + 4 : tailX, h - 7, 2, 3)
+            // head at the drift end, eye on top
+            const headX = dir > 0 ? x + w - 12 : x
+            ctx.fillStyle = body
+            ctx.fillRect(headX, h - 13, 12, 8)
+            ctx.fillStyle = rim
+            ctx.fillRect(headX, h - 13, 12, 2)
+            ctx.fillStyle = '#175a24'
+            ctx.fillRect(dir > 0 ? headX + 8 : headX + 1, h - 15, 3, 3)
+            ctx.fillStyle = '#ffe14d'
+            ctx.fillRect(dir > 0 ? headX + 9 : headX + 2, h - 14, 1, 1)
+            if (open) {
+                // jaws apart: dark gap with teeth, upper prong lifted, lower dropped
+                ctx.fillStyle = '#0b2a12'
+                ctx.fillRect(headX + (dir > 0 ? 4 : 0), h - 10, 8, 4)
+                ctx.fillStyle = '#ffffff'
+                ctx.fillRect(headX + (dir > 0 ? 5 : 1), h - 10, 1, 1)
+                ctx.fillRect(headX + (dir > 0 ? 8 : 4), h - 10, 1, 1)
+                ctx.fillRect(headX + (dir > 0 ? 5 : 1), h - 7, 1, 1)
+                ctx.fillRect(headX + (dir > 0 ? 8 : 4), h - 7, 1, 1)
+                ctx.fillStyle = body
+                ctx.fillRect(headX + (dir > 0 ? 2 : 0), h - 14, 10, 3)
+                ctx.fillRect(headX + (dir > 0 ? 2 : 0), h - 5, 10, 3)
+            } else {
+                // closed: a mouth-line seam along the snout
+                ctx.fillStyle = shade
+                ctx.fillRect(dir > 0 ? headX + 5 : headX, h - 8, 7, 1)
+            }
+        }
+
         const draw = () => {
             const frog = gs.frog
             ctx.fillStyle = '#000000'
@@ -678,6 +737,7 @@ const FroggerGame = () => {
                 spansOf(lane).forEach(s => {
                     if (s.x > W || s.x + s.w < 0) return
                     if (lane.kind === 'log') drawLog(s.x, s.w, y + CELL / 2)
+                    else if (lane.kind === 'gator') drawGator(s.x, s.w, y + CELL / 2, lane.dir, jawOpen(lane))
                     else drawTurtles(s.x, s.w, y + CELL / 2, surfaced(lane), lane.dir, gs.tickN)
                 })
                 // #3692 — the lady frog rides her log (drawn on top of it; the
@@ -772,6 +832,15 @@ const FroggerGame = () => {
                 if (st.kind === 'squash') {
                     ctx.fillStyle = st.color
                     ctx.fillRect(frog.x - 12 * p - 2, frog.row === 0 ? 0 : rowMid(frog.row) - 3, 24 * p + 4, 6)
+                } else if (st.kind === 'snap') {
+                    // #9402 — the jaws clamp shut around the frog: two green
+                    // prongs closing to a line at the death spot (#1508's
+                    // distinct-death law — not a squash, not a water ring).
+                    const yy = frog.row === 0 ? HUD_H + 6 : rowMid(frog.row)
+                    const g = 2 + 9 * (1 - p)
+                    ctx.fillStyle = st.color
+                    ctx.fillRect(frog.x - 10, yy - g - 4, 20, 4)
+                    ctx.fillRect(frog.x - 10, yy + g, 20, 4)
                 } else if (st.kind === 'splat') {
                     // off-board carry-off: a warm X that bursts at the bank edge
                     // — distinct from the water ring (#1508). The frog rides a log

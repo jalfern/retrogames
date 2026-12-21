@@ -36,6 +36,33 @@ npm run contractcheck        # the exposeGame contract (in contractGames)
 Ports: the browser checks read `DEV_PORT` (slot a 5173 / slot b 5178 / QA 5176).
 
 ## Honest gaps (vs the arcade original)
+- **OPEN (#9384 scout round 1): the GAME OVER card is the whole curtain.** The
+  last life lands on a frozen board and one red GAME OVER — no restart cue.
+  The attract teaches PRESS ANY KEY TO START and any key or tap does restart
+  the run, but the over surface never says so: a player who just lost all
+  three lives is left tapping a silent card. (Readability/feel.)
+- **OPEN (#9384 scout round 1): no second player.** The cabinet shipped player
+  alternating — P1 and P2 trade turns on the death, both books on the score
+  table. Ours is single-player only: one book, one life pool. (Mode.)
+- **OPEN (#9384 scout round 1): the run begins cold.** The arcade's stage one
+  opens with the climb-in movie — DK carries Pauline up the tower to her
+  perch, the HELP! call, the first roar — and only then do the barrels fly.
+  Ours spawns Mario beside the oil drum with the field already live: the tower
+  never introduces itself. (Content/feel.)
+- **CLOSED by this PR (#9384 — the cabinet's 7,000 pays a life):** Wikipedia
+  carries exactly one scoring fact for the 1981 cabinet — a bonus life at
+  7,000 points — and this README has carried it as an unmodelled gap since
+  #3761. `BONUS_LIFE_SCORE` 7000 is now law in `sim.js`: the tick that takes
+  the score across the bar books `gs.bonusLife`, pays one life, pops `1UP` at
+  the runner (#3761's popup grammar) and rings a rising three-note call. Once
+  per run — a fresh run clears the book, a board rebuild keeps it because the
+  score lives — and dice-free, so every seeded barrel floor stays
+  byte-identical; the book rides `cloneWorld` and `stateHash` like every other
+  book. Above the bar the law never re-pays. `kongcheck` §bonus-life pins the
+  pay path, the once-per-run book, the witness and the fresh-run clear
+  (proved red by flipping `>=` to `>` — 2 red — restored); `kongdrive` pays it
+  live in Chrome (3 -> 4 lives, one book, no re-pay) and carries it across the
+  capture rebuild. The rest of the 1981 ledger stays unpriced, as #3761 says.
 - **CLOSED by #3598, phantom-retired in #3618:** the arcade screen loops —
   there is no dedicated second stage to port. The rivet finale (#3598) IS the
   arcade structure (pull, crash, lap banks, board rebuilds); the table of a
@@ -248,5 +275,6 @@ manual PDF (no text layer this harness can read) all refused or failed —
 full outputs on #3761. Community folklore prices hammer hits far above our
 100, so until ROM-grade material is cited in-repo: do NOT re-price on
 folklore, and never sell a number here as "the arcade's". The one scoring
-fact Wikipedia does carry: bonus life at 7,000 (unmodelled — we start with
-three lives and no bonus life; honest gap, #3761 item 3's family).
+fact Wikipedia does carry: bonus life at 7,000 — modelled since #9384 (the
+Honest-gaps bullet above carries the law); the remainder of the ledger stays
+unpriced.

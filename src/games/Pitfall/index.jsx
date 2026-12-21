@@ -2892,15 +2892,19 @@ const PitfallGame = () => {
                 // Scorpion — underground only. #5865: the leg cycle runs only
                 // while it actually tracks (the moveScorpion law's own gap
                 // test, SCORP_STEP) and plants on arrival — the visual half of
-                // the ROM's `beq` on a zero difference. Cave dim 0.35, the
-                // shade the cave crocs ride (#4936): the pool's shadow, not
-                // the jungle's sun.
+                // the ROM's `beq` on a zero difference. UNDIMMED (#9395 scout):
+                // the cave shade is the crocs' law (#4936, the pool's shadow),
+                // not the hunter's — at 0.35 the dark-end palette alpha-blends
+                // to luma ~62 over the ~40 strata, a smudge a player walks
+                // into. At full the dark-end palette (#5865) IS the cave mood:
+                // olive-brown chitin reads against the black depth, the way the
+                // cabinet's own cave enemies read against black.
                 if (obj.type === 'scorpion' && obj.underground) {
                     const tracking = Math.abs(player.x - obj.x) >= SCORP_STEP
                     const scorpFrame = !tracking
                         ? 'scorpion_stop'
                         : (Math.floor(gameTime / SCORP_GATE) % 2 === 0 ? 'scorpion' : 'scorpion_1')
-                    drawSprite(ctx, scorpFrame, obj.x - 19, UNDERGROUND_Y - 24, 3, obj.face < 0, 0.35)
+                    drawSprite(ctx, scorpFrame, obj.x - 19, UNDERGROUND_Y - 24, 3, obj.face < 0)
                 }
                 // Crocs — #4915: surfaced backs bob at the waterline, sink as
                 // the warning, then leave only ripple rings where they went down.

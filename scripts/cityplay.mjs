@@ -411,6 +411,54 @@ await page.keyboard.press('Space')
 await wait(400)
 r.check('one key returns to attract after the end screen', (await probe()).screen === 'attract')
 
+// 7 — #9472 the map door: the attract NAMES all three maps and the POINTER
+// reaches every one (the scout found the pointer door locked to scenario 0 —
+// phones could never see SMOKESTACK or EMBERFALL). The chips fire the same
+// Digit keydown the keyboard fires, so this grades the pointer path only;
+// the empty-space tap keeps the default door.
+const bootAttract = async (p) => {
+    await p.reload({ waitUntil: 'domcontentloaded' })
+    for (let i = 0; i < 100; i++) { if (await p.evaluate(() => !!window.__scTest)) break; await p.waitForTimeout(200) }
+    await p.waitForTimeout(600)
+}
+const probeOn = async (p) => p.evaluate(() => window.__scTest.probe())
+await bootAttract(page)
+const chips = await page.evaluate(() => [...document.querySelectorAll('[data-sc-map]')].map((b) => b.textContent.trim()))
+r.check('the attract names all three maps as chips',
+    chips.length === 3 && /RIVERBEND/.test(chips.join(' ')) && /SMOKESTACK/.test(chips.join(' ')) && /EMBERFALL/.test(chips.join(' ')),
+    JSON.stringify(chips).slice(0, 90))
+await page.click('[data-sc-map="2"]')
+await wait(400)
+let mp = await probeOn(page)
+r.check('clicking EMBERFALL starts EMBERFALL (not the locked default)', mp.screen === 'play' && mp.sc === 2, `sc ${mp.sc}`)
+await bootAttract(page)
+await page.click('[data-sc-map="1"]')
+await wait(400)
+mp = await probeOn(page)
+r.check('clicking SMOKESTACK starts SMOKESTACK', mp.screen === 'play' && mp.sc === 1, `sc ${mp.sc}`)
+await bootAttract(page)
+const stage = await page.evaluate(() => { const b = document.querySelector('canvas[data-sc-stage]').getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height } })
+await page.mouse.click(stage.x + stage.w * 0.2, stage.y + stage.h * 0.85)
+await wait(400)
+mp = await probeOn(page)
+r.check('a tap on empty space still starts the default map', mp.screen === 'play' && mp.sc === 0, `sc ${mp.sc}`)
+// the thumb leg: the scout's whole finding was touch — prove the door on a phone
+const tctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+const tp = await tctx.newPage()
+tp.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`))
+await tp.goto(URL, { waitUntil: 'domcontentloaded' })
+for (let i = 0; i < 100; i++) { if (await tp.evaluate(() => !!window.__scTest)) break; await tp.waitForTimeout(200) }
+await tp.waitForTimeout(600)
+const chipBox = await tp.locator('[data-sc-map="2"]').boundingBox()
+r.check('the phone attract offers the map chips', !!chipBox, chipBox ? `${Math.round(chipBox.width)}x${Math.round(chipBox.height)}` : 'no chip box')
+if (chipBox) {
+    await tp.touchscreen.tap(chipBox.x + chipBox.width / 2, chipBox.y + chipBox.height / 2)
+    await tp.waitForTimeout(400)
+    const tsp = await probeOn(tp)
+    r.check('a thumb tap reaches EMBERFALL — the scout-locked-out map', tsp.screen === 'play' && tsp.sc === 2, `sc ${tsp.sc}`)
+}
+await tctx.close()
+
 await wait(600)
 const clean = errors.filter((e) => !/favicon|Download the React DevTools/i.test(e))
 r.check('zero page errors', clean.length === 0, clean.slice(0, 3).join(' | '))

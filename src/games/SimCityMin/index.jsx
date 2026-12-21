@@ -1066,6 +1066,34 @@ const SimCityMinGame = () => {
                             message over the cycle (ART.md #6: one at a time). It rides the
                             MESSAGES cycle now (attract.js). */}
                         <AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />
+                        {/* #9472 scout: the cycle cycled a pick-a-map spirit over a city
+                            that never said WHICH city, and the pointer door opened only
+                            RIVERBEND — SMOKESTACK and EMBERFALL (the tornado map) were
+                            keyboard-only, unreachable on every touch device. The map
+                            row is the door's other half: names and blurbs straight from
+                            SCEN (the same blurb the run-start toast already says, so the
+                            copy cannot drift), each chip firing the SAME Digit keydown
+                            the keyboard fires — one source of truth, the AttractWatchButton
+                            pattern. Controls, not copy: rule 6's census (one cycling slot,
+                            one raw paragraph) is untouched, and a tap on empty space still
+                            starts the default map. */}
+                        <div className="mt-3 flex flex-col items-center gap-1.5 px-4 pointer-events-auto" data-sc-maps>
+                            {SCEN.map((s, i) => (
+                                <button key={s.name} data-sc-map={i}
+                                    title={`start ${s.name} — ${s.blurb}`}
+                                    className="w-full max-w-72 rounded border border-amber-200/40 bg-black/60 px-3 py-1 text-left font-mono transition-colors hover:border-amber-200/90"
+                                    onPointerDown={(e) => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        const code = `Digit${i + 1}`
+                                        window.dispatchEvent(new KeyboardEvent('keydown', { code, key: String(i + 1), bubbles: true }))
+                                        window.dispatchEvent(new KeyboardEvent('keyup', { code, key: String(i + 1), bubbles: true }))
+                                    }}>
+                                    <span className="text-sm font-bold text-amber-200">{i + 1} · {s.name}</span>
+                                    <span className="block text-[11px] text-amber-100/60">{s.blurb}</span>
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 </>
             )}

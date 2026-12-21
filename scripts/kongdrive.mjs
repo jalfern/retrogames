@@ -137,6 +137,24 @@ rep.check('death screen + any key -> new run', !a5.attract && !a5.over, `attract
     rep.check('walk-past pays the arcade 50 live, exactly once', wpr.paid === 1 && wpr.delta === 50 && wpr.witnesses === 1, JSON.stringify(wpr))
 }
 
+// #9384 — the cabinet's 7,000 in the browser: crossing the bar books exactly
+// one bonus life (probe witness + the 1UP popup), and a second crossing never
+// re-pays. The award law stays the sim's own — setScore only sets the books.
+{
+    const l0 = (await p()).lives
+    await page.evaluate(() => window.__dkTest.setScore(6950))
+    const wr = await page.evaluate(() => window.__dkTest.walkpast()) // +50 crosses the bar
+    await sleep(300)
+    const w1 = await p()
+    rep.check('crossing 7,000 pays the cabinet bonus life live, exactly once',
+        wr.paid === 1 && w1.lives === l0 + 1 && w1.bonusLife === 1,
+        JSON.stringify({ l0, paid: wr.paid, lives: w1.lives, bonusLife: w1.bonusLife }))
+    await page.evaluate(() => window.__dkTest.setScore(9000))
+    await sleep(300)
+    const w2 = await p()
+    rep.check('the bonus life never re-pays above the bar', w2.lives === w1.lives && w2.bonusLife === 1, `${w1.lives} -> ${w2.lives}`)
+}
+
 // #3786 — the fuse in the browser: the counter burns in real seconds on a
 // live board, and when it hits zero the ape takes Pauline — the grab arms,
 // the life pays, and the next attempt lights a fresh fuse.

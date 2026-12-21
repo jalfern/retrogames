@@ -191,6 +191,12 @@ const qStyle = () => { try { return new URLSearchParams(window.location.search).
 const loadKits = () => { try { const j = JSON.parse(localStorage.getItem(KIT_STORE)); return j && typeof j === 'object' ? j : {} } catch { return {} } }
 const saveKit = (tableId, kitId) => { try { const m = loadKits(); m[tableId] = kitId; localStorage.setItem(KIT_STORE, JSON.stringify(m)) } catch { /* private mode: memory is best-effort */ } }
 
+// #9442: the backglass remembers — per-cabinet best score of this browser,
+// the same private-mode-silent law as the kit store.
+export const HI_STORE = 'retrogames.pinball.hiscores'
+const loadHis = () => { try { const j = JSON.parse(localStorage.getItem(HI_STORE)); return j && typeof j === 'object' ? j : {} } catch { return {} } }
+const saveHis = (tableId, score) => { try { const m = loadHis(); m[tableId] = score; localStorage.setItem(HI_STORE, JSON.stringify(m)) } catch { /* private mode: memory is best-effort */ } }
+
 const sfxFor = (ev) => {
     const a = audioController
     switch (ev.type) {
@@ -219,6 +225,10 @@ const sfxFor = (ev) => {
         case 'bonus':
             a.playTone(523, 0.05, 'square', 0.08); a.playTone(659, 0.05, 'square', 0.08, 0.06)
             a.playTone(784, 0.09, 'square', 0.09, 0.12); break
+        // #9442: the tilt forfeit — a falling square under a dying low tone,
+        // the ladder collapsing; the opposite direction to the bonus chime.
+        case 'bonuslost':
+            a.playSweep(392, 98, 0.28, 'square', 0.11); a.playTone(196, 0.14, 'triangle', 0.09, 0.08); break
         case 'tiltwarn': a.playTone(220, 0.08, 'square', 0.09); break
         case 'tilt': a.playTone(180, 0.28, 'square', 0.13); break
         case 'nudge': a.playNoise(0.05, 0.07); break
@@ -249,6 +259,8 @@ const sfxFor = (ev) => {
             a.playSweep(180, 720, 0.3, 'sawtooth', 0.12); break
         case 'save': a.playSweep(330, 880, 0.22, 'triangle', 0.12); break
         case 'extraball': a.playTone(1318, 0.08, 'square', 0.1); a.playTone(1568, 0.12, 'square', 0.1, 0.08); break
+        // #9442: the REPLAY fanfare — three rising squares, the free-play call
+        case 'replay': a.playTone(784, 0.09, 'square', 0.11); a.playTone(988, 0.09, 'square', 0.11, 0.09); a.playTone(1318, 0.16, 'square', 0.12, 0.18); break
         case 'extraballpaid':
             [784, 988, 1175].forEach((f, i) => a.playTone(f, 0.09, 'square', 0.1, i * 0.08)); break
         case 'packdrain': a.playNoise(0.08, 0.08); break
@@ -318,6 +330,10 @@ const PinballGame = () => {
     // #3237 across page reloads (localStorage, per cabinet). ?style=<kit>
     // outranks memory on every cabinet that ships the kit.
     const skinRef = useRef(CABS.map((c) => styleIndex(c.tb.id, parseStyle(qStyle()), kitIndex(c.tb.id, loadKits()[c.tb.id]))))
+    // #9442: the backglass high — cached at boot, re-read after every commit;
+    // hiRef is the results card's "once per run" ledger.
+    const hisRef = useRef(loadHis())
+    const hiRef = useRef({ committed: false, prev: 0, isNew: false })
     const gsRef = useRef(makeGame(freshSeed()))
     const keysRef = useRef({ left: false, right: false, a: false, down: false, b: false })
     // #3237 TILT-TO-NUDGE: lean the phone and the cabinet takes a nudge.
@@ -444,6 +460,7 @@ const PinballGame = () => {
         cabRef.current = j; setCabIdx(j)
         const tb = CABS[j].tb
         gsRef.current = makeGame(freshSeed(), tb)
+        hiRef.current = { committed: false, prev: 0, isNew: false }   // #9442: a fresh run re-earns the backglass
         flashRef.current = mkFlash(tb)
         // #3259: the dress announces itself on the DMD as the ball loads;
         // #3237 tail: if the URL named a kit this cabinet doesn't ship, the
@@ -1173,9 +1190,13 @@ const PinballGame = () => {
 
             // rung 3: the DMD insert — text is SIM state (gs.msg); when idle
             // it crawls live status. Balls roll over it like glass over LEDs.
+            // #9442 scout: the results card reserves the strip — at game over
+            // the glass rests (no announce, no crawl) so the backglass card's
+            // lines never paint over a live strip.
+            const stripOver = gs.phase === 'over';
             drawDMD(ctx, {
-                text: gs.msg.t > 0 ? gs.msg.text : '', t: gs.msg.t, T: gs.msg.T || 0, tick: gs.tick,
-                idle: dmdIdle(gs.score, gs.mult, gs.balls, gs.locks, gs.orbitBank, gs.orbitLit, gs.magCharge)[Math.floor(gs.tick / 96) % 4],
+                text: !stripOver && gs.msg.t > 0 ? gs.msg.text : '', t: gs.msg.t, T: gs.msg.T || 0, tick: gs.tick,
+                idle: stripOver ? '' : dmdIdle(gs.score, gs.mult, gs.balls, gs.locks, gs.orbitBank, gs.orbitLit, gs.magCharge)[Math.floor(gs.tick / 96) % 4],
                 // #3313 item 2 heat tell: the bed swells 0.16→0.30 with the run
                 // and nothing on the table said so — the DMD now warms with the
                 // SAME law value the bus rides, so the swell is taught, not felt.
@@ -1630,6 +1651,19 @@ const PinballGame = () => {
                     ctx.fillStyle = ghostCard ? '#39e1ff' : k.pal.dmd
                     ctx.fillText(bg.text, badgeX, badgeY)
                     ctx.restore()
+                    // #9442: the backglass high rides under the selected card's
+                    // kit badge — the row always answers "what's the best here?"
+                    const hi = hisRef.current[c.tb.id] || 0
+                    if (isSel && hi > 0) {
+                        ctx.save()
+                        ctx.textAlign = 'center'
+                        ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 6
+                        ctx.fillStyle = '#ffd166'
+                        const hf = textFit(`HIGH ${String(Math.min(999999, hi)).padStart(6, '0')}`, 126, [9, 8, 7])
+                        ctx.font = `bold ${hf.size}px monospace`
+                        ctx.fillText(hf.text, badgeX, badgeY + 15)
+                        ctx.restore()
+                    }
                 }
             }
             ctx.save(); ctx.textAlign = 'center'
@@ -1662,7 +1696,18 @@ const PinballGame = () => {
                     if (tiltPulseRef.current > 0 && --tiltPulseRef.current === 0) keysRef.current.b = false
                 }
                 react(gs)
-                if (gs.done) { screenRef.current = 'over'; setScreen('over') }
+                if (gs.done) {
+                    screenRef.current = 'over'; setScreen('over')
+                    // #9442: the backglass remembers — commit the run as this
+                    // cabinet's high the moment the game ends, exactly once.
+                    if (!hiRef.current.committed) {
+                        hiRef.current.committed = true
+                        const prev = hisRef.current[gs.table.id] || 0
+                        hiRef.current.prev = prev
+                        hiRef.current.isNew = gs.score > prev
+                        if (hiRef.current.isNew) { hisRef.current[gs.table.id] = gs.score; saveHis(gs.table.id, gs.score) }
+                    }
+                }
             }
             // rung 3: magnet-hold hum bed — quiet under the chain, never a drone
             if (screenRef.current === 'play' && !pausedRef.current && gs.magHold > 0) {
@@ -2304,6 +2349,12 @@ const PinballGame = () => {
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2">
                         <p className="font-mono text-2xl font-bold text-rose-300" style={{ textShadow: '0 0 12px rgba(255,61,94,0.8)' }}>GAME OVER</p>
                         <p className="font-mono text-sm text-amber-200">FINAL {String(gsRef.current.score).padStart(6, '0')}</p>
+                        {/* #9442: the backglass line — a new best shouts, an old
+                            best waits quietly under the final */}
+                        <p className={`font-mono text-[11px] ${hiRef.current.isNew ? 'font-bold text-rose-300' : 'text-white/70'}`}
+                            style={hiRef.current.isNew ? { textShadow: '0 0 10px rgba(255,61,94,0.9)' } : undefined}>
+                            {hiRef.current.isNew ? 'NEW HIGH SCORE!' : `HIGH ${String(hiRef.current.prev).padStart(6, '0')}`}
+                        </p>
                         {/* #3237 tail: the dress reaches the results screen */}
                         <p className="font-mono text-[11px]" style={{ color: k.pal.dmd, textShadow: `0 0 8px ${k.pal.dmd}` }}>◆ KIT {k.label}</p>
                         <p className="font-mono text-[11px] text-white/70">PICK A CABINET</p>
