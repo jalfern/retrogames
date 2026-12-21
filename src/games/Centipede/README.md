@@ -206,14 +206,30 @@ identical seeded drives answer identically including what was seen en route.
   pins, 5 mutants) plus a 10-check browser drive (first head on the
   staged tick, cap fills at 4 with no flood, identical seeded drives
   answer identically).
-- **Wave-ladder shape**: Wikipedia (verbatim) "The initial centipede is 10
+- ~~**Wave-ladder shape**: Wikipedia (verbatim) "The initial centipede is 10
   or 12 segments long, including the head; each successive centipede is one
   segment shorter and accompanied by one detached, faster-moving head. This
   pattern continues until all segments are separate heads, after which it
-  repeats with a single full-length centipede." Ours spawns a fixed
-  10-segment column every wave with a pure speed ramp (#3631, above) — no
-  shortening, no detached heads. The monotone climb is ours; the
-  segment-shortening ladder is the arcade's.
+  repeats with a single full-length centipede."~~
+  **#9554, fixed this session**: the wave-ladder shape is built. Each wave
+  the column is one segment shorter (`waveColumnLength` in `sim.js` — wave 1
+  seats the whole 10, wave 10 a lone head) and one more detached fast head
+  joins it (`waveDetachedHeads` — 0 at wave 1, 9 at wave 10), until all
+  segments are separate heads and the ladder repeats full-length (wave 11 =
+  wave 1). Ours seats 10, the port baseline, not the 12 variant. Column +
+  detached always sums to 10: the ladder scatters the swarm, it never grows
+  it — a late wave is not a bigger wave, it is the same hundred points
+  scattered into faster, harder-to-track heads. The detached heads
+  (`detached: true`) ride the column's own array, so every law they meet —
+  contact kill, bullet hit (head = 100), venom, the spider's appetite, the
+  crawl floor — is the shipped law, and `length === 0` stays the only wave
+  gate: the field rebuilds once the column AND all detached heads are gone.
+  Their pace is `detachedSpd` = the wave speed ×1.5, capped at the shipped
+  SPEED_CAP (#3631) — never slower than the column on its wave, and a column
+  cut's split-boost is a no-op on them rather than a slow-down back to the
+  cap. The scatter (position, direction) rolls on the run's stream at spawn
+  only, so `?seed=N` replays stay bit-exact. Proof: centipedechek §waveladder
+  (13 pins, 4 mutants).
 - **Mushroom shots**: Wikipedia (verbatim) "each takes four shots to
   destroy"; ours is `health: 3` (the "port baseline" above). The arcade
   chews faster than we do.
