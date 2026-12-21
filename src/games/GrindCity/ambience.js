@@ -1827,6 +1827,25 @@ const PROP_TOP = {
     curb: 0.45, kiosk: 2.8,
 }
 export const CAM_PROP_SLACK = 0.35  // lens near plane 0.1 + bail-shake budget 0.25 — the same derivation CAM_RAIL_R carries
+// #9354 rework — one derivation, two sets. `toPropCollider` is the kit→column
+// shape (footprint + slack, top from PROP_TOP, ground from parkHeight); the
+// plaza BAND kit's OCCLUDING columns are named once (`BAND_KIT_OCCLUDERS`) so
+// they can join PROP_COLLIDERS (the refusal set the sight-line walk reads) AND
+// stand as their own `BAND_KIT_COLLIDERS`. The mid-line cap (camrig) reads that
+// set ALONE, so it fades/swings only for the flat line's occluder class — the
+// park's airs, blocked by none of these plaza columns, keep their before
+// framing (the seat's verdict on #9354: the broad prop+band cap pulled the
+// park leg's lens in to a close-up where the before framing was wide).
+const toPropCollider = (k) => {
+    const s = k.s || 1
+    const y0 = parkHeight(k.x, k.z)
+    return {
+        x: k.x, z: k.z, kind: k.kind,
+        y0, y1: y0 + (PROP_TOP[k.kind] || 1.5) * s,
+        r: (PROP_FOOTPRINT[k.kind] || 0.3) * s + CAM_PROP_SLACK,
+    }
+}
+const BAND_KIT_OCCLUDERS = PLAZA_BAND_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5)
 export const PROP_COLLIDERS = [
     ...STREETLINE_KIT, ...LOT_KIT,
     // #9160 — the commons line kit's OCCLUDING columns join the refusal set:
@@ -1855,17 +1874,16 @@ export const PROP_COLLIDERS = [
     // is draw-only mid-ground (#9042), so its signs sat in NO refusal set:
     // the recorded flat line's frame-03 put the chase lens behind a band sign
     // and the skater out of frame for ~0.5 s — the slab ate two-thirds of the
-    // frame. The walk now stops before the post like any L7 column.
-    ...PLAZA_BAND_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
-].map((k) => {
-    const s = k.s || 1
-    const y0 = parkHeight(k.x, k.z)
-    return {
-        x: k.x, z: k.z, kind: k.kind,
-        y0, y1: y0 + (PROP_TOP[k.kind] || 1.5) * s,
-        r: (PROP_FOOTPRINT[k.kind] || 0.3) * s + CAM_PROP_SLACK,
-    }
-})
+    // frame. The walk now stops before the post like any L7 column. (#9354
+    // rework: named once in BAND_KIT_OCCLUDERS so the mid-line cap can read
+    // exactly this class and nothing else.)
+    ...BAND_KIT_OCCLUDERS,
+].map(toPropCollider)
+// #9354 rework — the band kit's occluding columns in collider shape as their
+// OWN set: the mid-line cap's whole world (camrig.bandKitClearance). Same
+// derivation as PROP_COLLIDERS' entries — a column here IS the same column
+// there, so the cap and the endpoint walk can never disagree about the post.
+export const BAND_KIT_COLLIDERS = BAND_KIT_OCCLUDERS.map(toPropCollider)
 
 // ── #9054 — THE BAND IS SOLID: the street wall's face joins the camera's refusal set ──
 // camrig's sight-line walk read the ground, the rails and PROP_COLLIDERS and

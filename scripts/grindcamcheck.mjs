@@ -65,10 +65,15 @@ const MUTS = {
     // #9078 L10 — gut the cap's crowd term: the body lands inside a figure's
     // column and stays there — red.
     crowdclear: [['const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0\n                    && crowdClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t, crowd) >= 0', 'const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0']],
-    // #9354 — gut the prop/band half of the mid-line cap: the band sign's post
+    // #9354 — gut the band-kit half of the mid-line cap: the band sign's post
     // stands between lens and skater with a CLEAR endpoint, and the body eases
     // out past it — red (the cap's row is the witness).
     ptcap: [['const target = Math.min(blocked ? s : d, midCap)', 'const target = Math.min(blocked ? s : d, sSC)']],
+    // #9354 rework — RE-WIDEN the cap to the broad prop+band terms (the first
+    // cut's bug): a non-band-kit column mid-line caps the body, the park leg's
+    // lens is pulled in to a close-up — red (the rework row is the witness).
+    capwide: [['const clearPB = (t) => bandKitClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0',
+        'const clearPB = (t) => propClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0 && bandClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0']],
     railpush: [['if (h.d < CAM_RAIL_R && pos.y < h.y + CAM_RAIL_R) pos.y = h.y + CAM_RAIL_R', ';']],
     riseflat: [['pos.y = Math.max(pos.y, floor + CAM_MARGIN)', ';']],
     liftsnap: [['lift += Math.max(-maxStep, Math.min(maxStep, dl))', 'lift = liftT']],
@@ -1011,6 +1016,32 @@ function drive9078(stage, tick) {
     ok('#9354 a band sign post on the sight line caps the body before it (the cap fires mid-line, not at the endpoint)',
         r.blocked === false && r.cap < r.d && p.z > post.z && propClearance(p.x, p.y, p.z) >= 0,
         `endpoint clear (blocked ${r.blocked}), cap ${r.cap.toFixed(2)} < d ${r.d.toFixed(2)}, body ${(p.z - post.z).toFixed(2)} m on the skater's side (post r ${post.r.toFixed(2)} m at z ${post.z})`)
+}
+{
+    // #9354 rework — THE PARK AIR KEEPS ITS BEFORE FRAMING: the regression the
+    // seat's verdict named on the first cut. A NON-band-kit column (a street
+    // line's palm) standing mid-line with a CLEAR endpoint — the exact geometry
+    // that pulled the park leg's lens in to a close-up under the broad
+    // prop+band cap (park 4 → 3, BEFORE better). The scoped cap reads
+    // BAND_KIT_COLLIDERS ALONE, so this column is not its world: the cap does
+    // NOT fire, the pin stays at the full distance, the wide third-person
+    // framing survives. Measured clean at every tick — flat ground, and no
+    // rail, band face, surround or figure on the line, so the palm is the ONLY
+    // prop on it and the endpoint clears it. This is the cap's complement to
+    // the #9354 row above: that row proves the cap fires for the band kit's
+    // post, this one proves it stays out of every other kit's column. Re-widen
+    // the cap to propClearance (the capwide mutant) and this row reddens.
+    const AMB9354R = await import('../src/games/GrindCity/ambience.js')
+    const palm = AMB9354R.PROP_COLLIDERS.find((c) => c.kind === 'palm' && Math.abs(c.x + 31) < 0.01 && Math.abs(c.z + 39.5) < 0.01)
+    const rigR = makeCamRig()
+    const gcR = parkHeight(palm.x, palm.z)
+    const skR = { x: palm.x, y: gcR + 1.2, z: palm.z + 6 }
+    const pR = { x: palm.x, y: gcR + 1.2, z: palm.z - 6 }
+    const rR = rigR.place(pR, skR, dt, 300)
+    ok('#9354 rework a non-band-kit column mid-line does NOT cap — the park airs keep their before framing (the seat\'s regression, now scoped out)',
+        rR.blocked === false && rR.cap >= rR.d - 1e-9 && rR.s >= rR.d - 1e-9
+        && propClearance(palm.x, gcR + 1.2, palm.z) < 0,
+        `endpoint clear (blocked ${rR.blocked}), cap ${rR.cap.toFixed(2)} = d ${rR.d.toFixed(2)} (no cap), pin ${rR.s.toFixed(2)} at full distance, palm mid-line blocks (propClearance ${propClearance(palm.x, gcR + 1.2, palm.z).toFixed(2)} m)`)
 }
 
 if (MUT) {

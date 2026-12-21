@@ -108,7 +108,7 @@
 // grindcamcheck proves it; a second copy of the math would prove nothing.
 
 import { parkHeight, RAILS } from './park.js'
-import { PROP_COLLIDERS, BAND_COLLIDERS, HAZE_BANK, MASS_BOXES, crowdKeepOff, CROWD_R, CROWD_H } from './ambience.js' // #9001 L7 — the kit placements ARE the colliders (single source: painted == dodged); #9054 L8 — the street wall's face; #9078 L9/L10 — the map-edge surrounds and the crowd's columns
+import { PROP_COLLIDERS, BAND_KIT_COLLIDERS, BAND_COLLIDERS, HAZE_BANK, MASS_BOXES, crowdKeepOff, CROWD_R, CROWD_H } from './ambience.js' // #9001 L7 — the kit placements ARE the colliders (single source: painted == dodged); #9054 L8 — the street wall's face; #9078 L9/L10 — the map-edge surrounds and the crowd's columns; #9354 rework — BAND_KIT_COLLIDERS, the band kit's occluding columns as their own set (the mid-line cap's whole world)
 import { G } from './sim.js'
 
 export const CAM_MARGIN = 0.9      // m of clear air placement keeps above any surface
@@ -193,6 +193,26 @@ export function railProximity(x, y, z) {
 export function propClearance(x, y, z) {
     let best = Infinity
     for (const c of PROP_COLLIDERS) {
+        const ay = y < c.y0 ? c.y0 : y > c.y1 ? c.y1 : y
+        const m = Math.hypot(x - c.x, y - ay, z - c.z) - c.r
+        if (m < best) best = m
+    }
+    return best
+}
+
+/** #9354 rework — signed clearance of a camera position from the plaza BAND
+ *  kit's OCCLUDING columns ALONE (BAND_KIT_COLLIDERS: the sign posts + the
+ *  lamp, ambience.js) — ≥0 ⇔ the body is out of ALL of them. The cylinder
+ *  measure is propClearance's own. This is the mid-line cap's whole world:
+ *  the cap fades/swings only for the flat line's occluder class, so the
+ *  park's airs — a block there is some OTHER kit's column, never one of
+ *  these plaza band signs — keep their before framing (the seat's verdict
+ *  on #9354: the broad prop+band cap had pulled the park leg's lens in to a
+ *  close-up). The endpoint walk still reads the FULL propClearance; only the
+ *  cap is scoped. */
+export function bandKitClearance(x, y, z) {
+    let best = Infinity
+    for (const c of BAND_KIT_COLLIDERS) {
         const ay = y < c.y0 ? c.y0 : y > c.y1 ? c.y1 : y
         const m = Math.hypot(x - c.x, y - ay, z - c.z) - c.r
         if (m < best) best = m
@@ -449,21 +469,25 @@ export function makeCamRig() {
                         sSC = a
                     }
                 }
-                // #9354 mid-line cap: props and the band's face cap the TARGET
-                // even when the endpoint is clear. Frame-03's geometry: the
-                // band kit's sign post stood BETWEEN lens and skater while the
-                // ideal lens sat clear of it — the endpoint-only walk never
-                // ran, so the refusal-set half (the post joining
-                // PROP_COLLIDERS) alone could not move that frame. The cap
-                // walks the same grid with the prop+band terms alone: the
-                // first block sets the farthest the target may sit, and the
-                // body stays on the skater's side of every post and face.
-                // Ground and rails stay OUT of it — ground mid-line is the
-                // rise's to lift over and rails are the landing ring's to push
-                // over (an always-walk re-fired `blocked` on ground rims and
-                // L2b died: the rise already owns ground mid-segment).
-                const clearPB = (t) => propClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
-                    && bandClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
+                // #9354 mid-line cap — SCOPED to the flat line's occluder class
+                // (#9354 rework, the seat's verdict). The band kit's sign post
+                // capped the TARGET even when the endpoint was clear (frame-03's
+                // geometry: the post stood BETWEEN lens and skater while the
+                // ideal lens sat clear of it — the endpoint-only walk never ran,
+                // so the refusal-set half alone could not move that frame). But
+                // the first cut walked the FULL prop+band terms, and in the park
+                // a NON-band-kit column mid-line pulled the lens in to a close-up
+                // where the before framing was wide — the park leg went DOWN. So
+                // the cap reads BAND_KIT_COLLIDERS ALONE (bandKitClearance): the
+                // flat line's sign post still caps it, and the park's airs —
+                // blocked by none of these plaza columns — keep their before
+                // framing. The endpoint walk still reads the full propClearance +
+                // bandClearance; only the cap is scoped. Ground and rails stay
+                // OUT of it — ground mid-line is the rise's to lift over and
+                // rails are the landing ring's to push over (an always-walk
+                // re-fired `blocked` on ground rims and L2b died: the rise
+                // already owns ground mid-segment).
+                const clearPB = (t) => bandKitClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
                 let sPB = d
                 if (!clearPB(0)) sPB = CAM_MIN_D
                 else {
