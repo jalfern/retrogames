@@ -134,7 +134,7 @@ seven player-visible bullets below.*
   push-in section — the gold ring sits 20-30 tiles off-screen and the play
   view carries no cue for where the goal is or how far. The attract diorama
   shows the whole course and the ring; the player's first live view loses
-  the map and they steer by feel. Closed by the goal compass (#9437): when
+  the map and they steer by feel. Closed by #9437 (the goal compass): when
   the ring is off-canvas, a gold edge chevron in the ring's own language
   points at it and a tile count names the distance; it stays silent while
   the ring is visible.*
