@@ -175,21 +175,32 @@ export const WP_RIM = WP.slice(0, 4).concat([
 // pointed at the next waypoint, never down one spin). The detour slots IN the
 // classic line, not after it: the win can fire the moment the last letter
 // banks, so anything the demo owes the visitor must happen BEFORE the letters
-// finish. Legs 0–3 mirror WP (drop-in → gap → letter A); leg 4 swings west
-// across the north landing onto the quarterpipe's east-end nose — the band's
-// 2 m fade from plaza to wall top (grade ~1.3 westbound at z ≈ 11) — and the
-// sim's own WALL PLANT converts the slam into a vy the air can spend. Steer
-// held RIGHT from the press through the first half-turn extends the ask
+// finish. Legs 0–3 mirror WP (drop-in → gap → letter A); the slam detour and
+// the sim's own WALL PLANT convert the climb into a vy the air can spend.
+// Steer held RIGHT from the press through the first half-turn extends the ask
 // 180→360 at the boundary (slice 37's law, not a new one); release at tick
 // 55 — before the second boundary — freezes Spin 360, and the board lands the
 // word whole on the wall's shoulder. Legs 6–11 are the classic pipe run, so
 // T and E bank exactly where v0 banks them and the win rides the same drain;
 // if the slam stalls short (no plant, crawl speed) the line abandons the spin
 // and resumes honest — RIM's self-correcting doctrine, never a stuck bot.
+// #9575 re-ground — the slam legs are WP_HEEL's re-aim, the same face and the
+// same collision: the coast-keep feed landed the pumped approach on the face's
+// TOE with the #7850 landing grace still armed, and the hotter climb window
+// closed before the grace expired (slope >= 0.70 held t394-407, manualT hit 0
+// at t411 — the windows never overlapped, the press never fired, and the
+// attract showed a plain ride). The un-pumped approach (the v7 refusal below,
+// extended to v8/v9) lands the flight on the plaza east of the toe; leg 4's
+// seat (-5,12) and the leg-5 beat (-10,13) then hold the crossing on the
+// face's steep band PAST the grace at pressable speed — the same measured
+// crossing v7's heel line pays (press t409/410, slope ~1.10, speed 3.50,
+// grace expired). The seat, the band and the grace wait are untouched; only
+// the leg indices follow the re-aimed table, exactly as #8520's re-aimed legs
+// moved their gates' rides and #9575's WP_HEEL re-aim moved v7's.
 // v0–v7 never read this table: the pins and every prior law hold.
 export const WP_SPIN = WP.slice(0, 4).concat([
-    { x: -4, z: 13.0, r: 1.6 },    // north landing — line up east of the QP nose at full height
-    { x: -11, z: 13.0, r: 1.6 },   // the slam — westbound into the QP end-wall (plant fires here)
+    { x: -5, z: 12, r: 2.5 },       // the seat — the mound's east face at z ≈ 12 (the gate's own band), #9575 re-aim
+    { x: -10, z: 13, r: 3.5 },      // the crossing's second beat — the slam bearing west along the face, #9575 re-aim
     { x: -25, z: 4.0, r: 3.5 },    // resume — pipe mouth (WP leg 4)
     { x: -44, z: 0.0, r: 2.4 },    // far coping (WP leg 5)
     { x: -25, z: -2.0, r: 3.0 },   // exit east (WP leg 6)
@@ -851,6 +862,24 @@ function botInner(st, bot) {
     // rides again. The push line below is a disjoint gate (|slope| < 0.18),
     // so the cruise floor is untouched too.
     if (bot.v === 7 && !bot.hFired && bot.i >= 4) pad.b = false
+    // #9575 re-ground: v8/v9's slam approach rides the SAME un-pumped law —
+    // the coast-keep feed landed the SPIN/MEGA lines hotter than main's, and
+    // the pump's drive (+0.03/tick on the shoulder grade and the face) carried
+    // the crossing early: the bot took off the bank's shoulder, landed on the
+    // face's toe with the #7850 landing grace still armed, and its hotter
+    // climb window closed BEFORE the grace expired (slope >= 0.70 held
+    // t394-407, manualT hit 0 at t411 — the windows never overlapped, pF
+    // stayed false on every seed, and the attract showed a plain ride instead
+    // of the spin/MEGA loops). Letting the approach ride un-pumped holds the
+    // crossing past the grace at pressable speed — the wall is paid by the
+    // ride, not by the pump: v7's law on the same face, the same collision.
+    // post-press the pump stays refused too: the resume's crawl-to-mouth feed
+    // must enter the pipe at the classic ~7 m/s, not the pumped 10.4 — at 10.4
+    // the far-coping pop arcs the WHOLE pipe (68 air ticks over the north half)
+    // instead of landing on the west rim like v0's, and the letter-carrying
+    // west-end swing (v0 re-enters the floor at z≈-5 and banks A/T there) never
+    // happens. The pump line above stays byte-exact for the mutant anchors.
+    if ((bot.v === 8 || bot.v === 9) && bot.i >= 4) pad.b = false
 
     // #3941 slice 29 — PUSH OFF: a stalled flat crawl was the complaint itself
     // (#3406), so the autopilot kicks too — slow, flat, grounded, not mid-
@@ -935,6 +964,26 @@ function botInner(st, bot) {
             bot.pT--
             if (bot.pT > 0 && st.air) { pad.right = true; pad.left = false }
         }
+        // #9575 re-ground — THE LANDING ADVANCE: the spin's held steer commits a
+        // 360 target, and the sim's spin law turns the HEADING with the rot
+        // (340°/s), so the plant air is a full circle that lands the board back
+        // on the face's east shoulder — east of the crest, OUTSIDE the crossing
+        // leg's radius. The classic resume then crawls WEST up the crest, and
+        // the crest rides full-G above HILL_SLOPE (0.55): the board bleeds past
+        // 0.5 m/s, the #9077 escape law catches the stall and launches it down
+        // the south face at ~10 m/s — the hot feed that bottoms the far-coping
+        // pop at 67 air ticks, arcs it over the whole pipe (landing 3.7 m short
+        // of the floor letters) and turns its heading 183° in the air, paying a
+        // bare "Spin" over the spin's own "Spin 360". v9 never stalls: its
+        // steer-free air drifts the board WEST of the crest, where it lands
+        // INSIDE the crossing radius and advances to the mouth leg on touchdown,
+        // riding the gentle HILL-band south-west fall line into the pipe at
+        // 6.5 m/s. Hand v8 the same advance the moment the plant air ends — the
+        // resume rides the south-west fall line (downhill, in-band) instead of
+        // climbing the crest, the pop stays a v0-style rim hop, and the west-end
+        // swing banks the letters under the spin's own word. pT === 0 keeps the
+        // advance off the press tick (pT is set 56 there) and off the held air.
+        if (bot.pF && bot.pT === 0 && !st.air && !st.grinding && bot.i === 5) bot.i = 6
         // stalled short of the plant: the slam is the line's only detour — if
         // the wall was never caught at driving speed, abandon the spin and
         // resume the classic run (RIM doctrine: never a stuck bot, never a
