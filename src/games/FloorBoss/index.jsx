@@ -611,18 +611,29 @@ const FloorBossGame = () => {
                     }
                 }
             }
+            // #9604 mid-band material: slab-scale tonal patches (4x2 tiles) so
+            // value varies at TWO scales — the pool above, the slabs here. The
+            // luma map read 40-70 across ~60% of the field as one smooth
+            // gradient; patches put a second, slower value wave under the wear.
+            for (let i = 0; i < 14; i++) {
+                const px2 = 2 * ((rnd() * (COLS / 2)) | 0), py2 = 2 * ((rnd() * (ROWS / 2)) | 0)
+                c.fillStyle = rnd() < 0.5 ? 'rgba(210,230,250,0.045)' : 'rgba(0,0,0,0.05)'
+                c.fillRect(px2 * TILE, py2 * TILE, 4 * TILE, 2 * TILE)
+            }
             // plate seams: a dark groove plus a 1px catch-light on the lit side
+            // (#9604: groove 1.5px@0.50 and catch-light @0.16 measured below the
+            // 1x perceptual threshold in the mid-band — widened and deepened)
             for (let x = 0; x <= COLS; x += 2) {
-                c.strokeStyle = 'rgba(5,9,14,0.5)'; c.lineWidth = 1.5
+                c.strokeStyle = 'rgba(5,9,14,0.62)'; c.lineWidth = 2.25
                 c.beginPath(); c.moveTo(x * TILE, 0); c.lineTo(x * TILE, fh); c.stroke()
-                c.strokeStyle = 'rgba(126,166,196,0.16)'; c.lineWidth = 1
-                c.beginPath(); c.moveTo(x * TILE + 1.5, 0); c.lineTo(x * TILE + 1.5, fh); c.stroke()
+                c.strokeStyle = 'rgba(126,166,196,0.24)'; c.lineWidth = 1.25
+                c.beginPath(); c.moveTo(x * TILE + 2, 0); c.lineTo(x * TILE + 2, fh); c.stroke()
             }
             for (let y = 0; y <= ROWS; y += 2) {
-                c.strokeStyle = 'rgba(5,9,14,0.5)'; c.lineWidth = 1.5
+                c.strokeStyle = 'rgba(5,9,14,0.62)'; c.lineWidth = 2.25
                 c.beginPath(); c.moveTo(0, y * TILE); c.lineTo(fw, y * TILE); c.stroke()
-                c.strokeStyle = 'rgba(126,166,196,0.16)'; c.lineWidth = 1
-                c.beginPath(); c.moveTo(0, y * TILE + 1.5); c.lineTo(fw, y * TILE + 1.5); c.stroke()
+                c.strokeStyle = 'rgba(126,166,196,0.24)'; c.lineWidth = 1.25
+                c.beginPath(); c.moveTo(0, y * TILE + 2); c.lineTo(fw, y * TILE + 2); c.stroke()
             }
             // the fine survey grid, kept pale over the plates
             c.strokeStyle = 'rgba(76,120,150,0.15)'; c.lineWidth = 1
@@ -630,10 +641,21 @@ const FloorBossGame = () => {
             for (let y = 0; y <= ROWS; y++) { c.beginPath(); c.moveTo(0, y * TILE + 0.5); c.lineTo(fw, y * TILE + 0.5); c.stroke() }
             // seeded grain — the speckle that reads as a surface, not a page
             // (#8043: alphas lifted with the plates so the speckle survives)
-            for (let i = 0; i < 9000; i++) {
-                const gx = (rnd() * fw) | 0, gy = (rnd() * fh) | 0, a = 0.06 + rnd() * 0.10
+            // (#9604: 9000 specks over 1600x1040 is ~1 per 185 px2 — dots, not
+            // grain. Densified, and clumped below into caster scuffs: grain reads
+            // as grain when it clumps.)
+            for (let i = 0; i < 24000; i++) {
+                const gx = (rnd() * fw) | 0, gy = (rnd() * fh) | 0, a = 0.07 + rnd() * 0.11
                 c.fillStyle = rnd() < 0.5 ? `rgba(150,190,225,${a.toFixed(3)})` : `rgba(0,0,0,${(a * 1.4).toFixed(3)})`
                 c.fillRect(gx, gy, 1, 1)
+            }
+            for (let i = 0; i < 60; i++) {
+                const cx = rnd() * fw, cy = rnd() * fh, cr = 6 + rnd() * 16, n = 4 + ((rnd() * 5) | 0)
+                for (let s = 0; s < n; s++) {
+                    const a = rnd() * Math.PI * 2, d = rnd() * cr
+                    c.fillStyle = rnd() < 0.5 ? 'rgba(160,195,225,0.10)' : 'rgba(0,0,0,0.12)'
+                    c.fillRect((cx + Math.cos(a) * d) | 0, (cy + Math.sin(a) * d) | 0, 1 + ((rnd() * 2) | 0), 1)
+                }
             }
             // oil stains and scuff arcs: the floor has a history
             for (let i = 0; i < 8; i++) {
