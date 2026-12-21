@@ -87,6 +87,7 @@
     "foxgeminicheck": "node scripts/foxgeminicheck.mjs",
     "horsegeminihdcheck": "node scripts/horsegeminihdcheck.mjs",
     "neverbudrycheck": "node scripts/neverbudrycheck.mjs",
+    "gapclosurecheck": "node scripts/gapclosurecheck.mjs",
     "outcapcheck": "node scripts/outcapcheck.mjs",
     "keycheck": "node scripts/keycheck.mjs",
     "pickcheck": "node scripts/pickcheck.mjs",

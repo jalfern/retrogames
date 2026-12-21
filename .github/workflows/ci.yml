@@ -216,6 +216,12 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run neverbudrycheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #9710: the phantom-work sweep — a README bullet that claims shipped
+      # work but matches no parseGaps closure law phantom-kicks a lane onto
+      # completed work. New misses are red (caught at the PR that writes
+      # them); tolerated stale entries are notes, never red.
+      - run: npm run gapclosurecheck
+        if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run outcapcheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run tpscheck
