@@ -362,7 +362,9 @@ try {
 // claimable slices run low (unheld < lanes) is due immediately even with a
 // fresh clock; a held (building) slice is NOT shelf work. The warden's first
 // dry-shelf reader stamps `shelfDryAt` — the window squadgate's fallback wait
-// reads — and `record` clears it. The daily sheet composes without GitHub in
+// reads — and the stamp marks the dry EPISODE: an empty pass does not clear
+// it (#9709 — the re-arm fenced the lanes out forever), only a state change
+// (the shelf wet again) does. The daily sheet composes without GitHub in
 // fixture mode and posts at most once a day (`lastSheet`).
 {
     const shelfStore = mkdtempSync(join(tmpdir(), 'directorcheck-shelf-'));
@@ -402,12 +404,31 @@ try {
         const held = run(['status', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
         ok(/(^|\n)DUE \(shelf 1\/2\)/.test(held.stdout), `a held slice must leave the shelf and make the replan DUE (shelf 1/2): ${held.stdout}`);
 
-        // The warden's reader stamps the dry-shelf window; record clears it.
+        // The warden's reader stamps the dry-shelf window; an empty pass
+        // does NOT clear it (#9709 — the stamp marks the dry EPISODE: record
+        // used to clear it, the next reader re-stamped it, and the re-arm
+        // fenced the squad lanes out forever while the director re-passed).
         const pulse = run(['pulse', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
         ok(pulse.status === 0 && /replan DUE \(shelf 1\/2\)/.test(pulse.stdout), `pulse must report the shelf-due state: ${pulse.stdout}${pulse.stderr}`);
         ok(Number.isFinite(Date.parse(readSquad().shelfDryAt)), `pulse must stamp shelfDryAt on the dry shelf, got: ${readSquad().shelfDryAt}`);
+        const stampBefore = readSquad().shelfDryAt;
         const rec = run(['record', '--game', 'shelf-city', '--store', shelfStore]);
-        ok(rec.status === 0 && readSquad().shelfDryAt === null, `record must clear the dry-shelf stamp, got: ${readSquad().shelfDryAt}`);
+        ok(rec.status === 0 && readSquad().shelfDryAt === stampBefore,
+            `record must NOT re-arm the dry-shelf window — the stamp survives an empty pass (#9709), got: ${readSquad().shelfDryAt} (was ${stampBefore})`);
+        const pulse2 = run(['pulse', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(pulse2.status === 0 && readSquad().shelfDryAt === stampBefore,
+            `the next reader must not re-stamp a surviving stamp (#9709), got: ${readSquad().shelfDryAt}`);
+        // A state change clears it: the held slice goes back on the shelf
+        // (wet — 2 unheld of 2 lanes) and the next reader lifts the stamp.
+        {
+            const fx = readFixtureIssues(shelfGame);
+            const it = fx.issues.find((i) => i.number === numD);
+            it.labels = (it.labels || []).filter((l) => (l && l.name ? l.name : l) !== 'building');
+            writeFileSync(join(shelfGame, 'issues.json'), `${JSON.stringify(fx, null, 2)}\n`);
+        }
+        const wetPulse = run(['pulse', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(wetPulse.status === 0 && readSquad().shelfDryAt === null,
+            `a wet shelf must clear the stamp — the episode ended (#9709), got: ${readSquad().shelfDryAt}`);
 
         // --- the daily sheet: composes in fixture mode, posts once a day ---
         const sheet1 = run(['sheet', '--game', 'shelf-city', '--store', shelfStore, '--issues']);

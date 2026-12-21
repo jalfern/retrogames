@@ -208,10 +208,12 @@ function ghRawRef(ref) {
 // due-ness and of the hat, read by the engine and the gate alike.
 
 // #8295: the dry-shelf clock — squadgate's fallback wait reads it. Stamped
-// when the shelf rule first makes a replan due and nothing has stamped it
-// since the last record; cleared by `record` (the replan was answered) and by
-// any reader that sees the shelf wet again. Written ONLY through the store
-// helpers (the WRITE LAW), and only when the value actually changes.
+// when the shelf rule first makes a replan due; cleared by any reader that
+// sees the shelf wet again — the stamp marks the dry EPISODE (#9709: an
+// empty pass does NOT clear it, or the next reader re-stamps and the
+// re-arm fences out the lanes that already waited the window). Written ONLY
+// through the store helpers (the WRITE LAW), and only when the value
+// actually changes.
 const isoNow = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 function stampShelfDry(root, squad, shelfDue) {
     if (shelfDue && !squad.shelfDryAt) {
@@ -371,11 +373,15 @@ function cmdRecord(flags) {
     if (!squad) die('no squad.json — run `init` first');
     squad.lastPass = isoNow();
     squad.passCount = (squad.passCount || 0) + 1;
-    // #8295: a recorded pass ANSWERS the replan the dry shelf triggered — the
-    // wait window clears with it. A still-dry shelf starts a fresh window at
-    // the next reader (pulse/status), so a pass that filed nothing earns the
-    // lanes one more warden pass before the fallback may resume.
-    squad.shelfDryAt = null;
+    // #9709: the stamp marks the dry EPISODE, not the last look at it. A
+    // recorded pass answers the replan but changes nothing while the shelf
+    // stays dry — clearing here let the next reader start a FRESH window
+    // (the re-arm), so a director that re-passed promptly fenced the squad
+    // lanes out forever: every answer re-stamped the wait the lanes had
+    // already waited out. The stamp now survives an empty pass and is
+    // cleared only by a state change — any reader that sees the shelf wet
+    // again (stampShelfDry). A pass that filed a slice wets the shelf, and
+    // the next reader clears it there.
     // A completed pass ends the hat (#7806): record lifts the lock, so the
     // squad is never left "directing" by a pass that finished.
     if (squad.directing) {
