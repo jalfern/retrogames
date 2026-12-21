@@ -116,14 +116,15 @@ npm run inkletcheck        # boots, rules, winnable (real sim), SLACK (budget-1 
 
 ## Honest gaps
 
-- (The level-editor gap shipped with MY SKETCHES, #9798: draw your own
-  diorama with four nibs, place the droplet and the well, playtest it on the
-  real physics, keep it on a shelf of eight slips, share it as an INK1. code.
-  What v1 deliberately leaves out: import is a paste-into-prompt (no QR, no
-  URL hash), a sketch has no ghost-trajectory preview before the drop, there
-  is no in-editor renaming (the slip keeps its SKETCH n name), and codes are
-  one-way — a shared sketch lands on the receiver's shelf, not in their
-  editor's undo history.)
+- ~~No level editor and no user levels: the seven dioramas are hand-built and
+  the solver's recipes are the proof, not a generated content pipeline.~~
+  #9798: MY SKETCHES — draw your own diorama with four nibs, place the
+  droplet and the well, playtest it on the real physics, keep it on a shelf
+  of eight slips, share it as an INK1. code. What v1 deliberately leaves
+  out: import is a paste-into-prompt (no QR, no URL hash), a sketch has no
+  ghost-trajectory preview before the drop, there is no in-editor renaming
+  (the slip keeps its SKETCH n name), and codes are one-way — a shared
+  sketch lands on the receiver's shelf, not in their editor's undo history.
 
 (The campaign-map gap shipped with THE SKETCHBOOK, #9769: the attract sheet
 grows a sketchbook tab, the map strings the seven pages on one ink trail with
