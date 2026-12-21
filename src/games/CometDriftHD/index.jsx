@@ -381,11 +381,27 @@ export default function CometDriftHD() {
         let post = null
         let chainMode = null
 
+        // #9613 art pass: the chase cam views the strata walls and the sand
+        // run-off at grazing angles, where isotropic mip filtering melts every
+        // texture into cardboard. Pool every tex() texture so the renderer's
+        // real anisotropy ceiling can be applied the moment it exists (the
+        // renderer inits async, after these materials are built), and again on
+        // every course rebuild. WebGL clamps the value itself; the WebGPU
+        // sampler takes texture.anisotropy verbatim, so query the backend.
+        const texPool = new Set()
+        let maxAniso = 1
+        const applyAniso = (r) => {
+            const cap = r?.getMaxAnisotropy?.() ?? r?.capabilities?.getMaxAnisotropy?.() ?? 0
+            maxAniso = Math.max(1, Math.min(cap || 8, 16))
+            for (const t of texPool) { t.anisotropy = maxAniso; t.needsUpdate = true }
+        }
         const tex = (canvas, rx = 1, ry = 1) => {
             const t = new THREE.CanvasTexture(canvas)
             t.wrapS = t.wrapT = THREE.RepeatWrapping
             t.repeat.set(rx, ry)
             t.colorSpace = THREE.SRGBColorSpace
+            t.anisotropy = maxAniso
+            texPool.add(t)
             return t
         }
 
@@ -834,6 +850,7 @@ export default function CometDriftHD() {
             r.toneMappingExposure = 1.35
             renderer = r
             backendName = 'webgl2-legacy'
+            applyAniso(r)
             ready = true
         }
 
@@ -887,6 +904,7 @@ export default function CometDriftHD() {
                 renderer.setSize(cssW, cssH, false)
                 renderer.toneMapping = THREE.ACESFilmicToneMapping
                 renderer.toneMappingExposure = 1.35
+                applyAniso(renderer)
                 try {
                     post = buildPostChain(renderer)
                     chainMode = backendName === 'webgpu' ? 'bloom-tsl-webgpu' : 'bloom-tsl-webgl2'
