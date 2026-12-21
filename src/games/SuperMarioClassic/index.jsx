@@ -549,6 +549,9 @@ const SuperMarioGame = () => {
             if (state === 'attract' || state === 'gameover' || state === 'win') return
 
             if (state === 'dying') {
+                // #9741: a short freeze on the death pose before the pop reads
+                // the hit; the tumble then plays while mario falls out of frame.
+                if (transitionTimer > 108) { transitionTimer--; return }
                 mario.vy = Math.min(mario.vy + 0.4, 10)
                 mario.y += mario.vy
                 transitionTimer--
@@ -930,7 +933,13 @@ const SuperMarioGame = () => {
             const { x, y, w, big, facing } = mario
             const run = Math.abs(mario.vx) > 0.4 && mario.onGround
             const frame = run ? Math.floor(mario.anim / 6) % 3 : 0
-            const jumping = !mario.onGround
+            // #9741 motion set (ART.md bar 2/5): rise, fall and death each get
+            // their own pose — the jump spread no longer covers the whole arc,
+            // and a death pop + flailing tumble replaces the static fall.
+            const dying = state === 'dying'
+            const rising = !mario.onGround && mario.vy <= 0 && !dying
+            const falling = !mario.onGround && mario.vy > 0 && !dying
+            const flail = Math.floor(tick / 4) % 2
             ctx.save()
             ctx.translate(px(x + w / 2), px(y))
             ctx.scale(facing, 1)
@@ -953,18 +962,38 @@ const SuperMarioGame = () => {
                 ctx.fillStyle = blue; ctx.fillRect(3, 14, 8, 8); ctx.fillRect(2, 12, 3, 4); ctx.fillRect(9, 12, 3, 4)
                 ctx.fillStyle = C.marioBlueDark; ctx.fillRect(3, 20, 8, 2)
                 ctx.fillStyle = C.coin; ctx.fillRect(3, 12, 1, 1); ctx.fillRect(10, 12, 1, 1)
-                // arms — skin with cuff shade
-                ctx.fillStyle = skin; ctx.fillRect(0, 12, 2, 6); ctx.fillRect(12, 12, 2, 6)
-                ctx.fillStyle = C.marioSkinShade; ctx.fillRect(0, 16, 2, 2); ctx.fillRect(12, 16, 2, 2)
-                // legs
+                // arms — skin with cuff shade; lifted for the fall stride, up
+                // for the death pop, alternating through the tumble
+                ctx.fillStyle = skin
+                if (dying) {
+                    if (mario.vy <= 0) { ctx.fillRect(0, 5, 2, 7); ctx.fillRect(12, 5, 2, 7) }
+                    else if (flail === 0) { ctx.fillRect(0, 5, 2, 7); ctx.fillRect(12, 12, 2, 6) }
+                    else { ctx.fillRect(0, 12, 2, 6); ctx.fillRect(12, 5, 2, 7) }
+                } else if (falling) { ctx.fillRect(0, 10, 2, 6); ctx.fillRect(12, 10, 2, 6) }
+                else { ctx.fillRect(0, 12, 2, 6); ctx.fillRect(12, 12, 2, 6) }
+                ctx.fillStyle = C.marioSkinShade
+                if (dying && mario.vy <= 0) { ctx.fillRect(0, 10, 2, 2); ctx.fillRect(12, 10, 2, 2) }
+                else if (falling) { ctx.fillRect(0, 14, 2, 2); ctx.fillRect(12, 14, 2, 2) }
+                else { ctx.fillRect(0, 16, 2, 2); ctx.fillRect(12, 16, 2, 2) }
+                // legs — rise spread, fall stride (one leg tucked), death poses
                 ctx.fillStyle = blue
-                if (jumping) { ctx.fillRect(1, 20, 5, 4); ctx.fillRect(8, 20, 5, 4) }
+                if (dying) {
+                    if (mario.vy <= 0) { ctx.fillRect(4, 21, 4, 4); ctx.fillRect(8, 21, 4, 4) }
+                    else if (flail === 0) { ctx.fillRect(1, 21, 4, 4); ctx.fillRect(9, 20, 4, 4) }
+                    else { ctx.fillRect(1, 20, 4, 4); ctx.fillRect(9, 21, 4, 4) }
+                } else if (falling) { ctx.fillRect(2, 20, 4, 3); ctx.fillRect(8, 20, 4, 5) }
+                else if (rising) { ctx.fillRect(1, 20, 5, 4); ctx.fillRect(8, 20, 5, 4) }
                 else if (frame === 1) { ctx.fillRect(2, 22, 5, 4); ctx.fillRect(7, 20, 5, 4) }
                 else if (frame === 2) { ctx.fillRect(1, 20, 5, 4); ctx.fillRect(8, 22, 5, 4) }
                 else { ctx.fillRect(3, 22, 4, 4); ctx.fillRect(7, 22, 4, 4) }
                 // shoes
                 ctx.fillStyle = shoe
-                if (jumping) { ctx.fillRect(0, 24, 6, 3); ctx.fillRect(8, 24, 6, 3) }
+                if (dying) {
+                    if (mario.vy <= 0) { ctx.fillRect(4, 25, 4, 3); ctx.fillRect(8, 25, 4, 3) }
+                    else if (flail === 0) { ctx.fillRect(0, 25, 5, 3); ctx.fillRect(9, 24, 5, 3) }
+                    else { ctx.fillRect(0, 24, 5, 3); ctx.fillRect(9, 25, 5, 3) }
+                } else if (falling) { ctx.fillRect(1, 23, 5, 2); ctx.fillRect(8, 25, 5, 3) }
+                else if (rising) { ctx.fillRect(0, 24, 6, 3); ctx.fillRect(8, 24, 6, 3) }
                 else if (frame === 1) { ctx.fillRect(1, 25, 7, 3); ctx.fillRect(7, 23, 6, 3) }
                 else if (frame === 2) { ctx.fillRect(0, 23, 6, 3); ctx.fillRect(8, 25, 7, 3) }
                 else { ctx.fillRect(2, 25, 5, 3); ctx.fillRect(7, 25, 5, 3) }
@@ -980,10 +1009,26 @@ const SuperMarioGame = () => {
                 ctx.fillStyle = C.marioRedDark; ctx.fillRect(1, 10, 9, 1) // shirt hem shadow
                 ctx.fillStyle = blue; ctx.fillRect(2, 11, 7, 3) // shorts
                 ctx.fillStyle = C.marioBlueDark; ctx.fillRect(2, 13, 7, 1)
-                ctx.fillStyle = skin; ctx.fillRect(0, 9, 1, 3); ctx.fillRect(10, 9, 1, 3) // arms
-                ctx.fillStyle = C.marioSkinShade; ctx.fillRect(0, 11, 1, 1); ctx.fillRect(10, 11, 1, 1)
+                // arms — same pose language as big mario, one pixel wide
+                ctx.fillStyle = skin
+                if (dying) {
+                    if (mario.vy <= 0) { ctx.fillRect(0, 4, 1, 6); ctx.fillRect(10, 4, 1, 6) }
+                    else if (flail === 0) { ctx.fillRect(0, 4, 1, 6); ctx.fillRect(10, 9, 1, 3) }
+                    else { ctx.fillRect(0, 9, 1, 3); ctx.fillRect(10, 4, 1, 6) }
+                } else if (falling) { ctx.fillRect(0, 7, 1, 4); ctx.fillRect(10, 7, 1, 4) }
+                else { ctx.fillRect(0, 9, 1, 3); ctx.fillRect(10, 9, 1, 3) }
+                ctx.fillStyle = C.marioSkinShade
+                if (dying && mario.vy <= 0) { ctx.fillRect(0, 8, 1, 2); ctx.fillRect(10, 8, 1, 2) }
+                else if (falling) { ctx.fillRect(0, 10, 1, 1); ctx.fillRect(10, 10, 1, 1) }
+                else { ctx.fillRect(0, 11, 1, 1); ctx.fillRect(10, 11, 1, 1) }
+                // shoes — rise spread, fall stride (knee up), death poses
                 ctx.fillStyle = shoe
-                if (jumping) { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 14, 4, 2) }
+                if (dying) {
+                    if (mario.vy <= 0) { ctx.fillRect(3, 14, 3, 2); ctx.fillRect(6, 14, 3, 2) }
+                    else if (flail === 0) { ctx.fillRect(1, 13, 4, 2); ctx.fillRect(7, 14, 4, 2) }
+                    else { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 13, 4, 2) }
+                } else if (falling) { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 12, 4, 2) }
+                else if (rising) { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 14, 4, 2) }
                 else if (frame === 1) { ctx.fillRect(0, 14, 5, 2); ctx.fillRect(8, 13, 4, 2) }
                 else if (frame === 2) { ctx.fillRect(2, 13, 4, 2); ctx.fillRect(7, 14, 5, 2) }
                 else { ctx.fillRect(2, 14, 3, 2); ctx.fillRect(7, 14, 3, 2) }
