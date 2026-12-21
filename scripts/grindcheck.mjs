@@ -101,7 +101,7 @@
 // won by every line with zero stalls; recovery median 4.5 s, none never.
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
-import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
+import { STAGES, LADDER, OBJ_TARGETS, numWord } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
@@ -24175,7 +24175,7 @@ const WORDS62 = {
         && n169(cabRaw169, 'EVERY RUNG CROWNED — THE PARK IS YOURS') === 1
         && n169(cabRaw169, '...(ladderDone ? [LADDER_DONE_MSG] : [])') === 1
         && n169(cabRaw169, "const LADDER_DONE_MSG = 'THE PARK IS YOURS — EVERY RUNG CROWNED'") === 1
-        && n169(cabRaw169, "'TWELVE CARDS · FIVE PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500'") === 1
+        && n169(cabRaw169, 'numWord(STAGES.length)} CARDS · ${numWord(PARKS.length)} PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500') === 1
         && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169) && !/SEVEN RUNGS/.test(cabRaw169))
 
     // #7814 slice 2 — the branch read: the lobby names the park the selection
@@ -24190,7 +24190,7 @@ const WORDS62 = {
         && n169(cabRaw169, 'BRANCH ${br.branch + 1} OF ${LADDER.length}') === 1
         && n169(cabRaw169, "cards === 1 ? 'CARD' : 'CARDS'") === 1
         && n169(cabRaw169, 'const topRung = st.stage === STAGES.length - 1') === 1
-        && n169(cabRaw169, 'import { STAGES, LADDER, PARKS, clampStage } from') === 1)
+        && n169(cabRaw169, 'import { STAGES, LADDER, PARKS, clampStage') === 1)
 
     // #7814 slice 2 — THE GRADE BINDING: the scene's look rides the card the
     // player picks or the rung they ride — lookKeyForStage off the ridden
@@ -24212,6 +24212,29 @@ const WORDS62 = {
         RUN_V === 12
         && n169(simRaw169, "(o.done === undefined || typeof o.done === 'boolean')") === 1
         && !/ladderDone/.test(simRaw169))
+}
+
+// ── #9607 — the attract copy rides the registry, not a hardcoded count ─────
+// The plate grew once by hand (FOUR PARKS · ELEVEN LINES → FIVE PARKS ·
+// TWELVE LINES, #8780) and drifted twice since: it still read FIVE/TWELVE
+// while the registry grew to SEVEN parks and FOURTEEN stages — the game's
+// first screen misreported its own size. The fix is structural: all three
+// strings (the attract plate, the stage-grid hint, the cab message in
+// MESSAGES — that one pinned by slice 169's cabinet-surface law above)
+// derive their counts off levels.js through numWord, so the next park or
+// stage landing moves the copy automatically. The laws pin the wiring (the
+// raw source reads PARKS.length / STAGES.length), the death of the old
+// literals, and the orthography's truth (a swapped word map reddens here).
+{
+    const cabRaw9607 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const n9607 = (s, x) => s.split(x).length - 1
+
+    ok('#9607 the attract copy is a function of the registry — the plate and the stage-grid hint build their counts off levels.js (numWord(PARKS.length) / numWord(STAGES.length), the #7814 slice-2 idiom: never a hardcoded park or card), the hardcoded FIVE PARKS / TWELVE CARDS / TWELVE LINES literals are gone from the file, and numWord speaks the truth (SEVEN, FOURTEEN, TWENTY-ONE, ZERO; digits past ninety-nine — a ceiling the registry never reaches): the next park or stage landing moves the copy automatically, the staleness can never recur',
+        n9607(cabRaw9607, '{numWord(PARKS.length)} PARKS · {numWord(STAGES.length)} LINES') === 1
+        && n9607(cabRaw9607, '{numWord(STAGES.length)} CARDS · {numWord(PARKS.length)} PARKS — TAP A CARD TO PICK IT') === 1
+        && n9607(cabRaw9607, 'FIVE PARKS') === 0 && n9607(cabRaw9607, 'TWELVE CARDS') === 0 && n9607(cabRaw9607, 'TWELVE LINES') === 0
+        && numWord(7) === 'SEVEN' && numWord(14) === 'FOURTEEN' && numWord(21) === 'TWENTY-ONE'
+        && numWord(0) === 'ZERO' && numWord(10) === 'TEN' && numWord(100) === '100')
 }
 
 // ── #3941 slice 170 — THE PARK REMEMBERS: per-run ground wear ──────────────

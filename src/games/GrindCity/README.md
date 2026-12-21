@@ -17128,3 +17128,44 @@ of a seed, so the re-ride's tour is honest as flown.
 - **PROVE-RED.** Splice the link out of the composed city (`--mutate quay-link`) and the grind never bites it — linked/railLine read false, the link row red on the link's absence while the base sentence stays green; the census laws redden beside it (`caught (6 red)`: the #8761 city census 36→35, the slice-142 steel list, the latch proof's missing 25th rail, the #7816 plaza byte-pin and the east bounds law all read the composed length the splice shortens). The splice hits the composed RAILS only; PARK2_RAILS keeps its eight (the mount law reads the source array and stays green).
 - **THE RE-CUTS.** Census 34→36 (the East's eight at 11..18, the seams re-pinned — quarry 19..23, commons 24..26, terminal 27..29, lot 30..33, yards 34..35), latch proofs 23→25, slice-174 ring total 4547→4729 (the lead-in's measured 81 and the link's 101). grindcheck ALL GREEN (1613 rows). RUN_V stays 12 — the rails are pure park data, `stateOf`/`hashState` never hashed RAILS. The frozen streams ride unchanged — grindcheck's stream laws re-verify every read against the live sim with the rails composed.
 - **HONEST GAPS.** ~~The east quay rails~~ — **CLOSED by #9569** (this slice): #8890's list stands fully owned. This slice is two rails, one park, one sentence — the #8793 six ride byte-identical at 11..16 (the append-only law), their roof, bank and deck reads untouched furniture.
+
+## THE ATTRACT COPY RIDES THE REGISTRY (#9607 — the cabinet's first screen stops misreporting its own size: the plate/hint/cab derive their counts off levels.js, squad slice, lane d)
+
+The game's first screen lied about the game. The attract plate read
+`FIVE PARKS · TWELVE LINES` and the stage-grid hint read `TWELVE CARDS ·
+FIVE PARKS` — hardcoded copy that grew once by hand (#8780: FOUR PARKS ·
+ELEVEN LINES → FIVE PARKS · TWELVE LINES) and drifted twice since: the
+registry now carries **seven parks and fourteen stages** (`PARKS.length` 7,
+`STAGES.length` 14 — the card grid draws fourteen cards, the ladder reads
+STAGE 1/14) while the plate still said five/twelve. The cab message in
+MESSAGES carried the same stale pair, pinned verbatim by slice 169's
+cabinet-surface law.
+
+**The fix is structural, not a recount.** levels.js gains `numWord` — the
+one orthography the copy reads (words through ninety-nine, digits past
+that, a ceiling the registry never reaches) — and all three strings build
+their counts off the registry through it, the #7814 slice-2 idiom (the
+lobby's `BRANCH ${br.branch + 1} OF ${LADDER.length}` line: never a
+hardcoded park or card). The next park or stage landing moves the plate,
+the hint and the cab automatically; the staleness can never recur. Copy
+only: gameplay, controls and difficulty do not change; no sim byte moves;
+RUN_V stays 12. Measured on the dev server at the fix: the plate reads
+`SEVEN PARKS · FOURTEEN LINES`, the hint `FOURTEEN CARDS · SEVEN PARKS —
+TAP A CARD TO PICK IT`, over a grid of fourteen cards.
+
+**The laws.** grindcheck's `#9607` row pins the wiring (the raw source
+builds both strings off `numWord(PARKS.length)` / `numWord(STAGES.length)`),
+the death of the old literals (zero `FIVE PARKS` / `TWELVE CARDS` /
+`TWELVE LINES` in the file), and the orthography's truth (`SEVEN`,
+`FOURTEEN`, `TWENTY-ONE`, `ZERO`; digits past ninety-nine) — a swapped
+word map reddens here. Slice 169's cab pin re-grounds to the derived
+template; slice 2's import pin re-grounds to the extended import (the
+branch-read law's `PARKS` import survives the added name).
+
+**Prove-red.** Hardcode the plate back (`FIVE PARKS · TWELVE LINES`) and
+the #9607 row reddens ALONE — wiring needle 0, zero-pin 1 — while the
+cabinet-surface, branch-read and the rest of the suite stand.
+
+**HONEST GAPS.** None opened. The #9258 tail's "painted on no deck yet"
+residual is a separate stale line (#9602) — the deck paint itself shipped
+with slice 64 and is pinned by WORDS64..71.

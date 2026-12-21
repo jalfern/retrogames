@@ -28,6 +28,19 @@
 // never renumber" precedent). THE FINAL CARD keeps its crown as the first
 // branch's capstone (`capstone: true`).
 
+// #9607 — the cabinet's copy is a function of this registry, never a
+// hardcoded count. The attract plate grew once by hand (FOUR PARKS · ELEVEN
+// LINES → FIVE PARKS · TWELVE LINES, #8780) and drifted twice since: the
+// plate still read FIVE/TWELVE while the registry grew to SEVEN parks and
+// FOURTEEN stages. numWord is the one orthography the copy reads — words
+// through ninety-nine, digits past that (a ceiling the registry never
+// reaches: it grows one card at a time). The next park or stage landing
+// moves the plate, the stage-grid hint and the cab message automatically;
+// the staleness can never recur.
+const NUM_ONES = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN']
+const NUM_TENS = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY']
+export const numWord = (n) => (n < 20 ? NUM_ONES[n] : n < 100 ? (n % 10 ? `${NUM_TENS[(n / 10) | 0]}-${NUM_ONES[n % 10]}` : NUM_TENS[(n / 10) | 0]) : String(n))
+
 export const PARKS = [
     { id: 'PLAZA', name: 'DOWNTOWN PLAZA' },
     // EAST DISTRICT — the second park. Its geometry is slice 2 (#7815, lane d);
