@@ -87,6 +87,7 @@ const GAMES = [
     // to finish — possession (or annihilation) stops the ticks legitimately,
     // so contractcheck pins "survives 600 OR resolves to a named winner".
     { id: 'autobattle', path: '/autobattle', ends: true },
+    { id: 'inklet', path: '/inklet' }, // #9714: the draw-to-life physics puzzler — finger draws ink, droplet obeys
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -267,6 +268,13 @@ const PATTERNS = {
     'capsule-chain': (i) => ({ right: true, up: i % 61 < 10, down: i % 61 >= 30 && i % 61 < 38, a: i % 5 < 4, b: i % 199 < 2 }),
     // gentle air: mostly banked circles with periodic GO — free flight never
     // needs input; crashes are legal and respawn keeps ticks flowing.
+    // #9714 INKLET: the finger doodles (long drags commit strokes, overspend
+    // refusals are legal), GO releases the droplet now and then, UNDO lifts
+    // strokes. Pit deaths and re-inks are legal — the run keeps ticking.
+    inklet: (i) => ({
+        pointer: { x: 0.42 + 0.26 * Math.sin(i / 37), y: 0.46 + 0.22 * Math.cos(i / 29), down: i % 89 < 34 },
+        a: i % 151 === 0, b: i % 199 === 0,
+    }),
 }
 const scriptFor = (id) => Array.from({ length: TICKS }, (_, i) => PATTERNS[id](i))
 

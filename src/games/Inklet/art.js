@@ -1,0 +1,327 @@
+// art.js — INKLET's paper-and-ink look, every pixel generated in code.
+//
+// The look page (README, ART.md Rule 1) is the contract: warm cream paper,
+// ink navy for the hero and every stroke, vermilion for hazards and the well,
+// daylight on a desk with one soft vignette. Hand-drawn means WOBBLE: every
+// line is a seeded, deterministic perturbation of the true geometry — the
+// physics runs on the true capsules, the ink drawn over them is the sketch.
+// No Math.random at draw time: a stroke drawn once must look identical on
+// every frame, or the paper would shimmer.
+
+export const PALETTE = {
+    paper: '#f6efdc',
+    paperDeep: '#eadfc2',
+    ink: '#26315e',
+    inkSoft: '#41508a',
+    inkFaint: '#8b93b8',
+    vermilion: '#d64524',
+    vermilionDeep: '#a83318',
+    graphite: '#8a8272',
+}
+
+export const HAND = '"Segoe Print", "Bradley Hand", "Comic Sans MS", "Chalkboard SE", cursive'
+
+// deterministic per-stroke PRNG (mulberry32 over a string/number seed)
+export function seedRng(seed) {
+    let h = 2166136261
+    const s = typeof seed === 'string' ? seed : String(seed)
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) }
+    let a = h >>> 0
+    return () => {
+        a |= 0; a = (a + 0x6d2b79f5) | 0
+        let t = Math.imul(a ^ (a >>> 15), 1 | a)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+}
+
+const ptsSeed = (pts) => pts.map((p) => `${p[0] | 0},${p[1] | 0}`).join(';')
+
+// resample a polyline to ~every `step` px
+function resample(pts, step = 9) {
+    const out = [pts[0]]
+    let carry = 0
+    for (let i = 1; i < pts.length; i++) {
+        const [x1, y1] = pts[i - 1], [x2, y2] = pts[i]
+        const dx = x2 - x1, dy = y2 - y1
+        const len = Math.hypot(dx, dy)
+        if (len < 1e-6) continue
+        let d = step - carry
+        while (d <= len) {
+            out.push([x1 + (dx * d) / len, y1 + (dy * d) / len])
+            d += step
+        }
+        carry = (carry + len) % step
+    }
+    out.push(pts[pts.length - 1])
+    return out
+}
+
+// The hand-drawn line: perpendicular wobble around the true polyline, drawn
+// as one quadratic curve through midpoints. amp is in px; the physics never
+// sees any of it — this is the sketch over the machine.
+export function wobblyPath(ctx, pts, seed, amp = 1.5) {
+    if (pts.length < 2) return
+    const rng = seedRng(ptsSeed(pts) + '#' + seed)
+    const rs = resample(pts, 9)
+    const wob = rs.map((p, i) => {
+        if (i === 0 || i === rs.length - 1) return p // anchors stay true
+        const a = rs[Math.max(0, i - 1)], b = rs[Math.min(rs.length - 1, i + 1)]
+        const dx = b[0] - a[0], dy = b[1] - a[1]
+        const l = Math.hypot(dx, dy) || 1
+        const o = (rng() * 2 - 1) * amp
+        return [p[0] + (-dy / l) * o, p[1] + (dx / l) * o]
+    })
+    ctx.beginPath()
+    ctx.moveTo(wob[0][0], wob[0][1])
+    for (let i = 1; i < wob.length - 1; i++) {
+        const mx = (wob[i][0] + wob[i + 1][0]) / 2
+        const my = (wob[i][1] + wob[i + 1][1]) / 2
+        ctx.quadraticCurveTo(wob[i][0], wob[i][1], mx, my)
+    }
+    ctx.lineTo(wob[wob.length - 1][0], wob[wob.length - 1][1])
+}
+
+// one ink stroke: the wobble twice — a wide soft pass (the bleed) and the
+// true navy line on top. Live strokes (still in the finger) get `live` alpha.
+export function drawStroke(ctx, pts, seed, { live = false, alpha = 1 } = {}) {
+    if (pts.length < 2) return
+    ctx.save()
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    ctx.globalAlpha = alpha * (live ? 0.55 : 1)
+    ctx.strokeStyle = PALETTE.inkSoft
+    ctx.lineWidth = 9.5
+    wobblyPath(ctx, pts, seed, 1.4)
+    ctx.stroke()
+    ctx.globalAlpha = alpha
+    ctx.strokeStyle = PALETTE.ink
+    ctx.lineWidth = 6.5
+    wobblyPath(ctx, pts, seed + 7, 1.1)
+    ctx.stroke()
+    ctx.restore()
+}
+
+// ------------------------------------------------------------- the paper ----
+export function makePaper(w, h) {
+    const c = document.createElement('canvas')
+    c.width = w; c.height = h
+    const g = c.getContext('2d')
+    g.fillStyle = PALETTE.paper
+    g.fillRect(0, 0, w, h)
+    const rng = seedRng('inklet-paper-v1')
+    // fibers: short graphite hairs, barely there
+    for (let i = 0; i < 1500; i++) {
+        const x = rng() * w, y = rng() * h
+        const a = rng() * Math.PI, l = 2 + rng() * 7
+        g.strokeStyle = `rgba(138,130,114,${0.02 + rng() * 0.045})`
+        g.lineWidth = 0.7
+        g.beginPath()
+        g.moveTo(x, y)
+        g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l)
+        g.stroke()
+    }
+    // two old blots, half a shade deeper than paper
+    for (const [bx, by, br] of [[w * 0.22, h * 0.78, 46], [w * 0.83, h * 0.2, 34]]) {
+        const rg = g.createRadialGradient(bx, by, br * 0.2, bx, by, br)
+        rg.addColorStop(0, 'rgba(190,172,130,0.10)')
+        rg.addColorStop(1, 'rgba(190,172,130,0)')
+        g.fillStyle = rg
+        g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill()
+    }
+    // daylight on a desk: warm light from the top-left, one soft vignette
+    const lg = g.createLinearGradient(0, 0, w, h)
+    lg.addColorStop(0, 'rgba(255,250,230,0.5)')
+    lg.addColorStop(0.55, 'rgba(255,250,230,0)')
+    lg.addColorStop(1, 'rgba(120,100,60,0.10)')
+    g.fillStyle = lg
+    g.fillRect(0, 0, w, h)
+    const vg = g.createRadialGradient(w * 0.42, h * 0.38, h * 0.35, w * 0.5, h * 0.5, Math.max(w, h) * 0.75)
+    vg.addColorStop(0, 'rgba(90,70,40,0)')
+    vg.addColorStop(1, 'rgba(90,70,40,0.16)')
+    g.fillStyle = vg
+    g.fillRect(0, 0, w, h)
+    return c
+}
+
+// ------------------------------------------------------- world geometry ----
+export function drawSeg(ctx, s) {
+    const pts = [[s.x1, s.y1], [s.x2, s.y2]]
+    ctx.save()
+    ctx.lineCap = 'round'
+    if (s.kind === 'spike') {
+        // vermilion teeth along the bed, pointing up
+        const dx = s.x2 - s.x1, dy = s.y2 - s.y1
+        const len = Math.hypot(dx, dy)
+        const n = Math.max(3, Math.round(len / 16))
+        ctx.strokeStyle = PALETTE.vermilion
+        ctx.fillStyle = 'rgba(214,69,36,0.16)'
+        ctx.lineWidth = 2.4
+        ctx.lineJoin = 'round'
+        ctx.beginPath()
+        ctx.moveTo(s.x1, s.y1 + 3)
+        for (let i = 0; i <= n; i++) {
+            const t = i / n
+            const x = s.x1 + dx * t, y = s.y1 + dy * t
+            ctx.lineTo(x - (dx / len) * 7, y + 3)
+            ctx.lineTo(x + (dy / len) * 2, y - 12 - (i % 2) * 3)
+            ctx.lineTo(x + (dx / len) * 7, y + 3)
+        }
+        ctx.stroke()
+        ctx.fill()
+    } else {
+        // ground: a heavy ink line with hatching beneath — the paper is the floor
+        ctx.strokeStyle = PALETTE.ink
+        ctx.lineWidth = 10
+        wobblyPath(ctx, pts, 'seg' + s.x1 + s.y1, 1.8)
+        ctx.stroke()
+        ctx.strokeStyle = 'rgba(38,49,94,0.35)'
+        ctx.lineWidth = 1.6
+        const dx = s.x2 - s.x1, dy = s.y2 - s.y1
+        const len = Math.hypot(dx, dy) || 1
+        const nx = -dy / len, ny = dx / len
+        const rng = seedRng(`hatch${s.x1}${s.y1}${s.x2}${s.y2}`)
+        for (let d = 8; d < len; d += 13) {
+            const x = s.x1 + (dx * d) / len, y = s.y1 + (dy * d) / len
+            const l = 7 + rng() * 6
+            ctx.beginPath()
+            ctx.moveTo(x - nx * 6, y - ny * 6)
+            ctx.lineTo(x - nx * (6 + l) + (dx / len) * 4, y - ny * (6 + l) + (dy / len) * 4)
+            ctx.stroke()
+        }
+    }
+    ctx.restore()
+}
+
+export function drawWind(ctx, zone, tick) {
+    ctx.save()
+    ctx.strokeStyle = 'rgba(65,80,138,0.20)'
+    ctx.lineWidth = 2
+    ctx.setLineDash([10, 16])
+    const off = (tick * 3) % 26
+    for (let x = zone.x + 14; x < zone.x + zone.w; x += 26) {
+        ctx.lineDashOffset = -off - (x % 26)
+        ctx.beginPath()
+        ctx.moveTo(x, zone.y + zone.h)
+        ctx.lineTo(x, zone.y)
+        ctx.stroke()
+    }
+    ctx.setLineDash([])
+    ctx.restore()
+}
+
+export function drawWell(ctx, well, tick) {
+    const pulse = 1 + Math.sin(tick * 0.06) * 0.05
+    ctx.save()
+    ctx.translate(well.x, well.y)
+    // the mouth: a deep warm hole in the paper
+    const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, well.r)
+    rg.addColorStop(0, 'rgba(120,40,20,0.55)')
+    rg.addColorStop(0.7, 'rgba(168,51,24,0.22)')
+    rg.addColorStop(1, 'rgba(168,51,24,0)')
+    ctx.fillStyle = rg
+    ctx.beginPath(); ctx.arc(0, 0, well.r, 0, Math.PI * 2); ctx.fill()
+    // vermilion ring, hand-drawn
+    ctx.strokeStyle = PALETTE.vermilion
+    ctx.lineWidth = 3.4
+    const ring = []
+    for (let i = 0; i <= 20; i++) {
+        const a = (i / 20) * Math.PI * 2
+        ring.push([Math.cos(a) * well.r * 0.72 * pulse, Math.sin(a) * well.r * 0.72 * pulse])
+    }
+    wobblyPath(ctx, ring, 'well', 1.2)
+    ctx.stroke()
+    // one ripple draining inward
+    const rr = ((tick % 90) / 90)
+    ctx.globalAlpha = 0.5 * (1 - rr)
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(0, 0, well.r * (0.85 - rr * 0.55), 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+}
+
+// ------------------------------------------------------------- the hero ----
+// Squash-and-stretch along velocity, spin marks while rolling, a wet gloss.
+// `pose` = { squash: 0..1 landing squash, pinned: bool, tick }
+export function drawDroplet(ctx, sim, pose) {
+    const speed = Math.hypot(sim.vx, sim.vy)
+    const stretch = Math.min(0.34, speed / 3400)
+    const dir = speed > 30 ? Math.atan2(sim.vy, sim.vx) : 0
+    const sq = pose.squash || 0
+    ctx.save()
+    ctx.translate(sim.x, sim.y)
+    if (speed > 30) ctx.rotate(dir)
+    const rx = sim.r * (1 + stretch - sq * 0.35)
+    const ry = sim.r * (1 - stretch * 0.8 + sq * 0.4)
+    // body
+    ctx.fillStyle = PALETTE.ink
+    ctx.beginPath()
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // rim: a shade deeper where the ink pools
+    ctx.strokeStyle = 'rgba(16,22,48,0.55)'
+    ctx.lineWidth = 2
+    ctx.stroke()
+    // gloss: the desk lamp's reflection, fixed in world space (un-rotate)
+    ctx.rotate(-dir)
+    ctx.fillStyle = 'rgba(246,239,220,0.85)'
+    ctx.beginPath()
+    ctx.ellipse(-sim.r * 0.32, -sim.r * 0.36, sim.r * 0.22, sim.r * 0.15, -0.5, 0, Math.PI * 2)
+    ctx.fill()
+    // spin dot: shows the roll even at low speed
+    if (speed > 20 || Math.abs(sim.spin) > 1) {
+        const a = sim.angle
+        ctx.fillStyle = 'rgba(246,239,220,0.4)'
+        ctx.beginPath()
+        ctx.arc(Math.cos(a) * rx * 0.5, Math.sin(a) * ry * 0.5, 2.2, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    ctx.restore()
+    // the paper clip that holds it until released
+    if (pose.pinned) {
+        ctx.save()
+        ctx.strokeStyle = PALETTE.graphite
+        ctx.lineWidth = 2.2
+        ctx.lineCap = 'round'
+        const px = sim.x, py = sim.y - sim.r - 6
+        ctx.beginPath()
+        ctx.moveTo(px - 5, py + 8); ctx.lineTo(px - 5, py - 4)
+        ctx.arc(px - 1.5, py - 4, 3.5, Math.PI, 0)
+        ctx.lineTo(px + 2, py + 6)
+        ctx.arc(px - 1, py + 6, 3, 0, Math.PI)
+        ctx.lineTo(px - 4, py - 2)
+        ctx.stroke()
+        ctx.restore()
+    }
+}
+
+// the trail: fresh gloss right behind the droplet, then paper stains that fade
+export function drawTrail(ctx, trail) {
+    ctx.save()
+    for (const t of trail) {
+        const a = Math.min(1, t.life / 40) * 0.16
+        ctx.fillStyle = `rgba(38,49,94,${a})`
+        ctx.beginPath()
+        ctx.ellipse(t.x, t.y, t.r, t.r * 0.62, t.rot, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    ctx.restore()
+}
+
+// splatter: ink + vermilion shards for a death, ink droplets for a win
+export function splatter(x, y, cols, n, speed) {
+    const rng = seedRng(`splat${x | 0}${y | 0}${n}`)
+    const out = []
+    for (let i = 0; i < n; i++) {
+        const a = rng() * Math.PI * 2
+        const v = speed * (0.35 + rng())
+        out.push({
+            x, y,
+            vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.35,
+            life: 30 + rng() * 30,
+            col: cols[(rng() * cols.length) | 0],
+            r: 1.5 + rng() * 3.5,
+        })
+    }
+    return out
+}
