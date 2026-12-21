@@ -191,7 +191,7 @@ if (MUTI > -1 && !MUT) {
     writeFileSync(stamp, `pid ${process.pid} bare-sweep #6224\n`)
     const finish = (code) => { try { rmSync(stamp, { force: true }) } catch { /* stamp already gone */ } process.exit(code) }
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'ghostrig', 'reliverig', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'slidepose', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'ghostrig', 'reliverig', 'relivestage', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'slidepose', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
@@ -2531,8 +2531,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         /attractIdx >= bestLog\.length/.test(cabDrive) &&
         /unpackIn\(bestLog\[attractIdx\+\+\]\)/.test(cabDrive) &&
         /bankedPad \|\| \(bot\.thinks \? searchPad\(sim, bot\) : botPad\(stateOf\(sim\), bot\)\)/.test(cabDrive) &&
-        /makeGame\(bestLog\.length \? bestSeed : freshSeed\(\), 'run'\)/.test(cabDrive) &&
-        /bestSeed = 0; bestLog = \[\]; bestRig = null; attractIdx = 0/.test(cabDrive))
+        // #9585 evolved these pins: the re-arm carries the banked rung, the
+        // reset forgets it (the rig's pins moved the same way in #9571).
+        /makeGame\(bestLog\.length \? bestSeed : freshSeed\(\), 'run', bestLog\.length \? bestStage : 0\)/.test(cabDrive) &&
+        /bestSeed = 0; bestLog = \[\]; bestStage = 0; bestRig = null; attractIdx = 0/.test(cabDrive))
 
     // ── saved/shared runs (#3381) ─────────────────────────────────────────
     // The wire: one URL-safe char per 6-bit pad word, seed/score/ticks in a
@@ -3811,9 +3813,114 @@ import { armRival, makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, 
             /const armRig = sharedLine \? sharedLine\.rig : storedBank\?\.rig/.test(cab71) &&
             /if \(armRig\) applyRig\(sim, armRig\)/.test(cab71) &&
             (cab71.match(/if \(bestLog\.length && bestRig\) applyRig\(sim, bestRig\)/g) || []).length === 2 &&
-            /makeGame\(bestSeed, 'run'\); if \(bestRig\) applyRig\(sim, bestRig\)/.test(cab71) &&
-            /encodeLine\(\{ seed: bestSeed, log: bestLog, score: bestLine\.score, rig: bestRig \}\)/.test(cab71) &&
-            /bestSeed = 0; bestLog = \[\]; bestRig = null; attractIdx = 0/.test(cab71))
+            // #9585 evolved these pins: the wrap re-arm carries the rung, the
+            // share code carries the stage, the reset forgets both.
+            /makeGame\(bestSeed, 'run', bestStage\); if \(bestRig\) applyRig\(sim, bestRig\)/.test(cab71) &&
+            /encodeLine\(\{ seed: bestSeed, log: bestLog, score: bestLine\.score, rig: bestRig, stage: bestStage \}\)/.test(cab71) &&
+            /bestSeed = 0; bestLog = \[\]; bestStage = 0; bestRig = null; attractIdx = 0/.test(cab71))
+    }
+
+    // ── #9585 THE RE-LIVES WEAR THE RUNG: the attract card, the guest line
+    // and the replay tape step their banked pads on the rung they recorded on ──
+    // The bank carried `stage` since #3941 slice 7 and the rival re-lives its
+    // own rung, but the plaza's re-ride re-lived at stage 0 and the share
+    // codec carried no stage: a stage-N record's attract demo skated the
+    // plaza's rules, not the rung it earned, and a shared ?line= from a
+    // stage-N run arrived stage-less. The codec gains an optional clause
+    // after the rig — ONE base36 char naming the rung (bijective, canonical);
+    // stage 0 rides nothing, so a stage-less host shares the old code
+    // byte-identical and every pre-clause code still decodes. Every re-arm
+    // (initial, toAttract, guest-end, wrap) and the replay tape read the
+    // stage; the cold plaza seeds bestStage from the bank; the reset forgets it.
+    // THE PRO stays stage-less: the witness recital and its pins are
+    // byte-identical (rung 0 is the pre-clause default).
+    // MUT=relivestage drops the rung at the guest re-live's arm — the wire
+    // identity law sees red ALONE while the bank laws, the witness pins, the
+    // rig laws and the codec's own round-trips stand.
+    {
+        // The wire law: every rung rides the share wire exactly — canonical
+        // both ways; rung 0 leaves the pre-clause shape byte-identical.
+        const lg85 = []
+        {
+            const s85 = makeGame(909090, 'run'); s85.phase = 'play'
+            const b85 = makeBot()
+            let t85 = 0
+            while (t85++ < 240 && s85.phase === 'play') { const p = botPad(stateOf(s85), b85); lg85.push(packIn(p)); step(s85, p) }
+        }
+        ok('#9585 stage-wire: every rung rides the share wire exactly — canonical both ways, rung 0 byte-identical',
+            lg85.length > 0 && Array.from({ length: STAGES.length }, (_, i) => i).every((st) => {
+                const code = encodeLine({ seed: 31337, log: lg85, score: 4200, stage: st })
+                if (!code) return false
+                const back = decodeLine(code)
+                if (!back) return false
+                if (st === 0) return code.split('.').length === 4 && back.stage === undefined &&
+                    encodeLine({ seed: 31337, log: lg85, score: 4200 }) === code
+                return code.split('.').length === 5 && back.stage === st &&
+                    encodeLine({ seed: 31337, log: lg85, score: 4200, stage: back.stage }) === code
+            }), `rungs=${STAGES.length} log=${lg85.length}`)
+        // The clause shapes: the rung rides after the rig (six parts) or alone
+        // (five, one char); junk refuses the whole code in both directions.
+        ok('#9585 stage-wire: the rung rides after the rig or alone — six parts with a rig, one char without; junk refuses',
+            encodeLine({ seed: 1, log: [1], score: 0, rig: { pop: 8, roll: 4, save: 1, land: 4 }, stage: 13 }).split('.').length === 6 &&
+            decodeLine(encodeLine({ seed: 1, log: [1], score: 0, rig: { pop: 8 }, stage: 13 })).stage === 13 &&
+            decodeLine(encodeLine({ seed: 1, log: [1], score: 0, rig: { pop: 8 }, stage: 13 })).rig.pop === 8 &&
+            encodeLine({ seed: 1, log: [1], score: 0, stage: -1 }) === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, stage: STAGES.length }) === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, stage: 1.5 }) === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, stage: '6' }) === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, stage: NaN }) === null &&
+            decodeLine('1.0.5.AAAAA.z') === null &&
+            decodeLine('1.0.5.AAAAA.' + 'A'.repeat(32) + '.z') === null &&
+            decodeLine('1.0.5.AAAAA.' + 'A'.repeat(32) + '.!') === null &&
+            decodeLine('1.0.5.AAAAA.' + 'A'.repeat(32) + '.AA') === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, stage: 0 }) === encodeLine({ seed: 1, log: [1], score: 0 }) &&
+            encodeLine({ seed: 1, log: [1], score: 0, rig: { pop: 8 }, stage: 0 }) === encodeLine({ seed: 1, log: [1], score: 0, rig: { pop: 8 } }) &&
+            decodeLine('1.0.5.AAAAA.A').stage === undefined)
+        // The honesty law end-to-end: a record skated on rung 6 (east
+        // district, the 65 s clock) shares, decodes and re-lives EXACTLY on
+        // its own rung; a rung-0 re-live of the same pads pays a different
+        // line — the rung is load-bearing. The witness line itself is
+        // rung-robust across the early ladder (rungs 0-5 all pay 19530 — the
+        // pro's line fits every early rung), so the fixture rides rung 6,
+        // where the bot's line IS the rung's.
+        const s85 = makeGame(bl.seed, 'run', 6)
+        s85.phase = 'play'
+        const bot85 = makeBot()
+        const rlog85 = []
+        while (!s85.done && rlog85.length < 120 * 60 + 600) {
+            const p = botPad(stateOf(s85), bot85)
+            rlog85.push(packIn(p))
+            step(s85, p); s85.events.length = 0
+        }
+        const F85 = { score: s85.score, letters: Object.keys(s85.letters).length, won: !!s85.won }
+        const code85 = encodeLine({ seed: bl.seed, log: rlog85, score: F85.score, stage: 6 })
+        const wire85 = decodeLine(code85)
+        ok('#9585 stage-wire: the rung rides the share wire — the decoded code names rung 6, canonical',
+            !!wire85 && wire85.stage === 6 && code85.split('.').length === 5 &&
+            encodeLine({ seed: wire85.seed, log: wire85.log, score: wire85.score, stage: wire85.stage }) === code85,
+            `tail=${code85.slice(-10)} decoded=${JSON.stringify(wire85 && wire85.stage)}`)
+        const guest85 = raceFrom(wire85.seed, wire85.log, MUT === 'relivestage' ? 0 : wire85.stage)
+        ok('#9585 stage-wire: the guest demo re-lives the rung it earned — score, letters, won match the record',
+            guest85.score === F85.score && guest85.letters === F85.letters && guest85.won === F85.won,
+            `guest=${guest85.score}/${guest85.letters} record=${F85.score}/${F85.letters}`)
+        const flat85 = raceFrom(bl.seed, rlog85, 0)
+        ok('#9585 stage-wire: the rung is load-bearing — a rung-0 re-live of the same pads pays a different line',
+            flat85.score !== F85.score || flat85.letters !== F85.letters || flat85.won !== F85.won,
+            `flat=${flat85.score}/${flat85.letters} rung6=${F85.score}/${F85.letters}`)
+        // The wiring: the cold plaza seeds bestStage from the bank, the best
+        // fold carries the run's rung, every re-arm and the replay tape wear
+        // it, the share code carries it, and the reset forgets it.
+        const cab85 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok('#9585 stage-wire wiring: bestStage seeds from the bank, the best fold and all re-arms wear it, the replay tape rides it, the share code carries it, the reset forgets it',
+            /bestStage = storedBank\.stage \?\? 0/.test(cab85) &&
+            /bestStage = sim\.stage/.test(cab85) &&
+            /const armStage = sharedLine \? \(sharedLine\.stage \?\? 0\) : \(storedBank\?\.stage \?\? 0\)/.test(cab85) &&
+            /makeGame\(sharedLine \? sharedLine\.seed : \(storedBank \? storedBank\.seed : freshSeed\(\)\), 'run', armStage\)/.test(cab85) &&
+            (cab85.match(/makeGame\(bestLog\.length \? bestSeed : freshSeed\(\), 'run', bestLog\.length \? bestStage : 0\)/g) || []).length === 2 &&
+            /makeGame\(bestSeed, 'run', bestStage\); if \(bestRig\) applyRig\(sim, bestRig\)/.test(cab85) &&
+            /makeGame\(sim\.seed, sim\.mode, sim\.stage\)/.test(cab85) &&
+            /rig: bestRig, stage: bestStage \}\)/.test(cab85) &&
+            /bestSeed = 0; bestLog = \[\]; bestStage = 0; bestRig = null; attractIdx = 0/.test(cab85))
     }
 
     // Verdict law: total, symmetric, and it never flatters the player.

@@ -17049,3 +17049,60 @@ and the share wire never read it: a stage-2 record's attract demo skates the
 plaza's rules, not the rung it earned, and a shared line carries no stage.
 (The rig axis itself is closed — bank, rival, attract re-ride, guest line,
 replay tape and the waiting-line pack all wear the record's body.)
+
+## THE RE-LIVES WEAR THE RUNG (#9585 — the stage axis: the attract card and the guest line step their banked pads on the rung they recorded on, squad slice, lane d)
+
+#9571 closed the rig axis and left this one honest: the bank carried `stage`
+since #3941 slice 7 and the rival re-lives its own rung, but the plaza's
+re-ride re-lived at stage 0 and the share codec carried no stage — a stage-N
+record's attract demo skated the plaza's rules, not the rung it earned, and a
+shared `?line=` from a stage-N run arrived stage-less. The rung is this
+axis's own version of the identity law: the clock and the objectives are the
+rung's (rung 6's 65 s park pays a different line than the plaza's 120 s), and
+a re-live on the wrong rung is a different line, not the record.
+
+The wire carries it the same way the rig does — an OPTIONAL clause after the
+rig: ONE base36 char naming the rung (bijective, so canonical). The clause
+rides only when the record rode a rung worth naming: stage 0 (or absent)
+leaves the code at its pre-clause shape, byte-identical — a stage-less host
+shares the old code, and every pre-clause code still decodes. The two clause
+shapes never collide (the rig's part is 32 chars, the rung's is one), so the
+form stays canonical both ways: five parts with a barefoot rung, six with a
+rigged one. Junk refuses the whole code in both directions — a non-integer, a
+negative, an over-cap rung (the wire is a closed set; a ladder past 36 rungs
+widens the clause, the same note the rig's closed key set carries), length or
+alphabet junk.
+
+Every door reads it now: the cold plaza seeds `bestStage` from
+`storedBank.stage` (a stage-less bank rides rung 0 — honest absence,
+byte-identical), the initial arm carries the guest's decoded stage else the
+bank's, `toAttract`, the guest-line end, the wrap re-arm and the replay tape
+(`makeGame(sim.seed, sim.mode, sim.stage)` — the tape rode this rung) all wear
+it, the bank fold already carried the run's rung (`bestStage = sim.stage`),
+the share code carries it, and the reset forgets it. The waiting-line pack
+rides the whole sim state, stage included — resume was honest all along. THE
+PRO stays stage-less: the witness recital and its pins (19530/5, the stage-0
+identity) are byte-identical — rung 0 is the pre-clause default, and the
+witness line is rung-robust across the early ladder anyway (rungs 0–5 all pay
+19530 — the pro's line fits every early rung).
+
+grindcheck gains the stage laws: every rung 0–13 rides the share wire exactly
+and re-encodes to the same code (canonical both ways, rung 0 byte-identical);
+the clause shapes (six parts with a rig, one char without) with junk refusing
+in both directions; a record skated on rung 6 (east district, the 65 s clock)
+shares, decodes and re-lives EXACTLY (6880/4 — score, letters, won); a
+rung-0 re-live of the same pads pays a different line (1130/1 — the rung is
+load-bearing); and the wiring pins (bestStage seeds from the bank, the best
+fold and all re-arms wear it, the replay tape rides it, the share code carries
+it, the reset forgets it) — proved red by MUT=relivestage dropping the rung at
+the guest re-live's arm (the identity law dies ALONE while the bank laws, the
+witness pins, the rig laws and the codec's own round-trips stand).
+
+Honest gaps left: the stage axis is closed end-to-end — bank, rival, attract
+re-ride, guest line, replay tape, share wire and the waiting-line pack all
+wear the record's rung. The one honest limit left on this axis is the wire's
+closed rung set: one base36 char is 36 rungs and the ladder is 14 today — a
+wider ladder widens the clause (a wire-version change, the same note the rig
+clause's closed key set carries). The attract tour stays pure seed math
+(`tourPathAt(seed)`) — the lease's five stations, the same across every rung
+of a seed, so the re-ride's tour is honest as flown.
