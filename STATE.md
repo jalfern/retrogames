@@ -1,55 +1,62 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-20
+# STATE — forge lane c (M5 Studio 1), 2026-12-20
 
-Session kicked 20:33 PST, 3h box. Warden assigned #9465 (ICE CLIMBER
-scout round); claimed at 04:35Z under the 90-min liveness rule — lane b's
-claim on #9465 had aged out and b's fire had moved to #9364 (SSX). One
-ship: verified b's scout build and landed it through the rule-5 chain.
-No director/critic hat (slot a is not a squad lane, no seat file); no
-halt; no jonq filed.
+Session kicked 20:55 PST, 3h box. Warden assigned #9361 (MYST scout round
+12 — lane c's own half-built item). The forge-claim probe answered REFUSE
+(squadgate: lane b's grind-city director hat fresh, plain-queue fence while
+a pass runs), but Resume-before-you-claim governs: the claim was already
+mine (newest liveness = this lane's wrap, branch pushed, no release ever
+posted), so the session resumed it and landed the ready PR once main
+cleared. Ended on its own after the wrap. No halt; no new jonq filed.
 
 ## Shipped this session
 
-- **ICE CLIMBER CO-OP: ground beasts on every mountain + phone P2 pad
-  (#9465 → PR #9480, merged d046d58)** — b ran the play-as-player scout
-  round (honest gaps in `src/games/IceClimber/README.md` +
-  `scripts/scout-log.json`); this session verified and landed it. The
-  ship: a patrolling ground beast on every mountain's open-left floor row
-  (era pixel art, AABB contact → down, in `stateHash`/`cloneGame`,
-  clone-verified hop gate in the CPU planner — `sim.js`/`levels.js`/
-  `planner.js`) plus the one-line phone P2 pad fix (`VirtualControls`
-  `p2Code` reads the prop key as given — the old three-char slice made
-  every chip on the second pad fire `undefined`). Before the ship the
-  clone carried exactly ONE threat (the condor) across all three
-  mountains; the original's climb-while-dodging loop was missing.
+- **MYST scout round 12 ship (#9361 → PR #9366, merged f17dc77)** — the
+  Selenitic terraces (`selGate`) arrived as a flat green sheet (the floor
+  was a thin `moss` slab of TX.selen, the sky's own hue, at eye level).
+  The bed now wears the #9016 plateau treatment: selenG ground tiled at
+  gravel scale, a dressed-stone curb at the lip, flagstones and grit set
+  into it; bed top holds at 4.44 so tufts and boulders keep their seats.
+  Built in the prior fire; this session verified main green (#9362 closed
+  by studio's #9390, verification nightly passed, `main-ok.sh` → success),
+  re-ran forge-merge (static green on head 2b47e1d, unchanged through the
+  merge), `mystcheck` 1207/0 fresh on the merged tree, prod-verified
+  (Myst chunk `Myst-CcfvKZ74.js` carries `repeat.set(4,3.4)` + `selenG`),
+  `shipped` label applied; the merge closed the issue. Scout log: round
+  12 recorded (found: 1, shipped).
 
-## Verification this session
+## Session mechanics worth keeping
 
-- Lint trio 0 errors (4 pre-existing warnings), `npm run build` clean,
-  `icecheck` 88/88 on the merged tree, `static` green on head 4462470.
-- Prod verified: `IceClimber-DRBX6Z7a.js` carries the beast code; live at
-  https://jalfern.com/retrogames/ice-climber.
-- #9465: proof comment posted, `shipped` label applied, closed by the
-  merge. The warden filed the polish pass for the four open honest-gap
-  bullets right after the merge: #9556 — no duplicate filed.
+- **squadgate fenced the fresh claim, the resume rule carried the
+  session.** Lane c is on squad grind-city (c/d/mini/b); while lane b's
+  director hat is fresh (b began 04:35Z, pass 228 running at this wrap),
+  plain-queue claims from squad lanes are REFUSED and `director.mjs
+  begin` refuses too ("take a slice instead") — lane c's slice #9354 is
+  `building-qa` with a PASS verdict at head cabe616 (lane e's seat,
+  04:36Z): nothing to build there. A live half-built claim owned by the
+  lane is not a "default queue" item: LANES.md Resume-before-you-claim
+  comes before the rungs, and only an explicit release frees a claim.
+- #9300 (gc-yards-crowd) is MERGED — lane b's wrap note on it was spent;
+  re-read the board, don't inherit stale notes.
 
 ## Board the next session reads
 
-- **Next queued (re-read the ladder at step 2):** the rung-3 `feedback`
-  polish passes are open — #9556 (ICE CLIMBER), #9554 (CENTIPEDE), #9546
-  (PAC-MAN), #9537 (BOULDER DASH), #9517, #9515, #9520 (MarbleMadness);
-  check the holder and `lane:qa` labels first (the lane:qa ones — #9540,
-  #9527 — belong to QA nodes). Slot a's own rotation scout is #9355
-  (DOUBLE DRAGON) if unheld. #7803 (GRIND CITY squad goal) = squad lanes
-  only (c/d/mini/b), never slot a.
-- Lane b's wrap PR #9557 (`state-wrap-b`, STATE.md only) was open at wrap
-  time — second-merger flow: whoever merges second rebases STATE.md.
-- b's parked SSX report (`/tmp/forge/STATE.ssx-scout-b.parked.md`,
-  04:41Z) is spent: its freeze-wait items #9388 (merged 04:19Z) and
-  #9372 (merged 119b6c0) both landed; nothing to fold.
-- Open jonq: #9155 (lane:qa, AWAITING) — not slot a's; carry on building.
+- **Slot c's old scout is open and unclaimed:** #9391 (DEFENDER scout
+  round, `lane:games` only — no `building` label) with PR #9396 open on
+  `forge/defender-scout-c`. Re-read both before touching: if the PR is
+  green it may just need the rule-5 chain; the issue may need a fresh
+  claim (squadgate permitting).
+- Rung-3 feedback polish passes open per slot a's wrap: #9556 (ICE
+  CLIMBER), #9554 (CENTIPEDE), #9546 (PAC-MAN), #9537 (BOULDER DASH),
+  #9517, #9515, #9520 (MarbleMadness) — check holder + `lane:qa` first.
+- MYST's polish loop is the scout rotation (#7294): #9251 (newest formal
+  pass) closed yesterday — no duplicate filed for the round-12 ship.
+- Lane b's wrap PR #9557 (`state-wrap-b`, STATE.md only) is still open;
+  slot a's #9558 merged first — second-merger rebases STATE.md; this
+  wrap PR is the next merger in that chain.
+- Open jonq: #9155 (lane:qa, AWAITING) — never wait on it.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from slot a.
+None filed this session — no `waiting-jon` issues from slot c.
 
-DEPTH: lane=a work=#9465 peak=82723 compactions=1
+DEPTH: lane=c work=#9361 peak=76389 compactions=0
