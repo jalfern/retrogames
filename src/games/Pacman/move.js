@@ -269,6 +269,26 @@ export function ghostEatTone(rung) {
     return GHOST_EAT_TONES[Math.max(0, Math.min(rung, GHOST_EAT_TONES.length - 1))]
 }
 
+// #9628: THE 1UP — the arcade's default dip-switch pays one extra life at
+// 7,000 points: the moment a game's score REACHES the threshold, the cabinet
+// grants a fourth wedge with its chime, once per game. The law is the
+// crossing (`score >= threshold`, never yet paid) — a dot, a fruit or a big
+// chain that carries the score over the line all pay it, and the award never
+// repeats for the rest of the game. The human-start door re-arms the tracker
+// with the fresh run (index.jsx); rounds within one game never re-arm it —
+// the score, and with it the paid flag, rides through the ladder. The chime's
+// exact arcade pitches stay UNVERIFIED in-repo (the same stance as
+// GHOST_EAT_TONES: the ladder is this repo's pinned spec).
+export const EXTRA_LIFE_SCORE = 7000
+export const EXTRA_LIFE_TONES = [1047, 1568] // C6 → G6: a crisp rising pay chirp
+export function makeExtraLife() { return { awarded: false } }
+export function stepExtraLife(tr, score) {
+    if (tr.awarded || (score || 0) < EXTRA_LIFE_SCORE) return false
+    tr.awarded = true
+    return true
+}
+export function resetExtraLife(tr) { tr.awarded = false }
+
 // ---------------------------------------------------------------------------
 // FRUIT (#1517, stage-keyed #3661) — the arcade drops bonus fruit twice per
 // stage: it appears the moment Pac-Man eats the 70th and 170th pellet (of 240),
