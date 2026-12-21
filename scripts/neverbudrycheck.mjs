@@ -479,6 +479,30 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(gaps.length === 0,
         '#9705: parseGaps(MarbleMadness README) === 0 — a shipped bullet whose closure text matches no CLOSED-by law must not phantom-kick the never-dry stage')
 }
+{
+    // #9718: the phantom that re-kicked CENTIPEDE gap 0 every tick. The
+    // #9554 polish-pass bullet for the FLEA MOTION (shipped — the vertical
+    // drop, the bottom exit and the mushroom trail live in sim.js, pinned by
+    // centipedechek §menagerie + centipedadrive's sky-shot summon) read
+    // "CLOSED — Flea motion (#9554)": words sit between "CLOSED" and the
+    // paren and there is no "by", so no CLOSED-by law (/CLOSED by #\d+/,
+    // /CLOSED \(#\d+/, named units) matches and the shipped bullet survived
+    // parseGaps as open gap 0 — the documented #3813/#4025/#6989/#9658/#9705
+    // failure mode, where a lane following the kick files POLISH against
+    // completed work. Flagged latent on #9554 by lane e's 2026-12-21 sweep
+    // before the issue closed (17:07:21Z); the picker answered `KICK
+    // CENTIPEDE 0 weak` from then on. The fix re-marks the notation
+    // ("CLOSED (#9554) — Flea motion") — one phrase, the prose stays (#3672
+    // law) — and this pin holds the declined state: the flea bullet leaves
+    // the open list, and the honest UNVERIFIED shot-cap bullet remains the
+    // only gap Centipede still owes (the re-mark removes the phantom and
+    // nothing else).
+    const gaps = parseGaps(read('src/games/Centipede/README.md'))
+    ok(!gaps.some((g) => /Flea motion/.test(g)),
+        '#9718: the shipped flea-motion bullet (#9554) declines — its em-dash re-mark matches the by-less CLOSED law and must not phantom-kick the never-dry stage')
+    ok(gaps.length === 1 && /UNVERIFIED — on-screen shot cap/.test(gaps[0]),
+        "#9718: the honest UNVERIFIED shot-cap bullet remains Centipede's only open gap — the re-mark removed the phantom and nothing else")
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')

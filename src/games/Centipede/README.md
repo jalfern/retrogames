@@ -244,7 +244,7 @@ identical seeded drives answer identically including what was seen en route.
   cap wears a violet fourth-shot skin (`MUSHROOM_SKIN[4]`) above the
   teal/amber/pink chew ladder (cap widths 14/12/10/8, toadstool spots on the
   full cap only). Proof: centipedechek §#9554 (30 pins, 9 mutants).
-- **CLOSED — Flea motion (#9554)**: Wikipedia (verbatim) "Fleas drop
+- **CLOSED (#9554) — Flea motion**: Wikipedia (verbatim) "Fleas drop
   vertically and disappear upon touching the bottom of the screen,
   occasionally leaving a trail of mushrooms in their path when only a few
   mushrooms are in the player movement area". The port now obeys: a vertical
