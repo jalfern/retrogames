@@ -1335,6 +1335,36 @@ const PapersPleaseMinGame = () => {
             } else {
                 drawFace(ctx, shown ? shown.face : view.person.face, PORTRAIT.x + faceDx, PORTRAIT.y + dy, 1)
             }
+            // #9733 ENTRANT LEGIBILITY — the torso carries four passes of
+            // structure (#2087, #6782, #6024, #7750) but every seam is
+            // SHIRT_DARK on SHIRTS, a few hex values apart: at a glance the
+            // chest reads as one dark mass under the lit face and the arms
+            // merge into it. The booth figure is the only full-torso render
+            // (photos crop at the bust, mugshots stay head-only) and the
+            // byte-identity probes pin drawFace itself, so the lift is
+            // paint-only here: the left arm's own SHIRT_LIGHT rim language
+            // (#7750) flanks the collar across the chest top, a lit inner
+            // edge separates each arm seam from the chest, and the hands gain
+            // a cuff shadow plus a shadow where they rest on the bust's
+            // bottom counter line. Rows 92+ only — the pinned 80-91 shoulder
+            // gate (crowdPix `out.shoulders`) and every face/photo probe rect
+            // stay byte-untouched. Pure function of f.shirtC/f.skin, no
+            // clock: replay frames stay identical, and the detain slide/fade
+            // carries the lift with the face (same translate, alpha product).
+            {
+                const ef = shown ? shown.face : view.person.face
+                ctx.save()
+                ctx.globalAlpha = ctx.globalAlpha * faceA
+                ctx.translate(PORTRAIT.x + faceDx, PORTRAIT.y + dy)
+                ctx.fillStyle = SHIRT_LIGHT[ef.shirtC]
+                ctx.fillRect(24, 92, 18, 1); ctx.fillRect(69, 92, 17, 1)
+                ctx.fillRect(24, 96, 1, 12); ctx.fillRect(85, 96, 1, 12)
+                ctx.fillStyle = SKIN_SHADE[ef.skin]
+                ctx.fillRect(2, 111, 22, 1); ctx.fillRect(87, 111, 22, 1)
+                ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                ctx.fillRect(1, 120, 23, 2); ctx.fillRect(86, 120, 23, 2)
+                ctx.restore()
+            }
             text(`ENTRANT ${gs.idx + (judged ? 0 : 1)}/${gs.week.days[gs.day - 1].queue.length}`, PORTRAIT.x + PORTRAIT.headCx, 168, 10, COL.text, 'center')
             // #2020 THE LINE SHOWS ITSELF — the waiting strip under the label:
             // one dim paper-mug per KNOWN face not yet ruled, plus a gold "…"
