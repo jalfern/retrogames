@@ -274,8 +274,17 @@ console.log('#3604 wiring: the garden walks, stings and rains')
         'the streak exits the far side and the cadence restarts')
     ok(/rainMushrooms\(2\)/.test(src), 'every flea hit rains two bonus mushrooms')
     ok(/state\.score \+= FLEA_POINTS/.test(src), 'the flea dies paying 200')
-    ok(/f\.life--/.test(src) && /if \(f\.life <= 0\) state\.flea = null/.test(src),
-        'the flea finishes eating and hops off')
+    ok(/if \(f\.y >= state\.height\) state\.flea = null/.test(src),
+        'the flea disappears at the bottom of the screen — the arcade\'s exit (#9554)')
+    const fleaSpawn = src.match(/const spawnFlea = \(x\) => \{[\s\S]*?\n        \}/)
+    ok(!!fleaSpawn && !/vx/.test(fleaSpawn[0]) && !/life/.test(fleaSpawn[0]) && /vy: 2\.5/.test(fleaSpawn[0]),
+        'the flea spawn is a pure vertical drop: no drift, no life timer (#9554)')
+    ok(!/state\.mushrooms = state\.mushrooms\.filter\(\(m\) => !\(Math\.abs\(m\.x - f\.x\)/.test(src),
+        'the flea trails caps instead of eating them (#9554)')
+    ok(/state\.mushrooms\.length <= TRAIL_FEW/.test(src) && /rand\(\) < TRAIL_DICE/.test(src) &&
+        /row >= top && row < bottom/.test(src) &&
+        /state\.mushrooms\.push\(\{ x: f\.x, y: row \* CELL_SIZE, health: 3 \}\)/.test(src),
+        'a low garden earns the flea a trail: fresh caps at row crossings, band-checked, dice on the run stream (#9554)')
     ok(/state\.score \+= SCORPION_POINTS/.test(src), 'the scorpion dies in one shot paying 1000')
     ok(/Math\.abs\(s\.x - state\.player\.x\) < 12 && Math\.abs\(s\.y - state\.player\.y\) < 12\) killPlayer\(\)/.test(src),
         'the spider and scorpion kill the zapper on touch')
@@ -340,7 +349,8 @@ console.log('#3632 sound grammar: the munch law and layered cues')
     ok(/playFilteredNoise\(0\.35, 0\.09, 500\)/.test(src), 'the scorpion hisses in on its crossing')
     ok(/playTone\(820, 0\.03, 'sawtooth', 0\.045\)/.test(src), 'venom caps sizzle (detuned pair)')
     ok(/playSweep\(1500, 420, 0\.22, 'square', 0\.08\)/.test(src), 'the summoned flea zooms in (falling pitch)')
-    ok(/playSweep\(240, 640, 0\.07, 'square', 0\.06\)/.test(src), 'the flea boings off the garden floor')
+    ok(!/playSweep\(240, 640/.test(src) && !/playSweep\(600, 240/.test(src),
+        'no floor boing, no ceiling dip — the flea exits, it does not bounce (#9554)')
     ok(/playTone\(660, 0\.07, 'square', 0\.09\)[\s\S]{0,140}?990[\s\S]{0,140}?1320/.test(src),
         'the wave clears on a three-note jingle, not a lone sine')
     ok(/playNoise\(0\.18, 0\.22\)[\s\S]{0,140}?playSweep\(700, 70, 0\.65/.test(src),
@@ -688,6 +698,15 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['a sky shot never summons the flea', I,
             `tickN >= fleaAt && bulletEscapes(b.y)`,
             `tickN >= fleaAt && false`],
+        ['#9554: the flea never exits at the bottom (it would hang over the garden forever)', I,
+            `if (f.y >= state.height) state.flea = null`,
+            `if (f.y >= state.height + 99999) state.flea = null`],
+        ['#9554: the trail never plants (the arcade\'s "leaving a trail" is gone)', I,
+            `rand() < TRAIL_DICE`,
+            `rand() < -1`],
+        ['#9554: the trail ignores the few-mushroom gate (caps rain on a full garden)', I,
+            `state.mushrooms.length <= TRAIL_FEW`,
+            `state.mushrooms.length <= 99999`],
         ['the spider never eats (garden stays full)', I,
             `state.mushrooms = state.mushrooms.filter((m) => !(Math.abs(m.x - s.x) < 12 && Math.abs(m.y - s.y) < 12))`,
             `state.mushrooms = state.mushrooms.filter(() => true)`],
