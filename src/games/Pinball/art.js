@@ -20,7 +20,7 @@ export const PAL = {
     wood: '#3b2416',          // cabinet rail
     woodHi: '#5c3a22',
     dmd: '#ffb32e',           // dot-matrix insert (rung 3)
-    dmdOff: 'rgba(255,179,46,0.06)',
+    dmdOff: 'rgba(255,179,46,0.11)',
     mag: '#9d7bff',           // magnet field violet
     // rgb triples + alpha-baked variants so every glow follows the cabinet
     hotRgb: '255,61,94',
@@ -54,7 +54,7 @@ export const PAL_EMBER = {
     wood: '#2e1410',
     woodHi: '#55291d',
     dmd: '#ffdf9e',
-    dmdOff: 'rgba(255,223,158,0.06)',
+    dmdOff: 'rgba(255,223,158,0.11)',
     mag: '#3ddad7',
     hotRgb: '255,77,58',
     magRgb: '61,218,215',
@@ -95,7 +95,7 @@ export const PAL_TIDE = {
     wood: '#123033',
     woodHi: '#1e4a4e',
     dmd: '#66e8c2',
-    dmdOff: 'rgba(102,232,194,0.06)',
+    dmdOff: 'rgba(102,232,194,0.11)',
     mag: '#4fa8ff',
     hotRgb: '255,210,61',
     magRgb: '79,168,255',
@@ -128,7 +128,7 @@ export const PAL_TOXIC = {
     wood: '#1c2a10',
     woodHi: '#33491d',
     dmd: '#c6ff6e',
-    dmdOff: 'rgba(198,255,110,0.06)',
+    dmdOff: 'rgba(198,255,110,0.11)',
     mag: '#45c9ff',
     hotRgb: '255,159,28',
     magRgb: '69,201,255',
@@ -161,7 +161,7 @@ export const PAL_NOIR = {
     wood: '#1a1024',
     woodHi: '#2e1c3e',
     dmd: '#ff9ad6',
-    dmdOff: 'rgba(255,154,214,0.06)',
+    dmdOff: 'rgba(255,154,214,0.11)',
     mag: '#57b6ff',
     hotRgb: '255,92,122',
     magRgb: '87,182,255',
@@ -194,7 +194,7 @@ export const PAL_GLACIER = {
     wood: '#12222e',
     woodHi: '#244052',
     dmd: '#bfe8ff',
-    dmdOff: 'rgba(191,232,255,0.06)',
+    dmdOff: 'rgba(191,232,255,0.11)',
     mag: '#9f7bff',
     hotRgb: '255,106,46',
     magRgb: '159,123,255',
@@ -232,7 +232,7 @@ export const PAL_INFERNO = {
     wood: '#20090a',
     woodHi: '#3f1410',
     dmd: '#ffe6a0',
-    dmdOff: 'rgba(255,230,160,0.06)',
+    dmdOff: 'rgba(255,230,160,0.11)',
     mag: '#45e0dc',
     hotRgb: '255,45,26',
     magRgb: '69,224,220',
@@ -592,6 +592,15 @@ export function drawDMD(ctx, view, pal = PAL) {
             ctx.fillRect(x + cx * dot + (dot - uDot) / 2, y + ry * dot + (dot - uDot) / 2, uDot, uDot);
         }
     }
+    // #9505: glass depth — a faint vertical sheen (light catch at the top edge,
+    // shade at the bottom) so the strip reads as glass over the LED grid instead
+    // of a flat black box. ART.md bar 3: texture, not flat fills.
+    const sheen = ctx.createLinearGradient(0, y, 0, y + rows * dot);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.05)');
+    sheen.addColorStop(0.45, 'rgba(255,255,255,0)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0.28)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(x, y, cols * dot, rows * dot);
     // content
     const color = hot ? pal.hot : pal.dmd;
     let off, text;
@@ -599,8 +608,15 @@ export function drawDMD(ctx, view, pal = PAL) {
         text = view.text;
         off = hot ? hotScroll(text, view.t, view.T) : -(view.tick * 1.5) % (text.length * 6 + cols + 16) + cols;
     } else {
+        // #9505: every status line owns a 96-tick slot — it enters from the
+        // right, crosses the glass and clears before the next one arrives. The
+        // old global crawl (period len*6 + cols + 16 over one shared offset)
+        // parked the whole string off-screen between passes, so the glass read
+        // dead most of the time it was looked at, and every 96-tick line swap
+        // changed the period mid-sweep and teleported the offset.
         text = view.idle;
-        off = -(view.tick * 1.5) % (text.length * 6 + cols + 16) + cols;
+        const p = (view.tick % 96) / 95;
+        off = cols - p * (cols + text.length * 6 + 12);
     }
     const up = text.toUpperCase();
     // hot messages pulse while they hold — alive, not a static banner
