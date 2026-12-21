@@ -12,7 +12,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
+import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { LEVELS, W, H, HEROES, HERO_ORDER, MONSTERS } from '../Gauntlet/levels.js'
 import { makeGame, step, stateHash, CFG, doorAt } from '../Gauntlet/sim.js'
 import { plan, decide } from '../Gauntlet/planner.js'
@@ -907,8 +907,14 @@ const FourHallsGame = () => {
             const dt = Math.min(now - last, 250)
             last = now
             if (pausedRef.current) return
-            acc += dt
-            while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS }
+            // #9784: while the contract drives (step closed the loop lock) the
+            // real-time loop stops simulating — it keeps drawing, so frame()
+            // always shows the live canvas (Gauntlet's law, #7780/#3586).
+            if (contractHoldsLoop()) { acc = 0 }
+            else {
+                acc += dt
+                while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS }
+            }
             draw()
             const h = hudRef.current
             if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
@@ -995,6 +1001,48 @@ const FourHallsGame = () => {
 
         // ------------------------------------------------------------- DEV hook ----
         if (import.meta.env.DEV) {
+            // #9784: the shared game contract — QA bots, replays and RL drive
+            // the shell through window.__game like every wired title
+            // (docs/GAME-SHELL.md). The Gauntlet sim underneath is shared and
+            // camera-agnostic; this shell owns the pad→keys mapping.
+            let cPrev = { a: false, b: false }
+            exposeGame({
+                watchSfx: watchSfxLog, // #1654 the shared handoff blip log
+                id: 'four-halls',
+                method: 'stick',
+                buttons: ['left', 'right', 'up', 'down', 'a', 'b'],
+                reads: ['left', 'right', 'up', 'down', 'a', 'b'],
+                reset: (seed) => {
+                    // Same seed domain as startPlay (#1473): the sim derives
+                    // its rng from seed % 97, so the pin lands here too and
+                    // reset(seed) rebuilds the SAME halls, every time.
+                    gs = makeGame(((seed >>> 0) % 97) | 0, 'warrior', { levelCount: 4 })
+                    gs.partnerOn = false
+                    keys.l = keys.r = keys.u = keys.d = false
+                    keys.swordEdge = false; keys.arrowEdge = false
+                    cPrev = { a: false, b: false }
+                    demoAt = 0
+                    watchingRef.current = false; setWatching(false) // #1637 the contract drives, not the brain
+                    setMode('play')
+                },
+                tick: (pad) => {
+                    keys.l = !!pad.left; keys.r = !!pad.right; keys.u = !!pad.up; keys.d = !!pad.down
+                    // Sword/arrow are edge verbs (doFrameSim clears the edges
+                    // after every tick) — one press, one swing, Gauntlet's way.
+                    keys.swordEdge = !!pad.a && !cPrev.a
+                    keys.arrowEdge = !!pad.b && !cPrev.b
+                    cPrev = { a: !!pad.a, b: !!pad.b }
+                    doFrameSim()
+                },
+                state: () => ({
+                    tick: gs.tick, score: gs.score, done: !!gs.end,
+                    seed: gs.seed, hero: gs.heroKey, level: gs.level, lives: gs.lives,
+                    keys: gs.keys, gold: gs.gold, hp: gs.hero.hp,
+                    x: +gs.hero.x.toFixed(2), y: +gs.hero.y.toFixed(2),
+                    hash: stateHash(gs),
+                }),
+                canvas: () => canvas,
+            })
             window.__fourHallsTest = {
                 watchSfx: watchSfxLog, // #1654 the shared handoff blip log
                 state: () => gs,
@@ -1042,6 +1090,7 @@ const FourHallsGame = () => {
         exposeFeedbackState(() => ({ tick: gs.tick, score: gs.score, done: !!gs.end, seed: gs.seed, hero: gs.heroKey, level: gs.level }))
         return () => {
             unexposeFeedbackState()
+            unexposeGame() // #1711: safe every build — clears the armed capture outside DEV too
             cancelAnimationFrame(raf)
             if (canvas.parentNode === wrap) wrap.removeChild(canvas)
             window.removeEventListener('keydown', onKeyDown)

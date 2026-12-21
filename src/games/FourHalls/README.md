@@ -59,3 +59,6 @@ X / F / B: arrow or spell · C on the hero screen: CPU partner · ?: pause.
 ## Verify
 
 Covered by the shared harness: `npm run gauntletcheck` (and `-- --mutate`).
+The first-person shell also wires the DEV game contract (`window.__game` —
+#9784): `CONTRACT_ONLY=four-halls npm run contractcheck` proves reset/step/
+determinism/release against a live dev server.

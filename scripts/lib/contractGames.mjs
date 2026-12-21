@@ -88,6 +88,7 @@ const GAMES = [
     // so contractcheck pins "survives 600 OR resolves to a named winner".
     { id: 'autobattle', path: '/autobattle', ends: true },
     { id: 'inklet', path: '/inklet' }, // #9714: the draw-to-life physics puzzler — finger draws ink, droplet obeys
+    { id: 'four-halls', path: '/four-halls' }, // #9784: the first-person Gauntlet shell joins the spine — no __game meant no harness could ever step it
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -275,6 +276,10 @@ const PATTERNS = {
         pointer: { x: 0.42 + 0.26 * Math.sin(i / 37), y: 0.46 + 0.22 * Math.cos(i / 29), down: i % 89 < 34 },
         a: i % 151 === 0, b: i % 199 === 0,
     }),
+    // #9784: the four halls — wander the maze in compass bursts, sword out
+    // front on a steady cadence so what stands ahead meets the blade. Deaths
+    // respawn (lives carry over) and the run keeps hashing, contra-style.
+    'four-halls': (i) => ({ left: i % 53 < 14, right: i % 53 >= 20 && i % 53 < 34, up: i % 61 < 10, down: i % 61 >= 26 && i % 61 < 40, a: i % 9 < 3 }),
 }
 const scriptFor = (id) => Array.from({ length: TICKS }, (_, i) => PATTERNS[id](i))
 
