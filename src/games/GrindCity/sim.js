@@ -2724,6 +2724,21 @@ export function decodeLine(code) {
  *  waited mid-run must not lose its record on the next visit. The SHORTER
  *  SHARE_MAX_TICKS law stays the wire cap (encodeLine): share codes stay
  *  short and honest, long lines just replay locally. */
+// #9561 — THE RIG RIDES THE WIRE: the bank now carries the run's rig, so the
+// rival ghost re-lives the record on the body it recorded on (#7970: the
+// rider's stance MULTIPLIES the rig — pop/roll/land — and a ghost on a
+// default body races physics the record never rode). applyRig is the junk-safe
+// door at arm time (missing, non-finite or negative reads 0 — barefoot is the
+// floor); the bank law is stricter than the floor: a rig field that is not a
+// finite non-negative number refuses the whole bank, like any other corruption.
+// Absence is honest — v1 banks predate the field and re-live barefoot,
+// byte-identical to slice 6's shape. The key set is the eight applyRig reads;
+// a future sig key rides by adding it here (the wire stays a closed set).
+export const RIG_WIRE_KEYS = ['pop', 'roll', 'save', 'land', 'ladderMax', 'manualKeep', 'biteKeep', 'chainKeep']
+export const validRig = (r) => !!r && typeof r === 'object' && !Array.isArray(r)
+    && RIG_WIRE_KEYS.every((k) => r[k] === undefined
+        || (typeof r[k] === 'number' && Number.isFinite(r[k]) && r[k] >= 0))
+
 export const validBank = (b) => !!b && typeof b === 'object' && !Array.isArray(b) && b.v === 1
     && Number.isInteger(b.seed) && b.seed >= 0 && b.seed <= 0xffffffff
     && Array.isArray(b.log) && b.log.length >= REPLAY_MIN && b.log.length <= RUN_MAX
@@ -2736,6 +2751,9 @@ export const validBank = (b) => !!b && typeof b === 'object' && !Array.isArray(b
     // honest absence means stage 0 (the only stage that existed); a junk value
     // is refused like any other corruption.
     && (b.stage === undefined || (Number.isInteger(b.stage) && b.stage >= 0 && b.stage < STAGES.length))
+    // #9561: the rig rides the bank (law above) — junk refuses the bank, and
+    // honest absence re-lives the record barefoot.
+    && (b.rig === undefined || validRig(b.rig))
 
 // ── career ladder persistence (#3941 slice 7) — the shelf remembers how far
 // you climbed. `unlocked` = highest reachable stage index; a crown raises it.

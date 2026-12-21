@@ -191,7 +191,7 @@ if (MUTI > -1 && !MUT) {
     writeFileSync(stamp, `pid ${process.pid} bare-sweep #6224\n`)
     const finish = (code) => { try { rmSync(stamp, { force: true }) } catch { /* stamp already gone */ } process.exit(code) }
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'slidepose', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'ghostrig', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'slidepose', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
@@ -3594,7 +3594,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
 }
 
 // ── rival ghost (#3941 slice 6): the park races its own record ──────────
-import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADBAND, PACE_DEADBAND_L, PACE_FLIP_CD, PACE_MIN_SPAN, PACE_WINDOW, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
+import { armRival, makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADBAND, PACE_DEADBAND_L, PACE_FLIP_CD, PACE_MIN_SPAN, PACE_WINDOW, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
 {
     // Fallback rival = witness recital. The pro that haunts every cold plaza
     // is the graded witness line itself — same win, same pin, so the rival
@@ -3622,6 +3622,94 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
     ok('#3941 ghost: a truncated line pays fewer — facts are computed from the log',
         partial.score < facts.score && partial.allTick === null && partial.letters < bl.letters,
         `partial=${partial.score}/${partial.allTick} full=${facts.score}`)
+
+    // ── #9561 THE RIG RIDES THE WIRE: the ghost re-lives the stance it
+    // recorded in ────────────────────────────────────────────────────────────
+    // #7970's law: the rider's stance MULTIPLIES the gear rig (pop/roll/land).
+    // A record banked on a paid kit was skated on that body; a ghost that
+    // re-lives it barefoot races physics the record never rode. The bank now
+    // carries the run's rig (validBank's rig clause), and armRival applies it
+    // at arm time — the ghost's stance fields, and the rig-shaped physics its
+    // pose grammar reads, match the record on every tick of the chase.
+    // MUT=ghostrig drops the rig at the arm (the wire keeps it, the ghost
+    // arms barefoot) — the arm and honesty laws see red ALONE while the bank
+    // laws, the wiring pins, the witness and the rest of the suite stand.
+    {
+        const REC_RIG = { pop: 8, roll: 4, save: 1, land: 4 }   // the full flat kit (DebugKit's shape)
+        // Skate the record: the witness seed under a paid kit, the bot's own
+        // recital on THAT body — pads and rig are one unit.
+        const s = makeGame(bl.seed, 'run', 0)
+        applyRig(s, REC_RIG)
+        s.phase = 'play'
+        const bot = makeBot()
+        const rlog = []
+        let rAllTick = null
+        while (!s.done && rlog.length < 120 * 60 + 600) {
+            const p = botPad(stateOf(s), bot)
+            rlog.push(packIn(p))
+            step(s, p); s.events.length = 0
+            if (rAllTick === null && Object.keys(s.letters).length === 5) rAllTick = s.tick
+        }
+        const F = { score: s.score, letters: Object.keys(s.letters).length, won: !!s.won, allTick: rAllTick }
+        const bank = { v: 1, seed: bl.seed, log: rlog, score: F.score, letters: F.letters, won: F.won, stage: 0, rig: REC_RIG }
+        // The wire law: the rig rides the bank; junk refuses it; absence is honest.
+        ok('#9561 rig-wire: an honest rig rides the bank; a v1 bank without one still passes',
+            validBank(bank) === true && validBank({ ...bank, rig: undefined }) === true)
+        ok('#9561 rig-wire: a junk rig refuses the bank like any other corruption',
+            validBank({ ...bank, rig: { pop: -1 } }) === false &&
+            validBank({ ...bank, rig: { pop: '8' } }) === false &&
+            validBank({ ...bank, rig: { roll: NaN } }) === false &&
+            validBank({ ...bank, rig: [] }) === false &&
+            validBank({ ...bank, rig: null }) === false)
+        // The arm law: the ghost's rig fields equal the record's rig at arm
+        // time; a record with no rig still arms barefoot (the standard death shape).
+        const armed = armRival(bank.seed, bank.stage, MUT === 'ghostrig' ? undefined : bank.rig)
+        ok("#9561 rig-wire: the rival arms on the record's rig — pop/roll/save/land equal at arm time",
+            armed.rig.pop === REC_RIG.pop && armed.rig.roll === REC_RIG.roll &&
+            armed.rig.save === REC_RIG.save && armed.rig.land === REC_RIG.land,
+            `armed=${JSON.stringify(armed.rig)}`)
+        ok('#9561 rig-wire: a record with no rig still arms barefoot — junk-safe floor',
+            (() => { const b = armRival(bank.seed, 0); return b.rig.pop === 0 && b.rig.roll === 0 && b.rig.save === 0 && b.rig.land === 0 })())
+        // The honesty law: the rigged record re-lives EXACTLY — score, letters,
+        // won, all-five tick — because the ghost now rides the body it recorded on.
+        const rf = raceFrom(bank.seed, bank.log, bank.stage, MUT === 'ghostrig' ? undefined : bank.rig)
+        ok('#9561 rig-wire: the rigged record re-lives exactly — the ghost IS the line it rode',
+            rf.score === F.score && rf.letters === F.letters && rf.won === F.won && rf.allTick === F.allTick,
+            `rf=${rf.score}/${rf.letters}/${rf.allTick} F=${F.score}/${F.letters}/${F.allTick}`)
+        // The witness leg the slice names: the saved record arms, the chase
+        // rides — and the ghost's stance fields read the record's rig on EVERY
+        // tick of the drive. sim.js writes s.rig only inside applyRig (the arm
+        // door); this per-tick pin is the proof nothing in step() eats it
+        // mid-run — the stance the pose grammar reads is the record's stance
+        // from the first tick to the last.
+        const drive = armRival(bank.seed, bank.stage, MUT === 'ghostrig' ? undefined : bank.rig)
+        const stanceHeld = () => drive.rig.pop === REC_RIG.pop && drive.rig.roll === REC_RIG.roll
+            && drive.rig.save === REC_RIG.save && drive.rig.land === REC_RIG.land
+        let stanceTicks = 0
+        let stanceBad = stanceHeld() ? -1 : 0
+        for (let i = 0; i < bank.log.length && drive.phase === 'play'; i++) {
+            step(drive, unpackIn(bank.log[i])); stanceTicks++
+            if (!stanceHeld() && stanceBad < 0) stanceBad = stanceTicks
+        }
+        ok('#9561 rig-wire witness: the saved record arms the rival and the stance rides EVERY tick of the chase',
+            stanceBad < 0 && stanceTicks === bank.log.length,
+            `ticks=${stanceTicks}/${bank.log.length}${stanceBad > 0 ? ` stance lost at tick ${stanceBad}` : ''}`)
+        // The rig is not decorative: a barefoot re-live of the same pads pays a
+        // different line — the old shape, the one this slice closed.
+        const bare = raceFrom(bank.seed, bank.log, bank.stage)
+        ok('#9561 rig-wire: the rig is not decorative — a barefoot re-live of the same pads pays differently',
+            bare.score !== F.score || bare.letters !== F.letters || bare.allTick !== F.allTick,
+            `bare=${bare.score}/${bare.letters}/${bare.allTick} rigged=${F.score}/${F.letters}/${F.allTick}`)
+        // The wiring: the cabinet banks the rig, carries it on both record
+        // sources, and arms the rival through armRival.
+        const cabRig = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok("#9561 rig-wire wiring: the bank carries the run's rig, both record sources ride it, and the cabinet arms the rival through armRival",
+            /bestRig = \{ \.\.\.sim\.rig \}/.test(cabRig) &&
+            (cabRig.match(/stage: bestStage, rig: bestRig \}/g) || []).length === 2 &&
+            /stage: storedBank\.stage \?\? 0, rig: storedBank\.rig \}/.test(cabRig) &&
+            /armRival\(rv\.seed, rv\.stage, rv\.rig\)/.test(cabRig) &&
+            /import \{ armRival, makeBotLine,/.test(cabRig))
+    }
 
     // Verdict law: total, symmetric, and it never flatters the player.
     // MUT=verdict lets ties count as wins — the dead-heat pin sees red.
@@ -3956,8 +4044,9 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
             // slice 183 amended the pin in place: the import grew the pace voice;
             // slice 184 grew it again — the axis law and the word quantum ride
             // the same import; slice 185 grew it once more — the flip state
-            // machine rides the same import.
-            /import \{ makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
+            // machine rides the same import; #9561 grew it once more — armRival,
+            // the rig-armed rival, rides the same import.
+            /import \{ armRival, makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
         // slice 183 — THE PACE VOICE: the tick-stamped ring, its two clears
         // (the run re-arms it, the chip's hide empties it — a paused, replayed
         // or finished chip never carries a stale pace), the trim to the window,
@@ -4207,7 +4296,9 @@ import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity
         // railflow/RUNG_FLOW bytes it already carries are the economy's, not
         // the read's), and the ghost import pin is undisturbed
         !/\bflowRead\b|\bflowCallStep\b|\bFLOW_CHIP_AT\b|\bFLOW_SPEED|\bFLOW_CHAIN|\bFLOW_T2\b|\bFLOW_T3\b|\bFLOW_CALL/.test(simRawF) &&
-        /import \{ makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabF))
+        // #9561: the pin amended in place — armRival (the rig-armed rival)
+        // rides the same ghost import.
+        /import \{ armRival, makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabF))
 }
 
 // ── the flow pays (#3941 slice 187): the gauge becomes a gift ──────────────
@@ -7503,7 +7594,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             /e\.startsWith\('stage:'\) && e\.endsWith\(':clear'\)/.test(cab7) &&
             /unlockStage\(Math\.min\(n \+ 1, STAGES\.length - 1\)\)/.test(cab7) &&
             /makeGame\(seedFromQuery\(\) \?\? freshSeed\(\), m, stageSelRef\.current\)/.test(cab7) &&
-            /makeGame\(rv\.seed, 'run', rv\.stage\)/.test(cab7) &&
+            // #9561: the ghost's arm rides armRival — the rung still rides the
+            // ghost (rv.stage), and the rig rides with it (rv.rig).
+            /armRival\(rv\.seed, rv\.stage, rv\.rig\)/.test(cab7) &&
             /window\.localStorage\.setItem\(STAGES_KEY, packStages\(n\)\)/.test(cab7))
     }
 }
