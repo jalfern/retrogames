@@ -235,9 +235,8 @@ snake's line + blip (mutants: unplugged emit → 2 red; deleted line → 1 red).
   with steady-hand +2 (no strength at range), the item's damage dice, xp and
   level-ups booked through `grantExp` like melee. One arrow spent per throw,
   a miss leaves the bundle on the flight line to salvage, quivers stack, and
-  a staff crumbles with its last charge. What stays honestly open: rings `=`
-  still never generate, staves carry no unidentified-name cipher (scrolls and
-  potions have one), and the original's exact per-level staff damage tables
+  a staff crumbles with its last charge. What stays honestly open: staves
+  carry no unidentified-name cipher (scrolls and potions have one), and the original's exact per-level staff damage tables
   are approximated by the four dice bands above.
 - **CLOSED by #3509:** monster mobility. Per-monster energy clocks (fast
   races double-step, slow ones skip turns — roguecheck §8 measures the
@@ -263,6 +262,28 @@ snake's line + blip (mutants: unplugged emit → 2 red; deleted line → 1 red).
     (pure CSS, reduced-motion-aware); and every descent into dlvl ≥ 18
     rings `deep-descend` — a slow low drone — alongside the plain
     `descend` sweep. All pinned in roguecheck.
+- **CLOSED by #9414:** rings. The 13-entry `r_magic` roster generates on the
+  cart's weights (sum 100, `mi_name`s verbatim — "dexterity", "increase
+  damage", and the stone list's "saphire" typo included), on a borrowed rng
+  slice that never moves the main stream (GOLDEN `rs` pins prove it). Curse
+  law from `things.c` `when 5`: stat rings roll `rnd(3)` — 0 → −1 AND cursed,
+  1 → +1, 2 → +2 never; AGGR/TELEPORT always cursed. `P`/`R` put rings on and
+  take them off (free actions, like the cart's); the ring leaves the pack,
+  both-hands-bare asks "Left hand or right hand?", two worn refuses verbatim,
+  a cursed ring refuses removal ("You can't.  It appears to be cursed.",
+  two spaces). Effects ride where the cart rides them: PROTECT adjusts AC
+  (one ring, left-preferred), ADDHIT/ADDDAM the melee swing, REGEN heals a
+  point a turn, SUSTSTR guards the poison quaff, SEARCH/DIGEST feed the
+  hunger clock, AGGR aggravates every monster, TELEPORT jumps 2% of moves
+  silently. Naming is `tr_name` verbatim (known → `a +2 ring of
+  protection(<stone>)`; unknown → `a(n) <stone> ring`). What stays honestly
+  open: the cart's 5% ring-on-item roll REPLACES the item — the port drops an
+  extra co-located ring instead; identify names every ring of a kind (the
+  cart's S_IDENT is one item); the `r_guess` naming prompt is skipped;
+  SEEINVIS is a no-op (no invisibility exists); the cart's dart-trap STR
+  drain has no port counterpart, so SUSTSTR guards only the poison quaff;
+  and STEALTH rides the port's deterministic wake check, not the cart's
+  `ISMEAN` roll.
 - **CLOSED by #3697:** level-up dice — with a ruling. Fetched from the BSD
   Restoration Project (`github.com/RoguelikeRestorationProject/rogue3.6`),
   the cart's real law is: `check_level` walks the whole `e_levels` ladder, so
