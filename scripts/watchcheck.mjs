@@ -1068,33 +1068,50 @@ const PILOTS = [
         },
     },
     {
-        // MARBLE MADNESS — an idle marble stays on the PRACTICE start shelf
-        // (measured: no input, no movement). decide() re-decides a BFS
-        // arc-steer from the live marble every tick.
+        // MARBLE MADNESS (#9520 gap 5) — the honest seat. decide() is the BFS
+        // arc-steer that generates the course script; on a fresh UNSTEERED
+        // bench the live marble is still exactly on plan()'s trajectory (same
+        // pure sim, same zero input), so the seat continues the proven route.
+        // One steer and it left that line: Y declines — no guide, and NOT a
+        // blip (a declined guide that sounded is a red check) — until a fresh
+        // bench. This section replaced the old dishonest pin ("Y re-seats the
+        // autopilot mid-run" / "resumes from where the player left it"), which
+        // blessed the 2/2 ULTIMATE campaign game-overs the scout measured.
         id: 'marble-madness', url: `${BASE}/marble-madness`, hook: '__marble',
         async run(page, rep) {
             const H = '__marble'
             const watching = () => page.evaluate((h) => window[h].watching(), H)
             const probe = () => page.evaluate((h) => window[h].probe(), H)
-            await key(page, 'Space')
+            const sfx = () => page.evaluate((h) => window[h].watchSfx(), H)
+            await key(page, 'Space')                       // attract -> fresh bench
             await page.waitForTimeout(700)
             await key(page, 'KeyY')
-            rep.check('marble-madness: Y seats the BFS autopilot', await watching())
+            await seatPoll(page, H)
+            rep.check('marble-madness: Y seats the BFS autopilot on a fresh bench', await watching())
+            rep.check('marble-madness: handoff blip at seat', (await sfx()).at(-1) === 'start')
             const a = await probe()
             const adv = (x, y) => y.clears > x.clears || y.score > x.score || Math.hypot(y.x - x.x, y.y - x.y) > 4
             const b = await pollAdvance(page, probe, adv, a, 12000)
-            rep.check('marble-madness: the autopilot runs the course untouched (an idle marble stays at the start)',
+            rep.check('marble-madness: the autopilot runs the course untouched',
                 adv(a, b), `clears ${a.clears} -> ${b.clears}, score ${a.score} -> ${b.score}, pos (${a.x.toFixed(1)},${a.y.toFixed(1)}) -> (${b.x.toFixed(1)},${b.y.toFixed(1)})`)
             rep.check('marble-madness: still watching mid-route', await watching())
             await page.keyboard.down('ArrowLeft')
             rep.check('marble-madness: steer key takes over', !(await watching()))
+            rep.check('marble-madness: handoff blip on takeover', (await sfx()).at(-1) === 'stop')
             await page.keyboard.up('ArrowLeft')
+            const sBefore = (await sfx()).length
+            await key(page, 'KeyY')                       // steered bench: the honest decline
+            await page.waitForTimeout(300)
+            rep.check('marble-madness: re-seat after steering declines — the run left the proven line', !(await watching()))
+            rep.check('marble-madness: the decline is silent (no blip for a guide that never started)',
+                (await sfx()).length === sBefore)
+            rep.check('marble-madness: the decline teaches when Y seats',
+                await page.evaluate(() => !!document.querySelector('[data-marble-decline="1"]')))
+            await page.evaluate((h) => window[h].restart(), H) // a fresh bench matches plan() again
+            await page.waitForTimeout(300)
             await key(page, 'KeyY')
-            rep.check('marble-madness: Y re-seats the autopilot mid-run', await watching())
-            const c = await probe()
-            const d = await pollAdvance(page, probe, adv, c, 12000)
-            rep.check('marble-madness: resumes from where the player left it', adv(c, d),
-                `clears ${c.clears} -> ${d.clears}, score ${c.score} -> ${d.score}`)
+            await seatPoll(page, H)
+            rep.check('marble-madness: Y seats again on a fresh bench', await watching())
             await key(page, 'KeyY')
             rep.check('marble-madness: Y again releases the autopilot', !(await watching()))
         },

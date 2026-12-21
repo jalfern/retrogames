@@ -194,7 +194,19 @@ seven player-visible bullets below.*
   at tick 21 and at tick ~78, 6 deaths each), while the tick-0 seat wins
   (COURSE COMPLETE, 731700). The toast and pill call every seating "THE
   PROVEN ROUTE", and the pill is the affordance a mid-run player actually
-  sees. Open — scout round #1.*
+  sees. Closed by #9520: the seat is the route, but only from tick zero. On a
+  fresh unsteered bench the live marble IS plan()'s own trajectory (same pure
+  sim, same zero input — bit-identical), so the tick-0 seat keeps winning;
+  any steer (arrow key or a drag that presses) marks the run off-script and
+  Y declines from there — the shared `NO_GUIDE` copy plus a teach line ("the
+  proven route starts at tick zero"), ~1.5 s fuse, and NO start blip (a
+  declined guide that sounded is a red check). The pill dims to "no guide
+  yet" off the line and its tap is a no-op; a fresh bench (or the game-over
+  restart) clears the flag, the chip and seats again. watchcheck's marble
+  section flipped from the dishonest "Y re-seats mid-run" pin to the honest
+  decline family (seat + blip on fresh bench, takeover + stop blip, silent
+  decline + teach chip, fresh bench re-seats, release); marblecheck pins the
+  wiring source-side; marbleplay drives the whole arc with real keys.*
 - *The 1984 cabinet shipped simultaneous two-player; this build is solo
   only — no CPU opponent and no second keyboard seat. Open — scout round
   #1.*
