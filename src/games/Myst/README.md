@@ -340,6 +340,37 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #13, #9734, slot a, 2026-12-21): the island
+was played as a player would — attract tours on real keys, a desktop tour of
+all 28 settled arrival frames at 1280×720 (124 spot clicks, panels, the
+solve→ending run), and a phone leg (rotate hint, tap-to-start, stick pad,
+message band) plus a pick/touch diagnosis and a 124-click message corpus;
+zero pageerrors across every run. The touch/pick arm works — an earlier
+"taps dead" reading was a probe artifact, not a gap. Bullet 1 is the top
+gap: built + shipped in this PR. Bullet 2 stays open.
+
+1. ~~**The summit ledge's moon never reads. `selTop`'s caption promises "the
+   moon huge overhead" and the look text describes craters, but the disk
+   projects off-frame: a pick sweep proved `lookMoon` clickable only at the
+   canvas corner — the disk body hid behind the screen-left rock shoulder
+   (its center ray cleared the rock top by only ~0.36 units), and the #9028
+   per-node pitch and #9314 lookYaw commits pushed even the sliver to the
+   corner pixel.**~~
+   **CLOSED by this PR (slot a)** — the moon is re-seated to bearing 36°
+   left, elevation 23°, distance 50: the sightline now passes around the
+   wall (crossing its plane at x≈6.9; the wall spans x∈[−6,6]) and over the
+   rock (above y=12 across the rock's z-range). The disk reads huge in the
+   upper-left sky with its top limb clipping the frame edge (#9016's
+   intent) and craters visible — proven by the before/after arrival pair on
+   desktop and phone. Rotations #9/#10 "cleared" the moon by luminance
+   because they read the corner sliver, not the disk.
+
+2. **The mechanical cage's deck renders as an unlit black blob. The caption
+   promises "the deck grates over the drop", but at the arrival pose the
+   deck face takes no light — a near-black slab across the lower frame —
+   so neither the grate nor the drop below it reads; the cage interior
+   looks like a silhouette, not a machine part.**
+
 Scout notes (SCOUT MYST rotation #12, #9361, slot c, 2026-12-20): the island
 was played as a player would — attract, a desktop tour of all 28 settled
 arrival frames at 1280×720 (the goto pose is the canonical arrival pose, #9028),
