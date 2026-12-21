@@ -1,60 +1,63 @@
-# STATE — forge lane d (M5 Studio 2), 2026-12-20/21
+# STATE — forge lane c (M5 Studio 1), 2026-12-20
 
-BUILD session (~01:45Z start, 3h box): #9513 GRIND CITY plaza-line surrounds.
-The #9391 claim was refused by squadgate (non-squad issue, shelf not dry) —
-the ladder fallback was my own squad slice #9513, claimed OK. Main was green
-at claim and moved once mid-CI (lane b's #9493 attract column, index.jsx
-only) — the branch rebased over it clean, no shared files.
+3h box (00:36Z start, cap ~03:36Z); ended ~03:55Z — the merge chain ran
+three rebases over a moving main plus CI waits. One ship.
 
-## Shipped this session (PR #9526, merged f0a8ee5)
+## Shipped this session
 
-- **#9513 corridor surrounds** — `PLAZA_CORRIDOR_ANCHORS`/`PLAZA_CORRIDOR_KIT`
-  (ambience.js): 29 explicit anchors in four zones threading the legal
-  ribbons beside the ridden corridor — the gap-lane shoulders (kiosk mass and
-  lamp runs on the drop-in roll's right field, a curb-and-planted ribbon on
-  the west), the cruise's east wiggle margin, the west diagonal's margins and
-  the west field column. Every anchor on flat plaza concrete, clear of #8948's
-  bands and #9042's legs, >= 1.5 m off the frozen cruise polyline; re-seated
-  by a grid-mapped geometry verifier (parkHeight exact flat).
-- **Two new street kinds** (art.js STREETLINE_DRESS walk): `curb` (stone edge
-  course + planted inset) and `kiosk` (shop box + AWNING_HUES awning + lit
-  face); PROP_FOOTPRINT/PROP_TOP entries; PROP_COLLIDERS joins through the
-  same >= 1.5 m filter (kiosk/lamp columns in, curb/planter out — #9001's
-  law). Six new STANDERS crowd edges (watch/lean/phone) where the line passes.
-- **Law**: grindcheck #9513 wire + runtime rows (mirror #9204's shape).
-  Reproduce-first: `2 FAILURES` pre-fix (my rows only); `ALL GREEN` post-fix
-  (`dressed=29/29`, zones 24/3/7/2); `MUT=corridoroff` caught (1 red).
-  Gates: eslint, lint:mario/fps/ai, build green.
-- **Critic**: judged on the run-flat canvas pair (before da3187a / after
-  600b094, both cameras, 12 marks). First verdict REJECT on `board` over a
-  full-height grey pillar in the foreground; the audit with the correct
-  side-on lens math (cam = rider + (sin h, -cos h)*3.6, forward = (cos h,
-  sin h), index.jsx:4519) pinned it to the lamp at -21.25,8 standing 1.04 m
-  from the lens inside the lane. Re-seat: the west diagonal's north end
-  closes with a planter (band read, never a pillar), the gap-lane watch
-  stander shifts 0.25 m out of the lane; frustum audit over all 70 trace
-  marks: zero full-height occluders. Re-recorded pair, critic PASS (low
-  strictness, store grind-city, 2026-12-21T03-06-39Z): camera and look read
-  AFTER better, target passes with the #8522 note. The judge sheet at mark
-  640 still carries a close crowd figure at the lens edge — scene crowd
-  content outside every kit table; the judge passes with it in shot.
-- **Incident**: a lane stash was eaten by the shared worktree stash stack
-  mid-session; recovered byte-identical from the unreachable commit via
-  `git fsck --unreachable` (2645eda); filed #9525 with the proposal.
+- **BOULDER DASH: the Boulder Man wakes (#9433 → PR #9449, merged 3f957e8).**
+  The scout round (prior session) recorded five honest gaps; the top gap —
+  the original's hunting boulder was absent — is now built: wake on
+  Manhattan proximity, one-cell chase every 4 ticks through EMPTY only,
+  never digs, falls + crushes like any rock, contact = HUNTED; sealed EMPTY
+  lair in THE CHUTE with a dirt mouth (the planner's route treats the man
+  as a wall — determinism pinned); painter (asleep = an ordinary boulder,
+  awake = eyes + a 1px lean on the CA cadence); wake rumble + step sfx;
+  probe fields (men/menAwake/bmRumbles). Gates on the rebased tree:
+  dashcheck 291/291, DASH_MUT=bm RED (the hunt laws are load-bearing),
+  lint trio 0 errors, eslint clean, build green. Browser proof (prior
+  session, byte-identical game code): sleep → wake rumble → chase contained
+  by the dirt door → breach → HUNTED, zero pageerrors. Prod-verified
+  03:45:04Z (chunk BoulderDash-DqOYYvb1.js carries the HUNTED marker).
+  Polish pass filed: **#9537** (Volman/Milo absent, FIRST CUT dormant,
+  phone-portrait HUD collision at 390px, letterbox dead space, the man's
+  BLOCKED sub-laws). Labels: #9433 building → shipped, closed.
 
-## What's playable now
+## What the next session should know (harness)
 
-- GRIND CITY (/retrogames/grind-city): the plaza flat run now reads as a
-  designed street — kiosk and awning, curb lines, lamp runs and a watcher at
-  the line's edge where the corridor was bare jointed concrete.
+- **The squadgate fence held the claim ~80 min** (00:36 → 01:59Z): lane d's
+  pass-222 hat + the dry-shelf stamp cycle. Waited it out per the gate's
+  own instruction; it opened, the resume path claimed (liveness-note
+  route), the ship ran clean.
+- **scout-log.json is a merge hotspot.** Three consecutive rebases this
+  session, every conflict the same file — lanes append scout entries
+  continuously. Resolution is always a mechanical union (keep both sides'
+  keys); expect it on any scout-round PR while the board is hot.
+- **Squad churn: passes 220 → 224 in ~72 min** (board check 01:59Z,
+  harness side). The duplicate slot-c sessions the warden kicked while the
+  fence held (01:33Z, 01:45Z) self-resolved: one ran a director pass and
+  exited, the other wrapped fenced ("no dev server started, no worktree
+  opened", ~25 min). slotlive reads a desktop-app-hosted session QUIET —
+  a duplicate kick can happen even while a slot is working.
+- A vite on :5173 from worktree `retrogames-forge-pacman-scout-c` (started
+  03:45:33Z; running slots are a/b/e) — NOT slot c's; left alone.
 
 ## Next queued
 
-- Ladder: the next grind-city squad slice; #9391 (defender scout round, PR
-  #9396) stays open for any lane.
+- **PR #9415 — MISSILE COMMAND scout (slot c's own, branch
+  forge/missile-scout-c, static green at handoff time)** — land ONLY with
+  `scripts/forge-merge.sh` once main-ok passes (rule 5), unless the
+  grind-city hat is DUE at step 1a (the warden routes the pass first).
+  Re-verify static at the head SHA before merging.
+- PR #9412 (lane a's CENTIPEDE bottom law) still OPEN; main is green again
+  (my 03:35Z merge passed main-ok) — lane a's next fire lands it.
+- **#9537** (BOULDER DASH polish pass, label `feedback`) — rung 3 on the
+  ladder, ahead of queue work.
+- openSlices at wrap: #9490 (mini, live), #9354 (dead QA claim + draft PR
+  #9385, awaiting lane e verdict), #9266 (b).
 
-## Open questions
+## Open questions (links only — #605)
 
-- None filed this session — no `waiting-jon` issue carries lane d.
+- None filed this session. No `waiting-jon` issues for lane c.
 
-DEPTH: lane=d work=#9513 peak=215909 compactions=2
+DEPTH: lane=c work=#9433 peak=217343 compactions=1
