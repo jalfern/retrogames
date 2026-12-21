@@ -99,11 +99,32 @@
 // floor lifts the pop's ground tick, the longer arc needs the earlier
 // trigger). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
+//
+// #9575 THE FLAT COAST KEEPS ITS LINE (coast-keep, sim.js): on flat
+// (gm < 0.18) inside the cruise band (CRUISE_MIN < v ≤ PUSH_CAP) the parasitic
+// roll scales by COAST_KEEP 0.12 — decay v·ROLL·COAST_KEEP ≈ 0.019 m/s² at
+// 9.6 (was 0.115): a rider who earned line speed keeps it with no input, and
+// the held crouch is no longer the only way to cruise (it still buys a hair:
+// from 11, crouch 10.94 vs coast 10.84 at 10 s). Both edges keep the old law:
+// at/below the floor the stall law is untouched, above PUSH_CAP full drag
+// still bleeds (MAXV stays earned). The pump reads gm ≥ 0.18 and never sees
+// the flat keep. PENDING on this branch (the banner governs, the titles keep
+// their history): the re-ground the fold owes — ~90 pins moved with the feed
+// (scores, ticks, decay bands, and the pending families' re-measurements:
+// v12's dare hunt 1080 → 4396 at 7201), and EVERY frozen stream is stale
+// (the recordings predate the law — the #9114/#9233/#9258 recipe: re-derive
+// headless against the shipped sim, freeze the text, verify tick-for-tick).
+// The v4/v5 rail-latch, v7 heel and v12 dare signatures were ALREADY pending
+// above (#8520) — coast-keep re-measured them, it did not break them; the
+// planner re-tune debt (#8520's honest brake / route change) is unchanged.
+// This branch adds the law's rows: the coast row (economy-derived decay band
+// + both edges + the crouch ordering), the pump-beats-cruise row, and the
+// coastdragless prove-red (coastKeep = 1 — the coast row alone reddens).
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS, numWord } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
-import { CARVE } from '../src/games/GrindCity/sim.js'
+import { CARVE, ROLL, COAST_KEEP, coastKeepAt } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, PARK5_RAILS, LOT_SEAT, LOT_BOUND, PARK6, park6Height, MEZZ6, RAMP6, WALL6, WINDOW6, KICKER6, MOUND6, DESKS6, DESK6_H, TERMINAL_RAILS, TERMINAL_SEAT, TERMINAL_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS, PARK7, park7Height, STACKS7, YARDS_SEAT, YARDS_BOUND, YARDS_RAILS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
@@ -202,7 +223,7 @@ if (MUTI > -1 && !MUT) {
         'pushchip', 'pushbase', 'pushearn', 'sealword',
         'carryroll', 'skewsched', 'softowe',
         'thinkpush', 'thinkfast',
-        'carvehalve', 'carveburn', 'burnfact',
+        'carvehalve', 'carveburn', 'burnfact', 'coastdragless',
         'helmrows', 'padrows', 'skaterows',
         'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'bowlgate', 'bowlcgate', 'hoardline', 'plantnofloor', 'floorforall', 'plantkeep', 'apron', 'rake', 'crestplant', 'roofwp',
         'nocatch', 'noextend', 'holdnope', 'marginflat',
@@ -20585,6 +20606,114 @@ const WORDS62 = {
         && /if \(cp\) lean \+= cp\.lean/.test(artSrc139)
         && /rx\[0\] \+= cp\.arm; rx\[1\] \+= cp\.arm/.test(artSrc139)
         && /\(cp \? cp\.crouch : 0\)/.test(artSrc139))
+}
+
+// ── #9575 — THE FLAT COAST KEEPS ITS LINE: cruising is the no-input default ──
+{
+    // The old parasitic roll bled every grounded board at ROLL·v every tick —
+    // ~1.1 m/s lost per second at line speed with zero input, so the held
+    // crouch was the only way to cruise and the feel clip's bar ("almost no
+    // input … at line speed") was unreachable on the flats. #9575's law: on
+    // flat (gm < 0.18) inside the cruise band (CRUISE_MIN < v ≤ PUSH_CAP) the
+    // roll scales by coastKeepAt(v) = COAST_KEEP — decay v·ROLL·COAST_KEEP,
+    // ≈0.019 m/s² at 9.6 (was 0.115): a hair of bleed, not ice. Both edges
+    // keep the old law: at/below CRUISE_MIN the stall law is untouched, above
+    // PUSH_CAP full drag still bleeds (MAXV stays earned by the pump and the
+    // drops). The pump's gate reads gm ≥ 0.18 and never sees the flat keep, so
+    // pumping is still the transition verb. Prove-red: coastdragless restores
+    // the parasitic drag (coastKeep = 1) and reddens the coast row alone — it
+    // is the only row that splices this mutant, and the pump row's side of
+    // the 0.18 gate reads the same 1 under both laws.
+    const simRaw9575 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const simMut9575 = MUT === 'coastdragless'
+        ? simRaw9575.replace('const coastKeep = gm < 0.18 ? coastKeepAt(s.speed) : 1', 'const coastKeep = 1')
+        : simRaw9575
+    const S9575 = simMut9575 === simRaw9575
+        ? { makeGame, step, coastKeepAt }
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simMut9575)).toString('base64'))
+    const FLAT9575 = { x: 14, z: -25 }   // the south apron's truly-flat run — slice 139's site, grade re-verified below
+    const flat9575 = (v0, ticks, pad) => {
+        const s = S9575.makeGame(7, 'run'); s.phase = 'play'
+        s.x = FLAT9575.x; s.z = FLAT9575.z; s.y = parkHeight(FLAT9575.x, FLAT9575.z)
+        s.heading = 0; s.speed = v0; s.vy = 0; s.air = false
+        for (let t = 0; t < ticks; t++) {
+            S9575.step(s, pad, dt)
+            if (s.air || s.grind || s.stall) return { off: true }
+        }
+        return { end: s.speed }
+    }
+
+    // L1 — the law's shape in one place: the band predicate, the flat gate, and
+    // the wiring onto the roll line (the crouch's `keep` factor is separate and
+    // untouched — the two refusals compose, they never share a term).
+    ok('#9575 the coast-keep law is written once — coastKeepAt is the band predicate (junk-safe: non-finite reads 1), the roll line multiplies `keep * coastKeep`, and the flat gate is the pump/push literal 0.18 — the same one factor scales the parasitic drag and nothing else writes speed on a flat coast',
+        /v > CRUISE_MIN && v <= PUSH_CAP \? COAST_KEEP : 1/.test(simRaw9575)
+        && /const coastKeep = gm < 0\.18 \? coastKeepAt\(s\.speed\) : 1/.test(simRaw9575)
+        && /s\.speed \* ROLL \* dt \* keep \* coastKeep/.test(simRaw9575),
+        'one law, one term')
+
+    // L2 — the decay, measured against the economy's own prediction: the band
+    // is DERIVED from the shipped constants (per-tick decay v·ROLL·COAST_KEEP·dt,
+    // so the 10 s bleed is v0·(1−(1−ROLL·COAST_KEEP·dt)^600)) — not a frozen
+    // number. The old law would bleed ≈1.09 from 9.6 in the same 10 s, more
+    // than 8× the band, so this row cannot pass under the parasitic drag.
+    ok('#9575 the flat coast keeps its line — down the verified-flat 27 m stretch (|grad| < 0.02 every 0.5 m) at 7.5 / 9.6 / 11 m/s for 10 s with ZERO input the board never leaves the ground and the bleed equals the economy\'s own prediction v0·(1−(1−ROLL·COAST_KEEP·dt)^600) within ±0.02 (measured: 9.6 → 0.137 vs predicted 0.137; 11 → 0.157 vs 0.157). Both edges keep the old law: at/below the floor the keep never fires — coastKeepAt reads exactly 1 at 6.0 and at CRUISE_MIN (the stall law is the old law by construction, and the floor FEED owns that edge: a board from 6.0 rises, it never bleeds); above the cap (14 > PUSH_CAP) the first second bleeds ≈0.167 at full drag — MAXV stays earned. And the crouch is not mooted: from 11, committed (↓) still keeps a hair MORE than the bare coast (10.94 vs 10.84 — the two factors compose, CROUCH_KEEP × COAST_KEEP): cruising no longer NEEDS the crouch, but the crouch still buys',
+        (() => {
+            let flat = true
+            for (let d = 0; d <= 27; d += 0.5) { const g = gradAt(FLAT9575.x + d, FLAT9575.z); if (Math.hypot(g.gx, g.gz) >= 0.02) flat = false }
+            if (!flat) return false
+            for (const v0 of [7.5, 9.6, 11]) {
+                const r = flat9575(v0, 600, {})
+                if (r.off) return false
+                const pred = v0 * (1 - Math.pow(1 - ROLL * COAST_KEEP * dt, 600))
+                if (Math.abs((v0 - r.end) - pred) > 0.02) return false
+            }
+            {   // below the floor: the keep never fires — the predicate reads exactly
+                // 1 at/below CRUISE_MIN (the stall law is the old law by construction),
+                // and the floor FEED owns the edge: a board from 6.0 rises, never bleeds
+                if (!(S9575.coastKeepAt(6.0) === 1 && S9575.coastKeepAt(CRUISE_MIN) === 1
+                    && S9575.coastKeepAt(9.6) === COAST_KEEP && S9575.coastKeepAt(14) === 1)) return false
+                const r = flat9575(6.0, 600, {})
+                if (r.off) return false
+                if (!(r.end > 6.0)) return false
+            }
+            {   // above the cap: full drag still bleeds
+                const r = flat9575(14, 60, {})
+                if (r.off) return false
+                const pred = 14 * (1 - Math.pow(1 - ROLL * dt, 60))
+                if (Math.abs((14 - r.end) - pred) > 0.02) return false
+            }
+            {   // the crouch still buys over the bare coast
+                const bare = flat9575(11, 600, {})
+                const low = flat9575(11, 600, { down: true })
+                if (bare.off || low.off) return false
+                if (!(low.end > bare.end)) return false
+            }
+            return true
+        })(), 'the coast keeps, the edges hold, the crouch still buys')
+
+    // L3 — the pump is still the transition verb: the coast-keep never reads
+    // the pump's side of the 0.18 gate, so the climb's economy is untouched.
+    ok('#9575 the pump still beats the cruise — on a verified climbing face (slope > 0.3 along the heading, the slice-139 scan) B beats bare at three entry speeds (5 / 6.5 / 8 m/s, 60 ticks each; measured +0.27 / +0.40 / +0.21 m/s): "almost no input at line speed" did not rob the transition of its verb — the flat keep is gated behind gm < 0.18 and the climb never reads it',
+        (() => {
+            let face = null
+            outer: for (let z = -24; z <= 24 && !face; z += 0.5) {
+                for (let x = -34; x <= 34; x += 0.5) {
+                    for (const h of [Math.PI, 0, Math.PI / 2, -Math.PI / 2]) {
+                        const g = gradAt(x, z)
+                        if (g.gx * Math.cos(h) + g.gz * Math.sin(h) > 0.3) { face = { x, z, h }; break outer }
+                    }
+                }
+            }
+            if (!face) return false
+            const climb = (pad, v0) => {
+                const s = S9575.makeGame(7, 'run'); s.phase = 'play'
+                s.x = face.x; s.z = face.z; s.y = parkHeight(face.x, face.z); s.heading = face.h; s.speed = v0; s.vy = 0; s.air = false
+                for (let t = 0; t < 60; t++) { S9575.step(s, pad, dt); if (s.air || s.grind || s.stall) return -1 }
+                return s.speed
+            }
+            return [5, 6.5, 8].every((v0) => climb({ b: true }, v0) > climb({}, v0))
+        })(), 'the climb still pays the pump')
 }
 
 // ── #3941 slice 140 — STOMP THE LATCH: the rail takes its toll, ↓ refuses most of it ──
