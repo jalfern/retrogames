@@ -1958,7 +1958,33 @@ export function decide(gs, idx = 0) {
             // floater/boss is near or a walker crosses into |dy|<13.
             if (!climb && p.onGround && aboveEveryWindow(gs.lv, b)
                 && CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0) > 64) {
-                return inp
+                // THE BLUBBA RELEASE (#9484 wall #2). The hold's premise
+                // prices the escape against the DODGE's world — and Blubba
+                // is outside it: he lives in gs.blubbas, never gs.enemies,
+                // so free/near/dodge do not see him and the dodge
+                // deliberately excludes him as a trigger. Measured L2 (the
+                // census's 16 × blubba@6993): trap 6902, hold entry 6953
+                // with escape-left 248, Blubba at d=61.6 closing 1.3/t —
+                // contact at 6990, death 6993, 209 ticks before the rescue
+                // the hold was waiting for. The hold is honest only while
+                // the escape beats the contact; when it does not, the
+                // freeze IS the death and standing is not a strategy.
+                // Release falls to hardPopPlan below, which steps the REAL
+                // sim with Blubba in it (rush mode, td includes blubbas):
+                // the stand prices as the death it is (contact inside the
+                // 70-tick horizon) and the flight survives it — the priced
+                // release target is the rollout's survive-longest pick.
+                // The honest verdict on this wall: the release delays the
+                // L2 death (~6993 → ~7172) but does not prevent it — the
+                // poppable window at trap time (6902-6925, above=n) was the
+                // winnable move and the rollout hopped off it instead;
+                // that squander is the next wall's trace, not this rule's.
+                const escapeLeft = CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0)
+                const contactFirst = gs.blubbas.some((bl) => {
+                    const d = Math.hypot(p.x - bl.x, p.y - bl.y)
+                    return (d - 12) / (bl.spd || CFG.blubbaSpd) < escapeLeft
+                })
+                if (!contactFirst) return inp
             }
             if (climb) {
                 const here = climb.r === pr && Math.abs(climb.c - pc) <= 1
