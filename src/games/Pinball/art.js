@@ -749,3 +749,120 @@ export function marqueeFit(label, maxW) {
     if (t > 0) return textFit(label.slice(0, t), maxW);
     return full;
 }
+
+// ── #9505 gap 3/4: painted glass for the backglass ─────────────────────────
+// Round 1 gave the DMD strip its glass; these give the two OTHER readouts the
+// same treatment so the cabinet illusion is whole: the attract row's HIGH line
+// and the results card are painted on the canvas as dark glass — rim, sheen,
+// reflection — never flat DOM text floating over the table.
+
+// Glass sheen shared by both readouts: a light catch at the top edge, shade at
+// the bottom, plus one faint diagonal reflection band (the glass is never
+// perfectly flat). ART.md bar 3: texture, not flat fills.
+function glassSheen(ctx, x, y, w, h) {
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, 'rgba(255,255,255,0.06)');
+    g.addColorStop(0.4, 'rgba(255,255,255,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.30)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, h);
+    // one reflection band — a slanted white streak, very faint
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.globalAlpha = 0.05;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.12, y);
+    ctx.lineTo(x + w * 0.30, y);
+    ctx.lineTo(x + w * 0.06, y + h);
+    ctx.lineTo(x - w * 0.12, y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+}
+
+// #9505 gap 4: the attract row's HIGH line rides a dark glass plate — gold rim,
+// sheen, bright gold core over a soft bloom. The row's backglass answers
+// "what's the best here?" from behind glass, not as a sticker on the art.
+export function paintHighGlass(ctx, text, cx, cy, maxW = 126) {
+    const f = textFit(text, maxW, [9, 8, 7]);
+    const tw = f.text.length * f.size * 0.6;
+    const pw = Math.min(maxW, tw + 16), ph = f.size + 10;
+    const px = cx - pw / 2, py = cy - ph / 2 - 1;
+    ctx.save();
+    // dark glass plate + gold rim
+    ctx.fillStyle = 'rgba(4,6,16,0.86)';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = 'rgba(255,209,102,0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
+    glassSheen(ctx, px, py, pw, ph);
+    // the line itself: soft bloom pass, then the bright core
+    ctx.textAlign = 'center';
+    ctx.font = `bold ${f.size}px monospace`;
+    ctx.shadowColor = '#ffd166';
+    ctx.shadowBlur = 9;
+    ctx.fillStyle = 'rgba(255,209,102,0.55)';
+    ctx.fillText(f.text, cx, cy);
+    ctx.shadowBlur = 3;
+    ctx.fillStyle = '#ffd166';
+    ctx.fillText(f.text, cx, cy);
+    ctx.restore();
+}
+
+// #9505 gap 3: the results card as painted glass on the playfield — the whole
+// backglass report (GAME OVER / FINAL / HIGH line / KIT / PICK A CABINET) lives
+// on the canvas now, in the same dark-glass language as the DMD strip. The
+// sim's hiRef ledger (isNew/prev) is the card's only input; there is no DOM
+// card left to read.
+export function paintGameOverCard(ctx, view) {
+    const { score, isNew, prev, k, t } = view;
+    const pal = k.pal;
+    const CW = 252, CH = 168;
+    const cx = 180, cy = 296;
+    const x = cx - CW / 2, y = cy - CH / 2;
+    ctx.save();
+    // dark glass panel — the table dims behind it through the tint
+    ctx.shadowColor = pal.dmd;
+    ctx.shadowBlur = 14;
+    const body = ctx.createLinearGradient(0, y, 0, y + CH);
+    body.addColorStop(0, 'rgba(7,9,22,0.93)');
+    body.addColorStop(1, 'rgba(2,3,10,0.97)');
+    ctx.fillStyle = body;
+    ctx.fillRect(x, y, CW, CH);
+    ctx.shadowBlur = 0;
+    // kit-colored rim over a chrome hairline — the card wears the dress
+    ctx.strokeStyle = pal.dmd;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x - 1, y - 1, CW + 2, CH + 2);
+    ctx.strokeStyle = 'rgba(201,212,232,0.22)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 2.5, y + 2.5, CW - 5, CH - 5);
+    glassSheen(ctx, x, y, CW, CH);
+
+    ctx.textAlign = 'center';
+    const line = (text, size, color, glow, dy, pulse = false, weight = 'bold') => {
+        const f = textFit(text, CW - 24, [size, size - 1, size - 2]);
+        ctx.font = `${weight} ${f.size}px monospace`;
+        if (pulse) ctx.globalAlpha = 0.72 + 0.28 * Math.sin(t / 210);
+        ctx.shadowColor = glow;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = color;
+        ctx.fillText(f.text, cx, y + dy);
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+    };
+    // GAME OVER — the hot call, pulsing like a hot DMD message
+    line('GAME OVER', 21, pal.hot, pal.hotSoft, 38, true);
+    // FINAL — the run's total, amber 7-seg color
+    line(`FINAL ${String(Math.min(999999, score)).padStart(6, '0')}`, 14, pal.score, pal.score, 68);
+    // the backglass line — a new best shouts (hot, pulsing), an old best waits
+    if (isNew) line('NEW HIGH SCORE!', 12, pal.hot, pal.hotSoft, 94, true);
+    else line(`HIGH ${String(Math.min(999999, prev)).padStart(6, '0')}`, 11, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0.3)', 94, false, 'normal');
+    // #3237 tail: the dress reaches the results — kit line in the kit color
+    line(`◆ KIT ${k.label}`, 11, pal.dmd, pal.dmd, 120);
+    line('PICK A CABINET', 11, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.25)', 144, false, 'normal');
+    ctx.restore();
+}

@@ -2016,7 +2016,10 @@ const wrap = (gs) => {
         shell.includes('localStorage.setItem(KIT_STORE') && shell.includes('saveKit('))
     r.check('shell says NO SUCH KIT on the DMD and on the row badge',
         shell.includes("'NO SUCH KIT'") && shell.includes('NO SUCH KIT HERE'))
-    r.check('the results screen wears the kit line (#3237)', shell.includes('◆ KIT {k.label}'))
+    // #9505 gap 3: the results card is canvas-painted (paintGameOverCard in
+    // art.js) — the kit line is checked where it is painted now.
+    const artSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src/games/Pinball/art.js'), 'utf8')
+    r.check('the results screen wears the kit line (#3237)', artSrc.includes('◆ KIT ${k.label}'))
     r.check('attract drives the demo through the game\'s own drawTable (one renderer)',
         shell.includes('stepDemo(dt)') && shell.includes('drawTable(d.gs, DLIVE)') && shell.includes('demoPad(gs, t)'))
 }
@@ -2654,9 +2657,11 @@ const wrap = (gs) => {
     r.check('#9442 smith layouts ride the house rules by reference — the replay is the chassis\'s, never a new one',
         compileTable(SMITH_REFS.nova).tb.rules === TABLE.rules)
     const idxSrc = readFileSync(new URL('../src/games/Pinball/index.jsx', import.meta.url), 'utf8')
-    r.check('#9442 the backglass is shell truth — the store key, the once-per-run commit and the results line all exist',
-        /retrogames\.pinball\.hiscores/.test(idxSrc) && /NEW HIGH SCORE!/.test(idxSrc) && /hiRef\.current\.committed/.test(idxSrc) && /HIGH \$\{String\(hiRef\.current\.prev\)/.test(idxSrc))
     const artSrc = readFileSync(new URL('../src/games/Pinball/art.js', import.meta.url), 'utf8')
+    // #9505 gap 3: the results line is painted on the canvas now (art.js);
+    // the store key and the once-per-run commit remain shell truth.
+    r.check('#9442 the backglass is shell truth — the store key, the once-per-run commit and the results line all exist',
+        /retrogames\.pinball\.hiscores/.test(idxSrc) && /hiRef\.current\.committed/.test(idxSrc) && /NEW HIGH SCORE!/.test(artSrc) && /HIGH \$\{String\(Math\.min\(999999, prev\)\)/.test(artSrc))
     r.check('#9442 the REPLAY shout reads hot on the strip (the free-play call is a milestone, not a crawl)',
         /JET LANE\|SAVE\|REPLAY/.test(artSrc))
 }
