@@ -15811,9 +15811,11 @@ the census re-pins the seam below — quarry 17..20, commons 21..22, terminal
   ~~The terminal platforms~~ — **CLOSED by #9052** (THE TERMINAL PLATFORMS
   RIDE THE LINE — the `terminal-link` appended LAST inside TERMINAL_RAILS on
   the mezzanine run's own axis, the census re-pinned 31→32, the latch proofs
-  20→21, the ring total re-measured 3944→3975). The east quay rails remain
-  the last unowned sentence (#8890's list, minus the benches', the commons'
-  and the terminal's sentences).
+  20→21, the ring total re-measured 3944→3975). ~~The east quay rails~~ —
+  **CLOSED by #9569** (THE EAST QUAY RAILS RIDE THE LINE — the `quay-rail`
+  lead-in and `quay-link` appended LAST inside PARK2_RAILS on the north
+  strip's own axis, the census re-pinned 34→36, the latch proofs 23→25, the
+  ring total re-measured 4547→4729).
 
 ## THE RAIL LINE SPREADS (#8890 — the rails-and-grinding axis: the lot's link rail, lane b)
 
@@ -15858,8 +15860,8 @@ untouched — the census reads 28 rails across six districts.
   grindcamcheck ALL GREEN, gcwearcheck ALL GREEN (mutants 3/3 CAUGHT).
   RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
   hashed RAILS.
-- **HONEST GAPS.** The remaining RAIL LINE sentence is a later fire: the
-  east quay rails — the quarry benches' sentence
+- **HONEST GAPS.** The remaining RAIL LINE sentence was a later fire:
+  ~~the east quay rails~~ — **CLOSED by #9569** — the quarry benches' sentence
   CLOSED with #8974 (the link rail on the bench line's own axis, the census's
   own drop-in catching it north of the bench), the commons arcades with
   #8999 (the `commons-link` on the esplanade's own axis — the tip pop feeds
@@ -15930,8 +15932,9 @@ precedent).
   hashed RAILS. The frozen streams ride unchanged — grindcheck's stream laws
   re-verify every read against the live sim with the link composed.
 - **HONEST GAPS.** ~~The terminal platforms~~ — **CLOSED by #9052** (this
-  slice). The east quay rails remain the last unowned sentence on #8890's
-  list. This slice is one link, one park, one sentence — #8820's mezz-rail and
+  slice). ~~The east quay rails~~ — **CLOSED by #9569** (THE EAST QUAY RAILS
+  RIDE THE LINE — the last unowned sentence on #8890's list, closed by its
+  own successor). This slice is one link, one park, one sentence — #8820's mezz-rail and
   gate-line ride byte-identical at 25..26 (the append-only law), their
   slab-edge and ledge-to-ledge reads untouched furniture.
 
@@ -17106,3 +17109,15 @@ wider ladder widens the clause (a wire-version change, the same note the rig
 clause's closed key set carries). The attract tour stays pure seed math
 (`tourPathAt(seed)`) — the lease's five stations, the same across every rung
 of a seed, so the re-ride's tour is honest as flown.
+
+## THE EAST QUAY RAILS RIDE THE LINE (#9569 — the rails-and-grinding axis: the east quay's link rail, squad slice, lane mini)
+
+#8890 named the east quay a later fire; this is the last named successor — the final unowned sentence on its list. TWO collinear rails on the north strip's own axis (z = -4.75): the lead-in (`quay-rail`, house 1.4 over the flat court — the deck-bar's 1.45 high end's own precedent) and the link (`quay-link`, house 0.7), the #8974 bench sentence's shape one park further east. The quay wore no steel — no East rail reaches it (LINE A rides z -18, LINE B z 20, each a district's width off the strips) — so the drop-in lands the rider on the lead-in itself and the link catches its tip pop. The RAIL_LINE law itself is untouched — the slice adds the two rails and their pop/latch geometry only, appended LAST into PARK2_RAILS (the #8793 six keep 11..16 byte-identical; the census re-pins the seam below — quarry 19..23, commons 24..26, terminal 27..29, lot 30..33, yards 34..35 — #8793's own precedent).
+
+- **THE LINK LAW, MEASURED.** A flat or side-shifted link is unbridgeable at ANY speed: the end pop's 0.4 s cooldown (grindCd 0.4, vy 1.2) falls the rider 0.578 m (G is 9.8·1.35, #4316) through the ±0.52 m GRIND_DY window, so a same-height link never catches — the probe swept it (the same-height first design never caught at any drop speed). The drop IS the engine: the catch DROPS under the lead-in's tip. The East mount law is the loose one (steel standing above its ground — the spur's 0.7 and the bar's 0.45..0.85 sanity-pinned, never re-cut), so the drop is carved in the rail heights over the flat court (park2Height reads 0.000): the lead-in stands 1.4, the link house 0.7 — the family's catch-link convention.
+- **THE STEEL.** `{81, 1.4, -4.75} → {89, 1.4, -4.75}` (the lead-in) and `{91, 0.7, -4.75} → {101, 0.7, -4.75}` (the link): collinear on the north strip's own axis, a 2 m gap on the exit ray, the link's 10 m span carrying the catch. Both ride bare (`kind: 'rail'`, no lip/deck flags) and the census reads them as standard steel (RAIL_TOLL). The work clusters ride the ground under the steel (the dressing is low props — visual only, the sim hears none of it), the canal flight (x 64..80) stays clear, and the rails append LAST so every stored grind.ri index into PARK2_RAILS rides untouched.
+- **THE SEAT — the cooldown's own answer.** The rider rides the lead-in EAST (heading is its a→b axis, toward the x 89 tip), and the tip pop (vy 1.2 — measured) starts the 0.4 s cooldown; the rider stands 0.122 above the link at its expiry — a from-above latch inside the ±0.52 m window. The drive's own latch takes him 0.42 s after the pop at x 92.15 — 1.15 east of the link's x 91 foot, inside the span — and the 1.5 s RAIL_LINE_WINDOW carries the catch with room.
+- **THE PROOF.** The #9569 grindcheck rows: the census's own drop-in lands the rider on the lead-in's mid-span at 8 m/s along its axis (east), the rail mount takes him (house 1.4 over the flat court), the tip pop carries him down into the latch window and the link catches him at x 92.15 — `linked=true`, the Rail Line pays (the `railline` event: the lead-in latch is the first steel, the link the second — lastRail ≥ 0, different rail, window live), the link's tip pops him onto the flat east court (x 101.11, vy 1.2, grindCd 0.4 — the measured end-pop) and the run-out reads past the catch (2.67 s, x 104 — the park bound's own clamp — one sentence: steel left, steel caught, air between). No tumble at any tick. The base sentence row stays green beside it (its own read, no bound: the pop and the run-out ride the flat either way — splice-out settles at x 93.28 in 1.12 s).
+- **PROVE-RED.** Splice the link out of the composed city (`--mutate quay-link`) and the grind never bites it — linked/railLine read false, the link row red on the link's absence while the base sentence stays green; the census laws redden beside it (`caught (6 red)`: the #8761 city census 36→35, the slice-142 steel list, the latch proof's missing 25th rail, the #7816 plaza byte-pin and the east bounds law all read the composed length the splice shortens). The splice hits the composed RAILS only; PARK2_RAILS keeps its eight (the mount law reads the source array and stays green).
+- **THE RE-CUTS.** Census 34→36 (the East's eight at 11..18, the seams re-pinned — quarry 19..23, commons 24..26, terminal 27..29, lot 30..33, yards 34..35), latch proofs 23→25, slice-174 ring total 4547→4729 (the lead-in's measured 81 and the link's 101). grindcheck ALL GREEN (1613 rows). RUN_V stays 12 — the rails are pure park data, `stateOf`/`hashState` never hashed RAILS. The frozen streams ride unchanged — grindcheck's stream laws re-verify every read against the live sim with the rails composed.
+- **HONEST GAPS.** ~~The east quay rails~~ — **CLOSED by #9569** (this slice): #8890's list stands fully owned. This slice is two rails, one park, one sentence — the #8793 six ride byte-identical at 11..16 (the append-only law), their roof, bank and deck reads untouched furniture.

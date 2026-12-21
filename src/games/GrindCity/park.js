@@ -541,6 +541,26 @@ export const PARK2_RAILS = [
     // (one extra special charge at the bite), appended LAST so every stored
     // grind.ri index into PARK2_RAILS rides untouched.
     { id: 'deck-bar', ax: 84, ay: 1.45, az: 20, bx: 92, by: 0.85, bz: 20, kind: 'bar' },
+    // #9569 — THE EAST QUAY RAILS RIDE THE LINE: the east quay's first RAIL
+    // LINE sentence, #8890's list's last unowned link, the #8974 bench
+    // sentence's own shape one park further east. The quay wore no steel — no
+    // East rail reaches it (LINE A rides z -18, LINE B z 20, each a district's
+    // width off the strips) — so the drop-in lands the rider on the
+    // LEAD-IN itself and the link catches its tip pop: two collinear steels on
+    // the north strip's own axis (z -4.75), the LINK LAW's two laws — collinear
+    // on the exit ray, and the catch DROPS under the lead-in's tip. The drop IS
+    // the engine: the end pop's 0.4 s cooldown falls the rider 0.578 m (G is
+    // 9.8·1.35, #4316) through the ±0.52 m window, so a flat link is
+    // unbridgeable (measured — the same-height first design never caught at any
+    // drop speed). The East mount law is the loose one (steel standing above its
+    // ground, the spur's 0.7 and the bar's 0.45..0.85 sanity-pinned, never re-
+    // cut), so the drop is carved in the heights over the flat court: the
+    // lead-in stands 1.4 (deck-bar's own 1.45 high end's precedent), the link
+    // house 0.7. The clusters ride the ground under the steel, the canal flight
+    // (x 64..80) stays clear, and the rails append LAST so every stored
+    // grind.ri index into PARK2_RAILS rides untouched.
+    { id: 'quay-rail', ax: 81, ay: 1.4, az: -4.75, bx: 89, by: 1.4, bz: -4.75, kind: 'rail' },
+    { id: 'quay-link', ax: 91, ay: 0.7, az: -4.75, bx: 101, by: 0.7, bz: -4.75, kind: 'rail' },
 ]
 
 // ── PARK 2 — THE EAST DISTRICT (#7815, squad slice 2/4) ───────────────────
