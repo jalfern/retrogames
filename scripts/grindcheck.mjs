@@ -100,7 +100,7 @@
 // trigger). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
@@ -191,7 +191,7 @@ if (MUTI > -1 && !MUT) {
     writeFileSync(stamp, `pid ${process.pid} bare-sweep #6224\n`)
     const finish = (code) => { try { rmSync(stamp, { force: true }) } catch { /* stamp already gone */ } process.exit(code) }
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'ghostrig', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'slidepose', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'ghostrig', 'reliverig', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'slidepose', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
@@ -2532,7 +2532,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         /unpackIn\(bestLog\[attractIdx\+\+\]\)/.test(cabDrive) &&
         /bankedPad \|\| \(bot\.thinks \? searchPad\(sim, bot\) : botPad\(stateOf\(sim\), bot\)\)/.test(cabDrive) &&
         /makeGame\(bestLog\.length \? bestSeed : freshSeed\(\), 'run'\)/.test(cabDrive) &&
-        /bestSeed = 0; bestLog = \[\]; attractIdx = 0/.test(cabDrive))
+        /bestSeed = 0; bestLog = \[\]; bestRig = null; attractIdx = 0/.test(cabDrive))
 
     // ── saved/shared runs (#3381) ─────────────────────────────────────────
     // The wire: one URL-safe char per 6-bit pad word, seed/score/ticks in a
@@ -3709,6 +3709,111 @@ import { armRival, makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, 
             /stage: storedBank\.stage \?\? 0, rig: storedBank\.rig \}/.test(cabRig) &&
             /armRival\(rv\.seed, rv\.stage, rv\.rig\)/.test(cabRig) &&
             /import \{ armRival, makeBotLine,/.test(cabRig))
+    }
+
+    // ── #9571 THE RE-LIVES WEAR THE RIG: the attract card and the guest
+    // line step their banked pads on the body they recorded on ──────────────
+    // #9561 put the rig on the bank wire and the rival's arm. What was left:
+    // the attract re-ride (the banked best line replays behind the title on a
+    // bare makeGame — "the banked line plays back exactly as ridden" was a
+    // lie for a rigged bank) and the shared-line re-live (the ?line= guest
+    // code rode its pads on a bare sim — the share codec carried no rig).
+    // Both doors are arm-time applyRig now: the cabinet seeds bestRig from
+    // the bank on a cold plaza and wears it at every re-arm (initial,
+    // toAttract, guest-end, wrap); the share codec gains an optional rig
+    // clause — the eight RIG_WIRE_KEYS in wink hundredths, four B64 chars a
+    // slot, bijective so canonical — and the guest arms on the decoded rig.
+    // THE PRO stays barefoot: the witness pin is byte-identical.
+    // MUT=reliverig drops the rig at the guest re-live's arm — the wire
+    // identity law sees red ALONE while the bank laws, the witness pins, the
+    // rival's rig laws and the codec's own round-trips stand.
+    {
+        // The rider matrix: every persona's stance over the full flat kit —
+        // the rigs a player can actually wear (applyRider multiplies the
+        // wink units and grows the sig ceilings/refusals).
+        const FULL_KIT = { pop: 8, roll: 4, save: 1, land: 4 }
+        const wireRigs = RIDERS_MOD.RIDER_IDS.map((id) => RIDERS_MOD.applyRider(FULL_KIT, id))
+        const lg71 = []
+        {
+            const s71 = makeGame(909090, 'run'); s71.phase = 'play'
+            const b71 = makeBot()
+            let t71 = 0
+            while (t71++ < 240 && s71.phase === 'play') { const p = botPad(stateOf(s71), b71); lg71.push(packIn(p)); step(s71, p) }
+        }
+        ok("#9571 rig-wire: every rider's stance rig survives the share wire exactly — canonical both ways",
+            lg71.length > 0 && wireRigs.every((rig) => {
+                const code = encodeLine({ seed: 31337, log: lg71, score: 4200, rig })
+                const back = decodeLine(code)
+                return !!code && code.split('.').length === 5 && !!back && back.rig !== undefined &&
+                    RIG_WIRE_KEYS.every((k) => (back.rig[k] ?? 0) === (rig[k] ?? 0)) &&
+                    encodeLine({ seed: 31337, log: lg71, score: 4200, rig: back.rig }) === code
+            }), `rigs=${wireRigs.length} log=${lg71.length}`)
+        ok('#9571 rig-wire: a junk rig refuses the share code; an all-zero rig leaves the old four-part shape',
+            encodeLine({ seed: 1, log: [1], score: 0, rig: { pop: -1 } }) === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, rig: { pop: '8' } }) === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, rig: { roll: NaN } }) === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, rig: [] }) === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, rig: 'x' }) === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, rig: { pop: 1e7 } }) === null &&
+            decodeLine('1.0.5.AAAAA.' + 'A'.repeat(31)) === null &&
+            decodeLine('1.0.5.AAAAA.' + 'A'.repeat(33)) === null &&
+            decodeLine('1.0.5.AAAAA.' + 'A'.repeat(31) + '!') === null &&
+            decodeLine('1.0.5.AAAAA.AAAA.AAAA') === null &&
+            encodeLine({ seed: 1, log: [1], score: 0, rig: { pop: 0, roll: 0, save: 0, land: 0 } }) ===
+                encodeLine({ seed: 1, log: [1], score: 0 }) &&
+            decodeLine(encodeLine({ seed: 1, log: [1], score: 0 })).rig === undefined)
+        // The honesty law end-to-end: a record skated under a SIG rider's rig
+        // (THE PIVOT — ladderMax rides the wire) shares, decodes and re-lives
+        // EXACTLY; a barefoot guest on the same pads pays a different line.
+        const SIG_RIG = RIDERS_MOD.applyRider(FULL_KIT, 'pivot')   // pop 6.8, roll 4, save 1, land 4.6, ladderMax 1080
+        const s71 = makeGame(bl.seed, 'run', 0)
+        applyRig(s71, SIG_RIG)
+        s71.phase = 'play'
+        const bot71 = makeBot()
+        const rlog71 = []
+        let rAll71 = null
+        while (!s71.done && rlog71.length < 120 * 60 + 600) {
+            const p = botPad(stateOf(s71), bot71)
+            rlog71.push(packIn(p))
+            step(s71, p); s71.events.length = 0
+            if (rAll71 === null && Object.keys(s71.letters).length === 5) rAll71 = s71.tick
+        }
+        const F71 = { score: s71.score, letters: Object.keys(s71.letters).length, won: !!s71.won, allTick: rAll71 }
+        const code71 = encodeLine({ seed: bl.seed, log: rlog71, score: F71.score, rig: SIG_RIG })
+        const wire71 = decodeLine(code71)
+        ok('#9571 rig-wire: the sig rig rides the share wire — ladderMax and the stance fields decode exact',
+            !!wire71 && !!wire71.rig && code71.split('.').length === 5 &&
+            wire71.rig.ladderMax === SIG_RIG.ladderMax && wire71.rig.pop === SIG_RIG.pop &&
+            wire71.rig.roll === SIG_RIG.roll && wire71.rig.save === SIG_RIG.save && wire71.rig.land === SIG_RIG.land,
+            `rig=${JSON.stringify(SIG_RIG)} decoded=${JSON.stringify(wire71 && wire71.rig)}`)
+        const guest71 = raceFrom(wire71.seed, wire71.log, 0, MUT === 'reliverig' ? undefined : wire71.rig)
+        ok('#9571 rig-wire: the guest demo re-lives the record exactly — score, letters, won, all-five tick',
+            guest71.score === F71.score && guest71.letters === F71.letters && guest71.won === F71.won && guest71.allTick === F71.allTick,
+            `guest=${guest71.score}/${guest71.letters}/${guest71.allTick} record=${F71.score}/${F71.letters}/${F71.allTick}`)
+        const bare71 = raceFrom(bl.seed, rlog71, 0)
+        ok('#9571 rig-wire: the rig is load-bearing through the wire — a barefoot guest pays a different line',
+            bare71.score !== F71.score || bare71.letters !== F71.letters || bare71.allTick !== F71.allTick,
+            `bare=${bare71.score}/${bare71.letters}/${bare71.allTick} rigged=${F71.score}/${F71.letters}/${F71.allTick}`)
+        // The barefoot host: a record with no rig shares the old four-part
+        // code — the guest re-lives it barefoot, exactly (the pre-clause shape).
+        const bareCode71 = encodeLine({ seed: bl.seed, log: bl.log, score: bl.score })
+        const bareWire71 = decodeLine(bareCode71)
+        const bareGuest71 = raceFrom(bareWire71.seed, bareWire71.log, 0, bareWire71.rig)
+        ok('#9571 rig-wire: a barefoot host shares the old four-part code — the guest re-lives it barefoot, exactly',
+            bareCode71.split('.').length === 4 && bareWire71.rig === undefined &&
+            bareGuest71.score === bl.score && bareGuest71.letters === bl.letters && bareGuest71.won === bl.won,
+            `parts=${bareCode71.split('.').length} guest=${bareGuest71.score}/${bareGuest71.letters} record=${bl.score}/${bl.letters}`)
+        // The wiring: the cold plaza seeds bestRig from the bank, every re-arm
+        // wears it, and the share code carries it.
+        const cab71 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok('#9571 rig-wire wiring: bestRig seeds from the bank, all four re-arms wear it, the share code carries it, the reset forgets it',
+            /bestRig = storedBank\.rig \? \{ \.\.\.storedBank\.rig \} : null/.test(cab71) &&
+            /const armRig = sharedLine \? sharedLine\.rig : storedBank\?\.rig/.test(cab71) &&
+            /if \(armRig\) applyRig\(sim, armRig\)/.test(cab71) &&
+            (cab71.match(/if \(bestLog\.length && bestRig\) applyRig\(sim, bestRig\)/g) || []).length === 2 &&
+            /makeGame\(bestSeed, 'run'\); if \(bestRig\) applyRig\(sim, bestRig\)/.test(cab71) &&
+            /encodeLine\(\{ seed: bestSeed, log: bestLog, score: bestLine\.score, rig: bestRig \}\)/.test(cab71) &&
+            /bestSeed = 0; bestLog = \[\]; bestRig = null; attractIdx = 0/.test(cab71))
     }
 
     // Verdict law: total, symmetric, and it never flatters the player.

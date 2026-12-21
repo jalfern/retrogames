@@ -1153,6 +1153,13 @@ const GrindCityGame = () => {
         }
 
         let sim = makeGame(sharedLine ? sharedLine.seed : (storedBank ? storedBank.seed : freshSeed()), 'run')
+        // #9571 — THE RE-LIVES WEAR THE RIG: the arm-time door for the demo
+        // sim. The guest line carries its own rig (the share codec's rig
+        // clause); a cold plaza re-riding the stored bank wears the bank's
+        // rig; a fresh plaza (planner bot) rides barefoot. applyRig is the
+        // junk-safe floor — a v1 bank or a four-part code steps barefoot.
+        const armRig = sharedLine ? sharedLine.rig : storedBank?.rig
+        if (armRig) applyRig(sim, armRig)
         sim.phase = 'play'          // attract: the autopilot rides behind the title
         armTour(sim.seed)           // #3941 slice 72: the visit opens with the park tour
         // #3394 style v3 = THE THINKER: planner's recited line gains a fourth
@@ -1364,6 +1371,7 @@ const GrindCityGame = () => {
             bestLine = { score: storedBank.score, letters: storedBank.letters, won: storedBank.won }
             bestSeed = storedBank.seed
             bestLog = storedBank.log.slice()
+            bestRig = storedBank.rig ? { ...storedBank.rig } : null   // #9571: the bank's rig rides the session-best memory — the attract re-ride of the banked line wears the body it recorded on (a v1 bank rides barefoot — honest absence)
             allTimeV = true
             setBest(bestLine)
             setAllTime(true)
@@ -1669,6 +1677,7 @@ const GrindCityGame = () => {
             // keeps the attract it always had.
             attractIdx = 0
             sim = makeGame(bestLog.length ? bestSeed : freshSeed(), 'run')
+            if (bestLog.length && bestRig) applyRig(sim, bestRig)   // #9571: the banked line re-rides on the body it recorded on — bestRig IS that rig (the bank's on a cold plaza, the run's after one)
             sim.phase = 'play'
             armTour(sim.seed)   // #3941 slice 72: every return to the plaza re-flies the park
             attractV = (attractV + 1) % STYLE_N   // each idle loop rides a different style
@@ -1974,7 +1983,7 @@ const GrindCityGame = () => {
         // refuse (permissions, focus, insecure origin): say so, don't pretend.
         const shareLine = () => {
             const code = bestLog.length && bestLine
-                ? encodeLine({ seed: bestSeed, log: bestLog, score: bestLine.score })
+                ? encodeLine({ seed: bestSeed, log: bestLog, score: bestLine.score, rig: bestRig })   // #9571: the rig rides the share wire — the guest demo re-lives the record's physics, not a stranger's
                 : null
             if (!code) { shareText = bestLog.length ? 'LINE TOO LONG TO SHARE' : 'SKATE A LINE FIRST'; shareFlashT = 1.6; return }
             lastShareCode = code
@@ -2566,11 +2575,12 @@ const GrindCityGame = () => {
                         sharedMode = false
                         setSharedPts(null)
                         sim = makeGame(bestLog.length ? bestSeed : freshSeed(), 'run')
+                        if (bestLog.length && bestRig) applyRig(sim, bestRig)   // #9571: the guest line ends — the plaza's own memory re-rides wearing ITS rig
                         sim.phase = 'play'; attractIdx = 0
                     } else bankedPad = unpackIn(sharedLine.log[sharedIdx++])
                 } else if (bestLog.length) {
                     if (attractIdx >= bestLog.length) {
-                        sim = makeGame(bestSeed, 'run'); sim.phase = 'play'; attractIdx = 0
+                        sim = makeGame(bestSeed, 'run'); if (bestRig) applyRig(sim, bestRig); sim.phase = 'play'; attractIdx = 0   // #9571: the wrap re-arm wears the banked line's rig — the re-ride IS the record, exactly as ridden
                     }
                     bankedPad = unpackIn(bestLog[attractIdx++])
                 }
@@ -5953,7 +5963,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 reset: (seed) => {
                     clearReplay()
                     bestLine = null; setBest(null)   // #3374: a harness session starts with no memory
-                    bestSeed = 0; bestLog = []; attractIdx = 0
+                    bestSeed = 0; bestLog = []; bestRig = null; attractIdx = 0
                     // #3381: forgetting is total — the all-time store, the chip
                     // marker, the guest line and the share code all go cold.
                     try { window.localStorage.removeItem(STORE_KEY) } catch { /* nothing to forget */ }
