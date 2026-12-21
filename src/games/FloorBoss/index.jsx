@@ -758,6 +758,95 @@ const FloorBossGame = () => {
             c.fillStyle = vign; c.fillRect(0, 0, fw, fh)
             return tex
         }
+        // #9751 art pass (rung 7, gap 1): the rack block and the gantry disc
+        // were the shelf's two flat-fill sprites — flat orange boxes with one
+        // cargo glyph each and a plain grey circle — while the floor carried
+        // the whole baked-material read (#5936/#8043/#9604). They now borrow
+        // that language at a lower dose: per-cell seeded shade table + tonal
+        // jitter, 1px wear (edge scuff chips, a base oil smudge, one top-face
+        // scratch), and a machined disc — bolt ring, concentric shade bands,
+        // one scuff arc, catch-light on the lit rim. The floor keeps the care
+        // focus: a rack gets a few marks per cell, the disc is 28px, neither
+        // carries the floor's grain/stain density. Baked once per cell (racks
+        // are static structures; items and the full-cap stroke stay live),
+        // constant seed — same cell, same wear, every player.
+        const RACK_O = 4 // sprite margin around the cell so the drop shadow fits
+        let rackTexMap = null
+        let gantryTex = null
+        const buildRackTex = (r) => {
+            const S = TILE + RACK_O * 2
+            const tex = document.createElement('canvas')
+            tex.width = S; tex.height = S
+            const c = tex.getContext('2d')
+            const rnd = fbRand((r.x * 7349 + r.y * 911 + (r.owner + 2) * 131) | 0)
+            const x = RACK_O, y = RACK_O
+            // shade table: body luma jittered per cell (the floor's per-plate
+            // law at sprite scale), then three steps over it — top face lit,
+            // mid body, base line in shadow
+            const l = 30 + Math.floor(rnd() * 7) // was flat 32 (#20303c)
+            const tj = Math.floor(rnd() * 5) - 2 // top-face jitter, independent
+            c.fillStyle = 'rgba(0,0,0,0.32)'; c.fillRect(x + 3, y + 4, TILE - 2, TILE - 2)
+            c.fillStyle = `rgb(${l},${l + 16},${l + 28})`; c.fillRect(x + 1, y + 1, TILE - 2, TILE - 2)
+            c.fillStyle = `rgb(${l + 11 + tj},${l + 27 + tj},${l + 44 + tj})`; c.fillRect(x + 1, y + 1, TILE - 2, 5)
+            c.fillStyle = `rgb(${l + 26 + tj},${l + 52 + tj},${l + 72 + tj})`; c.fillRect(x + 1, y + 1, TILE - 2, 1.5)
+            c.fillStyle = `rgb(${Math.max(0, l - 16)},${Math.max(0, l - 4)},${Math.max(0, l + 7)})`; c.fillRect(x + 1, y + TILE - 2.5, TILE - 2, 1.5)
+            // uprights: two steel members one step down from the face, each
+            // carrying a 1px catch-light on its lit edge — a frame, not a box
+            c.fillStyle = `rgb(${Math.max(0, l - 8)},${l + 6},${l + 18})`
+            c.fillRect(x + 1, y + 1, 2, TILE - 2); c.fillRect(x + TILE - 3, y + 1, 2, TILE - 2)
+            c.fillStyle = 'rgba(150,185,215,0.20)'
+            c.fillRect(x + 1, y + 1, 1, TILE - 2)
+            // wear: sparse and seeded — scuff chips on the frame, one oil
+            // smudge at a base corner, one scratch across the top face
+            for (let i = 0; i < 3; i++) {
+                const wx = x + 2 + rnd() * (TILE - 6), wy = rnd() < 0.5 ? y + 1 + rnd() * 4 : y + TILE - 4 + rnd() * 3
+                c.fillStyle = 'rgba(0,0,0,0.30)'; c.fillRect(wx | 0, wy | 0, 1 + ((rnd() * 2) | 0), 1)
+                if (rnd() < 0.5) { c.fillStyle = 'rgba(150,185,215,0.16)'; c.fillRect((wx | 0) + 1, wy | 0, 1, 1) }
+            }
+            const ox = x + 2 + rnd() * (TILE - 8), oy = y + TILE - 5
+            c.fillStyle = 'rgba(3,6,10,0.22)'; c.fillRect(ox | 0, oy | 0, 3 + ((rnd() * 3) | 0), 2)
+            c.strokeStyle = 'rgba(150,185,215,0.10)'; c.lineWidth = 1
+            const sx = x + 4 + rnd() * (TILE - 12), sy = y + 2 + rnd() * 2
+            c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + 4 + rnd() * 6, sy + (rnd() - 0.5) * 3); c.stroke()
+            // #2555 owner tint stays the live-readable stroke (green yours,
+            // cyan the model's, orange the house's) — baked with the sprite
+            c.strokeStyle = r.owner === 0 ? '#5dff8f' : r.owner === 1 ? '#57c7ff' : '#c96a1f'; c.lineWidth = 2
+            c.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4)
+            // shelf lips
+            c.strokeStyle = 'rgba(224,149,78,0.55)'; c.lineWidth = 1
+            c.beginPath(); c.moveTo(x + 3, y + TILE / 2); c.lineTo(x + TILE - 3, y + TILE / 2); c.stroke()
+            return tex
+        }
+        const buildGantryTex = () => {
+            // the slew disc: was two flat arcs (#3a4a58 over #5f7280) — a
+            // machined head now: dark rim ring, three concentric shade bands,
+            // a seeded bolt circle, one scuff arc, catch-light on the lit rim
+            const S = 28
+            const tex = document.createElement('canvas')
+            tex.width = S; tex.height = S
+            const c = tex.getContext('2d')
+            const rnd = fbRand(0x6728)
+            const cx = S / 2, cy = S / 2
+            c.fillStyle = '#3a4a58'; c.beginPath(); c.arc(cx, cy + 2, 9, 0, Math.PI * 2); c.fill()
+            c.fillStyle = '#5f7280'; c.beginPath(); c.arc(cx, cy, 7, 0, Math.PI * 2); c.fill()
+            c.fillStyle = '#6d8292'; c.beginPath(); c.arc(cx, cy - 0.5, 4.6, 0, Math.PI * 2); c.fill()
+            c.fillStyle = '#54687a'; c.beginPath(); c.arc(cx, cy, 2.1, 0, Math.PI * 2); c.fill()
+            c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1
+            c.beginPath(); c.arc(cx, cy + 2, 9, 0, Math.PI * 2); c.stroke()
+            const rot = rnd() * Math.PI * 2
+            for (let i = 0; i < 6; i++) {
+                const a = rot + (i / 6) * Math.PI * 2 + (rnd() - 0.5) * 0.22
+                const bxx = cx + Math.cos(a) * 5.4, byy = cy + Math.sin(a) * 5.4
+                c.fillStyle = i % 2 ? 'rgba(0,0,0,0.40)' : 'rgba(190,215,235,0.30)'
+                c.fillRect((bxx - 0.5) | 0, (byy - 0.5) | 0, 1, 1)
+            }
+            const a0 = rnd() * Math.PI * 2
+            c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1
+            c.beginPath(); c.arc(cx, cy, 6.2, a0, a0 + 0.8 + rnd() * 0.6); c.stroke()
+            c.strokeStyle = 'rgba(190,215,235,0.35)'; c.lineWidth = 1
+            c.beginPath(); c.arc(cx, cy, 8.4, -2.5, -1.3); c.stroke()
+            return tex
+        }
         const paintFloor = () => {
             if (!floorTex) floorTex = buildFloorTex()
             ctx.drawImage(floorTex, GX, GY)
@@ -863,8 +952,10 @@ const FloorBossGame = () => {
             ctx.fillRect(gx0 - 3, by + TILE / 2, 5, 2); ctx.fillRect(gx1 - 4, by + TILE / 2, 5, 2)
             ctx.fillStyle = '#46596b'; ctx.fillRect(gx0 - 1, beamY, gx1 - gx0 + 2, 3)
             ctx.fillStyle = '#6b8296'; ctx.fillRect(gx0 - 1, beamY, gx1 - gx0 + 2, 1)
-            ctx.fillStyle = '#3a4a58'; ctx.beginPath(); ctx.arc(bx, by + 2, 9, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = '#5f7280'; ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI * 2); ctx.fill()
+            // #9751: the slew head is baked — shade bands + bolt ring + wear,
+            // not two flat arcs (the floor's material language, at 28px)
+            if (!gantryTex) gantryTex = buildGantryTex()
+            ctx.drawImage(gantryTex, bx - 14, by - 14)
             if (gs.arm.swing > 0 && gs.arm.target) {
                 // gantry in motion: the boom rotates toward the rack and the
                 // sleeve telescopes out; the drop lands the tick the swing ends
@@ -967,23 +1058,15 @@ const FloorBossGame = () => {
         }
 
         const paintRacks = () => {
+            if (!rackTexMap) rackTexMap = new Map()
             for (const r of gs.racks) {
                 const x = PX(r.x), y = PY(r.y)
-                // 2.5D: drop shadow + a lighter top face reads as box height
-                ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(x + 3, y + 4, TILE - 2, TILE - 2)
-                ctx.fillStyle = '#20303c'; ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2)
-                ctx.fillStyle = '#2b4152'; ctx.fillRect(x + 1, y + 1, TILE - 2, 5)
-                // top-light edge highlight along the lit top face
-                ctx.fillStyle = '#3a5468'; ctx.fillRect(x + 1, y + 1, TILE - 2, 1.5)
-                // 1px darker base line along the bottom of the body
-                ctx.fillStyle = '#101c25'; ctx.fillRect(x + 1, y + TILE - 2.5, TILE - 2, 1.5)
-                // #2555: owner tint on the frame — green is yours, cyan is the
-                // model's, the classic orange is the house's legacy racks.
-                ctx.strokeStyle = r.owner === 0 ? '#5dff8f' : r.owner === 1 ? '#57c7ff' : '#c96a1f'; ctx.lineWidth = 2
-                ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4)
-                // shelf lips
-                ctx.strokeStyle = 'rgba(224,149,78,0.55)'; ctx.lineWidth = 1
-                ctx.beginPath(); ctx.moveTo(x + 3, y + TILE / 2); ctx.lineTo(x + TILE - 3, y + TILE / 2); ctx.stroke()
+                // #9751: the structure is baked (shade table + jitter + wear,
+                // seeded per cell); cargo and the full-cap stroke stay live
+                const key = `${r.x},${r.y},${r.owner}`
+                let tex = rackTexMap.get(key)
+                if (!tex) { tex = buildRackTex(r); rackTexMap.set(key, tex) }
+                ctx.drawImage(tex, x - RACK_O, y - RACK_O)
                 r.items.forEach((k, i) => {
                     drawItem(ctx, k, x + 8 + (i % 2) * 10, y + 8 + Math.floor(i / 2) * 10, 0.72)
                 })
