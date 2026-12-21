@@ -452,8 +452,11 @@ const cruiseRoute = (s) => {
     // The endgame shape (#3456 stage 3): the wave's landers are all dead and
     // the surviving mutants run hot (SPEEDER_SPEED). Fleeing at cruise no
     // longer outlasts the last hunter — the route must fight the duel instead
-    // of trailing it, and the wave can only close by killing.
-    const onlyMutants = s.enemies.length > 0 && s.enemies.every(e => e.type === 'mutant')
+    // of trailing it, and the wave can only close by killing. #9649 reads the
+    // rule LITERALLY — no living lander, not "every enemy a mutant": the
+    // roster's hunters ride the same endgame, and a dead planet's converted
+    // wave (mutants + roster, no landers) runs hot like the cabinet's does.
+    const onlyMutants = s.enemies.length > 0 && !s.enemies.some((e) => e.type === 'lander')
     // Terrain seat (#3456 stage 2): the look-ahead horizon scales with speed AND
     // with arrest distance — pressing up only buys ~0.5/tick of lift while inertia
     // keeps sinking ~2.7×vy, so the margin must cover the SINK, not the climb rate
@@ -1124,8 +1127,12 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         // Speeder endgame (#3456 stage 3, the 1981 rule): with every lander of
         // the wave dead, the surviving mutants hunt faster — the wave cannot be
         // finished by outlasting the last hunter. The transition is rand-free
-        // (a state edge, not a draw), so the seed stream cannot shift.
-        const speedMode = s.enemies.length > 0 && s.enemies.every((e) => e.type === 'mutant')
+        // (a state edge, not a draw), so the seed stream cannot shift. #9649:
+        // the rule is read LITERALLY — no living lander. The old every-mutant
+        // proxy was equivalent while waves held only landers and mutants; the
+        // roster's hunters (and a dead planet's converted wave) keep the prose
+        // true and the endgame chaining.
+        const speedMode = s.enemies.length > 0 && !s.enemies.some((e) => e.type === 'lander')
         if (speedMode && !s.speedMode) s.events.push({ t: 'speedup' })
         s.speedMode = speedMode
 
