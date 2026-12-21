@@ -51,7 +51,7 @@ const CentipedeGame = () => {
             // #3604 menagerie: the garden's three wandering threats.
             spider: null,   // {x,y,vx,vy,health,seekAt} the bouncing eater
             scorpion: null, // {x,y,vx,vy,wobble} the quicksilver streak
-            flea: null,     // {x,y,vx,vy,health,life} the summoned reward
+            flea: null,     // {x,y,vy,health} the summoned reward — it drops (#9554)
             // #3620 kill-pop juice: debris {x,y,vx,vy,life,color} and score
             // digits {x,y,vy,life,text}. Render-only — no hitboxes in here.
             fx: [],
@@ -115,15 +115,18 @@ const CentipedeGame = () => {
         // The zapper calls the flea by firing past the whole garden: it drops
         // in where the shot vanished, at the near edge of the spawn band, so a
         // high empty shot always answers something.
+        // #9554 — the arcade law (Wikipedia, verbatim): "Fleas drop vertically
+        // and disappear upon touching the bottom of the screen." Straight down:
+        // no sideways drift, no ceiling dip, no floor bounce, no life timer —
+        // the bottom of the screen is the whole exit.
+        const TRAIL_FEW = 8    // "when only a few mushrooms are in the player movement area"
+        const TRAIL_DICE = 0.5 // "occasionally" — the trail rolls on the run's stream
         const spawnFlea = (x) => {
-            const dir = rand() < 0.5 ? -1 : 1
             state.flea = {
                 x: Math.max(0, Math.min(state.width - 16, Math.floor(x / CELL_SIZE) * CELL_SIZE)),
                 y: 50,
-                vx: dir * 1.5,
                 vy: 2.5,
                 health: 2,
-                life: 600,
             }
         }
         // A flea hit rains two fresh mushrooms somewhere in the garden — on
@@ -829,19 +832,28 @@ const CentipedeGame = () => {
 
             if (state.flea) {
                 const f = state.flea
-                f.life--
-                f.x += f.vx
+                // #9554 — the trail law: "occasionally leaving a trail of
+                // mushrooms in their path when only a few mushrooms are in the
+                // player movement area". At each row crossing, when the garden
+                // runs low (<= TRAIL_FEW caps), the drop seeds a fresh cap —
+                // health 3, on the grid, in the field bands only (#3620),
+                // never stacked, dice on the run's stream so ?seed=N replays
+                // stay bit-exact.
+                const prevRow = Math.floor(f.y / CELL_SIZE)
                 f.y += f.vy
-                if (f.x < 0) { f.x = 0; f.vx = -f.vx }
-                if (f.x > state.width - 16) { f.x = state.width - 16; f.vx = -f.vx }
-                if (f.y <= 50) { f.y = 50; f.vy = Math.abs(f.vy); audioController.playSweep(600, 240, 0.06, 'square', 0.06) } // ceiling dip
-                if (f.y >= state.height - 40) { f.y = state.height - 40; f.vy = -Math.abs(f.vy); audioController.playSweep(240, 640, 0.07, 'square', 0.06) } // floor boing (#3632)
-                // Fleas chew the garden too.
-                const beforeF = state.mushrooms.length
-                state.mushrooms = state.mushrooms.filter((m) => !(Math.abs(m.x - f.x) < 10 && Math.abs(m.y - f.y) < 10))
-                if (state.mushrooms.length < beforeF) audioController.playFilteredNoise(0.07, 0.1, 900)
-                if (playerAlive() && tickN >= invulnUntil && Math.abs(f.x - state.player.x) < 12 && Math.abs(f.y - state.player.y) < 12) killPlayer()
-                if (f.life <= 0) state.flea = null // done eating, hops off
+                const row = Math.floor(f.y / CELL_SIZE)
+                if (row !== prevRow && state.mushrooms.length <= TRAIL_FEW && rand() < TRAIL_DICE) {
+                    const top = Math.ceil(50 / CELL_SIZE)
+                    const bottom = Math.floor((state.height - 150) / CELL_SIZE)
+                    if (row >= top && row < bottom &&
+                        !state.mushrooms.some((m) => m.x === f.x && m.y === row * CELL_SIZE)) {
+                        state.mushrooms.push({ x: f.x, y: row * CELL_SIZE, health: 3 })
+                    }
+                }
+                // The arcade's exit: the flea disappears upon touching the
+                // bottom of the screen — no bounce, no sound, no grace period.
+                if (f.y >= state.height) state.flea = null
+                else if (playerAlive() && tickN >= invulnUntil && Math.abs(f.x - state.player.x) < 12 && Math.abs(f.y - state.player.y) < 12) killPlayer()
             }
         }
 

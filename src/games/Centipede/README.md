@@ -62,7 +62,10 @@ flea answers anyone foolish enough to fire into empty sky.
 - **Flea** — the reward you summon. A bullet that flies clear out of the
   field was aimed at empty sky; the sky answers with a flea at that column
   (`bulletEscapes` + a 240-tick cooldown so mashing can't raise a plague).
-  It bounces diagonally through the garden eating caps. Two shots — and
+  It drops **vertically** and disappears at the bottom of the screen (#9554,
+  the arcade law verbatim). When the garden runs low (≤ 8 caps, `TRAIL_FEW`)
+  it **occasionally trails fresh mushrooms** along its path — one roll per
+  row crossing (`TRAIL_DICE`), band-checked, never stacked. Two shots — and
   **every hit rains two fresh mushrooms** into the garden: the arcade's
   bonus mushrooms, seeded, on the grid, obeying the field bands. 200 points.
 - All three kill the zapper on touch (the respawn grace covers all of them),
@@ -78,7 +81,7 @@ flea answers anyone foolish enough to fire into empty sky.
 ## Seeding (#1473 batch 16)
 One mulberry32 stream per run (`seedRng`), regenerated at every human start
 honoring `?seed=N`; the 40-mushroom opening field is the only seeded field
-die, and every menagerie die (side, entry column, flea direction, rain
+die, and every menagerie die (side, entry column, flea trail rolls, rain
 cells) rides the same stream — a seed replays its whole menagerie
 byte-identical (centipedadrive's rollout). Leg animation is wall-clock
 decor. `init()` clears the gun: a stale bullet crossing a reset was the
@@ -89,8 +92,8 @@ divergence centipedadrive caught (a fresh board is a fresh shot). Report
 
 ## Verify
 ```
-npm run centipedechek            # field replay + scoring law + menagerie law + wiring + sound grammar (104)
-npm run centipedechek -- --mutant  # 31 mutants, all must die
+npm run centipedechek            # field replay + scoring law + menagerie law + wiring + sound grammar (218)
+npm run centipedechek -- --mutant  # 65 mutants, all must die
 npm run centipedadrive          # real Chrome: sky-shot summon, seeded rollout, honest death
 npm run lint:centipede
 ```
@@ -127,7 +130,8 @@ identical seeded drives answer identically including what was seen en route.
   column's distance to the zapper (`munchCue` in `sim.js`, pinned), plus a
   re-synthesized grammar: crack zapper, woodblock mushroom chip / filtered
   crunch, layered pew with head sparkle, spider ricochet boing + squelch
-  kill, scorpion entry hiss and venom sizzle, flea zoom-in and floor boing,
+  kill, scorpion entry hiss and venom sizzle, flea zoom-in (it exits silently
+  at the bottom, #9554),
   three-note wave jingle, three-layer death. All synthesized at runtime via
   `audioController`; the exact machine waveforms are UNVERIFIED — this is our
   arcade-close rendering, not a claim about the original's output.
@@ -233,12 +237,17 @@ identical seeded drives answer identically including what was seen en route.
 - **Mushroom shots**: Wikipedia (verbatim) "each takes four shots to
   destroy"; ours is `health: 3` (the "port baseline" above). The arcade
   chews faster than we do.
-- **Flea motion**: Wikipedia (verbatim) "Fleas drop vertically and
-  disappear upon touching the bottom of the screen, occasionally leaving a
-  trail of mushrooms in their path when only a few mushrooms are in the
-  player movement area". Ours dives diagonally and *bounces* off a floor at
-  `height-40` (#3632), and *removes* the mushrooms it touches rather than
-  leaving a trail. Points (200) and two shots to kill match.
+- **CLOSED — Flea motion (#9554)**: Wikipedia (verbatim) "Fleas drop
+  vertically and disappear upon touching the bottom of the screen,
+  occasionally leaving a trail of mushrooms in their path when only a few
+  mushrooms are in the player movement area". The port now obeys: a vertical
+  drop (no drift, no bounce, no life timer), exit at `f.y >= state.height`,
+  and a trail of fresh health-3 caps at row crossings while the garden holds
+  ≤ 8 caps (`TRAIL_FEW`), dice on the run's stream (`TRAIL_DICE`) so seeded
+  replays stay bit-exact. It no longer *eats* the caps it touches — the
+  arcade trail adds, it does not subtract. Points (200) and two shots to
+  kill were already the arcade's. Proof: centipedechek §menagerie (4 pins,
+  3 mutants) + centipedadrive's sky-shot summon.
 - **Poisoned centipede**: Wikipedia (verbatim) "A centipede touching a
   poison mushroom will attack straight down toward the bottom, then return
   to normal behavior upon reaching it." Ours instead doubles its horizontal
