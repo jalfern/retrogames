@@ -1056,10 +1056,13 @@ export function decide(gs, idx = 0) {
     // prediction), hold the flight, fire on the tick the trap closes. The
     // branch yields to survival first: Blubba within 70 px, any other free
     // enemy within 46 px, or an owned bubble in flight all fall through to
-    // the old tactics (the dodge, the pop). Grounded with no valid plan also
-    // falls through — tactic 6's engage still walks the row under the
-    // floater, and the plan is re-derived every tick, so the jump commits the
-    // moment the walk + the sweep phase line up.
+    // the old tactics (the dodge, the pop). The Blubba yield prices its own
+    // exception (#9484): an airborne fire-now whose trap lands before his
+    // contact is not a gamble under the chase — it IS the answer to it.
+    // Grounded with no valid plan also falls through — tactic 6's engage
+    // still walks the row under the floater, and the plan is re-derived
+    // every tick, so the jump commits the moment the walk + the sweep phase
+    // line up.
     {
         const ownsBubble = gs.bubbles.some((b) => b.owner === p.id && b.kind !== 'flame')
         const blubbaNear = gs.blubbas.some((bb) => Math.hypot(bb.x - p.x, bb.y - p.y) < 70)
@@ -1069,7 +1072,7 @@ export function decide(gs, idx = 0) {
         // #7315 measurement: 34 escapes feeding three ANGRY deaths on cave 9).
         // A trapped bubble within one hunt+pop cycle of escaping pops first.
         const popDebt = gs.enemies.some((e) => e.state === 'trap' && e.trapT > CFG.escapeTicks - 120)
-        if (!ownsBubble && !blubbaNear && !popDebt) {
+        if (!ownsBubble && !popDebt) {
             let hunt = null
             for (const e of free) {
                 if (e.state !== 'float') continue
@@ -1082,6 +1085,38 @@ export function decide(gs, idx = 0) {
                 if (plan) { hunt = { e, plan }; break }
             }
             if (hunt) {
+                // THE BLUBBA YIELD PRICES ITS OWN EXCEPTION (#9484, the L2
+                // finisher wall). The 70 px yield guards the COMMIT — a
+                // grounded jump announced into Blubba's face is what kills
+                // (the measured wall: blubbaAt 6300, chain pauses held the
+                // arrival to 6845, the 6869 commit rode under it). But the
+                // trace at lt=6890 showed the yield also guarding the FIRE:
+                // the committed arc's window opened (f=0, trap+12) with
+                // Blubba at 64 px and the branch refused — the pilot fell
+                // through to a wander (RD) and was collected at 6967 with
+                // the roster one pop short (census: traps=11 pops=5, 16x
+                // Dblubba@6967). A fire-now whose trap closes before
+                // Blubba can make contact is not a gamble under the chase —
+                // it IS the answer to it: the trap pops, the door opens,
+                // and the run starts with Blubba behind, not in front. The
+                // margin is priced against the live chase: trapIn + 10 ticks
+                // of slack against the nearest Blubba's Euclidean distance
+                // over his live speed — the ramp only adds (the cap stays
+                // under fastSpd) and the fire drifts the pilot AWAY from a
+                // chasing Blubba, so d/spd is the pessimistic contact time.
+                // Airborne + fire-now only: a grounded commit (fireIn >= 8)
+                // never matches, so the no-jump-into-his-face law stands
+                // byte-identical, and a hold (fireIn > 0) keeps yielding.
+                const pl0 = hunt.plan
+                let blubbaOk = !blubbaNear
+                if (blubbaNear && !p.onGround && pl0.fireIn === 0) {
+                    let bd = Infinity, bs = CFG.blubbaSpd
+                    for (const bb of gs.blubbas) {
+                        const d = Math.hypot(bb.x - p.x, bb.y - p.y)
+                        if (d < bd) { bd = d; bs = bb.spd || CFG.blubbaSpd }
+                    }
+                    blubbaOk = pl0.trapIn + 10 < bd / bs
+                }
                 // The commitment is ~40 ticks of an announced vertical arc:
                 // every OTHER free enemy must stay out of the contact band
                 // (|dx| < 14, |dy| < 13) for the whole flight. Floaters are
@@ -1111,7 +1146,7 @@ export function decide(gs, idx = 0) {
                 // into the dip's descent path exactly like the 3157-class
                 // death did. The floater waits; the dip passes; the plan is
                 // re-derived every tick.
-                if (!threatened && !dipDanger) {
+                if (!threatened && !dipDanger && blubbaOk) {
                     const pl = hunt.plan
                     if (pl.jump) { inp.up = true; return inp }
                     if (!p.onGround) {
