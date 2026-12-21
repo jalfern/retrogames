@@ -1,0 +1,12 @@
+[
+  {
+    "readme": "src/games/Centipede/README.md",
+    "issue": 9554,
+    "reason": "em-dash 'CLOSED —' form matches no closure law (lane e sweep 2026-12-21); re-mark suggested on #9554 — drains when its owner re-marks."
+  },
+  {
+    "readme": "src/games/EraHop/README.md",
+    "issue": 7476,
+    "reason": "three inline 'STRUCK/shipped … (#7476 item N)' bullets match no closure law (2026-12-21 sweep); re-mark to ~~ form drains all three."
+  }
+]
