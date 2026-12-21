@@ -89,9 +89,10 @@ ceiling stays 8.
 ## Harness
 
 ```bash
-npm run adventurecheck          # 223 gates: determinism, gate/key/bridge/dragon law,
+npm run adventurecheck          # 248 gates: determinism, gate/key/bridge/dragon law,
                                 # placed-bridge law, gray dot + sealed-door rite, magnet
-                                # attract, dragon respawn, variants, gate-rite affordance,
+                                # attract, dragon respawn, sword-fear (#9665), variants,
+                                # gate-rite affordance,
                                 # juice signals, seam law (#3441) + exact sprite-box
                                 # admission (#3552), Blue Castle + duplicate
                                 # chalice (#3482), scripted chalice win on
@@ -116,11 +117,18 @@ batch). The scripted route lives in `adventurecheck.mjs` and wins at tick
   exactly as the dragon left it; the hand's item drops on the floor where the
   player fell; any other key remains the last resort. Gated in
   `adventurecheck` (eight rite gates + one mutant).
-- **OPEN — the dragons never flee a sword-bearing player.** The 2600's
-  difficulty switch had a setting that made the dragons flee when the player
-  carried the sword; here all three hunt regardless — Yorgle's only flight is
-  from the gold key. A player holding the blade feels no change in the
-  world's pressure.
+- **CLOSED by #9665 — built in the same never-dry session: the dragons never
+  fled a sword-bearing player.** The 2600's difficulty switch had a setting
+  that made the dragons flee when the player carried the sword; this port
+  folded the switch axis away (VARIANTS carry pace, layout and shuffle only —
+  #1572), so the fear law ships as default dragon behavior: all three dragons
+  now flee the carried sword at hunting range (`feared = carrying === 'sword'
+  || (fleesFrom && carrying === fleesFrom)` in `sim.js`), Yorgle's gold-key
+  flight untouched and additive. The slay law fires first (blade range 14;
+  `PLAYER_SPEED` 1.8 outruns every dragon — 0.6/0.8/1.0, ×1.5 on V2 FAST), so
+  a cornered dragon still dies; the flee branch consumes no dice, so the
+  seeded stream is intact. Gated in `adventurecheck`: three fear gates + the
+  sword-less hunt gate + prove-fail (disabling the clause reddens three).
 - **OPEN — the bat is one-directional.** The cart's bat could be caught and
   carried (with whatever it held, sometimes breaking free), and could carry
   dragons off; this port's bat only steals and swaps items.
