@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, HUMAN_COUNT, watchRoute, thrustHum, terrainBandBounds, isBorn } from './sim.js'
+import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, HUMAN_COUNT, watchRoute, thrustHum, terrainBandBounds, isBorn, wrapDelta } from './sim.js'
 import { placePopup } from './popups.js'
 import { attractFrame, DIM } from './attract.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -368,6 +368,37 @@ const DefenderGame = () => {
             }
             if (!sim.over && tickN % 14 === 0 && sim.enemies.some((e) => isBorn(e, sim.tick) && e.state === 'descend')) { // #9669: pending members make no sound — they are not descending yet
                 audioController.playSweep(140, 70, 0.2, 'triangle', 0.06)
+            }
+            // #9659 item 2: the haul is no longer silent. The beam stays ON
+            // through the ascent (#1907) but the only voice was the single
+            // abduct blip at the catch — the cabinet's abduction is a sustained
+            // event. One low wobbling voice per sky for the length of the haul,
+            // drifting a few Hz either way so the carrier reads as labouring
+            // under its load: the telegraph sweep above owns the dive, this
+            // owns the climb. Render-only — the sim never hears it, the seed
+            // stream cannot shift.
+            if (!sim.over && tickN % 9 === 0 && sim.enemies.some((e) => isBorn(e, sim.tick) && e.carry !== null && e.state === 'ascend')) {
+                audioController.playTone(92 + Math.sin(tickN * 0.23) * 14, 0.15, 'triangle', 0.05)
+            }
+            // #9659 item 3: the raid is heard before it is seen. Baiters and
+            // swarmers converge on the fighter with speed streaks but no sound
+            // until their first shot — the original's fast discs are famous for
+            // exactly that approach. One faint whine per beat while a hunting
+            // disc is within 260 px, pitched and lifted by proximity so the
+            // nearest threat speaks loudest as it closes the engagement window.
+            // Render-only; the discs still fire on their own law.
+            if (!sim.over && sim.player.dark <= 0 && tickN % 23 === 0) {
+                let nearest = Infinity
+                for (const e of sim.enemies) {
+                    if (!isBorn(e, sim.tick)) continue
+                    if (e.type !== 'baiter' && e.type !== 'swarmer') continue
+                    const d = Math.abs(wrapDelta(e.x - sim.player.x)) + Math.abs(e.y - sim.player.y)
+                    if (d < nearest) nearest = d
+                }
+                if (nearest < 260) {
+                    const close = 1 - nearest / 260
+                    audioController.playTone(340 + close * 480, 0.05, 'square', 0.018 + close * 0.028)
+                }
             }
             if (banner) { banner.life -= 1; if (banner.life <= 0) banner = null }
             if (!sim.twoPlayer && sim.score > hiScore) {

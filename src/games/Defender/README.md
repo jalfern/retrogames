@@ -29,6 +29,14 @@ could not score, lose a life or die) and put every die on one seeded stream.
   flickering tractor beam at their target with a low telegraph pulse, wave
   fanfares ramp pitch per wave, lander/mutant sprites pulse, humans shuffle on
   a 2-frame walk, radar dots flicker on the scanner.
+- **The abduction speaks (#9659)**: the haul is no longer silent — while a
+  carrier climbs with its catch the tractor (lit through the ascent, #1907)
+  carries one sustained low wobble, drifting a few Hz so the shell reads as
+  labouring under its load; the telegraph pulse owns the dive, the wobble owns
+  the climb. The pursuit discs arrive heard too: a faint whine rises as a
+  baiter or swarmer closes within 260 px, pitch and volume lifting with
+  proximity, so the raid is audible before the first shot — the original's
+  fast-disc approach. Both voices are render-only; the sim never hears them.
 - **Presentation (#1907)**: kills read by COLOR — landers pop green, mutants
   burst red, the wreck burns orange, a lost human sparks gold, and the
   lander→mutant turn flashes a green ring (a rand-free burst, so the seedpin
