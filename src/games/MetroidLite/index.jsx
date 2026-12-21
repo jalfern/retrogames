@@ -235,6 +235,19 @@ const MetroidGame = () => {
     const setHud = (k) => (el) => { hudRef.current[k] = el }
     const board = () => { try { return JSON.parse(localStorage.getItem('metroid.board') || '[]') } catch { return [] } }
 
+    // #9620: the cave's A-minor bed — the attract loop rode total silence, and
+    // the original's title screen had its soundtrack on. startMusic RESETS the
+    // held level (a new track stops the old bed), so the attract swell is set
+    // AFTER the start. No cleanup stop here: play keeps this bed running (and
+    // lifts it); over and win stop it where they happen. The effect re-runs on
+    // every screen change, so over → attract re-seats the bed by itself.
+    useEffect(() => {
+        if (screen !== 'attract') return undefined
+        audioController.startMusic('underground')
+        audioController.setMusicLevel(0.45)
+        return undefined
+    }, [screen])
+
     useEffect(() => {
         const wrap = stageRef.current
         if (!wrap) return undefined
@@ -288,12 +301,12 @@ const MetroidGame = () => {
                 else if (e.type === 'jump') audioController.playSweep(240, 720, 0.12, 'square', 0.05)
                 else if (e.type === 'jump2') audioController.playSweep(480, 1440, 0.14, 'square', 0.06)
                 else if (e.type === 'bomb') audioController.playTone(180, 0.08, 'triangle', 0.05)
-                else if (e.type === 'boom') { audioController.playNoise(0.3, 0.12); audioController.playSweep(160, 40, 0.35, 'sawtooth', 0.09); shake = Math.max(shake, 4) }
+                else if (e.type === 'boom') { audioController.playNoise(0.3, 0.12); audioController.playSweep(160, 40, 0.35, 'sawtooth', 0.09); shake = Math.max(shake, 4); audioController.duckMusic(0.35, 0.5) } // #9620: the bed dips for the blast
                 else if (e.type === 'crack') { audioController.playNoise(0.12, 0.07); shake = Math.max(shake, 2) }
-                else if (e.type === 'bulk') { audioController.playNoise(0.25, 0.11); audioController.playSweep(300, 60, 0.3, 'square', 0.07); shake = Math.max(shake, 3) }
+                else if (e.type === 'bulk') { audioController.playNoise(0.25, 0.11); audioController.playSweep(300, 60, 0.3, 'square', 0.07); shake = Math.max(shake, 3); audioController.duckMusic(0.35, 0.5) }
                 else if (e.type === 'item') { audioController.playSweep(660, 1760, 0.25, 'square', 0.08); say(e.label + ' ACQUIRED') }
                 else if (e.type === 'save') { audioController.playTone(880, 0.12, 'sine', 0.06); audioController.playTone(1320, 0.18, 'sine', 0.05); say('BEACON SYNCED') }
-                else if (e.type === 'hit') { audioController.playNoise(0.15, 0.09); audioController.playSweep(240, 70, 0.25, 'sawtooth', 0.07); shake = Math.max(shake, 3); flash = Math.max(flash, 0.5) }
+                else if (e.type === 'hit') { audioController.playNoise(0.15, 0.09); audioController.playSweep(240, 70, 0.25, 'sawtooth', 0.07); shake = Math.max(shake, 3); flash = Math.max(flash, 0.5); audioController.duckMusic(0.4, 0.35) } // #9620: a hit ducks the bed under the impact
                 else if (e.type === 'die') {
                     audioController.playDeath()
                     shake = 6; flash = 0.9
@@ -314,9 +327,17 @@ const MetroidGame = () => {
                         }),
                     }
                 }
-                else if (e.type === 'respawn') { audioController.playSweep(220, 880, 0.4, 'triangle', 0.07); say('RECOVERED AT LAST BEACON'); deathFx = null }
+                else if (e.type === 'respawn') {
+                    audioController.playSweep(220, 880, 0.4, 'triangle', 0.07)
+                    // #9620: playDeath() stops the bed (death outranks the
+                    // music) — RECOVERED must bring it back, at whatever level
+                    // the pause state dictates.
+                    audioController.startMusic('underground')
+                    audioController.setMusicLevel(pausedRef.current ? 0.15 : 1)
+                    say('RECOVERED AT LAST BEACON'); deathFx = null
+                }
                 else if (e.type === 'kill') audioController.playNoise(0.1, 0.06)
-                else if (e.type === 'relic') { audioController.playSweep(440, 1760, 0.7, 'square', 0.09); say('THE RELIC IS YOURS') }
+                else if (e.type === 'relic') { audioController.playSweep(440, 1760, 0.7, 'square', 0.09); say('THE RELIC IS YOURS'); audioController.duckMusic(0.5, 0.6) } // #9620: the relic sweep peaks over the bed, then finish() silences it
             }
         }
 
@@ -326,6 +347,7 @@ const MetroidGame = () => {
             if (sc > 0) localStorage.setItem('metroid.board', JSON.stringify([...board(), { score: sc, deaths: gs.deaths, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             if (watchingRef.current) { watchingRef.current = false; setWatching(false) } // #1637 the route ends with the relic — silent release
+            audioController.stopMusic() // #9620: the relic is the last note — over rides the win's silence
             setMode('over')
         }
 
@@ -895,6 +917,10 @@ const MetroidGame = () => {
             watchingRef.current = false; setWatching(false) // #1637 a new road starts under your own feet
             droveRef.current = false; canSeatRef.current = true; setCanSeat(true) // fresh road, script matches from tick 0
             setMode('play')
+            // #9620: the bed comes with the run — full bus from tick 0 (the
+            // attract swell was 0.45; the cave proper deserves the whole track).
+            audioController.startMusic('underground')
+            audioController.setMusicLevel(1)
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
         const JUMP = ['Space', 'KeyZ']
@@ -908,6 +934,9 @@ const MetroidGame = () => {
             if (code === 'Question') {
                 pausedRef.current = !pausedRef.current
                 setPaused(pausedRef.current)
+                // #9620: the bed dips with the pause overlay and returns — the
+                // duck law for the whole pause family (step, never a duck)
+                if (screenRef.current === 'play') audioController.setMusicLevel(pausedRef.current ? 0.15 : 1)
                 return
             }
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
@@ -1073,6 +1102,7 @@ const MetroidGame = () => {
 
         return () => {
             unexposeFeedbackState()
+            audioController.stopMusic() // #9620: never inherit the cave's bed into another route
             if (import.meta.env.DEV && window.__metroidTest) delete window.__metroidTest
             if (import.meta.env.DEV) unexposeGame()
             window.removeEventListener('keydown', onDown)
@@ -1088,6 +1118,8 @@ const MetroidGame = () => {
     const handleResume = useCallback(() => {
         setPaused(false)
         pausedRef.current = false
+        // #9620: resuming restores the bed (the pause dip's other half)
+        if (screenRef.current === 'play') audioController.setMusicLevel(1)
     }, [])
 
     const play = screen === 'play'

@@ -129,6 +129,19 @@ export function makeWorld() {
     // ---- Act 3: the spire, the shaft, the relic ----
     carve(g, 89, 18, 104, 25)                // room E (floor row 26)
     for (let x = 92; x <= 94; x++) put(g, x, 23, ROCK)    // SJUMP ledge row 23 (stand 22)
+    // #9620 swarm: the final third was empty rock past room D. The teeth sit
+    // where the proven route is already AIRBORNE (the flow machine refuses
+    // spike landings, so the zero-hit route is re-earned by construction):
+    // under the ledge-drop arc, under the beacon leap, and at the shaft base
+    // where a missed drift used to cost only breath — now it costs energy.
+    // The drop-arc tooth is a SINGLE tile on purpose: a 3-wide band at 95-97
+    // rejected every ghost edge that slid off the ledge's east end (the slide
+    // lands in the band and dies), stranding the beam+bomb ghost west of it —
+    // gate 2 needs that ghost to see the ledge stand row. One tooth still
+    // bites floor-walkers, and the ghost clears it (verified: it lands the
+    // ledge east end 94,22 and jumps the band from there).
+    put(g, 96, 26, SPIKE)                    // E tooth, under the ledge-drop arc
+    for (let x = 102; x <= 103; x++) put(g, x, 26, SPIKE) // E teeth, under the beacon leap
     carve(g, 104, 21, 105, 25)               // E -> shaft throat, widened so jumps have headroom
     // The shaft: alternating HALF shelves. A body can never rise past a
     // ceiling that is itself the floor above, so every step must launch from
@@ -143,6 +156,11 @@ export function makeWorld() {
     for (let x = 106; x <= 108; x++) put(g, x, 11, ROCK) // left row 11
     for (let x = 107; x <= 124; x++) put(g, x, 5, ROCK)  // the relic hall floor row 5 (x106 stays the open column)
     carve(g, 107, 2, 124, 4)                 // hall stand room; x106 well stays open to the sky
+    for (let x = 106; x <= 107; x++) put(g, x, 26, SPIKE) // #9620: shaft-base teeth — the drill
+    // columns (108-110) and the throat landing (105) stay rock; a body that
+    // misses a shelf drift now free-falls onto teeth, not onto a free reset.
+    // The relic hall stays the quiet room: its danger is the x106 well drop,
+    // which lands in these teeth.
 
     const items = [
         { id: 'beam', label: 'POWER BEAM', x: 34, y: 30, taken: false, pts: 200 },  // on the ledge stand row
@@ -160,9 +178,15 @@ export function makeWorld() {
     // patrols live UNDER the shelves and inside the teeth — the proven route
     // walks the shelves and the hop lanes, so a zero-hit run exists by
     // geometry, not luck; a player who drops to the floor meets them for real.
+    // #9620: the final third's patrol is the hall's — east of the relic, where
+    // the route WINS at 118 and never walks, and a player who jumps over the
+    // relic to poke past it meets it for real. (Room E got no patrol: the
+    // bounds only set dir, they do not clamp — a crawler overshoots its min by
+    // ~12px at every reversal, and room E's floor IS the route's launch strip.)
     const crawlers = [
         { x: 50 * TS, y: 36 * TS - 10, w: 14, h: 10, vx: 0, vy: 0, dir: 1, alive: true, onGround: false, dbl: true, min: 48, max: 51 },
         { x: 70 * TS, y: 26 * TS - 10, w: 14, h: 10, vx: 0, vy: 0, dir: -1, alive: true, onGround: false, dbl: true, min: 67, max: 74 },
+        { x: 122 * TS, y: 5 * TS - 10, w: 14, h: 10, vx: 0, vy: 0, dir: -1, alive: true, onGround: false, dbl: true, min: 121, max: 124 },
     ]
     return { grid: g, spawn, items, beacons, relic, crawlers: crawlers.map(c => ({ ...c })) }
 }

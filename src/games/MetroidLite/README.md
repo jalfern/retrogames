@@ -97,21 +97,31 @@ that never started), re-seats on a new road, and releases.
   the drain voices them as rising square chirps (240→720 Hz / 0.12 s and
   480→1440 Hz / 0.14 s — the signature move an octave up, the relic's
   opening register). metroidcheck pins both events, proven able to fail.
-- The cave has no music bed at all: SFX only, while every sibling title seats
+- ~~The cave has no music bed at all: SFX only, while every sibling title seats
   a bed (#2336 filed the same wound on GardenGuard) and the engine already
   carries an unused A-minor `underground` cave bed; the original Metroid's
-  identity is half its soundtrack.
-- The final third is empty: past room D there is no enemy and no hazard
+  identity is half its soundtrack.~~
+  #9620: the bed is seated — `underground` plays from the attract loop (0.45
+  swell) and lifts to full at `startPlay`; pause/resume steps it 0.15↔1,
+  `respawn` restarts it after `playDeath()` stops it, and `boom`/`bulk`/`hit`/
+  `relic` duck the bus under their peaks. The win's relic sweep is the last
+  note: `finish()` silences the cave and `over` → attract re-seats it.
+- ~~The final third is empty: past room D there is no enemy and no hazard
   anywhere — room E, the shaft and the relic hall carry zero crawlers and zero
   spikes (the shaft's only cost is lost breath), so the climax a player saves
-  for is a walk; the original swarms its late areas.
+  for is a walk; the original swarms its late areas.~~
+  #9620: the last third bites — five spike teeth (one under the ledge-drop
+  arc, two under the beacon leap, two at the shaft base where a missed drift
+  used to cost only breath) and a third crawler in the relic hall. The flow
+  machine refuses spike landings, so the zero-hit win route is re-earned by
+  construction around them — metroidcheck replays it, 54/54.
 
 ## Verify
 
 ```bash
-npm run metroidcheck      # 53 checks: sim purity, the script's zero-hit win,
+npm run metroidcheck      # 54 checks: sim purity, the script's zero-hit win,
                           # parallax factor law, gadget rules, beacon saves,
-                          # the jump's voice (#9616)
+                          # the jump's voice (#9616), the late-game swarm (#9620)
 npm run metroidplay       # browser drive: real keys, predicted star pixels
 npm run watchcheck -- --only metroid   # the WATCH pilot + batch-23 source pins
 npm run lint:metroid
