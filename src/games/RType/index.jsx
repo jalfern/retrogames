@@ -205,6 +205,10 @@ export default function RType() {
             beyondrise: () => { audioController.playSweep(30, 66, 1.7, 'sawtooth', 0.17); audioController.playTone(38, 1.5, 'triangle', 0.09, 0.15); audioController.playNoise(0.5, 0.05) },
             beyondrage: () => { audioController.playTone(932, 0.07, 'square', 0.1); audioController.playTone(880, 0.07, 'square', 0.1, 0.08); audioController.playTone(932, 0.07, 'square', 0.1, 0.16); audioController.playTone(622, 0.14, 'sawtooth', 0.09, 0.24) },
             beyonddie: () => { audioController.playSweep(140, 16, 1.5, 'sawtooth', 0.2); audioController.playNoise(0.6, 0.12); shake = Math.max(shake, 10) },
+            // #9596 the road forks again: the wound's fall opens the second
+            // road — a low ember sweep under a deep tone, the country beyond
+            // the mass breathing open (original, synthesized).
+            secondroad: () => { audioController.playSweep(52, 30, 1.4, 'sawtooth', 0.16); audioController.playTone(64, 1.2, 'triangle', 0.08, 0.18); audioController.playNoise(0.4, 0.04) },
             // #7372 item 4 — the finale's voice: a resolving cadence over the
             // stopped heart, a soft sweep as the convoy rides home, a high
             // chime as the card lands (original, synthesized — nothing borrowed).
