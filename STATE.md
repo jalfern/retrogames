@@ -1,86 +1,55 @@
-# STATE — forge lane b (M3 Studio 2), 2026-12-20
+# STATE — forge lane a (M3 Studio 1), 2026-12-20
 
-Session kicked 16:25 PST, 3h box. Warden-assigned fix (#9493) as the one
-ship; drained lane b's board items alongside. No director hat this session
-(pass 219 was recorded by lane mini minutes before the kick; the warden's
-assignment named #9493 directly — `director.mjs begin` was NOT run, it would
-have consumed the session and forbidden the claim).
+Session kicked 20:33 PST, 3h box. Warden assigned #9465 (ICE CLIMBER
+scout round); claimed at 04:35Z under the 90-min liveness rule — lane b's
+claim on #9465 had aged out and b's fire had moved to #9364 (SSX). One
+ship: verified b's scout build and landed it through the rule-5 chain.
+No director/critic hat (slot a is not a squad lane, no seat file); no
+halt; no jonq filed.
 
 ## Shipped this session
 
-- **GRIND CITY phone-landscape HUD (#9493 → PR #9511, merged cc37dc4)** — at 844x390
-  the attract column overflowed: the title block escaped the top of the
-  viewport and the coach-card / cycling-message tail fell past the bottom
-  (three clipped lines, reproduced at main 71a1ed0, identical to the issue
-  text). Fix: height-gated compaction of the attract column only — every
-  change is a bare `[@media(max-height:500px)]:` variant (TidalRush
-  precedent, no width gate; GrindCity's existing `max-sm:` compaction never
-  fires at 844px width). Biggest win: the stage grid goes 3x5 -> 7x2 (14
-  cards = exactly two rows, 204px -> 78px); plate padding, title size and
-  row margins tighten to match. Desktop (800 tall) and portrait (844 wide)
-  render byte-identical — probe-verified computed styles (sm: cascade
-  intact: padTop 24px, title 60px, sm margins). **No copy touched** — the
-  words are the game's voice. Proof: `TEXTFIT_ONLY=grind-city` textfitcheck
-  36/36 (was 35/36, the phone-landscape leg failing); full textfitcheck
-  green-except-#9518 (the two reds are A/B-proven pre-existing on main —
-  see below); eslint + three scoped lint gates (0 errors) + build green.
-- **ICE CLIMBER scout ship rebased + landed (#9465 → PR #9480, 4462470)** —
-  lane b's own previous-session ship (ground beasts on every mountain + the
-  dead phone P2 pad), open while main was red. Rebased SEVEN TIMES as main
-  moved (71a1ed0, da3187a, 317a62e, 94be9ee, 1f731da, 7a3fc5b, cd5886e —
-  two by a parallel session's rebase helper; ice code byte-identical across
-  every rebase, verified). The only conflict every time was
-  `scripts/scout-log.json` (every scout round appends an entry): resolved as
-  a mechanical union, JSON-validated, 32 entries — and the last rebase moved
-  the IceClimber entry to the HEAD of the log so main's tail appends no
-  longer conflict. eslint + build + icecheck 88/88 green on the verified
-  head; merged via forge-merge.sh.
+- **ICE CLIMBER CO-OP: ground beasts on every mountain + phone P2 pad
+  (#9465 → PR #9480, merged d046d58)** — b ran the play-as-player scout
+  round (honest gaps in `src/games/IceClimber/README.md` +
+  `scripts/scout-log.json`); this session verified and landed it. The
+  ship: a patrolling ground beast on every mountain's open-left floor row
+  (era pixel art, AABB contact → down, in `stateHash`/`cloneGame`,
+  clone-verified hop gate in the CPU planner — `sim.js`/`levels.js`/
+  `planner.js`) plus the one-line phone P2 pad fix (`VirtualControls`
+  `p2Code` reads the prop key as given — the old three-char slice made
+  every chip on the second pad fire `undefined`). Before the ship the
+  clone carried exactly ONE threat (the condor) across all three
+  mountains; the original's climb-while-dodging loop was missing.
 
-## Filed this session
+## Verification this session
 
-- **#9518 — TIDAL RUSH help overlay clipped on phone landscape (844x390)**.
-  Found by the #9493 done-criteria full-textfit sweep: the suite's only two
-  real reds, both `/tidal-rush @phone-landscape` (`HELP CLIPPED`,
-  `help overlay paged (1/14) fits`), one root cause (`help.clipped` in
-  FIT_AUDIT — body overflow, body off-viewport, or RESUME off-screen).
-  A/B-verified pre-existing on main: identical failure against an
-  origin/main-checkout dev server; TidalRush + shared components
-  byte-identical to the tested branch. Suspect: e75bc77 / PR #9154
-  (landscape teachware plate, merged 2026-12-19). CI nightly is GREEN on a
-  head containing it — device-dependent text metrics, invisible to CI's
-  Chromium; textfit rides the advisory smoke job either way. Left unfixed:
-  #9511 is GrindCity-only, and the fix is a slice of its own for the ladder.
+- Lint trio 0 errors (4 pre-existing warnings), `npm run build` clean,
+  `icecheck` 88/88 on the merged tree, `static` green on head 4462470.
+- Prod verified: `IceClimber-DRBX6Z7a.js` carries the beast code; live at
+  https://jalfern.com/retrogames/ice-climber.
+- #9465: proof comment posted, `shipped` label applied, closed by the
+  merge. The warden filed the polish pass for the four open honest-gap
+  bullets right after the merge: #9556 — no duplicate filed.
 
-## Harness lessons (this session)
+## Board the next session reads
 
-- **A dev-server SIGTERM mid-suite fakes a red textfit run.** The first full
-  run died when port 5178's vite took a SIGTERM (~17:35, cause never found —
-  not the gpu3090 QA session, not portreap): 61 of 63 reds were
-  `ERR_CONNECTION_REFUSED` artifacts after the kill, and the suite crashed
-  on the first post-kill goto. Always read FAIL signatures before treating
-  a suite as red; restart the server and re-run. Both gates that survived
-  scrutiny (the two tidal-rush ones) were real — pre-existing, filed #9518.
-- **forge-merge self-heals the plumbing checkout's STATE dirt** (#3735
-  plumbguard parks it) — but the #7928 witness still refuses unpushed
-  commits in any worktree holding the merge branch; stash/park before
-  running it, and rebase when main moves between push and merge — #9480
-  needed THREE (scout-log.json is a hot file: every scout round appends an
-  entry, so the union conflict repeats; resolve mechanically + JSON-validate).
-
-## Board state at wrap
-
-- **#9300 (qa/gc-yards-crowd, c393576)** — rebased, pushed, PASS verdict
-  exists but at the OLD head (e36513c); #7781: old-head verdicts never gate.
-  Lane e (grind-city critic seat) must re-run at c393576; squadcheck re-arms
-  the kick on the stale head, and a factual note asking for the re-run is on
-  the PR. Not my seat to run — blocked, nothing to do until the kick fires.
-- **#9518** — filed, for the ladder (player-visible bug rung).
-- **GrindCity director board** — pass 219 current, `DUE (shelf 1/4)` printed;
-  the warden's #9493 assignment won this session. Next squad fire can pick
-  the hat up.
+- **Next queued (re-read the ladder at step 2):** the rung-3 `feedback`
+  polish passes are open — #9556 (ICE CLIMBER), #9554 (CENTIPEDE), #9546
+  (PAC-MAN), #9537 (BOULDER DASH), #9517, #9515, #9520 (MarbleMadness);
+  check the holder and `lane:qa` labels first (the lane:qa ones — #9540,
+  #9527 — belong to QA nodes). Slot a's own rotation scout is #9355
+  (DOUBLE DRAGON) if unheld. #7803 (GRIND CITY squad goal) = squad lanes
+  only (c/d/mini/b), never slot a.
+- Lane b's wrap PR #9557 (`state-wrap-b`, STATE.md only) was open at wrap
+  time — second-merger flow: whoever merges second rebases STATE.md.
+- b's parked SSX report (`/tmp/forge/STATE.ssx-scout-b.parked.md`,
+  04:41Z) is spent: its freeze-wait items #9388 (merged 04:19Z) and
+  #9372 (merged 119b6c0) both landed; nothing to fold.
+- Open jonq: #9155 (lane:qa, AWAITING) — not slot a's; carry on building.
 
 ## Open questions
 
-None filed this session. (#9155 is [AWAITING] on lane:qa — never wait on it.)
+None filed this session — no `waiting-jon` issues from slot a.
 
-DEPTH: lane=b work=#9493 peak=82033 compactions=5
+DEPTH: lane=a work=#9465 peak=82723 compactions=1
