@@ -6,7 +6,7 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, NO_GUIDE, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
-import { makeGame, step, CFG } from './sim.js'
+import { makeGame, step, CFG, seatRival } from './sim.js'
 import { RACES, GRID, W, H, TW, TH, TZ, PAIRS, SKY_TOP, SKY_BOT, SIDE1, SIDE2, tileTint, bedFor, musicStepFor } from './levels.js'
 import { dynamicsFor } from './dynamics.js'
 import { wobbleAt, knockVibrato, WOBBLE_TICKS } from './wobble.js'
@@ -170,6 +170,13 @@ const MarbleMadnessGame = () => {
         resize()
 
         let mode = 'attract'
+        // #9520 gap 6: the second seat — 'solo' | 'cpu' | 'p2'. Painter-side
+        // only: the sim learns the seat from gs.rival (seatRival), and the loop
+        // feeds the rival's input (CPU BFS with a reaction lag, or P2's WASD).
+        let seat = 'solo'
+        let cpuInp = null // the CPU's held input between re-decides (reaction lag)
+        const CPU_LAG = 12 // ticks between CPU re-decides — an opponent, not a mirror
+        const keysP2 = { up: false, left: false, down: false, right: false }
         // #1637 mirror the mode for the shared WATCH chrome (toast/pill/hint)
         const screenState = (m) => { if (screenRef.current !== m) { screenRef.current = m; setScreen(m) } }
         let gs = null
@@ -255,6 +262,10 @@ const MarbleMadnessGame = () => {
                     audioController.duckMusic(0.6, 0.6);
                     [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => audioController.playTone(f, 0.12, 'square', 0.14), i * 90))
                     break
+                // #9520 gap 6: the rival reaching the goal — a square saw-down
+                // (the race slipping away), music ducked, no shatter bed: the
+                // player's marble is untouched.
+                case 'rivalWon': audioController.playSweep(520, 130, 0.5, 'square', 0.2); audioController.duckMusic(0.6, 0.5); break
                 case '1up': [784, 1047, 1319].forEach((f, i) => setTimeout(() => audioController.playTone(f, 0.1, 'square', 0.14), i * 80)); break
                 case 'win': audioController.stopMusic(); [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => setTimeout(() => audioController.playTone(f, 0.14, 'square', 0.16), i * 110)); break
                 case 'over': audioController.stopMusic(); audioController.playSweep(400, 60, 0.8, 'sawtooth', 0.2); break
@@ -275,26 +286,34 @@ const MarbleMadnessGame = () => {
                     // (CFG.deathT 90): the banner clears exactly when the GAME
                     // OVER card lands, never stacking onto it.
                     if (ev.type === 'timeUp') banner = { text: 'TIME UP!', t: 88, big: true }
+                    // #9520 gap 6: the rival's goal costs a life — the dying
+                    // beat already owns the freeze, the banner tells who won.
+                    if (ev.type === 'rivalWon') banner = { text: 'RIVAL TAKES THE RACE  −1 LIFE', t: CFG.deathT, big: true }
                 }
                 // #9520 gap 1: timeUp joins the death branch — the burst lands on
                 // the marble's own tile. The sim event carries no coordinates
                 // (sim.js stays untouched: hashes and the attract replay stay
                 // bit-identical), and consumeEvents runs the tick the event
                 // fired, so gs.m IS the spot the clock ran out on.
+                // #9520 gap 6: a rival shatter (who:'rival') wears cold blue and
+                // shakes half as hard — it's the rival's news, not yours.
                 if (ev.type === 'shatter' || ev.type === 'void' || ev.type === 'munch' || ev.type === 'timeUp') {
-                    shake = 12
+                    shake = ev.who === 'rival' ? 6 : 12
                     const ex = ev.x ?? gs.m.x, ey = ev.y ?? gs.m.y
                     for (let i = 0; i < 16; i++) particles.push({
                         x: isoX(ex, ey), y: isoY(ex, ey, ev.z ?? gs.m.z),
                         vx: (Math.random() - 0.5) * 3.4, vy: -Math.random() * 3 - 0.4, life: 46,
-                        c: ['#ff5060', '#ffb060', '#fff', '#d03040'][i % 4],
+                        c: ev.who === 'rival'
+                            ? ['#60b0ff', '#a0d8ff', '#fff', '#2060d0'][i % 4]
+                            : ['#ff5060', '#ffb060', '#fff', '#d03040'][i % 4],
                     })
                 }
                 if (ev.type === 'steelieHit') {
-                    shake = 6
-                    wob = WOBBLE_TICKS // the marble leaves the hit spinning (item 4)
+                    shake = ev.who === 'rival' ? 3 : 6
+                    // #9520 gap 6: only the player's marble leaves a hit spinning
+                    if (ev.who !== 'rival') wob = WOBBLE_TICKS // the marble leaves the hit spinning (item 4)
                     for (let i = 0; i < 8; i++) particles.push({
-                        x: isoX(ev.x, ev.y), y: isoY(ev.x, ev.y, gs.m.z),
+                        x: isoX(ev.x, ev.y), y: isoY(ev.x, ev.y, ev.z ?? gs.m.z),
                         vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 2, life: 26, c: '#ffe28a',
                     })
                 }
@@ -308,18 +327,29 @@ const MarbleMadnessGame = () => {
         let ngTimer = 0
         const clearNoGuide = () => { clearTimeout(ngTimer); setNoGuide(false) }
 
-        const startRun = () => {
+        const startRun = (seatMode = 'solo') => {
             const pin = seedFromQuery()
             gs = makeGame(pin != null ? pin >>> 0 : 0)
+            // #9520 gap 6: seat the second marble for the rival modes. Solo never
+            // touches gs.rival — the attract replay and the pinned hashes are the
+            // one-marble build, bit for bit.
+            seat = seatMode
+            cpuInp = null
+            if (seatMode !== 'solo') seatRival(gs)
             mode = 'play'
             screenState('play')
             watchingRef.current = false; setWatching(false) // #1637 a new run starts in your hands
-            droveRef.current = false; setCanSeat(true) // #9520 gap 5: a fresh bench seats again
+            // #9520 gap 5: a fresh bench seats again. #9520 gap 6: except a
+            // rival run — no proven tick-0 route exists once a second marble
+            // races you, so the bench starts "driven" and Y declines honestly.
+            droveRef.current = seatMode !== 'solo'; setCanSeat(seatMode === 'solo')
             clearNoGuide()
             script = null
             particles = []
             resetCam()
-            banner = { text: RACES[0].name, t: 110, big: true }
+            banner = { text: seatMode === 'cpu' ? 'VS CPU — FIRST TO THE GOAL TAKES THE RACE'
+                : seatMode === 'p2' ? '2P — P1 ARROWS · P2 WASD'
+                    : RACES[0].name, t: seatMode === 'solo' ? 110 : 130, big: true }
             // race 1 has no raceStart event (makeGame loads it silently) —
             // the bed starts here instead; the key/tap that gets here IS the
             // user gesture, so the AudioContext is already unlocked.
@@ -336,6 +366,8 @@ const MarbleMadnessGame = () => {
             scriptT = 0
             demoTicks = 0
             mode = 'attract'
+            seat = 'solo'; cpuInp = null // #9520 gap 6: the demo is the solo build
+            keysP2.up = keysP2.left = keysP2.down = keysP2.right = false
             screenState('attract')
             watchingRef.current = false; setWatching(false) // #1637 watch never lingers
             droveRef.current = false; setCanSeat(true) // #9520 gap 5: the bench resets with the demo
@@ -769,6 +801,31 @@ const MarbleMadnessGame = () => {
                 }
             }
 
+            // #9520 gap 6: the rival marble — same body, cold blue, no wobble
+            // (the rock is the player's). It rides the player's drop shadows
+            // and blink rule; a dead rival is scenery (nothing drawn).
+            const r = gs.rival
+            if (r && !r.dead && gs.phase !== 'dying') {
+                const rgz = gs.heights[Math.floor(r.y)]?.[Math.floor(r.x)]
+                if (rgz != null && rgz >= 0) {
+                    const shrink = Math.max(0.4, 1 - (r.z - rgz) * 0.08)
+                    ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                    ctx.beginPath(); ctx.ellipse(isoX(r.x, r.y), isoY(r.x, r.y, rgz), 5 * shrink, 2.4 * shrink, 0, 0, Math.PI * 2); ctx.fill()
+                }
+                const rx = isoX(r.x, r.y), ry = isoY(r.x, r.y, r.z) - 5
+                const rblink = r.invulnT > 0 && (gs.tick >> 2) % 2 === 0
+                if (!rblink) {
+                    const rgrad = ctx.createRadialGradient(rx - 2, ry - 2, 1, rx, ry, 6)
+                    rgrad.addColorStop(0, '#d8f0ff')
+                    rgrad.addColorStop(0.4, '#40a0ff')
+                    rgrad.addColorStop(1, '#083090')
+                    ctx.fillStyle = rgrad
+                    ctx.beginPath(); ctx.arc(rx, ry, 5.5, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = 'rgba(255,255,255,0.9)'
+                    ctx.beginPath(); ctx.arc(rx - 2, ry - 2.4, 1.5, 0, Math.PI * 2); ctx.fill()
+                }
+            }
+
             for (const p of particles) {
                 p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life--
                 ctx.fillStyle = p.c
@@ -823,6 +880,51 @@ const MarbleMadnessGame = () => {
                     ctx.fillText(`GOAL ${dist}`, tx + 1, ty + 1)
                     ctx.fillStyle = '#ffd75e'
                     ctx.fillText(`GOAL ${dist}`, tx, ty)
+                }
+            }
+
+            // #9520 gap 6: the rival compass — the follow camera is locked to
+            // the player, so a CPU (or P2) ahead runs off-screen and the race
+            // fired with no warning at all. Same edge-chevron machinery as the
+            // goal ring, in the rival's cold blue, distance in tiles, named by
+            // seat. A dead rival is scenery — no chevron for it.
+            if (gs.phase === 'play' && !gs.end && gs.rival && !gs.rival.dead && gs.race) {
+                const rc = gs.rival
+                const rcz = gs.heights[Math.floor(rc.y)]?.[Math.floor(rc.x)] ?? 0
+                const [rcx, rcy] = toScreen(rc.x, rc.y, rcz)
+                const rmp = marblePx()
+                const rcomp = goalCompass(rcx * k / cs, rcy * k / cs, rmp.x * k / cs, rmp.y * k / cs, { w: cw, h: ch, top: 20, margin: 14, slack: 14 })
+                if (rcomp) {
+                    // the rival runs the same road to the goal, so its bearing
+                    // matches the goal chevron's — nudge it 14px perpendicular
+                    // so the two edge badges never land on one another. The
+                    // chevron still POINTS the rival's true bearing.
+                    const ox = -Math.sin(rcomp.angle) * 14, oy = Math.cos(rcomp.angle) * 14
+                    ctx.save()
+                    ctx.globalAlpha = 0.72 + 0.28 * Math.sin(gs.tick * 0.09 + 2.1)
+                    ctx.translate(rcomp.x + ox, rcomp.y + oy)
+                    ctx.rotate(rcomp.angle)
+                    ctx.beginPath()
+                    ctx.moveTo(7, 0); ctx.lineTo(-5, -6); ctx.lineTo(-2, 0); ctx.lineTo(-5, 6)
+                    ctx.closePath()
+                    ctx.fillStyle = '#40a0ff'
+                    ctx.strokeStyle = 'rgba(6,8,24,0.8)'
+                    ctx.lineWidth = 1.5
+                    ctx.fill(); ctx.stroke()
+                    ctx.restore()
+                    const rdist = Math.max(1, Math.round(Math.hypot(rc.x - gs.m.x, rc.y - gs.m.y)))
+                    const rlabel = seat === 'p2' ? `P2 ${rdist}` : `CPU ${rdist}`
+                    // label OUTWARD of the chevron (the goal's rides inward):
+                    // same-bearing races would stack the two texts on one spot
+                    // otherwise.
+                    const rtx = Math.max(26, Math.min(cw - 26, rcomp.x + ox + Math.cos(rcomp.angle) * 16))
+                    const rty = Math.max(30, Math.min(ch - 8, rcomp.y + oy + Math.sin(rcomp.angle) * 16 + 3))
+                    ctx.font = 'bold 9px monospace'
+                    ctx.textAlign = 'center'
+                    ctx.fillStyle = 'rgba(6,8,24,0.85)'
+                    ctx.fillText(rlabel, rtx + 1, rty + 1)
+                    ctx.fillStyle = '#40a0ff'
+                    ctx.fillText(rlabel, rtx, rty)
                 }
             }
 
@@ -948,7 +1050,20 @@ const MarbleMadnessGame = () => {
                     ? (watchingRef.current ? decide(gs) : inp())
                     : (script && scriptT < script.length ? script[scriptT++] : { left: false, right: false, up: false, down: false })
                 if (mode === 'play') {
-                    step(gs, gi)
+                    // #9520 gap 6: the rival's input rides the same input object
+                    // (sim.js never imports the planner — that cycle is why the
+                    // brain lives in the shell). CPU re-decides every CPU_LAG
+                    // ticks: two identical BFS drivers from the same cell race in
+                    // perfect sync and make a mirror, not an opponent — the lag
+                    // is what makes it an opponent. P2 rides WASD.
+                    let ri = gi
+                    if (gs.rival && seat === 'cpu') {
+                        if (!cpuInp || gs.tick % CPU_LAG === 0) cpuInp = decide(gs, gs.rival, gs.rival)
+                        ri = { ...gi, rival: cpuInp }
+                    } else if (gs.rival && seat === 'p2') {
+                        ri = { ...gi, rival: { left: keysP2.left, right: keysP2.right, up: keysP2.up, down: keysP2.down } }
+                    }
+                    step(gs, ri)
                     if (gs.end && watchingRef.current) {
                         watchingRef.current = false; setWatching(false) // #1637 the run ends in your hands
                     }
@@ -978,6 +1093,13 @@ const MarbleMadnessGame = () => {
             }
             if (pausedRef.current) return
             if (mode === 'attract' || gs.end) {
+                // #9520 gap 6: on the attract screen C seats the CPU rival and P
+                // seats desktop two-player; every other key/tap starts solo (Jon:
+                // CPU is the default opponent — it works on phones and gives the
+                // harness an autopilot). The pills in the attract column fire
+                // the same two seats by tap.
+                if (mode === 'attract' && !gs.end && e.code === 'KeyC') { startRun('cpu'); audioController.unlock?.(); return }
+                if (mode === 'attract' && !gs.end && e.code === 'KeyP') { startRun('p2'); audioController.unlock?.(); return }
                 startRun()
                 audioController.unlock?.()
                 // #9520 gap 4: the attract hint promises "Y — WATCH THE PROVEN
@@ -1009,6 +1131,11 @@ const MarbleMadnessGame = () => {
             if (e.code === 'ArrowRight') keys.ArrowRight = true
             if (e.code === 'ArrowUp') keys.ArrowUp = true
             if (e.code === 'ArrowDown') keys.ArrowDown = true
+            // #9520 gap 6: P2's WASD (desktop 2P only — no second touchpad)
+            if (e.code === 'KeyW') keysP2.up = true
+            if (e.code === 'KeyS') keysP2.down = true
+            if (e.code === 'KeyA') keysP2.left = true
+            if (e.code === 'KeyD') keysP2.right = true
             // #9520 gap 5: steering takes the marble off the proven line — from
             // here the tick-0 seat no longer applies, and the pill dims itself.
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
@@ -1022,6 +1149,10 @@ const MarbleMadnessGame = () => {
             if (e.code === 'ArrowRight') keys.ArrowRight = false
             if (e.code === 'ArrowUp') keys.ArrowUp = false
             if (e.code === 'ArrowDown') keys.ArrowDown = false
+            if (e.code === 'KeyW') keysP2.up = false
+            if (e.code === 'KeyS') keysP2.down = false
+            if (e.code === 'KeyA') keysP2.left = false
+            if (e.code === 'KeyD') keysP2.right = false
         }
 
         // drag-anywhere trackball: screen delta -> world vector -> arrow keys
@@ -1084,8 +1215,10 @@ const MarbleMadnessGame = () => {
             // the steer flag (the honest-decline family reads it); restart
             // hands the harness a fresh bench to re-seat on.
             watching: () => watchingRef.current, watchSfx: watchSfxLog,
-            restart: () => startRun(),
-            probe: () => ({ screen: mode === 'play' ? (gs.end ? 'over' : 'play') : mode, score: gs.score, clears: gs.clears, deaths: gs.deaths, lives: gs.lives, end: gs.end, x: gs.m.x, y: gs.m.y, race: gs.raceIdx, drove: droveRef.current }),
+            // #9520 gap 6: the harness can seat a rival run (restart('cpu') /
+            // restart('p2')) and read the second marble + the seat.
+            restart: (s) => startRun(s || 'solo'),
+            probe: () => ({ screen: mode === 'play' ? (gs.end ? 'over' : 'play') : mode, score: gs.score, clears: gs.clears, deaths: gs.deaths, lives: gs.lives, end: gs.end, x: gs.m.x, y: gs.m.y, race: gs.raceIdx, drove: droveRef.current, seat, rival: gs.rival ? { x: gs.rival.x, y: gs.rival.y, dead: gs.rival.dead, invulnT: gs.rival.invulnT } : null }),
             camSpy: () => { const mm = gs && gs.m; return { zoom: camZoom, target: mm ? targetZoom(gs.heights, GRID, Math.floor(mm.y), Math.floor(mm.x)) : ZOOM_BASE, cell: mm ? [Math.floor(mm.x), Math.floor(mm.y)] : null } },
             // #9520 gap 1: the death landing is painter-side — the live gate
             // reads the banner/burst/shake the events actually produced.
@@ -1150,6 +1283,44 @@ const MarbleMadnessGame = () => {
                 {screen === 'attract' && (
                     <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '24%' }}>
                         <AttractWatchButton />
+                        {/* #9520 gap 6 — the second-seat pills: one tap fires the
+                            SAME KeyC/KeyP keydown the attract keyboard listens
+                            for (the WatchButton law: pill and key can't drift),
+                            stopPropagation so the canvas tap-to-start doesn't
+                            fire a solo run underneath. C = VS CPU (Jon: the
+                            default opponent — works on phones, autopilots for
+                            the harness); P = desktop 2P, WASD on P2 (no second
+                            touchpad). */}
+                        <div className="flex gap-2">
+                            <button
+                                data-marble-cpu="1"
+                                title="race the CPU rival — first to the goal takes it"
+                                className="pointer-events-auto select-none rounded-full border-2 font-bold tracking-wider bg-sky-500 border-sky-200 text-white shadow-xl transition-all"
+                                style={{ minWidth: 96, height: 44, fontSize: 12, padding: '0 14px', touchAction: 'none' }}
+                                onPointerDown={(e) => {
+                                    e.preventDefault()
+                                    e.stopPropagation()
+                                    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC', key: 'c', bubbles: true }))
+                                    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyC', key: 'c', bubbles: true }))
+                                }}
+                            >
+                                ◉ VS CPU
+                            </button>
+                            <button
+                                data-marble-p2="1"
+                                title="two players — P1 arrows, P2 WASD (desktop keyboard)"
+                                className="pointer-events-auto select-none rounded-full border-2 font-bold tracking-wider bg-sky-700 border-sky-400 text-white shadow-xl transition-all"
+                                style={{ minWidth: 96, height: 44, fontSize: 12, padding: '0 14px', touchAction: 'none' }}
+                                onPointerDown={(e) => {
+                                    e.preventDefault()
+                                    e.stopPropagation()
+                                    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'p', bubbles: true }))
+                                    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyP', key: 'p', bubbles: true }))
+                                }}
+                            >
+                                ⌸ 2P (KEYS)
+                            </button>
+                        </div>
                         <p data-attract-hint className="text-center font-mono text-[11px] tracking-widest text-emerald-300/90">{WATCH_ATTRACT_HINT}</p>
                     </div>
                 )}

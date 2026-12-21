@@ -6,13 +6,13 @@
 // to see it go red (e.g. BREAKDROP = 99 in levels.js -> "hard drop shatters"
 // fails; restore).
 
-import { makeGame, step, stepOk, stateHash, CFG } from '../src/games/MarbleMadness/sim.js'
+import { makeGame, step, stepOk, stateHash, CFG, seatRival } from '../src/games/MarbleMadness/sim.js'
 import { RACES, GRID, BREAKDROP, buildHeights, FINALE_RACE, MENACE_RACE, AERIAL_RACE, MUSIC_STEPS, PAIRS, TILE_TINTS, tileTint, bedFor, musicStepFor } from '../src/games/MarbleMadness/levels.js'
 import { busLevel, leadVibrato, dynamicsFor, SWELL_BASE, VIB_MAX_CENTS } from '../src/games/MarbleMadness/dynamics.js'
 import { wobbleAt, knockVibrato, WOBBLE_TICKS, KNOCK_TURNS, KNOCK_VIB_CENTS, KNOCK_VIB_HZ } from '../src/games/MarbleMadness/wobble.js'
 import { corridorWidth, narrowness, targetZoom, goalCompass, ZOOM_BASE, PUSH_GAIN, ZOOM_SMOOTH, OPEN_WIDTH, TIGHT_WIDTH } from '../src/games/MarbleMadness/camera.js'
 import { trampRest, trampVz, TRAMP } from '../src/games/MarbleMadness/trampoline.js'
-import { plan, bfsPath } from '../src/games/MarbleMadness/planner.js'
+import { plan, bfsPath, decide } from '../src/games/MarbleMadness/planner.js'
 import { MUSIC, MUSIC_BUS } from '../src/utils/AudioController.js'
 import { readFileSync } from 'node:fs'
 
@@ -266,7 +266,7 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
         MUSIC_STEPS[AERIAL_RACE] === MA.step)
     ok('bed starts where the run starts (pins target the scheduling assignment)',
         /const bed = bedFor\(ev\.race\)/.test(idxSrc) && /startMusic\(bed\)/.test(idxSrc) &&
-        /startRun[\s\S]{0,900}startMusic\(bedFor\(0\)\)/.test(idxSrc) && // #9520 gap 5 widened 700->900: the honest seat gate added two lines inside startRun
+        /startRun[\s\S]{0,1600}startMusic\(bedFor\(0\)\)/.test(idxSrc) && // #9520 gap 5 widened 700->900 (honest seat gate); gap 6 widened to 1600 (seat/banner lines in startRun)
         /setMusicStep\(musicStepFor\(ev\.race\)\)/.test(idxSrc))
     ok('silence is wired (over/win stop the bed; unmount never leaves it running; hits duck)',
         /case 'over': audioController\.stopMusic\(\)/.test(idxSrc) &&
@@ -416,7 +416,9 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
             return true
         })())
     ok('knock seam pinned: the hit event arms the spin; world ticks drain it',
-        /if \(ev\.type === 'steelieHit'\) \{[\s\S]{0,140}wob = WOBBLE_TICKS/.test(idxSrc) &&
+        // #9520 gap 6 widened the window and pinned the rival gate: only the
+        // player's marble leaves a steely hit spinning
+        /if \(ev\.type === 'steelieHit'\) \{[\s\S]{0,220}if \(ev\.who !== 'rival'\) wob = WOBBLE_TICKS/.test(idxSrc) &&
         /if \(wob > 0\) wob--/.test(idxSrc))
     ok('painter pinned: the marble really rocks and the gloss rides the spin',
         /const kb = wobbleAt\(wob\)/.test(idxSrc) && /ctx\.rotate\(kb\.tilt\)/.test(idxSrc) &&
@@ -689,8 +691,9 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
     ok('gap 5: steering marks the run off-script — arrow keys AND a drag that actually presses',
         /droveRef\.current = true\s*\n\s*setCanSeat\(false\)\s*\n\s*e\.preventDefault\(\)/.test(idx) &&
         /if \(k\.left \|\| k\.right \|\| k\.up \|\| k\.down\) \{ droveRef\.current = true; setCanSeat\(false\) \}/.test(idx))
-    ok('gap 5: every fresh bench resets the steer flag (startRun AND startAttract)',
-        (idx.match(/droveRef\.current = false; setCanSeat\(true\)/g) || []).length === 2)
+    ok('gap 5: every fresh bench resets the steer flag (startAttract) — startRun resets it per seat',
+        (idx.match(/droveRef\.current = false; setCanSeat\(true\)/g) || []).length === 1 &&
+        /droveRef\.current = seatMode !== 'solo'; setCanSeat\(seatMode === 'solo'\)/.test(idx))
     ok('gap 5: mid-run Y seats only an unsteered run, and the decline branch never blips',
         /else if \(!gs\.end && !droveRef\.current\) \{ watchingRef\.current = true; setWatching\(true\); playWatchStart\(\); clearNoGuide\(\) \}\s*\n\s*else if \(!gs\.end\) \{ setNoGuide\(true\); clearTimeout\(ngTimer\); ngTimer = setTimeout\(\(\) => setNoGuide\(false\), 1500\) \}/.test(idx) &&
         (idx.match(/playWatchStart\(\)/g) || []).length === 2) // attract-Y + the fresh-bench seat; a decline blip makes 3
@@ -701,7 +704,153 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
     ok('gap 5: the pill disables itself off the proven line (a tap cannot fire the guide)',
         /<WatchButton on=\{watching\} disabled=\{!watching && !canSeat\} \/>/.test(idx))
     ok('gap 5: the harness can read the steer flag and take a fresh bench',
-        /drove: droveRef\.current/.test(idx) && /restart: \(\) => startRun\(\)/.test(idx))
+        /drove: droveRef\.current/.test(idx) && /restart: \(s\) => startRun\(s \|\| 'solo'\)/.test(idx))
+}
+
+// #9520 gap 6: couch two-player / CPU rival. The rival is a second full-physics
+// marble (gs.rival, null in solo — every rival path gated on it, so the pinned
+// solo hashes and the attract replay never move). killMarble defaults to the
+// player marble; a rival death is rival-local (no lives, no phase machine, no
+// world freeze — updateRival's respawnT re-seats it). checkGoal gives the
+// player ties. The shell seats via C/P on the attract screen (CPU default per
+// Jon; 2P is desktop WASD — no second touchpad) and feeds the CPU's BFS input
+// with a reaction lag, because sim.js never imports the planner (that cycle is
+// why the rival's input rides the input object).
+{
+    // solo stays the one-marble build
+    const gsSolo = makeGame(0)
+    ok('gap 6: solo never seats a rival (gs.rival null, withRival false)',
+        gsSolo.rival === null && gsSolo.withRival === false)
+
+    // rival runs are deterministic (the same law the solo build is pinned to)
+    {
+        const build = () => {
+            const gs = makeGame(0)
+            seatRival(gs)
+            for (const i of script) step(gs, { ...i, rival: { ...i } })
+            return stateHash(gs)
+        }
+        ok('gap 6: a rival run hashes identical twice (same seed, same inputs)', build() === build())
+    }
+
+    // the CPU seat: decide() steers the rival to the goal — rivalWon fires,
+    // the player owes nothing (idle marble, lives untouched until the beat)
+    {
+        const gs = makeGame(0)
+        seatRival(gs)
+        let won = false
+        for (let t = 0; t < 60 * 60 * 9 && !won && !gs.end; t++) {
+            step(gs, { rival: decide(gs, gs.rival, gs.rival) })
+            won = gs.events.some((e) => e.type === 'rivalWon')
+        }
+        ok('gap 6: the BFS-steered rival reaches the goal and fires rivalWon', won)
+        ok('gap 6: rivalWon costs the player a life and opens the dying beat',
+            gs.lives === 2 && gs.phase === 'dying' && gs.deaths === 0)
+        // the dying beat ends with BOTH marbles re-seated at the start
+        let re = false
+        for (let t = 0; t < CFG.deathT + 30 && !re; t++) { step(gs, {}); re = gs.phase === 'play' }
+        const R = RACES[0]
+        ok('gap 6: after the beat both marbles re-seat at the start, rival alive',
+            re && gs.m.x === R.start.c + 0.5 && gs.m.y === R.start.r + 0.5 &&
+            gs.rival && !gs.rival.dead && gs.rival.x === R.start.c + 0.5 && gs.rival.y === R.start.r + 0.5)
+    }
+
+    // the last life lost to the rival ends the run
+    {
+        const gs = makeGame(0)
+        seatRival(gs)
+        gs.lives = 1
+        const g = RACES[0].goal
+        const r = gs.rival
+        r.x = g.c + 0.5; r.y = g.r + 0.5; r.z = gs.heights[g.r][g.c]; r.air = false; r.vx = 0; r.vy = 0
+        let won = false
+        for (let t = 0; t < CFG.deathT + 30 && !gs.end; t++) { step(gs, {}); won = won || gs.events.some((e) => e.type === 'rivalWon') }
+        ok('gap 6: the last life lost to the rival ends the run (over)', won && gs.end === 'over')
+    }
+
+    // a rival death is rival-local news: no life, no deaths, no phase change —
+    // and the respawnT beat re-seats it at the start
+    {
+        const gs = makeGame(0)
+        seatRival(gs)
+        const lives0 = gs.lives, deaths0 = gs.deaths
+        const r = gs.rival
+        r.x = 0.5; r.y = 0.5 // above the top-left void
+        r.z = 8; r.zFrom = 8; r.air = true; r.vz = -0.2
+        let ev = null
+        for (let t = 0; t < 300 && !ev; t++) { step(gs, {}); ev = gs.events.find((e) => e.type === 'shatter' && e.who === 'rival') }
+        ok('gap 6: a rival void death shatters as rival news — lives, deaths and phase untouched',
+            ev && gs.lives === lives0 && gs.deaths === deaths0 && gs.phase === 'play')
+        let back = false
+        for (let t = 0; t < CFG.rivalRespawn + 10 && !back; t++) { step(gs, {}); back = !gs.rival.dead }
+        const R = RACES[0]
+        ok('gap 6: the rival re-seats at the start after rivalRespawn ticks, invulnerable',
+            back && gs.rival.x === R.start.c + 0.5 && gs.rival.y === R.start.r + 0.5 && gs.rival.invulnT > 0)
+    }
+
+    // the player wins ties: a same-tick goal clears the race, the rival stays out
+    {
+        const gs = makeGame(0)
+        seatRival(gs)
+        const g = RACES[0].goal
+        gs.m.x = g.c + 0.5; gs.m.y = g.r + 0.5; gs.m.z = gs.heights[g.r][g.c]; gs.m.air = false
+        const r = gs.rival
+        r.x = g.c + 0.5; r.y = g.r + 0.5; r.z = gs.heights[g.r][g.c]; r.air = false
+        let ev = null
+        for (let t = 0; t < 10 && !ev; t++) { step(gs, {}); ev = gs.events.find((e) => e.type === 'raceClear' || e.type === 'rivalWon') }
+        ok('gap 6: the player wins ties — a same-tick goal clears, rivalWon never fires', ev && ev.type === 'raceClear')
+    }
+
+    // hazards feel the rival too (fairness): the steelie hunt has two bodies
+    {
+        const simSrc = readFileSync(new URL('../src/games/MarbleMadness/sim.js', import.meta.url), 'utf8')
+        ok('gap 6: sim.js never imports the planner (the rival input rides the input object)',
+            !/^\s*import[^;]*planner/m.test(simSrc))
+        ok('gap 6: killMarble defaults to the player marble (every solo call site unchanged)',
+            /function killMarble\(gs, how, m = gs\.m\)/.test(simSrc))
+        ok('gap 6: stateHash carries the rival only when seated (the solo pins never move)',
+            /\.\.\.\(gs\.rival \? \[/.test(simSrc))
+        ok('gap 6: the steelie hunt chases the NEAREST live marble (dead rival is scenery)',
+            /gs\.rival && !gs\.rival\.dead \? gs\.rival : null/.test(simSrc))
+    }
+
+    // the shell seat: C/P only on the attract screen, pills fire the same keys,
+    // P2 is WASD with no second touchpad, the CPU runs on a reaction lag
+    {
+        const idx = readFileSync(new URL('../src/games/MarbleMadness/index.jsx', import.meta.url), 'utf8')
+        ok('gap 6: C and P seat the rival ONLY on the attract screen',
+            /if \(mode === 'attract' && !gs\.end && e\.code === 'KeyC'\) \{ startRun\('cpu'\); audioController\.unlock\?\.\(\); return \}/.test(idx) &&
+            /if \(mode === 'attract' && !gs\.end && e\.code === 'KeyP'\) \{ startRun\('p2'\); audioController\.unlock\?\.\(\); return \}/.test(idx))
+        ok('gap 6: the attract pills fire the same keys the keyboard listens for (no drift)',
+            /data-marble-cpu="1"/.test(idx) && /data-marble-p2="1"/.test(idx) &&
+            /code: 'KeyC', key: 'c'/.test(idx) && /code: 'KeyP', key: 'p'/.test(idx))
+        ok('gap 6: P2 rides WASD, and there is still exactly one VirtualControls (no second touchpad)',
+            /if \(e\.code === 'KeyW'\) keysP2\.up = true/.test(idx) &&
+            /if \(e\.code === 'KeyS'\) keysP2\.down = true/.test(idx) &&
+            /if \(e\.code === 'KeyA'\) keysP2\.left = true/.test(idx) &&
+            /if \(e\.code === 'KeyD'\) keysP2\.right = true/.test(idx) &&
+            (idx.match(/<VirtualControls/g) || []).length === 1)
+        ok('gap 6: the CPU re-decides on a reaction lag (two synced BFS drivers make a mirror, not an opponent)',
+            /const CPU_LAG = \d+/.test(idx) &&
+            /if \(!cpuInp \|\| gs\.tick % CPU_LAG === 0\) cpuInp = decide\(gs, gs\.rival, gs\.rival\)/.test(idx))
+        ok('gap 6: a rival run starts "driven" — Y declines, no proven route exists',
+            /droveRef\.current = seatMode !== 'solo'; setCanSeat\(seatMode === 'solo'\)/.test(idx))
+        ok('gap 6: rivalWon speaks — banner + sfx case; the rival shatter wears cold blue',
+            /ev\.type === 'rivalWon'\) banner = \{ text: 'RIVAL TAKES THE RACE/.test(idx) &&
+            /case 'rivalWon':/.test(idx) &&
+            /\['#60b0ff', '#a0d8ff', '#fff', '#2060d0'\]\[i % 4\]/.test(idx))
+        ok('gap 6: the painter draws a live rival in cold blue and skips the dead',
+            /const r = gs\.rival\s*\n\s*if \(r && !r\.dead && gs\.phase !== 'dying'\)/.test(idx) &&
+            /#40a0ff/.test(idx))
+        ok('gap 6: the rival wears its own edge compass (the player-locked camera hides a CPU ahead)',
+            /const rcomp = goalCompass\(rcx \* k \/ cs/.test(idx) &&
+            /const ox = -Math\.sin\(rcomp\.angle\) \* 14/.test(idx) && // never lands on the goal chevron
+            /seat === 'p2' \? `P2 \$\{rdist\}` : `CPU \$\{rdist\}`/.test(idx) &&
+            /gs\.rival && !gs\.rival\.dead && gs\.race/.test(idx)) // a dead rival is scenery
+        ok('gap 6: the harness can seat and read a rival run',
+            /restart: \(s\) => startRun\(s \|\| 'solo'\)/.test(idx) &&
+            /drove: droveRef\.current, seat, rival: gs\.rival \?/.test(idx))
+    }
 }
 
 if (fails) {

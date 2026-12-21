@@ -41,6 +41,9 @@ export const CFG = {
     deathT: 90, clearT: 130,
     maxLives: 5,
     respawnInvuln: 90,
+    // #9520 gap 6: ticks a shattered rival waits before re-seating at the
+    // start (rival-local — the world never freezes for a rival death).
+    rivalRespawn: 60,
 }
 
 function fnv(str) {
@@ -104,9 +107,26 @@ export function makeGame(seed = 0) {
         heights: null, waves: [], race: null,
         m: null, steelies: [], munchers: [], slinkies: [], hammers: [], knockT: 0,
         invulnT: 0,
+        // #9520 gap 6: the second seat. Solo keeps rival null forever — every
+        // rival path in this file is gated on it, so the solo sim (and its
+        // pinned hashes) are bit-identical to the one-marble build.
+        withRival: false, rival: null,
     }
     loadRace(gs, 0, 0)
     return gs
+}
+
+// #9520 gap 6: seat the second marble. The shell calls this right after
+// makeGame (the first loadRace already ran); every later loadRace — race
+// transitions, restarts, practice restarts — re-seats it through withRival.
+export function seatRival(gs) {
+    gs.withRival = true
+    spawnRival(gs)
+}
+
+function spawnRival(gs) {
+    const R = RACES[gs.raceIdx]
+    gs.rival = { x: R.start.c + 0.5, y: R.start.r + 0.5, vx: 0, vy: 0, z: gs.heights[R.start.r][R.start.c], vz: 0, air: false, zFrom: 0, dir: [1, 1], invulnT: CFG.respawnInvuln, dead: false, respawnT: 0 }
 }
 
 function loadRace(gs, idx, carryTicks) {
@@ -124,6 +144,9 @@ function loadRace(gs, idx, carryTicks) {
     gs.slinkies = (RACES[idx].slinkies || []).map((s) => ({ c: s.c, r: s.r, acid: !!s.acid, cool: 0 }))
     gs.hammers = (RACES[idx].hammers || []).map((h) => ({ c: h.c, r: h.r, phase: h.phase }))
     gs.invulnT = CFG.respawnInvuln
+    // #9520 gap 6: every race start (transitions, practice restarts) re-seats
+    // the rival at the new start with fresh invulnerability.
+    if (gs.withRival) spawnRival(gs)
 }
 
 // screen-space push -> world-space direction. Keys are unit screen vectors
@@ -137,8 +160,19 @@ export function screenToWorld(ix, iy) {
 }
 
 // ---------------------------------------------------------------- death ----
-function killMarble(gs, how) {
-    if (gs.phase !== 'play' || gs.invulnT > 0) return
+// #9520 gap 6: `m` defaults to the player marble, so every pre-existing call
+// site is unchanged. A rival death is rival-local: no lives, no phase machine,
+// no world freeze — updateRival's respawnT countdown re-seats it instead.
+function killMarble(gs, how, m = gs.m) {
+    if (gs.phase !== 'play') return
+    if (m === gs.rival) {
+        if (m.dead || m.invulnT > 0) return
+        m.dead = true; m.respawnT = CFG.rivalRespawn
+        m.vx = 0; m.vy = 0; m.vz = 0; m.air = false
+        gs.events.push({ type: 'shatter', how, who: 'rival', x: m.x, y: m.y, z: m.z })
+        return
+    }
+    if (gs.invulnT > 0) return
     gs.deaths++
     gs.lives--
     gs.phase = 'dying'
@@ -150,6 +184,9 @@ function respawn(gs) {
     if (gs.lives <= 0) { gs.end = 'over'; gs.events.push({ type: 'over' }); return }
     const R = RACES[gs.raceIdx]
     gs.m = { x: R.start.c + 0.5, y: R.start.r + 0.5, vx: 0, vy: 0, z: gs.heights[R.start.r][R.start.c], vz: 0, air: false, zFrom: 0, dir: [1, 1] }
+    // #9520 gap 6: a player death re-seats both marbles at the start — the
+    // rival owes the player the same fair beat it owes itself.
+    if (gs.withRival) spawnRival(gs)
     gs.phase = 'play'
     gs.events.push({ type: 'respawn', race: gs.raceIdx })
 }
@@ -161,8 +198,13 @@ function addScore(gs, pts) {
 
 // ---------------------------------------------------------------- hazards ----
 function updateSteelies(gs) {
-    const m = gs.m
+    // #9520 gap 6: with a rival seated the hunt has two bodies — each steelie
+    // chases the NEAREST live marble (a dead rival is scenery). Solo keeps
+    // exactly one target, so the old behaviour is byte-identical.
+    const R = gs.rival && !gs.rival.dead ? gs.rival : null
     for (const s of gs.steelies) {
+        let m = gs.m
+        if (R && Math.hypot(R.x - s.x, R.y - s.y) < Math.hypot(gs.m.x - s.x, gs.m.y - s.y)) m = R
         // a steelie holds its post: it chases what strays near, but will not
         // leave its stretch of the course (and climbs no more than one step)
         const homeD = Math.hypot(m.x - s.hx, m.y - s.hy)
@@ -189,7 +231,7 @@ function updateSteelies(gs) {
                 m.vx += kx * CFG.knock; m.vy += ky * CFG.knock
                 if (!m.air) m.vz = Math.max(m.vz, 0.10)
                 gs.knockT = 40
-                gs.events.push({ type: 'steelieHit', x: m.x, y: m.y })
+                gs.events.push({ type: 'steelieHit', x: m.x, y: m.y, ...(m === gs.rival ? { who: 'rival', z: m.z } : {}) })
             }
             // equal and opposite: the two marbles part, no cannon-fodder cornering
             const sxn = s.x - kx * 0.5, syn = s.y - ky * 0.5
@@ -211,6 +253,9 @@ function updateHammers(gs) {
         const low = Math.abs(ang) < CFG.hammerLow
         h.hx = hx; h.hy = hy; h.low = low
         if (low && !m.air && Math.hypot(m.x - hx, m.y - hy) < CFG.hammerR) killMarble(gs, 'hammer')
+        // #9520 gap 6: the swing does not know whose marble it is
+        const R = gs.rival
+        if (R && !R.dead && !R.air && Math.hypot(R.x - hx, R.y - hy) < CFG.hammerR) killMarble(gs, 'hammer', R)
     }
 }
 
@@ -221,11 +266,15 @@ function updateMunchers(gs) {
         mo.open = ph < CFG.munchSnap
         mo.snapping = ph >= CFG.munchSnap && ph < CFG.munchSnap + CFG.munchHold
         if (ph === CFG.munchSnap && Math.hypot(m.x - (mo.c + 0.5), m.y - (mo.r + 0.5)) < CFG.munchR) killMarble(gs, 'munch')
+        // #9520 gap 6: the jaw snaps on both marbles alike
+        const R = gs.rival
+        if (ph === CFG.munchSnap && R && !R.dead && Math.hypot(R.x - (mo.c + 0.5), R.y - (mo.r + 0.5)) < CFG.munchR) killMarble(gs, 'munch', R)
     }
 }
 
 function updateSlinkies(gs) {
     const m = gs.m
+    const R = gs.rival
     for (const s of gs.slinkies) {
         if (s.cool > 0) { s.cool--; continue }
         if (Math.hypot(m.x - (s.c + 0.5), m.y - (s.r + 0.5)) < CFG.slinkyR && !m.air) {
@@ -235,20 +284,43 @@ function updateSlinkies(gs) {
             m.vx *= 1.15; m.vy *= 1.15
             gs.events.push({ type: 'bounce', x: m.x, y: m.y })
         }
+        // #9520 gap 6: the rival feels the same slinkies — acid kills it
+        // (rival-local, the loop continues), green bounces it. The cooldown is
+        // shared, so one slinky serves one bounce per 30 ticks for both.
+        if (R && !R.dead && s.cool <= 0 && Math.hypot(R.x - (s.c + 0.5), R.y - (s.r + 0.5)) < CFG.slinkyR && !R.air) {
+            if (s.acid) { killMarble(gs, 'acid', R); continue }
+            s.cool = 30
+            R.vz = CFG.slinkyUp
+            R.vx *= 1.15; R.vy *= 1.15
+            gs.events.push({ type: 'bounce', x: R.x, y: R.y, who: 'rival' })
+        }
     }
 }
 
 function updateWave(gs) {
     const m = gs.m
-    if (m.air) return
+    const R = gs.rival
+    const inBand = (mm, w) => mm.x >= w.x0 + 0.5 && mm.x <= w.x1 + 0.5 && mm.y >= w.y0 + 0.5 && mm.y <= w.y1 + 0.5
     for (const w of gs.waves) {
-        if (m.x < w.x0 + 0.5 || m.x > w.x1 + 0.5 || m.y < w.y0 + 0.5 || m.y > w.y1 + 0.5) continue
-        const s = Math.sin((m.x - gs.tick * w.speed * 2) * 0.55)
-        const prev = Math.sin((m.x - (gs.tick - 1) * w.speed * 2) * 0.55)
-        if (prev <= 0.97 && s > 0.97) {
-            m.vx += w.dir * CFG.throwVX
-            m.vz = CFG.throwVZ
-            gs.events.push({ type: 'throw', x: m.x, y: m.y })
+        // the player (air skips the swell, as before)
+        if (!m.air && inBand(m, w)) {
+            const s = Math.sin((m.x - gs.tick * w.speed * 2) * 0.55)
+            const prev = Math.sin((m.x - (gs.tick - 1) * w.speed * 2) * 0.55)
+            if (prev <= 0.97 && s > 0.97) {
+                m.vx += w.dir * CFG.throwVX
+                m.vz = CFG.throwVZ
+                gs.events.push({ type: 'throw', x: m.x, y: m.y })
+            }
+        }
+        // #9520 gap 6: the rival rides the same swell
+        if (R && !R.dead && !R.air && inBand(R, w)) {
+            const s = Math.sin((R.x - gs.tick * w.speed * 2) * 0.55)
+            const prev = Math.sin((R.x - (gs.tick - 1) * w.speed * 2) * 0.55)
+            if (prev <= 0.97 && s > 0.97) {
+                R.vx += w.dir * CFG.throwVX
+                R.vz = CFG.throwVZ
+                gs.events.push({ type: 'throw', x: R.x, y: R.y, who: 'rival' })
+            }
         }
     }
 }
@@ -333,6 +405,94 @@ function updateMarble(gs, inp) {
     }
 }
 
+// #9520 gap 6: the rival marble runs the player's terrain physics — duplicated
+// rather than parameterised because updateMarble is coupled to gs.invulnT and
+// the phase machine, and the rival owes neither. Rival death is rival-local
+// (killMarble's rival branch): the respawnT countdown here re-seats it at the
+// start with fresh invulnerability. The rival never scores and never clears —
+// checkGoal owns its goal check (rivalWon). Input arrives on the input object
+// from the shell; sim.js never imports the planner (that cycle is the reason).
+function updateRival(gs, inp) {
+    const r = gs.rival
+    if (r.dead) {
+        if (--r.respawnT <= 0) {
+            const R = RACES[gs.raceIdx]
+            r.x = R.start.c + 0.5; r.y = R.start.r + 0.5
+            r.vx = 0; r.vy = 0; r.z = gs.heights[R.start.r][R.start.c]; r.vz = 0
+            r.air = false; r.zFrom = 0; r.dir = [1, 1]
+            r.dead = false; r.invulnT = CFG.respawnInvuln
+        }
+        return
+    }
+    if (r.invulnT > 0) r.invulnT--
+    let ix = 0, iy = 0
+    if (inp.left) ix -= 1
+    if (inp.right) ix += 1
+    if (inp.up) iy -= 1
+    if (inp.down) iy += 1
+    const e = 0.25
+    const gz = groundAt(gs, r.x, r.y)
+
+    let ax = 0, ay = 0
+    if (!r.air) {
+        if (gz == null) {
+            r.air = true; r.zFrom = r.z; r.vz = Math.min(r.vz, 0)
+            gs.events.push({ type: 'overEdge', x: r.x, y: r.y, who: 'rival' })
+        } else {
+            const an = inp.analog
+            const amag = an ? Math.hypot(an.x, an.y) : 0
+            if (an && amag > 0.05) {
+                const [wx, wy] = screenToWorld(an.x, an.y)
+                ax += wx * amag * CFG.acc; ay += wy * amag * CFG.acc
+                r.dir = [Math.sign(wx) || r.dir[0], Math.sign(wy) || r.dir[1]]
+            } else if (ix !== 0 || iy !== 0) {
+                const [wx, wy] = screenToWorld(ix, iy)
+                ax += wx * CFG.acc; ay += wy * CFG.acc
+                r.dir = [Math.sign(wx) || r.dir[0], Math.sign(wy) || r.dir[1]]
+            }
+            const gx = (groundAt(gs, r.x + e, r.y) ?? gz) - (groundAt(gs, r.x - e, r.y) ?? gz)
+            const gy = (groundAt(gs, r.x, r.y + e) ?? gz) - (groundAt(gs, r.x, r.y - e) ?? gz)
+            const sg = gs.race.reversed ? 1 : -1 // SILLY falls uphill
+            ax += sg * gx * CFG.slopeK
+            ay += sg * gy * CFG.slopeK
+            if (gs.race.reversed) ay -= CFG.sillyBias
+            if (ax * r.vx + ay * r.vy < 0) { ax *= CFG.brakeBoost; ay *= CFG.brakeBoost }
+            r.vx += ax; r.vy += ay
+            r.z = gz
+        }
+    } else {
+        r.vz -= CFG.grav
+        r.z += r.vz
+        const g = groundAt(gs, r.x, r.y)
+        if (g != null && r.vz < 0 && r.z <= g + 0.02) {
+            const drop = r.zFrom - g
+            if (drop > BREAKDROP) { killMarble(gs, 'shatter', r); return }
+            r.z = g; r.air = false; r.vz = 0
+            if (gs.race.reversed && drop > 0) {
+                const bv = trampVz(drop, g, CFG.grav)
+                if (bv > 0) { r.air = true; r.zFrom = g; r.z = g; r.vz = bv }
+            }
+            gs.events.push({ type: 'land', drop, x: r.x, y: r.y, who: 'rival' })
+        } else if (g == null && r.z <= -1.5) {
+            killMarble(gs, 'void', r)
+            return
+        }
+    }
+    const braking = ax * r.vx + ay * r.vy < 0
+    r.vx *= braking ? CFG.brakeFric : CFG.fric
+    r.vy *= braking ? CFG.brakeFric : CFG.fric
+    const sp = Math.hypot(r.vx, r.vy)
+    if (sp > CFG.maxV) { r.vx *= CFG.maxV / sp; r.vy *= CFG.maxV / sp }
+    const nx = r.x + r.vx, ny = r.y + r.vy
+    // off the grid edge is the void
+    if (nx < 0 || ny < 0 || nx >= GRID || ny >= GRID) { killMarble(gs, 'void', r); return }
+    r.x = nx; r.y = ny
+    if (!r.air) {
+        const g2 = groundAt(gs, r.x, r.y)
+        if (g2 != null) r.z = g2
+    }
+}
+
 // ---------------------------------------------------------------- clock ----
 function updateClock(gs) {
     gs.timeT--
@@ -353,9 +513,9 @@ function updateClock(gs) {
 
 function checkGoal(gs) {
     const m = gs.m
-    if (m.air) return
     const g = gs.race.goal
-    if (Math.hypot(m.x - (g.c + 0.5), m.y - (g.r + 0.5)) < CFG.goalR) {
+    // the player's check runs first — the player wins ties
+    if (!m.air && Math.hypot(m.x - (g.c + 0.5), m.y - (g.r + 0.5)) < CFG.goalR) {
         const secs = Math.max(0, Math.ceil(gs.timeT / 60))
         const pts = secs * 100 * (gs.raceIdx + 1)
         addScore(gs, pts)
@@ -363,6 +523,17 @@ function checkGoal(gs) {
         gs.phase = 'clear'
         gs.phaseT = CFG.clearT
         gs.events.push({ type: 'raceClear', race: gs.raceIdx, secs, pts })
+    }
+    // #9520 gap 6: the rival's goal — only while still in play (a same-tick
+    // player clear wins). A rival win costs the player a life and reuses the
+    // dying→respawn beat: the world freezes briefly, then both marbles re-seat
+    // at the start. gs.deaths is the player's stat; it stays put.
+    const r = gs.rival
+    if (gs.phase === 'play' && r && !r.dead && !r.air &&
+        Math.hypot(r.x - (g.c + 0.5), r.y - (g.r + 0.5)) < CFG.goalR) {
+        gs.lives--
+        gs.phase = 'dying'; gs.phaseT = CFG.deathT
+        gs.events.push({ type: 'rivalWon', race: gs.raceIdx })
     }
 }
 
@@ -399,6 +570,10 @@ export function step(gs, inp) {
     if (gs.phase !== 'play') return gs
     updateMarble(gs, inp)
     if (gs.phase !== 'play') return gs
+    // #9520 gap 6: the rival rides the same terrain pass, before the hazards
+    // so they see its new position. A rival death never changes the phase, so
+    // no phase re-check is needed between the two.
+    if (gs.rival) updateRival(gs, inp.rival || {})
     updateSteelies(gs)
     updateHammers(gs)
     updateMunchers(gs)
@@ -416,6 +591,13 @@ export function stateHash(gs) {
         gs.tick, gs.raceIdx, gs.score, gs.lives, gs.phase, gs.end || '-',
         gs.timeT, gs.clears, gs.deaths,
         m.x.toFixed(3), m.y.toFixed(3), m.vx.toFixed(4), m.vy.toFixed(4), m.z.toFixed(2), m.vz.toFixed(3), m.air ? 'A' : 'R',
+        // #9520 gap 6: the rival rides the hash only when seated — the pinned
+        // solo hashes are untouched (gs.rival is null in every solo build).
+        ...(gs.rival ? [
+            gs.rival.x.toFixed(3), gs.rival.y.toFixed(3), gs.rival.vx.toFixed(4), gs.rival.vy.toFixed(4),
+            gs.rival.z.toFixed(2), gs.rival.vz.toFixed(3), gs.rival.air ? 'A' : 'R',
+            gs.rival.dead ? 'D' : 'L', gs.rival.invulnT | 0,
+        ] : []),
         ...gs.steelies.map((s) => `${s.x.toFixed(2)},${s.y.toFixed(2)}`),
         ...gs.munchers.map((mo) => `${mo.c}${mo.r}${(gs.tick + mo.phase) % CFG.munchCycle}`),
         ...gs.slinkies.map((s) => `${s.c}${s.r}s${s.cool}`),

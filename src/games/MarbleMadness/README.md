@@ -208,8 +208,16 @@ seven player-visible bullets below.*
   decline + teach chip, fresh bench re-seats, release); marblecheck pins the
   wiring source-side; marbleplay drives the whole arc with real keys.*
 - *The 1984 cabinet shipped simultaneous two-player; this build is solo
-  only — no CPU opponent and no second keyboard seat. Open — scout round
-  #1.*
+  only — no CPU opponent and no second keyboard seat. Closed by #9520 gap 6:
+  `gs.rival` is a second full-physics marble (same terrain law, hazards feel
+  it, `null` in solo so every pinned solo hash never moves), fed through the
+  input object — sim.js never imports the planner. Attract keys C = VS CPU
+  (the default, per Jon: works on phones, gives the harness an autopilot) and
+  P = desktop 2P (P2 rides WASD; no second touchpad). The rival's goal fires
+  `rivalWon` — one life, dying beat, both marbles re-seat; the player wins
+  ties. The CPU re-decides on a 12-tick reaction lag (two synced BFS drivers
+  make a mirror, not an opponent). A rival death is rival-local news: no
+  lives, no phase machine — it re-seats after `rivalRespawn` ticks.*
 
 *Gap 1 of the first pass asked for "the Marsyas full theme" — closed by #1752
 with an original bed in the same idiom; a literal transcription stays

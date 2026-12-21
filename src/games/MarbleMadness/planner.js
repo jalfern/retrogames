@@ -114,12 +114,17 @@ function rayToBlock(gs, x, y, ux, uy, reach) {
     return Infinity
 }
 
-export function decide(gs) {
+// #9520 gap 6: decide() steers any marble. `m` is the marble to steer (default
+// the player's), `C` is where the route/brake cache lives (default gs — so the
+// solo call sites, plan() and the attract script are bit-identical). The CPU
+// rival seat calls decide(gs, gs.rival, gs.rival): same BFS arc-steer, caches
+// on the rival, terrain shared from gs. sim.js never imports this file (the
+// cycle is why the rival's input travels on the input object from the shell).
+export function decide(gs, m = gs.m, C = gs) {
     const out = { left: false, right: false, up: false, down: false }
-    const m = gs.m
     if (gs.phase !== 'play' || m.air) return out
-    if (!gs._path || !gs._path.length || gs._pathRace !== gs.raceIdx || gs._pathT <= 0 ||
-        Math.hypot(m.x - (gs._path[0][1] + 0.5), m.y - (gs._path[0][0] + 0.5)) > 3.5) {
+    if (!C._path || !C._path.length || C._pathRace !== gs.raceIdx || C._pathT <= 0 ||
+        Math.hypot(m.x - (C._path[0][1] + 0.5), m.y - (C._path[0][0] + 0.5)) > 3.5) {
         const pr = Math.floor(m.y), pc = Math.floor(m.x)
         const fresh = bfsPath(gs, pr, pc, gs.race.goal.r, gs.race.goal.c, true, 1)
             || bfsPath(gs, pr, pc, gs.race.goal.r, gs.race.goal.c, true, 2)
@@ -127,15 +132,15 @@ export function decide(gs) {
             || bfsPath(gs, pr, pc, gs.race.goal.r, gs.race.goal.c, false, 2)
         // a transient block (steelie idling in a doorway) must never freeze the
         // pilot — an old route beats no route
-        if (fresh.length || !gs._path || !gs._path.length) gs._path = fresh
-        gs._pathRace = gs.raceIdx
-        gs._pathT = 22
+        if (fresh.length || !C._path || !C._path.length) C._path = fresh
+        C._pathRace = gs.raceIdx
+        C._pathT = 22
     }
-    gs._pathT--
-    if (!gs._path.length) return out
+    C._pathT--
+    if (!C._path.length) return out
 
     // polyline with cumulative arc length, anchored at the marble's own cell
-    const pts = [[m.x, m.y], ...gs._path.map(([r, c]) => [c + 0.5, r + 0.5])]
+    const pts = [[m.x, m.y], ...C._path.map(([r, c]) => [c + 0.5, r + 0.5])]
     const cum = [0]
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
     const total = cum[cum.length - 1]
@@ -198,16 +203,16 @@ export function decide(gs) {
     // cornering near a void trips the brake before momentum does the killing.
     // Release needs a clear margin, so the latch never chatters with the steer.
     const stopD = 0.1 + sp * 6 + sp * sp * 12
-    const margin = gs._brake ? 1.5 : 0
+    const margin = C._brake ? 1.5 : 0
     const vhatX = sp > 0.02 ? m.vx / sp : sx
     const vhatY = sp > 0.02 ? m.vy / sp : sy
     const d = Math.min(rayToBlock(gs, m.x, m.y, vhatX, vhatY, stopD + margin),
         rayToBlock(gs, m.x, m.y, sx, sy, stopD + margin))
-    if (gs._brake) gs._brake = sp >= 0.025 && d <= stopD + 1.5
-    else gs._brake = sp >= 0.025 && d < stopD
+    if (C._brake) C._brake = sp >= 0.025 && d <= stopD + 1.5
+    else C._brake = sp >= 0.025 && d < stopD
 
     let dx = sx, dy = sy
-    if (gs._brake) {
+    if (C._brake) {
         // hard brake against momentum; steer only with the component of the
         // path direction PERPENDICULAR to velocity — a steer term pointing
         // along the braked axis would push straight into the lip it just saw
