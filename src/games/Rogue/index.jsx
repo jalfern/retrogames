@@ -633,8 +633,19 @@ export default function RogueGame() {
 
   const handleMobileAction = useCallback((action) => {
     releaseWatch(false) // #1637: the pad takes over before it acts
+    // #9475: the aim prompt is the one menu that lives on the play screen —
+    // the pad stays mounted, so make it mobile-native there: the direction
+    // keys fire the missile (desktop's arrows), the centre · cancels
+    // (desktop's `.`), mirroring the keydown arm at the aim branch.
+    if (state.phase === 'aim') {
+      if (action.type === 'MOVE') {
+        dispatch({ type: 'THROW', index: state.aimIndex ?? -1, dx: action.dx, dy: action.dy })
+        return
+      }
+      if (action.type === 'SEARCH') { dispatch({ type: 'CLOSE_MENU' }); return }
+    }
     dispatch(action)
-  }, [releaseWatch])
+  }, [releaseWatch, state])
 
   const { player, phase, messages, dungeonLevel, finalScore, killer, won } = state
   // #1637: the dungeon only drives while phase is playing — every menu/help/
@@ -661,6 +672,11 @@ export default function RogueGame() {
     // give every screen a band clear of it (buttons top out ~40px + safe area).
     paddingTop: 'calc(4.75rem + var(--sat, 0px))',
   }
+
+  // #9475 — the phone soft-lock: every menu screen is an early return, so the
+  // d-pad unmounts with it and the only cancel was Escape (a phone has none).
+  // A tap anywhere on a menu now cancels it — the same action as Escape.
+  const closeMenu = () => dispatch({ type: 'CLOSE_MENU' })
 
   // ── GAME OVER ──────────────────────────────────────────────
   if (phase === 'gameover') {
@@ -729,7 +745,8 @@ export default function RogueGame() {
   // worn, so the inventory filter below would show nothing).
   if (phase === 'wear_hand') {
     return (
-      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt">
+      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
+           onPointerDown={closeMenu}>
         <div style={{ padding: '16px', overflowY: 'auto', flex: 1 }}>
           <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px', borderBottom: '1px solid #333', paddingBottom: '6px' }}>
             Left hand or right hand?
@@ -747,7 +764,8 @@ export default function RogueGame() {
     if (player.rings.left) worn.push({ hand: 'left', ring: player.rings.left })
     if (player.rings.right) worn.push({ hand: 'right', ring: player.rings.right })
     return (
-      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt">
+      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
+           onPointerDown={closeMenu}>
         <div style={{ padding: '16px', overflowY: 'auto', flex: 1 }}>
           <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px', borderBottom: '1px solid #333', paddingBottom: '6px' }}>
             {menuPhaseTitle.takeoff_ring}
@@ -776,7 +794,8 @@ export default function RogueGame() {
         : player.inventory.map((item, i) => ({ item, i }))
 
     return (
-      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt">
+      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
+           onPointerDown={closeMenu}>
         <div style={{ padding: '16px', overflowY: 'auto', flex: 1 }}>
           <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px', borderBottom: '1px solid #333', paddingBottom: '6px' }}>
             {menuPhaseTitle[phase]}
@@ -873,7 +892,8 @@ export default function RogueGame() {
       ['S', 'The snake recoils and flees for good after it bites you'],
     ]
     return (
-      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt">
+      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
+           onPointerDown={closeMenu}>
         <div style={{ padding: '16px', overflowY: 'auto', flex: 1, display: 'flex', gap: '40px', flexWrap: 'wrap' }}>
           <div>
             <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px' }}>Commands</div>
