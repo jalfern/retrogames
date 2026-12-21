@@ -106,7 +106,7 @@ import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, C
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, PARK5_RAILS, LOT_SEAT, LOT_BOUND, PARK6, park6Height, MEZZ6, RAMP6, WALL6, WINDOW6, KICKER6, MOUND6, DESKS6, DESK6_H, TERMINAL_RAILS, TERMINAL_SEAT, TERMINAL_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS, PARK7, park7Height, STACKS7, YARDS_SEAT, YARDS_BOUND, YARDS_RAILS } from '../src/games/GrindCity/park.js'
-import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
+import { BAR, PARK_BEDS, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
 import { districtAt, surfaceLaw, STEEL_FINISH, steelFor, LOT_COURT } from '../src/games/GrindCity/surfaces.js' // #8840 — THE SKATE SURFACES: the law module under test — the five districts' ground languages + the steel's finish table; the surfacesflat mutant reads its mutated source below
@@ -305,7 +305,7 @@ if (MUTI > -1 && !MUT) {
         'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute',
         'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire',
         'copingverbs', 'lot-link', 'quarry-link', 'quarry-link-south', 'commons-link', 'terminal-link',
-        'fliquiet', 'floatquiet', 'civildrop']
+        'fliquiet', 'floatquiet', 'civildrop', 'parkbedflat']
     const survived = []
     const crashed = []
     const anchored = []
@@ -826,6 +826,36 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('bed: voices well-formed (finite pitch, sane levels)', shapesOk)
     ok('bed: scheduler wraps cleanly (negative indices)',
         JSON.stringify(bedVoices(-3)) === JSON.stringify(bedVoices(13)) && bedVoices(BAR).length === bar[0].length)
+    // scout round 8 — the bed reads the park (#7803's THPS bar): every ridden
+    // stage's park key names a bed, no stage's park is left on the fallback, and
+    // the fallback itself stays byte-identical to the shipped PLAZA groove.
+    // MUT=parkbedflat ignores the park argument (every bed answers PLAZA — the
+    // single-groove bug returns, the distinct law sees red).
+    {
+        const BV = (i, park) => (MUT === 'parkbedflat' ? bedVoices(i) : bedVoices(i, park))
+        const parkKeys = STAGES.map((s) => s.park)
+        const named = parkKeys.every((k) => PARK_BEDS[k])
+        ok('bed: every stage park names a bed', named,
+            `parks=${[...new Set(parkKeys)].length} missing=${parkKeys.filter((k) => !PARK_BEDS[k]).join(',') || 'none'}`)
+        const junk = [undefined, null, 42, {}, '', 'not-a-park']
+        const fallbackOk = junk.every((j) =>
+            JSON.stringify(bedVoices(5, j)) === JSON.stringify(bedVoices(5)))
+        ok('bed: junk park falls back to the shipped groove', fallbackOk)
+        // Each park's bar must differ from PLAZA's — a bed that answers
+        // identically is the single-groove bug wearing a second name.
+        const plazaBar = JSON.stringify(Array.from({ length: BAR }, (_, i) => bedVoices(i, 'PLAZA')))
+        const distinct = new Set(Object.keys(PARK_BEDS).filter((k) =>
+            JSON.stringify(Array.from({ length: BAR }, (_, i) => BV(i, k))) !== plazaBar))
+        ok('bed: parks actually sound different from PLAZA',
+            distinct.size >= 3, `${distinct.size} distinct of ${Object.keys(PARK_BEDS).length} beds`)
+        // Well-formedness across every bed, not just the fallback: finite pitch,
+        // sane levels, ≤3 voices per step.
+        const allOk = Object.entries(PARK_BEDS).every(([k]) =>
+            Array.from({ length: BAR }, (_, i) => BV(i, k))
+                .every((vs) => vs.length <= 3 && vs.every((n) =>
+                    n.d > 0 && n.g > 0 && n.g < 0.3 && (n.hat || (isFinite(n.f) && n.f > 40 && n.f < 1200)))))
+        ok('bed: every park bed is well-formed', allOk)
+    }
     let mono = true
     let prev = null
     for (let k = 0; k <= 9; k += 0.5) {
