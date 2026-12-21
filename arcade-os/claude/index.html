@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sunset Run · Claude entry</title>
+<meta name="theme-color" content="#211041">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sunset Run">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:,">
+<style>
+/* Arcade OS round 1 — Claude entry. One page, no dependencies.
+   Rule of the design: the game owns every pixel; controls and HUD float inside the safe area. */
+:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);
+  --ink:#140d29;--cream:#fff4c9;--mint:#74fff1;--pink:#ff376f;--glass:rgba(20,13,41,.58);--edge:rgba(255,244,201,.34)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#100d27;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;font:600 14px/1.25 ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--cream);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+/* The canvas bleeds under the notch, the home indicator and the rounded corners. */
+#game{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none}
+.layer{position:fixed;inset:0;pointer-events:none}
+/* HUD: inside the safe area, never under a notch. */
+#hud{padding:calc(var(--st) + 8px) calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px);display:flex;align-items:flex-start;gap:8px}
+.pill{background:var(--glass);border:1px solid var(--edge);border-radius:999px;padding:6px 11px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill b{color:var(--mint)}
+#bar{position:fixed;left:0;right:0;top:0;height:calc(var(--st) + 3px);background:linear-gradient(90deg,var(--mint) var(--p,0%),rgba(255,255,255,.12) 0)}
+.sp{flex:1}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;touch-action:none}
+.chip{pointer-events:auto;width:40px;height:40px;border-radius:12px;background:var(--glass);border:1px solid var(--edge);display:grid;place-items:center;font-size:17px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.chip[hidden]{display:none}
+/* Controls */
+#pad{pointer-events:auto}
+.zone{position:absolute;pointer-events:none}
+.btn{position:absolute;pointer-events:none;border-radius:50%;display:grid;place-items:center;text-align:center;font-weight:800;letter-spacing:.04em;
+  background:var(--glass);border:2px solid var(--edge);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);transition:transform .06s,background .06s}
+.btn.on{transform:scale(.94);background:rgba(116,255,241,.34);border-color:var(--mint)}
+.btn.brake.on{background:rgba(255,55,111,.4);border-color:var(--pink)}
+.btn small{display:block;font-size:10px;font-weight:600;opacity:.75;letter-spacing:.06em}
+#ring{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:2px solid var(--edge);background:rgba(20,13,41,.28);display:none}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(116,255,241,.55);border:2px solid var(--mint)}
+.arrow{position:absolute;top:50%;font-size:34px;opacity:.34;transform:translateY(-50%)}
+#tilt{position:absolute;left:50%;bottom:calc(var(--sb) + 22px);width:150px;height:10px;margin-left:-75px;border-radius:9px;background:var(--glass);border:1px solid var(--edge);display:none}
+#tilt i{position:absolute;top:-4px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--mint)}
+#ctl{pointer-events:auto;position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 54px);font-size:12px;opacity:.92}
+#msg{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;transition:opacity .25s}
+#msg .big{font-size:clamp(22px,6vw,34px);font-weight:900;letter-spacing:.06em;text-shadow:0 2px 0 var(--ink),0 0 18px rgba(255,133,108,.8)}
+#msg .how{margin-top:8px;display:inline-block;max-width:86vw;white-space:normal}
+#hint{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 58px);max-width:88vw;white-space:normal;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+/* Sheet: controller picker, screen, results, device facts */
+#sheet{position:fixed;inset:0;background:rgba(16,13,39,.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;pointer-events:auto;overflow:auto;touch-action:pan-y;
+  padding:calc(var(--st) + 14px) calc(var(--sr) + 14px) calc(var(--sb) + 18px) calc(var(--sl) + 14px)}
+#sheet.open{display:block}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:20px;margin:0;letter-spacing:.04em}h2{font-size:12px;margin:6px 0 0;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{touch-action:manipulation;text-align:left;border-radius:14px;border:2px solid var(--edge);background:rgba(255,255,255,.05);padding:10px 12px;min-height:92px;display:flex;flex-direction:column;gap:4px}
+.card.sel{border-color:var(--mint);background:rgba(116,255,241,.14)}
+.card .n{font-size:15px;font-weight:800}.card .d{font-weight:500;font-size:12px;opacity:.85}.card .r{margin-top:auto;font-size:11px;color:var(--mint);font-variant-numeric:tabular-nums}
+.card .tag{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:var(--mint);border-radius:5px;padding:1px 5px;align-self:flex-start}
+.go{touch-action:manipulation;border-radius:12px;padding:12px 16px;background:var(--mint);color:var(--ink);font-weight:900;letter-spacing:.05em}
+.alt{touch-action:manipulation;border-radius:12px;padding:11px 14px;border:1px solid var(--edge);background:rgba(255,255,255,.06)}
+.alt.on{border-color:var(--mint);color:var(--mint)}
+.note{font-weight:500;font-size:12.5px;opacity:.85;line-height:1.45}
+pre{margin:0;white-space:pre-wrap;word-break:break-word;font:500 11.5px/1.5 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.3);border:1px solid var(--edge);border-radius:10px;padding:10px;-webkit-user-select:text;user-select:text}
+#probe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="bar"></div>
+
+<div id="pad" class="layer">
+  <div id="ring"><div id="knob"></div></div>
+  <div id="lz" class="zone"><span class="arrow" style="left:calc(var(--sl) + 14px)">◀</span><span class="arrow" style="right:calc(var(--sr) + 14px)">▶</span></div>
+  <div id="bBoost" class="btn boost">BOOST</div>
+  <div id="bBrake" class="btn brake">BRAKE</div>
+  <div id="tilt"><i></i></div>
+</div>
+
+<div id="hud" class="layer">
+  <div class="pill">GATES <b id="hG">0</b>/<span id="hT">20</span></div>
+  <div class="pill"><b id="hS">0</b> km/h</div>
+  <div class="pill" id="hC">0.0s</div>
+  <div class="sp"></div>
+  <button id="fs" class="chip" aria-label="Full screen" hidden>⤢</button>
+  <button id="pause" class="chip" aria-label="Pause and options">☰</button>
+</div>
+<button id="ctl" class="pill" aria-label="Change controller"></button>
+<div id="msg"><div class="big" id="mBig">TAP TO PLAY</div><div class="pill how" id="mHow"></div></div>
+<div id="hint" class="pill"></div>
+
+<div id="sheet"><div class="wrap">
+  <div class="row"><h1 id="sTitle">Paused</h1><div class="sp"></div><button class="go" id="resume">PLAY</button></div>
+  <div id="result" class="note" hidden></div>
+  <h2>Controller</h2>
+  <div class="cards" id="cards"></div>
+  <div class="row">
+    <button class="alt" id="swap">Swap hands</button>
+    <button class="alt" id="flip" hidden>Reverse tilt</button>
+  </div>
+  <h2>Screen</h2>
+  <div class="row">
+    <button class="alt" id="fs2" hidden>Full screen</button>
+    <button class="alt" id="fsAuto" hidden>Go full screen when I start</button>
+    <button class="alt" id="lock" hidden>Lock sideways</button>
+  </div>
+  <div class="note" id="screenNote"></div>
+  <h2>This device, observed just now</h2>
+  <pre id="facts"></pre>
+  <div class="row"><button class="alt" id="copy">Copy report</button><span class="note" id="copied"></span></div>
+</div></div>
+<div id="probe"></div>
+
+<script src="run.js"></script>
+<script>
+'use strict'
+/* ---------- the game descriptor: what a game would declare in the arcade's registry ---------- */
+const GAME={id:'sunset-run',label:'SUNSET RUN',fallback:'slide',controllers:['slide','point','lanes','tilt']}
+const CTL={
+  slide:{name:'Thumb slide',mode:'flow',how:'Drag a thumb left or right to steer. Hold BOOST.',short:'Drag to steer',best:'Analog steering'},
+  point:{name:'Follow finger',mode:'point',how:'Touch the road: the car goes under your finger.',short:'Touch where to go',best:'Most direct'},
+  lanes:{name:'Tap lanes',mode:'step',how:'Tap the left or right side to change one lane.',short:'Tap a side',best:'One hand, no drift'},
+  tilt:{name:'Tilt',mode:'flow',how:'Tilt the phone like a wheel. Thumbs stay on BOOST and BRAKE.',short:'Tilt to steer',best:'Both thumbs free',needsMotion:true},
+}
+const $=id=>document.getElementById(id), LS={get(k,d){try{const v=localStorage.getItem('aos.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('aos.'+k,JSON.stringify(v))}catch{}}}
+const canvas=$('game'), run=createRun(canvas,'flow'), st=run.state
+const coarse=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+const standalone=()=>navigator.standalone===true||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement||null
+const canFS=!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)&&(document.fullscreenEnabled!==false)&&(document.webkitFullscreenEnabled!==false)
+const motionOK='DeviceOrientationEvent' in window
+
+/* ---------- preferences: per game first, then the player's last choice anywhere ---------- */
+let ctl=LS.get('ctl.'+GAME.id,null)||LS.get('ctl.last',null)||GAME.fallback
+if(!GAME.controllers.includes(ctl)||(ctl==='tilt'&&!motionOK))ctl=GAME.fallback
+let swap=LS.get('swap',false), flip=LS.get('tiltFlip',false), fsAuto=LS.get('fsAuto',false)
+let phase='attract'            // attract | playing | paused | done
+let hinted=LS.get('hinted',{})
+
+/* ---------- input state. Everything is cleared on any interrupt. ---------- */
+const inp={x:0,target:NaN,boost:false,brake:false}
+const touch={steer:null,ox:0,boost:new Set(),brake:new Set()}   // pointer ids
+const keys=new Set(); let padX=0,padBoost=false,padBrake=false,tiltX=0,tiltSamples=0,tiltState=motionOK?'not asked':'unsupported'
+const pulses=[]; let pulse=null        // lane taps: queued so a fast double tap is two lanes
+let lastSource='touch'
+function clearInputs(){inp.x=0;inp.boost=false;inp.brake=false;touch.steer=null;touch.boost.clear();touch.brake.clear();keys.clear();pulses.length=0;pulse=null;$('ring').style.display='none';paint()}
+
+/* ---------- layout: one table per controller, mirrored by "swap hands" ---------- */
+let W=0,H=0,L={}
+function layout(){
+  W=canvas.clientWidth;H=canvas.clientHeight
+  const cs=getComputedStyle($('probe')),sa={t:parseFloat(cs.paddingTop)||0,r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0}
+  const land=W>H, big=Math.round(Math.max(72,Math.min(104,Math.min(W,H)*.24))), small=Math.round(big*.74), m=14
+  const right=!swap                                  // buttons on the right unless swapped
+  const bx=s=>right?W-sa.r-m-s:sa.l+m
+  const bottom=H-sa.b-m
+  // BOOST is the big one under the thumb; BRAKE sits above it. Tilt and lanes split them across both corners.
+  if(ctl==='tilt'||ctl==='lanes'){
+    L.boost={x:W-sa.r-m-big,y:bottom-big,s:big}; L.brake={x:sa.l+m,y:bottom-big,s:big}
+    if(swap){const t=L.boost;L.boost=L.brake;L.brake=t}
+  }else{
+    L.boost={x:bx(big),y:bottom-big,s:big}; L.brake={x:right?bx(big)+ (big-small):bx(big),y:bottom-big-small-12,s:small}
+  }
+  L.sa=sa;L.land=land
+  for(const [el,b] of [[$('bBoost'),L.boost],[$('bBrake'),L.brake]]){el.style.cssText=`left:${b.x}px;top:${b.y}px;width:${b.s}px;height:${b.s}px;font-size:${Math.round(b.s*.17)}px`}
+  $('lz').style.cssText=`left:0;right:0;top:${H*.3}px;height:${H*.4}px;display:${ctl==='lanes'&&coarse?'block':'none'}`
+  $('tilt').style.display=ctl==='tilt'?'block':'none'
+  $('bBoost').style.display=$('bBrake').style.display=coarse||lastSource==='touch'?'grid':'none'
+}
+const inBtn=(b,x,y)=>{const cx=b.x+b.s/2,cy=b.y+b.s/2,r=b.s/2+10;return (x-cx)**2+(y-cy)**2<=r*r}
+// Sunset Run's own geometry (from run.js): the car sits at W/2 + road*.47*position.
+const xToTarget=x=>{const road=Math.min(W*.44,H*.615);return Math.max(-1,Math.min(1,(x-W/2)/(road*.47)))}
+
+/* ---------- pointers: one handler, the controller decides what a touch means ---------- */
+const pad=$('pad')
+pad.addEventListener('pointerdown',e=>{
+  e.preventDefault(); lastSource=e.pointerType==='mouse'?'mouse':'touch'
+  if(phase!=='playing'){start();return}
+  const x=e.clientX,y=e.clientY
+  if(inBtn(L.boost,x,y)){touch.boost.add(e.pointerId);return paint()}
+  if(inBtn(L.brake,x,y)){touch.brake.add(e.pointerId);return paint()}
+  if(ctl==='lanes'){pulses.push(x<W/2?-1:1);buzz(8);return}
+  if(ctl==='tilt')return
+  if(touch.steer==null){touch.steer=e.pointerId;touch.ox=x
+    if(ctl==='slide'){const r=$('ring');r.style.display='block';r.style.left=x+'px';r.style.top=y+'px';knob(0)}
+    if(ctl==='point')inp.target=xToTarget(x)
+  }else if(ctl==='point'){touch.boost.add(e.pointerId);paint()}      // a second finger anywhere is BOOST
+},{passive:false})
+pad.addEventListener('pointermove',e=>{
+  if(e.pointerId!==touch.steer||phase!=='playing')return
+  const x=e.clientX
+  if(ctl==='slide'){const R=Math.max(40,Math.min(64,W*.12));let d=x-touch.ox
+    if(Math.abs(d)>R){touch.ox=x-Math.sign(d)*R;d=Math.sign(d)*R;$('ring').style.left=touch.ox+'px'}   // the origin follows the thumb: you never run out of travel
+    inp.x=d/R;knob(inp.x)}
+  if(ctl==='point')inp.target=xToTarget(x)
+},{passive:false})
+function lift(e){
+  if(e.pointerId===touch.steer){touch.steer=null;if(ctl==='slide'){inp.x=0;$('ring').style.display='none'}}
+  touch.boost.delete(e.pointerId);touch.brake.delete(e.pointerId);paint()
+}
+pad.addEventListener('pointerup',lift);pad.addEventListener('pointercancel',lift);pad.addEventListener('lostpointercapture',lift)
+const knob=v=>{$('knob').style.transform=`translateX(${v*31}px)`}
+function paint(){$('bBoost').classList.toggle('on',boostHeld());$('bBrake').classList.toggle('on',brakeHeld())}
+const boostHeld=()=>touch.boost.size>0||keys.has('boost')||padBoost, brakeHeld=()=>touch.brake.size>0||keys.has('brake')||padBrake
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch{}}
+for(const t of ['gesturestart','gesturechange','contextmenu','dblclick','selectstart'])document.addEventListener(t,e=>e.preventDefault(),{passive:false})
+document.addEventListener('touchmove',e=>{if(!$('sheet').classList.contains('open'))e.preventDefault()},{passive:false})
+
+/* ---------- keyboard and gamepad: always live, no setting needed ---------- */
+const KEY={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'boost',KeyW:'boost',ShiftLeft:'boost',ShiftRight:'boost',ArrowDown:'brake',KeyS:'brake',Space:'brake'}
+addEventListener('keydown',e=>{
+  if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();return phase==='playing'?openSheet('Paused'):start()}
+  if(e.code==='KeyF'){e.preventDefault();return toggleFS()}
+  const k=KEY[e.code];if(!k)return;e.preventDefault();if(lastSource!=='keys'){lastSource='keys';layout()}
+  if($('sheet').classList.contains('open'))return
+  if(phase!=='playing'){if(e.code==='Space'||e.code==='Enter'||k==='boost')start();return}
+  keys.add(k);paint()
+})
+addEventListener('keyup',e=>{const k=KEY[e.code];if(k){keys.delete(k);paint()}})
+function pollPad(){
+  padX=0;padBoost=padBrake=false
+  const g=[...(navigator.getGamepads?navigator.getGamepads():[])].find(p=>p&&p.connected);if(!g)return
+  const ax=g.axes[0]||0,dp=(g.buttons[15]&&g.buttons[15].pressed?1:0)-(g.buttons[14]&&g.buttons[14].pressed?1:0)
+  padX=Math.abs(ax)>.12?ax:dp;padBoost=!!(g.buttons[0]&&g.buttons[0].pressed)||!!(g.buttons[7]&&g.buttons[7].value>.3)
+  padBrake=!!(g.buttons[1]&&g.buttons[1].pressed)||!!(g.buttons[2]&&g.buttons[2].pressed)||!!(g.buttons[6]&&g.buttons[6].value>.3)
+  if(padX||padBoost||padBrake)lastSource='gamepad'
+  const startBtn=g.buttons[9]&&g.buttons[9].pressed
+  if(startBtn&&!pollPad.was){phase==='playing'?openSheet('Paused'):start()} pollPad.was=startBtn
+  if(phase!=='playing'&&padBoost&&!pollPad.wasA&&!$('sheet').classList.contains('open'))start(); pollPad.wasA=padBoost
+}
+
+/* ---------- tilt ---------- */
+function onTilt(e){
+  if(e.gamma==null)return; tiltSamples++; tiltState='granted'
+  const a=(screen.orientation&&screen.orientation.angle)||window.orientation||0
+  let roll=a===90?e.beta:a===270||a===-90?-e.beta:a===180?-e.gamma:e.gamma     // ASSUMPTION until seen on a device: see the report
+  if(flip)roll=-roll
+  const dead=2.5,full=24, v=Math.abs(roll)<dead?0:(roll-Math.sign(roll)*dead)/(full-dead)
+  tiltX=Math.max(-1,Math.min(1,v)); $('tilt').firstElementChild.style.transform=`translateX(${tiltX*67}px)`
+}
+async function askMotion(){
+  if(!motionOK){tiltState='unsupported';return false}
+  try{
+    if(typeof DeviceOrientationEvent.requestPermission==='function'){tiltState=await DeviceOrientationEvent.requestPermission()}   // iOS: must come from a tap
+    else tiltState='no prompt needed'
+  }catch(err){tiltState='refused: '+(err&&err.name||'error')}
+  if(tiltState==='denied'||tiltState.startsWith('refused'))return false
+  removeEventListener('deviceorientation',onTilt);addEventListener('deviceorientation',onTilt);return true
+}
+
+/* ---------- screen: fullscreen where the browser has it, web-app mode where it does not ---------- */
+async function enterFS(){
+  const d=document.documentElement
+  try{if(d.requestFullscreen)await d.requestFullscreen({navigationUI:'hide'});else if(d.webkitRequestFullscreen)d.webkitRequestFullscreen()}catch(err){fsErr=err&&err.name}
+}
+let fsErr='',lockState='not tried',wake=null,wakeState='wakeLock' in navigator?'idle':'unsupported'
+function toggleFS(){if(!canFS)return;fsEl()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):enterFS()}
+async function toggleLock(){
+  const o=screen.orientation;if(!o||!o.lock){lockState='unsupported';return facts()}
+  try{if(lockState==='locked'){o.unlock();lockState='unlocked'}else{if(!fsEl())await enterFS();await o.lock('landscape');lockState='locked'}}catch(err){lockState='refused: '+(err&&err.name||'error')}
+  $('lock').classList.toggle('on',lockState==='locked');facts()
+}
+async function keepAwake(on){
+  if(!('wakeLock' in navigator))return
+  try{if(on&&!wake){wake=await navigator.wakeLock.request('screen');wakeState='held';wake.addEventListener('release',()=>{wake=null;wakeState='released'})}
+      else if(!on&&wake){await wake.release();wake=null}}catch(err){wakeState='refused: '+(err&&err.name||'error')}
+}
+for(const t of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(t,()=>{sync();interrupt('screen changed')})
+
+/* ---------- phases ---------- */
+function start(){
+  if($('sheet').classList.contains('open'))closeSheet()
+  if(phase==='done'){run.reset(CTL[ctl].mode)}
+  if(phase==='attract'&&fsAuto&&canFS&&!fsEl()&&!standalone())enterFS()     // only if the player asked for it; a plain tab starts instantly
+  if(ctl==='tilt'&&tiltSamples===0)askMotion()      // start() always runs inside a tap, which is what iOS needs to grant motion
+  phase='playing';last=0;tiltWait=0;keepAwake(true);$('msg').style.opacity=0
+  if(!hinted[ctl]&&lastSource==='touch'){hinted[ctl]=1;LS.set('hinted',hinted);const h=$('hint');h.textContent=CTL[ctl].how;h.style.opacity=1;setTimeout(()=>h.style.opacity=0,3200)}
+  sync()
+}
+function interrupt(why){                 // rotation, tab switch, call, fullscreen exit: stop, drop every held input, wait for a tap
+  if(phase!=='playing')return clearInputs()
+  phase='paused';clearInputs();keepAwake(false);showMsg('TAP TO CONTINUE',why);sync()
+}
+function showMsg(big,how){$('mBig').textContent=big;$('mHow').textContent=how;$('mHow').style.display=how?'inline-block':'none';$('msg').style.opacity=1}
+function finish(){
+  phase='done';clearInputs();keepAwake(false);buzz([20,40,20])
+  const rec=LS.get('best.'+GAME.id,{}),mine={g:st.score,t:+st.seconds.toFixed(2)},old=rec[ctl]
+  const better=!old||mine.g>old.g||(mine.g===old.g&&mine.t<old.t); if(better){rec[ctl]=mine;LS.set('best.'+GAME.id,rec)}
+  $('result').hidden=false;$('result').innerHTML=`<b style="font-size:17px;color:var(--mint)">${st.score} of ${st.total} gates</b> in ${st.seconds.toFixed(1)}s with ${CTL[ctl].name}${better&&old?' — your best with this controller':''}.`
+  openSheet('Finished','AGAIN')
+}
+function setCtl(id,fromTap){
+  if(id===ctl)return
+  ctl=id;LS.set('ctl.'+GAME.id,id);LS.set('ctl.last',id)
+  run.reset(CTL[id].mode);phase='attract';clearInputs();$('result').hidden=true
+  if(id==='tilt'&&fromTap)askMotion().then(ok=>{if(!ok){alertNote('Tilt is not available here: '+tiltState);setCtl(GAME.fallback)}facts()})
+  layout();sync();cards()
+}
+const alertNote=t=>{$('copied').textContent=t;setTimeout(()=>$('copied').textContent='',4000)}
+
+/* ---------- sheet ---------- */
+function openSheet(title,go){if(phase==='playing'){phase='paused';keepAwake(false)}clearInputs();$('sTitle').textContent=title;$('resume').textContent=go||(phase==='attract'?'PLAY':'RESUME');cards();facts();$('sheet').classList.add('open');$('sheet').scrollTop=0}
+function closeSheet(){$('sheet').classList.remove('open');if(phase==='paused')showMsg('TAP TO CONTINUE','');else if(phase!=='playing')showMsg('TAP TO PLAY',CTL[ctl].short)}
+function cards(){
+  const rec=LS.get('best.'+GAME.id,{})
+  $('cards').innerHTML=GAME.controllers.map(id=>{const c=CTL[id],off=id==='tilt'&&!motionOK,r=rec[id]
+    return `<button class="card${id===ctl?' sel':''}" data-id="${id}" ${off?'disabled style="opacity:.4"':''}>${id===GAME.fallback?'<span class="tag">Default</span>':''}<span class="n">${c.name}</span><span class="d">${c.how}</span><span class="r">${off?'No motion sensor here':r?`Best ${r.g}/${st.total} in ${r.t}s`:c.best}</span></button>`}).join('')
+  $('swap').classList.toggle('on',swap);$('flip').hidden=ctl!=='tilt';$('flip').classList.toggle('on',flip)
+}
+$('cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b&&!b.disabled)setCtl(b.dataset.id,true)})
+$('resume').onclick=start; $('pause').onclick=()=>openSheet(phase==='playing'||phase==='paused'?'Paused':'Options'); $('ctl').onclick=()=>openSheet('Options')
+$('swap').onclick=()=>{swap=!swap;LS.set('swap',swap);layout();cards()}
+$('flip').onclick=()=>{flip=!flip;LS.set('tiltFlip',flip);cards()}
+$('fs').onclick=toggleFS;$('fs2').onclick=toggleFS;$('lock').onclick=toggleLock
+$('fsAuto').onclick=()=>{fsAuto=!fsAuto;LS.set('fsAuto',fsAuto);sync()}
+$('copy').onclick=async()=>{const t=$('facts').textContent;try{await navigator.clipboard.writeText(t);alertNote('Copied')}catch{const r=document.createRange();r.selectNodeContents($('facts'));const s=getSelection();s.removeAllRanges();s.addRange(r);alertNote('Selected: copy it')}}
+
+function sync(){
+  $('fs').hidden=!canFS||!!fsEl()||standalone(); $('fs2').hidden=!canFS; $('fs2').textContent=fsEl()?'Leave full screen':'Full screen'
+  $('fsAuto').hidden=!canFS||standalone(); $('fsAuto').classList.toggle('on',fsAuto)
+  $('lock').hidden=!(screen.orientation&&screen.orientation.lock)
+  $('ctl').textContent=CTL[ctl].name+' ▾'; $('ctl').style.display=phase==='playing'?'none':'block'
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+  $('screenNote').textContent=standalone()?'Running as an app from the Home Screen: this is as much screen as the device gives.'
+    :canFS?'Full screen hides the browser bars. It is optional: a normal tab plays at once.'
+    :ios?'This browser has no full-screen button for web pages. For the whole screen: Share, then Add to Home Screen, then open it from there.'
+    :'This browser does not offer full screen to web pages.'
+  if(phase==='attract')showMsg('TAP TO PLAY',CTL[ctl].short)
+}
+function facts(){
+  const vv=window.visualViewport,sa=L.sa||{t:0,r:0,b:0,l:0},o=screen.orientation
+  const g=[...(navigator.getGamepads?navigator.getGamepads():[])].find(p=>p&&p.connected)
+  $('facts').textContent=[
+    `when            ${new Date().toISOString()}`,
+    `browser         ${navigator.userAgent}`,
+    `launched as     ${standalone()?'app (Home Screen)':'browser tab'}${fsEl()?' + full screen':''}`,
+    `window          ${innerWidth} x ${innerHeight} css px, dpr ${devicePixelRatio}`,
+    `visual viewport ${vv?Math.round(vv.width)+' x '+Math.round(vv.height)+' scale '+vv.scale:'not reported'}`,
+    `screen          ${screen.width} x ${screen.height}`,
+    `canvas          ${W} x ${H}  (${Math.round(100*W*H/(screen.width*screen.height))}% of the screen${W>H!==screen.width>screen.height?', axes swapped':''})`,
+    `dynamic height  ${CSS.supports('height','100dvh')?'100dvh supported':'no dvh: using 100vh'}`,
+    `safe area       top ${sa.t} right ${sa.r} bottom ${sa.b} left ${sa.l}`,
+    `orientation     ${o?o.type+' '+o.angle+'deg':(window.orientation!=null?window.orientation+'deg (legacy)':'not reported')}`,
+    `full screen api ${canFS?'yes':'no'}${fsErr?' (last error '+fsErr+')':''}`,
+    `rotation lock   ${o&&o.lock?lockState:'no api'}`,
+    `touch           ${navigator.maxTouchPoints} points, pointer ${coarse?'coarse':'fine'}`,
+    `tilt            ${tiltState}, ${tiltSamples} samples`,
+    `gamepad         ${g?g.id:'none connected'}`,
+    `keep awake      ${wakeState}`,
+    `vibration       ${'vibrate' in navigator?'yes':'no'}`,
+    `controller      ${ctl} (${CTL[ctl].mode}), last input ${lastSource}, hands ${swap?'swapped':'default'}`,
+  ].join('\n')
+}
+
+/* ---------- interrupts ---------- */
+let rzT=0
+function onResize(){layout();run.draw();clearTimeout(rzT);rzT=setTimeout(()=>{layout();run.draw();facts()},250)}   // iOS reports the old size for a beat after rotating
+addEventListener('resize',onResize); if(window.visualViewport)visualViewport.addEventListener('resize',onResize)
+addEventListener('orientationchange',()=>{interrupt('Rotated');onResize()})
+if(screen.orientation)screen.orientation.addEventListener('change',()=>{interrupt('Rotated');onResize()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt('');else if(phase==='playing')keepAwake(true)})
+addEventListener('blur',()=>interrupt('')); addEventListener('pagehide',()=>interrupt(''))
+
+/* ---------- frame ---------- */
+let last=0,tiltWait=0
+function frame(now){
+  requestAnimationFrame(frame)
+  const dt=last?Math.min(.08,(now-last)/1000):0; last=now
+  pollPad()
+  if(phase==='playing'){
+    let x=0
+    const kx=(keys.has('r')?1:0)-(keys.has('l')?1:0)
+    if(kx||padX){x=kx||padX; if(CTL[ctl].mode==='point')inp.target=Math.max(-1,Math.min(1,(Number.isFinite(inp.target)?inp.target:0)+x*dt*2.4))}
+    else if(ctl==='tilt'){x=tiltX
+      if(tiltSamples===0&&(tiltWait+=dt)>2.5){interrupt('');openSheet('No tilt signal');alertNote('This device sent no tilt data ('+tiltState+'). Pick another controller.')}}
+    else if(ctl==='lanes'){                       // a tap becomes a short press, then a release, so run.js sees two edges for two taps
+      if(!pulse&&pulses.length)pulse={d:pulses.shift(),t:0}
+      if(pulse){pulse.t+=dt;x=pulse.t<.07?pulse.d:0;if(pulse.t>=.11)pulse=null}
+    }else x=inp.x
+    const was=st.passed
+    run.tick(dt,{x,target:inp.target,boost:boostHeld(),brake:brakeHeld()})
+    if(st.passed>was&&st.hit)buzz(12)
+    if(st.done)finish()
+  }
+  run.draw()
+  $('hG').textContent=st.score;$('hT').textContent=st.total;$('hS').textContent=Math.round(st.speed);$('hC').textContent=st.seconds.toFixed(1)+'s'
+  $('bar').style.setProperty('--p',(st.progress*100).toFixed(1)+'%')
+}
+
+/* ---------- boot: draw at once, play on the first tap ---------- */
+if(ctl==='tilt')askMotion()     // Android and desktop need no prompt; iOS will refuse without a tap and we fall back when the player picks it
+run.reset(CTL[ctl].mode); layout(); run.draw(); sync(); facts(); requestAnimationFrame(frame)
+/* A small hook so the entry can be driven and inspected by a test, never by the game itself. */
+window.__aos={run,get phase(){return phase},get ctl(){return ctl},setCtl,start,inp,interrupt,layout:()=>L,facts:()=>$('facts').textContent}
+</script>
+</body>
+</html>

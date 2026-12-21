@@ -1,0 +1,20 @@
+Claude entry — verification, 2026-12-21T18:39:14.164Z
+EMULATION: desktop Chrome (headless) with a phone viewport, touch and an iPhone user-agent string. Not a device result.
+
+ok   portrait: canvas 390x844 fills the viewport 390x844
+ok   first paint: course drawn, nothing covers it, waiting for a tap
+ok   default controller is slide (flow): got slide
+ok   one tap starts play (no screen in between)
+ok   interrupt: boost was held, then paused with inputs cleared ({"phase":"paused","on":false,"x":0})
+ok   paused: the run does not advance
+ok   slide: finished 20/20 gates in 25.7s (done)
+ok   point: finished 20/20 gates in 25.7s (done)
+ok   lanes: finished 20/20 gates in 25.7s (done)
+ok   tilt: finished 20/20 gates in 25.7s (done)
+ok   keys: finished 20/20 gates in 25.7s (done)
+ok   landscape: canvas 844x390 fills the viewport 844x390
+ok   rotation mid-run: paused, canvas re-fit to 390x844, buttons on screen
+ok   desktop: Space starts play
+ok   no page errors ()
+
+15 passed, 0 failed

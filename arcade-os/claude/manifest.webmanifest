@@ -1,0 +1,11 @@
+{
+  "name": "Sunset Run (Claude entry)",
+  "short_name": "Sunset Run",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#100d27",
+  "theme_color": "#211041"
+}
