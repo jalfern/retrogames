@@ -114,6 +114,17 @@ export const CFG = {
     // clears in 720t once the hunt commits). The planner's priced commit
     // reads this; thinking is never priced, because thinking traps.
     stallTicks: 600,
+    // THE FINISHER CLOCK (#9484). A finisher-shaped roster — ≤ 3 free, no
+    // boss — is a different cave: the hatch economy (#9484 item 1) means
+    // every adult pop leaves a baby, the fire law (|dy| < 14) cannot reach
+    // an out-of-band walker from any row it patrols, and the priced commit
+    // (6a) is the only law that traps them — and the commit needs walking
+    // runway to land. Measured L2 seed 0: the last pop at lt=6283, Blubba
+    // on the budget at 6738 (sil 455), stallTicks armed the commit at 6883
+    // — 23 ticks before the collection (Dblubba@6906 ×10, the census's
+    // whole L2 line). The finisher clock bites at finisherTicks so the
+    // commit lands inside the budget instead of after it.
+    finisherTicks: 180,
 }
 
 // The shop catalog (#7378 bullet 1). Costs are tuned against the door grant

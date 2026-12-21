@@ -964,9 +964,21 @@ export function decide(gs, idx = 0) {
     // Floaters change rows (the dodge's own law); the stall hunt does not
     // chase them. Computed once: tactic 2's stall yield and tactic 6's
     // commit/steer both read it.
+    // THE FINISHER CLOCK (#9484): stallTicks prices a MID-CAVE stall — with
+    // a full roster the engage guards still trap naturally while the clock
+    // runs. A finisher roster (≤ 3 free, no boss) has no such slack: the
+    // hatch economy leaves a baby per adult pop, the out-of-band walkers
+    // (mid-row tongling, deep-row zenchan) are un-fireable from the pilot's
+    // wandering row, and Blubba's budget arrives on its own clock — the
+    // measured L2 wall armed the commit 23 ticks before the collection.
+    // One law, three readers: stallHunt below, 6a's commit gate, and 6c's
+    // ladder arm. Non-finisher rosters keep stallTicks byte-identical.
+    const finisher = free.length <= 3 && !gs.enemies.some((x) => x.kind === 'boss')
+    const silNow = gs.levelT - gs.progressT
+    const clockBites = silNow >= CFG.stallTicks || (finisher && silNow >= CFG.finisherTicks)
     const stallHunt = p.onGround && !gs.bubbles.some((b) => b.trapped)
         && !gs.enemies.some((x) => x.kind === 'boss')
-        && gs.levelT - gs.progressT >= CFG.stallTicks
+        && clockBites
     const stallWalker = stallHunt
         ? free.filter((x) => x.state === 'walk')
             .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
@@ -2246,7 +2258,7 @@ export function decide(gs, idx = 0) {
         if (p.onGround && ce && cRow !== pr
             && !gs.bubbles.some((b) => b.trapped)
             && !gs.enemies.some((x) => x.kind === 'boss')
-            && gs.levelT - gs.progressT >= CFG.stallTicks) {
+            && clockBites) {
             const sx0 = ce.span ? ce.span.c0 * CELL : ce.x - 8
             const sx1 = ce.span ? (ce.span.c1 + 1) * CELL : ce.x + 8
             // The commit's flight is the ROUTE'S FIRST HOP from the current
@@ -2398,7 +2410,7 @@ export function decide(gs, idx = 0) {
         // old line byte-identical (ce = e, cRow = targetRow for a walker).
         if (cRow < pr && ce && p.onGround
             && !gs.enemies.some((x) => x.kind === 'boss')
-            && gs.levelT - gs.progressT >= CFG.stallTicks) {
+            && clockBites) {
             const route = bfsPath(gs, pr, pc, cRow, tc)
             let legC = -1
             if (route && route.length) {
