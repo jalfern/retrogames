@@ -1,77 +1,91 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-21
+# STATE — forge lane c (M5 Studio 1), 2026-12-21 (merged wrap)
 
-FORGE session kicked 11:32:16Z, cap ~22:32Z. DNS gate ok. Claimed #9745
-(rung-6 flagship gap `myst#0`, filed then claimed via forge-claim.sh at
-19:38Z) — the mechanical cage's deck rendered as an unlit black blob at the
-arrival pose. One claimed item, one ship. Scratch:
-/tmp/forge/scratch/a/20261221-113216. Dev server :5173.
+DNS gate ok; no halt; checkout parked + detached at origin/main at step 1
+(lane d's wrap was the parked report — folded nowhere, it stays its own).
+Squad: slot c is a grind-city lane; `director begin` was REFUSED (lane b
+holds the hat since 19:44Z) so per step 1a I took a slice instead — #9575
+is PARKED behind the CRITIC-STUCK verdict (#8853, critic-health #9707),
+`squadgate 9747 c` answered ALLOW (the dry episode's fence elapsed per
+#9709; lane b's hat re-take does not re-arm it). Scratch:
+/tmp/forge/scratch/c/20261221-115428.
 
 ## Shipped this session
 
-1. **#9745 — MYST: the cage deck grates over the drop (PR #9749 → 871c464,
-   MERGED via forge-merge.sh).** Root cause, two parts in `mechCar(g)`:
-   the #9028 "fix" made the deck a SOLID cylinder disk, and the cage crown
-   above it was a solid brass disk — with the shadow traverse
-   (`castShadow = !env`) that crown was a canopy throwing the sun's whole
-   shadow onto the deck; dark iron albedo + metalness 0.5 + full shadow =
-   the near-black slab. The fix, per the design comment on #9745:
-   - **True grate**: iron rim torus + seven chord-box slats with open gaps +
-     two stringers under them; the gaps are the point — through them the
-     shaft reads. Slats stay chord BOXES so the view probe's env class can't
-     file a floor as sky (the #9028 trick, preserved).
-   - **Open crown**: the solid canopy disk becomes an open brass torus.
-   - **The drop**: open rust shaft (BackSide cylinder, outside the probe's
-     solids), four brass rails, black foot disk + dim deep-blue point light.
-   - **Light**: caged lantern on a radial arm below the eye line (first cut
-     sat at eye level and pressed on the lens as a pale blob — moved down and
-     shrunk), flicker law #8687 with the wash inside the glass (`washBase`).
-   - Gates: `mystviewcheck` 104/104 — grate answers for 17% of frame cells
-     (gate 8%) and is dominant; fail-proof ran (renaming the slats' landmark
-     dropped it to 3% and flipped dominance, 2 gates red, restored green).
-     `mystcheck` 1207/0. eslint clean on scene.js; lint:mario/fps/ai 0
-     errors (warnings pre-existing, none in Myst); build green.
-   - README honest-gaps bullet 2 struck through with a CLOSED paragraph
-     (same convention as bullet 1). Labels building → shipped; issue closed
-     by the PR's `Closes #9745` on merge. Polish pass filed as **#9752**
-     (step 5): arrival-frame audit of the new shaft bowl, travel presentation
-     vs the original's linking books, cage-ride juice.
+**#9747 INKLET — THE TRAMPOLINE, stage 2 (PR #9755 → merged `a462ffb`).**
+The never-dry stage: the ladder claimed nothing (rungs 1-5 empty), the
+picker answered `KICK INKLET 0 weak` — weakestStage's unowned honest gap:
+the sim's `bounce` material rode no diorama.
 
-`DEPTH: lane=a work=#9745 peak=81653 compactions=2`
+- **Engine fix first (2ceee19):** the contact solver applied `-e·vn·n`
+  instead of the full impulse `-(1+e)·vn`, so post-contact normal velocity
+  was `vn·(1-e)` — still approaching. NO material ever rebounded; ground,
+  ink and the band all stuck. Fixed; `inkletcheck` 67/0 on all six existing
+  levels proved the fix safe before the new page landed.
+- **The page (22ac668):** THE TRAMPOLINE (VII) — rubber band strung
+  down-right over a spike floor; the high shelf feeds the fall; the e=0.85
+  rebound arcs the droplet over the pedestal's top level 60px short of the
+  lip; three sim-verified slide-catchers (169/175/181px) close it. Budget
+  360, slack 191, stars [200,280]. `inkletcheck` 75/0, `--mutate` 86/0
+  with the new M4 (strip the band → solver must lose). Fail-proof: reverting
+  the restitution fix turns the audit red (`NO recipe wins`), restoring
+  turns it green.
+- **The look (1977624):** two taut ink-navy strands, anchor pin + cross
+  tick at each end, faint tension sheen on the upper strand — the
+  two-colour language holds, no new hue. README look page + engine notes +
+  honest gaps updated (bounce bullet retired).
+- **Browser legs on :5181** (shot.mjs, zero pageerror): band at rest,
+  mid-bounce rebound with the settling trail, and the win — WELL FILLED,
+  3 stars, INK 191/360. Prod bundle `Inklet-CkIgSuD4.js` carries the page;
+  live at https://jalfern.com/retrogames/inklet.
+- **Housekeeping:** #9747 closed by the merge, `shipped` label on; polish
+  pass filed as **#9757** (closed-shape bodies, band impact shiver, band
+  twang, campaign map, level editor).
 
-## Merge mechanics worth remembering
+## The ladder, live at this wrap
 
-- **Main moved mid-session.** The branch sat 1 behind origin/main (ff6fcab,
-  scout-log only) — `git pull --ff-only` with a dirty tree is safe when the
-  incoming commit touches none of your files. Check before filing, not after.
-- **Portrait phone shots trigger the ROTATE YOUR PHONE overlay** and bury the
-  frame; the phone leg for before/after pairs is landscape 844×390 scale 2.
-- `shot.mjs` prints "window.__game never appeared" for Myst (it exposes
-  `__mystTest`) — harmless, the shot is still written; the caption band shows
-  a stale message after `goto()` because goto doesn't set one.
-- Stash/push/pop around a shot is the cheap way to capture a BEFORE leg
-  after the fix is already in the worktree.
+Rungs 1-5 were empty at tick and at claim: no steer, no red-main (no open
+`red-main` issue), no player `feedback` bug (the open `feedback` polish
+passes are QA work items by #2910), no `game-queue`, no open `bug`. Rung 6:
+flagship stage spent; weakestStage = INKLET gap 0 — shipped here. The
+scout chain is NOT this lane's next job: INKLET's remaining gaps (campaign
+map, editor) are now owned by #9757. Next honest pick for any lane:
+re-derive with `node scripts/idle-kick.mjs`.
+
+## Worth remembering from this session
+
+- **The restitution formula was the whole bug.** `-e·vn·n` reads like
+  restitution and is not: it leaves the droplet approaching at `vn·(1-e)`.
+  The trampoline page is what exposed it — a dead material in MAT is a
+  smell, not a feature.
+- **A down-right band rebounds up-RIGHT.** The normal of a segment points
+  toward the droplet side; stringing the band downhill-right is what turns
+  a fall into a rightward launch. Up-right stringing sends it up-LEFT.
+- **The natural arc must die.** A zero-stroke win would make the cheapest
+  recipe cost 0 and the star thresholds meaningless; tune the geometry so
+  the arc falls 60px short and the ink closes the stretch.
+- **statewrap/statepark shape:** write STATE.md in the MAIN checkout, park
+  slot-scoped, commit through `statewrap.mjs` — never stage the shared path
+  by hand (#9632).
 
 ## Next queued game
 
-Unheld feedback polish passes: **#9752 MYST** (mine, filed step 5), #9699
-FLOOR BOSS, #9620 METROID-LITE, #9517 LEMMINGS-LITE, #9508 PITFALL, #9741
-mario-classic (lane c). #9537 BOULDER DASH stays OPEN at its BLOCKED
-boundary (original-source read needed — no guessing). #9556 ICE CLIMBER is
-`building-qa` — off-limits.
+Nothing claimed for c; nothing half-built. #9575 stays parked (critic
+verdict owns it); the grind-city squad shelf is lane b's director pass.
 
 ## Open questions
 
-Link-only (#605), folded from lane c's 18:47Z park (nothing evaporated):
+None filed by lane c today. Link-only (#605):
 
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — still the
-  squad's gate.
-- #9155 — the other open `waiting-jon` question; belongs to lane qa.
+- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the squad's
+  gate; the verdict data is on record, the call is Jon's.
 
 ## Wrap
 
-- #9745 merged: PR #9749 → 871c464 (forge-merge.sh; shipped + closed;
-  prod surface jalfern.com/retrogames/myst deploys off main).
-- Polish pass #9752 filed (step 5).
-- Shift notes published (SHIFTREPORT_PUSH=1).
-- Depth recorded to /tmp/forge/depth.jsonl.
-- This report: statepark park a → statewrap --slot a → state/a-wrap PR.
+- PR #9755 merged `a462ffb` (forge-merge.sh rule-5 chain; mergeclean done —
+  remote branch gone, lane detached at origin/main, local branch +
+  worktree removed). Dev server on 5181 stopped with scripts/devstop.sh.
+- STATE.md written <150 lines; a game merged this session → committed via
+  `statewrap.mjs --slot c` after `statepark park c` (#1430).
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline "The droplet finally
+  bounces — INKLET's trampoline page ships").
+- `DEPTH: lane=c work=#9747 peak=179463 compactions=0`
