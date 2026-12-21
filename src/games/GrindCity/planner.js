@@ -832,20 +832,25 @@ function botInner(st, bot) {
         if (s < -0.12) pad.left = true
     }
 
-    // pump the transitions — #9575 re-ground: v7's heel approach rides WITHOUT
-    // the pump. The coast-keep feed lands the heel line hotter than main's, and
-    // the pump's drive (+0.03/tick on the shoulder grade and the face) carried
-    // the seat crossing ~10 ticks early: the bot was on the seat at slope 1.21
-    // with the #7850 landing grace still armed (it cannot press inside the
-    // grace — that wait is law), bled off the saddle, and the mouth bearing
-    // pulled it along the contour. Letting the approach ride un-pumped holds
-    // the crossing on the face past the grace at pressable speed — the wall is
-    // paid by the ride, not by the pump: the planner's own brake policy, no
-    // sim law touched. Scoped to v7 pre-press from the seat leg on: the
-    // drop-in, the kicker lip (the gap choreography's own speed) and every
-    // other style's plan are untouched; post-press the pump rides again.
-    const v7NoPump = bot.v === 7 && !bot.hFired && bot.i >= 4
-    if (st.slope > 0.18 && st.speed < 10 && !st.air && !v7NoPump) pad.b = true
+    // pump the transitions
+    if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true
+    // #9575 re-ground: v7's heel approach rides WITHOUT the pump — an
+    // additive refusal, the pump line itself untouched (the crouchattract /
+    // stompattract mutants plant right after it and must keep landing).
+    // The coast-keep feed lands the heel line hotter than main's, and the
+    // pump's drive (+0.03/tick on the shoulder grade and the face) carried
+    // the seat crossing ~10 ticks early: the bot was on the seat at slope
+    // 1.21 with the #7850 landing grace still armed (it cannot press inside
+    // the grace — that wait is law), bled off the saddle, and the mouth
+    // bearing pulled it along the contour. Letting the approach ride
+    // un-pumped holds the crossing on the face past the grace at pressable
+    // speed — the wall is paid by the ride, not by the pump: the planner's
+    // own brake policy, no sim law touched. Scoped to v7 pre-press from the
+    // seat leg on: the drop-in, the kicker lip (the gap choreography's own
+    // speed) and every other style's plan are untouched; post-press the pump
+    // rides again. The push line below is a disjoint gate (|slope| < 0.18),
+    // so the cruise floor is untouched too.
+    if (bot.v === 7 && !bot.hFired && bot.i >= 4) pad.b = false
 
     // #3941 slice 29 — PUSH OFF: a stalled flat crawl was the complaint itself
     // (#3406), so the autopilot kicks too — slow, flat, grounded, not mid-
