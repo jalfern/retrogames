@@ -113,12 +113,31 @@ const loadTTGhost = (course) => {
         return g
     } catch { return null }
 }
+// #9375 scout round: the STREAK — consecutive record runs on one course.
+// WR64's trial book is a living ledger: the improvement is the story, not
+// just the last time. The streak rides the book (erase erases it, like the
+// splits and the ghost) and is presentation only — the sim, the pad and the
+// hash never see a byte of it.
+const ttStreakKey = (course) => `tidalrush.tt.streak.${course}`
+const loadTTStreak = (course) => {
+    try {
+        const v = Number(localStorage.getItem(ttStreakKey(course)))
+        return Number.isInteger(v) && v > 0 ? v : 0
+    } catch { return 0 }
+}
+const saveTTStreak = (course, n) => {
+    try { localStorage.setItem(ttStreakKey(course), String(n)) } catch { /* private mode: the streak just doesn't persist */ }
+}
+const clearTTStreak = (course) => {
+    try { localStorage.removeItem(ttStreakKey(course)) } catch { /* private mode: nothing to erase */ }
+}
 // #6861 item 8: book care — a player stuck with an early bad best needs a
 // way out. Erase is as house-wrapped as the write; the book was never there.
 // Item 2: the splits ride the book — erasing erases both.
 // Item 1: and the ghost of the best run rides it too.
+// #9375: and the streak rides it — the ledger is one object, one erase.
 const clearTTBest = (course) => {
-    try { localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course)); localStorage.removeItem(ttGhostKey(course)) } catch { /* private mode: nothing to erase */ }
+    try { localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course)); localStorage.removeItem(ttGhostKey(course)); clearTTStreak(course) } catch { /* private mode: nothing to erase */ }
 }
 // #6861 item 6: the record-moment celebration — pure presentation. The
 // droplet fan is deterministic (angle/size indexed, no RNG), so every
@@ -1005,11 +1024,16 @@ const TidalRushGame = () => {
                         const course = ttCourseRef.current
                         const prev = loadTTBest(course.key)
                         const record = prev == null || finishT < prev
-                        if (record) { saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = finishT; sfx.record(true) }
+                        // #9375: the streak rides the record — consecutive
+                        // record runs on the course; a run that does not beat
+                        // the book zeroes the ledger (it counts improvements).
+                        const streak = record ? loadTTStreak(course.key) + 1 : 0
+                        if (record) { saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); saveTTStreak(course.key, streak); ttBestRef.current = finishT; sfx.record(true) }
+                        else clearTTStreak(course.key)
                         // #9165: tt carries the booked time — the record pill's
                         // ▼margin (prev − t) reads it; without t that row printed
                         // ▼NaN on every machine with a prior best.
-                        tt = { record, prev, name: course.name, t: finishT }
+                        tt = { record, prev, name: course.name, t: finishT, streak }
                     }
                     // #7342: the solo RACE books the WHOLE field at the hero's
                     // line — fieldRows(gs) rides the sim's own state (finished
@@ -3396,7 +3420,7 @@ const TidalRushGame = () => {
                     {mode === 'time' && (() => {
                         /* #6861 item 5: the book shows all three courses, read
                            fresh off the machine every render. */
-                        const book = TT_COURSES.map((c) => ({ c, best: loadTTBest(c.key) }))
+                        const book = TT_COURSES.map((c) => ({ c, best: loadTTBest(c.key), streak: loadTTStreak(c.key) }))
                         /* #6861 item 4: the picker previews the FIXED course —
                            the course never changes between attempts, so learning
                            it IS the mode's identity. Same gate-rhythm law as the
@@ -3434,8 +3458,16 @@ const TidalRushGame = () => {
                                 </p>
                                 <div className="flex items-center gap-3 text-[11px] tracking-[0.2em] font-bold">
                                     <span className="text-cyan-200/55">RECORD BOOK</span>
-                                    {book.map(({ c, best }) => (
-                                        <span key={c.key} className={`tabular-nums ${ttCourse.key === c.key ? 'text-yellow-200' : 'text-cyan-200/55'}`}>{`${c.name} ${best == null ? '—' : fmtBest(best)}`}</span>
+                                    {book.map(({ c, best, streak }) => (
+                                        <span key={c.key} className={`tabular-nums ${ttCourse.key === c.key ? 'text-yellow-200' : 'text-cyan-200/55'}`}>
+                                            {`${c.name} ${best == null ? '—' : fmtBest(best)}`}
+                                            {/* #9375: the streak reads on the ledger — consecutive
+                                                records get an emerald chip, the way WR64's book
+                                                carried the improvement, not just the time. */}
+                                            {streak >= 2 && (
+                                                <span data-tt-streak={c.key} className="ml-1 px-1 rounded bg-emerald-300/20 text-emerald-200 font-black">{`×${streak}`}</span>
+                                            )}
+                                        </span>
                                     ))}
                                 </div>
                                 <button
@@ -3620,6 +3652,10 @@ const TidalRushGame = () => {
                                     </div>
                                     <p className="relative px-3 py-1 rounded text-sm font-black tracking-[0.2em] text-emerald-200" style={{ animation: 'tt-rec-slam 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) 1 both, tt-rec 0.8s ease-in-out 2 0.5s' }}>
                                         {result.tt.prev == null ? 'NEW RECORD — FIRST RUN ON THIS MACHINE' : `NEW RECORD · ▼${(result.tt.prev - result.tt.t).toFixed(2)} UNDER YOUR BEST`}
+                                        {/* #9375: the streak names itself on the card from the
+                                            second consecutive record on — the moment stops being
+                                            an isolated event and starts being a run. */}
+                                        {result.tt.streak >= 2 ? ` · STREAK ×${result.tt.streak}` : ''}
                                     </p>
                                 </div>
                             ) : (

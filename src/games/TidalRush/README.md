@@ -4197,3 +4197,40 @@ behaviour, not a dead button.
    no shared-screen race. A player with a friend on the same keyboard has
    nothing to press. Not built this session — a second camera/viewport/pad/HUD
    pass is bigger than one scout box — the next round owns it.
+
+## Honest gaps — scout round, slot a (#9375, 2026-12-20)
+
+Scouted as a player would: attract auto-drive, a full desktop RACE on
+real keys with gate-seeking hands (SUNNY, three laps to the line, score
+7336, Escape backs out to the bay), two TIME TRIAL runs to the record
+card (2:14.94 — first run on this machine — then 2:07.91, ▼7.03 under),
+the couch leg (C seats P2, the split renders two viewports with the P2
+readout live, pause sheet), and both phone legs on trusted CDP touch —
+390x844 portrait boots clean, tap starts, the pad renders and survives
+landscape, and the fixed stick with a second thumb on A reads steer
+0 -> 0.94 and swings the nose. Zero pageerrors across every leg. The
+OPEN couch bullet above is resolved by #9279's ship — the split leg
+passed clean this round; the "RAMMED — TOLL PAID" toast at the start is
+the collision law working (the rival hit the stationary P1), not a seam
+artifact. Ruled out by play, not filed: the first phone steer driver
+hunted a per-direction d-pad child that does not exist by design
+(#1221/#4323: one whole-box zone — the fixed stick is the phone's
+steering, and it steers); a stationary hull does not swing on steer
+alone — water flow is the throttle's job, two thumbs like a player.
+
+1. **The record book did not know a streak.** Two CONSECUTIVE record
+   runs on SUNNY and the finish pill still read `NEW RECORD · ▼7.03
+   UNDER YOUR BEST` while the picker's row still read `SUNNY 2:07.91`
+   in the same plain style as a months-old best — the ledger celebrated
+   the moment but never the run of records behind it. WR64's trial book
+   carried the improvement, not just the last time; a player chasing a
+   streak got no mark that they were on one. **BUILT by this PR** —
+   consecutive record runs book a per-course streak
+   (`tidalrush.tt.streak.<course>`): the pill gains `· STREAK ×N` from
+   the second consecutive record on, the book row gains an emerald `×N`
+   chip, a run that does not beat the book zeroes the ledger, and RESET
+   BOOK erases the streak with the book — one ledger, one erase.
+   Presentation only: the sim, the pad and the hash never see a byte of
+   it. Proof: `tidalstreakcheck` (19 gates — first record no chip,
+   ×2/×3 on card and row, non-record zeroes, RESET BOOK erases, race
+   mode writes no streak byte).
