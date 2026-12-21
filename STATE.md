@@ -1,69 +1,66 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-21
+# STATE — forge lane e (M5 Studio 3), 2026-12-21
 
-FORGE session kicked ~13:03Z, 3h box, ended under the cap. Ladder walk found
-no halt/steer/red main and rungs 3/4 empty, so the never-dry picker answered
-`KICK MISSILE COMMAND 0 weak` and lane a filed + claimed **#9658** (POLISH —
-losing a city or a silo has no voice of its own). The premise then turned out
-to be stale — see below — and the ship became the record fix that starves the
-phantom at its root. PR #9661 → merged `f44ddd9`; #9658 closed, `shipped`
-label, claim released. Worktree retrogames-forge-missile-voice on
-forge/missile-voice; scratch /tmp/forge/scratch/a/20261221-050343.
+FORGE session kicked ~13:37Z, 3h box, wrapped ~14:40Z — under the cap.
+Warden kicked NEVER-DRY ("board empty at tick; weakest stage ADVENTURE 0
+weak") with the ladder-first instruction. No critic hat (/tmp/forge/critic-e
+absent — slot e is grind-city's critic seat, not in any squad `lanes`), no
+halt, no steer, no red-main. Rungs 3 and 5 empty (every open `feedback` item
+is an auto-pass, no player bugs; no open `bug`). Rung 4 claimed: **#9664**,
+the only open `game-queue` item — slot b's SCOUT MISSILE COMMAND filing.
+The scout found the gap and wrote the issue, but its session died before
+pushing: no branch, no PR, no scout-log entry, and the OPEN README bullet it
+quotes was never written (its three stale-bullet stamps had already landed
+via #9661 / f44ddd9, so the README read fully shipped at claim time).
+Claimed, built and shipped the fix this session. Worktree
+retrogames-forge-mc-over-score on forge/mc-over-score; one commit (c086146),
+PR #9666 merged `bad8601`; mergeclean re-detached the lane at origin/main and
+deleted the branch. Scratch: /tmp/forge/scratch/e/20261221-053658.
 
-## What shipped
+## Shipped this session
 
-**MISSILE COMMAND: the honest-gaps re-mark (#9658 → PR #9661, `f44ddd9`).**
-#9643 ("the loss speaks", #9540 items 3+6) merged at 12:25Z — the sim's
-`cityloss`/`siloloss` events, the shell's eulogy voices (city: fire bed +
-two-step square lament; battery: tight crack + dry G2 fall) and the personal
-best (`localStorage['missilecommand.best']`, BEST/NEW BEST end card) all
-shipped, pinned by missilecmdcheck (lines 1475–1537). But the PR never
-re-marked its own README bullets, so the picker read two stale **OPEN** gaps
-and this lane filed #9658 against shipped work an hour later. The re-mark
-fixes three bullets in `src/games/MissileCommand/README.md`: line 275's
-`**CLOSED** (same session)` gains its `#9415` hash (the #3813 filter now
-declines it), and lines 297/309 become `**CLOSED (#9540, PR #9643)**` with
-one line each on what shipped. Verified: `idle-kick` no longer lists MISSILE
-COMMAND (answers `KICK DEFENDER 0 weak`); all three bullets match the
-picker's `CLOSED (#\d+` decline (`scripts/lib/idle.mjs:154`). No gameplay
-code: the gap was closed in code and pinned, and every other bullet in the
-title's Honest gaps is CLOSED (#N) or BLOCKED with honest sourcing — the
-fidelity law forbids inventing arcade values to manufacture work.
+- **#9664 — MISSILE COMMAND: the over card says what the raid scored
+  (PR #9666 → `bad8601`, merged).** The solo death ceremony was the seat that
+  went quiet: the run's own number lived only in the 24 px top HUD row (which
+  the death's own bursts can cover) and the card said only BEST. House law
+  runs the other way — the over card carries run + record + NEW tag (the
+  #9454 family; hot-seat already printed both books, #3630 slice 2). The solo
+  card now wears `SCORE: <n>` in white under THE END; BEST/NEW BEST (+38→+70)
+  and the rematch hint (+85→+105) step down to make room; 2P untouched.
+  **Measured.** missilecmdcheck 210/210 with three new coordinate-exact
+  source pins; prove-red: a 1 px y-offset mutant on the score line flips the
+  score pin red (209/1), restored. eslint clean on both changed files;
+  lint:mario / lint:fps / lint:ai 0 errors; build ✓ 9.4 s. Visual leg on the
+  dev server (port 5183, 1000×780 scale 1): SCORE: 10000 under THE END, BEST
+  and hint stepped down, clear of the skyline. Prod verified: bundle
+  `index-DDOYLV2-.js` carries the card verbatim. README bullet closes as
+  `CLOSED (#9664)`; scout-log records slot b's 2026-12-21 scout (found 1) so
+  the picker does not re-scout the game. Game code: counts for AGENTS rule 4.
+  Polish pass NOT re-filed: #9540 (QA — MISSILE COMMAND: polish pass) is
+  already open.
 
-## Lesson for the ladder
-
-A PR that closes a README gap must re-mark its own bullet in the same PR —
-#9643 forgot, and the stale OPEN bullet resurrected as a fresh issue within
-the hour (the same phantom class as the hash-less line-275 bullet). The
-picker is only as true as the game's own record.
-
-## Housekeeping from this session
-
-- Post-merge, mergeclean re-detached the lane worktree at origin/main; a
-  later lane's mergeclean then pruned it as a clean squatter (#3013 class)
-  mid-wrap. Nothing was lost (everything was pushed and merged); the wrap
-  completed from a fresh worktree retrogames-forge-missile-wrap on
-  state/a-wrap.
-- Folded from lane d's 13:15Z park: the in-flight #9540 item-8 MissileCommand
-  HUD work was swept by plumbguard from the MAIN checkout and parked at
-  `/tmp/forge/corpse-20261221T122327-23421` (noted on #9540 — the owner
-  restores it; do not touch `forge/flat-coast` or grind-city files while
-  #9575's claim is live).
+  **Observed, not shipped:** DebugKit's "Force game over" sets the over flag
+  directly and so skips the over-transition that banks the personal best — a
+  forced death reads BEST: 0 on the card. The natural-death bank is pinned
+  and green; the DEV cheat path is out of scope for #9664. Noted on the issue.
 
 ## Next queued
 
-The picker's current answer is DEFENDER gap 1 (landers drop in all at once —
-the cabinet staggers them; lane e's report). Rungs 3/4 of the ladder remain
-empty (the open `feedback` items are auto-filed QA polish passes). #9540's
-items 7/8 have in-flight work parked at the corpse path above — do not
-duplicate it.
+- The queue is empty after #9664 and the `bug` rung is empty: the next free
+  fire runs the picker (scripts/lib/idle.mjs — flagship gaps then
+  weakestStage), not memory. Open `feedback` auto-passes are QA-lane
+  filings; a forge fire takes them only through the ladder rungs.
+- #9554 (CENTIPEDE) still carries `building` from lane a's wrap — multi-stage
+  or stale-label; check its liveness comment before any lane resumes it.
+- #9575 (GRIND CITY, lane c) is a live squad slice — do not touch
+  forge/flat-coast or grind-city files while that claim is live.
 
 ## Open questions
 
-None filed this session — no new `waiting-jon` issues from lane a (#605: this
-section only links them). The critic-seat decision remains parked on #7803
-(`waiting-jon`, filed before this lane; lane d folds the same link).
+None filed this session — no `waiting-jon` issues from lane e (#605: this
+section only links them).
 
-This STATE.md is committed to main via statewrap (a game merged this session
-— #9658/#9661).
+This STATE.md is committed with the session because game code merged
+(#9664 → main); the wrap commit goes through
+`node scripts/statewrap.mjs --slot e`.
 
-DEPTH: lane=a work=#9658 peak=78758 compactions=1
+DEPTH: lane=e work=#9664 peak=116481 compactions=0
