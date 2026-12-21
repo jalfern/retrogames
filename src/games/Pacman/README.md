@@ -258,8 +258,15 @@ npm run feedbackcheck          # pin law + rollout floor (48)
   24 dots left, −1 per round, floor 8), stacking after the #3661 ladder;
   scared/dead/cleared never surge. Pinned spec, dice-free, identity floor
   untouched (`pacmancheck` elroy legs + two mutants).
-- **No two-player alternate.** The cabinet seats two players alternating lives;
-  this build is single-player only.
+- ~~**No two-player alternate.** The cabinet seats two players alternating lives;
+  this build is single-player only.~~ Shipped by #9546 round 4: **2** at attract
+  coins the alternate — P1 rides the arrows, and on P1's last death the seat
+  passes to P2 (W/A/S/D) with a fresh set of lives on the SAME maze, the score
+  carrying across; the ride ends on P2's last death. Desktop keyboard only by
+  design (Jon 2026-10-11: no second on-screen touchpad). The seat law is pure in
+  `move.js` (`alternateDeath`, `ALTERNATE_LIVES`) with `pacmancheck` legs; the
+  hand-off door, the WASD seat and the real '2' coin-up are driven end to end by
+  `pacmandrive`.
 - ~~**Game over is an un-cued dead end.** The cabinet returns to attract after the
   game-over display; here the maze freezes under "GAME OVER" and waits forever
   for a key that nothing on screen hints at.~~ Shipped by #9546: GAME OVER holds

@@ -907,7 +907,7 @@ export const GAMES = [
         // footer opts out.
         footer: 'none',
         description: 'Navigate the maze, eat all the dots, and avoid the ghosts. Eat Power Pellets to turn the tables!',
-        controls: ['Arrow Keys: Move']
+        controls: ['Arrow Keys: Move', 'Attract — press 2: two-player alternate (P2 rides W/A/S/D, desktop keyboard only)']
     },
     {
         path: '/asteroids',

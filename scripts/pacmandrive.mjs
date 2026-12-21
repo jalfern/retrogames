@@ -301,6 +301,70 @@ const px2 = await pacPixels()
 rep.check('drawn wedge matches logical head (after restart)', px2.n >= 60 && px2.off >= 0 && px2.off <= 1.15,
     `yellows=${px2.n} off=${px2.off.toFixed(2)} cells`)
 
+// 7 — the two-player alternate (#9546 round 4): the DebugKit coins the seat up
+// through the REAL start door, one cheat life passes it through the REAL death
+// door, and WASD drives seat 2 (Jon 2026-10-11: two players is a desktop
+// keyboard option — no second on-screen touchpad; the pad never rides seat 2).
+await release()
+const coin = await page.evaluate(() => {
+    if (!window.__dbg) return 'no-dbg'
+    window.__dbg.act('2P: coin up')
+    return 'ok'
+})
+const c2 = await until(p => p.twoPlayer === true && p.turn === 1 && p.lives === 3 && p.score === 0 && !p.done && !p.attract, 3000)
+rep.check('the second coin slots the alternate (seat 1, fresh lives, score 0)',
+    coin === 'ok' && !!c2, c2 ? `turn=${c2.turn} lives=${c2.lives} score=${c2.score}` : `act=${coin}`)
+
+// park the counter one capture from the hand-off, then steer at the nearest
+// ghost (leg 5's machinery) until the seat law fires in the live loop.
+const oneLife = await page.evaluate(() => {
+    if (!window.__dbg) return 'no-dbg'
+    window.__dbg.act('Lives → 1')
+    return 'ok'
+})
+const preHandoff = await probe()
+let handed = null
+{
+    const budget = Date.now() + 60000
+    while (Date.now() < budget) {
+        const p = await probe()
+        if (!p || p.done) break
+        if (p.turn === 2) { handed = p; break }
+        const t = p.ghosts
+            .filter(g => g.state !== 'pen' && g.state !== 'eaten')
+            .sort((g, h) => (g.x - p.pac.x) ** 2 + (g.y - p.pac.y) ** 2 - ((h.x - p.pac.x) ** 2 + (h.y - p.pac.y) ** 2))[0]
+        if (t) {
+            if (Math.abs(t.x - p.pac.x) > Math.abs(t.y - p.pac.y)) await steer(t.x < p.pac.x ? 'Left' : 'Right')
+            else if (t.y !== p.pac.y) await steer(t.y < p.pac.y ? 'Up' : 'Down')
+        }
+        await sleep(120)
+    }
+}
+rep.check("P1's last death passes the seat — maze and score intact",
+    oneLife === 'ok' && !!handed && handed.turn === 2 && handed.lives === 3 && !handed.done &&
+    handed.score >= (preHandoff?.score ?? 0),
+    handed ? `turn=${handed.turn} lives=${handed.lives} score ${preHandoff?.score}→${handed.score}` : `act=${oneLife}`)
+
+// WASD drives seat 2: wait for the respawn, hold W, and the respawning Pac
+// climbs out of row 23 at col 6's opening (leg 2 proved that exact turn with
+// the arrows). The held key rides through any mid-climb capture — seat 2's
+// keyboard state is the shell's, not the sim's.
+await until(p => p.phase === '' && !p.done, 6000)
+await page.keyboard.down('KeyW')
+const climbed = await until(p => p.pac.y < 23, 8000)
+await page.keyboard.up('KeyW')
+rep.check('W/A/S/D drives seat 2 (Pac climbs out of row 23)', !!climbed && climbed.pac.y < 23,
+    climbed ? `y=${climbed.pac.y}` : 'never')
+
+// the real key path: the terminal returns to attract, and '2' coins the
+// alternate from the cabinet screen itself — no debug door involved.
+await page.evaluate(() => { if (window.__dbg) window.__dbg.act('Force game over') })
+const backHome = await until(p => p.attract === true, 6000)
+await page.keyboard.press('Digit2')
+const realCoin = await until(p => p.twoPlayer === true && p.turn === 1 && p.lives === 3 && p.score === 0 && !p.done, 3000)
+rep.check("the real '2' key coins the alternate from attract", !!backHome && !!realCoin,
+    realCoin ? `turn=${realCoin.turn} lives=${realCoin.lives}` : `attract=${!!backHome}`)
+
 await release()
 rep.check('zero page errors across the whole ride', errors === 0, `errors=${errors}`)
 await rep.exit(browser)
