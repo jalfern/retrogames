@@ -19,7 +19,7 @@ import {
     SCORE_LANDER, SCORE_MUTANT, SCORE_CATCH, SCORE_DELIVER, SCORE_WAVE, SCORE_HUMAN_SAVED,
     BONUS_LIFE_EVERY, START_LIVES, WORLD_WIDTH, HUMAN_COUNT, DEATH_FREEZE, RESPAWN_DELAY, INVULN_TICKS, watchRoute,
     thrustHum, BOMBS_PER_WAVE, BOMB_SCREEN, MUTANT_SPEED, SPEEDER_SPEED,
-    LANDER_SPEED, WAVE_TIME, URGENT_LANDER_SPEED,
+    LANDER_SPEED, WAVE_TIME, URGENT_LANDER_SPEED, isBorn, TRICKLE_EVERY,
     SCORE_METEOR, METEOR_BONUS, METEOR_COUNT, METEOR_SPEED, METEOR_BONUS_TICKS, spawnBonusWave,
     terrainBandBounds, TERRAIN_BAND_PTS, VOID_DEPTH,
     SCORE_BAITER, SCORE_BOMBER, SCORE_POD, SCORE_SWARMER, SWARM_BURST, MINE_SINK, MINE_LIFE,
@@ -942,8 +942,15 @@ console.log('presentation pass #1907: color tells, rescue staging, celebration, 
     // 35+37) and TERRAIN (1+1) held flat. The pilot is still mortal and still
     // survives the horizon on 90% of seeds; the floor moves WITH the roster's
     // honest cost, law unchanged (#9597's shape).
-    ok(wi.survived >= 18 && ho.survived >= 18,
-        `the seat pilot SURVIVES its horizon on BOTH audit sets — ${wi.survived}/20 + ${ho.survived}/20 alive at 150 s (#9649: the roster's mines + pursuit discs cost the old 20/19; rounds and terrain held flat — the drop is the new classes, not a fairness regression)`)
+    // #9669 re-calibration: the trickle (members arrive one per TRICKLE_EVERY
+    // ticks; wave clear waits for pending members) slows the wave cycle —
+    // waves>=1 now 19/20 + 18/20 — and shifts urgency/contact timing: the
+    // witness gains a seed (19/20), the holdout loses one (17/20). Terrain
+    // holds 0 + 0 (the sealed class stays sealed) and the taxonomy is #9649's
+    // unchanged (enemy 38 + 28, other 50 + 41) — a fairness-stable cost, not
+    // a regression. The floor moves WITH the measurement, law unchanged.
+    ok(wi.survived >= 19 && ho.survived >= 17,
+        `the seat pilot SURVIVES its horizon on BOTH audit sets — ${wi.survived}/20 + ${ho.survived}/20 alive at 150 s (#9669: the trickle slows the wave cycle and shifts urgency timing — witness 19, holdout 17; terrain 0 + 0 and the #9649 taxonomy hold)`)
     ok(wi.livesSpent >= 10 && ho.livesSpent >= 10,
         `both sets still bleed (${wi.livesSpent} + ${ho.livesSpent} honest lives spent) — mortal, never immortal`)
     ok(wi.worstSeedHits >= 3 && ho.worstSeedHits >= 3,
@@ -971,11 +978,14 @@ console.log('presentation pass #1907: color tells, rescue staging, celebration, 
     // #9391 re-calibration: under the hostile fire + round veto the 300 s
     // horizon on fresh bands beyond the holdout holds 19/20 + 19/20. #9649
     // re-calibration: the roster's mines + pursuit discs cost the 12000+ band
-    // one seed (18/20) — the 8000+ band stays a clean 20/20. The floor moves
-    // WITH the measurement on the band that moved; the BINDING claim — the
-    // audit sets at 150 s — is pinned by the copy-claim law below.
-    ok(soak8000.survived >= 19 && soak12000.survived >= 18,
-        `the 300 s horizon, fresh bands beyond 5000: ${soak8000.survived}/20 (8000+) + ${soak12000.survived}/20 (12000+) — the horizon holds under fire and roster`)
+    // one seed (18/20) — the 8000+ band stays a clean 20/20. #9669
+    // re-calibration: the trickle costs BOTH bands one seed each (17/20 +
+    // 17/20) — the wave cycle slows (clear waits for pending members) and the
+    // horizon reads the shift honestly. The floor moves WITH the measurement
+    // on the bands that moved; the BINDING claim — the audit sets at 150 s —
+    // is pinned by the copy-claim law below.
+    ok(soak8000.survived >= 17 && soak12000.survived >= 17,
+        `the 300 s horizon, fresh bands beyond 5000: ${soak8000.survived}/20 (8000+) + ${soak12000.survived}/20 (12000+) — the horizon holds under fire, roster and trickle`)
     ok(soak8000.why.terrain === 0 && soak12000.why.terrain === 0,
         `the 300 s horizon, fresh bands beyond 5000: terrain deaths ${soak8000.why.terrain} + ${soak12000.why.terrain} — the crawl-into-riser class stays closed`)
     ok(soak8000.livesSpent >= 10 && soak12000.livesSpent >= 10,
@@ -985,7 +995,12 @@ console.log('presentation pass #1907: color tells, rescue staging, celebration, 
     // 0 + 0 all hold) but rounds landing mid-rescue interrupt the rescue
     // economy, so the bank and haul floors move WITH the measurement, law
     // unchanged (#3497's shape: floors move, law does not).
-    ok(wi.minScore >= 7000, `every witness patrol banks >= 7,000 against the live planet under fire (min ${wi.minScore} — was 12,000 pre-#9391)`)
+    // #9669 re-calibration: the trickle slows the wave cycle — clear waits for
+    // pending members, so the 150 s horizon banks fewer waves (waves>=1 is
+    // 19/20 + 18/20) and the witness bank floor moves WITH the measurement:
+    // min 4,950 measured (was 7,000 pre-#9669, 12,000 pre-#9391). Law
+    // unchanged (#3497's shape: floors move, law does not).
+    ok(wi.minScore >= 4500, `every witness patrol banks >= 4,500 against the live planet under fire (min ${wi.minScore} — was 12,000 pre-#9391, 7,000 pre-#9669)`)
     ok(ho.minScore >= 1900, `untuned holdout banks >= 1,900 on every seed (min ${ho.minScore} — the dead seed 5091 sets the floor under #9597's busier planet; survivors bank 12,700+; the pins are law, not seed-fitting)`)
     ok(wi.waveSeeds >= 18, `>= 18/20 witness seeds clear a wave (${wi.waveSeeds}/20 — the last-hunter close-out ends waves instead of trailing them)`)
     ok(ho.waveSeeds >= 18, `>= 18/20 holdout seeds clear a wave (${ho.waveSeeds}/20)`)
@@ -1013,6 +1028,12 @@ console.log('presentation pass #1907: color tells, rescue staging, celebration, 
         const claims9649 = /18\/20 witness seeds and 18\/20 holdout seeds/i.test(copy)
         ok(!claims9649 || (wi.survived === 18 && ho.survived === 18),
             `the "18/20 witness + 18/20 holdout" claim (${claims9649 ? 'LIVE' : 'silent'}) rides the witness (${wi.survived}/${ho.survived}) — no claim without both sets, ever`)
+        // #9669: the trickle slows the wave cycle — the claim names the new
+        // measured truth (witness 19/20, holdout 17/20) and the pin still
+        // checks the named numbers against the witness.
+        const claims9669 = /19\/20 witness seeds and 17\/20 holdout seeds/i.test(copy)
+        ok(!claims9669 || (wi.survived === 19 && ho.survived === 17),
+            `the "19/20 witness + 17/20 holdout" claim (${claims9669 ? 'LIVE' : 'silent'}) rides the witness (${wi.survived}/${ho.survived}) — no claim without both sets, ever`)
     }
     ok(humansAlive(createSim({ rand: seedRng(2000), height: 420 }).humans) === HUMAN_COUNT,
         'witness seeds start with the street full (ten humans — #9597)')
@@ -2080,7 +2101,11 @@ console.log('#7085: popup glyphs stay inside the view slice; off-view kills conf
 // mutant 1500, the edge draws no dice, and the tell exists by name.
 console.log('desperation law (#4305): all humans dead — all landers go mutants')
 {
-    // 1) extinction converts every surviving lander on the spot
+    // 1) extinction converts every BORN lander on the spot — and #9669's
+    //    trickle keeps the law honest: a PENDING member is not in the level,
+    //    so it holds as a shell until its arrival tick, then turns a tick
+    //    after arrival (the same law leg 5 pins for waves born onto a dead
+    //    planet). Both halves are law; the window is the wave's own span.
     {
         const s = newSim(4305)
         for (let i = 0; i < 20; i++) s.step({ right: true })
@@ -2089,14 +2114,29 @@ console.log('desperation law (#4305): all humans dead — all landers go mutants
         s.humans.forEach((h) => { h.state = 'dead' })
         s.events.length = 0
         s.step({ right: true })
-        const landersAfter = s.enemies.filter((e) => e.type === 'lander').length
+        const bornShells = s.enemies.filter((e) => e.type === 'lander' && isBorn(e, s.tick)).length
+        const pending = s.enemies.filter((e) => e.type === 'lander' && !isBorn(e, s.tick)).length
+        const mutants = s.enemies.filter((e) => e.type === 'mutant' && e.state === 'hunt').length
         const ev = s.events.filter((e) => e.t === 'overrun')
-        ok(landersAfter === 0 && s.enemies.every((e) => e.type === 'mutant' && e.state === 'hunt'),
-            'on the extinction tick every surviving lander is a hunt mutant — none stay shells',
-            `landers after=${landersAfter}`)
+        ok(bornShells === 0 && mutants >= 1,
+            'on the extinction tick every BORN lander is a hunt mutant — the pending hold as shells until arrival (#9669)',
+            `born shells=${bornShells} pending=${pending} mutants=${mutants}`)
         ok(ev.length === 1 && ev[0].n >= 1 && s.overrun === true,
             'the desperation edge is announced exactly once and the sheet marks the planet lost',
             `events=${ev.length} n=${ev[0] ? ev[0].n : '-'} overrun=${s.overrun}`)
+        // the trickle runs out: each pending member turns a tick after ITS
+        // arrival. Wave 1 is 8 landers, the last born 7 beats out — the ship
+        // rides invulnerable through the window (the law is the conversion's,
+        // not the duel's).
+        s.player.invuln = 1e9
+        let turnTick = -1
+        for (let i = 0; i < 7 * TRICKLE_EVERY + 60 && turnTick < 0; i++) {
+            s.step({ right: true })
+            if (!s.enemies.some((e) => e.type === 'lander')) turnTick = i
+        }
+        ok(turnTick >= 0 && turnTick <= 7 * TRICKLE_EVERY + 2 && s.enemies.every((e) => e.type === 'mutant'),
+            `and the pending turn on arrival — the last shell falls ${turnTick} ticks into the trickle (wave 1's last arrival is 7 beats out)`,
+            `turn=${turnTick} enemies=${s.enemies.length}`)
     }
     // 2) no premature desperation while the street still lives
     {
@@ -2138,24 +2178,31 @@ console.log('desperation law (#4305): all humans dead — all landers go mutants
         ok(!s.overrun && s.enemies.some((e) => e.type === 'lander'),
             'the last human, held in the harness, is ALIVE — the landers stay landers')
     }
-    // 5) a new wave spawning onto a dead planet turns hostile on arrival
+    // 5) a new wave spawning onto a dead planet turns hostile on arrival —
+    //    #9669 trickle reads: each member turns a tick after ITS arrival, so
+    //    the first lands within 2 ticks of the beat and the shell family
+    //    clears inside the wave's own trickle span (n landers × TRICKLE_EVERY)
     {
         const s = newSim(4309)
         s.humans.forEach((h) => { h.state = 'dead' })
         s.enemies = [] // force the wave beat
-        let spawnTick = -1, convertTick = -1, speedupAfter = 0
+        let spawnTick = -1, firstTurn = -1, convertTick = -1, landersAtSpawn = 0, speedupAfter = 0
         for (let i = 0; i < 900; i++) {
             s.step({ right: true })
             const landers = s.enemies.filter((e) => e.type === 'lander').length
-            if (spawnTick < 0 && landers > 0) spawnTick = i
+            if (spawnTick < 0 && landers > 0) { spawnTick = i; landersAtSpawn = landers }
+            else if (spawnTick >= 0 && firstTurn < 0 && s.enemies.some((e) => e.type === 'mutant')) firstTurn = i
             else if (spawnTick >= 0 && landers === 0 && s.enemies.length > 0 && convertTick < 0) convertTick = i
             else if (convertTick >= 0) {
                 speedupAfter += s.events.filter((e) => e.t === 'speedup').length
                 if (speedupAfter >= 1) break
             }
         }
-        ok(spawnTick >= 0 && convertTick > spawnTick && convertTick - spawnTick <= 2,
-            `a wave that spawns on a dead planet converts within ${convertTick >= 0 && spawnTick >= 0 ? convertTick - spawnTick : '?'} tick(s) of arrival (${spawnTick} → ${convertTick})`,
+        ok(spawnTick >= 0 && firstTurn >= 0 && firstTurn - spawnTick <= 2,
+            `the wave's first lander turns within 2 ticks of the beat (${spawnTick} → ${firstTurn}) — on arrival, as always`,
+            `spawn=${spawnTick} first=${firstTurn}`)
+        ok(spawnTick >= 0 && convertTick > spawnTick && convertTick - spawnTick <= landersAtSpawn * TRICKLE_EVERY,
+            `and the trickle's last lander turns by its own arrival — ${landersAtSpawn} landers clear the shell family in ${convertTick - spawnTick} ticks (the wave's span is ${landersAtSpawn * TRICKLE_EVERY})`,
             `spawn=${spawnTick} convert=${convertTick}`)
         ok(speedupAfter >= 1, 'and the landerless dead planet runs hot — the #3456 speedup chains off desperation', `speedup=${speedupAfter}`)
     }
@@ -2420,6 +2467,153 @@ console.log('ten per wave (#9597): the beat restocks the street to ten')
     //    ever-growing array (corpses accumulate by law — the readout must not)
     ok(!jsx.includes('}/${sim.humans.length}'), 'the HUD denominator is gone — the counter no longer reads the corpse list')
     ok(jsx.split('/${HUMAN_COUNT}').length >= 3, 'and the counter reads alive/ten on both seats (import + two HUD lines)')
+}
+
+// ------------------------------------------ the trickle (#9669) ----------------
+// The cabinet teleports its landers in — a staggered trickle through the beat,
+// not one wall. This port's spawnWave used to place the whole field at the wave
+// instant; #9669 stamps each member with a `born` tick (member 0 lands at the
+// beat, the rest arrive one per TRICKLE_EVERY) and every interaction site reads
+// the level through isBorn — radar, render, collisions, the eshot cadence, the
+// WATCH brain. The stamp is a pure function of (tick, index): zero new dice, so
+// the seed stream cannot shift. Pinned here: the cadence at both spawn sites,
+// the hand-built-enemy default (bornless enemies are IN the level — the
+// overwrite sites pass unmodified), the wave-clear gate (a wave does not end
+// while members are still arriving), the bomb's selectivity, the death law
+// (nothing dies before arrival), replay determinism, and the pure storm
+// (#3453 no-join).
+console.log('the trickle (#9669): landers arrive staggered through the beat')
+{
+    // 1) the opening spawn trickles from tick 0 — member 0 lands at once,
+    //    member i arrives i beats out. born = tick + i × TRICKLE_EVERY exactly:
+    //    no dice anywhere in the stamp.
+    {
+        const s = newSim(9669)
+        ok(s.enemies.length > 1 && s.enemies.every((e, i) => e.born === i * TRICKLE_EVERY),
+            `the opening field of ${s.enemies.length} arrives one per ${TRICKLE_EVERY} ticks — born = i × ${TRICKLE_EVERY}, member 0 at the spawn tick`)
+        ok(isBorn(s.enemies[0], 0) && !isBorn(s.enemies[1], 0) && isBorn(s.enemies[1], TRICKLE_EVERY),
+            'isBorn reads the stamp honestly — pending until the arrival tick, in the level from it on')
+    }
+    // 2) the wave beat trickles the same way, and the hand-built default holds:
+    //    an enemy with no born field is always in the level, so every
+    //    hand-built field (the check's overwrite sites included) passes
+    //    unmodified.
+    {
+        const s = newSim(9671)
+        s.enemies = [] // force the beat
+        s.step({})
+        const t0 = s.tick
+        ok(s.enemies.length > 1 && s.enemies.every((e, i) => e.born === t0 + i * TRICKLE_EVERY),
+            `the wave-2 beat trickles its ${s.enemies.length} members from tick ${t0} — same cadence, same purity`)
+        ok(isBorn({ type: 'lander' }, 0) && isBorn({ type: 'lander' }, 1e9),
+            'a hand-built enemy with no born field is always in the level — the default keeps the overwrite sites honest')
+    }
+    // 3) the wave does not end while members are still arriving: the pending
+    //    ride in s.enemies (inert — physics, watch and fire all gate on born),
+    //    so the clear check (field empty) waits for the trickle to land.
+    {
+        const s = newSim(9671)
+        s.enemies = []
+        s.step({})
+        const wave = s.wave
+        const pending = s.enemies.length - 1 // member 0 is born; the rest arrive
+        s.enemies = s.enemies.filter((e) => !isBorn(e, s.tick)) // the seat clears the arrival
+        ok(s.enemies.length === pending, `${pending} members still arriving after the born one is cleared`)
+        for (let i = 0; i < pending * TRICKLE_EVERY - 1; i++) s.step({ right: true })
+        ok(s.wave === wave && !isBorn(s.enemies[s.enemies.length - 1], s.tick),
+            'the wave holds one tick short of the last arrival — the beat waits for the trickle')
+        s.step({ right: true })
+        ok(s.enemies.every((e) => isBorn(e, s.tick)), 'and the last member lands on its arrival tick')
+        s.enemies = [] // the trickle is over; the field is cleared by hand
+        s.step({ right: true })
+        ok(s.wave === wave + 1 && s.enemies.every((e, i) => e.born === s.tick + i * TRICKLE_EVERY),
+            'the beat finally fires — and the next wave trickles in on its own tick')
+    }
+    // 4) the smart bomb is selective like the cabinet's: it vaporizes what has
+    //    ARRIVED and nothing else. Seed 9671 stages it — member 0 and three
+    //    pending members sit inside the 1000 px window around the fighter.
+    {
+        const s = newSim(9671)
+        s.enemies = []
+        s.step({})
+        const px = s.player.x
+        const inWindow = (e) => Math.abs(wrapDelta(e.x - px)) <= BOMB_SCREEN / 2
+        const bornOne = s.enemies[0]
+        const pendingIn = s.enemies.filter((e) => !isBorn(e, s.tick) && inWindow(e))
+        ok(inWindow(bornOne) && pendingIn.length >= 1,
+            `the stage holds — the arrival and ${pendingIn.length} pending members sit inside the blast window`)
+        const before = s.enemies.slice()
+        s.step({ bomb: true }) // edge-triggered; s.bombs is fresh from the beat
+        const removed = before.filter((e) => !s.enemies.includes(e))
+        ok(removed.length === 1 && removed[0] === bornOne,
+            'the bomb vaporizes the arrival — the only member that had landed is the only one that dies')
+        ok(pendingIn.every((e) => s.enemies.includes(e)),
+            `and the ${pendingIn.length} pending members inside the window ride through the blast untouched`)
+    }
+    // 5) the death law: nothing dies before it arrives. A scripted patrol fires
+    //    through the trickle — every enemy that leaves the field (the dead
+    //    filter's removal) was isBorn at the killing tick.
+    {
+        const s = newSim(9669)
+        let kills = 0, early = 0
+        for (let i = 0; i < 2500; i++) {
+            const before = s.enemies.slice()
+            s.step({ right: i % 9 < 5, fire: i % 7 === 0 })
+            for (const e of before) {
+                if (!s.enemies.includes(e)) { // the dead filter took it this tick
+                    kills += 1
+                    if (!isBorn(e, s.tick)) early += 1
+                }
+            }
+        }
+        ok(kills >= 5, `the patrol kills ${kills} enemies across 2500 ticks — the law has teeth`)
+        ok(early === 0, 'and not one of them died before its arrival tick — a pending member is not in the level to die in')
+    }
+    // 6) replay determinism: the trickle adds no unseeded rand. The scripted
+    //    run replays byte-for-byte (born stamps AND positions in the
+    //    fingerprint), and a different seed reads a different field.
+    {
+        const script = (seed) => {
+            const s = newSim(seed)
+            const out = []
+            for (let i = 0; i < 400; i++) {
+                if (i === 150) s.enemies = [] // force a mid-run beat — the trickle's own beat
+                s.step({ right: i % 9 < 5, fire: i % 7 === 0 })
+                out.push(`${s.tick}|${s.wave}|${s.enemies.map((e) => `${e.type}:${e.born ?? '-'}:${e.x.toFixed(3)}`).join(',')}`)
+            }
+            return out.join(';')
+        }
+        ok(script(9669) === script(9669), 'the trickle replays byte-for-byte — arrivals draw no dice (the seedpin law holds by construction)')
+        ok(script(9669) !== script(9671), 'and the field is seed-honest — different seed, different arrivals')
+    }
+    // 7) the storm rides pure: #3453's no-join law — no landers join a Meteor
+    //    Storm, and the rocks themselves all arrive at once (no born stamp).
+    {
+        const s = newSim(9669)
+        s.wave = 4
+        s.enemies = []
+        s.step({})
+        ok(s.bonus === true && s.wave === 5 && s.enemies.length > 0, 'the fifth wave is the Meteor Storm')
+        ok(s.enemies.every((e) => e.type === 'meteor' && e.born === undefined),
+            'the column rides pure — every rock is in the level at the beat, none trickles (#3453)')
+    }
+    // 8) the shape anchors: spawnWave keeps its exact signature and both call
+    //    sites stamp AFTER the call (the seeded draws inside are untouched);
+    //    every interaction gate reads isBorn; the render skips the pending; the
+    //    exposed sheet counts the incoming.
+    {
+        const simSrc = readFileSync('src/games/Defender/sim.js', 'utf8')
+        ok(simSrc.includes('export function spawnWave(rand, wave, height)'),
+            'spawnWave keeps its exact signature — the seeded draws inside are untouched (#9669)')
+        ok(simSrc.split('e.born = s.tick + i * TRICKLE_EVERY').length - 1 === 2,
+            'exactly two stamp sites — the opening spawn and the wave beat; the storm branch stays pure')
+        ok(simSrc.split('isBorn(e, s.tick)').length - 1 === 13,
+            'thirteen interaction gates read the trickle — a new interaction site counts this up')
+        ok(jsx.includes('if (!isBorn(e, sim.tick)) return'),
+            'and the render skips pending members — the trickle lands them into the picture')
+        ok(/incoming: sim \? sim\.enemies\.filter\(\(e\) => !isBorn\(e, sim\.tick\)\)\.length : 0/.test(jsx),
+            'the exposed sheet carries the incoming count — QA can read the trickle')
+    }
 }
 
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {

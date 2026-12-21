@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, HUMAN_COUNT, watchRoute, thrustHum, terrainBandBounds } from './sim.js'
+import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, HUMAN_COUNT, watchRoute, thrustHum, terrainBandBounds, isBorn } from './sim.js'
 import { placePopup } from './popups.js'
 import { attractFrame, DIM } from './attract.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -366,7 +366,7 @@ const DefenderGame = () => {
                 // speed is now audible, not just visible.
                 audioController.playSweep(hum * 2, hum * 2 + 60, 0.08, 'square', 0.018)
             }
-            if (!sim.over && tickN % 14 === 0 && sim.enemies.some((e) => e.state === 'descend')) {
+            if (!sim.over && tickN % 14 === 0 && sim.enemies.some((e) => isBorn(e, sim.tick) && e.state === 'descend')) { // #9669: pending members make no sound — they are not descending yet
                 audioController.playSweep(140, 70, 0.2, 'triangle', 0.06)
             }
             if (banner) { banner.life -= 1; if (banner.life <= 0) banner = null }
@@ -854,6 +854,7 @@ const DefenderGame = () => {
             // landers and mutants keep drawLander.
             sim.enemies.forEach((e) => {
                 if (e.type === 'meteor') return
+                if (!isBorn(e, sim.tick)) return // #9669: pending wave members are not drawn — the trickle lands them into the level
                 const draw = (e.type === 'baiter' || e.type === 'bomber' || e.type === 'pod' || e.type === 'swarmer') ? drawRoster : drawLander
                 atSeam((off) => { if (e.x + off >= cameraX - 24 && e.x + off <= camR + 24) { ctx.save(); ctx.translate(off, 0); draw(e); ctx.restore() } })
             })
@@ -1148,7 +1149,7 @@ const DefenderGame = () => {
                 : t === 'pod' ? '#8affd4'
                 : t === 'swarmer' ? '#c77dff'
                 : '#aaaaaa'
-            sim.enemies.forEach((e, i) => { if ((tickN + i * 5) % 18 > 2) { ctx.fillStyle = radarCol(e.type); ctx.fillRect(e.x * sc - 1, Math.max(3, Math.min(MINIMAP_HEIGHT - 3, e.y * 0.05 + 3)), 2, 2) } })
+            sim.enemies.forEach((e, i) => { if (!isBorn(e, sim.tick)) return; if ((tickN + i * 5) % 18 > 2) { ctx.fillStyle = radarCol(e.type); ctx.fillRect(e.x * sc - 1, Math.max(3, Math.min(MINIMAP_HEIGHT - 3, e.y * 0.05 + 3)), 2, 2) } }) // #9669: the scanner reads the level as it stands — pending members are not on it
             // the mines read on the scanner too — the hazard is part of the picture
             sim.mines.forEach((m, i) => { if ((tickN + i * 3) % 12 > 2) { ctx.fillStyle = '#ffcf5c'; ctx.fillRect(m.x * sc - 1, Math.max(3, Math.min(MINIMAP_HEIGHT - 3, m.y * 0.05 + 3)), 2, 2) } })
             ctx.fillStyle = '#ffffff'
@@ -1400,6 +1401,7 @@ const DefenderGame = () => {
                 wave: sim ? sim.wave : 1,
                 humans: sim ? sim.humans.filter((h) => h.state !== 'dead').length : 0,
                 enemies: sim ? sim.enemies.length : 0,
+                incoming: sim ? sim.enemies.filter((e) => !isBorn(e, sim.tick)).length : 0, // #9669: additive — wave members pending their arrival tick
                 playerX: sim ? Math.round(sim.player.x) : 0,
                 bombs: sim ? sim.bombs : BOMBS_PER_WAVE, // #3443 (additive)
                 urgent: sim ? sim.urgent : false, // #3453: wave clock expired — landers hot

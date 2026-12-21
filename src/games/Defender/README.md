@@ -182,17 +182,17 @@ patrol still climbs clear of the terrain and stays out of the dark. Any
 driving key or a tap hands the wheel back (shared blips). Since #3445 the seat
 is **mortal**, and since #3456 the planet is honest too (hunt mutants actually
 move and the landerless wave runs its speeders — see Honest gaps). **The claim
-is re-earned at #9649's roster: the patrol survives its horizon on 18/20
-witness seeds and 18/20 holdout seeds** at the 150 s horizon — the second wave
-roster's floating mines and pursuit discs cost the old 20/20 + 19/20, and the
-attribution probe pins the drop to the new classes (mines 10 + 10, disc contact
-14 + 11, while rounds 37 + 33 and terrain 1 + 1 held flat — a fairness-stable
-cost, not a regression); banks min 27,000 + 1,900, waves 20/20 + 19/20, hauls
-67 + 59 deliveries on 85 + 65 catches, haul deaths 17 + 4 and the seam's
-terrain cost 1 + 1, all still mortal (209 honest lives spent across 40 runs,
-worst seed bleeds 10 + 10; the floors moved WITH the measurement, law unchanged;
-WITNESS pins the claim to the witness so copy and measurement cannot drift
-apart).
+is re-earned at #9669's trickle: the patrol survives its horizon on
+19/20 witness seeds and 17/20 holdout seeds** at the 150 s horizon — the
+staggered landing (wave clear waits for pending members) slows the wave cycle
+(waves 19/20 + 18/20) and shifts urgency timing: the witness gains a seed, the
+holdout loses one; the terrain class stays sealed at 0 + 0 and the death
+taxonomy is #9649's unchanged (enemy 38 + 28, other 50 + 41 — a fairness-stable
+cost, not a regression); banks min 4,950 + 2,250, hauls 63 + 53 deliveries on
+74 + 58 catches, haul deaths 9 + 5, all still mortal (157 honest lives spent
+across 40 runs, worst seed bleeds 9 + 7; the floors moved WITH the measurement,
+law unchanged; WITNESS pins the claim to the witness so copy and measurement
+cannot drift apart).
 
 ## Honest gaps
 
@@ -309,10 +309,20 @@ apart).
   classes (mines 10 + 10, pursuit-disc contact 14 + 11) while rounds (37 + 33)
   and terrain (1 + 1) held flat — a fairness-stable cost, law unchanged.
   Red-proved: disabling podBurst reddens the burst law.
-- **OPEN (#9391) — landers drop in all at once.** The cabinet's landers
-  teleport into the level in staggered waves through the beat; this port's
-  `spawnWave` places the whole field at the wave instant, so the pressure
-  arrives as one wall instead of a trickle.
+- **CLOSED by #9669 (2026-12-21) — the landers drop in a trickle.** The
+  scout (#9391) found the cabinet teleports its landers in staggered through
+  the beat; this port placed the whole field at the wave instant, so the
+  pressure arrived as one wall. Now the opening spawn and the wave beat stamp
+  each member with a `born` tick — member 0 lands at the beat, the rest
+  arrive one per TRICKLE_EVERY (0.5 s) — and every interaction site (radar,
+  render, collisions, the eshot cadence, the WATCH brain, the desperation
+  law) reads the level through `isBorn`: pending members are inert until they
+  land, and a wave does not end while landers are still teleporting in. The
+  stamp is a pure function of (tick, index) — zero new dice, the seed stream
+  cannot shift — and the Meteor Storm rides pure (#3453 no-join). Measured
+  cost: the slower wave cycle moves the audit floors (the claim above names
+  the new truth, 19/20 + 17/20); terrain stays sealed at 0 + 0 and the death
+  taxonomy is #9649's unchanged.
 
 - **CLOSED by #4704 (2026-12-04) — the ridge bands follow whole peaks.** #4699
   stroked the wireframe in fixed 250 px slices of world index, so a mountain could

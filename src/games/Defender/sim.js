@@ -45,6 +45,20 @@ export const WALK_SPEED = 0.3
 export const WAVE_TIME = 60 * 60            // seconds × ticks-per-second
 export const URGENT_LANDER_SPEED = LANDER_SPEED * 1.5
 
+// #9669: the trickle — a wave's members arrive one every TRICKLE_EVERY ticks,
+// not all at the wave tick. The cabinet's landers descend in sequence; a wave
+// is not "in the level" until it has landed. Index-staggered and pure (no
+// dice): spawnWave keeps its exact signature and draw order, and the two wave
+// call sites stamp born = tick + i * TRICKLE_EVERY after the call. Hand-built
+// worlds (defendercheck's `s.enemies = [...]` overwrite sites) carry no born
+// field and read as born-at-arrival, so they pass unmodified.
+export const TRICKLE_EVERY = 30             // ticks between arrivals (0.5 s)
+
+// #9669: the born gate — an enemy interacts only once its arrival tick has
+// come. Undefined born (hand-built worlds, storm rocks, mid-game spawns) is
+// born-at-arrival.
+export const isBorn = (e, tick) => e.born === undefined || e.born <= tick
+
 // Arcade score table: lander 150, mutant 1500, falling human caught 250,
 // carried human delivered 500, wave-end bonus 100 per living humanoid (ten
 // saved pays the cabinet's 1,000 cap), extra ship every 10,000.
@@ -350,6 +364,7 @@ const lineGun = (s, p) => {
     let gun = false
     let hold = false
     for (const e of s.enemies) {
+        if (!isBorn(e, s.tick)) continue // #9669: pending members are not in the level yet
         const ex = wrapDelta(e.x - p.x)
         if (ex === 0 || Math.abs(ex) > 560 || Math.sign(ex) !== p.facing) continue
         if (Math.abs(e.y - p.y) >= 15) continue
@@ -530,6 +545,7 @@ const cruiseRoute = (s) => {
     let rock = null
     let rockD = Infinity
     for (const e of s.enemies) {
+        if (!isBorn(e, s.tick)) continue // #9669: pending members are not in the level yet
         if (e.type !== 'meteor') continue
         const fx = ((p.x + p.vx * 20) % WORLD_WIDTH + WORLD_WIDTH) % WORLD_WIDTH
         const ex = Math.min(Math.abs(wrapDelta(e.x - p.x)), Math.abs(wrapDelta(e.x - fx)))
@@ -569,6 +585,7 @@ const cruiseRoute = (s) => {
         const hx = ((p.x + p.vx * 10) % WORLD_WIDTH + WORLD_WIDTH) % WORLD_WIDTH
         const hy = p.y + p.vy * 6
         for (const e of s.enemies) {
+            if (!isBorn(e, s.tick)) continue // #9669: pending members are not in the level yet
             const bx = Math.min(Math.abs(wrapDelta(e.x - p.x)), Math.abs(wrapDelta(e.x - hx)))
             const by = Math.min(Math.abs(e.y - p.y), Math.abs(e.y - hy))
             if (bx > 170 || by > 70) continue
@@ -665,6 +682,7 @@ const cruiseRoute = (s) => {
     let best = null
     let bestD = Infinity
     for (const e of s.enemies) {
+        if (!isBorn(e, s.tick)) continue // #9669: pending members are not in the level yet
         // #3453: a storm rock is not a job — it comes to you, and the flat-line
         // gun below still takes every legal shot at it. Chasing one is how the
         // hull parks itself in an 8 px/tick lane.
@@ -712,6 +730,7 @@ const cruiseRoute = (s) => {
         let rear = null
         let rearD = Infinity
         for (const e of s.enemies) {
+            if (!isBorn(e, s.tick)) continue // #9669: pending members are not in the level yet
             const bx = wrapDelta(e.x - p.x)
             // In the speeder endgame the duel is whatever the nose does not
             // point at; otherwise stage 2's velocity-key (an astern chaser of a
@@ -746,6 +765,7 @@ const cruiseRoute = (s) => {
         const qx = ((p.x + p.vx * 10) % WORLD_WIDTH + WORLD_WIDTH) % WORLD_WIDTH
         const qy = p.y + p.vy * 6
         for (const e of s.enemies) {
+            if (!isBorn(e, s.tick)) continue // #9669: pending members are not in the level yet
             const ex = Math.min(Math.abs(wrapDelta(e.x - p.x)), Math.abs(wrapDelta(e.x - qx)))
             const ey = Math.min(Math.abs(e.y - p.y), Math.abs(e.y - qy))
             if (ex < 90 && ey < 34 && ex < closeD) { closeD = ex; close = e }
@@ -801,6 +821,7 @@ const cruiseRoute = (s) => {
             // line is also a contact column, hold height; the target presents
             // itself (and `close` owns the escape) long before the climb does.
             const contactColumn = (towardDown) => s.enemies.some(e => {
+                if (!isBorn(e, s.tick)) return false // #9669: pending members are not in the level yet
                 const ex = Math.abs(wrapDelta(e.x - p.x))
                 const ey = e.y - p.y
                 return ex < 60 && (towardDown ? (ey > 10 && ey < 90) : (ey < -10 && ey > -90))
@@ -870,6 +891,9 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
     if (s.twoPlayer) s.players.push({ score: 0, lives: START_LIVES, bonusLives: 0 })
     s.humans = makeHumans(rand, s.terrain)
     s.enemies = spawnWave(rand, 1, height)
+    // #9669: the opening wave trickles in from tick 0, one member per beat —
+    // member 0 lands at once, the rest follow every TRICKLE_EVERY ticks.
+    s.enemies.forEach((e, i) => { e.born = s.tick + i * TRICKLE_EVERY })
 
     // 1P reads s.score/s.lives/s.bonusLives directly (the 1P witness keeps the
     // exact same stream); the players[0] mirror exists so the 2P scorecards
@@ -985,6 +1009,7 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         s.bombFlash = 18
         let kills = 0
         for (const e of s.enemies) {
+            if (!isBorn(e, s.tick)) continue // #9669: pending members are not in the level yet
             if (e.dead || Math.abs(wrapDelta(e.x - p.x)) > BOMB_SCREEN / 2) continue
             e.dead = true
             kills += 1
@@ -1250,6 +1275,7 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
 
         // --- Enemies: landers (wander → descend → abduct → ascend) and mutants ---
         s.enemies.forEach((e) => {
+            if (!isBorn(e, s.tick)) return // #9669: pending members are not in the level yet
             if (e.type === 'meteor') {
                 // #3453: a streak flies straight and holds its altitude — the storm
                 // is weather, not a hunter. rand-FREE: the sweep cannot shift the
@@ -1437,6 +1463,7 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         // whenever the pair sits inside the engagement window. ---
         if (s.eshots && p.dark <= 0) {
             for (const e of s.enemies) {
+                if (!isBorn(e, s.tick)) continue // #9669: pending members are not in the level yet
                 if (e.dead || e.type === 'meteor') continue
                 // #9649: a bomber's weapon is the mine layer and a pod's is the
                 // burst — neither joins the round family (and the bomber's
@@ -1465,6 +1492,7 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         // --- Laser hits: the arcade's scoring table ---
         s.lasers.forEach((l) => {
             s.enemies.forEach((e) => {
+                if (!isBorn(e, s.tick)) return // #9669: pending members are not in the level yet
                 if (e.dead || l.life <= 0) return
                 if (Math.abs(wrapDelta(l.x - e.x)) < 20 && Math.abs(l.y - e.y) < 16) {
                     e.dead = true
@@ -1553,6 +1581,7 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         if (humansAlive(s.humans) === 0) {
             let turned = 0
             s.enemies.forEach((e) => {
+                if (!isBorn(e, s.tick)) return // #9669: pending members are not in the level yet
                 if (e.type !== 'lander' || e.dead) return
                 e.type = 'mutant'
                 e.state = 'hunt'
@@ -1594,6 +1623,7 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
         // --- Ship collision: enemies kill the fighter ---
         if (p.dark <= 0 && p.invuln <= 0) {
             for (const e of s.enemies) {
+                if (!isBorn(e, s.tick)) continue // #9669: pending members are not in the level yet
                 if (Math.abs(wrapDelta(e.x - p.x)) < 18 && Math.abs(e.y - p.y) < 16) { die(); break }
             }
         }
@@ -1643,6 +1673,10 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
             } else {
                 s.bonus = false
                 s.enemies = spawnWave(rand, s.wave, height)
+                // #9669: the wave beat trickles — member 0 lands at the beat,
+                // the rest arrive one per TRICKLE_EVERY ticks. The storm branch
+                // above stays pure (#3453 no-join law): rocks all born at once.
+                s.enemies.forEach((e, i) => { e.born = s.tick + i * TRICKLE_EVERY })
             }
             s.bombs = BOMBS_PER_WAVE // #3443 (Jon #2016): 3 per wave — the wave beat restocks
             s.waveClock = WAVE_TIME // #3453: new wave, fresh countdown
