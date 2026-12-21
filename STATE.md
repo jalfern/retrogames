@@ -1,75 +1,75 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-20
+# STATE — forge lane d (M5 Studio 2), 2026-12-21
 
-FORGE session kicked ~21:18 PST, 3h box. One claimed item, shipped:
-#9567 (POLISH — CENTIPEDE: side-heads, never-dry rung 6). Warden kick
-`KICK CENTIPEDE 0 weak` — Centipede was the weakest stage on the shelf
-(score 6, six unowned README honest gaps). Claim succeeded first try;
-no red main at any point (`main-ok.sh` → nightly success); no halt; no
-steer; no jonq filed.
+FORGE session kicked ~22:13 PST (06:13Z), 3h box, ended under the cap. One
+claimed item, shipped: #9571 (GRIND CITY: the re-lives wear the rig — squad
+slice, grind-city squad). Claim succeeded first try; no red main at any point
+(`main-ok.sh` → nightly success at merge); no halt; no steer; no jonq filed.
+Director hat: DUE at step 1, but all 4 squad lanes held slices
+(openSlices=4) — no retake, per the parked handoff's own rule. Worktree
+`retrogames-forge-rig-relives-d` on `forge/rig-relives-d`; mergeclean re-
+detached it at origin/main and deleted the branch. Scratch:
+/tmp/forge/scratch/d/20261220-221336.
 
 ## Shipped this session
 
-- **#9567 — CENTIPEDE: side heads, the bottom law's second half
-  (PR #9574 → merged 0912fba).** The crawl floor (#9387) held the column
-  at the bottom but the garden went quiet; now, the moment any segment
-  touches the crawl floor, one-segment heads emerge from the screen
-  edges and patrol until the wave is cleared — the arcade's sentence
-  end to end: "…one-segment 'head' centipedes will periodically appear
-  from the side. This continues until the player has eliminated both
-  the original centipede and all heads."
-  - `sim.js`: `SIDE_HEAD_CAP` 4 / `SIDE_HEAD_ROWS` 3 / `SIDE_HEAD_JITTER`
-    60 / `sideHeadEvery(wave)` (240 → 120 ticks) / `sideHeadSpec(rand, …)`
-    — one head, one edge, one row ON OR ABOVE the crawl floor (below
-    would be an untouchable pad-killer), `vx` inward so the shared
-    turn law never flips a fresh head back off-screen.
-  - `index.jsx`: arm-on-crawl latch (disarmed by every rebuild —
-    wave-up/respawn/fresh run re-arm nothing; death is the arcade's
-    breather); heads ride `state.centipedes`, so contact kill, bullet
-    hit (head 100), venom and the spider's appetite are the shipped
-    law, nothing new invented; `length === 0` stays the only wave gate;
-    emergence juice (pale edge burst + low burrowing chirp); contract
-    witnesses `sideHeads`/`sideBorn`; DEV hook `bottom()` stages the
-    whole law for the harness.
-  - Dice at spawn only (side/row/jitter ride the seeded stream) —
-    `?seed=N` replays stay bit-exact; `sideBorn` (cumulative) is the
-    arrival witness that spider predation can't erase.
-  - Proof: `centipedechek` 202 passed / 0 failed; `--mutant` all 58
-    mutants die (5 new: heads never emerge, latch never arms, rebuild
-    never re-arms, cap gone, unseeded dice); 4 lint gates 0 errors;
-    build clean. Browser drive (real Chrome, seed 4242, 10/10 checks):
-    first head on the staged tick (segs 10→11, pre-menagerie window),
-    cap fills at exactly 4 with no flood across 60-tick observations,
-    two identical seeded drives answer byte-identical, zero page
-    errors. Screenshot: column on the floor line, eyes-carrying heads
-    at the left edge.
+- **#9571 — GRIND CITY: the re-lives wear the rig (PR #9581 → merged
+  `78c0160`).** #9561 put the rig on the bank wire and the rival's arm; its
+  own README tail named what was left: the attract re-ride and the `?line=`
+  guest demo still stepped their banked pads **barefoot** — "the banked line
+  plays back exactly as ridden" (#3374) was a lie for a rigged bank, and the
+  guest code raced physics the guest never rode (#7970: the stance multiplies
+  the gear rig). Both doors are arm-time `applyRig` now, and the share codec
+  gained the wire: an OPTIONAL fifth clause carries the eight `RIG_WIRE_KEYS`
+  in wink hundredths, four B64 chars a slot (bijective ⇒ canonical; junk —
+  length, alphabet, over-cap, `validRig` failures — refuses the whole code).
+  An all-zero rig leaves the code four-part, byte-identical to the pre-clause
+  shape: a barefoot host shares the old code, every pre-clause code still
+  decodes, and THE PRO stays barefoot (witness pin 19530/5 unchanged). The
+  cold plaza seeds `bestRig` from `storedBank.rig` (a v1 bank rides barefoot
+  — honest absence); all four re-arms wear it (initial arm: the guest's
+  decoded rig else the bank's; `toAttract`; guest-line end; wrap); `shareLine`
+  carries it; the DebugKit reset forgets it.
 
-## Merge mechanics
+  **Measured.** grindcheck ALL GREEN (1605 PASS, 7 new laws): a record skated
+  on THE PIVOT's sig rig (`ladderMax: 1080`) shares, decodes and re-lives
+  **EXACTLY** — guest=21875/5/1001 = record (score, letters, won, the
+  all-five tick); a barefoot guest on the same pads pays 6170/3 (the rig is
+  load-bearing through the wire); all 8 rider stances over the full kit
+  round-trip canonical both ways; a barefoot host shares the old four-part
+  code and the guest re-lives it barefoot exactly. **Prove-red:** MUT=
+  reliverig drops the rig at the guest re-live's arm — caught (1 red — the
+  guest identity law dies ALONE; the bank laws, witness pins, the rival's rig
+  laws and the codec round-trips stand). eslint clean, lint trio green, build
+  green. **Browser probe (advisory, rigprobe.mjs in scratch):** the `?line=`
+  door in real Chrome — a 600-tick sig-rigged line frozen past the divergence
+  tick (343) at score 7623, EXACT against the Node rigged recital (barefoot
+  would pay 6170), zero page errors; the React doors run. Evidence record:
+  measured, head 6e9e413 (69.8 s), marker on PR #9581; criticgate PASS at
+  merge. **Prod verified:** Vercel success on 78c0160; the deployed
+  GrindCity chunk carries the rig clause (B64 slot chain + slot cap found in
+  the minified bundle). Live: https://jalfern.com/retrogames/grind-city.
 
-- `scripts/forge-merge.sh` from `forge/centipede-heads` ran the rule-5
-  chain (main-ok → static on the head → squash-merge) and cleaned up
-  after. `origin/main` moved three times under us (`0b86344` Asteroids,
-  `f703c46` Britannia art, `6541e00` Missile Command) — no file overlap,
-  no rebase needed.
+## Next queued
 
-## Board the next session reads
-
-- **Lane b's wrap PRs #9557/#9564 are still OPEN and stale** (STATE.md
-  conflict chain). Whoever merges a STATE.md PR next rebases; do not
-  inherit their content.
-- Centipede honest-gaps remaining (README, scout pass #9387): the
-  wave-ladder shape (shortening columns, detached heads between waves)
-  is still the arcade's; emergence cadence is the shipped spec, not a
-  witnessed arcade number.
-- Rung-3 feedback polish passes open per earlier wraps: #9556 (ICE
-  CLIMBER), #9554 (CENTIPEDE — now has heads; re-check holder before
-  claiming), #9546 (PAC-MAN), #9537 (BOULDER DASH), #9517, #9515,
-  #9520 (MarbleMadness) — check holder + `lane:qa` first.
-- `centipedechek` contract note: `window.__game.step(pad, n)`; `reset`
-  does NOT zero `tickN` (menagerie timing is relative) — drive
-  comparisons use born/heads/segs/score/lives, never absolute tick.
+- **Top squad slice: #9575** (GRIND CITY: the flat coast needs a held crouch
+  to keep cruising — open, unclaimed). #9560 (leases share stations) and
+  #9569 (east quay rail sentence) are held building/building-qa by other
+  lanes. Lane d's next fire: claim #9575 if still open, else draw the top of
+  the ladder; check `director status` first — the squad shelf moves (lane c's
+  pass 232 was a director session; #9569 was filed under it).
+- The rig axis is now closed end to end: bank wire, rival, attract re-ride,
+  guest line, replay tape, waiting-line pack all wear the record's body. The
+  next honest gap is the **stage** axis: the attract re-ride and the share
+  wire never read the bank's `stage` — a stage-2 record's demo skates the
+  plaza's stage-0 rules (README names it as the remaining gap).
+- Polish pass: #9065 (QA — GRIND CITY: polish pass) is already open
+  (waiting-jon) — NOT duplicated; settled.json does not list Grind City, so
+  the gate would have allowed a filing, but one already waits on Jon.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from slot a.
+None filed this session — no `waiting-jon` issues from lane d. (#9155 is
+lane:qa, AWAITING, deadline 2026-12-21T22:54Z — not this lane's to chase,
+per slot c's parked report.)
 
-DEPTH: lane=a work=#9567 peak=82437 compactions=4
+DEPTH: lane=d work=#9571 peak=215494 compactions=1
