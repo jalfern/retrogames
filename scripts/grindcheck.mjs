@@ -29227,7 +29227,7 @@ const WORDS62 = {
     // #8520 re-ground: the momentum model (MAXV 14.0 + the route re-tune) drives the frozen
     // v4 route off every rail — measured: NO grind latch in 5000 ticks (the old model latched
     // at tick 1068, vt 4.644). v12 — the momentum-sim recording, committed and frozen on both
-    // sides — latches at tick 72 with vt 5.316, ABOVE the 2.2 floor where the factor is
+    // sides — latches at tick 34 with vt 5.251, ABOVE the 2.2 floor where the factor is
     // visible (the old model's v12 clamp sat AT the floor, 2.200, so #8764 could not ride it
     // then). Every assertion is unchanged: the same refusal law on a stream that still latches.
     ok('#8764 the bite refuses its own loss on the frozen v12 geometry — three bare rigs (the recorded route\'s own rig), the sig key the ONLY difference: the standard bite keeps the curve byte-exact, the BUFFER\'s latch keeps MORE at the same tick (its loss halved by the one factor), the junk rig reads the standard share BIT-IDENTICALLY, and the `bite:refuse` tell fires ONLY under the finite (0,1) key. Source: the refusal is ONE inserted block AFTER the curve (the curve line itself never moved — every slice-141/142 pin and plant stands), the vt line spends `bite`, and the factor-1 path hands the curve back unmodified (the bit-identity guard is the ternary\'s first arm). Prove-red: walk the factor arm to `kept` and the refusal test reddens; drop the `biteF < 1` gate and the standard bites feed the tell too',
@@ -29609,10 +29609,10 @@ const WORDS62 = {
         runHalf <= 10 && runOne <= 20 && tailMin >= 1.0,
         `run<0.5=${runHalf} run<1.0=${runOne} tailMin=${tailMin.toFixed(2)}`)
     const barC9077 = driveC9077(STREAMS.v12, 2200)
-    const segC9077 = barC9077.slice(1500, 2001)
+    const segC9077 = barC9077.slice(1149, 1650)
     const barMean = segC9077.reduce((x, y) => x + y) / segC9077.length
-    ok('#9077 THE BAR CARRIES — the v12 mark window averages real speed: the early escape re-routes the run under the same pads (the #7780 caveat), and the window 1500-2000 averages over 5 m/s (measured 5.24 — the crawl died at 0.5-1.4; the capped re-arm plateau dips to 1.5 inside the window and the line recovers to 6.5+ by the landing, the honest shape of a committed escape)',
-        barMean >= 5, `mean1500-2000=${barMean.toFixed(2)}`)
+    ok('#9077 THE BAR CARRIES — the v12 mark window averages real speed: the #9524 re-cut seats the window on the re-recorded detour (the gate press 1150 through the recovery), and the window 1149-1649 averages over 5 m/s (measured 5.99 — the manual walk-out is the floor at 2.55, no tick under 1.0 inside the window, and the sweep lands the SWITCH at 6.5 by 1299, the honest shape of a committed escape)',
+        barMean >= 5, `mean1149-1649=${barMean.toFixed(2)}`)
     const copC9077 = driveC9077(STREAMS.coping, 420)
     const copPop = Math.max(...copC9077.slice(195, 215))
     ok('#9077 THE COPING IS UNTOUCHED — the committed escape never fires on the #8921 washout: the bail@67 tumble and the resume pop stand (the pop reads over 6.0 in 195-215, measured 6.5 — the lift of the cruise floor itself, byte-identical to the pre-fix stream; the #8921 law above pins the geometry and passed unchanged)',

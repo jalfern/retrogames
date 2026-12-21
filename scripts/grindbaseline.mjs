@@ -78,19 +78,19 @@ const RUNS = [
     // ?rider=pivot seats the stance on the harness reset (index.jsx's boot).
     { id: 'ladder', feature: 'THE PIVOT\'s manual ladder — the climb to Manual1080', seed: 7, stream: 'man', ticks: 575, markFrom: 226, rider: 'pivot' },
     // #8096 — the bar detour: the dare brain's own steel ride.
-    // v12 is makeBot(12) at seed 7, frozen (re-recorded #8694): the pop-sweep
-    // lands the latch at 1531 (Boardslide, vt 4.21 — the bar's EXTRA deposit
-    // 100, steel:coping), the chosen hop leaves the steel at 1535 (x ≥ 16.65,
+    // v12 is makeBot(12) at seed 7, frozen (#9524 re-record against the merged
+    // sim): the pop-sweep lands the latch at 1179 (Tailslide:110 + Spin:40,
+    // steel:rail, vt 2.70), the chosen hop leaves the steel at 1180 (x ≥ 16.65,
     // east of tryLatch's tip guard — the hop can never re-bite), the hop
-    // flight 1535-1580 lands at 1581 and walks out MANUAL_GRACE on neutral
-    // pads 1582-1594, and the sweep press at 1595 (a + right ONE tick — the
-    // 180 rotation pays Spin 40 + the switch multiplier, never a
-    // short-rotation bail) lands 1642 at (19.71, 6.85) heading west 4.19 —
-    // the south floor, 6 m east of the trench, 1.5 m west of the bowl. The
-    // mark window seats the frames ON the detour: 1531 rides the steel (the
-    // latch tick), 1561 the hop's flight, 1591 the grace walk-out, 1621 the
+    // flight 1180-1225 lands at 1226 and the manual arms ONE tick inside the
+    // grace at 1227, riding 1227-1246 (Manual:52 pays on the release at 1247),
+    // and the sweep press at 1248 (a + right ONE tick — the 180 rotation pays
+    // Spin 40 + the switch multiplier, never a short-rotation bail) lands 1299
+    // at (19.03, 7.84) heading west at 6.5 — the SWITCH! TRICKS +25%. The
+    // mark window seats the frames ON the detour: 1179 rides the steel (the
+    // latch tick), 1209 the hop's flight, 1239 the grace walk-out, 1269 the
     // sweep's flight.
-    { id: 'bar', feature: 'the bar detour — ride, chosen hop, grace walk-out, ollie sweep', seed: 7, stream: 'v12', ticks: 2200, markFrom: 1501 },
+    { id: 'bar', feature: 'the bar detour — ride, chosen hop, grace walk-out, ollie sweep', seed: 7, stream: 'v12', ticks: 2200, markFrom: 1149 },
     // #8220 — the roster's sixth ride, re-cut by Jon's #8248-C answer: THE
     // LINKER's verb is the CARRY — the manual refuses its own losses (the
     // entry toll and the hold's carve/roll drag, one factor). The pads are
