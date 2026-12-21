@@ -36,16 +36,7 @@ export function makeBackdrop() {
             g.fillStyle = '#171a24'
             if (y === 16) g.fillRect(px, py, T, 2) // curb
         } else if (tile === EMPTY) {
-            // Plank contrast sized to survive the darkness cap (#6646): an
-            // unlit tile keeps ~43% of its art under the 0.62 cap, so seam
-            // deltas under ~20 levels erase and the floor reads as a flat
-            // void. Seam delta ~34 levels keeps the plank line visible dark.
-            g.fillStyle = n < 0.5 ? '#463222' : '#4e3927' // warehouse planks
-            g.fillRect(px, py, T, T)
-            g.fillStyle = '#241809'
-            g.fillRect(px, py + 7, T, 1)
-            g.fillRect(px + ((x + y) % 2 ? 5 : 11), py, 1, 7)
-            if (hash(x, y, 9) < 0.18) { g.fillStyle = '#5d452c'; g.fillRect(px + ((n * 10) | 0), py + 2 + ((hash(x, y, 10) * 4) | 0), 3, 1) } // grain
+            // ground planks are laid by the continuous-board pass below (#9591)
         } else if (tile === WALL || tile === OUT) {
             g.fillStyle = y <= LOFT_Y1 && x > 0 && x < W - 1 ? '#4a3320' : '#543a24' // loft decking / timber
             g.fillRect(px, py, T, T)
@@ -54,22 +45,10 @@ export function makeBackdrop() {
             g.fillRect(px + T - 1, py, 1, T)
             if (hash(x, y, 3) < 0.3) { g.fillStyle = '#66492c'; g.fillRect(px + 2, py + 3, T - 4, 3) } // knot board
         } else if (tile === FUEL) {
-            if (y <= LOFT_Y1) {
-                // Loft decking (#8631 gap 2): cool, dark boards with a seam
-                // every 4px — a different material family from the warm
-                // mottled ground planks below, so the loft/ground split the
-                // information design leans on reads from the floor itself,
-                // not the ladder line alone. Seam deltas ~30 levels survive
-                // the 0.62 darkness cap like the plank seams above (#6646).
-                g.fillStyle = (x + y) % 2 ? '#3d2d1d' : '#43321f'
-                g.fillRect(px, py, T, T)
-                g.fillStyle = '#1e140a'
-                g.fillRect(px, py + 3, T, 1)
-                g.fillRect(px, py + 7, T, 1)
-                g.fillRect(px, py + 11, T, 1)
-                g.fillRect(px, py + 15, T, 1)
-                if (hash(x, y, 11) < 0.25) { g.fillStyle = '#57412b'; g.fillRect(px + ((n * 10) | 0), py + 4 + ((hash(x, y, 12) * 3) | 0), 3, 1) } // grain
-            } else {
+            // Loft decking is laid by the continuous-board pass below (#9591):
+            // the same cool dark family as #8631 gap 2, but in planks that run
+            // across the room instead of tile-seamed ribs.
+            if (y > LOFT_Y1) {
                 g.fillStyle = n < 0.5 ? '#463222' : '#4e3927'
                 g.fillRect(px, py, T, T)
                 g.fillStyle = '#6b4a26' // crate
@@ -78,6 +57,47 @@ export function makeBackdrop() {
                 g.fillRect(px + 2, py + 7, T - 4, 2)
                 g.fillStyle = '#805a30'
                 g.fillRect(px + 3, py + 3, 2, 2)
+            }
+        }
+    }
+    // Continuous boards (#9591): the ground and the loft decking are laid as
+    // plank rows that run across the room — per-row tone, staggered global
+    // butt joints, rare grain aligned to the row — instead of self-contained
+    // 16px tiles whose L-seams read as a repeating grid at 2x and as corduroy
+    // ribs on the loft. Ground rows are 8px warm planks, loft rows 4px cool
+    // boards: the warm/cool family split keeps the loft/ground read #8631
+    // leaned on, and the seam palette is unchanged (#241809 / #1e140a) so the
+    // 0.62 darkness cap still reads the plank lines dark (#6646). Deterministic
+    // fillRects only, so the plain-Node gate still proves the draw.
+    for (let ty = 0; ty < H; ty++) {
+        const loft = ty <= LOFT_Y1
+        const bh = loft ? 4 : 8
+        const tones = loft ? ['#3d2d1d', '#43321f'] : ['#463222', '#4e3927', '#4a3626']
+        const seam = loft ? '#1e140a' : '#241809'
+        for (let ry = 0; ry < T / bh; ry++) {
+            const y = ty * T + ry * bh
+            // maximal runs of board tiles in this row; crates and walls keep
+            // the art the tile loop above painted for them
+            let tx = 0
+            while (tx < W) {
+                const t = BACK[ty * W + tx]
+                if (!(loft ? t === FUEL : t === EMPTY)) { tx++; continue }
+                const x0 = tx
+                while (tx < W && (loft ? BACK[ty * W + tx] === FUEL : BACK[ty * W + tx] === EMPTY)) tx++
+                const bx = x0 * T; const bw = (tx - x0) * T
+                const run = ry * 64 + x0 // unique per row+run within the tile row
+                g.fillStyle = tones[(hash(ty, run, 23) * tones.length) | 0]
+                g.fillRect(bx, y, bw, bh)
+                g.fillStyle = seam // plank line under every row
+                g.fillRect(bx, y + bh - 1, bw, 1)
+                for (let k = 0; k < 3; k++) { // butt joints, staggered per row
+                    const jx = (hash(ty, k, 29) * VW) | 0
+                    if (jx > bx && jx < bx + bw - 1) g.fillRect(jx, y, 1, bh)
+                }
+                if (!loft && hash(ty, run, 31) < 0.45) { // grain, on the board
+                    g.fillStyle = '#5d452c'
+                    g.fillRect(bx + 2 + ((hash(ty, run, 33) * (bw - 6)) | 0), y + 1 + ((hash(ty, run, 35) * (bh - 3)) | 0), 3, 1)
+                }
             }
         }
     }

@@ -157,6 +157,17 @@ routes through the wind law"); restore afterwards.
 
 ## Shipped since the first pass
 
+- **#9591 — the floor is lumber, not tiles (art & fidelity pass):** the
+  16px tile loop's self-contained L-seams made the interior read as a
+  repeating grid at 2x and as corduroy ribs on the loft. A continuous-board
+  pass in `makeBackdrop` now lays ground as 8px warm plank rows and loft
+  decking as 4px cool boards that run across the room — per-run tone,
+  staggered global butt joints, rare grain aligned to the row — over maximal
+  runs of EMPTY/FUEL tiles so crates and walls keep the tile art. Seam
+  palette unchanged (#241809 / #1e140a) so the 0.62 darkness cap still reads
+  plank lines dark (#6646), and the warm/cool family split (#8631 gap 2)
+  survives as material, not tile ribbing. FillRects only: the plain-Node
+  gate still proves the draw; no sim, control or difficulty change.
 - **#2994 — voices in the smoke (never-dry polish):** the information split had
   one direction — light finds the lost. `helpCry(dist)` and `cryAt(g, seat)` in
   `sim.js` open the mirror law (windVoice/tankAlarm pattern, pure and rng-free):
