@@ -22,7 +22,8 @@ clock, and the full hazard roster. All physics is deterministic and lives in
   the harness's winning run.
 - `index.jsx` — iso painter (checkerboard tops, cliff skirts, hazard sprites,
   gloss + shadow on the marble), HUD with carry/bank readout, attract mode,
-  drag-anywhere trackball for phones.
+  drag-anywhere trackball for phones, and the measured stage (#9520 gap 2:
+  viewport-fitted box, world scale k / chrome scale cs = max(1, k) split).
 - `wobble.js` — the steely-knock spin law (#1758 item 4): spin/rock decay for
   the marble and the bed's detune sweep, pure and painter-side.
 - `camera.js` — the per-section camera push-in (#1758 item 5): a pure zoom law
@@ -152,11 +153,33 @@ seven player-visible bullets below.*
 - *On a phone the cabinet is a letterbox: the 4:3 canvas fills about a third
   of a 390×844 viewport between black bands, the HUD strip reads at ~8px,
   and the stick's drag zone (the canvas) sits far above the pad chrome at
-  the page bottom. Open — scout round #1.*
+  the page bottom. Open — scout round #1. Closed by #9520: the stage is
+  measured — `resize()` fits the box to the viewport (4:3 when it fits,
+  height-fit on short landscape — which also killed the latent #3460
+  overflow at 640×426 — and height-FILLING on tall portrait, aspect capped
+  1:2), so the 390×844 cabinet takes 85% of the viewport instead of a third
+  and reaches the pad chrome (the drag zone meets the thumb). The canvas
+  renders 1:1 CSS×dpr; the painter splits WORLD (scale k = cssW/512, the
+  marble anchored at 40% of whatever frame — a tall cabinet sees MORE
+  course) from CHROME (scale cs = max(1, k): HUD, banners, attract card,
+  GAME OVER and the compass never render below their designed px — the phone
+  HUD reads 11px, not 7.7px). Desktop answers its present layout to the
+  pixel (cw×ch = 512×384, anchor 154). The sky tiers are normalized seeds
+  (no re-seed jump when a phone's chrome slides); the sim, the hashes and
+  the attract replay are untouched (painter-side law). marblecheck pins the
+  seams (five gates); marbleplay measures the live fit on
+  phone/landscape/desktop legs.*
 - *The pad shows a FIRE button for a game with no fire verb: the A button
   rides the stick layout with the default FIRE label (desktop attract, phone
   play) and Space is unhandled in this game — a big red button that does
-  nothing. Open — scout round #1.*
+  nothing. Open — scout round #1. Closed by #9520: the registry pad declares
+  `reads: ['up','down','left','right']` — the verbs the game actually hears —
+  and faceLayout's legacy branch (which `buttons: []` alone could not stop)
+  keeps drawing the dead FIRE face. The 1984 cabinet had NO buttons (trackball
+  only); the floating stick stays — it IS the analog trackball via `padState`
+  — and canvas drag keeps riding. vpadcheck 1019/1019; marbleplay's phone leg
+  asserts neither `[data-vc="a"]` nor `[data-key="Space"]` exists while the
+  stick remains.*
 - *The attract hint "Y — WATCH THE PROVEN ROUTE" does not do what it says on
   the attract screen: every key there — Y included — takes the attract
   branch and starts a plain run; Y only seats the autopilot once a run is

@@ -289,5 +289,55 @@ r.check('#9520 gap 4: every other attract key still starts a plain run (no seat)
     y2.mode === 'play' && y2.watching === false, JSON.stringify(y2))
 await page2.close(); await page3.close()
 
+// ---- #9520 gap 2+3: the phone cabinet (measured stage, honest pad) ----
+// Desktop first: the chrome space stays 512×384 with anchor 154 — the present
+// layout to the pixel (the world/chrome scales collapse to one number when
+// k >= 1). Then the phone leg (390×844): the box fills the portrait viewport
+// instead of letterboxing a third of it, the canvas renders 1:1 CSS×dpr so the
+// HUD reads at its designed 11px instead of ~7.7px, the anchor rides 40% of
+// the tall frame, and the pad carries no FIRE face for this no-fire game
+// (the 1984 cabinet had no buttons) while the stick — the analog trackball —
+// stays. Then the short-landscape leg: the stage fits the viewport (#3460).
+const desk = await page.evaluate(() => window.__marble.layout())
+r.check('#9520 gap 2: desktop keeps its present layout — chrome space 512×384, anchor 154',
+    Math.abs(desk.cw - 512) < 0.5 && Math.abs(desk.ch - 384) < 0.5 && desk.anchorY === 154 &&
+    Math.abs(desk.k - desk.cs) < 1e-9,
+    JSON.stringify({ cw: +desk.cw.toFixed(1), ch: +desk.ch.toFixed(1), anchorY: desk.anchorY, k: +desk.k.toFixed(3), cs: +desk.cs.toFixed(3) }))
+const page4 = await openGame(browser, { url: URL, hook: '__marble', start: false, viewport: { width: 390, height: 844 } })
+page4.on('pageerror', (e) => errors.push(String(e)))
+await settle(600)
+const phone = await page4.evaluate(() => {
+    const L = window.__marble.layout()
+    const box = document.querySelector('canvas').parentElement.getBoundingClientRect()
+    return {
+        ...L, boxW: box.width, boxH: box.height, vw: innerWidth, vh: innerHeight,
+        fire: !!document.querySelector('[data-vc="a"]'), stick: !!document.querySelector('[data-vc="stick"]'),
+        spaceKey: !!document.querySelector('[data-key="Space"]'),
+    }
+})
+r.check('#9520 gap 2: the phone cabinet fills the portrait viewport — no letterbox (box >= 80% of viewport height, full width)',
+    phone.boxH / phone.vh >= 0.8 && phone.boxW >= phone.vw - 40,
+    JSON.stringify({ boxH: Math.round(phone.boxH), vh: phone.vh, boxW: Math.round(phone.boxW), vw: phone.vw }))
+r.check('#9520 gap 2: the canvas renders 1:1 CSS×dpr and the chrome never downscales — the HUD reads at its designed px (cs = 1), the anchor rides 40% of the tall frame',
+    Math.abs(phone.canvasW / phone.dpr - phone.cssW) < 1.5 && phone.cs === 1 && phone.k < 1 &&
+    phone.anchorY > phone.cssH * 0.35,
+    JSON.stringify({ canvasW: phone.canvasW, dpr: phone.dpr, cssW: phone.cssW, cs: phone.cs, k: +phone.k.toFixed(3), anchorY: phone.anchorY }))
+r.check('#9520 gap 3: the pad carries no FIRE face for this no-fire game — and the stick (the analog trackball) stays',
+    !phone.fire && !phone.spaceKey && phone.stick,
+    JSON.stringify({ fire: phone.fire, spaceKey: phone.spaceKey, stick: phone.stick }))
+await page4.close()
+const page5 = await openGame(browser, { url: URL, hook: '__marble', start: false, viewport: { width: 640, height: 426 } })
+page5.on('pageerror', (e) => errors.push(String(e)))
+await settle(500)
+const land = await page5.evaluate(() => {
+    const L = window.__marble.layout()
+    const box = document.querySelector('canvas').parentElement.getBoundingClientRect()
+    return { ...L, boxTop: box.top, boxBottom: box.bottom, vh: innerHeight }
+})
+r.check('#9520 gap 2: short landscape height-fits — the stage fits the viewport, nothing clips (#3460 law)',
+    land.boxTop >= 0 && land.boxBottom <= land.vh && Math.abs(land.ch - 384) < 1 && land.cs > 1,
+    JSON.stringify({ boxTop: Math.round(land.boxTop), boxBottom: Math.round(land.boxBottom), vh: land.vh, ch: +land.ch.toFixed(1), cs: +land.cs.toFixed(3) }))
+await page5.close()
+
 r.check('zero page errors', errors.length === 0, errors.join(' | '))
 r.exit(browser)
