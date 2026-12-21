@@ -21,6 +21,10 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
     const mirrorRef = useRef(null)
     const touchRef = useRef(null)
     const [groups, setGroups] = useState(null)
+    // #9529: per-page overflow flags — a page whose packed height exceeds the
+    // body can never be paged INTO fitting (an oversized block claims a page
+    // and still overflows), so that page scrolls instead of clipping.
+    const [pageOver, setPageOver] = useState([])
     const [page, setPage] = useState(0)
     // hint starts on: it renders only while pages > 1, and the effect below
     // schedules its 3 s fade (no synchronous setState in an effect body).
@@ -199,7 +203,16 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
         const cqIdx = bs.findIndex((b) => b.key === 'cq')
         const together = chIdx >= 0 && cqIdx > chIdx ? [{ from: chIdx, to: cqIdx }] : []
         const g = packPages(heights, avail, 8, together)
+        // #9529: mark the pages whose packed height exceeds the body — those
+        // pages scroll (see the body's class below) instead of clipping. Same
+        // gap rule as the packer: 8px between blocks sharing a page.
+        const over = g.map((idxs) => {
+            let h = 0
+            for (let i = 0; i < idxs.length; i++) h += heights[idxs[i]] + (i > 0 ? 8 : 0)
+            return h > avail
+        })
         setGroups(g)
+        setPageOver(over)
         setPage((p) => Math.min(p, g.length - 1))
     }, [])
 
@@ -222,6 +235,11 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
     const visible = groups
         ? (groups[Math.min(page, groups.length - 1)] || []).map((i) => blocks[i])
         : blocks
+    // #9529: the current page is taller than the body → it SCROLLS. The two
+    // classes pair: justify-center on overflowed flex content pushes the top
+    // of the content out of the scrollport, where no scroll can reach it, so
+    // an overflowing page starts at the top instead.
+    const overNow = !!pageOver[Math.min(page, pageOver.length - 1)]
 
     // #4984: the pager (and its hint) mount only once groups exceed one page —
     // i.e. AFTER measure() packed the pages against the PRE-pager body height.
@@ -254,6 +272,14 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
             prevPage.current = page
             audioController.playTone(440, 0.06, 'square', 0.04)
         }
+    }, [page])
+
+    // #9529: an oversized page scrolls; the scroll container survives page
+    // swaps, so landing on a new page starts at its top — a stale offset
+    // would otherwise leak across pages (or clamp mid-content).
+    useEffect(() => {
+        const body = bodyRef.current
+        if (body && body.scrollTop) body.scrollTop = 0
     }, [page])
 
     const onPointerDown = (e) => { touchRef.current = e.clientX }
@@ -301,7 +327,7 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
                     {blocks}
                 </div>
 
-                <div data-help-body="" ref={bodyRef} className="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-hidden">
+                <div data-help-body="" ref={bodyRef} className={`absolute inset-0 flex flex-col items-center gap-2 ${overNow ? 'overflow-y-auto justify-start' : 'justify-center overflow-hidden'}`}>
                     {visible}
                 </div>
             </div>
