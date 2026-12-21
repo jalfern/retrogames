@@ -122,6 +122,17 @@ export const CFG = {
     bm: true,
     bmEvery: 4,                       // CA ticks between wake/chase passes — the man's cadence
     bmWake: 6,                        // Manhattan distance that wakes a sleeping man
+    // #9672: Volman and Milo — the originals' bouncing balls. Every volmanEvery
+    // ticks each ball steps one cell on its heading and reflects off ANY solid
+    // (dirt, steel, rock, wall, man), per-axis: a diagonal ball skims a wall
+    // instead of stalling. Fire, slime and gems are ghosted through (the
+    // originals' law — fire does not slow a Volman, and he eats no gems).
+    // Contact law: a ball stepping onto the digger is a kill, and so is the
+    // digger stepping onto a ball — both directions, cause 'volman'. They
+    // never fall (they fly, like the firefly family). Containment is the
+    // level's job: SLIDERS LEDGE rings its vault in steel behind one dirt door.
+    volman: true,
+    volmanEvery: 3,                   // CA ticks between ball passes — the pair's cadence
 }
 
 export const DIRS = {
@@ -183,6 +194,12 @@ export function stateHash(g) {
             if (g.grid[i] === BOULDERMAN) s += `|m${i}${g.bmAwoke.has(i) ? '!' : ''}`
         }
     }
+    // #9672: every ball's position + heading rides the hash ONLY in `balls`
+    // caves (the bmExt opt-in pattern) — caves without the pair replay
+    // byte-identical.
+    if (g.ballExt) {
+        for (const b of g.balls) s += `|b${b.x},${b.y},${b.dx},${b.dy}`
+    }
     return hash(s)
 }
 
@@ -205,6 +222,12 @@ export function makeGame(level, grid) {
         // drifting fly (the #2428 amoExt pattern) — caves without drift replay
         // byte-identical.
         flyExt: !!(level && ((level.flies || []).some((f) => f.drift) || (level.butterflies || []).length > 0)),
+        // #9672: Volman and Milo — the originals' bouncing balls. Entities, not
+        // cells: they never fall and never dig. Ball state rides the hash ONLY
+        // in `balls` caves (the bmExt opt-in pattern), so caves without the
+        // pair replay byte-identical.
+        balls: ((level && level.balls) || []).map((b, i) => ({ id: i, x: b.x, y: b.y, dx: b.dx, dy: b.dy })),
+        ballExt: !!(level && (level.balls || []).length),
         // #2463: the transport puzzle's drop cells (the ferry release targets the
         // level declares), and the same opt-in for cargo state on the hash —
         // caves without drop cells replay byte-identical.
@@ -302,6 +325,10 @@ export function playerMove(g, dir) {
 
     const flyId = inBounds(nx, ny) ? g.flyAt[idx(nx, ny)] : -1
     if (flyId >= 0) { killPlayer(g, 'fly'); return false }
+    // #9672: the digger stepping onto a ball is a kill — the pair's contact
+    // law runs in BOTH directions (a ball stepping onto the digger is checked
+    // in ballStep; this is the other half).
+    if (CFG.volman && g.ballExt && g.balls.some((b) => b.x === nx && b.y === ny)) { killPlayer(g, 'volman'); return false }
 
     const t = cell(g, nx, ny)
     if (t === BOULDERMAN) { killPlayer(g, 'boulderman'); return false }  // #9433: contact is death
@@ -835,6 +862,56 @@ function boulderMan(g) {
     }
 }
 
+// #9672: Volman and Milo — the originals' bounce-killers. Two iron balls that
+// ricochet through the dark: every CFG.volmanEvery ticks each ball steps one
+// cell on its heading; a solid cell ahead (dirt, steel, rock, wall, man) flips
+// that axis — per-axis, so a diagonal ball skims a wall instead of stalling —
+// and EMPTY, fire, slime and gems are ghosted through (the originals' law:
+// fire does not slow a Volman, and he eats no gems). Contact law: a ball that
+// steps onto the digger is a kill; the digger stepping onto a ball is checked
+// in playerMove — both directions, cause 'volman'. No gravity: the pair flies
+// (like the firefly family), never falls. No ball-ball law: the two pass
+// through each other, as in the originals. No RNG: pure billiards,
+// deterministic like everything here. Containment is the level's job —
+// SLIDERS LEDGE rings its gallery in steel behind one dirt door (the
+// GOSSAMER HOLLOW pattern), so the planner's route never meets a ball and a
+// player who chips the door lets the pair loose.
+const BALL_SOLID = new Set([DIRT, STEEL, BOULDER, PUSHWALL, BOULDERMAN])
+function ballSolid(g, x, y) {
+    if (!inBounds(x, y)) return true
+    return BALL_SOLID.has(cell(g, x, y))
+}
+function ballStep(g) {
+    if (!CFG.volman || !g.ballExt || g.tick % CFG.volmanEvery !== 0) return
+    for (const b of g.balls) {
+        let flipped = false
+        if (ballSolid(g, b.x + b.dx, b.y + b.dy)) {
+            if (ballSolid(g, b.x + b.dx, b.y)) { b.dx = -b.dx; flipped = true }
+            if (ballSolid(g, b.x, b.y + b.dy)) { b.dy = -b.dy; flipped = true }
+        }
+        const nx = b.x + b.dx, ny = b.y + b.dy
+        if (!ballSolid(g, nx, ny)) {
+            b.x = nx; b.y = ny
+            if (flipped) g.events.push({ type: 'bounce', x: nx, y: ny })
+        } else {
+            // A reflection that still faces rock — only reachable once the
+            // vault door is chipped open (the sealed ring's corners always
+            // present a solid side to flip) — slides along the first open
+            // axis. A ball that cannot move is a dead ball; dead is never
+            // the point, and this is the honest edge of the reflect law.
+            for (const [ax, ay] of [[b.dx, 0], [0, b.dy], [-b.dx, 0], [0, -b.dy]]) {
+                if (!ballSolid(g, b.x + ax, b.y + ay)) {
+                    b.x += ax; b.y += ay
+                    g.events.push({ type: 'bounce', x: b.x, y: b.y })
+                    break
+                }
+            }
+        }
+        // the ball stepping onto the digger is a kill
+        if (g.player.alive && b.x === g.player.x && b.y === g.player.y) killPlayer(g, 'volman')
+    }
+}
+
 export function step(g) {
     g.events.length = 0
     if (g.end) return g
@@ -846,6 +923,7 @@ export function step(g) {
     amoeba(g)
     fireflies(g)
     boulderMan(g)
+    ballStep(g)
 
     // a boulder could roll the very tick a gem converted, and a fire could burn
     // out from under a resting rock — settle the standing test after all CA

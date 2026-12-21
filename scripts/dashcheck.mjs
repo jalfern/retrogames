@@ -46,6 +46,7 @@ const TOKEN = {
     carryDone: 'carryDone',                                   // #2463 the burdened fly perishes
     grab: 'grab',                                             // #2463 a free butterfly takes a gem
     slide: 'slide',                                           // #2468 a fallen wall kept sliding
+    bounce: 'bounce',                                         // #9672 the iron pair ricocheted
 }
 
 let pass = 0
@@ -75,6 +76,7 @@ const MUTANTS = {
     pushCrush: 'walls stop crushing rocks — the boulder chokes the choke corridor forever',
     wallMomentum: 'walls forget their shove — SLIDERS LEDGE parks the bolt in its own landing shaft and seals the corridor',
     bm: 'the hunting boulder never wakes — THE CHUTE stops hunting and the man laws go quiet',
+    volman: 'Volman and Milo freeze in the vault — SLIDERS LEDGE loses its bounce-killers and the ricochet receipt dies',
 }
 
 if (MUT_NAME) {
@@ -1156,6 +1158,135 @@ for (let i = 0; i < LEVELS.length; i++) {
         ok(sim.stateHash(ra) === sim.stateHash(rb), 'THE CHUTE replays differ with the man aboard — the hunt is not a pure function')
         ok(ra.win === true && ra.player.alive, 'the man broke the chute run — the sealed lair must never touch the planned route')
     }
+}
+
+// ------------------------------------------------- #9672 volman and milo ----
+{
+    section('VOLMAN AND MILO (#9672) — the bounce law, pin by pin')
+
+    const mkV = (ops, player, balls) => {
+        const g = new Uint8Array(W * H).fill(DIRT)
+        for (let x = 0; x < W; x++) { g[x] = STEEL; g[(H - 1) * W + x] = STEEL }
+        for (let y = 0; y < H; y++) { g[y * W] = STEEL; g[y * W + W - 1] = STEEL }
+        for (const [x, y, t] of ops) g[y * W + x] = t
+        const meta = { spawn: { x: player[0], y: player[1] }, exit: { x: player[0], y: player[1] }, need: 1, timeTicks: 600, flies: [], balls }
+        return sim.makeGame(meta, g)
+    }
+    // a 5x5 hall lined in steel inside the dirt: (4..8)^2 EMPTY, the ring
+    // (3..9) framed in STEEL. A ball inside it can only ricochet.
+    const hall = (g) => {
+        for (let y = 3; y <= 9; y++) for (let x = 3; x <= 9; x++) {
+            const edge = x === 3 || x === 9 || y === 3 || y === 9
+            g.grid[y * W + x] = edge ? STEEL : EMPTY
+        }
+    }
+    const bounces = (g) => g.events.filter((e) => e.type === 'bounce').length
+
+    // the bounce law: a ball in a sealed hall ping-pongs forever, never leaves,
+    // never alters its hall, and keeps firing the receipt.
+    {
+        const g = mkV([], [1, 1], [{ x: 5, y: 5, dx: 1, dy: 1 }])
+        hall(g)
+        let inside = true, heard = 0
+        for (let t = 0; t < 60; t++) {
+            sim.step(g)
+            heard += bounces(g)
+            const b = g.balls[0]
+            if (b.x < 4 || b.x > 8 || b.y < 4 || b.y > 8) inside = false
+        }
+        ok(heard > 0, 'a ball in a steel box never bounced — the bounce law is silent')
+        ok(inside, 'a ball left its steel hall — the reflect law is leaking')
+        let dirty = 0
+        for (let y = 4; y <= 8; y++) for (let x = 4; x <= 8; x++) if (g.grid[y * W + x] !== EMPTY) dirty++
+        ok(dirty === 0, 'a ball altered its hall — the balls are ghosts of the terrain, not diggers')
+    }
+    // the contact law, BOTH directions: a ball stepping onto the digger is a
+    // kill, and so is the digger stepping onto a ball. Cause 'volman'.
+    {
+        const g = mkV([], [7, 7], [{ x: 4, y: 4, dx: 1, dy: 1 }])
+        hall(g)
+        for (let t = 0; t < 30 && g.player.alive; t++) sim.step(g)
+        ok(!g.player.alive && g.deathCause === 'volman',
+            `the ball did not kill on contact (cause ${g.deathCause}) — RICOCHETED must be real`)
+    }
+    {
+        const g = mkV([], [5, 6], [{ x: 6, y: 6, dx: 1, dy: 1 }])
+        hall(g)
+        sim.playerMove(g, 'ArrowRight')
+        ok(!g.player.alive && g.deathCause === 'volman',
+            'the digger walked into a ball and lived — the contact law is one-way')
+    }
+    // the ghost law: fire does not slow a Volman and a ball eats no gems — both
+    // pass through untouched. The hall is steel-lined so the fire cannot spread
+    // into dirt and confuse the pin.
+    {
+        const g = mkV([], [1, 1], [{ x: 5, y: 5, dx: 1, dy: 1 }])
+        hall(g)
+        g.grid[6 * W + 6] = FIRE
+        g.burn[6 * W + 6] = CFG.burn          // a fire placed by hand needs its fuse armed
+        g.grid[8 * W + 8] = DIAMOND
+        let crossed = false
+        for (let t = 0; t < 30; t++) {
+            sim.step(g)
+            const b = g.balls[0]
+            if (!crossed && b.x === 6 && b.y === 6) {
+                crossed = true
+                ok(g.grid[6 * W + 6] === FIRE, 'the fire went out under a passing ball — fire must not touch a Volman')
+            }
+        }
+        ok(crossed, 'the ball never crossed the fire cell — the ghost law failed')
+        ok(g.grid[8 * W + 8] === DIAMOND, 'a ball ate a gem — Volman must not collect')
+    }
+    // the recovery law: a reflection that still faces rock slides along the
+    // first open axis. This is the door-open edge — a ball wedged against the
+    // door's south wall, where a naive reflect law freezes it forever. It must
+    // slide THROUGH the open door, not stall.
+    {
+        const g = mkV([], [1, 1], [{ x: 8, y: 7, dx: 1, dy: 1 }])
+        hall(g)
+        g.grid[7 * W + 9] = EMPTY              // the door, chipped open
+        let throughDoor = false
+        for (let t = 0; t < 12; t++) {
+            sim.step(g)
+            const b = g.balls[0]
+            if (b.x === 9 && b.y === 7) throughDoor = true
+        }
+        ok(throughDoor, 'the wedged ball never slid through the open door — the recovery law is missing (the door-open trap)')
+    }
+}
+
+// #9672: SLIDERS LEDGE hosts the pair. The vault is sealed by construction,
+// the door is the one breach, the planner's route never meets a ball, and the
+// opt-in stays exclusive to this cave.
+{
+    section('SLIDERS LEDGE — THE VAULT (#9672)')
+    for (let i = 0; i < LEVELS.length; i++) {
+        const m = buildLevel(i)
+        ok(sim.makeGame(m.meta, m.grid).ballExt === (i === 9),
+            `LEVEL ${i} folds ball state it does not own — the #9672 opt-in must stay exclusive to SLIDERS LEDGE`)
+    }
+    const { meta, grid } = buildLevel(9)
+    ok((meta.balls || []).length === 2, 'SLIDERS LEDGE does not declare the pair — Volman and Milo must both be there')
+    ok(grid[12 * W + 15] === DIRT, 'the vault door is gone — the pair is sealed in forever, or loose before the digger arrives')
+    let gaps = 0
+    for (let x = 7; x <= 15; x++) {
+        if (grid[11 * W + x] !== STEEL) gaps++
+        if (grid[16 * W + x] !== STEEL) gaps++
+    }
+    for (let y = 11; y <= 16; y++) {
+        if (grid[y * W + 7] !== STEEL) gaps++
+        if (grid[y * W + 15] !== STEEL) gaps++
+    }
+    ok(gaps === 1, `the vault ring has ${gaps} gaps — exactly one (the door) may be open`)
+    let dirty = 0
+    for (let y = 12; y <= 15; y++) for (let x = 8; x <= 14; x++) if (grid[y * W + x] !== EMPTY) dirty++
+    ok(dirty === 0, 'the vault interior is not clear — the pair has no room to ricochet')
+    const r = runPlanner(9)
+    ok(r.g.win === true && r.g.player.alive, 'the pair broke the SLIDERS LEDGE run — the vault is not contained')
+    ok(r.seen.has('bounce'), 'the advertised ricochet never fired in the vault — the pair is scenery')
+    const ra = sim.replay(meta, grid, r.cmds)
+    const rb = sim.replay(meta, grid, r.cmds)
+    ok(sim.stateHash(ra) === sim.stateHash(rb), 'SLIDERS LEDGE replays differ with the pair aboard — the bounce is not a pure function')
 }
 
 // -------------------------------------------------------------- mutation gate ----
