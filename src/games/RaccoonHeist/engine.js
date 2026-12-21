@@ -529,6 +529,7 @@ export function createEngine({ level, world, camera, audio = null, onEvent = nul
             case 'take': {
                 const l = f.t
                 l.taken = true
+                world.revealScuff(l.i)   // the pile's home keeps a scuff once swiped (#9515 bullet 2)
                 l.mesh.visible = false
                 l.glow.visible = false
                 a.held = l

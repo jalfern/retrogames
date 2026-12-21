@@ -322,8 +322,11 @@ export function buildWorld(level) {
         buckets.clear()
     }
 
+    const dumpCells = []
     for (const cell of hide.filter(h => at(level, Math.round(h.x / CELL - level.ox), Math.round(h.z / CELL - level.oz)) === T.DUMP)) {
-        stamp(makeDumpster(Math.round(cell.x * 31 + cell.z)), cell.x, cell.z, (R() > 0.5 ? 1 : -1) * Math.PI / 2, 'dumpster')
+        const ry = (R() > 0.5 ? 1 : -1) * Math.PI / 2
+        stamp(makeDumpster(Math.round(cell.x * 31 + cell.z)), cell.x, cell.z, ry, 'dumpster')
+        dumpCells.push({ x: cell.x, z: cell.z, ry })
     }
     for (const m of mark('T')) {
         stamp(makeTrashCan(Math.round(m.wx * 7 + 3)), m.wx, m.wz, R() * 6.283, 'can')
@@ -408,6 +411,77 @@ export function buildWorld(level) {
     }
 
     flushBuckets()
+
+    // ---- affordance hardware, instanced (#9515 bullets 2-3) ----------------------
+    // A hide-spot bin had no latch and a stolen pile left no scuff on the ground where
+    // it stood: both were dropped when the mesh budget was pinned, because a latch per
+    // bin and a scuff per pile is one mesh *each*. The shape the README asks for is one
+    // InstancedMesh per kind — every latch in the yard costs one mesh, every scuff in
+    // the job costs one more, and a scuff toggles by scaling its instance to zero: all
+    // start at zero, and the engine reveals a pile's scuff the moment the raccoon
+    // swipes it, so the emptied spot keeps saying "something stood here".
+    const RH = rng(level.w * 104729 + level.h)   // own stream: the build's R() stays untouched
+    if (dumpCells.length) {
+        // The hasp: a plate under the rim with a staple ring hanging off it — the thing
+        // the ajar lid closes against, and the signal that this bin is a hide spot.
+        const plate = new THREE.BoxGeometry(0.2, 0.24, 0.05)
+        plate.translate(0, 0.1, 0)
+        const staple = new THREE.TorusGeometry(0.07, 0.022, 5, 10)
+        staple.translate(0, -0.08, 0.01)
+        const latchGeo = batch([{ geo: plate, matrix: new THREE.Matrix4() }, { geo: staple, matrix: new THREE.Matrix4() }])
+        const latches = new THREE.InstancedMesh(latchGeo, mat('latch', { map: makeTex('metal'), color: 0x39424b, roughness: 0.5, metalness: 0.75, envMapIntensity: 1.2 }), dumpCells.length)
+        const lm = new THREE.Matrix4(), lq = new THREE.Quaternion(), le = new THREE.Euler()
+        const up = new THREE.Vector3(0, 1, 0)
+        dumpCells.forEach((c, i) => {
+            // body front face (the stencil side), just under the rim
+            const off = new THREE.Vector3(0, 0.98, 0.84).applyAxisAngle(up, c.ry)
+            lq.setFromEuler(le.set(0, c.ry, 0))
+            lm.compose(new THREE.Vector3(c.x + off.x, off.y, c.z + off.z), lq, new THREE.Vector3(1, 1, 1))
+            latches.setMatrixAt(i, lm)
+        })
+        latches.computeBoundingSphere()
+        group.add(latches)
+    }
+    // engine.js builds the loot list as markOf('$').concat(markOf('%'), markOf('&'),
+    // markOf('*')) and carries the index as `l.i` — this list must stay in that exact
+    // order or revealScuff(i) lights the wrong spot.
+    const pileMarks = mark('$').concat(mark('%'), mark('&'), mark('*'))
+    let scuffs = null
+    const scuffYaw = pileMarks.map(() => RH() * 6.283)
+    if (pileMarks.length) {
+        // Two drag streaks and a smudge, merged into one instanced geometry: the mark
+        // a loaded sack leaves when it is carried off.
+        const streaks = []
+        for (const [w, d, x, z, ry] of [[0.62, 0.1, -0.1, -0.12, 0.3], [0.5, 0.08, 0.14, 0.1, -0.2]]) {
+            const g = new THREE.PlaneGeometry(w, d)
+            g.rotateX(-Math.PI / 2)
+            g.rotateY(ry)
+            g.translate(x, 0, z)
+            streaks.push(g)
+        }
+        const smudge = new THREE.CircleGeometry(0.18, 10)
+        smudge.rotateX(-Math.PI / 2)
+        smudge.translate(0, 0, 0.02)
+        streaks.push(smudge)
+        const scuffGeo = batch(streaks.map(geo => ({ geo, matrix: new THREE.Matrix4() })))
+        scuffs = new THREE.InstancedMesh(scuffGeo, new THREE.MeshBasicMaterial({ color: 0x04060a, transparent: true, opacity: 0.5, depthWrite: false }), pileMarks.length)
+        const sm = new THREE.Matrix4(), sq = new THREE.Quaternion(), se = new THREE.Euler()
+        pileMarks.forEach((m, i) => {
+            sq.setFromEuler(se.set(0, scuffYaw[i], 0))
+            sm.compose(new THREE.Vector3(m.wx, 0.016, m.wz), sq, new THREE.Vector3(0, 0, 0))   // scale zero: hidden until swiped
+            scuffs.setMatrixAt(i, sm)
+        })
+        scuffs.computeBoundingSphere()
+        group.add(scuffs)
+    }
+    const revealScuff = (i) => {
+        if (!scuffs || i == null || i < 0 || i >= pileMarks.length) return
+        const m = pileMarks[i]
+        const sq = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, scuffYaw[i], 0))
+        const sm = new THREE.Matrix4().compose(new THREE.Vector3(m.wx, 0.016, m.wz), sq, new THREE.Vector3(1, 1, 1))
+        scuffs.setMatrixAt(i, sm)
+        scuffs.instanceMatrix.needsUpdate = true
+    }
 
     // ---- the mission furniture --------------------------------------------------
     const cartObj = makeCart()
@@ -596,7 +670,7 @@ export function buildWorld(level) {
     // collider list the sim walks against. Two different questions, two arrays — they
     // shared a name for exactly one commit, which is how a lamppost nearly became a
     // { kind: 'lamp' } object with no radius.
-    return { group, lamps, hide, lasers, vaults, cart: cartObj, gate: gateObj, cage, rain, animate, floor, walls, stamped, props, state }
+    return { group, lamps, hide, lasers, vaults, cart: cartObj, gate: gateObj, cage, rain, animate, floor, walls, stamped, props, state, revealScuff }
 }
 
 function boxSmall(s) { return new THREE.BoxGeometry(s, s, s) }

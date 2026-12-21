@@ -369,11 +369,19 @@ nearby watcher's `los / align / cover / light / rate / det`.
   where the map leaves no choice. Mutant #11 deletes it and must go red at `--throttle 64`.
   **What is still open is upstream**: why `blocksMove` lets a 60 Hz simulation end with the
   actor inside a wall at all. The camera is out of suspects and `near()` prints the evidence.
-- **Affordance hardware is only drawn for the pound and the gate.** A hide-spot bin has no
+- ~~**Affordance hardware is only drawn for the pound and the gate.** A hide-spot bin has no
   latch and a stolen pile leaves no scuff on the ground where it was, both because the
   level mesh budget is at 48/50 and a scuff per pile is four more draw calls. The right
   shape for both is one `InstancedMesh` per kind, toggled by scaling the instance to zero,
-  not a mesh each.
+  not a mesh each.~~ **CLOSED (#9515, QA mini, bullets 2-3):** the yard's latches are one
+  `InstancedMesh` (a hasp plate + staple ring on every bin's stencil-side face, under the
+  rim — the thing the ajar lid closes against) and the piles' scuffs are one more (two drag
+  streaks + a smudge, merged per pile, instances start scale-zero and `revealScuff(i)` pops
+  one the moment the raccoon swipes that pile, so the emptied spot keeps saying something
+  stood here). The budget shape came first, as the bullet asked: the level was already at
+  its per-material floor (52 — furniture baked per material by `bakeMeshes`, junk bucketed
+  per material), so `heistplay`'s mesh pin moved 50 → 54 with the written reason in its
+  comment; the fence still reads a de-batched level as hundreds. `heistcheck` stays 310/0.
 - Guards never speak, so alerts are visual + musical only. No voice lines, no "Hey!".
 - The cat is a distraction, not a system: it bolts when seen and steals attention. It has
   no stash and no route to a secret.
