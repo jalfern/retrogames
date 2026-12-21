@@ -44,7 +44,9 @@ replan is due immediately — a squad whose work lands fast must not idle on
 the clock. `status` prints the reason (`DUE (shelf 0/2)`, `DUE (clock)`,
 `DUE (clock+shelf)`). The shelf rule is measured by the warden's pulse every
 10 minutes; the first tick that sees the shelf low stamps `shelfDryAt`, and
-`record` (or the clock passing the window) clears it.
+the stamp marks the dry **episode** (#9709): `record` does NOT clear it — an
+empty pass answers the replan but changes nothing — and only a reader that
+sees the shelf wet again clears it.
 
 **The hat (#7806).** A squad lane runs the pass only when `status` says
 `DUE`, and `begin` is the lock that makes one-director-at-a-time law: it
@@ -59,12 +61,19 @@ store does not exist (fail-open). When the pulse says `replan DUE` with
 `director=none`, the warden logs a `squad-replan:` trigger line: the next
 free squad lane runs the director pass.
 
-**The wait rule (#8295).** A squad lane with no slice of its own does not
-drift to the default queue while a replan is merely *pending*: the warden's
-first dry-shelf tick stamps `shelfDryAt`, and `squadgate` refuses the
-fallback for lanes with a fresh stamp (10-minute warden-pass window, or
+**The wait rule (#8295, #9709).** A squad lane with no slice of its own does
+not drift to the default queue while a replan is merely *pending*: the
+warden's first dry-shelf tick stamps `shelfDryAt`, and `squadgate` refuses
+the fallback for lanes with a fresh stamp (10-minute warden-pass window, or
 `FORGE_FALLBACK_WAIT_MS`) unless they hold the hat themselves. After the
 window, the fallback is allowed — a dry shelf must never stall the factory.
+The wait is measured from the stamp **once per dry episode** (#9709): a lane
+that waited a full warden pass is not re-fenced by the same dry shelf — not
+by a re-stamp (the stamp survives an empty `record`), and not by a hat
+re-taken inside the episode (the re-take *is* the stall: every answered pass
+used to re-arm the fence against the lanes that already waited it out). Only
+the shelf changing state — wet again — resets it; the claimant's own hat
+still ends its claim, waited or not.
 
 `context` prints exactly the four inputs the pass reads, nothing else: the
 goal issue (Jon's words), what merged since the last pass (the squad game's
