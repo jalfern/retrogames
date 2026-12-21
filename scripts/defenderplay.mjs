@@ -178,7 +178,7 @@ r.check('the QA contract declares b (bots/replays can press the bomb)', !!meta &
     await page.evaluate(() => window.__game.reset(11))
     await page.waitForTimeout(250)
     const pre = await probe()
-    r.check('the desperation-script run opens with a full street', pre.humans === 5 && pre.overrun === false, JSON.stringify({ h: pre.humans, o: pre.overrun }))
+    r.check('the desperation-script run opens with a full street', pre.humans === 10 && pre.overrun === false, JSON.stringify({ h: pre.humans, o: pre.overrun })) // #9597: the cabinet's ten
     // bright-red pixels in the human-counter strip (right side, below the
     // WAVE row): #ff5555 glyph ink — the score red sits on the LEFT and the
     // non-urgent WAVE row is green, so a live read here is the counter alone

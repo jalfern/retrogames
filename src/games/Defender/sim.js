@@ -29,7 +29,7 @@
 // wave beat. Press-driven and rand-free: the witness stream cannot shift.
 
 export const WORLD_WIDTH = 4000
-export const HUMAN_COUNT = 5
+export const HUMAN_COUNT = 10 // #9597: the cabinet carries ten humanoids per wave
 export const LANDER_SPEED = 0.9      // descend/ascend pace, px per tick
 export const MUTANT_SPEED = 2.4
 // #3456 stage 3 — the 1981 endgame rule: when the wave's last LANDER dies, the
@@ -166,7 +166,8 @@ export function terrainBandBounds(pts, bandPts = TERRAIN_BAND_PTS) {
     return bounds
 }
 
-// Five humans, evenly spread around the planet, each walking one way.
+// Ten humans (#9597 — the cabinet's own ten per wave), evenly spread around
+// the planet, each walking one way.
 export function makeHumans(rand, pts) {
     const humans = []
     const seg = WORLD_WIDTH / HUMAN_COUNT
@@ -175,6 +176,26 @@ export function makeHumans(rand, pts) {
         humans.push({ x, y: groundAt(pts, x) - 4, dir: rand() < 0.5 ? -1 : 1, state: 'walk' })
     }
     return humans
+}
+
+// #9597 — the wave beat restores the street: the cabinet opens the wave with
+// ten humanoids, so the beat seeds NEW walkers until the living count is ten
+// again. A rescue in flight is never eaten (falling/carried humans keep their
+// state and index — they land normally); the dead stay dead (a corpse is
+// never resurrected — its slot stays 'dead', invisible to the renderer and
+// to every hunter); the seed stream is the sim's own rand, so the witness
+// cannot shift. The caller skips an overrun planet (#4305's desperation law
+// fired; gap 2's planet restoration owns that state).
+export function repopulateHumans(rand, pts, humans) {
+    const out = humans.slice() // indices hold: s.carrying and e.carry point here
+    let alive = 0
+    for (const h of out) if (h.state !== 'dead') alive += 1
+    while (alive < HUMAN_COUNT) {
+        const x = rand() * WORLD_WIDTH
+        out.push({ x, y: groundAt(pts, x) - 4, dir: rand() < 0.5 ? -1 : 1, state: 'walk' })
+        alive += 1
+    }
+    return out
 }
 
 // Wave field: the original opened with 8 landers; each wave adds one, capped
@@ -1355,6 +1376,16 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
             s.shots = [] // #9391: the wave beat clears the sky of hostile rounds
             s.celebrate = 100 // #1907: the planet-exploses celebration beat before the new wave settles
             s.events.push({ t: 'wave', pts: SCORE_WAVE })
+            // #9597: the wave beat restores the street to the cabinet's ten —
+            // a rescue in flight lands normally, the dead stay dead, and a
+            // DEAD street stays dead. The guard reads the living count, not
+            // just the flag: extinction with an empty field has no lander to
+            // convert, so #4305's flag cannot fire that tick — but the street
+            // is still dead, and the beat still pays nothing (#4305's
+            // dead-planet law owns it until gap 2's restoration). The
+            // desperation law above ran earlier this tick, so both read the
+            // post-extinction truth for this very beat.
+            if (!s.overrun && humansAlive(s.humans) > 0) s.humans = repopulateHumans(rand, s.terrain, s.humans)
         }
 
         // --- Particles ---
