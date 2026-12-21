@@ -1038,6 +1038,37 @@ console.log('seat semantics: driver in, driver out, honest waits')
     att.captureTimer = 40 // #3786 — the grab is the same honest wait
     ok(watchStep(att) === null, 'watchStep waits through the capture grab')
     att.captureTimer = 0
+
+    // #3598 collapse vision: the 1e11 horizon score is the ONLY thing that
+    // makes the seat walk INTO the last rivet from distance — without it the
+    // shaping tie-breaks to wherever the greedy instinct points and the
+    // finale stalls (the regression the mutant replays). From x=82 the last
+    // rivet rides at 148: the healthy watcher steps RIGHT; the blind one
+    // mills left. The reachability leg keeps the world from ever going
+    // degenerate (an unreachable rivet would mask the score entirely).
+    const mkFinale = () => {
+        const g = makeRun(1234)
+        g.attract = false
+        g.rivetPhase = true
+        g.rivets[0].pulled = true; g.rivets[1].pulled = true; g.rivets[2].pulled = true
+        g.player.x = 82
+        g.player.y = getPlatformY(g.platforms[TOP_PLAT], 82) - g.player.h
+        g.player.vx = 0; g.player.vy = 0
+        return g
+    }
+    const fvPick = watchStep(mkFinale())
+    ok(fvPick && fvPick.right === true && fvPick.left === false,
+        'watchStep sees the collapse win — it walks TOWARD the last rivet (x=82 → rivet 148)',
+        JSON.stringify(fvPick))
+    const fv = mkFinale()
+    let fvCollapse = false
+    for (let i = 0; i < 90 && !fvCollapse; i++) {
+        const cx = fv.player.x + fv.player.w / 2
+        const r = fv.rivets.find((rr) => !rr.pulled)
+        const ev = tickDonkeyKong(fv, r && Math.abs(r.x - cx) > 5 ? { right: true } : {})
+        if (ev.collapse) fvCollapse = true
+    }
+    ok(fvCollapse, 'the chosen walk really reaches the last rivet — the collapse is inside the horizon')
 }
 
 // ---------------------------------------------------- WATCH driver sweep ----
