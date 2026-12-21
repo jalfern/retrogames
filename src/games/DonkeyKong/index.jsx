@@ -418,20 +418,20 @@ const DonkeyKongGame = () => {
                 const by = p.y + p.slope * (bx - p.x)
                 const bw = Math.min(segW, p.x + p.w - bx)
                 const end = bx + bw >= p.x + p.w - 0.01
-                ctx.fillStyle = '#ff8878'   // lit top edge of the flange
+                ctx.fillStyle = '#ffa090'   // lit top edge of the flange
                 ctx.fillRect(bx, by, bw, 1)
                 ctx.fillStyle = COL_GIRDER  // top flange body
                 ctx.fillRect(bx, by + 1, bw, 2)
-                ctx.fillStyle = '#8a1e1e'   // web, in shadow
-                ctx.fillRect(bx, by + 3, bw, 2)
-                ctx.fillStyle = '#701414'   // shadow line under the web
+                ctx.fillStyle = '#701515'   // web, in shadow — a full step below
+                ctx.fillRect(bx, by + 3, bw, 2)   // the flange, so the band
+                ctx.fillStyle = '#480b0b'   // separates at play scale (#9507)
                 ctx.fillRect(bx, by + 5, bw, 1)
-                ctx.fillStyle = '#801818'   // bottom flange
+                ctx.fillStyle = '#5a0f0f'   // bottom flange, the deepest red
                 ctx.fillRect(bx, by + 6, bw, 2)
                 if (!end) {
-                    ctx.fillStyle = '#581010' // bolted joint at each segment end
+                    ctx.fillStyle = '#360707' // bolted joint at each segment end
                     ctx.fillRect(bx + bw - 1, by + 1, 1, 6)
-                    ctx.fillStyle = '#e06050' // rivet head beside the joint
+                    ctx.fillStyle = '#f07060' // rivet head beside the joint
                     ctx.fillRect(bx + bw - 2, by + 1, 1, 1)
                 }
             }
@@ -493,18 +493,33 @@ const DonkeyKongGame = () => {
             // span survives from its base to breakY, the rungs above are gone,
             // two snapped upright stubs mark where they broke.
             const topY = l.broken ? l.breakY : l.yTop
-            // Uprights
+            // Uprights — light from the left: the left rail lit, the right rail
+            // in shadow, so the pair reads as two tubes of steel and not one
+            // band of flat cyan (#9507 art pass, play-scale legibility).
+            ctx.fillStyle = '#8fffff'
             ctx.fillRect(l.x - 4, topY, 1.5, l.yBot - topY)
+            ctx.fillStyle = '#00aebc'
             ctx.fillRect(l.x + 3, topY, 1.5, l.yBot - topY)
             if (l.broken) {
+                ctx.fillStyle = '#8fffff'
                 ctx.fillRect(l.x - 4, l.breakY - 3, 1.5, 3)
+                ctx.fillStyle = '#00aebc'
                 ctx.fillRect(l.x + 3, l.breakY - 2, 1.5, 2)
             }
-            // Rungs
+            // Rungs — lit body over a shaded underside: each rung is a bar of
+            // steel the foot lands on, not a line of light (#9507).
             for (let ry = topY + 4; ry < l.yBot; ry += 6) {
-                ctx.fillRect(l.x - 4, ry, 8.5, 1.5)
+                ctx.fillStyle = '#00e0ee'
+                ctx.fillRect(l.x - 4, ry, 8.5, 1)
+                ctx.fillStyle = '#007d8c'
+                ctx.fillRect(l.x - 4, ry + 1, 8.5, 0.5)
             }
-            if (l.broken) ctx.fillRect(l.x - 4, l.breakY, 8.5, 1.5) // the last rung
+            if (l.broken) { // the last rung
+                ctx.fillStyle = '#00e0ee'
+                ctx.fillRect(l.x - 4, l.breakY, 8.5, 1)
+                ctx.fillStyle = '#007d8c'
+                ctx.fillRect(l.x - 4, l.breakY + 1, 8.5, 0.5)
+            }
         }
 
         const drawHammerItem = (h) => {
