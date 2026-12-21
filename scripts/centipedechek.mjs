@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { mushroomField, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
+import { mushroomField, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -484,6 +484,11 @@ console.log('#9554: four-shot caps, the venom dive, the extra life')
     ok(/m\.health === 4 \? 14 : m\.health === 3 \? 12 : m\.health === 2 \? 10 : 8/.test(src),
         'the cap ladder shrinks 14/12/10/8 across four healths')
     ok(/if \(m\.health === 4\) \{/.test(src), 'toadstool spots ride the full cap')
+
+    // -- the one-dart gun law ----------------------------------------------------
+    ok(MAX_BULLETS === 1, 'the gun law is the arcade\u2019s one dart in flight (manual, \u201cThe Firing Mechanism\u201d)')
+    ok(/state\.bullets\.length < MAX_BULLETS/.test(src) && !/bullets\.length < 3/.test(src),
+        'fireBullet reads the law, never a bare 3')
 
     // -- the venom dive ---------------------------------------------------------
     ok(POISON_DIVE_SPEED === CELL_SIZE / 4 && POISON_DIVE_SPEED === 4,
@@ -983,6 +988,9 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#9554: the cap is still three-shot (the four-shot law reverted)', S,
             `export const MUSHROOM_HEALTH = 4`,
             `export const MUSHROOM_HEALTH = 3`],
+        ['#9554: the gun holds three darts (the rapid-fire cheat is back)', S,
+            `export const MAX_BULLETS = 1`,
+            `export const MAX_BULLETS = 3`],
         ['#9554: the venom drops the red mark (the QA contract goes blind)', S,
             `c.fast = true // the red mark`,
             `void 0 // the red mark`],
