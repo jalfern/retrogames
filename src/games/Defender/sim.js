@@ -1002,22 +1002,22 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
                 meteorKill(e, flashBurst)
             } else if (e.type === 'baiter') {
                 addScore(SCORE_BAITER)
-                s.events.push({ t: 'killBaiter', pts: SCORE_BAITER })
+                s.events.push({ t: 'killBaiter', pts: SCORE_BAITER, x: e.x, y: e.y })
                 flashBurst(e.x, e.y, '#ff5ea8')
             } else if (e.type === 'bomber') {
                 addScore(SCORE_BOMBER)
-                s.events.push({ t: 'killBomber', pts: SCORE_BOMBER })
+                s.events.push({ t: 'killBomber', pts: SCORE_BOMBER, x: e.x, y: e.y })
                 flashBurst(e.x, e.y, '#7b8cff')
             } else if (e.type === 'pod') {
                 // #9649: the bomb kills the pod SILENTLY — no burst. The
                 // detonation cleared the window itself; spawning three hunters
                 // into it would read as a broken promise (#9391's law).
                 addScore(SCORE_POD)
-                s.events.push({ t: 'killPod', pts: SCORE_POD })
+                s.events.push({ t: 'killPod', pts: SCORE_POD, x: e.x, y: e.y })
                 flashBurst(e.x, e.y, '#8affd4')
             } else if (e.type === 'swarmer') {
                 addScore(SCORE_SWARMER)
-                s.events.push({ t: 'killSwarm', pts: SCORE_SWARMER })
+                s.events.push({ t: 'killSwarm', pts: SCORE_SWARMER, x: e.x, y: e.y })
                 flashBurst(e.x, e.y, '#c77dff')
             } else {
                 addScore(SCORE_MUTANT)
@@ -1483,20 +1483,20 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
                         meteorKill(e, (x, y, c) => killFx(x, y, 8, c, 'shard'))
                     } else if (e.type === 'baiter') {
                         addScore(SCORE_BAITER)
-                        s.events.push({ t: 'killBaiter', pts: SCORE_BAITER })
+                        s.events.push({ t: 'killBaiter', pts: SCORE_BAITER, x: e.x, y: e.y })
                         killFx(e.x, e.y, 10, '#ff5ea8', 'crack') // the fast disc cracks magenta (#9649)
                     } else if (e.type === 'bomber') {
                         addScore(SCORE_BOMBER)
-                        s.events.push({ t: 'killBomber', pts: SCORE_BOMBER })
+                        s.events.push({ t: 'killBomber', pts: SCORE_BOMBER, x: e.x, y: e.y })
                         killFx(e.x, e.y, 12, '#7b8cff', 'puff') // the heavy drifter puffs indigo
                     } else if (e.type === 'pod') {
                         addScore(SCORE_POD)
-                        s.events.push({ t: 'killPod', pts: SCORE_POD })
+                        s.events.push({ t: 'killPod', pts: SCORE_POD, x: e.x, y: e.y })
                         killFx(e.x, e.y, 8, '#8affd4', 'puff')
                         podBurst(e) // the burst is the pod's bite — three swarmers, fixed fan
                     } else if (e.type === 'swarmer') {
                         addScore(SCORE_SWARMER)
-                        s.events.push({ t: 'killSwarm', pts: SCORE_SWARMER })
+                        s.events.push({ t: 'killSwarm', pts: SCORE_SWARMER, x: e.x, y: e.y })
                         killFx(e.x, e.y, 8, '#c77dff', 'crack') // the pod's children crack violet
                     } else {
                         addScore(SCORE_MUTANT)

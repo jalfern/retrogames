@@ -128,6 +128,18 @@ const DefenderGame = () => {
                 // the lander's 150 Hz saw and the mutant's 90 Hz. Render-only;
                 // the sim's killMeteor event is untouched (replays bit-exact).
                 else if (ev.t === 'killMeteor') { audioController.playNoise(0.05, 0.1); audioController.playTone(700, 0.06, 'square', 0.1); popups.push({ x: ev.x, y: ev.y - 10, text: '+250', life: 70 }) } // #7053: the last silent 250 — the rock's death spot now pops, like every other payout
+                // #9649: the roster's kills are HEARD and their payouts legible,
+                // each voice distinct from the lander's 150 Hz saw and the
+                // mutant's 90 Hz — the fast disc zaps high, the heavy bomber
+                // thuds low, the pod pops soft, the swarmer cracks quick.
+                else if (ev.t === 'killBaiter') { audioController.playTone(420, 0.08, 'sawtooth', 0.16); audioController.playNoise(0.05, 0.1); popups.push({ x: ev.x, y: ev.y - 10, text: '+500', life: 70 }) }
+                else if (ev.t === 'killBomber') { audioController.playTone(180, 0.12, 'sawtooth', 0.18); audioController.playNoise(0.09, 0.12); popups.push({ x: ev.x, y: ev.y - 10, text: '+400', life: 70 }) }
+                else if (ev.t === 'killPod') { audioController.playTone(300, 0.08, 'triangle', 0.12); popups.push({ x: ev.x, y: ev.y - 10, text: '+200', life: 70 }) }
+                else if (ev.t === 'killSwarm') { audioController.playTone(560, 0.06, 'square', 0.14); popups.push({ x: ev.x, y: ev.y - 10, text: '+300', life: 70 }) }
+                // the pod burst — three swarmers scattering: a rising crackle.
+                else if (ev.t === 'podBurst') { audioController.playSweep(400, 1200, 0.12, 'square', 0.1); audioController.playNoise(0.07, 0.11) }
+                // a mine leaving the bay — a quiet clunk, under the mix.
+                else if (ev.t === 'mineDrop') { audioController.playTone(240, 0.05, 'triangle', 0.07) }
                 else if (ev.t === 'catch') {
                     audioController.playSweep(300, 700, 0.12, 'triangle', 0.12)
                     popups.push({ x: sim.player.x, y: sim.player.y + 22, text: '+250', life: 70 }) // #1907
@@ -155,8 +167,9 @@ const DefenderGame = () => {
                 }
                 else if (ev.t === 'die') { audioController.playNoise(0.25, 0.25); audioController.playTone(70, 0.3, 'sawtooth', 0.2) }
                 // #9391: the hostiles answer — a short falling zap per muzzle,
-                // mutants hotter than landers, quiet enough to sit under the mix
-                else if (ev.t === 'eshot') { audioController.playSweep(ev.from === 'mutant' ? 760 : 520, 170, 0.07, 'square', 0.045) }
+                // mutants hotter than landers, quiet enough to sit under the mix.
+                // #9649: the roster's fast discs zap hottest of all.
+                else if (ev.t === 'eshot') { audioController.playSweep(ev.from === 'mutant' ? 760 : (ev.from === 'baiter' || ev.from === 'swarmer') ? 880 : 520, 170, 0.07, 'square', 0.045) }
                 // #3533: a seat handoff — two notes (P1 warm, P2 bright) and a PLAYER N card
                 else if (ev.t === 'turn') {
                     const root = ev.player === 2 ? 700 : 500
@@ -487,6 +500,124 @@ const DefenderGame = () => {
             ctx.restore()
         }
 
+        // #9649 — the second wave roster. Each hull is this port's own line
+        // language (vector stroke over a solid dark tone of its identity colour,
+        // #5211), distinct at a glance (ART.md rule 3): the baiter is a fast
+        // magenta disc trailing speed streaks, the bomber a heavy indigo drifter
+        // with an open mine bay, the pod a slow mint capsule that breathes (it is
+        // a container — it will burst), the swarmer a small violet dart. Mines are
+        // the hazard crown: an amber spiked sphere with a blinking red arming
+        // light. Every shape animates on the tick cadence the landers use.
+        const drawRoster = (e) => {
+            ctx.lineWidth = 2
+            ctx.save()
+            ctx.translate(e.x, e.y)
+            const pulse = (tickN >> 3) % 2 === 0 ? 0 : 2
+            if (e.type === 'baiter') {
+                const dir = Math.sign(e.vx) || 1
+                // speed streaks — the fast disc reads fast
+                ctx.strokeStyle = 'rgba(255,94,168,0.4)'
+                ctx.beginPath()
+                for (let i = 0; i < 3; i++) {
+                    const sy = -4 + i * 4
+                    const len = 7 + ((tickN >> 2) + i * 2) % 6
+                    ctx.moveTo(-dir * 12, sy); ctx.lineTo(-dir * (12 + len), sy)
+                }
+                ctx.stroke()
+                // solid hull under the stroke
+                ctx.fillStyle = '#3d1228'
+                ctx.beginPath(); ctx.ellipse(0, 0, 12, 5, 0, 0, Math.PI * 2); ctx.fill()
+                // the disc + dome
+                ctx.strokeStyle = '#ff5ea8'
+                ctx.beginPath()
+                ctx.ellipse(0, 0, 12, 5, 0, 0, Math.PI * 2)
+                ctx.moveTo(-5, -3); ctx.quadraticCurveTo(0, -8 - pulse, 5, -3)
+                ctx.stroke()
+                // a glint racing the rim — the disc spins
+                ctx.fillStyle = '#ffd9ec'
+                ctx.fillRect(-8 + ((tickN >> 2) % 5) * 4, -1, 2, 2)
+            } else if (e.type === 'bomber') {
+                // bulky hexagonal hull — the heavy drifter
+                ctx.fillStyle = '#1a1f3d'
+                ctx.beginPath()
+                ctx.moveTo(-14, -4); ctx.lineTo(-8, -9); ctx.lineTo(8, -9); ctx.lineTo(14, -4)
+                ctx.lineTo(10, 6); ctx.lineTo(-10, 6); ctx.closePath()
+                ctx.fill()
+                ctx.strokeStyle = '#7b8cff'
+                ctx.beginPath()
+                ctx.moveTo(-14, -4); ctx.lineTo(-8, -9); ctx.lineTo(8, -9); ctx.lineTo(14, -4)
+                ctx.lineTo(10, 6); ctx.lineTo(-10, 6); ctx.closePath()
+                // the open mine bay beneath
+                ctx.moveTo(-5, 6); ctx.lineTo(-5, 10); ctx.lineTo(5, 10); ctx.lineTo(5, 6)
+                // wing seams
+                ctx.moveTo(-14, -4); ctx.lineTo(14, -4)
+                ctx.stroke()
+                // bay light — blinks fast as the drop clock winds down (telegraph)
+                const cool = e.cool == null ? 200 : e.cool
+                const blink = cool < 60 ? (tickN >> 1) % 2 === 0 : (tickN >> 3) % 2 === 0
+                ctx.fillStyle = blink ? '#aab6ff' : '#3a4270'
+                ctx.fillRect(-2, 7, 4, 2)
+            } else if (e.type === 'pod') {
+                const breathe = (tickN >> 4) % 2 === 0 ? 0 : 1
+                // solid capsule
+                ctx.fillStyle = '#0f3d30'
+                ctx.beginPath(); ctx.arc(0, 0, 9 + breathe, 0, Math.PI * 2); ctx.fill()
+                // the capsule + segment seams — a container, it will burst
+                ctx.strokeStyle = '#8affd4'
+                ctx.beginPath()
+                ctx.arc(0, 0, 9 + breathe, 0, Math.PI * 2)
+                ctx.moveTo(-9 - breathe, 0); ctx.lineTo(9 + breathe, 0)
+                ctx.moveTo(0, -9 - breathe); ctx.lineTo(0, 9 + breathe)
+                ctx.stroke()
+                // the swarmers stirring inside
+                ctx.fillStyle = 'rgba(138,255,212,0.3)'
+                ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill()
+            } else {
+                // swarmer — a small violet dart, the pod's child
+                const dir = Math.sign(e.vx) || 1
+                ctx.strokeStyle = 'rgba(199,125,255,0.4)'
+                ctx.beginPath()
+                ctx.moveTo(-dir * 7, 0); ctx.lineTo(-dir * (11 + (tickN % 4)), 0)
+                ctx.stroke()
+                ctx.fillStyle = '#2d1240'
+                ctx.beginPath()
+                ctx.moveTo(dir * 8, 0); ctx.lineTo(-dir * 5, -5); ctx.lineTo(-dir * 2, 0); ctx.lineTo(-dir * 5, 5); ctx.closePath()
+                ctx.fill()
+                ctx.strokeStyle = '#c77dff'
+                ctx.beginPath()
+                ctx.moveTo(dir * 8, 0); ctx.lineTo(-dir * 5, -5); ctx.lineTo(-dir * 2, 0); ctx.lineTo(-dir * 5, 5); ctx.closePath()
+                ctx.stroke()
+                // a flicker at the tip — it is fast and nervous
+                if ((tickN >> 1) % 2 === 0) { ctx.fillStyle = '#e9c7ff'; ctx.fillRect(dir * 8 - 1, -1, 2, 2) }
+            }
+            ctx.restore()
+        }
+
+        // #9649 — the mine: the bomber's floating hazard. An amber spiked crown
+        // over a dark sphere with a blinking red arming light; it tumbles slowly.
+        // A hazard, not a target — the laser passes through it.
+        const drawMine = (m) => {
+            ctx.save()
+            ctx.translate(m.x, m.y)
+            ctx.rotate(Math.sin((tickN + m.x) * 0.02) * 0.3)
+            ctx.strokeStyle = '#ffcf5c'
+            ctx.lineWidth = 1.5
+            ctx.beginPath()
+            for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2
+                ctx.moveTo(Math.cos(a) * 5, Math.sin(a) * 5)
+                ctx.lineTo(Math.cos(a) * 9, Math.sin(a) * 9)
+            }
+            ctx.stroke()
+            ctx.fillStyle = '#3d2a08'
+            ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill()
+            ctx.strokeStyle = '#ffcf5c'
+            ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.stroke()
+            ctx.fillStyle = (tickN >> 3) % 2 === 0 ? '#ff4444' : '#5a1414'
+            ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill()
+            ctx.restore()
+        }
+
         // Draw world objects at x and x±W so the seam wraps seamlessly.
         const atSeam = (fn) => {
             fn(0)
@@ -719,10 +850,18 @@ const DefenderGame = () => {
                 atSeam((off) => { if (h.x + off >= cameraX - 20 && h.x + off <= camR + 20) { ctx.save(); ctx.translate(off, 0); drawHuman(h, h.state === 'walk'); ctx.restore() } })
             })
 
-            // Enemies
+            // Enemies — #9649: the roster's four hunters draw their own hulls;
+            // landers and mutants keep drawLander.
             sim.enemies.forEach((e) => {
                 if (e.type === 'meteor') return
-                atSeam((off) => { if (e.x + off >= cameraX - 24 && e.x + off <= camR + 24) { ctx.save(); ctx.translate(off, 0); drawLander(e); ctx.restore() } })
+                const draw = (e.type === 'baiter' || e.type === 'bomber' || e.type === 'pod' || e.type === 'swarmer') ? drawRoster : drawLander
+                atSeam((off) => { if (e.x + off >= cameraX - 24 && e.x + off <= camR + 24) { ctx.save(); ctx.translate(off, 0); draw(e); ctx.restore() } })
+            })
+
+            // Mines (#9649): the bomber's floating hazard — drawn after the
+            // fleet so a mine never hides behind a hull it is about to cross.
+            sim.mines.forEach((m) => {
+                atSeam((off) => { if (m.x + off >= cameraX - 20 && m.x + off <= camR + 20) { ctx.save(); ctx.translate(off, 0); drawMine(m); ctx.restore() } })
             })
 
             // Meteor Storm (#3453): jagged wireframe ice-rocks with westbound
@@ -1000,7 +1139,18 @@ const DefenderGame = () => {
             }
             // radar dots flicker like the CRT scanner (#1531)
             sim.humans.forEach((h, i) => { if (h.state !== 'dead' && (tickN + i * 7) % 24 > 3) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(h.x * sc - 1, MINIMAP_HEIGHT - 8, 2, 2) } })
-            sim.enemies.forEach((e, i) => { if ((tickN + i * 5) % 18 > 2) { ctx.fillStyle = e.type === 'meteor' ? '#9ad8ff' : e.type === 'mutant' ? (sim.speedMode ? '#ff9d3c' : '#ff5555') : '#aaaaaa'; ctx.fillRect(e.x * sc - 1, Math.max(3, Math.min(MINIMAP_HEIGHT - 3, e.y * 0.05 + 3)), 2, 2) } })
+            // #9649: the roster's four hunters get their own scanner colours —
+            // the whole planet reads on one band language (main view + radar).
+            const radarCol = (t) => t === 'meteor' ? '#9ad8ff'
+                : t === 'mutant' ? (sim.speedMode ? '#ff9d3c' : '#ff5555')
+                : t === 'baiter' ? '#ff5ea8'
+                : t === 'bomber' ? '#7b8cff'
+                : t === 'pod' ? '#8affd4'
+                : t === 'swarmer' ? '#c77dff'
+                : '#aaaaaa'
+            sim.enemies.forEach((e, i) => { if ((tickN + i * 5) % 18 > 2) { ctx.fillStyle = radarCol(e.type); ctx.fillRect(e.x * sc - 1, Math.max(3, Math.min(MINIMAP_HEIGHT - 3, e.y * 0.05 + 3)), 2, 2) } })
+            // the mines read on the scanner too — the hazard is part of the picture
+            sim.mines.forEach((m, i) => { if ((tickN + i * 3) % 12 > 2) { ctx.fillStyle = '#ffcf5c'; ctx.fillRect(m.x * sc - 1, Math.max(3, Math.min(MINIMAP_HEIGHT - 3, m.y * 0.05 + 3)), 2, 2) } })
             ctx.fillStyle = '#ffffff'
             // #1907: player priority — when the camera window is split by the
             // seam, the dot blinks big so you can find yourself on the far side.
