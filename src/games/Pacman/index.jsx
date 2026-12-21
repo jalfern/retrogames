@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { press, release, currentPad } from '../../utils/onePad'
-import { MAP, COLS, ROWS, CELL_SIZE, FRUIT_POS, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, makeSiren, stepSiren, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep, makeExtraLife, stepExtraLife, resetExtraLife, EXTRA_LIFE_TONES } from './move'
+import { MAP, COLS, ROWS, CELL_SIZE, FRUIT_POS, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, makeSiren, stepSiren, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep, makeExtraLife, stepExtraLife, resetExtraLife, EXTRA_LIFE_TONES, makeAlternate, alternateJoin, resetAlternate, alternateDeath, ALTERNATE_LIVES } from './move'
 import { attractFrame, DIM, DOCK } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -67,6 +67,12 @@ const PacmanGame = () => {
         // #9628: the 1UP tracker — one extra life at 7,000 points, once per
         // game (pure law in ./move; the door below pays it at the HUD edge)
         const extraLifeTr = makeExtraLife()
+        // #9546 round 4: the cabinet's two-player alternate — the seat law is
+        // pure in ./move; the keyboard seat and the announce ride here (Jon
+        // 2026-10-11: two players is a desktop keyboard option, no second
+        // on-screen touchpad — seat 2 lives on W/A/S/D).
+        const altTr = makeAlternate()
+        const p2Held = { up: false, down: false, left: false, right: false }
         gs.waveTr = waveTr // stepGhost reads the wave mode off gs (pure in ./move)
 
         let ghosts = [
@@ -94,6 +100,7 @@ const PacmanGame = () => {
         // ladder climbs, so the speed-up is legible mid-play
         let lastStage = 0
         let stageFlash = 0
+        let turnFlash = 0 // #9546: the seat hand-off announce window (READY beat)
 
         // ---------- world + seed (#1473 seed-param, batch 15) ----------
         // Every gameplay die (ghost wander, inky coin flip, attract picks) draws
@@ -161,7 +168,33 @@ const PacmanGame = () => {
             phase = ''; phaseT = 0
             deathTr = null // #7832: never resume mid-collapse
             lastStage = 0; stageFlash = 0
+            resetAlternate(altTr) // #9546: the terminal re-arms single player
+            turnFlash = 0
             resetLevel() // rebuilds map + positions + wave + attract driver + fruit
+        }
+
+        // #9546: one door for every human start — the attract key, the game-over
+        // key and the DebugKit coin-up all rebuild the run the same way. The
+        // cabinet's second coin slot: '2' seats the two-player alternate, any
+        // other key the single-player run.
+        const startRun = (twoPlayer) => {
+            // every human start regenerates the seed (?seed=N wins) and
+            // clears the run — the attract demo never spends the seed (#1473)
+            seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)
+            rand = seedRng(seed)
+            round = 1 // #3661: a human start begins the ladder at round 1
+            phase = ''; phaseT = 0 // #3667: never start mid-brief
+            deathTr = null // #7832: nor mid-collapse
+            lastStage = 0; stageFlash = 0; turnFlash = 0
+            if (twoPlayer) alternateJoin(altTr) // #9546: seat 1 rides first
+            else resetAlternate(altTr)
+            resetLevel()
+            gs.score = 0
+            lives = 3
+            resetExtraLife(extraLifeTr) // #9628: the fresh run re-arms the 1UP
+            gameOver = false
+            overT = 0 // #9546: the hold clock never rides into a fresh run
+            isAttractMode = false
         }
 
         let viewWidth = 0, viewHeight = 0
@@ -263,7 +296,9 @@ const PacmanGame = () => {
             // #472: arcade input — a held diagonal keeps the heading and pre-turns
             // the other axis, a 180 is instant, and the turn starts up to CORNER px
             // before the tile centre. One pad per tick (see ./move).
-            const op = isAttractMode ? null : currentPad('dpad')
+            // #9546: seat 2 of the alternate rides W/A/S/D; seat 1 (and every
+            // single-player run) rides THE one pad — one source per tick.
+            const op = isAttractMode ? null : (altTr.on && altTr.turn === 2 ? p2Held : currentPad('dpad'))
             const held = []
             if (op) {
                 if (op.up) held.push({ x: 0, y: -1 })
@@ -356,14 +391,24 @@ const PacmanGame = () => {
                         deaths++
                         lives--
                         if (lives <= 0) {
-                            gameOver = true
-                            lives = 3
-                            overT = 0 // #9546: the hold clock starts with the terminal
-                            // #9546: bank the chase at the terminal — the score is
-                            // final at this instant; the attract demo never writes.
-                            if (!isAttractMode && gs.score > topScore) {
-                                topScore = gs.score
-                                try { localStorage.setItem('arcade.pacman.top', String(topScore)) } catch { /* private mode */ }
+                            // #9546: the cabinet's seat law — in the alternate,
+                            // P1's last death passes the seat (fresh lives, same
+                            // maze, score carries); one player, or P2's last
+                            // death, ends the ride.
+                            const seat = alternateDeath(altTr)
+                            if (seat === 'p2') {
+                                lives = ALTERNATE_LIVES
+                                turnFlash = 96 // announce the new seat across the READY beat
+                            } else {
+                                gameOver = true
+                                lives = 3
+                                overT = 0 // #9546: the hold clock starts with the terminal
+                                // #9546: bank the chase at the terminal — the score is
+                                // final at this instant; the attract demo never writes.
+                                if (!isAttractMode && gs.score > topScore) {
+                                    topScore = gs.score
+                                    try { localStorage.setItem('arcade.pacman.top', String(topScore)) } catch { /* private mode */ }
+                                }
                             }
                         }
                         audioController.playSweep(400, 100, 0.5, 'sawtooth', 0.2)
@@ -423,6 +468,7 @@ const PacmanGame = () => {
                 lastStage = stNow
             }
             if (stageFlash > 0) stageFlash--
+            if (turnFlash > 0) turnFlash-- // #9546: the seat announce rides the same clock
 
             // #9628: THE 1UP — the cabinet pays one extra life at 7,000
             // points (the default dip-switch), once per game, with its chime.
@@ -1049,6 +1095,13 @@ const PacmanGame = () => {
                 ctx.font = '20px monospace'
                 ctx.textAlign = 'center'
                 ctx.fillText('READY!', COLS * CELL_SIZE / 2, ROWS * CELL_SIZE * 0.62)
+                // #9546: the seat hand-off announces over the READY beat —
+                // the cabinet never swaps players in silence.
+                if (altTr.on && turnFlash > 0) {
+                    ctx.fillStyle = '#ffd23f'
+                    ctx.font = '14px monospace'
+                    ctx.fillText(`PLAYER ${altTr.turn} — TAKE THE MAZE`, COLS * CELL_SIZE / 2, ROWS * CELL_SIZE * 0.62 - 26)
+                }
             }
             } // end !brief
 
@@ -1153,6 +1206,14 @@ const PacmanGame = () => {
                     ctx.fillText(`ROUND ${round}`, hudLeft, hudBottom + 4)
                     drawFruit(ctx, hudLeft + 78, hudBottom, fruitForRound(round).kind)
                 }
+                // #9546: the alternate names the seat on the hour — bottom
+                // centre, clear of the ROUND/fruit row's left anchor.
+                if (altTr.on) {
+                    ctx.textAlign = 'center'
+                    ctx.fillStyle = '#ffd23f'
+                    ctx.font = '12px monospace'
+                    ctx.fillText(`PLAYER ${altTr.turn}`, viewWidth / 2, hudBottom + 4)
+                }
             }
         }
 
@@ -1181,21 +1242,10 @@ const PacmanGame = () => {
             if (pausedRef.current) return
 
             if (isAttractMode || gameOver) {
-                // every human start regenerates the seed (?seed=N wins) and
-                // clears the run — the attract demo never spends the seed (#1473)
-                seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)
-                rand = seedRng(seed)
-                round = 1 // #3661: a human start begins the ladder at round 1
-                phase = ''; phaseT = 0 // #3667: never start mid-brief
-                deathTr = null // #7832: nor mid-collapse
-                lastStage = 0; stageFlash = 0
-                resetLevel()
-                gs.score = 0
-                lives = 3
-                resetExtraLife(extraLifeTr) // #9628: the fresh run re-arms the 1UP
-                gameOver = false
-                overT = 0 // #9546: the hold clock never rides into a fresh run
-                isAttractMode = false
+                // #9546: the second coin slot — '2' coins the two-player
+                // alternate, any other key the single-player run (startRun
+                // regenerates the seed and clears the run, #1473).
+                startRun(e.code === 'Digit2' || e.code === 'Numpad2')
             }
             // #420: desktop keys write THE one pad (the touch d-pad does the same);
             // update() reads currentPad('dpad') — one pad per tick, one source.
@@ -1203,12 +1253,22 @@ const PacmanGame = () => {
             if (e.code === 'ArrowDown') press('down')
             if (e.code === 'ArrowLeft') press('left')
             if (e.code === 'ArrowRight') press('right')
+            // #9546: seat 2's keyboard — W/A/S/D, read only on seat 2's turn
+            // (the op selection above is the one door; the pad never sees it).
+            if (e.code === 'KeyW') p2Held.up = true
+            if (e.code === 'KeyS') p2Held.down = true
+            if (e.code === 'KeyA') p2Held.left = true
+            if (e.code === 'KeyD') p2Held.right = true
         }
         const handleKeyUp = (e) => {
             if (e.code === 'ArrowUp') release('up')
             if (e.code === 'ArrowDown') release('down')
             if (e.code === 'ArrowLeft') release('left')
             if (e.code === 'ArrowRight') release('right')
+            if (e.code === 'KeyW') p2Held.up = false
+            if (e.code === 'KeyS') p2Held.down = false
+            if (e.code === 'KeyA') p2Held.left = false
+            if (e.code === 'KeyD') p2Held.right = false
         }
 
         // Init Logic
@@ -1222,6 +1282,7 @@ const PacmanGame = () => {
         exposeFeedbackState(() => ({
             tick: tickN, score: gs.score, done: gameOver, seed: seed, lives: lives,
             round: round, stage: speedStage(gs.score),
+            twoPlayer: altTr.on, turn: altTr.turn, // #9546: the alternate's seat
         }))
 
         // DEV probe for the harness (#3661) — the mcsaucerdrive convention:
@@ -1241,6 +1302,7 @@ const PacmanGame = () => {
                     popups: popups.length, // #9546: value cards on screen — the drive's popup leg reads this
                     wave: waveMode(waveTr), // #5095: scatter | chase — the wave clock is visible to QA
                     extraLife: extraLifeTr.awarded ? 1 : 0, // #9628: the 1UP already paid this game (0/1)
+                    twoPlayer: altTr.on, turn: altTr.turn, // #9546: the alternate's seat, visible to QA
                     siren: sirenTr.mode, // #9377: silent | normal | fright — the bed's mode is visible to QA
                     dare: attractTr.dare > 0 ? 1 : 0, // #5095: the attract driver is in a risk window
                     fruit: fruitTr.fruit ? { x: fruitTr.fruit.x, y: fruitTr.fruit.y, kind: fruitTr.fruit.kind || 'cherry' } : null,
@@ -1266,6 +1328,11 @@ const PacmanGame = () => {
             actions: [
                 { label: 'Reset positions', run: () => resetPositions() },
                 { label: 'Force game over', run: () => { gameOver = true } },
+                // #9546: the alternate's QA hooks — coin the seat up through the
+                // REAL start door, then park the counter one capture from the
+                // hand-off (the death door itself stays the real one).
+                { label: '2P: coin up', run: () => startRun(true) },
+                { label: 'Lives → 1', run: () => { lives = 1 } },
                 // #3661 cheat hooks so QA can ride the ladder without the grind
                 { label: 'Next round', run: () => { round++ } },
                 { label: 'Round → 14', run: () => { round = 14 } },
