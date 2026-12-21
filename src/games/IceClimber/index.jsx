@@ -33,8 +33,39 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 const VIEW_W = W * CELL
 const VIEW_H = H * CELL
 const SIM_MS = 1000 / 60
+// #9556 stage palettes — three mountains, three skies. M1 keeps the blue
+// night baseline; CONDOR PASS burns at dusk (violet-rose light, taller dark
+// jags); THE STACK chills into aurora teal. The seeded micro-texture (wedge
+// lips, mottle, sparkle) is shared — texture reads on any base — but every
+// dominant flat fill keys off the stage, and each stage's ridge profile
+// (RIDGE_PROFILES below) matches its light.
+const STAGES = [
+    {   // FIRST FROST — blue night, the baseline
+        sky0: '#0a1030', sky1: '#1d2e63', sky2: '#2a3f7d',
+        star: '#dfeaff', ridgeFar: '#1a2a55', ridgeNear: '#12204a',
+        ice: [[6, [198, 222, 242]], [18, [148, 180, 224]], [29, [106, 138, 192]]],
+        rock: '#3a3550', rockCap: '#cfe0ff',
+        snow: '#c7d6f0', snowDeep: '#9fb2d9', crest: '#f4f9ff',
+        plat: '#c9d7ef', platLip: '#7f9fd0', cutLight: '#eaf6ff',
+    },
+    {   // CONDOR PASS — dusk violet-rose
+        sky0: '#1c0b33', sky1: '#55204f', sky2: '#a34a63',
+        star: '#ffe3f0', ridgeFar: '#3d1743', ridgeNear: '#2a0f33',
+        ice: [[6, [236, 214, 238]], [18, [198, 158, 206]], [29, [148, 106, 164]]],
+        rock: '#45283e', rockCap: '#f0cfe0',
+        snow: '#dcc3dd', snowDeep: '#b191b8', crest: '#fdeef8',
+        plat: '#dcc8e2', platLip: '#a87fb8', cutLight: '#fbe9f4',
+    },
+    {   // THE STACK — aurora teal night
+        sky0: '#041420', sky1: '#0a3a46', sky2: '#16665f',
+        star: '#d8fff2', ridgeFar: '#0e3a3a', ridgeNear: '#092a30',
+        ice: [[6, [206, 240, 228]], [18, [142, 202, 190]], [29, [94, 154, 152]]],
+        rock: '#2c4a44', rockCap: '#cfeee2',
+        snow: '#c0e6d8', snowDeep: '#93bfb2', crest: '#eefcf5',
+        plat: '#c4e4d6', platLip: '#6fb8a4', cutLight: '#e6fbf2',
+    },
+]
 // Massif shading: crest (light) -> base (deep), lerped by row. Cell-deterministic.
-const ICE_STOPS = [[6, [198, 222, 242]], [18, [148, 180, 224]], [29, [106, 138, 192]]]
 // #5218 facet bands: vertical tonal columns (~26px) cycled across x, so the
 // massif reads as a lit 3D column instead of one flat sheet. Draw-only.
 
@@ -145,13 +176,22 @@ const IceGame = () => {
         // #5944: two distant ridge silhouettes on the snow horizon — the massif
         // stood in a void before; now it stands in a landscape. Seeded, flat
         // tones a step darker than the sky behind them, no texture: background,
-        // never climbable geometry.
-        const ridgeFar = [], ridgeNear = []
-        for (let i = 0; i <= 16; i++) {
-            const s1 = ((i * 73) % 17) / 17, s2 = ((i * 41) % 13) / 13
-            ridgeFar.push([i * (VIEW_W / 16), VIEW_H - 32 - 24 - 30 * s1])
-            ridgeNear.push([i * (VIEW_W / 16), VIEW_H - 32 - 8 - 18 * s2])
+        // never climbable geometry. #9556: one profile per stage — M1's soft
+        // night teeth, M2's taller dusk jag, M3's low rounded aurora domes.
+        const ridgeSet = (fs, fm, fh, ns, nm, nh) => {
+            const far = [], near = []
+            for (let i = 0; i <= 16; i++) {
+                const s1 = ((i * fs) % fm) / fm, s2 = ((i * ns) % nm) / nm
+                far.push([i * (VIEW_W / 16), VIEW_H - 32 - 24 - fh * s1])
+                near.push([i * (VIEW_W / 16), VIEW_H - 32 - 8 - nh * s2])
+            }
+            return { far, near }
         }
+        const RIDGE_PROFILES = [
+            ridgeSet(73, 17, 30, 41, 13, 18),  // FIRST FROST — the baseline teeth
+            ridgeSet(31, 11, 46, 59, 9, 28),   // CONDOR PASS — taller, sharper dusk jags
+            ridgeSet(17, 7, 20, 23, 7, 12),    // THE STACK — low rounded domes
+        ]
 
         const say = (m) => { toastMsg = m; toast = 100 }
         const burst = (cx, cy, n, col) => {
@@ -244,12 +284,15 @@ const IceGame = () => {
             const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0
             const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0
             if (shake > 0) shake *= 0.86; if (shake < 0.4) shake = 0
+            // #9556: every dominant flat fill keys off the stage palette —
+            // gs.level is a `let` rebinding on stage change, so PAL follows.
+            const PAL = STAGES[gs.level] || STAGES[0]
             const g = ctx.createLinearGradient(0, 0, 0, VIEW_H)
-            g.addColorStop(0, '#0a1030'); g.addColorStop(0.55, '#1d2e63'); g.addColorStop(1, '#2a3f7d')
+            g.addColorStop(0, PAL.sky0); g.addColorStop(0.55, PAL.sky1); g.addColorStop(1, PAL.sky2)
             ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
             for (const [x, y, ph] of starSeed) {
                 ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(gs.tick / 40 + ph))
-                ctx.fillStyle = '#dfeaff'; ctx.fillRect(x, y, 1.6, 1.6)
+                ctx.fillStyle = PAL.star; ctx.fillRect(x, y, 1.6, 1.6)
             }
             ctx.globalAlpha = 1
             ctx.save(); ctx.translate(sx, sy)
@@ -259,7 +302,8 @@ const IceGame = () => {
                 for (const [rx, ry] of pts) ctx.lineTo(rx, ry)
                 ctx.lineTo(VIEW_W, VIEW_H); ctx.closePath(); ctx.fill()
             }
-            ridge(ridgeFar, '#1a2a55'); ridge(ridgeNear, '#12204a')
+            const rs = RIDGE_PROFILES[gs.level] || RIDGE_PROFILES[0]
+            ridge(rs.far, PAL.ridgeFar); ridge(rs.near, PAL.ridgeNear)
             for (let y = 0; y < H; y++) {
                 for (let x = 0; x < W; x++) {
                     const t = gs.grid[y * W + x]
@@ -330,9 +374,9 @@ const IceGame = () => {
                         // Crest light, deeper toward the base — the massif is a
                         // mountain, not a sheet. Piecewise-lerp the tint by
                         // altitude so the shade falls off smoothly.
-                        let _a = ICE_STOPS[0], _b = ICE_STOPS[ICE_STOPS.length - 1]
-                        for (let _i = 0; _i < ICE_STOPS.length - 1; _i++) {
-                            if (y >= ICE_STOPS[_i][0] && y <= ICE_STOPS[_i + 1][0]) { _a = ICE_STOPS[_i]; _b = ICE_STOPS[_i + 1]; break }
+                        let _a = PAL.ice[0], _b = PAL.ice[PAL.ice.length - 1]
+                        for (let _i = 0; _i < PAL.ice.length - 1; _i++) {
+                            if (y >= PAL.ice[_i][0] && y <= PAL.ice[_i + 1][0]) { _a = PAL.ice[_i]; _b = PAL.ice[_i + 1]; break }
                         }
                         const _t = (y - _a[0]) / Math.max(1, _b[0] - _a[0])
                         const seed = ((x * 73 + y * 41) % 97) / 97
@@ -430,7 +474,7 @@ const IceGame = () => {
                             ctx.fillRect(px + CELL - 2, py, 2, CELL)
                         }
                         if (y > 0 && gs.grid[(y - 1) * W + x] === EMPTY) {
-                            ctx.fillStyle = '#eaf6ff'; ctx.fillRect(px, py, CELL, 3)
+                            ctx.fillStyle = PAL.cutLight; ctx.fillRect(px, py, CELL, 3)
                             if (seed > 0.55) {
                                 // #5218 icicle drip under the crest rim — the
                                 // snowline is jagged, not a straight rule
@@ -445,11 +489,11 @@ const IceGame = () => {
                             // climb starts and ends on. Packed snow with a jagged
                             // drift crest per column, grain and a moon sparkle —
                             // texture, not the flat rule + void it was.
-                            ctx.fillStyle = y === H - 2 ? '#c7d6f0' : '#9fb2d9'
+                            ctx.fillStyle = y === H - 2 ? PAL.snow : PAL.snowDeep
                             ctx.fillRect(px, py, CELL, CELL)
                             if (y === H - 2) {
                                 const g1 = (x * 29) % 3
-                                ctx.fillStyle = '#f4f9ff'
+                                ctx.fillStyle = PAL.crest
                                 ctx.fillRect(px, py, CELL, 2 + g1)
                                 ctx.fillStyle = 'rgba(96,116,178,0.4)'
                                 ctx.fillRect(px, py + 2 + g1, CELL, 1)
@@ -469,8 +513,8 @@ const IceGame = () => {
                                 ctx.fillRect(px + 6 + (x * 3) % 7, py + 10, 2, 2)
                             }
                         } else {
-                            ctx.fillStyle = '#3a3550'; ctx.fillRect(px, py, CELL, CELL)
-                            if (y > 0 && gs.grid[(y - 1) * W + x] !== ROCK) { ctx.fillStyle = '#cfe0ff'; ctx.fillRect(px, py, CELL, 3) }
+                            ctx.fillStyle = PAL.rock; ctx.fillRect(px, py, CELL, CELL)
+                            if (y > 0 && gs.grid[(y - 1) * W + x] !== ROCK) { ctx.fillStyle = PAL.rockCap; ctx.fillRect(px, py, CELL, 3) }
                             ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(px + 4, py + 6, 4, 3); ctx.fillRect(px + 10, py + 11, 3, 3)
                         }
                     } else if (t === PLAT) {
@@ -484,9 +528,9 @@ const IceGame = () => {
                         // underside with a seeded drip — protruding snow, not a
                         // floating rule. Draw-only.
                         const g1 = (x * 29) % 3
-                        ctx.fillStyle = '#c9d7ef'
+                        ctx.fillStyle = PAL.plat
                         ctx.fillRect(px, py, CELL, 10)
-                        ctx.fillStyle = '#f4f9ff'
+                        ctx.fillStyle = PAL.crest
                         ctx.fillRect(px, py, CELL, 3 + 2 * g1)
                         ctx.fillStyle = 'rgba(96,116,178,0.4)'
                         ctx.fillRect(px, py + 3 + 2 * g1, CELL, 1)
@@ -500,7 +544,7 @@ const IceGame = () => {
                             ctx.fillRect(px + 3 + (x * 11) % 10, py + 2, 2, 2)
                             ctx.globalAlpha = 1
                         }
-                        ctx.fillStyle = '#7f9fd0'
+                        ctx.fillStyle = PAL.platLip
                         ctx.fillRect(px, py + 10, CELL, 3)
                         ctx.fillStyle = 'rgba(20,32,72,0.4)'
                         ctx.fillRect(px, py + 13, CELL, 1)

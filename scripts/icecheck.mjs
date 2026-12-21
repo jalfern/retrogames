@@ -116,14 +116,19 @@ for (let i = 0; i < LEVELS.length; i++) {
 // ------------------------------------------------------------- rule pins --------
 section('RULE PINS (each one is the game, not a mood)')
 {
-    // punching a massif actually changes the map, and the change PERSISTS
+    // punching a massif actually changes the map, and the change PERSISTS.
+    // Measured on M1 ALONE: plan() carries on through M2/M3 and those
+    // mountains' ice counts differ by design (#9556 stage silhouettes), so
+    // counting the route's final grid would mix content change with mutation.
     const meta = buildLevel(0)
     const g = sim.makeGame(meta)
     const before = g.grid.filter(t => t === sim.ICE).length
     const one = plan(g)
-    const after = g.grid.filter(t => t === sim.ICE).length
     ok(one.ok, `pin run failed: ${one.reason}`)
-    ok(before - after >= 20, `only ${before - after} ice cells destroyed across a won mountain — the tilemap is not mutable`)
+    const m1 = sim.makeGame(meta)
+    for (let i = 0; i < one.advanceAt[0]; i++) sim.step(m1, one.script[i])
+    const after = m1.grid.filter(t => t === sim.ICE).length
+    ok(before - after >= 20, `only ${before - after} ice cells destroyed across a won M1 — the tilemap is not mutable`)
 }
 {
     // un-punched ice blocks an upward climb; a bored shaft does not
