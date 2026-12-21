@@ -58,7 +58,8 @@ other axis; a 180 is instant; turns start up to 4px early).
   rights himself — scripted by WORLD ticks, dice-free, so the seed stream rides
   through and `?seed=N` replays include the brief. The attract demo rides the
   same machine. The scene glyphs are our own drawings; the old game-over-only
-  clear path in `resetGame` stays as a backstop. `FRUIT_TONES` gives every kind
+  clear path is gone — the brief machine is the single clear path (#9546).
+  `FRUIT_TONES` gives every kind
   its own rising arpeggio (cherry keeps the EXACT old two-tone — identity;
   note count and top pitch only climb with the value); `stepFruit` now hands
   the eat hook the kind. A `speedStage` climb fires one sweep + a HUD ROUND
@@ -222,15 +223,23 @@ npm run feedbackcheck          # pin law + rollout floor (48)
   door pays one extra wedge per game with a rising two-tone chime, the demo
   ride never pays (#4190), and the human-start door re-arms the tracker. The
   exact chime pitches stay UNVERIFIED in-repo (the `GHOST_EAT_TONES` stance).
-- **No HIGH SCORE call-out.** The arcade paints HIGH SCORE at the top centre of
+- ~~**No HIGH SCORE call-out.** The arcade paints HIGH SCORE at the top centre of
   the cabinet HUD; our HUD carries SCORE, lives, ROUND and the fruit icon but
-  never the best run — Galaga and Joust keep the board here, PAC-MAN does not.
+  never the best run — Galaga and Joust keep the board here, PAC-MAN does not.~~
+  Shipped by #9546: the house slot `arcade.pacman.top` (private-mode safe load at
+  mount), banked at the game-over terminal with a compare-guard, and drawn in the
+  HUD (top centre), the game-over terminal (SCORE + NEW RECORD!/HIGH SCORE) and
+  the attract card when the band has room. Draw-side only — never a sim field,
+  never a dice draw, and the demo ride never writes it.
 - **No Cruise Elroy.** Per the Dossier, Blinky (red) surges once the dots left
   on the board fall under the level's threshold; here every ghost's speed is
   score-stage only (#3661), so the end-of-level red surge a veteran expects
   never arrives.
 - **No two-player alternate.** The cabinet seats two players alternating lives;
   this build is single-player only.
-- **Game over is an un-cued dead end.** The cabinet returns to attract after the
+- ~~**Game over is an un-cued dead end.** The cabinet returns to attract after the
   game-over display; here the maze freezes under "GAME OVER" and waits forever
-  for a key that nothing on screen hints at.
+  for a key that nothing on screen hints at.~~ Shipped by #9546: GAME OVER holds
+  ~3 s (`OVER_HOLD`) then `returnToAttract()` hands the machine back to the demo
+  — fresh map, fresh attract driver, re-armed 1UP. The old random self-restart
+  (which resumed the SAME run with the score intact) is gone.

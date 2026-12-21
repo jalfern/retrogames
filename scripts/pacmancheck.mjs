@@ -504,10 +504,21 @@ console.log('progression: score stages, tunnel crawl, round-keyed fruit, energiz
     const src = readFileSync('src/games/Pacman/index.jsx', 'utf8')
     ok(/stepFruit\(fruitTr,[\s\S]{0,400}, round\)/.test(src), 'the live fruit step carries the round')
     ok(/stepGhost\(g, gs, rand/.test(src), 'ghosts step on the live gs (score stage reaches them)')
-    ok(/if \(!dotsLeft\) \{\s*\n\s*round\+\+/.test(src) && /round = 1/.test(src),
-        'the round advances on a cleared maze (inside resetGame) and resets at human start')
+    ok(/phase === 'brief' && phaseT >= BRIEF_TICKS[\s\S]{0,80}?round\+\+/.test(src) && /round = 1/.test(src),
+        'the round advances when the brief ends (the ladder climbs) and resets at human start')
     ok(/round: round/.test(src), 'the production report carries the round')
     ok(/speedStage\(gs\.score\)/.test(src), 'the report/debug read the live score stage')
+    // #9546 — HIGH SCORE + the terminal that returns to attract: the house
+    // slot, banked at the terminal, never touched by the sim or the demo.
+    ok(/let topScore = 0[\s\S]{0,220}?localStorage\.getItem\('arcade\.pacman\.top'\)/.test(src) &&
+        /catch \{ \/\* private mode \*\/ \}/.test(src),
+        'high score loads from the house slot at mount (private-mode safe)')
+    ok(/if \(!isAttractMode && gs\.score > topScore\)[\s\S]{0,240}?localStorage\.setItem\('arcade\.pacman\.top'/.test(src),
+        'the terminal banks the high score; attract never writes, the compare guards the repeat')
+    ok(/overT >= OVER_HOLD[\s\S]{0,40}?returnToAttract\(\)/.test(src) && !/rand\(\) < 0\.05/.test(src),
+        'game over holds then returns to attract — the random self-restart dead end is gone')
+    ok(/HIGH SCORE: \$\{topScore\}/.test(src) && /HIGH SCORE \$\{topScore\}/.test(src) && /NEW RECORD!/.test(src),
+        'the HUD, the attract card and the terminal screens all carry the chase')
 }
 
 // ------------------------------------------------------- watch (#3679) ----
