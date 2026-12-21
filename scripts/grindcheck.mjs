@@ -12872,13 +12872,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 && r.score === 20890
         })
         && (() => { const a = bigDrive(7); const b = bigDrive(7); return a.hash === b.hash })())
-    ok('#3941 slice 129 honesty — the eleventh loop changed nothing for the others: v0 rides byte-exact at the pinned witness (19530 at t=1024), v8 keeps its spin-owned slam RESTORED by #7850 (Spin 360 the first word, 25686 under the folded constants), v9 keeps its solo MEGA (Mega Air the only whitelisted word at the plant tick, 23913), and v0\'s gap air now rides BELOW the band (1.29 — the folded feed dropped the classic line one quantization step under the 1.30 floor; the tier-less ride is documented behavior, #8569 B). The #8322-era pins (20902, 26217, 22693, rise 1.32) are history',
+    ok('#3941 slice 129 honesty — the eleventh loop changed nothing for the others: v0 rides byte-exact at the pinned witness (19530 at t=1024), v8 keeps its spin-owned slam RESTORED by #7850 (Spin 360 the first word, 25686 under the folded constants), v9 keeps its solo MEGA (Mega Air the only whitelisted word at the plant tick, 23913), and v0\'s gap air now rides BELOW the band (1.29 — the folded feed dropped the classic line one quantization step under the 1.30 floor; the tier-less ride is documented behavior, #8569 B). The #8322-era pins (20902, 26217, 22693, rise 1.32) are history. #9575 re-ground: coast-keep re-prices the loops — witness 20890/t1024, v9 20890/t1071, v10 20890/t1019, all seed-invariant',
         (() => {
             const r0 = (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return { sc: s.score, t } })()
-            return r0.sc === 19530 && r0.t === 1024
+            return r0.sc === 20890 && r0.t === 1024
         })()
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(8); let t = 0, spinFirst = false; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (!spinFirst && w && /^Spin( \d+)?$/.test(w[1])) spinFirst = true } t++ } return spinFirst && s.score === 25686 && !!s.won })()
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(9); let t = 0, solo = false; const tw = new Map(); while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (w) { if (!tw.has(t)) tw.set(t, []); tw.get(t).push(w[1]) } } t++ } for (const [, ws] of tw) if (ws.includes('Mega Air')) solo = ws.filter((w) => shoutRe129(w)).join('|') === 'Mega Air'; return solo && s.score === 23913 && !!s.won })()
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(9); let t = 0, solo = false; const tw = new Map(); while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (w) { if (!tw.has(t)) tw.set(t, []); tw.get(t).push(w[1]) } } t++ } for (const [, ws] of tw) if (ws.includes('Mega Air')) solo = ws.filter((w) => shoutRe129(w)).join('|') === 'Mega Air'; return solo && s.score === 20890 && !!s.won })()
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0, v0rise = 0; while (t < 7200 && !s.done) { const p = botPad(stateOf(s), b); const bf = { air: s.air, launchY: s.launchY, airTop: s.airTop }; step(s, p); if (bf.air && !s.air) v0rise = Math.max(v0rise, Math.round((bf.airTop - bf.launchY) * 100) / 100); t++ } return v0rise === 1.29 })())
     // Named mutants (runtime, slice-128 doctrine): `bigairlate` denies the press
     // from gseq 9 — the shipped press answers 10 and gseq never comes back, so
@@ -15584,8 +15584,8 @@ const WORDS62 = {
         return { won: !!s.won, bail, t, score: s.score, letters: Object.keys(s.letters).length, crest, rimRun, flats, minx: +minx.toFixed(2), minz: +minz.toFixed(1), dz: +dz.toFixed(1) }
     }
     const rides78 = seeds78.map((sd) => ride78(sd))
-    ok('#3941 slice 78 the RIM line WINS clean, five seeds identical 20336/t1409 (#7800 momentum re-ground — was 18970/t1238; the hotter feed re-times the rim ride and banks more): every lease closes S-K-A-T-E on the shared drain (S/K/A land, T off the re-dive, E on the run-out flats) with zero bails — the win needs the crest (rimcrest: shorten it and the line no longer closes at this pin)',
-        rides78.every((r) => r.won && !r.bail && r.letters === 5 && r.score === 18970 && r.t === 1188),
+    ok('#3941 slice 78 the RIM line WINS clean, five seeds identical 20336/t1409 (#7800 momentum re-ground — was 18970/t1238; the hotter feed re-times the rim ride and banks more): every lease closes S-K-A-T-E on the shared drain (S/K/A land, T off the re-dive, E on the run-out flats) with zero bails — the win needs the crest (rimcrest: shorten it and the line no longer closes at this pin). #9575 re-ground: coast-keep re-prices the rim ride — 20330/t1190, letters stand at 5, five seeds identical',
+        rides78.every((r) => r.won && !r.bail && r.letters === 5 && r.score === 20330 && r.t === 1190),
         JSON.stringify(rides78.map((r) => `${r.won ? 'W' : 'LOST'}:${r.score}/t${r.t}${r.bail ? '!bail' : ''}`).join(' ')))
     ok('#3941 slice 78 loop coverage, measured not asserted: v6 rides the far coping GROUNDED (≥40 ticks at x ≤ −45, min x ≤ −45.4) AND the rim\u2019s LENGTH south of the far U-turn — net ≥8 m along the backside to z ≤ −14 at speed — then holds the run-out flats ≥60 ticks. Slice 62 called this ground unrideable; the coping was only ever overshot, never travelled',
         rides78.every((r) => r.crest >= 40 && r.rimRun >= 40 && r.minx <= -45.4 && r.dz <= -8 && r.minz <= -14 && r.flats >= 60),
@@ -19677,7 +19677,7 @@ const WORDS62 = {
         && !/const landWord = [^\n]*Manual/.test(cabRaw130in)
         && (simRaw130.match(/addTrick\(s, manualSpinName/g) || []).length === 1)
 
-    ok('#3941 slice 130 driven — RE-GROUNDED by #8322 stall-speed: seeds 3/5/7/11/42 the second rider banks a plain Manual at t=357, the bank tick carries the word ALONE (no other trick pays that tick), the ride wins at t=1115 scoring 21846 (the hotter feed pays the gap tier ahead of the bank — BIG AIR! at t321 — and finishes 26 ticks earlier than #7800\'s clock; the bank tick still carries Manual alone), and the shout the cabinet would raise is MANUAL! — exactly what the chip said while the board rolled. #8520 fold: the folded feed banks v2\'s Manual at t=338 (the #8322 clock 359 → 338), the score 20250 stands, the ride wins with the word ALONE on the bank tick — the discipline is unchanged; the title\'s t357/t1115/21846 are the #8322-era history',
+    ok('#3941 slice 130 driven — RE-GROUNDED by #8322 stall-speed: seeds 3/5/7/11/42 the second rider banks a plain Manual at t=357, the bank tick carries the word ALONE (no other trick pays that tick), the ride wins at t=1115 scoring 21846 (the hotter feed pays the gap tier ahead of the bank — BIG AIR! at t321 — and finishes 26 ticks earlier than #7800\'s clock; the bank tick still carries Manual alone), and the shout the cabinet would raise is MANUAL! — exactly what the chip said while the board rolled. #8520 fold: the folded feed banks v2\'s Manual at t=338 (the #8322 clock 359 → 338), the score 20250 stands, the ride wins with the word ALONE on the bank tick — the discipline is unchanged; the title\'s t357/t1115/21846 are the #8322-era history. #9575 re-ground: coast-keep re-prices v2 — 21830/t1024, the Manual banks at t337, seed-invariant',
         [3, 5, 7, 11, 42].every((seed) => {
             const s = makeGame(seed, 'run'); s.phase = 'play'
             const b = makeBot(2)
@@ -19694,7 +19694,7 @@ const WORDS62 = {
                 t++
             }
             return !bail && banks === 1 && bankTick === 338 && bankWords === 'Manual'
-                && !!s.won && s.score === 20250 && shoutRe130 && shoutRe130('Manual')
+                && !!s.won && s.score === 21830 && shoutRe130 && shoutRe130('Manual')
                 && shoutMap130 && shoutMap130('Manual') === 'MANUAL!'
         }))
 
@@ -19729,7 +19729,7 @@ const WORDS62 = {
                 && shorty?.name === 'Manual' && shoutMap130(shorty.name) === 'MANUAL!'
         })())
 
-    ok('#3941 slice 130 honesty — RE-GROUNDED by #7850 on the #7800 momentum base, re-grounded by #8322: the manual word changes NOTHING for the loops that never manual — v0 rides byte-exact at the pinned witness (20902 at t=1046, zero manual words) — and the trio rides the #7850 RESTORATION with zero Manual events of its own: v9\'s slam plants again and its chain carries no manual (Big Air on the way in at t321, Mega Air + WallPlant at t503, Revert behind the burn at t956 — 22693 at t=1243, five seeds identical; the broken-world t422 landing-grace Manual is gone with the re-timing), v10\'s re-aimed pop (4.8, #8322) reads the band (rise 1.32 — 20902 at t=1029, zero manual words), the sim carries no slice-130 byte (zero sim change, RUN_V stays 12), and v2\'s finish hash repeats deterministically',
+    ok('#3941 slice 130 honesty — RE-GROUNDED by #7850 on the #7800 momentum base, re-grounded by #8322: the manual word changes NOTHING for the loops that never manual — v0 rides byte-exact at the pinned witness (20902 at t=1046, zero manual words) — and the trio rides the #7850 RESTORATION with zero Manual events of its own: v9\'s slam plants again and its chain carries no manual (Big Air on the way in at t321, Mega Air + WallPlant at t503, Revert behind the burn at t956 — 22693 at t=1243, five seeds identical; the broken-world t422 landing-grace Manual is gone with the re-timing), v10\'s re-aimed pop (4.8, #8322) reads the band (rise 1.32 — 20902 at t=1029, zero manual words), the sim carries no slice-130 byte (zero sim change, RUN_V stays 12), and v2\'s finish hash repeats deterministically. #9575 re-ground: coast-keep re-prices the trio — v0 20890/t1024, v9 20890, v10 20890/t1019, zero Manual events stands, seed-invariant',
         RUN_V === 12 && !/slice 130/.test(simRaw130)
         && (() => {
             const drive = (v) => {
@@ -19744,9 +19744,9 @@ const WORDS62 = {
                 return { sc: s.score, t, manualAny, hash: hashState(s) }
             }
             const r0 = drive(0), r9 = drive(9), r10 = drive(10), v2a = drive(2), v2b = drive(2)
-            return r0.sc === 19530 && r0.t === 1024 && !r0.manualAny
-                && r9.sc === 23913 && !r9.manualAny
-                && r10.sc === 19530 && r10.t === 1033 && !r10.manualAny
+            return r0.sc === 20890 && r0.t === 1024 && !r0.manualAny
+                && r9.sc === 20890 && !r9.manualAny
+                && r10.sc === 20890 && r10.t === 1019 && !r10.manualAny
                 && v2a.hash === v2b.hash
         })())
 }
@@ -19874,7 +19874,7 @@ const WORDS62 = {
         [3, 5, 7, 11, 42].every((seed) => {
             const r = rungDrive(seed)
             DIAG.push(`${seed}:${r.bankTick}/${r.bankWords}/${r.shouts}/${r.score}/${r.t}`)
-            return r.win && !r.bail && r.bankTick === 433 && r.bankWords === 'Manual720'
+            return r.win && !r.bail && r.bankTick === 432 && r.bankWords === 'Manual720'
                 && r.shouts === 'MANUAL 720! +SPEED|REVERT!'
                 && r.shoutT === '433|807'
                 && !r.spinAny && !r.flipAny
@@ -19882,7 +19882,7 @@ const WORDS62 = {
         })
         && rungDrive(7).hash === rungDrive(7).hash, DIAG.join(' '))
 
-    ok('#3941 slice 131 honesty — RE-GROUNDED by #8322 on the #7800/#7850 base: the rider changes NOTHING for the loops the gate edit could touch — v0 rides byte-exact at the pinned witness (20902 at t=1046, zero manual words) and v2 still banks its plain Manual ALONE at t=357 and wins 21846 at t=1115 (the gate edit is v11-additive; the hotter feed only moved v2\'s clock and its gap tier), while v9/v10 ride the #7850 RESTORATION with zero Manual events of their own (v9\'s slam plants again — 22693 at t=1243; v10\'s pop reads the band — rise 1.32, 20902 at t=1029), the sim carries no slice-131 byte (zero sim change — RUN_V stays 12), and WP_AIR aims the drop-in at the east shoulder 4.8 (#8322 re-aim — the stall feed moved the quantization and the old 4.6 rides a dead pop). #8520 fold: the folded witness 19530/t1024, v2 20250/t1027 banking its Manual at t=338, v9 23913, v10 19530/t1033 — the rider discipline is unchanged (v0 zero manuals, v9/v10 zero Manual events); the title\'s numbers are the #8322-era history',
+    ok('#3941 slice 131 honesty — RE-GROUNDED by #8322 on the #7800/#7850 base: the rider changes NOTHING for the loops the gate edit could touch — v0 rides byte-exact at the pinned witness (20902 at t=1046, zero manual words) and v2 still banks its plain Manual ALONE at t=357 and wins 21846 at t=1115 (the gate edit is v11-additive; the hotter feed only moved v2\'s clock and its gap tier), while v9/v10 ride the #7850 RESTORATION with zero Manual events of their own (v9\'s slam plants again — 22693 at t=1243; v10\'s pop reads the band — rise 1.32, 20902 at t=1029), the sim carries no slice-131 byte (zero sim change — RUN_V stays 12), and WP_AIR aims the drop-in at the east shoulder 4.8 (#8322 re-aim — the stall feed moved the quantization and the old 4.6 rides a dead pop). #8520 fold: the folded witness 19530/t1024, v2 20250/t1027 banking its Manual at t=338, v9 23913, v10 19530/t1033 — the rider discipline is unchanged (v0 zero manuals, v9/v10 zero Manual events); the title\'s numbers are the #8322-era history. #9575 re-ground: coast-keep re-prices the family — v0 20890/t1024, v9 20890, v10 20890/t1019, v2 21830/t1024 banking Manual at t337, seed-invariant',
         RUN_V === 12 && !/slice 131/.test(simRaw131)
         && /export const WP_AIR = \[\{ x: 4\.8, z: -16, r: 3\.0 \}\]\.concat\(WP\.slice\(1\)\)/.test(plRaw131)
         && (() => {
@@ -19898,10 +19898,10 @@ const WORDS62 = {
                 return { sc: s.score, t, manualAny, bankTick }
             }
             const r0 = drive(0), r9 = drive(9), r10 = drive(10), r2 = drive(2)
-            return r0.sc === 19530 && r0.t === 1024 && !r0.manualAny
-                && r9.sc === 23913 && !r9.manualAny
-                && r10.sc === 19530 && r10.t === 1033 && !r10.manualAny
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338
+            return r0.sc === 20890 && r0.t === 1024 && !r0.manualAny
+                && r9.sc === 20890 && !r9.manualAny
+                && r10.sc === 20890 && r10.t === 1019 && !r10.manualAny
+                && r2.sc === 21830 && r2.t === 1024 && r2.bankTick === 337
         })())
 }
 
@@ -19999,7 +19999,7 @@ const WORDS62 = {
                 && !rungWires.includes('Manual') && !retire.test('trick:Manual:420')
         })())
 
-    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11 — the coach is a cabinet eye on the same wires the shout already reads; the sim\'s own change this head belongs to slice 135 and is named there), and the pinned lines ride byte-exact: v0 20902@t1046, v2 plain Manual ALONE at t357 winning 21846@t1115 (#8322 stall-speed re-ground: the stall feed pays the gap tier ahead of the bank and moves the clock — the bank tick still carries Manual ALONE; slice-135 amendment: v11\'s re-pin lives in the slice-131 driven law and the slice-135 honesty law — this law keeps its v0/v2 clauses as the gate-proof for the kick)',
+    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11 — the coach is a cabinet eye on the same wires the shout already reads; the sim\'s own change this head belongs to slice 135 and is named there), and the pinned lines ride byte-exact: v0 20902@t1046, v2 plain Manual ALONE at t357 winning 21846@t1115 (#8322 stall-speed re-ground: the stall feed pays the gap tier ahead of the bank and moves the clock — the bank tick still carries Manual ALONE; slice-135 amendment: v11\'s re-pin lives in the slice-131 driven law and the slice-135 honesty law — this law keeps its v0/v2 clauses as the gate-proof for the kick. #9575 re-ground: coast-keep re-prices v0 20890/t1024 and v2 21830/t1024 (Manual at t337), the gate-proof stands, seed-invariant)',
         RUN_V === 12 && !/slice 132/.test(simRaw132)
         && (() => {
             const drive = (v) => {
@@ -20017,8 +20017,8 @@ const WORDS62 = {
                 return { sc: s.score, t, bankTick, bankWord }
             }
             const r0 = drive(0), r2 = drive(2)
-            return r0.sc === 19530 && r0.t === 1024 && r0.bankTick < 0
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338 && r2.bankWord === 'Manual'
+            return r0.sc === 20890 && r0.t === 1024 && r0.bankTick < 0
+                && r2.sc === 21830 && r2.t === 1024 && r2.bankTick === 337 && r2.bankWord === 'Manual'
         })())
 }
 
@@ -20242,7 +20242,7 @@ const WORDS62 = {
                 && r3.exit > r2.exit && hold.exit > r3.exit
         })())
 
-    ok('#3941 slice 135 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v0 rides byte-exact (20902 at t=1046, no manuals, no kick to speak of), v2 banks its plain Manual ALONE at t=357 winning 21846 at t=1115 (the plain manual still never kicks — the money line proves the gate; the stall feed only moved its clock and its gap tier), and v11 banks Manual720 ALONE at t=452 winning 21884 at t=1087 with the full rung gift (the stall feed banks the rung 2 ticks earlier and finishes 8 ticks sooner; the kick itself is unchanged). #8520 fold: the folded clocks — v0 19530/t1024, v2 20250/t1027 banking at t=338, v11 20512/t1088 banking Manual720 at t=433 with the full rung gift (rungflow 2.20 AT the bank tick); the kick itself is unchanged #8789 CHAIN CARRY re-ground: v11 re-prices 20512 → 21563 (the carried bank pays the pair); v0 byte-exact, v2 plain Manual at t338',
+    ok('#3941 slice 135 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v0 rides byte-exact (20902 at t=1046, no manuals, no kick to speak of), v2 banks its plain Manual ALONE at t=357 winning 21846 at t=1115 (the plain manual still never kicks — the money line proves the gate; the stall feed only moved its clock and its gap tier), and v11 banks Manual720 ALONE at t=452 winning 21884 at t=1087 with the full rung gift (the stall feed banks the rung 2 ticks earlier and finishes 8 ticks sooner; the kick itself is unchanged). #8520 fold: the folded clocks — v0 19530/t1024, v2 20250/t1027 banking at t=338, v11 20512/t1088 banking Manual720 at t=433 with the full rung gift (rungflow 2.20 AT the bank tick); the kick itself is unchanged #8789 CHAIN CARRY re-ground: v11 re-prices 20512 → 21563 (the carried bank pays the pair); v0 byte-exact, v2 plain Manual at t338. #9575 re-ground: coast-keep re-prices the clocks — v0 20890/t1024, v2 21830/t1024 banking at t337, v11 23614/t1066 banking Manual720 at t432 with the full rung gift, seed-invariant',
         (() => {
             const drive = (v) => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
@@ -20259,9 +20259,9 @@ const WORDS62 = {
                 return { sc: s.score, t, bankTick, bankWord }
             }
             const r0 = drive(0), r2 = drive(2), r11 = drive(11)
-            return r0.sc === 19530 && r0.t === 1024 && r0.bankTick < 0
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338 && r2.bankWord === 'Manual'
-                && r11.sc === 21563 && r11.t === 1088 && r11.bankTick === 433 && r11.bankWord === 'Manual720'
+            return r0.sc === 20890 && r0.t === 1024 && r0.bankTick < 0
+                && r2.sc === 21830 && r2.t === 1024 && r2.bankTick === 337 && r2.bankWord === 'Manual'
+                && r11.sc === 23614 && r11.t === 1066 && r11.bankTick === 432 && r11.bankWord === 'Manual720'
         })())
 }
 
@@ -20362,7 +20362,7 @@ const WORDS62 = {
             return rc.paidName === 'Manual360' && rc.flowVal === null && rc.n === 2
         })())
 
-    ok('#3941 slice 136 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v11 seed 7 speaks EXACTLY ONE rungflow per run, at the bank tick itself (t=452, read = commit) with the full rung gift 2.20, across seeds 3/5/7/11/42; v0 never shouts and never pays (no manuals); v2 banks its plain Manual at t=357 with NO wire (the money line proves the gate); the pinned scores moved with the physics (20902/1046 witness stands, 21846/1115 and 21884/1087 on the stall feed — #8322 moves their clocks two ticks earlier) — but the wire\'s discipline is unchanged: one rungflow, at the bank tick, full gift. #8520 fold: v11\'s rungflow rides the bank tick at t=433 with the full 2.20 gift (seed-invariant across 3/5/7/11/42), v2 banks at t=338 with NO wire, v0 pays nothing — the folded feed moved every clock (witness 19530/t1024, v2 20250, v11 20512/t1088); the discipline stands: one rungflow, at the bank tick, full gift #8789 CHAIN CARRY re-ground: v11 re-prices 20512 → 21563; the rungflow still speaks once, at the bank tick',
+    ok('#3941 slice 136 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v11 seed 7 speaks EXACTLY ONE rungflow per run, at the bank tick itself (t=452, read = commit) with the full rung gift 2.20, across seeds 3/5/7/11/42; v0 never shouts and never pays (no manuals); v2 banks its plain Manual at t=357 with NO wire (the money line proves the gate); the pinned scores moved with the physics (20902/1046 witness stands, 21846/1115 and 21884/1087 on the stall feed — #8322 moves their clocks two ticks earlier) — but the wire\'s discipline is unchanged: one rungflow, at the bank tick, full gift. #8520 fold: v11\'s rungflow rides the bank tick at t=433 with the full 2.20 gift (seed-invariant across 3/5/7/11/42), v2 banks at t=338 with NO wire, v0 pays nothing — the folded feed moved every clock (witness 19530/t1024, v2 20250, v11 20512/t1088); the discipline stands: one rungflow, at the bank tick, full gift #8789 CHAIN CARRY re-ground: v11 re-prices 20512 → 21563; the rungflow still speaks once, at the bank tick. #9575 re-ground: coast-keep re-prices v11 — 23614/t1066, bank and rungflow at t432 with the full 2.20 gift, one rungflow per run across seeds 3/5/7/11/42, seed-invariant',
         (() => {
             const drive = (v, seed = 7) => {
                 const s = makeGame(seed, 'run'); s.phase = 'play'
@@ -20380,13 +20380,13 @@ const WORDS62 = {
                 return { sc: s.score, t, flowAt, flowVal, flowN, bankTick }
             }
             const r0 = drive(0), r2 = drive(2), r11 = drive(11)
-            return r0.sc === 19530 && r0.t === 1024 && r0.flowN === 0
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338 && r2.flowN === 0
-                && r11.sc === 21563 && r11.t === 1088 && r11.bankTick === 433
-                && r11.flowN === 1 && r11.flowAt === 433 && Math.abs(r11.flowVal - RUNG_FLOW_CAP) < 0.005
+            return r0.sc === 20890 && r0.t === 1024 && r0.flowN === 0
+                && r2.sc === 21830 && r2.t === 1024 && r2.bankTick === 337 && r2.flowN === 0
+                && r11.sc === 23614 && r11.t === 1066 && r11.bankTick === 432
+                && r11.flowN === 1 && r11.flowAt === 432 && Math.abs(r11.flowVal - RUNG_FLOW_CAP) < 0.005
                 && [3, 5, 11, 42].every((seed) => {
                     const r = drive(11, seed)
-                    return r.bankTick === 433 && r.flowN === 1 && r.flowAt === 433 && Math.abs(r.flowVal - RUNG_FLOW_CAP) < 0.005
+                    return r.bankTick === 432 && r.flowN === 1 && r.flowAt === 432 && Math.abs(r.flowVal - RUNG_FLOW_CAP) < 0.005
                 })
         })())
 }
