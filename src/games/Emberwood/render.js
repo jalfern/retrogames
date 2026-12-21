@@ -523,7 +523,11 @@ void main(){
         hemi.intensity = summit ? 1.3 : snow ? 0.95 : dark ? 0.62 : 1.15
         sun.color.set(summit ? 0xffd9a0 : snow ? 0xdde6f2 : 0xffc987)
         sun.intensity = summit ? 2.8 : snow ? 0.7 : dark ? 0.12 : 2.4
-        lantern.intensity = snow ? 1.6 : dark ? 4 : 0
+        // #9644: the cave's hero lantern carries the room — at 4 with decay 1.4
+        // its pool never reached the floor, so the diorama read as a black
+        // field. Physical falloff (intensity/d^decay) needs tens, not single
+        // digits: 25 gives the walking hero a real warm circle of light.
+        lantern.intensity = snow ? 1.6 : dark ? 25 : 0
         const spots = []
         if (dark) {
             for (const d of s.doors || []) spots.push([d.x, d.y === 0 ? 1 : d.y - 1])
@@ -534,8 +538,11 @@ void main(){
             torchLights[i].position.set(FX(p[0] * TS + 8), p[1] * TS + 8, 10)
             // #7752: the flicker pass reads userData.base per light, so snow
             // torches smoulder instead of roaring (design: 2.6 vs 6.5).
-            torchLights[i].userData.base = snow ? 2.6 : 6.5
-            torchLights[i].intensity = dark ? (snow ? 2.6 : 7) : 0
+            // #9644: cave torches roar at 16 (was 6.5) — with decay 1.3 the old
+            // base left no pool on the floor at all; the look page's
+            // torch-orange near-dark read needs the light to land on rock.
+            torchLights[i].userData.base = snow ? 2.6 : 45
+            torchLights[i].intensity = dark ? (snow ? 2.6 : 45) : 0
         })
 
         const floorGeo = new THREE.PlaneGeometry(TS, TS)
@@ -709,13 +716,22 @@ void main(){
                 if (h && ch !== 'T' && ch !== 'I' && ch !== '<' && ch !== 'C') {
                     // #7752: on the snowline the rock faces wear snow caps.
                     const topKey = ch === '#' ? 'wallTop' : (ch === 'H' || ch === 'R' ? 'roof' : (ch === '=' ? 'fence' : (snow ? 'snowCrag' : 'rock')))
-                    const box = new THREE.Mesh(new THREE.BoxGeometry(TS, TS, h), new THREE.MeshLambertMaterial({ map: ch === '#' ? T('wall') : (ch === '=' ? T('fence') : T(topKey)), color: ch === '#' ? '#9a95ad' : 0xffffff }))
+                    // #9644 art pass: the cave's masonry wears warm rock, not the
+                    // above-ground pale stone — the look page flips dungeons to
+                    // torch-orange in near-dark, and a lavender ring read as UI
+                    // chrome around a black field. Snow keeps the cold stone.
+                    const box = new THREE.Mesh(new THREE.BoxGeometry(TS, TS, h), new THREE.MeshLambertMaterial({ map: ch === '#' ? T('wall') : (ch === '=' ? T('fence') : T(topKey)), color: ch === '#' ? (dark && !snow ? '#8a6f52' : '#9a95ad') : 0xffffff }))
                     box.position.set(FX(x * TS + 8), y * TS + 8, h / 2)
                     // #7392: at cabinet scale the sun is 0.12 underground — plain
                     // Lambert walls read as a black void ring. A faint emissive on
                     // the masonry lets the torches model the blocks instead; the
                     // floor and the void stay moody (the brightness gate).
-                    if (dark && ch === '#') { box.material.emissive.set('#3f3850'); box.material.emissiveIntensity = 0.8 }
+                    if (dark && ch === '#') {
+                        // #9644: cave masonry glows faint warm so the torch pool
+                        // models the blocks; the snowline keeps its cold glow.
+                        box.material.emissive.set(dark && !snow ? '#5a3a20' : '#3f3850')
+                        box.material.emissiveIntensity = dark && !snow ? 0.55 : 0.8
+                    }
                     if (!lite) { box.castShadow = true; box.receiveShadow = true }
                     screenGroup.add(box); staticMeshes.push(box)
                 }
