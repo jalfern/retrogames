@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, watchRoute, thrustHum, terrainBandBounds } from './sim.js'
+import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, HUMAN_COUNT, watchRoute, thrustHum, terrainBandBounds } from './sim.js'
 import { placePopup } from './popups.js'
 import { attractFrame, DIM } from './attract.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -1003,7 +1003,7 @@ const DefenderGame = () => {
                 ctx.fillStyle = sim.urgent ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#ffd23f') : '#9fe39f'
                 ctx.fillText(`WAVE ${sim.wave}  ${String(secsLeft2).padStart(2, '0')}`, viewWidth / 2, MINIMAP_HEIGHT + 16)
                 ctx.fillStyle = sim.overrun ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#7a1f1f') : '#ffffff'
-                ctx.fillText(`${sim.humans.filter((h) => h.state !== 'dead').length}/${sim.humans.length}`, viewWidth / 2, MINIMAP_HEIGHT + 32)
+                ctx.fillText(`${sim.humans.filter((h) => h.state !== 'dead').length}/${HUMAN_COUNT}`, viewWidth / 2, MINIMAP_HEIGHT + 32)
                 // shared bomb stock, centered
                 for (let i = 0; i < sim.bombs; i++) {
                     const bx = viewWidth / 2 - ((sim.bombs - 1) * 16) / 2 + i * 16
@@ -1044,7 +1044,7 @@ const DefenderGame = () => {
                 ctx.fillStyle = sim.urgent ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#ffd23f') : '#9fe39f'
                 ctx.fillText(`WAVE ${sim.wave}  ${String(secsLeft).padStart(2, '0')}`, viewWidth - 8, MINIMAP_HEIGHT + 16)
                 ctx.fillStyle = sim.overrun ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#7a1f1f') : '#ffffff'
-                ctx.fillText(`${sim.humans.filter((h) => h.state !== 'dead').length}/${sim.humans.length}`, viewWidth - 8, MINIMAP_HEIGHT + 32)
+                ctx.fillText(`${sim.humans.filter((h) => h.state !== 'dead').length}/${HUMAN_COUNT}`, viewWidth - 8, MINIMAP_HEIGHT + 32)
                 // remaining ships
                 for (let i = 0; i < sim.lives - 1; i++) {
                     ctx.strokeStyle = '#ffffff'
