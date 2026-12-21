@@ -1517,7 +1517,20 @@ const BUILDERS = {
     rocks(g, TX.grey, [[-6, 4.5, 5, 7, 7, 5, 0.15], [7, 5, 5, 6, 8, 5, -0.15]])
     moon(g, -22, 24, 26, 7, null, 'lookMoon')
     const glow = new THREE.PointLight(0x9fd8b0, 14, 70); glow.position.set(0, 12, 4); g.add(glow)
-    const moss = mesh(new THREE.BoxGeometry(23.4, 0.14, 19.4), mat(TX.selen), 0, 4.36, -5, g); moss.userData.noPick = true
+    // #9361 — the terrace leaves the flat green sheet the way #9016 left the
+    // summit ledge: the bed wears the Selenitic ground (selenG — #7885's law,
+    // the ground leaves its sky's hue family) tiled at gravel scale, a
+    // dressed-stone curb at the lip, flagstones and grit set into it — the
+    // plateau views' treatment. The bed top holds at 4.44 so the tufts and
+    // boulders keep their seats.
+    const gateGravel = TX.selenG.clone(); gateGravel.repeat.set(4, 3.4); gateGravel.needsUpdate = true
+    const bed = mesh(new THREE.BoxGeometry(23.4, 0.16, 19.4), mat(gateGravel), 0, 4.36, -5, g); bed.userData.noPick = true
+    const curb = mesh(new THREE.BoxGeometry(23.4, 0.16, 0.5), mat(TX.stoneD), 0, 4.46, 4.6, g); curb.userData.noPick = true
+    for (const [sx, sz, sw, sd, sy] of [[-4, -2, 2.2, 1.6, 0.12], [1, -3, 2.6, 1.8, -0.08], [4.5, -1, 2, 1.5, 0.2], [-2, -6, 2.4, 1.7, 0.05], [3, -7, 2, 1.6, -0.15], [-5.5, -5, 1.8, 2, 0.18], [6, -4, 1.9, 1.4, 0.1], [-1, 0.5, 2.1, 1.5, -0.12]]) {
+      const slab = mesh(new THREE.BoxGeometry(sw, 0.06, sd), mat(TX.grey), sx, 4.44, sz, g)
+      slab.rotation.y = sy; slab.userData.noPick = true
+    }
+    for (const [gx, gz, gs] of [[-3, -1, 0.2], [2, -2, 0.16], [5.5, -3, 0.22], [-6, -6, 0.18], [1, -8, 0.15], [-4, -9, 0.2], [6, -9, 0.16], [0, -11, 0.18], [3.5, -5, 0.14], [-7, -2, 0.2], [2.5, 1.5, 0.17], [-2.5, 2.5, 0.19]]) boulder(g, gs > 0.19 ? TX.grey : TX.selenG, gx, 4.41, gz, gs, gx * 1.7)
     // the switchback steps, cut against the grey rock at the right of the terrace
     const steps = new THREE.Group()
     for (let i = 0; i < 7; i++) mesh(new THREE.BoxGeometry(2.4, 0.55 + i * 0.3, 1.5), mat(TX.stoneD), 5.6 + (i % 2) * 1.5, 4.6 + i * 0.55, -3 + Math.floor(i / 2) * 2.1, steps)
