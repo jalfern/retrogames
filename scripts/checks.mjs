@@ -202,6 +202,7 @@ export const SCOPES = {
   // bot is the win witness), so static carries no browser leg. No mutant leg:
   // the new-game rule — can-fail proven by hand-mutation (README "Checks").
   autobattle: { dirs: ['src/games/Autobattle'], lint: ['lint:autobattle'], checks: ['autobattlecheck'], smoke: [] },
+  inklet: { dirs: ['src/games/Inklet'], lint: [], checks: ['inkletcheck'], smoke: [] },
   // R-TYPE (#8029): the S1 readiness gate rides the browser tier — the sim core
   // is plain Node, but rtypecheck's leg needs the dev server, so it rides smoke
   // like pitfall. Promoted out of MANUAL_CHECKS after #8017 proved the leg

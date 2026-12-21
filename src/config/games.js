@@ -278,6 +278,7 @@ const AutobattleGame = lazy(() => import('../games/Autobattle'))
 
 // SANDSTORM SORTIE: the fuel-economy heli sim, slice 1 — fly, shoot, refuel (#7428).
 const SandstormSortieGame = lazy(() => import('../games/SandstormSortie'))
+const InkletGame = lazy(() => import('../games/Inklet'))
 
 // Game Registry
 // Theme 'dark' = white text (background is black)
@@ -2214,5 +2215,19 @@ export const GAMES = [
         theme: 'dark',
         description: 'An Archon (Free Fall Associates, 1983)-style duel rebuilt in code at cabinet scale — our own cast, our own planes (#7427). Two chess-minded armies meet on a marble world map; walk onto an adjacent square and the PLANES SNAP — the duel opens on a cold void grid, and you fight as your piece moves: every form has its own pinned move contract. The dark side fields a BISHOP — it strides the greedy diagonals on the world map and glides the diagonals in the arena. SPACE toggles your cast (world phase only): the light side\'s second form, the DORMANT ROOK, wakes on its own square and strides two cardinals at a time — only deployed pieces are hunted. The clash is auto-resolved but steerable by momentum: land within contact range and the lock takes both — the one who landed most recently moved in, and strikes first; a dead tie goes to the lower square index, a learnable law, never a coin. Break the dark piece and take POSSESSION (+1000) — it fights for its side no more. Slices 1–3: ONE duel, no armies, no campaign — the world map, the snap, the dogfight and the flip are the whole game, and the rest is an honest gap in the README. The harness (autobattlecheck, 97 pins) pins the move tables cell by cell, the toggle and dormant laws, the snap, the momentum law, the cadence and the determinism — and the attract demo is the same autopilot the check graduates on: it never toggles, and it possesses the dark bishop on seeds 0–4, the winnability proof.',
         controls: ['Arrows / d-pad: walk the world map — the knight one square a beat, the rook two cardinals', 'SPACE toggles the cast on the world map — wake the dormant rook, toggle back to the knight', 'Come adjacent to the dark bishop and the planes SNAP', 'In the arena every hold is your piece\'s contract — the knight\'s L-jump, the rook\'s 2-stride', 'Land in contact range: the lock opens — the recent lander strikes first', 'Three hearts each — break the dark piece to take possession (+1000)', '?: pause and read the rules'],
+    },
+    {
+        path: '/inklet',
+        pad: { method: 'pointer', reads: ['pointer', 'a', 'b'], aLabel: 'GO', buttons: [{ label: 'UNDO', code: 'KeyZ' }, { label: 'RESET', code: 'KeyR', pad: 2 }], supports: ['pointer', 'full'], reason: 'pointer default — drawing IS the control surface: the finger draws ink on the canvas, ✕/GO releases the droplet, ○ UNDO lifts the last stroke, □ RESET re-inks the page (#3132 chrome audit: pad verbs live on the face buttons and one chip, clear of the canvas)' },
+        builtBy: 'forge',
+        genre: 'puzzle',
+        added: '2026-12-21',
+        component: InkletGame,
+        label: 'INKLET',
+        theme: 'light',
+        footer: 'none',
+        description: 'A little ink droplet you steer by drawing with your finger. Every stroke you draw on the paper becomes real machinery — solid, rollable, bouncable — and the droplet obeys physics: it rolls down your slopes with proper spin, bounces off rubber, and dies on vermilion spikes. Each page is pinned until you tap the droplet (or press GO) to release it, and drawing stays live mid-flight, so a stroke under a falling droplet is a catch. Six hand-built dioramas — a first bridge, a spike gap, a ski-jump over a spike bed, a funnel, a column of lifted air, and a wellhouse that wants everything at once — each proven winnable, with slack for a human hand, by a solver that ships in the repo; the attract demo is that solution, replayed move for move. Stars for economy: the ink meter is a budget, and the cheapest route to the well is the one that earns three.',
+        controls: ['Drag on the paper to draw an ink stroke — it becomes solid when you lift', 'Tap the droplet, or press GO / Space, to release it', 'Keep drawing mid-flight: a stroke under a falling droplet is a catch', 'Z / UNDO lifts the last stroke and refunds its ink · R / RESET re-inks the page', 'The ink meter is a budget — overspend and the nib stops', 'Land in the vermilion well to fill it; three stars for the cheapest route', '?: pause and read the controls'],
+        visibility: 'private',
     },
 ]
