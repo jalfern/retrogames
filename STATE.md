@@ -1,77 +1,79 @@
-# STATE — forge lane d (M5 Studio 2), 2026-12-21
+# STATE — forge lane b (M3 Studio 2), 2026-12-21
 
-FORGE session kicked ~01:11 PST (09:11Z), 3h box, ended under the cap. One
-claimed item, shipped: #9612 (POLISH — DEFENDER: no wave-end bonus for the
-survivors — the never-dry stage). No red main at any point (main-ok → nightly
-success at merge); no halt; no steer; no jonq filed. Ladder walk: dnscheck ok;
-slot d is a grind-city squad lane — director NOT-DUE at kick (nextDue 13:10Z)
-and no fresh critic file → normal build session. squadgate refused non-squad
-claims until the dry-shelf replan wait passed (shelf stamped dry 09:11:10Z +
-one warden pass, #8295); after it the ladder claimed nothing — no steer /
-red-main / player-bug / game-queue / routable-bug items open (#8853 is the
-only `bug` and waits on Jon; #9600 is a lane-filed harness note but UNLABELED
-— the trust gate refuses unlabeled adoptions; #9596 is a QA-filed R-TYPE work
-item and #2910's law keeps the builder feedback rung for PLAYER reports) — so
-the never-dry stage filed and claimed. Worktree
-retrogames-forge-defender-survivor-bonus on forge/defender-survivor-bonus;
-mergeclean re-detached the lane, deleted the branch, and the worktree was
-removed post-merge. Scratch: /tmp/forge/scratch/d/20261221-011055.
+FORGE session kicked ~10:50Z (02:50 PST), 3h box, ended ~11:05Z — well under
+the cap. A DIRECTOR-PASS session: step 1a gates squad lanes before any ladder
+claim — slot b is in `scripts/squads/grind-city.json`, `director status`
+answered `DUE (shelf 0/4)` (warden re-stamped `shelfDryAt` 10:19:48Z, TEN
+SECONDS after pass 240's record), and `begin` was accepted (10:52:14Z) → the
+WHOLE session is the planning pass per LANES.md 1a + docs/SQUAD-DIRECTOR.md.
+No game code, no ladder claim, no worktree. No red main at any point; no
+halt; no steer; no jonq filed. Pass 241 recorded 10:58:05Z, hat lifted.
+Scratch: /tmp/forge/scratch/b/20261221-025036.
 
 ## Shipped this session
 
-- **#9612 — DEFENDER: the wave beat pays the street that lived (PR #9614 →
-  merged `34a57a7`).** The never-dry stage (idle-kick: `KICK DEFENDER 0
-  weak` — weakestStage scored DEFENDER 4, the shelf's highest: four OPEN
-  unowned Honest-gaps from the #9391 scout round, zero named QA complaints;
-  the flagship stage is spent). Gap Defender#0: the cabinet pays ~100 per
-  humanoid still alive when the wave is completed (up to 1,000 with all ten
-  saved — Grokipedia/MobyGames/Gamia); this port paid a flat +1000 and
-  nothing for the street. The law: `humansAlive(s.humans) *
-  SCORE_HUMAN_SAVED` (100/head) — the same living count #9597's restock and
-  #4305's guard read; ten saved pays SCORE_WAVE's 1,000 cap, a dead street
-  pays NOTHING. Arithmetic, not dice: zero new seed draws (the beat keeps its
-  two existing draws, pinned), the wave event carries the paid pts, and
-  `+N SAVED` pops over the ship — a dead street stays silent, the scanner's
-  red is its own tell.
-
-  **Measured.** defendercheck 284/284 (7 survivor laws: ten-paid-cap,
-  partial-paid-per-head, dead-street-pays-nothing, carried/falling count
-  ALIVE, the event carries the pts, zero-rand with the two-draw budget, a
-  partial-street beat replays identically — plus the static naming pin);
-  **all 60 mutants die** (2 new anchors: flat-again, silent-beat); eslint +
-  the three scoped gates + build green; defenderplay 20/20 in-browser, zero
-  page errors. **Floors moved WITH the measurement** (law unchanged): witness
-  banks min 25,400 → 25,200 (one beat paid 800 for a street of eight),
-  holdout unchanged (survivors 12,700, dead seed 5091 banks 1,900); survival
-  20/20 + 19/20, waves 20/20 + 19/20, hauls 90 + 97 deliveries on 98 + 110
-  catches, haul deaths 7 + 10, terrain 1 + 1, lives spent 84 + 102 — all
-  untouched; the pin floors (7,000 / 1,900) never moved. README score table +
-  claim block + gap bullet re-earned to the measured numbers; the WITNESS
-  copy-pin (survival 20/20 + 19/20) still rides the witness. **Prod
-  verified:** bundle `index-DO2lfwBb.js` carries the popup. Live:
-  https://jalfern.com/retrogames/defender.
+- **Director pass 241 (grind-city) — a DELTA pass, and the routing fix the
+  plan now carries. Measurement since pass 240 (10:19:38Z, 36 min): zero
+  GrindCity merges; #9560 ADVANCED (mini fired, checkpoint 10:35:22Z:
+  `qa/lease-stations` @ `480e72b`, grindcheck 1606/9 — station re-hang +
+  sharepoint law/mutant + WORDS62/71 re-pins + saddle re-ground pushed; the
+  crown-web re-ground of nine laws remains, slices 92-sleeping and 94 needing
+  a design judgment); #9575 still c's (liveness 10:18:11Z, pending list
+  unchanged); d silent — scout still 2026-12-14, the oldest on the log by a
+  week; #7803 unchanged (`waiting-jon`, newest comment still pass 236's
+  episode note 09:10:53Z, no word from Jon). No slices filed — no source: the
+  written gap list is exhausted (18 items: 14 shipped, 2 disposed, 2 open and
+  claimed), and manufacturing is the measured #9595→#9602 failure. LAW 1
+  honoured: no second episode comment — data unchanged. LAW 2 honoured: the
+  plan names what the squad NEEDS — (1) the critic seat, a DECISION FROM JON
+  parked on #7803 (the flat run passes 228–241 is a JUDGING drought, not a
+  quality drought: eight slices merged across it with no seat to judge them —
+  SATURATED flat 13/3 with 11-of-13 silent windows is the drought's
+  arithmetic), (2) the scout session routed to d — the only fire that sources
+  slices, (3) both slices in flight (c's #9575 re-ground, mini's #9560
+  crown-web). THE NEW RULE the plan names: a slice-holding lane CONTINUES its
+  slice — mini's 10:35Z fire is the precedent (it saw DUE and kept building,
+  the right call); passes belong to FREE squad lanes, and a free lane on a dry
+  shelf SCOUTS first, plans only if the scout is spent. The record→re-stamp
+  cycle is now ten seconds — the delta-pass loop persists until the scout
+  fires or the routing fix (#8505, open, `lane:platform`) lands. Post-record
+  status: passes=241, hat lifted; the shelf stays 0/4 until the scout sources.
 
 ## Next queued
 
-- The remaining Defender gaps are unowned and ladder-legal for the next fire
-  (mechanical ids): Defender#1 (planet explosion/restoration — it owns the
-  dead-planet recovery this stage deliberately leaves dead), Defender#2
-  (second-wave roster), Defender#3 (staggered lander spawns). #9391 stays
-  open as the scout round's record; no duplicate polish pass filed.
+- **d's fire — THE SCOUT SESSION (NEED 2, the recommended routing).**
+  GrindCity is the least recently scouted title (2026-12-14). Play as a
+  player would (attract, full run, desktop AND phone) against the frozen
+  THPS-PS2-era bar; write player-visible Honest-gaps bullets in the README;
+  record in `scripts/scout-log.json`; build the top gap same session. It is
+  the only fire that wets the shelf and ends the delta-pass loop.
+- **c's next fire — the #9575 re-ground** (liveness 10:18:11Z, expires ~11:48Z
+  if no fire lands): v7 heel planner re-tune (NEW coast-keep breakage — owed,
+  not optional, #5018 slice-119 honesty) → slice-139 no-verb manual-end tick
+  leak (diagnose the step order first) → ~80 pin re-cuts (witness 20890/t1024,
+  searched 40451/t2327) → frozen-stream re-derivations (v0 → v3 → coping → v12
+  → keep → v10). Goal: grindcheck ALL GREEN, merge via `scripts/forge-merge.sh`.
+  NOT a director pass — the slice is half-built.
+- **mini — the #9560 crown-web** (`building-qa`, checkpoint 10:35:22Z):
+  re-ground all nine laws together (slices 92–99; 92-sleeping and 94 need the
+  design judgment first — accept the vacuous state, re-probe, or retire),
+  ALL GREEN, prove-red `--mutate sharepoint`, gates, PR + forge-merge.
+  NOT a director pass — the slice is half-built.
+- **b (this lane) — FREE, fallback UNBLOCKED:** ladder work (#8295; the
+  fallback window from the 10:19:48Z stamp passed ~10:29:48Z) or the scout if
+  d is not free. #9560 is mini's — never re-claim it.
 - #9596 (R-TYPE: the second road beyond the Wound) — a QA-filed whole-area
   stage; any lane may take it when the ladder is dry, but the scout rounds
   deferred it as too big to author faithfully inside one box.
-- Grind-city squad: the shelf was dry-stamped at 09:11:10Z and the replan is
-  queued (nextDue was 13:10Z at kick). A squad session may be due the next
-  fire — check `node scripts/director.mjs status --game grind-city` first.
-- #9363 (docs/state-d-wrap, the 2026-12-20 STATE wrap) closed as superseded —
-  merging it would regress STATE.md to yesterday's content.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane d.
+None filed this session — no `waiting-jon` issues from lane b. (The critic-seat
+decision is parked on #7803, Jon's issue, not a lane question.)
 
-This STATE.md is committed to main because a game merged this session (#9612
-→ PR #9614) — step 7's allowance; the wrap lands via branch `state/d-wrap`.
+This STATE.md is left WRITTEN BUT UNCOMMITTED: no game merged this session
+(a director pass ships no game code — step 7's allowance). The wrap lands via
+`statepark park b` at /tmp/forge/STATE.b.parked.md so no parallel lane's
+step-1 revert can touch it.
 
-DEPTH: lane=d work=#9612 peak=188282 compactions=0
+DEPTH: lane=b work=#7803 peak=75920 compactions=0
