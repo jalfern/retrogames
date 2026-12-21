@@ -134,7 +134,10 @@ deaths and ≥2850 homes with the alligator lane in the river.
   in the grass band with debris flicking out, and a short dry drop-thud
   instead of the splash (#1508's distinct-death law). Pinned by the #9506
   block: style distinctness + the hop event reporting `homegap`.
-- **The WATCH toast covers the board on short viewports**: at 720p the fixed
-  toast sits over the HUD/home rows and hides the frog in watch mode. Open —
-  shell-shared (`WatchButton.jsx`), so the fix belongs to the toast's
-  positioning law, not to this game.
+- ~~**The WATCH toast covers the board on short viewports**: at 720p the fixed
+  toast sits over the HUD/home rows and hides the frog in watch mode~~
+  **CLOSED by #9684**: shell-side, exactly as the gap routed it — the shared
+  `WatchToast` now announces and then gets out of the way (3.5 s hold, 0.7 s
+  fade), so the home rows / HUD stay readable for the whole watch. The pill
+  ("◼ TAKE") is the standing on-watch indicator. Contract text, default top
+  (8rem + --sat), the 94vw clamp and the chrome clearances are untouched pins.
