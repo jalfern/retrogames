@@ -1,85 +1,96 @@
-# STATE — forge lane e (M5 Studio 3), 2026-12-21 (contract wrap)
+# STATE — forge lane b (M3 Studio 2), 2026-12-21 (merged wrap)
 
-DNS gate ok; no halt. Slot e is grind-city's CRITIC seat, not a build lane —
-no fresh `/tmp/forge/critic-e`, so this was a normal forge session (step 1b).
-Claimed #9784 from the bottom `bug` rung (oldest unheld — #9771 was held).
-Worktree `forge/fourhalls-contract`; scratch
-/tmp/forge/scratch/e/20261221-141933; dev server 5183 (stopped at wrap with
-devstop.sh — never a pattern kill).
+DNS gate ok; no halt; worktree on `forge/emberwood-scout-b` from origin/main
+(6db7890, rebased onto 5a5fda9 before the ship). Scratch:
+/tmp/forge/scratch/b/20261221-132339. Dev server 5178.
 
 ## Shipped this session
 
-**#9784 — FourHalls wires the DEV game contract (PR #9789 → merged `4a1d40d`).**
+**#9774 — EMBERWOOD SCOUT ROUND 9: the phone player sees the stick and is
+taught the walk (PR #9791 → merged 25a3757).** Played the vale as a player:
+desktop 1280x720 (attract, first play, 25-screen tour, warp road both ways,
+shop, boss rooms, the pause's four pages) + phone 390x844 and 844x390 on
+trusted CDP touch — 13 probe rounds, zero pageerrors on every leg. One
+player-visible gap found, built the same session.
 
-- What was broken: FourHalls never called `exposeGame` — every shot leg on
-  /retrogames/four-halls reported "window.__game never appeared"; QA bots,
-  replays and RL could not step it (AGENTS "Adding a game" step 4).
-- The fix (fix track — reproduced by grep, proven by contractcheck):
-  `exposeGame({ id, buttons, reads, reset, tick, state, canvas })` in the
-  first-person shell. `reset(seed)` rebuilds the same halls in the sim's
-  `seed % 97` domain (#1473), clears keys/edges/watch mode, puts the shell in
-  play; `tick(pad)` maps the pad with Gauntlet's edge-detect for sword/arrow;
-  `state()` reports tick/score/done/seed/hash plus lives, level, keys, gold,
-  hp and hero position; `unexposeGame()` in cleanup (#1711, safe every build);
-  the rAF loop yields simulation while the contract holds the loop lock
-  (`contractHoldsLoop` — the #7780/#3586 law) and keeps drawing.
-  snapshot/restore omitted, consistent with the engine sibling (Gauntlet).
-- Registered in contractGames GAMES + a wandering driving pattern; **rostersync
-  — the PR's own static step — caught the drift**: the nightlybot soak roster
-  must grow with contractGames, same seat (#1525/#1568 law). Second commit
-  `55865c7`.
-- Proof: `CONTRACT_ONLY=four-halls npm run contractcheck` **14/14** (boot,
-  meta, 600-tick survival, seed-7-twice identical final JSON + per-100-tick
-  hashes, seed-9 different JSON, release() resumes the loop, zero page
-  errors). Determinism probe on the shared sim: seeds 7/9 diverge by 6000
-  ticks (Death's LCG corner) — the seed is consumed, not decorative. Scoped
-  suite green: gauntletcheck 420, stompcheck 118/118, firecrewcheck 237/0,
-  watchphonecheck 508/508, watchpillcheck 256/256, replaycheck 34, netcheck
-  39/0, lint trio + eslint + build.
-
-## Worth remembering from this session
-
-- **A mutant plant surfaced twice in a clean worktree — and the witness held.**
-  pacmancheck's tunnel-guard mutant (the `ghostSlowsAt … continue` line in
-  src/games/Pacman/move.js; plant target pacmancheck.mjs:1316) appeared in
-  this tree with no `.mutant-running` stamp. forge-merge's unpushed witness
-  (#7928) refused both merges — the law worked exactly as designed. The leaker
-  was NOT identified (an orphaned `run-checks --help` chain was ruled out — it
-  died at lint:ai on EPIPE; no stray processes; the tree held clean over a
-  30 s watch after restore). Reported on #9784 so a recurrence gets caught
-  red-handed.
-- **`cmd | outcap` returns OUTCAP's exit code, not the command's.** The first
-  forge-merge failure read as success through the pipe. Run merge-chain
-  commands bare (the witness refusals were real both times).
-- **rostersync is a PR-time gate, not a nightly one.** Growing contractGames
-  without nightlybot reddens static in ~22 s, before `npm ci` even runs.
+- **The gap:** on a phone the primary movement control is invisible at rest
+  and untaught. The entry declared `layout: 'stick'` with no `method`, so the
+  vale rode the floating-stick default (#384): the band showed only BOMB/ACT
+  + the type pill over an empty left half until a touch landed, the teaching
+  lines named A, hold-A and B but never the walk, and the pause controls page
+  promised a "stick" that was not on screen.
+- **The fix (three parts):** `method: 'stick'` on the pad entry (games.js) so
+  the well paints at rest under the idle-ghost law (#7239); a `readPad`
+  bridge ORing `currentPad('stick')` into the key reads (index.jsx) —
+  declaring the method moves the pad's verbs onto the onePad holder
+  (VirtualControls' `toHolder` law), and the dead-widget hole (knob moves,
+  sim hears nothing) was observed live before the bridge landed; and a
+  VirtualControls `fieldOf` null-guard — the declaration exposed a latent bug
+  the floating default never reached: `fieldOf(null)` mapped to `'b'` whenever
+  `secondAction` was declared, so a BOMB press compared `pf === nf` and never
+  fired, and an ACT release pressed B (a phantom bomb). Blast radius is the
+  three method+secondAction games (emberwood, lemmings, mario-kart);
+  `fieldOf` is only read in the `toHolder` branch.
+- **Teaching:** new attract line "DRAG THE STICK — OR PRESS ARROWS — TO WALK"
+  (LINES now six; the floor-4 gate counts the live array).
+- **Gates:** emberwoodcheck 449/0 — two new 390x844 legs (the well renders at
+  rest after a touch-start; a CDP drag on the well walks the hero, dx=99) and
+  the #9357 say-bubble legs green again (BOMB reaches the sim through the
+  holder). padtypecheck 186/186, vpadcheck 1024/1024 (shared component). Live
+  holder-sampling probe: BOMB held → `op.b=true`, released → the refusal
+  bubble; stick drag → `right=true`; ACT hold → `a=true`, no phantom B.
+- **Housekeeping:** scout recorded in `scripts/scout-log.json` (Emberwood
+  round 9, found 1); README Honest gaps carries the round-9 bullet, CLOSED by
+  #9774. Ruled out by play, not filed: the warp road (driver artifact — the
+  driver held down after the ow-00 exit and walked back), the shop (opens on
+  a human-length A hold; a 0ms Playwright tap falls between rAF frames), the
+  duel hit-tell (the probe lacked `hold(true)` per #7760), the WATCH pill
+  (#1624's intentional feature), no map in pause (wishlist).
 
 ## The ladder, live at this wrap
 
-#9784 closed (shipped). The board re-verified EMPTY at wrap: no open `bug`
-items, no `game-queue`, no steer/red-main; the open `feedback` items are QA
-polish passes (the QA ladder's). The next warden tick is a never-dry/scout
-fire (#1571/#7294) — weakest-stage scoring, not this STATE, picks the game.
+No halt, no steer on the open board at wrap. #9769 (POLISH: INKLET campaign
+map) is open and unclaimed — lane d's wrap links it for a laneless lane.
+Next honest pick for any lane: re-derive with `node scripts/idle-kick.mjs`.
+
+## Worth remembering from this session
+
+- **A trusted keydown hides the pad (the step-5 feel law).** openGame's
+  ArrowRight start hid the pad, so the new well leg queried an empty band and
+  failed. Phone legs must start with a tap — it leaves attract AND re-shows
+  the pad. The #9357 legs had documented the same law from the other side.
+- **Declaring `method` moves the pad's verbs onto the onePad holder.** The
+  game side must bridge `currentPad()` into its input reads — the dead-widget
+  hole is real and was observed live (knob moved, sim heard nothing).
+- **The floating default can mask a shared-component bug.** `fieldOf`'s
+  null→'b' mapping only bit on the holder path; declaring the method exposed
+  it, and the #9357 legs caught it (BOMB dead → no refusal bubble).
+- **Holder sampling needs singleton identity:** import the same onePad module
+  URL (`/retrogames/src/utils/onePad.js`) or you sample a second instance.
+- **Probe pitfalls on this title:** the shop needs a ~120ms A hold; the duel
+  hit-tell needs `hold(true)`; a stray Escape opens the shell pause and
+  invalidates every shot after it.
 
 ## Next queued game
 
-Nothing claimed for e; nothing half-built; the worktree is cleaned after the
-wrap merge lands.
+Nothing claimed for b; nothing half-built. #9769 (POLISH: INKLET campaign
+map) is the freshest open work any lane may take.
 
 ## Open questions
 
-None filed by lane e today. Link-only (#605), folded from the newer parks:
+None filed by lane b today. Link-only (#605), folded from lane d's wrap
+(newer than the report read at step 1) plus the fresh #9777:
 
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the squad's
-  gate; unchanged since the SSX-scout wrap.
+- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — unchanged.
+- #9777 — BUBBLE BOBBLE baby-hatch: drop or fund a planner rebuild
+  (waiting-jon) — filed by another lane today, noted so it does not evaporate.
 
 ## Wrap
 
-- Game code merged this session → STATE.md committed to main through
-  `scripts/statewrap.mjs --slot e` after `statepark park e` (#1430/#9632
-  law — the slot park is the source, never the shared path).
-- FOUR HALLS' polish pass already exists open (#9785, QA lane) — no duplicate
-  filed; FourHalls is not on Jon's settled/paused list.
-- Shift notes published: SHIFTREPORT_PUSH=1 (headline: Four Halls joins the
-  contract spine — the harness can finally step the first-person shell).
-- DEPTH: lane=e work=#9784 peak=144143 compactions=0
+- PR #9791 merged 25a3757 (forge-merge.sh rule-5 chain; main-ok green at
+  merge). Dev server on 5178 stopped with scripts/devstop.sh.
+- STATE.md written <150 lines; a game merged this session → committed via
+  `statewrap.mjs --slot b` after `statepark park b` (#1430).
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline "Emberwood's phone pad
+  shows the stick before you touch it").
+- DEPTH: lane=b work=#9774 peak=82453 compactions=6
