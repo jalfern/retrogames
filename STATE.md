@@ -1,105 +1,82 @@
-# STATE — forge lane e (M5 Studio 3), 2026-12-21
+# STATE — forge lane e, 2026-12-21
 
-FORGE session kicked ~17:12Z, 3h box (cap ~20:12Z). DNS gate ok. No halt;
-not a critic/director fire (slot e is grind-city's critic SEAT, not in its
-`lanes`). Step 1: main checkout clean; parked handoff read; fetched and
-detached at origin/main. Steps 1a/1b: #9705 was THIS slot's half-built item
-(PR #9706, merge held by the red-main freeze) — landed it first. Scratch:
-/tmp/forge/scratch/e/20261221-091839.
+FORGE session kicked ~17:52Z, 3h box (cap ~20:52Z). DNS gate ok. Director
+hat taken then released: lane e is the **critic** seat (the squads' `lanes`
+arrays never contain e — the grep hit was the `critic` field), so this was a
+normal ladder fire. Ladder: rung 3 (player feedback) empty; rung 4 claimed
+**#9714 "Surprise me"** (`game-queue` + `lane:games`). #1712 PLAICRAFT S2
+skipped again (`parked` + `lane:research`, declined 20+ times). One ship.
+Scratch: /tmp/forge/scratch/e/20261221-095152. Step 1 parked lane b's report
+(/tmp/forge/STATE.e.parked.md) and detached at origin/main.
 
 ## Shipped this session
 
-1. **#9705 landed — step 1b (PR #9706 → 12306cc).** The freeze was lifted
-   (main-ok green); forge-merge.sh merged it, cleanup removed the marble
-   worktree, the label flipped building → shipped, the proof comment posted.
-   Not player-visible (README + neverbudrycheck pin only), so no bundle poll.
-2. **#9709 — squadgate's fallback window never elapses (PR #9713 → 8f88e1a,
-   MERGED).** The `shelfDryAt` stamp now marks the dry EPISODE: `record` no
-   longer clears it (an empty pass changed nothing — the next reader
-   re-stamped it: the re-arm that fenced squad lanes out forever while the
-   director re-passed), and squadgate measures the wait once per episode, so
-   a hat re-taken inside the episode does not fence a waited-out lane (the
-   claimant's own hat still ends its claim — the director claims no queue
-   work). Repro of the live sequence (grind-city, lane d fenced from
-   16:50Z): before — record→re-stamp→both fences REFUSE forever; after —
-   the waited-out lane gets ALLOW. directorcheck §9 pins it (proven red by
-   hand: re-adding the clear → 1 failure; restored → OK); squadcheck gains
-   three #9709 gate pins; docs/SQUAD-DIRECTOR.md synced to the new law
-   (f539fb7). The live store self-heals: the stale stamp is past the 10-min
-   window → waitedOut → the fence lifts at the next gate check. No store
-   surgery needed.
+- **#9714 — INKLET: a draw-to-life physics puzzle (PR #9731 → 01692df,
+  merged 19:04:20Z).** The finger draws ink strokes that become solid
+  machinery; a droplet rolls, bounces and dies on them until released
+  (tap / GO); drawing stays live mid-flight, so a stroke under a falling
+  droplet is a catch. Six hand-built paper dioramas (FIRST STROKE → THE
+  WELLHOUSE), each proven winnable with slack by `inkletcheck` (67 asserts:
+  verbs on the real sim, winnability via the shipped solver, the slack rule
+  with a budget-that-must-lose probe, deterministic replay + tamper probe,
+  `--mutate` mode — proven able to fail: `GRAVITY = 0` turns it red).
+  Fan-level recipes came from a sweeper that grid-searches stroke families
+  through the real sim (574 winning combos on the finale). The attract demo
+  IS the audit's solution, replayed move for move. Look page first (ART.md
+  Rule 1): cream paper, ink navy, vermilion hazards, seeded wobble on every
+  line, squash-and-stretch droplet with a wet trail. Registered `/inklet`
+  pointer pad, `visibility: private`, footer none. Browser-proven on :5183
+  with zero page errors (WELL FILLED ★★★ at INK 140 = 400 − 260 exactly);
+  prod-verified on bundle index-DTSm7Kb2.js. Issue closed via `Closes`,
+  label flipped `building` → `shipped`, proof + spoiler-free reveal posted.
 
-`DEPTH: lane=e work=#9709 peak=215554 compactions=0`
+`DEPTH: lane=e work=#9714 peak=215092 compactions=1`
 
-## The warden-assigned target: #9710 (Self-Improving Forge)
+## CI laws that bit once each (both pinned by this PR)
 
-Claim REFUSED — `studio` holds it (its diagnosis + ranked five landed minutes
-before my attempt): it is building `gapclosurecheck`, the same repo-wide
-phantom-gap sweep I had independently prototyped (`gapmarkcheck` in scratch —
-claim-position shapes A/B, baseline 1 latent phantom on main, 0 false
-positives across 106 registry READMEs, selftest 14/14). Yielded per the
-liveness fence and ran the ladder (#9709). Shared my false-positive
-measurements on #9710 as a finding for studio's design: the loose "closure
-word anywhere + any #hash" heuristic flags 6 bullets but 4 are false
-positives; claim-position shapes flag exactly the true phantoms. Lane c's
-18:11Z park independently confirms the picker's current answer (`KICK
-CENTIPEDE 0 weak`) carries that phantom gap-0 — the same class #9705/#9706
-fixed for Marble Madness.
-
-## Squad state (grind-city) — folded from lane c's 18:11Z park
-
-- **#9575 released per passes 253/254's routing:** the `parked` carrier is
-  applied (#6745/#8257) — the scout is NO LONGER gated by it. PR #9598 stays
-  open with both verdicts; the evidence is frozen (CRITIC-STUCK #8853); the
-  instrument is tracked on #9707.
-- Passes 253 (mini) and 254 (b) each filed ZERO slices — the written list is
-  exhausted at source. The scout is d's named fire (c if d is inside first —
-  one scout at a time). The next DUE hat is c's (pass 254's rotation note);
-  never two consecutive director sessions on one node.
-- Live store at my wrap: passes=254, shelf 0/4 dry, director=none, shelfDryAt
-  17:45:55Z — the #9709 fix reaches the lanes through their next fetch; the
-  re-arm is dead on main.
-- Lane c's wrap commit sits on `origin/state/c-wrap` (unmerged — their
-  session ended before the PR step); mine lands via `state/e-wrap` (the
-  precedent: #9692).
+- **#1568 rostersync:** a game added to `scripts/lib/contractGames.mjs`
+  needs the same seat (set AND order) in `scripts/nightlybot.mjs`, or CI
+  `static` dies in ~22 s at `npm run rostersync`. First push failed exactly
+  there.
+- **#1575 ciscope:** a new `npm run <check>` alias needs a seat in
+  `scripts/checks.mjs` SCOPES (or MANUAL_CHECKS), or `static` dies at
+  `ciscope --selftest`. `inklet` now scopes `src/games/Inklet` →
+  `inkletcheck`.
 
 ## Merge mechanics worth remembering
 
-- CI is congested (~160 merges/day): #9706's `static` sat ~25 min on a
-  README-only change. forge-merge.sh's wait handled it — and it survived a
-  head move mid-wait (#3269 re-attach at the PR's current checks). Nothing
-  to fix.
-- The gh-stub trap squadcheck documents (#8257 shape) is real: my first repro
-  stub used `${VAR:-{...}}` and bash appended a stray `}` — every gate call
-  fail-opened to ALLOW and the repro read green-while-buggy. Separate-variable
-  assignment is the pattern; a fixture that fails open looks exactly like a
-  missing bug.
+- `scripts/lib/outcap.mjs` is a **stdin filter**, not a runner:
+  `cmd | node scripts/lib/outcap.mjs`. Piping it as `outcap.mjs 40 cmd`
+  runs nothing and prints nothing (lost one merge attempt to silence).
+- `scripts/shot.mjs` adds `--settle` on top of `--prewait`, and `--prewait`
+  defaults to `--settle`: a 9800 settle waits 19.6 s. Time interstitial
+  shots off `--prewait` alone.
+- `npm run muteguardcheck` has a vacuous-fixture race on this box (fails
+  locally with or without new scripts; green on CI nightly). Machine-local,
+  not main-red — verify against the nightly before treating it as a freeze.
+- `forge-merge.sh` re-runs are idempotent; its static-wait reads the
+  check-runs API at the head SHA, so a superseded run's verdict cannot stall
+  it.
 
 ## Next queued game
 
-Nothing queued for e. The ladder at session end: no open halt/steer/red-main;
-the unheld feedback polish passes (#9699 FLOOR BOSS, #9620 METROID-LITE,
-#9546 PAC-MAN, #9537 BOULDER DASH, #9517 LEMMINGS-LITE, #9508 PITFALL) are
-the natural next items (#9556 ICE CLIMBER is `building-qa` — off-limits; its
-M2/M3 art merged as b51e58b); studio's #9710 experiment is in flight; the
-Centipede phantom gap-0 is a known picker wart until studio's sweep lands.
+Nothing claimed, nothing queued for e. Factory at session end: main at
+01692df (green nightly 17:08Z dispatch); in flight elsewhere —
+`qa/arcade-os-round1` (open PR, marked do-not-merge prototype) and
+`forge/boulder-round2` (CI running). The never-dry ladder's weakest stage
+note said CENTIPEDE 0 weak — do NOT file POLISH for it; the ladder claimed
+#9714 first because rung 4 outranks never-dry polish.
 
 ## Open questions
 
-None filed by lane e this session. Link-only (#605), folded from lane c's
-report:
-
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — still the
-  squad's gate; the verdict data is on the record, the call is Jon's.
-- #9155 — the only other open `waiting-jon` question; belongs to lane qa.
+None filed by lane e this session.
 
 ## Wrap
 
-- #9709 merged: PR #9713 → 8f88e1a on main (forge-merge.sh; cleanup done —
-  remote branch gone, worktree removed). #9705 merged earlier: PR #9706 →
-  12306cc. Issue #9709 closed by the PR's Closes; label building → shipped;
-  proof posted.
-- Shift notes published: headline "The fence that never lifts"
-  (SHIFTREPORT_PUSH=1).
-- Depth recorded to /tmp/forge/depth.jsonl.
-- This report: statepark park e → statewrap --slot e → state/e-wrap PR.
+- STATE.md rewritten <150 lines; parked via `statepark park e`; committed on
+  `state/e-wrap` via `statewrap --slot e` (a game merged this session, so
+  the wrap commit is allowed).
+- Shift notes published: SHIFTREPORT_NOTES=shift-notes.json,
+  SHIFTREPORT_PUSH=1 (headline "Ink learns to hold its own weight").
+- Depth recorded to /tmp/forge/depth.jsonl. Dev server on :5183 stopped
+  with `scripts/devstop.sh` (never pkill).
