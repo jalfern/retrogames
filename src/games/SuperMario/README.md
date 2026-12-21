@@ -26,6 +26,16 @@ is hidden unless `ui.screen === 'none'` (actual play).
 | 3 | Watch CPU autoplay | `mode === 'autopilot'` |
 | 4 | Watch CPU learn | `mode === 'evolve'` |
 
+## Mario motion set
+
+`drawMario` derives its pose from physics, not a pose table: `rising` (airborne, `vy < 0`) keeps
+the original one-arm-raised jump spread; `falling` (airborne, `vy >= 0`) is a distinct
+flutter-kick — arms flung wide, two leg frames alternating off `tick`; `dying` (the `dying`
+state) is both arms thrown up with legs spread, and the canvas rotates the sprite around its
+centre by `transitionTimer` (`-progress * PI * 1.5`, so the `scale(facing, 1)` mirror flips the
+tumble direction automatically). The invuln blink is skipped while dying so the pose stays
+photographable. Visual only — no physics or state-machine change (#9741).
+
 ## Piranha plants
 
 Pipe-dwelling hazards in `1-1` (pipes 46, 101, 129) and `1-2` (35, 128). Deliberately **not**
@@ -217,7 +227,7 @@ check below must target the dev server, never a production build:
 ```
 start() getState() openMenu() choose(i) autoplay() evolve() evoTrain(gens)
 evoProbe(weights?) evoBest() evoReset() evoState() teleport(col[, standRow])
-setPower('small'|'big'|'fire') setCoins(n) throwFire() powerUp()
+airborne(dy) die() setPower('small'|'big'|'fire') setCoins(n) throwFire() powerUp()
 startFlag() clearLevel() gotoLevel(i) enterBonus() enterUnder() warpUp()
 isDetour() plants() enemies() powerups() musicState() musicPeak()
 ```
@@ -229,6 +239,10 @@ isDetour() plants() enemies() powerups() musicState() musicPeak()
   4-tile pipe at col 46. Using `teleport(46)` alone embeds him in the pipe at ground level, and
   a check that does that will silently prove nothing.
 - `plants()` / `enemies()` / `powerups()` snapshot the field for assertions.
+- `airborne(dy)` lifts Mario `dy` px off the ground and lets gravity carry him down — the
+  deterministic way to photograph the fall flutter-kick (added for #9741). `die()` runs the
+  real `die()` (only from `play`), so the death tumble and the blink guard are exercised
+  without waiting for a hazard.
 
 - `evolve()` starts the live GA.
 - `evoTrain(gens)` fast-forwards `gens` generations headlessly → best-fitness-per-gen history.

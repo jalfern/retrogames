@@ -2207,16 +2207,27 @@ const SuperMarioGame = () => {
         }
 
         const drawMario = () => {
-            if (mario.invuln > 0 && Math.floor(tick / 3) % 2 === 0) return
-            const { x, y, w, big, facing } = mario
+            if (state !== 'dying' && mario.invuln > 0 && Math.floor(tick / 3) % 2 === 0) return
+            const { x, y, w, h, big, facing } = mario
             const run = Math.abs(mario.vx) > 0.4 && mario.onGround
             const skid = !!mario.skid
             const frame = skid ? 3 : (run ? Math.floor(mario.anim / 6) % 3 : 0)
-            const jumping = !mario.onGround
+            const dying = state === 'dying'
+            const airborne = !mario.onGround
+            const rising = airborne && mario.vy < 0      // jump ascent: the one-arm spread
+            const falling = !dying && airborne && mario.vy >= 0 // descent: flutter-kick
+            const kick = Math.floor(tick / 4) % 2        // flutter phase (2 frames)
             ctx.save()
             ctx.translate(px(x + w / 2), px(y))
             ctx.scale(facing, 1)
             ctx.translate(-w / 2, 0)
+            if (dying) {
+                // death tumble: spin backwards about the sprite's centre as it falls
+                const progress = (120 - transitionTimer) / 120
+                ctx.translate(w / 2, h / 2)
+                ctx.rotate(-progress * Math.PI * 1.5)
+                ctx.translate(-w / 2, -h / 2)
+            }
             const skin = C.marioSkin, shoe = C.marioShoe
             const fire = mario.power === 'fire'
             const red = fire ? C.fireTop : C.marioRed      // hat + shirt (top)
@@ -2236,21 +2247,35 @@ const SuperMarioGame = () => {
                 // arms (raise front arm when jumping): red sleeve at the shoulder
                 // end, skin hand beyond it — the arm joins the shirt, not floats
                 ctx.fillStyle = red
-                if (jumping) { ctx.fillRect(0, 12, 2, 2); ctx.fillRect(12, 8, 3, 2) } // sleeves (raised arm caps at its bottom)
+                if (dying) { ctx.fillRect(0, 7, 2, 2); ctx.fillRect(12, 7, 3, 2) } // both sleeves thrown up
+                else if (rising) { ctx.fillRect(0, 12, 2, 2); ctx.fillRect(12, 8, 3, 2) } // sleeves (raised arm caps at its bottom)
+                else if (falling) { ctx.fillRect(0, 10, 2, 2); ctx.fillRect(12, 10, 3, 2) } // arms flung wide-up
                 else { ctx.fillRect(0, 12, 2, 2); ctx.fillRect(12, 12, 2, 2) }
                 ctx.fillStyle = skin
-                if (jumping) { ctx.fillRect(0, 14, 2, 3); ctx.fillRect(12, 5, 3, 3) } // hands
+                if (dying) { ctx.fillRect(0, 4, 2, 3); ctx.fillRect(12, 4, 3, 3) } // hands above the hat
+                else if (rising) { ctx.fillRect(0, 14, 2, 3); ctx.fillRect(12, 5, 3, 3) } // hands
+                else if (falling) { ctx.fillRect(0, 7, 2, 3); ctx.fillRect(12, 7, 3, 3) } // hands wide-up
                 else { ctx.fillRect(0, 14, 2, 4); ctx.fillRect(12, 14, 2, 4) }
                 // legs
                 ctx.fillStyle = blue
-                if (jumping) { ctx.fillRect(1, 20, 5, 4); ctx.fillRect(8, 20, 5, 4) }
+                if (dying || rising) { ctx.fillRect(1, 20, 5, 4); ctx.fillRect(8, 20, 5, 4) }
+                else if (falling) {
+                    ctx.fillRect(1, 20, 5, 4) // rear leg trails extended
+                    if (kick === 0) ctx.fillRect(8, 20, 5, 4) // front leg extended
+                    else ctx.fillRect(8, 19, 4, 3)            // front leg knee-tucked
+                }
                 else if (frame === 3) { ctx.fillRect(1, 22, 6, 4); ctx.fillRect(9, 20, 4, 4) }
                 else if (frame === 1) { ctx.fillRect(2, 22, 5, 4); ctx.fillRect(7, 20, 5, 4) }
                 else if (frame === 2) { ctx.fillRect(1, 20, 5, 4); ctx.fillRect(8, 22, 5, 4) }
                 else { ctx.fillRect(3, 22, 4, 4); ctx.fillRect(7, 22, 4, 4) }
                 // shoes
                 ctx.fillStyle = shoe
-                if (jumping) { ctx.fillRect(0, 24, 6, 3); ctx.fillRect(8, 24, 6, 3) }
+                if (dying || rising) { ctx.fillRect(0, 24, 6, 3); ctx.fillRect(8, 24, 6, 3) }
+                else if (falling) {
+                    ctx.fillRect(0, 24, 6, 3) // rear shoe
+                    if (kick === 0) ctx.fillRect(8, 24, 6, 3) // front shoe down
+                    else ctx.fillRect(8, 17, 4, 2)            // front shoe tucked up
+                }
                 else if (frame === 3) { ctx.fillRect(0, 25, 7, 3); ctx.fillRect(9, 23, 5, 3) }
                 else if (frame === 1) { ctx.fillRect(1, 25, 7, 3); ctx.fillRect(7, 23, 6, 3) }
                 else if (frame === 2) { ctx.fillRect(0, 23, 6, 3); ctx.fillRect(8, 25, 7, 3) }
@@ -2267,13 +2292,22 @@ const SuperMarioGame = () => {
                 // arms: red sleeve at the shoulder end, skin hand beyond it —
                 // the same face+arm grammar the big sprite carries
                 ctx.fillStyle = red
-                if (jumping) { ctx.fillRect(0, 9, 1, 2); ctx.fillRect(10, 7, 2, 2) } // sleeves (raised arm caps at its bottom)
+                if (dying) { ctx.fillRect(0, 6, 1, 2); ctx.fillRect(10, 6, 2, 2) } // both sleeves thrown up
+                else if (rising) { ctx.fillRect(0, 9, 1, 2); ctx.fillRect(10, 7, 2, 2) } // sleeves (raised arm caps at its bottom)
+                else if (falling) { ctx.fillRect(0, 8, 1, 2); ctx.fillRect(10, 8, 2, 2) } // arms flung wide-up
                 else { ctx.fillRect(0, 9, 1, 2); ctx.fillRect(10, 9, 1, 2) }
                 ctx.fillStyle = skin
-                if (jumping) { ctx.fillRect(0, 11, 1, 1); ctx.fillRect(10, 6, 2, 1) } // hands
+                if (dying) { ctx.fillRect(0, 4, 1, 2); ctx.fillRect(10, 4, 2, 2) } // hands above the hat
+                else if (rising) { ctx.fillRect(0, 11, 1, 1); ctx.fillRect(10, 6, 2, 1) } // hands
+                else if (falling) { ctx.fillRect(0, 6, 1, 2); ctx.fillRect(10, 6, 2, 2) } // hands wide-up
                 else { ctx.fillRect(0, 11, 1, 1); ctx.fillRect(10, 11, 1, 1) }
                 ctx.fillStyle = shoe
-                if (jumping) { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 14, 4, 2) }
+                if (dying || rising) { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 14, 4, 2) }
+                else if (falling) {
+                    ctx.fillRect(1, 14, 4, 2) // rear shoe
+                    if (kick === 0) ctx.fillRect(7, 14, 4, 2) // front shoe down
+                    else ctx.fillRect(7, 12, 4, 2)            // front shoe tucked up
+                }
                 else if (frame === 3) { ctx.fillRect(0, 14, 5, 2); ctx.fillRect(8, 13, 4, 2) } // skid
                 else if (frame === 1) { ctx.fillRect(0, 14, 5, 2); ctx.fillRect(8, 13, 4, 2) }
                 else if (frame === 2) { ctx.fillRect(2, 13, 4, 2); ctx.fillRect(7, 14, 5, 2) }
@@ -2840,6 +2874,15 @@ const SuperMarioGame = () => {
                     if (standRow !== undefined) { mario.y = standRow * TILE - mario.h; mario.vy = 0 }
                     cameraX = Math.max(0, Math.min(mario.x - VIEW_W * 0.42, level.cols * TILE - VIEW_W))
                 },
+                // #9741 motion-set polish: force the two airborne poses so the fall
+                // flutter-kick and the death tumble are photographable (DEV only).
+                // airborne(dy) lifts Mario and lets gravity carry him down (fall pose);
+                // die() runs the real death so the tumble + blink guard are exercised.
+                airborne: (dy) => {
+                    if (!mario) return
+                    mario.onGround = false; mario.vy = 0; mario.y -= (dy || 100)
+                },
+                die: () => { if (state === 'play') die() },
                 setPower: (p) => {
                     if (!mario) return
                     if (p === 'small') { if (mario.power !== 'small') mario.y += 12; mario.power = 'small'; mario.big = false; mario.h = 16 }
