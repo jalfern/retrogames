@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { mushroomField, scoreForSegment, MUSHROOM_POINTS, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp } from '../src/games/Centipede/sim.js'
+import { mushroomField, scoreForSegment, MUSHROOM_POINTS, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -501,6 +501,109 @@ console.log('#9387 §crawl: the column bottoms out and stays in the player area'
     }
 }
 
+// ----------------------------------------- #9567 §sideheads: the second half ----
+console.log('#9567 §sideheads: a bottomed-out garden fights back')
+{
+    // The pure laws.
+    ok(sideHeadEvery(1) === 240 && sideHeadEvery(2) === 220 && sideHeadEvery(7) === 120 && sideHeadEvery(99) === 120,
+        'the emergence cadence tightens one rung per wave and floors at 2 s')
+    ok(sideHeadEvery(1) > sideHeadEvery(3) && sideHeadEvery(3) > sideHeadEvery(7) && sideHeadEvery(7) === sideHeadEvery(50),
+        'the ladder is monotone — no wave is ever slower than the one before')
+    ok(SIDE_HEAD_CAP === 4 && SIDE_HEAD_ROWS === 3 && SIDE_HEAD_JITTER === 60, 'cap, rows and jitter are the pinned spec')
+
+    // The emergence geometry across the whole stream: every head enters at an
+    // edge pointing inward, on a row ON or ABOVE the crawl floor — inside the
+    // band the zapper can shoot from the pad (#9387's window math: upward
+    // steps 8 px apart under a 24 px hit window cover everything above the
+    // muzzle line) — never an untouchable pad-killer row below it.
+    {
+        const W = 480, H = 640, floor = crawlFloor(H), pad = H - 30
+        const outcomes = new Map()
+        for (let s = 1; s <= 60; s++) {
+            const seg = sideHeadSpec(seedRng(s), 1, W, H)
+            outcomes.set(`${seg.x}|${seg.y}|${seg.vx}`, seg)
+        }
+        ok(outcomes.size >= 4, 'the stream produces both edges and several rows (60 seeds)', `${outcomes.size} distinct`)
+        let badEdge = 0, badRow = 0, badShoot = 0, badFlag = 0
+        for (const seg of outcomes.values()) {
+            if (!((seg.x === 0 && seg.vx > 0) || (seg.x === W - 16 && seg.vx < 0))) badEdge++
+            const row = Math.round((floor - seg.y) / CELL_SIZE)
+            if (!(row >= 0 && row < SIDE_HEAD_ROWS) || seg.spd !== waveSpeed(1)) badRow++
+            if (!(seg.head === true && seg.side === true)) badFlag++
+            let covered = false
+            for (let k = 0; k <= 90; k++) {
+                if (Math.abs((pad - 8 * k) - (seg.y + 8)) < 12) { covered = true; break }
+            }
+            if (!covered || seg.y > floor) badShoot++
+        }
+        ok(badEdge === 0, 'every head enters at an edge pointing inward — the turn/drop law never flips it back off-screen')
+        ok(badRow === 0, 'every row sits on the crawl-floor ladder and inherits the wave pace')
+        ok(badFlag === 0, 'every emergence is flagged head + side (the cut law and the witnesses read these)')
+        ok(badShoot === 0, 'every row is shootable from the pad and none hides below the floor line')
+        ok(sideHeadSpec(seedRng(77), 2, W, H).y === sideHeadSpec(seedRng(77), 2, W, H).y
+            && sideHeadSpec(seedRng(77), 2, W, H).x === sideHeadSpec(seedRng(77), 2, W, H).x,
+        'the spec is a pure function of the stream — ?seed=N replays stay bit-exact')
+    }
+
+    // The replicated emergence law (the index.jsx block, minus the juice):
+    // a descending column arms on first floor contact, then emits on the
+    // cadence until the cap or the wave gate stops it.
+    {
+        const runEmergence = (bottomAt, wave, ticks) => {
+            const segs = Array.from({ length: 10 }, (_, i) => ({ x: 240 - i * 16, y: 32, vx: 2, vy: 0, head: i === 0, crawl: false }))
+            let armed = false, at = 0, born = 0
+            const events = []
+            for (let t = 0; t < ticks; t++) {
+                if (t === bottomAt) segs[0].crawl = true // the front touches the floor
+                if (!armed && segs.some((c) => c.crawl)) { armed = true; at = t + sideHeadEvery(wave) }
+                if (armed && segs.length) {
+                    const heads = segs.filter((c) => c.side).length
+                    if (heads < SIDE_HEAD_CAP && t >= at) {
+                        segs.push(sideHeadSpec(seedRng(9000 + born), wave, 480, 640))
+                        born++
+                        at = t + sideHeadEvery(wave) + 30 // fixed jitter for the pin
+                        events.push(t)
+                    }
+                }
+                if (!segs.length) break // the wave gate — nothing left to emerge into
+            }
+            return { armed, born, events, segs }
+        }
+        const silent = runEmergence(-1, 1, 5000)
+        ok(!silent.armed && silent.born === 0, 'no head emerges before the column bottoms out (5000 ticks of descent)')
+        const run = runEmergence(100, 1, 5000)
+        ok(run.armed && run.events[0] === 100 + sideHeadEvery(1), `arming waits one full cadence — first emergence at tick ${run.events[0]}`)
+        let gapsOk = true
+        for (let i = 1; i < run.events.length; i++) if (run.events[i] - run.events[i - 1] < sideHeadEvery(1)) gapsOk = false
+        ok(run.born === SIDE_HEAD_CAP && run.events.length === SIDE_HEAD_CAP && gapsOk,
+            `the cap holds — exactly ${SIDE_HEAD_CAP} heads, each a full cadence apart, no flood`)
+        ok(run.segs.length === 10 + SIDE_HEAD_CAP, 'heads ride the column array — the wave gate (length === 0) cannot fire while heads live')
+        const fast = runEmergence(50, 5, 5000)
+        ok(fast.events[0] === 50 + sideHeadEvery(5), 'a later wave emerges faster (the cadence ladder climbs)', `${fast.events[0]}`)
+    }
+
+    // Wiring pins — the block must arm on the crawl flag, gate on the cap and
+    // the clock, ride the run's stream, and re-arm nothing on a rebuild.
+    {
+        const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
+        ok(/import \{[^}]*sideHeadSpec[^}]*\} from '\.\/sim\.js'/.test(src), 'index.jsx imports the emergence law')
+        ok(src.includes('if (!sideHeadsArmed && state.centipedes.some((c) => c.crawl)) {'),
+            'the latch arms the moment any segment crawls the floor')
+        ok(src.includes('if (sideHeadsArmed && state.centipedes.length) {'),
+            'emergence runs only while the wave lives — heads ride the column array')
+        ok(/heads < SIDE_HEAD_CAP && tickN >= sideHeadAt/.test(src), 'the gate is the cap AND the cadence clock')
+        ok(src.includes('sideHeadSpec(rand, wave, state.width, state.height)'), 'the emergence spec rolls on the run stream')
+        ok(src.includes('Math.floor(rand() * SIDE_HEAD_JITTER)'), 'the cadence jitter rides the same stream')
+        const spawn = src.match(/const spawnCentipede = \(\) => \{[\s\S]*?\n        \}/)
+        ok(spawn && spawn[0].includes('sideHeadsArmed = false'),
+            'a rebuilt column re-arms nothing — death and wave-up clear the heads with it')
+        const sim = readFileSync('src/games/Centipede/sim.js', 'utf8')
+        ok(!sim.includes('Math.random('), 'sim.js stays dice-free — every draw rides the seeded stream')
+        ok(src.includes('sideHeads:') && src.includes('sideBorn:'), 'the contract carries the emergence witnesses')
+        ok(src.includes('bottom: () => {'), 'the DEV hook can stage the bottom law on demand')
+    }
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
@@ -686,6 +789,24 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['a resized-away floor strands crawlers mid-air (no release)', S,
             `} else if (c.crawl) {`,
             `} else if (false) {`],
+        // #9567 — the second half is a law too: a silent floor is the old bug.
+        ['side heads never emerge (the bottom law stays half-built)', I,
+            `if (sideHeadsArmed && state.centipedes.length) {`,
+            `if (false) {`],
+        ['the arm never latches (the bottomed garden stays silent)', I,
+            `if (!sideHeadsArmed && state.centipedes.some((c) => c.crawl)) {`,
+            `if (!sideHeadsArmed && false) {`],
+        ['a rebuild never re-arms (heads outlive their wave)', I,
+            `            sideHeadsArmed = false
+            sideHeadAt = 0`,
+            `            void sideHeadsArmed
+            sideHeadAt = 0`],
+        ['the cap is gone (heads flood the garden)', S,
+            `export const SIDE_HEAD_CAP = 4`,
+            `export const SIDE_HEAD_CAP = 999`],
+        ['emergence rolls off the house stream (unseeded dice)', S,
+            `const fromLeft = rand() < 0.5`,
+            `const fromLeft = Math.random() < 0.5`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

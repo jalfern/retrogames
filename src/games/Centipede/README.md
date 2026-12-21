@@ -71,7 +71,9 @@ flea answers anyone foolish enough to fire into empty sky.
 - **Cadence** (spawn `sim.js`): SPIDER_EVERY 420 / SCORPION_EVERY 560 /
   FLEA_COOLDOWN 240 ticks, one of each at a time, every die on the run's
   stream. The arcade's real cadences are unwitnessed in-repo — these are
-  the honest shipped spec, pinned by centipedechek.
+  the honest shipped spec, pinned by centipedechek. Side heads join the
+  same grammar (#9567): `sideHeadEvery(wave)` = `max(120, 240 - (wave-1)*20)`
+  ticks between emergeces, `SIDE_HEAD_CAP` 4 alive at once.
 
 ## Seeding (#1473 batch 16)
 One mulberry32 stream per run (`seedRng`), regenerated at every human start
@@ -182,10 +184,28 @@ identical seeded drives answer identically including what was seen en route.
   horizontally and wall-bounces without dropping, still contact-killing on
   the way. Dice-free — zero `rand()` per tick — so `?seed=N` replays stay
   bit-exact.
-- **Side-heads** (the same Wikipedia sentence): after bottoming out,
+- ~~**Side-heads** (the same Wikipedia sentence): after bottoming out,
   one-segment heads should periodically appear from the side until the
   original and all heads are eliminated. NOT built — the crawl floor is
-  this session's scope; heads are the next rung.
+  this session's scope; heads are the next rung.~~
+  **#9567, fixed this session**: the second half of the crawl law is
+  built. The moment any segment crawls the floor the emergence latch
+  arms; one-segment heads (`side: true`) then emerge from the screen
+  edges on rows ON or ABOVE the crawl floor (`sideHeadSpec` in `sim.js` —
+  a row below the floor would be an untouchable pad-killer, a tax
+  instead of a threat), on the `sideHeadEvery(wave)` cadence, capped at
+  `SIDE_HEAD_CAP` 4 alive. They ride the column's own array, so every
+  law they meet — contact kill, bullet hit (head = 100), venom, the
+  spider's appetite — is the shipped law, and `length === 0` stays the
+  only wave gate: the field rebuilds when the column AND all heads are
+  gone, the Wikipedia sentence exactly. A rebuilt column (wave-up,
+  respawn, fresh run) re-arms nothing — death is the arcade's breather.
+  Dice at spawn only (side, row, jitter ride the run's stream), so
+  `?seed=N` replays stay bit-exact. Proof: centipedechek §sideheads
+  (pure pins, 60-seed geometry proof, replicated emergence law, wiring
+  pins, 5 mutants) plus a 10-check browser drive (first head on the
+  staged tick, cap fills at 4 with no flood, identical seeded drives
+  answer identically).
 - **Wave-ladder shape**: Wikipedia (verbatim) "The initial centipede is 10
   or 12 segments long, including the head; each successive centipede is one
   segment shorter and accompanied by one detached, faster-moving head. This
