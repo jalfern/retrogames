@@ -1880,17 +1880,23 @@ export const SADDLE_YAWS = [
     // 0.038, the rest ≤ 0.002. Re-derived by scripts/gcsaddle.mjs (the laws'
     // own witness drive), WORDS66 re-audits it every run.
     [-0.069619, 0.008715, -0.069619, 1.317733, 1.552733],
-    // THE TIP — S@t14 · K@t303 · A@t867 · T@t915 · E@t1023. #8322: the A/FLOOR
-    // heading fell to meet the T/RAIL one (1.319383/1.280216 → 1.280046 both —
-    // the faster line spends the U-turn before the rail bank). #8520 fold:
-    // under the folded feed they separate again (A 1.317733 / T 1.278567).
+    // THE TIP — S@t14 · K@t303 · A@t872 · T@t915 · E@t1023 (#9560: TIP's A took
+    // the plate's east lip (-34,-3.8)). #8322: the A/FLOOR heading fell to meet
+    // the T/RAIL one (1.319383/1.280216 → 1.280046 both — the faster line
+    // spends the U-turn before the rail bank). #8520 fold: under the folded feed
+    // they separate again (A 1.317733 / T 1.278567). #9560 re-ground (gcsaddle):
+    // A's bank fires 5 ticks later (867→872) but the floor stays flat east, so
+    // the A heading holds 1.317733 — the row is byte-identical to the #8520 fold.
     [-0.030452, 0.047881, 1.317733, 1.278567, 1.552733],
-    // THE FOOT — S@t70 · K@t235 · A@t306 · T@t867 · E@t1023 (the drain's own
-    // committed crossings, re-hung under a foot-open word — #4583 B). #8322:
+    // THE FOOT — S@t70 · K@t235 · A@t303 · T@t861 · E@t1023 (#9560: FOOT's A
+    // took the deck's west corner (4,12), its T the plate's south lip
+    // (-35.5,-4.5) — no two leases share a station point but the door). #8322:
     // the K/LIP crossing now measures the same flat heading as the drain's.
-    // #8520 fold: the row still equals the drain's exactly — both K banks land
-    // on the lip row's flat at the folded tick.
-    [-0.069619, 0.008715, -0.069619, 1.317733, 1.552733],
+    // #8520 fold: K banks on the lip row's flat. #9560 re-ground (gcsaddle):
+    // A's bank fires 3 ticks earlier (306→303), mid U-turn spend — the heading
+    // drifts 0.117 rad, the same A-drift #8520 measured; T's bank moves 867→861
+    // but the plate floor stays flat east through the spend, so T holds 1.317733.
+    [-0.069619, 0.008715, 0.047881, 1.317733, 1.552733],
 ]
 // #3941 slice 67 — BEND IT LIKE THE LINE. A frozen yaw is one angle, but the
 // driven line CARVES across the plate: off the witness, the saddle turns 11.2°
@@ -1949,12 +1955,15 @@ export const SADDLE_ARCS = [
         [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
     // THE FOOT — rows S · K(LIP) · A(LAND) · T(FLOOR) · E(DOOR): the drain's
-    // crossings under a foot-open word (#4583 B), so rows 1–3 are the DRAIN's
-    // measured rows at the same ticks the line already pays them
+    // crossings under a foot-open word (#4583 B). #9560 re-ground (gcsaddle):
+    // rows 1 (K/LIP) and 3 (T/FLOOR) still equal the DRAIN's — K did not move
+    // and the plate floor stays flat east — but row 2 (A/LAND) is FOOT's own
+    // now: A took the deck's west corner (4,12), so its five crossing planes
+    // read the west-corner carve, not the drain's (5,13) landing row.
     [
         [-0.069619, -0.069619, -0.069619, -0.069619, -0.069619],
         [0.087048, 0.087048, 0.087048, 0.087048, 0.087048],
-        [-0.343785, -0.382952, -0.461285, -0.500452, -0.578785],
+        [-0.069619, -0.108785, -0.147952, -0.226285, -0.265452],
         [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
         [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
