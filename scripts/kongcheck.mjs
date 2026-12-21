@@ -1598,8 +1598,8 @@ console.log('OVER RETURN: the card is not a dead end (#9519)')
         'the shell swaps in a fresh attract world on ev.attract')
     ok(/if \(ev\.attract && !gs\.attract\)[\s\S]{0,260}?setAttractUi\(true\)/.test(IDX),
         'the loop restores the PRESS overlay (and hides the pad) with the fresh world')
-    ok(/Math\.floor\(gs\.tickN \/ 24\) % 2 === 0/.test(IDX) && /fillText\(PRESS, GW \/ 2, cy\)/.test(IDX),
-        'the over card blinks the attract PRESS cue')
+    ok(/Math\.floor\(gs\.tickN \/ 24\) % 2 === 0/.test(IDX) && /drawBlockText\(ctx, PRESS, GW \/ 2, cy - ROWS, 1, '#ffff00', '', 'center'\)/.test(IDX),
+        'the over card blinks the attract PRESS cue (block face, #9507)')
     ok(/import \{[^}]*\bPRESS\b[^}]*\} from '\.\/attract\.js'/.test(IDX), 'the cue rides the attract copy (PRESS)')
 }
 
