@@ -273,7 +273,15 @@ identical seeded drives answer identically including what was seen en route.
   a life on each crossing of `EXTRA_LIFE_EVERY` = 12,000 and rolls the next
   threshold (12,000 / 24,000 / …) — a fat payment can cross two at once. A
   rising-triad chime marks the award. Proof: centipedechek §#9554.
-- **UNVERIFIED — on-screen shot cap**: the common account is that the
+- ~~**UNVERIFIED — on-screen shot cap**: the common account is that the
   arcade allows a single dart on screen at a time; Wikipedia is silent, and
   no allowed source was witnessed. Ours caps at 3 (`fireBullet`). Marked
-  UNVERIFIED per repo law; not changed this session.
+  UNVERIFIED per repo law; not changed this session.~~ **#9728, verified +
+  shipped**: the allowed source turned out to exist — the Atari, Inc. 1981
+  manual, "The Firing Mechanism": the gun holds ONE dart in flight, the next
+  waits for the last to land, hit or miss; mashing buys nothing (repeat fire
+  is holding the button, rapid-fire is the cheat the cart never shipped).
+  `MAX_BULLETS = 1` in `sim.js`, `fireBullet` reads the law, never a bare
+  number; `centipedechek` §#9554 pins the constant and the fire site (mutant:
+  the cap reverts to 3). The common account was right and the port was wrong
+  — the bare `< 3` let three darts ride the screen at once.
