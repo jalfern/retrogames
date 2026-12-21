@@ -365,11 +365,24 @@ gap: built + shipped in this PR. Bullet 2 stays open.
    desktop and phone. Rotations #9/#10 "cleared" the moon by luminance
    because they read the corner sliver, not the disk.
 
-2. **The mechanical cage's deck renders as an unlit black blob. The caption
+2. ~~**The mechanical cage's deck renders as an unlit black blob. The caption
    promises "the deck grates over the drop", but at the arrival pose the
    deck face takes no light — a near-black slab across the lower frame —
    so neither the grate nor the drop below it reads; the cage interior
-   looks like a silhouette, not a machine part.**
+   looks like a silhouette, not a machine part.**~~
+   **CLOSED by this PR (slot a, #9745)** — the sealed #9028 plate is gone: an
+   iron rim torus carries seven chord-box slats with open gaps and two
+   stringers under them, so the floor reads as a grate and the shaft shows
+   through the gaps; the cage crown is an open brass torus (the solid disk
+   was a canopy that threw the sun's whole shadow onto the deck — the
+   near-black slab). Below: an open rust shaft (BackSide, outside the view
+   probe's solids), four brass rails and a black foot with a dim deep light,
+   so the depth reads as depth. A caged lantern on a radial arm below the eye
+   line breathes on the flicker law (#8687) with its wash inside the glass, so
+   the grate reads as lit machine part, not silhouette. Proven by the
+   before/after arrival pair on desktop (1280×720) and phone (844×390);
+   `mystviewcheck`'s grate gates hold (17% of frame cells, dominant) and
+   `mystcheck` holds 1207/0.
 
 Scout notes (SCOUT MYST rotation #12, #9361, slot c, 2026-12-20): the island
 was played as a player would — attract, a desktop tour of all 28 settled
