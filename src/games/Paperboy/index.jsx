@@ -72,6 +72,11 @@ const proj = (x, dy) => {
     return [128 + x * k, yAt(t), k]
 }
 
+// deterministic per-tree face: seeded from the tree's street position so a
+// tree keeps its shape as the street scrolls — dy alone moves every frame and
+// would shimmer (QA #9697 art pass: the clump was the one clone-stamped thing)
+const treeRand = (n) => { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x) }
+
 // Blocky pixel clouds (the original's sky has puffs, not smears). Each is a
 // few rects; they drift at two parallax speeds and wrap the canvas.
 const CLOUDS = Array.from({ length: 5 }, (_, i) => ({
@@ -445,7 +450,7 @@ const PaperboyGame = () => {
                 const dy = ts - gs.s
                 if (dy < 6) continue
                 const side = Math.floor(ts / 90) % 2 ? 1 : -1
-                if (!hsList.some((h) => Math.abs(h.s - ts) < 46)) props.push({ kind: 'tree', dy, side })
+                if (!hsList.some((h) => Math.abs(h.s - ts) < 46)) props.push({ kind: 'tree', dy, side, s: ts })
             }
             props.sort((a, b) => b.dy - a.dy)
             for (const p of props) drawProp(p, P)
@@ -547,19 +552,32 @@ const PaperboyGame = () => {
                 else { ctx.fillStyle = P.kerb; ctx.fillRect(mx + 2.5 * mk, my - 13.5 * mk, 3.5 * mk, 1.5 * mk) }
             } else if (p.kind === 'tree') {
                 const [tx, ty, k] = proj(p.side * 66, p.dy)
-                shadow(tx, ty + 1 * k, 8 * k, 2.4 * k)
-                ctx.fillStyle = P.trunk; ctx.fillRect(tx - 2 * k, ty - 16 * k, 4 * k, 16 * k)
+                // every tree its own face: scale, trunk height, lobe spread and
+                // a foliage step (sun-lit / plain / shaded) seeded from the
+                // street position — the clump was clone-stamped at a rigid 90u
+                // pitch, one green, one size (#9697 art pass)
+                const t1 = treeRand(p.s), t2 = treeRand(p.s + 7.3), t3 = treeRand(p.s + 13.1), t4 = treeRand(p.s + 29.7)
+                const sc = 0.8 + t1 * 0.45
+                const th = 13 + t2 * 6
+                const spread = 4.2 + t3 * 2.2
+                shadow(tx, ty + 1 * k, 8 * k * sc, 2.4 * k * sc)
+                ctx.fillStyle = P.trunk; ctx.fillRect(tx - 2 * k, ty - th * k, 4 * k, th * k)
                 // a three-lobe clump, not a lollipop: side lobes, main lobe,
                 // a highlight fleck and a dark underside for volume
                 ctx.fillStyle = P.tree
-                ctx.beginPath(); ctx.arc(tx - 5 * k, ty - 17 * k, 7 * k, 0, Math.PI * 2); ctx.fill()
-                ctx.beginPath(); ctx.arc(tx + 5 * k, ty - 17 * k, 7 * k, 0, Math.PI * 2); ctx.fill()
-                ctx.beginPath(); ctx.arc(tx, ty - 21 * k, 9 * k, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(tx - spread * k, ty - (th + 1) * k, 7 * k * sc, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(tx + spread * k, ty - (th + 1) * k, 6.4 * k * sc, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(tx, ty - (th + 5) * k, 9 * k * sc, 0, Math.PI * 2); ctx.fill()
+                // foliage step as alpha over the stage green: the palette keeps
+                // its hue, the tree gets one of three light reads
+                if (t4 > 0.66) { ctx.globalAlpha = 0.16; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(tx - spread * k, ty - (th + 1) * k, 7 * k * sc, 0, Math.PI * 2); ctx.fill() }
+                else if (t4 < 0.33) { ctx.globalAlpha = 0.16; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(tx + spread * k, ty - (th + 1) * k, 6.4 * k * sc, 0, Math.PI * 2); ctx.fill() }
+                ctx.globalAlpha = 1
                 ctx.fillStyle = P.treeHi
-                ctx.beginPath(); ctx.arc(tx - 2.5 * k, ty - 24 * k, 3.2 * k, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(tx - 2.5 * k * sc, ty - (th + 8) * k, 3.2 * k * sc, 0, Math.PI * 2); ctx.fill()
                 ctx.globalAlpha = 0.3
                 ctx.fillStyle = '#000'
-                ctx.beginPath(); ctx.arc(tx, ty - 15.8 * k, 6.2 * k, 0, Math.PI); ctx.fill()
+                ctx.beginPath(); ctx.arc(tx, ty - (th - 0.2) * k, 6.2 * k * sc, 0, Math.PI); ctx.fill()
                 ctx.globalAlpha = 1
             } else if (p.kind === 'crate') {
                 const [cx, cy, k] = proj(p.x, p.dy)
