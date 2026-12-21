@@ -924,6 +924,22 @@ function hardPopPlan(gs, idx, quick = false) {
     return { b, bestIn, diedBest, popAlive, popK }
 }
 
+// THE POP YIELD'S LATCH (#9484, seam 7's second half). The seam-7 gate
+// re-prices every tick and popK decays as the predicted pop tick nears —
+// but a committed jump's flight does not shrink with it. Measured L1 seed
+// 0: the gate fires lt=5303 (LU pops at k=40 alive), tactic 3 commits the
+// jump; at lt=5313 popK hits 30, the gate goes quiet, the dodge reclaims
+// mid-arc and flees RU off the pop column — the bubble pins to the ceiling
+// and escapes angry at 5590, the 8-death family, cleared=1. The latch holds
+// the yield for the flight: once a pop is priced past the dodge's horizon
+// the dodge stays yielded WHILE THE POP IS STILL ALIVE (popAlive — it
+// releases the tick no surviving pop remains, measured 5324), or the
+// latched bubble stops being trapped, or the cave/life changes. L0 never
+// arms it: no L0 pop is ever reported with popK > 30 (measured max 16),
+// so L0's census line cannot move. Keyed per gs (WeakMap) and per player —
+// bobcheck re-imports the planner per cell, so the state is per-run.
+const popLatches = new WeakMap()
+
 export function decide(gs, idx = 0) {
     const inp = INP()
     const p = gs.players[idx]
@@ -1607,7 +1623,24 @@ export function decide(gs, idx = 0) {
         // 2021→1837), the run diverged (deaths 8→10, deep-cave 4→14), the
         // boss hunt lost a hit (3→2). The measured L1 wall is the blind
         // case the yield exists for: LU pops at k=40, past every horizon.
-        if (popPlan && popPlan.popAlive && popPlan.popK > 30) dodgeYields = true
+        // THE LATCH (see popLatches): the gate's price decays with the
+        // clock; a committed jump's flight does not. Hold the yield while
+        // the priced pop is still alive, release the tick it is not.
+        let latch = popLatches.get(gs)?.get(idx)
+        if (latch && (latch.level !== gs.level || gs.levelT < latch.levelT)) latch = null // new cave or life
+        if (latch && !gs.bubbles.some((b) => b.id === latch.id && b.trapped)) latch = null // popped or escaped
+        if (latch && !popPlan?.popAlive) latch = null // the pop died: the dodge re-prices this tick
+        if (latch) {
+            dodgeYields = true
+        } else {
+            popLatches.get(gs)?.delete(idx)
+            if (popPlan && popPlan.popAlive && popPlan.popK > 30) {
+                let m = popLatches.get(gs)
+                if (!m) { m = new Map(); popLatches.set(gs, m) }
+                m.set(idx, { id: popPlan.b.id, level: gs.level, levelT: gs.levelT })
+                dodgeYields = true
+            }
+        }
     }
     if (near.length && !dodgeYields) {
         const candidates = []
