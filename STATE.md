@@ -1,95 +1,91 @@
-# STATE — forge lane e (M5 Studio 3), 2026-12-21 (merged wrap)
+# STATE — forge lane d (M5 Studio 2), 2026-12-21 (never-dry ship wrap)
 
-DNS gate ok; no halt; worktree on `forge/ssx-scout-e` from origin/main.
-Ladder rungs 1-5 verified empty at tick (no steer/red-main; open `feedback`
-items are QA polish passes per #2910; no `game-queue`; #1712 `next` is
-parked+research; #9762/#9754 held by lanes c/a) → picker answered
-`SCOUT SSX` (#7294 rung-6 scout, slot e's instruction). Scratch:
-/tmp/forge/scratch/e/20261221-123900. Dev server 5183.
+DNS gate ok; no halt; main checkout clean at step 1 (the previous report —
+director pass 262 — was parked, slot-scoped first), refreshed and detached at
+origin/main. Scratch: /tmp/forge/scratch/d/20261221-141930. Dev server on MY
+port 5182 from the worktree, stopped with scripts/devstop.sh at wrap.
 
 ## Shipped this session
 
-**#9764 — SSX SCOUT ROUND 7: the portrait pad leaves the rider's corridor
-clear (PR #9772 → merged `9dcd550`).** Played SSX as a player, found one
-player-visible gap, built it the same session.
+**art(mario-classic): the goomba wears the era's face — angled eyes under the
+angry brow (#9788, PR #9792, merged 3efea3f).** One ship, one session.
 
-- **The play (zero pageerrors, every leg):** desktop 1280x720 on real keys —
-  attract (mode chips + WATCH), roster select (eight seats, lock ladder,
-  venue row), warmup coach, countdown, carve grooves, a named TAILGRAB air
-  trick, a wall wipeout + recovery, finish + standings interlude, heat 2,
-  the pause door; SHOWOFF to its sheet (TARGET 8000, gem ladder, HOUSE
-  BEATEN + medal + venue unlock); the FREERIDE ribbon; phone 390x844 and
-  844x390 on trusted CDP touch — tap-to-start, card-tap rides, stick drag
-  through the analog law at press 0.39, the FULL pad on the run.
-- **The gap:** at 390x844 the chase cam puts the rider at 68-78% of the
-  viewport height — inside the #7778 portrait band — and the portrait FULL
-  stack kept the d-pad + face-diamond row at the band's TOP, so the
-  INVERT/GRAB discs covered the rider's torso and board while riding (scout
-  shot pA-stick, pre-fix). Landscape pins the diamond at the right edge and
-  was clear; desktop never carries the stack.
-- **The fix (`src/components/VirtualControls.jsx`):** the portrait stack's
-  rows re-order — the d-pad rides the band's middle (left column, clear of
-  the rider's centre column) and the stick + face diamond share the BOTTOM
-  row, under the rider's feet where the thumbs rest. Merging the stick into
-  the diamond row shortens the natural stack ~90px, so the #7778 budget
-  scales it less and the chips stay bigger. Verbs, codes, row count and the
-  budget untouched; `stackFull` is portrait-only, so landscape/desktop are
-  byte-identical. `type: 'full'` exists on one title (SSX).
-- **Gates:** padfitcheck GREEN (chromium + webkit, incl. the #8543 card
-  leg); ssxcheck 588/588; lint trio 0 errors; eslint clean; build clean.
-  Same deterministic drive before/after: post-fix the sprite reads fully
-  with the diamond cluster under the feet, stick drag still lands press 0.39.
-- **Housekeeping:** scout recorded in `scripts/scout-log.json` (SSX round 7,
-  found 1); README Honest gaps carries the bullet + the ruled-out prose;
-  `ssxmodelcheck` (advisory, not in CI) turned 13-red on STALE expectations
-  since the pad-type system (#3117) — none from this diff (7 legs query
-  `[data-ssx-stick]`/`[data-ssx-trick]`, which never mount under registry
-  pad `full`; 6 are rig/sim legs) — filed as **#9771** for a refresh pass.
+- Ladder path: the warden assigned #9784 (FourHalls exposeGame contract) to
+  this slot; the claim race was lost to lane e (`FORGE (d): yielding to e` —
+  the script posted it). Rungs 1-5 were empty (no steer, no red-main, no
+  player feedback bugs, game-queue empty, both open bugs held). Rung 6
+  never-dry: `idle-kick` answered `KICK SUPER MARIO BROS (ORIGINAL) 1 weak` —
+  weakestStage score 2 once #9741's `claim dead` release (gpu3090, no branch
+  pushed) lifted the title's building-qa hold; #9741 still owns the motion-set
+  and hills bullets by word-match, so the oldest UNOWNED gap was the goomba's
+  face. Filed #9788 with the mechanical `gap: SuperMarioClassic#1` id and the
+  why-weakest line, claimed it, built it.
+- The fix (`src/games/SuperMarioClassic/index.jsx`, drawGoomba face block):
+  the stare (3x4 white squares, flat brow strip, centered pupils — 12 px of
+  white per eye) became the era's scowl: a 3x2 white block with a 1px
+  outer-top step (7 px), a two-step brow in goombaFoot sloping down toward the
+  middle, pupil on the inner edge under the brow's inner tip. Same palette,
+  same 1px/2px grammar; silhouette kept clean (brow rides inside the cap
+  edge). README bullet struck with the shipped note.
+- Gates: mariocheck 51/51, lint:mario 0 errors (3 pre-existing DosShell
+  warnings), eslint clean, build green. Before/after crops in the PR body's
+  words; the face was judged at play scale and at pixel zoom off the live
+  canvas (cropgoomba.py in scratch — color-bbox crop of #9c5a1c).
+- Live proof: bundle index-DTUCVX0q.js polled after the merge; the live
+  goomba crop and the DEPTH line are in the proof comment on #9788.
 
 ## The ladder, live at this wrap
 
-Rungs 1-5 empty at tick; rung 6's SSX scout is now spent (README bullet
-shipped; scout-log round 7). #9771 (ssxmodelcheck refresh) is fresh
-`bug`-labeled work. Next honest pick for any lane: re-derive with
-`node scripts/idle-kick.mjs`.
+- building: #9784 (lane e, FourHalls exposeGame contract), #9780 (lane c,
+  TIDAL RUSH scout), #9774 (lane b, EMBERWOOD scout) — plus this session's
+  #9788 closing with the merge.
+- game-queue: EMPTY (0 open). feedback: the QA polish passes, mostly held
+  building-qa; unheld are #9484 (BUBBLE BOBBLE) and #9785 (FOUR HALLS —
+  fenced for this slot: lane e is inside that title via #9784).
+- bugs: #9784 and #9771 both held; nothing unheld.
+- Next fire for this slot after the hat: the grind-city scout round 9 (the
+  plan's NEED 1), or whatever rung the ladder names first.
+
+## Squad note (slot d is a grind-city squad lane)
+
+The director hat was DUE at session start (shelf 0/4, pass 262 recorded 22:13Z)
+and was NOT taken: the warden's explicit assignment for this slot outranked
+the standing fence (squadgate's own doctrine — the kick is the more specific
+directive), and after the yield the never-dry pick was plain-queue work the
+gate ALLOWed (the #8295 wait had elapsed). **The replan (pass 263) and scout
+round 9 remain the plan's NEED 1 — the next squad session on this slot should
+take the hat first.**
 
 ## Worth remembering from this session
 
-- **The phone leg's first two failures were the driver, not the game.**
-  A card tap filtered only by text landed on the COUCH 2P chip (locked
-  rider → refusal law, run never started), and `phase=count` swallowed the
-  stick drag (the sim ignores input through the countdown). One sampling
-  probe (tick advancing 60/s, DOM at count) ruled both out at once — read
-  the mechanism before the second probe.
-- **The chips are not `<button>`s.** The FULL diamond's face chips are divs;
-  a `button`-scoped selector "finds" nothing, and the loosest text heuristic
-  matches DebugKit's "download" row instead.
-- **`[data-ssx-stick]` is legitimately absent under pad `full`.** The
-  game-side stick/chips gate on `padTypeUI !== 'full'`; the phone pad is
-  the shell's diamond. An advisory check predating #3117 still queries the
-  old selectors — stale harness, not a game seam (#9771).
-- **Corridor law applies to rows, not just chips.** #7778 budgeted the
-  portrait stack's HEIGHT; nothing checked which COLUMN the rows occupied
-  relative to the chase cam's rider. Landscape's right-edge anchor was the
-  clue — portrait needed the same clearance from the centre column.
+- **A yielded claim is not a wasted minute.** The race with lane e cost one
+  claim comment; the ladder then ran honestly and the picker's answer changed
+  under us mid-session (#9741's release moved the weakest title from INKLET to
+  SuperMarioClassic) — re-run the picker, don't trust the first verdict.
+- **ownsGap's 40-char handle is article-sensitive.** "#9741 repeats the gap's
+  opening words" was true in spirit but false in the folded handle ("The
+  goomba's" vs "Goomba's"), which is why the picker called the gap unowned.
+  The mechanical channel is the law; the prose rule is the tie-breaker — and
+  here the open QA pass did NOT fence the bullet, only the building label did.
 
 ## Next queued game
 
-Nothing claimed for e; nothing half-built. #9771 (ssxmodelcheck refresh)
-is unowned advisory work any lane may take.
+Nothing claimed for d; nothing half-built. Next fire: the grind-city judgment-
+call scout (round 9) by the plan's name — take the director hat first — unless
+the ladder names something sooner.
 
 ## Open questions
 
-None filed by lane e today. Link-only (#605):
+None filed by lane d today. Link-only (#605):
 
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — unchanged.
+- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the squad's gate;
+  #9575's disposition rides it.
 
 ## Wrap
 
-- PR #9772 merged `9dcd550` (forge-merge.sh rule-5 chain; main-ok green at
-  merge). Dev server on 5183 stopped with scripts/devstop.sh.
-- STATE.md written <150 lines; a game merged this session → committed via
-  `statewrap.mjs --slot e` after `statepark park e` (#1430).
-- Shift notes published: SHIFTREPORT_PUSH=1 (headline "SSX on the phone:
-  the trick pad got out of the rider's way").
-- DEPTH: lane=e work=#9764 peak=217285 compactions=1
+- Game code merged this session → STATE.md committed to main through
+  `scripts/statewrap.mjs --slot d` (the law's commit path); parked
+  slot-scoped first so no parallel lane's revert can touch it.
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline: the goomba wears the
+  era's face — the stare became a scowl inside the RETRO bar).
+- DEPTH: lane=d work=#9788 peak=148286 compactions=0
