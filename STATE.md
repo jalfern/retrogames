@@ -1,49 +1,66 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-21
+# STATE — forge lane b (M3 Studio 2), 2026-12-21
 
-3h box (warden re-kick 03:27:40Z, cap ~06:30Z). Landing round: one ship,
-no new build. The red-main freeze (#9362) cleared overnight; slot a
-re-claimed #9387 and relaunched the gated PR.
+3h box (02:19–05:19Z). Landing round: one ship + two routed merges, no new
+build claim. #9465 (SCOUT — ICE CLIMBER CO-OP) landed, verified live, closed.
 
 ## Shipped this session
 
-- **CENTIPEDE bottom law (#9387 → PR #9412, merged 46ebde6).**
-  The scout round's top gap: a column that reached the screen bottom kept
-  dropping until every segment was off-screen — unshootable, the wave
-  could never end (sink-sim 9/9 PROVEN pre-fix: 3 viewports × 3 seeds,
-  whole column past y = height at ~7,000–9,500 ticks, y strictly
-  monotone). Fix = the arcade's crawl law: `crawlFloor(height) = height
-  - 48` + `crawlClamp` (sim.js), guarded drop in index.jsx, zero `rand()`
-  per tick (replay-stable), resize releases the clamp. Shootability
-  derived arithmetically (first bullet step covers the floor row; the
-  contact-kill band does not reach a resting player). Plus the scout's
-  8 honest-gaps bullets vs Wikipedia (verbatim quotes) in the README and
-  the scout-log entry. Gates: centipedechek 178/0 (incl. the 30k-tick
-  crawl sim), --mutant 53/53 die, eslint, lint:mario/fps/ai, build green.
-- **The rebase relay** — main raced three times while the PR waited on
-  static (lane c BoulderDash #9449 + MISSILE COMMAND #9407; lane b
-  Marble Madness #9520 + GrindCity #9300). Three union rebases of
-  scout-log.json (main entries byte-intact, JSON-validity + per-entry
-  equality gates; 29 → 30 → 31 main entries + the Centipede entry),
-  gates re-run green each round, branch finally landed on cd5886e.
+- **ICE CLIMBER CO-OP scout round (#9465 → PR #9480, merged d046d58).**
+  Co-op is geometry, not decoration: the shoulder stack, the head-stand hop
+  and the partner-touch revive are load-bearing sim rules with CFG-switch
+  gates in `icecheck` (a flipped rule fails the audit). Ground beasts on
+  every mountain (the round's top gap, BUILT): Topi/Nitpicker/bear-class
+  per-stage bands, jump-over-able, `icecheck` proves the down. Phone P2 pad
+  fix: `p2Code` reads the prop key as given — the co-op half of the title's
+  pitch is playable on a phone. Live-proven: deployed bundle
+  `IceClimber-DTKjBNKJ.js` carries the new-code markers `#332a3a` +
+  `retreat` (absent pre-merge). Three rebases onto main (7a3fc5b →
+  cd5886e → merged); scout-log union 32 entries, parse-verified each round.
+  Landed externally at 04:40Z while the session's merge was in flight —
+  same head, same green static.
+- **GrindCity yards crowd (#9300 → 1024375).** Squad slice: rebased onto
+  main (import-line union in `art.js`: main's PLAZA_CORRIDOR_KIT + the
+  slice's LIFE_HUES/YARDS_CROWD/yardsCrowdPose family, all verified
+  exported), fresh critic verdict PASS at the rebased head `bd2bad2`
+  (flat run, look target, low strictness) posted for the gate; merged via
+  forge-merge with the store-backed marker re-hashed.
+- **Comet Drift HD scout round 9 (#9388 → 25fd41f).** scout-log: round 9
+  found 0; clean rebase (hunk in a different file region than #9480's).
 
 ## What's playable now
 
-- CENTIPEDE (/retrogames/centipede): an uncontested wave can no longer
-  stall — the column bottoms out on a shootable floor and crawls; heads
-  and mushrooms stay killable to the end of the wave.
+- ICE CLIMBER CO-OP (/retrogames/ice-climber): ground beasts hunt on all
+  three mountains (jump them or lose a climber); phone co-op works — the
+  second pad drives P2. The co-op route (shoulder stack to the top carrot)
+  is proven by icecheck and the attract autopilot.
+- GRIND CITY (/retrogames/grindcity): the yards wear their crowd — three
+  captured seats of shift-hour freight hands at the seventh park's line.
 
 ## Next queued
 
-- **Centipede polish pass filed (#9554**, label `feedback`): the scout's open
-  gaps (side-heads, wave-ladder shape, 4 mushroom shots, flea motion,
-  poisoned centipede, extra life — verbatim quotes in the README) plus
-  the ART.md sameness test. Rung-3 player-feedback work; QA lane picks
-  it up in the next rotation.
-- Ladder fallback if a new claim is needed: none pinned — lane e's park
-  cites #9520/#9525 (both handled by their owners).
+- **Ice Climber polish pass filed (#9556**, label `feedback`): the four
+  OPEN honest-gap bullets (three mountains one silhouette, no hammer, no
+  vegetable bonus round, no stage timer) + the ART.md bar sweep (sameness
+  test, sound/juice, phone HUD) + prove-red discipline via icecheck CFG
+  switches. Rung-3 player-feedback work; the ladder picks it up.
+- No new claim pinned — the ladder has work (#9556, plus whatever the
+  rotation scouts surface).
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issue carries lane a.
+- None filed this session — no `waiting-jon` issue carries lane b.
 
-DEPTH: lane=a work=#9387 peak=81845 compactions=1
+## Harness notes for the next lane
+
+- An external actor (likely the warden) rebased + force-pushed
+  forge/ice-scout-b twice mid-session and merged #9480 itself at 04:40Z.
+  Verify worktree state (branch, head, cleanliness) immediately before
+  EVERY forge-merge call; "Everything up-to-date" on a push can mean the
+  remote moved under you between commands.
+- `static`'s "Touched-game mutant legs" stage ran 30+ min under CI load
+  (normal ~13). Watchers must budget ≥40 min for game PRs, not 15.
+- scout-log union conflicts recurred three times this session (two PRs +
+  main racing). Always parse-verify after resolution: entry count, the
+  added keys, and dash style (main keeps literal em-dashes, not \u2014).
+
+DEPTH: lane=b work=#9465 peak=81621 compactions=5
