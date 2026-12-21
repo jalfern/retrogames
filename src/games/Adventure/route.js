@@ -599,6 +599,10 @@ function* fetchItem(sim, id, depth = 0) {
             // is. The march-order is untouched: currency, then post, then the
             // dwell wait (V2 seed 2 proves trading on time beats chasing).
             for (let c = 0; c < 8 && sim.bat.carrying === id && !sim.dead && !sim.won && cr.w > 400; c++) {
+                // #9527 — a bat caught on the player's head will never come to
+                // the bait: release it once (Space), then re-plan the trade with
+                // a loose bat. The catch is passive law; the route bows to it.
+                if (sim.bat.held) { yield { drop: true }; yield {} }
                 if (roomThreat(sim) && roomThreat(sim).dist <= DODGE_SAFE) { if (!(yield* dodge(sim))) break }
                 const br = sim.bat.room
                 const calmBatRoom = !residents(sim, br).length
@@ -652,6 +656,7 @@ function* fetchItem(sim, id, depth = 0) {
                     burst--; cr.w--
                     const th = roomThreat(sim)
                     if (th && th.dist <= DODGE_SAFE) break
+                    if (sim.bat.held) { burst--; yield {}; continue }   // #9527 — caught mid-wait: the bat squirms off on its own (~4 s); the post and the bait are still here, so ride it out. A FORCED hold spends no credit — the patience pool is the guide's own, not the cart's interruptions.
                     if (sim.carrying && !(baitLoose() && sim.bat.room === sim.room)) break   // no live trade in this room — replant / re-march
                     if (sim.room !== post) break   // slipped a seam — re-march
                     yield {}

@@ -203,6 +203,10 @@ const AdventureGame = () => {
                 else if (ev === 'slay') { audioController.playNoise(0.2, 0.3); audioController.playSweep(800, 200, 0.3, 'sawtooth') }
                 else if (ev === 'death') { audioController.playNoise(0.4, 0.5); audioController.playSweep(500, 50, 0.5, 'sawtooth') }
                 else if (ev === 'steal') audioController.playTone(900, 0.04, 'triangle')
+                else if (ev === 'batcatch') audioController.playSweep(1200, 400, 0.15, 'triangle')
+                else if (ev === 'batfree') audioController.playSweep(400, 1200, 0.15, 'triangle')
+                else if (ev === 'batgrab') audioController.playNoise(0.15, 0.2)
+                else if (ev === 'batdrop') audioController.playTone(300, 0.1, 'triangle')
                 else if (ev === 'bridge') audioController.playNoise(0.1, 0.25)
                 else if (ev === 'secret') { audioController.playSweep(300, 900, 0.5, 'triangle'); audioController.playTone(1200, 0.1, 'square') }
                 else if (ev === 'win') audioController.playSweep(400, 1200, 1.0, 'square')
@@ -652,6 +656,8 @@ const AdventureGame = () => {
         }
 
         const drawDragon = (dragon) => {
+            // In the bat's claws (#9527) — drawBat draws it dangling instead.
+            if (dragon.carried) return
             if (dragon.room !== sim.room) return
             if (!dragon.alive) {
                 // Dead dragon — sideways, faded
@@ -761,6 +767,20 @@ const AdventureGame = () => {
             ctx.fillStyle = COLORS.white
             ctx.fillRect(bx + 3, by + 3, 1, 1)
             ctx.fillRect(bx + 6, by + 3, 1, 1)
+
+            // The dragon in its claws (#9527): dangling limp beneath the bat —
+            // a small head-down body, white eye, the dragon's own color. Purely
+            // drawn; the sim keeps the carried dragon inert at the bat's feet.
+            if (sim.bat.dragon) {
+                const cargo = sim.dragons.find((d) => d.id === sim.bat.dragon)
+                if (cargo) {
+                    ctx.fillStyle = cargo.color
+                    ctx.fillRect(bx + 3, by + 8, 4, 6)
+                    ctx.fillRect(bx + 2, by + 14, 3, 3)
+                    ctx.fillStyle = COLORS.white
+                    ctx.fillRect(bx + 3, by + 15, 1, 1)
+                }
+            }
         }
 
         const draw = () => {
