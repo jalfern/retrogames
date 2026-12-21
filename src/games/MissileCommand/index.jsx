@@ -731,6 +731,15 @@ const MissileCommandGame = () => {
             const scaleY = canvas.height / dpr / SCREEN_HEIGHT
             const scale = Math.min(scaleX, scaleY) * 0.95
 
+            // #9540 item 8 — phone-legible HUD: on a 390 px phone the board is
+            // letterboxed to ~0.46x, so the solo SCORE/WAVE rows (24 px board)
+            // and the battery key wear (10 px board) fall to ~10 px / ~4 px CSS
+            // — under the legibility floor. When the board draws below native
+            // scale, boost the board-space HUD fonts so on-screen text keeps a
+            // readable floor; paint-only (the #7318 magazine law): the sim never
+            // sees these pixels, and a desktop box (scale >= 0.8) is identical.
+            const hudScale = scale < 0.8 ? Math.min(2.2, 0.8 / scale) : 1
+
             const transX = (canvas.width / dpr - SCREEN_WIDTH * scale) / 2
             const transY = (canvas.height / dpr - SCREEN_HEIGHT * scale) / 2
 
@@ -893,7 +902,9 @@ const MissileCommandGame = () => {
                     // each battery wears its key. The center one glows FAST
                     // while smart bombs are live — it is the only launcher
                     // whose missiles outrun one (manual §6).
-                    ctx.font = '10px monospace'
+                    // #9540 item 8: the wear follows the HUD boost — at a
+                    // phone letterbox a bare 10 px board font is ~4 px CSS.
+                    ctx.font = `${Math.round(10 * hudScale)}px monospace`
                     ctx.textAlign = 'center'
                     // #7318 — the wear must be readable: #7a7a7a on the black
                     // sky was invisible, and the law this label teaches (the
@@ -1164,7 +1175,7 @@ const MissileCommandGame = () => {
             ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10)
             ctx.stroke()
 
-            ctx.font = '24px monospace'
+            ctx.font = `${Math.round(24 * hudScale)}px monospace`
             ctx.textAlign = 'center'
             if (gs.twoP) {
                 // #3630 slice 2: the arcade hot-seat board — both ledgers in
@@ -1176,32 +1187,36 @@ const MissileCommandGame = () => {
                 // y=62 so the fixed ARCADE/FEEDBACK/PADS chrome pills — which
                 // overlay the top of the phone page — clear it.
                 const blink = Math.floor(gs.tick / 30) % 2 === 0
-                ctx.font = '28px monospace'
+                ctx.font = `${Math.round(28 * hudScale)}px monospace`
                 ctx.textAlign = 'left'
                 ctx.fillStyle = gs.turn === 1 && blink ? '#ffff00' : '#ffffff'
                 ctx.fillText(`P1 · ${String(gs.score).padStart(6, '0')}`, 16, 62)
                 ctx.textAlign = 'right'
                 ctx.fillStyle = gs.turn === 2 && blink ? '#ffff00' : '#ffffff'
                 ctx.fillText(`P2 · ${String(gs.score2).padStart(6, '0')}`, SCREEN_WIDTH - 16, 62)
-                ctx.font = '24px monospace'
+                ctx.font = `${Math.round(24 * hudScale)}px monospace`
                 ctx.textAlign = 'center'
                 // #5810: cyan WAVE row — #0000ff on the navy starfield failed contrast
                 ctx.fillStyle = '#00ffff'
-                ctx.fillText(`WAVE: ${gs.wave}`, SCREEN_WIDTH / 2, 30)
+                // #9540 item 8: on a boosted board the corner band owns the top
+                // of the sky, so the WAVE row drops below it and the two never touch.
+                ctx.fillText(`WAVE: ${gs.wave}`, SCREEN_WIDTH / 2, hudScale > 1 ? 132 : 30)
             } else {
+                // #9540 item 8: boosted rows carry their own baselines so the
+                // ascent never clips the top edge of a letterboxed board.
                 ctx.fillStyle = '#ff0000'
-                ctx.fillText(`SCORE: ${gs.score}`, SCREEN_WIDTH / 2, 30)
+                ctx.fillText(`SCORE: ${gs.score}`, SCREEN_WIDTH / 2, hudScale > 1 ? 44 : 30)
                 // #5810: cyan WAVE row — #0000ff on the navy starfield failed contrast
                 ctx.fillStyle = '#00ffff'
-                ctx.fillText(`WAVE: ${gs.wave}`, SCREEN_WIDTH / 2, 60)
+                ctx.fillText(`WAVE: ${gs.wave}`, SCREEN_WIDTH / 2, hudScale > 1 ? 96 : 60)
                 // #9540 item 6 — the personal best rides under the WAVE row,
                 // dim so it never competes with the live score; absent until
-                // the first raid is banked.
+                // the first raid is banked. #9540 item 8: it rides the boost.
                 if (bestRef.current > 0) {
-                    ctx.font = '20px monospace'
+                    ctx.font = `${Math.round(20 * hudScale)}px monospace`
                     ctx.fillStyle = '#999999'
-                    ctx.fillText(`BEST: ${bestRef.current}`, SCREEN_WIDTH / 2, 90)
-                    ctx.font = '24px monospace'
+                    ctx.fillText(`BEST: ${bestRef.current}`, SCREEN_WIDTH / 2, hudScale > 1 ? 140 : 90)
+                    ctx.font = `${Math.round(24 * hudScale)}px monospace`
                 }
             }
             }

@@ -217,6 +217,16 @@ waves pays 100 per living city and 50 per spare missile, then reloads.
   symmetric, blocked at exactly the waves it would need. The deep ceiling is
   the port's own spawn law, not the driver's style: volume is volume, and the
   sweep bar stays PROVEN_WAVES = 5 because nothing deeper clears untouched.
+  - **Phone-legible HUD (#9540 item 8).** The board is 800x600 and the shell
+    letterboxes it to fit; on a 390 px phone that is ~0.46x, which drops the
+    solo SCORE/WAVE rows (24 px board) to ~10 px CSS and the battery key wear
+    (10 px board) to ~4 px CSS — under the legibility floor. `draw()` now
+    computes one `hudScale` factor (1 when the board draws at >= 0.8x native,
+    else up to 2.2x) and the HUD fonts ride it — solo rows, hot-seat corners,
+    WAVE row, key wear — with boosted baselines so the ascent never clips the
+    top edge and the hot-seat WAVE row drops below the corner band. Paint-only
+    (the #7318 magazine law): the sim never sees these pixels, missilecmdcheck
+    is untouched by it, and a desktop box renders bit-identical (hudScale = 1).
 
 ## Verify
 ```
