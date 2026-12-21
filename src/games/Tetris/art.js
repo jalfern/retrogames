@@ -127,7 +127,11 @@ export function cursorArrow(ctx, x, y, dir = 'right', color = '#f8f8f8') {
 // language — gives the playfield a surface and the columns a readable drop
 // rhythm under the blocks. The well still reads black at a glance; this is
 // texture, not a second palette. Drawn after the black fill, before the blits.
-export const WELL_GRID = '#101010'
+// #9487 art pass: the step was #101010 (delta 16 from black) — a whisper at
+// 3x and invisible at phone canvas scale, so the drop rhythm never reached
+// the player's eye. One step up (#1c1c1c, delta 28) reads on any panel while
+// the field still integrates to black at a glance.
+export const WELL_GRID = '#1c1c1c'
 
 export function wellLattice(ctx, x, y, cell, cols = 10, rows = 20) {
     ctx.fillStyle = WELL_GRID
