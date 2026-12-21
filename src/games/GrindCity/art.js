@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -6399,7 +6399,7 @@ export function buildFigure(look) {
     }
 }
 export function buildLife(scene) {
-    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [], lotCrowd: [], eastCrowd: [], quarryCrowd: [], terminalCrowd: [] }
+    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [], lotCrowd: [], eastCrowd: [], quarryCrowd: [], terminalCrowd: [], yardsCrowd: [], yardsWalker: [] }
     // #8320 — one figure builder for walkers and standers: same proportions,
     // same wardrobe law, same joints; only the poses differ (stepLife).
     // #9140 — the builder lives at module scope (exported buildFigure); the
@@ -6477,6 +6477,22 @@ export function buildLife(scene) {
         life.terminalCrowd.push(fig)
         terminalCrowdSwaps.push({ fig, i: ci, look })
     })
+    // #9266 — THE YARDS wears its hands at the shift hour: the same figure
+    // builder and the same wardrobe law as the three districts' crowds
+    // (#9272), the freight hands' own salt window (390/391). The walker
+    // circuit rides the code wardrobe like the commons' walkers do — the gait
+    // law below owns its legs, the rig's mixer is not in this pass.
+    const yardsCrowdSwaps = []
+    YARDS_CROWD.forEach((c, ci) => {
+        const look = YARDS_CROWD_LOOKS[ci % YARDS_CROWD_LOOKS.length]
+        const fig = makeFigure(look)
+        scene.add(fig.g)
+        life.yardsCrowd.push(fig)
+        yardsCrowdSwaps.push({ fig, i: ci, look })
+    })
+    const yardsWalkerFig = makeFigure(YARDS_WALKER_LOOKS[0])
+    scene.add(yardsWalkerFig.g)
+    life.yardsWalker.push(yardsWalkerFig)
     // #8351 — the library pedestrian pass: the walkers AND the standers ride
     // the shelf's Kenney rig once the GLB lands; the code wardrobes above are
     // the fallback until — or if — it does.
@@ -6490,6 +6506,8 @@ export function buildLife(scene) {
     // #9272 — the three districts' crowds join the same idle pass: the rig's
     // idle clip on the library bodies, the code wardrobe the fallback.
     swapStanders(eastCrowdSwaps)
+    // #9266 — the yards' idle hands join the same idle pass
+    swapStanders(yardsCrowdSwaps)
     swapStanders(quarryCrowdSwaps)
     swapStanders(terminalCrowdSwaps)
     // One car, two boxes: body + cab, sun-faded hue. #8519 — traffic sits on
@@ -6772,6 +6790,32 @@ export function stepLife(life, t, react) {
     poseCrowd(life.eastCrowd, eastCrowdPose)
     poseCrowd(life.quarryCrowd, quarryCrowdPose)
     poseCrowd(life.terminalCrowd, terminalCrowdPose)
+    // #9266 — the yards' hands breathe on the ballast, and the walker keeps
+    // the rail head's edge circuit on the plaza's own gait law (#8891's
+    // carrier seat, the rig's legs answering to the mixer when it lands)
+    poseCrowd(life.yardsCrowd, yardsCrowdPose)
+    life.yardsWalker.forEach((w, i) => {
+        const p = yardsWalkerPose(i, t)
+        w.g.position.set(p.x, p.y + p.bob, p.z)
+        w.g.rotation.y = p.heading
+        if (w.mixer) {
+            const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
+            w._lifeT = t
+            if (dt > 0) w.mixer.update(dt)
+        } else {
+            const s = Math.sin(p.phase)
+            w.thighL.rotation.x = -s * 0.55
+            w.thighR.rotation.x = s * 0.55
+            w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
+            w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
+            w.shL.rotation.x = s * 0.42
+            w.shR.rotation.x = -s * 0.42
+            w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
+            w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
+            w.torso.rotation.y = s * 0.09
+            w.torso.rotation.x = -0.05
+        }
+    })
     life.cars.forEach((c, j) => {
         const p = carPose(j, t)
         c.g.position.set(p.x, p.y, p.z)

@@ -4,7 +4,7 @@
 // math for that backdrop: a skyline ring, plaza walkers and ring-road traffic.
 // Zero THREE, zero randomness (every jitter derives from the index), Node-safe —
 // grindcheck laws it directly. The sim never imports this file.
-import { parkHeight, park2Height, park3Height, park4Height, park5Height, park6Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
+import { parkHeight, park2Height, park3Height, park4Height, park5Height, park6Height, park7Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
 
 // deterministic hash — same tower, same world, every run
 const fr = (i, salt) => {
@@ -1247,6 +1247,38 @@ function crowdLooks(crowd, saltBase, hueShift) {
 export const EAST_CROWD_LOOKS = crowdLooks(EAST_CROWD, 300, 1)
 export const QUARRY_CROWD_LOOKS = crowdLooks(QUARRY_CROWD, 330, 2)
 export const TERMINAL_CROWD_LOOKS = crowdLooks(TERMINAL_CROWD, 360, 3)
+
+// THE YARDS — freight hands at the shift hour (#9266), not plaza pedestrians:
+// leaners against the stack faces on the two faces the line never rides (the
+// west strip beside row A, the east faces of row B — the weaving lane and the
+// ledges stay clear), watchers on the ballast by the lamp row, one on his
+// phone, and one walker circuit on the worn rail head's edge (yard-track,
+// z -23: the circuit walks the ballast shoulder 1.4 south of the rail centre,
+// clear of the ridden steel and of the run-out's line east of x 334). Same
+// laws as the three districts: anchors inside PARK7 (x 288..336, z -48..48)
+// on flat ballast (park7Height 0), the YARDS_KIT clearance law, draw-only —
+// the sim never imports this, so nothing here can touch a rule.
+export const YARDS_CROWD = [
+    { x: 289.2, z: -37, ry: Math.PI * 0.5, kind: 'lean' },    // A1's west face
+    { x: 289.2, z: -17, ry: Math.PI * 0.5, kind: 'lean' },    // A3's west face
+    { x: 305.2, z: -29, ry: -Math.PI * 0.5, kind: 'lean' },   // B2's east face
+    { x: 305.2, z: 5, ry: -Math.PI * 0.5, kind: 'lean' },     // B5's east face
+    { x: 301.5, z: 31.5, ry: Math.PI * 0.8, kind: 'watch' },  // the lamp row
+    { x: 327.5, z: -19.5, ry: Math.PI * 1.2, kind: 'watch' },
+    { x: 308.5, z: 33, ry: -Math.PI * 0.4, kind: 'phone' },
+]
+// the walker circuit — a two-point shuttle on the rail head's edge, the
+// #8727 law generic over its seating field (park7Height's own floor)
+export const YARDS_WALKER = { path: [[321.5, -24.4], [333.5, -24.4]], speed: 1.15 }
+
+export function yardsCrowdPose(i, t) { return crowdIdlePose(YARDS_CROWD[i % YARDS_CROWD.length], park7Height, i, t) }
+export function yardsWalkerPose(i, t) { return shuttlePose(YARDS_WALKER, i, t, park7Height) }
+
+// the wardrobe law's fourth salt window (#7800 item 2): the yards' hands are
+// their own crowd, never the plaza's re-hued — 390/391 keeps the window off
+// east (300), quarry (330) and terminal (360).
+export const YARDS_CROWD_LOOKS = crowdLooks(YARDS_CROWD, 390, 4)
+export const YARDS_WALKER_LOOKS = crowdLooks([YARDS_WALKER], 391, 5)
 
 // #8820 — THE TERMINAL: the sixth park's grade — the FIRST indoors. Every
 // other park wears the sky as its ceiling; the terminal wears a roof, and
