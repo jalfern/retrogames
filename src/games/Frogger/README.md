@@ -118,16 +118,22 @@ deaths and ≥2850 homes with the alligator lane in the river.
   49-seed gapsweep holds at zero deaths / ≥2850 homes. Pinned by the #9402
   block: jaw cycle, open-mouth death, closed-mouth ride, rider catch, snap
   distinctness, shell wiring (19 checks; proved red by disabling the jaws).
-- **Submerged turtles are nearly invisible**: when a turtle lane dives, the
+- ~~**Submerged turtles are nearly invisible**: when a turtle lane dives, the
   shell draws only a faint shell hint and two bubble arcs — the row that
   drowns a riding frog is the faintest read on the board (scout screenshot
-  evidence). Open — a readability pass would tell the dive BEFORE it happens
-  (the water darkening and bubbles rising as the phase turns), not just mark
-  the absence after.
-- **A home-row gap death rings a water ripple over grass**: missing every home
-  column uses the default water death style, so the mark reads as water on a
-  green band the board never marks as water. Open — the home-row gap needs its
-  own death mark (a stumble off the lily pad), not the river's ripple.
+  evidence).~~ **CLOSED by #9506** (QA gpu3090): the dive row reads at a
+  glance now — each submerged turtle is a green shell silhouette under a
+  water sheen with a rising bubble trail (per cell, same footprint as the
+  surfaced shell), and the lane stirs warning bubbles over its shells in the
+  last 45 ticks before it goes under (the window the attract seat treats as
+  "diving soon"). The tell is draw-only; the sim's dive law is untouched.
+- ~~**A home-row gap death rings a water ripple over grass**: missing every
+  home column uses the default water death style, so the mark reads as water
+  on a green band the board never marks as water.~~ **CLOSED by #9506** (QA
+  gpu3090): the gap is its own death — cause `homegap`, a dark hole opening
+  in the grass band with debris flicking out, and a short dry drop-thud
+  instead of the splash (#1508's distinct-death law). Pinned by the #9506
+  block: style distinctness + the hop event reporting `homegap`.
 - **The WATCH toast covers the board on short viewports**: at 720p the fixed
   toast sits over the HUD/home rows and hides the frog in watch mode. Open —
   shell-shared (`WatchButton.jsx`), so the fix belongs to the toast's

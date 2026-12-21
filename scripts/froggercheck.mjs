@@ -135,6 +135,21 @@ console.log('off-board death is distinct from a water splash')
     ok(!/cause === 'time' \? '#ffe14d' : 'rgba\(160,210,255/.test(src), 'no hard-coded blue ring for every death')
 }
 
+// ------------------------------------- home-gap death is not water (#9506) ----
+// The gap between homes is the grass band: its death must carry its own mark,
+// never the water ripple ringing over land (#1508's distinct-death law again).
+console.log('home-gap death is distinct from a water splash')
+{
+    const hg = deathStyle('homegap')
+    const water = deathStyle('water')
+    ok(hg.kind !== water.kind, 'home-gap death does not reuse the water ripple', `${hg.kind} vs ${water.kind}`)
+    ok(hg.color !== water.color, 'home-gap death carries its own colour', `${hg.color} vs ${water.color}`)
+    ok(hg.kind !== deathStyle('car').kind && hg.kind !== deathStyle('off').kind
+        && hg.kind !== deathStyle('gator').kind, 'home-gap keeps its own kind among all marks', hg.kind)
+    const src3 = readFileSync('src/games/Frogger/index.jsx', 'utf8')
+    ok(!/rgba\(8,32,56,0\.55\)/.test(src3), 'the invisible smudge shell does not come back (#9506)')
+}
+
 // ---------------- the alligator row (#9402 scout, Wikipedia §Gameplay) -------
 // "The upper half consists of a river with logs, alligators, and turtles… By
 // jumping on swiftly moving logs and the backs of alligators and turtles, the
@@ -512,6 +527,12 @@ console.log('duel & tell (#3676): alternating 2P, row-entry pause, time bonus')
     g8.frog.row = 1; g8.frog.x = 6 * CELL + CELL / 2; g8.frog.bestRow = 1
     const ev8 = tickFrogger(g8, { dx: 0, dy: -1 })
     ok(ev8.died === 'wall' && ev8.home === 0, 'a filled nest reports died, not home', `died ${ev8.died} home ${ev8.home}`)
+
+    // #9506 — a gap between homes is not water: the hop event must say homegap.
+    const g8b = makeRun(4242)
+    g8b.frog.row = 1; g8b.frog.x = 3 * CELL + CELL / 2; g8b.frog.bestRow = 1
+    const ev8b = tickFrogger(g8b, { dx: 0, dy: -1 })
+    ok(ev8b.died === 'homegap' && ev8b.home === 0, 'a home-row gap reports homegap, not water', `died ${ev8b.died}`)
 
     // The tell is a human-seat law: the watch planner's dt arithmetic stays
     // exact (certified pins #2869/#1776 cannot desync), and the attract demo

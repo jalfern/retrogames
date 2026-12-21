@@ -9,7 +9,7 @@ import { attractFrame, DIM, estWidth } from './attract.js'
 import { OPENING_VERSE, ONE_UP_STING, GAME_OVER_STING, freqOf } from './tunes.js'
 import {
     CELL, COLS, W, HOME_ROW, RIVER_TOP, RIVER_BOT, MEDIAN_ROW, ROAD_TOP, ROAD_BOT, START_ROW,
-    TIME_LIMIT, HOP_ANIM, DIE_ANIM, DIVE_CYCLE, ROW_FREEZE, SCORE_WRAP,
+    TIME_LIMIT, HOP_ANIM, DIE_ANIM, DIVE_CYCLE, DIVE_UP, ROW_FREEZE, SCORE_WRAP,
     makeRun, tickFrogger, hop as simHop, supportAt as simSupportAt, spansOf, surfaced, houseAt, deathStyle, bankEdgeX, stateHash, jawOpen,
 } from './sim.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
@@ -121,6 +121,10 @@ const FroggerGame = () => {
                 // bite noise, distinct from the water splash and the bonk.
                 audioController.playSweep(900, 240, 0.1, 'square', 0.13)
                 audioController.playNoise(0.1, 0.12)
+            } else if (cause === 'homegap') {
+                // #9506 — dropping into the gap between homes: a short dry
+                // drop-thud, no water splash over the grass band (#1508).
+                audioController.playSweep(220, 55, 0.16, 'square', 0.13)
             } else {
                 audioController.playSweep(320, 60, 0.35, 'sawtooth', 0.15)
                 audioController.playNoise(0.25, 0.15)
@@ -587,19 +591,36 @@ const FroggerGame = () => {
         // head + eye on the drift side, flippers on a 2-frame swim cycle.
         // Rects only — the board's pixel language; the old concentric circles
         // read as a life ring, hiding the dive mechanic.
-        const drawTurtles = (x, w, h, up, dir, tick) => {
+        const drawTurtles = (x, w, h, up, dir, tick, warn) => {
+            const n = Math.round(w / CELL)
             if (!up) {
-                ctx.fillStyle = 'rgba(8,32,56,0.55)'        // the shell under the surface
-                ctx.fillRect(x + CELL / 2 - 6, h - 6, 12, 4)
-                ctx.fillStyle = 'rgba(255,255,255,0.45)'
-                for (let i = 0; i < 3; i++) {
-                    ctx.beginPath()
-                    ctx.arc(x + CELL / 2 + i * CELL, h - 7 + ((i % 2) * 3), 2, 0, Math.PI * 2)
-                    ctx.fill()
+                // #9506 — the dive row reads at a glance: each submerged turtle
+                // is a green shell silhouette under a water sheen with a rising
+                // bubble trail. The old dark-blue smudge was invisible on the
+                // river bands, so the row that drowns riders was the faintest
+                // read on the whole board.
+                for (let i = 0; i < n; i++) {
+                    const cx = x + CELL / 2 + i * CELL
+                    ctx.fillStyle = '#1f6b2f'                   // shell body, underwater
+                    ctx.fillRect(cx - 7, h - 9, 14, 8)
+                    ctx.fillStyle = '#123f1e'                   // plate seams
+                    ctx.fillRect(cx - 1, h - 9, 1, 8)
+                    ctx.fillRect(cx - 7, h - 5, 14, 1)
+                    ctx.fillStyle = '#3f9f4d'                   // rim light, muted
+                    ctx.fillRect(cx - 5, h - 10, 10, 2)
+                    ctx.fillStyle = 'rgba(16,55,88,0.45)'       // water tint sinks it
+                    ctx.fillRect(cx - 7, h - 10, 14, 10)
+                    ctx.fillStyle = 'rgba(255,255,255,0.35)'    // surface sheen line
+                    ctx.fillRect(cx - 7, h - 7, 14, 1)
+                    ctx.fillStyle = 'rgba(255,255,255,0.6)'     // bubble trail
+                    for (let b = 0; b < 2; b++) {
+                        const by = h - 13 - ((Math.floor(tick / 6) + i * 2 + b * 3) % 6)
+                        ctx.fillRect(cx - 3 + b * 6, by, 1, 1)
+                        ctx.fillRect(cx - 2 + b * 6, by - 1, 1, 1)
+                    }
                 }
                 return
             }
-            const n = Math.round(w / CELL)
             for (let i = 0; i < n; i++) {
                 const cx = x + CELL / 2 + i * CELL
                 const fin = (Math.floor(tick / 9) + i) % 2  // swim frame
@@ -628,6 +649,18 @@ const FroggerGame = () => {
                 ctx.fillRect(cx + 6, h - 9 + fin, 2, 3)
                 ctx.fillRect(cx - 8, h - 2 - fin, 2, 3)
                 ctx.fillRect(cx + 6, h - 2 - fin, 2, 3)
+            }
+            if (warn) {
+                // #9506 — pre-dive tell: bubbles stir up over the shells a beat
+                // before the lane goes under, so the drowning row warns itself.
+                ctx.fillStyle = 'rgba(255,255,255,0.7)'
+                for (let i = 0; i < n; i++) {
+                    const cx = x + CELL / 2 + i * CELL
+                    const ph = Math.floor(tick / 5) % 4
+                    ctx.fillRect(cx - 5, h - 14 - ph, 2, 2)
+                    ctx.fillRect(cx + 3, h - 17 - ((ph + 2) % 4), 2, 2)
+                    ctx.fillRect(cx - 1, h - 20 - ((ph + 1) % 3), 1, 1)
+                }
             }
         }
 
@@ -738,7 +771,10 @@ const FroggerGame = () => {
                     if (s.x > W || s.x + s.w < 0) return
                     if (lane.kind === 'log') drawLog(s.x, s.w, y + CELL / 2)
                     else if (lane.kind === 'gator') drawGator(s.x, s.w, y + CELL / 2, lane.dir, jawOpen(lane))
-                    else drawTurtles(s.x, s.w, y + CELL / 2, surfaced(lane), lane.dir, gs.tickN)
+                    // #9506 — warn a beat before the lane dives (same 45-tick
+                    // window the attract seat treats as "diving soon").
+                    else drawTurtles(s.x, s.w, y + CELL / 2, surfaced(lane), lane.dir, gs.tickN,
+                        lane.dive && surfaced(lane) && DIVE_UP - (lane.t % DIVE_CYCLE) < 45)
                 })
                 // #3692 — the lady frog rides her log (drawn on top of it; the
                 // player's frog may overlap her, as on the cabinet).
@@ -854,6 +890,19 @@ const FroggerGame = () => {
                     ctx.moveTo(sx - s, yy - s); ctx.lineTo(sx + s, yy + s)
                     ctx.moveTo(sx + s, yy - s); ctx.lineTo(sx - s, yy + s)
                     ctx.stroke()
+                } else if (st.kind === 'hole') {
+                    // #9506 — the gap between homes: a dark hole opens in the
+                    // grass band with debris flicking out. The water ring over
+                    // land is gone (#1508's distinct-death law).
+                    const yy = frog.row === 0 ? HUD_H + 6 : rowMid(frog.row)
+                    ctx.fillStyle = 'rgba(3,12,5,0.85)'
+                    ctx.fillRect(frog.x - (4 + 8 * p), yy - (2 + 4 * p), 8 + 16 * p, 4 + 8 * p)
+                    ctx.fillStyle = st.color
+                    for (let i = 0; i < 3; i++) {
+                        const a = i * 2.1 + 0.6
+                        ctx.fillRect(frog.x + Math.cos(a) * (6 + 10 * p) - 1,
+                            yy + Math.sin(a) * (4 + 6 * p) - 1, 2, 2)
+                    }
                 } else {
                     ctx.strokeStyle = st.color
                     ctx.beginPath()
