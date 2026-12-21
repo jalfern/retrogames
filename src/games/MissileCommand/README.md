@@ -355,3 +355,16 @@ npm run attractcheck              # attract screen rule 6
   #3760, documents only the three-button law), and the fidelity law forbids
   inventing arcade angles (the game-number-table BLOCKED precedent above). If
   a sourced chart ever lands on the shelf, model the arcs and retire this line.
+- **CLOSED (#9664)** The over card never says what the raid scored — a
+  score-attack game whose death ceremony hides the score. Solo THE END
+  carried only the record (BEST / blinking NEW BEST, #9540 item 6) and the
+  rematch hint; the run's own number lived only in the 24 px top HUD row,
+  which the death's own bursts can cover (scout 2026-12-21, end-card shot
+  caught mid-burst). Hot-seat already printed both books on its card
+  (#3630 slice 2) — solo was the seat that went quiet. House law runs the
+  other way: the over card carries run + record + NEW tag (SkyhookSalvage's
+  `SCORE · TOP · NEW HIGH SCORE`, the #9454 family). The solo card now wears
+  `SCORE: <n>` in white under THE END, and the BEST/NEW BEST line and the
+  rematch hint step down to make room; 2P is untouched (its card already
+  shows both books). Pinned in missilecmdcheck — three source pins: the
+  score line, the BEST step-down, the hint step-down.
