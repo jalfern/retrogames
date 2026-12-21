@@ -55,6 +55,7 @@ export const CORE_Y = [92, 148]  // the twin cores' lanes on the Phase-2 face
 // #2911 LEG 3 — the arcade's Stage 2: the convoy's last stretch ends at the
 // gate that walks. STAGE_END3 is short on purpose: the dread IS the run.
 export const STAGE_END3 = 340 // camX where the Dobkeratops locks the screen
+export const STAGE_END4 = 800 // #9596 camX where the second road's own clear lands
 // #8493 the fork at the leg-1 gate: the cabinet's disc hole. It opens the
 // tick the Phase-1 heart stops and stays open through the death cascade —
 // dive into it and the next leg runs as the hidden road; miss it and the
@@ -556,6 +557,7 @@ const LEG_IDX_OFF = [0, 50, 70]
 // stage always has; loop >= 1 merges the leg's closing ranks, sorted by camX
 // (sort is stable, so every base trigger keeps its authored order).
 export function scheduleFor(leg, loop) {
+    if (leg === 4) return scheduleForSecond(loop) // #9596 the second road's own table
     const base = LEG_BASE[leg - 1]
     const off = LEG_IDX_OFF[leg - 1]
     if (Math.min(loop, RAMP.cap) < 1) return base.map((w, i) => ({ ...w, idx: off + i, fired: false }))
@@ -1234,6 +1236,42 @@ export function scheduleForAlt3(loop) {
     return merged.map((w, i) => ({ ...w, idx: i, fired: false }))
 }
 
+// #9596 the second road — the wound's own country beyond the gate's fall:
+// formation-first, corridor-heavy; the field fights as gardens and walls
+// instead of lone hunters. Authored y/d only — zero rng, so the tuned stream
+// of every seed stays where the cabinet put it.
+export const WAVES_SECOND = [
+    { at: 40, spawn: [   // the country opens in two staggered rows
+        { kind: 'larva', d: 0, y: 78 }, { kind: 'larva', d: 18, y: 128 },
+        { kind: 'larva', d: 36, y: 168 }, { kind: 'larva', d: 62, y: 96 },
+        { kind: 'larva', d: 80, y: 146 }, { kind: 'larva', d: 98, y: 60, dive: 1 } ] },
+    { at: 120, seg: { y0: FIELD_TOP, y1: 92, len: 140 } },
+    { at: 155, seg: { y0: 138, y1: FIELD_BOT, len: 140, turret: 140 } },
+    { at: 235, rear: { y: 140 } },
+    { at: 285, spawn: [
+        { kind: 'larva', d: 0, y: 110, dive: 1 }, { kind: 'larva', d: 14, y: 150 },
+        { kind: 'larva', d: 28, y: 70 }, { kind: 'larva', d: 42, y: 120, dive: 1 } ], fcap: 1 },
+    { at: 345, dlc: { y: 118 } },
+    { at: 395, pod: { y: 92, missiles: 2 } },
+    { at: 450, seg: { y0: FIELD_TOP, y1: 84, len: 150 }, spawn: [
+        { kind: 'larva', d: 0, y: 150 }, { kind: 'larva', d: 22, y: 108 } ] },
+    { at: 530, rear: { y: 96 } },
+    { at: 580, spawn: [   // the last garden — dense, diving, under cover
+        { kind: 'larva', d: 0, y: 64, dive: 1 }, { kind: 'larva', d: 16, y: 118 },
+        { kind: 'larva', d: 32, y: 164, dive: 1 }, { kind: 'larva', d: 48, y: 92 },
+        { kind: 'larva', d: 64, y: 138, dive: 1 } ], ocap: { y: 104 } },
+    { at: 660, seg: { y0: 142, y1: FIELD_BOT, len: 160, turret: 160 } },
+    { at: 720, spawn: [   // the road's send-off: one deep arc, then the clear
+        { kind: 'larva', d: 0, y: 120 }, { kind: 'larva', d: 26, y: 88 },
+        { kind: 'larva', d: 52, y: 152 } ] },
+]
+
+export function scheduleForSecond(loop) {
+    if (Math.min(loop, RAMP.cap) < 1) return WAVES_SECOND.map((w, i) => ({ ...w, idx: i, fired: false }))
+    const merged = [...WAVES_SECOND, ...(LOOP_EXTRA[3] || [])].sort((a, b) => a.at - b.at)
+    return merged.map((w, i) => ({ ...w, idx: i, fired: false }))
+}
+
 // #8508 the hidden road's leg 3: its own bridgehead — the road's own table
 // and the road's sky (routeSky stays taken; the wound never reverts), ending
 // at the road's own gate. Field, schedule and camera reset like the straight
@@ -1348,6 +1386,30 @@ export function startBeyond(gs) {
     }
     gs.banner = 0
     gs.events.push('beyondrise')
+}
+
+// #9596 the road forks again: the wound's fall does not end the taken road —
+// a second road opens beyond it, the cabinet's whole other place. Its own sky
+// (routeSky 2 — the ash-and-ember country), its own field language and its own
+// clear at STAGE_END4. Route 0 never sees this door: the straight road's gate
+// still clears byte for byte (#2911's law stands).
+export function startSecondRoad(gs) {
+    gs.leg = 4
+    gs.camX = 0
+    gs.camLock = false
+    gs.enemies.length = 0
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.shots.length = 0
+    gs.caps.length = 0
+    gs.pending.length = 0
+    gs.schedule = scheduleForSecond(gs.loop)
+    gs.banner = 0
+    gs.routeSky = 2 // #9596 the second road's own sky step
+    if (gs.pod && gs.pod.state === 'park') gs.pod.x = gs.camX + W - POD.parkPad
+    if (gs.wing && gs.wing.pod && gs.wing.pod.state === 'park') gs.wing.pod.x = gs.camX + W - POD.parkPad
+    gs.legAt = gs.tick
+    gs.events.push('secondroad')
 }
 
 // the maw's answer: a telegraphed fan of three fireballs aimed at the nearer
@@ -1831,13 +1893,15 @@ function runWorld(gs, pad, frozen, pad2) {
     if (gs.seatAnn > 0) gs.seatAnn -= 1     // #2980 the return wink (juice, never hashed)
 
     // --- camera: right only, ever; LEG 2 ends at the twin-core fortress,
-    // LEG 3 (#2911) at the walking gate
+    // LEG 3 (#2911) at the walking gate, LEG 4 (#9596) at the second road's
+    // own clear
     if (!gs.camLock) {
         gs.camX += gs.scroll
-        const end = gs.leg === 3 ? STAGE_END3 : gs.leg === 2 ? STAGE_END2 : STAGE_END
+        const end = gs.leg === 4 ? STAGE_END4 : gs.leg === 3 ? STAGE_END3 : gs.leg === 2 ? STAGE_END2 : STAGE_END
         if (gs.camX >= end) {
             gs.camX = end
-            if (gs.leg === 3) startDobk(gs)
+            if (gs.leg === 4) stageClear(gs) // #9596 the second road's own clear
+            else if (gs.leg === 3) startDobk(gs)
             else if (gs.leg === 2) startPhase2(gs)
             else startPhase1(gs)
         }
@@ -2200,7 +2264,10 @@ function runWorld(gs, pad, frozen, pad2) {
             // #9199: the road's gate fall wakes the wound beyond it — the fork
             // buys a DIFFERENT fight, the cabinet's whole second place. The
             // straight road's gate still ends the stage, byte for byte.
+            // #9596: and the wound's own fall does not end the road either —
+            // the fork forks again: the second road opens beyond the mass.
             if (gs.route === 1 && !dk.beyond) startBeyond(gs)
+            else if (gs.route === 1) startSecondRoad(gs)
             else stageClear(gs)
         }
     }

@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -1752,8 +1752,9 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
 { // THE WOUND BEYOND THE ROAD'S GATE: the taken road's gate fall wakes a
   // pinned mass behind it — sealed hide until the fissure gapes, an authored
   // rotation (spore ring, gap wave, aimed lance) with zero rng, a race past
-  // half pool, and a death that is the road's clear. The straight road's
-  // gate still ends the stage, byte for byte.
+  // half pool. #9596: the mass's fall is no longer the road's clear — it hands
+  // the taken road to the second road below. The straight road's gate still
+  // ends the stage, byte for byte.
     const tankBeyond = (seed = 5) => {
         const gs = makeGame(seed)
         gs.p1 = null; gs.p2 = null
@@ -1826,7 +1827,7 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     for (let t = 0; t < 300; t++) { step(rg, {}); if (rg.events.includes('beyondrage')) rages++; rg.events.length = 0 }
     r.check('#9199: past half pool the heart races — hotter, shorter, and the race is flagged once',
         rages === 1 && rg.dobk.raged === 1 && rg.dobk.beats > 1, `rages ${rages} beats ${rg.dobk.beats}`)
-    // the mass dies in its own voice, and its death train is the road's clear
+    // the mass dies in its own voice, and #9596 hands the road to the second road
     const dl = tankBeyond()
     dl.dobk.hp = 1
     dl.dobk.mouth = 'open'; dl.dobk.mouthT = 46 // force the gape — the only door
@@ -1841,8 +1842,9 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
         died && sawVoice && dl.mode === 'play' && dl.dobk.dyingT > 0, `died=${died} voice=${sawVoice} mode=${dl.mode}`)
     dl.dobk.dyingT = 2
     for (let t = 0; t < 4; t++) { step(dl, {}); dl.events.length = 0 }
-    r.check("#9199: the mass's fall clears the taken road", dl.mode === 'clear' && dl.cleared && !dl.dobk,
-        `mode ${dl.mode} cleared ${dl.cleared} dobk ${!!dl.dobk}`)
+    r.check("#9596: the mass's fall does not end the road — the fork forks again, the second road opens",
+        dl.mode === 'play' && !dl.cleared && dl.leg === 4 && !dl.dobk && dl.routeSky === 2,
+        `mode ${dl.mode} cleared ${dl.cleared} leg ${dl.leg} dobk ${!!dl.dobk} sky ${dl.routeSky}`)
     // the mass has no alley: the gate's under-belly sky is wall here
     const wl = tankBeyond()
     wl.ship.inv = 0; wl.ship.y = FIELD_BOT - 6; wl.ship.x = wl.dobk.x + 1
@@ -1863,6 +1865,46 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     const hA = tankBeyond(), hB = tankBeyond()
     hB.dobk.hp -= 1
     r.check('#9199: the mass is sim truth — stateHash covers it', stateHash(hA) !== stateHash(hB), `${stateHash(hA)} vs ${stateHash(hB)}`)
+}
+
+// --------------------------- #9596 the road forks again — the second road ---
+{ // THE SECOND ROAD: the wound's fall opens a whole further place — its own
+  // sky step, its own field table, its own distance and its own clear. Route 0
+  // never sees the door: the straight road's gate still clears, byte for byte
+  // (the #9199 law above stands).
+    const toSecond = (seed = 5) => {
+        const gs = makeGame(seed)
+        gs.p1 = null; gs.p2 = null
+        gs.route = 1
+        gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999
+        gs.dobk.dyingT = 1
+        step(gs, {}) // the gate's fall — the wound wakes
+        gs.dobk.dyingT = 1
+        step(gs, {}) // the wound's fall — the second road opens
+        gs.events.length = 0
+        return gs
+    }
+    const gs = toSecond()
+    r.check("#9596: the wound's fall opens leg 4 — the field is the road now, no clear",
+        gs.mode === 'play' && !gs.cleared && gs.leg === 4 && !gs.dobk && gs.routeSky === 2 && gs.camX === 0 && !gs.camLock,
+        `mode ${gs.mode} leg ${gs.leg} sky ${gs.routeSky} camX ${gs.camX} lock ${gs.camLock}`)
+    r.check('#9596: the second road wears its own field table — every wave authored, none past the clear',
+        gs.schedule.length === WAVES_SECOND.length && gs.schedule[0].at === 40 && gs.schedule.every((wv) => wv.at <= STAGE_END4),
+        `waves ${gs.schedule.length} first@${gs.schedule[0] ? gs.schedule[0].at : '-'} last@${gs.schedule[gs.schedule.length - 1] ? gs.schedule[gs.schedule.length - 1].at : '-'}`)
+    // the road flies its own distance and ends at its own clear
+    const fly = toSecond()
+    let ft = 0
+    while (fly.mode === 'play' && ft < 20000) { fly.ship.inv = 999999; step(fly, { right: true }); ft++ }
+    r.check('#9596: the second road ends at its own clear — STAGE_END4, the loop climbs',
+        fly.mode === 'clear' && fly.cleared && fly.camX === STAGE_END4 && ft < 20000,
+        `mode ${fly.mode} camX ${fly.camX} ticks ${ft}`)
+    // zero rng: the same seed flies the identical road
+    const hA2 = toSecond(9), hB2 = toSecond(9)
+    for (let t = 0; t < 240; t++) { hA2.ship.inv = 999999; hB2.ship.inv = 999999; step(hA2, { right: true }); step(hB2, { right: true }) }
+    r.check('#9596: the second road is sim truth — the same seed flies the identical road',
+        stateHash(hA2) === stateHash(hB2), `${stateHash(hA2)} vs ${stateHash(hB2)}`)
 }
 
 // ------------- #2915 special pods: DOUBLE and SPEED UP (capsule list) ------

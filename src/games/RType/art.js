@@ -500,6 +500,15 @@ const WORLD = {
         wash: [[195, 95, 50, 0.1], [150, 50, 60, 0.07]],
         edge: '#3a1c22',
     },
+    // #9596 the second road — ash-and-ember country beyond the wound: the
+    // charcoal sky is the country the wound grew from, burnt down to embers.
+    4: {
+        sky: ['#0b0908', '#161110', '#221a15'],
+        neb: [[190, 92, 42, 0.24], [122, 62, 32, 0.2], [212, 142, 72, 0.14]],
+        haze: [182, 132, 92, 0.12],
+        wash: [[162, 82, 42, 0.1], [92, 62, 46, 0.06]],
+        edge: '#3a2a1c',
+    },
 }
 // #8493 the hidden road's own sky: orbit's far side — bruised violets where the
 // straight road keeps cold steel, the road's own atmosphere once the disc is
