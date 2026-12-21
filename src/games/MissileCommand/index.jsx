@@ -449,6 +449,13 @@ const MissileCommandGame = () => {
         }
 
         const handleKeyDown = (e) => {
+            // #9540 item 4 — the arcade's discrete-press law (MissileBattle's
+            // keepplay law, verbatim): a held button is ONE press. The browser
+            // re-delivers a held key as auto-repeat keydowns (~24 Hz), and the
+            // fire paths below answer every keydown — holding Space
+            // machine-gunned 13 interceptors in 0.55 s. Auto-repeat is not a
+            // press; swallow it before anything else reads the event.
+            if (e.repeat) return
             if (e.key === '?' || (e.shiftKey && e.key === '/')) {
                 const newState = !pausedRef.current
                 pausedRef.current = newState
