@@ -106,6 +106,8 @@ const Bob = () => {
                 if (e.type === 'blow') audioController.playSweep(300, 520, 0.08, 'sine', 0.05)
                 else if (e.type === 'trap') { say('TRAPPED!'); audioController.playSweep(620, 300, 0.14, 'sine', 0.07); burst(e.x, e.y, 5, '#cfe8ff'); ring(e.x, e.y, '#bfe0ff') }
                 else if (e.type === 'pop') { say(`x${e.chain} +${e.pts}`); audioController.playNoise(0.06, 0.07); audioController.playSweep(400 + e.chain * 90, 1200 + e.chain * 120, 0.16, 'square', 0.08); burst(e.x, e.y, 9, '#9fd8ff'); ring(e.x, e.y, '#dff0ff'); shake = Math.min(2 + e.chain, 7) }
+                else if (e.type === 'hatch') { say('HATCHED!'); audioController.playSweep(480, 920, 0.1, 'sine', 0.05); burst(e.x, e.y, 6, '#ffe9a0') }
+                else if (e.type === 'babyPop') { say(`BABY +${e.pts}`); audioController.playNoise(0.05, 0.06); audioController.playSweep(720 + e.chain * 70, 1500, 0.14, 'square', 0.07); burst(e.x, e.y, 8, '#ffd9a0'); ring(e.x, e.y, '#fff0c0'); shake = Math.min(2 + e.chain, 6) }
                 else if (e.type === 'popFree') audioController.playSweep(500, 700, 0.06, 'sine', 0.04)
                 else if (e.type === 'escape') { say('IT ESCAPED!'); audioController.playSweep(320, 180, 0.2, 'sawtooth', 0.06) }
                 else if (e.type === 'calm') { say('COOLED OFF'); audioController.playSweep(260, 130, 0.22, 'sine', 0.05); burst(e.x, e.y, 5, '#ffd9a0') }
@@ -484,6 +486,24 @@ const Bob = () => {
             }
         }
         const drawEnemy = (e) => {
+            if (e.state === 'trap') return
+            if (e.baby) {
+                // The baby (#9484): the species' own body at 62% — the hop
+                // ride is the sim's (e.y bounces), the frame only scales.
+                // The hatch grace flashes (#9484): the window where the baby
+                // is not yet deadly is VISIBLE, never hidden.
+                ctx.save()
+                if (e.grace > 0 && (gs.tick >> 2) % 2 === 1) ctx.globalAlpha = 0.35
+                ctx.translate(e.x, e.y)
+                ctx.scale(0.62, 0.62)
+                ctx.translate(-e.x, -e.y)
+                drawEnemyBody(e)
+                ctx.restore()
+                return
+            }
+            drawEnemyBody(e)
+        }
+        const drawEnemyBody = (e) => {
             const blinkA = e.angry && (gs.tick >> 2) % 2 === 0
             if (e.state === 'trap') return
             if (e.kind === 'boss') {
@@ -1036,7 +1056,7 @@ const Bob = () => {
                     `lv ${gs.level + 1} ${gs.lv.name} score ${gs.score} lives ${gs.lives} chain ${gs.chain} letters ${gs.letterProg}/6`,
                     `player ${gs.players.map((p) => `${p.x.toFixed(0)},${p.y.toFixed(0)}${p.power || ''}${p.deadT ? ' DEAD' : ''}`).join(' | ')}`,
                     `bubbles ${gs.bubbles.map((b) => `${b.kind}${b.trapped ? '(trap)' : ''}${b.letter || ''}`).join(',') || 'none'} door ${gs.door.open ? 'OPEN' : 'shut'} blubbas ${gs.blubbas.length} linger ${gs.lingerT}`,
-                    gs.enemies.map((e) => `${e.kind} ${e.state}${e.angry ? '!' : ''}${e.snail ? '~' : ''}@${e.x.toFixed(0)},${e.y.toFixed(0)}`).join('\n') || 'no enemies',
+                    gs.enemies.map((e) => `${e.kind} ${e.state}${e.angry ? '!' : ''}${e.snail ? '~' : ''}${e.baby ? 'b' : ''}${e.falling ? 'v' : ''}@${e.x.toFixed(0)},${e.y.toFixed(0)}`).join('\n') || 'no enemies',
                 ],
                 actions: [
                     { label: 'PROGNOSIS', run: () => { const r = plan(0, { maxTicks: 60000 }); return `pilot on seed 0 reaches level ${r.levelsCleared + 1} (deaths ${r.deaths})` } },
