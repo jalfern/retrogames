@@ -3,7 +3,7 @@
 // pins use) against whatever sim.js currently holds, and print survival,
 // banks, waves, rescues and per-seed life-spend. Research tool: it reports,
 // it pins nothing. `npm run watchmeasure` prints both sets side by side.
-import { createSim, watchRoute, groundAt } from '../src/games/Defender/sim.js'
+import { createSim, watchRoute, groundAt, isBorn } from '../src/games/Defender/sim.js'
 import { seedRng } from '../src/utils/gameContract.js'
 
 // Death taxonomy (#3445 mortality): evaluate the sim's own kill conditions on
@@ -22,6 +22,7 @@ const killProbe = (w) => {
     const px = ((p.x + p.vx) % 4000 + 4000) % 4000
     if (groundAt(w.terrain, px) - py < 8) return 'terrain'
     for (const e of w.enemies) {
+        if (!isBorn(e, w.tick)) continue // #9669: pending members cannot kill — they are not in the level
         const ex = ((e.x + e.vx) % 4000 + 4000) % 4000
         if (Math.abs(ex - px) < 18 && Math.abs(e.y + e.vy - py) < 16) return 'enemy'
     }
@@ -68,7 +69,7 @@ export const patrol = (base, autopsy = false, horizon = 9000) => {
             const probe = killProbe(w)
             const hauling = w.carrying !== null
             const snap = autopsy && (probe === 'terrain' || probe === 'enemy')
-                ? { x: w.player.x, y: w.player.y, vx: w.player.vx, vy: w.player.vy, facing: w.player.facing, carry: hauling, enemies: w.enemies.map(e => ({ x: e.x, y: e.y, vx: e.vx, vy: e.vy, type: e.type })) }
+                ? { x: w.player.x, y: w.player.y, vx: w.player.vx, vy: w.player.vy, facing: w.player.facing, carry: hauling, enemies: w.enemies.filter((e) => isBorn(e, w.tick)).map(e => ({ x: e.x, y: e.y, vx: e.vx, vy: e.vy, type: e.type })) } // #9669: the autopsy reads the level as it stood — pending members are not in it
                 : null
             const inp = watchRoute(w)
             w.step(inp)
