@@ -203,6 +203,22 @@ section('GROUND (the jump gate is not a coin flip — a resting body can jump ev
         s.step(g, { jumpEdge: true })
         ok(!g.p.onGround && g.p.vy < 0, 'a ground jump issued while resting did not launch the body')
     }
+    {
+        // #9616 — the jump speaks: ART.md rule 4 names it, and every other
+        // action already had a voice. The event rides the physics branch —
+        // a ground jump emits `jump`, the space jump's second press emits
+        // `jump2`, and the sink is the player's only (ghosts stay pure).
+        const g = s.makeGame()
+        g.abil.sjump = true
+        let tj = -1, t2 = -1
+        for (let t = 1; t <= 60 && (tj < 0 || t2 < 0); t++) {
+            const evts = s.step(g, { jumpEdge: t === 2 || t === 30 }).events
+            if (evts.some(e => e.type === 'jump') && tj < 0) tj = t
+            if (evts.some(e => e.type === 'jump2') && t2 < 0) t2 = t
+        }
+        ok(tj === 2, `the ground jump emitted no 'jump' event (tick ${tj}) — the cave's most-pressed action is still silent`)
+        ok(t2 > tj, `the space jump's second press emitted no 'jump2' event (tick ${t2}) — the signature move is still silent`)
+    }
 }
 
 // --------------------------------------------------------------- hazards ----
