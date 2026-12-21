@@ -15,7 +15,10 @@
 //      throttle > 0.5 in the same sample (the frozen sim law #3276/#3281:
 //      that pair, airborne, is the +150/0.4 s handstand; tidaldrive proves
 //      the law on keys, this proves the touch path into it)
-//   4. SPIN / BOOST buttons land on the pad the sim reads (held.a / held.b)
+//   4. SPIN / BOOST buttons land on the pad the sim reads (held.a / held.b),
+//      each release clears its field, and SPIN leaves b alone — BOOST runs
+//      FIRST on a fresh pad: the old A-then-B order proved the #9780 release
+//      latch (fieldOf mapped null to 'b'), not the button
 //   5. the BRAKE button alone lands brake (its own rail — #2324)
 //   6. airborne, a deliberate mid-size diagonal throw (raw |steer| 0.639 —
 //      BELOW the sim's 0.7 air-lock) still LOCKS the barrel roll: game-side
@@ -84,7 +87,8 @@ try {
     const legs = ['stick-up drives the sim (throttle)',
         'stick-up + BRAKE = the handstand commit bytes (brake ∧ throttle > 0.5)',
         'stick-left steers (heading turns)',
-        'SPIN button lands on pad.a', 'BOOST button lands on pad.b',
+        'SPIN button lands on pad.a', 'BOOST button lands on pad.b (fresh, first touch)',
+        'BOOST release clears pad.b', 'SPIN release clears pad.a and leaves pad.b alone (no latch)',
         'BRAKE rail lands brake',
         'airborne diagonal throw locks the roll (capture shaping)',
         'water steer stays raw (capture is airborne-only)',
@@ -129,16 +133,31 @@ try {
             `heading ${h0.toFixed(2)}→${turned.heading.toFixed(2)} rad`)
 
         // --- 4. SPIN / BOOST buttons land on the pad the sim reads ------------------
-        await touch('touchStart', [{ x: aBtn.x, y: aBtn.y, id: 1 }])
-        await wait(250)
-        const pA = await pad()
-        await touch('touchEnd', [])
+        // #9780 scout: the old order (A first, then B) PROVED THE LATCH, NOT THE
+        // BUTTON — setActCode's fieldOf mapped null to 'b', so every release
+        // pressed B: A's touchEnd left held.b=true, and the B touch (whose own
+        // press was skipped, pf===nf) read the stale latch. A player tapping
+        // BOOST first saw a dead button; a player tapping SPIN got sprint
+        // latched on forever. The legs below run BOOST FIRST on a fresh pad and
+        // gate the release, then prove SPIN leaves b alone.
         await touch('touchStart', [{ x: bBtn.x, y: bBtn.y, id: 1 }])
         await wait(250)
         const pB = await pad()
         await touch('touchEnd', [])
+        await wait(150)
+        const pBAfter = await pad()
+        ok('BOOST button lands on pad.b (fresh, first touch)', !!pB && pB.b === true, pB ? `b=${pB.b}` : 'hook missing')
+        ok('BOOST release clears pad.b', !!pBAfter && pBAfter.b === false, pBAfter ? `b=${pBAfter.b}` : 'hook missing')
+        await touch('touchStart', [{ x: aBtn.x, y: aBtn.y, id: 1 }])
+        await wait(250)
+        const pA = await pad()
+        await touch('touchEnd', [])
+        await wait(150)
+        const pAAfter = await pad()
         ok('SPIN button lands on pad.a', !!pA && pA.a === true, pA ? `a=${pA.a}` : 'hook missing')
-        ok('BOOST button lands on pad.b', !!pB && pB.b === true, pB ? `b=${pB.b}` : 'hook missing')
+        ok('SPIN release clears pad.a and leaves pad.b alone (no latch)',
+            !!pAAfter && pAAfter.a === false && pAAfter.b === false,
+            pAAfter ? `a=${pAAfter.a} b=${pAAfter.b}` : 'hook missing')
 
         // --- 5. the BRAKE rail alone (its own #2324 contract) -----------------------
         await touch('touchStart', [{ x: brakeBtn.x, y: brakeBtn.y, id: 1 }])

@@ -484,10 +484,17 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         syncHeld()
     }, [toHolder, fire, syncHeld])
 
-    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- react-compiler bails on this component once the #8296 verb subscription is in; callback byte-identical to main, probes-verified
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- react-compiler bails on this component once the #8296 verb subscription is in; deps line unchanged from main, #9780 fixed the callback body below, probes-verified
     const setActCode = useCallback((code) => {
         const prev = actCode.current
-        const fieldOf = (c) => (c === 'Space' ? 'a' : (secondAction ? 'b' : null))
+        // #9780: fieldOf maps a BUTTON CODE to its holder field — null is the
+        // absence of a button, not B. The old form returned 'b' for every
+        // non-Space code INCLUDING null, so every actzone release (setActCode
+        // (null)) pressed B: SPIN's release latched sprint on forever, and a
+        // fresh BOOST touch skipped its own press (pf===nf) — a dead button
+        // until something else latched b for it. Only the declared secondAction
+        // code is B; anything else maps to no field.
+        const fieldOf = (c) => (c === 'Space' ? 'a' : (secondAction && c === secondAction.code ? 'b' : null))
         if (toHolder) {
             const pf = fieldOf(prev), nf = fieldOf(code)
             if (pf && pf !== nf) release(pf)

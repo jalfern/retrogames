@@ -4234,3 +4234,57 @@ alone — water flow is the throttle's job, two thumbs like a player.
    it. Proof: `tidalstreakcheck` (19 gates — first record no chip,
    ×2/×3 on card and row, non-record zeroes, RESET BOOK erases, race
    mode writes no streak byte).
+
+## Honest gaps — scout round, slot c (#9780, 2026-12-21)
+
+Scouted as a player would, eight legs, zero pageerrors across every one:
+a desktop SUNNY RACE on the keys path with gate-seeking hands (three laps
+to the line, rank 2, score 6076, Escape backs out to the bay), a STORM BAY
+air leg (58 airs, spins ~+300, barrels ~+240–334, score 10451), a SUNNY air
+census that killed the round's opening hunch (14 airs in 75 s, 7 of them
+barrels — the trick verbs are reachable on a clean sunny line; the earlier
+"zero air" reading was my logger missing yaw-spin air, not the game), the
+finish card + FIELD RESULT book, the pause/rules carousel (all five pages),
+the couch 2P leg (C seats P2, the split renders two viewports, the IJKL pad
+rides MAKO live at 30 km/h), the TIME TRIAL surface (picker book, course
+ring, RESET BOOK, a run to the NEW RECORD card), mid-race desktop frames in
+both bays against the look page, and the phone leg on trusted CDP touch —
+390×844, tap-to-start, the fixed stick driving throttle/steer into the sim,
+and the landscape rotation surviving with the ring intact.
+
+Ruled out by play, not filed: the FIELD RESULT non-finisher row reading
+`LAP 3/3` where finished rows show a time is the #7342 law ("hulls still on
+the water read their lap — no invented times"), and the row is visually
+distinguished; the trick landings are self-teaching (named pop — "BARREL
+ROLL +200" — plus a first-time coach line); the phone chip buttons are real
+elements inside the actzone (the zero-rect "FULL BOOST" button is a hidden
+accessibility twin, not the live chip).
+
+1. **The phone's BOOST button was dead, and SPIN latched the sprint on.**
+    Measured on the real touch path, then stack-traced to its source: the
+    actzone's `fieldOf` mapped *every* non-Space code — including `null` —
+    to the holder field `'b'`. Two player-visible failures fall out of that
+    one line. (a) A fresh BOOST tap never pressed: `setActCode('ShiftLeft')`
+    with `prev = null` computed `pf = fieldOf(null) = 'b'` and
+    `nf = fieldOf('ShiftLeft') = 'b'`, so `pf === nf` and the press was
+    skipped — `held.b` stayed false and the sprint never fired. (b) Every
+    release latched B: releasing SPIN ran `setActCode(null)`, whose
+    `nf = fieldOf(null) = 'b'` pressed `held.b = true` — one trick left the
+    sprint permanently on, draining the meter the player never asked to
+    spend. The old `tidalpadcheck` BOOST leg missed both because it pressed
+    A *first* — A's release latched `b`, and the B tap then read the stale
+    latch, proving the latch instead of the button. **BUILT (#9780, same
+    session).** `fieldOf` now maps only the declared codes: `'Space' → 'a'`,
+    `secondAction.code → 'b'`, everything else (including `null`) → no
+    field. A fresh BOOST press lands `held.b`; a release clears it; SPIN
+    leaves `b` alone. Games without a `secondAction` are untouched (their
+    `fieldOf` already returned `null` for non-Space). The fix is in the
+    shared pad (`src/components/VirtualControls.jsx`) because that is where
+    the one-line defect lives — every method game's actzone reads it — and
+    Tidal Rush is simply the cabinet where a player felt it. Proof:
+    `tidalpadcheck` re-ordered so BOOST runs *first* on a fresh pad, with
+    two new release gates (proved red pre-fix — "BOOST … b=false", "SPIN
+    release … b=true" — green after): 15/15, the storm lock's advisory
+    flake rerun once per the harness rule and green. Sim, hash and the six-
+    bit wire never see a byte — this is the input boundary, the same place
+    the #6168 steer flip lives.
