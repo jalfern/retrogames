@@ -239,6 +239,9 @@ export function makeGame(mode = 'race', seed = 0, riderId = 0, opts = {}) {
     const g = {
         mode, seed, tick: 0,
         twoP,
+        // #9364: the coach's voice knows which hands it is teaching — a touch
+        // session hears the stick/chip verbs, not the keyboard's Z/C/X/SHIFT.
+        touch: !!opts.touch,
         venue: venueOk ? venue.id : null,
         heat: 0, course: mode === 'warmup' ? buildWarmupCourse(courseIdx) : buildCourse(courseIdx),
         phase: 'count', count: 180, runT: 0, heatT: 0,
@@ -858,12 +861,17 @@ function classifyField(g) {
 // state it teaches: the sim owns the clock (`g.coached` is the fired book),
 // the component only renders the card. The lines name OUR controls — the
 // wording is original, nothing is borrowed from any game's script.
+// #9364: `ptext` is the same lesson in the touch hands — the stick, the
+// GRAB/FLIP/INV chips and the BST button are what a phone actually shows
+// (#894: one FLIP button, stick tilt picks its direction), so the coach
+// never names a key the player cannot press. Lines with no key in them
+// (land, line) carry no variant.
 const WARMUP_COACH = [
-    { key: 'carve', when: (g) => g.runT >= 90, text: '← → CARVE — THE EDGE IS YOUR STEERING WHEEL · ↑ TUCK FOR SPEED' },
-    { key: 'air', when: (g, r) => r.air && r.airT > 0.3, text: 'IN THE AIR: ← → SPINS · Z FRONT FLIP · C BACK FLIP · X GRAB — LAND THEM FLAT' },
+    { key: 'carve', when: (g) => g.runT >= 90, text: '← → CARVE — THE EDGE IS YOUR STEERING WHEEL · ↑ TUCK FOR SPEED', ptext: 'STICK ← → CARVE — THE EDGE IS YOUR STEERING WHEEL · STICK ↑ TUCKS FOR SPEED' },
+    { key: 'air', when: (g, r) => r.air && r.airT > 0.3, text: 'IN THE AIR: ← → SPINS · Z FRONT FLIP · C BACK FLIP · X GRAB — LAND THEM FLAT', ptext: 'IN THE AIR: STICK ← → SPINS · FLIP + STICK TILT FLIPS · GRAB HOLDS — LAND THEM FLAT' },
     { key: 'land', when: (g, r) => r.tricksLanded >= 1, text: 'TRICKS PAY WHEN YOU LAND THEM CLEAN — CHAINS CLIMB TO x4' },
-    { key: 'boost', when: (g, r) => r.meter >= 100, text: 'METER FULL — SHIFT BOOSTS IT INTO THE HILL · TAKEOFF FULL = OVER, DOUBLE POINTS' },
-    { key: 'manual', when: (g, r) => r.manual, text: 'MANUAL — LAND A TRICK HOLDING ↓ AND RELEASE CLEAN TO PAY IT' },
+    { key: 'boost', when: (g, r) => r.meter >= 100, text: 'METER FULL — SHIFT BOOSTS IT INTO THE HILL · TAKEOFF FULL = OVER, DOUBLE POINTS', ptext: 'METER FULL — BST BOOSTS IT INTO THE HILL · TAKEOFF FULL = OVER, DOUBLE POINTS' },
+    { key: 'manual', when: (g, r) => r.manual, text: 'MANUAL — LAND A TRICK HOLDING ↓ AND RELEASE CLEAN TO PAY IT', ptext: 'MANUAL — LAND A TRICK HOLDING STICK ↓ AND RELEASE CLEAN TO PAY IT' },
     { key: 'line', when: (g, r) => r.s > g.course.finish * DS - 60 * DS, text: 'PRACTICE LINE AHEAD — RIDE IT OUT AND HEAT ONE BEGINS' },
 ]
 function coachWarmup(g, r) {
@@ -871,7 +879,7 @@ function coachWarmup(g, r) {
     for (const c of WARMUP_COACH) {
         if (!g.coached[c.key] && c.when(g, r)) {
             g.coached[c.key] = true
-            push(g, { type: 'coach', text: c.text })
+            push(g, { type: 'coach', text: g.touch && c.ptext ? c.ptext : c.text })
         }
     }
 }

@@ -1768,7 +1768,7 @@ const SSXGame = () => {
             // seats are the humans there); P2's card is the sim's auto-pick.
             // #9023: the earned venue rides as opts too — the sim enforces the
             // mode law itself, so a stale pick here could never desync a ride.
-            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active, venue })
+            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active, venue, touch: TOUCH_PAD })
             shownHeat = g.heat
             setCourseVisuals()
             keys.clear()
@@ -2500,7 +2500,15 @@ const SSXGame = () => {
                         )}
                     </div>
                     <div ref={setHud('pop')} className="mt-2 text-xl font-black text-fuchsia-300 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #f0f, 2px 2px 0 #000' }} />
-                    <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-cyan-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
+                    {/* #9364: the air line was the one HUD voice with no plate —
+                        pale cyan ink straight on a bright sky/snow, the least
+                        readable text in the game precisely when a trick is live.
+                        It now wears the same plate language as SCORE/SPEED/HEAT
+                        (bg-black/60 + cyan/30 border); inline-block keeps the
+                        plate hugging the variable-length trick name. The plate
+                        darkens chrome only — the dusk law (#6911/#8928, slope
+                        brightest) is untouched. */}
+                    <div ref={setHud('air')} className="mt-1 inline-block bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-xs tracking-[0.35em] text-cyan-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
                 </div>
                 {/* #9022: the countdown banners each sit in their OWN half in
                     2P — a banner on the split line is half-read by each
