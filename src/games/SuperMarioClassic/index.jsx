@@ -336,6 +336,7 @@ const SuperMarioGame = () => {
             x: 40, y: (13 * TILE) - (big ? 28 : 16), w: 12, h: big ? 28 : 16,
             vx: 0, vy: 0, onGround: false, big: !!big,
             facing: 1, invuln: 0, anim: 0, dead: false, jumpPressed: false,
+            stompChain: 0,
         })
 
         const loadLevel = (idx) => {
@@ -484,6 +485,15 @@ const SuperMarioGame = () => {
             }
         }
 
+        // #9811: the cart's stomp chain — consecutive air-stomps without a
+        // ground landing rise a semitone each (capped at 8 steps); collideY
+        // resets the chain on every landing. Sound only: scores and physics
+        // are untouched.
+        const stompSound = (base) => {
+            mario.stompChain = Math.min(mario.stompChain + 1, 8)
+            audioController.playTone(base * Math.pow(2, (mario.stompChain - 1) / 12), 0.08, 'square', 0.14)
+        }
+
         const die = () => {
             if (state === 'dying') return
             state = 'dying'
@@ -518,7 +528,7 @@ const SuperMarioGame = () => {
             const right = Math.floor((mario.x + mario.w - 1) / TILE)
             if (mario.vy > 0) {
                 const r = Math.floor((mario.y + mario.h) / TILE)
-                for (let c = left; c <= right; c++) if (solidAt(c, r)) { mario.y = r * TILE - mario.h; mario.vy = 0; mario.onGround = true; break }
+                for (let c = left; c <= right; c++) if (solidAt(c, r)) { mario.y = r * TILE - mario.h; mario.vy = 0; mario.onGround = true; mario.stompChain = 0; break }
             } else if (mario.vy < 0) {
                 const r = Math.floor(mario.y / TILE)
                 for (let c = left; c <= right; c++) if (solidAt(c, r)) {
@@ -619,7 +629,16 @@ const SuperMarioGame = () => {
                     co.taken = true; coins++; addScore(200, co.x, co.y - 6, '200')
                     audioController.playTone(988, 0.05, 'square', 0.12)
                     setTimeout(() => audioController.playTone(1319, 0.1, 'square', 0.12), 60)
-                    if (coins % 100 === 0 && lives < 9) lives++
+                    if (coins % 100 === 0 && lives < 9) {
+                        lives++
+                        // #9811: the 1-UP jingle was silent. Rising arpeggio,
+                        // same note table as the sibling SuperMario title
+                        // (#6134), scheduled through the audio delay parameter
+                        // so it never masquerades as the coin chirp.
+                        const notes = [523, 659, 784, 1047, 1319]
+                        notes.forEach((f, i) => audioController.playTone(
+                            f, i === notes.length - 1 ? 0.14 : 0.055, 'square', 0.12, i * 0.055))
+                    }
                 }
             }
 
@@ -659,7 +678,7 @@ const SuperMarioGame = () => {
                             e.squash = 24; e.vx = 0
                             mario.vy = keys.jump ? -6.5 : -4.5
                             addScore(100, e.x, e.y - 8, '100')
-                            audioController.playTone(220, 0.08, 'square', 0.14)
+                            stompSound(220)
                         } else hurt()
                     } else if (!e.shell) {
                         // walking koopa -> stomp into a shell
@@ -667,7 +686,7 @@ const SuperMarioGame = () => {
                             e.shell = true; e.still = true; e.vx = 0; e.h = 14; e.y += 10
                             mario.vy = keys.jump ? -6.5 : -4.5
                             addScore(100, e.x, e.y - 8, '100')
-                            audioController.playTone(330, 0.08, 'square', 0.14)
+                            stompSound(330)
                         } else hurt()
                     } else if (stomping) {
                         // land on a shell -> kick it
