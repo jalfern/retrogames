@@ -1089,7 +1089,10 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const recenterTilt = () => { tiltBase.current = { ...tiltSeen.current } }
 
     // --- Second pad (2P, separate buttons) ---
-    const p2Code = (k) => secondPad[k.slice(3)]
+    // The prop's keys ARE the short names the chips pass ('up', 'action', …);
+    // the old k.slice(3) assumed 'p2-*'-style keys and made every chip fire
+    // undefined — the whole phone P2 pad was decorative (#9465 scout).
+    const p2Code = (k) => secondPad[k]
     const p2Bind = (key) => {
         const c = p2Code(key)
         return {

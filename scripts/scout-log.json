@@ -1,4 +1,9 @@
 {
+  "IceClimber": {
+    "last": "2026-12-20T22:30:00Z",
+    "found": 6,
+    "note": "scout (SCOUT ICE CLIMBER round, #9465, slot b): played as a player - attract, organic desktop bore+carrot on real keys (23 dig chips, M1 clear, M2 condor down then partner-touch revive, M3 shoulder stack to the carrot shelf, win card + board), phone 390x844 + 844x390. Gaps: no ground animals on any stage (original walks every stage with Topi/Nitpicker/bears; clone had one condor on M2 only) - BUILT this round; phone secondPad chips dead (p2Code slice bug, co-op unplayable on phone) - fixed this round; three identical tower silhouettes vs eight varied stages; no hammer; no vegetable bonus round; no stage timer. Logged in the game README."
+  },
   "BubbleBobble": {
     "last": "2026-12-20T21:50:00Z",
     "found": 1,

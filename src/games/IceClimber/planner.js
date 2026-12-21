@@ -16,7 +16,7 @@
 // the other's head and jumps twice — 1.5 + 2.1 ≥ 3, the only height in the
 // game that reaches the carrot shelf.
 
-import { CFG, step, makeGame, cloneGame } from './sim.js'
+import { CFG, step, makeGame, cloneGame, mkBeasts } from './sim.js'
 import { buildLevel } from './levels.js'
 
 const idle = () => ({ a: {}, b: {} })
@@ -64,8 +64,60 @@ function stuckCheck(seen, c) {
 
 function walkTo(g, out, who, tx) {
     const seen = []
+    // #9465 hop gate: ground beasts patrol the open approach as triangle
+    // waves. The gate reads the floor row only (shelf walks never trip it)
+    // and NEVER commits a hop it has not proven: it clones the live state,
+    // dry-runs the jump and the walk-out, and accepts only a clone that
+    // survives 75 ticks — the same simulated-phase precedent as
+    // launchPhased, because the jump stalls on the massif flank (head row
+    // hits the ice, solidColsBlock parks the body at the face) and the drop
+    // beside the band is phase-dependent. When the gap collapses under the
+    // hop window the climber backs off; pinned at the west wall it holds the
+    // spawn fence — outside the whole band's reach (min fence 3.4 - 0.75 =
+    // 2.65) — and lets the patrol turn at its east fence, the one phase the
+    // flank stall always clears.
+    const GAP_LO = 1.9, GAP_HI = 2.5, FENCE = 2.6
+    let hopCool = 0
+    let mode = 'walk'          // walk | retreat | wait
+    let stall = 0, lastX = NaN
+    const hopSafe = (d) => {
+        const t = cloneGame(g)
+        const tap = mk(d > 0 ? { r: 1, j: 1 } : { l: 1, j: 1 })
+        step(t, who === 0 ? { a: tap, b: {} } : { a: {}, b: tap })
+        for (let i = 0; i < 74 && !t.end; i++) {
+            const hold = mk(d > 0 ? { r: 1 } : { l: 1 })
+            step(t, who === 0 ? { a: hold, b: {} } : { a: {}, b: hold })
+        }
+        return !t.climbers[who].down
+    }
     drive(g, out, who,
-        (gg, c) => mk(c.x < tx ? { r: 1 } : { l: 1 }),
+        (gg, c) => {
+            const d = c.x < tx ? 1 : -1
+            const dir = d > 0 ? { r: 1 } : { l: 1 }
+            if (hopCool > 0) { hopCool--; return mk(dir) }
+            if (c.grounded && c.y > 30.5 && CFG.beast) {
+                const e = gg.beasts.find((e) => Math.sign(e.x - c.x) === d && Math.abs(e.x - c.x) < 3.5)
+                if (e) {
+                    const gap = Math.abs(e.x - c.x)
+                    const closing = (e.x - c.x) * e.dir < 0
+                    if (gap < GAP_LO) {
+                        if (mode !== 'wait') { mode = 'retreat'; stall = 0; lastX = c.x }
+                    } else if (mode === 'retreat' && gap >= GAP_HI) mode = 'walk'
+                    else if (mode === 'wait' && gap >= GAP_LO) mode = 'walk'
+                    if (mode === 'retreat') {
+                        if (Math.abs(c.x - lastX) < 0.002) { if (++stall > 10) mode = 'wait' } else stall = 0
+                        lastX = c.x
+                        return mk(d > 0 ? { l: 1 } : { r: 1 })
+                    }
+                    if (mode === 'wait') return mk(c.x > FENCE ? { l: 1 } : {})
+                    if (closing && gap <= GAP_HI && hopSafe(d)) {
+                        hopCool = 6
+                        return mk({ ...dir, j: 1 })
+                    }
+                } else if (mode !== 'walk') mode = 'walk'
+            }
+            return mk(dir)
+        },
         (gg, c) => {
             if (Math.abs(c.x - tx) < 0.12) return true
             seen.push({ x: c.x, y: c.y })
@@ -169,6 +221,7 @@ export function nextMountain(g) {
     g.carrot = [...meta.carrot]
     g.carrotTaken = false
     g.birds = (meta.birds || []).map((b, i) => ({ id: i, ...b, dir: b.dir || 1 }))
+    g.beasts = mkBeasts(meta)
     g.climbers.forEach(c => Object.assign(c, {
         x: meta.spawn.x, y: meta.spawn.y, vy: 0, grounded: false, climbing: false,
         punchT: 0, down: false, invuln: 0, onPartner: false, jumps: 0, prevJ: false,
