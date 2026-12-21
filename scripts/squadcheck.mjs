@@ -213,8 +213,10 @@ ok(squadMatch({ label: 'Grind City HD', dir: 'GrindCityHd' }, 'grind-city') === 
     'squadMatch: a different game is not the squad\'s game');
 ok(titleSquadSlug('Player: GRIND CITY flicker', [SQUAD]) === 'grind-city', 'titleSquadSlug: the spaced form');
 ok(titleSquadSlug('Player: GrindCity checkpoint', [SQUAD]) === 'grind-city', 'titleSquadSlug: the glued form');
+ok(titleSquadSlug('grind-city nightly boot timeout', [SQUAD]) === 'grind-city', 'titleSquadSlug: the hyphenated form (#9648)');
 ok(titleSquadSlug('Player: coin SFX', [SQUAD]) === null, 'titleSquadSlug: an unrelated title');
 ok(titleSquadSlug('GRINDING the city', [SQUAD]) === null, 'titleSquadSlug: word boundaries hold');
+ok(titleSquadSlug('regrind-cityish', [SQUAD]) === null, 'titleSquadSlug: hyphen boundaries hold');
 ok(squadOfIssue(squadFb, [SQUAD]) === SQUAD && squadOfIssue(squadFbTitle, [SQUAD]) === null,
     'squadOfIssue is the LABEL carrier; titles ride titleSquadSlug');
 ok(issueSquadSlug(squadFb) === 'grind-city' && issueSquadSlug(plainQ) === null, 'issueSquadSlug reads the label, config-free');
