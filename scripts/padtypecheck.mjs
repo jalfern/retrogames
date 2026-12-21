@@ -362,11 +362,15 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(footerYields(false, true) === false, 'desktop (footer owns the BOTTOM band): the docked chip never competes — no yield (#7040)')
     ok(footerYields(true, false) === false, 'padBand phone + chip above the bar: the footer keeps the band (#7040)')
     ok(footerYields(false, false) === false, 'nothing docked, desktop footer: no yield (#7040)')
+    // #9537 — a registry topHud route owns the top band on EVERY phone, so the
+    // mark yields there even with no chip docked; desktop keeps it regardless.
+    ok(footerYields(true, false, true) === true, 'padBand phone + topHud route: the footer yields its band (#9537)')
+    ok(footerYields(false, false, true) === false, 'desktop + topHud route: the footer owns the BOTTOM band — no yield (#9537)')
     // (the publish expression itself is pinned in the #8880 block below: the
     // store now carries chipHome === 'top', not the old bare chipDock)
     ok(vc.includes('useEffect(() => () => setChipDocked(false), [])'), 'unmounting the pad frees the top band for the next route (#7040)')
     ok(app.includes('useSyncExternalStore(subscribeChipDocked, getChipDocked)'), 'Layout subscribes through the external-store contract — the snapshot re-read catches the pad-fires-first race, no setState-in-effect (#7040)')
-    ok(/footerYields\(padBand, chipDock\)/.test(app), 'the footer yield is the pure law gated on padBand — not a raw boolean (#7040)')
+    ok(/footerYields\(padBand, chipDock, info\.topHud\)/.test(app), 'the footer yield is the pure law gated on padBand — not a raw boolean (#7040, #9537)')
     ok(app.includes('data-footer="1"'), 'the footer carries a probe hook so the live arm can find it (#7040)')
     const pcx = readFileSync(new URL('../src/components/padCross.jsx', import.meta.url), 'utf8')
     ok(pcx.includes('data-vc="dpadcross"') && pcx.includes('function crossPath('), 'padCross.jsx draws the moulded cross (visual only)')

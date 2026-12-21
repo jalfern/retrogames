@@ -178,7 +178,7 @@ function Layout({ children }) {
 
         {/* Footer Label (a route can opt out — MYST's caption bar owns the bottom) */}
         {info.footer !== 'none' && (
-          <div data-footer="1" className={`fixed left-0 right-0 text-center pointer-events-none transition-opacity duration-500 flex flex-col items-center gap-1 ${footerYields(padBand, chipDock) ? 'opacity-0' : 'opacity-40 hover:opacity-100'}`} style={padBand ? { top: 'calc(0.375rem + var(--sat, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' } : { bottom: 'calc(2rem + var(--sab, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' }}>
+          <div data-footer="1" className={`fixed left-0 right-0 text-center pointer-events-none transition-opacity duration-500 flex flex-col items-center gap-1 ${footerYields(padBand, chipDock, info.topHud) ? 'opacity-0' : 'opacity-40 hover:opacity-100'}`} style={padBand ? { top: 'calc(0.375rem + var(--sat, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' } : { bottom: 'calc(2rem + var(--sab, 0px))', paddingLeft: 'var(--sal, 0px)', paddingRight: 'var(--sar, 0px)' }}>
             <h1 className={`${textColor} font-mono text-sm tracking-widest border-b-2 border-transparent ${borderColor} inline-block pb-1`}>
               JALFERN.COM
             </h1>

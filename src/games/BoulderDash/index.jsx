@@ -957,12 +957,20 @@ const DashGame = () => {
             const sc = screenRef.current
             if (sc === 'attract') { startPlay(); return }
             if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
-            if (sc === 'play' && e.target === canvas) {
+            // #9537: the phone-portrait stage is a letterboxed band — the black
+            // above and below it used to be dead glass, so the floating stick
+            // was the only full-screen control. A tap anywhere on the stage now
+            // drives the cave: the point is clamped into the grid, so tapping
+            // the band below the rock steps the digger down and the band above
+            // steps up. Controls (data-vc zones), chrome buttons and the pause
+            // overlay keep their own taps.
+            if (sc === 'play' && !pausedRef.current && !e.target?.closest?.('[data-vc],button')) {
                 // #1637 WATCH: a tap on the cave is the player digging — the
                 // seat hands back before the tap drives.
                 if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() }
                 const r = canvas.getBoundingClientRect()
-                const tx = (e.clientX - r.left) / r.width * W, ty = (e.clientY - r.top) / r.height * H
+                const tx = Math.min(W - 0.001, Math.max(0, (e.clientX - r.left) / r.width * W))
+                const ty = Math.min(H - 0.001, Math.max(0, (e.clientY - r.top) / r.height * H))
                 const dx = tx - (gs.player.x + 0.5), dy = ty - (gs.player.y + 0.5)
                 if (Math.abs(dx) > Math.abs(dy)) movePlayer(dx > 0 ? 'ArrowRight' : 'ArrowLeft')
                 else movePlayer(dy > 0 ? 'ArrowDown' : 'ArrowUp')
@@ -1170,21 +1178,30 @@ const DashGame = () => {
                     boards at z-45) ride over the canvas edge; the 5.5rem inset put
                     the cave name under the left board. The right inset (8.25rem)
                     already clears the right one. */}
-                <div className="absolute top-2 left-[calc(5.5rem+var(--sal,0px))] min-[1200px]:left-[8.5rem] flex flex-nowrap items-center gap-2 sm:gap-3 text-amber-50 font-mono text-xs whitespace-nowrap" style={{ right: 'calc(8.25rem + var(--sar, 0px))' }}>
-                    <span id="dash-lvl" ref={setHud('lvlNo')} className="shrink-0 font-bold tracking-widest text-sm">1.</span>
-                    <span ref={setHud('lvlName')} className="hidden lg:inline shrink-0 font-bold tracking-widest text-sm" />
-                    <span className="hidden sm:inline shrink-0 font-bold tracking-widest text-[10px] opacity-80">TIME</span>
-                    <div className="w-16 sm:w-28 h-2.5 shrink-0 bg-black/50 rounded overflow-hidden border border-black/50">
-                        <div ref={setHud('time')} className="h-full" style={{ background: 'linear-gradient(90deg,#59e05e,#ffd83d,#e23b3b)', width: '100%' }} />
+                <div className="absolute top-2 left-[calc(4.75rem+var(--sal,0px))] sm:left-[calc(5.5rem+var(--sal,0px))] min-[1200px]:left-[8.5rem] right-[calc(7.75rem+var(--sar,0px))] sm:right-[calc(8.25rem+var(--sar,0px))] flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center gap-1 sm:gap-3 text-amber-50 font-mono text-xs whitespace-nowrap">
+                    {/* #9537: below sm the one nowrap dock overflowed its inset box
+                        at 390 px — the score landed under the mute glyph and PAUSE.
+                        Now two stacked rows (level+clock / gems+score); the groups
+                        dissolve with `sm:contents` so sm-and-up is the SAME single
+                        row as before, and the insets tighten to the phone chrome. */}
+                    <div className="flex flex-nowrap items-center gap-2 sm:contents">
+                        <span id="dash-lvl" ref={setHud('lvlNo')} className="shrink-0 font-bold tracking-widest text-sm">1.</span>
+                        <span ref={setHud('lvlName')} className="hidden lg:inline shrink-0 font-bold tracking-widest text-sm" />
+                        <span className="hidden sm:inline shrink-0 font-bold tracking-widest text-[10px] opacity-80">TIME</span>
+                        <div className="w-12 sm:w-28 h-2.5 shrink-0 bg-black/50 rounded overflow-hidden border border-black/50">
+                            <div ref={setHud('time')} className="h-full" style={{ background: 'linear-gradient(90deg,#59e05e,#ffd83d,#e23b3b)', width: '100%' }} />
+                        </div>
+                        {/* #2875: the bar had no label and no number — a newcomer
+                            couldn't tell it was a countdown until it ran out. */}
+                        <span ref={setHud('timeSec')} className="shrink-0 font-bold tabular-nums -ml-1" />
                     </div>
-                    {/* #2875: the bar had no label and no number — a newcomer
-                        couldn't tell it was a countdown until it ran out. */}
-                    <span ref={setHud('timeSec')} className="shrink-0 font-bold tabular-nums -ml-1" />
-                    <span className="shrink-0">GEMS <span ref={setHud('gems')} className="font-bold text-cyan-300" /></span>
-                    <span ref={setHud('exit')} className="hidden lg:inline shrink-0">EXIT</span>
-                    <span className="ml-auto shrink-0 text-lg sm:text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
-                        <span ref={setHud('score')}>000000</span>
-                    </span>
+                    <div className="flex flex-nowrap items-center gap-2 w-full sm:contents">
+                        <span className="shrink-0">GEMS <span ref={setHud('gems')} className="font-bold text-cyan-300" /></span>
+                        <span ref={setHud('exit')} className="hidden lg:inline shrink-0">EXIT</span>
+                        <span className="ml-auto shrink-0 text-lg sm:text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
+                            <span ref={setHud('score')}>000000</span>
+                        </span>
+                    </div>
                 </div>
             </div>
 

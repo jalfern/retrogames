@@ -6,7 +6,7 @@
 // hazard live — and asserts each level's `proves` token was really observed:
 //
 //   dig      the planned route chewed dirt to get anywhere (level 1)
-//   fell     a boulder dropped under its own gravity this run (level 2)
+//   fell     a boulder dropped under its own gravity this run (levels 1-2)
 //   roll     a falling rock levelled out off a ledge (level 2)
 //   convert  a gem fell and gave up, turning to dirt (level 3)
 //   fly,burn a firefly ignited and a chain spread — and steel contained it (4)
@@ -59,16 +59,31 @@ class Carve {
 
 export const LEVELS = [
     {
-        // Teach the cut: dig, gather the quota, find the way out. No hazards.
+        // Teach the cut: dig, gather the quota, find the way out. No hazards —
+        // but not empty either: the signature rock arrives here, taught safely.
         name: 'FIRST CUT', timeTicks: 1600, need: 5,
         spawn: { x: 3, y: 18 }, exit: { x: 36, y: 3 },
-        proves: ['dig'],
+        proves: ['dig', 'fell'],
         build() {
             const c = new Carve()
             c.shell()
             c.rect(2, 16, 4, 20, EMPTY)                 // start chamber
             c.rect(34, 2, 37, 5, EMPTY)                 // exit chamber
             c.seam(18, 8, 13)                           // supported harvest seam
+            // #9537: the falling rock, taught on the first cave. A boulder over
+            // an open shaft drops the moment the cave wakes and levels off in a
+            // sealed pocket — gravity SEEN on the first screen, never dodged
+            // (construction rule 2: the pocket is walled off from the harvest
+            // and the route; chipping its dirt door later is the player's own
+            // quarry). Three more rocks sit embedded in the mid-rock: stable
+            // obstacles to dig around, the originals' scattered boulders, each
+            // one a tool once it is freed.
+            c.col(20, 11, 13, EMPTY)                    // the shaft
+            c.rect(19, 14, 21, 16, EMPTY)               // the level-off pocket
+            c.set(20, 10, BOULDER)                      // drops at wake, lands (20,16)
+            c.set(16, 13, BOULDER)
+            c.set(24, 9, BOULDER)
+            c.set(28, 13, BOULDER)
             return c.g
         },
     },
