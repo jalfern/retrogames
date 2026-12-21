@@ -17,6 +17,27 @@ import {
 // at every human start honoring ?seed=N (pin), reported via __feedbackInfo with
 // the turn count, so a filed run replays room-for-room, kestrel-for-kestrel.
 
+// #9476 — ONE source of truth for the menu letters. The render lists a
+// FILTERED subset of the pack (potions under `q`, scrolls under `r`, …) with
+// letters a) b) c)… over the FILTERED positions; the keydown handler must
+// dispatch the pack index of the item that letter SHOWS, never the raw letter
+// index (a non-matching item earlier in the pack used to shift the hit and
+// the press silently no-opped). Both sides go through menuEntries so they can
+// never drift again.
+const MENU_TYPE_FILTER = {
+  drop: null, inventory: null,
+  quaff: '!', read: '?', wield: ')', wear: '[', eat: ':',
+  wear_ring: '=', // #9414
+  throw: isThrowable, // #3491: a predicate, not one glyph — missiles live on `/` and `)`
+}
+const menuEntries = (inventory, phase) => {
+  const filterType = MENU_TYPE_FILTER[phase]
+  const entries = inventory.map((item, i) => ({ item, i }))
+  if (typeof filterType === 'function') return entries.filter(({ item }) => filterType(item))
+  if (filterType) return entries.filter(({ item }) => item.type === filterType)
+  return entries
+}
+
 // Roll the seed for the next world: the pin wins, else fresh entropy.
 function freshSeed() {
   return seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)
@@ -547,12 +568,11 @@ export default function RogueGame() {
       }
 
       // Ring menus (#9414): the letter maps to the nth RING in the pack, so
-      // the dispatched index is the inventory index of that ring — the same
-      // filtered list the render letters. (The generic menuPhases block below
-      // indexes the RAW pack — a pre-existing mismatch, left untouched here.)
+      // the dispatched index is the inventory index of that ring — via the
+      // shared menuEntries filter, the same list the render letters (#9476).
       if (phase === 'wear_ring') {
         if (e.key === 'Escape') { dispatch({ type: 'CLOSE_MENU' }); return }
-        const rings = state.player.inventory.map((item, i) => ({ item, i })).filter(({ item }) => item.type === '=')
+        const rings = menuEntries(state.player.inventory, 'wear_ring')
         const idx = e.key.charCodeAt(0) - 97 // 'a' = 97
         if (idx >= 0 && idx < rings.length) dispatch({ type: 'WEAR_RING', index: rings[idx].i })
         return
@@ -573,8 +593,11 @@ export default function RogueGame() {
       const menuPhases = { drop: 'DROP_ITEM', quaff: 'QUAFF_ITEM', read: 'READ_ITEM', wield: 'WIELD_ITEM', wear: 'WEAR_ITEM', eat: 'EAT_ITEM', throw: 'AIM_THROW' }
       if (menuPhases[phase]) {
         if (e.key === 'Escape') { dispatch({ type: 'CLOSE_MENU' }); return }
+        // #9476 — the letter indexes the SAME filtered list the render draws
+        // (menuEntries), and dispatches that entry's pack index.
+        const shown = menuEntries(state.player.inventory, phase)
         const idx = e.key.charCodeAt(0) - 97 // 'a' = 97
-        if (idx >= 0 && idx < 26) dispatch({ type: menuPhases[phase], index: idx })
+        if (idx >= 0 && idx < shown.length) dispatch({ type: menuPhases[phase], index: shown[idx].i })
         return
       }
 
@@ -733,13 +756,8 @@ export default function RogueGame() {
     takeoff_ring: 'Take off which ring? (L/R, ESC to cancel)',
   }
 
-  const menuTypeFilter = {
-    drop: null, inventory: null,
-    quaff: '!', read: '?', wield: ')', wear: '[', eat: ':',
-    wear_ring: '=', // #9414
-    throw: isThrowable, // #3491: a predicate, not one glyph — missiles live on `/` and `)`
-  }
-
+  // #9476 — the filter table lives at module scope (MENU_TYPE_FILTER) so the
+  // keydown dispatcher and this render can never drift apart.
   // #9414 — the ring hand menus. wear_hand asks L/R for the ring chosen in
   // wear_ring; takeoff_ring lists the WORN rings (they left the pack when
   // worn, so the inventory filter below would show nothing).
@@ -786,12 +804,9 @@ export default function RogueGame() {
   }
 
   if (menuPhaseTitle[phase]) {
-    const filterType = menuTypeFilter[phase]
-    const shown = typeof filterType === 'function'
-      ? player.inventory.map((item, i) => ({ item, i })).filter(({ item }) => filterType(item))
-      : filterType
-        ? player.inventory.map((item, i) => ({ item, i })).filter(({ item }) => item.type === filterType)
-        : player.inventory.map((item, i) => ({ item, i }))
+    // #9476 — the same filtered entries (item + pack index) the keydown
+    // dispatcher letters, in render order.
+    const shown = menuEntries(player.inventory, phase)
 
     return (
       <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
