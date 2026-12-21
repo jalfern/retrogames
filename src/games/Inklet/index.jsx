@@ -17,11 +17,13 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createSim, solveLevel, stateHash, W, H } from './physics.js'
 import { LEVELS } from './levels.js'
-import { PALETTE, HAND, makePaper, drawStroke, drawSeg, drawWind, drawWell, drawDroplet, drawTrail, splatter } from './art.js'
+import { PALETTE, HAND, makePaper, drawStroke, drawSeg, drawWind, drawWell, drawDroplet, drawTrail, splatter, seedRng, wobblyPath } from './art.js'
 
 const SIM_MS = 1000 / 60
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII']
 const starsKey = 'inklet.stars'
+// the sketchbook tab on the attract sheet: tap it (or press S) to walk the map
+const MAPTAB = { x: W - 214, y: 14, w: 198, h: 38 }
 const loadStars = () => { try { const s = JSON.parse(localStorage.getItem(starsKey) || '[]'); return Array.from({ length: LEVELS.length }, (_, i) => s[i] || 0) } catch { return LEVELS.map(() => 0) } }
 
 let cachedSolves = null
@@ -77,6 +79,15 @@ const InkletGame = () => {
 
         // attract demo state
         const demo = { li: 0, phase: 'draw', si: 0, pi: 0, pts: [], sim: null, hold: 0 }
+
+        // the sketchbook: one hand-drawn trail strings the seven pages, each
+        // page a wobbly rect with its earned stars; the selected page rides a
+        // vermilion ring with the droplet perched on top (#9769)
+        let mapSel = 0
+        const mapNodes = LEVELS.map((_, i) => {
+            const rng = seedRng('inklet-map-page-' + i)
+            return [105 + i * 125 + (rng() - 0.5) * 14, 290 - Math.cos(i * Math.PI) * 95 + (rng() - 0.5) * 22]
+        })
 
         // ------------------------------------------------------------ juice ----
         // seed the ring on the segment a bounce struck (#9757 #2). Geometry is
@@ -215,6 +226,20 @@ const InkletGame = () => {
             setMode('play')
         }
 
+        // the sketchbook opens on the first page not yet inked (the last one
+        // when the journey is complete); inking a page is starting it fresh
+        const openMap = () => {
+            const stars = loadStars()
+            const firstOpen = stars.findIndex((s) => s === 0)
+            mapSel = firstOpen === -1 ? LEVELS.length - 1 : firstOpen
+            setMode('map')
+        }
+        const startMapPage = (i = mapSel) => {
+            loadLevel(Math.max(0, Math.min(LEVELS.length - 1, i)))
+            demo.sim = null
+            setMode('play')
+        }
+
         // attract: the solver's cheapest proven route, drawn live stroke by
         // stroke, then released — the same script inkletcheck audits.
         const tickDemo = () => {
@@ -345,8 +370,72 @@ const InkletGame = () => {
             }
         }
 
+        // THE SKETCHBOOK: the campaign map in the game's own paper-and-ink
+        // language — seven wobbly pages on one trail, each carrying its best
+        // stars, the journey's running total in the corner (#9769)
+        const drawMap = () => {
+            ctx.drawImage(paper, 0, 0)
+            const stars = loadStars()
+            const total = stars.reduce((a, b) => a + b, 0)
+            // the trail first: pages ride on top of it
+            ctx.save()
+            ctx.strokeStyle = PALETTE.ink
+            ctx.lineWidth = 2.5
+            ctx.lineCap = 'round'
+            wobblyPath(ctx, mapNodes, 'inklet-trail', 3)
+            ctx.stroke()
+            ctx.restore()
+            for (let i = 0; i < LEVELS.length; i++) {
+                const [nx, ny] = mapNodes[i]
+                const hw = 56, hh = 40
+                const rect = [
+                    [nx - hw, ny - hh], [nx, ny - hh - 2], [nx + hw, ny - hh], [nx + hw + 2, ny],
+                    [nx + hw, ny + hh], [nx, ny + hh + 2], [nx - hw, ny + hh], [nx - hw - 2, ny], [nx - hw, ny - hh],
+                ]
+                ctx.save()
+                ctx.fillStyle = i === mapSel ? 'rgba(255,252,242,0.95)' : 'rgba(250,244,226,0.9)'
+                wobblyPath(ctx, rect, 'inklet-page' + i, 1.8)
+                ctx.closePath()
+                ctx.fill()
+                ctx.strokeStyle = PALETTE.ink
+                ctx.lineWidth = 1.8
+                ctx.stroke()
+                ctx.restore()
+                text(ROMAN[i], nx, ny - 12, 15, PALETTE.ink, 'center')
+                text(LEVELS[i].name, nx, ny + 9, 10.5, PALETTE.graphite, 'center')
+                for (let k = 0; k < 3; k++) {
+                    text(k < stars[i] ? '★' : '☆', nx - 16 + k * 16, ny + 31, 14, k < stars[i] ? PALETTE.vermilion : PALETTE.inkFaint, 'center')
+                }
+            }
+            // the selected page: a vermilion ring and the droplet perched above
+            const [sx, sy] = mapNodes[mapSel]
+            const ring = []
+            for (let k = 0; k <= 14; k++) {
+                const a = (k / 14) * Math.PI * 2
+                ring.push([sx + Math.cos(a) * 72, sy + Math.sin(a) * 54])
+            }
+            ctx.save()
+            ctx.strokeStyle = PALETTE.vermilion
+            ctx.lineWidth = 2.2
+            wobblyPath(ctx, ring, 'inklet-ring' + mapSel, 2.2)
+            ctx.stroke()
+            ctx.restore()
+            ctx.fillStyle = PALETTE.ink
+            ctx.beginPath(); ctx.arc(sx, sy - 62, 7, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.moveTo(sx - 4.5, sy - 65); ctx.quadraticCurveTo(sx, sy - 78, sx + 4.5, sy - 65); ctx.closePath(); ctx.fill()
+            ctx.fillStyle = 'rgba(246,239,220,0.85)'
+            ctx.beginPath(); ctx.arc(sx - 2.5, sy - 64, 2, 0, Math.PI * 2); ctx.fill()
+            // title, the journey's total, the verbs
+            text('THE SKETCHBOOK', W / 2, 66, 38, PALETTE.ink, 'center', 0, true)
+            text('seven dioramas, one ink trail', W / 2, 94, 13, PALETTE.graphite, 'center', 0, true)
+            text(`★ ${total} / ${LEVELS.length * 3}`, W - 24, 48, 24, PALETTE.vermilion, 'right', 0, true)
+            text('the journey so far', W - 24, 68, 12, PALETTE.graphite, 'right', 0, true)
+            text('← → CHOOSE · ENTER INKS · TAP A PAGE · ESC BACK', W / 2, H - 20, 12, PALETTE.graphite, 'center')
+        }
+
         const draw = () => {
             const sc = screenRef.current
+            if (sc === 'map') { drawMap(); return }
             drawWorld()
             if (sc === 'play') drawHud()
             if (outcome) drawInterstitial()
@@ -358,10 +447,21 @@ const InkletGame = () => {
                 text('every stroke you draw becomes real machinery on the paper', W / 2, H / 2 + 12, 13, PALETTE.graphite, 'center', 0, true)
                 if (Math.floor(sim.tick / 26) % 2 === 0) text('TAP OR PRESS ANY KEY', W / 2, H / 2 + 62, 15, PALETTE.ink, 'center', 3, true)
                 text('the demo is the audit\u2019s own solution, replayed', W / 2, H - 24, 12, PALETTE.graphite, 'center')
+                // the sketchbook tab: tap it (or press S) to walk the map
+                const tab = [[MAPTAB.x, MAPTAB.y], [MAPTAB.x + MAPTAB.w, MAPTAB.y + 1], [MAPTAB.x + MAPTAB.w - 1, MAPTAB.y + MAPTAB.h], [MAPTAB.x + 1, MAPTAB.y + MAPTAB.h - 1], [MAPTAB.x, MAPTAB.y]]
+                ctx.save()
+                ctx.fillStyle = 'rgba(246,239,220,0.92)'
+                ctx.strokeStyle = PALETTE.ink
+                ctx.lineWidth = 1.6
+                wobblyPath(ctx, tab, 'inklet-maptab', 1.4)
+                ctx.fill()
+                ctx.stroke()
+                ctx.restore()
+                text('THE SKETCHBOOK · S', MAPTAB.x + MAPTAB.w / 2, MAPTAB.y + 25, 13, PALETTE.ink, 'center')
             } else if (sc === 'clear') {
                 ctx.fillStyle = 'rgba(246,239,220,0.72)'
                 ctx.fillRect(0, 0, W, H)
-                text('ALL SIX DIORAMAS INKED', W / 2, H / 2 - 34, 34, PALETTE.ink, 'center', 8)
+                text('ALL SEVEN DIORAMAS INKED', W / 2, H / 2 - 34, 34, PALETTE.ink, 'center', 8)
                 const stars = loadStars()
                 text(`★ ${stars.reduce((a, b) => a + b, 0)} / ${LEVELS.length * 3}`, W / 2, H / 2 + 12, 24, PALETTE.vermilion, 'center')
                 text('tap to open a fresh sketchbook', W / 2, H / 2 + 52, 14, PALETTE.graphite, 'center')
@@ -408,7 +508,20 @@ const InkletGame = () => {
 
         const onPointerDown = (e) => {
             const sc = screenRef.current
-            if (sc === 'attract') { goPlay(); return }
+            if (sc === 'attract') {
+                const p = canvasPoint(e)
+                if (p && p[0] >= MAPTAB.x && p[0] <= MAPTAB.x + MAPTAB.w && p[1] >= MAPTAB.y && p[1] <= MAPTAB.y + MAPTAB.h) { openMap(); return }
+                goPlay(); return
+            }
+            if (sc === 'map') {
+                // tap a page to ink it; tap the paper to close the book
+                const p = canvasPoint(e)
+                if (!p) { setMode('attract'); demo.sim = null; return }
+                const hit = mapNodes.findIndex(([nx, ny]) => Math.abs(p[0] - nx) < 66 && Math.abs(p[1] - ny) < 50)
+                if (hit >= 0) { mapSel = hit; audioController.playTone(520, 0.09, 'triangle', 0.05); startMapPage(hit) }
+                else { setMode('attract'); demo.sim = null }
+                return
+            }
             if (sc === 'clear') { setMode('attract'); demo.sim = null; return }
             if (pausedRef.current || outcome) return
             const p = canvasPoint(e)
@@ -468,9 +581,18 @@ const InkletGame = () => {
         }
 
         const onKeyDown = (ev) => {
+            // the sketchbook takes the keyboard first: ESC leaves it rather
+            // than pausing over it
+            if (screenRef.current === 'map') {
+                if (ev.code === 'ArrowLeft' || ev.code === 'KeyA') { mapSel = (mapSel + LEVELS.length - 1) % LEVELS.length; audioController.playTone(340, 0.05, 'triangle', 0.04) }
+                else if (ev.code === 'ArrowRight' || ev.code === 'KeyD') { mapSel = (mapSel + 1) % LEVELS.length; audioController.playTone(380, 0.05, 'triangle', 0.04) }
+                else if (ev.code === 'Enter' || ev.code === 'Space') { ev.preventDefault(); audioController.playTone(520, 0.09, 'triangle', 0.05); startMapPage() }
+                else if (ev.code === 'Escape' || ev.key === '?') { ev.preventDefault(); setMode('attract'); demo.sim = null }
+                return
+            }
             if (ev.key === '?' || ev.code === 'Escape' || ev.code === 'Backquote') { ev.preventDefault(); setPaused((p) => !p); return }
             const sc = screenRef.current
-            if (sc === 'attract') { goPlay(); return }
+            if (sc === 'attract') { if (ev.code === 'KeyS') { openMap(); return } goPlay(); return }
             if (sc === 'clear') { setMode('attract'); demo.sim = null; return }
             if (ev.code === 'Space' || ev.code === 'Enter') { ev.preventDefault(); doRelease(); return }
             if (ev.code === 'KeyZ') { ev.preventDefault(); doUndo(); return }

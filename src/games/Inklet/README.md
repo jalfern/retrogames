@@ -84,10 +84,13 @@ npm run inkletcheck        # boots, rules, winnable (real sim), SLACK (budget-1 
 
 ## Honest gaps
 
-- Stars are per-level bests in localStorage; there is no campaign map or
-  total on the arcade menu. The clear screen sums them once.
 - No level editor and no user levels: the seven dioramas are hand-built and
   the solver's recipes are the proof, not a generated content pipeline.
+
+(The campaign-map gap shipped with THE SKETCHBOOK, #9769: the attract sheet
+grows a sketchbook tab, the map strings the seven pages on one ink trail with
+each page's earned stars and the journey's total, and any page can be inked
+from the start. The clear screen's stale "ALL SIX" copy is corrected.)
 
 (The stage-1 bounce gap shipped in #9747: THE TRAMPOLINE, stage 2. The band
 ring (#9757 #2) and impact-speed twang (#3) shipped here; the rest of #9757
