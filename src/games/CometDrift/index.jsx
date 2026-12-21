@@ -1111,8 +1111,10 @@ export default function CometDrift() {
             // #1737: the grand prix tag under the ladder chevrons while the
             // COMET CUP is armed — which leg of three this race is.
             if (cupOn) drawText(ctx, `${CUP.name} ${Math.min(cup.raceIdx + 1, CUP_RACES)}/${CUP_RACES}`, Math.round(5 * hs), Math.round(68 * hs), '#ffd840', dsz(8))
-            // LAP plate, centre-top
-            panel(Math.round((W - 78 * hs) / 2), Math.round(2 * hs), Math.round(78 * hs), Math.round(26 * hs))
+            // LAP plate, centre-top — tall enough to box all three rows
+            // (#9668: the course-name row rode below the plate's old 26·hs
+            // bottom edge, the frame's one unboxed text in a boxed HUD)
+            panel(Math.round((W - 78 * hs) / 2), Math.round(2 * hs), Math.round(78 * hs), Math.round(40 * hs))
             ctx.textAlign = 'center'
             drawText(ctx, 'LAP', Math.round(W / 2), Math.round(10 * hs), '#b08460', dsz(8), 'center')
             drawText(ctx, `${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`, Math.round(W / 2), Math.round(23 * hs), '#f2e6d2', dsz(11), 'center')
