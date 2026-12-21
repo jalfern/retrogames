@@ -1279,7 +1279,13 @@ export const GAMES = [
     {
         path: '/marble-madness',
         showcase: 'flagship',
-        pad: { layout: 'stick', buttons: [], analog: true, supports: ['stick', 'tilt', 'full'] , reason: '#4323 sweep — full pad offered: the same verbs through the same channels (#3108 law)'},
+        // #9520 gap 3: the 1984 cabinet had NO buttons (trackball only) — the
+        // legacy face layout kept drawing a FIRE button for a game with no fire
+        // verb and no Space handler. `reads` (the verbs the game hears) hides
+        // the dead face; the stick stays — it IS the analog trackball (padState,
+        // the controls line below says so) — and canvas drag keeps riding.
+        // Pong's #9031 declaration is the same law.
+        pad: { layout: 'stick', buttons: [], analog: true, reads: ['up', 'down', 'left', 'right'], supports: ['stick', 'tilt', 'full'] , reason: '#9520 gap 3 — no-fire game: reads hide the dead FIRE face · #4323 sweep — full pad offered: the same verbs through the same channels (#3108 law)'},
         builtBy: 'forge',
         genre: 'puzzle',
         added: '2026-10-14',
