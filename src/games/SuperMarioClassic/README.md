@@ -40,7 +40,10 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
   wind, hill mounds at 0.55x seated on the ground line (#7876), bushes and
   clouds in the foreground plane. Decor draws behind tiles; no gameplay effect.
 - Juice: the `OUCH!` hit popup, invulnerability blink, coin/HUD spin, goomba
-  squash frame, flag slide and castle at the level end.
+  squash frame, flag slide and castle at the level end. Sound follows the
+  cart's signature moments (#9811): the stomp chain rises a semitone per
+  consecutive air-stomp and resets on landing, and the 100-coin 1-UP plays
+  the rising-arpeggio jingle shared with the sibling title.
 - Shell plumbing: attract first (any key or tap starts), `?` PauseOverlay via
   the registry entry, `VirtualControls` with the stick pad + RUN/FIRE buttons
   and `tapStart`, footer opted out (`footer: 'none'`, #6684), top HUD band
@@ -54,13 +57,14 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
 
 ## Honest gaps vs the original
 
-Ranked from the #9736 art-pass critique; gaps 1 (the coin's spin language),
-2 (Mario's motion set), 3 (the goomba's face) and 4 (the hills/bushes
-interior) have shipped, the rest stay here, unowned:
+Ranked from the #9736 art-pass critique; all five gaps have shipped:
 
-- **Attract message cycling is unverified** (ART.md bar 6): one frame shows the
-  title banner plus one bottom-band message; whether messages cycle
-  one-at-a-time over time has not been measured. (#9736 gap 5)
+(The attract-cycling gap — #9736 gap 5, ART.md bar 6 — was measured on a
+real run in #9811: tick advances at 59.6/s through attract, the plate region
+is pixel-identical within a beat (diff 0.00), changes across messages (diff
+14–32), and the coin/white blink swaps colour inside the last message (diff
+2.56) — 150 ticks per message, three messages, a 7.5 s cycle. Verified, no
+code change.)
 
 (The motion-set gap shipped in #9741: the jump arc split into a rise spread and
 a fall stride — arms lifted a notch, one knee tucked, the other leg reaching —
