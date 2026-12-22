@@ -267,26 +267,51 @@ export function drawPlayer(ctx, g, tick, dead, hue = 0, slide = 0) {
     // bullets fly (t: 0.97 -> 0.02); the hull banks into a slide.
     ctx.rotate(th - Math.PI / 2 + slide * 0.2)
     const col = `hsl(${hue}, 90%, 65%)`
-    ctx.lineWidth = 2
-    ctx.shadowBlur = 8
+    // #9987 round 4: the CLS was the tube's last unlit stroke — a 2 px line at
+    // blur 8 while every other burning object (enemies #9992, spokes/hoops
+    // #10067, ridge #10092) carries a halo pass, rim glow and a white-hot
+    // core, so the dart the player rides read fainter than the rim it sits on.
+    // The cabinet's colorizer made the ship the brightest thing on the rim.
+    // Same hull geometry, same hue cycle, same engine glows: now it speaks the
+    // stroke language — wide halo under a bright core, white-hot re-stroke.
+    ctx.lineJoin = 'round'
     // twin engine glows trailing the tail (+y is aft once the nose is inward)
     const flick = 1.1 + 0.5 * Math.sin(tick * 0.55)
     ctx.fillStyle = '#ff8c42'
     ctx.shadowColor = '#ff8c42'
+    ctx.shadowBlur = 10
     ctx.beginPath(); ctx.arc(-4.5, 12, flick, 0, TAU); ctx.fill()
     ctx.beginPath(); ctx.arc(4.5, 12, flick, 0, TAU); ctx.fill()
     // classic twin-dart hull, scaled up so it reads at the rim
+    ctx.scale(1.45, 1.45)
+    const hull = () => {
+        ctx.beginPath()
+        ctx.moveTo(0, -13)
+        ctx.lineTo(6, 2); ctx.lineTo(12, 8); ctx.lineTo(4, 5); ctx.lineTo(0, 9)
+        ctx.lineTo(-4, 5); ctx.lineTo(-12, 8); ctx.lineTo(-6, 2)
+        ctx.closePath()
+    }
+    ctx.strokeStyle = col
+    ctx.shadowColor = col
+    // halo pass — phosphor bloom, not a hairline
+    ctx.shadowBlur = 14
+    ctx.globalAlpha = 0.35
+    ctx.lineWidth = 5
+    hull(); ctx.stroke()
+    // bright core at rim weight
+    ctx.globalAlpha = 1
+    ctx.lineWidth = 2.4
+    hull(); ctx.stroke()
+    // white-hot re-stroke, the enemies' core language
+    ctx.strokeStyle = '#fff'
+    ctx.lineWidth = 1
+    hull(); ctx.stroke()
+    // cockpit dot burns hue over a white-hot center
     ctx.strokeStyle = col
     ctx.fillStyle = col
-    ctx.shadowColor = col
-    ctx.scale(1.45, 1.45)
-    ctx.beginPath()
-    ctx.moveTo(0, -13)
-    ctx.lineTo(6, 2); ctx.lineTo(12, 8); ctx.lineTo(4, 5); ctx.lineTo(0, 9)
-    ctx.lineTo(-4, 5); ctx.lineTo(-12, 8); ctx.lineTo(-6, 2)
-    ctx.closePath()
-    ctx.stroke()
     ctx.beginPath(); ctx.arc(0, -2, 2.2, 0, TAU); ctx.fill()
+    ctx.fillStyle = '#fff'
+    ctx.beginPath(); ctx.arc(0, -2, 1.1, 0, TAU); ctx.fill()
     ctx.restore()
 }
 
