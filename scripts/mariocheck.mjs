@@ -964,6 +964,84 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     }
 }
 
+// ---- #10007: the Bullet Bill — the castle's flying bill (roster bullet of #9943) ----
+// The original fields Bullet Bills in its fortresses: a dark flying projectile
+// that holds one straight horizontal line, hurts Mario on ANY contact (a stomp
+// is not safe, as with the spiny), and dies only to fire, a sliding shell or the
+// star — and to the masonry it meets. These pins prove the roster entry, the
+// flight law (constant height, constant speed, the bill leaves the world), the
+// no-safe-contact rule and the fire kill path on 1-4 (LEVELS[2]). The bill rides
+// the low flight band (6px above the ground), so every stand below is clear of
+// it by design: the flight pin watches from the right as the bill flies away,
+// the contact pin stands IN the lane, and the fire pin fires down a clear lane.
+{
+    const toCastle = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+        await page.evaluate(() => window.__marioTest.gotoLevel(2))
+        await page.waitForTimeout(200)
+    }
+    const bills = () => page.evaluate(() => window.__marioTest.enemies().filter((e) => e.type === 'bill' && !e.flip && !e.squash))
+
+    // Pin 1 — the roster: 1-4 fields two bills, the mid-castle post (col 110) and
+    // the long one (col 129) whose flight crosses the 112-116 lava pit.
+    await toCastle()
+    const roster = await bills()
+    r.check('[bill 1-4] the castle fields two bills', roster.length === 2, `count=${roster.length}`)
+
+    // Pin 2 — the flight law: standing at col 111 (right of the col-110 bill's
+    // spawn lane), the bill holds one straight horizontal line — y never moves,
+    // x falls at a constant clip — and leaves the world off the camera's left
+    // edge like a spent fireball. The col-129 bill stays parked out of range.
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.teleport(111, 13))
+    await page.waitForTimeout(150)
+    const fly = (await bills()).find((b) => b.col >= 100 && b.col <= 112)
+    if (fly) {
+        const y0 = fly.y
+        await page.waitForTimeout(600)
+        const mid = (await bills()).find((b) => b.col >= 100 && b.col <= 112)
+        await page.waitForTimeout(4200)
+        const still = (await bills()).some((b) => b.col >= 100 && b.col <= 112)
+        const held = mid && mid.y === y0 && mid.col < fly.col
+        r.check('[bill 1-4] the bill flies a straight constant line and leaves the world',
+            held && !still, `y0=${y0} ymid=${mid && mid.y} x0=${fly.col} xmid=${mid && mid.col} still=${still}`)
+    } else {
+        r.check('[bill 1-4] the bill flies a straight constant line and leaves the world', false, 'no live bill')
+    }
+
+    // Pin 3 — the no-safe-contact rule: a big Mario standing in the lane at col
+    // 109 is hurt by the bill and the bill is unharmed (no shell, no flip). The
+    // koopa at 108 walks away from him; the bill is four px from his shoulder.
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.teleport(109, 13))
+    let billHurt = false
+    try { await page.waitForFunction(() => window.__marioTest.getState().power === 'small', null, { timeout: 4000 }); billHurt = true } catch { /* the bill never reached him */ }
+    {
+        const s = await state()
+        const noShell = await page.evaluate(() => window.__marioTest.enemies().every((e) => e.type !== 'bill' || (!e.shell && !e.flip)))
+        r.check('[bill 1-4] any contact hurts Mario and leaves the bill unharmed (no shell)',
+            billHurt && s.state === 'play' && noShell,
+            `hurt=${billHurt} state=${s.state} noShell=${noShell}`)
+    }
+
+    // Pin 4 — fire kills it: the bill is NOT fire-immune. The col-127 stand fires
+    // right at the col-129 bill — a clear lane (the spiny at 126 is behind the
+    // muzzle, the koopa at 132 is past the target), so the flame cannot be eaten
+    // by a nearer enemy first. The first arc of the throw (y 188-196) sits inside
+    // the bill's band (188-202) within three frames of the throw.
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('fire'))
+    await page.evaluate(() => window.__marioTest.teleport(127, 13))
+    await page.waitForTimeout(150)
+    await page.evaluate(() => window.__marioTest.throwFire())
+    let flipped = false
+    try { await page.waitForFunction(() => window.__marioTest.enemies().some((e) => e.type === 'bill' && e.flip), null, { timeout: 6000 }); flipped = true } catch { /* the fire never reached him */ }
+    r.check('[bill 1-4] a fireball kills the bill (not fire-immune)', flipped, `flipped=${flipped}`)
+}
+
 // ---- #10001: the hammer bro — the overworld helmeted koopa (roster bullet of #9943) ----
 // The original fields hammer bros in pairs near the end of an overworld level
 // (debut World 3-1): they pace their post, hop, and throw hammers in an arc at

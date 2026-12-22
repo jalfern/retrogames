@@ -59,7 +59,7 @@ const STOMP_POINTS = [100, 200, 400, 500, 800, 1000, 2000, 4000, 8000]
 // chart's FIXED per-enemy values (goomba 100, koopa/buzzy/spiny/shell/plant 200), not the
 // airborne stomp chain above: the chain is the jump table, the star its own.
 const STAR_TICKS = 600
-const STAR_KILL_POINTS = { goomba: 100, koopa: 200, buzzy: 200, spiny: 200, plant: 200, hammerbro: 200 }
+const STAR_KILL_POINTS = { goomba: 100, koopa: 200, buzzy: 200, spiny: 200, plant: 200, hammerbro: 200, bill: 200 }
 
 // Piranha plant sprite / hitbox. The hitbox is only the part that has actually
 // emerged (h shrinks to 0 when it is fully retracted), which is what makes
@@ -112,6 +112,13 @@ const C = {
     spinyShellDark: '#6c1c10',
     spinySpike: '#f8e0c0',
     spinySkin: '#d8a868',
+    // #10007 bullet bill — the castle's flying bill: a near-black projectile (the
+    // castle's ink, clear of the spiny's dark red), a cool light gloss and cream
+    // eyes. Original code art, never the original's sprite.
+    billBody: '#232330',
+    billBodyLight: '#4a4a60',
+    billFin: '#35354a',
+    billEye: '#f8f8e8',
     // #10001 hammer bro — the overworld helmeted koopa: a violet shell (clear of
     // the goomba's brown / koopa's green / buzzy's blue-gray / spiny's dark red)
     // under a cream helmet dome, tan face and feet. The thrown hammer: the same
@@ -552,6 +559,12 @@ const LEVEL_4 = buildLevel({
         // arriving all at once. Columns sit clear of the lava and the hanging walls.
         { type: 'spiny', c: 30 }, { type: 'spiny', c: 58 },
         { type: 'spiny', c: 104 }, { type: 'spiny', c: 126 },
+        // #10007: the Bullet Bill joins the castle roster — the original's flying
+        // bill. Two posts: a mid-castle bill (col 110) and the long bill (col 129),
+        // a 31-tile flight over the 112-116 lava pit. Both ride the low flight band,
+        // fly left and die on the first wall (the 98 low wall) or off camera —
+        // columns sit clear of the spiny's test lane and every pin column.
+        { type: 'bill', c: 110 }, { type: 'bill', c: 129 },
     ],
     decor: {
         clouds: [], bushes: [],
@@ -672,11 +685,19 @@ const SuperMarioGame = () => {
             // goomba-height bug. The hammer bro (#10001) is koopa-sized too:
             // the upright helmeted koopa of the original.
             const tallEnemy = (t) => t === 'koopa' || t === 'buzzy' || t === 'hammerbro'
+            // #10007: the Bullet Bill is airborne — it rides the castle's low flight
+            // band (6px above the ground: inside the fireball's arc and a sliding
+            // shell's reach, clear of a jump), flies left at a constant speed and
+            // never touches the ground.
+            const isBill = (t) => t === 'bill'
             enemies = (def.enemies || []).map(e => ({
                 type: e.type,
-                x: e.c * TILE, y: (13 * TILE) - (tallEnemy(e.type) ? 24 : 16),
-                w: 14, h: tallEnemy(e.type) ? 24 : 16,
-                vx: -0.6, vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false, grace: 0,
+                x: e.c * TILE,
+                y: isBill(e.type) ? (13 * TILE) - 20 : (13 * TILE) - (tallEnemy(e.type) ? 24 : 16),
+                w: isBill(e.type) ? 16 : 14,
+                h: isBill(e.type) ? 14 : (tallEnemy(e.type) ? 24 : 16),
+                vx: isBill(e.type) ? -1.2 : -0.6,
+                vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false, grace: 0,
             }))
             // Piranha plants live in pipes: find the pipe top under each spawn column
             // rather than hard-coding a height, so moving a pipe cannot desync them.
@@ -1589,6 +1610,23 @@ const SuperMarioGame = () => {
         }
 
         // ---- enemy tile collision ----
+        // #10007: the Bullet Bill — the original's flying bill: a straight
+        // constant-speed line, no gravity and no ledge sense (it is airborne), and
+        // it dies on the first masonry it meets — a projectile against a wall, as
+        // the clone's fireballs do — or despawns off the camera's left edge like a
+        // spent fireball. It never walks and never becomes a shell.
+        const billTick = (e) => {
+            e.x += e.vx
+            const midR = Math.floor((e.y + e.h / 2) / TILE)
+            const c = Math.floor((e.x + e.w / 2) / TILE)
+            if (solidAt(c, midR)) {
+                e.alive = false
+                spark(e.x + e.w / 2, e.y + e.h / 2, ['#fff0a0', '#ff8000', '#ff2000'], 8, 2)
+                return
+            }
+            if (e.x < cameraX - 24) e.alive = false
+        }
+
         const enemyCollide = (e) => {
             // gravity
             e.vy = Math.min(e.vy + GRAVITY, MAX_FALL)
@@ -1995,7 +2033,7 @@ const SuperMarioGame = () => {
                 // activate only when near camera
                 if (e.x > cameraX + VIEW_W + 16) continue
                 e.anim++
-                if (e.type === 'plant') plantTick(e); else if (e.type === 'hammerbro') hammerTick(e); else enemyCollide(e)
+                if (e.type === 'plant') plantTick(e); else if (e.type === 'hammerbro') hammerTick(e); else if (e.type === 'bill') billTick(e); else enemyCollide(e)
                 if (e.y > VIEW_H + 30) { e.alive = false; continue }
 
                 if (overlap(mario, e)) {
@@ -2010,7 +2048,12 @@ const SuperMarioGame = () => {
                     // and the spiny is unharmed by it. Only fire, a sliding shell and the
                     // star kill it (fireball + shell loops below); the star check above
                     // already ran, so a charge mows it down for the charted 200.
-                    if (e.type === 'spiny') { hurt(); continue }
+                    // #10007: the Bullet Bill shares the spiny's no-safe-contact law —
+                    // it is a projectile, not a foe you land on: any contact hurts and
+                    // the bill is unharmed. Fire, a sliding shell and the star kill it
+                    // (the fireball + shell-wipe loops below); the star check above
+                    // already ran, so a charge mows it down for the charted 200.
+                    if (e.type === 'spiny' || e.type === 'bill') { hurt(); continue }
                     const marioBottom = mario.y + mario.h
                     const stomping = mario.vy > 0 && marioBottom - e.y < 12
                     const kickDir = (mario.x + mario.w / 2 < e.x + e.w / 2) ? 4 : -4
@@ -2750,6 +2793,28 @@ const SuperMarioGame = () => {
             ctx.restore()
         }
 
+        // #10007: the Bullet Bill — the castle's flying bill: a near-black rounded
+        // projectile (16x14) with cream eyes on the leading edge and a tail fin on
+        // the trailing one, a cool gloss row on top and a dark under-rim. It faces
+        // its flight (always left); the flip-death path spins it like every other
+        // foe. Original code art — our own bill, never the original's sprite.
+        const drawBill = (e) => {
+            const x = px(e.x), y = px(e.y)
+            const face = e.vx > 0 ? 1 : -1
+            ctx.save(); ctx.translate(x + 8, y + 7); ctx.scale(face, 1); ctx.translate(-8, -7)
+            // tail fin — the rear block (the mirror puts it behind the flight)
+            ctx.fillStyle = C.billFin; ctx.fillRect(0, 3, 3, 9)
+            // body — a dark mass with a rounded top row, a cool gloss and an under-rim
+            ctx.fillStyle = C.billBody; ctx.fillRect(1, 2, 14, 11)
+            ctx.fillStyle = C.billBody; ctx.fillRect(3, 1, 10, 1)
+            ctx.fillStyle = C.billBodyLight; ctx.fillRect(4, 2, 8, 2)
+            ctx.fillStyle = C.billBody; ctx.fillRect(1, 12, 14, 1)
+            // eyes — two cream eyes with dark pupils on the leading edge
+            ctx.fillStyle = C.billEye; ctx.fillRect(8, 5, 3, 3); ctx.fillRect(12, 5, 3, 3)
+            ctx.fillStyle = C.black; ctx.fillRect(10, 6, 1, 2); ctx.fillRect(14, 6, 1, 2)
+            ctx.restore()
+        }
+
         // #10001 the thrown hammer: a cream-headed mallet on a tan handle, 8x8,
         // wobbling with its flight (the tilt follows the spin of the arc).
         const drawHammer = (h) => {
@@ -3046,6 +3111,7 @@ const SuperMarioGame = () => {
                 else if (e.type === 'buzzy') drawBuzzy({ ...e, x: sx })
                 else if (e.type === 'spiny') drawSpiny({ ...e, x: sx })
                 else if (e.type === 'hammerbro') drawHammerBro({ ...e, x: sx })
+                else if (e.type === 'bill') drawBill({ ...e, x: sx })
                 else drawKoopa({ ...e, x: sx })
             }
             for (const p of particles) {
@@ -3162,6 +3228,7 @@ const SuperMarioGame = () => {
             else if (e.type === 'buzzy') drawBuzzy({ ...e, x: sx, y: sy })
             else if (e.type === 'spiny') drawSpiny({ ...e, x: sx, y: sy })
             else if (e.type === 'hammerbro') drawHammerBro({ ...e, x: sx, y: sy })
+            else if (e.type === 'bill') drawBill({ ...e, x: sx, y: sy })
             else drawKoopa({ ...e, x: sx, y: sy })
         }
 
