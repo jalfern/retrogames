@@ -611,6 +611,21 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   alphas, hue only — the sim, solver and bot never see these textures.
   Before/after at 1280x720 chase distance: cool-grey dashes → warm-gold
   dashes, pale ice ring → golden ring.)
+- **(scout 2026-12-22, #9799 round 13) On a phone the margin skirt read as
+  dead void.** The 390x844 play leg: #959's portrait viewH grows to ~2.9x the
+  landscape perch (606 vs 210), but the skirt was calibrated at the perch —
+  the falloff bottomed out at 22% brightness 190 units past the island, inside
+  the visible margin band, so above and below the island the workbench ring
+  (#7727/#7985) was flat dark green with two lone strays. — **CLOSED (#9799)**:
+  `buildSkirt` scales its reach by k = viewH / BASE_VIEW_H (1 at
+  the perch — landscape byte-identical): falloff reach ×k so the band keeps
+  the screen's own ground tone across its full depth, ring count
+  ×(1+(k-1)/2) with radius ×√k (full k threw the treeline past the portrait's
+  visible depth of ~303 units and left the band empty), silhouette height
+  ×(1+(k-1)*0.35). Render-only: the sim, solver and bot never see the skirt;
+  #7727's hue/mean phone gates and #7985's region-correct counts stay green
+  (k=1 leaves the perch's counts untouched). Before/after at 390x844: void →
+  toned grain band with the treeline ringing the island.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 
