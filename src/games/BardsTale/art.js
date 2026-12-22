@@ -290,15 +290,20 @@ export function drawTown(ctx, st, t) {
             const px = ox + x * tile, py = oy + y * tile
             const g = grainHash(x, y, 3)
             if (m.wall(x, y)) {
-                // roofed stone block: lit roof plane, eave shadow, grained wall face
+                // roofed stone building: lit slate roof plane with a ridge highlight
+                // and a hard eave shadow over a warm mortared stone face — the warm
+                // stone ties the blocks to the coloured stall roofs below
                 const w = grainHash(x, y, 5)
-                ctx.fillStyle = shade('#2a2f3a', 0.85 + w * 0.3); ctx.fillRect(px, py, tile, tile)
-                ctx.fillStyle = shade('#3a4150', 0.95 + g * 0.25); ctx.fillRect(px, py, tile, 5)
-                ctx.fillStyle = shade('#3a4150', 0.6); ctx.fillRect(px, py + 5, tile, 1)
-                // masonry grain on the face: two darker specks, deterministic
-                ctx.fillStyle = shade('#2a2f3a', 0.62)
-                ctx.fillRect(px + 2 + Math.floor(w * 8), py + 7 + Math.floor(g * 4), 2, 2)
-                ctx.fillRect(px + 9 - Math.floor(g * 6), py + 10 - Math.floor(w * 3), 2, 2)
+                ctx.fillStyle = shade('#4a5468', 0.9 + w * 0.18); ctx.fillRect(px, py, tile, 6)
+                ctx.fillStyle = shade('#5d6880', 0.9 + w * 0.2); ctx.fillRect(px, py, tile, 2)
+                ctx.fillStyle = '#141820'; ctx.fillRect(px, py + 6, tile, 1)
+                ctx.fillStyle = shade('#6b5f4e', 0.85 + g * 0.3); ctx.fillRect(px, py + 7, tile, tile - 7)
+                // mortar courses + staggered joints: the face reads as masonry, not specks
+                ctx.fillStyle = shade('#6b5f4e', 0.58)
+                ctx.fillRect(px, py + 10, tile, 1)
+                const jx = w > 0.5 ? 4 : 9
+                ctx.fillRect(px + jx, py + 7, 1, 3)
+                ctx.fillRect(px + (jx === 4 ? 10 : 3), py + 11, 1, 3)
                 // a lit window on some blocks — the town has people in it
                 if (w > 0.62) {
                     ctx.fillStyle = '#1a1d24'; ctx.fillRect(px + 5, py + 8, 4, 4)
@@ -306,15 +311,18 @@ export function drawTown(ctx, st, t) {
                     ctx.fillRect(px + 6, py + 9, 2, 2)
                 }
             } else {
-                // grained ground: per-tile tone + sparse tufts and pebbles
-                ctx.fillStyle = shade('#12301f', 0.82 + g * 0.4); ctx.fillRect(px, py, tile, tile)
+                // bright village green: per-tile tone, visible blade grain, tufts + pebbles
+                ctx.fillStyle = shade('#2c5a36', 0.86 + g * 0.28); ctx.fillRect(px, py, tile, tile)
                 const p = grainHash(x, y, 11)
-                if (p > 0.62) {
-                    ctx.strokeStyle = shade('#12301f', 1.5); ctx.lineWidth = 1
+                ctx.fillStyle = shade('#2c5a36', 1.25)
+                ctx.fillRect(px + 2 + Math.floor(g * 6), py + 3 + Math.floor(p * 60) % 8, 2, 1)
+                ctx.fillRect(px + 8 - Math.floor(g * 5), py + 9 + Math.floor(p * 40) % 4, 2, 1)
+                if (p > 0.72) {
+                    ctx.strokeStyle = shade('#2c5a36', 1.55); ctx.lineWidth = 1
                     const tx = px + 2 + Math.floor(p * 9), ty = py + 3 + Math.floor(g * 8)
                     ctx.beginPath(); ctx.moveTo(tx, ty + 3); ctx.lineTo(tx + 1, ty); ctx.moveTo(tx + 3, ty + 3); ctx.lineTo(tx + 2, ty + 1); ctx.stroke()
-                } else if (p < 0.18) {
-                    ctx.fillStyle = shade('#12301f', 1.7)
+                } else if (p < 0.14) {
+                    ctx.fillStyle = shade('#2c5a36', 1.8)
                     ctx.fillRect(px + 3 + Math.floor(g * 7), py + 4 + Math.floor(p * 40) % 7, 2, 1)
                 }
             }
