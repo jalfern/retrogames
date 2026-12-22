@@ -32,6 +32,7 @@ const MUTATE_ZIG = args.includes('--mutate-zig')
 const MUTATE_CULL = args.includes('--mutate-cull')
 const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
+const MUTATE_CALL = args.includes('--mutate-call')
 const MUTATE_SEAT = args.includes('--mutate-seat')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -134,6 +135,26 @@ if (MUTATE_CWALL) {
         if (cwallmutat) {
             pull(SHARD)
             console.log('  ..    cwall mutation restored')
+        }
+    })
+}
+
+// #9814 callout-column mutant: kill the stacking law (shift back to 0 — the
+// pre-fix build WAS this mutant: a rival chain overprinted the stall band).
+// The #9814 Node gates MUST report a FAIL on this run.
+const CALL_L = 'const shift = active && active.stuck ? 36 : active && active.zig ? 17 : 0'
+let callmutat = false
+if (MUTATE_CALL) {
+    const SCENE_M = resolve(HERE, '../src/games/CometDriftHD/scene.js')
+    const csrc = readFileSync(SCENE_M, 'utf8')
+    if (!csrc.includes(CALL_L)) { console.error('MUTATE_CALL: callout stacking law not found — probing stale code.'); process.exit(2) }
+    plant(SCENE_M, csrc.replace(CALL_L, 'const shift = 0'))
+    callmutat = true
+    console.log('  ..    mutated: the callout column stacking law is dead — the #9814 gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (callmutat) {
+            pull(SCENE_M)
+            console.log('  ..    call mutation restored')
         }
     })
 }
@@ -1658,6 +1679,47 @@ console.log('the off-road stall lesson (#8751, Node half):')
     ok(jsx.includes('const Z = hudRects.zig'), 'the drawn lesson reads the contract rect (hudRects.zig — one geometry, #7910 law)')
     ok(jsx.includes('zigLesson: () =>'), 'the harness reads the lesson via __cometHDTest.zigLesson()')
 }
+// ---------------------------------------------------------------- #9814 callout column
+// Scout round 2 (slot c): the center column stacks four sources — the zig
+// lesson band (#7927, rows 50..66u), the stall band (#8751, rows 69..85u),
+// the player LINK pop (#1690, 14u glyph over its baseline) and the named
+// rival readout (#8535, 12u glyph, 16u under the player's). Before the law
+// a rival chain paying inside a stall blink overprinted the lesson (scout
+// repro: phone landscape 844x390 — "BLAZE LINK x1!" on "STALLED — S /
+// STICK-DOWN BACKS OFF") and the zig band and the player pop shared the
+// collision the other way. calloutRows (scene.js) is the one cross-family
+// law: the pay rows stack 3u under the deepest lesson band on. The gate
+// grades every active combination by glyph span, and pins that HD reads the
+// lesson WINDOW — a row that moved on the 8-tick blink would strobe.
+console.log('the callout column stacking law (#9814, Node half):')
+{
+    const SPAN = { zig: [50, 66], stuck: [69, 85] }
+    const hit = (a, b) => a[0] < b[1] && b[0] < a[1]
+    // #8051 law: a mutant rewrites scene.js AFTER the top-level import cached
+    // it — grade the law the file holds NOW, not the cached copy.
+    const { calloutRows } = await import(`../src/games/CometDriftHD/scene.js?callrows=${Date.now()}`)
+    for (const zig of [false, true]) for (const stuck of [false, true]) {
+        const r = calloutRows({ zig, stuck })
+        const player = [r.player - 14, r.player]
+        const rival = [r.rival - 12, r.rival]
+        const tag = `zig=${zig} stuck=${stuck}`
+        ok(r.rival - r.player === 16, `calloutRows: the rival row rides 16u under the player's (${tag})`)
+        ok(!hit(player, rival), `calloutRows: the two pay rows never share a row (${tag})`)
+        if (zig) ok(!hit(player, SPAN.zig) && !hit(rival, SPAN.zig), `calloutRows: with the zig band on, neither pay row overprints it (${tag})`)
+        if (zig && !stuck) ok(player[0] - SPAN.zig[1] === 3, `calloutRows: the first pay row stacks 3u under the zig band (${tag})`)
+        if (stuck) {
+            ok(!hit(player, SPAN.stuck) && !hit(rival, SPAN.stuck), `calloutRows: with the stall band on, neither pay row overprints it (${tag})`)
+            ok(player[0] - SPAN.stuck[1] === 3, `calloutRows: the first pay row stacks 3u under the stall band (${tag})`)
+        }
+        if (!zig && !stuck) ok(r.player === 66, `calloutRows: no lesson on, the pay rows hold the sky seat (66u) (${tag})`)
+    }
+    const jsx3 = readFileSync(SHARD, 'utf8')
+    ok(jsx3.includes('const callActive = () => ({ zig: g.zigHintT > 0, stuck: g.stuckHintT > 0 })'), '#9814: HD reads the lesson WINDOW for the law (the blink phase never moves a row)')
+    ok(jsx3.includes('const SKY = skyBase(callActive())'), '#9814: the player pop draws off the law')
+    ok(jsx3.includes('playerBase: skyBase(callActive())'), '#9814: the readout contract answers off the same law (#7910 one-geometry)')
+    const sjs = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scene.js'), 'utf8')
+    ok(sjs.includes('export function calloutRows(active)'), '#9814: the law lives in the Node-safe scene module')
+}
 {
     // scout 2026-12-18: the GO! leak. The final crossing RE-ARMS lapStart
     // (sim.js crossing law), so the 40-tick race-start window opens over the
@@ -2461,8 +2523,8 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
         "the readout names the driver that paid (the twin's label law, #5769)")
     ok(!src.includes('Math.round(TOP + 44 * u)'),
         'the player callout left the HUD row — no 14u glyph over the course-name/BEST rows')
-    ok(src.includes('const SKY = skyBase()') && src.includes('rivalBase: skyBase() + Math.round(16 * hs())'),
-        'both chain pops seat in the sky band and readout() answers from the same geometry law')
+    ok(src.includes('const SKY = skyBase(callActive())') && src.includes('playerBase: skyBase(callActive()), rivalBase: skyBase(callActive()) + Math.round(16 * hs())'),
+        'both chain pops seat in the sky band and readout() answers from the same geometry law (#9814: the seat IS the calloutRows law)')
 }
 
 // ---- #8542: the camera wall-band law ------------------------------------------
