@@ -318,7 +318,24 @@ void main() {
   vec2 fp = vWorld.xz * 0.075 + vec2(uT * 0.10, -uT * 0.06);
   float pN = gNoise(fp) * 0.62 + gNoise(fp * 3.1 + 5.7) * 0.38;
   float patchK = smoothstep(0.28, 0.70, pN);
-  float ripK = 0.14 * clamp(1.0 - length(uCam - vWorld) / 150.0, 0.0, 1.0) * (1.0 - uStorm * 0.35) * swellBreak * (0.45 + 0.55 * patchK);
+  // #9920 scout round (slot c) — THE PLAY-DISTANCE ROW BREAK. #8470 gated its
+  // breaker past 40 m and #9831 patched foam INTENSITY, but the ripple tilt
+  // kept a 0.45 floor and the whitecap streaks a 0.30 floor on ONE wind axis,
+  // so at chase-cam distance the rows #8470 named still ran unbroken across
+  // every face, both bays alike (the scout's frames: corduroy on the near
+  // field, storm full-res worst — the look page's "the one thing that gets
+  // real care" wearing a ruler). A second, finer wind-crossing field (~10 m
+  // cells) now gates the tilt GRADIENT inside the alias floor's reach: cold
+  // field at play distance kills the rows, hot field keeps them, and past
+  // 150 m #8470's breaker owns the sea again. Intensity only — heights, the
+  // analytic gradient and the ridden table are untouched, and the pinned
+  // ripK prefix and tilt line stay byte-identical (the gate scales rgrad
+  // BEFORE the tilt line reads it).
+  float hotC = smoothstep(0.30, 0.66, gNoise(vWorld.xz * 0.105 + vec2(uT * 0.14, -uT * 0.09) + 31.7));
+  float nearK = clamp(1.0 - bd / 150.0, 0.0, 1.0);
+  float rowKill = mix(1.0, mix(0.30, 1.0, hotC), nearK);
+  rgrad *= rowKill;
+  float ripK = 0.14 * clamp(1.0 - length(uCam - vWorld) / 150.0, 0.0, 1.0) * (1.0 - uStorm * 0.35) * swellBreak * (0.45 + 0.55 * patchK) * mix(0.55, 1.0, hotC);
   n = normalize(n + vec3(-rgrad.x, 0.0, -rgrad.y) * ripK);
   vec3 v = normalize(uCam - vWorld);
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
@@ -400,9 +417,19 @@ void main() {
   float sA = 1.7 * sp.x + 1.1 * sp.y - uT * 2.2;
   float sB = 3.1 * sp.x - 2.3 * sp.y + uT * 3.1 + 1.7;
   float sC = 5.3 * (sp.x + sp.y) - uT * 4.4 + 4.2;
+  // #9920 — STREAK-AXIS WANDER. The stretched frame puts every whitecap streak
+  // on one ruler axis, so past the foam patches the rows still read
+  // machine-rolled. A noise-driven phase gradient ACROSS the wind axis bends
+  // each streak line locally (the cross coefficient gains a bend term),
+  // weaving the rows into patches without moving the stretch law or the
+  // pinned sp line.
+  float bend = (gNoise(vWorld.xz * 0.06 + vec2(uT * 0.05, -uT * 0.04) + 41.3) - 0.5) * 0.5;
+  sA += bend * sp.y;
+  sB += bend * 0.8 * sp.y;
+  sC += bend * 0.6 * sp.y;
   float sH = 0.5 * sin(sA) + 0.3 * sin(sB) + 0.2 * sin(sC);
   float cap = smoothstep(0.60, 0.88, sH) * smoothstep(0.15, 0.60, vH) * (0.55 - uStorm * 0.25);
-  cap *= clamp(1.0 - length(uCam - vWorld) / 170.0, 0.0, 1.0) * swellBreak * (0.30 + 0.70 * patchK); // #8470: far streaks break with the field; #9831: patches break the rows at every distance
+  cap *= clamp(1.0 - length(uCam - vWorld) / 170.0, 0.0, 1.0) * swellBreak * (0.30 + 0.70 * patchK) * (0.40 + 0.60 * hotC); // #8470: far streaks break with the field; #9831: patches break the rows at every distance; #9920: the cold field dims them further
   foam = clamp(foam + cap, 0.0, 1.0);
   float tw = 0.85 + 0.15 * sin(vWorld.x * 7.3 + vWorld.z * 5.1 + uT * 9.0);
   // #3329 — BEAT cue: where the two crossing seas stack ABOVE both swells a
