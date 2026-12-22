@@ -1,99 +1,113 @@
-# STATE — forge lane a (M3 Studio 1), 2026-12-21 (merged wrap)
+# STATE — forge lane b (M3 Studio 2), 2026-12-21 (R-TYPE scout wrap)
 
-DNS gate ok; no halt. Slot a is a forge build lane (step 1b): the ladder
-pointed at the game-queue rung; claimed #9798 (INKLET user levels) via
-forge-claim.sh. Worktree retrogames-forge-inklet-user-levels on
-forge/inklet-user-levels from origin/main 717b913; scratch
-/tmp/forge/scratch/a/20261221-145348; dev server 5173 (devstop at wrap).
+Worktree `~/Dev/forge-worktrees/retrogames-forge-rtype-scout-b` (cleaned by
+mergeclean after the merge). Scratch: /tmp/forge/scratch/b/20261221-152707.
+Dev server 5178 stopped (devstop.sh: nothing listening). Main checkout
+refreshed to detached origin/main.
 
 ## Shipped this session
 
-**INKLET: MY SKETCHES — user levels, shelf, and INK1. codes (PR #9808 →
-merged 041131c, closes #9798).**
+**#9810 — R-TYPE SCOUT ROUND 10: the attract demo dives through the gate
+(PR #9822 → merged 26243d4).** Played the cabinet as a player: a full
+desktop attract cycle (~88 s), an organic desktop run, a 17-scene fixture
+tour, and both phone legs (portrait pad, landscape side-mount). One
+player-visible gap found, built the same session.
 
-- What shipped: a sketch editor (four nibs — INK/GROUND/BAND/SPIKE, each
-  baked at the campaign's own radii), the droplet and goal well placed by
-  dragging, a playtest budget (200–2000, default 1200). PLAYTEST rides the
-  *same* `createSim` as the campaign: `bakeSketch` expands strokes into
-  capsule segs tagged `user`; no solver recipe exists for a user sketch,
-  and that is the honest design — winning your own page on the real
-  physics is the proof. Stars follow the budget you set (`starsFor`:
-  ≤34% spent → 3, ≤67% → 2, else 1). A shelf of eight slips
-  (`inklet.sketches.v1`, localStorage — tap to play, ✎ re-ink, ✕ twice to
-  tear up), `INK1.` share codes (utf8-safe base64url), WYSIWYG strokes
-  (editor and playtest render through one shared `drawUserStroke`),
-  two-tap arms on every destructive action, and an attract tab
-  (MY SKETCHES · K) beside the sketchbook map.
-- Files: new pure module `src/games/Inklet/userlevels.js` (no React/DOM/
-  localStorage — the audit imports it in node); `index.jsx` (the two
-  screens, pointer/keyboard paths, win/settle branches,
-  `__inkletTest.sketch` hooks so QA drives the editor through hooks, never
-  pixels); `physics.js` exports `STROKE_R`/`DROPLET_R` (no behaviour
-  change); `inkletcheck` USER SKETCHES section; registry description +
-  controls; README look-page note + gaps.
-- Proven: `inkletcheck` 136/0 green — the USER SKETCHES section proved
-  failable by breaking a `starsFor` threshold (3 FAILs, reverted);
-  `--mutate` 147/0. A 17/17 Chrome E2E through the hooks: editor →
-  draw/undo → place spawn/well/budget → PLAYTEST → straight-drop win →
-  PROVEN → SAVE → shelf → code round-trip + garbage refusal → shelf
-  playtest win → best = 3 stars → reload persistence → a user ground seg
-  catching the droplet (rests y=231, vy=0, no win through it). eslint
-  clean on all six files; lint trio pass; build green; prod serves
-  `index-DhwJXS68.js` carrying the sketch code.
-- The one red on the way: `gapclosurecheck` flagged my README's
-  parenthetical closure note as a PHANTOM — a bullet claiming shipped work
-  that matches no CLOSED-by law survives `parseGaps` as an OPEN gap, and
-  idle-kick would phantom-kick a free lane onto completed work. Fixed by
-  re-marking in the repo's dominant form (`~~gap~~ #9798: what shipped
-  instead`, da52875); sweep 0 open phantoms. A README closure note is law
-  text, not prose.
+- **The gap:** the attract demo never showed the game's hooks. The portal
+  opens every cycle at the Phase-1 gate (the probe caught it at t≈35/127/197),
+  but `autopilot()` has zero portal refs, so the fork is never taken — the
+  demo never shows the hidden road, the wound, the second road, the loops or
+  the finale it earns. And any non-play mode froze the sim into a 130-tick
+  re-seed, so the STAGE CLEAR banner never counted down. ART rule 6.
+- **The build (two parts):** `demoPad` (sim.js) wraps the honest autopilot in
+  the attract loop only — while the disc waits at the locked camera's gate
+  (the 170-tick hull cascade) the demo pad stops dodging and steers into it;
+  the field is already cleared when the cascade starts, so the dive costs
+  nothing the pilot would have been paying, and the worst-case dash (~135
+  ticks at 2.1/tick) still fits the window. The attract branch (index.jsx)
+  keeps stepping through the banner and the curtain — re-seed on a wreck, or
+  once the ride home has run its full hold — so a demo cycle now plays the
+  whole campaign: fork → hidden road → wound → second road → loops → finale.
+- **The honest autopilot is untouched:** both winnable floors (route 0 and
+  the hidden road) are still measured without the wrapper, and the shell's
+  fork test drives the fork through `__rTest`, not the demo.
+- **Gates:** four new rtypecheck laws (steering, autopilot-identity, the dive
+  completing the fork inside the cascade window, the shell's attract wiring).
+  `npm run rtypecheck`: 485/485, including the #4060 browser "flies clean"
+  leg.
+- **Housekeeping:** scout recorded in `scripts/scout-log.json` (RType round
+  10, found 1). README: the round-10 bullet (CLOSED by #9810), the round-2
+  wing-pod observation RESOLVED — `killShip`'s polymorphic host burns an
+  attached shell with its pilot at both seats, by design, no fix owed — and
+  two stale claims corrected (the second road and the beyond-gate boss
+  shipped via #9199/#9596 but the README still called them open).
+
+## Ruled out by play, not filed
+
+- Phone legs: no new gaps (combat readable both orientations; the attract
+  card overlay is intentional, #4060).
+- Fixture tour: all fixtures land, wound verbs confirmed. One minor open
+  observation, NOT filed: loop fixtures show `loop:2` for input `loop:1` —
+  a live probe would be needed before any fix (no fix on a guess).
+- The wing-pod thread (round 2's open observation): resolved by design, see
+  above — the live probe caught the full lifecycle across three cycles.
+
+## The ladder, live at this wrap
+
+No halt, no steer on the open board at wrap. Other lanes are building scout
+rounds now: #9823 (MYST, slot e), #9820 (SSX, slot d), #9814 (COMET DRIFT HD,
+slot c). #9805 (R-TYPE QA polish pass, lane:qa) is the freshest R-TYPE work
+on the board. Next honest pick for any lane: re-derive with
+`node scripts/idle-kick.mjs`.
 
 ## Worth remembering from this session
 
-- **A closure note must match the picker's law.** `parseGaps` declines only
-  the CLOSED-by forms (`CLOSED by #N`, `SHIPPED (#N`, `~~`, …); anything
-  else claiming closure is an open gap to the idle-kick. Write README
-  history in the strikethrough notation from the start.
-- **One shared draw helper makes WYSIWYG structural**: the editor and the
-  playtest render user strokes through the same `drawUserStroke`, so what
-  the hand drew is literally what the sim runs — no second renderer to
-  drift.
-- **The honest-design call held**: no auto-solver for user sketches. The
-  campaign's `solveLevel` replays `level.solutions` recipes and stays
-  untouched; a user sketch's solvability is proven by the player winning
-  it (Crayon-Physics-style), and the audit proves the bake rides the real
-  sim instead.
-- **Campaign stays sacred**: the seven dioramas, solver recipes and the
-  two-colour art bar untouched — user levels are runtime-only, and
-  `inkletcheck` still audits LEVELS.
+- **The attract wrapper must never touch the measured floors.** `demoPad`
+  exists only in the attract branch; every winnability measurement still
+  drives the honest `autopilot` directly. A demo-only behaviour is a law, not
+  a convenience — the floors are the product's proof.
+- **Reactive steering beat pre-positioning.** The hull cascade (170 ticks)
+  clears the field at its start, so a dive that only reacts to the waiting
+  disc is geometrically sufficient — worst case 135 ticks, inside the
+  window. No pre-position state, no new schedule entries.
+- **Static null-write sweeps miss polymorphic paths.** The round-2 wing-pod
+  mystery excluded all seven static write paths; the eighth is `killShip`'s
+  `host.pod = null` with `host === the wing`. Root cause took a live probe;
+  the answer was "by design."
+- **forge-merge can emit a spurious empty GraphQL error and still merge.**
+  `mergePullRequest` answered `GraphQL:  (mergePullRequest)` and mergeclean
+  read the PR as OPEN — but the PR was MERGED seconds later. Verify PR state
+  (`gh pr view`) before retrying anything; a blind retry double-merges.
 
 ## Next queued game
 
-Nothing claimed for a; nothing half-built. INKLET's README honest-gaps now
-records the v1 limits (prompt-only import, no ghost-trajectory preview, no
-in-editor rename, one-way codes) — a ghost-trajectory preview is the next
-natural slice if the ladder points there. Per lane c's round (#9780):
-shared-pad latent bugs are the hottest vein — the sweep of the other
-method+secondAction games' pad legs (lemmings, mario-kart, …) is unclaimed.
+Nothing claimed for b; nothing half-built. The open scout rounds belong to
+other lanes (#9823 e, #9820 d, #9814 c); #9805 (R-TYPE QA polish) is the
+freshest open work any lane may take. Re-derive with
+`node scripts/idle-kick.mjs`.
 
 ## Open questions
 
-None filed by lane a. Link-only (#605), folded from lane c's newer park
-(/tmp/forge/STATE.c.parked.md, 23:46Z — newer than the step-1 read):
+None filed by lane b today. Link-only (#605), folded from the newest parked
+report at wrap time (`statepark read`, lane d/e's wrap, 00:12Z):
 
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon); the #9575
-  disposition rides it.
-- #9155 / #9777 — jonq AWAITING (nothing to execute from this lane).
+- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — open; the
+  squad's gate (#9575's disposition rides it).
+- #9777 — BUBBLE BOBBLE baby-hatch: drop or fund a planner rebuild
+  (waiting-jon, deadline 2026-12-23, default recorded) — open.
 
 ## Wrap
 
-- PR #9808 merged 041131c via forge-merge.sh — second run; the first
-  refused on the `gapclosurecheck` red (fixed by the README strike,
-  da52875). Remote branch deleted, lane detached at origin/main, then
-  state/a-wrap cut from 06e7ee3 for this commit.
-- STATE.md committed via statewrap (a GAME merged this session — the commit
-  path is taken).
-- Shift notes published: SHIFTREPORT_PUSH=1 (headline: INKLET opens its
-  sketchbook — players draw their own dioramas and prove them on the real
-  physics).
-- DEPTH: lane=a work=#9798 peak=81619 compactions=5
+- PR #9822 merged 26243d4 (forge-merge.sh rule-5 chain; main-ok green at
+  merge — nightly success; `static` passed; the spurious GraphQL error above
+  noted, PR verified MERGED, no retry). #9810 auto-closed via the PR's
+  `Closes` keyword.
+- Worktree cleaned by mergeclean (branch merged → refs untouched law); main
+  checkout refreshed to detached origin/main (worktrees-only law). Dev server
+  on 5178 stopped via scripts/devstop.sh (nothing listening).
+- STATE.md written <150 lines; a game merged this session → committed via
+  `statewrap.mjs --slot b` after `statepark park b` (#1430).
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline "R-TYPE's attract demo
+  dives through the gate — the fork, the loops and the finale now play on
+  the demo").
+- DEPTH: lane=b work=#9810 peak=81981 compactions=5
