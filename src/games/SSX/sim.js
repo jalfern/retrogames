@@ -380,6 +380,23 @@ function revolvedLocked(deg) {
     return Math.floor(a / 360)
 }
 
+// #7294 scout round 8: the wipeout callout names the hazard that bit. The
+// crash event already carries `what` — the call sites emit gap (crevasse
+// span), rock (second contact), tree/rock via ob.kind, wall (valley wall),
+// bail (a half-finished trick) and miss (the seeded CPU washout, player
+// exempt) — and the pop strip names ROCK BOUNCE, MANUAL, PIPE AIR and every
+// trick by name, but a tree hit, a rock hit and a wall hit all read BAIL!:
+// at 100 km/h a player learning the course learned nothing about WHAT bit.
+// Pure table beside the sim it mirrors (the trickPreview precedent); 'bail'
+// keeps its name because the trick is what bit, unknown falls back.
+export function crashCallout(what) {
+    if (what === 'gap') return 'CREVASS!'
+    if (what === 'tree') return 'TREE!'
+    if (what === 'rock') return 'ROCK!'
+    if (what === 'wall') return 'WALL!'
+    return 'BAIL!'
+}
+
 export function trickPreview(r) {
     if (!r.air) return ''
     const sp = Math.min(6, Math.floor(Math.abs(r.spin) / 175))
