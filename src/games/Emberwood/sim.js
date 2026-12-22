@@ -325,7 +325,7 @@ export function stepSim(sim, inp) {
     // same frame the press arrives; the release still pays exactly as before.
     if (inp.aPressed) { sim.holdT = 1; emit(sim, 'ready', h.x, h.y, { dir: h.dir }) } else if (inp.aHeld && sim.holdT > 0) {
         sim.holdT++
-        if (sim.holdT === 12) {
+        if (sim.holdT === 12 && !interactTarget(sim)) {
             if (sim.items.bow && sim.items.arrows > 0) { sim.drawing = true; emit(sim, 'draw', h.x, h.y) }
             else say(sim, 'THE BOW NEEDS ARROWS', 90)
         }
@@ -408,30 +408,53 @@ export function stepSim(sim, inp) {
 
 function drainFxKeeps(sim) { sim.fx.length = 0 }
 
-function primaryAction(sim) {
+// The facing UI target a press would act on — npc, sign, chest or locked door.
+// #9929 scout round 11: the bow's draw cue (#8444, tick 12 of a held A) used to
+// fire on the very hold whose RELEASE opens the trade card, stamping
+// 'THE BOW NEEDS ARROWS' over the panel the player had just opened — a weapon
+// message on a purse screen. One predicate, shared by primaryAction and the
+// cue: at an interact target the press is an interact, never a draw.
+export function interactTarget(sim) {
     const h = sim.hero
     const [dvx, dvy] = DIRV[h.dir]
     const tx = tileOf(h.x + dvx * (TS * 0.9))
     const ty = tileOf(h.y + dvy * (TS * 0.9))
     const s = scr(sim)
     const npc = npcNear(sim, tx, ty)
-    if (npc) {
-        if (npc.kind === 'shop') { sim.shop.open = true; sim.shop.sel = 0; sim.shop.id = npc.id; emit(sim, 'ui', h.x, h.y) }
-        else if (npc.id === 'elder' && !sim.flags.elderGifted) {
-            sim.flags.elderGifted = true
-            grant(sim, 'potion')
-            say(sim, 'THE ELDER PRESSES A SMOULDERING POTION INTO YOUR HAND', 320)
-            return
+    if (npc) return { kind: 'npc', npc }
+    const sg = (s.signs || []).find(v => v.x === tx && v.y === ty)
+    if (sg) return { kind: 'sign', sign: sg }
+    const chest = chestAt(sim, tx, ty) || chestAt(sim, tileOf(h.x), tileOf(h.y) + (dvy !== 0 ? dvy : 0))
+    if (chest && Math.hypot(chest.x * TS + 8 - h.x, chest.y * TS + 8 - h.y) < TS * 1.8) return { kind: 'chest', chest }
+    const d = doorAt(s, tx, ty)
+    if (d && !doorOpen(sim, d)) return { kind: 'door', door: d }
+    return null
+}
+
+function primaryAction(sim) {
+    const h = sim.hero
+    const t = interactTarget(sim)
+    if (t) {
+        if (t.kind === 'npc') {
+            const npc = t.npc
+            if (npc.kind === 'shop') {
+                // the trade card takes the screen to itself: a toast born mid-hold
+                // (or in the walk up) must not stamp over the panel (#9929)
+                sim.shop.open = true; sim.shop.sel = 0; sim.shop.id = npc.id; sim.msgT = 0
+                emit(sim, 'ui', h.x, h.y)
+            }
+            else if (npc.id === 'elder' && !sim.flags.elderGifted) {
+                sim.flags.elderGifted = true
+                grant(sim, 'potion')
+                say(sim, 'THE ELDER PRESSES A SMOULDERING POTION INTO YOUR HAND', 320)
+            }
+            else say(sim, npc.msg, 320)
         }
-        else say(sim, npc.msg, 320)
+        else if (t.kind === 'sign') { say(sim, t.sign.msg, 340); emit(sim, 'read', h.x, h.y) }
+        else if (t.kind === 'chest') openChest(sim, t.chest)
+        else if (t.kind === 'door') tryDoor(sim, t.door)
         return
     }
-    const sg = (s.signs || []).find(v => v.x === tx && v.y === ty)
-    if (sg) { say(sim, sg.msg, 340); emit(sim, 'read', h.x, h.y); return }
-    const chest = chestAt(sim, tx, ty) || chestAt(sim, tileOf(h.x), tileOf(h.y) + (dvy !== 0 ? dvy : 0))
-    if (chest && Math.hypot(chest.x * TS + 8 - h.x, chest.y * TS + 8 - h.y) < TS * 1.8) { openChest(sim, chest); return }
-    const d = doorAt(s, tx, ty)
-    if (d && !doorOpen(sim, d)) { tryDoor(sim, d); return }
     // otherwise: swing sword
     if (sim.cool === 0) {
         sim.swing = 10; sim.cool = 16; sim.swingDir = h.dir; sim.swingId++

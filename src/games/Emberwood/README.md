@@ -584,6 +584,19 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   a 390x844 phone: the well renders at rest after a touch-start (a trusted
   keydown hides the pad — the step-5 feel law), and a CDP drag on the well
   walks the hero through the bridge.)
+- **(scout 2026-12-22, #9929 round 11) Holding ACT to open the trade card
+  stamped the bow cue on it.** A held A at the keeper crosses the bow's
+  tick-12 draw threshold (#8444) before the release that opens the card
+  (#3148), so without a kit the hero said "THE BOW NEEDS ARROWS" mid-hold and
+  the toast outlived the release — stamped over the EMBER SHOP panel the
+  player had just opened: a weapon message on a purse screen, over the shop's
+  own cannot-afford answer. — **CLOSED by this PR** (#9929): `interactTarget`
+  in `sim.js` is now the one shared predicate — at an interact target (npc,
+  sign, chest, locked door) the press is an interact, never a draw, so the cue
+  stays silent there; opening the card also clears any lingering toast
+  (`msgT = 0`). The open-field cue is untouched (draws with a kit, says so
+  without). `emberwoodcheck` 6g pins all three edges plus the regression half,
+  proved red by reverting the gate.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 

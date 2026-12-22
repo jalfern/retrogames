@@ -6,7 +6,7 @@
 //   npm run dev   (in another shell)   then   npm run emberwoodcheck
 //   EMBERWOOD_NO_BROWSER=1 npm run emberwoodcheck   # skip the Chrome leg
 import { SCREENS, TS, SW, SH, tileAt, isSolidTile } from '../src/games/Emberwood/world.js'
-import { createSim, stepSim, simState, hashState, spawnRoom, saveState, loadState, RISE_AFTER } from '../src/games/Emberwood/sim.js'
+import { createSim, stepSim, simState, hashState, spawnRoom, saveState, loadState, RISE_AFTER, interactTarget } from '../src/games/Emberwood/sim.js'
 import { proveGame, tilePath } from '../src/games/Emberwood/solver.js'
 import { attractBot, watchSnapshot, watchRestore } from '../src/games/Emberwood/bot.js'
 import { WIND, SHELF_DECOR, POST } from '../src/games/Emberwood/render.js'
@@ -1257,6 +1257,63 @@ const nodeResult = { pass, fail }
     ok(mute.length === 0, `every emitted fx event has an fxSound case (silent: ${mute.join(', ') || 'none'})`)
     ok(handled.has('placebomb') && handled.has('chest') && handled.has('draw'),
         'bomb placement, chest opening and bow draw are audible (#1500)')
+}
+
+// ---- 6g. #9929 scout round 11: the trade card takes the screen to itself ----
+// Playing the vale as a player (attract, desktop run, both phone legs) found
+// one feel/readability gap: holding ACT at the keeper opens the trade card, but
+// the hold crosses the bow's tick-12 draw threshold FIRST, so the cue toast
+// ('THE BOW NEEDS ARROWS' without a kit) was born mid-hold and outlived the
+// release — stamped over the panel the player had just opened. The sim now
+// shares one predicate (interactTarget): at an interact target the press is an
+// interact, never a draw, and opening the card clears any lingering toast.
+// These gates pin all three edges: suppressed at the target, clear on open,
+// and — the regression half — still alive in the open field.
+{
+    const holdA = (sim, n) => {
+        for (let i = 0; i < n; i++) stepSim(sim, inp({ a: true, ap: i === 0 }))
+    }
+    const releaseA = (sim) => stepSim(sim, inp({ ar: true }))
+
+    // 1. at the keeper: a held A opens the card and the cue never fires on it
+    const sim = createSim(11)
+    spawnRoom(sim, 'ow-11', [5, 2])
+    sim.hero.dir = 'up'
+    const t = interactTarget(sim)
+    ok(t && t.kind === 'npc', '#9929 the keeper is the facing interact target at (5,2) up')
+    sim.msg = 'NOT ENOUGH EMBERS'; sim.msgT = 80 // a toast born earlier in the walk
+    holdA(sim, 14)
+    ok(sim.msg === 'NOT ENOUGH EMBERS', '#9929 the tick-12 bow cue stays silent at an interact target')
+    ok(sim.shop.open === false, '#9929 the card opens on RELEASE (#3148), not mid-hold')
+    releaseA(sim)
+    ok(sim.shop.open === true, '#9929 held ACT at the keeper opens the trade card')
+    ok(sim.msgT === 0, '#9929 the trade card clears the lingering toast on open')
+
+    // 2. open field: the cue is still alive — hold 12 ticks, no target, no kit
+    let field = null
+    outer: for (let y = 1; y < 10; y++) {
+        for (let x = 1; x < 15; x++) {
+            const s2 = createSim(11)
+            spawnRoom(s2, 'ow-11', [x, y])
+            s2.hero.dir = 'up'
+            if (interactTarget(s2) === null) { field = { x, y }; break outer }
+        }
+    }
+    ok(field !== null, '#9929 a facing-null spot exists in town for the field leg')
+    const s2 = createSim(11)
+    spawnRoom(s2, 'ow-11', [field.x, field.y])
+    s2.hero.dir = 'up'
+    holdA(s2, 14)
+    ok(s2.msg === 'THE BOW NEEDS ARROWS', '#9929 the draw cue still fires in the open field (no target)')
+    ok(s2.drawing === false, '#9929 and without a bow it is a cue, not a draw')
+
+    // 3. open field with a kit: the hold draws, the release looses
+    s2.items.bow = true; s2.items.arrows = 5; s2.msg = ''; s2.msgT = 0
+    holdA(s2, 14)
+    ok(s2.drawing === true, '#9929 with bow + arrows the open-field hold still draws')
+    const arrowsBefore = s2.items.arrows
+    releaseA(s2)
+    ok(s2.items.arrows === arrowsBefore - 1, '#9929 the release looses the draw (arrow spent)')
 }
 
 // ---- 7. the Chrome leg: start, play, die, restart, zero page errors ----
