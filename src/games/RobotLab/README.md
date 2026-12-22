@@ -2,6 +2,31 @@
 
 Route `/robot-lab` · visibility: private · built by forge, 2026-10-28/29.
 
+## Look page (ART.md Rule 1, #10086)
+
+- **Remember seeing:** a teal-glowing robot arm working a dollhouse-scale
+  workbench in a night-shift machine shop — a dark room with one warm
+  task-light pool on the bench, and a small wrist-cam monitor in the corner
+  showing what the gripper sees.
+- **Technique:** full 3D at screen resolution (three.js, MeshStandardMaterial),
+  no pixels; the bench is real geometry — a 4-joint arm, parallel gripper,
+  drawer on rails, spring-hinged cabinet — and every surface is a code-drawn
+  texture (grain, seams, stencils, oil stains), never a flat fill.
+- **Palette and light:** night shift, and the reason is the task lamp: the room
+  stays dark blue-black (clear `#10151f`, fog `#161d2b`, slate panel walls) so
+  a warm key (`0xfff2df`) rakes the bench and a cool spot pools the floor; the
+  arm and wall strip glow teal (`#35e0c8` / `#2fd8c0`). Wood (`#7c5a38`) and
+  the orange crate (`#e0a13c`) are the only warm materials — they are the job.
+- **One thing that gets real care:** the arm — machined collars, chamfer
+  lights, bolt heads, a gripper that really closes; the room stays quiet so
+  the arm reads as the only moving light in it.
+- **Not this:** GRIND CITY (also 3D night, but city-scale neon dusk — ROBOT LAB
+  is one room at arm's length) and MYST (also 3D interior, but first-person
+  stills — ROBOT LAB is a dollhouse view of machinery that really moves).
+- **Ours:** the Plaicraft kit is our own fiction — a dollhouse workbench, a
+  pump jockey's teal arm, crates and cans as the job; no robot from any other
+  game appears.
+
 ## What this is
 The shared robot sim kit three future games (#1142, #1143, #1144) run on, plus
 its QA surface. The sim is pure Node (`src/utils/robot/*` — no DOM, no three);
