@@ -785,6 +785,35 @@ export default function RallyCoDriver() {
             return d
         }
 
+        // The look page's signature is a night of pines hugging the road edges,
+        // but the byte-frozen scatter above (#4737: its layout must never
+        // change) puts less than one item on screen per frame — the camera
+        // window is only about 436×245 world units while the scatter spans
+        // 9000. This is the companion layer: pines only, shoulder-hugging,
+        // seeded like the scatter, drawn through the same worldToScreen
+        // projection + screen-space culling as the road (#9937). Layout only —
+        // all drawing stays in the render loop.
+        const pineCache = new Map()
+        const shoulderPines = (seed) => {
+            let d = pineCache.get(seed)
+            if (!d) {
+                const rng = mulberry32((seed ^ 0x9e4d5c) | 0)
+                d = []
+                for (let i = 0; i < 700; i++) {
+                    d.push({
+                        s: rng() * STAGE_L,
+                        side: rng() < 0.5 ? -1 : 1,
+                        kind: 'tree',
+                        off: ROAD_HALF + SHOULDER + 1 + rng() * 9,
+                        size: 0.6 + rng() * 0.9,
+                        tone: rng(),
+                    })
+                }
+                pineCache.set(seed, d)
+            }
+            return d
+        }
+
         // the horizon mass: seeded jagged silhouette peaks, stable per stage,
         // never the sim's rng. Atmosphere, not set-dressing.
         const ridgeCache = new Map()
@@ -1197,14 +1226,22 @@ export default function RallyCoDriver() {
 
             // roadside silhouettes + the start-line grandstand (LITE drops them)
             if (!LITE) {
-                for (const it of decoFor(g.seed)) {
+                // The camera window is only ~436×245 world units, but the old
+                // road-distance culling (up to vis ≈ 428 ahead) let items through
+                // that projected far off the 480×270 canvas — the pines drew above
+                // the horizon band or off-screen entirely, so the look page's
+                // "night pines" never appeared (#9937). Cull in screen space
+                // against the horizon instead, and fade with the road's own fog
+                // (fogAlpha needs its vis argument — one arg returned NaN, the
+                // canvas ignored it, and the fade-skip never fired).
+                const drawDeco = (it) => {
                     const d = distAhead(g.stage, car.s, it.s)
-                    if (d > vis || d < -24) continue
-                    const a = fogAlpha(Math.max(0, d)) * 0.95
-                    if (a <= 0.03) continue
+                    const a = fogAlpha(Math.max(0, d), vis) * 0.95
+                    if (a <= 0.03) return
                     const p = stageAt(g.stage, it.s)
                     const nx = -Math.sin(p.heading), ny = Math.cos(p.heading)
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, p.x + nx * it.side * it.off, p.y + ny * it.side * it.off)
+                    if (sx < -10 || sx > W + 10 || sy < HOR || sy > H + 10) return
                     ctx.globalAlpha = a
                     const k = it.size
                     // which way the car (and its headlights) sit from this prop
@@ -1218,7 +1255,9 @@ export default function RallyCoDriver() {
                         // layout must stay byte-identical, only its rendering
                         // gains detail). Total height/base stay 9k × 5k.
                         const hsh = Math.round(it.s * 7 + it.off * 31)
-                        const pine = PINE_TONES[Math.abs(hsh) % PINE_TONES.length]
+                        const pine = it.tone !== undefined
+                            ? PINE_TONES[(it.tone * PINE_TONES.length) | 0]
+                            : PINE_TONES[Math.abs(hsh) % PINE_TONES.length]
                         const tiers = 9 * k < 6 ? 1 : 2 + (Math.abs(hsh >> 2) % 2) // tiers vanish below ~6 px
                         const trunk = Math.max(0.8, 1.5 * k)
                         const cw = 2.5 * k
@@ -1256,7 +1295,11 @@ export default function RallyCoDriver() {
                         ctx.fillStyle = '#0e1420'
                         ctx.fillRect(sx - k, sy - k, 2.2 * k, 1.8 * k)
                     }
+                    ctx.globalAlpha = 1
                 }
+                // pines first (they hug the shoulder), the byte-frozen scatter over them
+                for (const it of shoulderPines(g.seed)) drawDeco(it)
+                for (const it of decoFor(g.seed)) drawDeco(it)
                 // grandstand patch beside the start line + a beacon gantry across it
                 const d0 = distAhead(g.stage, car.s, 0)
                 if (d0 <= vis + 16) {
@@ -1264,7 +1307,7 @@ export default function RallyCoDriver() {
                         for (let ci = 0; ci < 5; ci++) {
                             const ss = 4 + ri * 8 + ci * 2.2
                             const dd = distAhead(g.stage, car.s, ss)
-                            const a = fogAlpha(Math.min(dd, vis)) * 0.9
+                            const a = fogAlpha(Math.min(dd, vis), vis) * 0.9
                             if (a <= 0.03) continue
                             const p = stageAt(g.stage, ss)
                             const nx = -Math.sin(p.heading), ny = Math.cos(p.heading)
@@ -1275,7 +1318,7 @@ export default function RallyCoDriver() {
                             ctx.fillRect(sx - 1, sy - 1, 2, 2)
                         }
                     }
-                    const pa = fogAlpha(Math.min(d0, vis)) * 0.8
+                    const pa = fogAlpha(Math.min(d0, vis), vis) * 0.8
                     if (pa > 0.03) {
                         const p = stageAt(g.stage, 1)
                         const nx = -Math.sin(p.heading), ny = Math.cos(p.heading)
