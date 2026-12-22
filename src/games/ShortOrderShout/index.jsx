@@ -890,7 +890,7 @@ export default function ShortOrderShout() {
                 for (let x = 0; x < GRID_W; x++) {
                     const k = cellKind(x, y)
                     const px = KITCHEN_X + x * TILE, py = KITCHEN_Y + y * TILE
-                    if (k === 'wall') ctx.drawImage(S.wall, px, py)
+                    if (k === 'wall') ctx.drawImage(x === 8 ? S.wallMicro : S.wall, px, py) // #9917 gap 3: microwave breaks the grey run
                     else if (k === 'counter') ctx.drawImage(S.counter, px, py)
                     else if (k === 'cooler') ctx.drawImage(S.cooler, px, py)
                     else if (k === 'tap') ctx.drawImage(S.tap, px, py)
