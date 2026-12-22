@@ -3926,6 +3926,29 @@ export function autopilot(gs) {
     return pad
 }
 
+// #9810 scout round 10: the attract demo dives through the gate. The fork
+// only lives while the stricken hull burns (170 ticks) and the disc waits at
+// the locked camera's gate — a pilot that merely dodges never flies into it,
+// and the demo then plays the straight road forever: no fork, no hidden road,
+// no second road, no loops, no finale. So while the disc waits, the demo pad
+// stops dodging and steers into it — the fork the player gets on the map,
+// shown on the attract screen too. The honest autopilot is untouched: every
+// winnable floor (route 0 and the hidden road) is still measured without this
+// wrapper, and the field is already cleared when the cascade starts, so the
+// dive costs nothing the pilot would have been paying.
+export function demoPad(gs) {
+    const pad = autopilot(gs)
+    if (gs.mode !== 'play' || gs.leg !== 1 || !gs.camLock || !gs.portal) return pad
+    const s = gs.ship
+    const dx = gs.portal.x - s.x
+    const dy = gs.portal.y - s.y
+    pad.left = dx < -1
+    pad.right = dx > 1
+    pad.up = dy < -1
+    pad.down = dy > 1
+    return pad
+}
+
 // ---- hash -------------------------------------------------------------------
 
 export function stateHash(gs) {

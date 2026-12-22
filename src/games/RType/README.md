@@ -485,6 +485,33 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+- **CLOSED by #9810 — the attract demo never showed the game's hooks: the
+  fork was never taken, and the demo re-seeded before the banner, the loops
+  and the finale could play (scout, SCOUT R-TYPE round 10, #9810, slot
+  b):** played the cabinet as a player and watched a full attract cycle
+  (~88 s): the portal opens every cycle at the Phase-1 gate (the probe
+  caught it at t≈35/127/197), but the autopilot has zero portal refs, so
+  the fork is never taken — the demo never shows the hidden road, the wound,
+  the second road, the loops or the finale it earns, and a wreck just
+  re-seeds a fresh route-0 game. Any non-play mode also froze the sim for
+  its 130-tick hold and re-seeded, so the STAGE CLEAR banner never counted
+  down into the loop or the curtain. ART rule 6 says the attract shows the
+  game off. **The build:** `demoPad` wraps the honest autopilot in the
+  attract loop only — while the disc waits at the locked camera's gate (the
+  170-tick hull cascade), the demo pad stops dodging and steers into it;
+  the field is already cleared when the cascade starts, so the dive costs
+  nothing the pilot would have been paying, and the worst-case dash (the
+  ship at the left edge, ~135 ticks at 2.1/tick) still fits the window. The
+  attract branch keeps stepping through the banner and the curtain — re-seed
+  on a wreck, or once the ride home has run its full hold — so a demo cycle
+  now plays the whole campaign: fork → hidden road → wound → second road →
+  loops → finale. The honest autopilot is untouched: every winnable floor
+  (route 0 and the hidden road) is still measured without the wrapper, and
+  the shell's fork test drives the fork through `__rTest`, not the demo.
+  Four new rtypecheck laws carry it (steering, autopilot-identity, the dive
+  completing the fork inside the cascade window, and the shell's attract
+  wiring).
+
 - **CLOSED by #9238 — the landscape phone stranded the cabinet at 1:1 in
   play — smaller in play than in its own attract (scout, SCOUT R-TYPE round
   6, #9238, slot b):** played the landscape phone (844x390, trusted touch
@@ -572,8 +599,9 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   Past half its pool the heart RACES: shorter sleep, shorter gape, hotter
   lances, flagged once. Its death is the road's clear through the same death
   train. The straight road is untouched — its gate still ends the stage, byte
-  for byte (#2911's law stands). The second fork (road forks again) stays
-  open; this is the cabinet's other half of the missing content.
+  for byte (#2911's law stands). The second fork (road forks again) stayed
+  open until #9596 opened it — the second road beyond the Wound is leg 4
+  now; this bullet is the cabinet's other half of the missing content.
 
 - **CLOSED by #9087 — the charge has a price: the Vulcan stream keeps flowing
   while the hold drinks charge (scout, SCOUT R-TYPE round 3, #9012, slot b):**
@@ -620,7 +648,14 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   NOT filed: the CPU wing's pod went to `-` 0.6s after a death in the
   lifecycle probe — all seven static null-write paths are excluded, root
   cause unknown, a future round should probe it live (no fix ships on a
-  guess).
+  guess). **Resolved in round 10 (#9810, slot b) — by design, no fix
+  owed:** the live probe caught the full lifecycle (wing `live/attached/nose`
+  → `down` + pod `-` → `live` again with the pod still `-`, across three
+  cycles), and the eighth path the static sweep had excluded is
+  `killShip`'s polymorphic host: an attached shell burns with its pilot at
+  BOTH seats (`host.pod = null`, host === the wing for `killWing`), and
+  `respawnWing`'s fresh hull carries `pod: null` — the wing obeys seat
+  one's own law exactly.
 
 - **CLOSED by #8957 — the cabinet's fourth item arrived: the MISSILE
   upgrade (scout, SCOUT R-TYPE #8957, slot e; built the same session):**
@@ -732,9 +767,10 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   the straight table). The straight road stays byte-identical (the hash pins
   hold), the hidden road is winnable to the end (the same autopilot clears
   it on a third of seeds — the gamble stays a gamble), and the laws pin the
-  bridgehead (`bridge-deaf` proves the suite sees it revert). **A later
-  round, named not owed:** the cabinet's alternate areas are whole areas —
-  a second road (the fork forks again) or bosses beyond the gate's variant.
+  bridgehead (`bridge-deaf` proves the suite sees it revert). **The later
+  round shipped:** the cabinet's alternate areas are whole areas — the boss
+  beyond the gate's variant is the Wound (#9199), and the second road beyond
+  it (#9596) opens leg 4 with its own table and its own clear.
 
 - **CLOSED by #7372 item 4** — the campaign ends now (scout, SCOUT R-TYPE
   #7294): the cabinet's finale is live. Irem's six areas end on a final heart

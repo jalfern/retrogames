@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -4784,6 +4784,69 @@ if (MUTANT) {
     }
     r.check('#8493 the hidden road is winnable on its own measure — the gamble pays for at least one seed',
         cleared >= 1, `cleared ${cleared}/6`)
+}
+
+{
+    // #9810 scout round 10: the attract demo dives through the gate. The disc
+    // only turns while the stricken hull burns, at the locked camera's gate —
+    // a pilot that merely dodges never flies into it, and the demo would play
+    // the straight road forever: no fork, no hidden road, no loops, no finale.
+    // demoPad steers into the disc while it waits, and is the honest autopilot
+    // itself otherwise — every winnable floor is measured without the wrapper.
+    const gs = makeGame(9)
+    gs.camX = 900
+    gs.camLock = true
+    openPortal(gs)
+    gs.ship.x = 960
+    gs.ship.y = 120
+    const pad = demoPad(gs)
+    r.check('#9810 the demo pad steers into the waiting disc — right and up from the lower left, never away',
+        pad.right === true && pad.up === true && pad.left === false && pad.down === false,
+        `left=${pad.left} right=${pad.right} up=${pad.up} down=${pad.down}`)
+    const g1 = makeGame(9)
+    const g2 = makeGame(9)
+    const honest = autopilot(g1)
+    const demo = demoPad(g2)
+    r.check('#9810 with no disc on the field the demo pad IS the honest autopilot — the floors are measured without the wrapper',
+        Object.keys(honest).every((k) => honest[k] === demo[k]),
+        `keys=${Object.keys(demo).join(',')}`)
+}
+
+{
+    // The dive completes the fork: a synthetic cascade state (the hull burning,
+    // the disc waiting at the gate, the field cleared the way the real kill
+    // clears it) must hand the run to the hidden road inside the 170-tick
+    // window — the demo's whole reason to exist.
+    const gs = makeGame(4242)
+    gs.camX = 900
+    gs.camLock = true
+    gs.p1 = { x: 1150, dyingT: 170 }
+    openPortal(gs)
+    gs.ship.x = 940
+    gs.ship.y = 120
+    gs.ship.inv = 99999 // a stray round never stops the demo's dive
+    for (const wv of gs.schedule) wv.fired = true // the real kill clears the field; so do we
+    gs.enemies.length = 0
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.caps.length = 0
+    for (let i = 0; i < 171 && gs.mode === 'play'; i++) { step(gs, demoPad(gs)); gs.events.length = 0 }
+    r.check("#9810 the demo's dive completes the fork — the disc is swallowed and the run hands to the hidden road inside the cascade window",
+        gs.route === 1 && gs.leg === 2 && gs.routeSky === 1,
+        `route=${gs.route} leg=${gs.leg} sky=${gs.routeSky}`)
+}
+
+{
+    // The shell wiring: the attract loop flies the dive, and the demo keeps
+    // stepping through the STAGE CLEAR banner and the curtain — the loops and
+    // the finale are part of the game too. It re-seeds on a wreck, or once the
+    // curtain's ride home has run its full hold.
+    const shell = readFileSync(SHELL, 'utf8')
+    r.check("#9810 the cabinet's attract loop flies the dive and lives past the banner — re-seed on wreck or after the curtain's hold",
+        /stepSim\(gs\.mode === 'ending' \? \{\} : demoPad\(gs\)\)/.test(shell) &&
+        /if \(gs\.mode === 'gameover'\) demoHold = 130/.test(shell) &&
+        /gs\.mode === 'ending' && gs\.finale && gs\.finale\.t >= FINALE\.total \+ FINALE\.hold\) demoHold = 130/.test(shell),
+        'attract branch wiring')
 }
 
 // ----------------------------------------- #8508 the road's bridgehead ----
