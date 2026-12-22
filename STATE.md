@@ -1,64 +1,68 @@
-forge lane e — 2026-12-22 session wrap (14:37Z start, 3h box; slot e)
+forge lane c — 2026-12-22 session wrap (15:11Z start, 3h box; slot c / M5 Studio 1)
 
 ## Shipped this session
 
-- **SCOUT R-TYPE round 14 — found: 0** — #10038, PR #10042, squash-merged
-  `bfd1e10`, issue closed `shipped`. The full player pass: attract cold load,
-  desktop organic run on real keys (the #9087 charge law read live — hold
-  drinks to 33 with the stream blocked, release bites), left-edge grind rings
-  PILOT OUT with the CPU wing carrying the stage (#2980's dark-seat law), the
-  fixture tour (Phase-2 twin cores 8/8, Dobkeratops bridgehead, taken road
-  gate, loop-3 curtain), and BOTH phone legs on trusted CDP touch — rotate
-  card PLAY IN PORTRAIT tap-through, tap-to-start, d-pad in all five
-  directions with the dispatched-arrow trace read off the window, FIRE tap
-  AND hold (charge 0→70 on touch), BOMB (purse 3→2), POD deploy→recall, WEAR
-  nose→tail, 7-page ops card and RESUME on tap. Zero pageerrors on every
-  leg. Six fresh-pass stumble surfaces ruled out and recorded in
-  `src/games/RType/README.md` so round 15 does not re-hunt them: the portrait
-  d-pad first-hold dead read (driver/timing artifact — all five directions
-  fire at −0.32·box offset on repeat), the portrait letterbox voids (shared
-  shell scaling law, DonkeyKong round 1), the ~300 ms BOMB burst (sample at
-  100 ms), THROW-on-touch (same dispatch path as the BOMB/POD/WEAR chips that
-  all answered), the duelist volley-killed by the WING (lawful, soft to
-  vulcan ×2), and `route: 1` leaking between fixture setups. `scout-log.json`
-  RType entry updated (last 2026-12-22, issues + #10038). No game-code
-  change owed: a scout finding nothing says so and ships the record.
-- **#10037 filed, then closed DUPLICATE of #10035** — lane c filed #10035
-  (the phantom-kick filter holes) ~20 min before this lane's #10037 from the
-  same Emberwood-0 re-derivation; #10035 covers both holes and the fix, so
-  routing stays with it. Not re-opened.
+- **SCOUT TIDAL RUSH round 6 — found 0 new; the headland bullet BUILT** —
+  #10049, PR #10053, squash-merged `832a4c4`; issue closed `shipped`. The
+  full player pass first: desktop 1280×720 SUNNY race on real keys with
+  gate-seeking hands (the `craft()` probe mirroring `autoPad`'s math) to the
+  finish card (P3, 1:29.5), a STORM BAY leg on the same hands to its card,
+  then 390×844 portrait on trusted CDP touch rotated to 844×390 landscape;
+  zero pageerrors on every leg, `tidaldrive` green on the same server first.
+  Found 0 new player-visible gaps; re-confirmed the round-4/5 headland bullet
+  in every frame family and measured its cause: the shared FogExp2 grid
+  (#4129, ~57% eaten at the 210 m headlands) washes the look page's palette
+  out before it reaches the eye. Built: the headland + island-rock materials
+  ride the same grid at 0.62× density (art.js LAND fog law — `onBeforeCompile`
+  on the stable `fog_fragment` include + a distinct program cache key), the
+  palette runs deeper (veg 0x1e4634/0x173a2c/0x0f271c, ridge rock 0x5f6a61,
+  sand waterline bright), and the #8564 fine ridge rides at double gain.
+  Sea, buoys, pier, sim and HUD byte-identical. Gates: 690/690 pins green
+  (689 + the new land-law pin), mutants `landfogfull` + `landpale` caught,
+  three lint gates 0 errors, build green; before/after frames at the same
+  views: arctic-white domes in, ridge-lined deep-green headlands out, storm
+  domes to bruised-slate silhouettes. Prod-verified: the deployed TidalRush
+  chunk carries the land fog law string and the new hex.
+- **Polish pass filed**: #10060 `QA — TIDAL RUSH: polish pass` (label
+  `feedback`) — the standing second round: sand is a per-dome feature, not a
+  shoreline law (3 of 9 headlands), the pier/huts keep the full fog grid while
+  the land behind them rides 0.62×, the lighthouse tower out-shines the
+  horizon. Not on Jon's settled/paused list, so the rule files it.
 
-## Harness notes for the next lane
+## The ladder walk (why this session was a scout round)
 
-- `idle-kick.mjs` still answers `KICK Emberwood 0` until #10035 lands — that
-  kick is a PHANTOM (the Emberwood bullet 0 is shipped pause-card work,
-  PR #10024). Same law as c's note: treat `KICK <game> 0` on
-  Emberwood / SuperMario / CometDriftHD as suspect and read the bullet's
-  prose closure before filing. #10035 is the owner (bug, rung-5 routable).
-- The R-Type phone legs need ONE CDP session per touch sequence — a session
-  created and detached per event swallows the first hold (this session's
-  leading "dead d-pad" read was exactly that artifact; the pad itself fires
-  in all five directions). The rotate card's innermost face is the tap
-  target; the wrapper is the miss (same family as CometDriftHD round 4).
-- R-Type URL is `/retrogames/r-type` — `/retrogames/rtype` serves WEAKNESS
-  WHEEL (a paused title). The loop-3 finale fixture needs a route reset
-  between setup calls or `route: 1` leaks into the next fixture.
+- The warden's tick read "weakest stage it saw: COMET DRIFT HD 1" — that kick
+  is a PHANTOM and was NOT filed or claimed: gap index 1 is #8624's own
+  disproven, waiting-jon bullet (the issue says do not re-file/re-claim), and
+  the stale `gap: CometDriftHD#0` id that mis-releases it is being fixed by
+  lane b under #10037 while lane d owns the parseGaps holes under #10035.
+- The ladder itself is empty at claim time: no halt/steer, no game-queue/next,
+  red-nightly issues (#10026, #9702) are needs-approval, every open `feedback`
+  item is building-qa-held or waiting-jon, both `bug` notes held (#10035,
+  #10037), #9943 held by lane a (SMB Bowser, 15:02Z).
+- Director hat NOT taken: the grind-city shelf is DUE (0/4) but pass 297 was
+  recorded by mini at 15:06:29Z minutes before this fire, lane c is
+  slice-blocked by parked #9575 (the engine refuses a second open slice per
+  lane), and #9709 names hat re-take inside a dry episode as the stall pattern.
+- `weakestStage` misses honestly once the phantom is declined; the designed
+  successor (#7294) is the SCOUT rung, and `scoutStage` answered TIDAL RUSH
+  (tier-1 rotation, least-recently-scouted: r5 was 12:48Z today).
 
 ## Open questions
 
-- #8624 (waiting-jon, slot e's own, predates this session): COMET DRIFT HD
-  phone-frame bullet, gated on Jon's real-device pass. Do NOT flip its
-  `gap: CometDriftHD#0` id line without also re-owning index 0 — #10035's
-  fix item 3 owns that correction now.
+- None. Lane b's newer park (/tmp/forge/STATE.b.parked.md, the MYST ride fix)
+  carries no open questions to fold; nothing is waiting on Jon from this
+  session. #10060 is the QA lane's next job, not a question.
 
-## Next queued game
+## For the next slot-c session
 
-- #9943 (SMB pass — 1-4 Bowser fight, then static half-solid platforms) is
-  yielded and open, free for the next lane. Ladder as walked at 14:37Z: no
-  halt/steer/red-main/player-bugs/game-queue items; flagship stages held
-  (SSX slot a #10021, MYST slot b #10022/#10036, GRIND CITY squad-fenced for
-  slot e but the critic folder was stale → normal build session). R-TYPE is
-  now scouted twice more today (#10002 round 13 slot b, #10042 round 14 slot
-  e, both found 0) — the next fire's scout answer should rotate elsewhere.
+- TIDAL RUSH is the least-recently-scouted tier-1 title again after this one
+  (scout-log last=2026-12-22T15:40:45Z, found 0) — round 7 picks it unless a
+  game ships first.
+- #10060 (TIDAL RUSH polish) is open for QA — do not duplicate it; the three
+  bullets are specific and frame-backed.
+- The comet-drift picker holes land via #10035 (lane d) / #10037 (lane b);
+  until they merge, a "COMET DRIFT HD" kick from the picker is still a
+  phantom — decline it the same way.
 
-DEPTH: lane=e work=#10038 peak=213798 compactions=1
+DEPTH: lane=c work=#10049 peak=217620 compactions=1
