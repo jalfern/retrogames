@@ -302,7 +302,23 @@ void main() {
   vec2 bp2 = vWorld.xz * 0.021 - vec2(uT * 0.045, uT * 0.030);
   float bN = gNoise(bp1) * 0.60 + gNoise(bp2 + 11.3) * 0.40;
   float swellBreak = 1.0 - bk * 0.58 * (1.0 - smoothstep(0.34, 0.72, bN));
-  float ripK = 0.14 * clamp(1.0 - length(uCam - vWorld) / 150.0, 0.0, 1.0) * (1.0 - uStorm * 0.35) * swellBreak;
+  // #9831 scout round (slot a) — THE WIND-PATCH FIELD. Foam was a sheet: in
+  // storm the crest gate's low edge (0.65 m) sat under half of every ridge's
+  // visible face (storm vH peaks ~2.5 m), so crest*0.85 plus the slope term
+  // whitened ridge top-to-mid and the bay read as silver snow dunes wearing
+  // corduroy striations (measured on both bays at chase distance). Real wind
+  // foam lives in PATCHES: a wind-drifted two-octave value noise (cells ~13 m
+  // with ~4 m detail) gates the slope foam, the whitecap streaks and the
+  // near-field ripple tilt, so rows break into irregular foam patches at EVERY
+  // distance — #8470's distance gate kept the near field rowed, this patches
+  // it. Crest tops keep their read: the patch never zeroes the crest band, and
+  // the kicker law (#6168 scout 2026-12-16) is untouched — spray still lives
+  // on the crests, the sea body keeps its bruise between them. Intensity only:
+  // heights, the analytic gradient and the ridden table are unchanged.
+  vec2 fp = vWorld.xz * 0.075 + vec2(uT * 0.10, -uT * 0.06);
+  float pN = gNoise(fp) * 0.62 + gNoise(fp * 3.1 + 5.7) * 0.38;
+  float patchK = smoothstep(0.28, 0.70, pN);
+  float ripK = 0.14 * clamp(1.0 - length(uCam - vWorld) / 150.0, 0.0, 1.0) * (1.0 - uStorm * 0.35) * swellBreak * (0.45 + 0.55 * patchK);
   n = normalize(n + vec3(-rgrad.x, 0.0, -rgrad.y) * ripK);
   vec3 v = normalize(uCam - vWorld);
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
@@ -350,9 +366,19 @@ void main() {
   // race speed. The gate still drops with weather — kicker tops must read —
   // but the slope term barely grows: in a storm the spray lives on the crests,
   // not on every face, and the sea body keeps its slate between them.
-  float crest = smoothstep(0.95 - uStorm * 0.30, 1.42 - uStorm * 0.25, vH) * swellBreak;
+  // #9831 scout round (slot a) — the drop shrank 0.30→0.15: with storm vH
+  // peaking ~2.5 m a 0.65 m low edge put the crest band across the WHOLE
+  // visible ridge face (silver snow dunes at chase distance). The wind-patch
+  // field above now breaks the sheet; the kicker tops (vH above ~1.2 m) still
+  // read fully white, which is the law this gate exists for.
+  float crest = smoothstep(0.95 - uStorm * 0.15, 1.42 - uStorm * 0.25, vH) * swellBreak;
   float face = smoothstep(0.30, 0.60, 1.0 - n.y);
-  float foam = clamp(crest * 0.85 + face * (0.22 + uStorm * 0.08), 0.0, 1.0);
+  // #9831: the crest band patches with the wind too, but the SUMMIT band keeps
+  // its full read — the kicker the player has to see is the top of the next
+  // swell, never its skirt. Below ~1.9 m the patch gates the crest; above it
+  // the crest is untouched.
+  float crestK = mix(patchK, 1.0, smoothstep(1.15, 1.90, vH));
+  float foam = clamp(crest * 0.85 * crestK + face * (0.22 + uStorm * 0.08) * (0.25 + 0.75 * patchK), 0.0, 1.0);
   // #6016 — wind-ripple whitecaps: thin streaks where a chop crest rides a
   // rising swell face, so the mid-field carries surface texture instead of
   // waiting for the tallest summits to foam. Crest-only (the swell slope is
@@ -376,7 +402,7 @@ void main() {
   float sC = 5.3 * (sp.x + sp.y) - uT * 4.4 + 4.2;
   float sH = 0.5 * sin(sA) + 0.3 * sin(sB) + 0.2 * sin(sC);
   float cap = smoothstep(0.60, 0.88, sH) * smoothstep(0.15, 0.60, vH) * (0.55 - uStorm * 0.25);
-  cap *= clamp(1.0 - length(uCam - vWorld) / 170.0, 0.0, 1.0) * swellBreak; // #8470: far streaks break with the field
+  cap *= clamp(1.0 - length(uCam - vWorld) / 170.0, 0.0, 1.0) * swellBreak * (0.30 + 0.70 * patchK); // #8470: far streaks break with the field; #9831: patches break the rows at every distance
   foam = clamp(foam + cap, 0.0, 1.0);
   float tw = 0.85 + 0.15 * sin(vWorld.x * 7.3 + vWorld.z * 5.1 + uT * 9.0);
   // #3329 — BEAT cue: where the two crossing seas stack ABOVE both swells a
