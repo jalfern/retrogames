@@ -56,10 +56,10 @@ const STOMP_POINTS = [100, 200, 400, 500, 800, 1000, 2000, 4000, 8000]
 
 // #9927: the Starman — TMK's "~30 game seconds" is ~10 real seconds at the
 // fixed 60 Hz step, and the bed ends with the power. Contact kills pay the
-// chart's FIXED per-enemy values (goomba 100, koopa/shell/plant 200), not the
+// chart's FIXED per-enemy values (goomba 100, koopa/buzzy/shell/plant 200), not the
 // airborne stomp chain above: the chain is the jump table, the star its own.
 const STAR_TICKS = 600
-const STAR_KILL_POINTS = { goomba: 100, koopa: 200, plant: 200 }
+const STAR_KILL_POINTS = { goomba: 100, koopa: 200, buzzy: 200, plant: 200 }
 
 // Piranha plant sprite / hitbox. The hitbox is only the part that has actually
 // emerged (h shrinks to 0 when it is fully retracted), which is what makes
@@ -98,6 +98,13 @@ const C = {
     koopaShell: '#10a010',
     koopaShellDark: '#006000',
     koopaSkin: '#f8d878',
+    // #9943 buzzy beetle — the underground hard-shell koopa variant: blue-gray
+    // shell (the overworld sprites run black; 1-2 is the only home here), tan
+    // head and feet like the koopa's skin, one light row for the shell's gloss.
+    buzzyShell: '#6060b0',
+    buzzyShellDark: '#303070',
+    buzzyShellLight: '#9898d8',
+    buzzySkin: '#c8a058',
     shroom: '#e02020',
     shroom1up: '#00a800',
     shroomSpot: '#ffffff',
@@ -359,9 +366,10 @@ const LEVEL_2 = buildLevel({
         { c: 101, r: 3 }, { c: 102, r: 3 }, { c: 103, r: 3 }, { c: 105, r: 3 }, { c: 106, r: 3 }, { c: 107, r: 3 },
     ],
     enemies: [
-        { type: 'goomba', c: 20 }, { type: 'koopa', c: 40 }, { type: 'goomba', c: 52 },
-        { type: 'goomba', c: 53 }, { type: 'koopa', c: 66 }, { type: 'goomba', c: 72 },
-        { type: 'koopa', c: 80 }, { type: 'goomba', c: 95 }, { type: 'goomba', c: 102 },
+        { type: 'goomba', c: 20 }, { type: 'koopa', c: 40 }, { type: 'buzzy', c: 46 },
+        { type: 'goomba', c: 52 }, { type: 'goomba', c: 53 }, { type: 'koopa', c: 66 },
+        { type: 'goomba', c: 72 }, { type: 'koopa', c: 80 }, { type: 'buzzy', c: 84 },
+        { type: 'goomba', c: 95 }, { type: 'goomba', c: 102 }, { type: 'buzzy', c: 108 },
         { type: 'koopa', c: 112 }, { type: 'goomba', c: 130 }, { type: 'goomba', c: 131 },
         { type: 'koopa', c: 150 },
     ],
@@ -628,10 +636,14 @@ const SuperMarioGame = () => {
             if (startX !== undefined) mario.x = startX
             cameraX = 0
             timer = 400; timerAcc = 0; hurried = false; stompChain = 0; flagGrabY = 0
+            // Buzzy beetle is koopa-sized (the original's sprite is the same
+            // 16x24 koopa body in a dark shell) — hard-shell variant, not a
+            // goomba-height bug.
+            const tallEnemy = (t) => t === 'koopa' || t === 'buzzy'
             enemies = (def.enemies || []).map(e => ({
                 type: e.type,
-                x: e.c * TILE, y: (13 * TILE) - (e.type === 'koopa' ? 24 : 16),
-                w: 14, h: e.type === 'koopa' ? 24 : 16,
+                x: e.c * TILE, y: (13 * TILE) - (tallEnemy(e.type) ? 24 : 16),
+                w: 14, h: tallEnemy(e.type) ? 24 : 16,
                 vx: -0.6, vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false, grace: 0,
             }))
             // Piranha plants live in pipes: find the pipe top under each spawn column
@@ -1854,6 +1866,11 @@ const SuperMarioGame = () => {
                 if (--f.life <= 0) f.dead = true
                 for (const e of enemies) {
                     if (!e.alive || e.flip || e.squash) continue
+                    // #9943: buzzy beetles are fire-immune (original: hard-shell
+                    // koopa variants shrug off fireballs). Skip BEFORE the overlap
+                    // test so the fire passes through unconsumed — the flame only
+                    // dies on terrain or its own lifetime, never on a buzzy.
+                    if (e.type === 'buzzy') continue
                     // #9943: a fireball kill while Mario is airborne joins the
                     // jump table (chainScore: 100..8000, 10th pays a 1UP, evolve
                     // +40); a grounded fire is still the flat 200. The chain dies
@@ -1915,9 +1932,12 @@ const SuperMarioGame = () => {
                             audioController.playTone(220, 0.08, 'square', 0.14)
                         } else hurt()
                     } else if (!e.shell) {
-                        // walking koopa -> stomp into a shell
+                        // walking koopa/buzzy -> stomp into a shell. The y-drop is
+                        // derived from the enemy's own height (was hardcoded to
+                        // koopa's 24->14) so any shell-capable enemy shrinks to the
+                        // floor instead of sinking into it.
                         if (stomping) {
-                            e.shell = true; e.still = true; e.vx = 0; e.h = 14; e.y += 10
+                            e.shell = true; e.still = true; e.vx = 0; e.y += e.h - 14; e.h = 14
                             mario.vy = keys.jump ? -6.5 : -4.5
                             chainScore(e)
                             audioController.playTone(330, 0.08, 'square', 0.14)
@@ -2516,6 +2536,40 @@ const SuperMarioGame = () => {
             ctx.restore()
         }
 
+        // #9943 buzzy beetle: the koopa body in a hard blue-gray shell — taller
+        // dome, smaller head, glossy light row, tan feet. Same 16x24 footprint,
+        // same flip convention (translate/scale about the center, caller negates
+        // y on the flip path). Shell state is a low dome: no head, no feet.
+        const drawBuzzy = (e) => {
+            const x = px(e.x), y = px(e.y)
+            if (e.shell) {
+                ctx.fillStyle = C.buzzyShell; ctx.fillRect(x + 1, y + 2, 13, 10)
+                ctx.fillStyle = C.buzzyShellLight; ctx.fillRect(x + 3, y + 3, 9, 2)   // gloss
+                ctx.fillStyle = C.buzzyShellDark; ctx.fillRect(x + 2, y + 2, 11, 1); ctx.fillRect(x + 1, y + 10, 13, 2)
+                ctx.fillRect(x + 4, y + 5, 6, 1); ctx.fillRect(x + 7, y + 5, 1, 5)    // shell seams
+                return
+            }
+            const step = Math.floor(e.anim / 8) % 2
+            const face = e.vx > 0 ? 1 : -1
+            ctx.save(); ctx.translate(x + 7, y); ctx.scale(face, 1); ctx.translate(-7, 0)
+            // shell — a taller dome than the koopa's, dark top band, light gloss
+            // row, dark under-rim: it reads as one hard volume, not a flat slab.
+            ctx.fillStyle = C.buzzyShell; ctx.fillRect(1, 6, 12, 12)
+            ctx.fillStyle = C.buzzyShellLight; ctx.fillRect(3, 7, 6, 1)
+            ctx.fillStyle = C.buzzyShellDark
+            ctx.fillRect(2, 6, 10, 2)
+            ctx.fillRect(1, 16, 12, 2)
+            // head — smaller and set lower than the koopa's (shell-dominant)
+            ctx.fillStyle = C.buzzySkin; ctx.fillRect(8, 1, 6, 6)
+            ctx.fillStyle = C.black; ctx.fillRect(11, 2, 1, 2) // eye
+            ctx.fillStyle = C.buzzyShellDark; ctx.fillRect(8, 6, 4, 1)
+            // feet
+            ctx.fillStyle = C.buzzySkin
+            if (step === 0) { ctx.fillRect(1, 18, 5, 3); ctx.fillRect(8, 18, 5, 3) }
+            else { ctx.fillRect(2, 18, 5, 3); ctx.fillRect(7, 18, 5, 3) }
+            ctx.restore()
+        }
+
         const drawShroom = (s) => {
             const x = px(s.x), y = px(s.y)
             // Green cap = 1-UP (#6134); red cap = grow mushroom. Same body, same spots.
@@ -2794,6 +2848,7 @@ const SuperMarioGame = () => {
                 }
                 if (e.flip) { ctx.save(); ctx.translate(0, 0); ctx.scale(1, -1); drawKoopaOrGoomba(e, sx, -(e.y + e.h)); ctx.restore() }
                 else if (e.type === 'goomba') drawGoomba({ ...e, x: sx })
+                else if (e.type === 'buzzy') drawBuzzy({ ...e, x: sx })
                 else drawKoopa({ ...e, x: sx })
             }
             for (const p of particles) {
@@ -2904,7 +2959,10 @@ const SuperMarioGame = () => {
             m.x = saved
         }
         const drawKoopaOrGoomba = (e, sx, sy) => {
+            // flip path (star-kill / shell-wipe deaths spin upward): three-way
+            // dispatch so a flipped buzzy shows the buzzy sprite, not a koopa.
             if (e.type === 'goomba') drawGoomba({ ...e, x: sx, y: sy })
+            else if (e.type === 'buzzy') drawBuzzy({ ...e, x: sx, y: sy })
             else drawKoopa({ ...e, x: sx, y: sy })
         }
 
