@@ -14,7 +14,9 @@ FROST is blue night (the baseline), M2 CONDOR PASS burns at dusk
 (violet-rose, taller darker jags), M3 THE STACK chills into aurora teal.
 Sky, stars, ridges, rock, snowfield, shelf and ice stops all follow it; the
 seeded micro-texture (wedge lips, mottle, sparkle) is shared — texture reads
-on any base.
+on any base. Light has a direction: moon from the upper left — strata noise,
+shade wedges and flank tint obey it, the same light the silhouette rims wear
+(#10107).
 
 **Per-stage silhouette:** the invariant core (massif cols 5–9, bore col 8,
 shelf row 6, pocket col 7, beast band cols 1–4) is the game; identity grows on
