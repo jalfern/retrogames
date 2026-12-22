@@ -29,7 +29,13 @@
 //      not a verdict (#8462): the same head stays a kick candidate.
 //   4. every visible PR whose verdict is missing or stale and whose kick was
 //      SUPPRESSED prints a WAITING/SELF line — the pulse says so (item 5: a
-//      build lane waiting on a verdict does not idle, it says so).
+//      build lane waiting on a verdict does not idle, it says so);
+//   5. #9955 symptom 2 — the merged scan: when the open scan kicked nothing,
+//      the recent merged PRs (last 25) run the SAME guards and the seat is
+//      kicked for a merged squad slice with no verdict. The open scan cannot
+//      see a merged PR, so a slice that merged while the seat was busy,
+//      throttled or down is invisible forever and the meter sees neither
+//      (#9944/#9949). No label: the gate already ran.
 //
 // Guards: the seat's session alive (its own PAT) -> WAITING, not a second
 // kick; a kick for the same PR+head inside THROTTLE_MIN -> WAITING (a changed
@@ -103,17 +109,27 @@ const commentsOf = (n) => {
             '[.[] | {body, createdAt: .created_at, author_association, user: .user.login}]']))
     } catch { return [] }
 }
-// The newest trusted CRITIC marker on a PR (criticgate's own rules — the
-// trigger only decides WHETHER to kick; the gate still decides the merge).
+// The newest trusted judgment marker on a PR — CRITIC (the seat's verdict) or
+// EVIDENCE (the automated-check record, #8342). The gate has two paths and
+// the trigger must see BOTH: an evidence slice with a passing record at head
+// read as "no verdict" would have the merged scan re-kick it forever (#9955).
+// An EVIDENCE marker is never an artifact (#8462's zero-call proof only
+// recognizes verdicts/ records — zerocall.mjs's own path law), so its
+// conservative read is "nothing to do". criticgate still decides the merge;
+// this only decides WHETHER to kick.
 const newestVerdict = (comments) => comments
     .filter((c) => TRUSTED.has(String(c.author_association || '').toUpperCase()))
     .map((c) => {
-        const m = /^\s*CRITIC:\s*(PASS|REJECT)\b/im.exec(c.body || '')
-        if (!m) return null
-        const h = /^head:\s*([0-9a-f]{7,40})/im.exec(c.body || '')
-        const st = /^store:\s*(\S+)/im.exec(c.body || '')
-        const sh = /^sha256:\s*([0-9a-f]{64})/im.exec(c.body || '')
-        return { verdict: m[1].toUpperCase(), head: h ? h[1].toLowerCase() : null, at: c.createdAt, store: st ? st[1] : '', sha256: sh ? sh[1].toLowerCase() : '' }
+        const body = c.body || ''
+        const m = /^\s*CRITIC:\s*(PASS|REJECT)\b/im.exec(body)
+        const e = m ? null : /^\s*EVIDENCE:\s*([A-Za-z]+)\b/im.exec(body)
+        if (!m && !e) return null
+        const h = /^head:\s*([0-9a-f]{7,40})/im.exec(body)
+        const st = /^store:\s*(\S+)/im.exec(body)
+        const sh = /^sha256:\s*([0-9a-f]{64})/im.exec(body)
+        return m
+            ? { kind: 'critic', verdict: m[1].toUpperCase(), head: h ? h[1].toLowerCase() : null, at: c.createdAt, store: st ? st[1] : '', sha256: sh ? sh[1].toLowerCase() : '' }
+            : { kind: 'evidence', verdict: e[1].toLowerCase(), head: h ? h[1].toLowerCase() : null, at: c.createdAt, store: st ? st[1] : '', sha256: sh ? sh[1].toLowerCase() : '' }
     })
     .filter(Boolean)
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null
@@ -205,14 +221,22 @@ try {
 prs = (prs || []).filter((p) => !p.isDraft).sort((a, b) => a.number - b.number)
 
 const want = `squad:${squad.game}`
-for (const p of prs) {
+
+// One PR through the seat's guards — the open scan and the merged scan share
+// it, so the two can never drift (a guard in one and not the other is #9955
+// symptom 2 wearing a new shape). Prints its own line in the #7941 item 5
+// vocabulary (the pulse's contract) and returns 'kick' when it kicked or
+// would kick (dry), null otherwise — the caller breaks on 'kick' (one seat,
+// one verdict per fire). opts.label runs item 2: open PRs only — a merged
+// PR's gate has already run, and a label after the fact gates nothing.
+const consider = (p, opts = {}) => {
     const head = String(p.headRefOid || '').toLowerCase()
     const prLabels = (p.labels || []).map((l) => l.name || l)
     const slice = findSlice(p)
-    if (!slice) continue
+    if (!slice) return null
     let issue = null
-    try { issue = JSON.parse(gh(['api', `repos/${repo}/issues/${slice.number}`, '--jq', '{number,title,labels:[.labels[].name]}'])) } catch { continue }
-    if (!issue || !(issue.labels || []).includes(want)) continue // not this squad's slice
+    try { issue = JSON.parse(gh(['api', `repos/${repo}/issues/${slice.number}`, '--jq', '{number,title,labels:[.labels[].name]}'])) } catch { return null }
+    if (!issue || !(issue.labels || []).includes(want)) return null // not this squad's slice
     const head7 = head.slice(0, 7)
 
     // Item 6 — never the judge of its own work, BEFORE any label: a self-built
@@ -221,11 +245,11 @@ for (const p of prs) {
     const claimLane = newestClaimLane(commentsOf(slice.number))
     if (claimLane === lane) {
         out(`SELF pr #${p.number} slice #${slice.number} — built by lane ${lane} (the seat's own lane): never the judge of its own work (#7941 item 6)`)
-        continue
+        return null
     }
 
-    // Item 2 — the squad label, from the slice issue it closes.
-    if (!prLabels.includes(want)) {
+    // Item 2 — the squad label, from the slice issue it closes (open PRs only).
+    if (opts.label && !prLabels.includes(want)) {
         if (dry) out(`DRY-LABEL pr #${p.number} ${want} (from slice #${slice.number}, ${slice.source})`)
         else {
             try {
@@ -237,11 +261,11 @@ for (const p of prs) {
 
     // Player-visible — the gate's own rule (any src/ or public/ file).
     let files = []
-    try { files = JSON.parse(gh(['pr', 'view', String(p.number), '--repo', repo, '--json', 'files'])).files || [] } catch { continue }
+    try { files = JSON.parse(gh(['pr', 'view', String(p.number), '--repo', repo, '--json', 'files'])).files || [] } catch { return null }
     const visible = files.some((f) => /^(src|public)\//.test(f.path || f))
     if (!visible) {
         out(`SKIP pr #${p.number} — squad slice but nothing a player can see (no src/ or public/ in ${files.length} changed): the critic skips it`)
-        continue
+        return null
     }
 
     // A trusted verdict at the CURRENT head is the only state that needs
@@ -252,8 +276,9 @@ for (const p of prs) {
     const vAtHead = !!(v && v.head && (head.startsWith(v.head) || v.head.startsWith(head)))
     const artifact = vAtHead && isArtifact(v)
     if (vAtHead && !artifact) {
-        out(`VERDICT pr #${p.number} — CRITIC: ${v.verdict} at head ${head7}: nothing to do`)
-        continue
+        const said = v.kind === 'evidence' ? `EVIDENCE ${v.verdict}` : `CRITIC: ${v.verdict}`
+        out(`VERDICT pr #${p.number} — ${said} at head ${head7}: nothing to do`)
+        return null
     }
     const why = artifact
         ? `artifact ${v.verdict} at ${head7} — its store record proves zero successful judge calls (#8462): no judgment`
@@ -266,22 +291,22 @@ for (const p of prs) {
         const ago = Math.floor((Date.now() - new Date(st.at).getTime()) / 60000)
         if (Number.isFinite(ago) && ago < THROTTLE_MIN) {
             out(`WAITING pr #${p.number} slice #${slice.number} — ${why} at head ${head7}; kicked ${ago}m ago (<${THROTTLE_MIN}m throttle): the build lane waits, the pulse says so (#7941 item 5)`)
-            continue
+            return null
         }
     }
     if (seatLive()) {
         out(`WAITING pr #${p.number} slice #${slice.number} — ${why} at head ${head7}; seat lane ${lane} is live (pgrep): the verdict waits for the next free tick`)
-        continue
+        return null
     }
     if (!job || !jobLoaded()) {
         out(`WAITING pr #${p.number} slice #${slice.number} — ${why} at head ${head7}; seat job ${job || '(none)'} ${job ? 'not loaded' : 'missing'}: cannot kick, named not silent`)
-        continue
+        return null
     }
 
     // KICK — one per invocation (one seat, one verdict per fire).
     if (dry) {
         out(`DRY-KICK pr #${p.number} slice #${slice.number} head ${head7} — would write critic-${lane} and kickstart ${job}`)
-        break
+        return 'kick'
     }
     try {
         mkdirSync(dir, { recursive: true })
@@ -290,9 +315,37 @@ for (const p of prs) {
         state[String(p.number)] = { head, at: new Date().toISOString() }
         saveState()
         out(`KICK pr #${p.number} slice #${slice.number} head ${head7} — seat ${lane} kicked for the verdict (wrote critic-${lane}, kickstarted ${job})`)
+        return 'kick'
     } catch (e) {
-        out(`KICK pr #${p.number} FAILED (${String(e.message).split('\n')[0].slice(0, 120)}) — retries next tick`)
+        out(`KICK pr #${p.number} slice #${slice.number} FAILED (${String(e.message).split('\n')[0].slice(0, 120)}) — retries next tick`)
+        return null
     }
-    break
+}
+
+// The open scan (the original half): oldest first, one kick per invocation.
+let kicked = false
+for (const p of prs) {
+    if (consider(p, { label: true }) === 'kick') { kicked = true; break }
+}
+
+// #9955 symptom 2 — the merged scan. The open scan cannot see a squad slice
+// that merged with no verdict (the seat was busy, throttled or down at merge
+// time — #9944/#9949 merged unjudged and the meter saw neither), and the hole
+// only grows: the PR is off the open list forever. Scan the recent merged
+// PRs with the SAME guards and kick the seat for the record — post-merge
+// main's harness carries the slice's run, so the fire judges on the named
+// run. No label (the gate already ran); newest merged first (a fresh hole is
+// the meter's newest blind spot); the open scan's kick wins the tick.
+if (!kicked) {
+    let merged = []
+    try {
+        merged = JSON.parse(gh(['pr', 'list', '--repo', repo, '--state', 'merged', '--limit', '25',
+            '--json', 'number,title,body,headRefOid,mergedAt']))
+    } catch (e) {
+        out(`cannot list merged PRs (${String(e.message).split('\n')[0].slice(0, 120)}) — no merged scan this tick`)
+    }
+    for (const p of (merged || []).slice().sort((a, b) => String(b.mergedAt || '').localeCompare(String(a.mergedAt || '')))) {
+        if (consider(p) === 'kick') break
+    }
 }
 process.exit(0)
