@@ -428,11 +428,23 @@ const LunarLanderGame = () => {
                     [`HORIZ ${hz > 0 ? 'R' : hz < 0 ? 'L' : '-'} ${Math.abs(hz)}`, Math.abs(hz) > CFG.softHoriz ? '#ff5d5d' : '#8fff9f'],
                 ]
                 const gap = 14
-                const tw = tokens.reduce((a, [s]) => a + glyphWidth(s, 9), 0)
-                let x = (W - (tw + gap * (tokens.length - 1))) / 2
-                for (const [s, col] of tokens) {
-                    drawGlyphText(ctx, s, x, 38, 9, col, 0, 'left')
-                    x += glyphWidth(s, 9) + gap
+                // #10030 — the WATCH pill owns the top-right band at play viewports:
+                // a single centred row wider than the chrome-free centre slides its
+                // HORIZ token under the pill, hiding the drift gate. When the row
+                // will not fit the reserved centre, wrap it into two centred
+                // sub-rows so every gate readout stays legible at every viewport.
+                const pillZone = 240
+                const single = tokens.reduce((a, [s]) => a + glyphWidth(s, 9), 0) + gap * (tokens.length - 1)
+                const rows = single > W - 2 * pillZone ? [tokens.slice(0, 2), tokens.slice(2)] : [tokens]
+                let y = 38
+                for (const row of rows) {
+                    const rw = row.reduce((a, [s]) => a + glyphWidth(s, 9), 0)
+                    let x = (W - (rw + gap * (row.length - 1))) / 2
+                    for (const [s, col] of row) {
+                        drawGlyphText(ctx, s, x, y, 9, col, 0, 'left')
+                        x += glyphWidth(s, 9) + gap
+                    }
+                    y += 12
                 }
             }
             for (let i = 0; i < gs.landers; i++) {
@@ -470,7 +482,11 @@ const LunarLanderGame = () => {
                     + (scaledLab ? ` · GRAVITY ×${gsScale}` : ''),
                     W / 2, H - 24, 8, '#8fa3d8')
             }
-            if (toast > 0) { text(toastMsg, W / 2, H - 34, 11, '#ffd76b', 6); toast-- }
+            // #10030 — the shell footer mark (JALFERN.COM, bottom 2rem) owns the
+            // bottom band: a caption drawn at H-34 lands text-over-text on it. The
+            // empty sky mid-frame is the cabinet's own message place — and the
+            // look page's emptiness is the point, so the caption gets the void.
+            if (toast > 0) { text(toastMsg, W / 2, Math.round(H * 0.4), 11, '#ffd76b', 6); toast-- }
 
             const sc = screenRef.current
             if (sc === 'attract') {
