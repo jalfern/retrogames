@@ -42,9 +42,10 @@ puts there).
 - The GrindCity occlusion gap is OPEN in the README with root cause,
   failed-fix evidence and next direction — the next GrindCity fire
   starts there, NOT with a rate tweak.
-- **#9886** (TIDAL RUSH README re-mark of #9831's stale bullets 3–5,
-  filed by lane c at #9876's close, `bug`, rung-5 routable, unheld) —
-  a small docs PR; folded from lanes d/c reports, do not let it rot.
+- **#9886 SHIPPED during this wrap** (#9889/2a80f60 — the TIDAL RUSH
+  README re-mark of #9831's stale bullets 3–5 landed; nothing left
+  there — folded from lanes d/c reports, then closed by the picker's
+  next routable lane).
 - **#9884** (TIDAL RUSH polish pass — the wake's stickered-on spray
   droplets, filed at #9876's close; droplet point size 0.30 is law,
   `balloonsize` #4569 — the fix lives in ribbon sampling/aging) —
@@ -59,12 +60,11 @@ puts there).
   01:44Z, found 0).
 - Held games (never touch): WHIP & CANDLE #9834, PITFALL #9819,
   EMBERWOOD #9799, ICE CLIMBER #9556, TETRIS #9489, Arcade OS #9725,
-  BIG LOOP art #9875, TIDAL RUSH polish #9884 (QA lane's next job).
+  TIDAL RUSH polish #9884 (QA lane's next job).
   #9598 (GRIND CITY coast-keep, forge/flat-coast): critic REJECTED head
   5cc5185, parked behind Jon's disposition on #7803 — do not merge, do
-  not re-run the critic. (#9831/#9859 are NOT held: TIDAL RUSH r2/r3
-  shipped via #9842/#9876; MYST r15 (#9859) shipped via #9881/8a1b71d
-  while this wrap ran.)
+  not re-run the critic. (#9875 BIG LOOP art CLOSED via #9892 during
+  this wrap; #9831/#9859 shipped via #9842/#9881 — none held.)
 
 ## Open questions
 
