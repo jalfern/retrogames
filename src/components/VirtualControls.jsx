@@ -39,7 +39,14 @@ const IconBolt = ({ s }) => (
 // direction. Below this a touch is a tap (tap-to-start keeps its own meaning).
 const SWIPE_MIN = 24
 
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, visible = true, diag = false, skin = null }) => {
+// #10101: hideActions — the game's own pad can carry the action verbs itself.
+// The stick arm's law (#8803): the game-side pad replaces the VC bar, and its
+// chips ride the SAME codes the actzone would emit (#3108 code identity), so
+// the actzone is a duplicate — and a duplicate that overlaps the game's row
+// swallows its taps (SSX #10021 moved the chip row into the actzone's lane and
+// buried GRAB/FLIP/INV under it). A game whose pad owns the verbs passes
+// hideActions; every other game keeps the actzone exactly as before.
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, hideActions = false, visible = true, diag = false, skin = null }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -1627,7 +1634,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                                 <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((fifthAction.label || 'E').length) }}>{fifthAction.label || 'E'}</span>
                             </div>
                         )}
-                        {(showA || secondAction) ? (
+                        {(showA || secondAction) && !hideActions ? (
                             <div
                                 data-vc="actzone"
                                 ref={actZoneRef}
@@ -1656,7 +1663,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                             </div>
                         ) : null}
                     </div>
-                ) : (showA || secondAction) ? (
+                ) : (showA || secondAction) && !hideActions ? (
                     <div
                         data-vc="actzone"
                         ref={actZoneRef}

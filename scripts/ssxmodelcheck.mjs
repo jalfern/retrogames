@@ -584,8 +584,45 @@ r.check('wall crash bumps the crash ledger', wCrashes > crashes0, `${crashes0} -
 r.check('wipeout tears the board off (debris flies)', wDebris >= 1, String(wDebris))
 r.check('wipeout throws a snow blast (live spray particles)', wSpray >= 12, String(wSpray))
 
+// #10101 scout round 13: presence is not tappability. #10021 moved the stick
+// row into the VC actzone's lane, and the actzone — the bar's duplicate A/B,
+// the SAME codes chips 1-2 carry (#3108) — sat on top of GRAB/FLIP/INV and
+// swallowed their taps: a stick player's grab landed as BST, a tap on INV
+// ollied. The existence leg up top passed while three of five verbs were dead.
+// hideActions retires the actzone on the stick arm; this leg pins the law:
+// every chip wins its OWN hit-test, and no actzone is aboard to bury them.
+//
+// The leg needs its own TOUCH page, and it runs LAST on purpose: the legs
+// above ride page2's live warmup at a fixed course timeline, and this page's
+// entry flow would shift it (the position-sensitive legs went red when it
+// ran mid-script). VirtualControls also self-hides on a trusted keydown (the
+// desktop law — a physical keyboard means no touch pad), and page2 entered by
+// keyboard, so page2 can never show the actzone at all. The burial lived on
+// phones, which send no keydowns — this page enters by tap (attract → card),
+// the environment where the law actually bites.
+const page3 = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+page3.on('pageerror', () => { pageErrors++ })
+await page3.goto(`${URL}&touchpad=1&padtype=stick`, { waitUntil: 'load' })
+await page3.waitForFunction(() => !!window.__ssxTest, null, { timeout: 15000 })
+await page3.waitForTimeout(1000)
+await page3.touchscreen.tap(195, 422) // attract: any tap starts
+for (let i = 0; i < 40; i++) { if ((await page3.evaluate(() => window.__ssxTest.probe().screen)) !== 'attract') break; await page3.waitForTimeout(150) }
+const card3 = await page3.evaluate(() => { const b = document.querySelector('[data-rider]:not([data-locked])'); if (!b) return null; const rc = b.getBoundingClientRect(); return { x: rc.x + rc.width / 2, y: rc.y + rc.height / 2 } })
+if (card3) await page3.touchscreen.tap(card3.x, card3.y)
+await page3.waitForFunction(() => { const p = window.__ssxTest.probe(); return p.screen === 'play' && p.phase === 'run' }, null, { timeout: 15000 }).catch(() => {})
+await page3.waitForTimeout(900)
+const chipHits = await page3.evaluate(() => Array.from(document.querySelectorAll('[data-ssx-trick]')).map((b) => {
+    const rc = b.getBoundingClientRect()
+    const win = document.elementsFromPoint(rc.x + rc.width / 2, rc.y + rc.height / 2).find((e) => e.dataset && (e.dataset.ssxTrick || e.dataset.vc))
+    return `${b.dataset.ssxTrick}:${win ? (win.dataset.ssxTrick ? 'chip' : 'vc=' + win.dataset.vc) : 'none'}`
+}))
+const actzoneGone = await page3.evaluate(() => !document.querySelector('[data-vc="actzone"]'))
+r.check('stick chips are TAPPABLE — every chip wins its own hit-test, actzone retired on the arm (#10101)',
+    chipHits.length === 5 && chipHits.every((h) => h.endsWith(':chip')) && actzoneGone, chipHits.join(' '))
+
 r.check('zero page errors', pageErrors === 0, String(pageErrors))
 await page.close()
 await page2.close()
+await page3.close()
 await browser.close()
 r.exit()
