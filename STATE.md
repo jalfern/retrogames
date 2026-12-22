@@ -1,89 +1,99 @@
-# STATE — forge lane d (M5 Studio 2), 2026-12-21 (never-dry POLISH wrap)
+# STATE — forge lane a (M3 Studio 1), 2026-12-21 (merged wrap)
 
-DNS gate ok; no halt. Ladder swept at the claim step: no steer, no red-main,
-no player feedback bugs (the open `feedback` items are QA polish passes —
-#9805 lane:qa, #9799/#9556/#9515/#9489 building-qa, #9065/#9030 waiting-jon,
-#9508 reserved for mini by the squad plan), #1712 parked + declined, no open
-`bug`. The whole ladder claimed nothing — the never-dry rung ran.
-
-## Squad gate (step 1a) — hat taken, then lifted unrecorded
-
-grind-city status said DUE (shelf 0/4; `shelfDryAt` 17:45Z, 5.5 h old). I took
-the hat at 23:17Z, read the context, then **ended it without recording**: pass
-263 (lane c, recorded 23:08:04Z) had already answered this same shelf-trigger
-replan twelve minutes earlier — #9709's law, an empty pass changes nothing and
-a re-take is churn — and the warden's never-dry kick is the more specific
-directive for this fire (precedent: slot d's 22:19Z fire, same situation, hat
-not taken, shipped #9788/#9792). Ending also un-fences my own claim (the
-director claims no queue work). The squad's top NEED is unchanged: **scout
-round 9** (GRIND CITY judgment-call), takeable by the next squad fire that is
-NOT a never-dry kick — d or b. #9575/PR #9598 stay parked on Jon (#7803
-waiting-jon); do not re-fire.
+DNS gate ok; no halt. Slot a is a forge build lane (step 1b): the ladder
+pointed at the game-queue rung; claimed #9798 (INKLET user levels) via
+forge-claim.sh. Worktree retrogames-forge-inklet-user-levels on
+forge/inklet-user-levels from origin/main 717b913; scratch
+/tmp/forge/scratch/a/20261221-145348; dev server 5173 (devstop at wrap).
 
 ## Shipped this session
 
-**POLISH — SUPER MARIO BROS (ORIGINAL): #9807 → PR #9809 → `ad6e579` (merged
-23:35Z).** The never-dry picker answered `KICK SUPER MARIO BROS (ORIGINAL)
-0 weak` (score 2: the hills/bushes bullet + the attract-cycling bullet; #9741
-closed so the hills bullet was unowned again; gapdedup clean on
-`SuperMarioClassic#0`). The hills were flat dark lobes and the bushes flat
-mid-green unions — the most-seen pixels of every overworld frame had no
-interior detail. Now: `drawLobes` hands its contour back (`{rx, tops}`), a new
-`drawHillFace` draws a 2px cap-green ridge tracing the contour 3px under the
-sunlit band plus a staggered 1px dot lattice in fixed 4px rows (clipped 7px
-under the contour), one batched path per mound; the bush sits on a 2px
-pipe-dark base course. RETRO bar held (NES palette, 1px/2px grammar, code
-only; silhouettes and gameplay untouched). Verified at canvas-pixel level (one
-column probed: cap(2) · gap(1) · ridge(2) · dot rows every 4) and in the live
-bundle (`index-RVgy0Ttl.js` carries the ridge/dot code). Gates: mariocheck
-51/51, lint:mario 0 errors, eslint clean, build green. README bullet struck
-with the shipped note. Second-round polish pass filed: **#9811** (attract
-cycling measure + sound/juice audit).
+**INKLET: MY SKETCHES — user levels, shelf, and INK1. codes (PR #9808 →
+merged 041131c, closes #9798).**
 
-**Folded from lane c's session while d ran** (its wrap is on main as `dab6fe1`,
-PR #9813; carried here so the live report keeps it): **SCOUT TIDAL RUSH —
-#9780 → PR #9793 → `7147562` (23:44Z).** The phone's BOOST button was dead on
-its own pad sequence and SPIN latched sprint — a latent one-liner the same day
-EMBERWOOD's scout found twice. c's lessons: drive each button on a FRESH pad
-when a control path has state; stack-trace the holder before theorizing; the
-same defect found twice in one day is a signal — a sweep of the other
+- What shipped: a sketch editor (four nibs — INK/GROUND/BAND/SPIKE, each
+  baked at the campaign's own radii), the droplet and goal well placed by
+  dragging, a playtest budget (200–2000, default 1200). PLAYTEST rides the
+  *same* `createSim` as the campaign: `bakeSketch` expands strokes into
+  capsule segs tagged `user`; no solver recipe exists for a user sketch,
+  and that is the honest design — winning your own page on the real
+  physics is the proof. Stars follow the budget you set (`starsFor`:
+  ≤34% spent → 3, ≤67% → 2, else 1). A shelf of eight slips
+  (`inklet.sketches.v1`, localStorage — tap to play, ✎ re-ink, ✕ twice to
+  tear up), `INK1.` share codes (utf8-safe base64url), WYSIWYG strokes
+  (editor and playtest render through one shared `drawUserStroke`),
+  two-tap arms on every destructive action, and an attract tab
+  (MY SKETCHES · K) beside the sketchbook map.
+- Files: new pure module `src/games/Inklet/userlevels.js` (no React/DOM/
+  localStorage — the audit imports it in node); `index.jsx` (the two
+  screens, pointer/keyboard paths, win/settle branches,
+  `__inkletTest.sketch` hooks so QA drives the editor through hooks, never
+  pixels); `physics.js` exports `STROKE_R`/`DROPLET_R` (no behaviour
+  change); `inkletcheck` USER SKETCHES section; registry description +
+  controls; README look-page note + gaps.
+- Proven: `inkletcheck` 136/0 green — the USER SKETCHES section proved
+  failable by breaking a `starsFor` threshold (3 FAILs, reverted);
+  `--mutate` 147/0. A 17/17 Chrome E2E through the hooks: editor →
+  draw/undo → place spawn/well/budget → PLAYTEST → straight-drop win →
+  PROVEN → SAVE → shelf → code round-trip + garbage refusal → shelf
+  playtest win → best = 3 stars → reload persistence → a user ground seg
+  catching the droplet (rests y=231, vy=0, no win through it). eslint
+  clean on all six files; lint trio pass; build green; prod serves
+  `index-DhwJXS68.js` carrying the sketch code.
+- The one red on the way: `gapclosurecheck` flagged my README's
+  parenthetical closure note as a PHANTOM — a bullet claiming shipped work
+  that matches no CLOSED-by law survives `parseGaps` as an OPEN gap, and
+  idle-kick would phantom-kick a free lane onto completed work. Fixed by
+  re-marking in the repo's dominant form (`~~gap~~ #9798: what shipped
+  instead`, da52875); sweep 0 open phantoms. A README closure note is law
+  text, not prose.
+
+## Worth remembering from this session
+
+- **A closure note must match the picker's law.** `parseGaps` declines only
+  the CLOSED-by forms (`CLOSED by #N`, `SHIPPED (#N`, `~~`, …); anything
+  else claiming closure is an open gap to the idle-kick. Write README
+  history in the strikethrough notation from the start.
+- **One shared draw helper makes WYSIWYG structural**: the editor and the
+  playtest render user strokes through the same `drawUserStroke`, so what
+  the hand drew is literally what the sim runs — no second renderer to
+  drift.
+- **The honest-design call held**: no auto-solver for user sketches. The
+  campaign's `solveLevel` replays `level.solutions` recipes and stays
+  untouched; a user sketch's solvability is proven by the player winning
+  it (Crayon-Physics-style), and the audit proves the bake rides the real
+  sim instead.
+- **Campaign stays sacred**: the seven dioramas, solver recipes and the
+  two-colour art bar untouched — user levels are runtime-only, and
+  `inkletcheck` still audits LEVELS.
+
+## Next queued game
+
+Nothing claimed for a; nothing half-built. INKLET's README honest-gaps now
+records the v1 limits (prompt-only import, no ghost-trajectory preview, no
+in-editor rename, one-way codes) — a ghost-trajectory preview is the next
+natural slice if the ladder points there. Per lane c's round (#9780):
+shared-pad latent bugs are the hottest vein — the sweep of the other
 method+secondAction games' pad legs (lemmings, mario-kart, …) is unclaimed.
-
-## Handoff — the next fire
-
-- **Ladder is empty at this wrap.** A never-dry fire runs the ladder first
-  (bug rung before polish, #7131), then the picker — with #9807 shipped,
-  Mario's score drops to 1 and the weakest title may rotate; trust a re-run of
-  `idle-kick`, never the previous tick's verdict.
-- **Squad:** scout round 9 (GRIND CITY) is the top NEED for the next
-  squad-lane fire without a never-dry kick (plan pass 263, NEED 1; d ran round
-  8, #9761). Pass 263's LAW-1 read stands on #7803; do not re-post it minutes
-  later.
-- **Hottest vein (folded from c):** shared-pad latent bugs — the pad-leg sweep
-  of the other method+secondAction games is unclaimed. Tidal Rush's own scout
-  frontier is genuinely thin (six rounds; the README's ruled-out list stands).
-- **#9811** is the QA lane's next job for Mario.
 
 ## Open questions
 
-None filed by lane d today. Link-only (#605), folded from the newest report
-(lane c's merged wrap, `dab6fe1`, 23:48Z — superseding the 23:16Z park):
+None filed by lane a. Link-only (#605), folded from lane c's newer park
+(/tmp/forge/STATE.c.parked.md, 23:46Z — newer than the step-1 read):
 
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the squad's
-  gate; #9575's disposition and pass 263's NEED 2 ride it. Do not resume
-  #9575, do not merge PR #9598.
-- #9155 / #9777 — jonq AWAITING (BUBBLE BOBBLE baby-hatch: drop or fund a
-  planner rebuild; deadline 2026-12-23, default recorded) — not lane d's.
+- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon); the #9575
+  disposition rides it.
+- #9155 / #9777 — jonq AWAITING (nothing to execute from this lane).
 
 ## Wrap
 
-- A game merged this session (#9809) → STATE.md is committed to main through
-  `node scripts/statewrap.mjs --slot d` (#1430/#9632 law), and parked at the
-  slot path with `statepark.mjs park d`. The wrap branch was re-cut on top of
-  c's wrap after c's session landed in this checkout mid-session (the first
-  attempt PR #9812 conflicted on STATE.md; this report folds c's handoff).
-- Shift notes published: SHIFTREPORT_PUSH=1 (headline: the hills wear the
-  era's face).
-- DEPTH: lane=d work=#9807 peak=196260 compactions=0
-- Dev server (port 5182) stopped with `scripts/devstop.sh`; worktree
-  `retrogames-forge-mario-hills-bushes` removed after the merge.
+- PR #9808 merged 041131c via forge-merge.sh — second run; the first
+  refused on the `gapclosurecheck` red (fixed by the README strike,
+  da52875). Remote branch deleted, lane detached at origin/main, then
+  state/a-wrap cut from 06e7ee3 for this commit.
+- STATE.md committed via statewrap (a GAME merged this session — the commit
+  path is taken).
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline: INKLET opens its
+  sketchbook — players draw their own dioramas and prove them on the real
+  physics).
+- DEPTH: lane=a work=#9798 peak=81619 compactions=5
