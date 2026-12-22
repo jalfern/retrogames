@@ -49,10 +49,13 @@ const KM_PER_UNIT = 0.15 * 3.6 * 60 // v (units/tick) -> km/h at 60 Hz
 const NIGHT_SKY = ['#04060c', '#070d18', '#101c33'] // zenith -> horizon: dusk stacks dark-over-lit (#7412)
 const HORIZON_GLOW = 'rgba(96,118,158,0.26)' // dusk band sitting ON the horizon seam (#7412)
 const STAR_MIN_A = 0.3 // low-contrast screens must still read the stars
-const LIT_TREE = '#1e2a3b' // moon/headlight rim on the road-facing flank
+const LIT_TREE = '#33425e' // moon/headlight rim on the road-facing flank (#9937: lifted with the canopy so the rim still reads)
 // night-pine tones (#4737 art pass) — one flat pine cutout repeated 130× read
 // as wallpaper; the forest varies tree-to-tree inside the same night key.
-const PINE_TONES = ['#0c1119', '#0e141d', '#0a1018', '#0d1520']
+// Moonlit-slate night key (#9937 art pass): the old blue-blacks sat within a
+// few luminance levels of the olive ground plane, so the look page's shoulder
+// pines never read — a silhouette only separates if it differs in HUE too.
+const PINE_TONES = ['#1b2536', '#202c40', '#182130', '#233046']
 const LIT_ROCK = '#202938'
 const SPEC_CHEVRON = 'rgba(255,244,214,0.85)' // reflective tip on the corner boards
 const POST_CORE = 'rgba(255,255,255,0.85)' // hot core in a lit reflector post
@@ -1021,8 +1024,12 @@ export default function RallyCoDriver() {
                     const wx = p0.cx + p0.ux * b.off * b.side, wy = p0.cy + p0.uy * b.off * b.side
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, wx, wy)
                     if (sx < -20 || sx > W + 20 || sy < HOR || sy > H + 4) continue
-                    ctx.globalAlpha = a * (b.tone === 2 ? 0.28 : 0.4)
-                    ctx.fillStyle = b.tone === 0 ? '#141a12' : b.tone === 1 ? '#221d14' : '#070a0f'
+                    // #9937: the mottle law (#8596) was right, the key wasn't —
+                    // scrub sat one level under the ground fill, so the plane
+                    // read as void. Cool-green scrub / warm dirt separate in
+                    // hue from the olive ground at a readable alpha.
+                    ctx.globalAlpha = a * (b.tone === 2 ? 0.28 : 0.55)
+                    ctx.fillStyle = b.tone === 0 ? '#1d2818' : b.tone === 1 ? '#2e2617' : '#070a0f'
                     ctx.beginPath()
                     ctx.ellipse(sx, sy, Math.max(1, b.w * SC), Math.max(1, b.h * SC * 0.55), 0, 0, Math.PI * 2)
                     ctx.fill()
