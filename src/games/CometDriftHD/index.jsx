@@ -8,7 +8,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER, rivalBoostFx, rivalVoiceFx, spin } from '../CometDrift/sim.js'
+import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER, rivalBoostFx, rivalVoiceFx, spin, gapsOf } from '../CometDrift/sim.js'
 import { bankVoices, engineRegister, crowdSwellGain, nearestStandPx, CROWD_GAIN, CROWD_PERIOD, CROWD_BURST, CROWD_FREQ } from './audio.js'
 import { TRACK, surfaceAt, wallLatAt, SCENERY, COURSE, COURSES, selectCourse, crestDust, TEX, TX, TY, rutTexel } from '../CometDrift/track.js'
 import { selectorHit, cupBadgeGeom, cupBadgeHit } from '../CometDrift/selector.js'
@@ -1567,6 +1567,10 @@ export default function CometDriftHD() {
                 u, W, H, top,
                 pos: { x: 2 * u, y: top + 2 * u, w: 40 * u, h: 30 * u },
                 speed: { x: 2 * u, y: top + 35 * u, w: 66 * u, h: 30 * u },
+                // #10102 gap 2: the live gap readout rides under the
+                // speed/ladder column — drawn rect IS contract rect (#7910
+                // law); the panel itself is race-gated, the rect never moves.
+                gap: { x: 2 * u, y: top + 70 * u, w: 66 * u, h: 26 * u },
                 lap: { x: Math.round((W - 92 * u) / 2), y: top + 2 * u, w: Math.round(92 * u), h: Math.round(28 * u) },
                 mini: { x: Math.round(W - mw - 2 * u), y: top + PILL_DOCK, w: mw, h: mw },
                 // the drawn rect IS the contract rect (#7910 law): the gate's
@@ -1586,6 +1590,7 @@ export default function CometDriftHD() {
         let zigDrawn = false // #7927: the lesson AS DRAWN this frame — the contract the gates sample
         let stuckDrawn = false // #8751: same contract for the stall band
         let wrongDrawn = false // #10102: same contract for the wrong-way band
+        let gapDrawn = false // #10102: same contract for the gap readout
         let goDrawn = false // scout 2026-12-18: GO!/countdown AS DRAWN this frame
         let goOff = false // scout 2026-12-18: an off-race frame that WANTED the callout (latched)
         let prevDrawn = false // scout 2026-12-20 (#9347): the attract preview seat AS DRAWN this frame
@@ -1661,7 +1666,7 @@ export default function CometDriftHD() {
             // drawAttract stacks on this canvas without clearing it, so the wipe
             // is load-bearing on attract too. zigDrawn answers false here exactly
             // as the full path would (#7927: zigOn is attract-gated).
-            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }
+            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }
             // speed streaks at the frame edges: density + tint ride v and boost
             if (P.boostT > 0 || P.v > 7.9) {
                 const boost = P.boostT > 0
@@ -1737,12 +1742,37 @@ export default function CometDriftHD() {
                     hctx.lineTo(cx - 1.7 * u, cy); hctx.closePath(); hctx.fill()
                 }
             }
-            // #7660: the armed grand prix rides under the speed/ladder column —
+            // #10102 gap 2: the live gap readout — the gap to the kart ahead
+            // and the one behind, in kart lengths. LENGTHS, not seconds:
+            // d-odo/KART_LEN is speed-stable (a stalled pair would diverge
+            // without bound in seconds), and place±1 rides the POS plate's
+            // own ranking (#8087, gapsOf shares rankOrder) — the two can
+            // never disagree. Leading reads LEAD, trailing reads '--'.
+            const racing = st.screen !== 'attract' && g.phase === 'race' && !g.end
+            if (racing) {
+                const G = hudRects.gap
+                const gaps = gapsOf(g, P)
+                panel(G.x, G.y, G.w, G.h)
+                hctx.fillStyle = 'rgba(120,160,200,0.25)'
+                hctx.fillRect(Math.round(G.x + 33 * u), Math.round(G.y + 5 * u), Math.max(1, Math.round(u)), Math.round(16 * u))
+                const fmtL = (v) => `${v >= 10 ? Math.round(v) : v.toFixed(1)}L`
+                hctx.font = fu(7); hctx.fillStyle = '#78a0c0'
+                hctx.fillText('AHEAD', Math.round(G.x + 4 * u), Math.round(G.y + 10 * u))
+                hctx.fillText('BEHIND', Math.round(G.x + 37 * u), Math.round(G.y + 10 * u))
+                hctx.font = fu(10)
+                hctx.fillStyle = gaps.ahead === null ? '#ffd840' : '#e8f0fa'
+                hctx.fillText(gaps.ahead === null ? 'LEAD' : fmtL(gaps.ahead), Math.round(G.x + 4 * u), Math.round(G.y + 22 * u))
+                hctx.fillStyle = gaps.behind === null ? 'rgba(120,160,200,0.5)' : '#e8f0fa'
+                hctx.fillText(gaps.behind === null ? '--' : fmtL(gaps.behind), Math.round(G.x + 37 * u), Math.round(G.y + 22 * u))
+                gapDrawn = true
+            }
+            // #7660: the armed grand prix rides under the gap readout —
             // GP's HUD law (the cup counter under POS), in HD's panel language.
+            // #10102: dropped one row to make room for the gap panel above.
             if (cupOn && st.screen === 'race') {
-                panel(2 * u, TOP + 70 * u, 58 * u, 15 * u)
+                panel(2 * u, TOP + 99 * u, 58 * u, 15 * u)
                 hctx.fillStyle = '#ffd840'; hctx.font = fu(9)
-                hctx.fillText(`CUP ${Math.min(cup.raceIdx + 1, CUP_RACES)}/${CUP_RACES}`, Math.round(6 * u), Math.round(TOP + 81 * u))
+                hctx.fillText(`CUP ${Math.min(cup.raceIdx + 1, CUP_RACES)}/${CUP_RACES}`, Math.round(6 * u), Math.round(TOP + 110 * u))
             }
             // LAP centre
             // #7914 item 1: live best-lap delta — a signed read against the
@@ -1752,7 +1782,6 @@ export default function CometDriftHD() {
             // '+'. Neutral grey within ±3 ticks so the sign never flickers on
             // jitter. No arrow glyphs — canvas monospace tofu risk; the sign
             // carries it. When no best exists yet the read is a faint placeholder.
-            const racing = st.screen !== 'attract' && g.phase === 'race' && !g.end
             let delta = null
             if (racing && st.best > 0) {
                 if (P.lapStart !== paceLapStart || P.sUnwrap < paceBase) { paceLapStart = P.lapStart; paceBase = P.sUnwrap }
@@ -2176,36 +2205,57 @@ export default function CometDriftHD() {
             }))
         }
 
+        // #10102 gap 3: the end card's geometry, in ONE place — drawEnd
+        // paints from these numbers and the test hook returns them (#7910
+        // law: the drawn geometry IS the contract geometry). The seven rows
+        // and the TAP line must stay inside the scrim at the smallest phone
+        // frame (320x568); the check measures these, never a second copy of
+        // the formula.
+        const endGeomOf = () => {
+            const u = hs(); const H = cssH
+            const lh = Math.max(8, Math.round(9 * u))
+            const rows = []
+            let by = Math.round(H * 0.46)
+            for (let i = 0; i < g.karts.length; i++) { rows.push(by); by += lh }
+            return {
+                scrim: { y: Math.round(H * 0.16), h: Math.round(H * 0.68) },
+                title: Math.round(H * 0.26),
+                time: Math.round(H * 0.34),
+                splits: Math.round(H * 0.40),
+                lh, rows,
+                tap: by + Math.round(lh * 0.6),
+            }
+        }
+
         const drawEnd = () => {
-            const u = hs(); const W = cssW; const H = cssH
+            const W = cssW
             const P = g.karts[0]
-            hctx.fillStyle = 'rgba(8,10,22,0.78)'; hctx.fillRect(0, Math.round(H * 0.16), W, Math.round(H * 0.68))
+            const EG = endGeomOf()
+            hctx.fillStyle = 'rgba(8,10,22,0.78)'; hctx.fillRect(0, EG.scrim.y, W, EG.scrim.h)
             hctx.textAlign = 'center'
             hctx.font = fu(24)
-            hctx.shadowBlur = 20 * u
+            hctx.shadowBlur = 20 * hs()
             hctx.shadowColor = g.end === 'win' ? '#c8a020' : '#f04020'
             hctx.fillStyle = g.end === 'win' ? '#ffd840' : '#f85838'
-            hctx.fillText(g.end === 'win' ? `${COURSE.short} CHAMPION!` : `${P.place}TH PLACE`, W / 2, Math.round(H * 0.26))
+            hctx.fillText(g.end === 'win' ? `${COURSE.short} CHAMPION!` : `${P.place}TH PLACE`, W / 2, EG.title)
             hctx.shadowBlur = 0
             hctx.font = fu(11)
             hctx.fillStyle = '#e8f0fa'
-            hctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, Math.round(H * 0.34))
+            hctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, EG.time)
             if (P.lapTimes.length) {
                 hctx.font = fu(8)
                 hctx.fillStyle = '#9fc8e8'
-                hctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, Math.round(H * 0.40))
+                hctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, EG.splits)
             }
             // #10094: the field — seven rows in the cup-table colors
             const board = fieldBoard()
-            const lh = Math.max(8, Math.round(9 * u))
             hctx.font = fu(9)
-            let by = Math.round(H * 0.46)
-            for (const r of board) {
+            for (let i = 0; i < board.length; i++) {
+                const r = board[i]
                 hctx.fillStyle = r.lead ? '#ffd840' : r.mine ? '#28d8f8' : '#9fc8e8'
-                hctx.fillText(`${r.i}  ${r.name}  ${r.txt}`, W / 2, by)
-                by += lh
+                hctx.fillText(`${r.i}  ${r.name}  ${r.txt}`, W / 2, EG.rows[i])
             }
-            if ((g.tick >> 5) % 5 < 3) { hctx.fillStyle = '#e8f0fa'; hctx.font = fu(11); hctx.fillText('TAP OR ANY KEY', W / 2, by + Math.round(lh * 0.6)) }
+            if ((g.tick >> 5) % 5 < 3) { hctx.fillStyle = '#e8f0fa'; hctx.font = fu(11); hctx.fillText('TAP OR ANY KEY', W / 2, EG.tap) }
             hctx.textAlign = 'left'
         }
 
@@ -3000,6 +3050,7 @@ export default function CometDriftHD() {
             // #10094: the end-card field table as drawn — order, names, the
             // lead/mine flags and each row's text, for the endcheck to pin.
             endBoard: () => fieldBoard(),
+            endGeom: () => endGeomOf(),
             // #1637 WATCH probes: is the prover driving, did it blip, and what
             // does the race look like from the watcher's seat.
             watching: () => !!st.plan && screenRef.current === 'race',
@@ -3046,6 +3097,7 @@ export default function CometDriftHD() {
             // #10102: the wrong-way band's contract — the sim's tick counter,
             // AS DRAWN this frame, and the rect the gates sample (#7910 law).
             wrongLesson: () => ({ t: g.karts[0].wrongT, drawn: wrongDrawn, rect: hudRects.wrong }),
+            gapReadout: () => ({ drawn: gapDrawn, rect: hudRects.gap }),
             // scout 2026-12-18: the GO! contract — drawn this frame, and the
             // latch that says whether an off-race frame ever wanted it.
             go: () => ({ drawn: goDrawn, off: goOff }),
