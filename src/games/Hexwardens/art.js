@@ -29,9 +29,12 @@ const GOLD = '#ffd23e'
 const CRIMSON = '#e5484d'
 // plate tops by elevation level (lowland slate → highland pale stone)
 const ELEV_TOP = ['#39445c', '#485369', '#5a6478', '#6d7688']
-const GROVE_TOP = '#3b5741'
-const RUIN_TOP = '#575060'
-const MARSH_TOP = '#2e4a4e'
+// #9980 terrain identity: each terrain carries its own hue and value so the
+// field reads at a glance — grove deep green, ruin pale bone-stone, marsh dark
+// wet teal — while plains stay the neutral slate the gold pucks pop on.
+const GROVE_TOP = '#37654a'
+const RUIN_TOP = '#6e6679'
+const MARSH_TOP = '#24414b'
 
 // ------------------------------------------------------------ color tools ---
 function shade(hex, d) {
@@ -113,35 +116,66 @@ function paintTerrain(ctx, gs) {
                 continue
             }
 
-            // terrain detail
+            // terrain identity (#9980): each terrain carries its own texture —
+            // two-tone canopy, mortar seams, water sheen — readable at a glance
+            // while staying flat-shaded GBA language.
             if (t.terr === 'grove') {
+                // canopy blobs first so the tree reads on top of them
+                ctx.fillStyle = '#2c5638'
+                ctx.beginPath()
+                ctx.arc(cx - 3, cy - 1, 5, 0, Math.PI * 2)
+                ctx.arc(cx + 4, cy + 2, 4, 0, Math.PI * 2)
+                ctx.fill()
                 for (let i = 0; i < 2; i++) {
                     const tx = cx - 5 + ((hsh >> (i * 4)) % 10)
                     const ty = cy - 2 + ((hsh >> (i * 4 + 2)) % 6)
-                    ctx.fillStyle = '#22382a'
+                    ctx.fillStyle = '#1e3527'
                     ctx.beginPath()
                     ctx.moveTo(tx, ty - 5); ctx.lineTo(tx + 3, ty + 1); ctx.lineTo(tx - 3, ty + 1)
                     ctx.closePath(); ctx.fill()
+                    ctx.fillStyle = '#5c9a70'   // lit crown edge
+                    ctx.fillRect(tx - 1, ty - 4, 1, 2)
                     ctx.fillStyle = '#1a2418'
                     ctx.fillRect(tx - 0.5, ty + 1, 1, 2)
                 }
             } else if (t.terr === 'ruin') {
-                ctx.fillStyle = '#6e6878'
+                // masonry: dark mortar seams break the pale plate into slabs
+                ctx.save()
+                hexPath(ctx, cx, cy)
+                ctx.clip()
+                ctx.strokeStyle = '#443e50'
+                ctx.lineWidth = 1
+                ctx.beginPath()
+                ctx.moveTo(cx - HEX, cy - 3); ctx.lineTo(cx + HEX, cy - 3)
+                ctx.moveTo(cx - HEX, cy + 5); ctx.lineTo(cx + HEX, cy + 5)
+                ctx.moveTo(cx - 4 + (hsh % 4), cy - HEX); ctx.lineTo(cx - 4 + (hsh % 4), cy - 3)
+                ctx.moveTo(cx + 3 - ((hsh >> 3) % 4), cy - 3); ctx.lineTo(cx + 3 - ((hsh >> 3) % 4), cy + 5)
+                ctx.stroke()
+                ctx.restore()
+                // a standing column stub and a fallen block on top
+                ctx.fillStyle = '#8b8496'
                 ctx.fillRect(cx - 5, cy - 4, 2, 6)
+                ctx.fillStyle = '#37323f'
+                ctx.fillRect(cx - 3, cy - 4, 1, 6)
                 ctx.fillStyle = '#57515f'
                 ctx.fillRect(cx + 2, cy - 1, 2, 4)
                 ctx.fillStyle = '#4a4552'
                 ctx.fillRect(cx - 1, cy + 2, 3, 1)
             } else if (t.terr === 'marsh') {
-                // reeds standing in shallow water
-                ctx.strokeStyle = '#3f6a5e'
+                // shallow water: pale sheen streaks over dark ground, bright reeds
+                ctx.strokeStyle = 'rgba(126,196,205,0.4)'
                 ctx.lineWidth = 1
+                ctx.beginPath()
+                ctx.moveTo(cx - 6 + (hsh % 4), cy + 3); ctx.lineTo(cx - 1 + (hsh % 4), cy + 3)
+                ctx.moveTo(cx + 1 - ((hsh >> 4) % 4), cy - 3); ctx.lineTo(cx + 5 - ((hsh >> 4) % 4), cy - 3)
+                ctx.stroke()
+                ctx.strokeStyle = '#54836f'
                 for (let i = 0; i < 3; i++) {
                     const rx = cx - 4 + ((hsh >> (i * 3)) % 9)
                     const ry = cy + ((hsh >> (i * 3 + 1)) % 5) - 2
                     ctx.beginPath(); ctx.moveTo(rx, ry + 3); ctx.lineTo(rx + 1, ry - 2); ctx.stroke()
                 }
-                ctx.fillStyle = 'rgba(96,168,178,0.28)'
+                ctx.fillStyle = 'rgba(96,168,178,0.22)'
                 ctx.fillRect(cx - 3 + (hsh % 5), cy + 2 - ((hsh >> 4) % 4), 4, 1)
                 ctx.fillRect(cx + 1 - ((hsh >> 6) % 4), cy - 3 + ((hsh >> 2) % 5), 3, 1)
             }
