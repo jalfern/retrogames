@@ -127,3 +127,18 @@ export function chipHome(barH, viewH, viewW, canvas, barTop, sal = 0, sar = 0) {
 // printed grey through the level/clock/score dock at 390×844.
 export const footerYields = (padBand, chipDocked, topHud = false) =>
     padBand === true && (chipDocked === true || topHud === true)
+
+// #10073 — the landscape side-band release. In the landscape side layout the
+// pad's clusters pin to the margins (justify-between) and the dead centre
+// between them is space the playfield may own: VirtualControls then publishes
+// --vcpad-h = 0 and the wrapper reserves nothing, reclaiming the band the
+// side pad never uses (measured on DOUBLE DRAGON at 844x390: 3.03x of
+// playfield area lost to a reserve the pad does not sit under). The release
+// needs a REAL dead centre — a quarter of the bar's usable width between the
+// edge clusters — so an overflowed row (one scaled block spanning the bar,
+// #8775) or a near-touching full-pad pair keeps the old band law (#3986's
+// height budget and #9218's street law stand untouched there). Pure, so
+// padfitcheck pins it.
+export const VPAD_SIDE_GAP_MIN = 0.25
+export const sideBandRelease = (gapPx, usablePx) =>
+    usablePx > 0 && gapPx >= usablePx * VPAD_SIDE_GAP_MIN
