@@ -632,6 +632,28 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#9829 the interlude clock freezes on the booked finish time', jsx.includes("g.phase === 'heatEnd' ? fmtTime(g.riders[0].finishT / 60) : fmtTime(g.heatT / 60)"))
     ok('#9829 the finished speed dims to the stale language', (jsx.match(/g\.phase === 'heatEnd' \? '0\.35' : '1'/g) || []).length === 2)
 }
+{ // #9880 unit: the trick-meter plate splits status from teaching — the
+  // caption's suffix ("FULL ARMS OVER") was standing teaching copy from tick 0
+  // of every heat, even after the player had thrown their first OVER and the
+  // blinking OVER!! plus the warmup instructor ("TAKEOFF FULL = OVER") had
+  // already taught it. The suffix now retires on the experience: latched on
+  // the sim's own r.over (takeoff with a full meter — it rides the whole air
+  // time, so the 66ms HUD throttle cannot miss it), gated to the play screen
+  // so the attract demo's fuel-fed rider cannot spend the lesson, session-
+  // scoped like warmupDoneRef. The status word ("TRICK METER") never leaves:
+  // it labels the bar, it does not teach. Chrome-only: the sim never sees it.
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#9880 the caption is two nodes — the status word unconditional, the teaching suffix its own fading span',
+        jsx.includes('>TRICK METER<span ref={setHud(\'meterTeach\')} className="transition-opacity duration-700"> · FULL ARMS OVER</span></span>') &&
+        !jsx.includes('text-cyan-100">TRICK METER · FULL ARMS OVER</span>'))
+    ok('#9880 the lesson retires on the sim\'s own OVER — latched on p.over, gated to the play screen, session-scoped',
+        /screenRef\.current === 'play' && !mt\.seen && p\.over/.test(jsx) &&
+        /meterTeachRef = useRef\(\{ seen: false, fadeAt: 0 \}\)/.test(jsx))
+    ok('#9880 the suffix fades, then the pill collapses to the status word (no dead space on the plate)',
+        /h\.meterTeach\.style\.opacity = '0'/.test(jsx) &&
+        /now - mt\.fadeAt > 800/.test(jsx) &&
+        /h\.meterTeach\.style\.display = 'none'/.test(jsx))
+}
 { // #7764: a classified rider crossing during the pause does not double-book
     const g = makeGame('race'); run(g, 181); clear(g)
     const finishS = g.course.finish * DS
@@ -2348,7 +2370,7 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#8922 every play-HUD chip sets its own light text colour — none inherits the page default (black text vanishes at night)',
         chipLines.every((l) => /text-(cyan|yellow|orange|fuchsia)-(50|100|200|300)/.test(l)))
     ok('#8922 the trick-meter caption rides glass with light text (it was light-on-bare-snow)',
-        /inline-block bg-black\/[6-9][0-9](?![0-9])[^"]*text-cyan-100">TRICK METER · FULL ARMS OVER/.test(src))
+        /inline-block bg-black\/[6-9][0-9](?![0-9])[^"]*text-cyan-100">TRICK METER/.test(src))
 }
 
 // ---- 10. #9022 couch 2P: two humans, one keyboard, honest books --------------
