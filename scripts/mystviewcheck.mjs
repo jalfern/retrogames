@@ -94,5 +94,14 @@ const mcRaise = mc && mc.spotNdc && mc.spotNdc.cageRaise
 r.check('mechCar: the cage controls stay framed', !!mcRaise && !mcRaise.behind &&
   mcRaise.cx > -0.9 && mcRaise.cx < 0.9 && mcRaise.cy < 0.95,
   mcRaise && !mcRaise.behind ? `raise center ${mcRaise.cx.toFixed(2)}, ${mcRaise.cy.toFixed(2)}` : 'raise lever behind the lens or out of frame')
+// #9823 — the silo's exhaust depth law. The ring floor's hole is "where the
+// exhaust goes", but with nothing under it the arrival ray left through the hole
+// into the void and the frame wore the sky dome's plum under-horizon band as a
+// flat purple pool — off every palette the look page declares. The hole must now
+// meet the shaft sink: depth reads as depth.
+await page.evaluate(() => window.__mystTest.goto('rocketSilo'))
+const hole = await page.evaluate(() => window.__mystTest.ray(0, -0.7))
+r.check('rocketSilo: the exhaust hole has a floor', hole.hits.some((h) => /shaftSink/.test(h.ud)),
+  hole.hits.length ? `first hit ${hole.hits[0].geo} at ${hole.hits[0].d}` : 'the ray leaves through the hole into the void')
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)
