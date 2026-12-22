@@ -522,6 +522,9 @@ const TidalRushGame = () => {
         const CLIMB_GRADE = 0.20
         const RIDE_GRADE = -0.18
         const GRADE_SND_GAP = 0.5
+        // #9868 scout: the teachware legend fades this many ticks into every
+        // race (gs.tick counts 60 Hz fixed steps; a fresh race resets it to 0).
+        const TEACH_FADE_TICKS = 300
         let gradeSndT = 0
         let seatAirLit = false
         // #3280: smoothed grab-pose weights per hull (flip rail / handstand bow)
@@ -2080,6 +2083,13 @@ const TidalRushGame = () => {
             if (hud.score) hud.score.firstChild.nodeValue = String(gs.crafts[mySeat()].score)
             if (hud.speed) hud.speed.firstChild.nodeValue = String(Math.round(p.speed * 3.6))
             if (hud.lap) hud.lap.textContent = `LAP ${Math.min(p.lap, LAPS)}/${LAPS}`
+            // #9868 scout: the teachware legend is a start-of-race plate, not a
+            // permanent overlay. #9141 hid it on short viewports where the pad bar
+            // landed it on the hull; on tall viewports it sat over the water and the
+            // gate line for the WHOLE race. It now yields to the playfield ~5 s into
+            // every race — gs.tick is the race clock and a new race resets it, so the
+            // teach rides each start once. Render-only: the sim never sees a style.
+            if (hud.legend) hud.legend.style.opacity = gs.tick > TEACH_FADE_TICKS ? '0' : '1'
             if (hud.series) {
                 // #6168: the season chip rides the score column — empty outside
                 // a BAY SERIES race, so RACE mode's HUD is byte-identical.
@@ -3375,8 +3385,12 @@ const TidalRushGame = () => {
                         controls list rides the PAUSE card on every device,
                         so short viewports yield the teachware to the
                         playfield; tall viewports keep the band untouched.
+                        #9868 scout: tall viewports now yield it too, on a
+                        clock — the frame loop fades the plate ~5 s into every
+                        race (hud.legend opacity on gs.tick), so the teach
+                        rides each start once and the race never carries it.
                         Render-only — the sim never sees a className. */}
-                    <div className="mx-auto w-fit text-center text-[8px] tracking-normal text-cyan-200/80 mt-1 leading-snug bg-black/50 border border-cyan-300/30 rounded px-2 py-1 [@media(max-height:500px)]:hidden">
+                    <div ref={setHud('legend')} style={{ transition: 'opacity 700ms' }} className="mx-auto w-fit text-center text-[8px] tracking-normal text-cyan-200/80 mt-1 leading-snug bg-black/50 border border-cyan-300/30 rounded px-2 py-1 [@media(max-height:500px)]:hidden">
                         <div>SPRINT — HOLD BOOST</div>
                         <div>AIR — BRAKE FLIP · BRAKE+GAS HANDSTAND</div>
                     </div>

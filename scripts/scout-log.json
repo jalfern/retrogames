@@ -31,12 +31,13 @@
     "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets — the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
-    "last": "2026-12-22T01:09:00Z",
-    "found": 1,
+    "last": "2026-12-22T03:22:40Z",
+    "found": 2,
     "issues": [
-      "#9831"
+      "#9831",
+      "#9868"
     ],
-    "note": "scout (SCOUT TIDAL RUSH round 2, #9831, slot a): full player pass — attract (desktop + 390x844 phone), the menu (keyboard + trusted touch), a sunny race to the BAY CHAMPION card, an auto-driven 4-race SERIES to the standings sheet, a TIME TRIAL to the NEW RECORD card, couch 2P (C seats P2, split screen, IJKL live), and eight chase-distance water frames across both bays at 1x and full res. killed two opening hunches: the phone pad is NOT missing (the fixed pad hides on the first trusted keydown by design, VirtualControls.jsx) and the menu modes are NOT keyboard-dead (up/down pick, Enter starts). top gap built + shipped same session: the storm sea rendered as pale silver SNOW DUNES — the crest gate's low edge sat under half of every storm ridge's visible face (storm vH peaks ~2.5 m vs a 0.65-0.8 m band edge), so crest*0.85 plus the slope term whitened the whole ridge and the parallel whitecap rows added corduroy striations over every water face at chase distance; the README promises water 'real care' and the worst surface in the game was the sea itself. fix is render-side only in art.js: a wind-drifted two-octave noise patch field gates the slope foam, the whitecap streaks and the near-field ripple tilt at EVERY distance (#8470's distance gate kept the near field rowed), while a summit band keeps the kicker tops fully white (the #6168 crest law and every pinned string intact — tidalcheck 687/687). recorded as Honest gaps, not built: the wake reads as popcorn dots + thin streaks (the ribbon is pinned law — wakeride/wakefoam/wakepool/wakegrain mutants), the TT finish card carries total time but no per-gate splits, the buoy dome+pole fuse into one mushroom behind the rider's head at chase distance, and the phone chip row wraps unevenly."
+    "note": "scout (SCOUT TIDAL RUSH round 3, #9868, slot c): player pass - attract on desktop, a full sunny race on the keys to the finish card, a STORM BAY leg, and the same run on a 390x844 phone on trusted touch; zero pageerrors. killed two hunches: the pad in desktop frames is the harness's untrusted press (hides on first trusted keydown, by design) and the missing medals are the deliberate reward design. top buildable gap shipped same session: the teachware legend plate parked over the water and the rider's hull for the whole race on any tall viewport - it now fades ~5s into every race (render-only opacity on gs.tick > 300, fresh race re-teaches; tidalcheck 687/687, sim untouched). recorded, not built: the wake's stickered-on spray droplets (remaining half of #9831 bullet 2) - this round mapped the pins: the droplet point size 0.30 is law (balloonsize mutant #4569 proves 0.42 covers the shot) and the aging/sheet/burn lines are pinned too, so the fix must live in ribbon sampling/aging, sim-adjacent."
   },
   "DoubleDragon": {
     "last": "2026-12-22T01:44:00Z",

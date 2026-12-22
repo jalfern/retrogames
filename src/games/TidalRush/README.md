@@ -4342,3 +4342,41 @@ player actually sees:
 5. **The phone chip row wraps unevenly.** On a 390-wide phone the mode chips
    wrap to a second line with a ragged left edge; every chip is reachable and
    tappable (verified by trusted touch), it only looks unfinished.
+
+## Honest gaps — scout round, slot c (#9868, 2026-12-21)
+
+Played as a player, not as a harness: attract on desktop, a full sunny race on
+the keys with gate-seeking hands to the finish card, a STORM BAY leg through
+the squall, and the whole thing again on a 390x844 phone on trusted touch —
+tap-to-start, fixed stick driving throttle and steer, pad buttons live. Zero
+pageerrors on every leg. Two opening hunches died on contact: the touch pad
+showing in desktop frames is the harness's untrusted `press` (the pad hides on
+the first trusted keydown, by design), and the absence of medals is the
+deliberate reward design (placement + BAY CHAMPION + FIELD RESULT + TT splits).
+What the player actually sees:
+
+1. **The teachware legend sits over the playfield for the whole race.** The
+   center-screen plate (`SPRINT — HOLD BOOST / AIR — BRAKE FLIP · BRAKE+GAS
+   HANDSTAND`) is a start-of-race teach, but on any viewport tall enough to
+   keep it (#9141 only hid it under 500px) it parked over the water and the
+   rider's own hull for all three laps, desktop and phone alike — the one
+   screen element a player never asked to keep and the first thing their eye
+   learns to ignore. **BUILT (#9868, same session).** Render-only: the plate
+   now carries a 700ms opacity transition and the frame loop yields it ~5s
+   into every race (`gs.tick > TEACH_FADE_TICKS`, 300 ticks at the 60Hz sim
+   clock); a fresh race resets `gs.tick`, so the teach rides each start once
+   and the sim never sees a style — heights, hash and every pinned string
+   untouched (`tidalcheck` 687/687). Before/after at a fixed seed:
+   `$FORGE_SCRATCH/c/20261221-185827/shots/legend-early.png` (tick 193,
+   plate up, over the hull) → `legend-late.png` (tick 614, playfield clear).
+2. **The wake still reads as stickered-on droplets at chase distance.** The
+   remaining half of #9831's bullet 2: the ribbon churns, but the spray arms
+   are discrete white specks parked across the water well beyond the hulls —
+   loudest on the phone frame, where they dot the whole bay. This round
+   measured the lever instead of guessing it: the droplet point size
+   (`size: 0.30`) is pinned law — the `balloonsize` mutant (#4569) proves
+   inflating it to 0.42 covers the shot with near-camera orbs — and the
+   aging/sheet/burn lines around it are pinned too, so the fix cannot live in
+   the sprite. It lives in how the ribbon samples and ages the trail
+   (sim-adjacent, owned by whoever holds the ribbon): still NOT built, now
+   with the pin map as the reason rather than a hunch.
