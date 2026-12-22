@@ -16,7 +16,8 @@ flea answers anyone foolish enough to fire into empty sky.
   the laws (violet full, then teal → amber → pink as the cap is chewed down,
   red scorpion venom, green the chain's body), cream stems, an earth-and-grass
   strip under the pad; spore dither and stalk silhouettes give the mid-field
-  depth.
+  depth. Every cap hangs its own lamp-glow halo in its hue (#10089 art pass) —
+  the garden lights itself from within, caps included.
 - **The one thing that gets real care:** the zapper's glide (ART.md rule 2) —
   it leans into travel, a thrust plume flickers under the skirt while moving,
   spent sparks settle and fade after the motion ends; the life pips stay

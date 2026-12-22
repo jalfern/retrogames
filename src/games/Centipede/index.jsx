@@ -902,6 +902,32 @@ const CentipedeGame = () => {
             2: { cap: '#f0a02e', dark: '#b56d10', lite: '#ffd98f' },
             1: { cap: '#ff5c8a', dark: '#c22f5b', lite: '#ffb6c8' },
         }
+        // art(#10089): the garden lights itself. The look page's promise
+        // ("the toadstools glow like lamp-light") was draw-code silence — caps
+        // sat as flat colour on a void. Every cap now hangs a soft radial halo
+        // in its own hue (venom red included), pre-rendered per colour into an
+        // offscreen canvas so a frame costs one drawImage per cap. Render-only:
+        // hitboxes, pace and the sim never see the light.
+        const GLOW_R = 18
+        const glowCache = new Map()
+        const capGlow = (hex) => {
+            let cv = glowCache.get(hex)
+            if (cv) return cv
+            cv = document.createElement('canvas')
+            cv.width = cv.height = GLOW_R * 2
+            const g = cv.getContext('2d')
+            const r = parseInt(hex.slice(1, 3), 16)
+            const gg = parseInt(hex.slice(3, 5), 16)
+            const b = parseInt(hex.slice(5, 7), 16)
+            const grad = g.createRadialGradient(GLOW_R, GLOW_R, 1, GLOW_R, GLOW_R, GLOW_R)
+            grad.addColorStop(0, `rgba(${r},${gg},${b},0.32)`)
+            grad.addColorStop(0.45, `rgba(${r},${gg},${b},0.13)`)
+            grad.addColorStop(1, `rgba(${r},${gg},${b},0)`)
+            g.fillStyle = grad
+            g.fillRect(0, 0, GLOW_R * 2, GLOW_R * 2)
+            glowCache.set(hex, cv)
+            return cv
+        }
         const drawMushroom = (m) => {
             const c = m.poison
                 ? { cap: '#ff2d2d', dark: '#a3111a', lite: '#ffb3b3' } // scorpion venom (arcade red)
@@ -912,6 +938,9 @@ const CentipedeGame = () => {
             const capH = 6
             const stemX = m.x + 6
             const stemY = capY + capH - 1
+            // art(#10089): the halo first — the cap reads as a light source
+            // planted in the dark garden, not a sticker on a void.
+            ctx.drawImage(capGlow(c.cap), capX + Math.round(capW / 2) - GLOW_R, capY + 3 - GLOW_R)
             // stem (cream, shaded on the right) — the venom never climbs the stem.
             ctx.fillStyle = '#ecdcac'
             ctx.fillRect(stemX, stemY, 4, 4)
@@ -1133,11 +1162,16 @@ const CentipedeGame = () => {
             // seeded and offscreen like #5928, all below sprite luminance — the
             // real caps stay the only readable things on the field, and the sim,
             // hitboxes and pace never see any of it.
-            for (let i = 0; i < Math.round(w / 14); i++) {
+            // art(#10089): #7637 lifted the air but kept it in the bottom
+            // third at play-scale-invisible alphas — the mid-field where the
+            // caps live stayed void. The stalk band and cap echoes now reach
+            // the upper field and the dither carries, still below sprite
+            // luminance: silhouettes, never targets.
+            for (let i = 0; i < Math.round(w / 12); i++) {
                 const x = Math.floor(rnd() * w)
-                const top = h - groundH - 6 - Math.floor(rnd() * h * 0.34)
+                const top = h - groundH - 6 - Math.floor(rnd() * h * 0.62)
                 const lean = rnd() < 0.5 ? -1 : 1
-                g.strokeStyle = `rgba(56, 122, 94, ${(0.10 + rnd() * 0.10).toFixed(3)})`
+                g.strokeStyle = `rgba(56, 122, 94, ${(0.16 + rnd() * 0.14).toFixed(3)})`
                 g.lineWidth = 1
                 g.beginPath()
                 g.moveTo(x, h - groundH)
@@ -1145,21 +1179,21 @@ const CentipedeGame = () => {
                 g.stroke()
             }
             // cap echoes: dome silhouettes at mid-depth, no stems — growth, not targets
-            for (let i = 0; i < Math.round(w / 40); i++) {
+            for (let i = 0; i < Math.round(w / 30); i++) {
                 const x = Math.floor(rnd() * w)
-                const y = h - groundH - 6 - Math.floor(rnd() * h * 0.3)
+                const y = h - groundH - 6 - Math.floor(rnd() * h * 0.55)
                 const rw = 4 + Math.floor(rnd() * 6)
-                g.fillStyle = `rgba(46, 108, 84, ${(0.1 + rnd() * 0.08).toFixed(3)})`
+                g.fillStyle = `rgba(46, 108, 84, ${(0.14 + rnd() * 0.12).toFixed(3)})`
                 g.beginPath()
                 g.ellipse(x, y, rw, rw * 0.6, 0, Math.PI, 0)
                 g.fill()
             }
             // static spore dither — sparse and dim, kept above the ground line
-            const specks = Math.round((w * h) / 700)
+            const specks = Math.round((w * h) / 560)
             for (let i = 0; i < specks; i++) {
                 const x = Math.floor(rnd() * w)
                 const y = Math.floor(rnd() * (h - groundH - 6))
-                g.fillStyle = `rgba(126, 216, 192, ${(0.05 + rnd() * 0.08).toFixed(3)})`
+                g.fillStyle = `rgba(126, 216, 192, ${(0.09 + rnd() * 0.09).toFixed(3)})`
                 g.fillRect(x, y, 1, 1)
             }
             // brighter motes hugging the floor line — the garden breathes
