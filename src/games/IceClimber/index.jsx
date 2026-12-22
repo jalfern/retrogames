@@ -551,14 +551,26 @@ const IceGame = () => {
                             ctx.fillStyle = y === H - 2 ? PAL.snow : PAL.snowDeep
                             ctx.fillRect(px, py, CELL, CELL)
                             if (y === H - 2) {
+                                // #10111: the shelf's drift language at ground
+                                // scale. The crest is no longer one flat rule:
+                                // two seeded half-column steps (3-7px of
+                                // moon-white, shade line stepping with it) so
+                                // the band reads as drifted snow under the
+                                // walkers' feet, packed grain sits at two
+                                // depths, and the moon sparkle keeps its tick
+                                // phase. Draw-only.
                                 const g1 = (x * 29) % 3
+                                const g2 = (g1 + 1) % 3
                                 ctx.fillStyle = PAL.crest
-                                ctx.fillRect(px, py, CELL, 2 + g1)
+                                ctx.fillRect(px, py, 8, 3 + 2 * g1)
+                                ctx.fillRect(px + 8, py, 8, 3 + 2 * g2)
                                 ctx.fillStyle = 'rgba(96,116,178,0.4)'
-                                ctx.fillRect(px, py + 2 + g1, CELL, 1)
+                                ctx.fillRect(px, py + 3 + 2 * g1, 8, 1)
+                                ctx.fillRect(px + 8, py + 3 + 2 * g2, 8, 1)
                                 ctx.fillStyle = 'rgba(126,146,204,0.5)'
-                                ctx.fillRect(px + 2 + (x * 7) % 9, py + 7, 2, 2)
-                                ctx.fillRect(px + 10 - (x * 5) % 6, py + 11, 2, 2)
+                                ctx.fillRect(px + 2 + (x * 7) % 9, py + 9, 2, 2)
+                                if ((x * 13) % 3 === 0) ctx.fillRect(px + 10 - (x * 5) % 6, py + 9, 2, 2)
+                                ctx.fillRect(px + 4 + (x * 11) % 7, py + 13, 3, 1)
                                 if ((x * 53) % 17 < 3) {
                                     // moon sparkle on a tick phase — the snow lives
                                     ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(gs.tick / 20 + x))
@@ -765,46 +777,94 @@ const IceGame = () => {
                         ctx.beginPath(); ctx.ellipse(px - face * 10, py - 2, 4, 1.6, 0, 0, Math.PI * 2); ctx.fill()
                     }
                     const by = py - 9 + crouch
+                    // #10111: the contour IS the read — hump HIGH at the rear
+                    // shoulder, a saddle dip, then a LOW head and long snout.
+                    // The old stack of same-hue ellipses at one height merged
+                    // into a mound at play scale; hump-high/head-low is the
+                    // bear at twenty pixels. Moonlit rim follows the new
+                    // contour, belly and legs in the umber's own shadow, and a
+                    // cool lit ridge along hump+back wears the snowfield's
+                    // moonlight on the animal that walks it.
                     ctx.fillStyle = '#c3d3f2'
                     ctx.beginPath(); ctx.ellipse(px + lean + jitter, by, 11, 8, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.ellipse(px - face * 3.5 + lean + jitter, by - 6, 6, 4.5, 0, 0, Math.PI * 2); ctx.fill()
                     ctx.fillStyle = '#3a2a20'
                     ctx.beginPath(); ctx.ellipse(px + lean + jitter, by + 1, 10, 7, 0, 0, Math.PI * 2); ctx.fill()
-                    ctx.beginPath(); ctx.ellipse(px - face * 3 + lean + jitter, by - 5, 5.5, 4, 0, 0, Math.PI * 2); ctx.fill()
-                    ctx.beginPath(); ctx.ellipse(px + face * 8 + lean + jitter, by - 4, 4.5, 3.5, 0, 0, Math.PI * 2); ctx.fill()
-                    ctx.beginPath(); ctx.ellipse(px + face * 11 + lean + jitter, by - 3, 2.2, 1.6, 0, 0, Math.PI * 2); ctx.fill()
-                    ctx.beginPath(); ctx.ellipse(px + face * 6 + lean + jitter, by - 7.5, 1.6, 1.6, 0, 0, Math.PI * 2); ctx.fill()
+                    // the hump: raised rear shoulder
+                    ctx.beginPath(); ctx.ellipse(px - face * 3.5 + lean + jitter, by - 5 + crouch * 0.5, 5.5, 4, 0, 0, Math.PI * 2); ctx.fill()
+                    // saddle dip, then the low head + snout forward
+                    ctx.beginPath(); ctx.ellipse(px + face * 7.5 + lean + jitter, by - 1, 4.5, 3.5, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.ellipse(px + face * 11.5 + lean + jitter, by + 0.5, 2.6, 1.7, 0, 0, Math.PI * 2); ctx.fill()
+                    // ear bump on the head crown
+                    ctx.beginPath(); ctx.ellipse(px + face * 6 + lean + jitter, by - 4.5, 1.7, 1.7, 0, 0, Math.PI * 2); ctx.fill()
+                    // belly shade — the packed body's own underside
+                    ctx.fillStyle = '#2a1d16'
+                    ctx.beginPath(); ctx.ellipse(px + lean + jitter, by + 4, 8, 3, 0, 0, Math.PI * 2); ctx.fill()
+                    // cool lit ridge along hump + back
+                    ctx.strokeStyle = 'rgba(195,211,242,0.45)'; ctx.lineWidth = 1.5
+                    ctx.beginPath()
+                    ctx.moveTo(px - face * 8 + lean + jitter, by - 3)
+                    ctx.quadraticCurveTo(px - face * 3 + lean + jitter, by - 8 + crouch * 0.5, px + face * 1 + lean + jitter, by - 5)
+                    ctx.stroke()
                     const stride = e.charge > 0 ? 0 : Math.floor(gs.tick / 6) % 2
-                    ctx.fillStyle = '#3a2a20'
+                    ctx.fillStyle = '#2a1d16'
                     ctx.fillRect(px - 6 + (stride ? 1 : -1) + jitter, by + 5, 3, 5 - crouch)
                     ctx.fillRect(px + 3 + (stride ? -1 : 1) + jitter, by + 5, 3, 5 - crouch)
                     ctx.fillStyle = e.tell > 0 ? '#ffe97a' : '#c3d3f2'
-                    ctx.fillRect(px + face * 9 + lean + jitter, by - 5, 1.6, 1.6)
+                    ctx.fillRect(px + face * 9 + lean + jitter, by - 2, 1.6, 1.6)
                     continue
                 }
                 const trot = Math.floor(gs.tick / 6) % 2
                 const face = e.dir > 0 ? 1 : -1
-                // contact shadow on the packed snow
+                // #10111: the topi is the anti-bear — long thin legs, a raised
+                // chest and a narrow neck carrying the head HIGH, so the two
+                // species never trade places at play scale: the bear is a low
+                // humped mass, the topi a grazer on stilts. Same ink-over-
+                // moonlit-rim language, new contour. Draw-only; sim untouched.
                 ctx.fillStyle = 'rgba(20,32,72,0.35)'
-                ctx.beginPath(); ctx.ellipse(px, py - 1, 8, 2, 0, 0, Math.PI * 2); ctx.fill()
-                // moonlit rim underlay, then the ink body over it
+                ctx.beginPath(); ctx.ellipse(px, py - 1, 7, 2, 0, 0, Math.PI * 2); ctx.fill()
+                // moonlit rim follows the new contour: body, neck, head
                 ctx.fillStyle = '#c3d3f2'
-                ctx.beginPath(); ctx.ellipse(px, py - 7, 8, 5.5, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.ellipse(px, py - 8, 7.5, 5, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.ellipse(px + face * 4.6, py - 12.5, 3.4, 5.5, face * 0.35, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.ellipse(px + face * 6.5, py - 15.5, 3.6, 2.8, 0, 0, Math.PI * 2); ctx.fill()
+                // ink body over it: high chest, narrow neck, small head held high
                 ctx.fillStyle = '#332a3a'
-                ctx.beginPath(); ctx.ellipse(px, py - 6, 7, 4.5, 0, 0, Math.PI * 2); ctx.fill()
-                // head + ear toward the facing
-                ctx.beginPath(); ctx.ellipse(px + face * 7, py - 8, 4, 3, 0, 0, Math.PI * 2); ctx.fill()
-                ctx.beginPath()
-                ctx.moveTo(px + face * 5, py - 10); ctx.lineTo(px + face * 7, py - 14); ctx.lineTo(px + face * 9, py - 10)
+                ctx.beginPath(); ctx.ellipse(px, py - 7, 6.5, 4, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.ellipse(px + face * 3, py - 9, 3.6, 4, -face * 0.3, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.ellipse(px + face * 4.6, py - 12.5, 2.2, 5, face * 0.35, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.ellipse(px + face * 6.5, py - 15, 2.8, 2.1, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.ellipse(px + face * 9, py - 14.4, 1.7, 1.1, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath()   // ear flick back off the crown
+                ctx.moveTo(px + face * 5, py - 16.5); ctx.lineTo(px + face * 6.2, py - 18.8); ctx.lineTo(px + face * 7.6, py - 16)
                 ctx.closePath(); ctx.fill()
-                // trotting legs — the diagonal pairs swap every 6 ticks
-                ctx.strokeStyle = '#332a3a'; ctx.lineWidth = 2.5
-                const s1 = trot ? 3 : -3, s2 = trot ? -3 : 3
+                // mane: the darker ink crest along the neck's back edge
+                ctx.fillStyle = '#2a2330'
+                ctx.beginPath(); ctx.ellipse(px + face * 3.4, py - 11, 1.6, 4.2, -face * 0.35, 0, Math.PI * 2); ctx.fill()
+                // belly shade — the packed body's own underside
+                ctx.beginPath(); ctx.ellipse(px, py - 4.6, 4.6, 1.7, 0, 0, Math.PI * 2); ctx.fill()
+                // tail flick
+                ctx.strokeStyle = '#332a3a'; ctx.lineWidth = 1.6
                 ctx.beginPath()
-                ctx.moveTo(px - 4, py - 3); ctx.lineTo(px - 4 + s1, py)
-                ctx.moveTo(px + 4, py - 3); ctx.lineTo(px + 4 + s2, py)
+                ctx.moveTo(px - face * 6, py - 8)
+                ctx.quadraticCurveTo(px - face * 9, py - 10, px - face * 8.6, py - 13)
                 ctx.stroke()
-                // coal-spark eye
-                ctx.fillStyle = '#ffcf3f'; ctx.fillRect(px + face * 8, py - 9, 2, 2)
+                // long thin legs — the stilts; diagonal pairs swap every 6
+                // ticks. Rim underlay first: the ink legs alone vanish against
+                // the dark mountain silhouette behind the floor row.
+                const s1 = trot ? 3 : -3, s2 = trot ? -3 : 3
+                ctx.strokeStyle = '#c3d3f2'; ctx.lineWidth = 2
+                ctx.beginPath()
+                ctx.moveTo(px - 3.5, py - 6); ctx.lineTo(px - 3.5 + s1, py - 1)
+                ctx.moveTo(px + 3.5, py - 6); ctx.lineTo(px + 3.5 + s2, py - 1)
+                ctx.stroke()
+                ctx.strokeStyle = '#332a3a'
+                ctx.beginPath()
+                ctx.moveTo(px - 3.5, py - 5); ctx.lineTo(px - 3.5 + s1, py)
+                ctx.moveTo(px + 3.5, py - 5); ctx.lineTo(px + 3.5 + s2, py)
+                ctx.stroke()
+                // coal-spark eye, high on the head
+                ctx.fillStyle = '#ffcf3f'; ctx.fillRect(px + face * 7.2, py - 15.6, 2, 2)
             }
             // ---- the summit blizzard (#9940): when the stage clock enters its
             // last quarter, the pass closes — wind streaks lean in on a fixed
