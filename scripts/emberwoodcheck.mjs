@@ -2687,6 +2687,24 @@ if (!SKIP_BROWSER) {
         const gone = await pd.evaluate(() => window.__emberwoodTest.drawCue())
         cok(!gone.locked && !gone.visible,
             `the release fades the ring out (visible=${gone.visible}, locked=${gone.locked})`)
+        // #9799 r14 the false tell: sim.holdT counts ANY A hold, so the pre-fix
+        // render grew the cyan bow ring for a bow-less hero — promising a draw
+        // the tick-12 rule says will never come. No kit, no ring, no fade.
+        const nb = await pd.evaluate(() => {
+            const t = window.__emberwoodTest
+            t.reset(11)
+            t.goto('ow-01', 7, 5)
+            t.hold(true)
+            t.step(14, { a: true })
+            return t.drawCue()
+        })
+        cok(!nb.visible,
+            `a bow-less hold grows no draw ring (visible=${nb.visible}, fill=${nb.fill.toFixed(2)})`)
+        await pd.evaluate(() => { window.__emberwoodTest.step(2, {}); window.__emberwoodTest.hold(false) })
+        await pd.waitForTimeout(400)
+        const nbGone = await pd.evaluate(() => window.__emberwoodTest.drawCue())
+        cok(!nbGone.visible,
+            `a bow-less release leaves no fading ring (visible=${nbGone.visible})`)
         await withBudget(pd.close(), 10000, 'draw-cue page close')
     })
 
