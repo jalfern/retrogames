@@ -533,7 +533,7 @@ Bullet 1 is the top gap: built + shipped in #9847. Bullet 2 shipped in
    crystals upgrade the pod itself — three levels, and from level 2 the
    attached pod fires the collected crystal's own weapon (red counter-air,
    blue rebound, yellow counter-ground). The pod here has one state and one
-   gun. **SHIPPED by #9855 (QA studio, 2026-12-21) — the ladder is on the
+   gun. **CLOSED (#9899, QA studio 2026-12-21) — the ladder is on the
    pod's own state, and the spare law survives as its overflow.** The build:
    the pod carries `level` (1-3) and `crystal` (`r`/`b`/`y`); the first
    capture seats rung 1 in the default red (+500, `force`), every later
