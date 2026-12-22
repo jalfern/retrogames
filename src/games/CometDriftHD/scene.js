@@ -921,10 +921,43 @@ function softDash() {
     return softDashTex
 }
 
+// ---- #9952: camera-facing billboard quad fields — the WebGPU fallback for
+// Points draws. The r180 WebGPU backend drops Points topology downstream of
+// the PointsMaterial→PointsNodeMaterial conversion (bisect e6107b6: meshes
+// survive, ?nopost=1 clears the TSL chain), so on that backend every point
+// pool and the star field swap for quads built here. MeshBasicMaterial draws
+// on every backend; 4 verts per particle, one soft-dot UV set per quad.
+// Node-safe (pure BufferGeometry), like the pools themselves.
+export function makeBillboardQuadGeometry(count) {
+    const pos = new Float32Array(count * 4 * 3)
+    const col = new Float32Array(count * 4 * 3)
+    const uv = new Float32Array(count * 4 * 2)
+    const idx = new Uint16Array(count * 6)
+    for (let i = 0; i < count; i++) {
+        const b = i * 4; const q = i * 8
+        idx[i * 6] = b; idx[i * 6 + 1] = b + 1; idx[i * 6 + 2] = b + 2
+        idx[i * 6 + 3] = b; idx[i * 6 + 4] = b + 2; idx[i * 6 + 5] = b + 3
+        uv[q] = 0; uv[q + 1] = 0; uv[q + 2] = 1; uv[q + 3] = 0
+        uv[q + 4] = 1; uv[q + 5] = 1; uv[q + 6] = 0; uv[q + 7] = 1
+    }
+    const geo = new THREE.BufferGeometry()
+    const posAttr = new THREE.BufferAttribute(pos, 3)
+    posAttr.setUsage(THREE.DynamicDrawUsage)
+    const colAttr = new THREE.BufferAttribute(col, 3)
+    colAttr.setUsage(THREE.DynamicDrawUsage)
+    geo.setAttribute('position', posAttr)
+    geo.setAttribute('color', colAttr)
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    geo.setIndex(new THREE.BufferAttribute(idx, 1))
+    return { geo, posAttr, colAttr }
+}
+
 // ---- GPU particles: pooled additive point systems (sparks, dust, flames).
 // Positions/velocities are integrated here at tick rate; the pool is fixed so
 // allocation never happens mid-race. Node-safe: the shared soft sprite is a
 // DataTexture (no canvas), so the check can still count pools headless.
+// #9952: each pool builds its quad fallback object alongside the points;
+// useQuads(true) swaps the render object when the backend is WebGPU.
 export function makePool(count, size) {
     const pos = new Float32Array(count * 3)
     // #8572: dead particles are PARKED below the world floor, never left at
@@ -950,12 +983,58 @@ export function makePool(count, size) {
     })
     const points = new THREE.Points(geo, mat)
     points.frustumCulled = false
+    // #9952: the quad fallback object — built alongside, swapped into the
+    // scene by useQuads() when the backend resolves to WebGPU.
+    const q = makeBillboardQuadGeometry(count)
+    const qp = q.posAttr.array
+    const qc = q.colAttr.array
+    const quadMat = new THREE.MeshBasicMaterial({
+        vertexColors: true, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, map: softDash(),
+    })
+    const quads = new THREE.Mesh(q.geo, quadMat)
+    quads.frustumCulled = false
+    let quadMode = false
+    const qRight = new THREE.Vector3()
+    const qUp = new THREE.Vector3()
+    // one particle's billboard: center ± right·half ± up·half, uniform colour
+    const writeQuad = (i, hx, hy, hz, ax, ay, az, bx, by, bz, r, g, bl) => {
+        const b = i * 12
+        qp[b] = hx - ax - bx; qp[b + 1] = hy - ay - by; qp[b + 2] = hz - az - bz
+        qp[b + 3] = hx + ax - bx; qp[b + 4] = hy + ay - by; qp[b + 5] = hz + az - bz
+        qp[b + 6] = hx + ax + bx; qp[b + 7] = hy + ay + by; qp[b + 8] = hz + az + bz
+        qp[b + 9] = hx - ax + bx; qp[b + 10] = hy - ay + by; qp[b + 11] = hz - az + bz
+        qc[b] = r; qc[b + 1] = g; qc[b + 2] = bl
+        qc[b + 3] = r; qc[b + 4] = g; qc[b + 5] = bl
+        qc[b + 6] = r; qc[b + 7] = g; qc[b + 8] = bl
+        qc[b + 9] = r; qc[b + 10] = g; qc[b + 11] = bl
+    }
+    const parkQuads = () => {
+        for (let i = 0; i < count; i++) writeQuad(i, pos[i * 3], -9999, pos[i * 3 + 2], 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        q.posAttr.needsUpdate = true
+        q.colAttr.needsUpdate = true
+    }
     let head = 0
     let alive = 0
     const tmp = new THREE.Color()
     return {
         points,
+        quads,
         get aliveCount() { return alive },
+        // #9952: switch the pool's render object. At switch time the quad
+        // material mirrors the points material (index.jsx pokes map/blending
+        // on .points.material after construction), and every particle parks
+        // so a NormalBlending dust never flashes a stale dot on the swap frame.
+        useQuads(on) {
+            quadMode = !!on
+            if (quadMode) {
+                quadMat.map = mat.map
+                quadMat.blending = mat.blending
+                quadMat.opacity = mat.opacity
+                quadMat.needsUpdate = true
+                parkQuads()
+            }
+        },
         spawn(x, y, z, vx, vy, vz, ttl, colorHex) {
             const i = head; head = (head + 1) % count
             pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z
@@ -964,10 +1043,34 @@ export function makePool(count, size) {
             tmp.set(colorHex)
             col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b
         },
-        step(gravity, floor = 0) {
+        step(gravity, floor = 0, camera = null) {
+            // #9952: billboard axes + world half-size for the quad fallback.
+            // Point parity: a point of material size s covers s·(H/2)/d device
+            // px (three's sizeAttenuation law); a camera-facing quad of world
+            // height h covers h·H/(2·d·tan(fov/2)) — equal for h = s·tan(fov/2),
+            // constant per pool, so the pixel falloff with distance comes from
+            // the projection itself. Identity axes headless (the check never
+            // enters quad mode).
+            let rx = 1, ry = 0, rz = 0, ux = 0, uy = 1, uz = 0
+            let half = 0
+            if (quadMode) {
+                half = 0.5 * size * Math.tan((camera && camera.fov ? camera.fov : 60) * Math.PI / 360)
+                if (camera && camera.quaternion) {
+                    qRight.set(1, 0, 0).applyQuaternion(camera.quaternion)
+                    qUp.set(0, 1, 0).applyQuaternion(camera.quaternion)
+                    rx = qRight.x; ry = qRight.y; rz = qRight.z
+                    ux = qUp.x; uy = qUp.y; uz = qUp.z
+                }
+            }
+            const ax = rx * half, ay = ry * half, az = rz * half
+            const bx = ux * half, by = uy * half, bz = uz * half
             let n = 0
             for (let i = 0; i < count; i++) {
-                if (life[i] <= 0) { col[i * 3] = 0; col[i * 3 + 1] = 0; col[i * 3 + 2] = 0; pos[i * 3 + 1] = -9999; continue }
+                if (life[i] <= 0) {
+                    col[i * 3] = 0; col[i * 3 + 1] = 0; col[i * 3 + 2] = 0; pos[i * 3 + 1] = -9999
+                    if (quadMode) writeQuad(i, pos[i * 3], -9999, pos[i * 3 + 2], 0, 0, 0, 0, 0, 0, 0, 0, 0)
+                    continue
+                }
                 life[i]--
                 pos[i * 3] += vel[i * 3]; pos[i * 3 + 1] += vel[i * 3 + 1]; pos[i * 3 + 2] += vel[i * 3 + 2]
                 vel[i * 3 + 1] += gravity
@@ -976,16 +1079,18 @@ export function makePool(count, size) {
                 col[i * 3 + 1] *= 0.86 + 0.12 * f
                 col[i * 3 + 2] *= 0.86 + 0.12 * f
                 if (pos[i * 3 + 1] < floor) pos[i * 3 + 1] = floor
+                if (quadMode) writeQuad(i, pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], ax, ay, az, bx, by, bz, col[i * 3], col[i * 3 + 1], col[i * 3 + 2])
                 n++
             }
             alive = n
-            posAttr.needsUpdate = true
-            colAttr.needsUpdate = true
+            if (quadMode) { q.posAttr.needsUpdate = true; q.colAttr.needsUpdate = true }
+            else { posAttr.needsUpdate = true; colAttr.needsUpdate = true }
         },
         clear() {
             life.fill(0); col.fill(0); alive = 0
             for (let i = 0; i < count; i++) pos[i * 3 + 1] = -9999 // #8572: park, don't leave on-track
             posAttr.needsUpdate = true; colAttr.needsUpdate = true
+            if (quadMode) parkQuads()
         },
         // #1016: bright live particles for the 2D bloom fallback (refuge tier).
         glowEntries(minLuma) {

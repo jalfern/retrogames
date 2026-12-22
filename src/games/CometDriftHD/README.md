@@ -304,16 +304,26 @@ brain gate). See the GP README for the full seat design and mutant history.
   drift run at 1280x720: the gold spark trail and tan dust puffs read behind
   the kart on the WebGL2 path — which is every iOS/Android browser and every
   Firefox desktop.
-- **OPEN — the WebGPU backend drops every point primitive silently (#9925
-  scout slot a 2026-12-22, diagnosed, not root-caused):** on the
-  WebGPURenderer path no Points draws at all — sparks, dust, the star field —
-  regardless of material, map, size, depthTest or render order, with the CPU
-  buffers proven alive by census. Meshes (the #478 streak quads) survive;
-  only Points vanish, so the size fix above only lands on the WebGL2 path.
-  Next lane: reproduce with a plain-red 22 px Points beside the kart (the
-  scout's `fxFresh` probe), then either fix the TSL-bloom Points path or fall
-  back to streak quads for the pools. Evidence chain: this section +
-  `scripts/scout-log.json` → `CometDriftHD`.
+- **CLOSED (#9952, QA mini 2026-12-22 — the WebGPU Points drop; bisect
+  e6107b6 + the quad fallback):** on the WebGPURenderer path no Points drew
+  at all — sparks, dust, the star field — regardless of material, map, size,
+  depthTest or render order, with the CPU buffers proven alive by census;
+  meshes (the #478 streak quads) survived. The bisect (`?fxprobe=1` plain-red
+  22 px Points + `?nopost=1` direct render) cleared the TSL bloom chain: the
+  drop is the r180 WebGPU backend itself, downstream of the
+  PointsMaterial→PointsNodeMaterial conversion — so the fix is the sanctioned
+  fallback, not a chain patch. On WebGPU every Points draw swaps for a
+  camera-facing MeshBasicMaterial quad field at point-parity sizes (world
+  height = size·tan(fov/2) reproduces the point path's pixel falloff; stars
+  keep their screen-constant size via per-star distance scaling), gated at
+  backend-resolution time so the pools' synchronous construction never moves.
+  WebGL2 keeps the shipped point path untouched; the heal path reuses the
+  scene and quads render on WebGL2 too. Verified on a real drift run at
+  1280x720 on BOTH backends: the tier-tinted spark cluster + tan dust puffs
+  read behind the kart on WebGPU exactly where the WebGL2 point path puts
+  them (scratch pair 2026-12-22). `cometdrifthdcheck` proves the fallback
+  machinery headless (mirror-at-switch, the parity law, the park law, the
+  wiring — 10 new claims).
 
 - **CLOSED (#9866, slot e 2026-12-21 — the run-off frame; scout slot c's
   #9851 round 3 gap):** the portrait race lost the player's kart to the

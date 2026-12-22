@@ -1244,6 +1244,48 @@ ok(pool.aliveCount === 2, 'particle pool spawns and ages')
 pool.step(0); pool.step(0); pool.step(0); pool.step(0)
 ok(pool.aliveCount === 0, 'particle pool retires dead particles')
 
+// ------------------------------------------------ #9952: WebGPU quad fallback
+// The r180 WebGPU backend drops Points topology downstream of the material
+// conversion (bisect e6107b6: meshes survive, ?nopost=1 clears the TSL chain),
+// so on that backend the pools and the star field draw camera-facing quads
+// instead. These prove the fallback machinery headless: same sim surface,
+// billboard geometry, the point-parity size law, the park law, the wiring.
+console.log('WebGPU quad fallback (#9952 — quads replace Points on the WebGPU backend):')
+{
+    const QR = await import('file://' + SCENE + '?t=' + (Date.now() + 5))
+    const { makePool: mpQ, makeBillboardQuadGeometry: bgQ } = QR
+    const g4 = bgQ(4)
+    ok(g4.geo.index.count === 24 && g4.geo.getAttribute('uv').count === 16, 'billboard geometry: 4 verts per particle, two triangles per quad, one full UV set per quad')
+    const qp = mpQ(6, 0.3)
+    ok(qp.quads && qp.quads.isMesh && qp.quads.material.isMeshBasicMaterial, 'the pool builds a MeshBasicMaterial quad object beside its Points (draws on every backend)')
+    qp.points.material.blending = THREE.NormalBlending
+    qp.useQuads(true)
+    ok(qp.quads.material.blending === THREE.NormalBlending && qp.quads.material.map === qp.points.material.map, 'useQuads mirrors the points material at switch time (dust NormalBlending rides the swap — no black-dot flash)')
+    qp.spawn(0, 0.2, 0, 0.01, 0, 0, 4, 0xffffff)
+    qp.step(0, -1)
+    ok(qp.aliveCount === 1, 'quad mode shares the sim surface (spawn/step/aliveCount unchanged)')
+    const QP = qp.quads.geometry.getAttribute('position')
+    let loZ = 1e9; let hiZ = -1e9
+    for (let i = 0; i < 4; i++) { loZ = Math.min(loZ, QP.getZ(i)); hiZ = Math.max(hiZ, QP.getZ(i)) }
+    ok(hiZ - loZ < 1e-6 && QP.getX(1) - QP.getX(0) > 0.01, `a live particle is a screen-facing square (depth spread ${(hiZ - loZ).toExponential(1)}, X span ${(QP.getX(1) - QP.getX(0)).toFixed(3)})`)
+    // the parity law: a point of size s covers s·(H/2)/d device px; a
+    // camera-facing quad of world height h covers h·H/(2·d·tan(fov/2)) —
+    // equal for h = s·tan(fov/2), so the quads fall off with distance exactly
+    // like the point path they replace.
+    const camQ = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 100)
+    qp.step(0, -1, camQ)
+    const expect = 0.3 * Math.tan(30 * Math.PI / 180)
+    const spanX = QP.getX(1) - QP.getX(0)
+    ok(Math.abs(spanX - expect) < 1e-6, `quad world height = size·tan(fov/2) — the point-parity law (${spanX.toFixed(4)} vs ${expect.toFixed(4)})`)
+    qp.clear()
+    let parked = true
+    for (let i = 0; i < 24; i++) if (QP.getY(i) > -9998) parked = false
+    ok(qp.aliveCount === 0 && parked, 'clear() parks every quad vertex below the floor (#8572 law rides the fallback)')
+    const SRCQ = readFileSync(SHARD, 'utf8')
+    ok(SRCQ.includes("if (backendName === 'webgpu') enableQuadFallback()"), 'the shell swaps the pools to quads only when the backend resolves to WebGPU (WebGL2 keeps the point path)')
+    ok(SRCQ.includes('makeBillboardQuadGeometry('), 'the star field builds its quad fallback beside the points')
+}
+
 // ------------------------------------------------ gold streaks (#478 item 4)
 // Gold sparks are camera-aligned streak QUADS, not tripled points: each dash
 // billboards onto the camera plane with its long axis along the velocity there.
@@ -1349,7 +1391,7 @@ console.log('dusk sky (#478 item 6 — dither + twinkling stars):')
     ok(new Set(defs.map((d) => Math.round(d.phase * 1000))).size >= defs.length * 0.8, 'stars twinkle OUT of step (spread phases)')
     const SRC6 = readFileSync(SHARD, 'utf8')
     ok(SRC6.includes('applySkyDither(id.data'), 'skyTex dithers the dusk gradient before upload')
-    ok(SRC6.includes('new THREE.Points(') && SRC6.includes('twinkleStars(g.tick)'), 'index.jsx builds the star points and twinkles them every tick')
+    ok(SRC6.includes('new THREE.Points(') && /twinkleStars\(g\.tick/.test(SRC6), 'index.jsx builds the star points and twinkles them every tick')
     ok(SRC6.includes('stars: () =>'), 'the harness reads the star field via __cometHDTest.stars()')
 }
 
