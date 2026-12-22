@@ -5,6 +5,7 @@ import GamesList from './components/GamesList'
 import GamepadBridge from './components/GamepadBridge'
 import GameChrome from './components/GameChrome'
 import LinkPads from './components/LinkPads'
+import PilotLayer from './pilot/PilotLayer'
 import PadLink from './pages/PadLink'
 import ClapTest from './pages/ClapTest'
 import { PadContext } from './components/padContext'
@@ -116,6 +117,9 @@ function GameRoute({ game }) {
     <PadContext.Provider value={pad}>
       <GamepadBridge secondAction={padButton(pad)?.code} extraButtons={extraButtons} />
       <LinkPads secondAction={padButton(pad)?.code} pad={pad} games={GAMES_LIST} onSwitch={onSwitch} theme={game.theme} recede={game.topHud} />
+      {/* #9840 isolated pilot: renders nothing unless opted in (?pilot=1) AND
+          the game is one of the six profiles — every other game keeps its path. */}
+      <PilotLayer game={game} />
       <Suspense fallback={<LoadingCard />}>
         <Component />
       </Suspense>

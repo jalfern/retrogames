@@ -115,6 +115,7 @@
     "hexwardenscheck": "node scripts/hexwardenscheck.mjs",
     "hexwardensdrive": "node scripts/hexwardensdrive.mjs",
     "zorkcheck": "node scripts/zorkcheck.mjs",
+    "pilotcheck": "node scripts/pilotcheck.mjs",
     "zorkstatuscheck": "node scripts/zorkstatuscheck.mjs",
     "robokitcheck": "node scripts/robokitcheck.mjs",
     "floorbosscheck": "node scripts/floorbosscheck.mjs",
