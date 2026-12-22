@@ -249,6 +249,11 @@ export function applyRig(s, rig) {
     // rigs stay byte-identical (no new key) and the ground bail's refused share
     // reads it back through chainKeepOf (junk-safe to the standard death).
     if (Number.isFinite(rig?.chainKeep) && rig.chainKeep > 0) s.rig.chainKeep = rig.chainKeep
+    // #9932: the ninth rider's sig rides through the same way — `plantKeep` only
+    // when the rig carries a finite positive one, so the eight other personas'
+    // rigs stay byte-identical (no new key) and the plant's own toll reads it
+    // back through plantKeepOf (junk-safe to the standard toll).
+    if (Number.isFinite(rig?.plantKeep) && rig.plantKeep > 0) s.rig.plantKeep = rig.plantKeep
     s.saveLeft = s.rig.save
     s.saveCnt = 0
     s.saveBank = 0
@@ -478,6 +483,19 @@ export const biteKeepOf = (rig) => (Number.isFinite(rig?.biteKeep) && rig.biteKe
 // 148's formula never moves), and the save path stays the helmet's law — a
 // persona never touches it, so the kit still eats the slam whole, chain and all.
 export const chainKeepOf = (rig) => (Number.isFinite(rig?.chainKeep) && rig.chainKeep > 0 && rig.chainKeep < 1 ? rig.chainKeep : 1)
+
+// #9932 — the ninth rider's junk-safe refusal factor, read at the plant
+// family's TWO toll sites (the wall plant's PLANT_KEEP and the roof-crest's
+// CREST_KEEP — the code's own one trick): a finite factor in (0, 1) refuses
+// that share of the plant's OWN drive bill (the kept share is
+// 1 − (1 − KEEP) × factor, so exit speed never exceeds entry); everything
+// else — the standard 1 (the toll whole, byte-exact, exactly as it always
+// did), a HIGHER sig (the refusal never overshoots), NaN, strings, missing
+// keys, null, undefined, 0, negative — reads 1. Refusal only, never a gift:
+// the climb→pop conversion (PLANT_GAIN) is untouched — the height stays
+// bought — and the stance grants no wink units, so a bare rig rides zero
+// under the Planter too.
+export const plantKeepOf = (rig) => (Number.isFinite(rig?.plantKeep) && rig.plantKeep > 0 && rig.plantKeep < 1 ? rig.plantKeep : 1)
 // #3941 TRIPLE LINE (Jon's #6841 DEPTH: "reasons to seek the next one") — the
 // line ESCALATES: the second steel pays RAIL_LINE as before; every steel after
 // it (a third, a fourth — the line keeps growing, ledge→link→ledge is a real
@@ -2305,7 +2323,11 @@ export function step(s, input, dt = 1 / 60) {
             // RUN_V, pins and the replay wire stay frozen.
             const climb = s.speed * slope
             s.vy = OLLIE_VY + climb * PLANT_GAIN + s.rig.pop * RIG_POP
-            s.speed *= PLANT_KEEP
+            // #9932: the ninth rider's factor refuses a share of this bill — the
+            // kept share is 1 − (1 − PLANT_KEEP) × plantKeepOf, byte-identical at
+            // 1 (the round-trip is exact on the literal); the climb→pop conversion
+            // above never reads the factor — the height stays bought.
+            s.speed *= 1 - (1 - PLANT_KEEP) * plantKeepOf(s.rig)
             lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180, hold: steer !== 0, plant: true, plantPts: TRICK_PTS.WallPlant + Math.round(climb * 30) }
             s.chainClean = 0
@@ -2322,7 +2344,10 @@ export function step(s, input, dt = 1 / 60) {
             // the WALL PLANT pay choke at land() stay frozen.
             const climb = s.speed * slope
             s.vy = OLLIE_VY + climb * PLANT_GAIN + s.rig.pop * RIG_POP
-            s.speed *= CREST_KEEP
+            // #9932: the family's bill, one refusal — the same factor reads at
+            // this gate too (the Linker's shape: both of the manual's losses,
+            // the one factor); byte-identical at 1, height stays bought.
+            s.speed *= 1 - (1 - CREST_KEEP) * plantKeepOf(s.rig)
             lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180, hold: steer !== 0, plant: true, plantPts: TRICK_PTS.WallPlant + Math.round(climb * 30) }
             s.chainClean = 0
@@ -2680,7 +2705,7 @@ export const beatsLine = (prev, run) => {
  *  decode reject non-canonical junk). Total: garbage, oversized or
  *  out-of-alphabet input decodes to null — never throws, never half-rides.
  *  #9571: an OPTIONAL fifth clause — the rig — rides after the body when the
- *  line was skated on a body worth naming (the eight RIG_WIRE_KEYS in wink
+ *  line was skated on a body worth naming (the nine RIG_WIRE_KEYS in wink
  *  hundredths, four B64 chars a slot); a barefoot line keeps the four-part
  *  shape byte-identical, and every pre-clause code still decodes.
  *  #9585: an OPTIONAL clause after the rig — the rung — rides as ONE base36
@@ -2703,7 +2728,7 @@ export function encodeLine(line) {
     }
     // #9571 — THE RIG RIDES THE SHARE WIRE TOO: the guest demo must re-live
     // the record's physics, not a stranger's. The optional fifth clause
-    // carries the eight wire keys (RIG_WIRE_KEYS — the bank's closed set) in
+    // carries the nine wire keys (RIG_WIRE_KEYS — the bank's closed set) in
     // wink hundredths, four B64 chars a slot: the slot map is bijective, so
     // the form is canonical and junk (length, alphabet) refuses the whole
     // code. The clause rides only when the rig rides SOMETHING — an all-zero
@@ -2760,7 +2785,7 @@ export function decodeLine(code) {
         if (v === undefined) return null
         log[i] = v
     }
-    // #9571 + #9585: the clauses. The fifth part is the rig (eight wire keys
+    // #9571 + #9585: the clauses. The fifth part is the rig (nine wire keys
     // in RIG_WIRE_KEYS order, four B64 chars each in wink hundredths) OR —
     // the shape a barefoot record shares — ONE base36 char naming the rung;
     // the sixth part is the stage clause after a rig. The two shapes never
@@ -2821,9 +2846,10 @@ export function decodeLine(code) {
 // floor); the bank law is stricter than the floor: a rig field that is not a
 // finite non-negative number refuses the whole bank, like any other corruption.
 // Absence is honest — v1 banks predate the field and re-live barefoot,
-// byte-identical to slice 6's shape. The key set is the eight applyRig reads;
-// a future sig key rides by adding it here (the wire stays a closed set).
-export const RIG_WIRE_KEYS = ['pop', 'roll', 'save', 'land', 'ladderMax', 'manualKeep', 'biteKeep', 'chainKeep']
+// byte-identical to slice 6's shape. The key set is the nine applyRig reads;
+// a future sig key rides by adding it here (the wire stays a closed set —
+// #9932 added the ninth: THE PLANTER's `plantKeep`).
+export const RIG_WIRE_KEYS = ['pop', 'roll', 'save', 'land', 'ladderMax', 'manualKeep', 'biteKeep', 'chainKeep', 'plantKeep']
 export const validRig = (r) => !!r && typeof r === 'object' && !Array.isArray(r)
     && RIG_WIRE_KEYS.every((k) => r[k] === undefined
         || (typeof r[k] === 'number' && Number.isFinite(r[k]) && r[k] >= 0))

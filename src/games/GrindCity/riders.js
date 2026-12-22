@@ -69,6 +69,25 @@
 // ground drag a little more. Refusal only, never a gift: the stance grants no
 // wink units of its own, so a bare rig rides zero under the Keeper too. SAVE
 // stays the helmet law: the stance never touches it.
+//
+// #9932 — the roster grows to nine: THE PLANTER's sig is `plantKeep` — the
+// plant refuses its own drive toll at BOTH gates of the family. The wall plant
+// spends 45 % of the ride (PLANT_KEEP 0.55) and the roof-crest plant spends
+// 30 % (CREST_KEEP 0.70) — the code's own one trick (`plant: true`, the same
+// event, the same plantPts, the crest branch's "Rides airTrick exactly like
+// the wall plant") — and the last big toll no stance answered: the Linker owns
+// the manual's losses, the Buffer the steel latch, the Keeper the chain's
+// death. THE PLANTER's one factor refuses a share of the plant's bill at both
+// gates (the factor is the share that is PAID — manualKeep/biteKeep/chainKeep's
+// own semantics): 1 = the toll whole, byte-exact — the eight other personas,
+// every pinned attract line and every frozen stream — and it is strictly in
+// (0, 1): the height stays bought, the ride never survives whole. The trade
+// law holds across nine: `{ pop 0.9, roll 1.15, land 1 }` — the ride pays a
+// little more, the deck pops a little less: height is bought at the wall,
+// where this rider pays less. Refusal only, never a gift: the climb→pop
+// conversion (PLANT_GAIN) is untouched, exit speed never exceeds entry, and
+// the stance grants no wink units of its own, so a bare rig rides zero under
+// the Planter too. SAVE stays the helmet law: the stance never touches it.
 
 /** The roster. `k` is the stance multiplier per wink channel; `sig` (optional)
  *  is the signature verb's own field. Order is shelf order (THE LOCAL first —
@@ -82,6 +101,7 @@ export const RIDERS = [
     { id: 'linker', name: 'THE LINKER', tag: 'the line never dies', k: { pop: 1.15, roll: 1, land: 0.85 }, sig: { manualKeep: 0.35 } },
     { id: 'buffer', name: 'THE BUFFER', tag: 'the steel never keeps it', k: { pop: 1, roll: 1.15, land: 0.85 }, sig: { biteKeep: 0.5 } },
     { id: 'keeper', name: 'THE KEEPER', tag: 'the chain outlives the slam', k: { pop: 1.15, roll: 0.9, land: 1 }, sig: { chainKeep: 0.5 } },
+    { id: 'planter', name: 'THE PLANTER', tag: 'the wall pays the ride back', k: { pop: 0.9, roll: 1.15, land: 1 }, sig: { plantKeep: 0.5 } },
 ]
 
 export const RIDER_IDS = RIDERS.map((r) => r.id)
@@ -116,6 +136,9 @@ export function applyRider(rig, id) {
     if (Number.isFinite(r.sig?.manualKeep) && r.sig.manualKeep > 0) out.manualKeep = r.sig.manualKeep
     if (Number.isFinite(r.sig?.biteKeep) && r.sig.biteKeep > 0) out.biteKeep = r.sig.biteKeep
     if (Number.isFinite(r.sig?.chainKeep) && r.sig.chainKeep > 0) out.chainKeep = r.sig.chainKeep
+    // #9932: the ninth rider's sig rides the same door — `plantKeep` only when
+    // the rider carries it, so the eight other personas' rigs are byte-identical.
+    if (Number.isFinite(r.sig?.plantKeep) && r.sig.plantKeep > 0) out.plantKeep = r.sig.plantKeep
     return out
 }
 

@@ -100,7 +100,7 @@
 // trigger). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, plantKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS, numWord } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
@@ -204,7 +204,7 @@ if (MUTI > -1 && !MUT) {
         'thinkpush', 'thinkfast',
         'carvehalve', 'carveburn', 'burnfact',
         'helmrows', 'padrows', 'skaterows',
-        'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'bowlgate', 'bowlcgate', 'hoardline', 'plantnofloor', 'floorforall', 'plantkeep', 'apron', 'rake', 'crestplant', 'roofwp',
+        'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'bowlgate', 'bowlcgate', 'hoardline', 'plantnofloor', 'floorforall', 'plantkeep', 'planterkeep', 'plantercrest', 'apron', 'rake', 'crestplant', 'roofwp',
         'nocatch', 'noextend', 'holdnope', 'marginflat',
         'grabname', 'grabswap', 'grabscore', 'grabsay',
         'riderclip', 'riderpose', 'boardrig', 'riderskin', 'riderhook',
@@ -3782,7 +3782,7 @@ import { armRival, makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, 
     // Both doors are arm-time applyRig now: the cabinet seeds bestRig from
     // the bank on a cold plaza and wears it at every re-arm (initial,
     // toAttract, guest-end, wrap); the share codec gains an optional rig
-    // clause — the eight RIG_WIRE_KEYS in wink hundredths, four B64 chars a
+    // clause — the nine RIG_WIRE_KEYS in wink hundredths, four B64 chars a
     // slot, bijective so canonical — and the guest arms on the decoded rig.
     // THE PRO stays barefoot: the witness pin is byte-identical.
     // MUT=reliverig drops the rig at the guest re-live's arm — the wire
@@ -10278,14 +10278,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         return { s, ...st, ev: st.ev.join(' ') }
     }
 
-    ok('#3941 slice 35 the gate lives in one place — PLANT_SLOPE 0.70, PLANT_SPEED 3.0, PLANT_GAIN 0.9, PLANT_KEEP 0.55 exported (slice 49 pays the roll back — 0.45 → 0.55; the height stays bought at the gain), and the ollie branch consumes them at the call site with the climb convert, the tax and the payout (read = commit form, slice-34 doctrine)',
+    ok('#3941 slice 35 the gate lives in one place — PLANT_SLOPE 0.70, PLANT_SPEED 3.0, PLANT_GAIN 0.9, PLANT_KEEP 0.55 exported (slice 49 pays the roll back — 0.45 → 0.55; the height stays bought at the gain), and the ollie branch consumes them at the call site with the climb convert, the tax and the payout (read = commit form, slice-34 doctrine). #9932 amends the tax line honestly: the toll now reads the ninth rider\'s factor — `s.speed *= 1 − (1 − PLANT_KEEP) × plantKeepOf(s.rig)`, the kept share of the bill; the standard rig reads 1 and the round-trip is FLOAT-EXACT on the literal (1 − 0.45 × 1 === 0.55, bit for bit — slice 35\'s own driven math divides by PLANT_KEEP and stands), the factor only ever SHRINKS the toll the verb already pays',
         (simRaw35.match(/export const PLANT_SLOPE = 0\.70/g) || []).length === 1
         && /export const PLANT_SPEED = 3\.0/.test(simRaw35)
         && /export const PLANT_GAIN = 0\.9/.test(simRaw35)
         && /export const PLANT_KEEP = 0\.55/.test(simRaw35)
         && /if \(slope >= PLANT_SLOPE && s\.speed >= PLANT_SPEED\) \{/.test(simRaw35)
         && /s\.vy = OLLIE_VY \+ climb \* PLANT_GAIN \+ s\.rig\.pop \* RIG_POP/.test(simRaw35)
-        && /s\.speed \*= PLANT_KEEP/.test(simRaw35)
+        && /s\.speed \*= 1 - \(1 - PLANT_KEEP\) \* plantKeepOf\(s\.rig\)/.test(simRaw35)
         && /TRICK_PTS\.WallPlant \+ Math\.round\(climb \* 30\)/.test(simRaw35))
 
     ok('#3941 slice 35 the payout is clean-landing-only by construction — the plant pays inside land() below the bail return, so an unfinished rotation eats the verb with the chain',
@@ -29538,9 +29538,9 @@ const WORDS62 = {
         'data:text/javascript;base64,' + Buffer.from(rdSrc70).toString('base64'))
     const cnt70 = (hay, needle) => hay.split(needle).length - 1
 
-    // L1 — the roster: six stances, one trade each, no dominance.
-    ok('#7970 the roster is eight stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 }, (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 }, (#8220) THE LINKER { pop 1.15, roll 1, land 0.85 }, (#8764) THE BUFFER { pop 1, roll 1.15, land 0.85 } and (#9234) THE KEEPER { pop 1.15, roll 0.9, land 1 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
-        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot,linker,buffer,keeper'
+    // L1 — the roster: nine stances, one trade each, no dominance.
+    ok('#7970 the roster is nine stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 }, (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 }, (#8220) THE LINKER { pop 1.15, roll 1, land 0.85 }, (#8764) THE BUFFER { pop 1, roll 1.15, land 0.85 }, (#9234) THE KEEPER { pop 1.15, roll 0.9, land 1 } and (#9932) THE PLANTER { pop 0.9, roll 1.15, land 1 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
+        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot,linker,buffer,keeper,planter'
         && RID70.defaultRider === 'local'
         && RID70.RIDERS.every((r) => ['pop', 'roll', 'land'].every((k) => Number.isFinite(r.k[k]) && r.k[k] > 0))
         && (() => {
@@ -29916,6 +29916,133 @@ const WORDS62 = {
                 && JSON.stringify(junk92.msg) === JSON.stringify(std92.msg)
                 && JSON.stringify(ln92.msg) === JSON.stringify(std92.msg)
         })(), 'the refusal rides the frozen stream')
+}
+
+// ── #9932 — THE PLANTER: the ninth rider's refusal at the plant family's TWO
+// gates. plantKeepOf is the junk-safe factor read at BOTH toll sites (the wall
+// plant's PLANT_KEEP 0.55 and the roof-crest's CREST_KEEP 0.70 — the code's
+// own one trick: both set `plant: true`, emit the same event, pay the same
+// plantPts): a finite factor in (0, 1) refuses that share of the plant's OWN
+// drive bill (the kept share is 1 − (1 − KEEP) × factor, so exit speed never
+// exceeds entry); everything else reads the standard 1 and the toll stays
+// whole, byte-exact, exactly as it always did. The climb→pop conversion
+// (PLANT_GAIN) never reads the factor — the height stays bought. ──
+{
+    // The driven pins below run the MUTATED module when a plant fired (the
+    // slice-29 data-URL pattern — sim.js is re-imported from the mutated
+    // source; rerootImports keeps its relative imports landing on the repo).
+    const simRaw99 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const simMut99 = MUT === 'planterkeep'
+        ? simRaw99.replace('s.speed *= 1 - (1 - PLANT_KEEP) * plantKeepOf(s.rig)', 's.speed *= PLANT_KEEP')
+        : MUT === 'plantercrest'
+            ? simRaw99.replace('s.speed *= 1 - (1 - CREST_KEEP) * plantKeepOf(s.rig)', 's.speed *= CREST_KEEP')
+            : simRaw99
+    const S99 = simMut99 === simRaw99
+        ? { makeGame, step, applyRig, hashState }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut99)).toString('base64'))
+
+    ok('#9932 plantKeepOf is the junk-safe refusal factor at the plant family\'s TWO toll sites — a finite factor in (0, 1) refuses that share of the plant\'s OWN drive bill (0.5 → 0.5, 0.35 → 0.35); everything else reads the standard 1 — the standard itself (1 → 1: the refusal never overshoots), a HIGHER sig (1.5 → 1), junk (NaN, a string, missing key, null, undefined, 0, negative) all → 1. A rig that never heard of the key pays the plant\'s bill byte-exact, which is what makes the eight other personas\' plants and every frozen stream resume bit-identically',
+        plantKeepOf({ plantKeep: 0.5 }) === 0.5
+        && plantKeepOf({ plantKeep: 0.35 }) === 0.35
+        && plantKeepOf({ plantKeep: 1 }) === 1
+        && plantKeepOf({ plantKeep: 1.5 }) === 1
+        && plantKeepOf({}) === 1 && plantKeepOf(null) === 1 && plantKeepOf(undefined) === 1
+        && plantKeepOf({ plantKeep: NaN }) === 1 && plantKeepOf({ plantKeep: 'yes' }) === 1
+        && plantKeepOf({ plantKeep: 0 }) === 1 && plantKeepOf({ plantKeep: -0.5 }) === 1)
+
+    ok('#9932 the sig rides ONE conditional key across the roster — applyRider grows `plantKeep` only for THE PLANTER (finite AND > 0): the PLANTER\'s rig lands at 0.5 and ZERO wink units off a bare rig (the stance grants nothing of its own — save passes through as the helmet\'s 0/1, and the trade law holds: roll 1.15 above, pop 0.9 below, land at 1), the eight other personas\' rigs carry NO such key at all; applyRig copies the key under the same finite-positive gate, so the flat personas\' rigs stay byte-identical and no new top-level state field rides (RUN_V never moved)',
+        (() => {
+            const bare99 = { pop: 0, roll: 0, land: 0, save: 0 }
+            const pl99 = RIDERS_MOD.applyRider(bare99, 'planter')
+            const full99 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
+            const plFull99 = RIDERS_MOD.applyRider(full99, 'planter')
+            const others99 = RIDERS_MOD.RIDERS.filter((r) => r.id !== 'planter')
+            const s99 = makeGame(7, 'run')
+            applyRig(s99, RIDERS_MOD.applyRider(full99, 'planter'))
+            const s99b = makeGame(7, 'run')
+            applyRig(s99b, RIDERS_MOD.applyRider(full99, 'local'))
+            return pl99.plantKeep === 0.5 && pl99.pop === 0 && pl99.roll === 0 && pl99.land === 0 && pl99.save === 0
+                && plFull99.pop === full99.pop * 0.9 && plFull99.roll === full99.roll * 1.15 && plFull99.land === full99.land && plFull99.save === 1 && plFull99.plantKeep === 0.5
+                && others99.every((r) => RIDERS_MOD.applyRider(bare99, r.id).plantKeep === undefined)
+                && s99.rig.plantKeep === 0.5 && s99b.rig.plantKeep === undefined
+        })(), 'one key, one rider')
+
+    ok('#9932 the plant family refuses its own bill at BOTH gates — source: the factor reads at the wall plant\'s toll AND the roof-crest\'s (the code\'s own one trick), the climb→pop line never reads it (the height stays bought — it lives at both gates verbatim), the factor reads 1 off every rig without the key (the toll stays byte-exact — 1 − (1 − 0.55) × 1 === 0.55 and 1 − (1 − 0.70) × 1 === 0.70, float-exact on both literals), and the roster carries the sig. Prove-red: planterkeep walks the wall gate\'s factor back to the whole toll and the frozen-geometry row reddens; plantercrest does the same at the crest gate',
+        (() => {
+            const sim99 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+            return (sim99.match(/s\.speed \*= 1 - \(1 - PLANT_KEEP\) \* plantKeepOf\(s\.rig\)/g) || []).length === 1
+                && (sim99.match(/s\.speed \*= 1 - \(1 - CREST_KEEP\) \* plantKeepOf\(s\.rig\)/g) || []).length === 1
+                && (sim99.match(/s\.vy = OLLIE_VY \+ climb \* PLANT_GAIN \+ s\.rig\.pop \* RIG_POP/g) || []).length === 2
+                && (sim99.match(/export const plantKeepOf = /g) || []).length === 1
+                && (sim99.match(/if \(Number\.isFinite\(rig\?\.plantKeep\) && rig\.plantKeep > 0\) s\.rig\.plantKeep = rig\.plantKeep/g) || []).length === 1
+                && RIDERS_MOD.RIDERS.find((r) => r.id === 'planter')?.sig?.plantKeep === 0.5
+        })())
+
+    // #9932 — the refusal rides the frozen plant geometry. The A/B pair is the
+    // recorder's cleanest (the BUFFER's idiom): the win line's OWN frozen v0
+    // stream with ONE tick edited — the a+b press @394 on the roof-approach
+    // bank, where the slope gate answers (slope 0.844, speed 7.48, grounded).
+    // The trace's speed column IS the refusal: the standard rider's plant exit
+    // reads 4.113 m/s (the 0.55 toll whole, measured), the PLANTER's 5.795
+    // (the toll halved by the one factor: kept share 1 − 0.45 × 0.5 = 0.775).
+    // The junk rig and the LINKER's rig both read the standard plant
+    // byte-identically (the plant's bill is the PLANTER's alone — the junk rig
+    // isn't even copied into the state, so its state hash equals the bare
+    // rig's; the Linker's manualKeep rides the rig bytes and the plant never
+    // reads it, so its physics fields match while the state carries its own
+    // key). The crest unit proves the SECOND gate with the same one factor:
+    // the lip's keep rises 0.694 → 0.843 while the launch vy is IDENTICAL
+    // (6.129 — the climb→pop conversion never reads the factor; the height
+    // stays bought). The window is the run's own 700 ticks: the open-loop pads
+    // drift the faster route into a short landing at 740 — past the verb, the
+    // recorder's documented caveat — so the recorded run stops before it.
+    ok('#9932 the plant refuses its own bill on the frozen plant geometry — four bare rigs (the recorded route\'s own), the sig key the ONLY difference: the standard plant pays the 0.55 toll whole (exit 4.113 m/s, measured), the PLANTER\'s plant carries (exit 5.795, the toll halved by the one factor), Mega Air + WallPlant pay at the landing on both (486 standard / 488 planter — the ride-out route moves with the speed, the verb\'s own consequence), zero bails in the window, and the junk rig and the LINKER\'s rig both read the standard plant BIT-IDENTICALLY (the junk rig\'s state hash equals the bare rig\'s — it is never copied; the Linker\'s physics fields match while its rig bytes carry its own key the plant never reads). The crest gate reads the same one factor: the lip\'s keep rises 0.694 → 0.843 (measured) while the launch vy is IDENTICAL at 6.129 — the height stays bought. Prove-red: planterkeep walks the wall factor back to the whole toll and this row reddens; plantercrest does the same at the crest gate',
+        (() => {
+            const drive99 = (rig) => {
+                const s = S99.makeGame(7, 'run'); s.phase = 'play'
+                if (rig) S99.applyRig(s, rig)
+                let plantAt = null, plantSp = null, landAt = null, plants = 0, bails = 0
+                for (let i = 0; i < 700; i++) {
+                    const b = CHARS.indexOf(STREAMS.plant[i]); const m = b < 0 ? 0 : b
+                    S99.step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dt)
+                    for (const e of s.events) {
+                        if (e === 'plant') { plants++; if (plantAt === null) { plantAt = i; plantSp = s.speed } }
+                        if (/^land/.test(e) && plantAt !== null && landAt === null) landAt = i
+                        if (e === 'bail') bails++
+                    }
+                    s.events.length = 0
+                }
+                return { plantAt, plantSp, landAt, plants, bails, score: s.score, hash: S99.hashState(s) }
+            }
+            const crest99 = (rig) => {
+                const s = S99.makeGame(7, 'run'); s.phase = 'play'
+                if (rig) S99.applyRig(s, rig)
+                s.x = -15; s.z = 13.5; s.y = 0; s.heading = Math.PI / 2; s.speed = 5; s.vy = 0; s.air = false
+                S99.step(s, {})
+                const v0 = s.speed
+                S99.step(s, { a: true })
+                return { plant: !!(s.airTrick && s.airTrick.plant), vy: s.vy, keep: s.speed / v0 }
+            }
+            const std99 = drive99(null)
+            const pl99 = drive99({ plantKeep: 0.5 })
+            const junk99 = drive99({ plantKeep: 'yes' })
+            const ln99 = drive99({ manualKeep: 0.35 })
+            const stdC99 = crest99(null)
+            const plC99 = crest99({ plantKeep: 0.5 })
+            return std99.plantAt === 394 && pl99.plantAt === 394 && junk99.plantAt === 394 && ln99.plantAt === 394
+                && std99.plants === 1 && pl99.plants === 1 && junk99.plants === 1 && ln99.plants === 1
+                && std99.bails === 0 && pl99.bails === 0 && junk99.bails === 0 && ln99.bails === 0
+                && Math.abs(std99.plantSp - 4.113) < 0.01 && std99.landAt === 486
+                && Math.abs(pl99.plantSp - 5.795) < 0.01 && pl99.landAt === 488 && pl99.plantSp > std99.plantSp
+                && JSON.stringify(junk99) === JSON.stringify(std99)
+                && ln99.plantAt === std99.plantAt && ln99.plantSp === std99.plantSp && ln99.landAt === std99.landAt
+                && ln99.plants === std99.plants && ln99.bails === std99.bails && ln99.score === std99.score
+                && stdC99.plant && plC99.plant
+                && stdC99.keep >= 0.66 && stdC99.keep <= 0.72
+                && plC99.keep > stdC99.keep + 0.1 && plC99.keep < 1
+                && plC99.vy === stdC99.vy
+        })(), 'the refusal rides the frozen plant geometry')
 }
 
 // ── CHAIN CARRY (#8761, squad slice — rails and grinding, lane d): the
