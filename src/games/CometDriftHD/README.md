@@ -306,15 +306,27 @@ brain gate). See the GP README for the full seat design and mutant history.
   close race cannot see how close it was; a player who wins cannot see who
   came through behind. Player-visible: a missing results rule of the genre,
   and the house already owns the table language to fix it.
-- **OPEN (#10094, scout slot d 2026-12-22, round 6): spin around and drive
-  backwards and the cabinet never says so.** The sim has no wrong-way law:
-  a spin (`spinT`) leaves the heading free, and a player who floors the
-  throttle out of a spin runs the wrong way round the loop with the lap
-  clock ticking, POS frozen and no warning on the HUD. Checkpoints keep the
-  lap honest, but nothing tells the player the direction is wrong — the
-  genre's standing answer is a flashing WRONG WAY, and this cabinet has no
-  equivalent (no `wrongway` anywhere in the HD or the twin). Readability:
-  a player-visible silence at exactly the moment the player is most lost.
+- **CLOSED (#10119, forge slot a 2026-12-22; scout round 6 found it under
+  #10094): spin around and drive backwards and the cabinet now says so.**
+  The sim owns the law (`CometDrift/sim.js`, so the twin inherits it):
+  heading against the track's own tangent at the kart's nearest point
+  (cos < `wrongCos`), above walking speed (`wrongV`), sustained
+  `wrongTicks` (0.75 s) lights `wrongway` and pushes `{e:'wrongway'}` on
+  the sim channel; recovery (cos ≥ `wrongCos`) clears it at once — the
+  window is the hysteresis. A real drift cannot reach the threshold (#440
+  caps drift yaw, so corner corrections stay inside ±90°, well clear of
+  cos −0.34), the #542 wall-slide drag realigns a nose-in kart in ~5
+  ticks so grinding a cliff never sustains the window, the parked grid is
+  silent (v = 0 never lights), and the spin branch is exempt so a knock
+  never flickers the lesson mid-spin. HD wears it: a blinking WRONG WAY in
+  the `fu` face, alarm red over a red glow seated at H*0.4 (above the GO!
+  callout, so a lap-start GO! and a live wrong-way never collide), a
+  rising two-tone alarm on light and a soft blip on clear, and a
+  `wrongWay` `{on, drawn}` readout for the gates. Proven by `npm run
+  cometdriftwrongwaycheck` (Node-only, parked advisory): fires / clears /
+  grid-silent / certified-line-clean / spin-exempt probes, HD wiring pins,
+  and four CFG mutants — every one caught. The twin's HUD is not wired
+  yet; its sim law is live but silent until that follow-up — honest gap.
 - **CLOSED (#10009, scout slot c 2026-12-22, round 5): coverage closed, no
   new gap — the rest ruled out by play:** ten browser sessions, zero pageerrors. Covered
   for the first time: the phone legs end to end (tap-to-start, stick throttle +

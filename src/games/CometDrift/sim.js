@@ -62,6 +62,16 @@ export const CFG = {
     // stuckTicks fires the once-per-race stuckHint lesson (the zigHint law's
     // moment-of-need twin for the pin-to-the-wall dead end).
     stuckV: 1.5, stuckTicks: 90,
+    // #10119: the wrong-way law — heading against the track's own tangent at
+    // the kart's nearest point, sustained and above walking speed. wrongCos
+    // ≈ cos(110°): a real drift cannot reach it (#440 caps drift yaw, so
+    // corner corrections stay inside ±90°), and the #542 wall-slide drag
+    // realigns a nose-in kart in ~5 ticks, so grinding a cliff never
+    // sustains the window. wrongV keeps a parked grid kart (v=0) silent;
+    // wrongTicks is the sustained window (0.75 s) before the lesson lights.
+    // Recovery (cos ≥ wrongCos) clears at once — the window is the hysteresis.
+    // stateHash never mixes wrongT/wrongway: lesson state, like marks/rubber.
+    wrongCos: -0.34, wrongV: 1.2, wrongTicks: 45,
 }
 
 // the drift charge ladder: hold 50 ticks for the blue spark and a small
@@ -430,6 +440,7 @@ function mkKart(def, row) {
         offroad: false, bumpCd: 0, anim: 0, goT: 0,
         mist: 0, mistWide: false, wpress: 0,
         tapD: 0, tapT: 0, // #1857: digital-steer hold length for the tap notch
+        wrongT: 0, wrongway: false, // #10119: wrong-way law state (sustain counter + lit flag)
     }
 }
 
@@ -677,6 +688,27 @@ function drive(g, k, inp) {
             }
         } else if (k.stuckT > 0) {
             k.stuckT = 0
+        }
+        // #10119: the wrong-way law — the sim's own sense of direction. The
+        // track's tangent at the kart's nearest point is the road's forward;
+        // heading against it (cos < wrongCos) above walking speed, sustained
+        // wrongTicks, is the one error a mirror cannot catch. The spin branch
+        // above is exempt, so a knock never flickers the lesson mid-spin. The
+        // flag is uniform across the field; the event rides the player only —
+        // the voice is the racer's.
+        const along = Math.cos(k.a - T.pts[k.idx].a)
+        if (k.wrongway) {
+            if (along >= CFG.wrongCos) {
+                k.wrongway = false; k.wrongT = 0
+                if (k.isPlayer) g.events.push({ e: 'wrongway', who: k.name, on: false })
+            }
+        } else if (along < CFG.wrongCos && k.v > CFG.wrongV) {
+            if (++k.wrongT >= CFG.wrongTicks) {
+                k.wrongway = true; k.wrongT = 0
+                if (k.isPlayer) g.events.push({ e: 'wrongway', who: k.name, on: true })
+            }
+        } else {
+            k.wrongT = 0
         }
     }
     if (k.bumpCd > 0) k.bumpCd--

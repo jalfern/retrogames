@@ -1815,7 +1815,7 @@ console.log('the callout column stacking law (#9814, Node half):')
 console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
 {
     const jsx = readFileSync(SHARD, 'utf8')
-    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }"
+    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; wrongDrawn = false; return }"
     ok(jsx.includes(AH), 'drawHud is gated on attract — no instrument panel rides the demo (the twin\'s own law)')
     const iLayout = jsx.indexOf('hudRects = layoutOf(u, W, H, TOP)')
     const iWipe = jsx.indexOf('hctx.clearRect(0, 0, W, H)')
@@ -1849,7 +1849,7 @@ console.log('course-name HUD law (#8059 — the race names its course):')
         'the row carries the dark halo (#7914 readability law — legible over whatever sand the camera swings past)')
     ok((jsx.match(/TOP \+ 48 \* u/g) || []).length === 3 && !jsx.includes('TOP + 41 * u'),
         'the BEST row clears the course row (all three fills at 48u, no 41u remnant; the zig band stays 50u)')
-    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }")
+    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; wrongDrawn = false; return }")
     ok(iAttractGate > 0 && iAttractGate < iCourse,
         "the row sits behind the #8047 attract gate — the menu never sees the race's course name")
 }

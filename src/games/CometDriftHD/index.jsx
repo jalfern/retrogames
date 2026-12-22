@@ -1106,6 +1106,14 @@ export default function CometDriftHD() {
                 // bumps and spins); the law's words ride the panel below.
                 if (ev.e === 'zigHint' && ev.who === 'COMET') { audioController.playTone(560, 0.09, 'square', 0.1); audioController.playTone(420, 0.12, 'square', 0.09, 0.1) }
                 if (ev.e === 'stuckHint' && ev.who === 'COMET') { audioController.playTone(300, 0.1, 'sawtooth', 0.08); audioController.playTone(220, 0.14, 'sawtooth', 0.07, 0.08) }
+                // #10119: the wrong-way law speaks — a rising two-tone alarm
+                // when the flag lights (the lesson's own voice, off the lesson
+                // bands' falling blips) and a soft confirming blip when the
+                // heading comes home.
+                if (ev.e === 'wrongway' && ev.who === 'COMET') {
+                    if (ev.on) { audioController.playTone(330, 0.12, 'sawtooth', 0.09); audioController.playTone(440, 0.16, 'sawtooth', 0.09, 0.12) }
+                    else audioController.playTone(660, 0.09, 'sine', 0.07)
+                }
                 if (ev.e === 'end') { if (ev.place === 1) audioController.playFanfare(); else audioController.playDeath() }
             }
             // #8572: nearest two rival voices only (the twin's stacking cap,
@@ -1569,6 +1577,7 @@ export default function CometDriftHD() {
         let stuckDrawn = false // #8751: same contract for the stall band
         let goDrawn = false // scout 2026-12-18: GO!/countdown AS DRAWN this frame
         let goOff = false // scout 2026-12-18: an off-race frame that WANTED the callout (latched)
+        let wrongDrawn = false // #10119: WRONG WAY AS DRAWN this frame — the contract the gates sample
         let prevDrawn = false // scout 2026-12-20 (#9347): the attract preview seat AS DRAWN this frame
         let prevRect = null // scout 2026-12-20 (#9347): the drawn seat rect (the gates sample it, #7910 law)
         const round = (x, y, w, h, r) => {
@@ -1642,7 +1651,7 @@ export default function CometDriftHD() {
             // drawAttract stacks on this canvas without clearing it, so the wipe
             // is load-bearing on attract too. zigDrawn answers false here exactly
             // as the full path would (#7927: zigOn is attract-gated).
-            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }
+            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; wrongDrawn = false; return }
             // speed streaks at the frame edges: density + tint ride v and boost
             if (P.boostT > 0 || P.v > 7.9) {
                 const boost = P.boostT > 0
@@ -1885,6 +1894,27 @@ export default function CometDriftHD() {
                 hctx.shadowBlur = 18 * u
                 hctx.fillText(g.phase === 'race' ? 'GO!' : String(Math.ceil(g.count / 60)), W / 2, H * 0.5)
                 hctx.shadowBlur = 0
+                hctx.textAlign = 'left'
+            }
+            // #10119: the wrong-way callout — the sim's law wears the race
+            // screen's own voice: a big centered WRONG WAY in the fu face,
+            // alarm red over a red glow, blinking on the zig band's 8-tick
+            // law. Seated at H*0.4, above the GO! callout's H*0.5 seat, so a
+            // lap-start GO! and a live wrong-way never collide. Race screen
+            // only — the attract demo never draws a lesson (same law as the
+            // bands below).
+            const wrongOn = st.screen === 'race' && g.karts[0].wrongway
+            wrongDrawn = wrongOn && (g.tick >> 3) % 2 === 0
+            if (wrongDrawn) {
+                hctx.textAlign = 'center'
+                hctx.font = fu(30)
+                hctx.fillStyle = '#ff4838'
+                // a wide glow pill-ed the glyphs into one capsule; a rim is a rim
+                hctx.shadowColor = 'rgba(248,40,32,0.55)'
+                hctx.shadowBlur = 4 * u
+                hctx.fillText('WRONG WAY', W / 2, H * 0.4)
+                hctx.shadowBlur = 0
+                hctx.fillText('WRONG WAY', W / 2, H * 0.4) // crisp pass: glyphs over their own glow
                 hctx.textAlign = 'left'
             }
             // #7927 (#517 law): the off-road drift lesson — the first sub-tier
@@ -3002,6 +3032,10 @@ export default function CometDriftHD() {
             // #8751: the stall lesson's contract — countdown, AS DRAWN this
             // frame, and the rect the gates sample.
             stuckLesson: () => ({ t: g.stuckHintT, drawn: stuckDrawn, rect: hudRects.stuck }),
+            // #10119: the wrong-way contract — the sim's lit flag and whether
+            // the callout was AS DRAWN this frame, so the gates prove the
+            // flash without racing a U-turn into the pixel sampler.
+            wrongWay: () => ({ on: g.karts[0].wrongway, drawn: wrongDrawn }),
             // scout 2026-12-18: the GO! contract — drawn this frame, and the
             // latch that says whether an off-race frame ever wanted it.
             go: () => ({ drawn: goDrawn, off: goOff }),

@@ -366,6 +366,11 @@ export const MANUAL_CHECKS = [
   // clearance / legibility gate for the rear glyph boards; advisory from the
   // lane: npm run cometdrifthdpackcheck.
   "scripts/cometdrifthdpackcheck.mjs",
+  // #10119: COMET DRIFT wrong-way law — Node-only gate for the shared sim's
+  // heading-vs-tangent lesson (fires/clears/grid-silent/certified-line-clean/
+  // spin-exempt + HD wiring pins + CFG mutants); advisory from the lane:
+  // npm run cometdriftwrongwaycheck. Promote once it has proven a catch or two.
+  "scripts/cometdriftwrongwaycheck.mjs",
   "scripts/contractcheck.mjs",
   // #2779: CONTRA S1 readiness gate — browser-driven (needs the dev server);
   // advisory from the lane: npm run contracheck.
