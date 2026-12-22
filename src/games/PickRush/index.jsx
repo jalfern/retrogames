@@ -40,6 +40,9 @@ const CORE = {
 }
 const TAG = { crate: '#3fd8ff', can: '#ffb03a', barrel: '#ffb03a', bottle: '#ff4fd8', coil: '#5dff8f', scrap: '#ff5a4f' }
 const BIN_TAG = ['#3fd8ff', '#ffb03a', '#ff4fd8', '#5dff8f', '#ff5a4f']
+// I-beam upright centres on the bin-gap lines (#10025): the rack painter and
+// the lamp-light pass both need them, so they live here once.
+const RACK_COLS = [33, 105, 177, 249, 321, 393]
 const ARM_SKIN = ['#7ec8ff', '#ffb347']
 const ARM_DARK = ['#173042', '#3a2408']
 const CABLE = '#cfd8e3'
@@ -616,7 +619,12 @@ const PickRushGame = () => {
                 const lx = L[0] + sway, ly = 30
                 ctx.strokeStyle = '#3a4c60'; ctx.lineWidth = 1
                 ctx.beginPath(); ctx.moveTo(L[0], 0); ctx.lineTo(lx, ly); ctx.stroke()
-                const pool = ctx.createRadialGradient(lx, ly + 6, 2, lx, ly + 6, 64)
+                // #10025: the cone's falloff used to die at r=64 — the shaft
+                // faded against the wall a hand's width below the bulb. The
+                // radius now runs the full cone (bulb y=36 to its foot at
+                // BELT_Y+60), so the light story is visible air, not just a
+                // patch near the lamp (#10015 gap 1: "cones fade at the wall").
+                const pool = ctx.createRadialGradient(lx, ly + 6, 2, lx, ly + 6, 122)
                 pool.addColorStop(0, 'rgba(255,214,130,0.26)'); pool.addColorStop(1, 'rgba(255,214,130,0)')
                 ctx.fillStyle = pool
                 ctx.beginPath(); ctx.moveTo(lx - 22, BELT_Y + 60); ctx.lineTo(lx - 6, ly + 8); ctx.lineTo(lx + 6, ly + 8); ctx.lineTo(lx + 22, BELT_Y + 60); ctx.closePath(); ctx.fill()
@@ -751,7 +759,7 @@ const PickRushGame = () => {
             ctx.fillStyle = 'rgba(150,180,205,0.07)'
             for (const sc of bgSet('scuff-mid', 14, (r) => [Math.floor(r() * VIEW_W), BELT_Y + 16 + Math.floor(r() * 34), 5 + Math.floor(r() * 10)])) ctx.fillRect(sc[0], sc[1], sc[2], 1)
             // I-beam uprights on the bin-gap centres, plus two posts framing the rack
-            for (const cx of [33, 105, 177, 249, 321, 393]) {
+            for (const cx of RACK_COLS) {
                 const top = BELT_Y + 8
                 ctx.fillStyle = '#2b3947'; ctx.fillRect(cx - 4, top, 8, FLOOR_Y - top)
                 ctx.fillStyle = '#37475a'; ctx.fillRect(cx - 3, top, 6, FLOOR_Y - top)
@@ -990,6 +998,16 @@ const PickRushGame = () => {
         // Additive warm amber, drawn under the rail and the arms so the crane
         // stays the crispest object in the frame. Paint-only: the sim, the
         // state hash and every gate never see it (#1142).
+        //
+        // #10025 (round 2, gap 1) — the light story reaches the steel. The
+        // #8838 pools sat at alpha .11-.16 and the cones faded at the wall, so
+        // the declared amber never touched the racks, the rails or the
+        // mid-ground steel (#10015's fix lit only the destination row). The
+        // pools now land visibly, and three new catches complete the story:
+        // a warm wash down the mid-wall column (uprights, patch plates and
+        // seams catch amber under every lamp), a tight pool on the belt's lit
+        // rail lip, and a 1px rim on the upright web edge facing each lamp —
+        // the look page's rim-light language, in the house flat-fill stroke.
         const paintLamps = (tick) => {
             ctx.save()
             ctx.globalCompositeOperation = 'lighter'
@@ -1000,17 +1018,47 @@ const PickRushGame = () => {
                 // floor pool — the lamp's true landing, on the hazard band
                 ctx.save()
                 ctx.translate(lx, FLOOR_Y + 13); ctx.scale(1, 0.3)
-                const fp = ctx.createRadialGradient(0, 0, 2, 0, 0, 36)
-                fp.addColorStop(0, `rgba(255,214,130,${0.16 * flick})`); fp.addColorStop(1, 'rgba(255,214,130,0)')
-                ctx.fillStyle = fp; ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2); ctx.fill()
+                const fp = ctx.createRadialGradient(0, 0, 2, 0, 0, 44)
+                fp.addColorStop(0, `rgba(255,214,130,${0.24 * flick})`); fp.addColorStop(1, 'rgba(255,214,130,0)')
+                ctx.fillStyle = fp; ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.fill()
                 ctx.restore()
                 // tread pool — the belt catches its lamp where the cargo rides
                 ctx.save()
                 ctx.translate(lx, BELT_Y + 5); ctx.scale(1, 0.26)
-                const bp = ctx.createRadialGradient(0, 0, 1, 0, 0, 24)
-                bp.addColorStop(0, `rgba(255,214,130,${0.11 * flick})`); bp.addColorStop(1, 'rgba(255,214,130,0)')
-                ctx.fillStyle = bp; ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill()
+                const bp = ctx.createRadialGradient(0, 0, 1, 0, 0, 30)
+                bp.addColorStop(0, `rgba(255,214,130,${0.17 * flick})`); bp.addColorStop(1, 'rgba(255,214,130,0)')
+                ctx.fillStyle = bp; ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill()
                 ctx.restore()
+                // mid-wall wash — the column of air between bulb and floor.
+                // Additive, so every steel surface it crosses warms: the
+                // I-beam uprights, the patch plates and the panel seams stop
+                // reading as a flat navy void under each lamp (#10025).
+                ctx.save()
+                ctx.translate(lx, (BELT_Y + 14 + FLOOR_Y) / 2); ctx.scale(1, 1.6)
+                const mw = ctx.createRadialGradient(0, 0, 4, 0, 0, 40)
+                mw.addColorStop(0, `rgba(255,214,130,${0.08 * flick})`); mw.addColorStop(1, 'rgba(255,214,130,0)')
+                ctx.fillStyle = mw; ctx.beginPath(); ctx.arc(0, 0, 40, 0, Math.PI * 2); ctx.fill()
+                ctx.restore()
+                // rail-lip catch — the belt's lit top lip is bare steel; a
+                // tight warm pool so the rail reads lit where a lamp stands
+                // over it instead of one uniform cold highlight.
+                ctx.save()
+                ctx.translate(lx, BELT_Y - 1); ctx.scale(1, 0.35)
+                const rp = ctx.createRadialGradient(0, 0, 1, 0, 0, 18)
+                rp.addColorStop(0, `rgba(255,214,130,${0.15 * flick})`); rp.addColorStop(1, 'rgba(255,214,130,0)')
+                ctx.fillStyle = rp; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill()
+                ctx.restore()
+                // upright rim — the web edge of each I-beam facing the lamp
+                // catches a 1px amber line, brightest on the nearest post and
+                // gone past ~56 px: the steel visibly carries the lamp light.
+                for (const cx of RACK_COLS) {
+                    const d = Math.abs(cx - lx)
+                    if (d > 56) continue
+                    const a = (1 - d / 56) * 0.22 * flick
+                    const edge = cx < lx ? cx + 2 : cx - 3
+                    ctx.fillStyle = `rgba(255,214,130,${a})`
+                    ctx.fillRect(edge, BELT_Y + 11, 1, FLOOR_Y - BELT_Y - 14)
+                }
             }
             ctx.restore()
         }
