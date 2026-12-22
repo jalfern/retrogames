@@ -1164,12 +1164,41 @@ const PacmanGame = () => {
                 ctx.fillStyle = '#ffffff'
                 ctx.font = '14px monospace'
                 ctx.textAlign = 'left'
-                ctx.fillText(`SCORE: ${gs.score}`, (viewWidth - mapWidth * scale) / 2, hudY - 6)
+                const hudLeft0 = (viewWidth - mapWidth * scale) / 2
+                const scoreStr = `SCORE: ${gs.score}`
+                ctx.fillText(scoreStr, hudLeft0, hudY - 6)
                 // #9546: the chase rides the HUD too — the house record, top
                 // centre, the arcade's own placement (never the demo's score).
-                ctx.textAlign = 'center'
+                // #10072 (art pass, HUD clarity): the centred record and the
+                // score shared no gutter — a three-digit score already touched
+                // `HIGH SCORE` and six digits overlapped it, so the row read as
+                // one string at a glance. The record keeps the cabinet's
+                // top-centre slot while it fits with a gutter on both sides
+                // (score's right edge, the lives' left edge); when the band is
+                // too narrow it follows the score with a measured gutter,
+                // stepping the font down (14→12→10 px) until the row reads
+                // clean at any score length. Draw-side only; sim never sees it.
+                const highStr = `HIGH SCORE: ${topScore}`
+                const hudGutter = 12
+                const hudRightEdge = (viewWidth + mapWidth * scale) / 2
+                const livesLeft = lives > 0 ? hudRightEdge - 10 - (lives - 1) * 18 - 6 : hudRightEdge
+                const scoreRight = hudLeft0 + ctx.measureText(scoreStr).width
+                let highFont = 14
+                let highAlign = 'center'
+                let highX = viewWidth / 2
+                for (;;) {
+                    ctx.font = `${highFont}px monospace`
+                    const highW = ctx.measureText(highStr).width
+                    const highLeft = highAlign === 'center' ? highX - highW / 2 : highX
+                    if (highLeft >= scoreRight + hudGutter && highLeft + highW <= livesLeft - hudGutter) break
+                    if (highFont > 10) { highFont -= 2; continue }
+                    if (highAlign === 'center') { highAlign = 'left'; highX = scoreRight + hudGutter; continue }
+                    break
+                }
+                ctx.textAlign = highAlign
                 ctx.fillStyle = '#ffd23f'
-                ctx.fillText(`HIGH SCORE: ${topScore}`, viewWidth / 2, hudY - 6)
+                ctx.fillText(highStr, highX, hudY - 6)
+                ctx.font = '14px monospace'
                 ctx.textAlign = 'right'
                 const hudRight = (viewWidth + mapWidth * scale) / 2
                 for (let i = 0; i < lives; i++) {
