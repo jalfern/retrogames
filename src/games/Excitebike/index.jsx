@@ -493,6 +493,11 @@ const ExcitebikeGame = () => {
                 ctx.fillRect(sx0 + 2, cy0 + 4, 26, 2)
             }
             ctx.globalAlpha = 1
+            // depth hash: deterministic per world x (and per 8px cell for the
+            // pebbles) so every grain, stratum wave and pebble is pinned to the
+            // world — ground and hills alike — and never swims: the #4350 law,
+            // one function
+            const dh = (v, s) => { const h = Math.sin(v * 12.9898 + s * 78.233) * 43758.5453; return h - Math.floor(h) }
             // parallax hills (two layers, slower than the ground). Each
             // silhouette's crest rides at or above the flat-ground line
             // (g2s(96) ≈ 141) with a constant positive offset, so it rolls
@@ -501,15 +506,31 @@ const ExcitebikeGame = () => {
             // below that line and both layers vanished for whole stretches
             // of lap, leaving a dead horizon (#5841). Far layer wears a hazed
             // green for aerial perspective, near the deep cartridge green.
-            for (const [par, col, a0, a1, f1, a2, f2] of [
-                [0.3, PAL.hillFar, 14, 8, 0.013, 4, 0.0031],
-                [0.55, PAL.hillNear, 9, 5, 0.021, 3, 0.004],
+            // Cartridge shade per layer (ART.md #3 — no flat cutouts): a lit
+            // rim on the crest, a stepped shadow band under it, sparse
+            // world-pinned clods in the body. The far layer gets gentler
+            // contrast so the haze still reads.
+            for (const [par, col, rim, shade, a0, a1, f1, a2, f2] of [
+                [0.3, PAL.hillFar, '#8ad494', 'rgba(20,70,35,0.20)', 14, 8, 0.013, 4, 0.0031],
+                [0.55, PAL.hillNear, '#46a850', 'rgba(0,40,10,0.26)', 9, 5, 0.021, 3, 0.004],
             ]) {
                 ctx.fillStyle = col
                 for (let sx = 0; sx < W; sx += 2) {
                     const wx = camX * par + sx
                     const hy = 141 - (a0 + a1 * Math.sin(wx * f1) + a2 * Math.sin(wx * f2 + 2))
                     ctx.fillRect(sx, hy, 2, H - hy)
+                    // stepped shadow band hugging the crest, then the lit rim
+                    ctx.fillStyle = shade
+                    ctx.fillRect(sx, hy + 2, 2, 7)
+                    ctx.fillStyle = rim
+                    ctx.fillRect(sx, hy, 2, 2)
+                    // sparse clods in the body below the band, pinned to the
+                    // hill's own world x (the par offset decorrelates layers)
+                    if (dh(wx + par * 1000, 11) < 0.16 && (Math.floor(wx / 2) % 3) !== 0) {
+                        ctx.fillStyle = shade
+                        ctx.fillRect(sx, hy + 13 + (Math.abs(wx | 0) % 6), 2, 2)
+                    }
+                    ctx.fillStyle = col
                 }
             }
             // ground: fill from the sampled surface to the bottom, per 2px column
@@ -517,10 +538,6 @@ const ExcitebikeGame = () => {
             const dirtGrad = ctx.createLinearGradient(0, H * 0.55, 0, H)
             dirtGrad.addColorStop(0, PAL.dirt)
             dirtGrad.addColorStop(1, '#7a4a1a')
-            // depth hash: deterministic per world x (and per 8px cell for the
-            // pebbles) so every grain, stratum wave and pebble is pinned to the
-            // ground and never swims — the #4350 law, one function
-            const dh = (v, s) => { const h = Math.sin(v * 12.9898 + s * 78.233) * 43758.5453; return h - Math.floor(h) }
             for (let sx = 0; sx < W; sx += 2) {
                 const wx = ((camX + sx) % LAP + LAP) % LAP
                 const gy = g2s(groundY(tr.ground, wx))
