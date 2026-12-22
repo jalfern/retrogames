@@ -504,10 +504,31 @@ const AsteroidsGame = () => {
                 ctx.restore()
             })
 
-            // Draw Bullets
-            ctx.fillStyle = '#eaf6ff'
+            // Draw Bullets (#10045) — beam-burn streaks, not bare dots. The
+            // cabinet's gun read as fire: every shot was a 3 px square on the
+            // same ink as the stars, so the player's own tracers vanished into
+            // the field and the saucer's gun wore no identity of its own. Each
+            // bullet is now a short oriented streak on the house's two-stroke
+            // law (the debris and hull overplot: wide faint halo, bright core),
+            // aligned to its velocity. Hostile fire wears the palette's own
+            // warm for the alien gun (particles/bounties' 255,220,150) — the
+            // cool ink stays the player's. Draw-time only: the sim's bullets,
+            // dice and law are untouched.
             gs.bullets.forEach(b => {
-                ctx.fillRect(b.x - 1.5, b.y - 1.5, 3, 3)
+                const sp = Math.hypot(b.vx, b.vy) || 1
+                ctx.save()
+                ctx.translate(b.x, b.y)
+                ctx.rotate(Math.atan2(b.vy / sp, b.vx / sp))
+                ctx.beginPath()
+                ctx.moveTo(-2.5, 0)
+                ctx.lineTo(2.5, 0)
+                ctx.strokeStyle = b.hostile ? 'rgba(255,220,150,0.16)' : 'rgba(207,227,255,0.16)'
+                ctx.lineWidth = 2.6
+                ctx.stroke()
+                ctx.strokeStyle = b.hostile ? 'rgba(255,220,150,0.95)' : INK_BRIGHT
+                ctx.lineWidth = 1.3
+                ctx.stroke()
+                ctx.restore()
             })
 
             // Draw Particles
