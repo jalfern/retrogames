@@ -4292,3 +4292,53 @@ accessibility twin, not the live chip).
     rerun once per the harness rule and green. Sim, hash and the six-bit
     wire never see a byte — this is the input boundary, the same place
     the #6168 steer flip lives.
+
+## Honest gaps — scout round, slot a (#9831, 2026-12-21)
+
+Played as a player, end to end: attract on desktop and on a 390x844 phone, the
+menu by keyboard and by trusted touch, a sunny race to the BAY CHAMPION card,
+an auto-driven four-race SERIES to the standings sheet, a TIME TRIAL to the
+NEW RECORD card, couch 2P (C seats P2, split screen, IJKL rides live), and
+eight chase-distance water frames across both bays at 1x and full res, zero
+pageerrors. Two opening hunches died to the pad: the phone pad is NOT missing
+(the fixed pad hides on the first trusted keydown by design — VirtualControls),
+and the menu modes are NOT keyboard-dead (▲▼ pick, Enter starts). What the
+player actually sees:
+
+1. **The storm sea rendered as pale silver SNOW DUNES.** At chase distance the
+   storm swells whitened from crest to mid-face — the crest gate's low edge sat
+   under half of every ridge's visible face (storm `vH` peaks ~2.5 m against a
+   0.65–0.8 m band edge), so `crest*0.85` plus the slope term sheeted the whole
+   ridge toward `uFoam`, and the parallel whitecap rows added corduroy
+   striations over every water face. The worst surface in the game was the sea
+   itself, on a look page that promises water "real care". Sunny bays kept the
+   sheet milder but the same recipe.
+   **BUILT (#9831, same session).** Render-side only, `art.js` fragment: a
+   wind-drifted two-octave value-noise patch field (cells ~13 m with ~4 m
+   detail) now gates the slope foam, the whitecap streaks and the near-field
+   ripple tilt at EVERY distance — #8470's distance gate kept the near field
+   rowed inside 40 m, this patches it — while a summit band (vH above ~1.9 m)
+   keeps the kicker tops fully white, because the kicker the player has to see
+   is the top of the next swell, never its skirt. The #6168 crest law and every
+   pinned string are intact: `tidalcheck` 687/687, spray still lives on the
+   crests, the sea body keeps its bruise between them, heights/sim/hash
+   untouched. Before/after in `$FORGE_SCRATCH/a/20261221-163406/`
+   (`water-fullres.png` → `after2-water-fullres.png`).
+2. **The wake reads as popcorn.** Behind the rider the trail is a row of bright
+   dots and a thin streak rather than churned water — at chase distance it looks
+   stickered on, not dragged through. NOT built this round: the wake ribbon is
+   pinned law (the `wakeride`/`wakefoam`/`wakepool`/`wakegrain`/`wakerideglow`
+   mutants own it) and the readability fix lives in how the ribbon samples and
+   ages, which is sim-adjacent — a future round with the ribbon owner's eyes on
+   it, not a shader-side nudge.
+3. **The TIME TRIAL finish card carries the total but no per-gate splits.** A
+   player who just beat their record cannot see WHERE the time moved; the race
+   and series cards book every gate, the TT card books only the clock. Recorded,
+   not built — it is finish-card real estate, not the sea.
+4. **Buoy domes fuse with their poles.** At chase distance a gate buoy reads as
+   one mushroom blob behind the rider's head — dome and pole share a silhouette
+   and the rim light does not separate them. Readability of the gate line
+   matters more than the buoy's model; recorded for the model pass.
+5. **The phone chip row wraps unevenly.** On a 390-wide phone the mode chips
+   wrap to a second line with a ragged left edge; every chip is reachable and
+   tappable (verified by trusted touch), it only looks unfinished.
