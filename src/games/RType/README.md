@@ -510,14 +510,23 @@ for the next lane.
    hold hook.
 
 2. **The M pod is a one-visit in the campaign — the arcade's standing
-   item.** The schedule carries exactly one `mcap` (leg 1, scroll 940; it
-   re-rides each loop because the loop rebuilds leg 1), and legs 2-4 never
-   offer one — while the cabinet's Missile upgrade is a pickup the fleet
-   keeps offering across the run. A pilot who misses the single visit never
-   arms the fourth item at all, and bullet 1's law only reaches the pilots
-   who caught it. Open: author the pod into the later legs' schedules (the
-   dcap/scap/ocop/hcap pattern, authored y, zero rng) without moving the
-   tuned streams — the winnability law re-measures.
+   item.** SHIPPED by #9855 (QA studio, 2026-12-22) — and the scout's
+   "one visit" undercounted it: the single `mcap` rode leg 1 at scroll
+   940, PAST the Phase-1 lock (`STAGE_END` 900), and the schedule stops
+   firing at the lock — the pod was a ghost, zero visits for every pilot
+   (#8957's own law pushed the capsule by hand, so the dead entry never
+   showed). **The build:** leg 1's entry moved 940 → 850 (still y 120;
+   camX 850 lands at tick ~1888, past the #8493 pin window, so the pinned
+   stream never moves — and the capsule drifts 0.85/t camera-independent,
+   so it is claimable through the dread fight); legs 2-4 each author one
+   at a readable gap (480/y96 over the last slab, 310/y120 after the
+   ceiling slab ends, 750/y110 over the second road's last slab) — the
+   dcap/scap/ocop/hcap pattern, authored y, zero rng, the tuned streams
+   stay themselves, and every leg re-rides its offer each loop. One new
+   law pins the reachability the ghost broke: every campaign leg's mcap
+   fires inside the leg's own lock scroll. Winnability re-measured by the
+   same floors (solo ≥ 4/12, co-op ≥ 6/12) — the fleet's extra offer only
+   adds power.
 
 3. **The Force wears no crystal ladder.** A spare S.E.E.D. folds into a
    BIT (the S3 note's reading of the spare law), while the arcade's

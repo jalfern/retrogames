@@ -431,7 +431,13 @@ export const WAVES = [
     { at: 660, scap: { y: 152 } },
     // #8957 the M pod rides the mid lane after the S pod — the arcade's fourth
     // item, fixed spot and authored y like its siblings (zero rng).
-    { at: 940, mcap: { y: 120 } },
+    // #9855 the spot moved 940 -> 850: the entry rode PAST the Phase-1 lock
+    // (STAGE_END 900), and the schedule stops firing at the lock — the pod
+    // was a ghost, zero visits, not one. At 850 the capsule spawns just off
+    // the right edge and drifts in (0.85/t, camera-independent), so the pilot
+    // can still claim it through the dread fight; camX 850 lands at tick
+    // ~1888, past the #8493 pin window, so the pinned stream never moves.
+    { at: 850, mcap: { y: 120 } },
     { at: 700, seg: { y0: FIELD_TOP, y1: 82, len: 170, turret: 82 } },
     // #2934 the second duel rides low under the last slab — the pilot has the
     // high ground, the duelist takes the low lane and hunts anyway.
@@ -470,6 +476,11 @@ export const WAVES2 = [
     // slab, so the pilot answers the rear while the field still asks the front.
     { at: 430, rear: { y: 150 } },
     { at: 450, seg: { y0: 126, y1: FIELD_BOT, len: 130, turret: 126 } },
+    // #9855 the fourth item rides the last slab's wake — the cabinet offers the
+    // Missile upgrade across the run, not once. Authored y (96: the slab's top
+    // is 126, the bob's low is 112 — clear), zero rng, and 480 < STAGE_END2 so
+    // the entry fires before the fortress locks the screen.
+    { at: 480, mcap: { y: 96 } },
 ]
 
 // LEG 3 (#2911): the bridgehead run toward the walking gate. Authored y/n —
@@ -493,6 +504,10 @@ export const WAVES3 = [
         { kind: 'larva', d: 48, y: 118 } ] },
     { at: 255, rear: { y: 100 } }, // #8117 the last visit under the gate's shadow
     { at: 280, pod: { y: 160, missiles: 3 } },
+    // #9855 the bridgehead's own offer: the M pod rides the open lane after the
+    // ceiling slab ends (300) and before the gate locks (STAGE_END3 340) —
+    // authored y 120, zero rng, reachable like its siblings on the other legs.
+    { at: 310, mcap: { y: 120 } },
 ]
 
 // #7360 THE LOOP ESCALATES: the cabinet's campaign climbs — six areas, each
@@ -1279,6 +1294,10 @@ export const WAVES_SECOND = [
     { at: 720, spawn: [   // the road's send-off: one deep arc, then the clear
         { kind: 'larva', d: 0, y: 120 }, { kind: 'larva', d: 26, y: 88 },
         { kind: 'larva', d: 52, y: 152 } ] },
+    // #9855 the second road's own offer — the fourth item rides the send-off
+    // above the last floor slab (top 142; y 110's bob low is 126, clear),
+    // authored, zero rng, and 750 < STAGE_END4 so it fires before the clear.
+    { at: 750, mcap: { y: 110 } },
 ]
 
 export function scheduleForSecond(loop) {

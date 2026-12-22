@@ -4704,6 +4704,9 @@ if (MUTANT) {
     // #9087 re-recorded: the stream itself moved — the hold suppresses now,
     // so the autopilot's drink-and-loose cadence lays a different rhythm than
     // the old held stream. The marks below are the cadence's own water.
+    // #9855 moved again: the pod's leg-1 entry rode 940 -> 850 (the 940 entry
+    // sat past the Phase-1 lock and never fired — a ghost); 850 lands at tick
+    // ~1888, still past the pin window — the marks are unchanged.
     const gs = makeGame(1)
     const marks = {}
     while (gs.tick < 1500 && gs.mode === 'play') {
@@ -5388,6 +5391,31 @@ if (MUTANT) {
     const sched = scheduleFor(1, 0)
     r.check('#8957 the M pod is a fixed spot in leg 1 — authored like its siblings',
         sched.some((w) => w.mcap && w.mcap.y === 120), JSON.stringify(sched.filter((w) => w.mcap)))
+}
+
+// ------------------------------------------ #9855 the fourth item, every leg ---
+{
+    // The scout's find, built: the M pod was leg 1's alone — and its entry rode
+    // at scroll 940, PAST the Phase-1 lock at STAGE_END 900. The schedule stops
+    // firing at the lock, so the pod never spawned: a ghost visit, zero for all.
+    // The cabinet offers the Missile upgrade across the run; every campaign leg
+    // now authors one at a readable gap, and this law pins the reachability the
+    // ghost broke — every leg's mcap fires inside the leg's own lock scroll.
+    const legs = [
+        [1, STAGE_END, scheduleFor(1, 0)],
+        [2, STAGE_END2, scheduleFor(2, 0)],
+        [3, STAGE_END3, scheduleFor(3, 0)],
+        [4, STAGE_END4, scheduleFor(4, 0)],
+    ]
+    const bad = []
+    for (const [leg, lock, sched] of legs) {
+        const mcaps = sched.filter((w) => w.mcap)
+        if (mcaps.length === 0 || mcaps.some((w) => w.at >= lock)) {
+            bad.push(`leg${leg}/lock${lock}:${mcaps.map((w) => w.at).join(',') || 'none'}`)
+        }
+    }
+    r.check('#9855 the M pod rides every campaign leg inside its lock scroll — the fourth item is no ghost',
+        bad.length === 0, bad.join(' ') || 'legs 1-4 each carry one reachable mcap')
 }
 
 // ------------------------------------------ #9847 the pair answers the hold ---
