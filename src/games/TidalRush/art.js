@@ -495,6 +495,40 @@ export function pushSea(mat, gs) {
 }
 
 // ---- sky dome + headlands ----------------------------------------------------
+// #10049 scout r6 — the LAND fog law. The shared grid (index.jsx's FogExp2,
+// tuned at #4129 to eat ~57% of signal at the headlands) is right for the
+// race markers — buoys stay readable through the squall — but at 210 m it
+// eats 57% of the headland palette too, and the look page's "deep green with
+// rock-grey ridges" washed out to arctic white: the horizon lost the only
+// rough green thing in it (round-4 bullet 3, re-confirmed rounds 5 and 6).
+// The headland and island-rock materials ride the SAME grid at 0.62× density
+// — ~15% haze at 150 m, ~28% at 210 m, ~60% at 350 m sunny, ~71% in storm —
+// so the near headlands read deep green with rock-grey crags while the far
+// shore still dissolves into the haze #4129 asked for. The sea fogs by its
+// own formula (untouched); buoys, pier and beach props keep the full grid.
+const LAND_FOG_SCALE = 0.62
+const landFog = (mat) => {
+    // three caches programs by material parameters and onBeforeCompile is not
+    // one of them — without a distinct cache key a patched lambert can be
+    // served an unpatched program compiled for another material (the
+    // Tidebell/kit.js 'clay' key is the same trap).
+    mat.customProgramCacheKey = () => 'tidal-land-fog'
+    mat.onBeforeCompile = (sh) => {
+        // Replace the include, not the chunk text: the directive is three's
+        // stable API, the exp2 line inside is an implementation detail.
+        // scene.fog is FogExp2 and stays one (#4129's grid), so FOG_EXP2 and
+        // fogDensity are declared whenever USE_FOG is.
+        sh.fragmentShader = sh.fragmentShader.replace(
+            '#include <fog_fragment>',
+            `#ifdef USE_FOG
+	float fogFactor = 1.0 - exp( - ${LAND_FOG_SCALE} * ${LAND_FOG_SCALE} * fogDensity * fogDensity * vFogDepth * vFogDepth );
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif`,
+        )
+    }
+    return mat
+}
+
 export function makeSky() {
     const group = new THREE.Group()
     const skyMat = new THREE.ShaderMaterial({
@@ -545,12 +579,19 @@ void main(){
     // flanks carry bumps, and per-vertex tint puts rock on the high ridge,
     // vegetation on the flanks and sand at a beach dome's waterline. A hash
     // speckle in the lower band reads as treeline at 210 m. All seeded — no
-    // Math.random, same law as the sea table.
-    const hillMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })
-    const C_VEG = new THREE.Color(0x2c4f42)
-    const C_VEG2 = new THREE.Color(0x24443a)
-    const C_DARK = new THREE.Color(0x1a332b)
-    const C_ROCK = new THREE.Color(0x7b857c)
+    // Math.random, same law as the sea table. (#10049 r6: the palette and
+    // the fine-ridge gain now survive the horizon — the LAND fog law above.)
+    const hillMat = landFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
+    // #10049: the look page's land law — "deep green with rock-grey ridges
+    // and sand at the waterline" — has to survive the horizon haze, so the
+    // bodies run deeper and the ridge rock runs grey-green instead of the old
+    // near-white that the 2.0 sun plus the full-grid wash turned to plaster.
+    // Sand stays bright: the waterline band is the one pale thing the page
+    // asks for.
+    const C_VEG = new THREE.Color(0x1e4634)
+    const C_VEG2 = new THREE.Color(0x173a2c)
+    const C_DARK = new THREE.Color(0x0f271c)
+    const C_ROCK = new THREE.Color(0x5f6a61)
     const C_SAND = new THREE.Color(0xe4cf9a)
     const ridge = (a, s) => 0.55 * Math.sin(a * 3 + s) + 0.3 * Math.sin(a * 7 + s * 1.7) + 0.15 * Math.sin(a * 13 + s * 2.3)
     // #8564 bullet 3: the fine ridge line. The old three-term ridge sampled at
@@ -575,8 +616,12 @@ void main(){
             const yN = Math.max(0, vy / r)
             const rg = ridge(a, si * 1.7)
             const rf = ridgeFine(a, si * 2.2)
-            const hs = 1 + 0.22 * rg * (0.35 + 0.65 * yN) + 0.05 * rf * rad * (0.4 + 0.6 * yN)
-            const hy = 1 + (0.3 * ridge(a * 1.3 + 2.1, si * 2.9) + 0.13 * rf) * yN * (1 - rad * 0.4)
+            // #10049: the fine ridge rides at double gain — at play distance
+            // the skyline has to read as crags, not a smooth arc. The
+            // harmonics and their one-sided law are #8564's; only the gain
+            // moved (a two-sided fine term cuts V notches that read as cracks).
+            const hs = 1 + 0.22 * rg * (0.35 + 0.65 * yN) + 0.10 * rf * rad * (0.4 + 0.6 * yN)
+            const hy = 1 + (0.34 * ridge(a * 1.3 + 2.1, si * 2.9) + 0.18 * rf) * yN * (1 - rad * 0.4)
             pos.setXYZ(i, vx * hs, vy * hy, vz * hs)
             const rock = yN > 0.62 + 0.1 * rg
             const sand = beach && yN < 0.22
@@ -623,8 +668,10 @@ function makeShore(a0, R) {
     const dirX = Math.cos(a0), dirZ = Math.sin(a0)
     const rotY = Math.PI / 2 - a0 // local +z aims along the outward radial
     const lambert = (color, extra) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra })
-    // rock point + lighthouse, seaward of the beach dome
-    const rock = new THREE.Mesh(new THREE.SphereGeometry(7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lambert(0x5c665e))
+    // rock point + lighthouse, seaward of the beach dome. #10049: the rock
+    // rides the land fog law with the headlands — the island stops washing
+    // out to arctic white; the tower keeps its white (a landmark, not land).
+    const rock = new THREE.Mesh(new THREE.SphereGeometry(7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), landFog(lambert(0x5c665e)))
     rock.scale.set(1.3, 0.55, 1.1)
     rock.position.set(dirX * (R - 12), -0.6, dirZ * (R - 12))
     rock.rotation.y = a0

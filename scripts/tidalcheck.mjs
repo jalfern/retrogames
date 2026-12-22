@@ -485,6 +485,12 @@ if (MUT) {
         // #7342 — the field book reads backwards: finished hulls sink behind the
         // hulls still on the water; the finish order dies at the sheet.
         fieldflip: { from: 'if (a.finished !== b.finished) return a.finished ? -1 : 1', to: 'if (a.finished !== b.finished) return a.finished ? 1 : -1', note: 'the field book reads backwards — the finish order dies (#7342)' },
+        // #10049 scout r6 — the land fog law dies: the headlands ride the full
+        // grid again and the look page's deep green washes out to arctic white.
+        landfogfull: { file: 'src/games/TidalRush/art.js', from: 'const LAND_FOG_SCALE = 0.62', to: 'const LAND_FOG_SCALE = 1', note: 'the land fog law dies — headlands wash out to arctic white again (#10049)' },
+        // #10049 — the palette returns to plaster: the old near-white veg hex
+        // comes back under the 2.0 sun.
+        landpale: { file: 'src/games/TidalRush/art.js', from: 'const C_VEG = new THREE.Color(0x1e4634)', to: 'const C_VEG = new THREE.Color(0x2c4f42)', note: 'the headland palette returns to plaster green (#10049)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -1220,6 +1226,20 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const artSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
     const artJs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/art.js'), 'utf8')
     ok('the shell pushes the LIVE seas + front into the shader every frame (pushSea)', artSrc.includes('pushSea(sea.mat, gs)') && artJs.includes("seaUniforms(gs.seaCur)") && artJs.includes("seaUniforms(gs.seaTarget, 'B')") && artJs.includes('frontUniforms(gs.front)'))
+    // #10049 scout r6 — the look-page land law on the headlands: deep green
+    // bodies, rock-grey ridge rock, bright sand waterline, the fine-ridge
+    // gain that makes the skyline read as crags, and the land fog scale that
+    // lets the palette survive the horizon (source pins — the strings ARE the
+    // contract).
+    ok('#10049: the headlands carry the look-page land law',
+        artJs.includes('const LAND_FOG_SCALE = 0.62') &&
+        artJs.includes("'#include <fog_fragment>'") &&
+        artJs.includes("mat.customProgramCacheKey = () => 'tidal-land-fog'") &&
+        artJs.includes('const C_VEG = new THREE.Color(0x1e4634)') &&
+        artJs.includes('const C_ROCK = new THREE.Color(0x5f6a61)') &&
+        artJs.includes('const C_SAND = new THREE.Color(0xe4cf9a)') &&
+        artJs.includes('+ 0.10 * rf * rad *'),
+        'palette + land fog + fine-ridge gain')
 }
 
 // 10. restart: a fresh game after a finished one starts clean

@@ -4483,3 +4483,39 @@ storm sheet separates them (3300 / 3500). What the player actually sees:
    The storm card's backdrop domes carry the same read at every distance, so
    the horizon never has anything rough or green to break against. Recorded,
    not built — this session's care went to the water's edge.
+
+## Honest gaps — scout round, slot c (#10049, 2026-12-22)
+
+Played as a player again, this lane the machine: desktop 1280×720 — a full
+SUNNY race on real keys with gate-seeking hands (the `craft()` probe mirroring
+`autoPad`'s math) through to the finish card (P3, 1:29.5), then a STORM BAY leg
+on the same hands to its own card — then 390×844 portrait on trusted CDP touch
+(fixed stick up-line throttle, steer lean both ways), rotated to 844×390
+landscape. Zero pageerrors on every leg; `tidaldrive` re-ran green on the same
+server first. What the player sees: the water is the game and it reads — swell,
+crest foam, sun glitter, the #10005 cone-fan spray holds at race distance in
+both weathers, the wake trails, the storm squall and rain, the cards and the
+field result. **Found 0 new player-visible gaps.** What the round RE-CONFIRMS
+at play distance, in every frame family taken (sunny countdown, sunny race,
+storm race, both cards, phone portrait + landscape):
+
+1. **The headlands are still smooth pale domes (round-4 bullet 3, re-confirmed
+   round 5).** The lighthouse island and the near headland read arctic-white —
+   faceted, sure, but plaster-white against the look page's "land is deep green
+   with rock-grey ridges and sand at the waterline", and the look page's own
+   must-not line names SSX's alpine white. The cause this round measured: the
+   shared FogExp2 grid (#4129, tuned to ~57% at the headlands) eats the palette
+   before it reaches the eye — at 210 m sunny, 57% of a dome's signal is pale
+   haze, so even a correct deep-green vertex colour arrives as arctic white.
+   **BUILT (#10049, same session): the headland and island-rock materials now
+   ride the SAME grid at 0.62× density (art.js's LAND fog law — ~28% haze at
+   210 m sunny, ~71% in storm) via an `onBeforeCompile` replace of the stable
+   `fog_fragment` include plus a distinct program cache key; the sea fogs by its
+   own formula and stays untouched, and buoys, pier and beach props keep the
+   full grid byte-identical. The palette runs deeper (veg 0x1e4634 / 0x173a2c /
+   0x0f271c, ridge rock 0x5f6a61; the sand waterline band stays bright), and the
+   #8564 fine ridge rides at double gain so the skyline reads as crags, not a
+   smooth arc. Before/after at the same views: arctic-white domes in, deep-green
+   ridge-lined headlands with a sand waterline out; storm domes go from pale
+   floats to bruised-slate silhouettes. Render-only: the sim, the sea table and
+   the HUD never read the land, and all 690 pins stay green.**
