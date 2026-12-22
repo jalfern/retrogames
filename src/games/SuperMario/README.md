@@ -229,7 +229,7 @@ start() getState() openMenu() choose(i) autoplay() evolve() evoTrain(gens)
 evoProbe(weights?) evoBest() evoReset() evoState() teleport(col[, standRow])
 airborne(dy) die() setPower('small'|'big'|'fire') setCoins(n) setStar(n) throwFire() powerUp()
 startFlag() clearLevel() gotoLevel(i) enterBonus() enterUnder() warpUp()
-isDetour() plants() enemies() powerups() musicState() musicPeak()
+isDetour() plants() enemies() powerups() lifts() liftCoins() musicState() musicPeak()
 ```
 
 - `getState()` also returns `x`, `y`, `h` (added for the plant clearance checks — `col` alone
@@ -239,6 +239,9 @@ isDetour() plants() enemies() powerups() musicState() musicPeak()
   4-tile pipe at col 46. Using `teleport(46)` alone embeds him in the pipe at ground level, and
   a check that does that will silently prove nothing.
 - `plants()` / `enemies()` / `powerups()` snapshot the field for assertions.
+- `lifts()` / `liftCoins()` snapshot the 1-3 ferry decks and their riding coins (#9943):
+  the deck's `col`/`r`/`w`, its patrol bounds `c1`/`c2`, `dir` and the per-tick `dx`;
+  a riding coin reports the `col` it travels at.
 - `airborne(dy)` lifts Mario `dy` px off the ground and lets gravity carry him down — the
   deterministic way to photograph the fall flutter-kick (added for #9741). `die()` runs the
   real `die()` (only from `play`), so the death tumble and the blink guard are exercised
@@ -262,6 +265,26 @@ The progression is `LEVELS = [LEVEL_1, LEVEL_3, LEVEL_4]` — clear 1-4 and the 
 Every long gap is crossed on floating platforms at alternating heights, so the coin trail
 *doubles as the route hint*: it shows the next landing before you commit to the jump. The
 platform chains and the pit list must agree exactly, which is what `levelcheck` verifies.
+
+**The lift ferry (#9943).** One chain segment moves. Over pit [30,40] the mid-chain segment
+is a ferry: a 3-tile BRICK deck at row 7 whose left column ping-pongs cols 34..36 (covering
+34..38) at 0.5 px/tick, and its trail coin {36,4} rides the deck at a fixed offset — the
+route hint stays true for a moving landing. The laws:
+
+- **One-way top.** You land only while falling (`vy >= 0`) with your feet crossing the deck
+  top inside its x-span. Rising from below passes through — no head bump, no side push, no
+  crush. This is the game's first semi-solid surface; the static half-solid platforms are
+  still an open gap (Honest gaps).
+- **Carry.** A rider is glued to the deck: each tick he moves by the deck's own `dx`, so he
+  never slides against a moving deck; walking off the edge drops him, and a jump clears the
+  ride (`vy < 0` skips the landing pass).
+- **Pure geometry, like the firebars.** The deck is not in the tilemap: `solidAt`, the
+  autopilot sensors and `levelcheck`'s BFS all ignore it, so the static chain still crosses
+  the pit *without* the ferry (col 33 → col 38 is a 5-column hop, inside REACH 7) — the
+  lift is a new verb, not a wall. The patrol corridor (cols 34..38, rows 5..7 — two rows of
+  headroom over the deck for big Mario) must be tile-clear; `levelcheck` audits the corridor,
+  the patrol range and the bounds, and `mariocheck` pins patrol, carry, pass-through and the
+  riding coin.
 
 **1-4 (castle)** adds two hazards the rest of the game does not have:
 
@@ -289,7 +312,7 @@ is the classic way to ship a firebar that kills you off-screen. And fire **kills
 | `npm run mariocheck` | title/menu/touch: lone Shift must not start, `?` + OPTIONS open the menu, keys 1–4 work, BACK/ESC work, virtual pad absent on menus and present during touch play (#2062: on a `touch: true` page — #290 withholds the pad from keyboard/desktop pointers, and Mario's buttons are stick+"F", not a literal "A"; `data-vc` is the stable selector) |
 | `npm run autopilotcheck` | option 3 clears 1-1 twice — as it plays (must reach Fire Mario) and with fire taken away (must jump the plants) |
 | `npm run plantcheck` | plant cycle, hitbox==emerged-part coupling, hurts-only-when-out, safe-when-retracted, not stompable |
-| `npm run levelcheck` | geometry audit of every world: no pit wider than a jump, a landing chain that reaches the flagpole, firebar clearance, lava over real holes |
+| `npm run levelcheck` | geometry audit of every world: no pit wider than a jump, a landing chain that reaches the flagpole, firebar clearance, lava over real holes, lift corridors tile-clear and decks patrolling inside their bounds (#9943) |
 | `npm run evocheck` | option 4 learns (clean cold-start fitness after 60 gens, and ≥1.5x its own gen-1 — the ratio is the real gate, the GA is stochastic; post-#107 the fitness is per-episode, not cumulative) + the evolve HUD actually renders |
 | `npm run evoprobe` | per-genome diagnostics: named hand-built controllers, random floor, and the evolved champion (`--preset`, `--random N`, `--best`, `--trace`) |
 | `npm run audcheck` | chiptune engine steps + produces an `AnalyserNode` signal |
@@ -523,7 +546,7 @@ with no airborne chain, the flagpole grab paid no height points (the slide alway
 one fixed high grab), and the music never hurried even though the `setMusicStep` tempo seam sat
 unused. What is still missing, player-visible:
 
-- **An eight-enemy roster.** The game fields goombas, koopas, buzzy beetles, spinies, hammer bros,
+- **SHIPPED (#9943) — An eight-enemy roster.** The game fields goombas, koopas, buzzy beetles, spinies, hammer bros,
   Bullet Bills, lakitus and piranha plants. The buzzy beetle (#9943) is the hard-shell koopa variant: stomp it into a shell and kick it
   like any koopa shell, but it is immune to fireballs — the flame passes straight through, as in
   the original. It walks off ledges (koopa parity, and correct for the original's buzzy) and its
@@ -551,9 +574,11 @@ unused. What is still missing, player-visible:
   becomes a walker on its landing frame; a stomp kills the rider outright (never a shell) and
   fire, a sliding shell or the star kill it, but any rider contact hurts. A pair hovers over
   the solid strips flanking 1-3's pit chains (columns 27/60), never over a pit.
-- **No moving or half-solid platforms.** Every platform is a static tile: 1-3's athletic chains
-  never move, and nothing can be stood on from below while being walked through from the side.
-  The original's lifts and semi-solid stages are a whole class of route the clone cannot express.
+- **Half-solid platforms are still missing.** The moving half of this bullet is the 1-3 lift
+  ferry (Worlds 1-3 above): one-way decks that carry Mario, with the trail coin riding — the
+  clone can now express the lift class. What remains is the static half-solid surface: nothing
+  can be stood on from below while being walked through from the side as a tile. The original's
+  semi-solid stages are still a class of route the clone cannot express.
 - **1-4 has no Bowser.** The castle level ends on a flagpole exactly like the overworld ones —
   no bridge, no axe, no boss fight. The original's world-final room is its biggest set piece;
   here the fourth level is a shorter 1-1.

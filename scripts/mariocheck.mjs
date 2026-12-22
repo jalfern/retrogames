@@ -1254,5 +1254,88 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     }
 }
 
+// ---- #9943 platforms bullet (moving half): the 1-3 lift ferry ----
+// Pit [30,40]'s mid-chain segment is a ferry: a 3-tile BRICK deck at row 7 whose
+// left column ping-pongs cols 34..36 (covering 34..38) at 0.5 px/tick. Laws the
+// pins hold: the deck patrols its corridor and turns at the ends; Mario lands on
+// it only while falling and is carried by its dx (glued to a moving deck); rising
+// from below passes through — the deck is one-way, never a head bump; and the
+// trail coin {36,4} rides the deck at a fixed offset, keeping the coin trail a
+// true route hint for a moving landing.
+{
+    const toAthletic = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+        await page.evaluate(() => window.__marioTest.gotoLevel(1))
+        await page.waitForTimeout(200)
+    }
+    const lifts = () => page.evaluate(() => window.__marioTest.lifts())
+    const st = () => page.evaluate(() => window.__marioTest.getState())
+
+    // Pin 1 — the patrol law: exactly one lift, row 7, 3 tiles wide; its left
+    // column stays inside [34,36] and turns at both ends. Sampled across ~3 s —
+    // longer than the 2.1 s round trip — so the turns cannot hide between samples.
+    await toAthletic()
+    const L0 = await lifts()
+    const samples = []
+    for (let i = 0; i < 26; i++) { samples.push((await lifts())[0]); await page.waitForTimeout(100) }
+    const minCol = Math.min(...samples.map(s => s.col)), maxCol = Math.max(...samples.map(s => s.col))
+    const flips = samples.filter((s, i) => i > 0 && s.dir !== samples[i - 1].dir).length
+    r.check('[lift 1-3] the deck patrols cols 34..36 at row 7 and turns at the ends',
+        L0.length === 1 && L0[0].r === 7 && L0[0].w === 3 &&
+        minCol >= 33.99 && maxCol <= 36.01 && maxCol - minCol > 1.5 && flips >= 1,
+        `n=${L0.length} r=${L0[0]?.r} w=${L0[0]?.w} cols=[${minCol.toFixed(2)},${maxCol.toFixed(2)}] flips=${flips}`)
+
+    // Pin 2 — landing + carry: drop onto the deck from row 3; the feet pin to the
+    // deck top (row 7 => y+h = 112) and Mario's x then tracks the deck's net
+    // displacement — a rider never slides against a moving deck. No keys held:
+    // the only force on him is the carry.
+    await toAthletic()
+    const lc = (await lifts())[0].col
+    await page.evaluate((c) => window.__marioTest.teleport(c, 3), Math.round(lc) + 1)
+    let landed = true
+    try { await page.waitForFunction(() => { const s = window.__marioTest.getState(); return s.y + s.h === 112 }, null, { timeout: 4000 }) } catch { landed = false }
+    const a = landed ? { x: (await st()).x, lc: (await lifts())[0].col } : null
+    await page.waitForTimeout(800)
+    const b = await st()
+    const bl = (await lifts())[0]
+    const carried = a ? Math.abs((b.x - a.x) - (bl.col - a.lc) * 16) <= 3 : false
+    r.check('[lift 1-3] Mario lands on the deck and is carried by its dx',
+        landed && b.y + b.h === 112 && carried,
+        `landed=${landed} feet=${b.y + b.h} dx_mario=${a ? b.x - a.x : '?'} dx_deck=${a ? ((bl.col - a.lc) * 16).toFixed(1) : '?'}`)
+
+    // Pin 3 — the one-way law: rising from below passes through. Mario jumps off
+    // the [38,40,9] ledge (col 38) once the deck is at its east end, so the deck
+    // overlaps his column for the whole rise; his feet must get clearly above the
+    // deck top (112). A solid deck would bump his head at its underside and the
+    // apex could never clear 112 — the pass-through is the law's proof.
+    await toAthletic()
+    try { await page.waitForFunction(() => window.__marioTest.lifts()[0].col >= 35.7, null, { timeout: 6000 }) } catch { /* patrol never reached the end: the pin reports it */ }
+    await page.evaluate(() => window.__marioTest.teleport(38, 9))
+    await page.waitForTimeout(200)   // settle: the jump latch needs a grounded frame
+    await page.keyboard.press('Space')
+    let apex = 9999
+    for (let i = 0; i < 30; i++) { const s = await st(); apex = Math.min(apex, s.y + s.h); await page.waitForTimeout(30) }
+    r.check('[lift 1-3] rising passes through the deck (one-way, no head bump)',
+        apex <= 108 && (await st()).state === 'play',
+        `apexFeet=${apex} (deck top 112) state=${(await st()).state}`)
+
+    // Pin 4 — the coin rides: the trail coin over the segment keeps a fixed
+    // offset from its deck while the deck patrols (the route hint stays true).
+    await toAthletic()
+    const C0 = await page.evaluate(() => window.__marioTest.liftCoins())
+    const lA = (await lifts())[0]
+    await page.waitForTimeout(700)
+    const C1 = await page.evaluate(() => window.__marioTest.liftCoins())
+    const lB = (await lifts())[0]
+    const off0 = C0.length ? C0[0].col - lA.col : NaN
+    const off1 = C1.length ? C1[0].col - lB.col : NaN
+    r.check('[lift 1-3] the trail coin rides its deck at a fixed offset',
+        C0.length === 1 && C1.length === 1 && !C1[0].taken &&
+        Math.abs(off0 - off1) < 0.05 && Math.abs(lB.col - lA.col) > 0.2,
+        `offs=[${off0.toFixed(2)},${off1.toFixed(2)}] deckMoved=${Math.abs(lB.col - lA.col).toFixed(2)}`)
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
