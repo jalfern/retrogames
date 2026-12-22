@@ -193,6 +193,20 @@ export const CFG = {
     bombFade: 6,       // ticks the ring holds at full radius before it fades
 }
 
+// #9855 bullet 2: the FORCE CRYSTAL LADDER. Each collected force capsule
+// climbs the pod's own state one rung (level 1 = shield-only, #7372's law —
+// levels 2+ fire the collected crystal's bolt from the docked shell; level 3
+// is the ladder's top, and the spare law takes every force cap after it:
+// BIT first, then points). Colors: red = the fastest bolt, blue = a rebounding
+// wave that rides the field's walls, yellow = the heavy ground-breaker (the
+// structures take its weight — hull segments keep the clank armor law, walls
+// do not open for anyone). Cadence is the bolt's own; damage is the shot's.
+export const CRYSTAL = {
+    cd: { r: 18, b: 24, y: 28 },     // ticks between attached-shell shots
+    spd: { r: 5.0, b: 4.2, y: 3.6 }, // bolt speed per world px/tick
+}
+export const CRYSTAL_COLORS = ['r', 'b', 'y']
+
 // the S.E.E.D. force pod (S2) + the laser arm. The pod is the issue's "bite":
 // it plugs fire and rams soft Bydo, but armour pushes back and the left wall
 // grinds it like everything else.
@@ -437,6 +451,12 @@ export const WAVES = [
     // the right edge and drifts in (0.85/t, camera-independent), so the pilot
     // can still claim it through the dread fight; camX 850 lands at tick
     // ~1888, past the #8493 pin window, so the pinned stream never moves.
+    // #9855 the ladder's own offer in leg 1: the third force capsule rides the
+    // send-off below the mcap (blue — the wave covers the field through the
+    // dread fight), authored y, zero rng, and 830 < STAGE_END so it fires
+    // before the Phase-1 lock. The two legacy fcaps above stay the rng-drawn
+    // stream — #8493's pin window never moves.
+    { at: 830, fcap: { y: 100, color: 'b' } },
     { at: 850, mcap: { y: 120 } },
     { at: 700, seg: { y0: FIELD_TOP, y1: 82, len: 170, turret: 82 } },
     // #2934 the second duel rides low under the last slab — the pilot has the
@@ -480,6 +500,11 @@ export const WAVES2 = [
     // Missile upgrade across the run, not once. Authored y (96: the slab's top
     // is 126, the bob's low is 112 — clear), zero rng, and 480 < STAGE_END2 so
     // the entry fires before the fortress locks the screen.
+    // #9855 the convoy's crystal offer: yellow rides the last slab's wake just
+    // ahead of the M capsule — the heavy bolt is the fortress answer, and its
+    // cores take the weight. Authored y (96 clear of the slab's 126 top like
+    // its sibling), zero rng, 460 < STAGE_END2.
+    { at: 460, fcap: { y: 96, color: 'y' } },
     { at: 480, mcap: { y: 96 } },
 ]
 
@@ -504,6 +529,11 @@ export const WAVES3 = [
         { kind: 'larva', d: 48, y: 118 } ] },
     { at: 255, rear: { y: 100 } }, // #8117 the last visit under the gate's shadow
     { at: 280, pod: { y: 160, missiles: 3 } },
+    // #9855 the bridgehead's crystal: red rides the open lane after the pod
+    // dock offer (280) and before the M capsule — the fastest bolt for the
+    // walk to the gate. Authored y 96 (clear of the ceiling slab's 88 floor),
+    // zero rng, 295 < STAGE_END3.
+    { at: 295, fcap: { y: 96, color: 'r' } },
     // #9855 the bridgehead's own offer: the M pod rides the open lane after the
     // ceiling slab ends (300) and before the gate locks (STAGE_END3 340) —
     // authored y 120, zero rng, reachable like its siblings on the other legs.
@@ -714,6 +744,15 @@ function spawnCaps(gs) {
 function spawnForceCap(gs) {
     const y = 70 + Math.floor(rng(gs) * 100)
     gs.caps.push({ id: gs.nextId++, x: gs.camX + W + 14, y, baseY: y, bob: rng(gs) * 6, type: 'force' })
+}
+
+// #9855 bullet 2: the authored force capsule — y and color come from the
+// schedule, and the bob derives from the id like the bit carrier: zero rng,
+// so every seeded stream stays byte-identical (#8493's law). Color picks
+// which crystal the ladder climbs to; absent it the capsule is red.
+function spawnForceCapAt(gs, y, color) {
+    gs.caps.push({ id: gs.nextId++, x: gs.camX + W + 14, y, baseY: y,
+        bob: ((gs.nextId * 37) % 100) / 25, type: 'force', color: color ?? 'r' })
 }
 
 function spawnBitCap(gs) {
@@ -1294,6 +1333,11 @@ export const WAVES_SECOND = [
     { at: 720, spawn: [   // the road's send-off: one deep arc, then the clear
         { kind: 'larva', d: 0, y: 120 }, { kind: 'larva', d: 26, y: 88 },
         { kind: 'larva', d: 52, y: 152 } ] },
+    // #9855 the second road's crystal: blue rides the send-off ahead of the M
+    // capsule — a rebounding wave is the corridor country's own answer, and it
+    // keeps sailing wall to wall. Authored y 96 (the 660 slab's top is 142 —
+    // clear), zero rng, 700 < STAGE_END4.
+    { at: 700, fcap: { y: 96, color: 'b' } },
     // #9855 the second road's own offer — the fourth item rides the send-off
     // above the last floor slab (top 142; y 110's bob low is 126, clear),
     // authored, zero rng, and 750 < STAGE_END4 so it fires before the clear.
@@ -2056,7 +2100,8 @@ function runWorld(gs, pad, frozen, pad2) {
             wv.fired = true
             gs.waveIdx = wv.idx + 1
             if (wv.caps) spawnCaps(gs)
-            if (wv.fcap) spawnForceCap(gs)
+            if (wv.fcap === 1) spawnForceCap(gs) // legacy: the rng-drawn stream (#8493 pins it)
+            else if (wv.fcap) spawnForceCapAt(gs, wv.fcap.y, wv.fcap.color) // #9855: authored, zero rng
             if (wv.bcap) spawnBitCap(gs)
             if (wv.dcap) spawnSpecialCap(gs, wv.dcap.y, 'double')
             if (wv.scap) spawnSpecialCap(gs, wv.scap.y, 'speed')
@@ -2093,16 +2138,26 @@ function runWorld(gs, pad, frozen, pad2) {
             gs.caps.splice(i, 1)
             taken = true
             if (c.type === 'force') {
+                // #9855 bullet 2: the crystal ladder. No pod → level 1 in the
+                // capsule's color; a held pod below the top rung → climb one
+                // and the crystal swaps; at level 3 the spare law takes over —
+                // a BIT first, then points. The color rides the pod's own state.
                 if (!gs.pod) {
-                    gs.pod = { id: gs.nextId++, state: 'attached', x: s.x + POD.noseX, y: s.y, grace: 0 }
+                    const color = CRYSTAL_COLORS.includes(c.color) ? c.color : 'r'
+                    gs.pod = { id: gs.nextId++, state: 'attached', x: s.x + POD.noseX, y: s.y, grace: 0, level: 1, crystal: color }
                     addScore(gs, 500)
                     gs.events.push('force')
+                } else if ((gs.pod.level ?? 1) < 3) {
+                    gs.pod.level = (gs.pod.level ?? 1) + 1
+                    if (CRYSTAL_COLORS.includes(c.color)) gs.pod.crystal = c.color
+                    gs.events.push('fclimb')
                 } else if (!addBit(gs)) {
-                    addScore(gs, 1000) // four bits and a shell? now it pays points
+                    addScore(gs, 1000) // top rung and four bits? now it pays points
                     gs.events.push('capsule')
                 }
-                // NOTE (S3): a spare S.E.E.D. converts to a BIT, as the original
-                // converts a spare capsule into the bit chain — not a second shell.
+                // NOTE (S3): past the ladder's top a spare S.E.E.D. converts to
+                // a BIT, as the original converts a spare capsule into the bit
+                // chain — not a second shell.
                 continue
             }
             if (c.type === 'bit') {
@@ -2127,15 +2182,22 @@ function runWorld(gs, pad, frozen, pad2) {
         if (!taken && !frozen && w && !w.out && !w.dead && Math.abs(c.x - w.x) < 12 && Math.abs(c.y - w.y) < 12) {
             gs.caps.splice(i, 1)
             if (c.type === 'force') {
+                // #9855 bullet 2: the ladder per hull (S4) — same rungs, same
+                // colors, wing-prefixed voice on the climb
                 if (!w.pod) {
-                    w.pod = { id: gs.nextId++, state: 'attached', x: w.x + POD.noseX, y: w.y, grace: 0 }
+                    const color = CRYSTAL_COLORS.includes(c.color) ? c.color : 'r'
+                    w.pod = { id: gs.nextId++, state: 'attached', x: w.x + POD.noseX, y: w.y, grace: 0, level: 1, crystal: color }
                     addScore(gs, 500)
                     gs.events.push('wforce')
+                } else if ((w.pod.level ?? 1) < 3) {
+                    w.pod.level = (w.pod.level ?? 1) + 1
+                    if (CRYSTAL_COLORS.includes(c.color)) w.pod.crystal = c.color
+                    gs.events.push('wclimb')
                 } else if (!addBitOn(gs, w, w.bits, true)) {
                     addScore(gs, 1000)
                     gs.events.push('capsule')
                 }
-                continue // spare S.E.E.D. law applies per hull
+                continue // the spare law applies per hull, past the ladder's top
             }
             if (c.type === 'bit') {
                 if (!addBitOn(gs, w, w.bits, true)) { addScore(gs, 1000); gs.events.push('capsule') }
@@ -2369,6 +2431,19 @@ function runWorld(gs, pad, frozen, pad2) {
                 gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
                 pd.cd = POD.fireCd
                 gs.events.push('shot')
+            }
+        }
+        // #9855 bullet 2: the ladder's answer — from level 2 the docked shell
+        // fires the collected crystal (level 1 keeps #7372's shield-only law).
+        // The bolt's own cadence; the colors are red-fast / blue-rebounding /
+        // yellow-heavy. Attached only: the deployed gun above is unchanged.
+        if (!frozen && sAlive && pd.state === 'attached' && (pd.level ?? 1) >= 2) {
+            pd.fcd = (pd.fcd ?? 0) - 1
+            if (pd.fcd <= 0) {
+                const cr = CRYSTAL_COLORS.includes(pd.crystal) ? pd.crystal : 'r'
+                gs.shots.push({ id: gs.nextId++, x: pd.x + 8, y: pd.y, kind: 'f', size: cr === 'y' ? 1 : 0, pierce: false, hit: [], vy: cr === 'b' ? 1.8 : 0, crystal: cr })
+                pd.fcd = CRYSTAL.cd[cr]
+                gs.events.push('fshot')
             }
         }
         if (pd.state !== 'attached') {
@@ -2679,10 +2754,16 @@ function runWorld(gs, pad, frozen, pad2) {
             q.y += Math.sin(q.a) * CFG.mslSpeed
             if (q.y < FIELD_TOP - 4 || q.y > FIELD_BOT + 4 || q.x < gs.camX - 14) { gs.shots.splice(i, 1); continue }
         } else {
-            q.x += q.kind === 'v' ? CFG.vulcanSpeed : q.kind === 'l' ? POD.laserSpeed : CFG.waveSpeed
+            q.x += q.kind === 'v' ? CFG.vulcanSpeed : q.kind === 'l' ? POD.laserSpeed
+                : q.kind === 'f' ? CRYSTAL.spd[q.crystal ?? 'r'] : CFG.waveSpeed
             if (q.vy) {
                 q.y += q.vy // fanned bit-streams drift outward; gone when they leave the field
-                if (q.y < FIELD_TOP || q.y > FIELD_BOT) { gs.shots.splice(i, 1); continue }
+                if (q.kind === 'f' && q.crystal === 'b') {
+                    // #9855: the blue wave does not leave the field — it rebounds.
+                    // The field's walls are its mirrors, and it keeps sailing.
+                    if (q.y < FIELD_TOP) { q.y = FIELD_TOP; q.vy = Math.abs(q.vy) }
+                    else if (q.y > FIELD_BOT) { q.y = FIELD_BOT; q.vy = -Math.abs(q.vy) }
+                } else if (q.y < FIELD_TOP || q.y > FIELD_BOT) { gs.shots.splice(i, 1); continue }
             }
         }
         if (q.x > gs.camX + W + 20) { gs.shots.splice(i, 1); continue }
@@ -2749,7 +2830,9 @@ function runWorld(gs, pad, frozen, pad2) {
                     // is the law: the stream alone never opens the heart), open to
                     // the charge arms even while the circle turns, and open to
                     // everything once the ring has fallen
-                    const dmg = q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : 1
+                    // #9855: yellow's heavy bite lands on the ring — orb or
+                    // core, the structures take its weight
+                    const dmg = q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.kind === 'f' && q.crystal === 'y' ? 2 : 1
                     if (gondHitOi >= 0) {
                         const o = e.orbs[gondHitOi]
                         o.hp -= dmg
@@ -2776,9 +2859,12 @@ function runWorld(gs, pad, frozen, pad2) {
                     if (!q.pierce) { dead = true; break } // the round spends itself on the heart
                     continue
                 }
-                if (e.kind === 'hullseg') { gs.events.push('clank'); dead = true; break } // armour eats it
+                if (e.kind === 'hullseg') { gs.events.push('clank'); dead = true; break } // armour eats it — the walls do not open for anyone (#9855)
                 gs.lastHitX = e.x; gs.lastHitY = e.y
-                e.hp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
+                // #9855: yellow's heavy bite is a ground-breaker's — turrets take
+                // its weight; soft bodies take the standard chip
+                e.hp -= q.kind === 'f' && q.crystal === 'y' && e.kind === 'turret' ? 2
+                    : q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
                 q.hit.push(e.id)
                 gs.events.push('hit')
                 // #2937 the carrier answers fire while the answer still flies: a
@@ -2804,7 +2890,9 @@ function runWorld(gs, pad, frozen, pad2) {
         if (!dead && p1 && p1.dyingT === 0 && q.x + lance(q) >= p1.x) {
             const coreY = 120
             if (p1.mouth === 'open' && Math.abs(q.y - coreY) < 16) {
-                p1.coreHp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
+                // #9855: yellow's heavy bite opens the gape's heart faster
+                p1.coreHp -= q.kind === 'f' && q.crystal === 'y' ? 2
+                    : q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
                 gs.events.push('corehit')
                 if (p1.coreHp <= 0) {
                     p1.dyingT = 170
@@ -2830,7 +2918,9 @@ function runWorld(gs, pad, frozen, pad2) {
             }
             if (struckCore >= 0) {
                 const c = p2.cores[struckCore]
-                c.hp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
+                // #9855: yellow's heavy bite lands on the ports too
+                c.hp -= q.kind === 'f' && q.crystal === 'y' ? 2
+                    : q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
                 gs.lastHitX = p2.x + 14; gs.lastHitY = CORE_Y[struckCore] + p2.swayOff
                 gs.events.push('corehit')
                 if (c.hp <= 0) {
@@ -3323,7 +3413,9 @@ function runWing(gs, pad2, frozen) {
             const dx = tgt.x - pd.x, dy = tgt.y - pd.y
             const m = Math.max(1e-6, Math.hypot(dx, dy))
             if (pd.hand && m <= POD.dock) {
-                gs.pod = { id: pd.id, state: 'attached', x: s.x + POD.noseX, y: s.y, grace: 0 }
+                // #9855: the hand-off carries the ladder — the shell's rungs and
+                // crystal are its own state, and they ride with it to the new nose
+                gs.pod = { id: pd.id, state: 'attached', x: s.x + POD.noseX, y: s.y, grace: 0, level: pd.level, crystal: pd.crystal }
                 w.pod = null
                 gs.events.push('poddock'); gs.events.push('force')
             }
@@ -3339,6 +3431,17 @@ function runWing(gs, pad2, frozen) {
                 gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
                 pd.cd = POD.fireCd
                 gs.events.push('shot')
+            }
+        }
+        // #9855 bullet 2: the wing's ladder climbs the same rungs — seat two's
+        // docked shell fires the same crystal at the same cadence
+        if (!frozen && pd.state === 'attached' && (pd.level ?? 1) >= 2) {
+            pd.fcd = (pd.fcd ?? 0) - 1
+            if (pd.fcd <= 0) {
+                const cr = CRYSTAL_COLORS.includes(pd.crystal) ? pd.crystal : 'r'
+                gs.shots.push({ id: gs.nextId++, x: pd.x + 8, y: pd.y, kind: 'f', size: cr === 'y' ? 1 : 0, pierce: false, hit: [], vy: cr === 'b' ? 1.8 : 0, crystal: cr })
+                pd.fcd = CRYSTAL.cd[cr]
+                gs.events.push('fshot')
             }
         }
         if (pd.state !== 'attached') {
