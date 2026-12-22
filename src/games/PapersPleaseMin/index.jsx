@@ -61,6 +61,12 @@ const GRAIN = (() => { const g = []; let s = 0x2f6a; for (let i = 0; i < 56; i++
 // as a dark one. Seeded at module load, never clock- or seed-keyed, so
 // replay frames stay byte-identical and no probe ever sees the wall.
 const WALL_GRAIN = (() => { const g = []; let s = 0x7a31; for (let i = 0; i < 336; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; g.push((s >>> 7) % 248, (s >>> 3) % 436, s & 7) } return g })()
+// #10099 VOID GRAIN — the same fixed-table speckle for the room right of the
+// jamb (the booth's other untextured surface): (x, y, tone) over the void's
+// own box (CW-264 wide, CHS-STRIP_H tall), x painted with the +264 offset.
+// tone & 7 === 0 reads as a light mote, the rest as a dark one. Seeded at
+// module load, never clock- or seed-keyed: replay frames stay byte-identical.
+const VOID_GRAIN = (() => { const g = []; let s = 0x51c9; for (let i = 0; i < 300; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; g.push((s >>> 7) % 416, (s >>> 3) % 400, s & 7) } return g })()
 const SHIRTS = ['#39466e', '#6e4b7a', '#4b7a5e', '#7a634b']
 // #1989 ONE-OFF CROWD inks — headwear and marks of a life, each its own exact
 // color so papersplay can count them as pixels. Chosen clear of every counted
@@ -888,6 +894,48 @@ const PapersPleaseMinGame = () => {
                 draft.addColorStop(1, 'rgba(118,132,168,0)')
                 ctx.fillStyle = draft
                 ctx.fillRect(440, 0, CW - 440, CHS)
+            }
+            // #10099 VOID MATERIAL — art pass fix #1: the room right of the
+            // jamb was one dead fill with two washes under perception — back
+            // wall, floor and counter front shared a single near-black value,
+            // so the booth had no depth at a glance (the contact sheet's
+            // modeled walls carry torch pools and material; this half carried
+            // neither). Paint-only and deterministic: three panel seams with
+            // a lit top edge, sparse fixed-table concrete motes (the #7750
+            // discipline), and a floor band with its own value + lit junction.
+            // Painted BEFORE every prop, so cards, the bubble, the entrant and
+            // the furniture stay crisp on top. Cool inks only — never
+            // red-dominant (the papersplay red counter) — and every stroke
+            // skips the caption-plate guard (340-380 x 160-200) whose shadow
+            // strip the dark-pixel gate counts at (360,182); the floor band
+            // starts below it. Static: no clock key, replay frames stay
+            // byte-identical.
+            {
+                const guard = (x, y) => x >= 340 && x <= 380 && y >= 160 && y <= 200
+                ctx.save()
+                ctx.beginPath(); ctx.rect(264, 0, CW - 264, CHS - STRIP_H); ctx.clip()
+                // panel seams: dark groove + 1px lit top edge; the middle seam
+                // splits around the caption guard
+                const seam = (y, x0, x1) => {
+                    ctx.fillStyle = 'rgba(0,0,0,0.28)'
+                    ctx.fillRect(x0, y, x1 - x0, 1)
+                    ctx.fillStyle = 'rgba(122,136,172,0.10)'
+                    ctx.fillRect(x0, y + 1, x1 - x0, 1)
+                }
+                seam(96, 264, CW)
+                seam(176, 264, 340); seam(176, 380, CW)
+                seam(256, 264, CW)
+                // concrete motes: sparse dark + rarer light, guard skipped
+                ctx.fillStyle = 'rgba(0,0,0,0.22)'
+                for (let i = 0; i < VOID_GRAIN.length; i += 3) if ((VOID_GRAIN[i + 2] & 7) && !guard(264 + VOID_GRAIN[i], VOID_GRAIN[i + 1])) ctx.fillRect(264 + VOID_GRAIN[i], VOID_GRAIN[i + 1], 1, 1)
+                ctx.fillStyle = 'rgba(154,168,200,0.10)'
+                for (let i = 0; i < VOID_GRAIN.length; i += 3) if (!(VOID_GRAIN[i + 2] & 7) && !guard(264 + VOID_GRAIN[i], VOID_GRAIN[i + 1])) ctx.fillRect(264 + VOID_GRAIN[i], VOID_GRAIN[i + 1], 1, 1)
+                // floor band: its own value + lit junction so the room has ground
+                ctx.fillStyle = 'rgba(0,0,0,0.26)'
+                ctx.fillRect(264, 352, CW - 264, CHS - STRIP_H - 352)
+                ctx.fillStyle = 'rgba(122,136,172,0.12)'
+                ctx.fillRect(264, 351, CW - 264, 1)
+                ctx.restore()
             }
             ctx.fillStyle = COL.wall
             ctx.fillRect(0, 0, 250, CHS)
