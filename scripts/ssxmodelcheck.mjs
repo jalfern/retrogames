@@ -620,9 +620,44 @@ const actzoneGone = await page3.evaluate(() => !document.querySelector('[data-vc
 r.check('stick chips are TAPPABLE — every chip wins its own hit-test, actzone retired on the arm (#10101)',
     chipHits.length === 5 && chipHits.every((h) => h.endsWith(':chip')) && actzoneGone, chipHits.join(' '))
 
+// #10135 — the landscape select column: the outer scrolls, the inner centers.
+// justify-center on an overflow-visible box clipped the header off-screen on a
+// landscape phone (rect probe: header at −60, 2P chip + hint below the fold,
+// unreachable in both directions). This page is the orientation the law bites
+// in — 844×390, fine pointer so the 2P chip renders — and it reads the cure
+// off the live DOM: the container is not overflow-visible, the header is on
+// screen at scroll 0, and a scroll to the bottom brings the chip + hint into
+// view. Pre-fix this leg is red on the exact burial (headerTop < 0,
+// overflowY visible).
+const page4 = await browser.newPage({ viewport: { width: 844, height: 390 } })
+page4.on('pageerror', () => { pageErrors++ })
+await page4.goto(URL, { waitUntil: 'load' })
+await page4.waitForFunction(() => !!window.__ssxTest, null, { timeout: 15000 })
+await page4.waitForTimeout(600)
+await page4.keyboard.press('ArrowRight') // attract -> select
+for (let i = 0; i < 40; i++) { if ((await page4.evaluate(() => window.__ssxTest.probe().screen)) === 'select') break; await page4.waitForTimeout(150) }
+const sel = await page4.evaluate(() => {
+    const cont = document.querySelector('[data-screen="select"]')
+    if (!cont) return null
+    const cs = getComputedStyle(cont)
+    const divs = [...cont.querySelectorAll('div')]
+    const header = divs.find((d) => d.textContent.trim() === 'CHARACTER SELECT')
+    const headerTop = header ? header.getBoundingClientRect().top : -999
+    const scrollable = cont.scrollHeight > cont.clientHeight
+    cont.scrollTop = cont.scrollHeight // the bottom of the column must be reachable
+    const inView = (el) => { const rc = el.getBoundingClientRect(); return rc.top >= -1 && rc.bottom <= innerHeight + 1 }
+    const chip = cont.querySelector('[data-toggle-2p]')
+    const hint = divs[divs.length - 1]
+    return { overflowY: cs.overflowY, headerTop: Math.round(headerTop), scrollable, chipInView: chip ? inView(chip) : null, hintInView: inView(hint) }
+})
+r.check('the landscape select column scrolls instead of clipping its header (#10135)',
+    !!sel && sel.overflowY !== 'visible' && sel.headerTop >= 0 && sel.scrollable && sel.chipInView === true && sel.hintInView === true,
+    sel ? JSON.stringify(sel) : 'no select screen')
+
 r.check('zero page errors', pageErrors === 0, String(pageErrors))
 await page.close()
 await page2.close()
 await page3.close()
+await page4.close()
 await browser.close()
 r.exit()

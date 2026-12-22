@@ -835,7 +835,7 @@ show the actzone; the leg enters by tap, the environment where the law
 bites. Proven failable both ways: prop off → the leg goes red with the exact
 burial (`KeyX:vc=b KeyZ:vc=a KeyV:vc=a`); prop on → 89/89.
 
-**Queued — the landscape select clips itself (844×390).** The select column
+**CLOSED by #10135 — the landscape select clips itself (844×390).** The select column
 is 430px of content in a 390px box with `overflow: visible` +
 `justify-center`: the CHARACTER SELECT header sits at −40px (off-screen, cut
 mid-glyph), the second card row's gates end at 404 (sliced), and the 2P chip
@@ -847,6 +847,18 @@ short phone instead of clipping the headline"); the select never got it. The
 cards stay tappable (row 2 is 91% visible), so this is readability on the
 pick screen, not reachability — but on the orientation a phone actually
 plays in, the screen eats its own header. One wrapper div, one precedent.
+**STRUCK — shipped this session (#10135, branch `forge/ssx-landscapeselect`)**:
+the #9034 wrapper shape on the select column — outer `overflow-y-auto`, inner
+`min-h-full flex flex-col items-center justify-center gap-2` — centers when it
+fits and scrolls on a short phone. The rect probe re-measured at ship time:
+the column had grown to 511px since this bullet was written (header −60..−45,
+2P chip 396..425, hint 437..450 — the climb since round 13 is the career,
+venue and seat-teaching lines), and after the cure the header sits at 0..15
+at scroll 0 while chip + hint come into view at max scroll (121px); desktop
+1280×720 and portrait 390×844 stay centered/fits with no scroll. ssxmodelcheck
+grew a page4 leg pinning the law on a 844×390 fine-pointer page, proven
+failable both ways (outer back to `justify-center` → the leg red on the exact
+burial; restored → 90/90).
 
 ### Scout #10021 round 12 (forge slot a, 2026-12-22) — played: the whole
 slope again on desktop and both phone arms — found: 1 (the stick arm's
