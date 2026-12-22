@@ -233,7 +233,7 @@ section('BEASTS (#9465: the animal owns the floor row)')
         const g = sim.makeGame(meta)
         ok(g.beasts.length === 1, `${meta.name}: ${g.beasts.length} beasts — every mountain walks with exactly one`)
         const e = g.beasts[0]
-        const reach = sim.CFG.hw + sim.BEAST_HW
+        const reach = sim.CFG.hw + e.hw
         ok(e.min - reach > meta.spawn.x,
             `${meta.name}: beast reach ${(e.min - reach).toFixed(2)} touches the spawn ${meta.spawn.x} — an idle climber dies before the walk`)
         ok(e.max < 5,
@@ -286,7 +286,7 @@ section('THE HAMMER (#9556: the floor has counterplay)')
         const meta = buildLevel(i)
         const g = sim.makeGame(meta)
         ok(!!g.hammer, `${meta.name}: no hammer post stocked`)
-        const reach = sim.CFG.hw + sim.BEAST_HW
+        const reach = sim.CFG.hw + g.beasts[0].hw
         ok(meta.hammer[0] + 1.3 < meta.beasts[0].min - reach,
             `${meta.name}: the hammer post's grab zone touches the beast band — grabbing it is a gamble, not a detour`)
     }
@@ -533,6 +533,83 @@ section('DETERMINISM (the attract demo IS a replay of this solve)')
 }
 
 // --------------------------------------------------------------- mutations ------
+{
+    // The bear (#9962 scout round 2): the original's charging animal on the
+    // two later mountains. The march is the topi's; the sweep is the bear's —
+    // crouch tell, fence-capped charge, calm — and the commit law keeps the
+    // planner's proof its own: only a GROUNDED body inside the reach is ever
+    // charged, so a hop passes over, a stun-walk passes sleep, and the hop
+    // gate's waiting body holds outside the fence.
+    section('the bear (#9962)')
+    ok(LEVELS[0].beasts[0].kind !== 'bear' && LEVELS[1].beasts[0].kind === 'bear' && LEVELS[2].beasts[0].kind === 'bear',
+        'roster: FIRST FROST marches the topi, CONDOR PASS and THE STACK walk the bear')
+    {
+        // an idle spawn never charges: the bear patrols, the tell stays quiet
+        const g = sim.makeGame(buildLevel(1))
+        let stirred = false
+        for (let t = 0; t < 300 && !stirred; t++) {
+            sim.step(g)
+            stirred = g.beasts[0].tell > 0 || g.beasts[0].charge > 0
+        }
+        ok(!stirred, `idle spawn: the bear charged a climber that never walked (tell ${g.beasts[0].tell}, charge ${g.beasts[0].charge})`)
+    }
+    {
+        // grounded prey inside the reach: the tell, then a fence-capped sweep that downs
+        const g = sim.makeGame(buildLevel(1))
+        const e = g.beasts[0]
+        g.climbers[0].x = 4.3; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        let tellAt = -1, chargeSeen = 0, capped = true, downAt = -1
+        for (let t = 0; t < 240; t++) {
+            sim.step(g)
+            if (tellAt < 0 && e.tell > 0) tellAt = t
+            if (e.charge > 0) {
+                chargeSeen++
+                if (e.x < e.min - 0.01 || e.x > e.max + 0.01) capped = false
+            }
+            if (downAt < 0 && g.climbers[0].down) downAt = t
+        }
+        ok(tellAt >= 0, 'grounded prey inside the reach: the bear never told')
+        ok(chargeSeen > 3, `the tell never became a sweep (${chargeSeen} charge ticks — a 1-cell fence caps the lunge near 9)`)
+        ok(capped, 'the sweep left its fence — a waiting body outside the band was reached')
+        ok(downAt >= 0, 'the sweep never downed the prey it committed to')
+    }
+    {
+        // airborne prey is not prey: a proven hop passes over the sweep
+        const g = sim.makeGame(buildLevel(1))
+        const e = g.beasts[0]
+        g.climbers[0].x = 4.3; g.climbers[0].y = 30.4; g.climbers[0].grounded = false; g.climbers[0].vy = -0.1
+        let stirred = false
+        for (let t = 0; t < 160; t++) {
+            sim.step(g)
+            if (e.tell > 0 || e.charge > 0) stirred = true
+        }
+        ok(!stirred, 'airborne prey inside the reach: the bear charged a hopping climber')
+    }
+    {
+        // the hammer's arc still answers the bear: sleep, and no commit while asleep
+        const g = sim.makeGame(buildLevel(1))
+        const e = g.beasts[0]
+        g.climbers[0].x = e.x - 0.8; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        g.hammerTaken = true; g.hammerWho = 0; g.hammerT = 60; g.swingT = 0
+        let slept = false, stirred = false, baseline = 0
+        for (let t = 0; t < 120; t++) {
+            sim.step(g)
+            if (e.stun > 0) { if (!slept) { slept = true; baseline = e.tell + e.charge }; if (e.tell + e.charge > baseline) stirred = true }
+        }
+        ok(slept, 'the hammer arc never stunned the bear')
+        ok(!stirred, 'a sleeping bear committed a fresh tell or sweep — the stun is not a shield against the commit')
+    }
+    {
+        // the dodge law by height: the bear stands 1.35 and a full jump rises
+        // 2.1 — the open approach keeps clearing it. The hop itself is proven
+        // where it matters: the gate's hopSafe dry-run against the live bear
+        // on M2/M3 (the route pins above), which is the same clone-and-survive
+        // idiom this height law only bounds.
+        ok(sim.BEAST_KINDS.bear.h < 2.1 && sim.BEAST_KINDS.bear.h > sim.BEAST_KINDS.topi.h,
+            `the bear's height ${sim.BEAST_KINDS.bear.h} must sit between the topi's ${sim.BEAST_KINDS.topi.h} and the jump rise 2.1`)
+    }
+}
+
 if (MUT) {
     section('MUTATIONS — each one MUST turn an honest check red')
     const tryMut = (name, apply, probe) => {
@@ -547,6 +624,14 @@ if (MUT) {
     }
     tryMut('dig=false (ice never breaks)', { dig: false }, () => plan(sim.makeGame(buildLevel(0))).ok)
     tryMut('shoulder=false (no head-stand)', { shoulder: false }, () => plan(sim.makeGame(buildLevel(2))).ok)
+    tryMut('charge=false (the bear never sweeps)', { charge: false }, () => {
+        const g = sim.makeGame(buildLevel(1))
+        const e = g.beasts[0]
+        g.climbers[0].x = 4.3; g.climbers[0].y = sim.H - 2; g.climbers[0].grounded = true
+        let swept = false
+        for (let t = 0; t < 240; t++) { sim.step(g); if (e.tell > 0 || e.charge > 0) swept = true }
+        return swept
+    })
     tryMut('climb=0 (no upward hold)', { climb: 0 }, () => plan(sim.makeGame(buildLevel(0))).ok)
     tryMut('jumpV=0 (no jumps at all)', { jumpV: 0 }, () => plan(sim.makeGame(buildLevel(2))).ok)
     tryMut('moveRight=false (P1 key path dead)', { moveRight: false }, () => plan(sim.makeGame(buildLevel(0))).ok)

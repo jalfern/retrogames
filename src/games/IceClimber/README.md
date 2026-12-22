@@ -117,6 +117,11 @@ and the audit pins it (`revive=false` must fail the forced-accident pin).
   no-op ticks the autopilot pushed after its own carrot grab. Reproducing
   the solve means reproducing the planner's bookkeeping, not just the physics.
 
+**The bear (#9962):** hunched umber over the same moonlit rim — shoulder
+hump, low head, snout, heavy trot. The crouch IS the tell: body low, dust
+behind, eye wide; the sweep leans into its own lane with streaks. 1.35 cells
+tall: the open approach's full jump (rise 2.1) still clears it by height.
+
 ## Honest gaps (scout play-as-player round, 2026-12-20, #9465)
 
 Played as a player on desktop (1280×720, both key sets, organic bore +
@@ -217,3 +222,36 @@ portrait keeps HUD, stage name and pad out of each other's way.
   and the shelf, so the empty floor is well right of the massif). `watchphonecheck`
   carries the named override pin. No sim, no mechanics, no game-behaviour
   change.
+
+## Honest gaps (scout play-as-player round, 2026-12-22, #9962)
+
+Played as a player on desktop (1280×720, real keys, both key sets) and on
+phone (390×844 portrait, 844×390 landscape, trusted CDP touch holds):
+attract, the hammer detour, the beast band, the bore, the thief's window,
+the shoulder stack, and the phone pad ownership matrix. Player-visible gaps
+against the NES original (Ice Climber, 1984), worst first:
+
+- **The floor was one marcher, and the hammer answered it.** Every mountain
+  walked a single tri-wave patroller, and the hammer post — a detour that is
+  never a gamble, on every mountain — hands out a self-swinging shield that
+  stuns it on arrival: a real-key run walked the band unscathed with the
+  beast asleep (`stun 144`), and the march never threatened a standing body.
+  The original's floor is a roster — Topi marching, polar bears charging —
+  and the clone had no animal that could punish standing still.
+  **Built this round:** the polar bear on CONDOR PASS and THE STACK (FIRST
+  FROST keeps the teaching march). Same patrol fence and phase as the topi —
+  the hop gate's timing is unchanged and the route is byte-identical — but a
+  grounded climber inside the band's reach earns a 24-tick crouch tell, then
+  a 40-tick fence-capped lunge at 0.11/tick, then 150 ticks of calm. Air is
+  a hop passing over, sleep is a stun-walk, the gate's waiting body holds
+  outside the fence: the sweep commits only against a body actually standing
+  in the danger zone, so the dodge law, the shield law and the planner's
+  proof all keep their own. `icecheck` pins the roster, the idle-spawn
+  quiet, the tell→sweep→down chain, the fence cap, the airborne exemption,
+  the sleeping bear, the height law and the `charge=false` mutant.
+- **Remaining, not built this round:** a revived climber standing in the band
+  is re-downed when the 1.5 s invulnerability expires next to an awake
+  animal (observed live: `down, revive, down, revive` while P2 stood by) —
+  the revive law and the band law fight with no exit between them. And the
+  play-mode WATCH pill overlaps the massif's top-left ice corner on desktop
+  1280×720 (draw-only; the bore column and the shelf stay clear).

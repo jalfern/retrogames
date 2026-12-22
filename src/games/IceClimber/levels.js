@@ -24,6 +24,17 @@
 // be a wall, not a dodge. The band's left reach (min - 0.75) stays clear of
 // the spawn at 2.5, so an idle climber is never touched before the walk.
 //
+// Two species (#9962 scout round 2): FIRST FROST keeps the marching topi
+// (min 3.4, reach 0.75). CONDOR PASS and THE STACK walk the BEAR instead —
+// the original's charging animal — on a narrower fence (min 3.8; reach 0.85
+// at hw 0.55, same fence as the topi — reach 0.85 clears the spawn by 0.05,
+// the band law re-reads e.hw). The bear patrols the same wave and
+// then sweeps: a 24-tick crouch, a 40-tick fence-capped charge, 150 ticks of
+// calm. The sweep commits only with a GROUNDED climber inside the reach — a
+// proven hop passes over it in air, a stun-walk passes a sleeping bear, the
+// hop gate's waiting body holds at the fence outside the zone — so the sweep
+// is the bear's and the planner's proof stays its own.
+//
 // The hammer (#9556): every mountain stocks one at the trailhead post, col 1
 // row 31 — one cell above the floor, west of the beast band's whole reach
 // (min fence 3.4 - 0.75 = 2.65), so grabbing it is a detour, never a gamble.
@@ -77,7 +88,7 @@ export const LEVELS = [
         name: 'CONDOR PASS',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31],
         birds: [{ x: 12.6, y: 4.5, min: 8.9, max: 13.2, spd: 0.04, dir: -1 }],
-        beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.03, dir: -1 }],
+        beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.035, dir: -1, kind: 'bear' }],
         proves: ['dig', 'dodge'],
         build: () => mountain({ spur: true }),
     },
@@ -90,7 +101,7 @@ export const LEVELS = [
         // a head (two cells up, short arm) cannot lean the last step.
         name: 'THE STACK',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 1], hammer: [1, 31],
-        beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.035, dir: -1 }],
+        beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.035, dir: -1, kind: 'bear' }],
         proves: ['dig', 'shoulder'],
         build: () => mountain({ high: true, stack: true }),
     },
