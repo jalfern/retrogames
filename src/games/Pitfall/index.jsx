@@ -3012,8 +3012,8 @@ const PitfallGame = () => {
                     // in the sky, and the #4964 offer wink was a sub-pixel tick.
                     // Now: a stepped chain of 8px color-RAM chunks down the swing
                     // line (the 2600's own playfield weight — flat squares, never
-                    // a curve, per the look page), square leaf nodes every 40px
-                    // alternating sides, and a 12px knot node at the tip so the
+                    // a curve, per the look page), leaf nodes stepping every 24px
+                    // alternating sides with an interclump (#9819 r4), and a 12px knot node at the tip so the
                     // wink can flash a 16px white square that reads at phone
                     // scale. Draw-time only: the pendulum, the honest grab box
                     // (#5052) and the hash hear zero bytes.
@@ -3039,15 +3039,31 @@ const PitfallGame = () => {
                         ctx.fillStyle = '#345C1C'
                         ctx.fillRect(cx - 1, cy - 1, 3, 3)
                     }
-                    // leaf nodes every 40px, alternating sides of the band
-                    for (let s = 40; s < obj.length - 20; s += 40) {
-                        const side = (Math.floor(s / 40) % 2 === 0) ? 1 : -1
+                    // Leaf nodes every 24px, alternating sides of the band —
+                    // #9819 r4 item 3: the round-4 frame read the rope as a
+                    // bare diagonal with six beads; the original liana carried
+                    // more foliage. Now each bright node wears a 4px dark core
+                    // and a 6x4 clumped tooth under it (the canopy's own tooth
+                    // language, #7065), and a darker 6px clump interleaves on
+                    // the far side at each midpoint — foliage down the whole
+                    // rope, not beads on a string. Deterministic alternation,
+                    // no rng; draw-time only, the pendulum and grab box hear
+                    // zero bytes.
+                    for (let s = 24; s < obj.length - 16; s += 24) {
+                        const side = (Math.floor(s / 24) % 2 === 0) ? 1 : -1
                         const lx = obj.pivotX + dx * s + px * 9 * side
                         const ly = obj.pivotY + dy * s + py * 9 * side
                         ctx.fillStyle = '#6C9850'
                         ctx.fillRect(lx - 5, ly - 5, 10, 10)
                         ctx.fillStyle = '#345C1C'
                         ctx.fillRect(lx - 2, ly - 2, 4, 4)
+                        ctx.fillRect(lx - 3, ly + 5, 6, 4) // clumped tooth, hangs down
+                        if (s + 12 < obj.length - 24) {
+                            // interclump: darker foliage on the far side of the node
+                            const mx = obj.pivotX + dx * (s + 12) - px * 8 * side
+                            const my = obj.pivotY + dy * (s + 12) - py * 8 * side
+                            ctx.fillRect(mx - 3, my - 3, 6, 6)
+                        }
                     }
                     // #5052 — the offer wink: from the bank, a jump NOW meets the
                     // tip at the apex (the reel's own lead law, shown to the eye).
