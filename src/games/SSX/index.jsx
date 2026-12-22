@@ -2816,139 +2816,152 @@ const SSXGame = () => {
                    ride. The picked card rides every start of the session;
                    seat 0's neutral all-rounder is the default, so the
                    unpicked flow is untouched. */
-                <div data-screen="select" className="absolute inset-0 z-20 pointer-events-auto bg-black/70 flex flex-col items-center justify-center gap-2 px-3 font-mono">
-                    {/* #8639 scout (slot a): the select is a one-way door on a
-                        phone — the card tap IS browse + ride (#8046), so the
-                        pick commits the run and the screen carried no other
-                        control. This chip is the cancel the desktop leg gets
-                        from Esc, in the screen's own tile language, on every
-                        platform; same law, back to the title, sim untouched.
-                        top-20, not top-14: the arcade chrome's fixed z-[60]
-                        pills own the left edge (ARCADE y12-41, FEEDBACK
-                        y44-73 at 390px) and this z-20 chip sat underneath
-                        them — a player's tap opened FEEDBACK instead of
-                        leaving (prod probe, #8639 follow-up). */}
-                    <button type="button" data-screen-back="1"
-                        onPointerDown={(e) => { e.stopPropagation(); setMode('attract') }}
-                        className="pointer-events-auto absolute left-3 top-20 rounded border border-cyan-300/30 bg-black/60 px-3 py-1.5 text-[10px] tracking-[0.25em] text-cyan-200/80 transition-colors hover:border-cyan-300/60 hover:text-cyan-50">
-                        ← BACK
-                    </button>
-                    <div className="text-[10px] tracking-[0.4em] text-cyan-300/80">CHARACTER SELECT</div>
-                    <div className="text-2xl font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[selIdx].name}</div>
-                    <div className="text-[10px] tracking-[0.3em] text-cyan-200/70">{ROSTER[selIdx].klass}</div>
-                    {/* #9002 scout: the career line — the rank the XP walked and
-                        the medal tally, so the select wears what the mountain
-                        keeps (the original's select showed the rider's standing). */}
-                    <div data-career-line="1" className="text-[10px] tracking-[0.25em] text-cyan-200/80">
-                        RANK {rankFor(career.xp)} · GOLD {career.medals.GOLD} · SILVER {career.medals.SILVER} · BRONZE {career.medals.BRONZE}
-                    </div>
-                    {/* #8002 item 4 stage 2 — the ladder on the header: a
-                        locked seat names its gate, the way the select teaches
-                        the earn law without a menu. */}
-                    {!unlocked.includes(selIdx) && (
-                        <div className="text-[10px] tracking-[0.2em] text-yellow-300" style={{ textShadow: '1px 1px 0 #000' }}>LOCKED — EARN: {ROSTER[selIdx].earn}</div>
-                    )}
-                    {/* #9023: the secret venue row — the pending mode's earned
-                        spine, in the select's own tile language. Locked it wears
-                        ??? and the gate it demands (the teaser, the way the
-                        locked cards tease); earned it toggles the ride onto the
-                        venue — ↑↓ on a keyboard, a tap on a phone (the 2P
-                        chip's path). Race has no venue, so the row hides and
-                        the keys idle. */}
-                    {(() => {
-                        const v = venueForMode(pendingModeRef.current)
-                        if (!v) return null
-                        const owned = venues.includes(v.id)
-                        const on = venueOn && owned
-                        return (
-                            <button type="button" data-venue={v.id} data-locked={owned ? undefined : '1'} data-on={on ? '1' : undefined}
-                                onPointerDown={(e) => { e.stopPropagation(); toggleVenueRef.current?.() }}
-                                className={`pointer-events-auto mt-1 rounded border px-3 py-1.5 text-[10px] tracking-[0.25em] transition-colors ${!owned ? 'border-cyan-300/15 bg-black/60 text-cyan-200/40' : on ? 'border-yellow-300 bg-cyan-950/80 text-yellow-200' : 'border-cyan-300/30 bg-black/60 text-cyan-200/80 hover:border-cyan-300/60 hover:text-cyan-50'}`}>
-                                {owned ? `SECRET VENUE · ${v.name} · ${on ? 'ON' : 'OFF'} · ↑↓` : `??? SECRET VENUE · EARN: ${v.earn}`}
-                            </button>
-                        )
-                    })()}
-                    {/* #8164 item 1 — the phone leg: the cards cannot fit one
-                        390px row, and an accidental wrap made the locked cards
-                        taller than their neighbours so the LOCKED — EARN text
-                        crowded the stat bars. On a phone the ladder is a
-                        deliberate grid (wider cells, equal heights, the lock
-                        row pinned to the card foot); from sm up it is centred
-                        wrapped rows. #9024 grew the roster to eight seats, so
-                        the desktop cap holds exactly FOUR 96px cards per row
-                        (4x96 + 3x8 = 416px) — a clean 4+4 ladder instead of
-                        a 6+2 stutter; the phone grid takes 3+3+2. */}
-                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:max-w-[26rem] mt-1">
-                        {ROSTER.map((r, i) => {
-                            // #8002 item 4 stage 2 — an earned seat rides dim
-                            // with its gate named; browsing still cycles
-                            // through the locks (the lock is the tease) and
-                            // tapping one refuses with the blip.
-                            const locked = !unlocked.includes(i)
-                            return (
-                            <button key={r.name} type="button" data-rider={r.name} data-locked={locked ? '1' : undefined}
-                                onPointerDown={(e) => { e.stopPropagation(); selIdxRef.current = i; setSelIdx(i); if (locked) refuseRef.current?.(); else confirmSelRef.current?.() }}
-                                className={`pointer-events-auto flex flex-col w-full sm:w-24 rounded border px-2 py-1.5 text-left transition-colors ${locked ? 'bg-black/60 border-cyan-300/15 opacity-55' : i === selIdx ? 'bg-cyan-950/80 border-yellow-300' : 'bg-black/60 border-cyan-300/30'}`}
-                                style={{ boxShadow: !locked && i === selIdx ? '0 0 12px rgba(253,224,71,0.35)' : undefined }}>
-                                {/* #9034 fix #1 — the likeness: a code-drawn bust
-                                    per seat in the seat's own colour, so the pick
-                                    reads at a glance. The original's select wore a
-                                    face per seat; eight colour dots failed the
-                                    sameness test (docs/shots/ssx/roster8-select.png). */}
-                                <div className="rounded-sm border border-white/10 bg-black/50 flex items-center justify-center py-0.5"
-                                    style={i === selIdx && !locked ? { borderColor: 'rgba(253,224,71,0.45)' } : undefined}>
-                                    <RiderPortrait seat={i} color={RIDER_COLORS[i]} selected={i === selIdx && !locked} height={34} />
-                                </div>
-                                <div className="flex items-center gap-1.5 mt-1">
-                                    <span className={`text-[11px] font-bold tracking-wider ${i === selIdx ? 'text-yellow-200' : 'text-cyan-100'}`}>{r.name}</span>
-                                </div>
-                                <div className="text-[8px] tracking-[0.18em] text-cyan-200/60 mt-0.5">{r.klass}</div>
-                                {[['top', 'SPD'], ['spin', 'SPN'], ['tuck', 'TCK']].map(([k, lab]) => (
-                                    <div key={k} className="flex items-center gap-1 mt-0.5">
-                                        <span className="text-[7px] tracking-widest text-cyan-200/60 w-7 shrink-0">{lab}</span>
-                                        <span className="h-1 flex-1 rounded bg-black/60 overflow-hidden">
-                                            <span className="block h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: `${Math.max(6, Math.min(100, ((r.stats[k] - 0.94) / 0.14) * 100))}%` }} />
-                                        </span>
-                                    </div>
-                                ))}
-                                {locked && <div className="text-[7px] tracking-[0.14em] text-yellow-300/90 mt-auto pt-1">LOCKED — EARN: {r.earn}</div>}
-                            </button>
-                            )
-                        })}
-                    </div>
-                    {/* #9022: the couch 2P chip — one keyboard, two seats (P2
-                        rides the left half of the keys; P1 keeps the right).
-                        Fine-pointer screens only: a phone has no second
-                        driver (Jon's multiplayer law), and the select screen
-                        is offline by construction, so the chip never meets a
-                        lobby. T is the keyboard path to the same toggle. */}
-                    {FINE_POINTER && (
-                        <button type="button" data-toggle-2p="1"
-                            onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.blur() }}
-                            onClick={() => toggle2PRef.current?.()}
-                            className={`pointer-events-auto mt-1 rounded border px-3 py-1.5 text-[10px] tracking-[0.25em] transition-colors ${twoP ? 'border-fuchsia-300 bg-fuchsia-950/70 text-fuchsia-200' : 'border-cyan-300/30 bg-black/60 text-cyan-200/80 hover:border-cyan-300/60 hover:text-cyan-50'}`}>
-                            COUCH 2P · {twoP ? 'ON' : 'OFF'} · T
+                <div data-screen="select" className="absolute inset-0 z-20 pointer-events-auto bg-black/70 overflow-y-auto px-3 font-mono">
+                    {/* #10135 — the #9034 cure on the select column: the outer
+                        scrolls, the inner centers. justify-center on an
+                        overflow-visible box clipped the header off-screen on a
+                        landscape phone (511px of content in a 390px box,
+                        measured by rect probe: header at −60, 2P chip + hint
+                        below the fold) and overflow visible cannot scroll —
+                        unreachable in both directions. min-h-full centers when
+                        it fits (desktop and portrait unchanged) and the outer
+                        scrolls on a short phone instead of clipping. Same
+                        shape as the result sheet (#9034); one wrapper div, one
+                        precedent. */}
+                    <div className="min-h-full flex flex-col items-center justify-center gap-2">
+                        {/* #8639 scout (slot a): the select is a one-way door on a
+                            phone — the card tap IS browse + ride (#8046), so the
+                            pick commits the run and the screen carried no other
+                            control. This chip is the cancel the desktop leg gets
+                            from Esc, in the screen's own tile language, on every
+                            platform; same law, back to the title, sim untouched.
+                            top-20, not top-14: the arcade chrome's fixed z-[60]
+                            pills own the left edge (ARCADE y12-41, FEEDBACK
+                            y44-73 at 390px) and this z-20 chip sat underneath
+                            them — a player's tap opened FEEDBACK instead of
+                            leaving (prod probe, #8639 follow-up). */}
+                        <button type="button" data-screen-back="1"
+                            onPointerDown={(e) => { e.stopPropagation(); setMode('attract') }}
+                            className="pointer-events-auto absolute left-3 top-20 rounded border border-cyan-300/30 bg-black/60 px-3 py-1.5 text-[10px] tracking-[0.25em] text-cyan-200/80 transition-colors hover:border-cyan-300/60 hover:text-cyan-50">
+                            ← BACK
                         </button>
-                    )}
-                    {twoP && (
-                        /* #9986 scout round 11: seating P2 is the moment to
-                            teach the seat — the chip says WHO (ON/OFF · T),
-                            this says HOW: the left-half law P2 rides, in the
-                            select's own type. Gone the instant 2P is OFF, and
-                            twoP is fine-pointer-gated by construction, so the
-                            touch path never meets it (Jon's multiplayer law:
-                            a phone has no second driver). */
-                        <div className="text-[9px] tracking-[0.25em] text-fuchsia-200/80 mt-1 max-w-[26rem] text-center">
-                            P2 RIDES THE LEFT KEY HALF · A/D STEER · W TUCK · S SCRUB · F JUMP · G BST · H GRAB · B INVERT · Q/E FLIP
+                        <div className="text-[10px] tracking-[0.4em] text-cyan-300/80">CHARACTER SELECT</div>
+                        <div className="text-2xl font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[selIdx].name}</div>
+                        <div className="text-[10px] tracking-[0.3em] text-cyan-200/70">{ROSTER[selIdx].klass}</div>
+                        {/* #9002 scout: the career line — the rank the XP walked and
+                            the medal tally, so the select wears what the mountain
+                            keeps (the original's select showed the rider's standing). */}
+                        <div data-career-line="1" className="text-[10px] tracking-[0.25em] text-cyan-200/80">
+                            RANK {rankFor(career.xp)} · GOLD {career.medals.GOLD} · SILVER {career.medals.SILVER} · BRONZE {career.medals.BRONZE}
                         </div>
-                    )}
-                    {/* #8639: the hint quotes keys on a device that has none of
-                        them — on touch it teaches the tap law instead (title
-                        screen already adapts its copy the same way). */}
-                    <div className="text-[9px] tracking-[0.3em] text-cyan-200/60 mt-1">
-                        {TOUCH_PAD
-                            ? `TAP A CARD TO RIDE · TAP ← BACK TO LEAVE${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`
-                            : `← → BROWSE · SPACE RIDE · ESC BACK${FINE_POINTER ? ' · T 2P' : ''}${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`}
+                        {/* #8002 item 4 stage 2 — the ladder on the header: a
+                            locked seat names its gate, the way the select teaches
+                            the earn law without a menu. */}
+                        {!unlocked.includes(selIdx) && (
+                            <div className="text-[10px] tracking-[0.2em] text-yellow-300" style={{ textShadow: '1px 1px 0 #000' }}>LOCKED — EARN: {ROSTER[selIdx].earn}</div>
+                        )}
+                        {/* #9023: the secret venue row — the pending mode's earned
+                            spine, in the select's own tile language. Locked it wears
+                            ??? and the gate it demands (the teaser, the way the
+                            locked cards tease); earned it toggles the ride onto the
+                            venue — ↑↓ on a keyboard, a tap on a phone (the 2P
+                            chip's path). Race has no venue, so the row hides and
+                            the keys idle. */}
+                        {(() => {
+                            const v = venueForMode(pendingModeRef.current)
+                            if (!v) return null
+                            const owned = venues.includes(v.id)
+                            const on = venueOn && owned
+                            return (
+                                <button type="button" data-venue={v.id} data-locked={owned ? undefined : '1'} data-on={on ? '1' : undefined}
+                                    onPointerDown={(e) => { e.stopPropagation(); toggleVenueRef.current?.() }}
+                                    className={`pointer-events-auto mt-1 rounded border px-3 py-1.5 text-[10px] tracking-[0.25em] transition-colors ${!owned ? 'border-cyan-300/15 bg-black/60 text-cyan-200/40' : on ? 'border-yellow-300 bg-cyan-950/80 text-yellow-200' : 'border-cyan-300/30 bg-black/60 text-cyan-200/80 hover:border-cyan-300/60 hover:text-cyan-50'}`}>
+                                    {owned ? `SECRET VENUE · ${v.name} · ${on ? 'ON' : 'OFF'} · ↑↓` : `??? SECRET VENUE · EARN: ${v.earn}`}
+                                </button>
+                            )
+                        })()}
+                        {/* #8164 item 1 — the phone leg: the cards cannot fit one
+                            390px row, and an accidental wrap made the locked cards
+                            taller than their neighbours so the LOCKED — EARN text
+                            crowded the stat bars. On a phone the ladder is a
+                            deliberate grid (wider cells, equal heights, the lock
+                            row pinned to the card foot); from sm up it is centred
+                            wrapped rows. #9024 grew the roster to eight seats, so
+                            the desktop cap holds exactly FOUR 96px cards per row
+                            (4x96 + 3x8 = 416px) — a clean 4+4 ladder instead of
+                            a 6+2 stutter; the phone grid takes 3+3+2. */}
+                        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:max-w-[26rem] mt-1">
+                            {ROSTER.map((r, i) => {
+                                // #8002 item 4 stage 2 — an earned seat rides dim
+                                // with its gate named; browsing still cycles
+                                // through the locks (the lock is the tease) and
+                                // tapping one refuses with the blip.
+                                const locked = !unlocked.includes(i)
+                                return (
+                                <button key={r.name} type="button" data-rider={r.name} data-locked={locked ? '1' : undefined}
+                                    onPointerDown={(e) => { e.stopPropagation(); selIdxRef.current = i; setSelIdx(i); if (locked) refuseRef.current?.(); else confirmSelRef.current?.() }}
+                                    className={`pointer-events-auto flex flex-col w-full sm:w-24 rounded border px-2 py-1.5 text-left transition-colors ${locked ? 'bg-black/60 border-cyan-300/15 opacity-55' : i === selIdx ? 'bg-cyan-950/80 border-yellow-300' : 'bg-black/60 border-cyan-300/30'}`}
+                                    style={{ boxShadow: !locked && i === selIdx ? '0 0 12px rgba(253,224,71,0.35)' : undefined }}>
+                                    {/* #9034 fix #1 — the likeness: a code-drawn bust
+                                        per seat in the seat's own colour, so the pick
+                                        reads at a glance. The original's select wore a
+                                        face per seat; eight colour dots failed the
+                                        sameness test (docs/shots/ssx/roster8-select.png). */}
+                                    <div className="rounded-sm border border-white/10 bg-black/50 flex items-center justify-center py-0.5"
+                                        style={i === selIdx && !locked ? { borderColor: 'rgba(253,224,71,0.45)' } : undefined}>
+                                        <RiderPortrait seat={i} color={RIDER_COLORS[i]} selected={i === selIdx && !locked} height={34} />
+                                    </div>
+                                    <div className="flex items-center gap-1.5 mt-1">
+                                        <span className={`text-[11px] font-bold tracking-wider ${i === selIdx ? 'text-yellow-200' : 'text-cyan-100'}`}>{r.name}</span>
+                                    </div>
+                                    <div className="text-[8px] tracking-[0.18em] text-cyan-200/60 mt-0.5">{r.klass}</div>
+                                    {[['top', 'SPD'], ['spin', 'SPN'], ['tuck', 'TCK']].map(([k, lab]) => (
+                                        <div key={k} className="flex items-center gap-1 mt-0.5">
+                                            <span className="text-[7px] tracking-widest text-cyan-200/60 w-7 shrink-0">{lab}</span>
+                                            <span className="h-1 flex-1 rounded bg-black/60 overflow-hidden">
+                                                <span className="block h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: `${Math.max(6, Math.min(100, ((r.stats[k] - 0.94) / 0.14) * 100))}%` }} />
+                                            </span>
+                                        </div>
+                                    ))}
+                                    {locked && <div className="text-[7px] tracking-[0.14em] text-yellow-300/90 mt-auto pt-1">LOCKED — EARN: {r.earn}</div>}
+                                </button>
+                                )
+                            })}
+                        </div>
+                        {/* #9022: the couch 2P chip — one keyboard, two seats (P2
+                            rides the left half of the keys; P1 keeps the right).
+                            Fine-pointer screens only: a phone has no second
+                            driver (Jon's multiplayer law), and the select screen
+                            is offline by construction, so the chip never meets a
+                            lobby. T is the keyboard path to the same toggle. */}
+                        {FINE_POINTER && (
+                            <button type="button" data-toggle-2p="1"
+                                onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.blur() }}
+                                onClick={() => toggle2PRef.current?.()}
+                                className={`pointer-events-auto mt-1 rounded border px-3 py-1.5 text-[10px] tracking-[0.25em] transition-colors ${twoP ? 'border-fuchsia-300 bg-fuchsia-950/70 text-fuchsia-200' : 'border-cyan-300/30 bg-black/60 text-cyan-200/80 hover:border-cyan-300/60 hover:text-cyan-50'}`}>
+                                COUCH 2P · {twoP ? 'ON' : 'OFF'} · T
+                            </button>
+                        )}
+                        {twoP && (
+                            /* #9986 scout round 11: seating P2 is the moment to
+                                teach the seat — the chip says WHO (ON/OFF · T),
+                                this says HOW: the left-half law P2 rides, in the
+                                select's own type. Gone the instant 2P is OFF, and
+                                twoP is fine-pointer-gated by construction, so the
+                                touch path never meets it (Jon's multiplayer law:
+                                a phone has no second driver). */
+                            <div className="text-[9px] tracking-[0.25em] text-fuchsia-200/80 mt-1 max-w-[26rem] text-center">
+                                P2 RIDES THE LEFT KEY HALF · A/D STEER · W TUCK · S SCRUB · F JUMP · G BST · H GRAB · B INVERT · Q/E FLIP
+                            </div>
+                        )}
+                        {/* #8639: the hint quotes keys on a device that has none of
+                            them — on touch it teaches the tap law instead (title
+                            screen already adapts its copy the same way). */}
+                        <div className="text-[9px] tracking-[0.3em] text-cyan-200/60 mt-1">
+                            {TOUCH_PAD
+                                ? `TAP A CARD TO RIDE · TAP ← BACK TO LEAVE${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`
+                                : `← → BROWSE · SPACE RIDE · ESC BACK${FINE_POINTER ? ' · T 2P' : ''}${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`}
+                        </div>
                     </div>
                 </div>
             )}
