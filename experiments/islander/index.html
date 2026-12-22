@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tidebell · The last dry letter</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#b9e0d5;color:#173e41;font:16px system-ui,sans-serif}
+canvas{display:block;width:100%;height:100dvh}
+header,nav{position:fixed;left:50%;transform:translateX(-50%);text-align:center;width:100%;padding:0 10px}
+header{top:max(env(safe-area-inset-top),4%);pointer-events:none}
+small{font-weight:700;letter-spacing:.22em;font-size:11px}
+h1{margin:.3em 0;font:italic 27px Georgia,serif}
+nav{bottom:max(env(safe-area-inset-bottom),5%);display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+button{border:0;border-radius:2em;background:#fff9e9;color:inherit;font:600 14px system-ui;padding:0 14px;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{background:#153c40;color:#fff9e9}
+</style>
+<canvas></canvas>
+<header><small>TIDEBELL &nbsp; / &nbsp; NELL</small><h1>The last dry letter</h1><output aria-live="polite"></output></header>
+<nav><button id="walk" aria-pressed="false">Walk</button><button id="side" aria-pressed="false">Profile</button><button id="far" aria-pressed="false">Game size</button><button id="pause" aria-pressed="false">Pause</button></nav>
+<script type="module">
+import * as T from 'three'
+const canvas = document.querySelector('canvas')
+const renderer = new T.WebGLRenderer({canvas, antialias:true})
+const camera = new T.OrthographicCamera(-1, 1, 1, -1, .01, 60)
+const scene = new T.Scene()
+scene.background = new T.Color(0xb9e0d5)
+const sun = new T.DirectionalLight(0xffe1b5, 2.1)
+sun.position.set(-3, 6, 4)
+scene.add(sun, new T.HemisphereLight(0xfff8ee, 0x92b6bb, 2))
+const pier = new T.Group()
+scene.add(pier)
+const board = new T.BoxGeometry(2.5, .12, .195)
+const woods = [0xd5ac7e,0xd2a67b,0xd9b389,0xd4ad85].map(color=>new T.MeshStandardMaterial({color}))
+for(let i=-85;i<=85;i++){
+  const plank=new T.Mesh(board,woods[(i+88)%4])
+  plank.position.set(0,-.06,.2*i)
+  pier.add(plank)
+}
+function disk(radius, color, y, opacity=1) {
+  const m=new T.Mesh(new T.CircleGeometry(radius,64),new T.MeshBasicMaterial({color,transparent:opacity<1,opacity}))
+  m.rotation.x=-Math.PI/2
+  m.position.y=y
+  scene.add(m)
+  return m
+}
+disk(32,0x67bbb7,-.34)
+disk(.34,0x392216,.003,.20).scale.y=.76
+const state={walk:false,side:false,far:false,pause:false}
+function size() {
+  const w=canvas.clientWidth,h=canvas.clientHeight
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+  renderer.setSize(w,h,false)
+  const unit=state.far?64:Math.min(w/1.8,h/2.45)
+  const a=state.side?Math.PI/2:.62
+  camera.position.set(8*Math.sin(a),state.far?5.5:2.65,8*Math.cos(a))
+  camera.lookAt(0,.56,0)
+  Object.assign(camera,{left:-w/(2*unit),right:w/(2*unit),top:h/(2*unit),bottom:-h/(2*unit)})
+  camera.updateProjectionMatrix()
+}
+let elapsed=0, last=0
+for(const b of document.querySelectorAll('button')) b.onclick=()=>{
+  state[b.id]=!state[b.id]
+  b.setAttribute('aria-pressed',String(state[b.id]))
+  if(b.id==='walk')elapsed=0
+  if(b.id==='pause')b.textContent=state.pause?'Play':'Pause'
+  size()
+}
+addEventListener('resize',size)
+size()
+renderer.render(scene,camera)
+try {
+  const path=new URL('./islander.js',document.baseURI).href
+  const {makeIslander}=await import(/* @vite-ignore */ path)
+  const {root,pose}=makeIslander()
+  scene.add(root)
+  function frame(now) {
+    if(last && !state.pause) elapsed+=(now-last)/1000
+    last=now
+    pose(elapsed,state.walk?'walk':'idle')
+    pier.position.z=state.walk?-.8*(elapsed%1):0
+    renderer.render(scene,camera)
+    requestAnimationFrame(frame)
+  }
+  frame(performance.now())
+} catch(e) {
+  document.querySelector('output').textContent='Could not load islander.js · '+e.message
+  console.error(e)
+}
+</script>
+</html>
