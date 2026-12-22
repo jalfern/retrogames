@@ -16,7 +16,35 @@ import { typesFor, currentPadType, setPadType, PAD_TYPE_LABELS } from './padType
 // the menu's ink; games that pass no `actions` render byte-identical help.
 const SEASON_TONES = { sky: '#7de8ff', ember: '#f87171', gold: '#ffd840', mist: '#9ca3af' }
 
-const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, actionsTitle = '', actionSel = -1 }) => {
+// #9799 — the optional map page: the overlay knows no geography, only a draw
+// callback (the same contract as `guide`/`ledger` — games that pass no `map`
+// render byte-identical). The canvas mounts only on the page the packer gives
+// it, so the draw runs on mount; the game owns every pixel.
+const PauseMap = ({ map }) => {
+    const ref = useRef(null)
+    useEffect(() => {
+        const cv = ref.current
+        if (!cv || typeof map?.draw !== 'function') return
+        const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1)
+        const w = map.w || 420, h = map.h || 300
+        cv.width = Math.round(w * dpr)
+        cv.height = Math.round(h * dpr)
+        const ctx = cv.getContext('2d')
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        map.draw(ctx, w, h)
+    }, [map])
+    return (
+        <canvas
+            ref={ref}
+            data-pause-map=""
+            width={map.w || 420}
+            height={map.h || 300}
+            className="w-full max-w-md rounded border border-gray-700"
+        />
+    )
+}
+
+const PauseOverlay = ({ game, badge, ledger, map, mute, onResume, actions = null, actionsTitle = '', actionSel = -1 }) => {
     const bodyRef = useRef(null)
     const mirrorRef = useRef(null)
     const touchRef = useRef(null)
@@ -142,6 +170,16 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
                         </div>
                     )
                 }),
+            ]
+            : []),
+        // #9799 — the journey map: an optional, game-authored canvas page
+        // (the fold-out map the old carts carried). It rides the same paged
+        // packing as controls and renders ONLY when a game passes a `map`,
+        // so every other help screen is byte-for-byte unchanged.
+        ...(map?.draw
+            ? [
+                <div key="mh" className="text-xl font-bold text-[#ffd840] border-b border-gray-700 pb-2 w-full max-w-md text-left pt-2">{map.title || 'MAP'}</div>,
+                <PauseMap key="mc" map={map} />,
             ]
             : []),
         // #2713 tail 4 — an optional, game-authored ledger: what the game's own

@@ -11,7 +11,7 @@ import { proveGame, tilePath } from '../src/games/Emberwood/solver.js'
 import { attractBot, watchSnapshot, watchRestore } from '../src/games/Emberwood/bot.js'
 import { WIND, SHELF_DECOR, POST } from '../src/games/Emberwood/render.js'
 import { MUSIC } from '../src/utils/AudioController.js'
-import { MUSIC_STEP, battleHeat, musicStepFor, musicBedFor } from '../src/games/Emberwood/art.js'
+import { MUSIC_STEP, battleHeat, musicStepFor, musicBedFor, pauseMapLayout } from '../src/games/Emberwood/art.js'
 import { readFileSync } from 'node:fs'
 
 let pass = 0, fail = 0
@@ -2832,6 +2832,62 @@ if (!SKIP_BROWSER) {
         }
         await withBudget(pg.close(), 10000, 'fixed-stick page close')
     })
+
+    await phoneLeg('#9799 the journey map marks the hero', async (br) => {
+        // #9799 scout round 16: the pause card's map page must exist AND the
+        // ember must sit on the screen the hero stands on — the map is a
+        // readout of the live world, not wallpaper.
+        const pp = await openGame(br, { url: URL, viewport: { width: 1280, height: 720 }, start: true, hook: '__emberwoodTest', dsf: 1 })
+        await pp.waitForTimeout(1100)
+        const toggle = () => pp.evaluate(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Slash', key: '?', bubbles: true }))
+            window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Slash', key: '?', bubbles: true }))
+        })
+        const toMapPage = async () => {
+            // the mirror copy of the blocks is invisible but in the DOM — the
+            // gate reads the BODY's canvas, the one the pager shows. Every
+            // key goes down AND up: a held ArrowRight keeps the pad pressed
+            // and walks the hero out of the room the moment the card closes.
+            for (let i = 0; i < 8; i++) {
+                if (await pp.$('[data-help-body] [data-pause-map]')) return true
+                await pp.evaluate(() => {
+                    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', key: 'ArrowRight', bubbles: true }))
+                    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight', key: 'ArrowRight', bubbles: true }))
+                })
+                await pp.waitForTimeout(160)
+            }
+            return !!(await pp.$('[data-help-body] [data-pause-map]'))
+        }
+        const pxAt = (pt) => pp.evaluate((p) => {
+            // the component scales the canvas by devicePixelRatio (openGame's
+            // page runs at dsf 2 regardless of the dsf option) — read in the
+            // canvas's own pixels, not logical ones
+            const cv = document.querySelector('[data-help-body] [data-pause-map]')
+            if (!cv) return null
+            const s = cv.width / 420
+            const d = cv.getContext('2d').getImageData(Math.round(p.x * s), Math.round(p.y * s), 1, 1).data
+            return [d[0], d[1], d[2]]
+        }, pt)
+        const ember = (c) => !!c && c[0] > 190 && c[1] > 90 && c[1] < 175 && c[2] < 95
+        const L = pauseMapLayout(420, 300)
+        await pp.evaluate(() => window.__emberwoodTest.goto('ow-00'))
+        await pp.waitForTimeout(300)
+        await toggle()
+        cok(await toMapPage(), '#9799 the pause card pages to the journey map')
+        const here00 = await pxAt(L.nodes['ow-00'])
+        const there40 = await pxAt(L.nodes['ow-40'])
+        cok(ember(here00), `#9799 the hero's ember marks THE WOOD where the hero stands (${here00})`)
+        cok(!ember(there40), `#9799 THE CLIFFS carries no marker while the hero is elsewhere (${there40})`)
+        await toggle() // resume — the overlay unmounts
+        await pp.evaluate(() => window.__emberwoodTest.goto('ow-40'))
+        await pp.waitForTimeout(300)
+        await toggle() // pause again — the map redraws from the live screen
+        await toMapPage()
+        const here40 = await pxAt(L.nodes['ow-40'])
+        const gone00 = await pxAt(L.nodes['ow-00'])
+        cok(ember(here40), `#9799 after the warp the ember sits on THE CLIFFS (${here40})`)
+        cok(!ember(gone00), `#9799 and leaves THE WOOD (${gone00})`)
+    })
 } else {
     console.log('(Chrome leg skipped: EMBERWOOD_NO_BROWSER=1)')
 }
@@ -2926,6 +2982,33 @@ if (!SKIP_BROWSER) {
     ok(src.includes('T.hold(true)'), '#7760 the duel leg holds the sim loop (catch-up bursts ate the arc window on loaded boxes)')
     const game = readFileSync(new URL('../src/games/Emberwood/index.jsx', import.meta.url), 'utf8')
     ok(game.includes('holdRef'), '#7760 the test hook can freeze the sim clock while the loop still draws')
+}
+
+// ---- #9799 round 16: the pause card carries a journey map ----
+{
+    const src = readFileSync(new URL('../src/games/Emberwood/index.jsx', import.meta.url), 'utf8')
+    ok(src.includes('drawPauseMap'), '#9799 the pause card draws its map with art.js drawPauseMap (scout round 16: the vale existed nowhere on the card)')
+    ok(src.includes('screen: sim.screen'), '#9799 the hud snapshot carries the live screen id — render-only: the sim never reads the map back')
+    const overlay = readFileSync(new URL('../src/components/PauseOverlay.jsx', import.meta.url), 'utf8')
+    ok(overlay.includes('data-pause-map'), '#9799 PauseOverlay renders a game-authored map section, tagged for the gate')
+    ok(overlay.includes('map?.draw'), '#9799 the map section is optional — every game that passes no map renders byte-identical')
+    const art = readFileSync(new URL('../src/games/Emberwood/art.js', import.meta.url), 'utf8')
+    ok(art.includes('export function drawPauseMap'), '#9799 art.js exports drawPauseMap (the map is art, not inline JSX)')
+    ok(art.includes('export function pauseMapLayout'), '#9799 art.js exports the layout so the gate can pin marker positions')
+    // the map's geography is the world's geography: every screen has a node
+    const L = pauseMapLayout(420, 300)
+    const missing = Object.keys(SCREENS).filter(id => !L.nodes[id])
+    ok(missing.length === 0, `#9799 every screen in the registry has a node on the map${missing.length ? ' -> ' + missing.join(',') : ''}`)
+    ok(Object.values(L.nodes).every(n => n.x > 10 && n.x < 410 && n.y > 10 && n.y < 290), '#9799 every node sits inside the paper border')
+    // exits are roads, warps are dashed trails — the graph world.js declares
+    // is the graph the map draws
+    const trail = (a, b) => L.trails.find(t => (t.a === a && t.b === b) || (t.a === b && t.b === a))
+    const roads = [['ow-00', 'ow-10'], ['ow-00', 'ow-01'], ['ow-01', 'ow-11'], ['ow-10', 'ow-20'], ['ow-00', 'ow-40']]
+    ok(roads.every(([a, b]) => trail(a, b)?.kind === 'road'), '#9799 the overworld exits are roads on the map')
+    const warps = [['ow-40', 'ow-41'], ['ow-00', 'd1-e0'], ['ow-10', 'd2-f0'], ['ow-20', 'd3-e0'], ['ow-40', 'd4-0']]
+    ok(warps.every(([a, b]) => trail(a, b)?.kind === 'warp'), '#9799 the warp roads are dashed ember trails on the map')
+    // every dungeon's rooms chain from its entrance to its lair
+    ok(['d1-e3', 'd2-f4', 'd3-f0', 'd4-3'].every(id => L.nodes[id]?.lair), '#9799 each dungeon column ends at its lair pip')
 }
 
 console.log(`\nemberwoodcheck: ${pass} pass, ${fail} fail${SKIP_BROWSER ? '' : `  [node ${nodeResult.pass}/${nodeResult.fail ? nodeResult.fail : 0}, chrome ${chromePass}/${chromeFail}]`}`)

@@ -239,6 +239,20 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-22, #9799 round 16) The pause card had no picture of the
+  vale.** Fresh eyes at 1280x720 walked the four help pages — title, story,
+  controls, WATCH — and found the wood, the warp roads and the spires existed
+  nowhere on the card. CLOSED: the pause card now carries a journey map,
+  `art.js#drawPauseMap` over the `SCREENS` registry — ink on paper, every
+  screen a node, world.js's exits as roads and its warps as dashed ember
+  trails, each dungeon a column of room pips ending at its lair, and the
+  hero's ember (node fill + ring + flame) on the screen they stand on. The
+  map is render-only: `hud.screen` rides the existing snapshot, the sim,
+  solver and bot never read render state, and the `map` section on
+  PauseOverlay is optional — every other title's pause card is byte-for-byte
+  unchanged. Gate: emberwoodcheck pins the layout against the registry (all
+  25 screens, roads vs warps, lair pips) and a phone leg proves the ember
+  follows the hero across a warp.
 - Portrait is 4:3, not full-bleed: a taller window would crop the 16-tile
   screen's east/west columns at viewH 210. — **CLOSED by #959** (adaptive
   viewH, canvas fills the phone; see Portrait full-bleed above).

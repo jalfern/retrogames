@@ -14,7 +14,7 @@ import { currentPad } from '../../utils/onePad'
 import { createSim, stepSim, simState, spawnRoom, saveState, loadState, RISE_AFTER } from './sim.js'
 import { padToInput as padToInputShared } from './input.js'
 import { createRenderer } from './render.js'
-import { makeTextures, battleHeat, musicStepFor, musicBedFor } from './art.js'
+import { makeTextures, battleHeat, musicStepFor, musicBedFor, drawPauseMap } from './art.js'
 import { proveGame } from './solver.js'
 import { attractBot, watchSnapshot, watchRestore } from './bot.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -116,7 +116,7 @@ export default function Emberwood() {
     const [watching, setWatching] = useState(false) // #1624 WATCH: the prover walks the vale
     const watchingRef = useRef(false)
     const watchSnapRef = useRef(null)
-    const [hud, setHud] = useState({ hp: 3, max: 3, embers: 0, items: {}, msg: null, shop: false, sel: 0, death: false, win: false, room: '' })
+    const [hud, setHud] = useState({ hp: 3, max: 3, embers: 0, items: {}, msg: null, shop: false, sel: 0, death: false, win: false, room: '', screen: 'ow-00' })
     const [attractLine, setAttractLine] = useState(0)
     const [hasSave, setHasSave] = useState(() => !!readSave())
     const [orient, setOrient] = useState(readOrient)
@@ -272,6 +272,7 @@ export default function Emberwood() {
                     shop: sim.shop.open, sel: sim.shop.sel, shopId: sim.shop.id, death: sim.death, win: sim.win,
                     deathT: sim.deathT,
                     room: sim.roomName,
+                    screen: sim.screen, // #9799: the pause card's journey map marks the hero's screen
                     ventsOpen,
                     winKind: sim.flags.dawnheart ? 'dawn' : 'ember',
                     nearShop: !!shopNpc, nearColporter: shopNpc?.id === 'colporter',
@@ -717,7 +718,7 @@ export default function Emberwood() {
                     {hasSave && <div className="text-amber-200/60 text-xs mt-2">OR PRESS L</div>}
                 </div>
             )}
-            {paused && <PauseOverlay game={EMBERWOOD_HELP} badge="THE CINDER VALE" onResume={() => { pausedRef.current = false; setPaused(false) }} />}
+            {paused && <PauseOverlay game={EMBERWOOD_HELP} badge="THE CINDER VALE" map={{ title: 'JOURNEY MAP — THE CINDER VALE', draw: (ctx, w, h) => drawPauseMap(ctx, w, h, { screen: hud.screen }) }} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
             <VirtualControls visible={inGame && !paused && !hud.death} secondAction={{ label: 'BOMB', code: 'KeyX' }} />
         </div>
     )

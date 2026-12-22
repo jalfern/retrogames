@@ -2,6 +2,8 @@
 // wrapped by the renderer as NearestFilter CanvasTextures. Original pixel art
 // in a dusk-amber vale palette; nothing copied from any existing game.
 
+import { SCREENS } from './world.js' // #9799: the journey map reads the registry's screen names
+
 const mk = (w, h) => {
     const c = document.createElement('canvas')
     c.width = w; c.height = h
@@ -1217,4 +1219,197 @@ export function musicStepFor(track, heat) {
     if (!(base > 0)) return 0
     const t = Math.max(0, Math.min(1, heat || 0))
     return base * (1 - 0.12 * t)
+}
+
+// #9799 — the pause card's journey map. Scout round 16's fresh-eyes run
+// found the vale existed nowhere on the help screen: four pages of text and
+// no picture of the wood, the warp roads or the spires. This is the
+// fold-out map the old carts carried — ink on paper, drawn from the SCREENS
+// registry (world.js is the only geography the game has). Render-only: the
+// sim, the solver and the bot never read it, and only Emberwood passes a
+// `map` to PauseOverlay, so every other pause card stays byte-identical.
+
+// The map's geography, in fractions of the canvas so it scales. The
+// overworld anchors mirror the vale itself: world.js exits put ow-10 east
+// of ow-00, ow-01 south, ow-11 east of that, ow-20 north of the shrine and
+// ow-40 west; the cliff warp (ow-40 -> ow-41) climbs straight up. Each
+// dungeon hangs off its anchor by its warp (world.js `warps`), drawn as a
+// dashed ember trail, and its rooms stack as a column of pips — the last
+// pip the lair. Labels sit clear of the trails: the overworld names under
+// their nodes, the dungeon names beside their entrances.
+export function pauseMapLayout(w, h) {
+    const P = (fx, fy) => ({ x: fx * w, y: fy * h })
+    const nodes = {}
+    const OW = {
+        'ow-40': P(0.17, 0.56), 'ow-41': P(0.17, 0.27),
+        'ow-00': P(0.43, 0.56), 'ow-01': P(0.43, 0.84),
+        'ow-10': P(0.69, 0.56), 'ow-11': P(0.69, 0.84),
+        'ow-20': P(0.69, 0.27),
+    }
+    for (const id of Object.keys(OW)) nodes[id] = { ...OW[id], r: 7, kind: 'ow' }
+    const CHAINS = [
+        { from: 'ow-00', at: P(0.27, 0.66), dy: 0.085, rooms: ['d1-e0', 'd1-e1', 'd1-e2', 'd1-e3'], lab: { x: 0.27 * w - 9, y: 0.66 * h + 3, align: 'right' }, label: 'BRAMBLE HOLLOW' },
+        { from: 'ow-10', at: P(0.85, 0.52), dy: 0.085, rooms: ['d2-f0', 'd2-f1', 'd2-f2', 'd2-f3', 'd2-f4'], lab: { x: 0.85 * w, y: 0.52 * h - 12, align: 'center' }, label: 'CINDERKEEP' },
+        { from: 'ow-20', at: P(0.85, 0.10), dy: 0.085, rooms: ['d3-e0', 'd3-e1', 'd3-e2', 'd3-e3', 'd3-f0'], lab: { x: 0.85 * w, y: 0.10 * h - 12, align: 'center' }, label: 'HOLLOW SPIRE' },
+        { from: 'ow-40', at: P(0.07, 0.36), dy: 0.09, rooms: ['d4-0', 'd4-1', 'd4-2', 'd4-3'], lab: { x: 0.07 * w + 10, y: 0.36 * h + 3, align: 'left' }, label: 'HAWKROOST' },
+    ]
+    const trails = []
+    for (const ch of CHAINS) {
+        let prev = ch.from
+        ch.rooms.forEach((id, i) => {
+            const p = { x: ch.at.x, y: ch.at.y + i * ch.dy * h, r: i === 0 ? 4.5 : 3.2, kind: i === 0 ? 'entry' : 'room', lair: i === ch.rooms.length - 1 }
+            nodes[id] = p
+            trails.push({ a: prev, b: id, kind: i === 0 ? 'warp' : 'chain' })
+            prev = id
+        })
+        nodes[ch.rooms[0]].label = ch.label
+        nodes[ch.rooms[0]].lab = ch.lab
+    }
+    // the overworld's own roads: every exit pair world.js declares
+    for (const [a, b] of [['ow-00', 'ow-10'], ['ow-00', 'ow-01'], ['ow-01', 'ow-11'], ['ow-10', 'ow-20'], ['ow-00', 'ow-40']]) {
+        trails.push({ a, b, kind: 'road' })
+    }
+    // the cliff warp climbs from THE CLIFFS to THE CLIFFTOP
+    trails.push({ a: 'ow-40', b: 'ow-41', kind: 'warp' })
+    return { nodes, trails }
+}
+
+// Ink on paper: parchment, a ruled double border, a compass, and the vale
+// itself in trail and pip. The hero's screen carries the ember — a filled
+// node, a ring and a little flame above it. Deterministic (the stains use a
+// fixed seed, never Math.random) so the gate can pin pixels.
+export function drawPauseMap(ctx, w, h, view) {
+    const L = pauseMapLayout(w, h)
+    const here = view && view.screen
+    // paper
+    ctx.fillStyle = '#ece0c4'
+    ctx.fillRect(0, 0, w, h)
+    let seed = 7
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    ctx.fillStyle = 'rgba(138, 116, 77, 0.07)'
+    for (let i = 0; i < 16; i++) {
+        ctx.beginPath()
+        ctx.ellipse(14 + rnd() * (w - 28), 14 + rnd() * (h - 28), 6 + rnd() * 18, 4 + rnd() * 10, rnd() * 3, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    // trails under everything
+    for (const t of L.trails) {
+        const a = L.nodes[t.a]
+        const b = L.nodes[t.b]
+        if (!a || !b) continue
+        ctx.beginPath()
+        ctx.moveTo(a.x, a.y)
+        ctx.lineTo(b.x, b.y)
+        if (t.kind === 'warp') {
+            ctx.strokeStyle = '#b3541e'
+            ctx.lineWidth = 1.4
+            ctx.setLineDash([4, 3])
+        } else if (t.kind === 'chain') {
+            ctx.strokeStyle = '#8a744d'
+            ctx.lineWidth = 1
+            ctx.setLineDash([])
+        } else {
+            ctx.strokeStyle = '#6b5636'
+            ctx.lineWidth = 1.6
+            ctx.setLineDash([])
+        }
+        ctx.stroke()
+        ctx.setLineDash([])
+    }
+    // nodes
+    ctx.textBaseline = 'alphabetic'
+    for (const [id, n] of Object.entries(L.nodes)) {
+        const cur = id === here
+        ctx.beginPath()
+        if (n.kind === 'ow') {
+            ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2)
+            ctx.fillStyle = cur ? '#d97a29' : '#f6ecd4'
+            ctx.fill()
+            ctx.strokeStyle = cur ? '#7a3c10' : '#4a3a22'
+            ctx.lineWidth = cur ? 2 : 1.6
+            ctx.stroke()
+        } else if (n.kind === 'entry') {
+            // a diamond for the dungeon mouth
+            ctx.moveTo(n.x, n.y - n.r)
+            ctx.lineTo(n.x + n.r, n.y)
+            ctx.lineTo(n.x, n.y + n.r)
+            ctx.lineTo(n.x - n.r, n.y)
+            ctx.closePath()
+            ctx.fillStyle = cur ? '#d97a29' : '#e8d9b8'
+            ctx.fill()
+            ctx.strokeStyle = cur ? '#7a3c10' : '#4a3a22'
+            ctx.lineWidth = 1.4
+            ctx.stroke()
+        } else {
+            ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2)
+            ctx.fillStyle = cur ? '#d97a29' : (n.lair ? '#8a2f1d' : '#c9b98f')
+            ctx.fill()
+            ctx.strokeStyle = '#4a3a22'
+            ctx.lineWidth = 1
+            ctx.stroke()
+        }
+        if (cur) {
+            // the hero's ring
+            ctx.beginPath()
+            ctx.arc(n.x, n.y, n.r + 4, 0, Math.PI * 2)
+            ctx.strokeStyle = 'rgba(179, 84, 30, 0.55)'
+            ctx.lineWidth = 1.5
+            ctx.stroke()
+            // the little flame above
+            ctx.beginPath()
+            ctx.moveTo(n.x, n.y - n.r - 10)
+            ctx.lineTo(n.x + 3.4, n.y - n.r - 4)
+            ctx.lineTo(n.x - 3.4, n.y - n.r - 4)
+            ctx.closePath()
+            ctx.fillStyle = '#d97a29'
+            ctx.fill()
+            ctx.strokeStyle = '#7a3c10'
+            ctx.lineWidth = 1
+            ctx.stroke()
+        }
+    }
+    // labels — screen names from the registry, the map's own words for the lairs
+    ctx.fillStyle = '#3a2c1a'
+    ctx.font = '700 8px monospace'
+    ctx.textAlign = 'center'
+    for (const [id, n] of Object.entries(L.nodes)) {
+        if (n.kind !== 'ow') continue
+        const name = (SCREENS[id] && SCREENS[id].name) || id.toUpperCase()
+        ctx.font = id === here ? '700 9px monospace' : '700 8px monospace'
+        ctx.fillStyle = id === here ? '#7a3c10' : '#3a2c1a'
+        ctx.fillText(name, n.x, n.y + n.r + 11)
+    }
+    ctx.font = '700 8px monospace'
+    ctx.fillStyle = '#3a2c1a'
+    for (const n of Object.values(L.nodes)) {
+        if (!n.lab || !n.label) continue
+        ctx.textAlign = n.lab.align
+        ctx.fillText(n.label, n.lab.x, n.lab.y)
+    }
+    ctx.textAlign = 'left'
+    // compass + caption
+    ctx.strokeStyle = '#4a3a22'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.moveTo(24, 34)
+    ctx.lineTo(24, 20)
+    ctx.moveTo(24, 20)
+    ctx.lineTo(21, 25)
+    ctx.moveTo(24, 20)
+    ctx.lineTo(27, 25)
+    ctx.stroke()
+    ctx.font = '700 9px monospace'
+    ctx.fillStyle = '#3a2c1a'
+    ctx.fillText('N', 21, 44)
+    ctx.textAlign = 'center'
+    ctx.font = 'italic 8px monospace'
+    ctx.fillStyle = 'rgba(58, 44, 26, 0.75)'
+    ctx.fillText('— the cinder vale —', w / 2, h - 12)
+    ctx.textAlign = 'left'
+    // the ruled border, last so trails never cross it
+    ctx.strokeStyle = '#4a3a22'
+    ctx.lineWidth = 2
+    ctx.strokeRect(4, 4, w - 8, h - 8)
+    ctx.lineWidth = 1
+    ctx.strokeRect(8.5, 8.5, w - 17, h - 17)
 }
