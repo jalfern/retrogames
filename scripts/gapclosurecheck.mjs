@@ -4,12 +4,14 @@
 //
 // The picker (lib/idle.mjs parseGaps) declines a gap bullet only when its
 // text matches one of the CLOSED-by laws (CLOSED by #N, CLOSED (#N,
-// SHIPPED (#N, named-unit closures, Restored, BLOCKED/DISCLAIMER, ~~).
+// SHIPPED (#N, (#N, shipped) — #9961, named-unit closures, Restored,
+// BLOCKED/DISCLAIMER, ~~). The claim law (lib/idle.mjs claimsClosure, shared
+// so fixtures pin it) counts a claim word + issue anchor in EITHER order.
 // A bullet that CLAIMS shipped work but matches no law — "Closed by the
 // goal compass (#9437)" (#9705: words between "by" and the hash) or the
 // em-dash form "**CLOSED — Flea motion (#9554)**" — survives as an OPEN
 // gap, and idle-kick then phantom-kicks a free lane onto completed work
-// (the #3672/#3813/#6989 class: every shape costs a session of lane
+// (the #3672/#3813/#6989/#9961 class: every shape costs a session of lane
 // intelligence re-discovering shipped work, and reads as a dead shelf).
 //
 // This sweep runs parseGaps over every game README and flags the survivors
@@ -29,23 +31,9 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { parseGaps } from './lib/idle.mjs'
+import { parseGaps, claimsClosure } from './lib/idle.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-
-// A bullet claims closure when its HEAD (first 400 chars) carries a claim
-// word within 60 chars of an issue anchor ("CLOSED — X (#N)", "Closed by X
-// (#N)", "STRUCK — shipped … (#N)"). The head window is the law, measured
-// 2026-12-21: every known phantom form leads with its claim inside the first
-// 320 chars (MarbleMadness #9437 at 320, Centipede #9554 at 0, EraHop #7476
-// at ~130), while the measured false-positive pair buries theirs deep in
-// long prose — CometDriftHD's OPEN-flagged audit bullet at char 1120,
-// BubbleBobble's 22K-char pilot-ceiling changelog at 4132. The 400 window
-// keeps a 2.8x margin over the nearest FP. Known limitation (v1): a claim
-// buried past char 400 slips through; the tolerant list and the weekly
-// audit are the safety net. A bare "CLOSED" with no anchor names nothing
-// by design (#961 law) and is not swept.
-const claimsClosure = (g) => /(?:closed|shipped|struck)[^.]{0,60}#\d+/i.test(g.slice(0, 400))
 
 const toleratedPath = join(root, 'scripts', 'gapclosure-tolerated.json')
 const tolerated = existsSync(toleratedPath)
