@@ -610,6 +610,101 @@ section('DETERMINISM (the attract demo IS a replay of this solve)')
     }
 }
 
+section('THE GET-UP KICK (#9983: the mountain gives them room)')
+{
+    // The scout's trap, observed live (#9962 round): down, revive, down,
+    // revive — a body revived in the band was re-downed the moment its 1.5 s
+    // invulnerability expired, next to the awake animal that downed it, while
+    // the partner stood by. The kick gives the pair an exit: the body that
+    // gets up inside the reach is set down outside it, and it survives the
+    // invulnerability expiry with the bear awake and patrolling.
+    const g = sim.makeGame(buildLevel(1))          // CONDOR PASS — the bear
+    g.climbers[0].x = 2.5
+    let downAt = -1
+    for (let t = 0; t < 120 && downAt < 0; t++) {
+        sim.step(g, { a: { r: 1 }, b: {} })
+        if (g.climbers[0].down) downAt = t
+    }
+    ok(downAt >= 0, 'the rig never downed a climber in the band — cannot test the kick')
+    ok(g.lives === sim.CFG.lives - 1, 'the band down must cost one life')
+    // Normalize the scene (the rig, not the rule): the body at a known spot in
+    // the band, the bear awake at its east fence, patrolling west.
+    g.climbers[0].x = 3.9; g.climbers[0].y = 32; g.climbers[0].vy = 0
+    const e = g.beasts[0]
+    e.x = 4.8; e.dir = -1; e.stun = 0; e.tell = 0; e.charge = 0; e.cool = 0
+    // The partner walks in from the spawn line — the touch the pitch promises.
+    let revived = false
+    for (let t = 0; t < 60 && !revived; t++) {
+        sim.step(g, { a: {}, b: { r: 1 } })
+        revived = !g.climbers[0].down
+    }
+    ok(revived, 'the partner walking into the band never revived the body')
+    ok(g.events.some(ev => ev.type === 'kick' && ev.who === 0), 'the get-up kick did not fire on the revive')
+    ok(!g.events.some(ev => ev.type === 'kick' && ev.who === 1), 'the kick fired on the REVIVER — the reviver keeps full control')
+    // The partner walks out under their own input — the exit is theirs too.
+    for (let t = 0; t < 80 && g.climbers[1].x > g.spawn.x + 0.001; t++) sim.step(g, { a: {}, b: { l: 1 } })
+    ok(g.climbers[1].x <= g.spawn.x + 0.001, 'the partner could not walk out of the band')
+    // The stagger lands on the spawn line — the clear ground west of the fence.
+    for (let t = 0; t < 40; t++) sim.step(g, { a: {}, b: {} })
+    ok(g.climbers[0].x === g.spawn.x,
+        `the kicked body did not land on the clear line (${g.climbers[0].x} vs ${g.spawn.x})`)
+    // The invulnerability expires with the bear awake and patrolling: no second down.
+    let downs0 = 0
+    for (let t = 0; t < 240; t++) {
+        sim.step(g, { a: {}, b: {} })
+        for (const ev of g.events) if (ev.type === 'down' && ev.who === 0) downs0++
+    }
+    ok(downs0 === 0, `the revived climber was re-downed ${downs0} time(s) — the loop is back`)
+}
+{
+    // The side law: a body EAST of the beast is set down EAST — past the
+    // fence's reach, the same clear-ground rule as the west line.
+    const g = sim.makeGame(buildLevel(1))
+    const e = g.beasts[0]
+    e.x = 3.4; e.dir = 1; e.stun = 0; e.tell = 0; e.charge = 0; e.cool = 0
+    g.climbers[0].x = 5.2; g.climbers[0].y = 32; g.climbers[0].down = true; g.climbers[0].downT = 0
+    g.climbers[1].x = 5.75; g.climbers[1].y = 32
+    sim.step(g, { a: {}, b: {} })
+    ok(!g.climbers[0].down && g.events.some(ev => ev.type === 'kick' && ev.who === 0),
+        'the east-side revive did not fire the kick')
+    const to = e.max + sim.CFG.hw + e.hw + 0.15
+    for (let t = 0; t < 30; t++) sim.step(g, { a: {}, b: {} })
+    ok(g.climbers[0].x >= to - 0.001,
+        `the body was not set down past the east reach (${g.climbers[0].x} vs ${to})`)
+    let downs = 0
+    for (let t = 0; t < 240; t++) {
+        sim.step(g, { a: {}, b: {} })
+        for (const ev of g.events) if (ev.type === 'down') downs++
+    }
+    ok(downs === 0, `the east-set-down pair was re-downed ${downs} time(s)`)
+}
+{
+    // A sleeping beast owes nobody a stagger — the hammer's stun is already
+    // the counterplay, and the body gets up where it fell.
+    const g = sim.makeGame(buildLevel(1))
+    const e = g.beasts[0]
+    e.x = 3.9; e.stun = 300
+    g.climbers[0].x = 3.9; g.climbers[0].y = 32; g.climbers[0].down = true; g.climbers[0].downT = 0
+    g.climbers[1].x = 3.55; g.climbers[1].y = 32
+    sim.step(g, { a: {}, b: {} })
+    ok(!g.climbers[0].down && !g.events.some(ev => ev.type === 'kick'),
+        'a stunned bear forced a stagger — the sleep exemption is not wired')
+    for (let t = 0; t < 10; t++) sim.step(g, { a: {}, b: {} })
+    ok(g.climbers[0].x === 3.9, 'the body moved without a kick — the scoping leaked')
+}
+{
+    // The band is the floor's law: a body revived up high (the shelf, the
+    // condor's fall) gets up plain — no stagger on a ledge.
+    const g = sim.makeGame(buildLevel(1))
+    g.climbers[0].x = 9; g.climbers[0].y = 6; g.climbers[0].down = true; g.climbers[0].downT = 0
+    g.climbers[1].x = 9.4; g.climbers[1].y = 6
+    sim.step(g, { a: {}, b: {} })
+    ok(!g.climbers[0].down && g.events.some(ev => ev.type === 'revive'), 'the shelf revive did not fire')
+    ok(!g.events.some(ev => ev.type === 'kick'), 'a high body was kicked — the band law is not the floor law')
+    for (let t = 0; t < 10; t++) sim.step(g, { a: {}, b: {} })
+    ok(g.climbers[0].x === 9, 'the high body slid — the scoping leaked')
+}
+
 if (MUT) {
     section('MUTATIONS — each one MUST turn an honest check red')
     const tryMut = (name, apply, probe) => {
@@ -684,6 +779,23 @@ if (MUT) {
         if (!down) return false
         for (let i = 0; i < sim.CFG.downRespawnTicks + 30; i++) sim.step(g, { a: {}, b: {} })
         return !g.climbers[0].down
+    })
+    // #9983: the get-up kick must be load-bearing for its own pin — silence it
+    // and the loop check loses its exit (the body is re-downed in the band)
+    tryMut('reviveKick=false (the mountain gives no room)', { reviveKick: false }, () => {
+        const g = sim.makeGame(buildLevel(1))
+        const e = g.beasts[0]
+        e.x = 4.8; e.dir = -1; e.stun = 0; e.tell = 0; e.charge = 0; e.cool = 0
+        g.climbers[0].x = 3.9; g.climbers[0].y = 32; g.climbers[0].down = true; g.climbers[0].downT = 0
+        g.climbers[1].x = 3.55; g.climbers[1].y = 32
+        sim.step(g, { a: {}, b: {} })
+        if (g.climbers[0].down) return false
+        let downs = 0
+        for (let t = 0; t < 240; t++) {
+            sim.step(g, { a: {}, b: {} })
+            for (const ev of g.events) if (ev.type === 'down' && ev.who === 0) downs++
+        }
+        return downs === 0
     })
 }
 

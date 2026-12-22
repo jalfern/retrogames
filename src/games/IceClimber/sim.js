@@ -74,6 +74,8 @@ export const CFG = {
     down: true,                // #3151 the DOWN verb: dive, shelf drop-through, crouch
     shoulder: true,            // the partner's head is ground (the co-op)
     revive: true,              // touch revives a downed climber
+    reviveKick: true,          // #9983 the get-up kick: a body revived in the band is set down outside the reach
+    kickSpeed: 0.09,           // the stagger — faster than the 0.062 walk, slower than the 0.11 sweep
     downRespawn: true,         // the mountain gives them back: a body nobody reaches gets up at the floor
     downRespawnTicks: 300,     // ticks of stillness before the body gets up (5 s)
     beast: true,               // #9465 ground beasts down a climber on touch
@@ -232,7 +234,7 @@ function swingHammer(g, c) {
 function newClimber(x, y, id) {
     return { id, x, y, vy: 0, grounded: false, climbing: false, punchT: 0,
         down: false, invuln: 0, onPartner: false, jumps: 0, digs: 0, prevJ: false,
-        prevD: false, pushT: 0, downT: 0 }
+        prevD: false, pushT: 0, downT: 0, kickT: 0, kickTo: 0 }
 }
 
 function goDown(g, c, cause) {
@@ -258,6 +260,34 @@ function goDown(g, c, cause) {
     }
 }
 
+// #9983 the get-up kick: the revive law and the band law fought with no exit
+// between them — a body revived in the band was re-downed the moment its
+// invulnerability expired, next to the awake animal that downed it: down,
+// revive, down, revive, while the partner stood by. The mountain answers the
+// way it answers the respawn reserve: it gives them ROOM. A body that gets up
+// on the floor row, inside the whole reach of an awake beast's fence, is set
+// down outside it — a short stagger away from the beast, to the clear ground
+// on the same side (west: the spawn line the idle law already proves clear;
+// east: past the fence's reach). The reviver keeps full control: walking into
+// the band to revive is the co-op gamble, and the hop gate and the hammer are
+// its answers. A sleeping beast owes nobody a stagger — the stun is already
+// counterplay — and a body up high is untouched: the band is the floor's law.
+function applyGetUpKick(g, c) {
+    if (c.y < H - 4) return                        // not the floor band — a plain get-up
+    for (const e of g.beasts) {
+        if (e.stun > 0) continue                   // a sleeping beast owes nobody a stagger
+        const reach = CFG.hw + e.hw
+        if (c.x <= e.min - reach || c.x >= e.max + reach) continue   // already clear of this fence
+        let dir = Math.sign(c.x - e.x)
+        if (dir === 0) dir = c.x < (e.min + e.max) / 2 ? -1 : 1     // on top of it: away from the fence's heart
+        const to = dir < 0 ? g.spawn.x : e.max + reach + 0.15
+        c.kickTo = to
+        c.kickT = Math.ceil(Math.abs(to - c.x) / CFG.kickSpeed) + 4
+        g.events.push({ type: 'kick', who: c.id, x: c.x, y: c.y, dir })
+        return
+    }
+}
+
 // ------------------------------------------------------------------- a body ----
 function stepClimber(g, c, inp, partner) {
     const ev = g.events
@@ -268,13 +298,28 @@ function stepClimber(g, c, inp, partner) {
     // climbing — that drift is what parks the climber against the far ice
     // wall so the punched column opens straight up onto the shelf ----
     let dir = 0
-    if (inp.r && CFG.moveRight) dir++
-    if (inp.l && CFG.moveLeft) dir--
-    if (dir !== 0) {
-        const nx = c.x + dir * CFG.walk
-        const hit = solidColsBlock(g, c, nx)
-        if (hit < 0) c.x = nx
-        else c.x = dir > 0 ? hit - CFG.hw - 0.001 : hit + 1 + CFG.hw + 0.001
+    if (c.kickT > 0) {
+        // #9983 the get-up stagger: the mountain owns the feet until the body
+        // is set down outside the reach — input answers again when it lands.
+        const toward = Math.sign(c.kickTo - c.x)
+        if (toward !== 0) {
+            const nx = c.x + toward * CFG.kickSpeed
+            const hit = solidColsBlock(g, c, nx)
+            if (hit < 0) c.x = nx
+            else c.x = toward > 0 ? hit - CFG.hw - 0.001 : hit + 1 + CFG.hw + 0.001
+        }
+        c.kickT--
+        if (Math.abs(c.kickTo - c.x) <= CFG.kickSpeed) { c.x = c.kickTo; c.kickT = 0 }
+        else if (c.kickT <= 0) c.kickT = 0
+    } else {
+        if (inp.r && CFG.moveRight) dir++
+        if (inp.l && CFG.moveLeft) dir--
+        if (dir !== 0) {
+            const nx = c.x + dir * CFG.walk
+            const hit = solidColsBlock(g, c, nx)
+            if (hit < 0) c.x = nx
+            else c.x = dir > 0 ? hit - CFG.hw - 0.001 : hit + 1 + CFG.hw + 0.001
+        }
     }
 
     // ---- vertical ----
@@ -590,7 +635,9 @@ export function step(g, inputs = { a: {}, b: {} }) {
             if (other && Math.abs(other.x - dn.x) < 0.7 && Math.abs(other.y - dn.y) < 1.4) {
                 dn.down = false
                 dn.invuln = CFG.invuln
+                dn.downT = 0
                 g.events.push({ type: 'revive', who: dn.id })
+                if (CFG.reviveKick) applyGetUpKick(g, dn)
             }
         }
     }
