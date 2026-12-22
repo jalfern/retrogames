@@ -9,6 +9,27 @@ Since #1690 the sim's LINK chain (mid-boost re-seats, x1..x3) rides along —
 HD routes the `link` event to its own voice (climbing chirp, bell at x3) and
 draws the gold `LINK xN!` callout under the lap plate.
 
+## Look page (#7548 Rule 1 — written in scout round 3, #9851)
+
+- **What the player should remember seeing:** a dusk kart race where the
+  drift ladder writes light into the air — blue, violet and gold sparks and
+  afterburner streaks off the rear wheels — inside a canyon of ember-lit
+  sandstone that burns rust-red at every wall.
+- **Technique:** full 3D at screen resolution (three.js WebGPU, WebGL2 on
+  phones): the circuit is extruded geometry, not pixels or vectors.
+- **Palette and light:** dusk, one source — the low sun. Ember-orange sky
+  bleeding to deep blue, ochre/rust strata, cool grey asphalt, warm rim
+  light on every kart; ACES tone mapping. SANDBANK's noon keeps the same
+  strata under a high white sun.
+- **The one thing that gets real care:** the drift language — tier-tinted
+  GPU sparks, camera-aligned gold streaks, tier-tinted exhaust cones, and
+  the turbo FOV punch. The drift is the game; it renders best.
+- **What it must not look like:** GRIND CITY (street grit, cool night neon)
+  and TIDAL RUSH (open water, bright noon sea). HD is a closed canyon at
+  dusk: warm strata, no water, no neon.
+- **Ours:** the Gulch, the Comet engine and the seven-kart field are our
+  own; the named arcade original is the feel bar, never a model sheet.
+
 ## Layout
 
 - `scene.js` — the Gulch as geometry, Node-safe (no DOM): `buildRibbon`
