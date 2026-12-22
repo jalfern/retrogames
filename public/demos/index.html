@@ -54,6 +54,7 @@
   .m-inkling { color: #4dffb8; border-color: rgba(77, 255, 184, .45); }
   .m-qwen4 { color: #ffb347; border-color: rgba(255, 179, 71, .45); }
   .m-flash { color: #66b3ff; border-color: rgba(102, 179, 255, .45); }
+  .m-opus { color: #ffb26b; border-color: rgba(255, 178, 107, .6); }
   .more { margin-top: 26px; font-size: 9px; letter-spacing: .4em; color: var(--dim); }
   footer { margin-top: 44px; font-size: 9px; letter-spacing: .4em; color: var(--dim); text-align: center; }
   footer a { color: var(--green); text-decoration: none; }
@@ -65,6 +66,22 @@
   <p class="kicker">JALFERN.COM / DEMOS</p>
   <h1>THE <em>DEMO</em> SCENE</h1>
   <div class="rule"></div>
+
+  <p class="themegroup">NEW — BUILT BY CLAUDE OPUS 5.6
+    <span class="gl-sub">ONE STUDY — A PLANET'S WHOLE LIFE, IN YOUR HANDS</span></p>
+
+  <a class="card" id="deeptime">
+    <div class="row">
+      <span class="name">DEEP TIME<span class="mchip m-opus">OPUS 5.6</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">One world, from the dust it formed in to the white dwarf it ends beside, on a single slider.
+      Watch it melt, lose a Moon to a giant impact, rain out its first ocean, freeze over, turn green, light its
+      night side, dry out and burn. Continents drift and collide, and mountains rise where they meet. Stop the clock
+      anywhere and drop: orbit to standing on the shore in one unbroken move, at any date, and let time run on
+      while the plate carries you. Every seed is a new geography.</p>
+    <div class="meta"><span>WEBGL2 · DRIFTING PLATES · ORBIT TO GROUND · ZERO-LIBRARY</span><span>2026-12-21</span></div>
+  </a>
 
   <p class="themegroup">WATER — SHORE, REEF &amp; CURRENT
     <span class="gl-sub">TEN STUDIES — OCEAN, REEF &amp; INK · DRAG TO LOOK AROUND</span></p>
@@ -886,6 +903,7 @@
   // (/demos on jalfern.com, /retrogames/demos/... on the arcade host).
   const p = location.pathname.replace(/index\.html$/, '')
   const base = (p.endsWith('/') ? p : p + '/')
+  document.getElementById('deeptime').href = base + 'deeptime.html'
   document.getElementById('ocean').href = base + 'ocean.html'
   document.getElementById('shore').href = base + 'shore.html'
   document.getElementById('campfire').href = base + 'campfire.html'
@@ -949,6 +967,7 @@
 </script>
 <script>
 window.DEMO_INDEX = { demos: [
+  { el: 'deeptime', builder: { tag: 'OPUS 5.6', model: 'Claude Opus 5.6', where: 'via Claude Code, by hand lane' }, issues: [9865], span: '~1 h', assist: 'solo' },
   { el: 'ocean', issues: [451, 609, 611, 612], span: '~1 h', assist: 'guided' },
   { el: 'shore', builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' }, issues: [521, 616], span: '~2 h', assist: 'solo' },
   { el: 'campfire', issues: [670], span: '~7 h', assist: 'solo' },

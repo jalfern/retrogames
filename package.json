@@ -135,6 +135,7 @@
     "origamiqwen4check": "node scripts/origamiqwen4check.mjs",
     "planetqwen4check": "node scripts/planetqwen4check.mjs",
     "planetcheck": "node scripts/planetcheck.mjs",
+    "deeptimecheck": "node scripts/deeptimecheck.mjs",
     "cranescheck": "node scripts/cranescheck.mjs",
     "koineoncheck": "node scripts/koineoncheck.mjs",
     "platecheck": "node scripts/platecheck.mjs",
