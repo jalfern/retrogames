@@ -932,8 +932,13 @@ export default function CometDriftHD() {
                 renderer.toneMappingExposure = 1.35
                 applyAniso(renderer)
                 try {
-                    post = buildPostChain(renderer)
-                    chainMode = backendName === 'webgpu' ? 'bloom-tsl-webgpu' : 'bloom-tsl-webgl2'
+                    // #9952 bisect: ?nopost=1 renders direct (no TSL chain) —
+                    // the with/without pair names the layer that drops Points.
+                    if (qs && qs.get('nopost')) { post = null; chainMode = null }
+                    else {
+                        post = buildPostChain(renderer)
+                        chainMode = backendName === 'webgpu' ? 'bloom-tsl-webgpu' : 'bloom-tsl-webgl2'
+                    }
                 } catch { post = null; chainMode = null }
                 ready = true
             } catch (e) {
