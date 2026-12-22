@@ -56,10 +56,10 @@ const STOMP_POINTS = [100, 200, 400, 500, 800, 1000, 2000, 4000, 8000]
 
 // #9927: the Starman — TMK's "~30 game seconds" is ~10 real seconds at the
 // fixed 60 Hz step, and the bed ends with the power. Contact kills pay the
-// chart's FIXED per-enemy values (goomba 100, koopa/buzzy/shell/plant 200), not the
+// chart's FIXED per-enemy values (goomba 100, koopa/buzzy/spiny/shell/plant 200), not the
 // airborne stomp chain above: the chain is the jump table, the star its own.
 const STAR_TICKS = 600
-const STAR_KILL_POINTS = { goomba: 100, koopa: 200, buzzy: 200, plant: 200 }
+const STAR_KILL_POINTS = { goomba: 100, koopa: 200, buzzy: 200, spiny: 200, plant: 200 }
 
 // Piranha plant sprite / hitbox. The hitbox is only the part that has actually
 // emerged (h shrinks to 0 when it is fully retracted), which is what makes
@@ -105,6 +105,13 @@ const C = {
     buzzyShellDark: '#303070',
     buzzyShellLight: '#9898d8',
     buzzySkin: '#c8a058',
+    // #9943 spiny — the castle spiked shell: a dark red dome (danger, and clear of
+    // the goomba's brown / koopa's green / buzzy's blue-gray) with cream spike points
+    // that are the no-stomp signal, a small tan head at the front, dark feet.
+    spinyShell: '#b03424',
+    spinyShellDark: '#6c1c10',
+    spinySpike: '#f8e0c0',
+    spinySkin: '#d8a868',
     shroom: '#e02020',
     shroom1up: '#00a800',
     shroomSpot: '#ffffff',
@@ -522,6 +529,12 @@ const LEVEL_4 = buildLevel({
         { type: 'koopa', c: 55 }, { type: 'goomba', c: 60 }, { type: 'goomba', c: 79 },
         { type: 'koopa', c: 84 }, { type: 'goomba', c: 101 }, { type: 'koopa', c: 108 },
         { type: 'goomba', c: 122 }, { type: 'koopa', c: 132 }, { type: 'goomba', c: 142 },
+        // #9943: the spiny joins the castle roster — one per ground span between the
+        // lava pits (the original's spinies are castle/fortress enemies), so the
+        // no-stomp hazard escalates through the world-final dungeon instead of
+        // arriving all at once. Columns sit clear of the lava and the hanging walls.
+        { type: 'spiny', c: 30 }, { type: 'spiny', c: 58 },
+        { type: 'spiny', c: 104 }, { type: 'spiny', c: 126 },
     ],
     decor: {
         clouds: [], bushes: [],
@@ -1921,6 +1934,12 @@ const SuperMarioGame = () => {
                     if (mario.star > 0) { starKill(e); continue }
                     // Piranha plants are never stompable - there is no safe contact.
                     if (e.type === 'plant') { hurt(); continue }
+                    // #9943 spiny — the spikes mean there is no safe contact either: a
+                    // stomp hurts Mario exactly like a side bump (the original's rule),
+                    // and the spiny is unharmed by it. Only fire, a sliding shell and the
+                    // star kill it (fireball + shell loops below); the star check above
+                    // already ran, so a charge mows it down for the charted 200.
+                    if (e.type === 'spiny') { hurt(); continue }
                     const marioBottom = mario.y + mario.h
                     const stomping = mario.vy > 0 && marioBottom - e.y < 12
                     const kickDir = (mario.x + mario.w / 2 < e.x + e.w / 2) ? 4 : -4
@@ -2570,6 +2589,37 @@ const SuperMarioGame = () => {
             ctx.restore()
         }
 
+        // #9943 spiny: the castle spiked shell — goomba-sized (14x16), a dark red dome
+        // with cream spike points that are the no-stomp signal, a small tan head at the
+        // front (the only soft part), dark two-frame feet. Same flip convention as the
+        // koopa/buzzy (translate/scale about the center; the caller negates y on the
+        // flip-death path). It never becomes a shell — the spikes forbid a stomp.
+        const drawSpiny = (e) => {
+            const x = px(e.x), y = px(e.y)
+            const step = Math.floor(e.anim / 8) % 2
+            const face = e.vx > 0 ? 1 : -1
+            ctx.save(); ctx.translate(x + 7, y); ctx.scale(face, 1); ctx.translate(-7, 0)
+            // spikes — cream points rising off the shell's back and flanks
+            ctx.fillStyle = C.spinySpike
+            ctx.fillRect(2, 2, 2, 4)    // left spike
+            ctx.fillRect(6, 1, 2, 5)    // middle spike (tallest)
+            ctx.fillRect(10, 2, 2, 4)   // right spike
+            ctx.fillRect(0, 7, 2, 2)    // left flank
+            ctx.fillRect(12, 7, 2, 2)   // right flank
+            // shell — one hard dark-red volume: gloss row on top, dark under-rim
+            ctx.fillStyle = C.spinyShell; ctx.fillRect(1, 6, 12, 7)
+            ctx.fillStyle = C.spinySpike; ctx.fillRect(3, 6, 8, 1)
+            ctx.fillStyle = C.spinyShellDark; ctx.fillRect(1, 12, 12, 2)
+            // head — small, set low at the front, with the cabinet's eye
+            ctx.fillStyle = C.spinySkin; ctx.fillRect(9, 9, 4, 5)
+            ctx.fillStyle = C.black; ctx.fillRect(11, 10, 1, 2)
+            // feet — dark, two-frame shuffle like the goomba's
+            ctx.fillStyle = C.spinyShellDark
+            if (step === 0) { ctx.fillRect(2, 14, 4, 2); ctx.fillRect(8, 14, 4, 2) }
+            else { ctx.fillRect(3, 14, 4, 2); ctx.fillRect(7, 14, 4, 2) }
+            ctx.restore()
+        }
+
         const drawShroom = (s) => {
             const x = px(s.x), y = px(s.y)
             // Green cap = 1-UP (#6134); red cap = grow mushroom. Same body, same spots.
@@ -2849,6 +2899,7 @@ const SuperMarioGame = () => {
                 if (e.flip) { ctx.save(); ctx.translate(0, 0); ctx.scale(1, -1); drawKoopaOrGoomba(e, sx, -(e.y + e.h)); ctx.restore() }
                 else if (e.type === 'goomba') drawGoomba({ ...e, x: sx })
                 else if (e.type === 'buzzy') drawBuzzy({ ...e, x: sx })
+                else if (e.type === 'spiny') drawSpiny({ ...e, x: sx })
                 else drawKoopa({ ...e, x: sx })
             }
             for (const p of particles) {
@@ -2963,6 +3014,7 @@ const SuperMarioGame = () => {
             // dispatch so a flipped buzzy shows the buzzy sprite, not a koopa.
             if (e.type === 'goomba') drawGoomba({ ...e, x: sx, y: sy })
             else if (e.type === 'buzzy') drawBuzzy({ ...e, x: sx, y: sy })
+            else if (e.type === 'spiny') drawSpiny({ ...e, x: sx, y: sy })
             else drawKoopa({ ...e, x: sx, y: sy })
         }
 

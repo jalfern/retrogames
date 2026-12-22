@@ -423,6 +423,17 @@ a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase 
   koopa/shell/plant 200 — `STAR_KILL_POINTS`), not the airborne stomp chain. Expiry resumes
   the room's bed at the hurry tempo if the clock already hurried. Pits, time and firebars
   still kill — the charge is enemy-only, per TMK. `mariocheck` proves all five beats.
+- **Spiny shipped** (#9943). The castle spiked shell joins the roster in 1-4: goomba-sized
+  (14x16), a dark red dome with cream spike points that are the no-stomp signal, a small tan head
+  at the front and dark two-frame feet — original code art in the clone's pixel language, never a
+  trace of the original's sprite. The rule that defines it lives in the contact branch: **any
+  contact hurts** (it mirrors the piranha plant's `hurt(); continue`), so a stomp is not safe and
+  the spiny is never shelled; only fire (the fireball loop, which skips only the buzzy), a sliding
+  shell and the star kill it (`STAR_KILL_POINTS.spiny = 200`, the chart's flat value, and the
+  starKill fallback already pays 200). It walks off ledges like the goomba (`enemyCollide`). Four
+  live in 1-4 — columns 30, 58, 104, 126, one per ground span between the lava pits. `mariocheck`
+  proves the roster count, the no-stomp rule (a fall hurts big Mario, the spiny survives, no
+  shell) and the fire kill.
 - **No moving or half-solid platforms.**
 - **No Bowser, no axe, no bridge** in 1-4. It ends on a flagpole like every other level;
   the castle finale of the original is the last big piece of 1-4 still missing.
@@ -477,14 +488,18 @@ with no airborne chain, the flagpole grab paid no height points (the slide alway
 one fixed high grab), and the music never hurried even though the `setMusicStep` tempo seam sat
 unused. What is still missing, player-visible:
 
-- **A four-enemy roster.** The game fields goombas, koopas, buzzy beetles and piranha plants.
-  The buzzy beetle (#9943) is the hard-shell koopa variant: stomp it into a shell and kick it
+- **A five-enemy roster.** The game fields goombas, koopas, buzzy beetles, spinies and piranha
+  plants. The buzzy beetle (#9943) is the hard-shell koopa variant: stomp it into a shell and kick it
   like any koopa shell, but it is immune to fireballs — the flame passes straight through, as in
   the original. It walks off ledges (koopa parity, and correct for the original's buzzy) and its
   shells never re-emerge, matching the clone's koopa shells. It lives in 1-2 only — the clone's
   one underground level, the original's buzzy habitat — one per corridor at columns 46, 84 and
-  108, spread clear of the pits, walls and pipes. The original's worlds also walk in hammer
-  bros, spinies, Lakitu's cloud and Bullet Bills; those still do not exist here.
+  108, spread clear of the pits, walls and pipes. The spiny (#9943) is the castle spiked shell:
+  **any contact hurts Mario — a stomp is not safe, as with a goomba** — and only fire, a sliding
+  shell or the star kill it; it never becomes a shell. It lives in 1-4 (the clone's castle, the
+  original's spiny habitat), one per ground span at columns 30, 58, 104 and 126, clear of the lava
+  and the hanging walls. The original's worlds also walk in hammer bros, Lakitu's cloud and
+  Bullet Bills; those still do not exist here.
 - **No moving or half-solid platforms.** Every platform is a static tile: 1-3's athletic chains
   never move, and nothing can be stood on from below while being walked through from the side.
   The original's lifts and semi-solid stages are a whole class of route the clone cannot express.
