@@ -43,14 +43,15 @@
     "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets — the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
-    "last": "2026-12-22T07:03:00Z",
-    "found": 3,
+    "last": "2026-12-22T12:48:00Z",
+    "found": 2,
     "issues": [
       "#9831",
       "#9868",
-      "#9920"
+      "#9920",
+      "#10005"
     ],
-    "note": "scout (SCOUT TIDAL RUSH round 4, #9920, slot c): player pass - attract on desktop, a full sunny race on the keys to the finish card, a full-res STORM leg, then 390x844 phone on trusted touch + landscape rotation; zero pageerrors. killed two hunches: the attract black pole + red/white disc are the next gate's flag buoy and judgment disk (same pair as the race frames), and the 'no music' hunch died in code (bay-theme bed + 52 Hz engine voice + per-action SFX all alive). top gap shipped same session: the corduroy rows #8470 named survived two intensity patches because the ripple tilt kept a 0.45 floor and the whitecap streaks a 0.30 floor on ONE wind axis - a play-distance row break now gates the ripple gradient inside the alias floor and bends the streak axes off one ruler (render-only; tidalcheck 689/689, rowkill/streakbend mutants prove they can fail). recorded, not built: the isotropic spray emitters still confetti the bay (#9894 shaped only the wake arm) and the headlands are smooth pale domes."
+    "note": "scout (SCOUT TIDAL RUSH round 5, #10005, slot a): player pass - desktop full-res sunny race to the finish card + a storm leg through the squall on real keys, then 390x844 phone on trusted touch rotated to landscape; zero pageerrors. round-4 corduroy fix holds at play distance; hunch died: the identical 2600 on both sunny CPUs is coincidence (storm sheet separates 3300/3500). top gap shipped same session: the sparse isotropic event emitters (chatter/skip/flip rails/handstand trio) now launch roost-style aft-and-out with stitched curtain bases, so bursts read as thrown water instead of popcorn ticking across the bay (render-only launch shaping on the existing #9884/#7444 laws; dense families untouched). recorded, not built: the headlands are still smooth pale domes against the look page's deep-green ridged land."
   },
   "DoubleDragon": {
     "last": "2026-12-22T10:59:28Z",
