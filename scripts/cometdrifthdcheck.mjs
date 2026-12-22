@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { makeGame, step, decide, stateHash } from '../src/games/CometDrift/sim.js'
+import { makeGame, step, decide, stateHash, spin } from '../src/games/CometDrift/sim.js'
 import { TRACK, COURSES, selectCourse, crestDipLaw, crestDust, wallLatAt } from '../src/games/CometDrift/track.js'
 import { BANDS } from '../src/games/CometDrift/bands.js'
 import { trackGeometryStats, buildKart, makePool, makeStreakPool, kartYaw, BUGGY_SCALE, cameraCorridorAudit, wallTopSideAt, BANK_RISE, refOverlayStats, bloomDiscs, BLOOM2D_MIN_LUMA, seatRollYAt, seatBankAt, kerbOuterAt, wallOffSideAt, roadRollYAt, S } from '../src/games/CometDriftHD/scene.js'
@@ -1764,32 +1764,90 @@ console.log('the off-road stall lesson (#8751, Node half):')
 // lesson WINDOW — a row that moved on the 8-tick blink would strobe.
 console.log('the callout column stacking law (#9814, Node half):')
 {
-    const SPAN = { zig: [50, 66], stuck: [69, 85] }
+    const SPAN = { zig: [50, 66], stuck: [69, 85], wrong: [88, 104] }
     const hit = (a, b) => a[0] < b[1] && b[0] < a[1]
     // #8051 law: a mutant rewrites scene.js AFTER the top-level import cached
     // it — grade the law the file holds NOW, not the cached copy.
     const { calloutRows } = await import(`../src/games/CometDriftHD/scene.js?callrows=${Date.now()}`)
-    for (const zig of [false, true]) for (const stuck of [false, true]) {
-        const r = calloutRows({ zig, stuck })
+    for (const zig of [false, true]) for (const stuck of [false, true]) for (const wrong of [false, true]) {
+        const r = calloutRows({ zig, stuck, wrong })
         const player = [r.player - 14, r.player]
         const rival = [r.rival - 12, r.rival]
-        const tag = `zig=${zig} stuck=${stuck}`
+        const tag = `zig=${zig} stuck=${stuck} wrong=${wrong}`
         ok(r.rival - r.player === 16, `calloutRows: the rival row rides 16u under the player's (${tag})`)
         ok(!hit(player, rival), `calloutRows: the two pay rows never share a row (${tag})`)
         if (zig) ok(!hit(player, SPAN.zig) && !hit(rival, SPAN.zig), `calloutRows: with the zig band on, neither pay row overprints it (${tag})`)
-        if (zig && !stuck) ok(player[0] - SPAN.zig[1] === 3, `calloutRows: the first pay row stacks 3u under the zig band (${tag})`)
-        if (stuck) {
+        if (zig && !stuck && !wrong) ok(player[0] - SPAN.zig[1] === 3, `calloutRows: the first pay row stacks 3u under the zig band (${tag})`)
+        if (stuck && !wrong) {
             ok(!hit(player, SPAN.stuck) && !hit(rival, SPAN.stuck), `calloutRows: with the stall band on, neither pay row overprints it (${tag})`)
             ok(player[0] - SPAN.stuck[1] === 3, `calloutRows: the first pay row stacks 3u under the stall band (${tag})`)
         }
-        if (!zig && !stuck) ok(r.player === 66, `calloutRows: no lesson on, the pay rows hold the sky seat (66u) (${tag})`)
+        // #10102: the wrong-way band holds the row under the stall band
+        // whenever it is lit — the pay rows clear its bottom by the same law.
+        if (wrong) {
+            ok(!hit(player, SPAN.wrong) && !hit(rival, SPAN.wrong), `calloutRows: with the wrong-way band on, neither pay row overprints it (${tag})`)
+            ok(player[0] - SPAN.wrong[1] === 3, `calloutRows: the first pay row stacks 3u under the wrong-way band (${tag})`)
+        }
+        if (!zig && !stuck && !wrong) ok(r.player === 66, `calloutRows: no lesson on, the pay rows hold the sky seat (66u) (${tag})`)
     }
     const jsx3 = readFileSync(SHARD, 'utf8')
-    ok(jsx3.includes('const callActive = () => ({ zig: g.zigHintT > 0, stuck: g.stuckHintT > 0 })'), '#9814: HD reads the lesson WINDOW for the law (the blink phase never moves a row)')
+    ok(jsx3.includes('const callActive = () => ({ zig: g.zigHintT > 0, stuck: g.stuckHintT > 0, wrong: g.karts[0].wrongWay })'), '#9814: HD reads the lesson WINDOW for the law (the blink phase never moves a row) — #10102: the wrong-way band joins it on the sim\'s lit state')
     ok(jsx3.includes('const SKY = skyBase(callActive())'), '#9814: the player pop draws off the law')
     ok(jsx3.includes('playerBase: skyBase(callActive())'), '#9814: the readout contract answers off the same law (#7910 one-geometry)')
     const sjs = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scene.js'), 'utf8')
     ok(sjs.includes('export function calloutRows(active)'), '#9814: the law lives in the Node-safe scene module')
+}
+// ---------------------------------------------------------------- #10102 wrong-way law
+// A spin (spinT) leaves the heading free; a player who floors the throttle
+// out of a spin runs the loop backwards with the lap clock ticking and
+// nothing on the HUD saying so (#10102 gap 1, the README's honest-gap
+// bullet). The
+// sim now counts backwards ticks against the course tangent (k.wrongT /
+// k.wrongWay, dual threshold with decay) and HD flashes the corridor band;
+// the lap law (checkpoints) is untouched — this only speaks. Node half: the
+// law, the spin gate, the decay — and the source pins for band + contract.
+console.log('the wrong-way law (#10102, Node half):')
+{
+    const g = makeGame(7)
+    g.phase = 'race'; g.count = 0
+    const P = g.karts[0]
+    // seat on the road at idx 40, facing the tangent, rolling
+    const p = TRACK.pts[40]
+    P.x = p.x; P.y = p.y; P.a = p.a; P.idx = 40; P.hint = 40; P.v = 4
+    for (let i = 0; i < 60; i++) step(g, { u: true })
+    ok(P.wrongWay === false && P.wrongT === 0, 'forward driving never lights the band')
+    // the spin's own aftermath: the donut is not a direction — the law is
+    // silent while spinT runs, whatever the heading does
+    spin(P, g, 'test', 'itself')
+    ok(P.spinT === 45, 'the sim\'s own spin arms (CFG.spinT 45)')
+    for (let i = 0; i < 45; i++) step(g, { u: true })
+    ok(P.spinT === 0 && P.wrongWay === false, 'the spin itself never lights the band (spinT gate)')
+    // the honest repro (#10094 round 6): out of the spin, heading left
+    // backwards against the course, throttle floored — seat on the road so
+    // the tangent is known, then let the kart run backwards along it. The
+    // counter resets with the seat: a spin that ended still rolling backwards
+    // legitimately carries its tail ticks (the law counts them), and this leg
+    // pins the 36-tick law from a clean count.
+    const q = TRACK.pts[40]
+    P.x = q.x; P.y = q.y; P.a = q.a + Math.PI; P.idx = 40; P.hint = 40; P.v = 3; P.wrongT = 0
+    let lit = -1
+    for (let i = 0; i < 80 && lit < 0; i++) { step(g, { u: true }); if (P.wrongWay) lit = i }
+    ok(lit >= 35 && lit <= 45, `backwards + throttle lights the band at the 36-tick law (tick ${lit})`)
+    // forward again: the decay clears it — no stuck-on band
+    P.a = q.a
+    let cleared = -1
+    for (let i = 0; i < 60 && cleared < 0; i++) { step(g, { u: true }); if (!P.wrongWay) cleared = i }
+    ok(cleared >= 0 && cleared <= 40, `turning forward clears the band by decay (tick ${cleared})`)
+}
+{
+    // source pins: the law, the band, and the contract
+    const vsrc = readFileSync(SIM, 'utf8')
+    ok(vsrc.includes('const backwards = Math.abs(wrap(k.a - tang)) > Math.PI / 2 && k.v > CFG.wrongV && k.spinT === 0'), '#10102: the law reads heading vs course tangent (spin gate, walking-speed gate)')
+    ok(vsrc.includes('k.wrongWay = k.wrongWay ? k.wrongT > CFG.wrongOff : k.wrongT >= CFG.wrongOn'), '#10102: dual threshold with decay — a hairpin flick across 90° never strobes the band')
+    const jsx4 = readFileSync(SHARD, 'utf8')
+    ok(jsx4.includes("const WRONG_TEXT = 'WRONG WAY!'"), '#10102: HD draws the band in the genre\'s standing words')
+    ok(jsx4.includes("const wrongOn = st.screen !== 'attract' && P.wrongWay"), '#10102: the band gate keeps the attract demo clean and rides the sim\'s lit state')
+    ok(jsx4.includes('wrongLesson: () => ({ t: g.karts[0].wrongT, drawn: wrongDrawn, rect: hudRects.wrong })'), '#10102: HD publishes the band contract (probe, #7910 one-geometry law)')
 }
 {
     // scout 2026-12-18: the GO! leak. The final crossing RE-ARMS lapStart
@@ -3622,6 +3680,58 @@ if (!SKIP_BROWSER) {
         }
     } finally {
         await b10.close()
+    }
+
+    // #10102: the wrong-way band is PAINTED, not just counted. Seat the
+    // player on the road centre facing the course tangent backwards — the
+    // spin-out repro's aftermath, minus the donut — and the sim's lit state
+    // must answer in the HUD: red words at the contract rect
+    // (wrongLesson().rect — #7910's one-geometry law) on the blink's on
+    // frames, dark glass on the off frames.
+    await new Promise((r) => setTimeout(r, 1500))
+    const b11 = await launch()
+    try {
+        const page11 = await openGame(b11, { url: URL, viewport: { width: 1280, height: 720 }, hook: '__cometHDTest', wait: 500 })
+        await page11.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await page11.keyboard.press('KeyX')
+        await page11.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await page11.evaluate(() => { window.__cometHDTest.game().count = 1 })
+        const { TRACK: T11 } = await import('../src/games/CometDrift/track.js')
+        const p11 = T11.pts[40]
+        await page11.evaluate(({ x, y, a }) => {
+            const P = window.__cometHDTest.game().karts[0]
+            P.x = x; P.y = y; P.a = a + Math.PI; P.idx = 40; P.hint = 40; P.v = 6
+            P.spinT = 0; P.wrongT = 0
+        }, { x: p11.x, y: p11.y, a: p11.a })
+        const fired11 = await page11.waitForFunction(() => window.__cometHDTest.game().karts[0].wrongWay, null, { timeout: 15000 }).then(() => true, () => false)
+        ok(fired11, 'a backwards heading at rolling speed lights the sim\'s wrong-way state in the live race (desktop)')
+        const run11 = await page11.evaluate(() => new Promise((res) => {
+            const t = window.__cometHDTest
+            let px = null
+            let on = 0
+            let off = 0
+            let n = 0
+            const s = () => {
+                const w = t.wrongLesson()
+                if (w.drawn) on++; else off++
+                if (!px && w.drawn) {
+                    const R = w.rect
+                    const hits = []
+                    for (const dy of [-2, -5]) for (let i = 0; i < 12; i++) {
+                        const c = t.hudPixel(Math.round(R.x + R.w * (0.12 + i * 0.069)), R.base + dy)
+                        hits.push(c.r > 200 && c.g < 130 && c.b < 130 && c.r - c.g > 90)
+                    }
+                    px = { hits: hits.filter(Boolean).length, n: hits.length }
+                }
+                if (n < 240 && t.game().karts[0].wrongWay) { n++; requestAnimationFrame(s) }
+                else res({ px, on, off })
+            }
+            requestAnimationFrame(s)
+        }))
+        ok(!!run11.px && run11.px.hits >= 4, `the band wears red words at the contract rect (${run11.px ? `${run11.px.hits}/${run11.px.n}` : 'n/a'} samples; pre-#10102 nothing drew here)`)
+        ok(run11.on > 0 && run11.off > 0, `the band blinks on the 8-tick cadence while lit (${run11.on} on-frames, ${run11.off} off-frames)`)
+    } finally {
+        await b11.close()
     }
 
     // #478 item 9: device-loss self-heal, retested headlessly. ?gl=webgl-node

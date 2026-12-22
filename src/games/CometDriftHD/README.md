@@ -306,15 +306,18 @@ brain gate). See the GP README for the full seat design and mutant history.
   close race cannot see how close it was; a player who wins cannot see who
   came through behind. Player-visible: a missing results rule of the genre,
   and the house already owns the table language to fix it.
-- **OPEN (#10094, scout slot d 2026-12-22, round 6): spin around and drive
-  backwards and the cabinet never says so.** The sim has no wrong-way law:
-  a spin (`spinT`) leaves the heading free, and a player who floors the
-  throttle out of a spin runs the wrong way round the loop with the lap
-  clock ticking, POS frozen and no warning on the HUD. Checkpoints keep the
-  lap honest, but nothing tells the player the direction is wrong — the
-  genre's standing answer is a flashing WRONG WAY, and this cabinet has no
-  equivalent (no `wrongway` anywhere in the HD or the twin). Readability:
-  a player-visible silence at exactly the moment the player is most lost.
+- **CLOSED (#10102 gap 1, QA studio 2026-12-22): the wrong-way flash — the
+  sim's law and the HD band:** a spin (`spinT`) leaves the heading free, and
+  a player who floors the throttle out of a spin runs the loop backwards
+  with the lap clock ticking and nothing on the HUD saying so. The sim now
+  counts backwards ticks against the course tangent (`k.wrongT` /
+  `k.wrongWay`; `CFG.wrongOn` 36 sustained ticks light it, `wrongOff` 10
+  clear it, gated by `spinT` and walking speed so the donut itself and a
+  hairpin flick never strobe it) and HD flashes the corridor band one row
+  under the stall band — the card's own glass panel, `fu()` type, red glow,
+  the zig band's 8-tick blink — with the sky pay rows clearing it by the
+  #9814 window law. The lap law is untouched: checkpoints keep the lap
+  honest; the band only speaks at the moment the player is most lost.
 - **CLOSED (#10009, scout slot c 2026-12-22, round 5): coverage closed, no
   new gap — the rest ruled out by play:** ten browser sessions, zero pageerrors. Covered
   for the first time: the phone legs end to end (tap-to-start, stick throttle +

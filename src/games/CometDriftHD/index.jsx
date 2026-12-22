@@ -1515,7 +1515,10 @@ export default function CometDriftHD() {
         const skyBase = (active) => Math.round(hudTop(safeTop) + calloutRows(active).player * hs())
         // #9814: the lesson WINDOW (not the blink phase) — rows stay put while
         // a band blinks; the draw site and the readout hook read the same one.
-        const callActive = () => ({ zig: g.zigHintT > 0, stuck: g.stuckHintT > 0 })
+        // #10102: the wrong-way band joins the law on the same window term —
+        // k.wrongWay is the sim's lit state (hysteresis built in), never the
+        // 8-tick blink phase.
+        const callActive = () => ({ zig: g.zigHintT > 0, stuck: g.stuckHintT > 0, wrong: g.karts[0].wrongWay })
         // #7660: HD bottom-anchors the COMET CUP pill. GP's default 0.84H lane
         // runs straight through the attract WATCH button (bottom 22% - 50px,
         // 44px tall, centered); the shared geometry keeps the same size, HD
@@ -1529,6 +1532,9 @@ export default function CometDriftHD() {
         // off-road dump; HD owns the band it rides and the look around it.
         const ZIG_TEXT = 'OFF-ROAD! TAP-TAP THE STEER'
         const STUCK_TEXT = 'STALLED — S / STICK-DOWN BACKS OFF'
+        // #10102: the wrong-way band's words — the genre's standing answer,
+        // in the cabinet's own voice.
+        const WRONG_TEXT = 'WRONG WAY!'
         const layoutOf = (u, W, H, top) => {
             const mw = Math.round(62 * u)
             // #7927: the lesson band — the corridor between the left stack
@@ -1549,6 +1555,14 @@ export default function CometDriftHD() {
             const sest = (f) => STUCK_TEXT.length * 0.6 * f * u + 12 * u
             while (sfs > 6 && sest(sfs) > zAvail) sfs -= 0.5
             const sw = Math.min(Math.round(sest(sfs)), Math.round(zAvail))
+            // #10102: the wrong-way band's fit — the same estimate law, one
+            // row under the stall band (38u under the zig row: the stall
+            // band's bottom is 35u under it, the 3u gap law keeps the rest).
+            let wfs = 9
+            const west = (f) => WRONG_TEXT.length * 0.6 * f * u + 12 * u
+            while (wfs > 6 && west(wfs) > zAvail) wfs -= 0.5
+            const ww = Math.min(Math.round(west(wfs)), Math.round(zAvail))
+            const wy = zy + Math.round(38 * u)
             return {
                 u, W, H, top,
                 pos: { x: 2 * u, y: top + 2 * u, w: 40 * u, h: 30 * u },
@@ -1562,11 +1576,16 @@ export default function CometDriftHD() {
                 // two lessons can both land in one race (a drift dump then a
                 // pin), so they stack instead of sharing the row.
                 stuck: { x: Math.round((zc0 + zc1) / 2 - sw / 2), y: zy + Math.round(19 * u), w: sw, h: zh, fs: sfs, base: zy + Math.round(19 * u) + Math.round(zh / 2 + sfs * u * 0.36) },
+                // #10102: the wrong-way band rides one row under the stall
+                // band — a spin out can land a drift dump AND a backwards
+                // run in the same moment, so the three bands stack.
+                wrong: { x: Math.round((zc0 + zc1) / 2 - ww / 2), y: wy, w: ww, h: zh, fs: wfs, base: wy + Math.round(zh / 2 + wfs * u * 0.36) },
             }
         }
         let hudRects = layoutOf(hs(), cssW, cssH, hudTop(safeTop))
         let zigDrawn = false // #7927: the lesson AS DRAWN this frame — the contract the gates sample
         let stuckDrawn = false // #8751: same contract for the stall band
+        let wrongDrawn = false // #10102: same contract for the wrong-way band
         let goDrawn = false // scout 2026-12-18: GO!/countdown AS DRAWN this frame
         let goOff = false // scout 2026-12-18: an off-race frame that WANTED the callout (latched)
         let prevDrawn = false // scout 2026-12-20 (#9347): the attract preview seat AS DRAWN this frame
@@ -1923,6 +1942,28 @@ export default function CometDriftHD() {
                 hctx.shadowColor = 'rgba(240,160,32,0.85)'
                 hctx.shadowBlur = 7 * u
                 hctx.fillText(STUCK_TEXT, Math.round(K.x + K.w / 2), K.base)
+                hctx.shadowBlur = 0
+                hctx.textAlign = 'left'
+            }
+            // #10102: the wrong-way band — the sim's law (k.wrongWay: 36
+            // sustained backwards ticks against the course tangent) made
+            // visible in the card's own flash language: the corridor row
+            // under the stall band, red on the glow law's red side, the zig
+            // band's 8-tick blink. The lap law is untouched — checkpoints
+            // keep the lap honest; this only speaks at the moment the player
+            // is most lost (a spin out that leaves the heading backwards).
+            const wrongOn = st.screen !== 'attract' && P.wrongWay
+            const wrongBlink = wrongOn && (g.tick >> 3) % 2 === 0
+            wrongDrawn = wrongBlink
+            if (wrongBlink) {
+                const R = hudRects.wrong
+                panel(R.x, R.y, R.w, R.h)
+                hctx.textAlign = 'center'
+                hctx.font = fu(R.fs)
+                hctx.fillStyle = '#ff5040'
+                hctx.shadowColor = 'rgba(255,64,32,0.9)'
+                hctx.shadowBlur = 9 * u
+                hctx.fillText(WRONG_TEXT, Math.round(R.x + R.w / 2), R.base)
                 hctx.shadowBlur = 0
                 hctx.textAlign = 'left'
             }
@@ -3002,6 +3043,9 @@ export default function CometDriftHD() {
             // #8751: the stall lesson's contract — countdown, AS DRAWN this
             // frame, and the rect the gates sample.
             stuckLesson: () => ({ t: g.stuckHintT, drawn: stuckDrawn, rect: hudRects.stuck }),
+            // #10102: the wrong-way band's contract — the sim's tick counter,
+            // AS DRAWN this frame, and the rect the gates sample (#7910 law).
+            wrongLesson: () => ({ t: g.karts[0].wrongT, drawn: wrongDrawn, rect: hudRects.wrong }),
             // scout 2026-12-18: the GO! contract — drawn this frame, and the
             // latch that says whether an off-race frame ever wanted it.
             go: () => ({ drawn: goDrawn, off: goOff }),
