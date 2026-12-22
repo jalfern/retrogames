@@ -149,8 +149,25 @@ portrait, 844×390 landscape). Player-visible gaps against the NES original
   right-flank silhouettes (M2 spur, M3 stepped seracs) grown outside the
   invariant core. The original's eight-stage range is still out of scope —
   three mountains, three identities is the rung-7 bar.
-- **No hammer.** The original's iconic swing-and-clear power-up is absent;
-  there is no counterplay at all — dodge, eat it, revive.
+- **CLOSED (#9556)** The hammer — the original's iconic swing-and-clear
+  power-up — was absent; there was no counterplay at all on the floor:
+  dodge, eat it, revive. **Built this round:** a hammer post at the
+  trailhead (col 1, one cell above the floor — west of the beast band's
+  whole reach, so grabbing it is a detour, never a gamble), a 10-second
+  carried window shown as an amber bar, and a self-swinging hammer on its
+  own 18-tick clock: each swing pops the ice cell above the bearer's head
+  (bore law holds — `dig=false` breaks nothing). THE CARRIED HAMMER IS A
+  SHIELD: its arc (1.2) sits a half body further than the beasts' reach
+  (0.75 + 0.3) and stuns anything that enters it the moment it arrives —
+  every tick, not only on swing ticks — so the floor has counterplay
+  beyond dodge and walking blind into the band is never a death. THE ROPE
+  TWIST: a partner within arm's reach bores with you, and the stacked pair
+  clears two cells per swing. The bearer who goes down drops it; the
+  mountain returns it to its post. No new button — the original's hammer
+  swings itself, and a phone keeps both pads free. `icecheck` pins the
+  post, the cadence, the double bore, the shield's life-saving geometry
+  (a run with the swing clock parked high must still survive the band),
+  the drop/expire clock and the `hammer=false` mutation.
 - **No vegetable bonus round.** The original's condor steals vegetables
   between stages into a bonus stage; here the carrot is an instant clear
   pickup and the condor never takes anything.

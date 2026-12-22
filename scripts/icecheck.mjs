@@ -227,6 +227,118 @@ section('BEASTS (#9465: the animal owns the floor row)')
     ok(c.jumps >= 1, 'the crossing never jumped — the policy walked through the animal')
     ok(!c.down, 'the timed hop still ate the beast — the rise of 2.1 does not clear 1.0')
 }
+// --------------------------------------------------------------- the hammer ----
+section('THE HAMMER (#9556: the floor has counterplay)')
+{
+    // the post hands its hammer to the first body that reaches it — and the
+    // post itself sits west of the beast band's whole reach, a detour not a gamble
+    for (let i = 0; i < LEVELS.length; i++) {
+        const meta = buildLevel(i)
+        const g = sim.makeGame(meta)
+        ok(!!g.hammer, `${meta.name}: no hammer post stocked`)
+        const reach = sim.CFG.hw + sim.BEAST_HW
+        ok(meta.hammer[0] + 1.3 < meta.beasts[0].min - reach,
+            `${meta.name}: the hammer post's grab zone touches the beast band — grabbing it is a gamble, not a detour`)
+    }
+    const g = sim.makeGame(buildLevel(0))
+    g.climbers[0].x = 1.5   // inside the post's grab zone; the partner at 2.5 is outside it
+    sim.step(g, {})
+    ok(g.events.some(e => e.type === 'hammer') && g.hammerWho === 0 && g.hammerT === sim.CFG.hammerTime,
+        'the post did not hand over the hammer (or handed it to the wrong body)')
+    ok(!g.climbers[1].down && g.hammerWho === 0, 'the pickup fired for a body outside the zone')
+}
+{
+    // the swing pops the ice above the head — on its own clock, and only
+    // while the clock runs
+    const mk = (swingT) => {
+        const g = sim.makeGame(buildLevel(0))
+        g.hammerTaken = true; g.hammerWho = 0; g.hammerT = 60; g.swingT = swingT
+        g.climbers[0].x = 8.5; g.climbers[0].y = 20   // col 8, ice at row 17 above the head
+        return g
+    }
+    const g = mk(0)
+    sim.step(g, {})
+    const sw = g.events.find(e => e.type === 'swing')
+    ok(sw && sw.broke === 1 && g.grid[17 * sim.W + 8] === sim.EMPTY,
+        'the first swing did not pop the ice above the head (broke=' + (sw ? sw.broke : 'none') + ')')
+    const g2 = mk(999)
+    sim.step(g2, {})
+    ok(!g2.events.some(e => e.type === 'swing') && g2.grid[17 * sim.W + 8] === sim.ICE,
+        'the swing fired off its clock — the cadence is not load-bearing')
+}
+{
+    // THE ROPE TWIST: a partner within arm's reach bores with you — and the
+    // stacked pair (the shoulder geometry) clears TWO cells per swing, while
+    // a partner out of reach leaves the swing a solo tool
+    const stacked = sim.makeGame(buildLevel(0))
+    stacked.hammerTaken = true; stacked.hammerWho = 0; stacked.hammerT = 60; stacked.swingT = 0
+    stacked.climbers[0].x = 8.5; stacked.climbers[0].y = 20
+    stacked.climbers[1].x = 8.5; stacked.climbers[1].y = 18.5   // on the head: feet +1.5
+    sim.step(stacked, {})
+    const sw = stacked.events.find(e => e.type === 'swing')
+    ok(sw && sw.broke === 2 && stacked.grid[17 * sim.W + 8] === sim.EMPTY && stacked.grid[16 * sim.W + 8] === sim.EMPTY,
+        'the stacked pair did not bore two cells — the co-op twist is decorative')
+    const apart = sim.makeGame(buildLevel(0))
+    apart.hammerTaken = true; apart.hammerWho = 0; apart.hammerT = 60; apart.swingT = 0
+    apart.climbers[0].x = 7.5; apart.climbers[0].y = 20
+    apart.climbers[1].x = 12.5; apart.climbers[1].y = 32   // out of arm's reach
+    sim.step(apart, {})
+    const sw2 = apart.events.find(e => e.type === 'swing')
+    ok(sw2 && sw2.broke === 1 && apart.grid[17 * sim.W + 7] === sim.EMPTY,
+        'a swing reached a partner out of arm\'s reach — the twist is not geometry')
+}
+{
+    // the CARRIED hammer is a shield: the arc stuns any beast that enters it
+    // the moment it arrives — every tick, not only on swing ticks (walking
+    // blind into the band between swings must not be a death). swingT is set
+    // high so NO swing can fire during the run: survival must come from the
+    // aura. And the SAME geometry without the hammer is a death, so the stun
+    // is the counterplay, not a cosmetic.
+    const run = (withHammer) => {
+        const g = sim.makeGame(buildLevel(0))
+        g.beasts[0].x = 3.4; g.beasts[0].dir = -1   // walking INTO the climber
+        if (withHammer) { g.hammerTaken = true; g.hammerWho = 0; g.hammerT = 60; g.swingT = 999 }
+        g.climbers[0].x = 2.8
+        g.climbers[1].x = 12.5   // away from the body — the revive touch cannot mask the down
+        const evs = []
+        for (let t = 0; t < 40; t++) { sim.step(g, {}); evs.push(...g.events) }
+        return { g, evs }
+    }
+    const h = run(true)
+    ok(h.g.beasts[0].stun > 0 && !h.evs.some(e => e.type === 'down'),
+        'the aura did not stun the closing beast — no counterplay between swings')
+    ok(h.g.lives === sim.CFG.lives, 'the shield still cost a life')
+    const n = run(false)
+    ok(n.evs.some(e => e.type === 'down' && e.cause === 'beast') && n.g.lives === sim.CFG.lives - 1,
+        'the same contact WITHOUT the hammer did not down the climber — the baseline is not a death')
+}
+{
+    // the clock is honest in both directions: the hammer fades when its time
+    // is spent, and the bearer who goes down drops it back to the post
+    const g = sim.makeGame(buildLevel(0))
+    g.hammerTaken = true; g.hammerWho = 0; g.hammerT = 1; g.swingT = 999
+    sim.step(g, {})
+    ok(g.hammerT === 0 && g.hammerWho === -1 && g.events.some(e => e.type === 'hammerOut'),
+        'the hammer outstayed its clock')
+    const g2 = sim.makeGame(buildLevel(1))
+    g2.hammerTaken = true; g2.hammerWho = 0; g2.hammerT = 300; g2.swingT = 999
+    const c = g2.climbers[0]
+    c.x = g2.birds[0].x; c.y = g2.birds[0].y + 0.75   // into the condor's own body
+    sim.step(g2, {})
+    ok(c.down && g2.events.some(e => e.type === 'hammerLost') && g2.hammerWho === -1,
+        'the bearer went down still holding the hammer')
+    ok(!g2.hammerTaken, 'the mountain did not return the dropped hammer to its post')
+}
+{
+    // the bore law holds for the hammer: dig off, the swing breaks nothing
+    const g = sim.makeGame(buildLevel(0))
+    g.hammerTaken = true; g.hammerWho = 0; g.hammerT = 60; g.swingT = 0
+    g.climbers[0].x = 8.5; g.climbers[0].y = 20
+    sim.CFG.dig = false
+    sim.step(g, {})
+    sim.CFG.dig = true
+    ok(g.grid[17 * sim.W + 8] === sim.ICE, 'the swing broke ice with dig off — the bore law has a hole')
+}
 {
     // the shoulder rule is NOT decorative: stand a climber on a climber
     const g = sim.makeGame(buildLevel(2))
@@ -363,6 +475,14 @@ if (MUT) {
         g.climbers[0].x = 2.5
         for (let t = 0; t < 90; t++) sim.step(g, { a: { r: 1 }, b: {} })
         return g.climbers[0].down
+    })
+    // #9556: the hammer must be load-bearing for its own pin — silence the post
+    // and the pickup flow loses its accident (the post is just a wall)
+    tryMut('hammer=false (the post is just a wall)', { hammer: false }, () => {
+        const g = sim.makeGame(buildLevel(0))
+        g.climbers[0].x = 1.5
+        sim.step(g, {})
+        return g.hammerTaken
     })
 }
 

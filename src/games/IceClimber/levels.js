@@ -23,6 +23,10 @@
 // clears — under the massif the jump ceiling is 0.5 and a beast there would
 // be a wall, not a dodge. The band's left reach (min - 0.75) stays clear of
 // the spawn at 2.5, so an idle climber is never touched before the walk.
+//
+// The hammer (#9556): every mountain stocks one at the trailhead post, col 1
+// row 31 — one cell above the floor, west of the beast band's whole reach
+// (min fence 3.4 - 0.75 = 2.65), so grabbing it is a detour, never a gamble.
 
 import { W, H, EMPTY, ICE, ROCK, PLAT } from './sim.js'
 
@@ -60,7 +64,7 @@ export const LEVELS = [
         // Teach the cut: walk the corridor, punch the massif, ride the flank
         // out onto the shelf, take the carrot. No hazard, one muscle.
         name: 'FIRST FROST',
-        spawn: { x: 2.5, y: 32 }, carrot: [10, 5],
+        spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31],
         beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.025, dir: -1 }],
         proves: ['dig'],
         build: () => mountain(),
@@ -71,7 +75,7 @@ export const LEVELS = [
         // pocket to carrot while its back is turned. The audit waits for the
         // bird at the far fence rather than gambling on luck.
         name: 'CONDOR PASS',
-        spawn: { x: 2.5, y: 32 }, carrot: [10, 5],
+        spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31],
         birds: [{ x: 12.6, y: 4.5, min: 8.9, max: 13.2, spd: 0.04, dir: -1 }],
         beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.03, dir: -1 }],
         proves: ['dig', 'dodge'],
@@ -85,7 +89,7 @@ export const LEVELS = [
         // carrot sits at the FAR end of that shelf so even a climber riding
         // a head (two cells up, short arm) cannot lean the last step.
         name: 'THE STACK',
-        spawn: { x: 2.5, y: 32 }, carrot: [10, 1],
+        spawn: { x: 2.5, y: 32 }, carrot: [10, 1], hammer: [1, 31],
         beasts: [{ x: 4.8, min: 3.4, max: 4.8, spd: 0.035, dir: -1 }],
         proves: ['dig', 'shoulder'],
         build: () => mountain({ high: true, stack: true }),
