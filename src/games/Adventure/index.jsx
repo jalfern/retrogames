@@ -672,6 +672,14 @@ const AdventureGame = () => {
             ctx.fillRect(bx - 1, player.y - 1, bw + 2, player.h + 2)
             ctx.fillStyle = COLORS.yellow
             ctx.fillRect(bx, player.y, bw, player.h)
+            // #9904 helm crest: a 2px white band across the top of the square —
+            // the dot gets a head on every room tone. Yellow-on-gold (#ffff00 on
+            // the #c8a000 flagstone) was the palette's worst pair and the 1px
+            // dark outline alone lost the dot in motion on the Gold Castle;
+            // white is inside the palette law (the glint and the chalice
+            // sparkle already spend it). Drawn only — the hitbox never moves.
+            ctx.fillStyle = COLORS.white
+            ctx.fillRect(bx + 1, player.y + 1, bw - 2, 2)
             if (frame) {
                 ctx.fillStyle = COLORS.white
                 ctx.fillRect(bx + bw - 2, player.y + 1, 1, 2)
