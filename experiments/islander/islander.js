@@ -63,7 +63,7 @@ export function makeIslander() {
 
     // ---- torso unit (cape, shoulders, letter, strap, holding arm) ----
     // built in waist-local space; torsoG sits at world y 0.44
-    const torso = mesh(new Kit()
+    const torso = new Kit()
         .cone(OCHRE, [0, 0.15, 0], 0.25, 0.42, { d: 16, j: 0.055 })          // triangular rain cape
         .ball(OCHRE, [0, 0.315, 0.005], [0.15, 0.11, 0.13], { d: 14, j: 0.04 }) // shoulders
         .torus(OCHRE_D, [0, 0.335, 0.015], 0.095, 0.034, { d: 8, n: 16, r: [1.35, 0, 0] }) // collar
@@ -74,31 +74,31 @@ export function makeIslander() {
         .tube(PETROL_D, [[0.09, 0.33, 0.06], [0.18, 0.18, 0.09], [0.205, 0.06, 0.02]], 0.015, { n: 10, d: 6 })
         // left arm, steady: it carries the letter and never lets go
         .tube(OCHRE, [[-0.16, 0.30, 0.02], [-0.15, 0.18, 0.13], [-0.09, 0.135, 0.18]], 0.034, { n: 10, d: 7 })
-        .ball(MITTEN, [-0.085, 0.125, 0.19], [0.042, 0.046, 0.045], { d: 10 }))
+        .ball(MITTEN, [-0.085, 0.125, 0.19], [0.042, 0.046, 0.045], { d: 10 })
 
     // ---- head (neck-local; headG sits at world y 0.80) ----
-    const head = mesh(new Kit()
+    const head = new Kit()
         .cyl(SKIN, [0, 0.005, 0], 0.05, 0.046, 0.09, { d: 10 })
         .ball(SKIN, [0, 0.115, 0.012], [0.115, 0.125, 0.108], { d: 16, j: 0.03 })
-        .ball(CHEEK, [0.055, 0.075, 0.08], 0.047, { d: 10 })   // rounded cheeks
-        .ball(CHEEK, [-0.055, 0.075, 0.08], 0.047, { d: 10 })
-        .ball(SKIN, [0, 0.042, 0.088], [0.036, 0.03, 0.03], { d: 8 })  // determined chin
-        .ball(DARK, [0.046, 0.135, 0.096], [0.013, 0.016, 0.01], { d: 8 })   // sparse dark eyes
-        .ball(DARK, [-0.046, 0.135, 0.096], [0.013, 0.016, 0.01], { d: 8 })
-        .ball(CHEEK, [0, 0.104, 0.112], [0.019, 0.022, 0.02], { d: 8 })
+        .ball(CHEEK, [0.052, 0.07, 0.072], 0.042, { d: 10 })   // rounded cheeks
+        .ball(CHEEK, [-0.052, 0.07, 0.072], 0.042, { d: 10 })
+        .ball(SKIN, [0, 0.048, 0.082], [0.032, 0.026, 0.026], { d: 8 })  // determined chin
+        .ball(DARK, [0.048, 0.14, 0.102], [0.015, 0.019, 0.012], { d: 8 })   // sparse dark eyes
+        .ball(DARK, [-0.048, 0.14, 0.102], [0.015, 0.019, 0.012], { d: 8 })
+        .ball(CHEEK, [0, 0.105, 0.108], [0.016, 0.018, 0.016], { d: 8 })
         .ball(SILVER, [0, 0.155, -0.09], [0.05, 0.034, 0.075], { d: 10, r: [0.35, 0, 0] })  // swept tuft
-        .ball(SILVER, [0.035, 0.12, -0.115], [0.028, 0.022, 0.05], { d: 8, r: [0.5, 0, 0.2] }))
+        .ball(SILVER, [0.035, 0.12, -0.115], [0.028, 0.022, 0.05], { d: 8, r: [0.5, 0, 0.2] })
 
     // ---- sou'wester, tilted back against the wind ----
-    const hat = mesh(new Kit()
+    const hat = new Kit()
         .cyl(OCHRE_D, [0, 0.012, 0.005], 0.185, 0.175, 0.022, { d: 18 })
         .ball(OCHRE_D, [0, 0.008, 0.135], [0.125, 0.016, 0.085], { d: 12, r: [-0.15, 0, 0] }) // long front brim
-        .ball(OCHRE, [0, 0.06, -0.005], [0.105, 0.085, 0.105], { d: 14, j: 0.05 }))
+        .ball(OCHRE, [0, 0.06, -0.005], [0.105, 0.085, 0.105], { d: 14, j: 0.05 })
 
     // ---- satchel (bagG pivots at the hip so it can trail the body) ----
-    const bag = mesh(new Kit()
+    const bag = new Kit()
         .box(PETROL, [0.02, -0.055, 0.025], [0.135, 0.155, 0.105], { b: 0.22, r: [0.06, 0, 0.04] })
-        .box(PETROL_D, [0.02, -0.005, 0.06], [0.14, 0.075, 0.035], { b: 0.25, r: [0.15, 0, 0.04] }))
+        .box(PETROL_D, [0.02, -0.005, 0.06], [0.14, 0.075, 0.035], { b: 0.25, r: [0.15, 0, 0.04] })
 
     // ---- legs (hip-local; sole reaches y −0.42 so the boot lands on 0) ----
     const legGeo = () => new Kit()
