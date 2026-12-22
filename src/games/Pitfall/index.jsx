@@ -2557,40 +2557,47 @@ const PitfallGame = () => {
             ctx.fillRect(0, 470, SCREEN_WIDTH, 130)
             // Ceiling — a jagged rock lip at the mouth of the cave (the dirt
             // band's teeth one luma step down: rock, not masonry).
-            ctx.fillStyle = '#404040'
+            ctx.fillStyle = '#585858'
             ctx.fillRect(0, 470, SCREEN_WIDTH, 4)
             let ctX = 0
             while (ctX < SCREEN_WIDTH) {
                 const cw = 6 + Math.floor(grain() * 10)
                 const ch = 2 + Math.floor(grain() * 7)
-                ctx.fillStyle = grain() < 0.6 ? '#404040' : '#343434'
+                ctx.fillStyle = grain() < 0.6 ? '#585858' : '#444444'
                 ctx.fillRect(ctX, 474, cw, ch)
                 ctX += cw
             }
-            // Depth gradient — four rock luma steps, the cave mouth lighter
-            // where the dirt band's glow reaches and the floor end near-black.
-            const CAVE_STRATA = ['#404040', '#343434', '#282828', '#1c1c1c']
-            for (let si = 0; si < 4; si++) {
+            // Depth gradient — six rock luma steps (#9819 round 4 item 1):
+            // round 3's four steps (#404040/#343434/#282828/#1c1c1c, 12 luma
+            // apart) collapsed to one dark value at play scale, so the range
+            // widens from mouth-light #585858 to floor-dark #0a0a0a across
+            // six 12px bands — every step 10+ luma, most 16–20 — so the depth
+            // read survives the capture's downscale. Render-only: the floor
+            // line at UNDERGROUND_Y and every law stand.
+            const CAVE_STRATA = ['#585858', '#444444', '#303030', '#202020', '#141414', '#0a0a0a']
+            for (let si = 0; si < CAVE_STRATA.length; si++) {
                 ctx.fillStyle = CAVE_STRATA[si]
-                ctx.fillRect(0, 476 + si * 18, SCREEN_WIDTH, 18)
+                ctx.fillRect(0, 476 + si * 12, SCREEN_WIDTH, 12)
             }
             // Rock texture — seeded chunks per stratum: irregular blocks with
             // dark seams and jagged crowns. No mortar grid, no brick rows.
-            for (let si = 0; si < 4; si++) {
-                const sy = 476 + si * 18
+            // Chunks stay inside their 12px band so the widened steps never
+            // bleed across a boundary.
+            for (let si = 0; si < CAVE_STRATA.length; si++) {
+                const sy = 476 + si * 12
                 let rx = -4
                 while (rx < SCREEN_WIDTH) {
                     const rw = 7 + Math.floor(grain() * 12)
-                    const rh = 6 + Math.floor(grain() * 10)
-                    const ry = sy + Math.floor(grain() * 3)
+                    const rh = 5 + Math.floor(grain() * 7)
+                    const ry = sy + Math.floor(grain() * 2)
                     ctx.fillStyle = grain() < 0.45
-                        ? (si === 0 ? '#4c4c4c' : '#141414')
+                        ? (si === 0 ? '#6c6c6c' : '#101010')
                         : CAVE_STRATA[si]
                     ctx.fillRect(rx, ry, rw, rh)
                     ctx.fillStyle = '#101010'
-                    ctx.fillRect(rx + rw, ry, 2, rh + 3)
+                    ctx.fillRect(rx + rw, ry, 2, Math.min(rh + 1, sy + 12 - ry))
                     if (si === 0 && grain() < 0.4) {
-                        ctx.fillStyle = '#5c5c5c'
+                        ctx.fillStyle = '#747474'
                         ctx.fillRect(rx + 1, ry, Math.max(2, rw - 4), 1)
                     }
                     rx += rw + 2
