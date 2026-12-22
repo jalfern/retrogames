@@ -533,10 +533,13 @@ function drawBombIcon(ctx, x, y, tick) {
 // blade (light edge / shaded edge), a gold crossguard and a pommel, so the
 // silhouette reads as a sword even in the dim "not yet" state. No assets.
 function drawSwordIcon(ctx, x, y, dim) {
-    const lite = dim ? '#585858' : '#f8f8f8'
-    const edge = dim ? '#404040' : '#b8b8b8'
-    const gold = dim ? '#585858' : '#f8d800'
-    const grip = dim ? '#404040' : '#583018'
+    // #10032: the "not yet" state was #585858/#404040 on black — ~3:1, an
+    // unreadable smudge at 7-8px. Lifted to a legible grey family so the
+    // quest-state row reads; still visibly colder than the acquired white/gold.
+    const lite = dim ? '#a0a0a0' : '#f8f8f8'
+    const edge = dim ? '#707070' : '#b8b8b8'
+    const gold = dim ? '#a0a0a0' : '#f8d800'
+    const grip = dim ? '#707070' : '#583018'
     ctx.fillStyle = lite; ctx.fillRect(x + 2, y - 1, 1, 1) // tapered tip
     ctx.fillStyle = lite; ctx.fillRect(x + 1, y, 3, 6) // blade
     ctx.fillStyle = edge; ctx.fillRect(x + 3, y, 1, 6) // shaded right edge
@@ -587,13 +590,15 @@ function drawHud(ctx, s) {
     const name = ((scr.name || '').slice(0, 12))
     ctx.fillText(name, 76, 44)
     drawSwordIcon(ctx, 134, 36, !s.flags.sword)
-    ctx.fillStyle = s.flags.sword ? '#f8f8f8' : '#585858'
+    // #10032: dim quest-state text lifted out of the ~3:1 smudge — legible
+    // grey, still clearly the "not yet" step below the acquired #f8f8f8.
+    ctx.fillStyle = s.flags.sword ? '#f8f8f8' : '#a0a0a0'
     ctx.fillText(s.flags.sword ? 'MASTER SWORD' : 'NO SWORD', 144, 44)
     if (s.flags.bombsTaken || s.flags.bought) {
         drawBombIcon(ctx, 134, 48, s.tick)
         ctx.fillStyle = '#f8f8f8'; ctx.fillText('BOMB', 144, 55)
     } else {
-        ctx.fillStyle = '#585858'; ctx.fillText('NO ITEMS', 134, 55)
+        ctx.fillStyle = '#a0a0a0'; ctx.fillText('NO ITEMS', 134, 55)
     }
 }
 
