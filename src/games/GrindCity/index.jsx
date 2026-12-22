@@ -6810,7 +6810,11 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                     // #9234 — THE KEEPER's verb reads = commit: the shelf
                                     // names the chain's refused death (sig.chainKeep →
                                     // chainKeepOf, the ground bail's kept share).
-                                    : r.sig?.chainKeep ? ' · CHAIN HOLDS' : ''
+                                    : r.sig?.chainKeep ? ' · CHAIN HOLDS'
+                                    // #9932 — THE PLANTER's verb reads = commit: the shelf
+                                    // names the plant's refused bill (sig.plantKeep →
+                                    // plantKeepOf, the plant family's kept share).
+                                    : r.sig?.plantKeep ? ' · PLANTS CARRY' : ''
                                 return (
                                     <div key={r.id} data-rider={r.id} className={`gc-press flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${on ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
                                         <div className="min-w-0">
