@@ -167,24 +167,28 @@ function drawRingStructure(ctx, st, pal, cam, t) {
     // Far silhouette (#8896): the look page's first sentence is a ring hanging
     // over the ribbon — but past the old 340 window the loop mouth projects to
     // a couple of px and the signature is absent from the rush frame. Beyond
-    // 340, hang a faint truss ghost on the horizon (radius clamped so it reads)
-    // that crossfades into the near pass at 340. The near pass (dist <= 340)
-    // was a separate pass under #7599/#8896 and is re-tuned on its own merits
-    // (#9875); only this ghost branch is pinned to the far-silhouette look.
+    // 340, hang a truss ghost on the horizon (radius clamped so it reads) that
+    // crossfades into the near pass at 340. #9875 gap 3: the ghost peaked at
+    // alpha 0.26 and read as a thin halo — the opening image wants a ring with
+    // presence, so the peak rises and the glow stays UNDER the structure (look
+    // page: never a gradient blob), and the near path's running lights chase
+    // the ghost's inner band on the same phase, so horizon and close ring are
+    // one object across the crossfade.
     if (dist > 340) {
         const FAR = 1100
-        const w = Math.min(1, (dist - 340) / 160) * Math.min(1, (FAR - dist) / 300)
+        const w = Math.min(1, (dist - 340) / 160) * Math.min(1, (FAR - dist) / 240)
         if (w <= 0.02) return
         const p = proj(0, RING_R, dist, cam)
         const r = Math.max(RING_R * p.s, 9 + 6 * w)
-        const a = 0.26 * w
+        const a = 0.44 * w
         ctx.save()
+        // glow first and faint — structure carries the read, never a blob
         const g = ctx.createRadialGradient(p.x, p.y, r * 0.2, p.x, p.y, r * 1.6)
         g.addColorStop(0, pal.gridGlow); g.addColorStop(1, 'rgba(0,0,0,0)')
-        ctx.globalAlpha = a * 0.5
+        ctx.globalAlpha = a * 0.35
         ctx.fillStyle = g
         ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.6, 0, Math.PI * 2); ctx.fill()
-        ctx.globalAlpha = a * 0.6
+        ctx.globalAlpha = a * 0.75
         ctx.strokeStyle = pal.gridGlow
         ctx.lineWidth = 1
         for (let i = 0; i < 6; i++) {
@@ -201,6 +205,18 @@ function drawRingStructure(ctx, st, pal, cam, t) {
         ctx.strokeStyle = '#eaffff'
         ctx.lineWidth = Math.max(1, r * 0.045)
         ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.86, 0, Math.PI * 2); ctx.stroke()
+        // running lights chase the inner band on the near path's own phase
+        // (#8896 signature, #9875 gap 3): same count, radius and speed as
+        // drawTrussRing, so the ghost and the close ring are one object
+        ctx.fillStyle = pal.accent
+        for (let i = 0; i < 10; i++) {
+            const la = (i / 10) * Math.PI * 2
+            const b = 0.2 + 0.8 * Math.max(0, Math.cos(la - t * 0.07))
+            ctx.globalAlpha = a * b
+            ctx.beginPath()
+            ctx.arc(p.x + Math.cos(la) * r * 0.99, p.y + Math.sin(la) * r * 0.99, Math.max(1, r * 0.05), 0, Math.PI * 2)
+            ctx.fill()
+        }
         ctx.restore()
         return
     }
