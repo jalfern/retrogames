@@ -8,9 +8,9 @@
     ]
   },
   "IceClimber": {
-    "last": "2026-12-20T22:30:00Z",
-    "found": 6,
-    "note": "scout (SCOUT ICE CLIMBER round, #9465, slot b): played as a player - attract, organic desktop bore+carrot on real keys (23 dig chips, M1 clear, M2 condor down then partner-touch revive, M3 shoulder stack to the carrot shelf, win card + board), phone 390x844 + 844x390. Gaps: no ground animals on any stage (original walks every stage with Topi/Nitpicker/bears; clone had one condor on M2 only) - BUILT this round; phone secondPad chips dead (p2Code slice bug, co-op unplayable on phone) - fixed this round; three identical tower silhouettes vs eight varied stages; no hammer; no vegetable bonus round; no stage timer. Logged in the game README."
+    "last": "2026-12-22T09:17:01Z",
+    "found": 1,
+    "note": "scout (#9959 round, slot a): played FIRST FROST solo on real keys (shot --steps + probe trace) - a beast downed the climber in the teaching band and the run soft-locked: partner idled at spawn, nothing revived, the 75 s clock ran out on the body (end='dead' cause='time'). Built the fix same session: down-respawn timer (CFG.downRespawn, 300 ticks, body returns to the floor spawn; touch-revive is checked first so the co-op race is untouched), icecheck pins timer/spawn/no-second-charge/race + the downRespawn=false mutation. Also rewrote the two #9940 bullets to the **SHIPPED (#9940)** lead form - the '(#9940, shipped)' parenthetical defeated parseGaps and phantom-kicked gap 0."
   },
   "BubbleBobble": {
     "last": "2026-12-22T05:55:00Z",
