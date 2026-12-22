@@ -5,7 +5,7 @@
 import { NODES, AGE_LIST, viewSpots } from '../src/games/Myst/nodes.js'
 import { freshState, dispatch, solveScript, runSolver, watchResume, isWin, STONE_SIZES, SUN_MOON, RIDE, STAR_SHAPES, WHEEL_SPOKES, WHEEL_BITE, WHEEL_RINGS, WHEEL_NOTCH, WHEEL_POINTS, spectatorViews, portraitViews, carriedItems } from '../src/games/Myst/state.js'
 import { drawVision, drawPortrait, PORTRAIT_TEAR0 } from '../src/games/Myst/visions.js'
-import { LINK_TICKS, linkingBook, linkEnvelope, linkTint, linkStars, drawLink, linkAccel, linkSeam, LINK_PALETTE, TRAP_LINK } from '../src/games/Myst/link.js'
+import { LINK_TICKS, linkingBook, linkEnvelope, linkTint, linkStars, linkDust, drawLink, linkAccel, linkSeam, LINK_PALETTE, TRAP_LINK } from '../src/games/Myst/link.js'
 import { deriveCodes, safeWords, seedFromSearch, notebookSeed, storeSeed, loadSeed, NUMBER_WORDS } from '../src/games/Myst/codes.js'
 import { EXPEDITION_KEY, serialize, loadExpedition, storeExpedition, clearExpedition } from '../src/games/Myst/save.js'
 import { MESSAGES, PRESS } from '../src/games/Myst/attract.js'
@@ -995,6 +995,26 @@ console.log('MYST — the trap books fly (#838: red and blue starfields before t
   const sA = linkStars(), sB = linkStars()
   ok(sA.length === 240 && JSON.stringify(sA) === JSON.stringify(sB), 'the starfield is the same sky every leap (a world constant, no re-roll)')
   ok(sA.every((st) => st.rate > 0 && st.sz > 0 && st.cb >= 235 && st.cr <= 255), 'every star carries a legal speed, size and cool colour')
+  // #9903 — the dust layer: a second deterministic table, denser than the
+  // streaks, that turns the void into sky. Same world-constant contract.
+  const dA = linkDust(), dB = linkDust()
+  ok(dA.length === 560 && JSON.stringify(dA) === JSON.stringify(dB), 'the dust is the same sky every leap (a world constant, no re-roll)')
+  ok(dA.every((d) => d.rate > 0 && d.sz > 0 && d.ba > 0 && d.ba <= 1 && d.cb >= 225 && d.cr <= 255), 'every mote carries a legal speed, size, alpha and cool colour')
+  // #9903 — density: mid-flight the field must read as a dense wheel of light.
+  // The dust points are the small fillRects (every other rect is full-screen
+  // ground); together with the streaks they clear the original's density bar.
+  const trace55 = runL('mechanical', 0.55)
+  const motes = (trace55.match(/fillRect:([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)/g) || [])
+    .map((s) => s.slice(9).split(',').map(Number))
+    .filter(([, , fw, fh]) => fw <= 3 && fh <= 3).length
+  const marks = (trace55.match(/lineTo:/g) || []).length + motes
+  ok(motes >= 300, 'the dust fills the void between the streaks at 55% of the flight', `${motes} motes`)
+  ok(marks >= 550, 'the field is a dense wheel of light, not a sparse dark void', `${marks} light marks`)
+  // #9903 — brightness: no faint field. Every streak carries real light — the
+  // old 0.18 floor read as a void with whispers; the dust's own floor is 0.28.
+  const alphas = (trace55.match(/strokeStyle:rgba\(\d+,\d+,\d+,([\d.]+)\)/g) || []).map((s) => +s.match(/,([\d.]+)\)$/)[1])
+  ok(alphas.length >= 100 && alphas.every((a) => a >= 0.3), 'every streak carries real light — the field never goes faint', `${alphas.length} streaks, min ${Math.min(...alphas).toFixed(2)}`)
+  ok(alphas.reduce((n, a) => n + a, 0) / alphas.length >= 0.6, 'the streaks average bright (the original’s wheel, not a whisper)', (alphas.reduce((n, a) => n + a, 0) / alphas.length).toFixed(2))
   // #1035 — arrival acceleration: the pull is calm at the start and steepens hard
   // toward arrival, monotonic so it never lurches backward.
   ok(linkAccel(0) === 1, 'the leap starts at rest-pull 1×')
@@ -2866,6 +2886,13 @@ console.log('MYST — mutants (each MUST die)')
     ['the arrival pull collapses to a constant swirl', 'src/games/Myst/link.js',
       `  return 1 + 1.9 * p * p * p`,
       `  return 1`],
+    // #9903 — the density: dust stripped, and the streaks faded back to the void's old alpha
+    ['the dust layer is stripped (the void returns between the streaks)', 'src/games/Myst/link.js',
+      `  for (const dt of linkDust()) {`,
+      `  for (const dt of []) {`],
+    ['the streaks fade back to a faint field (the old void alpha)', 'src/games/Myst/link.js',
+      `0.34 + 0.62 * fade`,
+      `0.18 + 0.72 * fade`],
     ['the page-rush cover collapses into the whoosh (no distinct snap)', SP,
       `      { type: 'fnoise', dur: 0.14, vol: 0.11, freq: 2200 },\n      { type: 'sweep', f0: 90, f1: 1400, dur: 0.9, wave: 'sine', vol: 0.1 },`,
       `      { type: 'sweep', f0: 90, f1: 1400, dur: 0.9, wave: 'sine', vol: 0.1 },`],
