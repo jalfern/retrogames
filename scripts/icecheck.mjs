@@ -425,6 +425,45 @@ section('THE HAMMER (#9556: the floor has counterplay)')
 }
 
 // ------------------------------------------------------- determinism + tamper ----
+section('THE THIEF & THE CLOCK (#9940: the carrot is cargo, the clock is the law)')
+{
+    // The autopilot's own run: every vegetable banked means every dodge worked.
+    const thiefG = sim.makeGame(buildLevel(0))
+    const thiefP = plan(thiefG)
+    ok(thiefP.ok, `the run still wins with the thief live: ${thiefP.end}${thiefP.reason ? ` (${thiefP.reason})` : ''}`)
+    ok(thiefG.vegTally === 3, `the autopilot banked ${thiefG.vegTally}/3 vegetables — the dive is dodgeable and the dodge is proven`)
+
+    // Standing in the committed column loses the vegetable — the column is
+    // the contract, and the stage still clears: the thief changes what the
+    // carrot is WORTH, never whether the mountain ends.
+    const stood = sim.makeGame(buildLevel(0))
+    stood.climbers[0].x = 10.5
+    stood.climbers[0].y = 6
+    sim.step(stood, {})
+    ok(stood.steal && stood.steal.who === 0, 'the grab opened the thief window')
+    ok(!stood.end, 'the stage does NOT clear on the grab — the carrot is cargo now')
+    let stolen = false
+    for (let t = 0; t < sim.CFG.stealWindow && !stood.end; t++) {
+        sim.step(stood, {})
+        if (stood.events.some(e => e.type === 'vegStolen')) stolen = true
+    }
+    ok(stolen, 'standing in the impact column let the condor take it')
+    ok(stood.end === 'clear' && stood.vegTally === 0, 'a stolen vegetable still clears the stage — worth nothing, worth the climb')
+
+    // The clock: an idle run ends — and only the clock ends it (quiet mountain:
+    // no beast, no bird, so the ONLY hazard left is the time).
+    const clocked = sim.makeGame(buildLevel(0))
+    clocked.beasts = []
+    clocked.birds = []
+    let cause = null
+    for (let t = 0; t < sim.CFG.stageTime + 60 && !clocked.end; t++) {
+        sim.step(clocked, {})
+        const e = clocked.events.find(ev => ev.type === 'over')
+        if (e) cause = e.cause
+    }
+    ok(clocked.end === 'dead' && cause === 'time', `the stage clock ended the idle run (end=${clocked.end}, cause=${cause})`)
+}
+
 section('DETERMINISM (the attract demo IS a replay of this solve)')
 {
     const g = sim.makeGame(buildLevel(0))
@@ -483,6 +522,22 @@ if (MUT) {
         g.climbers[0].x = 1.5
         sim.step(g, {})
         return g.hammerTaken
+    })
+    // #9940: the thief must be load-bearing for its own pin — silence the
+    // switch and the banked-tally check loses its accident (the carrot is
+    // free again and nobody ever dodges)
+    tryMut('steal=false (the thief never comes)', { steal: false }, () => {
+        const g = sim.makeGame(buildLevel(0))
+        return plan(g).ok && g.vegTally === 3
+    })
+    // #9940: the clock must be load-bearing for its own pin — silence it and
+    // the idle run lives forever (the mountain never closes)
+    tryMut('time=false (idle forever)', { time: false }, () => {
+        const g = sim.makeGame(buildLevel(0))
+        g.beasts = []
+        g.birds = []
+        for (let t = 0; t < sim.CFG.stageTime + 60 && !g.end; t++) sim.step(g, {})
+        return g.end === 'dead'
     })
 }
 

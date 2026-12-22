@@ -168,12 +168,24 @@ portrait, 844×390 landscape). Player-visible gaps against the NES original
   post, the cadence, the double bore, the shield's life-saving geometry
   (a run with the swing clock parked high must still survive the band),
   the drop/expire clock and the `hammer=false` mutation.
-- **No vegetable bonus round.** The original's condor steals vegetables
-  between stages into a bonus stage; here the carrot is an instant clear
-  pickup and the condor never takes anything.
-- **No time pressure.** The original's per-stage timer forces the climb; here
-  a player can idle on the summit shelf forever, and there is no summit
-  blizzard either.
+- **The thief's window (#9940, shipped).** The original's condor steals the
+  vegetables between stages; here the carrot is CARGO from the grab: the stage
+  does not clear until the thief condor's committed dive resolves — 3 s from
+  the grab, it lands on the column the carrier stood in at the moment of
+  taking. Step out of the column and the vegetable is banked (+1000, the
+  run-level tally grows); stand in it (or be down when it lands) and the
+  condor takes it. Either way the mountain clears — the thief changes what
+  the carrot is WORTH, never whether the climb ends. `CFG.steal` switches the
+  whole mechanic; `icecheck` pins the window, the stolen and banked paths,
+  the autopilot's 3/3 dodge run and the `steal=false` mutation.
+- **The stage clock (#9940, shipped).** The original's per-stage timer forces
+  the climb; here every mountain runs a 75 s clock (`CFG.stageTime`) and
+  hitting zero ends the run — `cause:'time'`, "the blizzard closed the pass".
+  In the last 15 s the summit blizzard starts howling (wind streaks + a
+  pulsing red clock — draw-only, the countdown is the law). Idle is not a
+  strategy on any mountain; the proven solver route finishes each stage with
+  ~2.6× the clock to spare. `icecheck` pins the idle death, the cause and the
+  `time=false` mutation.
 
 Feel notes (what already reads well): the UP-only bore answers while it
 works (chip every 3 ticks); down → partner-touch revive is legible at a

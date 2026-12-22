@@ -76,6 +76,13 @@ export const CFG = {
     revive: true,              // touch revives a downed climber
     beast: true,               // #9465 ground beasts down a climber on touch
     hammer: true,              // #9556 the hammer power-up
+    steal: true,               // #9940 the thief condor: the carrot is CARGO until its dive resolves
+    stealWindow: 180,          // ticks the dive takes to land (3 s from the grab)
+    stealImpact: 60,           // …it lands when the countdown reaches this (2 s of warning)
+    stealHit: 0.45,            // half-width of the committed impact column
+    time: true,                // #9940 the stage clock — idle is not a strategy
+    stageTime: 4500,           // ticks per mountain (75 s; the solve runs ~2.6x under it)
+    blizzardAt: 900,           // ticks left when the summit blizzard starts howling (15 s)
     hammerTime: 600,           // ticks the carried hammer lasts (10 s)
     hammerSwing: 18,           // ticks between auto-swings
     hammerStun: 300,           // ticks a stunned beast sleeps (5 s)
@@ -120,6 +127,9 @@ export function stateHash(g) {
     for (const e of g.beasts) s += `|e${e.x.toFixed(4)},${e.dir},${e.stun}`
     s += `|h${g.hammerTaken ? 1 : 0},${g.hammerWho},${g.hammerT},${g.swingT}`
     s += '|' + (g.carrot ? g.carrot.join(',') : '-') + (g.carrotTaken ? '!' : '')
+    s += `|v${g.vegTally || 0}`
+    s += '|' + (g.steal ? `s${g.steal.who},${g.steal.tx.toFixed(3)},${g.steal.t}` : '-')
+    s += `|t${g.timeLeft ?? -1}`
     for (let i = 0; i < g.grid.length; i++) s += String.fromCharCode(48 + g.grid[i])
     return hash(s)
 }
@@ -133,6 +143,7 @@ export function cloneGame(g) {
         beasts: g.beasts.map(e => ({ ...e })),
         carrot: g.carrot ? [...g.carrot] : null,
         hammer: g.hammer ? [...g.hammer] : null,
+        steal: g.steal ? { ...g.steal } : null,
         events: [],
     }
 }
@@ -414,14 +425,24 @@ function stepClimber(g, c, inp, partner) {
             g.events.push({ type: 'hammer', who: c.id, x: hx, y: hy })
         }
     }
-    // ---- the carrot ends the mountain ----
+    // ---- the carrot: the mountain's prize — and since #9940 a CONTESTED one.
+    // With the thief switch on the grab banks the vegetable as CARGO: the
+    // stage does not clear until the thief condor's committed dive resolves.
+    // Out of the impact column at the landing, the vegetable is yours (+1000,
+    // the tally grows); in it — or down when it lands — the condor takes it.
+    // Switch off, the carrot is the instant clear it always was.
     if (!g.end && !g.carrotTaken && g.carrot) {
         const [kx, ky] = g.carrot
         if (Math.abs(c.x - (kx + 0.5)) < 0.5 + CFG.hw && c.y > ky && c.y - CFG.h < ky + 1) {
             g.carrotTaken = true
-            g.score += 1000
             g.events.push({ type: 'carrot', x: kx, y: ky, who: c.id })
-            g.end = 'clear'
+            if (CFG.steal) {
+                g.steal = { who: c.id, tx: c.x, ty: c.y, t: CFG.stealWindow, impact: CFG.stealImpact, resolved: false }
+                g.events.push({ type: 'steal', x: kx, y: ky, who: c.id })
+            } else {
+                g.score += 1000
+                g.end = 'clear'
+            }
         }
     }
 }
@@ -434,6 +455,16 @@ export function step(g, inputs = { a: {}, b: {} }) {
     g.events.length = 0
     if (g.end) return g
     g.tick++
+
+    // ---- the stage clock (#9940): the original's timer forces the climb —
+    // idle is not a strategy. Zero spends the run and the blizzard closes the
+    // pass; the shell leans the snow in as the countdown nears its end.
+    if (CFG.time && --g.timeLeft <= 0) {
+        g.timeLeft = 0
+        g.end = 'dead'
+        g.events.push({ type: 'over', cause: 'time' })
+        return g
+    }
 
     for (const b of g.birds) {
         b.x += b.dir * b.spd
@@ -475,6 +506,28 @@ export function step(g, inputs = { a: {}, b: {} }) {
     stepClimber(g, a, inputs.a || {}, b)
     stepClimber(g, b, inputs.b || {}, a)
 
+    // ---- the thief's dive (#9940): committed at the grab, landed on its own
+    // clock. The column is the contract — step out of it and the vegetable is
+    // banked; stand in it (or be down when it lands) and the condor takes it.
+    // Either way the stage clears: the thief changes what the carrot is WORTH,
+    // never whether the mountain ends.
+    if (CFG.steal && g.steal && !g.steal.resolved && !g.end) {
+        const s = g.steal
+        if (--s.t <= s.impact) {
+            s.resolved = true
+            const c = g.climbers[s.who]
+            if (!c.down && Math.abs(c.x - s.tx) < CFG.stealHit) {
+                g.events.push({ type: 'vegStolen', x: Math.round(s.tx), y: Math.round(s.ty), who: s.who })
+            } else {
+                g.score += 1000
+                g.vegTally++
+                g.events.push({ type: 'vegSaved', x: Math.round(c.x), y: Math.round(c.y), who: s.who })
+            }
+            g.steal = null
+            g.end = 'clear'
+        }
+    }
+
     // revive: a living climber who reaches the body and touches it
     if (CFG.revive) {
         for (const dn of g.climbers) {
@@ -508,6 +561,9 @@ export function makeGame(level) {
         swingT: 0,
         lives: level.lives ?? CFG.lives,
         score: level.score || 0,
+        vegTally: 0,
+        steal: null,
+        timeLeft: CFG.stageTime,
         tick: 0,
         end: null,
         events: [],

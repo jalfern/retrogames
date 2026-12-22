@@ -201,6 +201,22 @@ function theStack(g, out) {
     walkTo(g, out, 0, 10.2)
 }
 
+// #9940 the thief window: the dive is committed to the column the carrier
+// stood in at the grab. The planner reads it the way a player reads a swoop —
+// g.steal.tx is observable state, the same category as the bird's patrol —
+// and steps out of the column before the landing. When the window already
+// resolved (a partner macro outran it) there is nothing to dodge.
+function stealDodge(g, out) {
+    if (!g.steal || g.end) return
+    const s = g.steal
+    const c = g.climbers[s.who]
+    const away = Math.max(8.4, Math.min(10.6, c.x <= s.tx ? s.tx - 1.4 : s.tx + 1.4))
+    drive(g, out, s.who,
+        (gg, cc) => mk(Math.abs(cc.x - away) < 0.1 ? {} : (cc.x < away ? { r: 1 } : { l: 1 })),
+        (gg) => !!gg.end || !gg.steal, 400)
+    if (g.end !== 'clear') throw new Fail('steal window ended without a clear')
+}
+
 function recover(g, out) {
     // A climber went down. The other one is on the shelf (the only place a
     // condor can reach); walk to the body and touch it.
@@ -229,6 +245,8 @@ export function nextMountain(g) {
     g.hammerWho = -1
     g.hammerT = 0
     g.swingT = 0
+    g.steal = null                 // #9940: the window is per-mountain; the tally is the run's
+    g.timeLeft = CFG.stageTime     // #9940: every mountain gets its own clock
     g.climbers.forEach(c => Object.assign(c, {
         x: meta.spawn.x, y: meta.spawn.y, vy: 0, grounded: false, climbing: false,
         punchT: 0, down: false, invuln: 0, onPartner: false, jumps: 0, prevJ: false,
@@ -265,12 +283,14 @@ export function plan(g) {
                 run(() => walkTo(g, out, 1, 8.5))
                 run(() => climbToShelf(g, out, 1))
                 run(() => walkTo(g, out, 0, 10.35))
+                run(() => stealDodge(g, out))
             } else if (lv === 1) {
                 run(() => walkTo(g, out, 0, 8.5))
                 run(() => launchPhased(g, out, 0))
                 g.receipts.dodges++
                 run(() => walkTo(g, out, 0, 7.3), 2)      // retreat to the pocket
                 run(() => dashToCarrot(g, out, 0), 2)
+                run(() => stealDodge(g, out), 2)
                 run(() => walkTo(g, out, 1, 8.5))
                 run(() => climbToShelf(g, out, 1))
             } else {
@@ -279,6 +299,7 @@ export function plan(g) {
                 run(() => walkTo(g, out, 1, 8.5))
                 run(() => climbToShelf(g, out, 1))
                 run(() => theStack(g, out), 2)
+                run(() => stealDodge(g, out), 2)
             }
             if (g.end === 'clear') { advanceAt.push(out.length); g.score += 500; nextMountain(g) }
             else break
