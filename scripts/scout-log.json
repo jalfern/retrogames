@@ -55,16 +55,17 @@
     "note": "scout (SCOUT TIDAL RUSH round 5, #10005, slot a): player pass - desktop full-res sunny race to the finish card + a storm leg through the squall on real keys, then 390x844 phone on trusted touch rotated to landscape; zero pageerrors. round-4 corduroy fix holds at play distance; hunch died: the identical 2600 on both sunny CPUs is coincidence (storm sheet separates 3300/3500). top gap shipped same session: the repeated and dragged isotropic bursts (chatter/skip landing sheets, flip rails, bow churn, trough bite, climb spray, settle flick, boost puff) now launch as +-cone fans on the existing #9884 stream law - aft along the heading, out of the rails, or forward off the nose per the hull's own motion - while the impact crowns (send slap sheet, handstand trio) stay radial on purpose: a hull landing flat or nose-first throws a crown, and the ring flash backs the handstand's. the countdown confetti was a second mechanism: the pools were never cleared on race reset, so attract-drive foam (1.6 s life) outlived the 1.4 s countdown - sprayClear/rainClear now park every slot where the steps park a death, on both reset paths. render-only; 689/689 pins green. recorded, not built: the headlands are still smooth pale domes against the look page's deep-green ridged land."
   },
   "DoubleDragon": {
-    "last": "2026-12-22T10:59:28Z",
+    "last": "2026-12-22T13:31:44Z",
     "found": 0,
-    "note": "scout (SCOUT DOUBLE DRAGON round 10, slot d, #9978): played as a player - attract + the kidnapping movie, a 14-beat organic desktop run on real keys (wave escalation williams -> amon grab -> stick drop off the dead carrier -> the giant wave, the between-wave roast bird, chain scoring), TRUE-TOUCH phone legs in BOTH orientations on CDP trusted touch (the first tap answers the rotate card and wakes the pad: d-pad hold walks x 39->106 portrait and 33->106 landscape, punch taps land; the portrait field pins above the pad band per #9218 and the landscape pads flank), boss/story legs (the champion, Willy + the magazine, the duel, Marian at the ropes: BOSS bar, held poses, per-chapter pills), verbs (stick swing, knife in hand with the KNIFE strip on the gauge band column, a barrel at the feet) and the 2P drop-in (WASD seats Jimmy HUMAN mid-run); zero page errors on every leg. found 0 player-visible gaps: every anomaly traced to a harness artifact (a keyboard-started touch viewport hides the pad by #290 law and never answers RotateHint #8732; leg state carry-over; the movie frame read as a street resident) or to a deviation already recorded with its reason (no friendly fire, the CPU partner, the stagger-gated grab); rounds 8-9 stand. Prior round stands: 2026-12-22T04:53Z (round 9, slot c, found 0).",
+    "note": "scout (SCOUT DOUBLE DRAGON round 11, slot e, #10014): played as a player - attract cold load, the kidnapping movie on real keys, an organic street/site/factory wave run on real keys (walk-to-trigger, jab/kick exchanges, gauge slices), warp surveys of all four places plus the duel and Willy legs (BOSS bar, held poses), the ropes cut -> cheer -> ending card -> LOOP 2 gold pill on desktop, and TRUE-TOUCH phone legs in BOTH orientations on CDP trusted touch (d-pad hold walked x 40->309 portrait and landscape, punch taps landed, zero page errors); ddragoncheck 621/621 green as the instrument. found 0 player-visible gaps: the one anomaly chased (a 3/5 gauge and a running clock on the LOOP 2 frame) traced to the DEV warp jump - setup({warp:'marian'}) leaves waveIdx mid-table so a pending wave walked into lap 2, while every natural loop runs clearField, which refills the meter and empties the field (code + the #8969/#9299 pins); rounds 8-10 stand.",
     "issues": [
       "#8970",
       "#9153",
       "#9218",
       "#9291",
       "#9355",
-      "#9978"
+      "#9978",
+      "#10014"
     ]
   },
   "Emberwood": {
