@@ -1748,8 +1748,14 @@ function Panel({ title, children, onClose, skin = 'stone', ink = '#f59e0b', seam
   const tex = useMemo(() => panelSkin(skin, skin === 'page' ? ink : ''), [skin, ink])
   const f = PANEL_FRAME[skin] || PANEL_FRAME.stone
   const light = seam || ink
+  // #10011 — the scrim wears z-50, not z-40: on a phone the float stick's zone
+  // is also z-40 and VirtualControls renders after the panels, so the tie
+  // stacked it ABOVE the card — left-half controls (safe dials, star, wheel,
+  // sphere rings) took the thumb and never answered; seed 42's safe opens on
+  // dial-0, so the gate was unreachable on a phone. z-50 puts the card over
+  // the zone; taps outside the card still land on the scrim and close.
   return (
-    <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-40 p-3" onPointerDown={onClose}>
+    <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-50 p-3" onPointerDown={onClose}>
       <style>{PANEL_CSS}</style>
       <div
         className="myst-panel relative rounded-md px-5 py-4 sm:px-6 w-full sm:w-auto max-w-md max-h-full overflow-y-auto text-center"
