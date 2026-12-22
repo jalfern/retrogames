@@ -451,6 +451,24 @@ a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase 
   `mariocheck` proves the pair's placement, the no-shell stomp law, the side-contact hurt,
   the fire kill and the thrown hammer that hurts Mario (fail-proven: breaking the stomp-law
   branch turns the pin red).
+- **Lakitu shipped** (#10008, Part of #9943). The cloud rider joins the roster as a pair in
+  1-3 (columns 27/60, hover row 5) — perched over the SOLID strips that flank the athletic
+  pit chains, never over a pit: a spiny dropped over a pit falls into the void, which is a
+  wasted spiny and a dead end for the player's only counterplay. Koopa-sized (14x24, the
+  roster's first non-floor spawn — it hovers at its row with a slow ±3px bob, no walk vx),
+  a white cloud with a cool shade underside under a green koopa-cousin body with a tan face
+  and throwing arm — original code art, never the original's sprite. The laws that define it:
+  it **never walks and never falls** (the hover is the whole motion), it **drops a spiny on a
+  132-frame (2.2s) cadence while Mario is on screen** (the activation gate IS the on-screen
+  gate — a rider scrolled away from never empties its cloud), and the dropped spiny is a
+  plain #9943 spiny from the next frame: it falls under `enemyCollide`'s gravity and, on its
+  landing frame (`vy === 0`), converts to a walker that paces at Mario. Death law: **a stomp
+  kills the rider outright** through the goomba/hammer-bro branch (squash + chain — never a
+  shell, the upright rider is no shell-maker koopa); fire, a sliding shell and the star
+  (chart 200) kill it too; **any** rider contact hurts. `mariocheck` proves the pair's
+  placement, the no-shell stomp law, the contact hurt, the drop-lands-and-converts law and
+  the fire kill (the jump-throw: a grounded fireball bounces ~16px above the floor and can
+  never reach the hover band, so the pin jumps straight up and throws at the apex).
 - **No moving or half-solid platforms.**
 - **No Bowser, no axe, no bridge** in 1-4. It ends on a flagpole like every other level;
   the castle finale of the original is the last big piece of 1-4 still missing.
@@ -505,8 +523,8 @@ with no airborne chain, the flagpole grab paid no height points (the slide alway
 one fixed high grab), and the music never hurried even though the `setMusicStep` tempo seam sat
 unused. What is still missing, player-visible:
 
-- **A six-enemy roster.** The game fields goombas, koopas, buzzy beetles, spinies, hammer bros
-  and piranha plants. The buzzy beetle (#9943) is the hard-shell koopa variant: stomp it into a shell and kick it
+- **An eight-enemy roster.** The game fields goombas, koopas, buzzy beetles, spinies, hammer bros,
+  Bullet Bills, lakitus and piranha plants. The buzzy beetle (#9943) is the hard-shell koopa variant: stomp it into a shell and kick it
   like any koopa shell, but it is immune to fireballs — the flame passes straight through, as in
   the original. It walks off ledges (koopa parity, and correct for the original's buzzy) and its
   shells never re-emerge, matching the clone's koopa shells. It lives in 1-2 only — the clone's
@@ -527,8 +545,12 @@ unused. What is still missing, player-visible:
   contact hurts Mario — a stomp is not safe, as with a spiny — and only fire, a
   sliding shell or the star kill it; it dies on the first masonry it meets or
   despawns off camera, and never becomes a shell. Two posts live in 1-4: col 110
-  and the col-129 long bill, whose flight crosses the 112-116 lava pit. The
-  original's worlds also walk in Lakitu's cloud; that still does not exist here.
+  and the col-129 long bill, whose flight crosses the 112-116 lava pit.
+  The lakitu (#10008) is the cloud rider: it never walks, hovers at its row with a slow bob
+  and drops a spiny on a 2.2s cadence while Mario is on screen — the dropped spiny falls and
+  becomes a walker on its landing frame; a stomp kills the rider outright (never a shell) and
+  fire, a sliding shell or the star kill it, but any rider contact hurts. A pair hovers over
+  the solid strips flanking 1-3's pit chains (columns 27/60), never over a pit.
 - **No moving or half-solid platforms.** Every platform is a static tile: 1-3's athletic chains
   never move, and nothing can be stood on from below while being walked through from the side.
   The original's lifts and semi-solid stages are a whole class of route the clone cannot express.

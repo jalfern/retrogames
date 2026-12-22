@@ -59,7 +59,7 @@ const STOMP_POINTS = [100, 200, 400, 500, 800, 1000, 2000, 4000, 8000]
 // chart's FIXED per-enemy values (goomba 100, koopa/buzzy/spiny/shell/plant 200), not the
 // airborne stomp chain above: the chain is the jump table, the star its own.
 const STAR_TICKS = 600
-const STAR_KILL_POINTS = { goomba: 100, koopa: 200, buzzy: 200, spiny: 200, plant: 200, hammerbro: 200, bill: 200 }
+const STAR_KILL_POINTS = { goomba: 100, koopa: 200, buzzy: 200, spiny: 200, plant: 200, hammerbro: 200, bill: 200, lakitu: 200 }
 
 // Piranha plant sprite / hitbox. The hitbox is only the part that has actually
 // emerged (h shrinks to 0 when it is fully retracted), which is what makes
@@ -131,6 +131,15 @@ const C = {
     hammerSkin: '#d8a868',
     hammerHead: '#f0e8d0',
     hammerHeadDark: '#b8a888',
+    // #10008 lakitu — the cloud rider: a white cloud (the roster's only flying
+    // mount, with a cool shade row so the fluff reads), a green koopa-cousin
+    // body (same family green as the koopa, never the spiny's danger red) and
+    // tan face/arms. Original code art — our own cloud, never the original's.
+    lakituCloud: '#ffffff',
+    lakituCloudShade: '#b0c0e0',
+    lakituBody: '#00a800',
+    lakituBodyDark: '#006000',
+    lakituSkin: '#f8d8a8',
     shroom: '#e02020',
     shroom1up: '#00a800',
     shroomSpot: '#ffffff',
@@ -488,6 +497,12 @@ const LEVEL_3 = buildLevel({
         { c: 151, r: 6 }, { c: 153, r: 6 }, { c: 156, r: 5 },
     ],
     enemies: [
+        // #10008: the cloud riders hover over the SOLID strips flanking the pit
+        // chains — col 27 (strip [25,29] between pits 1 and 2) and col 60 (strip
+        // [58,63] between pits 3 and 4) — never over a pit: a dropped spiny over
+        // a pit falls into the void. Row 5 (y=80) is clear of every platform and
+        // coin cell in those columns; drops land on the ground deterministically.
+        { type: 'lakitu', c: 27, r: 5 }, { type: 'lakitu', c: 60, r: 5 },
         { type: 'koopa', c: 20 }, { type: 'goomba', c: 33 }, { type: 'koopa', c: 39 },
         { type: 'goomba', c: 50 }, { type: 'koopa', c: 56 }, { type: 'goomba', c: 66 },
         { type: 'goomba', c: 79 }, { type: 'koopa', c: 88 }, { type: 'goomba', c: 90 },
@@ -690,14 +705,20 @@ const SuperMarioGame = () => {
             // shell's reach, clear of a jump), flies left at a constant speed and
             // never touches the ground.
             const isBill = (t) => t === 'bill'
+            // #10008 lakitu: the one enemy that does not stand on the floor. It
+            // hovers at its spawn row (`r`, default 5) on its cloud — koopa-sized
+            // hitbox, no walk vx — and carries the hover/drop fields lakituTick
+            // reads. Ground enemies keep the floor-snap spawn below, untouched.
+            const skyEnemy = (t) => t === 'lakitu'
             enemies = (def.enemies || []).map(e => ({
                 type: e.type,
                 x: e.c * TILE,
-                y: isBill(e.type) ? (13 * TILE) - 20 : (13 * TILE) - (tallEnemy(e.type) ? 24 : 16),
+                y: skyEnemy(e.type) ? (e.r ?? 5) * TILE : (isBill(e.type) ? (13 * TILE) - 20 : (13 * TILE) - (tallEnemy(e.type) ? 24 : 16)),
                 w: isBill(e.type) ? 16 : 14,
-                h: isBill(e.type) ? 14 : (tallEnemy(e.type) ? 24 : 16),
-                vx: isBill(e.type) ? -1.2 : -0.6,
+                h: skyEnemy(e.type) ? 24 : (isBill(e.type) ? 14 : (tallEnemy(e.type) ? 24 : 16)),
+                vx: skyEnemy(e.type) ? 0 : (isBill(e.type) ? -1.2 : -0.6),
                 vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false, grace: 0,
+                baseY: skyEnemy(e.type) ? (e.r ?? 5) * TILE : 0, t: 0, dropT: 132,
             }))
             // Piranha plants live in pipes: find the pipe top under each spawn column
             // rather than hard-coding a height, so moving a pipe cannot desync them.
@@ -1711,6 +1732,33 @@ const SuperMarioGame = () => {
             }
         }
 
+        // ---- #10008 lakitu motion ----
+        // The cloud rider never walks and never falls: it hovers at its spawn
+        // row with a slow bob (the original's cloud float) and drops a spiny on
+        // a fixed cadence while Mario is on screen. The activation gate above
+        // (off-screen enemies skip their tick) IS the on-screen gate, so the
+        // drop timer only runs when the rider can see its target — a Lakitu
+        // scrolled away from never empties its cloud. The dropped spiny is a
+        // plain #9943 spiny from the frame after the drop: it falls under
+        // enemyCollide's gravity and, once landed, walks at Mario (the dispatch
+        // below flips `falling` off and gives it a pace). Placement law: the
+        // rider hovers over SOLID ground, never a pit — a spiny dropped over a
+        // pit falls into the void, which is a wasted spiny and a dead end for
+        // the player's only counterplay.
+        const lakituTick = (e) => {
+            e.t++
+            e.y = e.baseY + Math.sin(e.t * 0.06) * 3
+            if (--e.dropT <= 0) {
+                e.dropT = 132
+                enemies.push({
+                    type: 'spiny', x: e.x, y: e.y + e.h + 2, w: 14, h: 16,
+                    vx: 0, vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false, grace: 0,
+                    falling: true,
+                })
+                audioController.playSweep(700, 180, 0.14, 'square', 0.1)
+            }
+        }
+
         // ---- ATTRACT (idle ambient motion) ----
         // The title scene is not a static poster: Mario strolls the level, hops
         // over live enemies and pit edges, plants rise and fall on their pipe
@@ -2033,7 +2081,19 @@ const SuperMarioGame = () => {
                 // activate only when near camera
                 if (e.x > cameraX + VIEW_W + 16) continue
                 e.anim++
-                if (e.type === 'plant') plantTick(e); else if (e.type === 'hammerbro') hammerTick(e); else if (e.type === 'bill') billTick(e); else enemyCollide(e)
+                if (e.type === 'plant') plantTick(e); else if (e.type === 'hammerbro') hammerTick(e); else if (e.type === 'bill') billTick(e); else if (e.type === 'lakitu') lakituTick(e)
+                else {
+                    enemyCollide(e)
+                    // #10008: a dropped spiny converts on its landing frame —
+                    // enemyCollide snapped it to the ground (vy === 0), so from
+                    // here it is an ordinary #9943 spiny: it walks at Mario and
+                    // hurts on any contact. Gravity ran first (vy > 0), so a
+                    // spiny can never convert mid-air.
+                    if (e.falling && e.vy === 0) {
+                        e.falling = false
+                        e.vx = (mario.x + mario.w / 2) < (e.x + e.w / 2) ? -0.6 : 0.6
+                    }
+                }
                 if (e.y > VIEW_H + 30) { e.alive = false; continue }
 
                 if (overlap(mario, e)) {
@@ -2060,8 +2120,10 @@ const SuperMarioGame = () => {
                     // #10001: the hammer bro shares the goomba's death law — a
                     // stomp kills it outright (squash + chain) and side contact
                     // hurts. It never becomes a shell, as in the original: the
-                    // upright bro is not a shell-maker koopa.
-                    if (e.type === 'goomba' || e.type === 'hammerbro') {
+                    // upright bro is not a shell-maker koopa. #10008 lakitu joins
+                    // this branch by the same law: the stomp kills the rider
+                    // outright (squash, never a shell), any other contact hurts.
+                    if (e.type === 'goomba' || e.type === 'hammerbro' || e.type === 'lakitu') {
                         if (stomping) {
                             e.squash = 24; e.vx = 0
                             mario.vy = keys.jump ? -6.5 : -4.5
@@ -2815,6 +2877,49 @@ const SuperMarioGame = () => {
             ctx.restore()
         }
 
+        // #10008 lakitu: the cloud rider — a green koopa-cousin body perched on
+        // a white cloud, 14x24 hitbox like the koopa, same flip convention
+        // (translate/scale about the center; the caller negates y on the
+        // flip-death path). It faces Mario — the rider always watches its
+        // target — and its only states are the hover (the bob lives in the y
+        // itself) and the squash band: it never walks, so there is no shuffle.
+        // Original code art — our own cloud, never the original's sprite.
+        const drawLakitu = (e) => {
+            const x = px(e.x), y = px(e.y)
+            if (e.squash > 0) {
+                // the rider is gone; only the flattened cloud remains
+                ctx.fillStyle = C.lakituCloud; ctx.fillRect(x, y + 18, 14, 4)
+                ctx.fillStyle = C.lakituCloudShade; ctx.fillRect(x, y + 20, 14, 2)
+                return
+            }
+            const face = (mario && (mario.x + mario.w / 2) < (e.x + e.w / 2)) ? -1 : 1
+            ctx.save(); ctx.translate(x + 7, y); ctx.scale(face, 1); ctx.translate(-7, 0)
+            // cloud — a white fluff bed with two lobes and a cool shade underside
+            ctx.fillStyle = C.lakituCloud
+            ctx.fillRect(0, 17, 14, 4)
+            ctx.fillRect(1, 16, 5, 1)
+            ctx.fillRect(8, 16, 5, 1)
+            ctx.fillStyle = C.lakituCloudShade
+            ctx.fillRect(0, 21, 14, 2)
+            ctx.fillRect(2, 23, 10, 1)
+            // head — green dome with a tan face and the cabinet's eye
+            ctx.fillStyle = C.lakituBody
+            ctx.fillRect(4, 4, 8, 6)
+            ctx.fillStyle = C.lakituSkin
+            ctx.fillRect(8, 6, 4, 4)
+            ctx.fillStyle = C.black
+            ctx.fillRect(10, 6, 1, 2)
+            // shell — green with a dark rim, seated on the cloud
+            ctx.fillStyle = C.lakituBodyDark
+            ctx.fillRect(3, 10, 9, 6)
+            ctx.fillStyle = C.lakituBody
+            ctx.fillRect(4, 10, 7, 4)
+            // arm — tan, reaching forward over the cloud (the throwing arm)
+            ctx.fillStyle = C.lakituSkin
+            ctx.fillRect(11, 11, 3, 2)
+            ctx.restore()
+        }
+
         // #10001 the thrown hammer: a cream-headed mallet on a tan handle, 8x8,
         // wobbling with its flight (the tilt follows the spin of the arc).
         const drawHammer = (h) => {
@@ -3112,6 +3217,7 @@ const SuperMarioGame = () => {
                 else if (e.type === 'spiny') drawSpiny({ ...e, x: sx })
                 else if (e.type === 'hammerbro') drawHammerBro({ ...e, x: sx })
                 else if (e.type === 'bill') drawBill({ ...e, x: sx })
+                else if (e.type === 'lakitu') drawLakitu({ ...e, x: sx })
                 else drawKoopa({ ...e, x: sx })
             }
             for (const p of particles) {
@@ -3229,6 +3335,7 @@ const SuperMarioGame = () => {
             else if (e.type === 'spiny') drawSpiny({ ...e, x: sx, y: sy })
             else if (e.type === 'hammerbro') drawHammerBro({ ...e, x: sx, y: sy })
             else if (e.type === 'bill') drawBill({ ...e, x: sx, y: sy })
+            else if (e.type === 'lakitu') drawLakitu({ ...e, x: sx, y: sy })
             else drawKoopa({ ...e, x: sx, y: sy })
         }
 
@@ -3370,6 +3477,9 @@ const SuperMarioGame = () => {
                 enemies: () => enemies.filter(e => e.type !== 'plant').map(e => ({
                     type: e.type, col: +(e.x / TILE).toFixed(1), y: Math.round(e.y),
                     shell: !!e.shell, still: !!e.still, flip: !!e.flip, squash: e.squash,
+                    // #10008: the dropped-spiny fields, so a check can prove the
+                    // drop falls and converts to a walker on its landing frame.
+                    falling: !!e.falling, vx: +(e.vx || 0).toFixed(2),
                     active: e.x <= cameraX + VIEW_W + 16,
                 })),
                 // #10001: the live hammers, so a check can prove the bro throws,

@@ -1138,5 +1138,121 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     r.check('[hammerbro 1-1] the bro throws a hammer that hurts Mario', thrown && hammerHurt, `thrown=${thrown} hammerHurt=${hammerHurt}`)
 }
 
+// ---- #10008: the lakitu — the cloud rider (roster bullet of #9943) ----
+// The original fields Lakitus perched on clouds over solid ground, dropping
+// spinies on Mario. Here: 1-3 fields two riders (cols 27/60, hover row 5) over
+// the solid strips flanking the pit chains. A rider never walks; it hovers with
+// a slow bob and drops a spiny on a 2.2s cadence while Mario is on screen. The
+// dropped spiny falls and, on landing, becomes an ordinary #9943 spiny (walks
+// at Mario, hurts on any contact). A stomp kills the rider outright — never a
+// shell, hammer-bro parity — and fire kills it too; ANY rider contact hurts.
+// These pins prove the roster, the stomp law, the contact law, the
+// drop-converts-on-landing law and the fire law.
+{
+    const toAthletic = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+        await page.evaluate(() => window.__marioTest.gotoLevel(1))
+        await page.waitForTimeout(200)
+    }
+    // The roster query deliberately carries NO active filter: at level start the
+    // col-60 rider is off-screen (the activation gate skips its tick), and the
+    // pin must prove both riders exist from the frame 1-3 loads.
+    const riders = () => page.evaluate(() => window.__marioTest.enemies().filter((e) => e.type === 'lakitu'))
+
+    // Pin 1 — the roster: 1-3 fields two cloud riders over the solid strips,
+    // hovering at row 5 (y = 80; the bob keeps them in [77,83]).
+    await toAthletic()
+    const roster = await riders()
+    r.check('[lakitu 1-3] the athletic field fields two cloud riders',
+        roster.length === 2 && roster.every((e) => e.col >= 26.5 && e.col <= 60.5) && roster.every((e) => e.y >= 70 && e.y <= 90),
+        `count=${roster.length} cols=${roster.map((e) => e.col).join(',')} ys=${roster.map((e) => e.y).join(',')}`)
+
+    // Pin 2 — the stomp law: a falling Mario kills the rider outright (squash,
+    // never a shell — the upright rider is no shell-maker koopa). Big Mario so
+    // any stray spiny shrinks him instead of killing the run. Mario drops from
+    // row 4 straight through the rider's hover box (enemies never physically
+    // block): the first overlap frame has vy > 0, so the stomp check wins
+    // whatever phase the bob is in.
+    await toAthletic()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    const west = (await riders()).sort((a, b) => a.col - b.col)[0]
+    if (west) {
+        await page.evaluate(() => window.__marioTest.teleport(27, 4))
+        let squashed = false
+        try { await page.waitForFunction(() => window.__marioTest.enemies().some((e) => e.type === 'lakitu' && e.squash > 0), null, { timeout: 4000 }); squashed = true } catch { /* the fall missed */ }
+        const s = await state()
+        const noShell = await page.evaluate(() => window.__marioTest.enemies().every((e) => e.type !== 'lakitu' || !e.shell))
+        r.check('[lakitu 1-3] a stomp kills the rider outright (no shell, ever)',
+            squashed && s.state === 'play' && s.score > 0 && noShell,
+            `squashed=${squashed} state=${s.state} score=${s.score} noShell=${noShell}`)
+    } else {
+        r.check('[lakitu 1-3] a stomp kills the rider outright (no shell, ever)', false, 'no live rider')
+    }
+
+    // Pin 3 — the contact law: ANY rider contact hurts. Cols 25-29 carry no
+    // platform or overhead, so a row-6 teleport free-falls — instead the pin
+    // spawns big Mario INSIDE the rider's hover box (y = 96-28 = 68, bottom 96,
+    // vy = 0): a stomp needs vy > 0, so vy = 0 guarantees the else-branch —
+    // hurt(), big -> small, on the first sim frame.
+    await toAthletic()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    const foe = (await riders()).sort((a, b) => a.col - b.col)[0]
+    if (foe) {
+        await page.evaluate(() => window.__marioTest.teleport(27, 6))
+        let hurt = false
+        try { await page.waitForFunction(() => window.__marioTest.getState().power === 'small', null, { timeout: 2000 }); hurt = true } catch { /* never touched it */ }
+        r.check('[lakitu 1-3] side contact hurts Mario (any contact, not just the spines)', hurt, `hurt=${hurt}`)
+    } else {
+        r.check('[lakitu 1-3] side contact hurts Mario (any contact, not just the spines)', false, 'no live rider')
+    }
+
+    // Pin 4 — the drop law: the rider drops a spiny on its 2.2s cadence while
+    // Mario is on screen, the spiny falls, and on its landing frame it converts
+    // to a walker (falling off, a pace on). Mario stands on the solid strip two
+    // tiles west (col 25); the rider (col 27) activates, drops at ~2.2s, the
+    // spiny falls ~86px to the ground (~0.3s) and converts — all ~0.5s before
+    // the walker could reach Mario, so the poll sees the conversion, not the
+    // contact. Big Mario is insurance for the walk-in that follows.
+    await toAthletic()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    const prey = (await riders()).sort((a, b) => a.col - b.col)[0]
+    if (prey) {
+        await page.evaluate(() => window.__marioTest.teleport(25, 13))
+        let dropped = false
+        try { await page.waitForFunction(() => window.__marioTest.enemies().some((e) => e.type === 'spiny' && e.falling), null, { timeout: 6000 }); dropped = true } catch { /* no drop */ }
+        let walked = false
+        try { await page.waitForFunction(() => window.__marioTest.enemies().some((e) => e.type === 'spiny' && !e.falling && Math.abs(e.vx) > 0), null, { timeout: 3000 }); walked = true } catch { /* never converted */ }
+        r.check('[lakitu 1-3] the rider drops a spiny that lands and becomes a walker',
+            dropped && walked, `dropped=${dropped} walked=${walked}`)
+    } else {
+        r.check('[lakitu 1-3] the rider drops a spiny that lands and becomes a walker', false, 'no live rider')
+    }
+
+    // Pin 5 — the fire law: the rider is NOT fire-immune. Mario stands col 26
+    // facing right (the default), jumps STRAIGHT UP (no horizontal input — the
+    // rise carries him to y ~70, the rider's hover band), and throws at the
+    // apex: the fireball spawns at x 428 (Mario's right edge), inside the
+    // rider's box [432,446], and its 4.5 px/f pace kills on the first frame.
+    // A grounded throw can never reach (the fireball bounces ~16px above the
+    // floor), so the jump is the law's proof, not a convenience.
+    await toAthletic()
+    await page.evaluate(() => window.__marioTest.setPower('fire'))
+    const mark = (await riders()).sort((a, b) => a.col - b.col)[0]
+    if (mark) {
+        await page.evaluate(() => window.__marioTest.teleport(26, 13))
+        await page.keyboard.down('Space')
+        await page.waitForTimeout(470)
+        await page.evaluate(() => window.__marioTest.throwFire())
+        let flipped = false
+        try { await page.waitForFunction(() => window.__marioTest.enemies().some((e) => e.type === 'lakitu' && e.flip), null, { timeout: 6000 }); flipped = true } catch { /* the fire never reached */ }
+        await page.keyboard.up('Space')
+        r.check('[lakitu 1-3] a fireball kills the rider (not fire-immune)', flipped, `flipped=${flipped}`)
+    } else {
+        r.check('[lakitu 1-3] a fireball kills the rider (not fire-immune)', false, 'no live rider')
+    }
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
