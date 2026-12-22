@@ -723,11 +723,21 @@ export default function MarioKart() {
             const msgs = ['MARIO CIRCUIT - 5 LAPS', 'X GAS  S BRAKE  ←→ STEER', 'Z ITEM  R DRIFT  HOLD X AT 3-2-1 = ROCKET', 'HOLD THE DRIFT - BLUE SPARKS = MINI-TURBO']
             if (st.ghost) msgs.push('GHOST ON - the certified line')
             msgs.push('autopilot demo (its own proven win)')
-            ctx.font = 'bold 11px monospace'
+            // fit-to-band (#10167): the long hints overflowed 256px at 11px and
+            // bled off both edges mid-word — a hint you cannot read is not a
+            // hint. Step the size down until the message fits the band with a
+            // margin; the bank keeps its copy, the band keeps its text.
+            const msg = msgs[Math.floor(g.tick / 120) % msgs.length]
+            let msize = 11
+            ctx.font = `bold ${msize}px monospace`
+            while (msize > 8 && ctx.measureText(msg).width > W - 12) {
+                msize -= 1
+                ctx.font = `bold ${msize}px monospace`
+            }
             ctx.fillStyle = '#141428'
-            ctx.fillText(msgs[Math.floor(g.tick / 120) % msgs.length], W / 2 + 1, 104 + 2)
+            ctx.fillText(msg, W / 2 + 1, 104 + 2)
             ctx.fillStyle = '#a8c8f8'
-            ctx.fillText(msgs[Math.floor(g.tick / 120) % msgs.length], W / 2, 104)
+            ctx.fillText(msg, W / 2, 104)
             // the cabinet's memory: a top-3 table, best in gold
             if (st.top.length) {
                 ctx.font = 'bold 8px monospace'
