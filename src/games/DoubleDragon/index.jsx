@@ -117,7 +117,7 @@ export default function DoubleDragon() {
             life: () => { audioController.playTone(880, 0.08, 'square', 0.12); audioController.playTone(1175, 0.08, 'square', 0.12, 0.09); audioController.playTone(1568, 0.16, 'square', 0.12, 0.18) },
             // #2833: the red seat's voice — every seat-centric sound the sim
             // tags `_b` lands here detuned a few percent, so at an ear Billy
-            // stays red and Jimmy stays blue without looking at the screen.
+            // stays blue and Jimmy stays red without looking at the screen.
             whoosh_b: () => audioController.playFilteredNoise(0.05, 0.08, 700),
             hit_b: () => audioController.playTone(233, 0.08, 'square', 0.12),
             hit_hard_b: () => { audioController.playTone(156, 0.14, 'square', 0.16); shake = Math.max(shake, 3) },
@@ -718,7 +718,7 @@ export default function DoubleDragon() {
                             continue
                         }
                         if (screen === 'play') {
-                            // #2860 drop-in: any live pad-2 input takes the blue
+                            // #2860 drop-in: any live pad-2 input takes the red
                             // seat, the same law the WASD keys obey, chime and all.
                             if (p2Seat(gs, slotActive(2))) seatJoin(isReSeat(seat2At))
                             stepSim(simPad())
