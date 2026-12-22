@@ -192,3 +192,20 @@ points so the bulge curves instead of kinking. Hue rides the colorizer
 (`col(0.5)`) as before, geometry and the bulge amplitude are untouched, and
 the #3617 gates only exercise `ridge: 0` tubes (63/63 green). Sim untouched;
 hits still live in (A, t) units.
+
+## #9987 round 4 — the ship lights up (QA, 2026-12-22)
+
+Fresh rung-7 pass (attract / play / fire / diamond / 96-ring screenshots +
+sameness sheet vs qbert & galaga): sameness still passes, the starfield and
+the 96-ring read cabinet-faith, and the colorizer march the look page calls
+"the one thing that gets real care" reads in every shot. The last unlit
+stroke was the player's own craft: the twin-dart CLS drew as a 2 px line at
+blur 8 with no halo — fainter than the rim it rides and thinner than every
+enemy, spoke, hoop and chevron, each of which got a halo pass + rim glow +
+white-hot core in rounds 1–3, while the cabinet's colorizer made the ship the
+brightest thing on the rim. Art-only fix in `drawPlayer`: the hull now speaks
+the same stroke language — a 5 px 0.35-alpha halo at 14 px glow under a 2.4 px
+core, a 1 px white-hot re-stroke, and a white-hot center in the cockpit dot.
+Hull geometry, the hue cycle and the twin engine glows are untouched, and the
+ship carries no sim state — hits still live in (A, t) units. Gates: tempestcheck
+63/63, three scoped lints, build.
