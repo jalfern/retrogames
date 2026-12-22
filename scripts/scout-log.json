@@ -72,9 +72,12 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-21T18:55:00Z",
+    "last": "2026-12-22T00:23:52Z",
     "found": 2,
-    "note": "scout (SCOUT MYST rotation #13, #9734, slot a): played as a player - attract tours on real keys, desktop tour of all 28 settled arrival frames at 1280x720 (124 spot clicks, panels, solve-to-ending), phone leg (rotate hint, tap-to-start, stick pad, message band) plus pick/touch diagnosis and a 124-click message corpus; zero pageerrors; the touch arm works (earlier 'taps dead' was a probe artifact). Gaps: selTop's moon never reads - caption promises 'the moon huge overhead' but a pick sweep proved lookMoon clickable only at the canvas corner, the disk body hidden behind the screen-left rock shoulder and pushed out by the #9028/#9314 camera commits - BUILT this round (re-seat bearing 36 left / elev 23 / dist 50, sightline around the wall and over the rock, disk huge upper-left on desktop+phone); the mechanical cage deck renders as an unlit black blob so the caption's grate-over-the-drop never reads. Logged in the game README."
+    "note": "scout (SCOUT MYST rotation #14, #9823, slot e): played as a player - attract on a real key, a desktop tour of all 28 settled arrival frames at 1280x720 with ray probes naming the surfaces under the suspect pixels and the suspects read at full resolution; zero pageerrors. found 2. TOP built + shipped same session: the rocketSilo exhaust hole wore the sky as a flat purple pool - the ring floor's hole had nothing under it, so the arrival ray left through it and the frame wore the silo sky's plum under-horizon band as a smooth semicircle across the floor; fixed with #9745's cage-shaft idiom (BackSide strata wall 16 down, black foot, one dim deep light), mystviewcheck grew the exhaust-depth law (the ray through the hole must meet the shaft sink) 105/105, proved red by unseating the shaft (104/105). OPEN: stoneship's arrival wears a featureless near-black band underfoot - the ridge takes no light and the caption's 'grey island' ends at the waterline. Ruled out by probe, not by eye: towerBase's drum (the BackSide shell is real and lit - a dim stone drum, not open sky), the selGate/selTop foreground sheets (gravel beds at a 0.3-unit grazing angle, closed twice before, curbs and boulders read at the lip), and the selTop moon's pale neighbour (a ray through the overlap returns on the disk first).",
+    "issues": [
+      "#9823"
+    ]
   },
   "BigLoop": {
     "last": "2026-12-15T14:05:00Z",
