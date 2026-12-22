@@ -477,9 +477,14 @@ with no airborne chain, the flagpole grab paid no height points (the slide alway
 one fixed high grab), and the music never hurried even though the `setMusicStep` tempo seam sat
 unused. What is still missing, player-visible:
 
-- **A three-enemy roster.** The whole game fields goombas, koopas and piranha plants. The
-  original's worlds also walk in buzzy beetles, hammer bros, spinies, Lakitu's cloud and Bullet
-  Bills; none of those exist here, so every level's pressure reads the same three sprites.
+- **A four-enemy roster.** The game fields goombas, koopas, buzzy beetles and piranha plants.
+  The buzzy beetle (#9943) is the hard-shell koopa variant: stomp it into a shell and kick it
+  like any koopa shell, but it is immune to fireballs — the flame passes straight through, as in
+  the original. It walks off ledges (koopa parity, and correct for the original's buzzy) and its
+  shells never re-emerge, matching the clone's koopa shells. It lives in 1-2 only — the clone's
+  one underground level, the original's buzzy habitat — one per corridor at columns 46, 84 and
+  108, spread clear of the pits, walls and pipes. The original's worlds also walk in hammer
+  bros, spinies, Lakitu's cloud and Bullet Bills; those still do not exist here.
 - **No moving or half-solid platforms.** Every platform is a static tile: 1-3's athletic chains
   never move, and nothing can be stood on from below while being walked through from the side.
   The original's lifts and semi-solid stages are a whole class of route the clone cannot express.
