@@ -39,8 +39,8 @@ export const PAL = {
     leafDark: 0x2b4a2f,
     fur: 0x8b9099,
     furDark: 0x353a43,
-    furLite: 0xb9bec4,
-    cream: 0xe9e3d3,
+    furLite: 0xa2a8b0,
+    cream: 0xc9c2b0,
     nose: 0x14161a,
     amber: 0xffb45c,
     amberHot: 0xffd9a0,
@@ -396,7 +396,12 @@ function buildTex(key, a) {
             paint(c, (x, y) => {
                 const streak = fbm(x / 3.4, y / 18, 91, 3)
                 const fleck = fbm(x / 1.3, y / 3.1, 47, 2)
-                let col = mixC(PAL.fur, PAL.furLite, (streak - 0.5) * 1.15 + 0.35)
+                // #9515 bullet 6: the bright end of the streak band is what clips to
+                // white under a lamp pool (the rig stacks pool + moon + hemi on it and
+                // ACES rolls off past ~1 linear). Capping the mix at ~0.75 of the way
+                // to furLite keeps the grain and the markings on the lit side — the
+                // look page's night-stealth ink, not a glow blob.
+                let col = mixC(PAL.fur, PAL.furLite, (streak - 0.5) * 1.15 + 0.22)
                 if (fleck > 0.7) col = mixC(col, PAL.furDark, (fleck - 0.7) * 2.4)
                 return col
             })
