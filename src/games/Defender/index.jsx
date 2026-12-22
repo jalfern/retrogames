@@ -496,7 +496,11 @@ const DefenderGame = () => {
             if (e.type === 'mutant') {
                 ctx.moveTo(0, -10); ctx.lineTo(12, 0); ctx.lineTo(0, 10); ctx.lineTo(-12, 0); ctx.closePath()
             } else {
-                ctx.rect(-10, -10, 20, 20)
+                // Lander hull: domed crown over a shouldered skirt — the dive
+                // craft reads as a machine in the fill as well as the stroke.
+                ctx.moveTo(-10, 3); ctx.lineTo(-8, -3); ctx.lineTo(-4, -8)
+                ctx.lineTo(4, -8); ctx.lineTo(8, -3); ctx.lineTo(10, 3)
+                ctx.closePath()
             }
             ctx.fill()
             ctx.beginPath()
@@ -506,10 +510,20 @@ const DefenderGame = () => {
                 ctx.moveTo(-12, 0); ctx.lineTo(-18, -6 - pulse)
                 ctx.moveTo(12, 0); ctx.lineTo(18, -6 - pulse)
             } else {
-                // Lander shell with legs and the tractor bar beneath.
-                ctx.rect(-10, -10, 20, 20)
-                ctx.moveTo(-10, 10); ctx.lineTo(-10, 5 + pulse); ctx.lineTo(10, 5 + pulse); ctx.lineTo(10, 10)
-                ctx.moveTo(-5 - pulse, 0); ctx.lineTo(5 + pulse, 0)
+                // Lander: domed crown, shouldered hull, splayed legs flaring on
+                // the pulse — the shell that dives for the humans carries the
+                // whole abduction chain, so it gets the silhouette the roster
+                // hulls already wear (#10158, ART.md bar 3).
+                ctx.moveTo(-10, 3); ctx.lineTo(-8, -3); ctx.lineTo(-4, -8)
+                ctx.lineTo(4, -8); ctx.lineTo(8, -3); ctx.lineTo(10, 3)
+                ctx.closePath()
+                // bay-door seam under the crown
+                ctx.moveTo(-6, -1); ctx.lineTo(6, -1)
+                // splayed landing legs
+                ctx.moveTo(-8, 3); ctx.lineTo(-11, 6 + pulse); ctx.lineTo(-11, 10)
+                ctx.moveTo(8, 3); ctx.lineTo(11, 6 + pulse); ctx.lineTo(11, 10)
+                // the tractor bar beneath the hull
+                ctx.moveTo(-5 - pulse, 6); ctx.lineTo(5 + pulse, 6)
                 if (e.carry !== null) { ctx.moveTo(-6, 12); ctx.lineTo(6, 12) }
             }
             ctx.stroke()
@@ -523,10 +537,12 @@ const DefenderGame = () => {
                 ctx.stroke()
             } else {
                 ctx.fillStyle = '#8fb6cf'
-                ctx.fillRect(-6, -7, 12, 3)
+                ctx.fillRect(-4, -6, 8, 3) // cockpit glass under the crown
                 ctx.fillStyle = '#5a5f66'
-                ctx.fillRect(-11, 4, 2, 3)
-                ctx.fillRect(9, 4, 2, 3)
+                ctx.fillRect(-8, -1, 2, 3) // shoulder vents
+                ctx.fillRect(6, -1, 2, 3)
+                ctx.fillRect(-12, 9, 3, 2) // foot pads
+                ctx.fillRect(9, 9, 3, 2)
             }
             ctx.restore()
         }

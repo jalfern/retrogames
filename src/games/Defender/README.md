@@ -57,7 +57,8 @@ could not score, lose a life or die) and put every die on one seeded stream.
   shift.
 - **Look** (docs/ART.md, RETRO): black starfield with twinkle, mountain
   wireframe stroked in colour bands (#4699) whose edges sit at valley floors so
-  whole peaks run one tone (#4704), grey lander shells with tractor bar, red
+  whole peaks run one tone (#4704), grey lander shells — domed crown, splayed
+  legs, tractor bar (#10158) — red
   diamond mutants, small yellow humanoids, thrust flame, red/yellow score sheet
   under the radar.
 - **Smart bomb (#3443 — Jon's #2016 answer A, "port it. Smart bomb on the
