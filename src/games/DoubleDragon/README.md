@@ -821,6 +821,29 @@ leaves the score row:
   order puts the strip before the name. Prove-red: the old (78, 11) stamp
   reddens the first law (ink at rows 11..17).
 
+#9091 the scout's street leg (round 2, QA studio) — the wound bank stops
+floating:
+
+- **The misread** — a wounded goon wore the #2874 hit-count bank as a flat
+  gold sliver a pixel clear of the crown: in the scout's street shot two
+  yellow bars sat over two green shirts and read as pickup pips, loot to
+  collect, not as men counting hits — the one visual language a detached
+  bar over a head has ever had. On the phone the same sliver is two pixels
+  tall and says nothing at all.
+- **The fix** — the bank sits ON the man: a dark seat row (`#2a1414`, one
+  pixel proud each side) grounds it to the crown so it reads as his own,
+  and the fill ramps with the wound — gold above 60%, orange above 30%,
+  red at the last unit — so the colour carries the count the way a bruise
+  does, and the bar's job (seen before the KO popup pays) survives on the
+  phone as a red crown-line instead of a gold pip. The bank yields to the
+  sprawl: a downed man wears no bank (the #8767 daze spark over the prone
+  body already counts him, and a bar at standing height over a flat man
+  was the floating-slab read again, one pose over).
+- **The pin** — none new: ddragoncheck's #9091 trio pins the weapon-name
+  strip's column at the gauge band's rows, not the enemy crown; the bank's
+  ink rides the enemy's own head row and the suite stays green without a
+  word added. Prove-red is the scout's own shot: two gold pips, loot read.
+
 ## Verify
 
 ```bash

@@ -2496,12 +2496,23 @@ export function drawEnemy(ctx, e, camX) {
             }
         }
     }
-    if (e.state !== 'dying' && e.hp > 0 && e.hp < ENEMY_DEF[e.kind].hp) {
+    if (e.state !== 'dying' && pose !== 'down' && e.hp > 0 && e.hp < ENEMY_DEF[e.kind].hp) {
+        // #9091 round 2 scout leg: the bank used to float a pixel clear of the
+        // crown in flat gold — and in every game a player has played a detached
+        // bar over a head is a pickup pip, not a wound (two yellow slivers in
+        // the scout's street shot read as loot, not as men counting hits). The
+        // bank now sits ON the man: a dark seat row grounding it to the crown,
+        // and the fill ramps with the wound — gold while he still stands tall,
+        // orange at half, red at the last unit — so the bar reads as his own
+        // condition cooling and the colour, not the float, carries the count.
         const bw = Math.round(16 * def)
-        ctx.fillStyle = '#3a1d1d'
-        ctx.fillRect(sx - Math.round(bw / 2), sy - 33 * def, bw, 2)
-        ctx.fillStyle = '#ffd93c'
-        ctx.fillRect(sx - Math.round(bw / 2), sy - 33 * def, Math.max(2, Math.round(bw * e.hp / ENEMY_DEF[e.kind].hp)), 2)
+        const bx0 = sx - Math.round(bw / 2)
+        const by = sy - Math.round(31 * def)
+        const frac = e.hp / ENEMY_DEF[e.kind].hp
+        ctx.fillStyle = '#2a1414'
+        ctx.fillRect(bx0 - 1, by - 1, bw + 2, 4)
+        ctx.fillStyle = frac > 0.6 ? '#ffd93c' : frac > 0.3 ? '#ff9a3c' : '#ff5a52'
+        ctx.fillRect(bx0, by, Math.max(2, Math.round(bw * frac)), 2)
     }
     if (e.hasStick) {
         ctx.fillStyle = '#8a6a3c'
