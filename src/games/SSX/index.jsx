@@ -5,7 +5,7 @@
 // shake so speed reads on the body, animated rigs, and a synth pulse that
 // ducks in the air and drops back when you land.
 
-import React, { useEffect, useRef, useState, useCallback } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react'
 import * as THREE from 'three'
 import PauseOverlay from '../../components/PauseOverlay'
 import Lobby from '../../components/Lobby'
@@ -2450,13 +2450,26 @@ const SSXGame = () => {
         ro.observe(el)
         return () => ro.disconnect()
     }, [])
-    // #9829 bullet 2: the band yields its slot to the WATCHING badge while the
-    // prover rides — a position-only change the ResizeObserver (size only)
-    // never fires for, so re-measure on the watching flip and the coach card's
-    // 8px-under-band anchor stays honest on every geometry.
+    // #9829 bullet 2 (follow-up): the badge's bottom edge is MEASURED, not
+    // painted. The painted 1.5rem/1.75rem offset was tuned on the desktop
+    // one-line pill; at 390px portrait the badge wraps to THREE lines (~60px
+    // tall) and the venue/heat line still rode under it. useLayoutEffect
+    // measures the live badge before paint — the band never paints over it
+    // for a frame — and the band docks 8px under the measured edge (the
+    // painted offset stands in only before the first measurement). The coach
+    // card's 8px-under-band anchor re-measures on the same flips: the band's
+    // move is position-only, which the ResizeObserver (size only) never
+    // fires for.
+    const badgeRef = useRef(null)
+    const [badgeBottom, setBadgeBottom] = useState(0)
+    useLayoutEffect(() => {
+        if (!watching) { setBadgeBottom(0); return }
+        const el = badgeRef.current
+        if (el) setBadgeBottom(el.getBoundingClientRect().bottom)
+    }, [watching])
     useEffect(() => {
         if (bandRef.current) setBandBottom(bandRef.current.getBoundingClientRect().bottom)
-    }, [watching])
+    }, [watching, badgeBottom])
     // #9283 item 2: the pay ceremony speaks. The sheet opens with the run's
     // medal and rank walk — a tier-aware sting, then the rank-up swell after
     // it (payCues, pure in progress.js) — scheduled once per sheet through
@@ -2514,11 +2527,12 @@ const SSXGame = () => {
                     line belongs to nobody's HUD); solo keeps screen center.
                     #9829 bullet 2: while the prover rides, the band yields its
                     slot to the WATCHING badge — the badge keeps its #1624
-                    mid-top place and the band steps 1.5rem (1.75rem compact,
-                    both landing at 6.25rem + sat, clear of the badge's bottom
-                    edge) so the venue/heat line — the one that says WHERE you
-                    are watching — reads instead of hiding under the pill. */}
-                <div ref={bandRef} className={`absolute -translate-x-1/2 text-center ${twoP ? 'left-1/4' : 'left-1/2'}`} style={{ top: `calc(${compact ? '4.5rem' : '4.75rem'} + var(--sat, 0px) + ${watching ? (compact ? '1.75rem' : '1.5rem') : '0rem'})` }}>
+                    mid-top place and the band docks 8px under the badge's
+                    MEASURED bottom edge (useLayoutEffect, above), so the
+                    venue/heat line reads on every geometry — the painted
+                    1.5rem/1.75rem offset only stands in before the first
+                    measurement. */}
+                <div ref={bandRef} className={`absolute -translate-x-1/2 text-center ${twoP ? 'left-1/4' : 'left-1/2'}`} style={{ top: watching && badgeBottom > 0 ? `${badgeBottom + 8}px` : `calc(${compact ? '4.5rem' : '4.75rem'} + var(--sat, 0px) + ${watching ? (compact ? '1.75rem' : '1.5rem') : '0rem'})` }}>
                     <div className={`flex items-center justify-center ${compact ? 'gap-2' : 'flex-col'}`}>
                         {compact && (
                             /* #3960 short chrome — score rides the heat strip; the
@@ -2983,7 +2997,7 @@ const SSXGame = () => {
                 below it while watching, so the strip's venue/heat line is never
                 the sliver under the pill. Chrome-only — the sim never sees it. */}
             {play && watching && (
-                <div className="fixed z-50 top-[4.25rem] left-1/2 -translate-x-1/2 bg-emerald-500/90 border border-emerald-200 text-emerald-950 font-mono text-[11px] font-bold tracking-widest px-3 py-1 rounded-full shadow-lg pointer-events-none">
+                <div ref={badgeRef} className="fixed z-50 top-[4.25rem] left-1/2 -translate-x-1/2 bg-emerald-500/90 border border-emerald-200 text-emerald-950 font-mono text-[11px] font-bold tracking-widest px-3 py-1 rounded-full shadow-lg pointer-events-none">
                     WATCHING — THIS IS THE PROVEN LINE · ANY INPUT TAKES OVER
                 </div>
             )}
