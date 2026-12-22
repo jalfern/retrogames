@@ -81,8 +81,17 @@ const Bob = () => {
         const evLog = []
         const parts = []
 
-        // toasts are gameplay text — never over the attract screen (ART.md rule 6)
-        const say = (m) => { if (screenRef.current === 'attract') return; toastMsg = m; toast = 110 }
+        // toasts are gameplay text — never over the attract screen (ART.md rule 6).
+        // #9484 bullet 2: the toast row has a voice hierarchy — a live headline
+        // (prio 5+: the lightning volley's own readout) holds the row against
+        // lesser toasts, same frame or later, so a full-roster volley that
+        // empties the cave reads as a volley landing and not as DOOR OPEN!.
+        let toastPrio = 0
+        const say = (m, p = 1) => {
+            if (screenRef.current === 'attract') return
+            if (toast > 0 && p < toastPrio) return
+            toastMsg = m; toast = 110; toastPrio = p
+        }
         const burst = (px, py, n, col) => {
             for (let i = 0; i < n; i++) {
                 const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 2.4
@@ -111,9 +120,9 @@ const Bob = () => {
                 else if (e.type === 'calm') { say('COOLED OFF'); audioController.playSweep(260, 130, 0.22, 'sine', 0.05); burst(e.x, e.y, 5, '#ffd9a0') }
                 else if (e.type === 'fruit') { say(`${e.fruit.toUpperCase()} +${e.pts}`); audioController.playSweep(660 + (e.pts % 300), 1320, 0.18, 'square', 0.07); burst(e.x, e.y, 7, '#ffe08f'); ring(e.x, e.y, '#fff2b0') }
                 else if (e.type === 'letter') { say(e.ch); audioController.playTone(880, 0.09, 'square', 0.07) }
-                else if (e.type === 'extend') { say('EXTEND! 1UP'); audioController.playSweep(440, 1760, 0.5, 'square', 0.09) }
+                else if (e.type === 'extend') { say('EXTEND! 1UP', 6); audioController.playSweep(440, 1760, 0.5, 'square', 0.09) }
                 else if (e.type === 'power') { say('POWER-UP!'); audioController.playSweep(330, 880, 0.3, 'triangle', 0.08) }
-                else if (e.type === 'lightning') { say(zapN ? `LIGHTNING! ZAP +${zapN * 100}` : 'LIGHTNING!'); audioController.playNoise(0.25, 0.1); audioController.playSweep(2000, 200, 0.35, 'sawtooth', 0.08); shake = 8 }
+                else if (e.type === 'lightning') { say(zapN ? `LIGHTNING! ZAP +${zapN * 100}` : 'LIGHTNING!', 5); audioController.playNoise(0.25, 0.1); audioController.playSweep(2000, 200, 0.35, 'sawtooth', 0.08); shake = 8 }
                 // #9456: each zapped enemy pops where it stood — burst on every
                 // kill, ring on the first four so a full-roster volley stays
                 // readable; the volley's own voice is one sweep below the loop
@@ -123,16 +132,16 @@ const Bob = () => {
                 else if (e.type === 'snail') say('SPLASH! SNAIL')
                 else if (e.type === 'monstaToggle') { if (e.hot) audioController.playSweep(300, 540, 0.09, 'square', 0.045); else audioController.playSweep(540, 300, 0.09, 'square', 0.04) }
                 else if (e.type === 'blubbaWarn') { say('HURRY UP!'); audioController.playTone(990, 0.08, 'square', 0.08); audioController.playTone(990, 0.08, 'square', 0.06, 0.1) }
-                else if (e.type === 'blubba') { say('BARON VON BLUBBA!'); audioController.playSweep(160, 90, 0.5, 'sawtooth', 0.09); shake = 6 }
+                else if (e.type === 'blubba') { say('BARON VON BLUBBA!', 6); audioController.playSweep(160, 90, 0.5, 'sawtooth', 0.09); shake = 6 }
                 else if (e.type === 'blubbaHeat') audioController.playSweep(240, 660, 0.35, 'sawtooth', 0.045)
                 else if (e.type === 'bossHit') { audioController.playNoise(0.08, 0.07); burst(e.x, e.y, 8, '#e08fff') }
-                else if (e.type === 'bossKill') { say('BOSS DOWN +' + e.pts); audioController.playSweep(220, 1400, 0.5, 'square', 0.1); shake = 10 }
+                else if (e.type === 'bossKill') { say('BOSS DOWN +' + e.pts, 6); audioController.playSweep(220, 1400, 0.5, 'square', 0.1); shake = 10 }
                 else if (e.type === 'doorOpen') { say('DOOR OPEN!'); audioController.playSweep(520, 1040, 0.3, 'triangle', 0.07) }
-                else if (e.type === 'levelClear') { say(`LEVEL ${e.level} CLEAR`); audioController.playSweep(330, 990, 0.4, 'square', 0.08) }
-                else if (e.type === 'level') say(`LEVEL ${e.level} — ${e.name}`)
-                else if (e.type === 'death') { say('OOPS!'); audioController.playDeath(); shake = 8; const dp = gs.players.find((p) => p.deadT > 0); if (dp) { burst(dp.x, dp.y, 12, '#ffd0d0'); ring(dp.x, dp.y, '#ffffff') } }
-                else if (e.type === '1up') { say('1UP!'); audioController.playSweep(440, 1760, 0.5, 'square', 0.08) }
-                else if (e.type === 'win') { say('YOU RESCUED EVERYONE!'); audioController.playSweep(220, 1760, 0.9, 'square', 0.1); shake = 10 }
+                else if (e.type === 'levelClear') { say(`LEVEL ${e.level} CLEAR`, 6); audioController.playSweep(330, 990, 0.4, 'square', 0.08) }
+                else if (e.type === 'level') say(`LEVEL ${e.level} — ${e.name}`, 6)
+                else if (e.type === 'death') { say('OOPS!', 6); audioController.playDeath(); shake = 8; const dp = gs.players.find((p) => p.deadT > 0); if (dp) { burst(dp.x, dp.y, 12, '#ffd0d0'); ring(dp.x, dp.y, '#ffffff') } }
+                else if (e.type === '1up') { say('1UP!', 6); audioController.playSweep(440, 1760, 0.5, 'square', 0.08) }
+                else if (e.type === 'win') { say('YOU RESCUED EVERYONE!', 6); audioController.playSweep(220, 1760, 0.9, 'square', 0.1); shake = 10 }
                 // the shop (#7378 bullet 1)
                 else if (e.type === 'shop') { say('ITEM SHOP'); audioController.playSweep(392, 784, 0.25, 'triangle', 0.07) }
                 else if (e.type === 'coinsEarn') audioController.playTone(1320, 0.06, 'square', 0.045)
@@ -145,7 +154,7 @@ const Bob = () => {
                 // already rode the LIGHTNING! branch when the flash is in the
                 // same batch (it always is — sim.js pushes them together)
                 audioController.playSweep(1600, 180, 0.28, 'sawtooth', 0.07)
-                if (!evts.some((e) => e.type === 'lightning')) say(`ZAP +${zapN * 100}`)
+                if (!evts.some((e) => e.type === 'lightning')) say(`ZAP +${zapN * 100}`, 5)
             }
         }
 
