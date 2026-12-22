@@ -492,6 +492,17 @@ name, direction, pay, the half-done bail, the grab requirement and determinism.
   `__ssxTest.touchpad()` / `.wipeout()` (debris + live spray counts); gates
   in `ssxmodelcheck` (#844 section: pad mounts, three buttons, press reaches
   the key set, mid-air grab, invert roll, crash ledger, debris, blast).
+- #9829 item 1: the GRAB chip is a **latch** now — a tap pulses a sim toggle
+  (`inp.grabTap`, count-based: a sub-frame double tap toggles twice, never
+  merges), so the grab holds through the air and banks at landing at ANY
+  frame rate (the round-8 leg's 90 ms tap could fit inside one frame gap and
+  pay a bare AIR), and a second tap lets go mid-air. The chip's lamp follows
+  the SIM latch (the loop's `grabLatchShown` sync), not the finger; FLIP/INV
+  stay held keys (#844/#894) and the desktop KeyX hold path is untouched.
+  Gates: ssxcheck (pulse latch / bank / release + the #844 held laws) and
+  ssxmodelcheck (the GRAB chip no longer touches the held-key set; a
+  trusted-touch TAP banks at landing; a second tap releases in the air and
+  the lamp follows).
 ## Rock faces + honest fence facing (#844 remainder)
 
 - **Exposed rock stretches**: each spine authors `outcrops` — spans

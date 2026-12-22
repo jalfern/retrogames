@@ -380,12 +380,17 @@ r.check('trick buttons are on-screen', !!(grabBtn && flipBtn && invBtn),
     JSON.stringify({ grabBtn, flipBtn, invBtn }))
 
 if (grabBtn) {
+    // #9829 item 1: GRAB left the held-key set — the chip pulses the sim
+    // latch instead (one input tick per tap, so a tap that fits inside one
+    // frame gap still banks; the airTrick leg below proves the latch, the
+    // trusted-touch tap leg below proves the finger's own gesture). A chip
+    // press must NOT touch the held-key set any more.
     await page2.mouse.move(grabBtn.x, grabBtn.y)
     await page2.mouse.down()
     const held = await page2.evaluate(() => window.__ssxTest.keys.has('KeyX'))
     await page2.mouse.up()
     const rel = await page2.evaluate(() => window.__ssxTest.keys.has('KeyX'))
-    r.check('GRAB button press reaches the held-key set', held && !rel, `${held}/${rel}`)
+    r.check('GRAB chip pulses the latch, not the held-key set (#9829 item 1)', !held && !rel, `${held}/${rel}`)
 }
 if (flipBtn) {
     await page2.mouse.move(flipBtn.x, flipBtn.y)
@@ -428,6 +433,65 @@ r.check('mid-air GRAB button banks a grab in the sim', !!(air && air.g1.air && a
     JSON.stringify(air && { air: air.g1.air, grabKind: air.g1.grabKind, grabName: air.g1.grabName }))
 r.check('INV button rolls the board (invert) after the grab', !!(air && Math.abs(air.g2.invert) > 1),
     air ? String(air.g2.invert.toFixed(1)) : 'no air')
+
+// #9829 item 1: the trusted-touch TAP leg — the gesture a finger actually
+// makes. A CDP touchStart+touchEnd pair on the GRAB chip (0 ms hold in the
+// worst case — the pair fits inside ONE frame gap, the starvation the
+// round-8 leg saw pay a bare AIR) latches the sim grab, the chip's light
+// follows the latch, a second tap lets go mid-air, and a single tap's grab
+// banks at landing end to end.
+const tapClient = await page2.context().newCDPSession(page2)
+const tapGrab = async () => {
+    await tapClient.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: grabBtn.x, y: grabBtn.y }] })
+    await tapClient.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+const tapJump = async () => {
+    await page2.evaluate(() => { window.__ssxTest.keys.delete('KeyX'); window.__ssxTest.center() })
+    await page2.keyboard.down('Space')
+    await page2.waitForTimeout(500)
+    await page2.keyboard.up('Space')
+    await page2.waitForTimeout(250)
+}
+const lampLit = async () => {
+    await page2.waitForTimeout(120) // the latch-light sync rides the next frame
+    return page2.evaluate(() => {
+        const b = document.querySelector('[data-ssx-trick="KeyX"]')
+        return !!b && b.className.includes('bg-cyan-400')
+    })
+}
+let tapBank = null
+for (let i = 0; i < 3 && !tapBank; i++) {
+    await tapJump()
+    const mid = await page2.evaluate(() => window.__ssxTest.probe().p)
+    if (!mid.air || mid.grabKind !== 0) { await page2.waitForTimeout(300); continue }
+    await tapGrab()
+    const after = await page2.evaluate(() => window.__ssxTest.probe().p)
+    await page2.waitForFunction(() => !window.__ssxTest.probe().p.air, null, { timeout: 6000 }).catch(() => {})
+    const landed = await page2.evaluate(() => window.__ssxTest.probe().p)
+    if (after.air && after.grabKind === 1 && /INDY|MUTE|METHOD|SALISBURY|NOSEGRAB|TAILGRAB/.test(landed.lastTrick || '')) {
+        tapBank = { mid, after, landed }
+    }
+    await page2.waitForTimeout(300)
+}
+r.check('trusted-touch TAP banks a grab at landing with no held key (#9829 item 1)',
+    !!tapBank, JSON.stringify(tapBank ? { latch: tapBank.after.grabKind, trick: tapBank.landed.lastTrick } : 'no air'))
+let tapRel = null
+for (let i = 0; i < 4 && !tapRel; i++) {
+    await tapJump()
+    const mid = await page2.evaluate(() => window.__ssxTest.probe().p)
+    if (!mid.air || mid.grabKind !== 0) { await page2.waitForTimeout(300); continue }
+    await tapGrab()
+    await tapGrab() // the second tap: let go — the count pulse toggles twice even inside one frame gap
+    await page2.waitForTimeout(60)
+    const rel = await page2.evaluate(() => window.__ssxTest.probe().p)
+    const unlit = await lampLit()
+    // air STILL true at the probe: the latch went off mid-air, so only the
+    // second tap could have done it (a landing would have ended the airtime)
+    if (rel.air && rel.grabKind === 0 && !unlit) tapRel = { air: rel.air, latch: rel.grabKind, lampOff: !unlit }
+    await page2.waitForTimeout(300)
+}
+r.check('a second tap releases the latch in the air and the lamp follows (#9829 item 1)',
+    !!tapRel, JSON.stringify(tapRel || 'no clean in-air tap/release pair'))
 
 // #894 (the #873 answer): the FLIP button ALONE throws the back flip (the
 // ledger goes positive); FLIP held WITH a forward stick tilt commits the FRONT

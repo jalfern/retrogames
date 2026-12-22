@@ -399,6 +399,42 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     t = 0; while (q.air && t < 300) { step(g2, {}); t++ }
     ok('a half-done flip is a bail', q.tumble > 0 && hasEv(g2, 'crash'))
 }
+{ // #9829 item 1: the touch chip's GRAB tap is a LATCH, not a press — a
+    // one-tick pulse banks at landing even when the held key never appears
+    // (the frame-gap-starved tap the round-8 leg saw pay a bare AIR), a
+    // second pulse lets go mid-air, and the held path (#844) is untouched.
+    const launch = () => {
+        const g = makeGame('race'); run(g, 181); clear(g)
+        g.course.obstacles.length = 0
+        const p = g.riders[0]
+        p.x = 0; p.v = 24
+        p.air = true; p.airT = 0.2; p.spin = 0; p.flip = 0; p.grab = 0; p.over = false
+        p.y = terrainY(g.course, p.s, p.x) + 6; p.vy = 2
+        return { g, p }
+    }
+    { // the starved tap: one pulse tick, inp.grab never true — it still banks
+        const { g, p } = launch()
+        step(g, { grabTap: true })
+        ok('#9829 a one-tick grab pulse latches with no held key', p.grab === 1)
+        let t = 0; while (p.air && t < 300) { step(g, {}); t++ }
+        ok('#9829 the pulsed grab banks at landing (not a bare AIR)',
+            /INDY|MUTE|METHOD|SALISBURY|NOSEGRAB|TAILGRAB/.test(p.lastTrick || '') && p.score > 0,
+            `${p.lastTrick} ${p.score}`)
+    }
+    { // a second pulse lets go mid-air — the ledger keeps the air, loses the grab
+        const { g, p } = launch()
+        step(g, { grabTap: true })
+        step(g, { grabTap: true })
+        ok('#9829 a second pulse releases the latch mid-air', p.grab === 0)
+    }
+    { // the held path (#844) is untouched: a held key latches and outlives release
+        const { g, p } = launch()
+        step(g, { grab: true })
+        ok('#844 the held grab still latches on the first tick', p.grab === 1)
+        step(g, {})
+        ok('#844 the latch outlives the key release', p.grab === 1)
+    }
+}
 { // #791 doubles: big normal air opens the ledger to a second flip; short air stays single
     const launch = (who, airT, dy, vy, dir, held) => {
         const g = makeGame('race'); run(g, 181); clear(g)
