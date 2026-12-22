@@ -401,8 +401,16 @@ nearby watcher's `los / align / cover / light / rate / det`.
 - The cat is a distraction, not a system: it bolts when seen and steals attention. It has
   no stash and no route to a secret.
 - Job 2's lasers are timing gates, not destructible; there is no fusebox to shoot out.
-- Only job 1 has been play-tested end to end by a human-shaped process (the harness).
-  Jobs 2 and 3 are audited but not *played*.
+- ~~Only job 1 has been play-tested end to end by a human-shaped process (the harness).
+  Jobs 2 and 3 are audited but not *played*.~~ **CORRECTED (#9515, QA mini): jobs 2–3 ARE
+  played.** `heistwin` — a decision-making driver that plans its own routes and walks
+  stick-only — has run them in the Heist nightly since 2026-09, and job 1 clears. But the
+  play does not yet *prove* them winnable: on the 2026-12-21 nightly job 2 busted (heat 41,
+  TINKER caged after a crew-rescue loop and repeated route failures) and job 3 produced no
+  log at all. The bust autopsy that should have explained it was itself crashing — the
+  driver called `__heistTest.debug()`, a method the game API never exposed — fixed here to
+  the real `watchers()`. The gap is filed as **#9926**: job 2 is not proven winnable on
+  foot, job 3 is unverified, and a failing job does not turn the nightly red.
 - No saved progress between jobs, no localStorage, no settings page, no colourblind
   cone palette.
 - The raccoon's fur blows out under its own fill light in open lamplight. Tuned down,
