@@ -485,6 +485,47 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #16, #10149, slot b, 2026-12-22): the
+cabinet was played as a player would against the deep-progression spine
+round 15 left un-hunted — the carry flow end to end, the continue window
+on both paths, the loop ramp, the desperation latch, and the leg chain on
+real keys. Attract on a cold load (the demo flies itself, tick advancing,
+score 0, lives 3); the organic run twice (~75 s each): seat one grinds to
+lives 0, the PILOT OUT blinks on the HUD, the CPU wing carries the stage,
+and when the wing exhausts the continue window opens — FIRE rides back
+into the fight (lives 0→3, score ~19.5 k at t=76 s). The window (#7717)
+walked on both paths: the 10 s countdown expires into the over card, and
+FIRE inside the window re-rides with the score kept; the over card's PUSH
+ANY KEY waits out its 900 ms key-mash guard by design. The loop ramp
+(#7360) is real: loop 2 scrolls 0.45→0.486 and hpMul 1→1.24 under a field
+tint. The desperation latch (#2901/#2906) bites organically — heat climbs
+48→1017 over 15 s, HOT latches with the ember voice at p1ann=43, and the
+telegraph shot lands at heat 953 under the maroon panic tint. Seat-two
+drop-in (#8757/#2980): seat one dark (lives 0 + a living wing → seatdark)
+leaves the CPU wing carrying (x 103→155); any WASD/F press takes the yoke
+(wingHuman 0→1), the human flies it (y 76→42) and fires it (one shot per
+press, #9087's press law), and V relieves the seat back to the CPU. The
+leg chain was proven on real fire: the Phase-1 heart dies mid-field (leg
+1→2 organically at t=39 s), and the fortress falls lane-aimed — both cores
+down at t=4.6 s (8/8→0/0), the cascade walks, LEG 3 at t=11 s (camX
+reset, score 5000). Phone 844x390 landscape: load → tap-to-start → play.
+Zero pageerrors on every leg. **found: 0** — nothing a player would call
+missing or wrong that the cabinet's own law does not already own. Six
+surfaces this round stumbles on are shipped law or driver artifacts,
+recorded so round 17 does not re-hunt them: (1) the Phase-2 fortress
+stalling under blind weave is CORE_Y lane alignment — the twin cores only
+bite through open mouths on lanes y=92/148 (sim.js:54), and lane-aimed
+fire breaks the face in ~4.6 s; (2) the Phase-1 heart stalling under blind
+weave (camX pinned at 900, score flat) is the same alignment class — the
+heart dies on real keys; (3) a zero-delay synthetic key press can fall
+entirely between 16.7 ms sim ticks — fire probes must hold ~70 ms+ (the
+"seat-two wing never fires" reading was this artifact, not the cabinet);
+(4) crushShip darkens the seat only when lives are already 0 — lives>0
+respawns (sim.js:1853), a fixture-sequencing law; (5) the over card
+ignores keys for its first 900 ms (index.jsx:584) — the key-mash guard is
+by design; (6) the probe's p2 reading is core HP (cores[0].hp/cores[1].hp),
+not a vent count — "0/8" is one core down, not the fortress dead.
+
 Scout notes (SCOUT R-TYPE rotation #15, #10127, slot b, 2026-12-22): the
 cabinet was played as a player would against the surfaces round 14 left
 un-hunted — the boss phases on honest keys and steering, the pod weapons'

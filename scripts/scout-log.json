@@ -33,14 +33,15 @@
     ]
   },
   "RType": {
-    "last": "2026-12-22T20:08:45Z",
+    "last": "2026-12-22T21:32:00Z",
     "found": 0,
-    "note": "scout round 15 (#10127, slot b): full player pass over the surfaces round 14 left un-hunted - attract cold load, desktop organic run on real keys (charge 27->54 hold, release bites), phone 390x844 + 844x390; boss tour on honest steering: Phase-1 heart killed mid-field and the fork disc flown by DIRECTIONAL steer on three fresh pages - taken 3/3 (~450ms wall, ticks 164-173 of the 170-tick stagger), Phase-2 cores 8/8, Dobkeratops maw on its clock, route-1 beyond-gate awake; pod tour: campaign yellow offer at scroll 460, fixture climb to rung 2, docked shell AUTO-FIRES crystal bolts finger-off-trigger (shots 0->4); bomb law erases fire inside the ring (3->0 at +450ms); crawler set piece sampled enter->hold->leave on a fresh page; wing joins and carries. found 0 - six stumble surfaces ruled out and recorded in the README so round 16 does not re-hunt them: fork missed under alternating steer is driver sequencing (directional steer takes it 3/3); '?' ops card is Shift+Slash by design; landscape field right-of-center is the #9238 fit law; bomb-erase probes must sample after the ring grows (~450ms, r 0->72 over 24 ticks); crawler fixture read 0 after a camX-jump section is the state-leak class; campaign yellow offer missed by blind steer is driver x-alignment.",
+    "note": "scout round 16 (#10149, slot b): deep-progression spine played as a player - attract cold load; organic run twice (~75 s each: seat one to lives 0, PILOT OUT, CPU wing carries, continue window FIRE re-rides lives 0->3 score ~19.5k); continue window both paths (10 s expiry -> over card behind its 900 ms key-mash guard; FIRE re-rides with score kept); loop 2 ramp real (scroll 0.45->0.486, hpMul 1->1.24, field tint); desperation latch organic (heat 48->1017 over 15 s, HOT ember voice p1ann=43, telegraph at 953); seat-2 drop-in on a dark seat (W takes the yoke, human flies y 76->42 and fires one shot per press per #9087, V relieves); leg chain on real fire (Phase-1 heart dies mid-field leg 1->2; fortress lane-aimed: cores 8/8->0/0 at 4.6 s, cascade, LEG 3 at 11 s); phone 844x390 landscape clean; zero pageerrors. found 0 - six surfaces ruled out for round 17 in the README: fortress/heart stalls under blind weave are CORE_Y lane alignment (lane-aimed fire breaks the face); zero-delay synthetic presses fall between 16.7 ms ticks (fire probes must hold ~70 ms+); crushShip darkens the seat only at lives 0 (lives>0 respawns); the over-card 900 ms key guard is design; the probe's p2 reads core HP, not vents.",
     "issues": [
       "#9996",
       "#10002",
       "#10038",
-      "#10127"
+      "#10127",
+      "#10149"
     ]
   },
   "Arkanoid": {
