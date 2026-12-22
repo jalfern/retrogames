@@ -104,6 +104,16 @@ try {
         P.lap = 4
         P.place = 2
         P.lapTimes = [1566, 1404, 1356, 1320]
+        // #10094: seat the whole field the way a freeze leaves it — the sim
+        // returns on g.end, so places/times/laps are stable at the flag:
+        // one rival ahead on the clock, one behind on it, four still running.
+        const K = s.karts
+        K[1].place = 1; K[1].finished = true; K[1].finishT = 5700
+        K[2].place = 3; K[2].finished = true; K[2].finishT = 5950
+        K[3].place = 4; K[3].finished = false; K[3].lap = 3
+        K[4].place = 5; K[4].finished = false; K[4].lap = 3
+        K[5].place = 6; K[5].finished = false; K[5].lap = 2
+        K[6].place = 7; K[6].finished = false; K[6].lap = 2
         s.end = 'lose'
         window.__game.restore(s)
         window.__game.release() // the rAF loop owns the world from here
@@ -111,6 +121,19 @@ try {
     })
     R.check('the forced finish reports done with the seated numbers', fin.done === true && fin.place === 2 && fin.lap === 4,
         `done ${fin.done}, place ${fin.place}, lap ${fin.lap}`)
+
+    // ---- 1b. the end card carries the field (#10094 scout r6) --------------
+    const board = await page.evaluate(() => window.__cometHDTest.endBoard())
+    const names = board.map((r) => r.name).join(',')
+    R.check('the end-card field table lists all seven in finishing order with the seated gaps and laps',
+        board.length === 7 &&
+        board[0].txt === '1:35.00' && board[0].lead === true &&
+        board[1].name === 'COMET' && board[1].mine === true && board[1].txt === '+1.7' &&
+        board[2].txt === '+4.2' &&
+        board[3].txt === 'LAP 4/4' && board[4].txt === 'LAP 4/4' &&
+        board[5].txt === 'LAP 3/4' && board[6].txt === 'LAP 3/4' &&
+        board.every((r) => r.lead === (r.i === 1)) && board.every((r) => r.mine === (r.name === 'COMET')),
+        `rows ${names} | ${board.map((r) => r.txt).join(' ')}`)
 
     // ---- 2. hold the end screen past the rebuild window, no input -----------
     await page.waitForFunction(() => window.__cometHDTest.screen() === 'end', null, { timeout: 10000 })
