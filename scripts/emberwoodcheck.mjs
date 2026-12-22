@@ -102,6 +102,22 @@ ok(10 >= arrowSwitches + 1, `arrows from the bow gift (10) >= arrow-switches (${
 const reqCracks = ['ck-e1', 'ck-f2']
 ok(reqCracks.every(c => ['d1-e1', 'd2-f2'].some(id => (SCREENS[id].cracks || []).some(cr => cr.id === c))), 'required cracks exist in the dungeon bodies')
 
+// #10124 scout round 18: every boss lair teaches its rule BEFORE the fight.
+// The convention the game already ran: THE HAWK's roost carries a bossHint sign
+// inside the lair, THE HOLLOW KING's rule a sign in its antechamber (d3-e3).
+// THE MAW and THE CINDER WYRM had neither — their rules arrived only as
+// reactive clank messages after the player had already failed (the Maw's clank
+// was silent outright). The invariant is derived, not listed: for every screen
+// holding a boss enemy, the lair itself or the screen whose door walks into it
+// must carry a bossHint sign, so a future lair cannot ship untaught.
+const teaches = (id) => (SCREENS[id].signs || []).some(sg => sg.bossHint && (sg.msg || '').length > 20)
+const lairs = Object.keys(SCREENS).filter(id => (SCREENS[id].enemies || []).some(e => e.boss))
+ok(lairs.length === 4, `four boss lairs in the registry (${lairs.join(',')})`)
+for (const lair of lairs) {
+    const ante = Object.keys(SCREENS).filter(id => (SCREENS[id].doors || []).some(d => d.to === lair))
+    ok(teaches(lair) || ante.some(teaches), `${lair} teaches its rule before the fight (lair sign or antechamber sign: ${ante.join(',') || 'none'})`)
+}
+
 // ---- 4. determinism: same seed -> same hash trajectory ----
 function trace(seed, n) {
     const s = createSim(seed)

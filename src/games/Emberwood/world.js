@@ -255,6 +255,7 @@ export const SCREENS = {
     ], {
         dark: true, spawn: [7, 8],
         doors: [{ id: 'dr1-2', x: 7, y: 0, kind: 'key', to: 'd1-e3', entry: [7, 8] }],
+        signs: [{ x: 7, y: 1, bossHint: true, msg: 'THE MAW SLEEPS BEHIND ARMOR UNTIL ITS THORNS SPREAD — STEEL CLANKS ON THE SHUT BALL. STRIKE ONLY WHEN THE MAW GLOWS OPEN, CORE AND ALL.' }],
         chests: [{ id: 'ch-e2', x: 12, y: 2, item: 'key' }, { id: 'ch-e2b', x: 3, y: 8, item: 'heart' }],
         enemies: [
             { type: 'spitter', x: 10, y: 2, i: 0 },
@@ -372,6 +373,7 @@ export const SCREENS = {
     ], {
         dark: true, spawn: [7, 8],
         doors: [{ id: 'dr2-3', x: 7, y: 0, kind: 'bigkey', to: 'd2-f4', entry: [7, 8] }],
+        signs: [{ x: 7, y: 1, bossHint: true, msg: 'THE CINDER WYRM WEARS A SCALECLOAK — STEEL SHRUGS OFF IT. AN ARROW INTO THE OPEN MAW STAGGERS THE BEAST; THE CORE YIELDS ONLY WHILE IT REELS.' }],
         chests: [{ id: 'ch-f3', x: 2, y: 2, item: 'bigkey' }],
         enemies: [
             { type: 'wisp', x: 9, y: 2, i: 0 },

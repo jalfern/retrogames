@@ -239,6 +239,27 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-22, #10124 round 18) Two of the four boss lairs taught
+  nothing before the fight.** THE MAW and THE CINDER WYRM carried no bossHint
+  sign in the lair OR in the antechamber that walks into them, while the
+  game's own convention teaches the other two (THE HAWK's roost sign inside
+  d4-3, THE HOLLOW KING's chain a sign in d3-e3); the Maw's clank was silent
+  outright, so its armor rule arrived only by watching the thorn cycle. A
+  player with three hearts walks into THE CINDER WYRM's lair and is chased and
+  clanked before knowing "an arrow into the open maw staggers it". —
+  **CLOSED by the #10124 ship**: bossHint signs at d1-e2 (7,1) and d2-f3 (7,1)
+  in the established idiom (read on the player path: stand under the door,
+  face it, A), and `emberwoodcheck` carries the derived invariant — every
+  screen holding a boss enemy must teach via a bossHint sign in the lair or
+  its antechamber, so a future lair cannot ship untaught. Proved able to fail
+  (the Maw sign removed by hand: 334 pass / 1 fail, restored).
+- **(scout 2026-12-22, #10124 round 18) Timed messages survive a room
+  transition.** Seal a spore vent and walk into the next room within the
+  message's window and the NEW room shows "THE GUST SEALS THE VENT — THE SPORE
+  THINS" (observed: the vent sealed in HOLLOW SPIRE III, the message still on
+  screen in THE HOLLOW KING's lair seconds later). A player reads it as the
+  new room talking about itself. Recorded, not built — one build per session.
+
 - **(scout 2026-12-22, #9799 round 16) The pause card had no picture of the
   vale.** Fresh eyes at 1280x720 walked the four help pages — title, story,
   controls, WATCH — and found the wood, the warp roads and the spires existed
@@ -835,3 +856,43 @@ recorded so round 18 does not re-hunt them:
    dims were not re-litigated from one frame.
 
 No game code owed: a scout that finds nothing says so and ships the record.
+
+## Scout notes (SCOUT EMBERWOOD rotation #18, #10124, slot e, 2026-12-22): found: 2
+
+The deep layer round 17 only observed at rest was played on real keys across
+four desktop legs and two phone legs, zero pageerrors on every one: attract and
+a fresh journey, an organic town walk, the full kit (bow, bombs, potions,
+shield, blade, keys, gale charm); a bomb from the crack-adjacent tile cracking
+ck-e1 and granting its reveal; a hurt-plus-C heal; the colporter's secret panel
+opening on adjacency plus A, a buy that paid embers for arrows and a B that
+left; the wyrm lair's entry aggro measured with the hero standing still (first
+hit at 1.25 s); arrow-draw cycles and steel swings at the wyrm; the cinderhawk's
+roost cycle, its locked stoop and the roost strike; and THE HOLLOW KING's whole
+chain — steel clanks on the mantle with its lesson, a gust while the vents
+breathe clanks with "SEAL THE SPORE VENTS FIRST", both vents sealed by gusts,
+the mantle peeled layer by layer, bare-core steel landing. The phone legs
+(390x844 tap-to-start and 844x390) ran the king lair, the bow draw and the
+pause pager. Two player-visible gaps came out of it and are written above; the
+top one is built in this same session.
+
+Ruled out here, so round 19 does not re-hunt them:
+
+1. The wyrm lair's entry aggro (first hit 1.25 s on a standing hero) is #7392's
+   design: sixty ticks of entry grace, then "the first hit after the grace
+   lands exactly when the room asks for it"; the attract bot fights the wyrm
+   gracefully and the solver proves the room winnable. A chase boss is not a
+   gap.
+2. A bomb planted two tiles from a crack does not crack it: the bomb is placed
+   at the hero and the blast reads a 28 px radius — a law, proved from the
+   adjacent tile (ck-e1 cracks and grants from (11,3)).
+3. The king's mantle/vent/gale chain works end to end on real input; the blind
+   driver missing a peel gust was driver aim, not room law.
+4. The colporter panel, the potion heal and the bow's draw-lock + arrow spend
+   all work on real keys; leg 1's "failures" there were sub-tick synthetic
+   presses the sim never saw, not the game.
+5. Round 17's eight ruled-out stumble surfaces stand (water-tile sheen, lit
+   wall tops, roster cyan, the Maw's one-sided tell, the perched hawk frame,
+   the elder's adjacency radius, the Fern Hollow death, the shop dim gate).
+
+The top gap shipped with this record: the two untaught boss lairs now teach at
+their antechambers, and the invariant gate keeps them that way.
