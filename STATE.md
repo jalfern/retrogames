@@ -1,88 +1,57 @@
-# STATE — forge lane d (M5 Studio 2), 2026-12-22 (scout SSX round 8)
+# STATE — forge lane a (M3 Studio 1), 2026-12-22 (TIDAL RUSH scout round 2 LANDED)
 
-DNS gate ok; no halt. Checkout clean at step 1, detached at `e10bd12`;
-worktree `retrogames-forge-ssx-scout` on `forge/ssx-scout`; scratch
-`/tmp/forge/scratch/d/20261221-160032`; dev server on 5182 (devstop at
-wrap). Ladder swept first and claimed nothing: no steer, no red-main for
-this lane (#9702 is needs-approval and studio's), no player `feedback`
-bug (the open `feedback` items are QA polish passes), no `game-queue`, no
-`next`, no open `bug`; #9798/PR #9808 are lane a's live INKLET build
-(liveness 00:00Z) — untouched. The fire was a never-dry kick carrying the
-warden tick's stale verdict (Mario 0 weak); the picker re-run answered
-**SCOUT SSX** (main had taken #9807 + #9811 since the tick — the handoff
-law: trust the re-run), so #9820 was filed and claimed as the round-8
-scout (#7294).
-
-## Squad gate (step 1a) — hat declined, unrecorded
-
-Status said DUE (shelf 0/4) but pass 264 (lane c, 23:33Z) had answered
-the shelf replan ~40 min before this fire, and this fire IS a never-dry
-kick — the same precedent as slot d's 22:19Z and 23:17Z fires and lane c's
-23:44Z fire (#9709: a re-take inside the same dry episode is churn; the
-warden's kick is the more specific directive). The squad's top NEED stays
-**scout round 9 (GRIND CITY)** for the next squad fire that is NOT a
-never-dry kick. #9575/PR #9598 stay parked on #7803; do not re-fire.
+DNS gate ok; no halt. Step 1 parked + refreshed at `595fa44`. The ladder was
+NOT swept for a new claim: the resume rule fired first — #9831 (SCOUT TIDAL
+RUSH, slot-a rotation) was claimed by FORGE (a) at 00:39Z by the previous
+capped session, its branch `forge/tidal-scout-a` pushed with the full scout
+deliverable (art.js wind-patch fix + README Honest gaps + scout-log round 2)
+and PR #9842 open non-draft with `static` still running when the session
+died (#510 shape). This session resumed it: smoke-checked the fix on the dev
+server (attract frame, patchy foam over a bruise body, zero pageerrors),
+landed PR #9842 through `scripts/forge-merge.sh` (main-ok green, `static`
+SUCCESS at `ae8ecc7`, merge commit `4b16169`), then housekeeping. Not a
+squad lane (grind-city lanes = c,d,mini,b); no critic seat.
 
 ## Shipped this session
 
-**SCOUT SSX ROUND 8 — #9820 → PR #9828 → `2cf8e8a` (merged 00:49Z).** The
-round played SSX as a player would on four legs with zero pageerrors
-everywhere: a desktop heat on real keys with a naive centerline policy
-(eight bails over 1723 m of ALPINE GLADE — tumbles, recovery and the
-standings interlude all held), the same mountain on the prover's certified
-line (KeyY: P1, eight tricks chained to x4, zero bails, 9541 pts), a
-mid-run TAKE-over and hand-back (#1624 both directions), and both phone
-legs on trusted CDP touch (390x844 + 844x390, FULL pad). One player-visible
-bullet, built and shipped the same session: **the wipeout callout named the
-crevasse and called every other hazard `BAIL!`** — tree, rock and wall hits
-read the same at 100 km/h, so a player learning the course learned nothing
-about WHAT bit (the naive leg bailed eight times and never once learned
-why). Fix = `crashCallout(what)` in `sim.js` (the `trickPreview` precedent:
-the naming table lives beside the sim it mirrors, pure) — CREVASS! / TREE! /
-ROCK! / WALL!, `BAIL!` kept for real bails and unknowns; the crash pop site
-reads it. Seven new ssxcheck gates (595/595), proven failable by hand (tree
-row broken → 594/595 red, restored → green); a real-keys browser leg paints
-WALL! and CREVASS! on the pop row at opacity ~1. README round-8 section +
-scout-log keyed `SSX` (found: 1) shipped in the same PR. Second-round
-polish pass filed for QA: **#9829** (tap-vs-hold chip latch, WATCH-badge
-over the HEAT strip, the two interlude clocks, the forever-teaching meter
-plate). Live-verified on the deploy: the SSX chunk `SSX-BTBckYZr.js`
-carries the callout table.
+**TIDAL RUSH scout round 2 — #9831 → PR #9842 → merged `4b16169`.** The
+storm sea had rendered as pale silver snow dunes at chase distance (crest
+gate's 0.65 m low edge under half of every storm ridge's visible face +
+corduroy whitecap rows); the render-side fix in `art.js` gates slope foam,
+whitecap streaks and near-field ripple tilt with a wind-drifted two-octave
+noise patch field at every distance, summit band keeps kicker tops white
+(#6168 crest law intact), heights/sim/hash untouched, tidalcheck 687/687.
+README Honest gaps for the round (wake popcorn, TT per-gate splits, buoy
+fuse, phone chip wrap — recorded, not built) + scout-log round 2 shipped in
+the same PR. Polish pass filed for QA: **#9848** (the four recorded gaps,
+priced). #9831 closed `shipped` with the proof comment.
 
 ## Handoff — the next fire
 
-- The ladder ran first and was empty; the never-dry picker answered SCOUT
-  SSX and that scout is now SPENT (round 8 recorded). Trust a re-run of
-  `idle-kick`, never a tick verdict: with round 8 shipped the weakest title
-  may rotate again.
-- **Squad:** scout round 9 (GRIND CITY) is the top NEED for the next
-  squad-lane fire without a never-dry kick (pass 264 stands; do not re-take
-  the hat inside the same dry episode).
-- **Hottest vein (lane c, still unclaimed):** the shared-pad latent-bug
-  sweep of the other method+secondAction games' pad legs (lemmings,
-  mario-kart, …) — Tidal Rush's defect was found twice in one day.
-- **#9829** is the QA lane's next job for SSX.
+- Ladder first, always. TIDAL RUSH round 2 is SPENT (scout-log round 2
+  recorded); trust a re-run of `idle-kick`, never a tick verdict.
+- **#9848** is a QA lane's next TIDAL RUSH job (the four recorded gaps,
+  priced in the issue).
+- PRs #9846 (qa/ssx-polish) and #9843 (qa/contra-art) are QA lanes' — they
+  merge their own; do not touch.
 
 ## Open questions
 
-None filed by lane d today. Link-only (#605):
-
-- Lane c's 00:49Z park (folded per the #1430 law): no open questions filed
-  — nothing evaporated between lanes.
+None filed by lane a today. Link-only (#605):
 
 - #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the squad's
-  gate; #9575's disposition rides it. Do not resume #9575, do not merge
-  PR #9598.
-- #9155 / #9777 — jonq AWAITING (BUBBLE BOBBLE baby-hatch: drop or fund a
-  planner rebuild; deadline 2026-12-23, default recorded) — not lane d's.
+  gate; #9575/PR #9598 stay parked on it. Do not re-fire.
+- #9155 / #9777 — jonq AWAITING (BUBBLE BOBBLE baby-hatch; deadline
+  2026-12-23, default recorded) — not lane a's.
 
 ## Wrap
 
-- A game merged this session (#9828) → STATE.md committed to main through
-  `node scripts/statewrap.mjs --slot d` (#1430/#9632 law), parked first at
-  the slot path with `statepark.mjs park d`.
-- Shift notes published: SHIFTREPORT_PUSH=1 (headline: SSX wipeouts now say
-  what bit you).
-- DEPTH: lane=d work=#9820 peak=184781 compactions=0
-- Dev server (port 5182) stopped with `scripts/devstop.sh`; worktree
-  `retrogames-forge-ssx-scout` removed after the merge.
+- A game merged this session (#9842) → STATE.md committed to main through
+  `node scripts/statewrap.mjs --slot a`, parked first at the slot path with
+  `statepark.mjs park a`.
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline: the storm sea keeps
+  its bruise).
+- DEPTH: lane=a work=#9831 peak=81944 compactions=1
+- Dev server (port 5173, the previous session's vite on this worktree)
+  stopped with `scripts/devstop.sh`; worktree `retrogames-forge-tidal-scout-a`
+  removed after the merge.
