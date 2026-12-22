@@ -38,7 +38,7 @@ const tagline = d => {
     const s = d.split(/\.( |\n)/)[0]
     return s.length > 120 ? s.slice(0, 118).trimEnd() + '…' : s
 }
-const MAKER = { qwen: '#ffd166', forge: '#ffb347', claude: '#c58aff' }
+const MAKER = { qwen: '#ffd166', forge: '#ffb347', claude: '#c58aff', opus56: '#ffcf7a' }
 // control hint, trimmed at a word/slash boundary so it never cuts mid-token
 const hintOf = c => {
     const t = (c || '').split(':')[0].trim()
@@ -62,6 +62,7 @@ const isNew = g => {
 // coop / ai — with everything the forge built that carries no tag landing in
 // "more". Promote or re-bucket a title by editing its registry entry.
 const ERAS = [
+    { key: 'opus56', title: 'CLAUDE OPUS 5.6', sub: 'ONE MODEL, START TO FINISH · DEC 2026', color: MAKER.opus56, of: g => g.builtBy === 'opus56' },
     { key: 'claude', title: 'EARLY DAYS', sub: 'THE FIRST ARCADE · FEB–MAR 2026 · CLAUDE', color: MAKER.claude, of: g => g.builtBy === 'claude' },
     { key: 'qwen', title: 'THE QWEN ERA', sub: 'BY HAND · NO FORGE · SEP 2026', color: MAKER.qwen, of: g => g.builtBy === 'qwen' },
 ]
@@ -148,7 +149,7 @@ const ArcadeShowcase = () => {
                             </span>
                             <span className="flex items-center gap-1.5 text-[8px] tracking-[0.3em] text-zinc-600">
                                 {g.builtBy && <i className="h-1 w-1 rounded-full" style={{ background: MAKER[g.builtBy] || '#71717a' }} />}
-                                {(g.builtBy || '').toUpperCase()}
+                                {g.builtBy === 'opus56' ? 'CLAUDE OPUS 5.6' : (g.builtBy || '').toUpperCase()}
                             </span>
                         </div>
                         <span className="absolute bottom-0 left-0 h-px w-0 bg-[var(--a)] transition-all duration-300 group-hover:w-full" />

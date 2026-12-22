@@ -4,6 +4,7 @@
  * The registry field is the source of truth (`builtBy` on each GAMES entry):
  *   'qwen'   — built by hand with Qwen (the Sep 2026 run)
  *   'forge'  — built by THE FORGE (the autonomous game lane)
+ *   'opus56' — built start to finish by Claude Opus 5.6 (Dec 2026, #9864)
  *   'claude' — built with Claude (the original arcade, Feb–Mar 2026)
  *
  * Presentational only: a pixel dot in the builder's color + the name, with a
@@ -13,6 +14,7 @@
  */
 
 const BUILT_BY = {
+    opus56: { name: 'CLAUDE OPUS 5.6', color: '#ffcf7a', tip: 'built start to finish by Claude Opus 5.6' },
     qwen: { name: 'QWEN', color: '#00e676', tip: 'built by hand with Qwen' },
     forge: { name: 'FORGE', color: '#ffb347', tip: 'built by THE FORGE' },
     claude: { name: 'CLAUDE', color: '#60a5fa', tip: 'built with Claude' },
