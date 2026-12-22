@@ -49,7 +49,14 @@ const PIPE = 6
 // change behaviour. The one system that sees it is collideY's rising-head
 // scan, via hiddenAt() — bumping it from below reveals a green 1-up mushroom.
 const HIDDEN = 7
-const SOLID_SET = new Set([GROUND, BRICK, QUESTION, SOLID, USED, PIPE])
+// BRIDGE — the Bowser bridge (#9943): walkable floor laid over a lava pool.
+// Solid like any floor, but the ONE tile the sim can un-floor: taking the axe
+// sets `bridgeDown`, solidAt() then refuses BRIDGE tiles and the span drops
+// into the lava with Bowser on it. The grid itself is never mutated — level
+// data is shared and mutated-in-place across loads, so the collapse lives in
+// the flag and loadRoom() clears it.
+const BRIDGE = 8
+const SOLID_SET = new Set([GROUND, BRICK, QUESTION, SOLID, USED, PIPE, BRIDGE])
 // #9893: the airborne stomp chain — the cabinet's point table for consecutive
 // kills without touching the ground. The 10th of a chain pays a 1UP instead.
 const STOMP_POINTS = [100, 200, 400, 500, 800, 1000, 2000, 4000, 8000]
@@ -119,6 +126,17 @@ const C = {
     billBodyLight: '#4a4a60',
     billFin: '#35354a',
     billEye: '#f8f8e8',
+    // #9943 bowser — the world-final boss: a deep boss-green (clear of the
+    // koopa's shell green and the pipe green by hue and by scale — he is twice
+    // any enemy on screen), a dark green shell dome with white spike points, a
+    // cream belly and feet, white eye-teeth, and a dark-red mouth that opens on
+    // the breath tell. Original code art, never the original's sprite.
+    bowserSkin: '#3cb028',
+    bowserSkinDark: '#1c6818',
+    bowserShell: '#145010',
+    bowserBelly: '#e8d0a0',
+    bowserSpike: '#f8f8f0',
+    bowserMouth: '#781408',
     // #10001 hammer bro — the overworld helmeted koopa: a violet shell (clear of
     // the goomba's brown / koopa's green / buzzy's blue-gray / spiny's dark red)
     // under a cream helmet dome, tan face and feet. The thrown hammer: the same
@@ -536,10 +554,34 @@ const LEVEL_3 = buildLevel({
 //            row 13 (top y=208), so a pivot at y must satisfy 48 + radius < y < 208 -
 //            radius, where radius = len*14 + 6. That leaves rows 6..9 for a len-3 bar and
 //            only rows 7..8 for a len-4 one — a len-4 bar at row 9 reaches the floor.
+//
+// BOWSER (#9943). The original is SUPER MARIO BROS. (NES, 1985); the world-final
+// castle fight and its five signature features:
+//   1. A BRIDGE over lava — the last stretch of 1-4 is a plank walkway laid across
+//      the fire, not solid floor.
+//   2. Bowser himself — a big fire-breathing, hopping boss that patrols the
+//      bridge. Any contact with him hurts Mario, stomp included: like the spiny
+//      and the bill there is no safe side, but he is the boss version of the law.
+//   3. His flame — breath thrown horizontally at Mario, lethal like every other
+//      fire in the cabinet (die(), not hurt()).
+//   4. The AXE at the far end — the one thing that kills him. Fireballs and stomps
+//      do nothing (a fireball is consumed on contact, exactly like the buzzy's
+//      shell shrugs it off, but it never harms him); the star passes through too.
+//   5. The collapse — touching the axe drops the bridge, and Bowser falls with it
+//      into the lava. Only then is the walk to the flagpole clear.
+// The bridge span is declared twice on purpose: `lava` carries [141,154] so the
+// fire is drawn and the fall kills, `bridge` names the same span so the planks can
+// be un-floorred when it falls. levelcheck reads the BRIDGE tile over lava as the
+// intentional floor it is.
 //            `npm run levelcheck` proves clearance against the real tilemap.
 const LEVEL_4 = buildLevel({
     id: '1-4', cols: 176, bg: 'castle', flagCol: 160, castleCol: 167,
-    lava: [[22, 25], [42, 46], [66, 70], [90, 94], [112, 116], [134, 138]],
+    lava: [[22, 25], [42, 46], [66, 70], [90, 94], [112, 116], [134, 138], [141, 154]],
+    // #9943: the Bowser bridge — BRIDGE planks laid over lava[6]. Same span in
+    // both fields: `lava` draws the fire and kills the fall, `bridge` names the
+    // span the axe un-floorrs.
+    bridge: [141, 154],
+    axeCol: 155,
     firebars: [
         { c: 31, r: 6, len: 3, spd: 0.030, phase: 0.0 },
         { c: 57, r: 7, len: 4, spd: -0.026, phase: 1.2 },
@@ -549,7 +591,7 @@ const LEVEL_4 = buildLevel({
     ],
     build(a) {
         a.ground(0, 175)
-        for (const [c1, c2] of [[22, 25], [42, 46], [66, 70], [90, 94], [112, 116], [134, 138]])
+        for (const [c1, c2] of [[22, 25], [42, 46], [66, 70], [90, 94], [112, 116], [134, 138], [141, 154]])
             for (let c = c1; c <= c2; c++) { a.set(c, 13, EMPTY); a.set(c, 14, EMPTY) }
         a.row(0, 175, 2, BRICK)                 // low brick ceiling: this is a dungeon
         // Hidden 1-UP (#6134): the opening corridor. The goomba-16 hop fires
@@ -562,22 +604,28 @@ const LEVEL_4 = buildLevel({
         a.wall(36, 3, 6); a.wall(50, 9, 12)
         a.wall(62, 3, 8); a.wall(74, 9, 12)
         a.wall(86, 3, 6); a.wall(98, 9, 12)
-        a.wall(120, 3, 7); a.wall(144, 9, 12)
+        a.wall(120, 3, 7)
         a.row(24, 27, 9, BRICK); a.row(48, 52, 6, BRICK)
         a.row(96, 99, 9, BRICK); a.set(97, 9, QUESTION)
-        a.row(146, 150, 6, BRICK)
-        a.stairUp(148, 8)
+        // #9943: the Bowser bridge. The span over lava[6] is plank floor (row 13,
+        // flush with the ground) with open lava under it; the old tail clutter
+        // (wall 144, brick row 146-150, stair 148) is gone — the bridge IS the
+        // last stretch. The axe stands on solid ground just past the far end.
+        a.row(141, 154, 13, BRIDGE)
         a.set(160, 12, SOLID)
     },
     coinArcs: [
         { c: 26, r: 6 }, { c: 28, r: 6 }, { c: 49, r: 3 }, { c: 51, r: 3 },
-        { c: 96, r: 6 }, { c: 98, r: 6 }, { c: 147, r: 3 }, { c: 149, r: 3 },
+        { c: 96, r: 6 }, { c: 98, r: 6 },
     ],
     enemies: [
         { type: 'goomba', c: 16 }, { type: 'koopa', c: 34 }, { type: 'goomba', c: 39 },
         { type: 'koopa', c: 55 }, { type: 'goomba', c: 60 }, { type: 'goomba', c: 79 },
         { type: 'koopa', c: 84 }, { type: 'goomba', c: 101 }, { type: 'koopa', c: 108 },
-        { type: 'goomba', c: 122 }, { type: 'koopa', c: 132 }, { type: 'goomba', c: 142 },
+        // #9943: the goomba that guarded the tail (col 142) moved to 119 — the
+        // bridge span 141-154 is Bowser's floor now, and the ground between the
+        // last two lava pools is too narrow for a patrol of its own.
+        { type: 'goomba', c: 119 }, { type: 'goomba', c: 122 }, { type: 'koopa', c: 132 },
         // #9943: the spiny joins the castle roster — one per ground span between the
         // lava pits (the original's spinies are castle/fortress enemies), so the
         // no-stomp hazard escalates through the world-final dungeon instead of
@@ -590,6 +638,10 @@ const LEVEL_4 = buildLevel({
         // fly left and die on the first wall (the 98 low wall) or off camera —
         // columns sit clear of the spiny's test lane and every pin column.
         { type: 'bill', c: 110 }, { type: 'bill', c: 129 },
+        // #9943: Bowser guards the bridge — the world-final boss. He patrols the
+        // plank span over lava[6], hops, and breathes fire at Mario. The axe at
+        // col 155 is the only thing that kills him (see the LEVEL_4 design note).
+        { type: 'bowser', c: 148 },
     ],
     decor: {
         clouds: [], bushes: [],
@@ -685,6 +737,12 @@ const SuperMarioGame = () => {
         let lifts = []         // #9943: lifts (1-3): one-way ferry decks, see LEVEL_3
         let fireballs = []
         let hammers = []       // #10001: the hammer bros' thrown hammers — projectiles, not enemies
+        // #9943: Bowser's breath — his own projectile lane, separate from Mario's
+        // fireballs so the immunity rules never cross. The collapse flag: set by
+        // the axe, refused by solidAt() for BRIDGE tiles, cleared by loadRoom().
+        let bowserFires = []
+        let bridgeDown = false
+        let axeTaken = false
         let particles = []
         let popups = []
 
@@ -721,16 +779,29 @@ const SuperMarioGame = () => {
             // hitbox, no walk vx — and carries the hover/drop fields lakituTick
             // reads. Ground enemies keep the floor-snap spawn below, untouched.
             const skyEnemy = (t) => t === 'lakitu'
-            enemies = (def.enemies || []).map(e => ({
-                type: e.type,
-                x: e.c * TILE,
-                y: skyEnemy(e.type) ? (e.r ?? 5) * TILE : (isBill(e.type) ? (13 * TILE) - 20 : (13 * TILE) - (tallEnemy(e.type) ? 24 : 16)),
-                w: isBill(e.type) ? 16 : 14,
-                h: skyEnemy(e.type) ? 24 : (isBill(e.type) ? 14 : (tallEnemy(e.type) ? 24 : 16)),
-                vx: skyEnemy(e.type) ? 0 : (isBill(e.type) ? -1.2 : -0.6),
-                vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false, grace: 0,
-                baseY: skyEnemy(e.type) ? (e.r ?? 5) * TILE : 0, t: 0, dropT: 132,
-            }))
+            enemies = (def.enemies || []).map(e => {
+                // #9943: Bowser is 24x24 (the boss is twice a goomba), walks slower
+                // than a koopa, and patrols the bridge span his spawn column sits
+                // in — the bounds come from the declared lava pool so moving the
+                // bridge moves his leash with it.
+                const bowser = e.type === 'bowser'
+                const pool = bowser ? (def.lava || []).find(([a, b]) => e.c >= a && e.c <= b) : null
+                return {
+                    type: e.type,
+                    x: e.c * TILE,
+                    y: bowser ? (13 * TILE) - 24 : skyEnemy(e.type) ? (e.r ?? 5) * TILE : (isBill(e.type) ? (13 * TILE) - 20 : (13 * TILE) - (tallEnemy(e.type) ? 24 : 16)),
+                    w: bowser ? 24 : isBill(e.type) ? 16 : 14,
+                    h: bowser ? 24 : skyEnemy(e.type) ? 24 : (isBill(e.type) ? 14 : (tallEnemy(e.type) ? 24 : 16)),
+                    vx: bowser ? -0.4 : skyEnemy(e.type) ? 0 : (isBill(e.type) ? -1.2 : -0.6),
+                    vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false, grace: 0,
+                    baseY: skyEnemy(e.type) ? (e.r ?? 5) * TILE : 0, t: 0, dropT: 132,
+                    ...(bowser ? {
+                        jumpT: 150, fireT: 90, dying: false, splashed: false, mouth: 0,
+                        minX: pool ? pool[0] * TILE : e.c * TILE - 64,
+                        maxX: pool ? (pool[1] + 1) * TILE - 24 : e.c * TILE + 64,
+                    } : {}),
+                }
+            })
             // Piranha plants live in pipes: find the pipe top under each spawn column
             // rather than hard-coding a height, so moving a pipe cannot desync them.
             const pipeTopRow = (c) => {
@@ -770,6 +841,12 @@ const SuperMarioGame = () => {
             }))
             fireballs = []
             hammers = []
+            // #9943: every fresh room re-hangs the bridge and re-claims the axe —
+            // the grid is shared and never mutated, so the collapse lives only in
+            // these flags, and a death (which reloads the room) rebuilds the fight.
+            bowserFires = []
+            bridgeDown = false
+            axeTaken = false
             particles = []
             popups = []
             fireCooldown = 0
@@ -960,7 +1037,13 @@ const SuperMarioGame = () => {
         // ---- helpers ----
         const solidAt = (c, r) => {
             if (r < 0 || r >= ROWS || c < 0 || c >= level.cols) return false
-            return SOLID_SET.has(level.grid[r][c])
+            const t = level.grid[r][c]
+            // #9943: the axe drops the bridge — once bridgeDown is set, BRIDGE
+            // tiles are lava-topped air to every solidAt-based system (Mario,
+            // Bowser, fireballs, shells). The grid keeps the planks; only the
+            // flag changes, so a room reload hangs the bridge again.
+            if (t === BRIDGE && bridgeDown) return false
+            return SOLID_SET.has(t)
         }
         // The hidden 1-UP block is invisible to solidAt on purpose (#6134); only
         // the head-bump scan asks for it, so nothing else in the sim changes.
@@ -1684,6 +1767,50 @@ const SuperMarioGame = () => {
             if (e.x < 0) { e.x = 0; e.vx *= -1 }
         }
 
+        // ---- Bowser (#9943) ----
+        // The world-final boss: patrols the bridge span, hops as he walks, and
+        // breathes fire at Mario. The immunity laws live at the callers (a
+        // fireball is consumed, a stomp hurts Mario, the star passes through) —
+        // the axe is the only kill, and it arrives as `bridgeDown`: his patrol
+        // floor becomes air, enemyCollide's own laws do the rest, and one splash
+        // at the lava surface ends him. No score, as in the original: the fall is
+        // the payoff.
+        const bowserTick = (e) => {
+            if (bridgeDown) {
+                e.dying = true
+                e.vy = Math.min(e.vy + GRAVITY, MAX_FALL)
+                e.y += e.vy
+                if (!e.splashed && e.y + e.h >= 13 * TILE + 6) {
+                    e.splashed = true
+                    spark(e.x + e.w / 2, 13 * TILE + 4, ['#ff5000', '#ffb000', '#8a1800'], 14, 2.6)
+                    audioController.playNoise(0.22, 0.2)
+                    e.alive = false
+                }
+                return
+            }
+            if (e.mouth > 0) e.mouth--
+            enemyCollide(e)
+            // Leash: the bridge edges turn him around — he never steps off the
+            // planks onto the ground beyond, either end.
+            if (e.x < e.minX) { e.x = e.minX; e.vx = Math.abs(e.vx) }
+            else if (e.x > e.maxX) { e.x = e.maxX; e.vx = -Math.abs(e.vx) }
+            // Hop: periodic, while grounded — the original's Bowser leaps as he
+            // advances; the walk carries on mid-air.
+            if (e.vy === 0 && --e.jumpT <= 0) { e.vy = -7.2; e.jumpT = 130 + (Math.round(e.minX / TILE) % 37) }
+            // Breath: a flame thrown at Mario's side of the screen, mouth held
+            // open for the tell.
+            if (--e.fireT <= 0) {
+                const dir = (mario.x + mario.w / 2) < (e.x + e.w / 2) ? -1 : 1
+                bowserFires.push({
+                    x: e.x + (dir > 0 ? e.w - 2 : -8), y: e.y + 8, w: 10, h: 8,
+                    vx: dir * 2.2, life: 130, anim: 0,
+                })
+                e.mouth = 26
+                e.fireT = 110
+                audioController.playSweep(500, 120, 0.22, 'sawtooth', 0.14)
+            }
+        }
+
         // ---- piranha plant motion ----
         // No gravity, no walking: it rides its pipe. `out` is 0..1 and drives both the
         // drawn sprite (clipped at the pipe lip) and the hitbox height, so a fully
@@ -2087,6 +2214,17 @@ const SuperMarioGame = () => {
                 if (--f.life <= 0) f.dead = true
                 for (const e of enemies) {
                     if (!e.alive || e.flip || e.squash) continue
+                    // #9943: Bowser is fire-immune, but unlike the buzzy the flame
+                    // DIES on contact — it bursts against him with no damage and no
+                    // score. Only the axe kills him (LEVEL_4 design note).
+                    if (e.type === 'bowser') {
+                        if (overlap(f, e)) {
+                            f.dead = true
+                            spark(e.x + e.w / 2, e.y + 8, ['#ff8000', '#fcd800', '#ffffff'], 8, 2.0)
+                            audioController.playNoise(0.08, 0.12)
+                        }
+                        continue
+                    }
                     // #9943: buzzy beetles are fire-immune (original: hard-shell
                     // koopa variants shrug off fireballs). Skip BEFORE the overlap
                     // test so the fire passes through unconsumed — the flame only
@@ -2132,7 +2270,7 @@ const SuperMarioGame = () => {
                 // activate only when near camera
                 if (e.x > cameraX + VIEW_W + 16) continue
                 e.anim++
-                if (e.type === 'plant') plantTick(e); else if (e.type === 'hammerbro') hammerTick(e); else if (e.type === 'bill') billTick(e); else if (e.type === 'lakitu') lakituTick(e)
+                if (e.type === 'plant') plantTick(e); else if (e.type === 'hammerbro') hammerTick(e); else if (e.type === 'bill') billTick(e); else if (e.type === 'lakitu') lakituTick(e); else if (e.type === 'bowser') bowserTick(e)
                 else {
                     enemyCollide(e)
                     // #10008: a dropped spiny converts on its landing frame —
@@ -2151,7 +2289,9 @@ const SuperMarioGame = () => {
                     // #9927 Starman: impervious to any enemy attack (TMK) — every
                     // contact is a kill at the chart's value; the charge mows down.
                     // Lava/firebars stay lethal (they call die() outright, as before).
-                    if (mario.star > 0) { starKill(e); continue }
+                    // #9943: Bowser is the one exception — the star passes through
+                    // him untouched; the axe is the only kill that exists.
+                    if (mario.star > 0) { if (e.type !== 'bowser') starKill(e); continue }
                     // Piranha plants are never stompable - there is no safe contact.
                     if (e.type === 'plant') { hurt(); continue }
                     // #9943 spiny — the spikes mean there is no safe contact either: a
@@ -2164,7 +2304,11 @@ const SuperMarioGame = () => {
                     // the bill is unharmed. Fire, a sliding shell and the star kill it
                     // (the fireball + shell-wipe loops below); the star check above
                     // already ran, so a charge mows it down for the charted 200.
-                    if (e.type === 'spiny' || e.type === 'bill') { hurt(); continue }
+                    // #9943: Bowser shares the law at boss scale — any contact
+                    // hurts, stomp included (there is no shell to become), and
+                    // nothing here harms him: fire is consumed, the star passes,
+                    // a sliding shell wipes past him (loop below). The axe only.
+                    if (e.type === 'spiny' || e.type === 'bill' || e.type === 'bowser') { hurt(); continue }
                     const marioBottom = mario.y + mario.h
                     const stomping = mario.vy > 0 && marioBottom - e.y < 12
                     const kickDir = (mario.x + mario.w / 2 < e.x + e.w / 2) ? 4 : -4
@@ -2214,7 +2358,7 @@ const SuperMarioGame = () => {
                 if (!s.alive || !s.shell || s.still) continue
                 if (s.grace > 0) s.grace--
                 for (const o of enemies) {
-                    if (o === s || !o.alive || o.flip || o.squash || o.shell || o.type === 'plant') continue
+                    if (o === s || !o.alive || o.flip || o.squash || o.shell || o.type === 'plant' || o.type === 'bowser') continue // #9943: a sliding shell wipes past Bowser — the axe is the only kill
                     if (overlap(s, o)) {
                         o.flip = true; o.vy = -6; addScore(200, o.x, o.y - 8, '200'); if (mode === 'evolve') evoBonus += 40
                         audioController.playNoise(0.1, 0.18)
@@ -2238,6 +2382,47 @@ const SuperMarioGame = () => {
                 if (state === 'play' && mario.star <= 0 && overlap(mario, h)) { hurt(); h.dead = true }
             }
             hammers = hammers.filter(h => !h.dead)
+
+            // ---- Bowser's breath (#9943) ----
+            // The flame projectile: horizontal, no gravity — the original's fire
+            // flies flat across the bridge. It dies on terrain, off camera, or on
+            // its own lifetime; fire is lethal outright like every other flame in
+            // the cabinet (die(), not hurt()), and the star passes through it the
+            // same way it passes the hammers.
+            for (const f of bowserFires) {
+                f.anim += 0.5
+                f.x += f.vx
+                const midR = Math.floor((f.y + f.h / 2) / TILE)
+                const c = f.vx > 0 ? Math.floor((f.x + f.w) / TILE) : Math.floor(f.x / TILE)
+                if (solidAt(c, midR)) { f.dead = true; continue }
+                if (f.x < cameraX - 32 || f.x > cameraX + VIEW_W + 32 || --f.life <= 0) { f.dead = true; continue }
+                if (state === 'play' && mario.star <= 0 && overlap(mario, f)) { die(); f.dead = true }
+            }
+            bowserFires = bowserFires.filter(f => !f.dead)
+
+            // ---- The axe (#9943) ----
+            // The one kill. Touching it drops the bridge: the planks stop being
+            // floor, the span rains debris into the lava, and Bowser goes with it
+            // (bowserTick's bridgeDown branch). One-shot per room — loadRoom
+            // re-hangs the bridge on any reload, death included.
+            if (level.axeCol && !axeTaken && state === 'play' &&
+                overlap(mario, { x: level.axeCol * TILE + 2, y: 10 * TILE, w: 12, h: 3 * TILE })) {
+                axeTaken = true
+                bridgeDown = true
+                const [b1, b2] = level.bridge
+                for (let c = b1; c <= b2; c++) {
+                    for (let i = 0; i < 3; i++) {
+                        particles.push({
+                            x: c * TILE + 2 + i * 5, y: 13 * TILE + 2,
+                            vx: (rand() - 0.5) * 1.6, vy: -0.5 - rand() * 1.5, g: 0.3,
+                            life: 40 + ((c * 7 + i * 13) % 30),
+                            color: i % 2 ? '#b06830' : '#6a3818',
+                        })
+                    }
+                }
+                audioController.playSweep(220, 40, 0.5, 'square', 0.2)  // the groan of the span giving way
+                audioController.playNoise(0.3, 0.24)
+            }
 
             // ---- particles / popups ----
             for (const p of particles) { p.vy += (p.g != null ? p.g : 0.3); p.x += p.vx; p.y += p.vy; p.life-- }
@@ -2286,6 +2471,7 @@ const SuperMarioGame = () => {
             brick: C.brick, brickLine: C.brickLine, block: C.block, blockDark: C.blockDark, blockLight: C.blockLight,
             used: C.used, pipe: C.pipe, pipeDark: C.pipeDark, pipeLight: C.pipeLight,
             solid: '#b06020', solidLight: '#e8a058', solidDark: '#6a2800',
+            bridge: '#b06830', bridgeLight: '#d89050', bridgeDark: '#5a2c10',
         }
         // Castle palette: the dungeon palette of the original, but the ground is a dull
         // stone rather than the underground blue, so 1-4 reads as a different place from
@@ -2295,6 +2481,7 @@ const SuperMarioGame = () => {
             brick: '#8a5a3c', brickLine: '#3a2010', block: C.block, blockDark: C.blockDark, blockLight: C.blockLight,
             used: '#5a3a26', pipe: '#0fb0a0', pipeDark: '#0a7d72', pipeLight: '#7ff0e0',
             solid: '#6e6e6e', solidLight: '#a8a8a8', solidDark: '#3c3c3c',
+            bridge: '#a05828', bridgeLight: '#c88048', bridgeDark: '#4a2408',
         }
         // 'castle' shares every underground affordance (dark sky, white HUD text, the
         // minor-key track) - it differs only in tile colour. Keeping this one predicate
@@ -2378,6 +2565,19 @@ const SuperMarioGame = () => {
                     ctx.fillStyle = pl; ctx.fillRect(x + 2, y, 3, TILE)
                     ctx.fillStyle = pd; ctx.fillRect(x + TILE - 2, y, 2, TILE)
                 }
+            } else if (t === BRIDGE) {
+                // #9943: the Bowser bridge — plank lumber strung over lava, not
+                // another course of masonry: a light walking lip, packed grain,
+                // a seam splitting each tile into two planks, and a dark under
+                // rim where the span hangs over the fire. When bridgeDown is set
+                // the tile loop skips these entirely — the planks are in the lava.
+                ctx.fillStyle = P.bridge; ctx.fillRect(x, y, TILE, TILE)
+                ctx.fillStyle = P.bridgeLight; ctx.fillRect(x, y, TILE, 2)
+                const grain = GRAIN[((x >> 4) * 5 + (y >> 4) * 11) & 3]
+                ctx.fillStyle = P.bridgeDark
+                for (const [dx, dy, light] of grain) if (!light) ctx.fillRect(x + dx, y + 2 + (dy % (TILE - 4)), 1, 1)
+                ctx.fillRect(x + 7, y + 2, 2, TILE - 4)
+                ctx.fillRect(x, y + TILE - 2, TILE, 2)
             }
         }
 
@@ -3036,6 +3236,68 @@ const SuperMarioGame = () => {
             else { ctx.fillRect(x + 2, y + 2, 2, 2); ctx.fillRect(x + 4, y + 4, 2, 2) }
         }
 
+        // #9943 bowser: the world-final boss — 24x24, twice any enemy on screen.
+        // He faces Mario the way lakitu does (the boss never turns his back on
+        // his target), and his only animated states are the walk shuffle and the
+        // breath tell (mouth open). Original code art — our own boss, never the
+        // original's sprite.
+        const drawBowser = (e) => {
+            const x = px(e.x), y = px(e.y)
+            const face = (mario && (mario.x + mario.w / 2) < (e.x + e.w / 2)) ? -1 : 1
+            ctx.save(); ctx.translate(x + 12, y); ctx.scale(face, 1); ctx.translate(-12, 0)
+            const step = Math.floor(e.anim / 12) % 2
+            const open = e.mouth > 0
+            // shell — dark green dome on the rear half, white spike tips along the top
+            ctx.fillStyle = C.bowserShell; ctx.fillRect(0, 5, 15, 13); ctx.fillRect(2, 3, 11, 2)
+            ctx.fillStyle = C.bowserSpike
+            ctx.fillRect(1, 3, 2, 2); ctx.fillRect(6, 1, 2, 2); ctx.fillRect(11, 3, 2, 2)
+            // head — green dome, heavy dark brow, two white eyes, snout at the front
+            ctx.fillStyle = C.bowserSkin; ctx.fillRect(12, 1, 11, 9)
+            ctx.fillStyle = C.bowserSkinDark; ctx.fillRect(12, 1, 11, 2)
+            ctx.fillStyle = C.white; ctx.fillRect(15, 4, 3, 3); ctx.fillRect(19, 4, 3, 3)
+            ctx.fillStyle = C.black; ctx.fillRect(17, 5, 1, 2); ctx.fillRect(21, 5, 1, 2)
+            // mouth — dark red; opens on the breath tell. Fangs hang from the top
+            // jaw when open, from the bottom jaw when closed, so the tell reads
+            // even at a glance.
+            ctx.fillStyle = C.bowserMouth
+            ctx.fillStyle = C.bowserSpike
+            if (open) {
+                ctx.fillStyle = C.bowserMouth; ctx.fillRect(16, 10, 8, 5)
+                ctx.fillStyle = C.bowserSpike; ctx.fillRect(17, 10, 2, 2); ctx.fillRect(21, 10, 2, 2)
+            } else {
+                ctx.fillStyle = C.bowserMouth; ctx.fillRect(16, 11, 8, 2)
+                ctx.fillStyle = C.bowserSpike; ctx.fillRect(17, 13, 2, 2); ctx.fillRect(21, 13, 2, 2)
+            }
+            // belly — cream band under the head; the forepaw is green with a dark grip
+            ctx.fillStyle = C.bowserBelly; ctx.fillRect(10, 10, 7, 8)
+            ctx.fillStyle = C.bowserSkin; ctx.fillRect(14, 12, 4, 3)
+            ctx.fillStyle = C.bowserSkinDark; ctx.fillRect(14, 15, 4, 1)
+            // feet — cream with dark soles, alternating as he walks
+            ctx.fillStyle = C.bowserBelly
+            if (step === 0) { ctx.fillRect(3, 18, 7, 5); ctx.fillRect(13, 18, 7, 5) }
+            else { ctx.fillRect(5, 18, 7, 5); ctx.fillRect(11, 18, 7, 5) }
+            ctx.fillStyle = C.bowserSkinDark
+            ctx.fillRect(3, 22, 7, 1); ctx.fillRect(13, 22, 7, 1)
+            ctx.restore()
+        }
+
+        // #9943: Bowser's breath — a flat flame the size of a fist, distinct from
+        // Mario's fireball (darker tail, yellow core, two-frame flicker). It
+        // flies horizontal; the tail sits behind the head against the flight.
+        const drawBowserFire = (f) => {
+            const x = px(f.x), y = px(f.y)
+            const q = Math.floor(f.anim) % 2
+            ctx.fillStyle = '#c02800'
+            ctx.fillRect(f.vx > 0 ? x - 4 : x + f.w, y + 2, 4, 4)
+            ctx.fillStyle = '#f85818'
+            ctx.fillRect(x, y + 1, f.w, f.h - 2); ctx.fillRect(x + 1, y, f.w - 2, f.h)
+            ctx.fillStyle = '#fcd838'
+            if (q) ctx.fillRect(x + 3, y + 2, 4, 4)
+            else { ctx.fillRect(x + 2, y + 3, 3, 2); ctx.fillRect(x + 6, y + 2, 2, 3) }
+            ctx.fillStyle = '#fff8d8'
+            ctx.fillRect(x + 4, y + 3, 2, 2)
+        }
+
         // One coin silhouette for the whole screen (#5202 e″ pass): a beveled
         // rest frame — cut corners, light top/left rim, dark inner face — so it
         // reads as a coin, not a yellow box. The spin narrows the silhouette but
@@ -3172,6 +3434,22 @@ const SuperMarioGame = () => {
                 for (const c of level.decor.bushes || []) { const sx = c * TILE - cam; if (sx > -40 && sx < VIEW_W) drawBush(sx, 12 * TILE) }
                 if (level.decor.torches) for (const c of level.decor.torches) { const sx = c * TILE - cam; if (sx > -20 && sx < VIEW_W) drawTorch(sx, 3 * TILE) }
             }
+            // #9943: the axe — the one kill, standing on solid ground just past
+            // the bridge's far end. Taken once per room; the bridge hangs again
+            // on any reload (loadRoom clears axeTaken).
+            if (level.axeCol && !axeTaken) {
+                const sx = level.axeCol * TILE + 8 - cam
+                if (sx > -20 && sx < VIEW_W + 20) {
+                    const ay = 11 * TILE
+                    ctx.fillStyle = '#8a5a2c'; ctx.fillRect(sx - 1, ay + 6, 3, 26)      // handle, planted on the floor
+                    ctx.fillStyle = '#5a3a18'; ctx.fillRect(sx - 1, ay + 6, 1, 26)     // handle shade
+                    ctx.fillStyle = '#d8d8e0'; ctx.fillRect(sx + 1, ay, 8, 9)           // blade
+                    ctx.fillStyle = '#f8f8ff'; ctx.fillRect(sx + 1, ay, 8, 2)           // honed edge light
+                    ctx.fillStyle = '#909098'; ctx.fillRect(sx + 1, ay + 7, 8, 2)       // blade under-shade
+                    const gl = Math.floor(tick / 10) % 2                                 // a slow glint so it reads as "take me"
+                    ctx.fillStyle = '#ffffff'; ctx.fillRect(sx + (gl ? 6 : 2), ay + 2 + (gl ? 3 : 0), 2, 2)
+                }
+            }
             if (level.flagCol) {
                 let flagY = 4 * TILE
                 if (state === 'flag') {
@@ -3244,7 +3522,9 @@ const SuperMarioGame = () => {
             for (let c = c0; c <= c1; c++) {
                 for (let r = 0; r < ROWS; r++) {
                     const t = level.grid[r][c]
-                    if (t !== EMPTY) drawTile(t, c * TILE - cam, r * TILE, c, r)
+                    if (t === EMPTY) continue
+                    if (t === BRIDGE && bridgeDown) continue // #9943: the span has fallen — the planks are in the lava
+                    drawTile(t, c * TILE - cam, r * TILE, c, r)
                 }
             }
 
@@ -3264,6 +3544,7 @@ const SuperMarioGame = () => {
             for (const co of coinsArr) if (!co.taken) drawCoin({ x: co.x - cam, y: co.y, anim: co.anim })
             for (const s of shrooms) { if (s.kind === 'flower') drawFlower({ x: s.x - cam, y: s.y }); else if (s.kind === 'star') drawStar({ x: s.x - cam, y: s.y }); else drawShroom({ x: s.x - cam, y: s.y }) }
             for (const f of fireballs) drawFireball({ x: f.x - cam, y: f.y, anim: f.anim })
+            for (const f of bowserFires) drawBowserFire({ x: f.x - cam, y: f.y, anim: f.anim })
             for (const h of hammers) drawHammer({ x: h.x - cam, y: h.y, vx: h.vx, anim: h.anim })
             for (const e of enemies) {
                 const sx = e.x - cam
@@ -3281,6 +3562,7 @@ const SuperMarioGame = () => {
                 else if (e.type === 'hammerbro') drawHammerBro({ ...e, x: sx })
                 else if (e.type === 'bill') drawBill({ ...e, x: sx })
                 else if (e.type === 'lakitu') drawLakitu({ ...e, x: sx })
+                else if (e.type === 'bowser') drawBowser({ ...e, x: sx })
                 else drawKoopa({ ...e, x: sx })
             }
             for (const p of particles) {
@@ -3551,6 +3833,10 @@ const SuperMarioGame = () => {
                     col: +(h.x / TILE).toFixed(1), y: Math.round(h.y),
                     vx: +h.vx.toFixed(2), vy: +h.vy.toFixed(2),
                 })),
+                // #9943: Mario's live fireballs, so bowsercheck can prove the
+                // flame is CONSUMED on Bowser (dead here) rather than passing
+                // through or damaging him.
+                fireballs: () => fireballs.map(f => ({ col: +(f.x / TILE).toFixed(1), y: Math.round(f.y), dead: !!f.dead })),
                 // Tilemap probe for the geometry audit (scripts/levelcheck.mjs). A level
                 // built by hand-placing platform gaps can contain a jump that is simply
                 // impossible, and that is invisible in a screenshot taken at x=0.
@@ -3565,7 +3851,20 @@ const SuperMarioGame = () => {
                 liftCoins: () => coinsArr.filter(co => co.lift).map(co => ({
                     col: +(co.x / TILE).toFixed(2), y: co.y, taken: !!co.taken,
                 })),
-                levelInfo: () => ({ id: level.id, bg: level.bg, cols: level.cols, flagCol: level.flagCol, castleCol: level.castleCol, lava: level.lava || [], firebars: (level.firebars || []).length }),
+                levelInfo: () => ({ id: level.id, bg: level.bg, cols: level.cols, flagCol: level.flagCol, castleCol: level.castleCol, lava: level.lava || [], firebars: (level.firebars || []).length, axeCol: level.axeCol || 0, bridge: level.bridge || null }),
+                // #9943: Bowser and his breath, so scripts/bowsercheck.mjs can
+                // prove the immunity laws (fire consumed, star passes, stomp
+                // hurts) and the axe-only kill (bridge falls, he goes with it).
+                boss: () => {
+                    const b = enemies.find(e => e.type === 'bowser')
+                    return b ? {
+                        col: +(b.x / TILE).toFixed(2), y: Math.round(b.y), w: b.w, h: b.h,
+                        vx: +b.vx.toFixed(2), alive: b.alive, dying: !!b.dying,
+                        minX: +(b.minX / TILE).toFixed(2), maxX: +(b.maxX / TILE).toFixed(2),
+                        fires: bowserFires.map(f => ({ col: +(f.x / TILE).toFixed(2), y: Math.round(f.y), vx: +f.vx.toFixed(2) })),
+                        bridgeDown, axeTaken,
+                    } : { fires: bowserFires.map(f => ({ col: +(f.x / TILE).toFixed(2), y: Math.round(f.y), vx: +f.vx.toFixed(2) })), bridgeDown, axeTaken }
+                },
                 musicState: () => audioController._musicState(),
                 musicPeak: () => audioController._peak(),
             }
