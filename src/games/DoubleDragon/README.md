@@ -479,7 +479,7 @@ Pad: JUMP / KICK / PUNCH (`thirdAction`, #2324).
 2P drop-in (pad/phone, #2860): a second gamepad or a linked phone (`?pads=1`
 or the PADS pill) — A jump · B kick · square/triangle/LB punch · d-pad walk.
 `?nointro=1` declines the opening movie (#2891) — any key skips it anyway.
-A seated blue seat that goes quiet for 5 s returns to the CPU (#3005) — any
+A seated red seat that goes quiet for 5 s returns to the CPU (#3005) — any
 P2 input takes it back; the cabinet says `PLAYER 2` to an arrival and
 `P2 BACK` to the friend who never really left (#3007).
 
@@ -859,6 +859,22 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **CLOSED by #10154 — the brothers wore the cabinet's colors backwards**
+  (scout #7294 round 13, slot d, played as a player: desktop 1280×720 on real
+  keys, phone 390×844 on touch, plus a sim-truth full-run observer). The 1987
+  arcade gives Billy (P1) the blue headband and Jimmy (P2) the red; this board
+  had them swapped — Billy red, Jimmy blue — and every seat ink was built on
+  the swap (1UP/2P banks, strength gauges, READY/2P tags, the lives flash, the
+  join shout, and the attract card that read "BLUE DRAGON: JIMMY LEE"). The
+  flip is now the cabinet's law: Billy blue P1, Jimmy red P2, seat inks follow
+  the band, the attract cycles both brothers. Everything else held under the
+  player's eyes: the honest-percept brain plays the whole commission
+  (S1–S4, all 14 enemy kinds, rescue → ending → loop, no stalls on seeds
+  1–3), street combat reads on real keys (spinkick, headbutt, the grip
+  chain), all ten arenas and closers warp clean, whip/stick pick up, 2P
+  drop-in seats Jimmy, the phone leg plays with zero page errors. Terminology
+  note: from this round the second seat is the **red** seat — earlier entries
+  above that say "blue seat" mean Jimmy's seat under the old palette.
 - **Round 2 (2026-12-22, QA lane gpu3090) — played the issue's five
   checkpoints, no new delta found.** Desktop 1280×720 on real keys: the
   attract demo ran 9 s clean (score climbs on its own, both dragons walk the

@@ -230,11 +230,11 @@ const paintFighter = (state, stateT = 3) => ({
     const stub = { fillStyle: '', fillRect: (x, y, w, h) => rects.push({ x, y, fill: stub.fillStyle }) }
     drawHud(stub, ghp, true)
     const row = rects.filter((q) => q.y === H - 6)
-    r.check('#8969 the graph paints at the screen\'s foot — five cells, three lit red, two dark',
-        row.filter((q) => q.fill === '#c8302f').length === 3 &&
+    r.check('#8969 the graph paints at the screen\'s foot — five cells, three lit blue, two dark',
+        row.filter((q) => q.fill === '#2f5fd0').length === 3 &&
         row.filter((q) => q.fill === '#262b3d').length === CFG.gaugeUnits - 3 &&
         rects.some((q) => q.y === H - 9),
-        `lit=${row.filter((q) => q.fill === '#c8302f').length} dark=${row.filter((q) => q.fill === '#262b3d').length}`)
+        `lit=${row.filter((q) => q.fill === '#2f5fd0').length} dark=${row.filter((q) => q.fill === '#262b3d').length}`)
 }
 
 { // #9084 the breath: a surviving gauge hit buys a flicker — the surround
@@ -672,10 +672,10 @@ const paintFighter = (state, stateT = 3) => ({
     r.check('throw beat: the cock beats back before the release tick',
         throwBeat('throw', 0, 'billy') === 'throwwind' && throwBeat('throw', 3, 'jimmy') === 'throwwind',
         `b0=${throwBeat('throw', 0, 'billy')} j3=${throwBeat('throw', 3, 'jimmy')}`)
-    r.check('throw beat: the red seat overhands it heavy',
+    r.check('throw beat: the blue seat overhands it heavy',
         throwBeat('throw', 4, 'billy') === 'throw' && throwBeat('throw', 13, 'billy') === 'throw',
         `t4=${throwBeat('throw', 4, 'billy')} t13=${throwBeat('throw', 13, 'billy')}`)
-    r.check('throw beat: the blue seat flicks it flat',
+    r.check('throw beat: the red seat flicks it flat',
         throwBeat('throw', 4, 'jimmy') === 'throwb' && throwBeat('throw', 13, 'jimmy') === 'throwb',
         `t4=${throwBeat('throw', 4, 'jimmy')} t13=${throwBeat('throw', 13, 'jimmy')}`)
     r.check('throw beat: nothing outside the throw state',
@@ -690,7 +690,7 @@ const paintFighter = (state, stateT = 3) => ({
         gs.billy.state === 'throw' && throwBeat(gs.billy.state, gs.billy.stateT, gs.billy.tag) === 'throwwind',
         `state=${gs.billy.state} stateT=${gs.billy.stateT}`)
     for (let i = 0; i < 4; i++) { step(gs, {}); gs.events.length = 0 }
-    r.check('throw beat: the live release — the red seat is mid-overhand',
+    r.check('throw beat: the live release — the blue seat is mid-overhand',
         throwBeat(gs.billy.state, gs.billy.stateT, gs.billy.tag) === 'throw',
         `state=${gs.billy.state} stateT=${gs.billy.stateT}`)
 }
@@ -1981,7 +1981,7 @@ const paintFighter = (state, stateT = 3) => ({
     const solo = makeGame(5)
     r.check('S4: the sim default is one dragon — S1..S3 law fixtures stay honest', !solo.jimmy && !solo.coop)
     const gs0 = makeGame(5, { coop: true })
-    r.check('S4: the blue seat stands ready — Jimmy, own bank of three, CPU by default',
+    r.check('S4: the red seat stands ready — Jimmy, own bank of three, CPU by default',
         !!gs0.jimmy && gs0.jimmy.tag === 'jimmy' && gs0.jimmy.lives === CFG.lives && gs0.jimmy.human === false && gs0.coop)
 
     // nearest-dragon commitment
@@ -1994,7 +1994,7 @@ const paintFighter = (state, stateT = 3) => ({
     r.check('S4: the crowd splits by NEAREST dragon — a thug on Jimmy\'s tail works Jimmy, not the name Billy',
         gs.enemies[0].tgt === 'jimmy' && Math.abs(gs.enemies[0].x - gs.jimmy.x) <= 40,
         // #2851: proxy moved from camX+260 to Jimmy's tail distance — the
-        // blue seat's jab cadence (#2851) staggers the thug off the spawn
+        // red seat's jab cadence (#2851) staggers the thug off the spawn
         // edge, which the old camera proxy misread. The law is "works Jimmy",
         // not "stands where he spawned".
         `tgt=${gs.enemies[0].tgt} dx=${(gs.enemies[0].x - gs.jimmy.x).toFixed(0)}`)
@@ -2121,11 +2121,11 @@ const paintFighter = (state, stateT = 3) => ({
 }
 
 // --------------------------------------------------- #2833 co-op feel pass ---
-{ // the blue seat's personality, ear, rescue manners, drop-in edges, and the
+{ // the red seat's personality, ear, rescue manners, drop-in edges, and the
   // second-wind return stamp — every polish law the feel pass shipped.
     const gs = makeGame(31, { coop: true })
     gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
-    // the blue seat sounds blue: Jimmy's swings bite with a `_b`, Billy's plain
+    // the friend seat sounds like itself: Jimmy's swings bite with a `_b`, Billy's plain
     gs.jimmy.human = true
     gs.jimmy.inv = 999; gs.jimmy.x = 140; gs.jimmy.y = 180
     gs.billy.inv = 999; gs.billy.x = 60; gs.billy.y = 180
@@ -2133,13 +2133,13 @@ const paintFighter = (state, stateT = 3) => ({
     let ev = []
     step(gs, {}, { punch: true }); ev.push(...gs.events); gs.events.length = 0
     for (let i = 0; i < 8; i++) { step(gs, {}, {}); ev.push(...gs.events); gs.events.length = 0 }
-    r.check('#2833 audio: the blue seat sounds blue — Jimmy\'s whoosh and bite carry _b',
+    r.check('#2833 audio: the friend seat sounds like itself — Jimmy\'s whoosh and bite carry _b',
         ev.includes('whoosh_b') && ev.includes('jab_b'), ev.join(',')) // #2857: the bare jab's bite is now its own voice
     gs.enemies.push(mk('williams', 72, 180, { hp: 30, attackCooldown: 999 }))
     ev = []
     step(gs, { punch: true }, {}); ev.push(...gs.events); gs.events.length = 0
     for (let i = 0; i < 8; i++) { step(gs, {}, {}); ev.push(...gs.events); gs.events.length = 0 }
-    r.check('#2833 audio: Billy stays red at an ear — the same swing lands unsuffixed',
+    r.check('#2833 audio: Billy stays plain at an ear — the same swing lands unsuffixed',
         ev.includes('whoosh') && ev.includes('hit'), ev.join(','))
 
     // hang-back: with Billy already locked on, Jimmy circles in at his
@@ -2155,7 +2155,7 @@ const paintFighter = (state, stateT = 3) => ({
         pAlly.left && !pAlly.right && pSolo.right && !pSolo.left,
         `ally L=${pAlly.left}/R=${pAlly.right} solo R=${pSolo.right}/L=${pSolo.left}`)
 
-    // calm drift: no goons on the block — the blue seat falls in beside his
+    // calm drift: no goons on the block — the red seat falls in beside his
     // brother instead of marching alone
     const gs3 = makeGame(33, { coop: true })
     gs3.enemies.length = 0; gs3.barrels.length = 0; gs3.pickups.length = 0
@@ -2467,23 +2467,23 @@ const paintFighter = (state, stateT = 3) => ({
         const ink = []
         const ctx = { fillStyle: '', globalAlpha: 1, drawImage: () => {}, fillRect: (x, y, w, h) => ink.push([x, y, w, h, ctx.fillStyle]) }
         drawHud(ctx, gsT, true)
-        // #9153: the tag's cell moved — it rides (254, 19), under the blue
-        // bank it labels, not the corner beside the red one. #5705: the cell
+        // #9153: the tag's cell moved — it rides (254, 19), under its own
+        // bank it labels, not the corner beside the 1UP one. #5705: the cell
         // touches the street moon, so the tag rides a dark ring — the color
         // laws below read the glyph ink, the ring is chrome.
         return ink.filter(([x, y, w, h, c]) => c !== '#000' && c !== '#0e131c' && x >= 254 && x + w <= 266 && y >= 19 && y + h <= 26)
     }
     const lit9 = tagInk(9)
-    r.check('#2889 the freed blue seat tags his own HUD — the 2P glyph paints white on the lit beat',
+    r.check('#2889 the freed red seat tags his own HUD — the 2P glyph paints white on the lit beat',
         lit9.length >= 2 && lit9.every(([, , , , c]) => c === '#ffffff'), `ink=${lit9.length}`)
     const dark8 = tagInk(8)
-    r.check('#2889 …and back to seat-blue on the dark beat — the blink ends with the pose, the tag does not stay lit',
-        dark8.length >= 2 && dark8.every(([, , , , c]) => c === '#5a8ae8'), dark8.map((q) => q[4]).join(','))
+    r.check('#2889 …and back to seat-red on the dark beat — the blink ends with the pose, the tag does not stay lit',
+        dark8.length >= 2 && dark8.every(([, , , , c]) => c === '#ff5a52'), dark8.map((q) => q[4]).join(','))
 
     // #9153 (scout round 3) — the seat tag rides its OWN bank's column. The
-    // blue `2P` tag used to print at (202, 6), immediately left of the RED
-    // 1UP head bank (214, 8), so a glance at the top row read `2P ■■■` as the
-    // second seat's lives; the blue bank rode 40px right unlabelled and the
+    // `2P` tag used to print at (202, 6), immediately left of the 1UP head
+    // bank (214, 8), so a glance at the top row read `2P ■■■` as the second
+    // seat's lives; its own bank rode 40px right unlabelled and the
     // headband/gauge colour law was the only disambiguator. The tag now sits
     // under the bank it labels; the old corner cell must stay clear.
     const seatTagInk = (() => {
@@ -5293,8 +5293,8 @@ if (MUTANT) {
             {
                 // #2889 item 2: cut the HUD tie on the relief.
                 name: 'tag-deaf',
-                anchor: "wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8'",
-                plant: "wind(gs.jimmy) ? '#ffffff' /* MUTANT(tag-deaf): the corner stops sharing the seat's relief */ : '#5a8ae8'",
+                anchor: "wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#ff5a52'",
+                plant: "wind(gs.jimmy) ? '#ffffff' /* MUTANT(tag-deaf): the corner stops sharing the seat's relief */ : '#ff5a52'",
                 harm: async () => {
                     const m = await import(`../src/games/DoubleDragon/art.js?mutant=tag-deaf${Date.now()}`)
                     const gsT = makeGame(31, { coop: true })
@@ -5310,11 +5310,11 @@ if (MUTANT) {
             },
             {
                 // #9153 (scout round 3): put the seat tag back in the corner
-                // beside the red bank and the top row reads `2P ■■■` as the
+                // beside the 1UP bank and the top row reads `2P ■■■` as the
                 // second seat's lives again — the misread the round found.
                 name: 'tag-home-blind',
-                anchor: "labelOut(ctx, '2P', 254, 19, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8', 1)",
-                plant: "labelOut(ctx, '2P', 202, 6, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8', 1) /* MUTANT(tag-home-blind): the tag sits beside the wrong bank again */",
+                anchor: "labelOut(ctx, '2P', 254, 19, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#ff5a52', 1)",
+                plant: "labelOut(ctx, '2P', 202, 6, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#ff5a52', 1) /* MUTANT(tag-home-blind): the tag sits beside the wrong bank again */",
                 harm: async () => {
                     const m = await import(`../src/games/DoubleDragon/art.js?mutant=tag-home-blind${Date.now()}`)
                     const gsT = makeGame(31, { coop: true })
@@ -6473,7 +6473,7 @@ const defuseConsent = async (page) => {
         const proto = CanvasRenderingContext2D.prototype
         const orig = proto.fillRect
         proto.fillRect = function (x, y, w, h) {
-            if (w === 1 && h === 3 && y > 40 && String(this.fillStyle) === '#2f5fd0') window.__chev++
+            if (w === 1 && h === 3 && y > 40 && String(this.fillStyle) === '#c8302f') window.__chev++
             return orig.apply(this, arguments)
         }
     })
@@ -6891,7 +6891,7 @@ const defuseConsent = async (page) => {
     r.check('#3007 …and it stays under the fight — the descent peaks ≤0.6× a single hit\'s amplitude (hits are still the loudest voice on the street)',
         res.backPeak <= 0.6 * res.hitPeak, `back=${res.backPeak.toFixed(3)} hit=${res.hitPeak.toFixed(3)}`)
 }
-{ // item 4 — the shout heard on a re-seat: P2 BACK (bright blue), not PLAYER 2
+{ // item 4 — the shout heard on a re-seat: P2 BACK (bright red), not PLAYER 2
     const page = await openGame(browser, { url: `${BASE}/double-dragon?nointro=1&seed=31`, hook: '__ddTest', wait: 600 })
     const errs = []
     page.on('pageerror', (e) => errs.push(e.stack || e.message))
@@ -6903,9 +6903,9 @@ const defuseConsent = async (page) => {
         proto.fillRect = function (x, y, w, h) {
             if (y >= 70 && y <= 92 && h <= 16) {
                 const c = String(this.fillStyle)
-                if (c === '#5a8ae8' && window.__ph === 'join') window.__b.join++
-                if (c === '#8fd0ff' && window.__ph === 'back') window.__b.back++
-                if (c === '#5a8ae8' && window.__ph === 'back') window.__b.joinAgain++
+                if (c === '#ff5a52' && window.__ph === 'join') window.__b.join++
+                if (c === '#ff8a82' && window.__ph === 'back') window.__b.back++
+                if (c === '#ff5a52' && window.__ph === 'back') window.__b.joinAgain++
             }
             return ofill.apply(this, arguments)
         }
@@ -6930,7 +6930,7 @@ const defuseConsent = async (page) => {
     await page.waitForTimeout(900)
     await page.evaluate(() => { window.__ph = 'off' })
     const b = await page.evaluate(() => window.__b)
-    r.check('#3007 the cabinet shouts the right word: first seating paints PLAYER 2 (deep blue) and the return paints P2 BACK (flare blue) — never the arrival word a second time',
+    r.check('#3007 the cabinet shouts the right word: first seating paints PLAYER 2 (deep red) and the return paints P2 BACK (flare red) — never the arrival word a second time',
         seated && handed && reseated && b.join >= 1 && b.back >= 1 && b.joinAgain === 0,
         `join=${b.join} back=${b.back} joinAgain=${b.joinAgain}`)
     r.check('#3007 shout-grammar leg clean: zero page errors', errs.length === 0, errs.join(' | ') || 'clean')

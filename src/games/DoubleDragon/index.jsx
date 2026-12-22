@@ -21,7 +21,7 @@ const SIM_MS = 1000 / 60
 const HS_KEY = 'double-dragon:hiscore'
 // S4 (#2807, Jon's multiplayer rule): the arcade plays DOUBLE — Jimmy Lee
 // fights beside Billy by default (CPU seat, so phones and the harness work).
-// `?solo=1` declines the partner. A human takes the blue seat drop-in.
+// `?solo=1` declines the partner. A human takes the red seat drop-in.
 const coopOn = () => new URLSearchParams(window.location.search).get('solo') !== '1'
 // #2891: the human start gets Technōs' opening movie (attract -> the crime ->
 // Walnuts Street). The sim/contract/reset streams default to none; `?nointro=1`
@@ -67,7 +67,7 @@ export default function DoubleDragon() {
         // byte-stable). The rAF accumulator consumes it; the exposed tick
         // bypasses the accumulator, so contract replays never see it.
         let hitstop = 0
-        // #1712 S2: the tick the blue seat went HUMAN (-1 while it is the
+        // #1712 S2: the tick the red seat went HUMAN (-1 while it is the
         // CPU's). Rides the take's rules so a replay seats Jimmy at the exact
         // tick the drop-in law did — the seed alone cannot know when a friend
         // reached for WASD.
@@ -79,7 +79,7 @@ export default function DoubleDragon() {
         // or a first arrival (PLAYER 2) — banner text + chime ride it.
         let joinBack = false
         // #3005: the handback mirror of the join flare, and the seat-owner
-        // edge-watch that notices dragonBrain taking the blue seat back.
+        // edge-watch that notices dragonBrain taking the red seat back.
         let cpuFx = 0
         let prevHuman = false
         const part = []
@@ -87,7 +87,7 @@ export default function DoubleDragon() {
         const keys = { l: false, r: false, u: false, d: false, j: false, k: false, p: false }
         let jumpQ = false, kickQ = false, punchQ = false
         // S4 seat 2 keys — WASD walk · F punch · G kick · V jump. Like Contra S4,
-        // the first touch of any of them hands the blue dragon to a human.
+        // the first touch of any of them hands the red dragon to a human.
         const keys2 = { l: false, r: false, u: false, d: false, j: false, k: false, p: false }
         let jumpQ2 = false, kickQ2 = false, punchQ2 = false
         let hiscore = Number(localStorage.getItem(HS_KEY) || 0)
@@ -115,7 +115,7 @@ export default function DoubleDragon() {
             // three notes rising above the pickup chime so an earned life never
             // reads as grabbed steel.
             life: () => { audioController.playTone(880, 0.08, 'square', 0.12); audioController.playTone(1175, 0.08, 'square', 0.12, 0.09); audioController.playTone(1568, 0.16, 'square', 0.12, 0.18) },
-            // #2833: the blue seat's voice — every seat-centric sound the sim
+            // #2833: the red seat's voice — every seat-centric sound the sim
             // tags `_b` lands here detuned a few percent, so at an ear Billy
             // stays red and Jimmy stays blue without looking at the screen.
             whoosh_b: () => audioController.playFilteredNoise(0.05, 0.08, 700),
@@ -124,13 +124,13 @@ export default function DoubleDragon() {
             jump_b: () => audioController.playSweep(200, 460, 0.16, 'square', 0.10),
             land_b: () => audioController.playNoise(0.05, 0.045),
             pickup_b: () => { audioController.playTone(698, 0.07, 'square', 0.1); audioController.playTone(932, 0.07, 'square', 0.1, 0.07); audioController.playTone(1397, 0.1, 'square', 0.1, 0.14) },
-            eat_b: () => { audioController.playNoise(0.05, 0.11); audioController.playTone(392, 0.07, 'square', 0.11, 0.05); audioController.playTone(587, 0.09, 'square', 0.11, 0.12) },   // #9168 item 1: the blue seat's chomp answers a step brighter, like every _b bite
+            eat_b: () => { audioController.playNoise(0.05, 0.11); audioController.playTone(392, 0.07, 'square', 0.11, 0.05); audioController.playTone(587, 0.09, 'square', 0.11, 0.12) },   // #9168 item 1: the red seat's chomp answers a step brighter, like every _b bite
             struggle_b: () => audioController.playNoise(0.03, 0.045),
             escape_b: () => audioController.playSweep(330, 740, 0.12, 'square', 0.12),
             throw_b: () => audioController.playSweep(980, 330, 0.12, 'triangle', 0.10),
             whip_b: () => { audioController.playNoise(0.06, 0.14); audioController.playSweep(1750, 330, 0.08, 'sawtooth', 0.08) },
             knife_hit_b: () => { audioController.playTone(196, 0.12, 'square', 0.16); shake = Math.max(shake, 3) },
-            // #2857 cadence readability: the blue seat's bare jab is a SNAP, a
+            // #2857 cadence readability: the red seat's bare jab is a SNAP, a
             // step up in pitch from the shared bite — technique vs power at an ear.
             // #2889 item 5 (phone mix): a square at 294 Hz puts its 3rd harmonic
             // at 882 Hz — a 2 Hz beat right under the pickup chime's 880 middle
@@ -140,8 +140,8 @@ export default function DoubleDragon() {
             // the fundamental where the square sat at −9.5), and the noise
             // transient steps up 0.02 -> 0.03 so the snap survives the softer wave.
             jab_b: () => { audioController.playTone(294, 0.05, 'triangle', 0.12); audioController.playNoise(0.03, 0.05) },
-            // #2857 post-KO flair snaps — the red seat at the shoulder, the
-            // blue one a minor third brighter, detuned like the rest of his voice.
+            // #2857 post-KO flair snaps — the blue seat at the shoulder, the
+            // red one a minor third brighter, detuned like the rest of his voice.
             flair: () => audioController.playTone(880, 0.05, 'triangle', 0.07),
             flair_b: () => audioController.playTone(1175, 0.05, 'triangle', 0.07),
             grabbed: () => audioController.playTone(90, 0.16, 'sawtooth', 0.14),
@@ -150,7 +150,7 @@ export default function DoubleDragon() {
             // #8288: the close play's own voices — the hair-grab snaps tight
             // on the contact, the knee is a short snap under the hold, the
             // shoulder's release is a heavy sweep out, the uppercut RISES with
-            // the fist, and a thrown body lands with a thud. The blue seat
+            // the fist, and a thrown body lands with a thud. The red seat
             // keeps his detuned voice on every one of them (#2833's law).
             grabhold: () => { audioController.playTone(160, 0.06, 'square', 0.12); audioController.playNoise(0.03, 0.05) },
             grabhold_b: () => { audioController.playTone(170, 0.06, 'square', 0.12); audioController.playNoise(0.03, 0.045) },
@@ -160,7 +160,7 @@ export default function DoubleDragon() {
             shoulder_b: () => { audioController.playSweep(460, 100, 0.18, 'sawtooth', 0.13); shake = Math.max(shake, 2) },
             // #9355 (#7775 gap 4): the suplex's slam — the grip's heaviest
             // release: a low sweep under a noise thud, the pad answering on
-            // the impact. The blue seat's copy steps up in pitch like the
+            // the impact. The red seat's copy steps up in pitch like the
             // family's own (#2857 seat law).
             suplex: () => { audioController.playSweep(360, 60, 0.22, 'sawtooth', 0.15); audioController.playNoise(0.09, 0.16); shake = Math.max(shake, 4) },
             suplex_b: () => { audioController.playSweep(400, 70, 0.22, 'sawtooth', 0.15); audioController.playNoise(0.09, 0.14); shake = Math.max(shake, 3) },
@@ -173,13 +173,13 @@ export default function DoubleDragon() {
             thud_heavy: () => { audioController.playTone(48, 0.18, 'square', 0.17); audioController.playNoise(0.09, 0.09); shake = Math.max(shake, 5); hitstop = Math.max(hitstop, 4) },
             // #8314: the tail's own voices — the spin kick is the heel's whoosh
             // with the jump under it, the butt lands with the crown's snap and
-            // the shake; the blue seat keeps his detuned voice (#2833's law).
+            // the shake; the red seat keeps his detuned voice (#2833's law).
             spinkick: () => { audioController.playSweep(240, 720, 0.14, 'square', 0.12); audioController.playNoise(0.04, 0.05) },
             spinkick_b: () => { audioController.playSweep(264, 792, 0.14, 'square', 0.12); audioController.playNoise(0.04, 0.045) },
             headbutt: () => { audioController.playTone(140, 0.07, 'square', 0.14); audioController.playNoise(0.03, 0.06); shake = Math.max(shake, 2) },
             headbutt_b: () => { audioController.playTone(150, 0.07, 'square', 0.14); audioController.playNoise(0.03, 0.055); shake = Math.max(shake, 2) },
             die: () => { audioController.playSweep(400, 60, 0.5, 'sawtooth', 0.18); shake = Math.max(shake, 6) },
-            // S4 co-op cues: the blue seat falling, a seat down but the run
+            // S4 co-op cues: the red seat falling, a seat down but the run
             // alive, and the drop-in chime when a human takes the second dragon
             jimmy_die: () => { audioController.playSweep(360, 70, 0.45, 'sawtooth', 0.16); shake = Math.max(shake, 5) },
             seat_down: () => audioController.playSweep(300, 140, 0.22, 'triangle', 0.10),
@@ -267,7 +267,7 @@ export default function DoubleDragon() {
             // #7775 gap 3: the dragons' own heavy voice — the hoist groans up
             // (the weight leaving the ground, Roper's own read), the heave
             // drives down, the shove scrapes the lane, the crate's hops tick,
-            // and the shatter pays. The blue seat's answer rides detuned.
+            // and the shatter pays. The red seat's answer rides detuned.
             prop_hoist: () => { audioController.playTone(95, 0.08, 'square', 0.09); audioController.playFilteredNoise(0.14, 0.03, 340) },
             prop_hoist_b: () => { audioController.playTone(104, 0.08, 'square', 0.09); audioController.playFilteredNoise(0.14, 0.03, 380) },
             prop_heave: () => { audioController.playSweep(440, 130, 0.13, 'sawtooth', 0.10); audioController.playTone(85, 0.09, 'square', 0.12); shake = Math.max(shake, 2) },
@@ -368,7 +368,7 @@ export default function DoubleDragon() {
             for (const ev of gs.events) {
                 if (sfx[ev]) sfx[ev]()
                 // #2863 rumble parity: the seat that swung feels it. Billy's
-                // bites shake pad 1; the blue seat's hits and falls answer on
+                // bites shake pad 1; the red seat's hits and falls answer on
                 // the friend's pad 2 motors — only once a human actually holds
                 // the seat (the CPU's fists never buzz the phone's pocket).
                 if (ev === 'hit') rumble(90, 0.35)
@@ -389,7 +389,7 @@ export default function DoubleDragon() {
                     // so the snap reads in the hands. The #8093 mass law keeps
                     // its deeper four-tick freeze on giants: thud_heavy rides
                     // the same step and Math.max keeps the longer beat. The
-                    // blue seat's heavy hits get the burst too — hit_hard_b
+                    // red seat's heavy hits get the burst too — hit_hard_b
                     // never had one (#2833's law). No contact truth (the
                     // intro's scripted swarm) falls back to the old spray.
                     if (gs.hitFx) {
@@ -536,7 +536,7 @@ export default function DoubleDragon() {
             part.length = 0
             demoHold = 0
             takenSeen = false
-            seat2At = -1 // a fresh run hands the blue seat back to the CPU
+            seat2At = -1 // a fresh run hands the red seat back to the CPU
             joinFx = 0
             joinBack = false
             cpuFx = 0
@@ -770,7 +770,7 @@ export default function DoubleDragon() {
             const isP2 = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyV'].includes(e.code)
             if (isP2) e.preventDefault()
             // #2857 fix: the seat belongs to P2's keys only — Billy's arrows must
-            // not steal the blue dragon from his CPU (the drop-in law names the
+            // not steal the red dragon from his CPU (the drop-in law names the
             // keys; the guard said everything). Exposed by the ropes-phase leg.
             if (isP2 && gs.jimmy && !gs.jimmy.human && !gs.jimmy.out) { gs.jimmy.human = true; seatJoin(isReSeat(seat2At)) }
             if (e.code === 'KeyA') keys2.l = true
@@ -1061,9 +1061,9 @@ export default function DoubleDragon() {
                         gs.projectiles.push({ id: gs.nextId++, x: gs.jimmy.x + 52, y: gs.jimmy.y, vx: -CFG.goonKnife.speed, spin: 0, side: 'goon' })
                     }
                     if (opts.makeSolo && gs.jimmy) { gs.coop = false; gs.jimmy = null }
-                    // #2889 tells fixtures: relief on the blue seat (HUD tag
+                    // #2889 tells fixtures: relief on the red seat (HUD tag
                     // blink), a fresh knockdown for the squash, the strut on the
-                    // red seat for the back-step drift. Paint-watch legs only.
+                    // blue seat for the back-step drift. Paint-watch legs only.
                     if (opts.allyRelief !== undefined && gs.jimmy) gs.jimmy.relief = opts.allyRelief
                     if (opts.billyFlourish !== undefined) gs.billy.flourish = opts.billyFlourish
                     if (opts.downThug) {
@@ -1086,7 +1086,7 @@ export default function DoubleDragon() {
                 actions: [
                     { label: '+1 LIFE', run: () => { gs.billy.lives += 1; return 'extra life' } },
                     { label: 'CROSS THE LADDER', run: () => { gs.score = Math.max(gs.score, gs.nextExtra - 100); return `score ${gs.score} — the next take crosses ${gs.nextExtra} and rings the ladder` } },
-                    { label: 'P2: HUMAN SEAT', run: () => { if (!gs.jimmy) return 'no partner this run (?solo=1)'; if (!gs.jimmy.human) { if (gs.jimmy.out) return 'blue seat is down'; gs.jimmy.human = true; gs.jimmy.idle = 0; seatJoin(isReSeat(seat2At)); return 'blue seat: human (WASD FGV) — join fx fired' } gs.jimmy.human = false; gs.jimmy.idle = 0; return 'blue seat: CPU' } },
+                    { label: 'P2: HUMAN SEAT', run: () => { if (!gs.jimmy) return 'no partner this run (?solo=1)'; if (!gs.jimmy.human) { if (gs.jimmy.out) return 'red seat is down'; gs.jimmy.human = true; gs.jimmy.idle = 0; seatJoin(isReSeat(seat2At)); return 'red seat: human (WASD FGV) — join fx fired' } gs.jimmy.human = false; gs.jimmy.idle = 0; return 'red seat: CPU' } },
                     { label: 'TAKE A HIT (P2)', run: () => { if (!gs.jimmy) return 'no partner'; gs.jimmy.lives = 1; window.__ddTest.setup({ killAlly: true }); return 'a goon swings at Jimmy' } },
                     { label: 'GIVE STICK', run: () => { gs.billy.weapon = 'stick'; return 'stick in hand' } },
                     { label: 'GIVE KNIFE', run: () => { gs.billy.weapon = 'knife'; return 'steel in hand — PUNCH throws' } },

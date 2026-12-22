@@ -1,8 +1,9 @@
 // art.js — DOUBLE DRAGON S1 look, designed from the 1987 Technōs cabinet:
 // night suburb, chain-link and hedges, asphalt with grain, chunky pixel
 // brawlers. Everything generated in code; no borrowed sprites. The original's
-// palette at a glance: sodium-lamp blue-black night, Billy's red headband and
-// white gi, Williams' green cap, Amon's brown vest, Abobo's slab of charcoal.
+// palette at a glance: sodium-lamp blue-black night, Billy's blue headband and
+// white gi, Jimmy's red, Williams' green cap, Amon's brown vest, Abobo's
+// slab of charcoal — the 1987 cabinet's own assignment (blue is P1).
 
 import { W, H, DEEP_TOP, DEEP_BOT, rescueReady, ENEMY_DEF, TIP, INTRO, wavesFor, endingPages, ENDING, CFG as SIMCFG } from './sim.js'
 
@@ -1674,9 +1675,12 @@ const SKIN = '#d8a06a', SKIN_D = '#b57d46'
 // a pose-local read of them once blanked the whole paint mid-carry.
 const CFG = { punchOn: 4, kickOn: 6 }
 const PAL = {
-    billy: { head: '#e8e8ec', body: '#dcdce4', trim: '#c8302f', legs: '#4d5a7d', shoes: '#5a3a24', band: '#c8302f' },
-    // Jimmy (S4 blue seat): same skin, blue everything else — 1987 arcade palette
-    jimmy: { head: '#e8e8ec', body: '#dcdce4', trim: '#2f5fd0', legs: '#4d5a7d', shoes: '#5a3a24', band: '#2f5fd0' },
+    // #10154 (scout round 13): the brothers wear the cabinet's own colors —
+    // the 1987 arcade has Billy (P1) in blue and Jimmy (P2) in red; the board
+    // had them swapped, and every seat ink below follows the band.
+    billy: { head: '#e8e8ec', body: '#dcdce4', trim: '#2f5fd0', legs: '#4d5a7d', shoes: '#5a3a24', band: '#2f5fd0' },
+    // Jimmy (S4 red seat): same skin, red everything else — 1987 arcade palette
+    jimmy: { head: '#e8e8ec', body: '#dcdce4', trim: '#c8302f', legs: '#4d5a7d', shoes: '#5a3a24', band: '#c8302f' },
     williams: { head: '#d8d8dc', body: '#2f8f74', trim: '#1d6b52', legs: '#3a3f52', shoes: '#22262f', band: '#2f8f74', bulk: 1 },
     amon: { head: '#8a5a34', body: '#8a5a34', trim: '#5f3d22', legs: '#2c2f3c', shoes: '#1c1e26', band: null },
     abobo: { head: '#6a4a2c', body: '#2e3138', trim: '#1c1e24', legs: '#17191f', shoes: '#0e0f13', band: null },
@@ -2130,8 +2134,8 @@ export function reliefBlink(relief) {
 // #7188 item 4: the seat-specific throw — the delivery reads seat-first, the
 // same personality law the guardian sprint and the KO strut ride. Three beats
 // on the sim's throw clock (startup 4, total 14): the COCK beats back with the
-// blade raised over the crown, then the release splits by seat — the red dragon
-// overhands it heavy (deep pitch, wide lunge), the blue technician flicks it
+// blade raised over the crown, then the release splits by seat — the blue dragon
+// overhands it heavy (deep pitch, wide lunge), the red technician flicks it
 // flat (wrist snap, white spark at the release, #2857's flick language). Pure
 // geometry — pinnable; the hash never moves (paint law).
 export function throwBeat(state, stateT, tag) {
@@ -2297,7 +2301,7 @@ function drawFighter(ctx, b, camX, pal, props) {
     }
     // #7188 item 4: the throw's own steel and spark — the sim already emptied
     // the hand at the cock, so the paint carries the blade up to the release
-    // tick and burns the blue seat's wrist-snap white (#2857's flick
+    // tick and burns the red seat's wrist-snap white (#2857's flick
     // language). Juice law: paint only, the sim never moves.
     if (b.state === 'throw') {
         const beat = throwBeat(b.state, b.stateT, b.tag)
@@ -2402,8 +2406,8 @@ export function drawEnemy(ctx, e, camX) {
     else if (e.state === 'chargewind') pose = 'windup'
     else if (e.state === 'charge') pose = 'charge'
     if ((e.state === 'getup') && Math.floor(e.inv / 3) % 2 === 0) return
-    // #2857 cadence readability: the blue seat's jabs rock a man wider than
-    // the red's do — a 3 px wobble vs 2, read at a glance over the yard.
+    // #2857 cadence readability: the red seat's jabs rock a man wider than
+    // the blue's do — a 3 px wobble vs 2, read at a glance over the yard.
     // The shadow stays planted; only the body sways.
     // #8288: the held man fights the grip with a slow 1px sway — the hold's
     // own struggle, quieter than the hurt wobble because the hold is winning.
@@ -2715,7 +2719,7 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // blinks its tag and bands white for a beat and a half (the banner's
     // length), so the fresh life reads without hunting the bank.
     const wind = (p) => p && gs.tick - p.backAt < 90 && gs.tick % 12 < 6
-    label(ctx, '1UP', 78, 6, wind(gs.billy) ? '#ffffff' : '#ff5a52', 1)
+    label(ctx, '1UP', 78, 6, wind(gs.billy) ? '#ffffff' : '#5a8ae8', 1)
     label(ctx, String(gs.score).padStart(6, '0'), 102, 6, '#fff', 1)
     // gap law: the HI cell keeps ~10px clear of the 2P tag (#4837 QA art pass) —
     // the old 150/166 placement butted the two cells together and read as one string
@@ -2728,30 +2732,30 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // that box: the headband banks ride 10px pitch columns ending at x=292,
     // capped at four bands each. Mirrors the left flank's x=78 law (#2895).
     for (let i = 0; i < Math.min(gs.billy.lives, 4); i++) {
-        ctx.fillStyle = wind(gs.billy) ? '#ffffff' : '#c8302f'
+        ctx.fillStyle = wind(gs.billy) ? '#ffffff' : '#2f5fd0'
         ctx.fillRect(214 + i * 10, 8, 8, 3)
         ctx.fillStyle = '#e8e8ec'
         ctx.fillRect(214 + i * 10 + 2, 5, 4, 3)
     }
-    // co-op (S4): 2P sits right of 1UP; blue headbands, blue label (2023's
-    // blue-Billy is exactly this trim blue). Out seat: dimmed slot + the ready
+    // co-op (S4): 2P sits right of 1UP; red headbands, red label — the seat's
+    // own band ink (1987 arcade: Jimmy wears red). Out seat: dimmed slot + the ready
     // blink when its bank still holds lives — the arcade's seat invitation.
     if (gs.jimmy) {
         // #9153 (scout round 3): the tag rides the seat's OWN column. It used
         // to print at (202, 6) — the gap between the HI score and the band
-        // columns — which put the only seat label immediately LEFT of the RED
-        // 1UP head bank, so a glance at the top row read `2P ■■■` as the
-        // second seat's lives while the blue bank rode 40px right unlabelled.
-        // The tag now sits at (254, 19): row two's free slot, directly under
-        // the blue bank it labels, the seat's own 10px-pitch column. Row one
-        // keeps its clearance laws (#4837's HI gap, #2899's corner cap) with
-        // the tag gone from the row entirely.
+        // columns — which put the only seat label immediately LEFT of the 1UP
+        // head bank, so a glance at the top row read `2P ■■■` as the second
+        // seat's lives while its own bank rode 40px right unlabelled. The tag
+        // now sits at (254, 19): row two's free slot, directly under the bank
+        // it labels, the seat's own 10px-pitch column. Row one keeps its
+        // clearance laws (#4837's HI gap, #2899's corner cap) with the tag
+        // gone from the row entirely.
         // #2889 item 2: it also blinks white on the relief clock — the freed
         // grip flashes in the seat's column while Jimmy holds his arms up.
         // #5705: the new cell's bottom rows touch the street's pale moon
         // (arc 258,34 r11), so the tag rides the dark ring like every other
         // overlay message — a plain drop shadow vanished over the moon.
-        labelOut(ctx, '2P', 254, 19, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8', 1)
+        labelOut(ctx, '2P', 254, 19, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#ff5a52', 1)
         // #2863 discoverability: the cabinet greets a waking slot 2 the way
         // the arcade greeted a second player — while a friend's pad or linked
         // phone is alive and the seat still belongs to the CPU, the tag blinks
@@ -2759,7 +2763,7 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
         // the pad that just woke). #9153: beside, not above — the out-seat's
         // own READY keeps the column above (254, 14) behind its exclusive
         // state, so the greet ink and the out invitation never share a cell.
-        if (!gs.jimmy.out && !gs.jimmy.human && p2wake && gs.tick % 40 < 24) labelOut(ctx, 'READY', 270, 19, '#5a8ae8', 1)
+        if (!gs.jimmy.out && !gs.jimmy.human && p2wake && gs.tick % 40 < 24) labelOut(ctx, 'READY', 270, 19, '#ff5a52', 1)
         if (gs.jimmy.out) {
             // #2899: the empty-seat slot rides column 0; the READY blink
             // drops a row below the strip's band line (y=14), clear of the
@@ -2767,10 +2771,10 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
             ctx.fillStyle = '#3a3f52'
             ctx.fillRect(254, 8, 8, 3)
             ctx.fillRect(256, 5, 4, 3)
-            if (gs.jimmy.lives > 0 && gs.tick % 40 < 24) label(ctx, 'READY', 254, 14, '#2f5fd0', 1)
+            if (gs.jimmy.lives > 0 && gs.tick % 40 < 24) label(ctx, 'READY', 254, 14, '#c8302f', 1)
         }
         for (let i = 0; i < Math.min(gs.jimmy.lives, 4); i++) {
-            ctx.fillStyle = gs.jimmy.out ? '#3a3f52' : wind(gs.jimmy) ? '#ffffff' : '#2f5fd0'
+            ctx.fillStyle = gs.jimmy.out ? '#3a3f52' : wind(gs.jimmy) ? '#ffffff' : '#c8302f'
             ctx.fillRect(254 + i * 10, 8, 8, 3)
             ctx.fillStyle = gs.jimmy.out ? '#5a5f72' : '#e8e8ec'
             ctx.fillRect(254 + i * 10 + 2, 5, 4, 3)
@@ -2841,7 +2845,7 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     if (gs.livesFx && gs.livesFx.t % 8 < 6) {
         const p = gs.livesFx.tag === 'billy' ? gs.billy : gs.jimmy
         if (p) label(ctx, `${gs.livesFx.tag === 'billy' ? '1UP' : '2P'} LIVES X${Math.max(p.lives, 0)}`, 8, 26,
-            gs.livesFx.tag === 'billy' ? '#ff5a52' : '#5a8ae8', 1)
+            gs.livesFx.tag === 'billy' ? '#5a8ae8' : '#ff5a52', 1)
     }
     // #2874: the arcade marquee's promise, kept — for the first seconds of a
     // fresh street the cabinet names its keys; then it gets out of the way.
@@ -2875,8 +2879,8 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
             ctx.fillRect(x0 + i * 10, H - 6, 8, 4)
         }
     }
-    gaugeCells(gs.billy, 6, wind(gs.billy) ? '#ffffff' : '#c8302f')
-    if (gs.jimmy) gaugeCells(gs.jimmy, W - 6 - SIMCFG.gaugeUnits * 10, wind(gs.jimmy) ? '#ffffff' : '#2f5fd0')
+    gaugeCells(gs.billy, 6, wind(gs.billy) ? '#ffffff' : '#2f5fd0')
+    if (gs.jimmy) gaugeCells(gs.jimmy, W - 6 - SIMCFG.gaugeUnits * 10, wind(gs.jimmy) ? '#ffffff' : '#c8302f')
     // #8513: the hand law — the table lives above; STICK is a safety net, not a label.
     // #9091: the hand rides with the heart — the name used to be stamped at (78, 11),
     // two rows under the 1UP tag, and the seven-row glyphs interleaved: a rock painted
@@ -3042,9 +3046,9 @@ export function drawJoinFx(ctx, t, sx, sy, back = false) {
     if (t > 6 && (t > 24 || t % 6 < 4)) {
         // #3007 item 4: a returning driver is not a new player — the seat was
         // theirs seconds ago. A first seating shouts PLAYER 2; a re-seat after
-        // the idle hand-back answers P2 BACK, in the brighter flare blue.
+        // the idle hand-back answers P2 BACK, in the brighter flare red.
         const s = back ? 'P2 BACK' : 'PLAYER 2'
-        labelOut(ctx, s, Math.round((W - textWidth(s, 2)) / 2), 78, back ? '#8fd0ff' : '#5a8ae8', 2)
+        labelOut(ctx, s, Math.round((W - textWidth(s, 2)) / 2), 78, back ? '#ff8a82' : '#ff5a52', 2)
     }
 }
 
@@ -3121,7 +3125,8 @@ export function drawSeatCpu(ctx, t, sx, sy) {
 export function drawAttract(ctx, phase, tick) {
     const msgs = [
         ['DOUBLE DRAGON', '#c8302f', 2],
-        ['BLUE DRAGON: JIMMY LEE', '#2f5fd0', 1],
+        ['BLUE DRAGON: BILLY LEE', '#2f5fd0', 1],
+        ['RED DRAGON: JIMMY LEE', '#c8302f', 1],
         ['2 AGAINST THE WALL', '#fff', 1],
         ['WALNUTS STREET', '#ffd98a', 1],
         ['THE HIDEOUT', '#ff9a7a', 1],
