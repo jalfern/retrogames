@@ -378,13 +378,18 @@ const llPillTop = (OFF(llWrap, 'top') || { base: 3.5 * REM }).base
 // #3566 — the gauges moved from the corners (the FEEDBACK/PADS chrome covered
 // them at every viewport) to one centred token row, play-screen only; #7902
 // turned the row into beam glyphs at y=38 (cap 9, stroke ±0.75, no glow).
-// The pin keeps the row where the check below measures it, and keeps the stage.
-rep.check('pin: LL stage 512x384 + centred gauge row unchanged',
+// #10030 — the art pass split the row into two centred sub-rows (FUEL+ALT at
+// y=38, VERT+HORIZ at y=50): one centred row is wider than the chrome-free
+// centre at every viewport the stage scales to, so its HORIZ token rode under
+// the WATCH pill. The pin keeps both sub-rows where the check below measures
+// them, and keeps the stage.
+rep.check('pin: LL stage 512x384 + centred gauge sub-rows (#10030)',
     llSim.includes('export const W = 512') && llSim.includes('export const H = 384') &&
     llIdx.includes('aspect-[512/384]') &&
-    llIdx.includes("drawGlyphText(ctx, s, x, 38, 9, col, 0, 'left')") &&
+    llIdx.includes("drawGlyphText(ctx, s, x, y, 9, col, 0, 'left')") &&
+    llIdx.includes('const rows = [tokens.slice(0, 2), tokens.slice(2)]') &&
     llIdx.includes("screenRef.current === 'play'"))
-const LL_BANDS = [[37, 48]]           // beam gauge-row band incl. round-cap stroke
+const LL_BANDS = [[37, 48], [49, 60]] // both beam gauge sub-rows incl. round-cap stroke
 const LL_HALF_W = 175                // canvas units, half the token row worst case (~348 wide)
 const ROWS = 24
 let llWorst = Infinity

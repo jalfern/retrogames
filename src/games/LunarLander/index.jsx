@@ -428,11 +428,21 @@ const LunarLanderGame = () => {
                     [`HORIZ ${hz > 0 ? 'R' : hz < 0 ? 'L' : '-'} ${Math.abs(hz)}`, Math.abs(hz) > CFG.softHoriz ? '#ff5d5d' : '#8fff9f'],
                 ]
                 const gap = 14
-                const tw = tokens.reduce((a, [s]) => a + glyphWidth(s, 9), 0)
-                let x = (W - (tw + gap * (tokens.length - 1))) / 2
-                for (const [s, col] of tokens) {
-                    drawGlyphText(ctx, s, x, 38, 9, col, 0, 'left')
-                    x += glyphWidth(s, 9) + gap
+                // #10030 — the WATCH pill owns the top-right band at play viewports:
+                // a single centred row is wider than the chrome-free centre at every
+                // viewport the stage scales to, so its HORIZ token slides under the
+                // pill and hides the drift gate. The row is two centred sub-rows
+                // (FUEL+ALT / VERT+HORIZ) so every gate readout stays legible.
+                const rows = [tokens.slice(0, 2), tokens.slice(2)]
+                let y = 38
+                for (const row of rows) {
+                    const rw = row.reduce((a, [s]) => a + glyphWidth(s, 9), 0)
+                    let x = (W - (rw + gap * (row.length - 1))) / 2
+                    for (const [s, col] of row) {
+                        drawGlyphText(ctx, s, x, y, 9, col, 0, 'left')
+                        x += glyphWidth(s, 9) + gap
+                    }
+                    y += 12
                 }
             }
             for (let i = 0; i < gs.landers; i++) {
@@ -470,7 +480,11 @@ const LunarLanderGame = () => {
                     + (scaledLab ? ` · GRAVITY ×${gsScale}` : ''),
                     W / 2, H - 24, 8, '#8fa3d8')
             }
-            if (toast > 0) { text(toastMsg, W / 2, H - 34, 11, '#ffd76b', 6); toast-- }
+            // #10030 — the shell footer mark (JALFERN.COM, bottom 2rem) owns the
+            // bottom band: a caption drawn at H-34 lands text-over-text on it. The
+            // empty sky mid-frame is the cabinet's own message place — and the
+            // look page's emptiness is the point, so the caption gets the void.
+            if (toast > 0) { text(toastMsg, W / 2, Math.round(H * 0.4), 11, '#ffd76b', 6); toast-- }
 
             const sc = screenRef.current
             if (sc === 'attract') {
