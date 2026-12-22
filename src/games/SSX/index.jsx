@@ -59,6 +59,7 @@ const SSXGame = () => {
     const [warmUi, setWarmUi] = useState(null) // #8002 item 5 WARMUP COMPLETE card — the practice-line beat
     const warmUiRef = useRef(false) // the card fires once per warmup ride
     const warmupDoneRef = useRef(false) // #8002 item 5: the session's warmup is earned — later rides go straight to the line
+    const meterTeachRef = useRef({ seen: false, fadeAt: 0 }) // #9880: the plate's teaching half retires on the session's first thrown OVER
     // #8002 item 4: the character select — the picked rider card rides every
     // start of the session; the attract's keys/taps open the select first.
     const [selIdx, setSelIdx] = useState(0)
@@ -1701,6 +1702,21 @@ const SSXGame = () => {
             if (h.mult) { h.mult.textContent = `x${Math.min(CFG.comboCap, p.chain + 1)}`; h.mult.style.opacity = p.chain > 0 ? '1' : '0.35' }
             if (h.meterFill) h.meterFill.style.width = `${p.meter.toFixed(0)}%`
             if (h.meterFull) h.meterFull.style.opacity = p.meter >= 100 ? (Math.floor(now / 160) % 2 ? '1' : '0.3') : '0'
+            // #9880: status is not teaching. The caption's suffix teaches what a
+            // full arm does; it retires the moment the player has thrown their
+            // first OVER — the sim's own r.over (takeoff with a full meter) rides
+            // the whole air time, so the 66ms HUD throttle cannot miss it. Gated
+            // to the play screen: the attract demo's fuel-fed rider must not spend
+            // the lesson before the player has ever seen a full arm. Session-scoped
+            // like warmupDoneRef — learned stays learned; a reload teaches again.
+            // The fade lands, then the pill collapses to the status word so no
+            // dead space rides the plate.
+            const mt = meterTeachRef.current
+            if (screenRef.current === 'play' && !mt.seen && p.over) { mt.seen = true; mt.fadeAt = now }
+            if (h.meterTeach && mt.seen) {
+                h.meterTeach.style.opacity = '0'
+                if (now - mt.fadeAt > 800) h.meterTeach.style.display = 'none'
+            }
             // #9829 bullet 3: the ride is over at heatEnd — the frozen value
             // dims to the chip's stale language (the mult chip's 0.35) so it
             // reads as history, not a live speed that never was.
@@ -2068,6 +2084,16 @@ const SSXGame = () => {
                     if (g.phase !== 'run') return `DEV lever: idle (phase ${g.phase})`
                     g.riders[0].s = g.course.finish * DS + 1
                     return 'DEV lever: player past the line — the sim books the finish'
+                },
+                // #9880: the meter is a grind of tricks away, so the browser
+                // leg photographs the plate's teaching fade without one
+                // (the OVER laws stay proven in ssxcheck). DEV-only: fills
+                // the book to the same 100 a full arm reaches — the ollie
+                // still has to be thrown by real input for r.over to fire.
+                meterFull: () => {
+                    if (g.phase !== 'run') return `DEV lever: idle (phase ${g.phase})`
+                    g.riders[0].meter = 100
+                    return 'DEV lever: meter full — ollie to throw the OVER'
                 },
                 // #7846 round-5: the audio beds' live state — wind + carve loop
                 // voices, for proving the bed starts with the run and stops with
@@ -2678,7 +2704,12 @@ const SSXGame = () => {
                         day snow and all but gone. It rides the same /60 glass as
                         the chips now, so it reads in both themes. */}
                     <div className="text-center mb-1">
-                        <span className="inline-block bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-[9px] tracking-[0.25em] text-cyan-100">TRICK METER · FULL ARMS OVER</span>
+                        {/* #9880: status is not teaching — the suffix retires on the
+                            player's first thrown OVER (syncHud fades it, then the pill
+                            collapses to the status word). The warmup instructor already
+                            teaches the meter, and the blinking OVER!! proves it live;
+                            the status word never leaves — it labels the bar. */}
+                        <span className="inline-block bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-[9px] tracking-[0.25em] text-cyan-100">TRICK METER<span ref={setHud('meterTeach')} className="transition-opacity duration-700"> · FULL ARMS OVER</span></span>
                     </div>
                     <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('meterFill')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
