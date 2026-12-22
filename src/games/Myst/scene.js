@@ -185,6 +185,7 @@ function skyDome(group, name) {
     new THREE.MeshBasicMaterial({ map: texSky(name), side: THREE.BackSide, fog: false, toneMapped: false }), 0, 0, 0, group)
   d.userData.noPick = true
   d.userData.sky = true
+  return d
 }
 
 function seaPlane(group, y = 0, size = 1600, tint) {
@@ -1748,10 +1749,25 @@ const BUILDERS = {
     ign.rotation.x = Math.PI / 2.4; ign.userData.spot = 'igniteSwitch'
     mesh(new THREE.BoxGeometry(0.34, 0.06, 0.26), mat(TX.brass, { metalness: 0.7 }), -2.4, 1.42, 5.5, g).rotation.x = -0.7
     // the stars you meet on the way up — invisible in the silo, thickening as
-    // the sky runs out of dusk
+    // the sky runs out of dusk. Round-17 scout: not a column along the shaft —
+    // from coast height a column puts six dots in the view cone while the
+    // caption promises stars crowding the black. A shell around the flight
+    // path, plus one tilted river-band of denser stars across it.
     const pts = []
-    for (let i = 0; i < 160; i++) { const a = i * 2.399, r = 14 + 30 * Math.sqrt(i / 160); pts.push(Math.sin(a) * r, 40 + i * 1.7 + (i % 7) * 4, 2 + Math.cos(a) * r) }
-    const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.PointsMaterial({ color: 0xdfe8ff, size: 0.5, transparent: true, opacity: 0, fog: false }))
+    for (let i = 0; i < 420; i++) {
+      const y = 1 - 2 * ((i + 0.5) / 420)
+      const ring = Math.sqrt(Math.max(0, 1 - y * y))
+      const a = i * 2.39992
+      const R = 260 + 440 * ((i * 0.37) % 1)
+      pts.push(Math.cos(a) * ring * R, 180 + y * R * 0.9, Math.sin(a) * ring * R)
+    }
+    for (let i = 0; i < 360; i++) {
+      const a = (i / 360) * Math.PI * 2
+      const R = 300 + 260 * ((i * 0.73) % 1)
+      const x = Math.cos(a) * R
+      pts.push(x, 180 + x * 0.35 + (((i * 0.31) % 1) - 0.5) * 70, Math.sin(a) * R)
+    }
+    const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.PointsMaterial({ color: 0xdfe8ff, size: 2.6, transparent: true, opacity: 0, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }))
     stars.userData.mech = 'rideStars'; stars.userData.noPick = true
     g.add(stars)
     crate(g, 3.6, 0.3, 3.4, 1, 0.4); barrel(g, -3.8, 0.4, 2.2, 0.8); crate(g, 4.4, 0.28, 0.8, 0.8, 1.2)
@@ -2127,7 +2143,10 @@ export function buildWorld(ids) {
   ids.forEach((id, idx) => {
     const g = new THREE.Group()
     g.position.x = idx * GAP
-    skyDome(g, idSky(id))
+    // #round-17 scout — tag the dome with its node: the ride darkens the
+    // silo's sky and only the silo's sky (GAP keeps the domes apart, but a
+    // bare `userData.sky` traverse would grab whichever dome came first).
+    skyDome(g, idSky(id)).userData.skyOf = id
     if (BUILDERS[id]) BUILDERS[id](g)
     dressSea(g, id, anim)
     dressStorm(g, id, anim)

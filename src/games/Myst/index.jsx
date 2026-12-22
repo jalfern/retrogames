@@ -175,6 +175,9 @@ const MystGame = () => {
     // synced euler carries z=π, and zeroing it rolls the view 180° about its own
     // forward axis (same fwd, up flipped). The flag is the honest state.
 
+    // #round-17 scout — the sky dome the ride darkens. Cached on first ride
+    // tick and dropped by gotoNode, so a rebuild never darkens a stale dome.
+    let rideSkyDome = null
     const gotoNode = (id) => {
       const i = NODE_IX[id]
       camera.position.set(i * GAP + NODES[id].pos[0], NODES[id].pos[1], NODES[id].pos[2])
@@ -183,6 +186,10 @@ const MystGame = () => {
       scene.fog.color.set(at.fog.color); scene.fog.near = at.fog.near; scene.fog.far = at.fog.far
       sun.color.set(at.sun.color); sun.intensity = at.sun.i
       sunBaseI = at.sun.i; fogBase.set(at.fog.color)
+      // #round-17 scout — put any ride-darkened sky back and drop the cache:
+      // a ride cut short (restart mid-ascent) must not carry its night over.
+      if (rideSkyDome) rideSkyDome.material.color.setScalar(1)
+      rideSkyDome = null
     }
     const aim = () => {
       const n = NODES[gs.node]
@@ -653,6 +660,13 @@ const MystGame = () => {
           scene.fog.color.copy(SILO_FOG.clone().lerp(SPACE_FOG, dk))
           scene.fog.far = 640 - 380 * dk
           sun.intensity = 1.15 * (1 - 0.88 * dk)
+          // #round-17 scout — the sky runs out of dusk with the fog. The dome
+          // paints its own light (fog:false, toneMapped:false), so it is the
+          // one thing that has to darken itself: its color multiplies the
+          // texture, and at dk 1 the dusk is gone and only the stars remain.
+          // Reentry runs dk back to 0 and the dusk returns with it.
+          if (!rideSkyDome) root.traverse((o) => { if (o.userData.skyOf === 'rocketSilo') rideSkyDome = o })
+          if (rideSkyDome) rideSkyDome.material.color.setScalar(1 - 0.985 * dk)
           if (gs.ending) setMode('ending')
           hudStamp = -1
         }

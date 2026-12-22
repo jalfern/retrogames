@@ -1427,6 +1427,42 @@ player-visible bullet, the top gap, built + shipped in this PR.
    1280×720); on 390×844 the property measures 122px and both message lines
    read clear of chip and pad. No rule, view or control change.
 
+Scout round 17 (SCOUT MYST, #10012, slot b / M3 Studio 2, 2026-12-22): played
+as a player — attract on a real key, a desktop leg (a 28-node goto sweep with
+zero mismatches, the solver through to `atrus`) and two phone legs (portrait
+tap-to-dock plus six `[data-vc]` pad taps on real CDP touch; landscape
+tap-to-dock), then a second pass over the surfaces no earlier round had
+photographed: the reading-stand book overlay, the star and sphere dial panels,
+the link flight mid-travel, and every phase of the rocket ride. Zero
+pageerrors and zero console errors across every run. Round 16 had already
+swept all 28 settled arrival frames, so the hunt went after the ride: the top
+gap is the game's most dramatic caption playing over the wrong sky.
+
+1. ~~**The ride never reached space: at coast the dusk sky stayed fully lit
+   and the "crowding stars" were six dots.** The coast caption promises "Stars,
+   without twinkle, crowd the black" and the ascent caption "the dusk thickens
+   above you — indigo, then a blue you have never seen, then none at all" —
+   but the sky dome paints its own light (`fog:false, toneMapped:false`) and
+   nothing ever darkened it, so the coast frame was a muddy purple dusk with
+   the old 160-point spiral star column: from coast height the column puts ~6
+   dots in the view cone while the caption promises a crowding field and a
+   river of light.~~
+   **CLOSED by this PR (slot b)** — the ride now darkens the silo's dome with
+   the same `darkAt` law that drives the fog and the sun (the dome's color
+   multiplies its texture: the zenith goes black first and the horizon dusk
+   lasts, and reentry runs it back to full dusk; `gotoNode` restores the color
+   and drops the cache, so a ride cut short never carries its night over), and
+   `rideStars` is rebuilt as a 420-point shell around the flight path plus a
+   360-point tilted river-band (additive, `depthWrite:false`), so coast reads
+   as stars crowding the black with a river of light across it. Proven by the
+   phase pair at 1280×720 (ascent gradient, coast field) and the post-ride
+   dock frame (no leak); zero errors on every run.
+   Residual, recorded not built: the coast caption's "far below, a small dark
+   leaf with a pale ring of surf" clause — the camera law is horizontal (a
+   per-node pitch, no free look), so the island 186 units below is out of the
+   view cone at coast height. Delivering the leaf needs a ride-driven pitch
+   law (or a scaled island proxy), which is a design call, not a scout fix.
+
 ## WATCH key (#1624)
 
 Press **Y** in play (or tap ▶ WATCH): the island plays itself on its own
