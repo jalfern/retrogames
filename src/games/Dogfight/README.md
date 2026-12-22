@@ -132,6 +132,16 @@ way from where the deflection already aims.
 
 ## Honest gaps
 
+- **CLOSED (#10051, QA studio 2026-12-22 — art & fidelity pass): the airframe
+  now wears the dawn.** The fields are painted BY the dawn palette (#7994);
+  the airframe was the last lit object left, and the 15° key gives a lit
+  surface ~26% N·L — at chase distance the scout read as a black blob. The
+  wing/fuselage/tail/strut materials now carry an emissive dawn floor (the
+  ground's `#ffc890` multiplier, wired as `emissiveMap` on the textured
+  skins): dawn brightness from every angle with the key's shading and spec
+  on top, never a flat fill. Roundels, stagger, struts and wires read at play
+  distance. Measured at the chase cam, before → after: fuselage (28,4,4) →
+  (170,117,83); lower wing (43,33,16) → (189,110,75).
 - (CLOSED by #2310: burst discipline — sustained fire reddens the Vickers,
   golden-angle cone widened the tracers, `predictHit` receipts dry up on a
   hot barrel; `maxHeat ≤ 0.5` now proves the pilot was never scorched either.
