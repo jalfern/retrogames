@@ -4519,3 +4519,67 @@ storm race, both cards, phone portrait + landscape):
    ridge-lined headlands with a sand waterline out; storm domes go from pale
    floats to bruised-slate silhouettes. Render-only: the sim, the sea table and
    the HUD never read the land, and all 690 pins stay green.**
+
+## Honest gaps — scout round, slot e (#10104, 2026-12-22)
+
+Played as a player again, this lane the machine: desktop 1280×720 — a full
+SUNNY race on real keys with gate-seeking hands (the `rivalPad` aim math, red
+=> the buoy rides your right) through countdown, gate 1, an air leg, mid-race at
+60 km/h P1 and the lap-3 approach to the line; then a STORM BAY leg on the same
+hands with the squall live (SQUALL 17%, rain 1.0) and a caught lightning flash;
+then 390×844 portrait AND 844×390 landscape on trusted CDP touch gripping the
+fixed stick base (#420 — this round's first phone attempt anchored on open
+water and drove nothing; the ring is a fixed widget, the ruled-out note below
+carries it so round 8 does not re-learn it). Zero pageerrors on every leg;
+`tidaldrive` re-ran DRIVE GREEN on the same server first. The water still reads
+as the game in both weathers — swell, crest foam, the #10005 cone-fan spray,
+wake ribbons, the hull reflection, the squall front and rain, the lighthouse
+island and ridge-lined headlands holding the look-page land law. What a player
+would notice:
+
+1. **THE LINE HAD NO IDENTITY OF ITS OWN ON THE WATER.** The lap-3 approach was
+   shot in both bays: the gate that ENDS the race (gate 9 — the gate whose
+   passage completes every lap) is a yellow buoy — cap, mast, flag, white ring —
+   pixel-identical to every yellow gate since gate 1, and the gate chip answers
+   with the pass rule alone ("▶ YELLOW LEFT"), never with what the gate IS. The
+   only cues that the line is near are the HUD lap chip and the beach landmark
+   behind it; the crossing itself pays a jingle and then the card, with no
+   visual event on the water at the moment the race ends. WR64 framed its
+   start/finish with its own structure — this port's biggest moment arrived
+   wearing the costume of the tenth gate. Readability, not mechanics: the rule
+   book is untouched, the fix is render-only. **BUILT (#10104, same session,
+   verified on a staged final lap): the last gate wears a finish gantry — two
+   dark posts either side of the buoy and a checkered crossbar strung between
+   them (alternating light/dark quads, geometry only, no textures), squared to
+   the course tangent and kept live as a re-rolled seed slides the gate along
+   the ellipse, riding the buoy's own bob, roll, rain-dim and reflection layer
+   as its child; and on the last lap the chip names the gate:
+   "▶ YELLOW LEFT · THE LINE". Render-only — the sim, the laws and the hash
+   never see the mesh. Proven red once by hand: the lap condition broken takes
+   the chip pin red (692/693), restored 693/693.**
+2. **OPEN — no rider select.** WR64 let the player pick their rider at the menu;
+   here KAI is the only seat (MAKO and TUNDRA are rivals, and the couch 2P seat
+   rides MAKO). Cosmetic in the original — the riders fly the same hull — but it
+   is a menu moment the original had and this port does not. Recorded, not
+   built: one build per session and the line wore the top gap.
+
+Ruled out by play, recorded so round 8 does not re-hunt them:
+- **The corner-hulled rival at the start scramble (phone portrait + landscape,
+  t=3.1).** The #6790 jam cull is a measured law (hulls vanish under 4.5 m of
+  the chase cam; countdown jammers measured 3.7–4.2 m); the corner hull sits
+  outside the radius as a passing hull, for the seconds the start packs in.
+  Signed surface, not re-hunted.
+- **The spray/glitter speck field at race distance.** The #10005 cone-fan and
+  #9884 stream families, re-confirmed by round 6 at play distance; this round's
+  frames carry the same accepted look.
+- **The stripe rows on storm swell faces at mid distance.** The #9920
+  play-distance row break, signed at chase distance.
+- **The portrait start-scramble overlay stack (t≈3.1: event pop + penalty chip +
+  control legend + pad chip in one column).** Portrait-only at the start; the
+  same moment on landscape is clean. Observed, not filed.
+- **The phone stick "dead" leg.** This round's own driver error, not a game
+  fault: the fixed stick base must be gripped (`[data-vc="fixedstick"]`); an
+  anchor on open water drives nothing (speed 0.3 m/s for 45 s). The re-run legs
+  grip the ring and drive (7.4 m/s at t=3.1, score 463).
+- **The pad on a desktop click-start.** #290 by design (the pad hides on a
+  keyboard start, shows on a pointer start).

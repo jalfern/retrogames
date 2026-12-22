@@ -48,16 +48,17 @@
     "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets — the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
-    "last": "2026-12-22T15:40:45Z",
-    "found": 0,
+    "last": "2026-12-22T19:03:21Z",
+    "found": 2,
     "issues": [
       "#9831",
       "#9868",
       "#9920",
       "#10005",
-      "#10049"
+      "#10049",
+      "#10104"
     ],
-    "note": "scout (SCOUT TIDAL RUSH round 6, #10049, slot c): player pass - desktop 1280x720 sunny race on real keys with craft()-probe gate-seeking hands to the finish card + a storm leg to its card, then 390x844 phone on trusted touch rotated to landscape; zero pageerrors, tidaldrive green first. found 0 new player-visible gaps; re-confirmed the round-4 headland bullet at play distance in every frame family and BUILT it same session: the headland + island-rock materials ride the shared FogExp2 grid at 0.62x density (art.js LAND fog law, onBeforeCompile on the stable fog_fragment include + distinct program cache key) so the look page's deep green survives the horizon, palette deepened (veg 0x1e4634/0x173a2c/0x0f271c, ridge rock 0x5f6a61, sand waterline bright), #8564 fine ridge at double gain so the skyline reads as crags; sea, buoys, pier, sim and HUD byte-identical; 690/690 pins green, mutants landfogfull + landpale caught; before/after frames: arctic-white domes in, ridge-lined deep-green headlands out, storm domes to bruised-slate silhouettes."
+    "note": "scout (SCOUT TIDAL RUSH round 7, #10104, slot e): player pass - desktop sunny+storm legs on real keys to the lap-3 line approach, phone portrait+landscape on trusted CDP touch gripping the fixed stick base, zero pageerrors, tidaldrive green first. found 2: the finish line had no identity on the water (BUILT same session, verified on a staged final lap: checkered gantry on the last gate riding the buoy's bob/roll/rain-dim/reflection + chip 'THE LINE' on the last lap, render-only, 693/693 pins, proven red once by hand) and open: no rider select. Ruled out: #6790 corner hulls, #10005/#9884 spray, #9920 stripe rows, portrait start-stack, driver-error stick leg, #290 pad."
   },
   "DoubleDragon": {
     "last": "2026-12-22T17:05:00Z",
