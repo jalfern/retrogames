@@ -366,11 +366,18 @@ export default function RobotLab() {
         key.position.set(1.4, 2.4, 1.6)
         key.castShadow = !LITE
         scene.add(key)
-        scene.add(new THREE.HemisphereLight(0x9db4d8, 0x1c2333, 1.1))
+        // #10086 round 2 gap #2: night shift, measured. The hemi sky at 1.1
+        // lifted every surface to a teal wash, so the warm bench pool competed
+        // with the background instead of sitting in a dark room. Half strength
+        // keeps shadow sides off pure black; the key still carries the frame.
+        scene.add(new THREE.HemisphereLight(0x9db4d8, 0x1c2333, 0.6))
         // #8817 gap #3: the rim sat 0.9 m off the set at distance 3, so its
         // teal never landed. It now hugs the arm's left flank at bench height
         // and actually grazes the links and the cabinet's right face.
-        const rim = new THREE.PointLight(0x35e0c8, 11, 4.5)
+        // #10086 round 2 gap #2: distance pulled 4.5 -> 2.4 so the teal stays
+        // on the arm and cabinet — at 4.5 it washed the slate wall cyan and
+        // the room read as a teal wash, not a night shift.
+        const rim = new THREE.PointLight(0x35e0c8, 6, 2.4)
         rim.position.set(-0.72, 1.32, -0.72)
         scene.add(rim)
         // #8817 gap #3: the work pool. A cool task spot over the bench's work
@@ -404,7 +411,11 @@ export default function RobotLab() {
             accent: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x0f7a68, roughness: 0.4 }),
             // #5972 art pass: the arm link wears the same plated language as the
             // bench and cabinet — machined collars, seam, bolts, brush grain.
-            arm: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x0f7a68, roughness: 0.4, map: surfaceTexture('arm') }),
+            // #10086 round 2 gap #3: the warm key washed the emissive to pale
+            // teal-grey at play distance, so "the only moving light in the room"
+            // did not read. Emissive headroom (2.0) keeps the teal glow alive
+            // under the key; the look page's bar is a glowing arm in a dark room.
+            arm: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x0f7a68, emissiveIntensity: 2.0, roughness: 0.4, map: surfaceTexture('arm') }),
             floor: new THREE.MeshStandardMaterial({ color: 0x171e2b, map: floorTex, roughness: 0.9 }),
         }
         const box = (w, h, d, m, x, y, z, parent = scene) => {
@@ -437,7 +448,11 @@ export default function RobotLab() {
         // #6641 art pass: the lab backdrop. Before this the bench floated in a
         // void — the top half of every frame was empty clear-color. One paneled
         // wall plus a light strip give the scene a room; pure art, no sim body.
-        const wall = new THREE.Mesh(new THREE.PlaneGeometry(7, 3), new THREE.MeshStandardMaterial({ color: 0x46536e, map: surfaceTexture('wall', 512), roughness: 0.92, metalness: 0.08 }))
+        // #10086 round 2 gap #2: the slate fell a step darker (0x46536e ->
+        // 0x323e56) so the wall drops off behind the bench — the look page's
+        // "dark blue-black room, one warm task-light pool" — while #8817's
+        // hazy-but-present backdrop survives: the strip still rims the panel.
+        const wall = new THREE.Mesh(new THREE.PlaneGeometry(7, 3), new THREE.MeshStandardMaterial({ color: 0x323e56, map: surfaceTexture('wall', 512), roughness: 0.92, metalness: 0.08 }))
         wall.position.set(0, 1.0, -1.8)
         scene.add(wall)
         const housing = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.12, 0.03), new THREE.MeshStandardMaterial({ color: 0x11161f, roughness: 0.7 }))
