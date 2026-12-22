@@ -212,6 +212,16 @@ const IceGame = () => {
                 else if (e.type === 'down') { audioController.playSweep(500, 90, 0.4, 'sawtooth', 0.09); audioController.playDeath(); shake = 9; say(e.cause === 'condor' ? 'CLIMBER DOWN!' : 'LOST!') }
                 else if (e.type === 'revive') { audioController.playTone(660, 0.1, 'sine', 0.06); audioController.playTone(990, 0.16, 'sine', 0.05); say('REVIVED — STAY TOGETHER') }
                 else if (e.type === 'carrot') { audioController.playSweep(620, 1560, 0.45, 'square', 0.09); say('CARROT!') }
+                // #9556 the hammer answers: a grab jingle, the swing's thock
+                // with ice chips at the popped cell, the drop, the fade.
+                else if (e.type === 'hammer') { audioController.playTone(440, 0.07, 'square', 0.07); audioController.playTone(660, 0.12, 'square', 0.06); say('HAMMER!') }
+                else if (e.type === 'swing') {
+                    audioController.playNoise(0.05, 0.07)
+                    if (e.broke > 0) burst((e.x + 0.5) * CELL, (e.y - 2.2) * CELL, 5, '#cfeaff')
+                }
+                else if (e.type === 'stun') { audioController.playTone(220, 0.09, 'triangle', 0.05); burst((e.x + 0.5) * CELL, (e.y - 0.9) * CELL, 4, '#ffe97a') }
+                else if (e.type === 'hammerLost') { audioController.playSweep(400, 120, 0.3, 'sawtooth', 0.06); say('HAMMER DROPPED!') }
+                else if (e.type === 'hammerOut') audioController.playSweep(500, 200, 0.2, 'triangle', 0.04)
                 // #3151 the verbs answer: chips while boring, a grunt into the
                 // wall, a crouch/drop/dive under DOWN — all synthesized.
                 else if (e.type === 'punchTick') { audioController.playNoise(0.03, 0.04); burst((e.x + 0.5) * CELL, (e.y + 0.5) * CELL, 3, '#cfeaff') }
@@ -566,6 +576,19 @@ const IceGame = () => {
                 ctx.strokeStyle = '#54d15a'; ctx.lineWidth = 2
                 ctx.beginPath(); ctx.moveTo(px, py - 5); ctx.lineTo(px - 3, py - 11); ctx.moveTo(px, py - 5); ctx.lineTo(px + 3, py - 11); ctx.stroke()
             }
+            // the hammer post (#9556): the power-up waits at the trailhead,
+            // head up in the snow — a soft pulse so it reads as pickable, the
+            // same-era steel-and-wood read as everything else on the frame
+            if (CFG.hammer && gs.hammer && !gs.hammerTaken) {
+                const [hx, hy] = gs.hammer
+                const px = hx * CELL + 8, base = (hy + 1) * CELL
+                const glow = 0.5 + 0.5 * Math.sin(gs.tick / 14)
+                ctx.fillStyle = `rgba(255,220,120,${(0.09 + 0.07 * glow).toFixed(3)})`
+                ctx.beginPath(); ctx.arc(px, base - 9, 11, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#8a5a2e'; ctx.fillRect(px - 1.5, base - 13, 3, 13)   // handle
+                ctx.fillStyle = '#c3d3f2'; ctx.fillRect(px - 6, base - 18, 12, 5)     // head
+                ctx.fillStyle = '#7d8db4'; ctx.fillRect(px - 6, base - 15, 12, 2)     // head shade
+            }
             // condors — #4666: at patrol altitude the ink silhouette sat on the
             // night gradient (#0a1030→#1d2e63) at ~5% contrast — the hazard read
             // as a blob. A moonlit rim (pale star blue, the sky's own highlight
@@ -601,6 +624,29 @@ const IceGame = () => {
             // with a 2-frame trot riding gs.tick like the climbers' stride.
             for (const e of gs.beasts) {
                 const px = e.x * CELL, py = e.y * CELL   // py = the snow line
+                if (e.stun > 0) {
+                    // #9556 the hammer's arc left it asleep: body slumped low,
+                    // legs folded, eye shut, and three stars keep the orbit —
+                    // the same moonlit-rim-over-ink language, no trot
+                    ctx.fillStyle = 'rgba(20,32,72,0.35)'
+                    ctx.beginPath(); ctx.ellipse(px, py - 1, 9, 2, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = '#c3d3f2'
+                    ctx.beginPath(); ctx.ellipse(px, py - 4, 8, 4.5, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = '#332a3a'
+                    ctx.beginPath(); ctx.ellipse(px, py - 3.5, 7, 3.5, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.ellipse(px + 6, py - 6, 3.5, 2.5, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath()   // ear flopped over the eye
+                    ctx.moveTo(px + 4, py - 7); ctx.lineTo(px + 6.5, py - 9.5); ctx.lineTo(px + 8, py - 6)
+                    ctx.closePath(); ctx.fill()
+                    ctx.strokeStyle = '#ffcf3f'; ctx.lineWidth = 1.5
+                    ctx.beginPath(); ctx.moveTo(px + 5.5, py - 5); ctx.lineTo(px + 8.5, py - 5); ctx.stroke()
+                    ctx.fillStyle = '#ffe97a'
+                    for (let s = 0; s < 3; s++) {
+                        const a = gs.tick / 10 + (s * Math.PI * 2) / 3
+                        ctx.fillRect(px + Math.cos(a) * 8 - 1, py - 12 + Math.sin(a) * 2.5 - 1, 2, 2)
+                    }
+                    continue
+                }
                 const trot = Math.floor(gs.tick / 6) % 2
                 const face = e.dir > 0 ? 1 : -1
                 // contact shadow on the packed snow
@@ -710,6 +756,23 @@ const IceGame = () => {
                     ctx.fillStyle = '#ffe9c9'
                     ctx.fillRect(-2 + (Math.floor(gs.tick / 4) % 2 ? 3 : -3), -26, 4, 5)
                     burst(px, py - 28, 1, '#eaf6ff')
+                }
+                // the carried hammer (#9556): raised overhead between swings,
+                // mid-strike the tick it lands, and a thin amber bar shows the
+                // window left — the power-up is borrowed time, not permanent
+                if (CFG.hammer && gs.hammerT > 0 && gs.hammerWho === c.id) {
+                    const justSwung = gs.swingT >= CFG.hammerSwing - 4
+                    const hy2 = justSwung ? -21 : -30
+                    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(5, hy2, 3, 11)        // handle in the mitten
+                    ctx.fillStyle = '#c3d3f2'; ctx.fillRect(1, hy2 - 5, 11, 5)    // head
+                    ctx.fillStyle = '#7d8db4'; ctx.fillRect(1, hy2 - 2, 11, 2)
+                    if (justSwung) {   // the strike flash, over the cell it popped
+                        ctx.strokeStyle = 'rgba(234,246,255,0.9)'; ctx.lineWidth = 2
+                        ctx.beginPath(); ctx.arc(0, -34, 8, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke()
+                    }
+                    const bw = 14 * (gs.hammerT / CFG.hammerTime)
+                    ctx.fillStyle = 'rgba(20,32,72,0.6)'; ctx.fillRect(-7, -40, 14, 2)
+                    ctx.fillStyle = '#ffcf3f'; ctx.fillRect(-7, -40, bw, 2)
                 }
                 ctx.restore()
                 lastX[c.id] = c.x
@@ -835,7 +898,8 @@ const IceGame = () => {
                             at: { x: Math.round(c.x * CELL), y: Math.round((c.y - 1) * CELL) },
                         })),
                         birds: gs.birds.map(b => ({ x: Math.round(b.x * 100) / 100, dir: b.dir })),
-                        beasts: gs.beasts.map(e => ({ x: Math.round(e.x * 100) / 100, y: e.y, dir: e.dir })),
+                        beasts: gs.beasts.map(e => ({ x: Math.round(e.x * 100) / 100, y: e.y, dir: e.dir, stun: e.stun })),
+                        hammer: { taken: gs.hammerTaken, who: gs.hammerWho, t: gs.hammerT, swingT: gs.swingT, post: gs.hammer ? [...gs.hammer] : null },
                         boreRows: bore, evLog: evLog.slice(-90),
                     }
                 },
@@ -869,6 +933,9 @@ const IceGame = () => {
                         `P1 ${a.x.toFixed(1)},${a.y.toFixed(1)} ${a.climbing ? 'CLIMB' : a.grounded ? 'ground' : 'air'}${a.onPartner ? ' (on P2)' : ''}${a.down ? ' DOWN' : ''}  digs ${a.digs}`,
                         `P2 ${b.x.toFixed(1)},${b.y.toFixed(1)} ${b.climbing ? 'CLIMB' : b.grounded ? 'ground' : 'air'}${b.onPartner ? ' (on P1)' : ''}${b.down ? ' DOWN' : ''}  digs ${b.digs}`,
                         `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}`,
+                        ...(CFG.hammer && gs.hammerT > 0
+                            ? [`hammer: P${gs.hammerWho + 1} carries — ${(gs.hammerT / 60).toFixed(1)}s left, next swing in ${gs.swingT}t`]
+                            : []),
                     ]
                 },
                 actions: [

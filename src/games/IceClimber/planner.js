@@ -96,7 +96,9 @@ function walkTo(g, out, who, tx) {
             const dir = d > 0 ? { r: 1 } : { l: 1 }
             if (hopCool > 0) { hopCool--; return mk(dir) }
             if (c.grounded && c.y > 30.5 && CFG.beast) {
-                const e = gg.beasts.find((e) => Math.sign(e.x - c.x) === d && Math.abs(e.x - c.x) < 3.5)
+                // a stunned beast is not a threat: the gate reads the floor's
+                // LIVE animals only, and walks through the sleeping one (#9556)
+                const e = gg.beasts.find((e) => e.stun <= 0 && Math.sign(e.x - c.x) === d && Math.abs(e.x - c.x) < 3.5)
                 if (e) {
                     const gap = Math.abs(e.x - c.x)
                     const closing = (e.x - c.x) * e.dir < 0
@@ -222,6 +224,11 @@ export function nextMountain(g) {
     g.carrotTaken = false
     g.birds = (meta.birds || []).map((b, i) => ({ id: i, ...b, dir: b.dir || 1 }))
     g.beasts = mkBeasts(meta)
+    g.hammer = meta.hammer ? [...meta.hammer] : null
+    g.hammerTaken = false
+    g.hammerWho = -1
+    g.hammerT = 0
+    g.swingT = 0
     g.climbers.forEach(c => Object.assign(c, {
         x: meta.spawn.x, y: meta.spawn.y, vy: 0, grounded: false, climbing: false,
         punchT: 0, down: false, invuln: 0, onPartner: false, jumps: 0, prevJ: false,

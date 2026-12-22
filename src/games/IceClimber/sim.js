@@ -36,6 +36,15 @@
 // a beast is 1.0 tall, so a full jump (rise 2.1) clears it in the open —
 // under the massif the jump ceiling is 0.5 and a beast there would be a wall,
 // which is why every band lives in the open approach (levels.js).
+//
+// The hammer (#9556): the original's iconic power-up — a pickup that swings
+// itself. Here it pops the ice cell above the bearer's head in one blow (the
+// bore law holds: dig off, nothing breaks) and, while carried, its reach
+// stuns beasts a half body further than they can ever touch — the floor has
+// counterplay beyond dodge. THE ROPE TWIST: a partner within arm's reach
+// bores with you — and the stacked pair (the shoulder geometry) clears two
+// cells per swing. The bearer who goes down drops it; the mountain returns
+// it to its post.
 
 export const W = 15
 export const H = 34
@@ -66,6 +75,10 @@ export const CFG = {
     shoulder: true,            // the partner's head is ground (the co-op)
     revive: true,              // touch revives a downed climber
     beast: true,               // #9465 ground beasts down a climber on touch
+    hammer: true,              // #9556 the hammer power-up
+    hammerTime: 600,           // ticks the carried hammer lasts (10 s)
+    hammerSwing: 18,           // ticks between auto-swings
+    hammerStun: 300,           // ticks a stunned beast sleeps (5 s)
     moveLeft: true, moveRight: true,
 }
 
@@ -82,7 +95,7 @@ export const BEAST_HW = 0.45
 // and the planner's nextMountain call this, so a mountain change can never
 // leave a stale beast behind.
 export const mkBeasts = (level) =>
-    (level.beasts || []).map((e, i) => ({ id: i, ...e, y: e.y ?? H - 2, dir: e.dir || 1 }))
+    (level.beasts || []).map((e, i) => ({ id: i, ...e, y: e.y ?? H - 2, dir: e.dir || 1, stun: 0 }))
 
 export function cellAt(g, cx, cy) {
     if (cx < 0 || cx >= W || cy < 0 || cy >= H) return ROCK   // world edges are rock
@@ -104,7 +117,8 @@ export function stateHash(g) {
     let s = `${g.tick}|${g.level}|${g.lives}|${g.score}|${g.end}`
     for (const c of g.climbers) s += `|${c.x.toFixed(4)},${c.y.toFixed(4)},${c.vy.toFixed(4)},${c.down ? 1 : 0}${c.climbing ? 'C' : ''}`
     for (const b of g.birds) s += `|b${b.x.toFixed(4)},${b.dir}`
-    for (const e of g.beasts) s += `|e${e.x.toFixed(4)},${e.dir}`
+    for (const e of g.beasts) s += `|e${e.x.toFixed(4)},${e.dir},${e.stun}`
+    s += `|h${g.hammerTaken ? 1 : 0},${g.hammerWho},${g.hammerT},${g.swingT}`
     s += '|' + (g.carrot ? g.carrot.join(',') : '-') + (g.carrotTaken ? '!' : '')
     for (let i = 0; i < g.grid.length; i++) s += String.fromCharCode(48 + g.grid[i])
     return hash(s)
@@ -118,6 +132,7 @@ export function cloneGame(g) {
         birds: g.birds.map(b => ({ ...b })),
         beasts: g.beasts.map(e => ({ ...e })),
         carrot: g.carrot ? [...g.carrot] : null,
+        hammer: g.hammer ? [...g.hammer] : null,
         events: [],
     }
 }
@@ -161,6 +176,27 @@ function solidColsBlock(g, c, nx) {
     return -1
 }
 
+// The hammer's swing (#9556): pops the ice cell above the bearer's head in
+// one blow — and THE ROPE TWIST: a partner within arm's reach bores with you,
+// so the stacked pair (the shoulder geometry) clears two cells per swing.
+// The bore law holds — with dig off the swing breaks nothing. The stun is
+// separate: the CARRIED hammer is a shield, any beast entering its arc
+// sleeps the moment it arrives (counterplay every tick, not only on swing
+// ticks — walking blind into the band between swings must not be a death).
+function swingHammer(g, c) {
+    let broke = 0
+    if (CFG.dig) {
+        const bx = Math.floor(c.x), by = Math.floor(c.y - CFG.h) - 1
+        if (cellAt(g, bx, by) === ICE) { g.grid[idx(bx, by)] = EMPTY; broke++ }
+        const p = g.climbers.find(o => o !== c && !o.down)
+        if (p && Math.abs(p.x - c.x) < 1.0 && Math.abs(p.y - c.y) < 2.2) {
+            const px = Math.floor(p.x), py = Math.floor(p.y - CFG.h) - 1
+            if (cellAt(g, px, py) === ICE) { g.grid[idx(px, py)] = EMPTY; broke++ }
+        }
+    }
+    return broke
+}
+
 function newClimber(x, y, id) {
     return { id, x, y, vy: 0, grounded: false, climbing: false, punchT: 0,
         down: false, invuln: 0, onPartner: false, jumps: 0, digs: 0, prevJ: false,
@@ -176,6 +212,13 @@ function goDown(g, c, cause) {
     c.vy = 0
     g.lives--
     g.events.push({ type: 'down', who: c.id, cause })
+    // the bearer who goes down drops the hammer — the mountain returns it to
+    // its post, so a mistake costs the power-up, not the mechanic
+    if (CFG.hammer && g.hammerWho === c.id) {
+        g.hammerT = 0; g.swingT = 0; g.hammerWho = -1
+        g.hammerTaken = false
+        g.events.push({ type: 'hammerLost', who: c.id })
+    }
     if (g.lives <= 0 || !g.climbers.some(o => !o.down)) {
         g.end = 'dead'
         g.events.push({ type: 'over' })
@@ -350,12 +393,25 @@ function stepClimber(g, c, inp, partner) {
         // where that jump exists, so the dodge is a skill, not a lottery.
         if (CFG.beast) {
             for (const e of g.beasts) {
+                if (e.stun > 0) continue   // a sleeping beast cannot down anyone
                 if (Math.abs(c.x - e.x) < CFG.hw + BEAST_HW &&
                     c.y > e.y - BEAST_H && c.y - CFG.h < e.y) {
                     goDown(g, c, 'beast')
                     return
                 }
             }
+        }
+    }
+    // ---- the hammer waits at its post (#9556): first body to reach it
+    // carries it, and it swings on its own clock from the next tick ----
+    if (CFG.hammer && !g.end && !g.hammerTaken && g.hammer) {
+        const [hx, hy] = g.hammer
+        if (Math.abs(c.x - (hx + 0.5)) < 0.5 + CFG.hw && c.y > hy && c.y - CFG.h < hy + 1) {
+            g.hammerTaken = true
+            g.hammerWho = c.id
+            g.hammerT = CFG.hammerTime
+            g.swingT = 0    // the first swing is instant
+            g.events.push({ type: 'hammer', who: c.id, x: hx, y: hy })
         }
     }
     // ---- the carrot ends the mountain ----
@@ -385,9 +441,34 @@ export function step(g, inputs = { a: {}, b: {} }) {
         if (b.x <= b.min) { b.x = b.min; b.dir = 1 }
     }
     for (const e of g.beasts) {
+        if (e.stun > 0) { e.stun--; continue }   // a stunned beast sleeps — and cannot be touched
         e.x += e.dir * e.spd
         if (e.x >= e.max) { e.x = e.max; e.dir = -1 }
         if (e.x <= e.min) { e.x = e.min; e.dir = 1 }
+    }
+
+    // ---- the hammer's own clock (#9556): it runs BEFORE the climbers step,
+    // so a stun lands on the same tick the arc closes and the hazard check
+    // below already sees the sleeping beast ----
+    if (CFG.hammer && g.hammerT > 0 && g.hammerWho >= 0) {
+        const bearer = g.climbers[g.hammerWho]
+        if (bearer && !bearer.down) {
+            if (--g.swingT <= 0) {
+                g.swingT = CFG.hammerSwing
+                const broke = swingHammer(g, bearer)
+                g.events.push({ type: 'swing', who: bearer.id, x: Math.round(bearer.x), y: Math.round(bearer.y), broke })
+            }
+            // the carried hammer is a shield: the arc (1.2) sits a half body
+            // further than the beasts' reach (0.75), so anything that enters
+            // sleeps on arrival — before the hazard check below ever sees it
+            for (const e of g.beasts) {
+                if (e.stun <= 0 && Math.abs(e.x - bearer.x) < 1.2 && Math.abs(e.y - bearer.y) < 1.6) {
+                    e.stun = CFG.hammerStun
+                    g.events.push({ type: 'stun', who: e.id, x: e.x, y: e.y })
+                }
+            }
+            if (--g.hammerT === 0) { g.hammerWho = -1; g.events.push({ type: 'hammerOut' }) }
+        } else { g.hammerT = 0; g.swingT = 0; g.hammerWho = -1 }
     }
 
     const [a, b] = g.climbers
@@ -420,6 +501,11 @@ export function makeGame(level) {
         climbers: [newClimber(level.spawn.x, level.spawn.y, 0), newClimber(level.spawn.x, level.spawn.y, 1)],
         birds: (level.birds || []).map((b, i) => ({ id: i, ...b, dir: b.dir || 1 })),
         beasts: mkBeasts(level),
+        hammer: level.hammer ? [...level.hammer] : null,
+        hammerTaken: false,
+        hammerWho: -1,
+        hammerT: 0,
+        swingT: 0,
         lives: level.lives ?? CFG.lives,
         score: level.score || 0,
         tick: 0,
