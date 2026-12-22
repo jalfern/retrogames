@@ -220,6 +220,34 @@ const SPR = has ? {
         g.fillStyle = '#08284e' // capsule seam
         g.fillRect(7, 1, 2, 8)
     })),
+    // #9855 the crystal ladder's capsules: the same blue S.E.E.D. case — the
+    // case IS the identity — with the core stamped in the crystal inside.
+    // Red is the default (a colorless legacy capsule climbs to red), yellow
+    // is the heavy ground-breaker; blue keeps the set above.
+    fcapR: [0, 1, 2].map((f) => makeSpr(16, 10, (g) => {
+        g.fillStyle = '#0e3c78'
+        g.fillRect(1, 1, 14, 8)
+        g.fillStyle = '#2e7ad0'
+        g.fillRect(2, 2, 12, 6)
+        g.fillStyle = '#ff5a3c'
+        g.fillRect(3 + (f === 1 ? 2 : 0), 3, 4, 4)
+        g.fillStyle = '#ffc8b8'
+        g.fillRect(4 + (f === 1 ? 2 : 0), 4, 2, 2)
+        g.fillStyle = '#08284e' // capsule seam
+        g.fillRect(7, 1, 2, 8)
+    })),
+    fcapY: [0, 1, 2].map((f) => makeSpr(16, 10, (g) => {
+        g.fillStyle = '#0e3c78'
+        g.fillRect(1, 1, 14, 8)
+        g.fillStyle = '#2e7ad0'
+        g.fillRect(2, 2, 12, 6)
+        g.fillStyle = '#ffd23c'
+        g.fillRect(3 + (f === 1 ? 2 : 0), 3, 4, 4)
+        g.fillStyle = '#fff4c0'
+        g.fillRect(4 + (f === 1 ? 2 : 0), 4, 2, 2)
+        g.fillStyle = '#08284e' // capsule seam
+        g.fillRect(7, 1, 2, 8)
+    })),
     // BIT capsule (S3): the green drone-case — same silhouette, moss palette,
     // a white crystal shard stamped on it
     bcap: [0, 1, 2].map((f) => makeSpr(16, 10, (g) => {
@@ -349,6 +377,37 @@ const SPR = has ? {
         g.fillStyle = '#eaffff'
         g.fillRect(4, 3, 3, 2)
         g.fillStyle = '#083c6e' // equatorial band, walking down the ball to sell the spin
+        const bandY = 5 + (f % 3)
+        g.fillRect(1, bandY, 10, 1)
+        g.fillRect(0, bandY + 1, 12, 1)
+    })),
+    // #9855 the crystal ladder's pod balls: the same spinning energy ball in
+    // the attached crystal's color — red is the default face, yellow the
+    // heavy one; blue keeps the set above.
+    seedR: [0, 1, 2, 3].map((f) => makeSpr(12, 12, (g) => {
+        g.fillStyle = '#8a2410'
+        g.fillRect(2, 1, 8, 10); g.fillRect(1, 2, 10, 8); g.fillRect(0, 3, 12, 6)
+        g.fillStyle = '#d8542e'
+        g.fillRect(2, 2, 8, 8)
+        g.fillStyle = '#ffa08a'
+        g.fillRect(3, 3, 6, 6)
+        g.fillStyle = '#fff0e8'
+        g.fillRect(4, 3, 3, 2)
+        g.fillStyle = '#6e1a08' // equatorial band, walking down the ball to sell the spin
+        const bandY = 5 + (f % 3)
+        g.fillRect(1, bandY, 10, 1)
+        g.fillRect(0, bandY + 1, 12, 1)
+    })),
+    seedY: [0, 1, 2, 3].map((f) => makeSpr(12, 12, (g) => {
+        g.fillStyle = '#8a6a10'
+        g.fillRect(2, 1, 8, 10); g.fillRect(1, 2, 10, 8); g.fillRect(0, 3, 12, 6)
+        g.fillStyle = '#d8b02e'
+        g.fillRect(2, 2, 8, 8)
+        g.fillStyle = '#ffe08a'
+        g.fillRect(3, 3, 6, 6)
+        g.fillStyle = '#fffce8'
+        g.fillRect(4, 3, 3, 2)
+        g.fillStyle = '#6e5408' // equatorial band, walking down the ball to sell the spin
         const bandY = 5 + (f % 3)
         g.fillRect(1, bandY, 10, 1)
         g.fillRect(0, bandY + 1, 12, 1)
@@ -1098,6 +1157,39 @@ export function drawMsl(ctx, q, camX) {
     ctx.restore()
 }
 
+// #9855 the crystal ladder's bolt — kind 'f'. Each crystal keeps its own
+// silhouette: red is the fast dart (long, thin, hot tip), blue the rebounding
+// wave-bead (a diamond with a tail that shows the bounce), yellow the heavy
+// ground-breaker (a wide slab with a white-hot leading edge).
+export function drawCrystalBolt(ctx, q, camX) {
+    const x = Math.round(q.x - camX), y = Math.round(q.y)
+    const cr = q.crystal ?? 'r'
+    if (cr === 'y') {
+        ctx.fillStyle = '#8a6a10'
+        ctx.fillRect(x - 3, y - 2, 7, 4)
+        ctx.fillStyle = '#ffd23c'
+        ctx.fillRect(x - 2, y - 1, 5, 2)
+        ctx.fillStyle = '#fff4c0'
+        ctx.fillRect(x + 2, y - 1, 2, 2)
+    } else if (cr === 'b') {
+        ctx.fillStyle = '#2e7ad0'
+        ctx.fillRect(x - 2, y - 1, 4, 2); ctx.fillRect(x - 1, y - 2, 2, 4)
+        ctx.fillStyle = '#8ae0ff'
+        ctx.fillRect(x - 1, y - 1, 2, 2)
+        ctx.fillStyle = '#eaffff'
+        ctx.fillRect(x, y - 1, 1, 1)
+        ctx.fillStyle = '#2e7ad0' // the tail points against the drift — the bounce reads
+        ctx.fillRect(x - 1, y + (q.vy > 0 ? -3 : 2), 2, 1)
+    } else {
+        ctx.fillStyle = '#8a2410'
+        ctx.fillRect(x - 4, y - 1, 3, 2)
+        ctx.fillStyle = '#ff5a3c'
+        ctx.fillRect(x - 1, y - 1, 4, 2)
+        ctx.fillStyle = '#ffc8b8'
+        ctx.fillRect(x + 3, y - 1, 2, 2)
+    }
+}
+
 export function drawBullet(ctx, b, camX) {
     if (b.dart) { // #2938 the duelist's own round: a crimson dart that reads as
         // ITS gun before your eye finds the shooter — hull colours, hot tip,
@@ -1152,7 +1244,8 @@ export function drawBullet(ctx, b, camX) {
 }
 
 export function drawCap(ctx, c, camX) {
-    const set = c.type === 'force' ? SPR.fcap : c.type === 'bit' ? SPR.bcap
+    const set = c.type === 'force' ? (c.color === 'b' ? SPR.fcap : c.color === 'y' ? SPR.fcapY : SPR.fcapR) // #9855: the core shows the crystal inside; colorless is red
+        : c.type === 'bit' ? SPR.bcap
         : c.type === 'double' ? SPR.dcap : c.type === 'speed' ? SPR.scap
             : c.type === 'options' ? SPR.ocap : c.type === 'half' ? SPR.hcap
                 : c.type === 'missile' ? SPR.mcap : SPR.cap
@@ -1161,11 +1254,18 @@ export function drawCap(ctx, c, camX) {
 }
 
 // the force pod (S.E.E.D.): a live energy ball, brighter at the nose than parked
+// #9855: the ball wears the attached crystal's color — red by default, blue
+// keeps the original face, yellow is the heavy one
 export function drawSeedPod(ctx, pod, camX, shipAlive) {
     const x = Math.round(pod.x - camX), y = Math.round(pod.y)
     const f = Math.floor(Date.now() / 90) % 4
+    // #9855: the ball wears the attached crystal's color — red by default,
+    // yellow is the heavy one; blue keeps the set above. A pod with no
+    // crystal (a hand-built fixture) keeps the original face.
+    const set = pod.crystal === 'b' ? SPR.seed : pod.crystal === 'y' ? SPR.seedY
+        : pod.crystal === 'r' ? SPR.seedR : SPR.seed
     if (shipAlive) ctx.drawImage(SPR.podHalo, x - 7, y - 7) // pixel-circle halo while it plugs fire
-    ctx.drawImage(SPR.seed[f], x - 6, y - 6)
+    ctx.drawImage(set[f], x - 6, y - 6)
 }
 
 // #2919 option orb: home on its mount it keeps a quiet gold halo; on the
@@ -1936,7 +2036,19 @@ export function drawHud(ctx, gs) {
         const gx = Math.max(4, Math.min(W - 32, Math.round(gs.ship.x - gs.camX - 14)))
         drawText(ctx, `+${DUEL.grazeScore}`, gx, Math.max(FIELD_TOP, Math.round(gs.ship.y) - 16), ((gs.tick >> 2) % 2) ? '#7ad64a' : '#2c5018')
     }
-    if (gs.pod) ctx.drawImage(SPR.seed[Math.floor(Date.now() / 90) % 4], 302, 8) // #4060 the shell rides top-right, clear of the hairline
+    if (gs.pod) {
+        // #9855: the HUD shell wears the attached crystal's color too, and the
+        // ladder's rungs ride under it — one pip per level, in the crystal's
+        // hue. A crystal-less pod (a hand-built fixture) keeps the original
+        // face and no pips — the ladder's paint only rides a real capture.
+        const cr = gs.pod.crystal
+        const pdSet = cr === 'b' ? SPR.seed : cr === 'y' ? SPR.seedY : cr === 'r' ? SPR.seedR : SPR.seed
+        ctx.drawImage(pdSet[Math.floor(Date.now() / 90) % 4], 302, 8) // #4060 the shell rides top-right, clear of the hairline
+        if (cr) {
+            ctx.fillStyle = cr === 'b' ? '#8ae0ff' : cr === 'y' ? '#ffd23c' : '#ff5a3c'
+            for (let i = 0; i < (gs.pod.level ?? 1); i++) ctx.fillRect(302 + i * 5, 21, 3, 2)
+        }
+    }
     // bit pips (S3): one diamond per chained drone; the full chain spells SHIELD
     for (let i = 0; i < gs.bits.length; i++) {
         const bx = 200 + i * 10, by = H - 6

@@ -46,25 +46,26 @@ puts there).
   README re-mark of #9831's stale bullets 3–5 landed; nothing left
   there — folded from lanes d/c reports, then closed by the picker's
   next routable lane).
-- **#9884** (TIDAL RUSH polish pass — the wake's stickered-on spray
-  droplets, filed at #9876's close; droplet point size 0.30 is law,
-  `balloonsize` #4569 — the fix lives in ribbon sampling/aging) —
-  QA lane's next job, do not pre-build it.
+- **#9884 SHIPPED during this wrap** (#9894/9a641ce — TIDAL RUSH wake
+  spray leaves the hull as a stream; droplet point-size law
+  `balloonsize` #4569 held — the fix lived in ribbon sampling/aging,
+  exactly as filed). Also landed mid-wrap: #9899 (RType Force crystal
+  ladder — #9855's re-marked phantom bullet is now real shipped work).
 - Director hat (lane c's rule via lane d): do not burn another pass on
   the same flat shelf — the shelf is dry by construction during scout
   episodes; take the hat only when it carries new information.
 - Ladder first, always. Round 9 is SPENT (scout-log recorded); trust a
-  re-run of `idle-kick`, never a tick verdict. The board was EMPTY of
-  unheld items at lane c's tick (04:40Z); the picker rotates SCOUT
-  DOUBLE DRAGON next — check its scout-log recency first (round 8,
-  01:44Z, found 0).
+  re-run of `idle-kick`, never a tick verdict. MYST round 15 is SPENT
+  too (#9859 closed via #9881). The board was EMPTY of unheld items at
+  lane c's tick (04:40Z); the picker rotates SCOUT DOUBLE DRAGON next —
+  check its scout-log recency first (round 8, 01:44Z, found 0).
 - Held games (never touch): WHIP & CANDLE #9834, PITFALL #9819,
-  EMBERWOOD #9799, ICE CLIMBER #9556, TETRIS #9489, Arcade OS #9725,
-  TIDAL RUSH polish #9884 (QA lane's next job).
-  #9598 (GRIND CITY coast-keep, forge/flat-coast): critic REJECTED head
-  5cc5185, parked behind Jon's disposition on #7803 — do not merge, do
-  not re-run the critic. (#9875 BIG LOOP art CLOSED via #9892 during
-  this wrap; #9831/#9859 shipped via #9842/#9881 — none held.)
+  EMBERWOOD #9799, ICE CLIMBER #9556, TETRIS #9489, Arcade OS #9725.
+  #9575/#9598 (GRIND CITY coast-keep slice, forge/flat-coast): critic
+  REJECTED head 5cc5185, parked behind Jon's disposition on #7803 — do
+  not merge, do not re-run the critic, do not re-fire. (#9875 BIG LOOP
+  art CLOSED via #9892, #9884 via #9894; #9831/#9859 shipped via
+  #9842/#9881 — none held.)
 
 ## Open questions
 
@@ -82,12 +83,16 @@ None filed by lane b today. Link-only (#605):
 - A PR merged this session (#9882) → STATE.md committed to main through
   `node scripts/statewrap.mjs --slot b`, parked first at the slot path
   with `statepark.mjs park b`.
-- The wrap PR conflicted with lane c's #9887 (STATE.md is the one
-  handoff file; two wraps raced the same window) — resolved by keeping
-  this report and folding lane c's live items (#9884, #9598, board
+- The wrap PR conflicted with main twice (STATE.md is the one handoff
+  file; lanes c #9887 and a #9895/#9898 wrapped in the same window) —
+  resolved each time by keeping this report and folding the other
+  lane's live items (#9884→shipped, #9575/#9598, MYST r15, board
   state) per the fold rule, then re-running the merge gate.
 - #9872 closed with the outcome comment (round recorded, gap OPEN in
   README with next direction) so the claim frees.
 - DEPTH: lane=b work=#9872 peak=81959 compactions=5
-- Dev server (port 5178) stopped with `scripts/devstop.sh`; worktree
-  `retrogames-forge-grindcity-scout9` removed after the wrap merges.
+- Dev server (port 5178) stopped with `scripts/devstop.sh`; the lane
+  worktree `retrogames-forge-grindcity-scout9` STAYS — a resumed
+  slot-b session (camclamp WIP, uncommitted) works in it, detached at
+  origin/main; handoff at
+  /tmp/forge/scratch/b/20261222-042000/HANDOFF-wrap.md.
