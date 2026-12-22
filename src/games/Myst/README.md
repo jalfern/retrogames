@@ -345,7 +345,7 @@ was played as a player would — attract on a real key, a desktop tour of all 28
 settled arrival frames at 1280×720 with ray probes naming the surfaces under
 the suspect pixels, and the suspect frames read at full resolution; zero
 pageerrors across every run. Bullet 1 is the top gap: built + shipped in this
-PR. Bullet 2 stays open as of this note; closed after it by the QA lane
+PR (#9827). Bullet 2 stays open as of this note; closed after it by the QA lane
 (#9835, slateG arrival bed). Ruled out by probe, not by eye: the towerBase drum
 (the BackSide shell is real and lit — the frame reads as a dim stone drum, not
 open sky), the selGate/selTop foreground sheets (the gravel beds seen at a
@@ -375,7 +375,7 @@ curbs and boulders do read at the lip), and the selTop moon's pale neighbour
    the bottom ~45% of the frame: the island ends at the waterline and the ground
    under the player's feet is a void, not slate. The sea, the moored hull and
    the observatory all read; the frame's foreground does not.
-   **CLOSED by QA lane gpu3090 (#9835)** — the arrival bed now wears its own
+   **CLOSED (#9835, QA lane gpu3090)** — the arrival bed now wears its own
    slate: `PAL.slateG`/`TX.slateG`, the same blue-over-green-over-red family as
    `stoneG` with 2-3x the linear headroom, on the stoneship `terrainField`
    only, so the shore tint's ~0.45x teal multiply lands as readable wet dark
