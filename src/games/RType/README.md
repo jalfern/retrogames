@@ -510,7 +510,7 @@ for the next lane.
    hold hook.
 
 2. **The M pod is a one-visit in the campaign — the arcade's standing
-   item.** SHIPPED by #9855 (QA studio, 2026-12-22) — and the scout's
+   item.** SHIPPED (#9855, QA studio, 2026-12-22) — and the scout's
    "one visit" undercounted it: the single `mcap` rode leg 1 at scroll
    940, PAST the Phase-1 lock (`STAGE_END` 900), and the schedule stops
    firing at the lock — the pod was a ghost, zero visits for every pilot
