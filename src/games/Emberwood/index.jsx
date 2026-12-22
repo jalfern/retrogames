@@ -470,7 +470,7 @@ export default function Emberwood() {
                     // #2447: the foe must SURVIVE the swing. A 1-hp cinderling died on the
                     // hit tick, so its billboard was gone before any tinted frame rendered
                     // and the hit-tell gate could never see the tint (seen=0 forever).
-                    e.hp = 3 // blade-less swings bite 1 — it takes two, wearing the tint between
+                    e.hp = 3 // swings bite 1 — it takes three, wearing the tint between
                     // +y is up, so the hero seats above the foe and must face 'up' to swing
                     // onto it (verified at the sim: 'down' from y+12 lands 25px away). The
                     // #2440 note had this inverted — unprovable while the leg was SKIPped.
