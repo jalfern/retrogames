@@ -205,22 +205,36 @@ export function drawTube(ctx, g, tick, opts = {}) {
     ctx.restore()
 
     // ridge chevrons (diamond tubes): bulging mid-depth lines on alternating faces
+    // #9987 round 3: these were the tube's last unlit strokes — a 1px flat line
+    // at 65% next to the glowing spokes and hoops read as a scratch on glass,
+    // and the ridge is the diamond cabinet's signature geometry. Same stroke
+    // language as the hoops now: a wide halo pass under a bright core, sampled
+    // finer so the bulge curves instead of kinking. Geometry and hue unchanged.
     if (g.ridge) {
-        ctx.globalAlpha = 0.65 * a
-        ctx.strokeStyle = col(0.5)
-        for (let i = 0; i < n; i += 2) {
+        ctx.save()
+        const cc = col(0.5)
+        ctx.shadowColor = cc
+        ctx.shadowBlur = 7
+        const chevron = (i) => {
             ctx.beginPath()
-            for (let k = 0; k <= 3; k++) {
-                const A = i + (k / 3)
-                const t = 0.5
+            for (let k = 0; k <= 6; k++) {
+                const A = i + (k / 6)
                 const th = angAt(g, A)
-                const r = radAt(t) + 26 * Math.sin(Math.PI * (k / 3))
+                const r = radAt(0.5) + 26 * Math.sin(Math.PI * (k / 6))
                 const x = CX + Math.cos(th) * r
                 const y = CY + Math.sin(th) * r
                 if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
             }
             ctx.stroke()
         }
+        ctx.strokeStyle = colA(0.5, 0.2 * a)
+        ctx.lineWidth = 4.5
+        for (let i = 0; i < n; i += 2) chevron(i)
+        ctx.strokeStyle = cc
+        ctx.lineWidth = 1.6
+        ctx.globalAlpha = 0.85 * a
+        for (let i = 0; i < n; i += 2) chevron(i)
+        ctx.restore()
         ctx.globalAlpha = a
     }
 

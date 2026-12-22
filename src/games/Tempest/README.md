@@ -178,3 +178,17 @@ hoop alphas 0.5/0.68 → 0.66/0.84 with 1.3/1.45 px strokes and 7 px glow.
 The far stop stays 0.18 (≤0.2, the tempestcheck #3617 gate — 63/63 green) so
 the depth fade still carries the perspective. Sim untouched; hits still live
 in (A, t) units.
+
+## #9987 round 3 — the ridge lights up (QA, 2026-12-22)
+
+Fresh rung-7 pass (play / fire / diamond-wave screenshots + sameness sheet vs
+qbert & galaga): sameness still passes, and the diamond wave showed the last
+unlit stroke in the tube — the ridge chevrons drew as a 1 px flat 65% line
+next to the now-glowing spokes and hoops, reading as a scratch on glass while
+the ridge is the diamond cabinet's signature geometry. Art-only fix in
+`drawTube`: the chevron pass now speaks the hoops' stroke language — a 4.5 px
+halo at 0.2 alpha under a 1.6 px 0.85-alpha core, 7 px glow, sampled at 7
+points so the bulge curves instead of kinking. Hue rides the colorizer
+(`col(0.5)`) as before, geometry and the bulge amplitude are untouched, and
+the #3617 gates only exercise `ridge: 0` tubes (63/63 green). Sim untouched;
+hits still live in (A, t) units.
