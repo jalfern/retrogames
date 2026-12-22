@@ -6473,7 +6473,7 @@ const defuseConsent = async (page) => {
         const proto = CanvasRenderingContext2D.prototype
         const orig = proto.fillRect
         proto.fillRect = function (x, y, w, h) {
-            if (w === 1 && h === 3 && y > 40 && String(this.fillStyle) === '#2f5fd0') window.__chev++
+            if (w === 1 && h === 3 && y > 40 && String(this.fillStyle) === '#c8302f') window.__chev++
             return orig.apply(this, arguments)
         }
     })
@@ -6891,7 +6891,7 @@ const defuseConsent = async (page) => {
     r.check('#3007 …and it stays under the fight — the descent peaks ≤0.6× a single hit\'s amplitude (hits are still the loudest voice on the street)',
         res.backPeak <= 0.6 * res.hitPeak, `back=${res.backPeak.toFixed(3)} hit=${res.hitPeak.toFixed(3)}`)
 }
-{ // item 4 — the shout heard on a re-seat: P2 BACK (bright blue), not PLAYER 2
+{ // item 4 — the shout heard on a re-seat: P2 BACK (bright red), not PLAYER 2
     const page = await openGame(browser, { url: `${BASE}/double-dragon?nointro=1&seed=31`, hook: '__ddTest', wait: 600 })
     const errs = []
     page.on('pageerror', (e) => errs.push(e.stack || e.message))
@@ -6903,9 +6903,9 @@ const defuseConsent = async (page) => {
         proto.fillRect = function (x, y, w, h) {
             if (y >= 70 && y <= 92 && h <= 16) {
                 const c = String(this.fillStyle)
-                if (c === '#5a8ae8' && window.__ph === 'join') window.__b.join++
-                if (c === '#8fd0ff' && window.__ph === 'back') window.__b.back++
-                if (c === '#5a8ae8' && window.__ph === 'back') window.__b.joinAgain++
+                if (c === '#ff5a52' && window.__ph === 'join') window.__b.join++
+                if (c === '#ff8a82' && window.__ph === 'back') window.__b.back++
+                if (c === '#ff5a52' && window.__ph === 'back') window.__b.joinAgain++
             }
             return ofill.apply(this, arguments)
         }
@@ -6930,7 +6930,7 @@ const defuseConsent = async (page) => {
     await page.waitForTimeout(900)
     await page.evaluate(() => { window.__ph = 'off' })
     const b = await page.evaluate(() => window.__b)
-    r.check('#3007 the cabinet shouts the right word: first seating paints PLAYER 2 (deep blue) and the return paints P2 BACK (flare blue) — never the arrival word a second time',
+    r.check('#3007 the cabinet shouts the right word: first seating paints PLAYER 2 (deep red) and the return paints P2 BACK (flare red) — never the arrival word a second time',
         seated && handed && reseated && b.join >= 1 && b.back >= 1 && b.joinAgain === 0,
         `join=${b.join} back=${b.back} joinAgain=${b.joinAgain}`)
     r.check('#3007 shout-grammar leg clean: zero page errors', errs.length === 0, errs.join(' | ') || 'clean')
