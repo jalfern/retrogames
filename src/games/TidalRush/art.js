@@ -1504,23 +1504,16 @@ export function wakeStep(w, dt, storm = 0, budget = 1, ctx = null) {
         // #6168 rung 10 — ride the swell: the surface height at THIS point now,
         // not the height it was emitted at. Troughs pool the line (fm > 1),
         // crests stretch it thin (fm < 1) — the foam samples the sea it cut.
-        // #9848 bullet 1 — DRAG: resample the section against the ridden
-        // table. The centreline snakes as the foam dies: one coherent wave
-        // along the trail (the glint's own smooth phase, so neighbouring
-        // sections shear together instead of speckling), amplitude growing
-        // with age and scaled by the live swell this foam cut through. The
-        // ride below then samples the surface at the DRAGGED position, not
-        // at the emit stamp — the trail moves like churn, not a decal.
+        // #9848 bullet 1 — DRAG: the section is resampled against the ridden
+        // table as a RENDER offset: the centreline snakes as the foam dies
+        // (one coherent wave along the trail — the glint's own smooth phase —
+        // amplitude growing with age and the storm blend), while the ride
+        // above keeps sampling the surface at the emit stamp the pin holds.
         // No-ctx law untouched: the flat fallback stays byte-identical.
+        let swx = 0, swz = 0
         if (ctx) {
-            // fixtures that hand-build pts (the rung-10 ride pins) never went
-            // through wakePush — stamp the emit baseline on first sight.
-            if (p.bx === undefined) { p.bx = p.x; p.bz = p.z }
-            // swell scale rides the storm blend (ctx.a/b are WAVE ARRAYS, not
-            // scalars — never sum them): whitecap water snakes harder.
             const sw = 0.26 * t * (0.7 + 0.5 * storm) * Math.sin(p.ph + p.age * 1.9)
-            p.x = p.bx + px * sw
-            p.z = p.bz + pz * sw
+            swx = px * sw; swz = pz * sw
         }
         const ride = ctx ? wakeRideY(p.x, p.z, ctx.t, ctx.a, ctx.b, frontW(p.x, p.z, ctx.fr)) : p.y
         const ea = foam * tw * 0.70 * (1 - storm * 0.38) * budget * p.fm // crest-line alpha (the bright V arms); storm keeps headroom (#3349), convergence steps back (#3368), the swell it was cut through modulates (#6168 rung 10)
@@ -1538,7 +1531,7 @@ export function wakeStep(w, dt, storm = 0, budget = 1, ctx = null) {
         const lanes = [[-hw * 1.3, 0], [-hw, ea], [-hw * 0.68, ea * 0.22], [0, ea * 0.07], [hw * 0.68, ea * 0.22], [hw, ea], [hw * 1.3, 0]]
         for (let l = 0; l < 7; l++) {
             const o = lanes[l][0]
-            pos[(j + l) * 3] = p.x + px * o; pos[(j + l) * 3 + 1] = ride; pos[(j + l) * 3 + 2] = p.z + pz * o
+            pos[(j + l) * 3] = p.x + px * o + swx; pos[(j + l) * 3 + 1] = ride; pos[(j + l) * 3 + 2] = p.z + pz * o + swz
             col[(j + l) * 4] = l === 3 ? r * 0.94 : r
             col[(j + l) * 4 + 1] = l === 3 ? g * 0.98 : g
             col[(j + l) * 4 + 2] = bb
