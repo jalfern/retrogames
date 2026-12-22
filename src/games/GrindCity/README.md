@@ -3464,8 +3464,11 @@ presentation: no physics value moves, so the pin family stands byte-identical
 - **Honest gaps left**: the corridor test keys on z alone — a rider grounded
   on the trench floor (dropped in, failed) is steered to the north landing
   while climbing out; the landing is the pad under the witness line's arc,
-  not the only survivable one; the letter legs are untouched (nearest, not
-  best — slice 56's still-open gap).
+  not the only survivable one; ~~the letter legs are untouched (nearest, not
+  best — slice 56's still-open gap)~~ CLOSED by #9933: the letter legs ride
+  the best survivable line — the nearest letter whose straight approach stays
+  off the trench hole wins the leg (nearest stands as the honest fallback
+  when every line crosses, e.g. a rider stalled in the pit).
 - **Harness**: grindcheck ALL GREEN (+6 rows: lip-on-the-kicker terrain check
   recomputed from `parkHeight`, the airborne hand-over with landing-past-z1
   arithmetic and an independent solidity check, re-arm + never-the-void over

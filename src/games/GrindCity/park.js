@@ -3032,12 +3032,12 @@ export const nextObjective = (letters, gapDone, x, z, y = null, hdg = null, spot
         // #9933: the leg rides the best survivable line, not merely the
         // nearest pad. A letter whose straight approach crosses the void is
         // a flight the arrow does not owe the rider — the gap hand-over owns
-        // flights, and only once the word is spelled. Prefer the nearest
+        // flights, and only once the word is spelled. Prefer the NEAREST
         // letter whose line stays off the hole; if every line crosses it (a
-        // rider stalled in the pit), nearest stands as the honest least-bad
-        // aim. The corridor laws below are untouched — this re-cut only
-        // re-orders the letter legs.
-        if (!bestLeg && !crossesVoid(x, z, l.x, l.z)) bestLeg = { kind: 'letter', k: l.k, x: l.x, z: l.z, y: l.y, d }
+        // rider stalled in the pit, or one ringed by the pipe's own floor),
+        // nearest stands as the honest least-bad aim. The corridor laws
+        // below are untouched — this re-cut only re-orders the letter legs.
+        if (!crossesVoid(x, z, l.x, l.z) && (!bestLeg || d < bestLeg.d)) bestLeg = { kind: 'letter', k: l.k, x: l.x, z: l.z, y: l.y, d }
     }
     if (bestLeg) return bestLeg
     if (best) return best

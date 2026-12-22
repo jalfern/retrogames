@@ -216,7 +216,7 @@ if (MUTI > -1 && !MUT) {
         'holdsteal', 'proofblind', 'ladderblind', 'burnblind', 'laddercut', 'noladder',
         'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore',
         'flipbeat', 'dflipbeat', 'askshort', 'daskdead', 'askwire', 'noflipearn', 'nodflipearn',
-        'arrownext', 'fliplane', 'pitblind',
+        'arrownext', 'arrownearest', 'fliplane', 'pitblind',
         'flowblind', 'flowgift', 'flowflat', 'flowtier', 'flowdeaf', 'flowgun', 'flowstale',
         'flowvoicenoise', 'flowbeddead', 'flowwiring', 'flowbedoff', 'flowchipvanish',
         'giftflat', 'giftnoise', 'giftpeak', 'giftwire', 'giftcard', 'giftcontract',
@@ -13462,7 +13462,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 // flipped to farthest — the hunts-the-nearest law goes red.
 {
     const parkRaw56 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
-    const pSrc56 = MUT === 'arrownext' ? parkRaw56.replace('if (!best || d < best.d)', 'if (!best || d > best.d)') : parkRaw56
+    const pSrc56 = MUT === 'arrownext' ? parkRaw56.replace('if (!best || d < best.d)', 'if (!best || d > best.d)')
+        : MUT === 'arrownearest' ? parkRaw56.replace('if (bestLeg) return bestLeg', 'if (bestLeg && false) return bestLeg')
+        : parkRaw56
     const PN = pSrc56 === parkRaw56
         ? { nextObjective, GAP_LIP, GAP_LAND }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc56).toString('base64'))
@@ -13485,6 +13487,37 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const n = nearest(x, z, {})
             return r && r.kind === 'letter' && r.k === n.k && Math.abs(r.d - n.d) < 1e-9
         }))
+    // #9933: the best-leg re-cut — the leg rides the best survivable line,
+    // not merely the nearest pad. Independent recomputation: the void-line
+    // test is re-implemented here from parkHeight + GAP.floor (0.5 m samples,
+    // endpoints excluded — the same grammar crossesVoid rides, but the row
+    // never asks the selector to grade its own arithmetic).
+    const voidLine = (x0, z0, x1, z1) => {
+        const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.5))
+        for (let i = 1; i < n; i++) {
+            const t = i / n
+            if (parkHeight(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) < GAP.floor) return true
+        }
+        return false
+    }
+    const bestLegOf = (x, z, got) => {
+        let b = null, bl = null
+        for (const l of LETTERS) {
+            if (got[l.k]) continue
+            const d = Math.hypot(x - l.x, z - l.z)
+            if (!b || d < b.d) b = { k: l.k, d }
+            if (!voidLine(x, z, l.x, l.z) && (!bl || d < bl.d)) bl = { k: l.k, d }
+        }
+        return (bl || b).k
+    }
+    ok('#9933 the letter legs ride the best survivable line, not merely the nearest pad — a letter whose straight approach crosses the trench hole loses to the nearest letter whose line stays off it (K banked at the lip (5,3.8): A is nearest across the void at 9.2 m, E rides clear at 17.7 m and wins the leg); a rider every line crosses falls back to nearest (in the pit at (5,7): K on the lip). prove-red: MUT=arrownearest restores nearest-first letter-leg selection and this row reddens while the five-post nearest-law row and the witness line stand',
+        (() => {
+            const posts9933 = [[[5, 3.8], { K: true }], [[5, 7], {}]]
+            return posts9933.every(([[x, z], got]) => {
+                const r = PN.nextObjective(got, false, x, z)
+                return r && r.kind === 'letter' && r.k === bestLegOf(x, z, got)
+            })
+        })())
     ok('#3941 slice 56 never points at a banked letter: dropping any ONE letter from the hunt re-targets another, never the collected one',
         LETTERS.every(l => {
             const r = PN.nextObjective({ [l.k]: true }, false, 0, 0)
