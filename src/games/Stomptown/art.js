@@ -26,7 +26,8 @@ export function hexA(hex, a) {
 // Volume-shading helpers for the monster cast (#5064): the MODERN bar asks for
 // materials and light, so bodies get a dusk key (radial, upper-back) and a
 // street-side ambient occlusion — all mixed from the monster's own three
-// colors, original and generated in code.
+// colors, original and generated in code. The star out-draws the set (#10172):
+// the key's shadow side is lifted off the night band and the AO softened.
 export function mixHex(a, b, t) {
     const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16)
     const ch = (sh) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t)
@@ -34,16 +35,31 @@ export function mixHex(a, b, t) {
 }
 function bodyGrad(ctx, cx, cy, rx, ry, m) {
     const g = ctx.createRadialGradient(cx - rx * 0.45, cy - ry * 0.55, rx * 0.15, cx, cy, rx * 1.55)
-    g.addColorStop(0, mixHex(m.ac, m.glow, 0.55))
-    g.addColorStop(0.45, m.ac)
-    g.addColorStop(1, mixHex(m.ac, m.dark, 0.75))
+    g.addColorStop(0, mixHex(m.ac, m.glow, 0.62))
+    g.addColorStop(0.45, mixHex(m.ac, m.glow, 0.18))
+    g.addColorStop(1, mixHex(m.ac, m.dark, 0.55))
     return g
 }
 function bodyAO(ctx, cx, cy, rx, ry, m) {
     const g = ctx.createRadialGradient(cx, cy + ry * 0.3, ry * 0.25, cx, cy + ry * 0.5, ry * 1.2)
     g.addColorStop(0, 'rgba(0,0,0,0)')
-    g.addColorStop(1, hexA(m.dark, 0.55))
+    g.addColorStop(1, hexA(m.dark, 0.42))
     return g
+}
+
+// The sun (fixed at W*0.68 in drawSky) is the field's key light: a warm rim on
+// the sun-facing edge of each mass ties the play field into the sky's light
+// story, so the star — and its face — read at a glance (#10172). `side` is in
+// the monster's LOCAL space: the caller flips the screen side by p.facing.
+function sunRim(ctx, cx, cy, rx, ry, side, warm, rot = 0) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = hexA(warm, 0.55)
+    ctx.lineWidth = 2.5
+    ctx.lineCap = 'round'
+    const a0 = side > 0 ? -Math.PI / 2 : Math.PI / 2
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx + 0.5, ry + 0.5, rot, a0, a0 + Math.PI); ctx.stroke()
+    ctx.restore()
 }
 
 // decorative skyline rows (builder takes an rng so this module stays pure)
@@ -744,7 +760,19 @@ export function drawMonster(ctx, gs, t) {
     glowPool.addColorStop(0, hexA(m.glow, 0.20)); glowPool.addColorStop(1, hexA(m.glow, 0))
     ctx.fillStyle = glowPool
     ctx.beginPath(); ctx.ellipse(x, y + 6, 54, 15, 0, 0, 6.28); ctx.fill()
+    // backlight halo: sky-light bleeding from behind the silhouette, strongest
+    // right at the outline so the star separates from any background — night
+    // band, tower facade or haze (#10172)
+    const halo = ctx.createRadialGradient(x, y - 64, 26, x, y - 64, 92)
+    halo.addColorStop(0, hexA(m.glow, 0.20)); halo.addColorStop(0.55, hexA(m.glow, 0.10))
+    halo.addColorStop(1, hexA(m.glow, 0))
+    ctx.fillStyle = halo
+    ctx.beginPath(); ctx.ellipse(x, y - 64, 96, 100, 0, 0, 6.28); ctx.fill()
     ctx.restore()
+    // the sun's screen side, flipped back into local space (the transform
+    // scales x by p.facing) — the warm rim follows the fixed sun (#10172)
+    const side = (W * 0.68 >= x ? 1 : -1) * p.facing
+    const warm = pal(gs.cityIndex).sun[0]
     const hurt = p.hurtT > 0 && Math.floor(t * 20) % 2 === 0
     const land = p.landT > 0 ? p.landT / 8 : 0
     const punchSquash = punchP > 0 ? Math.sin(Math.min(1, punchP) * Math.PI) * 0.12 : 0
@@ -776,6 +804,7 @@ export function drawMonster(ctx, gs, t) {
         ctx.beginPath(); ctx.ellipse(0, -66, 34, 38, 0, 0, 6.28); ctx.fill()
         ctx.fillStyle = bodyAO(ctx, 0, -66, 34, 38, m)
         ctx.beginPath(); ctx.ellipse(0, -66, 34, 38, 0, 0, 6.28); ctx.fill()
+        sunRim(ctx, 0, -66, 34, 38, side, warm)
         ctx.fillStyle = hexA(m.glow, 0.16)
         ctx.beginPath(); ctx.ellipse(-9, -78, 13, 17, -0.3, 0, 6.28); ctx.fill()
         ctx.strokeStyle = hexA(m.glow, 0.8); ctx.lineWidth = 3; ctx.lineCap = 'round'
@@ -798,6 +827,7 @@ export function drawMonster(ctx, gs, t) {
         ctx.beginPath(); ctx.arc(fx, fy, 10, Math.PI * 1.1, Math.PI * 1.7); ctx.stroke()
         ctx.fillStyle = bodyGrad(ctx, 0, -112, 17, 15, m)
         ctx.beginPath(); ctx.ellipse(0, -112, 17, 15, 0, 0, 6.28); ctx.fill()
+        sunRim(ctx, 0, -112, 17, 15, side, warm)
         ctx.fillStyle = m.dark
         ctx.beginPath(); ctx.ellipse(-16, -113, 4, 5, 0, 0, 6.28); ctx.fill()
         ctx.beginPath(); ctx.ellipse(16, -113, 4, 5, 0, 0, 6.28); ctx.fill()
@@ -833,6 +863,7 @@ export function drawMonster(ctx, gs, t) {
         ctx.beginPath(); ctx.ellipse(0, -52, 30, 26, 0, 0, 6.28); ctx.fill()
         ctx.fillStyle = bodyAO(ctx, 0, -52, 30, 26, m)
         ctx.beginPath(); ctx.ellipse(0, -52, 30, 26, 0, 0, 6.28); ctx.fill()
+        sunRim(ctx, 0, -52, 30, 26, side, warm)
         ctx.fillStyle = hexA(m.glow, 0.16)
         ctx.beginPath(); ctx.ellipse(-8, -60, 13, 11, -0.3, 0, 6.28); ctx.fill()
         ctx.strokeStyle = hexA(m.glow, 0.8); ctx.lineWidth = 3; ctx.lineCap = 'round'
@@ -848,6 +879,7 @@ export function drawMonster(ctx, gs, t) {
         ctx.beginPath(); ctx.ellipse(30, -108, 15, 11, 0.3, 0, 6.28); ctx.fill()
         ctx.fillStyle = bodyAO(ctx, 30, -108, 15, 11, m)
         ctx.beginPath(); ctx.ellipse(30, -108, 15, 11, 0.3, 0, 6.28); ctx.fill()
+        sunRim(ctx, 30, -108, 15, 11, side, warm, 0.3)
         ctx.fillStyle = mixHex(m.ac, m.dark, 0.25)
         ctx.beginPath(); ctx.ellipse(41, -105, 6, 4.5, 0.3, 0, 6.28); ctx.fill()
         ctx.fillStyle = m.dark
@@ -882,6 +914,7 @@ export function drawMonster(ctx, gs, t) {
         ctx.beginPath(); ctx.ellipse(0, -62, 24, 30, -0.25, 0, 6.28); ctx.fill()
         ctx.fillStyle = bodyAO(ctx, 0, -62, 24, 30, m)
         ctx.beginPath(); ctx.ellipse(0, -62, 24, 30, -0.25, 0, 6.28); ctx.fill()
+        sunRim(ctx, 0, -62, 24, 30, side, warm, -0.25)
         ctx.fillStyle = hexA(m.glow, 0.16)
         ctx.beginPath(); ctx.ellipse(-7, -72, 9, 15, -0.25, 0, 6.28); ctx.fill()
         ctx.strokeStyle = hexA(m.glow, 0.75); ctx.lineWidth = 3; ctx.lineCap = 'round'
@@ -909,6 +942,7 @@ export function drawMonster(ctx, gs, t) {
         ctx.beginPath(); ctx.ellipse(18, -100, 13, 12, 0.2, 0, 6.28); ctx.fill()
         ctx.fillStyle = bodyAO(ctx, 18, -100, 13, 12, m)
         ctx.beginPath(); ctx.ellipse(18, -100, 13, 12, 0.2, 0, 6.28); ctx.fill()
+        sunRim(ctx, 18, -100, 13, 12, side, warm, 0.2)
         ctx.fillStyle = m.ac
         ctx.beginPath(); ctx.moveTo(10, -110); ctx.lineTo(12, -126); ctx.lineTo(19, -112); ctx.closePath(); ctx.fill()
         ctx.beginPath(); ctx.moveTo(22, -112); ctx.lineTo(28, -126); ctx.lineTo(31, -110); ctx.closePath(); ctx.fill()
