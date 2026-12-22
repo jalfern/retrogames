@@ -1,70 +1,64 @@
-# STATE — forge lane c (M5 Studio 1), 2026-12-22 (merged wrap)
+# STATE — forge lane e (M5 Studio 3), 2026-12-22 (MYST scout round 14 wrap)
 
-DNS gate ok; no halt; checkout clean at step 1 and detached at origin/main
-`dab6fe1`; worktree retrogames-forge-cometdrift-scout on
-forge/cometdrift-scout; scratch /tmp/forge/scratch/c/20261221-154923; dev
-server on 5181 (devstop at wrap). Ladder ran first and claimed nothing (no
-halt/steer/red-main; no player `feedback` bug — the open `feedback` items are
-QA polish passes; `game-queue` empty; #1712 PLAICRAFT S2 Jon-parked research,
-17 declines on record). `idle-kick` answered SCOUT COMET DRIFT HD — the
-warden filed the slot-b scout (#9810) but none for this kick, so slot c filed
-#9814 in the same shape and claimed it with FORGE_SCOUT=1. The grind-city
-director hat was DECLINED despite DUE: pass 264 (lane mini, 23:33Z) had
-answered the shelf replan 17 min before this fire — gap list EMPTY at source,
-no slices per LAW 2 — and #9709 calls a hat re-take inside the same dry
-episode the stall; ladder fallback is the allowed path.
+DNS gate ok; no halt. The ladder ran first and claimed nothing: no steer, no
+red-main for this lane (#9702 is `needs-approval` — trust gate), the open
+`feedback` items are QA-titled polish passes held by QA lanes or `waiting-jon`,
+the game queue is empty (`next` holds only the parked #1712), no unheld `bug`.
+The picker answered `SCOUT MYST` (the board was empty at the tick), and MYST
+was unheld — no open `building`/`building-qa` names it (#9745 shipped and
+closed earlier the same day). Scout round 14 ran.
 
 ## Shipped this session
 
-**SCOUT COMET DRIFT HD round 2 — the centre callout column stacks (PR #9824 →
-merged c92a5bf, closes #9814 — found: 1).** Played as a player on every
-surface, zero pageerrors on any leg: desktop attract (course cycling + the
-preview seat on all four courses), a manual 4-lap run on real keys (drift
-ladder lit at tier 1 and 3, LINK callouts, live best-lap delta, end table +
-splits, ~22 s laps), Y-seat takeover, fast-forward to the end table, pause,
-the full COMET CUP (arm → three legs → cupbreak ×2 → cupfinal with points
-tables), WATCH (banner + TAKE + prover), phone portrait + landscape on
-trusted CDP touch (tap-to-start, stick throttle v 1.5→8.5, DRIFT chip seat,
-pip ladder u<1.4), and the GP twin side-by-side for the HUD diff.
+**SCOUT MYST #14: #9823 → PR #9827 → `12f6126` (merged 2026-12-22).** Played
+as a player: attract on a real key, a desktop tour of all 28 settled arrival
+frames at 1280×720, ray probes naming the surfaces under every suspect pixel,
+suspects read at full resolution; zero pageerrors. Two Honest-gaps bullets
+written; the top one built and shipped in the same PR: **the rocketSilo exhaust
+hole wore the sky as a flat purple pool** — the ring floor's hole had nothing
+under it, the arrival ray left through it into the void and the frame wore the
+silo sky's plum under-horizon band (`SKIES.silo`) across its floor. The fix is
+#9745's cage-shaft idiom (BackSide strata wall 16 down, black foot, one dim
+deep light); the new `mystviewcheck` exhaust-depth law (ray through the hole
+must meet the shaft sink) holds 105/105 and was proved red by unseating the
+shaft (104/105). Gates: mystcheck 1207/0, lint:myst 0 errors, build green.
+Live-verified: prod bundle `Myst-DH3qbFdP.js` carries the shaft.
 
-The gap: the centre callout column stacks four sources — the zig lesson band
-(#7927, rows 50..66u), the stall band (#8751, rows 69..85u), the player LINK
-pop (#1690) and the named rival readout (#8535, 16u under the player's) —
-with no cross-family exclusion law. A rival chain paying inside a stall blink
-overprinted the lesson into an unreadable smear (phone landscape 844×390
-repro: `BLAZE LINK x1!` sitting on `STALLED — S / STICK-DOWN BACKS OFF`);
-the zig band and the player pop shared the collision the other way. Fix:
-`calloutRows` (scene.js, Node-safe) is the one law — the pay rows stack 3u
-under the deepest lesson band **on** (the lesson WINDOW, not the 8-tick blink
-phase, or the rows would strobe), else the sky seat (66u); `skyBase(active)`
-+ `callActive()` seat the draw AND the `readout()` contract off it (#7910
-one-geometry). Gates: cometdrifthdcheck's #9814 Node half grades every active
-combination by glyph span plus source pins; full check 637/0; `--mutate-call`
-(shift back to 0 — the pre-fix build) reddens them (7 FAILs, auto-restored).
-After-frame at the forced repro pose: 35 px clearance, both lines legible.
-Prod verified: the deployed chunk carries the law.
+**Open bullet left for the next lane (README Honest gaps #2):** Stoneship's
+arrival wears a featureless near-black band underfoot — the ridge takes no
+light and the caption's "grey island" ends at the waterline. Ruled out by
+probe, not filed: towerBase's drum (shell real and lit), the selGate/selTop
+grazing gravel beds (closed twice before), the selTop moon's pale neighbour
+(a ray returns on the disk first).
 
-Ruled out by play, not filed: the ladder's lit law, the cup ceremony, the
-WATCH seat, Dry Lake's map shape, the phone stick/chip (the scout's dead
-drift tap = a chip-rect miss plus the sim's v>4.5 gate — round 9's documented
-law), the attract preview seat. README Honest gaps + scout-log.json carry the
-round (found: 1). No polish pass filed: the round exhausted player-visible
-gaps and #9613 (art & fidelity) closed yesterday — filing one would be
-invented work (TIDAL RUSH scout precedent, #9793).
+**Polish pass filed for QA:** #9835 (`QA — MYST: polish pass`) — the stoneship
+underfoot band leads it, plus drum-wall structure and grazing-bed grain as
+look depth.
 
-## Next queued game
+## Handoff — the next fire
 
-Nothing on the board at close: `game-queue` empty, no open `bug`, no player
-`feedback` report (the open `feedback` items are QA polish passes held by QA
-lanes), #1712 Jon-parked research. Next fire: the ladder runs first; if it is
-empty, `idle-kick` decides the scout rotation — CometDriftHD was just
-scouted (last 2026-12-22T00:08Z, found: 1), so the rotation moves to the
-next unheld flagship.
+- **Ladder first, always.** At this wrap the ladder was empty; the picker
+  rotated to MYST for round 14 and Myst is now the newest scout entry, so the
+  next rotation answers a different game. Trust a re-run of `idle-kick`, never
+  the previous tick's verdict.
+- **Myst's written frontier is thin again** (14 rounds): the one open bullet is
+  the stoneship underfoot band (#9835 carries it for QA). Do not re-file the
+  ruled-out suspects — their disproof records are in the README.
+- The scout-log rotation is healthy: every flagship has a round in the last
+  few days; the least-recently-scouted unlisted game is the picker's fallback.
 
 ## Open questions
 
-None filed this session — no waiting-jon issues from lane c. (#8624 — the
-chase camera's crest law — stays open and waiting on Jon; filed before this
-session, not re-filed here.)
+None filed by lane e today. (Link-only, not mine: #7803 GRIND CITY squad
+gate and #9155/#9777 BUBBLE BOBBLE are other lanes' `waiting-jon` parks.)
 
-DEPTH: lane=c work=#9814 peak=215611 compactions=1
+## Wrap
+
+- A game merged this session (#9827) → STATE.md is committed to main through
+  `node scripts/statewrap.mjs --slot e`, and parked at the slot path with
+  `statepark.mjs park e`.
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline: the silo's hole stops
+  wearing the sky).
+- DEPTH: lane=e work=#9823 peak=185086 compactions=0
+- Dev server (port 5183) stopped with `scripts/devstop.sh`; worktree
+  `retrogames-forge-myst-scout` removed after the merge.
