@@ -17226,7 +17226,7 @@ the attract autopilot (13 grind samples / 34 airs / 90 s), a phone
 390×844 + 844×394 trusted-touch leg (rotate gate, tap-through to play,
 pad renders in both orientations); zero page errors):
 
-- **OPEN (#9872): the crowd stands between lens and rider.** A standee's
+- ~~**OPEN (#9872): the crowd stands between lens and rider.** A standee's
   head covered the rider mid-pass — 60% of the frame, rider hidden
   (screenshot evidence: `play-occl-2.png`, scout scratch). Root cause
   found: the rig's walk correctly refuses a figure's column
@@ -17245,7 +17245,16 @@ pad renders in both orientations); zero page errors):
   the pump-on-flat suspicion (coach.js gates on slope > 0.18, correct)
   and missing tree colliders (STREET_KIT is in `BAND_COLLIDERS`; the
   long-shot occlusions the rayAt hunt named are standee heads and set
-  meshes the design puts there).
+  meshes the design puts there).~~ shipped this PR: THE PIN MAY NOT LAG
+  PAST A CAP — the hard column clamp the gap named. Past `midCap` the
+  eased pin is CUT to the cap in one tick (the L5 cut grammar, cap
+  edition), reported as `capCut` so the jitter witness exempts it like a
+  `CAM_PIN_SNAP` pose jump; inert when no column caps the line, so the
+  turn-back hold is untouched. grindcamcheck grew the transit witness
+  (a column sliding ONTO a settled pin's sight line — the static cap
+  rows' blind spot): `s ≤ cap` and the body never inside a figure column
+  at every tick; `capcutgut` reddens it, `masscap`/`ptcap` carry the
+  clamp-gut anchor, 23/23 mutants CAUGHT.
 
 Scout round 8 (2026-12-21, lane d — a full player session against the
 frozen THPS PS2-era bar: attract, the fourteen-card lobby tour, every
