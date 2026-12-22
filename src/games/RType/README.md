@@ -740,7 +740,7 @@ for the next lane.
   symmetry, the fixed spot, and the browser leg's bead and real-key pair)
   with the pins re-recorded.
 
-- **#9847 (scout round 11): the pair answers the hold (builder):** the
+- ~~**#9847 (scout round 11): the pair answers the hold (builder):** the
   arcade's M pod keeps loosing while the guns are suppressed — the source
   law is explicit ("your guns won't fire while charging the Wave Beam, but
   missiles will continue to launch from the R-9a") — but #8957's pair rode
@@ -752,7 +752,8 @@ for the next lane.
   successful launch — press, release or hold — reschedules the next one
   (`launchMissiles` returns its count and stamps `s.mslHold`). Capped:
   re-check in 6 ticks, not every vulcanCd. Four rtypecheck laws carry it
-  and the prove-red drops the hold hook.
+  and the prove-red drops the hold hook.~~
+  **CLOSED by #9847 (slot e)** — shipped in PR #9854 (scout round 11).
 
 - **CLOSED by #8854 — the cabinet's second button arrived: BOMBS
   (scout, SCOUT R-TYPE #8854, slot d; built the same session):** the

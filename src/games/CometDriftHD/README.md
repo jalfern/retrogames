@@ -292,9 +292,11 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
-- **OPEN — a portrait race can lose the player's kart to the frame edge in
-  the run-off, and the seat that hides it is only half-pinned** (scout slot c
-  2026-12-22, #9851 round 3): at 390x844 the horizontal fov is a ~32° slit
+- **CLOSED (#9866, slot e 2026-12-21 — the run-off frame; scout slot c's
+  #9851 round 3 gap):** the portrait race lost the player's kart to the
+  frame edge in the run-off, and the seat that hid it was only half-pinned
+  (scout slot c 2026-12-22, #9851 round 3): at 390x844 the horizontal fov
+  is a ~32° slit
   (vertical fov is pinned at 64°, so hfov shrinks with aspect: ~32° portrait
   vs ~107° landscape). On the line the chase camera, the kart and the aim
   axis are collinear, so the kart sits bottom-center at every aspect — but
@@ -318,11 +320,38 @@ brain gate). See the GP README for the full seat design and mutant history.
   certified drive and demand |x| ≤ 0.12 with y in [−0.9, −0.15]; proven able
   to fail by hand (a +8u lateral aim mutation reads 0.277 and reddens both
   portrait legs; landscape 0.059 stays green).
-  **Next lane:** reproduce the frame with a deterministic seated state (seat
-  the kart past the clamp, or fire the spin/bump event through the sim
-  helper, not forceSpin), then the candidate laws are aspect-scaled shake
-  and a clamp-displacement aim blend — both narrow-aspect-only, desktop
-  identity.
+  **What #9866 shipped (slot e):** the next lane's own recipe, exactly.
+  `runoffSeat` seats the kart at lat = wallLatAt − 1 — the sand side of the
+  wall law (wallLatAt is a flat 220 on every point, so the seat is 219:
+  past the #8542 clamp and the pin-escape crane's gate — the state none of
+  the seven drive probes reached), and `spinNow` fires the sim's own
+  exported `spin()` — the only path that can spin the player (`forceSpin`'s
+  silent spinT never fired the shake). The red state measured: worst
+  |kartNdc.x| **3.84** at 390×844 on the clamp-reconstruction frames, 1.72
+  on the crash shake alone. And the spin gate itself was dead: it listened
+  for `ev.who === 'PLAYER'` — nobody's name (the sim names the player
+  COMET; #7894 renamed the bump/lap gates and left this one deaf to every
+  spin the sim could emit — the twin listens for COMET, shake 26). Fixed,
+  then both candidate laws shipped as pure scene.js arithmetic, no flag:
+  `seatScale` caps the shake's lateral jitter at the seat's own offset
+  (RUNOFF_SEAT = 0.5 NDC), `blendForAngle` pulls the aim to the kart by the
+  least **unit-direction** blend that lands it AT the seat angle (the first
+  draft blended the look-at POINT — the axis stayed dominated by the longer
+  vector and missed the seat 3x; measured and corrected). Desktop/landscape
+  identity is arithmetic: landscape absorbs the seat curve outright,
+  desktop's offset (4.677u) sits past the spin's 4.4u half-amplitude —
+  every shipped shake is the identity there. Measured after: portrait worst
+  **0.491**, landscape **0.423** — the seat holds on both aspects (the
+  pre-law landscape read 0.659, out of seat too). Gates: cometdrifthdcheck's
+  Node law family (constants, the measured anchor 1.698 vs 1.723, the
+  seat-NDC identity at every aspect, the residual law across (sa, π],
+  wiring pins, `--mutate-runoff` reddens 3) + cometdrifthdphonecheck's
+  run-off audit (portrait + landscape legs: worst |x| ≤ 0.6 across the
+  60-frame spin window, shake-fired and spin-countdown non-vacuity;
+  `--mutate-runoff` reproduces the pre-law build — portrait 3.844 — and
+  reddens both legs). The vertical axis stays shipped: the vfov is pinned,
+  so the crane's vertical throw is aspect-invariant (landscape reads the
+  same miss — not the slit gap); out of scope with numbers, not hidden.
 
 - **CLOSED (#9814, scout slot c 2026-12-21, #7294 rotation round 2):** the
   centre callout column had no cross-family law — the stall band (#8751, rows
