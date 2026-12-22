@@ -964,5 +964,101 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     }
 }
 
+// ---- #10001: the hammer bro — the overworld helmeted koopa (roster bullet of #9943) ----
+// The original fields hammer bros in pairs near the end of an overworld level
+// (debut World 3-1): they pace their post, hop, and throw hammers in an arc at
+// Mario. A stomp kills the bro outright — it never becomes a shell — and fire,
+// a sliding shell or the star kill it too; side contact hurts like any walking
+// koopa. These pins prove the roster entry, the stomp and fire laws, the
+// side-contact law and the hammer projectile on 1-1 (LEVELS[0]), late corridor.
+{
+    const toOverworld = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+        await page.evaluate(() => window.__marioTest.gotoLevel(0))
+        await page.waitForTimeout(200)
+    }
+    const bros = () => page.evaluate(() => window.__marioTest.enemies().filter((e) => e.type === 'hammerbro' && !e.flip && !e.squash))
+
+    // Pin 1 — the roster: 1-1 fields a hammer bro pair in the late corridor,
+    // west of the 153/154 pit (the original's pairs-near-the-end placement).
+    await toOverworld()
+    const roster = await bros()
+    r.check('[hammerbro 1-1] the overworld fields a hammer bro pair',
+        roster.length === 2 && roster.every((b) => b.col >= 143 && b.col <= 152),
+        `count=${roster.length} cols=${roster.map((b) => b.col).join(',')}`)
+
+    // Pin 2 — the stomp law: a falling Mario kills the bro outright and it
+    // never becomes a shell (the original's stomp; the goomba's death law).
+    // Big Mario so any stray hammer shrinks him instead of killing the run.
+    await toOverworld()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    const target = (await bros()).sort((a, b) => a.col - b.col)[0]
+    if (target) {
+        await page.evaluate((c) => window.__marioTest.teleport(c, 10), Math.round(target.col))
+        let dead = false
+        try { await page.waitForFunction(() => window.__marioTest.enemies().filter((e) => e.type === 'hammerbro' && !e.flip && !e.squash).length === 1, null, { timeout: 4000 }); dead = true } catch { /* the fall missed */ }
+        const s = await state()
+        const noShell = await page.evaluate(() => window.__marioTest.enemies().every((e) => e.type !== 'hammerbro' || !e.shell))
+        r.check('[hammerbro 1-1] a stomp kills the bro outright (no shell, ever)',
+            dead && s.state === 'play' && s.score > 0 && noShell,
+            `dead=${dead} state=${s.state} score=${s.score} noShell=${noShell}`)
+    } else {
+        r.check('[hammerbro 1-1] a stomp kills the bro outright (no shell, ever)', false, 'no live bro')
+    }
+
+    // Pin 3 — the side-contact law: walking into the bro hurts (big -> small),
+    // like any walking koopa. The 1200ms window closes before the bro's first
+    // throw can reach Mario (>= 52 frames to throw + ~33 to fly), so the
+    // shrink is the body, not the projectile.
+    await toOverworld()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    const foe = (await bros()).sort((a, b) => a.col - b.col)[0]
+    if (foe) {
+        await page.evaluate((c) => window.__marioTest.teleport(c - 2, 13), Math.round(foe.col))
+        await page.keyboard.down('ArrowRight')
+        let hurt = false
+        try { await page.waitForFunction(() => window.__marioTest.getState().power === 'small', null, { timeout: 1200 }); hurt = true } catch { /* never touched it */ }
+        await page.keyboard.up('ArrowRight')
+        r.check('[hammerbro 1-1] side contact hurts Mario (a walking koopa, not a spiny)', hurt, `hurt=${hurt}`)
+    } else {
+        r.check('[hammerbro 1-1] side contact hurts Mario (a walking koopa, not a spiny)', false, 'no live bro')
+    }
+
+    // Pin 4 — the fire law: the bro is NOT fire-immune (unlike the buzzy).
+    // Fired at from col 142 facing right — a clear lane to the west bro (the
+    // pipe at 140/141 is behind, the east bro is past the target).
+    await toOverworld()
+    await page.evaluate(() => window.__marioTest.setPower('fire'))
+    const prey = (await bros()).sort((a, b) => a.col - b.col)[0]
+    if (prey) {
+        await page.evaluate(() => window.__marioTest.teleport(142, 13))
+        await page.keyboard.down('ArrowRight')
+        await page.waitForTimeout(60)
+        await page.keyboard.up('ArrowRight')
+        await page.evaluate(() => window.__marioTest.throwFire())
+        let flipped = false
+        try { await page.waitForFunction(() => window.__marioTest.enemies().some((e) => e.type === 'hammerbro' && e.flip), null, { timeout: 6000 }); flipped = true } catch { /* the fire never reached him */ }
+        r.check('[hammerbro 1-1] a fireball kills the bro (not fire-immune)', flipped, `flipped=${flipped}`)
+    } else {
+        r.check('[hammerbro 1-1] a fireball kills the bro (not fire-immune)', false, 'no live bro')
+    }
+
+    // Pin 5 — the hammer projectile: the bro throws, the arc falls, and the
+    // hammer hurts Mario. Mario stands 3 tiles west of the west bro's post —
+    // outside its body's reach (the +-28px bound keeps the bro's west edge a
+    // tile clear, and the vertical hop carries it nowhere), so the only thing
+    // that can shrink him is the thrown hammer.
+    await toOverworld()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.teleport(142, 13))
+    let thrown = false
+    try { await page.waitForFunction(() => window.__marioTest.hammers().length > 0, null, { timeout: 5000 }); thrown = true } catch { /* no throw */ }
+    let hammerHurt = false
+    try { await page.waitForFunction(() => window.__marioTest.getState().power === 'small', null, { timeout: 6000 }); hammerHurt = true } catch { /* the hammer never landed */ }
+    r.check('[hammerbro 1-1] the bro throws a hammer that hurts Mario', thrown && hammerHurt, `thrown=${thrown} hammerHurt=${hammerHurt}`)
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)

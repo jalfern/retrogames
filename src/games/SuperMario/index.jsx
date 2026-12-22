@@ -59,7 +59,7 @@ const STOMP_POINTS = [100, 200, 400, 500, 800, 1000, 2000, 4000, 8000]
 // chart's FIXED per-enemy values (goomba 100, koopa/buzzy/spiny/shell/plant 200), not the
 // airborne stomp chain above: the chain is the jump table, the star its own.
 const STAR_TICKS = 600
-const STAR_KILL_POINTS = { goomba: 100, koopa: 200, buzzy: 200, spiny: 200, plant: 200 }
+const STAR_KILL_POINTS = { goomba: 100, koopa: 200, buzzy: 200, spiny: 200, plant: 200, hammerbro: 200 }
 
 // Piranha plant sprite / hitbox. The hitbox is only the part that has actually
 // emerged (h shrinks to 0 when it is fully retracted), which is what makes
@@ -112,6 +112,18 @@ const C = {
     spinyShellDark: '#6c1c10',
     spinySpike: '#f8e0c0',
     spinySkin: '#d8a868',
+    // #10001 hammer bro — the overworld helmeted koopa: a violet shell (clear of
+    // the goomba's brown / koopa's green / buzzy's blue-gray / spiny's dark red)
+    // under a cream helmet dome, tan face and feet. The thrown hammer: the same
+    // cream head on a tan handle.
+    hammerShell: '#7850c0',
+    hammerShellDark: '#482880',
+    hammerShellLight: '#a888e0',
+    hammerHelmet: '#f0e8d0',
+    hammerHelmetDark: '#b8a888',
+    hammerSkin: '#d8a868',
+    hammerHead: '#f0e8d0',
+    hammerHeadDark: '#b8a888',
     shroom: '#e02020',
     shroom1up: '#00a800',
     shroomSpot: '#ffffff',
@@ -324,6 +336,11 @@ const LEVEL_1 = buildLevel({
         { type: 'goomba', c: 82 }, { type: 'koopa', c: 97 }, { type: 'goomba', c: 108 },
         { type: 'goomba', c: 110 }, { type: 'goomba', c: 124 }, { type: 'goomba', c: 125 },
         { type: 'koopa', c: 134 },
+        // #10001: the hammer bro pair — the original fields them in pairs near
+        // the end of an overworld level (debut World 3-1). The clone's late
+        // corridor west of the 153/154 pit is its answer: clear of the 140 warp
+        // pipe, open ground, no bricks overhead (the hops stay clean verticals).
+        { type: 'hammerbro', c: 145 }, { type: 'hammerbro', c: 149 },
     ],
     // #7292 gap 2 — overworld mid-band density (cols 20-80): the ground line had
     // a 16-col hole (24->40) with zero silhouettes and the sky held one cloud per
@@ -628,6 +645,7 @@ const SuperMarioGame = () => {
         let shrooms = []
         let bars = []          // firebars (castle): rotating flame arms, see LEVEL_4
         let fireballs = []
+        let hammers = []       // #10001: the hammer bros' thrown hammers — projectiles, not enemies
         let particles = []
         let popups = []
 
@@ -651,8 +669,9 @@ const SuperMarioGame = () => {
             timer = 400; timerAcc = 0; hurried = false; stompChain = 0; flagGrabY = 0
             // Buzzy beetle is koopa-sized (the original's sprite is the same
             // 16x24 koopa body in a dark shell) — hard-shell variant, not a
-            // goomba-height bug.
-            const tallEnemy = (t) => t === 'koopa' || t === 'buzzy'
+            // goomba-height bug. The hammer bro (#10001) is koopa-sized too:
+            // the upright helmeted koopa of the original.
+            const tallEnemy = (t) => t === 'koopa' || t === 'buzzy' || t === 'hammerbro'
             enemies = (def.enemies || []).map(e => ({
                 type: e.type,
                 x: e.c * TILE, y: (13 * TILE) - (tallEnemy(e.type) ? 24 : 16),
@@ -687,6 +706,7 @@ const SuperMarioGame = () => {
                 len: f.len || 3, ang: f.phase || 0, spd: f.spd || 0.03, c: f.c, r: f.r,
             }))
             fireballs = []
+            hammers = []
             particles = []
             popups = []
             fireCooldown = 0
@@ -1602,6 +1622,57 @@ const SuperMarioGame = () => {
             e.y = e.pipeTop - e.h
         }
 
+        // ---- hammer bro motion (#10001) ----
+        // The original's helmeted koopa (SMB, NES 1985 — debut World 3-1, usually
+        // in pairs): it paces its post, hops, and throws hammers in an arc at
+        // Mario. Three laws keep it on its post, all of them the original's:
+        // it "will usually remain in one area" (the home bound turns it), it
+        // never walks into a pit (the ledge sense — the koopa's ledge-drop is
+        // the koopa's law, not the bro's), and its hop is a clean vertical (a
+        // drifting hop could carry it past the bound into Mario). The hammer is
+        // aimed at Mario's center at throw time and arcs under its own gravity;
+        // see the Hammers section in update() for the projectile's laws.
+        const HAMMER_WALK = 0.55
+        const HAMMER_HOP_VY = -7.0
+        const hammerTick = (e) => {
+            if (e.homeX === undefined) {
+                e.homeX = e.x
+                const phase = Math.round(e.homeX / TILE) % 31
+                e.hopT = 74 + phase
+                e.throwT = 52 + ((phase * 7) % 29)
+                e.hopVx = -HAMMER_WALK
+                e.vx = -HAMMER_WALK
+            }
+            const grounded = e.vy === 0
+            if (grounded) {
+                // pace the post: turn at the home bound or at a ledge ahead
+                const aheadC = Math.floor((e.vx > 0 ? e.x + e.w + 2 : e.x - 2) / TILE)
+                const footR = Math.floor((e.y + e.h + 2) / TILE)
+                const ledge = !solidAt(aheadC, footR)
+                const pastW = e.x <= e.homeX - 28
+                const pastE = e.x >= e.homeX + 28
+                if ((e.vx > 0 && (ledge || pastE)) || (e.vx < 0 && (ledge || pastW))) { e.vx = -e.vx; e.hopVx = e.vx }
+            }
+            // hop: periodic, vertical — zero the pace mid-air so the hop can
+            // never carry the bro off its post; restore it on landing
+            if (e.hopT > 0) e.hopT--
+            else if (grounded) { e.vy = HAMMER_HOP_VY; e.hopVx = e.vx; e.vx = 0; e.hopT = 88 + (Math.round(e.homeX / TILE) % 23) }
+            // move: gravity, floor snap, wall bounce, walk — enemyCollide's laws
+            enemyCollide(e)
+            if (e.vy === 0 && e.vx === 0) e.vx = e.hopVx
+            // throw: periodic, aimed at Mario's center at throw time
+            if (--e.throwT <= 0) {
+                const dir = (mario.x + mario.w / 2) < (e.x + e.w / 2) ? -1 : 1
+                const dx = Math.abs(mario.x + mario.w / 2 - (e.x + e.w / 2))
+                hammers.push({
+                    x: e.x + (dir > 0 ? e.w - 2 : -6), y: e.y + 2, w: 8, h: 8,
+                    vx: dir * Math.min(2.6, Math.max(1.0, dx / 33)), vy: -2.0, life: 300, anim: 0,
+                })
+                audioController.playSweep(660, 330, 0.09, 'square', 0.07)
+                e.throwT = 64 + ((Math.round(e.homeX / TILE) * 3) % 27)
+            }
+        }
+
         // ---- ATTRACT (idle ambient motion) ----
         // The title scene is not a static poster: Mario strolls the level, hops
         // over live enemies and pit edges, plants rise and fall on their pipe
@@ -1924,7 +1995,7 @@ const SuperMarioGame = () => {
                 // activate only when near camera
                 if (e.x > cameraX + VIEW_W + 16) continue
                 e.anim++
-                if (e.type === 'plant') plantTick(e); else enemyCollide(e)
+                if (e.type === 'plant') plantTick(e); else if (e.type === 'hammerbro') hammerTick(e); else enemyCollide(e)
                 if (e.y > VIEW_H + 30) { e.alive = false; continue }
 
                 if (overlap(mario, e)) {
@@ -1943,7 +2014,11 @@ const SuperMarioGame = () => {
                     const marioBottom = mario.y + mario.h
                     const stomping = mario.vy > 0 && marioBottom - e.y < 12
                     const kickDir = (mario.x + mario.w / 2 < e.x + e.w / 2) ? 4 : -4
-                    if (e.type === 'goomba') {
+                    // #10001: the hammer bro shares the goomba's death law — a
+                    // stomp kills it outright (squash + chain) and side contact
+                    // hurts. It never becomes a shell, as in the original: the
+                    // upright bro is not a shell-maker koopa.
+                    if (e.type === 'goomba' || e.type === 'hammerbro') {
                         if (stomping) {
                             e.squash = 24; e.vx = 0
                             mario.vy = keys.jump ? -6.5 : -4.5
@@ -1991,6 +2066,22 @@ const SuperMarioGame = () => {
                 }
             }
             enemies = enemies.filter(e => e.alive)
+
+            // ---- Hammers (#10001) ----
+            // The bro's thrown hammer: a projectile, not an enemy. It arcs under
+            // its own gravity toward where Mario stood at throw time, passes
+            // through terrain and fireballs (the flame never meets the hammer,
+            // as in the original), hurts Mario on contact — the star passes
+            // through it, TMK — and dies off camera, below the world, or on hit.
+            for (const h of hammers) {
+                h.anim += 0.35
+                h.vy = Math.min(h.vy + 0.14, 6)
+                h.x += h.vx
+                h.y += h.vy
+                if (h.x < cameraX - 24 || h.x > cameraX + VIEW_W + 24 || h.y > VIEW_H + 20 || --h.life <= 0) { h.dead = true; continue }
+                if (state === 'play' && mario.star <= 0 && overlap(mario, h)) { hurt(); h.dead = true }
+            }
+            hammers = hammers.filter(h => !h.dead)
 
             // ---- particles / popups ----
             for (const p of particles) { p.vy += (p.g != null ? p.g : 0.3); p.x += p.vx; p.y += p.vy; p.life-- }
@@ -2620,6 +2711,59 @@ const SuperMarioGame = () => {
             ctx.restore()
         }
 
+        // #10001 hammer bro: the koopa body standing upright in a violet shell
+        // under a cream helmet dome — 16x24 like the koopa/buzzy, same flip
+        // convention (translate/scale about the center; the caller negates y on
+        // the flip-death path). It never becomes a shell: the stomp kills it
+        // outright (the goomba branch), so the only states are walking, the
+        // two-frame shuffle, and the squash band. Original code art — the
+        // helmet is our own dome, never the original's sprite.
+        const drawHammerBro = (e) => {
+            const x = px(e.x), y = px(e.y)
+            if (e.squash > 0) {
+                ctx.fillStyle = C.hammerShell; ctx.fillRect(x, y + 18, 14, 6)
+                ctx.fillStyle = C.hammerShellLight; ctx.fillRect(x, y + 18, 14, 1)
+                ctx.fillStyle = C.hammerShellDark; ctx.fillRect(x, y + 22, 14, 2)
+                return
+            }
+            const step = Math.floor(e.anim / 8) % 2
+            const face = e.vx > 0 ? 1 : -1
+            ctx.save(); ctx.translate(x + 7, y); ctx.scale(face, 1); ctx.translate(-7, 0)
+            // helmet — a cream dome over the head with a dark brim row
+            ctx.fillStyle = C.hammerHelmet; ctx.fillRect(7, 0, 7, 5)
+            ctx.fillStyle = C.hammerHelmetDark; ctx.fillRect(7, 4, 7, 1)
+            // head — tan, set under the helmet, with the cabinet's eye
+            ctx.fillStyle = C.hammerSkin; ctx.fillRect(8, 5, 6, 5)
+            ctx.fillStyle = C.black; ctx.fillRect(11, 6, 1, 2)
+            // shell — one violet volume: light gloss row, dark top band, dark under-rim
+            ctx.fillStyle = C.hammerShell; ctx.fillRect(1, 9, 12, 10)
+            ctx.fillStyle = C.hammerShellLight; ctx.fillRect(3, 10, 6, 1)
+            ctx.fillStyle = C.hammerShellDark
+            ctx.fillRect(2, 9, 10, 2)
+            ctx.fillRect(1, 17, 12, 2)
+            // arm — tan, reaching forward (the throwing arm)
+            ctx.fillStyle = C.hammerSkin; ctx.fillRect(12, 11, 3, 3)
+            // feet — tan, two-frame shuffle
+            ctx.fillStyle = C.hammerSkin
+            if (step === 0) { ctx.fillRect(1, 21, 5, 3); ctx.fillRect(8, 21, 5, 3) }
+            else { ctx.fillRect(2, 21, 5, 3); ctx.fillRect(7, 21, 5, 3) }
+            ctx.restore()
+        }
+
+        // #10001 the thrown hammer: a cream-headed mallet on a tan handle, 8x8,
+        // wobbling with its flight (the tilt follows the spin of the arc).
+        const drawHammer = (h) => {
+            const x = px(h.x), y = px(h.y)
+            const face = h.vx > 0 ? 1 : -1
+            ctx.save(); ctx.translate(x + 4, y + 4); ctx.scale(face, 1)
+            ctx.rotate(0.25 * Math.sin(h.anim))
+            ctx.translate(-4, -4)
+            ctx.fillStyle = C.hammerHead; ctx.fillRect(0, 0, 8, 4)
+            ctx.fillStyle = C.hammerHeadDark; ctx.fillRect(0, 3, 8, 1)
+            ctx.fillStyle = C.hammerSkin; ctx.fillRect(3, 4, 2, 4)
+            ctx.restore()
+        }
+
         const drawShroom = (s) => {
             const x = px(s.x), y = px(s.y)
             // Green cap = 1-UP (#6134); red cap = grow mushroom. Same body, same spots.
@@ -2887,6 +3031,7 @@ const SuperMarioGame = () => {
             for (const co of coinsArr) if (!co.taken) drawCoin({ x: co.x - cam, y: co.y, anim: co.anim })
             for (const s of shrooms) { if (s.kind === 'flower') drawFlower({ x: s.x - cam, y: s.y }); else if (s.kind === 'star') drawStar({ x: s.x - cam, y: s.y }); else drawShroom({ x: s.x - cam, y: s.y }) }
             for (const f of fireballs) drawFireball({ x: f.x - cam, y: f.y, anim: f.anim })
+            for (const h of hammers) drawHammer({ x: h.x - cam, y: h.y, vx: h.vx, anim: h.anim })
             for (const e of enemies) {
                 const sx = e.x - cam
                 if (sx < -20 || sx > VIEW_W + 20) continue
@@ -2900,6 +3045,7 @@ const SuperMarioGame = () => {
                 else if (e.type === 'goomba') drawGoomba({ ...e, x: sx })
                 else if (e.type === 'buzzy') drawBuzzy({ ...e, x: sx })
                 else if (e.type === 'spiny') drawSpiny({ ...e, x: sx })
+                else if (e.type === 'hammerbro') drawHammerBro({ ...e, x: sx })
                 else drawKoopa({ ...e, x: sx })
             }
             for (const p of particles) {
@@ -3010,11 +3156,12 @@ const SuperMarioGame = () => {
             m.x = saved
         }
         const drawKoopaOrGoomba = (e, sx, sy) => {
-            // flip path (star-kill / shell-wipe deaths spin upward): three-way
+            // flip path (star-kill / shell-wipe deaths spin upward): four-way
             // dispatch so a flipped buzzy shows the buzzy sprite, not a koopa.
             if (e.type === 'goomba') drawGoomba({ ...e, x: sx, y: sy })
             else if (e.type === 'buzzy') drawBuzzy({ ...e, x: sx, y: sy })
             else if (e.type === 'spiny') drawSpiny({ ...e, x: sx, y: sy })
+            else if (e.type === 'hammerbro') drawHammerBro({ ...e, x: sx, y: sy })
             else drawKoopa({ ...e, x: sx, y: sy })
         }
 
@@ -3157,6 +3304,12 @@ const SuperMarioGame = () => {
                     type: e.type, col: +(e.x / TILE).toFixed(1), y: Math.round(e.y),
                     shell: !!e.shell, still: !!e.still, flip: !!e.flip, squash: e.squash,
                     active: e.x <= cameraX + VIEW_W + 16,
+                })),
+                // #10001: the live hammers, so a check can prove the bro throws,
+                // the arc falls and the projectile dies on its laws.
+                hammers: () => hammers.map(h => ({
+                    col: +(h.x / TILE).toFixed(1), y: Math.round(h.y),
+                    vx: +h.vx.toFixed(2), vy: +h.vy.toFixed(2),
                 })),
                 // Tilemap probe for the geometry audit (scripts/levelcheck.mjs). A level
                 // built by hand-placing platform gaps can contain a jump that is simply
