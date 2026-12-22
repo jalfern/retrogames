@@ -202,13 +202,25 @@ export function parseGaps(md) {
     // whose whole content is "this round found nothing" is history, not work)
     // AND it keeps the honest-gap indices stable for the id channel, so a
     // receipt prepended above a real gap can never stale its `#<n>` again.
+    // #10136 (2026-12-22): the receipt family's ninth shape — the NOUN varies.
+    // DoubleDragon's Round 2 verification receipt (QA lane gpu3090) reads
+    // "played the issue's five checkpoints, no new delta found" — a natural
+    // variation of hole 2's "no new gap" that `/no new gap/i` missed, so the
+    // receipt parsed as gap 0, idle-kick answered `KICK DOUBLE DRAGON 0`
+    // against a list the README itself declares "stands fully closed", and the
+    // warden's tick read the same phantom ("weakest stage it saw: DOUBLE
+    // DRAGON 0") — the #3672/#3813/#7870/#9961/#9966/#10035 failure mode in
+    // its ninth shape (it misfired slot c's 2026-12-22 20:11Z session). The
+    // receipt idiom is "no new <noun>": the clause now covers the observed
+    // family (gap|delta); a tenth shape extends the family with its own
+    // fixture, never a blanket decline.
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
         && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
         && !/CLOSED by (slice|rung|step|batch|item|shake|sweep)\b/i.test(g)
         && !/\b(CLOSED|FIXED|SHIPPED) by this PR\b[\s\S]{0,12}#\d+/i.test(g)
         && !(/\b(?:CLOSED|FIXED|SHIPPED|STRUCK):\s/i.test(g) && /#\d+/.test(g.slice(0, 400)))
-        && !/no new gap/i.test(g)
+        && !/no new (?:gap|delta)/i.test(g)
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
         && !/^~~/.test(g.trim()))
