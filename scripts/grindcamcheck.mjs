@@ -50,6 +50,10 @@ const CAM_REL = '../src/games/GrindCity/camrig.js'
 const SELF = fileURLToPath(import.meta.url)
 const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
+// #9872 — the pin's cap clamp, one line, three mutants reach for it (the
+// clamp's own gut, and the second anchor of the two cap-guts below: with the
+// clamp standing they would be cut back to midCap and no longer transit).
+const CLAMP_LINE = '                if (midCap < d - 1e-9 && pin > midCap) { pin = midCap; capCut = true }'
 const MUTS = {
     clampgut: [['clamp(pos) {\n            const g', 'clamp(pos) {\n            return //']],
     railzero: [['export const CAM_RAIL_R = 0.45', 'export const CAM_RAIL_R = 0']],
@@ -58,17 +62,30 @@ const MUTS = {
     // #9054 L8 — gut the walk's band term: the band-hug seats settle INSIDE the
     // street wall's face and the sight line crosses it — red.
     wallclear: [['\n                    && bandClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0', '']],
-    // #9078 L9 — gut the surround/crowd cap: the lot head's body eases out
-    // through the far-city mass's face (the sheet's frame-01, ~55 ticks of pale
-    // wall) and the east head's lens seats in the haze bank's band — red.
-    masscap: [['const target = Math.min(blocked ? s : d, midCap)', 'const target = blocked ? s : d']],
+    // #9078 L9 — gut the surround/crowd cap AND the #9872 pin clamp: the lot
+    // head's body eases out through the far-city mass's face (the sheet's
+    // frame-01, ~55 ticks of pale wall) and the east head's lens seats in the
+    // haze bank's band — red. The clamp anchor is the #9872 extension: with
+    // the clamp left standing it would cut the pin back to midCap and the
+    // target-gut alone would no longer transit the mass — red needs both.
+    masscap: [['const target = Math.min(blocked ? s : d, midCap)', 'const target = blocked ? s : d'],
+        [CLAMP_LINE, '']],
     // #9078 L10 — gut the cap's crowd term: the body lands inside a figure's
     // column and stays there — red.
     crowdclear: [['const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0\n                    && crowdClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t, crowd) >= 0', 'const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0']],
-    // #9354 — gut the band-kit half of the mid-line cap: the band sign's post
-    // stands between lens and skater with a CLEAR endpoint, and the body eases
-    // out past it — red (the cap's row is the witness).
-    ptcap: [['const target = Math.min(blocked ? s : d, midCap)', 'const target = Math.min(blocked ? s : d, sSC)']],
+    // #9354 — gut the band-kit half of the mid-line cap AND the #9872 pin
+    // clamp: the band sign's post stands between lens and skater with a CLEAR
+    // endpoint, and the body eases out past it — red (the cap's row is the
+    // witness). The clamp anchor is the #9872 extension: the clamp would cut
+    // the pin back to midCap (the post IS midCap's column) and the target-gut
+    // alone would no longer transit the post — red needs both.
+    ptcap: [['const target = Math.min(blocked ? s : d, midCap)', 'const target = Math.min(blocked ? s : d, sSC)'],
+        [CLAMP_LINE, '']],
+    // #9872 — gut the pin's cap clamp: the pin eases past midCap and transits
+    // the figure's column band while the cap sits collapsed under it (the
+    // recorded transit occlusion) — red (the transit witness below is the
+    // catch: s > cap and the body seated inside the column).
+    capcutgut: [[CLAMP_LINE, '']],
     // #9354 rework — RE-WIDEN the cap to the broad prop+band terms (the first
     // cut's bug): a non-band-kit column mid-line caps the body, the park leg's
     // lens is pulled in to a close-up — red (the rework row is the witness).
@@ -251,7 +268,10 @@ const lineFloor = (sk, p, n = 16) => {
         // i.e. a cut/mode switch) are exempt; everything in between eases.
         // The budget carries the line's own motion: the pin may travel with d
         // plus its own PIN_RATE share (a tumble pose shift is not a jitter).
-        if (prev && prev.d > CAM_MIN_D && f.d > CAM_MIN_D && Math.abs(f.d - prev.d) <= CAM_PIN_SNAP) {
+        // #9872: a cap CUT is a cut class too — the clamp drops the pin to
+        // midCap in one tick when a column caps the line; that jump is the
+        // law, not jitter, and is exempt the way a CAM_PIN_SNAP pose jump is.
+        if (prev && prev.d > CAM_MIN_D && f.d > CAM_MIN_D && Math.abs(f.d - prev.d) <= CAM_PIN_SNAP && !f.capCut) {
             const jit = Math.abs(f.s - prev.s)
             const budget = PIN_RATE * dt * 1.05 + Math.abs(f.d - prev.d)
             if (jit > budget) jitterBad++
@@ -1042,6 +1062,56 @@ function drive9078(stage, tick) {
         rR.blocked === false && rR.cap >= rR.d - 1e-9 && rR.s >= rR.d - 1e-9
         && propClearance(palm.x, gcR + 1.2, palm.z) < 0,
         `endpoint clear (blocked ${rR.blocked}), cap ${rR.cap.toFixed(2)} = d ${rR.d.toFixed(2)} (no cap), pin ${rR.s.toFixed(2)} at full distance, palm mid-line blocks (propClearance ${propClearance(palm.x, gcR + 1.2, palm.z).toFixed(2)} m)`)
+}
+{
+    // #9872 — THE PIN MAY NOT LAG PAST A CAP: the transit occlusion, cut. The
+    // L9/L10/#9354 caps keep the TARGET on the skater's side of every column,
+    // but the eased PIN trails it — scout round 9 recorded the body seated
+    // INSIDE a standee's keep-off, the figure point-blank in frame, because a
+    // turn dropped the cap faster than PIN_RATE could follow it down. This is
+    // the TRANSIT geometry the static cap rows cannot see: a figure that starts
+    // OFF the sight line and slides ONTO it as the skater moves, collapsing the
+    // cap under a pin that is settled at the full distance. Synthetic (the
+    // #9354 rows' idiom): the crowd clock FROZEN at tick 300 (the figure static,
+    // the same poses crowdKeepOff drives the meshes with), the skater translating
+    // so the line sweeps into the column. The clamp's law, asserted at EVERY
+    // tick: the placed distance never passes the cap (s ≤ cap), the body is
+    // never inside a figure's column, and the cut actually fires (non-vacuity —
+    // a collapse of ≥ 1 m happened and capCut cut the pin). The figure is what
+    // the cap holds off (just past the cap the column blocks, just before it
+    // clear). The capcutgut mutant's pin eases through the band — red on s > cap
+    // and on the body inside the column.
+    const crowdT = crowdKeepOff(300 * dt)
+    const c = crowdT[18] // the figure at (-12.0, 45.5) — measured: the ONLY block on the whole swept line (worst non-crowd clearance 0.79 m)
+    const cy = c.y
+    const P = { x: c.x, y: cy + 1.2, z: c.z - 8 } // the ideal, fixed; the line rides the column band between the ground margin (+0.9) and the column top (+1.8)
+    const rigT = makeCamRig()
+    let sOverCap = false, bodyInCol = false, cutFired = false, minDepth = 0, initClear = false, initCapEqD = false, deep = null
+    for (let t = 0; t <= 100; t++) {
+        const sk = { x: c.x + 3 - 0.06 * t, y: cy + 1.2, z: c.z + 4 } // translates toward the figure's axis; the line sweeps into the column at ~t 29
+        const p = { x: P.x, y: P.y, z: P.z } // place() mutates pos — a fresh ideal each tick
+        const r = rigT.place(p, sk, dt, 300)
+        if (t === 0) { initClear = r.blocked === false; initCapEqD = Math.abs(r.cap - r.d) < 1e-9 } // the line starts CLEAR and uncapped — the pin settles at the full distance
+        if (r.s > r.cap + 1e-6) sOverCap = true // the placed distance never passes the cap
+        if (CAM.crowdClearance(p.x, p.y, p.z, crowdT) < -1e-6) bodyInCol = true // the body never seats inside a figure's column
+        if (r.capCut) cutFired = true
+        const depth = r.d - r.cap
+        if (depth > minDepth) { minDepth = depth; deep = { sk, r } } // the deepest collapse — the line through the figure's axis
+    }
+    // the figure is what the cap holds off: 0.6 m past the cap (inside the chord)
+    // the column blocks; 0.1 m before it (outside) the line is clear. Guarded —
+    // a mutant that removes the cap entirely (crowdclear) leaves no collapse to
+    // measure, and the row must FAIL cleanly (minDepth < 1), not crash on a null.
+    let figBlocks = false
+    if (deep) {
+        const u = { x: (P.x - deep.sk.x) / deep.r.d, y: (P.y - deep.sk.y) / deep.r.d, z: (P.z - deep.sk.z) / deep.r.d }
+        const px = (t) => deep.sk.x + u.x * t, py = (t) => deep.sk.y + u.y * t, pz = (t) => deep.sk.z + u.z * t
+        figBlocks = CAM.crowdClearance(px(deep.r.cap + 0.6), py(deep.r.cap + 0.6), pz(deep.r.cap + 0.6), crowdT) < 0
+            && CAM.crowdClearance(px(deep.r.cap - 0.1), py(deep.r.cap - 0.1), pz(deep.r.cap - 0.1), crowdT) >= 0
+    }
+    ok('#9872 the pin never lags past a cap — a column collapsing under a settled pin CUTS it to the cap (the body never transits the figure\'s band)',
+        initClear && initCapEqD && !sOverCap && !bodyInCol && cutFired && minDepth >= 1 && figBlocks,
+        `init clear+uncapped (${initClear}/${initCapEqD}), s>cap ${sOverCap ? 'BREACH' : 'never'}, body-in-column ${bodyInCol ? 'YES' : 'never'}, cut ${cutFired ? 'fired' : 'NEVER'}, collapse ${minDepth.toFixed(2)} m, figure is the cap ${figBlocks}`)
 }
 
 if (MUT) {
