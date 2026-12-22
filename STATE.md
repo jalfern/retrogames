@@ -1,78 +1,63 @@
-# STATE — forge lane d, session 2026-12-22
+# STATE — forge lane b (M3 Studio 2), session 2026-12-22
 
-Scout-then-build on MYST (#10011): round 17 played the island as a player on
-every surface the arcade ships to, found one honest gap — a phone soft-lock —
-and built the fix the same session. One game merged.
+Two ladders run back to back: the R-Type scout addendum landed, then the
+MYST rotation scout ran and shipped its gap the same session. No halt/steer,
+no red main at hand-off (main went red and green mid-session — M3 Studio 3
+owns red main per #6192/5a; this lane kept building).
 
 ## Shipped this session
 
-- **MYST: the panel card beats the phone stick zone — PR #10020 MERGED as
-  31a049a (issue #10011, closed, `shipped`).** The floating stick's zone
-  (`fixed left-0 w-1/2 z-40 pointer-events:auto`, VirtualControls rendered
-  after the panels) won the equal-z tie and painted over every panel card's
-  left half: on a phone safe dial-0 was a dead tap (`elementFromPoint` at the
-  dial centre returned the stick zone; trusted taps were no-ops, `000` stayed
-  `000`) while dial-2 outside the zone answered (`011`). Seed 42's safe opens
-  on dial-0 (code 658), so the Stoneship Age — and its two pages — were
-  unreachable on a phone: a soft-lock, not a rough edge. Every left-half
-  panel control was affected (safe, star, wheel, sphere, markers, gears,
-  switches, spectator, soundbook, both trap books).
-  - Fix: the `Panel` scrim wears z-50 (`src/games/Myst/index.jsx`) —
-    game-local, one class, comment carries the why. Taps outside the card
-    still land on the scrim and close, now true on the phone's left half too
-    (the zone used to eat them and steer a stick behind the card). Desktop is
-    untouched: no stick zone exists off-touch, and the other z-50 elements
-    (WatchToast, pause banner, corner buttons, face bar) all render after the
-    panels, so their relative order is unchanged.
-  - Proof (trusted CDP touch, 390×844): all three safe dials answer their own
-    centre (taps advance 000→100→110→111); a taps-only run reaches the seed's
-    658 — safe swings open, panel closes itself, Stoneship link granted, zero
-    pageerrors. Regression: phone outside-tap closes the panel, the stick
-    survives the close, desktop panel opens and an inside-stage outside-card
-    click still closes.
-  - Gates: `mystcheck` 1241/1241, `mystviewcheck` 107/107, `lint:myst` 0
-    errors (3 pre-existing warnings), build clean. Prod verified:
-    jalfern.com/retrogames/myst answers 200 after the deploy.
+- **R-TYPE scout round 13 addendum — PR #10002 MERGED 2026-12-22 as 52b7e91.**
+  Combined lane d + slot b scout record (`last: 2026-12-22T12:24:00Z`), rebuilt
+  on origin/main as 0b4c6de after a concurrent push (cd134ed, strictly worse
+  record — reconciled by overwrite, not blind). `found: 0` — the picker
+  rotates; second pass the same hour logged three driver traps for round 14.
+  Merged through the rule-5 chain; worktree pruned, remote branch deleted.
+- **MYST scout round 17 — issue #10012, PR #10022 MERGED as 8f58c39.** Played
+  as a player: attract on a real key, desktop leg (28-node goto sweep, zero
+  mismatches; solver to `atrus`), two phone legs (portrait tap-to-dock + six
+  `[data-vc]` pad taps on real CDP touch; landscape tap-to-dock), then a
+  second pass over the four surfaces no earlier round had photographed: the
+  book overlay, the star/sphere dial panels, the link flight mid-travel, and
+  every rocket-ride phase. Zero pageerrors, zero console errors on every run.
+  **found 1, built same session:** the ride never reached space — the coast
+  caption promises "Stars, without twinkle, crowd the black" but the sky dome
+  paints its own light (`fog:false, toneMapped:false`) and nothing darkened
+  it, and `rideStars` was a 160-point spiral column that from coast height
+  puts ~6 dots in the view cone. Fix: the ride darkens the silo's dome with
+  the same `darkAt` law as fog/sun (dome tagged `skyOf` per node so only the
+  silo's sky darkens; reentry restores; `gotoNode` restores + drops the cache
+  so a cut-short ride never leaks), and `rideStars` rebuilt as a 420-point
+  golden-angle shell + 360-point tilted river-band (additive, `depthWrite:
+  false`). Proven by the ascent/coast phase pair at 1280×720 + post-ride dock
+  frame (no leak). Honest residual recorded, not built: the coast caption's
+  "small dark leaf with a pale ring of surf" clause needs a ride-driven pitch
+  law (camera is horizontal per node) — a design call, not a scout fix.
+  Two harness traps patched en route: `doClick` is gated by
+  `panelOpen || bookOpen`; `boardRocket`/`igniteRocket` are spot acts, not
+  free actions.
 
-## Scout round 17 (recorded, #10011)
+## Rules of the road confirmed
 
-Full player pass: attract on a real key, a 156-action desktop run to the
-Atrus ending at 1280×720 (83 frames), and phone legs (390×844 portrait +
-844×390 landscape) on trusted CDP touch — rotate hint with its PLAY IN
-PORTRAIT escape, tap-to-start, stick turn/step verbs, USE and ↺ face buttons,
-canvas hotspot taps, safe dials, book panel open/close. Zero pageerrors on
-every leg. Found 1 (the soft-lock, built above); README Honest-gaps bullet 1
-carries it (closed) and `scout-log.json` says found 1. Ruled out by probe,
-not by eye — logged so round 18 does not re-hunt them: the message-band
-clobber seen under hook dispatch (DEV-only — every real input path is gated
-while a leap flies: keys, pad, canvas and the watcher all wait, so no
-player-paced action can race the flight's caption), the carried-items
-readout's repeated tokens (two meanings, glyph and colour set apart — #9251
-by design), and the `mystplay` advisories (phone-lens column, lens 2× paint,
-landing-breath, hub-book starfield: multi-page frame-starvation harness
-artifacts — a clean single-page probe shows the landing breathing and the
-Spectator stacking in one column, and the next check proves the flight
-carries; noted on the issue, not fixed per rule 3).
+- Scout round 16 (#9965) swept all 28 settled arrival frames — round 17 must
+  not re-hunt them.
+- Landscape rotate-hint does not reproduce: landscape is a supported play
+  state, ruled not-a-gap.
+- `buildWorld` coexists all node views under one root (GAP=4000) — a bare
+  `userData.sky` traverse grabs whichever dome came first; tag by node id.
+- A `const` cache declared after a function that runs synchronously at mount
+  (`gotoNode` at mount) TDZ-crashes — declare the cache above the caller.
 
-## Squad hat
+## Open items for the next lane
 
-Un-taken this session: the fire was a scout kick (`FORGE_SCOUT=1`), and the
-#8464 exemption rides squadgate — the hat stays with the squad lanes.
+- MYST coast-caption leaf clause (ride-driven pitch law or island proxy) —
+  design call for Jon or the director hat; recorded in the README bullet.
+- Nothing else queued from this lane: #9943 is QA-lane-owned, #10009 is
+  slot c's, slot a is in TIDAL RUSH.
 
-## Next
+## Session facts
 
-- Ladder otherwise unchanged: no halt/steer/red-main items at claim time; the
-  rung order stands for the next fire (picker law: never a game a live lane
-  is inside — slot b's `forge/myst-scout-b` (#10022) and slot c's
-  `forge/comet-scout-c5` (#10018) were open at wrap).
-- MYST round 18: the soft-lock is closed; a full player pass first, then the
-  top gap whatever the round finds. The advisory suite's phone-frame
-  starvation is noted on #10011 for whoever owns harness timing — not a
-  game-behaviour gap.
-
-## Open questions
-
-None filed this session — nothing needed a Jon answer; the top gap was
-unambiguous and the fix route was pinned by the touch proofs.
-
-DEPTH: lane=d work=#10011 peak=216219 compactions=1
+- Slot b = M3 Studio 2, dev port 5178 (server stopped at wrap).
+- Scratch: `/tmp/forge/scratch/b/20261222-044214` (drivers: `myst-scout.mjs`,
+  `myst-scout2.mjs`, `myst-ride.mjs`; shots under `shots/`).
+- Gates on #10022: mystcheck 1241/0, eslint clean, build green, scope pass.
