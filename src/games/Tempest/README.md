@@ -150,3 +150,17 @@ waveSize` AND zero enemies alive). The dead `passed` emit stays: it is dead
 only while `rimKill: true`, and deleting it would change the `rimKill: false`
 semantics the mutant suite exercises. `tempestcheck` pins both sides of the
 contract (2 behavioral + 5 source), red-proven pre-fix and by in-place break.
+
+## #9987 — art & fidelity pass (QA, 2026-12-22)
+
+Rung 7 critique found one gap worth a PR: the enemy glyphs drew at 6–14 px
+while a near-rim face is ~146 px wide, so the tube read nearly empty at a
+glance against the look page's "glyphs burn as bright as the lines they
+ride". Fixed in `drawEnemies` only: glyph sizes ride the segment (pulsar
+diamond 9+4.5·stage, spinner orbit 14 px, flipper hinge window ±0.065 and
+0.62-face apex), rim-weight strokes 3 px with a 16 px glow and a 1.4 px
+white-hot core. Hues, glyph shapes and the colorizer are untouched, and
+hits still live in (A, t) units — the sim is unchanged. Sameness test
+(`contactsheet tempest,qbert,galaga`) passes: ours is the only receding
+vector tunnel of the three. Next gaps, untouched: dim spoke/depth rings and
+near-invisible bullets.

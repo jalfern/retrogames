@@ -286,6 +286,10 @@ export function drawEnemies(ctx, g, tick) {
         // rim weight with rim glow, then a white-hot core re-stroke — the 1981
         // colorizer burned enemy glyphs as bright as the lines they ride.
         // Hues stay untouched (the readability contract keeps them fixed).
+        // Sizes ride the segment, not the pixel: a face near the rim is ~146px
+        // wide, so a glyph that reads "one bright shape per segment" scales with
+        // depth — small in the far mouth, full-face at the rim. Only the drawing
+        // scales; hits live in (A, t) face/depth units (sim.js killLat/killTolT).
         if (e.type === 'flip') {
             // hinged to the shared radial edge: the hinge axis runs along the
             // edge line; the flap folds across it face-to-face as it crosses.
@@ -295,21 +299,21 @@ export function drawEnemies(ctx, g, tick) {
             const d = raw - Math.round(raw)
             const open = 1 - Math.cos(d * Math.PI) // 0 on the edge, 1 mid-face
             ctx.strokeStyle = '#ff5f5f'
-            ctx.shadowColor = '#ff5f5f'; ctx.shadowBlur = 10
-            ctx.lineWidth = 2.2
-            const h0 = posAt(g, edge, Math.max(0.02, e.t - 0.05))
-            const h1 = posAt(g, edge, Math.min(1, e.t + 0.05))
+            ctx.shadowColor = '#ff5f5f'; ctx.shadowBlur = 16
+            ctx.lineWidth = 3
+            const h0 = posAt(g, edge, Math.max(0.02, e.t - 0.065))
+            const h1 = posAt(g, edge, Math.min(1, e.t + 0.065))
             ctx.beginPath(); ctx.moveTo(h0.x - p.x, h0.y - p.y); ctx.lineTo(h1.x - p.x, h1.y - p.y)
             let ap = null
             if (band > 0) {
-                ap = posAt(g, edge + side * 0.55 * open, e.t)
+                ap = posAt(g, edge + side * 0.62 * open, e.t)
                 ctx.lineTo(ap.x - p.x, ap.y - p.y); ctx.lineTo(h1.x - p.x, h1.y - p.y)
             }
             ctx.stroke()
             if (band > 0) {
-                ctx.shadowBlur = 0; ctx.strokeStyle = '#ffe2e2'; ctx.lineWidth = 1
+                ctx.shadowBlur = 0; ctx.strokeStyle = '#ffe2e2'; ctx.lineWidth = 1.4
                 ctx.stroke()
-                ctx.strokeStyle = '#ff5f5f'; ctx.shadowColor = '#ff5f5f'; ctx.shadowBlur = 10; ctx.lineWidth = 2.2
+                ctx.strokeStyle = '#ff5f5f'; ctx.shadowColor = '#ff5f5f'; ctx.shadowBlur = 16; ctx.lineWidth = 3
                 if (band > 1) {
                     const mx = (h0.x + h1.x) / 2 - p.x
                     const my = (h0.y + h1.y) / 2 - p.y
@@ -317,18 +321,18 @@ export function drawEnemies(ctx, g, tick) {
                 }
             }
         } else if (e.type === 'pulse') {
-            const rr = 6 + e.stage * 2.5
+            const rr = 9 + e.stage * 4.5
             const pulse = 1 + 0.25 * Math.sin(tick * 0.25)
             ctx.strokeStyle = '#c77dff'
-            ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 11
-            ctx.lineWidth = 2.2
+            ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 16
+            ctx.lineWidth = 3
             ctx.beginPath()
             ctx.moveTo(0, -rr * pulse); ctx.lineTo(rr * pulse, 0); ctx.lineTo(0, rr * pulse); ctx.lineTo(-rr * pulse, 0)
             ctx.closePath(); ctx.stroke()
             if (band > 0) {
-                ctx.shadowBlur = 0; ctx.strokeStyle = '#f0dcff'; ctx.lineWidth = 1
+                ctx.shadowBlur = 0; ctx.strokeStyle = '#f0dcff'; ctx.lineWidth = 1.4
                 ctx.stroke()
-                ctx.strokeStyle = '#c77dff'; ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 11; ctx.lineWidth = 2.2
+                ctx.strokeStyle = '#c77dff'; ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 16; ctx.lineWidth = 3
                 ctx.beginPath(); ctx.arc(0, 0, rr * 0.45, 0, Math.PI * 2); ctx.stroke()
                 if (band > 1) {
                     const r2 = rr * 1.35 * pulse
@@ -337,21 +341,21 @@ export function drawEnemies(ctx, g, tick) {
             }
         } else {
             ctx.strokeStyle = e.diving ? '#ff6a3d' : '#7dff9a'
-            ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10
-            ctx.lineWidth = 2.2
-            if (band > 0) { ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.stroke() }
-            else { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.stroke() }
+            ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 16
+            ctx.lineWidth = 3
+            if (band > 0) { ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.stroke() }
+            else { ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.stroke() }
             if (band > 0) {
-                ctx.shadowBlur = 0; ctx.strokeStyle = '#e8fff0'; ctx.lineWidth = 1
+                ctx.shadowBlur = 0; ctx.strokeStyle = '#e8fff0'; ctx.lineWidth = 1.4
                 ctx.stroke()
                 ctx.strokeStyle = e.diving ? '#ff6a3d' : '#7dff9a'
-                ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10; ctx.lineWidth = 2.2
-                ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.stroke()
+                ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 16; ctx.lineWidth = 3
+                ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, Math.PI * 2); ctx.stroke()
                 if (band > 1) {
                     const oa = tick * 0.18
                     for (let k = 0; k < 3; k++) {
                         const a = oa + (k / 3) * Math.PI * 2
-                        ctx.beginPath(); ctx.arc(Math.cos(a) * 9, Math.sin(a) * 9, 1.4, 0, Math.PI * 2); ctx.stroke()
+                        ctx.beginPath(); ctx.arc(Math.cos(a) * 14, Math.sin(a) * 14, 2.2, 0, Math.PI * 2); ctx.stroke()
                     }
                 }
             }
