@@ -50,6 +50,12 @@ for (const id of MAPS) {
     ok(s.map === 'belfry', 'with the sea gone, the door lets you in')
 }
 
+{
+    const s = createSim(1); s.flags.bell = 1; s.dlg = { who: 'marrow', name: 'Marrow', lines: ['Go on. Ring it.'], i: 0, t: 0 }
+    run(s, 30); run(s, 5, { b: true }); run(s, 260)
+    ok(!s.dlg && s.level === EBB, 'told to ring the bell, pressing BELL rings it')
+}
+
 // 3. the same run twice is the same run; a save comes back whole
 {
     const go = () => { const s = createSim(5), b = newBot(); run(s, 9000, (q) => drive(q, b)); return s }

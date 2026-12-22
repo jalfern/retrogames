@@ -358,6 +358,8 @@ export function grant(s, what) {
 function stepDlg(s, I) {
     const d = s.dlg
     d.t++
+    // told to ring the bell? then the bell works, even with the words still up
+    if (I.bP && s.flags.bell && !d.do && !d.menu && !d.item && d.i === d.lines.length - 1) { s.dlg = null; s.prev.b = false; return }
     if (d.t < 8 || !(I.aP || I.cP)) return
     const full = d.lines[d.i].length * 0.5
     if (d.t < full && I.aP) { d.t = full; return }
