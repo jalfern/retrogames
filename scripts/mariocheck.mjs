@@ -765,28 +765,32 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         return ps.length ? ps[0] : null
     })
     if (plant) {
-        await page.evaluate((p) => window.__marioTest.teleport(p.pipeCol, Math.round(p.pipeTop / 16) - 2), plant)
-        await page.waitForTimeout(300)   // settle on the pipe top
+        // s0 BEFORE the drop: the rise cycle may already be out when Mario
+        // lands, and the kill can pay during the fall — the probe showed the
+        // +200 landing inside the 300 ms settle.
         const s0 = await st()
-        try { await page.waitForFunction(() => window.__marioTest.plants().some((p) => !p.alive), null, { timeout: 10000 }) } catch { /* the cycle never rose */ }
+        await page.evaluate((p) => window.__marioTest.teleport(p.pipeCol, Math.round(p.pipeTop / 16) - 2), plant)
+        try { await page.waitForFunction((x) => window.__marioTest.getState().score >= x + 200, s0.score, { timeout: 8000 }) } catch { /* the cycle never rose into him */ }
         const s1 = await st()
         const delta = s1.score - s0.score
+        const gone = await page.evaluate((c) => !window.__marioTest.plants().some((p) => p.pipeCol === c && p.alive), plant.pipeCol)
         r.check('[star 1-1] contact with a risen plant kills it for the charted 200',
-            delta === 200, `delta=${delta}`)
+            delta === 200 && gone, `delta=${delta} gone=${gone}`)
     } else {
         r.check('[star 1-1] contact with a risen plant kills it for the charted 200', false, 'no live plant in 1-1')
     }
 
     // Pin 4 — a goomba, 100 exactly (the clock is refreshed: pins 3–4 share one
-    // session and the charge must not run out mid-pin).
+    // session and the charge must not run out mid-pin). s0 before the teleport:
+    // landing on the goomba's column can kill on the first frame.
     await page.evaluate(() => window.__marioTest.setStar(600))
     const foe = await page.evaluate(() => {
         const es = window.__marioTest.enemies().filter((e) => e.type === 'goomba' && !e.flip && !e.squash)
         return es.length ? es[0] : null
     })
     if (foe) {
-        await page.evaluate((c) => window.__marioTest.teleport(c, 13), Math.round(foe.col))
         const s0 = await st()
+        await page.evaluate((c) => window.__marioTest.teleport(c, 13), Math.round(foe.col))
         await page.keyboard.down('ArrowRight')
         try { await page.waitForFunction((x) => window.__marioTest.getState().score >= x + 100, s0.score, { timeout: 6000 }) } catch { /* no contact */ }
         await page.keyboard.up('ArrowRight')
