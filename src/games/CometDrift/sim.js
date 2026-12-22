@@ -471,7 +471,10 @@ function rank(g) {
     order.forEach((k, i) => { k.place = i + 1 })
 }
 
-function spin(k, g, why, by) {
+// #9866: exported so a deterministic harness can fire the sim's OWN spin on
+// a seated kart (spinT + the spin event on the sim's channel) — the run-off
+// frame repro rides the real path, not forceSpin's silent spinT.
+export function spin(k, g, why, by) {
     if (k.spinT > 0 || k.finished) return
         k.spinT = CFG.spinT
     k.boostT = 0; k.boostTier = -1; k.driftT = 0; k.charge = -1; k.driftG = 0

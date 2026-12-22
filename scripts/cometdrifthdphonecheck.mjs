@@ -50,6 +50,32 @@ if (args.includes('--mutate-classify')) {
     })
 }
 
+// run-off seat law mutant (#9866): kill BOTH law wires in index.jsx — the
+// shake scale goes back to the raw amplitude and the aim blend to zero. The
+// run-off audit legs below MUST report FAILs under this run (the pre-law
+// build WAS this mutant: |kartNdc.x| 3.84 portrait / 0.66 landscape in the
+// seated spin window).
+const RO_L1 = 'const sLat = s * seatScale(s / 2, RUNOFF_SEAT, camera.aspect)'
+const RO_U1 = 'const sLat = s /* runoffmut */'
+const RO_L2 = 'const f = blendForAngle(Math.acos(cosT), RUNOFF_SEAT, camera.aspect)'
+const RO_U2 = 'const f = 0 /* runoffmut */'
+let runofstream = false
+if (args.includes('--mutate-runoff')) {
+    const src = readFileSync(SHARD, 'utf8')
+    for (const [l, u] of [[RO_L1, RO_U1], [RO_L2, RO_U2]]) {
+        if (!src.includes(l)) { console.error(`MUTATE_RUNOFF: law wire not found — probing stale code: ${l}`); process.exit(2) }
+    }
+    plant(SHARD, src.replace(RO_L1, RO_U1).replace(RO_L2, RO_U2))
+    runofstream = true
+    console.log('  ..    mutated: the run-off laws are unwired — the audit legs MUST report FAILs')
+    process.on('exit', () => {
+        if (runofstream) {
+            pull(SHARD)
+            console.log('  ..    run-off mutation restored')
+        }
+    })
+}
+
 // simulateDeviceLoss asks for this console error; it is a provoked device loss,
 // not a page fault — the refuge catching it is a later gate, not a failure.
 const EXPECTED_NOISE = /Device Lost|context lost|loseContext/i
@@ -284,6 +310,73 @@ for (const leg of seatLegs) {
     }
 }
 
+// ---- 4. the run-off frame audit (#9866, CometDriftHD gap 0) ------------------
+// The portrait slit's honest gap: a kart seated past the #8542 wall-band
+// clamp (runoffSeat — lat = wallLatAt - 1, the sand side of the wall law,
+// past the pin-escape crane's gate) plus the sim's OWN spin (spinNow — the
+// exported spin helper: the only path that can spin the player, and the
+// path the gap's repro names) slides the chase eye off the kart's column,
+// and the ~32° portrait hfov turns the slide into a kart out of frame
+// (measured pre-law: |kartNdc.x| 3.84 at 390x844 on the clamp frames).
+// The seat laws (scene.js seatScale/blendForAngle — aspect arithmetic, no
+// flag) spend RUNOFF_SEAT = 0.5 NDC; this leg grades the composed result
+// across the whole spin window on both aspects: portrait (the gap) and
+// landscape (the wide-aspect leg — the law holds the seat there too, the
+// pre-law build read 0.66). The vertical axis is NOT graded: the vfov is
+// pinned, so the crane's vertical throw is aspect-invariant shipped
+// behavior (landscape reads the same miss — it is not the slit gap).
+console.log('run-off frame audit (#9866 — seated clamp state + the sim spin):')
+const runoffLegs = [
+    { name: 'run-off portrait', w: 390, h: 844, query: '' },
+    { name: 'run-off landscape', w: 844, h: 390, query: '?gl=webgl2' },
+]
+for (const leg of runoffLegs) {
+    try {
+        const page = await browser.newPage({ viewport: { width: leg.w, height: leg.h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
+        const pageErrors = []
+        page.on('pageerror', (e) => pageErrors.push(e.message))
+        await page.goto(BASE + (leg.query ? leg.query + '&' : '?') + 'lite=1', { waitUntil: 'load' })
+        await page.waitForFunction(() => window.__cometHDTest && window.__cometHDTest.ready(), null, { timeout: 25000 })
+        await page.touchscreen.tap(Math.round(leg.w / 2), Math.round(leg.h * 0.75))
+        await page.waitForFunction(() => window.__cometHDTest.screen() !== 'attract', null, { timeout: 5000 }).catch(() => {})
+        await page.evaluate(() => { window.__game.reset(7) })
+        const seat = await page.evaluate(() => window.__cometHDTest.runoffSeat())
+        R.check(`${leg.name}: the run-off seat is reachable (past the clamp, sand side of the wall law)`,
+            seat.ok === true && seat.lat > 218, JSON.stringify(seat))
+        if (seat.ok) {
+            await page.evaluate(() => window.__cometHDTest.spinNow())
+            await page.evaluate(() => window.__game.release())
+            const frames = await page.evaluate(async () => {
+                const out = []
+                for (let f = 0; f < 60; f++) {
+                    await new Promise((r) => requestAnimationFrame(r))
+                    const ndc = window.__cometHDTest.kartNdc()
+                    const fx = window.__cometHDTest.fx()
+                    out.push({ x: ndc.x, shake: fx.shake, spinT: fx.spinT })
+                }
+                return out
+            })
+            const worst = frames.reduce((a, b) => (Math.abs(b.x) > Math.abs(a.x) ? b : a))
+            R.check(`${leg.name}: the seat law holds the kart through the spin window (worst |x| ${Math.abs(worst.x).toFixed(3)} <= 0.6)`,
+                Math.abs(worst.x) <= 0.6, `worst frame ${JSON.stringify(worst)}`)
+            // non-vacuity: the spin event really fired the crash shake — the
+            // gate hears 'COMET' (under a deaf gate this stays 0; nothing
+            // else shakes in the seated state — v=0, no traffic contact)
+            const maxShake = Math.max(...frames.map((fr) => fr.shake))
+            R.check(`${leg.name}: the spin fired the crash shake (the gate hears COMET, not the dead PLAYER name)`,
+                maxShake > 3, `max shake ${maxShake.toFixed(1)}`)
+            // non-vacuity: the window really spanned the spin (timing-robust)
+            R.check(`${leg.name}: the spin window was sampled (spinT counted down)`,
+                frames[frames.length - 1].spinT < frames[0].spinT - 10,
+                `spinT ${frames[0].spinT} -> ${frames[frames.length - 1].spinT}`)
+        }
+        R.check(`${leg.name}: zero page errors through the run-off audit`, pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '))
+        await page.close()
+    } catch (e) {
+        R.check(`${leg.name} page completed`, false, e.message)
+    }
+}
+
 // source pins: the audit's own witnesses must stay in the source
 const ROT = readFileSync(resolve(HERE, '../src/components/RotateHint.jsx'), 'utf8')
 R.check('RotateHint skips display:none canvases (the hidden refuge canvas cannot light the card)',
@@ -291,10 +384,12 @@ R.check('RotateHint skips display:none canvases (the hidden refuge canvas cannot
 const SRC = readFileSync(SHARD, 'utf8')
 R.check('the camera-seat probe exists for the audit to read', SRC.includes('cameraSeat: () =>'))
 R.check('the kart seat witness exists for the audit to read (#9851)', SRC.includes('kartNdc: () =>'))
+R.check('the run-off seat hook exists for the audit to read (#9866)', SRC.includes('runoffSeat: () =>'))
+R.check('the sim-helper spin hook exists for the audit to read (#9866)', SRC.includes('spinNow: () =>'))
 
-if (classifymut) {
+if (classifymut || runofstream) {
     await browser.close()
-    console.log(`mutant run: ${R.failed} fallback gate(s) went red — ${R.failed > 0 ? 'as demanded' : 'WRONG: the mutant survived'}`)
+    console.log(`mutant run: ${R.failed} gate(s) went red — ${R.failed > 0 ? 'as demanded' : 'WRONG: the mutant survived'}`)
     process.exit(R.failed > 0 ? 0 : 1)
 }
 

@@ -1850,3 +1850,67 @@ export function cameraCorridorAudit() {
     }
     return { violations, reach: REACH, sceneryCount: SCENERY.length, mesaCount: mesaDefs().length }
 }
+
+// ---- #9866: the run-off frame laws — seat math for the two eye-slide ------
+// mechanisms (#9851 round 3's named mechanism, now measured from the
+// deterministic seat): the crash shake's lateral jitter and the #8542
+// wall-band clamp's reconstruction. The vfov is pinned at 64, so the
+// horizontal slit is tan(hfov/2) = tan(32°) * aspect — narrow aspects buy
+// every lateral eye offset many times the NDC. The kart's NDC x from a
+// lateral eye offset d, with the look-at riding RUNOFF_LOOK u past the kart
+// and the eye trailing RUNOFF_B u, reads shakeNdc(d) — measured anchor:
+// shake 13.8 (d = 3.795u) at 390x844 reads 1.723, the formula reads 1.696.
+// Wide aspects absorb the shipped amplitudes (seatOffset answers Infinity
+// past the curve's peak), so both laws are the identity on desktop and
+// landscape by construction — narrow-aspect-only is arithmetic, not a flag.
+export const RUNOFF_SEAT = 0.5   // the worst |NDC x| the run-off laws spend
+export const RUNOFF_B = 4.55     // the camera's nominal trail (fovK = 0)
+export const RUNOFF_LOOK = 11    // the look-at rides 11u past the kart
+export const RUNOFF_VTAN = Math.tan((64 * Math.PI) / 360) // tan(vfov/2), vfov pinned
+
+export const shakeNdc = (d, aspect, b = RUNOFF_B) =>
+    (RUNOFF_LOOK * d) / (b * (b + RUNOFF_LOOK) + d * d) / (RUNOFF_VTAN * aspect)
+
+// The lateral offset whose NDC reads `seat` — the smaller root (the law's
+// side of the curve), or Infinity when even the curve's peak (11 / 2√B at
+// d = √B) sits under the seat: wide aspects, where the offset is absorbed.
+export const seatOffset = (seat, aspect, b = RUNOFF_B) => {
+    const s = seat * RUNOFF_VTAN * aspect
+    if (s <= 0) return Infinity
+    const B = b * (b + RUNOFF_LOOK)
+    const disc = RUNOFF_LOOK * RUNOFF_LOOK - 4 * s * s * B
+    if (disc <= 0) return Infinity
+    return (RUNOFF_LOOK - Math.sqrt(disc)) / (2 * s)
+}
+
+// The amplitude scale for a lateral jitter of half-amplitude d: 1 (the
+// identity) while the seat absorbs it, else the seat's own offset over d.
+export const seatScale = (d, seat, aspect) => {
+    if (d <= 0) return 1
+    const off = seatOffset(seat, aspect)
+    return d <= off ? 1 : off / d
+}
+
+// The seat's own horizontal half-angle — the NDC the law spends, as an angle.
+export const seatAngle = (seat, aspect) => Math.atan(seat * RUNOFF_VTAN * aspect)
+
+// The least UNIT-DIRECTION blend fraction that pulls the camera axis from
+// its shipped aim toward the kart until the kart sits exactly at the seat
+// angle: 0 while the axis already shows the kart within the seat (wide
+// aspects — identity by arithmetic — or a small miss), rising to 1 as the
+// miss approaches pi. Exact, not conservative: with
+// f = (cos sa - cos theta) / (1 - cos theta) the blended unit axis sits at
+// angle sa from the kart direction, since cos(psi) = (1 - f) cos(theta) + f
+// = cos(sa) — graded across the whole range by cometdrifthdcheck. (The
+// blend must be on unit directions: the look-at point rides ~11u past the
+// kart, so blending the POINTS would leave the axis dominated by the
+// longer vector — measured, it missed the seat by 3x.) The blend moves the
+// aim, not the eye — the clamp's seat stays exactly as shipped. Horizontal
+// only: the vfov is pinned, so the vertical axis law (the crane's lift,
+// the crash dip) is aspect-invariant shipped behavior, not a seat law.
+export const blendForAngle = (thetaMiss, seat, aspect) => {
+    const sa = seatAngle(seat, aspect)
+    if (!(thetaMiss > sa)) return 0
+    const ct = Math.cos(thetaMiss)
+    return (Math.cos(sa) - ct) / (1 - ct)
+}

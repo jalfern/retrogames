@@ -8,7 +8,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER, rivalBoostFx, rivalVoiceFx } from '../CometDrift/sim.js'
+import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER, rivalBoostFx, rivalVoiceFx, spin } from '../CometDrift/sim.js'
 import { bankVoices, engineRegister, crowdSwellGain, nearestStandPx, CROWD_GAIN, CROWD_PERIOD, CROWD_BURST, CROWD_FREQ } from './audio.js'
 import { TRACK, surfaceAt, wallLatAt, SCENERY, COURSE, COURSES, selectCourse, crestDust, TEX, TX, TY, rutTexel } from '../CometDrift/track.js'
 import { selectorHit, cupBadgeGeom, cupBadgeHit } from '../CometDrift/selector.js'
@@ -24,6 +24,7 @@ import {
     hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK, calloutRows,
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
     bloomDiscs, BLOOM2D_MIN_LUMA,
+    RUNOFF_SEAT, seatScale, blendForAngle, // #9866: the run-off frame laws
 } from './scene.js'
 import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit, CULL_BIG_R, clampPx } from './scenery.js'
 import { makeWear, stampKarts, decayWear, deformGeo, scarStats, SAND_WEAR, STAMP_PLUME, syncMarks, simStats } from './sand.js'
@@ -970,7 +971,7 @@ export default function CometDriftHD() {
                         if (K) distant.push({ kind: 'link', n: ev.n, fx: rivalVoiceFx(Math.hypot(K.x - P0.x, K.y - P0.y), 0.085) })
                     }
                 }
-                if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); audioController.duckMusic(0.35, 0.6); shake = 16; rumble(300, 1) }
+                if (ev.e === 'spin' && ev.who === 'COMET') { audioController.playNoise(0.35, 0.18); audioController.duckMusic(0.35, 0.6); shake = 16; rumble(300, 1) }
                 if (ev.e === 'bump' && ev.who === 'COMET') { audioController.playNoise(0.12, 0.15); audioController.duckMusic(0.5, 0.35); shake = 7; rumble(100, 0.4) }
                 // #8572: a rival-vs-rival scrape is a distant thud, not silence —
                 // the field's contact still reads through the engine bed.
@@ -1319,7 +1320,14 @@ export default function CometDriftHD() {
             tmpR.crossVectors(tmpF, UP).normalize()
             if (shake > 0.05) {
                 const s = shake * 0.55
-                camera.position.addScaledVector(tmpR, ((jit(g.tick * 1.3) - 0.5) * s))
+                // #9866: the aspect-scaled shake — the lateral jitter spends
+                // the seat's own budget in a narrow slit (measured: shake 13.8
+                // read |x| 1.72 at 390x844, out of frame); wide aspects are
+                // the identity (seatScale = 1 by arithmetic). The vertical
+                // term stays shipped — the vfov is pinned, so the crash dip
+                // is aspect-invariant crash feel, not a seat law.
+                const sLat = s * seatScale(s / 2, RUNOFF_SEAT, camera.aspect)
+                camera.position.addScaledVector(tmpR, ((jit(g.tick * 1.3) - 0.5) * sLat))
                 camera.position.y += (jit(g.tick * 2.7) - 0.5) * s * 0.7
                 shake *= 0.86
                 if (shake < 0.05) shake = 0
@@ -1345,7 +1353,37 @@ export default function CometDriftHD() {
                 }
             }
             camera.up.set(0, 1, 0)
-            camera.lookAt(hx + fx0 * 11, hp + 0.95 + camLift * 0.5, hz + fz0 * 11)
+            // #9866: the clamp-displacement aim blend — the wall-band clamp's
+            // reconstruction (which keeps the along-track offset) can land the
+            // eye off the kart's column mid-spin-swing, and the axis aim misses
+            // the kart entirely (measured: |x| 3.84 at 390x844). The blend
+            // pulls the look-at toward the kart by the least fraction that
+            // brings the horizontal miss under the seat's own angle — wide
+            // aspects absorb it (identity by arithmetic: their seat angle is
+            // wider than any miss the slit shows them). Horizontal only: the
+            // vfov is pinned, so the vertical axis law is shipped, invariant.
+            let lookX = hx + fx0 * 11
+            const lookY = hp + 0.95 + camLift * 0.5
+            let lookZ = hz + fz0 * 11
+            const eyeX = camera.position.x; const eyeZ = camera.position.z
+            const kx = hx - eyeX; const kz = hz - eyeZ       // the kart's column, horizontal
+            const ax = lookX - eyeX; const az = lookZ - eyeZ // the axis, horizontal
+            const km = Math.hypot(kx, kz); const am = Math.hypot(ax, az)
+            if (km > 0.001 && am > 0.001) {
+                const cosT = Math.min(1, Math.max(-1, (kx * ax + kz * az) / (km * am)))
+                const f = blendForAngle(Math.acos(cosT), RUNOFF_SEAT, camera.aspect)
+                if (f > 0) {
+                    // unit-direction blend: the axis length stays the shipped
+                    // one, only its horizontal direction turns toward the kart
+                    const ux = ax / am; const uz = az / am
+                    const vx = kx / km; const vz = kz / km
+                    const bx = (1 - f) * ux + f * vx
+                    const bz = (1 - f) * uz + f * vz
+                    const bm = Math.hypot(bx, bz)
+                    if (bm > 1e-6) { lookX = eyeX + (bx / bm) * am; lookZ = eyeZ + (bz / bm) * am }
+                }
+            }
+            camera.lookAt(lookX, lookY, lookZ)
             camera.fov = 64 + fovK
             camera.updateProjectionMatrix()
         }
@@ -3013,6 +3051,46 @@ export default function CometDriftHD() {
                 return !!(v && v.getObjectByName && v.getObjectByName('DuneBuggy'))
             },
             forceSpin: () => { g.karts[0].spinT = 90; return g.karts[0].spinT },
+            // #9866: the deterministic run-off seat — park the player kart on
+            // the sand side of the wall law past the sim's lateral clamp (lat =
+            // wallLatAt - 1: sand clamps nothing, and 219 > clampPx + 2 fires
+            // the pin-escape crane) at a flat index. Heading rides the track
+            // track and every camera input is pinned, so the first rendered
+            // tick's camera is exactly the seat pose. This is the state the
+            // #8542 wall-band clamp and the crash shake act on in the run-off —
+            // the scout's seven drive probes could not reach it, so the frame
+            // law grades it from here, not from a timing window.
+            runoffSeat: () => {
+                const k = g.karts[0]
+                const N = TRACK.N
+                const tried = []
+                for (let w = 0; w < N; w++) {
+                    const i = (k.hint + w) % N
+                    const p = TRACK.pts[i]
+                    if (Math.abs(p.crest || 0) > 0.1 || Math.abs(p.dip || 0) > 0.1) { tried.push(i); continue }
+                    for (const side of [1, -1]) {
+                        const wl = wallLatAt(i, side)
+                        if (wl < clampPx + 4) continue // lat = wl - 1 must clear clampPx + 2 (the crane's gate)
+                        const lat = wl - 1
+                        const ux = -Math.sin(p.a); const uy = Math.cos(p.a)
+                        const sx = p.x + ux * side * lat
+                        const sy = p.y + uy * side * lat
+                        if (surfaceAt(sx, sy, i).surf !== 'sand') { tried.push(i); continue }
+                        // seat: the kart, its heading, and every camera input
+                        // pinned so the tick's camera is exactly the seat pose
+                        k.x = sx; k.y = sy; k.a = p.a; k.v = 0; k.spinT = 0; k.boostT = 0
+                        k.hint = i; k.idx = i; k.wpress = 0
+                        camA = p.a; fovK = 0; crestK = 0; dipK = 0; camLift = 0; shake = 0
+                        return { ok: true, i, side, lat: Math.round(lat), wallLat: Math.round(wl), seat: [Math.round(sx), Math.round(sy)] }
+                    }
+                }
+                return { ok: false, tried: tried.slice(0, 6) }
+            },
+            // #9866: fire the sim's OWN spin on the player (the exported spin
+            // helper: spinT + the spin event on the sim's channel) — the next
+            // rendered frame consumes the event, so the crash shake rides the
+            // real path, not forceSpin's silent spinT.
+            spinNow: () => { spin(g.karts[0], g, 'repro', null); return g.karts[0].spinT },
             kartWorld: () => {
                 const m = kartMeshes[0].m
                 return { pos: [m.position.x.toFixed(2), m.position.y.toFixed(2), m.position.z.toFixed(2)],
