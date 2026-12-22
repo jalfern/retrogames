@@ -718,7 +718,15 @@ export function loadState(d) {
     s.hero.max = c.max; s.hero.hp = c.max; s.fx = [{ k: 'enter', map: s.map }]
     return s
 }
+// one number for the whole world, so two runs can be compared at a glance
+function worldHash(s) {
+    let a = 2166136261
+    const mix = (v) => { a = Math.imul(a ^ Math.round(v * 1000), 16777619) }
+    for (const v of [s.hero.x, s.hero.y, s.hero.z, s.hero.hp, s.hero.breath, s.sea, s.items.glims, s.xp, s.shots.length]) mix(v)
+    for (const f of s.foes) { mix(f.x); mix(f.y); mix(f.hp) }
+    return a >>> 0
+}
 export function simState(s) {
     const h = s.hero
-    return { tick: s.tick, map: s.map, x: +h.x.toFixed(3), y: +h.y.toFixed(3), z: +h.z.toFixed(2), hp: h.hp, max: h.max, level: s.level, sea: +s.sea.toFixed(2), lvl: s.lvl, xp: s.xp, glims: s.items.glims, kills: s.kills, flags: Object.keys(s.flags).length, opened: Object.keys(s.opened).length, act: h.act, foes: s.foes.length, dead: s.deadT > 0, won: !!s.flags.won, dlg: !!s.dlg, menu: !!s.menu }
+    return { score: s.kills, done: !!s.flags.won, hash: worldHash(s), tick: s.tick, map: s.map, x: +h.x.toFixed(3), y: +h.y.toFixed(3), z: +h.z.toFixed(2), hp: h.hp, max: h.max, level: s.level, sea: +s.sea.toFixed(2), lvl: s.lvl, xp: s.xp, glims: s.items.glims, kills: s.kills, flags: Object.keys(s.flags).length, opened: Object.keys(s.opened).length, act: h.act, foes: s.foes.length, dead: s.deadT > 0, won: !!s.flags.won, dlg: !!s.dlg, menu: !!s.menu }
 }
