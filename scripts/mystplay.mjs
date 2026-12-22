@@ -344,4 +344,32 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
   await pb.close()
 }
 
+// #10146 — the trap fates reach the fate screen. The red and blue books park
+// their fate in `pending` and the loop's own tick lands it (#838) — but the
+// landing runs on the LINK branch, which used to drop the tick's events and
+// never hand the frame to the ending screen: a player who took a brother's
+// book was left in the library with no card, no restart prompt and a silent
+// fall, while Space/Enter/tap stayed gated behind the ending screen. Proved
+// able to fail: before the fix the card check found no h1 at all and the
+// restart leg stayed on the library.
+{
+  const pt = await openGame(browser, { url: `${URL}?seed=42`, hook: '__mystTest', start: true, viewport: { width: 960, height: 540 } })
+  const errsT = []
+  pt.on('pageerror', (e) => errsT.push(String(e)))
+  const scriptT = await pt.evaluate(() => window.__mystTest.script())
+  await pt.evaluate((acts) => { for (const a of acts) window.__mystTest.action(a) }, scriptT.slice(0, -1))
+  await pt.evaluate(() => window.__mystTest.click('redBook'))
+  let endedT = null
+  for (let i = 0; i < 40; i++) { endedT = await pt.evaluate(() => window.__mystTest.probe().ending); if (endedT) break; await pt.waitForTimeout(200) }
+  r.check('the red-book trap lands its fate', endedT === 'sirrus', String(endedT))
+  const cardT = await pt.evaluate(() => { const h = document.querySelector('h1'); return h ? h.textContent : null })
+  r.check('the trap fate reaches the fate screen with its card', cardT === 'SIRRUUS IS FREE — AND YOU ARE NOT', String(cardT))
+  await pt.keyboard.press('Space')
+  await pt.waitForTimeout(600)
+  const prT = await pt.evaluate(() => window.__mystTest.probe())
+  r.check('Space links back to Myst from the trap card', prT.node === 'dock' && prT.ending === null, `${prT.node}/${prT.ending}`)
+  r.check('the trap leg runs with zero pageerrors', errsT.length === 0, errsT.join(' | '))
+  await pt.close()
+}
+
 r.exit(browser)
