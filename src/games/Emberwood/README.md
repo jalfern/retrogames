@@ -616,8 +616,8 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   landscape perch (606 vs 210), but the skirt was calibrated at the perch —
   the falloff bottomed out at 22% brightness 190 units past the island, inside
   the visible margin band, so above and below the island the workbench ring
-  (#7727/#7985) was flat dark green with two lone strays. — **FIXED by this
-  PR** (#9799): `buildSkirt` scales its reach by k = viewH / BASE_VIEW_H (1 at
+  (#7727/#7985) was flat dark green with two lone strays. — **CLOSED (#9799)**:
+  `buildSkirt` scales its reach by k = viewH / BASE_VIEW_H (1 at
   the perch — landscape byte-identical): falloff reach ×k so the band keeps
   the screen's own ground tone across its full depth, ring count
   ×(1+(k-1)/2) with radius ×√k (full k threw the treeline past the portrait's
