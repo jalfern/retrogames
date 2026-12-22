@@ -1488,3 +1488,44 @@ Pages are deliberately not listed — the band's own `holding R/B` counts alread
 speak for them (#7967). Render-only: no rule moved, no new chrome. Node laws in
 `mystcheck`; `__mystTest.probe().carry` and the band's `data-carry` attributes
 expose it to browser suites.
+
+## Scout notes (SCOUT MYST rotation #18, #10097, slot b, 2026-12-22): found: 0
+
+The island was played as a player would, end to end: attract on cold load, a
+full 156-action desktop solve to the Atrus ending (96 frames at 1280x720,
+zero pageerrors across every run), a real-key restart back to the dock, and
+two phone legs — 390x844 portrait (tap-to-start landing on the dock, stick
+turn 0→1, USE and canvas hotspot taps answering "The ship that brought you is
+gone…") and 844x390 landscape, which is a clean frame with no rotate card
+(RotateHint is portrait-gated by design). The #7193 resume flow was probed
+directly: node, flags and pages are all KEPT across a reload. **found: 0** —
+every surface a player touches reads and works at play distance, and the
+frame review covered the spectator panel (four lenses, MECHANICAL lit, the
+home lens plus SIRRU 0/4 and ACHENAR 1/4 portraits), the star panel (dome,
+four dial boxes and the matching "0-0-0-0" readout), the channel-room
+caption pair, the pause card (page 1/4, RESUME GAME), the WATCH pill, and
+the ending card ("ATRUS COMES HOME" over the dimmed library + restart
+prompt). Six stumble surfaces are ruled out here, recorded so round 19 does
+not re-hunt them:
+
+1. **The selector page's moon is not a stray render** — it is the shipped
+   intent of #9016, not a gap.
+2. **The Stoneship black-band arrival** was closed by an earlier round;
+   re-checked on this pass and clean.
+3. **The sphere dial caption "·-·-·-·" is consistent**, not a glyph leak:
+   the state.js mapping emits one "·" per dial box, so the caption tracks
+   the dials' box count by law.
+4. **The HUD age/matchbook token row** (including the "oSELENITIC" prefix
+   glyph) reads two carried-items meanings set apart by glyph and colour —
+   round 17's probe already ruled the repeated-token read out (#9251 by
+   design); re-confirmed here, not a gap.
+5. **The cave and mechanical-age darkness is intentional lighting.** The
+   pass's dark-frame flag count was zero; the captions ("The answer is in
+   the stars.", the gears-and-ladder beat) carry the legibility.
+6. **The stale caption band during link flights** (seen at solve beats
+   36/40/55/67/88) is #9911's intentional deferral — `linkCaption` reads on
+   the landing tick, pinned by mystcheck lines 909/941. It is a driver race
+   in the harness, not a player-visible tear: real input is gated while a
+   leap flies, so a player never watches the band mid-flight.
+
+No game code is owed. A scout finding nothing says so and ships the record.
