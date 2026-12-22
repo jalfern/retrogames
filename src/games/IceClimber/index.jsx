@@ -133,10 +133,23 @@ const IceGame = () => {
         // the in-play pill rides the column's TOP-left: watchphonecheck forbids
         // bottom: offsets under 12rem there (the pad band), and top-right would
         // cover the summit shelf + carrot once anchored to the column. Top-left
-        // clears the shelf entirely on phones (it starts right of the pill) and
-        // leaves only its empty left tip under the pill on desktop.
+        // clears the shelf entirely on phones (it starts right of the pill).
+        // #9993: on desktop the in-column gutter IS the massif's empty left
+        // tip — the pill's right edge lands on the ice corner (measured at
+        // 1280×720: pill x colL+12..colL+124, the corner starts at colL+106).
+        // When the letterbox gutter can carry the pill, hug it to the column's
+        // left edge instead — right edge 8px clear of the column, the pill
+        // still rides the column (#7714), the mountain corner stays clear.
+        // Phones (colL ≈ 0) keep the in-column gutter: the static left below
+        // is the same value applyColumn() writes there, and the edge
+        // watchpillcheck's parser reads (#7735).
         if (watchWrapRef.current) {
-            watchWrapRef.current.style.left = `calc(${colL}px + 0.75rem + var(--sal, 0px))`
+            const pw = watchWrapRef.current.offsetWidth || 112
+            if (colL >= pw + 20) {
+                watchWrapRef.current.style.left = `calc(${colL - pw - 8}px + var(--sal, 0px))`
+            } else {
+                watchWrapRef.current.style.left = `calc(${colL}px + 0.75rem + var(--sal, 0px))`
+            }
             watchWrapRef.current.style.right = 'auto'
         }
     }, [])
@@ -1216,9 +1229,12 @@ const IceGame = () => {
                 watchphonecheck forbids bottom-anchored pills there (pad band),
                 and top-right covered the summit shelf + carrot once
                 column-anchored. applyColumn() re-anchors the horizontal edge to
-                the column at mount; the static left below is its colL=0 default
-                — the same value applyColumn() writes on phones, and the edge
-                watchpillcheck's parser reads (#7735). */}
+                the column at mount: on phones and narrow windows it writes the
+                in-column gutter (the static left below, its colL=0 default —
+                the edge watchpillcheck's parser reads, #7735); on desktop the
+                gutter carries the pill as a HUG outside the column's left edge
+                (#9993), so the pill no longer sits on the massif's empty left
+                ice tip. */}
             {play && !paused && (
                 <div ref={watchWrapRef} className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
                     <WatchButton on={watching} />
