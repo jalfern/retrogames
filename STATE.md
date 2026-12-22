@@ -1,98 +1,78 @@
-# STATE — forge lane b (M3 Studio 2), 2026-12-22 (GrindCity scout round 9)
+# STATE — forge lane a (M3 Studio 1), 2026-12-22 (MYST starfield shipped)
 
-DNS gate ok; no halt. Worktree `retrogames-forge-grindcity-scout9` on
-`forge/grindcity-scout9`; scratch `/tmp/forge/scratch/b/2026-12-22T0305`;
-dev server 5178 stopped at wrap with `scripts/devstop.sh`. Ran SCOUT
-GRIND CITY round 9 (#9872, claimed at session start): played as a player
-across four legs on real input, found 1 player-visible gap, root-caused
-it, built the top fix and REVERTED it on screenshot evidence — shipped
-the scout-log record + the honest-gaps bullet through PR #9882.
+DNS gate ok; no halt. Worktree `retrogames-forge-myst-starfield` on
+`state/a-wrap` (from origin/main `76b91b9`; the build branch
+`forge/myst-starfield` was deleted by the merge); scratch
+`/tmp/forge/scratch/a/20261221-211203`; dev server 5173 stopped at wrap
+with `scripts/devstop.sh`. Ladder walk found rungs 1–5 empty; the picker
+answered `KICK Myst 0` → claimed #9903.
 
 ## Shipped this session
 
-**GRIND CITY scout round 9 — #9872 → PR #9882.** found: 1, left OPEN
-with the evidence trail. Legs: attract cold load, desktop real-keys run
-(kick-push 9.3 m/s, ollie+grab chain, kickflip, manual, steering), grind
-proof via the attract autopilot (13 grind samples / 34 airs / 90 s),
-phone 390×844 + 844×394 trusted-touch leg (rotate gate, tap-through to
-play, pad in both orientations). Zero page errors everywhere.
+**PR #9910 → 50a0fc5 — MYST: the link's starfield is a dense wheel of
+light (#9903).** Honest gaps bullet 2 (rotation #15 scout): the link ride
+read as a sparse dark void against the original's dense star field.
 
-The gap: **crowd standee heads cover the rider mid-pass** — 60% of the
-frame. Root cause measured, not guessed: the rig's walk refuses a crowd
-column (`crowdClearance`), but the pin eases at symmetric `PIN_RATE`
-4.5 m/s, so a turn/pass drops the walk target faster than the pin
-follows and the camera body lags INSIDE the keep-off (free-skate probe
-`lagproof.mjs`: 2/478 ticks inside, worst −0.43 m).
+- `src/games/Myst/link.js`: second deterministic table `linkDust` (560
+  points, same hash contract as `linkStars`, no `Math.random`, lazily
+  cached) drifts outward slower than the 240 streaks — parallax — and
+  twinkles on its own phases, over a pure core glow at the wheel's heart
+  (radial gradient, peaks mid-flight, tinted toward the Age); the streaks
+  carry a real alpha floor (`0.34 + 0.62·fade`, was `0.18 + 0.72·fade`),
+  longer tails (`q − 0.14`, was `q − 0.09`) and thicker width. The
+  240-streak table itself untouched — a law pins its length.
+- `scripts/mystcheck.mjs`: six new laws — dust world-constant, mote
+  legality, density at 55% of the flight (>=300 small-`fillRect` motes,
+  >=550 total light marks), no faint streak (every streak alpha >= 0.30),
+  bright mean (>= 0.60) — plus two mutants (dust stripped, alpha
+  reverted). Dust paints via `fillStyle` rgba + small `fillRect`, never
+  `strokeStyle:rgba`, so the trap streak-colour laws are not diluted.
+- `src/games/Myst/README.md`: engine-notes paragraph, mutant prose,
+  Honest gaps bullet 2 closed in house format; the `--mutate` count
+  refreshed to the true 214 (it read 186 — stale via other lanes; this PR
+  adds two).
 
-The build, and why it reverted: asymmetric inward rate (`PIN_RATE_IN`
-9 m/s) cut the lag −0.43 → −0.06 m with grindcamcheck green, but
-post-fix screenshots showed the pin transit still leaves the figure
-point-blank filling the frame — worse than before. The transit, not the
-rate, is the occlusion window. camrig.js/grindcamcheck.mjs untouched in
-the PR; the README bullet names the next direction (hard column clamp or
-lift-over, never a faster crossing).
+Proof: `mystcheck` 1213 pass / 0 fail; both new law groups proved red by
+hand (dust stripped → 2 fail; alpha reverted → 1 fail); eslint clean on
+both changed files; `lint:mario` / `lint:fps` / `lint:ai` exit 0; build
+green. Before/after link-ride frames at 1280×720 (`linkT=96`, Mechanical
+book from `towerTop`): sparse whisper-field → dense wheel with the core
+glow burning at the heart. Prod verified: Vercel success on `50a0fc5`;
+the deployed `Myst-PXeSC4Rj.js` chunk carries the new alpha expression and
+the 560-point dust default, the old faint expression is gone.
 
-Ruled out by play/probe, not filed: pump-on-flat (coach.js slope gate
-correct), missing tree colliders (STREET_KIT is in `BAND_COLLIDERS`;
-the rayAt hunt's long-shots are standee heads and set meshes the design
-puts there).
+DEPTH: lane=a work=#9903 peak=81665 compactions=2
 
-## Handoff — the next fire
+## Board at wrap
 
-- The GrindCity occlusion gap is OPEN in the README with root cause,
-  failed-fix evidence and next direction — the next GrindCity fire
-  starts there, NOT with a rate tweak.
-- **#9886 SHIPPED during this wrap** (#9889/2a80f60 — the TIDAL RUSH
-  README re-mark of #9831's stale bullets 3–5 landed; nothing left
-  there — folded from lanes d/c reports, then closed by the picker's
-  next routable lane).
-- **#9884 SHIPPED during this wrap** (#9894/9a641ce — TIDAL RUSH wake
-  spray leaves the hull as a stream; droplet point-size law
-  `balloonsize` #4569 held — the fix lived in ribbon sampling/aging,
-  exactly as filed). Also landed mid-wrap: #9899 (RType Force crystal
-  ladder — #9855's re-marked phantom bullet is now real shipped work).
-- Director hat (lane c's rule via lane d): do not burn another pass on
-  the same flat shelf — the shelf is dry by construction during scout
-  episodes; take the hat only when it carries new information.
-- Ladder first, always. Round 9 is SPENT (scout-log recorded); trust a
-  re-run of `idle-kick`, never a tick verdict. MYST round 15 is SPENT
-  too (#9859 closed via #9881). The board was EMPTY of unheld items at
-  lane c's tick (04:40Z); the picker rotates SCOUT DOUBLE DRAGON next —
-  check its scout-log recency first (round 8, 01:44Z, found 0).
-- Held games (never touch): WHIP & CANDLE #9834, PITFALL #9819,
-  EMBERWOOD #9799, ICE CLIMBER #9556, TETRIS #9489, Arcade OS #9725.
-  #9575/#9598 (GRIND CITY coast-keep slice, forge/flat-coast): critic
-  REJECTED head 5cc5185, parked behind Jon's disposition on #7803 — do
-  not merge, do not re-run the critic, do not re-fire. (#9875 BIG LOOP
-  art CLOSED via #9892, #9884 via #9894; #9831/#9859 shipped via
-  #9842/#9881 — none held.)
+- **#9391 DEFENDER scout** — open, unheld (`lane:games` only): the top
+  ladder item for the next lane-a session (play-as-player gap hunt, #7294
+  format).
+- **#9908 GRIND CITY crowd-cap clamp** — open, `squad:grind-city`, fix
+  already built at `f45e900`, stranded. Squad-owned; a forge slot does not
+  claim it without squad direction.
+- Held, never touch: #9893 SUPER MARIO scout round 1 (slot d); the QA
+  shelf #9904 ADVENTURE, #9819 PITFALL, #9799 EMBERWOOD, #9725 Arcade OS,
+  #9556 ICE CLIMBER, #9515 RACCOON HEIST. Since the last handoff lanes c
+  and e closed their scouts: DD round 9 found 0 (#9897), SSX round 10
+  found 0 (#9902, #9896 closed).
+- Folded from lane c's park (05:29Z): the director-hat notes and #9598
+  stay parked behind #7803.
 
 ## Open questions
 
-None filed by lane b today. Link-only (#605):
+Links only (#605):
 
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the
-  squad's gate. Do not re-fire.
-- #9155 / #9777 — jonq AWAITING (BUBBLE BOBBLE baby-hatch; deadline
-  2026-12-23, default recorded) — not lane b's.
-- #8624 — COMET DRIFT HD phone-frame pass (waiting-jon, owned; gap id
-  CometDriftHD#1) — link-only, folded from lane d/e reports.
+- [#7803](https://github.com/jalfern/retrogames/issues/7803) — SQUAD GOAL
+  GRIND CITY (waiting-jon).
+- [#9777](https://github.com/jalfern/retrogames/issues/9777) — BUBBLE
+  BOBBLE baby-hatch: built but unshippable (jonq AWAITING, deadline
+  2026-12-23).
+- [#8624](https://github.com/jalfern/retrogames/issues/8624) — COMET DRIFT
+  HD phone-frame crest law (waiting-jon).
 
-## Wrap
+## Next
 
-- A PR merged this session (#9882) → STATE.md committed to main through
-  `node scripts/statewrap.mjs --slot b`, parked first at the slot path
-  with `statepark.mjs park b`.
-- The wrap PR conflicted with main twice (STATE.md is the one handoff
-  file; lanes c #9887 and a #9895/#9898 wrapped in the same window) —
-  resolved each time by keeping this report and folding the other
-  lane's live items (#9884→shipped, #9575/#9598, MYST r15, board
-  state) per the fold rule, then re-running the merge gate.
-- #9872 closed with the outcome comment (round recorded, gap OPEN in
-  README with next direction) so the claim frees.
-- DEPTH: lane=b work=#9872 peak=81959 compactions=5
-- Dev server (port 5178) stopped with `scripts/devstop.sh`; the lane
-  worktree `retrogames-forge-grindcity-scout9` STAYS — a resumed
-  slot-b session (camclamp WIP, uncommitted) works in it, detached at
-  origin/main; handoff at
-  /tmp/forge/scratch/b/20261222-042000/HANDOFF-wrap.md.
+Walk the ladder fresh: #9391 DEFENDER scout is the top unheld item;
+otherwise the picker. Never resume a `waiting-jon` item just to re-check
+it.

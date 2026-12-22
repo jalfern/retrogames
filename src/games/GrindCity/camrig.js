@@ -386,7 +386,7 @@ export function makeCamRig() {
         place(pos, sk, dt, tick = 0) {
             const dx = pos.x - sk.x, dy = pos.y - sk.y, dz = pos.z - sk.z
             const d = Math.hypot(dx, dy, dz)
-            let s = d, blocked = false, depth = 0, midCap = d
+            let s = d, blocked = false, depth = 0, midCap = d, capCut = false
             if (d > CAM_MIN_D) {
                 const ux = dx / d, uy = dy / d, uz = dz / d
                 const groundAt = (t) => parkHeight(sk.x + ux * t, sk.z + uz * t)
@@ -522,6 +522,25 @@ export function makeCamRig() {
                     const step = PIN_RATE * dt
                     pin += Math.max(-step, Math.min(step, target - pin))
                 }
+                // #9872 (scout round 9) — THE PIN MAY NOT LAG PAST A CAP.
+                // The L9/L10/#9354 caps keep the TARGET on the skater's side
+                // of every crowd figure, surround and band-kit column, but the
+                // eased PIN trails it: a turn or a pass drops the cap faster
+                // than PIN_RATE follows down, and the pin transits the column
+                // band — the body seated INSIDE the standee's keep-off, the
+                // figure point-blank filling the frame (the recorded occlusion;
+                // the symmetric and the asymmetric rate attempts both only
+                // SHORTENED this transit — scout round 9 measured the revert).
+                // The cap becomes a hard boundary for the pin too: past midCap
+                // it is CUT to midCap in one tick (the L5 cut grammar, cap
+                // edition) — the camera never crosses a figure, it jumps to the
+                // rider's side. The cut is reported as `capCut` so the L5
+                // jitter witness exempts it the way it exempts a CAM_PIN_SNAP
+                // pose jump. midCap = d (no column on the line) ⇒ the clamp is
+                // inert: a pin past d with no column is the existing turn-back
+                // hold (the placement branch ignores it), not an occlusion, and
+                // stays untouched.
+                if (midCap < d - 1e-9 && pin > midCap) { pin = midCap; capCut = true }
                 if (pin < d) {
                     pos.x = sk.x + ux * pin
                     pos.y = sk.y + uy * pin
@@ -582,7 +601,7 @@ export function makeCamRig() {
                 pos.y = h.y + CAM_RAIL_R
             }
             s = Math.min(pin === null ? d : pin, d)
-            return { blocked, s, d, lift, depth, cap: midCap }
+            return { blocked, s, d, lift, depth, cap: midCap, capCut }
         },
         // Post-shake guard: the bail shake jitters the camera; the body's
         // keep-off floor outranks the effect — but only the strip below

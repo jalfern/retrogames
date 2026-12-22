@@ -18,7 +18,7 @@ export const EXPEDITION_KEY = 'myst:expedition-v1'
 // The node already swapped under the cover (#1031), so a resumed leap lands
 // where it was headed; the panels are re-opened by the player, never resumed
 // over the world.
-const MOMENT_FIELDS = ['link', 'linkT', 'pending', 'panelOpen', 'bookOpen']
+const MOMENT_FIELDS = ['link', 'linkT', 'linkCaption', 'pending', 'panelOpen', 'bookOpen']
 
 // A ride in flight belongs to the moment too — the rocket drives you, and a
 // tab that dies mid-ascent re-boards at the silo. 'seated' (in the saddle,
@@ -36,6 +36,10 @@ export function serialize(st) {
     out[k] = st[k]
   }
   if (inFlightRide(out.ride)) { out.ride = null; out.rideT = 0 }
+  // #9911 — a leap saved in flight resumes landed AND READ: the held arrival
+  // line takes the place of the line before the book (the moment fields are
+  // stripped, so no flight remains to read it on the landing tick).
+  if (st.link && st.linkCaption != null) out.message = st.linkCaption
   return JSON.parse(JSON.stringify(out))
 }
 
@@ -83,7 +87,7 @@ export function loadExpedition(storage) {
   // store gets the same treatment as the serializer gives.
   return clampHand({
     ...st,
-    link: null, linkT: 0, pending: null, panelOpen: null, bookOpen: null,
+    link: null, linkT: 0, linkCaption: null, pending: null, panelOpen: null, bookOpen: null,
     ride: inFlightRide(st.ride) ? null : (st.ride ?? null),
     rideT: inFlightRide(st.ride) ? 0 : (st.rideT ?? 0),
   })

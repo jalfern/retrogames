@@ -88,6 +88,7 @@ export const GAMES = [
     { id: 'magic-carpet', path: '/magic-carpet' },
     { id: 'gauntlet', path: '/gauntlet' },
     { id: 'emberwood', path: '/emberwood' },
+    { id: 'tidebell', path: '/tidebell' }, // #9864
     { id: 'garden-guard', path: '/garden-guard' },
     { id: 'homebody', path: '/homebody' },
     { id: 'frogger', path: '/frogger' }, // #1986 b25 grew contractGames; the soak roster missed it
