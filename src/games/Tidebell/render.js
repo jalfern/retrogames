@@ -91,12 +91,13 @@ void main(){
   c*=.86+.28*w0;
   vec3 v=normalize(uEye-vWp); float fr=pow(1.-max(0.,dot(n,v)),4.); float sh=cloudShade(p);
   c=c*mix(.62,1.05,sh)*mix(1.,.42,uIn)+uSky*fr*mix(.5,.25,uIn);
-  vec3 hv=normalize(v+uSunDir); float sp=pow(max(0.,dot(n,hv)),190.); c+=uSun*sp*1.1*sh; float gl=pow(max(0.,vn(p*9.+uTime*1.1)*vn(p*8.3-uTime*.9)),6.)*26.; c+=uSun*gl*.045*sh*(1.-uIn*.7);
+  // sun sparkle only where the sea actually mirrors the sun — a glint band, not uniform static
+  vec2 gp=uEye.xz-uSunDir.xz*(uEye.y/max(uSunDir.y,.2)); vec2 gd=p-gp; float band=exp(-dot(gd,gd)*.005);
+  vec3 hv=normalize(v+uSunDir); float sp=pow(max(0.,dot(n,hv)),190.)*band; c+=uSun*sp*1.1*sh; float gl=pow(max(0.,vn(p*9.+uTime*1.1)*vn(p*8.3-uTime*.9)),6.)*26.*band*smoothstep(.45,.85,dot(n,hv)); c+=uSun*gl*.045*sh*(1.-uIn*.7);
   // foam: a lace edge that breathes, and streaks when the sea is on the move
   float br=sin(uTime*.9+fb(p*.5)*6.)*.5+.5; float lace=fb(p*3.4+vec2(uTime*.12,-uTime*.08));
   float edge=smoothstep(.34+br*.1,.0,d+(lace-.5)*.36); float line=smoothstep(.05,.0,abs(d-.34-br*.16+(lace-.5)*.25))*.7;
-  float open=smoothstep(.66,.78,fb(p*1.1+vec2(uTime*.1,0.)))*smoothstep(.45,.6,lace)*.16*(1.-uIn);
-  float fo=clamp(edge+line+open*.6+uMove*smoothstep(.45,.75,lace)*.7*smoothstep(2.5,.1,d)+rf*.8,0.,1.);
+  float fo=clamp(edge+line+uMove*smoothstep(.45,.75,lace)*.7*smoothstep(2.5,.1,d)+rf*.8,0.,1.);
   c=mix(c,vec3(1.,.97,.90)*mix(.72,1.04,sh)*mix(1.,.62,uIn),fo*.92);
   c+=vec3(1.,.82,.5)*bb*.9;
   float a=mix(.42,.97,smoothstep(.0,2.2,ds)); a=max(a,fo); a=max(a,fr*.7); a*=smoothstep(-.12,.03,d);
