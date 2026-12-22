@@ -520,8 +520,15 @@ unused. What is still missing, player-visible:
   and passes through terrain and fireballs); a stomp kills it outright — it never becomes a
   shell — and fire, a sliding shell or the star kill it. A pair lives in 1-1's late corridor
   (columns 145/149), the clone's answer to the original's pairs-near-the-end placement.
-  The original's worlds also walk in Lakitu's cloud and
-  Bullet Bills; those still do not exist here.
+  The Bullet Bill (#10007) is the original's flying bill: a near-black projectile
+  that holds one straight horizontal line in the castle's low flight band (6px
+  above the ground — inside the fireball's arc and a sliding shell's reach, clear
+  of a jump), flies left at a constant speed and never touches the ground. Any
+  contact hurts Mario — a stomp is not safe, as with a spiny — and only fire, a
+  sliding shell or the star kill it; it dies on the first masonry it meets or
+  despawns off camera, and never becomes a shell. Two posts live in 1-4: col 110
+  and the col-129 long bill, whose flight crosses the 112-116 lava pit. The
+  original's worlds also walk in Lakitu's cloud; that still does not exist here.
 - **No moving or half-solid platforms.** Every platform is a static tile: 1-3's athletic chains
   never move, and nothing can be stood on from below while being walked through from the side.
   The original's lifts and semi-solid stages are a whole class of route the clone cannot express.
