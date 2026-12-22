@@ -20,7 +20,7 @@
 //
 //   npm run cometdrifthdendcheck                       # gates (dev server)
 //   npm run cometdrifthdendcheck -- --mutate-end       # the mutant MUST die
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -186,6 +186,62 @@ try {
 
     R.check('zero page errors across the end-screen session', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '))
     await page.close()
+
+    // ---- 6. #10102 gap 3: the portrait phone frame (320x568) ----------------
+    // The issue's close condition: one portrait frame proving the seven rows
+    // and the TAP line stay inside the scrim. The card's DRAWN geometry is
+    // the geometry measured here (#7910 law — endGeom rides drawEnd's own
+    // numbers), and the frame itself is saved for the record when a scratch
+    // folder exists.
+    const pageP = await browser.newPage({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
+    const pagePErrors = []
+    pageP.on('pageerror', (e) => pagePErrors.push(e.message))
+    await pageP.goto(BASE + '?lite=1', { waitUntil: 'load' })
+    await pageP.waitForFunction(() => window.__cometHDTest && window.__cometHDTest.ready(), null, { timeout: 25000 })
+    await pageP.evaluate(() => window.__cometHDTest.setCourse('gulch'))
+    await pageP.evaluate(() => window.__game.reset(0))
+    await pageP.evaluate(() => window.__game.step({ up: true }, 240)) // past the count, kart rolling
+    await pageP.evaluate(() => {
+        const s = window.__game.snapshot()
+        const P = s.karts[0]
+        P.finished = true; P.finishT = 5800; P.lap = 4; P.place = 2
+        P.lapTimes = [1566, 1404, 1356, 1320]
+        const K = s.karts
+        K[1].place = 1; K[1].finished = true; K[1].finishT = 5700
+        K[2].place = 3; K[2].finished = true; K[2].finishT = 5950
+        K[3].place = 4; K[3].finished = false; K[3].lap = 3
+        K[4].place = 5; K[4].finished = false; K[4].lap = 3
+        K[5].place = 6; K[5].finished = false; K[5].lap = 2
+        K[6].place = 7; K[6].finished = false; K[6].lap = 2
+        s.end = 'lose'
+        window.__game.restore(s)
+        window.__game.release()
+    })
+    await pageP.waitForFunction(() => window.__cometHDTest.screen() === 'end', null, { timeout: 10000 })
+    const eg = await pageP.evaluate(() => window.__cometHDTest.endGeom())
+    const scrimB = eg.scrim.y + eg.scrim.h
+    R.check('portrait 320x568: the seven field rows and the TAP line land inside the scrim (the card\'s own drawn geometry)',
+        eg.rows.length === 7 && eg.title >= eg.scrim.y && eg.time >= eg.scrim.y && eg.splits >= eg.scrim.y &&
+        eg.rows[6] + 4 <= scrimB && eg.tap + 4 <= scrimB,
+        `rows ${eg.rows[0]}..${eg.rows[6]} (lh ${eg.lh}), tap ${eg.tap}, scrim ${eg.scrim.y}..${scrimB}`)
+    let pframe = null
+    try {
+        const shotP = (await pageP.screenshot({ type: 'png' })).toString('base64')
+        pframe = await pngStats(pageP, shotP)
+    } catch { /* the geometry check above is the gate; the frame is the record */ }
+    R.check('the portrait end frame renders content (scrim + numbers + frozen world)',
+        !!pframe && pframe.max - pframe.min > 40 && pframe.uniq >= 8,
+        pframe ? `luma ${pframe.min.toFixed(0)}..${pframe.max.toFixed(0)}, ${pframe.uniq} colors` : 'screenshot/decode failed')
+    try {
+        if (process.env.FORGE_SCRATCH) {
+            const buf = await pageP.screenshot({ type: 'png' })
+            const out = resolve(process.env.FORGE_SCRATCH, 'comet-end-320x568.png')
+            writeFileSync(out, buf)
+            console.log(`  ..    frame saved: ${out}`)
+        }
+    } catch { /* record-keeping is not the gate */ }
+    R.check('zero page errors on the portrait end session', pagePErrors.length === 0, pagePErrors.slice(0, 2).join(' | '))
+    await pageP.close()
 } catch (e) {
     R.check('end-screen session completed', false, e.message)
 }

@@ -466,16 +466,45 @@ function progress(k) {
     return k.lap * T.len + (k.finished ? T.len : T.pts[k.idx].s)
 }
 
+// #8087: rank on the monotonic odometer (k.odo), never the wrapped
+// nearest-point s. The old metric read T.pts[k.idx].s + lap*len: the grid
+// sits just BEHIND the start/finish seam, so a rival crossed the line
+// seconds in — no lap banked yet (gates empty) — s snapped to ~0 and the
+// plate crowned the idle grid kart 1st. odo only grows, so the field is
+// ranked by ground really covered from tick one (row breaks exact ties).
+// One ordering law for the whole sim: rank() seats the POS plate, gapsOf()
+// (#10102) reads place±1 off the SAME order — the two can never disagree.
+const rankScore = (k) => (k.finished ? 1e12 - k.finishT : k.odo)
+function rankOrder(g) {
+    return [...g.karts].sort((a, b) => (rankScore(b) - rankScore(a)) || (a.row - b.row))
+}
+
 function rank(g) {
-    // #8087: rank on the monotonic odometer (k.odo), never the wrapped
-    // nearest-point s. The old metric read T.pts[k.idx].s + lap*len: the grid
-    // sits just BEHIND the start/finish seam, so a rival crossed the line
-    // seconds in — no lap banked yet (gates empty) — s snapped to ~0 and the
-    // plate crowned the idle grid kart 1st. odo only grows, so the field is
-    // ranked by ground really covered from tick one (row breaks exact ties).
-    const score = (k) => (k.finished ? 1e12 - k.finishT : k.odo)
-    const order = [...g.karts].sort((a, b) => (score(b) - score(a)) || (a.row - b.row))
+    const order = rankOrder(g)
     order.forEach((k, i) => { k.place = i + 1 })
+}
+
+// #10102 gap 2: one kart length in sim units, for the HD gap readout.
+// Derived from scene.js's BUGGY_FOOT.l / S (3.44 m x 0.48 x 60 ~= 99);
+// the sim cannot import the HD scene (dependency runs the other way), so
+// the check cross-pins the two numbers instead of trusting the comment.
+export const KART_LEN = 99
+
+export function gapsOf(g, P) {
+    // Live gap to the kart ahead and behind P, in kart lengths — place±1 on
+    // the POS plate's own ranking. LENGTHS, not seconds: d-odo/KART_LEN is
+    // speed-stable (a stalled pair would diverge without bound in seconds),
+    // and the unit reads off the car the player is sitting in. null on the
+    // side with no kart (P leads or trails the field).
+    const order = rankOrder(g)
+    const i = order.indexOf(P)
+    if (i < 0) return null
+    const up = i > 0 ? order[i - 1] : null
+    const dn = i < order.length - 1 ? order[i + 1] : null
+    return {
+        ahead: up ? (up.odo - P.odo) / KART_LEN : null,
+        behind: dn ? (P.odo - dn.odo) / KART_LEN : null,
+    }
 }
 
 // #9866: exported so a deterministic harness can fire the sim's OWN spin on

@@ -13,10 +13,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { makeGame, step, decide, stateHash, spin } from '../src/games/CometDrift/sim.js'
+import { makeGame, step, decide, stateHash, spin, gapsOf, KART_LEN } from '../src/games/CometDrift/sim.js'
 import { TRACK, COURSES, selectCourse, crestDipLaw, crestDust, wallLatAt } from '../src/games/CometDrift/track.js'
 import { BANDS } from '../src/games/CometDrift/bands.js'
-import { trackGeometryStats, buildKart, makePool, makeStreakPool, kartYaw, BUGGY_SCALE, cameraCorridorAudit, wallTopSideAt, BANK_RISE, refOverlayStats, bloomDiscs, BLOOM2D_MIN_LUMA, seatRollYAt, seatBankAt, kerbOuterAt, wallOffSideAt, roadRollYAt, S } from '../src/games/CometDriftHD/scene.js'
+import { trackGeometryStats, buildKart, makePool, makeStreakPool, kartYaw, BUGGY_SCALE, BUGGY_FOOT, cameraCorridorAudit, wallTopSideAt, BANK_RISE, refOverlayStats, bloomDiscs, BLOOM2D_MIN_LUMA, seatRollYAt, seatBankAt, kerbOuterAt, wallOffSideAt, roadRollYAt, S } from '../src/games/CometDriftHD/scene.js'
 import { selectorGeom, selectorHit } from '../src/games/CometDrift/selector.js'
 import * as THREE from 'three'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -281,8 +281,8 @@ if (MUTATE_ZIG && !SKIP_BROWSER) {
 // carries the demo race's HUD again (POS / speed / LAP / minimap over the
 // menu), exactly the pre-#8047 hole. The law pin AND the browser clean-race
 // gates MUST report a FAIL under this run.
-const AHLINE = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }"
-const AHUTIL = "if (false && st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }"
+const AHLINE = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }"
+const AHUTIL = "if (false && st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }"
 let attracthudmutat = false
 if (args.includes('--mutate-attracthud')) {
     const asrc = readFileSync(SHARD, 'utf8')
@@ -1849,6 +1849,59 @@ console.log('the wrong-way law (#10102, Node half):')
     ok(jsx4.includes("const wrongOn = st.screen !== 'attract' && P.wrongWay"), '#10102: the band gate keeps the attract demo clean and rides the sim\'s lit state')
     ok(jsx4.includes('wrongLesson: () => ({ t: g.karts[0].wrongT, drawn: wrongDrawn, rect: hudRects.wrong })'), '#10102: HD publishes the band contract (probe, #7910 one-geometry law)')
 }
+
+// ---------------------------------------------------------------- #10102 gap 2 readout law
+// The gap readout is the sim's ranking law seen from the seat: place±1 on
+// rankOrder (#8087), distance in kart lengths (Δodo/KART_LEN — speed-stable;
+// seconds would diverge for a stalled pair). Node half: the math (mid-pack,
+// leading, trailing, finished ranking, plate agreement) and the KART_LEN
+// cross-pin to the HD buggy's own footprint.
+console.log('the gap readout law (#10102 gap 2, Node half):')
+{
+    const foot = BUGGY_FOOT.l / S
+    ok(Math.abs(KART_LEN - foot) < 0.5, `KART_LEN (${KART_LEN}) tracks the HD buggy's own footprint (BUGGY_FOOT.l / S = ${foot.toFixed(1)})`)
+    const g = makeGame(7)
+    g.phase = 'race'; g.count = 0
+    const K = g.karts
+    // a seated field with known distances: K3 leads, then K1, P, K2, K6, K4
+    K[0].odo = 400; K[1].odo = 500; K[2].odo = 300
+    K[3].odo = 900; K[4].odo = 100; K[5].odo = 700; K[6].odo = 200
+    let G = gapsOf(g, K[0])
+    ok(G.ahead === (500 - 400) / KART_LEN && G.behind === (400 - 300) / KART_LEN,
+        `mid-pack: the readout is the place±1 odometer delta in lengths (ahead ${G.ahead.toFixed(2)}L, behind ${G.behind.toFixed(2)}L)`)
+    K[0].odo = 1000
+    G = gapsOf(g, K[0])
+    ok(G.ahead === null && G.behind === (1000 - 900) / KART_LEN,
+        'leading: no kart ahead (the HUD reads LEAD), the gap behind is live')
+    K[0].odo = 50
+    G = gapsOf(g, K[0])
+    ok(G.behind === null && G.ahead === (100 - 50) / KART_LEN,
+        'trailing: no kart behind (the HUD reads --), the gap ahead is live')
+    // finished karts crown the order (#8087's score law) — the readout must
+    // follow the plate, not the raw odometer
+    K[0].odo = 400; K[2].finished = true; K[2].finishT = 100
+    G = gapsOf(g, K[0])
+    ok(G.ahead === (500 - 400) / KART_LEN && G.behind === (400 - 200) / KART_LEN,
+        'a finished kart crowns the order — the readout ranks it above the field like the POS plate does')
+    // plate agreement: after live ticks (rank runs inside step), every kart's
+    // place±1 IS gapsOf's ahead/behind
+    K[2].finished = false
+    for (let i = 0; i < 30; i++) step(g, { u: true })
+    const order = [...K].sort((a, b) => a.place - b.place)
+    let agree = true
+    for (const k of K) {
+        const i = order.indexOf(k)
+        const Gk = gapsOf(g, k)
+        if (i > 0 && Gk.ahead === null) agree = false
+        if (i < order.length - 1 && Gk.behind === null) agree = false
+        if (i === 0 && Gk.ahead !== null) agree = false
+        if (i === order.length - 1 && Gk.behind !== null) agree = false
+    }
+    ok(agree, 'after 30 live ticks the readout never disagrees with the POS plate (place±1 = gapsOf ahead/behind)')
+    const jsx5 = readFileSync(SHARD, 'utf8')
+    ok(jsx5.includes('gap: { x: 2 * u, y: top + 70 * u, w: 66 * u, h: 26 * u }'), '#10102: the gap panel rides one row under the speed column in the contract layout')
+    ok(jsx5.includes('gapReadout: () => ({ drawn: gapDrawn, rect: hudRects.gap })'), '#10102: HD publishes the gap contract (probe, #7910 one-geometry law)')
+}
 {
     // scout 2026-12-18: the GO! leak. The final crossing RE-ARMS lapStart
     // (sim.js crossing law), so the 40-tick race-start window opens over the
@@ -1873,7 +1926,7 @@ console.log('the wrong-way law (#10102, Node half):')
 console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
 {
     const jsx = readFileSync(SHARD, 'utf8')
-    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }"
+    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }"
     ok(jsx.includes(AH), 'drawHud is gated on attract — no instrument panel rides the demo (the twin\'s own law)')
     const iLayout = jsx.indexOf('hudRects = layoutOf(u, W, H, TOP)')
     const iWipe = jsx.indexOf('hctx.clearRect(0, 0, W, H)')
@@ -1907,7 +1960,7 @@ console.log('course-name HUD law (#8059 — the race names its course):')
         'the row carries the dark halo (#7914 readability law — legible over whatever sand the camera swings past)')
     ok((jsx.match(/TOP \+ 48 \* u/g) || []).length === 3 && !jsx.includes('TOP + 41 * u'),
         'the BEST row clears the course row (all three fills at 48u, no 41u remnant; the zig band stays 50u)')
-    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }")
+    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }")
     ok(iAttractGate > 0 && iAttractGate < iCourse,
         "the row sits behind the #8047 attract gate — the menu never sees the race's course name")
 }
@@ -3732,6 +3785,65 @@ if (!SKIP_BROWSER) {
         ok(run11.on > 0 && run11.off > 0, `the band blinks on the 8-tick cadence while lit (${run11.on} on-frames, ${run11.off} off-frames)`)
     } finally {
         await b11.close()
+    }
+
+    // #10102 gap 2: the gap readout is PAINTED, not just counted. Seat the
+    // player ahead of the field with an odo edit (the next rank seats P1 —
+    // the readout's LEAD case) and the HUD must answer: gold LEAD at the
+    // ahead cell, the trailing rival's length gap in white at the behind
+    // cell, both at the contract rect (#7910's one-geometry law).
+    await new Promise((r) => setTimeout(r, 1500))
+    const b12 = await launch()
+    try {
+        const page12 = await openGame(b12, { url: URL, viewport: { width: 1280, height: 720 }, hook: '__cometHDTest', wait: 500 })
+        await page12.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await page12.keyboard.press('KeyX')
+        await page12.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await page12.evaluate(() => { window.__cometHDTest.game().count = 1 })
+        await page12.evaluate(() => {
+            const K = window.__cometHDTest.game().karts
+            // a deficit no rival closes inside the sample window (odo units,
+            // ~9/tick at full chat: 3000+ is five seconds of chasing)
+            for (let i = 1; i < K.length; i++) K[i].odo = K[0].odo - 3000 - i * 60
+        })
+        const led12 = await page12.waitForFunction(() => window.__cometHDTest.game().karts[0].place === 1, null, { timeout: 8000 }).then(() => true, () => false)
+        ok(led12, 'the seated odo edit crowns the player P1 in the live race (the readout\'s LEAD case)')
+        const run12 = await page12.evaluate(() => new Promise((res) => {
+            const t = window.__cometHDTest
+            let px = null
+            let n = 0
+            const s = () => {
+                const gr = t.gapReadout()
+                if (!px && gr.drawn) {
+                    const G = gr.rect
+                    const gold = []
+                    const bright = []
+                    for (let i = 0; i < 10; i++) {
+                        const ax = Math.round(G.x + G.w * (0.08 + i * 0.026))
+                        const bx = Math.round(G.x + G.w * (0.56 + i * 0.026))
+                        gold.push(t.hudPixel(ax, Math.round(G.y + G.h * 0.82)))
+                        bright.push(t.hudPixel(bx, Math.round(G.y + G.h * 0.82)))
+                    }
+                    px = {
+                        gold: gold.filter((c) => c.r > 200 && c.g > 150 && c.b < 130).length,
+                        bright: bright.filter((c) => c.r > 190 && c.g > 200 && c.b > 210).length,
+                    }
+                }
+                if (gr.drawn && n < 120) { n++; requestAnimationFrame(s) } else res({ px, drawn: gr.drawn })
+            }
+            requestAnimationFrame(s)
+        }))
+        ok(run12.drawn, 'the gap readout draws through the race (gapReadout().drawn)')
+        ok(!!run12.px && run12.px.gold >= 2, `the ahead cell wears LEAD in gold at the contract rect (${run12.px ? run12.px.gold : 0}/10 samples; pre-#10102 nothing drew here)`)
+        ok(!!run12.px && run12.px.bright >= 2, `the behind cell wears the rival's length gap in white (${run12.px ? run12.px.bright : 0}/10 samples)`)
+        const clr12 = await page12.evaluate(() => {
+            const h = window.__cometHDTest.hud()
+            const G = h.gap
+            return { under: G.y - (h.speed.y + h.speed.h), right: h.mini.x - (G.x + G.w), inside: G.y + G.h <= h.H }
+        })
+        ok(clr12.under >= 0 && clr12.right >= 0 && clr12.inside, `the gap panel clears the speed column and the minimap lane (under ${clr12.under.toFixed(0)}px, right ${clr12.right.toFixed(0)}px, inside the frame ${clr12.inside})`)
+    } finally {
+        await b12.close()
     }
 
     // #478 item 9: device-loss self-heal, retested headlessly. ?gl=webgl-node
