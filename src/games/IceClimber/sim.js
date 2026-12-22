@@ -89,6 +89,8 @@ export const CFG = {
     stealWindow: 180,          // ticks the dive takes to land (3 s from the grab)
     stealImpact: 60,           // …it lands when the countdown reaches this (2 s of warning)
     stealHit: 0.45,            // half-width of the committed impact column
+    shaftPen: true,            // #9993 the penetration law: a flank wall blocks only a move that deepens the hug overlap
+    shaftFall: true,           // #9993 the shaft law: a fall down a bored column lands on its bottom, not the flank wall's face
     time: true,                // #9940 the stage clock — idle is not a strategy
     stageTime: 4500,           // ticks per mountain (75 s; the solve runs ~2.6x under it)
     blizzardAt: 900,           // ticks left when the summit blizzard starts howling (15 s)
@@ -202,9 +204,21 @@ function canGrab(g, c) {
 
 function solidColsBlock(g, c, nx) {
     const x0 = Math.floor(nx - CFG.hw + 0.001), x1 = Math.floor(nx + CFG.hw - 0.001)
+    // #9993 the penetration law: a solid column blocks a move only when the
+    // move would DEEPEN the body's overlap with it. The shaft hug — a body
+    // walked to the bore column's left edge rests with its flank inside the
+    // pocket wall — is a tolerated rest state: moving away from that wall is
+    // free, moving into it is blocked at the legal edge. The old rule blocked
+    // every move that touched an already-overlapped column, and the dir>0
+    // clamp (`hit - hw`) then teleported the body LEFT through the whole
+    // massif — one solid column per tick — out of the shaft it was climbing.
     for (let cx = x0; cx <= x1; cx++) {
         for (let cy = Math.floor(c.y - CFG.h + 0.001); cy <= Math.floor(c.y - 0.001); cy++) {
-            if (blocksX(cellAt(g, cx, cy))) return cx
+            if (!blocksX(cellAt(g, cx, cy))) continue
+            if (!CFG.shaftPen) return cx
+            const ov0 = Math.min(c.x + CFG.hw, cx + 1) - Math.max(c.x - CFG.hw, cx)
+            const ov1 = Math.min(nx + CFG.hw, cx + 1) - Math.max(nx - CFG.hw, cx)
+            if (ov1 > ov0 + 1e-9) return cx
         }
     }
     return -1
@@ -436,7 +450,17 @@ function stepClimber(g, c, inp, partner) {
                 const prevRow = Math.floor(prevY - 0.001)
                 const cy = Math.floor(ny - 0.001)
                 if (cy >= prevRow) {
+                    // #9993 the shaft law: inside a bored column the body's
+                    // centre cell at the landing row is air with ice walls
+                    // beside it — those walls are not ledges. A fall down the
+                    // shaft passes them and lands on the shaft bottom instead
+                    // of wedging in mid-air on the pocket wall's face. The
+                    // shelf catch and the pocket stand keep their landing:
+                    // there the centre cell is PLAT / ICE, never EMPTY.
+                    const mid = cellAt(g, Math.floor(c.x), cy)
+                    const cmid = Math.floor(c.x)
                     for (let cx = Math.floor(c.x - CFG.hw + 0.001); cx <= Math.floor(c.x + CFG.hw - 0.001); cx++) {
+                        if (mid === EMPTY && cx !== cmid && CFG.shaftFall) continue
                         const t = cellAt(g, cx, cy)
                         if (t === ROCK || t === ICE || (t === PLAT && prevY <= cy + 0.001)) { ny = cy; landed = true; break }
                     }
