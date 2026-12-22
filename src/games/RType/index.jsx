@@ -11,7 +11,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal } from './sim.js'
+import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal } from './sim.js'
 import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -525,7 +525,16 @@ export default function RType() {
                             stepSim(simPad(), simPad2())
                         } else if (screen === 'attract') {
                             if (demoHold > 0) { demoHold -= 1; if (demoHold === 0) { gs = makeGame((gs.seed + 7) >>> 0); enableCoop(gs) } }
-                            else { stepSim(autopilot(gs)); if (gs.mode !== 'play') demoHold = 130 }
+                            else {
+                                // #9810 scout round 10 — the demo dives through the gate
+                                // (demoPad) and keeps stepping through the STAGE CLEAR
+                                // banner and the curtain: the loops and the finale are
+                                // part of the game too. It re-seeds on a wreck, or once
+                                // the curtain's ride home has run its full hold.
+                                stepSim(gs.mode === 'ending' ? {} : demoPad(gs))
+                                if (gs.mode === 'gameover') demoHold = 130
+                                else if (gs.mode === 'ending' && gs.finale && gs.finale.t >= FINALE.total + FINALE.hold) demoHold = 130
+                            }
                         } else if (screen === 'over') {
                             gs.tick += 1
                         } else if (screen === 'continue') {
