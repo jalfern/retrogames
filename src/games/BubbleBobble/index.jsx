@@ -877,8 +877,12 @@ const Bob = () => {
                 ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center'
                 ctx.fillText(LETTERS[i], W - 40 - 17.5 + i * 7, 15)
             }
+            // The pips name the dragons that own this run (#9484 scout): in a
+            // solo run the whole row is Bob's green — blue pips with no blue
+            // dragon on screen read as a second seat. Two seats keep the
+            // green/blue echo, which at least names both dragons in play.
             for (let i = 0; i < gs.lives; i++) {
-                ctx.fillStyle = i === 0 ? '#4fd24f' : '#4f9fef'
+                ctx.fillStyle = gs.playersN > 1 && i > 0 ? '#4f9fef' : '#4fd24f'
                 ctx.beginPath(); ctx.arc(9 + i * 10, H - 7, 3.4, 0, Math.PI * 2); ctx.fill()
             }
             if (toast > 0) { text(toastMsg, W / 2, H / 2 - 26, 10, '#e9f7ff', 6); toast-- }
