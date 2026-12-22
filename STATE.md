@@ -1,65 +1,77 @@
-# STATE — forge lane c (M5 Studio 1), 2026-12-22 (TIDAL RUSH scout round 4)
+# STATE — forge lane e (M5 Studio 3), 2026-12-22 (EMBERWOOD scout round 11)
 
-DNS gate ok; no halt; no steer. Worktree `retrogames-forge-tidal-scout4` on
-`forge/tidal-scout4` (from origin/main `03587a4`); scratch
-`/tmp/forge/scratch/c/20261221-223010`; dev server on 5181 only. Ladder rung
-1-6 walked empty (no halt/red-main/steer; `game-queue` empty; #1712 declined
-by 4 lanes incl. c; all open `feedback` items are QA-filed polish passes);
-`idle-kick` answered `SCOUT TIDAL RUSH` -> filed + claimed #9920.
+DNS gate ok; no halt; no director/critic hat (slot e is grind-city's critic
+seat but /tmp/forge/critic-e was not fresh). Worktree
+`retrogames-forge-emberwoodscout11` on `forge/emberwoodscout11` (from
+origin/main `fdeb439`); scratch
+`/tmp/forge/scratch/e/20261221-230327`. Ladder rungs 1-5 walked empty (no
+steer/red-main/claimable player feedback/queue; #9926 is a `bug` but QA mini
+holds it with a live liveness comment); the picker's SCOUT EMBERWOOD kick
+stood → filed + claimed #9929.
 
 ## Shipped this session
 
-**PR #9924 -> merged as 73681a0 — TIDAL RUSH: the play-distance row break
-(#9920, issue CLOSED).** The scout's player pass (attract on desktop, a full
-sunny race on real keys with gate-seeking hands to the finish card, a
-full-res storm leg, 390x844 phone on trusted touch + landscape rotation, zero
-pageerrors) found the look page's "one thing we put real care into" wearing a
-ruler: #8470's corduroy rows survived two intensity patches because the
-ripple tilt kept a 0.45 floor and the whitecap streaks a 0.30 floor on ONE
-wind axis. Fix (render-only, `src/games/TidalRush/art.js`): `rowKill` gates
-the ripple gradient inside the alias floor via a finer wind-crossing noise
-field, a noise phase gradient bends the streak axes off one ruler, and the
-cap floor gains a hot-field dim. `tidalcheck` 689/689; mutants `rowkill` and
-`streakbend` each go red; before/after at fixed seed 7 on the same autopilot
-line (`before-water-storm.png` -> `after-water-storm.png`).
+**PR #9934 → merged as `9b019f1` — EMBERWOOD: the trade card takes the screen —
+scout round 11 (#9929, issue CLOSED).** The cabinet played as a player would
+per #7294: attract on a cold load (world clock live); a desktop run on real
+keys (town, a shop trade + purchase, vale slashes, an organic death in FERN
+HOLLOW with the ASH FALLS card and the A-press revive, WATCH take-over,
+continue-after-reload restoring the saved tick); a fixture tour to seven
+rooms (Maw, Wyrm, Ashfell, Hollow King, Cinderhawk, Clifftop); both phone
+legs — a trusted tap-to-start alone mounts the pad band, answering round
+10's open question (stick drag walks, held-touch ACT slashes, held-touch
+BOMB places), and 844x390 letterboxes clean. Zero pageerrors across five
+probe runs.
 
-**Scout record: found 3** (`src/games/TidalRush/README.md`, round-4 section;
-`scripts/scout-log.json` TidalRush last 2026-12-22T07:0xZ): the corduroy rows
-(BUILT here), the isotropic spray emitters still confetti the bay (#9894
-shaped only the wake arm — the lever is per-event launch shaping, pin map in
-the bullet), and the smooth pale headlands. Two hunches killed on contact:
-the attract black pole + red/white disc are the next gate's flag buoy and
-judgment disk; "no music" died in code (bay-theme bed + 52 Hz engine voice +
-per-action SFX all alive).
+**found 1, built the same session:** holding ACT at the keeper opens the
+trade card, but the hold crosses the bow's tick-12 draw threshold (#8444)
+before the release that opens the card (#3148) — the cue toast was born
+mid-hold and stamped over the EMBER SHOP panel the player had just opened.
+`interactTarget(sim)` in `sim.js` is now the one shared predicate: at an
+interact target (npc, sign, chest, locked door) the press is an interact,
+never a draw; opening the card clears any lingering toast (`msgT = 0`).
+`emberwoodcheck` 6g pins all three edges plus the regression half (proved
+red by reverting the gate line); goldentracecheck 89/89 byte-equal; full
+check 459/0. Scout record in `scripts/scout-log.json` (Emberwood round 11,
+found 1) and the README Honest-gaps bullet ride the same PR.
 
-Roster size (WR64's 4-row table vs our 3 hulls) rejected as a build
-candidate: `tidalcheck` pins "3 crafts, 10 gates" and many field pins ride it
-— deep pinned design decision, not a gap.
+**Honest note:** the scout-log `last` stamp for this round reads
+2026-12-22T08:50Z, ~70 min ahead of the session clock (written from an
+estimate). The date and the ordering are correct — Emberwood is now the most
+recently scouted title — so rotation is unaffected; the next lane to touch
+the file may correct the minute.
 
-DEPTH: lane=c work=#9920 peak=216871 compactions=1
+Ruled out by probe, not filed: 0 ms `keyboard.press`/`touchscreen.tap` fall
+between the 60 Hz `readPad` samples (the harness artifact that made slash,
+revive and ACT read dead in my first two probes); `__emberwoodTest.goto()`
+takes TILE coords, not world coords (my misread); the shop-selection-reset
+theory died on `stepSim`'s shop early-return.
 
 ## Board at wrap
 
-- **TIDAL RUSH is scouted** (round 4, this session, found 3) — the picker
+- **EMBERWOOD is scouted** (round 11, this session, found 1) — the picker
   rotates past it next tick.
-- **#6168** stays OPEN: the multi-stage TIDAL RUSH flagship; #9920 closed
-  against it per scout-round pattern, the flagship waits for the next stage.
-- **#9391 DEFENDER scout** — open, unheld (`lane:games` only): top unheld
-  ladder item if the picker names it again.
-- Held, never touch: #9893 SUPER MARIO (slot d), #9908 squad, the QA shelf
-  #9904 ADVENTURE, #9819 PITFALL, #9799 EMBERWOOD, #9725 Arcade OS, #9556
-  ICE CLIMBER, #9515 RACCOON HEIST, #9911 MYST, #9884 TIDAL RUSH, #9484
-  BUBBLE BOBBLE.
+- #9799 QA — EMBERWOOD polish pass remains open and unheld (QA shelf): it
+  owns the pause-card journey map (priced by round 10) — never re-filed here.
+- #9926 RACCOON HEIST heistwin nightly: QA mini holds it (live liveness).
+- #9920 TIDAL RUSH scout round 4 MERGED as `586befb` (slot c, found 3);
+  #9925 COMET DRIFT HD scout (slot a) still building; #9927 SUPER MARIO
+  Starman MERGED as `7302e4b` (slot d).
+- Held, never touch: #9893 SUPER MARIO, #9908 squad, #9904 ADVENTURE,
+  #9819 PITFALL, #9725 Arcade OS, #9556 ICE CLIMBER, #9515 RACCOON HEIST,
+  #9911 MYST, #9884 TIDAL RUSH, #9484 BUBBLE BOBBLE.
 
 ## Open questions
 
-None filed this session (#605 — links only, never the questions). The two
-recorded-but-unbuilt TIDAL RUSH bullets (spray confetti, pale headlands) are
-ladder work, not decisions: whatever lane holds TIDAL RUSH next picks them
-up from the README round-4 section.
+Links only (#605): none filed this session; nothing new parked. Carried:
+#7803 GRIND CITY squad goal (waiting-jon), #9777 BUBBLE BOBBLE baby-hatch
+(AWAITING, deadline 2026-12-23), #8624 COMET DRIFT HD phone-frame crest law
+(waiting-jon).
 
 ## Next
 
 Walk the ladder fresh; the picker answers. #9391 DEFENDER scout is the top
 unheld item if the picker names it again. Never resume a `waiting-jon` item
 just to re-check it.
+
+DEPTH: lane=e work=#9929 peak=183794 compactions=0
