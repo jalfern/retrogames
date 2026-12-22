@@ -75,6 +75,11 @@ export const CFG = {
     shoulder: true,            // the partner's head is ground (the co-op)
     revive: true,              // touch revives a downed climber
     beast: true,               // #9465 ground beasts down a climber on touch
+    charge: true,              // #9962 the bear's sweep — committed only with grounded prey INSIDE the reach
+    bearTell: 24,              // the crouch before the sweep: the player's 0.4 s read
+    bearCharge: 40,            // ticks of sweep; the fence caps it, so a waiting body is never reached
+    bearCool: 150,             // ticks of calm after a sweep before the next commit
+    bearSpd: 0.11,             // sweep speed — the march is 0.02-0.035, so the sweep reads as a sweep
     hammer: true,              // #9556 the hammer power-up
     steal: true,               // #9940 the thief condor: the carrot is CARGO until its dive resolves
     stealWindow: 180,          // ticks the dive takes to land (3 s from the grab)
@@ -97,12 +102,26 @@ const idx = (x, y) => y * W + x
 export const BEAST_H = 1.0
 export const BEAST_HW = 0.45
 
+// Two species on the floor (#9962 scout round 2): the topi marches the band as
+// before; the BEAR patrols the same fence and then SWEEPS — the original's
+// charging animal. The sweep commits only while a GROUNDED climber stands
+// INSIDE the band's reach: a proven hop passes over it in air, a stun-walk
+// passes a sleeping bear, the hop gate's waiting body holds outside the fence
+// — so the sweep is the bear's and the planner's proof stays its own.
+export const BEAST_KINDS = {
+    topi: { h: 1.0, hw: 0.45 },
+    bear: { h: 1.35, hw: 0.55 },
+}
+
 // The one place a beast is born: level data in, live entity out, feet default
 // to the floor row (H-2 — the same row the climbers spawn on). Both makeGame
 // and the planner's nextMountain call this, so a mountain change can never
 // leave a stale beast behind.
 export const mkBeasts = (level) =>
-    (level.beasts || []).map((e, i) => ({ id: i, ...e, y: e.y ?? H - 2, dir: e.dir || 1, stun: 0 }))
+    (level.beasts || []).map((e, i) => {
+        const k = BEAST_KINDS[e.kind || 'topi']
+        return { id: i, kind: e.kind || 'topi', ...e, h: k.h, hw: k.hw, y: e.y ?? H - 2, dir: e.dir || 1, stun: 0, tell: 0, charge: 0, cool: 0, faceX: 0 }
+    })
 
 export function cellAt(g, cx, cy) {
     if (cx < 0 || cx >= W || cy < 0 || cy >= H) return ROCK   // world edges are rock
@@ -124,7 +143,7 @@ export function stateHash(g) {
     let s = `${g.tick}|${g.level}|${g.lives}|${g.score}|${g.end}`
     for (const c of g.climbers) s += `|${c.x.toFixed(4)},${c.y.toFixed(4)},${c.vy.toFixed(4)},${c.down ? 1 : 0}${c.climbing ? 'C' : ''}`
     for (const b of g.birds) s += `|b${b.x.toFixed(4)},${b.dir}`
-    for (const e of g.beasts) s += `|e${e.x.toFixed(4)},${e.dir},${e.stun}`
+    for (const e of g.beasts) s += `|e${e.x.toFixed(4)},${e.dir},${e.stun},${e.tell},${e.charge}`
     s += `|h${g.hammerTaken ? 1 : 0},${g.hammerWho},${g.hammerT},${g.swingT}`
     s += '|' + (g.carrot ? g.carrot.join(',') : '-') + (g.carrotTaken ? '!' : '')
     s += `|v${g.vegTally || 0}`
@@ -405,8 +424,8 @@ function stepClimber(g, c, inp, partner) {
         if (CFG.beast) {
             for (const e of g.beasts) {
                 if (e.stun > 0) continue   // a sleeping beast cannot down anyone
-                if (Math.abs(c.x - e.x) < CFG.hw + BEAST_HW &&
-                    c.y > e.y - BEAST_H && c.y - CFG.h < e.y) {
+                if (Math.abs(c.x - e.x) < CFG.hw + e.hw &&
+                    c.y > e.y - e.h && c.y - CFG.h < e.y) {
                     goDown(g, c, 'beast')
                     return
                 }
@@ -473,6 +492,38 @@ export function step(g, inputs = { a: {}, b: {} }) {
     }
     for (const e of g.beasts) {
         if (e.stun > 0) { e.stun--; continue }   // a stunned beast sleeps — and cannot be touched
+        if (e.kind === 'bear' && CFG.charge) {
+            if (e.tell > 0) {
+                // the crouch: body low, dust behind, eye wide — and the sweep's
+                // lane is committed NOW, so the read is honest about where it lands
+                e.tell--
+                if (e.tell === 0) { e.charge = CFG.bearCharge; e.dir = Math.sign(e.faceX - e.x) || e.dir }
+                continue
+            }
+            if (e.charge > 0) {
+                e.charge--
+                e.x += e.dir * CFG.bearSpd
+                if (e.x <= e.min || e.x >= e.max) {
+                    e.x = Math.max(e.min, Math.min(e.max, e.x))
+                    e.charge = 0
+                    e.cool = CFG.bearCool
+                    e.dir = e.dir > 0 ? -1 : 1
+                } else if (e.charge === 0) e.cool = CFG.bearCool
+                continue
+            }
+            if (e.cool > 0) { e.cool--; continue }
+            // the commit law: a GROUNDED body inside the reach is prey. Air is a
+            // hop passing over, sleep is a stun-walk, and the gate's waiting body
+            // holds outside the fence — none of the three is ever charged.
+            const prey = g.climbers.find(c => !c.down && c.grounded &&
+                c.x > e.min - 0.5 && c.x < e.max + 0.5 && Math.abs(c.y - e.y) < 1.6)
+            if (prey) {
+                e.tell = CFG.bearTell
+                e.faceX = prey.x
+                g.events.push({ type: 'bearTell', who: e.id, x: e.x, y: e.y })
+                continue
+            }
+        }
         e.x += e.dir * e.spd
         if (e.x >= e.max) { e.x = e.max; e.dir = -1 }
         if (e.x <= e.min) { e.x = e.min; e.dir = 1 }

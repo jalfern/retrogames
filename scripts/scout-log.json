@@ -8,9 +8,12 @@
     ]
   },
   "IceClimber": {
-    "last": "2026-12-20T22:30:00Z",
-    "found": 6,
-    "note": "scout (SCOUT ICE CLIMBER round, #9465, slot b): played as a player - attract, organic desktop bore+carrot on real keys (23 dig chips, M1 clear, M2 condor down then partner-touch revive, M3 shoulder stack to the carrot shelf, win card + board), phone 390x844 + 844x390. Gaps: no ground animals on any stage (original walks every stage with Topi/Nitpicker/bears; clone had one condor on M2 only) - BUILT this round; phone secondPad chips dead (p2Code slice bug, co-op unplayable on phone) - fixed this round; three identical tower silhouettes vs eight varied stages; no hammer; no vegetable bonus round; no stage timer. Logged in the game README."
+    "last": "2026-12-22T11:20:00Z",
+    "found": 3,
+    "note": "scout (SCOUT ICE CLIMBER round, #9962, slot e): played as a player - attract, desktop real-keys run (hammer detour + the band walk-through proof: the carried shield stunned the marcher, stun 144, unscathed crossing), honest beast contact down + partner-touch revive, the bore, the thief's window (stolen path, +500 advance), the shoulder stack on the first try; phone 390x844 + 844x390 with TRUSTED CDP touch holds: the pad ownership matrix settled (P1 = floating stick + JUMP button, P2 = cross + J chip on a hold; a 0 ms tap only ever fires the edge-latched jump, and the first drive's 'dead chips' were a downed P2 plus tap-vs-hold) - #9480's fix stands, no gap there. Gaps: the floor was one marcher per mountain and the hammer post answered it (the original fields a roster incl. charging polar bears) - BUILT this round as the bear on M2/M3 (crouch tell, fence-capped lunge, calm; the sweep commits only against grounded prey inside the reach, so the hop gate's proof stays its own); remaining: the revive-into-band re-down loop (invuln 1.5 s vs an awake animal), and the play WATCH pill over the massif's top-left ice corner on desktop. Logged in the game README.",
+    "issues": [
+      "#9962"
+    ]
   },
   "BubbleBobble": {
     "last": "2026-12-22T05:55:00Z",

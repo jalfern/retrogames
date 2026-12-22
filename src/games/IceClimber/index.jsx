@@ -675,14 +675,18 @@ const IceGame = () => {
                 if (e.stun > 0) {
                     // #9556 the hammer's arc left it asleep: body slumped low,
                     // legs folded, eye shut, and three stars keep the orbit —
-                    // the same moonlit-rim-over-ink language, no trot
+                    // the same moonlit-rim-over-ink language, no trot. The bear
+                    // sleeps bigger (#9962): the pose is the species', not the
+                    // topi's — umber ink, 1.35× the radii.
+                    const sk = e.kind === 'bear' ? 1.35 : 1
+                    const ink = e.kind === 'bear' ? '#3a2a20' : '#332a3a'
                     ctx.fillStyle = 'rgba(20,32,72,0.35)'
-                    ctx.beginPath(); ctx.ellipse(px, py - 1, 9, 2, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.ellipse(px, py - 1, 9 * sk, 2 * sk, 0, 0, Math.PI * 2); ctx.fill()
                     ctx.fillStyle = '#c3d3f2'
-                    ctx.beginPath(); ctx.ellipse(px, py - 4, 8, 4.5, 0, 0, Math.PI * 2); ctx.fill()
-                    ctx.fillStyle = '#332a3a'
-                    ctx.beginPath(); ctx.ellipse(px, py - 3.5, 7, 3.5, 0, 0, Math.PI * 2); ctx.fill()
-                    ctx.beginPath(); ctx.ellipse(px + 6, py - 6, 3.5, 2.5, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.ellipse(px, py - 4 * sk, 8 * sk, 4.5 * sk, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = ink
+                    ctx.beginPath(); ctx.ellipse(px, py - 3.5 * sk, 7 * sk, 3.5 * sk, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.ellipse(px + 6 * sk, py - 6 * sk, 3.5 * sk, 2.5 * sk, 0, 0, Math.PI * 2); ctx.fill()
                     ctx.beginPath()   // ear flopped over the eye
                     ctx.moveTo(px + 4, py - 7); ctx.lineTo(px + 6.5, py - 9.5); ctx.lineTo(px + 8, py - 6)
                     ctx.closePath(); ctx.fill()
@@ -693,6 +697,46 @@ const IceGame = () => {
                         const a = gs.tick / 10 + (s * Math.PI * 2) / 3
                         ctx.fillRect(px + Math.cos(a) * 8 - 1, py - 12 + Math.sin(a) * 2.5 - 1, 2, 2)
                     }
+                    continue
+                }
+                if (e.kind === 'bear') {
+                    // The bear (#9962): hunched umber over the same moonlit rim
+                    // — a hazard reads as a hazard at a glance. The crouch IS
+                    // the tell: body low, dust behind, eye wide; the sweep
+                    // leans into its own lane with streaks; the walk is a heavy
+                    // trot. 1.35 cells tall: a full jump (rise 2.1) still
+                    // clears it in the open — the dodge law holds by height.
+                    const face = e.dir > 0 ? 1 : -1
+                    const crouch = e.tell > 0 ? 3 : 0
+                    const lean = e.charge > 0 ? face * 2 : 0
+                    const jitter = e.tell > 0 ? (Math.floor(gs.tick / 3) % 2 ? 1 : -1) : 0
+                    ctx.fillStyle = 'rgba(20,32,72,0.35)'
+                    ctx.beginPath(); ctx.ellipse(px, py - 1, 11, 2.5, 0, 0, Math.PI * 2); ctx.fill()
+                    if (e.charge > 0) {
+                        ctx.strokeStyle = 'rgba(195,211,242,0.5)'; ctx.lineWidth = 1.5
+                        for (let s = 0; s < 3; s++) {
+                            ctx.beginPath(); ctx.moveTo(px - face * (10 + s * 4), py - 6 - s * 5); ctx.lineTo(px - face * (16 + s * 4), py - 6 - s * 5); ctx.stroke()
+                        }
+                    }
+                    if (e.tell > 0) {
+                        ctx.fillStyle = 'rgba(195,211,242,0.4)'
+                        ctx.beginPath(); ctx.ellipse(px - face * 10, py - 2, 4, 1.6, 0, 0, Math.PI * 2); ctx.fill()
+                    }
+                    const by = py - 9 + crouch
+                    ctx.fillStyle = '#c3d3f2'
+                    ctx.beginPath(); ctx.ellipse(px + lean + jitter, by, 11, 8, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = '#3a2a20'
+                    ctx.beginPath(); ctx.ellipse(px + lean + jitter, by + 1, 10, 7, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.ellipse(px - face * 3 + lean + jitter, by - 5, 5.5, 4, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.ellipse(px + face * 8 + lean + jitter, by - 4, 4.5, 3.5, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.ellipse(px + face * 11 + lean + jitter, by - 3, 2.2, 1.6, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.ellipse(px + face * 6 + lean + jitter, by - 7.5, 1.6, 1.6, 0, 0, Math.PI * 2); ctx.fill()
+                    const stride = e.charge > 0 ? 0 : Math.floor(gs.tick / 6) % 2
+                    ctx.fillStyle = '#3a2a20'
+                    ctx.fillRect(px - 6 + (stride ? 1 : -1) + jitter, by + 5, 3, 5 - crouch)
+                    ctx.fillRect(px + 3 + (stride ? -1 : 1) + jitter, by + 5, 3, 5 - crouch)
+                    ctx.fillStyle = e.tell > 0 ? '#ffe97a' : '#c3d3f2'
+                    ctx.fillRect(px + face * 9 + lean + jitter, by - 5, 1.6, 1.6)
                     continue
                 }
                 const trot = Math.floor(gs.tick / 6) % 2
@@ -972,7 +1016,7 @@ const IceGame = () => {
                             at: { x: Math.round(c.x * CELL), y: Math.round((c.y - 1) * CELL) },
                         })),
                         birds: gs.birds.map(b => ({ x: Math.round(b.x * 100) / 100, dir: b.dir })),
-                        beasts: gs.beasts.map(e => ({ x: Math.round(e.x * 100) / 100, y: e.y, dir: e.dir, stun: e.stun })),
+                        beasts: gs.beasts.map(e => ({ x: Math.round(e.x * 100) / 100, y: e.y, dir: e.dir, stun: e.stun, kind: e.kind, tell: e.tell, charge: e.charge })),
                         hammer: { taken: gs.hammerTaken, who: gs.hammerWho, t: gs.hammerT, swingT: gs.swingT, post: gs.hammer ? [...gs.hammer] : null },
                         boreRows: bore, evLog: evLog.slice(-90),
                     }
