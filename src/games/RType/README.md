@@ -485,6 +485,22 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #12, #9915, slot a, 2026-12-22): the
+cabinet was played as a player would — the attract cycle on a cold load,
+a desktop run with real keys (the lane war, the volley, a death that rings
+PILOT OUT while the wing carries), the fixture tour to the dreads (the
+Phase-1 plated maw, the Phase-2 steel wall, Dobkeratops and the taken
+road's own violet gate), the finale's quiet dawn beat, the '?' ops card
+mid-run, and both phone legs (390x844 + 844x390, the rotate card answering
+its PLAY IN PORTRAIT tap-through); zero pageerrors on every leg.
+**found: 0** — nothing a player would call missing or wrong that the
+cabinet's own law does not already own. The three things a fresh pass
+stumbles on are all shipped law, recorded here so the next round does not
+re-hunt them: the pad hides on trusted key input and shows on touch (the
+step-5 feel law), the portrait playfield strip rides
+under the rotate card until the tap-through answers it, and the ending's
+first beat is the designed dawn wash (FINALE.clear), not a blank field.
+
 Scout notes (SCOUT R-TYPE rotation #11, #9847, slot e, 2026-12-22): the
 cabinet was played as a player would — the attract cycle on a real key, a
 desktop run with real keys through leg 1's lane war plus the fixture tour
