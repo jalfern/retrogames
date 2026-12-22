@@ -91,8 +91,12 @@ and the audit pins it (`revive=false` must fail the forced-accident pin).
   hop against the triangle-wave patrol before committing (the jump stalls on
   the massif face, so landing safety is phase-dependent — hand math is not
   trustworthy, the clone is). A downed climber is immune to beasts; a body
-  knocked down INSIDE a band's reach cannot be safely walked to — revive it
-  from outside the band, or wait for the patrol to turn.
+  that gets up INSIDE an awake beast's reach is staggered out of it (#9983,
+  the get-up kick) to the clear ground on the same side — west to the spawn
+  line, east past the fence's reach — so a revive no longer races the 1.5 s
+  invulnerability against the animal that downed the body. The reviver keeps
+  full control: walking into the band to revive is still the co-op gamble,
+  answered by the hop gate and the hammer, not by the kick.
 - **DOWN is a verb (#3151).** Off a partner's head it dismounts; on a PLAT
   shelf it drops through (the classic); on solid ground it answers with a
   crouch tell; held while climbing it cuts the grip into a dive (`CFG.dive`,
@@ -250,9 +254,23 @@ against the NES original (Ice Climber, 1984), worst first:
   proof all keep their own. `icecheck` pins the roster, the idle-spawn
   quiet, the tell→sweep→down chain, the fence cap, the airborne exemption,
   the sleeping bear, the height law and the `charge=false` mutant.
-- **Remaining, not built this round:** a revived climber standing in the band
-  is re-downed when the 1.5 s invulnerability expires next to an awake
-  animal (observed live: `down, revive, down, revive` while P2 stood by) —
-  the revive law and the band law fight with no exit between them. And the
-  play-mode WATCH pill overlaps the massif's top-left ice corner on desktop
-  1280×720 (draw-only; the bore column and the shelf stay clear).
+- **CLOSED (#9983, this PR)** a revived climber standing in the band is
+  re-downed when the 1.5 s invulnerability expires next to an awake animal
+  (observed live: `down, revive, down, revive` while P2 stood by) — the
+  revive law and the band law fight with no exit between them.
+  **Built this round:** the get-up kick. A body that gets up on the floor
+  row, inside the whole reach of an awake beast's fence, is staggered
+  (`CFG.kickSpeed` 0.09 — faster than the walk, slower than the sweep) away
+  from the beast onto the clear ground on the same side: west to the spawn
+  line (the line the idle law already proves clear), east to past the fence's
+  reach. The 90-tick invulnerability covers the stagger. The reviver keeps
+  full control; a stunned beast owes nobody a stagger; a body up high gets up
+  plain — the band is the floor's law. The stagger reads in motion and sound
+  (scuff + snow burst at the feet); the revive toast owns the moment.
+  `icecheck` pins the loop broken end-to-end (natural band down → partner
+  walk-in → revive → kick → walk-out → a 240-tick window with the bear awake
+  and patrolling, zero re-downs), the east-side law, the sleep and high-body
+  exemptions, the never-kicked reviver, and the `reviveKick=false` mutant.
+- **Remaining, not built this round:** the play-mode WATCH pill overlaps the
+  massif's top-left ice corner on desktop 1280×720 (draw-only; the bore
+  column and the shelf stay clear).

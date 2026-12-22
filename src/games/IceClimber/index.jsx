@@ -211,6 +211,10 @@ const IceGame = () => {
                 else if (e.type === 'land') audioController.playNoise(0.05, 0.04)
                 else if (e.type === 'down') { audioController.playSweep(500, 90, 0.4, 'sawtooth', 0.09); audioController.playDeath(); shake = 9; say(e.cause === 'condor' ? 'CLIMBER DOWN!' : 'LOST!') }
                 else if (e.type === 'revive') { audioController.playTone(660, 0.1, 'sine', 0.06); audioController.playTone(990, 0.16, 'sine', 0.05); say('REVIVED — STAY TOGETHER') }
+                // #9983 the get-up kick answers with a scuff and snow at the
+                // feet — the stagger itself is the read; the revive toast owns
+                // the moment, so the kick speaks in motion and sound only.
+                else if (e.type === 'kick') { audioController.playNoise(0.05, 0.05); audioController.playTone(180, 0.07, 'triangle', 0.05); burst((e.x + 0.5) * CELL, (e.y + 0.8) * CELL, 4, '#cfeaff') }
                 else if (e.type === 'respawn') { audioController.playSweep(300, 640, 0.3, 'triangle', 0.06); say('BACK ON THE FLOOR!') }
                 else if (e.type === 'carrot') { audioController.playSweep(620, 1560, 0.45, 'square', 0.09); say('CARROT!') }
                 // #9940 the thief answers: the swoop whistle at the grab, the
