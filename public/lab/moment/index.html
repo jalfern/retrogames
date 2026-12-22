@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the stomp chain — a moment lab</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; background: #101216; color: #d8dce2;
+    font: 15px/1.5 system-ui, -apple-system, sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 24px 12px 48px;
+  }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: #8a919c; font-size: 13px; margin-bottom: 16px; max-width: 760px; text-align: center; }
+  canvas { background: #5c94fc; border-radius: 6px; image-rendering: pixelated; max-width: 100%; }
+  .hud { display: flex; gap: 18px; align-items: center; margin: 10px 0; font-size: 14px; flex-wrap: wrap; justify-content: center; }
+  .lines { display: flex; gap: 8px; margin: 6px 0 14px; }
+  button {
+    background: #1c2027; color: #d8dce2; border: 1px solid #3a4150; border-radius: 6px;
+    padding: 6px 14px; font: inherit; cursor: pointer;
+  }
+  button:hover { background: #262c36; }
+  button.sel { background: #2f4a75; border-color: #5b83c4; }
+  button:disabled { opacity: .45; cursor: default; }
+  .legend { color: #8a919c; font-size: 13px; margin: 4px 0 14px; text-align: center; }
+  table { border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th, td { border: 1px solid #3a4150; padding: 5px 12px; text-align: right; }
+  th { background: #1c2027; }
+  td:first-child, th:first-child { text-align: left; }
+  .probe-note { color: #8a919c; font-size: 12.5px; max-width: 760px; text-align: center; }
+  .pref { margin: 10px 0; display: none; }
+  .pref.show { display: block; }
+  .pref .q { font-size: 14px; margin-bottom: 6px; }
+  .tally { font-size: 13px; color: #8a919c; }
+  #msg { min-height: 20px; font-size: 14px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>the stomp chain</h1>
+<div class="sub">
+  One moment from Super Mario Bros. (1985) — flat ground, three patrolling
+  enemies, stomp all three. Side contact is the only way to miss; a retry walks
+  you back to the start and keeps your stomps. Four lines play the same moment
+  under neutral labels; your job is to feel which one is better to play.
+</div>
+
+<canvas id="cv" width="760" height="240"></canvas>
+
+<div class="hud">
+  <span>line <b id="hudLine">1</b></span>
+  <span>stomps <b id="hudStomps">0</b>/3</span>
+  <span>misses <b id="hudMisses">0</b></span>
+  <span>retries <b id="hudAttempts">1</b></span>
+</div>
+
+<div class="lines" id="lineBtns"></div>
+<div class="legend">
+  ← → move &nbsp;·&nbsp; Space or Z jump (hold to float) &nbsp;·&nbsp; ↓ dive &nbsp;·&nbsp; any key on the canvas starts
+</div>
+
+<button id="probeBtn">RUN PROBE</button>
+<div id="probeOut"></div>
+
+<div class="pref" id="pref">
+  <div class="q">You have played all four lines. Which felt better to play? (one tap, stored only in this browser)</div>
+  <div class="lines" id="prefBtns"></div>
+</div>
+<div class="tally" id="tally"></div>
+<div id="msg"></div>
+
+<script type="module">
+import { makeSim, stepSim, runProbe, W, H, GROUND } from './moment.js'
+
+const cv = document.getElementById('cv')
+const ctx = cv.getContext('2d')
+
+let line = 1
+let sim = makeSim(line, 7)
+let running = false
+let flashT = 0
+
+// --- human mode -------------------------------------------------------------
+const tried = new Set()
+const played = { 1: 0, 2: 0, 3: 0, 4: 0 }   // completions per line
+const prefCounts = { 1: 0, 2: 0, 3: 0, 4: 0, none: 0 }
+
+function setLine(n) {
+  line = n
+  sim = makeSim(line, 7)
+  running = true
+  flashT = 0
+  document.getElementById('hudLine').textContent = n
+  for (const b of document.querySelectorAll('#lineBtns button'))
+    b.classList.toggle('sel', +b.dataset.line === n)
+  updateHud()
+  msg('')
+}
+
+function updateHud() {
+  document.getElementById('hudStomps').textContent = sim.stomps
+  document.getElementById('hudMisses').textContent = sim.misses
+  document.getElementById('hudAttempts').textContent = sim.attempts
+}
+
+function msg(s) { document.getElementById('msg').textContent = s }
+
+// line buttons
+const lineBtns = document.getElementById('lineBtns')
+for (let n = 1; n <= 4; n++) {
+  const b = document.createElement('button')
+  b.textContent = 'line ' + n
+  b.dataset.line = n
+  b.onclick = () => setLine(n)
+  lineBtns.appendChild(b)
+}
+
+// preference buttons (appear after all four have been played)
+const prefBtns = document.getElementById('prefBtns')
+for (const n of [1, 2, 3, 4, 'none']) {
+  const b = document.createElement('button')
+  b.textContent = n === 'none' ? 'no preference' : 'line ' + n
+  b.onclick = () => {
+    prefCounts[n]++
+    localStorage.setItem('moment-pref', JSON.stringify(prefCounts))
+    renderTally()
+    msg(n === 'none' ? 'recorded: no preference.' : `recorded: line ${n}. Thank you.`)
+  }
+  prefBtns.appendChild(b)
+}
+
+function renderTally() {
+  const t = document.getElementById('tally')
+  const parts = []
+  for (const n of [1, 2, 3, 4]) if (prefCounts[n]) parts.push(`line ${n}: ${prefCounts[n]}`)
+  if (prefCounts.none) parts.push(`no preference: ${prefCounts.none}`)
+  t.textContent = parts.length ? 'your taps: ' + parts.join(' · ') : ''
+}
+try {
+  const saved = JSON.parse(localStorage.getItem('moment-pref') || 'null')
+  if (saved) Object.assign(prefCounts, saved)
+} catch { /* fresh browser */ }
+renderTally()
+
+// --- the loop -----------------------------------------------------------------
+const FIXED_DT = 1000 / 60
+let acc = 0
+let last = performance.now()
+
+function frame(now) {
+  acc += Math.min(now - last, 250)
+  last = now
+  while (acc >= FIXED_DT) {
+    acc -= FIXED_DT
+    if (running && !sim.done) {
+      const ev = stepSim(sim, readInput())
+      if (ev === 'miss') msg('miss — walking back (stomps kept)')
+    }
+    if (sim.done && flashT === 0) {
+      flashT = 90
+      tried.add(line)
+      played[line]++
+      msg(`line ${line}: all three stomped — retries used: ${sim.attempts - 1}`)
+      if (tried.size >= 4) document.getElementById('pref').classList.add('show')
+    }
+    if (flashT > 0) flashT--
+  }
+  draw()
+  updateHud()
+  requestAnimationFrame(frame)
+}
+
+const keys = new Set()
+function readInput() {
+  return {
+    left: keys.has('ArrowLeft'),
+    right: keys.has('ArrowRight'),
+    jump: keys.has('Space') || keys.has('KeyZ'),
+    down: keys.has('ArrowDown'),
+  }
+}
+
+addEventListener('keydown', (e) => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'Space', 'KeyZ'].includes(e.code)) {
+    keys.add(e.code)
+    e.preventDefault()
+    if (!running) { running = true; msg('') }
+  }
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+cv.addEventListener('pointerdown', () => { if (!running) { running = true; msg('') } })
+
+// --- rendering ----------------------------------------------------------------
+function draw() {
+  ctx.imageSmoothingEnabled = false
+  // sky
+  ctx.fillStyle = '#5c94fc'
+  ctx.fillRect(0, 0, W, H)
+  // ground
+  ctx.fillStyle = '#c84c0c'
+  ctx.fillRect(0, GROUND, W, H - GROUND)
+  ctx.fillStyle = '#a43800'
+  for (let x = 0; x < W; x += 16) ctx.fillRect(x, GROUND + 8, 15, 1)
+  // zones (subtle marks so patrol bounds read as terrain)
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'
+  for (const z of [[64, 288], [320, 544], [576, 736]]) {
+    ctx.fillRect(z[0], GROUND - 2, z[1] - z[0], 2)
+  }
+  // enemies
+  for (const e of sim.enemies) {
+    if (e.alive) {
+      ctx.fillStyle = '#c84c0c'
+      ctx.fillRect(e.x, e.y, e.w, e.h)
+      ctx.fillStyle = '#503000'
+      ctx.fillRect(e.x + 2, e.y + 2, 4, 4)
+      ctx.fillRect(e.x + e.w - 6, e.y + 2, 4, 4)
+      ctx.fillRect(e.x + 1, e.y + e.h - 3, 5, 3)
+      ctx.fillRect(e.x + e.w - 6, e.y + e.h - 3, 5, 3)
+    } else if (e.squashT > 0) {
+      ctx.fillStyle = '#c84c0c'
+      ctx.fillRect(e.x, e.y + e.h - 5, e.w, 5)
+    }
+  }
+  // player
+  const p = sim.player
+  ctx.fillStyle = p.diving ? '#a43800' : '#d82800'
+  ctx.fillRect(p.x, p.y, p.w, p.h)
+  ctx.fillStyle = '#3cbcfc'
+  ctx.fillRect(p.x + 2, p.y + 2, p.w - 4, 6)
+  // success flash
+  if (flashT > 60) {
+    ctx.fillStyle = `rgba(255,255,255,${(flashT - 60) / 30 * 0.5})`
+    ctx.fillRect(0, 0, W, H)
+  }
+  if (sim.done) {
+    ctx.fillStyle = '#fff'
+    ctx.font = 'bold 20px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillText('CHAIN COMPLETE', W / 2, 90)
+    ctx.font = '13px monospace'
+    ctx.fillText('pick another line above', W / 2, 112)
+  }
+}
+
+// --- the probe -----------------------------------------------------------------
+document.getElementById('probeBtn').onclick = () => {
+  const out = document.getElementById('probeOut')
+  out.innerHTML = '<p class="probe-note">running 30 trials × 4 lines…</p>'
+  // let the button paint before the synchronous run
+  setTimeout(() => {
+    const res = runProbe()
+    let html = '<table><tr><th>line</th><th>stomps</th><th>misses</th><th>retries</th><th>miss / stomp</th><th>retry / stomp</th></tr>'
+    for (const r of res) {
+      const ms = (r.misses / Math.max(1, r.stomps)).toFixed(2)
+      const rs = (r.attempts / Math.max(1, r.stomps)).toFixed(2)
+      html += `<tr><td>line ${r.line}</td><td>${r.stomps}</td><td>${r.misses}</td><td>${r.attempts}</td><td>${ms}</td><td>${rs}</td></tr>`
+    }
+    html += '</table>'
+    html += '<p class="probe-note">One fixed input policy (run right, jump on a distance band, '
+    html += 'hold 12 frames, never dive) plays every line; 30 trials each with varied enemy '
+    html += 'phases and jump-timing offsets. Same numbers every run. The probe measures how '
+    html += 'often identical play turns into a miss — it cannot measure what the dive feels '
+    html += 'like, because it never dives.</p>'
+    out.innerHTML = html
+  }, 30)
+}
+
+setLine(1)
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>
