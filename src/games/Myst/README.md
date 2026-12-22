@@ -250,7 +250,14 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   DPR-aware backing (capped at 2×, the Spectator lenses' trick) so thin streaks
   stay hairlines. `mystcheck` proves the returns link, the wobble shimmers yet
   stays bounded, the pull never reverses and ends steep, the snap is its own voice,
-  and the shell draws on a `devicePixelRatio` backing. The trap pulls fly too
+  and the shell draws on a `devicePixelRatio` backing. #9903 made the field the
+  original's dense wheel of light: a second deterministic table (`linkDust`, 560
+  points, same hash contract, no `Math.random`) drifts outward slower than the
+  streaks — parallax — and twinkles on its own phases, over a pure core glow at
+  the wheel's heart; the streaks carry a real alpha floor (0.34+), longer tails
+  and thicker width. `mystcheck` pins the density (>=300 motes and >=550 light
+  marks mid-flight) and the brightness (no streak below 0.30 alpha, bright mean).
+  The trap pulls fly too
   (#838 stage): the red and blue books start a real linking flight in their
   own crimson/cobalt before the fate screen.
 - `textures.js` — fbm value noise per material palette; `SKIES` gradients with
@@ -286,7 +293,7 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
 ## Verify
 ```bash
 npm run mystcheck            # Node: graph, every gate, all 8 pages, 4 endings, seeded locks, the ride, the wheel, the lenses, the linking starfield, the expedition notebook
-npm run mystcheck -- --mutate # the interlocks must be able to fail (186 mutants)
+npm run mystcheck -- --mutate # the interlocks must be able to fail (214 mutants)
 npm run mystplay             # browser (needs npm run dev): keys, travel, full win, seed wire-up, the wheel + the Spectator lenses live
 npm run mystviewcheck        # browser: every one of the 28 views framed
 npm run lint:myst
@@ -325,7 +332,9 @@ through the leap — each turns the suite red. Five more target the linking poli
 (#1035): a return panel cutting straight home, a seam opening stiff with no
 shimmer, the arrival pull collapsing to a constant swirl, the page-rush cover
 collapsing into the whoosh, and a starfield overlay losing its DPR backing —
-each turns the suite red. Six target the sea (#838 item 2): the island sea
+each turns the suite red. Two more target the starfield's density (#9903): the
+dust layer stripped (the void returns between the streaks), and the streaks
+faded back to the old faint alpha — each turns the suite red. Six target the sea (#838 item 2): the island sea
 turning Selenitic green, the Stoneship ocean flattening to a millpond,
 Channelwood glass growing an ocean swell, a swell that freezes, foam that
 forgets the sculpt (dry pads wearing waterlines), and a scene that stops
@@ -346,7 +355,9 @@ settled arrival frames at 1280×720 (the full dock→cave walk, the star panel
 solved with real DOM clicks, solve()→'atrus', every hot spot ray-probed) and a
 phone leg (rotate hint, tap-to-start, the stick pad driven by real CDP touch,
 turn 0→1 confirmed); zero pageerrors across every run. Bullet 1 is the top gap:
-built + shipped in this PR. Bullets 2-3 stay open. Ruled out by probe, not by
+built + shipped in this PR. Bullet 2 stays open as of this note; closed after it
+by slot a (#9903, the link's dust layer + brighter streaks); bullet 3 stays open.
+Ruled out by probe, not by
 eye: the shelfNote/fireplace feedback (works via state().message), the portrait
 spectator single-column (correct), the dock water wedge (intentional geometry),
 and the phone pad flow (real-touch stick drag confirmed).
@@ -368,12 +379,23 @@ and the phone pad flow (real-touch stick drag confirmed).
    interior-light law now skips the pick planes (they are not surfaces), so all
    107 checks hold.
 
-2. **The link's starfield is sparse and dark against the original's dense
+2. ~~**The link's starfield is sparse and dark against the original's dense
    field.** `link.js` paints the star streaks from a 240-streak table, but the
    transitions read as a near-black void with a few faint streaks — the original
    Myst's star-field is a dense, bright wheel of light. The fix is a
    deterministic dust layer plus brighter streaks in `link.js` (keeping the
-   240-streak table) and extending the `mystcheck` laws to pin the density.
+   240-streak table) and extending the `mystcheck` laws to pin the density.**~~
+   **CLOSED by #9903 (slot a)** — the 240 streaks now ride a second
+   deterministic table (`linkDust`, 560 points, same hash contract, no
+   `Math.random`) that drifts outward slower than the streaks — parallax — and
+   twinkles on its own phases, over a pure core glow at the wheel's heart; the
+   streaks carry a real alpha floor (0.34+), longer tails and thicker width,
+   and the 240-streak table itself is untouched (a law pins its length).
+   Proven by the before/after link-ride pair at 1280×720 and six new
+   `mystcheck` laws (dust world-constant, mote legality, density >=300 motes /
+   >=550 light marks at 55% of the flight, no streak below 0.30 alpha, bright
+   mean); both law groups proved red by hand — dust stripped → 2 fail, alpha
+   reverted → 1 fail.
 
 3. **The arrival caption can land mid-flight.** On a `link:` ride the node and
    its caption swap at the seam, but the incoming node's arrival caption can
