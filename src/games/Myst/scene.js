@@ -1677,6 +1677,18 @@ const BUILDERS = {
     // is a tall open-backed drum of dusk rock, roofless, so the ride climbs
     // from stone into sky.
     const fl = mesh(new THREE.RingGeometry(2.3, 12, 22), mat(TX.rock), 0, 0.02, 2, g); fl.rotation.x = -Math.PI / 2; fl.userData.noPick = true
+    // #9823 — the exhaust has somewhere to go, and it reads as depth: the ring's
+    // hole used to look straight past the void at the sky dome's plum
+    // under-horizon band, so the arrival frame wore a flat purple pool across
+    // its floor — off every palette the look page declares. The hole now drops
+    // into an open dark shaft (#9745's idiom): a BackSide wall, a black foot and
+    // one dim deep light, so the depth reads as depth and never as a clipped void.
+    const sink = mesh(new THREE.CylinderGeometry(2.28, 2.7, 16, 18, 1, true), mat(TX.strata, { side: THREE.BackSide, roughness: 0.95 }), 0, -8, 2, g)
+    sink.userData.noPick = true
+    sink.userData.shaftSink = true
+    const foot = mesh(new THREE.CircleGeometry(2.7, 18), new THREE.MeshStandardMaterial({ color: 0x07080c, roughness: 1 }), 0, -16.05, 2, g)
+    foot.rotation.x = -Math.PI / 2; foot.userData.noPick = true; foot.userData.shaftSink = true
+    const deep = new THREE.PointLight(0x4a6a8a, 1.6, 20, 2); deep.position.set(0, -7, 2); g.add(deep)
     const shell = mesh(new THREE.CylinderGeometry(12, 13, 46, 16, 1, true), mat(TX.strata, { side: THREE.BackSide }), 0, 23, 2, g); shell.userData.noPick = true
     rocks(g, TX.rock, [[-9.5, 1.6, 6, 5, 3.2, 5, 0.3], [10, 1.9, 5, 5, 3.8, 5, -0.2], [-8, 1.2, -3, 4, 2.4, 4, 0.6], [9, 1.4, -4, 4, 2.8, 4, -0.5]])
     for (const ry of [-4, 1.2, 6.4]) mesh(new THREE.BoxGeometry(0.5, 1.2, 0.5), mat(TX.stoneD), -10.6, 0.6 + ry * 0.2, 2 + ry, g).userData.noPick = true

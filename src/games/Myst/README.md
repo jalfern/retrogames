@@ -340,6 +340,41 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #14, #9823, slot e, 2026-12-22): the island
+was played as a player would — attract on a real key, a desktop tour of all 28
+settled arrival frames at 1280×720 with ray probes naming the surfaces under
+the suspect pixels, and the suspect frames read at full resolution; zero
+pageerrors across every run. Bullet 1 is the top gap: built + shipped in this
+PR. Bullet 2 stays open. Ruled out by probe, not by eye: the towerBase drum
+(the BackSide shell is real and lit — the frame reads as a dim stone drum, not
+open sky), the selGate/selTop foreground sheets (the gravel beds seen at a
+0.3-unit grazing angle, closed twice before — #9016/#9361 — and the beds'
+curbs and boulders do read at the lip), and the selTop moon's pale neighbour
+(a ray through the overlap returns on the disk first — nothing hides it).
+
+1. **The silo's exhaust hole wore the sky as a flat purple pool.** `rocketSilo`'s
+   floor is a ring "not a disc: the exhaust has to have somewhere to go" — but
+   with nothing under the hole, the arrival ray left through it into the void and
+   the frame wore the silo sky's plum under-horizon band as a smooth purple
+   semicircle across the bottom third: off every palette the look page declares
+   (dusk rock, amber sky), reading as an artifact puddle rather than depth, in
+   the one frame the rocket ending lives and dies by.
+   **CLOSED by this PR (slot e)** — the hole now drops into an open dark shaft
+   (#9745's cage-shaft idiom): a BackSide strata wall 16 units down, a black
+   foot, and one dim deep light, so the depth reads as depth and the plum pool
+   is gone. Proven by the before/after arrival pair and the new
+   `mystviewcheck` exhaust-depth law (the ray through the hole must meet the
+   shaft sink): 105/105, proved red by unseating the shaft (104/105, "the ray
+   leaves through the hole into the void").
+
+2. **Stoneship's arrival wears a black band underfoot.** `stoneship`'s caption
+   promises "a grey island in a still, glass sea", and the look page owns
+   "grey sky over wet dark slate" — but at the arrival pose the ridge the player
+   stands on takes no light and reads as a featureless near-black mass across
+   the bottom ~45% of the frame: the island ends at the waterline and the ground
+   under the player's feet is a void, not slate. The sea, the moored hull and
+   the observatory all read; the frame's foreground does not.
+
 Scout notes (SCOUT MYST rotation #13, #9734, slot a, 2026-12-21): the island
 was played as a player would — attract tours on real keys, a desktop tour of
 all 28 settled arrival frames at 1280×720 (124 spot clicks, panels, the
