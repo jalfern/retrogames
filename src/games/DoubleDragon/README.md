@@ -859,6 +859,22 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 2 (2026-12-22, QA lane gpu3090) — played the issue's five
+  checkpoints, no new delta found.** Desktop 1280×720 on real keys: the
+  attract demo ran 9 s clean (score climbs on its own, both dragons walk the
+  street, the stage card reads WALNUTS STREET / PRESS ANY KEY); the contact
+  loop reads (punch pose, the score popup on the HUD's centre row per the
+  cabinet's own placement — not a miss-anchored float, knockdown, the 2P
+  red-headband seat tag); two enemy looks read distinct side by side (red-cap
+  white-tank thug vs green shirt); a 7 s right-walk warp into S2 established
+  the chapter's identity on glass — the 2-1 stage pill over the night
+  construction site, scaffolding, cones, the hanging chain, the moon. Phone
+  390×844 portrait: the field pins to the pad band's top edge (#9218 — the
+  dead band dies) and the rotate card is the shared shell hint (#1147), both
+  by design, not gaps. Not re-verified live this round, still pinned by
+  `ddragoncheck`: the opening movie's browser legs (#2891/#2897), the
+  rope-phase partner read, the phone-mix source-law dB check. The honest-
+  gaps list below stands fully closed.
 - **CLOSED by #10070 — the timeout release leaked the holder: a frozen grip
   soft-locked the wave** (scout #7294 round 12, slot b, played as a player:
   the sim's grab-diag probes over 40 seeds): surviving the grab-timeout knee
