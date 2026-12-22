@@ -1,5 +1,22 @@
 # SUPER MARIO KART — engine notes
 
+## The look (Rule 1 page, #10167)
+
+- **Remember seeing:** a behind-the-kart SNES GP — grey tarmac ribbon with
+  red/white kerbs, mowed-stripe grass, a brown mountain wall, and your own
+  cap and engine note at 190 km/h.
+- **Technique:** pixel sprites and a flat-shaded world at 256×224, upscaled to
+  screen resolution; the HUD is a cabinet bottom bar, not a DOM overlay.
+- **Palette and light:** bright noon, the SNES named palette — blue sky, brown
+  rock, two greens, one red kart. Sunlight is the default; no night trick.
+- **The one thing with real care:** the mini-turbo spark ramp (pale → orange →
+  blue) and the hop arc on release — the feel of the drift lives there.
+- **Must not look like:** SSX (dark character-select UI) or TIDAL RUSH (3D
+  water in storm light). This is a bright top-table cabinet view, not a mood
+  piece; and unlike SUPER MARIO BROS it is a chase camera, not a side view.
+- **Ours:** our own circuit, karts and driver. The named brief is a feel bar,
+  never a model sheet.
+
 Route `/mario-kart`. A 5-lap GP against four CPU karts on one SNES-styled
 circuit, drawn at 256×224. The player starts LAST (row 4) — the whole race
 is the overtake. X/↑ gas, S/↓ brake, ←→ steer, R/C drift, Z/Space item;
