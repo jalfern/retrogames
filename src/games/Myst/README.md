@@ -1577,3 +1577,40 @@ not re-hunt them:
    leap flies, so a player never watches the band mid-flight.
 
 No game code is owed. A scout finding nothing says so and ships the record.
+
+## Phone tap targets (#10159 item 2, 2026-12-22)
+
+At 390×844 the 960×540 stage letterboxes to a 390×219 band (s ≈ 0.406), so
+the dock steles measure 22×63 and 14×49 css px and the cave seam's water
+plate reads as a 4 px-tall band — slivers thinner than the 44 css px platform
+thumb minimum, and a thumb misses them two ways: a **total raycast miss**
+(thin dressed geometry; the seam's horizontal `seaPlane` projects to a sliver
+near edge-on) or a **stolen tap** (`dockBeach`'s invisible pick plane stands
+BEHIND the steles, so a near-miss ray "hits" the plane instead of missing).
+
+The fix is a screen-space **thumb rescue** in `pickNdc` (`index.jsx`): on a
+total miss, or when the nearest hit is a `pickProxy` plane, the nearest
+visible non-proxy `hot` entry whose projected bounding-sphere anchor lies
+within a constant 44-css-px thumb radius (converted through the letterbox
+scale) takes the tap. Dressed geometry always wins; the rescue never
+overreaches onto a visible object. `pickSweep` passes `fallback = false` at
+both call sites so mystcheck/mystviewcheck reachability stays strict — a
+rescued tap is not a tap the geometry can prove. Projection note: after the
+manual inverse-transform + behind-camera cull, apply
+`camera.projectionMatrix` directly — `Vector3.project()` would re-apply
+`matrixWorldInverse`.
+
+Measured (`mysttapcheck`, 18/18): every drawn spot answers a tap at its own
+centre and a near-miss inside one thumb radius; far taps (sky, cave above the
+horizon) stay misses; a real `touchscreen.tap` on a stele reads the marker.
+The farthest visible beach point is 93 css px from the nearest dressed spot,
+so the sand still answers the plane wherever no dressed spot is near.
+
+**Finding recorded for the issue, not fixed here:** once the pad is visible,
+the #384 floating-stick zone (`fixed left-0 top-0 bottom-0 w-1/2 z-40`) owns
+the LEFT half of the screen and anchors the stick on any touch there —
+forePanel's centre (105, 435) and marker1 (x≈184) are both in that half, so
+on a phone a left-half tap turns/steps instead of picking. That is the shared
+stick law for every `layout: 'stick'` title (VirtualControls step 5: hide the
+pad on keyboard, re-show on first touch), not a MYST pick failure; a
+tap-vs-stick heuristic there is a cross-game design change.

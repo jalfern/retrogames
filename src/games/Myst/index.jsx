@@ -498,15 +498,51 @@ const MystGame = () => {
     // scene.js gives every bare spot), no-pick surfaces never answer.
     const hotList = () => {
       const vis = new Set(viewSpots(gs.node, gs.turn, gs.flags).map((s) => s.id))
-      return hot.filter((h) => h.node === gs.node && !h.mesh.userData.noPick && vis.has(h.id)).map((h) => h.mesh)
+      return hot.filter((h) => h.node === gs.node && !h.mesh.userData.noPick && vis.has(h.id))
     }
     const rayHits = (nx, ny) => {
       pointer.x = nx
       pointer.y = ny
       ray.setFromCamera(pointer, camera)
-      return ray.intersectObjects(hotList(), false)
+      return ray.intersectObjects(hotList().map((h) => h.mesh), false)
     }
-    const pickNdc = (nx, ny) => {
+    // #10159 — thumb rescue: two ways a phone tap could die on a hot spot the
+    // player can plainly see. (a) A total miss: thin dressed geometry (the
+    // cave seam's fall plate, a stele's own column) is a sliver on screen at
+    // phone scale, and the ray falls between the pixels. (b) A stolen tap: an
+    // invisible pick plane of a bare spot stands behind the dressed object (the
+    // dock steles stand before dockBeach's plane), so the ray "hits" the plane
+    // and walks the player somewhere they never aimed. When either happens, the
+    // nearest visible hot spot whose projected anchor sits within one thumb
+    // radius (44 css px, the platform minimum) of the tap answers instead — the
+    // tap lands where the finger sees the object, not where a plane waits.
+    const THUMB_CSS = 44
+    const thumbRescue = (nx, ny) => {
+      const r = canvas.getBoundingClientRect()
+      const m = containMap(VW, VH, r.width, r.height)
+      const thumb = THUMB_CSS / m.s // thumb radius in stage px
+      camera.updateMatrixWorld(true)
+      camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+      const v = new THREE.Vector3()
+      let best = null
+      let bestD = Infinity
+      for (const e of hotList()) {
+        const mesh = e.mesh
+        if (mesh.userData.pickProxy) continue // an invisible plane is not a target a finger can see
+        mesh.updateWorldMatrix(true, false)
+        if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+        if (!mesh.geometry.boundingSphere) continue
+        v.copy(mesh.geometry.boundingSphere.center).applyMatrix4(mesh.matrixWorld)
+        v.applyMatrix4(camera.matrixWorldInverse)
+        if (v.z > -0.05) continue // behind the lens: no anchor to aim at
+        v.applyMatrix4(camera.projectionMatrix) // view → NDC (project() would re-apply the inverse)
+        if (Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) continue // anchor off-frame
+        const d = Math.hypot((v.x - nx) * (VW / 2), (v.y - ny) * (VH / 2))
+        if (d <= thumb && d < bestD) { bestD = d; best = e }
+      }
+      return best
+    }
+    const pickNdc = (nx, ny, fallback = true) => {
       const hits = rayHits(nx, ny)
       // Dressed geometry wins, nearest first: the player clicks what they see,
       // and the invisible pick planes only answer where no real object stands.
@@ -526,6 +562,15 @@ const MystGame = () => {
         if (!s) continue
         const az = Math.abs(((THREE.MathUtils.radToDeg(Math.atan2(ray.ray.direction.x, ray.ray.direction.z)) - s.yaw + 540) % 360) - 180)
         if (az < bestD) { bestD = az; best = e }
+      }
+      // #10159: nothing dressed answered — the tap either fell off every mesh
+      // or landed on an invisible plane's face (best is always a plane here).
+      // The thumb rescue turns both into a hit on the spot under the finger.
+      // pickSweep passes fallback=false: its reachability grid must stay
+      // strict — a rescued tap is not a tap the geometry can prove.
+      if (fallback) {
+        const rescued = thumbRescue(nx, ny)
+        if (rescued) return rescued
       }
       return best
     }
@@ -1046,7 +1091,7 @@ const MystGame = () => {
                 const reached = new Set()
                 for (let i = 0; i < COLS; i++) {
                   for (let j = 0; j < ROWS; j++) {
-                    const h = pickNdc(-0.96 + (1.92 * i) / (COLS - 1), -0.96 + (1.92 * j) / (ROWS - 1))
+                    const h = pickNdc(-0.96 + (1.92 * i) / (COLS - 1), -0.96 + (1.92 * j) / (ROWS - 1), false) // #10159: strict grid, no rescue
                     if (h) reached.add(h.id)
                   }
                 }
@@ -1059,7 +1104,7 @@ const MystGame = () => {
                   box.getCenter(v)
                   v.project(camera)
                   const onScreen = Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z <= 1
-                  const ah = onScreen ? pickNdc(v.x, v.y) : null
+                  const ah = onScreen ? pickNdc(v.x, v.y, false) : null // #10159: strict — anchorHit is geometry proof
                   const anchorHit = !!(ah && ah.id === s.id)
                   const spot = { id: s.id, dressed, onScreen, anchorHit, reached: reached.has(s.id) || anchorHit }
                   if (onScreen && !spot.reached) {
@@ -1375,6 +1420,60 @@ const MystGame = () => {
           }
           scene.fog.color.copy(fogC); scene.fog.near = fogN; scene.fog.far = fogF
           return out
+        },
+        // #10159 — tap targets, measured: every visible hot mesh's box
+        // projected into client css px (the same letterbox math pick() runs),
+        // so a phone-scale check can name the spots too thin for a thumb and
+        // prove the rescue turns a near-miss into a hit.
+        tapBoxes: () => {
+          root.updateMatrixWorld(true)
+          camera.updateMatrixWorld(true)
+          camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+          const r = canvas.getBoundingClientRect()
+          const m = containMap(VW, VH, r.width, r.height)
+          const toClient = (v) => ({
+            x: r.left + m.ox + ((v.x + 1) / 2) * VW * m.s,
+            y: r.top + m.oy + ((1 - v.y) / 2) * VH * m.s,
+          })
+          const box = new THREE.Box3()
+          const v = new THREE.Vector3()
+          const out = []
+          for (const e of hotList()) {
+            box.setFromObject(e.mesh)
+            let behind = 0
+            const pts = []
+            for (let ci = 0; ci < 8; ci++) {
+              v.set(ci & 1 ? box.max.x : box.min.x, ci & 2 ? box.max.y : box.min.y, ci & 4 ? box.max.z : box.min.z)
+              v.applyMatrix4(camera.matrixWorldInverse)
+              if (v.z > -0.05) { behind++; continue }
+              v.applyMatrix4(camera.projectionMatrix) // view → NDC (project() would re-apply the inverse)
+              pts.push(toClient(v))
+            }
+            if (!pts.length) { out.push({ id: e.id, proxy: !!e.mesh.userData.pickProxy, onScreen: false }); continue }
+            const xs = pts.map((p) => p.x)
+            const ys = pts.map((p) => p.y)
+            const x0 = Math.min(...xs); const x1 = Math.max(...xs)
+            const y0 = Math.min(...ys); const y1 = Math.max(...ys)
+            out.push({
+              id: e.id,
+              proxy: !!e.mesh.userData.pickProxy,
+              behind,
+              x: Math.round(x0), y: Math.round(y0),
+              w: Math.round(x1 - x0), h: Math.round(y1 - y0),
+              onScreen: xs.some((x) => x >= 0 && x <= r.width) && ys.some((y) => y >= 0 && y <= r.height),
+            })
+          }
+          return { rect: { left: r.left, top: r.top, width: r.width, height: r.height }, scale: m.s, boxes: out }
+        },
+        // #10159 — pick by client coords: the exact math pick() runs (letterbox
+        // → NDC → pickNdc with rescue on), returned as the spot id or null.
+        pickAt: (cx, cy) => {
+          const r = canvas.getBoundingClientRect()
+          const m = containMap(VW, VH, r.width, r.height)
+          const nx = ((cx - r.left - m.ox) / (VW * m.s)) * 2 - 1
+          const ny = -((cy - r.top - m.oy) / (VH * m.s)) * 2 + 1
+          const h = pickNdc(nx, ny)
+          return h ? h.id : null
         },
       }
       mountDbg({
