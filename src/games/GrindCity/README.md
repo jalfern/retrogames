@@ -3464,8 +3464,11 @@ presentation: no physics value moves, so the pin family stands byte-identical
 - **Honest gaps left**: the corridor test keys on z alone — a rider grounded
   on the trench floor (dropped in, failed) is steered to the north landing
   while climbing out; the landing is the pad under the witness line's arc,
-  not the only survivable one; the letter legs are untouched (nearest, not
-  best — slice 56's still-open gap).
+  not the only survivable one; ~~the letter legs are untouched (nearest, not
+  best — slice 56's still-open gap)~~ CLOSED by #9933: the letter legs ride
+  the best survivable line — the nearest letter whose straight approach stays
+  off the trench hole wins the leg (nearest stands as the honest fallback
+  when every line crosses, e.g. a rider stalled in the pit).
 - **Harness**: grindcheck ALL GREEN (+6 rows: lip-on-the-kicker terrain check
   recomputed from `parkHeight`, the airborne hand-over with landing-past-z1
   arithmetic and an independent solidity check, re-arm + never-the-void over
@@ -17304,3 +17307,49 @@ card's face, not a new tier. grindstagesc's roster leg reads the live
 registry (STAGES/PARKS/LADDER — #9607's law: the check counts what the
 cabinet counts) and carries the face verdict; its ladder legs keep the
 established seed shapes.
+
+## The letter legs ride the best (#9933 — the arrow axis: the leg owes a survivable line, not merely the nearest pad — slice 56's still-open corridor gap, squad slice, lane mini)
+
+Slice 56's corridor list kept one open bullet after the hand-over laws
+landed: the letter legs were untouched — `nextObjective`'s letter loop
+picked the nearest uncollected letter by straight-line distance even when
+that line crossed the trench hole. The corridor test steers *flights*,
+and the gap hand-over (slices 57/58/59) owns flights — but only once the
+word is spelled. A letter banked across the void was winning the leg over
+a clear letter twice the distance away: the arrow was demanding a flight
+it does not owe the rider.
+
+**The re-cut is one predicate and one re-order.** `crossesVoid(x0, z0,
+x1, z1)` samples the straight approach at 0.5 m against `overVoid` — the
+park's own floor predicate, the same test the sim's paid-clear rides —
+endpoints excluded (the rider's spot and the letter's pad are ground by
+definition; only the path between is judged). The letter loop now prefers
+the NEAREST letter whose line stays off the hole; if every line crosses
+(a rider stalled in the pit, or one ringed by the pipe's own floor),
+nearest stands as the honest least-bad aim. The corridor laws are
+untouched — the re-cut only re-orders the letter legs — and the witness
+line is driven by the planner/search rows, not the arrow: the frozen
+streams ride unchanged, grindcheck's stream laws re-verifying every read.
+
+**Divergence, measured.** K banked at the lip (5,3.8): nearest A crosses
+the void at 9.2 m, clear E rides at 17.7 m and wins the leg — the old
+nearest-law answer and the new best-leg answer disagree, and the row is
+priced on the disagreement. The pit post (5,7): every line crosses,
+nearest (K on the lip) stands — the fallback is the law's own honest
+half, not a hole in it.
+
+**The laws.** grindcheck's `#9933` row: the best-leg post and the
+pit-fallback post, recomputed independently from `parkHeight` +
+`GAP.floor` (0.5 m samples, endpoints excluded — the same grammar
+`crossesVoid` rides, but the row never asks the selector to grade its own
+arithmetic). grindcheck ALL GREEN — 1620 PASS, 0 failures.
+
+**Prove-red.** Mutant `arrownearest` (nearest-first letter-leg selection
+restored) is caught with exactly 1 red — the `#9933` row alone; the
+five-post nearest-law row and the witness line stand, slice 56's
+prove-red shape verbatim. (The first cut of the re-cut took the first
+clear letter in table order and reddened the five-post row at (0,0) and
+(-12,3); the corrected cut is nearest-AMONG-clear, and the row pins it.)
+
+**HONEST GAPS.** None opened — slice 56's letter-legs bullet is struck
+above; the list's z-alone corridor residual stands unchanged.

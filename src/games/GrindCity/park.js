@@ -3008,13 +3008,38 @@ export const GAP = { x0: -3.5, x1: 13.5, z0: 4, z1: 10.5, floor: -1.0 }
 // grounded board reads h to the centimetre.
 export const overVoid = (x, z) => parkHeight(x, z) < GAP.floor
 export const AIM_AIR = 0.25
+// The letter-leg void law (#9933, slice 56's still-open gap): does the
+// straight approach from (x0,z0) to (x1,z1) cross the trench's hole? Sampled
+// at 0.5 m against overVoid — the park's own floor predicate, the same test
+// the sim's paid-clear rides — endpoints excluded (the rider's spot and the
+// letter's pad are ground by definition; only the path between is judged).
+export const crossesVoid = (x0, z0, x1, z1) => {
+    const d = Math.hypot(x1 - x0, z1 - z0)
+    const n = Math.max(1, Math.ceil(d / 0.5))
+    for (let i = 1; i < n; i++) {
+        const t = i / n
+        if (overVoid(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t)) return true
+    }
+    return false
+}
 export const nextObjective = (letters, gapDone, x, z, y = null, hdg = null, spots = LETTERS) => {
     let best = null
+    let bestLeg = null
     for (const l of spots) {
         if (letters[l.k]) continue
         const d = Math.hypot(x - l.x, z - l.z)
         if (!best || d < best.d) best = { kind: 'letter', k: l.k, x: l.x, z: l.z, y: l.y, d }
+        // #9933: the leg rides the best survivable line, not merely the
+        // nearest pad. A letter whose straight approach crosses the void is
+        // a flight the arrow does not owe the rider — the gap hand-over owns
+        // flights, and only once the word is spelled. Prefer the NEAREST
+        // letter whose line stays off the hole; if every line crosses it (a
+        // rider stalled in the pit, or one ringed by the pipe's own floor),
+        // nearest stands as the honest least-bad aim. The corridor laws
+        // below are untouched — this re-cut only re-orders the letter legs.
+        if (!crossesVoid(x, z, l.x, l.z) && (!bestLeg || d < bestLeg.d)) bestLeg = { kind: 'letter', k: l.k, x: l.x, z: l.z, y: l.y, d }
     }
+    if (bestLeg) return bestLeg
     if (best) return best
     if (!gapDone) {
         // Slice 57: over the hole the arrow steers the landing; anywhere else
