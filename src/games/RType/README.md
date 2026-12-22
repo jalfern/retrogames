@@ -528,8 +528,8 @@ Bullet 1 is the top gap: built + shipped in #9847. Bullet 2 shipped in
    same floors (solo ≥ 4/12, co-op ≥ 6/12) — the fleet's extra offer only
    adds power.
 
-3. **CLOSED by #9899 — the Force wears no crystal ladder.** A spare S.E.E.D.
-   folds into a BIT (the S3 note's reading of the spare law), and the arcade's
+3. **CLOSED by #9899 — the Force wears no crystal ladder.** A spare S.E.E.D. folds into a
+   BIT (the S3 note's reading of the spare law), while the arcade's
    crystals upgrade the pod itself — three levels, and from level 2 the
    attached pod fires the collected crystal's own weapon (red counter-air,
    blue rebound, yellow counter-ground). The pod here has one state and one

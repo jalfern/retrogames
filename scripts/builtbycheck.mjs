@@ -60,7 +60,7 @@ async function bundle(entrySrc, outfile) {
   return pathToFileURL(out).href
 }
 
-const BUILT = ['qwen', 'forge', 'claude']
+const BUILT = ['qwen', 'forge', 'claude', 'opus56']
 
 // --- layer A: the registry ---------------------------------------------
 const A = await bundle(`

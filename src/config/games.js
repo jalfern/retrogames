@@ -64,6 +64,9 @@ const IceClimberGame = lazy(() => import('../games/IceClimber'))
 // Galaga: same lesson again — the attract demo is the autopilot's own proven
 // run, and the path library it shares with the harness rides in its chunk.
 const GalagaGame = lazy(() => import('../games/Galaga'))
+// TIDEBELL (built by Claude Opus 5.6, #9864): its own chunk — three.js renderer,
+// the pure sim and the bot that proves it winnable ride together.
+const TidebellGame = lazy(() => import('../games/Tidebell'))
 // EMBERWOOD: its own chunk — three.js HD-2D renderer, solver and sim ride together.
 const EmberwoodGame = lazy(() => import('../games/Emberwood'))
 // Polarity: same lesson — the attract demo is the autopilot's own proven run,
@@ -830,6 +833,21 @@ export const GAMES = [
         theme: 'dark',
         description: 'Hyrule as a cartridge that never was: a 3x3 overworld of hand-carved screens, a sword cave, a bomb shop whose price you earn by the drop tables, a cracked wall that hides an old man and his bombs, and a three-hall dungeon where a push-block opens the way to Aquamentus and the Triforce of Wisdom. Every screen respawns its monsters when you walk back in, every octorok spits on a fixed beat, and every kill drops exactly what the NES ledger says it drops — hearts for the brave, rupees for the hungry. The whole route (sword -> rupees -> bombs -> crack -> dungeon -> boss -> Triforce) is walked by a deterministic autopilot a Node harness audits offline, and the game is re-proven with a thinner wallet and no second cave container.',
         controls: ['Arrows / D-pad: walk Hyrule — cave mouths and doors swallow you when you step in', 'Z / A: the sword — it hits the arc you face; monsters die to patterns, not to mashing', 'X / B: BOMB — blow the cracked wall, and the rocks of a set full pack too', 'Buy low at the BOMB SHOP (stand at the counter, press A to trade)', 'Push blocks from the side onto the switch tile; wait out Aquamentus, then dash the top row', WATCH_HELP + ' — the same autopilot the harness audits wins the whole quest', '?: pause and read the quest'],
+    },
+    {
+        path: '/tidebell',
+        tapStart: true,
+        footer: 'none',
+        pad: { layout: 'stick', method: 'stick', buttons: [{ label: 'BELL', code: 'KeyX' }, { label: 'ROLL', code: 'KeyC', pad: 2 }, { label: 'TOOL', code: 'KeyV', pad: 3 }, { label: 'TONIC', code: 'KeyQ' }], aLabel: 'STRIKE', analog: true, supports: ['stick', 'full'], reason: 'free 360-degree walking in an isometric world: the fixed stick steers on the screen axes; STRIKE also talks, opens and reads, BELL moves the sea' },
+        builtBy: 'opus56',
+        genre: 'adventure',
+        added: '2026-12-21',
+        component: TidebellGame,
+        label: 'TIDEBELL',
+        theme: 'dark',
+        visibility: 'private',
+        description: 'An isometric 3D sea adventure built start to finish by Claude Opus 5.6. You are Wren, and you carry a bell the tide listens to: ring it and the sea drains out of the world, ring it again and it comes back. Low water opens beaches, causeways and drowned doors; high water lifts rafts and floats you over walls. Cross one open archipelago, talk to eight islanders, and climb through four dungeons with a harpoon, a seal cloak and a storm anchor, past four bosses that each fight the tide their own way. Every model, texture, animation, sound and note of music is made by code when the game runs. A guide bot plays the whole quest, so it is proven winnable from the first bell to the last.',
+        controls: ['Arrows / WASD / stick: walk', 'A / SPACE: strike (three swings make a combo) · talk, open, read, light', 'Hold A, then let go: spin', 'B / X: ring the bell. The sea leaves, or comes back', 'C / ROLL: roll through an attack', 'V / TOOL: harpoon an iron post, or bring down the storm anchor', 'Q / TONIC: drink, for three hearts', 'Rest bells fill your hearts and keep your place', WATCH_HELP, '?: pause and read the keys'],
     },
     {
         path: '/emberwood',
