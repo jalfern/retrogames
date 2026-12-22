@@ -269,6 +269,15 @@ for (const leg of seatLegs) {
         R.check(`${leg.name}: no ninth of the FULL frame is uniformly black`,
             dark.length === 0 && st.max > 60 && st.uniq >= 8,
             `${dark.length}/9 dark ninths, frame max ${st.max}, ${st.uniq} colors`)
+        // #9851 scout round 3: the seat law's witness — on the line the chase
+        // camera, the kart and the aim axis are collinear, so the kart sits
+        // bottom-center at every aspect; a narrow aspect's ~32° horizontal fov
+        // leaves no room for a lateral eye slide, which is what scout round 3
+        // saw in the run-off and pinned here at the reachable state.
+        const ndc = await page.evaluate(() => window.__cometHDTest.kartNdc())
+        R.check(`${leg.name}: the player kart keeps its seat on the line`,
+            Math.abs(ndc.x) <= 0.12 && ndc.y <= -0.15 && ndc.y >= -0.9,
+            `ndc ${ndc.x}, ${ndc.y}`)
         await page.close()
     } catch (e) {
         R.check(`${leg.name} page completed`, false, e.message)
@@ -281,6 +290,7 @@ R.check('RotateHint skips display:none canvases (the hidden refuge canvas cannot
     ROT.includes("getComputedStyle(c).display === 'none') continue"))
 const SRC = readFileSync(SHARD, 'utf8')
 R.check('the camera-seat probe exists for the audit to read', SRC.includes('cameraSeat: () =>'))
+R.check('the kart seat witness exists for the audit to read (#9851)', SRC.includes('kartNdc: () =>'))
 
 if (classifymut) {
     await browser.close()
