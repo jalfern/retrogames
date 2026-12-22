@@ -726,7 +726,9 @@ export const GAMES = [
     {
         path: '/tetris',
         // #8296: the A key IS the rotate — the pad face says so (aLabel law).
-        pad: { layout: 'dpad', buttons: [], aLabel: 'ROTATE', analog: false, reason: 'grid piece placement — slide/rotate/soft-drop, no analog · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        // #9489: the B face is SELECT — it hides the NEXT window (the cart's
+        // option), dispatched as a 'Select' keydown the game already hears.
+        pad: { layout: 'dpad', buttons: [{ label: 'SELECT', code: 'Select' }], aLabel: 'ROTATE', analog: false, reason: 'grid piece placement — slide/rotate/soft-drop, no analog · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'puzzle',
         added: '2026-10-13',
@@ -734,9 +736,9 @@ export const GAMES = [
         label: 'TETRIS',
         theme: 'dark',
         description: 'The 1989 NES cartridge, rebuilt honest: the NTSC gravity table (48 frames a row at level 0 down to 6 at level 9), DAS 16/6, soft drop every 2 frames — and none of the modern crutches: no hard drop, no hold, no ghost, no rotation kicks. 40/100/300/1200 points times the level, a new level every 10 lines, start at any level 0-9. The well does not negotiate: the piece locks the instant a downward move fails, and a blocked spawn ends the game. The attract demo is the same autopilot a Node harness audits gravity, DAS and the score ledger against, live.',
-        controls: ['Arrow Left/Right: slide (16-frame DAS delay, every 6 after — exactly like the NES)', 'UP / X / SPACE: rotate clockwise — the NES had one rotate button and no kicks', 'Arrow Down: soft drop, one row every 2 frames — there is NO hard drop', '?: pause and read the rules · 0-9 on the title pick the start level', '40 / 100 / 300 / 1200 x (level+1) — and gravity only speeds up', WATCH_HELP + ' — the planner that clears the rows stacks the well'],
+        controls: ['Arrow Left/Right: slide (16-frame DAS delay, every 6 after — exactly like the NES)', 'UP / X / SPACE: rotate clockwise — the NES had one rotate button and no kicks', 'Arrow Down: soft drop, one row every 2 frames — there is NO hard drop', 'SELECT (pad B face, or S): hide or show the NEXT window mid-game', 'On the LEVEL screen, A toggles HEART: start at level 10-19 instead', '?: pause and read the rules · 0-9 on the title pick the start level', '40 / 100 / 300 / 1200 x (level+1) — and gravity only speeds up', WATCH_HELP + ' — the planner that clears the rows stacks the well'],
         // #8296: phone form — what the ON-SCREEN buttons do.
-        touchControls: ['Stick / D-pad left-right: Slide — hold to repeat (the NES DAS, 16/6)', 'A button or D-pad up: Rotate clockwise — one rotate button, no kicks', 'D-pad down: Soft drop — there is NO hard drop'],
+        touchControls: ['Stick / D-pad left-right: Slide — hold to repeat (the NES DAS, 16/6)', 'A button or D-pad up: Rotate clockwise — one rotate button, no kicks', 'D-pad down: Soft drop — there is NO hard drop', 'B (SELECT): hide or show the NEXT window'],
     },
     {
         path: '/joust',

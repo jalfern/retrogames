@@ -20,7 +20,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, recordLiveTick, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { newGame, step, cellsOf, stateHash, PIECE_NAMES, SPAWN_X, SPAWN_Y, FIXED_DT, resting, linesRemain } from './sim.js'
+import { newGame, step, cellsOf, stateHash, PIECE_NAMES, SPAWN_X, SPAWN_Y, FIXED_DT, resting, linesRemain, mergeTop3 } from './sim.js'
 import { choosePlan, driveInput, nextDemoLevel, DEMO_LEVELS } from './planner.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -34,6 +34,23 @@ const FX = 88, FY = 48
 const DEMO_SEED = 20261013
 const DEMO_WARM_LOCKS = 10 // #5998 attract opens on a lived-in well, not bare
 const DEMO_WARM_TICKS = 6000
+
+// #9489 — the cart's TOP SCORE table: the best three runs, names up to six
+// letters (mergeTop3 truncates). The legacy 'arcade.tetris.top' single high
+// score migrates in as 'AAA' so an old wall still shows; both keys coexist.
+const loadTop3 = () => {
+    try {
+        const raw = localStorage.getItem('arcade.tetris.top3')
+        if (raw) {
+            const list = JSON.parse(raw)
+            if (Array.isArray(list)) return list.filter((e) => e && typeof e.name === 'string' && typeof e.score === 'number').slice(0, 3)
+        }
+    } catch { /* private mode or corrupt JSON — fall through to the legacy key */ }
+    try {
+        const legacy = Number(localStorage.getItem('arcade.tetris.top') || 0) || 0
+        return legacy > 0 ? [{ name: 'AAA', score: legacy }] : []
+    } catch { return [] }
+}
 
 const TetrisGame = () => {
     const stageRef = useRef(null)
@@ -54,8 +71,9 @@ const TetrisGame = () => {
     const lastLevelRef = useRef(0)
     // #4265 GAME TYPE / LEVEL / HEIGHT — the cartridge's setup flow, opened
     // with B from the attract. Defaults (A, 0, 0) replay the old any-key game.
-    const [sel, setSel] = useState({ type: 'A', level: 0, height: 0 })
-    const selRef = useRef({ type: 'A', level: 0, height: 0 })
+    // #9489 heart: A-TYPE starts at level 10-19 instead of 0-9 (A only).
+    const [sel, setSel] = useState({ type: 'A', level: 0, height: 0, heart: false })
+    const selRef = useRef({ type: 'A', level: 0, height: 0, heart: false })
     // #4267 — where the canvas sits (x, y, scale) so the transparent menu tap
     // targets can be laid out over the drawn rows.
     const [tapGeom, setTapGeom] = useState(null)
@@ -64,6 +82,23 @@ const TetrisGame = () => {
     // in there would fire twice.
     const setSelBoth = (fn) => { const n = fn(selRef.current); selRef.current = n; setSel(n) }
     const lastOptsRef = useRef({ mode: 'A', height: 0 })
+    // #9489 SELECT hides the NEXT window mid-game (the cart's option); ref only,
+    // paintPanel reads it every frame.
+    const hideNextRef = useRef(false)
+    // #9489 TOP SCORE — the table lives in the over block's DOM. entry is
+    // { name: ['A','A','A'], idx, score } while a qualifying run is typing its
+    // initials, null otherwise. Same refs-first discipline as sel (StrictMode).
+    const [top3, setTop3] = useState(loadTop3)
+    const top3Ref = useRef(top3)
+    const [entry, setEntry] = useState(null)
+    const entryRef = useRef(null)
+    const setEntryBoth = (fn) => { const n = fn(entryRef.current); entryRef.current = n; setEntry(n) }
+    const commitTop3 = (name, score) => {
+        const merged = mergeTop3(top3Ref.current, name, score)
+        top3Ref.current = merged
+        setTop3(merged)
+        try { localStorage.setItem('arcade.tetris.top3', JSON.stringify(merged)) } catch { /* private mode */ }
+    }
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -138,6 +173,15 @@ const TetrisGame = () => {
             }
             overAtRef.current = performance.now()
             setFinalInfo({ score: s.score, lines: s.lines, level: s.level, top: topScore, mode: s.mode, complete: s.complete === true })
+            // #9489: a score that beats the wall's third place (or fills an
+            // empty one, and never zero) opens the three-letter entry; the
+            // confirm-and-restart key then saves and runs it back in one press.
+            const t3 = top3Ref.current
+            if (s.score > 0 && (t3.length < 3 || s.score > t3[t3.length - 1].score)) {
+                setEntryBoth(() => ({ name: ['A', 'A', 'A'], idx: 0, score: s.score }))
+            } else {
+                setEntryBoth(() => null)
+            }
             setSc('over')
         }
 
@@ -146,6 +190,7 @@ const TetrisGame = () => {
             lastOptsRef.current = { mode: opts.mode === 'B' ? 'B' : 'A', height: Math.max(0, Math.min(5, opts.height | 0)) }
             watchingRef.current = false; setWatching(false) // #1637 a new well starts in your hands
             playPlan = null; playMem = {}; watchSlides = 0
+            hideNextRef.current = false // #9489 every fresh well shows NEXT again
             seedCounter = (seedCounter * 1103515245 + 12345) >>> 0
             // #737: honor ?seed=N so a filed feedback report's seed replays this exact world.
             const pin = seed === undefined ? seedFromQuery() : null
@@ -234,17 +279,21 @@ const TetrisGame = () => {
             text5(ctx, 'LEVEL', X, FY + 78, '#0058f8', 1)
             text5(ctx, pad(s.level, 3), X, FY + 86, '#f8f8f8', 2)
             if (s.mode === 'B') text5(ctx, `HEIGHT ${s.height}`, X, FY + 98, '#0058f8', 1)
-            text5(ctx, 'NEXT', X, FY + 104, '#0058f8', 1)
-            ctx.strokeStyle = '#f8f8f8'
-            ctx.strokeRect(X - 0.5, FY + 112 - 0.5, 41, 41)
-            if (s.next !== undefined && s.next !== null) {
-                const cells = cellsOf(s.next, 0, SPAWN_X, SPAWN_Y)
-                let minC = 9, maxC = 0, minR = 9
-                for (const [r, c] of cells) { minC = Math.min(minC, c); maxC = Math.max(maxC, c); minR = Math.min(minR, r) }
-                const wpx = (maxC - minC + 1) * CELL, hpx = (2 - minR + 1) * CELL
-                const ox = X + 20 - wpx / 2, oy = FY + 112 + 20 - hpx / 2
-                for (const [r, c] of cells) {
-                    ctx.drawImage(blockTile(s.next + 1), ox + (c - minC) * CELL, oy + (r - minR) * CELL, CELL, CELL)
+            // #9489: SELECT (pad B face, or S) hides the NEXT window — the
+            // cart's own option; the panel simply stops drawing it.
+            if (!hideNextRef.current) {
+                text5(ctx, 'NEXT', X, FY + 104, '#0058f8', 1)
+                ctx.strokeStyle = '#f8f8f8'
+                ctx.strokeRect(X - 0.5, FY + 112 - 0.5, 41, 41)
+                if (s.next !== undefined && s.next !== null) {
+                    const cells = cellsOf(s.next, 0, SPAWN_X, SPAWN_Y)
+                    let minC = 9, maxC = 0, minR = 9
+                    for (const [r, c] of cells) { minC = Math.min(minC, c); maxC = Math.max(maxC, c); minR = Math.min(minR, r) }
+                    const wpx = (maxC - minC + 1) * CELL, hpx = (2 - minR + 1) * CELL
+                    const ox = X + 20 - wpx / 2, oy = FY + 112 + 20 - hpx / 2
+                    for (const [r, c] of cells) {
+                        ctx.drawImage(blockTile(s.next + 1), ox + (c - minC) * CELL, oy + (r - minR) * CELL, CELL, CELL)
+                    }
                 }
             }
             text5(ctx, 'A:TURN', X, FY + 160, '#787878', 1)
@@ -275,11 +324,18 @@ const TetrisGame = () => {
             } else {
                 const title = v.type === 'B' ? 'LEVEL / HEIGHT' : 'LEVEL'
                 text5(ctx, title, cen(title, 2), 24, white, 2)
-                const lvl = `LEVEL ${v.level}`
+                // #9489 heart: A-TYPE can start at level 10-19 — the display
+                // shows the real start level, the pill below says why.
+                const lvl = `LEVEL ${v.type === 'A' && v.heart ? v.level + 10 : v.level}`
                 text5(ctx, lvl, cen(lvl, 2), 64, white, 2)
                 if (blink) {
                     cursorArrow(ctx, cen(lvl, 2) - 9, 66, 'left', cyan)
                     cursorArrow(ctx, cen(lvl, 2) + textW(lvl, 2) + 6, 66, 'right', cyan)
+                }
+                if (v.type === 'A') {
+                    const hLabel = v.heart ? 'HEART ON - START 10-19' : 'HEART OFF - START 0-9'
+                    text5(ctx, hLabel, cen(hLabel, 1), 116, v.heart ? '#f85888' : dim, 1)
+                    text5(ctx, 'A TOGGLES HEART', cen('A TOGGLES HEART', 1), 128, dimmer, 1)
                 }
                 if (v.type === 'B') {
                     const hLabel = `HEIGHT ${v.height}`
@@ -391,12 +447,42 @@ const TetrisGame = () => {
                 else if (code === 'ArrowRight') menuLevel(1)
                 else if (code === 'ArrowUp') menuHeight(-1)
                 else if (code === 'ArrowDown') menuHeight(1)
+                else if (code === 'KeyA') menuHeart() // #9489: A toggles HEART (A-TYPE only)
                 else if (code === 'Space' || code === 'Enter') { menuStart(); return }
                 else if (code === 'KeyB' || code === 'Escape') { menuBack('type'); return }
                 return
             }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
+                // #9489 TOP SCORE: while the entry is open, letters type the
+                // initials and Enter/R/Space confirm-and-restart in one press;
+                // the fallback below (any other key -> attract) must not fire.
+                const en = entryRef.current
+                if (en) {
+                    if (code === 'Enter' || code === 'KeyR' || code === 'Space') { confirmEntry(); return }
+                    if (/^Key[A-Z]$/.test(code)) {
+                        const i = en.idx
+                        const name = en.name.slice()
+                        name[i] = String.fromCharCode(code.charCodeAt(3)) // KeyA -> 'A'
+                        setEntryBoth((v) => ({ ...v, name, idx: (i + 1) % 3 }))
+                        sfxMove()
+                        return
+                    }
+                    if (code === 'ArrowLeft') { setEntryBoth((v) => ({ ...v, idx: (v.idx + 2) % 3 })); sfxMove(); return }
+                    if (code === 'ArrowRight') { setEntryBoth((v) => ({ ...v, idx: (v.idx + 1) % 3 })); sfxMove(); return }
+                    if (code === 'ArrowUp' || code === 'ArrowDown') {
+                        const d = code === 'ArrowUp' ? 1 : -1
+                        setEntryBoth((v) => {
+                            const name = v.name.slice()
+                            name[v.idx] = String.fromCharCode(((name[v.idx].charCodeAt(0) - 65 + d + 26) % 26) + 65)
+                            return { ...v, name }
+                        })
+                        sfxMove()
+                        return
+                    }
+                    if (code === 'Escape' || code === 'KeyB') { setEntryBoth(() => null); sfxBack(); setSc('attract'); return }
+                    return // anything else: stay in the entry, never a stray restart
+                }
                 if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay(lastLevelRef.current, undefined, lastOptsRef.current); return }
                 setSc('attract'); return
             }
@@ -407,6 +493,13 @@ const TetrisGame = () => {
                 if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() }
                 else if (gs && !gs.over) { watchingRef.current = true; setWatching(true); playWatchStart(); playPlan = choosePlan(gs); playMem = {} }
                 return
+            }
+            // #9489: SELECT (pad B face) or S hides the NEXT window. No return —
+            // the takeover line below stops WATCH naturally, since neither key
+            // is a watch or chrome key.
+            if (code === 'Select' || code === 'KeyS') {
+                hideNextRef.current = !hideNextRef.current
+                audioController.playTone(hideNextRef.current ? 440 : 660, 0.04, 'square', 0.05)
             }
             if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }
             if (code === 'ArrowLeft') keys.left = true
@@ -425,6 +518,7 @@ const TetrisGame = () => {
             if (sc === 'attract') { startPlay(0); return }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
+                if (entryRef.current) return // #9489 the entry panel's taps handle themselves (stopPropagation)
                 startPlay(lastLevelRef.current, undefined, lastOptsRef.current)
                 return
             }
@@ -471,6 +565,8 @@ const TetrisGame = () => {
                             cells: cellsOf(s.cur.type, s.cur.rot, s.cur.x, s.cur.y),
                         } : null,
                         hash: stateHash(s), topScore,
+                        hideNext: hideNextRef.current, // #9489 SELECT prover
+                        top3: top3Ref.current, entry: entryRef.current,
                         slides: screenRef.current === 'play' ? watchSlides : 0, // #1637 prover-only slide presses
                         // #4271: the plan the attract demo is driving right now
                         plan: screenRef.current === 'attract' && demoPlan
@@ -603,7 +699,10 @@ const TetrisGame = () => {
     const setScState = (s) => { screenRef.current = s; setScreen(s) }
     const startSel = () => {
         const v = selRef.current
-        if (startPlayRef.current) startPlayRef.current(v.level, undefined, { mode: v.type, height: v.height })
+        // #9489 heart: A-TYPE with HEART on starts ten levels up (sel.level
+        // stays 0-9; the offset is applied here, the only place that starts).
+        const lvl = v.type === 'A' && v.heart ? v.level + 10 : v.level
+        if (startPlayRef.current) startPlayRef.current(lvl, undefined, { mode: v.type, height: v.height })
     }
     // #4267 — the setup blips and menu actions, shared by the keyboard (inside
     // the loop closure) and the fat tap targets so keys and taps sound alike.
@@ -620,6 +719,32 @@ const TetrisGame = () => {
         setSelBoth((v) => ({ ...v, type: t })); sfxMove()
     }
     const menuLevel = (d) => { setSelBoth((v) => ({ ...v, level: (v.level + d + 10) % 10 })); sfxMove() }
+    // #9489: HEART is an A-TYPE option — B's LEVEL screen has no heart row.
+    const menuHeart = () => {
+        if (selRef.current.type !== 'A') return
+        setSelBoth((v) => ({ ...v, heart: !v.heart })); sfxMove()
+    }
+    // #9489 TOP SCORE entry: tap a letter slot to cycle it, OK confirms (and
+    // the run restarts, mirroring the Enter/R/Space key). Both honor the same
+    // 800ms over-guard the keyboard branch uses.
+    const cycleLetter = (i, d) => {
+        setEntryBoth((v) => {
+            if (!v) return v
+            const name = v.name.slice()
+            name[i] = String.fromCharCode(((name[i].charCodeAt(0) - 65 + d + 26) % 26) + 65)
+            return { ...v, name, idx: i }
+        })
+        sfxMove()
+    }
+    const confirmEntry = () => {
+        if (performance.now() - overAtRef.current < 800) return
+        const v = entryRef.current
+        if (!v) return
+        commitTop3(v.name.join(''), v.score)
+        setEntryBoth(() => null)
+        sfxOk()
+        if (startPlayRef.current) startPlayRef.current(lastLevelRef.current, undefined, lastOptsRef.current)
+    }
     const menuHeight = (d) => {
         if (selRef.current.type !== 'B') return // the cartridge has no HEIGHT row for A
         setSelBoth((v) => ({ ...v, height: (v.height + d + 6) % 6 })); sfxMove()
@@ -716,6 +841,11 @@ const TetrisGame = () => {
                                     onPointerDown={(e) => { e.stopPropagation(); menuHeight(1) }}
                                     style={tapRect(8, 92, 240, 44)} className="absolute bg-transparent" />
                             )}
+                            {sel.type === 'A' && (
+                                <button type="button" data-q="heart" aria-label="Heart levels"
+                                    onPointerDown={(e) => { e.stopPropagation(); menuHeart() }}
+                                    style={tapRect(8, 100, 240, 44)} className="absolute bg-transparent" />
+                            )}
                             <button type="button" data-q="start" aria-label="Start"
                                 onPointerDown={(e) => { e.stopPropagation(); menuStart() }}
                                 style={tapRect(8, 152, 240, 80)} className="absolute bg-transparent" />
@@ -734,6 +864,37 @@ const TetrisGame = () => {
                     <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')}</p>
                     <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back at level {lastLevelRef.current}{lastOptsRef.current.mode === 'B' ? ` (B-TYPE H${lastOptsRef.current.height})` : ''}</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                </div>
+            )}
+
+            {/* #9489 TOP SCORE — the cart's three-letter initials table, DOM in
+                the over block only (the attract slice law keeps its own copy
+                budget). Letters type, arrows move/cycle, Enter/R/Space or OK
+                confirm-and-restart in one press; Escape discards to attract. */}
+            {screen === 'over' && finalInfo && entry && (
+                <div className="absolute inset-0 z-[70] bg-black/85 flex flex-col items-center justify-center text-cyan-100 font-mono px-6" style={{ touchAction: 'manipulation' }}>
+                    <h2 className="text-3xl font-black mb-1 text-yellow-300" style={{ textShadow: '3px 3px 0 #000' }}>TOP 3!</h2>
+                    <p className="text-lg mb-2">{String(entry.score).padStart(6, '0')}</p>
+                    <div className="text-xs mb-3 space-y-0.5 text-center">
+                        {mergeTop3(top3, entry.name.join(''), entry.score).map((row, i) => (
+                            <div key={i} className={row.name === entry.name.join('') && row.score === entry.score ? 'text-yellow-300 font-bold' : 'text-cyan-300/70'}>
+                                {i + 1}. {row.name.padEnd(3, '.')} {String(row.score).padStart(6, '0')}
+                            </div>
+                        ))}
+                    </div>
+                    <div className="flex gap-3 mb-3">
+                        {entry.name.map((ch, i) => (
+                            <button key={i} type="button" data-q={`letter-${i}`} aria-label={`Letter ${i + 1}: ${ch}`}
+                                onPointerDown={(e) => { e.stopPropagation(); cycleLetter(i, 1) }}
+                                className={`w-12 h-14 text-3xl font-black border-2 ${i === entry.idx ? 'border-yellow-300 text-yellow-300' : 'border-cyan-300/40'}`}>
+                                {ch}
+                            </button>
+                        ))}
+                    </div>
+                    <button type="button" data-q="name-ok" aria-label="Save name and restart"
+                        onPointerDown={(e) => { e.stopPropagation(); confirmEntry() }}
+                        className="px-8 py-2 border-2 border-emerald-300 text-emerald-300 font-bold mb-2">OK</button>
+                    <p className="text-[10px] text-cyan-100/60">TAP LETTERS TO CHANGE - OK SAVES AND RESTARTS</p>
                 </div>
             )}
 

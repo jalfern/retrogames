@@ -67,13 +67,19 @@ pocket under a lip, a waypoint plan, and the I sliding in, graded from pixels.
   skew is a documented NES property. A piece equal to the previous one is
   rerolled once (repeats are rarer, not banned); the harness pins the rule
   with an exact shadow model, and the stream is deterministic per seed.
+- **Cart options (#9489)**: SELECT (the pad's B face, or S) hides/shows the
+  NEXT window mid-game — the cart's own option, and the attract now says so.
+  The A-TYPE LEVEL screen toggles heart levels: LEVEL stays 0-9 in the menu
+  and the run starts ten levels up (the manual says *hold A* at the LEVEL
+  screen; a toggle is our adaptation, and B-TYPE keeps its plain 0-9 row).
 
 ## Honest deviations (deliberate, flagged)
 
 - **Music**: Korobeiniki is the public-domain folk melody, arranged in our
   own notation. It now speeds up with the level (`music.js`: 0.15s step at
   L0 down to a 0.06s floor at L9 — the exact ROM tempo values are not
-  reproduced; the shape is pinned, the numbers are ours).
+  reproduced; the shape is pinned, the numbers are ours). L10+ (the heart
+  range) stays at the floor.
 - **Attract**: the demo cycles its start level 0 -> 5 -> 9 -> 0 so the
   gravity range is visible, not a level-9 loop.
 - **Look**: 8px beveled blocks, the side panel, the marquee art column and the
@@ -82,9 +88,9 @@ pocket under a lip, a waypoint plan, and the I sliding in, graded from pixels.
   blocks") but never the row counts — our table [0,3,5,8,10,12] is the
   StrategyWiki NES page's. The hole pattern inside a rubble row is ours too:
   two LFSR-open columns per row (never a completed row at spawn). The
-  manual's high-speed heart levels (hold A at the LEVEL screen, LEVEL+10)
-  are not implemented — and the clear bonus never needs the -10 correction
-  because of it.
+  manual's high-speed heart levels (#9489) ship as an A-TYPE-only toggle on
+  the LEVEL screen; the 25th-line clear bonus pays at the -10-corrected
+  LEVEL No. (a LEVEL 15 run plays its bonus as LEVEL 5).
 
 ## Files
 
@@ -106,14 +112,17 @@ pocket under a lip, a waypoint plan, and the I sliding in, graded from pixels.
   but the section is still advisory-tier until it is green on the shared
   runner a handful of times (promotion is Jon's call — STATE question 3).
   The deterministic gate is tetrischeck in `static`.
-- The NES's right-edge marquee art column is our stacked-blocks stripe, not
-  the cartridge's piece illustration (visual, no Node pin).
-- #4271 made reachability exact where the driver can SCRIPT it: the waypoint
+#4271 made reachability exact where the driver can SCRIPT it: the waypoint
   covers flank-descent + horizontal slide. Approach classes it cannot name
   (rotate mid-corridor, two-bend routes) still fall back to the old column
   rule — the execution proof is the honest boundary: anything this driver
   can't drive, the demo won't bet on. Deeper route classes stay the demo's
   ceiling; the player's well is unbounded.
 - No double-buffered NEXT (the cartridge shows one; ours does too — keeping it
-  honest), and none of the cartridge's extras: no SELECT-hides-NEXT, no
-  three-name TOP SCORE table, no heart levels.
+  honest).
+- **TOP SCORE table (#9489)**: a qualifying run opens a three-letter initials
+  entry on the over screen; Enter/R/Space (or OK on touch) saves and restarts
+  in one press, Escape discards to attract. The wall is the best three names,
+  stored in localStorage (`arcade.tetris.top3`, names truncated to six
+  letters); the legacy single high score (`arcade.tetris.top`) migrates in as
+  `AAA`. Surviving a power-off is a deviation the cart never had.
