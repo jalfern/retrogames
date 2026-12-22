@@ -296,3 +296,26 @@ against the NES original (Ice Climber, 1984), worst first:
   walks x=8.5 — one clean column — so the route and the replay hash hold.
   `icecheck` pins both laws end-to-end, the two regression guards, and the
   `shaftPen=false` / `shaftFall=false` mutants.
+
+## Silhouettes & the walk band (#10111, QA gpu3090, 2026-12-22)
+
+Draw-only pass on the two flat surfaces #10107 left open. The beasts were
+shapeless mounds at play scale; the floor band was the flattest strip on the
+frame next to the tower.
+
+- **Bear:** the contour IS the read — hump high at the rear shoulder, saddle
+  dip, low head with a long snout; the moonlit rim (`#c3d3f2`) follows the new
+  contour over the umber ink (`#3a2a20` / belly+legs `#2a1d16`), cool lit
+  ridge along hump and back, tell eye unchanged (`#ffe97a` over `#c3d3f2`).
+- **Topi:** the anti-bear — long thin legs with a moonlit rim underlay (the
+  ink legs alone vanished against the dark flank wall), raised chest, narrow
+  neck carrying the head HIGH with a dark mane crest and a tail flick, so the
+  two species never trade places at play scale: low humped mass vs grazer on
+  stilts. Ink `#332a3a`, coal-spark eye moved to the high head.
+- **Walk band:** the shelf's (#8698) drift language at ground scale — the
+  crest is two seeded half-column steps (3–7px of moon-white with the shade
+  line stepping with it) instead of one flat rule, packed grain sits at two
+  depths, the moon sparkle keeps its tick phase.
+
+No sim, hitbox, `stun`/`tell`/`charge` or difficulty change: `sim.js` is
+untouched and `icecheck` passes 157/157 on the new draw code.
