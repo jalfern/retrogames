@@ -1,0 +1,4 @@
+{
+  "//": "pilot-branch shim only: the repo root is type:module, which makes Node treat dist/tuning.js as ESM and its module.exports guard never fires. This file scopes the frozen round-two reference back to CommonJS so `node test.cjs` runs as its README says. dist/ and test.cjs are untouched (test.cjs pins dist/run.js by sha256).",
+  "type": "commonjs"
+}
