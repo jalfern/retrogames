@@ -39,6 +39,9 @@ const TX = {
   mechG: texNoise(128, 4, 151, PAL.mechG, { freq: 3, streak: 0.3 }),
   chandG: texNoise(256, 4, 157, PAL.chandG, { freq: 2 }),
   stoneG: texNoise(256, 4, 163, PAL.stoneG, { freq: 2, mortar: 0.05 }),
+  // #9835 — the arrival bed's own slate, same family and options as stoneG
+  // with the headroom the wet tint needs to read as slate instead of void
+  slateG: texNoise(256, 4, 173, PAL.slateG, { freq: 2, mortar: 0.05 }),
   shelf: texNoise(128, 3, 131, PAL.shelf, { freq: 2, streak: 0.4 }),
   strata: texNoise(256, 4, 137, PAL.grey, { freq: 2, strata: 0.55 }),
   // #8215 — the ridge rock: the warm dressed-stone palette banded with strata,
@@ -1597,7 +1600,14 @@ const BUILDERS = {
     tuft(g, -4.6, 9.38, -8, 1.2, 0x2f6a44); tuft(g, 3.6, 9.38, -9.5, 1, 0x2f6a44)
   },
   stoneship(g) {
-    terrainField(g, TX.stoneG, 'stoneship')
+    // #9835 — the arrival ground wears its own slate: the wet tint multiplies
+    // the whole flat carve (bed 0 against water -0.3, inside the 2.4 band) by
+    // ~0.45x the sea's teal, so stoneG's low albedo read as a featureless
+    // near-black mass across the bottom 45% of the frame. slateG keeps the
+    // wet-slate hue family with 2-3x the linear headroom, so the tint lands as
+    // readable wet dark slate. The deck and observatory beds stay on stoneG
+    // (dry above the band), and nothing east of x +2 moves (#7963 sightline).
+    terrainField(g, TX.slateG, 'stoneship')
     seaPlane(g, -0.3, SEA_EXTENT, 0.9)
     // the ridge as rock the observatory stands on (#8215): a chain of crags —
     // a long west ridge, a summit crag carrying the tower, a west shoulder and
