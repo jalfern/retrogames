@@ -279,7 +279,9 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   on-frame — sprig mid-lurch, hurt flash (heart dims + burst), duel tint
   (`hitTell`=1 mid-swing), kill burst (`fxStats` sword:3 / hit:3 / die:1).
   The only stale thing found: the `duel()` hook comment said "it takes two" —
-  hp 3 takes three; fixed.
+  hp 3 takes three; fixed. — **CLOSED by #10139**: adjudicated at play
+  distance — passes, no build owed (the verdict above IS the closure; the
+  marker is the parser's half of it, #10177).
 
 - **(scout 2026-12-22, #9799 round 16) The pause card had no picture of the
   vale.** Fresh eyes at 1280x720 walked the four help pages — title, story,
