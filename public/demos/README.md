@@ -45,6 +45,30 @@ loaded by relative `<script src>` — never absolute URLs (the per-demo `*check`
    consistent credit cards (and opens one card in headless Chrome).
 5. `scripts/<name>check.mjs` + npm alias — the demo's own pixel gate.
 
+## deeptime.html — DEEP TIME (#9865, Claude Opus 5.6 build)
+
+One planet across about 14 billion years. Zero libraries, one file. Open `deeptime.html?seed=2026&u=.71&land=1`
+(`u` is the slider 0..1, `t` is billions of years after the Sun lit, `still` skips the intro, `lite` forces the
+smallest tier).
+
+- **`world(u)` is the whole model.** Every quantity (sea level, ice line, air, lava, plants, cities, the Sun, the
+  Moon) is a pure function of the slider, so time scrubs both ways. Tune a chapter there, never in the renderer.
+  `MAP` turns slider into date, `CH` holds the captions, `DIR` the camera's opinion during playback.
+- **Plates.** Nine rafts, each a quaternion path between gathered and scattered keys (`GATH` = supercontinent dates).
+  Terrain is evaluated in each raft's own frame, so features ride along. Mountains come from two rules: a suture where
+  the two deepest rafts are equally deep, and a cordillera on each raft's leading edge.
+- **Terrain is baked, not marched.** `s-terrain` fills a cube map (coarse + remainder in two half floats, or ground
+  level shows steps) and, below 0.35 radii, two tangent patches around the camera with more octaves of the same
+  function. `gullies()` cuts branching drainage across the slope read from a small base cube. Moving bakes are smaller;
+  a full-size one lands a few frames after the clock stops.
+- **Air** is single scattering with Schueler's Chapman approximation; clouds are a marched shell over a baked cube.
+- **Landing** (`siteFind`) reads a coarse patch back for a coast with relief, then a fine one for a brow with a clear
+  foreground, and places the Sun and Moon for it. While landed you ride the plate underfoot (`V.plate`).
+- Known simplifications: heights are about 13x, today's Moon is drawn closer, city lights are noise shaped by coast,
+  slope and latitude.
+
+`window.__deeptimeTest`: ready, frames, world, setU, land, rise, snap, setSeed, play, sample. `npm run deeptimecheck`.
+
 ## planet.html — Planet Explorer
 
 Guest build by GPT in ChatGPT Work. Open `planet.html?seed=7319&kind=0`.
@@ -194,6 +218,7 @@ dusk range, peck → fly on tap, bell rings, 390×844 phone boot with the walker
 
 - `credits.js` — shared credits injector (#674), configured via
   `window.DEMO_CREDITS` (demos) / `window.DEMO_INDEX` (the index page).
+- `deeptime.html` — DEEP TIME, a planet's whole life on one slider, orbit to ground (Claude Opus 5.6 build, #9865), above.
 - `ocean.stars.js` — Yale BSC star data for OCEAN/MOUNTAINS skies
   (`node scripts/build-ocean-stars.mjs` regenerates).
 - `physicswalk.core.js` — PHYSICS WALK engine (#1204), below.

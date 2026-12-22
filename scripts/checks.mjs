@@ -476,6 +476,9 @@ export const MANUAL_CHECKS = [
   "scripts/planetqwen4check.mjs",
   // #9110: Planet Explorer needs a running arcade dev server and WebGL 2.
   "scripts/planetcheck.mjs",
+  // #9865: DEEP TIME (Opus 5.6 build) — model laws in Node plus browser legs over
+  // file:// (no dev server); advisory from the lane: npm run deeptimecheck.
+  "scripts/deeptimecheck.mjs",
   // #3648: SNOW GLOBE — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run snowglobecheck.
   "scripts/snowglobecheck.mjs",
