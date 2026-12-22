@@ -340,6 +340,47 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #15, #9859, slot a, 2026-12-22): the island
+was played as a player would — attract on a real key, a desktop leg over all 28
+settled arrival frames at 1280×720 (the full dock→cave walk, the star panel
+solved with real DOM clicks, solve()→'atrus', every hot spot ray-probed) and a
+phone leg (rotate hint, tap-to-start, the stick pad driven by real CDP touch,
+turn 0→1 confirmed); zero pageerrors across every run. Bullet 1 is the top gap:
+built + shipped in this PR. Bullets 2-3 stay open. Ruled out by probe, not by
+eye: the shelfNote/fireplace feedback (works via state().message), the portrait
+spectator single-column (correct), the dock water wedge (intentional geometry),
+and the phone pad flow (real-touch stick drag confirmed).
+
+1. ~~**The island's bare travel and look spots wore no pickable geometry — the
+   mouse could not reach them. The dock's beach path (`dockBeach`), the open
+   sea (`dockSea`) and the other untagged spots had no mesh under the cursor:
+   the keyboard/pad cone reached them, a point-and-click could not, so a player
+   using the mouse — the 1993 contract — was stuck at the dock.**~~
+   **CLOSED by this PR (slot a)** — every bare spot now wears an invisible pick
+   plane: a DoubleSide, opacity-0 plane 12 units out along the spot's yaw, sized
+   to the spot's cone and tagged `pickProxy` (scene.js). `pickNdc` (index.jsx)
+   cone-gates the picks — dressed geometry always wins nearest-first, and among
+   pick planes the nearest-heading spot wins — so the planes never steal a
+   dressed spot's ray. Proven end-to-end: a real mouse click on the dock's
+   centre now travels `dock`→`cliffPath` via `dockBeach`. Two new `mystviewcheck`
+   mouse laws walk all 112 poses: every on-screen bare spot is clickable (43
+   poses) and every bare travel/look spot is reachable in some pose (40/40); the
+   interior-light law now skips the pick planes (they are not surfaces), so all
+   107 checks hold.
+
+2. **The link's starfield is sparse and dark against the original's dense
+   field.** `link.js` paints the star streaks from a 240-streak table, but the
+   transitions read as a near-black void with a few faint streaks — the original
+   Myst's star-field is a dense, bright wheel of light. The fix is a
+   deterministic dust layer plus brighter streaks in `link.js` (keeping the
+   240-streak table) and extending the `mystcheck` laws to pin the density.
+
+3. **The arrival caption can land mid-flight.** On a `link:` ride the node and
+   its caption swap at the seam, but the incoming node's arrival caption can
+   appear while the star-field flight is still resolving — the original lets the
+   rider settle before the arrival line reads. A minor fidelity note, recorded
+   here rather than fixed this session.
+
 Scout notes (SCOUT MYST rotation #14, #9823, slot e, 2026-12-22): the island
 was played as a player would — attract on a real key, a desktop tour of all 28
 settled arrival frames at 1280×720 with ray probes naming the surfaces under
