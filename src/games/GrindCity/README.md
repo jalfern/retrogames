@@ -1603,8 +1603,12 @@ banked and attract re-rides it behind the title — re-simmed from the banked
 seed, wrapping at the log's own end (how the run ended is not in the pads,
 so the wrap keys off log length, not the sim). No history yet? The bot line
 keeps attract as it always was. Contract gains `best`, `bestLog`,
-`attractLine`, `replay.near`. Memory is per page-load, not per machine:
-saving and sharing runs is still an open gap.
+`attractLine`, `replay.near`. The memory is durable (#3386): the best line
+outlives the page — a strict beat (`beatsLine`) writes the bank to
+`localStorage['grindcity.best.v1']`, the next load reads it back through
+`validBank` and attract re-rides the banked seed + pad log, and sharing rides
+the same bank over the `?line=` wire. The per-page-load ceiling this section
+once named is closed; see "Saved/shared runs" under Honest gaps.
 
 ## Audio bed and landing weight (#3167)
 
