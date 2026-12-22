@@ -114,6 +114,22 @@ function build() {
         cabinet(g)
     }
 
+    // --- wall-gap decor: under-counter microwave (#9917 critique 3) ---------
+    // One gap tile carries a built-in microwave: dark glass door + keypad strip
+    // break the grey run with a distinct shape and value beside the stove.
+    S.wallMicro = mk(TILE, TILE)[0]
+    {
+        const g = S.wallMicro.getContext('2d')
+        g.drawImage(S.wall, 0, 0)
+        g.fillStyle = PAL.equipLo; g.fillRect(2, 8, TILE - 4, 13) // body box set into the doors
+        g.fillStyle = '#20262c'; g.fillRect(3, 9, 12, 11) // glass door
+        g.fillStyle = '#3a444c'; g.fillRect(4, 10, 10, 1); g.fillRect(4, 10, 1, 9) // door sheen
+        g.fillStyle = '#58646c'; g.fillRect(16, 9, 5, 11) // keypad strip
+        g.fillStyle = PAL.steelHi; g.fillRect(17, 10, 1, 1); g.fillRect(19, 10, 1, 1); g.fillRect(17, 12, 1, 1)
+        g.fillStyle = PAL.steelLo; g.fillRect(17, 15, 3, 2) // dial
+        g.fillStyle = PAL.chrome; g.fillRect(2, 7, TILE - 4, 1) // top trim under the worktop edge
+    }
+
     // --- counter: wood slab with grain bands, lip shadow and chrome foot --
     // Grain runs full-width (one band per 24px tile, staggered by the same
     // fixed seed as the floor), so the whole run reads as one polished wood
@@ -171,23 +187,42 @@ function build() {
         g.fillStyle = PAL.steel; g.fillRect(0, 0, TILE, TILE)
         g.fillStyle = PAL.steelHi; g.fillRect(0, 0, TILE, 3)
         g.fillStyle = PAL.steelLo; g.fillRect(0, TILE - 3, TILE, 3); g.fillRect(TILE - 1, 0, 1, TILE)
+        g.fillStyle = PAL.steelLo; g.fillRect(0, 3, TILE, 1) // gasket shadow under the top highlight
+        g.fillRect(0, TILE - 4, TILE, 1) // door bottom seal: fridge doors, not cabinet tops
         g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(3, 5, 2, TILE - 10) // handle slot
         g.fillStyle = PAL.chrome; g.fillRect(3, 4, 3, TILE - 8)
         g.fillStyle = PAL.steelLo; g.fillRect(4, 6, 1, TILE - 12)
     }
 
-    // --- burners: cooktop inset in the line cabinet + flame states ----------
+    // --- burners: ring-cooktop inset + flame states -------------------------
+    // Critique #9917 (gap 3): the old slatted boxes read as two dark holes —
+    // "the functional heart of a cooking game" was the least legible thing on
+    // the line. Each tile is now a black-glass cooktop carrying a cast-iron
+    // RING burner: the ring says burner at a glance, a lit ring glows through
+    // the iron with tongues off the top arc, and the oven front below (chrome
+    // handle + vent slits) puts the range on the line instead of one more
+    // cabinet door. The patty states still draw over the centre, ring peeking.
+    const RC = { cx: 11.5, cy: 9.5, r0: 3.4, r1: 5.4 } // ring band around the hub
+    const ringBand = (x, y) => {
+        const d = Math.hypot(x - RC.cx, y - RC.cy)
+        return d >= RC.r0 && d <= RC.r1
+    }
     S.burner = {}
     {
         const [c, g] = mk(TILE, TILE)
         g.drawImage(S.wall, 0, 0) // wall + cabinet under the cooktop: the row stays one run
         g.fillStyle = PAL.steelLo; g.fillRect(2, 3, TILE - 4, 14) // steel rim: inset appliance, not a hole (#7680)
-        g.fillStyle = '#2a2a26'; g.fillRect(3, 4, TILE - 6, 12)
-        g.fillStyle = '#4a4640'; g.fillRect(3, 4, TILE - 6, 1)
-        g.fillStyle = '#181812'
-        g.fillRect(5, 6, TILE - 10, 8)
-        g.fillStyle = '#504a42'
-        for (let k = 0; k < 3; k++) g.fillRect(5, 7 + k * 3, TILE - 10, 1)
+        g.fillStyle = '#26262a'; g.fillRect(3, 4, TILE - 6, 12) // black glass top
+        g.fillStyle = '#3a3a40'; g.fillRect(3, 4, TILE - 6, 1) // glass sheen
+        for (let y = 4; y <= 15; y++) for (let x = 6; x <= 17; x++) {
+            if (!ringBand(x, y)) continue
+            g.fillStyle = ((x + y) & 3) ? '#5a544a' : '#46413a' // cast iron, mottled
+            g.fillRect(x, y, 1, 1)
+        }
+        g.fillStyle = '#38342e'; g.fillRect(10, 8, 3, 3) // hub
+        // oven front under the glass: handle bar + vent slits
+        g.fillStyle = PAL.chrome; g.fillRect(3, 18, TILE - 6, 1)
+        g.fillStyle = PAL.equipLo; g.fillRect(5, 20, 3, 1); g.fillRect(10, 20, 4, 1); g.fillRect(16, 20, 3, 1)
         S.burner.empty = c
     }
     S.flame = []
@@ -195,21 +230,26 @@ function build() {
         const [c, g] = mk(TILE, TILE)
         g.drawImage(S.burner.empty, 0, 0)
         const cols = [PAL.fire1, PAL.fire2, PAL.fire3]
-        for (let k = 0; k < 5; k++) {
-            const hgt = 5 + ((k + f) % 3) * 3
-            const xx = 5 + k * 3
-            g.fillStyle = cols[(k + f) % 3]
-            g.fillRect(xx, 13 - hgt, 2, hgt)
-            g.fillStyle = PAL.fire1
-            g.fillRect(xx, 12, 2, 2)
+        for (let y = 4; y <= 15; y++) for (let x = 6; x <= 17; x++) {
+            if (!ringBand(x, y)) continue
+            g.fillStyle = cols[(x + y + f) % 3] // the ring itself glows
+            g.fillRect(x, y, 1, 1)
+        }
+        for (const [tx, ph] of [[8, 0], [11, 1], [14, 2]]) { // tongues off the top arc
+            const hgt = 2 + ((ph + f) % 2)
+            g.fillStyle = cols[(ph + f) % 3]
+            g.fillRect(tx, 7 - hgt, 2, hgt)
         }
         S.flame.push(c)
     }
     {
         const [c, g] = mk(TILE, TILE)
         g.drawImage(S.burner.empty, 0, 0)
-        g.fillStyle = PAL.char; g.fillRect(6, 7, TILE - 12, 4) // burnt patty
-        g.fillStyle = '#484048'; g.fillRect(6, 7, TILE - 12, 1)
+        for (let y = 4; y <= 15; y++) for (let x = 6; x <= 17; x++) {
+            if (Math.hypot(x - RC.cx, y - RC.cy) > RC.r0) continue
+            g.fillStyle = '#3a3238'; g.fillRect(x, y, 1, 1) // charred slab inside the ring
+        }
+        g.fillStyle = '#484048'; g.fillRect(9, 7, 3, 1); g.fillRect(12, 8, 2, 1) // char catch-light
         S.burner.burnt = c
     }
 
@@ -267,7 +307,8 @@ function build() {
 
     // --- tap ----------------------------------------------------------------
     // seated on the same wall + cabinet run: valve on the backsplash, spout
-    // over the cabinet face, stream into the cup well (#5369)
+    // over a dark inset basin with chrome rim and drain (#9917 critique 3):
+    // the sink finally reads as a sink, not a faucet floating on a grey door.
     S.tap = mk(TILE, TILE)[0]
     {
         const g = S.tap.getContext('2d')
@@ -276,9 +317,11 @@ function build() {
         g.fillStyle = PAL.steelLo; g.fillRect(10, 5, 3, 5) // riser
         g.fillStyle = PAL.steel; g.fillRect(4, 7, 10, 3) // spout head
         g.fillStyle = PAL.steelHi; g.fillRect(4, 7, 10, 1)
-        g.fillStyle = PAL.water; g.fillRect(7, 10, 2, 6) // stream
-        g.fillStyle = PAL.steelHi; g.fillRect(3, 16, 8, 6) // cup well
-        g.fillStyle = PAL.steelLo; g.fillRect(3, 16, 8, 1) // lip
+        g.fillStyle = PAL.water; g.fillRect(7, 10, 2, 5) // stream into the bowl
+        g.fillStyle = PAL.chrome; g.fillRect(3, 14, TILE - 6, 1) // basin rim
+        g.fillStyle = '#2c3a44'; g.fillRect(4, 15, TILE - 8, 5) // bowl
+        g.fillStyle = '#1a242c'; g.fillRect(5, 16, TILE - 10, 3) // bowl shade
+        g.fillStyle = PAL.steelLo; g.fillRect(11, 17, 2, 2) // drain
     }
 
     // --- board with build states -------------------------------------------
