@@ -349,6 +349,54 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #19, #10146, slot e, 2026-12-22): the island
+was played as a player would, with fresh eyes on the surfaces the solve run
+never touches — every ending, every wrong-order beat, the phone's tap path.
+Attract on a cold load (the tour visits dock, cliffPath, landing, stairTop,
+library; the four Spectator lenses live on the clock), Enter to start,
+real-key turns and the cliff climb, then the full 156-action solve beat by
+beat on the live state machine with every starfield flight waited out — 90
+distinct player-facing messages read, 30 milestone frames, zero pageerrors to
+the Atrus card and a Space restart to the dock. The three fates round 18
+never saw were then played on fresh pages: the red-book trap flew its crimson
+starfield with the cover frame and its caption band, the blue-book trap its
+cobalt one, and both landed their fate in state — and that is the find
+(bullet 1): built + shipped in this PR. The rocket was ridden for real (the
+seam's reveal plate, the note pressed to the reader-plate, the silo; the
+ignition switch refused before the saddle with its own line; ignite →
+liftoff → ascent → coast → reentry → splashdown on the loop's own clock to
+the `YOU LEAVE MYST` card), and the phone leg tap-to-started and tap-walked
+the dock (a trusted tap on the path spot moved the player — the tap path
+answers). Ruled out, recorded so round 20 does not re-hunt them: (1) the
+rocket seam's look → open → enter triple click is shipped law — the reveal
+plate teaches it ("The door reads what you bring it"); (2) a wheel ring
+already at its mark only answers "clicks over" under the solver's absolute
+dials — a real click always takes a notch, so no player ever sees a no-op;
+(3) the three mystplay advisories this round (phone-lens column, 2× paint,
+landing-breath) are round 17's documented multi-page frame-starvation
+artifacts — rerun once per rule 3 and moved on; (4) the trap flight's
+starfield and caption band are #838's shipped law and fly clean.
+
+1. ~~**The two trap fates never reached the fate screen — a player who took a
+   brother's book was left standing in the library with no card, no restart
+   prompt and a silent fall.**~~ #838 gave the red and blue books their own
+   starfield flight and parked the fate in `pending` for the loop's tick to
+   land — but the landing runs on the frame loop's LINK branch, which dropped
+   the tick's events and never handed the frame to the ending screen: the
+   `SIRRUUS IS FREE — AND YOU ARE NOT` / `ACHENAR IS FREE — AND YOU ARE NOT`
+   cards, their `SPACE / TAP — LINK TO MYST AGAIN` prompt and the `endBad`
+   fall all stayed behind a screen the trap could never reach, and
+   Space/Enter/tap — every one gated on the ending screen — were dead. Round
+   19 caught it on the red book: the flight flew, the fate landed in state,
+   and the frame never left the library.
+   **CLOSED by this PR (slot e)** — the link branch now plays the landing's
+   events and hands the frame to the ending screen, the way the ride branch
+   does for the surface fate and `doAction` does for Atrus. Proved able to
+   fail: the new `mystplay` trap leg found no `h1` and a dead Space before
+   the fix; after it the card reads, the prompt offers, and Space links back
+   to the dock with zero pageerrors. The library-vs-card screenshot pair
+   lives on #10146.
+
 Scout notes (SCOUT MYST rotation #17, #10011, slot d, 2026-12-22): the island
 was played as a player would — attract on a real key, a full 156-action
 desktop run to the Atrus ending at 1280×720 (83 frames, zero pageerrors), and

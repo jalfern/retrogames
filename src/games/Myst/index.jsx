@@ -647,6 +647,13 @@ const MystGame = () => {
         if (screenRef.current === 'play' && gs.link && !gs.ride) {
           const lr = dispatch(gs, { t: 'tick' })
           gs = lr.state
+          // #10146 — a trap fate lands on THIS branch's tick (#838 parks it in
+          // `pending`): play the landing's sound and hand the frame to the
+          // ending screen, the way the ride branch does for the surface fate
+          // and doAction does for Atrus. Without it the brother's book ends
+          // the game in silence, in the library, with no card and no restart.
+          for (const e of lr.events) { if (e === 'endSurface') fadeDir = 1; sfx(e) }
+          if (gs.ending) setMode('ending')
           hudStamp = -1
         }
         if (screenRef.current === 'play' && gs.ride && gs.ride !== 'seated' && gs.ride !== 'landed') {
