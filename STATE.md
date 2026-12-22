@@ -43,10 +43,10 @@ the dock water wedge (intentional geometry), and the phone pad flow
 (real-touch stick drag confirmed).
 
 The board's 2 phantom gaps (the silo and stoneship bullets) were closed
-ON MAIN by drive-by fixes while this session ran — #9827 (slot e) struck
-the silo bullet, #9855/#9876 re-marked the M-pod/stoneship bullets into
-the parser's SHIPPED law — so no strike work rode this PR; `gaps-probe`
-on the merged tree counts exactly the 2 genuine open bullets above.
+ON MAIN by drive-by fixes while this session ran — the silo by #9827
+(slot e), the stoneship by #9835 (QA lane gpu3090) — so no strike work
+rode this PR; `gaps-probe` on the merged tree counts exactly the 2
+genuine open bullets above.
 
 ## Handoff — the next fire
 
@@ -91,8 +91,8 @@ reports so nothing evaporates between lanes:
   frees.
 - DEPTH: lane=a work=#9859 peak=82506 compactions=9
 - Dev server (port 5173) stopped with `scripts/devstop.sh`; the worktree
-  rests detached at origin/main after the wrap merges (branch lives on
-  origin).
+  rests detached at origin/main after the wrap merges (the wrap branch is
+  deleted after merge).
 - Shift notes published: SHIFTREPORT_PUSH=1 (headline: MYST's bare spots
   answer the mouse — a point-and-click player can leave the dock; look:
   /retrogames/myst).
