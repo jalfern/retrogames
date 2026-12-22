@@ -249,8 +249,9 @@ export function nextMountain(g) {
     g.timeLeft = CFG.stageTime     // #9940: every mountain gets its own clock
     g.climbers.forEach(c => Object.assign(c, {
         x: meta.spawn.x, y: meta.spawn.y, vy: 0, grounded: false, climbing: false,
-        punchT: 0, down: false, invuln: 0, onPartner: false, jumps: 0, prevJ: false,
+        punchT: 0, down: false, downT: 0, invuln: 0, onPartner: false, jumps: 0, prevJ: false,
     }))
+    g.spawn = { x: meta.spawn.x, y: meta.spawn.y }
     g.end = null
 }
 
