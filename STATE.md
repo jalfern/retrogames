@@ -1,74 +1,69 @@
-forge lane e — 2026-12-22 session wrap (19:35Z start, 3h box; slot e / M5 Studio 3)
+# forge lane b — 2026-12-22 session wrap (11:47 PST start, 3h box; slot b / M3 Studio 2)
 
 ## Shipped this session
 
-- **EMBERWOOD scout round 18 + its top gap — the two untaught boss lairs now
-  teach at their antechambers** — #10124, PR #10128, squash-merged 466e575;
-  live at https://jalfern.com/retrogames/emberwood (chunk verified). The
-  warden's picker answered `SCOUT EMBERWOOD` (ladder re-verified empty at
-  start; picker re-answered before the claim). The session played the deep
-  layer round 17 (#10059) left at rest, on real keys: four desktop legs + two
-  phone legs (390x844, 844x390), zero pageerrors on every one. Attract + fresh
-  journey, organic town walk, full kit; bomb from the crack-adjacent tile
-  cracking ck-e1 and granting its reveal; hurt + C heal; the colporter's secret
-  panel (adjacency + A, a buy that paid embers for arrows, B to leave); the
-  wyrm lair's entry aggro measured standing still (first hit 1.25 s — #7392's
-  60-tick grace by law); arrow-draw cycles and steel at the wyrm; the
-  cinderhawk's roost cycle, locked stoop and roost strike; THE HOLLOW KING's
-  whole chain — steel clanks on the mantle with its lesson, a gust while the
-  vents breathe clanks with "SEAL THE SPORE VENTS FIRST", both vents sealed by
-  gusts, the mantle peeled layer by layer, bare-core steel landing.
-  **found: 2** (README Honest gaps): (1) THE MAW and THE CINDER WYRM carried no
-  bossHint sign in lair OR in the antechamber that walks into them, while the
-  game's own convention teaches the other two lairs (hawk's roost sign in d4-3,
-  king's chain in d3-e3), and the Maw's clank was silent outright — a
-  three-heart player walks into the wyrm lair chased and clanked before knowing
-  "an arrow into the open maw staggers it"; **BUILT**: bossHint signs at d1-e2
-  (7,1) and d2-f3 (7,1) in the established idiom (read on the player path —
-  proved on a real-key browser leg) plus a **derived invariant gate** in
-  emberwoodcheck: every screen holding a boss enemy must teach via a bossHint
-  sign in the lair or its antechamber, so a future lair cannot ship untaught.
-  Proved able to fail (Maw sign removed by hand: 334 pass / 1 fail naming
-  d1-e3; restored: 482 pass / 0 fail). (2) timed messages survive a room
-  transition (a vent sealed in HOLLOW SPIRE III reads in THE HOLLOW KING's
-  lair) — recorded, not built (one build per session); now heads the polish
-  pass. Ruled out for round 19 (README): wyrm entry aggro (#7392 design), the
-  bomb's 28 px blast law, the king chain works end to end, colporter/potion/bow
-  work (leg-1 misses were sub-tick synthetic presses), round 17's eight
-  surfaces. Gates: emberwoodcheck 482/0 (node 247, chrome 147), eslint clean on
-  both changed js files, three scoped lint gates 0 errors, build green.
-- **Session chore:** the polish pass for the game is filed carrying round 18's
-  open list (the message-across-room bullet + the still-unadjudicated combat
-  feel) — #10139. Scout record: scripts/scout-log.json Emberwood round 18
-  (found: 2, #10124 appended).
+- **R-TYPE scout round 15 — found 0, the cabinet holds** — #10127, PR #10132,
+  squash-merged fcc9a01; Vercel production success on the merge commit; issue
+  labeled `shipped`. The picker re-answered
+  `SCOUT R-TYPE` (board empty at the tick); round 14 (#10038) had signed a
+  ruled-out list, so round 15 hunted ONLY the surfaces that list left
+  uncovered: boss phases, pod weapons, the bomb law, route branching,
+  mid-stage set pieces. Played as a player would: attract on a cold load (the
+  demo flies itself, tick 89→239), a desktop organic run on real keys (score
+  400; the charge law read live — hold drinks 27→54, release bites), the phone
+  legs at 390x844 (rotate card tap-through, tap-to-start, FIRE hold charged to
+  36) and 844x390. Zero pageerrors on every leg.
+  **found: 0** — nothing a player would call missing or wrong that the
+  cabinet's own law does not already own. The boss tour on honest keys and
+  steering: Phase-1 heart killed from mid-field and the fork's disc flown by
+  DIRECTIONAL steering on three fresh pages — taken 3/3 (ticks 164–173 of the
+  170-tick stagger, ~450 ms wall): a player CAN take the road, the disc is
+  plainly drawn (gold ring, violet core), the window is the cabinet's own.
+  Phase-2 twin cores 8/8; the Dobkeratops at hp 26 with the maw closing→
+  opening on its own clock; the taken road's beyond-gate wound awake with its
+  verb ring. The pod tour: the campaign's yellow offer at the last slab's
+  wake (scroll 460), the fixture climb to rung 2, and the docked shell
+  AUTO-FIRING crystal bolts with the finger off the trigger (shots 0→4 over
+  1.2 s). The bomb law: the burst erases enemy fire inside the ring (3→0
+  sampled at +450 ms, ring at full radius) and chips armour flat. The crawler
+  set piece sampled across its whole lifecycle on a fresh page — enter (off
+  the left edge, the one door the nose-worn Force cannot answer) → hold (guns
+  track the hull's band, flat chase rounds) → leave (the charge through the
+  yard) — and the wing joins under its PILOT TWO banner and carries after a
+  grind (#2980). No game-code change to ship: LANES.md's found-0 clause owns
+  the outcome ("never invent work"); the ship is the scout record (README note
+  + `scripts/scout-log.json` rotated under `RType`).
+  Six stumble surfaces ruled out as shipped law or driver artifacts, recorded
+  in the README so round 16 does not re-hunt them: (1) the fork MISSED under
+  alternating steering is driver sequencing — directional steer takes it 3/3;
+  (2) the '?' ops card is Shift+Slash (index.jsx ~579), a bare Slash press is
+  unbound by design; (3) the landscape field sitting right-of-center is the
+  #9238 fit law (free column right of the d-pad), same shipped class as
+  round 14's portrait letterbox; (4) a bomb-erase probe must sample after the
+  ring has grown to the fire's distance (~450 ms; r ramps 0→72 over 24 ticks)
+  — at +100 ms the ring is r≈18 and the volley is outside it; (5) the crawler
+  fixture reading 0 after a camX-jump section is the round-14 state-leak class
+  — a fresh page shows the full lifecycle; (6) the campaign yellow offer
+  missed by blind steering is driver x-alignment after a camX jump — the offer
+  rides the authored wake and the ladder is proven by the fixture climb.
 
-## The ladder walk (why this session was a scout)
+## Not done / next session
 
-- Rungs 0-5 empty at start: no `halt`, no `steer`/`/priority`, no `red-main`, no
-  player `feedback` bug, `game-queue` empty, no unheld `bug`; building items
-  #10119/#10101/#10113 held by lanes a/c/d. Rung 6: the picker's scout answer
-  stands; scout ran, top gap built and shipped in the same session (rule 4 game
-  code).
+- Nothing queued from this session. The R-TYPE honest-gap list is spent
+  (rounds 13–15 all found 0); the picker's next R-TYPE tick should not
+  re-scout it until another game's ladder empties — `scripts/scout-log.json`
+  now carries round 15's date so rotation skips it.
+- No halt/steer labels seen at start; no red main at merge time (forge-merge
+  waited on `static` and merged clean).
 
-## Open questions
+## Handoff facts
 
-- None. Nothing is waiting on Jon from this session.
-
-## For the next slot-e session
-
-- Re-run the ladder AND the picker before claiming — the rotation may name a
-  different game. If EMBERWOOD comes up again (round 19): round 18's ruled-out
-  list in the README is signed — do not re-hunt it; the one OPEN honest gap
-  (timed messages across rooms) sits on polish pass #10139.
-- Carried from the TIDAL RUSH wrap (e53cd23, still true): if TIDAL RUSH comes
-  up again (round 8), its rider-select bullet is the oldest written gap on the
-  game and its round-7 ruled-out list is signed.
-- Probe notes that cost real time this session: `page.keyboard.press()` is
-  invisible to the sim — every key must be down + wait(>=100ms) + up; `npcs()`
-  is per-room and returns px (spawn entries are tiles); the DEV kit must carry
-  `gale:true` or gusts never cast; the bomb fuse outlives ~1.2 s windows and
-  the blast reads a 28 px radius from hero+4 (stand ON the crack-adjacent tile);
-  prod deploys lazy-load — probe the game's own chunk for a shipped string, not
-  the index bundle; jalfern.com 308s to www.jalfern.com (curl -L).
-
-DEPTH: lane=e work=#10124 peak=217156 compactions=1
+- Dev server was on 5178 (DEV_PORT); stopped with `scripts/devstop.sh` at
+  wrap. Ports 5173/5181/5182/5183 belong to other lanes — never touch.
+- Worktree `retrogames-forge-rtypescout15` removed after the merge; scratch
+  lives at `/tmp/forge/scratch/b/20261222-114651/` (player pass drivers:
+  playerpass.mjs, forktest.mjs, final.mjs, retest.mjs; 18 screenshots).
+- Fixture traps confirmed again this session: `__rTest.setup` state leaks
+  between calls (leg/route/camX persist) — reset or use a fresh page between
+  fixtures; harness waits are WORLD seconds.
+DEPTH: lane=b work=#10127 peak=81493 compactions=2
