@@ -214,11 +214,32 @@ export function parseGaps(md) {
     // receipt idiom is "no new <noun>": the clause now covers the observed
     // family (gap|delta); a tenth shape extends the family with its own
     // fixture, never a blanket decline.
+    // #10147 (2026-12-22): the HASH-SANDWICH form — claim word, "by", an
+    // article, the anchor, then a ship noun: Emberwood's boss-lair bullet
+    // (`— **CLOSED by the #10124 ship**: bossHint signs at d1-e2 …`, shipped
+    // in 466e575 / #10124) matched NO law. `CLOSED by #\d+` needs the hash
+    // ADJACENT to "by" — the article between them is #9705's class (words
+    // between "by" and the hash); `CLOSED \(#\d+` needs the paren, and the
+    // bullet's only paren is the scout ref `(scout …, #10124 round 18)`
+    // followed by " round", not a claim word; `by this PR` needs those exact
+    // words; the claim-colon law's colon sits after "ship", not after the
+    // claim word. So the shipped bullet parsed as gap 0 and idle-kick
+    // answered `KICK Emberwood 0` (observed 2026-12-22T20:44Z, masked three
+    // minutes later only by #10139's building-qa hold) — the #3672/#3813
+    // failure mode in a new notation shape, and the predicted twin (the next
+    // ship closing a bullet in the SAME idiom) would have manufactured a
+    // second phantom beside it. The fix widens the adjacency law's filler
+    // only: claim word + "by" + optional article + ADJACENT hash. FIXED and
+    // SHIPPED join CLOSED (the #9966 vocabulary); the ship noun after the
+    // hash is decoration — the anchor is the closure. The #961 anchor law is
+    // untouched: `CLOSED by the key` (no hash) names nothing and stays a
+    // gap, and `CLOSED by 959` (no #) still names nothing (jonqcheck pins).
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
         && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
         && !/CLOSED by (slice|rung|step|batch|item|shake|sweep)\b/i.test(g)
         && !/\b(CLOSED|FIXED|SHIPPED) by this PR\b[\s\S]{0,12}#\d+/i.test(g)
+        && !/\b(?:CLOSED|FIXED|SHIPPED)\b by (?:the )?#\d+/i.test(g)
         && !(/\b(?:CLOSED|FIXED|SHIPPED|STRUCK):\s/i.test(g) && /#\d+/.test(g.slice(0, 400)))
         && !/no new (?:gap|delta)/i.test(g)
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)

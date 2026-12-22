@@ -571,6 +571,33 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /no new delta found/i.test(g)),
         '#10136: DoubleDragon\'s Round 2 receipt declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
 }
+// ---- #10147: the hash-sandwich form — "CLOSED by the #NNNN ship" ----------
+// Emberwood's boss-lair bullet (466e575, #10124) records its closure as
+// `— **CLOSED by the #10124 ship**:` — claim word, "by", an article, the
+// anchor, a ship noun, with the claim word buried at char 586 of the bullet.
+// Every hash-demanding law missed it (#9705's class: words between "by" and
+// the hash), so the shipped bullet parsed as gap 0 and idle-kick answered
+// `KICK Emberwood 0` (observed 2026-12-22T20:44Z) — the #3672/#3813 failure
+// mode in a new notation shape. The adjacency law now allows the article
+// filler; the #961 anchor law is untouched — a claim with no adjacent hash
+// still names nothing.
+{
+    ok(parseGaps('## Honest gaps\n- **(scout 2026-12-22, #10124 round 18) Two of the four boss lairs taught nothing before the fight.** The Maw carried no bossHint sign, so its armor rule arrived only by watching the thorn cycle. — **CLOSED by the #10124 ship**: bossHint signs at d1-e2 (7,1) and d2-f3 (7,1) in the established idiom.\n').length === 0,
+        '#10147: the hash-sandwich closure (`CLOSED by the #NNNN ship` — article between "by" and the anchor) declines — the shipped boss-lair bullet must not phantom-kick `KICK Emberwood 0`')
+    ok(parseGaps('## Honest gaps\n- FIXED by the #4242 sweep — the gate now opens on both floors.\n').length === 0,
+        '#10147: FIXED joins the claim vocabulary (the #9966 triple) — `FIXED by the #N` declines like CLOSED')
+    ok(parseGaps('## Honest gaps\n- CLOSED by the antechamber pass — the lair sign is still owed.\n').length === 1,
+        '#10147 boundary (#961 law): `CLOSED by the …` with NO adjacent hash names nothing — it stays an open gap; the widened filler must not eat honest work')
+    ok(parseGaps('## Honest gaps\n- The d3 boss lair still teaches nothing before the fight.\n').length === 1,
+        '#10147 boundary: a real open gap survives — the new clause removes phantoms and nothing else')
+}
+{
+    // The phantom on the real README. The pin asserts the phantom's ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/Emberwood/README.md')).some((g) => /CLOSED by the #10124 ship/i.test(g)),
+        '#10147: Emberwood\'s shipped boss-lair bullet (hash-sandwich form) declines on the real README — the phantom `KICK Emberwood 0` can never re-enter')
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')
