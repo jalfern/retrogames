@@ -155,6 +155,12 @@ if (MUT) {
         // #6168 scout 2026-12-16: the wind-stretch dies — the interference
         // hotspots collapse back into isolated star stickers on the water.
         capblob: { file: 'src/games/TidalRush/art.js', from: 'vec2 sp = vec2(dot(rp, wd) * 0.22, dot(rp, vec2(-wd.y, wd.x)) * 1.5);', to: 'vec2 sp = rp;', note: 'whitecap stretch gone — streaks collapse back into star stickers' },
+        // #9920 scout round (slot c): the play-distance row break dies — the
+        // ripple gradient runs unbroken again and corduroy rows return at
+        // chase-cam distance.
+        rowkill: { file: 'src/games/TidalRush/art.js', from: 'rgrad *= rowKill;', to: 'rgrad *= 1.0;', note: 'the play-distance row break dies — corduroy rows run unbroken at play distance again' },
+        // #9920: the streak-axis wander dies — the whitecap rows run on one ruler.
+        streakbend: { file: 'src/games/TidalRush/art.js', from: 'sA += bend * sp.y;', to: 'sA += 0.0 * sp.y;', note: 'the streak-axis wander dies — whitecap rows run on one ruler again' },
         // #6168 scout 2026-12-16: the storm slope term sheets the bay again —
         // every tilted face foams half-white and the sea reads as an ice field.
         stormsheet: { file: 'src/games/TidalRush/art.js', from: 'face * (0.22 + uStorm * 0.08)', to: 'face * (0.22 + uStorm * 0.28)', note: 'storm slope foam sheets the sea back into an ice field' },
@@ -1813,6 +1819,13 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     // the storm sea water instead of sheeting it into an ice field.
     ok('whitecaps are wind-stretched streaks, not star stickers', artJs.includes('vec2 sp = vec2(dot(rp, wd) * 0.22, dot(rp, vec2(-wd.y, wd.x)) * 1.5);'))
     ok('the storm sea stays water — slope foam barely grows with weather', artJs.includes('face * (0.22 + uStorm * 0.08)'))
+    // #9920 scout round (slot c): the play-distance row break. #8470's disease
+    // (corduroy rows at chase-cam distance) survived two intensity patches —
+    // the tilt kept a 0.45 floor and the streaks a 0.30 floor on one ruler.
+    // The break gates the gradient inside the alias floor and wanders the
+    // streak axes; both laws are pinned here so the rows cannot return quietly.
+    ok('the row break gates the ripple gradient inside the alias floor (#9920)', artJs.includes('rgrad *= rowKill;') && artJs.includes('float rowKill = mix(1.0, mix(0.30, 1.0, hotC), nearK);'))
+    ok('the whitecap streaks wander off one ruler (#9920)', artJs.includes('sA += bend * sp.y;') && artJs.includes('(0.40 + 0.60 * hotC)'))
     ok('chop is render-only — the sim still rides the table', !/ripK|rgrad|whitecap/i.test(simJs))
     // the flat 360 lands with air in it: sfx.trick carries a whoosh sweep.
     ok('the flat-360 landing carries a whoosh-in', /trick: \(\) => \{ audioController\.playSweep\(/.test(jsx2))
