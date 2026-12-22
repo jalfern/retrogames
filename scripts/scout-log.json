@@ -21,9 +21,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-21T23:55:00Z",
-    "found": 1,
-    "note": "scout (SCOUT R-TYPE round 10, #9810, slot b): played as a player - a full desktop attract cycle (~88s, probe caught the portal opening at t~35/127/197 but the demo never dives - autopilot has zero portal refs, and any non-play mode froze the sim into a 130-tick re-seed so the banner/loops/finale never played), an organic desktop run, a 17-scene fixture tour (all fixtures land, wound verbs confirmed; minor: loop fixtures show loop:2 for input loop:1), and both phone legs (portrait pad, landscape side-mount - no new gaps, combat readable). BUILT the top gap: demoPad wraps the honest autopilot in the attract loop only - while the disc waits at the locked camera's gate (the 170-tick hull cascade) the demo pad steers into it, and the attract branch keeps stepping through the STAGE CLEAR banner and the curtain (re-seed on wreck or after the ride home's full hold) - a demo cycle now plays the whole campaign: fork, hidden road, wound, second road, loops, finale. The honest autopilot is untouched (both winnable floors still measured without the wrapper; worst-case dive dash 135 ticks fits the 170-tick window; field already cleared at cascade start). Four new rtypecheck laws (steering, autopilot-identity, dive completes the fork in-window, shell wiring); rtypecheck 485/485. Also resolved the round-2 wing-pod observation: killShip's polymorphic host burns an attached shell with its pilot at both seats - by design, no fix owed; and corrected two stale README claims (the second road and beyond-gate boss shipped via #9199/#9596)."
+    "last": "2026-12-22T01:44:39Z",
+    "found": 3,
+    "note": "round 11 (SCOUT R-TYPE, #9847, slot e): held-charge silence of the M pod built (holdMissiles on every charge arm, ship+wing, 4 laws); open bullets: M pod one-visit per campaign, Force crystal ladder"
   },
   "Arkanoid": {
     "last": "2026-12-15T15:10:00Z",

@@ -731,11 +731,26 @@ function nearestEnemy(gs, x, y) {
 function launchMissiles(gs, s) {
     let live = 0
     for (const q of gs.shots) if (q.kind === 'm') live += 1
-    if (live >= CFG.mslCap) return
+    if (live >= CFG.mslCap) return 0
     for (const side of [-1, 1]) {
         gs.shots.push({ id: gs.nextId++, x: s.x + 10, y: s.y + side * 5, kind: 'm', size: 0, pierce: false, hit: [], a: side * 0.45, t: CFG.mslHome })
     }
     gs.events.push('msl')
+    s.mslLast = gs.tick // #9847: any launch schedules the next hold launch's rhythm
+    return 2
+}
+
+// #9847 (scout round 11): the pair was never the charge's price. The arcade's
+// M pod "keeps launching while the Wave Beam charges" — the hold suppresses
+// the STREAM (#9087's law, untouched) but the pair keeps loosing on the press's
+// own rhythm and the live cap. Before this the hold went fully silent: with the
+// M pod aboard, drinking the charge muted the lane the pod exists to cover.
+// One clock (s.mslLast) so a press-tick launch and a hold-tick launch share the
+// same cadence: the next launch is vulcanCd ticks after the last one, and a
+// capped lane retries on the same clock.
+function holdMissiles(gs, s) {
+    if (gs.tick - (s.mslLast ?? -999) < CFG.vulcanCd) return
+    if (launchMissiles(gs, s) === 0) s.mslLast = gs.tick
 }
 
 // #2919 the O pod summons the options: two orbs sweep in from off-screen
@@ -1953,7 +1968,7 @@ function runWorld(gs, pad, frozen, pad2) {
             // This overturns #7372's parallel drink ("the stream keeps flowing
             // while the hold drinks"): the release below was always the
             // original's — the hold was the interpretation, and it is gone.
-            if (pad.a) { if (s.charge < CFG.waveMax) s.charge += 1 }
+            if (pad.a) { if (s.charge < CFG.waveMax) s.charge += 1; if (s.missiles) holdMissiles(gs, s) }
             else if (s.charge > 0) {
                 if (s.charge >= CFG.vulcanMin) {
                     const tier = s.charge >= 50 ? 2 : s.charge >= 25 ? 1 : 0
@@ -1986,7 +2001,7 @@ function runWorld(gs, pad, frozen, pad2) {
             }
         } else if (s.weapon === 'laser') {
             // charge-and-release per the issue: the lance scales with the hold
-            if (pad.a) { if (s.charge < CFG.waveMax) s.charge += 1 }
+            if (pad.a) { if (s.charge < CFG.waveMax) s.charge += 1; if (s.missiles) holdMissiles(gs, s) }
             else if (s.charge > 0) {
                 if (s.charge >= POD.laserMin) {
                     const tier = s.charge >= 50 ? 2 : s.charge >= 25 ? 1 : 0
@@ -1998,7 +2013,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 s.charge = 0
             }
         } else {
-            if (pad.a) { if (s.charge < CFG.waveMax) s.charge += 1 }
+            if (pad.a) { if (s.charge < CFG.waveMax) s.charge += 1; if (s.missiles) holdMissiles(gs, s) }
             else if (s.charge > 0) {
                 if (s.charge >= CFG.waveMin) {
                     const tier = s.charge >= 50 ? 2 : s.charge >= 25 ? 1 : 0
@@ -3186,7 +3201,7 @@ function runWing(gs, pad2, frozen) {
             }
             // #9087 S4 symmetry: seat two's hold drinks in silence too — the
             // press answers, the hold suppresses the stream, the release bites
-            if (pad.a) { if (w.charge < CFG.waveMax) w.charge += 1 }
+            if (pad.a) { if (w.charge < CFG.waveMax) w.charge += 1; if (w.missiles) holdMissiles(gs, w) }
             else if (w.charge > 0) {
                 if (w.charge >= CFG.vulcanMin) {
                     const tier = w.charge >= 50 ? 2 : w.charge >= 25 ? 1 : 0
@@ -3216,7 +3231,7 @@ function runWing(gs, pad2, frozen) {
                 if (w.missiles) launchMissiles(gs, w) // #8957
             }
         } else if (w.weapon === 'laser') {
-            if (pad.a) { if (w.charge < CFG.waveMax) w.charge += 1 }
+            if (pad.a) { if (w.charge < CFG.waveMax) w.charge += 1; if (w.missiles) holdMissiles(gs, w) }
             else if (w.charge > 0) {
                 if (w.charge >= POD.laserMin) {
                     const tier = w.charge >= 50 ? 2 : w.charge >= 25 ? 1 : 0
@@ -3227,7 +3242,7 @@ function runWing(gs, pad2, frozen) {
                 w.charge = 0
             }
         } else {
-            if (pad.a) { if (w.charge < CFG.waveMax) w.charge += 1 }
+            if (pad.a) { if (w.charge < CFG.waveMax) w.charge += 1; if (w.missiles) holdMissiles(gs, w) }
             else if (w.charge > 0) {
                 if (w.charge >= CFG.waveMin) {
                     const tier = w.charge >= 50 ? 2 : w.charge >= 25 ? 1 : 0
