@@ -123,10 +123,116 @@ const vulcanCadence = (i) => i % 11 !== 0
     gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
     step(gs, {}); gs.events.length = 0
     r.check('the blue capsule snaps the pod to the nose', !!gs.pod && gs.pod.state === 'attached', `pod=${gs.pod ? gs.pod.state : 'none'}`)
-    const s0 = gs.score
+    r.check('#9855 a bare capture sets rung 1 in the default red', gs.pod.level === 1 && gs.pod.crystal === 'r', `L${gs.pod.level} ${gs.pod.crystal}`)
+    // #9855 the crystal ladder: the second S.E.E.D. climbs a rung, never a
+    // second shell — the colorless capsule keeps the red it carries
     gs.caps.push({ id: 2, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
-    step(gs, {}); gs.events.length = 0
-    r.check('a spare S.E.E.D. chains a BIT — never a second shell', !!gs.pod && gs.bits.length === 1 && gs.score === s0 + 500, `pod=${gs.pod ? gs.pod.state : 'gone'} bits=${gs.bits.length} score +${gs.score - s0}`)
+    step(gs, {})
+    r.check('#9855 a second S.E.E.D. climbs the ladder — rung 2, colorless keeps red, no second shell',
+        !!gs.pod && gs.pod.level === 2 && gs.pod.crystal === 'r' && gs.bits.length === 0 && gs.events.includes('fclimb'),
+        `L${gs.pod ? gs.pod.level : '-'} ${gs.pod ? gs.pod.crystal : '-'} bits=${gs.bits.length}`)
+    // a colored capsule swaps the crystal as it climbs
+    gs.caps.push({ id: 3, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force', color: 'y' })
+    step(gs, {})
+    r.check('#9855 the climb carries the capsule\'s crystal — yellow at rung 3', gs.pod.level === 3 && gs.pod.crystal === 'y', `L${gs.pod.level} ${gs.pod.crystal}`)
+    // past the top rung the S3 spare law takes over: a BIT, then points
+    const s2 = gs.score
+    gs.caps.push({ id: 4, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {})
+    r.check('#9855 past the top rung the spare law takes over — a BIT, never a fourth rung',
+        gs.pod.level === 3 && gs.bits.length === 1 && gs.score === s2 + 500, `L${gs.pod.level} bits=${gs.bits.length} score +${gs.score - s2}`)
+    for (let i = 5; i <= 8; i++) {
+        gs.caps.push({ id: i, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+        step(gs, {})
+    }
+    r.check('…and the chain fills to four bits', gs.bits.length === 4, `bits=${gs.bits.length}`)
+    const s3 = gs.score
+    gs.caps.push({ id: 9, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {})
+    r.check('#9855 top rung AND four bits — the spare pays points (1000)', gs.score === s3 + 1000 && gs.bits.length === 4 && gs.pod.level === 3, `score +${gs.score - s3}`)
+}
+
+{ // #9855 the crystal ladder fires: rung 2+ streams the crystal's bolt from the
+  // docked shell; rung 1 keeps #7372's shield-only law
+    const gs = makeGame(12)
+    gs.ship.inv = 999999
+    gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {}); gs.events.length = 0 // attach — rung 1
+    let fired = 0
+    for (let i = 0; i < 30; i++) { step(gs, {}); fired += gs.events.filter((e) => e === 'fshot').length; gs.events.length = 0 }
+    r.check('#9855 rung 1 stays a shield — the nose is silent (#7372 intact)', fired === 0 && gs.pod.level === 1 && gs.shots.every((q) => q.kind !== 'f'), `fired=${fired} L${gs.pod.level}`)
+    gs.caps.push({ id: 2, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {})
+    const climb = gs.events.filter((e) => e === 'fshot').length
+    const bolt = gs.shots.find((q) => q.kind === 'f')
+    r.check('#9855 rung 2 arms the bolt — the climb tick looses the first red dart (fshot speaks)',
+        climb === 1 && gs.pod.level === 2 && !!bolt && bolt.crystal === 'r' && bolt.size === 0 && bolt.vy === 0,
+        `fshot=${climb} bolt=${bolt ? `${bolt.kind}/${bolt.crystal}` : 'none'}`)
+    fired = 0
+    for (let i = 0; i < 40; i++) { step(gs, {}); fired += gs.events.filter((e) => e === 'fshot').length; gs.events.length = 0 }
+    r.check('#9855 the red bolt runs its own cadence — 18 ticks apart (40 ticks = 2 more)', fired === 2, `fired=${fired}`)
+    const rb = gs.shots.find((q) => q.kind === 'f' && q.crystal === 'r')
+    const rx = rb ? rb.x : 0
+    step(gs, {})
+    r.check('…and the red dart is the fastest — 5.0 px a tick', rb && Math.abs(rb.x - rx - 5.0) < 1e-6, `dx=${rb ? (rb.x - rx).toFixed(2) : '-'}`)
+}
+
+{ // #9855 the blue crystal rebounds: the field's walls are its mirrors
+    const gs = makeGame(13)
+    gs.ship.inv = 999999
+    step(gs, {}) // let the colony build once, then empty the field — the
+    gs.enemies.length = 0; gs.bullets.length = 0; gs.missiles.length = 0; gs.schedule.length = 0
+    // colony cursor is cached, so the walls do not come back (a fresh field
+    // rebuilds its floor guns on the first tick and snipes the bead)
+    gs.ship.y = FIELD_BOT - 14 // the attached shell rides the ship's lane
+    gs.pod = { id: 91, state: 'attached', x: gs.ship.x + POD.noseX, y: gs.ship.y, grace: 0, level: 2, crystal: 'b' }
+    step(gs, {}) // the climb tick looses the first blue bead, drifting down
+    const bead = gs.shots.find((q) => q.kind === 'f' && q.crystal === 'b')
+    r.check('#9855 the blue bead leaves the shell with a drift (vy 1.8)', !!bead && bead.vy === 1.8, `vy=${bead ? bead.vy : '-'}`)
+    let bounced = false
+    for (let i = 0; i < 12 && !bounced; i++) {
+        step(gs, {})
+        const b2 = gs.shots.find((q) => q.id === bead.id)
+        if (b2 && b2.vy < 0) bounced = true
+    }
+    const b3 = gs.shots.find((q) => q.id === bead.id)
+    r.check('#9855 the blue wave rebounds off the floor — it keeps sailing instead of culling',
+        bounced && !!b3 && b3.y >= FIELD_TOP && b3.y <= FIELD_BOT, `bounced=${bounced} y=${b3 ? Math.round(b3.y) : 'gone'}`)
+}
+
+{ // #9855 the yellow crystal is the ground-breaker: structures take its weight,
+  // soft bodies take the standard chip, and the armor law stands untouched
+    const mkTurret = (id, hp) => ({ id, kind: 'turret', x: 200, y: 120, face: -1, hp, cd: 9999, anim: 0, inv: 0, edgeUp: true })
+    const g1 = makeGame(14)
+    g1.enemies.length = 0; g1.bullets.length = 0; g1.missiles.length = 0; g1.schedule.length = 0
+    const t = mkTurret(9101, 8)
+    g1.enemies.push(t)
+    g1.shots.push({ id: 9201, x: t.x - 12, y: t.y, kind: 'f', size: 1, pierce: false, hit: [], vy: 0, crystal: 'y' })
+    step(g1, {})
+    r.check('#9855 the yellow slab bites a turret for two', t.hp === 6, `turret hp ${t.hp}`)
+    const g2 = makeGame(15)
+    g2.enemies.length = 0; g2.bullets.length = 0; g2.missiles.length = 0; g2.schedule.length = 0
+    const t2 = mkTurret(9102, 8)
+    g2.enemies.push(t2)
+    g2.shots.push({ id: 9202, x: t2.x - 12, y: t2.y, kind: 'f', size: 0, pierce: false, hit: [], vy: 0, crystal: 'r' })
+    step(g2, {})
+    r.check('…while the red dart chips it for one', t2.hp === 7, `turret hp ${t2.hp}`)
+    const g3 = makeGame(16)
+    g3.enemies.length = 0; g3.bullets.length = 0; g3.missiles.length = 0; g3.schedule.length = 0
+    const lar = { id: 9103, kind: 'larva', x: 200, y: 120, baseY: 120, sine: 0, dive: false, state: 'sine', stateT: 0, vx: 0, vy: 0, hp: 4, anim: 0, inv: 0 }
+    g3.enemies.push(lar)
+    g3.shots.push({ id: 9203, x: lar.x - 12, y: lar.y, kind: 'f', size: 1, pierce: false, hit: [], vy: 0, crystal: 'y' })
+    step(g3, {})
+    r.check('#9855 soft bodies take the standard chip — the slab is not a broadsword', lar.hp === 3, `larva hp ${lar.hp}`)
+    // the armor law stands: hull plates eat every bolt, yellow included
+    const g4 = makeGame(17)
+    g4.ship.inv = 999999
+    g4.enemies.length = 0; g4.bullets.length = 0; g4.missiles.length = 0; g4.schedule.length = 0
+    g4.enemies.push({ id: 9104, kind: 'hullseg', x: 160, y0: 26, y1: 214, len: 60, vx: 0, hp: Infinity, inv: Infinity })
+    g4.shots.push({ id: 9204, x: 140, y: 120, kind: 'f', size: 1, pierce: false, hit: [], vy: 0, crystal: 'y' })
+    let clanked = false
+    for (let i = 0; i < 12 && !clanked; i++) { step(g4, {}); if (g4.events.includes('clank')) clanked = true; g4.events.length = 0 }
+    r.check('#9855 armor still eats the slab — the walls do not open for anyone (clank)', clanked && !g4.shots.some((q) => q.id === 9204), `clanked=${clanked}`)
 }
 
 { // THE FORCE — the ram plugs fire: shells eat bullets and hunters alike
@@ -1273,6 +1379,22 @@ const vulcanCadence = (i) => i % 11 !== 0
 // --------------------------------------------------------------- S4 laws ---
 const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return gs }
 
+{ // #9855 the hand-off carries the ladder: the called shell keeps its rungs
+    const gs = coopGame(18)
+    gs.ship.inv = 999999
+    gs.wing.inv = 999999
+    gs.caps.push({ id: 1, x: gs.wing.x + 4, y: gs.wing.y, baseY: gs.wing.y, bob: 0, type: 'force' })
+    step(gs, {})
+    gs.caps.push({ id: 2, x: gs.wing.x + 4, y: gs.wing.y, baseY: gs.wing.y, bob: 0, type: 'force', color: 'b' })
+    step(gs, {}) // the wing climbs to rung 2 in blue
+    r.check('the wing climbs its own ladder to rung 2 blue', gs.wing.pod.level === 2 && gs.wing.pod.crystal === 'b', `L${gs.wing.pod.level} ${gs.wing.pod.crystal}`)
+    gs.wing.pod.hand = true // seat one calls it (#2841's shape, driven directly)
+    let handed = false
+    for (let i = 0; i < 240 && !handed; i++) { step(gs, {}); gs.events.length = 0; if (gs.pod && gs.pod.state === 'attached') handed = true }
+    r.check('#9855 the hand-off carries the ladder — the rungs and the crystal ride to the new nose',
+        handed && gs.pod.level === 2 && gs.pod.crystal === 'b' && !gs.wing.pod, `L${gs.pod ? gs.pod.level : '-'} ${gs.pod ? gs.pod.crystal : '-'}`)
+}
+
 { // co-op default AND the solo shape preserved
     const gs = coopGame(1)
     r.check('S4: the wing joins the run — CPU pilot, own ticket, station behind',
@@ -1380,11 +1502,14 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     gs.bullets.push({ id: 2, x: gs.wing.pod.x - 2, y: gs.wing.pod.y, vx: -1.3, vy: 0 })
     step(gs, {}); gs.events.length = 0
     r.check('…and its shell plugs fire aimed at IT', gs.bullets.length === 0 && !gs.wing.dead, `wing dead=${gs.wing.dead}`)
-    const ws = gs.score
-    gs.caps.push({ id: 3, x: gs.wing.x + 4, y: gs.wing.y, baseY: gs.wing.y, bob: 0, type: 'force' })
-    step(gs, {}); gs.events.length = 0
-    r.check('spare-S.E.E.D. becomes a BIT on the wing too — never a second shell',
-        gs.wing.bits.length === 1 && gs.wing.pod && gs.score === ws + 500, `wing bits ${gs.wing.bits.length}`)
+    // #9855 the ladder per hull (S4): the wing's second S.E.E.D. climbs its
+    // OWN rung — never a second shell, and the voice is the wing's own
+    gs.caps.push({ id: 3, x: gs.wing.x + 4, y: gs.wing.y, baseY: gs.wing.y, bob: 0, type: 'force', color: 'y' })
+    step(gs, {})
+    r.check('#9855 the wing climbs its own ladder — rung 2 in yellow, no second shell (wclimb speaks)',
+        gs.wing.pod && gs.wing.pod.level === 2 && gs.wing.pod.crystal === 'y' && gs.wing.bits.length === 0 && gs.events.includes('wclimb') && !gs.pod,
+        `wing L${gs.wing.pod ? gs.wing.pod.level : '-'} ${gs.wing.pod ? gs.wing.pod.crystal : '-'} bits=${gs.wing.bits.length}`)
+    gs.events.length = 0
     gs.wing.inv = 0
     gs.bullets.push({ id: 4, x: gs.wing.x + 3, y: gs.wing.y + 5, vx: 0, vy: -1.4 })
     for (let i = 0; i < 40 && !gs.wing.dead; i++) { step(gs, {}); gs.events.length = 0 }

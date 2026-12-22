@@ -12,7 +12,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast } from './art.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -232,6 +232,13 @@ export default function RType() {
             // report (the seats' registers: seat one sits below seat two)
             seatdark: () => { audioController.playSweep(260, 30, 0.9, 'triangle', 0.12); audioController.playNoise(0.3, 0.07) },
             wforce: () => { const n = [440, 660, 880, 1320]; n.forEach((f, i) => audioController.playTone(f, 0.07, 'triangle', 0.09, i * 0.05)) },
+            // #9855 the ladder's voices: a climb is a rising three-note chime —
+            // the rung heard as an ascent; the wing's sits a fourth over the
+            // pilot's (the seats' own registers, never a copy), and the bolt is
+            // a short bright zip under the stream's own pitch
+            fclimb: () => { const n = [660, 880, 1174]; n.forEach((f, i) => audioController.playTone(f, 0.07, 'triangle', 0.1, i * 0.055)); audioController.playNoise(0.03, 0.03) },
+            wclimb: () => { const n = [880, 1174, 1568]; n.forEach((f, i) => audioController.playTone(f, 0.06, 'triangle', 0.08, i * 0.055)) },
+            fshot: () => { audioController.playSweep(1400, 900, 0.06, 'square', 0.06); audioController.playNoise(0.02, 0.025) },
             wbitslost: () => audioController.playSweep(440, 110, 0.22, 'triangle', 0.08),
             warn: () => audioController.playTone(500, 0.05, 'square', 0.06),
             tsfire: () => audioController.playTone(340, 0.04, 'square', 0.06),
@@ -314,6 +321,12 @@ export default function RType() {
                 else if (ev === 'winglost') { const w = gs.wing; if (w) bursts(14, w.x - sx, w.y, 0) }
                 else if (ev === 'seatdark') bursts(10, (gs.lastHitX ?? gs.ship.x + 40) - sx, gs.lastHitY ?? gs.ship.y, 2) // #8757: the dark seat's own wreck smokes where it fell
                 else if (ev === 'wforce') { const w = gs.wing; if (w) { bursts(12, w.x + 14 - sx, w.y, 3); converge(8, w.x + 14 - sx, w.y, 3) } }
+                // #9855 the ladder's climbs spark at the shell that climbed —
+                // pilot at the nose, wing at its own pod — and the bolt leaves
+                // a small muzzle spark where it was loosed
+                else if (ev === 'fclimb') { bursts(8, (gs.pod ? gs.pod.x : gs.ship.x + 14) - sx, gs.pod ? gs.pod.y : gs.ship.y, 3); bursts(3, (gs.pod ? gs.pod.x : gs.ship.x + 14) - sx, gs.pod ? gs.pod.y : gs.ship.y, 2) }
+                else if (ev === 'wclimb') { const w = gs.wing; if (w) { bursts(8, (w.pod ? w.pod.x : w.x + 14) - sx, w.pod ? w.pod.y : w.y, 3); bursts(3, (w.pod ? w.pod.x : w.x + 14) - sx, w.pod ? w.pod.y : w.y, 2) } }
+                else if (ev === 'fshot') bursts(3, (gs.pod ? gs.pod.x + 8 : gs.ship.x + 22) - sx, gs.pod ? gs.pod.y : gs.ship.y, 3)
                 else if (ev === 'wbit') { const w = gs.wing; if (w) bursts(8, w.x - sx, w.y, 1) }
                 else if (ev === 'wshield') { const w = gs.wing; if (w) bursts(14, w.x - sx, w.y, 1) }
                 // #2919: the summon sparks gold at the hull; each mount dings
@@ -446,6 +459,7 @@ export default function RType() {
                 else if (q.kind === 'v') drawBullet(ctx, { x: q.x + 8, y: q.y }, gs.camX)
                 else if (q.kind === 'l') drawLance(ctx, q, gs.camX)
                 else if (q.kind === 'm') drawMsl(ctx, q, gs.camX) // #8957 the pilot's pair
+                else if (q.kind === 'f') drawCrystalBolt(ctx, q, gs.camX) // #9855 the ladder's bolt
                 else drawWave(ctx, q, gs.camX)
             }
             drawShip(ctx, gs.ship, gs.camX)
@@ -946,7 +960,7 @@ export default function RType() {
                 getState: () => [
                     `x ${Math.round(gs.ship.x)} (screen ${Math.round(gs.ship.x - gs.camX)})  y ${Math.round(gs.ship.y)}  cam ${Math.round(gs.camX)}${gs.camLock ? ' LOCK' : ''}`,
                     `score ${gs.score}  hi ${Math.max(hiscore, gs.score)}  lives ${gs.lives}  arm ${gs.ship.weapon}${gs.ship.charge ? ` charge ${gs.ship.charge}` : ''}  inv ${gs.ship.inv}  mode ${gs.mode}`,
-                    `pod ${gs.pod ? `${gs.pod.state}${gs.pod.mount === 'tail' ? ' TAIL' : ' nose'} @${Math.round(gs.pod.x - gs.camX)}` : 'none'}  enemies ${gs.enemies.length}  bullets ${gs.bullets.length}  missiles ${gs.missiles.length}  shots ${gs.shots.length}  crawlers ${gs.enemies.filter((e) => e.kind === 'crawler').length}  phase1 ${gs.p1 ? `${gs.p1.mouth} core ${gs.p1.coreHp}/${gs.p1.coreMax}${gs.p1.hot ? ' HOT' : ''} heat ${gs.tick - gs.p1.lockAt}/${HEAT_AT}` : 'field'}`,
+                    `pod ${gs.pod ? `${gs.pod.state}${gs.pod.mount === 'tail' ? ' TAIL' : ' nose'} L${gs.pod.level ?? 1}${gs.pod.crystal ? ` ${gs.pod.crystal.toUpperCase()}` : ''} @${Math.round(gs.pod.x - gs.camX)}` : 'none'}  enemies ${gs.enemies.length}  bullets ${gs.bullets.length}  missiles ${gs.missiles.length}  shots ${gs.shots.length}  crawlers ${gs.enemies.filter((e) => e.kind === 'crawler').length}  phase1 ${gs.p1 ? `${gs.p1.mouth} core ${gs.p1.coreHp}/${gs.p1.coreMax}${gs.p1.hot ? ' HOT' : ''} heat ${gs.tick - gs.p1.lockAt}/${HEAT_AT}` : 'field'}`, // #9855 the ladder's rungs and crystal ride the status line
                     `leg ${gs.leg}  bits ${gs.bits.length}${shieldOn(gs) ? ' SHIELD' : ''}  opts ${gs.ship.opts ? `${gs.ship.opts.filter((o) => o.docked).length}/2 docked${gs.ship.opts.some((o) => o.fly) ? ` +${gs.ship.opts.filter((o) => o.fly).length} away` : ''}` : 'none'}  phase2 ${gs.p2 ? `cores ${gs.p2.cores.map((c) => (c.hp <= 0 ? 'DOWN' : `${c.mouth}:${c.hp}`)).join(' ')}${gs.p2.cores.some((c) => c.enraged) ? ' ENRAGED' : ''}  sway ${Math.round(gs.p2.swayOff)}px salvo-port ${gs.p2.port}${gs.p2.dyingT > 0 ? `  WALK ${gs.p2.dyingT} from port ${gs.p2.lastCore}` : ''}` : (gs.leg === 2 ? 'inbound' : '-')}  carriers ${gs.enemies.filter((e) => e.kind === 'bitpod').length}  stings ${gs.enemies.filter((e) => e.kind === 'sting').length}  duels ${gs.enemies.filter((e) => e.kind === 'duelist').length}`,
                     `wing ${gs.wing ? `${gs.wing.out ? 'OUT' : gs.wing.dead ? 'DOWN' : `(${Math.round(gs.wing.x - gs.camX)},${Math.round(gs.wing.y)})`}  lives ${gs.wing.lives}  ${gs.wing.human ? 'HUMAN' : 'CPU'}  arm ${gs.wing.weapon}  pod ${gs.wing.pod ? `${gs.wing.pod.state}${gs.wing.pod.mount === 'tail' ? ' TAIL' : ' nose'}` : 'none'}  bits ${gs.wing.bits.length}` : 'off'}  p1out ${gs.ship.out ? 'yes' : 'no'}`, // #8148 the wing's worn end rides the status line
                     `screen ${screen}  paused ${pausedRef.current}`,

@@ -367,8 +367,23 @@ nearby watcher's `los / align / cover / light / rate / det`.
   broken game. Both reds are gone at 6 fps and the full pipeline is unchanged at 60
   (110/110), which is the part worth being suspicious about: it means the escape only fires
   where the map leaves no choice. Mutant #11 deletes it and must go red at `--throttle 64`.
-  **What is still open is upstream**: why `blocksMove` lets a 60 Hz simulation end with the
-  actor inside a wall at all. The camera is out of suspects and `near()` prints the evidence.
+  ~~**What is still open is upstream**: why `blocksMove` lets a 60 Hz simulation end with the
+  actor inside a wall at all. The camera is out of suspects and `near()` prints the evidence.~~
+  **CLOSED (#9515, QA studio, bullet 4): the sim never ended inside a wall — the evidence
+  printer did.** `fur1` is crew 1's fur: the raccoon's *own forearm*, a metre of rig arranged
+  around the point that is its feet, and `near()` — which could not tell the actor's own body
+  from scenery — printed it as a wall (the expensive misdiagnosis written up in
+  `scripts/heistplay.mjs`: the round that followed went looking for a wall the sim had never
+  let anybody through). So the claim now gets measured, not printed: `npm run cornerprobe --
+  --throttle 64 --job 0|1|2` walks the actor into each job's tightest corner from both camera
+  sides and asks `bodyDepth()` per rendered frame. All three maps answer *actor's centre inside
+  GRID geometry on 0 frames, actor inside a PROP on 0 frames*, and the collider bottoms out at
+  exactly 0.32 m from brick — touching, never through (worst overlap 0 m across the three jobs).
+  `blocked()` refuses every step that would land inside, the rig tags (`userData.rig`) stopped
+  `near()` blaming the actor's own forearm, and `heistplay`'s body pins — "the raccoon is never
+  inside the level", "its body never overlaps the brick either" — hold the same claim at 60 Hz.
+  A buried *camera* frame with a clean *body* belongs to the rig, and the rig now measures its
+  own placements. Upstream is closed, not owed.
 - ~~**Affordance hardware is only drawn for the pound and the gate.** A hide-spot bin has no
   latch and a stolen pile leaves no scuff on the ground where it was, both because the
   level mesh budget is at 48/50 and a scuff per pile is four more draw calls. The right

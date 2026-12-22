@@ -492,8 +492,8 @@ to the three dreads (Phase-1, Dobkeratops, the twin cores), and both phone
 legs on trusted CDP touch (390x844 + 844x390: the rotate card answers
 itself to the first tap-through, the d-pad flies the hull, FIRE taps
 volley, a held FIRE drinks and looses); zero pageerrors on every leg.
-Bullet 1 is the top gap: built + shipped in this PR. Bullets 2-3 stay open
-for the next lane.
+Bullet 1 is the top gap: built + shipped in #9847. Bullet 2 shipped in
+#9855. Bullet 3 — the crystal ladder — is built + shipped in this PR.
 
 1. **The M pod went silent through the hold.** The arcade's fourth item
    keeps answering while the guns are suppressed — "your guns won't fire
@@ -532,9 +532,31 @@ for the next lane.
    folds into a BIT (the S3 note's reading of the spare law), and the arcade's
    crystals upgrade the pod itself — three levels, and from level 2 the
    attached pod fires the collected crystal's own weapon (red counter-air,
-   blue rebound, yellow counter-ground). The bullet outlived its own merge, so
-   gapclosurecheck read it as a phantom on every branch merging over #9899;
-   closed here in the same pass that ships the Mario scout fixes (#9901).
+   blue rebound, yellow counter-ground). The pod here has one state and one
+   gun. **SHIPPED (#9855, QA studio, 2026-12-21) — the ladder is on the
+   pod's own state, and the spare law survives as its overflow.** The build:
+   the pod carries `level` (1-3) and `crystal` (`r`/`b`/`y`); the first
+   capture seats rung 1 in the default red (+500, `force`), every later
+   S.E.E.D. climbs a rung instead of folding — colorless keeps the crystal
+   it carries, colored swaps as it climbs (`fclimb`/`wclimb` speak the
+   climb; the climb pays no score) — and past the top rung the spare law
+   takes over untouched (a BIT, then 1000 points once the four are aboard).
+   Attached at rung 2+ the shell looses the crystal's own bolt (`kind 'f'`,
+   its own `fcd` clock): red is the fastest dart (5.0 px/tick, cd 18), blue
+   rebounds off the field's walls instead of culling (drift 1.8, cd 24),
+   yellow is the ground-breaker — two bites on turrets and both core ports,
+   the standard chip on soft bodies, and the armour law stands (plates eat
+   every bolt, `clank`). Rung 1 stays the shield #7372 made it; the deployed
+   gun (`kind 'v'`) is unchanged. The wing climbs its OWN ladder per hull
+   (S4) and the hand-off carries the rungs and the crystal to the new nose.
+   Each campaign leg authors one force capsule (`fcap: {y, color}` — zero
+   rng, the legacy `fcap: 1` entries keep the rng spawn): leg 1 blue @830,
+   leg 2 yellow @460, leg 3 red @295, the loop's leg 4 blue @700 — all
+   leg-lock-safe and clear of the slabs. The paint follows: capsule and
+   seed-pod variants per crystal, the HUD ball wears the crystal's hue with
+   one pip per rung, and `drawCrystalBolt` gives each bolt its own silhouette.
+   Winnability re-measured by the same floors — the ladder's climb replaces
+   the spare-bit economy on the capture path, and the floors hold.
 
 - **CLOSED by #9810 — the attract demo never showed the game's hooks: the
   fork was never taken, and the demo re-seeded before the banner, the loops

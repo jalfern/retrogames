@@ -5,6 +5,11 @@
 // the same picture twice, two instants differ, every Age wears its own
 // palette, and the field fully covers the swap window mid-flight.
 //
+// #9903 — the field is the original's dense wheel of light, not a sparse dark
+// void: the 240 streaks ride a 560-point dust layer (a second deterministic
+// table, parallax-slow, twinkling) over a pure core glow, and every streak
+// carries a real alpha floor. mystcheck pins the density and the brightness.
+//
 // In the 1993 original the sequence is: the book's page rushes up to fill the
 // screen, a seam of light opens across the dark, and blue-white stars wheel
 // outward on a slow swirl until the new Age resolves out of them. The overlay
@@ -104,6 +109,37 @@ export function linkStars(n = 240) {
 
 function lerp(a, b, k) { return a + (b - a) * k }
 
+// #9903 — the dust layer. The 240 streaks are the wheel's spokes; the dust is
+// its body: a second deterministic table (same hash, no Math.random) of points
+// that drift outward slower than the streaks — parallax depth — and twinkle on
+// their own phases, so the field reads as a dense wheel of light instead of a
+// sparse dark void. Cached: the sky is built once per page, like the stars.
+let dustCache = null
+export function linkDust(n = 560) {
+  if (dustCache && dustCache.length === n) return dustCache
+  const out = new Array(n)
+  for (let i = 0; i < n; i++) {
+    const h = hash(i + 1, 31)
+    const h2 = hash(i + 1, 47)
+    const h3 = hash(i + 1, 59)
+    out[i] = {
+      a: (h % 6283) / 1000,
+      swirl: 0.5 + (h2 % 900) / 1000,
+      spin: ((h3 % 400) - 200) / 1000,
+      rate: 0.14 + (h % 700) / 2500,
+      ph: (h2 % 991) / 1000,
+      tw: 5 + (h3 % 110) / 10,
+      sz: 0.7 + (h % 90) / 100,
+      ba: 0.28 + (h2 % 47) / 100,
+      cr: 160 + (h % 76),
+      cg: 180 + (h2 % 61),
+      cb: 225 + (h3 % 31),
+    }
+  }
+  dustCache = out
+  return out
+}
+
 // #1035 — arrival acceleration. The original's linking light did not wheel at a
 // constant rate: it gathered speed hard toward the moment the Age resolved, so the
 // last beat of the fade rushes and the arrival lands instead of petering out. A
@@ -186,10 +222,40 @@ export function drawLink(ctx, age, prog, w, h) {
     ctx.fillRect(0, 0, w, h)
   }
 
+  // #9903 — the wheel of light burns brightest at its heart: a pure core glow
+  // (peaks mid-flight, tinted toward the Age) that the stars are born out of.
+  const accel = linkAccel(prog)
+  const glow = 0.10 + 0.26 * Math.sin(Math.PI * Math.min(1, prog))
+  const kr = Math.round(lerp(190, tr, 0.35)), kg = Math.round(lerp(210, tg, 0.35)), kb = Math.round(lerp(255, tb, 0.35))
+  const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.55)
+  core.addColorStop(0, `rgba(${kr},${kg},${kb},${glow.toFixed(3)})`)
+  core.addColorStop(1, `rgba(${kr},${kg},${kb},0)`)
+  ctx.fillStyle = core
+  ctx.fillRect(0, 0, w, h)
+
+  // #9903 — the dust: the original's field was dense — hundreds of points of
+  // light between the streaks, so the sky read as sky and not void. The dust
+  // drifts outward slower than the streaks (parallax) and twinkles on its own
+  // phases. Points, not strokes: the trap-colour laws read the streaks alone.
+  const mixD = (pal.mix ?? 0.18) * 0.6
+  for (const dt of linkDust()) {
+    const cd = (prog * dt.rate * accel + dt.ph) % 1
+    const qd = Math.pow(cd, 1.35)
+    const rr = (0.04 + 0.96 * qd) * R
+    if (rr < 1.2) continue
+    const ang = dt.a + qd * dt.swirl * accel * 0.6 + prog * dt.spin * 0.5
+    const tw = 0.6 + 0.4 * Math.sin(prog * dt.tw + dt.ph * 6.2832)
+    const dr = Math.round(lerp(dt.cr, tr, mixD))
+    const dg = Math.round(lerp(dt.cg, tg, mixD))
+    const db = Math.round(lerp(dt.cb, tb, mixD))
+    ctx.fillStyle = `rgba(${dr},${dg},${db},${(dt.ba * tw).toFixed(3)})`
+    const s = dt.sz * (0.7 + 0.6 * qd)
+    ctx.fillRect(cx + Math.cos(ang) * rr - s / 2, cy + Math.sin(ang) * rr - s / 2, s, s)
+  }
+
   // the stars wheel outward on a slow swirl that accelerates like the original's
   // hyperspace pull (#1035 linkAccel: the field gathers speed toward arrival);
   // each streak points home to the centre
-  const accel = linkAccel(prog)
   for (const st of linkStars()) {
     const c = (prog * st.rate * accel + st.ph) % 1
     const q = c * c
@@ -197,7 +263,7 @@ export function drawLink(ctx, age, prog, w, h) {
     if (rr < 2) continue
     const ang = st.a + q * st.swirl * accel + prog * st.spin
     const ca = Math.cos(ang), sa = Math.sin(ang)
-    const tail = Math.min(rr, (0.02 + Math.max(0, q - 0.09) * 0.95) * R)
+    const tail = Math.min(rr, (0.02 + Math.max(0, q - 0.14) * 0.95) * R)
     const x0 = cx + ca * tail, y0 = cy + sa * tail
     const x1 = cx + ca * rr, y1 = cy + sa * rr
     const fade = Math.sin(Math.PI * c)
@@ -205,8 +271,8 @@ export function drawLink(ctx, age, prog, w, h) {
     const cr = Math.round(lerp(st.cr, tr, mix))
     const cg = Math.round(lerp(st.cg, tg, mix))
     const cb = Math.round(lerp(st.cb, tb, mix))
-    ctx.strokeStyle = `rgba(${cr},${cg},${cb},${(0.18 + 0.72 * fade).toFixed(3)})`
-    ctx.lineWidth = Math.max(1, st.sz * (0.5 + q))
+    ctx.strokeStyle = `rgba(${cr},${cg},${cb},${(0.34 + 0.62 * fade).toFixed(3)})`
+    ctx.lineWidth = Math.max(1, st.sz * (0.8 + 1.1 * q))
     ctx.beginPath()
     ctx.moveTo(x0, y0)
     ctx.lineTo(x1, y1)

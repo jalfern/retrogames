@@ -4324,24 +4324,29 @@ player actually sees:
    crests, the sea body keeps its bruise between them, heights/sim/hash
    untouched. Before/after in `$FORGE_SCRATCH/a/20261221-163406/`
    (`water-fullres.png` → `after2-water-fullres.png`).
-2. **The wake reads as popcorn.** Behind the rider the trail is a row of bright
-   dots and a thin streak rather than churned water — at chase distance it looks
-   stickered on, not dragged through. NOT built this round: the wake ribbon is
+2. **The wake reads as popcorn.** Owned by #9884 (the QA polish pass). Behind
+   the rider the trail is a row of bright dots and a thin streak rather than
+   churned water — at chase distance it looks stickered on, not dragged through.
+   NOT built this round: the wake ribbon is
    pinned law (the `wakeride`/`wakefoam`/`wakepool`/`wakegrain`/`wakerideglow`
    mutants own it) and the readability fix lives in how the ribbon samples and
    ages, which is sim-adjacent — a future round with the ribbon owner's eyes on
    it, not a shader-side nudge.
-3. **The TIME TRIAL finish card carries the total but no per-gate splits.** A
-   player who just beat their record cannot see WHERE the time moved; the race
-   and series cards book every gate, the TT card books only the clock. Recorded,
-   not built — it is finish-card real estate, not the sea.
-4. **Buoy domes fuse with their poles.** At chase distance a gate buoy reads as
-   one mushroom blob behind the rider's head — dome and pole share a silhouette
-   and the rim light does not separate them. Readability of the gate line
-   matters more than the buoy's model; recorded for the model pass.
-5. **The phone chip row wraps unevenly.** On a 390-wide phone the mode chips
-   wrap to a second line with a ragged left edge; every chip is reachable and
-   tappable (verified by trusted touch), it only looks unfinished.
+3. **SHIPPED (#9863, TT gate splits — the `tidalrush.tt.splits.<course>`
+   ledger).** **The TIME TRIAL finish card carries the total but no per-gate
+   splits.** A player who just beat their record cannot see WHERE the time
+   moved; the race and series cards book every gate, the TT card books only the
+   clock. The scout round recorded it; #9863 shipped the splits from #9848's
+   bullet list.
+4. **SHIPPED (#9863, buoy cap/stroke).** **Buoy domes fuse with their poles.**
+   At chase distance a gate buoy reads as one mushroom blob behind the rider's
+   head — dome and pole share a silhouette and the rim light does not separate
+   them. Readability of the gate line matters more than the buoy's model; the
+   scout recorded it for the model pass and #9863 shipped it.
+5. **SHIPPED (#9863, phone chip grid).** **The phone chip row wraps unevenly.**
+   On a 390-wide phone the mode chips wrap to a second line with a ragged left
+   edge; every chip is reachable and tappable (verified by trusted touch), it
+   only looks unfinished. The scout recorded it; #9863 shipped the grid.
 
 ## Honest gaps — scout round, slot c (#9868, 2026-12-21)
 
