@@ -395,3 +395,16 @@ select,
     opacity: 1;
   }
 }
+
+/* #10159 — MYST's fate card carries the fall. The veil deepens first, then
+   the headline rises out of it, then the message, then the prompt: the card
+   arrives the way the field took you, not as a cut. Subtle opacity moves,
+   the shared pattern — no re-keyed loops, so they fire once per mount. */
+@keyframes myst-veil {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes myst-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}

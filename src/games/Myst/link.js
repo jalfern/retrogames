@@ -225,8 +225,16 @@ export function drawLink(ctx, age, prog, w, h) {
   // #9903 — the wheel of light burns brightest at its heart: a pure core glow
   // (peaks mid-flight, tinted toward the Age) that the stars are born out of.
   const accel = linkAccel(prog)
-  const glow = 0.10 + 0.26 * Math.sin(Math.PI * Math.min(1, prog))
-  const kr = Math.round(lerp(190, tr, 0.35)), kg = Math.round(lerp(210, tg, 0.35)), kb = Math.round(lerp(255, tb, 0.35))
+  // #10159 — the trap's last approach holds the brother's colour. A normal Age
+  // slingshots out of the field (#9903's accel law); the trap field does not
+  // throw you anywhere — it takes you. Over the final third the tint mix deepens
+  // toward the brother's ink and the heart-glow rises with it, so the last
+  // frame the envelope fades is his colour flooding the sky — the fate screen
+  // then arrives inside that colour, not out of a generic fade.
+  const holdK = pal.mix != null ? Math.max(0, Math.min(1, (prog - 0.68) / 0.32)) : 0
+  const glow = 0.10 + 0.26 * Math.sin(Math.PI * Math.min(1, prog)) + 0.45 * holdK
+  const glowMix = 0.35 + 0.45 * holdK
+  const kr = Math.round(lerp(190, tr, glowMix)), kg = Math.round(lerp(210, tg, glowMix)), kb = Math.round(lerp(255, tb, glowMix))
   const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.55)
   core.addColorStop(0, `rgba(${kr},${kg},${kb},${glow.toFixed(3)})`)
   core.addColorStop(1, `rgba(${kr},${kg},${kb},0)`)
@@ -237,7 +245,7 @@ export function drawLink(ctx, age, prog, w, h) {
   // light between the streaks, so the sky read as sky and not void. The dust
   // drifts outward slower than the streaks (parallax) and twinkles on its own
   // phases. Points, not strokes: the trap-colour laws read the streaks alone.
-  const mixD = (pal.mix ?? 0.18) * 0.6
+  const mixD = (pal.mix ?? 0.18) * (1 + 1.1 * holdK) * 0.6
   for (const dt of linkDust()) {
     const cd = (prog * dt.rate * accel + dt.ph) % 1
     const qd = Math.pow(cd, 1.35)
@@ -267,7 +275,7 @@ export function drawLink(ctx, age, prog, w, h) {
     const x0 = cx + ca * tail, y0 = cy + sa * tail
     const x1 = cx + ca * rr, y1 = cy + sa * rr
     const fade = Math.sin(Math.PI * c)
-    const mix = pal.mix ?? 0.18
+    const mix = (pal.mix ?? 0.18) * (1 + 1.1 * holdK)
     const cr = Math.round(lerp(st.cr, tr, mix))
     const cg = Math.round(lerp(st.cg, tg, mix))
     const cb = Math.round(lerp(st.cb, tb, mix))
