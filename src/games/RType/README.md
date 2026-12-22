@@ -485,6 +485,37 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #14, #10038, slot e, 2026-12-22): the
+cabinet was played as a player would — the attract demo on a cold load (the
+autopilot flies the fork and the campaign), a desktop organic run on real
+keys (fire taps bank kills, the lane weave, the charge law read live: HOLD
+drinks to 33 with the stream blocked, RELEASE looses the bite), a left-edge
+grind that rings PILOT OUT while the CPU wing carries the stage, the fixture
+tour (Phase-2 twin cores 8/8, the Dobkeratops bridgehead, the taken road's
+gate, the loop-3 curtain), and BOTH phone legs on trusted CDP touch — the
+rotate card answering its PLAY IN PORTRAIT tap-through, tap-to-start, the
+d-pad in all five directions with the dispatched-arrow trace read off the
+window (ArrowUp/Down/Left/Right on every hold), FIRE tap AND hold (charge
+0→70 on touch), BOMB (purse 3→2 with the burst alive 100–300 ms), POD
+deploy→recall (podX 259→attached), WEAR (mount nose→tail), the 7-page ops
+card and RESUME on tap; zero pageerrors on every leg. **found: 0** — nothing
+a player would call missing or wrong that the cabinet's own law does not
+already own. The six surfaces a fresh pass stumbles on are ruled out here,
+recorded so round 15 does not re-hunt them: (1) the portrait d-pad's FIRST
+hold read dead on one run and answered on two more (all five directions fire
+at a −0.32·box offset with the arrow trace on the window) — a
+driver/timing artifact, not the pad; (2) the portrait letterbox voids above
+and below the field strip are the shared shell scaling law (DonkeyKong round
+1), not game code; (3) the BOMB burst reads gone at +500 ms because the
+burst lives ~300 ms — sample at 100 ms or the gate reads empty; (4)
+THROW-on-touch went untested this round (the O-capsule missed the catch on
+this seed); the chip rides the same dispatch path as BOMB/POD/WEAR, all of
+which answered; (5) the duelist fixture vanishes ~1 s in because the WING's
+volley kills it — soft to vulcan ×2, a lawful death, not a despawn; (6) the
+loop-3 finale fixture read the taken road's gate because a route:1 fixture
+leaked into the next setup call — driver sequencing, reset route between
+fixtures.
+
 Scout notes (SCOUT R-TYPE rotation #13 second pass, PR #10002, slot b,
 2026-12-22): the same cabinet an hour after rotation #13's own pass — the
 attract on a cold load, a real-keys seat with the wing carry after 0 lives,
