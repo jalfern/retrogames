@@ -15,13 +15,17 @@ flea answers anyone foolish enough to fire into empty sky.
 - **Palette and light:** no moon — the garden lights itself. Cap colors carry
   the laws (violet full, then teal → amber → pink as the cap is chewed down,
   red scorpion venom, green the chain's body), cream stems, an earth-and-grass
-  strip under the pad; spore dither and stalk silhouettes give the mid-field
+  strip under the pad — a readable ground plane, not a whisper: seeded soil
+  clods and furrows, two-tone tufts catching the soil light, a doubled lit rim
+  at the horizon (#10121); spore dither and stalk silhouettes give the mid-field
   depth. Every cap hangs its own lamp-glow halo in its hue (#10089 art pass) —
   the garden lights itself from within, caps included.
 - **The one thing that gets real care:** the zapper's glide (ART.md rule 2) —
   it leans into travel, a thrust plume flickers under the skirt while moving,
   spent sparks settle and fade after the motion ends; the life pips stay
-  still, so the live ship reads apart from them at a glance.
+  still, so the live ship reads apart from them. At rest the body carries a
+  teal canopy window and the skirt flares into dark fin tips, so phone scale
+  reads a character, not a white cluster (#10121).at a glance.
 - **What it must not look like:** SPACE INVADERS (a static grid shooter on a
   void) nor ARKANOID (a glass playfield with no ground) — this garden has a
   floor, air and inhabitants, and its hero moves like a character, not a
