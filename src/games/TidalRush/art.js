@@ -687,10 +687,18 @@ export function buoyDim(g, k) {
 
 export function makeBuoy(colorHex) {
     const g = new THREE.Group()
+    // #9848 bullet 3: at chase distance the dome and its mast fused into one
+    // mushroom — a gate line read as a row of blobs. The dome is now a CAP
+    // (flattened, hugging the waterline, so its silhouette is a lid not a
+    // ball) and the mast a dark STROKE (value separation from the bright
+    // water, the white stripe and the coloured cap), a touch thicker so it
+    // survives distance instead of vanishing under antialiasing. Shape and
+    // value only: position, colour law, the slalom and buoyDim are untouched.
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 10), buoyMats(colorHex))
+    ball.scale.set(1, 0.55, 1)
     ball.position.y = 0.15
     g.add(ball)
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 5), new THREE.MeshStandardMaterial({ color: 0xdadfe2, roughness: 0.6 }))
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.6, 5), new THREE.MeshStandardMaterial({ color: 0x232e38, roughness: 0.6 }))
     mast.position.y = 1.5
     g.add(mast)
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), new THREE.MeshStandardMaterial({ color: colorHex, side: THREE.DoubleSide, roughness: 0.7 }))

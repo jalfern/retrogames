@@ -1023,6 +1023,11 @@ const TidalRushGame = () => {
                     if (modeRef.current === 'time' && !net.active && !seriesRef.current) {
                         const course = ttCourseRef.current
                         const prev = loadTTBest(course.key)
+                        // #9848 bullet 2: the splits book is read at the line with
+                        // the best (never cached stale), BEFORE the record save
+                        // overwrites it — the card's deltas are against the run
+                        // this one just beat, so a record shows WHERE it moved.
+                        const prevSplits = loadTTSplits(course.key)
                         const record = prev == null || finishT < prev
                         // #9375: the streak rides the record — consecutive
                         // record runs on the course; a run that does not beat
@@ -1033,7 +1038,11 @@ const TidalRushGame = () => {
                         // #9165: tt carries the booked time — the record pill's
                         // ▼margin (prev − t) reads it; without t that row printed
                         // ▼NaN on every machine with a prior best.
-                        tt = { record, prev, name: course.name, t: finishT, streak }
+                        // #9848 bullet 2: the sheet books the gates too — this
+                        // run's per-gate seconds and the book they are measured
+                        // against. An old book without splits degrades to raw
+                        // gate times, never a delta (same law as the mid-run chip).
+                        tt = { record, prev, name: course.name, t: finishT, streak, splits: runSplitsRef.current.slice(), prevSplits }
                     }
                     // #7342: the solo RACE books the WHOLE field at the hero's
                     // line — fieldRows(gs) rides the sim's own state (finished
@@ -3398,11 +3407,16 @@ const TidalRushGame = () => {
                     </div>
                     {/* #6168/#6846: the picker — RACE, the BAY SERIES, or the
                         TIME TRIAL clock attack. #6861 item 5: in TIME TRIALS the
-                        bay chips above become the three COURSE buttons. */}
-                    <div className="flex items-center gap-2 mb-2">
+                        bay chips above become the three COURSE buttons.
+                        #9848 bullet 4: on a phone the row was a crush — four
+                        chips of tracking-wide text in 342 px wrapped ragged.
+                        It is now a tidy two-column grid (the odd trailing chip
+                        spans the full width, so 3 chips read 2+1-wide and 4
+                        read 2×2); at sm the one-row flex is untouched. */}
+                    <div className="grid grid-cols-2 gap-2 mb-2 w-full sm:flex sm:w-auto sm:items-center">
                         <button type="button" onClick={() => pickMode('race')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'race' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>RACE</button>
                         <button type="button" onClick={() => pickMode('series')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'series' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{`BAY SERIES · ${GP_RACES} RACES`}</button>
-                        <button type="button" onClick={() => pickMode('time')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'time' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>TIME TRIAL</button>
+                        <button type="button" onClick={() => pickMode('time')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'race' && !netUi ? '' : ' col-span-2'} ${mode === 'time' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>TIME TRIAL</button>
                         {/* #9279 couch two-player — the seat button. RACE mode,
                             offline only; C on the keyboard flips the same seat. */}
                         {mode === 'race' && !netUi && (
@@ -3660,6 +3674,36 @@ const TidalRushGame = () => {
                                 </div>
                             ) : (
                                 <p className="text-sm text-cyan-200/80 mb-3">{`BEST ${fmtBest(result.tt.prev)} · YOU +${(result.t - result.tt.prev).toFixed(2)}`}</p>
+                            )}
+                            {result.tt.splits && result.tt.splits.length > 0 && (
+                                /* #9848 bullet 2: the sheet books WHERE the time
+                                   moved — per-gate deltas against the best run,
+                                   in the SERIES standings' row idiom (same
+                                   header language, same tabular-nums columns).
+                                   A first run on this machine books the raw gate
+                                   clock instead; a gate the book never measured
+                                   degrades to its raw time, never a fake delta
+                                   (same law as the mid-run split chip). */
+                                <div data-tt-splits className="flex flex-col gap-0.5 w-72 max-w-full mb-3">
+                                    <div className="flex items-center gap-2 px-3 mb-1 text-[9px] tracking-[0.3em] text-cyan-200/50">
+                                        <span className="flex-1">GATE SPLITS</span>
+                                        <span className="min-w-16 whitespace-nowrap text-right">{result.tt.prevSplits ? 'VS BEST' : 'THIS RUN'}</span>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-x-3">
+                                        {result.tt.splits.map((s, i) => {
+                                            const book = result.tt.prevSplits ? result.tt.prevSplits[i] : null
+                                            const d = Number.isFinite(s) && Number.isFinite(book) ? s - book : null
+                                            return (
+                                                <div key={i} className="flex items-center gap-2 px-2 py-0.5 text-xs">
+                                                    <span className="flex-1 text-left text-cyan-100/80">{`G${i + 1}`}</span>
+                                                    {d != null
+                                                        ? <span className={`w-16 text-right tabular-nums font-bold ${d > 0 ? 'text-red-300' : 'text-emerald-300'}`}>{`${d >= 0 ? '+' : '-'}${Math.abs(d).toFixed(2)}`}</span>
+                                                        : <span className="w-16 text-right tabular-nums text-cyan-100/80">{Number.isFinite(s) ? s.toFixed(2) : '—'}</span>}
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+                                </div>
                             )}
                             <p className="text-sm text-cyan-200/80 mb-4">{`score ${result.score} · the clock is the only judge`}</p>
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — RUN IT AGAIN · ◀ ▶ PICK COURSE</p>
