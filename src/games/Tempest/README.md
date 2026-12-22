@@ -164,3 +164,17 @@ hits still live in (A, t) units — the sim is unchanged. Sameness test
 (`contactsheet tempest,qbert,galaga`) passes: ours is the only receding
 vector tunnel of the three. Next gaps, untouched: dim spoke/depth rings and
 near-invisible bullets.
+
+## #9987 round 2 — the web lights up (QA, 2026-12-22)
+
+Fresh rung-7 pass (play / fire / diamond-wave screenshots + a five-game
+sameness sheet): sameness still passes, and the bullets gap re-ranks down —
+the centre-lane tracer reads white-hot with glow nodes at the hoop crossings.
+Gap #1 stood: at full res the mid spoke band and the t=0.34 hoop sat a stop
+under the rim, so the tube read as bright rings floating in a dark mouth
+instead of one lit receding tunnel. Art-only fix in `drawTube`: mid/near
+spoke alphas 0.68/0.88 → 0.82/1 with 1.6/2.2 px strokes and 5.5/9 px glow,
+hoop alphas 0.5/0.68 → 0.66/0.84 with 1.3/1.45 px strokes and 7 px glow.
+The far stop stays 0.18 (≤0.2, the tempestcheck #3617 gate — 63/63 green) so
+the depth fade still carries the perspective. Sim untouched; hits still live
+in (A, t) units.
