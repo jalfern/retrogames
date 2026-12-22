@@ -360,14 +360,26 @@ const AsteroidsGame = () => {
             // threshold at play scale, so the sky read as flat black anyway.
             // Three size/brightness tiers inside the cool ink family, same LCG
             // discipline: stars stay draw-time only, no dice-stream change.
+            // #10055 gap 1: the tiers existed but read as one faint alpha at
+            // play scale — the twinkle swung only ±7% and every star pulsed on
+            // one index-driven phase. Depth now lives in the twinkle itself: a
+            // slow seeded phase per star with amplitude growing down the tiers,
+            // so the near stars breathe and the far field stays steady. Same
+            // LCG discipline: draw-time only, no dice-stream change, and
+            // ?seed=N replays keep their positions.
             const starRng = (() => { let s = (gs.seed >>> 0) || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } })()
             for (let i = 0; i < 80; i++) {
                 const sx = starRng() * gs.width
                 const sy = starRng() * gs.height
                 const tier = starRng() // bright stars are the rare tier
-                const tw = 0.7 + 0.3 * Math.sin(gs.tickN / 16 + i * 1.7)
-                const size = tier < 0.12 ? 2.4 : tier < 0.4 ? 1.8 : 1.2
-                const a = (tier < 0.12 ? 0.85 : tier < 0.4 ? 0.5 : 0.3) * (0.75 + 0.25 * tw)
+                const ph = starRng() * Math.PI * 2 // off-phase twinkle per star
+                const near = tier < 0.12
+                const mid = !near && tier < 0.4
+                const size = near ? 2.4 : mid ? 1.8 : 1.2
+                const base = near ? 0.85 : mid ? 0.5 : 0.3
+                const amp = near ? 0.3 : mid ? 0.16 : 0.05
+                const tw = Math.sin(gs.tickN / 42 + ph) // a ~4.4 s breath at 60 fps
+                const a = Math.min(0.95, base * (1 + amp * tw))
                 ctx.fillStyle = `rgba(214,232,255,${a.toFixed(3)})`
                 ctx.fillRect(sx, sy, size, size)
             }
