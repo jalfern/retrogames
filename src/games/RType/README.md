@@ -485,6 +485,47 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #15, #10127, slot b, 2026-12-22): the
+cabinet was played as a player would against the surfaces round 14 left
+un-hunted — the boss phases on honest keys and steering, the pod weapons'
+crystal ladder, the bomb law, the route fork, and the mid-stage set pieces.
+Attract on a cold load (the demo flies itself, tick 89→239), a desktop
+organic run on real keys (score 400, the charge law read live: hold drinks
+27→54, release bites), the phone legs at 390x844 (rotate card tap-through,
+tap-to-start, FIRE hold charged to 36) and 844x390; zero pageerrors on every
+leg. The boss tour: the Phase-1 heart killed from mid-field and the fork's
+disc flown by DIRECTIONAL steering on three fresh pages — taken 3/3 (ticks
+164–173 of the 170-tick stagger, ~450 ms wall): a player CAN take the road,
+the disc is plainly drawn (gold ring, violet core), and the window is the
+cabinet's own; Phase-2's twin cores 8/8; the Dobkeratops at hp 26 with the
+maw closing→opening on its own clock; the taken road's beyond-gate wound
+awake with its verb ring. The pod tour: the campaign's own yellow offer at
+the last slab's wake, the fixture climb to rung 2, and the docked shell
+AUTO-FIRING crystal bolts with the finger off the trigger (shots 0→4 over
+1.2 s) — the ladder's feedback is the pod's color and the bolt, both drawn.
+The bomb law: the burst erases enemy fire inside the ring (bullets 3→0
+sampled at +450 ms, the ring at full radius) and chips armour flat. The
+crawler set piece sampled across its whole lifecycle on a fresh page —
+enter (off the left edge, the one door the nose-worn Force cannot answer) →
+hold (guns track the hull's band, flat chase rounds) → leave (the charge
+through the yard) — and the wing joins under its PILOT TWO banner and
+carries after a grind. **found: 0** — nothing a player would call missing or
+wrong that the cabinet's own law does not already own. Six surfaces this
+round stumbles on are shipped law or driver artifacts, recorded so round 16
+does not re-hunt them: (1) the fork MISSED under alternating steering is
+driver sequencing, not the window — directional steer takes it 3/3; (2) the
+'?' ops card is Shift+Slash (index.jsx), a bare Slash press is unbound by
+design; (3) the landscape field sitting right-of-center is the #9238 fit
+law (free column right of the d-pad), the same shipped class as round 14's
+portrait letterbox; (4) a bomb-erase probe must sample after the ring has
+grown to the fire's distance (~450 ms; r ramps 0→72 over 24 ticks) — at
++100 ms the ring is r≈18 and the volley is still outside it; (5) the crawler
+fixture reading 0 after a camX-jump section is the round-14 state-leak
+class again — a fresh page shows the full lifecycle; (6) the campaign yellow
+offer missed by blind steering is driver x-alignment after a camX jump —
+the offer itself rides the authored wake at scroll 460 and the ladder is
+proven by the fixture climb.
+
 Scout notes (SCOUT R-TYPE rotation #14, #10038, slot e, 2026-12-22): the
 cabinet was played as a player would — the attract demo on a cold load (the
 autopilot flies the fork and the campaign), a desktop organic run on real
