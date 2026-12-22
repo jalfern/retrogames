@@ -50,6 +50,9 @@ const PIPE = 6
 // scan, via hiddenAt() — bumping it from below reveals a green 1-up mushroom.
 const HIDDEN = 7
 const SOLID_SET = new Set([GROUND, BRICK, QUESTION, SOLID, USED, PIPE])
+// #9893: the airborne stomp chain — the cabinet's point table for consecutive
+// kills without touching the ground. The 10th of a chain pays a 1UP instead.
+const STOMP_POINTS = [100, 200, 400, 500, 800, 1000, 2000, 4000, 8000]
 
 // Piranha plant sprite / hitbox. The hitbox is only the part that has actually
 // emerged (h shrinks to 0 when it is fully retracted), which is what makes
@@ -574,6 +577,9 @@ const SuperMarioGame = () => {
         let introTimer = 0
         let flagPhase = ''
         let flagT = 0
+        let stompChain = 0   // #9893: consecutive airborne stomps; dies on landing
+        let hurried = false  // #9893: hurry-up tempo already fired for this room
+        let flagGrabY = 0    // #9893: where the pole was actually grabbed
         let warpT = 0
         let warpDir = 'in'   // 'in' descending into pipe | 'out' returning
         let warpDest = null        // room to load after descending
@@ -607,7 +613,7 @@ const SuperMarioGame = () => {
             mario = spawnMario(power)
             if (startX !== undefined) mario.x = startX
             cameraX = 0
-            timer = 400; timerAcc = 0
+            timer = 400; timerAcc = 0; hurried = false; stompChain = 0; flagGrabY = 0
             enemies = (def.enemies || []).map(e => ({
                 type: e.type,
                 x: e.c * TILE, y: (13 * TILE) - (e.type === 'koopa' ? 24 : 16),
@@ -841,6 +847,16 @@ const SuperMarioGame = () => {
             return level.grid[r][c] === HIDDEN
         }
         const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+
+        // #9893: the airborne stomp chain. Consecutive kills without landing climb
+        // the cabinet's table (100 .. 8000); the 10th of a chain pays a 1UP.
+        // Landing resets it (see the enemy loop); rooms reset it in loadRoom.
+        const chainScore = (e) => {
+            const pts = STOMP_POINTS[Math.min(stompChain, STOMP_POINTS.length - 1)]
+            stompChain++
+            addScore(pts, e.x, e.y - 8, String(pts)); if (mode === 'evolve') evoBonus += 40
+            if (stompChain % 10 === 0) extraLife()
+        }
 
         const addScore = (n, x, y, label) => {
             score += n
@@ -1442,14 +1458,16 @@ const SuperMarioGame = () => {
         }
 
         // Iconic flagpole finish: slide down the pole, then walk into the castle.
-        const startFlag = () => {
+        const startFlag = (grabY) => {
             if (state !== 'play') return
             if (watchingRef.current) release(false) // #1637 the watcher's job is the certified sector — the flagpole completes it; 1-3 starts in your hands, clean keys and all
             state = 'flag'; flagPhase = 'slide'; flagT = 0
             audioController.stopMusic()
             mario.vx = 0; mario.vy = 0; mario.facing = -1
             mario.x = level.flagCol * TILE - 2
-            mario.y = 5 * TILE  // grab the pole up high so the slide is visible
+            // #9893: slide from the real grab height. A grab with no recorded touch
+            // (the DEV hook) keeps the old high grab so the slide stays visible.
+            mario.y = grabY != null ? grabY : 5 * TILE
             audioController.playSweep(660, 1046, 0.5, 'square', 0.16)
         }
 
@@ -1666,7 +1684,19 @@ const SuperMarioGame = () => {
 
             // timer
             timerAcc++
-            if (timerAcc >= 24) { timerAcc = 0; timer--; if (timer <= 0) die() }
+            if (timerAcc >= 24) {
+                timerAcc = 0; timer--
+                if (timer <= 0) die()
+                else if (timer <= 100 && !hurried) {
+                    // #9893: the cabinet doubles its tempo under 100. The
+                    // setMusicStep seam existed with nothing riding it; this is
+                    // the seam's reason. startMusic resets the step per room.
+                    hurried = true
+                    const mus = audioController.music
+                    if (mus && mus.playing) audioController.setMusicStep(mus.stepDur * 0.55)
+                    audioController.playSweep(988, 1976, 0.16, 'square', 0.1)
+                }
+            }
 
             // autopilot / neuroevolution drive input instead of a human
             if (mode === 'autopilot') autopilot()
@@ -1797,6 +1827,7 @@ const SuperMarioGame = () => {
             }
 
             // ---- Enemies ----
+            if (mario.onGround) stompChain = 0 // #9893: the chain dies with the landing
             for (const e of enemies) {
                 if (!e.alive) continue
                 if (e.flip) { e.vy -= 0.5; e.y += e.vy; if (e.y > VIEW_H + 30) e.alive = false; continue }
@@ -1817,7 +1848,7 @@ const SuperMarioGame = () => {
                         if (stomping) {
                             e.squash = 24; e.vx = 0
                             mario.vy = keys.jump ? -6.5 : -4.5
-                            addScore(100, e.x, e.y - 8, '100'); if (mode === 'evolve') evoBonus += 40
+                            chainScore(e)
                             audioController.playTone(220, 0.08, 'square', 0.14)
                         } else hurt()
                     } else if (!e.shell) {
@@ -1825,7 +1856,7 @@ const SuperMarioGame = () => {
                         if (stomping) {
                             e.shell = true; e.still = true; e.vx = 0; e.h = 14; e.y += 10
                             mario.vy = keys.jump ? -6.5 : -4.5
-                            addScore(100, e.x, e.y - 8, '100'); if (mode === 'evolve') evoBonus += 40
+                            chainScore(e)
                             audioController.playTone(330, 0.08, 'square', 0.14)
                         } else hurt()
                     } else if (stomping) {
@@ -1877,7 +1908,14 @@ const SuperMarioGame = () => {
                 return
             }
             if (level.flagCol && mario.x + mario.w >= level.flagCol * TILE) {
-                startFlag()
+                // #9893: the cabinet pays for WHERE the pole is grabbed — the top
+                // of the mast 5000, the bottom 100. Record the touch height and
+                // slide from it instead of teleporting to one fixed high grab.
+                const frac = clamp((13 * TILE - (mario.y + mario.h)) / (13 * TILE - 4 * TILE), 0, 1)
+                const grabPts = frac >= 0.85 ? 5000 : frac >= 0.6 ? 2000 : frac >= 0.4 ? 800 : frac >= 0.2 ? 400 : 100
+                addScore(grabPts, mario.x, mario.y - 10, String(grabPts))
+                flagGrabY = mario.y
+                startFlag(flagGrabY)
                 return
             }
             if (level.exitCol && mario.onGround && mario.x + mario.w >= (level.exitCol - 1) * TILE) {
@@ -2827,7 +2865,7 @@ const SuperMarioGame = () => {
         // DEV-only visual-test hook (never present in production builds)
         if (import.meta.env.DEV) {
             window.__marioTest = {
-                getState: () => ({ state, power: mario && mario.power, score, coins, lives, level: level.id, col: Math.round((mario ? mario.x : 0) / TILE), x: mario ? Math.round(mario.x) : 0, y: mario ? Math.round(mario.y) : 0, h: mario ? mario.h : 0, w: mario ? mario.w : 0, big: mario ? !!mario.big : false, mode, menuSel }),
+                getState: () => ({ state, power: mario && mario.power, score, coins, timer, lives, level: level.id, col: Math.round((mario ? mario.x : 0) / TILE), x: mario ? Math.round(mario.x) : 0, y: mario ? Math.round(mario.y) : 0, h: mario ? mario.h : 0, w: mario ? mario.w : 0, big: mario ? !!mario.big : false, mode, menuSel, chain: stompChain }),
                 // #4646: scoreboard gutter, world size + the canvas box, so the
                 // chrome-clear law can project HUD columns to screen px.
                 hudGeom: () => ({ hudLeft: HUD_LEFT, hudRight: HUD_RIGHT, viewW: VIEW_W, viewH: VIEW_H }),
@@ -2894,6 +2932,9 @@ const SuperMarioGame = () => {
                     else if (p === 'fire') { if (mario.power === 'small') mario.y -= 12; mario.power = 'fire'; mario.big = true; mario.h = 28 }
                 },
                 setCoins: (n) => { coins = n },
+                // #9893: seat the clock so checks can reach the hurry-up band
+                // without waiting four hundred ticks for it.
+                setTimer: (n) => { timer = n; hurried = false },
                 throwFire: () => { firePressed = true },
                 powerUp: () => { fireUp() },
                 startFlag: () => { if (state === 'intro') { state = 'play' } startFlag() },

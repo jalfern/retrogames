@@ -302,7 +302,7 @@ export const GAMES = [
     {
         path: '/mario',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: 'F', code: 'KeyF' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', aLabel: 'JUMP', buttons: [{ label: 'FIRE', code: 'KeyF' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #9893: A face = JUMP, B = FIRE — faceLayout defaults the A label to FIRE and the old letter F broke the verb law, so the phone jump face read FIRE'},
         builtBy: 'qwen',
         genre: 'platform',
         added: '2026-09-13',

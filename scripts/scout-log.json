@@ -1,15 +1,23 @@
 {
+  "SuperMario": {
+    "last": "2026-12-22T06:00:00Z",
+    "found": 9,
+    "note": "scout (SCOUT SUPER MARIO BROS round 1, #9893, slot d): played as a player - attract on real keys, organic desktop run (died to the col-19 goomba like a player), stomp/mushroom/hurt/death/flagpole beats on real keys + DEV hooks, bonus room + underground looks, phone 390x844 (tap-to-start, stick drag, jump tap) and 844x390 landscape, zero pageerrors. Found 9, four BUILT same session: phone pad faces inverted (jump face read FIRE via faceLayout's default aLabel, fireball face read the letter F) -> aLabel JUMP + B FIRE; flat 100 stomp -> airborne chain table 100..8000 with a 1UP at the 10th; flagpole grab paid no height points (slide teleported to a fixed high grab) -> points by grab height 100..5000 and the slide starts at the real touch; no hurry-up (setMusicStep seam unused) -> tempo x0.55 under TIME 100. Five remaining logged in the README Honest gaps: no Starman; three-enemy roster (no buzzy/hammer bro/spiny/lakitu/bullet bill); no moving or half-solid platforms; no Bowser/axe/bridge in 1-4; fireball kills off-chain.",
+    "issues": [
+      "#9893"
+    ]
+  },
   "IceClimber": {
     "last": "2026-12-20T22:30:00Z",
     "found": 6,
     "note": "scout (SCOUT ICE CLIMBER round, #9465, slot b): played as a player - attract, organic desktop bore+carrot on real keys (23 dig chips, M1 clear, M2 condor down then partner-touch revive, M3 shoulder stack to the carrot shelf, win card + board), phone 390x844 + 844x390. Gaps: no ground animals on any stage (original walks every stage with Topi/Nitpicker/bears; clone had one condor on M2 only) - BUILT this round; phone secondPad chips dead (p2Code slice bug, co-op unplayable on phone) - fixed this round; three identical tower silhouettes vs eight varied stages; no hammer; no vegetable bonus round; no stage timer. Logged in the game README."
   },
   "BubbleBobble": {
-    "last": "2026-12-20T21:50:00Z",
+    "last": "2026-12-22T05:55:00Z",
     "found": 1,
-    "note": "scout (lane e never-dry kick, #9456): attract card, a desktop run on real keys and a phone-size leg (390x720); the shop panel and the WATCH prover leg read clean. found: 1 player-visible bullet \u2014 the chain-9 lightning payoff lands silent: zap() kills the whole free roster at once and the sim pushes zapKill + score per kill, but index.jsx handles neither type, so the roster vanishes behind the one LIGHTNING! toast and the shake with no burst, no zap sound and no score readout (the original pairs its flash with visible per-enemy feedback). Ruled out by play, not filed: the attract title/scrim, the shop's pad input (up/down/fire all wired), the phone letterbox (landscape stage centred, pad hidden without touch by design), the gray bubble sprite and the WATCH button (permanent affordance, #1637/#1656). Top gap built same session: zapKill handler (per-kill burst + ring capped, one aggregate sweep, ZAP +N volley toast), sim exports zap for the DEV proof hook, bobcheck event-coverage check proved red-then-green.",
+    "note": "scout (#9484 round 2, QA mini): attract over the live demo (247 ticks/4s), desktop run on real keys (blow/trap tried, GAME OVER + restart read clean), phone 390x720 tap-to-start leg; zero page errors everywhere. found: 1 player-visible bullet - solo life pips wore the second seat blue (pip row from the first commit, no blue dragon on screen in solo; HUD read as a two-seat cabinet). Ruled out by play, not filed: the shop leg (the scout blind keys died the run before the door; shop exists per #7378), the phone stick (floating anchor by design), GAME OVER flow (clean), attract cycling (live demo, no text over HUD). Top gap built same session: solo pips all green, two-seat keeps the echo.",
     "issues": [
-      "#9456"
+      "#9484"
     ]
   },
   "SkyhookSalvage": {
@@ -21,9 +29,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-22T01:44:39Z",
-    "found": 3,
-    "note": "round 11 (SCOUT R-TYPE, #9847, slot e): held-charge silence of the M pod built (holdMissiles on every charge arm, ship+wing, 4 laws); open bullets: M pod one-visit per campaign, Force crystal ladder"
+    "last": "2026-12-22T06:23:06Z",
+    "found": 0,
+    "note": "scout round 12 (#9915, slot a): full player pass - attract cold load, desktop real-keys run incl. a death to PILOT OUT, fixture tour to Phase-1 / Phase-2 / Dobkeratops / road gate, finale dawn beat, ? ops card, both phone legs with the rotate-card tap-through; zero pageerrors. found 0 - the three stumble surfaces (pad hides on trusted keys, portrait strip under the rotate card, finale dawn wash) are shipped law, logged in the README so round 13 does not re-hunt."
   },
   "Arkanoid": {
     "last": "2026-12-15T15:10:00Z",
@@ -31,7 +39,7 @@
     "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets \u2014 the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
-    "last": "2026-12-22T06:45:34Z",
+    "last": "2026-12-22T07:03:00Z",
     "found": 3,
     "issues": [
       "#9831",

@@ -1034,11 +1034,29 @@ export default function ShortOrderShout() {
                     ctx.scale((c.face === 'left' ? -1 : 1) * sq, 1)
                     ctx.drawImage(img, -9, py - 1)
                     ctx.restore()
-                    // facing pip (eyes)
-                    ctx.fillStyle = '#181018'
-                    if (c.face === 'down') { ctx.fillRect(px + 6, py + 7, 2, 2); ctx.fillRect(px + 10, py + 7, 2, 2) }
-                    else if (c.face === 'right') ctx.fillRect(px + 11, py + 7, 2, 2)
-                    else if (c.face === 'left') ctx.fillRect(px + 5, py + 7, 2, 2)
+                    // facing pips (eyes/mouth) — ON the face band (#9917 art pass).
+                    // The old pips landed on the arm column (left) or left of the
+                    // face centre (down/right), and 'up' drew nothing: a blank skin
+                    // band, i.e. a faceless back of head on the game's declared star.
+                    // The sprite's face band is px+8..px+15, rows py+6..py+9 under
+                    // the hat-brim shade (skinLo neck row at py+10); mirroring for a
+                    // left-facing cook maps that symmetric band onto itself, so the
+                    // offsets hold in both orientations. Eyes sit symmetric about the
+                    // face centre px+11.5, the down cook gets a mid-yell mouth (the
+                    // shout in the title), and 'up' shows the back of the hat.
+                    if (c.face === 'down') {
+                        ctx.fillStyle = '#181018'
+                        ctx.fillRect(px + 9, py + 7, 2, 2); ctx.fillRect(px + 13, py + 7, 2, 2)
+                        ctx.fillRect(px + 11, py + 9, 2, 1) // mid-yell mouth
+                    } else if (c.face === 'right') {
+                        ctx.fillStyle = '#181018'; ctx.fillRect(px + 13, py + 7, 2, 2)
+                    } else if (c.face === 'left') {
+                        ctx.fillStyle = '#181018'; ctx.fillRect(px + 10, py + 7, 2, 2)
+                    } else {
+                        // back of head: the hat (#f4f0e4, art.js PAL.hat — hex
+                        // literal per index.jsx convention) covering rows py+6..py+9
+                        ctx.fillStyle = '#f4f0e4'; ctx.fillRect(px + 8, py + 6, 8, 4)
+                    }
                     // carried item above head (rocking with the step)
                     if (c.holding) {
                         ctx.drawImage(S.item[c.holding] || S.item.bun, px + 6 + (moving ? (((t >> 3) + c.seat) % 2) * 2 - 1 : 0), py - 11)
