@@ -564,7 +564,11 @@ function drawOrb(ctx, p, t) {
 }
 
 function drawBullet(ctx, p, enemy) {
-    const s = Math.max(1.2, p.s * (enemy ? 0.9 : 0.7))
+    // #9875 gap #2: p.s = FOCAL/z is unbounded as a shot closes on the camera;
+    // the old uncapped glow (s·1.9, #ff4d6d) blew maroon arcs into the screen
+    // corners. Cap the sprite so near shots read as streaks, not searchlights —
+    // mid-range bullets (z > ~24) are untouched.
+    const s = Math.min(7, Math.max(1.2, p.s * (enemy ? 0.9 : 0.7)))
     ctx.save(); ctx.translate(p.x, p.y)
     ctx.fillStyle = enemy ? '#ff9e4d' : '#eaffff'
     ctx.beginPath(); ctx.arc(0, 0, s, 0, Math.PI * 2); ctx.fill()
@@ -596,7 +600,11 @@ function drawBoss(ctx, st, cam, t) {
     // the head: a serpent facing the camera — jaw, eyes, horns
     const h = bossHead(st)
     const p = proj(h.x, h.y, h.z, cam)
-    const s = p.s * 2.2
+    // #9875 gap #2: the head is what the player aims at, so its silhouette is
+    // sized to the hit window (±3.4 × ±3 world units, sim.js): 0.85·3.4 ≈ the
+    // box's half-width, horns+chin ≈ its height. At 2.2 it was half the box and
+    // read as a blob on the horizon at boss distance.
+    const s = p.s * 3.4
     const jaw = Math.sin(t * 0.08) > 0.4 ? 1 : 0
     ctx.save(); ctx.translate(p.x, p.y)
     ctx.fillStyle = enraged ? '#c2255c' : '#7048e8'
@@ -604,20 +612,25 @@ function drawBoss(ctx, st, cam, t) {
     ctx.moveTo(0, -s * 0.9); ctx.lineTo(s * 0.85, -s * 0.2); ctx.lineTo(s * 0.6, s * 0.55)
     ctx.lineTo(-s * 0.6, s * 0.55); ctx.lineTo(-s * 0.85, -s * 0.2)
     ctx.closePath(); ctx.fill()
+    // rim (#9875): the head must read against the bright horizon band, not melt
+    // into it — a dark void-purple edge, same family as the ground palette
+    ctx.lineWidth = Math.max(1, s * 0.08)
+    ctx.strokeStyle = '#1a1030'
+    ctx.stroke()
     // horns
     ctx.fillStyle = '#ffe066'
     ctx.beginPath(); ctx.moveTo(-s * 0.5, -s * 0.55); ctx.lineTo(-s * 0.95, -s * 1.25); ctx.lineTo(-s * 0.25, -s * 0.75); ctx.closePath(); ctx.fill()
     ctx.beginPath(); ctx.moveTo(s * 0.5, -s * 0.55); ctx.lineTo(s * 0.95, -s * 1.25); ctx.lineTo(s * 0.25, -s * 0.75); ctx.closePath(); ctx.fill()
     // eyes — they burn when enraged
     ctx.fillStyle = enraged ? '#ff2d2d' : '#ffe066'
-    ctx.beginPath(); ctx.arc(-s * 0.32, -s * 0.15, s * 0.14, 0, Math.PI * 2); ctx.fill()
-    ctx.beginPath(); ctx.arc(s * 0.32, -s * 0.15, s * 0.14, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.arc(-s * 0.32, -s * 0.15, s * 0.16, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.arc(s * 0.32, -s * 0.15, s * 0.16, 0, Math.PI * 2); ctx.fill()
     // jaw
     ctx.fillStyle = '#2a1f44'
     ctx.fillRect(-s * 0.45, s * (0.2 + jaw * 0.12), s * 0.9, s * (0.22 + jaw * 0.18))
     ctx.fillStyle = '#eaffff'
     for (let i = 0; i < 4; i++) {
-        ctx.fillRect(-s * 0.4 + i * s * 0.24, s * (0.2 + jaw * 0.12), s * 0.1, s * 0.1)
+        ctx.fillRect(-s * 0.4 + i * s * 0.24, s * (0.2 + jaw * 0.12), s * 0.12, s * 0.12)
     }
     ctx.restore()
     // the enrage moment (#7711): a hot halo bursts from the head for the
