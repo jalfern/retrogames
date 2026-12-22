@@ -1,5 +1,26 @@
 # SIMCITY-MIN
 
+## Look page (ART.md Rule 1, #7548 — written for the #10186 art pass)
+
+- **What the player should remember seeing:** a ledger city from above — a
+  grid of small lots where every road is a power conduit, the river is a
+  creditor, and a lot that rises a level grows a readable building.
+- **Technique:** flat pixel tiles at the original's cell scale; era rects
+  only, no smoothing, no motion except smoke, fire and water spill. The map
+  is the whole screen; the cabinet wood frames it.
+- **Palette and light:** flat noon on a working field — deep turf green with
+  seeded grain and 4x4-cell meadow patches (#10186), slate roads, river blue,
+  brick and masonry for the lots. No time-of-day drama; the only lights are
+  lit-zone glow, station flame and stack smoke.
+- **The one thing that gets real care:** the grown lot — roof lip, dark right
+  flank, seeded masonry grain, two lit windows, stack smoke on industry — so
+  growth reads tile by tile without a legend.
+- **What it must not look like:** not MINESWEEPER's flat cell grid (its cells
+  are verdicts; these are land with grain and patches), and not TIDAL RUSH's
+  3D sea (this river is tile-blocked ledger water, not a GPU surface).
+- **Ours:** the maps, scenarios and city are our own; the 1989 original is the
+  bar for rules and depth, never a model sheet.
+
 The 1989 original in 24×16 cells: build a city, meet its population target
 before the deadline year, and don't go bankrupt. Three scripted scenarios —
 RIVERBEND, SMOKESTACK, EMBERFALL — each a hand-carved ASCII map (`scen.js`)

@@ -319,11 +319,16 @@ const SimCityMinGame = () => {
             // #5585: one turf tone. The old 3-tone hashNoise base broke the
             // field into same-tone squares that read as camo at tile scale;
             // ART #3's texture lives in the seeded grain below, not in blocks.
-            // A scar keeps the same one-tone base but reads as torn earth:
-            // #6238 — rubble speckles in two packed-earth tones, one broken
-            // block, a charred smear and a torn diagonal seam. Same register
-            // as the grass grain (#3887): 1-3px era rects, seeded, no motion.
-            ctx.fillStyle = c.scar > 0 ? '#2a2620' : '#1f3e20'
+            // #10186: the field still averaged to a static sheet, so the base
+            // now moves at PATCH scale — a 4x4-cell meadow patch picks one of
+            // three close greens (the #5585 lesson was per-TILE tone squares;
+            // multi-cell patches read as terrain, mown and unmown, not camo).
+            // The speckle grain below sits on top unchanged. A scar keeps its
+            // torn-earth base: #6238 — rubble speckles in two packed-earth
+            // tones, one broken block, a charred smear and a torn seam.
+            ctx.fillStyle = c.scar > 0
+                ? '#2a2620'
+                : ['#1f3e20', '#234424', '#1b371d'][tileRand(x >> 2, y >> 2, 210) % 3]
             ctx.fillRect(px, py, TILE, TILE)
             if (c.scar > 0) {
                 // rubble: packed-earth speckles, no two scars twin
