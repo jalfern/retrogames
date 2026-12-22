@@ -46,6 +46,27 @@ for (const t of tolerated) {
     }
 }
 
+// FIXTURES (#10037) — pin BOTH sides of the #961 law on the two bullet forms
+// that phantom-kicked on 2026-12-22, so any future loosening (or tightening)
+// of the decline laws has to pass them first. Text is the bullets' exact
+// shape with code spans flattened (the backticks carry no law). A fixture
+// failure is red like the sweep's: the law regressed, and a lane would
+// phantom-kick (or a phantom would survive) by the next PR.
+const fixtureGaps = (body) => parseGaps(`## Honest gaps (QA polish pass will own these)\n\n- ${body}\n`)
+const REWRITTEN = '(scout 2026-12-22, #9799 round 16) The pause card had no picture of the vale.** Fresh eyes at 1280x720 walked the four help pages and found the wood, the warp roads and the spires existed nowhere on the card. — **CLOSED by #10024**: the pause card now carries a journey map, art.js#drawPauseMap over the SCREENS registry.'
+const BARE = '(scout 2026-12-22, #9799 round 16) The pause card had no picture of the vale.** Fresh eyes at 1280x720 walked the four help pages and found the wood, the warp roads and the spires existed nowhere on the card. CLOSED: the pause card now carries a journey map, art.js#drawPauseMap over the SCREENS registry.'
+const RUNOFF = 'CLOSED (#10009, scout slot c 2026-12-22, round 5): coverage closed, no new gap — the rest ruled out by play:** ten browser sessions, zero pageerrors.'
+const fixtureFail = []
+if (fixtureGaps(REWRITTEN).length !== 0) fixtureFail.push('the rewritten — **CLOSED by #10024**: form must be declined by parseGaps (#10037 defect 1)')
+if (!claimsClosure(REWRITTEN)) fixtureFail.push('the rewritten form must satisfy the sweep claim law too — the prescription: "parseGaps then declines it and claimsClosure sees the claim"')
+if (fixtureGaps(BARE).length !== 1) fixtureFail.push('bare CLOSED: prose must NOT be declined — a bare CLOSED with no anchor names nothing by design (#961); the durable fix is the rewrite, not a looser law (#10037)')
+if (claimsClosure(BARE)) fixtureFail.push('bare prose must stay unswept (no claim word within 60 chars of an anchor) — known limitation; the tolerated list is for anchored claims only (EraHop #7476)')
+if (fixtureGaps(RUNOFF).length !== 0) fixtureFail.push('the CLOSED (#10009, …) run-off form must be declined by parseGaps (#10037 defect 2)')
+if (fixtureFail.length) {
+    for (const f of fixtureFail) console.error('gapclosurecheck fixture:', f)
+    process.exit(1)
+}
+
 const readmes = []
 for (const dir of ['src/games', 'public/demos']) {
     const base = join(root, dir)
