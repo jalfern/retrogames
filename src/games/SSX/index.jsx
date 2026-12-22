@@ -27,7 +27,7 @@ import { padState } from '../../utils/padState'
 import WatchButton, { AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, WATCH_HELP, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, attachShelf, makeHeroRider, poseRider, sprayField, makeSprite, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
+import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, attachShelf, makeHeroRider, poseRider, sprayField, makeSprite, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, streakInk, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
 
 // #9034 fix #2 — the ceremony's medal faces, code-drawn (house law: no image
 // assets): disc + rim + star per tier, the presentation the cabinet made, worn
@@ -461,6 +461,19 @@ const SSXGame = () => {
             }
             const gen = ++worldGen
             const T = THEMES[g.course.theme]
+            // #9860: the streak ink follows the theme. The camera-attached
+            // streak field survives a course swap (it rides the camera, not
+            // the world), so its material is re-inked here: additive pale on
+            // the day theme's near-white slope and sky clamps to white at
+            // every opacity the law computes, so day rides dark steel under
+            // NormalBlending; night/dusk keep the additive pale glow.
+            if (streaks) {
+                const ink = streakInk(g.course.theme)
+                streaks.pts.material.blending = ink.additive ? THREE.AdditiveBlending : THREE.NormalBlending
+                streaks.pts.material.color.setRGB(ink.rgb[0], ink.rgb[1], ink.rgb[2])
+                streaks.pts.material.size = ink.size
+                streaks.pts.material.needsUpdate = true
+            }
             scene.background = new THREE.Color(T.sky)
             scene.fog = new THREE.FogExp2(T.fog, T.fogD)
             sun.color.setHex(T.sun)

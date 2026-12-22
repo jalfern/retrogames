@@ -141,6 +141,23 @@ export function speedStreakK(kmh, boost, inChute) {
     return Math.max(0, (kmh - 90) / 35) + (boost ? 0.55 : 0) + (inChute ? 0.85 : 0)
 }
 
+// #9860: the speed-streak INK law — the half #911 never had. Additive pale
+// ink over the day theme's near-white slope and sky (#f4f8ff snow, bright
+// sky) clamps to white at EVERY opacity speedStreakK ever computes
+// (additive light on a saturated background adds nothing), so the peripheral
+// speed cue was dead on the brightest mountain set: a day-ride at 100 km/h
+// saw nothing stream past the camera. Day therefore rides a dark steel ink
+// under NormalBlending with a bigger sprite — contrast over white at the
+// law's own opacities. Night and dusk skies are dark/mid and keep the
+// additive pale glow they always read against — their ink is white, so the
+// sprite's own pale colour passes through untouched. Pure table, the
+// trickPreview precedent: the ink lives beside the intensity law it dresses.
+export function streakInk(theme) {
+    return theme === 'day'
+        ? { additive: false, rgb: [0.20, 0.30, 0.48], size: 0.85 }
+        : { additive: true, rgb: [1, 1, 1], size: 0.5 }
+}
+
 // #685: which riders throw spray. The player always has; the CPU field used
 // to cut through snow silently. Carving hard on the snow kicks powder.
 export function cpuSprayCount(r) {
