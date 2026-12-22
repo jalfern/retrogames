@@ -271,6 +271,26 @@ against the NES original (Ice Climber, 1984), worst first:
   walk-in → revive → kick → walk-out → a 240-tick window with the bear awake
   and patrolling, zero re-downs), the east-side law, the sleep and high-body
   exemptions, the never-kicked reviver, and the `reviveKick=false` mutant.
-- **Remaining, not built this round:** the play-mode WATCH pill overlaps the
+- **CLOSED (#9993, this PR)** the play-mode WATCH pill overlapped the
   massif's top-left ice corner on desktop 1280×720 (draw-only; the bore
-  column and the shelf stay clear).
+  column and the shelf stayed clear). **Built this round:** the column hug —
+  on desktop the pill rides the letterbox bar just outside the column's left
+  edge (8 px clear, still riding the column per #7714); phones keep the
+  in-column gutter (colL≈0, the hug never fires). The static wrapper style
+  that watchpillcheck's parser reads (#7735) is untouched; the pill moves in
+  `applyColumn` only.
+- **CLOSED (#9993, this round's organic run)** the bore shaft's collision
+  laws fought the player's own body. A climber who released UP mid-climb
+  wedged in mid-air on the pocket wall's face (grounded on nothing, inside
+  the shaft — observed live at row 22), and the horizontal clamp could then
+  teleport the body LEFT through the whole massif, one solid column per
+  tick, out of the shaft it was climbing. **Built this round:** two laws,
+  each behind a CFG switch. The penetration law (`shaftPen`): a flank wall
+  blocks a move only when the move deepens the body's overlap with it — the
+  tolerated shaft hug is a rest state, not a trap. The shaft law
+  (`shaftFall`): a fall down the bored column passes the flank walls and
+  lands on the shaft bottom; the shelf catch and the pocket stand keep
+  theirs (there the centre cell is PLAT / ICE, never EMPTY). The planner
+  walks x=8.5 — one clean column — so the route and the replay hash hold.
+  `icecheck` pins both laws end-to-end, the two regression guards, and the
+  `shaftPen=false` / `shaftFall=false` mutants.
