@@ -1382,6 +1382,23 @@ console.log('MYST — the shore is a broken line, not a cut (#8593: coast break,
     ok(/shoreSwash\(fx, fz, id\) \* 0\.9/.test(sc),
       'the foam wash rides the swash — the surf hugs the moving waterline')
   }
+  // #9965 — the dome's water is not a ghost sheet: the dome sea planes drew at
+  // 0.25 / 0.2 and their chop sheets (min(0.38, opacity × 0.42)) at ~0.1, so
+  // the pinned chop swell, the grain drift and the green ladder were all
+  // invisible — the first frame of the first Age wore a dead grey band (a
+  // census of the water band: luminance sd 1.2–2.7 against the dock's 16–23).
+  // A pixel probe cannot own this law (the band's static geometry reads the
+  // same dead or alive), so the draw-side opacity is pinned at the source.
+  {
+    const sc = readFileSync('src/games/Myst/scene.js', 'utf8')
+    const domeOpacity = (fn) => {
+      const m = sc.match(new RegExp(`${fn}\\(g\\) \\{[\\s\\S]*?seaPlane\\(g, [\\d.]+, SEA_EXTENT, ([\\d.]+)\\)`))
+      return m ? +m[1] : NaN
+    }
+    ok(domeOpacity('selenitic') >= 0.5 && domeOpacity('selSound') >= 0.5,
+      'the dome’s sea plane carries the Age — no ghost sheet over the first Age’s water',
+      `selenitic ${domeOpacity('selenitic')}, selSound ${domeOpacity('selSound')} — gate 0.5`)
+  }
   // the swash: the sea's own edge, bounded, banded, and only where land meets sea
   ok(shoreSwash(0, 60, 'stoneship') === 0 && shoreSwash(0, 0, 'mechanical') === 0 && shoreSwash(0, -50, 'cave') === 0,
     'the swash lives nowhere but the shore band — open water, dry views and rooms keep still')

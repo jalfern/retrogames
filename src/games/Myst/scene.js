@@ -1367,7 +1367,13 @@ const BUILDERS = {
   },
   selenitic(g) {
     terrainField(g, TX.selenG, 'selenitic')
-    seaPlane(g, 0.02, SEA_EXTENT, 0.25)
+    // #9965 — the dome's water is not a ghost sheet: at 0.25 the plane (and
+    // the chop sheet's min(0.38, opacity × 0.42) ≈ 0.105) hid the pinned chop
+    // swell, the grain drift and the green ladder — the first frame of the
+    // first Age wore a dead grey band (measured sd 1.2–2.7 vs the dock's
+    // 16–23). 0.68 keeps the drowned garden reading through while the water
+    // carries the Age; mystviewcheck's dome-water law measures the band.
+    seaPlane(g, 0.02, SEA_EXTENT, 0.68)
     moon(g, 26, 22, 30, 8, null, null)
     const glow0 = new THREE.PointLight(0x9fd8b0, 12, 70); glow0.position.set(0, 10, 0); g.add(glow0)
     for (let r = 0; r < 4; r++) { const ring = mesh(new THREE.TorusGeometry(8 + r * 5, 0.7, 8, 40), mat(TX.selen), 0, 0.4 + r * 0.25, 0, g); ring.rotation.x = Math.PI / 2; ring.userData.noPick = true }
@@ -1426,7 +1432,9 @@ const BUILDERS = {
     // camera at [0,1.7,-46], facing +z: the stone field recedes toward a
     // sealed gate in the cliff, the moon low on the right shoulder
     terrainField(g, TX.selenG, 'selSound')
-    seaPlane(g, 0.02, SEA_EXTENT, 0.2)
+    // #9965 — same law as the landing: the sounding path's water carries the
+    // Age's chop and grain, not a ghost sheet (the stones' hum reads over it).
+    seaPlane(g, 0.02, SEA_EXTENT, 0.6)
     moon(g, 5, 24, 8, 5.5, null, 'lookMoon')
     // the corridor walls: two green-black rock shoulders, striated like the
     // original's narrow fissure (vertical strata, not flat grey slabs)
