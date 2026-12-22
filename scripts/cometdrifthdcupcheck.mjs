@@ -113,7 +113,9 @@ r.check('a tap starts leg 1 (Gulch) with the cup live', s.screen === 'race' && s
 // finish a leg the certified way: the game's OWN autopilot (st.plan — the
 // same decide() line the attract demo drives on) runs the four honest laps.
 // Every checkpoint, lap and place is real.
-const driveToFlag = async () => {
+// The `seated` form keeps the seat ON at the flag: the #10191 carry proof
+// needs the flip to own the release, not the driver's trailing setPlan(false).
+const driveToFlag = async (seated = false) => {
     let st = await probe()
     let w = 0
     while (st.screen === 'race' && st.phase !== 'race' && w++ < 200) { st = await probe(); await wait(120) }
@@ -121,11 +123,11 @@ const driveToFlag = async () => {
     st = await probe()
     let guard = 0
     while (st.screen === 'race' && guard++ < 200) { st = await probe(); await wait(1500) }
-    await page.evaluate(() => window.__cometHDTest.setPlan(false))
+    if (!seated) await page.evaluate(() => window.__cometHDTest.setPlan(false))
     return st
 }
 
-s = await driveToFlag()
+s = await driveToFlag(true)
 r.check('leg 1 flags onto the standings break, not the plain end screen', s.screen === 'cupbreak', `${s.screen}`)
 // scout 2026-12-18: the final crossing RE-ARMS lapStart (sim.js's crossing
 // law), so the 40-tick GO! window opens right over the break panel — the
@@ -149,6 +151,18 @@ await tapMid()
 await wait(400)
 s = await probe()
 r.check('the panel tap launches leg 2 on Sandbank', s.screen === 'race' && s.course === 'sandbank' && s.cup.raceIdx === 1, `${s.screen} ${s.course}`)
+// #10191 (scout r7): the seat RIDES the cup — the break is not the finish.
+// Leg 1 was driven seated with no driver-side release, so the flip owns the
+// carry: the panel tap must launch leg 2 with the prover still at the wheel,
+// and the kart must move with NO setPlan call in between. Red against the
+// old one-leg law (the flip AND startCupRace both ejected the seat): leg 2
+// launches blind, the kart sits on the grid while the field drives away.
+const carried = await page.evaluate(() => window.__cometHDTest.watching())
+r.check('the seat carries through the break — leg 2 launches WATCHing', carried === true, `watching() ${carried}`)
+await wait(6000)
+const self = await page.evaluate(() => window.__cometHDTest.probe())
+r.check('leg 2 drives itself off the line — the kart moves with no input', self.v > 1, `v ${self.v}`)
+if (!carried) await r.exit(browser) // the rest of the cup would drive blind — stop here
 s = await driveToFlag()
 r.check('leg 2 flags onto the standings break', s.screen === 'cupbreak', `${s.screen}`)
 await wait(400)

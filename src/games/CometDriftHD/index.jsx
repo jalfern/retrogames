@@ -2434,7 +2434,13 @@ export default function CometDriftHD() {
                     st.screen = 'end'
                 }
                 screenRef.current = st.screen; st.endT = 0; st.endAt = performance.now(); setPadOn(false)
-                if (st.plan) { st.plan = false; setWatching(false) } /* #1637: the flag releases the seat — the prover's finish ends the route */
+                // #1637: the flag releases the seat — the prover's finish ends the route.
+                // #10191 (scout r7): …except under the cup's standings break, where the
+                // flag is not the finish — the seat rides to the next leg (the toast and
+                // the lit pill re-arm over the launch: the on-screen word). The single-
+                // race end and the final panel still release; a player who took the wheel
+                // or toggled Y off mid-leg carries st.plan=false and is never re-seated.
+                if (st.plan && st.screen !== 'cupbreak') { st.plan = false; setWatching(false) }
             }
             spawnTick()
         }
@@ -2770,8 +2776,12 @@ export default function CometDriftHD() {
             }
             Object.assign(g, makeGame((cupSeed0 + cup.raceIdx) >>> 0))
             st.screen = 'race'; screenRef.current = 'race'
-            st.plan = false; st.endT = 0
-            setWatching(false) // #1637: a seat is one leg — the prover resets with the field
+            st.endT = 0
+            // #10191 (scout r7): the seat rides the cup — the break carried it (the
+            // flip releases only on the final panel / the single race), so a WATCHing
+            // player's next leg launches seated and the toast + lit pill re-arm over
+            // the launch. st.plan is whatever the player left it: took the wheel or
+            // toggled Y off mid-leg and it is false here — nobody is re-seated.
             setAttractUi(false)
             prevPlace = g.karts[0].place
             camA = g.karts[0].a
