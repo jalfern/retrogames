@@ -478,6 +478,16 @@ void main(){
     function buildSkirt(id, s, dark) {
         const tone = skirtTone(s, dark)
         const cx = SW * TS / 2, cy = SH * TS / 2
+        // #9799 scout round 13 (phone leg): the skirt was calibrated at the
+        // landscape perch (viewH 210). #959's portrait full-bleed grows viewH
+        // to ~2.9x at 390x844, so the falloff bottomed out at 22% brightness
+        // INSIDE the visible margin band and the ring's silhouettes stood alone
+        // in flat dark — the look page's workbench ring (#7727/#7985) read as
+        // dead void above and below the island on a phone. Scale the skirt's
+        // reach with the frame: k=1 at the perch (landscape byte-identical),
+        // falloff reach, ring spread, ring count and silhouette height all
+        // follow, silhouette density held near the perch's.
+        const k = Math.max(1, viewH / BASE_VIEW_H)
         const geo = new THREE.PlaneGeometry(760, 980, 24, 30)
         const pos = geo.attributes.position
         const col = []
@@ -485,7 +495,7 @@ void main(){
             const wx = pos.getX(i), wy = pos.getY(i)
             const dx = Math.max(0, Math.abs(wx) - SW * TS / 2)
             const dy = Math.max(0, Math.abs(wy) - SH * TS / 2)
-            const f = 1 - 0.78 * Math.min(1, Math.hypot(dx, dy) / 190)
+            const f = 1 - 0.78 * Math.min(1, Math.hypot(dx, dy) / (190 * k))
             col.push(f, f, f)
         }
         geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
@@ -503,7 +513,13 @@ void main(){
         // floating dark rectangle.
         const snow = dark && isSnow(s)
         const kind = snow ? 'snow' : dark ? 'cave' : s.summit ? 'summit' : 'vale'
-        const ring = kind === 'vale' ? 14 : kind === 'cave' ? 12 : kind === 'summit' ? 10 : 9
+        // the ring widens with the frame too: a phone's margin band is ~2.9x
+        // the perch's, so the perch's 14 silhouettes spread into lone strays;
+        // the count follows (held denser than the perch's ~1 per 70 units) and
+        // the radius scales by sqrt(k) — full k threw the treeline past the
+        // portrait's visible depth (~303 units), leaving the band empty; at
+        // sqrt(k) the ring lands inside the band it is meant to ring (#9799).
+        const ring = Math.round((kind === 'vale' ? 14 : kind === 'cave' ? 12 : kind === 'summit' ? 10 : 9) * (1 + (k - 1) * 0.5))
         const rndS = lcg(seedOf(id))
         skirtCounts = { tree: 0, boulder: 0, spire: 0, dead: 0 }
         for (let i = 0; i < ring; i++) {
@@ -512,10 +528,10 @@ void main(){
             // at the vale's far radius the seed put them all outside the frame
             // band — sparse means sparse, not invisible (#7985). The summit's
             // stands farthest: crags below the eye line, the view the sign keeps.
-            const rr = kind === 'snow' ? 70 : kind === 'summit' ? 190 : 150
+            const rr = (kind === 'snow' ? 70 : kind === 'summit' ? 190 : 150) * Math.sqrt(k)
             const px = cx + Math.cos(a) * (SW * TS / 2 + 26 + rndS() * rr)
             const py = cy + Math.sin(a) * (SH * TS / 2 + 22 + rndS() * rr)
-            const h = 16 + rndS() * 22
+            const h = (16 + rndS() * 22) * (1 + (k - 1) * 0.35)
             const pick = kind === 'vale' ? (rndS() < 0.72 ? 'tree' : 'boulder')
                 : kind === 'cave' ? (rndS() < 0.7 ? 'spire' : 'boulder')
                     : kind === 'summit' ? (rndS() < 0.7 ? 'spire' : 'dead')
