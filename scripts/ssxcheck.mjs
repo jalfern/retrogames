@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER, RIDER_COLORS, contactPass } from '../src/games/SSX/sim.js'
+import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, crashCallout, fmtTime, rankLabel, ROSTER, RIDER_COLORS, contactPass } from '../src/games/SSX/sim.js'
 import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, payCues, CAREER_KEY, RANKS, RANK_XP, emptyCareer, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS, VENUE_KEY } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs, SECRET_COUNT, ALL_COURSES, venueById, venueCourseIdx } from '../src/games/SSX/course.js'
@@ -2594,6 +2594,31 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     }
     ok('#9288 the wall always crashes, never pins — steer-in fires wall crashes and no live rider occupies the edge',
         wallEvents >= 1 && !occupied && maxAbsX <= WALL_X)
+}
+
+// ---- #7294 scout round 8: the wipeout callout names the hazard -----------
+{
+    // The sim's crash() call sites emit exactly these `what` values: gap
+    // (crevasse span), rock (second contact), tree/rock via ob.kind, wall
+    // (valley wall), bail (a half-finished trick landing) and miss (the
+    // seeded CPU washout — the player is exempt). Every one a PLAYER can eat
+    // must read as the hazard's name on the pop strip, not a blanket BAIL!.
+    const named = { gap: 'CREVASS!', tree: 'TREE!', rock: 'ROCK!', wall: 'WALL!' }
+    for (const [what, word] of Object.entries(named)) {
+        ok(`#9820 crashCallout('${what}') names the hazard`, crashCallout(what) === word, crashCallout(what))
+    }
+    ok('#9820 crashCallout keeps BAIL! for what is actually a bail', crashCallout('bail') === 'BAIL!')
+    ok('#9820 crashCallout falls back to BAIL! on unknown or missing', crashCallout('nope') === 'BAIL!' && crashCallout(undefined) === 'BAIL!')
+    // and a LIVE crash event carries the hazard the table reads
+    const g = makeGame('race', 0, 0)
+    run(g, 181)
+    let liveNamed = false
+    for (let t = 0; t < 2500 && !liveNamed; t++) {
+        step(g, { steer: 1 }, {})
+        for (const e of g.events) if (e.type === 'crash' && crashCallout(e.what) !== 'BAIL!') liveNamed = true
+        g.events.length = 0
+    }
+    ok('#9820 a live crash event names its hazard through the table', liveNamed)
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)

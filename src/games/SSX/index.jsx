@@ -16,7 +16,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
+import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, crashCallout, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
 import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, payCues, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS } from './progress.js'
 import { decide } from './planner.js'
 import { RiderPortrait } from './portraits.jsx'
@@ -775,7 +775,10 @@ const SSXGame = () => {
                     const col = e.crystal > 1 ? (CRYSTAL_TIERS[e.crystal] || CRYSTAL_TIERS[2]).css : ''
                     if (seat0) setPop(`${e.name} +${e.pts}${e.crystal > 1 ? ` ×${e.crystal}` : ''}`, e.pts > 800 ? 150 : 120, col)
                 }
-                if (e.type === 'crash' && mine) { pipeAirSeen = false; if (seat0) setPop(e.what === 'gap' ? 'CREVASS!' : 'BAIL!', e.what === 'gap' ? 110 : 90) }
+                // #7294 scout round 8: the callout names the hazard — a tree
+                // hit reads TREE!, a wall hit WALL!; BAIL! stays for what is
+                // actually a bail (a half-finished trick).
+                if (e.type === 'crash' && mine) { pipeAirSeen = false; if (seat0) setPop(crashCallout(e.what), e.what === 'gap' ? 110 : 90) }
                 if (e.type === 'heat') { pipeAirSeen = false; audioController.playTone(520, 0.12, 'square', 0.08) }
             }
         }
