@@ -1722,6 +1722,15 @@ export function updateFighter(gs, p, pad) {
         } else if (p.stateT >= CFG.grabTimeout) {
             p.state = 'idle'; p.presses = 0; p.grabFrom = null
             hitSeat(gs, p, CFG.seatGrab)   // #8969: the beating costs units, not the bank
+            // #10070: the release law, the timeout's own sentence — the knee
+            // that ends the beat ends the grip too. The mash path (#2935)
+            // staggers the holder off the seat; this path used to leak him:
+            // a 'grab' state has no exit of its own (his AI reads 'walk', his
+            // commitment never lapses), so a thug who survived the knee froze
+            // mid-hold forever — drifting with the seat, parked behind a
+            // masher's face where his whiffs could never reach, the wave
+            // never clearing. The hold is spent; he reels off it.
+            if (holder) { holder.state = 'stagger'; holder.stateT = CFG.hitstun; holder.attackCooldown = 80; gs.gripFx = { x: holder.x, y: holder.y }; holder.kb = (Math.sign(holder.x - p.x) || -holder.face) * CFG.knock.punch / (CFG.knock.mass[holder.kind] || 1) }
         }
         return
     }

@@ -859,6 +859,19 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **CLOSED by #10070 — the timeout release leaked the holder: a frozen grip
+  soft-locked the wave** (scout #7294 round 12, slot b, played as a player:
+  the sim's grab-diag probes over 40 seeds): surviving the grab-timeout knee
+  without losing the life (the common early case — full hp, the knee costs
+  `seatGrab` 2) released Billy but left the grabbing Amon in `'grab'`
+  forever: that state has no exit of its own (his AI reads `'walk'`, his
+  commitment never lapses, and the drag law parked him *behind* the masher's
+  face where a forward-only punch could never reach him). The wave never
+  cleared; the game became unwinnable while the beat kept landing.
+  **STRUCK — shipped this session**: the timeout's sentence now ends the grip
+  the way the mash path's does — the thug who survived the knee reels off
+  (`stagger`, knockback, 80-tick cooldown) and is fightable again. The check
+  pins the law: survive the knee, no enemy may stay in `'grab'`.
 - **CLOSED by #9355 — the grip had two roads where the arcade had three: the
   suplex was absent** (scout #7294 round 6, slot a, played as a player: the
   attract demo, the kidnapping movie on real keys, an organic desktop run on
