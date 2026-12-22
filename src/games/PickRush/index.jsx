@@ -832,21 +832,35 @@ const PickRushGame = () => {
             const underShadow = ctx.createLinearGradient(0, BELT_Y + 14, 0, BELT_Y + 46)
             underShadow.addColorStop(0, 'rgba(0,0,0,0.46)'); underShadow.addColorStop(1, 'rgba(0,0,0,0)')
             ctx.fillStyle = underShadow; ctx.fillRect(0, BELT_Y + 14, VIEW_W, 32)
+            // #10025 (round 2, gap 3) — the hall gets its depth back. The critique
+            // heard dark-on-dark noise: every wall/rack stroke sat in the same navy
+            // value band, so detail read as speckle instead of structure. Now the
+            // wall behind the racks is recessed a step darker (atmospheric
+            // perspective — the bay interiors fall away under the belt), the
+            // speckle (rivets/scuffs/grime) drops under the perceptual floor, and
+            // the structure — seams, rails, uprights — is lifted above it with
+            // occlusion edges. Paint-only: sim, state hash and gates never see it.
+            const recess = ctx.createLinearGradient(0, BELT_Y + 8, 0, FLOOR_Y)
+            recess.addColorStop(0, 'rgba(5,8,13,0.50)'); recess.addColorStop(0.75, 'rgba(5,8,13,0.16)'); recess.addColorStop(1, 'rgba(5,8,13,0.10)')
+            ctx.fillStyle = recess; ctx.fillRect(0, BELT_Y + 8, VIEW_W, FLOOR_Y - BELT_Y - 8)
             // riveted-panel seams continued down the lower wall (echo of 542)
-            ctx.strokeStyle = 'rgba(70,88,110,0.15)'; ctx.lineWidth = 1
+            ctx.strokeStyle = 'rgba(70,88,110,0.20)'; ctx.lineWidth = 1
             // per-panel bevel: 1px lit left edge + 1px dark right edge per panel,
             // so the wall reads as framed panels, not a flat fill (#5201).
             for (let x = 21; x < VIEW_W; x += 42) {
-                ctx.strokeStyle = 'rgba(70,88,110,0.15)'
+                ctx.strokeStyle = 'rgba(70,88,110,0.20)'
                 ctx.beginPath(); ctx.moveTo(x, BELT_Y + 14); ctx.lineTo(x, FLOOR_Y); ctx.stroke()
                 ctx.strokeStyle = 'rgba(150,180,205,0.10)'
                 ctx.beginPath(); ctx.moveTo(x + 1, BELT_Y + 14); ctx.lineTo(x + 1, FLOOR_Y); ctx.stroke()
                 ctx.strokeStyle = 'rgba(0,0,0,0.30)'
                 ctx.beginPath(); ctx.moveTo(x + 42 - 1, BELT_Y + 14); ctx.lineTo(x + 42 - 1, FLOOR_Y); ctx.stroke()
             }
-            for (const hy of [132, 176]) { ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(VIEW_W, hy); ctx.stroke() }
+            for (const hy of [132, 176]) {
+                ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(VIEW_W, hy); ctx.stroke()
+                ctx.fillStyle = 'rgba(150,180,205,0.10)'; ctx.fillRect(0, hy - 1, VIEW_W, 1) // lit ledge top
+            }
             // faint rivets scatter the mid-wall, echoing the far wall's rivets
-            ctx.fillStyle = 'rgba(160,180,205,0.10)'
+            ctx.fillStyle = 'rgba(160,180,205,0.06)'
             for (const p of bgSet('rivets-lower', 40, (r) => [Math.floor(r() * VIEW_W), BELT_Y + 16 + Math.floor(r() * 34)])) ctx.fillRect(p[0], p[1], 1.5, 1.5)
             // #6049 — seeded sheet-metal language on the mid band. The critique's
             // flat field (the only large untextured area between belt and bay
@@ -856,25 +870,36 @@ const PickRushGame = () => {
             // All seeded through bgSet (zero RNG at draw time), painter-only.
             for (const p of bgSet('plate-mid', 4, (r) => [24 + Math.floor(r() * (VIEW_W - 96)), BELT_Y + 16 + Math.floor(r() * 14), 26 + Math.floor(r() * 20), 13 + Math.floor(r() * 9)])) {
                 const [px, py, pw, ph] = p
-                ctx.fillStyle = 'rgba(48,62,78,0.62)'; ctx.fillRect(px, py, pw, ph)
-                ctx.fillStyle = 'rgba(150,180,205,0.13)'; ctx.fillRect(px, py, pw, 1); ctx.fillRect(px, py, 1, ph)
+                ctx.fillStyle = 'rgba(48,62,78,0.68)'; ctx.fillRect(px, py, pw, ph)
+                ctx.fillStyle = 'rgba(150,180,205,0.10)'; ctx.fillRect(px, py, pw, 1); ctx.fillRect(px, py, 1, ph)
                 ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(px, py + ph - 1, pw, 1); ctx.fillRect(px + pw - 1, py, 1, ph)
                 ctx.fillStyle = 'rgba(160,180,205,0.26)'
                 ctx.fillRect(px + 2, py + 2, 1.5, 1.5); ctx.fillRect(px + pw - 3.5, py + 2, 1.5, 1.5)
                 ctx.fillRect(px + 2, py + ph - 3.5, 1.5, 1.5); ctx.fillRect(px + pw - 3.5, py + ph - 3.5, 1.5, 1.5)
             }
-            ctx.fillStyle = 'rgba(0,0,0,0.18)'
+            ctx.fillStyle = 'rgba(0,0,0,0.13)'
             for (const gr of bgSet('grime-mid', 8, (r) => [Math.floor(r() * VIEW_W), BELT_Y + 16 + Math.floor(r() * 30), 8 + Math.floor(r() * 16), 4 + Math.floor(r() * 6)])) ctx.fillRect(gr[0], gr[1], gr[2], gr[3])
-            ctx.fillStyle = 'rgba(150,180,205,0.07)'
+            ctx.fillStyle = 'rgba(150,180,205,0.05)'
             for (const sc of bgSet('scuff-mid', 14, (r) => [Math.floor(r() * VIEW_W), BELT_Y + 16 + Math.floor(r() * 34), 5 + Math.floor(r() * 10)])) ctx.fillRect(sc[0], sc[1], sc[2], 1)
             // I-beam uprights on the bin-gap centres, plus two posts framing the rack
             for (const cx of RACK_COLS) {
                 const top = BELT_Y + 8
+                // occlusion cast: the upright shadows the recessed wall both ways,
+                // so every bay edge falls away and the bays read as compartments
+                // cut into depth, not paint on a flat field (#10025 gap 3)
+                const cast = ctx.createLinearGradient(cx + 5, 0, cx + 16, 0)
+                cast.addColorStop(0, 'rgba(0,0,0,0.34)'); cast.addColorStop(1, 'rgba(0,0,0,0)')
+                ctx.fillStyle = cast; ctx.fillRect(cx + 5, top, 11, FLOOR_Y - top)
+                const cast2 = ctx.createLinearGradient(cx - 5, 0, cx - 16, 0)
+                cast2.addColorStop(0, 'rgba(0,0,0,0.34)'); cast2.addColorStop(1, 'rgba(0,0,0,0)')
+                ctx.fillStyle = cast2; ctx.fillRect(cx - 16, top, 11, FLOOR_Y - top)
+                ctx.fillStyle = 'rgba(6,10,15,0.55)'; ctx.fillRect(cx - 5, top, 1, FLOOR_Y - top); ctx.fillRect(cx + 4, top, 1, FLOOR_Y - top)
                 ctx.fillStyle = '#2b3947'; ctx.fillRect(cx - 4, top, 8, FLOOR_Y - top)
                 ctx.fillStyle = '#37475a'; ctx.fillRect(cx - 3, top, 6, FLOOR_Y - top)
-                ctx.fillStyle = 'rgba(150,180,205,0.16)'; ctx.fillRect(cx - 3, top, 1, FLOOR_Y - top) // lit web edge
+                ctx.fillStyle = 'rgba(150,180,205,0.26)'; ctx.fillRect(cx - 3, top, 1, FLOOR_Y - top) // lit web edge
                 ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.fillRect(cx + 2, top, 1, FLOOR_Y - top)         // shadow edge
                 ctx.fillStyle = '#3d4c5c'; ctx.fillRect(cx - 5, top, 10, 3)          // cap plate under the belt
+                ctx.fillStyle = 'rgba(0,0,0,0.40)'; ctx.fillRect(cx - 3, top + 3, 6, 2) // cap shadow on the web
                 ctx.fillStyle = '#161d26'; ctx.fillRect(cx - 5, FLOOR_Y - 2, 10, 2)  // base foot on the floor
                 ctx.fillStyle = 'rgba(160,180,205,0.20)'                             // flange rivets down the web
                 for (let y = top + 9; y < FLOOR_Y - 6; y += 14) { ctx.fillRect(cx - 2, y, 1.5, 1.5); ctx.fillRect(cx + 1, y, 1.5, 1.5) }
