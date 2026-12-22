@@ -528,13 +528,13 @@ for the next lane.
    same floors (solo ≥ 4/12, co-op ≥ 6/12) — the fleet's extra offer only
    adds power.
 
-3. **The Force wears no crystal ladder.** A spare S.E.E.D. folds into a
-   BIT (the S3 note's reading of the spare law), while the arcade's
+3. **CLOSED by #9899 — the Force wears no crystal ladder.** A spare S.E.E.D.
+   folds into a BIT (the S3 note's reading of the spare law), and the arcade's
    crystals upgrade the pod itself — three levels, and from level 2 the
    attached pod fires the collected crystal's own weapon (red counter-air,
-   blue rebound, yellow counter-ground). The pod here has one state and one
-   gun. Open: the ladder and the attached-weapon colours on the pod's own
-   state, the spare-capsule law intact.
+   blue rebound, yellow counter-ground). The bullet outlived its own merge, so
+   gapclosurecheck read it as a phantom on every branch merging over #9899;
+   closed here in the same pass that ships the Mario scout fixes (#9901).
 
 - **CLOSED by #9810 — the attract demo never showed the game's hooks: the
   fork was never taken, and the demo re-seeded before the banner, the loops
