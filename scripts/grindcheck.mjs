@@ -2606,6 +2606,35 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             code !== null && hashState(r1) === hashState(r2), `${lg.length} ticks, score ${s.score}`)
     }
 
+    // The durable-store law (#9931): the bank is the record the NEXT page
+    // re-rides, so it must survive the JSON boundary localStorage puts it
+    // through and re-sim FROM ITS OWN seed + pad log to the RECORDED score —
+    // not merely to another sim. The chip's `ALL-TIME BEST LINE {score}` is
+    // honest only if the stored bytes reproduce that score on the next load;
+    // the wire half rides the same law through encodeLine/decodeLine, so
+    // MUT=codec ("decode a saved run to a wrong pad log") reddens this row
+    // with the rest of the save/share rows while the suite stands.
+    {
+        const s = makeGame(424242, 'run'); s.phase = 'play'
+        const lg = []
+        for (let t = 0; t < 300; t++) {
+            const p = { up: t % 11 === 0, down: t % 37 === 0, left: t % 53 === 0, right: t % 29 === 0, a: t % 71 === 0, b: false }
+            lg.push(packIn(p)); step(s, p)
+        }
+        const bank = { v: 1, seed: 424242, log: lg, score: s.score, letters: Object.keys(s.letters).length, won: !!s.won }
+        const stored = JSON.parse(JSON.stringify(bank))   // localStorage's exact behaviour
+        const rr = makeGame(stored.seed, 'run', stored.stage ?? 0); rr.phase = 'play'
+        for (const w of stored.log) step(rr, unpackIn(w))  // the attract's next-load re-ride
+        const wd = decodeLine(encodeLine({ seed: bank.seed, log: bank.log, score: bank.score }))
+        const rw = makeGame(wd ? wd.seed : 0, 'run'); rw.phase = 'play'
+        if (wd) for (const w of wd.log) step(rw, unpackIn(w))   // the guest's re-ride off the wire
+        ok('durable bank (#9931): JSON-round-trips, validates, and re-rides to the RECORDED score — the wire decode re-rides the same',
+            validBank(stored) && stored.log.length >= REPLAY_MIN &&
+            rr.score === stored.score && Object.keys(rr.letters).length === stored.letters && !!rr.won === stored.won &&
+            !!wd && rw.score === stored.score,
+            `${stored.log.length} ticks, score ${stored.score}, letters ${stored.letters}`)
+    }
+
     // The strict all-time law: recency alone must never fake a record — the
     // badge and the storage write both read it.
     const rec = { score: 1000, letters: 2, won: false }
