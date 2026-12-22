@@ -14,7 +14,7 @@ import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotat
 import { MUSIC } from '../src/utils/AudioController.js'
 import { computeStandings } from '../src/games/SSX/net.js'
 import * as THREE from 'three'
-import { MUSIC_TRACKS, MUSIC_STEP, START_VISTA, propYaw, buildScenery, PLACEHOLDER_IDS, primitivesToKeep, swapPlaceholders, surfaceInfo, windAt, flagSway, crowdPlan, crowdHop, crowdHype, animateDecor, CROWD, makeRider, poseRider, buildCrystals, animateCrystals, CRYSTAL_TIERS } from '../src/games/SSX/art.js'
+import { MUSIC_TRACKS, MUSIC_STEP, START_VISTA, propYaw, buildScenery, PLACEHOLDER_IDS, primitivesToKeep, swapPlaceholders, surfaceInfo, windAt, flagSway, crowdPlan, crowdHop, crowdHype, animateDecor, CROWD, makeRider, poseRider, buildCrystals, animateCrystals, CRYSTAL_TIERS, streakInk } from '../src/games/SSX/art.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 let pass = 0, fail = 0
@@ -2655,6 +2655,29 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         g.events.length = 0
     }
     ok('#9820 a live crash event names its hazard through the table', liveNamed)
+}
+
+// ---- #9860: the streak ink law — a day ride must SEE its speed cue ----
+{
+    const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    const day = streakInk('day')
+    const night = streakInk('night')
+    const dusk = streakInk('dusk')
+    ok('#9860 day streak ink is dark and non-additive (contrast over the white slope)',
+        !day.additive && luma(day.rgb) < 0.45, JSON.stringify(day))
+    ok('#9860 day streak ink carries a bigger sprite than the night glow', day.size > night.size)
+    ok('#9860 night/dusk streak ink stays the additive pale glow (white ink, the sprite passes through)',
+        night.additive && dusk.additive && luma(night.rgb) > 0.9 && luma(dusk.rgb) > 0.9,
+        JSON.stringify([night, dusk]))
+    // the paint path seats the ink where the theme swaps (the streak field
+    // rides the camera, so a course swap never rebuilds it)
+    const src = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    const at = src.indexOf('const setCourseVisuals')
+    const body = at < 0 ? '' : src.slice(at, at + 6000)
+    ok('#9860 setCourseVisuals re-inks the streak material per theme',
+        body.includes('streakInk(g.course.theme)')
+        && body.includes('streaks.pts.material.blending')
+        && body.includes('streaks.pts.material.color.setRGB'))
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)

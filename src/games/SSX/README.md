@@ -791,6 +791,59 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #7294 round 9 (forge slot d, 2026-12-22, #9860) — played: the whole
+shelf of a tournament and both phones
+(attract + mode chips, the eight-seat select with the lock ladder and the
+couch-2P toggle, an organic warmup on real keys with a named INDY grab and a
+flip attempt, a deliberate wall wipeout and its recovery, a tuck leg to 101
+km/h, then the prover's certified line through warmup and all three heats —
+day ALPINE GLADE, night NEON HEIGHTS, dusk BIG AIR BASIN — to the MOUNTAIN
+CHAMPION card, plus both phone legs ridden on trusted touch (390x844 and
+844x390: tap-to-start, the DOM-rect card tap, the stick drag, the FULL pad's
+d-pad + stick + INVERT/GRAB/BST/JUMP diamond and the B-FLIP/F-FLIP shoulders);
+zero pageerrors on every leg. One player-visible bullet; built and shipped the
+same session.
+
+- **CLOSED (#9860, forge slot d 2026-12-22): on the day theme the speed
+  streaks were mathematically invisible.** The streak field (#911) is additive
+  pale-blue points riding the camera, and `speedStreakK` computes their opacity
+  at 0.24-0.44 across normal race speeds (86-115 km/h) and 0.8 at the ceiling —
+  but additive light ink over the day theme's near-white slope (`#f4f8ff`) and
+  bright sky clamps to white at EVERY opacity the law ever computes, so the
+  peripheral speed cue the Shape section promises streamed past nothing on the
+  brightest mountain set: the scout's 101 km/h frame shows empty frame edges,
+  and the arithmetic says every day ride looks the same. Night and dusk read
+  because their skies are dark/mid. Fix = `streakInk(theme)` in art.js — the
+  trickPreview precedent, a pure table beside the intensity law it dresses:
+  day rides a dark steel ink under NormalBlending with a bigger sprite (the
+  contrast over white at the law's own opacities); night and dusk keep white
+  ink so the sprite's pale glow passes through byte-identical.
+  `setCourseVisuals` re-inks the camera-attached material on every theme swap
+  (the field rides the camera, never the world, so a heat change is the only
+  moment it can go stale). Proof: four new ssxcheck gates (day ink dark +
+  non-additive + bigger sprite; night/dusk additive + white; the paint path
+  seats the ink inside setCourseVisuals), proven failable by hand (day ink
+  flipped to additive → 603/604 red, restored → 604/604); and a browser A/B on
+  one ride: day at 108 km/h streams steel specks past the edges where the
+  pre-fix frame at 101 km/h showed nothing, the same ride swapped to night
+  keeps its additive glow, zero pageerrors.
+
+Ruled out by play, not filed (prose, not a bullet): the airline (#1497) is
+alive on the live path — the DOM probe reads "INDY AIR" at y=115 through a
+named air, and the scout's first mid-air frame simply caught the 150 ms
+opacity ramp before it lit; the landing pop ("INDY AIR +191") and the WALL!
+wipeout callout both paint on real keys; the portrait/landscape trick-meter
+placements differ by the declared stack laws, and the landscape meter bar's
+left end under the transient 4.2 s instructor card is chrome-over-chrome for
+four seconds, not a lost read (#9820 family); the portrait WATCH pill over the
+instructor card's right edge is the same family; the phone pad chips are not
+`<button>` nodes (the scout's first DOM probe shape was wrong — rounds 7/8
+pin the pad, and this round's ridden legs show it whole); the warmup's long
+solo slope is the declared coach law (#8002 item 5); the interlude clock
+counting up from zero while the standings card carries the real heat time is
+the round-8 ruling, standing. Prior round stands:
+2026-12-22T01:25Z (#9820, slot d) found 1.
+
 ### Scout #7294 round 8 (forge slot d, 2026-12-22, #9820) — played: attract
 (the mode chips + the WATCH pill), the roster select (eight seats, the lock
 ladder, the career row), a desktop heat on real keys with a naive centerline
