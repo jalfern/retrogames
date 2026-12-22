@@ -485,6 +485,28 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #13, #9996, slot d, 2026-12-22): the
+cabinet was played as a player would — the attract cycle with its ops card
+on a cold load, a desktop run on real keys (seat one crashed the drawn
+colony bands at the leg-1 opening three times and PILOT OUT rang while the
+CPU wing carried the stage to leg 3 — #2980's dark-seat law doing its job),
+the '?' ops card mid-run, the fixture tour to the dreads (Phase-2,
+Dobkeratops, the taken road's own gate and maw, the duelist stand-off, the
+bit carrier, the O pod), and both phone legs on trusted CDP touch (390x844 +
+844x390: the tap-through answers, the stick drags the hull, FIRE taps
+volley); zero pageerrors on every leg. **found: 0** — nothing a player would
+call missing or wrong that the cabinet's own law does not already own. The
+four surfaces a fresh pass stumbles on are shipped law or ruled out, recorded
+here so the next round does not re-hunt them: the leg-1 colony bands are
+drawn lethal terrain (#8024 — a stick held into them dies, as designed); the
+CONTINUE card rises over a still-fading stage WARNING for a beat (the
+warning's own fade, not a stuck overlay); the second hull flying alongside
+seat one at the run's opening is the R-Type II co-op default (Jon's
+multiplayer rule), not a second player uninvited; and the original's Doppler
+warp-in shimmer is not in the rebuild and stays out of scout scope — the
+look page's own enter-tell language (crawl-in states) owns the surface, an
+art-fidelity question for the fidelity rung, not a player gap.
+
 Scout notes (SCOUT R-TYPE rotation #12, #9915, slot a, 2026-12-22): the
 cabinet was played as a player would — the attract cycle on a cold load,
 a desktop run with real keys (the lane war, the volley, a death that rings

@@ -33,9 +33,10 @@
     ]
   },
   "RType": {
-    "last": "2026-12-22T06:23:06Z",
+    "last": "2026-12-22T12:13:35Z",
     "found": 0,
-    "note": "scout round 12 (#9915, slot a): full player pass - attract cold load, desktop real-keys run incl. a death to PILOT OUT, fixture tour to Phase-1 / Phase-2 / Dobkeratops / road gate, finale dawn beat, ? ops card, both phone legs with the rotate-card tap-through; zero pageerrors. found 0 - the three stumble surfaces (pad hides on trusted keys, portrait strip under the rotate card, finale dawn wash) are shipped law, logged in the README so round 13 does not re-hunt."
+    "note": "scout round 13 (#9996, slot d): full player pass - attract cold load + ops card cycle, desktop organic run on real keys (seat one crashed the drawn colony bands at the leg-1 opening three times, PILOT OUT rang, and the CPU wing carried the stage to leg 3 - #2980's dark-seat law doing its job), pause ops card, fixture tour to Phase-2 / Dobkeratops / the taken road's gate / maw / duelist / bit carrier / O pod, both phone legs on trusted CDP touch (tap-through, stick drag, fire tap); zero pageerrors. found 0 - the stumble surfaces a fresh pass hits are shipped law, logged in the README so round 14 does not re-hunt them: the colony bands are drawn lethal terrain (#8024), the CONTINUE card rises over a still-fading stage WARNING for a beat (layering, not a stuck overlay), the wing-alongside-seat-one opening is the R-Type II co-op default (Jon's multiplayer rule), and the original's Doppler warp-in shimmer was ruled out of scout scope (the look page's own enter-tell language owns it - an art-fidelity question, not a player gap).",
+    "issues": ["#9996"]
   },
   "Arkanoid": {
     "last": "2026-12-15T15:10:00Z",
