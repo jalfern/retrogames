@@ -15,8 +15,9 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { createSim, solveLevel, stateHash, W, H } from './physics.js'
+import { createSim, solveLevel, stateHash, W, H, DROPLET_R } from './physics.js'
 import { LEVELS } from './levels.js'
+import { newSketch, bakeSketch, clampInk, starsFor, playableReason, codeFromSketch, sketchFromCode, validateSketch, newShelfId, SHELF_KEY, SHELF_CAP, SKETCH_KINDS, SKETCH_WELL_R } from './userlevels.js'
 import { PALETTE, HAND, makePaper, drawStroke, drawSeg, drawWind, drawWell, drawDroplet, drawTrail, splatter, seedRng, wobblyPath } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -24,7 +25,19 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII']
 const starsKey = 'inklet.stars'
 // the sketchbook tab on the attract sheet: tap it (or press S) to walk the map
 const MAPTAB = { x: W - 214, y: 14, w: 198, h: 38 }
+// the second tab (#9798): the player's own pages — tap it (or press K)
+const SKETCHTAB = { x: W - 424, y: 14, w: 198, h: 38 }
 const loadStars = () => { try { const s = JSON.parse(localStorage.getItem(starsKey) || '[]'); return Array.from({ length: LEVELS.length }, (_, i) => s[i] || 0) } catch { return LEVELS.map(() => 0) } }
+// the shelf of user sketches: the sketch is the source of truth, every entry
+// is validated on the way in (an old or hand-edited save can never crash play)
+const loadShelf = () => {
+    try {
+        const s = JSON.parse(localStorage.getItem(SHELF_KEY) || '[]')
+        if (!Array.isArray(s)) return []
+        return s.filter((e) => e && e.sketch && validateSketch(e.sketch).ok).slice(0, SHELF_CAP)
+    } catch { return [] }
+}
+const saveShelf = (sh) => { try { localStorage.setItem(SHELF_KEY, JSON.stringify(sh)) } catch { /* private mode */ } }
 
 let cachedSolves = null
 const levelSolves = () => { if (!cachedSolves) cachedSolves = LEVELS.map((l) => solveLevel(l)); return cachedSolves }
@@ -89,6 +102,34 @@ const InkletGame = () => {
             return [105 + i * 125 + (rng() - 0.5) * 14, 290 - Math.cos(i * Math.PI) * 95 + (rng() - 0.5) * 22]
         })
 
+        // ------------------------------------------------- user sketches ---- (#9798)
+        // the shelf, the editor's sketch under the nib, and the playtest's
+        // context. A playtest rides the SAME sim as the campaign — userPlay
+        // is the only difference, and every campaign path clears it.
+        let shelf = loadShelf()
+        let shelfSel = 0
+        let sk = null            // the sketch being edited (null = not in the editor)
+        let skEditing = -1       // shelf index being edited, -1 = a fresh sketch
+        let skKind = 'ink'       // the nib: what the next stroke is made of
+        let skDirty = false      // unsaved changes since the last save/open
+        let leaveArm = 0         // two-step leave: when the "sure?" was armed
+        const skLive = { active: false, pts: [] } // the stroke under the finger, editor-side
+        let skDrag = null        // 'spawn' | 'well' — dragging a placement icon
+        let userPlay = null      // {entry, from: 'editor'|'shelf', level} while playtesting
+        let delArm = null        // two-step tear-up: {id, at}
+        let clearArm = 0         // two-step wipe: when the "sure?" was armed
+        // chips are rebuilt every frame and hit-tested by the pointer path —
+        // the same language as MAPTAB, but listed instead of hard-coded.
+        // Later chips win: the ✕ on a slip must beat the slip body under it.
+        let chips = []
+        const chipAt = (x, y) => {
+            for (let i = chips.length - 1; i >= 0; i--) {
+                const c = chips[i]
+                if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) return c
+            }
+            return null
+        }
+
         // ------------------------------------------------------------ juice ----
         // seed the ring on the segment a bounce struck (#9757 #2). Geometry is
         // stored, NOT the seg reference: physics collides against clones of
@@ -143,9 +184,19 @@ const InkletGame = () => {
                     say(e.reason === 'spike' ? 'SPIKES — RE-INKING' : 'INTO THE PIT — RE-INKING')
                 } else if (e.kind === 'win') {
                     const used = Math.round(sim.level.ink - sim.ink)
-                    earned = used <= sim.level.stars[0] ? 3 : used <= sim.level.stars[1] ? 2 : 1
-                    const stars = loadStars()
-                    if (earned > stars[li]) { stars[li] = earned; try { localStorage.setItem(starsKey, JSON.stringify(stars)) } catch { /* private mode */ } }
+                    if (userPlay) {
+                        // the sketch's own economy: no recipe, no campaign
+                        // thresholds — stars follow the budget the player set
+                        earned = starsFor(used, sim.level.ink)
+                        if (userPlay.entry) {
+                            const idx = shelf.findIndex((x) => x.id === userPlay.entry.id)
+                            if (idx >= 0 && earned > shelf[idx].best) { shelf[idx].best = earned; saveShelf(shelf) }
+                        }
+                    } else {
+                        earned = used <= sim.level.stars[0] ? 3 : used <= sim.level.stars[1] ? 2 : 1
+                        const stars = loadStars()
+                        if (earned > stars[li]) { stars[li] = earned; try { localStorage.setItem(starsKey, JSON.stringify(stars)) } catch { /* private mode */ } }
+                    }
                     audioController.playTone(659, 0.1, 'triangle', 0.06)
                     audioController.playTone(880, 0.1, 'triangle', 0.06, 0.09)
                     audioController.playTone(1318, 0.2, 'triangle', 0.06, 0.18)
@@ -192,6 +243,15 @@ const InkletGame = () => {
         const settleOutcome = () => {
             if (--outT > 0) return true
             if (outcome === 'dead') { sim.reset(); handleEvents(sim.events.splice(0)); outcome = null; trail.length = 0 }
+            else if (userPlay) {
+                // the proof is in: a playtest from the editor returns to the
+                // nib (tweak or save), one from the shelf returns to the shelf
+                const from = userPlay.from
+                const idx = userPlay.entry ? shelf.findIndex((x) => x.id === userPlay.entry.id) : -1
+                userPlay = null
+                if (from === 'editor') { setMode('sketch'); say(`PROVEN ${'★'.repeat(earned)}${'☆'.repeat(3 - earned)} — TWEAK IT OR SAVE IT`) }
+                else { if (idx >= 0) shelfSel = idx; setMode('shelf') }
+            }
             else if (li + 1 < LEVELS.length) loadLevel(li + 1)
             else setMode('clear')
             return false
@@ -210,6 +270,7 @@ const InkletGame = () => {
 
         const loadLevel = (i) => {
             li = i
+            userPlay = null // a campaign page is never a sketch playtest
             sim = createSim(LEVELS[i])
             runTick = 0
             trail.length = 0; parts = []
@@ -238,6 +299,159 @@ const InkletGame = () => {
             loadLevel(Math.max(0, Math.min(LEVELS.length - 1, i)))
             demo.sim = null
             setMode('play')
+        }
+
+        // ------------------------------------------------ user sketches ---- (#9798)
+        const openShelf = () => { shelfSel = Math.min(shelfSel, Math.max(0, shelf.length - 1)); setMode('shelf') }
+
+        const openEditor = (i = -1) => {
+            skEditing = i
+            // a deep copy: the nib never mutates the shelf until SAVE says so
+            sk = i >= 0 && shelf[i] ? JSON.parse(JSON.stringify(shelf[i].sketch)) : newSketch(shelf.length + 1)
+            skKind = 'ink'; skDirty = false; leaveArm = 0; delArm = null
+            skLive.active = false; skLive.pts = []; skDrag = null
+            audioController.playTone(520, 0.09, 'triangle', 0.05)
+            setMode('sketch')
+        }
+
+        const leaveEditor = (force = false) => {
+            // unsaved work asks twice — the same two-step language as tearing
+            // a slip up, so neither action is ever a single mis-tap
+            const armed = leaveArm && performance.now() - leaveArm < 4000
+            if (!force && skDirty && !armed) { leaveArm = performance.now(); say('UNSAVED — ESC AGAIN TO LEAVE'); return }
+            sk = null; skEditing = -1; skDirty = false; leaveArm = 0
+            skLive.active = false; skLive.pts = []; skDrag = null
+            openShelf()
+        }
+
+        const editorUndo = () => {
+            if (!sk || !sk.strokes.length) return
+            sk.strokes.pop(); skDirty = true
+            audioController.playSweep(700, 320, 0.08, 'sine', 0.03)
+        }
+
+        const saveSketch = () => {
+            const why = playableReason(sk)
+            if (why) { say(why.toUpperCase()); return false }
+            const copy = JSON.parse(JSON.stringify(sk))
+            if (skEditing >= 0 && shelf[skEditing]) { shelf[skEditing].sketch = copy; shelf[skEditing].at = Date.now() }
+            else {
+                if (shelf.length >= SHELF_CAP) { say('THE SHELF IS FULL — TEAR ONE UP FIRST'); return false }
+                shelf.push({ id: newShelfId(), at: Date.now(), best: 0, sketch: copy })
+                skEditing = shelf.length - 1
+            }
+            saveShelf(shelf)
+            skDirty = false; leaveArm = 0
+            audioController.playTone(659, 0.09, 'triangle', 0.05)
+            audioController.playTone(988, 0.13, 'triangle', 0.05, 0.08)
+            say('SAVED TO THE SHELF')
+            return true
+        }
+
+        const shareSketch = () => {
+            const code = codeFromSketch(sk)
+            const done = () => { audioController.playTone(880, 0.07, 'triangle', 0.05); say('CODE COPIED — PASTE IT ANYWHERE') }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(done, () => { try { window.prompt('copy your sketch code:', code) } catch { /* blocked */ } })
+            } else { try { window.prompt('copy your sketch code:', code) } catch { /* blocked */ } }
+        }
+
+        const ingestSketchCode = (code) => {
+            const r = sketchFromCode(code)
+            if (!r.ok) { say(`BAD CODE — ${String(r.why).toUpperCase()}`); return false }
+            if (shelf.length >= SHELF_CAP) { say('THE SHELF IS FULL'); return false }
+            shelf.push({ id: newShelfId(), at: Date.now(), best: 0, sketch: r.sketch })
+            saveShelf(shelf)
+            audioController.playTone(659, 0.09, 'triangle', 0.05)
+            audioController.playTone(1318, 0.14, 'triangle', 0.05, 0.08)
+            say('SKETCH INKED ONTO THE SHELF')
+            return true
+        }
+
+        const promptImport = () => {
+            let code = null
+            try { code = window.prompt('paste a sketch code (INK1.…):', '') } catch { code = null }
+            if (code == null || !code.trim()) return
+            ingestSketchCode(code)
+        }
+
+        // the playtest: the same createSim the campaign rides, on a level
+        // baked from the sketch. entry null = a fresh unsaved page (a win
+        // proves it, but writes nothing). from = where the win returns to.
+        const startSketchPlay = (sketch, entry, from) => {
+            const level = bakeSketch(sketch)
+            if (!level) { say('PLACE THE WELL FIRST'); return false }
+            userPlay = { entry: entry || null, from, level }
+            sim = createSim(level)
+            runTick = 0
+            trail.length = 0; parts = []
+            outcome = null; outT = 0; earned = 0
+            inkFlash = 0; squash = 0; bandRing = null; hintOn = true
+            live.active = false; live.pts = []; live.moved = false
+            tapCand = null
+            audioController.playSweep(520, 940, 0.09, 'triangle', 0.05)
+            setMode('play')
+            return true
+        }
+
+        // the two chip boards: every tap on the editor or the shelf resolves
+        // here (chipAt matched the last-drawn chip under the finger)
+        const sketchChip = (id) => {
+            if (!sk) return
+            if (id === 'back') { leaveEditor(); return }
+            if (id.startsWith('nib:')) {
+                const k = id.slice(4)
+                if (SKETCH_KINDS.includes(k)) { skKind = k; audioController.playTone(430 + SKETCH_KINDS.indexOf(k) * 90, 0.06, 'triangle', 0.04) }
+                return
+            }
+            if (id === 'ink-') { sk.ink = clampInk(sk.ink - 100); skDirty = true; return }
+            if (id === 'ink+') { sk.ink = clampInk(sk.ink + 100); skDirty = true; return }
+            if (id === 'well') {
+                if (!sk.well) { sk.well = { x: W / 2, y: H - 140 }; skDirty = true; audioController.playTone(520, 0.08, 'triangle', 0.05) }
+                else say('THE WELL IS SET — DRAG IT ANYWHERE')
+                return
+            }
+            if (id === 'play') { startSketchPlay(sk, skEditing >= 0 ? shelf[skEditing] : null, 'editor'); return }
+            if (id === 'save') { saveSketch(); return }
+            if (id === 'share') { shareSketch(); return }
+            if (id === 'clear') {
+                // wiping a page of ink is never one mis-tap
+                const armed = clearArm && performance.now() - clearArm < 4000
+                if (!armed) { clearArm = performance.now(); say('TAP CLEAR AGAIN TO WIPE THE PAGE'); return }
+                clearArm = 0
+                sk.strokes = []; skDirty = true
+                audioController.playSweep(700, 260, 0.12, 'sine', 0.04)
+                say('PAGE WIPED — THE PLACEMENTS STAY')
+            }
+        }
+
+        const shelfChip = (id) => {
+            if (id === 'back') { setMode('attract'); demo.sim = null; return }
+            if (id === 'import') { promptImport(); return }
+            if (id === 'new') { openEditor(-1); return }
+            if (id.startsWith('play:')) {
+                const i = shelf.findIndex((e) => e.id === id.slice(5))
+                if (i >= 0) { shelfSel = i; startSketchPlay(shelf[i].sketch, shelf[i], 'shelf') }
+                return
+            }
+            if (id.startsWith('edit:')) {
+                const i = shelf.findIndex((e) => e.id === id.slice(5))
+                if (i >= 0) openEditor(i)
+                return
+            }
+            if (id.startsWith('del:')) {
+                const eid = id.slice(4)
+                const i = shelf.findIndex((e) => e.id === eid)
+                if (i < 0) return
+                const armed = delArm && delArm.id === eid && performance.now() - delArm.at < 4000
+                if (!armed) { delArm = { id: eid, at: performance.now() }; say('TAP ✕ AGAIN TO TEAR THIS SLIP UP'); return }
+                delArm = null
+                shelf.splice(i, 1)
+                saveShelf(shelf)
+                shelfSel = Math.min(shelfSel, Math.max(0, shelf.length - 1))
+                audioController.playSweep(500, 180, 0.12, 'sine', 0.04)
+                say('SLIP TORN UP')
+            }
         }
 
         // attract: the solver's cheapest proven route, drawn live stroke by
@@ -297,6 +511,9 @@ const InkletGame = () => {
             const view = screenRef.current === 'attract' && demo.sim ? demo.sim : sim
             for (const w of view.winds) drawWind(ctx, w, view.tick)
             for (const s of view.level.segs) {
+                // a sketch playtest draws its own strokes with hand art below —
+                // the machine geometry is physics-only, never double-drawn
+                if (userPlay && s.user) continue
                 // the ring is matched by geometry, not identity (#9757 #2)
                 const ring = bandRing && bandRing.x1 === s.x1 && bandRing.y1 === s.y1 &&
                     bandRing.x2 === s.x2 && bandRing.y2 === s.y2 ? bandRing : null
@@ -305,6 +522,9 @@ const InkletGame = () => {
             drawWell(ctx, view.well, view.tick)
             drawTrail(ctx, trail)
             for (const st of view.strokes) drawStroke(ctx, st.pts, 's' + st.pts.length + st.cost)
+            // the sketch's own strokes: the editor's WYSIWYG — what the nib
+            // drew is exactly what the playtest shows
+            if (userPlay) for (const st of userPlay.level.userStrokes) drawUserStroke(ctx, st)
             if (live.active && live.pts.length >= 2) drawStroke(ctx, live.pts, 'live', { live: true })
             if (demo.phase === 'draw' && demo.pts.length >= 2 && screenRef.current === 'attract') drawStroke(ctx, demo.pts, 'demo', { live: true })
             drawDroplet(ctx, view, { squash, pinned: view.pinned && !outcome })
@@ -322,14 +542,17 @@ const InkletGame = () => {
         }
 
         const drawHud = () => {
-            const lv = LEVELS[li]
+            // a playtest wears the sketch's own paper: name, hint, budget
+            const lv = userPlay
+                ? { name: userPlay.entry ? userPlay.entry.sketch.name : 'FRESH SKETCH', hint: userPlay.level.hint, ink: userPlay.level.ink }
+                : LEVELS[li]
             // the paper band: the spike beds run under the HUD row on some
             // dioramas — the meter and the verbs need clean paper to read on,
             // but the band stays translucent so the hazards stay legible
             ctx.fillStyle = 'rgba(246,239,220,0.62)'
             ctx.fillRect(0, H - 46, W, 46)
-            text(`${ROMAN[li]} · ${lv.name}`, 16, 30, 19, PALETTE.ink)
-            const best = loadStars()[li]
+            text(userPlay ? `${userPlay.from === 'editor' ? 'PLAYTEST' : 'SKETCH'} · ${lv.name}` : `${ROMAN[li]} · ${lv.name}`, 16, 30, 19, PALETTE.ink)
+            const best = userPlay ? (userPlay.entry ? userPlay.entry.best : 0) : loadStars()[li]
             if (best > 0) text('★'.repeat(best) + '☆'.repeat(3 - best), W - 16, 30, 17, PALETTE.vermilion, 'right')
             if (hintOn && screenRef.current === 'play' && !outcome) {
                 ctx.font = `500 13px ${HAND}`
@@ -363,7 +586,8 @@ const InkletGame = () => {
             if (outcome === 'win') {
                 text('WELL FILLED', W / 2, H / 2 - 30, 34, PALETTE.vermilion, 'center', 8)
                 text('★'.repeat(earned) + '☆'.repeat(3 - earned), W / 2, H / 2 + 14, 26, PALETTE.ink, 'center')
-                text(li + 1 < LEVELS.length ? 'inking the next page…' : 'the sketchbook is full', W / 2, H / 2 + 48, 14, PALETTE.graphite, 'center')
+                if (userPlay) text(userPlay.from === 'editor' ? 'your sketch is proven — back to the nib…' : 'back to the shelf…', W / 2, H / 2 + 48, 14, PALETTE.graphite, 'center')
+                else text(li + 1 < LEVELS.length ? 'inking the next page…' : 'the sketchbook is full', W / 2, H / 2 + 48, 14, PALETTE.graphite, 'center')
             } else if (outcome === 'dead') {
                 text('SPLAT', W / 2, H / 2 - 20, 34, PALETTE.vermilion, 'center', 8)
                 text('re-inking the page…', W / 2, H / 2 + 20, 14, PALETTE.graphite, 'center')
@@ -433,9 +657,149 @@ const InkletGame = () => {
             text('← → CHOOSE · ENTER INKS · TAP A PAGE · ESC BACK', W / 2, H - 20, 12, PALETTE.graphite, 'center')
         }
 
+        // ------------------------------------------------ user screens ---- (#9798)
+        // a toast that rides any screen (the play HUD keeps its own)
+        const drawToast = (y) => { if (toast > 0) { text(toastMsg, W / 2, y, 15, PALETTE.vermilion, 'center', 4); toast-- } }
+
+        // a hand-drawn chip — the editor's and the shelf's whole vocabulary:
+        // one wobbly rect, one label, hit-tested by chipAt(). Later chips win
+        // (the ✕ on a slip must beat the slip body under it).
+        const chip = (id, label, x, y, w, h = 24, on = false, col = null) => {
+            chips.push({ id, x, y, w, h })
+            const rect = [[x, y], [x + w, y + 1], [x + w - 1, y + h], [x + 1, y + h - 1], [x, y]]
+            ctx.save()
+            ctx.fillStyle = on ? 'rgba(255,252,242,0.96)' : 'rgba(246,239,220,0.9)'
+            wobblyPath(ctx, rect, 'chip-' + id, 1.3)
+            ctx.fill()
+            ctx.strokeStyle = col || (on ? PALETTE.vermilion : PALETTE.ink)
+            ctx.lineWidth = on ? 2.2 : 1.5
+            ctx.stroke()
+            ctx.restore()
+            if (label) text(label, x + w / 2, y + h / 2 + 4.5, h >= 28 ? 14 : 12, col || (on ? PALETTE.vermilion : PALETTE.ink), 'center')
+        }
+        const chipZone = (id, x, y, w, h) => { chips.push({ id, x, y, w, h }) }
+
+        // the hand art of one stroke — the editor AND the playtest share it,
+        // so the page never changes between the two. Ink is the wobbly line
+        // (the game's signature); a band gets a second faint strand (two
+        // lines read as rubber); ground and spikes are machines, drawn as
+        // machines — the same art the campaign's own geometry wears.
+        const drawUserStroke = (c, st) => {
+            if (st.kind === 'ink' || st.kind === 'bounce') {
+                drawStroke(c, st.pts, 'u-' + st.kind + '-' + st.pts.length)
+                if (st.kind === 'bounce') {
+                    const off = st.pts.map((p, i) => {
+                        const a = st.pts[Math.max(0, i - 1)], b = st.pts[Math.min(st.pts.length - 1, i + 1)]
+                        const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1
+                        return [p[0] - (dy / l) * 4.5, p[1] + (dx / l) * 4.5]
+                    })
+                    drawStroke(c, off, 'u-b2-' + st.pts.length)
+                }
+                return
+            }
+            for (let i = 1; i < st.pts.length; i++) {
+                drawSeg(c, { x1: st.pts[i - 1][0], y1: st.pts[i - 1][1], x2: st.pts[i][0], y2: st.pts[i][1], r: 5, kind: st.kind })
+            }
+        }
+
+        // THE EDITOR: the same paper, the same machines — but every stroke is
+        // the player's, placed for free, and the droplet and the well are
+        // theirs to position. The budget is the playtest's ink for mid-flight
+        // catches; building the page costs nothing (it is a sketch).
+        const drawEditor = () => {
+            chips = []
+            ctx.drawImage(paper, 0, 0)
+            for (const st of sk.strokes) drawUserStroke(ctx, st)
+            if (skLive.active && skLive.pts.length >= 2) drawStroke(ctx, skLive.pts, 'live', { live: true })
+            if (sk.well) drawWell(ctx, { x: sk.well.x, y: sk.well.y, r: SKETCH_WELL_R }, runTick)
+            // the droplet ghost at the spawn: the same hero, held by its clip
+            drawDroplet(ctx, { x: sk.spawn.x, y: sk.spawn.y, r: DROPLET_R, vx: 0, vy: 0, spin: 0, angle: 0 }, { squash: 0, pinned: true })
+            // top row: back, the nib, the title
+            chip('back', '← BACK', 16, 16, 96, 30)
+            const nibs = [['ink', 'INK'], ['ground', 'GROUND'], ['bounce', 'BAND'], ['spike', 'SPIKE']]
+            for (let i = 0; i < nibs.length; i++) chip('nib:' + nibs[i][0], nibs[i][1], 584 + i * 92, 16, 84, 30, skKind === nibs[i][0])
+            text('MY SKETCH', W / 2, 36, 21, PALETTE.ink, 'center', 0, true)
+            text(`${sk.strokes.length} STROKES · NIB ${skKind.toUpperCase()}${skDirty ? ' · UNSAVED' : ''}`, W / 2, 54, 11, skDirty ? PALETTE.vermilion : PALETTE.graphite, 'center', 0, true)
+            // bottom band: the budget, the well, the verbs
+            ctx.fillStyle = 'rgba(246,239,220,0.72)'
+            ctx.fillRect(0, H - 46, W, 46)
+            chip('ink-', '−', 16, H - 34, 26)
+            chip('ink+', '+', 46, H - 34, 26)
+            text(`BUDGET ${sk.ink}`, 82, H - 17, 12.5, PALETTE.ink)
+            chip('well', sk.well ? 'WELL SET' : 'PLACE WELL', 200, H - 34, 110, 24, !!sk.well)
+            chip('play', '▶ PLAYTEST', 322, H - 36, 128, 28)
+            chip('save', 'SAVE', 460, H - 34, 70)
+            chip('share', 'SHARE', 538, H - 34, 70)
+            chip('clear', 'CLEAR', 616, H - 34, 70)
+            text('Z UNDO · ESC BACK · DRAG THE DROPLET OR THE WELL TO PLACE THEM', W - 16, H - 56, 10.5, PALETTE.graphite, 'right')
+            drawToast(80)
+        }
+
+        // THE SHELF: paper slips, one per saved sketch — tap a slip to play
+        // it, ✎ to re-ink it, ✕ to tear it up (twice: tearing up is never a
+        // single mis-tap). The last slot is always the blank page.
+        const drawShelf = () => {
+            chips = []
+            ctx.drawImage(paper, 0, 0)
+            chip('back', '← BACK', 16, 16, 96, 30)
+            chip('import', 'IMPORT CODE', W - 16 - 128, 16, 128, 30)
+            text('MY SKETCHES', W / 2, 40, 26, PALETTE.ink, 'center', 0, true)
+            text(`${shelf.length} / ${SHELF_CAP} SLIPS · TAP A SLIP TO PLAY IT`, W / 2, 60, 11, PALETTE.graphite, 'center', 0, true)
+            const sw = 208, sh = 148, gx = 21, gy = 22
+            const x0 = (W - (4 * sw + 3 * gx)) / 2, y0 = 92
+            for (let i = 0; i < SHELF_CAP; i++) {
+                const x = x0 + (i % 4) * (sw + gx), y = y0 + Math.floor(i / 4) * (sh + gy)
+                if (i < shelf.length) {
+                    const e = shelf[i]
+                    const rect = [
+                        [x, y], [x + sw / 2, y - 2], [x + sw, y], [x + sw + 2, y + sh / 2],
+                        [x + sw, y + sh], [x + sw / 2, y + sh + 2], [x, y + sh], [x - 2, y + sh / 2], [x, y],
+                    ]
+                    ctx.save()
+                    ctx.fillStyle = i === shelfSel ? 'rgba(255,252,242,0.96)' : 'rgba(250,244,226,0.92)'
+                    wobblyPath(ctx, rect, 'inklet-slip' + e.id, 1.8)
+                    ctx.closePath()
+                    ctx.fill()
+                    ctx.strokeStyle = i === shelfSel ? PALETTE.vermilion : PALETTE.ink
+                    ctx.lineWidth = i === shelfSel ? 2.4 : 1.6
+                    ctx.stroke()
+                    ctx.restore()
+                    chipZone('play:' + e.id, x, y, sw, sh)
+                    text(e.sketch.name.length > 18 ? e.sketch.name.slice(0, 17) + '…' : e.sketch.name, x + sw / 2, y + 32, 14, PALETTE.ink, 'center')
+                    text(e.best > 0 ? '★'.repeat(e.best) + '☆'.repeat(3 - e.best) : '—', x + sw / 2, y + 62, 16, e.best > 0 ? PALETTE.vermilion : PALETTE.inkFaint, 'center')
+                    text(`${e.sketch.strokes.length} STROKES · BUDGET ${e.sketch.ink}`, x + sw / 2, y + 88, 10, PALETTE.graphite, 'center')
+                    chip('edit:' + e.id, '✎', x + sw - 62, y + sh - 32, 26, 24)
+                    const armed = delArm && delArm.id === e.id && performance.now() - delArm.at < 4000
+                    chip('del:' + e.id, '✕', x + sw - 32, y + sh - 32, 26, 24, !!armed, armed ? PALETTE.vermilion : null)
+                } else if (i === shelf.length) {
+                    // the blank page: a dashed slip, the invitation
+                    const rect = [
+                        [x, y], [x + sw / 2, y - 2], [x + sw, y], [x + sw + 2, y + sh / 2],
+                        [x + sw, y + sh], [x + sw / 2, y + sh + 2], [x, y + sh], [x - 2, y + sh / 2], [x, y],
+                    ]
+                    ctx.save()
+                    ctx.setLineDash([7, 5])
+                    ctx.strokeStyle = PALETTE.inkFaint
+                    ctx.lineWidth = 2
+                    wobblyPath(ctx, rect, 'inklet-newslip', 1.8)
+                    ctx.stroke()
+                    ctx.setLineDash([])
+                    ctx.restore()
+                    chipZone('new', x, y, sw, sh)
+                    text('+ NEW SKETCH', x + sw / 2, y + sh / 2 - 2, 15, PALETTE.ink, 'center')
+                    text('a blank page', x + sw / 2, y + sh / 2 + 18, 10.5, PALETTE.graphite, 'center')
+                }
+            }
+            if (!shelf.length) text('the shelf is bare — ink your first sketch', W / 2, y0 + sh + 64, 14, PALETTE.graphite, 'center')
+            text('← → CHOOSE · ENTER PLAYS · N NEW · ESC BACK', W / 2, H - 20, 12, PALETTE.graphite, 'center')
+            drawToast(80)
+        }
+
         const draw = () => {
             const sc = screenRef.current
             if (sc === 'map') { drawMap(); return }
+            if (sc === 'sketch') { drawEditor(); return }
+            if (sc === 'shelf') { drawShelf(); return }
             drawWorld()
             if (sc === 'play') drawHud()
             if (outcome) drawInterstitial()
@@ -458,6 +822,17 @@ const InkletGame = () => {
                 ctx.stroke()
                 ctx.restore()
                 text('THE SKETCHBOOK · S', MAPTAB.x + MAPTAB.w / 2, MAPTAB.y + 25, 13, PALETTE.ink, 'center')
+                // the second tab (#9798): the player's own sketches
+                const stab = [[SKETCHTAB.x, SKETCHTAB.y], [SKETCHTAB.x + SKETCHTAB.w, SKETCHTAB.y + 1], [SKETCHTAB.x + SKETCHTAB.w - 1, SKETCHTAB.y + SKETCHTAB.h], [SKETCHTAB.x + 1, SKETCHTAB.y + SKETCHTAB.h - 1], [SKETCHTAB.x, SKETCHTAB.y]]
+                ctx.save()
+                ctx.fillStyle = 'rgba(246,239,220,0.92)'
+                ctx.strokeStyle = PALETTE.ink
+                ctx.lineWidth = 1.6
+                wobblyPath(ctx, stab, 'inklet-sketchtab', 1.4)
+                ctx.fill()
+                ctx.stroke()
+                ctx.restore()
+                text(`MY SKETCHES · K${shelf.length ? ` (${shelf.length})` : ''}`, SKETCHTAB.x + SKETCHTAB.w / 2, SKETCHTAB.y + 25, 13, PALETTE.ink, 'center')
             } else if (sc === 'clear') {
                 ctx.fillStyle = 'rgba(246,239,220,0.72)'
                 ctx.fillRect(0, 0, W, H)
@@ -511,6 +886,7 @@ const InkletGame = () => {
             if (sc === 'attract') {
                 const p = canvasPoint(e)
                 if (p && p[0] >= MAPTAB.x && p[0] <= MAPTAB.x + MAPTAB.w && p[1] >= MAPTAB.y && p[1] <= MAPTAB.y + MAPTAB.h) { openMap(); return }
+                if (p && p[0] >= SKETCHTAB.x && p[0] <= SKETCHTAB.x + SKETCHTAB.w && p[1] >= SKETCHTAB.y && p[1] <= SKETCHTAB.y + SKETCHTAB.h) { openShelf(); return }
                 goPlay(); return
             }
             if (sc === 'map') {
@@ -523,6 +899,25 @@ const InkletGame = () => {
                 return
             }
             if (sc === 'clear') { setMode('attract'); demo.sim = null; return }
+            if (sc === 'sketch') {
+                // the editor: chips first, then the placement icons, then ink
+                if (!sk) { setMode('shelf'); return }
+                const p = canvasPoint(e)
+                if (!p) return
+                const hit = chipAt(p[0], p[1])
+                if (hit) { sketchChip(hit.id); return }
+                if (Math.hypot(p[0] - sk.spawn.x, p[1] - sk.spawn.y) < 30) { skDrag = 'spawn'; return }
+                if (sk.well && Math.hypot(p[0] - sk.well.x, p[1] - sk.well.y) < 34) { skDrag = 'well'; return }
+                skLive.active = true; skLive.pts = [p]
+                return
+            }
+            if (sc === 'shelf') {
+                const p = canvasPoint(e)
+                if (!p) { setMode('attract'); demo.sim = null; return }
+                const hit = chipAt(p[0], p[1])
+                if (hit) shelfChip(hit.id)
+                return
+            }
             if (pausedRef.current || outcome) return
             const p = canvasPoint(e)
             if (!p) return
@@ -530,6 +925,31 @@ const InkletGame = () => {
             live.active = true; live.moved = false; live.pts = [p]
         }
         const onPointerMove = (e) => {
+            // the editor's finger: dragging a placement icon moves it, any
+            // other drag is ink — and ink here is free (the budget is the
+            // playtest's, not the page's)
+            if (screenRef.current === 'sketch') {
+                if (!sk || pausedRef.current) return
+                const p = canvasPoint(e)
+                if (!p) return
+                if (skDrag === 'spawn') {
+                    sk.spawn.x = Math.max(20, Math.min(W - 20, p[0]))
+                    sk.spawn.y = Math.max(20, Math.min(H - 60, p[1]))
+                    return
+                }
+                if (skDrag === 'well' && sk.well) {
+                    sk.well.x = Math.max(20, Math.min(W - 20, p[0]))
+                    sk.well.y = Math.max(20, Math.min(H - 60, p[1]))
+                    return
+                }
+                if (skLive.active) {
+                    const last = skLive.pts[skLive.pts.length - 1]
+                    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 5) return
+                    skLive.pts.push(p)
+                    if (++nibAt % 3 === 0) audioController.playNoise(0.03, 0.012)
+                }
+                return
+            }
             // a drag that started on the droplet becomes a stroke once the
             // finger travels — the tap candidate was a release, this is ink
             if (tapCand && !live.active) {
@@ -556,6 +976,20 @@ const InkletGame = () => {
             if (++nibAt % 3 === 0) audioController.playNoise(0.03, 0.012)
         }
         const onPointerUp = () => {
+            if (screenRef.current === 'sketch') {
+                if (skDrag) { skDrag = null; skDirty = true; return }
+                if (skLive.active) {
+                    skLive.active = false
+                    const pts = skLive.pts
+                    skLive.pts = []
+                    if (pts.length >= 2) {
+                        sk.strokes.push({ kind: skKind, pts })
+                        skDirty = true
+                        audioController.playTone(300 + sk.strokes.length * 14, 0.05, 'triangle', 0.035)
+                    }
+                }
+                return
+            }
             if (live.active) { commitStroke(); return }
             // a tap that began on the droplet and stayed a tap: release it
             if (tapCand && screenRef.current === 'play' && !outcome && sim.pinned) {
@@ -590,9 +1024,37 @@ const InkletGame = () => {
                 else if (ev.code === 'Escape' || ev.key === '?') { ev.preventDefault(); setMode('attract'); demo.sim = null }
                 return
             }
+            // a sketch playtest leaves on ESC — back to the nib or the shelf
+            // it came from ('?' still pauses it, like any page)
+            if (userPlay && screenRef.current === 'play' && ev.code === 'Escape' && !outcome) {
+                ev.preventDefault()
+                const from = userPlay.from
+                userPlay = null; outcome = null; trail.length = 0; parts = []
+                live.active = false; live.pts = []
+                if (from === 'editor') setMode('sketch')
+                else setMode('shelf')
+                return
+            }
+            if (screenRef.current === 'shelf') {
+                if (ev.code === 'ArrowLeft' || ev.code === 'KeyA') { if (shelf.length) shelfSel = (shelfSel + shelf.length - 1) % shelf.length; audioController.playTone(340, 0.05, 'triangle', 0.04) }
+                else if (ev.code === 'ArrowRight' || ev.code === 'KeyD') { if (shelf.length) shelfSel = (shelfSel + 1) % shelf.length; audioController.playTone(380, 0.05, 'triangle', 0.04) }
+                else if (ev.code === 'Enter' || ev.code === 'Space') { ev.preventDefault(); if (shelf[shelfSel]) startSketchPlay(shelf[shelfSel].sketch, shelf[shelfSel], 'shelf') }
+                else if (ev.code === 'KeyN') openEditor(-1)
+                else if (ev.code === 'Escape') { ev.preventDefault(); setMode('attract'); demo.sim = null }
+                return
+            }
+            if (screenRef.current === 'sketch') {
+                if (ev.code === 'Escape') { ev.preventDefault(); leaveEditor(); return }
+                if (ev.code === 'KeyZ') { ev.preventDefault(); editorUndo(); return }
+                if (ev.code === 'Digit1') skKind = 'ink'
+                else if (ev.code === 'Digit2') skKind = 'ground'
+                else if (ev.code === 'Digit3') skKind = 'bounce'
+                else if (ev.code === 'Digit4') skKind = 'spike'
+                return
+            }
             if (ev.key === '?' || ev.code === 'Escape' || ev.code === 'Backquote') { ev.preventDefault(); setPaused((p) => !p); return }
             const sc = screenRef.current
-            if (sc === 'attract') { if (ev.code === 'KeyS') { openMap(); return } goPlay(); return }
+            if (sc === 'attract') { if (ev.code === 'KeyS') { openMap(); return } if (ev.code === 'KeyK') { openShelf(); return } goPlay(); return }
             if (sc === 'clear') { setMode('attract'); demo.sim = null; return }
             if (ev.code === 'Space' || ev.code === 'Enter') { ev.preventDefault(); doRelease(); return }
             if (ev.code === 'KeyZ') { ev.preventDefault(); doUndo(); return }
@@ -622,8 +1084,43 @@ const InkletGame = () => {
                     x: +sim.x.toFixed(1), y: +sim.y.toFixed(1), ink: +sim.ink.toFixed(1),
                     strokes: sim.strokes.length, pinned: sim.pinned, dead: sim.dead, won: sim.won,
                     outcome, hash: stateHash(sim),
+                    sketchPlay: userPlay ? userPlay.from : null,
                 }),
                 gameTime: () => sim.tick / 60,
+                // the sketch mode's own door: a QA bot drives the editor
+                // through these, never through pixels (#9798)
+                sketch: {
+                    open: (i) => openEditor(i != null ? i | 0 : -1),
+                    state: () => ({
+                        screen: screenRef.current, editing: skEditing, kind: skKind,
+                        strokes: sk ? sk.strokes.length : 0, dirty: skDirty,
+                        spawn: sk ? { x: sk.spawn.x, y: sk.spawn.y } : null,
+                        well: sk && sk.well ? { x: sk.well.x, y: sk.well.y } : null,
+                        ink: sk ? sk.ink : 0, shelf: shelf.length,
+                        playing: !!userPlay, from: userPlay ? userPlay.from : null,
+                    }),
+                    kind: (k) => { if (SKETCH_KINDS.includes(k)) skKind = k; return skKind },
+                    draw: (kind, pts) => {
+                        if (!sk || !SKETCH_KINDS.includes(kind) || !Array.isArray(pts) || pts.length < 2) return { ok: false }
+                        sk.strokes.push({ kind, pts: pts.map((p) => [Number(p[0]), Number(p[1])]) })
+                        skDirty = true
+                        return { ok: true }
+                    },
+                    spawn: (x, y) => { if (!sk || !Number.isFinite(x) || !Number.isFinite(y)) return false; sk.spawn = { x, y }; skDirty = true; return true },
+                    place: (x, y) => { if (!sk || !Number.isFinite(x) || !Number.isFinite(y)) return false; sk.well = { x, y }; skDirty = true; return true },
+                    budget: (n) => { if (!sk) return 0; sk.ink = clampInk(n); skDirty = true; return sk.ink },
+                    undo: () => editorUndo(),
+                    wipe: () => { if (sk) { sk.strokes = []; skDirty = true } },
+                    playtest: () => startSketchPlay(sk, skEditing >= 0 ? shelf[skEditing] : null, 'editor'),
+                    save: () => saveSketch(),
+                    code: () => (sk ? codeFromSketch(sk) : null),
+                    ingest: (code) => ingestSketchCode(code),
+                    shelf: () => shelf.map((e, i) => ({ i, id: e.id, name: e.sketch.name, best: e.best, strokes: e.sketch.strokes.length })),
+                    playFromShelf: (i) => { if (!shelf[i]) return false; shelfSel = i; return startSketchPlay(shelf[i].sketch, shelf[i], 'shelf') },
+                    leave: () => leaveEditor(true),
+                    toShelf: () => setMode('shelf'),
+                    toAttract: () => { setMode('attract'); demo.sim = null },
+                },
             }
             exposeGame({
                 id: 'inklet',
