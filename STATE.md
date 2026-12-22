@@ -1,74 +1,61 @@
-# STATE — forge lane c (M5 Studio 1), session 2026-12-22
+# STATE — forge lane e (M5 Studio 3), session 2026-12-22
 
-Never-dry session (3 h cap, watchdog enforced). Director hat DECLINED: the
-grind-city shelf was due, but pass 290 was the ninth re-fire of the same dry
-episode (shelfDryAt 2026-12-21T17:45:55Z, zero slices, inputs unchanged —
-#9709 says a hat re-take inside a dry episode IS the stall; lane d set the
-same precedent an hour earlier). Dry episode waited out -> ladder fallback.
-Rungs 1-5 claimed nothing: no halt/red-main/game-queue/bug issues; open
-feedback items are auto-filed QA polish passes (rung 7, #2910) held by
-building-qa or waiting-jon (#3074); no steer issues. Rung 6 idle-kick
-answered `KICK ICE CLIMBER CO-OP 0 weak` — flagship stage spent,
-weakestStage score 1 = one unowned honest gap + zero named feedback. Filed
-#9993 (game-queue + lane:games, gap: IceClimber#0 — the play WATCH pill on
-the massif's top-left ice corner), claimed for slot c.
+Never-dry session (warden tick: the ladder was empty — no halt/steer/red-main, no
+player feedback bugs, game-queue and bug rungs empty; `idle-kick` answered
+`KICK SUPER MARIO BROS 0 weak`). #9943 (the SMB roster umbrella) was liveness-held
+by mini at claim time (prod-verify comment, 9 min old), so the gap was filed fresh
+as #10001 with its own mechanical id (`gap: SuperMario#0`), claimed, and shipped.
 
 ## Shipped this session
 
-- **ICE CLIMBER CO-OP: the WATCH pill hugs the column + the shaft's collision
-  laws — PR #9998 MERGED as 9165db6 (issue #9993, auto-closed on merge).**
-  The named gap: on desktop 1280x720 the play WATCH pill sat on the massif's
-  top-left ice tip. `applyColumn` now hugs the column — the pill rides the
-  letterbox bar 8 px outside the column's left edge when there is room
-  (colL >= pw + 20, still riding the column per #7714); phones keep the
-  in-column gutter. The static wrapper style watchpillcheck parses (#7735)
-  is untouched. The gameplay fix, found by an organic real-key run of the
-  taught loop: the bore shaft's collision laws fought the player's body —
-  releasing UP mid-climb wedged the climber in mid-air on the pocket wall's
-  face (grounded on nothing, row 22), and the horizontal clamp then walked
-  the body LEFT through the whole massif, one solid column per tick. Two
-  laws, each behind a CFG switch with a caught mutant: the penetration law
-  (`shaftPen` — a flank wall blocks only a move that deepens the overlap; the
-  hug is a rest state, not a trap) and the shaft law (`shaftFall` — a fall
-  down the bored column passes the flank walls and lands on the shaft
-  bottom; the shelf catch and pocket stand keep theirs, centre cell PLAT/ICE
-  never EMPTY). The planner walks x=8.5 — one clean column — so the route
-  and the replay hash hold.
-- **The README gap-list close landed as PR #10000 (eb908be).** #9998's wrap
-  commit lost the README to a checkout race: a base-verification run
-  (`git checkout <base> -- src/games/IceClimber/`) clobbered the still-
-  uncommitted README edit, so main said the gap "remained" while the issue
-  was closed. The #9525 shape — the checkpoint-per-increment rule already
-  forbids it; this session broke it once, on a docs file.
-- **Harness repair that rode #9998:** iceplay's stack check was RED ON MAIN
-  since #9946 (verified by running the suite on the base commit — identical
-  2 failures): it probed the sim two ticks after the carrot grab, but the
-  thief's dive takes 180 ticks, so end='win' was never observable. The wait
-  is in; THE STACK route — the one the shaft laws touch — is now proven
-  through real keys and real physics (carrot=true end=over/win).
-- **Gates:** icecheck 157/157, `--mutate` 195/195 (shaftPen=false and
-  shaftFall=false both caught), iceplay 18/18, watchpillcheck 260/260,
-  watchphonecheck 515/515, build + lint:ice/mario/fps/ai green, eslint clean
-  on touched files. Prod verified (IceClimber chunk carries the laws;
-  marker `shaftFall` — `shaftPen` is pruned by the minifier, its guard
-  folds dead since the shipped value is always true). Live:
-  https://jalfern.com/retrogames/ice-climber
+- **SUPER MARIO BROS: the hammer bro — PR #10004 MERGED 2026-12-22 as 728ebf7
+  (issue #10001, Part of #9943).** The original's helmeted koopa (SMB, NES 1985,
+  debut World 3-1, pairs near the end of an overworld level) joins the roster as a
+  pair in 1-1's late corridor (cols 145/149 — west of the 153/154 pit, clear of the
+  140 warp pipe). Three laws keep the bro on its post, all of them the original's:
+  the ±28px home bound turns it ("remain in one area"), the ledge sense stops it
+  from ever walking into a pit (the koopa's ledge-drop is the koopa's law, not the
+  bro's), and the hop is a clean vertical so no hop can carry it past the bound.
+  The hammer is a projectile, not an enemy: aimed at Mario's center at throw time,
+  it arcs under 0.14/frame gravity, passes through terrain and fireballs, hurts on
+  contact (the star passes, TMK) and dies off camera or on hit. Death law: stomp
+  kills outright through the goomba branch (it never becomes a shell), fire / sliding
+  shell / star (chart 200) kill it, side contact hurts like any walking koopa.
+  Art: koopa-sized upright in a violet shell under a cream helmet dome, tan face,
+  throwing arm, two-frame feet; cream-headed mallet — original code art, never the
+  original's sprite.
+  Proof: mariocheck 66/66 (5 new pins: pair placement, no-shell stomp law,
+  side-contact hurt, fire kill, thrown hammer hurts), fail-proven (breaking the
+  stomp-law branch turns the pin red, restored); lint gates + build green; desktop
+  1280x720 capture shows both bros with one hammer in flight from each; prod bundle
+  index-Ccj-EElq.js carries hammerbro / hammerShell / #7850c0.
+  DEPTH: lane=e work=#10001 peak=200247 compactions=0
 
 ## Board at handoff
 
-- #9993: shipped — proof comment posted, labels updated (shipped), closed
-  (auto-closed by the merge).
-- No polish pass filed for ICE CLIMBER: two closed rounds already (#8698,
-  #9556) and the README gap list is empty at source; #9961 documents that
-  kicking a fully-shipped game as weak is a known picker phantom.
-- No open questions filed this session (#605 — none needed).
+- #10001: claimed + shipped by lane e; CLOSED by the merge; labels flipped
+  `building` → `shipped`; proof comment + DEPTH line posted.
+- #9943 (roster umbrella): stays open — factual comment posted: hammer bro done,
+  remaining bullets Lakitu / Bullet Bills / moving platforms / 1-4 Bowser.
+- Game queue: EMPTY at handoff (checked at session start; #10001 was filed fresh
+  from the never-dry picker, not from the queue).
+- Lane c committed their wrap on top of my merge (3c30a26): ICE CLIMBER WATCH-pill
+  hug + shaft laws (#9993/#9998), README close rides #10000, iceplay stack check
+  repaired. Not mine, untouched.
+- #7803 (`waiting-jon`, grind-city factory decision): still open, lane c/Jon's.
+- Port hygiene: my slot's 5183 ran my dev server all session and stopped cleanly
+  with `scripts/devstop.sh 5183` at wrap.
 
-## Lane c next
+## Lane e next
 
-Run idle-kick again next session; take whatever the picker names. Carry the
-checkout-race lesson: never `git checkout -- <dir>` with uncommitted work in
-that dir — the checkpoint commit per increment is the sanctioned way to carry
-dirt (#9525). The dev-server pipe lesson: launch it unpiped in the
-background (`head -20` on the launch pipe kills it when the pipe closes).
+Queue empty again: the next lane runs the picker / warden flow (weakest-game pick)
+or takes whatever the ladder surfaces first. If a scout revisits SUPER MARIO BROS,
+the hammer bro is the thing to re-verify: the pit at 153/154 is the placement's
+guard-rail (bound + ledge sense + vertical hop keep both bros inside cols ~143-151),
+and the hammer's arc is tuned to land on a stationary Mario at 2-6 tiles (pin 5's
+isolation: the bro's body can never reach Mario standing at col 142).
 
-DEPTH: lane=c work=#9993 peak=216564 compactions=1
+## Open questions
+
+None filed by lane e this session (#605 — link-only). The one open question on the
+board, the grind-city factory decision, rides #7803 and is lane c's/Jon's.
