@@ -186,13 +186,17 @@ export default function Tidebell() {
                             </div>
                         </div>
                     </div>
-                    <div data-hud="right" className="flex flex-col items-end gap-2" style={{ maxWidth: '46%' }}>
+                    <div data-hud="right" className="flex flex-col items-end" style={{ maxWidth: '46%', marginTop: 'max(0px, calc(3.1rem - var(--rail-w, 0px)))' }}>
                         <div className="flex items-center gap-2 text-right text-sm leading-tight" style={shadow}>
                             <span style={{ maxWidth: 210 }}>{h.ob}</span>
                             {h.ang !== null && h.dist > 2 && <svg width="30" height="30" viewBox="-15 -15 30 30" className="shrink-0"><circle r="13.5" fill="rgba(14,20,38,0.75)" stroke={GOLD} strokeWidth="1.3" /><path d="M9 0L-5 6L-2 0L-5 -6z" fill={GOLD} transform={`rotate(${h.ang * 57.2958})`} /></svg>}
                         </div>
-                        <WatchButton on={watching} />
                     </div>
+                </div>
+            )}
+            {play && !paused && h && !h.menu && (
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                    <WatchButton on={watching} />
                 </div>
             )}
             {play && watching && !paused && <WatchToast style={{ top: 'calc(13.75rem + var(--sat, 0px))' }} />}
@@ -247,17 +251,15 @@ export default function Tidebell() {
                 </div>
             )}
             {screen === 'attract' && !err && (
-                <>
-                    <div className="absolute inset-x-0 top-0 flex flex-col items-center justify-center text-center pointer-events-none px-4" style={{ bottom: '30%', background: 'radial-gradient(ellipse 80% 66% at 50% 52%, rgba(8,18,38,0.62), rgba(8,18,38,0.28) 55%, rgba(8,18,38,0) 78%)' }}>
-                        <div style={{ ...shadow, fontSize: 'clamp(52px, 12vw, 124px)', lineHeight: 1, letterSpacing: '0.01em' }}>Tidebell</div>
+                    <div className="absolute inset-x-0 top-0 flex flex-col items-center justify-center text-center pointer-events-none px-4" style={{ bottom: '33%', background: 'radial-gradient(ellipse 80% 66% at 50% 52%, rgba(8,18,38,0.62), rgba(8,18,38,0.28) 55%, rgba(8,18,38,0) 78%)' }}>
+                        <div style={{ ...shadow, fontSize: 'clamp(44px, min(14vw, 19vh), 124px)', lineHeight: 1, letterSpacing: '0.01em' }}>Tidebell</div>
                         <div className="mt-3 italic" style={{ ...shadow, fontSize: 'clamp(17px, 2.600vw, 24px)', minHeight: '1.6em' }}>{LINES[line]}</div>
-                        <div data-opus className="mt-4 px-4 py-1 text-sm" style={{ border: `1px solid ${GOLD}`, borderRadius: 20, color: GOLD, background: 'rgba(8,14,30,0.6)' }}>Built by Claude Opus 5.6</div>
-                        <div className="mt-5 animate-pulse text-lg" style={shadow}>{saved ? 'Press any key or tap to go on' : 'Press any key or tap to begin'}</div>
+                        <div data-opus className="mt-3 px-4 py-1 text-sm" style={{ border: `1px solid ${GOLD}`, borderRadius: 20, color: GOLD, background: 'rgba(8,14,30,0.6)' }}>Built by Claude Opus 5.6</div>
+                        <div className="mt-3 animate-pulse text-lg" style={shadow}>{saved ? 'Press any key or tap to go on' : 'Press any key or tap to begin'}</div>
                         {saved && <button type="button" data-vc="new" className="pointer-events-auto mt-3 px-5 py-2 text-sm" style={{ ...PANEL }} onClick={() => tap('KeyN', 'n')}>Start again from the beginning (N)</button>}
                     </div>
-                    <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '20%' }}><AttractWatchButton /></div>
-                </>
             )}
+            {screen === 'attract' && !err && <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}><AttractWatchButton /></div>}
             {paused && <PauseOverlay game={HELP} badge="THE SEA ANSWERS" onResume={() => api.current.resume()} />}
             <VirtualControls visible={play && !paused && !(h && h.dead)} secondAction={{ label: 'BELL', code: 'KeyX' }} thirdAction={{ label: 'ROLL', code: 'KeyC' }} fourthAction={h && h.tool ? { label: h.tool, code: 'KeyV' } : null} fifthAction={h && h.tonic > 0 ? { label: 'TONIC', code: 'KeyQ' } : null} />
             <style>{'@keyframes tb-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}'}</style>
