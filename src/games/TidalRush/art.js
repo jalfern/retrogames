@@ -1051,7 +1051,7 @@ export function makeSki(colorHex) {
     flame.visible = false
     tilt.add(flame)
 
-    return { root, tilt, lean, flame, headPivot, arms, lowerBody, legs }
+    return { root, tilt, lean, flame, headPivot, arms, lowerBody, legs, hullMat }
 }
 
 // ---- spray + wake: one pooled additive Points buffer ---------------------------

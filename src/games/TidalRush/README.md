@@ -4557,11 +4557,18 @@ would notice:
    "▶ YELLOW LEFT · THE LINE". Render-only — the sim, the laws and the hash
    never see the mesh. Proven red once by hand: the lap condition broken takes
    the chip pin red (692/693), restored 693/693.**
-2. **OPEN — no rider select.** WR64 let the player pick their rider at the menu;
-   here KAI is the only seat (MAKO and TUNDRA are rivals, and the couch 2P seat
-   rides MAKO). Cosmetic in the original — the riders fly the same hull — but it
-   is a menu moment the original had and this port does not. Recorded, not
-   built: one build per session and the line wore the top gap.
+2. **CLOSED (#10115, mini QA) — the rider select rode the picker.**
+   ~~OPEN — no rider select. WR64 let the player pick their rider at the menu;
+   here KAI is the only seat~~ — the picker now carries a RIDER row (KAI ·
+   MAKO · TUNDRA chips wearing the fleet's own ink; `R` on the keyboard
+   cycles the same row) and the seat is worn at the line: hull 0 takes the
+   picked rider's ink, the swapped rival takes KAI's, and the booked field
+   takes the swapped names. Cosmetic in the original and here — the sim, the
+   laws, the hash and the wire never read colour or name; rooms keep the
+   net.js seat canon and the couch 2P seat owns MAKO (the cycle skips it
+   while 2P is seated, and seating 2P retires a MAKO pick). Known follow-up,
+   filed as its own polish pass: the picker's demo hull still previews the
+   KAI ink — the chips carry the pick until the race.
 
 Ruled out by play, recorded so round 8 does not re-hunt them:
 - **The corner-hulled rival at the start scramble (phone portrait + landscape,
