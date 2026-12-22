@@ -906,6 +906,44 @@ console.log('MYST — linking-book travel (#1031): the page cover, the seam, the
   ok(/devicePixelRatio/.test(jsx) && /drawLink\([\s\S]*?pw,\s*ph\)/.test(jsx), 'the starfield overdraws on a DPR-aware backing (2× crisp on phones)', '')
 }
 
+console.log('MYST — the arrival caption waits for the rider (#9911: no mid-flight landing)')
+{
+  const at = (node, flags) => ({ ...freshState(4242), node, flags: { ...(flags || {}) } })
+  // [node, spot, action, dest, flags] — every door the starfield carries you through
+  const DOORS = [
+    ['towerTop', 'mechanicalBook', 'click', 'mechanical', null],
+    ['library', 'fireplace', 'click', 'selenitic', { matchbook: true, burnedBook: true, link_selenitic: true }],
+    ['cabin', 'safe', 'click', 'stoneship', { safeOpen: true }],
+    ['cave', 'channelwoodDoor', 'move', 'channelwood', { starPanel: true }],
+    ['chanWheel', 'hubBook', 'move', 'cave', { wheelOpen: true }],
+    ['selenitic', 'retSelenitic', 'move', 'library', null],
+  ]
+  for (const [node, id, how, dest, flags] of DOORS) {
+    const arrival = NODES[dest].caption
+    const start = dispatch(at(node, flags), { t: how, id })
+    ok(start.state.link && start.state.linkT === LINK_TICKS, `${node}/${id}: the leap begins`)
+    ok(start.state.message !== arrival && start.state.linkCaption === arrival, `${node}/${id}: the seam carries the arrival line — the band still reads what came before`)
+    let f = start.state, silent = true, landed = false
+    for (let i = 0; i <= LINK_TICKS + 1 && !landed; i++) {
+      f = dispatch(f, { t: 'tick' }).state
+      if (!f.link) landed = true
+      else if (f.message === arrival) silent = false
+    }
+    ok(landed && silent, `${node}/${id}: silent through the whole field — the arrival line never lands mid-flight`)
+    ok(landed && f.message === arrival && f.linkCaption === null, `${node}/${id}: the rider settles and the arrival line reads at last`)
+  }
+  // a plain walk still reads its caption at once — the hold is for leaps only
+  const step = dispatch(at('dock'), { t: 'move', id: 'dockBeach' })
+  ok(!step.state.link && step.state.message === NODES[step.state.node].caption && step.state.linkCaption === null, 'a step into a new view reads its caption at once')
+  // the trap keeps its own flight voice (#838): the slam line reads, no held caption rides along
+  const trap = dispatch({ ...freshState(4242), node: 'library', flags: { whitePage: true } }, { t: 'click', id: 'redBook' }).state
+  ok(trap.message.startsWith('The cover slams') && trap.linkCaption === null, 'the trap flies on its own voice — the held line is no trap cargo')
+  // a leap saved in flight resumes landed AND read (#9911 × #7193)
+  const mid = dispatch(at('cabin', { safeOpen: true }), { t: 'click', id: 'safe' }).state
+  const snap = serialize(mid)
+  ok(snap.link === undefined && snap.linkCaption === undefined && snap.message === NODES.stoneship.caption, 'a leap saved in flight resumes landed AND read — the arrival line is not lost to the reload')
+}
+
 console.log('MYST — the trap books fly (#838: red and blue starfields before the fate screens)')
 {
   const at = (flags) => ({ ...freshState(4242), node: 'library', flags: { ...(flags || {}) } })
