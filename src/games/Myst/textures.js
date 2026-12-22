@@ -81,6 +81,12 @@ export const PAL = {
   mechG: (v) => mix([52, 32, 16], [142, 98, 50], v),
   chandG: (v) => mix([30, 36, 20], [84, 96, 54], v),
   stoneG: (v) => mix([26, 30, 36], [88, 96, 104], v),
+  // #9835 — the Stoneship arrival's bed: the same wet-slate family as stoneG
+  // (blue over green over red) with 2-3x the linear headroom. The shore tint
+  // multiplies the bed by ~0.45x the sea's teal, and stoneG's low albedo read
+  // as a void under it; the deck and observatory keep stoneG, dry above the
+  // tint band. #7885's pairwise ground distances stay intact.
+  slateG: (v) => mix([50, 56, 76], [140, 148, 176], v),
   shelf: (v) => mix([30, 18, 10], [96, 60, 32], v),
   pageR: (v) => mix([70, 8, 10], [190, 40, 34], v),
   pageB: (v) => mix([10, 18, 70], [40, 70, 190], v),

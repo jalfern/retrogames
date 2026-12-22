@@ -345,7 +345,8 @@ was played as a player would — attract on a real key, a desktop tour of all 28
 settled arrival frames at 1280×720 with ray probes naming the surfaces under
 the suspect pixels, and the suspect frames read at full resolution; zero
 pageerrors across every run. Bullet 1 is the top gap: built + shipped in this
-PR. Bullet 2 stays open. Ruled out by probe, not by eye: the towerBase drum
+PR. Bullet 2 stays open as of this note; closed after it by the QA lane
+(#9835, slateG arrival bed). Ruled out by probe, not by eye: the towerBase drum
 (the BackSide shell is real and lit — the frame reads as a dim stone drum, not
 open sky), the selGate/selTop foreground sheets (the gravel beds seen at a
 0.3-unit grazing angle, closed twice before — #9016/#9361 — and the beds'
@@ -374,6 +375,14 @@ curbs and boulders do read at the lip), and the selTop moon's pale neighbour
    the bottom ~45% of the frame: the island ends at the waterline and the ground
    under the player's feet is a void, not slate. The sea, the moored hull and
    the observatory all read; the frame's foreground does not.
+   **CLOSED by QA lane gpu3090 (#9835)** — the arrival bed now wears its own
+   slate: `PAL.slateG`/`TX.slateG`, the same blue-over-green-over-red family as
+   `stoneG` with 2-3x the linear headroom, on the stoneship `terrainField`
+   only, so the shore tint's ~0.45x teal multiply lands as readable wet dark
+   slate instead of a void; the deck and observatory keep dry `stoneG` and
+   their reads do not move. Arrival-pose census of the bottom 45%: mean luma
+   24.9 → 38.1, near-black share 0.588 → 0.022. #7885's ground laws re-pointed
+   at slateG and still green (mystcheck 1207/1207, mystviewcheck 105/105).
 
 Scout notes (SCOUT MYST rotation #13, #9734, slot a, 2026-12-21): the island
 was played as a player would — attract tours on real keys, a desktop tour of
