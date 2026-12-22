@@ -70,9 +70,13 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-22T13:05:00Z",
-    "found": 1,
-    "note": "scout (QA EMBERWOOD round 15, #9799, studio): played as a player - desktop attract + real-key wander at 1280x720, shop leg at the town NPC, phone leg at 390x844 with touch. Gap: on every portrait screen the bottom ~10% of the frame was a dead plum band (the clear colour #352631) under the island - the tilted portrait frustum (#959 viewH ~606) starts its bottom-edge rays BELOW the horizontal skirt plane, so they hit nothing at any plane extent; the #7727 margin read as a stamp on dead space at the frame edge. Fix: skirt plane + grain repeat follow k (perch byte-identical) and scene.background now wears each screen's skirt outer falloff stop (ground x 0.22), so the band reads as the margin continuing; emberwoodcheck snowline far-band floors recalibrated to the darkened margin (461/461)."
+    "last": "2026-12-22T16:40:00Z",
+    "found": 0,
+    "note": "scout (SCOUT EMBERWOOD round 17, #10059, slot e): played as a player - attract cold load with and without a save (CONTINUE LAST JOURNEY + OR PRESS L), a desktop organic town walk on real keys (shop panel open from adjacency: 5 rows + A BUY/B LEAVE; the elder gift bubble fires on a real walk + A), an organic FERN HOLLOW fight that died honestly to a tuskroot charge (death burst, heart wear, arc + hitstop), the dark-room lantern pool in d1-e0 and the Maw room, all four bosses at rest (Maw open/closed sprite tell, Wyrm spine-tail arc, Cinderhawk roost), act-two ASHFELL regional palette + snowfall + dead-wood margins and HOLLOW SPIRE II, the water idiom on four screens, phone legs 390x844 (tap-to-start, stick + BOMB/ACT chips, in-flow HUD, skirted margins) and 844x390 with a trusted CDP stick drag that moved the hero, the phone pause pager, the win card (THE EMBER HEART + CLIMB ASHFELL) and the WATCH seat (bot walked the proof route to ow-10); zero pageerrors on every leg. found: 0 - the written list is spent (30/30 closed) and every surface a player touches reads and works at play distance. Eight stumble surfaces ruled out and recorded in the README so round 18 does not re-hunt them: the dungeon blue tile with a pale object is a legit ~ water tile under a gliding sheen band; the flat brown slab inside a lantern pool is a lit wall-block top face (the row data ##); the cyan orb is an enemy from the room roster and the hero-feet cyan is not a warp (ow-20 warp is (2,2) only) - left cosmetic at the rule-8 third-probe stop; the Maw vulnerability tell is one-sided but legible (open = glowing orange maw + teeth, art.js T.maw); the perched Cinderhawk reads mammalian in one dark-room frame but is a crested raptor with ember beak and the room sign teaches the rule; the elder hail radius covers adjacency (a 2-tile stand says nothing, by law); the FERN HOLLOW death was a straight-line walk into a charge lane with a fresh kit (driver, not room law); and the shop dim gate (#8486) stands in emberwoodcheck. No game code owed: a scout finding nothing says so and ships the record.",
+    "issues": [
+      "#9799",
+      "#10059"
+    ]
   },
   "GrindCity": {
     "last": "2026-12-22T04:00:00Z",
@@ -107,7 +111,9 @@
   "CometDriftHD": {
     "last": "2026-12-22T13:42:00Z",
     "found": 0,
-    "issues": ["#10009"],
+    "issues": [
+      "#10009"
+    ],
     "note": "scout (COMET DRIFT HD round 5, #10009, slot c): played as a player - 10 browser sessions, zero pageerrors. Coverage closed: phone legs both aspects end to end (tap-to-start, stick throttle+steer, DRIFT chip on trusted CDP touch engages drift - driftT 33; the tap rect must be the innermost face - the pad-bar wrapper is the miss round 4's scout hit too), the cup ceremony (arm, leg-1 prover win with GP point spacing + standings, break walks leg 2, seat-is-one-leg law #1637 confirmed in code and play), keyboard path via pure pursuit (P4, v 8.4, max|lat| 54 - the organic-bot failures before it were bot error: 0.4 s held steer = 71 deg + ~120 u lateral, Node-measured), WATCH prover won gulch 4 laps in-browser with ladder charge 110/tier 2 and finishes all four courses in Node (sandbank 9334 ticks, corkscomb 11882), sandbank browser world-speed 60 ticks/s = real-time, takeover + pause card + end table + splits hold. found 0: every beat works or is cited law (wall-pin crawl+slide #1498/#542/#1718/#8751; full-lock feel #1857/#431; seat-is-one-leg #1637). The portrait wall-pin frame that loses the kart behind the berm is owned #8624's burial family - drive-reachable witness noted to that issue (ledger 7952679672), not re-filed; its real-device pass still gates any renderer change."
   },
   "ArmorOptional": {

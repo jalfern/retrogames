@@ -784,3 +784,54 @@ shell-side reads only; `hashState` never hashes it), so it is not state a port
 must reproduce. Positions, HP, items, flags, enemies, projectiles, blocks,
 doors, shop and screen are all pinned per tick — the `screen` field is what
 makes level changes diffable.
+
+## Scout notes (SCOUT EMBERWOOD rotation #17, #10059, slot e, 2026-12-22): found: 0
+
+The vale was played as a player would, end to end: attract cold load with and
+without a save (the CONTINUE LAST JOURNEY button + "OR PRESS L" answer), a
+desktop organic town walk on real keys (the shop panel opened from adjacency
+with its five rows and A BUY / B LEAVE; the elder's gift bubble fired on a
+real walk plus A), an organic FERN HOLLOW fight that died honestly to a
+tuskroot charge lane (death burst, heart wear, the slash arc and hit-stop),
+the dark-room lantern pool in BRAMBLE HOLLOW I and THE MAW, all four bosses at
+rest (the Maw's open/closed sprite tell, the Wyrm's spine-tail arc, the
+Cinderhawk's roost), act two's ASHFELL ASCENT regional palette with its
+snowfall and dead-wood margins plus HOLLOW SPIRE II, the water idiom on four
+screens, both phone legs — 390x844 (tap-to-start, stick + BOMB/ACT chips,
+in-flow HUD, skirted margins) and 844x390 with a trusted CDP stick drag that
+moved the hero — the phone pause pager, the win card (THE EMBER HEART and
+CLIMB ASHFELL) and the WATCH seat (the bot walked the proof route to the
+shrine); zero pageerrors on every leg. **found: 0** — the written Honest-gaps
+list is spent (30/30 closed) and every surface a player touches reads and
+works at play distance. Eight fresh-pass stumble surfaces are ruled out here,
+recorded so round 18 does not re-hunt them:
+
+1. The dungeon's blue tile with a pale object inside (BRAMBLE HOLLOW I,
+   (3,7)-(4,8)) is a legitimate `~` underground water tile under a gliding
+   sheen band — the same idiom as the Fern Hollow lakes and the Spire II
+   pool, not a sunken chest (the legend and `SOLID_TILES` own it).
+2. The flat brown slab inside a lantern pool (d1-e0 at (6,4)-(7,5), d2-f4 at
+   (3,5)) is a solid wall block's lit top face — the row data's `##` at
+   exactly those tiles — not a hole in the floor.
+3. The cyan orb beside the hero in ASHFELL ASCENT is an enemy from the room
+   roster (the pod at (9,5)), and the cyan at the hero's feet is NOT a warp:
+   ow-20's only warp is (2,2) and standing on it never teleported. Left
+   cosmetic at the rule-8 third-probe stop — a player sees colour, not a
+   broken rule.
+4. The Maw's vulnerability tell is one-sided but legible: open = a glowing
+   orange maw with teeth (`art.js` `T.maw.open`), closed = a plain armoured
+   ball. The clank and the thorn cycle carry the rule.
+5. The perched Cinderhawk reads mammalian in ONE dark-roost frame at play
+   distance; the sprite is a crested raptor with an ember beak and folded
+   wings (`art.js` `T.hawk.perch`), and the room's sign teaches the strike
+   rule. Not filed on a single frame.
+6. The elder's hail radius covers adjacency (tier-2 catch, 24 px): a two-tile
+   stand says nothing by law, and an organic walk plus A fired the gift.
+7. The FERN HOLLOW organic death was a straight-line walk into a tuskroot
+   charge lane with a fresh kit — driver error, not a room law (the slack
+   rule governs puzzle titles).
+8. The shop's cannot-afford dim gate (#8486) stands in `emberwoodcheck`; the
+   panel at an empty purse shows the selection highlight on row one and the
+   dims were not re-litigated from one frame.
+
+No game code owed: a scout that finds nothing says so and ships the record.
