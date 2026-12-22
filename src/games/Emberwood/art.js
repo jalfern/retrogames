@@ -1112,18 +1112,23 @@ export function makeTextures() {
     T.glint = (() => {
         const [c, g] = mk(8, 3)
         // a soft sun-dash: bright core row fading at both ends with a faint
-        // halo above and below — the shimmer the still pond was missing
+        // halo above and below — the shimmer the still pond was missing.
+        // Round 12 (#9799): the glare family carries the SUN's colour
+        // temperature — dusk amber (look page: "dusk-amber sun over vale
+        // green", sun light 0xffc987), not ice blue. Cool white over cool
+        // blue water read as a grey smudge at chase distance; warm gold
+        // over the same water reads as sunlight on water.
         const alphas = [0.12, 0.45, 0.9, 1, 0.9, 0.45, 0.12, 0]
         for (let x = 0; x < 8; x++) {
-            g.fillStyle = `rgba(234,249,255,${alphas[x]})`
+            g.fillStyle = `rgba(255,236,186,${alphas[x]})`
             g.fillRect(x, 1, 1, 1)
             if (alphas[x] > 0.4) {
-                g.fillStyle = `rgba(234,249,255,${(alphas[x] * 0.5).toFixed(2)})`
+                g.fillStyle = `rgba(255,236,186,${(alphas[x] * 0.5).toFixed(2)})`
                 g.fillRect(x, 0, 1, 1)
                 g.fillRect(x, 2, 1, 1)
             }
         }
-        g.fillStyle = '#ffffff'
+        g.fillStyle = '#fff6dd'
         g.fillRect(3, 1, 2, 1)
         return c
     })()
@@ -1135,10 +1140,13 @@ export function makeTextures() {
         const [c, g] = mk(64, 64)
         g.translate(32, 32)
         g.scale(1, 0.333) // squash the disc into a flat glare band, not a ball
+        // Round 12 (#9799): the glare carries the sun's colour — warm gold
+        // like T.glint, not ice blue. Cool white over cool blue water read
+        // grey at play distance; the look page's promise is a dusk-amber sun.
         const grad = g.createRadialGradient(0, 0, 2, 0, 0, 30)
-        grad.addColorStop(0, 'rgba(232,249,255,0.95)')
-        grad.addColorStop(0.45, 'rgba(190,232,250,0.5)')
-        grad.addColorStop(1, 'rgba(190,232,250,0)')
+        grad.addColorStop(0, 'rgba(255,243,209,0.95)')
+        grad.addColorStop(0.45, 'rgba(255,222,150,0.5)')
+        grad.addColorStop(1, 'rgba(255,222,150,0)')
         g.fillStyle = grad
         g.fillRect(-32, -96, 64, 192)
         return c
@@ -1150,12 +1158,14 @@ export function makeTextures() {
     // scales it out from the glint's position as the ring travels.
     T.ripple = (() => {
         const [c, g] = mk(32, 32)
+        // Round 12 (#9799): the ring belongs to the glint that threw it, so
+        // it wears the sun's warm gold too — same family as T.glint/T.sheen.
         const grad = g.createRadialGradient(16, 16, 1, 16, 16, 16)
-        grad.addColorStop(0, 'rgba(214,240,252,0)')
-        grad.addColorStop(0.62, 'rgba(214,240,252,0)')
-        grad.addColorStop(0.74, 'rgba(228,248,255,0.9)')
-        grad.addColorStop(0.84, 'rgba(186,228,248,0.4)')
-        grad.addColorStop(1, 'rgba(186,228,248,0)')
+        grad.addColorStop(0, 'rgba(255,240,205,0)')
+        grad.addColorStop(0.62, 'rgba(255,240,205,0)')
+        grad.addColorStop(0.74, 'rgba(255,238,196,0.9)')
+        grad.addColorStop(0.84, 'rgba(255,224,158,0.4)')
+        grad.addColorStop(1, 'rgba(255,224,158,0)')
         g.fillStyle = grad
         g.fillRect(0, 0, 32, 32)
         return c

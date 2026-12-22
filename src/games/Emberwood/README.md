@@ -597,6 +597,20 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   (`msgT = 0`). The open-field cue is untouched (draws with a kit, says so
   without). `emberwoodcheck` 6g pins all three edges plus the regression half,
   proved red by reverting the gate.)
+- **(scout 2026-12-22, #9799 round 12) The pond's sun-glare family rendered
+  in ice blue.** #7844's machinery survived to play distance — sheen glide,
+  glints, ripple rings — but the textures were painted cool-white
+  (glints `rgba(234,249,255)`, sheen `rgba(190,232,250)`), so under the
+  dusk-amber sun (`0xffc987`) the "gliding sun sheen" read as grey smears on
+  blue paint at chase distance: the town's centrepiece lost the one element
+  the look page says gets real care. — **FIXED by this PR** (#9799):
+  `T.glint`, `T.sheen` and `T.ripple` now carry the sun's warm gold (glint
+  `rgba(255,236,186)`, sheen `rgba(255,243,209)`→`rgba(255,222,150)`, ripple
+  `rgba(255,238,196)`); foam stays white — spray is white by nature.
+  Render-only: the same seeded `:glints`/`:sheen`/`:foam` streams, same
+  alphas, hue only — the sim, solver and bot never see these textures.
+  Before/after at 1280x720 chase distance: cool-grey dashes → warm-gold
+  dashes, pale ice ring → golden ring.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 

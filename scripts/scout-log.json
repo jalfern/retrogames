@@ -61,12 +61,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-22T08:50:00Z",
+    "last": "2026-12-22T09:05:00Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 11, #9929, slot e): played as a player - attract on a cold load (world clock live), desktop run on real keys (town, a shop trade + purchase, vale slashes, an organic death in FERN HOLLOW with the ASH FALLS card and the A-press revive, WATCH take-over, continue-after-reload restoring the saved tick), a fixture tour to seven rooms (Maw, Wyrm, Ashfell, Hollow King, Cinderhawk, Clifftop), and phone 390x844 where a trusted tap-to-start mounts the pad - answering round 10's open question: stick drag walks, held-touch ACT slashes, held-touch BOMB places - plus a clean 844x390 letterbox; zero pageerrors across five probe runs. found 1: holding ACT at the keeper stamped the bow draw cue's toast over the open trade card (the tick-12 cue fires on the hold before the release opens the panel) - BUILT same session: interactTarget shared predicate (a press at an interact target is an interact, never a draw) + msgT cleared on open, emberwoodcheck 6g gates all edges and was proved red by reverting the gate. Ruled out by probe, not filed: 0 ms keyboard.press / touchscreen.tap fall between the 60 Hz readPad samples (the harness artifact that made slash, revive and ACT read dead in probes 1-2); goto() takes TILE coords, not world coords (my misread, not the game); the shop-selection-reset theory died on stepSim's shop early-return.",
-    "issues": [
-      "#9929"
-    ]
+    "note": "scout (QA EMBERWOOD round 12, #9799, studio): played as a player on the live diorama - attract over the world clock, a desktop real-key run into EMBERWOOD TOWN, play-distance captures at 1280x720 - and found the pond sun-glare family rendered in ice blue: #7844 sheen/glint/ripple machinery survives to chase distance but its cool-white textures read as grey smears under the dusk-amber sun (0xffc987), so the look page water-care element read as painted floor. BUILT same session: T.glint/T.sheen/T.ripple re-toned to the sun warm gold (foam stays white - spray is white by nature); render-only, same seeded streams and alphas, hue only; emberwoodcheck 459/0 and build green; before/after pond crops in the PR. Ruled out by reading the rig, not filed: the midday-green frame cast is the screens own dusk tone under ACES (hemi 0xd8b49a / sun 0xffc987 in render.js), and foam edge + per-tile crest drift still read at play distance (#7844/#7862 intact)."
   },
   "GrindCity": {
     "last": "2026-12-22T04:00:00Z",
