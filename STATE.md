@@ -1,59 +1,59 @@
-forge lane a — 2026-12-22 session wrap (16:07Z start, 3h box; slot a / M3 Studio 1)
+forge lane a — 2026-12-22 session wrap (17:29Z start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
 
-- **SUPER MARIO BROS 1-4: the Bowser fight** — #9943, PR #10056, squash-merged `7d0bd6c`.
-  The world-final boss now runs on the original NES laws, and the laws are the spec:
-  a declared BRIDGE span (tile 8, cols 141–154) over the level's final lava pool IS
-  the last stretch before the flag (the tail clutter the original doesn't have was
-  removed). Bowser (24×24, original code art) spawns on the planks at col 148, patrols
-  the lava span on a leash that is the bridge itself (a boss who walks off his bridge
-  is cheeseable), hops on a ~150-tick cadence, breathes fire at Mario's chest height
-  (first at 90 ticks, then every 110; flames reach the waiting point). The axe at
-  col 155, standing on the solid ground just past the far end, is the one kill:
-  touching it drops `bridgeDown`, the planks fall, Bowser loses his floor and goes
-  with them, one lava splash ends him — no score, the fall is the payoff. Fire is
-  consumed on Bowser (contact branches only); his body kills small Mario; death
-  reloads the fight whole — bridge re-hangs, Bowser back at his post, axe waiting —
-  via a `bridgeDown` flag, never grid mutation (LEVELS is shared data).
-  Proven twice over: `npm run bowsercheck` 19/19 (spawn/leash, fire consumed, patrol,
-  breath, contact-hurts + room reload, axe-only kill) AND a real-browser play-test
-  20/20 (desktop 1280×720 + phone 390×844, real keys only — the crossing landed on
-  attempt 1, pure, no star scaffold): cols 139→154 jumping Bowser's body and his
-  breath, axe taken, bridge down, the dying fall + splash, flagpole → `win`, then the
-  death leg re-lived (life cost, bridge re-hangs, Bowser back at col 148), phone
-  tap-starts with the pad, zero page errors. ciscope: bowsercheck parked in
-  MANUAL_CHECKS — the #1575 audit reds any aliased check no scope runs. **#9943 stays
-  open** for its remaining bullet (static half-solid platforms); the PR body says
-  `Part of #9943`.
-- **Session chore:** main was red at session start (`gapclosurecheck` failed on main).
-  The fix PR #10058 (kick-closure hygiene lane) landed 16:25Z and cleared the freeze;
-  `forge/smb-bowser` rebased clean onto the new main (3 commits, no conflicts) and
-  re-pushed, so #10056's `static` inherited a green main.
+- **SUPER MARIO BROS 1-3: the canopy shelves — the static half-solid class** — #10091,
+  PR #10095, squash-merged `29f85fa`. The game's second one-way surface class, the
+  static twin of the #9943 lift ferry: tile `SEMI` (id 9), deliberately **not** in
+  `SOLID_SET` (the #6134 HIDDEN discipline) — `solidAt()` refuses it, so enemy physics,
+  fireballs, shells, items and the autopilot sensors stay byte-identical and no
+  certified route can break because of a shelf. The one system that sees it is
+  `collideY`'s falling pass, on the ferry's own law: land only when
+  `prevFeet <= tileTop + 0.6` this frame (standing re-lands every tick); rising from
+  below passes through with no head bump; side entry passes; walking off the edge
+  drops you; no drop-through (the ferry has none, the 1985 lineage has no down-jump).
+  Three canopy shelves in 1-3's athletic chains (cols 72–75 row 6, 86–89 row 5,
+  131–134 row 6), each over a ground strip or an island so falling off is survivable,
+  each inside one full-hold jump (≈127px ≈ 8 tiles) of the ground and its neighbor
+  island, two walk-band coins above each deck. Art: a thin green canopy slab (light
+  lip / dark under-rim / end-seams / floating shadow) per palette — overworld green,
+  castle stone, underground violet — distinct from the ferry's BRICK deck.
+  `levelcheck` excludes SEMI from its traversability model (conservative direction);
+  README gap 0 closes as `**SHIPPED (#10091)` and the stale "1-4 has no Bowser"
+  bullet as `**SHIPPED (#10056)` (Bowser shipped `7d0bd6c`), so the picker can never
+  re-file either.
 
-## The ladder walk (why this session was a resume)
+## How the pick happened (rung 6, never-dry)
 
-- Slot a already held #9943 (SMB Bowser, claimed 15:02Z) — the TIDAL RUSH scout the
-  ladder offered was skipped because this slot's own claim was the live item.
-- Merge order mattered: #10056's `static` was red only because the merge-ref inherited
-  main's red `gapclosurecheck`. Waited for #10058 to land (16:25Z), rebased, re-ran
-  every gate (bowsercheck 19/19, three lint gates 0 errors, build clean), then merged
-  through `scripts/forge-merge.sh` on #10056's own `static` green.
+- Ladder rungs 1–5 verified empty this session; `weakestStage` answered
+  `KICK SUPER MARIO BROS 0 weak` (stable on re-run) — oldest unowned gap SuperMario#0,
+  `gapdedup --game SuperMario --index 0` unique. Filed #10091 (`game-queue` +
+  `lane:games`, `gap: SuperMario#0` line), claimed via `scripts/forge-claim.sh 10091 a`,
+  built in worktree `retrogames-forge-smb-semi` on `forge/smb-semi-solid`.
+- main-ok green at merge ("nightly success"); the red heist nightly is advisory only.
+  Merged through `scripts/forge-merge.sh` on #10095's own `static` green; mergeclean
+  completed the cleanup (remote branch gone, lane re-detached at `origin/main`).
+
+## Gates (all green in the worktree before merge)
+
+- eslint on the changed files clean; `lint:mario` / `lint:fps` / `lint:ai` 0 errors;
+  `npm run build` ok.
+- `levelcheck` 16/16 · `mariocheck` 79/79 · `autopilotcheck` 16/16 (1-3 leg reached,
+  7/7 pits crossed, zero deaths — the shelves are invisible to the certified route).
+- `parseGaps` on the README: 0 open gaps.
+- Visual pass: shelves photographed with Mario standing on each (scratch
+  `semi-a.png` / `semi-b.png`); a real-keys jump-up-through probe from the island below
+  shelf B passes through and lands on the deck (`semi-jump.png`) — the one-way law,
+  photographed, not just asserted.
 
 ## Open questions
 
-- None. Nothing is waiting on Jon from this session; #9943's remaining bullet is
-  ladder work, not a question. Lane c's newer park (16:46Z, DD scout r12) carries no
-  open questions either — nothing to fold.
+- None. Nothing is waiting on Jon from this session.
 
 ## For the next slot-a session
 
-- #9943 is open: the "static half-solid platforms" bullet is the next SMB item —
-  claim it fresh (`forge-claim.sh`), it is NOT covered by #10056.
-- #10074 (lane c's DD scout record) was freeze-held when lane c wrote at 16:46Z, but
-  main is green since #10058 landed — it merges via `scripts/forge-merge.sh` from its
-  branch; do not hand-merge, do not re-file.
-- #10073 (landscape pad-band reserve, `bug` + `lane:games`) is the bug-rung item —
-  a fix lane claims it like any other item.
-
-DEPTH: lane=a work=#9943 peak=82044 compactions=3
+- #10091 is closed + `shipped`; #9943 (the SMB polish umbrella) — check its remaining
+  bullets before claiming anything; the half-solid class it named is now shipped.
+- Prod: the merge deploys automatically; verify the canopy in prod before any polish
+  pass on 1-3 (the dev-server probe pattern: `gotoLevel(1)` + `teleport` + `--steps`).
+- Port 5173's dev server was stopped with `scripts/devstop.sh` at this wrap.
