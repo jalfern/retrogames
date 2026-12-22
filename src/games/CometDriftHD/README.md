@@ -292,6 +292,29 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#9925 scout slot a 2026-12-22, round 4): the drift spark + dust
+  trail never read on screen — the sim's signature feedback existed but the
+  look didn't:** the pools drew every frame (`renderer.info.render.points` =
+  1276 with sparks + dust + stars live), but at the shipped sizes (sparks
+  0.13, dust 0.42) the additive soft dots rasterized as ~9 px smudges on
+  bright sand — the tier-tinted drift cue was invisible at race distance.
+  A forced-size ring poke proved the pool machinery sound (matrix, drawRange,
+  needsUpdate all live) and the sizes now ship raised (sparks 0.30, dust
+  0.62; lite 0.34/0.7) with the same soft-dot look. Verified on a real
+  drift run at 1280x720: the gold spark trail and tan dust puffs read behind
+  the kart on the WebGL2 path — which is every iOS/Android browser and every
+  Firefox desktop.
+- **OPEN — the WebGPU backend drops every point primitive silently (#9925
+  scout slot a 2026-12-22, diagnosed, not root-caused):** on the
+  WebGPURenderer path no Points draws at all — sparks, dust, the star field —
+  regardless of material, map, size, depthTest or render order, with the CPU
+  buffers proven alive by census. Meshes (the #478 streak quads) survive;
+  only Points vanish, so the size fix above only lands on the WebGL2 path.
+  Next lane: reproduce with a plain-red 22 px Points beside the kart (the
+  scout's `fxFresh` probe), then either fix the TSL-bloom Points path or fall
+  back to streak quads for the pools. Evidence chain: this section +
+  `scripts/scout-log.json` → `CometDriftHD`.
+
 - **CLOSED (#9866, slot e 2026-12-21 — the run-off frame; scout slot c's
   #9851 round 3 gap):** the portrait race lost the player's kart to the
   frame edge in the run-off, and the seat that hid it was only half-pinned

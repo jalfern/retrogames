@@ -746,8 +746,14 @@ export default function CometDriftHD() {
             })
         })()
 
-        const sparks = makePool(lite ? 260 : 700, lite ? 0.16 : 0.13)
-        const dust = makePool(lite ? 200 : 520, lite ? 0.5 : 0.42)
+        // scout #9925: the shipped sizes (0.13/0.42) rasterized as ~9px additive
+        // smudges on bright sand — the drift feedback existed in the sim but
+        // never read on screen. A forced 0.6 ring test proved the pools draw;
+        // these sizes keep the soft-dot look and make it legible at race
+        // distance on the WebGL2 path (see README Honest-gaps: the WebGPU
+        // backend drops point primitives entirely — separate gap).
+        const sparks = makePool(lite ? 260 : 700, lite ? 0.34 : 0.3)
+        const dust = makePool(lite ? 200 : 520, lite ? 0.7 : 0.62)
         dust.points.material.map = tex(dotTex())
         sparks.points.material.map = tex(dotTex())
         dust.points.material.blending = THREE.NormalBlending
