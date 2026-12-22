@@ -34,6 +34,7 @@ const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
 const MUTATE_SEAT = args.includes('--mutate-seat')
+const MUTATE_RUNOFF = args.includes('--mutate-runoff')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
@@ -71,19 +72,21 @@ if (MUTATE) {
     })
 }
 
-// #7894 who mutant: send the three player-feedback gates back to 'PLAYER' —
+// #7894 who mutant: send the four player-feedback gates back to 'PLAYER' —
 // but the shared sim names the player kart 'COMET' (sim.js PLAYER = { name:
-// 'COMET' }, events carry who: k.name), so the bump thud, the lap chime and
-// the best-lap ledger all go deaf. This run MUST redden the name pin and both
-// browser gates below.
+// 'COMET' }, events carry who: k.name), so the bump thud, the lap chime, the
+// best-lap ledger AND the spin shake all go deaf ('PLAYER' is nobody's name —
+// #9866 found the spin gate had been deaf to every spin the sim could emit).
+// This run MUST redden the name pin and both browser gates below.
 const W1 = "if (ev.e === 'bump' && ev.who === 'COMET')"
 const W2 = "if (ev.e === 'lap' && ev.who === 'COMET') { audioController.playTone(880"
 const W3 = "if (ev.e === 'lap' && ev.who === 'COMET' && ev.t > 60)"
+const W4 = "if (ev.e === 'spin' && ev.who === 'COMET')"
 let whomutat = false
 let whoPrev = null // #8051: served-module hash BEFORE the plant (delivery baseline)
 if (MUTATE_WHO) {
     let wsrc = readFileSync(SHARD, 'utf8')
-    for (const w of [W1, W2, W3]) {
+    for (const w of [W1, W2, W3, W4]) {
         if (!wsrc.includes(w)) { console.error(`MUTATE_WHO: gate not found — probing stale code: ${w}`); process.exit(2) }
         wsrc = wsrc.replace(w, w.replace("'COMET'", "'PLAYER'"))
     }
@@ -472,6 +475,32 @@ if (args.includes('--mutate-spin')) {
         if (spinmutat) {
             pull(SCENE)
             console.log('  ..    spin mutation restored')
+        }
+    })
+}
+
+// #9866 run-off seat law mutant: kill BOTH law bodies — the shake scale
+// returns the identity and the aim blend returns 0. The Node law gates MUST
+// report a FAIL under this run (the phone run-off audit reddens the same way
+// under its own --mutate-runoff).
+const RL1 = '    return d <= off ? 1 : off / d'
+const RU1 = '    return 1 /* runoffmut */'
+const RL2 = '    return (Math.cos(sa) - ct) / (1 - ct)'
+const RU2 = '    return 0 /* runoffmut */'
+let runoffmut = false
+if (MUTATE_RUNOFF) {
+    let rsrc = readFileSync(SCENE, 'utf8')
+    for (const [l, u] of [[RL1, RU1], [RL2, RU2]]) {
+        if (!rsrc.includes(l)) { console.error(`MUTATE_RUNOFF: law line not found — probing stale code: ${l}`); process.exit(2) }
+        rsrc = rsrc.replace(l, u)
+    }
+    plant(SCENE, rsrc)
+    runoffmut = true
+    console.log('  ..    mutated: the run-off seat laws are dead — the Node law gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (runoffmut) {
+            pull(SCENE)
+            console.log('  ..    run-off mutation restored')
         }
     })
 }
@@ -2615,6 +2644,85 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     ok(hd.includes('seatBankAt(k.idx, k.lat || 0)'), 'index.jsx eases the kart roll through the seat law (#8967)')
 }
 
+// ---- #9866: the run-off frame laws ------------------------------------------------
+// The portrait run-off gap (CometDriftHD#0): a kart seated past the #8542
+// wall-band clamp (the deterministic seat — runoffSeat, lat = wallLatAt - 1,
+// the sand side of the wall law) plus the sim's OWN spin slides the chase
+// eye off the kart's column, and the narrow portrait slit (~32° hfov at
+// 390x844) turns the lateral slide into a kart out of frame — measured
+// pre-law: |kartNdc.x| 3.84 at 390x844 on the clamp-reconstruction frames,
+// 1.72 on the crash shake alone. Two pure laws in scene.js spend the seat
+// (RUNOFF_SEAT = 0.5 NDC): seatScale caps the shake's lateral jitter at the
+// seat's own offset; blendForAngle pulls the aim to the kart by the least
+// unit-direction blend that lands it AT the seat angle. Both are aspect
+// arithmetic, not a flag: wide aspects absorb every shipped amplitude
+// (desktop's seat offset is 4.68u — past the spin's 4.4u half-amplitude),
+// so desktop/landscape are the identity by construction. The browser pair
+// (cometdrifthdphonecheck's run-off audit) grades the composed result on
+// both aspects; here the law arithmetic is graded against its own measured
+// anchor, and the residual law across the whole angle range. --mutate-runoff
+// kills both bodies; these gates MUST report a FAIL under that run.
+{
+    const runoffUrl = new URL('../src/games/CometDriftHD/scene.js', import.meta.url).href
+    const m = await import(`${runoffUrl}?runofflaw=${MUTATE_RUNOFF ? 'mut' : 'live'}`)
+    const P = 390 / 844, L = 844 / 390, D = 1280 / 720
+    ok(m.RUNOFF_SEAT === 0.5 && m.RUNOFF_LOOK === 11 && m.RUNOFF_B === 4.55 && Math.abs(m.RUNOFF_VTAN - Math.tan((64 * Math.PI) / 360)) < 1e-12,
+        'the seat law constants (seat 0.5 NDC, trail 4.55u, look 11u, vfov pinned at 64)')
+    // the anchor: the pre-law browser measured shake 13.8 (half-amplitude
+    // d = 13.8 * 0.55 / 2 = 3.795u) at |kartNdc.x| 1.723 on 390x844
+    const anchor = m.shakeNdc(3.795, P)
+    ok(anchor > 1.6 && anchor < 1.85, `the shake NDC anchor matches the pre-law browser measurement (formula ${anchor.toFixed(3)} vs measured 1.723)`)
+    ok(anchor > 1, 'non-vacuous: the pre-law shake alone read PAST the frame edge (|x| > 1) on portrait')
+    // wide aspects absorb: landscape's curve peak sits under the seat
+    // outright; desktop's offset lands past every shipped amplitude
+    ok(m.seatOffset(0.5, L) === Infinity, 'landscape absorbs the seat curve entirely (the peak sits under the seat)')
+    const offD = m.seatOffset(0.5, D)
+    ok(offD > 4.4 && offD < 5.0, `desktop's seat offset sits past the spin's half-amplitude (${offD.toFixed(3)}u > 4.4u — every shipped shake is absorbed)`)
+    const offP = m.seatOffset(0.5, P)
+    ok(offP > 0.9 && offP < 1.0, `portrait's seat offset is finite and small (${offP.toFixed(3)}u)`)
+    // every shipped amplitude is the identity on the wide aspects
+    ok(m.seatScale(4.4, 0.5, L) === 1 && m.seatScale(4.4, 0.5, D) === 1 && m.seatScale(1.925, 0.5, D) === 1,
+        'desktop/landscape identity: every shipped shake amplitude (spin 4.4u, bump 1.9u) is absorbed')
+    const sSpin = m.seatScale(4.4, 0.5, P)
+    ok(sSpin > 0 && sSpin < 0.5, `portrait scales the spin jitter to the seat (x${sSpin.toFixed(3)} at d 4.4u)`)
+    ok(m.seatScale(0.5, 0.5, P) === 1, 'a jitter under the seat offset is the identity (no over-trim)')
+    // the seat NDC identity: tan(seatAngle)/(vtan*aspect) === seat, every aspect
+    let ndcDrift = 0
+    for (const asp of [0.3, P, D, L, 3.5]) {
+        const got = Math.tan(m.seatAngle(0.5, asp)) / (m.RUNOFF_VTAN * asp)
+        if (Math.abs(got - 0.5) > 1e-9) ndcDrift++
+    }
+    ok(ndcDrift === 0, 'the seat angle reads exactly the seat NDC at every aspect (the law spends the budget it names)')
+    // the residual law across the whole range: the blended axis lands AT the
+    // seat angle, never past it; f stays in [0,1]; identity below sa
+    let rangeBad = 0, idBad = 0
+    for (const asp of [0.3, P, D, L, 3.5]) {
+        const sa = m.seatAngle(0.5, asp)
+        if (m.blendForAngle(sa * 0.5, 0.5, asp) !== 0) idBad++
+        for (let th = sa + 1e-4; th <= Math.PI; th += 0.005) {
+            const f = m.blendForAngle(th, 0.5, asp)
+            if (!(f >= 0 && f <= 1 + 1e-12)) { rangeBad++; continue }
+            // unit-direction blend, then normalized: the residual angle is at
+            // most the one whose cosine is (1-f)cos(theta) + f
+            const cosPsi = (1 - f) * Math.cos(th) + f
+            if (cosPsi < Math.cos(sa) - 1e-12) rangeBad++
+        }
+    }
+    ok(rangeBad === 0, `the aim blend lands the kart at the seat angle for every miss in (sa, pi] at every aspect (${rangeBad} violations)`)
+    ok(idBad === 0, 'the aim blend is the identity below the seat angle (wide aspects never fire)')
+    ok(m.blendForAngle(Math.PI, 0.5, P) > 0.99, 'a kart behind the axis blends to the kart itself (f -> 1)')
+    // source pins: the laws are wired, the shake's vertical stays shipped,
+    // and the repro rides the sim's own path (not forceSpin's silent spinT)
+    const hd = readFileSync(SHARD, 'utf8')
+    ok(hd.includes('RUNOFF_SEAT, seatScale, blendForAngle'), 'index.jsx imports the run-off laws from scene.js')
+    ok(hd.includes('const sLat = s * seatScale(s / 2, RUNOFF_SEAT, camera.aspect)'), 'the crash shake lateral is aspect-scaled through the seat law')
+    ok(hd.includes('camera.position.y += (jit(g.tick * 2.7) - 0.5) * s * 0.7'), 'the crash dip (vertical shake) stays shipped — the vfov is pinned, it is aspect-invariant')
+    ok(hd.includes('blendForAngle(Math.acos(cosT), RUNOFF_SEAT, camera.aspect)'), 'the aim blend fires on the horizontal miss against the seat angle')
+    ok(hd.includes('runoffSeat: () =>') && hd.includes('spinNow: () =>'), 'the deterministic run-off seat and the sim-helper spin hooks exist')
+    const simSrc = readFileSync(SIM, 'utf8')
+    ok(simSrc.includes('export function spin('), 'the sim exports its own spin helper (the repro rides the real path)')
+}
+
 // ---------------------------------------------------------------- browser
 if (!SKIP_BROWSER) {
     const { launch, openGame, requireDevServer } = await import('./lib/harness.mjs')
@@ -3537,18 +3645,25 @@ if (!SKIP_BROWSER) {
 // ---- #7894: the player feedback names --------------------------------------------------
 // The shared sim (CometDrift/sim.js) names the player kart 'COMET' and every
 // event carries who: k.name — so the HD gates that fire on the player's own
-// race feedback (bump thud, lap chime, best-lap ledger) must listen for
-// 'COMET', exactly like the GP twin. 'PLAYER' stays on the spin gate ONLY:
-// spin() has a single call site (the CPU brain), the player never spins —
-// renaming that line would fire the player shake on CPU spins.
-console.log("player feedback names (#7894 — the race feedback rides the sim's own name):")
+// race feedback (bump thud, lap chime, best-lap ledger, spin shake) must
+// listen for 'COMET', exactly like the GP twin (CometDrift/index.jsx:356).
+// #7894 left 'PLAYER' on the spin gate with the note "the player never
+// spins" — true of GAMEPLAY (decide() runs brain(karts[0], skill 1.0,
+// driftSmart), which never reaches the spin line), but 'PLAYER' is nobody's
+// name: the gate was deaf to every spin the sim could emit, CPU spins
+// included (they carry rival names — 'COMET' can never fire on one). The
+// sim's own spin() helper is the only path that can spin the player kart,
+// and #9866's run-off repro rides exactly that path. #9866 renamed the spin
+// gate; 'PLAYER' is gone from the feedback family entirely.
+console.log("player feedback names (#7894 + #9866 — the race feedback rides the sim's own name):")
 {
     const jsx = readFileSync(SHARD, 'utf8')
     ok(jsx.includes(W1), 'the bump-thud gate listens for COMET (the sim names the player kart)')
     ok(jsx.includes(W2), 'the lap-chime gate listens for COMET')
     ok(jsx.includes(W3), 'the best-lap ledger gate listens for COMET')
+    ok(jsx.includes(W4), 'the spin shake gate listens for COMET (#9866 — the sim helper is the only path that can spin the player)')
     const players = (jsx.match(/who === 'PLAYER'/g) || []).length
-    ok(players === 1 && jsx.includes("if (ev.e === 'spin' && ev.who === 'PLAYER')"), `the sole remaining 'PLAYER' gate is the spin gate (CPU-only; count=${players})`)
+    ok(players === 0, `no feedback gate listens for 'PLAYER' — it is nobody's name (count=${players})`)
 }
 
 // #8572: the field's voices ride the twin's proximity law. Rival boosts,
