@@ -319,6 +319,32 @@ positions** (`i * 14` along the arm) — colliding one set of positions while dr
 is the classic way to ship a firebar that kills you off-screen. And fire **kills outright**
 (`die()`, not `hurt()`): no power-up saves you from the fire, same as lava.
 
+**The entry maze (#10113).** The original 1-4 opens in connected rooms, not one straight
+run. Three doorway dividers (D1 col 18, D2 col 38, D3 col 52 — solid rows 3-9 under the
+brick ceiling, open rows 10-12 at the ground) cut cols 0-52 into three rooms, and every
+door is a ground-level **walk-through, never a climb** (the slab above has no headroom, so
+`levelcheck`'s surfaces() refuses it as a stand). Rooms 2 and 3 each carry a real choice of
+path: room 2's brick climb at 24-27 (row 9) over lava 22-25 vs the ground jump; room 3's
+high walkway (row 10, cols 43-47) over lava 42-46 vs the ground hop plus the wall-50 step.
+Both routes rejoin before the next door; the hidden 1-UP, the four spinies and the two bills
+keep their mariocheck pins.
+
+Two physics laws shape the walkway, both learned the hard way. **Row 10, not row 9**: a
+running tap jump rises ~67px, so row 9's top (y=144) is a 2px knife-edge over the lava while
+row 10's top (160) catches every tap from the run-up. And **the deck's west edge stands a
+full two columns past the last run-up column** (43 vs 41): `collideX` tests the body's whole
+height, so an edge closer than ~2 tiles gets head-bumped mid-rise. The engine rescues a
+bumped jump (air accel rebuilds `vx` while the jump still rises, sliding up the deck face to
+land on top) — a clean mount should not depend on the rescue. Room 3 runs **bare**:
+`enemyCollide` has no ledge logic, so a goomba on its one-to-three-tile spans either walks
+off into the lava or loiters through the open doorways into the other rooms; the lava hop is
+the room's teeth and the spiny at 58 guards the rejoin. `scripts/mariocheck.mjs`'s maze leg
+(7 pins: door geometry, walkway geometry + headroom + run-up, three walk-throughs on foot,
+standable deck, deterministic tap-jump mount) is the regression — fail-proven by moving the
+deck one column west, which reddens the run-up pin. The mount probe dispatches its Space tap
+in-page on an 8ms poll of `getState().x` (the key listeners live on `window`), so there is
+no CDP round-trip to race the jump latch.
+
 **The Bowser fight (#9943).** The castle finale runs on the original's laws. The bridge is a
 declared `BRIDGE` (tile 8) span — cols 141–154, the last stretch before the flag — laid over
 the level's final lava pool, with the axe standing on the solid ground just past its far end
@@ -549,7 +575,7 @@ a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase 
   col 155 is the one kill — the bridge drops and he falls with it, no score), and a death
   reloads the fight whole. Engine notes in **Worlds 1-3 and 1-4** above; `npm run bowsercheck`
   (19 assertions, fail-proven) is the regression. What 1-4 still lacks of the original: the
-  maze rooms and warp zones before the bridge.
+  warp zones before the bridge — the maze rooms shipped in #10113.
 - `LEVELS = [LEVEL_1, LEVEL_3, LEVEL_4]`. 1-2 and the bonus room stay pipe detours that
   warp back, which is also how the original reaches them.
   so "WORLD 1-1 CLEAR" leads nowhere — 1-3 (athletic) and 1-4 (castle) would close World 1.
@@ -647,4 +673,4 @@ unused. What is still missing, player-visible:
   ends on a flagpole: the BRIDGE span over the last lava pool, Bowser patrolling on the
   original's laws, the axe at col 155 as the one kill. Engine notes in **Worlds 1-3 and
   1-4** above; `npm run bowsercheck` is the regression. What 1-4 still lacks of the
-  original: the maze rooms and warp zones before the bridge — filed separately.
+  original: the warp zones before the bridge — the maze rooms shipped in #10113.

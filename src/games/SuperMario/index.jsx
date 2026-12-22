@@ -578,6 +578,23 @@ const LEVEL_3 = buildLevel({
 //            radius, where radius = len*14 + 6. That leaves rows 6..9 for a len-3 bar and
 //            only rows 7..8 for a len-4 one — a len-4 bar at row 9 reaches the floor.
 //
+// #10113: THE ENTRY MAZE. The original 1-4 is a maze — several small connected
+// rooms before the castle — and the clone's was one straight run. Three doorway
+// dividers (D1 col 18, D2 col 38, D3 col 52; solid rows 3-9 under the ceiling,
+// open rows 10-12 at the ground) cut cols 0-52 into three rooms, and each of
+// rooms 2 and 3 carries a real choice of path: room 2's brick climb at 24-27
+// over lava 22-25 (coin line 26/28) vs the ground jump; room 3's high walkway
+// (row 10, cols 43-47, coin line 41/43/45, mounted by a tap jump from the
+// cols 39-41 run-up) over lava 42-46 vs the ground hop plus the wall at 50.
+// Both routes rejoin before the next door. The doors are
+// walk-throughs, never climbs (the slab above has no headroom), and every new
+// structure keeps the firebar sweep boxes clear (col 31's cols 28-34 rows 3-9,
+// col 57's cols 53-61 rows 3-11) — levelcheck proves the clearance and the
+// reachable chain on the real tilemap. The hazard approach (cols 53-140) and
+// the Bowser finale (141-175) are byte-identical: bowsercheck is the
+// regression, and the hidden 1-UP (col 6), the four spinies and the two bills
+// keep their mariocheck pins.
+//
 // BOWSER (#9943). The original is SUPER MARIO BROS. (NES, 1985); the world-final
 // castle fight and its five signature features:
 //   1. A BRIDGE over lava — the last stretch of 1-4 is a plank walkway laid across
@@ -623,12 +640,33 @@ const LEVEL_4 = buildLevel({
         a.set(6, 9, HIDDEN)
         // Stalactites / hanging walls you run under, and low walls you hop. Alternating
         // them squeezes the corridor so the firebars have teeth without being unfair.
-        a.wall(12, 3, 7); a.wall(18, 8, 12)
-        a.wall(36, 3, 6); a.wall(50, 9, 12)
+        a.wall(12, 3, 7)
+        // #10113: the entry maze. Three doorway dividers (solid rows 3-9 under the brick
+        // ceiling, open rows 10-12 at the ground) cut the front half into connected rooms;
+        // the doors are ground-level walk-throughs, never climbs (rows 3-9 are one slab,
+        // so the crown has no headroom and levelcheck's surfaces() refuses it).
+        a.wall(18, 3, 9)
+        a.wall(36, 3, 6); a.wall(38, 3, 9); a.wall(50, 9, 12); a.wall(52, 3, 9)
         a.wall(62, 3, 8); a.wall(74, 9, 12)
         a.wall(86, 3, 6); a.wall(98, 9, 12)
         a.wall(120, 3, 7)
-        a.row(24, 27, 9, BRICK); a.row(48, 52, 6, BRICK)
+        // Room 2's choice: the bricks at 24-27 (row 9) are the climb over lava 22-25 —
+        // the coin line at 26/28 pays it, and a fall off the west end is the lava.
+        a.row(24, 27, 9, BRICK)
+        // Room 3's choice: the high walkway (row 10, cols 43-47) carries the coin line
+        // over the lava's east half; the run-up is cols 39-41 and a running tap jump
+        // mounts the deck — the ground route hops the whole pool (41 -> 47) plus the
+        // wall-50 step, and a held jump flies clean over the deck to safe ground at
+        // 48-49. Two laws shape it. Row 10, not 9: a tap jump rises ~67px at speed,
+        // so row 9's top (144) is a 2px knife-edge over the lava while row 10's top
+        // (160) catches every tap from the run-up. And the deck starts at col 43, a
+        // full two columns past the last run-up column: collideX tests the body's
+        // whole height, so an edge closer than ~2 tiles gets head-bumped mid-rise
+        // (feet still inside row 10 at the crossing) and the mount dies on the wall.
+        // BRICK, not SEMI: the high route is a certified surface, not garnish. Both
+        // routes rejoin before doorway D3 (col 52).
+        a.row(43, 47, 10, BRICK)
+        a.row(48, 52, 6, BRICK)
         a.row(96, 99, 9, BRICK); a.set(97, 9, QUESTION)
         // #9943: the Bowser bridge. The span over lava[6] is plank floor (row 13,
         // flush with the ground) with open lava under it; the old tail clutter
@@ -638,11 +676,17 @@ const LEVEL_4 = buildLevel({
         a.set(160, 12, SOLID)
     },
     coinArcs: [
-        { c: 26, r: 6 }, { c: 28, r: 6 }, { c: 49, r: 3 }, { c: 51, r: 3 },
+        { c: 26, r: 6 }, { c: 28, r: 6 }, { c: 41, r: 7 }, { c: 43, r: 7 }, { c: 45, r: 7 },
+        { c: 49, r: 3 }, { c: 51, r: 3 },
         { c: 96, r: 6 }, { c: 98, r: 6 },
     ],
     enemies: [
-        { type: 'goomba', c: 16 }, { type: 'koopa', c: 34 }, { type: 'goomba', c: 39 },
+        // #10113: room 3 runs bare — its solid spans (39-41, 47-49) are one to
+        // three tiles wide between lava and walls, and enemyCollide has no ledge
+        // logic: a goomba here either walks off into the lava or loiters through
+        // the open doorways into the other rooms. The lava hop itself is the
+        // room's teeth; the spiny at 58 guards the rejoin.
+        { type: 'goomba', c: 16 }, { type: 'koopa', c: 34 },
         { type: 'koopa', c: 55 }, { type: 'goomba', c: 60 }, { type: 'goomba', c: 79 },
         { type: 'koopa', c: 84 }, { type: 'goomba', c: 101 }, { type: 'koopa', c: 108 },
         // #9943: the goomba that guarded the tail (col 142) moved to 119 — the
@@ -668,7 +712,7 @@ const LEVEL_4 = buildLevel({
     ],
     decor: {
         clouds: [], bushes: [],
-        torches: [4, 14, 28, 40, 54, 68, 82, 96, 110, 124, 138, 152, 164],
+        torches: [4, 14, 20, 28, 40, 46, 54, 68, 82, 96, 110, 124, 138, 152, 164],
     },
 })
 
@@ -3785,7 +3829,7 @@ const SuperMarioGame = () => {
         // DEV-only visual-test hook (never present in production builds)
         if (import.meta.env.DEV) {
             window.__marioTest = {
-                getState: () => ({ state, power: mario && mario.power, score, coins, timer, lives, level: level.id, col: Math.round((mario ? mario.x : 0) / TILE), x: mario ? Math.round(mario.x) : 0, y: mario ? Math.round(mario.y) : 0, h: mario ? mario.h : 0, w: mario ? mario.w : 0, big: mario ? !!mario.big : false, star: mario ? mario.star : 0, mode, menuSel, chain: stompChain }),
+                getState: () => ({ state, power: mario && mario.power, score, coins, timer, lives, level: level.id, col: Math.round((mario ? mario.x : 0) / TILE), x: mario ? Math.round(mario.x) : 0, y: mario ? Math.round(mario.y) : 0, h: mario ? mario.h : 0, w: mario ? mario.w : 0, big: mario ? !!mario.big : false, star: mario ? mario.star : 0, onGround: mario ? mario.onGround : false, mode, menuSel, chain: stompChain }),
                 // #4646: scoreboard gutter, world size + the canvas box, so the
                 // chrome-clear law can project HUD columns to screen px.
                 hudGeom: () => ({ hudLeft: HUD_LEFT, hudRight: HUD_RIGHT, viewW: VIEW_W, viewH: VIEW_H }),
