@@ -128,6 +128,22 @@ const RUNS = [
     // the bail on frame 6 (286) and the pill on frames 7-9; the resume rides
     // frame 11 (436). ?rider=keeper seats the rig on the harness reset.
     { id: 'keep', feature: 'THE KEEPER refuses the chain\'s death — the roster\'s eighth rider\'s own verb (the roster run\'s carry geometry to the trick build + the measured bail tail; the rider the only difference)', seed: 7, stream: 'keep', ticks: 460, markFrom: 106, rider: 'keeper' },
+    // #9932 — the roster's ninth ride: THE PLANTER's plant refusal. The pads
+    // are the line run's OWN frozen v0 geometry with ONE tick edited — the
+    // a+b press @394 on the roof-approach bank, where the slope gate answers
+    // (slope 0.844, speed 7.48, grounded: wall plant fires @394, the climb
+    // 6.31 converts at PLANT_GAIN, Mega Air + WallPlant pay at the landing
+    // @488) — so the A/B pair is the recorder's cleanest: same seed, same
+    // pads, the rider the only difference (the BUFFER's idiom). The trace's
+    // speed column IS the refusal: the standard rider's plant exit reads
+    // 4.11 m/s (the 0.55 toll whole), the Planter's 5.80 (the toll halved by
+    // the one factor), and `plant` is the verb's own tell. The mark window
+    // seats the approach on frame 0 (334), the plant press on frame 1 (394)
+    // and the ride-out on the rest; the run stops at 700 — the open-loop pads
+    // drift the faster route into a short landing at 740, past the verb (the
+    // recorder's documented caveat), so the recorded run ends before it.
+    // ?rider=planter seats the rig on the harness reset.
+    { id: 'plant', feature: 'THE PLANTER refuses the plant\'s bill — the roster\'s ninth rider\'s own verb (the line run\'s v0 geometry with the bank press @394; the rider the only difference)', seed: 7, stream: 'plant', ticks: 700, markFrom: 334, rider: 'planter' },
     // #8780 — the fifth park: THE LOT gets its own run (the same breadth law
     // — one run in every level, so the park shows up in front of the critic
     // the day it lands). The pads are open-loop v5's flat cruise on the lot's
