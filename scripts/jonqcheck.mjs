@@ -27,7 +27,7 @@ import {
     AUDIT_SHAPE, countSentences, isDefaultNote, isLabelMissing, ledgerIdSet, noteStamp,
     techShapeHits, titleInternalHits,
 } from './lib/jonq.mjs'
-import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, ownsGap, flagshipStage, heldGames, qaIdleStage, neverDrySlots } from './lib/idle.mjs'
+import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, claimsClosure, ownsGap, flagshipStage, heldGames, qaIdleStage, neverDrySlots } from './lib/idle.mjs'
 import { parseQuarantine as qpParse, invalidQuarantine as qpInvalid, isQuarantined } from './lib/quarantine.mjs'
 const qp = { parseQuarantine: qpParse, invalidQuarantine: qpInvalid, isQuarantined }
 
@@ -328,6 +328,24 @@ ok(parseGaps('## Honest gaps\n- live gap still open here\n- shipped evidence —
     '#7870: parseGaps drops a SHIPPED (#<n>) marker')
 ok(parseGaps('## Honest gaps\n- open one\n- shipped **SHIPPED (no hash)** names nothing\n').length === 2,
     '#7870: SHIPPED ( without a hash must not decline (#961 law intact)')
+// #9961: the inverted word order — ICE CLIMBER's evidence bullets shipped as
+// `**The thief's window (#9940, shipped).**`, HASH-THEN-WORD. Every law above
+// is CLAIM-WORD-THEN-HASH, so the pair survived parseGaps AND the #9710 sweep
+// and idle-kick answered `KICK ICE CLIMBER CO-OP 0 weak` on a spent shelf
+// (lane e's never-dry session filed POLISH against completed work). The paren
+// anchor-then-word form declines the same way, and claimsClosure — the sweep's
+// claim law, shared from lib/idle.mjs — sees either order inside the measured
+// 400-char head window.
+ok(parseGaps('## Honest gaps\n- live gap still open here\n- shipped evidence — **The window (#9940, shipped).** the mechanic is live.\n').length === 1,
+    '#9961: parseGaps drops a (#<n>, shipped) hash-then-word marker')
+ok(parseGaps('## Honest gaps\n- open one\n- a bare (#9940) reference names no closure\n- shipped, with no anchor, names nothing\n').length === 3,
+    '#9961: (#<n>) without a claim word and a claim without an anchor must not decline (#961 law intact)')
+ok(claimsClosure('The window (#9940, shipped): CFG.steal is live and icecheck-pinned.'),
+    '#9961: claimsClosure sees the hash-then-word form in the head')
+ok(claimsClosure('Closed by the goal compass (#9437) — the Flea motion shipped.'),
+    '#9961: the word-then-hash form still flags (#9705 law intact)')
+ok(!claimsClosure(`${'x'.repeat(400)} (#9940, shipped) buried past the head window`),
+    '#9961: the 400-char head window still protects a buried claim (FP law — the CometDriftHD/BubbleBobble pair)')
 // #6989: a named-unit closure — `CLOSED by slice 2`, `CLOSED by rung 46` —
 // names the unit that closed it even without a `#hash`. TIDAL RUSH's BAY
 // SERIES bullet (every clause struck or CLOSED by slice/rung N) phantom-

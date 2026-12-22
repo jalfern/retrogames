@@ -151,6 +151,19 @@ export function parseGaps(md) {
     // fully-owned shelf phantom-kicked `KICK R-TYPE 0`. Same #961 law as every
     // clause above: the hash stays required — a bare `SHIPPED (` names nothing
     // and must not decline.
+    // #9961: the inverted word order — HASH-THEN-WORD. Every law above is
+    // CLAIM-WORD-THEN-HASH, so ICE CLIMBER's two evidence bullets — written
+    // `**The thief's window (#9940, shipped).**` / `**The stage clock (#9940,
+    // shipped).**` by PR 539a316 — survived parseGaps AND the #9710 sweep, and
+    // idle-kick answered `KICK ICE CLIMBER CO-OP 0 weak` on a shelf whose
+    // honest list was spent (lane e's never-dry session filed POLISH against
+    // completed work — the #3672/#3813/#7870 failure mode inverted). The paren
+    // anchor-then-word form declines the same way: `(#<n>` + a claim word
+    // (closed/shipped/struck) with a comma/colon/dash/space between. The hash
+    // stays required and the claim word stays required — `(#9940)` alone is a
+    // reference, not a closure, and a claim with no anchor names nothing (#961
+    // law). Whole-bullet like every law above: a bullet carrying `(#N,
+    // shipped)` is shipped history, the prose remains in the README.
     // #9966: `CLOSED by this PR (#N)` — the closure marker with the PR named
     // in prose and the hash just outside the bold (`— **CLOSED by this PR**
     // (#9929):`). Evidence (2026-12-22): Emberwood's two scout-round closures
@@ -164,11 +177,35 @@ export function parseGaps(md) {
     // SHIPPED in the marker vocabulary; SHIPPED by this PR is the twin shape.
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
+        && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
         && !/CLOSED by (slice|rung|step|batch|item|shake|sweep)\b/i.test(g)
         && !/\b(CLOSED|FIXED|SHIPPED) by this PR\b[\s\S]{0,12}#\d+/i.test(g)
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
         && !/^~~/.test(g.trim()))
+}
+
+// The #9710 sweep's claim law (gapclosurecheck consumes it here so the picker
+// and the sweep share ONE law, and fixtures can pin it): a bullet CLAIMS
+// closure when its HEAD (first 400 chars) carries a claim word near an issue
+// anchor, in EITHER word order — word-then-hash ("CLOSED — X (#N)", "Closed by
+// X (#N)", "STRUCK — shipped … (#N)") or the #9961 hash-then-word form, with
+// or without parens ("(#N, shipped)", measured on ICE CLIMBER's evidence
+// bullets; the bare "#N, shipped" mid-sentence counts too — parseGaps declines
+// only the paren form, so the sweep must see both or the net has a hole). The
+// head window is the law, measured 2026-12-21: every known phantom form leads
+// with its claim inside the first 320 chars (MarbleMadness #9437 at 320,
+// Centipede #9554 at 0, EraHop #7476 at ~130), while the measured
+// false-positive pair buries theirs deep in long prose — CometDriftHD's
+// OPEN-flagged audit bullet at char 1120, BubbleBobble's 22K-char
+// pilot-ceiling changelog at 4132. The 400 window keeps a 2.8x margin over
+// the nearest FP. Known limitation (v1): a claim buried past char 400 slips
+// through; the tolerant list and the weekly audit are the safety net. A bare
+// "CLOSED" with no anchor names nothing by design (#961 law) and is not swept.
+export function claimsClosure(g) {
+    const head = g.slice(0, 400)
+    return /(?:closed|shipped|struck)[^.]{0,60}#\d+/i.test(head)
+        || /#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(head)
 }
 
 // A gap is OWNED when an open QA issue already says it: the issue names its
