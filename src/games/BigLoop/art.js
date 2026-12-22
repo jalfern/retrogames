@@ -169,7 +169,8 @@ function drawRingStructure(ctx, st, pal, cam, t) {
     // a couple of px and the signature is absent from the rush frame. Beyond
     // 340, hang a faint truss ghost on the horizon (radius clamped so it reads)
     // that crossfades into the near pass at 340. The near pass (dist <= 340)
-    // keeps its pixels byte-identical (#7599 pin).
+    // was a separate pass under #7599/#8896 and is re-tuned on its own merits
+    // (#9875); only this ghost branch is pinned to the far-silhouette look.
     if (dist > 340) {
         const FAR = 1100
         const w = Math.min(1, (dist - 340) / 160) * Math.min(1, (FAR - dist) / 300)
@@ -203,7 +204,13 @@ function drawRingStructure(ctx, st, pal, cam, t) {
         ctx.restore()
         return
     }
-    const fade = Math.min(1, (340 - dist) / 90) * Math.min(1, (dist - 5) / 12)
+    // The sky-filling window IS the point (#9875): the ring holds full strength
+    // from the 340 crossfade all the way into the last units before entry —
+    // r = 8·FOCAL/dist ≈ 1520/dist px (× shape.r), so by dist ~11 the outer
+    // rim overruns the 320×224 frame — then dissolves over the final 4 units
+    // so the dist < 5 cull never pops. The loop roll takes over at entry;
+    // nothing reads these pixels.
+    const fade = Math.min(1, (340 - dist) / 90) * Math.min(1, (dist - 5) / 4)
     const shape = RING_SHAPES[st.zoneIdx % RING_SHAPES.length]
     const p = proj(0, RING_R, dist, cam)
     const r = RING_R * shape.r * p.s
