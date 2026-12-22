@@ -626,6 +626,22 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   #7727's hue/mean phone gates and #7985's region-correct counts stay green
   (k=1 leaves the perch's counts untouched). Before/after at 390x844: void →
   toned grain band with the treeline ringing the island.)
+- **(scout 2026-12-22, #9799 round 14) A bow-less hero grew the bow's draw
+  ring.** The scout's desktop and phone runs at 1280x720 and 390x844 both
+  caught the same oddity: hold A in the open field and a cyan ring fills
+  around the hero — the #8444 bow charge tell — with no bow in hand. The rule
+  says the twelfth tick only answers "THE BOW NEEDS ARROWS" (sim.js's own
+  gate), yet `sim.holdT` counts ANY A hold and the render read `holdT` /
+  `drawing` alone, so the ring promised a draw that could never come: a false
+  tell at play distance, the first thing a player asks about in the capture. —
+  **CLOSED (#9799)**: the cue block in `render.js` gates on the kit —
+  `bow && arrows > 0`, the same possession the tick-12 rule checks — so the
+  ring (fill, lock, flash, fade) lives only while the hold can become a draw;
+  a bow-less hold keeps the grip spark and the tick-12 scold, nothing more.
+  Render-only: the sim, solver, bot, save and hash never see the gate.
+  `emberwoodcheck`'s #8444 leg gains the regression half (bow-less hold →
+  `drawCue().visible === false`; bow-less release → no fading ring), proved
+  red on the pre-fix render.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 

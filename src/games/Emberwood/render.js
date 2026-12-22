@@ -1571,14 +1571,22 @@ void main(){
         // at the threshold (the flash pop), fades out on release. Render-local
         // timers only — no sim state is written here.
         {
+            // #9799 r14: the ring is bow vocabulary — cyan fill, bright lock,
+            // the tick-12 "THE BOW NEEDS ARROWS" rule. sim.holdT counts ANY A
+            // hold, so a bow-less hero grew the same ring: a false tell
+            // promising a draw the sim's own gate says will never come. The
+            // ring now lives only while the hold can become a draw — bow in
+            // hand AND arrows in the quiver, the same possession the tick-12
+            // rule checks. Render-only; sim, solver, bot never see the gate.
+            const canDraw = !!sim.items.bow && sim.items.arrows > 0
             const holdT = sim.holdT || 0
             const drawing = !!sim.drawing
             if (drawing && !cueWasDrawing) cueFlash = 10
             cueWasDrawing = drawing
             if (cueFlash > 0) cueFlash--
-            if (drawing || holdT > 0) cueFade = 14
+            if (canDraw && (drawing || holdT > 0)) cueFade = 14
             else if (cueFade > 0) cueFade--
-            const live = (drawing || holdT > 0 || cueFade > 0) && !sim.death && !sim.win
+            const live = canDraw && (drawing || holdT > 0 || cueFade > 0) && !sim.death && !sim.win
             cueMesh.visible = live
             if (live) {
                 const step = drawing ? DRAW_TICKS : Math.min(DRAW_TICKS, holdT)
