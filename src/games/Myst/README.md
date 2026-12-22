@@ -397,11 +397,18 @@ and the phone pad flow (real-touch stick drag confirmed).
    mean); both law groups proved red by hand — dust stripped → 2 fail, alpha
    reverted → 1 fail.
 
-3. **The arrival caption can land mid-flight.** On a `link:` ride the node and
+3. ~~**The arrival caption can land mid-flight.** On a `link:` ride the node and
    its caption swap at the seam, but the incoming node's arrival caption can
    appear while the star-field flight is still resolving — the original lets the
    rider settle before the arrival line reads. A minor fidelity note, recorded
-   here rather than fixed this session.
+   here rather than fixed this session.~~
+   **CLOSED by #9911 (QA lane, studio)** — a leap now carries its arrival line
+   in `linkCaption` (state.js): the band keeps the line before the book through
+   the whole starfield, and the tick that clears the field reads the arrival
+   caption — the rider settles before it reads. The trap books keep their own
+   flight voice (#838), a plain walk still reads at once, and a leap saved in
+   flight resumes landed AND read (save.js). Pinned by a mystcheck law across
+   all six link doors, proved red by hand (20 fails reverted, 0 with the fix).
 
 Scout notes (SCOUT MYST rotation #14, #9823, slot e, 2026-12-22): the island
 was played as a player would — attract on a real key, a desktop tour of all 28

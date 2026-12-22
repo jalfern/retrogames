@@ -76,6 +76,9 @@ export function freshState(seed) {
     rideT: 0,
     link: null,
     linkT: 0,
+    // #9911 — the arrival line a leap is carrying: set at the seam, read on
+    // the tick the starfield clears. The rider settles before it reads.
+    linkCaption: null,
     ending: null,
     // #838 — a fate parked mid-flight: the trap's starfield flies first, and the
     // loop's tick moves this into `ending` when the field clears.
@@ -156,9 +159,12 @@ export function dispatch(st, a) {
       if (spot.need && !has(s, spot.need)) { s.message = spot.needMsg || 'It will not move.'; ev.push('blocked'); break }
       if (spot.gone && has(s, spot.gone)) { s.message = 'There is nothing there now.'; ev.push('blocked'); break }
       s.node = spot.to; s.turn = 0
-      s.message = NODES[spot.to].caption
+      // #9911 — a linking-book step carries its arrival caption in
+      // linkCaption: the band keeps the line before the book until the
+      // rider settles. A plain walk still reads its caption at once.
       const lk = linkingBook(st.node, spot.id)
-      if (lk) { s.link = lk; s.linkT = LINK_TICKS }
+      if (lk) { s.link = lk; s.linkT = LINK_TICKS; s.linkCaption = NODES[spot.to].caption }
+      else s.message = NODES[spot.to].caption
       if (spot.to === 'mechRoom') {
         s.flags.mechDoorOpen = false; s.flags.mechPlateD = false; s.flags.mechPlateE = false; s.flags.mechLatchD = false; s.flags.mechLatchE = false
         s.message = 'You duck through the open steel door — and it bangs shut behind you. Two iron floor plates, a latch lever between them, and the great glass sphere watches from its cradle.'
@@ -175,9 +181,11 @@ export function dispatch(st, a) {
       if (spot.reveal && !has(s, spot.reveal)) { s.flags[spot.reveal] = true; s.message = spot.revealMsg || 'Behind the flickering image your fingers find cold iron — a lever, set into the rock.'; ev.push('reveal'); break }
       if (spot.need && !has(s, spot.need)) { s.message = spot.needMsg || 'It will not move.'; ev.push('blocked'); break }
       if (spot.to) {
-        s.node = spot.to; s.turn = 0; s.message = NODES[spot.to].caption
+        s.node = spot.to; s.turn = 0
+        // #9911 — the leap carries its arrival caption in linkCaption (see move).
         const lk = linkingBook(st.node, spot.id)
-        if (lk) { s.link = lk; s.linkT = LINK_TICKS }
+        if (lk) { s.link = lk; s.linkT = LINK_TICKS; s.linkCaption = NODES[spot.to].caption }
+        else s.message = NODES[spot.to].caption
         if (spot.to === 'mechRoom') {
           s.flags.mechDoorOpen = false; s.flags.mechPlateD = false; s.flags.mechPlateE = false; s.flags.mechLatchD = false; s.flags.mechLatchE = false
           s.message = 'You duck through the open steel door — and it bangs shut behind you. Two iron floor plates, a latch lever between them, and the great glass sphere watches from its cradle.'
@@ -271,8 +279,12 @@ export function dispatch(st, a) {
       // #1031 — the linking-book starfield: the loop's tick drains the flight
       // and clears the link exactly when the overlay's opacity reaches zero.
       if (st.link) {
-        if (st.linkT <= 1) { s.link = null; s.linkT = 0 }
-        else s.linkT = st.linkT - 1
+        if (st.linkT <= 1) {
+          s.link = null; s.linkT = 0
+          // #9911 — the rider settles: the arrival line reads at last, on the
+          // tick the field clears. Nothing before this tick may show it.
+          if (s.linkCaption != null) { s.message = s.linkCaption; s.linkCaption = null }
+        } else s.linkT = st.linkT - 1
       }
       // #838 — a parked fate lands on the tick the field clears, so the overlay's
       // last frame and the fate screen agree: no cut, no dead beat between them.
@@ -307,6 +319,7 @@ function act(s, spot, ev) {
         s.pending = c === 'red' ? 'sirrus' : 'achenar'
         s.link = TRAP_LINK[c]
         s.linkT = LINK_TICKS
+        s.linkCaption = null // #9911 — the trap flies on its own voice; no held caption rides along
         s.bookOpen = null
         s.message = c === 'red'
           ? 'The cover slams — and it was not your hand. Crimson light floods up through the page, the library folds away, and the pull takes you.'
@@ -327,18 +340,18 @@ function act(s, spot, ev) {
     case 'fireplace': {
       if (!has(s, 'matchbook')) { s.message = 'Cold ash and birch logs. You have nothing to light them with.'; ev.push('blocked'); break }
       if (!has(s, 'burnedBook')) { s.flags.burnedBook = true; s.message = 'The wooden cover catches — the varnish melts away and the grain splits to show a link-panel behind the boards.'; ev.push('burn', 'link:selenitic'); s.flags.link_selenitic = true }
-      else if (has(s, 'link_selenitic')) { s.node = 'selenitic'; s.turn = 0; s.message = NODES.selenitic.caption; s.link = 'selenitic'; s.linkT = LINK_TICKS; ev.push('travel', 'enter:selenitic') }
+      else if (has(s, 'link_selenitic')) { s.node = 'selenitic'; s.turn = 0; s.linkCaption = NODES.selenitic.caption; s.link = 'selenitic'; s.linkT = LINK_TICKS; ev.push('travel', 'enter:selenitic') } // #9911 — the arrival caption waits for the rider
       break
     }
     case 'mechanicalBook': {
       s.flags.link_mechanical = true
-      s.node = 'mechanical'; s.turn = 0; s.message = NODES.mechanical.caption
+      s.node = 'mechanical'; s.turn = 0; s.linkCaption = NODES.mechanical.caption // #9911 — the arrival caption waits for the rider
       s.link = 'mechanical'; s.linkT = LINK_TICKS
       ev.push('travel', 'link:mechanical', 'enter:mechanical')
       break
     }
     case 'safe': {
-      if (has(s, 'safeOpen')) { s.node = 'stoneship'; s.turn = 0; s.message = NODES.stoneship.caption; s.link = 'stoneship'; s.linkT = LINK_TICKS; ev.push('travel', 'enter:stoneship') }
+      if (has(s, 'safeOpen')) { s.node = 'stoneship'; s.turn = 0; s.linkCaption = NODES.stoneship.caption; s.link = 'stoneship'; s.linkT = LINK_TICKS; ev.push('travel', 'enter:stoneship') } // #9911 — the arrival caption waits for the rider
       else { s.panelOpen = 'safe'; s.message = `A safe: three dials, now reading ${s.safeDial.split('').join('-')}. Three numbers, and no mercy.`; ev.push('panel') }
       break
     }
