@@ -60,9 +60,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 6, #10049, slot c): player pass - desktop 1280x720 sunny race on real keys with craft()-probe gate-seeking hands to the finish card + a storm leg to its card, then 390x844 phone on trusted touch rotated to landscape; zero pageerrors, tidaldrive green first. found 0 new player-visible gaps; re-confirmed the round-4 headland bullet at play distance in every frame family and BUILT it same session: the headland + island-rock materials ride the shared FogExp2 grid at 0.62x density (art.js LAND fog law, onBeforeCompile on the stable fog_fragment include + distinct program cache key) so the look page's deep green survives the horizon, palette deepened (veg 0x1e4634/0x173a2c/0x0f271c, ridge rock 0x5f6a61, sand waterline bright), #8564 fine ridge at double gain so the skyline reads as crags; sea, buoys, pier, sim and HUD byte-identical; 690/690 pins green, mutants landfogfull + landpale caught; before/after frames: arctic-white domes in, ridge-lined deep-green headlands out, storm domes to bruised-slate silhouettes."
   },
   "DoubleDragon": {
-    "last": "2026-12-22T16:45:35Z",
+    "last": "2026-12-22T17:05:00Z",
     "found": 1,
-    "note": "scout (SCOUT DOUBLE DRAGON round 12, slot c, #10069): played as a player - attract cold load, the kidnapping movie on real keys (skipped by the second tap, per the movie's own law), an organic street walk-to-trigger on real keys (wave 1 at x~365, gauge slices, downed men, score pips, the between-wave breath), a five-leg closer survey (champion, abobo, MACK, VANCE, Willy - BOSS bar and held poses on every leg, zero page errors), and TRUE-TOUCH phone legs in BOTH orientations on CDP trusted touch (portrait d-pad hold walked x 40->222 with a wave triggering, punch taps landed, landscape walked x->312). ddragoncheck 621/621 green as the instrument. The movie's live-step behind the curtain (enemies in staged states, tick rewind at endIntro) re-verified as the #2891 design, not a gap. found 1 player-visible gap, wrapper-owned so NOT a README bullet: on a landscape phone the pad band reserve shrinks the canvas to 320x224 (71,680 px2) although the side pad never overlaps the canvas column - 3.03x the playfield area lost; measured at 844x390, --vcpad-h 188px, canvas would be 557x390 released. Filed as bug #10073 with the root cause (VirtualControls #8920 publishes innerHeight - padLayerTop; wrappers reserve it full-width) and the fix shape; rounds 8-11 stand.",
+    "note": "scout (SCOUT DOUBLE DRAGON round 12, slot b, #10070): played as a player — desktop scout leg (attract cold load, intro skip on real keys, street combat with the stick/knife flow, pause overlay, zero page errors) plus a sim-core grab-diag probe over 40 seeds and a browser rhythm repro on ?seed=1. found 1 game-breaking player-visible gap: the grab-timeout release path leaked the holder — surviving the knee without losing the life (common early: full hp, knee costs 2) freed Billy but the grabbing Amon froze in 'grab' forever (no exit of its own; AI reads walk; parked behind the masher where a forward-only punch could never reach), so the wave never cleared — a soft-lock. Fixed in the same session: the timeout sentence now reels the holder off (stagger + knockback + 80-tick cooldown), the check pins the law, ddragoncheck 623/623 green. Round 12 ran in parallel on slot c (#10069, merged #10074): its landscape pad-band find #10073 is fixed by #10085 and its record lives in #10069/#10074 and git history; this entry is the latest by the one-entry-per-game law.",
     "issues": [
       "#10014",
       "#10073",
@@ -71,7 +71,8 @@
       "#9218",
       "#9291",
       "#9355",
-      "#9978"
+      "#9978",
+      "#10070"
     ]
   },
   "Emberwood": {

@@ -530,6 +530,27 @@ const paintFighter = (state, stateT = 3) => ({
     r.check('fail the mash and the knee lands — a life gone', gs.billy.lives === 2, `lives=${gs.billy.lives}`)
 }
 
+{ // #10070: the timeout's release law — survive the knee, the grip ends too
+    const gs = makeGame(8)
+    gs.billy.inv = 0
+    // hp stays at its natural 4: the knee costs seatGrab (2), so the seat
+    // SURVIVES — the leak's prey. The lethal variant above only ever released
+    // the holder by the death path (#2851); this is the other sentence.
+    gs.enemies.push(mk('amon', gs.billy.x + 12, gs.billy.y, { attackCooldown: 0 }))
+    let grabbed = false
+    for (let i = 0; i < 90 && !grabbed; i++) { step(gs, {}); gs.events.length = 0; grabbed = gs.billy.state === 'grabbed' }
+    r.check('#10070: the hold is set for the release law (setup)', grabbed, `state=${gs.billy.state}`)
+    let released = false
+    for (let i = 0; i < 120 && !released; i++) { step(gs, {}); gs.events.length = 0; released = gs.billy.state !== 'grabbed' }
+    // The frozen grip was a soft-lock: 'grab' has no exit of its own (the AI
+    // reads 'walk'), so the leaked thug drifted with the seat forever — behind
+    // a masher's face where the whiffs could never reach, the wave never
+    // clearing. Survive the knee and he must reel off, fightable again.
+    r.check('#10070: survive the timeout knee and the holder reels off — no frozen grip',
+        released && gs.billy.lives === 3 && !gs.enemies.some((e) => e.state === 'grab'),
+        `billy=${gs.billy.state} lives=${gs.billy.lives} enemies=[${gs.enemies.map((e) => e.kind + ':' + e.state).join(',')}]`)
+}
+
 { // crowd law: never three attacking at once
     const gs = makeGame(9)
     let maxAttackers = 0
