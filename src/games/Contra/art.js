@@ -349,9 +349,14 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
         // without it the bands read as flat fills with a rim, not foliage.
         const deep = mixHex(sil, '#03100a', 0.5)
         // #7596: atmospheric perspective — the far band's greens lean toward
-        // the horizon tone, the near band stays deep.
-        const silC = haz ? mixHex(sil, haz, 0.38) : sil
-        const litC = haz ? mixHex(lit, haz, 0.30) : lit
+        // the horizon tone, the near band stays deep. #9839 art pass: the lean
+        // was 0.38/0.30 and ate the band — the far crowns hazed to ~4% contrast
+        // against the sky read as ghost blobs and their trunks as bare poles, so
+        // the "wall of layered canopy" collapsed to flat tonal steps in play
+        // view. The lean now separates the bands by VALUE (far still visibly
+        // hazier than near) without erasing the foliage: 0.18/0.16.
+        const silC = haz ? mixHex(sil, haz, 0.18) : sil
+        const litC = haz ? mixHex(lit, haz, 0.16) : lit
         ctx.fillStyle = silC
         ctx.fillRect(0, base - 2, 384, 198 - base)
         for (let i = Math.floor(off / step) - 1; i * step - off < 410; i++) {
@@ -451,7 +456,11 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
             }
         }
     }
-    band(0.22, 150, 10, 12, 26, C.mtnFar, C.mtnNear, skyL)
+    // #9839 art pass: the far crowns ran r 10-22 hazed to ghosts — a 10px
+    // silhouette at 4% contrast is not a crown. The band now starts at 13 with
+    // a 15px variance so its crowns read as foliage at native scale; the near
+    // band (base 168, unhazed) keeps the depth order.
+    band(0.22, 150, 13, 15, 26, C.mtnFar, C.mtnNear, skyL)
     band(0.45, 168, 8, 9, 22, C.mtnNear, C.canopy, 0)
     // canopy band with lit bumps; a few fireflies twinkle (cosmetic)
     ctx.fillStyle = C.canopy
