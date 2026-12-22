@@ -2691,6 +2691,21 @@ const SSXGame = () => {
                         </div>
                     </div>
                 )}
+                {twoP && (
+                    /* #9986 scout round 11: seat 2's key law — the left-half
+                        cluster P2 rides (W tuck, A/D steer, S scrub, F jump,
+                        G boost, H grab, B invert, Q/E flips) existed only in
+                        the inp2 comment: the chip names the toggle, the strip
+                        names the seat, the coach card is warmup-only (and 2P
+                        skips warmup). One compact glass under the strip, on
+                        P2's own half, so the second driver can check mid-run
+                        without stealing P1's pause — whose controls are P1's.
+                        Anchored left+right inside the right half so narrow
+                        desktops wrap it to two lines instead of bleeding. */
+                    <div data-hud="p2keys" className="absolute bg-black/60 border border-fuchsia-300/40 rounded px-3 py-1 text-[9px] tracking-[0.2em] text-fuchsia-100/90 text-center" style={{ top: 'calc(7.75rem + var(--sat, 0px))', left: 'calc(50% + 0.75rem)', right: '0.75rem' }}>
+                        P2 · A/D STEER · W TUCK · S SCRUB · F JUMP · G BST · H GRAB · B INV · Q/E FLIP
+                    </div>
+                )}
                 {/* #7778 touch portrait: the bottom anchor sat under the stick
                     ring and measured half-covered; the pad owns the bottom band
                     there, so the meter rides below the WATCH pill instead.
@@ -2914,6 +2929,18 @@ const SSXGame = () => {
                             className={`pointer-events-auto mt-1 rounded border px-3 py-1.5 text-[10px] tracking-[0.25em] transition-colors ${twoP ? 'border-fuchsia-300 bg-fuchsia-950/70 text-fuchsia-200' : 'border-cyan-300/30 bg-black/60 text-cyan-200/80 hover:border-cyan-300/60 hover:text-cyan-50'}`}>
                             COUCH 2P · {twoP ? 'ON' : 'OFF'} · T
                         </button>
+                    )}
+                    {twoP && (
+                        /* #9986 scout round 11: seating P2 is the moment to
+                            teach the seat — the chip says WHO (ON/OFF · T),
+                            this says HOW: the left-half law P2 rides, in the
+                            select's own type. Gone the instant 2P is OFF, and
+                            twoP is fine-pointer-gated by construction, so the
+                            touch path never meets it (Jon's multiplayer law:
+                            a phone has no second driver). */
+                        <div className="text-[9px] tracking-[0.25em] text-fuchsia-200/80 mt-1 max-w-[26rem] text-center">
+                            P2 RIDES THE LEFT KEY HALF · A/D STEER · W TUCK · S SCRUB · F JUMP · G BST · H GRAB · B INVERT · Q/E FLIP
+                        </div>
                     )}
                     {/* #8639: the hint quotes keys on a device that has none of
                         them — on touch it teaches the tap law instead (title

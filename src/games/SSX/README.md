@@ -791,6 +791,25 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #9986 round 11 (forge slot a, 2026-12-22) — played: the couch 2P
+match as a PLAYED match (round 9 saw the toggle, not the race) — found: 1
+(chip OFF→ON on T, seat 2 riding and banking while P1 tucked — the P2 strip
+read 198 pts · P2/6 · 65 km/h live, a wall wipeout at 30 km/h → tumble 67 →
+clean recovery at the 6 km/h floor with the crash booked, the beds leg live
+under the run and both nodes null on pause, the venue row's locked teaser →
+earn → ↑↓ ON → the pipe ride in SHOWOFF, and the full solo tournament banked
+to MOUNTAIN CHAMPION · GOLD · +100 XP · RANK ROOKIE with MAC/KAELI on the
+sheet; zero pageerrors on every leg). The gap: seat 2's key law — W tuck,
+A/D steer, S scrub, F jump, G boost, H grab, B invert, Q/E flips — existed
+only in the `inp2` comment. The chip names the toggle, the strip names the
+seat, the coach card is warmup-only and 2P skips warmup, and the pause
+overlay is P1's registry controls: a player who seats P2 and presses Space
+has no way to know what seat 2 does. Fixed both moments: the select wears
+the left-half law the instant 2P is ON, and P2's half carries a compact key
+glass (`data-hud="p2keys"`) under the strip for the whole match — anchored
+left+right inside the half so a narrow desktop wraps it to two lines instead
+of bleeding past the seam. Solo never meets either surface.
+
 ### Scout #7294 round 10 (forge slot e, 2026-12-21, #9896) — played: the whole
 tournament shelf again, the basin by wheel, and both phones — found: 0
 (attract cold load with the mode chips and the WATCH pill, the eight-seat
@@ -1956,6 +1975,18 @@ and the cards keep the screen's standing law (Space rides, focused or not).
 Online is untouched by construction: select is unreachable when `net.active`,
 `makeGame` passes `twoP: twoPRef.current && !net.active`, and the `exposeGame`
 DEV hooks stay solo-shaped — ssxcheck (Node) is the 2P proof surface.
+
+**Teaching the seat (#9986 scout round 11).** The left-half law lived only
+in the `inp2` comment — the chip named the toggle, the strip named the seat,
+and the coach card is warmup-only (2P skips warmup), so a seated P2 had no
+way to learn W/A/S/D + F/G/H/B/Q/E. Two surfaces now teach it, both in the
+screen's own idiom: the select wears a fuchsia line under the chip the
+instant 2P is ON (`P2 RIDES THE LEFT KEY HALF · A/D STEER · W TUCK · S SCRUB
+· F JUMP · G BST · H GRAB · B INVERT · Q/E FLIP`), and P2's half carries a
+compact key glass (`data-hud="p2keys"`) under the strip for the whole match
+— anchored left+right inside the right half, so a narrow desktop wraps it
+to two lines instead of bleeding past the seam. Solo never meets either
+surface: `twoP` is fine-pointer-gated by construction.
 
 **Gates.** ssxcheck +30 (541/541): `inp2` actually moves seat 2 and nothing
 in seat 0, the parallel books (score/rank/place per seat), the all-isP-finished
