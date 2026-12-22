@@ -1688,8 +1688,8 @@ if (!SKIP_BROWSER) {
         // brown as the mine, so act two had no region of its own. Measured:
         // the 0.10-0.22 / 0.72-0.84 margin bands read slightly WARM on ow-20
         // (diorama-adjacent content dominates them), so the cold tone only
-        // proves in the far band — dr < -10 && mean > 60 separates ow-20
-        // (-19.9 / 99) from d1-e0 (+0.4 / 11) and ow-11 (+4.8 / 30.7). The
+        // proves in the far band — the #9799 round-15 recalibration below sets
+        // the floors (dr < -3 && mean > 30) against the darkened margin. The
         // motion probe pins the fall itself: two wall-clock samples of the
         // strip Y must differ (the wrapped fall runs on the render clock, and
         // survives ?lite=1 because it updates before the lite return in
@@ -1740,7 +1740,15 @@ if (!SKIP_BROWSER) {
             const caveBand = await sample('d1-e0')
             await page.setViewportSize({ width: 900, height: 760 })
             await page.waitForTimeout(300)
-            cok(snowBand && snowBand.far.dr < -10 && snowBand.far.mean > 60,
+            // #9799 round 15 recalibration: the far band used to be the bright
+            // clear colour (#8b98ad: dr -34 / mean 152); the clear now wears the
+            // skirt's outer falloff stop so the portrait margin reads as the
+            // vale/snow continuing instead of a dead band (dr -6.7 / mean 55.4
+            // at 390x844). The gate's job is hue separation from dungeon brown,
+            // and that holds with room: d1-e0 far = dr +0.4 / mean 11, ow-11 =
+            // +4.8 / 30.7. Floor drops to dr < -3 && mean > 30 — still 5x the
+            // cave's luminance and opposite-signed hue.
+            cok(snowBand && snowBand.far.dr < -3 && snowBand.far.mean > 30,
                 `the snowline far-bottom reads cold blue, not dungeon brown (r-b=${snowBand ? snowBand.far.dr.toFixed(1) : 'n/a'} mean=${snowBand ? snowBand.far.mean.toFixed(1) : 'n/a'}; margins top r-b=${snowBand ? snowBand.top.dr.toFixed(1) : 'n/a'}, bottom r-b=${snowBand ? snowBand.bottom.dr.toFixed(1) : 'n/a'})`)
             cok(moved, `the snowfall is actually falling (snowY [${y0.join(', ')}] -> [${y1.join(', ')}])`)
             cok(caveBand && caveBand.top.dr > 6 && caveBand.bottom.dr > 6,
