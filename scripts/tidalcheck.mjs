@@ -3057,11 +3057,18 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     // read the crossing tick, never drain-time gs.t: on a catch-up frame the
     // drain lands ticks late and one race showed two times (header vs the
     // FIELD RESULT row, which always printed finishT).
+    // #9848 bullet 2 grew the tt literal with the splits book (splits of this
+    // run + the book they are measured against); the pinned fragment keeps the
+    // #9165 law (t: finishT on the card) and adds the splits clause — the book
+    // is read at the line BEFORE the record save overwrites it, so the deltas
+    // are against the run this one just beat.
     ok('#9165 the finish card books the hero own finishT — header, TT best and margin read the crossing tick, never drain-time gs.t',
         jsxS.includes('const finishT = her && her.finished ? her.finishT : gs.t')
             && jsxS.includes('const record = prev == null || finishT < prev')
             && jsxS.includes('saveTTBest(course.key, finishT)')
-            && jsxS.includes('tt = { record, prev, name: course.name, t: finishT, streak }')
+            && jsxS.includes('tt = { record, prev, name: course.name, t: finishT, streak,')
+            && jsxS.includes('const prevSplits = loadTTSplits(course.key)')
+            && jsxS.includes('splits: runSplitsRef.current.slice(), prevSplits }')
             && jsxS.includes('setResult({ place: gs.rank, t: finishT')
             && !jsxS.includes('setResult({ place: gs.rank, t: gs.t'),
         'finish card still books drain-time gs.t — one race, two times')
