@@ -3,6 +3,7 @@ import { GAMES } from '../config/games'
 import BuiltBy from './BuiltBy'
 
 const SECTIONS = [
+    { key: 'opus56', title: 'NEW — BUILT BY CLAUDE OPUS 5.6' },
     { key: 'claude', title: 'CLAUDE — THE EARLY ARCADE' },
     { key: 'qwen', title: 'QWEN — BY HAND, NO FORGE' },
     { key: 'forge', title: 'BUILT BY THE FORGE' },
