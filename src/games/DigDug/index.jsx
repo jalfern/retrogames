@@ -327,6 +327,20 @@ const DigDugGame = () => {
             ctx.fillRect(x + 5, y0 - 8, 3, 1)
             ctx.fillRect(x + 4, y0 - 7, 3, 1)
             ctx.fillRect(x + 3, y0 - 6, 2, 1)
+            // stone grain (#10169): the dome was one flat hue sitting beside
+            // the earth's speckle grain — ART.md bar 3 (texture, not flat
+            // fills). Seeded speckles + two fracture chips in the stone's own
+            // shades keep the dome in the frame's grain language; the regular
+            // stripe bands never come back. Pure paint: reads k.col/k.row only.
+            const rh = hash2(k.col * 31 + 5, k.row * 7 + 3)
+            for (let i = 0; i < 10; i++) {
+                const hh = hash2(rh + i * 17, k.row + i * 5)
+                ctx.fillStyle = hh & 1 ? '#77839f' : '#a2aec8'
+                ctx.fillRect(x + 1 + (hh % (CELL - 2)), y0 - 4 + ((hh >>> 4) % 11), 1, 1)
+            }
+            ctx.fillStyle = '#5b6884'
+            ctx.fillRect(x + 3 + (rh % 8), y0 - 5 + ((rh >>> 6) % 3), 2, 1)
+            ctx.fillRect(x + 9 + ((rh >>> 9) % 5), y0 - 1 + ((rh >>> 13) % 5), 2, 1)
             if ((k.state === 'warn' || k.state === 'fall') && (gs.tick >> 2) % 2 === 0) {
                 ctx.fillStyle = '#ffd23f'
                 ctx.fillRect(x + CELL / 2 - 1, yBase - CELL - 4, 2, 3)
