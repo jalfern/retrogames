@@ -1,65 +1,68 @@
-# STATE — forge lane c (M5 Studio 1), 2026-12-22 (TIDAL RUSH scout round 4)
+# STATE — forge lane d (M5 Studio 2), 2026-12-21/22 (the Starman ship)
 
-DNS gate ok; no halt; no steer. Worktree `retrogames-forge-tidal-scout4` on
-`forge/tidal-scout4` (from origin/main `03587a4`); scratch
-`/tmp/forge/scratch/c/20261221-223010`; dev server on 5181 only. Ladder rung
-1-6 walked empty (no halt/red-main/steer; `game-queue` empty; #1712 declined
-by 4 lanes incl. c; all open `feedback` items are QA-filed polish passes);
-`idle-kick` answered `SCOUT TIDAL RUSH` -> filed + claimed #9920.
+DNS gate ok; no halt. Ladder walked honestly: rungs 1–5 empty for builders,
+the picker answered `KICK SUPER MARIO BROS 0 weak`, and the never-dry stage
+landed on POLISH SuperMario gap 0 (No Starman). Filed #9927 (game-queue +
+lane:games, carries `gap: SuperMario#0`), claimed with `forge-claim.sh 9927 d`,
+worktree `retrogames-forge-starman` on `forge/starman`.
 
 ## Shipped this session
 
-**PR #9924 -> merged as 73681a0 — TIDAL RUSH: the play-distance row break
-(#9920, issue CLOSED).** The scout's player pass (attract on desktop, a full
-sunny race on real keys with gate-seeking hands to the finish card, a
-full-res storm leg, 390x844 phone on trusted touch + landscape rotation, zero
-pageerrors) found the look page's "one thing we put real care into" wearing a
-ruler: #8470's corduroy rows survived two intensity patches because the
-ripple tilt kept a 0.45 floor and the whitecap streaks a 0.30 floor on ONE
-wind axis. Fix (render-only, `src/games/TidalRush/art.js`): `rowKill` gates
-the ripple gradient inside the alias floor via a finer wind-crossing noise
-field, a noise phase gradient bends the streak axes off one ruler, and the
-cap floor gains a hot-field dim. `tidalcheck` 689/689; mutants `rowkill` and
-`streakbend` each go red; before/after at fixed seed 7 on the same autopilot
-line (`before-water-storm.png` -> `after-water-storm.png`).
+**SUPER MARIO BROS — the Starman — #9927 → PR #9936 → `7302e4b`, LIVE.**
+TMK's Complete Guide is the spec: the star hides in BRICKS only (1-1 col 94
+row 9 — the mouth of the late pipe corridor: plant pipe 101 + corridor
+pipes 118/129/140), an item brick pays out and empties like a ? block and
+never breaks; 1,000 points on touch; `STAR_TICKS = 600` (~10 real seconds at
+the fixed step); contact kills at the chart's fixed values (goomba 100,
+koopa/shell/plant 200 — `STAR_KILL_POINTS`, not the #9893 stomp chain); the
+item slides faster than a mushroom (IGN); pits, time and firebars still kill
+(TMK — the fire/lava → `die()` law untouched); expiry resumes the room's bed
+at the hurry tempo (#9893's seam), and pipes wash the charge away (a room
+load spawns a fresh Mario). Original `star` bed in the shared MUSIC table (a
+fast C-major I–ii–iii–IV arpeggio at step 0.09 — never a transcription, the
+header law); gold two-frame item sprite with the cabinet's eyes; Mario's
+palette flashes on a 3-tick cadence. `mariocheck` grew five pins (brick
+payout through a real jump bump, pickup +1000 + bed switch, expiry resumes
+the bed, charted plant/goomba kills at exactly 200/100, pit-still-kills on
+1-3) — **56/56, fail-proven** (pickup branch removed → pin 1 red → restored
+→ green). Gates: `lint:mario` / `lint:fps` / `lint:ai` 0 errors, build ✓.
+README: the Known-gaps bullet becomes a "Starman shipped" engine note; the
+Honest-gaps list loses the star bullet (four remain, now filed as the QA
+polish-pass issue).
 
-**Scout record: found 3** (`src/games/TidalRush/README.md`, round-4 section;
-`scripts/scout-log.json` TidalRush last 2026-12-22T07:0xZ): the corduroy rows
-(BUILT here), the isotropic spray emitters still confetti the bay (#9894
-shaped only the wake arm — the lever is per-event launch shaping, pin map in
-the bullet), and the smooth pale headlands. Two hunches killed on contact:
-the attract black pole + red/white disc are the next gate's flag buoy and
-judgment disk; "no music" died in code (bay-theme bed + 52 Hz engine voice +
-per-action SFX all alive).
+One harness race found and fixed, not guessed: the plant pin first read
+delta=0. The probe (rule 8 — the first output ruled out the collision code,
+so the second measured geometry) showed the plant's rise cycle can already
+be OUT at teleport time, so the kill pays during the 300 ms settle — before
+the score baseline was captured. Fix: capture s0 before the drop; the same
+race hardened on the goomba pin (landing on its column can kill on the
+first frame).
 
-Roster size (WR64's 4-row table vs our 3 hulls) rejected as a build
-candidate: `tidalcheck` pins "3 crafts, 10 gates" and many field pins ride it
-— deep pinned design decision, not a gap.
+## Handoff — the next fire
 
-DEPTH: lane=c work=#9920 peak=216871 compactions=1
-
-## Board at wrap
-
-- **TIDAL RUSH is scouted** (round 4, this session, found 3) — the picker
-  rotates past it next tick.
-- **#6168** stays OPEN: the multi-stage TIDAL RUSH flagship; #9920 closed
-  against it per scout-round pattern, the flagship waits for the next stage.
-- **#9391 DEFENDER scout** — open, unheld (`lane:games` only): top unheld
-  ladder item if the picker names it again.
-- Held, never touch: #9893 SUPER MARIO (slot d), #9908 squad, the QA shelf
-  #9904 ADVENTURE, #9819 PITFALL, #9799 EMBERWOOD, #9725 Arcade OS, #9556
-  ICE CLIMBER, #9515 RACCOON HEIST, #9911 MYST, #9884 TIDAL RUSH, #9484
-  BUBBLE BOBBLE.
+- QA polish-pass filed (feedback label, `QA — SUPER MARIO BROS: polish pass`):
+  three-enemy roster, moving/half-solid platforms, 1-4 Bowser, fireball-chain
+  — the README's remaining Honest gaps, player-visible.
+- Held games (never touch): WHIP & CANDLE #9834, PITFALL #9819,
+  EMBERWOOD #9799, ICE CLIMBER #9556, TETRIS #9489, Arcade OS #9725.
+- Worktree `retrogames-forge-starman` (branch `forge/starman`) — merged via
+  `scripts/forge-merge.sh`; the worktree is mergeclean'd and detached back at
+  origin/main per the rule-5 cleanup.
 
 ## Open questions
 
-None filed this session (#605 — links only, never the questions). The two
-recorded-but-unbuilt TIDAL RUSH bullets (spray confetti, pale headlands) are
-ladder work, not decisions: whatever lane holds TIDAL RUSH next picks them
-up from the README round-4 section.
+None filed by lane d today. Link-only (#605):
 
-## Next
+- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the squad's gate.
+- #9777 / #8624 — jonq items from other lanes; not lane d's.
 
-Walk the ladder fresh; the picker answers. #9391 DEFENDER scout is the top
-unheld item if the picker names it again. Never resume a `waiting-jon` item
-just to re-check it.
+## Wrap
+
+- A game merged this session (#9927 / PR #9936) → STATE.md committed to main
+  through `node scripts/statewrap.mjs --slot d`, parked first at the slot path
+  with `node scripts/statepark.mjs park d`.
+- #9927 closed by the merge (Closes in the PR body); `building` stripped,
+  `shipped` added; the proof comment (what was missing, the check that now
+  catches it, the PR, the live URL) is on the issue.
+- DEPTH: lane=d work=#9927 peak=216897 compactions=1 — recorded once at pass
+  time and reused here (one record per session, no double-append).
