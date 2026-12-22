@@ -212,6 +212,11 @@ const IceGame = () => {
                 else if (e.type === 'down') { audioController.playSweep(500, 90, 0.4, 'sawtooth', 0.09); audioController.playDeath(); shake = 9; say(e.cause === 'condor' ? 'CLIMBER DOWN!' : 'LOST!') }
                 else if (e.type === 'revive') { audioController.playTone(660, 0.1, 'sine', 0.06); audioController.playTone(990, 0.16, 'sine', 0.05); say('REVIVED — STAY TOGETHER') }
                 else if (e.type === 'carrot') { audioController.playSweep(620, 1560, 0.45, 'square', 0.09); say('CARROT!') }
+                // #9940 the thief answers: the swoop whistle at the grab, the
+                // banked-veg jingle or the theft screech at the landing.
+                else if (e.type === 'steal') { audioController.playSweep(1400, 300, 0.5, 'sawtooth', 0.06); say('THIEF INBOUND — MOVE!') }
+                else if (e.type === 'vegSaved') { audioController.playTone(660, 0.09, 'square', 0.07); audioController.playTone(880, 0.14, 'square', 0.06); say('VEGETABLE BANKED! +1000') }
+                else if (e.type === 'vegStolen') { audioController.playSweep(900, 180, 0.35, 'sawtooth', 0.08); say('STOLEN!') }
                 // #9556 the hammer answers: a grab jingle, the swing's thock
                 // with ice chips at the popped cell, the drop, the fade.
                 else if (e.type === 'hammer') { audioController.playTone(440, 0.07, 'square', 0.07); audioController.playTone(660, 0.12, 'square', 0.06); say('HAMMER!') }
@@ -232,9 +237,9 @@ const IceGame = () => {
             }
         }
 
-        const finish = (win) => {
+        const finish = (win, cause) => {
             const sc = gs.score
-            setEnd({ win, score: sc })
+            setEnd({ win, score: sc, cause })
             if (win) localStorage.setItem('ice.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
@@ -252,7 +257,9 @@ const IceGame = () => {
             step(gs, inputs)
             handleEvents(gs.events)
             if (gs.end === 'clear') { if (advance()) return }
-            if (gs.end === 'dead') { finish(false) }
+            // #9940: the clock reads its own cause onto the headstone — the
+            // blizzard closed the pass, not a fall.
+            if (gs.end === 'dead') { finish(false, gs.events.find(e => e.type === 'over')?.cause) }
         }
 
         const tickDemo = () => {
@@ -618,6 +625,47 @@ const IceGame = () => {
                 ctx.beginPath(); ctx.ellipse(px, py + 2.5, 5, 1.5, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#ffcf3f'; ctx.fillRect(px + (b.dir > 0 ? 6 : -9), py - 2, 3, 2)
             }
+            // ---- the thief itself (#9940): while the window is open the condor
+            // circles over its committed column and a shadow grows in that
+            // column as the countdown lands. The dive is a promise made at the
+            // grab; this is the handwriting. Draw-only — the sim owns the clock,
+            // the shell owns the dread. Same silhouette language as the patrolling
+            // condors, one shade darker: this one is the thief.
+            if (CFG.steal && gs.steal && !gs.steal.resolved) {
+                const s = gs.steal
+                const warn = CFG.stealWindow - s.impact
+                const urgency = 1 - Math.max(0, s.t - s.impact) / warn
+                const tx = s.tx * CELL
+                // the promise: a shadow in the column, growing as the landing nears
+                ctx.fillStyle = `rgba(20,32,72,${(0.15 + 0.30 * urgency).toFixed(3)})`
+                ctx.beginPath(); ctx.ellipse(tx, (s.ty + 1) * CELL - 2, 6 + 8 * urgency, 2.5, 0, 0, Math.PI * 2); ctx.fill()
+                // the bird: circling above the column, flap quickening with urgency
+                const bx = tx + Math.cos(gs.tick / 9) * (14 - 8 * urgency)
+                const by = s.ty * CELL - 34 + Math.sin(gs.tick / 7) * 3
+                const flap = Math.floor(gs.tick / (urgency > 0.6 ? 3 : 6)) % 2
+                const wy = flap ? -5 : 3
+                ctx.strokeStyle = '#7d8fc0'; ctx.lineWidth = 5
+                ctx.beginPath()
+                ctx.moveTo(bx - 6, by); ctx.lineTo(bx - 13, by + wy)
+                ctx.moveTo(bx + 6, by); ctx.lineTo(bx + 13, by + wy)
+                ctx.stroke()
+                ctx.fillStyle = '#7d8fc0'
+                ctx.beginPath(); ctx.ellipse(bx, by - 1, 9, 5, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#1d1830'
+                ctx.beginPath(); ctx.ellipse(bx, by, 8, 4, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.strokeStyle = '#1d1830'; ctx.lineWidth = 3
+                ctx.beginPath()
+                ctx.moveTo(bx - 6, by); ctx.lineTo(bx - 13, by + wy)
+                ctx.moveTo(bx + 6, by); ctx.lineTo(bx + 13, by + wy)
+                ctx.stroke()
+                // the cargo rides above the carrier's head until it is banked
+                const c = gs.climbers[s.who]
+                const cx = c.x * CELL, cy = c.y * CELL - 16
+                ctx.fillStyle = '#ff8a3c'
+                ctx.beginPath(); ctx.moveTo(cx, cy + 4); ctx.lineTo(cx - 2, cy - 2); ctx.lineTo(cx + 2, cy - 2); ctx.closePath(); ctx.fill()
+                ctx.strokeStyle = '#54d15a'; ctx.lineWidth = 1.5
+                ctx.beginPath(); ctx.moveTo(cx, cy - 2); ctx.lineTo(cx - 2, cy - 5); ctx.moveTo(cx, cy - 2); ctx.lineTo(cx + 2, cy - 5); ctx.stroke()
+            }
             // ground beasts (#9465): the animal owns the floor row. Same
             // moonlit-rim-over-ink language as the condors — a hazard reads as
             // a hazard at a glance — scaled to its 1-cell height (CELL 16px),
@@ -671,6 +719,23 @@ const IceGame = () => {
                 ctx.stroke()
                 // coal-spark eye
                 ctx.fillStyle = '#ffcf3f'; ctx.fillRect(px + face * 8, py - 9, 2, 2)
+            }
+            // ---- the summit blizzard (#9940): when the stage clock enters its
+            // last quarter, the pass closes — wind streaks lean in on a fixed
+            // hash-driven phase and the snow sheet thickens. DRAW ONLY: the sim's
+            // countdown is the law, the snow is the mood, so a mutated clock
+            // cannot hide behind pretty weather.
+            if (CFG.time && gs.timeLeft <= CFG.blizzardAt && gs.timeLeft > 0) {
+                const rage = 1 - gs.timeLeft / CFG.blizzardAt
+                ctx.strokeStyle = `rgba(244,249,255,${(0.10 + 0.16 * rage).toFixed(3)})`
+                ctx.lineWidth = 1
+                const lean = 3 + 5 * rage
+                for (let i = 0; i < 26; i++) {
+                    const ph = (i * 2654435761) % 997
+                    const sy = ((ph * 7 + gs.tick * (0.9 + 0.5 * rage)) % (H - 4)) + 2
+                    const sx = (ph * 13 + gs.tick * 0.35) % (W + 20) - 10
+                    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + lean, sy + 2); ctx.stroke()
+                }
             }
             // climbers — retro anim (#4660, ART.md rule 2): the two heroes were
             // the only things on screen that moved without animating. Pose phase
@@ -796,6 +861,15 @@ const IceGame = () => {
             if (h.level) h.level.textContent = ['FIRST FROST', 'CONDOR PASS', 'THE STACK'][gs.level] || '—'
             if (h.lives) h.lives.textContent = String(gs.lives).repeat(1)
             if (h.score) h.score.textContent = String(gs.score).padStart(5, '0')
+            if (h.veg) h.veg.textContent = String(gs.vegTally || 0)
+            if (h.time) {
+                const secs = Math.max(0, Math.ceil((gs.timeLeft ?? 0) / 60))
+                h.time.textContent = `⏱ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+                // the last quarter reads as urgent — the blizzard is coming
+                h.time.className = gs.timeLeft <= CFG.blizzardAt
+                    ? 'border border-red-400/70 text-red-200 px-2 py-0.5 rounded bg-black/40 animate-pulse'
+                    : 'border border-sky-300/40 text-sky-100 px-2 py-0.5 rounded bg-black/40'
+            }
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) toast--
         }
@@ -988,6 +1062,7 @@ const IceGame = () => {
                     tick: gs.tick, score: gs.score, done: gs.end !== null && gs.end !== 'clear',
                     seed: contractSeed, level: gs.level, lives: gs.lives, carrotTaken: !!gs.carrotTaken,
                     p1x: Math.round(gs.climbers[0].x), p1y: Math.round(gs.climbers[0].y), climbing: !!gs.climbers[0].climbing,
+                    vegTally: gs.vegTally || 0, timeLeft: gs.timeLeft ?? -1,
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
@@ -1037,6 +1112,8 @@ const IceGame = () => {
                 <div ref={hudRowRef} className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <span ref={setHud('level')} className="border border-sky-300/60 text-sky-200 px-2 py-0.5 rounded bg-black/40" />
                     <span className="text-red-300 text-sm font-bold">♥ <span ref={setHud('lives')}>3</span></span>
+                    {CFG.steal && <span className="text-orange-300">🥕 <span ref={setHud('veg')}>0</span></span>}
+                    {CFG.time && <span ref={setHud('time')} className="border border-sky-300/40 text-sky-100 px-2 py-0.5 rounded bg-black/40" />}
                     <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>00000</span></span>
                 </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-sky-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #08f' }} />
@@ -1054,7 +1131,7 @@ const IceGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-sky-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-amber-300' : 'text-sky-400'}`}>{end.win ? 'SUMMITS CLEARED!' : 'FROZEN OUT'}</h2>
-                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — both climbers, every carrot' : ''}</p>
+                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — both climbers, every carrot' : end.cause === 'time' ? ' — the blizzard closed the pass' : ''}</p>
                     <div className="bg-black/50 border border-sky-500/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-sky-300 font-bold mb-1 tracking-widest">SUMMIT LOG</div>
                         {board().map((r, i) => (
