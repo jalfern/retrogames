@@ -897,5 +897,72 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     }
 }
 
+// ---- #9943 bullet 1: the spiny — the castle spiked shell (no-stomp enemy) ----
+// The original's spinies are castle enemies that hurt Mario on ANY contact — a
+// stomp is NOT safe, as with a goomba — and they die only to fire, a sliding
+// shell or the star (never a stomp, never into a shell). These pins prove the
+// roster entry, the no-stomp rule and the fire kill path on 1-4, the clone's
+// castle (LEVELS[2]). The star's value for a spiny is the chart's flat 200
+// (STAR_KILL_POINTS.spiny, and the starKill fallback already pays 200).
+{
+    const toCastle = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+        await page.evaluate(() => window.__marioTest.gotoLevel(2))
+        await page.waitForTimeout(200)
+    }
+    const spinies = () => page.evaluate(() => window.__marioTest.enemies().filter((e) => e.type === 'spiny' && !e.flip && !e.squash))
+
+    // Pin 1 — the roster: 1-4 fields four spinies, one per ground span between
+    // the lava pits (the original's spinies are castle/fortress enemies).
+    await toCastle()
+    const roster = await spinies()
+    r.check('[spiny 1-4] the castle fields four spinies',
+        roster.length === 4, `count=${roster.length}`)
+
+    // Pin 2 — the no-stomp rule: a falling Mario is hurt by the spiny and the
+    // spiny is unharmed (it never becomes a shell). Big Mario so a hurt shrinks
+    // him instead of killing; the fall from row 11 lands on the col-30 spiny
+    // (it drifts ~5px left mid-fall, well inside the 12+14px overlap).
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    const before = (await spinies()).length
+    const target = (await spinies())[0]
+    if (target) {
+        await page.evaluate((c) => window.__marioTest.teleport(c, 11), Math.round(target.col))
+        let hurt = false
+        try { await page.waitForFunction(() => window.__marioTest.getState().power === 'small', null, { timeout: 4000 }); hurt = true } catch { /* he never touched it */ }
+        const s = await state()
+        const after = (await spinies()).length
+        const noShell = await page.evaluate(() => window.__marioTest.enemies().every((e) => e.type !== 'spiny' || !e.shell))
+        r.check('[spiny 1-4] a stomp hurts Mario and leaves the spiny unharmed (no shell)',
+            hurt && s.state === 'play' && after === before && noShell,
+            `hurt=${hurt} state=${s.state} before=${before} after=${after} noShell=${noShell}`)
+    } else {
+        r.check('[spiny 1-4] a stomp hurts Mario and leaves the spiny unharmed (no shell)', false, 'no live spiny')
+    }
+
+    // Pin 3 — fire kills it: the spiny is NOT fire-immune like the buzzy beetle.
+    // The col-30 spiny is fired at from col 26 facing right — a clear lane (the
+    // goomba at 16 is behind, the koopa at 34 is past the target), so the flame
+    // cannot be eaten by a nearer enemy first.
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('fire'))
+    const foe = (await spinies()).sort((a, b) => Math.abs(a.col - 30) - Math.abs(b.col - 30))[0]
+    if (foe) {
+        await page.evaluate((c) => window.__marioTest.teleport(c - 4, 13), Math.round(foe.col))
+        await page.keyboard.down('ArrowRight')
+        await page.waitForTimeout(60)
+        await page.keyboard.up('ArrowRight')
+        await page.evaluate(() => window.__marioTest.throwFire())
+        let flipped = false
+        try { await page.waitForFunction(() => window.__marioTest.enemies().some((e) => e.type === 'spiny' && e.flip), null, { timeout: 6000 }); flipped = true } catch { /* the fire never reached him */ }
+        r.check('[spiny 1-4] a fireball kills the spiny (not fire-immune)', flipped, `flipped=${flipped}`)
+    } else {
+        r.check('[spiny 1-4] a fireball kills the spiny (not fire-immune)', false, 'no live spiny')
+    }
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
