@@ -587,16 +587,27 @@ function buildBiplane(faction, keep) {
     const wingCol = faction === 0 ? 0x9c8a54 : 0x5c6250
     // Phong, not Lambert: the airframe must take the key light's specular the
     // way sky and ground do (docs/ART.md MODERN).
+    // Dawn floor (#7994's law, applied to the airframe): the 15° key gives a
+    // lit surface ~26% N·L, so fabric cannot carry the look on the key alone —
+    // the fields are PAINTED by the dawn palette, not lit by it, and the
+    // airframe was the last lit object left, so it read as a black blob at
+    // chase distance (#10051). The emissive floor is the same #ffc890
+    // multiplier the ground wears: dawn brightness from every angle, with the
+    // key's shading and spec on top of it, never a flat fill.
     const mat = (c, o = {}) => new THREE.MeshPhongMaterial({
         color: c, shininess: o.shin ?? 12, specular: o.spec ?? 0x14120c,
         ...(o.map ? { map: o.map } : null), ...(o.extra || null),
+        ...(o.emi != null ? {
+            emissive: o.emissive ?? 0xffc890, emissiveIntensity: o.emi,
+            ...(o.map ? { emissiveMap: o.map } : null),
+        } : null),
     })
     const wingSkin = fabricTex(faction, keep, { w: 512, h: 128, ribs: 5, marks: faction === 0 ? 'roundel' : 'bands' })
     const tailSkin = fabricTex(faction, keep, { w: 256, h: 96, ribs: 3, marks: 'none' })
     const fusSkin = fuselageTex(faction, keep)
-    const wingTop = mat(0xffffff, { map: wingSkin, shin: 30, spec: 0x2e2a1c })
-    const wingSide = mat(wingCol, { shin: 18 })
-    const fusSide = mat(0xffffff, { map: fusSkin, shin: 22, spec: 0x26221a })
+    const wingTop = mat(0xffffff, { map: wingSkin, shin: 30, spec: 0x2e2a1c, emi: 0.55 })
+    const wingSide = mat(wingCol, { shin: 18, emi: 0.4 })
+    const fusSide = mat(0xffffff, { map: fusSkin, shin: 22, spec: 0x26221a, emi: 0.55 })
     /* Rounded-tip planform: an extruded Shape with semicircular ends. BoxGeometry
        wings read as planks at chase distance (#5732). ExtrudeGeometry emits
        shape-space UVs, so they are remapped to 0..1 or the fabric smears; caps
@@ -625,8 +636,8 @@ function buildBiplane(faction, keep) {
     }
     // Widened fuselage: 0.55 wide against an 8-wide span read as a stub (#5732).
     const fus = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.72, 3.4), [
-        fusSide, fusSide, mat(shadeHex(body, 12), { shin: 16 }), mat(shadeHex(body, -32), { shin: 8 }),
-        mat(shadeHex(body, -6)), mat(shadeHex(body, -6)),
+        fusSide, fusSide, mat(shadeHex(body, 12), { shin: 16, emi: 0.32 }), mat(shadeHex(body, -32), { shin: 8, emi: 0.2 }),
+        mat(shadeHex(body, -6), { emi: 0.28 }), mat(shadeHex(body, -6), { emi: 0.28 }),
     ])
     const nose = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.7, 0.7), mat(0x3a3a3a, { shin: 46, spec: 0x4a4a4a }))
     nose.position.set(0, 0.05, 1.9)
@@ -651,10 +662,10 @@ function buildBiplane(faction, keep) {
         return w
     }
     const tail = new THREE.Mesh(planform(1.25, 0.4, 0.1),
-        [mat(0xffffff, { map: tailSkin, shin: 26, spec: 0x2a2618 }), wingSide])
+        [mat(0xffffff, { map: tailSkin, shin: 26, spec: 0x2a2618, emi: 0.55 }), wingSide])
     tail.position.set(0, 0, -1.7)
     // Fin + rudder enlarged: the old 0.7×0.8 plate vanished at chase distance.
-    const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.95), mat(trim, { shin: 20 }))
+    const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.95), mat(trim, { shin: 20, emi: 0.3 }))
     rudder.position.set(0, 0.34, -1.78)
     // Dark engine firewall plate behind the nose block (was misnamed 'stab').
     const firewall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.7), mat(0x3a3a3a, { shin: 30 }))
@@ -678,7 +689,7 @@ function buildBiplane(faction, keep) {
     blur.position.set(0, 0.05, 2.38)
     g.add(fus, nose, coaming, glass, screen, helmet, wing(1.15, 1), wing(-0.5, 0.92), tail, rudder, firewall, prop, spinner, blur)
     for (const sx of [2.6, 1.3, -1.3, -2.6]) {
-        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.1), mat(wood, { shin: 14 }))
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.1), mat(wood, { shin: 14, emi: 0.3 }))
         strut.position.set(sx, 0.35, 0.2)
         g.add(strut)
     }
