@@ -40,7 +40,7 @@ export const CFG = {
     hitstun: 14,          // enemy stagger on a non-knockdown hit
     downTime: 44,         // ticks flat on the street
     // #3005 idle seat (Jon's #2908/#2930 — "yes cpu takes over"): a human-
-    // held blue seat whose P2 input goes silent for 5 s of world time hands
+    // held red seat whose P2 input goes silent for 5 s of world time hands
     // Jimmy back to dragonBrain; any later live pad2 re-seats the friend.
     seatIdle: 300,
     // #2935 weight-true knockback: a landed blow imparts velocity scaled by
@@ -939,9 +939,10 @@ function hurtBarrel(gs, bar) {
     }
 }
 
-// #2833: the blue seat sounds blue. Seat-centric sounds take a `_b` suffix
-// when Jimmy is the one swinging — the shell detunes them so the two dragons
-// sit apart at an ear. Nothing here rides stateHash (events are juice).
+// #2833: the friend seat sounds like no one else. Seat-centric sounds take a
+// `_b` suffix when Jimmy is the one swinging — the shell detunes them so the
+// two dragons sit apart at an ear. Nothing here rides stateHash (events are
+// juice).
 const blue = (seat, ev) => (seat === 'jimmy' ? ev + '_b' : ev)
 
 function throwKnife(gs, p) {
@@ -1245,7 +1246,7 @@ function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
     if (e.inv > 0 || e.state === 'dying' || e.state === 'getup') return false
     if (e.state === 'down' && !onDowned) return false
     e.hp -= dmg
-    // #2857 cadence readability: the blue seat's bare jab bites with its own
+    // #2857 cadence readability: the red seat's bare jab bites with its own
     // voice — a snap, not a slam — so technique reads apart from power at an
     // ear. Billy's sounds and every knockdown keep the shared hit/hit_hard.
     // #8288: the knee in the grip gets its own voice — a short snap under
@@ -1302,7 +1303,7 @@ function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
     else {
         e.state = 'stagger'; e.stateT = CFG.hitstun
         // #2857: the technician's jabs leave a wider wobble on the man they
-        // rock — the blue seat's hits read bigger at a glance than the red's.
+        // rock — the red seat's hits read bigger at a glance than the blue's.
         e.wob = seat === 'jimmy' ? 7 : 4
     }
     e.flash = 6 // #2874: every landed blow lights the man white — hits SHOW
@@ -2721,7 +2722,7 @@ function startEnding(gs) {
 // law: the read and the pin share one source; the ink lives in art.js). The
 // arcade's twist message — the brothers turn on each other for Marian, the
 // winner takes her — is for the two HUMAN seats: `human` is the drop-in
-// law's own flag (a first touch of a P2 input takes the blue seat out of the
+// law's own flag (a first touch of a P2 input takes the red seat out of the
 // CPU's hands, #2860/#3005), and Billy's seat is always the keyboard's. A CPU
 // Jimmy — or a solo run — never reads the message; the closing card names the
 // run's end for everyone.
@@ -2828,7 +2829,7 @@ export function step(gs, pad = {}, pad2 = {}) {
     if (gs.timeLeft <= 0) timeUp(gs)
 
     updateFighter(gs, gs.billy, pad)
-    // #3005 the walked-away friend law (Jon's #2908/#2930): the blue seat
+    // #3005 the walked-away friend law (Jon's #2908/#2930): the red seat
     // belongs to whoever is driving it, not to the first hand that touched
     // the keys. A held seat with silence on pad2 counts idle up; at
     // CFG.seatIdle dragonBrain takes it back. Any live pad2 press re-seats
@@ -2847,7 +2848,7 @@ export function step(gs, pad = {}, pad2 = {}) {
             if (gs.jimmy.idle >= CFG.seatIdle) { gs.jimmy.human = false; gs.jimmy.idle = 0 }
         } else if (!gs.jimmy.out && live2) { gs.jimmy.human = true; gs.jimmy.idle = 0 }
     }
-    // S4: the blue seat runs on its own honest-percept brain until a human
+    // S4: the red seat runs on its own honest-percept brain until a human
     // takes it drop-in (Contra S4 law) — the shell passes pad2 only then.
     const jpad = gs.jimmy ? (gs.jimmy.human ? pad2 : jimmyBrain(gs)) : null
     if (gs.jimmy) updateFighter(gs, gs.jimmy, jpad)
@@ -3132,7 +3133,7 @@ export function dragonBrain(gs, b, ally = null) {
         // cutter answers flying steel before it walks to the post. A cocked
         // blade on the doorstep never gates here: rescueReady already proves
         // every goon is down — guard-holding lives in the waves, where the
-        // hang-back law keeps the blue seat circling in beside its brother.
+        // hang-back law keeps the red seat circling in beside its brother.
         const fly = gs.projectiles.some((pr) => pr.side === 'goon' && Math.abs(pr.y - b.y) <= 9 &&
             ((pr.vx > 0 && pr.x < b.x + 8 && pr.x > b.x - 64) || (pr.vx < 0 && pr.x > b.x - 8 && pr.x < b.x + 64)))
         if (!fly) {
@@ -3182,7 +3183,7 @@ export function dragonBrain(gs, b, ally = null) {
     }
     if (!target) {
         pad.right = true
-        // #2833: on the quiet street the blue dragon falls in beside his
+        // #2833: on the quiet street the red dragon falls in beside his
         // brother — match his depth, keep a shoulder's width behind him.
         if (mate) {
             const gy = mate.y - b.y
@@ -3306,7 +3307,7 @@ export function dragonBrain(gs, b, ally = null) {
             target.state !== 'windup' && target.state !== 'attack' &&
             target.state !== 'aim' && target.state !== 'chargewind' && target.state !== 'charge'
         if (swingOk) {
-            // #2833: the blue seat goes for the showy spin a notch sooner than the
+            // #2833: the red seat goes for the showy spin a notch sooner than the
             // player's own brain would, and snaps it out faster — flamboyant, but
             // the heel still only boots when two are genuinely within reach.
             const surroundPad = ally ? 14 : 6
@@ -3321,7 +3322,7 @@ export function dragonBrain(gs, b, ally = null) {
             const faceOk = surrounded || adx < 6 || Math.sign(dx) === b.face
             if (!surrounded && ally) {
                 // #2851 technician's cadence: the arcade duo split by school —
-                // Billy=power (the 9-beat hammer-kick), Jimmy=technique. The blue
+                // Billy=power (the 9-beat hammer-kick), Jimmy=technique. The red
                 // seat jabs-jabs-crosses on a 13-beat; 13 ⊥ 9, so the dragons
                 // interleave instead of swinging the same bar in lockstep.
                 if (faceOk) {

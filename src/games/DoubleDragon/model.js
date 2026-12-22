@@ -136,7 +136,7 @@ export function featurize(gs, seat, mem) {
         f[44] = sdx(mate.x, x)
         f[45] = sdy(mate.y, y)
         f[46] = ATTACK.has(mate.state) ? 1 : 0
-        f[47] = seat === 0 && gs.jimmy && !gs.jimmy.human ? 1 : 0 // the blue seat is still the CPU's
+        f[47] = seat === 0 && gs.jimmy && !gs.jimmy.human ? 1 : 0 // the red seat is still the CPU's
     } else { f.fill(0, 43, 48) }
     // Marian — the reason the street burns (stage 2 only)
     if (gs.marian) {

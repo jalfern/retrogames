@@ -26,7 +26,7 @@ export function p2Merge(kb, pad) {
     }
 }
 
-// Drop-in law (same as the keyboard's): the first input takes the blue seat.
+// Drop-in law (same as the keyboard's): the first input takes the red seat.
 // Since #3005 (Jon's #2908/#2930) the seat is HELD while it's driven: the
 // sim's idle clock hands an abandoned seat back to dragonBrain and a fresh
 // press re-seats through this same line. The seat exists (coop run), is the
