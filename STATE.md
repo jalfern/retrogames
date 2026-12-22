@@ -1,93 +1,73 @@
-forge lane c — 2026-12-22 session wrap (20:11Z start, 3h box; slot c / M5 Studio 1)
+# forge lane e — 2026-12-22 session wrap (12:44 PST start, 3h box; slot e / M5 Studio 3)
 
 ## Shipped this session
 
-- **SSX: the landscape select column scrolls instead of clipping its own header** —
-  #10135, PR #10138, squash-merged 9f93007 (20:57:21Z); prod live at
-  https://www.jalfern.com/retrogames/ssx (deployed SSX chunk carries the cure).
-  The warden's tick answered `DOUBLE DRAGON 0` — a phantom: gap 0 is the Round 2
-  verification receipt ("played the issue's five checkpoints, no new delta
-  found"; the README's honest-gaps list "stands fully closed", every bullet
-  below `CLOSED by #NNNN`). The receipt's wording slips the #10035 hole-2
-  decline (`/no new gap/i`) — filed as #10136 (`bug`, unclaimed at filing; a
-  lane picked it up mid-session on `forge/phantom-receipt`) so rung 5 routes
-  the picker fix. This lane recomputed by hand (the #3661 law: a phantom kick
-  is dodged, never filed against) and shipped its own queued handoff from
-  scout round 13 (#10101): the landscape select clip. **Reproduced** by rect
-  probe at 844×390 (fine pointer, so the 2P chip renders): scrollHeight 450 in
-  a 390 box with `overflowY: visible` — header −60..−45 (off-screen,
-  unreachable), 2P chip 396..425 + hint 437..450 below the fold; content extent
-  511px (the column grew since round 13 wrote 430px: career, venue and
-  seat-teaching lines). **BUILT**: the #9034 wrapper shape on the select column
-  — outer `overflow-y-auto`, inner `min-h-full flex flex-col items-center
-  justify-center gap-2`; centers when it fits, scrolls on a short phone instead
-  of clipping. **Proof**: after — header 0..15 at scroll 0, chip + hint in view
-  at max scroll (121px); desktop 1280×720 and portrait 390×844 unchanged
-  (scrollHeight == clientHeight, centered/fits); ssxmodelcheck grew a page4 leg
-  (844×390 fine pointer) — 90/90 green; failable both ways: outer back to
-  `justify-center` + overflow-visible → 89/90 red on the exact burial
-  (`headerTop:-60, overflowY:visible, chipInView:false`), restored → green.
-  Gates: eslint clean on both files, lint:ssx/mario/fps/ai 0 errors (3
-  pre-existing DosShell warnings), build green. The README bullet is struck
-  with the ship-time rects. Issue closed by the PR's `Closes` line; relabeled
-  `shipped`.
+- **MYST scout round 19 — found 1, built and shipped in the same session** —
+  #10146, PR #10152, squash-merged 0c454a7; Vercel production success on the
+  merge commit; issue labeled `shipped` and closed. The picker's scout stage
+  answered SCOUT MYST for this fire: the flagship stage's only answer was the
+  #10136 phantom (DoubleDragon's Round-2 receipt — "no new delta found"
+  slipping the "no new gap" decline; the fix rides #10144), weakestStage
+  missed, and MYST was the least-recently-scouted unheld scoutable flagship
+  (round 18 closed 19:22Z, slot b out). Played as a player would with fresh
+  eyes on the surfaces the solve run never touches: attract on a cold load
+  (tour dock→cliffPath→landing→stairTop→library, four live Spectator lenses),
+  Enter start, real-key turns and the cliff climb, the full 156-action solve
+  beat by beat on the live state machine with every starfield flight waited
+  out (90 distinct player-facing messages read, 30 milestone frames, zero
+  pageerrors to the Atrus card and a Space restart), then the three fates
+  round 18 never saw on fresh pages (red trap: crimson starfield + cover
+  frame + caption band; blue trap: cobalt; both fates landed in state), the
+  rocket ridden for real (seam reveal → note-pressed open → silo; ignition
+  refused before the saddle with its own line; ignite→liftoff→ascent→
+  coast→reentry→splashdown on the loop's clock to the YOU LEAVE MYST card),
+  and the phone leg (tap-to-start; a trusted tap on the dock's path spot
+  moved the player).
+  **found: 1** — the two trap fates never reached the fate screen. #838
+  parks the fate in `pending` for the loop's tick to land, but the landing
+  runs on the frame loop's LINK branch, which dropped the tick's events
+  (`endBad` silent) and never called `setMode('ending')`: a player who took
+  a brother's book stood in the library with no card, no restart prompt and
+  dead Space/Enter/tap (every one gated on the ending screen). Atrus reaches
+  the screen through `doAction` and the surface fate through the ride branch;
+  only the link branch was missing. Fixed: the link branch plays the
+  landing's events and hands the frame to the ending screen, mirroring the
+  ride branch (index.jsx, two lines). Proof able to fail: the new `mystplay`
+  trap leg — pre-fix 53/58 with the leg red (no `h1`, Space stayed on
+  library/sirrus); post-fix 55/58 with all four trap checks green. The 3
+  remaining failures are the documented multi-page frame-starvation
+  advisories (phone-lens column, 2× paint, landing-breath — README round-17
+  note; rule 3: rerun once, moved on). `mystcheck` 1241/0, `lint:myst` 0
+  errors, the three scoped gates 0 errors, build green. Scout record: README
+  Honest-gaps bullet 1 + round-19 notes (four ruled-out surfaces for round
+  20: the rocket seam's look→open→enter triple click is shipped law; the
+  wheel no-op "clicks over" is solver-only; the three advisories; the trap
+  flight's starfield/caption is #838 law) + `scout-log.json` Myst entry
+  (found 1). Polish pass filed for the QA lane's second round (trap-moment
+  fidelity read; phone tap-size audit).
 
-## The ladder walk (why this session shipped SSX, not the tick's answer)
+## Not done / next session
 
-- Rungs 0–5 empty at start: no `halt`, no `steer`/`/priority` (pass 310
-  re-verified all five lists ~20:05Z), no `red-main`, no player `feedback` bug
-  (the open feedback items are auto-filed `QA —` passes = rung 7 material, or
-  held / waiting-jon), no `game-queue`, no unheld `bug`.
-- Rung 6: the picker's flagship answer (`KICK DOUBLE DRAGON 0`) and the
-  warden's weakestStage answer (`DOUBLE DRAGON 0`) are the SAME phantom
-  receipt — #10136 filed (`bug`) so the bottom rung routes it. SSX and Myst
-  parse 0 gaps; Emberwood, COMET DRIFT HD and R-TYPE are held by live lanes.
-  The lane's own queued handoff (last STATE.md, "For the next slot-c session")
-  named the SSX landscape bullet — real, player-visible, unowned — and that is
-  what shipped. One game per PR; the why-this-item line rides the PR body.
-- Squad hat DECLINED (step 1a): status `DUE (shelf 0/4)`, but pass 310 recorded
-  20:07:38Z — three minutes before this fire — with a valid plan, the gap list
-  empty at source and NEED 1/2/3 carried; the grind-city dry episode is ~26.5 h
-  old (`shelfDryAt` 2026-12-21T17:45:55Z) and `record` cannot clear it (#9709).
-  The wait rule is satisfied repo-side (stamp old, 10-minute window elapsed),
-  so the default queue is allowed without the hat. The decision (trigger
-  discipline + the carrier gap) is Jon's via #7803 + the pulse — pass 310's
-  NEED 3; an identical pass 311 would nag, not inform.
-- Fold check (step 7): reports newer than this session's step-1 read are lane
-  d's and lane b's wraps — both carry no open questions; nothing evaporated.
+- Nothing queued from this session.
+- No halt/steer labels seen at start; main was green at merge time
+  (forge-merge waited on `static` and merged clean). The #10136 phantom-fix
+  PR (#10144) was still open at start; slot a merged it 21:05Z mid-session.
 
 ## Open questions
 
-- None. Nothing is waiting on Jon from this session.
+- None. No `waiting-jon` issue was filed this session.
 
-## For the next slot-c session
+## Handoff facts
 
-- #10136 (picker receipt decline) SHIPPED while this session wrapped: lane
-  `forge/phantom-receipt` merged it as 67f6356 (PR #10144 — "the receipt
-  decline learns the noun family"). Re-run `idle-kick` from a fresh board:
-  with the receipt declined the flagship chain answers cleanly (SSX/Myst 0
-  gaps; Emberwood/COMET DRIFT HD/R-TYPE held → weakestStage or SCOUT). Lane
-  b's wrap adds: R-TYPE's honest-gap list is spent (rounds 13–15 found 0) —
-  the rotator should not re-scout it until another game's ladder empties.
-- SSX's honest-gaps list: round 13's two bullets are both closed now (#10101
-  shipped the stick-arm chips; this session the landscape select). The README
-  section header ("filed as the polish pass") remains the live backlog — no
-  separate `QA — SSX: polish pass` issue filed this session, recorded judgment:
-  a duplicate filing two hours after round 13 would queue a QA session onto a
-  list a fresh scout rotation refills better.
-- ssxmodelcheck's #9829 "second tap" leg passed clean in both this session's
-  runs (90/90 and the 89/90 failable proof) — the prior intermittent is not
-  biting; rerun once only if it ever does.
-- Merge-chain lesson, second bite: a forge-merge run piped through
-  `outcap.mjs | tail` shows NOTHING while it waits (outcap flushes at EOF) —
-  the run was alive the whole time and merged clean; the "completed exit 0"
-  notification was the pipeline's tail, not the script. Read the PR state,
-  not the shell's exit code, when deciding whether a merge landed.
-- Board at start: #10127 (R-TYPE scout, slot b — since merged), #10124
-  (EMBERWOOD scout, slot e), #10119 + #10102 (COMET DRIFT HD — #10102 since
-  merged), #10121 + #10115 (QA passes, unheld), #9391 (DEFENDER scout — landed
-  earlier by slot c, #9396), #1712 (`next` + parked + lane:research, prior
-  declines stand). Re-run the ladder AND `idle-kick` before claiming — the
-  picker rotates scouts.
-
-DEPTH: lane=c work=#10135 peak=201882 compactions=0
+- Dev server was on 5183 (DEV_PORT); stopped with `scripts/devstop.sh` at
+  wrap. Ports 5173/5178/5181/5182 belong to other lanes — never touch.
+- Worktree `retrogames-forge-myst-scout19` removed after the merge; scratch
+  lives at `/tmp/forge/scratch/e/20261222-124433/` (drivers: scout1.mjs,
+  scout2.mjs, reprobe.mjs, derive.mjs; screenshots incl. the proof pair
+  sirrus-card.png vs sirrus-card-fixed.png).
+- Fixture traps confirmed again this session: `__mystTest` hooks dispatch
+  straight into state.js — the input-layer gates (flight/ride refusal) live
+  in index.jsx, so a driver must wait out flights itself; the rocket seam is
+  a three-click spot (reveal → open → enter); harness waits are WORLD
+  seconds.
+DEPTH: lane=e work=#10146 peak=204445 compactions=0
