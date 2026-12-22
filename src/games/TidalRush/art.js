@@ -1033,7 +1033,20 @@ export function wakeSpray(sp, x, y, z, heading, width) {
     sp.arm = -(sp.arm || 1)
     const off = width * 0.24 * sp.arm // fresh crest sits at width·0.22 (wakeStep t=0)
     const px = Math.cos(heading), pz = -Math.sin(heading)
-    spraySpawn(sp, x + px * off, y, z + pz * off, 1, 0.34, 0.5, true)
+    // #9884 — WAKE STREAM. The arm droplets used to leave the hull isotropically
+    // (spraySpawn's (rand-0.5)*3.4 on both horizontals), so at chase distance each
+    // single-particle emit read as one white tick parked on the sea and the whole
+    // field dotted the bay (#9831 bullet 2 / #9868 carry-over). The droplets now
+    // leave as a coherent stream: aft along the trail axis, biased outward along
+    // THIS arm, so they stay knitted to the foam V the ribbon draws instead of
+    // scattering into the water beside it. Placement law untouched (#3342 arms,
+    // the pinned offset above); only the launch direction is shaped, roost-style
+    // (#7444). The speed rides the emit width — the trail's own speed read.
+    const sx = -Math.sin(heading) * 0.8 + px * sp.arm * 0.6
+    const sz = -Math.cos(heading) * 0.8 + pz * sp.arm * 0.6
+    const sl = Math.hypot(sx, sz) || 1
+    spraySpawn(sp, x + px * off, y, z + pz * off, 1, 0.34, 0.5, true, 0, false,
+        { x: sx / sl, z: sz / sl, speed: 1.1 + width * 0.32 })
 }
 
 // #6301 item 4: `event` particles (landing slaps, bow punches — the money
@@ -1043,7 +1056,7 @@ export function wakeSpray(sp, x, y, z, heading, width) {
 // can, and events are sparse. Counters: evictWake = ambient churn over any
 // live slot (harmless by design), evictMoney = an event over a live event
 // slot — the true starvation the DEV census watches for (expect ≈ 0).
-export function spraySpawn(sp, x, y, z, count, spread, up, isWake, life = 0, event = false) {
+export function spraySpawn(sp, x, y, z, count, spread, up, isWake, life = 0, event = false, stream = null) {
     // A pool without an explicit reservation (hand-built fixtures) is all-ambient.
     const ev0 = sp.ev0 ?? sp.n
     const useE = event && !isWake && ev0 < sp.n
@@ -1055,9 +1068,23 @@ export function spraySpawn(sp, x, y, z, count, spread, up, isWake, life = 0, eve
         sp.pos[i * 3] = x + (Math.random() - 0.5) * spread
         sp.pos[i * 3 + 1] = y + Math.random() * 0.2
         sp.pos[i * 3 + 2] = z + (Math.random() - 0.5) * spread
-        sp.vel[i * 3] = (Math.random() - 0.5) * 3.4
-        sp.vel[i * 3 + 1] = up * (0.6 + Math.random() * 0.9)
-        sp.vel[i * 3 + 2] = (Math.random() - 0.5) * 3.4
+        if (stream) {
+            // #9884 — directional launch: a ±cone fan about the stream axis with
+            // speed jitter, so a burst leaves the hull as one thrown stream. The
+            // isotropic law below is untouched for every non-stream caller.
+            const a = (Math.random() - 0.5) * 0.7
+            const ca = Math.cos(a), sa = Math.sin(a)
+            const dx = stream.x * ca - stream.z * sa
+            const dz = stream.x * sa + stream.z * ca
+            const v = stream.speed * (0.7 + Math.random() * 0.6)
+            sp.vel[i * 3] = dx * v
+            sp.vel[i * 3 + 1] = up * (0.6 + Math.random() * 0.9)
+            sp.vel[i * 3 + 2] = dz * v
+        } else {
+            sp.vel[i * 3] = (Math.random() - 0.5) * 3.4
+            sp.vel[i * 3 + 1] = up * (0.6 + Math.random() * 0.9)
+            sp.vel[i * 3 + 2] = (Math.random() - 0.5) * 3.4
+        }
         sp.life[i] = life > 0 ? life * (0.7 + Math.random() * 0.6) : (isWake ? 1.6 : 0.55 + Math.random() * 0.3)
         sp.wake[i] = isWake ? 1 : 0
     }
