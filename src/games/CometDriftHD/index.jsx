@@ -2887,6 +2887,16 @@ export default function CometDriftHD() {
                     wallTopY: wallTopYAt(n.i),
                 }
             },
+            // #9851 scout round 3: the player kart's seat in NDC (-1..1 both
+            // axes, y up) — the shake seat law's witness. The audit reads it
+            // mid-shake (forceSpin), where lateral camera jitter used to throw
+            // the kart out of a narrow aspect's frame.
+            kartNdc: () => {
+                const p = g.karts[0]
+                const v = new THREE.Vector3(p.x * S, liftAt(p) + 0.6, p.y * S)
+                v.project(camera)
+                return { x: Math.round(v.x * 1000) / 1000, y: Math.round(v.y * 1000) / 1000 }
+            },
             // #8285: seat the player kart in the run-off BESIDE a BIG
             // structure so the chase camera — which trails 273px behind the
             // kart (back 4.55u at S=1/60, fovK pinned to 0) — passes ALONGSIDE

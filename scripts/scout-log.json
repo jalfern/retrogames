@@ -85,12 +85,10 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-22T00:08:13Z",
+    "last": "2026-12-22T03:40:00Z",
     "found": 1,
-    "issues": [
-      "#9814"
-    ],
-    "note": "scout (SCOUT COMET DRIFT HD round 2, #9814, slot c): played as a player - attract (course cycling + the preview seat on all four courses), a manual 4-lap desktop run on real keys (drift ladder lit at tier 1 and 3, LINK callouts, live best-lap delta, end table + splits), the full COMET CUP (arm, three legs, cupbreak x2, cupfinal), pause, WATCH (banner + TAKE + prover driving), phone portrait + landscape on trusted CDP touch (tap-to-start, stick throttle v 1.5->8.5, DRIFT chip seat, the pip ladder), and the GP twin side-by-side for the HUD diff; zero pageerrors on every leg. FOUND 1 player-visible: the centre callout column had no cross-family law - the stall band and the named rival readout shared one row (and the zig band and the player pop another), so a rival chain paying inside a stall blink overprinted the lesson into a smear (phone-landscape repro: STALL band under BLAZE LINK x1!). BUILT same session: calloutRows (scene.js) stacks the pay rows 3u under the deepest lesson band on (the lesson window, not the blink phase); skyBase(active)/callActive() seat the draw and the readout contract off the one law; cometdrifthdcheck's #9814 Node half grades every combination + --mutate-call proves the gates red. Ruled out by play, not filed: the drift-ladder lit law, the cup ceremony, the WATCH seat, Dry Lake's map shape, the phone stick/chip (the scout's dead drift tap = a chip-rect miss plus the sim's v>4.5 gate, round 9's law), the attract preview seat."
+    "issues": [],
+    "note": "scout (SCOUT COMET DRIFT HD round 3, #9851, slot c): portrait run-off frame loses the kart at the frame edge; mechanism named (clamp/shake lateral slide at the ~32deg hfov slit) but no probe reaches the red state — seat pinned instead (kartNdc leg in cometdrifthdphonecheck, mutant-proven); no camera law shipped unproven"
   },
   "ArmorOptional": {
     "last": "2026-12-18T05:06Z",

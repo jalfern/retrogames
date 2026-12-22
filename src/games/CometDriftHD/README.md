@@ -292,6 +292,38 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **OPEN — a portrait race can lose the player's kart to the frame edge in
+  the run-off, and the seat that hides it is only half-pinned** (scout slot c
+  2026-12-22, #9851 round 3): at 390x844 the horizontal fov is a ~32° slit
+  (vertical fov is pinned at 64°, so hfov shrinks with aspect: ~32° portrait
+  vs ~107° landscape). On the line the chase camera, the kart and the aim
+  axis are collinear, so the kart sits bottom-center at every aspect — but
+  two laws slide the eye sideways off that axis: the #8542 wall-band clamp
+  (when the kart runs past it into the run-off) and the crash shake (spin
+  16, bump 7 — ±4.4u / ±1.9u at the trail). A wide slit absorbs both; the
+  portrait slit throws the kart out — scout frame: portrait race, the kart
+  half out of the left frame edge under the grandstand overhang while the
+  clock runs (slot c scratch 2026-12-21, `phone-play-portrait.png`).
+  **Non-repro matrix (this scout):** seven portrait drive probes — low-speed
+  exits, speed exits, deep left/right run-off at lat −193…−211 — all kept
+  the kart in frame (kartNdc |x| ≤ 0.21) with the blend candidate OFF; the
+  clamp state the frame implies was not reached by any drive. `forceSpin`
+  sets spinT directly and bypasses the sim's spin EVENT (sim.js:480), so it
+  cannot fire the shake either; the bump path needs a collision timing no
+  probe reproduced. The mechanism is named but the red state is not
+  reachable in a probe yet, so no camera law ships on it (#8624's lesson:
+  dead law plus dead gate).
+  **What ships instead:** the seat is pinned where it IS reachable —
+  `cometdrifthdphonecheck`'s three legs read `kartNdc()` after the
+  certified drive and demand |x| ≤ 0.12 with y in [−0.9, −0.15]; proven able
+  to fail by hand (a +8u lateral aim mutation reads 0.277 and reddens both
+  portrait legs; landscape 0.059 stays green).
+  **Next lane:** reproduce the frame with a deterministic seated state (seat
+  the kart past the clamp, or fire the spin/bump event through the sim
+  helper, not forceSpin), then the candidate laws are aspect-scaled shake
+  and a clamp-displacement aim blend — both narrow-aspect-only, desktop
+  identity.
+
 - **CLOSED (#9814, scout slot c 2026-12-21, #7294 rotation round 2):** the
   centre callout column had no cross-family law — the stall band (#8751, rows
   69..85u) and the named rival readout (#8535, glyph 70..82u) share one row,
