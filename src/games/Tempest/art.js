@@ -125,7 +125,11 @@ export function drawTube(ctx, g, tick, opts = {}) {
     // #7882: the far stop stays <=0.2 (tempestcheck #3617 gate), but the mid
     // band was wiry 1px next to the glowing rim — it now carries weight and a
     // faint glow so the spokes read as one stroke language with the rings.
-    const SEG_A = [0.16, 0.68, 0.88]
+    // #9987 round 2: rung-7 pass measured the mid band and the t=0.34 hoop a
+    // stop under the rim at full res — the web read as bright rings floating in
+    // a dark mouth, not one lit tunnel. Mid/near stop up and fatten a notch
+    // (far stays gated); the fade still carries the perspective (#3617).
+    const SEG_A = [0.18, 0.82, 1]
     for (let i = 0; i < n; i += step) {
         for (let k = 0; k < 3; k++) {
             const p0 = ringPt(g, i, SEG_T[k])
@@ -133,8 +137,8 @@ export function drawTube(ctx, g, tick, opts = {}) {
             const c = col((SEG_T[k] + SEG_T[k + 1]) / 2)
             ctx.globalAlpha = SEG_A[k] * a
             ctx.strokeStyle = c
-            if (k > 0) { ctx.shadowColor = c; ctx.shadowBlur = k === 2 ? 6 : 3.5 }
-            ctx.lineWidth = k === 2 ? 1.5 : k === 1 ? 1.2 : 1
+            if (k > 0) { ctx.shadowColor = c; ctx.shadowBlur = k === 2 ? 9 : 5.5 }
+            ctx.lineWidth = k === 2 ? 2.2 : k === 1 ? 1.6 : 1
             ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke()
             if (k > 0) { ctx.shadowBlur = 0 }
         }
@@ -143,13 +147,13 @@ export function drawTube(ctx, g, tick, opts = {}) {
 
     // depth hoops (#3617): two faint rings between the far ring and the rim —
     // the perspective cue that makes the faces read as a receding tunnel
-    for (const [t, ha, lw] of [[0.34, 0.5, 1.0], [0.68, 0.68, 1.15]]) {
+    for (const [t, ha, lw] of [[0.34, 0.66, 1.3], [0.68, 0.84, 1.45]]) {
         ctx.globalAlpha = ha * a
         ctx.lineWidth = lw
         const c = col(t)
         ctx.save()
         ctx.shadowColor = c
-        ctx.shadowBlur = 5
+        ctx.shadowBlur = 7
         ctx.strokeStyle = c
         ctx.beginPath()
         for (let i = 0; i <= n; i++) {
@@ -201,22 +205,36 @@ export function drawTube(ctx, g, tick, opts = {}) {
     ctx.restore()
 
     // ridge chevrons (diamond tubes): bulging mid-depth lines on alternating faces
+    // #9987 round 3: these were the tube's last unlit strokes — a 1px flat line
+    // at 65% next to the glowing spokes and hoops read as a scratch on glass,
+    // and the ridge is the diamond cabinet's signature geometry. Same stroke
+    // language as the hoops now: a wide halo pass under a bright core, sampled
+    // finer so the bulge curves instead of kinking. Geometry and hue unchanged.
     if (g.ridge) {
-        ctx.globalAlpha = 0.65 * a
-        ctx.strokeStyle = col(0.5)
-        for (let i = 0; i < n; i += 2) {
+        ctx.save()
+        const cc = col(0.5)
+        ctx.shadowColor = cc
+        ctx.shadowBlur = 7
+        const chevron = (i) => {
             ctx.beginPath()
-            for (let k = 0; k <= 3; k++) {
-                const A = i + (k / 3)
-                const t = 0.5
+            for (let k = 0; k <= 6; k++) {
+                const A = i + (k / 6)
                 const th = angAt(g, A)
-                const r = radAt(t) + 26 * Math.sin(Math.PI * (k / 3))
+                const r = radAt(0.5) + 26 * Math.sin(Math.PI * (k / 6))
                 const x = CX + Math.cos(th) * r
                 const y = CY + Math.sin(th) * r
                 if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
             }
             ctx.stroke()
         }
+        ctx.strokeStyle = colA(0.5, 0.2 * a)
+        ctx.lineWidth = 4.5
+        for (let i = 0; i < n; i += 2) chevron(i)
+        ctx.strokeStyle = cc
+        ctx.lineWidth = 1.6
+        ctx.globalAlpha = 0.85 * a
+        for (let i = 0; i < n; i += 2) chevron(i)
+        ctx.restore()
         ctx.globalAlpha = a
     }
 

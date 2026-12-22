@@ -672,14 +672,44 @@ const PacmanGame = () => {
             // runs of door tiles into a single bar centered on the row's top
             // edge, the same line the contour stroke runs along at the
             // opening, 3px like the wall stroke so it replaces the blue there.
-            ctx.fillStyle = '#ffb8ff'
+            //
+            // #10081 (art pass round 2, gap 1): the gate now carries the
+            // field's OWN shade language instead of sitting on it flat — the
+            // same two-pass phosphor bloom the walls ride (#5996) and a
+            // two-tone shade band under the bright core (the #6716 ghostShade
+            // law: the structure's own hue, darkened), round caps like the
+            // wall strokes. The gate was the only un-shaded structure in the
+            // play view; now one stroke language spans the whole frame.
+            // Draw-side only — the sim never sees it.
+            ctx.lineCap = 'round'
             for (let r = 0; r < ROWS; r++) {
                 let c = 0
                 while (c < COLS) {
                     if (map[r][c] !== 4) { c++; continue }
                     const c0 = c
                     while (c < COLS && map[r][c] === 4) c++
-                    ctx.fillRect(c0 * S, r * S - 1.5, (c - c0) * S, 3)
+                    const y = r * S
+                    const x0 = c0 * S
+                    const x1 = c * S
+                    // bloom: the wall's two soft passes, in the gate's hue
+                    ctx.save()
+                    ctx.strokeStyle = '#ffb8ff'
+                    ctx.globalAlpha = 0.13
+                    ctx.lineWidth = 9
+                    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke()
+                    ctx.globalAlpha = 0.2
+                    ctx.lineWidth = 5
+                    ctx.stroke()
+                    ctx.restore()
+                    // shade band: the gate's own hue darkened (#6716 law),
+                    // 5px so a 1px rim peeks above and below the 3px core
+                    ctx.strokeStyle = ghostShade('#ffb8ff', 0.5)
+                    ctx.lineWidth = 5
+                    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke()
+                    // bright core: the same 3px the old flat bar carried
+                    ctx.strokeStyle = '#ffb8ff'
+                    ctx.lineWidth = 3
+                    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke()
                 }
             }
         }
@@ -1164,12 +1194,41 @@ const PacmanGame = () => {
                 ctx.fillStyle = '#ffffff'
                 ctx.font = '14px monospace'
                 ctx.textAlign = 'left'
-                ctx.fillText(`SCORE: ${gs.score}`, (viewWidth - mapWidth * scale) / 2, hudY - 6)
+                const hudLeft0 = (viewWidth - mapWidth * scale) / 2
+                const scoreStr = `SCORE: ${gs.score}`
+                ctx.fillText(scoreStr, hudLeft0, hudY - 6)
                 // #9546: the chase rides the HUD too — the house record, top
                 // centre, the arcade's own placement (never the demo's score).
-                ctx.textAlign = 'center'
+                // #10072 (art pass, HUD clarity): the centred record and the
+                // score shared no gutter — a three-digit score already touched
+                // `HIGH SCORE` and six digits overlapped it, so the row read as
+                // one string at a glance. The record keeps the cabinet's
+                // top-centre slot while it fits with a gutter on both sides
+                // (score's right edge, the lives' left edge); when the band is
+                // too narrow it follows the score with a measured gutter,
+                // stepping the font down (14→12→10 px) until the row reads
+                // clean at any score length. Draw-side only; sim never sees it.
+                const highStr = `HIGH SCORE: ${topScore}`
+                const hudGutter = 12
+                const hudRightEdge = (viewWidth + mapWidth * scale) / 2
+                const livesLeft = lives > 0 ? hudRightEdge - 10 - (lives - 1) * 18 - 6 : hudRightEdge
+                const scoreRight = hudLeft0 + ctx.measureText(scoreStr).width
+                let highFont = 14
+                let highAlign = 'center'
+                let highX = viewWidth / 2
+                for (;;) {
+                    ctx.font = `${highFont}px monospace`
+                    const highW = ctx.measureText(highStr).width
+                    const highLeft = highAlign === 'center' ? highX - highW / 2 : highX
+                    if (highLeft >= scoreRight + hudGutter && highLeft + highW <= livesLeft - hudGutter) break
+                    if (highFont > 10) { highFont -= 2; continue }
+                    if (highAlign === 'center') { highAlign = 'left'; highX = scoreRight + hudGutter; continue }
+                    break
+                }
+                ctx.textAlign = highAlign
                 ctx.fillStyle = '#ffd23f'
-                ctx.fillText(`HIGH SCORE: ${topScore}`, viewWidth / 2, hudY - 6)
+                ctx.fillText(highStr, highX, hudY - 6)
+                ctx.font = '14px monospace'
                 ctx.textAlign = 'right'
                 const hudRight = (viewWidth + mapWidth * scale) / 2
                 for (let i = 0; i < lives; i++) {

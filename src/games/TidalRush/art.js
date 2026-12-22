@@ -505,7 +505,11 @@ export function pushSea(mat, gs) {
 // — ~15% haze at 150 m, ~28% at 210 m, ~60% at 350 m sunny, ~71% in storm —
 // so the near headlands read deep green with rock-grey crags while the far
 // shore still dissolves into the haze #4129 asked for. The sea fogs by its
-// own formula (untouched); buoys, pier and beach props keep the full grid.
+// own formula (untouched). #10060 bullet 2: the pier and huts join the land
+// law — fixed-to-the-seabed props in the headlands' distance band, so their
+// wood and wall colours stop reading a half-step paler than the green they
+// stand against, in both weathers. The buoys keep the full grid on purpose:
+// they are race markers that must stay readable, not land.
 const LAND_FOG_SCALE = 0.62
 const landFog = (mat) => {
     // three caches programs by material parameters and onBeforeCompile is not
@@ -624,7 +628,16 @@ void main(){
             const hy = 1 + (0.34 * ridge(a * 1.3 + 2.1, si * 2.9) + 0.18 * rf) * yN * (1 - rad * 0.4)
             pos.setXYZ(i, vx * hs, vy * hy, vz * hs)
             const rock = yN > 0.62 + 0.1 * rg
-            const sand = beach && yN < 0.22
+            // #10060 bullet 1: sand is a shoreline law, not a per-dome flag.
+            // The look page asks for "sand at the waterline" of the LAND — so
+            // every headland meets the water with sand, not only the three the
+            // old `i % 3 === 0` flag picked. The 12-segment hemisphere puts its
+            // rings at yN 0 / 0.1305 / 0.2588, so the tiers are ring-quantised:
+            // 0.22 (the beach domes, the arc the pier and huts stand on) keeps
+            // the solid band plus its gradient riser; 0.06 catches only the
+            // equator ring below the waterline, leaving the other six a sand
+            // wash that fades up the first riser — a waterline rim, not a beach.
+            const sand = yN < (beach ? 0.22 : 0.06)
             const spk = hash3(si * 91 + i, i * 7, si)
             if (sand) tmp.copy(C_SAND)
             else if (rock) tmp.copy(C_ROCK).multiplyScalar(0.9 + 0.18 * spk)
@@ -668,9 +681,18 @@ function makeShore(a0, R) {
     const dirX = Math.cos(a0), dirZ = Math.sin(a0)
     const rotY = Math.PI / 2 - a0 // local +z aims along the outward radial
     const lambert = (color, extra) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra })
+    // #10060 bullet 2, the deliberate choice: the shore props (pier, huts) ride
+    // the 0.62× land fog law with the headlands and rock behind them — one
+    // fixed-to-the-seabed band, one haze at play distance, in both weathers
+    // (the scale multiplies fogDensity, so storm thickens all of them evenly).
+    const landProp = (color, extra) => landFog(lambert(color, extra))
     // rock point + lighthouse, seaward of the beach dome. #10049: the rock
     // rides the land fog law with the headlands — the island stops washing
-    // out to arctic white; the tower keeps its white (a landmark, not land).
+    // out to arctic white. #10060 bullet 3: the tower deliberately keeps the
+    // full grid (a landmark must read through the haze) but its paint is
+    // weathered — a neutral off-white instead of raw white, plus a rock-grey
+    // waterline band where tower meets rock; the red bands and lantern keep
+    // the landmark read without going alpine.
     const rock = new THREE.Mesh(new THREE.SphereGeometry(7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), landFog(lambert(0x5c665e)))
     rock.scale.set(1.3, 0.55, 1.1)
     rock.position.set(dirX * (R - 12), -0.6, dirZ * (R - 12))
@@ -681,7 +703,11 @@ function makeShore(a0, R) {
     tower.position.set(lx, 1.6, lz)
     tower.rotation.y = rotY
     const add = (mesh, y) => { mesh.position.y = y; tower.add(mesh); return mesh }
-    add(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.4, 26, 10), lambert(0xf2efe4)), 13)
+    add(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.4, 26, 10), lambert(0xdad8cc)), 13)
+    // rock-grey base band: the tower grows out of the point instead of standing
+    // on it. The radii clear the 10-sided tower at every height of the band
+    // (tower r runs 2.40→2.28 over y 0→3.4), so no facet clips through.
+    add(new THREE.Mesh(new THREE.CylinderGeometry(2.38, 2.56, 3.4, 10), lambert(0x5c665e)), 1.7)
     add(new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.35, 2.2, 10), lambert(0xb8402f)), 8)
     add(new THREE.Mesh(new THREE.CylinderGeometry(1.95, 2.05, 2.2, 10), lambert(0xb8402f)), 16)
     add(new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.5, 10), lambert(0x33404a)), 26.2)
@@ -700,21 +726,21 @@ function makeShore(a0, R) {
     const pier = new THREE.Group()
     pier.position.set(Math.cos(pa) * pr, 0, Math.sin(pa) * pr)
     pier.rotation.y = -pa
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.4, 24), lambert(0x9a7a52))
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.4, 24), landProp(0x9a7a52))
     deck.position.y = 1.1
     pier.add(deck)
     for (const side of [-1, 1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 23), lambert(0xe8e2d2))
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 23), landProp(0xe8e2d2))
         rail.position.set(side * 2.0, 2.3, 0)
         pier.add(rail)
         for (let i = 0; i < 5; i++) {
-            const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.2, 0.16), lambert(0x6b4f36))
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.2, 0.16), landProp(0x6b4f36))
             post.position.set(side * 2.0, 1.7, -10 + i * 5)
             pier.add(post)
         }
     }
     for (let i = 0; i < 6; i++) {
-        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.4, 6), lambert(0x6b4f36))
+        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.4, 6), landProp(0x6b4f36))
         pile.position.set(0, 0.1, -10 + i * 4)
         pier.add(pile)
     }
@@ -728,13 +754,13 @@ function makeShore(a0, R) {
         const ha = a0 + da
         hut.position.set(Math.cos(ha) * rad, 2.0, Math.sin(ha) * rad)
         hut.rotation.y = rotY + da
-        const body = new THREE.Mesh(new THREE.BoxGeometry(w, 3.0, w * 0.85), lambert(wall))
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, 3.0, w * 0.85), landProp(wall))
         body.position.y = 1.5
         hut.add(body)
-        const door = new THREE.Mesh(new THREE.BoxGeometry(w * 0.3, 1.8, 0.12), lambert(0x4a3a2c))
+        const door = new THREE.Mesh(new THREE.BoxGeometry(w * 0.3, 1.8, 0.12), landProp(0x4a3a2c))
         door.position.set(0, 0.9, -w * 0.425 - 0.06)
         hut.add(door)
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 2.0, 4), lambert(0x9c4632))
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 2.0, 4), landProp(0x9c4632))
         roof.position.y = 4.0
         roof.rotation.y = Math.PI / 4
         hut.add(roof)

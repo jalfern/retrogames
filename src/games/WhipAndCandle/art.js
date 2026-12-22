@@ -336,16 +336,50 @@ function buildBackground() {
 
     paintFloor(g)
 
-    // the one-way ledge — corbelled stone shelf
+    // the one-way ledge — corbelled stone shelf, weathered in the keep's own
+    // language (#10088): the flat bands read as a dropped grey bar beside the
+    // wall's chips and the floor's worn lip (ART.md bar 3 — texture, not flat
+    // fills). Same silhouette, same teeth: chipped lit nose on the top band,
+    // slab seams + foot-sheen + a soot pit on the face, per-corbel tone shift
+    // with a lit top edge. All deterministic (brickHash), all drawn once.
+    const pw = PLAT.r - PLAT.l
     g.fillStyle = STONE_H
-    g.fillRect(PLAT.l, PLAT.y, PLAT.r - PLAT.l, 3)
+    g.fillRect(PLAT.l, PLAT.y, pw, 3)
+    for (let x = 0; x < pw; x++) {                 // the nose — broken by use
+        const h = brickHash(PLAT.y, PLAT.l + x)
+        if (h > 0.9) { g.fillStyle = STONE; g.fillRect(PLAT.l + x, PLAT.y, 1, 2) }
+        else if (h > 0.8) { g.fillStyle = STONE_L; g.fillRect(PLAT.l + x, PLAT.y, 1, 1) }
+        else if (h < 0.06) { g.fillStyle = STONE_D; g.fillRect(PLAT.l + x, PLAT.y + 1, 1, 2) }
+    }
     g.fillStyle = STONE
-    g.fillRect(PLAT.l, PLAT.y + 3, PLAT.r - PLAT.l, 5)
+    g.fillRect(PLAT.l, PLAT.y + 3, pw, 5)
+    for (let x = 0; x < pw; x += 12) {             // one course of slab seams
+        const h = brickHash(PLAT.y + 3, PLAT.l + x + 7)
+        g.fillStyle = STONE_D
+        g.fillRect(PLAT.l + x + (h > 0.5 ? 0 : 6), PLAT.y + 3, 1, 5)
+        if (h > 0.62) {                            // foot-sheen on the worn top
+            g.fillStyle = STONE_L
+            g.fillRect(PLAT.l + x + 2, PLAT.y + 3, 5 + Math.floor(h * 4), 1)
+        }
+        if (h < 0.1) {                             // a soot pit in the face
+            g.fillStyle = STONE_D
+            g.fillRect(PLAT.l + x + 8, PLAT.y + 5, 3, 2)
+        }
+    }
     g.fillStyle = STONE_D
-    g.fillRect(PLAT.l, PLAT.y + 8, PLAT.r - PLAT.l, 2)
+    g.fillRect(PLAT.l, PLAT.y + 8, pw, 2)
     for (let x = PLAT.l + 6; x < PLAT.r - 4; x += 14) {
-        g.fillStyle = STONE
+        const h = brickHash(x, PLAT.y + 10)
+        g.fillStyle = h > 0.5 ? STONE : '#333947'  // the corbel's own tone
         g.fillRect(x, PLAT.y + 10, 6, 4)
+        g.fillStyle = h > 0.5 ? STONE_L : STONE    // its lit top edge
+        g.fillRect(x, PLAT.y + 10, 6, 1)
+        if (h > 0.86) { g.fillStyle = STONE_H; g.fillRect(x + 1, PLAT.y + 10, 2, 1) }
+        if (h < 0.08) {                            // soot breathing under it
+            g.fillStyle = '#181c26'
+            g.fillRect(x + 2, PLAT.y + 12, 2, 2)
+        }
+        g.fillStyle = STONE_D
         g.fillRect(x + 1, PLAT.y + 14, 4, 3)
     }
 

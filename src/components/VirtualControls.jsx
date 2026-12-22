@@ -6,7 +6,7 @@ import { setStick, clearStick } from '../utils/padState'
 import { methodOf, press, release, setStickVec, clearHeld } from '../utils/onePad'
 import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
-import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET, chipHome as chipHomeOf, CHIP_SIDE_TOP_MIN_PX } from './padFit'
+import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET, chipHome as chipHomeOf, CHIP_SIDE_TOP_MIN_PX, sideBandRelease } from './padFit'
 import { currentPadType, typesFor, setPadType, setChipDocked, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
 import { GLASS, chipCls as skinChip, KNOB, STICK_RING, stickRingCls, stickKnobCls, IDLE_GHOST_MS, verbOf } from './padSkin'
 import { getPadVerbs, PADVERBS_EVENT, verbFor } from './padVerbs'
@@ -416,11 +416,37 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // pad on touch screens instead of sitting underneath the thumbs. Unset
     // means 0px: desktop, and every page the pad is not drawn, byte-for-byte
     // as before. The bar unmounts while hidden, so the property leaves with it.
+    // #10073 — the landscape side layout releases the band instead: there the
+    // clusters pin to the margins and the dead centre between them is the
+    // playfield's (measured on DOUBLE DRAGON at 844x390: 3.03x of playfield
+    // area lost to a reserve the side pad never sits under). Portrait keeps
+    // #9218's band byte-identical — the street must never sit under the
+    // thumbs there — and the desktop/hidden unset law (#8920) is untouched.
     useEffect(() => {
         const root = document.documentElement
         const publish = () => {
             const el = padRef.current
             if (!el) { root.style.removeProperty('--vcpad-h'); return }
+            // #10073 — landscape side layout: publish 0 over a REAL dead
+            // centre (sideBandRelease: a quarter of the usable width between
+            // the edge clusters). An overflowed row (#8775) or a near-touching
+            // full-pad pair fails the law and keeps the band below. The stack
+            // is portrait-only (#3939), so `stacked` also guards a rotation
+            // that lands mid-measure; portrait never takes this branch.
+            const stacked = window.getComputedStyle(el).flexDirection === 'column'
+            if (window.innerWidth > window.innerHeight && !stacked) {
+                const cs = window.getComputedStyle(el)
+                const rect = el.getBoundingClientRect()
+                const usable = rect.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)
+                const kids = Array.from(el.children).filter((k) => window.getComputedStyle(k).position !== 'fixed')
+                const chains = kids.length === 1
+                    ? Array.from(kids[0].children).filter((k) => window.getComputedStyle(k).position !== 'fixed')
+                    : kids
+                if (chains.length >= 2) {
+                    const gap = chains[chains.length - 1].getBoundingClientRect().left - chains[0].getBoundingClientRect().right
+                    if (sideBandRelease(gap, usable)) { root.style.setProperty('--vcpad-h', '0px'); return }
+                }
+            }
             let top = el.getBoundingClientRect().top
             // The #4323 type chip rides fixed ABOVE the bar; it is chrome too —
             // a game lifting its copy above --vcpad-h must clear the chip, not

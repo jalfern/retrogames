@@ -1013,7 +1013,11 @@ export default function RobotLab() {
                 wcam.position.set(hp.x + (wdx / wdl) * 0.1, hp.y + 0.26, hp.z + (wdz / wdl) * 0.1)
                 wcam.up.copy(wu)
                 wcam.lookAt(wtp.x, wtp.y + 0.04, wtp.z)
-                const pw = Math.max(120, Math.round(W() * 0.28))
+                // #10086: the inset owned ~25% of the frame as a bright teal wash,
+                // covering the very arm it exists to show. A corner monitor, not a
+                // second view: 16% wide, and the feed one-and-a-bit stops under the
+                // room so the bench stays the subject.
+                const pw = Math.max(96, Math.round(W() * 0.16))
                 const ph = Math.round(pw * 0.75)
                 const px = W() - pw - 8 - railInsetRef.current
                 // Keep the canvas PIP exactly where the JSX border is: docked below the shell chrome band.
@@ -1024,9 +1028,10 @@ export default function RobotLab() {
                 renderer.setScissorTest(true)
                 // #8817 gap #5: the PIP sees the work zone at arm's length, where
                 // the work-pool spot and the steel clip to white at the room
-                // exposure. A real wrist cam carries its own exposure — one stop
-                // down for the inset pass only, restored for the next frame.
-                renderer.toneMappingExposure = 0.75
+                // exposure. A real wrist cam carries its own exposure — #10086
+                // dropped it further (0.75 → 0.62) so the inset reads as a dim
+                // monitor beside the lit room, not a competing key light.
+                renderer.toneMappingExposure = 0.62
                 renderer.render(scene, wcam)
                 renderer.toneMappingExposure = 1.0
                 renderer.setScissorTest(false)
@@ -1208,7 +1213,7 @@ export default function RobotLab() {
                 </div>
             )}
             {phase !== 'attract' && wristOn && (
-                <div className="pointer-events-none absolute font-mono text-[8px] text-emerald-300/70" style={{ right: railInset ? railInset + 8 : 8, top: 'calc(7.25rem + var(--sat, 0px))', width: 'max(120px, 28%)', aspectRatio: '4 / 3', border: '1px solid rgba(53,224,200,0.35)' }}>
+                <div className="pointer-events-none absolute font-mono text-[8px] text-emerald-300/70" style={{ right: railInset ? railInset + 8 : 8, top: 'calc(7.25rem + var(--sat, 0px))', width: 'max(96px, 16%)', aspectRatio: '4 / 3', border: '1px solid rgba(53,224,200,0.35)' }}>
                     <span className="absolute left-1 top-0.5">WRIST-CAM</span>
                     <span className="absolute left-1/2 top-1/2 h-2 w-px -translate-x-1/2 -translate-y-1/2 bg-emerald-300/40" />
                     <span className="absolute left-1/2 top-1/2 h-px w-2 -translate-x-1/2 -translate-y-1/2 bg-emerald-300/40" />
