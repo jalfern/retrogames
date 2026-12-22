@@ -28,6 +28,30 @@ import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRow
 import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
+
+// #10115 — the WR64 menu moment: the picker seats the player on a rider.
+// The fleet's own ink, pinned to the makeCraft/RIVALS table in sim.js
+// (KAI 0x2ee6c8 · MAKO 0xff5a3c · TUNDRA 0xffc233) so the picker chips
+// wear the same colours the hulls wear on the water.
+const RIDE_INK = ['#2ee6c8', '#ff5a3c', '#ffc233']
+
+// #10115 — display-layer identity swap: seat 0 wears the picked rider's
+// colour/name and the swapped rival wears KAI's. Pure reads of the sim's
+// own craft table — the sim never reads colour or name for its laws, the
+// referee hash carries neither, and the wire never does, so the swap is
+// cosmetic and online rooms keep the net.js seat canon untouched.
+function rideInk(crafts, c, r) {
+    if (!r) return c.color
+    if (c.id === 0) return crafts[r].color
+    if (c.id === r) return crafts[0].color
+    return c.color
+}
+function rideName(crafts, c, r) {
+    if (!r) return c.name
+    if (c.id === 0) return crafts[r].name
+    if (c.id === r) return crafts[0].name
+    return c.name
+}
 // #8006: the penalty chip names the rule the choke actually broke. The static
 // "WRONG SIDE" string misnamed two of the three causes — a dropped gate and a
 // false start both lit it while the pop row above named the event correctly
@@ -230,6 +254,9 @@ const TidalRushGame = () => {
         modeRef.current = next; setModeUI(next)
         // #9279: couch two-player is a RACE-mode seat — leaving RACE retires it.
         if (next !== 'race' && couchRef.current) { couchRef.current = false; setCouchUI(false) }
+        // #10115: the rider seat is a RACE-mode pick too — leaving RACE retires
+        // it, so series/TT/rooms always fly the KAI canon.
+        if (next !== 'race' && rideRef.current) { rideRef.current = 0; setRideUI(0) }
         // #6861 item 5: entering TIME TRIALS lands on the first course of
         // the bay the picker was already showing — no silent course swap.
         if (next === 'time') {
@@ -244,6 +271,20 @@ const TidalRushGame = () => {
     const toggleCouch = useCallback(() => {
         couchRef.current = !couchRef.current
         setCouchUI(couchRef.current)
+        // #10115: P2 owns MAKO — a MAKO pick cannot stand beside the 2P seat.
+        if (couchRef.current && rideRef.current === 1) { rideRef.current = 0; setRideUI(0) }
+    }, [])
+    // #10115 — the WR64 menu moment: the picker seats the player on a rider
+    // (KAI · MAKO · TUNDRA). Cosmetic — the riders fly the same hull; the
+    // picked rider's ink wears seat 0 on the water and the booked field takes
+    // the swapped names. The couch 2P seat owns MAKO, so pickRide refuses it
+    // while 2P is seated. R on the keyboard cycles the same row.
+    const [ride, setRideUI] = useState(0)
+    const rideRef = useRef(0)
+    const pickRide = useCallback((i) => {
+        const seat = couchRef.current && i === 1 ? 0 : i
+        if (rideRef.current === seat) return
+        rideRef.current = seat; setRideUI(seat)
     }, [])
     // #6861 items 3+5+8: the RECORD BOOK surface rides the picker. RESET
     // is two taps — first arms (red ink), second erases every course; the
@@ -351,7 +392,10 @@ const TidalRushGame = () => {
         })
 
         const skiMeshes = gs.crafts.map((c) => {
-            const s = makeSki(c.color)
+            // #10115: the hull wears the picker's seat — seat 0 takes the
+            // picked rider's ink and the swapped rival takes KAI's (cosmetic;
+            // the sim reads neither colour nor name for its laws).
+            const s = makeSki(rideInk(gs.crafts, c, rideRef.current))
             scene.add(s.root)
             // #6790: the rig keeps its own material list for the camera-jam
             // fade — a rival hull that wanders into the chase-cam's space
@@ -375,7 +419,7 @@ const TidalRushGame = () => {
         // run's trace. makeSki mints fresh materials per call, so dimming
         // this rig can't touch the jam-fade captures on the live hulls.
         // Not on REFL_LAYER: the ghost is a memory, not a body on the water.
-        const ghostSki = makeSki(gs.crafts[0].color)
+        const ghostSki = makeSki(rideInk(gs.crafts, gs.crafts[0], rideRef.current))
         ghostSki.root.traverse((o) => {
             if (o.material) { o.material.transparent = true; o.material.opacity = 0.35; o.material.depthWrite = false }
         })
@@ -1080,7 +1124,12 @@ const TidalRushGame = () => {
                     // rooms book their own field (seriesView / the TT block /
                     // ROOM PODIUM) — this capture is RACE-mode only.
                     const soloRace = modeRef.current === 'race' && !net.active && !seriesRef.current
-                    setResult({ place: gs.rank, t: finishT, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}), ...(soloRace ? { field: fieldRows(gs) } : {}) })
+                    // #10115: the booked field wears the picker's seat — the
+                    // swapped names ride this display copy (fieldRows is the
+                    // sim's own freeze; the sheet reads what we hand it).
+                    const field = fieldRows(gs)
+                    if (rideRef.current) for (const row of field) row.name = rideName(gs.crafts, row, rideRef.current)
+                    setResult({ place: gs.rank, t: finishT, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}), ...(soloRace ? { field } : {}) })
                     if (seriesRef.current && !net.active) {
                         // #6168: in a BAY SERIES race the hero's line is not the
                         // end — WR64 pays on the final sheet, so the field keeps
@@ -2440,6 +2489,16 @@ const TidalRushGame = () => {
             // out of the championship never lines up. The series is solo-only,
             // so rooms and the attract preview always ride the default [].
             gs = makeGame(seed >>> 0, bayName, outArg)
+            // #10115: the fleet wears the picker's seat AT THE LINE — the ski
+            // meshes outlive the sim reset, so the swapped ink is painted here
+            // (render layer: the sim, the hash and the wire never read colour
+            // or name). Rooms keep the net.js seat canon — no local pick
+            // crosses the wire; RACE mode is the only mode that carries a pick
+            // (pickMode retires it), so the craft table is contiguous here.
+            if (!online) {
+                gs.crafts.forEach((c) => { if (skiMeshes[c.id]) skiMeshes[c.id].hullMat.color.setHex(rideInk(gs.crafts, c, rideRef.current)) })
+                ghostSki.hullMat.color.setHex(rideInk(gs.crafts, gs.crafts[0], rideRef.current))
+            }
             // #6788 rung 36: a race a seat started arms the false-start law —
             // the attract preview and the harness reset stay disarmed (the
             // lights are theater in the demo, sim-injection in the harness).
@@ -2946,6 +3005,18 @@ const TidalRushGame = () => {
                 if (e.code === 'KeyC' && !net.active && modeRef.current === 'race') {
                     couchRef.current = !couchRef.current
                     setCouchUI(couchRef.current)
+                    // #10115: P2 owns MAKO — a MAKO pick cannot stand beside the 2P seat.
+                    if (couchRef.current && rideRef.current === 1) { rideRef.current = 0; setRideUI(0) }
+                    return
+                }
+                // #10115 — R cycles the rider seat (KAI · MAKO · TUNDRA). The
+                // couch 2P seat owns MAKO, so the cycle skips it while 2P is
+                // seated. The cycle eats itself: it never starts the race
+                // (RACE mode, offline only — the chips tap the same row).
+                if (e.code === 'KeyR' && !net.active && modeRef.current === 'race') {
+                    const seats = couchRef.current ? [0, 2] : [0, 1, 2]
+                    const i = seats.indexOf(rideRef.current)
+                    pickRide(seats[(i + 1) % seats.length])
                     return
                 }
                 if (e.code !== 'Tab') {
@@ -3514,6 +3585,22 @@ const TidalRushGame = () => {
                             <button type="button" onClick={() => toggleCouch()} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${couchUI ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{couchUI ? '2P · ON' : '2P · OFF'}</button>
                         )}
                     </div>
+                    {/* #10115 — the WR64 menu moment: the picker seats the
+                        player on a rider. Cosmetic — the riders fly the same
+                        hull; the picked ink wears seat 0 on the water and the
+                        booked field takes the swapped names. The couch 2P seat
+                        owns MAKO, so its chip bows out while 2P is seated;
+                        R on the keyboard cycles the same row. */}
+                    {mode === 'race' && !netUi && (
+                        <div className="flex items-center gap-2 mb-2" data-ride-picker>
+                            <span className="text-[9px] tracking-[0.3em] text-cyan-200/45 font-bold">RIDER</span>
+                            {RIDE_NAMES.map((n, i) => ((couchUI && i === 1) ? null : (
+                                <button key={n} type="button" onClick={() => pickRide(i)} onPointerDown={(e) => e.stopPropagation()} data-ride-chip={n}
+                                    className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${ride === i ? '' : 'border-cyan-300/25 text-cyan-200/45'}`}
+                                    style={ride === i ? { borderColor: RIDE_INK[i], color: RIDE_INK[i], backgroundColor: `${RIDE_INK[i]}1a` } : undefined}>{n}</button>
+                            )))}
+                        </div>
+                    )}
                     {mode === 'race' && !netUi && couchUI && (
                         <div className="text-[9px] tracking-[0.2em] text-cyan-200/60 mb-2">P2 RIDES MAKO — I GAS · K BRAKE · J/L STEER · U TRICK · O SPRINT</div>
                     )}
