@@ -37,7 +37,7 @@
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { padFitScale, padRowScale, VPAD_CLUSTER_GAP, PAD_FIT_FLOOR, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET } from '../src/components/padFit.js'
+import { padFitScale, padRowScale, VPAD_CLUSTER_GAP, PAD_FIT_FLOOR, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET, sideBandRelease, VPAD_SIDE_GAP_MIN } from '../src/components/padFit.js'
 import { vpadSize } from '../src/components/vpadSize.js'
 import { quietBrowser } from './lib/quietbrowser.mjs'
 
@@ -59,6 +59,16 @@ ok(padFitScale(100, 1000) === PAD_FIT_FLOOR, 'the floor stops a 1000px row becom
 ok(padFitScale(0, 100) === 1 && padFitScale(100, 0) === 1, 'degenerate widths are honest (k=1, never NaN)')
 ok(padRowScale(366, [332, 186]) === padFitScale(366, 332 + 186 + VPAD_CLUSTER_GAP),
     'padRowScale = fit over the sum + one gap per pair')
+// #10073 — the landscape side-band release: a real dead centre (a quarter of
+// the usable width between the edge clusters) releases --vcpad-h to 0; an
+// overflowed row or a near-touching full pad keeps the band.
+// Proof it can fail: forcing sideBandRelease to `return true` (the no-guard
+// law) turns the overflowed-row and full-pad pins red.
+ok(sideBandRelease(410, 820) === true, 'DD landscape 844x390: a 410px dead centre releases the band (#10073)')
+ok(sideBandRelease(0, 456) === false, 'an overflowed row spanning the bar keeps the band (#8775)')
+ok(sideBandRelease(83, 643) === false, 'a near-touching full-pad pair keeps the band (#3986)')
+ok(sideBandRelease(643 * VPAD_SIDE_GAP_MIN, 643) === true, 'the line is a quarter of the usable width — the boundary releases')
+ok(sideBandRelease(200, 0) === false && sideBandRelease(200, -1) === false, 'degenerate widths are honest (never release, never NaN)')
 {
     // #3986 landscape height leg: the same law shape as the width fit — the
     // budget is a fraction of the viewport, the natural a 199px row (the

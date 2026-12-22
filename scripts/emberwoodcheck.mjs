@@ -2728,10 +2728,23 @@ if (!SKIP_BROWSER) {
         // player does, and its touchstart keeps the pad up.
         const measure = (pg) => pg.evaluate(() => {
             const b = document.querySelector('[data-msg-bubble]')
+            const bb = b ? b.getBoundingClientRect() : null
             const pill = document.querySelector('[data-vc="typecycle"]')
             const pr = pill ? pill.getBoundingClientRect() : null
+            // #10073 — the pad's edge clusters (the bar's non-fixed row wrapper
+            // and its two chains): in the landscape side layout the bubble must
+            // ride the dead centre column BETWEEN them, not under either dock.
+            const bar = document.querySelector('[data-vc="1"]')
+            const chains = bar
+                ? Array.from(bar.children)
+                    .filter((k) => getComputedStyle(k).position !== 'fixed')
+                    .flatMap((k) => Array.from(k.children).filter((c) => getComputedStyle(c).position !== 'fixed'))
+                    .map((c) => { const r = c.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right) } })
+                : []
             return {
-                bubble: b ? Math.round(b.getBoundingClientRect().bottom) : null,
+                bubble: b ? Math.round(bb.bottom) : null,
+                bubbleBox: bb ? { left: Math.round(bb.left), right: Math.round(bb.right) } : null,
+                chains,
                 pillTop: pr ? Math.round(pr.top) : null,
                 pillLower: pr ? pr.top > window.innerHeight * 0.5 : false,
                 vcpad: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h')) || 0,
@@ -2765,9 +2778,20 @@ if (!SKIP_BROWSER) {
             await pg.waitForTimeout(250)
             const m = await measure(pg)
             const bandTop = m ? m.innerH - m.vcpad : 0
-            cok(m && m.bubble !== null && m.vcpad > 0 && m.bubble <= bandTop + 1
-                && (!m.pillLower || m.bubble <= m.pillTop + 1),
-                `#9357 ${vp.tag} ${vp.width}x${vp.height}: the say bubble clears the pad band and any bottom-half type chip (bubble bottom=${m ? m.bubble : 'n/a'} vs band top=${bandTop}, chip top=${m ? m.pillTop : 'n/a'}${m && m.pillLower ? ' (bottom half)' : ''})`)
+            if (vp.tag === 'landscape') {
+                // #10073 — the side layout releases the band: the bubble keeps
+                // its 6rem anchor and rides the dead centre column between the
+                // edge docks instead of lifting over a band the pad never
+                // crosses (portrait keeps #9357's lift — the thumbs own that band).
+                const gapOk = m && m.bubbleBox && m.chains.length === 2
+                    && m.bubbleBox.left >= m.chains[0].right - 1 && m.bubbleBox.right <= m.chains[1].left + 1
+                cok(m && m.bubble !== null && m.vcpad === 0 && gapOk,
+                    `#10073 ${vp.tag} ${vp.width}x${vp.height}: the band releases — the say bubble rides the dead centre column between the docks (bubble ${m && m.bubbleBox ? `${m.bubbleBox.left}..${m.bubbleBox.right}` : 'n/a'} vs docks ${m && m.chains.length === 2 ? `${m.chains[0].right}..${m.chains[1].left}` : 'n/a'}, --vcpad-h=${m ? m.vcpad : 'n/a'})`)
+            } else {
+                cok(m && m.bubble !== null && m.vcpad > 0 && m.bubble <= bandTop + 1
+                    && (!m.pillLower || m.bubble <= m.pillTop + 1),
+                    `#9357 ${vp.tag} ${vp.width}x${vp.height}: the say bubble clears the pad band and any bottom-half type chip (bubble bottom=${m ? m.bubble : 'n/a'} vs band top=${bandTop}, chip top=${m ? m.pillTop : 'n/a'}${m && m.pillLower ? ' (bottom half)' : ''})`)
+            }
             await withBudget(pg.close(), 10000, `${vp.tag} bubble page close`)
         }
         // desktop: no pad drawn -> --vcpad-h unset -> the 6rem anchor holds.
