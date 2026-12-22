@@ -227,7 +227,7 @@ check below must target the dev server, never a production build:
 ```
 start() getState() openMenu() choose(i) autoplay() evolve() evoTrain(gens)
 evoProbe(weights?) evoBest() evoReset() evoState() teleport(col[, standRow])
-airborne(dy) die() setPower('small'|'big'|'fire') setCoins(n) throwFire() powerUp()
+airborne(dy) die() setPower('small'|'big'|'fire') setCoins(n) setStar(n) throwFire() powerUp()
 startFlag() clearLevel() gotoLevel(i) enterBonus() enterUnder() warpUp()
 isDetour() plants() enemies() powerups() musicState() musicPeak()
 ```
@@ -413,8 +413,16 @@ a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase 
   route is deterministic at any `?seed=` (measured identical traces across three seeds).
   Remaining: 1-4's col-31 firebar kills the autopilot at col 33 (measured, fresh-entry runs
   too) — a phase/timing gate is the next lever toward whole-game certification.
-- **No Starman** (invincibility). The 1-UP system shipped in #6134 — hidden blocks, green
-  mushroom, jingle, audible 100-coin rule; see *1-UP lives system* above.
+- **Starman shipped** (#9927). 1-1's one star brick (col 94, row 9 — TMK: the original's
+  Starman hides in *bricks only*) pays out on a head bump and empties like a ? block, never
+  breaking. The item slides faster than a mushroom (IGN: "bounces around quickly when
+  released"), pays 1,000 points on touch, and runs `STAR_TICKS = 600` (~10 real seconds at
+  the fixed step) over its own original `star` bed in the shared MUSIC table — a fast
+  C-major I–ii–iii–IV arpeggio, never a transcription (the header law). Mario flashes on a
+  3-tick palette cadence; contact kills pay the chart's fixed values (goomba 100,
+  koopa/shell/plant 200 — `STAR_KILL_POINTS`), not the airborne stomp chain. Expiry resumes
+  the room's bed at the hurry tempo if the clock already hurried. Pits, time and firebars
+  still kill — the charge is enemy-only, per TMK. `mariocheck` proves all five beats.
 - **No moving or half-solid platforms.**
 - **No Bowser, no axe, no bridge** in 1-4. It ends on a flagpole like every other level;
   the castle finale of the original is the last big piece of 1-4 still missing.
@@ -469,10 +477,6 @@ with no airborne chain, the flagpole grab paid no height points (the slide alway
 one fixed high grab), and the music never hurried even though the `setMusicStep` tempo seam sat
 unused. What is still missing, player-visible:
 
-- **No Starman.** No invincibility powerup exists anywhere in the engine: `?` blocks hold coins,
-  mushrooms, flowers and 1-UPs only, and there is no timed invuln state, no flashing sprite and
-  no star music. In the original the star is the run's payoff item — grabbing one turns the late
-  pipe corridor into a charge.
 - **A three-enemy roster.** The whole game fields goombas, koopas and piranha plants. The
   original's worlds also walk in buzzy beetles, hammer bros, spinies, Lakitu's cloud and Bullet
   Bills; none of those exist here, so every level's pressure reads the same three sprites.

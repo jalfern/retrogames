@@ -54,6 +54,13 @@ const SOLID_SET = new Set([GROUND, BRICK, QUESTION, SOLID, USED, PIPE])
 // kills without touching the ground. The 10th of a chain pays a 1UP instead.
 const STOMP_POINTS = [100, 200, 400, 500, 800, 1000, 2000, 4000, 8000]
 
+// #9927: the Starman — TMK's "~30 game seconds" is ~10 real seconds at the
+// fixed 60 Hz step, and the bed ends with the power. Contact kills pay the
+// chart's FIXED per-enemy values (goomba 100, koopa/shell/plant 200), not the
+// airborne stomp chain above: the chain is the jump table, the star its own.
+const STAR_TICKS = 600
+const STAR_KILL_POINTS = { goomba: 100, koopa: 200, plant: 200 }
+
 // Piranha plant sprite / hitbox. The hitbox is only the part that has actually
 // emerged (h shrinks to 0 when it is fully retracted), which is what makes
 // standing on a pipe lip safe exactly when it should be.
@@ -108,6 +115,8 @@ const C = {
     flowerPetal2: '#f8e0a0',
     flowerCenter: '#f83800',
     flowerStem: '#00a800',
+    starGold: '#fcd800',
+    starShine: '#fff3a6',
     plant: '#00a800',
     plantDark: '#006000',
     plantLight: '#58d854',
@@ -250,6 +259,11 @@ function buildLevel(def) {
 const LEVEL_1 = buildLevel({
     id: '1-1', cols: 212, bg: 'sky', flagCol: 174, castleCol: 180, warpCol: 57, downCol: 140,
     flowerCols: [16], shroomCols: [21, 22],
+    // #9927: the Starman hides in BRICKS in the original (TMK item inventory:
+    // "Starman (bricks only)") — 1-1's one star brick sits at the corridor's
+    // mouth: the plant pipe at 101 and the late pipe corridor (118/129/140 +
+    // plant 129) are the charge it buys. One star per run = the original's rarity.
+    starBricks: [[94, 9]],
     // Piranha plants ride the pipes. Deliberately NOT on the warp pipe (57) or the
     // underground pipe (140) - both must stay enterable - nor on 28/38/118, so the
     // run-in stays forgiving and the pressure lands on the late pipe corridor.
@@ -601,7 +615,7 @@ const SuperMarioGame = () => {
             return {
                 x: 40, y: (13 * TILE) - (big ? 28 : 16), w: 12, h: big ? 28 : 16,
                 vx: 0, vy: 0, onGround: false, big, power: power || 'small',
-                facing: 1, invuln: 0, anim: 0, jumpPressed: false,
+                facing: 1, invuln: 0, star: 0, anim: 0, jumpPressed: false,
             }
         }
 
@@ -856,6 +870,19 @@ const SuperMarioGame = () => {
             stompChain++
             addScore(pts, e.x, e.y - 8, String(pts)); if (mode === 'evolve') evoBonus += 40
             if (stompChain % 10 === 0) extraLife()
+        }
+
+        // #9927: star contact kills — the chart's fixed values (TMK: goomba 100,
+        // koopa/shell/plant 200). No chain coupling: the chain is the airborne
+        // jump table (#9893); the star pays its own per-enemy table. A plant is
+        // removed for good — the pipe keeps it, but the charge took the plant.
+        const starKill = (e) => {
+            const pts = STAR_KILL_POINTS[e.type] || 200
+            if (e.type === 'plant') e.alive = false
+            else { e.flip = true; e.vy = -6 }
+            spark(e.x + e.w / 2, e.y + e.h / 2, ['#fff0a0', '#fcd800', '#ffffff'], 9, 2.2)
+            addScore(pts, e.x, e.y - 8, String(pts)); if (mode === 'evolve') evoBonus += 40
+            audioController.playNoise(0.1, 0.18)
         }
 
         const addScore = (n, x, y, label) => {
@@ -1361,7 +1388,9 @@ const SuperMarioGame = () => {
         }
 
         const spawnPower = (c, r, kind) => {
-            shrooms.push({ x: c * TILE + 2, y: r * TILE, w: 12, h: 14, vx: 0.8, vy: 0, emerging: 14, kind })
+            // #9927: the star item "bounces around quickly when released" (IGN) —
+            // it slides faster than the mushroom's 0.8.
+            shrooms.push({ x: c * TILE + 2, y: r * TILE, w: 12, h: 14, vx: kind === 'star' ? 1.2 : 0.8, vy: 0, emerging: 14, kind })
             audioController.playSweep(300, 900, 0.4, 'square', 0.12)
         }
 
@@ -1380,7 +1409,13 @@ const SuperMarioGame = () => {
                     if (coins % 100 === 0) extraLife()   // the 100-coin rule covers ?-block coins too (#6134)
                 }
             } else if (t === BRICK) {
-                if (mario.big) breakBrick(c, r)
+                // #9927: an item brick works like a ? block — it pays out and
+                // empties, it never breaks, big or small (TMK: the Starman hides
+                // in bricks only; a brick holding one is not breakable).
+                if (level.starBricks && level.starBricks.some((sb) => sb[0] === c && sb[1] === r)) {
+                    level.grid[r][c] = USED
+                    spawnPower(c, r, 'star')
+                } else if (mario.big) breakBrick(c, r)
                 else audioController.playTone(180, 0.05, 'square', 0.1)
             } else if (t === HIDDEN) {
                 // Invisible 1-UP block: reveals a green mushroom, no score (#6134).
@@ -1406,6 +1441,16 @@ const SuperMarioGame = () => {
             spark(mario.x + mario.w / 2, mario.y + mario.h / 2, ['#ffffff', '#ffe888', '#ff8000', '#ff4000'], 14, 2)
             audioController.playSweep(500, 1200, 0.5, 'square', 0.14)
             addScore(1000, mario.x, mario.y - 10, ''); if (mode === 'evolve') evoBonus += 250
+        }
+
+        // #9927 Starman (TMK): 1000 points on touch, ~10 real seconds of
+        // invincibility with its own bed. Power state stays orthogonal — a small
+        // Mario grabs the star and stays small, and power-ups still work under it.
+        const starUp = () => {
+            mario.star = STAR_TICKS
+            spark(mario.x + mario.w / 2, mario.y + mario.h / 2, ['#ffffff', '#fff3a6', '#fcd800'], 14, 2)
+            addScore(1000, mario.x, mario.y - 10, ''); if (mode === 'evolve') evoBonus += 250
+            audioController.startMusic('star')
         }
 
         // The 1-UP jingle: a rising arpeggio, deliberately distinct from the coin
@@ -1743,6 +1788,16 @@ const SuperMarioGame = () => {
             }
 
             if (mario.invuln > 0) mario.invuln--
+            // #9927: the star's clock — when it runs out the room's own bed
+            // returns, at the hurry tempo if the cabinet already hurried
+            // (#9893's seam). The clock runs only in 'play': a flag walk or a
+            // warp ride freezes it, and a room load spawns a fresh Mario, so
+            // pipes wash the charge away (the original is silent; the timer is
+            // the contract, and the detours are optional).
+            if (mario.star > 0 && --mario.star === 0) {
+                audioController.startMusic(bgUnder() ? 'underground' : 'overworld')
+                if (hurried) { const mus = audioController.music; if (mus && mus.playing) audioController.setMusicStep(mus.stepDur * 0.55) }
+            }
 
             // ---- Coins ----
             for (const co of coinsArr) {
@@ -1768,7 +1823,7 @@ const SuperMarioGame = () => {
                 const mid = Math.floor((s.y + s.h / 2) / TILE)
                 if (s.vx > 0) { const c = Math.floor((s.x + s.w) / TILE); if (solidAt(c, mid)) { s.x = c * TILE - s.w; s.vx *= -1 } }
                 else { const c = Math.floor(s.x / TILE); if (solidAt(c, mid)) { s.x = (c + 1) * TILE; s.vx *= -1 } }
-                if (overlap(mario, s)) { s.taken = true; if (s.kind === 'flower') fireUp(); else if (s.kind === 'oneup') extraLife(); else grow() }
+                if (overlap(mario, s)) { s.taken = true; if (s.kind === 'flower') fireUp(); else if (s.kind === 'oneup') extraLife(); else if (s.kind === 'star') starUp(); else grow() }
             }
             shrooms = shrooms.filter(s => !s.taken && s.y < VIEW_H + 40)
 
@@ -1839,6 +1894,10 @@ const SuperMarioGame = () => {
                 if (e.y > VIEW_H + 30) { e.alive = false; continue }
 
                 if (overlap(mario, e)) {
+                    // #9927 Starman: impervious to any enemy attack (TMK) — every
+                    // contact is a kill at the chart's value; the charge mows down.
+                    // Lava/firebars stay lethal (they call die() outright, as before).
+                    if (mario.star > 0) { starKill(e); continue }
                     // Piranha plants are never stompable - there is no safe contact.
                     if (e.type === 'plant') { hurt(); continue }
                     const marioBottom = mario.y + mario.h
@@ -2272,8 +2331,12 @@ const SuperMarioGame = () => {
             }
             const skin = C.marioSkin, shoe = C.marioShoe
             const fire = mario.power === 'fire'
-            const red = fire ? C.fireTop : C.marioRed      // hat + shirt (top)
-            const blue = fire ? C.marioRed : C.marioBlue    // overalls (bottom)
+            let red = fire ? C.fireTop : C.marioRed      // hat + shirt (top)
+            let blue = fire ? C.marioRed : C.marioBlue    // overalls (bottom)
+            // #9927: the star flash — the original cycled Mario's palette while
+            // the star ran. Two schemes on a 3-tick cadence (the invuln blink's
+            // clock): normal, then a hot invert — shine shirt, dark-red overalls.
+            if (mario.star > 0 && Math.floor(tick / 3) % 2 === 1) { red = C.starShine; blue = C.marioRedDark }
             if (big) {
                 // hat
                 ctx.fillStyle = red; ctx.fillRect(2, 0, 11, 4); ctx.fillRect(0, 3, 13, 2)
@@ -2456,6 +2519,22 @@ const SuperMarioGame = () => {
             ctx.fillStyle = C.shroomSpot; ctx.fillRect(x + 1, y + 3, 3, 3); ctx.fillRect(x + 8, y + 3, 3, 3); ctx.fillRect(x + 4, y + 1, 3, 3)
             ctx.fillStyle = C.shroomStem; ctx.fillRect(x + 3, y + 9, 6, 5)
             ctx.fillStyle = C.black; ctx.fillRect(x + 4, y + 10, 1, 2); ctx.fillRect(x + 7, y + 10, 1, 2)
+        }
+
+        // #9927: the Starman item — the same 12×14 footprint as the mushroom,
+        // a four-point gold star with the cabinet's eyes, pulsing gold↔shine
+        // every 6 ticks (the item's two-frame shimmer).
+        const drawStar = (s) => {
+            const x = px(s.x), y = px(s.y)
+            ctx.fillStyle = Math.floor(tick / 6) % 2 === 0 ? C.starGold : C.starShine
+            ctx.fillRect(x + 5, y, 2, 3)         // top spike
+            ctx.fillRect(x + 4, y + 3, 4, 2)     // upper shoulders
+            ctx.fillRect(x + 2, y + 4, 2, 1); ctx.fillRect(x + 8, y + 4, 2, 1) // upper diagonals
+            ctx.fillRect(x, y + 5, 12, 3)        // arms
+            ctx.fillRect(x + 2, y + 8, 2, 1); ctx.fillRect(x + 8, y + 8, 2, 1) // lower diagonals
+            ctx.fillRect(x + 4, y + 8, 4, 2)     // lower shoulders
+            ctx.fillRect(x + 5, y + 10, 2, 4)    // bottom spike
+            ctx.fillStyle = C.black; ctx.fillRect(x + 4, y + 5, 1, 2); ctx.fillRect(x + 7, y + 5, 1, 2) // eyes
         }
 
         const drawFlower = (s) => {
@@ -2698,7 +2777,7 @@ const SuperMarioGame = () => {
 
             // entities
             for (const co of coinsArr) if (!co.taken) drawCoin({ x: co.x - cam, y: co.y, anim: co.anim })
-            for (const s of shrooms) { if (s.kind === 'flower') drawFlower({ x: s.x - cam, y: s.y }); else drawShroom({ x: s.x - cam, y: s.y }) }
+            for (const s of shrooms) { if (s.kind === 'flower') drawFlower({ x: s.x - cam, y: s.y }); else if (s.kind === 'star') drawStar({ x: s.x - cam, y: s.y }); else drawShroom({ x: s.x - cam, y: s.y }) }
             for (const f of fireballs) drawFireball({ x: f.x - cam, y: f.y, anim: f.anim })
             for (const e of enemies) {
                 const sx = e.x - cam
@@ -2865,7 +2944,7 @@ const SuperMarioGame = () => {
         // DEV-only visual-test hook (never present in production builds)
         if (import.meta.env.DEV) {
             window.__marioTest = {
-                getState: () => ({ state, power: mario && mario.power, score, coins, timer, lives, level: level.id, col: Math.round((mario ? mario.x : 0) / TILE), x: mario ? Math.round(mario.x) : 0, y: mario ? Math.round(mario.y) : 0, h: mario ? mario.h : 0, w: mario ? mario.w : 0, big: mario ? !!mario.big : false, mode, menuSel, chain: stompChain }),
+                getState: () => ({ state, power: mario && mario.power, score, coins, timer, lives, level: level.id, col: Math.round((mario ? mario.x : 0) / TILE), x: mario ? Math.round(mario.x) : 0, y: mario ? Math.round(mario.y) : 0, h: mario ? mario.h : 0, w: mario ? mario.w : 0, big: mario ? !!mario.big : false, star: mario ? mario.star : 0, mode, menuSel, chain: stompChain }),
                 // #4646: scoreboard gutter, world size + the canvas box, so the
                 // chrome-clear law can project HUD columns to screen px.
                 hudGeom: () => ({ hudLeft: HUD_LEFT, hudRight: HUD_RIGHT, viewW: VIEW_W, viewH: VIEW_H }),
@@ -2935,6 +3014,9 @@ const SuperMarioGame = () => {
                 // #9893: seat the clock so checks can reach the hurry-up band
                 // without waiting four hundred ticks for it.
                 setTimer: (n) => { timer = n; hurried = false },
+                // #9927: grant or reset the star's clock without the payout, so
+                // checks can test the charge, its kills and its expiry directly.
+                setStar: (n) => { if (mario) mario.star = n },
                 throwFire: () => { firePressed = true },
                 powerUp: () => { fireUp() },
                 startFlag: () => { if (state === 'intro') { state = 'play' } startFlag() },

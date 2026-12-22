@@ -699,5 +699,126 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     }
 }
 
+// ---------------------------------------------------------------- Starman (#9927)
+
+// TMK's Starman rules, asserted through the real mechanics: 1-1's one star
+// brick pays out on a head bump and never breaks, the item is collectable
+// (+1000 and its own bed), contact kills pay the chart's fixed values (plant
+// 200, goomba 100), the clock expires back to the room's bed, and a pit still
+// kills under the charge.
+{
+    const play11 = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+    }
+    const st = () => page.evaluate(() => window.__marioTest.getState())
+    const bed = () => page.evaluate(() => window.__marioTest.musicState().track)
+
+    // Pin 1 — the brick pays out; the item is collectable; the bed switches.
+    // The goomba at col 95 patrols the cluster's foot: big Mario first, so a
+    // bump-time contact costs size, not the pin (the star pickup is the goal).
+    await play11()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.teleport(94, 13))
+    await page.waitForTimeout(200)   // settle: the jump latch needs a grounded frame
+    await page.keyboard.press('Space')
+    let bumped = true
+    try { await page.waitForFunction(() => window.__marioTest.cell(94, 9) === 5, null, { timeout: 4000 }) } catch { bumped = false }
+    const kinds = await page.evaluate(() => window.__marioTest.powerups().map((s) => s.kind))
+    // Wait for the star to land, then chase it (it slides at 1.2px/f, Mario at 2.2+).
+    try {
+        await page.waitForFunction(() => {
+            const u = window.__marioTest.powerups().filter((s) => s.kind === 'star')
+            return u.length === 0 || u.every((s) => s.y >= 180)
+        }, null, { timeout: 4000 })
+    } catch { /* late landing: chase anyway */ }
+    await page.keyboard.down('ArrowRight')
+    let starred = true
+    try { await page.waitForFunction(() => window.__marioTest.getState().star > 0, null, { timeout: 8000 }) } catch { starred = false }
+    await page.keyboard.up('ArrowRight')
+    {
+        const s = await st()
+        const track = await bed()
+        r.check('[star 1-1] the brick pays out a Starman and collecting it charges (+1000, its bed)',
+            bumped && kinds.includes('star') && starred && s.score >= 1000 && track === 'star',
+            `bumped=${bumped} powerups=[${kinds}] star=${s.star} score=${s.score} track=${track}`)
+    }
+
+    // Pin 2 — expiry: set the clock low, let it run out; the room's bed returns.
+    await page.evaluate(() => window.__marioTest.setStar(30))
+    let expired = true
+    try { await page.waitForFunction(() => window.__marioTest.getState().star === 0, null, { timeout: 4000 }) } catch { expired = false }
+    {
+        const track = await bed()
+        r.check('[star 1-1] the charge expires and the overworld bed returns',
+            expired && track === 'overworld', `expired=${expired} track=${track}`)
+    }
+
+    // Pin 3 — contact kills pay the chart: a risen plant, 200 exactly. The
+    // charge is granted at spawn (setStar keeps no bed — the pickup owns that),
+    // then Mario stands on the plant's pipe and the rise cycle delivers.
+    await play11()
+    await page.evaluate(() => window.__marioTest.setStar(600))
+    const plant = await page.evaluate(() => {
+        const ps = window.__marioTest.plants().filter((p) => p.alive)
+        return ps.length ? ps[0] : null
+    })
+    if (plant) {
+        await page.evaluate((p) => window.__marioTest.teleport(p.pipeCol, Math.round(p.pipeTop / 16) - 2), plant)
+        await page.waitForTimeout(300)   // settle on the pipe top
+        const s0 = await st()
+        try { await page.waitForFunction(() => window.__marioTest.plants().some((p) => !p.alive), null, { timeout: 10000 }) } catch { /* the cycle never rose */ }
+        const s1 = await st()
+        const delta = s1.score - s0.score
+        r.check('[star 1-1] contact with a risen plant kills it for the charted 200',
+            delta === 200, `delta=${delta}`)
+    } else {
+        r.check('[star 1-1] contact with a risen plant kills it for the charted 200', false, 'no live plant in 1-1')
+    }
+
+    // Pin 4 — a goomba, 100 exactly (the clock is refreshed: pins 3–4 share one
+    // session and the charge must not run out mid-pin).
+    await page.evaluate(() => window.__marioTest.setStar(600))
+    const foe = await page.evaluate(() => {
+        const es = window.__marioTest.enemies().filter((e) => e.type === 'goomba' && !e.flip && !e.squash)
+        return es.length ? es[0] : null
+    })
+    if (foe) {
+        await page.evaluate((c) => window.__marioTest.teleport(c, 13), Math.round(foe.col))
+        const s0 = await st()
+        await page.keyboard.down('ArrowRight')
+        try { await page.waitForFunction((x) => window.__marioTest.getState().score >= x + 100, s0.score, { timeout: 6000 }) } catch { /* no contact */ }
+        await page.keyboard.up('ArrowRight')
+        const s1 = await st()
+        const delta = s1.score - s0.score
+        r.check('[star 1-1] contact with a goomba kills it for the charted 100',
+            delta === 100, `delta=${delta}`)
+    } else {
+        r.check('[star 1-1] contact with a goomba kills it for the charted 100', false, 'no live goomba in 1-1')
+    }
+
+    // Pin 5 — the pit still kills: TMK — "falling down a pit ... will still
+    // kill him". 1-3's PITS are real holes; find one the probe agrees is open
+    // at the ground rows, drop the charged Mario into it, and demand the death.
+    await page.evaluate(() => window.__marioTest.gotoLevel(1))
+    await page.waitForTimeout(200)
+    await page.evaluate(() => window.__marioTest.setStar(600))
+    const pitCol = await page.evaluate(() => {
+        const T = window.__marioTest
+        for (let c = 8; c < 168; c++) if (T.cell(c, 13) === 0 && T.cell(c, 14) === 0) return c
+        return -1
+    })
+    let pitDied = false, starWasActive = false
+    if (pitCol >= 0) {
+        await page.evaluate((c) => window.__marioTest.teleport(c, 13), pitCol)
+        starWasActive = (await st()).star > 0
+        try { await page.waitForFunction(() => window.__marioTest.getState().state === 'dying', null, { timeout: 5000 }) } catch { /* he landed somewhere */ }
+        pitDied = (await st()).state === 'dying'
+    }
+    r.check('[star 1-3] the pit still kills under the charge',
+        pitCol >= 0 && starWasActive && pitDied, `pitCol=${pitCol} star=${starWasActive} died=${pitDied}`)
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)

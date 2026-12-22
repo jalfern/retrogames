@@ -40,6 +40,21 @@ export const MUSIC = {
         lead: [57, 0, 60, 0, 63, 0, 60, 63, 65, 0, 63, 60, 57, 0, 55, 52],
         bass: [45, 0, 0, 0, 45, 0, 0, 0, 43, 0, 0, 0, 41, 0, 0, 0],
     },
+    // #9927: the Starman's bed — an ORIGINAL fast bright run (the header law:
+    // never a transcription of the NES star theme). C major I–ii–iii–IV, each
+    // chord an eight-step arpeggio pump over a root+fifth bass; step 0.09 is
+    // the fastest bed in the table — ten seconds of pure momentum.
+    star: {
+        step: 0.09,
+        lead: [
+            72, 76, 79, 84, 79, 76, 72, 76, 74, 77, 81, 86, 81, 77, 74, 77,
+            76, 79, 83, 88, 83, 79, 76, 79, 77, 81, 84, 89, 84, 81, 77, 81,
+        ],
+        bass: [
+            48, 0, 55, 0, 48, 0, 55, 0, 50, 0, 57, 0, 50, 0, 57, 0,
+            52, 0, 59, 0, 52, 0, 59, 0, 53, 0, 60, 0, 53, 0, 60, 0,
+        ],
+    },
     // WHIP & CANDLE (#8127 stage 7): the Sovereign's throne room — the keep's
     // own heavy bed. A minor under the curse's tritone (E♭ against the A),
     // step 0.22 — slower than the halls' 0.16, the arena drags — with the bass
