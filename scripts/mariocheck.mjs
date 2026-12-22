@@ -1337,5 +1337,154 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         `offs=[${off0.toFixed(2)},${off1.toFixed(2)}] deckMoved=${Math.abs(lB.col - lA.col).toFixed(2)}`)
 }
 
+// ---- #10113: the 1-4 entry maze — rooms connect on foot, the walkway is real ----
+// The maze cut cols 0-52 into three rooms with doorway dividers (solid rows 3-9
+// under the brick ceiling, open rows 10-12 at the ground). Laws the pins hold:
+// every door is a ground-level walk-through (the slab above has no headroom, so
+// it is never a climb); room 1 -> room 2 -> room 3 -> the approach all connect
+// on foot with real keys; and room 3's high walkway (row 10, cols 44-47) is a
+// standable floor a running tap jump mounts from the cols 39-41 run-up — at row
+// 9 the tap-jump rise (~68px) is a 2px knife-edge over the lava, at row 10 every
+// tap from 39/40/41 lands on the deck and a held jump flies over to safe ground.
+{
+    const toCastle = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+        await page.evaluate(() => window.__marioTest.gotoLevel(2))
+        await page.waitForTimeout(200)
+    }
+    const cellAt = (c, rr) => page.evaluate(([c, rr]) => window.__marioTest.cell(c, rr), [c, rr])
+    const solidT = (t) => t > 0 && t !== 7 && t !== 9   // levelcheck's own solid law
+    const st = () => page.evaluate(() => window.__marioTest.getState())
+
+    // Pin 1 — the door geometry: D1 18, D2 38, D3 52 are one slab from the ceiling
+    // to row 9, open at rows 10-12, ground at 13 — a door, never a climb.
+    await toCastle()
+    let doorsSolid = true, doorsOpen = true
+    for (const c of [18, 38, 52]) {
+        for (let rr = 3; rr <= 9; rr++) if (!solidT(await cellAt(c, rr))) doorsSolid = false
+        for (let rr = 10; rr <= 12; rr++) if ((await cellAt(c, rr)) !== 0) doorsOpen = false
+        if ((await cellAt(c, 13)) !== 1) doorsOpen = false
+    }
+    r.check('[maze 1-4] the three doors are slabs over ground-level openings',
+        doorsSolid && doorsOpen, `D1/D2/D3 rows 3-9 solid=${doorsSolid} rows 10-13 open+ground=${doorsOpen}`)
+
+    // Pin 2 — the walkway geometry: row 10 cols 43-47 solid brick, rows 8-9 open
+    // above it (big Mario's headroom on the deck), and the cols 39-42 run-up open
+    // at deck height (the tap-jump approach clears the lava's west lip). The deck
+    // must start at col 43: an edge closer than two columns to the run-up gets
+    // head-bumped mid-rise (collideX tests the body's whole height).
+    await toCastle()
+    let walkSolid = true
+    for (let c = 43; c <= 47; c++) if (!solidT(await cellAt(c, 10))) walkSolid = false
+    let headOpen = true
+    for (let c = 43; c <= 47; c++) for (let rr = 8; rr <= 9; rr++) if ((await cellAt(c, rr)) !== 0) headOpen = false
+    let runOpen = true
+    for (let c = 39; c <= 42; c++) for (let rr = 10; rr <= 12; rr++) if ((await cellAt(c, rr)) !== 0) runOpen = false
+    r.check('[maze 1-4] the walkway is brick at row 10 with headroom and a clear run-up',
+        walkSolid && headOpen && runOpen, `walkway solid=${walkSolid} headroom=${headOpen} run-up=${runOpen}`)
+
+    // Pin 3 — room 1 -> room 2 on foot: walk through D1 (big, so the room-1 goomba
+    // cannot kill the probe; the door is the thing under test, not the fight).
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.teleport(15, 13))
+    await page.keyboard.down('ArrowRight')
+    let crossed1 = true
+    try { await page.waitForFunction(() => window.__marioTest.getState().col >= 19, null, { timeout: 5000 }) } catch { crossed1 = false }
+    await page.keyboard.up('ArrowRight')
+    await page.waitForTimeout(300)
+    {
+        const s = await st()
+        r.check('[maze 1-4] room 1 connects to room 2 through D1 on foot',
+            crossed1 && s.state === 'play' && s.lives === 3 && s.col >= 19,
+            `col=${s.col} state=${s.state} lives=${s.lives}`)
+    }
+
+    // Pin 4 — room 2 -> room 3 on foot: through D2 (teleport east of the col-31
+    // firebar, west of the door; big absorbs the wandering koopa).
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.teleport(36, 13))
+    await page.keyboard.down('ArrowRight')
+    let crossed2 = true
+    try { await page.waitForFunction(() => window.__marioTest.getState().col >= 39, null, { timeout: 5000 }) } catch { crossed2 = false }
+    await page.keyboard.up('ArrowRight')
+    await page.waitForTimeout(300)
+    {
+        const s = await st()
+        r.check('[maze 1-4] room 2 connects to room 3 through D2 on foot',
+            crossed2 && s.state === 'play' && s.lives === 3 && s.col >= 39,
+            `col=${s.col} state=${s.state} lives=${s.lives}`)
+    }
+
+    // Pin 5 — room 3 -> the approach on foot: through D3 (east of the wall-50 hop;
+    // big, so a koopa wandering out of the firebar country cannot kill the probe).
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.teleport(51, 13))
+    await page.keyboard.down('ArrowRight')
+    let crossed3 = true
+    try { await page.waitForFunction(() => window.__marioTest.getState().col >= 53, null, { timeout: 5000 }) } catch { crossed3 = false }
+    await page.keyboard.up('ArrowRight')
+    await page.waitForTimeout(300)
+    {
+        const s = await st()
+        r.check('[maze 1-4] room 3 connects to the approach through D3 on foot',
+            crossed3 && s.state === 'play' && s.lives === 3 && s.col >= 53,
+            `col=${s.col} state=${s.state} lives=${s.lives}`)
+    }
+
+    // Pin 6 — the high route is real: the walkway stands (feet pin to row 10's top,
+    // y+h = 160) and a running tap jump mounts it — run from col 39, tap on crossing
+    // x=652 (two columns of runway behind, vx ~3.0 ahead), land mid-deck. The tap is
+    // dispatched in-page on an 8ms poll (the listeners live on window) so there is no
+    // CDP round-trip to race: a held jump would fly clean over the deck to the safe
+    // ground at 48-49, and at row 9 the same tap is a 2px knife-edge over the lava.
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.teleport(45, 10))
+    await page.waitForTimeout(250)
+    {
+        const s = await st()
+        r.check('[maze 1-4] the walkway is a standable floor (feet at row 10 top)',
+            s.state === 'play' && s.y + s.h === 160, `feet=${s.y + s.h} state=${s.state}`)
+    }
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.teleport(39, 13))
+    await page.waitForTimeout(200)   // settle: the jump latch needs a grounded frame
+    await page.keyboard.down('ArrowRight')
+    const tapX = await page.evaluate(() => new Promise((resolve) => {
+        const T = window.__marioTest
+        const iv = setInterval(() => {
+            const s = T.getState()
+            if (s.state !== 'play') { clearInterval(iv); return resolve(-2) }
+            if (s.x >= 652 && s.onGround) {
+                clearInterval(iv)
+                window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }))
+                window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', cancelable: true }))
+                return resolve(s.x)
+            }
+            if (s.x > 671) { clearInterval(iv); return resolve(-1) }   // ran past the lip: no jump
+        }, 8)
+    }))
+    let mounted = true
+    try {
+        await page.waitForFunction(() => {
+            const s = window.__marioTest.getState()
+            return s.onGround && s.y + s.h === 160 && s.col >= 43 && s.col <= 47
+        }, null, { timeout: 3000 })
+    } catch { mounted = false }
+    await page.keyboard.up('ArrowRight')
+    {
+        const s = await st()
+        r.check('[maze 1-4] a running tap jump from the run-up mounts the walkway',
+            tapX >= 0 && mounted && s.state === 'play' && s.col >= 43 && s.col <= 47,
+            `tapX=${tapX} mounted=${mounted} col=${s.col} feet=${s.y + s.h} state=${s.state}`)
+    }
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)

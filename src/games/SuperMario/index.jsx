@@ -584,8 +584,9 @@ const LEVEL_3 = buildLevel({
 // open rows 10-12 at the ground) cut cols 0-52 into three rooms, and each of
 // rooms 2 and 3 carries a real choice of path: room 2's brick climb at 24-27
 // over lava 22-25 (coin line 26/28) vs the ground jump; room 3's high walkway
-// (row 9, cols 39-47, coin line 41/43/45) over lava 42-46 vs the ground hop
-// plus the wall at 50. Both routes rejoin before the next door. The doors are
+// (row 10, cols 43-47, coin line 41/43/45, mounted by a tap jump from the
+// cols 39-41 run-up) over lava 42-46 vs the ground hop plus the wall at 50.
+// Both routes rejoin before the next door. The doors are
 // walk-throughs, never climbs (the slab above has no headroom), and every new
 // structure keeps the firebar sweep boxes clear (col 31's cols 28-34 rows 3-9,
 // col 57's cols 53-61 rows 3-11) — levelcheck proves the clearance and the
@@ -652,11 +653,19 @@ const LEVEL_4 = buildLevel({
         // Room 2's choice: the bricks at 24-27 (row 9) are the climb over lava 22-25 —
         // the coin line at 26/28 pays it, and a fall off the west end is the lava.
         a.row(24, 27, 9, BRICK)
-        // Room 3's choice: the high walkway (row 9, cols 39-47) carries the coin line
-        // over lava 42-46; the ground route hops the same lava and the wall at 50.
-        // Both routes rejoin before doorway D3 (col 52). BRICK, not SEMI: the high
-        // route is a certified surface in levelcheck's reachable model, not garnish.
-        a.row(39, 47, 9, BRICK)
+        // Room 3's choice: the high walkway (row 10, cols 43-47) carries the coin line
+        // over the lava's east half; the run-up is cols 39-41 and a running tap jump
+        // mounts the deck — the ground route hops the whole pool (41 -> 47) plus the
+        // wall-50 step, and a held jump flies clean over the deck to safe ground at
+        // 48-49. Two laws shape it. Row 10, not 9: a tap jump rises ~67px at speed,
+        // so row 9's top (144) is a 2px knife-edge over the lava while row 10's top
+        // (160) catches every tap from the run-up. And the deck starts at col 43, a
+        // full two columns past the last run-up column: collideX tests the body's
+        // whole height, so an edge closer than ~2 tiles gets head-bumped mid-rise
+        // (feet still inside row 10 at the crossing) and the mount dies on the wall.
+        // BRICK, not SEMI: the high route is a certified surface, not garnish. Both
+        // routes rejoin before doorway D3 (col 52).
+        a.row(43, 47, 10, BRICK)
         a.row(48, 52, 6, BRICK)
         a.row(96, 99, 9, BRICK); a.set(97, 9, QUESTION)
         // #9943: the Bowser bridge. The span over lava[6] is plank floor (row 13,
@@ -672,7 +681,12 @@ const LEVEL_4 = buildLevel({
         { c: 96, r: 6 }, { c: 98, r: 6 },
     ],
     enemies: [
-        { type: 'goomba', c: 16 }, { type: 'koopa', c: 34 }, { type: 'goomba', c: 39 },
+        // #10113: room 3 runs bare — its solid spans (39-41, 47-49) are one to
+        // three tiles wide between lava and walls, and enemyCollide has no ledge
+        // logic: a goomba here either walks off into the lava or loiters through
+        // the open doorways into the other rooms. The lava hop itself is the
+        // room's teeth; the spiny at 58 guards the rejoin.
+        { type: 'goomba', c: 16 }, { type: 'koopa', c: 34 },
         { type: 'koopa', c: 55 }, { type: 'goomba', c: 60 }, { type: 'goomba', c: 79 },
         { type: 'koopa', c: 84 }, { type: 'goomba', c: 101 }, { type: 'koopa', c: 108 },
         // #9943: the goomba that guarded the tail (col 142) moved to 119 — the
@@ -3815,7 +3829,7 @@ const SuperMarioGame = () => {
         // DEV-only visual-test hook (never present in production builds)
         if (import.meta.env.DEV) {
             window.__marioTest = {
-                getState: () => ({ state, power: mario && mario.power, score, coins, timer, lives, level: level.id, col: Math.round((mario ? mario.x : 0) / TILE), x: mario ? Math.round(mario.x) : 0, y: mario ? Math.round(mario.y) : 0, h: mario ? mario.h : 0, w: mario ? mario.w : 0, big: mario ? !!mario.big : false, star: mario ? mario.star : 0, mode, menuSel, chain: stompChain }),
+                getState: () => ({ state, power: mario && mario.power, score, coins, timer, lives, level: level.id, col: Math.round((mario ? mario.x : 0) / TILE), x: mario ? Math.round(mario.x) : 0, y: mario ? Math.round(mario.y) : 0, h: mario ? mario.h : 0, w: mario ? mario.w : 0, big: mario ? !!mario.big : false, star: mario ? mario.star : 0, onGround: mario ? mario.onGround : false, mode, menuSel, chain: stompChain }),
                 // #4646: scoreboard gutter, world size + the canvas box, so the
                 // chrome-clear law can project HUD columns to screen px.
                 hudGeom: () => ({ hudLeft: HUD_LEFT, hudRight: HUD_RIGHT, viewW: VIEW_W, viewH: VIEW_H }),
