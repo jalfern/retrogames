@@ -38,7 +38,10 @@ export function makeBackdrop() {
         } else if (tile === EMPTY) {
             // ground planks are laid by the continuous-board pass below (#9591)
         } else if (tile === WALL || tile === OUT) {
-            g.fillStyle = y <= LOFT_Y1 && x > 0 && x < W - 1 ? '#4a3320' : '#543a24' // loft decking / timber
+            // #10046: per-tile tonal spread on the timber too (was one flat tone)
+            g.fillStyle = y <= LOFT_Y1 && x > 0 && x < W - 1
+                ? (n < 0.34 ? '#402b17' : n < 0.67 ? '#4a3320' : '#57402a')
+                : (n < 0.5 ? '#543a24' : '#63462c') // loft decking / timber
             g.fillRect(px, py, T, T)
             g.fillStyle = '#2b1c0e'
             g.fillRect(px, py + T - 2, T, 2)
@@ -72,7 +75,9 @@ export function makeBackdrop() {
     for (let ty = 0; ty < H; ty++) {
         const loft = ty <= LOFT_Y1
         const bh = loft ? 4 : 8
-        const tones = loft ? ['#3d2d1d', '#43321f'] : ['#463222', '#4e3927', '#4a3626']
+        // #10046: widened spread — the old trio sat within ~8/255, so the
+        // dominant field read as one smudge; grain now reads as a material.
+        const tones = loft ? ['#332516', '#463422'] : ['#3a2a19', '#473521', '#57402a']
         const seam = loft ? '#1e140a' : '#241809'
         for (let ry = 0; ry < T / bh; ry++) {
             const y = ty * T + ry * bh
