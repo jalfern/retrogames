@@ -1732,7 +1732,10 @@ const TidalRushGame = () => {
             )
             // #4129 item 2: same grid the sea fogs by (exp2, tuned to land at
             // ~55% at the headlands) — headlands fade into the haze instead of
-            // sitting as flat-shaded domes.
+            // sitting as flat-shaded domes. (#10049 r6: the headland +
+            // island-rock materials ride this grid at 0.62× density — art.js's
+            // LAND fog law — so the look page's deep green survives the
+            // horizon; buoys, pier and beach props keep the full grid.)
             scene.fog.color.setRGB(
                 0.81 + (0.27 - 0.81) * stormBlend, 0.90 + (0.32 - 0.90) * stormBlend, 0.94 + (0.37 - 0.94) * stormBlend,
             )
