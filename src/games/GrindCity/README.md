@@ -17219,6 +17219,34 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 9 (2026-12-22, slot b — a full player session against the
+THPS PS2-era bar: attract cold load, a desktop real-keys run (kick-push
+9.3 m/s, ollie+grab chain, kickflip, manual, steering), grind proof via
+the attract autopilot (13 grind samples / 34 airs / 90 s), a phone
+390×844 + 844×394 trusted-touch leg (rotate gate, tap-through to play,
+pad renders in both orientations); zero page errors):
+
+- **OPEN (#9872): the crowd stands between lens and rider.** A standee's
+  head covered the rider mid-pass — 60% of the frame, rider hidden
+  (screenshot evidence: `play-occl-2.png`, scout scratch). Root cause
+  found: the rig's walk correctly refuses a figure's column
+  (`crowdClearance`), but the pin eases at the symmetric `PIN_RATE`
+  4.5 m/s, and a turn or a pass drops the walk target faster than the
+  pin follows — the camera body lags INSIDE the keep-off the walk just
+  refused (free-skate probe `lagproof.mjs`: 2 of 478 ticks inside a
+  crowd cylinder, worst −0.43 m). **Attempted fix, measured, REVERTED:**
+  an asymmetric inward rate (`PIN_RATE_IN` 9 m/s) cut the lag depth
+  −0.43 → −0.06 m, but post-fix screenshots showed the pin crossing the
+  column band still leaves the figure at point-blank range filling the
+  frame — the transit, not the rate, is the occlusion window. A rate
+  change alone is not the fix; the next attempt should keep the camera
+  OUT of the column at all times (a hard crowd clamp on the pin, or lift
+  over the figure) rather than cross it faster. Ruled out on the way:
+  the pump-on-flat suspicion (coach.js gates on slope > 0.18, correct)
+  and missing tree colliders (STREET_KIT is in `BAND_COLLIDERS`; the
+  long-shot occlusions the rayAt hunt named are standee heads and set
+  meshes the design puts there).
+
 Scout round 8 (2026-12-21, lane d — a full player session against the
 frozen THPS PS2-era bar: attract, the fourteen-card lobby tour, every
 park's seat and ride legs, a 105-second desktop run to the letters, a

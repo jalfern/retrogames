@@ -59,9 +59,9 @@
     ]
   },
   "GrindCity": {
-    "last": "2026-12-21T20:30:00Z",
-    "found": 2,
-    "note": "scout round 8 (lane d, #7294): attract + the 14-card lobby tour + every park seat/ride leg + a 105 s desktop run + a phone landscape leg, zero page errors. 2 player-visible gaps written — the bed never reads the park (one groove under seven looks; top gap BUILT + shipped same session: seven original park beds in music.js PARK_BEDS, cabinet schedules the ridden park, PLAZA byte-identical, 4 grindcheck laws + prove-red parkbedflat) and the anonymous lobby card grid (park face only after selecting). Prior round (2026-12-14, found 3) fully closed: #7407 curb ring, phone HUD fixes #7429/#7443/#7019, blocky skater struck."
+    "last": "2026-12-22T04:00:00Z",
+    "found": 1,
+    "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, NOT yet closed: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Evidence in the game README honest gaps."
   },
   "SSX": {
     "last": "2026-12-22T02:45:51Z",
