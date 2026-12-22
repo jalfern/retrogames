@@ -23,7 +23,7 @@ import { RACES, ALIGNMENTS, compose, classOk, rollCandidates } from '../src/game
 import { genFloor, FLOORS, MOBS } from '../src/games/TenDeep/dungeon.js'
 import { solveRun, nextAction } from '../src/games/TenDeep/solver.js'
 import { sightedMobs, forwardMonster, packNotices, MOB_MAT, MOB_SIZE, MOB_TINT, SIGHT } from '../src/games/TenDeep/view.js'
-import { fitSize, fitTwoCols, estWidth } from '../src/games/TenDeep/hudfit.js'
+import { GLYPHS, pixWidth, fitPix } from '../src/games/TenDeep/pixfont.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -1367,60 +1367,62 @@ section('PEOPLE & SPELLS — races, classes, alignments, spells-by-level (stage 
         ok(g.party[1].alive && !g.party[1].fresh, 'the created hero never stood up')
     }
 }
-// ---------------------------------------------------- party-strip text fit (#1282) ----
-section('PARTY STRIP TEXT FIT — measured, never assumed')
+// ---------------------------------------------------- party-strip pixel font (#9913) ----
+section('PARTY STRIP PIXEL FONT — exact integers, never assumed')
 {
     const PANEL_INNER = 34   // px+2 .. px+36 usable width of a 38px mini panel
-    // 1. the estimator is monotone in both size and length
-    ok(estWidth(5, 5) < estWidth(6, 5) && estWidth(6, 5) < estWidth(7, 5),
-        'estWidth is not monotone in font size')
-    ok(estWidth(6, 4) < estWidth(6, 5) && estWidth(6, 5) < estWidth(6, 9),
-        'estWidth is not monotone in text length')
+    // 1. THE GRID: every glyph is exactly three cells wide and five rows tall —
+    //    the strip's whole crispness rests on whole pixels, so the grid is law.
+    const bad = Object.entries(GLYPHS).filter(([, g]) => g.length !== 5 || g.some((r) => r.length !== 3))
+    ok(bad.length === 0, `glyphs off the 3x5 grid: ${bad.map(([c]) => c).join(', ') || 'none'}`)
+    const need = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-. '
+    const missing = [...need].filter((c) => c !== ' ' && !GLYPHS[c])
+    ok(missing.length === 0, `glyph set missing chars the strip can ask for: ${missing.join(', ')}`)
 
-    // 2. THE READABILITY WIN: a normal name now renders at 7px, not the old hard
-    //    6px — the strip grew because a real measurement said it fits the panel.
-    {
-        const f = fitSize('BORAM', PANEL_INNER, [7, 6, 5], null)
-        ok(f.size === 7, `a short name did not grow to the largest fitting size (got ${f.size}, want 7)`)
-        ok(estWidth(f.size, f.text.length) <= PANEL_INNER, `BORAM at ${f.size}px overflows the panel (${estWidth(f.size, f.text.length)} > ${PANEL_INNER})`)
-    }
+    // 2. THE WIDTH CONTRACT: advance 4 per character at scale 1, no trailing
+    //    space — every fit guard below and in the strip rests on this arithmetic.
+    ok(pixWidth('MIRABEL') === 27 && pixWidth('') === 0 && pixWidth('A', 2) === 6 && pixWidth('AB') === 7,
+        `pixWidth math wrong: MIRABEL=${pixWidth('MIRABEL')} empty=${pixWidth('')} A@2=${pixWidth('A', 2)} AB=${pixWidth('AB')}`)
 
-    // 3. OVERFLOW GUARD: any name, however long, is ellipsized to fit — nothing
-    //    ever spills past the panel edge into its neighbour.
+    // 3. OVERFLOW GUARD: any name, however long, is cut to fit — nothing ever
+    //    spills past the panel edge into its neighbour (#1282's rule, integers).
     {
         const names = ['BORAM', 'GWENDA', 'MIRABEL', 'THORAMUND', 'OATHBREAKER', 'E', 'AAAAAAAAAAAAAAAAAAAA']
         for (const nm of names) {
-            const f = fitSize(nm, PANEL_INNER, [7, 6, 5], null)
-            ok(estWidth(f.size, f.text.length) <= PANEL_INNER, `name '${nm}' fit at ${f.size}px to '${f.text}' = ${estWidth(f.size, f.text.length)}px > ${PANEL_INNER}`)
-            ok(f.text.length <= nm.length && (nm.length <= 3 || f.text.length >= 2), `name '${nm}' collapsed to nothing: '${f.text}'`)
+            const t = fitPix(nm, PANEL_INNER)
+            ok(pixWidth(t) <= PANEL_INNER, `name '${nm}' fit to '${t}' = ${pixWidth(t)}px > ${PANEL_INNER}`)
+            ok(t.length <= nm.length && (nm.length <= 3 || t.length >= 2), `name '${nm}' collapsed to nothing: '${t}'`)
         }
     }
 
-    // 4. THE COLLISION GUARD: the level tag (left) and class tag (right) share
-    //    the bottom row and must never touch. Left starts at px+2, right ends at
-    //    px+36, so they collide only if est(left) + est(right) > PANEL_INNER.
+    // 4. THE COLLISION GUARD: the level tag (left) and the hp figures (right)
+    //    share the bottom row. Left is capped at 11px ('L99'), right at 22px
+    //    ('40/40' fits, longer falls back to the bare current hp), and 11 + 1
+    //    gap + 22 = 34 — the columns can never touch at any level or hp.
     {
-        const clsTags = Object.values(CLASSES).map((c) => c.abbr + (Object.keys(c.spells).length ? '*' : ''))
-        const lvls = [1, 9, 10, 99]
-        for (const tag of clsTags) {
-            for (const lvl of lvls) {
-                const r = fitTwoCols('L' + lvl, tag, 17, 15, [7, 6, 5], null)
-                ok(estWidth(r.size, r.left.length) <= 17, `left '${r.left}' exceeds its 17px column at ${r.size}px`)
-                ok(estWidth(r.size, r.right.length) <= 15, `right '${r.right}' exceeds its 15px column at ${r.size}px`)
-                ok(estWidth(r.size, r.left.length) + estWidth(r.size, r.right.length) <= PANEL_INNER,
-                    `level/class row collides: L${lvl}+${tag} = ${estWidth(r.size, r.left.length) + estWidth(r.size, r.right.length)}px > ${PANEL_INNER} at ${r.size}px`)
-                ok(r.size >= 6, `the level/class row shrank below the readable floor for L${lvl}/${tag}: ${r.size}px`)
+        for (const lvl of [1, 9, 10, 99]) {
+            const left = 'L' + lvl
+            ok(pixWidth(left) <= 11, `left '${left}' exceeds its 11px column`)
+            for (const hp of [1, 40, 99, 100, 999]) {
+                const num = `${hp}/${hp}`
+                const rtext = pixWidth(num) <= 22 ? num : `${hp}`
+                ok(pixWidth(rtext) <= 22, `right '${rtext}' exceeds its 22px column`)
+                ok(pixWidth(left) + 1 + pixWidth(rtext) <= PANEL_INNER,
+                    `level/hp row collides: L${lvl}+${rtext} = ${pixWidth(left) + pixWidth(rtext)}px > ${PANEL_INNER}`)
             }
         }
     }
 
-    // 5. a wider allowance never yields a smaller font than a narrower one
+    // 5. THE PAINT LAW: the strip paints names and figures through the bitmap
+    //    font, never through canvas fillText — the anti-aliased smear is the bug
+    //    this pass closed, so a fillText regrowth is a red law, not a style pick.
     {
-        const wide = fitSize('MIRABEL', 40, [7, 6, 5], null)
-        const tight = fitSize('MIRABEL', 12, [7, 6, 5], null)
-        ok(wide.size >= tight.size, `fit is not monotone in allowance: ${wide.size}px at 40w < ${tight.size}px at 12w`)
+        const src = readFileSync(join(HERE, '..', 'src', 'games', 'TenDeep', 'index.jsx'), 'utf8')
+        ok(src.includes('paintPix(ctx, fitPix(h.name, 34), px + 2, 205'), 'the strip name row is not painted by the pixel font')
+        ok(src.includes("paintPix(ctx, rtext, px + 36 - pixWidth(rtext), 217"), 'the strip hp row is not painted by the pixel font')
+        ok(!src.includes('fillText(name.text'), 'the strip still paints names through canvas fillText')
     }
-    console.log(`  ..    names size up to ${fitSize('GWENDA', PANEL_INNER, [7, 6, 5], null).size}px; row stays clear at ${fitTwoCols('L99', 'OB*', 17, 15, [7, 6, 5], null).size}px`)
+    console.log(`  ..    names cut to '${fitPix('THORAMUND', PANEL_INNER)}' inside ${PANEL_INNER}px; row clear at L99 + 999`)
 }
 
 let proven = null
@@ -1776,26 +1778,30 @@ if (MUT) {
         }
     }
 
-    // 10. source-patch mutants (hudfit.js, #1282): the strip must grow short names
-    //     to the largest fitting size AND must ellipsize names that never fit.
+    // 10. source-patch mutants (pixfont.js / index.jsx, #9913): the strip's
+    //     crispness rests on whole pixels — a mutant that fringes or spills a
+    //     glyph must be caught by a probe, never survive as a style pick.
     {
-        const hudFile = join(HERE, '..', 'src', 'games', 'TenDeep', 'hudfit.js')
-        const hudOrig = readFileSync(hudFile, 'utf8')
-        const hudMutants = [
-            ['the strip never grows a name (size picker dead)',
-                'if (width(s, text) <= maxW) { chosen = s; break }',
-                'if (false && width(s, text) <= maxW) { chosen = s; break }'],
-            ['the strip never ellipsizes (names spill the panel)',
-                'let out = text',
-                'let out = text; if (text.length > 9) return { size: chosen, text }'],
+        const pixFile = join(HERE, '..', 'src', 'games', 'TenDeep', 'pixfont.js')
+        const pixOrig = readFileSync(pixFile, 'utf8')
+        const idxFile = join(HERE, '..', 'src', 'games', 'TenDeep', 'index.jsx')
+        const idxOrig = readFileSync(idxFile, 'utf8')
+        const pixMutants = [
+            [pixFile, 'the strip never cuts a name (overflow spills the panel)',
+                'while (out.length > 0 && pixWidth(out, scale) > maxW) out = out.slice(0, -1)',
+                'while (false && pixWidth(out, scale) > maxW) out = out.slice(0, -1)'],
+            [idxFile, 'the strip paints names through canvas fillText again (the smear regrows)',
+                'paintPix(ctx, fitPix(h.name, 34), px + 2, 205, 1, h.alive ? \'#9fb4ff\' : \'#6b4050\')',
+                'ctx.fillStyle = h.alive ? \'#9fb4ff\' : \'#6b4050\'; ctx.font = \'7px monospace\'; ctx.textAlign = \'left\'; ctx.fillText(h.name, px + 2, 210)'],
         ]
-        for (const [name, from, to] of hudMutants) {
-            ok(hudOrig.includes(from), `hudfit mutant anchor missing: ${name}`)
-            plant(hudFile, hudOrig.replace(from, to))
+        for (const [file, name, from, to] of pixMutants) {
+            const orig = file === pixFile ? pixOrig : idxOrig
+            ok(orig.includes(from), `${name}: mutant anchor missing`)
+            plant(file, orig.replace(from, to))
             const res = spawnSync(process.execPath, [join(HERE, 'tendeepcheck.mjs')], { encoding: 'utf8' })
-            pull(hudFile)
+            pull(file)
             console.log(`  mut ${name}: ${res.status !== 0 ? 'caught by a probe' : 'SURVIVED (BAD)'}`)
-            ok(res.status !== 0, `${name} SURVIVED — the party-strip text-fit gate stopped touching this rule`)
+            ok(res.status !== 0, `${name} SURVIVED — the party-strip pixel-font gate stopped touching this rule`)
         }
     }
 }
