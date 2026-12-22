@@ -96,10 +96,10 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports \u2014 the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-22T03:40:00Z",
-    "found": 1,
+    "last": "2026-12-22T07:28:12Z",
+    "found": 2,
     "issues": [],
-    "note": "scout (SCOUT COMET DRIFT HD round 3, #9851, slot c): portrait run-off frame loses the kart at the frame edge; mechanism named (clamp/shake lateral slide at the ~32deg hfov slit) but no probe reaches the red state \u2014 seat pinned instead (kartNdc leg in cometdrifthdphonecheck, mutant-proven); no camera law shipped unproven"
+    "note": "scout (COMET DRIFT HD round 4, #9925, slot a): played as a player - attract on real keys, organic 4-lap desktop race P7->P1 with zero pageerrors, held drift through corners on real keys. Found 2, one BUILT same session: the signature drift feedback (tier-tinted sparks + dust) never read on screen - pools drew every frame (1276 point primitives in renderer.info) but at the shipped sizes rasterized as ~9px additive smudges on bright sand; forced-size ring poke proved the pool sound, sizes raised (sparks 0.13->0.30, dust 0.42->0.62, lite 0.34/0.7) and verified on a real drift run at 1280x720 - gold trail + tan dust read on the WebGL2 path (every mobile browser). One OPEN: the WebGPU backend drops every point primitive silently (sparks, dust, stars) regardless of material/map/size/depthTest/order with CPU buffers proven alive - meshes survive, only Points vanish; next lane reproduces with a plain-red 22px Points and fixes the TSL-bloom path or falls back to streak quads. Phone legs + item-use beat not covered this session."
   },
   "ArmorOptional": {
     "last": "2026-12-18T05:06Z",
