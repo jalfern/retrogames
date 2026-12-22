@@ -1,10 +1,5 @@
 [
   {
-    "readme": "src/games/RType/README.md",
-    "issue": 9855,
-    "reason": "the crystal-ladder bullet's head carries its closure claim (CLOSED by #9899 + **SHIPPED (#9855)) and the long paragraph is the record of what shipped; #9899's merge left the bullet in the gaps list, so it reads as phantom work to the queue until tolerated here (#9901 merge resolution)."
-  },
-  {
     "readme": "src/games/EraHop/README.md",
     "issue": 7476,
     "reason": "three inline 'STRUCK/shipped … (#7476 item N)' bullets match no closure law (2026-12-21 sweep); re-mark to ~~ form drains all three."
