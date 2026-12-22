@@ -28,6 +28,12 @@ import { padState } from '../utils/padState'
 
 const OCCLUSION_OFFSET = 34 // px the crosshair rides above the finger
 
+// Pointer capture hardening: a synthetic PointerEvent (the evidence scripts,
+// and some browsers on stray pointers) has no active pointer to capture —
+// setPointerCapture throws NotFoundError there. Capture is a nicety, not a
+// law: the surfaces keep working without it.
+function capture(el, id) { try { el?.setPointerCapture(id) } catch { /* synthetic pointer */ } }
+
 // --- the layer --------------------------------------------------------------
 
 export default function PilotLayer({ game }) {
@@ -66,13 +72,16 @@ export default function PilotLayer({ game }) {
 
   const pilotOff = useCallback(() => {
     // Rollback is real: the store clears AND the ?pilot=1 flag leaves the URL,
-    // so the next load is the stock arcade — one switch, no residue.
+    // so the next load is the stock arcade — one switch, no residue. The save
+    // is explicit because the persist effect is inert once the layer is off.
     try {
       const url = new URL(window.location.href)
       url.searchParams.set('pilot', '0')
       window.history.replaceState({}, '', url)
     } catch { /* ignore */ }
-    setStore(resetAll())
+    const cleared = resetAll()
+    saveStore(cleared, typeof localStorage !== 'undefined' ? localStorage : null)
+    setStore(cleared)
   }, [])
 
   const showToast = useCallback((msg) => {
@@ -193,37 +202,46 @@ export default function PilotLayer({ game }) {
   }, [showToast])
 
   // --- Missile Command: capture-phase intercept over the canvas -------------
+  const aimRef = useRef(null) // the live aim, outside React state: updaters stay pure
   useEffect(() => {
     if (!active || layout !== 'occlusion') return undefined
     const findCanvas = () => document.querySelector('canvas')
     const onDown = (e) => {
+      if (e.__pilot) return // the pilot's own synthetic dispatch — never re-intercepted (recursion law)
       const canvas = findCanvas()
       if (!canvas || e.target !== canvas) return
       e.preventDefault()
       e.stopPropagation() // the pilot surface owns the tap; the game's native handler waits for the synthetic one
-      const y = e.clientY - OCCLUSION_OFFSET * pres.size
-      setAim({ x: e.clientX, y, fx: e.clientX, fy: e.clientY, id: e.pointerId })
+      const next = { x: e.clientX, y: e.clientY - OCCLUSION_OFFSET * pres.size, fx: e.clientX, fy: e.clientY, id: e.pointerId }
+      aimRef.current = next
+      setAim(next)
     }
     const onMove = (e) => {
-      setAim((a) => {
-        if (!a || a.id !== e.pointerId) return a
-        return { ...a, x: e.clientX, y: e.clientY - OCCLUSION_OFFSET * pres.size, fx: e.clientX, fy: e.clientY }
-      })
+      const a = aimRef.current
+      if (!a || a.id !== e.pointerId) return
+      const next = { ...a, x: e.clientX, y: e.clientY - OCCLUSION_OFFSET * pres.size, fx: e.clientX, fy: e.clientY }
+      aimRef.current = next
+      setAim(next)
     }
     const onUp = (e) => {
-      setAim((a) => {
-        if (!a || a.id !== e.pointerId) return a
-        const canvas = findCanvas()
-        if (canvas && typeof canvas.dispatchEvent === 'function') {
-          // Fire through the GAME'S OWN path: a touch pointerdown at the
-          // crosshair — clientToBoard does the scale mapping, the shot lands
-          // where the crosshair shows, above the finger that hid it.
-          const opts = { pointerId: 900 + (e.pointerId % 50), pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: a.x, clientY: a.y }
-          canvas.dispatchEvent(new window.PointerEvent('pointerdown', opts))
-          canvas.dispatchEvent(new window.PointerEvent('pointerup', opts))
-        }
-        return null
-      })
+      if (e.__pilot) return
+      const a = aimRef.current
+      if (!a || a.id !== e.pointerId) return
+      aimRef.current = null
+      setAim(null)
+      const canvas = findCanvas()
+      if (canvas && typeof canvas.dispatchEvent === 'function') {
+        // Fire through the GAME'S OWN path: a touch pointerdown at the
+        // crosshair — clientToBoard does the scale mapping, the shot lands
+        // where the crosshair shows, above the finger that hid it.
+        const opts = { pointerId: 900 + (e.pointerId % 50), pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: a.x, clientY: a.y }
+        const down = new window.PointerEvent('pointerdown', opts)
+        const up = new window.PointerEvent('pointerup', opts)
+        down.__pilot = true // the capture handlers skip their own dispatch
+        up.__pilot = true
+        canvas.dispatchEvent(down)
+        canvas.dispatchEvent(up)
+      }
     }
     window.addEventListener('pointerdown', onDown, true)
     window.addEventListener('pointermove', onMove, true)
@@ -263,12 +281,13 @@ export default function PilotLayer({ game }) {
         <RibbonSurface width={Math.round(240 * pres.size)} style={surfaceStyle} emitter={emitter} response={response} mode="zones" buttons={profile.actions} />
       ) : null}
       {effLayout === 'tilt' ? (
-        <div className="fixed z-50 flex flex-col items-center gap-2 font-mono" style={surfaceStyle}>
+        <div className="fixed z-50 flex flex-col items-center gap-2 font-mono" style={surfaceStyle} data-pilot-surface="tilt">
           {tiltMode === 'granted' ? (
             <>
               <TiltReadout vecRef={onOrientVec} baseRef={baseRef} response={response} emitter={emitter} size={padSize} />
               <button
                 type="button"
+                data-pilot-tilt-recenter
                 onPointerDown={(e) => { e.preventDefault(); recenterTilt() }}
                 className="rounded-lg border border-emerald-400/60 bg-emerald-500/20 px-3 py-1.5 text-[10px] tracking-widest text-emerald-100"
               >
@@ -280,10 +299,12 @@ export default function PilotLayer({ game }) {
             </>
           ) : (
             <>
-              {/* the safe alternative: refusal or no sensor drops to the stick, same emission path */}
-              <AnalogSurface size={padSize} style={surfaceStyle} emitter={emitter} response={response} buttons={[]} />
+              {/* the safe alternative: refusal or no sensor drops to the stick, same emission path.
+                  Static position: it flows inside this column instead of fixed-anchoring over the button. */}
+              <AnalogSurface size={padSize} style={{ position: 'static', opacity: pres.opacity }} emitter={emitter} response={response} buttons={[]} />
               <button
                 type="button"
+                data-pilot-tilt-enable
                 onPointerDown={(e) => { e.preventDefault(); requestTilt() }}
                 className="rounded-xl border-2 border-emerald-400 bg-emerald-500/25 px-4 py-3 text-xs tracking-widest text-emerald-100"
               >
@@ -307,7 +328,7 @@ export default function PilotLayer({ game }) {
       {/* Missile Command: the crosshair visual (the intercept lives in the effect) */}
       {effLayout === 'occlusion' && aim ? (
         <>
-          <div className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 font-mono text-emerald-300" style={{ left: aim.x, top: aim.y, fontSize: 22 * pres.size, opacity: pres.opacity }}>
+          <div data-pilot-crosshair className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 font-mono text-emerald-300" style={{ left: aim.x, top: aim.y, fontSize: 22 * pres.size, opacity: pres.opacity }}>
             ┼
           </div>
           <div className="pointer-events-none fixed z-40 w-px bg-emerald-300/40" style={{ left: aim.x, top: aim.y, height: Math.max(0, aim.fy - aim.y) }} />
@@ -325,6 +346,7 @@ export default function PilotLayer({ game }) {
           <button
             type="button"
             aria-label="Pilot settings"
+            data-pilot-gear
             onPointerDown={(e) => { e.preventDefault(); setPanelOpen((v) => !v) }}
             className="fixed left-1/2 z-50 -translate-x-1/2 rounded-full border border-white/25 bg-black/55 px-3 py-1 font-mono text-[9px] tracking-widest text-white/80"
             style={{ top: 'calc(0.375rem + var(--sat, 0px))' }}
@@ -348,9 +370,10 @@ export default function PilotLayer({ game }) {
       <button
         type="button"
         aria-label="Fullscreen"
+        data-pilot-fs
         onPointerDown={(e) => { e.preventDefault(); toggleFullscreen() }}
-        className="fixed right-2 z-50 rounded-lg border border-white/25 bg-black/55 px-2 py-1.5 font-mono text-[10px] text-white/80"
-        style={{ top: 'calc(0.375rem + var(--sat, 0px))', opacity: fsActive ? 0.35 : pres.opacity }}
+        className="fixed right-2 z-[65] rounded-lg border border-white/25 bg-black/55 px-2 py-1.5 font-mono text-[10px] text-white/80"
+        style={{ top: 'calc(2.5rem + var(--sat, 0px))', opacity: fsActive ? 0.35 : pres.opacity }}
       >
         {fsActive ? 'EXIT FS' : 'FULLSCREEN'}
       </button>
@@ -359,8 +382,9 @@ export default function PilotLayer({ game }) {
       {interrupted ? (
         <button
           type="button"
+          data-pilot-overlay
           onPointerDown={(e) => { e.preventDefault(); resume() }}
-          className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-black/80 font-mono text-white"
+          className="fixed inset-0 z-[90] flex flex-col items-center justify-center gap-3 bg-black/80 font-mono text-white"
         >
           <span className="text-sm tracking-widest">PAUSED — INPUT RELEASED</span>
           <span className="text-[10px] tracking-widest text-white/60">TAP ANYWHERE TO RESUME</span>
@@ -368,7 +392,7 @@ export default function PilotLayer({ game }) {
       ) : null}
 
       {toast ? (
-        <div className="pointer-events-none fixed left-1/2 top-14 z-[70] -translate-x-1/2 rounded-lg bg-black/80 px-3 py-2 font-mono text-[10px] tracking-wide text-white/90">
+        <div data-pilot-toast className="pointer-events-none fixed left-1/2 top-14 z-[100] -translate-x-1/2 rounded-lg bg-black/80 px-3 py-2 font-mono text-[10px] tracking-wide text-white/90">
           {toast}
         </div>
       ) : null}
@@ -404,7 +428,7 @@ function Stick4Surface({ size, style, emitter, buttons }) {
     setDirCode(dirFromVec(dx, dy))
   }, [setDirCode])
 
-  const onDown = (e) => { e.preventDefault(); downRef.current = true; ref.current?.setPointerCapture(e.pointerId); fromEvent(e) }
+  const onDown = (e) => { e.preventDefault(); downRef.current = true; capture(ref.current, e.pointerId); fromEvent(e) }
   const onMove = (e) => { if (downRef.current) fromEvent(e) }
   const onUp = (e) => { e.preventDefault(); downRef.current = false; setDirCode(null); setKnob({ x: 0, y: 0 }) }
 
@@ -418,6 +442,7 @@ function Stick4Surface({ size, style, emitter, buttons }) {
     <div className="fixed z-50 flex flex-col items-center gap-2" style={style}>
       <div
         ref={ref}
+        data-pilot-surface="stick4"
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         className="relative touch-none rounded-2xl border-2 border-white/25 bg-black/45"
         style={{ width: size, height: size }}
@@ -451,7 +476,7 @@ function AnalogSurface({ size, style, emitter, response, buttons }) {
     emitter.writeAnalog(tuned.x, tuned.y)
   }, [emitter, response])
 
-  const onDown = (e) => { e.preventDefault(); downRef.current = true; ref.current?.setPointerCapture(e.pointerId); fromEvent(e) }
+  const onDown = (e) => { e.preventDefault(); downRef.current = true; capture(ref.current, e.pointerId); fromEvent(e) }
   const onMove = (e) => { if (downRef.current) fromEvent(e) }
   const onUp = (e) => { e.preventDefault(); downRef.current = false; setKnob({ x: 0, y: 0 }); emitter.writeAnalog(0, 0) }
 
@@ -463,6 +488,7 @@ function AnalogSurface({ size, style, emitter, response, buttons }) {
     <div className="fixed z-50 flex flex-col items-center gap-2" style={style}>
       <div
         ref={ref}
+        data-pilot-surface="analog"
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         className="relative touch-none rounded-full border-2 border-white/25 bg-black/45"
         style={{ width: size, height: size }}
@@ -508,7 +534,7 @@ function RibbonSurface({ width, style, emitter, response, mode, buttons }) {
     emitter.writeAnalog(tuned.x, tuned.y)
   }, [emitter, response, mode, setZones])
 
-  const onDown = (e) => { e.preventDefault(); downRef.current = true; ref.current?.setPointerCapture(e.pointerId); fromEvent(e) }
+  const onDown = (e) => { e.preventDefault(); downRef.current = true; capture(ref.current, e.pointerId); fromEvent(e) }
   const onMove = (e) => { if (downRef.current) fromEvent(e) }
   const onUp = (e) => {
     e.preventDefault(); downRef.current = false; setPos({ x: 0, y: 0 })
@@ -522,6 +548,7 @@ function RibbonSurface({ width, style, emitter, response, mode, buttons }) {
     <div className="fixed z-50 flex flex-col items-center gap-2" style={style}>
       <div
         ref={ref}
+        data-pilot-surface="ribbon"
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         className="relative touch-none rounded-xl border-2 border-white/25 bg-black/45"
         style={{ width, height }}
@@ -577,7 +604,7 @@ function ActionButtons({ buttons, emitter, size }) {
     ptrs.current.set(b.id, e.pointerId)
     emitter.press(b.code)
     setHeld((s) => new Set(s).add(b.id))
-    e.currentTarget.setPointerCapture?.(e.pointerId)
+    capture(e.currentTarget, e.pointerId)
   }
   const up = (b) => (e) => {
     e.preventDefault()
@@ -592,6 +619,7 @@ function ActionButtons({ buttons, emitter, size }) {
       {buttons.map((b) => (
         <button
           key={b.id} type="button"
+          data-pilot-button={b.id}
           onPointerDown={down(b)} onPointerUp={up(b)} onPointerCancel={up(b)} onPointerLeave={up(b)}
           className={`touch-none rounded-xl border-2 px-3 py-2 font-mono text-[10px] tracking-widest ${held.has(b.id) ? 'border-emerald-300 bg-emerald-400/40 text-white' : 'border-white/25 bg-black/45 text-white/70'}`}
           style={{ fontSize: Math.max(9, size * 0.09) }}
@@ -614,7 +642,7 @@ function PilotPanel({ profile, layout, response, pres, patchOv, resetGame, pilot
     </label>
   )
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[55] max-h-[70vh] overflow-y-auto rounded-t-2xl border-t-2 border-white/20 bg-black/90 p-4 pb-8" onPointerDown={(e) => e.stopPropagation()}>
+    <div className="fixed inset-x-0 bottom-0 z-[55] max-h-[70vh] overflow-y-auto rounded-t-2xl border-t-2 border-white/20 bg-black/90 p-4 pb-8" data-pilot-panel onPointerDown={(e) => e.stopPropagation()}>
       <div className="mb-3 flex items-center justify-between">
         <span className="font-mono text-[10px] tracking-widest text-emerald-300">PILOT — {profile.label} · {profile.consumption}</span>
         <button type="button" onPointerDown={onClose} className="rounded border border-white/25 px-2 py-1 font-mono text-[10px] text-white/70">CLOSE</button>
@@ -629,6 +657,7 @@ function PilotPanel({ profile, layout, response, pres, patchOv, resetGame, pilot
           {profile.layouts.map((l) => (
             <button
               key={l} type="button"
+              data-pilot-layout={l}
               onPointerDown={() => patchOv({ layout: l })}
               className={`rounded-lg border px-2 py-1.5 font-mono text-[10px] tracking-wide ${layout === l ? 'border-emerald-300 bg-emerald-400/30 text-white' : 'border-white/25 text-white/60'}`}
             >
@@ -688,8 +717,8 @@ function PilotPanel({ profile, layout, response, pres, patchOv, resetGame, pilot
       <Section title="ROLLBACK">
         <div className="flex flex-wrap gap-2">
           <button type="button" onPointerDown={toggleFullscreen} className="rounded border border-white/25 px-2 py-1.5 font-mono text-[10px] text-white/70">FULLSCREEN (canvas + HUD + controls)</button>
-          <button type="button" onPointerDown={resetGame} className="rounded border border-white/25 px-2 py-1.5 font-mono text-[10px] text-white/70">RESET THIS GAME</button>
-          <button type="button" onPointerDown={pilotOff} className="rounded border border-red-400/50 px-2 py-1.5 font-mono text-[10px] text-red-300">PILOT OFF (back to defaults)</button>
+          <button type="button" data-pilot-reset onPointerDown={resetGame} className="rounded border border-white/25 px-2 py-1.5 font-mono text-[10px] text-white/70">RESET THIS GAME</button>
+          <button type="button" data-pilot-pilotoff onPointerDown={pilotOff} className="rounded border border-red-400/50 px-2 py-1.5 font-mono text-[10px] text-red-300">PILOT OFF (back to defaults)</button>
         </div>
       </Section>
     </div>
