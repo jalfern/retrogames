@@ -310,7 +310,11 @@ await page2.waitForFunction(() => {
 }, null, { timeout: 15000 })
 await page2.waitForTimeout(1200)
 const trBtns = await page2.evaluate(() => Array.from(document.querySelectorAll('[data-ssx-trick]')).map((b) => b.dataset.ssxTrick))
-r.check('pad carries GRAB/FLIP/INV trick buttons (FRNT retired — #894 tilt steers flips)', trBtns.join(',') === 'KeyX,KeyZ,KeyV', trBtns.join(','))
+// #10021 scout round 12: the STICK arm swaps the VC bar for the game-side pad,
+// so the pad itself must carry the ride verbs — registry law "codes are
+// identical across types" (#3108). TILT keeps three (its VC bar owns A/B).
+r.check('stick pad carries JUMP/BST + GRAB/FLIP/INV (FRNT retired — #894 tilt steers flips; verbs joined #10021)',
+    trBtns.join(',') === 'Space,ShiftLeft,KeyX,KeyZ,KeyV', trBtns.join(','))
 
 // #894: the physical analogue stick — always-visible base + knob; x is analog
 // steer depth (through the #791 press ramp), y tilt picks body verbs.
@@ -399,6 +403,38 @@ if (flipBtn) {
     await page2.mouse.up()
     const rel = await page2.evaluate(() => window.__ssxTest.keys.has('KeyZ'))
     r.check('FLIP button press reaches the held-key set', held && !rel, `${held}/${rel}`)
+}
+
+// #10021 scout round 12: the verbs the STICK arm used to lack must exist AND
+// fly — a chip that only lights is the same gap as no chip.
+const jumpBtn = await btnBox('Space')
+const bstBtn = await btnBox('ShiftLeft')
+r.check('JUMP/BST chips are on-screen (#10021)', !!(jumpBtn && bstBtn), JSON.stringify({ jumpBtn, bstBtn }))
+if (jumpBtn) {
+    // grounded first: the course's kickers auto-launch, and an air check that
+    // passes on pre-existing air proves nothing.
+    await page2.waitForFunction(() => !window.__ssxTest.probe().p.air, null, { timeout: 4000 }).catch(() => {})
+    await page2.mouse.move(jumpBtn.x, jumpBtn.y)
+    await page2.mouse.down()
+    const held = await page2.evaluate(() => window.__ssxTest.keys.has('Space'))
+    // hold so the sim SEES the crouch (a sub-frame tap never sets r.crouch,
+    // and the release pop — vy = 3 + crouchT*4 — never fires); 500 ms gives
+    // vy≈5, ~0.45 s of air at G=22.
+    await page2.waitForTimeout(500)
+    await page2.mouse.up() // the ollie pops on release
+    const rel = await page2.evaluate(() => window.__ssxTest.keys.has('Space'))
+    const flew = await page2.waitForFunction(() => window.__ssxTest.probe().p.air, null, { timeout: 3000 }).then(() => true).catch(() => false)
+    r.check('JUMP chip ollies — held-key set + the sim leaves the ground (#10021)', held && !rel && flew, `${held}/${rel}/air=${flew}`)
+}
+if (bstBtn) {
+    await page2.evaluate(() => window.__ssxTest.meterFull())
+    await page2.mouse.move(bstBtn.x, bstBtn.y)
+    await page2.mouse.down()
+    await page2.waitForTimeout(600)
+    const q = await page2.evaluate(() => ({ held: window.__ssxTest.keys.has('ShiftLeft'), boost: window.__ssxTest.probe().p.boost, meter: window.__ssxTest.probe().p.meter }))
+    await page2.mouse.up()
+    r.check('BST chip drains the full meter into boost (#10021)', q.held && q.boost === true && q.meter < 100,
+        JSON.stringify({ held: q.held, boost: q.boost, meter: Math.round(q.meter) }))
 }
 
 // mid-air: GRAB button latches a real grab in the sim; INV then rolls the

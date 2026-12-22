@@ -3054,7 +3054,7 @@ const SSXGame = () => {
             {play && !paused && TOUCH_PAD && padTypeUI !== 'full' && (
                 <div
                     className={`fixed z-50 flex gap-2 pointer-events-auto select-none ${compact && padTypeUI !== 'stick' ? 'left-1/2 -translate-x-1/2' : 'right-0'}`}
-                    style={compact && padTypeUI === 'stick'
+                    style={padTypeUI === 'stick'
                         // #8803: stick mode swaps the VC bar for the game's own
                         // pad (measured: zero data-vc nodes on the stick arms), so
                         // the bottom-right lane is the one clear band left — the
@@ -3062,6 +3062,12 @@ const SSXGame = () => {
                         // (734x283/812x375/852x393: the centred row painted over
                         // both on Chrome AND WebKit). TILT keeps the centre row:
                         // its A/B buttons own the bottom-right via the VC bar.
+                        // #10021: the lane is clear in BOTH compact sizes — the
+                        // stick arm draws no VC bar in portrait either, and the
+                        // shared 9.5rem band put the 5-chip row UNDER the stick
+                        // base at 320-430px portrait (three chips under the base
+                        // at 320). Bottom-right clears the base (it tops out at
+                        // 264px from bottom) and the PAD·STICK pill (108px).
                         ? { bottom: 'calc(2rem + env(safe-area-inset-bottom))', paddingRight: 'calc(0.75rem + env(safe-area-inset-right))' }
                         : compact
                             // #3960 short chrome — the row sits in the one clear band:
@@ -3070,7 +3076,17 @@ const SSXGame = () => {
                             ? { bottom: 'calc(8.25rem + env(safe-area-inset-bottom))' }
                             : { bottom: 'calc(9.5rem + env(safe-area-inset-bottom))', paddingRight: 'calc(0.75rem + env(safe-area-inset-right))' }}
                 >
-                    {[['GRAB', 'KeyX'], ['FLIP', 'KeyZ'], ['INV', 'KeyV']].map(([label, code]) => (
+                    {/* #10021 scout round 12: STICK swaps the VC bar for this
+                        game-side pad, and the pad never carried JUMP or BST —
+                        ollie, boost, revert takeoff and the whole gap/kicker
+                        economy were unreachable on the STICK arm (and the
+                        pause switcher persists the choice). The registry law
+                        is "codes are identical across types" (#3108), so the
+                        same two codes join the row here; TILT keeps the VC
+                        A/B buttons and its three-trick row untouched. */}
+                    {(padTypeUI === 'stick'
+                        ? [['JUMP', 'Space'], ['BST', 'ShiftLeft'], ['GRAB', 'KeyX'], ['FLIP', 'KeyZ'], ['INV', 'KeyV']]
+                        : [['GRAB', 'KeyX'], ['FLIP', 'KeyZ'], ['INV', 'KeyV']]).map(([label, code]) => (
                         <button
                             key={code}
                             data-ssx-trick={code}
@@ -3102,11 +3118,17 @@ const SSXGame = () => {
                     <AttractWatchButton />
                 </div>
             )}
+            {/* #3960 compact — bottom-centre corridor. #10021: the STICK arm has
+                no VC bar, so its pill docks under the stick column instead — the
+                same 24px gap the base keeps, left-aligned on --sal like the base
+                (law + proof: README honest gaps round 12; watchphonecheck's 600-char
+                window keeps the guard token close to the pill, comments live above). */}
             {play && !paused && (
-                // #3960 compact — dock the full-pad bottom-centre corridor.
-                <div className="fixed z-50 pointer-events-auto" style={compact /* watch-wrapper-corridor */
-                    ? { left: 'calc(50% + 4.5rem)', transform: 'translateX(-50%)', bottom: 'calc(2rem + var(--sab, 0px))' }
-                    : { top: 'calc(13.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
+                <div className="fixed z-50 pointer-events-auto" style={padTypeUI === 'stick' && compact
+                    ? { left: 'calc(0.75rem + var(--sal, 0px))', bottom: 'calc(2rem + var(--sab, 0px))' }
+                    : compact /* watch-wrapper-corridor */
+                        ? { left: 'calc(50% + 4.5rem)', transform: 'translateX(-50%)', bottom: 'calc(2rem + var(--sab, 0px))' }
+                        : { top: 'calc(13.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}

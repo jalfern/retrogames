@@ -791,6 +791,32 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10021 round 12 (forge slot a, 2026-12-22) — played: the whole
+slope again on desktop and both phone arms — found: 1 (the stick arm's
+missing verbs). The gap: the STICK pad's chip row carried GRAB/FLIP/INV
+only — a stick-mode phone player had no JUMP and no BST: the FULL pad
+wears the JUMP/BST/GRAB/INVERT diamond, TILT wears A/B on the VC bar, and
+the registry's stick controls row named three verbs while the slope teaches
+five. Fixed: the stick row is five chips now — `JUMP · BST · GRAB · FLIP ·
+INV`, the registry's codes identical across pad types per the #3108 law —
+the row moved to the portrait bottom lane, the registry's STICK controls
+row tells the law, and ssxmodelcheck grew proof legs (a 500 ms hold on the
+JUMP chip leaves the ground; BST drains the meter into boost). The fix
+dragged one chrome collision into daylight: at 734×283 the 5-chip row's
+left edge (470) reached the WATCH pill's corridor dock (383–495) —
+padfitcheck's `watch: over trick:Space`. Raising the row is blocked by the
+trick meter and sub-44 px chips violate the touch-target law, so the pill
+docks under the stick column in stick mode only — the same 24 px gap the
+base keeps over the lane, left-aligned on --sal like the base — and the
+footer's centred mark stays readable between the columns. Played alongside:
+the desktop driver banked the rails at +228 (−0.55 line) and +1248/+630
+(high line), OVER!! with the name callout doubled 858→3438, boost drained
+with the hum, and the tournament ran to heatEnd 1st; zero pageerrors on
+every leg of every drive. Ruled out by play, not filed: the driver's
+360/540-spin, manual and revert misses were lip-timing artifacts (the
+organic AIR/OVER banks prove the trick economy alive), and the rail grind's
+tone-only feedback is polish, not a rule gap.
+
 ### Scout #9986 round 11 (forge slot a, 2026-12-22) — played: the couch 2P
 match as a PLAYED match (round 9 saw the toggle, not the race) — found: 1
 (chip OFF→ON on T, seat 2 riding and banking while P1 tucked — the P2 strip
