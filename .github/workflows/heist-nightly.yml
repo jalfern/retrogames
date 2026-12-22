@@ -48,8 +48,18 @@ jobs:
           done
           echo "dev server never came up"; cat /tmp/vite.log; exit 1
 
+      # #9926: two harness lies lived here. (1) GitHub runs this under `bash -e`,
+      # so a busted job's non-zero exit killed the WHOLE step mid-loop — job 3
+      # never ran and never logged (run 50810677495). `|| code=$?` is exempt
+      # from errexit, so the loop now survives every job and always tries all.
+      # (2) `continue-on-error: true` swallowed the step failure: the API even
+      # reported the step "success" and the `failure()` report steps stayed
+      # skipped, so a night with a bust stayed green and filed nothing. Removed:
+      # a failing job now lands the run red and fires "Report a red night". Red
+      # here is advisory for merges — scripts/main-ok.sh gates on nightly.yml
+      # alone and only WARNs on this workflow, and the warden's RED MAIN reads
+      # that same `MAIN RED:` line, never the heist WARN.
       - name: Play the jobs
-        continue-on-error: true
         env:
           SHOT_CHANNEL: chromium
           HEIST_LITE: "1"
@@ -60,9 +70,9 @@ jobs:
           rc=0
           for j in $jobs; do
             echo "::group::heistwin job $j"
+            code=0
             timeout 25m npm run heistwin -- --job "$j" --budget 1500 \
-              > "/tmp/win/job$j.log" 2>&1
-            code=$?
+              > "/tmp/win/job$j.log" 2>&1 || code=$?
             tail -30 "/tmp/win/job$j.log"
             if [ $code -ne 0 ]; then rc=1; echo "job $j exit=$code" >> /tmp/win/failed; fi
             echo "::endgroup::"
