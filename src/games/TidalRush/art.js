@@ -1258,9 +1258,13 @@ export function makeWake(n = 44) {
     // plus #8461's FEATHER lanes: one zero-alpha lane outside each arm, so the
     // crest line falls off into the water instead of ending on the quad's cut
     // edge — at the shallow chase angle that cut edge read as a glass sheet.
-    // `seq` hands every point its own twinkle phase at emit time —
-    // deterministic (no Math.random downstream), and never renumbered, so the
-    // shimmer rides with the water instead of popping when the tail shifts.
+    // `seq` hands every point its place in the trail's glint wave at emit
+    // time — deterministic (no Math.random downstream), and never renumbered,
+    // so the shimmer rides with the water instead of popping when the tail
+    // shifts. #9848 bullet 1: the step is 0.55 rad/point, ONE smooth wave
+    // along the trail (~11 sections per wavelength). The old 1.31 rad step
+    // (times the 3.1 in `tw`) left adjacent sections ~232° apart — per-point
+    // white noise that read as a row of bright dots at chase distance.
     const pos = new Float32Array(n * 7 * 3)
     const col = new Float32Array(n * 7 * 4)
     const geo = new THREE.BufferGeometry()
@@ -1319,7 +1323,9 @@ export function makeWake(n = 44) {
 // time (wakeFoamMod in water.js): the swell this foam was cut through. Optional,
 // default 1 — every pre-rung-10 caller stays byte-identical.
 export function wakePush(w, x, y, z, heading, width, fm = 1) {
-    w.pts.push({ x, y: y + 0.05, z, heading, width, fm, age: 0, ph: (w.seq++ * 1.31) % 6.283185 })
+    // bx/bz: the EMIT stamp. #9848 bullet 1 — the drag sways the section off
+    // it from the live sea each step, so the stamp never accumulates drift.
+    w.pts.push({ x, y: y + 0.05, z, bx: x, bz: z, heading, width, fm, age: 0, ph: (w.seq++ * 0.55) % 6.283185 })
     if (w.pts.length > w.n) w.pts.shift()
 }
 
@@ -1487,7 +1493,7 @@ export function wakeStep(w, dt, storm = 0, budget = 1, ctx = null) {
         // so the trail reads how hard the hull was driven.
         const hot = Math.min(1, 0.45 + p.width * 0.30)
         const foam = (1 - t) * (1 - t) * hot
-        const tw = 0.82 + 0.18 * Math.sin(p.ph * 3.1 + p.age * 7.0) // deterministic glint
+        const tw = 0.82 + 0.18 * Math.sin(p.ph + p.age * 7.0) // deterministic glint — one coherent wave travelling AFT down the trail (#9848: the phase step is smooth now, so sections shear together instead of speckling into dots)
         // hue cools as the bubbles die: crests leave the stern white foam and
         // end cyan against the bay (flat white read as paint; fading reads as
         // water). b stays hot — cyan is the sink, never a muddy grey.
@@ -1498,6 +1504,24 @@ export function wakeStep(w, dt, storm = 0, budget = 1, ctx = null) {
         // #6168 rung 10 — ride the swell: the surface height at THIS point now,
         // not the height it was emitted at. Troughs pool the line (fm > 1),
         // crests stretch it thin (fm < 1) — the foam samples the sea it cut.
+        // #9848 bullet 1 — DRAG: resample the section against the ridden
+        // table. The centreline snakes as the foam dies: one coherent wave
+        // along the trail (the glint's own smooth phase, so neighbouring
+        // sections shear together instead of speckling), amplitude growing
+        // with age and scaled by the live swell this foam cut through. The
+        // ride below then samples the surface at the DRAGGED position, not
+        // at the emit stamp — the trail moves like churn, not a decal.
+        // No-ctx law untouched: the flat fallback stays byte-identical.
+        if (ctx) {
+            // fixtures that hand-build pts (the rung-10 ride pins) never went
+            // through wakePush — stamp the emit baseline on first sight.
+            if (p.bx === undefined) { p.bx = p.x; p.bz = p.z }
+            // swell scale rides the storm blend (ctx.a/b are WAVE ARRAYS, not
+            // scalars — never sum them): whitecap water snakes harder.
+            const sw = 0.26 * t * (0.7 + 0.5 * storm) * Math.sin(p.ph + p.age * 1.9)
+            p.x = p.bx + px * sw
+            p.z = p.bz + pz * sw
+        }
         const ride = ctx ? wakeRideY(p.x, p.z, ctx.t, ctx.a, ctx.b, frontW(p.x, p.z, ctx.fr)) : p.y
         const ea = foam * tw * 0.70 * (1 - storm * 0.38) * budget * p.fm // crest-line alpha (the bright V arms); storm keeps headroom (#3349), convergence steps back (#3368), the swell it was cut through modulates (#6168 rung 10)
         const j = i * 7
