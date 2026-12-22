@@ -56,6 +56,17 @@ const HIDDEN = 7
 // data is shared and mutated-in-place across loads, so the collapse lives in
 // the flag and loadRoom() clears it.
 const BRIDGE = 8
+// SEMI — the static half-solid canopy shelf (#10091): a one-way deck you can
+// stand on from above and nothing else. Deliberately NOT in SOLID_SET, the
+// #6134 HIDDEN discipline: solidAt() refuses it, so enemy physics, fireballs,
+// shells, items, the autopilot sensors (groundAt/simJump/predictFall) and
+// levelcheck's model all stay byte-identical — a certified route never changes
+// because of a shelf. The one system that sees it is collideY's falling scan:
+// you land only when your feet crossed the tile top from above this frame.
+// Rising from below passes through (no head bump), side entry passes through
+// (collideX uses solidAt), walking off the edge drops you. No drop-through:
+// the ferry has none and the 1985 lineage has no down-jump.
+const SEMI = 9
 const SOLID_SET = new Set([GROUND, BRICK, QUESTION, SOLID, USED, PIPE, BRIDGE])
 // #9893: the airborne stomp chain — the cabinet's point table for consecutive
 // kills without touching the ground. The 10th of a chain pays a 1UP instead.
@@ -497,6 +508,15 @@ const LEVEL_3 = buildLevel({
         // is ~148 and the goomba-152 hop fires ~149 — both arc AWAY from 143,
         // so no certified line ever rises into it.
         a.set(143, 9, HIDDEN)
+        // #10091: the canopy attics — three static half-solid shelves (SEMI, id 9),
+        // the level's first one-way decks. Each sits over a ground strip, never over
+        // a pit, so falling off is always safe; each is reached by jumping up through
+        // from an existing island or the ground below. The certified autopilot route
+        // never sees them (solidAt refuses SEMI), so the run is unchanged — they are
+        // pure optional content: climb, collect, drop back down.
+        a.row(72, 75, 6, SEMI)    // off island 78-84 r5 (step left) or the ground strip [71,95]
+        a.row(86, 89, 5, SEMI)    // attic over island 86-92 r9 — jump up through from the island
+        a.row(131, 134, 6, SEMI)  // off island 136-142 r9 (step left) or the ground strip [131,149]
         a.stairUp(164, 8)
         a.set(178, 12, SOLID)
     },
@@ -518,10 +538,13 @@ const LEVEL_3 = buildLevel({
         { c: 31, r: 6 }, { c: 33, r: 6 }, { c: 36, r: 4, lift: 0 }, { c: 39, r: 6 },
         { c: 48, r: 5 }, { c: 50, r: 5 }, { c: 53, r: 6 }, { c: 56, r: 4 },
         { c: 65, r: 6 }, { c: 69, r: 5 },
+        { c: 72, r: 5 }, { c: 74, r: 5 },   // #10091: canopy shelf A (72-75 r6)
         { c: 79, r: 3 }, { c: 80, r: 3 }, { c: 82, r: 3 }, { c: 83, r: 3 },
+        { c: 87, r: 4 }, { c: 89, r: 4 },   // #10091: canopy shelf B (86-89 r5)
         { c: 97, r: 6 }, { c: 99, r: 6 }, { c: 102, r: 5 }, { c: 105, r: 6 },
         { c: 111, r: 3 }, { c: 112, r: 3 }, { c: 114, r: 3 }, { c: 115, r: 3 },
         { c: 124, r: 5 }, { c: 128, r: 6 },
+        { c: 131, r: 5 }, { c: 133, r: 5 }, // #10091: canopy shelf C (131-134 r6)
         { c: 151, r: 6 }, { c: 153, r: 6 }, { c: 156, r: 5 },
     ],
     enemies: [
@@ -1726,6 +1749,27 @@ const SuperMarioGame = () => {
             if (mario.vy > 0) {
                 const r = Math.floor((mario.y + mario.h) / TILE)
                 for (let c = left; c <= right; c++) if (solidAt(c, r)) { mario.y = r * TILE - mario.h; mario.vy = 0; mario.onGround = true; break }
+                // #10091: SEMI — the static half-solid canopy shelf, a one-way deck.
+                // Land only when the feet crossed the tile top from above this frame:
+                // prevFeet is derived here, inside the closure, so the law is
+                // self-contained (the tick-scope prevFeet at the integrate site is the
+                // same number — collideX only moves x — but the shelf must not lean on
+                // call order). Standing re-lands every tick (prevFeet == top, the ferry's
+                // glue); a jump that rises through passes and re-lands on the way down;
+                // side entry (feet already below the top) passes; the rising-head scan
+                // never sees SEMI, so there is no head bump. The ferry (#9943) is the
+                // same law on a moving deck.
+                if (!mario.onGround) {
+                    const prevFeet = mario.y + mario.h - mario.vy
+                    const row = level.grid[r]
+                    if (row) {
+                        for (let c = left; c <= right; c++) {
+                            if (row[c] !== SEMI) continue
+                            const top = r * TILE
+                            if (prevFeet <= top + 0.6) { mario.y = top - mario.h; mario.vy = 0; mario.onGround = true; break }
+                        }
+                    }
+                }
             } else if (mario.vy < 0) {
                 const r = Math.floor(mario.y / TILE)
                 for (let c = left; c <= right; c++) if (solidAt(c, r) || hiddenAt(c, r)) {
@@ -2472,6 +2516,7 @@ const SuperMarioGame = () => {
             used: C.used, pipe: C.pipe, pipeDark: C.pipeDark, pipeLight: C.pipeLight,
             solid: '#b06020', solidLight: '#e8a058', solidDark: '#6a2800',
             bridge: '#b06830', bridgeLight: '#d89050', bridgeDark: '#5a2c10',
+            semi: '#00a800', semiLight: '#58d854', semiDark: '#005800',
         }
         // Castle palette: the dungeon palette of the original, but the ground is a dull
         // stone rather than the underground blue, so 1-4 reads as a different place from
@@ -2482,6 +2527,7 @@ const SuperMarioGame = () => {
             used: '#5a3a26', pipe: '#0fb0a0', pipeDark: '#0a7d72', pipeLight: '#7ff0e0',
             solid: '#6e6e6e', solidLight: '#a8a8a8', solidDark: '#3c3c3c',
             bridge: '#a05828', bridgeLight: '#c88048', bridgeDark: '#4a2408',
+            semi: '#8a8a8a', semiLight: '#c8c8c8', semiDark: '#4a4a4a',
         }
         // 'castle' shares every underground affordance (dark sky, white HUD text, the
         // minor-key track) - it differs only in tile colour. Keeping this one predicate
@@ -2493,6 +2539,7 @@ const SuperMarioGame = () => {
             brick: '#2647c0', brickLine: '#0f1f5a', block: C.block, blockDark: C.blockDark, blockLight: C.blockLight,
             used: '#16308f', pipe: '#0fb0a0', pipeDark: '#0a7d72', pipeLight: '#7ff0e0',
             solid: '#8a4ad0', solidLight: '#c088f0', solidDark: '#5a2a9a',
+            semi: '#8a4ad0', semiLight: '#c088f0', semiDark: '#5a2a9a',
         }
         const drawTile = (t, x, y, c, r) => {
             const P = pal()
@@ -2578,6 +2625,20 @@ const SuperMarioGame = () => {
                 for (const [dx, dy, light] of grain) if (!light) ctx.fillRect(x + dx, y + 2 + (dy % (TILE - 4)), 1, 1)
                 ctx.fillRect(x + 7, y + 2, 2, TILE - 4)
                 ctx.fillRect(x, y + TILE - 2, TILE, 2)
+            } else if (t === SEMI) {
+                // #10091: the canopy shelf — a thin one-way deck, not a course of
+                // masonry and not the ferry's full BRICK: a 6px slab with the house
+                // light-lip-on-top / dark-under-rim grammar, 1px end-seams so a run
+                // of tiles reads as segmented planks, and a 1px shadow line hanging
+                // under it so the deck reads as floating. The slab IS the collision
+                // surface (feet land on the tile top); everything below it is
+                // see-through — that is the whole point of the class.
+                ctx.fillStyle = P.semi; ctx.fillRect(x, y, TILE, 6)
+                ctx.fillStyle = P.semiLight; ctx.fillRect(x, y, TILE, 2)
+                ctx.fillStyle = P.semiDark
+                ctx.fillRect(x, y + 4, TILE, 2)                       // under-rim
+                ctx.fillRect(x, y, 1, 6); ctx.fillRect(x + TILE - 1, y, 1, 6) // end-seams
+                ctx.fillRect(x + 2, y + 6, TILE - 4, 1)               // floating shadow
             }
         }
 

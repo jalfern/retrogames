@@ -273,8 +273,7 @@ route hint stays true for a moving landing. The laws:
 
 - **One-way top.** You land only while falling (`vy >= 0`) with your feet crossing the deck
   top inside its x-span. Rising from below passes through — no head bump, no side push, no
-  crush. This is the game's first semi-solid surface; the static half-solid platforms are
-  still an open gap (Honest gaps).
+  crush. The static twin of this law is the SEMI canopy class below (#10091).
 - **Carry.** A rider is glued to the deck: each tick he moves by the deck's own `dx`, so he
   never slides against a moving deck; walking off the edge drops him, and a jump clears the
   ride (`vy < 0` skips the landing pass).
@@ -285,6 +284,23 @@ route hint stays true for a moving landing. The laws:
   headroom over the deck for big Mario) must be tile-clear; `levelcheck` audits the corridor,
   the patrol range and the bounds, and `mariocheck` pins patrol, carry, pass-through and the
   riding coin.
+
+**The canopy shelves (#10091).** The static half-solid class is tile SEMI (id 9): a thin
+green deck slab drawn over the tile's top 6px, with the ferry's one-way law on a fixed
+deck. The discipline that makes it safe: SEMI is *not* in `SOLID_SET`, so `solidAt()`
+refuses it and everything that senses terrain — enemy physics, fireballs, shells, items,
+the autopilot's `groundAt`/`simJump`/`predictFall`, `levelcheck`'s traversability model —
+never sees a shelf and stays byte-identical. A certified route can never break because of
+a canopy. The one system that sees SEMI is `collideY`'s falling scan, and the law is the
+ferry's: land only when `prevFeet <= tileTop + 0.6` this frame, so you stand on it from
+above, jump up through it from below with no head bump, walk through it from the side, and
+drop off its edge. No drop-through — the ferry has none and the 1985 lineage has no
+down-jump. Three shelves live in 1-3's athletic chains (cols 72–75 row 6, 86–89 row 5,
+131–134 row 6), each over a ground strip or an island so falling off is always survivable,
+each with two trail coins one row above the deck — the deck is a walkable surface, so the
+coins sit in the walking band rather than the 2–3-row-over trail convention. Fall math
+(`docs/ART.md` bar): a full-hold jump at run speed rises ≈127px ≈ 8 tiles, so every shelf
+is inside one jump of the ground and of its neighboring island.
 
 **1-4 (castle)** adds two hazards the rest of the game does not have:
 
@@ -523,7 +539,10 @@ a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase 
   placement, the no-shell stomp law, the contact hurt, the drop-lands-and-converts law and
   the fire kill (the jump-throw: a grounded fireball bounces ~16px above the floor and can
   never reach the hover band, so the pin jumps straight up and throws at the apex).
-- **No moving or half-solid platforms.**
+- **Moving and half-solid platforms shipped** (#9943 ferry, #10091 canopy). The lift ferry
+  carries Mario across pit [30,40]; the static half is the SEMI canopy class — one-way decks
+  in 1-3's athletic chains, invisible to `solidAt` so no certified route changes. Notes in
+  **Worlds 1-3 and 1-4** above and Honest gaps below.
 - **Bowser, the bridge and the axe shipped** (#9943). The 1-4 castle finale no longer ends on
   a flagpole-only stretch: a BRIDGE span over the last lava pool, Bowser patrolling it on the
   original's laws (fire consumed on him, star passes through, any contact hurts, the axe at
@@ -610,11 +629,22 @@ unused. What is still missing, player-visible:
   becomes a walker on its landing frame; a stomp kills the rider outright (never a shell) and
   fire, a sliding shell or the star kill it, but any rider contact hurts. A pair hovers over
   the solid strips flanking 1-3's pit chains (columns 27/60), never over a pit.
-- **Half-solid platforms are still missing.** The moving half of this bullet is the 1-3 lift
-  ferry (Worlds 1-3 above): one-way decks that carry Mario, with the trail coin riding — the
-  clone can now express the lift class. What remains is the static half-solid surface: nothing
-  can be stood on from below while being walked through from the side as a tile. The original's
-  semi-solid stages are still a class of route the clone cannot express.
-- **1-4 has no Bowser.** The castle level ends on a flagpole exactly like the overworld ones —
-  no bridge, no axe, no boss fight. The original's world-final room is its biggest set piece;
-  here the fourth level is a shorter 1-1.
+- **SHIPPED (#10091) — Half-solid platforms, both halves now.** The moving half is the 1-3
+  lift ferry (Worlds 1-3 above); the static half is the canopy class: tile SEMI (id 9), a
+  one-way deck Mario can stand on from above and nothing else. `solidAt()` refuses it (the
+  #6134 HIDDEN discipline), so enemy physics, fireballs, shells, items and the autopilot
+  sensors all stay byte-identical — a certified route never changes because of a shelf. The
+  one system that sees it is `collideY`'s falling scan, on the ferry's own one-way law: land
+  only when the feet crossed the tile top from above this frame. Rising through passes with
+  no head bump, side entry passes, walking off the edge drops you, and there is no
+  drop-through (the ferry has none and the 1985 lineage has no down-jump). Three shelves
+  live in 1-3's athletic chains — canopy attics at cols 72–75 row 6, 86–89 row 5 and
+  131–134 row 6, each over a safe fall (a ground strip or an island), each with its own
+  coin trail one row above the deck. The thin green slab reads as a deck, not masonry;
+  `levelcheck`'s traversability model excludes SEMI (a shelf can only add an optional
+  climb, never remove a required surface).
+- **SHIPPED (#10056) — Bowser, the bridge and the axe shipped.** The castle finale no longer
+  ends on a flagpole: the BRIDGE span over the last lava pool, Bowser patrolling on the
+  original's laws, the axe at col 155 as the one kill. Engine notes in **Worlds 1-3 and
+  1-4** above; `npm run bowsercheck` is the regression. What 1-4 still lacks of the
+  original: the maze rooms and warp zones before the bridge — filed separately.
