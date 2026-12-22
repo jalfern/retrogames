@@ -23,11 +23,14 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   horizon haze and the contact pools under feet and trunks, not cast shadows.
 - **Real care:** the vine swing — grab, pendulum arc, release lead — the move
   every screen is built around, and the hero's full pose set behind it.
-- **The liana wears a body (#9336):** the swing draws as a stepped chain of
-  8px color-RAM chunks with a dark spine, square leaf nodes every 40px and a
-  12px knot node — the era's own playfield weight, readable at the letterbox
-  scale a phone runs; the offer wink flashes the knot as a 16px white square.
-  Draw-time only: the pendulum, the grab box and the hash hear zero bytes.
+- **The liana wears a body (#9336, foliage #9819 r4):** the swing draws as a
+  stepped chain of 8px color-RAM chunks with a dark spine, square leaf nodes
+  stepping every 24px — each a bright 10px square with a 4px dark core and a
+  clumped 6x4 tooth, plus a darker 6px interclump on the far side at each
+  midpoint (the canopy's own tooth language) — and a 12px knot node: the era's
+  own playfield weight, readable at the letterbox scale a phone runs; the offer
+  wink flashes the knot as a 16px white square. Draw-time only: the pendulum,
+  the grab box and the hash hear zero bytes.
 - **Must not look like:** SUPER MARIO BROS (bright primary cartoon bounce) or
   WHIP & CANDLE (gothic night castle). Ours is muted daylight, stepped bands,
   weight and stillness over bounce.

@@ -218,8 +218,15 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         src.includes('for (let s = 0; s <= obj.length; s += 6)'))
     r.check('#9336 the band carries a continuous dark spine (rope texture, not a flat stick)',
         src.includes('ctx.fillRect(cx - 1, cy - 1, 3, 3)'))
-    r.check('#9336 leaf nodes step every 40px down the swing',
-        src.includes('for (let s = 40; s < obj.length - 20; s += 40)'))
+    // #9819 r4 item 3 supersedes the 40px bead law: the round-4 frame read the
+    // rope as a bare diagonal with six beads, so the leaves now step every 24px
+    // with a clumped tooth and a darker interclump on the far side (the
+    // canopy's own tooth language). Still draw-time only — the pins below the
+    // band/spine/wink keep proving #9336's chain, spine and knot.
+    r.check('#9819 r4 leaf nodes step every 24px down the swing with an interclump (the 40px beads read as bare rope)',
+        src.includes('for (let s = 24; s < obj.length - 16; s += 24)') &&
+        src.includes('const side = (Math.floor(s / 24) % 2 === 0) ? 1 : -1') &&
+        src.includes('ctx.fillRect(mx - 3, my - 3, 6, 6)'))
     r.check('#9336 the tip knot is a 12px node and the wink flashes it 16px white',
         src.includes('const k = wink ? 16 : 12') &&
         src.includes("ctx.fillStyle = wink ? '#FFFFFF' : '#646410'") &&
