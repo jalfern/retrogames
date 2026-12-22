@@ -373,8 +373,19 @@ function build() {
         b.fillStyle = 'rgba(0,0,0,0.35)'; b.fillRect(3, 17, 10, 1) // shade fold under the hem
         b.fillStyle = ap; b.fillRect(3 + (hem || 0), 17, 10, 1) // hem row
         b.fillStyle = 'rgba(0,0,0,0.2)'; b.fillRect(3 + (hem || 0), 17, 10, 1) // hem underside shade
-        // arms
-        b.fillStyle = ap; b.fillRect(1, 11 + (f % 2), 2, 5); b.fillRect(13, 11 + ((f + 1) % 2), 2, 5)
+        // arms (#9917 pass 2, critique gap #2): sleeve + skin hand. The old
+        // all-apron arm sat flush with the torso in the same colour, so the
+        // silhouette just widened 2px and the ink outline notched mid-walk
+        // instead of reading as a limb. The hand caps the sleeve with a clear
+        // terminator, and a shade column on the torso side separates arm from
+        // body so the two read as distinct shapes at 2x.
+        const ay = f % 2, aby = (f + 1) % 2
+        b.fillStyle = ap
+        b.fillRect(1, 11 + ay, 2, 3); b.fillRect(13, 11 + aby, 2, 3)
+        b.fillStyle = PAL.skin
+        b.fillRect(1, 14 + ay, 2, 2); b.fillRect(13, 14 + aby, 2, 2)
+        b.fillStyle = 'rgba(0,0,0,0.25)'
+        b.fillRect(2, 11 + ay, 1, 5); b.fillRect(13, 11 + aby, 1, 5)
         // head + hat
         b.fillStyle = PAL.skin; b.fillRect(4, 5, 8, 6)
         b.fillStyle = PAL.skinLo; b.fillRect(4, 10, 8, 1)
