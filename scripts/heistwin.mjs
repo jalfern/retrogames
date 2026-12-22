@@ -931,9 +931,16 @@ for (let attempt = 1; attempt <= MAX_RUNS; attempt++) {
         // The driver's own per-leg trace (declared at the top of the run): the last
         // line is the leg it was fighting when the job ended.
         const lastTrace = out.p.last || '(no leg logged)'
-        const near = await api(({ px, pz }) => window.__heistTest.debug().map(w => ({
+        // `watchers()` is the game's real API (engine.debugWatchers). This block used to
+        // call `__heistTest.debug()` — a method the game never exposed — so the autopsy
+        // crashed on every bust (TypeError) instead of reporting it, turning a diagnosable
+        // red into a bare "last phase: error". `debugWatchers` reduces each watcher's
+        // per-crew suspicion to one number (`d`, the worst it holds of anyone); that is the
+        // right "is anyone looking at my crew" signal here — `det[0]` named crew 0, who is
+        // not the active raccoon once a caged crewmate has been swapped back in.
+        const near = await api(({ px, pz }) => window.__heistTest.watchers().map(w => ({
             k: w.kind, s: w.state, d: +Math.hypot(w.x - px, w.z - pz).toFixed(1),
-            saw: +w.det[0].toFixed(2), x: +w.x.toFixed(1), z: +w.z.toFixed(1),
+            saw: +w.d.toFixed(2), x: +w.x.toFixed(1), z: +w.z.toFixed(1),
         })).filter(w => w.d < 14).sort((a, b) => a.d - b.d), { px: eng.activeCrew.x, pz: eng.activeCrew.z })
         console.log('      .. autopsy   :',
             `me=(${eng.activeCrew.x.toFixed(1)},${eng.activeCrew.z.toFixed(1)})`,
