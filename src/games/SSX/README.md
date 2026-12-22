@@ -780,6 +780,50 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #7294 round 8 (forge slot d, 2026-12-22, #9820) — played: attract
+(the mode chips + the WATCH pill), the roster select (eight seats, the lock
+ladder, the career row), a desktop heat on real keys with a naive centerline
+policy (eight bails over 1723 m of ALPINE GLADE — the wipeout tumbles, the
+recovery and the standings interlude all held, zero pageerrors), the same
+mountain on the prover's certified line (KeyY: P1, eight tricks chained to
+x4, zero bails, 9541 pts — the trick economy and the x-chain score chip read
+at pace), a mid-run TAKE over and a hand-back (the #1624 law rides both
+directions), and both phone legs on trusted CDP touch (390x844 portrait and
+844x390 landscape, FULL pad: tap-to-start, the card tap that rides, the
+stick drag through the analog law, the GRAB chip in the air; zero pageerrors
+on every leg). One player-visible bullet; built and shipped the same session.
+
+- **CLOSED (#9820, forge slot d 2026-12-22): the wipeout callout named the
+  crevasse and called everything else "BAIL!"** The crash event already
+  carries the hazard (`what`: gap / rock / tree / wall / bail, plus `miss`
+  for the seeded CPU washout the player never eats), and the pop strip names
+  ROCK BOUNCE, MANUAL, PIPE AIR and every trick by name — but a tree hit, a
+  rock hit and a wall hit all read `BAIL!`, so at 100 km/h a player learning
+  the course learned nothing about WHAT bit. The naive desktop leg bailed
+  eight times in one heat and never once learned why. Fix = `crashCallout(what)`
+  in sim.js — the `trickPreview` precedent: the naming table lives beside the
+  sim it mirrors, pure — CREVASS! / TREE! / ROCK! / WALL!, and `BAIL!` kept
+  for what is actually a bail (a half-finished trick) or an unknown; the
+  crash pop site reads it. Proof: seven new ssxcheck gates (the table against
+  the literal set the crash() call sites emit, the bail/unknown fallbacks,
+  and a LIVE steer-into-wall crash event naming itself through the table),
+  proven failable by hand (tree row broken → 594/595 red, restored → green);
+  and a real-keys browser leg: two bails paint WALL! and CREVASS! on the pop
+  row at opacity ~1, zero pageerrors.
+
+Ruled out by play, not filed (prose, not a bullet): the eight bails of the
+naive desktop policy are the policy's own deadband crossing the obstacle band
+(placeObst parks them alternating at |x| 0.28-0.83 — a weave, not a wall: the
+prover's line rides the same mountain at zero bails); the phone legs banking
+bare `AIR` tricks is the scout's 90 ms chip tap, not the pad — #844's touch
+trick economy is pinned by held touches in ssxmodelcheck; the interlude HUD
+clock counting up from zero while the standings overlay carries the real heat
+time is cosmetic; the WATCHING badge sitting over the HEAT strip's text
+during WATCH leaves the strip's sliver reading as the band's edge — chrome
+over chrome, not a lost read; the trick-meter label's "FULL ARMS OVER"
+suffix is static teaching copy, not a status. Prior round stands:
+2026-12-21T14:45Z (#9764, slot e) found 1.
+
 ### Scout #7294 round 7 (forge slot e, 2026-12-21, #9764) — played: attract
 (the mode chips + the WATCH pill), the roster select (eight seats, the lock
 ladder, the secret-venue row), a desktop race on real keys (warmup coach,
