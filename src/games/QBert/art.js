@@ -219,9 +219,27 @@ export const BERT_GEO = [
     { fy: 18, bh: 10, splay: 0 }, // 6 dying
 ]
 
-export function bertSprite(frame, facing) {
+// ART.md Rule 2 (#7548 — the PRINCE's sash is the named model): anything the
+// player watches carries something that trails, sways or settles after the
+// motion ends. Q*BERT's crown tuft is that element: a three-px feather crest
+// whose lean is a PURE function of the hop schedule — dragged down against the
+// rise, fluffed and cocked at the apex tuck, streamed over the crown on the
+// stretch, pressed flat by the deep squash, still streaming on the recover,
+// and settled to neutral on idle (with a two-step breath sway while idle, so
+// the crest is never dead). Same contract as bertFrame/ballScale: pure, no
+// DOM, no Math.random, pinned in qbertcheck; the painter below is only paint.
+export function bertTuft(ph, k = 0, sway = 0) {
+    if (ph === 'dying') return { dx: -1, dy: 3 }   // limp droop
+    if (ph === 'up') return k < 0.5 ? { dx: 0, dy: 2 } : { dx: 1, dy: -1 }
+    if (ph === 'down') return { dx: 0, dy: -2 }
+    if (ph === 'land') return k < 0.5 ? { dx: 0, dy: 3 } : { dx: 0, dy: 1 }
+    return { dx: 0, dy: sway ? -1 : 0 }             // idle: two-step breath
+}
+
+export function bertSprite(frame, facing, tuft = null) {
     const f = ((frame % 7) + 7) % 7
-    return sprite(`bert-${f}-${facing}`, 18, 20, (g) => {
+    const t = tuft || bertTuft('idle', 0, 0)
+    return sprite(`bert-${f}-${facing}-${t.dx},${t.dy}`, 18, 20, (g) => {
         const b = PAL.bert, d = PAL.bertDark
         const ink = shade(PAL.bertDark, 0.5)    // near-black brown outline
         const lit = shade(b, 1.22)              // sunlit crown
@@ -270,6 +288,13 @@ export function bertSprite(frame, facing) {
             if (f === 2) px(g, 7, bt + 5, 4, 1, ink)
             else px(g, 8, bt + 5, 2, 1, ink)
         }
+        // the crown tuft (ART.md Rule 2): a three-px feather crest in the
+        // bird's own foot yellow — root on the crown, one mid pixel, tip at
+        // the schedule's lean. The squash frames press it flat onto the ink
+        // ring (dy +3 lands on bt-1), the recover lets it hang, idle breathes.
+        px(g, 7, bt - 2, 2, 1, shade(PAL.bertFoot, 0.7))
+        px(g, 8, bt - 3, 1, 1, PAL.bertFoot)
+        px(g, 8 + t.dx, bt - 4 + t.dy, 1, 1, shade(PAL.bertFoot, 1.2))
     })
 }
 

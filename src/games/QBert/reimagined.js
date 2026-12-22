@@ -77,7 +77,7 @@ export const CLASSIC_PAINTER = {
     // the backdrop used to be a frozen plane behind an otherwise-alive frame).
     paintBg: (ctx, w, h, tick) => CLASSIC_BG(ctx, w, h, tick),
     cubeSprite: ({ mode, color, checker }) => CLASSIC_CUBE(cubeTopCol(mode, color, checker), cubeDarkCol(mode, color, checker)),
-    bertSprite: (frame, facing) => CLASSIC_BERT(frame, facing),
+    bertSprite: (frame, facing, tuft) => CLASSIC_BERT(frame, facing, tuft),
     ballSprite: (frame) => CLASSIC_BALL(frame),
     discSprite: (phase) => CLASSIC_DISC(phase),
     coilySprite: (frame) => CLASSIC_COILY(frame),
@@ -237,9 +237,10 @@ export function cubeSprite({ mode, color, checker }) {
 // Pointy-obsidian scout: one big mint eye, a tapered horn, a violet glass
 // body with an orchid rim, and obsidian feet with mint caps. Same 7-frame
 // BERT_GEO pose data as the classic painter.
-export function bertSprite(frame, facing) {
+export function bertSprite(frame, facing, tuft = null) {
     const f = ((frame % 7) + 7) % 7
-    return sprite(`scout-${f}-${facing}`, 18, 20, (g) => {
+    const tk = tuft ? `${tuft.dx},${tuft.dy}` : '0,0'
+    return sprite(`scout-${f}-${facing}-${tk}`, 18, 20, (g) => {
         const { fy, bh, splay } = BERT_GEO[f]
         const bt = fy - bh
         const MINT = REIMAGINED_PAL.mint
@@ -252,9 +253,13 @@ export function bertSprite(frame, facing) {
         const ORCHID = REIMAGINED_PAL.glassRim
         const FACE = facing > 0 ? 1 : -1
 
-        // tapered horn straight up: orchid base, mint tip
-        px(g, 7, 2, 4, 2, ORCHID)
-        px(g, 8, 0, 2, 2, MINT)
+        // tapered horn straight up: orchid base, mint tip. The classic skin's
+        // crown tuft schedule (bertTuft) rides the tip here too, clamped to the
+        // sprite box: streamed-down frames press the horn onto the base, the
+        // fluff/stream-up frames hold the tip at the box top.
+        const ty = Math.max(0, (tuft || { dy: 0 }).dy)
+        px(g, 7, 2 + ty, 4, 2, ORCHID)
+        px(g, 8 + (tuft ? tuft.dx : 0), ty, 2, 2, MINT)
 
         // obsidian head with one big mint eye — the centerpiece
         px(g, 4, 3, 10, 5, OBS)

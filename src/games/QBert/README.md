@@ -5,6 +5,30 @@ on the diagonals. Every rule lives in `sim.js` — a pure `(state, input)` step
 with zero DOM and zero `Math.random`, so `npm run qbertcheck` audits the round
 the player actually gets, in plain Node.
 
+## Look page (ART.md Rule 1)
+
+- **Remember seeing:** an orange bird bouncing diagonals up a floating iso
+  cube pyramid, flipping cube tops until the whole board matches one colour
+  before Coily's spring reaches him.
+- **Technique:** pixel sprites drawn in code at a fixed 256×224 canvas,
+  nearest-neighbour upscaled — no 3D. True iso cubes: diamond top, two banded
+  side faces, stipple and dither texture on every surface.
+- **Palette and light:** night, lit by the cabinet's floor glow — an indigo
+  `#101040` → oxblood `#481828` sky with a warm orange radial behind the
+  pyramid base. Carriers: cube orange `#f88000` / blue `#2858c8`, goal green
+  `#00d800`; the bird is orange with yellow feet `#f8d800`.
+- **One thing that gets real care:** Q*BERT's hop — a real seven-pose leap
+  (tuck, apex tuck-and-smile, stretch, two-frame splayed squash) with a crown
+  feather tuft riding the same pure schedule: dragged on the rise, fluffed at
+  the apex, pressed flat by the squash, breathing on idle.
+- **Not this:** CENTIPEDE (stippled night sky too, but a scrolling field —
+  this is one floating board) and DIG DUG (tunnelled levels, but nothing is
+  dug and no terrain is carved — the board is rigid cubes).
+- **Ours:** Q*BERT is the named classic and the feel bar, never a model
+  sheet; every pixel is original code-drawn art — our pyramid, plinths,
+  tunnel mouths and the `?style=reimagined` obsidian-scout skin. No cabinet
+  sprite data anywhere.
+
 ## File boundaries
 
 - `sim.js` — the pyramid, hops, flips, hazards, scoring, rounds, `stateHash`.
