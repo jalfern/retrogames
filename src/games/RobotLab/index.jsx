@@ -531,6 +531,19 @@ export default function RobotLab() {
         const cabLight = new THREE.PointLight(0xffd9a6, 0.9, 0.65, 2)
         cabLight.position.set(-0.22, 1.05, -0.14)
         scene.add(cabLight)
+        // #10086 round 3 gap #3: the pose-locked A/B (seed 42 tick 30, emissive
+        // 2.0 vs 0 on the same deterministic pose) measured the arm emissive's
+        // whole contribution at +15 lum AND a desaturation (forearm teal +65 ->
+        // +49): ACES pushes a big emissive surface into its pale shoulder, so
+        // the arm brightens but never reads as a light. The look page's "the
+        // only moving light in it" needs the arm to CAST, not just glow: a
+        // short-throw teal point light parented to the forearm's hand end pools
+        // teal on whatever the gripper works over and moves with the arm.
+        // cabLight's distance discipline keeps the pool off the room (gap #2's
+        // dark bench survives — measured, bench-near-arm vs bench-far).
+        const armGlow = new THREE.PointLight(0x35e0c8, 0.6, 0.5, 2)
+        armGlow.position.set(0, -0.17, 0.15)
+        meshes.fore.add(armGlow)
         const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.013, 0.016, 10), mat.dark)
         lens.position.set(0, 0.028, 0)
         meshes.hand.add(lens)
