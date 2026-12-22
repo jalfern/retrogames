@@ -824,5 +824,78 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         pitCol >= 0 && starWasActive && pitDied, `pitCol=${pitCol} star=${starWasActive} died=${pitDied}`)
 }
 
+// ---- #9943 bullet 4: fireball kills and the chain ----
+// Airborne fireball kills join the stomp chain (chainScore: first kill 100,
+// chain reads 1 until the landing frame wipes it); grounded fire stays the
+// flat 200. Both pins hunt the lone 1-1 goomba at col 41: stand 4 cols right
+// (col 45 — clean sky, pipe 46 behind him), face left, throw while grounded,
+// and for the air pin jump ~80 ms after the throw so the hit (~12 frames out)
+// lands while Mario is airborne.
+{
+    const play = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+    }
+    const foeCol = () => page.evaluate(() => {
+        const gs = window.__marioTest.enemies().filter((e) => e.type === 'goomba' && !e.flip && !e.squash)
+        if (!gs.length) return -1
+        gs.sort((a, b) => Math.abs(a.col - 41) - Math.abs(b.col - 41))
+        return Math.round(gs[0].col)
+    })
+    // Teleport 4 cols right of the goomba, face left, go fire, throw. The
+    // throw must happen grounded (a thrown-at-apex fire flies over the head).
+    const stage = async (col) => {
+        await page.evaluate((c) => window.__marioTest.teleport(c + 4, 13), col)
+        await page.keyboard.down('ArrowLeft')
+        await page.waitForTimeout(60)
+        await page.keyboard.up('ArrowLeft')
+        await page.evaluate(() => window.__marioTest.setPower('fire'))
+        await page.evaluate(() => window.__marioTest.throwFire())
+    }
+    const flipped = () => page.evaluate(() => window.__marioTest.enemies().some((e) => e.type === 'goomba' && e.flip))
+
+    // Pin A — grounded fire: the flat 200, chain untouched.
+    await play()
+    const colA = await foeCol()
+    if (colA < 0) {
+        r.check('[fire 1-1] a grounded fireball kill pays the flat 200, chain stays 0', false, 'no live goomba')
+    } else {
+        const s0 = await state()
+        await stage(colA)
+        let hit = false
+        try { await page.waitForFunction((x) => window.__marioTest.getState().score >= x + 200, s0.score, { timeout: 6000 }); hit = true } catch { /* the fire never reached him */ }
+        const s1 = await state()
+        const delta = s1.score - s0.score
+        r.check('[fire 1-1] a grounded fireball kill pays the flat 200, chain stays 0',
+            hit && delta === 200 && s1.chain === 0 && (await flipped()),
+            `hit=${hit} delta=${delta} chain=${s1.chain}`)
+    }
+
+    // Pin B — airborne fire: the chain takes it. Jump ~80 ms after the throw;
+    // the hit lands ~12 frames out with Mario airborne, chainScore pays 100.
+    await play()
+    const colB = await foeCol()
+    if (colB < 0) {
+        r.check('[fire 1-1] an airborne fireball kill joins the stomp chain for 100', false, 'no live goomba')
+    } else {
+        const s0 = await state()
+        await stage(colB)
+        await page.waitForTimeout(80)
+        await page.keyboard.down('Space')
+        await page.waitForTimeout(80)
+        await page.keyboard.up('Space')
+        // chain === 1 only lives between the hit and the landing frame (the
+        // enemy loop wipes it on grounded frames), so poll for it in the air.
+        let chained = false
+        try { await page.waitForFunction(() => window.__marioTest.getState().chain === 1, null, { timeout: 4000 }); chained = true } catch { /* the hit landed grounded or never came */ }
+        const s1 = await state()
+        const delta = s1.score - s0.score
+        r.check('[fire 1-1] an airborne fireball kill joins the stomp chain for 100',
+            chained && delta === 100 && (await flipped()),
+            `chained=${chained} delta=${delta} chain=${s1.chain}`)
+    }
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)

@@ -486,6 +486,3 @@ unused. What is still missing, player-visible:
 - **1-4 has no Bowser.** The castle level ends on a flagpole exactly like the overworld ones —
   no bridge, no axe, no boss fight. The original's world-final room is its biggest set piece;
   here the fourth level is a shorter 1-1.
-- **Fireball kills sit outside the chain.** A fireball kill pays a flat 200 and does not advance
-  the airborne stomp chain, so a fire-flower run scores less per kill than a pure-stomp run
-  through the same crowd — the reverse of the original, where every airborne kill chains.
