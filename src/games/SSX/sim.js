@@ -524,7 +524,22 @@ function riderStep(g, r, inp) {
         // DOUBLE), and flipCheck still eats any unfinished attempt.
         const flipCap = (r.over || r.airT > 1.05) ? 720 : 360
         if (inp.flip && Math.abs(r.flip) < flipCap + 20) r.flip += CFG.flipRate * (st ? st.spin : 1) * dt * (inp.flip === 2 ? -1 : 1)
-        if (inp.grab && !r.grab) { r.grab = 1; r.grabKind = grabKindFor(steer, inp.flip, inp.scrub, r.stance === 0) }
+        // #9829 item 1: the touch chip's GRAB is a LATCH, not a press — a tap
+        // pulses it on (it holds through the air and banks at landing) and a
+        // second tap pulses it off, so the gesture a finger actually makes
+        // (a tap, not a hold) scores like the desktop hold at ANY frame rate:
+        // the pulse is one input tick per tap, so a tap that fits inside a
+        // single frame gap still registers. The held path below is the
+        // keyboard's (#844): a held KeyX latches on the first tick that sees
+        // it and the latch outlives the key.
+        if (inp.grabTap) {
+            // the builder presents the count of taps since the last tick — a
+            // sub-frame double tap toggles twice (on then off), never merges
+            for (let i = 0; i < inp.grabTap; i++) {
+                if (r.grab) r.grab = 0
+                else { r.grab = 1; r.grabKind = grabKindFor(steer, inp.flip, inp.scrub, r.stance === 0) }
+            }
+        } else if (inp.grab && !r.grab) { r.grab = 1; r.grabKind = grabKindFor(steer, inp.flip, inp.scrub, r.stance === 0) }
         // #791 slice 12: the invert — a grabbed board pushed over about its long
         // axis. Hands on the board (a held grab) are what turn it, and the roll
         // only advances while held, exactly like the flip ledger; steer sign at the

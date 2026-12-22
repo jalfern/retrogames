@@ -394,7 +394,17 @@ const SSXGame = () => {
         // #844: the touch trick pad synthesises the same key codes the desktop
         // reads (KeyX grab, KeyZ flip, KeyC front-flip, KeyV invert) into the
         // same held-key set, so phones get grab/flip/invert with no second path.
+        // #9829 item 1: GRAB is now a LATCH chip — a tap pulses the sim toggle
+        // (grabTapSeq, one input tick per tap) instead of riding the held-key
+        // set, so the gesture a finger actually makes (a tap, not a hold)
+        // banks like the desktop hold at ANY frame rate, and a second tap lets
+        // go mid-air. Its light follows the SIM latch (grabLatchShown sync in
+        // the loop), not the finger. FLIP/INV stay held keys (#844/#894): the
+        // flip ledger and the invert roll run while the key is held.
+        let grabTapSeq = 0, grabTapSeen = 0, grabLatchShown = false
+        const takeGrabTap = () => { const n = grabTapSeq - grabTapSeen; if (n > 0) grabTapSeen = grabTapSeq; return n }
         const pressTrick = (code, down) => {
+            if (code === 'KeyX') { if (down) grabTapSeq++; return }
             if (down) keys.add(code); else keys.delete(code)
             setTrickHeld((prev) => {
                 const s = new Set(prev)
@@ -941,6 +951,10 @@ const SSXGame = () => {
                 jump: keys.has('Space'),
                 boost: keys.has('ShiftLeft') || keys.has('ShiftRight'),
                 grab: keys.has('KeyX'),
+                // #9829 item 1: the chip's taps ride as a count since the last
+                // tick — the sim's AIR branch toggles the latch once per tap,
+                // spent (a sub-frame double tap toggles twice, never merges).
+                grabTap: takeGrabTap(),
                 invert: keys.has('KeyV'),
                 flip: keys.has('KeyZ') ? (tiltActive ? flipDirFromTilt(tiltY) || 1 : 1) : keys.has('KeyC') ? 2 : 0,
                 tuck: keys.has('ArrowUp') || (tiltActive && bodyFromTilt(tiltY).tuck),
@@ -965,6 +979,15 @@ const SSXGame = () => {
             sfx(g.events.splice(0))
             if (net.active) onlineTick()
             if (g.heat !== shownHeat) { shownHeat = g.heat; setCourseVisuals(); wasChute = false }
+            // #9829 item 1: the GRAB chip's light follows the SIM latch — a
+            // tapped chip stays lit through the air, and a second tap or the
+            // landing puts it out, so the pad shows the state the rider is in.
+            // FLIP/INV keep their finger-down light (pressTrick owns those).
+            const latchNow = !!(g.riders[0] && g.riders[0].grab)
+            if (latchNow !== grabLatchShown) {
+                grabLatchShown = latchNow
+                setTrickHeld((prev) => { const s = new Set(prev); if (latchNow) s.add('KeyX'); else s.delete('KeyX'); return s })
+            }
             // #8002 item 5: the WARMUP COMPLETE card rides the warmEnd beat —
             // the sheet is the practice run's own (tricks, bails, score).
             if (screenRef.current === 'play' && g.mode === 'warmup' && g.phase === 'warmEnd' && !warmUiRef.current) {
