@@ -349,6 +349,46 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #17, #10011, slot d, 2026-12-22): the island
+was played as a player would — attract on a real key, a full 156-action
+desktop run to the Atrus ending at 1280×720 (83 frames, zero pageerrors), and
+phone legs (390×844 portrait + 844×390 landscape) driven by trusted CDP touch:
+the rotate hint with its PLAY IN PORTRAIT escape, tap-to-start, the stick pad's
+turn/step verbs, the USE and ↺ face buttons, canvas hotspot taps, and the panel
+surface (safe dials under trusted taps, book panel open/close). Bullet 1 is the
+top gap: built + shipped in this PR. Ruled out by probe, not by eye: the message
+band reading the wrong arrival line under hook dispatch (a DEV artifact — every
+real input path is gated while a leap flies: keys, pad, canvas and the watcher
+all wait, so no player-paced action can race the flight's caption), the
+carried-items readout's repeated tokens (two meanings — ⚙ gears vs linked-Age
+names, glyph and colour set apart, #9251's readout by design), and the mystplay
+phone-lens column / 2× paint / landing-breath / hub-book-starfield advisories
+(multi-page frame-starvation harness artifacts; a clean single-page probe shows
+the landing breathing and the Spectator stacking in one column, and the flight
+itself carries mid-flight — noted on the issue, not fixed here per rule 3).
+
+1. ~~**On a phone the puzzle panels' left-half controls are untappable — the
+   floating stick's zone sits above the card and swallows the thumb.** The
+   stick zone is `fixed left-0 w-1/2 z-40 pointer-events:auto` and
+   VirtualControls renders after the panels, so at equal z-40 the zone won the
+   tie and painted over the card's left half: `elementFromPoint` at safe
+   dial-0's centre returned the stick zone, and a trusted tap there was a
+   no-op (`000` stayed `000`) while dial-2 outside the zone answered (`011`).
+   Seed 42's safe opens on dial-0 (code 658), so on a phone the Stoneship Age
+   — and its two pages — were unreachable: a soft-lock, not a rough edge.~~
+   **CLOSED by this PR (slot d)** — the Panel scrim now wears z-50, so the
+   card beats the stick zone in touch order on every panel (safe, star, wheel,
+   sphere, markers, gears, switches, spectator, soundbook, both trap books).
+   Taps outside the card still land on the scrim and close — now true on the
+   phone's left half too (previously the zone ate them and steered a stick
+   behind the card). Proven on a 390×844 phone by trusted CDP touch: all three
+   safe dials answer their own centre (the point owner is the button itself;
+   taps advance 000→100→110→111), and a taps-only run reaches the seed's 658 —
+   the safe swings open, the panel closes itself, the Stoneship link is
+   granted, zero pageerrors. Desktop is untouched (no stick zone exists
+   off-touch): the panel opens, an inside-stage outside-card click still
+   closes, `mystcheck` 1241/1241 and `mystviewcheck` 107/107 hold.
+
 Scout notes (SCOUT MYST rotation #16, #9965, slot d, 2026-12-22): the island
 was played as a player would — attract on a real key, a desktop leg over all 28
 settled arrival frames at 1280×720 (every node settled and shot, a 12-spot
