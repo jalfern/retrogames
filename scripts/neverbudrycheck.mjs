@@ -548,6 +548,29 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!parseGaps(read('src/games/CometDriftHD/README.md')).some((g) => /no new gap/i.test(g)),
         '#10035: CometDriftHD\'s round-5 scout receipt (no new gap) declines — the phone-frame bullet keeps its index, so #8624\'s `gap: CometDriftHD#0` stays correct')
 }
+// ---- #10136: the receipt family's ninth shape — "no new delta found" -------
+// DoubleDragon's Round 2 verification receipt (QA lane gpu3090, 2026-12-22)
+// says "played the issue's five checkpoints, no new delta found" — a natural
+// variation of #10035 hole 2's "no new gap" that the `!/no new gap/i` clause
+// missed. The receipt parsed as gap 0, idle-kick answered `KICK DOUBLE DRAGON
+// 0` against a list the README itself declares "stands fully closed", and the
+// warden's tick read the same phantom ("weakest stage it saw: DOUBLE DRAGON
+// 0") — the ninth shape of the #3672/#3813/#7870/#9961/#9966/#10035 failure
+// mode. The receipt clause now covers the observed family (gap|delta); the
+// #961 anchor law is untouched — a claim with no anchor still names nothing.
+{
+    ok(parseGaps('## Honest gaps\n- **Round 2 (2026-12-22, QA lane gpu3090) — played the issue\'s five checkpoints, no new delta found.** Desktop 1280×720 on real keys: the attract demo ran 9 s clean. The honest-gaps list below stands fully closed.\n').length === 0,
+        '#10136: a `no new delta found` verification receipt declines — it is history, not work; counting it phantom-kicked `KICK DOUBLE DRAGON 0` against a fully-closed list')
+    ok(parseGaps('## Honest gaps\n- **The rope-phase partner read is still owed.** No verification pass has walked it on real keys.\n').length === 1,
+        '#10136 boundary: a real open gap survives — the widened receipt clause removes phantoms and nothing else')
+}
+{
+    // The phantom on the real README. The pin asserts the phantom's ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /no new delta found/i.test(g)),
+        '#10136: DoubleDragon\'s Round 2 receipt declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')
