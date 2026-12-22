@@ -453,7 +453,7 @@ const LEVEL_3 = buildLevel({
         // instead of one flat catwalk: high-low-high forces a landing, not just a hold.
         const PLATFORMS = [
             [17, 19, 9], [21, 23, 8], [24, 24, 10],
-            [31, 33, 9], [35, 37, 7], [38, 40, 9],
+            [31, 33, 9], [38, 40, 9],
             [48, 50, 8], [52, 54, 9], [55, 57, 7],
             [65, 67, 9], [68, 70, 8],
             [97, 99, 9], [101, 103, 8], [104, 106, 9],
@@ -482,12 +482,22 @@ const LEVEL_3 = buildLevel({
         a.stairUp(164, 8)
         a.set(178, 12, SOLID)
     },
+    // #9943: the mid-chain segment over pit [30,40] ([35,37,7]) is a ferry, not a
+    // tile row — the athletic chain's first moving platform. The 3-tile deck's left
+    // column ping-pongs cols 34..36 at row 7 (covers 34..38): hop on from [31,33,9],
+    // ride, hop off at [38,40,9]. The static chain still crosses without it (col 33
+    // -> col 38 is a 5-column hop, inside levelcheck's REACH 7 / MAX_GAP 6), so the
+    // lift is a new verb, not a wall — and its coin rides the deck, keeping the
+    // coin trail a true route hint for a moving landing.
+    lifts: [
+        { c1: 34, c2: 36, r: 7, w: 3, spd: 0.5, phase: 0 },
+    ],
     // Coins ride the platform chains - in an athletic level the coin trail IS the route
     // hint, showing where the next landing is before you have committed to the jump.
     coinArcs: [
         { c: 3, r: 5 }, { c: 5, r: 5 }, { c: 7, r: 3 }, { c: 9, r: 3 }, { c: 12, r: 5 }, { c: 14, r: 5 },
         { c: 17, r: 6 }, { c: 19, r: 6 }, { c: 21, r: 5 }, { c: 23, r: 5 },
-        { c: 31, r: 6 }, { c: 33, r: 6 }, { c: 36, r: 4 }, { c: 39, r: 6 },
+        { c: 31, r: 6 }, { c: 33, r: 6 }, { c: 36, r: 4, lift: 0 }, { c: 39, r: 6 },
         { c: 48, r: 5 }, { c: 50, r: 5 }, { c: 53, r: 6 }, { c: 56, r: 4 },
         { c: 65, r: 6 }, { c: 69, r: 5 },
         { c: 79, r: 3 }, { c: 80, r: 3 }, { c: 82, r: 3 }, { c: 83, r: 3 },
@@ -672,6 +682,7 @@ const SuperMarioGame = () => {
         let coinsArr = []
         let shrooms = []
         let bars = []          // firebars (castle): rotating flame arms, see LEVEL_4
+        let lifts = []         // #9943: lifts (1-3): one-way ferry decks, see LEVEL_3
         let fireballs = []
         let hammers = []       // #10001: the hammer bros' thrown hammers — projectiles, not enemies
         let particles = []
@@ -736,9 +747,19 @@ const SuperMarioGame = () => {
                     pipeTop: top, pipeCol: p.c, delay: p.delay || 0, t: 0, out: 0,
                 })
             }
+            // #9943: lifts — the 1-3 ferries. Pure geometry like the firebars: a deck
+            // (x, row, width in tiles) whose left column ping-pongs between c1 and c2.
+            // Built before the coins so a coinArc can ride one (lift index + offset).
+            lifts = (def.lifts || []).map(l => ({
+                x: l.c1 * TILE, r: l.r, w: (l.w || 3) * TILE,
+                c1: l.c1, c2: l.c2, spd: l.spd || 0.5,
+                dir: 1, dx: 0, span: (l.c2 - l.c1) * TILE,
+            }))
             coinsArr = (def.coinArcs || []).map(cc => ({
                 x: cc.c * TILE + 4, y: cc.r * TILE + 4, w: 8, h: 8, taken: false, anim: rand() * 6,
+                lift: cc.lift != null ? lifts[cc.lift] || null : null, liftOff: 0,
             }))
+            for (const co of coinsArr) if (co.lift) co.liftOff = co.x - co.lift.x
             shrooms = []
             // Firebars are pure geometry: a pivot, an angle, and `len` flame balls strung
             // out along the arm. No gravity, no collision with the level - they sweep
@@ -1950,9 +1971,39 @@ const SuperMarioGame = () => {
             mario.vy = Math.min(mario.vy + g, MAX_FALL)
 
             // integrate + collide
+            const prevFeet = mario.y + mario.h
             mario.onGround = false
             mario.x += mario.vx; collideX()
             mario.y += mario.vy; collideY()
+
+            // ---- Lifts (#9943): the 1-3 ferries — one-way decks. ----
+            // Tick first so this frame's dx drives the carry and a riding coin moves
+            // with its deck, then the land/carry pass. One-way law: land only while
+            // falling (vy >= 0) with the feet crossing the deck top inside the deck's
+            // x-span — rising from below passes through (no head bump, no side push,
+            // no crush), and walking off the edge drops you. Standing re-lands every
+            // tick (prevFeet == top), which is what glues the ride; the carry is the
+            // deck's own dx, so a rider never slides against a moving deck.
+            for (const L of lifts) {
+                const old = L.x
+                let nx = old + L.dir * L.spd
+                const lo = L.c1 * TILE, hi = lo + L.span
+                if (nx <= lo) { nx = lo; L.dir = 1 } else if (nx >= hi) { nx = hi; L.dir = -1 }
+                L.x = nx
+                L.dx = nx - old
+                for (const co of coinsArr) if (co.lift === L && !co.taken) co.x = L.x + co.liftOff
+            }
+            if (mario.vy >= 0) {
+                for (const L of lifts) {
+                    if (mario.x + mario.w <= L.x || mario.x >= L.x + L.w) continue
+                    const top = L.r * TILE
+                    if (prevFeet <= top + 0.6 && mario.y + mario.h >= top) {
+                        mario.y = top - mario.h; mario.vy = 0; mario.onGround = true
+                        mario.x += L.dx   // carry: the deck moved under him this frame
+                        break
+                    }
+                }
+            }
 
             // fall in pit
             if (mario.y > VIEW_H + 40) { die(); return }
@@ -3197,6 +3248,18 @@ const SuperMarioGame = () => {
                 }
             }
 
+            // Lifts (#9943): the 1-3 ferries draw with the chain's own tile
+            // language — a BRICK course on the shared painter — so the deck reads
+            // as part of the athletic chain; the patrol motion is the tell. Drawn
+            // after the grid (they float over pits) and before the coins (a riding
+            // coin draws on top of its deck).
+            for (const L of lifts) {
+                const sx = L.x - cam
+                if (sx < -L.w - TILE || sx > VIEW_W + TILE) continue
+                const cols = Math.round(L.w / TILE)
+                for (let i = 0; i < cols; i++) drawTile(BRICK, sx + i * TILE, L.r * TILE, 0, L.r)
+            }
+
             // entities
             for (const co of coinsArr) if (!co.taken) drawCoin({ x: co.x - cam, y: co.y, anim: co.anim })
             for (const s of shrooms) { if (s.kind === 'flower') drawFlower({ x: s.x - cam, y: s.y }); else if (s.kind === 'star') drawStar({ x: s.x - cam, y: s.y }); else drawShroom({ x: s.x - cam, y: s.y }) }
@@ -3493,6 +3556,15 @@ const SuperMarioGame = () => {
                 // impossible, and that is invisible in a screenshot taken at x=0.
                 cell: (c, r) => (r >= 0 && r < ROWS && c >= 0 && c < level.cols ? level.grid[r][c] : -1),
                 bars: () => bars.map(b => ({ c: b.c, r: b.r, len: b.len, ang: +b.ang.toFixed(3), spd: b.spd })),
+                // #9943: the 1-3 lift ferries, so a check can prove the deck patrols
+                // its corridor, carries Mario (dx) and that its coin rides with it.
+                lifts: () => lifts.map(L => ({
+                    col: +(L.x / TILE).toFixed(2), r: L.r, w: L.w / TILE,
+                    c1: L.c1, c2: L.c2, dir: L.dir, dx: +L.dx.toFixed(3),
+                })),
+                liftCoins: () => coinsArr.filter(co => co.lift).map(co => ({
+                    col: +(co.x / TILE).toFixed(2), y: co.y, taken: !!co.taken,
+                })),
                 levelInfo: () => ({ id: level.id, bg: level.bg, cols: level.cols, flagCol: level.flagCol, castleCol: level.castleCol, lava: level.lava || [], firebars: (level.firebars || []).length }),
                 musicState: () => audioController._musicState(),
                 musicPeak: () => audioController._peak(),

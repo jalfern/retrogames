@@ -176,6 +176,42 @@ for (const idx of [0, 1, 2]) {
         const moved = a1.filter((b, i) => Math.abs(a2[i].ang - b.ang) > 0.05).length
         r.check(`${name}: firebars rotate`, moved === a1.length, `${moved}/${a1.length} moving`)
     }
+
+    // 7. lifts (#9943): the 1-3 ferries. Two laws. Corridor: the deck sweeps
+    //    cols c1..c2+w-1 at its row, so every tile in that corridor (and the two
+    //    rows above it — a rider is up to 28px tall) must be empty, or the deck
+    //    slides through masonry and the ride has no headroom. Motion: the deck
+    //    patrols and stays inside its corridor. Traversability needs no new law —
+    //    `reachable` above reads the grid only, and the deck is not a tile: the
+    //    check that already ran IS the proof that the static chain still crosses
+    //    the pit without the lift. The lift is a new verb, not a wall.
+    const lifts = await page.evaluate(() => window.__marioTest.lifts())
+    if (lifts.length) {
+        let badCorridor = null
+        for (const L of lifts) {
+            const cLo = L.c1, cHi = L.c2 + Math.round(L.w) - 1
+            for (let cc = cLo; cc <= cHi && !badCorridor; cc++) {
+                for (let rr2 = L.r - 2; rr2 <= L.r && !badCorridor; rr2++) {
+                    if (solid(g[rr2]?.[cc] ?? 0)) badCorridor = [cc, rr2]
+                }
+            }
+        }
+        r.check(`${name}: every lift corridor is tile-clear`, !badCorridor,
+            badCorridor ? `deck at row ${lifts[0].r} sweeps into the tile at ${badCorridor[0]},${badCorridor[1]}`
+                : `${lifts.length} lifts, corridors clear`)
+        // Motion: sample across 1.2 s — longer than one sweep (2 tiles @ 0.5 px/tick
+        // = 1.07 s), so the range cannot hide inside a turnaround.
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 20000 })
+        const trace = []
+        for (let i = 0; i < 5; i++) { trace.push(...(await page.evaluate(() => window.__marioTest.lifts()))); await page.waitForTimeout(300) }
+        const ranges = lifts.map((_, li) => {
+            const cols = trace.filter((_, ti) => ti % lifts.length === li).map(L => L.col)
+            return Math.max(...cols) - Math.min(...cols)
+        })
+        const inBounds = lifts.every(L => L.col >= L.c1 - 0.05 && L.col <= L.c2 + 0.05)
+        r.check(`${name}: lifts patrol inside their corridor`, ranges.every(x => x > 0.5) && inBounds,
+            `ranges=${ranges.map(x => x.toFixed(2)).join(',')} tiles, inBounds=${inBounds}`)
+    }
 }
 
 // The progression itself: three worlds, and clearing the last one ends the game.
