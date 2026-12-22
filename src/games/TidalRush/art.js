@@ -813,6 +813,33 @@ export function makeBuoy(colorHex) {
     return g
 }
 
+// #10104: THE LINE wears its own identity. The gate that ends the race (and
+// completes every lap) was pixel-identical to every gate since the start —
+// WR64 framed its start/finish with a structure of its own. This is that
+// structure in the port's language: two dark posts either side of the mark and
+// a CHECKERED crossbar strung between them (alternating light/dark quads —
+// geometry, never a texture), squared to the course tangent so the bar spans
+// the water the hull crosses. It rides as a child of the buoy: bob, roll,
+// rain-dim and the reflection layer come free with the parent. Render-only —
+// the sim, the laws and the state hash never see the mesh.
+export function makeFinishGate() {
+    const g = new THREE.Group()
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x232e38, roughness: 0.6 })
+    for (const s of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 3.0, 6), postMat)
+        post.position.set(s * 2.2, 1.5, 0)
+        g.add(post)
+    }
+    const lightMat = new THREE.MeshStandardMaterial({ color: 0xf3f6f8, roughness: 0.5, side: THREE.DoubleSide })
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b232b, roughness: 0.5, side: THREE.DoubleSide })
+    for (let i = 0; i < 8; i++) {
+        const q = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.46), i % 2 === 0 ? lightMat : darkMat)
+        q.position.set(-1.82 + i * 0.52, 2.62, 0)
+        g.add(q)
+    }
+    return g
+}
+
 // ---- the ski + rider -----------------------------------------------------------
 export function makeSki(colorHex) {
     const root = new THREE.Group()          // world placement (y, heading)

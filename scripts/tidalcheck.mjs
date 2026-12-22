@@ -6361,6 +6361,30 @@ console.log('\n24. the hull reflection (rung 9)')
     }
 }
 
+// --- #10104: THE LINE wears its own identity — gantry + chip callout ----------
+// Scout round 7 (slot e): the race's biggest moment arrived wearing the costume
+// of the tenth gate — the buoy that ends the race was pixel-identical to every
+// gate since the start, and the chip answered with the pass rule alone. Render
+// only: the sim, the laws and the state hash never see the mesh. The pins tie
+// the strings; a hand-broken lap condition takes the callout pin red.
+{
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+    const artSrc = readFileSync(join(root, 'src/games/TidalRush/art.js'), 'utf8')
+    const jsxSrc = readFileSync(join(root, 'src/games/TidalRush/index.jsx'), 'utf8')
+    ok('#10104: the line wears a gantry — posts + checkered quads, no textures',
+        artSrc.includes('export function makeFinishGate')
+        && artSrc.includes('i % 2 === 0 ? lightMat : darkMat'),
+        'geometry only: alternating quads ARE the checker')
+    ok('#10104: the gantry rides the last gate\'s buoy, squared to the tangent',
+        jsxSrc.includes('b.userData.gantry = fg')
+        && jsxSrc.includes('Math.atan2(g0.tangent.x, g0.tangent.z)'),
+        'bob, roll, rain-dim and reflection come free with the parent')
+    ok('#10104: on the last lap the chip names the line, not only the rule',
+        jsxSrc.includes('const theLine = gi === gs.course.gates.length - 1 && p.lap >= LAPS\n')
+        && jsxSrc.includes('· THE LINE'),
+        'the pass rule stays; the identity is added beside it')
+}
+
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
 if (MUT) {
     console.log(fail ? 'mutant caught — the check CAN fail' : `MUTANT SURVIVED (${MUT}) — check is blind`)

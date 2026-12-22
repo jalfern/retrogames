@@ -25,7 +25,7 @@ import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
-import { makeSea, makeSky, makeBuoy, buoyDim, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
+import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 // #8006: the penalty chip names the rule the choke actually broke. The static
@@ -311,12 +311,23 @@ const TidalRushGame = () => {
 
         const buoys = []
         let gs = makeGame(freshSeed(), bayRef.current)
-        for (const g0 of gs.course.gates) {
+        const lastGate = gs.course.gates.length - 1
+        gs.course.gates.forEach((g0, gi) => {
             const b = makeBuoy(g0.color === 'red' ? 0xe4382b : 0xffc21f)
             b.position.set(g0.x, 0, g0.z)
+            // #10104: THE LINE — the gate that ends the race wears a checkered
+            // gantry as a child of its buoy (bob, roll, rain-dim and the
+            // reflection layer ride free with the parent). The yaw is kept live
+            // in the render loop: a re-rolled seed slides this gate along the
+            // ellipse, tangent and all.
+            if (gi === lastGate) {
+                const fg = makeFinishGate()
+                b.userData.gantry = fg
+                b.add(fg)
+            }
             scene.add(b)
             buoys.push(b)
-        }
+        })
 
         // the moorings (#3159): seeded props in the infield — sloops + a bell
         // buoy so the bay is lived-in. No colliders, no sim: pure decoration.
@@ -1758,6 +1769,9 @@ const TidalRushGame = () => {
 
             buoys.forEach((b, i) => {
                 const g0 = gs.course.gates[i]
+                // #10104: the gantry's yaw tracks the live tangent — a re-rolled
+                // seed slides the line's gate along the ellipse, tangent and all
+                if (b.userData.gantry) b.userData.gantry.rotation.y = Math.atan2(g0.tangent.x, g0.tangent.z)
                 // gates dim in the rain (#3191): the squall you're riding hides
                 // the markers you must read — colour toward the storm fog
                 buoyDim(b, RAIN_VIS * rainAt(gs, g0.x, g0.z))
@@ -2305,7 +2319,10 @@ const TidalRushGame = () => {
                 const g0 = gs.course.gates[gi]
                 const g1 = gs.course.gates[gi + 1]
                 const fmtGate = (g) => (g.color === 'red' ? 'RED RIGHT' : 'YELLOW LEFT')
-                if (hud.gateNext) hud.gateNext.textContent = `▶ ${fmtGate(g0)}`
+                // #10104: on the last lap the chip names what the gate IS — the
+                // line the race ends at — beside the rule the pass keeps
+                const theLine = gi === gs.course.gates.length - 1 && p.lap >= LAPS
+                if (hud.gateNext) hud.gateNext.textContent = `▶ ${fmtGate(g0)}${theLine ? ' · THE LINE' : ''}`
                 if (hud.gateThen) hud.gateThen.textContent = g1 && !narrowUI ? `  ·  ${fmtGate(g1)}` : ''
                 hud.gate.style.color = g0.color === 'red' ? '#ff8d80' : '#ffe08a'
             }
