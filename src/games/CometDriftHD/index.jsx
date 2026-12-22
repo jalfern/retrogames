@@ -21,7 +21,7 @@ import {
     S, trackGeometryStats, buildKart, makePool, buildArch, buildTireBars, buildSceneryItem, buildMesas, buildHills, wallTopYAt, worldAnchor, courseFloorY,
     loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, seatRollYAt, seatBankAt, buildDriver, buildRearArt, REAR_ART, spinBlurAt, landingSquash, makeStreakPool, plateauYAt,
     applySkyDither, makeStarDefs, twinkle, makeBlobShadow, exhaustOutlets, BRAKE_IDLE, BRAKE_ON, STEER_MAX,
-    hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK,
+    hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK, calloutRows,
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
     bloomDiscs, BLOOM2D_MIN_LUMA,
 } from './scene.js'
@@ -1356,7 +1356,13 @@ export default function CometDriftHD() {
         // (course name 39u, BEST 48u, zig 50u): open sky above the horizon,
         // the twin's own off-the-row law for its LINK pops. One geometry
         // law: drawHud seats here and readout() answers from here.
-        const skyBase = () => Math.round(hudTop(safeTop) + 66 * hs())
+        // #9814 scout: the sky seat is the callout law's zero-lesson row —
+        // with a lesson band on, the pay rows stack under it (scene.js
+        // calloutRows), so a rival chain can never overprint a lesson.
+        const skyBase = (active) => Math.round(hudTop(safeTop) + calloutRows(active).player * hs())
+        // #9814: the lesson WINDOW (not the blink phase) — rows stay put while
+        // a band blinks; the draw site and the readout hook read the same one.
+        const callActive = () => ({ zig: g.zigHintT > 0, stuck: g.stuckHintT > 0 })
         // #7660: HD bottom-anchors the COMET CUP pill. GP's default 0.84H lane
         // runs straight through the attract WATCH button (bottom 22% - 50px,
         // 44px tall, centered); the shared geometry keeps the same size, HD
@@ -1770,7 +1776,7 @@ export default function CometDriftHD() {
             // #1690: the gold chain callout — #8535 seats it in the sky band,
             // off the HUD row: the 14u glyph at the plate's under-band used to
             // cover the course-name (39u) and BEST (48u) rows on every chain.
-            const SKY = skyBase()
+            const SKY = skyBase(callActive())
             if (st.screen !== 'attract' && linkN > 0 && g.tick - linkAt < 55) {
                 const flash = g.tick - linkAt < 12 && (g.tick >> 1) % 2 === 0
                 hctx.textAlign = 'center'
@@ -2824,7 +2830,7 @@ export default function CometDriftHD() {
                 playerLabel: `LINK x${linkN}!`,
                 rivalLive: st.screen !== 'attract' && rLinkN > 0 && g.tick - rLinkAt < 55,
                 rivalLabel: `${rLinkWho} LINK x${rLinkN}!`,
-                playerBase: skyBase(), rivalBase: skyBase() + Math.round(16 * hs()),
+                playerBase: skyBase(callActive()), rivalBase: skyBase(callActive()) + Math.round(16 * hs()),
             }),
             forceLink: (who, n) => {
                 linkWho = who

@@ -1234,6 +1234,23 @@ export const hudScale = (w, h) => {
 // same safe-area inset, so the band adds the identical inset.
 export const CHROME_BAND = 78
 export const hudTop = (safeTop) => CHROME_BAND + Math.max(0, safeTop)
+// #9814 scout round 2: the center callout column's stacking law. Four
+// sources ride the center column — the zig lesson band (#7927, rows 50..66u),
+// the stall band (#8751, rows 69..85u), the player's LINK pop (#1690, a 14u
+// glyph above its baseline) and the named rival readout (#8535, a 12u glyph
+// 16u under the player's). With no cross-family law a rival chain paying
+// inside a stall blink overprints the lesson (scout repro: phone landscape
+// 844x390 — "BLAZE LINK x1!" sitting on "STALLED — S / STICK-DOWN BACKS
+// OFF"), and the zig band and the player pop share the same collision the
+// other way. One law for every active combination: the pay rows stack 3u
+// under the deepest lesson band on (the lesson WINDOW, not the blink phase —
+// a row that jittered on the 8-tick blink would strobe), else the sky seat
+// (66u). Baselines come back in u units off the HUD top.
+export function calloutRows(active) {
+    const shift = active && active.stuck ? 36 : active && active.zig ? 17 : 0
+    const player = 66 + shift
+    return { player, rival: player + 16, shift }
+}
 // #7910: the WATCH pill is docked chrome (#4048 law) — top 4.75rem = 76px +
 // safe-area, 44px tall (#1656), so its bottom rides 120px + inset; the 8px
 // gap the watch toast keeps over it (#1653) puts a clear dock at 8rem =

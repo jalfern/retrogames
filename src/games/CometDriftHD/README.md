@@ -271,6 +271,29 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#9814, scout slot c 2026-12-21, #7294 rotation round 2):** the
+  centre callout column had no cross-family law — the stall band (#8751, rows
+  69..85u) and the named rival readout (#8535, glyph 70..82u) share one row,
+  and the zig band (#7927, rows 50..66u) and the player LINK pop (#1690,
+  glyph 52..66u) share another. A rival chain paying inside a stall blink
+  overprinted the lesson into an unreadable smear — scout repro: phone
+  landscape 844×390, kart pinned at the wall with the stall band on while
+  BLAZE paid a link, one band reading `STALL…BLAZE STLINKOW1!…BACKS OFF`. The
+  same collision waited for any player pop under a zig band. Fix:
+  `calloutRows` (scene.js, Node-safe) is the one law — the pay rows stack 3u
+  under the deepest lesson band on (the lesson WINDOW, not the 8-tick blink
+  phase, or the rows would strobe), else the sky seat; `skyBase(active)` +
+  `callActive()` seat the draw AND the `readout()` contract off it (#7910
+  one-geometry). Gates: cometdrifthdcheck's #9814 Node half grades every
+  active combination by glyph span (no overprint, the 3u stack, the 16u row
+  gap) plus source pins on the window read and the shared law;
+  `--mutate-call` (shift back to 0 — the pre-fix build) reddens them. Ruled
+  out by play, not filed: the drift ladder's lit law (tier-1/tier-3 frames),
+  the cup ceremony (arm, break ×2, final), the WATCH banner + TAKE seat, Dry
+  Lake's own map shape, the phone stick + DRIFT chip (the scout's dead drift
+  tap was a miss of the chip rect plus the sim's v>4.5 gate — round 9's
+  documented law), and the attract preview seat on all four courses.
+
 - **CLOSED (#9347, scout slot d 2026-12-20):** the attract selector's course
   preview (#502 item 5) drew as a 1px hairline at 32% alpha straight over the
   live 3D scene — against the sunset canyon it was a faint smudge, so a player
