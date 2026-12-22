@@ -3780,7 +3780,7 @@ if (!SKIP_BROWSER) {
         await pageGO.keyboard.press('KeyX')
         await pageGO.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
         await pageGO.evaluate(() => { window.__cometHDTest.game().count = 1 })
-        const { TRACK: TGO } = await import('../src/games/CometDrift/track.js')
+        const { TRACK: TGO, CHECKPOINTS: CGO } = await import('../src/games/CometDrift/track.js')
         const runP = pageGO.evaluate(() => new Promise((res) => {
             const t = window.__cometHDTest
             const out = []
@@ -3805,7 +3805,7 @@ if (!SKIP_BROWSER) {
             const P = window.__cometHDTest.game().karts[0]
             P.x = x; P.y = y; P.a = a; P.idx = idx; P.hint = idx; P.v = 6
             P.cp = cp; P.spinT = 0; P.driftT = 0; P.boostT = 0; P.offroad = false
-        }, { x: pGO.x, y: pGO.y, a: pGO.a, idx: TGO.pts.length - 3, cp: (1 << TGO.CHECKPOINTS.length) - 1 })
+        }, { x: pGO.x, y: pGO.y, a: pGO.a, idx: TGO.pts.length - 3, cp: (1 << CGO.length) - 1 })
         const runGO = await runP
         await pageGO.keyboard.up('ArrowUp')
         const startFrames = runGO.out.filter((s) => s.ph === 'race' && s.lap === 0 && s.d)
