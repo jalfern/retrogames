@@ -18,7 +18,7 @@ import { rumble } from '../../components/gamepadMap'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import {
-    S, trackGeometryStats, buildKart, makePool, buildArch, buildTireBars, buildSceneryItem, buildMesas, buildHills, wallTopYAt, worldAnchor, courseFloorY,
+    S, trackGeometryStats, buildKart, makePool, makeBillboardQuadGeometry, buildArch, buildTireBars, buildSceneryItem, buildMesas, buildHills, wallTopYAt, worldAnchor, courseFloorY,
     loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, seatRollYAt, seatBankAt, buildDriver, buildRearArt, REAR_ART, spinBlurAt, landingSquash, makeStreakPool, plateauYAt,
     applySkyDither, makeStarDefs, twinkle, makeBlobShadow, exhaustOutlets, BRAKE_IDLE, BRAKE_ON, STEER_MAX,
     hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK, calloutRows,
@@ -549,7 +549,64 @@ export default function CometDriftHD() {
             size: lite ? 2.4 : 3.2, sizeAttenuation: false,
         })
         let starMesh = null
-        const twinkleStars = (tick) => {
+        // #9952: the WebGPU quad fallback state. The backend drops Points
+        // topology downstream of the material conversion (bisect e6107b6), so
+        // once it resolves the pools and the star field draw camera-facing
+        // MeshBasicMaterial quads at point-parity sizes instead. The star
+        // material is persistent (geometry rides buildHorizon per course);
+        // applyCourseTint keeps its opacity in step with starMat.
+        const starQuadMat = new THREE.MeshBasicMaterial({
+            map: starMat.map, vertexColors: true, transparent: true, opacity: starMat.opacity,
+            blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide,
+        })
+        let starQuads = null
+        let starQuadMode = false
+        let starRadius = 0
+        const stRight = new THREE.Vector3()
+        const stUp = new THREE.Vector3()
+        const twinkleStars = (tick, camera = null) => {
+            if (starQuadMode) {
+                if (!starQuads) return
+                const c = starQuads.geometry.getAttribute('color')
+                const p = starQuads.geometry.getAttribute('position')
+                let rx = 1, ry = 0, rz = 0, ux = 0, uy = 1, uz = 0
+                let tanH = Math.tan(60 * Math.PI / 360)
+                const hCss = cssH > 2 ? cssH : 720
+                if (camera && camera.quaternion) {
+                    stRight.set(1, 0, 0).applyQuaternion(camera.quaternion)
+                    stUp.set(0, 1, 0).applyQuaternion(camera.quaternion)
+                    rx = stRight.x; ry = stRight.y; rz = stRight.z
+                    ux = stUp.x; uy = stUp.y; uz = stUp.z
+                    tanH = Math.tan(camera.fov * Math.PI / 360)
+                }
+                const ox = starQuads.position.x, oy = starQuads.position.y, oz = starQuads.position.z
+                const ccx = camera ? camera.position.x : 0
+                const ccy = camera ? camera.position.y : 0
+                const ccz = camera ? camera.position.z : 0
+                for (let i = 0; i < starDefs.length; i++) {
+                    const s = twinkle(starDefs[i].phase, tick) * starDefs[i].gain
+                    const dir = starDefs[i].dir
+                    const lx = dir[0] * starRadius, ly = dir[1] * starRadius, lz = dir[2] * starRadius
+                    // screen-constant size (#9952): the point path's
+                    // sizeAttenuation:false covers size·pixelRatio device px;
+                    // a quad at distance d matches for half = size·tan(fov/2)·d/cssH
+                    const dd = camera ? Math.hypot(ox + lx - ccx, oy + ly - ccy, oz + lz - ccz) : starRadius
+                    const half = starMat.size * tanH * dd / hCss
+                    const ax = rx * half, ay = ry * half, az = rz * half
+                    const bx = ux * half, by = uy * half, bz = uz * half
+                    const b4 = i * 4
+                    p.setXYZ(b4, lx - ax - bx, ly - ay - by, lz - az - bz)
+                    p.setXYZ(b4 + 1, lx + ax - bx, ly + ay - by, lz + az - bz)
+                    p.setXYZ(b4 + 2, lx + ax + bx, ly + ay + by, lz + az + bz)
+                    p.setXYZ(b4 + 3, lx - ax + bx, ly - ay + by, lz - az + bz)
+                    const sr = s, sg = s * 0.97, sb = s * 0.9
+                    c.setXYZ(b4, sr, sg, sb); c.setXYZ(b4 + 1, sr, sg, sb)
+                    c.setXYZ(b4 + 2, sr, sg, sb); c.setXYZ(b4 + 3, sr, sg, sb)
+                }
+                p.needsUpdate = true
+                c.needsUpdate = true
+                return
+            }
             if (!starMesh) return
             const c = starMesh.geometry.getAttribute('color')
             for (let i = 0; i < starDefs.length; i++) {
@@ -597,6 +654,7 @@ export default function CometDriftHD() {
             fill.intensity = t.fillI
             plateauMat.color.setHex(t.plateau)
             starMat.opacity = 0.9 * t.starGain
+            starQuadMat.opacity = starMat.opacity
             sunGlow.material.color.setHex(t.sunWash)
             sunDisc.material.color.setHex(t.sunWash)
             paintEnv(COURSE.palette)
@@ -657,7 +715,15 @@ export default function CometDriftHD() {
             starMesh = new THREE.Points(sGeo, starMat)
             starMesh.frustumCulled = false
             starMesh.position.set(A.cx, 0, A.cz)
-            horizonGroup.add(starMesh)
+            // #9952: the quad fallback field — same dome, 4 verts per star,
+            // drawn instead of starMesh once the backend resolves to WebGPU
+            // (enableQuadFallback below; this rebuild runs per course swap).
+            if (starQuads && !starQuads.parent) starQuads.geometry.dispose()
+            starRadius = A.R + 112
+            starQuads = new THREE.Mesh(makeBillboardQuadGeometry(starDefs.length).geo, starQuadMat)
+            starQuads.frustumCulled = false
+            starQuads.position.set(A.cx, 0, A.cz)
+            horizonGroup.add(starQuadMode ? starQuads : starMesh)
             const sd = sunDir.clone().multiplyScalar((A.R + 130) * 0.82).add(new THREE.Vector3(A.cx, 2, A.cz))
             sunGlow.position.copy(sd)
             sunDisc.position.copy(sd).add(new THREE.Vector3(0, 1.5, 0))
@@ -759,6 +825,22 @@ export default function CometDriftHD() {
         dust.points.material.blending = THREE.NormalBlending
         scene.add(sparks.points)
         scene.add(dust.points)
+
+        // #9952: flip every Points draw to its quad fallback — called once the
+        // backend resolves (the WebGPU backend drops Points topology; see
+        // makePool.useQuads + the star field). The heal path (buildLegacy)
+        // reuses this scene and quads render on WebGL2 too, so a healed
+        // session keeps the fallback look instead of snapping back.
+        const enableQuadFallback = () => {
+            starQuadMode = true
+            for (const pool of [sparks, dust]) {
+                pool.useQuads(true)
+                scene.remove(pool.points)
+                scene.add(pool.quads)
+            }
+            if (starMesh && starMesh.parent) starMesh.parent.remove(starMesh)
+            if (starQuads && starQuads.parent !== horizonGroup) horizonGroup.add(starQuads)
+        }
 
         // #478 item 4: gold sparks as camera-aligned streak quads, not tripled
         // points — the pool billboards each dash onto the camera plane.
@@ -940,6 +1022,9 @@ export default function CometDriftHD() {
                         chainMode = backendName === 'webgpu' ? 'bloom-tsl-webgpu' : 'bloom-tsl-webgl2'
                     }
                 } catch { post = null; chainMode = null }
+                // #9952: WebGPU drops Points — swap the pools + star field to
+                // their quad fallbacks now that the backend is known.
+                if (backendName === 'webgpu') enableQuadFallback()
                 ready = true
             } catch (e) {
                 if (import.meta.env.DEV) console.warn('CometDriftHD: WebGPU init failed, legacy WebGL2 takes over —', e && e.message)
@@ -1144,10 +1229,10 @@ export default function CometDriftHD() {
                     }
                 }
             }
-            sparks.step(-0.0016, liftAt(P) - 0.05)
-            dust.step(-0.0004, liftAt(P) - 0.12)
+            sparks.step(-0.0016, liftAt(P) - 0.05, camera)
+            dust.step(-0.0004, liftAt(P) - 0.12, camera)
             streaks.step(-0.001, liftAt(P) - 0.02, camera)
-            twinkleStars(g.tick)
+            twinkleStars(g.tick, camera)
         }
 
         // The stamp plume: a fresh rut kicks displaced sand off the plowing
@@ -3065,8 +3150,10 @@ export default function CometDriftHD() {
             stampDust: () => { const c = stampDustPuffs; stampDustPuffs = 0; return c },
             brakeGlow: () => Math.round((kartMeshes[0].m.userData.brakeMat?.emissiveIntensity ?? -1) * 100) / 100,
             stars: () => {
-                const c = starMesh && starMesh.geometry.getAttribute('color')
-                const p = starMesh && starMesh.geometry.getAttribute('position')
+                // #9952: read the ACTIVE field — quads once the WebGPU swap ran
+                const src = starQuadMode && starQuads ? starQuads : starMesh
+                const c = src && src.geometry.getAttribute('color')
+                const p = src && src.geometry.getAttribute('position')
                 return {
                     count: starDefs.length,
                     upper: starDefs.every((d) => d.dir[1] >= 0.55),
