@@ -6971,16 +6971,20 @@ const defuseConsent = async (page) => {
     await page.close()
 }
 
-// ------------------------- #9218 browser leg: the band law on the phone ----
-// The thumb row owns the bottom band (--vcpad-h, published by VirtualControls
-// #8920) and the wrapper reserves it, so the street the dragons walk on never
-// sits under the thumbs. Measured pre-fix: landscape's 188 px band covered the
-// whole street (DEEP_TOP 132..DEEP_BOT 206 = screen 230..359 under pad tops
-// 202) and portrait stranded the field 286 px down-glass with 73 px of dead
-// gap to the thumbs. Post-fix the field rides the band: portrait pins its
-// bottom onto the band's top edge, landscape's overflow strip (the field's own
-// height minus the band's slack) rides beside the d-pad above the face row —
-// the street clears the pad top by more than that strip, never less.
+// ------------------------- #9218/#10073 browser leg: the band law on the phone ----
+// PORTRAIT (#9218): the thumb row owns the bottom band (--vcpad-h, published
+// by VirtualControls #8920) and the wrapper reserves it, so the street the
+// dragons walk on never sits under the thumbs. Measured pre-fix: portrait
+// stranded the field 286 px down-glass with 73 px of dead gap to the thumbs;
+// post-fix the field rides the band — its bottom pinned onto the band's top.
+// LANDSCAPE (#10073): the side layout releases the band. The clusters pin to
+// the margins and the dead centre between them is the playfield's, so the
+// publisher publishes 0px and the wrapper reserves nothing — measured pre-fix
+// the 188 px band stranded the field at the 320x224 postage stamp while the
+// pad-less attract showed 557x390 (3.03x of playfield area lost to a reserve
+// the side pad never sits under). The field reclaims the glass; the clusters
+// ride its edges as chrome, and the pad-hide path (#290) takes the reservation
+// with the unmounted bar, as on desktop.
 {
     const readBand = (page) => page.evaluate(() => {
         const cv = document.querySelector('canvas')
@@ -6989,8 +6993,9 @@ const defuseConsent = async (page) => {
         const vcpad = parseFloat(root.getPropertyValue('--vcpad-h')) || 0
         return {
             vw: window.innerWidth, vh: window.innerHeight,
-            top: r.top, bottom: r.bottom, h: r.height,
+            top: r.top, bottom: r.bottom, w: r.width, h: r.height,
             vcpad, wrapPad: parseFloat(getComputedStyle(cv.parentElement).paddingBottom) || 0,
+            published: root.getPropertyValue('--vcpad-h'),
         }
     })
     const tap = async (page, x, y) => {
@@ -7008,14 +7013,34 @@ const defuseConsent = async (page) => {
         await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h') !== '', { timeout: 5000 })
         await page.waitForTimeout(400) // the pad's rAF publish + the ResizeObserver re-fit
         const m = await readBand(page)
-        const sc = m.h / H
-        const streetBottom = m.top + DEEP_BOT * sc
-        const padTop = m.vh - m.vcpad
-        const strip = Math.max(0, m.h - (m.vh - m.wrapPad)) // the field's own overflow past the band
-        r.check(`#9218 ${tag}: the wrapper reserves the pad band`, m.vcpad > 0 && Math.abs(m.wrapPad - m.vcpad) < 1,
-            `--vcpad-h ${m.vcpad}px, wrapper padding ${m.wrapPad}px`)
-        r.check(`#9218 ${tag}: the street clears the thumb row`, streetBottom <= padTop + strip + 1,
-            `street bottom ${Math.round(streetBottom)} vs pad top ${Math.round(padTop)} + ${Math.round(strip)}px strip`)
+        if (tag === 'portrait') {
+            const sc = m.h / H
+            const streetBottom = m.top + DEEP_BOT * sc
+            const padTop = m.vh - m.vcpad
+            const strip = Math.max(0, m.h - (m.vh - m.wrapPad)) // the field's own overflow past the band
+            r.check(`#9218 ${tag}: the wrapper reserves the pad band`, m.vcpad > 0 && Math.abs(m.wrapPad - m.vcpad) < 1,
+                `--vcpad-h ${m.vcpad}px, wrapper padding ${m.wrapPad}px`)
+            r.check(`#9218 ${tag}: the street clears the thumb row`, streetBottom <= padTop + strip + 1,
+                `street bottom ${Math.round(streetBottom)} vs pad top ${Math.round(padTop)} + ${Math.round(strip)}px strip`)
+        } else {
+            // #10073 — the side layout releases the band: 0px published, nothing
+            // reserved, and the playfield reclaims the glass (>= 2.5x the
+            // pre-fix 320x224 stamp; measured post-fix 557x390 = 3.03x).
+            r.check(`#10073 ${tag}: the side layout releases the band — the wrapper reserves nothing`,
+                m.published === '0px' && m.vcpad === 0 && m.wrapPad === 0,
+                `--vcpad-h "${m.published}", wrapper padding ${m.wrapPad}px`)
+            r.check(`#10073 ${tag}: the playfield reclaims the released area`,
+                m.w * m.h >= 2.5 * (320 * 224),
+                `field ${Math.round(m.w)}x${Math.round(m.h)} = ${(m.w * m.h / (320 * 224)).toFixed(2)}x the pre-fix stamp`)
+            // #290 — the pad-hide path rides the same reservation: a trusted
+            // keydown unmounts the bar and the property leaves with it.
+            await page.keyboard.press('ArrowRight')
+            await page.waitForTimeout(300)
+            const hid = await readBand(page)
+            r.check(`#10073 ${tag}: the pad-hide path takes the reservation with it (#290)`,
+                hid.published === '' && hid.wrapPad === 0,
+                `after keydown --vcpad-h "${hid.published}", wrapper padding ${hid.wrapPad}px`)
+        }
         r.check(`#9218 ${tag} leg clean: zero page errors`, errs.length === 0, errs.join(' | ') || 'clean')
         await page.close()
     }
@@ -7027,7 +7052,7 @@ const defuseConsent = async (page) => {
         await page.waitForTimeout(300)
         const m = await readBand(page)
         r.check('#9218 desktop: the band stays unreserved — desktop fit byte-identical',
-            m.vcpad === 0 && m.wrapPad === 0, `--vcpad-h "${m.vcpad}", wrapper padding ${m.wrapPad}px`)
+            m.published === '' && m.vcpad === 0 && m.wrapPad === 0, `--vcpad-h "${m.published}", wrapper padding ${m.wrapPad}px`)
         await page.close()
     }
 }
