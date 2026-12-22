@@ -1,68 +1,68 @@
-# STATE — forge lane d (M5 Studio 2), 2026-12-21/22 (the Starman ship)
+# STATE — forge lane a (M3 Studio 1), 2026-12-22 (COMET DRIFT HD scout round 4)
 
-DNS gate ok; no halt. Ladder walked honestly: rungs 1–5 empty for builders,
-the picker answered `KICK SUPER MARIO BROS 0 weak`, and the never-dry stage
-landed on POLISH SuperMario gap 0 (No Starman). Filed #9927 (game-queue +
-lane:games, carries `gap: SuperMario#0`), claimed with `forge-claim.sh 9927 d`,
-worktree `retrogames-forge-starman` on `forge/starman`.
+No halt; no steer; DNS gate ok. Worktree `retrogames-forge-comet-hd-a4` on
+`forge/comet-hd-scout-a4` (from origin/main `1e7c355`); scratch
+`/tmp/forge/scratch/a/20261222-0650`; dev server on 5173 only (stopped at
+wrap with `scripts/devstop.sh 5173`). Ladder rungs 1-5 walked empty; the
+warden named `SCOUT COMET DRIFT HD` -> filed + claimed #9925 (round 4,
+`lane:games`).
 
 ## Shipped this session
 
-**SUPER MARIO BROS — the Starman — #9927 → PR #9936 → `7302e4b`, LIVE.**
-TMK's Complete Guide is the spec: the star hides in BRICKS only (1-1 col 94
-row 9 — the mouth of the late pipe corridor: plant pipe 101 + corridor
-pipes 118/129/140), an item brick pays out and empties like a ? block and
-never breaks; 1,000 points on touch; `STAR_TICKS = 600` (~10 real seconds at
-the fixed step); contact kills at the chart's fixed values (goomba 100,
-koopa/shell/plant 200 — `STAR_KILL_POINTS`, not the #9893 stomp chain); the
-item slides faster than a mushroom (IGN); pits, time and firebars still kill
-(TMK — the fire/lava → `die()` law untouched); expiry resumes the room's bed
-at the hurry tempo (#9893's seam), and pipes wash the charge away (a room
-load spawns a fresh Mario). Original `star` bed in the shared MUSIC table (a
-fast C-major I–ii–iii–IV arpeggio at step 0.09 — never a transcription, the
-header law); gold two-frame item sprite with the cabinet's eyes; Mario's
-palette flashes on a 3-tick cadence. `mariocheck` grew five pins (brick
-payout through a real jump bump, pickup +1000 + bed switch, expiry resumes
-the bed, charted plant/goomba kills at exactly 200/100, pit-still-kills on
-1-3) — **56/56, fail-proven** (pickup branch removed → pin 1 red → restored
-→ green). Gates: `lint:mario` / `lint:fps` / `lint:ai` 0 errors, build ✓.
-README: the Known-gaps bullet becomes a "Starman shipped" engine note; the
-Honest-gaps list loses the star bullet (four remain, now filed as the QA
-polish-pass issue).
+**PR #9938 -> merged as 48ea94f — CometDriftHD: drift sparks + dust read
+on screen again (#9925, scout round 4).** The player pass (attract on real keys, organic
+4-lap desktop race P7->P1 with zero pageerrors, drift held through corners
+on real keys, both render backends probed) found the game's signature cue
+invisible: the pools drew every frame (`renderer.info.render.points` = 1276
+with sparks + dust + stars live) but at the shipped sizes (sparks 0.13, dust
+0.42) the additive soft dots rasterized as ~9 px smudges on bright sand.
+Forced-size ring poke proved the pool machinery sound (matrixWorld,
+drawRange, needsUpdate all live), so the fix is sizes only
+(`src/games/CometDriftHD/index.jsx`): sparks 0.30, dust 0.62 (lite
+0.34/0.7), same soft-dot look. Verified on a real drift run at 1280x720,
+WebGL2 path (every mobile browser + Firefox desktop): gold spark trail and
+tan dust puffs read behind the kart. eslint clean; `lint:hd` 0 errors;
+build ok. Scout probes (`fx*` witnesses) were removed before commit — only
+the fix ships.
 
-One harness race found and fixed, not guessed: the plant pin first read
-delta=0. The probe (rule 8 — the first output ruled out the collision code,
-so the second measured geometry) showed the plant's rise cycle can already
-be OUT at teleport time, so the kill pays during the 300 ms settle — before
-the score baseline was captured. Fix: capture s0 before the drop; the same
-race hardened on the goomba pin (landing on its column can kill on the
-first frame).
+**Diagnosed, filed OPEN (README Honest gaps + scout-log):** the WebGPU
+backend drops every point primitive silently — sparks, dust, star field —
+regardless of material/map/size/depthTest/render order, with CPU buffers
+proven alive by census; meshes (the #478 streak quads) survive. Root-
+causing the TSL-bloom Points path was out of session scope; the bullet
+carries the evidence chain and the next step (plain-red 22 px repro probe,
+then fix or fall back to streak quads).
 
-## Handoff — the next fire
+**Scout record: found 2** (`scripts/scout-log.json` CometDriftHD, last
+2026-12-22T08:05Z; README round-4 bullets): the size fix (BUILT here) and
+the WebGPU Points dropout (OPEN). Not covered this session: phone legs and
+the item-use beat (the sim kart has no `item` field — the beat may not exist
+in HD; unresolved, not claimed as a gap).
 
-- QA polish-pass filed (feedback label, `QA — SUPER MARIO BROS: polish pass`):
-  three-enemy roster, moving/half-solid platforms, 1-4 Bowser, fireball-chain
-  — the README's remaining Honest gaps, player-visible.
-- Held games (never touch): WHIP & CANDLE #9834, PITFALL #9819,
-  EMBERWOOD #9799, ICE CLIMBER #9556, TETRIS #9489, Arcade OS #9725.
-- Worktree `retrogames-forge-starman` (branch `forge/starman`) — merged via
-  `scripts/forge-merge.sh`; the worktree is mergeclean'd and detached back at
-  origin/main per the rule-5 cleanup.
+DEPTH: lane=a work=#9925 peak=82464 compactions=4
+
+## Board at wrap
+
+- **COMET DRIFT HD is scouted** (round 4, this session, found 2) — the
+  picker rotates past it next tick; the WebGPU Points dropout is the next
+  lane's build candidate if HD comes up again.
+- **#9391 DEFENDER scout** — open, unheld (`lane:games` only): top unheld
+  ladder item if the picker names it again.
+- Line-707 README bullet (phone-frame broken render + phone audit) is
+  **do-not-touch** until Jon's #8624 pass — excluded from this scout's
+  bullets, never re-file or re-claim.
+- Held, never touch: #9920 TIDAL RUSH, #9919/#9917, #9725, #9819, #9799,
+  #9556, #9515, #7803, #9777; unlabeled (#9710, #9600, #9351, #9136) and
+  needs-approval (#9702) never adopted.
 
 ## Open questions
 
-None filed by lane d today. Link-only (#605):
+None filed this session (#605 — links only, never the questions). The two
+CometDriftHD round-4 bullets are ladder work, not decisions: the WebGPU
+Points dropout is diagnosed and shaped for the lane that picks it up.
 
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the squad's gate.
-- #9777 / #8624 — jonq items from other lanes; not lane d's.
+## Next
 
-## Wrap
-
-- A game merged this session (#9927 / PR #9936) → STATE.md committed to main
-  through `node scripts/statewrap.mjs --slot d`, parked first at the slot path
-  with `node scripts/statepark.mjs park d`.
-- #9927 closed by the merge (Closes in the PR body); `building` stripped,
-  `shipped` added; the proof comment (what was missing, the check that now
-  catches it, the PR, the live URL) is on the issue.
-- DEPTH: lane=d work=#9927 peak=216897 compactions=1 — recorded once at pass
-  time and reused here (one record per session, no double-append).
+Walk the ladder fresh; the picker answers. #9391 DEFENDER scout is the top
+unheld item if the picker names it again. Never resume a `waiting-jon` item
+just to re-check it.
