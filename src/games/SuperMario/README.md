@@ -434,6 +434,23 @@ a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase 
   live in 1-4 — columns 30, 58, 104, 126, one per ground span between the lava pits. `mariocheck`
   proves the roster count, the no-stomp rule (a fall hurts big Mario, the spiny survives, no
   shell) and the fire kill.
+- **Hammer bro shipped** (#10001, Part of #9943). The original's helmeted koopa joins the
+  roster as a pair in 1-1's late corridor (columns 145/149 — the clone's answer to the
+  original's pairs-near-the-end overworld placement, debut World 3-1; west of the 153/154
+  pit, clear of the 140 warp pipe): koopa-sized upright (14x24), a violet shell under a
+  cream helmet dome with a tan face and feet — original code art, never the original's
+  sprite. The laws that define it: it **paces its post** (a ±28px home bound turns it), it
+  **never walks into a pit** (the ledge sense — the koopa's ledge-drop is the koopa's law,
+  not the bro's), and its **hop is a clean vertical** (a drifting hop could carry it past
+  the bound into Mario). It **throws a hammer** aimed at Mario's center at throw time; the
+  hammer arcs under its own gravity (0.14/frame), passes through terrain and fireballs,
+  hurts Mario on contact (the star passes through it, TMK) and dies off camera, below the
+  world or on hit. Death law: **a stomp kills it outright** through the goomba branch
+  (squash + chain — it never becomes a shell, as in the original); fire, a sliding shell
+  and the star (chart 200) kill it too; side contact hurts like any walking koopa.
+  `mariocheck` proves the pair's placement, the no-shell stomp law, the side-contact hurt,
+  the fire kill and the thrown hammer that hurts Mario (fail-proven: breaking the stomp-law
+  branch turns the pin red).
 - **No moving or half-solid platforms.**
 - **No Bowser, no axe, no bridge** in 1-4. It ends on a flagpole like every other level;
   the castle finale of the original is the last big piece of 1-4 still missing.
@@ -488,8 +505,8 @@ with no airborne chain, the flagpole grab paid no height points (the slide alway
 one fixed high grab), and the music never hurried even though the `setMusicStep` tempo seam sat
 unused. What is still missing, player-visible:
 
-- **A five-enemy roster.** The game fields goombas, koopas, buzzy beetles, spinies and piranha
-  plants. The buzzy beetle (#9943) is the hard-shell koopa variant: stomp it into a shell and kick it
+- **A six-enemy roster.** The game fields goombas, koopas, buzzy beetles, spinies, hammer bros
+  and piranha plants. The buzzy beetle (#9943) is the hard-shell koopa variant: stomp it into a shell and kick it
   like any koopa shell, but it is immune to fireballs — the flame passes straight through, as in
   the original. It walks off ledges (koopa parity, and correct for the original's buzzy) and its
   shells never re-emerge, matching the clone's koopa shells. It lives in 1-2 only — the clone's
@@ -498,7 +515,12 @@ unused. What is still missing, player-visible:
   **any contact hurts Mario — a stomp is not safe, as with a goomba** — and only fire, a sliding
   shell or the star kill it; it never becomes a shell. It lives in 1-4 (the clone's castle, the
   original's spiny habitat), one per ground span at columns 30, 58, 104 and 126, clear of the lava
-  and the hanging walls. The original's worlds also walk in hammer bros, Lakitu's cloud and
+  and the hanging walls. The hammer bro (#10001) is the original's helmeted koopa: it paces its
+  post, hops clean verticals and throws an arcing hammer at Mario (the hammer hurts on contact
+  and passes through terrain and fireballs); a stomp kills it outright — it never becomes a
+  shell — and fire, a sliding shell or the star kill it. A pair lives in 1-1's late corridor
+  (columns 145/149), the clone's answer to the original's pairs-near-the-end placement.
+  The original's worlds also walk in Lakitu's cloud and
   Bullet Bills; those still do not exist here.
 - **No moving or half-solid platforms.** Every platform is a static tile: 1-3's athletic chains
   never move, and nothing can be stood on from below while being walked through from the side.
