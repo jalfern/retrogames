@@ -292,6 +292,27 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **Round 5 (scout slot c 2026-12-22, #10009): coverage closed, no new gap —
+  the rest ruled out by play:** ten browser sessions, zero pageerrors. Covered
+  for the first time: the phone legs end to end (tap-to-start, stick throttle +
+  steer, and the DRIFT chip on trusted CDP touch engaging the drift — driftT 33;
+  the tap must target the innermost face, the pad-bar wrapper rect is the miss
+  round 4's scout and this round's first pass both hit), the cup ceremony (arm →
+  leg 1 → GP point spacing + standings → break walks the next leg), and the
+  keyboard path as a player drives it: pure-pursuit aim on real keys lapped to
+  P4 at v 8.4 with max|lat| 54. Ruled out by play, with the law that covers
+  each: the organic-bot wall-pins were bot error (Node-measured: 0.4 s of held
+  steer = 71° of heading and ~120 u of lateral throw — full lock by design,
+  #1857's notch is the human middle); the wall-pin crawl-and-slide is
+  #1498 → #542 → #1718 with #8751's lesson firing (the bumps hold v under
+  stuckV); the seat dying at a cup break is #1637's law ("a seat is one leg"),
+  confirmed in code and in play; sandbank's browser world-speed is 60 ticks/s
+  (real-time), so the cup's slow legs are the sim's lap time, not a slow clock;
+  the prover finishes all four courses in Node (sandbank 9334 ticks, corkscomb
+  11882). Owned, not re-filed: the portrait wall-pin frame that loses the kart
+  behind the berm is #8624's burial family — a drive-reachable witness (same
+  state, aspect the only difference) is noted to that issue, and its
+  real-device pass still gates any renderer change.
 - **CLOSED (#9925 scout slot a 2026-12-22, round 4): the drift spark + dust
   trail never read on screen — the sim's signature feedback existed but the
   look didn't:** the pools drew every frame (`renderer.info.render.points` =

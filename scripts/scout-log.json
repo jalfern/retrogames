@@ -102,10 +102,10 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-22T07:28:12Z",
-    "found": 2,
-    "issues": [],
-    "note": "scout (COMET DRIFT HD round 4, #9925, slot a): played as a player - attract on real keys, organic 4-lap desktop race P7->P1 with zero pageerrors, held drift through corners on real keys. Found 2, one BUILT same session: the signature drift feedback (tier-tinted sparks + dust) never read on screen - pools drew every frame (1276 point primitives in renderer.info) but at the shipped sizes rasterized as ~9px additive smudges on bright sand; forced-size ring poke proved the pool sound, sizes raised (sparks 0.13->0.30, dust 0.42->0.62, lite 0.34/0.7) and verified on a real drift run at 1280x720 - gold trail + tan dust read on the WebGL2 path (every mobile browser). One OPEN: the WebGPU backend drops every point primitive silently (sparks, dust, stars) regardless of material/map/size/depthTest/order with CPU buffers proven alive - meshes survive, only Points vanish; next lane reproduces with a plain-red 22px Points and fixes the TSL-bloom path or falls back to streak quads. Phone legs + item-use beat not covered this session."
+    "last": "2026-12-22T13:42:00Z",
+    "found": 0,
+    "issues": ["#10009"],
+    "note": "scout (COMET DRIFT HD round 5, #10009, slot c): played as a player - 10 browser sessions, zero pageerrors. Coverage closed: phone legs both aspects end to end (tap-to-start, stick throttle+steer, DRIFT chip on trusted CDP touch engages drift - driftT 33; the tap rect must be the innermost face - the pad-bar wrapper is the miss round 4's scout hit too), the cup ceremony (arm, leg-1 prover win with GP point spacing + standings, break walks leg 2, seat-is-one-leg law #1637 confirmed in code and play), keyboard path via pure pursuit (P4, v 8.4, max|lat| 54 - the organic-bot failures before it were bot error: 0.4 s held steer = 71 deg + ~120 u lateral, Node-measured), WATCH prover won gulch 4 laps in-browser with ladder charge 110/tier 2 and finishes all four courses in Node (sandbank 9334 ticks, corkscomb 11882), sandbank browser world-speed 60 ticks/s = real-time, takeover + pause card + end table + splits hold. found 0: every beat works or is cited law (wall-pin crawl+slide #1498/#542/#1718/#8751; full-lock feel #1857/#431; seat-is-one-leg #1637). The portrait wall-pin frame that loses the kart behind the berm is owned #8624's burial family - drive-reachable witness noted to that issue (ledger 7952679672), not re-filed; its real-device pass still gates any renderer change."
   },
   "ArmorOptional": {
     "last": "2026-12-18T05:06Z",
