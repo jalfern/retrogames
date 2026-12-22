@@ -466,8 +466,35 @@ const BONUS = buildLevel({
     decor: { torches: [3, 10, 17, 22] },
 })
 
-// Linear progression is just 1-1; LEVEL_2 (underground) and BONUS are
-// pipe-reached detour rooms that warp you back into 1-1.
+// Hidden coin vault (entered via the marked pipe at 1-4 col 71) — #10133.
+// The castle's answer to the bonus room: same safe-room law (no enemies, ? blocks
+// that pay coins, a legible exit pipe), but it wears the castle palette — stone
+// floor, brick ceiling, torches — so it reads as a room INSIDE the dungeon, not
+// the overworld's bonus room in a dark skin. The reward is small on purpose:
+// nine ?-blocks plus a coin pair by the exit, half the BONUS room's density —
+// this is a breather on the way to Bowser, not a farm.
+const VAULT = buildLevel({
+    id: 'VAULT', cols: 26, bg: 'castle', bonus: true, exitCol: 22,
+    build(a) {
+        a.ground(0, 25)
+        a.row(0, 25, 2, BRICK)          // ceiling
+        a.wall(0, 3, 12)                // left wall
+        a.wall(25, 3, 12)               // right wall
+        // the vault's pay: ? blocks that pay coins when punched (BONUS's law)
+        for (let c = 4; c <= 14; c += 2) a.set(c, 9, QUESTION)
+        for (let c = 6; c <= 12; c += 3) a.set(c, 6, QUESTION)
+        a.pipe(22, 2)                   // exit pipe
+    },
+    coinArcs: [
+        { c: 17, r: 11 }, { c: 18, r: 11 }, { c: 19, r: 11 },
+    ],
+    enemies: [],
+    decor: { torches: [3, 10, 17, 24] },
+})
+
+// Linear progression is just 1-1; LEVEL_2 (underground), BONUS and VAULT are
+// pipe-reached detour rooms that warp you back (1-1 for the first two, 1-4 for
+// the vault — see vaultCol on LEVEL_4).
 // World 1-3 (athletic). The ground is the exception here rather than the rule: every
 // long gap is crossed on floating platforms, so PITS and PLATFORMS must agree exactly -
 // a gap with no platform over it is not a hard jump, it is an unavoidable death.
@@ -616,6 +643,10 @@ const LEVEL_3 = buildLevel({
 //            `npm run levelcheck` proves clearance against the real tilemap.
 const LEVEL_4 = buildLevel({
     id: '1-4', cols: 176, bg: 'castle', flagCol: 160, castleCol: 167,
+    // #10133: the warp zone — the marked pipe at 71-72 warps down to the VAULT
+    // coin room; the detour warps back to col 75 (vaultCol + 4, the open pocket
+    // east of wall 74 and west of firebar 80's sweep).
+    vaultCol: 71,
     lava: [[22, 25], [42, 46], [66, 70], [90, 94], [112, 116], [134, 138], [141, 154]],
     // #9943: the Bowser bridge — BRIDGE planks laid over lava[6]. Same span in
     // both fields: `lava` draws the fire and kills the fall, `bridge` names the
@@ -648,6 +679,12 @@ const LEVEL_4 = buildLevel({
         a.wall(18, 3, 9)
         a.wall(36, 3, 6); a.wall(38, 3, 9); a.wall(50, 9, 12); a.wall(52, 3, 9)
         a.wall(62, 3, 8); a.wall(74, 9, 12)
+        // #10133: the warp zone. A marked (gold) pipe at 71-72 — the landing spot of
+        // the certified jump over lava [66,70] — warps down to the VAULT coin room.
+        // Clear of firebar 57's sweep (cols 53-61) and firebar 80's sweep (cols 77-83);
+        // no enemy patrol reaches it (goomba 60 west of wall 62, koopa 84 east of
+        // wall 74). The pipe top is a certified surface: solid with two clear rows.
+        a.pipe(71, 2)
         a.wall(86, 3, 6); a.wall(98, 9, 12)
         a.wall(120, 3, 7)
         // Room 2's choice: the bricks at 24-27 (row 9) are the climb over lava 22-25 —
@@ -941,6 +978,9 @@ const SuperMarioGame = () => {
         }
         const enterBonus = () => warpDown(BONUS, LEVEL_1, (level.warpCol + 3))
         const enterUnder = () => warpDown(LEVEL_2, LEVEL_1, 158)
+        // #10133: the castle's warp zone — down the marked pipe at vaultCol, back
+        // to the open pocket at vaultCol + 4 (wall 74 blocks vaultCol + 3).
+        const enterVault = () => warpDown(VAULT, LEVEL_4, (level.vaultCol + 4))
         const completeLevel = () => {
             if (level.bonus || level.detour) warpUp()
             else levelClear()
@@ -2529,6 +2569,12 @@ const SuperMarioGame = () => {
                 enterUnder()
                 return
             }
+            // #10133: the marked pipe in 1-4's hazard approach — same down-press law.
+            if (level.vaultCol && mario.onGround && keys.down &&
+                Math.abs((mario.x + mario.w / 2) - (level.vaultCol * TILE + TILE)) < 18) {
+                enterVault()
+                return
+            }
             if (level.flagCol && mario.x + mario.w >= level.flagCol * TILE) {
                 // #9893: the cabinet pays for WHERE the pole is grabbed — the top
                 // of the mast 5000, the bottom 100. Record the touch height and
@@ -2639,9 +2685,13 @@ const SuperMarioGame = () => {
             } else if (t === PIPE) {
                 const isWarp = level.warpCol && (c === level.warpCol || c === level.warpCol + 1)
                 const isUnder = level.downCol && (c === level.downCol || c === level.downCol + 1)
-                const pc = isWarp ? '#e0a000' : isUnder ? '#5030c0' : P.pipe
-                const pl = isWarp ? '#ffe888' : isUnder ? '#b89cff' : P.pipeLight
-                const pd = isWarp ? '#8a5a00' : isUnder ? '#2a1870' : P.pipeDark
+                // #10133: the vault pipe wears the warp gold — one signal, one
+                // meaning: a gold pipe is a pipe that warps to a room that pays.
+                const isVault = level.vaultCol && (c === level.vaultCol || c === level.vaultCol + 1)
+                const gold = isWarp || isVault
+                const pc = gold ? '#e0a000' : isUnder ? '#5030c0' : P.pipe
+                const pl = gold ? '#ffe888' : isUnder ? '#b89cff' : P.pipeLight
+                const pd = gold ? '#8a5a00' : isUnder ? '#2a1870' : P.pipeDark
                 const up = level.grid[r - 1] && level.grid[r - 1][c] === PIPE
                 const rightIsPipe = level.grid[r][c + 1] === PIPE
                 if (!up) {
@@ -3611,6 +3661,15 @@ const SuperMarioGame = () => {
                     ctx.beginPath(); ctx.moveTo(sx - 5, ay); ctx.lineTo(sx + 5, ay); ctx.lineTo(sx, ay + 8); ctx.closePath(); ctx.fill()
                 }
             }
+            // vault pipe hint (#10133): the same gold arrow, over the 2-tile pipe
+            if (level.vaultCol && (state === 'play' || state === 'intro')) {
+                const sx = level.vaultCol * TILE + TILE - cam
+                if (sx > -20 && sx < VIEW_W + 40) {
+                    const ay = 11 * TILE - 15 + Math.sin(tick * 0.12) * 3
+                    ctx.fillStyle = '#ffe888'
+                    ctx.beginPath(); ctx.moveTo(sx - 5, ay); ctx.lineTo(sx + 5, ay); ctx.lineTo(sx, ay + 8); ctx.closePath(); ctx.fill()
+                }
+            }
             // underground pipe hint (bobbing down-arrow above the purple pipe)
             if (level.downCol && (state === 'play' || state === 'intro')) {
                 const sx = level.downCol * TILE + TILE - cam
@@ -3911,6 +3970,7 @@ const SuperMarioGame = () => {
                 gotoLevel: (i) => { if (LEVELS[i]) { loadLevel(i, true); state = 'play' } },
                 enterBonus: () => { if (state === 'intro') state = 'play'; enterBonus() },
                 enterUnder: () => { if (state === 'intro') state = 'play'; enterUnder() },
+                enterVault: () => { if (state === 'intro') state = 'play'; enterVault() },
                 warpUp: () => { warpUp() },
                 isDetour: () => !!(level && (level.bonus || level.detour)),
                 plants: () => enemies.filter(e => e.type === 'plant').map(e => ({
@@ -3956,7 +4016,7 @@ const SuperMarioGame = () => {
                 liftCoins: () => coinsArr.filter(co => co.lift).map(co => ({
                     col: +(co.x / TILE).toFixed(2), y: co.y, taken: !!co.taken,
                 })),
-                levelInfo: () => ({ id: level.id, bg: level.bg, cols: level.cols, flagCol: level.flagCol, castleCol: level.castleCol, lava: level.lava || [], firebars: (level.firebars || []).length, axeCol: level.axeCol || 0, bridge: level.bridge || null }),
+                levelInfo: () => ({ id: level.id, bg: level.bg, cols: level.cols, flagCol: level.flagCol, castleCol: level.castleCol, lava: level.lava || [], firebars: (level.firebars || []).length, axeCol: level.axeCol || 0, bridge: level.bridge || null, vaultCol: level.vaultCol || 0 }),
                 // #9943: Bowser and his breath, so scripts/bowsercheck.mjs can
                 // prove the immunity laws (fire consumed, star passes, stomp
                 // hurts) and the axe-only kill (bridge falls, he goes with it).

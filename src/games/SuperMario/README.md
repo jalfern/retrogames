@@ -258,8 +258,9 @@ isDetour() plants() enemies() powerups() lifts() liftCoins() musicState() musicP
 ## Worlds 1-3 and 1-4
 
 The progression is `LEVELS = [LEVEL_1, LEVEL_3, LEVEL_4]` — clear 1-4 and the game ends
-(`advanceLevel` falls through to `state = 'win'`). 1-2 and the bonus room are deliberately
-*not* in `LEVELS`: they are pipe detours that warp back, exactly how the original reaches them.
+(`advanceLevel` falls through to `state = 'win'`). 1-2, the bonus room and the vault are
+deliberately *not* in `LEVELS`: they are pipe detours that warp back, exactly how the
+original reaches them.
 
 **1-3 (athhetic)** inverts the usual contract — the ground is the exception, not the rule.
 Every long gap is crossed on floating platforms at alternating heights, so the coin trail
@@ -344,6 +345,23 @@ standable deck, deterministic tap-jump mount) is the regression — fail-proven 
 deck one column west, which reddens the run-up pin. The mount probe dispatches its Space tap
 in-page on an 8ms poll of `getState().x` (the key listeners live on `window`), so there is
 no CDP round-trip to race the jump latch.
+
+**The warp zone (#10133).** The open half of #10113's brief: a pipe detour in the hazard
+approach before the bridge. A marked (gold) pipe at 1-4 cols 71-72 (`vaultCol: 71`) — the
+landing spot of the certified jump over lava [66,70] — takes a Down press down to the
+**VAULT**, the castle-palette coin room: stone floor, brick ceiling, torches, nine ?-blocks
+plus a coin pair by the exit, exit pipe at col 22, no enemies (BONUS's safe-room law). The
+exit's `completeLevel` routes the detour home (`warpUp`) to col 75 (`vaultCol + 4`), the
+open pocket east of wall 74 and west of firebar 80's sweep. Gold is one signal language:
+the same pipe colors and bobbing arrow as 1-1's warp pipe — a gold pipe is a pipe that
+warps to a room that pays. The pipe sits outside both firebar sweeps (57: cols 53-61;
+80: cols 77-83) and no enemy patrol reaches it; its top is a certified surface (solid,
+two clear rows above). The reward is small on purpose — half the BONUS room's density —
+a breather on the way to Bowser, not a farm; re-entry is possible (hop wall 74, re-cross
+the lava), which is the era's law: a bonus room pays every visit. `mariocheck`'s warp leg
+(5 pins: geometry, real-key descent, the payout, the warp home with power kept, and a
+negative control off the pipe) is the regression — fail-proven by moving `vaultCol` one
+column east, which reddens the geometry and descent pins.
 
 **The Bowser fight (#9943).** The castle finale runs on the original's laws. The bridge is a
 declared `BRIDGE` (tile 8) span — cols 141–154, the last stretch before the flag — laid over
@@ -574,10 +592,11 @@ a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase 
   original's laws (fire consumed on him, star passes through, any contact hurts, the axe at
   col 155 is the one kill — the bridge drops and he falls with it, no score), and a death
   reloads the fight whole. Engine notes in **Worlds 1-3 and 1-4** above; `npm run bowsercheck`
-  (19 assertions, fail-proven) is the regression. What 1-4 still lacks of the original: the
-  warp zones before the bridge — the maze rooms shipped in #10113.
-- `LEVELS = [LEVEL_1, LEVEL_3, LEVEL_4]`. 1-2 and the bonus room stay pipe detours that
-  warp back, which is also how the original reaches them.
+  (19 assertions, fail-proven) is the regression. The warp zones before the bridge shipped
+  in two halves: the maze rooms (#10113) and the marked pipe to the coin vault (#10133).
+- `LEVELS = [LEVEL_1, LEVEL_3, LEVEL_4]`. 1-2, the bonus room and the vault stay pipe
+  detours that warp back — the first two exactly how the original reaches them, the
+  vault in the game's own warp language (#10133; the original's 1-4 has no pipes).
   so "WORLD 1-1 CLEAR" leads nowhere — 1-3 (athletic) and 1-4 (castle) would close World 1.
 
 ## Super Mario
@@ -672,5 +691,5 @@ unused. What is still missing, player-visible:
 - **SHIPPED (#10056) — Bowser, the bridge and the axe shipped.** The castle finale no longer
   ends on a flagpole: the BRIDGE span over the last lava pool, Bowser patrolling on the
   original's laws, the axe at col 155 as the one kill. Engine notes in **Worlds 1-3 and
-  1-4** above; `npm run bowsercheck` is the regression. What 1-4 still lacks of the
-  original: the warp zones before the bridge — the maze rooms shipped in #10113.
+  1-4** above; `npm run bowsercheck` is the regression. The warp zones before the bridge
+  shipped in two halves: the maze rooms (#10113) and the pipe to the coin vault (#10133).

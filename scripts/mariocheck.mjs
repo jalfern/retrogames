@@ -1486,5 +1486,129 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     }
 }
 
+// ---- #10133: the 1-4 warp zone — the marked pipe warps to the vault and back ----
+// Laws the pins hold: the pipe stands exactly on vaultCol (rows 11-12, open above,
+// ground below) clear of the lava pool and both firebar sweeps, and the return
+// pocket at col 75 is open ground; a real Down press on the pipe descends into the
+// VAULT (a detour room); the vault pays (a punched ?-block adds a coin and turns
+// to USED); walking east to the exit pipe warps home to 1-4 at col 75 with power
+// and lives kept; and a Down press anywhere else warps nothing — the trigger is
+// the pipe, not a global crouch.
+{
+    const toCastle = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+        await page.evaluate(() => window.__marioTest.gotoLevel(2))
+        await page.waitForTimeout(200)
+    }
+    const cellAt = (c, rr) => page.evaluate(([c, rr]) => window.__marioTest.cell(c, rr), [c, rr])
+    const st = () => page.evaluate(() => window.__marioTest.getState())
+
+    // Pin 1 — the geometry: PIPE at (71..72, 11..12) on ground, rows 9-10 open
+    // above (the stand law), lava [66,70] still a hole west of it, and the col-75
+    // return pocket open at rows 9-12 over ground. The pipe must sit exactly on
+    // vaultCol: the entry trigger is positional, so a pipe off the declared column
+    // is a dead warp.
+    await toCastle()
+    const info = await page.evaluate(() => window.__marioTest.levelInfo())
+    let pipeOk = info.vaultCol === 71
+    for (const c of [71, 72]) for (const rr of [11, 12]) if ((await cellAt(c, rr)) !== 6) pipeOk = false
+    for (const c of [71, 72]) for (const rr of [9, 10]) if ((await cellAt(c, rr)) !== 0) pipeOk = false
+    for (const c of [71, 72]) if ((await cellAt(c, 13)) !== 1) pipeOk = false
+    let lavaOk = true
+    for (let c = 66; c <= 70; c++) if ((await cellAt(c, 13)) !== 0) lavaOk = false
+    let pocketOk = (await cellAt(75, 13)) === 1
+    for (let rr = 9; rr <= 12; rr++) if ((await cellAt(75, rr)) !== 0) pocketOk = false
+    r.check('[warp 1-4] the marked pipe stands at cols 71-72 over ground, clear of the lava',
+        pipeOk && lavaOk && pocketOk,
+        `vaultCol=${info.vaultCol} pipe=${pipeOk} lavaHole=${lavaOk} pocket75=${pocketOk}`)
+
+    // Pin 2 — the real descent: big Mario (the maze law — a wandering foe costs
+    // size, not the pin), settled on the pipe top, a real ArrowDown. The warp is
+    // 34 ticks of descent, then the VAULT loads as a detour room.
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.teleport(71, 11))
+    await page.waitForTimeout(250)
+    await page.keyboard.down('ArrowDown')
+    let descended = true
+    try {
+        await page.waitForFunction(() => window.__marioTest.getState().level === 'VAULT', null, { timeout: 8000 })
+    } catch { descended = false }
+    await page.keyboard.up('ArrowDown')
+    await page.waitForTimeout(300)
+    {
+        const s = await st()
+        const detour = await page.evaluate(() => window.__marioTest.isDetour())
+        r.check('[warp 1-4] pressing down on the marked pipe warps into the vault',
+            descended && s.level === 'VAULT' && s.state === 'play' && detour && s.lives === 3,
+            `level=${s.level} state=${s.state} detour=${detour} lives=${s.lives}`)
+    }
+
+    // Pin 3 — the vault pays: the punched ?-block at (4,9) adds a coin and turns
+    // to USED (BONUS's law, in the castle's room). The star leg's punch pattern:
+    // teleport under the block, settle for the jump latch, press Space.
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.enterVault())
+    await page.waitForFunction(() => window.__marioTest.getState().level === 'VAULT', null, { timeout: 8000 })
+    await page.waitForTimeout(200)
+    {
+        const before = (await st()).coins
+        await page.evaluate(() => window.__marioTest.teleport(4, 13))
+        await page.waitForTimeout(200)
+        await page.keyboard.press('Space')
+        let paid = true
+        try {
+            await page.waitForFunction(() => window.__marioTest.cell(4, 9) === 5, null, { timeout: 4000 })
+        } catch { paid = false }
+        const after = await st()
+        r.check('[warp 1-4] the vault pays: a punched ?-block adds a coin',
+            paid && after.coins === before + 1 && after.lives === 3,
+            `paid=${paid} coins ${before}->${after.coins}`)
+    }
+
+    // Pin 4 — the way home: walk east to the exit pipe; completeLevel routes the
+    // detour back — warpUp lands Mario on the open pocket at col 75, power kept.
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.enterVault())
+    await page.waitForFunction(() => window.__marioTest.getState().level === 'VAULT', null, { timeout: 8000 })
+    await page.waitForTimeout(200)
+    await page.keyboard.down('ArrowRight')
+    let homed = true
+    try {
+        await page.waitForFunction(() => {
+            const s = window.__marioTest.getState()
+            return s.level === '1-4' && s.state === 'play' && s.onGround && s.col >= 74 && s.col <= 77
+        }, null, { timeout: 12000 })
+    } catch { homed = false }
+    await page.keyboard.up('ArrowRight')
+    await page.waitForTimeout(300)
+    {
+        const s = await st()
+        r.check('[warp 1-4] walking to the exit pipe warps home to 1-4 at col 75',
+            homed && s.level === '1-4' && s.state === 'play' && s.col >= 74 && s.col <= 77 &&
+            s.onGround && s.power === 'big' && s.lives === 3,
+            `level=${s.level} col=${s.col} power=${s.power} lives=${s.lives} onGround=${s.onGround}`)
+    }
+
+    // Pin 5 — the negative control: a Down press on open ground west of the lava
+    // warps nothing. The trigger is the pipe's column, not a global crouch.
+    await toCastle()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.evaluate(() => window.__marioTest.teleport(65, 13))
+    await page.waitForTimeout(250)
+    await page.keyboard.down('ArrowDown')
+    await page.waitForTimeout(400)
+    await page.keyboard.up('ArrowDown')
+    {
+        const s = await st()
+        r.check('[warp 1-4] a down press off the pipe warps nothing',
+            s.level === '1-4' && s.state === 'play' && s.lives === 3,
+            `level=${s.level} state=${s.state} lives=${s.lives}`)
+    }
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
