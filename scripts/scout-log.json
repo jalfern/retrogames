@@ -36,7 +36,11 @@
     "last": "2026-12-22T16:45:00Z",
     "found": 0,
     "note": "scout round 14 (#10038, slot e): full player pass - attract cold load, desktop organic run on real keys (charge law read live: hold drinks to 33 with the stream blocked, release bites), left-edge grind rings PILOT OUT with the CPU wing carrying the stage, fixture tour (Phase-2 twin cores 8/8, Dobkeratops bridgehead, taken road gate, loop-3 curtain), and both phone legs on trusted CDP touch - rotate card PLAY IN PORTRAIT tap-through, tap-to-start, d-pad in all five directions with the dispatched-arrow trace read off the window, FIRE tap AND hold (charge 0->70 on touch), BOMB (purse 3->2, burst alive ~300ms), POD deploy->recall, WEAR nose->tail, 7-page ops card and RESUME on tap; zero pageerrors. found 0 - six stumble surfaces ruled out and recorded in the README so round 15 does not re-hunt them: the portrait d-pad first-hold dead read was a driver/timing artifact (all five directions fire at -0.32 box offset on repeat), the portrait letterbox voids are the shared shell scaling law (DonkeyKong round 1), the BOMB burst lives ~300ms so sample at 100ms, THROW-on-touch rode the same dispatch path as the BOMB/POD/WEAR chips that all answered, the duelist fixture vanishes ~1s in because the WING volley kills it (lawful, soft to vulcan x2), and the loop-3 finale fixture reading the road gate was route:1 leaking between setup calls.",
-    "issues": ["#9996", "#10002", "#10038"]
+    "issues": [
+      "#9996",
+      "#10002",
+      "#10038"
+    ]
   },
   "Arkanoid": {
     "last": "2026-12-15T15:10:00Z",
@@ -56,17 +60,18 @@
     "note": "scout (SCOUT TIDAL RUSH round 6, #10049, slot c): player pass - desktop 1280x720 sunny race on real keys with craft()-probe gate-seeking hands to the finish card + a storm leg to its card, then 390x844 phone on trusted touch rotated to landscape; zero pageerrors, tidaldrive green first. found 0 new player-visible gaps; re-confirmed the round-4 headland bullet at play distance in every frame family and BUILT it same session: the headland + island-rock materials ride the shared FogExp2 grid at 0.62x density (art.js LAND fog law, onBeforeCompile on the stable fog_fragment include + distinct program cache key) so the look page's deep green survives the horizon, palette deepened (veg 0x1e4634/0x173a2c/0x0f271c, ridge rock 0x5f6a61, sand waterline bright), #8564 fine ridge at double gain so the skyline reads as crags; sea, buoys, pier, sim and HUD byte-identical; 690/690 pins green, mutants landfogfull + landpale caught; before/after frames: arctic-white domes in, ridge-lined deep-green headlands out, storm domes to bruised-slate silhouettes."
   },
   "DoubleDragon": {
-    "last": "2026-12-22T13:31:44Z",
-    "found": 0,
-    "note": "scout (SCOUT DOUBLE DRAGON round 11, slot e, #10014): played as a player - attract cold load, the kidnapping movie on real keys, an organic street/site/factory wave run on real keys (walk-to-trigger, jab/kick exchanges, gauge slices), warp surveys of all four places plus the duel and Willy legs (BOSS bar, held poses), the ropes cut -> cheer -> ending card -> LOOP 2 gold pill on desktop, and TRUE-TOUCH phone legs in BOTH orientations on CDP trusted touch (d-pad hold walked x 40->309 portrait and landscape, punch taps landed, zero page errors); ddragoncheck 621/621 green as the instrument. found 0 player-visible gaps: the one anomaly chased (a 3/5 gauge and a running clock on the LOOP 2 frame) traced to the DEV warp jump - setup({warp:'marian'}) leaves waveIdx mid-table so a pending wave walked into lap 2, while every natural loop runs clearField, which refills the meter and empties the field (code + the #8969/#9299 pins); rounds 8-10 stand.",
+    "last": "2026-12-22T16:45:35Z",
+    "found": 1,
+    "note": "scout (SCOUT DOUBLE DRAGON round 12, slot c, #10069): played as a player - attract cold load, the kidnapping movie on real keys (skipped by the second tap, per the movie's own law), an organic street walk-to-trigger on real keys (wave 1 at x~365, gauge slices, downed men, score pips, the between-wave breath), a five-leg closer survey (champion, abobo, MACK, VANCE, Willy - BOSS bar and held poses on every leg, zero page errors), and TRUE-TOUCH phone legs in BOTH orientations on CDP trusted touch (portrait d-pad hold walked x 40->222 with a wave triggering, punch taps landed, landscape walked x->312). ddragoncheck 621/621 green as the instrument. The movie's live-step behind the curtain (enemies in staged states, tick rewind at endIntro) re-verified as the #2891 design, not a gap. found 1 player-visible gap, wrapper-owned so NOT a README bullet: on a landscape phone the pad band reserve shrinks the canvas to 320x224 (71,680 px2) although the side pad never overlaps the canvas column - 3.03x the playfield area lost; measured at 844x390, --vcpad-h 188px, canvas would be 557x390 released. Filed as bug #10073 with the root cause (VirtualControls #8920 publishes innerHeight - padLayerTop; wrappers reserve it full-width) and the fix shape; rounds 8-11 stand.",
     "issues": [
+      "#10014",
+      "#10073",
       "#8970",
       "#9153",
       "#9218",
       "#9291",
       "#9355",
-      "#9978",
-      "#10014"
+      "#9978"
     ]
   },
   "Emberwood": {
