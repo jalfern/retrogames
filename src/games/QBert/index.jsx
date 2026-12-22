@@ -21,7 +21,7 @@ import { makeGame, step, padDiagonals, stateHash, cubeXY, bonusXY, BONUS_FIELD, 
 import { plan } from './planner.js'
 import { sfxFor } from './sound.js'
 import {
-    bertFrame, BERT_LAND_TICKS, DISC_FRAMES, DISC_R, DISC_RY, textWidth,
+    bertFrame, BERT_LAND_TICKS, bertTuft, DISC_FRAMES, DISC_R, DISC_RY, textWidth,
     HW, HH, BALL_FRAMES, BALL_W,
 } from './art.js'
 import { PAINTERS, SKIN_IDS, skinFromLocation, rememberSkin } from './reimagined.js'
@@ -249,7 +249,10 @@ const QBertGame = () => {
                 else if (p.hop) { ph = p.hop.tr < p.hop.fr ? 'up' : 'down'; k = p.hop.t / HOP_TICKS }
                 else if (!p.ride && p.lastLandDown && s.tick - s.lastLandTick < BERT_LAND_TICKS) { ph = 'land'; k = (s.tick - s.lastLandTick) / BERT_LAND_TICKS }
                 const bp = bertPos(s)
-                ctx.drawImage(PA.bertSprite(bertFrame(ph, k), p.facing), Math.round(bp.x - 9), Math.round(bp.y - 14))
+                // the crown tuft rides the hop schedule (ART.md Rule 2): the
+                // idle breath sway is a tick-parity step, never a free clock
+                const tuft = bertTuft(ph, k, ph === 'idle' ? Math.floor(s.tick / 30) % 2 : 0)
+                ctx.drawImage(PA.bertSprite(bertFrame(ph, k), p.facing, tuft), Math.round(bp.x - 9), Math.round(bp.y - 14))
                 if (p.dying > 0 && s.balloon) {
                     const bw = textWidth(s.balloon, 1) + 6
                     const bx = Math.round(bp.x - bw / 2), by = Math.round(bp.y - 30)

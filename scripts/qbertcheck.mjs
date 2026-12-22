@@ -18,7 +18,7 @@ import {
 import { plan } from '../src/games/QBert/planner.js'
 import { sfxFor, VOICED, SILENT } from '../src/games/QBert/sound.js'
 import { MUSIC } from '../src/utils/AudioController.js'
-import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY } from '../src/games/QBert/art.js'
+import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, bertTuft, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY } from '../src/games/QBert/art.js'
 import { PAINTERS, VAULT_FLOOR_Y } from '../src/games/QBert/reimagined.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/QBert/attract.js'
@@ -515,6 +515,33 @@ r.check('the apex has exactly the two down-diagonal neighbours', JSON.stringify(
     r.check('every pose stays inside the 18x20 sprite (feet, body and splay in bounds)',
         BERT_GEO.every((g) => g.fy + 3 <= 21 && g.fy - g.bh >= 6 && 1 - g.splay >= 0 && 11 + g.splay + 6 <= 18),
         JSON.stringify(BERT_GEO.map((g) => [g.fy, g.bh, g.splay])))
+}
+
+// ART.md Rule 2 (#7548): the hero carries something that trails, sways or
+// settles after the motion ends — Q*BERT's crown tuft. bertTuft is the PURE
+// lag schedule (like bertFrame/ballScale): dragged against the rise, fluffed
+// at the apex, streamed over on the stretch, pressed flat by the squash,
+// still streaming on the recover, settled to neutral on idle with a two-step
+// breath sway. A dead crest (one lean for every beat) or a crest that never
+// settles goes red.
+{
+    const rise = bertTuft('up', 0.25), apex = bertTuft('up', 0.75), down = bertTuft('down', 0.5)
+    const squash = bertTuft('land', 0.25), recover = bertTuft('land', 0.75)
+    const idle0 = bertTuft('idle', 0, 0), idle1 = bertTuft('idle', 0, 1), dying = bertTuft('dying', 0)
+    r.check('the tuft lags the hop: dragged down on the rise, fluffed at the apex, streamed over on the stretch',
+        rise.dy === 2 && apex.dy === -1 && down.dy === -2, JSON.stringify([rise, apex, down]))
+    r.check('the squash presses the tuft flat and the recover lets it hang (it never leads the body)',
+        squash.dy === 3 && recover.dy === 1, JSON.stringify([squash, recover]))
+    r.check('the tuft settles to neutral once the motion ends, and breathes while idle',
+        idle0.dy === 0 && idle0.dx === 0 && idle1.dy === -1 && recover.dy !== idle0.dy, JSON.stringify([idle0, idle1, recover]))
+    r.check('the dying tuft droops limp', dying.dx === -1 && dying.dy === 3, JSON.stringify(dying))
+    const beats = [rise, apex, down, squash, recover, idle0, idle1, dying]
+    r.check('every tuft beat is distinct (a static crest goes red)',
+        new Set(beats.map((t) => `${t.dx},${t.dy}`)).size === beats.length, JSON.stringify(beats.map((t) => [t.dx, t.dy])))
+    r.check('the tuft stays inside the sprite box (|dx| <= 1, -2 <= dy <= 3)',
+        beats.every((t) => Math.abs(t.dx) <= 1 && t.dy >= -2 && t.dy <= 3), JSON.stringify(beats.map((t) => [t.dx, t.dy])))
+    r.check('the breath sway only breathes idle (hop beats ignore the clock)',
+        bertTuft('up', 0.25, 1).dy === rise.dy && bertTuft('land', 0.25, 1).dy === squash.dy, '')
 }
 
 // --------------------------------------------------- the disc + snake lure ----
