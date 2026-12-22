@@ -623,6 +623,15 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#8650 the interlude names the heat time', jsx.includes('heatEndUi.t / 60'))
     ok('#8650 the end sheet names the heat times', jsx.includes('HEAT TIMES'))
 }
+{ // #9829 bullet 3 unit: the interlude band never reads two times at once —
+  // the ride-out timer (g.heatT, reset to 0 at heatEnd for the sim's own book)
+  // is not a race clock; the band freezes on the booked finish time, and the
+  // finished rider's frozen speed dims to the stale language instead of
+  // reading as a live number that never was. Chrome-only: the sim never sees it.
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#9829 the interlude clock freezes on the booked finish time', jsx.includes("g.phase === 'heatEnd' ? fmtTime(g.riders[0].finishT / 60) : fmtTime(g.heatT / 60)"))
+    ok('#9829 the finished speed dims to the stale language', (jsx.match(/g\.phase === 'heatEnd' \? '0\.35' : '1'/g) || []).length === 2)
+}
 { // #7764: a classified rider crossing during the pause does not double-book
     const g = makeGame('race'); run(g, 181); clear(g)
     const finishS = g.course.finish * DS
