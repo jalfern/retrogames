@@ -488,7 +488,13 @@ void main(){
         // falloff reach, ring spread, ring count and silhouette height all
         // follow, silhouette density held near the perch's.
         const k = Math.max(1, viewH / BASE_VIEW_H)
-        const geo = new THREE.PlaneGeometry(760, 980, 24, 30)
+        // #9799 scout round 15 (phone leg): round 13 scaled the falloff reach
+        // and the ring with k but the PLANE stayed 760x980, so at portrait the
+        // grain and the silhouettes ran out inside the visible margin — the
+        // margin read as a stamp on dead space again. The plane (and its grain
+        // density, so texels stay perch-sized) follow k; at the perch k=1 every
+        // byte is unchanged.
+        const geo = new THREE.PlaneGeometry(760 * k, 980 * k, 24, 30)
         const pos = geo.attributes.position
         const col = []
         for (let i = 0; i < pos.count; i++) {
@@ -500,7 +506,7 @@ void main(){
         }
         geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
         const tex = T('skirt')
-        if (tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(10, 13) }
+        if (tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(10 * k, 13 * k) }
         const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: tone.ground, map: tex || undefined, vertexColors: true }))
         m.position.set(cx, cy, -1.6)
         skirtGroup.add(m)
@@ -565,8 +571,16 @@ void main(){
         buildSkirt(id, s, dark)
         // #5716 art pass: the daytime void behind the island was slate blue
         // (#22305a) — the "navy" half of the frame that fought the declared
-        // dusk-amber vale. Warm dusk plum so the lit island reads against it.
-        scene.background = new THREE.Color(summit ? '#584a3e' : snow ? '#8b98ad' : dark ? '#0d0b14' : '#352631')
+        // dusk-amber vale. #9799 scout round 15 (phone leg): on a phone
+        // portrait (#959 grows viewH to ~606) the tilted frustum's bottom-edge
+        // rays start BELOW the skirt plane and descend away from it — they hit
+        // nothing at any plane extent, so the clear colour showed as a dead
+        // band under the island on every portrait screen. The clear colour now
+        // wears the skirt's own outer falloff stop (ground x 0.22, the same
+        // value the vertex colours bottom out at), so that band reads as the
+        // margin continuing instead of dead plum. Landscape perch unchanged in
+        // practice: its frame is fully skirt-covered, the clear never shows.
+        scene.background = new THREE.Color(skirtTone(s, dark).ground).multiplyScalar(0.22)
         hemi.color.set(summit ? 0xe4d0b2 : snow ? 0xcfd9e6 : 0xd8b49a)
         hemi.groundColor.set(summit ? 0x4e4438 : snow ? 0x59616e : 0x463422)
         hemi.intensity = summit ? 1.3 : snow ? 0.95 : dark ? 0.62 : 1.15
