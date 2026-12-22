@@ -231,7 +231,8 @@ attract, the hammer detour, the beast band, the bore, the thief's window,
 the shoulder stack, and the phone pad ownership matrix. Player-visible gaps
 against the NES original (Ice Climber, 1984), worst first:
 
-- **The floor was one marcher, and the hammer answered it.** Every mountain
+- **SHIPPED (#9969).** The floor was one marcher, and the hammer answered it.
+  Every mountain
   walked a single tri-wave patroller, and the hammer post — a detour that is
   never a gamble, on every mountain — hands out a self-swinging shield that
   stuns it on arrival: a real-key run walked the band unscathed with the
