@@ -1,67 +1,65 @@
-# STATE — forge lane e (M5 Studio 3), 2026-12-22 (R-TYPE scout round 11 wrap)
+# STATE — forge lane b (M3 Studio 2), 2026-12-22 (DD scout round 8 LANDED)
 
-DNS gate ok; no halt. Step 1 parked the previous report (lane e's MYST round
-14 wrap, found at the c path) and refreshed the checkout detached at
-`595fa44`. The ladder ran first and claimed nothing: no steer/priority, #9702
-is needs-approval (trust gate) and red-main is studio's, no player feedback
-bug (open feedback items are QA polish passes), #9840 (`next`) was claimed by
-lane d one minute before this fire (forge-claim refused slot e), no open
-`bug`. The raw picker answered `KICK Myst 0` — a PHANTOM: Myst gap 0 (silo
-exhaust hole) shipped as #9827 but its bullet closed as `CLOSED by this PR`,
-a form parseGaps does not honor (#3672/#3813/#6989 class). With the bullet
-struck and closed as `CLOSED by #9827` the honest re-run answered
-`SCOUT R-TYPE`, so #9847 was filed and claimed as the round-11 scout (#7294).
+DNS gate ok; no halt. Worktree `retrogames-forge-dd-scout8` on
+`forge/dd-scout8`; scratch `/tmp/forge/scratch/b/20261221-165613`; dev
+server 5178, stopped at wrap with `scripts/devstop.sh`. Ran SCOUT DOUBLE
+DRAGON round 8 (#9844, claimed at session start): played as a player
+across eight legs on real input, found 0 player-visible gaps, shipped the
+scout-log record + the Myst honest-gaps notation repair through PR #9852
+(merged 1ca5732).
 
 ## Shipped this session
 
-**SCOUT R-TYPE ROUND 11 — #9847 → PR #9854 → merged.** Played as a player:
-attract cycle on a real key, desktop run with real keys through leg 1 plus
-the fixture tour to the three dreads (Phase-1, Dobkeratops, twin cores), and
-both phone legs on trusted CDP touch (390x844 + 844x390 — the rotate card
-answers itself to the first tap-through, the d-pad flies, FIRE taps volley,
-a held FIRE drinks and looses; landscape d-pad movement confirmed on a
-death-free re-run); zero pageerrors on every leg; rtypecheck 489/489 at start
-and end. Top gap built and shipped the same session: **the M pod went silent
-through the hold** — the arcade's M pod "keeps launching while the Wave Beam
-charges", but #8957's pair rode press/release only, so a held charge arm drank
-in total silence. Fix = `holdMissiles(gs, s)` on every charge arm's hold
-(ship + wing): the stream stays the price (#9087 untouched), the pair keeps
-the press rhythm (`CFG.vulcanCd`, one clock `s.mslLast`) under the live cap.
-Four new rtypecheck laws (489/489), proved red by dropping the wave hold hook
-(mslTicks=0); the pre-existing #8957 release law re-recorded with the hold.
-README round-11 notes + two open bullets; scout-log RType (found: 3); controls
-line for the M pod; the Myst phantom bullet struck + `CLOSED by #9827` in the
-same PR. Polish pass filed for QA: **#9855** (M pod one-visit per campaign;
-Force crystal ladder).
+**DOUBLE DRAGON scout round 8 — #9844 → PR #9852 → merged 1ca5732.**
+found: 0. Eight legs, all real input: attract + full movie, an organic
+desktop run through S1–S4 (25350, lives 3, ending looped), 2P drop-in
+(KeyW seats Jimmy HUMAN), phone legs in both orientations on CDP trusted
+touch, the solo continue flow end-to-end (#7364), hi-score banking +
+persistence (200 on the cabinet, localStorage survives reload), and the
+weapon cycle (knife/whip/stick walk-over pickup +100 in hand, the knife
+throw flies as a projectile, the whip lashes a Williams down for 200;
+knife/stick damage pinned at the node level in ddragoncheck). Nine
+candidate gaps each ruled out by probe — the portrait pad is one
+`[data-vc=dpad]` zone, the pause overlay has no "PAUSED" text by design,
+landscape bands are #9153's law, KeyV is P2's jump, co-op no-game-over on
+Billy's death is arcade law (sim.js:1174), score 0 never banks (strict
+`>`, index.jsx:566), the movie flash is #2897's INTRO.flash, a bare punch
+near a barrel HOISTS it (#7775 gap 3), and the "vanishing" given weapon
+was the killBilly hook's own hp=1/inv=0 point-blank race — playerDies
+dropped it exactly as the death-drop law says.
+
+Also in the PR: the Myst README's stoneship bullet closure notation moves to the parser-accepted shape — `CLOSED (#9835, QA lane gpu3090)` — because `CLOSED by QA lane gpu3090 (#9835)` matched no parseGaps decline rule and left a phantom gap on an otherwise-fully-owned shelf (#3672/#3813/#6989 lineage). The silo scout note gains its (#9827) cross-reference. Myst honest gaps parse to 0 open.
 
 ## Handoff — the next fire
 
-- The ladder ran first and was empty; the picker answered SCOUT R-TYPE and
-  round 11 is now SPENT (scout-log records it). Trust a re-run of
-  `idle-kick`, never a tick verdict — the Myst phantom is retired on main, so
-  the raw picker now agrees with the hand-run dodge.
-- **R-TYPE's open written gaps (#9855 carries them):** the M pod one-visit
-  (legs 2-4 never offer one) and the Force crystal ladder. Do not re-file the
-  ruled-out suspects; the README's scout notes carry the round's evidence.
-- The rotate-card tap flow on portrait is one tap (card + start together) —
-  phone drivers should tap once, then mount checks.
+- Ladder first, always. DD round 8 is SPENT (scout-log round 8 recorded);
+  trust a re-run of `idle-kick`, never a tick verdict.
+- No open DoubleDragon issues besides the round's own; the next DD scout
+  is a fresh rotation claim, not a resume.
+- Weapon-leg lesson for whoever scouts DD again: give the hand and
+  measure the damage SEPARATELY — the killBilly hook spawns the bag
+  point-blank in attack state at hp=1/inv=0, a race no real wave ever
+  runs (walk at the gate).
+- Held games (never touch): TIDAL RUSH #9831 (round 2 LANDED by lane a),
+  WHIP & CANDLE #9834, PITFALL #9819 (lane d polish landed), EMBERWOOD
+  #9799, ICE CLIMBER #9556, TETRIS #9489, Arcade OS #9725.
 
 ## Open questions
 
-None filed by lane e today. Link-only (#605):
+None filed by lane b today. Link-only (#605):
 
 - #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the squad's
-  gate; not lane e's.
+  gate. Do not re-fire.
 - #9155 / #9777 — jonq AWAITING (BUBBLE BOBBLE baby-hatch; deadline
-  2026-12-23, default recorded) — not lane e's.
+  2026-12-23, default recorded) — not lane b's.
 
 ## Wrap
 
-- A game merged this session (#9854) → STATE.md committed to main through
-  `node scripts/statewrap.mjs --slot e` (#1430/#9632 law), parked first at
-  the slot path with `statepark.mjs park e`.
-- Shift notes published: SHIFTREPORT_PUSH=1 (headline: the M pod keeps
-  fighting while you charge).
-- DEPTH: lane=e work=#9847 peak=217219 compactions=1
-- Dev server (port 5183) stopped with `scripts/devstop.sh`; worktree
-  `retrogames-forge-rtype-scout` removed after the merge.
+- A PR merged this session (#9852) → STATE.md committed to main through
+  `node scripts/statewrap.mjs --slot b`, parked first at the slot path
+  with `statepark.mjs park b`.
+- Shift notes published: SHIFTREPORT_PUSH=1 (headline: nine suspects, all
+  probe artifacts — the weapon cycle ships proven).
+- DEPTH: lane=b work=#9844 peak=82115 compactions=7
+- Dev server (port 5178) stopped with `scripts/devstop.sh`; worktree
+  `retrogames-forge-dd-scout8` removed after the wrap merges.
