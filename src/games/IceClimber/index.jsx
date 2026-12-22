@@ -84,6 +84,19 @@ const provenRun = () => {
 // sim steps (the metroidplay cadence lesson — the engine must admit the key).
 const pad = () => ({ l: false, r: false, u: false, d: false, j: false, jEdge: false })
 
+// #10107 coherent strata noise: value noise on a ~3x4-cell lattice with a
+// smoothstep between corners, so the massif carries patches of lighter and
+// deeper ice drifting across it — large-scale form under the micro-texture,
+// where a per-cell hash alone reads as isotropic snow. Deterministic.
+const strata = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y)
+    const xf = x - xi, yf = y - yi
+    const h = (a, b) => ((a * 73 + b * 151) % 97) / 97
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf)
+    const a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1)
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+}
+
 const IceGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -415,11 +428,15 @@ const IceGame = () => {
                         }
                         const _t = (y - _a[0]) / Math.max(1, _b[0] - _a[0])
                         const seed = ((x * 73 + y * 41) % 97) / 97
-                        // #5574: per-cell tone jitter replaces the 26 px FACET
-                        // banding — the band multiplier printed as hard vertical
-                        // seams and the body read as panes of glass. Every block
-                        // now carries its own step of the same palette family.
-                        const fm = 0.9 + seed * 0.18
+                        // #5574 replaced the 26 px FACET banding with per-cell
+                        // jitter because the band multiplier printed hard vertical
+                        // seams; #10107 keeps the no-seams lesson but gives the
+                        // jitter a body: coherent strata noise (patches of lighter
+                        // and deeper ice on a ~3x4-cell lattice) under the moon
+                        // light the silhouette rims already wear — left faces lit,
+                        // right faces fall into shade, so the column reads as a
+                        // mass with a light direction, not a quilt of equal snow.
+                        const fm = (0.9 + strata(x / 3, y / 4) * 0.16) * (1.06 - 0.14 * (x / (W - 1)))
                         const _r = Math.min(255, Math.round((_a[1][0] + (_b[1][0] - _a[1][0]) * _t) * fm))
                         const _g = Math.min(255, Math.round((_a[1][1] + (_b[1][1] - _a[1][1]) * _t) * fm))
                         const _bl = Math.min(255, Math.round((_a[1][2] + (_b[1][2] - _a[1][2]) * _t) * fm))
@@ -445,8 +462,15 @@ const IceGame = () => {
                             // blocks fracture; the missing 28% keeps the field
                             // from reading as a quilt of equal wedges
                             const fw = 5 + Math.floor(s2 * 18)
-                            const fq = Math.floor(s2 * 8) % 4
-                            ctx.fillStyle = 'rgba(28,48,104,0.3)'
+                            // #10107: the shade wedge falls on the corners the
+                            // moon cannot reach — mostly the bottom-right shadow
+                            // side, a few on the left shoulder, almost never the
+                            // lit top-left. One hatch direction reads as light;
+                            // four random corners read as noise.
+                            const s3 = ((x * 17 + y * 11) % 61) / 61
+                            const fq = s3 < 0.5 ? 2 : s3 < 0.78 ? 3 : s3 < 0.93 ? 1 : 0
+                            // the shade deepens toward the shadowed flank
+                            ctx.fillStyle = `rgba(28,48,104,${(0.22 + 0.18 * (x / (W - 1))).toFixed(3)})`
                             ctx.beginPath()
                             if (fq === 0) { ctx.moveTo(px, py); ctx.lineTo(px + fw, py); ctx.lineTo(px, py + fw) }
                             else if (fq === 1) { ctx.moveTo(px + CELL, py); ctx.lineTo(px + CELL - fw, py); ctx.lineTo(px + CELL, py + fw) }
