@@ -1228,6 +1228,33 @@ export function sprayStep(sp, dt, cam) {
     if (sp.col) sp.geo.attributes.color.needsUpdate = true
 }
 
+// #10005 — POOL CLEAR. A race reset teleports the hulls to the line, but the
+// particle pools kept the previous session's droplets: wake foam lives 1.6 s
+// and the countdown is 1.4 s, so every race opened under a bay dotted with
+// the attract drive's leftover ticks (the round-5 scout's countdown frame).
+// The clear parks every slot exactly where sprayStep/rainStep park a death
+// (below the water), resets the cursors and the eviction counters, so the
+// next race's first droplet is its first droplet. Renderer-side only: the
+// sim never reads these pools, and the churn stays out of the hash.
+export function sprayClear(sp) {
+    for (let i = 0; i < sp.n; i++) {
+        sp.life[i] = 0
+        sp.pos[i * 3 + 1] = -40
+        if (sp.col) sp.col[i * 4 + 3] = 1 // recycled slot restarts clean
+    }
+    sp.cursor = 0
+    sp.cursorE = sp.ev0 ?? sp.n
+    sp.evictWake = 0
+    sp.evictMoney = 0
+}
+export function rainClear(sp) {
+    for (let i = 0; i < sp.n; i++) {
+        sp.life[i] = 0
+        sp.pos[i * 3 + 1] = -60
+    }
+    sp.cursor = 0
+}
+
 // #3368 — storm spray headroom. Same law the crest lines use (#3349): under
 // storm the near-white droplets cool toward cyan and leave alpha headroom, so
 // the spray never saturates over whitecap water. Pure law — the material
