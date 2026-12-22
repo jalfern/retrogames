@@ -11,14 +11,14 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## The look (ART.md Rule 1)
 
 - **What the player should remember seeing:** the convoy run under a living
-  sky — indigo space with parallax marrow, the colony's ribbed interior, the
+  sky — marrow-umber space with parallax spore-motes, the colony's ribbed interior, the
   fortress's steel orbit, the bridgehead's ember descent — and one chunky
   white-blue-red R-7C against it all.
 - **Technique:** 320x224 pixel art at the cabinet's resolution,
   `imageSmoothingEnabled = false`; every sprite, sky and effect drawn in code
   from the M-72's palette language — hard pixels, rim light, no gradients on
   sprites.
-- **Palette and light:** leg 1 deep indigo under green Bydo flesh and rust
+- **Palette and light:** leg 1 marrow umber under green Bydo flesh and rust
   hull plates; leg 2 cold steel and nebula blue; leg 3 ember wash and a seeded
   jagged crust; the hidden road (#8493) paints leg 2 bruised violet — the
   road's own atmosphere once the disc is taken — and the taken road's
@@ -140,9 +140,10 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   carry teeth, not just a ram). The rounds are plain `kind: 'v'` — they fly
   the vulcan law and die to it, no second collision code.
 - **The world has biomes (#7372 item 3)**: `drawBackground(ctx, camX, tick,
-  leg, loop)` paints one of three area skies — leg 1 the base indigo
-  (byte-identical to the pre-pass look: same stops, same nebulae, no drift,
-  no signature), leg 2 steel orbit with the planet's dark limb under the
+  leg, loop)` paints one of three area skies — leg 1 the colony's marrow
+  umber (#8024 repainted the #7372 base indigo to the colony interior:
+  spore-mote stars, vein-glow nebulae), leg 2 steel orbit with the planet's
+  dark limb under the
   field, leg 3 the ember bridgehead with a seeded jagged crust on the
   horizon (the area's own ground) — and each loop adds one deterministic
   tint step (cool → violet → ember, saturating at `RAMP.cap` = 3). The sim
