@@ -429,13 +429,11 @@ const LunarLanderGame = () => {
                 ]
                 const gap = 14
                 // #10030 — the WATCH pill owns the top-right band at play viewports:
-                // a single centred row wider than the chrome-free centre slides its
-                // HORIZ token under the pill, hiding the drift gate. When the row
-                // will not fit the reserved centre, wrap it into two centred
-                // sub-rows so every gate readout stays legible at every viewport.
-                const pillZone = 240
-                const single = tokens.reduce((a, [s]) => a + glyphWidth(s, 9), 0) + gap * (tokens.length - 1)
-                const rows = single > W - 2 * pillZone ? [tokens.slice(0, 2), tokens.slice(2)] : [tokens]
+                // a single centred row is wider than the chrome-free centre at every
+                // viewport the stage scales to, so its HORIZ token slides under the
+                // pill and hides the drift gate. The row is two centred sub-rows
+                // (FUEL+ALT / VERT+HORIZ) so every gate readout stays legible.
+                const rows = [tokens.slice(0, 2), tokens.slice(2)]
                 let y = 38
                 for (const row of rows) {
                     const rw = row.reduce((a, [s]) => a + glyphWidth(s, 9), 0)
