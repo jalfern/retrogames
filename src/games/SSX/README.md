@@ -791,6 +791,63 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10101 round 13 (forge slot c, 2026-12-22) — played: the whole
+shelf as a player would — found: 2 (one shipped, one queued). Desktop
+1280×720 ran the full arc: attract, select, warmup, the three-heat
+tournament to the MOUNTAIN CHAMPION card, SHOWOFF cleared against the house
+(10256 vs 8000, bronze + XP, PIPE DREAM opened), FREERIDE to the line
+(UNTRACKED opened); phone legs on 390×844 (FULL pad and STICK arm) and
+844×390 (both arms), plus the pause trick book. Zero page errors on every
+leg. Ruled out by play, same families rounds 9–12 already retired: the
+driver's flip/wipeout/boost misses are probe artifacts (lip timing, no wall
+in reach, low meter); the rider stats are real (per-rider top/spin/tuck
+multipliers plus career XP that grows them); the select's "JEFF" twice is
+header + card, not a collision; the venue row hiding in RACE is #9023's
+design (race has no venue).
+
+**Shipped — the STICK arm's trick verbs were unreachable by touch.** The
+chip row carried five chips, but three of them were dead: GRAB/FLIP/INV sat
+UNDER the VirtualControls actzone, and a tap on GRAB landed as BST, FLIP as
+BST, INV as an ollie (portrait: 3 of 5 buried; landscape: 4 of 5 — BST
+too). The trick economy — the game's whole point — was keyboard-only on the
+STICK arm, in both orientations, on the pad type the registry itself
+documents ("the on-screen row carries JUMP · BST · GRAB · FLIP · INV").
+Root cause: #10021 (round 12, same day) moved the row from the 9.5rem band
+into the bottom-right lane to clear the stick base — its two NEW chips
+(JUMP/BST) sit left of the actzone and were tested and passed, while the
+three pre-existing chips slid underneath it. Nothing caught it: padfitcheck's
+overlap sweep skips the actzone and its tap arm runs on full pads only, and
+ssxmodelcheck's existence leg checked that the chips were present, not that
+they were on top. The actzone on the stick arm is a pure duplicate — its
+a/b are Space/ShiftLeft, the same codes chips 1–2 carry (#3108 code
+identity), and no face or shoulder buttons render on that arm at all.
+Fixed: VirtualControls grows a `hideActions` prop (default false — every
+other game's pad renders byte-for-byte as before); SSX passes it on the
+stick arm only, honoring #8803's own law ("stick mode swaps the VC bar for
+the game's own pad"). Verified by hit-test matrix: 5/5 chips win their own
+center on the stick arm in both orientations with the actzone/a/b retired
+there, while FULL keeps its face-diamond a/b and TILT keeps its actzone +
+three-chip row; end to end, a real tap on GRAB mid-air banks INDY AIR (the
+pre-fix driver: three attempts, zero tricks). ssxmodelcheck grew a TAPPABLE
+leg — on its own TOUCH page, because VirtualControls self-hides on a
+trusted keydown (the desktop law) and the keyboard-entered page2 can never
+show the actzone; the leg enters by tap, the environment where the law
+bites. Proven failable both ways: prop off → the leg goes red with the exact
+burial (`KeyX:vc=b KeyZ:vc=a KeyV:vc=a`); prop on → 89/89.
+
+**Queued — the landscape select clips itself (844×390).** The select column
+is 430px of content in a 390px box with `overflow: visible` +
+`justify-center`: the CHARACTER SELECT header sits at −40px (off-screen, cut
+mid-glyph), the second card row's gates end at 404 (sliced), and the 2P chip
++ hint row sit below the fold — unreachable in both directions, because
+overflow visible cannot scroll. Measured by rect probe, not guessed. The
+result sheet already wears the cure (#9034: outer `overflow-y-auto` + inner
+`min-h-full flex … justify-center` — "centers when it fits, scrolls on a
+short phone instead of clipping the headline"); the select never got it. The
+cards stay tappable (row 2 is 91% visible), so this is readability on the
+pick screen, not reachability — but on the orientation a phone actually
+plays in, the screen eats its own header. One wrapper div, one precedent.
+
 ### Scout #10021 round 12 (forge slot a, 2026-12-22) — played: the whole
 slope again on desktop and both phone arms — found: 1 (the stick arm's
 missing verbs). The gap: the STICK pad's chip row carried GRAB/FLIP/INV

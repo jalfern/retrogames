@@ -3132,7 +3132,11 @@ const SSXGame = () => {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls visible={play && !paused && TOUCH_PAD} secondAction={{ label: 'BST', code: 'ShiftLeft' }} />
+            {/* #10101: the STICK arm's chip row carries JUMP/BST on the actzone's
+                own codes (#3108) — hideActions retires the duplicate there so the
+                row's GRAB/FLIP/INV chips stay tappable (#10021 slid the row into
+                the actzone's lane and buried them). FULL and TILT keep theirs. */}
+            <VirtualControls visible={play && !paused && TOUCH_PAD} hideActions={padTypeUI === 'stick'} secondAction={{ label: 'BST', code: 'ShiftLeft' }} />
         </div>
 
         {screen === 'over' && result && (
