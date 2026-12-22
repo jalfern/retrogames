@@ -242,7 +242,8 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 - **(scout 2026-12-22, #9799 round 16) The pause card had no picture of the
   vale.** Fresh eyes at 1280x720 walked the four help pages — title, story,
   controls, WATCH — and found the wood, the warp roads and the spires existed
-  nowhere on the card. CLOSED: the pause card now carries a journey map,
+  nowhere on the card. — **CLOSED by #10024**: the pause card now carries a
+  journey map,
   `art.js#drawPauseMap` over the `SCREENS` registry — ink on paper, every
   screen a node, world.js's exits as roads and its warps as dashed ember
   trails, each dungeon a column of room pips ending at its lair, and the

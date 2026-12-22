@@ -292,8 +292,8 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
-- **Round 5 (scout slot c 2026-12-22, #10009): coverage closed, no new gap —
-  the rest ruled out by play:** ten browser sessions, zero pageerrors. Covered
+- **CLOSED (#10009, scout slot c 2026-12-22, round 5): coverage closed, no
+  new gap — the rest ruled out by play:** ten browser sessions, zero pageerrors. Covered
   for the first time: the phone legs end to end (tap-to-start, stick throttle +
   steer, and the DRIFT chip on trusted CDP touch engaging the drift — driftT 33;
   the tap must target the innermost face, the pad-bar wrapper rect is the miss
