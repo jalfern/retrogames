@@ -485,6 +485,22 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #13 second pass, PR #10002, slot b,
+2026-12-22): the same cabinet an hour after rotation #13's own pass — the
+attract on a cold load, a real-keys seat with the wing carry after 0 lives,
+the '?' ops card and the PAUSE/RESUME buttons mid-run, the fixture tour
+(Phase-1 heat gate, Phase-2 cores, the Dobkeratops fight), the loop-3
+finale to card to attract, a weapon-capsule catch (vulcan→laser, +500),
+and both phone legs including the d-pad HOLD; zero pageerrors on every
+leg. **found: 0** — the second pass confirms the four surfaces in rotation
+#13's own note below, and adds three driver traps that are NOT gaps,
+recorded here so round 14's automation does not re-hunt them: fire-on-hold
+silence is the #9087 charge law (the press answers with one volley, the
+hold drinks in silence, the release bites); the d-pad only moves on a HELD
+press (an instant tap is press+release inside one frame); and the rotate
+card lands ~0.7 s after page load (the 500 ms canvas scan), so a probe that
+reads the DOM the instant the game hook appears sees it as missing.
+
 Scout notes (SCOUT R-TYPE rotation #13, #9996, slot d, 2026-12-22): the
 cabinet was played as a player would — the attract cycle with its ops card
 on a cold load, a desktop run on real keys (seat one crashed the drawn
