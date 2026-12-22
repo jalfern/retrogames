@@ -541,7 +541,11 @@ dflt() { case "$1" in
   *)       printf '%s' '[]' ;;
 esac }
 if [[ "$*" == *"pr list"* ]]; then
-  if [[ -n "\${CS_PRS:-}" ]]; then printf '%s' "$CS_PRS"; else printf '%s' '[{"number":100,"title":"GRIND CITY: test slice (#500)","body":"Closes #500","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","labels":[],"isDraft":false}]'; fi
+  if [[ "$*" == *"merged"* ]]; then
+    if [[ -n "\${CS_MERGED:-}" ]]; then printf '%s' "$CS_MERGED"; else printf '%s' '[]'; fi
+  else
+    if [[ -n "\${CS_PRS:-}" ]]; then printf '%s' "$CS_PRS"; else printf '%s' '[{"number":100,"title":"GRIND CITY: test slice (#500)","body":"Closes #500","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","labels":[],"isDraft":false}]'; fi
+  fi
   exit 0
 fi
 if [[ "$*" == *graphql* ]]; then if [[ -n "\${CS_GRAPHQL:-}" ]]; then printf '%s' "$CS_GRAPHQL"; else dflt graphql; fi; exit 0; fi
@@ -550,6 +554,7 @@ if [[ "$*" == *"pr edit"* ]]; then exit 0; fi
 if [[ "$*" == *"/issues/500/comments"* ]]; then if [[ -n "\${CS_ISSUE_COMMENTS:-}" ]]; then printf '%s' "$CS_ISSUE_COMMENTS"; else printf '%s' '[]'; fi; exit 0; fi
 if [[ "$*" == *"/issues/500"* ]]; then if [[ -n "\${CS_ISSUE:-}" ]]; then printf '%s' "$CS_ISSUE"; else dflt issue; fi; exit 0; fi
 if [[ "$*" == *"/issues/100/comments"* ]]; then if [[ -n "\${CS_PR_COMMENTS:-}" ]]; then printf '%s' "$CS_PR_COMMENTS"; else printf '%s' '[]'; fi; exit 0; fi
+if [[ "$*" == *"/issues/200/comments"* ]]; then if [[ -n "\${CS_PR200_COMMENTS:-}" ]]; then printf '%s' "$CS_PR200_COMMENTS"; else printf '%s' '[]'; fi; exit 0; fi
 exit 0
 `);
 const lcBin = join(csDir, 'launchctl');
@@ -695,6 +700,43 @@ r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'criticseat.mjs'), '--squ
 ok(csOut(r).includes('no critic seat'), 'criticseat: a squad with no seat named says the gate stays decorative');
 r = cs({}, ['--dry'], 'c');
 ok(csOut(r).includes('standing down'), 'criticseat: a lane that is not the seat stands down (config drift)');
+// 10c. #9955 symptom 2 — the merged scan: the open scan cannot see a squad
+// slice that merged with no verdict (the seat was busy, throttled or down at
+// merge time — #9944/#9949 merged unjudged and the meter saw neither), so a
+// recent merged PR with no trusted verdict at its head is a kick candidate —
+// post-merge the harness carries the slice's run, so the fire judges on the
+// named run. No LABEL: the gate already ran.
+csFresh();
+r = cs({ CS_PRS: '[]', CS_MERGED: '[{"number":200,"title":"GRIND CITY: merged slice (#500)","body":"Closes #500","headRefOid":"dddddddddddddddddddddddddddddddddddddddd","mergedAt":"2026-12-22T08:00:00Z"}]' });
+ok(csOut(r).includes('DRY-KICK pr #200') && !csOut(r).includes('LABEL'),
+    'criticseat: a merged squad slice with no verdict kicks the seat — no label, the gate already ran (#9955)');
+// 10d. one kick per invocation across BOTH scans: the open scan fires first,
+// the merged scan waits for the next tick (#7941's one-seat-one-verdict law).
+csFresh();
+r = cs({ CS_MERGED: '[{"number":200,"title":"GRIND CITY: merged slice (#500)","body":"Closes #500","headRefOid":"dddddddddddddddddddddddddddddddddddddddd","mergedAt":"2026-12-22T08:00:00Z"}]' });
+ok(csOut(r).includes('DRY-KICK pr #100') && !csOut(r).includes('DRY-KICK pr #200'),
+    'criticseat: the open scan wins the tick — the merged scan does not double-fire the seat (#9955)');
+// 10e. a merged slice already judged at its head is left alone — the scan is
+// for MISSING verdicts, not a re-judge (#9955).
+csFresh();
+r = cs({ CS_PRS: '[]', CS_MERGED: '[{"number":200,"title":"GRIND CITY: merged slice (#500)","body":"Closes #500","headRefOid":"dddddddddddddddddddddddddddddddddddddddd","mergedAt":"2026-12-22T08:00:00Z"}]', CS_PR200_COMMENTS: '[{"body":"CRITIC: PASS (head ddddddd)\\nhead: dddddddddddddddddddddddddddddddddddddddd\\n\\nVERDICT: PASS","createdAt":"2026-12-22T08:30:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
+ok(csOut(r).includes('VERDICT pr #200') && !csOut(r).includes('KICK'),
+    'criticseat: a merged slice already judged at its head is left alone (#9955)');
+// 10f. the evidence class: an `EVIDENCE:` marker (the automated-check path,
+// #8342) at the current head is a judgment too — the gate has two paths and
+// the trigger must see both, or an evidence slice reads as unjudged forever
+// and the merged scan re-kicks it every tick (#9955; #9944/#9949's sweep
+// markers are exactly this shape). Its store record is an evidence/ path, so
+// #8462's zero-call proof never claims it — the conservative read stands.
+csFresh();
+const csEvSha = 'e'.repeat(64);
+r = cs({
+    CS_PRS: '[]',
+    CS_MERGED: '[{"number":200,"title":"GRIND CITY: merged slice (#500)","body":"Closes #500","headRefOid":"' + 'd'.repeat(40) + '","mergedAt":"2026-12-22T08:00:00Z"}]',
+    CS_PR200_COMMENTS: JSON.stringify([{ body: `EVIDENCE: automated (head ddddddd)\ncheck: grindcheck\nhead: ${'d'.repeat(40)}\nstore: grind-city/evidence/${'d'.repeat(40)}/evidence-2026-12-22T09-14-06.279Z.json\nsha256: ${csEvSha}`, createdAt: '2026-12-22T09:14:06Z', author_association: 'OWNER', user: { login: 'jalfern' } }])
+});
+ok(csOut(r).includes('VERDICT pr #200') && csOut(r).includes('EVIDENCE automated') && !csOut(r).includes('KICK'),
+    'criticseat: an EVIDENCE marker at head is a judgment — no re-kick of the evidence class (#9955)');
 // The wiring: the warden calls the trigger per squad, and forge.sh consumes
 // the file it writes (a rotted wire fails CI here, not in prod — section 10's law).
 ok(warden.includes('criticseat-run.mjs') && warden.includes('--squad "$sq_game"') && warden.includes('critic-kicked'),
@@ -726,6 +768,12 @@ ok(csOut(r).includes('DRY-LABEL pr #100') && !csOut(r).includes('no squad'),
 const forgeShSrc = readFileSync(join(ROOT, 'scripts', 'forge.sh'), 'utf8');
 ok(forgeShSrc.includes('critic-$SLOT') && forgeShSrc.includes('CRITIC SEAT hat'),
     'forge.sh consumes critic-<slot> as a CRITIC-SEAT prompt (#7941 item 3)');
+// #9955: the named run lives in the PR's harness, not main's — at fire time a
+// rider-axis slice's run is NOT in the checkout's RUNS table, and a fallback
+// pair reads SAME by construction (#9948's measured +1.682 m/s). The prompt
+// must send the seat to the PR branch's harness copy for BOTH sides.
+ok(forgeShSrc.includes('prhead') && forgeShSrc.includes('the recording side must carry the named run'),
+    'forge.sh seat prompt records a missing named run from the PR branch harness copy (#9955)');
 rmSync(csDir, { recursive: true, force: true });
 
 rmSync(dir, { recursive: true, force: true });
