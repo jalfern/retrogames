@@ -196,7 +196,15 @@ await wait(300)
         await wait(50)
     }
     await page.keyboard.up('ArrowRight')
-    const fin = await probe()
+    // #9946: the carrot is CARGO — the stage clears only when the thief's dive
+    // resolves (the 180-tick window). The old probe here read the sim two
+    // ticks after the grab and could never see the win; wait the window out
+    // (the assertion itself is unchanged: carrot, over, win).
+    let fin = await probe()
+    for (let i = 0; i < 100 && fin.screen !== 'over'; i++) {
+        await wait(100)
+        fin = await probe()
+    }
     r.check('the stack jump reaches the carrot no solo jump can (real keys, real physics)',
         !!carrot && fin.screen === 'over' && fin.end === 'win',
         `carrot=${!!carrot} end=${fin.screen}/${fin.end}`)

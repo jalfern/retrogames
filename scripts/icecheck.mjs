@@ -705,6 +705,64 @@ section('THE GET-UP KICK (#9983: the mountain gives them room)')
     ok(g.climbers[0].x === 9, 'the high body slid — the scoping leaked')
 }
 
+section('THE SHAFT LAW (#9993: a fall down the bored column lands on its bottom)')
+{
+    // The bore column is one cell wide and the body's hug rest — walked to the
+    // column's left edge — rests with its flank inside the pocket wall. The
+    // old laws read that overlap as solid twice over: the landing scan wedged
+    // a falling climber in mid-air on the pocket wall's face (standing on
+    // nothing, inside the shaft), and the horizontal clamp teleported the body
+    // LEFT through the whole massif, one solid column per tick, out of the
+    // shaft it was climbing. The penetration law frees a move that shrinks the
+    // hug overlap; the shaft law lets a fall pass the flank walls and land on
+    // the shaft bottom. The shelf catch and the pocket stand keep theirs:
+    // there the centre cell is PLAT / ICE, never EMPTY.
+    const bored = () => {
+        const g = sim.makeGame(buildLevel(0))
+        for (let y = 7; y <= 29; y++) g.grid[y * sim.W + 8] = sim.EMPTY
+        g.climbers[0].x = 8.05; g.climbers[0].y = 22
+        g.climbers[0].vy = 0; g.climbers[0].grounded = false; g.climbers[0].climbing = false
+        return g
+    }
+    const wedgeFree = () => {
+        const g = bored()
+        let wedged = false
+        for (let t = 0; t < 120; t++) {
+            sim.step(g, { a: {}, b: {} })
+            if (g.climbers[0].grounded && g.climbers[0].y < 30) wedged = true
+        }
+        return !wedged && g.climbers[0].grounded && g.climbers[0].y >= 31.9
+    }
+    const hugRight = () => {
+        const g = bored()
+        let minX = g.climbers[0].x
+        for (let t = 0; t < 60; t++) {
+            sim.step(g, { a: { r: true }, b: {} })
+            minX = Math.min(minX, g.climbers[0].x)
+        }
+        return minX >= 7.7 && g.climbers[0].x > 8.05
+    }
+    ok(wedgeFree(), 'a fall down the bored column wedged in mid-air on the pocket wall — the shaft law is gone')
+    ok(hugRight(), 'a rightward move from the shaft hug teleported the body through the massif — the penetration law is gone')
+
+    // regression guards: the shelf catch and the pocket stand still land
+    const shelfCatch = () => {
+        const g = sim.makeGame(buildLevel(0))
+        for (let y = 7; y <= 29; y++) g.grid[y * sim.W + 8] = sim.EMPTY
+        g.climbers[0].x = 8.05; g.climbers[0].y = 5; g.climbers[0].vy = 0.02
+        for (let t = 0; t < 40; t++) sim.step(g, { a: {}, b: {} })
+        return g.climbers[0].grounded && g.climbers[0].y <= 6.05
+    }
+    const pocketStand = () => {
+        const g = sim.makeGame(buildLevel(0))
+        g.climbers[0].x = 7.5; g.climbers[0].y = 5; g.climbers[0].vy = 0.02
+        for (let t = 0; t < 40; t++) sim.step(g, { a: {}, b: {} })
+        return g.climbers[0].grounded && g.climbers[0].y <= 6.05
+    }
+    ok(shelfCatch(), 'a hug fall onto the shelf row no longer lands on the shelf/pocket strip — the catch regressed')
+    ok(pocketStand(), 'the pocket stand (the condor\'s safe strip) no longer lands — the shaft law ate it')
+}
+
 if (MUT) {
     section('MUTATIONS — each one MUST turn an honest check red')
     const tryMut = (name, apply, probe) => {
@@ -796,6 +854,37 @@ if (MUT) {
             for (const ev of g.events) if (ev.type === 'down' && ev.who === 0) downs++
         }
         return downs === 0
+    })
+    // #9993: the penetration law must be load-bearing for its own pin — silence
+    // it and the hug-move check loses its freedom (the old rule clamps every
+    // move that touches an overlapped flank column, teleporting the body left
+    // through the massif out of the shaft)
+    tryMut('shaftPen=false (the hug is a trap)', { shaftPen: false }, () => {
+        const g = sim.makeGame(buildLevel(0))
+        for (let y = 7; y <= 29; y++) g.grid[y * sim.W + 8] = sim.EMPTY
+        g.climbers[0].x = 8.05; g.climbers[0].y = 22
+        g.climbers[0].vy = 0; g.climbers[0].grounded = false; g.climbers[0].climbing = false
+        let minX = g.climbers[0].x
+        for (let t = 0; t < 60; t++) {
+            sim.step(g, { a: { r: true }, b: {} })
+            minX = Math.min(minX, g.climbers[0].x)
+        }
+        return minX >= 7.7 && g.climbers[0].x > 8.05
+    })
+    // #9993: the shaft law must be load-bearing for its own pin — silence it
+    // and the fall check loses its landing (the body wedges in mid-air on the
+    // pocket wall's face instead of dropping to the shaft bottom)
+    tryMut('shaftFall=false (the fall wedges on the wall)', { shaftFall: false }, () => {
+        const g = sim.makeGame(buildLevel(0))
+        for (let y = 7; y <= 29; y++) g.grid[y * sim.W + 8] = sim.EMPTY
+        g.climbers[0].x = 8.05; g.climbers[0].y = 22
+        g.climbers[0].vy = 0; g.climbers[0].grounded = false; g.climbers[0].climbing = false
+        let wedged = false
+        for (let t = 0; t < 120; t++) {
+            sim.step(g, { a: {}, b: {} })
+            if (g.climbers[0].grounded && g.climbers[0].y < 30) wedged = true
+        }
+        return !wedged && g.climbers[0].grounded && g.climbers[0].y >= 31.9
     })
 }
 
