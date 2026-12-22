@@ -339,6 +339,21 @@ ok(parseGaps('## Honest gaps\n- live gap still open here\n- shipped economy — 
     '#6989: parseGaps drops a named-unit CLOSED-by-rung bullet')
 ok(parseGaps('## Honest gaps\n- open one\n- shipped **CLOSED by 959** — a number is not a unit\n').length === 2,
     '#6989: the unit word stays required — CLOSED by <number> names nothing (#961 law intact)')
+// #9966: `CLOSED by this PR (#N)` / `FIXED by this PR (#N)` / `SHIPPED by this
+// PR (#N)` — the shipped-work marker with the PR named in prose and the hash
+// just outside the bold. Emberwood's two scout-round closures (#9929, #9799)
+// read `— **CLOSED by this PR** (#9929):` / `— **FIXED by this PR** (#9799):`
+// and matched no law, so idle-kick answered `KICK Emberwood 0` and the
+// flagship/weakest/scout chain never ran — the phantom-work class (#3672 line)
+// in its ninth shape. The hash stays required, same law as #961/#3813/#7870.
+ok(parseGaps('## Honest gaps\n- live gap still open here\n- a held-act cue stamped the shop panel — **CLOSED by this PR** (#9929): the gate ships.\n').length === 1,
+    '#9966: parseGaps drops a CLOSED by this PR bullet, hash outside the bold')
+ok(parseGaps('## Honest gaps\n- live gap still open here\n- a glare family rendered ice blue — **FIXED by this PR** (#9799): the texture ships.\n').length === 1,
+    '#9966: parseGaps drops a FIXED by this PR bullet')
+ok(parseGaps('## Honest gaps\n- live gap still open here\n- a wash note — **SHIPPED by this PR** (#9745): it shipped.\n').length === 1,
+    '#9966: parseGaps drops a SHIPPED by this PR bullet')
+ok(parseGaps('## Honest gaps\n- open one\n- shipped **CLOSED by this PR** — no hash names nothing\n').length === 2,
+    '#9966: by this PR without a hash must not decline (#961/#3813 law intact)')
 // #3672: strikethrough is the repo's dominant closed-gap notation, but nothing
 // filtered it — 2026-11-26 idle-kick scored CENTIPEDE 5 with three struck
 // bullets (#3620/#3631/#3632) and Pac-Man gap 0 the same shape.

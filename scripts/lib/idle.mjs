@@ -151,9 +151,21 @@ export function parseGaps(md) {
     // fully-owned shelf phantom-kicked `KICK R-TYPE 0`. Same #961 law as every
     // clause above: the hash stays required — a bare `SHIPPED (` names nothing
     // and must not decline.
+    // #9966: `CLOSED by this PR (#N)` — the closure marker with the PR named
+    // in prose and the hash just outside the bold (`— **CLOSED by this PR**
+    // (#9929):`). Evidence (2026-12-22): Emberwood's two scout-round closures
+    // (#9929 bow cue, #9799 ice-blue glare) matched no law — `CLOSED by #\d+`
+    // needs the hash adjacent, `CLOSED \(#\d+` needs the paren, and FIXED was
+    // not in the vocabulary at all — so they survived as phantom gaps and
+    // idle-kick answered `KICK Emberwood 0`, short-circuiting the
+    // flagship/weakest/scout chain and masking the real answer (SCOUT MYST).
+    // The hash stays required, same law as #961/#3813/#7870: a bare `by this
+    // PR` names no shipped work and must not decline. FIXED joins CLOSED and
+    // SHIPPED in the marker vocabulary; SHIPPED by this PR is the twin shape.
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
         && !/CLOSED by (slice|rung|step|batch|item|shake|sweep)\b/i.test(g)
+        && !/\b(CLOSED|FIXED|SHIPPED) by this PR\b[\s\S]{0,12}#\d+/i.test(g)
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
         && !/^~~/.test(g.trim()))
