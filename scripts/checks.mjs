@@ -303,6 +303,9 @@ export const MANUAL_CHECKS = [
   "scripts/ballooncheck.mjs",
   "scripts/blackholecheck.mjs",
   "scripts/blobcheck.mjs",
+  // #9943: SUPER MARIO BROS 1-4 finale — browser-driven boss regression
+  // (needs the dev server); advisory from the lane: npm run bowsercheck.
+  "scripts/bowsercheck.mjs",
   // #2770: BRITANNIA readiness gate — browser-driven (route-throttles the map
   // fetch); advisory from the lane: npm run britannreadycheck.
   "scripts/britanniareadycheck.mjs",

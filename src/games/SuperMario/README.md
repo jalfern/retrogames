@@ -303,6 +303,36 @@ positions** (`i * 14` along the arm) — colliding one set of positions while dr
 is the classic way to ship a firebar that kills you off-screen. And fire **kills outright**
 (`die()`, not `hurt()`): no power-up saves you from the fire, same as lava.
 
+**The Bowser fight (#9943).** The castle finale runs on the original's laws. The bridge is a
+declared `BRIDGE` (tile 8) span — cols 141–154, the last stretch before the flag — laid over
+the level's final lava pool, with the axe standing on the solid ground just past its far end
+(rect `{x:2482, y:160, w:12, h:48}`, rows 10–12 at col 155). The tail clutter the original
+does not have was removed: the bridge IS the last stretch. `levelcheck` learned the one
+declared exception to "lava sits over a hole" — `BRIDGE` is intentional floor over lava, so
+only the lava check excludes it (`solid()` already counts 8 as floor).
+
+The collapse is a **`bridgeDown` flag, never a grid mutation** — `level.grid` is the shared
+LEVELS object mutated in place, and `loadRoom` rebuilds the room from the definition, so a
+death reloads the fight whole (bridge re-hung, Bowser back at his post, axe waiting). When
+Mario touches the axe: `axeTaken` + `bridgeDown`, the planks stop being floor (`solidAt`
+refuses `BRIDGE`), Bowser loses his footing under gravity, and one lava splash ends him —
+**no score; the fall is the payoff**, as in the original.
+
+Bowser himself (24x24, original code art — never the original's sprite) spawns on the planks
+at col 148 and **patrols the pool's width** — his leash is the lava span (min 141, max 153.5
+tiles), because a boss that walks off his bridge is a boss you can cheese. He hops on a
+150-tick cadence and **breathes fire** at Mario's side (first breath at 90 ticks, then
+110): flames travel at ±2.2 px/tick, live 130 ticks, and splash out at `y+h >= 214`. The
+laws that define him, all in the fireball/contact branches: **fire is consumed on him** —
+the flame dies on contact with a burst, no damage, no score (unlike the buzzy, whose flame
+passes through unconsumed; a pass-through flame would fly on to the flag block at col 160,
+which is how `bowsercheck` tells consumed from ignored). **The star passes through** — no
+hurt, no kill. **Any contact hurts Mario, stomp included** (he mirrors the spiny's rule:
+the contact branch `continue`s before any stomp/shell logic). And **the axe is the one
+kill**. `scripts/bowsercheck.mjs` (19 assertions through the `boss()` / `fireballs()` /
+`levelInfo()` DEV hooks) proves every one of them — fail-proven: making Bowser
+fire-vulnerable turns the score pin red (0 → 200) and the check exits non-zero.
+
 ## Harness
 
 | Command | Asserts |
@@ -312,7 +342,8 @@ is the classic way to ship a firebar that kills you off-screen. And fire **kills
 | `npm run mariocheck` | title/menu/touch: lone Shift must not start, `?` + OPTIONS open the menu, keys 1–4 work, BACK/ESC work, virtual pad absent on menus and present during touch play (#2062: on a `touch: true` page — #290 withholds the pad from keyboard/desktop pointers, and Mario's buttons are stick+"F", not a literal "A"; `data-vc` is the stable selector) |
 | `npm run autopilotcheck` | option 3 clears 1-1 twice — as it plays (must reach Fire Mario) and with fire taken away (must jump the plants) |
 | `npm run plantcheck` | plant cycle, hitbox==emerged-part coupling, hurts-only-when-out, safe-when-retracted, not stompable |
-| `npm run levelcheck` | geometry audit of every world: no pit wider than a jump, a landing chain that reaches the flagpole, firebar clearance, lava over real holes, lift corridors tile-clear and decks patrolling inside their bounds (#9943) |
+| `npm run levelcheck` | geometry audit of every world: no pit wider than a jump, a landing chain that reaches the flagpole, firebar clearance, lava over real holes (BRIDGE is the declared exception — intentional floor over lava), lift corridors tile-clear and decks patrolling inside their bounds (#9943) |
+| `npm run bowsercheck` | the 1-4 finale on the original's laws: bridge span + axe column declared, Bowser leashed to the lava pool, fire consumed on him (no damage, no score — a pass-through would reach the flag block), any contact costs a life and reloads the room whole, the axe drops the bridge and Bowser falls with it (#9943) |
 | `npm run evocheck` | option 4 learns (clean cold-start fitness after 60 gens, and ≥1.5x its own gen-1 — the ratio is the real gate, the GA is stochastic; post-#107 the fitness is per-episode, not cumulative) + the evolve HUD actually renders |
 | `npm run evoprobe` | per-genome diagnostics: named hand-built controllers, random floor, and the evolved champion (`--preset`, `--random N`, `--best`, `--trace`) |
 | `npm run audcheck` | chiptune engine steps + produces an `AnalyserNode` signal |
@@ -493,8 +524,13 @@ a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase 
   the fire kill (the jump-throw: a grounded fireball bounces ~16px above the floor and can
   never reach the hover band, so the pin jumps straight up and throws at the apex).
 - **No moving or half-solid platforms.**
-- **No Bowser, no axe, no bridge** in 1-4. It ends on a flagpole like every other level;
-  the castle finale of the original is the last big piece of 1-4 still missing.
+- **Bowser, the bridge and the axe shipped** (#9943). The 1-4 castle finale no longer ends on
+  a flagpole-only stretch: a BRIDGE span over the last lava pool, Bowser patrolling it on the
+  original's laws (fire consumed on him, star passes through, any contact hurts, the axe at
+  col 155 is the one kill — the bridge drops and he falls with it, no score), and a death
+  reloads the fight whole. Engine notes in **Worlds 1-3 and 1-4** above; `npm run bowsercheck`
+  (19 assertions, fail-proven) is the regression. What 1-4 still lacks of the original: the
+  maze rooms and warp zones before the bridge.
 - `LEVELS = [LEVEL_1, LEVEL_3, LEVEL_4]`. 1-2 and the bonus room stay pipe detours that
   warp back, which is also how the original reaches them.
   so "WORLD 1-1 CLEAR" leads nowhere — 1-3 (athletic) and 1-4 (castle) would close World 1.

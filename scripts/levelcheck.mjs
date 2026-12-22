@@ -10,7 +10,8 @@
 //   - a chain of landings actually carries Mario from the start to the flagpole
 //   - every firebar has the clearance its own arm needs (a firebar that sweeps through
 //     a wall is both a visual bug and an unavoidable hit)
-//   - every lava pool actually sits over a hole
+//   - every lava pool actually sits over a hole (a BRIDGE plank floor is the
+//     declared exception — #9943 lays the Bowser bridge across a lava pool)
 //   - the flagpole has ground under it
 //
 // Usage:
@@ -157,9 +158,12 @@ for (const idx of [0, 1, 2]) {
                 : `${bars.length} bars, all clear`)
 
         // 5. lava must sit over an actual hole, or it is decoration floating in a wall
+        //    #9943: BRIDGE (8) is the one exception — the Bowser bridge is an
+        //    intentional plank floor laid across a lava pool, so a BRIDGE tile in
+        //    row 13 is the floor the lava check is looking for, not a violation.
         let badLava = null
         for (const [c1, c2] of info.lava) {
-            for (let c = c1; c <= c2; c++) if (solid(g[13][c])) badLava = c
+            for (let c = c1; c <= c2; c++) { const t = g[13][c] ?? 0; if (solid(t) && t !== 8) badLava = c }
         }
         r.check(`${name}: every lava pool sits over a hole`, !badLava && info.lava.length > 0,
             info.lava.length ? `${info.lava.length} pools${badLava !== null ? `, but col ${badLava} is solid` : ''}` : 'no lava declared')
