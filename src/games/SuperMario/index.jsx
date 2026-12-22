@@ -1854,7 +1854,11 @@ const SuperMarioGame = () => {
                 if (--f.life <= 0) f.dead = true
                 for (const e of enemies) {
                     if (!e.alive || e.flip || e.squash) continue
-                    if (overlap(f, e)) { e.flip = true; e.vy = -6; addScore(200, e.x, e.y - 8, '200'); if (mode === 'evolve') evoBonus += 40; spark(e.x + e.w / 2, e.y + e.h / 2, ['#fff0a0', '#ff8000', '#ff2000'], 9, 2.2); audioController.playNoise(0.1, 0.18); f.dead = true }
+                    // #9943: a fireball kill while Mario is airborne joins the
+                    // jump table (chainScore: 100..8000, 10th pays a 1UP, evolve
+                    // +40); a grounded fire is still the flat 200. The chain dies
+                    // on landing (enemy loop) like every airborne combo.
+                    if (overlap(f, e)) { e.flip = true; e.vy = -6; if (!mario.onGround) chainScore(e); else { addScore(200, e.x, e.y - 8, '200'); if (mode === 'evolve') evoBonus += 40 }; spark(e.x + e.w / 2, e.y + e.h / 2, ['#fff0a0', '#ff8000', '#ff2000'], 9, 2.2); audioController.playNoise(0.1, 0.18); f.dead = true }
                 }
             }
             fireballs = fireballs.filter(f => !f.dead)
