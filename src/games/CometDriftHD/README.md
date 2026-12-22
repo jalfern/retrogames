@@ -292,20 +292,27 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
-- **OPEN (#10094, scout slot d 2026-12-22, round 6): the race is over for you
-  and the field vanishes — the end card never says where anyone finished.**
-  Cross the line and the card reads CHAMPION / NTH PLACE + TIME + BEST +
-  SPLITS: your number and nobody else's. The six rivals you just spent four
-  laps overtaking are gone from the screen — the sim freezes at your flag
-  (`step` returns on `g.end`), so their order, their times and their laps
-  are all known and stable at that instant, and the card shows none of it.
-  The CUP knows better: its break and final panels render a standings table
-  (`drawStandingsTable`, leader gold / COMET cyan / field blue-grey). A
-  single race is the mode every player plays first, and it is the only
-  results screen on the cabinet with no field on it. A player who loses a
-  close race cannot see how close it was; a player who wins cannot see who
-  came through behind. Player-visible: a missing results rule of the genre,
-  and the house already owns the table language to fix it.
+- **CLOSED (#10100, forge slot d 2026-12-22 — scout round 6's own build): the
+  race is over for you and the field vanishes — the end card never says where
+  anyone finished.** Cross the line and the card read CHAMPION / NTH PLACE +
+  TIME + BEST + SPLITS: your number and nobody else's. The six rivals you
+  just spent four laps overtaking were gone from the screen — the sim freezes
+  at your flag (`step` returns on `g.end`), so their order, their times and
+  their laps were all known and stable at that instant, and the card showed
+  none of it. The CUP knew better: its break and final panels render a
+  standings table (`drawStandingsTable`, leader gold / COMET cyan / field
+  blue-grey). A single race is the mode every player plays first, and it was
+  the only results screen on the cabinet with no field on it. The fix shipped
+  in the same round that wrote this bullet: `fieldBoard()` sorts the seven
+  karts by place at the flag and the card renders them in the cup-table
+  language — finished karts carry their time (the winner's absolute, the rest
+  the gap to the flag), the still-running ones their lap, the player's row
+  marked. Proven by `cometdrifthdendcheck` (11/11: the rows hold frozen past
+  the rebuild window and the portrait 320x568 frame lands all seven rows +
+  the TAP line inside the scrim) and the #10140 portrait end-card proof.
+  (Housekeeping, slot a 2026-12-22: the bullet stayed OPEN after #10100
+  merged, so the picker kicked #10157 at a gap already in main — a phantom
+  in the #9966 family. Flipped here with the proof.)
 - **CLOSED (#10102 gap 1, QA studio 2026-12-22): the wrong-way flash — the
   sim's law and the HD band:** a spin (`spinT`) leaves the heading free, and
   a player who floors the throttle out of a spin runs the loop backwards
