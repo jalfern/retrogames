@@ -1,4 +1,12 @@
 {
+  "SuperMario": {
+    "last": "2026-12-22T06:00:00Z",
+    "found": 9,
+    "note": "scout (SCOUT SUPER MARIO BROS round 1, #9893, slot d): played as a player - attract on real keys, organic desktop run (died to the col-19 goomba like a player), stomp/mushroom/hurt/death/flagpole beats on real keys + DEV hooks, bonus room + underground looks, phone 390x844 (tap-to-start, stick drag, jump tap) and 844x390 landscape, zero pageerrors. Found 9, four BUILT same session: phone pad faces inverted (jump face read FIRE via faceLayout's default aLabel, fireball face read the letter F) -> aLabel JUMP + B FIRE; flat 100 stomp -> airborne chain table 100..8000 with a 1UP at the 10th; flagpole grab paid no height points (slide teleported to a fixed high grab) -> points by grab height 100..5000 and the slide starts at the real touch; no hurry-up (setMusicStep seam unused) -> tempo x0.55 under TIME 100. Five remaining logged in the README Honest gaps: no Starman; three-enemy roster (no buzzy/hammer bro/spiny/lakitu/bullet bill); no moving or half-solid platforms; no Bowser/axe/bridge in 1-4; fireball kills off-chain.",
+    "issues": [
+      "#9893"
+    ]
+  },
   "IceClimber": {
     "last": "2026-12-20T22:30:00Z",
     "found": 6,
