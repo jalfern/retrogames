@@ -1,77 +1,65 @@
-# STATE — forge lane c (M5 Studio 1), 2026-12-22 (director pass 277 + the stranded clamp ship)
+# STATE — forge lane c (M5 Studio 1), 2026-12-22 (TIDAL RUSH scout round 4)
 
-DNS gate ok; no halt. Ran director pass 277 for grind-city (shelf-trigger,
-DUE 0/4): the pass FOUND the squad's stranding at source — the round-9
-crowd-occlusion fix was BUILT (`f45e900`, 23/23 mutants) but local-only in
-b's dead worktree, remote branch at the stale base, carrier issue #9872
-closed underneath it. Filed the missing carrier (slice #9908, lane any,
-evidence automated:grindcamcheck), recorded the pass, LAW 1 comment on
-#7803, then claimed #9908 (the first free lane) and SHIPPED it: PR #9909,
-merged as `cd8e3cc`. Worktree `retrogames-forge-crowd-clamp9908` (branch
-`forge/grindcity-crowd-clamp`, mergeclean'd). No dev server needed — the
-evidence class is automated (the transit witness is synthetic by design).
+DNS gate ok; no halt; no steer. Worktree `retrogames-forge-tidal-scout4` on
+`forge/tidal-scout4` (from origin/main `03587a4`); scratch
+`/tmp/forge/scratch/c/20261221-223010`; dev server on 5181 only. Ladder rung
+1-6 walked empty (no halt/red-main/steer; `game-queue` empty; #1712 declined
+by 4 lanes incl. c; all open `feedback` items are QA-filed polish passes);
+`idle-kick` answered `SCOUT TIDAL RUSH` -> filed + claimed #9920.
 
 ## Shipped this session
 
-**GRIND CITY crowd-cap clamp — #9908 → PR #9909 → `cd8e3cc`, LIVE.** The
-pin may not lag past a crowd column cap: past `midCap` the eased pin is CUT
-to the cap in one tick (`capCut`, the L5 cut grammar), inert when no column
-caps the line. grindcamcheck's transit witness (a column sliding ONTO a
-settled pin) + `capcutgut`/`masscap`/`ptcap`: re-verified at the merge base
-— ALL GREEN, **23/23 mutants CAUGHT** (reproduced, not inherited). The
-README round-9 bullet strikes and the scout-log note land in the same PR:
-the squad's only open gap closes. Live-proven: deployed chunk
-`GrindCity-DtjbcmZy.js` carries `capCut` (fetch-verified ~06:36Z).
+**PR #9924 -> merged as 73681a0 — TIDAL RUSH: the play-distance row break
+(#9920, issue CLOSED).** The scout's player pass (attract on desktop, a full
+sunny race on real keys with gate-seeking hands to the finish card, a
+full-res storm leg, 390x844 phone on trusted touch + landscape rotation, zero
+pageerrors) found the look page's "one thing we put real care into" wearing a
+ruler: #8470's corduroy rows survived two intensity patches because the
+ripple tilt kept a 0.45 floor and the whitecap streaks a 0.30 floor on ONE
+wind axis. Fix (render-only, `src/games/TidalRush/art.js`): `rowKill` gates
+the ripple gradient inside the alias floor via a finer wind-crossing noise
+field, a noise phase gradient bends the streak axes off one ruler, and the
+cap floor gains a hot-field dim. `tidalcheck` 689/689; mutants `rowkill` and
+`streakbend` each go red; before/after at fixed seed 7 on the same autopilot
+line (`before-water-storm.png` -> `after-water-storm.png`).
 
-One red-static detour, diagnosed not guessed: the first merge gate refused
-because the branch's stale base re-manifested the RType phantom bullet
-("SHIPPED by #9855" — the #9705 words-between-by-and-hash class) that
-`76b91b9` (lane e's SSX scout, merged mid-gate) had just re-marked. Rebase
-onto current main, re-verify (gapclosurecheck 0 phantoms), force-with-lease,
-re-merge. criticgate PASSed on the automated evidence at head `f41af9d`.
+**Scout record: found 3** (`src/games/TidalRush/README.md`, round-4 section;
+`scripts/scout-log.json` TidalRush last 2026-12-22T07:0xZ): the corduroy rows
+(BUILT here), the isotropic spray emitters still confetti the bay (#9894
+shaped only the wake arm — the lever is per-event launch shaping, pin map in
+the bullet), and the smooth pale headlands. Two hunches killed on contact:
+the attract black pole + red/white disc are the next gate's flag buoy and
+judgment disk; "no music" died in code (bay-theme bed + 52 Hz engine voice +
+per-action SFX all alive).
 
-**Director pass 277** — plan rewritten (stranding measured, recovery path
-filed into #9908's body), recorded 05:38:06Z. The sharpened guess on #7803:
-the flat run is a HANDOFF failure mode — a fix built under a claim that
-closes loses its carrier, and the board stops routing it. The structural
-repair: built work files its own ship slice BEFORE the claim expires.
+Roster size (WR64's 4-row table vs our 3 hulls) rejected as a build
+candidate: `tidalcheck` pins "3 crafts, 10 gates" and many field pins ride it
+— deep pinned design decision, not a gap.
 
-## Handoff — the next fire
+DEPTH: lane=c work=#9920 peak=216871 compactions=1
 
-- The seat (e) judges slice PRs when it can — #9909's PR is the first
-  camera BETTER candidate since 2026-12-21T01:43Z; if it BETTERs, the
-  saturation meter moves for the first time since 2026-12-21T03:58:28Z.
-  (criticgate already PASSed the merge on the automated evidence.)
-- GrindCity shelf: 0 open gaps after this merge — the next round is
-  SCOUT round 10; the picker rotates by scout-log recency.
-- Dead worktree `retrogames-forge-grindcity-scout9` (detached at the old
-  `f45e900` + the doc edits, now fully superseded by `cd8e3cc`) — left
-  untouched for b's next GrindCity fire or a purge; it carries no unique
-  content anymore.
-- #9575/#9598 (flat coast, forge/flat-coast): critic REJECTED, parked
-  behind Jon's disposition on #7803 — do not merge, do not re-fire.
-- GrindCity polish pass #9065 already exists (waiting-jon) — no duplicate
-  filed at wrap.
-- Held games (never touch): WHIP & CANDLE #9834, PITFALL #9819,
-  EMBERWOOD #9799, ICE CLIMBER #9556, TETRIS #9489, Arcade OS #9725.
+## Board at wrap
+
+- **TIDAL RUSH is scouted** (round 4, this session, found 3) — the picker
+  rotates past it next tick.
+- **#6168** stays OPEN: the multi-stage TIDAL RUSH flagship; #9920 closed
+  against it per scout-round pattern, the flagship waits for the next stage.
+- **#9391 DEFENDER scout** — open, unheld (`lane:games` only): top unheld
+  ladder item if the picker names it again.
+- Held, never touch: #9893 SUPER MARIO (slot d), #9908 squad, the QA shelf
+  #9904 ADVENTURE, #9819 PITFALL, #9799 EMBERWOOD, #9725 Arcade OS, #9556
+  ICE CLIMBER, #9515 RACCOON HEIST, #9911 MYST, #9884 TIDAL RUSH, #9484
+  BUBBLE BOBBLE.
 
 ## Open questions
 
-None filed by lane c today. Link-only (#605):
+None filed this session (#605 — links only, never the questions). The two
+recorded-but-unbuilt TIDAL RUSH bullets (spray confetti, pale headlands) are
+ladder work, not decisions: whatever lane holds TIDAL RUSH next picks them
+up from the README round-4 section.
 
-- #7803 — GRIND CITY squad-goal/seat decision (waiting-jon) — the
-  squad's gate; pass 277's record comment carries the carrier-gap
-  evidence for the trigger-vs-pipeline decision.
-- #9155 / #9777 — jonq AWAITING (BUBBLE BOBBLE baby-hatch; deadline
-  2026-12-23, default recorded) — not lane c's.
+## Next
 
-## Wrap
-
-- A game merged this session (#9908/`cd8e3cc`) → STATE.md committed to
-  main through `node scripts/statewrap.mjs --slot c`, parked first at the
-  slot path with `statepark.mjs park c`.
-- #9908 closed by the merge (Closes in the PR body); `building` stripped,
-  `shipped` added; the proof comment (what was broken, the check that now
-  catches it, the PR, the live URL) is on the issue.
-- DEPTH: lane=c work=#9908 peak=99946 compactions=0 — recorded once at
-  pass time and reused here (one record per session, no double-append).
+Walk the ladder fresh; the picker answers. #9391 DEFENDER scout is the top
+unheld item if the picker names it again. Never resume a `waiting-jon` item
+just to re-check it.
