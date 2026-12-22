@@ -817,6 +817,10 @@ void main(){
       drawing: true,
       frameCount: 0,
       torch: true,
+      // #9919: the torch's reach multiplier, 1 = the shipped pool. Attract
+      // screens raise it so the title rides on LIT stone, not murk; play
+      // keeps 1 and the torch-hungry dark is untouched for every consumer.
+      torchBoost: 1,
       maze: null,
       sprites: [],
       time: 0,
@@ -1098,7 +1102,7 @@ void main(){
       }
 
       const slots = [];
-      if (api.torch) slots.push({ x: eye[0], y: eye[1], z: eye[2] + 0.06, col: [1.0, 0.68, 0.36], radius: 11.5 * api.flick, cone: F, I: api.flick });
+      if (api.torch) slots.push({ x: eye[0], y: eye[1], z: eye[2] + 0.06, col: [1.0, 0.68, 0.36], radius: 11.5 * api.flick * (api.torchBoost || 1), cone: F, I: api.flick * (api.torchBoost || 1) });
       for (const L of lights) {
         const k = 1 - L.t / L.life;
         const pulse = k > 0.8 ? (1 - k) / 0.2 : k;
