@@ -13,11 +13,11 @@
     "note": "scout (SCOUT ICE CLIMBER round, #9465, slot b): played as a player - attract, organic desktop bore+carrot on real keys (23 dig chips, M1 clear, M2 condor down then partner-touch revive, M3 shoulder stack to the carrot shelf, win card + board), phone 390x844 + 844x390. Gaps: no ground animals on any stage (original walks every stage with Topi/Nitpicker/bears; clone had one condor on M2 only) - BUILT this round; phone secondPad chips dead (p2Code slice bug, co-op unplayable on phone) - fixed this round; three identical tower silhouettes vs eight varied stages; no hammer; no vegetable bonus round; no stage timer. Logged in the game README."
   },
   "BubbleBobble": {
-    "last": "2026-12-20T21:50:00Z",
+    "last": "2026-12-22T05:55:00Z",
     "found": 1,
-    "note": "scout (lane e never-dry kick, #9456): attract card, a desktop run on real keys and a phone-size leg (390x720); the shop panel and the WATCH prover leg read clean. found: 1 player-visible bullet — the chain-9 lightning payoff lands silent: zap() kills the whole free roster at once and the sim pushes zapKill + score per kill, but index.jsx handles neither type, so the roster vanishes behind the one LIGHTNING! toast and the shake with no burst, no zap sound and no score readout (the original pairs its flash with visible per-enemy feedback). Ruled out by play, not filed: the attract title/scrim, the shop's pad input (up/down/fire all wired), the phone letterbox (landscape stage centred, pad hidden without touch by design), the gray bubble sprite and the WATCH button (permanent affordance, #1637/#1656). Top gap built same session: zapKill handler (per-kill burst + ring capped, one aggregate sweep, ZAP +N volley toast), sim exports zap for the DEV proof hook, bobcheck event-coverage check proved red-then-green.",
+    "note": "scout (#9484 round 2, QA mini): attract over the live demo (247 ticks/4s), desktop run on real keys (blow/trap tried, GAME OVER + restart read clean), phone 390x720 tap-to-start leg; zero page errors everywhere. found: 1 player-visible bullet - solo life pips wore the second seat blue (pip row from the first commit, no blue dragon on screen in solo; HUD read as a two-seat cabinet). Ruled out by play, not filed: the shop leg (the scout blind keys died the run before the door; shop exists per #7378), the phone stick (floating anchor by design), GAME OVER flow (clean), attract cycling (live demo, no text over HUD). Top gap built same session: solo pips all green, two-seat keeps the echo.",
     "issues": [
-      "#9456"
+      "#9484"
     ]
   },
   "SkyhookSalvage": {

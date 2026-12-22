@@ -634,6 +634,17 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    toast, and a bobcheck coverage check that every event type the sim emits
    is handled in the UI or declared internal-only — proved red on `zapKill`
    before the handler, green with it.
+4. **Solo life pips wore the second seat's blue — CLOSED (#9484 scout round
+   2, 2026-12-22, QA mini):** the pip row under the play floor drew pip 0
+   green and every reserve pip P2-blue from the game's first commit, with no
+   blue dragon on screen in a solo run — the HUD read as a two-seat cabinet
+   while one dragon played. The pips now name the dragons that own the run:
+   a solo run is all green; a two-seat run keeps the green/blue echo, which
+   at least names both dragons in play. Found by the round's scout rotation
+   (attract over the live demo, a desktop run on real keys, a phone leg at
+   390x720 — zero page errors on every leg); the shop leg was not reached
+   this run (the scout's blind keys died the run first) and the phone stick
+   is the floating anchor by design, so neither is filed.
 
 ## Verify
 
