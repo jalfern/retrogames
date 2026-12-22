@@ -1100,16 +1100,24 @@ const CentipedeGame = () => {
             ctx.fillStyle = lit;  ctx.fillRect(x + 7 + lean, y, 2, 1)       // muzzle glint
             ctx.fillStyle = body; ctx.fillRect(x + 5 + lean, y + 5, 6, 2)   // shoulder step
             ctx.fillStyle = body; ctx.fillRect(x + 3, y + 7, 10, 4)  // body
+            // art(#10121): the resting silhouette. A teal canopy window gives
+            // the body a face and flared skirt fins give it a stance, so at
+            // phone scale the hero reads as a character, not a white cluster
+            // (the plume + sparks stay the motion half, judged in play).
+            ctx.fillStyle = '#57c9a6'; ctx.fillRect(x + 6, y + 7, 4, 2) // canopy
+            ctx.fillStyle = lit;  ctx.fillRect(x + 6, y + 7, 2, 1)   // canopy glint
             ctx.fillStyle = dark; ctx.fillRect(x + 3, y + 11, 10, 2) // underside
             ctx.fillStyle = body; ctx.fillRect(x + 2 - lean, y + 13, 12, 2) // skirt
             ctx.fillStyle = dark; ctx.fillRect(x + 2 - lean, y + 14, 12, 1)
+            ctx.fillStyle = dark; ctx.fillRect(x + 1 - lean, y + 13, 1, 2)  // fin tips
+            ctx.fillStyle = dark; ctx.fillRect(x + 14 - lean, y + 13, 1, 2)
             ctx.fillStyle = lit;  ctx.fillRect(x + 4, y + 7, 2, 1)   // lit corner
             if (fx) {
-                // the live ship's cockpit notch — the pips call this glyph
+                // the live ship's gunport — the pips call this glyph
                 // without fx and stay clean, so the ship the player drives
                 // reads apart from them even at rest
                 ctx.fillStyle = dark
-                ctx.fillRect(x + 7, y + 8, 2, 2)
+                ctx.fillRect(x + 7, y + 9, 2, 1)
             }
             // the thrust plume — flicker on the garden's one clock, taller the
             // longer the glide runs; this is what settles after the motion ends.
@@ -1152,7 +1160,7 @@ const CentipedeGame = () => {
             g.fillRect(0, 0, w, h)
             let seed = 987654321
             const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
-            const groundH = Math.max(16, Math.round(h * 0.05))
+            const groundH = Math.max(18, Math.round(h * 0.055))
             // art(#7637): the garden's air. #5928 gave the field a floor but its
             // mid-depth stayed pure black at play scale — spores at 1px/alpha
             // ≤0.13 and stalks at ≤0.28 are invisible at 720p, so the caps kept
@@ -1206,19 +1214,34 @@ const CentipedeGame = () => {
             // soil light: a soft lift above the horizon so the strip reads as lit soil
             const glow = g.createLinearGradient(0, h - groundH - h * 0.1, 0, h - groundH)
             glow.addColorStop(0, 'rgba(23, 53, 30, 0)')
-            glow.addColorStop(1, 'rgba(23, 53, 30, 0.55)')
+            glow.addColorStop(1, 'rgba(23, 53, 30, 0.65)')
             g.fillStyle = glow
             g.fillRect(0, h - groundH - h * 0.1, w, h * 0.1)
-            // earth strip, grass tufts poking over the horizon, hairline edge
-            g.fillStyle = '#0d1b10'
+            // art(#10121): the floor strip was a whisper — a readable ground
+            // plane now. The earth keeps its dark hue but gains seeded clods
+            // and furrows, the tufts turn two-tone so they catch the soil
+            // light, and the horizon edge doubles into a lit rim. Every tone
+            // stays far below sprite luminance: a floor, never a target.
+            g.fillStyle = '#152a19'
             g.fillRect(0, h - groundH, w, groundH)
-            g.fillStyle = '#17351e'
-            for (let x = 0; x < w; x += 2) {
-                const th = 2 + Math.floor(rnd() * 3)
-                g.fillRect(x, h - groundH - th, 1, th)
+            for (let i = 0; i < Math.round(w / 6); i++) {
+                const x = Math.floor(rnd() * w)
+                const y = h - groundH + 2 + Math.floor(rnd() * Math.max(1, groundH - 4))
+                g.fillStyle = rnd() < 0.7 ? '#1d3a23' : '#0d1c11'
+                g.fillRect(x, y, 1 + Math.floor(rnd() * 2), 1)
             }
-            g.fillStyle = 'rgba(96, 190, 156, 0.32)'
+            g.fillStyle = '#1e4527'
+            for (let x = 0; x < w; x += 2) {
+                const th = 3 + Math.floor(rnd() * 3)
+                g.fillRect(x, h - groundH - th, 1, th)
+                g.fillStyle = '#2a5c35'
+                g.fillRect(x, h - groundH - th, 1, 1)
+                g.fillStyle = '#1e4527'
+            }
+            g.fillStyle = 'rgba(96, 190, 156, 0.5)'
             g.fillRect(0, h - groundH - 1, w, 1)
+            g.fillStyle = 'rgba(96, 190, 156, 0.2)'
+            g.fillRect(0, h - groundH - 2, w, 1)
             return cv
         }
 
