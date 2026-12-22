@@ -1353,7 +1353,12 @@ export const hudTop = (safeTop) => CHROME_BAND + Math.max(0, safeTop)
 // (66u). Baselines come back in u units off the HUD top.
 export function calloutRows(active) {
     const shift = active && active.stuck ? 36 : active && active.zig ? 17 : 0
-    const player = 66 + shift
+    let player = 66 + shift
+    // #10102: the wrong-way band holds the row under the stall band (rows
+    // 88..104u) whenever it is lit — the pay rows clear its bottom by the
+    // same law the lesson bands use (3u gap + the 14u player glyph: the
+    // baseline seats at 121u), so a chain pop can never overprint it.
+    if (active && active.wrong) player = Math.max(player, 121)
     return { player, rival: player + 16, shift }
 }
 // #7910: the WATCH pill is docked chrome (#4048 law) — top 4.75rem = 76px +

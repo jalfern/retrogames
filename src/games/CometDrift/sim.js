@@ -62,6 +62,12 @@ export const CFG = {
     // stuckTicks fires the once-per-race stuckHint lesson (the zigHint law's
     // moment-of-need twin for the pin-to-the-wall dead end).
     stuckV: 1.5, stuckTicks: 90,
+    // #10102: the wrong-way law — heading against the course tangent while
+    // really moving. wrongOn sustained backwards ticks light the band;
+    // forward ticks decay wrongT and the band clears under wrongOff, so a
+    // hairpin flick across 90° never strobes it. wrongV is the stall law's
+    // walking speed: below it the kart is not going anywhere.
+    wrongV: 1.5, wrongOn: 36, wrongOff: 10,
 }
 
 // the drift charge ladder: hold 50 ticks for the blue spark and a small
@@ -430,6 +436,7 @@ function mkKart(def, row) {
         offroad: false, bumpCd: 0, anim: 0, goT: 0,
         mist: 0, mistWide: false, wpress: 0,
         tapD: 0, tapT: 0, // #1857: digital-steer hold length for the tap notch
+        wrongT: 0, wrongWay: false, // #10102: the wrong-way law's counters (presentation state — stateHash never mixes them)
     }
 }
 
@@ -685,6 +692,21 @@ function drive(g, k, inp) {
     k.y += Math.sin(k.a) * k.v
     k.x = Math.max(30, Math.min(TX - 30, k.x))
     k.y = Math.max(30, Math.min(TY - 30, k.y))
+    // #10102: the wrong-way law — heading against the course tangent while
+    // really moving. A spin (spinT) leaves the heading free; a player who
+    // floors the throttle out of a spin runs the loop backwards with the lap
+    // clock ticking and nothing on the HUD saying so. The counters ride the
+    // kart (wrongT ticks, wrongWay the lit state) so both renderers read one
+    // number; the lap law (checkpoints) is untouched — this only speaks.
+    // Dual threshold with decay: wrongOn sustained backwards ticks light it,
+    // forward ticks walk it down under wrongOff, so a hairpin flick across
+    // 90° never strobes the band. The spin itself is silent (spinT gate) —
+    // the donut is not a direction; the band answers for what comes after.
+    const tang = T.pts[k.idx].a
+    const backwards = Math.abs(wrap(k.a - tang)) > Math.PI / 2 && k.v > CFG.wrongV && k.spinT === 0
+    if (backwards) k.wrongT = (k.wrongT || 0) + 1
+    else if (k.wrongT > 0) k.wrongT--
+    k.wrongWay = k.wrongWay ? k.wrongT > CFG.wrongOff : k.wrongT >= CFG.wrongOn
     // #1696: the sand remembers — tyres carve where they RUN, not where the
     // body points. A spinning body drags a single drag-mark; a steered slide
     // cuts twin ruts with heaped lips.
