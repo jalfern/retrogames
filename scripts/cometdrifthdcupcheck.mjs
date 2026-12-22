@@ -128,13 +128,16 @@ const driveToFlag = async () => {
 s = await driveToFlag()
 r.check('leg 1 flags onto the standings break, not the plain end screen', s.screen === 'cupbreak', `${s.screen}`)
 // scout 2026-12-18: the final crossing RE-ARMS lapStart (sim.js's crossing
-// law), so the 40-tick GO! window opens right over the break panel — the
-// scout caught the 52 px callout smearing the first standings. The gate keeps
-// the callout on the race screen; `off` latches that the window WAS open
-// over an off-race frame (non-vacuous), `drawn` proves the panel stayed clean.
+// law), so the 40-tick GO! window opened right over the break panel — the
+// scout caught the 52 px callout smearing the first standings. #8870 gated
+// the callout to the race screen; #10184 (scout round 7) then gated the race
+// window to the FIRST lap, so the flag's crossing can no longer re-open it:
+// `went` proves the window DID open at the leg's start (non-vacuous under the
+// lap gate), `off === false` proves no off-race frame ever wanted it, and
+// `drawn === false` the panel stayed clean.
 const goC = await page.evaluate(() => window.__cometHDTest.go())
-r.check('the flag\u2019s GO! window opens over the break but the panel stays clean',
-    goC.drawn === false && goC.off === true, JSON.stringify(goC))
+r.check('the flag never re-opens GO! — the leg\u2019s start call already fired (#10184)',
+    goC.drawn === false && goC.went === true && goC.off === false, JSON.stringify(goC))
 let cup = (await probe()).cup
 const table = [10, 8, 6, 4, 3, 2, 1]
 const comets = (cup.standings || []).find((x) => x.name === 'COMET')
