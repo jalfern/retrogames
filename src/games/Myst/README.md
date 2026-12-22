@@ -363,14 +363,24 @@ start-and-watch tap, not a stray control), the arrival caption staying stale
 under a hook `goto` (a DEV-probe artifact — real travel rewrites the band),
 and the portrait strip layout (the guided rotate-hint state, with its escape).
 
-1. **The Selenitic landing's water is a dead grey sheet — the first frame of
+1. ~~**The Selenitic landing's water is a dead grey sheet — the first frame of
    the first Age wears no water at all.** The dome's sea plane is drawn at
    opacity 0.25 (selSound: 0.2) and its near-field chop sheet then inherits
    `min(0.38, 0.25 × 0.42)` ≈ 0.105, so the pinned chop swell (0.30 —
    "Selenitic chops"), the texture drift and the green depth ladder are all
    invisible under the ghost sheet: a census of the water band measured
    luminance sd 1.2–2.7 against the dock sea's 16–23 — flat as a dry board,
-   in the one frame that sells the Age. The original's moonlit water shimmers.
+   in the one frame that sells the Age. The original's moonlit water shimmers.~~
+   **CLOSED by this PR (slot d)** — the dome planes now draw at 0.68 (selSound
+   0.6), so the water carries its Age: the pinned chop swell, the grain drift
+   and the green ladder read through while the drowned garden still shows
+   (32% transmission). The law is pinned at the source in `mystcheck` (the
+   dome sea planes draw at opacity >= 0.5) — a pixel probe cannot own it: the
+   water band's static geometry (the Age's own rings) reads the same sd dead
+   or alive (measured 22.2 at both opacities), so the draw-side opacity IS the
+   law. Proven by the before/after landing pair at 1280×720 (water-band census
+   sd 2.7 → 5.5–6.4 at equal mean — structure, not brightness) and the law
+   proved red by reverting the opacity (1240 pass, 1 fail; 1241/1241 restored).
 
 Scout notes (SCOUT MYST rotation #15, #9859, slot a, 2026-12-22): the island
 was played as a player would — attract on a real key, a desktop leg over all 28
