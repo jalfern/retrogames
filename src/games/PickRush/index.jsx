@@ -821,9 +821,9 @@ const PickRushGame = () => {
                 // shimmer) and visible corrugation ribs. Paint-only: the sim and
                 // the state hash never see any of it (#1142).
                 const innerGrad = ctx.createLinearGradient(0, y + 6, 0, FLOOR_Y)
-                innerGrad.addColorStop(0, '#3d4b5b'); innerGrad.addColorStop(0.55, '#2e3a48'); innerGrad.addColorStop(1, '#202934')
+                innerGrad.addColorStop(0, '#435264'); innerGrad.addColorStop(0.55, '#354252'); innerGrad.addColorStop(1, '#222c39')
                 ctx.fillStyle = innerGrad; ctx.fillRect(b.x + 3, y + 6, b.w - 6, FLOOR_Y - y - 4)
-                ctx.fillStyle = 'rgba(160,190,215,0.16)'; ctx.fillRect(b.x + 3, y + 6, 2, FLOOR_Y - y - 6)
+                ctx.fillStyle = 'rgba(160,190,215,0.26)'; ctx.fillRect(b.x + 3, y + 6, 2, FLOOR_Y - y - 6)
                 ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.fillRect(b.x + b.w - 7, y + 6, 4, FLOOR_Y - y - 6)
                 // panel divisions: dark line + light line bevel, the far wall's
                 // column language at bay scale; plus a bevelled mid rail
@@ -867,6 +867,34 @@ const PickRushGame = () => {
                 const mouthGrad = ctx.createLinearGradient(0, y + 1, 0, y + 4)
                 mouthGrad.addColorStop(0, '#04070c'); mouthGrad.addColorStop(1, '#0b1119')
                 ctx.fillStyle = mouthGrad; ctx.fillRect(b.x + 4, y + 1, b.w - 8, 3)
+                // #10015 art pass — the destination row wears its light. A caged
+                // task lamp sits on each rim corner — outside the mouth opening, so
+                // no fall path ever crosses a bulb — and its pool lands in the bay
+                // and down onto the tag plate: the look page's caged-lamp language
+                // finally reaches the row where every drop lands. The bay mouth
+                // carries a warm lamp-hit band so a piece falls into visible space,
+                // not a void. Paint-only: sim and state hash never see it (#1142).
+                const flick = 0.75 + 0.25 * Math.abs(Math.sin(tick * 0.11 + i * 2.3))
+                const mouthLight = ctx.createLinearGradient(0, y + 5, 0, y + 22)
+                mouthLight.addColorStop(0, `rgba(255,214,130,${0.16 * flick})`)
+                mouthLight.addColorStop(1, 'rgba(255,214,130,0)')
+                ctx.fillStyle = mouthLight; ctx.fillRect(b.x + 4, y + 5, b.w - 8, 17)
+                ctx.save()
+                ctx.globalCompositeOperation = 'lighter'
+                for (const cx of [b.x + 4, b.x + b.w - 5]) {
+                    ctx.save(); ctx.translate(cx, y + 13); ctx.scale(1, 0.75)
+                    const lp = ctx.createRadialGradient(0, 0, 1, 0, 0, 15)
+                    lp.addColorStop(0, `rgba(255,214,130,${0.17 * flick})`); lp.addColorStop(1, 'rgba(255,214,130,0)')
+                    ctx.fillStyle = lp; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill()
+                    ctx.restore()
+                }
+                ctx.restore()
+                // caged bulbs on the rim corners: hood, 2px amber core, 1px cage bars
+                for (const cx of [b.x + 2, b.x + b.w - 4]) {
+                    ctx.fillStyle = '#1a222c'; ctx.fillRect(cx - 1, y, 4, 1)
+                    ctx.fillStyle = `rgba(255,214,130,${0.55 + 0.45 * flick})`; ctx.fillRect(cx, y + 1, 2, 2)
+                    ctx.fillStyle = '#1a222c'; ctx.fillRect(cx - 1, y + 1, 1, 2); ctx.fillRect(cx + 2, y + 1, 1, 2)
+                }
                 // #2678 the bin steps its own visual counter: fills to the cap,
                 // thunks, wraps. Read-only over gs.binFill — sim/hash untouched.
                 const vis = binVis[i]
@@ -934,12 +962,16 @@ const PickRushGame = () => {
                 }
                 // grounded: 1px shadow line on the floor at the bin's foot (#5201)
                 ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(b.x - 1, FLOOR_Y + 1, b.w + 2, 1)
-                // tag plate
+                // tag plate — backlit enamel: an ink-tinted face under the ink
+                // border, a lit top hairline, and a dark halo under the label so
+                // the ink reads on its own tint instead of floating on a void
                 ctx.fillStyle = '#0d141d'; ctx.fillRect(b.x + 8, y + 24, b.w - 16, 12)
+                ctx.globalAlpha = 0.20; ctx.fillStyle = BIN_TAG[i]; ctx.fillRect(b.x + 9, y + 25, b.w - 18, 10); ctx.globalAlpha = 1
                 ctx.strokeStyle = BIN_TAG[i]; ctx.lineWidth = 1; ctx.strokeRect(b.x + 8.5, y + 24.5, b.w - 17, 11)
-                ctx.fillStyle = BIN_TAG[i]
+                ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(b.x + 9, y + 25, b.w - 18, 1)
                 ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'
-                ctx.fillText(b.label, b.x + b.w / 2, y + 33)
+                ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillText(b.label, b.x + b.w / 2 + 1, y + 34)
+                ctx.fillStyle = BIN_TAG[i]; ctx.fillText(b.label, b.x + b.w / 2, y + 33)
                 // corner bolts
                 ctx.fillStyle = '#48586c'
                 ctx.fillRect(b.x + 2, y + 6, 2, 2); ctx.fillRect(b.x + b.w - 4, y + 6, 2, 2)
