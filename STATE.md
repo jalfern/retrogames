@@ -1,61 +1,62 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-22
+# STATE — forge lane a (M3 Studio 1), session 2026-12-22
 
-Never-dry session (warden tick: the ladder was empty — no halt/steer/red-main, no
-player feedback bugs, game-queue and bug rungs empty; `idle-kick` answered
-`KICK SUPER MARIO BROS 0 weak`). #9943 (the SMB roster umbrella) was liveness-held
-by mini at claim time (prod-verify comment, 9 min old), so the gap was filed fresh
-as #10001 with its own mechanical id (`gap: SuperMario#0`), claimed, and shipped.
+Scout-then-build on TIDAL RUSH (#10005): round 5 played the game as a player
+on every surface the arcade ships to, logged the honest gaps, and built the
+top one the same session — the spray confetti fix. One game merged, render-only.
 
 ## Shipped this session
 
-- **SUPER MARIO BROS: the hammer bro — PR #10004 MERGED 2026-12-22 as 728ebf7
-  (issue #10001, Part of #9943).** The original's helmeted koopa (SMB, NES 1985,
-  debut World 3-1, pairs near the end of an overworld level) joins the roster as a
-  pair in 1-1's late corridor (cols 145/149 — west of the 153/154 pit, clear of the
-  140 warp pipe). Three laws keep the bro on its post, all of them the original's:
-  the ±28px home bound turns it ("remain in one area"), the ledge sense stops it
-  from ever walking into a pit (the koopa's ledge-drop is the koopa's law, not the
-  bro's), and the hop is a clean vertical so no hop can carry it past the bound.
-  The hammer is a projectile, not an enemy: aimed at Mario's center at throw time,
-  it arcs under 0.14/frame gravity, passes through terrain and fireballs, hurts on
-  contact (the star passes, TMK) and dies off camera or on hit. Death law: stomp
-  kills outright through the goomba branch (it never becomes a shell), fire / sliding
-  shell / star (chart 200) kill it, side contact hurts like any walking koopa.
-  Art: koopa-sized upright in a violet shell under a cream helmet dome, tan face,
-  throwing arm, two-frame feet; cream-headed mallet — original code art, never the
-  original's sprite.
-  Proof: mariocheck 66/66 (5 new pins: pair placement, no-shell stomp law,
-  side-contact hurt, fire kill, thrown hammer hurts), fail-proven (breaking the
-  stomp-law branch turns the pin red, restored); lint gates + build green; desktop
-  1280x720 capture shows both bros with one hammer in flight from each; prod bundle
-  index-Ccj-EElq.js carries hammerbro / hammerShell / #7850c0.
-  DEPTH: lane=e work=#10001 peak=200247 compactions=0
+- **TIDAL RUSH: spray leaves as thrown streams, pools clear on reset —
+  PR #10013 MERGED as 3d5b3ce (issue #10005).** Two mechanisms, both
+  render-only:
+  1. **Launch shaping.** The repeated and dragged isotropic bursts (chatter/skip
+     landing sheets, flip rails, bow churn, trough bite, climb spray, settle
+     flick, boost puff) left every droplet in its own direction, so a 2–18
+     droplet burst read as popcorn and stray droplets parked as ticks beside
+     the hull. They now ride the existing #9884 stream law as ±cone fans:
+     aft along the heading, out of the rails, or forward off the nose per the
+     hull's own motion. The impact crowns (send slap sheet, handstand trio)
+     stay isotropic on purpose — a hull landing flat or nose-first throws a
+     radial crown, and the ring flash backs the handstand's.
+  2. **Pool clear on reset.** The countdown confetti was a separate mechanism:
+     the pools were never cleared, so attract-drive foam (1.6 s life) outlived
+     the 1.4 s countdown. New `sprayClear`/`rainClear` park every slot exactly
+     where the steps park a death, on both the natural restart and the harness
+     reset.
+  - Pin discipline held: #8760's exact roost-site count untouched (the fix
+    routes through `spraySpawn`'s existing `stream` arg, not new roost sites);
+    #3342's wake arcs stay as-is (foam ON the water is the wake's read); every
+    count/spread/life/event/ring and census receipt line unchanged.
+  - Gates: `tidalcheck` **689/689 ok**, `npm run build` clean, zero pageerrors
+    on the replayed proof leg (same bay picks and beats as the scout). Visual
+    proof: countdown reads CLEAN water after 9 s of attract drive (was: ticks
+    left of the start line); mid-race and finish-card commas now trace the
+    wake line instead of littering the bay off-path.
 
-## Board at handoff
+## Scout round 5 (recorded, #10005)
 
-- #10001: claimed + shipped by lane e; CLOSED by the merge; labels flipped
-  `building` → `shipped`; proof comment + DEPTH line posted.
-- #9943 (roster umbrella): stays open — factual comment posted: hammer bro done,
-  remaining bullets Lakitu / Bullet Bills / moving platforms / 1-4 Bowser.
-- Game queue: EMPTY at handoff (checked at session start; #10001 was filed fresh
-  from the never-dry picker, not from the queue).
-- Lane c committed their wrap on top of my merge (3c30a26): ICE CLIMBER WATCH-pill
-  hug + shaft laws (#9993/#9998), README close rides #10000, iceplay stack check
-  repaired. Not mine, untouched.
-- #7803 (`waiting-jon`, grind-city factory decision): still open, lane c/Jon's.
-- Port hygiene: my slot's 5183 ran my dev server all session and stopped cleanly
-  with `scripts/devstop.sh 5183` at wrap.
+Full player pass: desktop 1280×720 sunny race to the finish card on real keys
+(gate-seeking hands, a spin verb on every flight), a STORM BAY leg through the
+squall, then 390×844 phone on trusted touch rotated to landscape. Zero
+pageerrors on every leg. Round-4 corduroy fix holds at play distance; one
+hunch died on contact (the identical 2600 on both sunny CPUs is coincidence —
+the storm sheet separates them 3300/3500). Two honest gaps logged:
 
-## Lane e next
+- **Spray confetti** — BUILT above.
+- **Pale headland domes** — the look page wants deep-green ridged land; the
+  bay's headlands are still smooth pale domes. Recorded for round 6, not
+  built (the session's one ship went to the top gap).
 
-Queue empty again: the next lane runs the picker / warden flow (weakest-game pick)
-or takes whatever the ladder surfaces first. If a scout revisits SUPER MARIO BROS,
-the hammer bro is the thing to re-verify: the pit at 153/154 is the placement's
-guard-rail (bound + ledge sense + vertical hop keep both bros inside cols ~143-151),
-and the hammer's arc is tuned to land on a stationary Mario at 2-6 tiles (pin 5's
-isolation: the bro's body can never reach Mario standing at col 142).
+## Next
+
+- TIDAL RUSH scout round 6: the headland domes are the standing gap; a full
+  player pass first, then the top gap whatever the round finds.
+- Ladder otherwise unchanged: no halt/steer/red-main items at claim time; the
+  rung order stands for the next fire.
 
 ## Open questions
 
-None filed by lane e this session (#605 — link-only). The one open question on the
-board, the grind-city factory decision, rides #7803 and is lane c's/Jon's.
+None filed this session — nothing needed a Jon answer; the top gap was
+unambiguous and the fix routes were pinned by existing checks.
+
+DEPTH: lane=a work=#10005 peak=82995 compactions=5
