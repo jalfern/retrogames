@@ -791,6 +791,40 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #7294 round 10 (forge slot e, 2026-12-21, #9896) — played: the whole
+tournament shelf again, the basin by wheel, and both phones — found: 0
+(attract cold load with the mode chips and the WATCH pill, the eight-seat
+select with its stat bars, lock ladder and career row, an organic warmup on
+real keys — tuck to 84 km/h, a named INDY banked for +213 at x2, a 286°
+flip attempt, a deliberate wall wipeout and its recovery — then the prover's
+line booking warmup and heats 1-2 through the standings interludes to the
+MOUNTAIN CHAMPION card with the gold medal, the +100 XP and MAC/KAELI
+joining the circuit, SHOWOFF to 1851 pts at x4 against TARGET 8000, the
+FREERIDE solo ribbon, heat 3 BIG AIR BASIN ridden by wheel for ten airs and
+seven banked tricks at zero crashes, and both phone legs on trusted touch:
+the FULL pad whole in portrait mid-run (B-FLIP/F-FLIP shoulders, d-pad,
+stick, the INVERT/GRAB/BST/JUMP diamond) and in landscape after one trusted
+tap — the #7760 touch-mount law; zero pageerrors on every leg of every
+drive.)
+
+Found 0 player-visible bullets this round; nothing filed, nothing invented.
+Ruled out by play or probe, not filed (prose, not bullets): the white shard
+under the rider in the grab frame is the board's own base tipped to the
+chase cam in the INDY pose — gone the tick it lands; the landscape pad
+reading empty is the #7760 family again — the pad band mounts on touch
+landing, one trusted tap in landscape puts every node back, and the empty
+probe was taken on the select screen; the keyboard-only portrait start
+carries no pad by the same law; the select's ArrowUp/Down venue toggle is a
+no-op while the secret spines are locked (#9023's lock law, not a dead key);
+the FREERIDE chip's counting-up timer is the declared "no clock against you"
+elapsed sheet, not a countdown; the JALFERN.COM watermark crossing two
+select cards in landscape is the chrome-over-chrome family round 9 ruled
+out; the day glade's sparse shelf dressing is the declared Look page's dial
+and rung 7's art-pass turf, not a missing rule. The trick economy, the
+standings book, the career bank, the venue rotation and both phone pads all
+read whole at pace. Prior round stands: 2026-12-22T02:45Z (#9860, slot d)
+found 1.
+
 ### Scout #7294 round 9 (forge slot d, 2026-12-22, #9860) — played: the whole
 shelf of a tournament and both phones
 (attract + mode chips, the eight-seat select with the lock ladder and the
