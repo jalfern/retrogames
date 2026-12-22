@@ -84,14 +84,17 @@ ok('stations in wall row', cellKind(0, 0) === 'cooler' && cellKind(4, 0) === 'bo
     }
     let S = null
     try { S = sprites() } finally { delete globalThis.document }
-    const CREAM = '#ecdcae', CHERRY = '#bf4130'
+    const CREAM = '#d8cba6', CHERRY = '#a04636' // #9917 gap #4: muted pair
     const f = S.floor[0].ops
     const checks = f.filter((o) => o.w === 12 && o.h === 12 && (o.c === CREAM || o.c === CHERRY))
     const phase = checks.map((o) => `${(o.x / 12) + (o.y / 12)}`).sort()
     ok('#6140 floor is a 12px fine checker (2x2 phase per tile)', checks.length === 4 && phase.join() === '0,1,1,2', phase.join())
     ok('#6140 no 24px flat fill left in the floor sprite', !f.some((o) => o.w === 24 && o.h === 24))
-    ok('#6140 palette is cherry/butter, not the old brick/olive',
-        f.some((o) => o.c === CREAM) && f.some((o) => o.c === CHERRY) && !f.some((o) => o.c === '#c25a48' || o.c === '#e8d8a0'))
+    ok('#6140/#9917 palette is the muted cherry/butter pair, not either loud one',
+        f.some((o) => o.c === CREAM) && f.some((o) => o.c === CHERRY) &&
+        !f.some((o) => o.c === '#c25a48' || o.c === '#e8d8a0' || o.c === '#ecdcae' || o.c === '#bf4130'))
+    ok('#9917 floor flecks stay quiet (every 1px fleck under 0.20 alpha)',
+        f.filter((o) => o.w === 1 && o.h === 1).every((o) => parseFloat(o.c.split(',')[3]) <= 0.2))
     ok('#6140 checks are bevelled (lit top-left, shaded bottom-right)',
         f.some((o) => o.c === 'rgba(255,255,255,0.10)' && o.w === 12 && o.h === 1) &&
         f.some((o) => o.c === 'rgba(0,0,0,0.16)' && o.w === 1 && o.h === 12))
