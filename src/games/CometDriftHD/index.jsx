@@ -2112,26 +2112,59 @@ export default function CometDriftHD() {
             hctx.textAlign = 'left'
         }
 
+        // #10094 scout r6: the field the race ended with. The sim freezes at
+        // the player's flag (`step` returns on `g.end`), so every kart's place,
+        // time and lap is known and stable the instant the card lands — and
+        // the card used to show none of it. The cup panels own the table
+        // language (leader gold, COMET cyan, field blue-grey); a single race
+        // gets the same rows: finished karts carry their time (the winner's
+        // absolute, the rest the gap to the flag), the still-running ones
+        // their lap. Pure + exported to the test hook: what draws is what the
+        // check proves.
+        const fieldBoard = () => {
+            const order = [...g.karts].sort((a, b) => a.place - b.place)
+            const win = order[0]
+            return order.map((k, i) => ({
+                i: i + 1,
+                name: k.name,
+                mine: !!k.isPlayer,
+                lead: i === 0,
+                txt: !k.finished
+                    ? `LAP ${Math.min(k.lap + 1, LAPS)}/${LAPS}`
+                    : i === 0 ? fmtTime(k.finishT) : `+${((k.finishT - win.finishT) / 60).toFixed(1)}`,
+            }))
+        }
+
         const drawEnd = () => {
             const u = hs(); const W = cssW; const H = cssH
             const P = g.karts[0]
-            hctx.fillStyle = 'rgba(8,10,22,0.7)'; hctx.fillRect(0, Math.round(H * 0.2), W, Math.round(H * 0.56))
+            hctx.fillStyle = 'rgba(8,10,22,0.78)'; hctx.fillRect(0, Math.round(H * 0.16), W, Math.round(H * 0.68))
             hctx.textAlign = 'center'
             hctx.font = fu(24)
             hctx.shadowBlur = 20 * u
             hctx.shadowColor = g.end === 'win' ? '#c8a020' : '#f04020'
             hctx.fillStyle = g.end === 'win' ? '#ffd840' : '#f85838'
-            hctx.fillText(g.end === 'win' ? `${COURSE.short} CHAMPION!` : `${P.place}TH PLACE`, W / 2, Math.round(H * 0.36))
+            hctx.fillText(g.end === 'win' ? `${COURSE.short} CHAMPION!` : `${P.place}TH PLACE`, W / 2, Math.round(H * 0.26))
             hctx.shadowBlur = 0
             hctx.font = fu(11)
             hctx.fillStyle = '#e8f0fa'
-            hctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, Math.round(H * 0.45))
+            hctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, Math.round(H * 0.34))
             if (P.lapTimes.length) {
                 hctx.font = fu(8)
                 hctx.fillStyle = '#9fc8e8'
-                hctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, Math.round(H * 0.52))
+                hctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, Math.round(H * 0.40))
             }
-            if ((g.tick >> 5) % 5 < 3) { hctx.fillStyle = '#e8f0fa'; hctx.font = fu(11); hctx.fillText('TAP OR ANY KEY', W / 2, Math.round(H * 0.65)) }
+            // #10094: the field — seven rows in the cup-table colors
+            const board = fieldBoard()
+            const lh = Math.max(8, Math.round(9 * u))
+            hctx.font = fu(9)
+            let by = Math.round(H * 0.46)
+            for (const r of board) {
+                hctx.fillStyle = r.lead ? '#ffd840' : r.mine ? '#28d8f8' : '#9fc8e8'
+                hctx.fillText(`${r.i}  ${r.name}  ${r.txt}`, W / 2, by)
+                by += lh
+            }
+            if ((g.tick >> 5) % 5 < 3) { hctx.fillStyle = '#e8f0fa'; hctx.font = fu(11); hctx.fillText('TAP OR ANY KEY', W / 2, by + Math.round(lh * 0.6)) }
             hctx.textAlign = 'left'
         }
 
@@ -2923,6 +2956,9 @@ export default function CometDriftHD() {
             frameProbe: () => lastProbe,
             keys,
             screen: () => st.screen,
+            // #10094: the end-card field table as drawn — order, names, the
+            // lead/mine flags and each row's text, for the endcheck to pin.
+            endBoard: () => fieldBoard(),
             // #1637 WATCH probes: is the prover driving, did it blip, and what
             // does the race look like from the watcher's seat.
             watching: () => !!st.plan && screenRef.current === 'race',
