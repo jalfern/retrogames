@@ -1418,6 +1418,21 @@ const withBudget = (p, ms, label) => new Promise((resolve) => {
         ok(bitten, 'an open vent’s spore bites (the hazard is real)')
     }
 
+    // #10139 a room's words belong to that room: seal a vent, then cross a
+    // room boundary inside the message's window — the new room must NOT still
+    // be saying the old room's line. spawnRoom is the one boundary every
+    // transition (warp, door, edge exit, revive) crosses, so the invariant
+    // lives there; pre-fix this reads the stale message in the new room.
+    {
+        const s = createSim(3); s.items.gale = true
+        spawnRoom(s, 'd3-e2', [7, 7])
+        s.hero.x = 5 * TS + 8; s.hero.y = 4 * TS + 8; s.hero.dir = 'up'
+        castGale(s)
+        ok(s.msgT > 0 && /GUST SEALS/.test(s.msg || ''), 'the seal fires a timed message — the window the bug lives in')
+        spawnRoom(s, 'd3-e1', [7, 8])
+        ok(s.msg === null && s.msgT === 0, '#10139 a room change clears the previous room’s message')
+    }
+
     // wind-rune only the gust reaches + gust-pushes a block onto its plate
     {
         const s = createSim(3); s.items.gale = true

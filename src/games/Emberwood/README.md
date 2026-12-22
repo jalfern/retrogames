@@ -258,7 +258,28 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   message's window and the NEW room shows "THE GUST SEALS THE VENT — THE SPORE
   THINS" (observed: the vent sealed in HOLLOW SPIRE III, the message still on
   screen in THE HOLLOW KING's lair seconds later). A player reads it as the
-  new room talking about itself. Recorded, not built — one build per session.
+  new room talking about itself. — **CLOSED by #10139**: `spawnRoom` (the one
+  boundary every room change crosses — warps, doors, edge exits, revive) now
+  clears `msg`/`msgT`, so a room's words die with the room and the new room
+  speaks with its own name banner. `emberwoodcheck` carries the derived
+  invariant — seal a vent, cross a boundary inside the window, the message is
+  gone. Proved able to fail (the clear removed by hand: 336 pass / 1 fail,
+  restored).
+- **(QA 2026-12-22, #10139 item 2) Combat feel was unadjudicated.** #9799's
+  judge-at-play-distance pass (hit-tell, kill pacing, the sprig's approach
+  pulses) closed without a recorded verdict. — **ADJUDICATED: passes, no
+  build.** Two legs. Node leg (`sim.js` directly): a sprig stays dormant past
+  34 px, pops with a 14-tick stagger, then lunges 28 ticks at 1.7 px/tick
+  (~49 px) inside a 90-tick cycle — a readable pulse, not a constant drift;
+  contact is hp−1 + 45 i-frames. A cinderling (hp 3, blade bites 1) dies in
+  three swings on a 16-tick cooldown (~0.8 s per minor); the kill freezes the
+  world 3 ticks (`hitStop`) into an ember burst; the hit-tell is an 8-tick
+  tint + 5 px knockback that asks `blocked()` (#8271). Browser leg (live
+  canvas per #7760 — `hold()` + exact-tick `step()`): all four tells captured
+  on-frame — sprig mid-lurch, hurt flash (heart dims + burst), duel tint
+  (`hitTell`=1 mid-swing), kill burst (`fxStats` sword:3 / hit:3 / die:1).
+  The only stale thing found: the `duel()` hook comment said "it takes two" —
+  hp 3 takes three; fixed.
 
 - **(scout 2026-12-22, #9799 round 16) The pause card had no picture of the
   vale.** Fresh eyes at 1280x720 walked the four help pages — title, story,
