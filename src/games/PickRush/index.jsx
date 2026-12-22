@@ -62,23 +62,76 @@ const bgSet = (key, count, fn) => {
     return (bgCache[key] = out)
 }
 
-// one item sprite, centered on (x, y)
-const drawItem = (ctx, kind, x, y, rot, tiny = false, squashY = 1) => {
+// #10025 gap 2: the lamp story reaches the cargo itself. Same law as the
+// upright rim in paintLamps (gap 1) — the nearest of the three caged lamps,
+// a warm edge on the facing side, gone past ~56 px — so a piece riding the
+// line visibly carries the hall light instead of reading as a flat stamp.
+// Paint-only: the sim, the state hash and every gate never see it (#1142).
+const lampRim = (x, tick) => {
+    let best = null
+    for (const L of bgSet('lamp', 3, (r) => [50 + Math.floor(r() * 320), r()])) {
+        const d = L[0] + Math.sin(tick * 0.012 + L[1] * 9) * 2.4 - x
+        if (Math.abs(d) > 56 || (best && Math.abs(d) >= Math.abs(best.d))) continue
+        best = { d, L }
+    }
+    if (!best) return null
+    const flick = 0.75 + 0.25 * Math.abs(Math.sin(tick * 0.11 + best.L[1] * 20))
+    return { dir: best.d > 0 ? 1 : -1, a: (1 - Math.abs(best.d) / 56) * 0.2 * flick }
+}
+
+// one item sprite, centered on (x, y). seed > 0 adds per-piece shading
+// (deterministic from the piece id, zero RNG at draw time); rim is a lampRim
+// verdict painted last so the edge facing the lamp catches the hall light.
+const drawItem = (ctx, kind, x, y, rot, tiny = false, squashY = 1, seed = 0, rim = null) => {
     const s = tiny ? 0.5 : 1
+    const shade = !tiny && seed > 0
+    const r = shade ? srand((seed * 2654435761) >>> 0) : null
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s * squashY)
     if (kind === 'crate') {
         ctx.fillStyle = '#6e4a26'; ctx.fillRect(-7, -6, 14, 12)
         ctx.fillStyle = CORE.crate; ctx.fillRect(-6, -5, 12, 10)
         ctx.strokeStyle = '#54371b'; ctx.lineWidth = 1
         ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(6, 5); ctx.moveTo(6, -5); ctx.lineTo(-6, 5); ctx.stroke()
+        if (shade) {
+            // per-piece grain: one or two plank seams across the core, a
+            // chipped corner and a lit top inner edge — no two crates alike
+            ctx.fillStyle = 'rgba(84,55,27,0.5)'
+            const gy = -4 + Math.floor(r() * 8)
+            ctx.fillRect(-6, gy, 12, 1)
+            if (r() < 0.5) ctx.fillRect(-6, gy < 0 ? gy + 3 : gy - 3, 12, 1)
+            ctx.fillStyle = '#0a1622'
+            ctx.fillRect(r() < 0.5 ? -7 : 5, r() < 0.5 ? -6 : 4, 2, 2)
+            ctx.fillStyle = 'rgba(255,235,190,0.16)'; ctx.fillRect(-6, -5, 12, 1)
+        }
         ctx.fillStyle = TAG.crate; ctx.fillRect(-2.5, -2.5, 5, 5)
         ctx.fillStyle = '#0a1622'; ctx.fillRect(-1.5, -1.5, 3, 3)
+        if (rim) {
+            ctx.fillStyle = `rgba(255,214,130,${rim.a})`
+            ctx.fillRect(rim.dir > 0 ? 6 : -7, -6, 1, 12)
+            ctx.fillStyle = `rgba(255,214,130,${rim.a * 0.45})`
+            ctx.fillRect(rim.dir > 0 ? 4 : -6, -6, 2, 12)
+            ctx.fillStyle = `rgba(255,214,130,${rim.a * 0.7})`
+            ctx.fillRect(rim.dir > 0 ? 0 : -7, -6, 7, 1)
+        }
     } else if (kind === 'can') {
         ctx.fillStyle = '#8a6216'; ctx.fillRect(-5, -8, 10, 16)
         ctx.fillStyle = CORE.can; ctx.fillRect(-4.5, -7, 9, 14)
         ctx.fillStyle = 'rgba(255,235,190,0.5)'; ctx.fillRect(-4.5, -7, 2.5, 14)
         ctx.fillStyle = '#8a6216'; ctx.fillRect(-5, -4, 10, 2); ctx.fillRect(-5, 3, 10, 2)
         ctx.fillStyle = '#3a2808'; ctx.fillRect(-2, -8, 4, 1.5)
+        if (shade) {
+            // a rolled seam at a seeded station and one shoulder dent
+            ctx.fillStyle = 'rgba(58,40,8,0.45)'
+            ctx.fillRect(-3 + Math.floor(r() * 7), -7, 1, 14)
+            ctx.fillStyle = 'rgba(58,40,8,0.5)'
+            ctx.fillRect(r() < 0.5 ? -4.5 : 3, -6 + Math.floor(r() * 4), 1.5, 2)
+        }
+        if (rim) {
+            ctx.fillStyle = `rgba(255,214,130,${rim.a})`
+            ctx.fillRect(rim.dir > 0 ? 4 : -5, -8, 1, 16)
+            ctx.fillStyle = `rgba(255,214,130,${rim.a * 0.45})`
+            ctx.fillRect(rim.dir > 0 ? 2 : -4, -8, 2, 16)
+        }
     } else if (kind === 'barrel') {
         ctx.rotate(rot || 0)
         ctx.fillStyle = '#7c5a1c'; circle(ctx, 0, 0, 7.5); ctx.fill()
@@ -90,7 +143,29 @@ const drawItem = (ctx, kind, x, y, rot, tiny = false, squashY = 1) => {
             const a = i * Math.PI / 2
             ctx.fillRect(Math.cos(a) * 5.5 - 1, Math.sin(a) * 5.5 - 1, 2, 2)
         }
+        if (shade) {
+            // stave seams at seeded angles — part of the barrel, so they
+            // turn with it like the rivets do
+            ctx.strokeStyle = 'rgba(60,42,12,0.5)'; ctx.lineWidth = 1
+            for (let i = 0; i < 3; i++) {
+                const a = r() * Math.PI * 2
+                ctx.beginPath()
+                ctx.moveTo(Math.cos(a) * 4.8, Math.sin(a) * 4.8)
+                ctx.lineTo(Math.cos(a) * 6.6, Math.sin(a) * 6.6)
+                ctx.stroke()
+            }
+        }
         ctx.fillStyle = TAG.barrel; ctx.fillRect(-1.5, -1.5, 3, 3)
+        if (rim) {
+            // the rim is world-space: undo the roll so the lamp side stays lit
+            ctx.save(); ctx.rotate(-(rot || 0))
+            const c = rim.dir > 0 ? 0 : Math.PI
+            ctx.strokeStyle = `rgba(255,214,130,${rim.a})`; ctx.lineWidth = 1.4
+            ctx.beginPath(); ctx.arc(0, 0, 6.9, c - 1.1, c + 1.1); ctx.stroke()
+            ctx.strokeStyle = `rgba(255,214,130,${rim.a * 0.45})`; ctx.lineWidth = 2
+            ctx.beginPath(); ctx.arc(0, 0, 5.4, c - 0.8, c + 0.8); ctx.stroke()
+            ctx.restore()
+        }
     } else if (kind === 'bottle') {
         ctx.fillStyle = '#8a2470'; ctx.fillRect(-3.5, -4, 7, 13)
         ctx.fillStyle = CORE.bottle; ctx.fillRect(-3, -3, 6, 11)
@@ -100,6 +175,17 @@ const drawItem = (ctx, kind, x, y, rot, tiny = false, squashY = 1) => {
         ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(-2.4, -1.5, 1.4, 7)
         ctx.fillStyle = '#fff'; ctx.fillRect(-3, 1, 6, 3)
         ctx.fillStyle = '#701858'; ctx.fillRect(-2, 2, 4, 1)
+        if (shade) {
+            // a seeded fill line above the label — the glass carries its own level
+            ctx.fillStyle = 'rgba(112,24,88,0.55)'
+            ctx.fillRect(-3, -2 + Math.floor(r() * 3), 6, 1)
+        }
+        if (rim) {
+            ctx.fillStyle = `rgba(255,214,130,${rim.a})`
+            ctx.fillRect(rim.dir > 0 ? 2.5 : -3.5, -4, 1, 13)
+            ctx.fillStyle = `rgba(255,214,130,${rim.a * 0.45})`
+            ctx.fillRect(rim.dir > 0 ? 0.5 : -2.5, -4, 2, 13)
+        }
     } else if (kind === 'coil') {
         ctx.strokeStyle = '#1d6b3c'; ctx.lineWidth = 5
         circle(ctx, 0, 0, 5.5); ctx.stroke()
@@ -109,14 +195,37 @@ const drawItem = (ctx, kind, x, y, rot, tiny = false, squashY = 1) => {
         circle(ctx, 0, 0, 6.4); ctx.stroke()
         ctx.fillStyle = '#0c2415'; circle(ctx, 0, 0, 3); ctx.fill()
         ctx.fillStyle = TAG.coil; ctx.fillRect(-1.4, -7, 2.8, 2.4)
+        if (shade) {
+            // one darker winding gap at a seeded angle on the coil
+            const a = r() * Math.PI * 2
+            ctx.strokeStyle = 'rgba(12,36,21,0.65)'; ctx.lineWidth = 3.4
+            ctx.beginPath(); ctx.arc(0, 0, 5.5, a, a + 0.45); ctx.stroke()
+        }
+        if (rim) {
+            const c = rim.dir > 0 ? 0 : Math.PI
+            ctx.strokeStyle = `rgba(255,214,130,${rim.a})`; ctx.lineWidth = 1.6
+            ctx.beginPath(); ctx.arc(0, 0, 6.2, c - 1.1, c + 1.1); ctx.stroke()
+        }
     } else {
         ctx.fillStyle = '#5c6068'; circle(ctx, 0, 0, 6.5); ctx.fill()
         ctx.fillStyle = CORE.scrap; circle(ctx, 0, 0, 5); ctx.fill()
         ctx.fillStyle = '#3a3d44'
         for (let i = 0; i < 6; i++) {
-            ctx.save(); ctx.rotate(i * Math.PI / 3); ctx.fillRect(-1.6, -8, 3.2, 3); ctx.restore()
+            ctx.save(); ctx.rotate(i * Math.PI / 3)
+            ctx.fillRect(-1.6, -8, 3.2, shade ? 2 + Math.round(r() * 1.6) : 3)
+            ctx.restore()
+        }
+        if (shade) {
+            // one rust freckle at a seeded station
+            ctx.fillStyle = 'rgba(122,74,38,0.5)'
+            circle(ctx, -2 + r() * 4, -2 + r() * 4, 1.2); ctx.fill()
         }
         ctx.fillStyle = '#22242a'; circle(ctx, 0, 0, 1.8); ctx.fill()
+        if (rim) {
+            const c = rim.dir > 0 ? 0 : Math.PI
+            ctx.strokeStyle = `rgba(255,214,130,${rim.a})`; ctx.lineWidth = 1.4
+            ctx.beginPath(); ctx.arc(0, 0, 6.2, c - 1.1, c + 1.1); ctx.stroke()
+        }
         ctx.fillStyle = 'rgba(150,90,40,0.6)'; ctx.fillRect(1, -3, 2.6, 2.2)
     }
     ctx.restore()
@@ -1087,7 +1196,7 @@ const PickRushGame = () => {
             // carried cargo hangs in the jaws
             if (arm.held !== null) {
                 const it = gs.items.find((i2) => i2.id === arm.held)
-                if (it) drawItem(ctx, it.kind, x, arm.tip + 9, it.rot)
+                if (it) drawItem(ctx, it.kind, x, arm.tip + 9, it.rot, false, 1, it.id, lampRim(x, tick))
             }
             // #2684 slam meter: fragile cargo over a bin column paints its
             // projected fall — red pips while the landing would smash it,
@@ -1512,7 +1621,7 @@ const PickRushGame = () => {
             for (const it of gs.items) {
                 if (it.carriedBy !== -1) continue
                 if (it.onBelt) contactShadow(ctx, it) // #6050 seat the piece on the tread
-                drawItem(ctx, it.kind, Math.round(it.x), Math.round(it.y), it.rot)
+                drawItem(ctx, it.kind, Math.round(it.x), Math.round(it.y), it.rot, false, 1, it.id, lampRim(it.x, tick))
                 paintTell(it, tick) // #2684 catch ring / fragile glint
             }
             paintBins(tick)
@@ -1520,7 +1629,11 @@ const PickRushGame = () => {
                 const l = landings[i]; l.t++
                 if (l.t > 10) { landings.splice(i, 1); continue }
                 // deeper first-frame squash, quick recovery — the load lands HEAVY (#2214)
-                drawItem(ctx, l.kind, Math.round(l.x), BIN_TOP + 4, 0, false, 0.32 + 0.68 * Math.min(1, l.t / 8))
+                // seed off the landing's fixed x/bin (no id on the drop event —
+                // the sim stays untouched, #1142); a 10-frame squash, so the
+                // shade only ever reads for an instant under the bin lip
+                drawItem(ctx, l.kind, Math.round(l.x), BIN_TOP + 4, 0, false, 0.32 + 0.68 * Math.min(1, l.t / 8),
+                    (((l.x * 131) | 0) * 31 + (l.bin + 2) * 7) >>> 0, lampRim(l.x, tick))
                 if (l.bin >= 0 && l.bin < BINS.length && l.t <= 4) {
                     const b = BINS[l.bin]
                     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(b.x + 4, BIN_TOP + 1 + (4 - l.t) * 0.6, b.w - 8, 2)
