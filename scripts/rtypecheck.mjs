@@ -5298,11 +5298,15 @@ if (MUTANT) {
     g2.enemies.length = 0; g2.bullets.length = 0; g2.missiles.length = 0
     g2.ship.missiles = true
     g2.ship.weapon = 'laser'
-    for (let i = 0; i < 20; i++) step(g2, pad({ a: true }))
+    // #9847 re-recorded: the hold no longer drinks in silence — the pair
+    // launches on the press rhythm through it (two pairs in 8 ticks), so the
+    // release law's held count moved with the hold law; the release still
+    // rides out a pair of its own, up to the cap.
+    for (let i = 0; i < 8; i++) step(g2, pad({ a: true }))
     const held = msls(g2).length
     step(g2, pad({}))
     r.check('#8957 the release looses its own pair — the hold drank charge, the pair rides out',
-        held === 0 && msls(g2).length === 2 && g2.events.includes('laser'),
+        held === 4 && msls(g2).length === 6 && g2.events.includes('laser'),
         `held=${held} after=${msls(g2).length}`)
 
     // homing: the pair bends toward the nearest threat inside the budget,
@@ -5384,6 +5388,75 @@ if (MUTANT) {
     const sched = scheduleFor(1, 0)
     r.check('#8957 the M pod is a fixed spot in leg 1 — authored like its siblings',
         sched.some((w) => w.mcap && w.mcap.y === 120), JSON.stringify(sched.filter((w) => w.mcap)))
+}
+
+// ------------------------------------------ #9847 the pair answers the hold ---
+{
+    // Scout round 11's find: the arcade's M pod "keeps launching while the
+    // Wave Beam charges" — here the hold went fully silent (#9087 suppresses
+    // the stream, and #8957's pair rode the press/release only). The hold keeps
+    // suppressing the stream; the pair keeps loosing on the press's own rhythm
+    // under the live cap. Prove-red: drop the holdMissiles call from any charge
+    // branch and the first two laws go red.
+    const pad = (o = {}) => ({ left: false, right: false, up: false, down: false, a: false, b: false, l: false, wear: false, bomb: false, ...o })
+    const gs = makeGame(1)
+    gs.enemies.length = 0; gs.bullets.length = 0; gs.missiles.length = 0
+    gs.ship.missiles = true
+    gs.ship.weapon = 'wave'
+    let mslTicks = 0
+    let streamShots = 0
+    for (let i = 0; i < 60; i++) {
+        step(gs, pad({ a: true }))
+        if (gs.events.includes('msl')) mslTicks += 1
+        streamShots += gs.shots.filter((q) => q.kind === 'v' || q.kind === 'w' || q.kind === 'l').length
+        gs.events.length = 0
+    }
+    r.check('#9847 the pair answers the hold — the stream stays the price (wave arm)',
+        mslTicks >= 2 && streamShots === 0 && gs.ship.charge > 0,
+        `mslTicks=${mslTicks} stream=${streamShots} charge=${gs.ship.charge}`)
+
+    // the rhythm is the press's: launches vulcanCd apart, live cap still rules
+    const g2 = makeGame(1)
+    g2.enemies.length = 0; g2.bullets.length = 0; g2.missiles.length = 0
+    g2.ship.missiles = true
+    const gaps = []
+    let last = -1
+    for (let i = 0; i < 40; i++) {
+        step(g2, pad({ a: true }))
+        if (g2.events.includes('msl')) { if (last >= 0) gaps.push(i - last); last = i }
+        g2.events.length = 0
+    }
+    const live = g2.shots.filter((q) => q.kind === 'm').length
+    r.check('#9847 the hold pair keeps the press rhythm and the live cap',
+        gaps.length >= 2 && gaps[0] === CFG.vulcanCd && gaps[1] === CFG.vulcanCd && live <= CFG.mslCap,
+        `gaps=${gaps.join(',')} live=${live} cap=${CFG.mslCap}`)
+
+    // the release still bites, and the pair rides it (the #8957 law holds)
+    const g3 = makeGame(1)
+    g3.enemies.length = 0; g3.bullets.length = 0; g3.missiles.length = 0
+    g3.ship.missiles = true
+    g3.ship.weapon = 'wave'
+    for (let i = 0; i < 12; i++) step(g3, pad({ a: true }))
+    g3.events.length = 0
+    step(g3, pad())
+    r.check('#9847 the release still bites and the pair rides it (the #8957 law holds)',
+        g3.shots.some((q) => q.kind === 'w') && g3.events.includes('msl'),
+        `wave=${g3.shots.some((q) => q.kind === 'w')} msl=${g3.events.includes('msl')}`)
+
+    // S4 symmetry: seat two's hold answers with its own pair
+    const g4 = makeGame(1)
+    enableCoop(g4)
+    g4.wing.missiles = true
+    g4.wing.human = true
+    g4.enemies.length = 0; g4.bullets.length = 0; g4.missiles.length = 0
+    let wmsl = 0
+    for (let i = 0; i < 40; i++) {
+        step(g4, pad({ a: true }), { left: false, right: false, up: false, down: false, a: true, b: false, l: false, wear: false, bomb: false })
+        if (g4.events.includes('msl')) wmsl += 1
+        g4.events.length = 0
+    }
+    r.check('#9847 the seat-two hold answers with its own pair (S4 symmetry)',
+        wmsl >= 2, `wmsl=${wmsl}`)
 }
 
 // ------------------------------------------------------------- browser leg ---

@@ -485,6 +485,48 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #11, #9847, slot e, 2026-12-22): the
+cabinet was played as a player would — the attract cycle on a real key, a
+desktop run with real keys through leg 1's lane war plus the fixture tour
+to the three dreads (Phase-1, Dobkeratops, the twin cores), and both phone
+legs on trusted CDP touch (390x844 + 844x390: the rotate card answers
+itself to the first tap-through, the d-pad flies the hull, FIRE taps
+volley, a held FIRE drinks and looses); zero pageerrors on every leg.
+Bullet 1 is the top gap: built + shipped in this PR. Bullets 2-3 stay open
+for the next lane.
+
+1. **The M pod went silent through the hold.** The arcade's fourth item
+   keeps answering while the guns are suppressed — "your guns won't fire
+   while charging the Wave Beam, but missiles will continue to launch from
+   the R-9a" — but #8957's pair rode the press/release only, so a pilot
+   holding a charge arm drank in total silence: the one item the M pod
+   exists to keep loosing stopped exactly when the charge arms asked for
+   it. **CLOSED by #9847 (slot e)** — `holdMissiles` now runs on every
+   charge arm's hold (ship and wing): the stream stays the price (#9087's
+   law untouched), the pair keeps the press's own rhythm (`CFG.vulcanCd`)
+   under the live cap, and any launch reschedules the next. Four new
+   rtypecheck laws carry it (the hold answers, the rhythm and cap, the
+   release still bites, the seat-two symmetry), proved red by dropping the
+   hold hook.
+
+2. **The M pod is a one-visit in the campaign — the arcade's standing
+   item.** The schedule carries exactly one `mcap` (leg 1, scroll 940; it
+   re-rides each loop because the loop rebuilds leg 1), and legs 2-4 never
+   offer one — while the cabinet's Missile upgrade is a pickup the fleet
+   keeps offering across the run. A pilot who misses the single visit never
+   arms the fourth item at all, and bullet 1's law only reaches the pilots
+   who caught it. Open: author the pod into the later legs' schedules (the
+   dcap/scap/ocop/hcap pattern, authored y, zero rng) without moving the
+   tuned streams — the winnability law re-measures.
+
+3. **The Force wears no crystal ladder.** A spare S.E.E.D. folds into a
+   BIT (the S3 note's reading of the spare law), while the arcade's
+   crystals upgrade the pod itself — three levels, and from level 2 the
+   attached pod fires the collected crystal's own weapon (red counter-air,
+   blue rebound, yellow counter-ground). The pod here has one state and one
+   gun. Open: the ladder and the attached-weapon colours on the pod's own
+   state, the spare-capsule law intact.
+
 - **CLOSED by #9810 — the attract demo never showed the game's hooks: the
   fork was never taken, and the demo re-seeded before the banner, the loops
   and the finale could play (scout, SCOUT R-TYPE round 10, #9810, slot
@@ -697,6 +739,20 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   the hunt and the straighten, the bite, the strip, the hash, the seat-two
   symmetry, the fixed spot, and the browser leg's bead and real-key pair)
   with the pins re-recorded.
+
+- **#9847 (scout round 11): the pair answers the hold (builder):** the
+  arcade's M pod keeps loosing while the guns are suppressed — the source
+  law is explicit ("your guns won't fire while charging the Wave Beam, but
+  missiles will continue to launch from the R-9a") — but #8957's pair rode
+  the press/release events only, so a held charge arm drank in total
+  silence. `holdMissiles(gs, s)` now runs inside every charge arm's hold
+  branch (vulcan/laser/wave, ship and wing): the stream stays suppressed
+  (#9087's price law untouched), the pair launches on the press's own
+  rhythm (`CFG.vulcanCd` between launches) under the same live cap, and any
+  successful launch — press, release or hold — reschedules the next one
+  (`launchMissiles` returns its count and stamps `s.mslHold`). Capped:
+  re-check in 6 ticks, not every vulcanCd. Four rtypecheck laws carry it
+  and the prove-red drops the hold hook.
 
 - **CLOSED by #8854 — the cabinet's second button arrived: BOMBS
   (scout, SCOUT R-TYPE #8854, slot d; built the same session):** the
