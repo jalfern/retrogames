@@ -175,11 +175,40 @@ export function parseGaps(md) {
     // The hash stays required, same law as #961/#3813/#7870: a bare `by this
     // PR` names no shipped work and must not decline. FIXED joins CLOSED and
     // SHIPPED in the marker vocabulary; SHIPPED by this PR is the twin shape.
+    // #10035 hole 1: the CLAIM-COLON form — `… nowhere on the card. CLOSED:
+    // the pause card now carries a journey map` (Emberwood's shipped
+    // journey-map bullet, 5b92790 / #10024). Every law above needs the hash
+    // ADJACENT to the claim word or a named unit; this bullet records its
+    // closure as a bare colon whose only anchor (#9799, the scout ref) sits
+    // ~200 chars BEFORE it, past claimsClosure's 60-char window — so it
+    // survived as an open gap and idle-kick answered `KICK Emberwood 0`,
+    // short-circuiting the flagship/weakest/scout chain (the #9966 shape, one
+    // notation newer). The colon IS the marker — a deliberate closure
+    // declaration, not incidental prose — so a claim word + colon declines
+    // WHEN the bullet also carries an issue anchor in its head window. The
+    // #961 anchor law stays (a bare `CLOSED:` with no # anywhere names
+    // nothing and must not decline); the anchor may sit anywhere in the head
+    // (the "claim word with a hash in the head window" family the #9710 sweep
+    // measures), not just adjacent to the colon.
+    // #10035 hole 2: a scout RECEIPT is not a gap — `**Round 5 (scout slot c
+    // 2026-12-22, #10009): coverage closed, no new gap — the rest ruled out
+    // by play**` (CometDriftHD). Counting the receipt shifted the real
+    // phone-frame bullet from index 0 to 1, staling #8624's `gap:
+    // CometDriftHD#0` mechanical id: the id channel read `cometdrifthd#0`
+    // (the receipt, not a gap) as owned and the real gap at index 1 — owned
+    // by #8624 in prose, waiting-jon behind a real-device pass — as free, so
+    // the warden fired `KICK COMET DRIFT HD 1` at work that was already
+    // owned. Declining the receipt is correct on its own merits (a bullet
+    // whose whole content is "this round found nothing" is history, not work)
+    // AND it keeps the honest-gap indices stable for the id channel, so a
+    // receipt prepended above a real gap can never stale its `#<n>` again.
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
         && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
         && !/CLOSED by (slice|rung|step|batch|item|shake|sweep)\b/i.test(g)
         && !/\b(CLOSED|FIXED|SHIPPED) by this PR\b[\s\S]{0,12}#\d+/i.test(g)
+        && !(/\b(?:CLOSED|FIXED|SHIPPED|STRUCK):\s/i.test(g) && /#\d+/.test(g.slice(0, 400)))
+        && !/no new gap/i.test(g)
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
         && !/^~~/.test(g.trim()))

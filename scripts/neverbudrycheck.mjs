@@ -515,6 +515,39 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(gaps.length === 0,
         '#9762: Centipede owes no open gap — the flea re-mark AND the shot-cap closure removed the phantoms and nothing else; an empty list is the honest state, not a regression')
 }
+// ---- #10035: the CLAIM-COLON form and the scout receipt -------------------
+// Two phantom sources fired lane c's 2026-12-22 fire at shipped/owned work.
+// Hole 1: Emberwood's shipped journey-map bullet records its closure as
+// `CLOSED:` — a colon, no adjacent hash — so every hash-demanding law
+// (#961/#3813/#7870/#9961/#9966) missed it and idle-kick answered
+// `KICK Emberwood 0`, short-circuiting the chain. Hole 2: CometDriftHD's
+// round-5 scout RECEIPT ("coverage closed, no new gap") was counted as a
+// gap, shifting the real phone-frame bullet from index 0 to 1 and staling
+// #8624's `gap: CometDriftHD#0` mechanical id — the id channel read the
+// receipt as owned and the real gap (owned by #8624 in prose, waiting-jon)
+// as free, firing `KICK COMET DRIFT HD 1`. The filter now declines both
+// shapes; the #961 anchor law still guards hole 1 (a bare `CLOSED:` with no
+// # anywhere names nothing and stays a gap), and a real open gap survives.
+{
+    ok(parseGaps('## Honest gaps\n- **(scout 2026-12-22, #9799 round 16) The pause card had no picture of the vale.** Fresh eyes walked the help pages. CLOSED: the pause card now carries a journey map over the SCREENS registry.\n').length === 0,
+        '#10035 hole 1: a CLAIM-COLON closure (`CLOSED:` + an issue anchor in the head window) declines — the shipped pause-card bullet must not phantom-kick `KICK Emberwood 0`')
+    ok(parseGaps('## Honest gaps\n- CLOSED: the gate is shut — a key is owed somewhere in the vale.\n').length === 1,
+        '#10035 hole 1 boundary (#961 law): a bare `CLOSED:` with NO issue anchor names nothing by design — it stays an open gap; the decline must not eat honest work')
+    ok(parseGaps('## Honest gaps\n- **Round 5 (scout slot c 2026-12-22, #10009): coverage closed, no new gap — the rest ruled out by play.** ten browser sessions, zero pageerrors.\n').length === 0,
+        '#10035 hole 2: a `no new gap` scout receipt declines — it is history, not work, and counting it shifted the real bullet\'s index and staled the mechanical gap id beneath it')
+    ok(parseGaps('## Honest gaps\n- **Half-solid platforms are still missing.** the static surface is owed.\n').length === 1,
+        '#10035 boundary: a real open gap survives — the two declines remove phantoms and nothing else')
+}
+{
+    // The two phantoms on the real READMEs. The pins assert the phantoms'
+    // ABSENCE, not a gap count — the honest list moves as rounds ship, but a
+    // declined phantom must never re-enter. These are the regression proof:
+    // if either filter law regresses, the receipt/pause-card reappears here.
+    ok(!parseGaps(read('src/games/Emberwood/README.md')).some((g) => /pause card had no picture/i.test(g)),
+        '#10035: Emberwood\'s shipped pause-card bullet (CLOSED: colon form) declines — no `KICK Emberwood 0`')
+    ok(!parseGaps(read('src/games/CometDriftHD/README.md')).some((g) => /no new gap/i.test(g)),
+        '#10035: CometDriftHD\'s round-5 scout receipt (no new gap) declines — the phone-frame bullet keeps its index, so #8624\'s `gap: CometDriftHD#0` stays correct')
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')
