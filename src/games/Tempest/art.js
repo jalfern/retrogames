@@ -125,7 +125,11 @@ export function drawTube(ctx, g, tick, opts = {}) {
     // #7882: the far stop stays <=0.2 (tempestcheck #3617 gate), but the mid
     // band was wiry 1px next to the glowing rim — it now carries weight and a
     // faint glow so the spokes read as one stroke language with the rings.
-    const SEG_A = [0.16, 0.68, 0.88]
+    // #9987 round 2: rung-7 pass measured the mid band and the t=0.34 hoop a
+    // stop under the rim at full res — the web read as bright rings floating in
+    // a dark mouth, not one lit tunnel. Mid/near stop up and fatten a notch
+    // (far stays gated); the fade still carries the perspective (#3617).
+    const SEG_A = [0.18, 0.82, 1]
     for (let i = 0; i < n; i += step) {
         for (let k = 0; k < 3; k++) {
             const p0 = ringPt(g, i, SEG_T[k])
@@ -133,8 +137,8 @@ export function drawTube(ctx, g, tick, opts = {}) {
             const c = col((SEG_T[k] + SEG_T[k + 1]) / 2)
             ctx.globalAlpha = SEG_A[k] * a
             ctx.strokeStyle = c
-            if (k > 0) { ctx.shadowColor = c; ctx.shadowBlur = k === 2 ? 6 : 3.5 }
-            ctx.lineWidth = k === 2 ? 1.5 : k === 1 ? 1.2 : 1
+            if (k > 0) { ctx.shadowColor = c; ctx.shadowBlur = k === 2 ? 9 : 5.5 }
+            ctx.lineWidth = k === 2 ? 2.2 : k === 1 ? 1.6 : 1
             ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke()
             if (k > 0) { ctx.shadowBlur = 0 }
         }
@@ -143,13 +147,13 @@ export function drawTube(ctx, g, tick, opts = {}) {
 
     // depth hoops (#3617): two faint rings between the far ring and the rim —
     // the perspective cue that makes the faces read as a receding tunnel
-    for (const [t, ha, lw] of [[0.34, 0.5, 1.0], [0.68, 0.68, 1.15]]) {
+    for (const [t, ha, lw] of [[0.34, 0.66, 1.3], [0.68, 0.84, 1.45]]) {
         ctx.globalAlpha = ha * a
         ctx.lineWidth = lw
         const c = col(t)
         ctx.save()
         ctx.shadowColor = c
-        ctx.shadowBlur = 5
+        ctx.shadowBlur = 7
         ctx.strokeStyle = c
         ctx.beginPath()
         for (let i = 0; i <= n; i++) {
