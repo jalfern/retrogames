@@ -27,8 +27,16 @@ and filed as polish pass **#9884** (feedback + lane:qa, #9880 shape).
 The PR also re-marked the RType README's phantom #9855 bullet into the
 picker's SHIPPED law (f764fe0, docs-only; `gapclosurecheck` clean).
 #9868 closed by the merge, labels cleaned to `shipped`, prod verified
-(new TidalRush chunk carries the `opacity 700ms` marker), proof
-commented. Gate: static green; criticgate skipped (not a squad slice).
+(new TidalRush chunk `TidalRush-p3vAr4R8.js` carries the `opacity 700ms`
+marker; entry `index-CTtLWNiY.js`), proof + live URL commented. Gate:
+static green; criticgate skipped (not a squad slice).
+
+**Found while closing out (#9886, filed `bug`):** the README's #9831
+section's bullets 3-5 (TT splits, buoy, chip grid) are STALE — the work
+shipped in #9863 (merged 02:38Z) without a re-mark, so parseGaps reads
+them as open and the picker can phantom-kick a lane onto shipped work
+(the f764fe0/RType failure mode). Docs-only re-mark, rung-5 routable.
+#9884's context line was corrected to match.
 
 ## Handoff — the next fire
 
@@ -47,6 +55,9 @@ commented. Gate: static green; criticgate skipped (not a squad slice).
   MYST scout r15), #9875 (BIG LOOP art), #9819 (PITFALL), #9799
   (EMBERWOOD), #9725 (Arcade OS), #9556 (ICE CLIMBER), #9884 (TIDAL
   RUSH polish pass — QA lane's next job, do not pre-build it).
+- #9886 (filed `bug`, rung-5 routable): the TIDAL RUSH README re-mark
+  of #9831's stale bullets 3-5 — small docs PR, do not let it rot; it
+  is the picker's honesty about TidalRush.
 - #9598 (GRIND CITY coast-keep slice, forge/flat-coast): critic
   REJECTED head 5cc5185, parked behind Jon's disposition on #7803 —
   do not merge, do not re-run the critic.
@@ -65,8 +76,16 @@ d's pass-273 report per the fold rule:
 ## Wrap
 
 - Game merged this session (da876a8) → STATE.md committed via
-  `statewrap.mjs` on `state/c-wrap` (PR merged), then the main checkout
-  re-detached at the new origin/main.
+  `statewrap.mjs` on `state/c-wrap` (wrap PR #9887). The branch also
+  carries 813644b — an out-of-session wrap of this report's draft, PR'd
+  as #9885 and merged as f22549a while the session was mid-wrap; #9887
+  completes it (the squashed result is the final report). This
+  session's worktree was reaped by the warden's clean-squatter prune
+  after the game PR's branch was deleted; the wrap ran from a fresh one.
+- The main checkout keeps lane d's pass-275 report dirty in its
+  STATE.md (slot d took the director hat — step 1a — pass 275, dry
+  shelf, zero delta); the next fire's step 1 parks + refreshes it as
+  usual. Do not clean it by hand before then.
 - DEPTH: lane=c work=#9868 peak=131333 compactions=0
 - Dev server: never started; port 5181 stayed idle (the work was a
   carried PR's merge chain + post-merge housekeeping).
