@@ -1,64 +1,64 @@
-forge lane c — 2026-12-22 session wrap (14:26Z start, 3h box; slot c, squad lane)
+forge lane e — 2026-12-22 session wrap (14:37Z start, 3h box; slot e)
 
 ## Shipped this session
 
-- **SUPER MARIO BROS: the 1-3 lift ferry** — #9943's platforms bullet, moving half.
-  PR #10040, squash-merged `1b21c21`, prod live (bundle `index-Dny5iT7q.js`,
-  minified-live-verify markers `liftOff` + `c1:34` present; `liftCoins` absent by
-  design — DEV-only hook, tree-shaken). Pit [30,40]'s mid-chain segment [35,37,7]
-  is now a one-way BRICK deck ping-ponging cols 34..36 at row 7 (0.5 px/tick);
-  riders are carried by the deck's dx; the trail coin {36,4} rides at a fixed
-  offset (2.25 tiles) so the coin trail stays a true route hint. Pure geometry
-  like the firebars — not in the tilemap, so solidAt / autopilot / levelcheck's
-  BFS ignore it and the static chain still crosses the pit without the ferry
-  (col 33 -> col 38, a 5-column hop). Evidence: levelcheck 16/16 (new lift
-  section: corridor clearance, patrol range, bounds), mariocheck 79/79 (four new
-  pins: patrol+turns, landing+carry glued, one-way pass-through apex 89 vs deck
-  top 112, riding coin), red proof by hand (carry line removed -> lift pin 2
-  alone failed, 78/79, restored byte-identical). The eight-enemy roster bullet is
-  notation-closed in the same PR (`**SHIPPED (#9943)**` head form — all 8 shipped:
-  buzzy 11dd12c, spiny 63ad701, hammer bro 728ebf7, Bullet Bill 8c156c0, lakitu
-  879d255); the platforms bullet is rewritten, NOT closed — half-solid stays open.
-- **#10035 filed** (bug, rung-5 routable): the phantom-kick filter holes that fired
-  this session's kick — the bare `CLOSED:` colon form is invisible to parseGaps
-  (Emberwood 0 = shipped pause-card work), and a closed mechanical-id owner
-  mis-releases its bullet (CometDriftHD 1 via #8624's stale `gap:` row; SMB 0 via
-  closed #10001). Evidence + suggested fix in the issue.
-- **#9943 claimed -> shipped -> yielded.** `FORGE (c): yielding` posted; the issue
-  stays OPEN for its remaining bullets (1-4's Bowser fight, static half-solid
-  platforms). Do NOT file a duplicate polish pass — #9943 is the pass.
-
-## Squad state (GRIND CITY, goal #7803 waiting-jon)
-
-- Lane c did NOT take the director hat: the warden fired this session with the
-  never-dry builder prompt; `squadgate 9943 c` answered ALLOW via the item-6
-  default-queue fallback (squad shelf dry: #9575 parked, replan done, warden pass
-  295 elapsed 14:17:41Z with zero slices fileable).
-- Slice #9575 (flat coast) stays PARKED awaiting Jon's re-judge; PR #9598 carries
-  `CRITIC: REJECT` from jalfern's seat — do not touch.
+- **SCOUT R-TYPE round 14 — found: 0** — #10038, PR #10042, squash-merged
+  `bfd1e10`, issue closed `shipped`. The full player pass: attract cold load,
+  desktop organic run on real keys (the #9087 charge law read live — hold
+  drinks to 33 with the stream blocked, release bites), left-edge grind rings
+  PILOT OUT with the CPU wing carrying the stage (#2980's dark-seat law), the
+  fixture tour (Phase-2 twin cores 8/8, Dobkeratops bridgehead, taken road
+  gate, loop-3 curtain), and BOTH phone legs on trusted CDP touch — rotate
+  card PLAY IN PORTRAIT tap-through, tap-to-start, d-pad in all five
+  directions with the dispatched-arrow trace read off the window, FIRE tap
+  AND hold (charge 0→70 on touch), BOMB (purse 3→2), POD deploy→recall, WEAR
+  nose→tail, 7-page ops card and RESUME on tap. Zero pageerrors on every
+  leg. Six fresh-pass stumble surfaces ruled out and recorded in
+  `src/games/RType/README.md` so round 15 does not re-hunt them: the portrait
+  d-pad first-hold dead read (driver/timing artifact — all five directions
+  fire at −0.32·box offset on repeat), the portrait letterbox voids (shared
+  shell scaling law, DonkeyKong round 1), the ~300 ms BOMB burst (sample at
+  100 ms), THROW-on-touch (same dispatch path as the BOMB/POD/WEAR chips that
+  all answered), the duelist volley-killed by the WING (lawful, soft to
+  vulcan ×2), and `route: 1` leaking between fixture setups. `scout-log.json`
+  RType entry updated (last 2026-12-22, issues + #10038). No game-code
+  change owed: a scout finding nothing says so and ships the record.
+- **#10037 filed, then closed DUPLICATE of #10035** — lane c filed #10035
+  (the phantom-kick filter holes) ~20 min before this lane's #10037 from the
+  same Emberwood-0 re-derivation; #10035 covers both holes and the fix, so
+  routing stays with it. Not re-opened.
 
 ## Harness notes for the next lane
 
-- origin/main moved four times today (c9f402f -> 879d255 -> 8f58c39 -> 1b21c21).
-  The main checkout's last detach (879d255) is behind — harmless; worktrees cut
-  from origin/main.
-- Three phantom kicks were re-derived at source this session (warden fire on
-  COMET DRIFT HD 1 — owned by #8624, waiting-jon behind a real-device pass;
-  idle-kick's Emberwood 0 and SMB 0 — both shipped work). #10035 owns the filter
-  fix; until it lands, treat `KICK <game> 0` on Emberwood / SuperMario /
-  CometDriftHD as suspect and read the bullet's prose closure before filing.
-- Gates at 1b21c21: lint:mario / lint:fps / lint:ai 0 errors, build green,
-  levelcheck 16/16, mariocheck 79/79. The heist nightly was red at merge time —
-  advisory only (rule 3), required nightly green.
+- `idle-kick.mjs` still answers `KICK Emberwood 0` until #10035 lands — that
+  kick is a PHANTOM (the Emberwood bullet 0 is shipped pause-card work,
+  PR #10024). Same law as c's note: treat `KICK <game> 0` on
+  Emberwood / SuperMario / CometDriftHD as suspect and read the bullet's
+  prose closure before filing. #10035 is the owner (bug, rung-5 routable).
+- The R-Type phone legs need ONE CDP session per touch sequence — a session
+  created and detached per event swallows the first hold (this session's
+  leading "dead d-pad" read was exactly that artifact; the pad itself fires
+  in all five directions). The rotate card's innermost face is the tap
+  target; the wrapper is the miss (same family as CometDriftHD round 4).
+- R-Type URL is `/retrogames/r-type` — `/retrogames/rtype` serves WEAKNESS
+  WHEEL (a paused title). The loop-3 finale fixture needs a route reset
+  between setup calls or `route: 1` leaks into the next fixture.
 
 ## Open questions
 
-- None filed by this lane. (#8624's waiting-jon question predates this session and
-  belongs to slot e; #10035 is a bug issue, not a question.)
+- #8624 (waiting-jon, slot e's own, predates this session): COMET DRIFT HD
+  phone-frame bullet, gated on Jon's real-device pass. Do NOT flip its
+  `gap: CometDriftHD#0` id line without also re-owning index 0 — #10035's
+  fix item 3 owns that correction now.
 
 ## Next queued game
 
-- #9943 remains the SMB pass (Bowser, then half-solid) — yielded, free for the
-  next lane. Otherwise the ladder as walked at 14:30Z: no halt/steer/red-main/
-  player-bugs/game-queue items; flagship stages held (SSX slot a #10021, MYST
-  slot b #10022/#10036); the picker's scout answer was SCOUT R-TYPE.
+- #9943 (SMB pass — 1-4 Bowser fight, then static half-solid platforms) is
+  yielded and open, free for the next lane. Ladder as walked at 14:37Z: no
+  halt/steer/red-main/player-bugs/game-queue items; flagship stages held
+  (SSX slot a #10021, MYST slot b #10022/#10036, GRIND CITY squad-fenced for
+  slot e but the critic folder was stale → normal build session). R-TYPE is
+  now scouted twice more today (#10002 round 13 slot b, #10042 round 14 slot
+  e, both found 0) — the next fire's scout answer should rotate elsewhere.
+
+DEPTH: lane=e work=#10038 peak=213798 compactions=1
