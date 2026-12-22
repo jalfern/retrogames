@@ -413,8 +413,14 @@ nearby watcher's `los / align / cover / light / rate / det`.
   foot, job 3 is unverified, and a failing job does not turn the nightly red.
 - No saved progress between jobs, no localStorage, no settings page, no colourblind
   cone palette.
-- The raccoon's fur blows out under its own fill light in open lamplight. Tuned down,
-  not solved.
+- The raccoon's fur blows out under its own fill light in open lamplight. ~~Tuned down,
+  not solved.~~ **ADDRESSED (#9515, QA mini):** the blowout was albedo, not the lamp —
+  the bright fur band (`furLite` 0xb9bec4, `cream` 0xe9e3d3, streak mix to 92% of the
+  way to furLite) stacked pool + moon + hemi irradiance and clipped past ACES' roll-off
+  to a flat white blob on the lit side. Compressed the bright band (furLite 0xa2a8b0,
+  cream 0xc9c2b0, streak mix capped at ~0.75): under a lamp the fur now reads as marked
+  ink with grain on the lit side, and the pale belly keeps its form instead of glowing.
+  Before/after in the #9515 wrap comment; `heistcheck` 310/0 holds.
 
 ## Raccoon Heist
 
