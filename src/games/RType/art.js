@@ -139,11 +139,17 @@ const SPR = has ? {
         g.fillRect(1, 2, 12, 7)
         g.fillStyle = '#6f9a26'
         g.fillRect(1, 2, 12, 5)
+        // #9805 the era's stroke language (the R-7C carries it): a 1px
+        // under-shadow along the belly and a rim-light walking the top
+        // contour — the same light the ships wear, same silhouette
+        g.fillStyle = '#37501c'
+        g.fillRect(1, 8, 12, 1) // under-shadow; the stub legs draw over it
         g.fillStyle = '#9ac93c'
         g.fillRect(0, 3, 6, 4)
         g.fillRect(2, 1, 8, 2)
         g.fillStyle = '#c2e86a'
-        g.fillRect(3, 1, 6, 1) // spine highlight walking the back
+        g.fillRect(2, 1, 8, 1) // spine highlight walking the back
+        g.fillRect(10, 2, 3, 1) // rim-light off the head onto the rear plates
         g.fillStyle = '#37501c'
         g.fillRect(4 + (f ? 1 : 0), 3, 2, 4)
         g.fillRect(8 + (f ? 0 : 1), 3, 2, 4)
@@ -359,34 +365,38 @@ const SPR = has ? {
     }),
     // seat two (S4): the 2P livery in the arcade two-player tradition — the
     // wing flips seat one's white/red scheme: deep blue hull, steel wings,
-    // cyan nose-tip, amber cockpit, cool-blue exhaust
+    // cyan nose-tip, amber cockpit, cool-blue exhaust. #9805: the hull sits
+    // two luminance steps up from the old deep navy — at play distance the
+    // old scheme read as a near-black smudge on the umber field; the wing
+    // now sits in the player's blue family while keeping its own hue.
     wingShip: [0, 1].map((f) => makeSpr(26, 16, (g) => {
-        g.fillStyle = '#2e5aa8'
+        g.fillStyle = '#4a7ac8'
         g.fillRect(6, 9, 12, 5); g.fillRect(9, 11, 14, 3)
-        g.fillStyle = '#1e3e78'
+        g.fillStyle = '#33589e'
         g.fillRect(6, 13, 10, 2)
-        g.fillStyle = '#6fa8e8'
+        g.fillStyle = '#92c4f0'
         g.fillRect(2, 6, 22, 3)
-        g.fillStyle = '#c8e4ff'
+        g.fillStyle = '#dceeff'
         g.fillRect(3, 4, 18, 2); g.fillRect(6, 3, 12, 1)
-        g.fillStyle = '#2e5aa8'
+        g.fillStyle = '#4a7ac8'
         g.fillRect(2, 9, 20, 2)
         g.fillStyle = '#37d0ff'
         g.fillRect(22, 5, 3, 4)
         g.fillStyle = '#ffd23c'
         g.fillRect(14, 5, 4, 2)
-        g.fillStyle = '#16294e'
+        g.fillStyle = '#2c4678'
         g.fillRect(0, 5, 4, 6)
         g.fillStyle = f ? '#8ae0ff' : '#4aa8e0'
         g.fillRect(f ? -4 : -2, 7, f ? 4 : 2, 2)
-        g.fillStyle = '#2e8ad8'
+        g.fillStyle = '#489ae0'
         g.fillRect(f ? -6 : -3, 7, 2, 2)
     })),
     shipIconP2: makeSpr(13, 8, (g) => {
-        // #4060 rows 2-5, same shift as seat one's icon
-        g.fillStyle = '#c8e4ff'
+        // #4060 rows 2-5, same shift as seat one's icon — #9805: wears the
+        // lifted hull blue so the HUD chip matches the ship it stands for
+        g.fillStyle = '#dceeff'
         g.fillRect(1, 2, 9, 2)
-        g.fillStyle = '#2e5aa8'
+        g.fillStyle = '#4a7ac8'
         g.fillRect(4, 4, 6, 2)
         g.fillStyle = '#37d0ff'
         g.fillRect(10, 2, 2, 2)
@@ -614,44 +624,6 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
         ctx.fillStyle = breath
         ctx.fillRect(0, 0, W, H)
     }
-    // #8404 leg 1's mid-ground: marrow mounds rising off the field floor and
-    // vein-ribs hanging from the ceiling — a true middle layer between the
-    // gradient wash and the spore field, scrolling slower than the near stars
-    // (0.24× camX) and wrapping on a 640px period. The parallax signature the
-    // wash alone could not carry.
-    if (leg === 1) {
-        const off = (camX * 0.24 + tick * 0.008) % 640
-        for (const m of MIDGROUND) {
-            for (let k = -1; k <= 1; k++) {
-                const bx = Math.round(m.x - off + k * 640)
-                if (bx + m.w < 0 || bx > W) continue
-                const mw = Math.round(m.w)
-                const mh = Math.round(m.h)
-                // mound: stacked rects narrowing upward, three marrow umbers,
-                // a 1px warm rim on the crest where the wound's light catches
-                ctx.fillStyle = '#241009'
-                ctx.fillRect(bx, FIELD_BOT - Math.round(mh * 0.55), mw, Math.round(mh * 0.55))
-                ctx.fillStyle = '#2b140c'
-                ctx.fillRect(bx + 3, FIELD_BOT - Math.round(mh * 0.8), mw - 6, Math.round(mh * 0.8) - Math.round(mh * 0.55))
-                const cw = Math.max(4, mw - 12)
-                const cx = bx + Math.round((mw - cw) / 2)
-                ctx.fillStyle = '#331a10'
-                ctx.fillRect(cx, FIELD_BOT - mh, cw, Math.round(mh * 0.2))
-                ctx.fillStyle = 'rgba(198,90,45,0.30)'
-                ctx.fillRect(cx, FIELD_BOT - mh, cw, 1)
-                // vein-rib: a 2px strand out of the ceiling flesh, its tip
-                // glowing in the open corridor below the wall band
-                if (m.rib) {
-                    const rx = bx + Math.round(mw / 2)
-                    const rh = Math.round(m.rh)
-                    ctx.fillStyle = '#241009'
-                    ctx.fillRect(rx, FIELD_TOP, 2, rh)
-                    ctx.fillStyle = 'rgba(255,138,80,0.22)'
-                    ctx.fillRect(rx - 1, FIELD_TOP + rh, 4, 2)
-                }
-            }
-        }
-    }
     // four parallax layers, far to near: far = sparse, small, dim blue-gray;
     // near = dense, large, bright white-cyan; about a third of the near
     // brightest burn warm. The colony's interior swaps the cold sky for the
@@ -691,6 +663,46 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
             const sz = l === 3 ? 2 : l === 2 && st.b > 0.85 ? 2 : 1
             ctx.fillStyle = fill
             ctx.fillRect(sx | 0, st.y | 0, sz, sz)
+        }
+    }
+    // #8404 leg 1's mid-ground: marrow mounds rising off the field floor and
+    // vein-ribs hanging from the ceiling — a true middle layer between the
+    // gradient wash and the spore field, scrolling slower than the near stars
+    // (0.24× camX) and wrapping on a 640px period. The parallax signature the
+    // wash alone could not carry. Drawn AFTER the mote layers (#9805): the
+    // mid-ground occludes the spores the way legs 2/3's ground occludes their
+    // stars — no mote lands on the corridor's own flesh.
+    if (leg === 1) {
+        const off = (camX * 0.24 + tick * 0.008) % 640
+        for (const m of MIDGROUND) {
+            for (let k = -1; k <= 1; k++) {
+                const bx = Math.round(m.x - off + k * 640)
+                if (bx + m.w < 0 || bx > W) continue
+                const mw = Math.round(m.w)
+                const mh = Math.round(m.h)
+                // mound: stacked rects narrowing upward, three marrow umbers,
+                // a 1px warm rim on the crest where the wound's light catches
+                ctx.fillStyle = '#241009'
+                ctx.fillRect(bx, FIELD_BOT - Math.round(mh * 0.55), mw, Math.round(mh * 0.55))
+                ctx.fillStyle = '#2b140c'
+                ctx.fillRect(bx + 3, FIELD_BOT - Math.round(mh * 0.8), mw - 6, Math.round(mh * 0.8) - Math.round(mh * 0.55))
+                const cw = Math.max(4, mw - 12)
+                const cx = bx + Math.round((mw - cw) / 2)
+                ctx.fillStyle = '#331a10'
+                ctx.fillRect(cx, FIELD_BOT - mh, cw, Math.round(mh * 0.2))
+                ctx.fillStyle = 'rgba(198,90,45,0.30)'
+                ctx.fillRect(cx, FIELD_BOT - mh, cw, 1)
+                // vein-rib: a 2px strand out of the ceiling flesh, its tip
+                // glowing in the open corridor below the wall band
+                if (m.rib) {
+                    const rx = bx + Math.round(mw / 2)
+                    const rh = Math.round(m.rh)
+                    ctx.fillStyle = '#241009'
+                    ctx.fillRect(rx, FIELD_TOP, 2, rh)
+                    ctx.fillStyle = 'rgba(255,138,80,0.22)'
+                    ctx.fillRect(rx - 1, FIELD_TOP + rh, 4, 2)
+                }
+            }
         }
     }
     // the area's own ground — drawn over the stars so the horizon occludes
