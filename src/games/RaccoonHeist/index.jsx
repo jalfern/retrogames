@@ -266,6 +266,11 @@ const RaccoonHeistGame = () => {
             pool.push(pl)
         }
         let poolT = 0
+        // #9515 bullet 6: how much the nearest lamp pool already covers the
+        // fur. The blowout was fill + pool landing on the same coat — under an
+        // open lamp the pool reads the fur on its own (markings, warm side), so
+        // the fill backs off toward a floor instead of stacking on top of it.
+        let poolYield = 0
 
         const mountJob = (index) => {
             if (engine) {
@@ -388,6 +393,13 @@ const RaccoonHeistGame = () => {
                     const a = engine.activeCrew
                     const near = world.lamps.map(l => ({ l, d: Math.hypot(l.x - a.x, l.z - a.z) }))
                         .sort((p, q) => p.d - q.d).slice(0, POOL)
+                    // The yield ramps in as the raccoon walks into the pool and
+                    // out again (0.2 s cadence, same as the pools themselves):
+                    // full fill past 7 m, near-handoff under the lamp. Never a
+                    // full zero — the pool flickers, and the fill is what keeps
+                    // the steered raccoon out of the dark-lump failure.
+                    const nd = near.length ? near[0].d : Infinity
+                    poolYield = nd < 16 ? 0.95 * Math.min(1, Math.max(0, (7 - nd) / 5.5)) : 0
                     pool.forEach((pl, i) => {
                         const n = near[i]
                         const on = n && n.d < 16
@@ -404,7 +416,7 @@ const RaccoonHeistGame = () => {
             // 1024 shadow map is mush, an 18 m one centred on you is crisp.
             const a = engine.activeCrew
             playerLight.position.set(a.x, 3.0 + (a.hidden ? -0.3 : 0), a.z)
-            playerLight.intensity = 18 * (a.crouched ? 0.7 : 1)
+            playerLight.intensity = 18 * (a.crouched ? 0.7 : 1) * (1 - poolYield)
             moonLight.target.position.set(a.x, 0, a.z)
             moonLight.position.set(a.x + MOON.x, MOON.y, a.z + MOON.z)
         }
