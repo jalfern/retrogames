@@ -4438,3 +4438,48 @@ alive. What the player actually sees:
    that gives the sea real care, the land is the backdrop the water's edge
    reads against, and it is the flattest surface in the frame. Recorded, not
    built.
+
+## Honest gaps — scout round, slot a (#10005, 2026-12-22)
+
+Played as a player again, this lane the machine: desktop 1280×720 full-res — a
+full SUNNY race on real keys with gate-seeking hands (a spin verb on every
+flight) through to the finish card, then a STORM BAY leg through the squall to
+its own card — then 390×844 portrait on trusted CDP touch (fixed stick +
+BRAKE/BOOST/SPIN chips), rotated to 844×390 landscape. Zero pageerrors on every
+leg. The round-4 corduroy fix holds at play distance in every frame taken (no
+row regrowth in either bay), and one hunch died on contact: the sunny sheet's
+two CPUs showing an identical 2600 is coincidence, not placeholder data — the
+storm sheet separates them (3300 / 3500). What the player actually sees:
+
+1. **Spray still confetti-bursts across the bay (round-4 bullet 2, re-confirmed,
+   now with the card frames as evidence).** The sunny finish card's own backdrop
+   is dotted with white commas across the whole lower frame, and the phone-portrait
+   GO frame dots the sea around the rival field: the SPARSE isotropic emitters —
+   the chatter sheet (index.jsx 1433, which fires on every carve landing tick),
+   the skip sheet (1431), the flip rails (1437–1438), and the per-tick bow,
+   trough-bite, climb and boost streams — launch evenly on both horizontals, so
+   a 2–18 droplet burst leaves as popcorn and stray droplets park as one tick on
+   the water beside the hull. The dense families already read right (the #7444
+   nose sheet, the #9884 wake stream, the #8760/#8775 roost curtains), which is
+   the proof the fix is launch shaping, not the sprite. The countdown frame's
+   ticks are a SECOND, separate mechanism: the pools were never cleared on race
+   reset, so the attract drive's foam (1.6 s life) outlives the 1.4 s countdown
+   — those ticks are stale, not fresh. **BUILT (#10005, same session): every
+   repeated and dragged burst now leaves as a ±cone fan on the existing #9884
+   stream law — chatter/skip sheets and the boost puff aft along the heading,
+   the flip rails out of their rails, the bow churn, trough bite and climb spray
+   forward off the nose, the settle flick outward-and-aft along its rail; the
+   impact crowns (the send's slap sheet, the handstand trio) stay isotropic on
+   purpose — a hull landing flat or nose-first throws a radial crown, and the
+   ring flash backs the handstand's. The countdown fix is a pool clear:
+   `sprayClear`/`rainClear` park every slot where the steps park a death, on
+   both the natural restart and the harness reset. Render-only: the sim never
+   reads the pools, and all 689 pins stay green.**
+2. **The headlands are still smooth pale domes (round-4 bullet 3, re-confirmed).**
+   The countdown frame is the cleanest look yet: the lighthouse island and the
+   near headland read arctic-white — faceted, sure, but plaster-white against
+   the look page's "land is deep green with rock-grey ridges and sand at the
+   waterline", and the look page's own must-not line names SSX's alpine white.
+   The storm card's backdrop domes carry the same read at every distance, so
+   the horizon never has anything rough or green to break against. Recorded,
+   not built — this session's care went to the water's edge.

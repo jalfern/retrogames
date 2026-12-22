@@ -25,7 +25,7 @@ import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
-import { makeSea, makeSky, makeBuoy, buoyDim, makeSki, makeSpray, spraySpawn, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
+import { makeSea, makeSky, makeBuoy, buoyDim, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 // #8006: the penalty chip names the rule the choke actually broke. The static
@@ -149,6 +149,21 @@ const ttDrop = (i) => {
     const r = 40 + (i % 3) * 16
     return { dx: `${(Math.cos(a) * r).toFixed(1)}px`, dy: `${(Math.sin(a) * r * 0.66).toFixed(1)}px`, size: 4 + (i % 3) * 2, delay: (i * 0.02).toFixed(2) }
 }
+// #10005 — STREAM AXES. The spray law (#9884) launches a burst as a ±cone fan
+// about one axis when the caller hands it { x, z, speed }; the isotropic law
+// ((rand-0.5)*3.4 on both horizontals) is the old one, and it is what made the
+// sparse emitters confetti — every droplet left in its own direction, so a
+// 9-droplet burst read as popcorn and stray droplets parked as ticks on the
+// water. These two helpers name the axes the hull's own motion throws water
+// along: straight behind the heading, or straight out of the nose. The impact
+// crowns stay isotropic on purpose — a send's slap sheet and the handstand's
+// crown trio (column + ring sheet + tails) are radial READS: a hull landing
+// flat or plunging nose-first throws a crown splash in every direction, and
+// the ring flash backs the handstand's. Only the repeated and the dragged
+// bursts (chatter/skip sheets, flip rails, bow/bite/climb/convTell/boost
+// streams) get the fan.
+const aftStream = (h, speed) => ({ x: -Math.sin(h), z: -Math.cos(h), speed })
+const fwdStream = (h, speed) => ({ x: Math.sin(h), z: Math.cos(h), speed })
 
 const TidalRushGame = () => {
     const stageRef = useRef(null)
@@ -1428,14 +1443,26 @@ const TidalRushGame = () => {
                         // crest droplet, and a short life (0.42 s against the
                         // default 0.55–0.85 s) so it reads as a quick
                         // splash-and-gone, not a slam.
-                        spraySpawn(spray, c.x, c.y + 0.18, c.z, 12, 3.1, 4.1, false, 0.42, true)
+                        // #10005: a skip skims AT speed — its sheet leaves aft
+                        // along the skim axis, not in twelve directions.
+                        spraySpawn(spray, c.x, c.y + 0.18, c.z, 12, 3.1, 4.1, false, 0.42, true,
+                            aftStream(c.heading, 2.6 + c.speed * 0.14))
                     } else {
-                        spraySpawn(spray, c.x, c.y + 0.2, c.z, CHATTER_SHEET, 1.7, 3.6, false)
+                        // #10005: chatter lands constantly — a nine-droplet
+                        // isotropic sheet every time was the bay's tick litter.
+                        // The sheet leaves aft with the hull's own motion.
+                        spraySpawn(spray, c.x, c.y + 0.2, c.z, CHATTER_SHEET, 1.7, 3.6, false,
+                            0, false, aftStream(c.heading, 1.1 + c.speed * 0.05))
                     }
                     if (c.lastLand === 'flip') {
                         const sx = Math.cos(c.heading), sz = -Math.sin(c.heading)
-                        spraySpawn(spray, c.x + sx * 1.3, c.y + 0.5, c.z + sz * 1.3, 7, 1.2, 7.2, false, 0, true)
-                        spraySpawn(spray, c.x - sx * 1.3, c.y + 0.7, c.z - sz * 1.3, 7, 1.2, 6.0, false, 0, true)
+                        // #10005: the corkscrew bursts leave OUT of their rails
+                        // (a spin throws water off the pods), not in all
+                        // directions from two points.
+                        spraySpawn(spray, c.x + sx * 1.3, c.y + 0.5, c.z + sz * 1.3, 7, 1.2, 7.2, false, 0, true,
+                            { x: sx, z: sz, speed: 3.4 })
+                        spraySpawn(spray, c.x - sx * 1.3, c.y + 0.7, c.z - sz * 1.3, 7, 1.2, 6.0, false, 0, true,
+                            { x: -sx, z: -sz, speed: 2.9 })
                         skiJolt[c.id] = 1.15
                         if (playing && c.id === mySeat()) sfx.landFlip()
                     } else if (c.lastLand === 'handstand') {
@@ -1524,8 +1551,13 @@ const TidalRushGame = () => {
                             // an event saturated the reserved ring (census: 2608
                             // live evictions in 22 s). The money moment is the
                             // landing slap; the bow stream churns with the rest.
-                            spraySpawn(spray, bowX, c.y + 0.3, bowZ, Math.round(8 + 16 * s), 1.5, 6.0 + 3.0 * s, false, 0.6 + 0.3 * s)
-                            spraySpawn(spray, bowX, c.y + 0.22, bowZ, Math.round(4 + 8 * s), 0.5, 7.5 + 2.5 * s, false, 0.9)
+                            // #10005: the bow plows FORWARD — its churn leaves
+                            // along the heading (the #7444 nose-sheet read), not
+                            // isotropically as blobs parked on the bow.
+                            spraySpawn(spray, bowX, c.y + 0.3, bowZ, Math.round(8 + 16 * s), 1.5, 6.0 + 3.0 * s, false, 0.6 + 0.3 * s,
+                                false, fwdStream(c.heading, 2.0 + c.speed * 0.12))
+                            spraySpawn(spray, bowX, c.y + 0.22, bowZ, Math.round(4 + 8 * s), 0.5, 7.5 + 2.5 * s, false, 0.9,
+                                false, fwdStream(c.heading, 1.6 + c.speed * 0.08))
                         }
                         // the seat hears its own exit; kisses keep their own voice
                         if (playing && c.id === mySeat()) {
@@ -1573,8 +1605,14 @@ const TidalRushGame = () => {
                     if (ts >= TELL_FLOOR) {
                         const lx = Math.cos(c.heading) * (c.convTell > 0 ? -0.9 : 0.9)
                         const lz = -Math.sin(c.heading) * (c.convTell > 0 ? -0.9 : 0.9)
+                        // #10005: the lean flick leaves outward-and-aft along
+                        // the settle rail (the carve roost's own shape), swept
+                        // back by the hull — not isotropically off the side.
+                        // The three wake-foam arcs below stay untouched: foam
+                        // ON the water is the wake's read (#3342).
                         spraySpawn(spray, c.x + lx * 0.85, c.y + 0.22, c.z + lz * 0.85,
-                            2 + Math.round(3 * ts), 0.7, 3.2 + 1.6 * ts, false, 0.5 + 0.2 * ts)
+                            2 + Math.round(3 * ts), 0.7, 3.2 + 1.6 * ts, false, 0.5 + 0.2 * ts,
+                            false, { x: lx - Math.sin(c.heading) * 0.45, z: lz - Math.cos(c.heading) * 0.45, speed: 1.6 + 1.4 * ts })
                         // wake-foam arc on the same rail: bow quarter → midship → stern
                         spraySpawn(spray, c.x + Math.sin(c.heading) * 1.1 + lx, c.y + 0.06, c.z + Math.cos(c.heading) * 1.1 + lz, 1, 0.5, 0.5, true, 0.9)
                         spraySpawn(spray, c.x + lx * 1.1, c.y + 0.06, c.z + lz * 1.1, 1, 0.5, 0.5, true, 1.0)
@@ -1585,8 +1623,11 @@ const TidalRushGame = () => {
                 // a short forward burst off the nose — the WR64 trough bite
                 const bite = !c.airborne && c.sink > 0.35 && c.speed > 9
                 if (bite && gs.tick % 3 === 0) {
+                    // #10005: the trough bite is a FORWARD punch off the nose —
+                    // the fan leaves along the heading, not in twelve directions.
                     spraySpawn(spray, c.x + Math.sin(c.heading) * 2.0, c.y + 0.12,
-                        c.z + Math.cos(c.heading) * 2.0, 3, 0.8, 2.8, false, 0.5)
+                        c.z + Math.cos(c.heading) * 2.0, 3, 0.8, 2.8, false, 0.5,
+                        false, fwdStream(c.heading, 2.4 + c.speed * 0.1))
                 }
                 // #6301 item 1: the bite announces itself. The 0.25 m drop is
                 // subtle at the chase cam, so the rising edge gets a waterline
@@ -1605,8 +1646,11 @@ const TidalRushGame = () => {
                 // cadence so it reads as effort, not noise.
                 const climbing = !c.airborne && (c.slope || 0) >= CLIMB_GRADE && c.speed > 3
                 if (climbing && gs.tick % 3 === 0) {
+                    // #10005: the climb throws white water UP THE FACE — the
+                    // fan leaves forward off the bow, matching the bite's axis.
                     spraySpawn(spray, c.x + Math.sin(c.heading) * 1.8, c.y + 0.14,
-                        c.z + Math.cos(c.heading) * 1.8, 2, 0.75, 2.6, false, 0.45)
+                        c.z + Math.cos(c.heading) * 1.8, 2, 0.75, 2.6, false, 0.45,
+                        false, fwdStream(c.heading, 1.8 + c.speed * 0.08))
                 }
                 // emit-time wake width — the spray arms (#3342) and the ribbon share it
                 const wakeW = 0.55 + c.speed * 0.085 + (c.boosting ? 0.5 : 0)
@@ -1627,7 +1671,10 @@ const TidalRushGame = () => {
                         { count: 3 + Math.round(4 * Math.min(1, t)), speed: 3 + 2.5 * Math.min(1, t),
                           lift: 2.2 + 1.4 * Math.min(1, t), cone: 0.7, life: 0.6, line: 1.2 })
                 }
-                if (c.boosting && gs.tick % 2 === 0) spraySpawn(spray, sternX, c.y + 0.2, sternZ, 2, 0.5, 1.6, false)
+                // #10005: the boost puff leaves AFT with the transom roost —
+                // one thrown stream, not two isotropic ticks at the stern.
+                if (c.boosting && gs.tick % 2 === 0) spraySpawn(spray, sternX, c.y + 0.2, sternZ, 2, 0.5, 1.6, false,
+                    0, false, aftStream(c.heading, 3.0))
                 // ribbon wake: the solid WR64 streak — stitched stern points,
                 // wider when fast, hottest when boosting
                 if (c.speed > 4 && gs.tick % 2 === 0) {
@@ -2426,6 +2473,12 @@ const TidalRushGame = () => {
             // #6168 rung 34: and no knot receipt survives the restart either
             hopViz.knotCount = 0; hopViz.knotSeries.length = 0; hopViz.knotSeriesCapped = false
             wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
+            // #10005: the sea and the sky start clean. The pools used to keep
+            // the previous session's droplets through the restart — wake foam
+            // lives 1.6 s and the countdown is 1.4 s — so every race opened
+            // dotted with stale ticks from the attract drive or the last race.
+            sprayClear(spray)
+            rainClear(rain)
             trickPop = ''
             // #6861 item 2: a fresh run owns its split ledger
             runSplitsRef.current = []
@@ -3113,6 +3166,10 @@ const TidalRushGame = () => {
                     gs = makeGame(humanSeed, bayRef.current)
                     buoys.forEach((b, i) => b.position.set(gs.course.gates[i].x, 0, gs.course.gates[i].z))
                     wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
+                    // #10005: the harness reset clears the pools too — a driven
+                    // leg must open on clean water like a natural race does.
+                    sprayClear(spray)
+                    rainClear(rain)
                     airT = gs.crafts.map(() => 0)
                     popPrev = gs.crafts.map(() => 0)
                     absorbPrev = gs.crafts.map(() => 0)
