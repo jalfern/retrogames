@@ -484,6 +484,44 @@ const MystGame = () => {
 
     const ray = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
+    // Scout round 15 (#9859) — the mouse obeys the same cone as the pad and
+    // the keyboard: a spot out of the current 55° view, or gone by flag, is
+    // not clickable where it no longer sits on screen. The ray list is the
+    // node's hot meshes only (tagged geometry plus the invisible pick planes
+    // scene.js gives every bare spot), no-pick surfaces never answer.
+    const hotList = () => {
+      const vis = new Set(viewSpots(gs.node, gs.turn, gs.flags).map((s) => s.id))
+      return hot.filter((h) => h.node === gs.node && !h.mesh.userData.noPick && vis.has(h.id)).map((h) => h.mesh)
+    }
+    const rayHits = (nx, ny) => {
+      pointer.x = nx
+      pointer.y = ny
+      ray.setFromCamera(pointer, camera)
+      return ray.intersectObjects(hotList(), false)
+    }
+    const pickNdc = (nx, ny) => {
+      const hits = rayHits(nx, ny)
+      // Dressed geometry wins, nearest first: the player clicks what they see,
+      // and the invisible pick planes only answer where no real object stands.
+      for (const h of hits) {
+        const e = hot.find((x) => x.mesh === h.object)
+        if (e && !e.mesh.userData.pickProxy) return e
+      }
+      // Among planes, the click belongs to the spot whose heading is nearest
+      // the ray's: wide cones overlap in space, and plain distance lets a
+      // neighbour's plane steal the ray (mechWalk's gearWall over nicheBook).
+      let best = null
+      let bestD = Infinity
+      for (const h of hits) {
+        const e = hot.find((x) => x.mesh === h.object)
+        if (!e || !e.mesh.userData.pickProxy) continue
+        const s = NODES[gs.node].spots.find((q) => q.id === e.id)
+        if (!s) continue
+        const az = Math.abs(((THREE.MathUtils.radToDeg(Math.atan2(ray.ray.direction.x, ray.ray.direction.z)) - s.yaw + 540) % 360) - 180)
+        if (az < bestD) { bestD = az; best = e }
+      }
+      return best
+    }
     const pick = (ev) => {
       const r = canvas.getBoundingClientRect()
       // #1211: object-contain letterboxes the 16:9 stage in portrait; convert
@@ -492,10 +530,7 @@ const MystGame = () => {
       const m = containMap(VW, VH, r.width, r.height)
       pointer.x = ((ev.clientX - r.left - m.ox) / (VW * m.s)) * 2 - 1
       pointer.y = -((ev.clientY - r.top - m.oy) / (VH * m.s)) * 2 + 1
-      ray.setFromCamera(pointer, camera)
-      const list = hot.filter((h) => h.node === gs.node && !(h.mesh.userData.noPick)).map((h) => h.mesh)
-      const hit = ray.intersectObjects(list, false)[0]
-      return hit ? hot.find((h) => h.mesh === hit.object) : null
+      return pickNdc(pointer.x, pointer.y)
     }
     // #7896 item 3: touch has no hover — the press shows the spot's label as
     // a pre-tap cue, a drag slides the cue between spots, the release commits
@@ -958,6 +993,79 @@ const MystGame = () => {
             }),
           }
         },
+        // Scout round 15 (#9859) — the mouse-reach law. For every pose of
+        // every node, sweep a coarse NDC grid (what a mouse does across the
+        // frame) plus one ray through each cone spot's anchor (a tagged mesh's
+        // bbox center, or the pick plane's own center), and report which cone
+        // spots the sweep could reach. mystviewcheck pins: an anchor that sits
+        // on screen is mouse-reachable, and every spot of every node is
+        // reachable in some pose. Pure: state and camera are restored.
+        pickSweep: () => {
+          root.updateMatrixWorld(true)
+          const savedGs = gs
+          const savedP = camera.position.clone()
+          const savedR = new THREE.Euler().copy(camera.rotation)
+          const v = new THREE.Vector3()
+          const box = new THREE.Box3()
+          const out = []
+          const COLS = 13, ROWS = 13
+          try {
+            for (const id of NODE_IDS) {
+              const n = NODES[id]
+              for (let turn = 0; turn < 4; turn++) {
+                gs = Object.assign({}, savedGs, { node: id, turn })
+                camera.position.set(NODE_IX[id] * GAP + n.pos[0], n.pos[1], n.pos[2])
+                camera.rotation.set(0.02, Math.PI + THREE.MathUtils.degToRad(n.yaw + turn * 90), 0)
+                if (n.pitch) camera.rotateX(n.pitch)
+                camera.updateMatrixWorld(true)
+                // project() reads matrixWorldInverse, which the renderer only
+                // refreshes per frame — the sweep moves the camera itself, so
+                // the inverse must follow or every anchor lands on a stale pose.
+                camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+                const reached = new Set()
+                for (let i = 0; i < COLS; i++) {
+                  for (let j = 0; j < ROWS; j++) {
+                    const h = pickNdc(-0.96 + (1.92 * i) / (COLS - 1), -0.96 + (1.92 * j) / (ROWS - 1))
+                    if (h) reached.add(h.id)
+                  }
+                }
+                const spots = []
+                for (const s of viewSpots(id, turn, savedGs.flags)) {
+                  const mm = hot.find((h) => h.node === id && h.id === s.id && !h.mesh.userData.pickProxy) || hot.find((h) => h.node === id && h.id === s.id)
+                  if (!mm) { spots.push({ id: s.id, onScreen: false, anchorHit: false, reached: false }); continue }
+                  const dressed = !mm.mesh.userData.pickProxy
+                  box.setFromObject(mm.mesh)
+                  box.getCenter(v)
+                  v.project(camera)
+                  const onScreen = Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z <= 1
+                  const ah = onScreen ? pickNdc(v.x, v.y) : null
+                  const anchorHit = !!(ah && ah.id === s.id)
+                  const spot = { id: s.id, dressed, onScreen, anchorHit, reached: reached.has(s.id) || anchorHit }
+                  if (onScreen && !spot.reached) {
+                    // diagnostic: the anchor's NDC, the ray's own heading, and
+                    // what the ray actually meets there — a closer hot mesh of
+                    // another spot, or nothing at all (the ray fell off).
+                    spot.ndc = [+v.x.toFixed(3), +v.y.toFixed(3)]
+                    spot.rayAz = +THREE.MathUtils.radToDeg(Math.atan2(ray.ray.direction.x, ray.ray.direction.z)).toFixed(1)
+                    spot.hits = rayHits(v.x, v.y).slice(0, 6).map((h) => {
+                      const e = hot.find((x) => x.mesh === h.object)
+                      const q = e && NODES[id].spots.find((t) => t.id === e.id)
+                      return { id: (e && e.id) || '?', proxy: !!(e && e.mesh.userData.pickProxy), d: +h.distance.toFixed(1), yaw: q ? q.yaw : null }
+                    })
+                  }
+                  spots.push(spot)
+                }
+                out.push({ id, turn, spots })
+              }
+            }
+          } finally {
+            gs = savedGs
+            camera.position.copy(savedP)
+            camera.rotation.copy(savedR)
+            camera.updateMatrixWorld(true)
+          }
+          return out
+        },
         // #1024 — park in the control room at the SPECTATOR. 'all' thaws every
         // lens (a returning explorer); the default keeps only what the walk to
         // Mechanical discovered, so the harness sees sealed lenses too.
@@ -1172,7 +1280,12 @@ const MystGame = () => {
             })
             let minLit = Infinity
             for (const m of meshes) {
-              if (!m.userData.spot) continue
+              // #9859 — the light law measures the surfaces the player sees.
+              // The invisible pick planes wear the spot tag so the ray hits
+              // them, but they are not surfaces: sampling them would read the
+              // room as dark (they sit 12 units out, past every PointLight's
+              // own distance). Only dressed geometry answers the light law.
+              if (!m.userData.spot || m.userData.pickProxy) continue
               const p = m.getWorldPosition(new THREE.Vector3())
               let e = 0
               for (const s of litSrc) {

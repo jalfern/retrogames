@@ -5,6 +5,7 @@
 // DEV-only __mystTest.views() probe in system Chrome.
 
 import { launch, openGame, Report } from './lib/harness.mjs'
+import { NODES } from '../src/games/Myst/nodes.js'
 
 const URL = process.env.MYST_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/myst`
 const browser = await launch({ headless: true })
@@ -103,5 +104,41 @@ await page.evaluate(() => window.__mystTest.goto('rocketSilo'))
 const hole = await page.evaluate(() => window.__mystTest.ray(0, -0.7))
 r.check('rocketSilo: the exhaust hole has a floor', hole.hits.some((h) => /shaftSink/.test(h.ud)),
   hole.hits.length ? `first hit ${hole.hits[0].geo} at ${hole.hits[0].d}` : 'the ray leaves through the hole into the void')
+// #9859 — the mouse-reach law. Point-and-click is the 1993 contract, and the
+// island's bare travel/look spots (the dock's beach path, the open sea, the
+// landing stairs) wore no pickable geometry: the keyboard/pad cone reached
+// them, the mouse could not. scene.js now gives every bare spot an invisible
+// pick plane, and pickSweep walks all 112 poses — a coarse NDC grid plus an
+// anchor ray per cone spot — to prove it. The gates are the fix's own class:
+// a spot with no builder-dressed mesh and no `need` gate must answer the
+// mouse, on screen in its pose and in some pose. Dressed spots wore geometry
+// and answered before the fix; conditional spots are gated by design; both sit
+// outside this contract (dressed-priority in pick() keeps planes from stealing
+// a dressed spot's ray).
+const sweep = await page.evaluate(() => window.__mystTest.pickSweep())
+{
+  const dressed = new Set()
+  for (const p of sweep || []) for (const s of p.spots || []) if (s.dressed) dressed.add(`${p.id}:${s.id}`)
+  const bare = []
+  for (const [id, n] of Object.entries(NODES)) for (const s of n.spots)
+    if (!s.gone && !s.need && !dressed.has(`${id}:${s.id}`)) bare.push(`${id}:${s.id}`)
+  const bareSet = new Set(bare)
+  const ever = new Set()
+  const missed = []
+  let onScreen = 0
+  for (const p of sweep || []) {
+    for (const s of p.spots || []) {
+      const key = `${p.id}:${s.id}`
+      if (!bareSet.has(key)) continue
+      if (s.reached) ever.add(key)
+      if (s.onScreen) { onScreen++; if (!s.reached) missed.push(key) }
+    }
+  }
+  r.check('mouse: every on-screen bare spot is clickable', missed.length === 0,
+    missed.length ? `${missed.length}/${onScreen} unreachable — e.g. ${missed.slice(0, 5).join(', ')}` : `${onScreen} on-screen bare-spot poses all answer the mouse`)
+  const dark = bare.filter((k) => !ever.has(k))
+  r.check('mouse: every bare travel/look spot is reachable', dark.length === 0,
+    dark.length ? `${dark.length}/${bare.length} never clickable — e.g. ${dark.slice(0, 5).join(', ')}` : `${bare.length}/${bare.length} bare spots answer the mouse in some pose`)
+}
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)

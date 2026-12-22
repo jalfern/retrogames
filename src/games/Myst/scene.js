@@ -2137,6 +2137,27 @@ export function buildWorld(ids) {
         q.userData.spot = sp.id
       }
     }
+    // Scout round 15 (#9859) — point-and-click is the 1993 contract: every
+    // spot answers the mouse where it sits on screen, not only the ones the
+    // builder dressed with a mesh of its own. Travel steps (the dock's beach
+    // path, the landing stairs) and look-ands (the open sea) wore no pickable
+    // geometry — the keyboard/pad cone reached them, the mouse did not. Each
+    // bare spot now wears an invisible pick plane 12 units out — behind every
+    // dressed mesh, so a stele, door or book still wins the ray in front of
+    // it — sized to the spot's own w/h cone.
+    const tagged = new Set()
+    g.traverse((o) => { if (o.userData.spot) tagged.add(o.userData.spot) })
+    for (const sp of NODES[id].spots) {
+      if (tagged.has(sp.id)) continue
+      const d = 12
+      const a = THREE.MathUtils.degToRad(sp.yaw)
+      const pw = 2 * d * Math.tan(THREE.MathUtils.degToRad(Math.min(88, sp.w || 40)) / 2)
+      const ph = 2 * d * Math.tan(THREE.MathUtils.degToRad(Math.min(88, sp.h || 30)) / 2)
+      const q = mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), cam[0] + Math.sin(a) * d, cam[1], cam[2] + Math.cos(a) * d, g)
+      q.userData.spot = sp.id
+      q.userData.pickProxy = 1
+      q.rotation.y = a
+    }
     root.add(g)
     g.traverse((o) => {
       if (o.isMesh) {
