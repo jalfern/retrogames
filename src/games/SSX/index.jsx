@@ -1701,7 +1701,10 @@ const SSXGame = () => {
             if (h.mult) { h.mult.textContent = `x${Math.min(CFG.comboCap, p.chain + 1)}`; h.mult.style.opacity = p.chain > 0 ? '1' : '0.35' }
             if (h.meterFill) h.meterFill.style.width = `${p.meter.toFixed(0)}%`
             if (h.meterFull) h.meterFull.style.opacity = p.meter >= 100 ? (Math.floor(now / 160) % 2 ? '1' : '0.3') : '0'
-            if (h.speed) h.speed.textContent = String(Math.round(p.v * 3.6))
+            // #9829 bullet 3: the ride is over at heatEnd — the frozen value
+            // dims to the chip's stale language (the mult chip's 0.35) so it
+            // reads as history, not a live speed that never was.
+            if (h.speed) { h.speed.textContent = String(Math.round(p.v * 3.6)); h.speed.style.opacity = g.phase === 'heatEnd' ? '0.35' : '1' }
             // #8002: the chip reads the sim's rank law — the gate keeps the
             // design's P1 until the first run tick books a live place, so the
             // rAF loop can never paint the unbooked P0/6 over it.
@@ -1713,7 +1716,7 @@ const SSXGame = () => {
                 const q = g.riders[1]
                 if (h.score2) h.score2.textContent = String(q.score)
                 if (h.rank2) h.rank2.textContent = rankLabel(g, 1)
-                if (h.speed2) h.speed2.textContent = String(Math.round(q.v * 3.6))
+                if (h.speed2) { h.speed2.textContent = String(Math.round(q.v * 3.6)); h.speed2.style.opacity = g.phase === 'heatEnd' ? '0.35' : '1' }
             }
             // #911: the ribbon names the tour the seed rotated to, not just
             // the mountain, so the backcountry side is out in the open.
@@ -1729,7 +1732,14 @@ const SSXGame = () => {
                     : g.mode === 'warmup' ? `WARMUP · ${rot}`
                     : `HEAT ${g.heat + 1}/3 · ${rot}`
             }
-            if (h.clock) h.clock.textContent = g.mode === 'showoff' ? String(Math.max(0, Math.ceil(g.showoffLeft))) : fmtTime(g.heatT / 60)
+            // #9829 bullet 3: at heatEnd the ride-out timer (g.heatT, reset
+            // to zero for the interlude's own book) must not read as a race
+            // clock — the band freezes on the booked finish time, the same
+            // number the standings card carries, so the player never reads
+            // two times at once.
+            if (h.clock) h.clock.textContent = g.mode === 'showoff'
+                ? String(Math.max(0, Math.ceil(g.showoffLeft)))
+                : g.phase === 'heatEnd' ? fmtTime(g.riders[0].finishT / 60) : fmtTime(g.heatT / 60)
             if (h.pop) {
                 h.pop.textContent = pop
                 h.pop.style.opacity = popT > 0 ? '1' : '0'
@@ -2047,6 +2057,17 @@ const SSXGame = () => {
                     })
                     setMode('over')
                     return 'DEV lever: ceremony sheet previewed'
+                },
+                // #9829 bullet 3: the interlude is a full heat away, so the
+                // browser leg photographs the ride-out band without grinding
+                // the course (the finish laws stay proven in ssxcheck).
+                // DEV-only: teleports the player past the line and lets the
+                // sim's own finishCheck book the heat — the interlude then
+                // runs on the real book a crossed line leaves.
+                finishNow: () => {
+                    if (g.phase !== 'run') return `DEV lever: idle (phase ${g.phase})`
+                    g.riders[0].s = g.course.finish * DS + 1
+                    return 'DEV lever: player past the line — the sim books the finish'
                 },
                 // #7846 round-5: the audio beds' live state — wind + carve loop
                 // voices, for proving the bed starts with the run and stops with
