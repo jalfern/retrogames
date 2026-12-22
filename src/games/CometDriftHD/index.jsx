@@ -764,6 +764,25 @@ export default function CometDriftHD() {
         // points — the pool billboards each dash onto the camera plane.
         const streaks = makeStreakPool(lite ? 48 : 96, { width: lite ? 0.06 : 0.075 })
         scene.add(streaks.mesh)
+        // #9952 probe (the scout's named repro): a plain-red 22 px Points —
+        // no map, no vertexColors, no blending games — camera-attached so it
+        // is in frame from the first tick on every backend. ?fxprobe=1 only;
+        // window.__fxprobe reports the live backend + chain mode for the log.
+        if (qs && qs.get('fxprobe')) {
+            const probeGeo = new THREE.BufferGeometry()
+            const probePos = new Float32Array(10 * 3)
+            for (let i = 0; i < 10; i++) {
+                probePos[i * 3] = (i % 5 - 2) * 0.14
+                probePos[i * 3 + 1] = (Math.floor(i / 5) - 0.5) * 0.14
+            }
+            probeGeo.setAttribute('position', new THREE.BufferAttribute(probePos, 3))
+            const probe = new THREE.Points(probeGeo, new THREE.PointsMaterial({ color: 0xff0000, size: 22, sizeAttenuation: false }))
+            probe.frustumCulled = false
+            probe.position.set(0, 0, -4)
+            if (!camera.parent) scene.add(camera)
+            camera.add(probe)
+            window.__fxprobe = { get backend() { return backendName }, get chain() { return chainMode } }
+        }
         let stampDustPuffs = 0
 
         // camera rig state (px-space chase like the retro twin, same lag law).
