@@ -281,6 +281,26 @@ const TidalRushGame = () => {
     // while 2P is seated. R on the keyboard cycles the same row.
     const [ride, setRideUI] = useState(0)
     const rideRef = useRef(0)
+    // #10141: the hull-ink bridge. The scene effect paints the fleet once at
+    // mount and startRaceWith repaints it at the line — but the attract demo
+    // hull kept the mount colour until the race started, so the picker's pick
+    // never reached the preview water. The effect publishes the mesh pair
+    // (hulls + ghost + a live crafts getter) here; the repaint rides the
+    // `ride` state below, so every seat change — chip, R, the retire paths —
+    // wears the pick the moment it moves. Render layer only: the sim, the
+    // hash and the wire still never read the colour, and rooms keep the seat
+    // canon (the chip and R are unreachable while a room is up, so a pick can
+    // only ever exist offline).
+    const hullInkRef = useRef(null)
+    const recolorHulls = useCallback(() => {
+        const h = hullInkRef.current
+        if (!h) return
+        const crafts = h.craftsOf()
+        const r = rideRef.current
+        crafts.forEach((c) => { if (h.ski[c.id]) h.ski[c.id].hullMat.color.setHex(rideInk(crafts, c, r)) })
+        if (h.ghost) h.ghost.hullMat.color.setHex(rideInk(crafts, crafts[0], r))
+    }, [])
+    useEffect(() => { recolorHulls() }, [ride, recolorHulls])
     const pickRide = useCallback((i) => {
         const seat = couchRef.current && i === 1 ? 0 : i
         if (rideRef.current === seat) return
@@ -426,6 +446,12 @@ const TidalRushGame = () => {
         ghostSki.flame.visible = false
         ghostSki.root.visible = false
         scene.add(ghostSki.root)
+
+        // #10141: publish the hull pair to the picker — the demo hull takes
+        // the picked rider's ink the moment the seat moves, not only at the
+        // line. craftsOf reads the live sim's table, so a rerolled preview
+        // (or a series cut) repaints against the current field.
+        hullInkRef.current = { ski: skiMeshes, ghost: ghostSki, craftsOf: () => gs.crafts }
 
         // #6168 rung 9: the hull reflection — a mirrored camera renders
         // everything on REFL_LAYER into a low-res target the sea shader
@@ -3326,6 +3352,7 @@ const TidalRushGame = () => {
             previewRef.current = null
             startRaceRef.current = null
             seasonRef.current = null
+            hullInkRef.current = null
             if (import.meta.env.DEV) {
                 delete window.__tidalTest
                 unmountDbg()
