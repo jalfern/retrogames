@@ -17,7 +17,7 @@ import {
     newGame, step, gravityFrames, GRAVITY, DAS_DELAY, DAS_REPEAT, SOFT_FRAMES,
     CLEAR_FRAMES, SCORE_LINES, SCORE_CAP, COLS, ROWS, SPAWN_X, SPAWN_Y, cellsOf, fits,
     drawPiece, lfsr16, levelFromLines, stateHash, SHAPES, PIECE_NAMES, resting,
-    B_TARGET, HEIGHT_ROWS, GARBO, linesRemain,
+    B_TARGET, HEIGHT_ROWS, GARBO, linesRemain, mergeTop3,
 } from '../src/games/Tetris/sim.js'
 import { choosePlan, driveInput, nextDemoLevel, DEMO_LEVELS, provePlan, viasFor } from '../src/games/Tetris/planner.js'
 import { musicStep, TET_MUSIC_STEPS } from '../src/games/Tetris/music.js'
@@ -574,6 +574,26 @@ const forceClear = (s, n) => {
     capped.lines = 24
     forceClear(capped, 1)
     r.check('the clear bonus is capped like every other score', capped.complete && capped.score === SCORE_CAP, `score ${capped.score}`)
+    // #9489 heart levels: the manual's LEVEL No. carries the -10 correction —
+    // LEVEL 15 plays its bonus as LEVEL 5 (single at L15 still pays 40 x 16).
+    const heart = newGame(15, 7, { mode: 'B', height: 5 })
+    heart.lines = 24
+    forceClear(heart, 1)
+    r.check('#9489 heart level pays the bonus at the -10-corrected level (L15 H5 -> 5+5)',
+        heart.complete && heart.score === 40 * (15 + 1) + (5 + 5) * 1000, `score ${heart.score}`)
+}
+{
+    // #9489 — the cartridge's TOP SCORE table: top three, six-letter names.
+    r.check('mergeTop3 keeps the best three, highest first',
+        JSON.stringify(mergeTop3([], 'AAA', 500)) === '[{"name":"AAA","score":500}]'
+        && mergeTop3([{ name: 'BOB', score: 900 }], 'CAL', 1200)[0].name === 'CAL'
+        && mergeTop3([{ name: 'A', score: 10 }, { name: 'B', score: 90 }, { name: 'C', score: 50 }], 'D', 70).map((e) => e.score).join(',') === '90,70,50',
+        'table order')
+    r.check('mergeTop3 truncates names to six letters and ignores zero scores',
+        mergeTop3([], 'CONRAD', 300)[0].name === 'CONRAD'.slice(0, 6) && mergeTop3([], 'X', 0).length === 0,
+        'name/score guards')
+    r.check('mergeTop3 never mutates its input',
+        (() => { const src = [{ name: 'OLD', score: 100 }]; mergeTop3(src, 'NEW', 900); return src.length === 1 && src[0].score === 100 })())
 }
 {
     // HEIGHT rubble: rows from the floor, two open columns each, never a
@@ -707,7 +727,8 @@ if (process.argv.includes('--mutate')) {
         ['a harness leak lands in a visible line', ATTRACT.MF, `    'A NEW LEVEL EVERY 10 LINES',\n`, `    'tetrischeck.mjs audits the gravity table',\n`],
         ['#4265 un-pin the B level freeze', ATTRACT.SIM, "s.mode === 'B' ? s.startLevel : levelFromLines(s.startLevel, s.lines)", 'levelFromLines(s.startLevel, s.lines)'],
         ['#4265 move the B target off the manual 25', ATTRACT.SIM, 'export const B_TARGET = 25', 'export const B_TARGET = 24'],
-        ['#4265 stop paying the clear bonus', ATTRACT.SIM, 'const bonus = Math.min(SCORE_CAP - s.score, (s.startLevel + s.height) * 1000)', 'const bonus = 0'],
+        ['#4265 stop paying the clear bonus', ATTRACT.SIM, 'const bonus = Math.min(SCORE_CAP - s.score, ((s.startLevel >= 10 ? s.startLevel - 10 : s.startLevel) + s.height) * 1000)', 'const bonus = 0'],
+        ['#9489 pay the heart bonus at the uncorrected level', ATTRACT.SIM, '((s.startLevel >= 10 ? s.startLevel - 10 : s.startLevel) + s.height) * 1000', '(s.startLevel + s.height) * 1000'],
         ['#4265 never lay the HEIGHT rubble', ATTRACT.SIM, "if (s.mode === 'B') layGarbage(s)", ''],
         ['#4271 accept the top-v candidate without proof', PF, 'if (provePlan(s, direct)) return { ...cand, via: null }', 'if (true) return { ...cand, via: null }'],
         ['#4271 let the waypoint recapture mid-slide', PF, 'if (s.cur.x === plan.via.x && s.cur.y >= plan.via.y) mem.viaDone = true', 'if (false) mem.viaDone = true'],
