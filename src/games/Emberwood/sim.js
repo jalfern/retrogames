@@ -208,6 +208,15 @@ export function spawnRoom(sim, id, entry) {
     sim.arc = 0
     sim.shop.open = false
     sim.shop.id = null
+    // #10139 a room's words belong to that room: a vent sealed in HOLLOW
+    // SPIRE III used to still say "THE GUST SEALS THE VENT" inside the Hollow
+    // King's lair — the message drifted across a wall it never earned, and
+    // the player read the new room as talking about itself. spawnRoom is the
+    // one boundary every room change crosses (warps, doors, edge exits,
+    // revive), so the clear lives here: the new room speaks with its own
+    // name banner (roomName/nameT above). The shop-open boundary already
+    // clears msgT the same way (the trade hint above).
+    sim.msg = null; sim.msgT = 0
 }
 
 function makeEnemy(e) {

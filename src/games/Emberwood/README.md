@@ -258,7 +258,13 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   message's window and the NEW room shows "THE GUST SEALS THE VENT — THE SPORE
   THINS" (observed: the vent sealed in HOLLOW SPIRE III, the message still on
   screen in THE HOLLOW KING's lair seconds later). A player reads it as the
-  new room talking about itself. Recorded, not built — one build per session.
+  new room talking about itself. — **CLOSED by #10139**: `spawnRoom` (the one
+  boundary every room change crosses — warps, doors, edge exits, revive) now
+  clears `msg`/`msgT`, so a room's words die with the room and the new room
+  speaks with its own name banner. `emberwoodcheck` carries the derived
+  invariant — seal a vent, cross a boundary inside the window, the message is
+  gone. Proved able to fail (the clear removed by hand: 336 pass / 1 fail,
+  restored).
 
 - **(scout 2026-12-22, #9799 round 16) The pause card had no picture of the
   vale.** Fresh eyes at 1280x720 walked the four help pages — title, story,
