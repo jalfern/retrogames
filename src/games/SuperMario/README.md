@@ -457,3 +457,31 @@ projects both edges against the live pill rects and pins the constants.
 canvas is narrower there), so the left column can still sit under FEEDBACK —
 a phone-side chrome stack (canvas docked below the pills, Beezee #4409 family)
 is the real fix; candidate, not taken this pass.
+
+## Honest gaps
+
+Scout round 1 (#9893, slot d, 2026-12-22) — played as a player: attract, an organic desktop
+run on real keys, the stomp / mushroom / hurt / death / flagpole beats, the bonus room and the
+underground, then phone 390x844 (tap-to-start, stick drag, jump tap) and 844x390 landscape.
+Four player-visible defects the session surfaced were fixed the same day: the phone pad's face
+labels were inverted (the jump face read FIRE, the fireball face read F), stomps paid a flat 100
+with no airborne chain, the flagpole grab paid no height points (the slide always teleported to
+one fixed high grab), and the music never hurried even though the `setMusicStep` tempo seam sat
+unused. What is still missing, player-visible:
+
+- **No Starman.** No invincibility powerup exists anywhere in the engine: `?` blocks hold coins,
+  mushrooms, flowers and 1-UPs only, and there is no timed invuln state, no flashing sprite and
+  no star music. In the original the star is the run's payoff item — grabbing one turns the late
+  pipe corridor into a charge.
+- **A three-enemy roster.** The whole game fields goombas, koopas and piranha plants. The
+  original's worlds also walk in buzzy beetles, hammer bros, spinies, Lakitu's cloud and Bullet
+  Bills; none of those exist here, so every level's pressure reads the same three sprites.
+- **No moving or half-solid platforms.** Every platform is a static tile: 1-3's athletic chains
+  never move, and nothing can be stood on from below while being walked through from the side.
+  The original's lifts and semi-solid stages are a whole class of route the clone cannot express.
+- **1-4 has no Bowser.** The castle level ends on a flagpole exactly like the overworld ones —
+  no bridge, no axe, no boss fight. The original's world-final room is its biggest set piece;
+  here the fourth level is a shorter 1-1.
+- **Fireball kills sit outside the chain.** A fireball kill pays a flat 200 and does not advance
+  the airborne stomp chain, so a fire-flower run scores less per kill than a pure-stomp run
+  through the same crowd — the reverse of the original, where every airborne kill chains.
