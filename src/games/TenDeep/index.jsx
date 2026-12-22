@@ -733,6 +733,10 @@ const TenDeepGame = () => {
             if (!R) return
             syncGl()
             if (!glOn()) return
+            // #9919: the attract frame rides on the demo's own light — lift the
+            // torch's reach so the title sits over LIT stone, not murk. Play
+            // keeps the shipped pool (boost 1); the dark stays the dark.
+            R.torchBoost = screenRef.current === 'attract' ? 1.6 : 1
             if (gs.map.throne) {
                 const d = Math.hypot(gs.map.throne.x + 0.5 - gs.x, gs.map.throne.y + 0.5 - gs.y)
                 if (d < 7) R.light(gs.map.throne.x + 0.5, gs.map.throne.y + 0.5, 0, 1.0, 0.16, 0.10, 5.0, 90)
@@ -1774,7 +1778,13 @@ const TenDeepGame = () => {
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                /* #9919: the old flat bg-black/55 dimmed the WHOLE frame — the
+                    torch-lit wall behind read as murk and the attract showed
+                    none of the light the RIM and the Keep carry. Now the scrim
+                    is a radial pool: deep behind the title and the cycling line
+                    (readability, ART rule 6), opening to near-clear at the edges
+                    so the scene's own light is what the frame is made of. */
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none" style={{ background: 'radial-gradient(88% 64% at 50% 46%, rgba(2,4,12,0.82) 0%, rgba(2,4,12,0.60) 40%, rgba(2,4,12,0.28) 68%, rgba(2,4,12,0.10) 90%, rgba(2,4,12,0.05) 100%)' }}>
                     <h1 className="text-5xl font-black tracking-widest mb-6" style={{ color: '#ffd54f', textShadow: '3px 3px 0 #6b21a8, 0 10px 28px #000' }}>TEN-DEEP</h1>
                     {/* #1275: the attract demo runs over a TORCH-LIT wall now,
                         not the old dark RIM — ART rule 6 contrast: the cycling
