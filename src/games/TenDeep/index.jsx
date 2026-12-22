@@ -31,7 +31,7 @@ import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, 
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import AttractMessage from '../../components/AttractMessage'
 import { MESSAGES, PRESS } from './attract.js'
-import { fitSize, fitTwoCols } from './hudfit.js'
+import { paintPix, pixWidth, fitPix } from './pixfont.js'
 import { vpadSize } from '../../components/vpadSize'
 
 const SIM_MS = 1000 / 60
@@ -1257,33 +1257,31 @@ const TenDeepGame = () => {
             } else barkId = -1
             ctx.fillStyle = '#000'; ctx.fillRect(0, 200, W, H - 200)
             // six mini panels along the foot — text is measured, never assumed
-            // (#1282): names grow to the largest size that fits the 34px panel so
-            // they read on a phone, and the level/class row is sized so its two
-            // columns never collide or clip. See TenDeep/hudfit.js.
+            // (#1282), and now painted in the frame's own pixel language (#9913):
+            // bitmap glyphs from TenDeep/pixfont.js instead of canvas fillText,
+            // because at 5-7 px the browser's text anti-aliasing fringed every
+            // 1 px stroke until the names read doubled in every frame. Widths are
+            // exact integers, so the fit guards are provable in tendeepcheck.
             gs.party.forEach((h, i) => {
                 const px = 4 + i * 42
                 ctx.fillStyle = h.alive ? '#0c1024' : '#1a0d12'
                 ctx.fillRect(px, 204, 38, 18)
-                const name = fitSize(h.name, 34, [7, 6, 5], ctx)
-                ctx.fillStyle = h.alive ? '#9fb4ff' : '#6b4050'
-                ctx.font = `${name.size}px monospace`; ctx.textAlign = 'left'
-                ctx.fillText(name.text, px + 2, 210)
-                ctx.fillStyle = '#333'; ctx.fillRect(px + 2, 213, 34, 2)
-                ctx.fillStyle = '#e5484d'; ctx.fillRect(px + 2, 213, 34 * Math.max(0, h.hp / h.maxHp), 2)
-                ctx.fillStyle = '#224'; ctx.fillRect(px + 2, 216, 34, 2)
-                ctx.fillStyle = '#4f9dff'; ctx.fillRect(px + 2, 216, 34 * (h.mp / h.maxMp), 2)
-                const row = fitTwoCols('L' + h.lvl, `${h.hp}/${h.maxHp}`, 16, 17, [6, 5], ctx)
-                ctx.font = `${row.size}px monospace`
-                ctx.fillStyle = '#ffd54f'; ctx.textAlign = 'left'
-                ctx.fillText(row.left, px + 2, 221)
+                paintPix(ctx, fitPix(h.name, 34), px + 2, 205, 1, h.alive ? '#9fb4ff' : '#6b4050')
+                ctx.fillStyle = '#333'; ctx.fillRect(px + 2, 211, 34, 2)
+                ctx.fillStyle = '#e5484d'; ctx.fillRect(px + 2, 211, 34 * Math.max(0, h.hp / h.maxHp), 2)
+                ctx.fillStyle = '#224'; ctx.fillRect(px + 2, 214, 34, 2)
+                ctx.fillStyle = '#4f9dff'; ctx.fillRect(px + 2, 214, 34 * (h.mp / h.maxMp), 2)
                 // #1351: HP figures where the class tag used to sit — the strip
                 // is the only party read in combat, and a newcomer must see the
-                // number, not just a bar. The class still prints in full on
-                // every town screen.
-                ctx.fillStyle = h.alive ? '#e8ecf5' : '#e05555'
-                ctx.textAlign = 'right'
-                ctx.fillText(row.right, px + 36, 221)
-                ctx.textAlign = 'left'
+                // number, not just a bar. The class still prints in full on every
+                // town screen. The right column is measured against its 22 px:
+                // '40/40' when it fits, the bare current hp when even that is
+                // too long — never a collision with the level tag, never a clip
+                // past the panel edge.
+                const num = `${h.hp}/${h.maxHp}`
+                const rtext = pixWidth(num) <= 22 ? num : `${h.hp}`
+                paintPix(ctx, 'L' + h.lvl, px + 2, 217, 1, '#ffd54f')
+                paintPix(ctx, rtext, px + 36 - pixWidth(rtext), 217, 1, h.alive ? '#e8ecf5' : '#e05555')
             })
             drawAutomap()
             paintFx(performance.now())
