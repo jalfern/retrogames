@@ -23,8 +23,11 @@ export const CHIP_ZONE = { x: 0, y: CANVAS_H - CHIP_MIN_H - 2, w: CANVAS_W - 112
 export const rectsOverlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
 const PAL = {
-    floorA: '#ecdcae', floorB: '#bf4130',
-    fleckA: 'rgba(178,138,66,0.30)', fleckB: 'rgba(96,18,10,0.32)',
+    // #9917 gap #4: the #6140 pair read at near-max contrast and the cooks
+    // sank into it; same cream/brick families, muted a step and pulled toward
+    // the middle so the sheet is texture and the actors stay the loud things.
+    floorA: '#d8cba6', floorB: '#a04636',
+    fleckA: 'rgba(150,118,58,0.16)', fleckB: 'rgba(80,16,10,0.16)',
     wall: '#3a2626', wallHi: '#543636', wallLo: '#241616',
     steel: '#b8c4cc', steelHi: '#e8f0f4', steelLo: '#6a7c88',
     wood: '#8a5a2a', woodHi: '#b47a3e', woodLo: '#5c3a18',

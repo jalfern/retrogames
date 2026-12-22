@@ -11,7 +11,9 @@ Technique: code-drawn sprite sheets only (`art.js`), 24 px tiles over a 12 px
 checker with top-left bevel and family-tinted flecks; 16x22 cooks, four walk
 frames, ink-outlined with a shadow that stays on the floor under the step.
 
-Palette/light: brick red `#bf4130` / cream `#ecdcae` floor under flat tungsten;
+Palette/light: muted brick `#a04636` / dusty cream `#d8cba6` floor under flat
+tungsten (#9917 gap #4: the loud `#bf4130`/`#ecdcae` pair swallowed the actors;
+same families at quieter values, family-tinted flecks kept under 0.20 alpha);
 lightened steel blue-grey equipment row with a 1 px ink separating edge where
 the maroon band ends on the cabinets, steel-rimmed cooktops; the pass counter
 carries plate stacks and clipped slips at fixed columns; accents only in fire
