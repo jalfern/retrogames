@@ -8,11 +8,12 @@
     ]
   },
   "IceClimber": {
-    "last": "2026-12-22T11:20:00Z",
-    "found": 3,
-    "note": "scout (SCOUT ICE CLIMBER round, #9962, slot e): played as a player - attract, desktop real-keys run (hammer detour + the band walk-through proof: the carried shield stunned the marcher, stun 144, unscathed crossing), honest beast contact down + partner-touch revive, the bore, the thief's window (stolen path, +500 advance), the shoulder stack on the first try; phone 390x844 + 844x390 with TRUSTED CDP touch holds: the pad ownership matrix settled (P1 = floating stick + JUMP button, P2 = cross + J chip on a hold; a 0 ms tap only ever fires the edge-latched jump, and the first drive's 'dead chips' were a downed P2 plus tap-vs-hold) - #9480's fix stands, no gap there. Gaps: the floor was one marcher per mountain and the hammer post answered it (the original fields a roster incl. charging polar bears) - BUILT this round as the bear on M2/M3 (crouch tell, fence-capped lunge, calm; the sweep commits only against grounded prey inside the reach, so the hop gate's proof stays its own); remaining: the revive-into-band re-down loop (invuln 1.5 s vs an awake animal), and the play WATCH pill over the massif's top-left ice corner on desktop. Logged in the game README.",
+    "last": "2026-12-22T10:20:00Z",
+    "found": 4,
+    "note": "scout (SCOUT ICE CLIMBER round, #9962, slot e): played as a player - attract, desktop real-keys run (hammer detour + the band walk-through proof: the carried shield stunned the marcher, stun 144, unscathed crossing), honest beast contact down + partner-touch revive, the bore, the thief's window (stolen path, +500 advance), the shoulder stack on the first try; phone 390x844 + 844x390 with TRUSTED CDP touch holds: the pad ownership matrix settled (P1 = floating stick + JUMP button, P2 = cross + J chip on a hold; a 0 ms tap only ever fires the edge-latched jump, and the first drive's 'dead chips' were a downed P2 plus tap-vs-hold) - #9480's fix stands, no gap there. Gaps: the floor was one marcher per mountain and the hammer post answered it (the original fields a roster incl. charging polar bears) - BUILT this round as the bear on M2/M3 (crouch tell, fence-capped lunge, calm; the sweep commits only against grounded prey inside the reach, so the hop gate's proof stays its own); remaining: the revive-into-band re-down loop (invuln 1.5 s vs an awake animal), and the play WATCH pill over the massif's top-left ice corner on desktop. Logged in the game README. Same day, slot a (#9959 round): a beast downed the climber in the teaching band and the run soft-locked (partner idled at spawn, the 75 s clock ran out on the body) - built the down-respawn timer (CFG.downRespawn, 300 ticks, body returns to the floor spawn; touch-revive checked first so the co-op race is untouched) with pins + the downRespawn=false mutation; also rewrote the two #9940 bullets to the **SHIPPED (#9940)** lead form, which un-phantom-kicked gap 0 (the filter hole itself is filed as #9961).",
     "issues": [
-      "#9962"
+      "#9962",
+      "#9959"
     ]
   },
   "BubbleBobble": {
@@ -64,9 +65,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-22T09:05:00Z",
+    "last": "2026-12-22T09:34:00Z",
     "found": 1,
-    "note": "scout (QA EMBERWOOD round 12, #9799, studio): played as a player on the live diorama - attract over the world clock, a desktop real-key run into EMBERWOOD TOWN, play-distance captures at 1280x720 - and found the pond sun-glare family rendered in ice blue: #7844 sheen/glint/ripple machinery survives to chase distance but its cool-white textures read as grey smears under the dusk-amber sun (0xffc987), so the look page water-care element read as painted floor. BUILT same session: T.glint/T.sheen/T.ripple re-toned to the sun warm gold (foam stays white - spray is white by nature); render-only, same seeded streams and alphas, hue only; emberwoodcheck 459/0 and build green; before/after pond crops in the PR. Ruled out by reading the rig, not filed: the midday-green frame cast is the screens own dusk tone under ACES (hemi 0xd8b49a / sun 0xffc987 in render.js), and foam edge + per-tile crest drift still read at play distance (#7844/#7862 intact)."
+    "note": "scout (QA EMBERWOOD round 13, #9799, studio): played as a player - desktop attract + a real-key run into EMBERWOOD TOWN at 1280x720 (reads well), then the phone leg at 390x844 and found the margin skirt read as dead void: #959's portrait viewH grows to ~2.9x the landscape perch but the skirt was calibrated at the perch, so the falloff bottomed out at 22% brightness 190 units past the island - INSIDE the visible portrait margin band - and the look page's workbench ring (#7727/#7985) was flat dark green with two lone strays above and below the island. BUILT same session: buildSkirt scales its reach by k=viewH/BASE_VIEW_H (1 at the perch, landscape byte-identical): falloff reach xk, ring count x(1+(k-1)/2) with radius xsqrt(k) (full k threw the treeline past the portrait's ~303-unit visible depth and left the band empty), silhouette height x(1+(k-1)*0.35); render-only, sim/solver/bot never see the skirt; emberwoodcheck and build green, #7727 hue/mean phone gates and #7985 region counts untouched at k=1; before/after phone captures in the PR. Ruled out by reading the rig, not filed: the island stamp size itself is #959's closed law (fix the skirt, never the viewH law), and r13-1's black bands are the page letterbox, not the skirt."
   },
   "GrindCity": {
     "last": "2026-12-22T04:00:00Z",

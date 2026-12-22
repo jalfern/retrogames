@@ -171,6 +171,56 @@ section('RULE PINS (each one is the game, not a mood)')
     sim.CFG.revive = true
     ok(g3.climbers[0].down, 'a touch revived with revive DISABLED — the rule switch is not wired')
 }
+// ------------------------------------------------ down-respawn: the reserve ----
+section('DOWN-RESPAWN (the mountain gives the body back)')
+{
+    // Scout finding (#NEW): solo on the teaching mountain, a beast downed the
+    // climber and the run soft-locked — nobody could reach the body and the
+    // clock ran out on a life already spent. The original's answer is the
+    // respawn rule: the hit costs the life, the body returns to the bottom.
+    // Touch-revive stays the fast path (checked first, same tick); the timer
+    // is only what a body nobody reaches gets.
+    const knock = (g) => {
+        g.climbers[0].x = 12.4; g.climbers[0].y = 6   // the proven rig above: under the condor
+        for (let t = 0; t < 60; t++) {
+            sim.step(g, { a: {}, b: {} })
+            if (g.climbers[0].down) return t
+        }
+        return -1
+    }
+    const g = sim.makeGame(buildLevel(1))
+    ok(knock(g) >= 0, 'setup rig lost the down — cannot test respawn')
+    ok(g.lives === sim.CFG.lives - 1, 'the down costs one life')
+    const livesAtDown = g.lives
+    for (let i = 0; i < sim.CFG.downRespawnTicks - 2; i++) sim.step(g, { a: {}, b: {} })
+    ok(g.climbers[0].down, 'must stay down until the timer is up')
+    sim.step(g, { a: {}, b: {} })
+    ok(!g.climbers[0].down, 'a downed climber nobody reaches must get back up')
+    ok(g.climbers[0].x === g.spawn.x && g.climbers[0].y === g.spawn.y,
+        `respawn must put the body at the floor (${g.climbers[0].x},${g.climbers[0].y})`)
+    ok(g.lives === livesAtDown, 'respawn must not charge another life — the down already charged it')
+    ok(g.events.some(e => e.type === 'respawn' && e.who === 0), 'respawn must emit an event (the shell speaks it)')
+    ok(!g.end, 'respawn must not end the game — the run continues')
+    // The partner's touch stays strictly faster: reach the body and the timer
+    // never fires.
+    const g2 = sim.makeGame(buildLevel(1))
+    ok(knock(g2) >= 0, 'setup rig lost the down (race test)')
+    g2.climbers[1].x = g2.climbers[0].x; g2.climbers[1].y = g2.climbers[0].y
+    g2.birds[0].x = 8.95; g2.birds[0].dir = 1   // park the bird: a partner teleported into the band is an accident, not a rescue
+    sim.step(g2, { a: {}, b: {} })
+    ok(!g2.climbers[0].down && g2.events.some(e => e.type === 'revive'),
+        'touch-revive must still win the race — respawn is the reserve, not a replacement')
+    ok(!g2.events.some(e => e.type === 'respawn'), 'a touch-revived climber must never emit respawn')
+    // The flag gates it: off means the body never gets up (the revive-off pin
+    // above depends on a down being able to persist).
+    const g3 = sim.makeGame(buildLevel(1))
+    sim.CFG.downRespawn = false
+    try {
+        ok(knock(g3) >= 0, 'setup rig lost the down (flag-off test)')
+        for (let i = 0; i < sim.CFG.downRespawnTicks + 30; i++) sim.step(g3, { a: {}, b: {} })
+        ok(g3.climbers[0].down, 'downRespawn=false must never resurrect')
+    } finally { sim.CFG.downRespawn = true }
+}
 // ------------------------------------------------------- ground beasts #9465 ----
 section('BEASTS (#9465: the animal owns the floor row)')
 {
@@ -623,6 +673,17 @@ if (MUT) {
         g.birds = []
         for (let t = 0; t < sim.CFG.stageTime + 60 && !g.end; t++) sim.step(g, {})
         return g.end === 'dead'
+    })
+    // #NEW: the respawn reserve must be load-bearing for its own pin — silence
+    // it and the soft-lock check loses its accident (the body never gets up)
+    tryMut('downRespawn=false (the mountain never gives them back)', { downRespawn: false }, () => {
+        const g = sim.makeGame(buildLevel(1))
+        g.climbers[0].x = 12.4; g.climbers[0].y = 6
+        let down = false
+        for (let t = 0; t < 60 && !down; t++) { sim.step(g, { a: {}, b: {} }); down = g.climbers[0].down }
+        if (!down) return false
+        for (let i = 0; i < sim.CFG.downRespawnTicks + 30; i++) sim.step(g, { a: {}, b: {} })
+        return !g.climbers[0].down
     })
 }
 

@@ -211,6 +211,7 @@ const IceGame = () => {
                 else if (e.type === 'land') audioController.playNoise(0.05, 0.04)
                 else if (e.type === 'down') { audioController.playSweep(500, 90, 0.4, 'sawtooth', 0.09); audioController.playDeath(); shake = 9; say(e.cause === 'condor' ? 'CLIMBER DOWN!' : 'LOST!') }
                 else if (e.type === 'revive') { audioController.playTone(660, 0.1, 'sine', 0.06); audioController.playTone(990, 0.16, 'sine', 0.05); say('REVIVED — STAY TOGETHER') }
+                else if (e.type === 'respawn') { audioController.playSweep(300, 640, 0.3, 'triangle', 0.06); say('BACK ON THE FLOOR!') }
                 else if (e.type === 'carrot') { audioController.playSweep(620, 1560, 0.45, 'square', 0.09); say('CARROT!') }
                 // #9940 the thief answers: the swoop whistle at the grab, the
                 // banked-veg jingle or the theft screech at the landing.
@@ -1012,7 +1013,7 @@ const IceGame = () => {
                         climbers: gs.climbers.map(c => ({
                             x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100,
                             climbing: c.climbing, grounded: c.grounded, onPartner: c.onPartner,
-                            down: c.down, digs: c.digs, jumps: c.jumps, invuln: c.invuln,
+                            down: c.down, downT: c.downT, digs: c.digs, jumps: c.jumps, invuln: c.invuln,
                             at: { x: Math.round(c.x * CELL), y: Math.round((c.y - 1) * CELL) },
                         })),
                         birds: gs.birds.map(b => ({ x: Math.round(b.x * 100) / 100, dir: b.dir })),

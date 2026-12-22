@@ -74,6 +74,8 @@ export const CFG = {
     down: true,                // #3151 the DOWN verb: dive, shelf drop-through, crouch
     shoulder: true,            // the partner's head is ground (the co-op)
     revive: true,              // touch revives a downed climber
+    downRespawn: true,         // the mountain gives them back: a body nobody reaches gets up at the floor
+    downRespawnTicks: 300,     // ticks of stillness before the body gets up (5 s)
     beast: true,               // #9465 ground beasts down a climber on touch
     charge: true,              // #9962 the bear's sweep — committed only with grounded prey INSIDE the reach
     bearTell: 24,              // the crouch before the sweep: the player's 0.4 s read
@@ -230,12 +232,13 @@ function swingHammer(g, c) {
 function newClimber(x, y, id) {
     return { id, x, y, vy: 0, grounded: false, climbing: false, punchT: 0,
         down: false, invuln: 0, onPartner: false, jumps: 0, digs: 0, prevJ: false,
-        prevD: false, pushT: 0 }
+        prevD: false, pushT: 0, downT: 0 }
 }
 
 function goDown(g, c, cause) {
     if (c.down) return
     c.down = true
+    c.downT = 0
     c.climbing = false
     c.grounded = false
     c.onPartner = false
@@ -592,6 +595,27 @@ export function step(g, inputs = { a: {}, b: {} }) {
         }
     }
 
+    // ---- the mountain gives them back: a downed climber nobody reaches gets
+    // up at the floor — the original's respawn rule, held in reserve. The life
+    // was already spent at the down; this only returns the body, so a solo
+    // climber (or a pair whose partner cannot make it) never soft-locks while
+    // the clock runs out. The partner's touch above is strictly faster, so the
+    // co-op revive race is untouched.
+    if (CFG.downRespawn) {
+        for (const dn of g.climbers) {
+            if (!dn.down) continue
+            if (++dn.downT >= CFG.downRespawnTicks) {
+                dn.down = false
+                dn.x = g.spawn.x; dn.y = g.spawn.y
+                dn.vy = 0; dn.climbing = false; dn.grounded = false
+                dn.onPartner = false; dn.jumps = 0; dn.punchT = 0
+                dn.invuln = CFG.invuln
+                dn.downT = 0
+                g.events.push({ type: 'respawn', who: dn.id })
+            }
+        }
+    }
+
     for (const c of g.climbers) if (c.y > H - 1) { c.y = H - 1; c.vy = 0 }
     return g
 }
@@ -599,6 +623,7 @@ export function step(g, inputs = { a: {}, b: {} }) {
 export function makeGame(level) {
     return {
         level: level.idx,
+        spawn: { x: level.spawn.x, y: level.spawn.y },
         grid: Uint8Array.from(level.grid),
         carrot: level.carrot ? [...level.carrot] : null,
         carrotTaken: false,

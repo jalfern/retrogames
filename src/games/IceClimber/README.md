@@ -129,6 +129,23 @@ carrot + condor down/revive + the shoulder stack) and on phone (390×844
 portrait, 844×390 landscape). Player-visible gaps against the NES original
 (Ice Climber, 1984), worst first:
 
+- **CLOSED (#9959, this PR)** A downed climber nobody reaches soft-locks the
+  run. Scouted live (2026-12-22, slot a): solo on FIRST FROST, a beast
+  downed the climber in the teaching band and the run sat — the partner
+  idled at spawn, nothing revived, and the 75 s clock ran out on a body that
+  could never be reached (`end:'dead'`, cause `'time'`). The original's
+  answer to a hit is the respawn rule: the life is spent and the climber
+  restarts at the bottom of the mountain. This clone kept the body where it
+  fell and had no return path at all — solo that is a soft-lock until the
+  clock expires, and in co-op a partner who cannot make it in time watches
+  the same slow death.
+  **Built this round:** `CFG.downRespawn` — a body nobody reaches gets up at
+  the floor spawn after 300 ticks (5 s). The down already charged the life;
+  respawn returns the body, never charges again. Touch-revive is checked
+  first in the same tick, so the partner's rescue stays strictly faster and
+  the co-op revive race is untouched — the timer is only the reserve.
+  `icecheck` pins the timer, the spawn-point return, the no-second-charge,
+  the touch-revive race and the `downRespawn=false` mutation.
 - **CLOSED (#9465, PR #9480)** No ground animals on any mountain. The
   original walks every stage with animals — Topi marching the ground row,
   Nitpicker sine-swooping, polar bears charging the late stages. The clone had
@@ -173,7 +190,7 @@ portrait, 844×390 landscape). Player-visible gaps against the NES original
   post, the cadence, the double bore, the shield's life-saving geometry
   (a run with the swing clock parked high must still survive the band),
   the drop/expire clock and the `hammer=false` mutation.
-- **The thief's window (#9940, shipped).** The original's condor steals the
+- **SHIPPED (#9940)** The thief's window. The original's condor steals the
   vegetables between stages; here the carrot is CARGO from the grab: the stage
   does not clear until the thief condor's committed dive resolves — 3 s from
   the grab, it lands on the column the carrier stood in at the moment of
@@ -183,7 +200,7 @@ portrait, 844×390 landscape). Player-visible gaps against the NES original
   the carrot is WORTH, never whether the climb ends. `CFG.steal` switches the
   whole mechanic; `icecheck` pins the window, the stolen and banked paths,
   the autopilot's 3/3 dodge run and the `steal=false` mutation.
-- **The stage clock (#9940, shipped).** The original's per-stage timer forces
+- **SHIPPED (#9940)** The stage clock. The original's per-stage timer forces
   the climb; here every mountain runs a 75 s clock (`CFG.stageTime`) and
   hitting zero ends the run — `cause:'time'`, "the blizzard closed the pass".
   In the last 15 s the summit blizzard starts howling (wind streaks + a
