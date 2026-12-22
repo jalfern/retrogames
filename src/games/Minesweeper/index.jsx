@@ -558,28 +558,37 @@ const MinesweeperGame = () => {
             const tint = (((seed >>> 16) & 0xff) / 255 - 0.5) * 10 // ±5 per channel
             ctx.fillStyle = `rgb(${16 + tint | 0},${21 + tint | 0},${39 + tint | 0})`
             ctx.fillRect(px, py, c, c)
-            // recessed bevel: shadow inside top+left, faint catch-light bottom/right
-            ctx.fillStyle = 'rgba(4,7,16,0.8)'
+            // recessed bevel: shadow inside top+left, catch-light bottom/right.
+            // Two-step bands (#10052): the old single 2px shadow / 1px α0.10
+            // catch-light vanished at play scale, so dug cells read as flat
+            // voids instead of earth sunk into the board. Every blend here —
+            // and the grain below — stays under the 120 max-channel ink
+            // threshold sweepplay uses to pin the 7-segment clue bars.
+            ctx.fillStyle = 'rgba(4,7,16,0.85)'
             ctx.fillRect(px, py, c, 2)
             ctx.fillRect(px, py, 2, c)
-            ctx.fillStyle = 'rgba(126,146,196,0.10)'
-            ctx.fillRect(px, py + c - 1, c, 1)
-            ctx.fillRect(px + c - 1, py, 1, c)
+            ctx.fillStyle = 'rgba(4,7,16,0.40)'
+            ctx.fillRect(px, py + 2, c, 2)
+            ctx.fillRect(px + 2, py, 2, c)
+            ctx.fillStyle = 'rgba(126,146,196,0.20)'
+            ctx.fillRect(px, py + c - 2, c, 2)
+            ctx.fillRect(px + c - 2, py, 2, c)
             // soil grain: seeded speckles off the same LCG family as the slate,
             // snapped out of the centre box so the centre pixel stays the base
+            // (sweepplay samples the centre pixel of a previewed ring cell)
             let h = seed
-            const n = c >= 16 ? 3 : 2
+            const n = c >= 16 ? 6 : 3
             const lo = Math.round(c * 0.35), hi = Math.round(c * 0.65)
             for (let k = 0; k < n; k++) {
                 h = (Math.imul(h, 1664525) + 1013904223) >>> 0
                 const u = (h & 0xff) / 255, v = ((h >>> 8) & 0xff) / 255
-                const sw = Math.max(1, Math.round(c * 0.10))
+                const sw = Math.max(1, Math.round(c * 0.12))
                 let lx = 3 + Math.round(u * (c - 4 - sw))
                 let ly = 3 + Math.round(v * (c - 4 - sw))
                 if (lx + sw > lo && lx < hi && ly + sw > lo && ly < hi) {
                     lx = u < 0.5 ? Math.max(3, lo - sw - 1) : Math.min(c - 3 - sw, hi + 1)
                 }
-                ctx.fillStyle = k % 2 === 0 ? 'rgba(4,8,18,0.5)' : 'rgba(140,160,210,0.06)'
+                ctx.fillStyle = k % 2 === 0 ? 'rgba(4,8,18,0.55)' : 'rgba(150,170,220,0.15)'
                 ctx.fillRect(px + lx, py + ly, sw, sw)
             }
             // mortar seam — same family as the covered tile's
