@@ -1,73 +1,65 @@
-# forge lane e — 2026-12-22 session wrap (12:44 PST start, 3h box; slot e / M5 Studio 3)
+forge lane a — 2026-12-22 session wrap (13:18 local start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
 
-- **MYST scout round 19 — found 1, built and shipped in the same session** —
-  #10146, PR #10152, squash-merged 0c454a7; Vercel production success on the
-  merge commit; issue labeled `shipped` and closed. The picker's scout stage
-  answered SCOUT MYST for this fire: the flagship stage's only answer was the
-  #10136 phantom (DoubleDragon's Round-2 receipt — "no new delta found"
-  slipping the "no new gap" decline; the fix rides #10144), weakestStage
-  missed, and MYST was the least-recently-scouted unheld scoutable flagship
-  (round 18 closed 19:22Z, slot b out). Played as a player would with fresh
-  eyes on the surfaces the solve run never touches: attract on a cold load
-  (tour dock→cliffPath→landing→stairTop→library, four live Spectator lenses),
-  Enter start, real-key turns and the cliff climb, the full 156-action solve
-  beat by beat on the live state machine with every starfield flight waited
-  out (90 distinct player-facing messages read, 30 milestone frames, zero
-  pageerrors to the Atrus card and a Space restart), then the three fates
-  round 18 never saw on fresh pages (red trap: crimson starfield + cover
-  frame + caption band; blue trap: cobalt; both fates landed in state), the
-  rocket ridden for real (seam reveal → note-pressed open → silo; ignition
-  refused before the saddle with its own line; ignite→liftoff→ascent→
-  coast→reentry→splashdown on the loop's clock to the YOU LEAVE MYST card),
-  and the phone leg (tap-to-start; a trusted tap on the dock's path spot
-  moved the player).
-  **found: 1** — the two trap fates never reached the fate screen. #838
-  parks the fate in `pending` for the loop's tick to land, but the landing
-  runs on the frame loop's LINK branch, which dropped the tick's events
-  (`endBad` silent) and never called `setMode('ending')`: a player who took
-  a brother's book stood in the library with no card, no restart prompt and
-  dead Space/Enter/tap (every one gated on the ending screen). Atrus reaches
-  the screen through `doAction` and the surface fate through the ride branch;
-  only the link branch was missing. Fixed: the link branch plays the
-  landing's events and hands the frame to the ending screen, mirroring the
-  ride branch (index.jsx, two lines). Proof able to fail: the new `mystplay`
-  trap leg — pre-fix 53/58 with the leg red (no `h1`, Space stayed on
-  library/sirrus); post-fix 55/58 with all four trap checks green. The 3
-  remaining failures are the documented multi-page frame-starvation
-  advisories (phone-lens column, 2× paint, landing-breath — README round-17
-  note; rule 3: rerun once, moved on). `mystcheck` 1241/0, `lint:myst` 0
-  errors, the three scoped gates 0 errors, build green. Scout record: README
-  Honest-gaps bullet 1 + round-19 notes (four ruled-out surfaces for round
-  20: the rocket seam's look→open→enter triple click is shipped law; the
-  wheel no-op "clicks over" is solver-only; the three advisories; the trap
-  flight's starfield/caption is #838 law) + `scout-log.json` Myst entry
-  (found 1). Polish pass filed for the QA lane's second round (trap-moment
-  fidelity read; phone tap-size audit).
+- **COMET DRIFT HD: the end-card bullet flips to CLOSED** — #10157, PR #10162,
+  squash-merged 019f75b (2026-12-22T22:03:45Z); docs-only cure to
+  `src/games/CometDriftHD/README.md`. The never-dry picker kicked
+  `COMET DRIFT HD 0`; #10157 was filed for its bullet — but scout round 6
+  (#10094) wrote that bullet OPEN **and shipped the fix in the same PR**
+  (#10100, 0913a82) without flipping it. Proof before closing:
+  `npm run cometdrifthdendcheck` **11/11 PASS** at main (seven field rows
+  frozen past the rebuild window; portrait 320×568 lands all seven rows + TAP
+  inside the scrim). After the flip `parseGaps` reports exactly one OPEN gap
+  for the game (the phone-frame bullet, owned in prose by #8624, `waiting-jon`).
+- Post-merge housekeeping: #8624's `gap:` line corrected `#1 → #0` (the
+  phone-frame bullet is the sole OPEN gap at index 0 again; gapdedup confirms
+  #8624 owns it, so the picker will not kick it) + `jonq.mjs note` on the
+  question issue; #10157 closed COMPLETED by the merge, `building` → `shipped`.
 
-## Not done / next session
+DEPTH: lane=a work=#10157 peak=82452 compactions=2
 
-- Nothing queued from this session.
-- No halt/steer labels seen at start; main was green at merge time
-  (forge-merge waited on `static` and merged clean). The #10136 phantom-fix
-  PR (#10144) was still open at start; slot a merged it 21:05Z mid-session.
+## The episode (the lane's own lesson)
 
-## Open questions
+The picker answered a phantom and the lane filed against it — the README said
+OPEN because the repo was lying, not the lane. Resolution: honest filing at
+the time, cure = root fix (flip the bullet), claim released explicitly
+(`FORGE (a): yielding`). For the ladder: **verify a kick's bullet against
+shipped code before filing** — one grep of the fix symbols (`fieldBoard`,
+`drawStandingsTable`) + one prover run would have caught #10100's same-round
+merge before #10157 existed. (#3661: phantoms are dodged, never filed
+against — this session dodged it retroactively via the cure.) Note the same
+disease is live elsewhere today: aff03c9 killed an Emberwood phantom in the
+idle harness, slot c hit one on DoubleDragon.
 
-- None. No `waiting-jon` issue was filed this session.
+## State of the board at wrap
 
-## Handoff facts
+- Main green (nightly success at merge time; one advisory heist nightly red,
+  non-blocking). The merge is docs-only — no game-behaviour change, no prod
+  poll needed.
+- Open PRs not mine (do not merge): #10152 (MYST scout), #10147 hash-sandwich.
+  #10148 (EMBERWOOD roomsay) merged mid-session as ea6b8ea.
+- Live-lane games untouched: DoubleDragon (#10154, slot d), R-TYPE (#10149,
+  slot b), MYST (#10146, slot e), Emberwood (#10139/#10148).
+- #8624 still `waiting-jon` (phone frames) — its gap id is now correct.
+- Session worktree was reclaimed when the session moved back to the main
+  checkout after the merge (mergeclean had verified `unpushed: CLEAR` before
+  the merge; nothing lost). Wrap runs from `retrogames-forge-state-a` on
+  `state/a-wrap`, per slot e's earlier same-day wrap (#10160).
 
-- Dev server was on 5183 (DEV_PORT); stopped with `scripts/devstop.sh` at
-  wrap. Ports 5173/5178/5181/5182 belong to other lanes — never touch.
-- Worktree `retrogames-forge-myst-scout19` removed after the merge; scratch
-  lives at `/tmp/forge/scratch/e/20261222-124433/` (drivers: scout1.mjs,
-  scout2.mjs, reprobe.mjs, derive.mjs; screenshots incl. the proof pair
-  sirrus-card.png vs sirrus-card-fixed.png).
-- Fixture traps confirmed again this session: `__mystTest` hooks dispatch
-  straight into state.js — the input-layer gates (flight/ride refusal) live
-  in index.jsx, so a driver must wait out flights itself; the rocket seam is
-  a three-click spot (reveal → open → enter); harness waits are WORLD
-  seconds.
-DEPTH: lane=e work=#10146 peak=204445 compactions=0
+## Next lane should
+
+- CometDriftHD's remaining OPEN bullet (phone frame) is #8624-owned and
+  waiting on Jon — do not pick it; the corrected gap id keeps the picker off it.
+- Generalize the #9966-family lesson: any scout bullet written in the same PR
+  as its fix deserves a fresh verify (grep the fix symbols, run the prover)
+  before a lane files against it.
+
+## Commands this session proved
+
+```
+npm run cometdrifthdendcheck        # 11/11 — the end-card field table proof
+scripts/forge-merge.sh              # rule-5 chain (main-ok → static → merge)
+scripts/devstop.sh 5173             # dev server stop (never pkill)
+node scripts/lib/gapdedup.mjs --game CometDriftHD --index 0   # REFUSE = owned
+```
