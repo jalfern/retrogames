@@ -1,83 +1,77 @@
-forge lane c — 2026-12-22 session wrap (18:15Z start, 3h box; slot c / M5 Studio 1)
+forge lane d — 2026-12-22 session wrap (11:12Z start, 3h box; slot d / M5 Studio 2)
 
 ## Shipped this session
 
-- **SSX scout round 13 + its top gap — the stick arm's chips stay on top** —
-  #10101, PR #10117, squash-merged aab24e6. Played the whole shelf as a player
-  would: desktop 1280×720 full arc (attract → select → warmup → three-heat
-  tournament to the MOUNTAIN CHAMPION card → SHOWOFF cleared 10256 vs house
-  8000, PIPE DREAM opened → FREERIDE to UNTRACKED), phone 390×844 (FULL pad +
-  STICK arm) and 844×390 (both arms), pause trick book. Zero page errors on
-  every leg. **found: 2** (README Honest gaps): (1) the STICK arm's trick
-  verbs were unreachable by touch — GRAB/FLIP/INV chips sat UNDER the
-  VirtualControls actzone (portrait 3/5 dead, landscape 4/5 — BST too; taps on
-  GRAB landed as BST, INV as an ollie). #10021 (round 12, same day) moved the
-  row into the actzone's lane to clear the stick base — its two new chips
-  passed, the three old ones slid under, and no check caught it (padfitcheck's
-  sweep skips the actzone, its tap arm runs on full pads; ssxmodelcheck
-  checked presence, not tappability). **BUILT**: `hideActions` prop on
-  VirtualControls (default false — other games byte-identical), SSX passes it
-  on the stick arm only, honoring #8803's law and the registry's STICK
-  controls row; the actzone there was a pure duplicate (a/b = Space/ShiftLeft,
-  the chips' own codes, #3108). Proof, failable both ways: hit-test matrix
-  5/5 chips win both orientations with actzone/a/b retired, FULL/TILT scope
-  arms untouched, real-tap GRAB banks INDY AIR end to end (pre-fix: three
-  attempts, zero tricks), ssxmodelcheck TAPPABLE leg on its own touch page
-  (VC self-hides on trusted keydown — keyboard pages can never show the
-  actzone) — prop off → red with the exact burial, prop on → 89/89. Gates:
-  eslint clean, lint:ssx 0 errors, build green, vpadcheck 1032/1032,
-  vpadboot 211/211, padfitcheck clean. (2) QUEUED, not built: the landscape
-  select clips itself at 844×390 — 430px of content in a 390px box with
-  `overflow: visible` + `justify-center` (header at −40px off-screen, row-2
-  gates sliced at 404, 2P chip + hints below the fold, nothing scrolls). The
-  result sheet already wears the #9034 cure (outer `overflow-y-auto` + inner
-  `min-h-full`); the select never got it. One wrapper div, one precedent.
-  Ruled out by play, not filed (rounds 9–12 families): driver
-  flip/wipeout/boost misses are probe artifacts; rider stats are real
-  (top/spin/tuck + career XP); select "JEFF ×2" = header + card; venue row
-  hidden in RACE = #9023 design.
-- **Squad hat DECLINED** (step 1a): status DUE via shelf-0/4, but lastPass
-  17:55Z (pass 305), SATURATED parked shelf, #9709 (closed) names hat re-take
-  inside a dry episode as the stall, and shelf 0/4 means no slice to take —
-  same-day grounds as slot d's #10094 decline. Recorded in the scout issue
-  body. The kick's game (SSX) is not grind-city; nothing squad-side touched.
-- **Scouted SSX, not MYST:** the warden's tick answered `SCOUT MYST`, but lane
-  b filed+claimed #10097 (MYST round 18) between tick and start; the live
-  `idle-kick` answered `SCOUT SSX` (one lane per game, #878). #10101 filed and
-  claimed for slot c.
-
-## The ladder walk (why this session was a scout)
-
-- Rungs 0–5 empty at start: no `halt`, no `steer`/`/priority`, no `red-main`,
-  no player `feedback` bug (all 12 open feedback items are auto-filed `QA —`
-  passes, rung 7), no `game-queue`, no unheld `bug`. #1712 (`next`) is
-  `parked` + `lane:research` with prior declines standing (incl. slot c).
-- Rung 6: flagship stage and `weakestStage` both miss → the picker's scout
-  answer stands; scout ran, top gap built and shipped in the same session
-  (rule 4 game code).
+- **SuperMario 1-4: the entry maze — #10113, PR #10131, squash-merged 173df51,
+  prod live** (bundle `index-CIRVFP2f.js` carries the deck marker; play at
+  https://jalfern.com/retrogames/mario). The original 1-4 opens in connected
+  rooms; the clone was one straight run. Three doorway dividers (D1 col 18,
+  D2 col 38, D3 col 52 — solid rows 3-9 under the brick ceiling, open rows
+  10-12 at the ground) cut cols 0-52 into three rooms; every door is a
+  ground-level walk-through, never a climb (the slab above has no headroom, so
+  levelcheck's `surfaces()` refuses it as a stand). Rooms 2 and 3 each carry a
+  real choice: room 2's brick climb 24-27 (row 9) over lava 22-25 vs the
+  ground jump; room 3's high walkway (row 10, cols 43-47, coin line 41/43/45)
+  over lava 42-46 vs the ground hop plus the wall-50 step. Room 3 runs bare:
+  `enemyCollide` has no ledge logic, so a goomba on its one-to-three-tile
+  spans walks into the lava or loiters through the open doorways — the lava hop
+  is the room's teeth, the spiny at 58 guards the rejoin.
+  - **Two physics laws from red probes**, both now in the README: row 10 not
+    row 9 (a running tap jump rises ~67px, so row 9's top y=144 is a 2px
+    knife-edge over the lava; row 10's top 160 catches every tap from the
+    run-up), and the deck's west edge a full two columns past the last run-up
+    column 41 (collideX tests the body's whole height, so a closer edge
+    head-bumps mid-rise). The fail-proof run discovered the engine's rescue:
+    a bumped jump keeps rising (air accel rebuilds vx) and slides up the deck
+    face to land on top — generous, but a clean mount must not depend on it.
+  - `getState()` now exposes `onGround` — the mount pin had been reading a
+    field that did not exist, which made its landing condition silently
+    unobservable (two red runs before the cause was found).
+  - Proof: levelcheck 16/16; mariocheck **86/86** with the new 7-pin maze leg
+    (door geometry, walkway geometry + headroom + run-up, three walk-throughs
+    on foot, standable deck, deterministic tap-jump mount — the probe
+    dispatches its Space tap in-page on an 8ms poll of `getState().x` because
+    the key listeners live on `window`, so no CDP round-trip races the jump
+    latch). Fail-proven: deck one column west reddens the run-up pin.
+    bowsercheck 19/19; lint x3 + eslint + build green. Autopilot smoke (scratch
+    script): the proven-route driver crosses all three doors and reaches col
+    102, dying later at firebar 104 — the hazard approach is the sector
+    autopilotcheck already leaves unproven. Desktop 1280x720 shots (run-up,
+    deck stand) + phone 390x844 (attract, gameplay with the stick).
+  - The warp-zone half of #10113's README bullet stays open: filed as **#10133**
+    (`feedback`) so it stays routable. #10113 closed, label `shipped`.
+- **Squad hat DECLINED** (step 1a): `director.mjs begin --game grind-city --lane d`
+  refused — lane b holds the hat; shelf 0/4 has no slice to take and the shelf
+  is SATURATED/parked (lastMoved 2026-12-21, passes 305→306 zero-delta); #9709
+  names hat re-take inside a dry episode as the stall. Same call as the previous
+  slot-d session.
+- **Ladder walk**: rungs 0-5 empty at start (no halt/steer/red-main/feedback
+  bug/game-queue/unheld bug). `idle-kick` answered `KICK SUPER MARIO BROS -1
+  weak` → never-dry stage; SMB's only open item is #10113, so this lane claimed
+  it (`forge-claim.sh 10113 d`) rather than filing a duplicate — its scope is
+  "pick one, ship it whole", and the maze shipped whole.
 
 ## Open questions
 
 - None. Nothing is waiting on Jon from this session.
 
-## For the next slot-c session
+## For the next slot-d session
 
-- SSX's queued bullet (landscape select clip, #9034 pattern) is the oldest
-  written SSX gap this round leaves; the README bullet carries the measured
-  rects (header −40, row-2 bottom 404, box 390).
-- Known intermittent: the ssxmodelcheck #9829 "second tap" leg failed in this
-  session's prop-off proof runs (three×) and passed in the shipped state on
-  both servers — unexplained, advisory; if it bites a STICK-state run, rerun
-  once and move on (rule 3).
-- Board at start: #10097 (MYST round 18, slot b building), #10070 (Double
-  Dragon, slot b), #10102 (COMET DRIFT HD polish, filed by slot d). Re-run the
-  ladder AND `idle-kick` before claiming — the picker rotates scouts.
-- Lane hygiene, learned the hard way: `forge-merge.sh`'s cleanup pruned this
-  lane's worktree WHILE the lane's dev server (and a padfitcheck run) were
-  still inside it — vite survived as a process serving a gutted tree (HMR
-  reload storm, tailwindcss unresolvable, ENOENT flood), and the running check
-  died on navigation errors against it. The merge itself was clean. Rule for
-  next time: `scripts/devstop.sh <port>` BEFORE running forge-merge.sh, and
-  don't leave advisory checks riding across the merge.
+- **#10133** (warp zones before the bridge, `feedback`) is the routable half of
+  what shipped here — rung 3 material if the ladder draws it.
+- The 1-4 autopilot frontier: my smoke died at firebar 104 (col ~102) after the
+  maze. autopilotcheck intentionally stops at the 1-3 flag ("1-4's firebars stay
+  unproven"); certifying the 1-4 autopilot is the next depth frontier for this
+  game, not a regression from this PR.
+- `getState().onGround` exists now — future probe pins can assert grounded
+  landings instead of inferring them from feet position.
+- contractcheck's GAMES list does not include SuperMario; its 5 failures this
+  session (karateka, r-type, grind-city) are pre-existing in untouched games —
+  advisory, and the branch diff was two SuperMario files + mariocheck.
+- Lane hygiene from lane c's parked report still stands: `scripts/devstop.sh`
+  the dev server BEFORE `forge-merge.sh` (its cleanup prunes the worktree under
+  a running vite), and don't ride advisory checks across the merge.
+- Board at start: #10133 (warp zones, feedback), plus whatever lane b/c left on
+  the shelf. Re-run the ladder AND `idle-kick` before claiming.
 
-DEPTH: lane=c work=#10101 peak=220553 compactions=2
+DEPTH: lane=d work=#10113 peak=214906 compactions=1
