@@ -4385,3 +4385,56 @@ What the player actually sees:
    the sprite. It lives in how the ribbon samples and ages the trail
    (sim-adjacent, owned by whoever holds the ribbon): still NOT built, now
    with the pin map as the reason rather than a hunch.
+
+## Honest gaps — scout round, slot c (#9920, 2026-12-22)
+
+Played as a player, not as a harness: attract on desktop, a full SUNNY race on
+the keys with gate-seeking hands to the finish card, a STORM BAY leg at full
+resolution through the squall with the pause card, then 390x844 portrait on
+trusted touch (fixed stick + BRAKE/BOOST/SPIN chips) and rotated to 844x390
+landscape. Zero pageerrors on every leg. Two opening hunches died on contact:
+the black pole and red/white disc beside the attract rider are the next gate's
+flag buoy and its pale judgment disk — the same pair the race frames show — and
+the "no music" hunch died in the code: the bay-theme bed (`MUSIC.tidal`,
+speed-reactive step), the 52 Hz engine voice and the per-action SFX are all
+alive. What the player actually sees:
+
+1. **The sea still wears corduroy at play distance.** #8470 named the disease
+   (plane-wave ripple interference into regular rows at chase-cam distance)
+   and gated its breaker past 40 m; #9831 patched foam *intensity* with a
+   patch field. Neither touched the floors: the ripple tilt kept a 0.45
+   multiplier and the whitecap streaks a 0.30 floor on ONE wind axis, so at
+   chase distance the rows ran unbroken across every swell face in both bays —
+   the scout's sunny scale-1 frame read brushed satin, the storm full-res frame
+   worst of all (fine parallel striations over every face, like brushed
+   cloth). The look page calls the sea "the one thing we put real care into";
+   it was wearing a ruler. **BUILT (#9920, same session).** Render-only, three
+   moves: a second, finer noise field (~10 m cells, wind-crossing) gates the
+   ripple *gradient* inside the alias floor's reach (`rowKill` scales `rgrad`
+   before the pinned tilt line reads it — cold field at play distance kills
+   the rows, hot field keeps them); a noise phase gradient bends the whitecap
+   streak axes off the single ruler (`sA/sB/sC += bend * sp.y`, after the
+   pinned `sp` line); and the cap floor gains a hot-field dim. Past 150 m
+   #8470's breaker owns the sea again. Heights, the analytic gradient and the
+   ridden table untouched — the sim never hears of it (`tidalcheck` 689/689;
+   two new pins plus the `rowkill` and `streakbend` mutants prove the laws can
+   fail). Before/after at fixed seed 7 on the same autopilot line:
+   `$FORGE_SCRATCH/c/20261221-223010/shots/before-water-storm.png` (rows
+   unbroken) → `after-water-storm.png` (rows broken into patches).
+2. **Spray still confetti-bursts across the bay.** #9894 shaped the WAKE-arm
+   droplets into a stream, but the isotropic emitters — slam sheets, bow
+   spray, chatter, trick bursts (the `spraySpawn` calls around index.jsx
+   1398-1576) — still launch evenly on both horizontals, so each
+   single-particle emit parks as one white tick on the water and the field
+   dots the whole bay; loudest on the phone-portrait frame, where uniform
+   commas cover the sea. The droplet point size stays pinned law (round 3's
+   pin map); the lever is per-event launch shaping on the emitters (roost-style,
+   aft-and-out, the way #9884 did for the wake arm). Recorded, not built —
+   this session's care went to the sea.
+3. **The headlands are smooth pale domes.** The lighthouse island and both
+   storm headlands carry zero silhouette detail — no rock facets, no texture,
+   no vegetation at any distance; they read as plaster domes against the sky
+   and the sea's horizon has nothing rough to break against. On a look page
+   that gives the sea real care, the land is the backdrop the water's edge
+   reads against, and it is the flattest surface in the frame. Recorded, not
+   built.
