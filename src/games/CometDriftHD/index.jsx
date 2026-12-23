@@ -822,8 +822,13 @@ export default function CometDriftHD() {
         for (const o of exhaustOutlets()) {
             const cone = new THREE.Mesh(new THREE.ConeGeometry(0.085, 1, 8),
                 new THREE.MeshBasicMaterial({ color: 0x60c0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }))
+            // #10406: anchor the cone's BASE at the origin so the boost tier can
+            // stretch it along its own axis (local Y, which rotation.x maps to
+            // world -Z behind the kart) — the old centred geometry made the
+            // tier scale a radial axis, thickening the flame instead of lengthening it.
+            cone.geometry.translate(0, 0.5, 0)
             cone.rotation.x = -Math.PI / 2
-            cone.position.set(o.x, o.y, o.z - 0.12)
+            cone.position.set(o.x, o.y, o.z)
             cone.visible = false
             kartMeshes[0].m.add(cone)
             flames.push(cone)
@@ -1395,7 +1400,9 @@ export default function CometDriftHD() {
                 const flick = 0.7 + jit(g.tick * 2.9) * 0.6
                 const len = (0.45 + P.boostTier * 0.3) * flick
                 for (const f of flames) {
-                    f.scale.set(1, 1, len)
+                    // #10406: len rides the cone's own axis (local Y) — the tier
+                    // stretches the flame backward, thickness stays 0.085.
+                    f.scale.set(1, len, 1)
                     f.material.color.setHex(P.boostTier >= 2 ? 0xffd860 : P.boostTier === 1 ? 0xc090ff : 0x60c0ff)
                     f.material.opacity = 0.4 + jit(g.tick) * 0.2
                 }
