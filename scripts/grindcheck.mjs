@@ -236,7 +236,7 @@ if (MUTI > -1 && !MUT) {
         'staredead', 'stareflip', 'staremeter', 'staredrift', 'dwellblind', 'dwellnoseed', 'dwellnowipe', 'dwelluncapped', 'dwellcapfree',
         'raildead', 'railflip', 'railflat',
         'transferdrop',
-        'surfacesflat',
+        'surfacesflat', 'surfacefeature',
         'lostsilent', 'lostnoisy', 'dwellfade', 'curvecopy', 'resetnoisy', 'doubleflash', 'flashgate',
         'namemix', 'undername', 'overname', 'scopeflat', 'staresilent', 'copyecho', 'renderflat',
         'echolive', 'echodead', 'echotrun', 'echolower', 'echodup', 'echonocap', 'echogate', 'echostale',
@@ -5860,11 +5860,18 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         const artRaw8840 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
         const n8840 = (s, x) => s.split(x).length - 1
         const FLAT_ANCHOR = 'export function surfaceLaw(x, z, y, slope, rgb) {\n    const key = districtAt(x, z)'
+        const FEAT_ANCHOR = 'function featureLaw(x, z, y, slope, rgb) {'
         // the mutant: flatten — surfaceLaw returns the base pour untouched,
         // every district reads the same ground (the anti-flatten law must die)
-        const mutSurf = MUT === 'surfacesflat'
+        let mutSurf = MUT === 'surfacesflat'
             ? surfRaw8840.replace(FLAT_ANCHOR, 'export function surfaceLaw(x, z, y, slope, rgb) {\n    return rgb\n    const key = districtAt(x, z)')
             : surfRaw8840
+        // #10456's prove-red: flatten featureLaw — the districts still read
+        // their five languages, but every curb, ramp, bank and ledge goes back
+        // to wearing the pour (the feature law must die on its own pins)
+        if (MUT === 'surfacefeature') {
+            mutSurf = surfRaw8840.replace(FEAT_ANCHOR, FEAT_ANCHOR + '\n    return rgb')
+        }
         const S = mutSurf === surfRaw8840
             ? { districtAt, surfaceLaw, STEEL_FINISH, steelFor, LOT_COURT }
             : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(mutSurf)).toString('base64'))
@@ -5910,6 +5917,41 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             pLot.b < BASE8840.b - 0.15 && pLot.r > pLot.b &&
             new Set([sig8840(pPlaza), sig8840(pEast), sig8840(pQuarry), sig8840(pCommons), sig8840(pLot)]).size === 5,
             `plaza=${sig8840(pPlaza)} east=${sig8840(pEast)} quarry=${sig8840(pQuarry)} commons=${sig8840(pCommons)} lot=${sig8840(pLot)} terminal=${sig8840(pTerm)} yards=${sig8840(pYards)}`)
+
+        // #10456 — THE FEATURE SURFACES: curbs, ramps, banks and ledges read as
+        // themselves on the mesh's own vertex palette. The SPOT deck's top is
+        // worked cool and bright over the pour, its rim ring wears the dark lip
+        // seam under the bright arris cap, and the ring below is the
+        // board-formed face; the lot's curb is precast-bright under its bright
+        // cap with the cap's shadow on the graded face; the SPOT bank wears the
+        // dark toe seam where it leaves the flat, the swept bright face on the
+        // grade and the bright crest cap at the top; the lot's ramp crest reads
+        // the same. The terminal's own feature (the mezzanine top) stays FROZEN
+        // — #8820's identity reaches the features too. Prove-red: the
+        // surfacefeature mutant flattens featureLaw and every clause here
+        // reddens while the district law above stays green.
+        const lawF = (x, z, y, slope) => { const o = { ...BASE8840 }; S.surfaceLaw(x, z, y, slope, o); return o }
+        const fSig = (q) => `${q.r.toFixed(3)},${q.g.toFixed(3)},${q.b.toFixed(3)}`
+        const fSpotTop = lawF(18.2, -7.5, LEDGE_Y, 0.1)      // the deck's worked top, mid-span
+        const fSpotSeam = lawF(16.2, -7.5, LEDGE_Y, 0.1)     // the lip seam ring (0.7 off the west edge)
+        const fSpotCap = lawF(15.7, -7.5, LEDGE_Y, 0.1)      // the arris cap (0.2 off the edge)
+        const fSpotFace = lawF(15.7, -7.5, 0.6, 0.1)         // the board-formed face on the ring
+        const fCurbCap = lawF(210, 44.7, park5Height(210, 44.7), 0.1)
+        const fCurbShade = lawF(210, 42.6, park5Height(210, 42.6), 0.2)
+        const fToe = lawF(18, -13.35, 0.05, 0.10)
+        const fBankFace = lawF(18, -11.5, 0.6, 0.4)
+        const fCrest = lawF(18, -9.7, 1.15, 0.1)
+        const fRampCrest = lawF(220, -26.3, 1.9, 0.1)
+        const fTermFeat = lawF(258, -18, 2.2, 0.5)           // frozen — the mezzanine top inside the terminal
+        ok('#10456 the feature surfaces — the SPOT deck\'s worked top reads cool and bright over the pour (the polish, not the joint law), its rim ring the dark lip seam under the bright arris cap, the ring below the board-formed face; the lot\'s curb precast-bright under its cap with the cap\'s shadow on the graded face; the bank\'s dark toe seam, swept bright face and bright crest cap; the ramp crest capped — and the terminal\'s mezzanine top FROZEN byte-exact (#8820: the identity law reaches the features; the feature pass never runs there)',
+            fSpotTop.r > BASE8840.r &&
+            fSpotSeam.r < fSpotTop.r && fSpotCap.r > fSpotSeam.r &&
+            fSpotFace.r < BASE8840.r &&
+            fCurbCap.r > BASE8840.r && fCurbShade.r < BASE8840.r &&
+            fToe.r < BASE8840.r && fBankFace.r > BASE8840.r && fCrest.r > BASE8840.r &&
+            fRampCrest.r > BASE8840.r &&
+            fTermFeat.r === BASE8840.r && fTermFeat.g === BASE8840.g && fTermFeat.b === BASE8840.b,
+            `top=${fSig(fSpotTop)} seam=${fSig(fSpotSeam)} cap=${fSig(fSpotCap)} face=${fSig(fSpotFace)} curb=${fSig(fCurbCap)}/${fSig(fCurbShade)} toe=${fSig(fToe)} bank=${fSig(fBankFace)} crest=${fSig(fCrest)} ramp=${fSig(fRampCrest)} term=${fSig(fTermFeat)}`)
 
         // the lot's court — the yard's own paint, on the yard's own ground
         ok('#8840 the lot\'s court — boundary and center lines on exact MESH_STEP rows and columns (one vertex wide at the 0.8 m grid — the palette carries it, the heightfield never hears of it), inside the lot\'s footprint, on the lot\'s own flat pour (park5Height is 0 across the whole box) and clear of the ramp, deck, mound, footings, pad and curb (no steel rides it either — the lot holds no rails over the court)',
