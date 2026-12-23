@@ -231,6 +231,73 @@ section('THE FOOD LEDGER BALANCES TO EVERY UNIT, EVERY TICK')
     }
 }
 
+// ------------------------------------------------------- farms actually ripe ----
+section('FARMS ACTUALLY RIPE — a planted plot pays out in live ticks (#10510)')
+{
+    // The wrap that killed this: farmAge was a Uint8Array, FARM_GROW is 520,
+    // so the counter wrapped at 255 and farm===2 was unreachable in live play.
+    // This grades the REAL path (designate -> dwarf works -> age -> ripen) and
+    // the exact ripening lag: the plant zeroes the age inside dwarfTick, the
+    // farm loop increments in the same step, so the plot ripens FARM_GROW-1
+    // ticks after planting. A Uint8Array regression never ripens at all.
+    for (const seed of [0, 1]) {
+        const gs = newRun(seed)
+        const f = [gs.cave.spawn[0] + 1, gs.cave.spawn[1]]
+        const fi = idx(f[0], f[1])
+        gs.cave.t[fi] = FLOOR
+        gs.cave.bush[fi] = 0
+        step(gs, { tool: 'farm', designate: f })
+        ok(!gs.events.some((e) => e.type === 'deny'), `seed ${seed}: a legal farm designation was denied`)
+        let plantedAt = -1
+        let ripenedAt = -1
+        for (let t = 0; t < CFG.FARM_GROW + 400; t++) {
+            step(gs, {})
+            if (plantedAt < 0 && gs.farm[fi] === 1) plantedAt = t
+            if (gs.farm[fi] === 2) { ripenedAt = t; break }
+        }
+        ok(plantedAt >= 0, `seed ${seed}: the plot was never planted in ${CFG.FARM_GROW + 400} live ticks`)
+        ok(ripenedAt >= 0, `seed ${seed}: the plot NEVER ripened — farmAge wrapped below FARM_GROW=${CFG.FARM_GROW} (#10510)`)
+        if (plantedAt >= 0 && ripenedAt >= 0) {
+            ok(ripenedAt - plantedAt === CFG.FARM_GROW - 1,
+                `seed ${seed}: ripened ${ripenedAt - plantedAt} ticks after planting, want exactly ${CFG.FARM_GROW - 1}`)
+        }
+    }
+}
+
+// --------------------------------------------------------- rally is absolute ----
+section('RALLY IS ABSOLUTE — ripe crops never steal a dwarf off the stairs (#10510)')
+{
+    // The descend rule wants EVERY living dwarf ON the stairs. Once farms
+    // actually ripened (#10510), their pick jobs (priority 2) pulled dwarves
+    // standing on the stairs off to harvest and the rally never resolved —
+    // the proven runs timed out with a full larder. Fixture: carve a
+    // corridor so the stairs are reachable, ripen one plot by the spawn,
+    // then rally with the pick job still on the board.
+    const gs = newRun(0)
+    const [sx, sy] = gs.cave.stairs
+    let [cx, cy] = gs.cave.spawn
+    // Carve an L-corridor spawn -> stairs, painting ROCK only: the STAIRS
+    // tile itself must stay STAIRS or the rally designation gets NOTSTAIRS.
+    while (cx !== sx) { cx += Math.sign(sx - cx); const i = idx(cx, cy); if (gs.cave.t[i] === ROCK) gs.cave.t[i] = FLOOR }
+    while (cy !== sy) { cy += Math.sign(sy - cy); const i = idx(cx, cy); if (gs.cave.t[i] === ROCK) gs.cave.t[i] = FLOOR }
+    const f = [gs.cave.spawn[0] + 1, gs.cave.spawn[1]]
+    const fi = idx(f[0], f[1])
+    gs.cave.t[fi] = FLOOR
+    gs.cave.bush[fi] = 0
+    step(gs, { tool: 'farm', designate: f })
+    for (let t = 0; t < CFG.FARM_GROW + 200 && gs.farm[fi] !== 2; t++) step(gs, {})
+    ok(gs.farm[fi] === 2, 'the fixture plot never ripened — the rally fixture grades nothing')
+    gs.food = 40   // the larder is not the subject: hunger is time-based and 4 dwarves x 3 hunger cycles want ~15 meals
+    step(gs, { tool: 'rally', designate: gs.cave.stairs })
+    ok(gs.rally, 'the rally designation was denied')
+    let descended = false
+    for (let t = 0; t < 4000 && !descended; t++) {
+        step(gs, {})
+        descended = gs.events.some((e) => e.type === 'descend')
+    }
+    ok(descended, 'the rally never resolved with a ripe plot on the board — pick jobs steal dwarves off the stairs (#10510)')
+}
+
 // ------------------------------------------------------ hunger and vacancy ----
 section('HUNGER KILLS INSIDE ITS BUDGET — AND THE DEAD RETURN THEIR CLAIM')
 {
@@ -385,7 +452,10 @@ if (MUT) {
     // 2. farms reap NOTHING: the renewable economy is a lie.
     //    (Survived its first life on a bush-rich fixture — so THIS fixture
     //    has no bushes and grades a full plant->ripen->pick->haul cycle.)
-    tryMut('FARM_FOOD 2 -> 0 (a harvest yields nothing)', { FARM_FOOD: 0 }, () => {
+    //    Non-vacuous since #10510: the honest run must first prove the cycle
+    //    exists — the old Uint8Array wrap made this probe return false for
+    //    honest code too, so the mutant was "caught" while proving nothing.
+    const farmCycle = () => {
         const gs = newRun(0)
         for (let i = 0; i < W * H; i++) if (gs.cave.bush[i]) gs.cave.bush[i] = 0
         gs.jobs = gs.jobs.filter((j) => j.kind !== 'pick')
@@ -400,7 +470,9 @@ if (MUT) {
             if (gs.harvested > before) ate = true
         }
         return ate
-    })
+    }
+    ok(farmCycle() === true, 'honest code does not run the plant->ripen->pick->haul cycle — the FARM_FOOD mutant grades nothing (#10510)')
+    tryMut('FARM_FOOD 2 -> 0 (a harvest yields nothing)', { FARM_FOOD: 0 }, farmCycle)
 
     // 3. starve budget infinite: the starving never die, they just linger
     tryMut('STARVE_MAX 40 -> 100000 (starving dwarves are immortal)', { STARVE_MAX: 100000 }, () => {

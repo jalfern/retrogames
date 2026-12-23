@@ -165,7 +165,14 @@ function returnJob(gs, d) {        // the dwarf lets go; the JOB survives,
 }
 
 function claimFor(gs, d) {
-    if (gs.rally && gs.cave.t[idx(d.x, d.y)] !== STAIRS) {
+    if (gs.rally) {
+        // Rally is absolute: the stairs are the only destination. A dwarf
+        // already standing ON them waits — a ripe plot must not pull it off
+        // the rally point (pick priority 2 outranks dig 3, and before #10510
+        // fixed the farmAge wrap there were no pick jobs to steal with, so
+        // the hole stayed hidden). Hunger still outranks everything above:
+        // survival first, then assemble.
+        if (gs.cave.t[idx(d.x, d.y)] === STAIRS) return null
         const p = astar(gs, [d.x, d.y], gs.cave.stairs)
         if (p) return { kind: 'rally', x: gs.cave.stairs[0], y: gs.cave.stairs[1], path: p, job: null }
     }
@@ -337,7 +344,7 @@ export function newDepth(gs, depth) {
     gs.cave = gen(gs.baseSeed, depth)
     gs.t0 = Uint8Array.from(gs.cave.t)
     gs.farm = new Uint8Array(W * H)
-    gs.farmAge = new Uint8Array(W * H)
+    gs.farmAge = new Uint16Array(W * H)   // must hold FARM_GROW (520) — Uint8 wrapped at 255 and plots never ripened (#10510)
     gs.jobs = []
     gs.designated = []
     gs.rally = false
