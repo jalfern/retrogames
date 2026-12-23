@@ -486,6 +486,39 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #18, #10225, slot b, 2026-12-23): the
+Dobkeratops gate re-hunt found 1 player-visible gap — the cabinet's maw
+fired from an EMPTY throat. The 1987 arcade strategy book's law of the
+fight is "move out of the way of the snake which fires out of its mouth"
+(Antstream's arcade guide says the same), yet no snake/cyst/gomander existed
+anywhere in the port — the boss verb the cabinet teaches was missing.
+Shipped the MOUTH TENANT: a serpent that rides the maw's own clock, with
+the maw cycle as its state machine. 'opening' bares the head at the
+peek stretch (0.3 of full reach — the telegraph, with one `dobksnake`
+cry: filtered noise plus a falling saw sweep, no new asset); 'open' runs
+the body out to full stretch (0.02/tick, complete by 50); 'closing'
+swallows it home inside 20 of its 30 ticks; sealed mouth, empty field.
+The wiggle rides `dk.walkT`'s sine so the chain breathes with the tank's
+idle bob. It is a BODY and nothing else: `snakeBites()` kills both seats
+on contact (kill reason `'snake'`) but fires no new bullets — the maw's
+fan stays the maw's answer, the 26-hits-of-appetite law stands, and
+`snakeParts()` (the sim's export) is the single source of truth for
+collision AND draw, so what kills is always what is drawn. The reach is
+authored against the station geometry: at the gate the head runs to
+screen x ≈ 98 while the station pocket sits at 52 — the pocket is blind
+side, #10195's whip law mirrored, which is why the honest brain needs no
+teaching and the winnable proof (rtypecheck's 4-of-12-seeds law) stands
+untouched. The mass beyond the gate has no tenant: its mouth is a verb
+wheel, not a throat (#9199's mass, and the falling wreck, keep no
+snake). rtypecheck 520/520 (+8 laws: sealed throat, peek telegraph +
+single cry, full stretch, swallow-home, both seats' contact kills, the
+pocket blind side, the cry on the maw's own clock with no fixture, the
+beyond/wreck silence). Fixture for QA: `setup({ plantDobk: true,
+snakeDobk: true })` (mouth pinned open, tenant out) plus a DOBK TENANT
+button on the fixture tour; probe reads `snakeExt` + `snakeHeadX`.
+Verified in the browser at desktop and both phone legs: unbroken chain
+from the throat, head with eye and fang leading, wave visible.
+
 Scout notes (SCOUT R-TYPE rotation #17, #10195, slot a, 2026-12-22): the
 Dobkeratops gate re-hunt found 1 player-visible gap — the original
 cabinet's signature tank attack is the TAIL WHIP (1987 arcade strategy:

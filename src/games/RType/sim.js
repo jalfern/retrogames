@@ -85,6 +85,58 @@ export const DOBK = {
     whipReachX: -40,  // impact column: a hand's width left of the hull face
     whipY: 150,       // impact height — mid-low field, below the maw's line
 }
+// Round 18 (#10225): the tenant in the throat. The cabinet's Dobkeratops does
+// not fire from an empty maw — the strategy book's law: "move out of the way
+// of the snake which fires out of its mouth." When the maw gapes, a serpent
+// slides out of the throat: head first, body waving on the march clock, root
+// pinned in the mouth. It is a BODY — the same grammar the hull slab and the
+// crawler obey (contact kills, both seats) — and it is armour-flesh too: no
+// vent, no pool of its own, the gate's 26-hits-of-appetite law untouched. The
+// reach is authored so the ground left of the head stays safe (#10195's whip
+// law, mirrored): hover back and the tenant cannot reach you. The mass beyond
+// the gate has no tenant and never does — its mouth is a verb wheel, not a
+// throat. No rng anywhere: the stretch is tick arithmetic on the maw's clock.
+export const DOBK_SNAKE = {
+    reach: 96,      // px the head rides left of the maw's lip at full stretch
+    segs: 10,       // body plates behind the head (the root stays in the mouth) —
+                    // ten over the reach: plates nearly touch, the chain reads as
+                    // ONE serpent, not blocks adrift (the first pass floatered)
+    headR: 5,       // contact radii — the head a touch heavier than the body
+    segR: 4,
+    peek: 0.3,      // stretch held during 'opening' — the head bares first (telegraph)
+    outSpeed: 0.02, // stretch per tick while the maw gapes (70 ticks: full by 35)
+    inSpeed: 0.05,  // retraction per tick — the throat swallows it home (20 of 30)
+    wiggle: 8,      // px of sine the body waves through, head-heavy, root pinned
+}
+
+// Round 18: the tenant's geometry — ONE source of truth. The collision law and
+// the draw layer both read this, so what kills is what is drawn. World coords,
+// head first, root last. Empty when the throat is sealed, the wreck is
+// falling, or the mass is beyond the gate (its mouth is no throat).
+export function snakeParts(dk) {
+    const ext = dk.snakeExt || 0
+    if (ext <= 0.02 || dk.beyond || dk.dyingT > 0) return []
+    const mx = dk.x + 6, my = DOBK.mouthY
+    const parts = []
+    for (let i = 0; i <= DOBK_SNAKE.segs; i++) {
+        const t = i / DOBK_SNAKE.segs // 0 = head (furthest out), 1 = root (in the mouth)
+        const px = mx - ext * DOBK_SNAKE.reach * (1 - t)
+        // the wave travels head-to-root and dies at the pin: amplitude scales
+        // with (1 - t), so the root never leaves the throat
+        const py = my + Math.sin(dk.walkT * 0.09 - t * 2.6) * DOBK_SNAKE.wiggle * (1 - t) * ext
+        parts.push({ x: px, y: py, r: i === 0 ? DOBK_SNAKE.headR : DOBK_SNAKE.segR })
+    }
+    return parts
+}
+
+// Round 18: does the tenant bite this point? The pilot hitbox is the same tiny
+// core every body law in this file uses (±4/±3 around the centre).
+function snakeBites(dk, x, y) {
+    for (const p of snakeParts(dk)) {
+        if (Math.abs(p.x - x) < p.r + 4 && Math.abs(p.y - y) < p.r + 3) return true
+    }
+    return false
+}
 // #8508 the road's own gate: the hidden road's bridgehead ends at its own
 // walker — the same grammar (#2911: enters, plants, stomps, the telegraphed
 // maw), its own flesh. The fan is the difference: five straight rounds at 1.5
@@ -1456,6 +1508,9 @@ function startDobk(gs) {
         // #10195: the tail's own clock — the first rear lands after the maw's
         // first volley, so the pilot learns the throat before the whip
         whip: null, whipT: 260,
+        // Round 18 (#10225): the tenant starts sealed — the throat is empty
+        // until the first gape bares the head
+        snakeExt: 0, snakeCried: 0,
         dyingT: 0, at: gs.tick, flashT: 0,
     }
     gs.events.push('dobkarrive')
@@ -2372,6 +2427,15 @@ function runWorld(gs, pad, frozen, pad2) {
                 else if (dk.mouth === 'open') { dk.mouth = 'closing'; dk.mouthT = 30 }
                 else { dk.mouth = 'closed'; dk.mouthT = 150 + ((gs.tick * 7) % 60); gs.events.push('dobkshut') }
             }
+            // Round 18 (#10225): the tenant rides the maw's own clock — no
+            // clock of its own. The head bares on the opening (the telegraph,
+            // the cry), the body runs out on the gape, the closing swallows it
+            // home; sealed, the throat is empty. Tick arithmetic, no rng.
+            const snakeTarget = dk.mouth === 'open' ? 1 : dk.mouth === 'opening' ? DOBK_SNAKE.peek : 0
+            if (dk.snakeExt < snakeTarget) dk.snakeExt = Math.min(snakeTarget, dk.snakeExt + DOBK_SNAKE.outSpeed)
+            else if (dk.snakeExt > snakeTarget) dk.snakeExt = Math.max(snakeTarget, dk.snakeExt - DOBK_SNAKE.inSpeed)
+            if (dk.snakeExt >= DOBK_SNAKE.peek && !dk.snakeCried) { dk.snakeCried = 1; gs.events.push('dobksnake') }
+            else if (dk.snakeExt <= 0) dk.snakeCried = 0
             // #10195 the tail's own clock, beside the maw's: rear cocks the
             // chain taut and high (the telegraph), crack slashes it to the
             // impact column, the impact looses the spray, set drapes it home.
@@ -3168,6 +3232,12 @@ function runWorld(gs, pad, frozen, pad2) {
             // whole field's wall, sky to floor.
             if (killShip(gs, s, gs, 'dobk')) return
         }
+        // Round 18 (#10225): the tenant is a body — the strategy book's law
+        // made contact: "move out of the way of the snake which fires out of
+        // its mouth." What stands in the stretched throat's path is ground.
+        if (dk && dk.dyingT === 0 && snakeBites(dk, s.x, s.y)) {
+            if (killShip(gs, s, gs, 'snake')) return
+        }
     }
     // ...and the same walls hold for seat two (S4) — its death hangs its own
     // wreck, never the run
@@ -3197,6 +3267,7 @@ function runWorld(gs, pad, frozen, pad2) {
         else if (p2 && p2.dyingT === 0 && p2.x < gs.camX + W - 4 && wgBody.x + 5 > p2.x + 4) killWing(gs, wgBody, 'fortress')
         else if (dk && dk.dyingT === 0 && dk.x < gs.camX + W - 4 && wgBody.x + 5 > dk.x + 4 &&
             wgBody.y + 4 > DOBK.bodyTop && wgBody.y - 4 < DOBK.bodyBot) killWing(gs, wgBody, 'dobk') // #2911
+        else if (dk && dk.dyingT === 0 && snakeBites(dk, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'snake') // Round 18: seat two meets the same tenant
     }
 }
 
