@@ -33,9 +33,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-23T11:00:24Z",
+    "last": "2026-12-23T13:02:42Z",
     "found": 0,
-    "note": "scout round 22 (#10347, slot b): the surfaces rounds 15-21 never re-read, played as a player on real input — real keys on desktop, real CDP touch holds/taps on both phone legs, zero pageerrors everywhere. Attract dwell, organic desktop run, the GAME OVER refusal path watched to EXPIRE (over card, HI taking the run's points, frozen field), the seat-two invitation at its source (desktop HUD 'SEAT 2 : WASD+F' line + ops card verbs; CPU holds the seat on touch), the continue window's touch accept (any tap, over the blinking PUSH FIRE card), HI persistence across a reload (localStorage), the lives rows as spares (lives-1 pips — last life draws none by law), portrait 390x844 and landscape 844x390 thumb sessions (score 400, HI live, launched pod aboard, cabinet clean in both glasses). Found: 0. Ruled out: attract cycle content (demo dives the gate, steps STAGE CLEAR and the curtain — #9810), continue touch accept, HI persistence, lives-pip spares law, seat-two discoverability, game-over refusal frame, portrait letterbox placement, landscape fit (#9238 law).",
+    "note": "scout round 23 (#10374, slot c): the surfaces rounds 16-22 never re-read, played as a player on real input — real keys on desktop, real CDP touch holds/taps on both phone legs, zero pageerrors on nine legs. Attract dwell with the bed watched through the probe (silent-safe, #7730/#3018 — the bed belongs to the run); organic desktop run (tap-fire streams under held dodges, pod aboard at t=5s, vulcan->double cycle, continue taken by a FIRE tap); the left edge pressed on keys and touch alike — the grind kills at the clamp (dx=2) exactly as the S1 law pins; the phone pad re-read at its DOM (this game wears the actzone family a FIRE/b POD/c THROW/d WEAR/e BOMB, not the full-pad shoulder chips; both orientations draw all five thumb-width) and the verbs played on a LIVING ship on touch with the wing stood down — FIRE's hold climbs the charge like the keyboard's (trail 9->65 in a second, gold round on release), BOMB spends the purse 3->2, POD/THROW/WEAR inert with no pod aboard (the law, not a dead chip). Found: 0. Ruled out: attract bed silence (#7730/#3018), left-edge grind (S1 law live on keys and touch), touch charge hold (climbs like keys once alive — flat trails were death windows), BOMB purse on touch, inert pod verbs with no pod, actzone verb family, continue/PILOT OUT spectate (CPU wing carries — #2971), portrait letterbox + landscape split-thumb fits (#9238).",
     "issues": [
       "#9996",
       "#10002",
@@ -46,7 +46,8 @@
       "#10256",
       "#10297",
       "#10333",
-      "#10347"
+      "#10347",
+      "#10374"
     ]
   },
   "Arkanoid": {
