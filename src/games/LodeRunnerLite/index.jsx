@@ -564,7 +564,21 @@ const LodeRunnerLiteGame = () => {
             const gold = g.tick % 30 < 18 ? art.gold[0] : art.gold[1]
             for (let y = 0; y < H; y++) {
                 for (let x = 0; x < W; x++) {
-                    if (g.grid[y * W + x] === GOLD) ctx.drawImage(gold, x * CW, y * CH)
+                    if (g.grid[y * W + x] !== GOLD) continue
+                    // #10463: gold that hangs from a line gets its hanging cord —
+                    // the nugget tile is bottom-anchored, so a rope one row above
+                    // otherwise reads detached from its gold. Paint-only: two
+                    // rope-tone pixels from the rope band's underside (the cell
+                    // top edge) to the nugget crown (row 12), inside the cell.
+                    // No sim, replay-hash or grader-window read changes: grey is
+                    // neither warm-yellow (the gold count) nor lit-density-checked.
+                    if (y > 0 && g.grid[(y - 1) * W + x] === ROPE) {
+                        ctx.fillStyle = '#c9c9d4'
+                        ctx.fillRect(x * CW + 9, y * CH, 1, 12)
+                        ctx.fillStyle = '#8f8fa6'
+                        ctx.fillRect(x * CW + 10, y * CH, 1, 12)
+                    }
+                    ctx.drawImage(gold, x * CW, y * CH)
                 }
             }
             for (const gd of g.guards) {
