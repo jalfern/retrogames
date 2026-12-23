@@ -1264,6 +1264,17 @@ console.log('MYST — the sea wears each Age (#838 item 2: per-Age water, swell,
     'dry carved pads wear no foam — a puzzle bed at sea level is not a beach')
   ok(['dock', 'beach', 'cliffPath', 'stairTop'].every((v) => foamLine(v).length >= 8),
     'the island shores wear waterlines too — the dusk sea meets sculpted ground on Myst itself (#838 item 3)')
+  // #10346 — the waterline wash must wear soft ink, not hard cards: at two to
+  // four units from a seat the bare 1.5-3.4 x 0.9 rectangles plastered the
+  // player's feet as flat pale sheets (the beach foreground's third flat
+  // layer). The puff keeps its seat, its pulse and its pure sampling; its own
+  // ink now carries the #5056 smear alpha and never writes depth. Deleting
+  // either goes red.
+  {
+    const scn = readFileSync('src/games/Myst/scene.js', 'utf8')
+    ok(/const f = mesh\(new THREE\.PlaneGeometry\(w, 0\.9\),\s*new THREE\.MeshBasicMaterial\(\{[^}]*alphaMap: smearAlphaTex\(\), depthWrite: false/.test(scn),
+      'the shore wash wears soft alpha and never writes depth — a wash at every distance, not a card (#10346)')
+  }
   ok(foamAt(0, 28, 'dock') === 0, 'the pier foot stays dry — foam hugs the shore ahead, never the planks')
   ok(foamAt(0, 120, 'stoneship') === 0 && foamAt(0, 20, 'stoneObservatory') === 0,
     'foam sits neither on open water below the sea nor on high dry ground')
