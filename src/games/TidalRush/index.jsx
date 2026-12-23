@@ -969,6 +969,16 @@ const TidalRushGame = () => {
                 const base = win ? [523, 659, 784, 1047] : [392, 330, 262]
                 base.forEach((f, i) => audioController.playTone(f, 0.16, 'square', 0.12, i * 0.13))
             },
+            // #10286: the crown fanfare — the championship end card's voice.
+            // A rising triad into a held top note with an octave sparkle over
+            // it: ceremony, not the grid's finish() — the season ends in sound.
+            crown: () => {
+                audioController.playTone(392, 0.13, 'square', 0.10)
+                audioController.playTone(523, 0.13, 'square', 0.10, 0.12)
+                audioController.playTone(659, 0.13, 'square', 0.10, 0.24)
+                audioController.playTone(784, 0.44, 'triangle', 0.12, 0.36)
+                audioController.playTone(1568, 0.28, 'sine', 0.05, 0.42)
+            },
             // #6249: THE CUT drama — a descending horn as the strike lands.
             // The hero's cut falls darker: a long descent into the deep, a
             // held beat of silence, then a low toll over dead water.
@@ -1219,11 +1229,29 @@ const TidalRushGame = () => {
             if (retired && !eliminated) sfx.retire()
             if (records.length > 0) sfx.record(records.includes(0))
             const last = seriesDone(sr) || eliminated
+            // #10286: the season's crown lands with the final sheet — the
+            // ceremony's voice over the settle, not under it.
+            if (last && !eliminated) sfx.crown()
             const table = standingsTable(sr.standings, RIDE_NAMES)
             heroFinishTRef.current = 0
             sr.race += 1
+            // #10286: the recap the champion card reads — one row per settled
+            // race, off the sheets the season already wrote (presentation only;
+            // the law above is untouched).
+            const recap = sr.results.map((res, i) => {
+                const hero = res.rows.find((r) => r.id === 0)
+                return {
+                    n: i + 1,
+                    bay: sr.schedule[i].bay,
+                    winner: res.rows[0] ? res.rows[0].name : '—',
+                    heroPlace: hero ? res.rows.indexOf(hero) + 1 : 0,
+                    heroPts: hero ? hero.points : 0,
+                    heroRetired: !!(hero && hero.retired),
+                }
+            })
             setSeriesView({
                 race: sr.results.length, rows, table, done: last,
+                recap,
                 champion: last && !eliminated ? champion(table) : null,
                 nextBay: last ? null : sr.schedule[sr.race].bay,
                 // #6850 item 2: the upcoming course's gate rhythm, off the SAME
@@ -3771,6 +3799,12 @@ const TidalRushGame = () => {
                            as THE CUT's struck row, in the record's ink). */
                         @keyframes rec-glow { 0%, 100% { background: transparent } 50% { background: rgba(52, 211, 153, 0.30) } }
                         .rec-row { animation: rec-glow 0.8s ease-in-out 2 }
+                        /* #10286: the crown card lands on a beat after the sheet
+                           opens (the same drop language as THE CUT's heading) and
+                           glows three times in the champion's ink. */
+                        @keyframes champ-drop { 0% { opacity: 0; transform: scale(1.5) } 60% { opacity: 1; transform: scale(0.96) } 100% { opacity: 1; transform: scale(1) } }
+                        @keyframes champ-glow { 0%, 100% { box-shadow: 0 0 0 rgba(253, 224, 71, 0) } 50% { box-shadow: 0 0 16px rgba(253, 224, 71, 0.35) } }
+                        .champ-card { animation: champ-drop 0.5s ease-out 0.4s both, champ-glow 1.4s ease-in-out 1.1s 3 }
                     `}</style>
                     <h2 className="text-3xl font-black mb-1 text-yellow-300">
                         {seriesView.eliminated ? 'SEASON OVER' : seriesView.done ? 'GP COMPLETE' : `RACE ${seriesView.race}/${GP_RACES} — RESULTS`}
@@ -3813,6 +3847,11 @@ const TidalRushGame = () => {
                             <div key={r.id} className={`flex items-center gap-2 px-3 py-0.5 text-xs ${seriesView.out.includes(r.id) ? 'cut-struck' : r.id === 0 ? 'text-yellow-200' : 'text-cyan-100/80'}`}>
                                 <span className="w-5">{i + 1}</span>
                                 <span className={`flex-1 text-left font-bold ${seriesView.out.includes(r.id) ? 'line-through opacity-60' : ''}`}>{r.name}</span>
+                                {/* #10286: the carried table names its champion —
+                                    a crown on the row that won the season. */}
+                                {seriesView.done && seriesView.champion && r.id === seriesView.champion.id && (
+                                    <svg viewBox="0 0 48 32" className="w-3 h-auto shrink-0" aria-label="champion"><path d="M5 25 L5 9 L15 17 L24 5 L33 17 L43 9 L43 25 Z" fill="#facc15" stroke="#000" strokeWidth="2" strokeLinejoin="round" /></svg>
+                                )}
                                 {seriesView.out.includes(r.id) && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-400/25 text-red-200">OUT</span>}
                                 {seriesView.retired && r.id === 0 && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-400/25 text-red-200">RET</span>}
                                 <span className="tabular-nums">{`${r.pts} PTS`}</span>
@@ -3837,7 +3876,44 @@ const TidalRushGame = () => {
                         </>
                     ) : seriesView.done ? (
                         <>
-                            <h3 className="text-2xl font-black text-yellow-300 mb-2" style={{ textShadow: '2px 2px 0 #000' }}>{`CHAMPION — ${seriesView.champion.name} · ${seriesView.champion.pts} PTS`}</h3>
+                            {/* #10286: the crown ceremony — WR64's end card gave
+                                the season a face and a voice; the champion gets
+                                a spotlight card (crown, carried line) and the
+                                recap says how the season was won. Presentation
+                                only: the table above is the law. */}
+                            <div className="champ-card flex flex-col items-center rounded border-2 border-yellow-300/70 bg-yellow-300/10 px-6 py-3 mb-3 w-80 max-w-full">
+                                <svg viewBox="0 0 48 32" className="w-10 h-auto" aria-label="champion crown">
+                                    <path d="M5 25 L5 9 L15 17 L24 5 L33 17 L43 9 L43 25 Z" fill="#facc15" stroke="#000" strokeWidth="1.5" strokeLinejoin="round" />
+                                    <rect x="5" y="25" width="38" height="4" rx="1" fill="#eab308" stroke="#000" strokeWidth="1" />
+                                    <circle cx="24" cy="9" r="2.1" fill="#ef4444" stroke="#000" strokeWidth="0.8" />
+                                    <circle cx="9" cy="7" r="1.7" fill="#7dd3fc" stroke="#000" strokeWidth="0.8" />
+                                    <circle cx="39" cy="7" r="1.7" fill="#7dd3fc" stroke="#000" strokeWidth="0.8" />
+                                </svg>
+                                <p className="text-[9px] tracking-[0.35em] text-yellow-200/70 mt-1.5">GP CHAMPION · BAY SERIES</p>
+                                <h3 className="text-2xl font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{seriesView.champion.name}</h3>
+                                <p className="text-xs tabular-nums text-cyan-100/85 mt-1">
+                                    {`${seriesView.champion.pts} PTS · ${seriesView.champion.wins} W · BEST ${Number.isFinite(seriesView.champion.best) ? fmtBest(seriesView.champion.best) : '—'}`}
+                                </p>
+                                {/* #10286: two deliberate lines — the claim and
+                                    the invitation — never a mid-phrase wrap at
+                                    card width. */}
+                                {seriesView.champion.id === 0 && (
+                                    <p className="text-[10px] tracking-[0.25em] text-yellow-200/90 mt-1 leading-relaxed text-center">THE BAY IS YOURS<br />RIDE IT AGAIN</p>
+                                )}
+                            </div>
+                            <div className="flex flex-col gap-0.5 w-80 max-w-full mb-3">
+                                <p className="text-[9px] tracking-[0.3em] text-cyan-200/50 px-3 mb-0.5">THE SEASON · HOW IT WAS WON</p>
+                                {seriesView.recap.map((r) => (
+                                    <div key={r.n} className="flex items-baseline gap-2 px-3 py-0.5 text-[10px]">
+                                        <span className="w-6 shrink-0 text-cyan-200/60">{`R${r.n}`}</span>
+                                        <span className="w-11 shrink-0 text-cyan-200/60">{r.bay === 'storm' ? 'STORM' : 'SUNNY'}</span>
+                                        <span className="flex-1 text-left text-cyan-100/85 truncate">{r.winner}</span>
+                                        <span className={`shrink-0 tabular-nums ${r.heroRetired ? 'text-red-300' : 'text-yellow-200/90'}`}>
+                                            {r.heroRetired ? 'YOU RET' : `YOU P${r.heroPlace} +${r.heroPts}`}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — BACK TO THE BAY</p>
                         </>
                     ) : (
