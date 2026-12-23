@@ -1206,6 +1206,15 @@ const BUILDERS = {
     const room = mesh(new THREE.CylinderGeometry(7, 7, 5.6, 14, 1, true), mat(TX.shelf, { side: THREE.BackSide }), 0, 2.8, 0, g)
     room.userData.noPick = true
     const fl = mesh(new THREE.CircleGeometry(7, 14), mat(TX.wood), 0, 0.02, 0, g); fl.rotation.x = -Math.PI / 2
+    // #10326 item 3 (library pass) — the hub reads as a built wood room, not
+    // noise murk: plank courses break the shell at the board, cap and high
+    // lines, and a closed wood ceiling stops the open cylinder's grey facet
+    // band. Draw-only, noPick, the floor's own seeded material language.
+    for (const cy of [0.8, 2.3, 4.4]) {
+      const course = mesh(new THREE.CylinderGeometry(6.9, 6.9, 0.12, 14, 1, true), mat(TX.wood, { side: THREE.DoubleSide }), 0, cy, 0, g)
+      course.userData.noPick = true
+    }
+    const ceil = mesh(new THREE.CircleGeometry(7.05, 14), mat(TX.wood, { side: THREE.DoubleSide }), 0, 5.6, 0, g); ceil.rotation.x = Math.PI / 2; ceil.userData.noPick = true
     for (let k = 0; k < 10; k++) {
       const a = k * 0.628
       const shelf = mesh(new THREE.BoxGeometry(2.4, 3.4, 0.5), mat(TX.shelf), Math.sin(a) * 6.4, 1.9, Math.cos(a) * 6.4, g)
@@ -1217,6 +1226,14 @@ const BUILDERS = {
         bk.rotation.y = a
         bk.userData.noPick = true
       }
+      // #10326 item 3 — a shelf board under every book row and a cap rail on
+      // the case top, so the spines stand on joinery instead of floating as
+      // stickers on the noise wall. Same footprint as the case, one notch
+      // proud of it so the board's edge catches the wash.
+      const board = mesh(new THREE.BoxGeometry(2.4, 0.09, 0.56), mat(TX.wood), Math.sin(a) * 6.3, 0.8, Math.cos(a) * 6.3, g)
+      board.rotation.y = a; board.userData.noPick = true
+      const cap = mesh(new THREE.BoxGeometry(2.4, 0.08, 0.56), mat(TX.wood), Math.sin(a) * 6.3, 3.64, Math.cos(a) * 6.3, g)
+      cap.rotation.y = a; cap.userData.noPick = true
     }
     // Scout round 20 — the dressed stands sat on the DOOR wall (-z), mirrored
     // from the yaws nodes.js authors (redBook -35, blueBook 35, pedestal 0):
