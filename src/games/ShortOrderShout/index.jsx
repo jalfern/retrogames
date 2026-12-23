@@ -1554,6 +1554,21 @@ export default function ShortOrderShout() {
                 ctx.fillStyle = scrim
                 ctx.fillRect(-CANVAS_W, -CANVAS_H, CANVAS_W * 2, CANVAS_H * 2)
                 ctx.restore()
+                // #9917 gap 5: the radial blob dims the floor but not its
+                // pattern — the checker's light/dark swing kept reading as
+                // noise behind the 6–7px copy, so the glyphs fought the
+                // tiles, not the colour. A soft-edged band evens the backing
+                // under the whole copy block (msg → prompt) so the letters
+                // sit on one value; the kitchen above and the floor strip
+                // below stay full-bright and the band's own edges fade to 0,
+                // so the diorama still breathes at the seams.
+                const band = ctx.createLinearGradient(0, 122, 0, 196)
+                band.addColorStop(0, 'rgba(10,5,10,0)')
+                band.addColorStop(0.16, 'rgba(10,5,10,0.8)')
+                band.addColorStop(0.84, 'rgba(10,5,10,0.8)')
+                band.addColorStop(1, 'rgba(10,5,10,0)')
+                ctx.fillStyle = band
+                ctx.fillRect(0, 122, CANVAS_W, 74)
                 // #6747: lift the actors over the scrim. The diorama stays
                 // dimmed under the copy, but the demo cooks repaint at full
                 // brightness on top of it — the title screen advertises a
