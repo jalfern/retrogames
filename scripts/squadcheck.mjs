@@ -833,6 +833,49 @@ if (realSquads14.length) {
 }
 rmSync(kickDir, { recursive: true, force: true });
 
+// ---------- 15. #10461 fix 2 — the director plans from goal + references ----------
+// Jon's law: the digest reads the sources in order — the goal issue in Jon's
+// words FIRST (comments since the last pass included), the gap vs the
+// reference set SECOND, the README honest-gaps list LAST (empty never ends
+// the plan). The digest closes with the planning law: not manufactured,
+// never parked on Jon, never NIL-and-wait. Proven behaviorally on a fixture
+// store (fixture gh: no network) and pinned in the docs.
+const ctxDir = mkdtempSync(join(tmpdir(), 'squadcheck-ctx-'));
+const ctxStore = join(ctxDir, 'grind-city');
+mkdirSync(ctxStore, { recursive: true });
+writeFileSync(join(ctxStore, 'squad.json'), JSON.stringify({
+    game: 'grind-city', dir: 'GrindCity', formed: '2026-12-01T00:00:00Z', dryRun: true,
+    replanHours: 24, goalIssue: 7803, criticIssue: null, lanes: ['b', 'c', 'd', 'e'],
+    passCount: 10, lastPass: '2026-12-22T00:00:00Z',
+}) + '\n');
+writeFileSync(join(ctxStore, 'issues.json'), JSON.stringify({ next: 9001, issues: [] }) + '\n');
+const ctx = spawnSync(process.execPath,
+    [join(ROOT, 'scripts', 'director.mjs'), 'context', '--game', 'grind-city', '--store', ctxDir, '--issues'],
+    { encoding: 'utf8', env: { ...process.env, HOME: ctxDir } }); // HOME redirected: no reference set exists here
+ok(ctx.status === 0, `context exits 0 on a squad with no reference set (never fatal) — got ${ctx.status}: ${String(ctx.stderr).slice(0, 200)}`);
+const ctxOut = ctx.stdout || '';
+const at = (s) => ctxOut.indexOf(s);
+ok(at('== GOAL') >= 0 && at('source 2') > at('source 1') && at('source 3') > at('source 2') && at('== PLAN ==') > at('source 3'),
+    'the digest reads the sources in order: goal (1) → reference gap (2) → README gaps (3) → operational state');
+ok(ctxOut.split('== GOAL').length - 1 === 1, 'the goal section appears exactly once — no duplicate footnoted copy');
+ok(ctxOut.includes('no reference set at') && ctxOut.includes('never fatal'),
+    'a missing reference set is named, not fatal — the goal and the README still carry the plan');
+ok(ctxOut.includes('no open honest-gaps list') && ctxOut.includes('silence, not a veto'),
+    'an empty README gaps list is silence, not a veto — sources 1–2 still plan the pass');
+ok(ctxOut.includes('== PLANNING LAW (#10461) ==') && at('== PLANNING LAW') > at('== JON\'S NEWEST WORD =='),
+    'the planning law closes the digest');
+for (const law of ['not manufactured', 'never parked on Jon', 'cannot name a slice']) {
+    ok(ctxOut.includes(law), `the digest footer carries the "${law}" law`);
+}
+// the docs carry the same law — the prose and the digest agree
+const squadDoc = readFileSync(join(ROOT, 'docs', 'SQUAD-DIRECTOR.md'), 'utf8');
+ok(!squadDoc.includes('exactly the four inputs'), 'the old four-inputs framing is gone from the docs');
+for (const law of ['Planning from the goal and the references (#10461)', 'Not manufactured (#10461)',
+    'Never parked on Jon (#10461)', 'Never NIL and wait (#10461)']) {
+    ok(squadDoc.includes(law), `SQUAD-DIRECTOR.md carries "${law}"`);
+}
+rmSync(ctxDir, { recursive: true, force: true });
+
 rmSync(dir, { recursive: true, force: true });
 rmSync(cliDir, { recursive: true, force: true });
 
@@ -842,4 +885,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('squadcheck: OK — #7557 done-whens + #7941 seat law + #8295 fallback wait + #10461 squad scout proven');
+console.log('squadcheck: OK — #7557 done-whens + #7941 seat law + #8295 fallback wait + #10461 squad scout + goal-first planning proven');

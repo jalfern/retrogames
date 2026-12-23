@@ -75,23 +75,53 @@ used to re-arm the fence against the lanes that already waited it out). Only
 the shelf changing state — wet again — resets it; the claimant's own hat
 still ends its claim, waited or not.
 
-`context` prints exactly the four inputs the pass reads, nothing else: the
-goal issue (Jon's words), what merged since the last pass (the squad game's
-directory), the open slices with their lane/quality/area, and the critic's
-latest gaps **when a critic exists** (it does not yet — the digest says so).
-It also lists any open `steer` issue naming the game. When the shelf is wet
-it prints the **filing target**: `lanes + 1` slices at the next replan —
-every lane covered plus one spare, filed `--lane any` (the first lane to
-free takes it; both #7558 invariants hold — the spare names no lane, so it
-cannot collide with a lane's slice, and its area is distinct like any other).
+`context` prints the pass's inputs as one digest, in the order #10461's
+plan law reads them — **the goal issue first, in Jon's words, including
+comments since the last pass; then the gap vs the reference set
+(`~/Dev/forge-reference/<slug>/` — play the game beside the sheets; CLIPS.md
+maps each clip to the qualities it is the bar for); then the README honest
+-gaps list, last — an empty or missing list never ends the plan.** The
+operational state follows: the shelf, the plan, what merged since the last
+pass, the open slices with their lane/quality/area, the critic's latest gaps
+**when a critic exists** (it does not yet — the digest says so), the
+saturation state, and any open `steer` issue naming the game. It closes
+with the planning law. When the shelf is wet it prints the **filing
+target**: `lanes + 1` slices at the next replan — every lane covered plus
+one spare, filed `--lane any` (the first lane to free takes it; both #7558
+invariants hold — the spare names no lane, so it cannot collide with a
+lane's slice, and its area is distinct like any other).
 
-**Judging the gap list:** Jon's direction outranks anything found by
-scouting. The gap list is ordered — index 0 is the next slice. A slice that
-is polish while the goal's next item is unstarted needs a one-line reason in
-the plan's Notes. Breadth (levels, riders, boards) is **counted, not
-scored** — the plan reports the counts at every replan, and the baseline runs
-must include one run in every level so a new level shows up in front of the
-critic the day it lands.
+**Planning from the goal and the references (#10461).** The director plans
+from Jon's goal and the reference set, not from the README: the sources
+read in order — (1) the goal issue in Jon's words, comments since the last
+pass included; (2) the gap between the live game and the reference set;
+(3) the README honest-gaps list, last. An empty README list never ends the
+plan — it is the weakest source, not a veto. Jon's direction still outranks
+anything found by scouting, and the gap list stays ordered — index 0 is the
+next slice; a slice that is polish while the goal's next item is unstarted
+needs a one-line reason in the plan's Notes. Breadth (levels, riders,
+boards) is **counted, not scored** — the plan reports the counts at every
+replan, and the baseline runs must include one run in every level so a new
+level shows up in front of the critic the day it lands.
+
+**Not manufactured (#10461):** every filed slice must satisfy both — a
+player would notice the change, and the slice traces to one of the three
+sources above (a quality in CLIPS.md's table, a line in the README list,
+or Jon's own words). Scouting finds the gap; it does not license
+invention.
+
+**Never parked on Jon (#10461).** A squad slice and the goal issue never
+take `waiting-jon` from the squad — that label is Jon's ball, not the
+squad's parking lot. (The reference-approval freeze in Reference clips and
+the saturation freeze — `saturate` LAW 1 — are one-time setup flows, not
+planning parks.) A question for Jon goes through `scripts/jonq.mjs ask`
+with a default that keeps the lanes building; past the deadline the
+default runs and the squad keeps moving.
+
+**Never NIL and wait (#10461).** If a pass truly cannot name a slice, say
+so once in the plan with what was looked at, hand the free lanes the squad
+scout (the `SQUADSCOUT` kick), and file whatever can be filed — never
+record an empty pass and wait for a trigger that may not come.
 
 ## Slices
 
