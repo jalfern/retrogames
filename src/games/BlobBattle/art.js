@@ -231,9 +231,11 @@ export function text(ctx, str, x, y, color, scale = 1) {
 
 // ---- stage ------------------------------------------------------------------
 let stageCache = null
+let stageCacheKey = ''
 
-export function stage() {
-    if (stageCache) return stageCache
+export function stage(lampXs = []) {
+    const key = lampXs.join(',')
+    if (stageCache && stageCacheKey === key) return stageCache
     const c = document.createElement('canvas')
     c.width = W
     c.height = H
@@ -262,6 +264,25 @@ export function stage() {
             g.fillRect(px, py, 1, 1)
         }
     }
+    // cabinet lamp pools (#10253): the #9223 spotlight rings the spine panel,
+    // which covers its own glow, so the visible stage margins stayed a flat
+    // indigo fill. Two hard-pixel Bayer pools at the well columns read as the
+    // cabinet's top lamps spilling over the lips and margins — the same
+    // dither language as the arena pool, one stroke language, no new shape.
+    for (const lx of lampXs) {
+        const ly = 14, rx = 56, ry = 42
+        const x0 = Math.max(0, lx - rx), x1 = Math.min(W, lx + rx)
+        for (let py = 0; py < H; py++) {
+            for (let px = x0; px < x1; px++) {
+                const d = Math.hypot((px - lx) / rx, (py - ly) / ry)
+                if (d > 1) continue
+                const dens = (1 - d) * 0.9
+                if (BAYER[px & 1][py & 1] / 3 >= dens) continue
+                g.fillStyle = `rgba(186,170,255,${(0.22 * (1 - d * d)).toFixed(3)})`
+                g.fillRect(px, py, 1, 1)
+            }
+        }
+    }
     // dithered horizon glow under the playfield
     for (let y = 0; y < 40; y++) {
         const a = (1 - y / 40) * 0.22
@@ -279,6 +300,7 @@ export function stage() {
         g.fillRect(x, y, 1, 1)
     }
     stageCache = c
+    stageCacheKey = key
     return c
 }
 
@@ -306,10 +328,24 @@ function wellInteriorCanvas(cols, rows, cell) {
     g.fillStyle = grd
     g.fillRect(0, 0, w, h)
     // per-row banding: odd rows carry a readable step of light — the whisper
-    // at 0.028 was invisible at play distance and the 12 rows read as one void
+    // at 0.028 was invisible at play distance and the 12 rows read as one void;
+    // 0.075 still vanished at play scale (#10253), 0.10 is the step that shows
     for (let r = 1; r < rows; r += 2) {
-        g.fillStyle = 'rgba(220,230,255,0.075)'
+        g.fillStyle = 'rgba(220,230,255,0.10)'
         g.fillRect(0, r * cell, w, cell)
+    }
+    // Bayer-dithered enamel tooth (#10253): the plate's gradient read as one
+    // flat void at play scale — a hard-pixel grain in the stage's own dither
+    // language gives the interior texture without a new stroke or a fill the
+    // orbs would fight (3 of 4 Bayer cells, light/dark pairs, alpha under the
+    // banding so the row step still wins where they cross)
+    for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+            const b = BAYER[px & 1][py & 1]
+            if (b === 0) continue
+            g.fillStyle = b === 3 ? 'rgba(0,0,0,0.12)' : 'rgba(190,205,255,0.05)'
+            g.fillRect(px, py, 1, 1)
+        }
     }
     // depth seams every four rows — the "every-4-rows" plate ridge, bevelled
     // like the walls: a dark shadow line with a lit line under it
@@ -339,17 +375,24 @@ function wellInteriorCanvas(cols, rows, cell) {
     g.fillRect(0, 0, w, 2)
     g.fillStyle = 'rgba(0,0,0,0.5)'
     g.fillRect(0, 2, w, 2)
-    // deeper side shadows so the well reads as a recessed enamel box, not a screen
-    const side = g.createLinearGradient(0, 0, 10, 0)
-    side.addColorStop(0, 'rgba(0,0,0,0.7)')
+    // deeper side shadows so the well reads as a recessed enamel box, not a
+    // screen — 10px at 0.7 vanished at play scale (#10253): 16px at 0.85, and
+    // a foot shadow so the recess reads from every side, not just the flanks
+    const side = g.createLinearGradient(0, 0, 16, 0)
+    side.addColorStop(0, 'rgba(0,0,0,0.85)')
     side.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = side
-    g.fillRect(0, 0, 10, h)
-    const side2 = g.createLinearGradient(w, 0, w - 10, 0)
-    side2.addColorStop(0, 'rgba(0,0,0,0.7)')
+    g.fillRect(0, 0, 16, h)
+    const side2 = g.createLinearGradient(w, 0, w - 16, 0)
+    side2.addColorStop(0, 'rgba(0,0,0,0.85)')
     side2.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = side2
-    g.fillRect(w - 10, 0, 10, h)
+    g.fillRect(w - 16, 0, 16, h)
+    const foot = g.createLinearGradient(0, h, 0, h - 14)
+    foot.addColorStop(0, 'rgba(0,0,0,0.8)')
+    foot.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = foot
+    g.fillRect(0, h - 14, w, 14)
     wellPlateCache = c
     wellPlateKey = key
     return c

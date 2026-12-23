@@ -606,7 +606,9 @@ const BlobBattleGame = () => {
         const paint = () => {
             ctx.save()
             if (shake > 0) { ctx.translate((Math.random() * 2 - 1) * shake * 0.6, (Math.random() * 2 - 1) * shake * 0.6); shake-- }
-            ctx.drawImage(stage(), 0, 0)
+            // the stage's lamp pools sit over the well columns (#10253) — the
+            // layout lives here, the art consumes the centers
+            ctx.drawImage(stage([WELL_X0 + (COLS * CELL) / 2, WELL_X1 + (COLS * CELL) / 2]), 0, 0)
             const s = screenRef.current === 'attract' ? demo : gs
             if (s) {
                 paintWell(s, s.wells[0], WELL_X0, 0)
