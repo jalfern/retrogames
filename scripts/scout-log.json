@@ -33,9 +33,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-23T07:10:06Z",
+    "last": "2026-12-23T09:43:23Z",
     "found": 0,
-    "note": "scout round 20 (#10297, slot d): the surfaces rounds 18-19 left unplayed, flown live - desktop verb run (pulse, both charge arms + lance, O catch+throw, M arm, force pod attach/WEAR-tail/deploy/recall, S/D caps, BOMB), leg-2 fortress flown to the core room, leg-3 bridgehead + tenant + whip, second road gate, finale curtain->ride-home->card, phone portrait AND landscape with all five pad chips, 2P drop-in + CPU handback; 0 page errors, found 0. Ruled out: throw-while-in-transit and wear-while-flying (laws, driver timing), tail-pod grind at the left wall (documented podlost law vs the inv rig), phone BOMB chip (driver touchEnd lacked the touch point - well-formed tap spends the purse), SEAT-2 banner on leg-2 shots (join announcement + standing invitation), seat-2 drop-in inheriting the CPU hull's inv state (S4 law), pink bar on LASER frames (lance palette #ff5a7a).",
+    "note": "scout round 21 (#10333, slot d): the organic leg-1 flow plus what a round-20 verb sweep does not re-read, flown live with real keys and real taps — 28 s attract dwell (demo plays itself clean), 95 s desktop run (three deaths, PILOT OUT spectate on the CPU wing, continue taken by a FIRE tap, leg-2 entry, Phase-2 cores 0/7), pause overlay frozen at +0, phone portrait + landscape after tap-to-start with the landscape field measured 411x288 in the free glass (the #9238 side-column fit). Found: 0. Ruled out: the lives rows (seat-one pips on the bottom gear row, the wing's on the blue 2P row — #2980/#4060 law; every frame caught was a PILOT OUT frame), the VULCAN green boxes (#7372 charge gauge), the landscape attract 1:1 field (pad-hide law = boot-card surface, out of mandate; in play fits the free glass), the spectate itself (S4 law, round 19 photographed), the wing livery (#4060 2P blue).",
     "issues": [
       "#9996",
       "#10002",
@@ -44,7 +44,8 @@
       "#10149",
       "#10225",
       "#10256",
-      "#10297"
+      "#10297",
+      "#10333"
     ]
   },
   "Arkanoid": {
