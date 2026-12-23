@@ -349,33 +349,45 @@ export default function CometDriftHD() {
 
         // ---- #478 item 1: earned bloom + boost radial blur (post chain) ----
         // The node pipeline samples its own scene pass: a 21-tap donut blur is
-        // the glow source, a luminance threshold lets ONLY the sun, the flames
-        // and the gold sparks bloom (earned — the sky never glows), and a
-        // center-pull radial smear rides the boost, decaying to nothing when
-        // the tank is dry. The classic WebGL2 refuge builds no chain at all —
-        // #1016: it keeps the gold payoff via the 2D additive overlay below.
+        // the glow source, a PER-PIXEL luminance extraction lets ONLY the sun,
+        // the gold flames and the gold sparks bloom (earned — the sky never
+        // glows; #10320: the gate IS BLOOM2D_MIN_LUMA, so both chains share
+        // one law), and a center-pull radial smear rides the boost, decaying
+        // to nothing when the tank is dry. The classic WebGL2 refuge builds no
+        // chain at all — #1016: it keeps the gold payoff via the 2D overlay.
         const BLOOM_STRENGTH = 0.5
         const bloomGain = uniform(BLOOM_STRENGTH)
         const radialAmt = uniform(0)
         const buildPostChain = (r) => {
             const scenePass = pass(scene, camera)
-            let sum = scenePass
+            // #10320: extract BEFORE blurring, per pixel. The old chain blurred
+            // first and gated the 22-tap AVERAGE, so a dense stack of sub-law
+            // sparks stacked past the gate: violet tier-1 (#b878ff, linear luma
+            // 0.31) and blue tier-0 (#48b8ff, 0.43) both sit under the
+            // documented gold-only law (BLOOM2D_MIN_LUMA 0.55 — the same law
+            // the 2D refuge's bloomDiscs enforces, scene.js #1016), yet a
+            // drift-thick cluster averaged over 0.82 and bloomed into the
+            // transient violet wash over SANDBANK. A per-pixel gate makes
+            // stacking mathematically unable to lift a sub-law hue: those taps
+            // contribute zero no matter how many overlap, while the gold head
+            // (0.68) and the sun pass on their own.
+            const bright = (t) => t.mul(smoothstep(BLOOM2D_MIN_LUMA, BLOOM2D_MIN_LUMA + 0.25, luminance(t.rgb)))
+            let sum = bright(scenePass)
             for (let i = 1; i <= 13; i++) {
                 const ang = i * 2.39996323
                 const rad = 0.0045 + 0.0075 * (i / 13)
-                sum = sum.add(viewportSharedTexture(screenUV.add(vec2(Math.cos(ang) * rad, Math.sin(ang) * rad))))
+                sum = sum.add(bright(viewportSharedTexture(screenUV.add(vec2(Math.cos(ang) * rad, Math.sin(ang) * rad)))))
             }
             for (let i = 1; i <= 8; i++) {
                 const ang = i * 2.39996323 + 1.2
                 const rad = 0.02 + 0.01 * (i / 8)
-                sum = sum.add(viewportSharedTexture(screenUV.add(vec2(Math.cos(ang) * rad, Math.sin(ang) * rad))))
+                sum = sum.add(bright(viewportSharedTexture(screenUV.add(vec2(Math.cos(ang) * rad, Math.sin(ang) * rad)))))
             }
             const soft = sum.div(22)
-            const glow = smoothstep(0.82, 1.45, luminance(soft.rgb))
             const radDir = screenUV.sub(vec2(0.5))
             const pull = (k) => viewportSharedTexture(screenUV.add(radDir.mul(radialAmt.mul(k))))
             const radial = scenePass.add(pull(-0.02)).add(pull(-0.05)).add(pull(-0.09)).div(4)
-            const post = new PostProcessing(r, vec4(radial.rgb.add(soft.rgb.mul(glow).mul(bloomGain)), 1))
+            const post = new PostProcessing(r, vec4(radial.rgb.add(soft.rgb.mul(bloomGain)), 1))
             post.needsUpdate = true
             return post
         }
