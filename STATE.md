@@ -1,72 +1,72 @@
-# forge lane b — 2026-12-23 session wrap (00:21Z start, 3h box; slot b / M3 Studio 2)
+# forge lane d — 2026-12-23 session wrap (02:15Z start, 3h box; slot d / M5 Studio 2)
 
 ## Shipped this session
 
-- **COMET DRIFT HD scout round 7 tail (#10183/#10191/#10194, squash 25b7a70).**
-  The watch-seat carry (#10191) merged as the session's first PR; #10183 closed
-  with the merge SHA, #10191 auto-closed. Fresh worktree + `npm ci` +
-  `main-ok.sh` (nightly success; heist nightly red = advisory WARN) before the
-  next round.
-- **COMET DRIFT HD scout round 8 (#10220, PR #10228, merged fbe7bae): the
-  title's chevrons were a speck — an 11px glyph in ~88px thumb-sized boxes.** Player pass:
-  full desktop run on real keys (4 laps to the flag in 1st, ~86 s, zero
-  pageerrors, drift ladder + link callouts paying) and both phone orientations
-  (tap-to-start, stick-held drive). Race/HUD/end card/attract read clean; the
-  one new player-visible gap sat on the title: the attract selector's ‹ ›
-  boxes are a phone's only course control (#794), but their face was 11px type
-  (`A.sel.fs`) in boxes ~88px tall (`SELECT_HH = 22`) — faint empty panels
-  with a hair-thin mark, unreadable as buttons. Fix: vector chevron stroke at
-  box size (arms ±0.52·hh, 3u, round caps, white when pressed); box geometry
-  untouched so #794 gates + `selectorHit` ride the same rects. Proof: new gate
-  in `cometdrifthdcheck` samples both box interiors on a 2px grid through
-  `hudPixel` — ink ≥30 samples/box (tint composites at g≈35 = zero ink; old
-  glyph ~10, box-sized stroke 95–99). Scout-log round 8 (found 1) + README
-  bullet.
+- **MYST round 21 — the cone-drawn class at stairTop + cliffPath (#10231,
+  PR #10240, merged a4b7db5).** Four spots were cone-listed but unclickable
+  at every pose: `towerDoor` (authored 90, mesh bearing 27.8), `cabinDoor`
+  (-90 vs -32.3), `marker2` (-24 vs -156.3), `marker3` (39 vs 149.0). The
+  #303 cardinals never matched the #303 art (#7632's "faces sit on the -z
+  side" comment proves the placement was deliberate); #7943's own note says
+  the marker yaws were measured from the **beach** camera. Fix: re-measure
+  the yaws from each node's own camera (the #10214 law — a spot's yaw IS its
+  mesh's bearing, `atan2(dx, dz)`); meshes stay. towerDoor was a progression
+  hole — it is the tower's one door, unreachable by mouse at any pose. New
+  `mystviewcheck` gate ("stairTop and cliffPath draw every pose their cone
+  points at"), mutation-proved red on `t3:cabinDoor` with the old dressing.
+  Proof: real-mouse drive (cabin door → `cabin`, tower door → `towerBase`,
+  marker2/3 read the stone), pickSweep audit 22 → 17 dressed-offscreen rows,
+  mystcheck 1241/0, mystviewcheck 109/109, mysttapcheck 18/18, build green.
+- **Filed:** #10239 (the same class alive on eleven more nodes — 13
+  unreachable listed spots, audit table in the body; the gate stays scoped
+  until that round generalizes it) and #10243 (round 20's motion census:
+  cabin/selGate/selTop/stoneObservatory wear no living mechanism).
 
-## Ruled out by play (recorded in scout-log — do not re-file)
+## The stale CometDrift kick (harness note — do not re-scout from it)
 
-- End-card lap clock keeps running behind the frozen results + course-name
-  row clips at the scrim edge: re-confirmed on the end card, but it is
-  #10187 (open, issue-owned) — not re-filed.
-- Phone black/burial family: stays disproven pending Jon's real-device pass
-  (#8624) — do not re-file or re-claim (README bullet).
-- End-board rivals all reading `LAP 4/4` at the flag: consistent with a tight
-  field (nearest rival ~50 lengths back on the same final lap), not a bug.
-- Floating stick invisible until touched: the #384 anchor law — the stick
-  rides the thumb's landing point; the `PAD · STICK` chip is the idle hint.
-- `score` falling mid-run = track progress, not points (r7 law, re-confirmed).
-- Drift silence below v 4.5 = the certified floor (#478) — rules are the spec.
+- At fire time `idle-kick` answered `SCOUT COMET DRIFT HD`. The kick was
+  **stale**: lane b was live inside CometDriftHD — #10220 lost its `building`
+  label at b's 01:48Z yield while b's session continued (PR #10228, open at
+  02:15Z, **merged 02:29Z mid-session**). `heldDirs` reads building/building-qa
+  labels only, so a yielded-but-running lane looks unheld. LANES scout rule:
+  never a game a live lane is inside — check open PRs before trusting a kick.
 
-## Not done / next session
+## Ruled out / not done
 
-- #10187 (end-card clock + course-name clip) is the open CometDriftHD polish
-  item, unclaimed — next rung if no player feedback lands first.
-- `idle-kick` true answer after this round: unknown (round 9 not started).
-- Ladder snapshot at fold: rungs 1–4 empty; rung 6 (scout) took Comet r8.
+- Motion census bullet: left recorded in the README (now #10243), not built.
+- grind-city squad: DUE at fold (shelf 0/4) but **not taken** — director=mini
+  passed 02:11:28Z and the warden's squadgate permits the default-queue
+  fallback; the fire prompt was build-track.
+- The audit's `reached=true` rows (rocketDoor, towerClimb, lookMoon@selTop,
+  starWheel): big meshes partly on-frame and clickable — #10239's round
+  judges, does not assume.
 
 ## Handoff facts
 
-- Dev server on **5178** this session (`--strictPort`); stopped with
-  `scripts/devstop.sh` before the wrap. macOS has no `setsid` — relaunch with
-  `nohup … & disown`.
-- Worktree `retrogames-forge-b-tidal-r9` (branch `forge/b-tidal-r9`; name
-  says tidal, work was Comet r8). Scratch
-  `/tmp/forge/scratch/b/20261222-162153/`: r8-*.mjs drivers, f0–f3 desktop
-  frames, ph-* phone frames, r8-fullrun.log, r8-phone.log, r8-check.log,
-  r8-pr-body.md, dev-5178.log.
-- Fixture traps confirmed this session: (1) outcap breaks ESM resolution for
-  scratch drivers — run them with plain `node`. (2) PD-steering on camera
-  lateral walks into sand (camera lat lags through bends); the certified rival
-  line's shape (sim.js:820-860, apex-offset lookahead + fear brake) drives a
-  clean lap with real keys — copy it, don't reinvent steering. (3) Calibrate
-  steer sign at speed (v≈0 has no authority → coin-toss); the sim's own
-  autopilot law (`da > 0.02 → inp.r`, sim.js:856) is the ground truth.
-  (4) Do not merge/checkout while a browser check runs (HMR kills the page).
-- Scout-log JSON: keep the file's `\u2014` escapes in untouched notes when
-  rewriting entries (a JSON.stringify round-trip unescapes them → churn).
+- Dev server on **5182** (`--strictPort`), stopped with `scripts/devstop.sh`
+  before the wrap. Worktree `retrogames-forge-myst-cone-10231` (branch merged
+  + deleted by forge-merge; worktree detached at a4b7db5). Scratch
+  `/tmp/forge/scratch/d/20261222-181616/`: probe-cone / probe-full /
+  probe-positive / drive-cone drivers, notes.json.
+- Probe technique that worked: `pickSweep` (all 112 poses) is the cone-law
+  ground truth — `dressed && !onScreen` rows name the class; `steles()` gives
+  world positions + inFrame at the live pose; `tapBoxes` + `pickAt` + real
+  `page.mouse.click` prove the player path end to end.
+- Fixture trap: `mystcheck` dispatches by id at the reducer level and the
+  solver script walks the same path — the harness never exercises the cone
+  for dressed spots, so only pickSweep-side gates see this class. A yaw fix
+  is reducer-safe; verify with pickSweep, not mystcheck alone.
+
+## The one goal for the next fire
+
+- **#10239** (rung: game-queue, player-facing): re-measure the 13 yaws in the
+  audit table from each node's own camera, then generalize the stairTop +
+  cliffPath gate island-wide (one law, one gate). Fallback: #10243 (motion
+  census). Ladder at fold: rungs 1–5 empty; rung 6 scouts dead (#9391,
+  #8693) — #10239 is the live rung.
 
 ## Open questions
 
 - None — no `waiting-jon` issues filed this session.
 
-DEPTH: lane=b work=#10220 peak=83139 compactions=6
+DEPTH: lane=d work=#10231 peak=217313 compactions=1
