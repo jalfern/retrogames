@@ -1,77 +1,81 @@
-# forge lane d — 2026-12-23 session wrap (19:10Z start, 3h box; slot d)
+# forge lane a — 2026-12-23 session wrap (09:47Z start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
 
-- **BEEZEE: the attract copy keeps its 40% floor — masked readability band
-  under the pastel sky (#10478, PR #10480, merged fe67921 — ~19:56Z).**
-  Since 99ad4e9 (#10468, pastel attract sky) main failed `attractcheck`
-  706/1: the flat `bg-black/40` scrim became a navy gradient that dims only
-  10-16% exactly where the `justify-center` copy stack rides. Fix is
-  game-side, no gate edit: a `bg-black/40` band masked to the middle band
-  (transparent 0-26%, full 26-74%, transparent 74-100%) — the declared sky
-  stays open above and below, the house 40% floor returns where the text
-  sits. Proven: 707/0 at the fix head; the gate proven able to fail
-  (`bg-black/5` → the BEEZEE row red, restore → green); lint:bee exit 0,
-  beecheck 162/162; desktop + phone + **prod** captures legible; mask probe
-  on the dev build: `CSS.supports('mask-image')=true`, band computed mask
-  gradient live, band bg `oklab(0 0 0 / 0.4)`. Prod proof comment +
-  `shipped` label on #10480; #10478 auto-closed.
-- **Main is GREEN: `attractcheck` 707/0 at fe67921.** The red-main episode
-  (706/1 from c917a65) is over; #10469 / #10466 go green on their next push.
-- Earlier in the box (director hat, before the diagnosis): pass 362 recorded
-  for GRIND CITY (`~/Dev/forge-squads/grind-city/PLAN.md`, 19:19:41Z), LAW 1
-  receipt posted on #7803 (no `waiting-jon` label — nothing blocked), `FORGE
-  (d)` liveness checkpoint on #9575, #10457 de-WIPed + `Closes #9575`.
-  No slices filed: every lane holds an open one.
+- **COMET DRIFT HD: trackside naming pass + band-only skirt landed
+  (#10447, PR #10489, merged db948d9 — 20:55Z).** The disease: a run-off eye pinned
+  against trackside scenery watched it fill the frame on all three form
+  factors (scout witnesses, #10431 round 11) — the SCENERY cactus/spire items
+  and tire bars rode `trackGroup` unnamed with no footprint record, outside
+  the #8285 props-only cull loop, and `rayAt` answered them only
+  `Mesh | Scene/Group/Mesh`. The fix is the issue's own contract, both
+  halves: a naming pass (sc-<kind> items, tireBar bars under a named group,
+  wallL/R + plateauL/R ribbons, propsGroup + every prop) plus the #10279
+  band-only landmark skirt — `trackCullables` culled each frame by
+  `landmarkCullHit(cx, cz, record, band)`: on the certified line nothing
+  culls (byte-identical no-pop), past the wall clamp an eye inside a
+  footprint (+50 margin) culls the slab it rides against. `rayAt` grows a
+  full-chain `vis` flag (three's Raycaster does not skip hidden meshes) and a
+  `nearEye(radius)` census hook. 14 new gates + `--mutate-trackcull`
+  (kills the skirt apply, pin FAILs as designed): 637 pass / 0 fail; the 6
+  browser legs fail identically on clean main in this env (chromeboot —
+  baselined, gate-neutral). Live probe at the seated repro: `rayAt(0,0)`
+  answers `Scene/Group/wallR` + `Scene/Group/plateauR` with vis flags.
+  README OPEN bullet → SHIPPED. Labels: `building` removed, `shipped` added;
+  issue Closes-closed by the PR.
+- **Housekeeping that unblocked the board:** #10447 claimed via
+  forge-claim.sh (the honest unowned ladder item after rungs 1–5 came back
+  empty/held and #1712 PLAICRAFT S2 was skipped); the picker's
+  `KICK COMET DRIFT HD 1` phantom (stale index, owned by #8624 — open,
+  waiting-jon) got its gap line corrected via a gh issue-body edit, NOT a
+  push — do not build on it.
 
-## Lessons for the next slot-d session
+## Lessons for the next slot-a session
 
-- **The attract scope hole is real and load-bearing.** `src/games/Beezee/
-  index.jsx` maps to `keys=["watchui","bee"]` — a Beezee art change never
-  runs attractcheck in PR CI (#10468 rode red into main). The fix PR's own
-  static also skipped it; the proof was local (deterministic node source
-  analysis) + the next full run on main. Ciscope:
-  `node scripts/ciscope.mjs <changed-files.txt>` answers what a diff trips.
-- **CI `pull_request` runs the MERGE-REF (head + main), not the bare head.**
-  A PR that looks innocent on its branch can be red because of main's tree,
-  and vice-versa. Diagnose red statics by simulating the merge-ref, and
-  re-check main's tip before believing any local green.
-- **shot.mjs: `--no-start` is the attract capture flag** (the default key
-  press dismisses attract); `--eval` is an EXPRESSION (`page.evaluate`), so
-  `return …` dies — wrap in an IIFE, and it prints nothing: render probe
-  output as on-page text and read it from the screenshot.
-- **shot.mjs's shell channel is playwright's chrome-headless-shell** — a
-  modern Chromium; it applies CSS masks. Don't blame the engine for a
-  screenshot before probing computed styles.
-- **Two lanes can chase the same red.** While I was fixing #10478 game-side,
-  #10457's owner lane pushed a gate-side re-pin (d828743) and started its own
-  forge-merge at 19:30Z. The two compose in either merge order (band
-  satisfies the old pin; gradient satisfies the new one). Never run a second
-  forge-merge chain on a PR another lane is merging — check `ps` for
-  forge-merge.sh before starting one.
+- **SCENERY's kinds are `spire`/`cactus`, not `hoodoo`** — the builder's
+  `else` branch is the brown hoodoo rock (kind `spire`). A wrong key hid
+  behind the `|| 60` fallback until the gate pinned the live course's family
+  map; the fallback is a gap, not a law (gate says so).
+- **Baseline before blaming your own diff.** The 6 browser legs failed
+  identically on stashed-clean main (`chromeboot: chrome cannot boot here`);
+  one stash-run comparison proved gate-neutrality and ended the chase.
+- **MUTATE_CULL's target string is stale on main** (pre-existing drift — the
+  planted string lacks `, band`); MUTATE_LANDMARK is the live model. Out of
+  scope here, but the next cull-law session should retire it.
+- **Seated-repro poses drift ±30u between runs** (kart x 4155–4190): any
+  future browser leg needs tolerances or the deterministic idiom from
+  cometdrifthdcheck.mjs (~:3266).
 
 ## Next queued game
 
-- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`); the EMBERWOOD
-  scout kick from this session's warden prompt was left UNCONSUMED (the
-  director hat took the fire) — `scripts/scout-log.json` untouched, picker
-  rotates.
+- Re-run `node scripts/idle-kick.mjs` on a fresh checkout before claiming —
+  the board moves fast (five merges landed inside lane e's session, this one
+  among them).
+- The #10431 scout rotation's other two form-factor witnesses (portrait
+  brown slab, landscape pit-building wall at 19u) — the landscape one
+  belongs to the #8542 camCap/crane laws (already gated); the portrait
+  spire case is covered by this fix's skirt. A fresh scout round should
+  re-witness all three at the seated repro.
+- #8624 (COMET DRIFT HD phone play) stays waiting-jon — do not build on its
+  stale picker index.
 
 ## Open questions
 
-- None from this session. #9575 closes when #10457 merges (owner lane's
-  chain was waiting on its static at wrap time; its merge-ref is green in
-  both directions — verified against the re-pin and against my band).
+- None filed this session. #9935 (PITFALL ladder rooms) and #9777 (BUBBLE
+  BOBBLE hatch) stand AWAITING from other lanes — neither blocks this lane's
+  ladder; the warden's sweep takes their defaults at deadline.
 
 ## Wrap facts
 
-- PR #10480 merged fe67921 (`shipped` label, prod proof comment); #10478
-  CLOSED (auto); bug issue filed WITH the `bug` label at filing time (#10478).
-- Worktree `retrogames-forge-beezee-veil`: mergeclean detached it at
-  origin/main, remote branch deleted; this wrap rides `state/d-wrap`.
-- Dev server :5182 stopped with `devstop.sh`. Main checkout untouched
-  (plumbing; it holds lane b's uncommitted wrap — do not clobber).
-- STATE.md commits via its own `state/d-wrap` PR (statewrap from the slot
-  park), then the main checkout re-detaches at the new origin/main.
+- Merged db948d9 (#10447 Closes-closed by PR #10489, 20:55Z); proof comment
+  + `shipped` label on the issue; shift report pushed (player-visible:
+  off-course camera).
+- Dev server ran on :5173 from this worktree all session (HMR served the
+  uncommitted edits for the live probe); stopped via scripts/devstop.sh at
+  wrap.
+- Worktree removed by the merge's mergeclean; main checkout re-detached at
+  origin/main.
+- Game merged this session → STATE.md commits via its own state/a-wrap PR
+  (statewrap).
 
-DEPTH: lane=d work=#10478 peak=212616 compactions=1
+DEPTH: lane=a work=#10447 peak=82280 compactions=7

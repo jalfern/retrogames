@@ -19,6 +19,10 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
 - **Water-first joinery:** the dock reads as built, not cast — shadowed plank
   seams, water-stained pilings, crag crowns breaking the stacks' box skyline
   (#10326 item 3).
+- **Rusted iron carries the landing:** riveted plate courses hug the drum,
+  flush iron plates seam the ground, and the furnace mouth on its south face
+  breathes onto the frame — amber sky over rust iron, the forge in view (#10326
+  item 3).
 - **The one thing that gets real care:** the linking book's starfield flight —
   page cover, seam of light, the swirl that pulls you in (#1031/#1035). It is
   the game's signature motion and the one effect drawn better than anything.
@@ -403,6 +407,62 @@ scrim spans x 124-1156 at 1280x720; inside it, all three close paths work);
 the tower door's "shut tight" is the palm reveal gate by design (the solver's
 chain passes it); the stone buzz is the order gate by design; the rocketDoor
 48432px offscreen pick box is a tapBoxes proxy artifact.
+
+Scout notes (SCOUT MYST rotation #24, #10465, slot e, 2026-12-23): found: 1
+
+Played as a player on desktop (1280x720) and phone (390x844), real keys, real
+mouse, real touch: the island's opening question (every marker stele read by
+tap, the forechamber panel dialed and thrown — wrong count refused, true count
+answers with Atrus's letter), the star terrace (the wheel face opens the ring
+panel by real click, the rings aligned by the panel's own buttons, the hub
+plane walked to the cave), the safe (dialed open by real taps on the panel's
+digit buttons, the blue book out), the sphere (opened by tap, the posts
+sang, the dials set), the library's page story to its end (the white page
+glimmered, the red book slammed — the sirrus trap flying and landing by real
+tap, link `trapRed` → pending `sirrus` → the ending screen), and the Atrus
+ending through the solver. 0 pageerrors across every run. Ruled out on this
+leg, all driver or design, not gaps: the library book tap that answered the
+pedestal's message was a probe landing mid-flight (the link guard refuses
+input while a flight rides — settled, the same tap fires the trap); the
+wheel's sub-thumb ring knobs (14-19 css px on the phone, no thumb rescue) are
+covered by the face→panel path, whose buttons are ≥44 px; marker2's 22x55
+phone box keeps its near-miss rescue; the gear shelter's shut lid is the
+axle lock by design.
+
+- **SHIPPED (#10465, scout round 24, slot e) — the star terrace's spoke haul
+  could not be tapped: the wheel's own ring face stole every ray that landed
+  on the haul plane, on every form factor** (scout slot e 2026-12-23, #10465
+  rotation round 24): the five-
+  spoke haul (#1017) was the only control that opened the wheel-shelter
+  (`wheelBite`) and freed gearChan — one of Mechanical's five gears — yet no
+  tap or mouse click could haul it anywhere. The chest-height pick plane that
+  stood in for the above-frame arm (#10239) lost every ray to the wheel's
+  dressed ring face: `pickNdc`'s law is "dressed geometry wins; the invisible
+  pick planes only answer where no real object stands" (#10159), and the ring
+  spanned the plane's whole footprint — desktop 234x269 px plane, `pickAt` at
+  its centre read `starWheel`; phone 88x101 px plane, the same. Real taps on
+  the plane opened the ring panel; the spoke stayed at 0; `wheelBite` never
+  fired by tap; the shelter stayed shut; the gear was unreachable in real
+  play. Only the keyboard/pad focus cycle reached the haul (`viewSpots` +
+  `activateSpot` bypass the ray) — an invisible input in a point-and-click
+  game. Witnesses: six real taps at the plane centre on desktop and phone —
+  spoke 0, `wheelBite` false, the panel message every time; the hubBook plane
+  (wheel centre, where the torus leaves a hole — no dressed geometry on the
+  ray) answered correctly (`pickAt` → `hubBook`, tap → the cave), proving the
+  plane machinery itself works when nothing dressed stands in its footprint;
+  the solver reached `wheelBite` only because it dispatches `wheelTurn`
+  directly. **SHIPPED**: the notched ray's handle dresses itself — an iron
+  haul grip with a boss disc (the ring's own hole would let a centre tap fall
+  through to the face behind) at the housing's front corner, a stub bar back
+  to the groove, and a rope climbing to the notch above; grip and rope wear
+  the wheelTurn tag, so the dead plane is gone (tagged spots get none). The
+  bearing is yaw −26 because this camera's +yaw is world-left: a phone thumb
+  taps the screen-right half (#7238's tap surface), so the grip wears that
+  side. After: real taps haul on desktop (1280x720) and phone (390x844) —
+  spoke 1, 2, BITE in three taps; gearChan then answers a real tap ("A RED
+  page from channelwood — it belongs in a book upstairs."); the ring face
+  still opens the panel and hubBook still walks to the cave; 1246/0
+  mystcheck, scoped lint 0 errors, 0 pageerrors.
 
 1. **On a phone the late-game HUD row was unreadable: the carry + age-chip
    run overflowed off the right edge, clipped mid-word, while the RED/BLUE

@@ -268,24 +268,30 @@ const makeClassic = () => {
         // cost class as the HUD vignette; CI software-render safe.
         // Presentation only: sim.js never sees any of this.
         paintLight: (ctx) => {
+            // #10482 art pass — the bulb story must READ at play scale, so
+            // every layer of the one-light story runs deeper:
             // 1. dusk base — the whole room drops into evening, walls included
-            ctx.fillStyle = 'rgba(22,28,46,0.16)'
+            ctx.fillStyle = 'rgba(20,26,44,0.26)'
             ctx.fillRect(0, 0, VIEW_W, VIEW_H)
-            // 2. the bulb: a hot core over the kitchen work area…
-            const core = ctx.createRadialGradient(112, 66, 4, 112, 66, 34)
-            core.addColorStop(0, 'rgba(255,238,196,0.32)')
-            core.addColorStop(1, 'rgba(255,238,196,0)')
+            // 2. the bulb: a hotter core over the kitchen work area…
+            const core = ctx.createRadialGradient(112, 66, 4, 112, 66, 38)
+            core.addColorStop(0, 'rgba(255,240,200,0.42)')
+            core.addColorStop(1, 'rgba(255,240,200,0)')
             ctx.fillStyle = core; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
-            // …and a wide warm pool that carries it across the floor
-            const lp = ctx.createRadialGradient(112, 66, 16, 112, 66, 158)
-            lp.addColorStop(0, 'rgba(255,226,158,0.22)')
-            lp.addColorStop(0.55, 'rgba(255,218,146,0.10)')
-            lp.addColorStop(1, 'rgba(255,218,146,0)')
+            // …and a wide warm pool that carries it across the floor — a warm
+            // mid ring so the tile grain reads as lit inside the pool and
+            // sinks into cool dusk outside it
+            const lp = ctx.createRadialGradient(112, 66, 14, 112, 66, 170)
+            lp.addColorStop(0, 'rgba(255,228,160,0.34)')
+            lp.addColorStop(0.42, 'rgba(255,218,146,0.18)')
+            lp.addColorStop(0.75, 'rgba(255,210,140,0.06)')
+            lp.addColorStop(1, 'rgba(255,210,140,0)')
             ctx.fillStyle = lp; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
-            // 3. the far corner falls out of the light — cool, not black
-            const cd = ctx.createRadialGradient(286, 208, 22, 286, 208, 132)
-            cd.addColorStop(0, 'rgba(18,24,40,0.20)')
-            cd.addColorStop(1, 'rgba(18,24,40,0)')
+            // 3. the far corner falls out of the light — cool, not black,
+            //    and deeper now that the room starts darker
+            const cd = ctx.createRadialGradient(286, 208, 18, 286, 208, 150)
+            cd.addColorStop(0, 'rgba(16,22,40,0.34)')
+            cd.addColorStop(1, 'rgba(16,22,40,0)')
             ctx.fillStyle = cd; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
         },
         paintCounter: (ctx) => {

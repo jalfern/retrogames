@@ -93,11 +93,16 @@ const rockHalo = (t) => {
     }
     return d
 }
-// Bands are disjoint and strictly ordered: deep ≤ idx 2 < near 3–6 < face 7–9
+// Bands are disjoint and strictly ordered: deep = idx 0 < near 3–6 < face 7–9
 // (near may reach idx 6, never a face's 7+), so lit rock always reads brighter
 // and the untouched field stays quiet behind it (#8384: the old deep band was
 // grain % 6, which overlapped the near band and wallpapered the frame).
-const rockTone = (halo, grain) => (halo === 1 ? 7 + grain % 3 : halo === 2 ? 3 + grain % 4 : grain % 3)
+// #10491: grain % 3 still wallpapered it — three adjacent shades in 4x4 stratum
+// blocks read as patchwork slabs at the frame edges, answering the halo instead
+// of receding behind it. The look page gives the deep field ONE shade ("the
+// darkest slates"): the untouched field is now flat idx 0, and all grain lives
+// in the two lit bands where the colony's light actually falls.
+const rockTone = (halo, grain) => (halo === 1 ? 7 + grain % 3 : halo === 2 ? 3 + grain % 4 : 0)
 
 // #5948 mass pass: solid tile bodies behind the glyph field, so the rock reads
 // as a mass and dug space reads as carved ground instead of ink on a void.

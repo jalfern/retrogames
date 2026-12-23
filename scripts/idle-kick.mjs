@@ -12,10 +12,16 @@
 // game as a player would and writes the next gaps), and `NONE` only when
 // every gap on every unheld title is owned AND every unlisted game is held
 // by a live lane or declined by Jon's list — the lone legal stop.
-// The warden kicks only on KICK/SCOUT. With `qa` as argv[2] it answers for a
+// The warden kicks only on KICK/SCOUT/SQUADSCOUT. With `qa` as argv[2] it answers for a
 // free QA lane instead (#878): the unowned flagship gap it may take when
 // feedback is dry. (Scouting is builder-mode only — #7294's context is the
 // forge lanes idling; the QA path keeps its NONE → rung-7 art-pass route.)
+// #10461 fix 1: with `--lane <id>` it answers for ONE lane — a lane on a
+// squad whose shelf is dry (no open squad:<game> issue) answers
+// `SQUADSCOUT <slug>` for the squad's OWN game, ahead of any other game
+// (Jon: the fence keeps lanes OUTSIDE the squad off the game; a lane INSIDE
+// it scouts the game when the shelf is empty). Every other lane — and the
+// no-arg global call the QA path still makes — sees the ladder unchanged.
 //
 // It fetches the issues itself (gh api): warden.sh forbids stdin, and passing
 // 100 issue bodies as one argument rides the ARG_MAX line. READMEs come from
@@ -26,7 +32,7 @@ import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, scoutStage, heldDirs, ownsGap, ownedGapIds } from './lib/idle.mjs'
+import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, scoutStage, squadScoutStage, heldDirs, ownsGap, ownedGapIds } from './lib/idle.mjs'
 import { parseSettled, settledState, listState } from './lib/settled.mjs'
 import { parseSquadsDir } from './lib/squads.mjs'
 
@@ -69,7 +75,10 @@ try {
     // (20 pages = 2000 raw items, board scale is ~145) only bounds a runaway
     // API; a dead page still falls into the fail-closed catch below.
     for (let page = 1; page <= 20; page++) {
-        const raw = execFileSync('gh', [
+        // Repo law (squadgate/criticgate/criticseat/feedbackreplay): the gh
+        // binary is overridable for harness stubs — squadcheck's #10461 proof
+        // pins the verdict with a stubbed issue feed.
+        const raw = execFileSync(process.env.GH || 'gh', [
             'api', `repos/jalfern/retrogames/issues?state=open&per_page=100&page=${page}`,
             '--jq', '[.[] | {pull_request, title, body, labels: [.labels[].name]}]',
         ], { encoding: 'utf8' })
@@ -116,15 +125,35 @@ const shelf = parseRegistry(readFileSync(join(ROOT, 'src/config/games.js'), 'utf
 // claimable feedback the QA lane may take the unowned flagship gap itself, instead
 // of idling while the builder is busy on a queued title. Same NONE-on-failure rule.
 const qaMode = (process.argv[2] || '') === 'qa'
+// #10461 fix 1: `--lane <id>` answers for ONE lane — the squad's own-game
+// scout needs to know WHO is asking, because the #7557 fence is per-lane.
+const laneAt = process.argv.indexOf('--lane')
+const laneArg = laneAt >= 0 && process.argv[laneAt + 1] !== undefined ? process.argv[laneAt + 1] : null
 // #7294: one heldDirs computation serves both builder rungs (weakest + scout).
 const builderHeld = heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa')))
-const stage = qaMode
+const ladder = qaMode
     ? qaIdleStage({ issues, gapsByGame, settled, squadGames })
     : flagshipStage({ gapsByGame, qaIssues, buildingQa, settled, squadGames, allIssues: issues })
       || weakestStage({ games: shelf, qaIssues, heldDirs: builderHeld, settled, squadGames, allIssues: issues })
       // #7294: the written gap list is spent — scout instead of stopping.
       // Builder mode only (see the header): the QA path keeps its NONE.
       || scoutStage({ games: shelf, heldDirs: builderHeld, settled, scoutLog, squadGames })
+
+// #10461 fix 1: the squad's own-game scout — ONLY for a lane ON the squad,
+// ONLY while its shelf is dry, and ahead of every other game (Jon, #10461:
+// "when the squad's shelf is empty that is what it does next, ahead of any
+// other game"). The shelf count is the same open-issue view the fence uses:
+// an open `squad:<game>` issue (PRs were filtered out at the fetch). A squad
+// lane with a wet shelf falls through to the ladder untouched — its work is
+// the shelf itself (squadgate rule 1), which the TARGET ladder claims.
+let stage = null
+if (laneArg && !qaMode) {
+    const sq = squads.find((s) => (s.lanes || []).includes(laneArg))
+    if (sq && !issues.some((i) => i.labels.includes(`squad:${sq.game}`))) {
+        stage = squadScoutStage(squads, laneArg, shelf)
+    }
+}
+if (!stage) stage = ladder
 
 // #7248 visibility: when the answer is NONE, name the listed games that WOULD
 // have been candidates — a listed flagship/shelf game with an unowned gap. The
@@ -136,8 +165,13 @@ const stage = qaMode
 // #7294: the scouting stage answers `SCOUT <GAME>` — no gap index: the
 // session writes the gaps itself (LANES.md rung 6), so there is nothing to
 // point at yet. The warden kicks on SCOUT* exactly like KICK*.
+// #10461 fix 1: `SQUADSCOUT <slug>` is the squad's own-game scout — the
+// name is the squad slug (the session reads the squad store and the registry
+// from it), and the warden kicks on it exactly like SCOUT*.
 const verdict = stage
-    ? (stage.scout ? `SCOUT ${stage.game}` : `KICK ${stage.game} ${stage.index}${stage.weak ? ' weak' : ''}`)
+    ? (stage.squadScout ? `SQUADSCOUT ${stage.game}`
+        : stage.scout ? `SCOUT ${stage.game}`
+        : `KICK ${stage.game} ${stage.index}${stage.weak ? ' weak' : ''}`)
     : 'NONE'
 if (!stage && settled.length) {
     const named = []

@@ -31,6 +31,7 @@ const MUTATE_WHO = args.includes('--mutate-who')
 const MUTATE_ZIG = args.includes('--mutate-zig')
 const MUTATE_CULL = args.includes('--mutate-cull')
 const MUTATE_LANDMARK = args.includes('--mutate-landmark')
+const MUTATE_TRACKCULL = args.includes('--mutate-trackcull')
 const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
@@ -140,6 +141,24 @@ if (MUTATE_LANDMARK) {
         if (landmarkmutat) {
             pull(SHARD)
             console.log('  ..    landmark mutation restored')
+        }
+    })
+}
+// #10447: the trackside skirt — kill the apply line for the named SCENERY /
+// tire-bar families (the pre-fix build WAS this mutant: they rode unnamed with
+// no records, outside every law). The #10447 source pin MUST report a FAIL.
+const TRACKCULL_L = 'for (const t of trackCullables) t.visible = !landmarkCullHit(cx, cz, t.userData.cull, band)'
+let trackcullmutat = false
+if (MUTATE_TRACKCULL) {
+    const tsrc = readFileSync(SHARD, 'utf8')
+    if (!tsrc.includes(TRACKCULL_L)) { console.error('MUTATE_TRACKCULL: trackside skirt apply line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, tsrc.replace(TRACKCULL_L, 'for (const t of trackCullables) t.visible = true'))
+    trackcullmutat = true
+    console.log('  ..    mutated: the trackside skirt is dead — the #10447 pin MUST report a FAIL')
+    process.on('exit', () => {
+        if (trackcullmutat) {
+            pull(SHARD)
+            console.log('  ..    trackcull mutation restored')
         }
     })
 }
@@ -2805,7 +2824,7 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     ok(JSON.stringify(camCulls(300, 0, line)) === JSON.stringify(camCulls(300, 0, line)), 'the law is deterministic')
     const hd = readFileSync(SHARD, 'utf8')
     ok(hd.includes('ch.visible = !camCullHit(cx, cz, c, band)'), 'index.jsx applies the cull law to every prop group each frame')
-    ok(hd.includes('camCullHit, landmarkCullHit, CULL_BIG_R, clampPx } from'), 'index.jsx imports the law from scenery.js')
+    ok(hd.includes('camCullHit, landmarkCullHit, CULL_BIG_R, SCENERY_CULL_R, clampPx } from'), 'index.jsx imports the law from scenery.js')
     ok(hd.includes('const band = Math.abs(nCull.lat) > clampPx + 2'), 'the band opens only past the sim wall clamp — on the line the no-pop law is byte-identical')
     // the pin-escape crane: scout repro (straight into Gulch's first sweeper)
     // pinned the kart at lat 220 and the clamped eye at 227 — inside the thin
@@ -2850,6 +2869,41 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     const scn = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scene.js'), 'utf8')
     ok(scn.includes("t.name = s < 0 ? 'gantryTowerL' : 'gantryTowerR'"), 'buildGantry names the towers so the records can find them')
     ok(scn.includes('t.add(foot)'), 'the foot rides as a tower child — hiding a tower hides its foot, no floating plinth')
+}
+
+// ---- #10447: the trackside naming pass + band-only skirt ------------------------
+// The #8285 loop walks propsGroup only, and rayAt answered `Mesh` for the
+// trackGroup families: the SCENERY cactus/spire items and the tire bars rode
+// unnamed with no footprint record — a run-off eye pinned against one watched
+// it fill the frame (scout witnesses: a red tire-bar sign at 29 km/h with the
+// kart invisible, a brown spire slab across the portrait half, a white strata
+// wall owning the landscape frame). The naming pass gives every family a name
+// and a footprint circle; the skirt is the #10279 band-only landmark law — on
+// the line byte-identical no-pop, past the clamp the eye culls the slab it
+// rides against. rayAt grows a full-chain `vis` flag because three's Raycaster
+// does not skip hidden meshes: without it a census reads already-culled props
+// as the occluders that own the frame.
+{
+    const { SCENERY_CULL_R, camCullHit, landmarkCullHit } = await import('../src/games/CometDriftHD/scenery.js')
+    const { SCENERY } = await import('../src/games/CometDrift/track.js')
+    ok(SCENERY_CULL_R.cactus === 40 && SCENERY_CULL_R.spire === 60, 'the plateau-rim family carries footprint circles keyed by its real kinds (cactus/spire)')
+    ok(SCENERY.length > 0 && SCENERY.every((s) => s.kind === 'cactus' || s.kind === 'spire'), `the live course's scenery is exactly the mapped family (${SCENERY.length} items — a new kind needs an explicit radius, the ||60 fallback is a gap not a law)`)
+    const spire = { x: 0, z: 0, r: SCENERY_CULL_R.spire }
+    ok(landmarkCullHit(45, 0, spire, false) === false, 'on the certified line even a point-blank spire stands — the no-pop law holds byte-identical')
+    ok(landmarkCullHit(45, 0, spire, true) === true, 'past the wall clamp the eye pinned against the spire face culls it — the slab stops owning the frame')
+    ok(camCullHit(109, 0, spire, true) === true && camCullHit(111, 0, spire, true) === false, 'the pop boundary is the measured reach (109 culls, 111 stands at r 60 + the 50 margin)')
+    ok(landmarkCullHit(30, 0, { x: 0, z: 0, r: SCENERY_CULL_R.cactus }, true) === true, 'the slim cactus record culls a point-blank eye too — band-only, not radius-only')
+    const hd47 = readFileSync(SHARD, 'utf8')
+    const sc47 = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scenery.js'), 'utf8')
+    const sn47 = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scene.js'), 'utf8')
+    ok(hd47.includes('for (const t of trackCullables) t.visible = !landmarkCullHit(cx, cz, t.userData.cull, band)'), 'index.jsx applies the band-only skirt to the trackside families each frame')
+    ok(hd47.includes('it.name = `sc-${sc.kind}`'), 'every SCENERY item is named sc-<kind> — rayAt attributes instead of answering Mesh')
+    ok(hd47.includes('it.userData.cull = { x: sc.x, z: sc.y, r: SCENERY_CULL_R[sc.kind] || 60 }'), 'every SCENERY item carries its footprint circle in track px, the same space as the loop')
+    ok(hd47.includes("tireBars.name = 'tireBars'") && hd47.includes('for (const bar of tireBars.children) trackCullables.push(bar)'), 'the tire bars ride under a named group and each bar enters the skirt list')
+    ok(sn47.includes("m.name = 'tireBar'") && sn47.includes('m.userData.cull = { x: b.x, z: b.z, r: 40 }'), 'buildTireBars names every bar and gives it a footprint circle — the red sign witness had neither')
+    ok(hd47.includes("wallLM.name = 'wallL'") && hd47.includes("wallRM.name = 'wallR'") && hd47.includes("plateLM.name = 'plateauL'") && hd47.includes("plateRM.name = 'plateauR'"), 'the terrain ribbons are named — the census can attribute the strata/plateau families instead of guessing at Mesh')
+    ok(sc47.includes("g.name = 'propsGroup'") && sc47.includes('m.name = e.id'), 'the props group and every prop (primitives and shelf clones alike) carry names — no chain reads Scene/Group/Group/Mesh any more')
+    ok(hd47.includes('for (let o = h.object; o; o = o.parent) if (!o.visible) { vis = false; break }'), 'rayAt answers full-chain visibility — three does not skip hidden meshes, so a census cannot read culled ghosts as the occluders')
 }
 
 // ---- #8535: the named chain readout pins --------------------------------
