@@ -211,9 +211,11 @@ if (MUTATE_SEAT) {
 // top. The seat-aim gate below MUST report a FAIL with it dead.
 const SEATAIM_L = 'if (camLift > 0.3 && P.spinT === 0 && (P.offroad || Math.abs(P.lat) > clampPx)) {'
 let seataimmutat = false
+let seataimPrev = null
 if (MUTATE_SEATAIM) {
     const asrc = readFileSync(SHARD, 'utf8')
     if (!asrc.includes(SEATAIM_L)) { console.error('MUTATE_SEATAIM: seat-aim law line not found — probing stale code.'); process.exit(2) }
+    if (!SKIP_BROWSER) seataimPrev = await snapshotServed(modUrlFor(SHARD))
     plant(SHARD, asrc.replace(SEATAIM_L, 'if (false && camLift > 0.3 && P.spinT === 0 && (P.offroad || Math.abs(P.lat) > clampPx)) {'))
     seataimmutat = true
     console.log('  ..    mutated: the runoff seat-aim blend is dead — the seat-aim gate MUST report a FAIL')
@@ -223,6 +225,22 @@ if (MUTATE_SEATAIM) {
             console.log('  ..    seat-aim mutation restored')
         }
     })
+}
+// #8051 delivery proof: the plant only counts once the served bytes prove the
+// browser will be handed the mutated module (the first seat-aim proof ran
+// against a stale dev-server cache — the gates measured the unmutated code
+// and the mutation looked like a no-op).
+if (MUTATE_SEATAIM && !SKIP_BROWSER) {
+    const modUrl = modUrlFor(SHARD)
+    if (seataimPrev == null) {
+        console.error(`MUTATE_SEATAIM: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
+    }
+    if (!(await awaitServedChange(seataimPrev, modUrl))) {
+        console.error(`MUTATE_SEATAIM: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser (no-op mutation, wrong file, or dead server). Restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
 }
 
 // #8051 delivery proof (replaces the #7894 want-string poll): esbuild
