@@ -1697,18 +1697,26 @@ const MystGame = () => {
               WATCH the right corner y12-120 — the page counter starts below the
               tallest stack instead of underneath the chrome. */}
           <div className="absolute left-0 right-0 flex justify-between px-4 py-1 text-[11px] tracking-widest text-amber-100/80 pointer-events-none" style={{ top: 'calc(7.75rem + var(--sat, 0px))' }}>
-            <div><span className="text-red-400">RED {dots(hud.placed?.red || 0)}</span> <span className="text-blue-300 ml-3">BLUE {dots(hud.placed?.blue || 0)}</span></div>
-            <div className="text-right">
-              {heldBy('red').length > 0 && <span className="text-red-400 mr-2">holding R:{heldBy('red').length}</span>}
-              {heldBy('blue').length > 0 && <span className="text-blue-300 mr-2">holding B:{heldBy('blue').length}</span>}
+            {/* #10390 round 23 — the phone HUD read law: the carry chips are
+                adjacent <span>s, so with no whitespace between them there is
+                no soft-wrap opportunity and the right item's min-content is
+                the whole run — at 390 css px it overflowed the viewport by
+                ~313 px, clipped mid-word, while the dots squeezed to a
+                vertical stack. The right item is now a wrapping flex row
+                (gap-x-2 keeps the desktop spacing the mr-2 gave) and the
+                dots refuse to wrap; mystviewcheck pins both. */}
+            <div data-huddots className="shrink-0 whitespace-nowrap"><span className="text-red-400">RED {dots(hud.placed?.red || 0)}</span> <span className="text-blue-300 ml-3">BLUE {dots(hud.placed?.blue || 0)}</span></div>
+            <div data-hudcarry className="flex min-w-0 flex-wrap justify-end gap-x-2">
+              {heldBy('red').length > 0 && <span className="text-red-400">holding R:{heldBy('red').length}</span>}
+              {heldBy('blue').length > 0 && <span className="text-blue-300">holding B:{heldBy('blue').length}</span>}
               {/* #9251 item 2 — the carried-items readout: what the hand holds
                   beyond pages. Render-only; the flags do the talking. */}
               {(hud.carry || []).map((c) => (
-                <span key={c.key} data-carry={c.key} className={`mr-2 ${c.kind === 'gear' ? 'text-amber-300/90' : CARRY_TONE[c.key] || 'text-amber-100/80'}`}>
+                <span key={c.key} data-carry={c.key} className={c.kind === 'gear' ? 'text-amber-300/90' : CARRY_TONE[c.key] || 'text-amber-100/80'}>
                   {c.kind === 'gear' ? `⚙${c.age}` : CARRY_LABEL[c.key] || c.key}
                 </span>
               ))}
-              {AGE_LIST.filter((a) => hud.links?.[a]).map((a) => <span key={a} className="text-emerald-300/70 mr-2 uppercase">{a}</span>)}
+              {AGE_LIST.filter((a) => hud.links?.[a]).map((a) => <span key={a} className="text-emerald-300/70 uppercase">{a}</span>)}
             </div>
           </div>
           {/* #8920 — on a phone the pad owns the bottom band; --vcpad-h (published

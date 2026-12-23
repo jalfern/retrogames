@@ -137,9 +137,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-23T14:40:00Z",
-    "found": 0,
-    "note": "scout (SCOUT MYST rotation #23, #10390, slot a): played as a player on desktop and phone (v3 driver legs — real keys, real touch, real clicks, 0 pageerrors); six stumble surfaces chased to ground — the message band's bottom strip disproved as a tap dead zone by a 112-pose geometry scan on both form factors (worst burial 31% = selChair's loose bbox edge on the phone, desktop max 17%, nothing >=60% buried; every spot's dressed face stays clickable, and --vcpad-h lifts the band above the pad whenever it is drawn), the cave seam's refusal = the obsNote progression gate by design (chain pinned by mystplay/mystcheck), portrait's degraded frame = the declared mode (#1147), the stick zone's left-half = the deferred #10159 finding, the cave's flat wall = #10326-3's gpu3090-owned surface, the degenerate 48432px pick + nav desync = driver artifacts. found: 0 — record shipped, no game code owed.",
+    "last": "2026-12-23T15:21:00Z",
+    "found": 1,
+    "note": "scout (SCOUT MYST rotation #23, #10390, slot a): played as a player on desktop (1280x720) and phone (390x844) with real keys, real mouse and real touch — full middle tour on real clicks (dock, cliff path, landing's palm illusion, cabin, tower door, Mechanical, matchbook, library, shelf note, fireplace burn, Selenitic flight, order-gated sounding stones, moon, home) and the rocket leg (seam, silo, board, ignite, all six ride phases, both endings); 0 pageerrors. Found: 1 — the phone HUD row overflow: at 390 css px the late-game carry + age-chip run (adjacent <span>s, no wrap opportunity) measured 579 px wide, right edge at 638 of 390, clipped mid-word, while the RED/BLUE page dots squeezed to a 66px three-line stack; a phone player could not read their carry or linked Ages. SHIPPED (#10390, slot a): right item is a wrapping flex row (gap-x-2 keeps desktop spacing), dots refuse to wrap (shrink-0 whitespace-nowrap); mystviewcheck pins both on its own 390x844 page at worst-case carry (nearRocket); proven red by hand (66px / 638-of-390, the only two failures), 111/111 green after, mystcheck 1246/0 held. Ruled out this leg as driver or design, not gaps: the 'scrim outside-click' (probe coordinate outside the letterbox — inside it all three close paths work), the tower door's shut-tight (palm reveal gate by design), the stone buzz (order gate by design), the rocketDoor 48432px offscreen pick (tapBoxes proxy artifact).",
     "issues": [
       "#10011",
       "#10012",

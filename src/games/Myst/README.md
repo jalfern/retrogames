@@ -352,6 +352,42 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #23, #10390, slot a, 2026-12-23): found: 1
+
+Played as a player on desktop (1280x720) and phone (390x844), real keys, real
+mouse, real touch: the full middle tour on real clicks (dock, cliff path, the
+landing's palm illusion — the tower door's key — stairs, cabin, tower door,
+belfry, the Mechanical book, the matchbook, library, the shelf note, the
+fireplace burn, the Selenitic flight, the sounding stones with their
+order-gated buzz, the moon view, home) and the rocket leg (seam, silo, board,
+ignite through landed — all six ride phases — then the surface and Atrus
+endings); the safe panel opened, Escape-closed, reopened and outside-click-
+closed; frames judged against the look page (silo, Mechanical, Selenitic,
+moon, both endings). 0 pageerrors across every run. Ruled out on this leg,
+all driver or design, not gaps: the "scrim does not close on an outside
+click" was a probe coordinate landing outside the letterboxed game area (the
+scrim spans x 124-1156 at 1280x720; inside it, all three close paths work);
+the tower door's "shut tight" is the palm reveal gate by design (the solver's
+chain passes it); the stone buzz is the order gate by design; the rocketDoor
+48432px offscreen pick box is a tapBoxes proxy artifact.
+
+1. **On a phone the late-game HUD row was unreadable: the carry + age-chip
+   run overflowed off the right edge, clipped mid-word, while the RED/BLUE
+   page dots squeezed to a three-line vertical stack.** The chips are
+   adjacent `<span>`s with no whitespace between them, so there is no
+   soft-wrap opportunity: at 390 css px the right flex item's min-content is
+   the whole run and it measured 579 css px wide — right edge at 638 of 390 —
+   past the viewport, while the dots wrapped to 66px tall. A phone player
+   could not read their own hand or their linked Ages in the late game.
+   **SHIPPED (#10390, scout round 23, slot a)**: the right item is now a
+   wrapping flex row (`gap-x-2` keeps the desktop spacing the `mr-2` gave)
+   and the dots refuse to wrap (`shrink-0 whitespace-nowrap`), with a
+   `mystviewcheck` pin on its own 390x844 page parked at the worst-case carry
+   (`nearRocket`): the dots stay on one line and nothing passes the
+   viewport's right edge. Proven red by hand before the fix (66px tall, right
+   edge 638 of 390 — the only two failures in the suite); 111/111 green
+   after, `mystcheck` 1246/0 held.
+
 Scout notes (SCOUT MYST rotation #22, #10331, slot c, 2026-12-23): found: 2
 
 Played as a player on desktop (1280x720) and phone (390x844 portrait and
