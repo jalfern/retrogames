@@ -921,24 +921,24 @@ brain gate). See the GP README for the full seat design and mutant history.
     `cometdrifthdscenerycheck` grows to 101 gates (+19); two new mutants
     (single-sponsor collapse, bunting sag into headspace) must die; the
     #502 landmark gate now expects `gulch:arch corkscomb:dune` (#740 law).
-- **OPEN — the chase camera has no occlusion law for trackside scenery:
-  off-course, props swallow the eye on all three form factors** (scout slot a
-  2026-12-23, #10431 rotation round 11): three witnesses, one disease. The
-  desktop manual leg (real keys, GULCH) ran wide right and a red trackside
-  sign filled the frame with the kart invisible behind it at 29 km/h, 22
-  lengths back; the 390x844 portrait leg (left into the dirt) put a brown
-  slab across the left half of the frame with the kart half off the bottom
-  edge; the 844x390 landscape leg (right into the pit buildings) parked the
-  eye at a white `#ffffff` scenery wall 19u out that owned 60% of the frame
-  while the kart stuck at 13 km/h against the building. `rayAt` at the pose
-  names the occluders only `Mesh | Scene/Group/Mesh` — the scenery carries no
-  names, and unlike the #10279 gantry (which rides `trackGroup` outside the
-  #8285 props-only cull loop) these are unnamed `propsGroup`-family meshes
-  with no cull record, so the #10279 fix shape — a footprint cull record per
-  named prop plus a band-only skirt — is the right law but needs a naming
-  pass over the scenery builders first. Too big to root-cause inside a scout
-  time-box; the repro is seated: `reset(7)`, skip the countdown, 120 ticks of
-  gas, 60 of gas+right, 25 straight, then `rayAt(0,0)` / `rayAt(0,-0.5)`.
+- **SHIPPED — the chase camera had no occlusion law for trackside scenery:
+  off-course, props swallowed the eye on all three form factors** (#10447;
+  scout slot a witnesses 2026-12-23, #10431 rotation round 11): the SCENERY
+  cactus/spire items and the tire bars rode `trackGroup` unnamed with no
+  footprint record — outside the #8285 props-only loop, and `rayAt` answered
+  them only `Mesh | Scene/Group/Mesh`. The naming pass gives every family a
+  name (`sc-<kind>`, `tireBar`, the ribbons `wallL/R` + `plateauL/R`, the
+  props group and each prop) and a footprint circle; the skirt is the #10279
+  band-only landmark law — on the line byte-identical no-pop, past the clamp
+  the eye culls the slab it rides against. `rayAt` grows a full-chain `vis`
+  flag (three's Raycaster does not skip hidden meshes — a census used to read
+  culled ghosts as the occluders) and a `nearEye` hook answers the visible-
+  chain mesh boxes within a radius of the eye. `cometdrifthdcheck` grows 14
+  gates + one mutant (`--mutate-trackcull` kills the skirt apply and must
+  die). The seated repro stays: `reset(7)`, skip the countdown, 120 gas, 60
+  gas+right, 25 straight, then `rayAt(0,0)` / `rayAt(0,-0.5)`. The eye-past-
+  the-footprint pose (the landscape witness at 19u) belongs to the #8542
+  camCap/crane laws, already gated — not to the footprint skirt.
 - **OPEN — the phone legs render a broken frame, and the phone audit
   cannot see it** (scout slot c 2026-12-17, #7294 rotation): at the 390x844
   portrait viewport the race frame comes back BLACK on the default backend

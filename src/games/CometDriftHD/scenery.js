@@ -202,6 +202,11 @@ export const CAM_CULL_MARGIN_PX = 50
 // sand-skim (~216px). The thin line-side family (barrier/tire walls at
 // 250-252px) never culls: hiding them at the skim would pop mid-race.
 export const CULL_BIG_R = 100
+// #10447: footprint circles (px) for the SCENERY plateau-rim family — the
+// naming pass gave the cactus/spire (hoodoo rock) names and records like any
+// prop; the skirt is band-only (the landmark law), so these only ever cull
+// for an eye past the wall clamp — on the line they stand, byte-identical.
+export const SCENERY_CULL_R = { cactus: 40, spire: 60 }
 // band: the chase camera is past the sim's 216px wall clamp — a run-off
 // escape or a spin pin, the poses #8542's skirt cap parks at ~wallLat+20,
 // INSIDE the thin line-side band (barrier/tire walls at 250-252px). Out
@@ -479,11 +484,13 @@ export function makePropShadow(radius) {
 // Build the primitive dressing for a plan into a fresh group (browser).
 export function buildTracksidePrimitives(plan) {
     const g = new THREE.Group()
+    g.name = 'propsGroup' // #10447: the naming pass — a census chain used to read Scene/Group/Group/...
     g.userData.isProps = 1
     for (const e of plan) {
         const m = primitiveProp(e.id, e.i * 31 + e.side * 7)
         m.userData.ph = 1
         m.userData.phId = e.id
+        m.name = e.id // #10447: rayAt names the occluder instead of answering `Mesh`
         m.userData.cull = { x: e.wx, z: e.wz, r: (e.r || 60) * e.scale } // #8285
         const p = T.pts[e.i % T.N]
         m.position.set(e.wx * S, e.baseY - 0.05, e.wz * S)
@@ -522,6 +529,7 @@ export async function attachShelfProps(plan, group, alive = () => true) {
         if (!src) continue
         const m = src.clone(true)
         m.userData.keepGeo = 1
+        m.name = e.id // #10447: the naming pass — shelf clones get the prop's name too
         m.userData.cull = { x: e.wx, z: e.wz, r: (e.r || 60) * e.scale } // #8285
         const p = T.pts[e.i % T.N]
         m.position.set(e.wx * S, e.baseY - 0.05, e.wz * S)
