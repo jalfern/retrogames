@@ -792,7 +792,11 @@ const ok = (name, cond, extra = '') => {
             !/bottom: 'calc\(12\.5rem \+ var\(--sab, 0px\)\)', left: 'calc\(0\.75rem \+ var\(--sal, 0px\)\)'/.test(vSrc17))
         const aSrc17 = readFileSync(new URL('../src/games/TalkMeDown/art.js', import.meta.url), 'utf8')
         ok('BLACK has a casing sheath and a lifted lit variant (source pin)',
-            /wireCase: \{ 5: '#565b63' \}/.test(aSrc17) &&
+            // #10295 re-pin: #10273 (bfaa19e) re-toned the unlit BLACK sheath
+            // off the steel to #6b727b and shipped; the pin kept the pre-#10273
+            // hex, so this law has read red on main since. Law unchanged —
+            // sheath exists, lit variant lifted — hex follows the shipped art.
+            /wireCase: \{ 5: '#6b727b' \}/.test(aSrc17) &&
             /wireCaseHi: \{ 5: '#aeb4bd' \}/.test(aSrc17) &&
             /wireHi: \[[^\]]*'#9aa0aa'\]/.test(aSrc17) &&
             /const cs = lit \? P\.wireCaseHi\[color\] : P\.wireCase\[color\]/.test(aSrc17))
