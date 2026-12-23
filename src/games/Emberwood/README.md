@@ -239,6 +239,19 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-23, #10197 round 19) The colporter's HEART CONTAINER was a
+  repeat buy.** The vale's law says one container for 400 embers, and the shop
+  guards its other one-time goods in words ("YE ALREADY CARRY A SHIELD",
+  "YE ALREADY CARRY THE EMBER BLADE") — but the container had no guard: with a
+  farmed purse a player bought it twice on real keys (max hearts 3→4→5, 800
+  embers drained, "HEART CONTAINER — HEART UP!" toasting the second sale while
+  the panel kept the row live), so hearts grew without bound and the HUD's
+  heart row stopped meaning anything. — **CLOSED by this PR**: `stepShop`
+  refuses a second container in the established idiom ("ONE HEART CONTAINER PER
+  TRAVELER", charged nothing), the purchase stamps `flags.heartBox`, the flag
+  rides `saveState`/`loadState` and the hash, and `emberwoodcheck` gates the
+  refusal + the save round-trip (proved able to fail: the guard removed by
+  hand, 484 pass / 2 fail, restored).
 - **(scout 2026-12-22, #10124 round 18) Two of the four boss lairs taught
   nothing before the fight.** THE MAW and THE CINDER WYRM carried no bossHint
   sign in the lair OR in the antechamber that walks into them, while the
@@ -919,3 +932,24 @@ Ruled out here, so round 19 does not re-hunt them:
 
 The top gap shipped with this record: the two untaught boss lairs now teach at
 their antechambers, and the invariant gate keeps them that way.
+
+## Scout notes (SCOUT EMBERWOOD rotation #19, #10197, slot e, 2026-12-23): found: 1
+
+The between-fight legs rounds 17–18 never walked were played on real keys with
+zero pageerrors: the town economy (the panel opened by walking into the 24 px
+hail radius and facing the keeper — the blade bought for 150 and its re-buy
+guard verified, the shield refused at 50 embers with NOT ENOUGH EMBERS), the
+colporter's secret panel (HEART CONTAINER bought twice — the gap above, built
+and shipped in this same session), save/continue across a real page reload (a
+mid-dungeon save; the reloaded attract offered CONTINUE LAST JOURNEY and L
+restored screen, embers and kit exactly), the gale's charge (hold-B converts
+at tick 12 with the #1063 frustum squeeze and the galecharge particle tell;
+the bow's drawCue stays bow-only by design), tap-B bombs on a real 90 ms hold,
+and the phone leg (390x844 tap-to-start; the BOMB chip held through a CDP
+touch fires galecharge + gust). found: 1 — the repeat-buyable HEART CONTAINER
+(top gap, built + shipped same session). Ruled out: the blade/shield re-buy
+guards and the short-coin refusal work; the save/continue persists; the gale
+charge carries its #1063 tell; the phone BOMB chip's static label is wording,
+not a mechanic; this round's first two driver runs failed on their own
+artifacts (a px-vs-tile goto and sub-tick synthetic presses — the round-17/18
+laws re-confirmed), never on the game.

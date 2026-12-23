@@ -789,13 +789,22 @@ function arcScript(seed) {
     stepSim(hooded, inp({ ap: true }))
     stepSim(hooded, inp({ ar: true }))
     ok(hooded.shop.open && hooded.shop.id === 'colporter', 'the Ember Blade reveals the colporter')
-    hooded.score = 500
     hooded.shop.sel = 3
-    stepSim(hooded, inp({ ap: true }))
-    ok(hooded.hero.max === 4 && hooded.score === 100, 'the colporter sells a heart container for 400 embers (+max heart, embers paid)')
+    // #10197: short coin is tested on the still-unbought offer — the ownership
+    // guard (one per traveler) sits above the coin law, the shop's own idiom.
     hooded.score = 5
     stepSim(hooded, inp({ ap: true }))
     ok(hooded.msg === 'NOT ENOUGH EMBERS', 'the colporter refuses short coin')
+    hooded.score = 500
+    stepSim(hooded, inp({ ap: true }))
+    ok(hooded.hero.max === 4 && hooded.score === 100, 'the colporter sells a heart container for 400 embers (+max heart, embers paid)')
+    // #10197: one container per traveler — the README's law, the shop's own
+    // re-buy idiom. A second buy is refused in words and charges nothing.
+    hooded.score = 900
+    stepSim(hooded, inp({ ap: true }))
+    ok(hooded.hero.max === 4 && hooded.score === 900 && /ONE HEART CONTAINER PER TRAVELER/.test(hooded.msg || ''), "the colporter's HEART CONTAINER is one per traveler — the second buy says so and charges nothing (#10197)")
+    const h2 = createSim(3)
+    ok(loadState(h2, JSON.parse(JSON.stringify(saveState(hooded)))) && h2.flags.heartBox === true && h2.hero.max === 4, 'the one-container flag rides the save (#10197)')
     const keeper = talk('ow-11', 5, 2, 'up')
     ok(keeper.shop.open && keeper.shop.id === 'shop', 'the town keeper still runs the Ember Shop menu')
     const s = createSim(5)

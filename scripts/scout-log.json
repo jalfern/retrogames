@@ -80,13 +80,14 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-22T21:50:00Z",
-    "found": 2,
-    "note": "scout (SCOUT EMBERWOOD round 18, #10124, slot e): played the deep layer round 17 left at rest, on real keys across four desktop legs + two phone legs, zero pageerrors — bomb cracked ck-e1 from the adjacent tile, potion heal, colporter panel + buy + leave, wyrm entry aggro measured (1.25 s first hit = #7392 grace by law), hawk roost strike, and the Hollow King chain end to end (steel clank, gust-on-open-vents lesson, both vents sealed, mantle peeled, bare-core steel). found: 2 — (1) THE MAW and THE CINDER WYRM lairs taught nothing before the fight (no bossHint sign in lair or antechamber; the Maw clank silent) while hawk/king teach by convention: BUILT — signs at d1-e2/d2-f3 (7,1) + derived invariant gate in emberwoodcheck, proved able to fail; (2) timed messages survive a room transition (vent-seal message read in the king lair), recorded not built. Ruled out: wyrm aggro (#7392 design), bomb radius law, king chain works, colporter/potion/bow work (leg-1 misses were sub-tick synthetic presses), round 17 eight surfaces stand.",
+    "last": "2026-12-23T02:00:00Z",
+    "found": 1,
+    "note": "scout (SCOUT EMBERWOOD round 19, #10197, slot e): the between-fight legs rounds 17-18 never walked, on real keys, zero pageerrors - town economy (panel via the 24 px hail radius + facing: blade bought for 150 with its re-buy guard verified, shield refused at 50 with NOT ENOUGH EMBERS), the colporter panel (HEART CONTAINER bought twice on real keys: max hearts 3-4-5, 800 embers drained, the second 'HEART UP!' toast = the gap), save/continue across a real reload (mid-dungeon save; CONTINUE + L restored screen/score/kit), the gale charge (tick-12 conversion, #1063 frustum squeeze + galecharge tell; drawCue stays bow-only by design), tap-B bombs on a real 90 ms hold, phone 390x844 (tap-to-start; BOMB chip held via CDP touch fires galecharge + gust). found 1 - the repeat-buyable HEART CONTAINER, BUILT + SHIPPED same session (one-per-traveler guard in stepShop, flags.heartBox riding save + hash, emberwoodcheck refusal + save-round-trip gates, mutation-proved). Ruled out: blade/shield guards + short-coin refusal work; save persists; gale has its #1063 tell; the BOMB chip's static label is wording; the first two driver runs died on driver artifacts (px-vs-tile goto, sub-tick presses), not the game.",
     "issues": [
       "#9799",
       "#10059",
-      "#10124"
+      "#10124",
+      "#10197"
     ]
   },
   "GrindCity": {
