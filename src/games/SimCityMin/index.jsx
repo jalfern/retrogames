@@ -483,6 +483,19 @@ const SimCityMinGame = () => {
             } else if (T.RES <= c.t && c.t <= T.IND) {
                 const base = ['#3a5a6b', '#274a5e', '#33465e', '#1e3a4e'][Math.min(3, c.lvl)]
                 ctx.fillStyle = base; ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6)
+                // #10444 the look page's care sentence promised seeded masonry
+                // grain on the grown lot and the base was still the flat four-
+                // tone fill: three dark and two light speckles in the same rgba
+                // register as the roof lip and flank, so the lot's wall reads as
+                // laid masonry at play scale (docs/ART.md #3 — texture, not
+                // flat fill). Seeded via tileRand like every grain on the map.
+                ctx.fillStyle = 'rgba(0,0,0,0.22)'
+                ctx.fillRect(px + 4 + (tileRand(x, y, 80) % 19), py + 5 + (tileRand(x, y, 81) % 17), 2, 1)
+                ctx.fillRect(px + 6 + (tileRand(x, y, 82) % 15), py + 12 + (tileRand(x, y, 83) % 10), 2, 1)
+                ctx.fillRect(px + 22 + (tileRand(x, y, 84) % 3), py + 8 + (tileRand(x, y, 85) % 13), 1, 2)
+                ctx.fillStyle = 'rgba(255,255,255,0.07)'
+                ctx.fillRect(px + 5 + (tileRand(x, y, 86) % 17), py + 9 + (tileRand(x, y, 87) % 12), 2, 1)
+                ctx.fillRect(px + 16 + (tileRand(x, y, 88) % 8), py + 20 + (tileRand(x, y, 89) % 4), 2, 1)
                 // #4741 facades, not flat slabs (docs/ART.md #3): light falls from
                 // the left — a roof lip on the lot, a darker right flank on each
                 // tower — and seeded lit windows, so a district reads as a lit
@@ -511,6 +524,32 @@ const SimCityMinGame = () => {
                 for (let k = 0; k * 4 + 5 <= h2; k++) {
                     ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(px + 15, t2 + 3 + k * 4, 7, 1)
                     if (tileRand(x, y, 30 + k) % 3) { ctx.fillStyle = WIN[(x + y + k + 1) % 2]; ctx.fillRect(px + 16, t2 + 1 + k * 4, 2, 2) }
+                }
+                // #10444 the look page's care sentence also promised stack smoke
+                // on industry — the one motion channel the page allows outside
+                // fire and water, and the city spent none of its allowance. A
+                // LIT works wears a brick stack off its taller tower with three
+                // puffs that rise and drift on the river's 24-tick breath: the
+                // chimneys say "working" at play scale, so a district reads as
+                // industry and not as orange chips. Deterministic in tk like the
+                // water glint (#3887), seeded so no two stacks twin, and unlit
+                // industry keeps its stack dark — #7743's law: a dead district
+                // stops reading as a live one. Puffs may rise past the tile's
+                // top edge; rows paint top-down, so the smoke lands OVER the
+                // neighbour above, which is what a chimney does.
+                if (c.t === T.IND && c.lit) {
+                    const sx = px + 6 + (tileRand(x, y, 91) % 3)
+                    const stop = t1 - 3
+                    ctx.fillStyle = '#7a5a3a'; ctx.fillRect(sx, stop, 3, 4)
+                    ctx.fillStyle = '#5e4028'; ctx.fillRect(sx, stop, 3, 1)
+                    const breath = Math.floor(tk / 24) % 2
+                    const drift = (Math.floor(tk / 24) + x + y) % 4
+                    ctx.fillStyle = 'rgba(214,214,222,0.50)'
+                    ctx.fillRect(sx + 1 + ((drift + breath) % 2), stop - 3, 3, 2)
+                    ctx.fillStyle = 'rgba(180,180,192,0.34)'
+                    ctx.fillRect(sx + ((drift + breath + 1) % 3), stop - 6, 2, 2)
+                    ctx.fillStyle = 'rgba(150,150,164,0.22)'
+                    ctx.fillRect(sx + ((drift + breath) % 2), stop - 8, 2, 2)
                 }
             }
             // #6081 standing water: a drowned lot keeps the river's own pixel
