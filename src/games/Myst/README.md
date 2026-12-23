@@ -1648,3 +1648,46 @@ exact, Space links back, zero pageerrors); screenshots of the final approach,
 the mid-arrival card and the settled SIRRUUS/ACHENAR cards on 5180. The
 Spectator/phone/landing legs flaked on this box with a different failing set
 per run — advisory, unrelated code paths, rerun once per rule 3 and moved on.
+
+## Scout notes (SCOUT MYST rotation #20, #10211, slot e, 2026-12-23): found: 1
+
+Played as a player on desktop (1280x720) and phone (390x844, touch): cold-load
+attract, Enter to start, pickAt-verified clicks along dock -> cliffPath ->
+landing (the palm illusion's reveal) -> stairTop -> library, the shelf note
+read, a real browser reload mid-run, and the trap book at every pose the
+library can turn to. What the round turned up:
+
+- **Fixed — the library hub dressed its puzzles on the wrong wall.** nodes.js
+  authors redBook at yaw -35, blueBook at +35, pedestal at 0 (the book wall
+  the arrival pose faces), but the builder dressed the lecterns and pedestal
+  on the door wall (-z) and the hearth at +z against an authored 90. Players
+  met the consequence two ways: at arrival the hub's puzzles stood behind the
+  lens while the cone law kept insisting they were in front (keyboard focus
+  could "use" an invisible book), and at the pose that framed the books the
+  cone excluded them — so a click on a plainly visible book fell through to
+  outLibrary's pick plane and walked the player out to the stairway. The 1993
+  contract (#9859: a spot answers the mouse where it sits on screen) needs the
+  dressing and the authored heading to be one heading: the books, pedestal and
+  hearth are now dressed at their authored yaws (the lecterns flank the rug at
+  +/-35 degrees, the pedestal a stand mid-rug, the hearth on the east wall with
+  its fire light and candles), and a new `mystviewcheck` hub gate pins it —
+  every pose's cone drawn where the cone points. Mutation-proved: put the red
+  book back on the door wall and the gate goes red on `t0:redBook`.
+- **Recorded, not built — stairTop's cabinDoor never draws.** The cone lists
+  the cabin door at the pose that faces it, but the dressed door mesh projects
+  into no pose's frame: a mouse click at the stair top cannot enter the cabin
+  (the keyboard cone can). The same misplacement class as the hub bug; the hub
+  gate is scoped to the library and this waits its turn.
+- **Recorded, not built — cliffPath's marker2/marker3 sit off their authored
+  yaws.** The stele meshes are built near -10 degrees where nodes.js authors
+  -24 (marker2): at the poses the cone lists them they do not answer a click
+  where a player aims.
+- **Recorded — the motion census froze four views.** Canvas hashes at t+1.3s
+  against t+3.6s across all 28 nodes: 24 breathe; cabin, selGate, selTop and
+  stoneObservatory stand still. The look page promises one living mechanism
+  per world; these four wear none.
+- Verified green this round: expedition-notebook continuity across a real
+  reload (node, flags and message kept), the phone tap law (18/18), the sound
+  census (all 28 views wear an ambience bed, 13 sea views wear swell), and the
+  trap book's voice when clicked where it sits ("...fath... rrrr... thhh
+  wrriten a book...").

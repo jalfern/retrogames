@@ -1158,16 +1158,25 @@ const BUILDERS = {
         bk.userData.noPick = true
       }
     }
-    const rb = mesh(new THREE.BoxGeometry(0.9, 0.12, 0.62), mat(TX.pageR), -3.4, 1.3, -5.6, g)
-    rb.rotation.set(-0.5, 0.6, 0); rb.userData.spot = 'redBook'
-    mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.2), mat(TX.wood), -3.4, 0.6, -5.6, g)
-    const bb = mesh(new THREE.BoxGeometry(0.9, 0.12, 0.62), mat(TX.pageB), 3.4, 1.3, -5.6, g)
-    bb.rotation.set(-0.5, -0.6, 0); bb.userData.spot = 'blueBook'
-    mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.2), mat(TX.wood), 3.4, 0.6, -5.6, g)
-    const hearth = mesh(new THREE.BoxGeometry(2.6, 2.4, 1), mat(TX.stoneD), 0, 1.2, 6.6, g)
+    // Scout round 20 — the dressed stands sat on the DOOR wall (-z), mirrored
+    // from the yaws nodes.js authors (redBook -35, blueBook 35, pedestal 0):
+    // the cone law put the books in front at the arrival pose while the meshes
+    // stood behind the lens, and at the pose that framed them the cone excluded
+    // them — a click on a plainly visible book fell through to outLibrary's
+    // pick plane and walked the player out to the stairway. The 1993 contract
+    // (#9859: a spot answers the mouse where it sits on screen) needs the
+    // dressing and the authored heading to be the same heading.
+    const rb = mesh(new THREE.BoxGeometry(0.9, 0.12, 0.62), mat(TX.pageR), -3.55, 1.3, 5.08, g)
+    rb.rotation.set(-0.5, Math.PI - 0.6, 0); rb.userData.spot = 'redBook'
+    mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.2), mat(TX.wood), -3.55, 0.6, 5.08, g)
+    const bb = mesh(new THREE.BoxGeometry(0.9, 0.12, 0.62), mat(TX.pageB), 3.55, 1.3, 5.08, g)
+    bb.rotation.set(-0.5, Math.PI + 0.6, 0); bb.userData.spot = 'blueBook'
+    mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.2), mat(TX.wood), 3.55, 0.6, 5.08, g)
+    const hearth = mesh(new THREE.BoxGeometry(2.6, 2.4, 1), mat(TX.stoneD), 6.6, 1.2, 0, g)
+    hearth.rotation.y = Math.PI / 2
     hearth.userData.spot = 'fireplace'
     const fireLight = new THREE.PointLight(0xff7a30, 8, 14)
-    fireLight.position.set(0, 1, 6); g.add(fireLight)
+    fireLight.position.set(6, 1, 0); g.add(fireLight)
     fireLight.userData.flicker = true
     // #8203 — the room's warm source: a hearth wash that reaches the shelves,
     // the ladder mouth and the pedestal, and a stand light over each book so
@@ -1179,9 +1188,9 @@ const BUILDERS = {
     // the cabin's band without blowing the pedestal pool.
     const wash = new THREE.PointLight(0xffb870, 36, 30)
     wash.position.set(0, 3.6, 0); g.add(wash)
-    for (const sx of [-3.4, 3.4]) {
+    for (const sx of [-3.55, 3.55]) {
       const standLit = new THREE.PointLight(0xffd9a0, 2.4, 8)
-      standLit.position.set(sx, 2.3, -5.6); g.add(standLit)
+      standLit.position.set(sx, 2.3, 5.08); g.add(standLit)
     }
     // #9181 — the shell law's other half: no single centre light can reach a
     // radius-7 shell without scorching the floor under it, so the walls get
@@ -1200,17 +1209,17 @@ const BUILDERS = {
       const sconce = new THREE.PointLight(0xffc270, 8, 13)
       sconce.position.set(Math.sin(a) * 5.6, 4.7, Math.cos(a) * 5.6); g.add(sconce)
     }
-    const ped = mesh(new THREE.CylinderGeometry(0.5, 0.7, 1, 8), mat(TX.stoneD), 0, 0.5, -1, g)
+    const ped = mesh(new THREE.CylinderGeometry(0.5, 0.7, 1, 8), mat(TX.stoneD), 0, 0.5, 4.2, g)
     ped.userData.spot = 'pedestal'
     const ladder = mesh(new THREE.BoxGeometry(1, 4.4, 0.12), mat(TX.wood), -6, 2.2, 0.5, g)
     ladder.rotation.y = 1.57; ladder.userData.spot = 'ladderDown'
     const rug = mesh(new THREE.CircleGeometry(2.6, 16), new THREE.MeshStandardMaterial({ color: 0x5a1f1a, roughness: 1, map: TX.pageR }), 0, 0.03, 1.6, g)
     rug.rotation.x = -Math.PI / 2; rug.userData.noPick = true
-    for (const [bx, bz] of [[2.2, 4.4], [2.6, 4.9]]) crate(g, bx, 0.3, bz, 0.9, 0.5)
-    barrel(g, -2.6, 0.4, 4.6, 0.8)
-    for (const cx of [-1.05, 1.05]) {
-      mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.34), mat(TX.brass, { metalness: 0.5 }), cx, 2.57, 6.45, g).userData.noPick = true
-      const flame = mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffe9a0, emissive: 0xffb040, emissiveIntensity: 1.6 }), cx, 2.78, 6.45, g)
+    for (const [bx, bz] of [[4.9, 1.5], [5.3, 2.1]]) crate(g, bx, 0.3, bz, 0.9, 0.5)
+    barrel(g, -4.6, 0.4, 1.8, 0.8)
+    for (const cz of [-1.05, 1.05]) {
+      mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.34), mat(TX.brass, { metalness: 0.5 }), 6.45, 2.57, cz, g).userData.noPick = true
+      const flame = mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffe9a0, emissive: 0xffb040, emissiveIntensity: 1.6 }), 6.45, 2.78, cz, g)
       flame.userData.flicker = true; flame.userData.noPick = true
     }
   },
