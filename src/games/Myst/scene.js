@@ -290,8 +290,16 @@ function dressSea(group, id, anim) {
   // density and the cap grew).
   for (const [fx, fz, fi] of foamLine(id, 1.5, 200)) {
     const w = 1.7 * foamScale(fx, fz, id)
+    // #10346 — the shore wash wore hard-edged cards: two to four units from a
+    // seat the 1.5-3.4 x 0.9 rectangles plastered the player's feet as flat
+    // pale sheets (cool grey over water, warm beige over sand, white where the
+    // pulse peaked) while the ground ahead read grained and true. The puff now
+    // wears the #5056 smear idiom's soft alpha — a wash at every distance, not
+    // a card — and stops writing depth so it cannot cut an edge into the ground
+    // behind it. The seat law, the pulse and the pure foamAt sampling are
+    // untouched; only the puff's own ink changed.
     const f = mesh(new THREE.PlaneGeometry(w, 0.9),
-      new THREE.MeshBasicMaterial({ color: 0xeaf4ee, transparent: true, opacity: 0.25 + 0.35 * fi, fog: true }),
+      new THREE.MeshBasicMaterial({ color: 0xeaf4ee, transparent: true, opacity: 0.25 + 0.35 * fi, alphaMap: smearAlphaTex(), depthWrite: false, fog: true }),
       fx, prof.water + 0.04 + seaSwell(fx, -fz, -FOAM_LAG, id) + shoreSwash(fx, fz, id) * 0.9, fz, group)
     f.rotation.x = -Math.PI / 2
     f.userData.noPick = true

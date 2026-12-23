@@ -379,19 +379,32 @@ distinct player-facing messages read; zero pageerrors across every run.
    red at 1244 pass / 1 fail) or a deleted clone goes red; 1245/0 green
    after. Before/after frames: the beach mid-ground and cliff foot wear
    grain where they wore patches.
-2. **The beach foreground still wears smooth pale quads over the grained
-   ground — a third flat layer the terrain and chop hides do not own.** With
-   the fix above the mid-ground, cliff foot and boat read as grained ground,
-   but the foreground third of the beach frame keeps hard-edged smooth quads
-   (cool grey, warm beige, a white patch) — and they survive `hide(400)`
-   (every terrain field gone, the sea bare) and `hide(96)` (chop sheet gone),
-   so they are neither the heightfield nor the chop: a third flat layer
-   seated over the shore that the layer hides never named. A player standing
-   at the opening puzzle still sees flat patches at their feet while the
-   ground ahead reads true. Carried open with the layer-hide evidence; the
-   next rotation should name the mesh (the beach builder's own planes are
-   accounted for: sea, hull, barrels, crates, tufts, boulder, three steles,
-   gulls) and seat or texture it.
+2. ~~**The beach foreground still wears smooth pale quads over the grained
+   ground — a third flat layer the terrain and chop hides do not own.**~~
+   With the fix above the mid-ground, cliff foot and boat read as grained
+   ground, but the foreground third of the beach frame keeps hard-edged
+   smooth quads (cool grey, warm beige, a white patch) — and they survive
+   `hide(400)` (every terrain field gone, the sea bare) and `hide(96)` (chop
+   sheet gone), so they are neither the heightfield nor the chop. **SHIPPED
+   (#10346, slot c)** — the layer was named by elimination a layer-hide could
+   never name: a world-position mesh dump plus a colour hide proved the quads
+   were the foam puffs of `dressSea`'s waterline ring (`foamLine(id, 1.5, 200)`,
+   colour `eaf4ee`, 1754 instances island-wide). The layer hides could never
+   catch them twice over: their widths are continuous hash values
+   (`1.7 * foamScale`, never an exact 400/96/2400) and build-time flags miss
+   them because all 15 view groups pre-build at startup. The puffs were
+   correctly seated on the coast but, two to four units from a seat, their
+   1.5-3.4 x 0.9 hard rectangles plastered the player's feet — cool grey over
+   water, warm beige over sand, white where the pulse peaked. The fix is the
+   puff's own ink only (seat law, pulse and pure `foamAt` sampling untouched):
+   each puff now wears the #5056 smear idiom's soft alpha (`smearAlphaTex`,
+   memoised) and `depthWrite: false`, so the waterline reads as a wash of surf
+   at every distance instead of a field of cards — the beach foreground reads
+   as shore wash over grained sand. A `mystcheck` pin names the law
+   (mutation-proved: full revert of the material went red at 1245 pass / 1
+   fail; 1246/0 green after). Before/after frames: the hard sheets at the
+   feet and along the waterline are gone in both the desktop and phone beach
+   legs; cliffPath, dock, selSound regression legs unchanged.
 
 Scout notes (SCOUT MYST rotation #19, #10146, slot e, 2026-12-22): the island
 was played as a player would, with fresh eyes on the surfaces the solve run
