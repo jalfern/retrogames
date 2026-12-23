@@ -34,7 +34,13 @@ export const STAGES = [
             { x: 7.6, y: 8, c: 0xffb03c, w: 1.6, h: 0.4 },
         ],
         midground: [
-            { t: 'disc', x: 0, y: 8.3, z: -12.9, r: 2.2, c: 0xf2e6c8, e: 0.32 },
+            // #10268: the moon used to sit dead-center (x 0) right behind the HUD
+            // timer plate — its cream edge bled around the plate and put the
+            // most-read element in the frame inside a halo. Fighting-game HUD
+            // convention keeps the timer column clean, so the moon rides the left
+            // sky instead (the torii keeps the center line); same height, same
+            // size, same emissive — composition only.
+            { t: 'disc', x: -4.8, y: 8.3, z: -12.9, r: 2.2, c: 0xf2e6c8, e: 0.32 },
             { t: 'torii', x: 0, z: -12.4, s: 1.55, c: 0x7a2a2a },
             { t: 'lantern', x: -5.6, y: 5.7, z: -12.2, r: 0.5, c: 0xffb04a, e: 1.6 },
             { t: 'lantern', x: 5.6, y: 5.7, z: -12.2, r: 0.5, c: 0xffb04a, e: 1.6 },
