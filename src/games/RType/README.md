@@ -486,6 +486,34 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #25, #10439, slot c, 2026-12-23): the
+first-time-player leg — where round 24 did not look. Played as a player
+would on real input only (real keys on desktop, real CDP touch on both phone
+legs): a 12 s attract dwell over the living colony (card, cycling message and
+the demo flying itself), then a 150 s organic desktop run — thirteen honest
+deaths into the mercy flicker, the fork portal turning at the Phase-1 gate
+and the straight road taken, Phase-1's heart killed mid-field at t=39 s, the
+Phase-2 fortress fought twice (8/8 cores), two CONTINUE windows taken by a
+real key, BOMB/POD/WEAR presses landing, zero pageerrors. The phone legs
+played the thumb way: 390x844 (tap-to-start, the 100x100 d-pad in all five
+directions, FIRE tap and 650 ms hold charging 0->40, BOMB 3->2 with a live
+burst, POD inert with no shell) and 844x390 (no RotateHint standing, the
+180x180 steer zone, FIRE hold charging 0->38), zero pageerrors. A focused
+five-hold probe with a keydown trace settled the one odd read: the d-pad's
+horizontal arrows dispatch and move the hull at hull speed both ways — the
+flat horizontal trails of the thumb session were the death window and the
+left-edge clamp, not a pad. **Found: 0.** Ruled out by play and probe: the
+horizontal d-pad "dead" read (dispatch + movement proven live, the artifact
+class the rounds already named); the STAGE 1 OUTER SPACE banner over the
+colony interior (wording, out of mandate — round 19's ruling stands); the
+two blue-cased boxes beside a mercy ship in a death frame (capsule-class
+sprites — the S.E.E.D. case and its crystal variant — clean, never buried);
+a CONTINUE taken between probe samples by the run's own fire-tap (the
+cabinet takes any key, #7717 law); the PILOT OUT frame reading without pips
+(the word replaces the pips by law, #8757); the second hull at the run's
+opening (the R-Type II co-op default, Jon's multiplayer rule, round 13's
+ruling stands).
+
 Scout notes (SCOUT R-TYPE rotation #24, #10408, slot c, 2026-12-23): the
 three bosses fought under real-key fire — rounds 14–19 photographed them,
 this round played them — plus the run's music state machine watched end to

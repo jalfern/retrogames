@@ -33,9 +33,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-23T15:02:11Z",
+    "last": "2026-12-23T16:55:00Z",
     "found": 0,
-    "note": "scout round 24 (#10408, slot c): the three bosses fought under real-key fire — rounds 14-19 photographed them, this round played them — plus the run's music state machine watched end to end, all on real input (real keys on desktop, real CDP touch on both phone legs), zero pageerrors on all seven legs, baseline 520/520 green. PHASE-1's maw fought to a kill (closed->opening->open, core chipping 12->0 under tap-fire + held charge, heat 123->617); Dobkeratops walked in and died as authored (mouth opening->open, hp 20->0, snake tenant 0.08->1 head sweeping the lane, whip clock /77->/3); the taken road's wound fought both bodies (first dies to the maw hp 30->0 whip rear/32->rear/24; the beyond form answers ring->wave->lance across beats 1-5, hp 36->0) and both gates cleared. Music held its three laws: silent attract (#7730/#3018), rtype bed riding the run (step 12->39), ducking to 0.15 on pause (#3047). Organic desktop run re-confirmed the spectate law live (three honest deaths into the colony wall, PILOT OUT t~12s, CPU wing carries PHASE-1 core 12->0 to leg 2 with the seat dark); phone legs re-confirmed the pad (five thumb-width actzone chips, 100x100 portrait d-pad / 180x180 landscape steer zone, FIRE hold climbs charge 63->70 on touch) and the BOMB purse on a living hull (3->2->1->0, one tap one bomb, echo-dedup holding — the flat 3->3 read is the death window, purse gated on the living hull). Found: 0. Ruled out: the fought bosses (all three resolve as authored under real keys), run music bed + pause duck (#3047), CPU-wing spectate in live play (#2971), BOMB purse on touch (death-window artifact), both phone fits + touch charge hold (re-confirmed).",
+    "note": "scout round 25 (#10439, slot c): the first-time-player leg — 12 s attract dwell, a 150 s organic desktop run on real keys (thirteen honest deaths, fork portal at the Phase-1 gate, Phase-1 killed at t=39 s, Phase-2 fought twice, two CONTINUE windows taken, bombs/pod/wear landing, zero pageerrors) and both phone legs on real CDP touch (d-pad five directions, FIRE tap + held charge, BOMB/POD chips), plus a focused keydown-trace probe proving the horizontal d-pad dispatches and moves at hull speed — the flat horizontal trails were the death window and the left clamp. Found: 0. Ruled out: the horizontal pad read (artifact), the STAGE 1 OUTER SPACE banner (wording, round 19), the blue-cased boxes in a death frame (capsule-class sprites), a CONTINUE taken by the run's own fire-tap (#7717 any-key law), the PILOT OUT frame without pips (#8757 law), the opening second hull (co-op default).",
     "issues": [
       "#9996",
       "#10002",
@@ -48,7 +48,8 @@
       "#10333",
       "#10347",
       "#10374",
-      "#10408"
+      "#10408",
+      "#10439"
     ]
   },
   "Arkanoid": {
