@@ -4640,6 +4640,7 @@ export function buildCity(scene) {
         grp.position.set(Math.cos(k.a) * k.r, y, Math.sin(k.a) * k.r)
         grp.rotation.y = k.ry
         grp.scale.setScalar(k.s)
+        grp.userData.fadeEntry = k // #10454 L11 — the ring's own column, by identity (FADE_PROPS carries the same entry)
         if (k.kind === 'tree') {
             const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.17, 1.7, 6), trunkMat)
             trunk.position.y = 0.85
@@ -5445,6 +5446,7 @@ export function buildCity(scene) {
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
             grp.rotation.y = c.ry
             grp.scale.setScalar(c.s)
+            grp.userData.fadeEntry = c // #10454 L11 — the kit's own corridor column, by identity
             if (c.kind === 'palm') {
                 // #8972 — the sheet's palm, drawn to the bar: a trunk that
                 // leans and tapers ring by ring, a crown shaft, and a crown
