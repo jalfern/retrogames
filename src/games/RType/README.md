@@ -486,6 +486,38 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #20, #10297, slot d, 2026-12-23): the
+surfaces rounds 18–19 left unplayed, flown live with real keys and real
+taps — not fixture photographs. Played as a player: a desktop verb run in
+the colony (pulse volley, both charge arms to tier 3 and the lance loosed,
+O capsule caught and the docked throw loosed, M capsule armed, force pod
+attached → WEAR to the tail → deployed → recalled, S/D capsules, BOMB spent
+from the purse), the leg-2 twin-core fortress battle flown to the core room
+(ARMOUR gauge counting 8/8 → 1/6, the gaped wall glowing red), the leg-3
+bridgehead with the mouth tenant at full stretch and the whip's crack, the
+second road's gate under its WARNING banner, and the finale end to end —
+curtain, the ride-home drift, the card's message stack and THE END over the
+hairline frame. The phone was played both ways: 390x844 portrait and
+844x390 landscape, every pad chip tapped (FIRE, POD, THROW, WEAR, BOMB over
+the dpad, tap-to-start), verbs reading clean on both. Seat two dropped in
+mid-run with WASD+F, burned a hull, came back, and handed the seat to the
+CPU with V. Zero page errors across every leg. **Found: 0.** Ruled out by
+play and probe: the throw pressed while the orb still flies (law — only a
+docked orb throws; a driver-timing read, not a rule); WEAR pressed while
+the pod deploys (law — the mount flips only while attached, sim.js wear
+branch; ordering artifact); the tail-worn shell grinding away after a
+deploy at the left wall (the documented left-wall pod law, `pod.x < camX -
+6` → podlost, meeting the invincible rig's parked hull — rule intact); the
+phone BOMB chip "dead" (the driver's CDP touchEnd carried no touch point,
+so the chip's release never saw its touch; a well-formed tap spends the
+purse 3→2 — all five chips live); the SEAT-2 banner on a leg-2 photograph
+(the CPU wing's join announcement plus the standing `SEAT 2 : WASD+F`
+invitation — presentation, canon); seat two inheriting the CPU hull's mercy
+state on drop-in (law — the flag flips on the flying hull, S4's "the wing
+reads as bait"; the README's drop-in promise is key discoverability only);
+the pink bar beside a LASER frame (the engine's own lance palette #ff5a7a
+in flight, canon). Round 19's ruled-out list stands.
+
 Scout notes (SCOUT R-TYPE rotation #19, #10256, slot c, 2026-12-23): the
 fresh-hunt surfaces only — rounds 12–18's closed surfaces left untouched.
 Played as a player: a desktop real-keys leg-1 run (the colony's walls are
