@@ -3036,6 +3036,38 @@ export function drawContinue(ctx, secs, tick) {
     labelOut(ctx, hint, Math.round((W - textWidth(hint, 1)) / 2), 158, Math.floor(tick / 24) % 2 ? '#fff' : '#9fb3e8', 1)
 }
 
+// #10324 round-18: the cabinet's ranking beat — the arcade's high-score table
+// with initials entry, between the fall and the CONTINUE ask. Eight rows, the
+// run's score blinking in at its rank with the live initials under a gold
+// cursor; the hint strip names both entry idioms (type, or cycle on the pad).
+// Pure overlay: the frozen street stays behind the veil, like CONTINUE's.
+export function drawScores(ctx, table, entry, secs, tick) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)'
+    ctx.fillRect(0, 0, W, H)
+    const title = 'HIGH SCORES'
+    labelOut(ctx, title, Math.round((W - textWidth(title, 2)) / 2), 26, '#ffd98a', 2)
+    labelOut(ctx, String(Math.max(0, Math.min(9, secs))), 300, 30, '#9fb3e8', 1)
+    // the display list: the table with the pending row spliced in at its rank
+    const rows = [...table.slice(0, entry.rank), { i: entry.chars.join(''), s: entry.score, mine: true }, ...table.slice(entry.rank)].slice(0, 8)
+    for (let i = 0; i < rows.length; i++) {
+        const r = rows[i]
+        const y = 52 + i * 15
+        const beat = Math.floor(tick / 14) % 2
+        const ink = r.mine ? (beat ? '#ffd98a' : '#ffffff') : '#d9dde2'
+        labelOut(ctx, String(i + 1), 92, y, ink, 1)
+        labelOut(ctx, r.i, 112, y, ink, 1)
+        const s = String(r.s)
+        labelOut(ctx, s, 216 - textWidth(s, 1), y, ink, 1)
+        // the cursor rides the slot being typed — gold on the row's own beat
+        if (r.mine) {
+            ctx.fillStyle = beat ? '#ffd98a' : '#9fb3e8'
+            ctx.fillRect(112 + entry.slot * 6, y + 9, 5, 1)
+        }
+    }
+    const hint = 'UP-DN CYCLE - A-Z TYPE - SPACE OK'
+    labelOut(ctx, hint, Math.round((W - textWidth(hint, 1)) / 2), 190, Math.floor(tick / 24) % 2 ? '#fff' : '#9fb3e8', 1)
+}
+
 // #2863 join juice — the arcade shouted a new player into the game; so does
 // the cabinet. A blue flare pops ON the taking seat (bright cross, then four
 // bracket corners springing outward) under a blinking PLAYER 2. Pure juice:

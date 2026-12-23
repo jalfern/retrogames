@@ -70,9 +70,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 10, #10272, slot d): player pass desktop+storm+phone; found 1 \u2014 the picker never taught its seat verbs (R rider / C 2P taught nowhere in-app); built a picker legend line + registry controls entry, proven by couchcheck browser legs + tidalcheck pins"
   },
   "DoubleDragon": {
-    "last": "2026-12-23T06:19:00Z",
-    "found": 0,
-    "note": "scout round 17 (#10275, slot b): played as a player \u2014 desktop 1280x720 real keys: attract, the #2891 movie, street->site->factory->hideout->Willy->ropes->ending card->LOOP 2 street (score carried); phone 390x844 AND 844x390 landscape legs on the drawn pad (walk/punch/kick/jump actuate in both orientations); two-human leg on keyboard and over the LinkPads relay (pad1 drives Billy, pad2's A seats Jimmy HUMAN and drives him \u2014 #2860 drop-in holds on the wire). found 0 \u2014 ruled out by time-series probes: the curtain law (street resets to spawn truth 24/40 one second after the movie ends), cabinet spawn order at every spawn site including the loop home, the duel death that spent a life (blind mashing hit by Williams \u2014 legitimate), the per-chapter table re-stock and the carrier-pays law on death (#7775), the landscape cluster/edge overlap (#10073 sanctioned side-band, chips translucent, playfield centre clear); zero page errors on every leg.",
+    "last": "2026-12-23T09:30:00Z",
+    "found": 1,
+    "note": "scout round 18 (#10324, slot a): played as a player - long-horizon attract (30 samples over 150 s, demo loops street stage 1 clean, zero page errors), hiscore-surface study (a scored run writes the legacy hi key but no table ever appears), boss-tells trace on the chief (walks 6.5 s without attacking, then the field resets - traced, then closed: the roster/AI layer is the port's most scout-polished part, twins #7775 volley+fury pair-law confirmed present, not worth pursuing), game-over/hiscore reachability (killBilly alone never ends the run - the Jimmy CPU carries on, S4 law; killAlly after it reaches gameover). found 1 - the cabinet's ranking ceremony was missing entirely: the 1987 board stops a qualifying run at a HIGH SCORES table with initials entry before the CONTINUE ask; this port had only a bare GAME OVER banner and a lone hi number. Shipped in the same session: the HIGH SCORES beat (8-row localStorage table, initials entry by type-or-cycle, 10 s window, canvas tap signs, table-then-continue order, legacy hi follows the best row).",
     "issues": [
       "#10275",
       "#10014",
@@ -87,7 +87,8 @@
       "#10154",
       "#10193",
       "#10230",
-      "#10252"
+      "#10252",
+      "#10324"
     ]
   },
   "Emberwood": {
