@@ -1,90 +1,75 @@
-# forge lane e — 2026-12-23 session wrap (12:09Z start, 3h box; slot e / M5 Studio 3)
+# forge lane d — 2026-12-23 session wrap (slot d / M5 Studio 2, ~3h box)
 
 ## Shipped this session
 
-- **EMBERWOOD scout round 23 — played as a player, found 1, built + shipped
-  (#10370, PR #10376, merged 3955ef7; prod proof: the deployed Emberwood
-  chunk carries the dark water law). Issue closed `shipped`.** The warden's
-  tick answered `SCOUT EMBERWOOD`; the
-  ladder re-run at claim time still answered it (no steer, no red-main, no
-  player feedback bug, no game-queue, no `bug`; the four open `building`
-  scouts are SSX ×2, DOUBLE DRAGON, SUPER MARIO BROS — no lane inside
-  Emberwood, none on Jon's settled/paused list).
-- **The legs (dev server :5183, headless Chrome, real key/touch events):**
-  desktop 1280×720 ×3 — the first hour on real keys (cold attract with its
-  cycling teach lines and no CONTINUE without a save, fresh journey in town,
-  the elder's gift with the POTION x1 HUD count, the shop panel with
-  unaffordable rows dimmed and a 0-ember buy refused in the panel's own
-  words, B closing it), the dark dungeon on real feet (the wood's warp
-  taking a walking hero into BRAMBLE HOLLOW I, blind combat with the swing
-  arc and hurt fx live, the death card naming both paths, the revive at the
-  dungeon mouth at two hearts, save/continue across a reload resuming the
-  saved tick, the pause pager's journey map on 4/4), and the Maw's lair with
-  a sixty-second real-key fight; phone 390×844 ×2 — tap-to-start, the
-  65×65 POTION/BOMB/ACT chips, a CDP stick drag moving the hero 22 px under
-  real touch (`[data-vc="fixedstick"]`, not the float-stick variant), the
-  full-HP drink no-op, the pager. Zero pageerrors on every leg.
-- **found: 1 — the cave's ponds wore the vale's midday water** (top gap,
-  built + shipped same session): every torch-dark room carried one cold,
-  bright slab — the underground pond drew the vale's pale daylight tint at
-  full strength plus a full-opacity sun sheen, sun glints and white sunlit
-  foam, against the look page's "dungeon screens flip to torch-orange in
-  near-dark". Fix on the #8268 region-tint pattern: dark screens wear a
-  torch-warm tint + faint ember emissive, foam dims to a torch-lit lap
-  (per-strip opacity scale `draw()` multiplies in), and no sheen or glints
-  underground. `water()` reports `tint` + `glint`; `emberwoodcheck` gates
-  both ways (cave: no sheen/glints/own tint/foam laps; vale: glare keeps) —
-  green on the clean rerun, and proved able to fail (`&& !dark` stripped off
-  the sheen guard: the cave sheen leg went red at sheenOp=0.794, restored).
-- **Ruled out so round 24 does not re-hunt them:** the hard-edged lit tile
-  cage around the hero in dark rooms is #8488's designed floor seam; the
-  dungeon playfield is not small (viewW 350 on every screen — the band reads
-  small because the cave skirt's spires sit dark-on-dark); a "shop panel
-  stuck behind the pause card" was this driver pressing A beside the
-  wandering keeper; plate, crack, block and husk all read in the dark; the
-  Maw death loop and the failed switch-door leg were driver contamination
-  (revive puts the hero at the mouth; the driver never re-entered).
-- **Advisory note:** both `emberwoodcheck` runs carry three fails on legs
-  unrelated to this diff (bow draw-ring fade/lock pair, #9357 bubble
-  timeout) — render-clock fades on a page shared with builds/lint, the
-  contamination-eaten class round 22 recorded. Rule 3: rerun once and move
-  on; the required check is `static` alone. Recorded on the PR.
-- **No polish pass filed:** #10309 (QA — EMBERWOOD: polish pass) closed
-  08:13Z today and the scout rotation now carries the game's polish work —
-  re-filing would invent work the scout law forbids. Deviation noted here
-  and on the issue, the lane-c precedent (#10357) shape.
+- **SUPER MARIO BROS (ORIGINAL): 1-2 piranha plants (#10383, PR #10389).**
+  Merged this session as **575c870** — the never-dry stage's POLISH claim,
+  answered the warden kick (`KICK SUPER MARIO BROS (ORIGINAL) 0 weak`). The
+  cart's pipe-dwellers now ride 1-2's three pipes (cols 35, 128, exit 168) on
+  the RISE/OUT/SINK/GONE timer (22/72/22/64 ticks ≈ 3.2 s), staggered by the
+  level def's `delay`. The cart's gate holds a plant while Mario stands on or
+  beside its pipe; the hitbox is exactly the emerged part (`h = round(26·out)`,
+  sprite clipped at the pipe lip from the same number); never stompable,
+  shell-immune, fire kills for 200 and gone for good. Spawn scans the grid for
+  the pipe top — never a hard-coded height. 1-1 stays plant-free (faithful).
+  Look: SMC's own grammar on the pipe's own palette (pipe-green head, 2px
+  sunlit cap, white lips on a black mouth, 4px stem with a light edge) —
+  nothing copied from the sibling title.
+- **Proof (four legs, live on :5182, real key events, `__feedbackInfo`
+  telemetry):** gate (plant home for 3.2 s on the rim); cycle (two full
+  RISE/OUT/SINK/GONE passes, max-head series `26,25,19,13,7,1,0,5,11,17,22,26,
+  20,15,8,2,0`); contact hurts (`big/h0 → small/h6` at head emergence, never a
+  stomp, lives and plants intact); fire kill (jump-throw over the lip, +200,
+  plants 3→2). Each leg patched only the setup (spawn level/position/form; leg
+  2 also gate-off + delayed rise) — the mechanics under test are committed
+  code; TEMP-PROOF markers reverted, tree verified clean before push.
+- **README:** piranha engine notes; honest-gaps bullets 1–2 carry SHIPPED
+  markers the gap parser declines (`parseGaps` verified: 3 gaps left —
+  Starman #0, tripwire #1, roster #2, indices stable); Verify section
+  corrected — `mariocheck` boots the SIBLING title, not this build (round-22's
+  note was right) — with the `__feedbackInfo` plants/plantOut telemetry line.
+- Gates: eslint on the touched file, `lint:mario`, `lint:fps`, `lint:ai`,
+  `npm run build` — all green. `src/config/games.js` untouched (#10371/#10378
+  owns the registry relabel).
+- No automatic polish pass filed: README bullets 3–5 are the ranked
+  machine-visible polish list; a duplicate filing would own those builder-work
+  gaps under QA shape (#2910). Round-22 precedent (shipped SMC item, no pass).
 
-## Lessons for the next slot-e session
+## Lessons for the next slot-d session
 
-- The portrait stick zone is `[data-vc="fixedstick"]`; `[data-vc="stick"]`
-  is the float-stick variant and reads null in portrait — a drag leg guarded
-  on it silently skips.
-- After a revive the hero is at the dungeon mouth: a combat loop that keeps
-  circling judges the mouth's own cinderlings, not the boss. Re-enter before
-  judging a boss, or read the boss's state under a frozen clock.
-- Re-read `npcs()` per approach — the keeper wanders; a single atomic
-  approach misses, and a swing (A) beside him re-opens the trade card (the
-  panel "stuck" behind a later screenshot is the law, not a bug).
-- `water()` exposes tiles/sheenOp/tint/foam/glint for render gates;
-  `foliage()` carries its own foam/glint counts — don't cross the wires.
-- A greedy tile walker in a hostile room gets knocked off its tiles by live
-  enemies; walk verbs there need the frozen clock or a kit that survives.
+- **Max-head telemetry conflates plants.** `plantOut` is the tallest emerged
+  head across plants; with pipes more than a screen apart (1-2's are 1488 px
+  apart) only one plant is ever camera-active, so a single plant's cycle is
+  what the series shows — fine for proof, but read the geometry before
+  expecting staggered multi-plant patterns. The honest gradient window (one
+  plant sinking while another rises) depends on the delays; with 0/45/90 on a
+  180-tick cycle the max never globally hits 0 in steady state.
+- **A proof bot's walk path is part of the experiment.** Walking left off the
+  test pipe dropped Mario into the col 30–31 pit — the death respawn reset the
+  plant timers and poisoned the cycle sample (`livesStayed3` is the
+  contamination detector; add it to every leg). Walk where the level is flat
+  and the enemies can't reach you (the koopa at col 40 is walled off to the
+  pipe's right side; col 33 is outside the gate zone and enemy-free).
+- **Read the state snapshot AFTER the mechanic can fire.** Leg 2's first run
+  sampled `s0` at t≈21 ticks while the plant hurt big→small at t≈1–2 — the
+  transition was already gone by the first read. Delay the trigger past the
+  snapshot (a TEMP delay patch), or sample from the trigger tick.
+- **forge-merge from a background shell piped through `tail` once produced an
+  empty output file and did not merge**; re-running unpiped worked. Run the
+  merge chain without a swallowing pipe.
+- `gh pr create` output ends in a hint block; confirm with `gh pr list
+  --head <branch>`. The `pull_request` CI event attached normally this session
+  (the #7267 drops did not recur — still check `gh run list` after every push).
 
 ## Next queued game
 
-- The warden's rotation kick (#7294) carries the next scout; this slot owns
-  no open ladder item. No open `waiting-jon` questions block anything.
+- The warden's rotation kick carries the next item; this slot owns no open
+  ladder item. Remaining SMC gaps are ranked in the README (Starman, tripwire
+  exit, roster) — all machine-visible, none claimed. No open `waiting-jon`
+  questions block anything.
 
 ## Open questions
 
 - none filed this session.
 
-## Wrap facts
-
-- Dev server :5183 stopped with `scripts/devstop.sh` (never pkill).
-- Worktree detached at origin/main by `scripts/forge-merge.sh` (remote branch
-  gone, local branch deleted, mergeclean done) — ready for the next session.
-- Slot c's parked report (13:10:59Z) folded-checked at wrap: no open
-  questions to carry.
-
-DEPTH: lane=e work=#10370 peak=203946 compactions=0
+DEPTH: DEPTH: lane=d work=#10383 peak=214646 compactions=1
