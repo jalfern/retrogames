@@ -4657,9 +4657,16 @@ driver runs, zero pageerrors. Found 2, built both (render-only):
   speed) kept reading. Caught on camera at squall 56%: masthead gone, trick
   card washed. Built: the masthead wears the pop line's hard-shadow idiom (a
   1 px black offset plus a soft dark glow), so it reads on the dark storm sky
-  AND on a flash-lit white one. Proof: the squall-56% frame (before, masthead
-  invisible) vs `22-storm-flash-*.png` (after, masthead reading through the
-  strike).
+  AND on a flash-lit white one. Proof, same sky and one variable:
+  `29-wash-before.png` (bare pale line, swallowed — the squall-56% swallow
+  again) vs `28-wash-after.png` (shadowed, reading). The pair is pinned by a
+  DEV-only `__tidalTest.flash(v)` hook, same family as `cap()`/`step()`: it
+  holds the shader's own `uFlash` at strike strength because no capture
+  latency fits the natural 0.31 s wash — measured: shot latency 230–280 ms,
+  CPU throttle stays above the catch-up floor or starves the renderer, and
+  `captureScreenshot` waits on the main thread, so a spin-freeze cannot feed
+  it either. A pinned frame is the sanctioned art at full strength, not a new
+  effect.
 - **The portrait attract tagline orphaned its last word.** At 390 px the race
   tagline wrapped as "… 3 LAPS · ◀ ▶ TO / PICK" — one word alone on its own
   line under the chip stack, on every portrait visit. Built: `text-balance`

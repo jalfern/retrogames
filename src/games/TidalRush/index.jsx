@@ -3068,6 +3068,14 @@ const TidalRushGame = () => {
                 press: (code) => { keys.add(code); if (screenRef.current !== 'play') { for (const c of keys) swallow.add(c); startRace() } },
                 release: (code) => { keys.delete(code); swallow.delete(code) },
                 setPad: (o) => Object.assign(padRef, o),
+                // #10249 scout r9 proof: pin the storm's lightning flash (DEV-
+                // only, same family as cap()/step()/pose()). The strike's wash
+                // lives 0.31 sim-seconds and no capture latency fits it, so a
+                // render-only screenshot cannot catch one naturally; the shader
+                // reads this very gs.flash as uFlash (art.js), so a pinned
+                // frame is the sanctioned art at full strength, not a new
+                // effect. Pass a number to hold, null to release (it decays).
+                flash: (v) => { gs.flash = typeof v === 'number' ? v : 0 },
                 // #6168 rung 32: scale the series cap (DEV-only). No natural
                 // session reaches 512 (measured: race ≈104 sends and ends;
                 // attract plateaus ≈67–69), so the cap-path legs prove the
