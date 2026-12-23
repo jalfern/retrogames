@@ -1,70 +1,75 @@
-# forge lane c — 2026-12-23 session wrap (slot c / M5 Studio 1, ~3h box)
+# STATE — forge lane d (M5 Studio 2)
+
+Round 22, session of 2026-12-23 (capwatch 13:22 UTC).
 
 ## Shipped this session
 
-- **DOUBLE DRAGON scout round 19 (#10367) — played as a player, found 1,
-  shipped the fix in the same session (PR #10369). **Merged this session as
-  d508651** — the forge-merge chain cleared `static` just after the box closed
-  and finished the merge and the cleanup (remote branch gone, lane re-detached
-  at origin/main). The merge closed the issue; `building` → `shipped` done at
-  wrap.** Warden kick answered `SCOUT DOUBLE DRAGON`; the ladder
-  re-run at claim time agreed (no steer / red-main / feedback / game-queue /
-  bug — the board did not fill). Legs, headless Chrome, real events only:
-  desktop 1280×720 (attract cycle, the #2891 movie, the street fight — punches,
-  jump, air kick, head-butt, the ROCK in hand and its gauge-band label, the
-  chain popup; the drain to GAME OVER into the #10324 HIGH SCORES ceremony
-  with initials typed on real keys, signed, the CONTINUE ask, a score-carrying
-  resume; the zero-score run that skips the table; the pause card; the
-  marian-free cheer into the ending card and LOOP 2) and phone 390×844
-  portrait + 844×390 landscape on real CDP touch (tap-to-start, d-pad
-  hold-walk, PUNCH trades, jump + air kick). Zero page errors on every leg.
-- **The gap: on a landscape phone the pad-type chip parked on the 1UP/HI row.**
-  After a portrait→landscape rotation the `PAD · D-PAD` chip sat in the top
-  chrome band over the canvas for the whole session. The #8880 chip-home law
-  was right in the pure (padtypecheck pinned it); the LIVE measurement was
-  stale — the game re-lays-out its canvas on its own rAF AFTER the last
-  resize fired, so `measureFit` kept the portrait rect. **Fixed:** a
-  ResizeObserver on the canvas box re-measures the fit when it moves (setStage
-  guard keeps a no-op move from looping; the callback rides a ref so lint's
-  declaration rule holds). Measured: chip docks the left letterbox (12,129)
-  compact at 844×390 at +0.3/+1.0/+3.0 s post-rotation; portrait untouched.
-  **Pinned:** padtypecheck's #10367 source pin — pull `ro.observe(cv)` by hand
-  and it goes red naming the issue (fail-once proven), restore and 187/187.
-- **Ruled out, not gaps (README round-19 section):** the portrait dead band
-  (#9218, by design per round 2); the landscape cluster overlap (#10073
-  sanctioned); the clock's zero-costs-a-life rule (#8994); the pause card's
-  faint watermark ghost (#2899 alpha-0.9 backdrop); a transient three-dot cue
-  above the lead dragon mid-fight that did not reproduce across three probes —
-  a watch item, not a bullet (a scout never invents work from one frame).
-- Scout record: `scripts/scout-log.json` `DoubleDragon` → last 2026-12-23,
-  found 1, one-line note; committed with the PR. Gates: eslint clean on both
-  touched JS files, `npm run build` green (10.2 s), padtypecheck 187/187.
+- **#10355 merged** (from #10349, SHA bfc4337): SUPER MARIO BROS (ORIGINAL)
+  fire flower + Fire Mario + fireballs. Item-table flower slots (1-1 col 22
+  row 5 + col 78, 1-2 col 18 + col 104) with the cart's small-Mario rule
+  (wiki-verified post-build: small+flower → Super only, Fire+hit → straight
+  to small, two fireballs, B/run button throws — Mario Wiki + TMK guide +
+  the 1985 booklet all agree). White-hat/shirt + red-overalls fire form;
+  16-tick cooldown, bouncing balls, kill walkers / flip shells, die on
+  walls. Proven live through `__feedbackInfo` (form fire → fires capped at
+  2 → goomba hit → form small, no life lost) + screenshots.
+- Split out before merge: the pad A-face relabel (says FIRE, jumps) →
+  **#10371**. A `src/config/games.js` touch is shared code: `static` fans
+  out to the ~176-step whole-game sweep (~30-40 min on a busy pool);
+  dropping it kept the merge inside the cap on a main that moved twice
+  mid-session.
 
-## Lessons for the next slot-c session
+## Scouted this session (#10349, SCOUT SUPER MARIO BROS (ORIGINAL) round 1)
 
-- A pure law can be perfectly pinned while its live inputs go stale: probe
-  the DOM-measured inputs AFTER the event that breaks them (a rotation), not
-  only on a fresh load — a fresh landscape boot measured fine and hid the bug.
-- `statepark park <slot>` copies the WORKING STATE.md to the parked paths —
-  never run it while the main checkout's STATE.md is foreign (a forge-merge
-  cleanup re-detach restores it): it overwrites the parked report with the
-  foreign content. Park right after writing, and check the parked head before
-  trusting it later.
-- A fresh landscape load mounts the pad only after tap-to-start: probing the
-  pad before that reads `chip: null` — that is mount order, not a missing pad.
-- Synthetic `PointerEvent` dispatch does not seat tap-to-start the way CDP
-  `Input.dispatchTouchEvent` does; use real touch events for anything that
-  rides the tap path.
-- `gh pr create` output can end in a gh hint block; confirm the PR with
-  `gh pr list --head <branch>` before assuming the create failed.
+Played as a player on real keys: attract, desktop run (stomp/coin beats,
+three deaths into the col-19 goomba, respawn + game-over), phone 390x844
+(tap-to-start, stick drag, A-face click) and 844x390 landscape. Zero page
+errors on every leg. Five new honest-gaps bullets in
+`src/games/SuperMarioClassic/README.md`, ranked:
 
-## Next queued game
+1. fire flower/fireballs — **shipped this session**
+2. 1-2 piranha plants (pipes inert here; cart has 4 in 1-2; 1-1 plant-free
+   is faithful) — **next build**
+3. Starman (hidden brick in each level in the cart)
+4. 1-2 ends on a column tripwire, not a pipe you enter
+5. 1-2 roster: red koopa (turns at edges) + DK-style lifts missing
 
-- The warden's rotation kick (#7294) carries the next scout; this slot owns no
-  open ladder item. No open `waiting-jon` questions block anything.
+`scripts/scout-log.json` records the scout (key `SuperMarioClassic`, found 5).
 
-## Open questions
+## Notes for the next session on this lane
 
-- none filed this session.
+- **Top gap: bullet 2, 1-2 piranha plants.** The sibling SUPER MARIO has a
+  full plant implementation to reference for *mechanics* (RISE/OUT/SINK/GONE
+  cycle, never emerge while Mario is on/beside the pipe, fire-only kill,
+  200 pts) — its README "Piranha plants" section is the map. Art and palette
+  must be the classic's own (ART.md Rule 1); do not copy the sibling's sprites.
+  Fold #10371's one-line registry fix into that PR if it touches games.js
+  anyway (it will pay the full sweep either way).
+- **The pixel-probe scout bot is flaky — do not sink a session into it.**
+  Ground-texture seams blend into a brown tolerance and fake goombas; the
+  mario cluster goes blind during invulnerability blink. What worked:
+  `__feedbackInfo` checkpoints + targeted key sequences, plus a local
+  TEMP-PROOF spawn patch for mechanic proofs (revert before commit).
+- **Moving-main + registry-touch is a merge death spiral.** This PR rebased
+  three times (TIDAL RUSH r11 #10357 and IRONKEEP #10368 landed mid-sweep;
+  `scout-log.json` append-races both times — keep main's newer notes, the
+  SMC key rides at the file's end). On a busy board, keep shared-code
+  drive-bys out of cap-constrained PRs.
+- **The `pull_request` CI event dropped twice (#7267)** — a PR with no run
+  spins `forge-merge.sh` blind. Re-attach after every push, force-push
+  included: `gh workflow run ci.yml --ref <branch> -f pr=<N>`.
+- SMC has no DEV test hook (`exposeGame` not wired) and no dedicated check;
+  `npm run mariocheck` is the *sibling's* menu check despite what the classic
+  README's Verify section implies. Wiring the hook is sanctioned by AGENTS
+  "Adding a game" step 4 if a future session wants checkable state.
 
-DEPTH: lane=c work=#10367 peak=180949 compactions=0
+## Board / infra
+
+DEPTH: lane=d work=#10349 peak=217229 compactions=2
+
+- One ship per session: spent (#10355). Next ladder pick is the warden's kick.
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-smc-scout1` (branch
+  `forge/smc-scout1`) can be reused or pruned; dev server on 5182 stopped
+  with `scripts/devstop.sh 5182`.
+- No lane-d questions open (#9935 is lane:qa, #9777 is lane:studio).
+- #10371 (A-face relabel) is the only open lane-d-adjacent item.
