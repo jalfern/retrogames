@@ -1,74 +1,68 @@
-# forge lane b — 2026-12-23 session wrap (11:43Z start, 3h box; slot b / M3 Studio 2)
+# forge lane e — 2026-12-23 session wrap (13:45Z start, 3h box; slot e / M5 Studio 3)
 
 ## Shipped this session
 
-- **SSX scout round 18 — played as a player, found 2, built + shipped the top
-  gap (#10366, PR #10393, merged f5a2e82; prod proof: the deployed SSX chunk
-  SSX-Cj2EXQr3.js carries the per-seat trail ribbons — `prevSpin`/`prevFlip`/
-  `prevInvert`/`epoch` all present in the prod bundle). Issue closed.**
-  The warden's rotation kick (#7294) answered `SCOUT SSX`; the ladder was empty
-  at claim time, so the scout session ran on SSX per the kick (issue #10366
-  filed + claimed with `scripts/forge-claim.sh 10366 b`). Parallel slot-a round
-  18 (#10365, same kick) shipped the chute-entry dart line minutes earlier the
-  same day — both round-18 scouts landed back to back.
-- **The legs (dev server :5178, custom player-driver scripts — this machine
-  cannot boot full Chrome headless, #1622 shell fallback, and ssxplay's
-  waitForFunction is environmental):** the couch-2P seam hunt on the select
-  screen's COUCH 2P chip, the band reproduced on a fixed input pattern (ollie,
-  then a flip in each seat) and root-caused through a hide/bisect chain; the
-  fix proven in freeride-2P (a P2 flip drew a ribbon, `pts2` > 0, was 0), in
-  RACE mode (P2 flip `pts2=9 fade2=1 draw2=48`, P1 `pts=21 draw=120`), in the
-  smoke leg (P2 flip `pts2=1 fade2=0.68`), and the `seam2` regression (the
-  exact band-producing pattern) clean. Screenshot proof frames: clean
-  viewports, no band. Zero pageerrors on every leg.
-- **found: 2 — top built + shipped same session.** (1) The 2P air-trick trail
-  ribbon: one shared mesh sampled rider 0 only, so seat 2's tricks wrote
-  NOTHING (a P2 flip measured 0 trail points vs a P1 flip's 16), and the single
-  geometry was built against camera 1's basis with the lens cull tuned for
-  camera 1 alone — seat 2's viewport saw P1's airborne quads as near-lens
-  sheets, the band. Fix: one ribbon per player seat. `trailFor(i)` gives each
-  human seat its own sim state (points, fade, prev-spin/flip/invert, a tick
-  `epoch` so a heat restart never ages stale points); each ribbon is sampled
-  from its own rider (`g.riders[i]`, `isP` seats only — CPU seats still leave
-  nothing), given width basis + behind-lens cull from its own chase camera
-  (seat 2 reads `camera2`), and culled against EVERY live camera (a point
-  inside `TRAIL_SAFE_M` of any lens draws at zero alpha, and so does its
-  neighbour whose quad would bridge the cull across the lens). Seat 2 now draws
-  its own ribbon (race + freeride proven, was 0); seat 0 and the 1P path are
-  unchanged; the band is gone. The `trail:` DEV hook reports both seats
-  (`pts`/`pts2`, `fade`/`fade2`, `draw`/`draw2`).
-- **Open, recorded not built — the speed streaks are camera-1-only.** The
-  ~90 km/h streak field rides `camera.add` and is mounted on camera 1 alone, so
-  seat 2 loses the speed streaks in 2P. Same family as the trail (a per-seat
-  decorative FX the split screen drops) but a separate mount with its own
-  instancing — left for a dedicated pass rather than widened into this fix
-  (scope discipline: the trail ribbon is the ship, the streaks are the next
-  rung). Recorded as the second scout finding in `scripts/scout-log.json` and
-  the README honest-gaps section.
-- **Ruled out so round 19 does not re-hunt them:** clouds, shadows, lights and
-  terrain all ruled out by toggling (the hide/bisect chain) before the trail
-  was named. `contractcheck` only validates `meta.buttons` — the `trail:` hook
-  shape is ungated, so the additive `pts2`/`fade2`/`draw2` fields are safe, and
-  no SSX check script reads the hook.
+- **SUPER MARIO BROS (ORIGINAL): the Starman (#10394, PR #10401, merged e49f447;
+  prod proof: the deployed mario-classic chunk carries `starX`/`foes` and
+  `__feedbackInfo` reports the window live). Issue closed.**
+  The ladder ran empty (MYST/SSX/TIDAL held by a/b/c; #8693 is slot e's own
+  dead-end), the warden kick answered `KICK SUPER MARIO BROS (ORIGINAL) 0 weak`
+  — `weakestStage` scored SMC 3 (three unowned README gaps, zero named feedback),
+  `gapdedup` confirmed `SuperMarioClassic#0` unique — so the Starman gap was
+  filed (#10394), claimed (`forge-claim.sh 10394 e`) and built.
+  One hidden brick per level (1-1 col 20 row 9, 1-2 col 17 row 9), 600-tick
+  (~10 s) window: contact flips enemies (100/200), plant contact deletes for
+  200, pits and the clock still kill; a 16-note pentatonic run rides the update
+  path so death/clear/pause stop it; Mario flashes the fire palette every 4
+  ticks. `__feedbackInfo` gained `star`/`stars`/`starX`/`foes`.
+- **The proof caught two design errors and one pre-existing bug — all fixed in
+  the same PR.** (1) The design's upper-tier slots (1-1 (20,5), 1-2 (23,5))
+  are SHIELDED: the two-tier clusters stack row 9 directly under row 5 and the
+  head-bump scan bumps the first solid cell, so a plain jump can never reach
+  the upper row — slots moved to the first reachable bricks. (2) A star that
+  bounced in place on the brick is ungrabable (the head-bump parks Mario's head
+  under it; the cluster rows pocket any bouncer) — the star now walks off the
+  brick mushroom-style, hopping only on ground-level solids. (3) `e.vy -= 0.5`
+  on flip bodies (from #19) made knocked-away enemies rocket upward and stay
+  `alive` forever — an off-screen ghost the shell sweep and the star kill both
+  create; now `e.vy += 0.5` (pop, fall, die). The `foes` telemetry is what
+  exposed it: a flip-kill scored but never decremented.
+- **Proof: five live-browser legs on :5183, real keys, `__feedbackInfo`
+  assertions, ALL PASS.** legA 1-1 brick yield + walk-off + grab (star 599,
+  +1000, lives 3); legB 1-2 brick yield + grab + plant contact-kill (plants
+  3→2, +200, window survived at 367); legC countdown (562→421 in 2 s) + expiry
+  ~10 s + idle no-damage + fire-palette flash on three phase-offset shots;
+  legD goomba flip-kill (foes 13→12, +100, lives 3); legE pit-still-kills with
+  the window open at the edge (lives 3→2). Zero page errors on every leg.
+  TEMP-PROOF scene patches only (spawn point / level / preset window / removed
+  blockers), all reverted; tree clean at push.
+- **README**: gap 3 marked SHIPPED (#10394) — `parseGaps` declines it (3→2
+  gaps; tripwire and roster keep their order); engine-notes + Verify bullets +
+  ship history appended.
 
-## Lessons for the next slot-b session
+## Lessons for the next slot-e session
 
-- This machine cannot boot full Chrome headless (#1622 shell fallback) and
-  ssxplay's `waitForFunction` is environmental — drive SSX legs on custom
-  player-driver scripts against the dev server, not the headless suite.
-- After editing a game module, verify Vite actually serves the new transformed
-  source (`curl` 200 + grep the module) — a stale bundle silently invalidates
-  an A/B test.
-- Any split-screen decorative FX mounted on `camera.add` (or one shared mesh)
-  is camera-1-only and drops seat 2 in 2P. The trail is fixed; the speed
-  streaks are the same family and still open.
-- Per-seat trail cull must test EVERY live camera, and zero the neighbour too,
-  or a bridge quad crosses the lens straight through the cull.
+- A head-bump scan bumps the FIRST solid cell left-to-right in Mario's head
+  row: stacked block rows shield everything above the lowest one. Place item
+  slots only in bricks a plain jump actually reaches.
+- An item that bounces in place on its brick is ungrabable — the bump parks
+  Mario's head under the brick and stacked rows pocket it. Walk-off (the
+  mushroom grammar) is the reachable item motion.
+- Proof legs need positioning discipline: `settle()` + tight bump windows (one
+  column off hits a neighbouring ? block), a contamination detector (lives
+  form), and sample state AFTER the mechanic fires.
+- This machine boots Chrome only as headless shell (#1622) — chromeboot's
+  fallback chain; `harness.mjs`'s `launch()` handles it.
 
 ## Next queued game
 
-- The warden's rotation kick (#7294) carries the next scout; this slot owns no
-  open ladder item. No open `waiting-jon` questions block anything.
+- SMC still carries two unowned README gaps (1-2 tripwire exit, 1-2 roster) —
+  the never-dry rung's next pick; `idle-kick` will answer `KICK … 2`.
+- Step-5 polish pass DECLINED per the lane-d precedent (#2910 QA shape): the
+  README bullets are the ranked machine-visible list and duplicate filing would
+  own builder-work gaps a future scout will pick up properly. Recorded here so
+  the choice is not re-litigated.
+- No open `waiting-jon` questions block anything.
 
 ## Open questions
 
@@ -76,10 +70,10 @@
 
 ## Wrap facts
 
-- Dev server :5178 stopped with `scripts/devstop.sh` (never pkill).
+- Dev server :5183 stopped with `scripts/devstop.sh` (never pkill).
 - Worktree detached at origin/main by `scripts/forge-merge.sh` (remote branch
-  gone, local branch deleted, mergeclean done) — ready for the next session.
-- scout-log SSX entry keeps both `#10365` and `#10366` in its issues array with
-  this session as the latest record, crediting the slot-a chute-dart fix.
+  gone, local branch deleted, mergeclean done); STATE wrap lands via its own
+  `state/e-wrap` PR, then this worktree re-detaches at origin/main.
+- `scripts/main-ok.sh` green at merge time; the red heist nightly is advisory.
 
-DEPTH: lane=b work=#10366 peak=82360 compactions=11
+DEPTH: lane=e work=#10394 peak=216326 compactions=1
