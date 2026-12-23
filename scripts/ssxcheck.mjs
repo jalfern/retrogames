@@ -623,6 +623,27 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         ok(`#10216 seed ${seed}: the CPU field crosses the line — ${cpuFins} finishers in the ride-out window`, cpuFins >= 2)
     }
 }
+{ // #10232: the ride-out is physical — the field arrives INTO a pack, not
+    // through ghosts. The old heatEnd stepped riders without contactPass, so
+    // boards converging on the line slid through each other (0 contact events,
+    // 10-15 overlapping pairs per tournament, seeds 0/1/5). The pass now runs
+    // in the ride-out too; this leg counts its events on the blind-autopilot
+    // line the #10216 leg already rides. Threshold: >= 3 across the tournament
+    // (measured 6 on seed 0 post-fix) — reverting the heatEnd call turns it red.
+    let rideContacts = 0
+    for (const seed of [0, 1]) {
+        const g = makeGame('race', seed)
+        let t = 0
+        while (!g.end && t < 400000) {
+            const phase = g.phase
+            const before = g.events.length
+            step(g, phase === 'run' ? decide(g, g.riders[0]) : {})
+            if (phase === 'heatEnd') rideContacts += g.events.slice(before).filter((e) => e.type === 'contact').length
+            t++
+        }
+    }
+    ok(`#10232 the ride-out shoves — ${rideContacts} contact events in the heatEnd window (seeds 0+1)`, rideContacts >= 3)
+}
 { // #8002 unit: the rank chip never reads a place that does not exist
     const g = makeGame('race')
     ok('#8002 the gate keeps the design P1/6, never the unbooked P0/6', rankLabel(g) === 'P1/6')

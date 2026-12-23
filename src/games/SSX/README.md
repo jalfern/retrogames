@@ -165,6 +165,17 @@ takeoff throws OVER.
     and `finishCheck` locks classified riders so a late crossing cannot
     double-book. Pinned by eight ssxcheck gates.
 
+17. The pack is physical the whole race (#8455, extended #10232): `contactPass`
+    runs after the per-rider step in BOTH the `run` phase and the `heatEnd`
+    ride-out — overlapping boards with closing speed shove apart laterally and
+    the trailing rider keeps `contactDrag` of its speed. The ride-out is the
+    moment the field ARRIVES at the line, the tournament's most visible
+    convergence; the old heatEnd stepped riders without the pass, so boards
+    ghosted through each other exactly there (0 contact events against 10–15
+    overlapping pairs per tournament, seeds 0/1/5). Deterministic — fixed pair
+    order, no randomness — so the replay hashes stay byte-identical per seed.
+    Pinned by the #10232 leg (≥3 ride-out contact events, seeds 0+1).
+
 ## The hero rider (#548)
 
 The player rides a real rigged character: KayKit Adventurers "Rogue_Hooded"
