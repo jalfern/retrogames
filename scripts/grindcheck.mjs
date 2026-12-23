@@ -1768,6 +1768,75 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             inPal, `${LK.length} wardrobes`)
     }
     {
+        // #10497 — the close-pass acknowledgement law (the squad slice's
+        // headline: "reacting when the rider passes close"). The pure law is
+        // pinned here — radius, decay, bearing — and the idle law's two
+        // upgrades ride the same pin: the weight shift SETTLES (its extremes
+        // are dwelled by the smoothstep, so a step's weight comes to rest
+        // before the next) and the lateral SWAY exists on every crowd. The
+        // renderer's wiring regexes keep the law on the shipped loops, and
+        // the plaza's cheer (#7429) must survive untouched.
+        const amRawA = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+        const amMutA = MUT === 'ackdecay' ? amRawA.replace('export const ACK_DECAY = 1.1', 'export const ACK_DECAY = 11')
+            : MUT === 'ackradius' ? amRawA.replace('export const ACK_RADIUS = 6.5', 'export const ACK_RADIUS = 0.5')
+            : MUT === 'noshift' ? amRawA.replace('const shift = s01 * s01 * (3 - 2 * s01)', 'const shift = s01')
+            : MUT === 'nosway' ? amRawA.replace('        sway,\n', '')
+            : amRawA
+        const AMBA = amMutA === amRawA
+            ? AMB
+            : await import('data:text/javascript;base64,' + Buffer.from(amMutA.replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+        const radiusLaw = AMBA.ackInRange(0, 0, 6.4, 0) && !AMBA.ackInRange(0, 0, 6.6, 0) &&
+            AMBA.ackInRange(0, 0, 0, 6.4) && !AMBA.ackInRange(0, 0, 0, 6.6)
+        const decayLaw = AMBA.ackAmp(5, 5) === 1 && AMBA.ackAmp(5.5, 5) > 0.5 &&
+            AMBA.ackAmp(6.1, 5) < 1e-9 && AMBA.ackAmp(9, 5) === 0 && AMBA.ackAmp(1, undefined) === 0
+        const bearingLaw = Math.abs(AMBA.ackBearing(3, 4, 0, 0) - Math.atan2(3, 4)) < 1e-12 &&
+            Math.abs(AMBA.ackBearing(0, 0, 3, 4) - Math.atan2(-3, -4)) < 1e-12
+        // the settle: over one shift period the curve holds within 0.005 of
+        // each extreme for a measurable beat — the dwelled curve keeps ~1.5 s
+        // per period, a bare sine only ~0.55 s, so the threshold separates.
+        const dwell = (fn, i) => {
+            const T = (Math.PI * 2) / (1.7 * 0.43)
+            let near = 0
+            for (let t = 0; t < T; t += 0.001) {
+                const s = fn(i, t).shift
+                if (s > 0.995 || s < 0.005) near += 0.001
+            }
+            return near
+        }
+        const settleLaw = dwell(AMBA.standerPose, 0) > 1.0 && dwell(AMBA.lotCrowdPose, 0) > 1.0 &&
+            dwell(AMBA.eastCrowdPose, 0) > 1.0 && dwell(AMBA.yardsCrowdPose, 0) > 1.0
+        // the sway: finite and in [0, 1] on every crowd's idle law
+        const swayLaw = [AMBA.standerPose, AMBA.lotCrowdPose, AMBA.eastCrowdPose, AMBA.quarryCrowdPose,
+            AMBA.terminalCrowdPose, AMBA.yardsCrowdPose].every((fn) => {
+            let okS = true
+            for (let i = 0; i < 6; i++) for (let t = 0; t < 60; t += 1.3) {
+                const s = fn(i, t).sway
+                if (!Number.isFinite(s) || s < 0 || s > 1.0001) okS = false
+            }
+            return okS
+        })
+        // the data: sway-kind anchors seeded in every crowd, ack kinds on
+        // every wardrobe (flourish a real share — the crowd acknowledges in
+        // character, never as one chorus), zero randomness still holds.
+        const swaySeeded = AMBA.STANDERS.filter((s) => s.kind === 'sway').length >= 3 &&
+            [AMBA.LOT_CROWD, AMBA.EAST_CROWD, AMBA.QUARRY_CROWD, AMBA.TERMINAL_CROWD, AMBA.YARDS_CROWD]
+                .every((c) => c.filter((s) => s.kind === 'sway').length >= 1)
+        const ackData = AMBA.STANDER_LOOKS.concat(AMBA.LOT_CROWD_LOOKS, AMBA.EAST_CROWD_LOOKS,
+            AMBA.QUARRY_CROWD_LOOKS, AMBA.TERMINAL_CROWD_LOOKS, AMBA.YARDS_CROWD_LOOKS)
+            .every((l) => l.ack === 'flourish' || l.ack === 'turn')
+        const flourish = AMBA.STANDER_LOOKS.filter((l) => l.ack === 'flourish').length / AMBA.STANDER_LOOKS.length
+        const artSrcA = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+        const wiring = /function ackStep\(/.test(artSrcA) && /function ackPose\(/.test(artSrcA) && /function ackTurn\(/.test(artSrcA) &&
+            (artSrcA.match(/const amp = ackStep\(w, p, react, t\)/g) || []).length >= 3 &&
+            (artSrcA.match(/w\.g\.rotation\.y = ackTurn\(w, p, react, t, 1\.3\)/g) || []).length === 2 &&
+            (artSrcA.match(/fig\.ackKind = look\.ack/g) || []).length >= 6 &&
+            /w\.cheer = t/.test(artSrcA) // #7429's cheer survives untouched
+        ok('#10497 the crowd acknowledges a close pass — the pure law (radius 6.5 m stamps, amplitude 1 at the stamp decaying to exactly 0 over 1.1 s, bearing figure→rider in the carrier yaw), the weight shift SETTLES at each extreme (the dwell beats a bare sine roll), the sway rides every idle law, sway-kind anchors seed every crowd, ack kinds cover every wardrobe with a real flourish share, the renderer wires the law onto the standers/crowds/walkers loops and the plaza cheer stays untouched',
+            radiusLaw && decayLaw && bearingLaw && settleLaw && swayLaw && swaySeeded && ackData &&
+            flourish >= 0.2 && flourish <= 0.6 && wiring && !/Math\.random/.test(amRawA),
+            `radius=${radiusLaw} decay=${decayLaw} bearing=${bearingLaw} settle=${settleLaw} sway=${swayLaw} seeded=${swaySeeded} ack=${ackData} flourish=${flourish.toFixed(2)} wiring=${wiring}`)
+    }
+    {
         const laneAvg = { f: [], r: [] }
         // #8181 re-aim: the law reads the road's OWN centre line instead of a
         // radius band — the east side rings past the district at RROAD_E, so

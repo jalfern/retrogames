@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -6433,6 +6433,7 @@ export function buildLife(scene) {
         const fig = makeFigure(look)
         scene.add(fig.g)
         life.standers.push(fig)
+        fig.ackKind = look.ack // #10497 — flourish or turn-and-step, off the hash
         standerSwaps.push({ fig, i: si, look })
     })
     // #9061 — the lot's own people on the lot's own site: the work yard's
@@ -6447,6 +6448,7 @@ export function buildLife(scene) {
         const fig = makeFigure(look)
         scene.add(fig.g)
         life.lotCrowd.push(fig)
+        fig.ackKind = look.ack // #10497
         lotCrowdSwaps.push({ fig, i: ci, look })
     })
     // #9272 — the three bare districts wear their people: east, quarry and
@@ -6459,6 +6461,7 @@ export function buildLife(scene) {
         const fig = makeFigure(look)
         scene.add(fig.g)
         life.eastCrowd.push(fig)
+        fig.ackKind = look.ack // #10497
         eastCrowdSwaps.push({ fig, i: ci, look })
     })
     const quarryCrowdSwaps = []
@@ -6467,6 +6470,7 @@ export function buildLife(scene) {
         const fig = makeFigure(look)
         scene.add(fig.g)
         life.quarryCrowd.push(fig)
+        fig.ackKind = look.ack // #10497
         quarryCrowdSwaps.push({ fig, i: ci, look })
     })
     const terminalCrowdSwaps = []
@@ -6475,6 +6479,7 @@ export function buildLife(scene) {
         const fig = makeFigure(look)
         scene.add(fig.g)
         life.terminalCrowd.push(fig)
+        fig.ackKind = look.ack // #10497
         terminalCrowdSwaps.push({ fig, i: ci, look })
     })
     // #9266 — THE YARDS wears its hands at the shift hour: the same figure
@@ -6488,6 +6493,7 @@ export function buildLife(scene) {
         const fig = makeFigure(look)
         scene.add(fig.g)
         life.yardsCrowd.push(fig)
+        fig.ackKind = look.ack // #10497
         yardsCrowdSwaps.push({ fig, i: ci, look })
     })
     const yardsWalkerFig = makeFigure(YARDS_WALKER_LOOKS[0])
@@ -6586,6 +6592,57 @@ export function buildLife(scene) {
 // #7429 — `react` (optional, {x, z} or null): the line flying past. A walker
 // within earshot of it hops and turns to watch — the cabinet's crowds watch,
 // the statues don't. Placement-only like the rest of this function.
+// #10497 — the close-pass acknowledgement, shared by every crowd that stands:
+// stamp the figure's ack time while the rider is inside the radius; the
+// amplitude decays to stillness after. The pose lands ON TOP of the idle
+// frame (the #8351 slice-2 layering): head turn toward the rider, a half-step
+// back along the away-bearing, and — for the hash-picked flourish kind — an
+// arm up as the rider passes. The step-back never moves the anchor: the pose
+// law still returns the site's own point; the body leans away for the length
+// of the acknowledgement and settles back into it.
+function ackStep(fig, p, react, t) {
+    if (react && ackInRange(react.x, react.z, p.x, p.z)) fig.ack = t
+    return ackAmp(t, fig.ack)
+}
+function ackPose(fig, p, amp, react) {
+    const bear = ackBearing(react.x, react.z, p.x, p.z)
+    let rel = bear - p.ry
+    while (rel > Math.PI) rel -= Math.PI * 2
+    while (rel < -Math.PI) rel += Math.PI * 2
+    fig.head.rotation.y += rel * Math.min(1, amp * 1.5)
+    const away = bear + Math.PI
+    fig.g.position.x += Math.sin(away) * amp * 0.22
+    fig.g.position.z += Math.cos(away) * amp * 0.22
+    if (fig.ackKind === 'flourish') {
+        // shoulder-led (the phone kind's law), elbows where the rig has them
+        // — Kenney's seven-bone body reads it shoulder-only, and at play
+        // scale that reads as the arm it is.
+        fig.shL.rotation.x = -amp * 1.9
+        fig.shR.rotation.x = -amp * 1.5
+        fig.elL.rotation.x = -0.25 - amp * 0.45
+        fig.elR.rotation.x = -0.25 - amp * 0.45
+        fig.torso.rotation.x -= amp * 0.1
+    }
+}
+// The walkers' acknowledgement: the carrier's heading eases toward the rider
+// and eases back as the ack decays — they watch, then walk. No hop: the
+// plaza's cheer keeps its own law (#7429); a walking figure turns.
+function ackTurn(fig, p, react, t, blend) {
+    let hd = p.heading
+    if (react) {
+        if (ackInRange(react.x, react.z, p.x, p.z)) fig.ack = t
+        const amp = ackAmp(t, fig.ack)
+        if (amp > 0) {
+            const bear = ackBearing(react.x, react.z, p.x, p.z)
+            let d = bear - hd
+            while (d > Math.PI) d -= Math.PI * 2
+            while (d < -Math.PI) d += Math.PI * 2
+            hd += d * Math.min(1, amp * blend)
+        }
+    }
+    return hd
+}
+
 export function stepLife(life, t, react) {
     // #5655 slice 166 — the sky moves on the same world clock: cloud bands
     // creep around the dome (pause freezes them, like the walkers)
@@ -6661,7 +6718,10 @@ export function stepLife(life, t, react) {
     life.commonsWalkers.forEach((w, i) => {
         const p = commonsWalkerPose(i, t)
         w.g.position.set(p.x, p.y + p.bob, p.z)
-        w.g.rotation.y = p.heading
+        // #10497 — the green's crowd acknowledges too: the heading eases
+        // toward a rider threading past and eases back as the ack decays —
+        // they watch, then walk (the plaza's cheer keeps its own hop law).
+        w.g.rotation.y = ackTurn(w, p, react, t, 1.3)
         // #8891 — the library body's gait, the plaza's own law: the clip plays
         // from world time (pause freezes it, like the pose law), each walker
         // phase-offset so the green does not march in lockstep. The pose law
@@ -6718,6 +6778,11 @@ export function stepLife(life, t, react) {
             w.shR.rotation.x = 0.05 - p.breathe * 2
             w.elR.rotation.x = -0.12
         }
+        // #10497 — the acknowledgement rides on top of the idle law: head
+        // turn toward the rider, a half-step back, and (flourish kind) an
+        // arm up as the rider passes — decaying back to stillness.
+        const amp = ackStep(w, p, react, t)
+        if (amp > 0) ackPose(w, p, amp, react)
     })
     // #9061 — the yard's crowd idles on the yard's own site: the standers'
     // idle law (breathing, a slow weight shift, the watchers' head turn, the
@@ -6752,6 +6817,10 @@ export function stepLife(life, t, react) {
             w.shR.rotation.x = 0.05 - p.breathe * 2
             w.elR.rotation.x = -0.12
         }
+        // #10497 — the lot's crowd acknowledges too: the same law on top of
+        // the same idle frame, the anchor's own site law untouched.
+        const amp = ackStep(w, p, react, t)
+        if (amp > 0) ackPose(w, p, amp, react)
     })
     // #9272 — the three districts' crowds idle on their own floors (east on
     // park2Height, the quarry on park3Height, the terminal on park6Height),
@@ -6785,6 +6854,10 @@ export function stepLife(life, t, react) {
                 w.shR.rotation.x = 0.05 - p.breathe * 2
                 w.elR.rotation.x = -0.12
             }
+            // #10497 — east, quarry, terminal and the yards' hands all
+            // acknowledge a close pass: one law, every district's crowd.
+            const amp = ackStep(w, p, react, t)
+            if (amp > 0) ackPose(w, p, amp, react)
         })
     }
     poseCrowd(life.eastCrowd, eastCrowdPose)
@@ -6797,7 +6870,8 @@ export function stepLife(life, t, react) {
     life.yardsWalker.forEach((w, i) => {
         const p = yardsWalkerPose(i, t)
         w.g.position.set(p.x, p.y + p.bob, p.z)
-        w.g.rotation.y = p.heading
+        // #10497 — the rail-head's edge walker watches the run too.
+        w.g.rotation.y = ackTurn(w, p, react, t, 1.3)
         if (w.mixer) {
             const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
             w._lifeT = t

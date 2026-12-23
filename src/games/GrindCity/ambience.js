@@ -626,13 +626,13 @@ export function outCarPose(j, t) {
 // ±48), seated on parkHeight like every other person. Pure idle math.
 export const STANDERS = [
     { x: -45.5, z: -8, ry: Math.PI / 2, kind: 'lean' },
-    { x: -44, z: 22, ry: Math.PI * 0.75, kind: 'watch' },
+    { x: -44, z: 22, ry: Math.PI * 0.75, kind: 'sway' },
     { x: 45.5, z: -2, ry: -Math.PI / 2, kind: 'lean' },
     { x: 44.5, z: 26, ry: -Math.PI * 0.7, kind: 'phone' },
     { x: -12, z: 45.5, ry: Math.PI, kind: 'watch' },
-    { x: 16, z: 45, ry: Math.PI * 0.95, kind: 'lean' },
+    { x: 16, z: 45, ry: Math.PI * 0.95, kind: 'sway' },
     { x: -20, z: -45.5, ry: 0, kind: 'phone' },
-    { x: 24, z: -45, ry: 0.1, kind: 'watch' },
+    { x: 24, z: -45, ry: 0.1, kind: 'sway' },
     // #8320 slice 2 — the density pass: more people AT the line, on the same
     // wall-hugging spots the first eight proved (inside ±48, seated, idle)
     { x: -30, z: -46, ry: 0.05, kind: 'watch' },
@@ -644,7 +644,7 @@ export const STANDERS = [
     // the run's mid-ground is never empty of life.
     { x: -8, z: -44, ry: 0.1, kind: 'watch' },
     { x: 6, z: -45, ry: -0.05, kind: 'lean' },
-    { x: -34, z: 40, ry: Math.PI * 0.6, kind: 'watch' },
+    { x: -34, z: 40, ry: Math.PI * 0.6, kind: 'sway' },
     { x: 30, z: -40, ry: Math.PI * 0.2, kind: 'phone' },
     { x: -46, z: 8, ry: Math.PI / 2, kind: 'lean' },
     { x: 46, z: 12, ry: -Math.PI / 2, kind: 'watch' },
@@ -667,10 +667,19 @@ export const STANDERS = [
 ]
 
 /** Pose of stander i at world time t: breathing, a slow weight shift, and a
- *  head turn that widens for the watchers. Pure function of t. */
+ *  head turn that widens for the watchers. Pure function of t.
+ *  #10497 — two upgrades the fidelity slice asks for: the weight shift SETTLES
+ *  (a smoothstep dwell flattens the curve's extremes, so each shift ends with
+ *  a beat of stillness instead of rolling straight into the next — "something
+ *  settles after a step"), and a slow lateral SWAY rides beneath it (the
+ *  'sway' kind wears it wide; everyone else a hash-modest degree, so the line
+ *  is never one pose repeated). */
 export function standerPose(i, t) {
     const s = STANDERS[i % STANDERS.length]
     const ph = t * 1.7 + i * 2.9
+    const s01 = Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5
+    const shift = s01 * s01 * (3 - 2 * s01) // the dwell: settles at each extreme
+    const sway = (Math.sin(ph * 0.5 + i * 0.7) * 0.5 + 0.5) * (s.kind === 'sway' ? 1 : 0.3 + fr(i, 133) * 0.25)
     return {
         x: s.x,
         z: s.z,
@@ -678,7 +687,8 @@ export function standerPose(i, t) {
         ry: s.ry,
         kind: s.kind,
         breathe: Math.sin(ph) * 0.012,
-        shift: Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5,
+        shift,
+        sway,
         headTurn: Math.sin(ph * 0.31 + i) * (s.kind === 'watch' ? 0.55 : 0.22),
         lean: s.kind === 'lean' ? 0.16 : 0,
     }
@@ -698,8 +708,34 @@ export const STANDER_LOOKS = STANDERS.map((s, i) => {
         longSleeve: fr(i, 129) < 0.5,
         height: 0.95 + fr(i, 130) * 0.13,
         build: 0.92 + fr(i, 131) * 0.16,
+        // #10497 — the acknowledgement kind off the same hash: ~40% of the
+        // line flourishes an arm at a close pass, the rest turn and step.
+        ack: fr(i, 132) < 0.4 ? 'flourish' : 'turn',
     }
 })
+
+// ── #10497 — the close-pass acknowledgement: the crowd stops being scenery ──
+// Jon's gap, verbatim (#7803 item 7): the NPCs "react[] when the rider passes
+// close". The plaza's cheer (#7429) owned that moment for the plaza's walkers
+// alone; this is the city's law — every stander and every district crowd
+// acknowledges a rider threading past. Pure like everything here: the caller
+// (stepLife) stamps the figure's ack time while the rider is inside the
+// radius; the amplitude decays to stillness after. One radius, one decay,
+// zero randomness — a figure's kind (flourish or turn-and-step) rides the
+// same deterministic hash the wardrobes do, off the LOOKS tables.
+export const ACK_RADIUS = 6.5
+export const ACK_DECAY = 1.1
+/** Is the rider inside a figure's acknowledgement radius? (figure at px,pz) */
+export const ackInRange = (rx, rz, px, pz) => {
+    const dx = px - rx, dz = pz - rz
+    return dx * dx + dz * dz < ACK_RADIUS * ACK_RADIUS
+}
+/** Acknowledgement amplitude at world time t for a figure stamped at ackT
+ *  (undefined = never): 1 at the stamp, 0 once ACK_DECAY seconds have gone. */
+export const ackAmp = (t, ackT) => (ackT === undefined ? 0 : Math.max(0, 1 - (t - ackT) / ACK_DECAY))
+/** Bearing from the figure to the rider, in the carrier's own yaw convention
+ *  (atan2(dx, dz) — the law the walkers' cheer reads, #7429). */
+export const ackBearing = (rx, rz, px, pz) => Math.atan2(rx - px, rz - pz)
 
 // ── #8320 slice 2 — THE TRAM: the east side's own street ────────────────────
 // The fifth sheet's horizon carries a tram between the park and the skyline;
@@ -1078,7 +1114,7 @@ export const LOT_KIT = LOT_ANCHORS.map((a, i) => ({
 export const LOT_CROWD = [
     // the spectators at the seam line's fence — west boundary, facing the yard
     { x: 199.1, z: -26, ry: Math.PI / 2, kind: 'watch' },
-    { x: 199.1, z: -17, ry: Math.PI / 2, kind: 'watch' },
+    { x: 199.1, z: -17, ry: Math.PI / 2, kind: 'sway' },
     { x: 199.4, z: -5, ry: Math.PI * 0.55, kind: 'lean' },
     { x: 199.1, z: 9, ry: Math.PI / 2, kind: 'watch' },
     { x: 199.1, z: 21, ry: Math.PI / 2, kind: 'phone' },
@@ -1094,7 +1130,7 @@ export const LOT_CROWD = [
     { x: 231.9, z: 40.5, ry: Math.PI * 0.9, kind: 'phone' },
     // the kids on the court's flat — the worn paint is their ground
     { x: 206.6, z: 24.8, ry: Math.PI * 0.3, kind: 'watch', kid: true },
-    { x: 216.9, z: 29.6, ry: Math.PI * 1.1, kind: 'watch', kid: true },
+    { x: 216.9, z: 29.6, ry: Math.PI * 1.1, kind: 'sway', kid: true },
     { x: 210.4, z: 34.8, ry: Math.PI * 0.8, kind: 'watch', kid: true },
     { x: 220.6, z: 21.8, ry: -Math.PI * 0.5, kind: 'lean', kid: true },
     { x: 212.2, z: 18.6, ry: Math.PI * 0.95, kind: 'watch', kid: true },
@@ -1107,6 +1143,12 @@ export const LOT_CROWD = [
 export function lotCrowdPose(i, t) {
     const c = LOT_CROWD[i % LOT_CROWD.length]
     const ph = t * 1.7 + i * 3.7
+    // #10497 — the plaza's two upgrades ride the lot's own body too: the
+    // weight shift's smoothstep dwell (it settles at each extreme) and the
+    // lateral sway beneath it (wide for the 'sway' kind, hash-modest else).
+    const s01 = Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5
+    const shift = s01 * s01 * (3 - 2 * s01)
+    const sway = (Math.sin(ph * 0.5 + i * 0.7) * 0.5 + 0.5) * (c.kind === 'sway' ? 1 : 0.3 + fr(i, 134) * 0.25)
     return {
         x: c.x,
         z: c.z,
@@ -1114,7 +1156,8 @@ export function lotCrowdPose(i, t) {
         ry: c.ry,
         kind: c.kind,
         breathe: Math.sin(ph) * 0.012,
-        shift: Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5,
+        shift,
+        sway,
         headTurn: Math.sin(ph * 0.31 + i) * (c.kind === 'watch' ? 0.55 : 0.22),
         lean: c.kind === 'lean' ? 0.16 : 0,
     }
@@ -1138,6 +1181,8 @@ export const LOT_CROWD_LOOKS = LOT_CROWD.map((c, i) => {
         longSleeve: fr(i, 199) < 0.5,
         height: c.kid ? 0.72 + fr(i, 180) * 0.1 : 0.95 + fr(i, 180) * 0.13,
         build: 0.92 + fr(i, 152) * 0.16,
+        // #10497 — the acknowledgement kind, the lot's own salt
+        ack: fr(i, 191) < 0.4 ? 'flourish' : 'turn',
     }
 })
 
@@ -1164,7 +1209,7 @@ export const LOT_CROWD_LOOKS = LOT_CROWD.map((c, i) => {
 // line reads against, plus one stander at the district's east newsstand.
 export const EAST_CROWD = [
     { x: 63, z: 39, ry: Math.PI * 0.9, kind: 'watch' },
-    { x: 73, z: 43, ry: Math.PI * 1.1, kind: 'watch' },
+    { x: 73, z: 43, ry: Math.PI * 1.1, kind: 'sway' },
     { x: 83, z: 37, ry: -Math.PI * 0.4, kind: 'lean' },
     { x: 93, z: 43, ry: Math.PI * 0.6, kind: 'watch' },
     { x: 99, z: 37, ry: -Math.PI * 0.6, kind: 'phone' },
@@ -1180,7 +1225,7 @@ export const QUARRY_CROWD = [
     { x: 107, z: 29, ry: Math.PI * 0.7, kind: 'lean' },
     { x: 109, z: 31, ry: Math.PI * 0.9, kind: 'watch' },
     { x: 113, z: 39, ry: -Math.PI * 0.5, kind: 'lean' },
-    { x: 119, z: 45, ry: Math.PI * 0.1, kind: 'watch' },
+    { x: 119, z: 45, ry: Math.PI * 0.1, kind: 'sway' },
     { x: 129, z: 45, ry: Math.PI * 1.2, kind: 'lean' },
     { x: 137, z: -39, ry: -Math.PI * 0.4, kind: 'watch' },
     { x: 149, z: 27, ry: Math.PI * 0.6, kind: 'phone' },
@@ -1195,7 +1240,7 @@ export const TERMINAL_CROWD = [
     { x: 277, z: -35, ry: -Math.PI * 0.5, kind: 'phone' },
     { x: 255, z: 33, ry: Math.PI * 1.1, kind: 'watch' },
     { x: 259, z: 35, ry: Math.PI * 0.4, kind: 'phone' },
-    { x: 267, z: 37, ry: -Math.PI * 0.6, kind: 'watch' },
+    { x: 267, z: 37, ry: -Math.PI * 0.6, kind: 'sway' },
     { x: 245, z: 9, ry: Math.PI * 0.3, kind: 'lean' },   // the watcher under the dead canopy
     { x: 247, z: 5, ry: -Math.PI * 0.4, kind: 'phone' },
     { x: 285, z: -17, ry: Math.PI * 0.9, kind: 'watch' },
@@ -1204,9 +1249,15 @@ export const TERMINAL_CROWD = [
 /** The idle law the lot crowd rides (#9061): breathing, a slow weight shift,
  *  the watchers' head turn, the lean kind settling back — seated on the
  *  district's OWN ground (the park's height at the anchor, pinned to 0 by the
- *  clearance law above). One shared body, three parks' own floors. */
+ *  clearance law above). One shared body, three parks' own floors.
+ *  #10497 — the same two upgrades the plaza's standers ride: the weight
+ *  shift's smoothstep dwell (it settles at each extreme) and the lateral
+ *  sway beneath it (wide for the 'sway' kind, hash-modest for the rest). */
 function crowdIdlePose(c, heightAt, i, t) {
     const ph = t * 1.7 + i * 3.7
+    const s01 = Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5
+    const shift = s01 * s01 * (3 - 2 * s01) // the dwell: settles at each extreme
+    const sway = (Math.sin(ph * 0.5 + i * 0.7) * 0.5 + 0.5) * (c.kind === 'sway' ? 1 : 0.3 + fr(i, 134) * 0.25)
     return {
         x: c.x,
         z: c.z,
@@ -1214,7 +1265,8 @@ function crowdIdlePose(c, heightAt, i, t) {
         ry: c.ry,
         kind: c.kind,
         breathe: Math.sin(ph) * 0.012,
-        shift: Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5,
+        shift,
+        sway,
         headTurn: Math.sin(ph * 0.31 + i) * (c.kind === 'watch' ? 0.55 : 0.22),
         lean: c.kind === 'lean' ? 0.16 : 0,
     }
@@ -1241,6 +1293,9 @@ function crowdLooks(crowd, saltBase, hueShift) {
             longSleeve: fr(i, saltBase + 23) < 0.5,
             height: 0.95 + fr(i, saltBase + 5) * 0.13,
             build: 0.92 + fr(i, saltBase - 24) * 0.16,
+            // #10497 — the acknowledgement kind, the district's own salt so
+            // the flourish never lands on the same figures twice across city
+            ack: fr(i, saltBase + 24) < 0.4 ? 'flourish' : 'turn',
         }
     })
 }
@@ -1263,7 +1318,7 @@ export const YARDS_CROWD = [
     { x: 289.2, z: -17, ry: Math.PI * 0.5, kind: 'lean' },    // A3's west face
     { x: 305.2, z: -29, ry: -Math.PI * 0.5, kind: 'lean' },   // B2's east face
     { x: 305.2, z: 5, ry: -Math.PI * 0.5, kind: 'lean' },     // B5's east face
-    { x: 301.5, z: 31.5, ry: Math.PI * 0.8, kind: 'watch' },  // the lamp row
+    { x: 301.5, z: 31.5, ry: Math.PI * 0.8, kind: 'sway' },  // the lamp row
     { x: 327.5, z: -19.5, ry: Math.PI * 1.2, kind: 'watch' },
     { x: 308.5, z: 33, ry: -Math.PI * 0.4, kind: 'phone' },
 ]
