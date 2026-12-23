@@ -68,6 +68,18 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
   never a hard-coded height. 1-1 stays plant-free (the cart's faithfulness).
   The exit pipe's plant stays gated at the tripwire until the pipe-entry exit
   (gap 4) ships. `__feedbackInfo` carries `plants`/`plantOut` for live proofs.
+- Starman (#10394): one hidden brick slot per level — 1-1 col 20 row 9 and
+  1-2 col 17 row 9, the first bricks a plain jump's head-hit actually reaches
+  (the two-tier clusters shield their upper rows). The star pops out and walks
+  off the brick mushroom-style — hopping only on ground-level solids, because
+  a star that bounced in place on the brick could never be grabbed (the
+  head-bump parks Mario's head under it and the cluster rows pocket it). The
+  window runs 600 ticks (~10 s): enemy contact flips any enemy for 100/200,
+  plant contact deletes it for 200, pits and the clock still kill — the window
+  is enemy immunity, not a force field. A 16-note pentatonic run through
+  `audioController.playTone` every 5 ticks rides the update path, so death,
+  clear and pause all stop it; Mario flashes the fire palette every 4 ticks.
+  `__feedbackInfo` carries `star`/`stars`/`starX`/`foes` for live proofs.
 
 ## Verify
 
@@ -76,6 +88,10 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
 - This build's proof: `__feedbackInfo` carries `plants`/`plantOut` (#10383) —
   the cycle, the gate and the fire kill are read from there on a live page —
   plus `node scripts/shot.mjs` captures below.
+- The Starman proof (#10394): `star`/`stars`/`starX`/`foes` in
+  `__feedbackInfo` — brick yield, the walk-off, the contact grab, the contact
+  kills and the pit-still-kills rule are read from there on a live page
+  (five legs on real keys; TEMP-PROOF scene patches only, reverted before push).
 - `npm run lint:mario` — the scoped gate covering this directory.
 - Visual: `node scripts/shot.mjs --url http://localhost:$DEV_PORT/retrogames/mario-classic --out x.png --w 1280 --h 720 --scale 1` (attract: add `--no-start`).
 
@@ -128,7 +144,7 @@ zero page errors) and compared the item/enemy tables against the cart.
    stomped and die only to fire or invincibility. Every pipe in both levels
    here is a pure obstacle. (1-1's plant-free pipes are faithful: the cart's
    1-1 is the one level without plants.)
-3. **No Starman.** The cart hides one in a brick in each of 1-1 and 1-2 —
+3. **No Starman — SHIPPED (#10394).** The cart hides one in a brick in each of 1-1 and 1-2 —
    ~10 s of invincibility with its own music. No invincible form exists here.
 4. **1-2 ends on an invisible tripwire, not a pipe you enter.** The cart's
    exit is a pipe Mario descends into, with an overworld coda ending at a
@@ -144,3 +160,14 @@ the run button — two in flight, 16-tick cooldown — fire-takes-a-hit-straight
 to-small. The pad's A-face relabel (the face says FIRE but the button jumps)
 is split into a follow-up so this PR stays out of the registry's all-game
 sweep.))
+
+(Gap 3 shipped with the #10394 PR: the cart's hide-in-a-brick rule with the
+build's own geometry — the star lives in the first brick a plain jump's
+head-hit reaches (1-1 col 20 row 9, 1-2 col 17 row 9), because the two-tier
+clusters shield their upper rows; it pops out and walks off the brick
+mushroom-style, 600-tick window, contact flips enemies and deletes plants,
+pits and the clock still kill, the 16-note run rides the update path so every
+state change stops it, and Mario flashes the fire palette every 4 ticks. The
+live proof also exposed a pre-existing flip-body bug (from #19): knocked-away
+enemies rocketed upward and stayed alive forever — they now fall off-screen
+and die, which the shell sweep always meant.)
