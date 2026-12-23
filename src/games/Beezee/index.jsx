@@ -1333,6 +1333,17 @@ const BeeGame = () => {
                     background: 'linear-gradient(180deg, rgba(8,12,22,0.34) 0%, rgba(8,12,22,0.10) 30%, rgba(8,12,22,0.16) 55%, rgba(8,12,22,0.32) 100%)',
                     textShadow: '0 2px 10px rgba(0,0,0,0.85)',
                 }}>
+                    {/* #10478: the copy stack is justify-center — it rides the
+                        middle band, where the pastel veil dims only 10-16%,
+                        under the 40% floor the attract gate (#365, ART.md
+                        rule 6) holds for copy that rides over the demo. This
+                        masked band puts the floor back exactly where the text
+                        sits; the sky stays open above and below, so the
+                        meadow still reads and the pastel sky stays declared. */}
+                    <div className="absolute inset-0 bg-black/40" style={{
+                        maskImage: 'linear-gradient(180deg, transparent 0%, black 26%, black 74%, transparent 100%)',
+                        WebkitMaskImage: 'linear-gradient(180deg, transparent 0%, black 26%, black 74%, transparent 100%)',
+                    }} />
                     <h1 className="text-6xl font-black text-amber-300" style={{ textShadow: '0 4px 0 #7a4a00, 0 10px 28px #000' }}>BEEZEE</h1>
                     <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
