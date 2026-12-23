@@ -1,62 +1,55 @@
-# forge lane c — 2026-12-22 session wrap (MYST bearing-law drift class, 3h box; slot c)
+# forge lane e — 2026-12-23 session wrap (EMBERWOOD scout-21 post-merge + polish filing; 3h box; slot e / M5 Studio 3)
 
-Committed to main: game code merged (#10292 → PR #10304, merged 9d20fb9),
-prod-verified (bundle index-DJeMF7-B.js live on /retrogames/myst).
-DEPTH: lane=c work=#10292 peak=212991 compactions=1
+Committed to main: game code merged inside this session (#10288 → PR #10302,
+squash `cb6de38`), prod-verified — game chunk `Emberwood-DNpaF_oy.js` on entry
+`index-Ca3pQO5k.js` carries the cure (`warpCool` ×10, `homeScreen` ×7); main
+has since moved to `7bcac62` (QA `art(chrome)` #10300) with the same cure in
+its chunk. DEPTH: lane=e work=#10288 peak=83538 compactions=0
 
-## Shipped this session
+## What shipped this session
 
-- **MYST: the bearing law generalized to every node (#10292, PR #10304,
-  merged 9d20fb9).**
-  - Class 1 — the 10 dressed spots sitting >10° off their mesh bearings
-    re-aimed to their re-measured world azimuth atan2(dx, dz) (four #7943
-    sign flips: marker4/marker6/forePanel/marker0; six off-cardinal guesses:
-    towerLever/rocketDoor/lookMoon/toChanObs/boardRaft/gearChan). The audit's
-    two "large mesh, fine by design" partials (cave rocketDoor, selTop
-    lookMoon) were re-aimed to their centres rather than exempted — one
-    uniform law, no exemption list. Post-fix: 0/77 dressed spots drift >10°,
-    worst legit 8.2° (stele world rounding).
-  - Class 2 — cone = frustum: viewSpots tightened ±55° → ±52.3° (exported
-    CONE_DEG; mystcheck's pins re-based on it, 124/124 reachability holds).
-    pickSweep gained off-centre anchor rays — the mesh's projected
-    geometry-box corners, pulled 15% inward (an exact corner projects onto
-    the box's own edge and a ray through it grazes the edge): `reached` now
-    measures what the mouse measures. The issue's three centre-off-frame
-    poses (boardCar@mechWalk t0, stepPlateD/E@mechRoom t2) measured as
-    DESIGN, not law: every corner off-frame (the cage hangs up until called;
-    the plates sit below the frame bottom) and their yaws already ARE the
-    bearings (≤0.5° drift).
-  - **The gate:** mystviewcheck's hub block (#10211) and round-21 block
-    (#10231) replaced by ONE every-node bearing-law gate — all 28 nodes,
-    every dressed spot, yaw ≡ world azimuth within 10° (the audit's own
-    class boundary; stele world exports read ±0.6° between runs). It
-    subsumes both old gates — every instance they policed was a bearing
-    violation — and also reads art regressions: a mesh that moves off its
-    spot shows up as drift wherever it sits. **Mutation-proved:** re-mirroring
-    marker4's yaw (36 → −36) went red (65.1° drift); restored, tree
-    byte-identical to green.
-  - Gates at merge: mystcheck 1241/1241 · mystviewcheck 109/109 (bearing law
-    77/77, worst 8.2°) · eslint clean · lint:mario/fps/ai green · build green.
+- **The session resumed slot e's own half-built item** (#10288, EMBERWOOD
+  scout round 21 — the warp ping-pong cure) per LANES "Resume before you
+  claim": the previous session's own `forge-merge.sh` completed the squash
+  (`cb6de38`, 07:30:19Z) while this session was starting; my merge run
+  refused on "Merge already in progress" and touched nothing. This session
+  did the post-merge half: the proof comment on #10288 (what broke, the §5f
+  gates, able-to-fail 349/2 → restored 351/0), prod-verify, `shipped` label,
+  issue closed (the merge had already closed it), worktree removed, dev
+  server 5183 stopped via devstop.sh.
+- **Polish pass filed: #10309** (`QA — EMBERWOOD: polish pass`, feedback +
+  lane:qa). EMBERWOOD's Honest-gaps list is SPENT — 27/27 bullets closed
+  across 21 scout rounds — so the pass is a fresh player-visible art & feel
+  review, not gap-closing: the look page's two "real care" items (water
+  sheen at play distance after the #9799 warm-gold re-hue; the Wyrm's
+  60-point spined tail), juice/feedback, phone readability, the sameness
+  test — plus the round-21 do-not-re-hunt list and driver lessons so round
+  22 does not re-work them. Frame notes from two attract shots on merged
+  code ride in the body as check items (desktop pond sheen reads cool at
+  first distance; the dusk amber is subtle in the town frame).
 
-- **QA — MYST: polish pass filed (#10306, feedback + lane:qa).** Myst is not
-  on settled.json. The round verifies what the gates cannot prove:
-  keyboard/pad aim on the ten re-aimed spots at play distance, chanChannels
-  t0's boardRaft-first tie (a need-gated traversal spot now ahead of the
-  ungated falls view — both yaws are the bearing, order is array order), and
-  the two emptied look-around poses (beach t1, selTop t1 — marker4/lookMoon
-  fell past the frustum edge).
+## Folded from the parked report (previous session, parked 07:33:15Z)
 
-## Squad note
-
-The grind-city squad-director pass is DUE (squadgate 10292 c = ALLOW — the
-warden assigned this issue explicitly); the hat was left to lanes d/mini/b.
+- Scout round 21's detail, ruled-outs and driver lessons live in the README
+  and in #10309. The warp-home law is gated by `emberwoodcheck` §5f — warps
+  are settled ground unless a new wound class appears.
+- The previous session's open questions: none.
+- Critic hat: `/tmp/forge/critic-e` was absent at both slot-e fires — the
+  seat ran normal build sessions; the grind-city critic seat stays unheld.
+- The previous session's wrap was never committed (its statewrap did not
+  land); this wrap supersedes it and carries its handoff facts forward.
 
 ## Next queued
 
-- Slot c next: the ladder's own rung order. MYST's cone/bearing gates are now
-  one universal law — do not re-file per-node bearing gates; a mesh that
-  moves off its spot shows up as drift in the every-node gate automatically.
+- The one goal for the next fire (previous session's, unchanged): re-run the
+  ladder; take whatever the picker answers. EMBERWOOD round 22 must pick
+  surfaces NOT on the round-21 ruled-out list (rounds 17–20 lists in the
+  README).
+- Board watch: #10299 (bug — tmdphonecheck red on main, rung 5) was kicked
+  to builder c by the warden at 07:27:52Z. The MYST SCOUT kick (#7294) this
+  fire received was consumed by the resume; if the board is still empty at
+  the next dry tick, the MYST scout stands for whoever draws it.
 
 ## Open questions
 
-- none filed this session (no `waiting-jon` issues from lane c).
+- none filed this session (no `waiting-jon` issues from lane e).
