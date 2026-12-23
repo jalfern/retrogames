@@ -26,6 +26,15 @@ const W = 480
 const H_LAND = 288
 const H_PORT = 360
 
+// #10396 — stable prop identities for the pad's action buttons. Inline object
+// literals here got a fresh identity on every HUD re-render (~8x/s), which
+// rebuilt VirtualControls' syncHeld -> releaseAll chain on every render; the
+// module constants keep the pad's callbacks (and its listener effect) stable
+// across renders. The shell-side fix (clearHeld moved to unmount-only) is the
+// load-bearing half; this is the hygiene that stops the churn feeding it.
+const ACT_SECOND = { label: 'BOMB', code: 'KeyX' }
+const ACT_THIRD = { label: 'POTION', code: 'KeyC' }
+
 const SAVE_KEY = 'emberwood.save.v1'
 const readSave = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || null } catch { return null } }
 const writeSave = (d) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)) } catch { /* private mode */ } }
@@ -748,7 +757,7 @@ export default function Emberwood() {
                 </div>
             )}
             {paused && <PauseOverlay game={EMBERWOOD_HELP} badge="THE CINDER VALE" map={{ title: 'JOURNEY MAP — THE CINDER VALE', draw: (ctx, w, h) => drawPauseMap(ctx, w, h, { screen: hud.screen }) }} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
-            <VirtualControls visible={inGame && !paused && !hud.death} secondAction={{ label: 'BOMB', code: 'KeyX' }} thirdAction={{ label: 'POTION', code: 'KeyC' }} />
+            <VirtualControls visible={inGame && !paused && !hud.death} secondAction={ACT_SECOND} thirdAction={ACT_THIRD} />
         </div>
     )
 }

@@ -240,7 +240,7 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 ## Honest gaps (QA polish pass will own these)
 
 - **(scout 2026-12-23, #10396 round 24) On a phone the ACT chip's hold never
-  draws the bow.** The bow is gated content and its only firing verb is a HELD
+  draws the bow — SHIPPED (#10396).** The bow is gated content and its only firing verb is a HELD
   A ("HOLD A — DRAW THE BOW, RELEASE TO LOOSE", taught on the attract card and
   in the controls). On desktop the hold charges and the release looses (measured
   this round: draw cue fill 1 / locked at 300 ms, arrows 5→4 on release, a second
@@ -259,6 +259,19 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   never observable from outside. The fix session must instrument the LIVE holder
   and keys Set inside the app (a DEV hook), find which of the two write paths the
   actzone hold actually takes, and gate the phone hold-draw in a check.
+  — RESOLVED same day: the hold takes the HOLDER path (the registry declares
+  method 'stick', so toHolder writes press('a'), no synthetic keydown — the
+  empty window event log was that path, not a dead handler). VirtualControls'
+  blur/touchcancel effect re-subscribed on every render — the game's inline
+  action-prop literals rebuilt syncHeld -> releaseAll ~8x/s with the HUD's
+  120ms setHud — and its cleanup called clearHeld(), wiping the holder the
+  actzone's press had just written milliseconds earlier; the sim never saw a
+  sustained aHeld, so the 12-tick draw threshold never charged (the keys Set
+  survived the wipe — the keyboard A/B). The fix: clearHeld moved to an
+  unmount-only effect (the exit release stands; releaseAll still clears on a
+  forced release), the action props became module constants, and the phone
+  hold-draw is gated in emberwoodcheck — real CDP touch on the drawn ACT chip:
+  the cue charges and locks under the hold, the release looses an arrow.
 
 - **(scout 2026-12-23, #10370 round 23) The cave's ponds wore the vale's
   midday water.** Every torch-dark room carried one cold, bright slab: the
