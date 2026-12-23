@@ -180,9 +180,13 @@ export function paintWorld(ctx, gs, tick, camX) {
         const mx = mtnX(i * 19 - 24)
         if (mx < -32 || mx > W + 32) continue
         const mh = 12 + Math.round(h1(i * 977 + 13) * 22) + (h1(i * 331 + 71) < 0.35 ? 7 : 0)
-        ctx.fillStyle = '#121029'
+        // #10332 — the horizon depths were within 3-11 RGB steps of the sky
+        // gradient, so at play scale sky → mountains → ridge → castle collapsed
+        // into one void. Every body now sits >= ~14 steps under the sky at its
+        // own height and every rim >= ~17 over it: the five depths read again.
+        ctx.fillStyle = '#0e0c22'
         ctx.fillRect(mx, 172 - mh, 24, mh)
-        ctx.fillStyle = '#1d1a3e'
+        ctx.fillStyle = '#2c2854'
         ctx.fillRect(mx, 172 - mh, 24, 1)
         ctx.fillRect(mx + 23, 172 - mh, 1, Math.min(mh, 7))
     }
@@ -195,7 +199,7 @@ export function paintWorld(ctx, gs, tick, camX) {
         const h = 8 + ((i * 37) % 7) + (((i * 13) % 11) > 6 ? 5 : 0)
         const rx = ridgeX(i * 16 - 32)
         if (rx < -20 || rx > W + 20) continue
-        ctx.fillStyle = '#1b1838'
+        ctx.fillStyle = '#120f2c'
         ctx.fillRect(rx, 168 - h, 16, h + 4)
         ctx.fillStyle = '#2e2a56'
         ctx.fillRect(rx, 168 - h, 16, 1)
@@ -214,7 +218,7 @@ export function paintWorld(ctx, gs, tick, camX) {
         // stumps (jagged top, no lit window — a dead tower stays dark), and
         // every base wears a rubble apron of its own fallen motto.
         const broken = h1(i * 613 + 7) < 0.34
-        ctx.fillStyle = '#141432'
+        ctx.fillStyle = '#101026'
         if (broken) {
             const cut = 4 + Math.floor(h1(i * 389 + 3) * 8)
             ctx.fillRect(tx, 148 + cut, 26, 42 - cut)
@@ -250,7 +254,7 @@ export function paintWorld(ctx, gs, tick, camX) {
         if (h1(i * 771 + 29) >= 0.3) continue
         const ax = halfX(i * 150 + 96)
         if (ax < -60 || ax > W + 60) continue
-        ctx.fillStyle = '#12122c'
+        ctx.fillStyle = '#0e0e24'
         ctx.fillRect(ax, 160, 4, 12)
         ctx.fillRect(ax + 32, 164, 4, 8)
         ctx.fillRect(ax + 4, 158, 8, 3)
