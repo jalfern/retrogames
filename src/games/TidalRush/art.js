@@ -861,6 +861,26 @@ export function makeFinishGate() {
 }
 
 // ---- the ski + rider -----------------------------------------------------------
+// #10286 rank 2: one runtime radial-gradient texture shared by every ski's
+// stern glow (additive sprite) — generated once, original, no assets. The
+// chase cam sees the burn head-on at speed, where a cone's silhouette is
+// foreshortened to nothing; a camera-facing glow is the read that survives.
+let sternGlowTex = null
+function sternGlowTexture() {
+    if (sternGlowTex) return sternGlowTex
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = 64
+    const g = cv.getContext('2d')
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)')
+    grad.addColorStop(0.3, 'rgba(170,240,255,0.5)')
+    grad.addColorStop(1, 'rgba(120,220,255,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 64, 64)
+    sternGlowTex = new THREE.CanvasTexture(cv)
+    return sternGlowTex
+}
+
 export function makeSki(colorHex) {
     const root = new THREE.Group()          // world placement (y, heading)
     const tilt = new THREE.Group()         // pitch/roll from the swell
@@ -1064,10 +1084,29 @@ export function makeSki(colorHex) {
     }
     const arms = [mkArm(-0.26), mkArm(0.26)]
 
-    // boost flame: a stretched emissive cone at the stern
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.1, 8), new THREE.MeshBasicMaterial({ color: 0x7fe8ff, transparent: true, opacity: 0.85 }))
-    flame.rotation.x = -Math.PI / 2
+    // boost flame (#10286 rank 2): the old single flat cone read as a pale
+    // disc head-on from the chase cam and vanished into the wake at speed —
+    // the burn had no world-space signature of its own, the wake and droplets
+    // carried it alone. Now a three-part additive group: a wide sheath cone,
+    // a hot core cone, and a camera-facing glow sprite at the stern, so the
+    // burn reads head-on AND in side silhouette. Cosmetic: sim untouched.
+    const flame = new THREE.Group()
     flame.position.set(0, 0.1, -2.3)
+    const mkCone = (r, len, color, opacity) => {
+        const mesh = new THREE.Mesh(
+            new THREE.ConeGeometry(r, len, 8),
+            new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }))
+        mesh.rotation.x = -Math.PI / 2
+        mesh.position.z = -len / 2 + 0.12
+        return mesh
+    }
+    const sheath = mkCone(0.34, 1.7, 0x59d8ff, 0.55)
+    const core = mkCone(0.16, 1.3, 0xeaffff, 1)
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: sternGlowTexture(), color: 0xbdf6ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }))
+    glow.scale.set(2.4, 2.4, 1)
+    glow.position.z = -0.1
+    flame.add(sheath, core, glow)
+    flame.userData = { sheath, core, glow }
     flame.visible = false
     tilt.add(flame)
 
