@@ -2974,6 +2974,33 @@ if (!SKIP_BROWSER) {
         ok(!!seatPx && seatPx.box.b - seatPx.strip.b >= 10,
             `the chevron box paints its cyan panel over the strip (box b ${seatPx ? seatPx.box.b : 'n/a'} vs strip b ${seatPx ? seatPx.strip.b : 'n/a'})`)
 
+        // scout round 8 (#10220): the chevron IS the button's face, and on a
+        // phone the boxes are the only course control (#794) — but the face was
+        // an 11px glyph in an ~88px thumb-sized box: a speck over the tint the
+        // player never sees. Sample both box interiors on a 2px grid: the ‹ ›
+        // ink must own a visible share of the box. The 13% panel tint
+        // composites at g≈35 over the strip, so it reads zero ink; the old
+        // glyph read ~10 samples, the box-sized vector stroke reads 95–99.
+        const chevPx = await page.evaluate(() => {
+            const t = window.__cometHDTest
+            const G = t.selector()
+            if (!G) return null
+            const out = []
+            for (const c of [G.left, G.right]) {
+                let ink = 0; let scanned = 0
+                for (let gx = c[0] - G.hw + 4; gx <= c[0] + G.hw - 4; gx += 2) {
+                    for (let gy = G.rowY - G.hh + 4; gy <= G.rowY + G.hh - 4; gy += 2) {
+                        const p = t.hudPixel(gx, gy); scanned++
+                        if (p.a >= 200 && p.g >= 150 && p.b >= 150) ink++
+                    }
+                }
+                out.push({ ink, scanned })
+            }
+            return out
+        })
+        ok(!!chevPx && chevPx.every((b) => b.ink >= 30),
+            `the ‹ › chevrons draw at box size, not glyph specks (${chevPx ? chevPx.map((b) => `${b.ink}/${b.scanned}`).join(' and ') : 'n/a'} ink samples per box; the old 11px glyph read ~10)`)
+
         // scout 2026-12-20 (#9347): the attract course preview must READ over
         // the live scene — an opaque dark seat under a near-opaque cyan circuit
         // line (the 2D twin stamps its preview on its own panel; HD's old 32%

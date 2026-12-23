@@ -2101,7 +2101,7 @@ export default function CometDriftHD() {
             const G = attractSelectGeom(W, H, u, A.sel.y, selNameW / 2)
             selGeomRef.current = G
             const nowP = performance.now()
-            for (const [c, ch, dir] of [[G.left, '‹', -1], [G.right, '›', 1]]) {
+            for (const [c, dir] of [[G.left, -1], [G.right, 1]]) {
                 const held = selPress.dir === dir && nowP - selPress.t < 160
                 round(c[0] - G.hw, G.rowY - G.hh, G.hw * 2, G.hh * 2, 6 * u)
                 hctx.fillStyle = held ? 'rgba(122,232,255,0.42)' : 'rgba(122,232,255,0.13)'
@@ -2109,8 +2109,24 @@ export default function CometDriftHD() {
                 hctx.strokeStyle = held ? '#b8f4ff' : 'rgba(122,232,255,0.55)'
                 hctx.lineWidth = Math.max(1, Math.round(u))
                 hctx.stroke()
-                hctx.fillStyle = held ? '#ffffff' : '#7ae8ff'
-                hctx.fillText(ch, c[0], Math.round(G.rowY + A.sel.fs * 0.36))
+                // scout r8 (#10220): the chevron IS the button's face — on a
+                // phone these boxes are the only course control (#794), but the
+                // face was an 11px glyph in an ~88px thumb-sized box: a speck
+                // over the tint the player never sees. Draw it as a vector
+                // stroke sized to the box so the ‹ › reads at a glance.
+                hctx.strokeStyle = held ? '#ffffff' : '#7ae8ff'
+                hctx.lineWidth = Math.max(2, Math.round(3 * u))
+                hctx.lineCap = 'round'
+                hctx.lineJoin = 'round'
+                const aw = G.hw * 0.45
+                const ah = G.hh * 0.52
+                hctx.beginPath()
+                hctx.moveTo(c[0] - dir * aw * 0.5, G.rowY - ah)
+                hctx.lineTo(c[0] + dir * aw * 0.7, G.rowY)
+                hctx.lineTo(c[0] - dir * aw * 0.5, G.rowY + ah)
+                hctx.stroke()
+                hctx.lineCap = 'butt'
+                hctx.lineJoin = 'miter'
             }
             hctx.fillStyle = '#dff4fa'
             hctx.fillText(COURSE.name, W / 2, Math.round(A.sel.y))
