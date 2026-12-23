@@ -495,20 +495,28 @@ const resolveShape = (shape) => ({
     graphic: shape?.graphic ?? 'roundel',
 })
 
-function deckGeometry(len, halfW, thick, { dished = 0, kick = 0, kickAt = 0.70, nose = 'round', tail = 'round' } = {}) {
+// #10492 — the outline as its own function: the deck mesh and the ply sleeve
+// (#10492) both draw it, so the sleeve can never drift off the deck's own
+// silhouette. nose tip → midship (+y side) → tail tip → midship (−y side) →
+// back; the two halves carry their own tip language, so a point-nose/round-tail
+// deck is a real shape and not a mirrored sticker
+function deckShape(len, halfW, nose = 'round', tail = 'round') {
     const hl = len / 2
     const s = new THREE.Shape()
     const PN = TIP_PROFILES[nose] || TIP_PROFILES.round
     const PT = TIP_PROFILES[tail] || TIP_PROFILES.round
     const wN = halfW * PN.waist, wT = halfW * PT.waist
-    // nose tip → midship (+y side) → tail tip → midship (−y side) → back; the
-    // two halves carry their own tip language, so a point-nose/round-tail deck
-    // is a real shape and not a mirrored sticker
     s.moveTo(hl, 0)
     s.bezierCurveTo(hl - PN.tipX, halfW * PN.tipY, hl * 0.55, wN, 0, wN * 1.02)
     s.bezierCurveTo(-hl * 0.55, wT, -hl + PT.tipX, halfW * PT.tipY, -hl, 0)
     s.bezierCurveTo(-hl + PT.tipX, -halfW * PT.tipY, -hl * 0.55, -wT, 0, -wT * 1.02)
     s.bezierCurveTo(hl * 0.55, -wN, hl - PN.tipX, -halfW * PN.tipY, hl, 0)
+    return s
+}
+
+function deckGeometry(len, halfW, thick, { dished = 0, kick = 0, kickAt = 0.70, nose = 'round', tail = 'round' } = {}) {
+    const hl = len / 2
+    const s = deckShape(len, halfW, nose, tail)
     const geo = new THREE.ExtrudeGeometry(s, {
         depth: thick, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 12,
     })
@@ -533,6 +541,53 @@ function deckGeometry(len, halfW, thick, { dished = 0, kick = 0, kickAt = 0.70, 
     return geo
 }
 
+// #10492 (Jon's #7803 item 6) — the ply sleeve. A real street deck's edge is
+// seven plies of maple and that light/dark band is the tell that reads at
+// chase distance, where the 16 mm of ply is two pixels and the deck side is a
+// single slab colour. One non-indexed ribbon around the deck's own outline
+// (deckShape), pushed 1.2 mm proud of the bevel so it never z-fights the deck
+// side, kicked with the deck by the same q law so the band follows the nose
+// and tail curl, and vertex-coloured per ply: light maple, dark, light. The
+// sleeve is a child of the deck group like every other piece, so the paint
+// watch retires it with the rest; DoubleSide because a sleeve's winding is not
+// the point — its colour is.
+const PLY_LIGHT = [0.788, 0.627, 0.416]      // 201,160,106 — the grip wear's own maple
+const PLY_DARK = [0.502, 0.373, 0.227]
+function buildPlySleeve(B, mats, deck) {
+    if (!mats.ply) mats.ply = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, side: THREE.DoubleSide })
+    const pts = deckShape(B.len, B.halfW, B.nose, B.tail).getPoints(48)
+    const n = pts.length
+    const hl = B.len / 2, KICK_AT = hl * B.kickAt, KICK_SPAN = hl - KICK_AT
+    const kickOf = (x) => { const q = Math.max(0, (Math.abs(x) - KICK_AT) / KICK_SPAN); return B.kick * q * q }
+    const rows = [-B.thick / 2, -B.thick / 2 + 0.0053, B.thick / 2 - 0.0053, B.thick / 2]
+    const bands = [PLY_LIGHT, PLY_DARK, PLY_LIGHT]
+    const pos = [], col = []
+    const push = (x, y, z, c) => { pos.push(x, y, z); col.push(c[0], c[1], c[2]) }
+    for (let i = 0; i < n; i++) {
+        const p = pts[i], q = pts[(i + 1) % n]
+        // outward 2D normal of the CCW outline, from the neighbouring tangent
+        const a = pts[(i - 1 + n) % n], b = pts[(i + 2) % n]
+        let tx = b.x - a.x, ty = b.y - a.y
+        const tl = Math.hypot(tx, ty) || 1
+        tx /= tl; ty /= tl
+        const ox = ty, oy = -tx                       // CCW outward
+        for (let k = 0; k < 3; k++) {
+            const c = bands[k]
+            const x0 = p.x + ox * 0.0012, z0 = -(p.y + oy * 0.0012)
+            const x1 = q.x + ox * 0.0012, z1 = -(q.y + oy * 0.0012)
+            const y0 = rows[k] + kickOf(x0), y1 = rows[k] + kickOf(x1)
+            const y2 = rows[k + 1] + kickOf(x1), y3 = rows[k + 1] + kickOf(x0)
+            push(x0, y0, z0, c); push(x1, y1, z1, c); push(x1, y2, z1, c)
+            push(x0, y0, z0, c); push(x1, y2, z1, c); push(x0, y3, z0, c)
+        }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    geo.computeVertexNormals()
+    deck.add(new THREE.Mesh(geo, mats.ply))
+}
+
 // #8592 — the underside brand at 3D scale: DECK_MARKS' rack language rebuilt
 // as thin code-generated solids on mats.art (the shop paint owns that material
 // — applyDeck tints every piece, glow or white, exactly as #4315 authored).
@@ -541,7 +596,9 @@ function deckGeometry(len, halfW, thick, { dished = 0, kick = 0, kickAt = 0.70, 
 // scales with the rung's length, so a cruiser's windows sit on a cruiser.
 function buildUndersideGraphic(kind, B, mats, deck) {
     if (!mats.art) mats.art = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, emissive: 0x000000 })
-    const gy = -B.thick / 2 - 0.0015
+    // #10492 — the brand sits proud of the ink panel (panel bottom -0.0125),
+    // so the flip shows graphic-on-contrast instead of teal-on-teal
+    const gy = -B.thick / 2 - 0.0055
     const bar = (x, z, len, wid, ry = 0) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.002, wid), mats.art)
         m.position.set(x, gy, z)
@@ -783,6 +840,14 @@ export function buildBoardShape(rig, shape, first) {
     guv.needsUpdate = true
     const gripMesh = new THREE.Mesh(gripGeo, wornGripMat(rig, B))
     deck.add(gripMesh)
+    // #10492 — the ply sleeve rides the deck's rim; the underside ink panel
+    // closes the bottom so the brand reads on contrast mid-flip
+    buildPlySleeve(B, mats, deck)
+    const inkGeo = deckGeometry(B.len - 0.024, B.halfW - 0.007, 0.0045, { kick: B.kick, kickAt: B.kickAt, nose: B.nose, tail: B.tail })
+    inkGeo.translate(0, -(B.thick / 2 + 0.0045 / 2), 0)   // top flush at the deck's bottom face, 4.5 mm proud below
+    inkGeo.computeVertexNormals()
+    if (!mats.ink) mats.ink = new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.5, metalness: 0.1 })
+    deck.add(new THREE.Mesh(inkGeo, mats.ink))
     // underside graphic — the rung's brand; the shop's paint tints it through
     // mats.art (applyDeck owns that material)
     buildUndersideGraphic(B.graphic, B, mats, deck)
@@ -798,7 +863,7 @@ export function buildBoardShape(rig, shape, first) {
         const pivot = new THREE.Group()
         deck.add(pivot)
         rig.trucks.push({ pivot, sx })
-        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.006, 0.135), mats.truck || (mats.truck = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.7, roughness: 0.35 })))
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.006, 0.135), mats.truck || (mats.truck = new THREE.MeshStandardMaterial({ color: 0xbcc3cb, metalness: 0.6, roughness: 0.4 })))
         plate.position.set(sx * B.truckX, -B.thick / 2 - 0.003, 0)
         plate.castShadow = true
         plate.name = 'baseplate'
@@ -812,7 +877,11 @@ export function buildBoardShape(rig, shape, first) {
         // inboard wheel faces. Proportions stay on the rung's own numbers —
         // the neck spans plate-bottom to tube-top, the nut sits on the
         // kingpin's low end, the nuts thread on past the wheel faces.
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.019, 0.072, 10), mats.truck)
+        // #10492 — the cast neck and axle tube run fat enough to read at chase
+        // distance: at 13-14 mm the whole truck was sub-pixel and the board
+        // floated on wheel dots; the casting now carries a visible metal mass
+        // between plate and urethane.
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.027, 0.072, 10), mats.truck)
         neck.position.set(sx * B.truckX, -B.thick / 2 - 0.039, 0)
         neck.name = 'hangar-neck'
         pivot.add(neck)
@@ -826,7 +895,7 @@ export function buildBoardShape(rig, shape, first) {
         knut.rotation.z = sx * 0.35
         knut.name = 'kingpin-nut'
         pivot.add(knut)
-        const hangar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.235, 10), mats.truck)
+        const hangar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.235, 10), mats.truck)
         hangar.rotation.x = Math.PI / 2
         hangar.position.set(sx * B.truckX, wheelY, 0)
         hangar.name = 'axle'
@@ -839,7 +908,7 @@ export function buildBoardShape(rig, shape, first) {
             w.name = 'wheel'
             pivot.add(w)
             wheelGroup.push(w)
-            const shield = new THREE.Mesh(new THREE.CylinderGeometry(B.wheelR * 0.55, B.wheelR * 0.55, 0.003, 12), mats.truck)
+            const shield = new THREE.Mesh(new THREE.CylinderGeometry(B.wheelR * 0.62, B.wheelR * 0.62, 0.003, 12), mats.truck)
             shield.rotation.x = Math.PI / 2
             shield.position.set(sx * B.truckX, wheelY, sz * (BOARD.axleZ - BOARD.wheelW / 2 - 0.0015))
             shield.name = 'bearing-shield'
