@@ -315,6 +315,11 @@ void main(){
     // per screen in disposeScreen. Render-only: the sim never sees these.
     const waterTiles = []
     let sheen = null
+    // #10370 scout round 23: the water's own tint for this screen, captured at
+    // build and handed to the harness through water().tint — the dark branch
+    // below is what the gate proves (a cave pond must not wear the vale's
+    // daylight pale). Render state only; the sim never sees it.
+    let waterTint = null
     let waterBoxLive = null
     // #7752 snowline: falling flakes on snow screens — wrapped fall + sway in
     // draw(), spawned per screen in buildScreen, cleared in disposeScreen.
@@ -696,8 +701,15 @@ void main(){
                 // interior reading between glides instead of sitting dark.
                 // Render-only: the sim, solver and bot never see render state.
                 if (ch === '~') {
-                    m.material.color.set(snow ? '#a9cbe2' : '#d9eefb')
-                    m.material.emissive.set(snow ? '#12202b' : '#16252f')
+                    // #10370 scout round 23: cave ponds wore the vale's daylight
+                    // water — the look page's "dungeon screens flip to torch-orange
+                    // in near-dark" left one cold, bright slab in every dark room.
+                    // The dark branch follows the #8268 region-tint pattern: torch-
+                    // warm surface, a faint ember emissive so the interior still
+                    // reads between glides (the vale's pale law, cave-shaped).
+                    m.material.color.set(dark ? '#8a6a44' : snow ? '#a9cbe2' : '#d9eefb')
+                    m.material.emissive.set(dark ? '#241408' : snow ? '#12202b' : '#16252f')
+                    if (!waterTint) waterTint = '#' + m.material.color.getHexString()
                 }
                 if (ch === '~') {
                     // #7844 pond-life pass: each water tile wears its own clone
@@ -740,11 +752,15 @@ void main(){
                             fc.wrapS = fc.wrapT = THREE.RepeatWrapping
                             fc.needsUpdate = true
                             const fm = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-                                new THREE.MeshBasicMaterial({ map: fc, transparent: true, depthWrite: false, opacity: 0.7 }))
+                                new THREE.MeshBasicMaterial({ map: fc, transparent: true, depthWrite: false, opacity: 0.7, color: dark ? '#c9a06a' : '#ffffff' }))
                             fm.position.set(FX(px), py, -0.5)
                             screenGroup.add(fm)
                             foamStrips.push({
                                 mesh: fm, tex: fc,
+                                // #10370: cave foam is torch-lit, not sun-lit — a
+                                // dimmer breathe on the same lap (draw() multiplies
+                                // this in; the sine window itself is unchanged).
+                                op: dark ? 0.35 : 1,
                                 ph: ((x * 7 + y * 13 + nx * 3 + ny * 5) % 12) / 12 * Math.PI * 2,
                                 // seeded slide speed + direction along the shore and a
                                 // slow cross-band undulation, so no two strips lap in
@@ -897,7 +913,11 @@ void main(){
         // (T.sheen) and an opacity window that reaches ~0.95 — a pool of
         // reflected light laid on the water, tighter than before so the
         // core stays hot.
-        if (waterBox && T('sheen')) {
+        // #10370 scout round 23: the sheen is a SUN glare — underground there is
+        // no sun, and at full opacity it was the brightest slab in every torch-
+        // dark room. The cave's water keeps its crest drift and torch-lit foam;
+        // the glare belongs to the vale (and the snowline's cold light).
+        if (waterBox && T('sheen') && !dark) {
             const gwS = waterBox.x1 - waterBox.x0, ghS = waterBox.y1 - waterBox.y0
             // plane aspect matches the blob's footprint in the texture (60x20
             // of 64x64) so the glare lands as a compact band, not a ball
@@ -918,7 +938,9 @@ void main(){
         // Seeded per screen (lcg over the screen id): identical every re-entry.
         // #7844: wider dashes on a higher floor — at chase distance the old
         // 5-13u slivers at opacity 0 half the time vanished into the tile.
-        if (waterBox && T('glint')) {
+        // #10370: the glints are sun glints — same law as the sheen above: no
+        // sun in a cave, so the pond's sparkle is the torch's, not the sky's.
+        if (waterBox && T('glint') && !dark) {
             const rndG = lcg(seedOf(id + ':glints'))
             // #8268: the rings' own sizes/lifetimes come from a NEW seeded
             // stream (':ripples'), so the ':glints' sequence above and the
@@ -1109,6 +1131,7 @@ void main(){
         rippleRings.length = 0
         waterTiles.length = 0
         sheen = null
+        waterTint = null
         waterBoxLive = null
         snowStrips.length = 0
         darkFloorSeams.length = 0
@@ -1850,7 +1873,7 @@ void main(){
         // shimmer off waterTime — driven here (not in the wind pass) so the
         // motion survives ?lite=1, which returns below.
         for (const f of foamStrips) {
-            f.mesh.material.opacity = 0.55 + 0.3 * Math.sin(waterTime * 2.1 + f.ph)
+            f.mesh.material.opacity = (0.55 + 0.3 * Math.sin(waterTime * 2.1 + f.ph)) * f.op
             // #7862 foam-lap pass: the fringe slides along the shore on its own
             // seeded speed and direction, with a slow cross-band undulation —
             // the bank reads as water lapping, not a border blinking. Linear
@@ -1989,6 +2012,9 @@ void main(){
                 ph: waterTiles.slice(0, 8).map(w => +w.ph.toFixed(3)),
                 sheenX: sheen ? +sheen.mesh.position.x.toFixed(2) : null,
                 sheenOp: sheen ? +sheen.mesh.material.opacity.toFixed(3) : null,
+                // #10370: the water's own tint for this screen (the cave's warm
+                // law vs the vale's pale) — the gate reads it straight off here.
+                tint: waterTint,
                 // #7862 foam-lap probe: strip count + per-strip slide offsets —
                 // distinct and moving between samples = the fringe laps, not
                 // blinks. Render state only; the sim never sees it.

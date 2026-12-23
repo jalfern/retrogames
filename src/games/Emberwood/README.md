@@ -239,6 +239,23 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-23, #10370 round 23) The cave's ponds wore the vale's
+  midday water.** Every torch-dark room carried one cold, bright slab: the
+  underground pond drew the vale's pale daylight tint at full strength, a
+  full-opacity sun sheen, sun glints and white sunlit foam — the brightest
+  thing in the frame against the look page's "dungeon screens flip to
+  torch-orange in near-dark" (photographed at d1-e0 and d1-e3 in rounds 21
+  and 23 alike; the pond outshone the hero's lantern). — **CLOSED by
+  #10370**: `buildScreen` gives dark screens their own water law on the
+  #8268 region-tint pattern — a torch-warm surface tint with a faint ember
+  emissive, foam dimmed to a torch-lit lap (a per-strip opacity scale
+  `draw()` multiplies into the same sine window), and no sun sheen or glints
+  underground (the sun belongs to the vale; the cave's sparkle is the
+  torch's). `water()` now exposes the screen's tint and `emberwoodcheck`
+  gates the law both ways: cave = no sheen, no glints, own tint, foam still
+  laps; vale = sheen and glints keep. Proved able to fail (the `&& !dark`
+  stripped off the sheen guard: the cave leg goes red).
+
 - **(scout 2026-12-23, #10288 round 21) The vale's own warps swallowed the
   traveller.** Eight of the thirteen warp arrivals landed orthogonally beside
   their own return warp — the clifftop in both directions, and every dungeon
@@ -1085,3 +1102,35 @@ path. Driver lessons: a card that names a key needs `touch-none` or the
 browser's gesture logic eats the touch pointerdown (#9357's law for overlays);
 and an edge-gated revive needs a synthetic hold long enough for one frame at
 any rate (450 ms, not a tap-length 120 ms).
+
+## Scout notes (SCOUT EMBERWOOD rotation #23, #10370, slot e, 2026-12-23): found: 1
+
+Played as a player would across three desktop legs (1280x720) and two phone
+legs (390x844, real CDP touch), zero pageerrors on every one: the first hour
+on real keys (cold attract with no save and its cycling teach lines, the fresh
+journey in town, the elder's gift with the POTION x1 HUD count, the shop panel
+with unaffordable rows dimmed and a 0-ember buy refused in the panel's own
+words, B closing it), the dark dungeon on real feet (the wood's warp taking a
+walking hero into BRAMBLE HOLLOW I, blind combat with the swing arc and hurt
+fx live, the death card naming both paths, the revive at the dungeon mouth at
+two hearts, save/continue across a reload resuming the saved tick, the pause
+pager's journey map on 4/4), the Maw's lair and a sixty-second real-key fight,
+a phone leg (tap-to-start, the 65x65 POTION/BOMB/ACT chips, a CDP stick drag
+moving the hero 22 px under real touch, the full-HP drink no-op, the pause
+pager), plus render probes. found: 1 — the cave pond's daylight water law
+(top gap, built + shipped same session). Ruled out here so round 24 does not
+re-hunt them: the hard-edged lit tile cage around the hero in dark rooms is
+#8488's designed floor seam ("the stone grid reads a few tiles around the
+player and the room stays dark beyond"), not a debug overlay; the dungeon
+playfield is NOT small (viewW 350 on every screen — the band read small
+because the cave skirt's spires sit dark-on-dark); a "shop panel stuck behind
+the pause card" was this driver pressing A (a swing) beside the wandering
+keeper — the trade card taking the screen is the law; plate, crack, block and
+husk all read in the dark (gold ring, cracked tile, grey square); the Maw
+death loop and the failed switch-door leg were driver contamination — the
+revive law puts the hero at the dungeon mouth and the driver never walked back
+in, and a blind circling hero dies to the mouth's own cinderlings. Driver
+lessons: after a revive the hero is at the mouth, so a combat loop must re-
+enter before it judges the boss; re-read npcs() per approach (the keeper
+wanders); the portrait stick zone is `[data-vc="fixedstick"]`, not
+`[data-vc="stick"]` (that one is the float-stick variant).
