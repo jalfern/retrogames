@@ -525,6 +525,29 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     })()
     ok('OVER doubles the pay', over === base * 2)
 }
+{ // #10190: the throw SPENDS the bank — a full meter arms OVER once, then empties,
+    // so the apex of the trick economy is a rhythm, not a refund loop. Proven
+    // through the real ollie path (compress, release), not a set flag.
+    const g = makeGame('race'); run(g, 181); clear(g)
+    const p = g.riders[0]
+    p.meter = 100; p.x = 0; p.v = 24
+    for (let i = 0; i < 20; i++) step(g, { jump: true })   // compress
+    step(g, {})                                             // release — the snap-off
+    ok('ollie arms OVER on a full meter', p.over === true)
+    ok('the throw spends the bank', p.meter === 0)
+    p.spin = 200   // give the landing a 180 to pay for
+    let t = 0; while (p.air && t < 300) { step(g, {}); t++ }
+    const e = g.events.find((ev) => ev.type === 'land')
+    ok('the spent OVER still pays the double', !!e && /OVER/.test(e.name) && e.pts > 0)
+    // the rhythm closes: the landing's PAY refills part of the bank (boostGain
+    // per point) — never the whole thing off one 180, so the next takeoff is
+    // not armed until tricks have re-filled it
+    ok('the landing pays the bank back, not refunds the throw', p.meter > 0 && p.meter < 100)
+    p.v = 24
+    for (let i = 0; i < 20; i++) step(g, { jump: true })
+    step(g, {})
+    ok('a second takeoff without a full bank is not OVER', p.over === false)
+}
 { // boost: spends meter, lifts the ceiling to 38 (pace 1)
     const g = makeGame('race'); run(g, 181); clear(g)
     const p = g.riders[0]; p.meter = 60; p.x = 0; p.v = 28

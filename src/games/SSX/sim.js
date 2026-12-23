@@ -414,6 +414,20 @@ export function trickPreview(r) {
     return `${r.over ? 'OVER!! ' : ''}${revert ? 'REVERT ' : ''}${flipName}${grabName}${invName}${spinName}${spinName ? '' : 'AIR'}`.trim() + crysTag
 }
 
+// #10190: the throw SPENDS the bank. A full meter arms the OVER at the lip —
+// and empties on commitment, so the top of the trick economy is a rhythm
+// (earn → throw → earn again), not a refund loop where one fill buys double
+// pay off every lip until the heat ends. A bail still eats half of whatever
+// is left unspent (crash below); the spend happens at the throw, so a bail
+// mid-OVER never refunds the arm. keepFuel: the scripted attract witness
+// (inp.fuel — "a real input never carries fuel", see CFG.attractFuel) is
+// exempt, the way it is exempt from every other earned-meter law: the demo
+// stays the highlight reel, the player's economy gains the rhythm.
+export function armOver(r, keepFuel = false) {
+    r.over = r.meter >= 100
+    if (r.over && !keepFuel) r.meter = 0
+}
+
 function crash(g, r, what) {
     if (r.tumble > 0) return
     r.tumble = 70
@@ -675,7 +689,7 @@ function riderStep(g, r, inp) {
         const boostV = 3 + r.crouchT * 4
         r.vy = boostV
         r.air = true; r.airT = 0; r.spin = 0; r.flip = 0; r.grab = 0; r.stomp = 0; r.invert = 0
-        r.over = r.meter >= 100
+        armOver(r, inp.fuel)
         r.takeSpin = Math.abs(r.press) >= CFG.revertTake ? Math.sign(r.press) : 0
         r.miss = !r.isP && cpuMiss(g, r)
         push(g, { type: 'jump', who: r.id, small: true })
@@ -722,7 +736,7 @@ function riderStep(g, r, inp) {
                 endManual(g, r, true)   // #3901: the crest throws you out of the manual — paid
                 r.vy = 4.5 + r.v * 0.16 + r.crouchT * 2.5
                 r.air = true; r.airT = 0; r.spin = 0; r.flip = 0; r.grab = 0; r.stomp = 0; r.invert = 0
-                r.over = r.meter >= 100
+                armOver(r, inp.fuel)
                 r.takeSpin = Math.abs(r.press) >= CFG.revertTake ? Math.sign(r.press) : 0
                 r.miss = !r.isP && cpuMiss(g, r)
                 push(g, { type: 'jump', who: r.id, power: r.vy, gap: true })
@@ -767,7 +781,7 @@ function riderStep(g, r, inp) {
         endManual(g, r, true)   // #3901: a lip launches you out of the manual — paid
         r.vy = Math.max(4.5, liftHere * 1.9) + r.v * 0.11 + r.crouchT * 2.5
         r.air = true; r.airT = 0; r.spin = 0; r.flip = 0; r.grab = 0; r.stomp = 0; r.invert = 0
-        r.over = r.meter >= 100
+        armOver(r, inp.fuel)
         r.takeSpin = Math.abs(r.press) >= CFG.revertTake ? Math.sign(r.press) : 0
         r.miss = !r.isP && cpuMiss(g, r)
         r.pipeAir = c.pipes.some((p) => lip.i >= p.i0 - 1 && lip.i <= p.i1 + 1)
