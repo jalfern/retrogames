@@ -30,9 +30,12 @@ export const NODES = {
       { id: 'toBoat', label: 'the wrecked boat on the beach', yaw: 90, w: 70, h: 30, to: 'beach' },
       { id: 'toLanding', label: 'the wooden landing', yaw: 180, w: 90, h: 40, to: 'landing' },
       // #7937 — two more markers stand about the cut (#7943 — inside the
-      // corridor, out of the side rocks; yaws measured from the beach camera).
-      { id: 'marker2', label: 'a marker at the path\u2019s edge', yaw: -24, w: 26, h: 34, act: 'markerStele', marker: 2 },
-      { id: 'marker3', label: 'a marker below the cliff cut', yaw: 39, w: 26, h: 34, act: 'markerStele', marker: 3 },
+      // corridor, out of the side rocks). #10231 — the yaws were measured
+      // from the BEACH camera, a different node's lens: the cone listed the
+      // steles at poses that faced away from them. Re-measured from the
+      // cliffPath camera (the #10214 law: a spot's yaw is its mesh's bearing).
+      { id: 'marker2', label: 'a marker at the path\u2019s edge', yaw: -156, w: 26, h: 34, act: 'markerStele', marker: 2 },
+      { id: 'marker3', label: 'a marker below the cliff cut', yaw: 149, w: 26, h: 34, act: 'markerStele', marker: 3 },
     ],
   },
   beach: {
@@ -69,8 +72,13 @@ export const NODES = {
     expect: ['library'],
     spots: [
       { id: 'backLanding', label: 'down the stairway', yaw: 180, w: 80, h: 40, to: 'landing' },
-      { id: 'towerDoor', label: 'the clock tower door', yaw: 90, w: 40, h: 50, to: 'towerBase', need: 'towerLever', needMsg: 'The tower door is shut tight.' },
-      { id: 'cabinDoor', label: 'a wooden cabin in the trees', yaw: -90, w: 40, h: 44, to: 'cabin' },
+      // #10231 — the doors' yaws ARE the dressed meshes' bearings from the
+      // stair-top camera (tower door 28, cabin door -32). The #303 cardinals
+      // (±90) never matched the art they name, so the cone listed each door
+      // at a pose that faced empty ground and excluded it at the pose that
+      // framed it — unclickable everywhere (towerDoor is the tower's one door).
+      { id: 'towerDoor', label: 'the clock tower door', yaw: 28, w: 40, h: 50, to: 'towerBase', need: 'towerLever', needMsg: 'The tower door is shut tight.' },
+      { id: 'cabinDoor', label: 'a wooden cabin in the trees', yaw: -32, w: 40, h: 44, to: 'cabin' },
       { id: 'libraryDoor', label: 'the library', yaw: 0, w: 70, h: 50, to: 'library' },
     ],
   },
