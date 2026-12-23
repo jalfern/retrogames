@@ -33,6 +33,7 @@ const MUTATE_CULL = args.includes('--mutate-cull')
 const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
+const MUTATE_GO = args.includes('--mutate-go')
 const MUTATE_SEAT = args.includes('--mutate-seat')
 const MUTATE_RUNOFF = args.includes('--mutate-runoff')
 const SKIP_BROWSER = args.includes('--skip-browser')
@@ -158,6 +159,26 @@ if (MUTATE_CALL) {
         if (callmutat) {
             pull(SCENE_M)
             console.log('  ..    call mutation restored')
+        }
+    })
+}
+
+// #10184 go-window mutant: fold the lap gate back to the bare window — the
+// pre-fix build WAS this mutant (the crossing law re-arms lapStart on every
+// line pass, so the 52 px callout re-fired at the head of lap 2/3/4). The
+// #10184 source pins and the boundary sampler gate MUST report a FAIL.
+const GO_L = "const goWanted = g.phase === 'count' || (g.phase === 'race' && P.lap === 0 && g.tick - P.lapStart < 40)"
+let gomutat = false
+if (MUTATE_GO) {
+    const gsrc = readFileSync(SHARD, 'utf8')
+    if (!gsrc.includes(GO_L)) { console.error('MUTATE_GO: the lap gate not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, gsrc.replace(GO_L, "const goWanted = g.phase === 'count' || (g.phase === 'race' && g.tick - P.lapStart < 40)"))
+    gomutat = true
+    console.log('  ..    mutated: the GO! lap gate is dead — the #10184 pins + boundary sampler MUST report a FAIL')
+    process.on('exit', () => {
+        if (gomutat) {
+            pull(SHARD)
+            console.log('  ..    go mutation restored')
         }
     })
 }
@@ -1913,7 +1934,13 @@ console.log('the gap readout law (#10102 gap 2, Node half):')
     ok(jsx.includes("if (isWatchKey(e)) {\n                    if (cupOn) startCupRace(); else resetTo('race')\n                    st.plan = true"),
         'Y on the attract seats the prover AFTER the reset (#9186 — resetTo wipes st.plan, so a seat before the start dies silently)')
     ok(jsx.includes("if (goWanted && !goDrawn && st.screen !== 'attract') goOff = true"), 'an off-race want latches — the window-opened proof cannot pass vacuously')
-    ok(jsx.includes('go: () => ({ drawn: goDrawn, off: goOff })'), 'HD publishes the GO! contract (probe)')
+    ok(jsx.includes('go: () => ({ drawn: goDrawn, off: goOff, went: goWent })'), 'HD publishes the GO! contract (probe)')
+    // scout round 7 (#10184): GO! is the RACE's start call, not the lap's. The
+    // crossing law re-arms lapStart on every line pass, so the bare window
+    // re-opened at the head of lap 2/3/4 — the lap gate keeps it to lap 0.
+    // Cup legs are fresh races, so each leg keeps its own start call.
+    ok(jsx.includes("const goWanted = g.phase === 'count' || (g.phase === 'race' && P.lap === 0 && g.tick - P.lapStart < 40)"), 'the GO! window is gated to the race\u2019s first lap (#10184)')
+    ok(jsx.includes('if (goDrawn) goWent = true'), 'the opened-witness latches under the lap gate (#10184)')
 }
 
 // #8047: the attract-clean HUD law — the GP twin hides the HUD on attract
@@ -3733,6 +3760,64 @@ if (!SKIP_BROWSER) {
         }
     } finally {
         await b10.close()
+    }
+
+    // scout round 7 (#10184): GO! is the RACE's start call, not the lap's.
+    // The crossing law re-arms lapStart on every line pass (sim.js:789-790),
+    // so the bare window re-opened at the head of lap 2/3/4 and flashed the
+    // 52 px callout mid-race (scout frame: LAP 3/4 at 0:00.05 with GO! over
+    // the sky band). Start a race, hold the throttle, seat the player just
+    // before the seam with every checkpoint bit set — the sim's OWN crossing
+    // law then banks the lap and re-arms lapStart — and an in-page sampler
+    // rides the whole clock: {tick, phase, lap, drawn} per frame. The window
+    // must open at the start (non-vacuous) and stay shut across the boundary
+    // (the pre-#10184 build re-fired it for 40 ticks right here).
+    await new Promise((r) => setTimeout(r, 1500))
+    const bGO = await launch()
+    try {
+        const pageGO = await openGame(bGO, { url: URL, viewport: { width: 1280, height: 720 }, hook: '__cometHDTest', wait: 500 })
+        await pageGO.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await pageGO.keyboard.press('KeyX')
+        await pageGO.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await pageGO.evaluate(() => { window.__cometHDTest.game().count = 1 })
+        const { TRACK: TGO, CHECKPOINTS: CGO } = await import('../src/games/CometDrift/track.js')
+        const runP = pageGO.evaluate(() => new Promise((res) => {
+            const t = window.__cometHDTest
+            const out = []
+            let crossTick = null
+            let n = 0
+            const s = () => {
+                const g = t.game()
+                const P = g.karts[0]
+                const z = t.go()
+                if (crossTick === null && P.lap >= 1) crossTick = g.tick
+                out.push({ t: g.tick, ph: g.phase, lap: P.lap, d: z.drawn })
+                n++
+                if ((crossTick !== null && g.tick - crossTick >= 150) || n >= 2400) { res({ out, crossTick }); return }
+                requestAnimationFrame(s)
+            }
+            requestAnimationFrame(s)
+        }))
+        await pageGO.keyboard.down('ArrowUp')
+        await new Promise((r) => setTimeout(r, 900))
+        const pGO = TGO.pts[TGO.pts.length - 3]
+        await pageGO.evaluate(({ x, y, a, idx, cp }) => {
+            const P = window.__cometHDTest.game().karts[0]
+            P.x = x; P.y = y; P.a = a; P.idx = idx; P.hint = idx; P.v = 6
+            P.cp = cp; P.spinT = 0; P.driftT = 0; P.boostT = 0; P.offroad = false
+        }, { x: pGO.x, y: pGO.y, a: pGO.a, idx: TGO.pts.length - 3, cp: (1 << CGO.length) - 1 })
+        const runGO = await runP
+        await pageGO.keyboard.up('ArrowUp')
+        const startFrames = runGO.out.filter((s) => s.ph === 'race' && s.lap === 0 && s.d)
+        ok(runGO.crossTick !== null, 'the seated kart banks its first lap through the sim\u2019s own crossing law (the boundary event fired)')
+        ok(startFrames.length >= 5, `GO! opened at the race start on lap 0 (${startFrames.length} frames sampled — the window is not shut by accident)`)
+        const ci = runGO.out.findIndex((s) => s.lap >= 1)
+        const tail = ci >= 0 ? runGO.out.slice(ci) : []
+        const refire = tail.filter((s) => s.d)
+        ok(tail.length >= 100 && refire.length === 0,
+            `the callout stays shut across the boundary (${tail.length} frames after the crossing, ${refire.length} drawn — the pre-#10184 build re-fired it for 40 ticks right here)`)
+    } finally {
+        await bGO.close()
     }
 
     // #10102: the wrong-way band is PAINTED, not just counted. Seat the

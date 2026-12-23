@@ -314,6 +314,29 @@ brain gate). See the GP README for the full seat design and mutant history.
   `watching()` true and `v` climbing with no `setPlan` in between — proven red
   first (`watching() false`, `v 0`), green after (`watching() true`, `v 8.55`).
 
+- **CLOSED (#10184, scout round 7, slot e 2026-12-22, #7294 rotation — built
+  the same round in #10192): the GO! callout re-fired at the head of every
+  lap:** the race screen's own callout window is
+  `phase === 'race' && g.tick - P.lapStart < 40` (#8870 kept it off the end and
+  cup panels), but the sim's crossing law re-arms `lapStart` on EVERY line pass
+  (sim.js:789-790), so the 52 px green GO! opens again at the head of lap 2, 3
+  and 4 — scout frame: LAP 3/4 at 0:00.05 with GO! blazing mid-race over the
+  sky band's DUSTY LINK x2! (scratch 2026-12-22, `04-lap2.png`). A player reads
+  a race that restarts three times; the arcade's GO! is the start's call, once.
+  The fix is the lap gate: the window belongs to the race's first lap only (cup
+  legs are fresh races, so each leg keeps its own start call). Player-visible.
+- **OPEN — the end card's lap clock keeps running behind the frozen results
+  (scout round 7, slot e 2026-12-22, #7294 rotation):** cross the flag and the
+  card reads TIME / BEST / SPLITS frozen while the LAP plate above the scrim
+  keeps counting — the contract's own tick advances `g.tick` after `g.end`
+  (`if (g.end) { g.tick += 1; return }`), so the plate reads 4/4 at 0:00.82 and
+  climbing under the CHAMPION title (scout frame, scratch `14-endcard.png`):
+  the race clock that just finished reads as still running on the one screen the
+  player reads longest, and the plate's course-name row clips at the scrim's top
+  edge behind the title. #8870/#7636 own the callout and the rebuild leaks; the
+  plate's live clock on the end screen is the same family one row up. Fix:
+  freeze the plate clock at the flag's tick and drop the course-name row on the
+  end screen — the champion title already names the course. Player-visible.
 - **CLOSED (#10100, forge slot d 2026-12-22 — scout round 6's own build): the
   race is over for you and the field vanishes — the end card never says where
   anyone finished.** Cross the line and the card read CHAMPION / NTH PLACE +

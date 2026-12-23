@@ -47,6 +47,13 @@
 
 ## Not done / next session
 
+- Parallel-round coordination (this merge): lane e ran a CONCURRENT CometDriftHD
+  scout round 7 (slot e, #7294 rotation) — GO! lap gate BUILT (#10184/#10192,
+  e6f12e2), end-card clock OPEN (#10187). The merged scout-log carries both
+  slots (found 3) and the README keeps all three bullets (#10191 + #10184
+  CLOSED, #10187 OPEN). `cometdrifthdcupcheck` now carries BOTH proofs — the
+  #10184 GO! witness (`went`/`off === false`) and the #10191 carry — so the
+  combined run re-proves both laws together.
 - `idle-kick` true answer after the marker: `SCOUT COMET DRIFT HD`.
 - Ladder snapshot at fold time: feedback rung top open unheld — #8624
   (CometDriftHD gap 0, `waiting-jon`, do not re-claim), #8693 (BubbleBobble,

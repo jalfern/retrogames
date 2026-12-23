@@ -1792,13 +1792,31 @@ const MystGame = () => {
         </div>
       )}
 
+      {/* #10159 — the card carries the fall. The trap field now ends in the
+        brother's colour flooding the sky (link.js holdK); the fate screen
+        arrives inside that colour — the veil deepens first, then the headline
+        rises out of it, then the message, then the prompt. A normal ending
+        keeps its black veil but rides the same arrival, so the handoff from
+        field to card is one gesture, not a cut. The h1 text and the Space
+        path are untouched (#838 law, mystplay's trap leg reads both). */}
       {screen === 'ending' && (
-        <div onPointerDown={tapToStart} className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center text-center p-8">
-          <h1 className={`text-3xl font-bold mb-4 ${hud.ending === 'atrus' || hud.ending === 'surface' ? 'text-emerald-300' : 'text-red-400'}`}>
+        <div
+          onPointerDown={tapToStart}
+          className={`absolute inset-0 flex flex-col items-center justify-center text-center p-8 ${hud.ending === 'sirrus' || hud.ending === 'achenar' ? '' : 'bg-black/85'}`}
+          style={hud.ending === 'sirrus' || hud.ending === 'achenar'
+            ? { background: `radial-gradient(ellipse at 50% 42%, ${hud.ending === 'sirrus' ? 'rgba(153,27,27,0.50)' : 'rgba(30,64,175,0.50)'} 0%, rgba(2,2,6,0.94) 68%)`, animation: 'myst-veil 1s ease both' }
+            : { animation: 'myst-veil 0.7s ease both' }}
+        >
+          <h1
+            className={`text-3xl font-bold mb-4 ${hud.ending === 'atrus' || hud.ending === 'surface' ? 'text-emerald-300' : hud.ending === 'achenar' ? 'text-blue-300' : 'text-red-400'}`}
+            style={{ animation: 'myst-rise 0.9s ease 0.55s both' }}
+          >
             {hud.ending === 'atrus' ? 'ATRUS COMES HOME' : hud.ending === 'surface' ? 'YOU LEAVE MYST' : hud.ending === 'sirrus' ? 'SIRRUUS IS FREE — AND YOU ARE NOT' : 'ACHENAR IS FREE — AND YOU ARE NOT'}
           </h1>
-          <p className="text-amber-50/80 max-w-lg mb-8">{hud.message}</p>
-          <p className="text-amber-300 animate-pulse">SPACE / TAP — LINK TO MYST AGAIN</p>
+          <p className="text-amber-50/80 max-w-lg mb-8" style={{ animation: 'myst-rise 0.9s ease 1.35s both' }}>{hud.message}</p>
+          <p className="text-amber-300" style={{ animation: 'myst-rise 0.9s ease 2.15s both' }}>
+            <span className="animate-pulse">SPACE / TAP — LINK TO MYST AGAIN</span>
+          </p>
         </div>
       )}
 

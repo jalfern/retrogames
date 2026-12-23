@@ -1593,6 +1593,7 @@ export default function CometDriftHD() {
         let gapDrawn = false // #10102: same contract for the gap readout
         let goDrawn = false // scout 2026-12-18: GO!/countdown AS DRAWN this frame
         let goOff = false // scout 2026-12-18: an off-race frame that WANTED the callout (latched)
+        let goWent = false // scout round 7 (#10184): the window DID open this run — the non-vacuity witness under the lap gate
         let prevDrawn = false // scout 2026-12-20 (#9347): the attract preview seat AS DRAWN this frame
         let prevRect = null // scout 2026-12-20 (#9347): the drawn seat rect (the gates sample it, #7910 law)
         const round = (x, y, w, h, r) => {
@@ -1922,8 +1923,14 @@ export default function CometDriftHD() {
             // frame (the attract demo excepted — it never drew the callout) that
             // WANTED it, so a check can prove the leak gone without racing into
             // the 0.66 s window.
-            const goWanted = g.phase === 'count' || (g.phase === 'race' && g.tick - P.lapStart < 40)
+            // scout round 7 (#10184): GO! is the RACE's start call, not the lap's.
+            // The crossing law re-arms lapStart on every line pass (sim.js:789-790),
+            // so the bare window re-opened at the head of lap 2/3/4 and flashed the
+            // 52 px callout mid-race. The lap gate keeps it to the race's first lap
+            // — cup legs are fresh races, so each leg keeps its own start call.
+            const goWanted = g.phase === 'count' || (g.phase === 'race' && P.lap === 0 && g.tick - P.lapStart < 40)
             goDrawn = goWanted && st.screen === 'race'
+            if (goDrawn) goWent = true
             if (goWanted && !goDrawn && st.screen !== 'attract') goOff = true
             if (goDrawn) {
                 hctx.textAlign = 'center'
@@ -2708,7 +2715,7 @@ export default function CometDriftHD() {
             // #7914 item 1: fresh race, fresh delta baseline (and no stale beat
             // pulse hanging over the new lap plate)
             paceLapStart = -1; paceBase = 0; bestFlashAt = -99
-            goOff = false // scout 2026-12-18: the GO! latch is per-run
+            goOff = false; goWent = false // scout 2026-12-18: the GO! latch is per-run; round 7: the opened-witness is per-run
             sparks.clear(); dust.clear(); streaks.clear()
             selPress.dir = dir
             selPress.t = performance.now()
@@ -2747,7 +2754,7 @@ export default function CometDriftHD() {
             // #7914 item 1: fresh race, fresh delta baseline (and no stale beat
             // pulse hanging over the new lap plate)
             paceLapStart = -1; paceBase = 0; bestFlashAt = -99
-            goOff = false // scout 2026-12-18: the GO! latch is per-run
+            goOff = false; goWent = false // scout 2026-12-18: the GO! latch is per-run; round 7: the opened-witness is per-run
             sparks.clear(); dust.clear(); streaks.clear()
             setPadOn(screen === 'race')
         }
@@ -2789,7 +2796,7 @@ export default function CometDriftHD() {
             // #7914 item 1: fresh race, fresh delta baseline (and no stale beat
             // pulse hanging over the new lap plate)
             paceLapStart = -1; paceBase = 0; bestFlashAt = -99
-            goOff = false // scout 2026-12-18: the GO! latch is per-run
+            goOff = false; goWent = false // scout 2026-12-18: the GO! latch is per-run; round 7: the opened-witness is per-run
             sparks.clear(); dust.clear(); streaks.clear()
             setPadOn(true)
             audioController.playSweep(300, 700, 0.12, 'square', 0.07)
@@ -3110,7 +3117,7 @@ export default function CometDriftHD() {
             gapReadout: () => ({ drawn: gapDrawn, rect: hudRects.gap }),
             // scout 2026-12-18: the GO! contract — drawn this frame, and the
             // latch that says whether an off-race frame ever wanted it.
-            go: () => ({ drawn: goDrawn, off: goOff }),
+            go: () => ({ drawn: goDrawn, off: goOff, went: goWent }),
             setStick: (v) => { setStick(Number(v) || 0, 0); return padState.x },
             courseIds: () => COURSES.map((c) => c.id),
             press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 150) },
@@ -3373,7 +3380,7 @@ export default function CometDriftHD() {
                 camA = g.karts[0].a
                 camLift = 0
                 paceLapStart = -1; paceBase = 0; bestFlashAt = -99 // #7914 item 1
-                goOff = false // scout 2026-12-18: the GO! latch is per-run
+                goOff = false; goWent = false // scout 2026-12-18: the GO! latch is per-run; round 7: the opened-witness is per-run
                 sparks.clear(); dust.clear(); streaks.clear()
                 // the desert remembers the session: a re-race keeps the scars
                 // (they keep decaying); only a course swap rebuilds the field.

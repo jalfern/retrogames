@@ -47,7 +47,7 @@
   "Arkanoid": {
     "last": "2026-12-15T15:10:00Z",
     "found": 3,
-    "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets — the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
+    "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets \u2014 the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
     "last": "2026-12-22T19:03:21Z",
@@ -63,9 +63,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 7, #10104, slot e): player pass - desktop sunny+storm legs on real keys to the lap-3 line approach, phone portrait+landscape on trusted CDP touch gripping the fixed stick base, zero pageerrors, tidaldrive green first. found 2: the finish line had no identity on the water (BUILT same session, verified on a staged final lap: checkered gantry on the last gate riding the buoy's bob/roll/rain-dim/reflection + chip 'THE LINE' on the last lap, render-only, 693/693 pins, proven red once by hand) and open: no rider select. Ruled out: #6790 corner hulls, #10005/#9884 spray, #9920 stripe rows, portrait start-stack, driver-error stick leg, #290 pad."
   },
   "DoubleDragon": {
-    "last": "2026-12-22T23:05:00Z",
-    "found": 1,
-    "note": "QA polish pass (#10173, studio lane, rung-3 detail tier): replayed the round-13 verification legs on the shipped build — desktop 1280x720 attract cycle (BLUE DRAGON: BILLY LEE card reads blue, banks/gauges blue-left red-right, 2P tag red), street + drop-in legs (both dragons, cabinet bands), phone 390x844 leg (seat ink reads in the band; the rotate-hint state in the QA shot is a keyboard-start artifact — the game's own phone leg opens with a trusted tap which seats, raises the pad and answers the hint per #8732, and is green in ddragoncheck), plus a real-keys leg across all four stages (start press, curtain lift, street combat, stick pickup walked-into, swing, warp tour with a real swing per stop, zero page errors) and ddragoncheck 624/624 on the shipped build as the full-commission proof (observer seeds 1..12 full run, S4 co-op 1..6, Marian/ending/loop). found 1 player-visible gap: the registry entry still described the pre-swap cabinet — description said JIMMY LEE the blue dragon and the controls said the first drop-in press takes the blue seat, while the game, attract card and seat inks all follow #10154 (Billy blue P1, Jimmy red P2, drop-in takes the red seat). Fixed in the same session: description + both controls lines carry the cabinet law (and name Billy the blue dragon), plus two stale seat-color comments in index.jsx corrected to match.",
+    "last": "2026-12-23T00:07:21Z",
+    "found": 0,
+    "note": "scout round 14 (#10193, slot c): played as a player — attract on real keys, a reflex-bot desktop run that cleared Walnuts Street (score 6200, no life lost) on real keys, warp survey of all four stages plus ten boss/roster encounters, the duel and the rescue, three phone legs (pad render + tap-to-start; the walk needs a hold — the check's trusted-hold leg is green on the shipped build); found 0 — suspects ruled out by probe: the cabinet clock owns its <=10 s red blink, score popups ride the HUD not the field, the mid-field glyphs are street/wall props, the continue window exists (#7364), the seat column reads clear of the moon disc, and the written commission against the 1987 arcade is complete at source.",
     "issues": [
       "#10014",
       "#10073",
@@ -76,7 +76,8 @@
       "#9355",
       "#9978",
       "#10070",
-      "#10154"
+      "#10154",
+      "#10193"
     ]
   },
   "Emberwood": {
@@ -124,11 +125,13 @@
   },
   "CometDriftHD": {
     "last": "2026-12-22T23:55:00Z",
-    "found": 1,
-    "note": "scout (COMET DRIFT HD round 7, #10183, slot b): played as a player - attract clean, a full loss run to the flag on real keys (P7/lap4/tick 31200), pause/resume mid-race (ticks frozen at 218, resume 255), the drift ladder under wall pressure + a spin probe (spin never fired in 14 samples; camera pins the kart bottom-center off-road and wall-hugging - rule fine), phone 844x390 + 390x844 (tap-to-start, stick-hold v 4.08/3.57, HUD readable), and leg E - the three courses rounds 1-6 never raced (sandbank/corkscomb/drylake: selector starts each, state().course correct, kart pinned, v climbs 4.7/8.5/8.5). found 1: the WATCH seat died at the cup break - arm the cup (C), press Y, watch leg 1, tap through the standings break, and leg 2 launched blind: the flag flip AND startCupRace legs 2-3 both ejected the seat, both citing #1637 which says nothing about cup legs; the break panel said only TAP OR ANY KEY. BUILT this round: the flip releases only when the new screen is not the break and the startCupRace eject is dropped - the seat rides the cup (st survives the rebuild), toast + lit pill re-arm over each launch, and a player who took the wheel or toggled Y off mid-leg is never re-seated; cometdrifthdcupcheck gained the carry proof (leg 1 driven seated with NO driver-side release, panel tap, watching() true + v climbs with no setPlan between), proven red first (watching() false, v 0). Ruled out by play, not filed (do not re-file): the loss-run empty horizon / no end card is a harness artifact - contract step() sets loopLock which freezes the rAF loop (camera follow + end-flip are loop-driven); players never call step(). state().score decreasing mid-race is track progress (lap*T.len + pts[idx].s), not points - decline means driving backwards/off-course. drift never charging under slow keys = the certified k.v > 4.5 floor (#478), shared with the 2D twin - rules are the spec. The PAD/STICK chip reading 'center of playfield' in landscape = the cross-game anchor rule (108px from bottom). No 2P code exists - single-player by design. Round 6's ruled-outs still stand (rival field strength, records, phone stick, attract demo).",
+    "found": 3,
+    "note": "scout (COMET DRIFT HD round 7 - TWO parallel slots, e #7294 rotation + b #10183): found 3. Slot e: the GO! callout re-fired at the head of every lap (crossing law re-arms lapStart on every line pass, sim.js:789-790) - BUILT (#10184/#10192, GO! is the race's start call); and the end card's lap clock keeps running behind the frozen results while the course-name row clips at the scrim edge (#10187, open). Slot b: the WATCH seat died at the cup break - arm the cup (C), press Y, watch leg 1, tap through the standings break, and leg 2 launched blind: the flag flip AND startCupRace legs 2-3 both ejected the seat, both citing #1637 which says nothing about cup legs - BUILT (#10191): the flip releases only when the new screen is not the break (single-race end + final panel still release), the startCupRace eject is dropped - the seat rides the cup (st survives the rebuild), toast + lit pill re-arm over each launch, and a player who took the wheel or toggled Y off mid-leg is never re-seated; cometdrifthdcupcheck gained the carry proof (leg 1 driven seated with NO driver-side release, panel tap, watching() true + v climbs with no setPlan between), proven red first then green 20/20. Slot b ruled out by play, not filed (do not re-file): the loss-run empty horizon / no end card is a harness artifact - contract step() sets loopLock which freezes the rAF loop (camera follow + end-flip are loop-driven); players never call step(). state().score decreasing mid-race is track progress (lap*T.len + pts[idx].s), not points. Drift never charging under slow keys = the certified k.v > 4.5 floor (#478), shared with the 2D twin - rules are the spec. The PAD/STICK chip reading 'center of playfield' in landscape = the cross-game anchor rule (108px from bottom). No 2P code exists - single-player by design. Slot e ruled out by play or ownership: portrait wall-pin occlusion (the #8624 burial family - a drive-reachable witness, recorded there), slipstream invisibility and the missing final-lap callout (absent from the original lineage - players cannot miss what they were never taught), phone stick/HUD/cup leg/end board (all working), drift rubber (#6020 shipped, twin README note stale), structure lettering (wording, recorded residual). Round 6's ruled-outs still stand (rival field strength, records, phone stick, attract demo).",
     "issues": [
       "#10191",
-      "#10183"
+      "#10183",
+      "#10184",
+      "#10187"
     ]
   },
   "ArmorOptional": {
