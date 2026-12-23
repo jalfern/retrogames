@@ -96,7 +96,7 @@ export const WP_AIR = [{ x: 4.8, z: -16, r: 3.0 }].concat(WP.slice(1))
 // (~530 ticks later, the clock was never the constraint). v0–v3 keep WP exactly
 // as they are: the witness/searched pins and the finding itself stay untouched.
 export const WP_RAIL = WP.slice(0, 7).concat([
-    { x: -9, z: -1, r: 1.0 },   // pop zone — #8520 re-ground: the hotter pipe-exit feed froze the old (−12.8,−4.2) seat's deadband at 307°, perpendicular to the rail (along −0.17 vs the 1.6 floor); (−9,−1) re-aims it to 327.4° — measured latching, seed-invariant byte-identical
+    { x: -9, z: 0.1, r: 1.0 },   // pop zone — #8520 re-ground: the hotter pipe-exit feed froze the old (−12.8,−4.2) seat's deadband at 307°, perpendicular to the rail (along −0.17 vs the 1.6 floor); (−9,−1) re-aims it to 327.4° — measured latching, seed-invariant byte-identical. #9575 FLAT COAST re-ground: the quiet board's brake excursion (the coast holds the leg, so the >7.6 carve runs longer and settles the heading at 323°) put the crossing's along at 1.59 — 0.01 under the 1.6 floor, no seed latched; the seat moves north to (−9,0.1), settling the approach at 325.2° — along 1.85, the fall bites d0.51/dy0.00, grind 128t against the 120 floor, Feeble commits, seed-invariant byte-identical across 3/5/7/11/42
     { x: LIT('E').x, z: LIT('E').z, r: 1.9 },  // letter E — the post-grind letter (slice 60: derived)
     { x: -2, z: 12, r: 5.0 },       // cruise tail
 ])
