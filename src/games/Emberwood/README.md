@@ -239,6 +239,21 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-23, #10288 round 21) The vale's own warps swallowed the
+  traveller.** Eight of the thirteen warp arrivals landed orthogonally beside
+  their own return warp — the clifftop in both directions, and every dungeon
+  mouth spawning the hero one tile from the hole they had just climbed out of.
+  Transitions did not clear held inputs, so a player holding a direction
+  through the warp (climbing the burned face, stepping out of a mouth) walked
+  straight back through the warp they arrived by within a second: the
+  clifftop's heart container was skipped entirely on foot, and the mouths ate
+  their own visitors. — **CLOSED by #10288**: `spawnRoom` arms `warpCool`
+  (WARP_COOL = 45 ticks = 0.75 s) and `homeScreen`; inside the window a warp
+  whose `to` is the screen just left does not fire, and every other warp fires
+  on sight. The window rides `saveState`/`loadState` (an old save arms the full
+  window), and `emberwoodcheck` §5f gates the climb cure, the mouth's
+  live→inert→live law, the unrelated-warp regression and the save round-trip.
+
 - **(scout 2026-12-23, #10250 round 20) The potion was the one consumable the
   vale never counted — and on a phone never drinkable.** The HUD's item row
   listed KEY, BOMB and ARROW the moment they ran nonzero and the pad carried
@@ -994,3 +1009,34 @@ wyrm's entry aggro (#7392) and the Maw's window (round 17) are design; the
 spire rooms' doors need their authored switches (a blind walk-through does
 not open them; the solver route does); a zero-millisecond click is a driver
 artifact — the fixed step must SEE a hold for the cPressed edge.
+
+## Scout notes (SCOUT EMBERWOOD rotation #21, #10288, slot e, 2026-12-23): found: 1
+
+Played as a player would across three desktop legs (1280×720) and two phone
+legs (390×844 portrait, 844×390 landscape), zero pageerrors on every one:
+attract (no CONTINUE without a save, the cycling line, the WATCH pill), a
+fresh journey in town on real keys (HUD hearts + EMBER count, room banner,
+the elder's gift with the round-20 POTION x1 HUD count holding), the shop and
+colporter panels on atomic approaches, and the whole surface map under a
+frozen clock (hold + exact-tick steps — a kitless hero died in the hostile
+rooms three passes running before the frozen clock took the damage out): the
+d2 sign + bigkey chest + bigkey door + the wyrm lair at rest, HAWKROOST entry
++ roost, the mesa's face push (blocked without CINDERSTEP, climbed with), the
+clifftop heart chest, the shrine sign + heart door, the crossroads, and WATCH
+on a live hero with a real takeover. The death law and the save/continue law
+held across reloads; the phone stick drag moved the hero under real touch.
+found: 1 — the warp ping-pong (top gap, built + shipped same session): the
+clifftop climb arrived at ow-41 and bounced straight back to the cliffs before
+the heart chest ever rendered, and a pure-Node trajectory trace proved the
+class — eight of thirteen warp arrivals sit beside their own return warp,
+every dungeon mouth included. Ruled out here so round 22 does not re-hunt
+them: the shop A-press (a non-atomic driver approach lets the keeper wander;
+with atomic placement + a real press the panel opens and a 14-tick hold at the
+keeper shows no scold — the #9929 gate holds); the attract-vs-play treeline
+(same-load skirt counts identical — 9 trees, 5 boulders — the ring difference
+is attract staging, not structure); the phone stick drag, the PAUSE freeze,
+death→revive at the dungeon mouth and save/continue across reload all hold.
+Driver lessons for the next round: `simState` carries no msg/enemies/door
+positions — read signs from the bubble in a screenshot and hostile rooms under
+the frozen clock, not potions; and a proof script that lets enemies live gets
+knocked off its tiles (the crossroads did it twice here).

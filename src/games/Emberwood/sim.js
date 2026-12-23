@@ -42,6 +42,12 @@ const HERO = { w: 10, h: 8, speed: 1.45 }
 // only once this window has opened — one law, read by the sim (the gate) and
 // by the shell (the card). 90 ticks = 1.5 s of death beat in plain light.
 export const RISE_AFTER = 90
+// #10288 scout round 21: ticks after a room change during which the warp home
+// (a warp whose `to` is the screen just left) stays inert — the momentum window
+// in which a held direction used to ping-pong the player back through the warp
+// they arrived by. 45 ticks = 0.75 s: enough for a held walk to clear the one
+// tile of adjacency every return warp sits on, short enough to be imperceptible.
+export const WARP_COOL = 45
 
 const NUDGE = 6
 
@@ -71,6 +77,8 @@ export function createSim(seed = 1) {
         bombCool: 0,
         bHoldT: 0, pendingB: 0, galeCool: 0, galing: false,
         hitStop: 0,        // frozen frames after a kill / blast (hit-stop for weight)
+        warpCool: 0,       // #10288: warp-home inertness ticks (spawnRoom arms it)
+        homeScreen: null,  // the screen just left — the warp home leads back here
         shop: { open: false, sel: 0, id: null },
         paused: false,
         death: false, deathT: 0, win: false,
@@ -175,7 +183,18 @@ export function doorOpen(sim, d) {
 
 export function spawnRoom(sim, id, entry) {
     const s = SCREENS[id]
+    const from = sim.screen
     sim.screen = id
+    // #10288 scout round 21: every room change arms the warp-home inertness —
+    // the warp that leads BACK to the screen just left does not fire for
+    // WARP_COOL ticks (see checkTransitions). Eight of the thirteen warp
+    // arrivals land orthogonally beside their own return warp, and a player
+    // holding a direction through the transition (climbing the burned face,
+    // stepping out of a dungeon mouth) walked straight back through it within
+    // a second — the clifftop reward was skipped and dungeon mouths swallowed
+    // their own visitors.
+    sim.homeScreen = from || null
+    sim.warpCool = WARP_COOL
     // #7392 boss-door entry grace: standing on a boss spawn used to chip a
     // full-health player within 1-2 s (one heart per 45-tick i-frame cycle),
     // so two of the four boss doors read as ambushes instead of duels. Sixty
@@ -277,6 +296,7 @@ export function stepSim(sim, inp) {
     if (sim.hitStop > 0) { sim.hitStop--; return sim }
     if (sim.msgT > 0) sim.msgT--
     if (sim.nameT > 0) sim.nameT--
+    if (sim.warpCool > 0) sim.warpCool--
     if (sim.fx.length > 400) sim.fx.splice(0, sim.fx.length - 400)
 
     if (sim.death) {
@@ -1106,6 +1126,11 @@ function checkTransitions(sim) {
     const tx = tileOf(h.x), ty = tileOf(h.y)
     const w = warpAt(s, tx, ty)
     if (w) {
+        // #10288 scout round 21: the warp HOME is inert for WARP_COOL ticks after
+        // a room change — the return warp sitting beside an arrival spawn must not
+        // catch a player who is still holding a direction through the transition.
+        // Warps to any other screen fire on sight: the mouth stays a mouth.
+        if (sim.warpCool > 0 && w.to === sim.homeScreen) return
         const dId = w.to.startsWith('d') ? w.to.slice(0, 4) : null
         if (dId) sim.lastDungeonEntry[dId] = { screen: sim.screen, x: h.x, y: h.y }
         spawnRoom(sim, w.to, [w.sx, w.sy])
@@ -1277,6 +1302,11 @@ export function saveState(sim) {
         blocks: sim.blocks.map(b => ({ id: b.id, x: b.x, y: b.y })),
         npcs: sim.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, wi: n.wi, dwell: n.dwell })),
         win: !!sim.win,
+        // #10288: the inertness window rides the save — a save made while the hero
+        // stands inert ON a return warp must not fire it the moment a continue
+        // restores the position with a cold clock.
+        homeScreen: sim.homeScreen || null,
+        warpCool: sim.warpCool | 0,
     }
 }
 
@@ -1302,6 +1332,10 @@ export function loadState(sim, d) {
         if (n) { n.x = sn.x; n.y = sn.y; n.wi = sn.wi; n.dwell = sn.dwell }
     }
     Object.assign(fresh.hero, d.hero)
+    // #10288: an old save carries no inertness window — arm the full cooldown so
+    // a continue can never fire the warp home the saved position stands beside.
+    fresh.homeScreen = d.homeScreen || null
+    fresh.warpCool = d.warpCool != null ? d.warpCool | 0 : WARP_COOL
     Object.assign(sim, fresh)
     return true
 }
