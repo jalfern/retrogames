@@ -425,31 +425,40 @@ covered by the face→panel path, whose buttons are ≥44 px; marker2's 22x55
 phone box keeps its near-miss rescue; the gear shelter's shut lid is the
 axle lock by design.
 
-- **OPEN — the star terrace's spoke haul cannot be tapped: the wheel's own
-  ring face steals every ray that lands on the haul plane, on every form
-  factor** (scout slot e 2026-12-23, #10465 rotation round 24): the five-
-  spoke haul (#1017) is the only control that opens the wheel-shelter
-  (`wheelBite`) and frees gearChan — one of Mechanical's five gears — yet no
-  tap or mouse click can haul it anywhere. The chest-height pick plane that
-  stands in for the above-frame arm (#10239) loses every ray to the wheel's
+- **SHIPPED (#10465, scout round 24, slot e) — the star terrace's spoke haul
+  could not be tapped: the wheel's own ring face stole every ray that landed
+  on the haul plane, on every form factor** (scout slot e 2026-12-23, #10465
+  rotation round 24): the five-
+  spoke haul (#1017) was the only control that opened the wheel-shelter
+  (`wheelBite`) and freed gearChan — one of Mechanical's five gears — yet no
+  tap or mouse click could haul it anywhere. The chest-height pick plane that
+  stood in for the above-frame arm (#10239) lost every ray to the wheel's
   dressed ring face: `pickNdc`'s law is "dressed geometry wins; the invisible
   pick planes only answer where no real object stands" (#10159), and the ring
-  spans the plane's whole footprint — desktop 234x269 px plane, `pickAt` at
-  its centre reads `starWheel`; phone 88x101 px plane, the same. Real taps on
-  the plane open the ring panel; the spoke stays at 0; `wheelBite` never
-  fires by tap; the shelter stays shut; the gear is unreachable in real play.
-  Only the keyboard/pad focus cycle reaches the haul (`viewSpots` +
+  spanned the plane's whole footprint — desktop 234x269 px plane, `pickAt` at
+  its centre read `starWheel`; phone 88x101 px plane, the same. Real taps on
+  the plane opened the ring panel; the spoke stayed at 0; `wheelBite` never
+  fired by tap; the shelter stayed shut; the gear was unreachable in real
+  play. Only the keyboard/pad focus cycle reached the haul (`viewSpots` +
   `activateSpot` bypass the ray) — an invisible input in a point-and-click
   game. Witnesses: six real taps at the plane centre on desktop and phone —
   spoke 0, `wheelBite` false, the panel message every time; the hubBook plane
   (wheel centre, where the torus leaves a hole — no dressed geometry on the
-  ray) answers correctly (`pickAt` → `hubBook`, tap → the cave), proving the
+  ray) answered correctly (`pickAt` → `hubBook`, tap → the cave), proving the
   plane machinery itself works when nothing dressed stands in its footprint;
-  the solver reaches `wheelBite` only because it dispatches `wheelTurn`
-  directly. Fix: give the haul a visible dressed handle at chest height on
-  the plane's own bearing (yaw 26°, clear of hubBook's 0° heading) — dressed
-  geometry wins the ray by the existing law, the ring keeps the rest of the
-  face, the keyboard/pad path is untouched.
+  the solver reached `wheelBite` only because it dispatches `wheelTurn`
+  directly. **SHIPPED**: the notched ray's handle dresses itself — an iron
+  haul grip with a boss disc (the ring's own hole would let a centre tap fall
+  through to the face behind) at the housing's front corner, a stub bar back
+  to the groove, and a rope climbing to the notch above; grip and rope wear
+  the wheelTurn tag, so the dead plane is gone (tagged spots get none). The
+  bearing is yaw −26 because this camera's +yaw is world-left: a phone thumb
+  taps the screen-right half (#7238's tap surface), so the grip wears that
+  side. After: real taps haul on desktop (1280x720) and phone (390x844) —
+  spoke 1, 2, BITE in three taps; gearChan then answers a real tap ("A RED
+  page from channelwood — it belongs in a book upstairs."); the ring face
+  still opens the panel and hubBook still walks to the cave; 1246/0
+  mystcheck, scoped lint 0 errors, 0 pageerrors.
 
 1. **On a phone the late-game HUD row was unreadable: the carry + age-chip
    run overflowed off the right edge, clipped mid-word, while the RED/BLUE
