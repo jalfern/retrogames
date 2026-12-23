@@ -2120,7 +2120,13 @@ if (!SKIP_BROWSER) {
             T.reset(11)
             await new Promise(r => setTimeout(r, 300))
             T.goto('d3-f0', 2, 3) // beside vent v-k1 — its spores hurt on the room's law
-            await new Promise(r => setTimeout(r, 2200))
+            // #10484: the doorstep grace arms the vent's first breath a second
+            // out, so this wait is in WORLD ticks past entry, not wall time —
+            // a starved software-GL page must not read as "the hazard went
+            // silent" (#7760: harness waits are world seconds, never setTimeout
+            // budgets that outrun the world clock).
+            const t0 = T.state().tick
+            for (let i = 0; i < 80 && T.state().tick < t0 + 75; i++) await new Promise(r => setTimeout(r, 100))
             const hurt = T.state()
             T.give({ potions: 2 })
             await new Promise(r => setTimeout(r, 300))
