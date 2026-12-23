@@ -577,7 +577,11 @@ export function buildStage(scene, stage) {
     const r = mulberry(stage.id.length * 7919 + stage.name.length)
     let moltenFx = null, rainFx = null, sweepFx = null
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 26), new THREE.MeshStandardMaterial({ map: asphaltTex(stage.ground, stage.groundLine, 1234), roughness: 0.92 }))
+    // #10277 art pass: the key lit the plane to a value above the fighters'
+    // cloth, so the empty foreground out-read the fight. Halve the floor's
+    // albedo response (hue-preserving multiplier) — grain and cracks stay,
+    // the bodies stop losing the value hierarchy.
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 26), new THREE.MeshStandardMaterial({ map: asphaltTex(stage.ground, stage.groundLine, 1234), color: 0x808080, roughness: 0.92 }))
     floor.rotation.x = -Math.PI / 2; grp.add(floor)
 
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 18), std(0x14141c, { rough: 0.95 }))
@@ -906,11 +910,18 @@ export function createScene(canvas) {
             const [fa, fb] = m.fighters
             const mid = (fa.x + fb.x) / 2
             const dist = Math.abs(fa.x - fb.x)
-            const baseZ = clamp(10.5 + dist * 0.85, 10.5, 15.5)
+            // #10277 art pass: the fight owned the smallest, darkest part of the
+            // frame — a 10.5+ z pull put the fighters at a third of the height
+            // over a lit asphalt band that out-valued them. Push in and drop the
+            // eye so the bodies carry the frame; the floor keeps its grain.
+            const baseZ = clamp(8.3 + dist * 0.6, 8.3, 12.5)
+            // portrait aspects keep the old far pull: the push-in may not clip a
+            // fighter out of a narrow frame (fitZ caps at the old 15.5 max).
+            const fitZ = Math.min(15.5, (dist + 2.2) / (0.5359 * cam.aspect))
             cam.position.x = mid
-            cam.position.z = Math.max(5.5, baseZ - (cine ? cine.zoom : 0))
-            cam.position.y = 2.4 + (shake || 0) * 0.04 - (cine ? 0.5 * Math.sin(Math.PI * (cine.k || 0)) : 0)
-            cam.lookAt(mid, 1.5, 0)
+            cam.position.z = Math.max(5.5, Math.max(baseZ, fitZ) - (cine ? cine.zoom : 0))
+            cam.position.y = 2.1 + (shake || 0) * 0.04 - (cine ? 0.5 * Math.sin(Math.PI * (cine.k || 0)) : 0)
+            cam.lookAt(mid, 1.3, 0)
             if (shake) {
                 cam.position.x += (Math.random() - 0.5) * shake * 0.06
                 cam.position.y += (Math.random() - 0.5) * shake * 0.04
