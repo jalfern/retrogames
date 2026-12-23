@@ -100,16 +100,17 @@
     "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, closed by the follow-up fix in the same claim: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Follow-up (same claim): hard cap clamp on the pin \u2014 past midCap the eased pin is cut to the cap in one tick (capCut, the L5 cut grammar), inert when no column caps the line; transit witness + capcutgut mutant in grindcamcheck, 23/23 CAUGHT. Evidence in the game README honest gaps."
   },
   "SSX": {
-    "last": "2026-12-23T00:14:21Z",
-    "found": 2,
-    "note": "scout (SCOUT SSX round 14, #10190, slot d): played as a player - desktop 1280x720 seed 0 ran the whole classic side (attract, select, WARMUP instructor slope, three heats to the champion card on real keys, trick ledger banking under pressure, SHOWOFF + FREERIDE to the end); Node legs cataloged all six mountains (lengths 1224-1856m, rails 0-5, glades only on 0/3 - they genuinely differ), the CPU field, and the trick grammar; phone 390x844 FULL pad: 12 pad elements visible, every verb tappable, JUMP tap ollies and air GRAB taps bank (round 13's burial fix holds). zero pageerrors everywhere. found: 2. SHIPPED: the OVER throw never spent the bank - r.over = meter >= 100 is a threshold read at takeoff and the meter only left via boost drain or crash halving, so one fill bought double pay off every lip until the heat ended (SHOWOFF 39,330 vs house 8,000 in 40s, meter pinned at 100 the whole ride). armOver(r, keepFuel) spends at commitment (meter -> 0 at the lip): earn -> throw -> earn again. all four arm sites obey; the scripted attract witness (inp.fuel) is exempt and #791's highlight reel rides byte-identical; ssxcheck +5 through the real ollie path, mutation-proven failable, 614/614. QUEUED: the CPU field dissolves at the line - 5/6 DNF every heat (crash-and-pace, not meter economics; the spend left the field unchanged); planner/pacing tuning with its own proof. ruled out by play: a blind bot's repeated crash points are course content (ALPINE GLADE's first tree s=176 x=-0.32), not template defects.",
+    "last": "2026-12-23T02:52:04Z",
+    "found": 1,
+    "note": "scout (SCOUT SSX round 15, #10232, QA lane studio): played the full three-heat tournament - Node sim legs (seeds 0/1/5, blind autopilot) for tournament/contact/interlude facts + real-key browser legs (desktop 1280x720, phone 390x844) against the ssxplay baseline. #10216's field law holds: cpuFins 5/2/6 (floor >=2), seed 5 still the narrow loss (22-23) lane c flagged. found: 1. SHIPPED: the ride-out ghosted - the heatEnd branch stepped riders but never ran contactPass, so the one moment the field converges on the line (the arrival, the tournament's most visible pack) was pure ghosts: 0 contact events against 10-15 overlapping closing pairs per tournament on all three seeds, while the run phase was physical (12-20). the fix runs the same deterministic pass (fixed pair order, no randomness) in heatEnd after the CPU rider loop; the component already drains contact events every tick whatever the phase, so the spray read and the thunk ride along free. post-fix: 6/4/4 ride-out contacts, ghost ticks near zero, cpuFins unchanged, replay hashes stay byte-identical per seed (fixed step count, deterministic pass). ssxcheck +1 leg (>=3 ride-out contact events, seeds 0+1; reverting the heatEnd call turns it red), 617/617; lint and build green. QUEUED (ranked in #10232, unbuilt): the snow-glitter atmosphere pass (art.js) and trick-book breadth.",
     "issues": [
       "#9860",
       "#9896",
       "#9986",
       "#10021",
       "#10101",
-      "#10190"
+      "#10190",
+      "#10232"
     ]
   },
   "Myst": {

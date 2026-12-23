@@ -998,6 +998,14 @@ export function step(g, inp = {}, inp2 = {}) {
         // the rest of the field rides out while the standings breathe
         g.heatT++
         for (const r of g.riders) { if (!r.isP) { riderStep(g, r, decide(g, r)); finishCheck(g, r) } }
+        // #10232 scout round 15: the ride-out is the moment the field ARRIVES,
+        // and it rides the same physical law as the run. The old heatEnd
+        // stepped the riders but never ran the pass, so boards converging on
+        // the line ghosted through each other — 0 contact events against
+        // 10-15 overlapping pairs per tournament on the blind-autopilot legs
+        // (seeds 0/1/5). The shove, the spray read and the thunk all ride this
+        // one pass: deterministic, fixed pair order, replayable hashes.
+        contactPass(g)
         // #7764: the line closes at 240 — whoever is still short of it is
         // classified by progress there, and the standings breathe with the
         // real numbers for a beat (90 ticks) before the next heat loads.
