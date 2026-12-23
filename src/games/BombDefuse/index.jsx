@@ -235,7 +235,7 @@ function caseTex() {
     // brush streaks — long horizontal hairlines, mixed light/dark. #9159 pass:
     // the grain was at whisper alpha (0.03-0.09) and the face read as flat
     // olive paint at play scale; now the grain is visible but still era-appropriate.
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 200; i++) {
         const y = Math.floor(rnd() * BOMB_BODY.h)
         const x = Math.floor(rnd() * BOMB_BODY.w * 0.7)
         const w = 30 + rnd() * 170
@@ -253,9 +253,10 @@ function caseTex() {
             : `rgba(0,0,0,${(0.05 + rnd() * 0.04).toFixed(3)})`
         g.fillRect(0, y, BOMB_BODY.w, 2)
     }
-    // grain specks
-    for (let i = 0; i < 900; i++) {
-        g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.07)'
+    // grain specks — #10213: one legible step stronger at play scale (the
+    // rung-7 pass found the face still reading flat olive between fixtures)
+    for (let i = 0; i < 1100; i++) {
+        g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.085)'
         g.fillRect(Math.floor(rnd() * BOMB_BODY.w), Math.floor(rnd() * BOMB_BODY.h), 1, 1)
     }
     // panel seams — one horizontal above the seat row, one vertical at center;
@@ -500,6 +501,63 @@ function drawBombView(g, gs, now, opts = {}) {
 
     // kind-specific panel
     if (st.kind === E.SYNC) {
+        // #10213 rung-7 art pass — the dead olive field below the dials. A
+        // recessed key-bus sub-plate (#8116 vocabulary: dark well, top inner
+        // shadow, lit bottom lip, panelGrain + rivets) carrying stencil zone
+        // marks under each dial column, and a two-wire harness run crimped
+        // from each dial socket down into the plate. The dials stop floating
+        // on emptiness and the field stops being flat (ART.md rule 3). Pure
+        // view: static, drawn under every control of this branch, sim never
+        // hears about it. Geometry clears the P1/P2 chips (baseline 252), the
+        // pre-flash rings (bottom 240) and the window bezel (top 302).
+        const SX = 112, SY = 254, SW = 416, SH = 44
+        g.fillStyle = C.plateLo; g.fillRect(SX, SY, SW, SH)
+        // recess walls — dark top + left, lit bottom lip
+        g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(SX, SY, SW, 2)
+        g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(SX, SY, 2, SH)
+        g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(SX, SY + SH - 1, SW, 1)
+        panelPlate(g, SX, SY, SW, SH, 4213)
+        // stencil zone marks — open corner brackets under each dial column
+        g.strokeStyle = 'rgba(154,166,139,0.38)'; g.lineWidth = 1
+        for (const zx of [150, 490]) {
+            for (const [tx, ty, dx, dy] of [
+                [zx - 36, SY + 7, 7, 0], [zx - 36, SY + 7, 0, 6],
+                [zx + 36, SY + 7, -7, 0], [zx + 36, SY + 7, 0, 6],
+                [zx - 36, SY + SH - 8, 7, 0], [zx - 36, SY + SH - 8, 0, -6],
+                [zx + 36, SY + SH - 8, -7, 0], [zx + 36, SY + SH - 8, 0, -6],
+            ]) { g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + dx, ty + dy); g.stroke() }
+        }
+        // stencil seat labels + centre data strip
+        g.font = '7px "Press Start 2P", monospace'
+        g.fillStyle = 'rgba(154,166,139,0.5)'
+        g.fillText('SEAT 1', 150, SY + SH / 2 + 3 - 14)
+        g.fillText('SEAT 2', 490, SY + SH / 2 + 3 - 14)
+        g.fillStyle = 'rgba(154,166,139,0.42)'
+        g.fillText('KEY BUS', cx, SY + SH / 2 + 6)
+        // tick ruler flanking the data strip
+        g.strokeStyle = 'rgba(154,166,139,0.3)'
+        for (let tx = cx - 96; tx <= cx + 96; tx += 12) {
+            const tall = (tx - cx) % 48 === 0
+            g.beginPath(); g.moveTo(tx, SY + SH / 2 + 12); g.lineTo(tx, SY + SH / 2 + (tall ? 6 : 9)); g.stroke()
+        }
+        // harness runs — two wires per dial, crimped at both ends (the #1812
+        // CUT-terminal language): dark casing, one yellow tracer, one plain
+        for (const hx of [150, 490]) {
+            for (const [ox, tracer] of [[-4, true], [4, false]]) {
+                const x0 = hx + ox
+                g.strokeStyle = C.edge; g.lineWidth = 4
+                g.beginPath(); g.moveTo(x0, 238); g.bezierCurveTo(x0 + ox, 244, x0 + ox, 248, x0, SY + 2); g.stroke()
+                g.strokeStyle = tracer ? C.wire[3] : '#2a2e24'; g.lineWidth = 2
+                g.beginPath(); g.moveTo(x0, 238); g.bezierCurveTo(x0 + ox, 244, x0 + ox, 248, x0, SY + 2); g.stroke()
+                // crimp terminals — dial end + plate entry
+                for (const cy2 of [238, SY + 2]) {
+                    g.fillStyle = C.steelLo; g.fillRect(x0 - 4, cy2 - 2, 8, 5)
+                    g.fillStyle = C.steelHi; g.fillRect(x0 - 4, cy2 - 2, 8, 2)
+                    g.fillStyle = C.edge; g.fillRect(x0 - 2, cy2, 4, 1)
+                }
+            }
+        }
+        g.lineWidth = 1
         g.font = '10px "Press Start 2P", monospace'
         g.fillStyle = live ? C.amber : C.label
         g.fillText('TURN BOTH KEYS', cx, 176)
