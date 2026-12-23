@@ -43,7 +43,8 @@ takeoff throws OVER.
   points and pinned line, wall crash, three heats with standings points, and
   Showoff against the house bank. Zero `Math.random`, seeded state only.
 - `planner.js` — the autopilot. It IS the CPU field (five seats, pace caps
-  0.76–0.88 of the player top, skill decides grabs/flips/rails), drives the
+  0.83–0.95 of the player top — #10216 rode the ladder up so the front seats
+  reach the #7764 ride-out window; skill decides grabs/flips/rails), drives the
   attract demo, and is the witness `ssxcheck` grades. Constants mirror `CFG`;
   the harness pins they agree.
 - `art.js` — vertex-coloured snow ribbon (#638: smooth analytic shading —
@@ -155,10 +156,11 @@ takeoff throws OVER.
     (`heatT === 241`) `classifyField` ranks the unfinished riders by progress —
     the way a race classifies DNFs — after the finishers, in `s`-descending
     order, and banks `PLACE_PTS` in that order. Without it the standings are a
-    one-rider sweep with five zeros: the pace caps (`PACE` 0.88–0.76 of the
-    player's top) plus the seeded miss rolls keep the field 7–120 s short of
-    the line at the player's finish, and the window is only four seconds, so
-    `finishCheck` — the only finish path — banks nobody else. A 90-tick
+    sweep with holes where the field did not arrive: the pace caps (`PACE`
+    0.95–0.83 of the player's top, #10216) plus the seeded miss rolls keep the
+    back of the field short of the line at the player's finish — seed 0's
+    trailing seats cross 131–688 m back — and the window is only four seconds,
+    so `finishCheck` — the only finish path — banks nobody else. A 90-tick
     classified pause lets the interlude overlay breathe with the real numbers,
     and `finishCheck` locks classified riders so a late crossing cannot
     double-book. Pinned by eight ssxcheck gates.
