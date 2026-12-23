@@ -296,23 +296,34 @@ const SimCityMinGame = () => {
                 // ART #3: rock was two flat rects — the one terrain tile with
                 // no grain, so the outcrops read as concrete pads. Same seeded
                 // register as the grass grain (#5585) and scar rubble (#6238):
-                // one base tone, 1-3px granite speckle, a seeded boulder or two
-                // with a lit cap and a shadowed under-edge. No motion.
+                // one base tone, granite speckle, a seeded boulder with a lit
+                // cap and a shadowed under-edge. No motion.
+                // #10460 pass 2: the seven 1-2px speckles (~2% of the tile)
+                // and a boulder whose body sat one step off the base averaged
+                // to a flat grey pad at 2.2x upscale — the turf pass (#10460
+                // pass 1) proved the cure is density in tones that read
+                // against the base. Now eighteen speckles (~9% coverage, same
+                // 2px RETRO register) split 6/6/6 across this tile's own dark
+                // / light / mica tones, and the boulder re-tiers one step
+                // brighter — body #666674, cap #6e6e7c, dark under-edge kept —
+                // so its silhouette clears the pad. Same seeded tileRand, zero
+                // motion, no hex outside this tile's own palette.
                 ctx.fillStyle = '#4c4c58'; ctx.fillRect(px, py, TILE, TILE)
-                ctx.fillStyle = '#42424c'
-                for (let k = 0; k < 4; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 120 + k) % 24), py + 1 + (tileRand(x, y, 125 + k) % 24), 2, 1 + (tileRand(x, y, 130 + k) % 2))
+                ctx.fillStyle = '#3a3a44'
+                for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 120 + k * 4) % 25), py + 1 + (tileRand(x, y, 121 + k * 4) % 25), 2, 2)
                 ctx.fillStyle = '#5a5a68'
-                for (let k = 0; k < 3; k++) ctx.fillRect(px + 2 + (tileRand(x, y, 135 + k) % 23), py + 2 + (tileRand(x, y, 140 + k) % 23), 1 + (tileRand(x, y, 145 + k) % 2), 1)
+                for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 132 + k * 4) % 25), py + 1 + (tileRand(x, y, 133 + k * 4) % 25), 2, 2)
+                ctx.fillStyle = '#6e6e7c'
+                for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 144 + k * 4) % 25), py + 1 + (tileRand(x, y, 145 + k * 4) % 25), 2, 2)
                 const nb = 1 + (tileRand(x, y, 150) % 2)
                 for (let k = 0; k < nb; k++) {
-                    const bx = px + 3 + (tileRand(x, y, 151 + k) % 15)
+                    const bx = px + 2 + (tileRand(x, y, 151 + k) % 14)
                     const by = py + 4 + (tileRand(x, y, 154 + k) % 14)
-                    const bw = 7 + (tileRand(x, y, 157 + k) % 5)
-                    const bh = 5 + (tileRand(x, y, 160 + k) % 4)
-                    ctx.fillStyle = '#666674'; ctx.fillRect(bx, by, bw, 2)
-                    ctx.fillStyle = '#575765'; ctx.fillRect(bx, by + 2, bw, bh - 2)
+                    const bw = 8 + (tileRand(x, y, 157 + k) % 5)
+                    const bh = 6 + (tileRand(x, y, 160 + k) % 4)
+                    ctx.fillStyle = '#666674'; ctx.fillRect(bx, by, bw, bh)
+                    ctx.fillStyle = '#6e6e7c'; ctx.fillRect(bx, by, bw, 2)
                     ctx.fillStyle = '#3a3a44'; ctx.fillRect(bx, by + bh, bw, 2)
-                    ctx.fillStyle = '#6e6e7c'; ctx.fillRect(bx + 1 + (tileRand(x, y, 163 + k) % (bw - 2)), by + 1, 2, 1)
                 }
                 return
             }
