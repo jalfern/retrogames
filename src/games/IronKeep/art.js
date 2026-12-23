@@ -439,12 +439,22 @@ const SPRITES = {
         g.px(2, 0, C.goldL)
     }),
     repeater: () => pickup(18, 10, g => {
-        g.rect(2, 5, 14, 3, C.woodD); g.rect(3, 3, 5, 2, C.steelD); g.rect(9, 3, 5, 2, C.steelD)
-        g.rect(1, 4, 2, 4, C.wood); g.px(4, 2, C.steelL); g.px(10, 2, C.steelL)
+        // #10359: the world-pickup wood wears the same shaded-edge grammar as the
+        // viewmodel stock — mid core row, lit top edge, one grain dash — instead
+        // of a single flat slab (#10353 critique 3)
+        g.rect(2, 5, 14, 3, C.woodD); g.rect(3, 6, 12, 1, C.wood); g.px(2, 5, C.woodL)
+        g.rect(3, 3, 5, 2, C.steelD); g.rect(9, 3, 5, 2, C.steelD)
+        g.rect(1, 4, 2, 4, C.wood); g.px(1, 4, C.woodL); g.px(2, 6, C.woodD)
+        g.px(4, 2, C.steelL); g.px(10, 2, C.steelL)
     }),
     launcher: () => pickup(18, 12, g => {
         g.rect(2, 4, 13, 5, C.iron); g.rect(2, 4, 13, 1, C.ironL); g.ell(15, 6, 3, 3, C.ember)
-        g.ell(15, 6, 1, 1, C.emberL); g.rect(4, 9, 4, 3, C.woodD); g.rect(9, 2, 3, 2, C.violetL)
+        g.ell(15, 6, 1, 1, C.emberL)
+        // the grip is the only wood on this weapon (the viewmodel tube is iron by
+        // design) — same shaded-edge pass as the repeater's wood (#10359)
+        g.rect(4, 9, 4, 3, C.woodD); g.rect(4, 10, 3, 1, C.wood)
+        g.px(4, 9, C.woodL); g.px(6, 10, C.woodD)
+        g.rect(9, 2, 3, 2, C.violetL)
     }),
     bolt: () => pickup(6, 6, g => { g.line(1, 4, 5, 1, C.steelL); g.px(5, 1, C.white); g.px(1, 4, C.boneD) }),
     fireball: () => pickup(10, 10, g => {
@@ -555,6 +565,14 @@ const WEAPON_ART = {
         g.rect(36, 2, 3, 8, C.steelL); g.rect(42, 2, 3, 8, C.steelL)
         g.ell(40, 24, 9, 6, C.iron); g.ring(40, 24, 8, C.ironL)   // drum
         g.rect(34, 30, 12, 26, C.woodD); g.rect(36, 32, 8, 24, C.wood)
+        // #10359: the stock wears the crossbow's turned-wood grammar — light left
+        // edge, a dark inner edge down the gap between the fists, grain dashes
+        // above and below the band — so it is not the rack's last flat-wood fill
+        // (#10353 critique 3). The dark edge sits at x41, the one column the two
+        // fists leave open, so the shading actually shows at play scale.
+        g.rect(37, 33, 2, 22, C.woodL)
+        g.rect(41, 32, 1, 24, C.woodD)
+        g.rect(38, 34, 4, 1, C.woodD); g.rect(39, 44, 3, 1, C.woodD); g.rect(38, 51, 5, 1, C.woodD)
         g.rect(34, 38, 12, 3, C.goldD)
         // hands anchor the stock the same way as the crossbow (#7566)
         g.rect(26, 36, 14, 18, C.skin); g.frame(26, 36, 14, 18, C.ink)
@@ -797,7 +815,11 @@ function buildTextures() {
             g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x * 16 + 1, y * 16 + 13, 14, 2)
             g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x * 16 + 14, y * 16 + 1, 1, 14)
         }
-        noise(g, 67, 1200, ['rgba(0,0,0,0.30)', 'rgba(190,200,225,0.15)', 'rgba(100,120,75,0.12)'])
+        // #10359: the floor's speckle read perceptually sparser than the walls' —
+        // 1px grains at 0.30 alpha average away under the shallow view angle and
+        // the slabs washed at distance. Count up and the darks into the walls'
+        // 0.30-0.5 band so the grain survives minification; same palette families.
+        noise(g, 67, 1600, ['rgba(0,0,0,0.42)', 'rgba(190,200,225,0.18)', 'rgba(100,120,75,0.14)'])
     }, 10)
 
     // Stone cross-vault (#5111 art pass). The old #3305 bake was 2x2 small panels
