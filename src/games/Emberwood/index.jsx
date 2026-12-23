@@ -536,6 +536,10 @@ export default function Emberwood() {
         ...(hud.items.keys ? [['KEY', hud.items.keys]] : []),
         ...(hud.items.bombs ? [['BOMB', hud.items.bombs]] : []),
         ...(hud.items.arrows && hud.items.bow ? [['ARROW', hud.items.arrows]] : []),
+        // scout round 20 (#10250): the potion was the one consumable the HUD
+        // never counted — the vale sells it, the elder gifts it and hearts gate
+        // on it, yet a player holding three could not see the three.
+        ...(hud.items.potions ? [['POTION', hud.items.potions]] : []),
     ]
 
     return (
@@ -719,7 +723,7 @@ export default function Emberwood() {
                 </div>
             )}
             {paused && <PauseOverlay game={EMBERWOOD_HELP} badge="THE CINDER VALE" map={{ title: 'JOURNEY MAP — THE CINDER VALE', draw: (ctx, w, h) => drawPauseMap(ctx, w, h, { screen: hud.screen }) }} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
-            <VirtualControls visible={inGame && !paused && !hud.death} secondAction={{ label: 'BOMB', code: 'KeyX' }} />
+            <VirtualControls visible={inGame && !paused && !hud.death} secondAction={{ label: 'BOMB', code: 'KeyX' }} thirdAction={{ label: 'POTION', code: 'KeyC' }} />
         </div>
     )
 }
@@ -737,4 +741,5 @@ const LINES = [
     'A — SLASH WITH YOUR SWORD',
     'HOLD A — DRAW THE BOW, RELEASE TO LOOSE',
     'B — BOMB THE CRACKED WALLS',
+    'C — DRINK A POTION WHEN HEARTS RUN LOW',
 ]

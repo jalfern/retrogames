@@ -1976,6 +1976,54 @@ if (!SKIP_BROWSER) {
         await page.setViewportSize({ width: 900, height: 760 })
         await page.waitForTimeout(400)
 
+        // scout round 20 (#10250): the potion is a first-class consumable. Pre-fix
+        // the HUD counted KEY/BOMB/ARROW but never the potion, and the pad carried
+        // only A and B — a phone player who bought the shop's POTION row (or took
+        // the elder's gift) owned a heal they could not use and could not count.
+        // The gate: the count rides the HUD, the pad grows a POTION chip
+        // (data-vc="c", KeyC) that is on-screen at phone size, and pressing it
+        // drinks — hearts back, potion spent.
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.waitForTimeout(400)
+        const pot = await page.evaluate(async () => {
+            const T = window.__emberwoodTest
+            T.reset(11)
+            await new Promise(r => setTimeout(r, 300))
+            T.goto('d3-f0', 2, 3) // beside vent v-k1 — its spores hurt on the room's law
+            await new Promise(r => setTimeout(r, 2200))
+            const hurt = T.state()
+            T.give({ potions: 2 })
+            await new Promise(r => setTimeout(r, 300))
+            const chip = document.querySelector('[data-vc="c"]')
+            const box = chip ? chip.getBoundingClientRect() : null
+            return {
+                hp: hurt.hp, max: hurt.maxHp,
+                counted: /POTION x2/.test(document.body.innerText),
+                chip: !!chip, label: chip ? (chip.textContent || '').trim() : null,
+                onScreen: !!box && box.width > 0 && box.top < window.innerHeight && box.bottom > 0,
+            }
+        })
+        cok(pot.hp < pot.max, `the spore vent hurt the hero on the room's law (hp=${pot.hp}/${pot.max})`)
+        cok(pot.counted, 'the HUD counts the potion (POTION x2 rides the item row)')
+        cok(pot.chip && pot.label === 'POTION', `the pad carries a POTION chip (data-vc="c", label=${pot.label})`)
+        cok(pot.onScreen, 'the POTION chip is on-screen at phone size')
+        // a human press is >=100ms; a 0 ms click is the sub-tick artifact
+        // (#3072's law) — the fixed step must SEE the hold for the cPressed edge
+        const chipBox = await page.evaluate(() => {
+            const el = document.querySelector('[data-vc="c"]')
+            if (!el) return null
+            const r = el.getBoundingClientRect()
+            return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+        })
+        if (chipBox) { await page.mouse.move(chipBox.x, chipBox.y); await page.mouse.down(); await page.waitForTimeout(260); await page.mouse.up() }
+        await page.waitForTimeout(350)
+        const drank = await page.evaluate(() => { const s = window.__emberwoodTest.state(); return { hp: s.hp, potions: s.items.potions } })
+        cok(drank.potions === 1 && drank.hp > pot.hp, `the chip drinks: potion spent, heart restored (${drank.potions} left, hp ${drank.hp})`)
+        await page.setViewportSize({ width: 900, height: 760 })
+        // settle: the shelf-attach read a few gates later needs idle after a
+        // viewport storm — the resize pair above must not ride into it
+        await page.waitForTimeout(1500)
+
         // #789 living foliage: vale screens carry plants, and the wind moves them.
         const fol0 = await page.evaluate(async () => {
             window.__emberwoodTest.goto('ow-00', 6, 5)
