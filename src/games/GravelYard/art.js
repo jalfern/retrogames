@@ -80,7 +80,9 @@ function build() {
         speckle(g, TILE, TILE, 7, ['rgba(175,126,82,0.30)'], i * 91 + 5, 6, 4)
         speckle(g, TILE, TILE, 5, ['rgba(216,168,120,0.22)'], i * 91 + 23, 5, 3)
         // packed clast grain: lit crown over a shadowed foot, narrow tonal band
-        for (let n = 0; n < 46; n++) {
+        // #10416 item 3: 46/tile read as coarse static at 1280-wide @1x, so it
+        // thins to 26 — individual clasts read, the bed keeps its grain.
+        for (let n = 0; n < 26; n++) {
             const x = Math.floor(rnd() * (TILE - 1))
             const y = 1 + Math.floor(rnd() * (TILE - 2))
             g.fillStyle = CROWN[Math.floor(rnd() * CROWN.length)]
@@ -113,9 +115,13 @@ function build() {
     // --- gravel pile cells: cone size by units (0..4), wet seams speckled ----
     // #1306 golden hour: amber cones with a long cast shadow to the lower
     // right; wet cells shimmer between two glisten frames.
+    // #10416 item 2: the cool glints vanished at 1280-wide @1x (and the #10409
+    // amber wash buried them further), so they ride one rung up — alpha .55/.70
+    // and +1 px on the long axis — same two-frame language, frame B still the
+    // brighter frame on different pixels.
     S.pile = { dry: [], wet: [], wetB: [] }
-    const GLINT_A = [[9, 16, 3, 2], [19, 21, 2, 2]]
-    const GLINT_B = [[13, 13, 2, 2], [22, 24, 3, 2], [7, 22, 2, 2]]
+    const GLINT_A = [[8, 16, 4, 2], [18, 21, 3, 2]]
+    const GLINT_B = [[12, 13, 3, 2], [21, 24, 4, 2], [6, 22, 3, 2]]
     for (let u = 0; u <= 4; u++) {
         for (const wet of [false, true]) {
             const frames = wet ? 2 : 1
@@ -168,7 +174,7 @@ function build() {
                     g.fill()
                     speckle(g, TILE, TILE - 4, u * 6 + 4, wet ? [PAL.wetHi, PAL.gravelLo] : [PAL.gravelHi, PAL.gravelLo], u * 13 + (wet ? 9 : 5))
                     if (wet) { // glisten — frame B is brighter on other pixels
-                        g.fillStyle = fr ? 'rgba(150,190,220,0.5)' : 'rgba(90,130,160,0.35)'
+                        g.fillStyle = fr ? 'rgba(150,190,220,0.7)' : 'rgba(90,130,160,0.55)'
                         for (const [gx, gy, gw, gh] of (fr ? GLINT_B : GLINT_A)) g.fillRect(gx, gy, gw, gh)
                     }
                 }
