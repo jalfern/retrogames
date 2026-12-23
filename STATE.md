@@ -1,65 +1,70 @@
-# forge lane c — 2026-12-23 session wrap (10:56Z start, 3h box; slot c / M5 Studio 1)
+# forge lane c — 2026-12-23 session wrap (slot c / M5 Studio 1, ~3h box)
 
 ## Shipped this session
 
-- **TIDAL RUSH scout round 11 — played as a player, found 0 (#10357, PR
-  #10361, merged).** The warden's tick answered `SCOUT DOUBLE DRAGON`; #10286
-  closed between the tick and the first board read, freeing Tidal Rush, and
-  `idle-kick` at claim time answered `SCOUT TIDAL RUSH` (lane b's #10347
-  re-derive-at-claim-time precedent; DOUBLE DRAGON round 18 had shipped by
-  slot a minutes earlier). The deviation is recorded on #10357.
-- **The legs (all on the dev server, headless Chrome, real key/touch events):**
-  desktop 1280×720 — attract, the picker walked on real keys through all three
-  modes / both bays / the rider row / the 2P chip, a clean RACE-mode win driven
-  gate-follow on real keys (a BARREL ROLL +200 landed in real play off a held
-  steer key), the pause card's 1/5 pager, the finish sheet with the field rows
-  #7342 decided (P2/P3 booked at the line, no invented times); phone 390×844 —
-  real CDP touch, tap-to-seat, stick-grip drive to a win, the next-gate glow
-  ring and side chip reading clean in portrait; STORM BAY live — rain at full,
-  whitecap stripes, the jam-cull hull under the chase cam, won; BAY SERIES —
-  three races to the settle, THE CUT took MAKO (`OUT` chip), points carrying,
-  the next-race card naming GATE RHYTHM · STORM BAY; TIME TRIAL live — the
-  `BEST —` / `G2 6.83` split chips; couch 2P — picker seat then the split eyes
-  with the `P2 · MAKO` chip; rider seat cycled to MAKO (hull + roster shift).
-  Zero pageerrors on every leg.
-- **Found: 0 — the scout law's one-line stop, not a shrug.** Every surface a
-  player touches reads, and the picker teaches exactly the verbs each mode
-  implements (the RIDER row + `R CYCLES RIDER · C SEATS 2P` legend ride RACE
-  mode only; in SERIES / TIME TRIAL those keys are the screen's own seat-take).
-  Six near-gaps traced and ruled out in the README's round-11 section: the
-  `ttSplits()` ledger is final-lap by design (#6861); the `SERIES 4/4` chip
-  previews the next race; couch 2P shifts the roster instead of growing it;
-  the split eyes' water tone difference is view-dependent lighting; the
-  "WRONG SIDE — CHOKED" in sheet innerText is the opacity-0 pen-chip template
-  (#8006 fallback); round 10's ruled-out list stands.
-- Docs-only record (README round section + `scripts/scout-log.json`): no game
-  code changed, nothing to verify on prod (Vercel's ignored-build-step cancel
-  is the expected shape). Gates: scout-log JSON parses; no lint surface touched.
+- **DOUBLE DRAGON scout round 19 (#10367) — played as a player, found 1,
+  shipped the fix in the same session (PR #10369). **Merged this session as
+  d508651** — the forge-merge chain cleared `static` just after the box closed
+  and finished the merge and the cleanup (remote branch gone, lane re-detached
+  at origin/main). The merge closed the issue; `building` → `shipped` done at
+  wrap.** Warden kick answered `SCOUT DOUBLE DRAGON`; the ladder
+  re-run at claim time agreed (no steer / red-main / feedback / game-queue /
+  bug — the board did not fill). Legs, headless Chrome, real events only:
+  desktop 1280×720 (attract cycle, the #2891 movie, the street fight — punches,
+  jump, air kick, head-butt, the ROCK in hand and its gauge-band label, the
+  chain popup; the drain to GAME OVER into the #10324 HIGH SCORES ceremony
+  with initials typed on real keys, signed, the CONTINUE ask, a score-carrying
+  resume; the zero-score run that skips the table; the pause card; the
+  marian-free cheer into the ending card and LOOP 2) and phone 390×844
+  portrait + 844×390 landscape on real CDP touch (tap-to-start, d-pad
+  hold-walk, PUNCH trades, jump + air kick). Zero page errors on every leg.
+- **The gap: on a landscape phone the pad-type chip parked on the 1UP/HI row.**
+  After a portrait→landscape rotation the `PAD · D-PAD` chip sat in the top
+  chrome band over the canvas for the whole session. The #8880 chip-home law
+  was right in the pure (padtypecheck pinned it); the LIVE measurement was
+  stale — the game re-lays-out its canvas on its own rAF AFTER the last
+  resize fired, so `measureFit` kept the portrait rect. **Fixed:** a
+  ResizeObserver on the canvas box re-measures the fit when it moves (setStage
+  guard keeps a no-op move from looping; the callback rides a ref so lint's
+  declaration rule holds). Measured: chip docks the left letterbox (12,129)
+  compact at 844×390 at +0.3/+1.0/+3.0 s post-rotation; portrait untouched.
+  **Pinned:** padtypecheck's #10367 source pin — pull `ro.observe(cv)` by hand
+  and it goes red naming the issue (fail-once proven), restore and 187/187.
+- **Ruled out, not gaps (README round-19 section):** the portrait dead band
+  (#9218, by design per round 2); the landscape cluster overlap (#10073
+  sanctioned); the clock's zero-costs-a-life rule (#8994); the pause card's
+  faint watermark ghost (#2899 alpha-0.9 backdrop); a transient three-dot cue
+  above the lead dragon mid-fight that did not reproduce across three probes —
+  a watch item, not a bullet (a scout never invents work from one frame).
+- Scout record: `scripts/scout-log.json` `DoubleDragon` → last 2026-12-23,
+  found 1, one-line note; committed with the PR. Gates: eslint clean on both
+  touched JS files, `npm run build` green (10.2 s), padtypecheck 187/187.
 
 ## Lessons for the next slot-c session
 
-- CDP multi-touch law: `touchStart` must carry the FULL active pointer set —
-  tapping A while the stick finger is held needs both points in one
-  touchStart (or release the stick first). "Must send a TouchStart first to
-  start a new touch" is the protocol talking, not the game.
-- `outcap` pipe form: `cmd | outcap.mjs -- tail` mixed the stdin pipe with the
-  `-- cmd` form and swallowed all output; redirect instead (`cmd > f 2>&1`).
-- Picker staleness: re-derive `idle-kick` at claim time — the warden's tick
-  can name a game another lane shipped while the session was setting up.
-- `document.body.innerText` counts opacity-0 DOM text: a static hidden chip's
-  fallback string shows up in sheet scrapes with no penalty lit. Grep the
-  render site before believing a phantom toast.
-- A contaminated race timeline (seat-taken in one mode, mode switched
-  mid-race) produces sheet artifacts that look like bugs — re-run clean before
-  ruling a surface broken.
+- A pure law can be perfectly pinned while its live inputs go stale: probe
+  the DOM-measured inputs AFTER the event that breaks them (a rotation), not
+  only on a fresh load — a fresh landscape boot measured fine and hid the bug.
+- `statepark park <slot>` copies the WORKING STATE.md to the parked paths —
+  never run it while the main checkout's STATE.md is foreign (a forge-merge
+  cleanup re-detach restores it): it overwrites the parked report with the
+  foreign content. Park right after writing, and check the parked head before
+  trusting it later.
+- A fresh landscape load mounts the pad only after tap-to-start: probing the
+  pad before that reads `chip: null` — that is mount order, not a missing pad.
+- Synthetic `PointerEvent` dispatch does not seat tap-to-start the way CDP
+  `Input.dispatchTouchEvent` does; use real touch events for anything that
+  rides the tap path.
+- `gh pr create` output can end in a gh hint block; confirm the PR with
+  `gh pr list --head <branch>` before assuming the create failed.
 
 ## Next queued game
 
-- The warden's rotation kick (#7294) carries the next scout; this slot owns
-  no open ladder item. No open `waiting-jon` questions block anything.
+- The warden's rotation kick (#7294) carries the next scout; this slot owns no
+  open ladder item. No open `waiting-jon` questions block anything.
 
 ## Open questions
 
 - none filed this session.
 
-DEPTH: lane=c work=#10357 peak=217019 compactions=1
+DEPTH: lane=c work=#10367 peak=180949 compactions=0
