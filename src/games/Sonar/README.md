@@ -150,6 +150,16 @@ back but editing the URL, and the just-finished seed was display-only. Now:
   below the bright floor (α 0.745) — so a ghost can neither hide nor read
   fresh. The descent toast teaches the sim's own reset law ("THE MAP FORGETS")
   and `sonarcheck` proves the wipe (new depth ⇒ knowledge-zero).
+- **CLOSED by #10415 (rung-3 polish pass):** at 16px the fresh bead read as a
+  near-flat pink smear and the ghost ring never read on the fade frame. The
+  bead's gradient stops now ride at full alpha with a 1px full-alpha deep-rose
+  rim (r 4.3) closing the circle — the hard edge is the mark-glyph vocabulary,
+  and the dark rim is the counterweight that makes the white core read bright.
+  The ghost keeps its hollow shimmer (band raised 0.42–0.62, still inside the
+  dim window: composited R ≤ 170 ⇒ α ≤ 0.667, far below the bright floor) and
+  gains a 1px deep-shadow halo under the band — a hard edge on any ground that
+  composites below the dim window's green floor, so it adds legibility without
+  adding countable light. `sonarplay` 45/45 unchanged.
 
 ## Remaining polish candidates (#2367 follow-ups)
 - **CLOSED by #2383:** colourblind SHAPE cue on the heat mark — a hot mark
