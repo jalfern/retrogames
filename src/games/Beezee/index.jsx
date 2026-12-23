@@ -259,10 +259,20 @@ const BeeGame = () => {
             // band. 32.5 m x-shift + 1.4× frequency + gain 3.5 measure (on the
             // actual 65×65 vertex grid) ~77 % lush green + ~17 % crisp gold in
             // the visible band, first blob metres ahead of the hive.
-            x += 32.5
-            const n = vnoise(x * 0.049 + 0.4375, z * 0.049 + 0.6125)
-                + 0.5 * vnoise(x * 0.126 + 32.825, z * 0.126 - 10.725)
-                + 0.25 * vnoise(x * 0.308 - 4.35, z * 0.308 + 22.75)
+            // #10419: that reference view was never the shipped one — the camera
+            // is the first-person cockpit at the bee (spawn (0, 1.3, 5.5), yaw π
+            // facing −z), and at this phase the cockpit flew a ~25 m lush
+            // corridor with every gold core behind it or past the fog. Re-phase
+            // the SAME field by (−7.5, +40) — slope and bias untouched, the
+            // #9458 crisp cores stay — so the dry-gold patches land in the band
+            // the player actually flies: 12/14 sample points gold from spawn to
+            // the post-thrust view ~26 m out, field-wide share 28.6 % (inside
+            // the #9458 band). The tuft tints share this function, so the gold
+            // patches grow dry tufts with them.
+            const px = x + 25, pz = z + 40
+            const n = vnoise(px * 0.049 + 0.4375, pz * 0.049 + 0.6125)
+                + 0.5 * vnoise(px * 0.126 + 32.825, pz * 0.126 - 10.725)
+                + 0.25 * vnoise(px * 0.308 - 4.35, pz * 0.308 + 22.75)
             // bias green + smoothstep: patches get crisp cores instead of a
             // uniform mid-tone wash (mean-0.5 mixes read flat from the air)
             const t = Math.max(0, Math.min(1, (n - 0.875) * 3.5 + 0.15))
