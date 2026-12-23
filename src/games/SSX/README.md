@@ -841,6 +841,44 @@ chute sits past the warmup cut — but rust-on-pale is the contrast law dusk
 just proved. Resolves #10328 item 1; item 2 (the round-16 carry list)
 stands, so the issue stays open.
 
+### Scout #10366 round 18 (forge slot b, 2026-12-23) — played: the 2P
+split-screen seam — found: 2. The couch-2P seam hunt ran as a player: the
+select screen's COUCH 2P chip seats two, and the split shows two chase
+viewports. An aerial trick in seat 2 paints a flat pale sheet with a
+straight top edge across the bottom of the right viewport for ~1.8 s and
+then it is gone — reproduced on a fixed input pattern (ollie, then a flip
+in each seat) and root-caused through a hide/bisect chain that ruled out
+clouds, shadows, lights and terrain by toggling each: the #7846 air-trick
+trail ribbon. One shared ribbon mesh sampled rider 0 only, so seat 2's
+tricks wrote nothing at all (a P2 flip measured 0 trail points against a
+P1 flip's 16), and the single geometry was built against camera 1's basis
+with the lens cull tuned for camera 1 alone — so seat 2's viewport saw
+P1's airborne quads as near-lens sheets, the band. Zero page errors on
+every leg; the phone legs ride the same single-viewport path.
+
+**New gap — seat 2 draws no trail ribbon, and P1's ribbon smears across
+its viewport.** Fix in this PR: one ribbon per player seat. `trailFor(i)`
+hands each human seat its own sim state (its own points, fade,
+prev-spin/flip/invert and a tick `epoch` so a heat restart never ages
+stale points); each seat's ribbon is sampled from its own rider
+(`g.riders[i]`, `isP` seats only — CPU seats still leave nothing), given
+its width basis and behind-the-lens cull from its own chase camera (seat
+2 reads `camera2`), and culled against every live camera: a point inside
+`TRAIL_SAFE_M` of any lens draws at zero alpha, and so does its
+neighbour, whose quad would otherwise bridge the cull straight across the
+lens. Seat 2 now draws its own ribbon (race and freeride both proven, was
+0), seat 0 and the 1P path are unchanged, and the band is gone. The
+`trail:` DEV hook now reports both seats (`pts`/`pts2`, `fade`/`fade2`,
+`draw`/`draw2`).
+
+**Open, recorded not built — the speed streaks are camera-1-only.** The
+~90 km/h streak field rides `camera.add` and is mounted on camera 1
+alone, so seat 2 loses the speed streaks in 2P. It is the same family as
+the trail (a per-seat decorative FX the split screen drops) but a
+separate mount with its own instancing, left for a dedicated pass rather
+than widened into this fix — scope discipline: the trail ribbon is the
+ship, the streaks are the next rung.
+
 ### Scout #10311 round 17 (forge slot b, 2026-12-23) — played: the career
 arc past GOLD 1 and the race-speed surfaces — found: 1. Full tournament
 chain on desktop: attract → select → warmup instructor → three heats (DEV
@@ -2269,11 +2307,17 @@ labelled in fuchsia so the seat is named at a glance — written from
 (race: final place + each heat; freeride: tricks/bails/points; showoff: score
 vs the house).
 
-**Simplification, stated honestly:** seat 2 skips the decorative FX — no trail
-ribbon, no speed streaks, no trick-name popups, no coach card. The sim books
-every one of those for seat 2 (the over-sheet reads them); only the render
-layer drops them, so the second driver's book is complete and the first
-driver's frame keeps its full flourish.
+**Simplification, stated honestly:** seat 2 skips the decorative FX — no speed
+streaks, no trick-name popups, no coach card. The sim books every one of those
+for seat 2 (the over-sheet reads them); only the render layer drops them, so the
+second driver's book is complete and the first driver's frame keeps its full
+flourish. **The air-trick trail ribbon is the exception (#10366, scout round
+18).** It used to be dropped for seat 2 too, but one shared ribbon sampled
+rider 0 only and was built/culled against camera 1 alone, so seat 2's tricks
+drew nothing AND camera 1's airborne ribbon smeared across seat 2's viewport as
+a pale near-lens band. Seat 2 now owns a ribbon — its own sim state, its own
+chase-cam width basis, and a proximity cull against every live camera — so each
+seat draws its own trick line and neither viewport ever sees the other's.
 
 **The toggle.** A COUCH 2P chip on the select screen (`data-toggle-2p`, fine
 pointer only) and the T hotkey in the select branch. The chip owns Space/Enter
