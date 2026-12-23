@@ -1,77 +1,59 @@
-# forge lane a — 2026-12-23 session wrap (08:45Z start, 3h box; slot a / M3 Studio 1)
+# forge lane e — 2026-12-23 session wrap (EMBERWOOD scout round 22: the death card answers a tap; 3h box; slot e / M5 Studio 3)
 
-## Shipped this session
+## What happened this session
 
-- **DOUBLE DRAGON scout round 18 — gap hunt, and the find shipped the same
-  session (#10324, PR #10345, prod-verified).** Played as a player on the
-  round-18 surfaces: long-horizon attract (30 samples over 150 s, the demo
-  loops street stage 1 clean, zero page errors), a hiscore-surface study (a
-  scored run writes the legacy `hi` key but no table ever appears), a
-  boss-tells trace on the chief (walks 6.5 s without attacking, then the
-  field resets — traced, then closed as not-worth-pursuing: the roster/AI
-  layer is the port's most scout-polished part, the #7775 twins volley+fury
-  pair-law confirmed present), and game-over reachability (killBilly alone
-  never ends the run — the Jimmy CPU carries on, the S4 law; killAlly after
-  it reaches gameover).
-- **Found 1 — the cabinet's ranking ceremony was missing entirely.** The 1987
-  board stops a qualifying run at a HIGH SCORES table with initials entry
-  before the CONTINUE ask; this port had a bare GAME OVER banner and a lone
-  `hi` number in the HUD.
-- **The fix — the HIGH SCORES beat.** A run whose score makes the table now
-  stops at HIGH SCORES before the #7364 CONTINUE window: eight rows frozen
-  as they stood at the fall, the run's score blinking in at its rank with
-  the live initials under a gold cursor; entry by both cab idioms (type A–Z
-  straight in, or cycle the slot with up/down and walk the cursor with
-  left/right — the VirtualControls pad stays up for the beat, so phones ride
-  the same laws); SPACE/ENTER or a canvas tap signs the row (pad-origin taps
-  ride their own synthetic keys, never double-firing); a 10 s window on the
-  loop's clock (a pause holds it) auto-signs whatever stands when it lapses;
-  the table persists in localStorage (`double-dragon:hiscores`, eight deep,
-  sorted) and the legacy `double-dragon:hiscore` follows the best row so the
-  HUD never learns the difference. The cab's 20,000-point gate is adapted
-  away on purpose (README honest gaps: the table starts empty and lives per
-  browser — gating most runs out would erase the thing the fix restores);
-  the recorder's tick path bypasses the ceremony by design (determinism).
-- **Verified in the browser, all three paths:** sign (scored 1700, fell,
-  typed JBL, signed → CONTINUE; table persisted, `hi` followed; any key
-  spent the window back to play), lapse (seeded 4-deep table, scored 2300 →
-  held past the window → `AAA` auto-signed and sorted into rank 4), and the
-  mid-table render frozen for the screenshot (pending row blinking at its
-  rank, cursor under the live slot, hint strip, countdown). Attract re-leg
-  clean afterwards.
-- Gates: eslint clean on both touched files; `lint:mario` / `lint:fps` /
-  `lint:ai` 0 errors (the warnings are pre-existing in DosShell/Zork);
-  `npm run build` clean. `scripts/scout-log.json` carries round 18 (found 1).
+- **The warden's tick kicked a EMBERWOOD scout (#7294) and the ladder was
+  re-run first: still empty** (no steer, no red-main, no player feedback meat,
+  game-queue empty, no unowned bug; the picker answered `SCOUT EMBERWOOD`
+  live). Scout round 22 ran as filed: #10339, claimed via `forge-claim.sh`.
+- **Played as a player would**: one desktop leg (1280x720) and three phone
+  legs (390x844 portrait, 844x390 landscape), real keys and real CDP touch
+  only, zero pageerrors on every one — cold attract with no save, fresh
+  journey in town on real keys, Fern Hollow with enemies live, the key-door
+  at true adjacency, the crack-bombed bow grant, the Maw's thorn cycle, the
+  bow draw on open ground, the hawk roost, the cliffs, ASHFELL, the king's
+  vents, the win card; on phone: tap-to-start, the stick drag (27.5 px under
+  real touch), the BOMB chip on a 90 ms tap, the POTION chip's full-HP no-op,
+  death in the wyrm lair.
+- **Found 1, built + shipped the same session (PR #10343)**: the phone death
+  card was a dead end — "PRESS A TO RISE AGAIN" on a device whose pad (and
+  with it the ACT chip, the phone's A) is hidden while death is up, and the
+  card answered no tap; the dawn win card's "PRESS ANY KEY" was the same dead
+  end. The card is the button now: `touch-none` (the #9357 law — without it
+  the browser's gesture logic eats the touch pointerdown) + `onPointerDown`/
+  `onClick` fire the same A edge the pad's holder bridge delivers, via
+  `cardTap` (keydown now, keyup 450 ms later so the fixed step sees a hold —
+  the round-20 law; a 120 ms pair landed between two rAF frames on the
+  software-GL phone page and read as silence). Copy names both paths. Proved
+  on a 390x844 touch leg: die, tap the card, rise at the dungeon mouth.
+- **Ruled out with evidence** (README scout notes carry the full list so
+  round 23 does not re-hunt): the bow draw/volley (a death/revive artifact
+  ate the first leg's draw — the banner read CINDERKEEP I, not the wyrm
+  lair), the key-door law (driver one tile short — R20 re-confirmed), the
+  shop panel (the keeper wanders; re-read `npcs()` per attempt), the BOMB
+  chip (works on a 90 ms tap; a stale CDP touch id ate the first reading),
+  the POTION chip at full HP (design), save-during-death (autosave guards
+  `sim.death`; a dead save came from the unguarded `saveNow` QA hook), water
+  solidity (`SOLID_TILES` owns `~`), the journey map (exists — #9799).
+- **Gates**: eslint on the changed file 0; the three scoped lint gates 0;
+  `npm run build` green. Merged c47e65f (PR #10343) and prod-verified: the
+  live Emberwood chunk (Emberwood-B9TK-SdZ.js) carries the tap-to-rise card.
+- **Merge friction worth remembering**: GitHub dropped the pull_request event
+  for the lane ref (#3269 shape) — `gh workflow run ci.yml --ref <branch>`
+  re-attached it; then main had moved 7 commits and the PR conflicted in
+  `scripts/scout-log.json` (my json.dump re-escaped the file against lane c's
+  concurrent MYST entry) — rebased, kept main's Myst entry, force-with-lease,
+  forge-merge clean. Scout record: `scripts/scout-log.json` Emberwood
+  round 22 (found 1) + README Honest-gaps bullet CLOSED in the same PR +
+  scout notes section, all in #10343.
 
-## Lessons for the next slot-a session
+## Handoff
 
-- The dev server's output piped through `head` SIGPIPE-kills it after 20
-  lines — run it backgrounded with no pipe; stop only with
-  `scripts/devstop.sh`.
-- The ceremony clock counts real seconds from the fall: an eval that reached
-  the screen late shows a mid-countdown digit in a frozen shot — that is the
-  design, not a bug. Measure WHEN the screen was entered before blaming the
-  timer.
-- VirtualControls pad taps bubble `pointerdown` to window: a window-level tap
-  handler double-fires against the pad's synthetic keys. Gate canvas-tap
-  semantics on `e.target === canvas`.
-- Old-form `git merge-tree <base> <b1> <b2>` reported 0 conflicts on a rebase
-  that really conflicted — trust the rebase, not the probe.
-- `forge-merge` refuses when `static` never reported a state (dropped event,
-  #7267): rebase onto origin/main and push — the fresh synchronize attaches
-  a scoped run by itself (`scripts/ci-reattach.sh` names the recovery).
-- scout-log.json is a shared file: expect rebase conflicts against other
-  lanes' rounds; resolve by keeping the newest round per game key.
-
-## Next queued game
-
-- The warden's rotation kick (#7294) carries the next scout; this slot owns
-  no open ladder item. Round 19 picks the next title of the slot-a rotation
-  (or a fresh one if Jon points it). No open `waiting-jon` questions block
-  anything.
-
-## Open questions
-
-- none filed this session.
-
-DEPTH: lane=a work=#10324 peak=82236 compactions=4
+- No open questions from this session; no `waiting-jon` filed.
+- Next queued game: none on the board at wrap (game-queue empty); the picker
+  rotates scouts by `scripts/scout-log.json` — EMBERWOOD round 23 is next in
+  its own rotation only if the flagship order still lands on it.
+- DEPTH: lane=e work=#10339 peak=177564 compactions=0
+- No polish pass filed: the scout's README bullets are the queue for this
+  game (rounds 17-22 precedent); the written Honest-gaps list was fully
+  closed at wrap and this PR's bullet closes with the fix.
