@@ -859,6 +859,24 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 17 (2026-12-23, scout #7294, slot b) — the fresh surfaces played,
+  no new delta found.** Desktop 1280×720 on real keys: attract, the #2891
+  movie, street → site → factory → hideout → Willy → the ropes → the ending
+  card → LOOP 2 on Walnuts Street with the score carried. Phone 390×844
+  portrait AND 844×390 landscape legs on the drawn pad — walk, punch, kick and
+  jump actuate in both orientations (the earlier "taps don't move" readings
+  were blind-coordinate probe artifacts, not the game); the landscape
+  cluster-over-canvas-edge overlap is the sanctioned #10073 side-band release
+  (chips translucent, the playfield centre clear), not a gap. Two-human leg on
+  the keyboard AND over the LinkPads relay: pad 1 drives Billy, pad 2's A
+  seats Jimmy HUMAN and drives him — the #2860 drop-in law holds on the wire.
+  Time-series probes re-verified the laws: the curtain law (the street resets
+  to exact spawn truth 24/40 the second the movie ends — bit-identical to a
+  run that never played one), the cabinet spawn order at every spawn site
+  including the loop home (#10252), the duel death that spent a life (blind
+  mashing hit by Williams — legitimate, #8399's continuation carries it), and
+  the per-chapter table re-stock with the carrier-pays law on death (#7775).
+  Zero page errors on every leg. The honest-gaps list stands fully closed.
 - **CLOSED by #10252 — the brothers spawned in the cabinet's reverse order**
   (scout #7294 round 16, slot b, played as a player: desktop 1280×720 on real
   keys through attract → the #2891 movie → Walnuts Street → the factory → the
