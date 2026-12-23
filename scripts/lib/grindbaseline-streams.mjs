@@ -151,9 +151,9 @@
 //       law's premise (grind=0 flip=0, zero air) at min 6.15 / mean 7.75,
 //       the coast tail at min 7.88. The open-loop replay reproduces the
 //       drive tick-for-tick (0 mismatches over 760); every other stream is
-//       byte-identical. The v5 siblings re-measured on the same text: east
-//       path 103 / maxSpeed 9.59, quarry dist 120.9 / 14.04, yards dist
-//       61.4 / 8.79 — every law holds.
+//       byte-identical. The v5 siblings re-measured on the same text
+//       (grindbaselinecheck, the new head): east dist 101 / maxSpeed 9.59,
+//       quarry 118 / 14.03, yards 60 / 8.79 — every law holds.
 // v10 = the planner AIR route (gap lane): transitions 630-754 + the kicker
 //       air 731-747, landing transitions 816-939, done at tick 1029
 // man  = #8097 THE PIVOT's ladder run, hand-crafted open-loop (recorded
