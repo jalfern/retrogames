@@ -714,6 +714,28 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         /now - mt\.fadeAt > 800/.test(jsx) &&
         /h\.meterTeach\.style\.display = 'none'/.test(jsx))
 }
+{ // #10430 unit: couch 2P gives seat 2 its own trick-meter plate — the right
+  // half's strip already mirrored score/rank/speed from rider 1's book, but
+  // the meter, the readout the whole OVER economy lives on, had no seat-2
+  // node: the second driver could never see their own fill or the OVER!!
+  // blink. The plate mirrors P1's markup with its own setHud keys, its own
+  // 160ms blink clock, and its own teach latch (meterTeach2Ref) so each
+  // seat's OVER retires only its own caption. Chrome-only: the sim never
+  // sees it.
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#10430 seat 2 has its own plate node — data-hud="meter2", distinct keys, gated on twoP',
+        jsx.includes('data-hud="meter2"') &&
+        jsx.includes("setHud('meterFill2')") &&
+        jsx.includes("setHud('meterFull2')") &&
+        jsx.includes("setHud('meterTeach2')"))
+    ok('#10430 the 2P sync writes seat 2\'s fill and blink from q.meter — same clocks as P1',
+        /h\.meterFill2\.style\.width = `\$\{q\.meter\.toFixed\(0\)\}%`/.test(jsx) &&
+        /h\.meterFull2\.style\.opacity = q\.meter >= 100 \? \(Math\.floor\(now \/ 160\) % 2 \? '1' : '0\.3'\) : '0'/.test(jsx))
+    ok('#10430 seat 2\'s lesson retires on its own OVER — q.over latch, its own session-scoped ref',
+        /meterTeach2Ref = useRef\(\{ seen: false, fadeAt: 0 \}\)/.test(jsx) &&
+        /screenRef\.current === 'play' && !mt2\.seen && q\.over/.test(jsx) &&
+        /h\.meterTeach2\.style\.display = 'none'/.test(jsx))
+}
 { // #7764: a classified rider crossing during the pause does not double-book
     const g = makeGame('race'); run(g, 181); clear(g)
     const finishS = g.course.finish * DS

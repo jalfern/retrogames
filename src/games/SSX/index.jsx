@@ -60,6 +60,7 @@ const SSXGame = () => {
     const warmUiRef = useRef(false) // the card fires once per warmup ride
     const warmupDoneRef = useRef(false) // #8002 item 5: the session's warmup is earned — later rides go straight to the line
     const meterTeachRef = useRef({ seen: false, fadeAt: 0 }) // #9880: the plate's teaching half retires on the session's first thrown OVER
+    const meterTeach2Ref = useRef({ seen: false, fadeAt: 0 }) // #10430: seat 2's plate gets its own latch — each seat's OVER retires only its own caption
     // #8002 item 4: the character select — the picked rider card rides every
     // start of the session; the attract's keys/taps open the select first.
     const [selIdx, setSelIdx] = useState(0)
@@ -1815,11 +1816,23 @@ const SSXGame = () => {
             // #9022: couch 2P — the right half's own strip (score/rank/
             // speed) reads rider 1's book. Gated on g.twoP so the solo
             // frame's HUD writes never touch these nodes.
+            // #10430: seat 2's plate syncs here too — the fill bar and the
+            // OVER!! blink read q.meter the way P1's writes read p.meter,
+            // and the teaching suffix gets its own latch (meterTeach2Ref),
+            // so each seat's OVER retires only its own caption.
             if (g.twoP && g.riders[1]) {
                 const q = g.riders[1]
                 if (h.score2) h.score2.textContent = String(q.score)
                 if (h.rank2) h.rank2.textContent = rankLabel(g, 1)
                 if (h.speed2) { h.speed2.textContent = String(Math.round(q.v * 3.6)); h.speed2.style.opacity = g.phase === 'heatEnd' ? '0.35' : '1' }
+                if (h.meterFill2) h.meterFill2.style.width = `${q.meter.toFixed(0)}%`
+                if (h.meterFull2) h.meterFull2.style.opacity = q.meter >= 100 ? (Math.floor(now / 160) % 2 ? '1' : '0.3') : '0'
+                const mt2 = meterTeach2Ref.current
+                if (screenRef.current === 'play' && !mt2.seen && q.over) { mt2.seen = true; mt2.fadeAt = now }
+                if (h.meterTeach2 && mt2.seen) {
+                    h.meterTeach2.style.opacity = '0'
+                    if (now - mt2.fadeAt > 800) h.meterTeach2.style.display = 'none'
+                }
             }
             // #911: the ribbon names the tour the seed rotated to, not just
             // the mountain, so the backcountry side is out in the open.
@@ -2177,9 +2190,12 @@ const SSXGame = () => {
                 // (the OVER laws stay proven in ssxcheck). DEV-only: fills
                 // the book to the same 100 a full arm reaches — the ollie
                 // still has to be thrown by real input for r.over to fire.
+                // #10430: 2P fills seat 2's book too — the browser leg can
+                // then photograph both plates' fill and OVER!! blink.
                 meterFull: () => {
                     if (g.phase !== 'run') return `DEV lever: idle (phase ${g.phase})`
                     g.riders[0].meter = 100
+                    if (g.twoP) g.riders[1].meter = 100
                     return 'DEV lever: meter full — ollie to throw the OVER'
                 },
                 // #7846 round-5: the audio beds' live state — wind + carve loop
@@ -2836,6 +2852,30 @@ const SSXGame = () => {
                         <span ref={setHud('meterFull')} className="inline-block bg-black/60 border border-yellow-300/40 rounded px-2 py-0.5 text-xs font-black tracking-widest text-yellow-300" style={{ opacity: 0 }}>OVER!!</span>
                     </div>
                 </div>
+                {/* #10430: seat 2's own plate — the right half's strip mirrored
+                    score/rank/speed, but the meter, the readout the whole OVER
+                    economy lives on, had no seat-2 node: the second driver
+                    could never see their own fill or the OVER!! blink. Mirrors
+                    P1's markup with its own setHud keys and its own teach latch
+                    (meterTeach2Ref), anchored at the right half's centre — the
+                    mirror of P1's 2P anchor. No compact branch: 2P is a
+                    fine-pointer law (#9022), the bottom band's only competitor
+                    is the touch pad (#7588), and a keyboard seat never mounts
+                    one — P1's compact lift is its own quirk, not a law seat 2
+                    inherits. */}
+                {twoP && (
+                    <div data-hud="meter2" className="absolute w-64 left-3/4 -translate-x-1/2 bottom-24">
+                        <div className="text-center mb-1">
+                            <span className="inline-block bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-[9px] tracking-[0.25em] text-cyan-100">TRICK METER<span ref={setHud('meterTeach2')} className="transition-opacity duration-700"> · FULL ARMS OVER</span></span>
+                        </div>
+                        <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
+                            <div ref={setHud('meterFill2')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
+                        </div>
+                        <div className="text-center mt-1">
+                            <span ref={setHud('meterFull2')} className="inline-block bg-black/60 border border-yellow-300/40 rounded px-2 py-0.5 text-xs font-black tracking-widest text-yellow-300" style={{ opacity: 0 }}>OVER!!</span>
+                        </div>
+                    </div>
+                )}
                 {/* #7588: the heat-end interlude — the field rides out while the
                     standings breathe; the table shows where the finish counts. */}
                 {heatEndUi && (
