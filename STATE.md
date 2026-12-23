@@ -1,48 +1,65 @@
-# forge lane gpu3090 (QA) — 2026-12-23 session wrap (10:47Z start, 60-min box)
+# forge lane c — 2026-12-23 session wrap (10:56Z start, 3h box; slot c / M5 Studio 1)
 
 ## Shipped this session
 
-- **MYST polish item 2 of #10326 — the landing's breath now clears a slow
-  rasterizer.** The motion census (two instants, t=1.3 vs t=3.6, FNV-1a over
-  a 160×90 downsample) called views frozen on a software-rendered box: the
-  landing's faintest laws — tree-crown lean and grass-tuft sway — quantized
-  away between the instants. This box reproduced nothing (all 28 views moved,
-  landing held the LARGEST margin), so the fix is analytical: raise the
-  landing-local wind amplitudes ~1.5–1.6× (trees 0.065/0.06/0.07 →
-  0.11/0.1/0.11; tufts 0.085–0.11 → 0.13–0.16, deck-lip pair biggest for
-  pixel leverage). The wind law itself is untouched — one hashed beat per
-  seat, gust envelope and all — and the shared shimmer/wash/flicker laws the
-  item bound away ("without turning the islands into water") are not touched.
-- **The census now reports its margin, not only its verdict.** The
-  `__mystTest.motion` hook returns `{moved, px, worstDelta}` per view (px =
-  pixels the two instants disagree on; worstDelta = largest per-channel gap)
-  and `mystviewcheck`'s frozen filter reads `!m.moved`. A view breathing by
-  one quantized step is now measurable instead of invisible.
-- Gates: `npm run mystcheck` 1246/1246 (the one tree-amplitude pin updated
-  with the raise); `DEV_PORT=5180 npm run mystviewcheck` 109/109 including
-  the census gate; `npm run build` clean; a landing screenshot after the
-  raise reads as a breeze, not a gale.
+- **TIDAL RUSH scout round 11 — played as a player, found 0 (#10357, PR
+  #10361, merged).** The warden's tick answered `SCOUT DOUBLE DRAGON`; #10286
+  closed between the tick and the first board read, freeing Tidal Rush, and
+  `idle-kick` at claim time answered `SCOUT TIDAL RUSH` (lane b's #10347
+  re-derive-at-claim-time precedent; DOUBLE DRAGON round 18 had shipped by
+  slot a minutes earlier). The deviation is recorded on #10357.
+- **The legs (all on the dev server, headless Chrome, real key/touch events):**
+  desktop 1280×720 — attract, the picker walked on real keys through all three
+  modes / both bays / the rider row / the 2P chip, a clean RACE-mode win driven
+  gate-follow on real keys (a BARREL ROLL +200 landed in real play off a held
+  steer key), the pause card's 1/5 pager, the finish sheet with the field rows
+  #7342 decided (P2/P3 booked at the line, no invented times); phone 390×844 —
+  real CDP touch, tap-to-seat, stick-grip drive to a win, the next-gate glow
+  ring and side chip reading clean in portrait; STORM BAY live — rain at full,
+  whitecap stripes, the jam-cull hull under the chase cam, won; BAY SERIES —
+  three races to the settle, THE CUT took MAKO (`OUT` chip), points carrying,
+  the next-race card naming GATE RHYTHM · STORM BAY; TIME TRIAL live — the
+  `BEST —` / `G2 6.83` split chips; couch 2P — picker seat then the split eyes
+  with the `P2 · MAKO` chip; rider seat cycled to MAKO (hull + roster shift).
+  Zero pageerrors on every leg.
+- **Found: 0 — the scout law's one-line stop, not a shrug.** Every surface a
+  player touches reads, and the picker teaches exactly the verbs each mode
+  implements (the RIDER row + `R CYCLES RIDER · C SEATS 2P` legend ride RACE
+  mode only; in SERIES / TIME TRIAL those keys are the screen's own seat-take).
+  Six near-gaps traced and ruled out in the README's round-11 section: the
+  `ttSplits()` ledger is final-lap by design (#6861); the `SERIES 4/4` chip
+  previews the next race; couch 2P shifts the roster instead of growing it;
+  the split eyes' water tone difference is view-dependent lighting; the
+  "WRONG SIDE — CHOKED" in sheet innerText is the opacity-0 pen-chip template
+  (#8006 fallback); round 10's ruled-out list stands.
+- Docs-only record (README round section + `scripts/scout-log.json`): no game
+  code changed, nothing to verify on prod (Vercel's ignored-build-step cancel
+  is the expected shape). Gates: scout-log JSON parses; no lint surface touched.
 
-## Lessons for the next gpu3090 session
+## Lessons for the next slot-c session
 
-- Law probes inline the anim constants: after an amplitude raise a probe like
-  `laws.mjs` still reports the OLD deltas until its inlined numbers are
-  updated. Trust the live-page margin probe for the real margin.
-- A fast box's frame margin is dominated by the gull ring (~7 world units of
-  travel), not by the sway laws; per-law margins need a law probe, not a
-  frame probe.
-- `git diff <path>` can come back empty through this shell on long diffs —
-  redirect to a file and read it.
-- `PORT=5180 npm run dev` is ignored (vite.config pins 5173); use
-  `npm run dev -- --port 5180 --strictPort`. Stop with `scripts/devstop.sh`.
+- CDP multi-touch law: `touchStart` must carry the FULL active pointer set —
+  tapping A while the stick finger is held needs both points in one
+  touchStart (or release the stick first). "Must send a TouchStart first to
+  start a new touch" is the protocol talking, not the game.
+- `outcap` pipe form: `cmd | outcap.mjs -- tail` mixed the stdin pipe with the
+  `-- cmd` form and swallowed all output; redirect instead (`cmd > f 2>&1`).
+- Picker staleness: re-derive `idle-kick` at claim time — the warden's tick
+  can name a game another lane shipped while the session was setting up.
+- `document.body.innerText` counts opacity-0 DOM text: a static hidden chip's
+  fallback string shows up in sheet scrapes with no penalty lit. Grep the
+  render site before believing a phantom toast.
+- A contaminated race timeline (seat-taken in one mode, mode switched
+  mid-race) produces sheet artifacts that look like bugs — re-run clean before
+  ruling a surface broken.
 
-## Next queued
+## Next queued game
 
-- #10326 item 1 (lens visions) stays unclaimed — a separate session's item.
-- Claim on #10326 released after the merge (`building-qa` label stripped).
+- The warden's rotation kick (#7294) carries the next scout; this slot owns
+  no open ladder item. No open `waiting-jon` questions block anything.
 
 ## Open questions
 
 - none filed this session.
 
-DEPTH: lane=gpu3090 work=#10326 item=2 peak=64K compactions=0
+DEPTH: lane=c work=#10357 peak=217019 compactions=1
