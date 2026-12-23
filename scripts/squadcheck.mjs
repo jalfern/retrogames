@@ -46,7 +46,7 @@ import {
     squadGamesOf, pickSquadLanes, resolveSquadLanes, squadMatch, squadNorm,
     titleSquadSlug, squadOfIssue, issueSquadSlug, hasSquadLabel,
 } from './lib/squads.mjs';
-import { flagshipStage, weakestStage, scoutStage, qaIdleStage } from './lib/idle.mjs';
+import { flagshipStage, weakestStage, scoutStage, squadScoutStage, qaIdleStage } from './lib/idle.mjs';
 import { builderLadder, lanePlan } from './lib/lanes.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -776,6 +776,63 @@ ok(forgeShSrc.includes('prhead') && forgeShSrc.includes('the recording side must
     'forge.sh seat prompt records a missing named run from the PR branch harness copy (#9955)');
 rmSync(csDir, { recursive: true, force: true });
 
+// ---------- 14. #10461 fix 1 — the squad's own-game scout ----------
+// Jon's law: the #7557 fence keeps lanes OUTSIDE the squad off the squad's
+// game; a lane INSIDE the squad, with the squad's shelf empty, scouts the
+// squad's OWN game "ahead of any other game" and lands slices with a
+// quality and a run. Proven three ways: the stage function, the wiring
+// (warden asks per lane, forge.sh consumes the verdict), and the verdict
+// end-to-end against a stubbed gh (never the network).
+const shelfFix = [{ dir: 'GrindCity', label: 'GRIND CITY' }, { dir: 'Emberwood', label: 'EMBERWOOD' }];
+const sq1 = squadScoutStage([SQUAD], 'c', shelfFix);
+ok(sq1 && sq1.squadScout === true && sq1.game === 'grind-city' && sq1.dir === 'GrindCity',
+    'squadScoutStage answers the squad\'s own game (slug → registry dir) for a lane on it');
+ok(squadScoutStage([SQUAD], 'a', shelfFix) === null, 'a lane on no squad gets no squad-scout stage');
+const sq1NoReg = squadScoutStage([SQUAD], 'c', []);
+ok(sq1NoReg && sq1NoReg.game === 'grind-city' && sq1NoReg.dir === '',
+    'a squad whose game is off the registry still answers — the slug names it');
+// The fence outside is untouched: scoutStage still refuses the squad's game
+// for every lane (#7557) — pinned at the scoutStage block above.
+// 14b. wiring: the warden answers the stage PER LANE and kicks on SQUADSCOUT.
+ok(warden.includes('idle-kick.mjs" --lane "$nd_slot"'),
+    'the never-dry loop answers the stage per candidate lane (#10461 fix 1)');
+ok(warden.includes('$STAGE" == SQUADSCOUT*'), 'the warden gate accepts SQUADSCOUT (#10461 fix 1)');
+ok(warden.includes('squad scout (#10461)'), 'the warden pulse names the squad-scout kick (#10461 fix 1)');
+ok(forgeShSrc.includes('NDSTAGE" == SQUADSCOUT'), 'forge.sh consumes SQUADSCOUT as a squad-scout prompt (#10461 fix 1)');
+ok(forgeShSrc.includes('director.mjs slice --game'),
+    'the squad-scout prompt files slices through director.mjs slice (#10461 fix 1)');
+// 14c. the verdict end-to-end: stubbed gh feed, real repo files, real config.
+const kickDir = mkdtempSync(join(tmpdir(), 'squadcheck-kick-'));
+const kickStub = join(kickDir, 'gh');
+writeFileSync(kickStub, '#!/bin/sh\nprintf \'%s\' "${GH_KICK_ROWS:-[]}"\n');
+chmodSync(kickStub, 0o755);
+const BUILDER_IDS = ['a', 'b', 'c', 'd', 'e'];
+const realSquads14 = existsSync(realDir) ? parseSquadsDir(realDir) : [];
+if (realSquads14.length) {
+    const sq = realSquads14[0];
+    const inLane = (sq.lanes || []).find((l) => BUILDER_IDS.includes(l));
+    const outLane = BUILDER_IDS.find((l) => !(sq.lanes || []).includes(l) && l !== sq.critic);
+    const kick = (lane, rows) => {
+        const r = spawnSync(process.execPath,
+            [join(ROOT, 'scripts', 'idle-kick.mjs'), ...(lane ? ['--lane', lane] : [])],
+            { encoding: 'utf8', env: { ...process.env, GH: kickStub, GH_KICK_ROWS: JSON.stringify(rows) } });
+        return ((r.stdout || '').trim().split('\n').pop() || '').trim();
+    };
+    const dry = [{ number: 9001, title: 'unrelated queue item', body: '', labels: ['game-queue'], pull_request: false }];
+    const wet = [...dry, { number: 9002, title: 'SQUADS: slice', body: '', labels: [`squad:${sq.game}`], pull_request: false }];
+    if (inLane) {
+        ok(kick(inLane, dry) === `SQUADSCOUT ${sq.game}`,
+            `dry shelf + a lane on the squad answers SQUADSCOUT ${sq.game} — got "${kick(inLane, dry)}"`);
+        ok(!kick(inLane, wet).startsWith('SQUADSCOUT'),
+            'a wet shelf falls through to the ladder — the shelf IS the squad lane\'s work');
+    }
+    if (outLane) ok(!kick(outLane, dry).startsWith('SQUADSCOUT'),
+        'a lane on no squad never answers SQUADSCOUT — the fence stands');
+    ok(!kick(null, dry).startsWith('SQUADSCOUT'),
+        'the no-arg global call (the QA path) is unchanged — no SQUADSCOUT');
+}
+rmSync(kickDir, { recursive: true, force: true });
+
 rmSync(dir, { recursive: true, force: true });
 rmSync(cliDir, { recursive: true, force: true });
 
@@ -785,4 +842,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('squadcheck: OK — #7557 done-whens + #7941 seat law + #8295 fallback wait proven');
+console.log('squadcheck: OK — #7557 done-whens + #7941 seat law + #8295 fallback wait + #10461 squad scout proven');

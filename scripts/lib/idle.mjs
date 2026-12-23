@@ -617,6 +617,28 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled
     return best
 }
 
+// #10461 fix 1 — a squad lane's OWN-game scout stage, run ONLY for lanes on
+// the squad (the #7557 fence is per-lane, not a ban on the game): when the
+// squad's shelf is empty the lane scouts the squad's own game ahead of any
+// other game — Jon's goal-issue words first, the shipped reference capture
+// second, the README third — and lands what is furthest from them as slices
+// with a quality and a run onto the squad's shelf (director.mjs slice). It
+// does NOT need the README's Honest gaps to be non-empty, and #8391's
+// capture ordering never runs here (the goal issue is the top source, not
+// whatever forge-reference happens to carry).
+// shelf = the registry entries ({dir, label}) — the squad's game is looked up
+// by squadMatch so the stage can name the registry dir (the scout-log key);
+// a squad whose game is not on the registry still answers (the slug names
+// it). Returns { game: <slug>, dir, squadScout: true } or null when the lane
+// is on no squad — the caller (idle-kick.mjs --lane) checks shelf dryness
+// first: this stage fires only for a dry shelf.
+export function squadScoutStage(squads, lane, shelf) {
+    const mine = (squads || []).find((s) => (s.lanes || []).includes(lane))
+    if (!mine) return null
+    const entry = (shelf || []).find((g) => squadMatch(g, mine.game))
+    return { game: mine.game, dir: entry ? entry.dir : '', squadScout: true }
+}
+
 // ---- the scouting stage (#7294, Jon 2026-12-14) --------------------------
 // The honest-gap list is FINITE: lanes close its bullets (CLOSED by #N,
 // strike-through, named-unit closures) far faster than anyone writes new
