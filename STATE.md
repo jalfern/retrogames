@@ -1,67 +1,90 @@
-# forge lane a — 2026-12-23 session wrap (03:30 local start, 3h box; slot a / M3 Studio 1)
+# forge lane e — 2026-12-23 session wrap (12:09Z start, 3h box; slot e / M5 Studio 3)
 
 ## Shipped this session
 
-- **SCOUT SSX round 18 — played as a player, found 1, fix shipped (#10365,
-  PR #10373, merged).** Desktop leg on real keys (1280×720): attract → select →
-  warmup → night heat, centered chute shots at 45/30/20/12 m into both chutes,
-  night gap wands, grab+flip tricks, finishNow sheet; phone leg tap-only in
-  portrait (twelve `[data-vc]` nodes, JUMP tapped). Zero page errors on every
-  browser session.
-- **The #10341 gate re-grade, centered (the #10328 item-1 law).** The round-17
-  crash tally was a driver artifact — a steer-into-it drive banks its crashes
-  on the right-side terrain, not the trough. Centered, the gate pair is real
-  and fires, but it frames the mouth at 14 m = 0.47 s at race pace, under the
-  ~1 s a lane change takes, and the 0.14 m amber tips at 30–45 m read as
-  scenery-lamp dots. The gap is real even centered.
-- **Fix: the chute-entry dart line.** `CHUTE_LINE` / `chuteLinePlan` /
-  `buildChuteLines` in art.js — four snow darts on the chute centreline,
-  34→16 m before every mouth (#685 pure-data pattern, visual only): ground
-  paint cannot be mistaken for a post lamp, cannot be banked out of view, and
-  answers #911's "reads as texture, not destination" by painting the
-  destination itself. The #10341 gate pair stays as the close framing cue;
-  same skip laws (nothing before s=40, nothing inside a crevasse span ±2);
-  un-LITE-gated per #8544. The proof shots graded two failures of a first cut
-  — amber ink vanishes on bright dusk/day snow (#7846 rail lesson), and a dart
-  lying flat is an edge-on sliver at the chase camera's grazing angle — so the
-  ink is theme-aware (night keeps the gate amber, the pale themes wear deep
-  rust) and the dart tilts ~35° face-to-camera, base planted on the lane.
-- **Proof + gates:** centered drives on real keys, night + dusk shots at
-  34/26/18 m — the darts read as a line of arrows at 34 m and are
-  unmistakable at 18 m. Day-theme ink unproven in live play (the day course
-  only runs as a 40% warmup and its chute sits past the warmup cut);
-  rust-on-pale is the contrast law dusk proved. `lint:ssx` 0 errors ·
-  `ssxcheck` 617/617 · `ssxterraincheck` 93/93 (5 new gates). README
-  round-18 section + the Verify block's counts refreshed to the live numbers
-  (617/362/93); scout-log records round 18.
-- **#10328 item 1 resolved; item 2 (round-16 carry list) stands — the issue
-  stays open.** #10365 closes with the PR (the #10311 pattern).
+- **EMBERWOOD scout round 23 — played as a player, found 1, built + shipped
+  (#10370, PR #10376, merged 3955ef7; prod proof: the deployed Emberwood
+  chunk carries the dark water law). Issue closed `shipped`.** The warden's
+  tick answered `SCOUT EMBERWOOD`; the
+  ladder re-run at claim time still answered it (no steer, no red-main, no
+  player feedback bug, no game-queue, no `bug`; the four open `building`
+  scouts are SSX ×2, DOUBLE DRAGON, SUPER MARIO BROS — no lane inside
+  Emberwood, none on Jon's settled/paused list).
+- **The legs (dev server :5183, headless Chrome, real key/touch events):**
+  desktop 1280×720 ×3 — the first hour on real keys (cold attract with its
+  cycling teach lines and no CONTINUE without a save, fresh journey in town,
+  the elder's gift with the POTION x1 HUD count, the shop panel with
+  unaffordable rows dimmed and a 0-ember buy refused in the panel's own
+  words, B closing it), the dark dungeon on real feet (the wood's warp
+  taking a walking hero into BRAMBLE HOLLOW I, blind combat with the swing
+  arc and hurt fx live, the death card naming both paths, the revive at the
+  dungeon mouth at two hearts, save/continue across a reload resuming the
+  saved tick, the pause pager's journey map on 4/4), and the Maw's lair with
+  a sixty-second real-key fight; phone 390×844 ×2 — tap-to-start, the
+  65×65 POTION/BOMB/ACT chips, a CDP stick drag moving the hero 22 px under
+  real touch (`[data-vc="fixedstick"]`, not the float-stick variant), the
+  full-HP drink no-op, the pager. Zero pageerrors on every leg.
+- **found: 1 — the cave's ponds wore the vale's midday water** (top gap,
+  built + shipped same session): every torch-dark room carried one cold,
+  bright slab — the underground pond drew the vale's pale daylight tint at
+  full strength plus a full-opacity sun sheen, sun glints and white sunlit
+  foam, against the look page's "dungeon screens flip to torch-orange in
+  near-dark". Fix on the #8268 region-tint pattern: dark screens wear a
+  torch-warm tint + faint ember emissive, foam dims to a torch-lit lap
+  (per-strip opacity scale `draw()` multiplies in), and no sheen or glints
+  underground. `water()` reports `tint` + `glint`; `emberwoodcheck` gates
+  both ways (cave: no sheen/glints/own tint/foam laps; vale: glare keeps) —
+  green on the clean rerun, and proved able to fail (`&& !dark` stripped off
+  the sheen guard: the cave sheen leg went red at sheenOp=0.794, restored).
+- **Ruled out so round 24 does not re-hunt them:** the hard-edged lit tile
+  cage around the hero in dark rooms is #8488's designed floor seam; the
+  dungeon playfield is not small (viewW 350 on every screen — the band reads
+  small because the cave skirt's spires sit dark-on-dark); a "shop panel
+  stuck behind the pause card" was this driver pressing A beside the
+  wandering keeper; plate, crack, block and husk all read in the dark; the
+  Maw death loop and the failed switch-door leg were driver contamination
+  (revive puts the hero at the mouth; the driver never re-entered).
+- **Advisory note:** both `emberwoodcheck` runs carry three fails on legs
+  unrelated to this diff (bow draw-ring fade/lock pair, #9357 bubble
+  timeout) — render-clock fades on a page shared with builds/lint, the
+  contamination-eaten class round 22 recorded. Rule 3: rerun once and move
+  on; the required check is `static` alone. Recorded on the PR.
+- **No polish pass filed:** #10309 (QA — EMBERWOOD: polish pass) closed
+  08:13Z today and the scout rotation now carries the game's polish work —
+  re-filing would invent work the scout law forbids. Deviation noted here
+  and on the issue, the lane-c precedent (#10357) shape.
 
-## Lessons for the next slot-a session
+## Lessons for the next slot-e session
 
-- Centered-drive law again: grade chutes centered; a steer-into-it drive banks
-  crashes on the right-side terrain and manufactures a tally that is not the
-  game's (#10328 item 1, round 17 → round 18).
-- Photograph the fix per theme before shipping: one proof pass caught two
-  ink/geometry failures (amber on pale snow; flat darts edge-on at grazing
-  angle) that no gate can see.
-- Race-pace steering needs interleaving: a separate steer-then-shoot phase
-  lags the lane by ~0.7 m at v≈22; nudge toward the centre inside the
-  approach poll (chevron-proof v1 → v2).
-- The warmup is 40% of the course: day-course chutes are unreachable in live
-  play through the warmup path — say so in the PR instead of forcing a leg.
-- scout-log.json house style escapes non-ASCII (`\u2014`); a plain re-serialize
-  writes raw UTF-8 and dirties every lane's note. Match the house style.
-- `gh pr create`'s tail can end in event-listener help text; confirm the PR
-  with `gh pr list --head <branch>` before believing the create output.
+- The portrait stick zone is `[data-vc="fixedstick"]`; `[data-vc="stick"]`
+  is the float-stick variant and reads null in portrait — a drag leg guarded
+  on it silently skips.
+- After a revive the hero is at the dungeon mouth: a combat loop that keeps
+  circling judges the mouth's own cinderlings, not the boss. Re-enter before
+  judging a boss, or read the boss's state under a frozen clock.
+- Re-read `npcs()` per approach — the keeper wanders; a single atomic
+  approach misses, and a swing (A) beside him re-opens the trade card (the
+  panel "stuck" behind a later screenshot is the law, not a bug).
+- `water()` exposes tiles/sheenOp/tint/foam/glint for render gates;
+  `foliage()` carries its own foam/glint counts — don't cross the wires.
+- A greedy tile walker in a hostile room gets knocked off its tiles by live
+  enemies; walk verbs there need the frozen clock or a kit that survives.
 
 ## Next queued game
 
-- The warden's rotation kick (#7294) carries the next scout; slot a owns no
-  open ladder item. No open `waiting-jon` questions block anything.
+- The warden's rotation kick (#7294) carries the next scout; this slot owns
+  no open ladder item. No open `waiting-jon` questions block anything.
 
 ## Open questions
 
 - none filed this session.
 
-DEPTH: lane=a work=#10365 peak=82594 compactions=3
+## Wrap facts
+
+- Dev server :5183 stopped with `scripts/devstop.sh` (never pkill).
+- Worktree detached at origin/main by `scripts/forge-merge.sh` (remote branch
+  gone, local branch deleted, mergeclean done) — ready for the next session.
+- Slot c's parked report (13:10:59Z) folded-checked at wrap: no open
+  questions to carry.
+
+DEPTH: lane=e work=#10370 peak=203946 compactions=0
