@@ -3648,6 +3648,17 @@ const TidalRushGame = () => {
                             )))}
                         </div>
                     )}
+                    {/* #10272 scout r10: the picker taught ◀ ▶ and ▲ ▼ but never
+                        its own seat verbs — R cycles the rider, C seats the couch
+                        2P — anywhere in-app: the taglines, the start legend and
+                        the pause card's controls list all omitted them, and the
+                        couch line only speaks AFTER the seat is taken. The rows
+                        are on screen, so the verbs ride beside them while they
+                        matter (same ink as the couch line, one short line so
+                        portrait never orphans a word). */}
+                    {mode === 'race' && !netUi && (
+                        <p className="text-[9px] tracking-[0.2em] text-cyan-200/60 mb-2" data-picker-verbs>R CYCLES RIDER · C SEATS 2P</p>
+                    )}
                     {mode === 'race' && !netUi && couchUI && (
                         <div className="text-[9px] tracking-[0.2em] text-cyan-200/60 mb-2">P2 RIDES MAKO — I GAS · K BRAKE · J/L STEER · U TRICK · O SPRINT</div>
                     )}

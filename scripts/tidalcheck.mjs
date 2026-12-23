@@ -6385,6 +6385,25 @@ console.log('\n24. the hull reflection (rung 9)')
         'the pass rule stays; the identity is added beside it')
 }
 
+// #10272 scout r10: the picker's seat verbs were taught nowhere in-app — the
+// taglines named ◀ ▶ and ▲ ▼, the start legend named the race verbs, and the
+// pause card's controls list (the registry entry) omitted R (rider cycle) and
+// C (couch 2P) even though both keys exist and the chips sit on the picker.
+// The picker now wears a legend line while the rows are on screen, and the
+// registry entry names both verbs so the pause card teaches them too. The
+// rendered half of the law is proven by tidalcouchcheck's browser legs.
+{
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+    const gamesSrc = readFileSync(join(root, 'src/config/games.js'), 'utf8')
+    const jsxSrc = readFileSync(join(root, 'src/games/TidalRush/index.jsx'), 'utf8')
+    ok('#10272: the picker wears its seat verbs while the rows are on screen',
+        jsxSrc.includes('data-picker-verbs') && jsxSrc.includes('R CYCLES RIDER · C SEATS 2P'),
+        'the legend line is missing from the picker')
+    ok('#10272: the pause card teaches the seat verbs (registry names R and C)',
+        gamesSrc.includes('R cycles the rider seat') && gamesSrc.includes('C seats a second player'),
+        'the registry controls list omits the picker seat verbs')
+}
+
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
 if (MUT) {
     console.log(fail ? 'mutant caught — the check CAN fail' : `MUTANT SURVIVED (${MUT}) — check is blind`)
