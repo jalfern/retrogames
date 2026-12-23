@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, snakeParts } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -1964,6 +1964,123 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     }
     r.check('#10195: the mass beyond the gate has no tail — the whip is the gate\'s verb only',
         g4.dobk.beyond === 1 && tailVoice === 0, `beyond=${g4.dobk.beyond} tailVoice=${tailVoice}`)
+}
+
+// ------------------------------------------- Round 18 (#10225) the tenant --
+{ // THE TENANT IN THE THROAT: the cabinet's Dobkeratops does not fire from an
+  // empty maw — the strategy book's law: "move out of the way of the snake
+  // which fires out of its mouth." The port's gate had no tenant (scout round
+  // 18's gap); now a serpent rides the maw's own clock — head bared on the
+  // opening (telegraph), body run out on the gape, swallowed home on the
+  // closing. It is a BODY: contact kills both seats, and the sim's own
+  // geometry (snakeParts) is the one source of truth — what kills is what is
+  // drawn. The reach is authored so the station pocket left of the head stays
+  // safe (#10195's whip law, mirrored): the honest brain keeps the pocket and
+  // the winnable proof stands. The mass beyond the gate has no tenant — its
+  // mouth is a verb wheel, not a throat (#9199's mass untouched).
+    const tank = (seed = 5) => { // the #2911 gate rig, local: plant the tank first
+        const gs = makeGame(seed)
+        gs.p1 = null; gs.p2 = null
+        gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999
+        return gs
+    }
+    const planted = (seed = 5) => { // walk in to the station, silence the whip, hold the maw
+        const gs = tank(seed)
+        while (gs.dobk.x > gs.dobk.targetX) { step(gs, {}); gs.events.length = 0 }
+        gs.bullets.length = 0
+        gs.dobk.whip = null; gs.dobk.whipT = 100000 // the tail is silenced: these laws read the throat alone
+        return gs
+    }
+    // 1. sealed throat, empty field
+    const g1 = planted()
+    g1.dobk.mouth = 'closed'; g1.dobk.mouthT = 100000; g1.dobk.snakeExt = 0
+    step(g1, {}); g1.events.length = 0
+    r.check('#10225: the sealed throat is empty — no tenant, no phantom plates',
+        g1.dobk.snakeExt === 0 && snakeParts(g1.dobk).length === 0,
+        `ext=${g1.dobk.snakeExt} parts=${snakeParts(g1.dobk).length}`)
+    // 2. the telegraph: the opening bares the head at peek, and the cry lands once
+    const g2 = planted()
+    g2.dobk.mouth = 'opening'; g2.dobk.mouthT = 10000; g2.dobk.snakeExt = 0
+    let cries = 0
+    for (let t = 0; t < 20; t++) { step(g2, {}); if (g2.events.includes('dobksnake')) cries++; g2.events.length = 0 }
+    r.check('#10225: the opening bares the head first — the peek holds at the telegraph stretch, the cry sounds once',
+        Math.abs(g2.dobk.snakeExt - DOBK_SNAKE.peek) < 0.001 && snakeParts(g2.dobk).length === DOBK_SNAKE.segs + 1 && cries === 1,
+        `ext=${g2.dobk.snakeExt} parts=${snakeParts(g2.dobk).length} cries=${cries}`)
+    // 3. the gape runs the body out; 4. the closing swallows it home
+    const g3 = planted()
+    g3.dobk.mouth = 'open'; g3.dobk.mouthT = 10000; g3.dobk.snakeExt = DOBK_SNAKE.peek
+    for (let t = 0; t < 40; t++) { step(g3, {}); g3.events.length = 0 }
+    const fullOut = g3.dobk.snakeExt === 1
+    g3.dobk.mouth = 'closing'; g3.dobk.mouthT = 10000
+    for (let t = 0; t < 25; t++) { step(g3, {}); g3.events.length = 0 }
+    r.check('#10225: the gape runs the tenant out and the closing swallows it home — the throat empties inside the cycle',
+        fullOut && g3.dobk.snakeExt === 0 && snakeParts(g3.dobk).length === 0,
+        `out=${fullOut ? 1 : 0} ext=${g3.dobk.snakeExt}`)
+    // 5. contact is ground — the strategy book's law made kill
+    const g5 = planted()
+    g5.dobk.mouth = 'open'; g5.dobk.mouthT = 10000
+    for (let t = 0; t < 60; t++) { step(g5, {}); g5.events.length = 0 } // the body runs out on its own
+    g5.ship.inv = 0
+    const head = snakeParts(g5.dobk)[0]
+    g5.ship.x = head.x; g5.ship.y = head.y
+    step(g5, {})
+    r.check('#10225: "move out of the way of the snake" — what stands in the stretched throat\'s path is ground',
+        g5.ship.dead && g5.lastDeath === 'snake', `dead=${g5.ship.dead ? 1 : 0} why=${g5.lastDeath}`)
+    // 6. seat two meets the same tenant
+    const g6 = planted()
+    enableCoop(g6)
+    g6.dobk.mouth = 'open'; g6.dobk.mouthT = 10000; g6.dobk.snakeExt = 1
+    step(g6, {}); g6.events.length = 0
+    g6.wing.human = true; g6.wing.out = false; g6.wing.inv = 0
+    g6.ship.x = g6.camX + 52; g6.ship.y = DOBK.mouthY // the pocket: seat one is nowhere near it
+    const head6 = snakeParts(g6.dobk)[0]
+    g6.wing.x = head6.x; g6.wing.y = head6.y
+    step(g6, {}, {})
+    r.check('#10225: seat two meets the same tenant — the wing\'s wreck hangs on its own chain',
+        g6.wing.dead && g6.lastDeath === 'snake' && !g6.ship.dead,
+        `wingDead=${g6.wing.dead ? 1 : 0} why=${g6.lastDeath} p1Dead=${g6.ship.dead ? 1 : 0}`)
+    // 7. the pocket is the tenant's blind side — #10195's law, mirrored
+    const g7 = planted()
+    g7.dobk.mouth = 'open'; g7.dobk.mouthT = 10000; g7.dobk.snakeExt = 1
+    g7.ship.inv = 0
+    g7.ship.x = g7.camX + 52; g7.ship.y = DOBK.mouthY // the station the autopilot holds
+    const head7 = snakeParts(g7.dobk)[0]
+    for (let t = 0; t < 30; t++) { step(g7, {}); g7.events.length = 0 }
+    r.check('#10225: the station pocket is blind side — the head passes a dozen widths short of the parked pilot',
+        !g7.ship.dead && head7.x - g7.ship.x >= 30, `dead=${g7.ship.dead ? 1 : 0} gap=${Math.round(head7.x - g7.ship.x)}`)
+    // 8. the cry rides the maw's own clock — no fixture, the first gape bares the head
+    const g8 = planted()
+    let cry8 = -1, extAtCry = 0
+    for (let t = 0; t < 500; t++) {
+        step(g8, {})
+        if (cry8 < 0 && g8.events.includes('dobksnake')) { cry8 = t; extAtCry = g8.dobk.snakeExt }
+        g8.events.length = 0
+    }
+    r.check('#10225: the tenant rides the maw\'s clock — the first gape sounds the cry without a fixture',
+        cry8 >= 0 && extAtCry >= DOBK_SNAKE.peek, `cryAt=${cry8} extAtCry=${extAtCry}`)
+    // 9. the mass beyond the gate has no tenant, and the wreck keeps none
+    const beyondRig = (seed = 5) => {
+        const gs = makeGame(seed)
+        gs.p1 = null; gs.p2 = null
+        gs.route = 1
+        gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999
+        gs.dobk.dyingT = 1
+        step(gs, {}) // the gate's last tick — the handoff fires here
+        gs.events.length = 0
+        return gs
+    }
+    const g9 = beyondRig()
+    g9.dobk.snakeExt = 1; g9.dobk.mouth = 'open'
+    const beyondParts = snakeParts(g9.dobk).length
+    g9.dobk.dyingT = 1 // and the falling wreck keeps no tenant either
+    const wreckParts = snakeParts(g9.dobk).length
+    r.check('#10225: the mass beyond the gate has no tenant — its mouth is a verb wheel, not a throat',
+        g9.dobk.beyond === 1 && beyondParts === 0 && wreckParts === 0,
+        `beyond=${g9.dobk.beyond} beyondParts=${beyondParts} wreckParts=${wreckParts}`)
 }
 
 // ----------------------------------------- #9199 the wound beyond the gate --

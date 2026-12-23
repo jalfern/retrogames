@@ -11,7 +11,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal } from './sim.js'
+import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal, snakeParts } from './sim.js'
 import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -197,6 +197,10 @@ export default function RType() {
             dobkfire: () => { audioController.playTone(140, 0.06, 'square', 0.12); audioController.playTone(118, 0.06, 'square', 0.12, 0.07); audioController.playTone(96, 0.08, 'square', 0.12, 0.14); audioController.playNoise(0.07, 0.07); shake = Math.max(shake, 2) },
             dobkhurt: () => audioController.playTone(104, 0.05, 'sawtooth', 0.1),
             dobkshut: () => { audioController.playSweep(180, 54, 0.24, 'square', 0.1); audioController.playNoise(0.09, 0.08) },
+            // Round 18 (#10225) the tenant's own voice: a wet hiss under a
+            // falling grind — the head bares before the body runs out, so the
+            // throat is heard before it is seen full
+            dobksnake: () => { audioController.playNoise(0.12, 0.06); audioController.playSweep(220, 90, 0.2, 'sawtooth', 0.05) },
             // #10195 the tail's own voice: the cock is a rising grind, the
             // slash a fast fall, the impact a crack under a low tone — the
             // chain is heard before it is seen land
@@ -767,6 +771,10 @@ export default function RType() {
                     fin: gs.finale ? gs.finale.t : -1, // #7372 item 4: the curtain's clock (-1: no finale)
                     enemies: gs.enemies.length, bullets: gs.bullets.length,
                     whip: gs.dobk ? (gs.dobk.whip || '') : '', whipT: gs.dobk ? gs.dobk.whipT : -1, // #10195 the tail's clock — QA legs and shots catch the pose mid-phase
+                    // Round 18 (#10225): the tenant's stretch and its head's
+                    // screen x (-1: no tank / sealed throat / head not out)
+                    snakeExt: gs.dobk ? Math.round((gs.dobk.snakeExt || 0) * 100) / 100 : -1,
+                    snakeHeadX: (() => { if (!gs.dobk) return -1; const p = snakeParts(gs.dobk); return p.length ? Math.round(p[0].x - gs.camX) : -1 })(),
                     dkx: gs.dobk ? Math.round(gs.dobk.x - gs.camX) : -1, dkHp: gs.dobk ? gs.dobk.hp : -1, dkDying: gs.dobk ? gs.dobk.dyingT : -9, dkBeyond: gs.dobk && gs.dobk.beyond ? 1 : 0, // #10195 the tank's own truth
                     bombs: gs.bombs, blasts: gs.blasts.length, // #8854 the purse and the live bursts
                     missiles: gs.missiles.length, shots: gs.shots.length,
@@ -909,6 +917,7 @@ export default function RType() {
                     if (opts.noWing && gs.wing) gs.wing = null // #10195: the photo rig — the CPU wing's cover-fire shreds any planted subject; solo semantics are null-safe throughout the sim
                     if (opts.plantDobk && gs.dobk) { gs.dobk.x = gs.dobk.targetX } // #10195: the gate stands at its station at once — QA legs and shots photograph the planted fight, not the walk
                     if (opts.whipDobk && gs.dobk) { gs.dobk.whip = null; gs.dobk.whipT = 2 } // #10195: the tail answers at once — the fixture tour's whip
+                    if (opts.snakeDobk && gs.dobk) { gs.dobk.mouth = 'open'; gs.dobk.mouthT = 10000; gs.dobk.snakeExt = 1 } // Round 18: the tenant fully stretched — the fixture tour's snake
                     if (typeof opts.dobkHp === 'number' && gs.dobk) gs.dobk.hp = opts.dobkHp
                     // #7372 item 4 — the final heart's cascade, already running
                     // (the exact death state: hp 0, the 240-tick wreck stagger)
@@ -992,6 +1001,7 @@ export default function RType() {
                     { label: 'TO FINALE', run: () => { window.__rTest.setup({ loop: 3, toDobk: true, dobkDie: true, inv: 999999 }); return 'the final heart stops — the curtain rises' } }, // #7372 item 4
                     { label: 'DOBK MAW', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ openDobk: true }); return 'the maw hangs open' } },
                     { label: 'DOBK WHIP', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ plantDobk: true, whipDobk: true }); return 'the tail cocks high — hover forward of the impact column and it cannot reach you' } }, // #10195
+                    { label: 'DOBK TENANT', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ plantDobk: true, snakeDobk: true }); return 'the tenant is out — hover left of the head and the throat cannot reach you' } }, // Round 18 (#10225)
                     { label: 'OPEN VENTS', run: () => { if (!gs.p2) return 'no fortress on screen — TO PHASE-2 first'; window.__rTest.setup({ openVents: true }); return 'both vents gape' } },
                     { label: 'SPAWN BIT POD', run: () => { window.__rTest.setup({ spawnBitPod: { y: Math.round(gs.ship.y) } }); return 'a bit carrier closes in — feed it fire' } },
                     { label: 'SPAWN DUELIST', run: () => { window.__rTest.setup({ spawnDuelist: { y: Math.round(gs.ship.y) } }); return 'a crimson hunter takes the stand-off — it is hunting YOU' } },

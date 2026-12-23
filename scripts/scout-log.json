@@ -33,15 +33,16 @@
     ]
   },
   "RType": {
-    "last": "2026-12-22T23:55:00Z",
+    "last": "2026-12-23T02:55:00Z",
     "found": 1,
-    "note": "scout round 17 (#10195, slot a): Dobkeratops gate re-hunt found 1 player-visible gap - the original cabinet's signature tank attack is the TAIL WHIP (1987 arcade strategy: \"charge the beam and move forward to avoid the tail whip\"), while the port's eight-plate tail was draw-only since #9262 (the README even recorded the sim silence as a design note). Shipped the whip: rear telegraph (cocked arc, talons lit, rising grind) -> crack to the impact column a hand-width left of the hull face at mid-low field (square fall + noise + shake) -> 8-bullet spray riding the gs.bullets grammar (authored DOBK_WHIP_VY table, leftward fan, zero rng - AI/bombs/pod/bits inherit it untouched) -> drape home -> rest. Safe-pocket law holds: the spray flies LEFT only, the pocket between the impact column and the hull face is blind, verified as a test. Beyond mass never whips (the whip clock lives in the non-beyond else). rtypecheck 512/512 (+5 laws); pose verified in-browser frame-locked (arch reads above the ridge, spray stream at the column). Harness note for QA: a planted Dobk in a browser run needs dobkHp:1000000 + noWing:true - the CPU wing's continuous cover-fire shreds the tank before any pose cycle finishes (whipT frozen mid-count is a DYING tank by design, not a freeze); node law rigs never enable co-op so they are unaffected.",
+    "note": "scout round 18 (#10225, slot b): Dobkeratops gate re-hunt found 1 player-visible gap - the cabinet's maw fired from an empty throat: the 1987 strategy book's law is 'move out of the way of the snake which fires out of its mouth', and no snake/cyst/gomander existed anywhere in the port (zero grep hits), so the boss verb the cabinet teaches was missing. Shipped the MOUTH TENANT: a serpent riding the maw's own clock - the head bares at the peek stretch on 'opening' (the telegraph, plus a dobksnake cry), the body runs out to full stretch on the gape, the closing swallows it home inside 20 of its 30 ticks; sealed throat, empty field. Contact-only body (both seats, kill reason 'snake'; the sim's snakeParts() is the one source of truth for collision and draw); fires NO new bullets - the maw's fan stays the maw's answer; the 26-hits-of-appetite law and the mass beyond the gate untouched (#9199). Geometry law mirrors #10195: the station pocket left of the head is blind side (the head reaches screen x 98 at the station, the pilot's station is 52), so the winnable autopilot proof holds with no brain change. 8 new laws; rtypecheck 520/520. Fixture: setup({plantDobk, snakeDobk}) + the DOBK TENANT button on the fixture tour; shots 05/06 desktop, 07/08 phone legs.",
     "issues": [
       "#9996",
       "#10002",
       "#10038",
       "#10127",
-      "#10149"
+      "#10149",
+      "#10225"
     ]
   },
   "Arkanoid": {

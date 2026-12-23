@@ -5,7 +5,7 @@
 // S.E.E.D. force pod: a rotating cyan energy ball with a blue capsule seed.
 // Everything generated in code; nothing borrowed. 320x224, no smoothing.
 
-import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
+import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, snakeParts, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
 
 // #7730 — seat two is keyboard-only by design (Jon's rule: no second
 // on-screen pad), and a phone has no WASD to teach. The mid-run drop-in
@@ -1778,6 +1778,9 @@ export function drawDobk(ctx, dk, camX, tick, alt = 0) {
         head: '#341c3e', headIn: '#4a2a54', eyeRing: '#4a1040', eyeHot: '#f0a0ff', eyeCold: '#c040e0',
         rim: '#b03080', shut: '#301a38', shutSeam: '#8a5aa0',
         scar: '#160b1c', flash: 'rgba(240,220,255,0.18)', deathSeam: 'rgba(220,190,255,0.10)', plate: '85,50,96',
+        // Round 18: the tenant wears the road's own flesh — violet meat, a
+        // brighter crest, an ember eye like the gate's
+        snake: '#4a1a4e', snakeRidge: '#9050a0', snakeEye: '#f0a0ff',
     } : {
         legA: '#3d4a26', legB: '#313d1e', claw: '#202814',
         shell: '#243018', inner: '#39492a', ridge: '#4b5d36', band: '#5e7242',
@@ -1785,6 +1788,10 @@ export function drawDobk(ctx, dk, camX, tick, alt = 0) {
         head: '#2c381c', headIn: '#43542c', eyeRing: '#701414', eyeHot: '#ffa0a0', eyeCold: '#e03030',
         rim: '#d02020', shut: '#3d2416', shutSeam: '#6b8a3c',
         scar: '#10160b', flash: 'rgba(220,255,190,0.18)', deathSeam: 'rgba(190,220,150,0.10)', plate: '75,93,54',
+        // Round 18: the tenant is no carapace — dark meat red against the
+        // green dome, so the silhouette reads as a separate creature at a
+        // glance (scout round 18's first pass nearly blended into the head)
+        snake: '#5c2030', snakeRidge: '#a04058', snakeEye: '#ffd23c',
     }
     const dying = dk.dyingT > 0
     const k = dying ? 240 - dk.dyingT : 0
@@ -1941,6 +1948,34 @@ export function drawDobk(ctx, dk, camX, tick, alt = 0) {
         ctx.fillRect(x + 2, my - 10, 20, 20)
         ctx.fillStyle = P.shutSeam
         ctx.fillRect(x + 2, my - 1, 20, 2) // sealed seam
+    }
+    // Round 18 (#10225): the tenant — the snake in the throat. Drawn over the
+    // maw so the root reads inside the throat and the head out in the field;
+    // the sim's own geometry (snakeParts) is the one source of truth, so what
+    // kills is what is drawn. Root first, head on top: halo, plate, lit crest
+    // — the tail's idiom in the tenant's own flesh. The head carries the eye
+    // and a fang; the plates taper into the pin. Sealed throat, empty field;
+    // the wreck keeps no tenant (snakeParts answers [] for the falling).
+    {
+        const parts = snakeParts(dk)
+        for (let i = parts.length - 1; i >= 0; i--) {
+            const p = parts[i]
+            const sx = Math.round(p.x - camX), sy = Math.round(p.y)
+            const w = i === 0 ? 12 : 9 - Math.min(2, Math.floor(i / 5)) // the head a notch wider; plates taper to the pin
+            const h = i === 0 ? 9 : 7 - Math.min(1, Math.floor(i / 6))
+            ctx.fillStyle = '#0c0508'
+            ctx.fillRect(sx - w / 2 - 1, sy - h / 2 - 1, w + 2, h + 2) // seam halo
+            ctx.fillStyle = P.snake
+            ctx.fillRect(sx - w / 2, sy - h / 2, w, h) // meat plate
+            ctx.fillStyle = P.snakeRidge
+            ctx.fillRect(sx - w / 2, sy - h / 2, w, 2) // lit crest on the back
+            if (i === 0) { // the head: eye hot toward what it hunts, fang below
+                ctx.fillStyle = P.snakeEye
+                ctx.fillRect(sx - 3, sy - 2, 2, 2)
+                ctx.fillStyle = '#e8d8c8'
+                ctx.fillRect(sx - w / 2 - 2, sy + 1, 2, 2)
+            }
+        }
     }
     // accumulated fire: every spent notch of the pool leaves a blackened scar
     const spent = dk.max - dk.hp
