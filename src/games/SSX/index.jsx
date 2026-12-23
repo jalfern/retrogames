@@ -2729,7 +2729,14 @@ const SSXGame = () => {
                     <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('meterFill')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
                     </div>
-                    <div ref={setHud('meterFull')} className="text-center text-xs font-black tracking-widest text-yellow-300 mt-1" style={{ opacity: 0 }}>OVER!!</div>
+                    {/* #10264: the arm label was bare yellow text on raw snow —
+                        the one HUD chip without a plate, ~1.2:1 on day snow, and
+                        the one the player must catch mid-run. Same /60 glass as
+                        the #8922 caption above; the blink is syncHud's opacity,
+                        untouched. */}
+                    <div className="text-center mt-1">
+                        <span ref={setHud('meterFull')} className="inline-block bg-black/60 border border-yellow-300/40 rounded px-2 py-0.5 text-xs font-black tracking-widest text-yellow-300" style={{ opacity: 0 }}>OVER!!</span>
+                    </div>
                 </div>
                 {/* #7588: the heat-end interlude — the field rides out while the
                     standings breathe; the table shows where the finish counts. */}
