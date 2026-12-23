@@ -103,9 +103,9 @@
     "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, closed by the follow-up fix in the same claim: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Follow-up (same claim): hard cap clamp on the pin — past midCap the eased pin is cut to the cap in one tick (capCut, the L5 cut grammar), inert when no column caps the line; transit witness + capcutgut mutant in grindcamcheck, 23/23 CAUGHT. Evidence in the game README honest gaps."
   },
   "SSX": {
-    "last": "2026-12-23T03:58:00Z",
-    "found": 0,
-    "note": "scout (SCOUT SSX round 15, #10241, slot c): played every surface on the build players actually see - desktop 1280x720 seed 0 ran the classic side twice (real keys + DEV finish lever, then the full WATCH run #9170: warmup + three heats at real speed, field arriving for real, 31 tricks banked, all five CPUs scoring every heat, PIPE AIR + INDY AIR +1924 in the basin, champion card earned, career persisting) plus SHOWOFF to its 90s clock and FREERIDE to the line; phone 390x844 FULL pad: 12 elements, every verb tappable, cycler works, interlude legible. zero pageerrors everywhere. found: 0. The round's discovery is a harness law: every look leg to round 14 was shot on ?lite=1 and index.jsx gates sparkles/streaks/rimJags behind LITE - the 'snow reads as flat paper' hint (#10232 item 2) IS the lite build; the same deterministic frame (tick 1241, s=260, v=30) re-shot non-lite shows the glitter floor, carve trails (260 points buffered), channel band and rollows all reading. Ruled out by play: heat-1 field dissolution (snapshot-timing artifact - standings lock in the ride-out window, every heat books all five CPUs), the missing mid-air trick name (#1497 airT > 0.25 gate, by design), the flat-snow look (lite artifact), the carve trail (present). Two look terms tried and reverted: wide-curvature shade and day-snow palette lift, both ~1 luma delta at play distance and the palette would contradict the #7548 look page's #f4f8ff. Forge law: a look verdict needs a non-lite shot.",
+    "last": "2026-12-23T04:40:00Z",
+    "found": 1,
+    "note": "scout (SCOUT SSX round 16, #10259, slot a): fresh-hunt angle after r15 closed every surface - feel + readability of the dynamic action frames at play distance (air framing, trick callouts, the OVER arm, wipeout, HUD under motion) on desktop AND phone. Chain verified end to end on both orientations: attract -> card tap -> warmup -> GO -> race heat -> finish card (JEFF 1st, 1729 m, 11973) -> next heat. Zero pageerrors across three browser sessions. Re-confirmed shipped: wipeout callout + detached-board tumble read at distance, standings card cleanest frame on the build, FULL-pad diamond (JUMP/GRAB + B/LAUNCH + face cluster) legible in portrait, PAD-STICK cycler swaps the whole arm on both orientations. FOUND 1: the OVER!! arm label (#9880 pop) is bare text-yellow-300 on raw snow - the only HUD element without a bg-black/60 plate - ~1.2:1 on white warmup snow, and it is the one chip a player must catch mid-run. Fix = dark plate, keep the blink. Driver-side notes (not game bugs): pad verbs are [data-vc] divs not text buttons, taps during phase=count are swallowed by design, landscape select grid overflows below the fold on 844x390 so tap the [data-rider] card by its box. Forge law holds: every look verdict on a non-lite shot.",
     "issues": [
       "#9860",
       "#9896",
@@ -114,7 +114,9 @@
       "#10101",
       "#10190",
       "#10232",
-      "#10241"
+      "#10241",
+      "#10259",
+      "#10264"
     ]
   },
   "Myst": {

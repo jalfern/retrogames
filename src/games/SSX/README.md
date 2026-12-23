@@ -804,6 +804,34 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10259 round 16 (forge slot a, 2026-12-23) — played: the air
+moments at play distance — found: 1. Fresh-hunt angle after round 15 closed
+every surface: feel + readability of the dynamic action frames (air framing,
+trick callouts, the OVER arm, wipeout, HUD under motion), on desktop AND on
+phone (390×844 + 844×390, real `[data-vc]` pad taps). Chain verified end to
+end on both orientations: attract → card tap → warmup → GO → race heat →
+finish card (JEFF 1st, 1729 m, 11973, "knocked the whole field off the
+mountain") → next heat. Zero page errors across three browser sessions.
+Everything else re-confirmed as shipped: the wipeout callout + detached-board
+tumble read at distance, the standings card is the cleanest frame on the
+build, the FULL-pad action diamond (JUMP/GRAB + B/LAUNCH + face cluster) is
+fully legible in portrait, and the `PAD · STICK ▸` cycler swaps the whole arm
+on both orientations (#894/#10021/#10135 hold).
+
+**New gap — the OVER!! arm label sits on raw snow with no backing.**
+`index.jsx` draws the blink label (`text-yellow-300`, `#9880` pop) as a bare
+text line under the meter bar; every other HUD chip on the build carries a
+`bg-black/60` plate. On the white warmup snow the yellow-on-white reads at
+~1.2:1 — the one HUD element a player must catch mid-run is the one that
+disappears into the slope. Fix: give the pop the same dark plate as the rest
+of the HUD (plus keep the blink), one-line change territory.
+
+Two driver-side notes for future scouts (not game bugs): the JUMP `<button>`
+selector is wrong — the pad is `[data-vc="a"]` divs, and a tap during
+`phase=count` is swallowed by design (jump lands after GO, ollie confirmed).
+The landscape select grid overflows below the fold on a 844×390 viewport, so
+blind coordinate taps miss; tap the `[data-rider]` card by its box instead.
+
 ### Scout #10241 round 15 (forge slot c, 2026-12-23) — played: every surface
 on the build players actually see — found: 0. Desktop 1280×720 seed 0 ran the
 whole classic side twice: once on real keys with the DEV finish lever (attract,
