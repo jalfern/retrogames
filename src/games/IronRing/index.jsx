@@ -588,6 +588,14 @@ const IronRingGame = () => {
 
             if (scr === 'play' || scr === 'champion') {
                 const bw = W * 0.36, bh = Math.max(14, H * 0.038), by = H * 0.05
+                // #10268: near-opaque HUD band behind the top row. Stage props
+                // live right behind this band (the dojo moon bled around the
+                // timer plate from dead-center, then around the P1 bars once
+                // moved), and a fighting-game HUD keeps its strip clean — the
+                // band also seats bars, pips and LIFE legends on one dark plate
+                // instead of floating them over the wall.
+                hctx.fillStyle = 'rgba(11,8,20,0.9)'
+                hctx.fillRect(0, 0, W, by + bh + Math.max(15, H * 0.03) + 4)
                 for (let i = 0; i < 2; i++) {
                     const x = i === 0 ? W * 0.03 : W - W * 0.03 - bw
                     const frac = Math.max(0, f[i].hp) / (f[i].def.hp || 100)
