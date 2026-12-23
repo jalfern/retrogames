@@ -98,9 +98,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-23T12:29:43Z",
+    "last": "2026-12-23T16:10:00Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 23, #10370, slot e): played as a player - three desktop legs + two phone legs, zero pageerrors; found 1 - the cave ponds wore the vale's midday water (pale tint + full-opacity sun sheen + sun glints + white foam: the brightest slab in every torch-dark room, against the look page's torch-orange law) - dark screens now carry their own water law (warm tint + ember emissive, dimmed torch-lit foam lap, no sheen/glints underground), water() exposes the tint and emberwoodcheck gates both ways; built + shipped same session; ruled out: the lit tile cage in dark rooms (#8488's designed floor seam), dungeon scale (viewW 350 everywhere - dark-on-dark spires), the 'stuck' shop panel (this driver's own A-press beside the wandering keeper), plate/crack/block/husk readability (all read), the Maw death loop + switch-door miss (driver contamination - revive puts the hero at the mouth and the driver never re-entered).",
+    "note": "scout (SCOUT EMBERWOOD round 24, #10396, slot d): played as a player - cold attract + cycling teach lines, fresh town journey on real keys, shop panel BOUGHT on real keys with a full purse (500->480, arrows, buy fx - the one surface rounds 20-23 only played refused-at-zero), goto surface tour with probes (d1-e0/e2, d2-f0, ow-20, d3-e0, ow-40), pause pager, phone 390x844 + 844x390 real CDP touch (tap-to-start, pad geometry both orientations, stick drag, chip taps); zero pageerrors. found 1 - the phone ACT chip hold never draws the bow: chip lights (actzone press registers), loop steps ~70 ticks/s, no blur/touchcancel, yet the draw cue never appears and the release looses nothing across three runs at 200-900 ms holds, while a keyboard hold on the same page charges and looses; root cause NOT in the probe budget (rule 8 - outputs on #10396): neither the onePad holder a-field nor the synthetic-keydown fallback shows in any live read and a page-context import() of the pad module is a DIFFERENT instance than the app graph, so the fix session must instrument the live holder inside the app. ruled out: cave water law holds (warm #8a6a44, no sheen/glints - round 23 live; the cyan slab is the < portal glyph), death card delay is the #9311 rise window, shop buy path, pause map, ASHFELL/spire/cliffs read per look page, slash arc, BOMB/POTION chips.",
     "issues": [
       "#9799",
       "#10059",
@@ -109,7 +109,8 @@
       "#10250",
       "#10288",
       "#10339",
-      "#10370"
+      "#10370",
+      "#10396"
     ]
   },
   "GrindCity": {

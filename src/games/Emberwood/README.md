@@ -239,6 +239,27 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-23, #10396 round 24) On a phone the ACT chip's hold never
+  draws the bow.** The bow is gated content and its only firing verb is a HELD
+  A ("HOLD A — DRAW THE BOW, RELEASE TO LOOSE", taught on the attract card and
+  in the controls). On desktop the hold charges and the release looses (measured
+  this round: draw cue fill 1 / locked at 300 ms, arrows 5→4 on release, a second
+  shot off the next hold). On a phone page (390×844, pad live) holding the ACT
+  chip for 900 ms — the chip lights, so the actzone's touch handler runs; the
+  loop steps ~70 ticks/s; no blur/touchcancel/visibilitychange event fires — the
+  draw cue never appears and the release looses nothing; reproduced across three
+  runs at 200/450/750/900 ms holds. Same-page A/B: a keyboard Space hold on that
+  phone page charges and looses. So the phone player owns the bow with no working
+  verb: the ACT hold channel never reaches the sim's draw gate. Root cause was
+  NOT found inside the scout's probe budget (#8 rule 8 — outputs posted on
+  #10396): the actzone press registers, but neither the onePad holder's `a`
+  field nor the synthetic-keydown fallback appears in any live read, and a
+  page-context `import()` of the pad module returns a DIFFERENT instance than the
+  app's graph (measured: held.x reads 0 while the hero walks), so the holder was
+  never observable from outside. The fix session must instrument the LIVE holder
+  and keys Set inside the app (a DEV hook), find which of the two write paths the
+  actzone hold actually takes, and gate the phone hold-draw in a check.
+
 - **(scout 2026-12-23, #10370 round 23) The cave's ponds wore the vale's
   midday water.** Every torch-dark room carried one cold, bright slab: the
   underground pond drew the vale's pale daylight tint at full strength, a
@@ -1134,3 +1155,43 @@ lessons: after a revive the hero is at the mouth, so a combat loop must re-
 enter before it judges the boss; re-read npcs() per approach (the keeper
 wanders); the portrait stick zone is `[data-vc="fixedstick"]`, not
 `[data-vc="stick"]` (that one is the float-stick variant).
+
+## Scout notes (SCOUT EMBERWOOD rotation #24, #10396, slot d, 2026-12-23): found: 1
+
+Played as a player would: cold attract on a real key (the cycling teach lines
+read, seven of them), a fresh journey in town on real keys, the shop panel
+opened on an atomic approach and BOUGHT on real keys with a full purse (embers
+500→480, arrows granted, the panel's own `buy` fx — the one surface rounds
+20-23 only ever played refused-at-zero), a goto surface tour with probes
+(BRAMBLE HOLLOW I at rest, the Maw's antechamber, CINDERKEEP I, ASHFELL ASCENT,
+HOLLOW SPIRE I, THE CLIFFS), the pause pager, and two phone legs (390×844
+portrait + 844×390 landscape, real CDP touch): tap-to-start, the pad geometry
+in both orientations (fixed stick 140/180 px, ACT/BOMB/POTION chips 65/84 px,
+the PAD·STICK type chip), a stick drag that moved the hero, chip taps, the
+pause pager. Zero pageerrors on every leg.
+
+found: 1 — the phone ACT-hold bow draw (top gap, bullet above; build owed,
+root cause not inside the probe budget). Ruled out here so round 25 does not
+re-hunt them: the cave water law HOLDS (rend.water() on d1-e0: warm tint
+#8a6a44, sheen null, glints 0 — round 23's fix is live; the bright cyan slab
+that catches the eye at the dungeon mouth is the `<` exit-portal glyph, not
+water); the death card's delay is the #9311 rise window (RISE_AFTER = 90 ticks
+— a shot taken 1.6 s after death is pre-card by law, not a dead end); the
+shop buy path (select/buy/close all live on real keys); the pause pager's
+journey map and its four pages; ASHFELL, the spire and the cliffs read per the
+look page (the snowline's dead-wood skirt and snow flecks are there); the
+sword tap-slash arc (state().arc live at +60 ms on desktop); the BOMB and
+POTION chips on touch (rounds 20-22 gates stand).
+
+Driver lessons for round 25: (1) ATTRACT swallows the first key as start —
+setup hooks (setEmbers/give/goto) must run AFTER the game starts or the new
+game resets the purse to 0 and the leg judges nothing; (2) a page-context
+`import()` of a source module returns a DIFFERENT instance than the app's
+module graph — held.x read 0 while the hero walked on the same frame; never
+trust an out-of-graph import for holder reads, instrument inside the app;
+(3) the slash arc lives 12 ticks (~200 ms) — sampling state().arc at +250 ms
+always reads null; sample at +60-80 ms; (4) a goto into a hostile room keeps
+its enemies live — a kitless hero dies mid-tour (THE CLIFFS wore hp 1→0 here);
+judge dark rooms after giving kit or under a frozen clock; (5) the death leg
+needs a hostile room the hero cannot walk out of — ow-40's east exit walks a
+wander driver back to town before anything lands a hit.
