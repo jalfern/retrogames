@@ -1250,8 +1250,8 @@ console.log('\n— attract marquee camera (#1812 item 8) —')
         'caseTex carries its own FIXED seed — the grain is decor, never sim')
     ok(!texBody.includes('Math.random'),
         'caseTex never calls Math.random (replay-stable pixels; chassis() may, this may not)')
-    ok(/for \(let i = 0; i < 150; i\+\+\)/.test(texBody) && /for \(let i = 0; i < 900; i\+\+\)/.test(texBody),
-        'the plate has brush streaks AND grain specks — material, not one gradient')
+    ok(/for \(let i = 0; i < 200; i\+\+\)/.test(texBody) && /for \(let i = 0; i < 1100; i\+\+\)/.test(texBody),
+        'the plate has brush streaks AND grain specks — material, not one gradient (#10213 uplift: 200/1100)')
     ok(jsxArt.includes('g.drawImage(caseTex(), BOMB_BODY.x, BOMB_BODY.y)')
         && jsxArt.indexOf('g.drawImage(caseTex()') < jsxArt.indexOf('scorchDecals'),
         'the texture paints BEFORE the scorch decals and controls sit on it')
