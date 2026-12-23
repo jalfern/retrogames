@@ -106,6 +106,7 @@
     "oceanfoam": "node scripts/oceanfoam.mjs",
     "audcheck": "node scripts/audcheck.mjs",
     "mariocheck": "node scripts/mariocheck.mjs",
+    "smccheck": "node scripts/smccheck.mjs",
     "bowsercheck": "node scripts/bowsercheck.mjs",
     "autopilotcheck": "node scripts/autopilotcheck.mjs",
     "plantcheck": "node scripts/plantcheck.mjs",

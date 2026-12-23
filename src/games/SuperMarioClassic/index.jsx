@@ -2075,11 +2075,15 @@ const SuperMarioGame = () => {
                         return rk ? { x: Math.round(rk.x), vx: rk.vx, shell: rk.shell, alive: rk.alive, y: Math.round(rk.y) } : null
                     })(),
                 }),
-                warp: (idx, x) => {
+                warp: (idx, x, y) => {
                     loadLevel(idx)
                     if (mario && typeof x === 'number') {
                         mario.x = x
                         cameraX = Math.max(0, Math.min(x - VIEW_W * 0.42, level.cols * TILE - VIEW_W))
+                        // #10428: an optional y seeds Mario in mid-air — the
+                        // lift proof needs him planted on a moving platform
+                        // the moment the level loads, not after a timed fall.
+                        if (typeof y === 'number') { mario.y = y; mario.vy = 0 }
                     }
                 },
             }
