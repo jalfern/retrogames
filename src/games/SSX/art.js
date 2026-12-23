@@ -147,11 +147,15 @@ export function speedStreakK(kmh, boost, inChute) {
 // (additive light on a saturated background adds nothing), so the peripheral
 // speed cue was dead on the brightest mountain set: a day-ride at 100 km/h
 // saw nothing stream past the camera. Day therefore rides a dark steel ink
-// under NormalBlending with a bigger sprite — contrast over white at the
-// law's own opacities. Night and dusk skies are dark/mid and keep the
-// additive pale glow they always read against — their ink is white, so the
-// sprite's own pale colour passes through untouched. Pure table, the
-// trickPreview precedent: the ink lives beside the intensity law it dresses.
+// under NormalBlending — contrast over white at the law's own opacities.
+// Night and dusk skies are dark/mid and keep the additive pale glow they
+// always read against — their ink is white, so the line's own pale colour
+// passes through untouched. #10430 item 3: the field draws blur LINES (a
+// tail along the stream axis) rather than round dots, so the night cue has a
+// motion language of its own and no longer reads as the snow-sparkle field;
+// `size` is now the ink WEIGHT that scales the ribbon's length and width —
+// day's cue stays the heavier of the two. Pure table, the trickPreview
+// precedent: the ink lives beside the intensity law it dresses.
 export function streakInk(theme) {
     return theme === 'day'
         ? { additive: false, rgb: [0.20, 0.30, 0.48], size: 0.85 }

@@ -2796,8 +2796,8 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#9860 setCourseVisuals re-inks the streak material per theme',
         body.includes('streakInk(g.course.theme)')
         && body.includes('for (const st of streaks)')
-        && body.includes('st.pts.material.blending')
-        && body.includes('st.pts.material.color.setRGB'))
+        && body.includes('st.line.material.blending')
+        && body.includes('st.line.material.color.setRGB'))
 }
 
 // ---- #10414: per-seat speed streaks — the split carries the cue on both halves ----
@@ -2807,12 +2807,12 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         src.includes('const streakFor = (i)')
         && src.includes('const cam = i === 0 ? camera : camera2')
         && src.includes('if (i === 1 && !camera2.parent) scene.add(camera2)')
-        && src.includes('cam.add(pts)'))
+        && src.includes('cam.add(line)'))
     ok('#10414 each split render pass shows only its own seat\'s streaks (a frustumCulled=false camera-attached field paints in whichever lens renders)',
-        src.includes('streaks[0].pts.visible = true')
-        && src.includes('streaks[1].pts.visible = false')
-        && src.includes('streaks[0].pts.visible = false')
-        && src.includes('streaks[1].pts.visible = true'))
+        src.includes('streaks[0].line.visible = true')
+        && src.includes('streaks[1].line.visible = false')
+        && src.includes('streaks[0].line.visible = false')
+        && src.includes('streaks[1].line.visible = true'))
     ok('#10414 the update loop drives each seat from its own rider, seat 1 only in 2P',
         src.includes('for (let seat = 0; seat < (g.twoP ? 2 : 1); seat++)')
         && src.includes('const ps = g.riders[seat]')
@@ -2820,6 +2820,22 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         && src.includes('spawnStreak(d, st.cam)'))
     ok('#10414 the streaks DEV hook reports per-seat opacity and mount',
         src.includes('streaks: () => streaks.map'))
+}
+
+// ---- #10430 item 3: the speed cue is a motion ribbon, not a snow speck ----
+{
+    const src = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#10430 the streak field draws camera-facing ribbon quads, not Points dots',
+        src.includes('new THREE.Mesh(geo, new THREE.MeshBasicMaterial')
+        && !src.includes('new THREE.Points(geo, new THREE.PointsMaterial'))
+    ok('#10430 each streak is a 4-vertex quad (head/tail pair, 12 floats, indexed)',
+        src.includes('new Float32Array(STREAKS * 12)')
+        && src.includes('idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3)'))
+    ok('#10430 the tail rides the stream axis (camera z) and scales with flow and ink weight',
+        src.includes('const tz = d.z - len')
+        && src.includes('const len = (1.6 + flow * 0.055) * weight'))
+    ok('#10430 the ribbon width rides the ink weight (constant apparent thickness)',
+        src.includes('const hw = st.ink ? st.ink.size * 0.09 : 0.045'))
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)

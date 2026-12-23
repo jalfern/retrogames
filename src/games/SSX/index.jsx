@@ -27,7 +27,7 @@ import { padState } from '../../utils/padState'
 import WatchButton, { AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, WATCH_HELP, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, buildGapCues, buildChuteCues, buildChuteLines, attachShelf, makeHeroRider, poseRider, sprayField, makeSprite, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, streakInk, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
+import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, buildGapCues, buildChuteCues, buildChuteLines, attachShelf, makeHeroRider, poseRider, sprayField, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, streakInk, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
 
 // #9034 fix #2 — the ceremony's medal faces, code-drawn (house law: no image
 // assets): disc + rim + star per tier, the presentation the cabinet made, worn
@@ -335,7 +335,7 @@ const SSXGame = () => {
             return trails[i]
         }
 
-        // speed streaks: additive points streaming past the camera over ~90 km/h
+        // speed streaks: blur lines streaming past the camera over ~90 km/h
         // #10414 (scout round 19): one field per HUMAN seat. The split screen
         // gives each seat its own viewport, and a field mounted on camera 1
         // alone left seat 2 without the >90 km/h speed cue in 2P (the #7846
@@ -360,22 +360,36 @@ const SSXGame = () => {
                 const cam = i === 0 ? camera : camera2
                 if (i === 1 && !camera2.parent) scene.add(camera2)
                 const geo = new THREE.BufferGeometry()
-                const pos = new Float32Array(STREAKS * 3)
+                // #10430 item 3: the field is motion RIBBONS now, not round dots.
+                // The night dots shared their additive pale ink with the
+                // snow-sparkle field, so at a glance the speed cue read as falling
+                // snow; a blur tail along the stream axis is the cue's own motion
+                // language (ART.md: motion). Four vertices per streak (head/tail
+                // pair) form a camera-facing quad: a hairline 1px LineSegments
+                // had almost no coverage and read as scratches at the ink law's
+                // opacities, so the width rides a screen-perpendicular axis in
+                // camera space — constant apparent thickness, radial direction.
+                const pos = new Float32Array(STREAKS * 12)
+                const idx = []
+                for (let k = 0; k < STREAKS; k++) {
+                    const b = k * 4
+                    idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3)
+                }
+                geo.setIndex(idx)
                 const data = []
                 for (let k = 0; k < STREAKS; k++) {
                     const d = { px: 0, py: 0, z: -40, sp: 8 + Math.random() * 14 }
                     spawnStreak(d, cam, true)
                     data.push(d)
-                    pos[k * 3] = d.px; pos[k * 3 + 1] = d.py; pos[k * 3 + 2] = d.z
                 }
                 geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage))
-                const pts = new THREE.Points(geo, new THREE.PointsMaterial({
-                    size: 0.5, map: makeSprite('190,235,255'), transparent: true, depthWrite: false,
+                const line = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+                    transparent: true, depthWrite: false, side: THREE.DoubleSide,
                     blending: THREE.AdditiveBlending, opacity: 0,
                 }))
-                pts.frustumCulled = false
-                cam.add(pts)
-                streaks[i] = { pts, geo, pos, data, cam }
+                line.frustumCulled = false
+                cam.add(line)
+                streaks[i] = { line, geo, pos, data, cam, ink: streakInk('night') }
             }
             return streaks[i] || null
         }
@@ -500,10 +514,12 @@ const SSXGame = () => {
             for (const st of streaks) {
                 if (!st) continue
                 const ink = streakInk(g.course.theme)
-                st.pts.material.blending = ink.additive ? THREE.AdditiveBlending : THREE.NormalBlending
-                st.pts.material.color.setRGB(ink.rgb[0], ink.rgb[1], ink.rgb[2])
-                st.pts.material.size = ink.size
-                st.pts.material.needsUpdate = true
+                st.line.material.blending = ink.additive ? THREE.AdditiveBlending : THREE.NormalBlending
+                st.line.material.color.setRGB(ink.rgb[0], ink.rgb[1], ink.rgb[2])
+                st.line.material.needsUpdate = true
+                // #10430 item 3: the ink weight scales the ribbon's length and
+                // width — the day cue stays the heavier of the two.
+                st.ink = ink
             }
             scene.background = new THREE.Color(T.sky)
             scene.fog = new THREE.FogExp2(T.fog, T.fogD)
@@ -1694,14 +1710,32 @@ const SSXGame = () => {
                 // speed — the trough's own speed cue while expressAt > 1.
                 const k = speedStreakK(kmh, ps.boost, !ps.air && expressAt(g.course, ps.s, ps.x) > 1)
                 const target = ps.air || screenRef.current !== 'play' ? 0 : Math.min(0.8, k * 0.85)
-                st.pts.material.opacity += (target - st.pts.material.opacity) * 0.22
+                st.line.material.opacity += (target - st.line.material.opacity) * 0.22
                 if (target > 0.02) {
                     const dtS = ft / 1000
+                    const weight = (st.ink ? st.ink.size : 0.5) / 0.5
                     for (let i = 0; i < STREAKS; i++) {
                         const d = st.data[i]
-                        d.z += (ps.v * 1.6 + d.sp) * dtS
-                        if (d.z > -4) { spawnStreak(d, st.cam); st.pos[i * 3] = d.px; st.pos[i * 3 + 1] = d.py }
-                        st.pos[i * 3 + 2] = d.z
+                        const flow = ps.v * 1.6 + d.sp
+                        d.z += flow * dtS
+                        if (d.z > -4) spawnStreak(d, st.cam)
+                        // #10430 item 3: the tail rides the real motion axis —
+                        // the field streams along camera z at fixed px/py, so the
+                        // blur line runs from the far point to the head and reads
+                        // as a radial warp line off the vanishing point, never as
+                        // a snow speck. Length scales with flow and ink weight.
+                        const len = (1.6 + flow * 0.055) * weight
+                        // Ribbon quad: head/tail pair straddling the stream
+                        // axis by the ink half-width — constant apparent
+                        // thickness on screen, radial warp line, not a hairline.
+                        const hw = st.ink ? st.ink.size * 0.09 : 0.045
+                        const o = i * 12
+                        const hz = d.z
+                        const tz = d.z - len
+                        st.pos[o] = d.px - hw; st.pos[o + 1] = d.py; st.pos[o + 2] = hz
+                        st.pos[o + 3] = d.px + hw; st.pos[o + 4] = d.py; st.pos[o + 5] = hz
+                        st.pos[o + 6] = d.px - hw; st.pos[o + 7] = d.py; st.pos[o + 8] = tz
+                        st.pos[o + 9] = d.px + hw; st.pos[o + 10] = d.py; st.pos[o + 11] = tz
                     }
                     st.geo.attributes.position.needsUpdate = true
                 }
@@ -1760,13 +1794,13 @@ const SSXGame = () => {
                 // paints in whichever lens renders the scene, so each pass
                 // shows only its own seat's streaks — the sibling field would
                 // otherwise smear across the half at the wrong projection.
-                if (streaks[0]) streaks[0].pts.visible = true
-                if (streaks[1]) streaks[1].pts.visible = false
+                if (streaks[0]) streaks[0].line.visible = true
+                if (streaks[1]) streaks[1].line.visible = false
                 renderer.render(scene, camera)
                 renderer.setViewport(viewW / 2, 0, viewW / 2, viewH)
                 renderer.setScissor(viewW / 2, 0, viewW / 2, viewH)
-                if (streaks[0]) streaks[0].pts.visible = false
-                if (streaks[1]) streaks[1].pts.visible = true
+                if (streaks[0]) streaks[0].line.visible = false
+                if (streaks[1]) streaks[1].line.visible = true
                 renderer.render(scene, camera2)
                 renderer.setScissorTest(false)
                 // #9022: the split leaves the viewport on the right half —
@@ -1774,7 +1808,7 @@ const SSXGame = () => {
                 // run (no resize in between) would render into the stale half.
                 renderer.setViewport(0, 0, viewW, viewH)
             } else {
-                if (streaks[1]) streaks[1].pts.visible = false
+                if (streaks[1]) streaks[1].line.visible = false
                 renderer.render(scene, camera)
             }
         }
@@ -2452,7 +2486,7 @@ const SSXGame = () => {
                 // #10414: the per-seat speed-streak fields — live opacity and
                 // mount per seat, so a browser leg proves the split screen's
                 // right half carries the >90 km/h cue too (seat 2 had none).
-                streaks: () => streaks.map((st) => (st ? { op: +st.pts.material.opacity.toFixed(3), n: st.data.length, cam: st.cam === camera ? 1 : 2, vis: st.pts.visible } : null)),
+                streaks: () => streaks.map((st) => (st ? { op: +st.line.material.opacity.toFixed(3), n: st.data.length, cam: st.cam === camera ? 1 : 2, vis: st.line.visible } : null)),
                 launch: (pw = 5.4) => {
                     const r = g.riders[0]
                     // run phase only: firing mid-countdown fought the intro cam
@@ -2561,7 +2595,7 @@ const SSXGame = () => {
             for (const t of trails) { t.geo.dispose(); t.mesh.material.dispose(); scene.remove(t.mesh) }
             for (const st of streaks) {
                 if (!st) continue
-                st.geo.dispose(); st.pts.material.map?.dispose(); st.pts.material.dispose(); st.cam.remove(st.pts)
+                st.geo.dispose(); st.line.material.dispose(); st.cam.remove(st.line)
             }
             renderer.forceContextLoss()
             renderer.dispose()
