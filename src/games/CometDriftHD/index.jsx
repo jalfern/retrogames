@@ -26,7 +26,7 @@ import {
     bloomDiscs, BLOOM2D_MIN_LUMA,
     RUNOFF_SEAT, seatScale, blendForAngle, // #9866: the run-off frame laws
 } from './scene.js'
-import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit, CULL_BIG_R, clampPx } from './scenery.js'
+import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit, landmarkCullHit, CULL_BIG_R, clampPx } from './scenery.js'
 import { makeWear, stampKarts, decayWear, deformGeo, scarStats, SAND_WEAR, STAMP_PLUME, syncMarks, simStats } from './sand.js'
 
 // =====================================================================
@@ -418,6 +418,8 @@ export default function CometDriftHD() {
         scene.add(trackGroup)
         let wear = null
         let landmarkWheel = null // #1867: the Dry Lake windmill's wheel (null on other courses)
+        let landmarkGroup = null // #10279: the course landmark group (the gantry carries a band-only skirt record)
+        let landmarkTowers = [] // #10279: the gantry's two towers — each carries a band-INDEPENDENT footprint record
         let sandMeshes = []
         const sandHints = {}
         // #639: trackside dressing lives in its own group so it can rebuild with
@@ -498,6 +500,41 @@ export default function CometDriftHD() {
             // only, and re-fetched on every rebuild so a course swap retargets
             // it (the dune/gantry/arch have no moving parts).
             landmarkWheel = lm.getObjectByName('windmillWheel')
+            landmarkGroup = lm
+            // #10279: SANDBANK's gantry straddles the line — towers +/-210px,
+            // deck +/-228px at 4.6u — inside the run-off band the chase camera
+            // escapes into. It rides trackGroup, outside the props-only cull
+            // loop, so it gets the band-only landmark law: the record is
+            // centred on the line and its r is the skirt the eye can reach
+            // (#8542: wallLatAt + 20), so any run-off pose near the line
+            // culls the gate while the line itself never pops it. The dune's
+            // notch and the arch's low legs already clear the band — only the
+            // gantry carries a record.
+            if (TRACK.landmark === 'gantry') {
+                lm.userData.cull = {
+                    x: TRACK.pts[0].x, z: TRACK.pts[0].y,
+                    r: Math.max(wallLatAt(0, 1), wallLatAt(0, -1)) + 20,
+                }
+                // #10279 second law: the towers stand at +/-210px on the
+                // shoulder, INSIDE the clamp band — a clean line approach reads
+                // 210px from each tower center, but a wide run-out or a wall-
+                // hug at the line puts the eye 45px from one (measured: the
+                // scout's seated sL-i12), and its face is the slab. Each tower
+                // carries its own footprint record (r 60 = face reach, +50
+                // margin) applied band-INDEPENDENT: the gate itself never pops
+                // on the line (the eye passes 210px between the towers), only
+                // the point-blank face culls.
+                const p0 = TRACK.pts[0]
+                const ux = -Math.sin(p0.a)
+                const uy = Math.cos(p0.a)
+                landmarkTowers = [lm.getObjectByName('gantryTowerL'), lm.getObjectByName('gantryTowerR')].filter(Boolean)
+                for (const t of landmarkTowers) {
+                    const s = t.name === 'gantryTowerL' ? 1 : -1
+                    t.userData.cull = { x: p0.x + ux * s * 210, z: p0.y + uy * s * 210, r: 60 }
+                }
+            } else {
+                landmarkTowers = []
+            }
             if (refOn) {
                 const ro = refOverlayStats()
                 if (ro) {
@@ -1466,6 +1503,16 @@ export default function CometDriftHD() {
                     const c = ch.userData.cull
                     if (c) ch.visible = !camCullHit(cx, cz, c, band)
                 }
+                // #10279: the landmark gate — band-only (landmarkCullHit). On
+                // the line the gantry is the start structure and stays; past
+                // the clamp the run-off eye culls it instead of riding against
+                // its steel.
+                // their footprint culls the point-blank face at ANY lat, while
+                // a clean approach passes 210px between them untouched.
+                if (landmarkGroup && landmarkGroup.userData.cull) {
+                    landmarkGroup.visible = !landmarkCullHit(cx, cz, landmarkGroup.userData.cull, band)
+                }
+                for (const t of landmarkTowers) t.visible = !camCullHit(cx, cz, t.userData.cull, true)
             }
             camera.up.set(0, 1, 0)
             // #9866: the clamp-displacement aim blend — the wall-band clamp's

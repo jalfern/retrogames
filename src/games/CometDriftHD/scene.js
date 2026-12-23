@@ -1570,10 +1570,14 @@ export function buildGantry(strataMap) {
     for (const s of [-1, 1]) {
         const t = new THREE.Mesh(tower, steel)
         t.position.set(s * 3.5, GANTRY_DECK_Y / 2, 0)
+        // #10279: named so index.jsx can hang a footprint cull record on each
+        // tower — the point-blank tower face is the scout's slab, and the foot
+        // rides as a child so hiding a tower hides its foot with it.
+        t.name = s < 0 ? 'gantryTowerL' : 'gantryTowerR'
         g.add(t)
         const foot = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.3, 0.85), concrete)
-        foot.position.set(s * 3.5, 0.15, 0)
-        g.add(foot)
+        foot.position.set(0, -GANTRY_DECK_Y / 2 + 0.15, 0)
+        t.add(foot)
     }
     const deck = new THREE.Mesh(new THREE.BoxGeometry(GANTRY_SPAN, 0.55, 0.5), steel)
     deck.position.y = GANTRY_DECK_Y
