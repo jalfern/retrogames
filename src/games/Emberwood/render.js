@@ -356,6 +356,24 @@ void main(){
 
     const STAND_UP = Math.PI / 2
 
+    // #10315: the town's dusk-light pass. The look page names the vale's mood
+    // dusk amber, but TOWN wore daylight: cool flat air, midday-green ground,
+    // no cast on the shading. One warm multiplier over the ground / prop /
+    // sprite materials, town screen only — every other screen stays
+    // byte-identical. Render-only: the sim, solver and bot never see it.
+    const DUSK_CAST = [1.0, 0.85, 0.66]
+    function duskCast(mats) {
+        const seen = new Set() // a house's six faces share one material — tint once
+        for (const m of mats || []) {
+            if (!m || !m.color || seen.has(m)) continue
+            seen.add(m)
+            const c = m.color
+            c.setRGB(Math.min(1, c.r * DUSK_CAST[0]), Math.min(1, c.g * DUSK_CAST[1]), Math.min(1, c.b * DUSK_CAST[2]))
+        }
+    }
+    let townPass = false // set per build: putShelfProp tints without a param
+    let bgTex = null     // the town's gradient sky, disposed on every rebuild
+
     // Place one shelf prop on the stage (origin on the ground, Y-up model into
     // Z-up stage via rotation.x = 90°; fronted ids billboard to the camera).
     function putShelfProp(id, x, y, targetH, yaw, tint = 1) {
@@ -383,6 +401,7 @@ void main(){
             const b = cool[2] + (warm[2] - cool[2]) * tint
             m.color.setRGB(Math.min(1.4, c0.r * r), Math.min(1.4, c0.g * g), Math.min(1.4, c0.b * b))
         })
+        if (townPass) duskCast(mats)
         src.scale.setScalar(targetH / t.h)
         if (t.facing === '+z') src.quaternion.copy(camera.quaternion)
         // #2440: yaw BEFORE stand-up (rotating about the model's own +Y while
@@ -430,6 +449,11 @@ void main(){
         g.add(aw)
         g.position.set(FX(x * TS + 8), y * TS + 8, 0)
         screenGroup.add(g); staticMeshes.push(g)
+        { // #10315: one warm cast over the stall's materials — unique first, the posts share one
+            const ms = new Set()
+            g.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m && ms.add(m)) })
+            duskCast([...ms])
+        }
     }
 
     const tileTexKey = (ch) => ({
@@ -461,6 +485,7 @@ void main(){
     // underground. Deterministic from world.js, never from rng state.
     function skirtTone(s, dark) {
         if (s.summit) return { ground: '#6e675c', prop: '#3a352c' } // #9221: pale summit rock
+        if (s.id === 'ow-11') return { ground: '#6b5a33', prop: '#3a3120' } // #10315: dusk amber margin
         if (!dark) return { ground: '#4a6b3c', prop: '#263c22' }
         if (isSnow(s)) return { ground: '#7e8798', prop: '#39414f' }
         return { ground: '#5d4a3a', prop: '#2e261e' }
@@ -568,6 +593,10 @@ void main(){
         // #7752 snowline: the ashfall screen reads cold — cool void, blue-white
         // fill, dimmed lantern and torches so the snow itself carries the light.
         const snow = dark && isSnow(s)
+        // #10315: the town is the one screen that wears dusk — warm air, warm
+        // ground cast, amber sun. Set before anything tints a material.
+        const town = id === 'ow-11'
+        townPass = town
         buildSkirt(id, s, dark)
         // #5716 art pass: the daytime void behind the island was slate blue
         // (#22305a) — the "navy" half of the frame that fought the declared
@@ -580,12 +609,32 @@ void main(){
         // value the vertex colours bottom out at), so that band reads as the
         // margin continuing instead of dead plum. Landscape perch unchanged in
         // practice: its frame is fully skirt-covered, the clear never shows.
-        scene.background = new THREE.Color(skirtTone(s, dark).ground).multiplyScalar(0.22)
-        hemi.color.set(summit ? 0xe4d0b2 : snow ? 0xcfd9e6 : 0xd8b49a)
-        hemi.groundColor.set(summit ? 0x4e4438 : snow ? 0x59616e : 0x463422)
-        hemi.intensity = summit ? 1.3 : snow ? 0.95 : dark ? 0.62 : 1.15
-        sun.color.set(summit ? 0xffd9a0 : snow ? 0xdde6f2 : 0xffc987)
-        sun.intensity = summit ? 2.8 : snow ? 0.7 : dark ? 0.12 : 2.4
+        if (town) {
+            // #10315: dusk amber sky — plum overhead falling through an amber
+            // mid-stop to a bright horizon band. A 2×256 canvas stretched over
+            // the frame; disposed with the screen (bgTex).
+            const cnv = document.createElement('canvas')
+            cnv.width = 2; cnv.height = 256
+            const g2 = cnv.getContext('2d')
+            const gr = g2.createLinearGradient(0, 0, 0, 256)
+            gr.addColorStop(0, '#241a2e')
+            gr.addColorStop(0.55, '#54362c')
+            gr.addColorStop(0.8, '#96552c')
+            gr.addColorStop(0.92, '#c87a38')
+            gr.addColorStop(1, '#7a4c28')
+            g2.fillStyle = gr
+            g2.fillRect(0, 0, 2, 256)
+            bgTex = new THREE.CanvasTexture(cnv)
+            bgTex.colorSpace = THREE.SRGBColorSpace
+            scene.background = bgTex
+        } else {
+            scene.background = new THREE.Color(skirtTone(s, dark).ground).multiplyScalar(0.22)
+        }
+        hemi.color.set(town ? 0xf2b26e : summit ? 0xe4d0b2 : snow ? 0xcfd9e6 : 0xd8b49a)
+        hemi.groundColor.set(town ? 0x5c4226 : summit ? 0x4e4438 : snow ? 0x59616e : 0x463422)
+        hemi.intensity = town ? 1.05 : summit ? 1.3 : snow ? 0.95 : dark ? 0.62 : 1.15
+        sun.color.set(town ? 0xff9e52 : summit ? 0xffd9a0 : snow ? 0xdde6f2 : 0xffc987)
+        sun.intensity = town ? 2.1 : summit ? 2.8 : snow ? 0.7 : dark ? 0.12 : 2.4
         // #9644: the cave's hero lantern carries the room — at 4 with decay 1.4
         // its pool never reached the floor, so the diorama read as a black
         // field. Physical falloff (intensity/d^decay) needs tens, not single
@@ -635,6 +684,7 @@ void main(){
                 const m = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: tex }))
                 m.position.set(FX(x * TS + 8), y * TS + 8, z0)
                 m.receiveShadow = !lite
+                if (town && ch !== '~') duskCast([m.material]) // #10315: warm ground cast
                 // #7844: a paler tint — under the diorama's dim light the old
                 // '#9fc8e8' multiplied down to a dark-teal slab; water should
                 // read as water even at chase distance.
@@ -742,6 +792,7 @@ void main(){
                             bushes.push({ mesh: sp.group, mats: sp.mats, facing: sp.facing, x: px, y: py })
                         } else {
                             const bu = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), new THREE.MeshLambertMaterial({ map: T('bush'), transparent: true, alphaTest: 0.4 }))
+                            if (townPass) duskCast([bu.material])
                             bu.quaternion.copy(camera.quaternion)
                             bu.position.set(FX(px), py, 5)
                             screenGroup.add(bu); staticMeshes.push(bu)
@@ -758,6 +809,7 @@ void main(){
                         canopies.push({ mesh: sp.group, mats: sp.mats, facing: sp.facing, x: px, y: py, o: 1 })
                     } else {
                         const tr = new THREE.Mesh(new THREE.PlaneGeometry(24, 30), new THREE.MeshLambertMaterial({ map: T('tree'), transparent: true, alphaTest: 0.4 }))
+                        if (townPass) duskCast([tr.material])
                         tr.quaternion.copy(camera.quaternion)
                         tr.position.set(FX(px), py + 6, 12)
                         screenGroup.add(tr); staticMeshes.push(tr)
@@ -766,6 +818,7 @@ void main(){
                 }
                 if (ch === 'I') {
                     const sg = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshLambertMaterial({ map: T('sign'), transparent: true, alphaTest: 0.4 }))
+                    if (townPass) duskCast([sg.material])
                     sg.quaternion.copy(camera.quaternion)
                     sg.position.set(FX(x * TS + 8), y * TS + 6, 8)
                     screenGroup.add(sg); staticMeshes.push(sg)
@@ -792,11 +845,13 @@ void main(){
                             new THREE.MeshLambertMaterial({ map: T('house') }), new THREE.MeshLambertMaterial({ map: T('house') }),
                             new THREE.MeshLambertMaterial({ map: T('roof'), color: '#6e322a' }), new THREE.MeshLambertMaterial({ map: T('roof'), color: '#6e322a' })]
                     const box = new THREE.Mesh(new THREE.BoxGeometry(TS, TS, hh), mats)
+                    if (townPass) duskCast(mats)
                     box.position.set(FX(x * TS + 8), y * TS + 8, hh / 2)
                     if (!lite) { box.castShadow = true; box.receiveShadow = true }
                     screenGroup.add(box); staticMeshes.push(box)
                     if (ch === 'R') {
                         const cap = new THREE.Mesh(new THREE.BoxGeometry(TS, 6, 3), new THREE.MeshLambertMaterial({ color: '#84382e' }))
+                        if (townPass) duskCast([cap.material])
                         cap.position.set(FX(x * TS + 8), y * TS + 8, WALL_H + 1.5)
                         if (!lite) cap.castShadow = true
                         screenGroup.add(cap); staticMeshes.push(cap)
@@ -809,6 +864,7 @@ void main(){
                     // torch-orange in near-dark, and a lavender ring read as UI
                     // chrome around a black field. Snow keeps the cold stone.
                     const box = new THREE.Mesh(new THREE.BoxGeometry(TS, TS, h), new THREE.MeshLambertMaterial({ map: ch === '#' ? T('wall') : (ch === '=' ? T('fence') : T(topKey)), color: ch === '#' ? (dark && !snow ? '#8a6f52' : '#9a95ad') : 0xffffff }))
+                    if (townPass) duskCast([box.material])
                     box.position.set(FX(x * TS + 8), y * TS + 8, h / 2)
                     // #7392: at cabinet scale the sun is 0.12 underground — plain
                     // Lambert walls read as a black void ring. A faint emissive on
@@ -1005,6 +1061,7 @@ void main(){
         for (const n of s.npcs || []) {
             const cnv = paintNpc(n)
             const nn = new THREE.Mesh(new THREE.PlaneGeometry(14, 18), new THREE.MeshLambertMaterial({ map: makeTex(cnv), transparent: true, alphaTest: 0.4 }))
+            if (townPass) duskCast([nn.material]) // #10315: townsfolk wear the dusk too
             nn.quaternion.copy(camera.quaternion)
             nn.position.set(FX(n.x * TS + 8), n.y * TS + 8, 9)
             if (n.requires) { nn.userData.requires = n.requires; nn.visible = false }
@@ -1018,6 +1075,7 @@ void main(){
     }
 
     function disposeScreen() {
+        if (bgTex) { bgTex.dispose(); bgTex = null } // #10315: the town's sky
         const cached = new Set(texCache.values())
         screenGroup.traverse(o => {
             if (o.geometry && !shelfShared.has(o.geometry)) o.geometry.dispose()

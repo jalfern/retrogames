@@ -2798,16 +2798,24 @@ if (!SKIP_BROWSER) {
     }
 
     await phoneLeg('#7727 phone margins', async (br) => {
-        // #7727 scout gate: the phone margins carry the vale's ground, not flat
-        // sky. On a portrait viewport the diorama is a centred band (#959 keeps
-        // the columns at viewW 280) and above/below it sits the margin skirt.
-        // The discriminator is HUE: the skirt tints the margins in the screen's
-        // own ground tone (vale green reads g>r; the dusk-plum sky reads r>g),
-        // and a mean floor keeps a black frame from passing. Neighbour-pixel
-        // delta was the first idea and is measurably useless here — the #6125
-        // tilt-shift soft band deliberately blurs the margins (measured 0.39
-        // with the skirt up, flat sky reads ~0.1), so grain never survives to
-        // the pixel reader. Proved red once by lifting the buildSkirt call.
+        // #7727 scout gate: the phone margins carry the screen's own ground
+        // tone, not flat sky. On a portrait viewport the diorama is a centred
+        // band (#959 keeps the columns at viewW 280) and above/below it sits
+        // the margin skirt. The discriminator is HUE: the skirt tints the
+        // margins in the screen's ground tone, and a mean floor keeps a black
+        // frame from passing. Neighbour-pixel delta was the first idea and is
+        // measurably useless here — the #6125 tilt-shift soft band deliberately
+        // blurs the margins (measured 0.39 with the skirt up, flat sky reads
+        // ~0.1), so grain never survives to the pixel reader. Proved red once
+        // by lifting the buildSkirt call.
+        // #10315: the game starts in the town, and the town's margin now wears
+        // the dusk amber ground tone (r>g, hue ≈ -11), not the vale green
+        // (hue ≈ +7). The flat frames still fail: the plum clear (#1a1626)
+        // reads ≈ -4, the old slate void ≈ +14, and lifting the buildSkirt call
+        // now shows the dusk gradient — whose bright horizon foot reads ≈ -46,
+        // far outside the band. So the pin is a band: -30 < hue < -6 on both
+        // margins with the mean floor, which pins the town's own dark amber and
+        // keeps the lifted-skirt red.
         const pp = await openGame(br, { url: URL, viewport: { width: 390, height: 844 }, start: true, hook: '__emberwoodTest', touch: true, dsf: 1 })
         await pp.waitForTimeout(1200)
         const band = await pp.evaluate(async () => {
@@ -2838,8 +2846,9 @@ if (!SKIP_BROWSER) {
         // #7760: pp no longer has to stay open for the suite's sake — the
         // dedicated browser closes under the leg. (browser.close exits the
         // shell; the old page.close() fear was the SHARED shell dying.)
-        cok(band && band.top.hue > 2 && band.bottom.hue > 2 && band.top.mean > 6 && band.bottom.mean > 6,
-            `the phone margins carry the vale's ground tone, not flat sky (top hue=${band ? band.top.hue.toFixed(1) : 'n/a'} mean=${band ? band.top.mean.toFixed(1) : 'n/a'}, bottom hue=${band ? band.bottom.hue.toFixed(1) : 'n/a'} mean=${band ? band.bottom.mean.toFixed(1) : 'n/a'})`)
+        cok(band && band.top.hue < -6 && band.top.hue > -30 && band.bottom.hue < -6 && band.bottom.hue > -30
+            && band.top.mean > 6 && band.bottom.mean > 6,
+            `the phone margins carry the town's dusk ground tone, not flat sky (top hue=${band ? band.top.hue.toFixed(1) : 'n/a'} mean=${band ? band.top.mean.toFixed(1) : 'n/a'}, bottom hue=${band ? band.bottom.hue.toFixed(1) : 'n/a'} mean=${band ? band.bottom.mean.toFixed(1) : 'n/a'})`)
     })
 
     await phoneLeg('#959 lite portrait', async (br) => {
