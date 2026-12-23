@@ -491,6 +491,12 @@ function crag(group, tex, x, topY, z, sx, sz, seed = 1) {
   return o
 }
 
+// #10331 (scout round 22) — how many times the ground map tiles across the
+// 400-unit field. At repeat 1 the fbm's coarse octave ran 16-25 world units
+// and the ground read as flat patches; at 20 the coarse octave lands near a
+// metre — grain at player scale, still seamless (the noise grids wrap).
+const TERRAIN_REPEAT = 20
+
 // #1033 + #838 item 1 — the Age heightfields: a subdivided plane displaced by
 // the pure groundHeight() (the Selenitic dome, the other three Ages' ground),
 // so every outdoor view is a real sculpt with a coast or cliff, not a flat
@@ -515,7 +521,22 @@ function terrainField(group, tex, view, opts = {}) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
   geo.computeVertexNormals()
-  const t = mat(tex, opts)
+  // #10331 (scout round 22) — the field is 400 world units across and the map
+  // repeated once, so the fbm's coarse octave ran 16-25 units: every
+  // flat-shaded facet wore one flat colour and the ground read as a patchwork
+  // of quads at player scale — worst on the beach, the opening puzzle surface,
+  // where the shore showed as hard-edged flat patches under the markers.
+  // Repeat the map so the coarse octave lands near a metre: grain, not
+  // patches, within the same palette and light. The clone leaves the shared
+  // TX instance at repeat 1 for the props that dress themselves with it.
+  const tt = tex.clone()
+  tt.repeat.set(TERRAIN_REPEAT, TERRAIN_REPEAT)
+  // Grazing views (the shore under the player's feet) sample the mip chain at
+  // a steep angle; without anisotropy the mip average flattens the grain back
+  // to patches exactly where the player stands. 8 is within every GPU's max.
+  tt.anisotropy = 8
+  tt.needsUpdate = true
+  const t = mat(tt, opts)
   t.flatShading = true
   t.vertexColors = true
   const p = new THREE.Mesh(geo, t)

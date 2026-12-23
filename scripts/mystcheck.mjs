@@ -1206,6 +1206,13 @@ console.log('MYST — the other Ages’ ground (#838 item 1: beds and coasts, no
   const sc = readFileSync('src/games/Myst/scene.js', 'utf8')
   ok(Object.keys(AGE_GROUND).every((v) => new RegExp(`terrainField\\(g, TX\\.\\w+, '${v}'`).test(sc)),
     'every outdoor view of the three Ages displaces a heightfield in the scene (no old disc)')
+  // #10331 (scout round 22) — the ground map must tile at player scale: at
+  // repeat 1 the fbm's coarse octave ran 16-25 world units and every facet
+  // wore one flat colour (the beach read as a patchwork of quads). The pin
+  // names the law and its floor; repeat 1 or a deleted clone goes red.
+  const tr = sc.match(/const TERRAIN_REPEAT = (\d+)/)
+  ok(tr && +tr[1] >= 8 && /tt\.repeat\.set\(TERRAIN_REPEAT, TERRAIN_REPEAT\)/.test(sc),
+    'the terrain fields repeat the ground map (floor 8) so the ground wears grain at player scale')
 }
 
 console.log('MYST — the sea wears each Age (#838 item 2: per-Age water, swell, foam line)')

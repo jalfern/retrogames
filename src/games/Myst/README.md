@@ -349,6 +349,50 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #22, #10331, slot c, 2026-12-23): found: 2
+
+Played as a player on desktop (1280x720) and phone (390x844 portrait and
+844x390 landscape, real touch): cold-load attract (the tour visits dock,
+cliffPath, landing, stairTop; the four Spectator lenses live on the clock),
+Enter, real-key turns and focus cycling, real-mouse clicks on the dock stele
+and the forechamber panel, then a 28-node sweep with a per-node hotspot
+census at all five turns (every outdoor node answers somewhere — bare spots
+ride their invisible pick planes, #10159), the full 156-beat solve on the
+live machine (all four Ages landed, six panels, both brothers' books and
+their pages, the Atrus card and its Space restart), WATCH mode and its
+takeover, and both phone legs (tap-to-start, pad chips, canvas tap). 91
+distinct player-facing messages read; zero pageerrors across every run.
+
+1. ~~**The ground wore flat colour patches instead of grain — every outdoor
+   field, and the beach where the opening puzzle stands, read as a patchwork
+   of hard-edged flat quads at player scale.**~~ The 400-unit terrain field
+   took its fbm map at repeat 1, so the noise's coarse octave ran 16-25 world
+   units and each flat-shaded facet wore one flat colour: the shore showed as
+   beige-and-grey patches under the markers while the message promised
+   shingle, and the same patchwork stood under every Age's ground (the
+   sweep's 28 frames). The field now repeats the cloned map 20x — the coarse
+   octave lands near a metre, grain within the same palette and light — with
+   anisotropy 8 so grazing views under the player's feet keep it (the shared
+   TX instances stay at repeat 1 for the props that dress themselves with
+   them). **SHIPPED (#10331, scout round 22, slot c)** with a `mystcheck`
+   pin naming the law and its floor: repeat 1 (mutation-proved: the pin went
+   red at 1244 pass / 1 fail) or a deleted clone goes red; 1245/0 green
+   after. Before/after frames: the beach mid-ground and cliff foot wear
+   grain where they wore patches.
+2. **The beach foreground still wears smooth pale quads over the grained
+   ground — a third flat layer the terrain and chop hides do not own.** With
+   the fix above the mid-ground, cliff foot and boat read as grained ground,
+   but the foreground third of the beach frame keeps hard-edged smooth quads
+   (cool grey, warm beige, a white patch) — and they survive `hide(400)`
+   (every terrain field gone, the sea bare) and `hide(96)` (chop sheet gone),
+   so they are neither the heightfield nor the chop: a third flat layer
+   seated over the shore that the layer hides never named. A player standing
+   at the opening puzzle still sees flat patches at their feet while the
+   ground ahead reads true. Carried open with the layer-hide evidence; the
+   next rotation should name the mesh (the beach builder's own planes are
+   accounted for: sea, hull, barrels, crates, tufts, boulder, three steles,
+   gulls) and seat or texture it.
+
 Scout notes (SCOUT MYST rotation #19, #10146, slot e, 2026-12-22): the island
 was played as a player would, with fresh eyes on the surfaces the solve run
 never touches — every ending, every wrong-order beat, the phone's tap path.
