@@ -66,8 +66,9 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
   head breaks the surface. Never stompable, shell-immune; fire kills for 200
   and the plant is gone for good. Spawn scans the grid for the pipe top —
   never a hard-coded height. 1-1 stays plant-free (the cart's faithfulness).
-  The exit pipe's plant stays gated at the tripwire until the pipe-entry exit
-  (gap 4) ships. `__feedbackInfo` carries `plants`/`plantOut` for live proofs.
+  The exit pipe's plant slides home (retracts 2 px/frame) during the pipe
+  descent (#10405), whose descend branch freezes every other enemy.
+  `__feedbackInfo` carries `plants`/`plantOut` for live proofs.
 - Starman (#10394): one hidden brick slot per level — 1-1 col 20 row 9 and
   1-2 col 17 row 9, the first bricks a plain jump's head-hit actually reaches
   (the two-tier clusters shield their upper rows). The star pops out and walks
@@ -146,10 +147,15 @@ zero page errors) and compared the item/enemy tables against the cart.
    1-1 is the one level without plants.)
 3. **No Starman — SHIPPED (#10394).** The cart hides one in a brick in each of 1-1 and 1-2 —
    ~10 s of invincibility with its own music. No invincible form exists here.
-4. **1-2 ends on an invisible tripwire, not a pipe you enter.** The cart's
-   exit is a pipe Mario descends into, with an overworld coda ending at a
-   flagpole; here reaching col 168 on the ground pops the clear instantly —
-   no pipe-entry moment, no coda.
+4. **1-2 ends on an invisible tripwire, not a pipe you enter — SHIPPED (#10405).**
+   The cart's exit is a pipe Mario descends into, with an overworld coda ending
+   at a flagpole. Here: contact with the col-168 pipe starts a four-beat script
+   (hop onto the lip, sink behind a rim clip, hang, load a sky coda whose
+   flagpole clear is 1-1's clear); `levelIndex` stays 1, so the clear's
+   end-of-level branch still lands on the win screen and a death in the coda
+   restarts all of 1-2 — no checkpoint, the cart's rule. The same PR fixed
+   `drawFlag`/`drawCastle` drawing world x in view space, so the pole and
+   castle now draw at every level's end.
 5. **1-2's roster is short of the cart's.** One red Koopa that turns at ledge
    edges (green koopas walk off) and the DK-style rising/falling lifts between
    the gaps; here every koopa is a green ledge-walker and nothing moves.
