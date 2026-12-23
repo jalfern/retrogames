@@ -486,6 +486,33 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #22, #10347, slot b, 2026-12-23): the
+surfaces rounds 15–21 never re-read, played as a player on real input — real
+keys on desktop, real CDP touch holds and taps on both phone legs, zero
+pageerrors on every leg. A 9 s attract dwell over the living colony (card,
+fleet line and message cycling intact); an organic desktop run (tap-fire
+streams with held dodges, the orange capsule standing over the lane); the
+GAME OVER refusal path the round-21 pilot never watched — the continue window
+left to EXPIRE: the over card with the SCORE, the HI pool taking the run's
+points and holding them, the frozen field behind it all standing; the
+seat-two invitation re-checked at its source — the desktop HUD's
+`SEAT 2 : WASD+F` line and the ops card's seat-two verbs, so the drop-in
+keys are findable mid-run and the CPU holds the seat on touch; the continue
+window's accept surface on touch (any tap takes it, over the blinking PUSH
+FIRE hint card); the HI score's persistence across a reload (localStorage);
+the lives rows as spares (lives−1 pips on the bottom gear row — the last
+life draws no pip by law, the #2980 mark aside); and the phone both ways with
+real thumb sessions — portrait 390×844 (d-pad holds plus FIRE/POD/BOMB taps:
+score 400, HI live, a launched pod aboard, the cabinet letterboxed clean
+above the pad band) and landscape 844×390 (split-thumb layout, cabinet in
+the free glass). Found: 0. Ruled out: the attract cycle's content (the demo
+dives the gate and steps through STAGE CLEAR and the curtain — #9810 law),
+the continue accept on touch (tap law + PUSH FIRE card), HI persistence
+(localStorage HS_KEY), the lives pips (spares law), seat-two discoverability
+(HUD line + ops card), the game-over refusal (card/HI/frozen field clean),
+the portrait letterbox placement (cabinet centred above the pad band, thumb
+reach standing), the landscape fit (free glass, #9238 law).
+
 Scout notes (SCOUT R-TYPE rotation #21, #10333, slot d, 2026-12-23): the
 organic leg-1 flow plus the surfaces a round-20 verb sweep does not re-read
 — flown live with real keys and real taps, not fixture photographs. Played
