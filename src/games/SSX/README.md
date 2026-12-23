@@ -2278,3 +2278,29 @@ any inner z — as a sibling it beats the footer, PauseOverlay's modal law.
 `window.__ssxTest.resultPreview()` fabricates the sheet so the browser leg
 can photograph the podium; shots: `career-sheet-showoff.png` (before) →
 `career-sheet-ceremony-after.png` (after).
+
+## Signal gates before the chute mouths (#10328 — polish pass)
+
+The express chute mouth had no approach read of its own: the packed-snow
+trough lane reads only once you are inside it, and from the chase camera the
+mouth is a bare terrain cut — at speed the one decision a chute asks (commit
+to the express line or hold the main line) arrived exactly when you commit.
+The crevasse mouths got their wand line in the #10318 round; the chutes got
+the same treatment this round. `CHUTE_CUE` / `chuteCuePlan` /
+`buildChuteCues` in art.js stand a pair of signal-gate poles 14 m before
+every chute mouth (`s = ch.i0 * DS - 14`) at `x = ch.x ± (ch.w + 0.45)` —
+just outside the fast lane, so the cue is additive and nothing stands on the
+race line. Dark-slate Lambert body (0x2a3550) with a self-lit amber tip
+(MeshBasicMaterial 0xffc84a) so the pair pops against day snow and night
+venues alike; h = 2.2 puts the tips above the rider's sightline at approach
+distance. A pair is skipped when its stand point falls before s = 40 (run-in
+too short to matter) or inside any crevasse span ± 2 (#889 — the same law
+the gap wands obey). Render-only: no physics, no sim change, never
+LITE-gated (#8544). Pinned by two new ssxterraincheck gates — "signal gates
+stand before every chute mouth" (10/10, paired, symmetric about ch.x) and
+"no chute gate stands in a crevasse span (#889)" — and mutation-proved:
+bumping `CHUTE_CUE.ahead` to 15 flips the first gate to 0/10. Proof frames
+(seed=2, ALPINE GLADE, non-lite): `docs/shots/ssx/chute-cue-approach.png`
+(two amber tips flanking the line 44 m out) and
+`docs/shots/ssx/chute-cue-entry.png` (the gates flanking the mouth at 4.5 m,
+outside the carved line).
