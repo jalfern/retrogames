@@ -28,7 +28,7 @@ export const P = {
     // wire", and lit #5a5a60 read as another grey wire). A black wire now gets
     // a lighter casing sheath so its silhouette reads, and the lit variant is
     // lifted past every grey in the frame — dark core, bright sheath = BLACK lit.
-    wireCase: { 5: '#565b63' },
+    wireCase: { 5: '#6b727b' },
     wireCaseHi: { 5: '#aeb4bd' },
     key: '#26282d', keyHi: '#3d4047', keyLo: '#15161a',
     led: '#33161a', ledOn: '#ffd23e',
@@ -228,7 +228,7 @@ function drawWireShape(g, x0, y0, x1, y1, color, lit, pulse, sag = 0, tick = 0) 
         // cylinder shading: dark right edge, pale left sheen
         g.lineWidth = 1
         g.strokeStyle = 'rgba(0,0,0,0.4)'; path(1, 0); g.stroke()
-        g.strokeStyle = lit ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.22)'
+        g.strokeStyle = lit ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.32)'
         path(-1, 0); g.stroke()
     }
     g.lineWidth = 1
@@ -247,6 +247,21 @@ export function drawNeon(g, r, m, cursorSub, pulseWire, tick) {
     // still keeps its wiring inside its own bay.
     const top = r.y + 20
     const bot = r.y + r.h - 12
+    const n = m.wires.length
+    // #10271: milled wire channel — each lane gets a machined bed (dark groove
+    // edges, lifted floor, one-pixel lit lip) so the wire sits IN hardware
+    // instead of floating on open steel; the bay's middle stops reading as
+    // empty paper at play scale. Look-only: the read (color + lit) is untouched.
+    for (let i = 0; i < n; i++) {
+        const cxw = r.x + 22 + i * Math.floor((r.w - 56) / Math.max(1, n - 1))
+        g.fillStyle = 'rgba(0,0,0,0.38)'
+        g.fillRect(cxw - 6, top + 1, 2, bot - top - 2)
+        g.fillRect(cxw + 5, top + 1, 2, bot - top - 2)
+        g.fillStyle = 'rgba(158,178,205,0.10)'
+        g.fillRect(cxw - 4, top + 1, 9, bot - top - 2)
+        g.fillStyle = 'rgba(255,255,255,0.05)'
+        g.fillRect(cxw - 4, top + 1, 1, bot - top - 2)
+    }
     // terminal strips top and bottom — #5535: real hardware now: a shadow line
     // off each strip, a bright top edge, and a slotted screw at each end so the
     // strips read as bolted bars, not painted lines.
@@ -267,7 +282,6 @@ export function drawNeon(g, r, m, cursorSub, pulseWire, tick) {
             g.fillRect(sx - 0.5, sy - 2, 1, 4)
         }
     }
-    const n = m.wires.length
     m.wires.forEach((w, i) => {
         const x = r.x + 22 + i * Math.floor((r.w - 56) / Math.max(1, n - 1))
         const lit = w.lit && !m.solved
@@ -286,6 +300,14 @@ export function drawNeon(g, r, m, cursorSub, pulseWire, tick) {
         g.fillStyle = '#22252a'
         g.fillRect(x - 3, top + 5, 7, 1)
         g.fillRect(x - 3, bot - 3, 7, 1)
+        // #10271: solder-pad flare where the wire screws into each strip —
+        // the anchor reads as a joint on the bar, not a stroke ending on it.
+        g.fillStyle = '#b8bec8'
+        g.fillRect(x - 2, top - 1, 5, 2)
+        g.fillRect(x - 2, bot - 1, 5, 2)
+        g.fillStyle = 'rgba(0,0,0,0.4)'
+        g.fillRect(x - 2, top + 1, 5, 1)
+        g.fillRect(x - 2, bot + 1, 5, 1)
         if (w.cut) { // severed: two stubs + dangling end
             const midY = (top + bot) / 2
             g.strokeStyle = P.wire[w.color]; g.lineWidth = 3
