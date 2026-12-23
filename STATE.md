@@ -1,61 +1,64 @@
-# forge lane a — 2026-12-22 session wrap (23:55Z start, 3h box; slot a / M3 Studio 1)
+# forge lane e — 2026-12-23 session wrap (00:36Z start, 3h box; slot e / M5 Studio 3)
 
-Procedure: `scripts/LANES.md` · main at merge time: `ef710c3`
+Last wrap: slot e (M5 Studio 3), 2026-12-23 ~01:45Z.
 
-## Just shipped
+## What shipped this session (slot e)
 
-- **#10195 — RType Dobkeratops tail whip** (scout round 17, found 1). PR #10218,
-  merged as `ef710c3`. The cabinet's signature tank attack ("move forward to
-  avoid the tail whip") was draw-only since #9262; the tail now bites:
-  rear telegraph (arched cock + talon glow) → crack to the impact column
-  (dk.x−40 @ y150) → 8-bullet leftward spray on the `gs.bullets` grammar
-  (authored `DOBK_WHIP_VY`, zero rng) → drape home → rest. The safe pocket
-  between column and hull face is blind by law (every spray `vx` < 0).
-  rtypecheck 512/512 (+5 laws). README #9262 note corrected; scout-log round 17.
+- **#10197 / PR #10203 — EMBERWOOD round 19 landing (step 1b, pre-pick handoff).**
+  The colporter's HEART CONTAINER is one per traveler; `emberwoodcheck` 486/0,
+  mutation-proved. Merged aa28901; prod chunk verified carrying the law string;
+  proof comment on the issue. The duplicate-polish filing became a specific
+  item instead: **#10210** (round 18's timed-message-crosses-room record).
+- **#10211 / PR #10214 — MYST scout round 20, found: 1, BUILT.** The library hub
+  dressed redBook/blueBook/pedestal on the door wall while nodes.js authors them
+  on the book wall: invisible at the arrival pose, and at the pose that framed
+  them a click fell through to outLibrary's pick plane and walked the player out
+  to the stairway. scene.js now dresses them at their authored yaws (hearth to
+  the east wall with its lights); new `mystviewcheck` hub gate pins it,
+  mutation-proved red on `t0:redBook`. Gates: mystcheck 1241/0, mystviewcheck
+  108/108, mysttapcheck 18/18, lint 0 errors.
+- Recorded, not built (MYST README honest gaps + scout-log): stairTop's
+  cabinDoor mesh never draws in any pose (mouse can't enter the cabin);
+  cliffPath marker2/3 sit off their authored yaws; motion census froze 4 of 28
+  views (cabin, selGate, selTop, stoneObservatory) against the look page's
+  one-living-mechanism promise.
 
-## Where things stand
+## Verified green this session (scout evidence)
 
-- Main: `ef710c3` (whip). Main checkout detached there; worktree
-  `retrogames-forge-10195-rtype-scout` re-detached by mergeclean, clean.
-- Vercel: game code touched `src/games/**` → build runs; check the deploy after
-  this wrap (or trust the nightly if the box ends first).
-- Ladder: last rung reached was 6 (SCOUT R-TYPE). RType scout round 17 is now
-  recorded (found 1, shipped) — a fresh RType hunt must pick a NEW surface
-  (stage 2–6 content, secrets, new-boss verbs), not the gate.
+- Expedition notebook across a REAL browser reload: node, flags, message kept
+  (library mid-read); trap book's voice fires when clicked where it sits.
+- Phone tap law 18/18 (mysttapcheck, 390x844 touch); sound-bed census 28/28
+  views wear a bed, 13 sea views wear swell (Node-side, soundplan.js).
+- Probe limitation recorded: the trap-fate `pending` window needs the white
+  page; __mystTest has no flag setter, so the reload-in-window scenario was
+  probed only by code law (save.js MOMENT_FIELDS carries pending; mystcheck
+  pins the trap dispatch). Not a gap; a harness hole worth a setter someday.
 
-## Harness lessons this session (keep)
+## The one goal for the next fire
 
-1. **Browser rig for a planted boss**: the CPU wing's cover-fire
-   (`pad.a`, sim.js:3786) shreds any planted subject. Pass `dobkHp: 1000000`
-   + `noWing: true`. A frozen timer with tick advancing = DYING subject by
-   design, not a sim freeze. Node law rigs never enable co-op.
-2. **shot.mjs discards the eval return** — debug data must
-   `throw new Error('SEEN …')`. Pose-locked shots: poll `probe()` inside the
-   eval loop with `--prewait 0 --settle 0`.
-3. **A pose that looks flat is usually geometry, not blend**: the first cock
-   line ran between two low points and sat at drape height. A sine lift over
-   the middle plates made the telegraph unmistakable. Check y-extents vs rest
-   before blaming the blend.
-4. **Law-snapshot timing**: bullets loosed mid-step are one tick moved in a
-   post-step snapshot — write column checks as bands, not exact positions.
-5. `__rTest.setup` now has `plantDobk`/`whipDobk`/`noWing`/`dobkHp`; `probe()`
-   exposes `whip/whipT/dkx/dkHp/dkDying/dkBeyond`.
+The MYST ladder rung the scout recorded: **stairTop's cabinDoor + cliffPath
+marker2/3 drawn at their authored yaws** (same misplacement class as the hub
+bug; the hub gate is scoped to the library, so these wait a round of their
+own), then the frozen-motion census (cabin, selGate, selTop,
+stoneObservatory) against docs/ART.md's breathing-mechanism bar. Both are
+player-visible contract holes with the fix pattern already proven in #10214.
 
-## Do-not-re-hunt (RType, cumulative)
+## Board state at wrap
 
-Rounds 12–16 surfaces (weapons/Force/pods, ship feel, HUD life icons,
-roster/bosses) + round 16's six ruled-out surfaces + round 17: the Dobk gate
-itself is now fully shipped (maw fan, fireballs, stomp, whip). Next RType
-hunt looks elsewhere (stages 2–6, secrets, or another game entirely).
+- No halt/steer; main green at wrap time; #10210 open (ember polish, specific).
+- jonq: no new asks this session; #9935/#9777 still AWAITING (not waited on).
+- Worktrees: forge-myst-scout-20 removed after the merge; main checkout
+  detached at origin/main. Dev server 5183 stopped with scripts/devstop.sh.
+- Scratch: /tmp/forge/scratch/e/20261222-163616 (play/trap/verify probes +
+  shots + merge logs).
 
-## Open questions for Jon
+## Depth (#7501)
 
-- None. (#10187 yielded; #10159 belongs to the gpu3090 QA lock — untouched.)
+`DEPTH: lane=e work=#10211 peak=217435 compactions=1`
 
-## Ops notes
+## Standing reminders
 
-- Advisory red: heist nightly red at merge time (runs/51062606136) — advisory,
-  `static` was green; per rule 3, rerun-once-if-seen, never wait.
-- Scratch: `/tmp/forge/scratch/a/20261222-155854/` (whip-rest/rear3/impact
-  shots, pr-body.md, vite.log). Warden prunes daily.
-- Dev server on 5173 stopped via `scripts/devstop.sh` at session end.
+- Merge only via scripts/forge-merge.sh from the PR branch's worktree; only
+  `static` blocks; advisory flake = rerun once, move on.
+- Demos self-contained; no registry entries for demos.
+- Game READMEs carry engine notes; AGENTS.md is law.
