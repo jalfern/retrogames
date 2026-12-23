@@ -661,9 +661,18 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             window.removeEventListener('blur', onBlur)
             document.removeEventListener('visibilitychange', onVis)
             window.removeEventListener('touchcancel', onTC)
-            clearHeld()
         }
     }, [releaseAll])
+    // #10396 — clearHeld belongs to the pad's LIFETIME, not to this effect's
+    // re-subscription: a game that re-renders with a fresh action-prop identity
+    // (an inline thirdAction literal — Emberwood's HUD re-renders ~8x/s) rebuilds
+    // releaseAll, and this cleanup used to run clearHeld() on every rebuild —
+    // wiping the holder the actzone's press('a') had just written, so a phone
+    // ACT hold could never sustain the 12-tick bow draw (the chip lit, the sim
+    // heard nothing; the keys Set survived, so keyboard worked — the A/B that
+    // named it). The unmount-only effect below keeps the exit release; a forced
+    // release (blur / touchcancel / pause) still clears via releaseAll itself.
+    useEffect(() => () => clearHeld(), [])
 
     // #2057 — stick survival: when the viewport MOVES under a live push (resize,
     // rotation, Safari's keyboard/toolbar shifting the visual viewport), re-derive

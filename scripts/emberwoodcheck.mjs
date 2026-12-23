@@ -2028,7 +2028,16 @@ if (!SKIP_BROWSER) {
             const T = window.__emberwoodTest
             T.reset(11)
             T.give({ bigkey: true, shield: true, blade: true, gale: true, keys: 5, bombs: 3, arrows: 12, bow: true, potions: 2 })
-            await new Promise(r => setTimeout(r, 400))
+            // #10396 follow-up: the GALE line arrives on the loop's setHud tick
+            // after give() — a fixed 400 ms wait is a machine-speed law on
+            // software-rendered boxes (the reset frame alone can outrun it; the
+            // leg flaked 1 run in 3 on BOTH origin/main and this branch — the
+            // control run passed it on reverted code). Poll to a 3 s cap, the
+            // same shape as the #8444 fade wait; the assertion below still
+            // fails if the line never appears.
+            for (let i = 0; i < 30 && !document.querySelector('[data-hud="right"] .text-cyan-200'); i++) {
+                await new Promise(r => setTimeout(r, 100))
+            }
             const L = document.querySelector('[data-hud="left"]').getBoundingClientRect()
             const R = document.querySelector('[data-hud="right"]').getBoundingClientRect()
             const E = document.querySelector('[data-hud="ember"]').getBoundingClientRect()
@@ -2914,7 +2923,13 @@ if (!SKIP_BROWSER) {
         cok(lock.visible && lock.locked && lock.fill >= 1,
             `the ring locks bright at the 12-tick threshold (fill=${lock.fill.toFixed(2)}, locked=${lock.locked})`)
         await pd.evaluate(() => { window.__emberwoodTest.step(2, {}); window.__emberwoodTest.hold(false) })
-        await pd.waitForTimeout(500)
+        // #10396-session measurement: the fade is 14 RENDER frames (render.js
+        // cueFade), so on a software-rendered box under ~28 fps the fixed 500 ms
+        // wait expired mid-fade — measured 1015 ms on M5 Studio 2's headless
+        // shell, and 1031 ms with the #10396 fix reverted (origin/main code):
+        // a machine-speed law, not a code regression. Poll to a 3 s cap instead;
+        // the assertion below still fails if the ring never fades.
+        await pd.waitForFunction(() => !window.__emberwoodTest.drawCue().visible, null, { timeout: 3000 }).catch(() => {})
         const gone = await pd.evaluate(() => window.__emberwoodTest.drawCue())
         cok(!gone.locked && !gone.visible,
             `the release fades the ring out (visible=${gone.visible}, locked=${gone.locked})`)
@@ -2937,6 +2952,57 @@ if (!SKIP_BROWSER) {
         cok(!nbGone.visible,
             `a bow-less release leaves no fading ring (visible=${nbGone.visible})`)
         await withBudget(pd.close(), 10000, 'draw-cue page close')
+    })
+
+    await phoneLeg('#10396 the phone ACT hold draws the bow and looses', async (br) => {
+        // Scout round 24's gap, gated on the REAL surface: on a phone the ACT
+        // chip's hold never drew the bow — the chip lit, the loop stepped, yet
+        // the cue never appeared and the release loosed nothing, while a
+        // keyboard Space hold on the same page did. Root cause: VirtualControls'
+        // blur/touchcancel effect re-subscribed on every render (the game's
+        // inline action props rebuilt releaseAll ~8x/s with the HUD) and its
+        // cleanup called clearHeld() — wiping the holder the actzone's press('a')
+        // had just written, so the sim never saw a sustained aHeld. The fix moved
+        // clearHeld to an unmount-only effect and stabilized the props. This leg
+        // drives real CDP touch on the drawn ACT chip (the #9357 idiom — the
+        // action buttons bind touch-none and a synthesized Playwright tap never
+        // reaches them): the cue must charge and lock under the hold (the
+        // 12-tick threshold, ~200ms), and the release must loose an arrow.
+        // Proved red pre-fix on 2026-12-23: fill stayed 0.00 for the whole hold,
+        // arrows 12->12.
+        const pg = await openGame(br, { url: URL, viewport: { width: 390, height: 844 }, start: false, hook: '__emberwoodTest', touch: true, dsf: 1 })
+        await pg.touchscreen.tap(195, 400) // leave attract + re-show the pad (touch, not a trusted keydown — step-5 hide law)
+        await pg.waitForFunction(() => !!window.__emberwoodTest, null, { timeout: 15000 })
+        await pg.waitForTimeout(400)
+        await pg.evaluate(() => {
+            const t = window.__emberwoodTest
+            t.reset(11)
+            t.give({ bow: true, arrows: 12 })
+            t.goto('ow-01', 7, 5)
+        })
+        await pg.waitForTimeout(300)
+        const chip = await pg.evaluate(() => {
+            const el = document.querySelector('[data-vc="a"]')
+            if (!el) return null
+            const r = el.getBoundingClientRect()
+            return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
+        })
+        cok(chip !== null, '#10396: the ACT chip is on-screen at phone size')
+        if (chip) {
+            const arrows0 = await pg.evaluate(() => window.__emberwoodTest.state().items.arrows)
+            const cdp = await pg.context().newCDPSession(pg)
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: chip.x, y: chip.y, id: 7 }] })
+            await pg.waitForTimeout(450) // past the 12-tick draw threshold with room for a slow CI box
+            const mid = await pg.evaluate(() => window.__emberwoodTest.drawCue())
+            cok(mid.visible && mid.locked && mid.fill >= 1,
+                `#10396: the phone ACT hold charges the draw ring to its lock (fill=${mid.fill.toFixed(2)}, locked=${mid.locked}, visible=${mid.visible})`)
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+            await pg.waitForTimeout(500)
+            const after = await pg.evaluate(() => window.__emberwoodTest.state().items.arrows)
+            cok(after === arrows0 - 1,
+                `#10396: the release looses an arrow on touch (${arrows0} -> ${after})`)
+        }
+        await withBudget(pg.close(), 10000, 'ACT-hold page close')
     })
 
     await phoneLeg('#9357 say bubble clears the pad band + type chip', async (br) => {
