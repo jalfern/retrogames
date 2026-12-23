@@ -2805,7 +2805,15 @@ if (!SKIP_BROWSER) {
             return T.state().shop
         })
         cok(opened === true, 'the gate opens the shop panel from the keeper\'s tile')
-        await page.waitForTimeout(300)
+        // #10484: the panel is React-rendered off hud.shop, which the loop
+        // syncs from the sim on its next frame — the hook's T.step flips the
+        // sim synchronously, so a fixed wall wait raced the render on starved
+        // software-GL pages (run 2: the sim had the shop open and the purchase
+        // landed in the score, yet no [data-shop] in the DOM after 300ms).
+        // Poll for the handle instead, capped; a true timeout still fails the
+        // assertions below with the same teeth.
+        await page.waitForFunction(() => !!document.querySelector('[data-shop]'),
+            null, { polling: 250, timeout: 5000 }).catch(() => {})
         const shopBroke = await page.evaluate(() => ({
             panel: !!document.querySelector('[data-shop]'),
             rows: [...document.querySelectorAll('[data-shop-row]')].map(el => ({ dim: el.dataset.dim, owned: el.textContent.includes('(OWNED)') })),
@@ -2817,10 +2825,19 @@ if (!SKIP_BROWSER) {
         cok(shopBroke.msg === 'NOT ENOUGH EMBERS',
             `pressing A broke surfaces the refusal inside the panel ("${shopBroke.msg || 'nothing'}")`)
         await page.evaluate(() => window.__emberwoodTest.setEmbers(200))
-        await page.waitForTimeout(300)
-        const shopRich = await page.evaluate(() =>
-            [...document.querySelectorAll('[data-shop-row]')].every(el => el.dataset.dim === '0'))
-        cok(shopRich, 'giving embers clears every dim marker')
+        // #10484: same render race for the dim clear — poll for the state the
+        // assertion reads, and give it teeth: an empty row list must FAIL, not
+        // pass vacuously through Array.every (run 2: the panel never rendered
+        // and this assert went green on zero rows).
+        await page.waitForFunction(() => {
+            const rows = [...document.querySelectorAll('[data-shop-row]')]
+            return rows.length === 5 && rows.every(el => el.dataset.dim === '0')
+        }, null, { polling: 250, timeout: 5000 }).catch(() => {})
+        const shopRich = await page.evaluate(() => {
+            const rows = [...document.querySelectorAll('[data-shop-row]')]
+            return rows.length === 5 && rows.every(el => el.dataset.dim === '0')
+        })
+        cok(shopRich, 'giving embers clears every dim marker (all five rows)')
         await page.evaluate(() => {
             const T = window.__emberwoodTest
             T.step(1, {}) // clear the A edge in the hook's contractPrev
