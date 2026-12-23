@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -6605,23 +6605,29 @@ function ackStep(fig, p, react, t) {
     return ackAmp(t, fig.ack)
 }
 function ackPose(fig, p, amp, react) {
+    // #10497 round 2 — the close-range fade: at point-blank the chase camera
+    // is in the figure's face and a full acknowledgement reads as a glitch
+    // (a turned back where an idle face was); the ack fades out as the rider
+    // sweeps through and is full at mid range, where the turn reads side-on.
+    const a = amp * ackNear(Math.hypot(react.x - p.x, react.z - p.z))
+    if (a <= 0.001) return
     const bear = ackBearing(react.x, react.z, p.x, p.z)
     let rel = bear - p.ry
     while (rel > Math.PI) rel -= Math.PI * 2
     while (rel < -Math.PI) rel += Math.PI * 2
-    fig.head.rotation.y += rel * Math.min(1, amp * 1.5)
+    fig.head.rotation.y += rel * Math.min(1, a * 1.5)
     const away = bear + Math.PI
-    fig.g.position.x += Math.sin(away) * amp * 0.22
-    fig.g.position.z += Math.cos(away) * amp * 0.22
+    fig.g.position.x += Math.sin(away) * a * 0.15
+    fig.g.position.z += Math.cos(away) * a * 0.15
     if (fig.ackKind === 'flourish') {
         // shoulder-led (the phone kind's law), elbows where the rig has them
         // — Kenney's seven-bone body reads it shoulder-only, and at play
         // scale that reads as the arm it is.
-        fig.shL.rotation.x = -amp * 1.9
-        fig.shR.rotation.x = -amp * 1.5
-        fig.elL.rotation.x = -0.25 - amp * 0.45
-        fig.elR.rotation.x = -0.25 - amp * 0.45
-        fig.torso.rotation.x -= amp * 0.1
+        fig.shL.rotation.x = -a * 1.35
+        fig.shR.rotation.x = -a * 1.1
+        fig.elL.rotation.x = -0.25 - a * 0.4
+        fig.elR.rotation.x = -0.25 - a * 0.4
+        fig.torso.rotation.x -= a * 0.06
     }
 }
 // The walkers' acknowledgement: the carrier's heading eases toward the rider

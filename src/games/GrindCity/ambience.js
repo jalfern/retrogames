@@ -736,6 +736,15 @@ export const ackAmp = (t, ackT) => (ackT === undefined ? 0 : Math.max(0, 1 - (t 
 /** Bearing from the figure to the rider, in the carrier's own yaw convention
  *  (atan2(dx, dz) — the law the walkers' cheer reads, #7429). */
 export const ackBearing = (rx, rz, px, pz) => Math.atan2(rx - px, rz - pz)
+/** The close-range fade (#10497 round 2, the critic's read): inside ~2.5 m
+ *  the chase camera is in the figure's face and a full acknowledgement reads
+ *  as a glitch — a turned back where an idle face was. The ack fades out as
+ *  the rider sweeps through and is full by 4.5 m, where the turn reads
+ *  side-on. Pure, monotone, zero randomness. */
+export const ackNear = (d) => {
+    const t = Math.min(1, Math.max(0, (d - 2.5) / 2))
+    return t * t * (3 - 2 * t)
+}
 
 // ── #8320 slice 2 — THE TRAM: the east side's own street ────────────────────
 // The fifth sheet's horizon carries a tram between the park and the skyline;

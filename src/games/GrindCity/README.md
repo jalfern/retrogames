@@ -57,6 +57,10 @@ the park and every trick name are ours.
   (shoulder-led, the phone kind's own idiom; elbows where the rig has them).
   Walking crowds (the commons', the yards' rail-head walker) turn and watch,
   then walk — the plaza's cheer (#7429) keeps its own hop law, untouched.
+  **The close-range fade:** inside ~2.5 m the chase camera is in the figure's
+  face and a full acknowledgement reads as a glitch (a turned back where an
+  idle face was), so the ack fades out as the rider sweeps through and is
+  full by 4.5 m, where the turn reads side-on (`ackNear`, pure and monotone).
 - **Faces at play scale — the look page's verdict:** at chase distance a face
   IS head-turn direction plus hat/hair silhouette. Features stay lobby-scale
   (the card faces in `faces.js`); no face machinery is added at play scale —

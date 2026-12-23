@@ -1781,6 +1781,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             : MUT === 'ackradius' ? amRawA.replace('export const ACK_RADIUS = 6.5', 'export const ACK_RADIUS = 0.5')
             : MUT === 'noshift' ? amRawA.replace('const shift = s01 * s01 * (3 - 2 * s01)', 'const shift = s01')
             : MUT === 'nosway' ? amRawA.replace('        sway,\n', '')
+            : MUT === 'acknear' ? amRawA.replace('const t = Math.min(1, Math.max(0, (d - 2.5) / 2))', 'const t = 1')
             : amRawA
         const AMBA = amMutA === amRawA
             ? AMB
@@ -1791,6 +1792,12 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             AMBA.ackAmp(6.1, 5) < 1e-9 && AMBA.ackAmp(9, 5) === 0 && AMBA.ackAmp(1, undefined) === 0
         const bearingLaw = Math.abs(AMBA.ackBearing(3, 4, 0, 0) - Math.atan2(3, 4)) < 1e-12 &&
             Math.abs(AMBA.ackBearing(0, 0, 3, 4) - Math.atan2(-3, -4)) < 1e-12
+        // the close-range fade (#10497 round 2): zero at point-blank, full by
+        // mid range, monotone between — the ack never reads as a turned back
+        // in the camera's face.
+        const nearLaw = AMBA.ackNear(1) === 0 && AMBA.ackNear(2.5) === 0 && AMBA.ackNear(3.5) > 0.4 &&
+            AMBA.ackNear(4.5) === 1 && AMBA.ackNear(9) === 1 &&
+            AMBA.ackNear(2) < AMBA.ackNear(3) && AMBA.ackNear(3) < AMBA.ackNear(4)
         // the settle: over one shift period the curve holds within 0.005 of
         // each extreme for a measurable beat — the dwelled curve keeps ~1.5 s
         // per period, a bare sine only ~0.55 s, so the threshold separates.
@@ -1831,10 +1838,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             (artSrcA.match(/w\.g\.rotation\.y = ackTurn\(w, p, react, t, 1\.3\)/g) || []).length === 2 &&
             (artSrcA.match(/fig\.ackKind = look\.ack/g) || []).length >= 6 &&
             /w\.cheer = t/.test(artSrcA) // #7429's cheer survives untouched
-        ok('#10497 the crowd acknowledges a close pass — the pure law (radius 6.5 m stamps, amplitude 1 at the stamp decaying to exactly 0 over 1.1 s, bearing figure→rider in the carrier yaw), the weight shift SETTLES at each extreme (the dwell beats a bare sine roll), the sway rides every idle law, sway-kind anchors seed every crowd, ack kinds cover every wardrobe with a real flourish share, the renderer wires the law onto the standers/crowds/walkers loops and the plaza cheer stays untouched',
-            radiusLaw && decayLaw && bearingLaw && settleLaw && swayLaw && swaySeeded && ackData &&
+        ok('#10497 the crowd acknowledges a close pass — the pure law (radius 6.5 m stamps, amplitude 1 at the stamp decaying to exactly 0 over 1.1 s, bearing figure→rider in the carrier yaw, the close-range fade monotone zero-at-point-blank to full-at-mid-range), the weight shift SETTLES at each extreme (the dwell beats a bare sine roll), the sway rides every idle law, sway-kind anchors seed every crowd, ack kinds cover every wardrobe with a real flourish share, the renderer wires the law onto the standers/crowds/walkers loops and the plaza cheer stays untouched',
+            radiusLaw && decayLaw && bearingLaw && nearLaw && settleLaw && swayLaw && swaySeeded && ackData &&
             flourish >= 0.2 && flourish <= 0.6 && wiring && !/Math\.random/.test(amRawA),
-            `radius=${radiusLaw} decay=${decayLaw} bearing=${bearingLaw} settle=${settleLaw} sway=${swayLaw} seeded=${swaySeeded} ack=${ackData} flourish=${flourish.toFixed(2)} wiring=${wiring}`)
+            `radius=${radiusLaw} decay=${decayLaw} bearing=${bearingLaw} near=${nearLaw} settle=${settleLaw} sway=${swayLaw} seeded=${swaySeeded} ack=${ackData} flourish=${flourish.toFixed(2)} wiring=${wiring}`)
     }
     {
         const laneAvg = { f: [], r: [] }
