@@ -2028,7 +2028,16 @@ if (!SKIP_BROWSER) {
             const T = window.__emberwoodTest
             T.reset(11)
             T.give({ bigkey: true, shield: true, blade: true, gale: true, keys: 5, bombs: 3, arrows: 12, bow: true, potions: 2 })
-            await new Promise(r => setTimeout(r, 400))
+            // #10396 follow-up: the GALE line arrives on the loop's setHud tick
+            // after give() — a fixed 400 ms wait is a machine-speed law on
+            // software-rendered boxes (the reset frame alone can outrun it; the
+            // leg flaked 1 run in 3 on BOTH origin/main and this branch — the
+            // control run passed it on reverted code). Poll to a 3 s cap, the
+            // same shape as the #8444 fade wait; the assertion below still
+            // fails if the line never appears.
+            for (let i = 0; i < 30 && !document.querySelector('[data-hud="right"] .text-cyan-200'); i++) {
+                await new Promise(r => setTimeout(r, 100))
+            }
             const L = document.querySelector('[data-hud="left"]').getBoundingClientRect()
             const R = document.querySelector('[data-hud="right"]').getBoundingClientRect()
             const E = document.querySelector('[data-hud="ember"]').getBoundingClientRect()
