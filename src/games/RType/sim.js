@@ -68,6 +68,22 @@ export const DOBK = {
     mouthY: 96,       // the maw rides high in the head, like the original
     firstVolley: 150, // ticks locked at station before the throat first gapes
     station: 188,     // screen-x of the hull face when it planters itself
+    // Round 17 (#10195): the tail bites. The cabinet's Dobkeratops whips the
+    // field with its tail — the strategy book's law: "move forward to avoid the
+    // tail whip." The cycle runs on its own clock, beside the maw's: rear (the
+    // chain cocks taut and high — the telegraph), crack (the slash to the
+    // impact column), set (the draping recovery), rest (tick-arithmetic drift,
+    // no rng, like the maw's shut). The spray rides the bullet grammar — every
+    // vx negative, so the lane field reads it, bombs erase it, the Force plugs
+    // it, the bits turn it. It flies LEFT only, so the pocket between the
+    // impact column and the hull face is the whip's blind side: hover forward
+    // and the tail cannot reach you — the guide's law made geometry.
+    whipRear: 42,
+    whipCrack: 20,
+    whipSet: 26,
+    whipRest: 280,    // + (tick * 13) % 90 of drift between cracks
+    whipReachX: -40,  // impact column: a hand's width left of the hull face
+    whipY: 150,       // impact height — mid-low field, below the maw's line
 }
 // #8508 the road's own gate: the hidden road's bridgehead ends at its own
 // walker — the same grammar (#2911: enters, plants, stomps, the telegraphed
@@ -1437,6 +1453,9 @@ function startDobk(gs) {
         // it opens on the advance (dir -1) so the first beat never overlaps
         // the maw's opening window; the snap clock only runs on the retreat.
         pacing: gs.route === 1, dir: -1, snapT: DOBK_ALT.snapEvery,
+        // #10195: the tail's own clock — the first rear lands after the maw's
+        // first volley, so the pilot learns the throat before the whip
+        whip: null, whipT: 260,
         dyingT: 0, at: gs.tick, flashT: 0,
     }
     gs.events.push('dobkarrive')
@@ -1537,6 +1556,22 @@ function fireDobkSnap(gs) {
     }
     dk.flashT = 7
     gs.events.push('dobkfire')
+}
+
+// #10195 the crack's answer: eight rounds loosed at the impact column — every
+// vx negative (the lane field's forward read, the same grammar the maw's fan
+// rides), speeds and drifts authored so the fan covers a band a lane can still
+// thread. It flies LEFT only: the pocket between the impact column and the
+// hull face never sees a round, so "move forward to avoid the tail whip" is
+// geometry, not a hint. No rng — the spread is an authored table.
+const DOBK_WHIP_VY = [0.35, -0.3, 0.15, -0.45, 0.45, -0.1, 0.25, -0.35]
+function fireDobkWhip(gs) {
+    const dk = gs.dobk
+    const ix = dk.x + DOBK.whipReachX, iy = DOBK.whipY
+    for (let i = 0; i < 8; i++) {
+        gs.bullets.push({ id: gs.nextId++, x: ix, y: iy, vx: -1.0 - i * 0.17, vy: DOBK_WHIP_VY[i] })
+    }
+    gs.events.push('dobkimpact')
 }
 
 // #9199 the mass's own language — three verbs on the heart-beat:
@@ -2336,6 +2371,17 @@ function runWorld(gs, pad, frozen, pad2) {
                 else if (dk.mouth === 'opening') { dk.mouth = 'open'; dk.mouthT = 70; if (gs.route === 1) fireDobkAlt(gs); else fireDobk(gs) } // #8508: the road's gate answers with its own fan
                 else if (dk.mouth === 'open') { dk.mouth = 'closing'; dk.mouthT = 30 }
                 else { dk.mouth = 'closed'; dk.mouthT = 150 + ((gs.tick * 7) % 60); gs.events.push('dobkshut') }
+            }
+            // #10195 the tail's own clock, beside the maw's: rear cocks the
+            // chain taut and high (the telegraph), crack slashes it to the
+            // impact column, the impact looses the spray, set drapes it home.
+            // The mass beyond has no tail and never whips; the wreck is still.
+            dk.whipT -= 1
+            if (dk.whipT <= 0) {
+                if (!dk.whip) { dk.whip = 'rear'; dk.whipT = DOBK.whipRear; gs.events.push('dobkrear') }
+                else if (dk.whip === 'rear') { dk.whip = 'crack'; dk.whipT = DOBK.whipCrack; gs.events.push('dobkcrack') }
+                else if (dk.whip === 'crack') { fireDobkWhip(gs); dk.whip = 'set'; dk.whipT = DOBK.whipSet }
+                else { dk.whip = null; dk.whipT = DOBK.whipRest + ((gs.tick * 13) % 90) }
             }
         }
     } else if (dk && dk.dyingT > 0) {
@@ -4135,7 +4181,7 @@ export function stateHash(gs) {
         for (const c of gs.p2.cores) { mix(c.hp); mix(c.mouth.length); mix(c.enraged ? 1 : 0) }
     }
     mix(gs.dobk ? 1 : 0) // #2911: the gate is sim truth
-    if (gs.dobk) { mix(gs.dobk.x); mix(gs.dobk.hp); mix(gs.dobk.mouth.length); mix(gs.dobk.walkT); if (gs.dobk.beyond) mix(gs.dobk.beats) } // #9199: the rotation's turn rides the hash
+    if (gs.dobk) { mix(gs.dobk.x); mix(gs.dobk.hp); mix(gs.dobk.mouth.length); mix(gs.dobk.walkT); if (gs.dobk.beyond) mix(gs.dobk.beats); mix(gs.dobk.whip ? gs.dobk.whip.length : 0); mix(gs.dobk.whipT ?? 0) } // #9199: the rotation's turn rides the hash; #10195: so does the tail's clock (the mass beyond has no tail — ?? 0 keeps its hash whole)
     const wg = gs.wing // S4 seat two (null => solo: one mix, old-era shape)
     mix(wg ? 1 : 0)
     if (wg) {

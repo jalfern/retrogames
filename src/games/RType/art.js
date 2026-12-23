@@ -1836,21 +1836,44 @@ export function drawDobk(ctx, dk, camX, tick, alt = 0) {
     ctx.fillStyle = P.rivet
     for (let px = 10; px < 130; px += 22) ctx.fillRect(x + px, top + 4, 2, 2) // rivets
     // #9262 the tail: segmented, rooted in the carapace's right shoulder and
-    // draped over the back, tip waving over the field on its own clock —
-    // draw-only, the sim never hears it. Drawn over the dome (root plate sits
-    // on the shoulder ridge, so the chain reads attached) and under the head,
-    // so the tip dips behind the snout for depth. Eight plates shrink to a
-    // claw; the wave rides tick + walkT so the march and the sway share one
-    // clock, and the wreck's list drags it down. Every plate carries a seam
-    // halo and a lit band on its back so the chain reads as separate segments,
-    // not one dark slab (scout round 6's first pass blended into the carapace).
+    // draped over the back, tip waving over the field on its own clock.
+    // #10195 the tail BITES: the sim's whip cycle gives the chain a pose
+    // clock — 'rear' cocks it taut and high over the dome (the telegraph,
+    // talons lit), 'crack' slashes it to the impact column a hand's width
+    // left of the hull face, 'set' drapes it home. Every phase blends from
+    // the previous one's last pose, so the chain never jumps at a seam; the
+    // idle wave below is the rest drape, and the wreck keeps only the drape.
+    // Drawn over the dome (root plate sits on the shoulder ridge, so the
+    // chain reads attached) and under the head, so the tip dips behind the
+    // snout for depth. Eight plates shrink to a claw; the wave rides tick +
+    // walkT so the march and the sway share one clock, and the wreck's list
+    // drags it down. Every plate carries a seam halo and a lit band on its
+    // back so the chain reads as separate segments, not one dark slab
+    // (scout round 6's first pass blended into the carapace).
     const sway = dying ? Math.max(0, 1 - k / 200) : 1
     const droop = dying ? k * 0.22 : 0
+    const whip = dying ? null : dk.whip
+    const wRoot = { x: x + 126, y: top - 8 }
+    const wCock = { x: x + 40, y: FIELD_TOP + 2 }
+    const wHit = { x: x + DOBK.whipReachX, y: DOBK.whipY }
+    const wDur = whip === 'rear' ? DOBK.whipRear : whip === 'crack' ? DOBK.whipCrack : DOBK.whipSet
+    const wp = whip ? Math.min(1, Math.max(0, 1 - dk.whipT / wDur)) : 0
+    const wLine = (to, t) => ({ x: wRoot.x + (to.x - wRoot.x) * t, y: wRoot.y + (to.y - wRoot.y) * t })
+    // the cock is an ARC, not a rule: a sine lift over the middle plates so the
+    // chain silhouettes above the ridge the way the cabinet's tail rears before
+    // the strike (a straight cock line sat at drape height — scout round 17's
+    // first pass read as the rest pose). Both rear and crack blend from this
+    // line, so the seam at rear→crack stays whole.
+    const wCockPt = (t) => { const q = wLine(wCock, t); return { x: q.x, y: q.y - Math.sin(t * Math.PI) * 10 } }
     for (let ti = 0; ti < 8; ti++) {
         const t = (ti + 1) / 8
         const wave = Math.sin(tick * 0.05 + ti * 0.7 + dk.walkT * 0.02) * (1 + ti * 1.1) * sway
-        const px = x + 126 - ti * 13
-        const py = Math.max(FIELD_TOP + 2, top - 12 - Math.sin(t * Math.PI) * 6 + t * t * 6 + wave + droop * t * 10)
+        const restX = x + 126 - ti * 13
+        const restY = Math.max(FIELD_TOP + 2, top - 12 - Math.sin(t * Math.PI) * 6 + t * t * 6 + wave + droop * t * 10)
+        let px = restX, py = restY
+        if (whip === 'rear') { const q = wCockPt(t); px = restX + (q.x - restX) * wp; py = restY + (q.y - restY) * wp }
+        else if (whip === 'crack') { const a = wCockPt(t), b = wLine(wHit, t); px = a.x + (b.x - a.x) * wp; py = a.y + (b.y - a.y) * wp }
+        else if (whip === 'set') { const q = wLine(wHit, t); px = q.x + (restX - q.x) * wp; py = q.y + (restY - q.y) * wp }
         const tw = 14 - ti // plate length shrinks to the claw
         const th = 12 - ti * 0.8 // taller than the dome's band tabs, so the
         // chain's silhouette breaks the ridge line instead of hiding between
@@ -1873,6 +1896,16 @@ export function drawDobk(ctx, dk, camX, tick, alt = 0) {
             ctx.fillStyle = P.band
             ctx.fillRect(px - tw / 2 - 5, py - 3, 5, 3)
             ctx.fillRect(px - tw / 2 - 4, py + 1, 4, 3)
+            // #10195 the telegraph: while the chain is cocked, the talons
+            // carry the eye's own heat — the one bright thing on a dark
+            // chain, pulsing on the same clock as the maw's eye ring
+            if (whip === 'rear') {
+                const g = 0.45 + 0.45 * Math.sin(tick * 0.45)
+                ctx.fillStyle = P.eyeHot
+                ctx.globalAlpha = g
+                ctx.fillRect(px - tw / 2 - 7, py - 5, 8, 10)
+                ctx.globalAlpha = 1
+            }
         }
     }
     // head: a snout on the face of it, eye low and mean

@@ -486,6 +486,41 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #17, #10195, slot a, 2026-12-22): the
+Dobkeratops gate re-hunt found 1 player-visible gap — the original
+cabinet's signature tank attack is the TAIL WHIP (1987 arcade strategy:
+"charge the beam and move forward to avoid the tail whip"), while the
+port's eight-plate tail had been draw-only since #9262: the README
+recorded the sim's silence as a design note, which is exactly the kind of
+note a player experiences as a missing boss. Shipped the whip on the
+cabinet's own rhythm — no rng anywhere, every timing an authored constant
+like the maw. `dk.whip` cycles null → 'rear' (42 ticks: the chain cocks
+into a lifted arc over the dome, talons lit with the eye's hot pulse as
+the telegraph, a rising grind in the mix) → 'crack' (20 ticks: the arc
+slashes to the impact column, `dk.x - 40` at field height 150 — a hand's
+width left of the hull face, below the maw's line; a square-wave fall and
+noise, three shake) → at impact `fireDobkWhip` looses the spray: eight
+bullets at the column with an authored leftward fan
+(`DOBK_WHIP_VY = [0.35,-0.3,0.15,-0.45,0.45,-0.1,0.25,-0.35]`) riding the
+`gs.bullets` grammar — zero new collision code, so AI sensors, pod
+plugs, bit deflect, bomb erase and killShip all inherit it untouched →
+'set' (26 ticks: drape home, blending from the slash's last pose so the
+chain never jumps at a seam) → rest (280 + drift). The safe pocket is
+law, not luck: the spray flies LEFT only (every `vx` negative), so the
+pocket between the impact column and the hull face is blind — the
+cabinet's own "move forward to avoid the whip" answer. A dying tank
+keeps only the drape; the Beyond mass never whips (the whip clock lives
+in the non-beyond else, and `beyond: 1` is only ever set by
+`startBeyond`). rtypecheck 512/512 (+5 laws: the cycle order, the
+leftward-only spray, the blind pocket, the deep-field cross, the beyond
+silence). Harness note for future QA: a planted Dobk in a browser run
+needs `dobkHp: 1000000` + `noWing: true` — the CPU wing's continuous
+cover-fire shreds the tank before any pose cycle finishes, and a frozen
+`whipT` with the tick advancing is a DYING tank by design, not a sim
+freeze (node law rigs never enable co-op, so they never met this).
+Pose verified frame-locked in the browser: rest drape vs rear arch vs
+impact spray, all three phases reading distinctly.
+
 Scout notes (SCOUT R-TYPE rotation #16, #10149, slot b, 2026-12-22): the
 cabinet was played as a player would against the deep-progression spine
 round 15 left un-hunted — the carry flow end to end, the continue window
@@ -789,8 +824,9 @@ Bullet 1 is the top gap: built + shipped in #9847. Bullet 2 shipped in
   contrast, because a same-family chain read as more dome tabs) shrinking to
   two bone talons at the tip. The wave rides `tick` + `walkT` so the march
   and the sway share one clock; the wreck's list drags the chain down and
-  stills it as `dyingT` runs. Draw-only: sim.js never hears the tail, all
-  477 rtypecheck laws stay green, and the fight's verbs are untouched.
+  stills it as `dyingT` runs. It shipped draw-only — the sim never heard
+  the tail — which scout round 17 (#10195, below) then made a lie the
+  cabinet could not afford: the tail now bites (see the round-17 bullet).
 
 - **CLOSED by #9183 — the phone glass stranded the cabinet at 1:1 (scout,
   SCOUT R-TYPE round 5, #9183, slot d):** played at phone size as a player would —
