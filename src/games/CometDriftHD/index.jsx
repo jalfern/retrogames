@@ -1495,6 +1495,18 @@ export default function CometDriftHD() {
             if (camLift > 0.3 && P.spinT === 0 && (P.offroad || Math.abs(P.lat) > clampPx)) {
                 const f = Math.min(1, camLift / 2)
                 lookY += (hp + 0.55 - lookY) * f
+                // #10236 extension: the look height alone is not enough — the
+                // 11u look-ahead is what keeps the lifted eye aimed PAST the
+                // kart even with lookY blended down (measured: worst NDC y
+                // -0.87 with the height term alone vs -0.98 with the block
+                // dead). Pull the look point toward the kart's own column by
+                // the same fraction, keeping a 15% stub of the ahead vector so
+                // the slide seat still shows a hint of the road it is crawling
+                // along. The #9866 horizontal blend downstream sees an axis
+                // already on the kart (cosT ~ 1) and stays the identity.
+                const ahead = 11 * (1 - f * 0.85)
+                lookX = hx + fx0 * ahead
+                lookZ = hz + fz0 * ahead
             }
             const eyeX = camera.position.x; const eyeZ = camera.position.z
             const kx = hx - eyeX; const kz = hz - eyeZ       // the kart's column, horizontal

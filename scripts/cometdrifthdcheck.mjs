@@ -4012,13 +4012,14 @@ if (!SKIP_BROWSER) {
         await b5.close()
     }
 
-    // Round-9 scout (#10236): the wall-ride seat's sink law. A kart ground
-    // along the cliff band off the line — the run-wide seat — must keep its
-    // kart composed in frame while the eye rides above the wall top. The
-    // pre-fix build pitched it to NDC y -0.86 mid-grind and fully out of
-    // frame at 2.5 s of it (scout frames 08-wall / 21-wall-1 / 31-phone).
-    // The on-line seat is the identity (first window), and the spin seat
-    // stays #8542's law (the sample excludes spinT > 0).
+    // Round-9 scout (#10236): the wall-ride seat's sink law, on the scout's
+    // OWN reproduction (R2: 2.6 s of gas, 2 s of right steer into the berm,
+    // throttle held) — the deep slide that sank the kart to NDC y -0.98 with
+    // the block dead and -0.87 with the height term alone (scout frames
+    // 08-wall / 21-wall-1 / 31-phone; the fix's own witnesses, two identical
+    // runs: sustained seat -0.49, worst -0.73). The on-line seat is the
+    // identity (first window); the spin seat stays #8542's law (the sample
+    // excludes spinT > 0).
     await new Promise((r) => setTimeout(r, 1500))
     const bSA = await launch()
     try {
@@ -4026,18 +4027,10 @@ if (!SKIP_BROWSER) {
         await pageSA.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
         await pageSA.keyboard.press('KeyX')
         await pageSA.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
-        await pageSA.evaluate(() => { window.__cometHDTest.game().count = 1 })
-        const { TRACK: TSA, wallLatAt: WALSA } = await import('../src/games/CometDrift/track.js')
-        const iSA = 460
-        const pSA = TSA.pts[iSA]
-        const sideSA = pSA.k > 0 ? 1 : -1
-        const latSA = WALSA(iSA, sideSA) - 6
-        const nxSA = Math.cos(pSA.a + Math.PI / 2) * sideSA
-        const nySA = Math.sin(pSA.a + Math.PI / 2) * sideSA
         await pageSA.keyboard.down('ArrowUp')
-        await new Promise((r) => setTimeout(r, 900))
-        // the on-line window samples FIRST, at speed, before the teleport —
-        // a kart already seated in the band has no on-line frames left
+        const gasAt = Date.now()
+        // the on-line window samples FIRST, at speed, on the line — the
+        // blend's off-line gate is false here and the seat is the identity
         const runA = await pageSA.evaluate(() => new Promise((res) => {
             const t = window.__cometHDTest
             const out = []
@@ -4047,28 +4040,32 @@ if (!SKIP_BROWSER) {
                 const P = g.karts[0]
                 out.push({ y: t.kartNdc().y, off: !!P.offroad, spin: P.spinT })
                 n++
-                if (n >= 40) { res(out); return }
+                if (n >= 24) { res(out); return }
                 requestAnimationFrame(s)
             }
             requestAnimationFrame(s)
         }))
-        await pageSA.evaluate(({ x, y, a, idx }) => {
-            const P = window.__cometHDTest.game().karts[0]
-            P.x = x; P.y = y; P.a = a; P.idx = idx; P.hint = idx; P.v = 7
-            P.spinT = 0; P.driftT = 0; P.boostT = 0; P.offroad = false
-        }, { x: pSA.x + nxSA * latSA, y: pSA.y + nySA * latSA, a: pSA.a, idx: iSA })
+        // the scout's R2 reproduction to the word: gas to 2.6 s total (wall
+        // time, so a slow CI box does not stretch the approach), then 2 s of
+        // right steer into the berm, throttle held through the slide
+        const gasLeft = 2600 - (Date.now() - gasAt)
+        if (gasLeft > 0) await new Promise((r) => setTimeout(r, gasLeft))
+        await pageSA.keyboard.down('ArrowRight')
+        await new Promise((r) => setTimeout(r, 2000))
+        await pageSA.keyboard.up('ArrowRight')
         const runSA = await pageSA.evaluate(() => new Promise((res) => {
             const t = window.__cometHDTest
             const out = []
+            const end = performance.now() + 3200
             let n = 0
             const s = () => {
                 const g = t.game()
                 const P = g.karts[0]
                 const nd = t.kartNdc()
                 const seat = t.cameraSeat()
-                out.push({ y: nd.y, off: !!P.offroad, spin: P.spinT, lift: seat.pos[1] - seat.roadY, lat: P.lat })
+                out.push({ y: nd.y, off: !!P.offroad, spin: P.spinT, lift: seat.pos[1] - seat.roadY })
                 n++
-                if (n >= 200) { res(out); return }
+                if (n >= 320 || performance.now() > end) { res(out); return }
                 requestAnimationFrame(s)
             }
             requestAnimationFrame(s)
@@ -4078,10 +4075,12 @@ if (!SKIP_BROWSER) {
         const grind = runSA.filter((s) => s.off && s.spin === 0)
         const worstOn = onLine.length ? Math.min(...onLine.map((s) => s.y)) : 0
         const worstGrind = grind.length ? Math.min(...grind.map((s) => s.y)) : 0
+        const meanGrind = grind.length ? grind.reduce((a, s) => a + s.y, 0) / grind.length : 0
         const maxLift = grind.length ? Math.max(...grind.map((s) => s.lift)) : 0
-        ok(onLine.length >= 20 && worstOn >= -0.62, `the on-line seat keeps its shipped composition (${onLine.length} frames, worst NDC y ${worstOn.toFixed(2)} — the blend is the identity here)`)
-        ok(grind.length >= 40 && maxLift > 1.0, `the grind seat engages the eye lift (${grind.length} off-line frames, lift peak ${maxLift.toFixed(2)}u above the road — the window is real)`)
-        ok(worstGrind > -0.78, `the lifted eye looks DOWN at the kart on the wall-ride seat (worst NDC y ${worstGrind.toFixed(2)}; the pre-fix build read -0.86 and lost the kart at 2.5 s of grind)`)
+        ok(onLine.length >= 16 && worstOn >= -0.62, `the on-line seat keeps its shipped composition (${onLine.length} frames, worst NDC y ${worstOn.toFixed(2)} — the blend is the identity here)`)
+        ok(grind.length >= 60 && maxLift >= 3.5, `the grind seat engages the deep eye lift (${grind.length} off-line frames, lift peak ${maxLift.toFixed(2)}u above the road over the ~2.6u base seat — the scout's own slide read 4.8-5.0)`)
+        ok(meanGrind >= -0.65, `the sustained wall-ride seat keeps the kart mid-frame (mean NDC y ${meanGrind.toFixed(2)}; the block dead reads -0.86 — the kart hugs the bottom edge)`)
+        ok(worstGrind >= -0.85, `the worst slide frame stays composed (NDC y ${worstGrind.toFixed(2)}; the block dead reads -0.98 — one pixel from the bottom edge, and the scout's own frame 08 lost the kart entirely)`)
     } finally {
         await bSA.close()
     }
