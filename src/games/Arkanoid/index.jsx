@@ -184,10 +184,13 @@ const ArkanoidGame = () => {
         const rings = []
 
         const say = (m) => { toastMsg = m; toast = 110 }
-        const burst = (cx, cy, n, col) => {
+        // #10411 — the break pays out in the wall's own colour language: n motes,
+        // of which the first `shard` are chunky chips (lit top edge) that carry the
+        // brick's colour as debris; gravity + fade live in the draw pass.
+        const burst = (cx, cy, n, col, shard = 0) => {
             for (let i = 0; i < n; i++) {
                 const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 2.4
-                parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, col })
+                parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, col, big: i < shard })
             }
         }
 
@@ -203,7 +206,12 @@ const ArkanoidGame = () => {
                     // in gs.bricks (alive=false), so look it up by its own centre
                     // and let the burst speak the row's colour (silver, silver).
                     const br = gs.bricks.find(b => !b.alive && e.x >= b.x && e.x < b.x + CFG.colW && e.y >= b.y && e.y < b.y + CFG.rowH)
-                    burst(e.x, e.y, 5, br ? brickCol(br) : '#ff9d3f')
+                    const bc = br ? brickCol(br) : '#ff9d3f'
+                    // #10411 — the look page names the break the vault's centrepiece:
+                    // 8 motes, 3 of them chips of the brick's own colour, and a ring
+                    // stamped in that colour on the dead brick's cell.
+                    burst(e.x + CFG.colW / 2, e.y + CFG.rowH / 2, 8, bc, 3)
+                    rings.push({ x: e.x + CFG.colW / 2, y: e.y + CFG.rowH / 2, t: 0, rgb: rgbOf(bc), a0: 0.85 })
                 }
                 else if (e.type === 'silverHit') { audioController.playNoise(0.04, 0.06); burst(e.x, e.y, 3, '#cfd8ff') }
                 // #6992 — the gold wall answers: a low short triangle clank (below
@@ -314,6 +322,11 @@ const ArkanoidGame = () => {
             if (b.kind === 'gold') return '#ffe27a'
             if (b.kind === 'silver') return '#a8b6cf'
             return ROWCOL[b.row % ROWCOL.length]
+        }
+        // #10411 — hex → "r,g,b" so a ring stroke can tint in the brick's own colour.
+        const rgbOf = (hex) => {
+            const n = parseInt(hex.slice(1), 16)
+            return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`
         }
         const drawBrick = (b) => {
             const main = brickCol(b)
@@ -692,7 +705,10 @@ const ArkanoidGame = () => {
                 r.t++
                 const a = 1 - r.t / 9
                 if (a <= 0) continue
-                ctx.strokeStyle = `rgba(233,247,255,${(0.55 * a).toFixed(2)})`
+                // #10411 — rings carry their source colour: a brick break tints in the
+                // row's own hue at a stronger base alpha (the navy field eats 0.55);
+                // paddle/ceiling rings carry no rgb and keep the white default.
+                ctx.strokeStyle = `rgba(${r.rgb || '233,247,255'},${((r.a0 || 0.55) * a).toFixed(2)})`
                 ctx.lineWidth = 1
                 ctx.beginPath(); ctx.arc(r.x, r.y, 2 + r.t, 0, Math.PI * 2); ctx.stroke()
             }
@@ -711,10 +727,18 @@ const ArkanoidGame = () => {
             ctx.fillRect(P.x - P.w / 2, CFG.paddleY + CFG.paddleH + 3, P.w, 5)
 
             for (const p of parts) {
-                p.x += p.vx; p.y += p.vy; p.t++
-                ctx.fillStyle = p.col
-                if (p.t < 18) ctx.fillRect(p.x, p.y, 2, 2)
+                p.x += p.vx; p.y += p.vy; p.t++; p.vy += 0.09
+                // #10411 — debris falls and fades over the last 8 ticks instead of a
+                // hard pop, and snaps to whole pixels: fractional fillRect antialiases
+                // into a smudge on the field's pixel-snapped grid.
+                ctx.globalAlpha = Math.max(0, p.t < 10 ? 1 : 1 - (p.t - 10) / 8)
+                const px = p.x | 0, py = p.y | 0
+                if (p.big) {
+                    ctx.fillStyle = p.col; ctx.fillRect(px, py, 3, 2)
+                    ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(px, py, 3, 1)
+                } else { ctx.fillStyle = p.col; ctx.fillRect(px, py, 2, 2) }
             }
+            ctx.globalAlpha = 1
             while (parts.length && parts[0].t >= 18) parts.shift()
             ctx.restore()
 

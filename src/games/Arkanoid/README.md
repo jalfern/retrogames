@@ -16,9 +16,10 @@ boss with fifteen eyes. 256x224, everything drawn and synthesised at runtime.
   (`#5a1b3b`→`#1e122a`, caps `#82375b`) over a near-black navy field, so the
   eye reads information (bricks) before decoration. Light is diegetic: ball
   glow, cockpit pulse, the teal lip on the floor plank.
-- **The one thing with real care:** the break — six-frame trail, impact ring
-  and a burst carrying the dead block's own row colour, so the wall keeps
-  speaking as it dies.
+- **The one thing with real care:** the break — six-frame trail, an impact ring
+  stamped in the dead block's own hue, and a burst of eight motes carrying the
+  row's colour, three of them chip shards with lit top edges that fall under
+  gravity and fade out, so the wall keeps speaking as it dies.
 - **Must not look like:** CAPSULE CHAIN or ARMOR OPTIONAL, the two shelf
   titles sharing this starfield family. ARKANOID is the one of them with a
   magenta vault and a saturated wall — never an open field of loose debris.
