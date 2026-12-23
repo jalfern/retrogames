@@ -90,7 +90,12 @@ for (const slug of list) {
   try {
     await page.goto(`${base}/retrogames/${slug}`, { waitUntil: 'load' })
     await page.waitForTimeout(500)
-    await page.keyboard.press('ArrowRight') // out of attract: any key or tap starts
+    // Out of attract: any key or tap starts — but ArrowRight is the COURSE
+    // SELECTOR key on selector games (HD #794, ToyboxGP picker), and those
+    // return before the start path, so the sheet captured their attract screens
+    // as "play" frames. Enter is the neutral key: confirm on the pickers, a
+    // plain start everywhere else.
+    await page.keyboard.press('Enter')
     await page.waitForTimeout(playMs)
     const buf = await page.screenshot()
     cells.push({ slug, label: labels.get(slug) || slug.toUpperCase(), buf, note: pageErr ? `pageerror: ${pageErr}` : '' })
