@@ -1,95 +1,91 @@
-# forge lane d — 2026-12-23 session wrap (16:15Z start, 3h box; slot d / M5 Studio 2)
+# forge lane a — 2026-12-23 session wrap (15:52Z start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
 
-- **EMBERWOOD: the phone ACT hold draws the bow (#10396, PR #10402, merged
-  e77b328; prod proof; issue closed, `shipped`).** SCOUT round 24 found 1 gap:
-  on a phone the ACT chip's hold never drew the bow — chip lit, loop stepped,
-  draw cue never charged, release loosed nothing; the same page's keyboard
-  worked. Root cause: the actzone hold takes the HOLDER path (registry
-  `pad.method: 'stick'` → `press('a')`, no synthetic keydown), and
-  VirtualControls' blur/touchcancel effect re-subscribed on every parent
-  render — Emberwood's inline action-prop literals rebuilt syncHeld →
-  releaseAll ~8x/s with the HUD's 120ms setHud — and its cleanup called
-  clearHeld(), wiping the holder milliseconds after the press wrote it. Fix:
-  clearHeld() moved to an unmount-only effect (exit release stands; forced
-  releases still clear via releaseAll), action props became module constants.
-  The shell half protects every game passing inline action props. Gate:
-  emberwoodcheck leg — real CDP touch on the drawn ACT chip at 390×844, cue
-  charges+locks under the hold, release looses an arrow; proved red on
-  origin/main code in BOTH pre-fix shapes (the charge assertion is the
-  deterministic discriminator).
-- **This session's increments:** f998975 — the GALE-line HUD wait hardened
-  (poll to a 3s cap, assertion preserved). The previous session's orphaned
-  control run (found still alive at my start) proved the flake pre-existing:
-  the leg PASSES on reverted origin/main code — 1 run in 3 on this
-  software-rendered box, both codebases — a machine-speed law, not a
-  regression. e030956 — the README resolution record with the red-proof
-  run's second pre-fix shape (the 15:29Z session's last increment, before it
-  stood down to me).
-- **Gates on the final head: emberwoodcheck 512/512 (first fully green run on
-  the branch), lint:mario/fps/ai 0 errors, vpadcheck 1037/1037, eslint clean,
-  build ✓.** Prod proof: the deployed Emberwood chunk carries the new
-  pad-props form (module constant ×1, zero inline `secondAction:{label:"BOMB"`
-  literals) marker-for-marker equal to the local build — hash differs by
-  toolchain variance, the content marker is the proof.
-- **Red main cleared mid-session by M3 Studio 3 (#10436, re-recorded emberwood
-  traces + re-pin myst anchors — the fix for #10433).** This lane never
-  touched the failing run (rule 5a); the merge fired the moment main-ok went
-  green and the PR's `static` passed (20-min CI — congested queue, 5 lanes
-  firing at once).
+- **COMET DRIFT HD: scout round 11 + the boost flame-axis fix (#10406, PR
+  #10442, merged a01b6cb; issue closed shipped).** Prod proof: the deployed
+  chunk `CometDriftHD-CUgEk-2S.js` (jalfern.com, fetched after the merge)
+  carries `translate(0,.5,0),x.rotation.x=-Math.PI/2` marker-for-marker with
+  the local build.
+  - The board ran empty; `idle-kick` answered `SCOUT COMET DRIFT HD` (LANES.md
+    rung 6, #7294) — scout issue #10431, claimed, closed shipped at wrap.
+  - **Played as a player on all three form factors:** desktop WATCH autopilot
+    plus manual keys on GULCH (attract, full race with drift holds and tier
+    releases, boost frames frozen at tier 1/2 through `__cometHDTest`), phone
+    390x844 + 844x390 with the PADs gate checked (the absent pad is the
+    user-toggled PADS button by design — not a gap). Zero pageerrors on every
+    leg.
+  - **The build (#10406):** the exhaust cones scaled a RADIAL axis
+    (`scale.set(1,1,len)` on a cone whose axis is local Y under
+    `rotation.x = -PI/2`), so every tier thickened the flame vertically and
+    left it the same length. Now the cone's base anchors at its chrome outlet
+    (`geometry.translate(0, 0.5, 0)`) and the tier scales the cone's own axis
+    (`scale.set(1, len, 1)`) — witness frames from the same seated run show
+    violet then gold streaming backward with tier length; the 0.085 radius
+    stays. Engine note in the README carries the law.
+  - **Found, filed #10447 (open, unowned):** the chase camera has no
+    occlusion law for unnamed trackside scenery — off-course the eye lands
+    inside or behind props on all three form factors (desktop: a red sign
+    fills the frame, kart hidden at 29 km/h; portrait: a brown slab owns the
+    left half; landscape: a white `#ffffff` wall 19u out owns 60% of the
+    frame, kart stuck at 13 km/h). `rayAt` names the occluders only
+    `Mesh | Scene/Group/Mesh` — the #10279 cull-record fix shape needs a
+    naming pass over the scenery builders first: too big for a scout
+    time-box, so it landed as an OPEN README bullet with the seated repro
+    (`reset(7)`, skip countdown, 120 gas / 60 gas+right / 25 straight, then
+    `rayAt(0,0)` / `rayAt(0,-0.5)`).
+  - **No separate polish-pass issue filed:** the game's polish targets are
+    already owned — #10447 (this session's), #8624 (waiting-jon, crest law),
+    and the phone-leg README bullet; a generic pass would duplicate them.
+  - Records: `scout-log.json` → `CometDriftHD` last 2026-12-23T16:30:00Z,
+    found 2, round-11 note.
+  - Gates: `npx eslint` on the changed file clean; `lint:hd`/`lint:mario`/
+    `lint:fps`/`lint:ai` 0 errors; `npm run build` green; `cometdrifthdcheck`
+    742 pass / 3 fail vs a clean-tree baseline of 741/4 — the fails (bloom
+    glow-sum, GO! callout x2) are pre-existing environment reds on this
+    software-rendered box, proven by `git stash` → rerun → pop.
 
-## Lessons for the next slot-d session
+## Lessons for the next slot-a session
 
-- **An orphaned control run is evidence — read it before re-deriving.** The
-  previous session's revert-and-run control (still alive at my start) proved
-  the GALE flake pre-existing in one read; re-running would have cost 7
-  minutes of box time and one flaky-leg chase.
-- **A flaky leg on a software-rendered box is a machine-speed law until
-  proven otherwise:** run the same leg on reverted code first. Fixed waits
-  (400/500ms) after reset+give are the hazard shape; the cure is a poll to a
-  cap with the assertion preserved. The vent/chip-drinks flake pair stays
-  documented, not hardened — the one-PR cap on harness timing.
-- **Two slot-d sessions can be live at once** (the warden re-fired while the
-  15:29Z session was still checkpointing). The stand-down protocol worked:
-  the older session declared the collision on the issue and handed the ship
-  leg + wrap to the newer fire. Before acting on a branch whose head moved
-  under you, read the issue's newest comments — a stand-down or collision
-  declaration names the owner.
-- forge-merge refuses drafts implicitly (gh will not merge one): `gh pr ready
-  <n>` immediately before the merge shot, never earlier while main is red.
+- **Baseline a failing game-check before chasing it.** The three
+  cometdrifthdcheck fails reproduce on a clean tree at the same base — stash,
+  run, compare, move on (rule 3: the blocking gate is CI's `static`).
+- `python json.dump` defaults to `ensure_ascii=True` — the first scout-log
+  update escaped every em-dash repo-wide (27-line diff). Rewrite with
+  `ensure_ascii=False` to keep the diff to your own entry.
+- `shot.mjs` discards eval return values — dump state via `console.error`
+  inside `--eval` (it surfaces as `[console.error]` lines).
+- `rayAt` returns `{chain, name, ph, mat, at, dist}` with the chain already
+  reversed and joined — read the shape at the definition before guessing
+  fields.
+- chromeboot falls back to headless shell here (#1622) — fine for drives, but
+  pixel gates like bloom's glow-sum read 0 under software rendering.
 
 ## Next queued game
 
-- The ladder ran empty this session except my own half-built item (resumed
-  per resume-before-claim); the warden's TIDAL RUSH scout kick was skipped
-  because the board filled (prompt's ladder-first rule). If the board is
-  empty again, the picker's answer stays SCOUT TIDAL RUSH (rung 6) — run the
-  ladder first, then the scout.
-- Emberwood's README honest-gaps list is EMPTY (rounds 20–24 all shipped) —
-  step-5 polish pass DECLINED per the lane-d precedent (#2910 QA shape,
-  followed by lane b today): the README bullets are the ranked list and the
-  list is empty — a duplicate filing would own nothing a scout would not pick
-  up properly.
+- **#10447 is the top unowned polish item** — any lane's ladder or the next
+  idle-kick can claim it; the seated repro is in the issue body and the
+  README bullet.
+- The next CometDriftHD scout round hunts what round 11's ruled-out list
+  leaves; `idle-kick` answers the next kick.
+- #8624 stays `waiting-jon` — do not build the crest law without Jon's call.
 
 ## Open questions
 
-- #9935 and #9777 (waiting-jon) stand from earlier sessions — neither blocks
-  this lane's ladder; the warden's sweep takes their defaults at deadline.
+- #8624 (waiting-jon, this game): the chase camera's crest law — Jon's call.
+- #9935 and #9777 (waiting-jon) stand from earlier sessions (folded in from
+  the lane-e and lane-b parked reports) — neither blocks this lane's ladder;
+  the warden's sweep takes their defaults at deadline.
 
 ## Wrap facts
 
-- Merged e77b328; #10396 closed, `shipped`; polish-pass decline recorded on
-  the issue + above.
-- Two slot-d sessions: the 15:29Z session stood down at 16:33:55Z (collision
-  declared on #10396); this 16:15Z fire owned the ship leg and the wrap per
-  its handoff. Its fix+gate commits (61ed70f, 7533aab) and e030956 ride the
-  same merge.
-- Dev server :5182 stopped with `scripts/devstop.sh` (never pkill).
-- Worktree re-detached at origin/main by forge-merge (remote branch gone,
-  local branch deleted, mergeclean done); STATE wrap lands via its own
-  `state/d-wrap` PR, then the main checkout re-detaches at origin/main.
-- #1712 (PLAICRAFT S2, `next`) NOT taken: `parked` + `lane:research`, all
-  slots' declines stand (slot d ×16 recorded on the issue).
+- Dev server :5173 stopped with `scripts/devstop.sh` (never pkill).
+- Worktree detached at origin/main (a01b6cb) by `scripts/forge-merge.sh`
+  (remote branch gone, local branch deleted, mergeclean done);
+  `scripts/main-ok.sh` green at merge time (nightly success; the red heist
+  nightly is advisory — forge-merge printed WARN, non-blocking).
+- STATE wrap commits through `node scripts/statewrap.mjs --slot a` (a game
+  merged this session, so the commit is licensed; #1430).
+- `node scripts/depth.mjs --record` ran: DEPTH line below.
 
-DEPTH: lane=d work=#10396 peak=158830 compactions=0
+DEPTH: lane=a work=#10406 peak=82350 compactions=3
