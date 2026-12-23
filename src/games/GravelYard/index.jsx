@@ -82,32 +82,56 @@ function groundOverlay() {
     }
     // haul rut: a sunken groove in wheel slaps, sunlit shoulder on both sides,
     // stones thrown from the groove edges (the #5396 belts, given depth)
+    // #10386 art pass: the belt read as floating dashes at play scale — the
+    // look page's one cared-for element was the weakest thing in the frame.
+    // The groove is now a CONTINUOUS worn band with its own seeded grain, a
+    // sunken edge (dark lip on the sun side, lit lip on the shade side) and a
+    // 2px sunlit shoulder outside it; the thrown clasts wear the dirt tile's
+    // crown/foot language instead of 1px specks. Surface only: no gameplay,
+    // control or difficulty touch; same earth palette, same seeded stream.
     const ruts = (x0, y0, len, horiz) => {
         for (const off of [8, 15]) {
-            for (let d = 0; d < len; d += 9) {
-                const l = Math.min(7, len - d)
+            // continuous sunken groove: worn band + darker core
+            g.fillStyle = 'rgba(58,38,22,0.46)'
+            if (horiz) g.fillRect(P(x0), P(y0) + off, len, 4)
+            else g.fillRect(P(x0) + off, P(y0), 4, len)
+            g.fillStyle = 'rgba(30,20,12,0.38)'
+            if (horiz) g.fillRect(P(x0), P(y0) + off + 1, len, 2)
+            else g.fillRect(P(x0) + off + 1, P(y0), 2, len)
+            // sunken edges: dark lip where the sun rakes in, lit lip in its shade
+            g.fillStyle = 'rgba(24,16,10,0.42)'
+            if (horiz) g.fillRect(P(x0), P(y0) + off, len, 1)
+            else g.fillRect(P(x0) + off, P(y0), 1, len)
+            g.fillStyle = 'rgba(236,209,152,0.30)'
+            if (horiz) g.fillRect(P(x0), P(y0) + off + 3, len, 1)
+            else g.fillRect(P(x0) + off + 3, P(y0), 1, len)
+            // grain inside the groove so the band never reads as a flat stripe
+            for (let d = 0; d < len; d += 3) {
+                if (rnd() < 0.55) continue
+                g.fillStyle = rnd() < 0.5 ? 'rgba(24,16,10,0.35)' : 'rgba(216,168,120,0.40)'
+                if (horiz) g.fillRect(P(x0) + d, P(y0) + off + 1 + Math.floor(rnd() * 2), 1, 1)
+                else g.fillRect(P(x0) + off + 1 + Math.floor(rnd() * 2), P(y0) + d, 1, 1)
+            }
+            // sunlit shoulders, 2px, outside each groove (the ridge between the
+            // two slaps reads sunlit too — that is the haul lane's whole look)
+            for (const side of [-2, 4]) {
+                g.fillStyle = 'rgba(236,209,152,0.30)'
+                if (horiz) g.fillRect(P(x0), P(y0) + off + side, len, 2)
+                else g.fillRect(P(x0) + off + side, P(y0), 2, len)
+            }
+            // stones thrown from the groove edges: crown/foot clasts, denser
+            for (let d = 2; d < len; d += 3 + Math.floor(rnd() * 4)) {
+                const t = off + (rnd() < 0.5 ? -4 : 6)
+                g.fillStyle = rnd() < 0.5 ? '#8a6038' : '#d8a878'
                 if (horiz) {
-                    g.fillStyle = 'rgba(58,38,22,0.40)'
-                    g.fillRect(P(x0) + d, P(y0) + off, l, 4)
-                    g.fillStyle = 'rgba(30,20,12,0.32)'
-                    g.fillRect(P(x0) + d + 1, P(y0) + off + 1, l - 2, 2)
+                    g.fillRect(P(x0) + d, P(y0) + t, 2, 1)
+                    g.fillStyle = '#6e4a28'
+                    g.fillRect(P(x0) + d, P(y0) + t + 1, 2, 1)
                 } else {
-                    g.fillStyle = 'rgba(58,38,22,0.40)'
-                    g.fillRect(P(x0) + off, P(y0) + d, 4, l)
-                    g.fillStyle = 'rgba(30,20,12,0.32)'
-                    g.fillRect(P(x0) + off + 1, P(y0) + d + 1, 2, l - 2)
+                    g.fillRect(P(x0) + t, P(y0) + d, 1, 2)
+                    g.fillStyle = '#6e4a28'
+                    g.fillRect(P(x0) + t + 1, P(y0) + d, 1, 2)
                 }
-            }
-            for (const side of [-1, 4]) { // sunlit shoulders
-                g.fillStyle = 'rgba(236,209,152,0.18)'
-                if (horiz) g.fillRect(P(x0), P(y0) + off + side, len, 1)
-                else g.fillRect(P(x0) + off + side, P(y0), 1, len)
-            }
-            for (let d = 2; d < len; d += 5 + Math.floor(rnd() * 4)) {
-                g.fillStyle = rnd() < 0.5 ? 'rgba(138,96,56,0.55)' : 'rgba(216,168,120,0.45)'
-                const t = off + (rnd() < 0.5 ? -2 : 5)
-                if (horiz) g.fillRect(P(x0) + d, P(y0) + t, 1, 1)
-                else g.fillRect(P(x0) + t, P(y0) + d, 1, 1)
             }
         }
     }
