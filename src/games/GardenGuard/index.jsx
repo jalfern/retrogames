@@ -73,6 +73,9 @@ const GardenGuardGame = () => {
         let seed = 20261023
         let particles = [], shake = 0
         let toastMsg = '', toast = 0
+        // #10224: banners stack from a shared cursor — reset each frame at the
+        // top of the banner section, advanced by banner() below its own band.
+        let bannerY = 0
         // #2336 gap 2: the attract shows the game's signature moments — a chili
         // nuke and a scarecrow-mower sweep — seeded into the demo lawn on its own
         // clock so they alternate every few seconds (scheduled on demoG.tick,
@@ -296,7 +299,10 @@ const GardenGuardGame = () => {
             if (!g.done && (bigWaveUp(g) || bigWaveWarn(g))) { const a = (bigWaveUp(g) ? 0.1 : 0.055) + Math.sin(g.sec * 6) * 0.045; ctx.fillStyle = `rgba(180,28,18,${a.toFixed(3)})`; ctx.fillRect(0, 0, W, H) }
             drawTray(ctx, g, null, shakeCard.k > 0 ? shakeCard : null)
             drawHud(ctx, g, bigWaveUp(g))
-            // banners
+            // banners — #10224: stacked from a shared cursor so the wave toast
+            // and the first-lawn how-to line (live together at wave 1) no longer
+            // paint on one anchor into unreadable mush.
+            bannerY = GLY + 40
             if (g.levelClearAt > 0 && !g.done) banner(ctx, g.level >= 4 ? 'ORCHARD HELD!' : 'LANE HELD — new defender next level', '#fff3cf')
             else if (bigWaveUp(g)) banner(ctx, 'THE FINAL WAVE', '#ffd2c4')
             else if (bigWaveWarn(g)) banner(ctx, 'A HUGE WAVE IS COMING', '#ffd2c4')
@@ -308,12 +314,13 @@ const GardenGuardGame = () => {
 
         const banner = (c, text, col, small = false) => {
             c.textAlign = 'center'; c.textBaseline = 'middle'
-            const y = GLY + 40
+            const y = bannerY
             c.font = `bold ${small ? 16 : 26}px system-ui, sans-serif`
             const w = c.measureText(text).width + 36
             c.fillStyle = 'rgba(40,24,12,0.72)'; c.beginPath()
             c.moveTo(W / 2 - w / 2, y); c.lineTo(W / 2 + w / 2, y); c.lineTo(W / 2 + w / 2 - 12, y + (small ? 26 : 36)); c.lineTo(W / 2 - w / 2 + 12, y + (small ? 26 : 36)); c.closePath(); c.fill()
             c.fillStyle = col; c.fillText(text, W / 2, y + (small ? 13 : 18))
+            bannerY = y + (small ? 26 : 36) + 6
         }
 
         const paintAttract = () => {
