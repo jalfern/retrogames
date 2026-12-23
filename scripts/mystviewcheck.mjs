@@ -205,5 +205,35 @@ const sweep = await page.evaluate(() => window.__mystTest.pickSweep())
   r.check('views: every view breathes (motion census)', frozen.length === 0,
     frozen.length ? `frozen at t+1.3s vs t+3.6s — e.g. ${frozen.slice(0, 5).join(', ')}` : 'all 28 views move between the census instants')
 }
+// #10390 round 23 — the phone HUD read law, on its own 390×844 page. The
+// late-game carry + age-chip row is a run of adjacent <span>s with no
+// whitespace between them, so there is no soft-wrap opportunity: the right
+// flex item's min-content is the WHOLE run and it overflowed the viewport by
+// ~313 px — clipped mid-word at the right edge — while the squeezed RED/BLUE
+// dots fell to a three-line vertical stack. A phone player could not read
+// their own hand or their linked Ages. Park the solver at its worst-case
+// carry (nearRocket: gears, matchbook, chart, every link) and read the row's
+// boxes: nothing may pass the viewport's right edge, and the page dots stay
+// on one line.
+{
+  const ppage = await openGame(browser, { url: URL, hook: '__mystTest', start: false, viewport: { width: 390, height: 844 } })
+  await ppage.keyboard.press('Enter')
+  await ppage.waitForTimeout(500)
+  await ppage.evaluate(() => window.__mystTest.nearRocket())
+  await ppage.waitForTimeout(400)
+  const hud = await ppage.evaluate(() => {
+    const q = (sel) => {
+      const e = document.querySelector(sel)
+      if (!e) return null
+      const b = e.getBoundingClientRect()
+      return { x: Math.round(b.x), w: Math.round(b.width), h: Math.round(b.height) }
+    }
+    return { dots: q('[data-huddots]'), carry: q('[data-hudcarry]') }
+  })
+  r.check('phone: the page dots stay on one line', !!hud.dots && hud.dots.h <= 20, hud.dots ? `${hud.dots.h}px tall` : 'row missing')
+  r.check('phone: the carry row stays inside the viewport', !!hud.carry && hud.carry.x + hud.carry.w <= 390,
+    hud.carry ? `right edge at ${hud.carry.x + hud.carry.w} of 390` : 'row missing')
+  await ppage.close()
+}
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)
