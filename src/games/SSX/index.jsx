@@ -316,9 +316,23 @@ const SSXGame = () => {
             scene.add(mesh)
             return { mesh, geo, pos, col, pts: [], head: null }
         }
-        const trail = mkTrail()
-        let trailFade = 0
-        let prevSpin = 0, prevFlip = 0, prevInvert = 0
+        // #7846 + scout-18: one ribbon per PLAYER seat. The single shared
+        // ribbon sampled rider 0 only, so in 2P seat 2's tricks wrote nothing
+        // — and the shared geometry was built against camera 1's basis with
+        // the lens cull tuned for camera 1 alone, so seat 2's viewport saw
+        // P1's airborne quads as near-lens sheets (the flat pale band with a
+        // straight top edge across the bottom of the right half). Each seat
+        // now owns a ribbon: its own sim state, its own chase cam for the
+        // width basis, and a proximity cull against EVERY live camera — a
+        // point within TRAIL_SAFE_M of any lens (and its neighbour, whose
+        // quad would bridge the gap straight across the lens) draws at zero
+        // alpha instead of smearing. CPU seats leave no ribbon, as before.
+        const TRAIL_SAFE_M = 3
+        const trails = []
+        const trailFor = (i) => {
+            if (!trails[i]) trails[i] = { ...mkTrail(), fade: 0, prevSpin: 0, prevFlip: 0, prevInvert: 0, epoch: null }
+            return trails[i]
+        }
 
         // speed streaks: additive points streaming past the camera over ~90 km/h
         const STREAKS = LITE ? 0 : 56
@@ -1339,78 +1353,108 @@ const SSXGame = () => {
             // #7846: the trail samples here — airborne AND actively turning,
             // flipping or grabbing writes one ribbon point behind the board per
             // sim tick; stop tricking and the ribbon ages out in ~1.8 s.
-            {
-                const dSpin = Math.abs(p.spin - prevSpin)
-                const dFlip = Math.abs(p.flip - prevFlip)
-                const dInv = Math.abs(p.invert - prevInvert)
-                prevSpin = p.spin; prevFlip = p.flip; prevInvert = p.invert
-                const tricking = p.air && (dSpin > 0.4 || dFlip > 0.4 || dInv > 0.4 || p.grab > 0)
+            // scout-18: one pass per PLAYER seat (see trailFor above) — seat 2
+            // writes its own ribbon from its own state against its own cam.
+            g.riders.forEach((r, i) => {
+                if (!r.isP) return
+                const st = trailFor(i)
+                // a new game restarts g.tick at 0 — stale points from the last
+                // heat would otherwise never age out (tick - t goes negative)
+                if (st.epoch !== g) { st.epoch = g; st.pts.length = 0; st.head = null; st.fade = 0 }
+                const rp = slopePos(g.course, r.s, r.x)
+                const dSpin = Math.abs(r.spin - st.prevSpin)
+                const dFlip = Math.abs(r.flip - st.prevFlip)
+                const dInv = Math.abs(r.invert - st.prevInvert)
+                st.prevSpin = r.spin; st.prevFlip = r.flip; st.prevInvert = r.invert
+                const tricking = r.air && (dSpin > 0.4 || dFlip > 0.4 || dInv > 0.4 || r.grab > 0)
                 if (tricking) {
                     // one point per sim tick, interpolated between the last
                     // sample and the board: at 60 fps that is one push per
                     // frame, but a software-rendered box running 10 fps would
                     // otherwise draw a stub instead of the full flight line.
-                    const hx = pp.x, hy = (p.air ? p.y : pp.y) - 0.22, hz = pp.z
-                    const lt = trail.head && g.tick - trail.head.t <= 3 ? trail.head : null
+                    const hx = rp.x, hy = (r.air ? r.y : rp.y) - 0.22, hz = rp.z
+                    const lt = st.head && g.tick - st.head.t <= 3 ? st.head : null
                     const elapsed = lt ? Math.max(1, g.tick - lt.t) : 1
-                    const c = p.over ? 4 : Math.min(3, p.chain)
+                    const c = r.over ? 4 : Math.min(3, r.chain)
                     for (let j = 1; j <= elapsed; j++) {
                         const f = j / elapsed
-                        trail.pts.push({
+                        st.pts.push({
                             x: lt ? lt.x + (hx - lt.x) * f : hx,
                             y: lt ? lt.y + (hy - lt.y) * f : hy,
                             z: lt ? lt.z + (hz - lt.z) * f : hz,
                             t: lt ? lt.t + j : g.tick, c,
                         })
                     }
-                    trail.head = { x: hx, y: hy, z: hz, t: g.tick }
-                    trailFade = 1
-                    if (trail.pts.length > TRAIL_MAX) trail.pts.shift()
+                    st.head = { x: hx, y: hy, z: hz, t: g.tick }
+                    st.fade = 1
+                    if (st.pts.length > TRAIL_MAX) st.pts.shift()
                 } else {
-                    trail.head = null
-                    if (trailFade > 0) trailFade = Math.max(0, trailFade - 0.045)
+                    st.head = null
+                    if (st.fade > 0) st.fade = Math.max(0, st.fade - 0.045)
                 }
-                while (trail.pts.length && g.tick - trail.pts[0].t > TRAIL_LIFE) trail.pts.shift()
-                const n = trail.pts.length
-                if (n >= 2 && trailFade > 0.02) {
-                    const e = camera.matrixWorld.elements
+                while (st.pts.length && g.tick - st.pts[0].t > TRAIL_LIFE) st.pts.shift()
+                const n = st.pts.length
+                if (n >= 2 && st.fade > 0.02) {
+                    // the seat's own chase cam gives the ribbon its width basis
+                    // and the behind-the-lens cull. The chase cam sits ~7 units
+                    // behind the board at launch (measured on the seed-7 crest
+                    // capture, #7846), not the ~20 a full-pull chase implies, so
+                    // the ribbon's head sat inside a wide depth ramp and the
+                    // fresh trick line faded to ~10% alpha — invisible over
+                    // snow. cull only what is at or behind the lens (closer
+                    // quads explode into foreground smears) and ramp the rest
+                    // in over a short window with a floor, so the ribbon reads
+                    // at the board and still emerges from the camera plane
+                    // instead of popping. scout-18: on top of that, EVERY live
+                    // camera gets the proximity cull — a quad inside
+                    // TRAIL_SAFE_M of any lens projects as a foreground sheet
+                    // in that lens's viewport, wherever the ribbon's owner is.
+                    const own = i === 1 && g.twoP ? camera2 : camera
+                    own.updateMatrixWorld()
+                    const e = own.matrixWorld.elements
                     const rx = e[0], ry = e[1], rz = e[2]
-                    // the chase cam sits ~7 units behind the board at launch
-                    // (measured on the seed-7 crest capture, #7846), not the ~20
-                    // a full-pull chase implies, so the ribbon's head sat inside
-                    // a wide depth ramp and the fresh trick line faded to ~10%
-                    // alpha — invisible over snow. cull only what is at or behind
-                    // the lens (closer quads explode into foreground smears) and
-                    // ramp the rest in over a short window with a floor, so the
-                    // ribbon reads at the board and still emerges from the camera
-                    // plane instead of popping.
                     const fx = -e[8], fy = -e[9], fz = -e[10]
                     const cx = e[12], cy = e[13], cz = e[14]
+                    const cams = g.twoP ? [camera, camera2] : [camera]
+                    const safe2 = TRAIL_SAFE_M * TRAIL_SAFE_M
+                    const near = new Uint8Array(n)   // 1 = inside a lens, 2 = bridges one
+                    for (let q = 0; q < n; q++) {
+                        const pt = st.pts[q]
+                        for (const c of cams) {
+                            const dx = pt.x - c.position.x, dy = pt.y - c.position.y, dz = pt.z - c.position.z
+                            if (dx * dx + dy * dy + dz * dz < safe2) { near[q] = 1; break }
+                        }
+                    }
+                    for (let q = 0; q < n; q++) if (near[q] === 1 && q + 1 < n) near[q + 1] = 2
+                    for (let q = n - 1; q >= 0; q--) if (near[q] === 1 && q - 1 >= 0) near[q - 1] = 2
                     let i0 = 0
                     while (i0 < n - 1 &&
-                        (trail.pts[i0].x - cx) * fx + (trail.pts[i0].y - cy) * fy + (trail.pts[i0].z - cz) * fz < 2.5) i0++
+                        (st.pts[i0].x - cx) * fx + (st.pts[i0].y - cy) * fy + (st.pts[i0].z - cz) * fz < 2.5) i0++
                     const span = n - 1 - i0
                     for (let i = i0; i < n; i++) {
-                        const pt = trail.pts[i]
+                        const pt = st.pts[i]
                         const k = span ? (i - i0) / span : 1   // 0 tail → 1 head
                         const w = 0.14 + 0.5 * k
                         const vz = (pt.x - cx) * fx + (pt.y - cy) * fy + (pt.z - cz) * fz
                         const vis = Math.min(1, Math.max(0, (vz - 2.5) / 8))
-                        const al = (0.35 + 0.65 * k) * (1 - (g.tick - pt.t) / TRAIL_LIFE) * trailFade * (0.3 + 0.7 * vis * vis)
+                        // a lens-close point draws nothing, and so does its
+                        // neighbour — the neighbour's quad would otherwise
+                        // bridge the cull straight across the lens.
+                        const al = near[i] ? 0 : (0.35 + 0.65 * k) * Math.max(0, 1 - (g.tick - pt.t) / TRAIL_LIFE) * st.fade * (0.3 + 0.7 * vis * vis)
                         const tint = TRAIL_TINT[pt.c] || TRAIL_TINT[0]
                         const cr = ((tint >> 16) & 255) / 255, cg = ((tint >> 8) & 255) / 255, cb = (tint & 255) / 255
                         for (let v = 0; v < 2; v++) {
                             const o = (i * 2 + v) * 3, oc = (i * 2 + v) * 4
                             const s = v ? w : -w
-                            trail.pos[o] = pt.x + rx * s; trail.pos[o + 1] = pt.y + ry * s; trail.pos[o + 2] = pt.z + rz * s
-                            trail.col[oc] = cr; trail.col[oc + 1] = cg; trail.col[oc + 2] = cb; trail.col[oc + 3] = al
+                            st.pos[o] = pt.x + rx * s; st.pos[o + 1] = pt.y + ry * s; st.pos[o + 2] = pt.z + rz * s
+                            st.col[oc] = cr; st.col[oc + 1] = cg; st.col[oc + 2] = cb; st.col[oc + 3] = al
                         }
                     }
-                    trail.geo.setDrawRange(0, span * 6)
-                    trail.geo.attributes.position.needsUpdate = true
-                    trail.geo.attributes.color.needsUpdate = true
-                } else trail.geo.setDrawRange(0, 0)
-            }
+                    st.geo.setDrawRange(0, span * 6)
+                    st.geo.attributes.position.needsUpdate = true
+                    st.geo.attributes.color.needsUpdate = true
+                } else st.geo.setDrawRange(0, 0)
+            })
 
             // snow spray: carving, landings, boost — powder density scales with speed
             // #791: the board's analog edge pressure drives spray and swish, not
@@ -2348,13 +2392,17 @@ const SSXGame = () => {
                 // QA bot can prove the air writes on screen; `launch` fires a
                 // deterministic takeoff (the same state fields the sim's own
                 // ollie/lip paths set) for visual captures.
-                trail: () => ({
-                    pts: trail.pts.length, fade: +trailFade.toFixed(2), draw: trail.geo.drawRange.count,
-                    head: trail.pts.length ? (() => {
-                        const v = (trail.pts.length - 1) * 2
-                        return { x: +trail.pos[v * 3].toFixed(2), y: +trail.pos[v * 3 + 1].toFixed(2), z: +trail.pos[v * 3 + 2].toFixed(2), a: +trail.col[v * 4 + 3].toFixed(2) }
-                    })() : null,
-                }),
+                trail: () => {
+                    const t0 = trails[0], t1 = trails[1]
+                    return {
+                        pts: t0 ? t0.pts.length : 0, fade: t0 ? +t0.fade.toFixed(2) : 0, draw: t0 ? t0.geo.drawRange.count : 0,
+                        pts2: t1 ? t1.pts.length : 0, fade2: t1 ? +t1.fade.toFixed(2) : 0, draw2: t1 ? t1.geo.drawRange.count : 0,
+                        head: t0 && t0.pts.length ? (() => {
+                            const v = (t0.pts.length - 1) * 2
+                            return { x: +t0.pos[v * 3].toFixed(2), y: +t0.pos[v * 3 + 1].toFixed(2), z: +t0.pos[v * 3 + 2].toFixed(2), a: +t0.col[v * 4 + 3].toFixed(2) }
+                        })() : null,
+                    }
+                },
                 launch: (pw = 5.4) => {
                     const r = g.riders[0]
                     // run phase only: firing mid-countdown fought the intro cam
@@ -2460,7 +2508,7 @@ const SSXGame = () => {
             disposables.forEach((d) => { if (d.dispose) d.dispose() })
             spray.geo.dispose(); spray.pts.material.uniforms.uMap.value.dispose(); spray.pts.material.dispose()
             for (const gr of grooves) { gr.geo.dispose(); gr.mesh.material.dispose(); scene.remove(gr.mesh) }
-            trail.geo.dispose(); trail.mesh.material.dispose(); scene.remove(trail.mesh)
+            for (const t of trails) { t.geo.dispose(); t.mesh.material.dispose(); scene.remove(t.mesh) }
             if (streaks) { streaks.geo.dispose(); streaks.pts.material.map?.dispose(); streaks.pts.material.dispose(); camera.remove(streaks.pts) }
             renderer.forceContextLoss()
             renderer.dispose()
