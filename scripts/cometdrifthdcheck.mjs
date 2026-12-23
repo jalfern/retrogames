@@ -4038,6 +4038,20 @@ if (!SKIP_BROWSER) {
     // runs: sustained seat -0.49, worst -0.73). The on-line seat is the
     // identity (first window); the spin seat stays #8542's law (the sample
     // excludes spinT > 0).
+    //
+    // Tick budgets, not wall-clock windows (load hardening, filed under the
+    // #10236 follow-up bug): under load the page's rAF fps collapses —
+    // measured on a loaded box: 27 off-line samples inside the old 3.2 s
+    // wall window, the SAME deep slide (lift 4.77u) sampled at a fifth the
+    // rate — and a frame-counted window then FAILS the shipped code for lack
+    // of samples, not law. Every phase below is budgeted in SIM ticks (the
+    // 60tps clock the scout's reproduction rides; the gas comment's own
+    // promise — "a slow CI box does not stretch the approach" — only holds in
+    // sim time) and each sampler closes when its tick COVERAGE is reached, so
+    // a slow box samples the same slide with fewer, wider samples instead of
+    // missing it. The measurement thresholds (16 on-line ticks / 60 grind
+    // ticks / -0.62 / -0.65 / -0.85 / 3.5u) are the calibrated ones,
+    // untouched.
     await new Promise((r) => setTimeout(r, 1500))
     const bSA = await launch()
     try {
@@ -4052,44 +4066,57 @@ if (!SKIP_BROWSER) {
         // reproduction waits on exactly this.
         await pageSA.waitForFunction(() => window.__cometHDTest.game().phase === 'race', null, { timeout: 30000 })
         await pageSA.keyboard.down('ArrowUp')
-        const gasAt = Date.now()
+        const gas0 = await pageSA.evaluate(() => window.__cometHDTest.game().tick)
         // the on-line window samples FIRST, at speed, on the line — the
-        // blend's off-line gate is false here and the seat is the identity
+        // blend's off-line gate is false here and the seat is the identity.
+        // Closes at 30 sim ticks of coverage (a sample's covered = the ticks
+        // since the previous sample; 1 on a 60fps box, wider under load).
         const runA = await pageSA.evaluate(() => new Promise((res) => {
             const t = window.__cometHDTest
             const out = []
-            let n = 0
+            let last = null; let cov = 0; let n = 0
+            const wall = Date.now()
             const s = () => {
                 const g = t.game()
                 const P = g.karts[0]
-                out.push({ y: t.kartNdc().y, off: !!P.offroad, spin: P.spinT })
+                const covered = last === null ? 1 : Math.max(1, g.tick - last)
+                last = g.tick
+                out.push({ y: t.kartNdc().y, off: !!P.offroad, spin: P.spinT, cov: covered })
+                cov += covered
                 n++
-                if (n >= 24) { res(out); return }
+                if (cov >= 30 || n >= 600 || Date.now() - wall > 60000) { res(out); return }
                 requestAnimationFrame(s)
             }
             requestAnimationFrame(s)
         }))
-        // the scout's R2 reproduction to the word: gas to 2.6 s total (wall
-        // time, so a slow CI box does not stretch the approach), then 2 s of
-        // right steer into the berm, throttle held through the slide
-        const gasLeft = 2600 - (Date.now() - gasAt)
-        if (gasLeft > 0) await new Promise((r) => setTimeout(r, gasLeft))
+        // the scout's R2 reproduction to the word: gas to 2.6 s of SIM
+        // (156 ticks), then 2 s (120 ticks) of right steer into the berm,
+        // throttle held through the slide
+        await pageSA.waitForFunction((n) => window.__cometHDTest.game().tick >= n, gas0 + 156, { timeout: 60000 })
         await pageSA.keyboard.down('ArrowRight')
-        await new Promise((r) => setTimeout(r, 2000))
+        const steer0 = await pageSA.evaluate(() => window.__cometHDTest.game().tick)
+        await pageSA.waitForFunction((n) => window.__cometHDTest.game().tick >= n, steer0 + 120, { timeout: 60000 })
         await pageSA.keyboard.up('ArrowRight')
+        // the slide window: closes at 90 ticks of off-line coverage (the
+        // 60-tick gate threshold plus margin), capped at 600 sim ticks /
+        // 2000 samples / 60 s wall so a slide that ends early still closes
         const runSA = await pageSA.evaluate(() => new Promise((res) => {
             const t = window.__cometHDTest
             const out = []
-            const end = performance.now() + 3200
-            let n = 0
+            let last = null; let t0 = null; let grindCov = 0; let n = 0
+            const wall = Date.now()
             const s = () => {
                 const g = t.game()
                 const P = g.karts[0]
-                const nd = t.kartNdc()
+                const covered = last === null ? 1 : Math.max(1, g.tick - last)
+                last = g.tick
+                if (t0 === null) t0 = g.tick
                 const seat = t.cameraSeat()
-                out.push({ y: nd.y, off: !!P.offroad, spin: P.spinT, lift: seat.pos[1] - seat.roadY })
+                const nd = t.kartNdc()
+                out.push({ y: nd.y, off: !!P.offroad, spin: P.spinT, lift: seat.pos[1] - seat.roadY, cov: covered })
+                if (P.offroad && P.spinT === 0) grindCov += covered
                 n++
-                if (n >= 320 || performance.now() > end) { res(out); return }
+                if (grindCov >= 90 || n >= 2000 || g.tick - t0 >= 600 || Date.now() - wall > 60000) { res(out); return }
                 requestAnimationFrame(s)
             }
             requestAnimationFrame(s)
@@ -4097,13 +4124,16 @@ if (!SKIP_BROWSER) {
         await pageSA.keyboard.up('ArrowUp')
         const onLine = runA.filter((s) => !s.off)
         const grind = runSA.filter((s) => s.off && s.spin === 0)
+        const ticksOf = (a) => a.reduce((x, s) => x + s.cov, 0)
+        const onLineTicks = ticksOf(onLine)
+        const grindTicks = ticksOf(grind)
         const worstOn = onLine.length ? Math.min(...onLine.map((s) => s.y)) : 0
         const worstGrind = grind.length ? Math.min(...grind.map((s) => s.y)) : 0
         const meanGrind = grind.length ? grind.reduce((a, s) => a + s.y, 0) / grind.length : 0
         const maxLift = grind.length ? Math.max(...grind.map((s) => s.lift)) : 0
-        ok(onLine.length >= 16 && worstOn >= -0.62, `the on-line seat keeps its shipped composition (${onLine.length} frames, worst NDC y ${worstOn.toFixed(2)} — the blend is the identity here)`)
-        ok(grind.length >= 60 && maxLift >= 3.5, `the grind seat engages the deep eye lift (${grind.length} off-line frames, lift peak ${maxLift.toFixed(2)}u above the road over the ~2.6u base seat — the scout's own slide read 4.8-5.0)`)
-        ok(meanGrind >= -0.65, `the sustained wall-ride seat keeps the kart mid-frame (mean NDC y ${meanGrind.toFixed(2)}; the block dead reads -0.86 — the kart hugs the bottom edge)`)
+        ok(onLineTicks >= 16 && worstOn >= -0.62, `the on-line seat keeps its shipped composition (${onLine.length} frames / ${onLineTicks} ticks, worst NDC y ${worstOn.toFixed(2)} — the blend is the identity here)`)
+        ok(grindTicks >= 60 && maxLift >= 3.5, `the grind seat engages the deep eye lift (${grind.length} off-line frames / ${grindTicks} ticks, lift peak ${maxLift.toFixed(2)}u above the road over the ~2.6u base seat — the scout's own slide read 4.8-5.0)`)
+        ok(meanGrind >= -0.65, `the sustained wall-ride seat keeps the kart mid-frame (mean NDC y ${meanGrind.toFixed(2)} over ${grindTicks} grind ticks; the block dead reads -0.86 — the kart hugs the bottom edge)`)
         ok(worstGrind >= -0.85, `the worst slide frame stays composed (NDC y ${worstGrind.toFixed(2)}; the block dead reads -0.98 — one pixel from the bottom edge, and the scout's own frame 08 lost the kart entirely)`)
     } finally {
         await bSA.close()
