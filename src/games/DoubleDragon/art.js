@@ -972,12 +972,15 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
     // #5342: worn wheel-ruts — two faded tracks down the band with seeded wobble
     // and gaps, so the grey has a direction and a history at cabinet scale
     for (const ry of [DEEP_TOP + 22, DEEP_TOP + 62]) {
-        ctx.fillStyle = 'rgba(16,18,28,0.46)'
+        ctx.fillStyle = 'rgba(16,18,28,0.58)'
         for (let gx = 0; gx < W; gx += 2) {
             const wx = gx + camX
             if (R(Math.floor(wx / 24) + ry * 3) < 0.22) continue
             const wob = Math.round(R(Math.floor(wx / 6) + ry) * 2) - 1
-            ctx.fillRect(gx, ry + wob, 2, 1)
+            // #10205: two rows, not one — a 1 px rut vanishes at the cabinet
+            // upscale the way the old grain did (#5342), so the track carries
+            // direction at play scale; the seeded gaps keep it worn, not lined
+            ctx.fillRect(gx, ry + wob, 2, 2)
         }
     }
     // #8671: the crowd's worn lane — traffic and brawls polish the asphalt
@@ -989,7 +992,10 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
             const wx = Math.floor((gx + camX) / 6)
             const r = R(wx * 17 + gy * 7)
             if (r > 0.6) {
-                ctx.fillStyle = r > 0.85 ? 'rgba(12,14,22,0.30)' : 'rgba(16,18,28,0.18)'
+                // #10205: one perceptual step lifted — at 0.30/0.18 the mottle
+                // sat under the grain noise floor at 1280x720 and the trodden
+                // lane never read against the stock sheet outside the band
+                ctx.fillStyle = r > 0.85 ? 'rgba(12,14,22,0.38)' : 'rgba(16,18,28,0.24)'
                 ctx.fillRect(gx, gy, 4, 2)
             }
         }
@@ -1024,10 +1030,20 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
     for (let i = 0; i < 4; i++) {
         let wx = 210 * i + 60 + Math.round(R(i * 23 + 9) * 80)
         let wy = DEEP_TOP + 8 + Math.round(R(i * 19 + 4) * (H - DEEP_TOP - 24))
-        ctx.fillStyle = 'rgba(14,16,26,0.5)'
+        ctx.fillStyle = 'rgba(14,16,26,0.62)'
         for (let s = 0; s < 22; s++) {
             const sx = Math.round(wx - camX)
-            if (sx > -2 && sx < W + 2) ctx.fillRect(sx, wy, 1, 1)
+            if (sx > -2 && sx < W + 2) {
+                ctx.fillRect(sx, wy, 1, 1)
+                // #10205: a moon-side tick every few steps — the yard's lit-rim
+                // language (#7365) on the crack, so the walk reads at 1x instead
+                // of dissolving into the grain
+                if (s % 7 === 3) {
+                    ctx.fillStyle = 'rgba(96,102,126,0.22)'
+                    ctx.fillRect(sx, wy - 1, 1, 1)
+                    ctx.fillStyle = 'rgba(14,16,26,0.62)'
+                }
+            }
             wx += R(i * 31 + s) > 0.45 ? 1 : 0
             wy += R(i * 37 + s * 2) > 0.66 ? 1 : (R(i * 41 + s) > 0.82 ? -1 : 0)
             if (s === 9) { wx += 1; wy += 1 }
@@ -1043,11 +1059,15 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
         const py = DEEP_TOP + 10 + Math.round(R(i * 7 + 3) * (H - DEEP_TOP - 28))
         const pw = 26 + Math.round(R(i * 13) * 22)
         const x0 = Math.round(sx - pw / 2)
-        // primary wear band — faded, low-alpha, thin
-        ctx.fillStyle = 'rgba(14,16,26,0.22)'
+        // primary wear band — #10205: lifted to a tone step (0.34) with an
+        // inner darker band, so a patch reads as resheeted asphalt at play
+        // scale instead of a whisper under the grain noise floor
+        ctx.fillStyle = 'rgba(14,16,26,0.34)'
         ctx.fillRect(x0, py, pw, 3)
+        ctx.fillStyle = 'rgba(10,12,20,0.26)'
+        ctx.fillRect(x0 + 2, py + 1, pw - 4, 2)
         // worn top edge — a hair of lighter asphalt, unevenly dashed
-        ctx.fillStyle = 'rgba(96,102,126,0.20)'
+        ctx.fillStyle = 'rgba(96,102,126,0.30)'
         for (let d = 0; d < pw; d += 4) {
             if (R(i * 31 + d) > 0.35) ctx.fillRect(x0 + d, py - 1, 3, 1)
         }
