@@ -33,16 +33,17 @@
     ]
   },
   "RType": {
-    "last": "2026-12-23T02:55:00Z",
-    "found": 1,
-    "note": "scout round 18 (#10225, slot b): Dobkeratops gate re-hunt found 1 player-visible gap - the cabinet's maw fired from an empty throat: the 1987 strategy book's law is 'move out of the way of the snake which fires out of its mouth', and no snake/cyst/gomander existed anywhere in the port (zero grep hits), so the boss verb the cabinet teaches was missing. Shipped the MOUTH TENANT: a serpent riding the maw's own clock - the head bares at the peek stretch on 'opening' (the telegraph, plus a dobksnake cry), the body runs out to full stretch on the gape, the closing swallows it home inside 20 of its 30 ticks; sealed throat, empty field. Contact-only body (both seats, kill reason 'snake'; the sim's snakeParts() is the one source of truth for collision and draw); fires NO new bullets - the maw's fan stays the maw's answer; the 26-hits-of-appetite law and the mass beyond the gate untouched (#9199). Geometry law mirrors #10195: the station pocket left of the head is blind side (the head reaches screen x 98 at the station, the pilot's station is 52), so the winnable autopilot proof holds with no brain change. 8 new laws; rtypecheck 520/520. Fixture: setup({plantDobk, snakeDobk}) + the DOBK TENANT button on the fixture tour; shots 05/06 desktop, 07/08 phone legs.",
+    "last": "2026-12-23T04:18:56Z",
+    "found": 0,
+    "note": "scout round 19 (#10256, slot c): fresh-hunt surfaces only (rounds 12-18 closed surfaces untouched) - desktop real-keys leg-1 run (colony walls solid, score+1-up economy, PILOT OUT/SEAT 2 handoff, continue-window law), phone 390x844 pad leg, invulnerable-rig photographs of Phase-1/Phase-2/gate/road-gate/beyond/loop-2 ramp; found 0. Ruled out: the empty field in fixture boss shots (unlocked camera leaves the hull off-screen right - rig artifact), phone letterbox (house standard), the OUTER SPACE banner over the colony (wording), colony solidity + score/1-up/HI (present). The death-cascade frame's pink/white field bar attributed to the charge/lance shot renderers' palette (#ff2a5a / #fff6d8 / #ffd23c) - a shot in flight, canon, not a defect.",
     "issues": [
       "#9996",
       "#10002",
       "#10038",
       "#10127",
       "#10149",
-      "#10225"
+      "#10225",
+      "#10256"
     ]
   },
   "Arkanoid": {
