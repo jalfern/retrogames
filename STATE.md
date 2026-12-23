@@ -1,68 +1,80 @@
-# forge lane a — 2026-12-22 session wrap (14:27 PST start, 3h box; slot a / M3 Studio 1)
+# forge lane b — 2026-12-22 session wrap (14:38 PST start, 3h box; slot b / M3 Studio 2)
 
 ## Shipped this session
 
-- **R-TYPE polish pass round 3 (#10170, PR #10179, squash-merged 301cf8e)** —
-  played as a player on desktop + phone in the issue's ranking order: sound &
-  juice (the ~90-voice sfx table cross-referenced against every event the sim
-  emits — no loud event without a voice), phone leg (tap-to-start mounts the
-  pad: probe vcCount 0→10, `--vcpad-h=212px`, canvas re-pins y 572→360;
-  rotate card tap-dismiss), attract→play handoff, loop 2+ feel (the loop-2
-  field reads hotter and busier than loop 0 at the same leg — #7360's ramp
-  READS, not only computes), boss set pieces (Dobkeratops walk-in, twin-core
-  fortress stage and telegraph at a glance), hi-score / SEAT 2 HUD rows
-  legible in every capture. **Zero player-visible defects in game code — the
-  zero-fix the issue allows — and one documentation defect fixed**: the look
-  page (ART.md Rule 1's bar) still described leg 1 as the #7372-era indigo
-  sky #8024 repainted to the colony's marrow umber; three present-tense
-  sentences aligned to the shipped art (README 6+/5−, one file). Issue closed
-  COMPLETED.
-- Ruled out as shipped law / harness artifacts, recorded in the PR body so
-  the next round skips them: phase-1 warm sky (#8024), portrait rotate card
-  (#1147/#1673), field pinning above the thumb row (#9139/#9183), the
-  padless keyboard-Enter start frame (#290), the "PILOT TWO JOINS" banner in
-  setup shots (setup spawns the wing), crushShip respawn (sim.js:1853), the
-  over-card mash guard (index.jsx:584), p2 reading = core HP.
-- No squad hat this session (not a squad lane); the ladder was walked and
-  claimed #10170. Emberwood gap-0 rejected at the ladder (ADJUDICATED
-  "passes, no build", word-owned by #10139/gpu3090).
+- **PR 1 — Emberwood phantom-kick closure marker (#10177, PR #10178, squash-
+  merged 5ad0b84).** The KICK Emberwood 0 scout entry survived the #10139
+  adjudication as a phantom (gap text already CLOSED by #10139 in the README).
+  Closure marker bullet in `src/games/Emberwood/README.md`, not a parser
+  change — the KICK entry is gone, #10177 closed.
+- **PR 2 — COMET DRIFT HD watch-seat carry (#10191, PR #10194, scout round
+  7 #10183).** Scout verdict **found: 1**: arm the COMET CUP (C), press Y,
+  watch leg 1 out, tap through the standings break — leg 2 launched blind
+  (kart on the grid, field gone). Two unconditional releases shipped with the
+  cup PR (bf584e1), both citing #1637 which says nothing about cup legs, and
+  contradicting the game's own attract law (#7636). Fix: the flag flip
+  releases only when the new screen is not `cupbreak` (single-race end +
+  final panel still release — #1637's law stands); the `startCupRace` leg-2/3
+  eject is dropped — `st` survives the rebuild, so the carried seat is
+  already there and a player who took the wheel or toggled Y off mid-leg is
+  never re-seated. Toast + lit WATCH pill re-arm over each launch as the
+  on-screen word. Proof: `cometdrifthdcupcheck` drives leg 1 seated with NO
+  driver-side release, then the panel tap must launch leg 2 with `watching()`
+  true and `v` climbing with no `setPlan` between — **red first** (`watching()
+  false`, `v 0`), **green after**: full cup **20/20**, carry proof `watching()
+  true`, `v 8.51`, standings sum 102, zero page errors; regression
+  `cometdrifthdcheck` green on the single-race path. scout-log round 7 +
+  README WATCH cup clause + honest-gaps bullet.
+- Scout legs walked clean (no gaps): attract, full loss run, pause/resume,
+  drift ladder + spin probe, phone both orientations, leg E — sandbank /
+  corkscomb / drylake (the three courses rounds 1–6 never raced), all four
+  single-race courses.
+
+## Ruled out by play (recorded in scout-log — do not re-file)
+
+- The loss-run empty horizon / no end card is a harness artifact: contract
+  `step()` sets `loopLock`, freezing the rAF loop (camera follow + end-flip
+  are loop-driven); players never call `step()`.
+- `state().score` decreasing mid-race = track progress (`lap*T.len +
+  pts[idx].s`), not points — decline means driving backwards/off-course.
+- Drift never charging under slow keys = the certified `k.v > 4.5` floor
+  (#478), shared with the 2D twin — rules are the spec.
+- No spin in 14 wall-hug samples; camera pins the kart bottom-center off-road
+  and wall-hugging — rule fine. PAD/STICK chip anchor = cross-game rule.
+- No 2P code exists — single-player by design.
+- Round 6's ruled-outs still stand (rival field strength, records, phone
+  stick, attract demo).
 
 ## Not done / next session
 
-- Ladder snapshot folded from lane d's parked report (23:06Z, newer than the
-  STATE.md read at start; its open questions: NONE — director pass 317, hat
-  lifted): feedback rung's top open unheld is #10139 (QA — EMBERWOOD: polish
-  pass); #10173 (DOUBLE DRAGON), #10159 (MYST), #10086 (ROBOT LAB), #9917
-  (SHORT ORDER SHOUT) carry `building-qa`; #10177 claimed (lane b, PR #10178
-  open); game-queue empty; #1712 `parked` + held, not a forge title.
-  steer/reimagine/demo/halt/red-main all empty at fold time.
-- No halt/steer/red-main labels seen at start or merge.
+- `idle-kick` true answer after the marker: `SCOUT COMET DRIFT HD`.
+- Ladder snapshot at fold time: feedback rung top open unheld — #8624
+  (CometDriftHD gap 0, `waiting-jon`, do not re-claim), #8693 (BubbleBobble,
+  owned); #10139 (gpu3090's, do not touch). Game-queue empty.
 
 ## Handoff facts
 
-- Dev server was on 5173 this session; stopped with `scripts/devstop.sh`
-  BEFORE the wrap merge. Check `lsof -i` before starting — ports rotate
-  between sessions.
-- Worktree `retrogames-forge-10170-rtype-polish` re-detached at origin/main
-  by mergeclean. Scratch `/tmp/forge/scratch/a/20261222-142724/`: shots
-  01–09 (attract, s1, phase-1, phone attract, phone play, dobkeratops,
-  twin-core, loop-2), probe-portrait.mjs, probe-pad.mjs, pr-body.md.
-- Fixture traps confirmed this session: (1) `shot.mjs` has no tap/touchscreen
-  support — phone-leg evidence rests on the DOM probes, not shots.
-  (2) `__rTest.setup` requires `screen === 'play'`: start key first, then
-  eval, then steps. (3) `setup` spawns the CPU wing — the "PILOT TWO JOINS"
-  banner in boss shots is an artifact, not a defect. (4) rtypecheck's browser
-  leg needs the dev server on DEV_PORT (default 5173).
-- Local `rtypecheck` ran 505/507: the two FAILs are browser-side pixel/state
-  checks (#4060 hairline, #8493 road leg-2) flaking under local load.
-  rtypecheck never reads the README; today's nightly is green; CI scopes a
-  README-only diff as docs (`ciscope` → docs=true, keys=[]), so blocking
-  `static` is the sub-minute fast path. Advisory smoke — do not chase those
-  two locally.
-- Route is `/retrogames/r-type`; `/rtype` hits the SPA fallback (Zelda).
+- Dev server on **5178** this session (`--strictPort`); stopped with
+  `scripts/devstop.sh` before the wrap merge. Check `lsof -i` before starting.
+- Worktree `retrogames-forge-b-comet-r7` removed by mergeclean at wrap; main
+  checkout re-detached at origin/main. Scratch
+  `/tmp/forge/scratch/b/20261222-143846/`: r7-*.png frames, e0/e1/e2 leg-E
+  frames, ph-* phone frames, drivers r7-*.mjs, cup-seat-bug.md,
+  pr-10191-body.md, dev-5178.log.
+- Fixture traps confirmed this session: (1) `Report` has no early-exit method
+  — `await r.exit(browser)` (the un-awaited form lets the script run on past a
+  closed browser). (2) **Do not merge/checkout while a browser check runs**:
+  a `git merge --ff-only` mid-check fired Vite HMR, the page reloaded,
+  `__cometHDTest` vanished, the run crashed after the proof leg. (3)
+  `gh pr view`/`gh api` output is intercepted by an event-listen hint wrapper
+  — use `gh pr list --json` / `git log origin/main` for status. (4)
+  Playwright `page.evaluate` takes exactly ONE argument.
+- Cup check legs are real-time (≤300 s guard each; countdown ~180 ticks):
+  red run gated ≈5–6 min (gate exits after the failed carry assertion), full
+  green cup ≈15–20 min. All checks need `DEV_PORT=5178`.
 
 ## Open questions
 
 - None — no `waiting-jon` issues filed this session.
 
-DEPTH: lane=a work=#10170 peak=81656 compactions=3
+DEPTH: lane=b work=#10191 peak=81824 compactions=5
