@@ -1822,3 +1822,58 @@ orientations. Zero pageerrors across every run.
   `codes()` are not the play seed's. Read the codes after the first Enter, or
   every dial in the leg answers the wrong save (this round's first Channelwood
   attempt walked the dials off the attract seed).
+
+## Scout notes (SCOUT MYST rotation #23, #10390, slot a, 2026-12-23): found: 0
+
+The island was played as a player would on both form factors: the v3 driver's
+desktop leg (attract on cold load, real-key start, the dock walk, spot picks on
+real clicks) and the phone leg (390x844 portrait with the rotate card, 844x390
+landscape with the stick pad on a real touch), zero pageerrors across every
+run. Six stumble surfaces were chased to ground this round and all six
+resolved — recorded so round 24 does not re-hunt them:
+
+1. **The message band's bottom strip looked like a tap dead zone — it is not,
+   by measurement.** The band (`pointer-events: auto`, painted over the canvas,
+   while the pointer handlers live on the canvas alone) covers the bottom 52px,
+   and on desktop no pad ever shows to lift it. probe6 scanned all 112 poses
+   (28 nodes x 4 turns) on desktop 1280x720 and landscape 844x390 (pad forced
+   visible by a real touch): the worst burial of any spot's projected geometry
+   is 31% — the bottom edge of selChair's loose bounding box on the phone — and
+   zero spots are >=60% buried (desktop max 17%, mechRoom's step-plate edge).
+   The band clips bounding-box edges; every spot's dressed, visible face stays
+   clickable. With the pad drawn, `--vcpad-h` lifts the band above it (#8920),
+   so the pad-hidden-over-raw-view state coexists with the band only until the
+   first touch — and the first touch is what shows the pad.
+2. **The cave seam that will not open is the obsNote gate, by design.** The
+   rocketDoor spot reads `need: 'obsNote'` (state.js) — the observatory's
+   pinned note (#10314) opens the seam, and the full chain (observatory → seam
+   → silo → ignite → ride) is pinned by mystplay and mystcheck. A probe that
+   skips obsNote and clicks the seam three times gets NO-CHANGE; that is the
+   progression law, not a gap.
+3. **Portrait's degraded frame is the declared mode**, not a readability gap:
+   RotateHint (#1147) is click-through and answers on the first tap.
+4. **The stick zone's left-half turns-and-steps instead of picking** is the
+   #384 floating-stick behavior already recorded as a deferred cross-game
+   finding in "Phone tap targets" (#10159) — not new.
+5. **The cave's flat wall** is #10326 item 3's surface, owned by the gpu3090
+   lane's view-pass work — not a scout build target.
+6. **The degenerate 48432px fall-plane pick and the nav desync after a
+   NO-CHANGE outCabin** the drivers reported were tooling artifacts of
+   probe-side pick calls, not player-visible surfaces; real-input legs never
+   produced them.
+
+No game code is owed. A scout finding nothing says so and ships the record.
+
+Driver notes for the next rotation:
+
+- The harness `launch` shares one browser profile: a page opened after an
+  earlier run can resume that run's save (#7193) — probe5's "dock" page came up
+  in the cave and a dock tap read back `node=cave`. Clear storage or assert the
+  arrival node before trusting a cross-page result.
+- `--vcpad-h` reads 0px until the first touch (the pad is hidden on keyboard
+  by law). Force the pad with `touch: true` plus one real tap before measuring
+  band geometry, or you measure the pre-touch layout.
+- `pickAt` runs the thumb rescue ON (#10159, fallback=true): picks inside the
+  letterbox bars at the screen edge are rescue artifacts, not geometry. A
+  geometry scan should read `__mystTest.tapBoxes()` (pure boxes, no rescue),
+  which is what probe6 used.

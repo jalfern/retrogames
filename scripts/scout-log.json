@@ -137,16 +137,17 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-23T11:40:00Z",
-    "found": 2,
-    "note": "scout (SCOUT MYST rotation #22, #10331, slot c): played as a player on desktop and phone (touch, both orientations) — attract watch, real-key turns/focus, real-mouse stele+panel clicks, 28-node sweep with a five-turn hotspot census (no dead node: bare spots ride pick planes), the full 156-beat solve (four Ages, six panels, both books, Atrus card + restart), WATCH + takeover, phone legs; 91 messages, 0 pageerrors. Found: the ground wore flat colour patches — the 400-unit terrain field took its fbm map at repeat 1 (coarse octave 16-25 units), every facet one flat colour, the beach patchwork under the opening markers; BUILT same session: clone+repeat 20 + anisotropy 8 in terrainField (grain at player scale, palette untouched), mystcheck pin mutation-proved (red at 1244/1, green 1245/0). Carried open: the beach foreground's smooth pale quads survive hide(400) and hide(96) — a third flat layer neither the heightfield nor the chop; named-but-unbuilt with the layer-hide evidence.",
+    "last": "2026-12-23T14:40:00Z",
+    "found": 0,
+    "note": "scout (SCOUT MYST rotation #23, #10390, slot a): played as a player on desktop and phone (v3 driver legs — real keys, real touch, real clicks, 0 pageerrors); six stumble surfaces chased to ground — the message band's bottom strip disproved as a tap dead zone by a 112-pose geometry scan on both form factors (worst burial 31% = selChair's loose bbox edge on the phone, desktop max 17%, nothing >=60% buried; every spot's dressed face stays clickable, and --vcpad-h lifts the band above the pad whenever it is drawn), the cave seam's refusal = the obsNote progression gate by design (chain pinned by mystplay/mystcheck), portrait's degraded frame = the declared mode (#1147), the stick zone's left-half = the deferred #10159 finding, the cave's flat wall = #10326-3's gpu3090-owned surface, the degenerate 48432px pick + nav desync = driver artifacts. found: 0 — record shipped, no game code owed.",
     "issues": [
       "#10011",
       "#10012",
       "#10097",
       "#10146",
       "#10314",
-      "#10331"
+      "#10331",
+      "#10390"
     ]
   },
   "BigLoop": {
