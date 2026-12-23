@@ -1421,7 +1421,46 @@ const MystGame = () => {
           scene.fog.color.copy(fogC); scene.fog.near = fogN; scene.fog.far = fogF
           return out
         },
-        // #10159 — tap targets, measured: every visible hot mesh's box
+        // #10243 — the motion census, as a gate: hash each view's arrival frame
+        // at two world instants (the round-20 scout's t+1.3s / t+3.6s law) — a
+        // view whose two hashes match wears no living mechanism. The anim law
+        // is pure in t, so applying it at t1 then t2 and rendering is exactly
+        // what the loop would show at those instants; the live clock is handed
+        // the world back after, so the next frame is untouched.
+        motion: (ids, t1 = 1.3, t2 = 3.6) => {
+          const c2 = document.createElement('canvas')
+          c2.width = 160; c2.height = 90
+          const g2 = c2.getContext('2d')
+          const cam = new THREE.PerspectiveCamera(72, VW / VH, 0.1, 2000)
+          const fogC = scene.fog.color.clone(), fogN = scene.fog.near, fogF = scene.fog.far
+          const hash = () => {
+            g2.drawImage(renderer.domElement, 0, 0, 160, 90)
+            const d = g2.getImageData(0, 0, 160, 90).data
+            let h = 2166136261
+            for (let i = 0; i < d.length; i += 4) { h ^= d[i]; h = Math.imul(h, 16777619); h ^= d[i + 1]; h = Math.imul(h, 16777619); h ^= d[i + 2]; h = Math.imul(h, 16777619) }
+            return h >>> 0
+          }
+          const out = {}
+          for (const id of ids) {
+            const n = NODES[id]
+            cam.position.set(NODE_IX[id] * GAP + n.pos[0], n.pos[1], n.pos[2])
+            cam.rotation.set(0.02, Math.PI + THREE.MathUtils.degToRad(n.yaw), 0)
+            if (n.pitch) cam.rotateX(n.pitch)
+            cam.updateMatrixWorld(true)
+            const at = atmosphere(id)
+            scene.fog.color.set(at.fog.color); scene.fog.near = at.fog.near; scene.fog.far = at.fog.far
+            for (const a of anim) a.f(t1)
+            renderer.render(scene, cam)
+            const h1 = hash()
+            for (const a of anim) a.f(t2)
+            renderer.render(scene, cam)
+            const h2 = hash()
+            out[id] = h1 !== h2
+          }
+          scene.fog.color.copy(fogC); scene.fog.near = fogN; scene.fog.far = fogF
+          for (const a of anim) a.f(wt)
+          return out
+        },
         // projected into client css px (the same letterbox math pick() runs),
         // so a phone-scale check can name the spots too thin for a thumb and
         // prove the rescue turns a near-miss into a hit.

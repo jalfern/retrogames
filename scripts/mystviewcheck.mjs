@@ -181,5 +181,19 @@ const sweep = await page.evaluate(() => window.__mystTest.pickSweep())
   r.check('views: stairTop and cliffPath draw every pose their cone points at', coneDark.length === 0,
     coneDark.length ? `cone-listed but not drawn — e.g. ${coneDark.slice(0, 5).join(', ')}` : 'stairTop + cliffPath: all poses draw their cone spots')
 }
+// #10243 — the motion census, as a gate. The round-20 scout (#10211) froze a
+// hash census: 24 of 28 views breathe; cabin, selGate, selTop and
+// stoneObservatory stood still — views wearing no living mechanism, against
+// the look page's promise ("one living mechanism breathing in it"). The candle
+// now breathes over the safe, the terrace wears the wind, the summit's slot
+// gear turns, and the ridge wheels the anchoring's gull ring. This leg owns
+// the law for ALL 28: every view's arrival frame must differ between the
+// scout's two instants — a frozen view is a view that stopped breathing.
+{
+  const motion = await page.evaluate((ids) => window.__mystTest.motion(ids), Object.keys(NODES))
+  const frozen = Object.entries(motion || {}).filter(([, moved]) => !moved).map(([id]) => id)
+  r.check('views: every view breathes (motion census)', frozen.length === 0,
+    frozen.length ? `frozen at t+1.3s vs t+3.6s — e.g. ${frozen.slice(0, 5).join(', ')}` : 'all 28 views move between the census instants')
+}
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)

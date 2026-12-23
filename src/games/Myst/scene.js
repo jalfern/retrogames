@@ -1359,7 +1359,9 @@ const BUILDERS = {
     }
     crate(g, 1.9, 0.3, 1.2, 0.9, 0.5); barrel(g, -2.2, 0.4, -1.2, 0.6)
     mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.3), mat(TX.wood, { color: 0xe8dcc0 }), 1.2, 1.95, -2.1, g).userData.noPick = true
-    const cflame = mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffe9a0, emissive: 0xffb040, emissiveIntensity: 1.5 }), 1.2, 2.16, -2.1, g)
+    // #10243 — the flame's flicker flag was real but its material was opaque:
+    // the opacity beat had nowhere to land. transparent lets the flame pulse.
+    const cflame = mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffe9a0, emissive: 0xffb040, emissiveIntensity: 1.5, transparent: true }), 1.2, 2.16, -2.1, g)
     cflame.userData.flicker = true; cflame.userData.noPick = true
     // #8203 — the workshop's three sources: the candle over the safe, a shelf
     // lamp over the link stones, and a room fill so the planks read as walls.
@@ -1372,6 +1374,10 @@ const BUILDERS = {
     // read as planks. The room is dim wood with warm pools, as the look page
     // promises ("a dusk-lit place with one living mechanism breathing in it").
     const candleLit = new THREE.PointLight(0xffc98e, 2.0, 8); candleLit.position.set(1.2, 1.9, -1.9); g.add(candleLit)
+    // #10243 — the candle breathes: the light flicker law is now base-relative,
+    // so the pool flickers around its own #8774 seat (amp 0.5 — never the
+    // 0-trough that would drop the safe's hot spot under the light law's 0.25).
+    candleLit.userData.flicker = true; candleLit.userData.flickerBase = 2; candleLit.userData.flickerAmp = 0.5
     const shelfLit = new THREE.PointLight(0xffe2b8, 2.0, 5.5); shelfLit.position.set(-1.6, 1.85, 1.2); g.add(shelfLit)
     const roomFill = new THREE.PointLight(0xdb9a60, 0.9, 9); roomFill.position.set(0, 1.7, 0); g.add(roomFill)
   },
@@ -1563,7 +1569,9 @@ const BUILDERS = {
     door.userData.spot = 'backThrone'
     mesh(new THREE.CylinderGeometry(0.3, 0.34, 3, 7), mat(TX.wood), -8, 4.65, 0, g).rotation.z = 1.5
     boulder(g, TX.selen, -9.5, 4.9, 3, 1.4, 0.4); boulder(g, TX.grey, 9.8, 5.1, -8, 1.2, 1)
-    tuft(g, -7.5, 4.44, -4, 1.3, 0x2f6a44); tuft(g, -6.5, 4.44, -8, 1, 0x2f6a44); tuft(g, 8.8, 4.44, 1, 1.2, 0x2f6a44)
+    // #10243 — the terrace wears the wind: the tufts lean on the #8681 law
+    // (each seat its own hashed beat), the breath between the storm's strikes.
+    tuft(g, -7.5, 4.44, -4, 1.3, 0x2f6a44, 0.09); tuft(g, -6.5, 4.44, -8, 1, 0x2f6a44, 0.085); tuft(g, 8.8, 4.44, 1, 1.2, 0x2f6a44, 0.1)
   },
   selTop(g) {
     // camera at [0,9.5,-6] on the summit ledge facing +z: the rock wall with
@@ -1604,7 +1612,10 @@ const BUILDERS = {
     // everything mounted at z descending toward the camera so nothing buries
     // the pickable torus behind its own backing slab
     const slot = mesh(new THREE.BoxGeometry(2.6, 2.6, 0.4), mat(TX.stoneD), 0, 10.6, 1.4, g); slot.userData.noPick = true
-    const gearW = gear(g, TX.brass, 0.95, 0, 10.6, 1.05, 0, null, { z: 1.25 })
+    // #10243 — the slot's gear turns: the summit's living mechanism, slow as
+    // the tower's brass. Take it (takeGear) and the mech scales it out — the
+    // slot stands still once the mountain gives up its part.
+    const gearW = gear(g, TX.brass, 0.95, 0, 10.6, 1.05, 0.25, null, { z: 1.25 })
     gearW.userData.spot = 'takeGear'; gearW.userData.landmark = 'selGear'; gearW.userData.mech = 'selGear'; gearW.userData.noPick = false
     gearW.userData.hub.userData.mech = 'selGear'
     gearW.userData.hub.userData.landmark = 'selGear'
@@ -1698,6 +1709,11 @@ const BUILDERS = {
       mesh(new THREE.BoxGeometry(0.5, 1, 0.5), mat(TX.grey), px, groundHeight(px, pz, 'stoneObservatory') + 0.5, pz, g).userData.noPick = true
     }
     boulder(g, TX.grey, -9, 5.6, -2, 1.4, 0.6); boulder(g, TX.grey, 9.4, 5.6, -3, 1.5, 1.1)
+    // #10243 — the ridge wears the island's lantern: the watch-lamp beside the
+    // dome gutters on the flicker law (#8687 item 1's wash rides the glass),
+    // the frame's one warm source — the dome's keeper left it lit. The gull
+    // rings stay home (mystcheck's bird law: the ridge keeps its own sky).
+    lantern(g, 2.4, groundHeight(2.4, 0.6, 'stoneObservatory'), 0.6)
   },
   rocketSilo(g) {
     // #1010 — the rocket, standing in its shaft under the cliff. The floor is
@@ -2220,7 +2236,12 @@ export function buildWorld(ids) {
       // behind shimmers on the fronds' own 3.7 Hz beat — cold green, barely
       // there, the tell the frame can see when the spot promises the flicker.
       if (o.userData.shimmer != null) anim.push({ o, f: (t) => { o.material.opacity = 0.03 + 0.09 * Math.abs(Math.sin(t * 3.7 + o.userData.shimmer)) } })
-      if (o.isLight && o.userData.flicker) anim.push({ o, f: (t) => { o.intensity = 6 + 4 * Math.sin(t * 9.1) + 2 * Math.sin(t * 23.3) } })
+      // #10243 — the light's flicker is base-relative: the hearth and the
+      // Spectator glow keep their absolute 6±6 beat (flickerBase defaults to
+      // 6, amp to 1 — the same formula), but a light that declares its seat
+      // flickers around IT, so the cabin's candle pool breathes without ever
+      // blowing the room back out (#8774).
+      if (o.isLight && o.userData.flicker) anim.push({ o, f: (t) => { const b = o.userData.flickerBase ?? 6; const a = o.userData.flickerAmp ?? 1; o.intensity = b * (1 + a * ((4 / 6) * Math.sin(t * 9.1) + (2 / 6) * Math.sin(t * 23.3))) } })
       if (o.userData.fall) anim.push({ o, f: (t) => { if (o.material.map) { o.material.map.offset.y = (t * 0.8) % 1 } } })
       if (o.userData.twinkle) anim.push({ o, f: (t) => { o.material.size = 0.1 + 0.06 * Math.sin(t * 2.1) } })
     if (o.userData.twinkleStar != null) anim.push({ o, f: (t) => { o.material.emissiveIntensity = 1.5 + 0.55 * Math.sin(t * 1.35 + o.userData.twinkleStar * 1.7) } })

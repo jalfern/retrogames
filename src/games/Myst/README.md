@@ -1695,6 +1695,20 @@ library can turn to. What the round turned up:
   against t+3.6s across all 28 nodes: 24 breathe; cabin, selGate, selTop and
   stoneObservatory stand still. The look page promises one living mechanism
   per world; these four wear none.
+- **Fixed by #10243 — the census's four frozen views breathe.** The cabin's
+  candle now moves: the flame's flicker flag was real but its material was
+  opaque (the opacity beat had nowhere to land), and the candle light never
+  declared the flicker law — the law is now base-relative, so the pool
+  flickers around its own #8774 seat (amp 0.5, never the 0-trough that would
+  drop the safe's hot spot under the interior light law). selGate's tufts lean
+  on the #8681 wind law — the breath between the storm's strikes. selTop's
+  slot gear turns at the tower brass's pace; take it and the slot stands
+  still. stoneObservatory wears the island's lantern — a watch-lamp beside
+  the dome guttering on the flicker law, the frame's one warm source (the
+  gull rings stay home: mystcheck's bird law keeps the ridge its own sky).
+  The census
+  is now a gate: `mystviewcheck` hashes all 28 views' arrival frames at the
+  scout's two instants and refuses a frozen view.
 - Verified green this round: expedition-notebook continuity across a real
   reload (node, flags and message kept), the phone tap law (18/18), the sound
   census (all 28 views wear an ambience bed, 13 sea views wear swell), and the
