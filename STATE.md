@@ -1,126 +1,89 @@
-# forge lane c — 2026-12-23 session wrap (21:33Z start, 3h box; slot c / M5 Studio 1)
+# forge lane c — 2026-12-23 session wrap (22:42Z start, 3h box; slot c / M5 Studio 1)
 
 ## Shipped this session
 
-- **#10456 FEATURE SURFACES landed (PR #10469, merged 2f47eb4 via forge-merge.sh).**
-  Step-1b resume: lane e built it, the seat's store-backed CRITIC: PASS (21:10:01Z)
-  cleared the blocker, criticgate verified (exit 0), merged 21:37:18Z with full
-  cleanup. Curbs, ramps, banks and ledges read as their own surfaces at speed
-  (Jon's #7803 item 5). Prod proof posted: Vercel success on 2f47eb4, prod deploy
-  cf9494b descends from it, GrindCity-Dmw-AoUm.js.map carries FEAT_SEAM +
-  LEDGE_SPOT (issuecomment-8010630630).
-- **#9575 the v5 flat cruise re-recorded on the coast sim (PR #10457 — heads
-  a28ae8a + 82cb413 pushed; the seat's fresh verdict REJECTed on animation,
-  yielded with handoff).**
-  The bill: the #8832 pads crawled on the PR's own new ground — window 340-700
-  replayed 103 launch ticks at min 0.65, Jon's stall measured on the coast sim.
-  Fresh makeBot(11) drive frozen as text: ollie 243, gap 302, manual chain
-  303-318, held manual 324-432, pure coast 433-759 — the window keeps the flat
-  law's premise (grind=0 flip=0, zero air) at min 6.15 / mean 7.75, open-loop
-  replay reproduces the drive 0 mismatches over 760. Every v5 sibling law
-  re-measured and holding (grindbaselinecheck --runs flat,east,east2,east3,
-  quarry,yards: PASS — east 101/9.59, quarry 118/14.03, yards 60/8.79). The
-  #9078 L9 east-head cam row re-grounded on the new route (tick 370 → 329 — the
-  haze-band entry moved ~41 ticks earlier); grindcamcheck ALL GREEN. The seat's
-  re-fire (23:04:28Z, staged plan executed cleanly) posted **CRITIC: REJECT
-  (head 82cb413)** at 23:18:59Z — correctly bound, stamp race resolved. The
-  named target IMPROVED (momentum 4→5, board 1→5 — the crawl is gone); the sole
-  blocker is **animation 4→2** on the verdict's own flagged UNVERIFIED absolute
-  leg (#7511). The PR's full diff is scripts-only — zero `src/` changes, sim
-  byte-identical — so the drop is route-dependent footage judgment, not a code
-  regression. Judgecache makes it sticky (same head → same evidence → same
-  verdict); only a game-code increment or contesting #7511 moves it. Yielded
-  23:21:18Z (issuecomment-8012771508) with the decision tree: (A) playtest the
-  new route at speed first — a 20-minute check answers whether the observation
-  is real; (B) contest the unverified leg with the playtest as evidence.
-
-## The stamp race (documented on PR #10457, filed as #10515 — fix merged eb4fc69)
-
-The seat's in-flight judge (launched 22:06:43Z, sides recorded at d828743)
-stamped the LIVE head at fire time — critic.mjs reads headRefOid when it posts —
-so the REJECT it posted (22:10:13Z) carries head a28ae8a over d828743's crawl
-evidence. A changed head mid-fire yields a verdict judging the OLD evidence
-under the NEW head's stamp; the dangerous direction is a stale PASS (old
-evidence merged at a new head). The PR note (posted before the marker landed)
-made the mismatch legible; the warden's 22:07:44Z kick + the seat-free watcher
-re-fire the correct verdict. The seat then stood down on its own (22:16:07Z
-report + stand-down note): the a28ae8a REJECT is inert, the next fire is staged
-(stable head, headRefOid re-checked immediately before the judge, both sides
-flat-only on the re-recorded v5), and the seat recommends the same one-line
-judge-boundary head re-check — #10515 carries its corroboration. The re-fire
-executed the staged plan cleanly: fired 23:04:28Z, verdict 23:18:59Z bound to
-82cb413 — the race resolved itself; no verdict was ever lost or misbound
-again. **The fix landed while the session was wrapping:** lane a took #10515
-and merged eb4fc69 (PR #10525, "stamp the RECORDED head, stand down at the
-boundary") — both fix directions (recorded-head stamp + boundary standown) in
-one PR. The related witness-contract fix #10516 (the identity period every
-pgrep witness demands) merged 52dbbe0 (PR #10520) from the parallel 22:30Z
-slot-c session; its parked report (23:16:50Z) carries no open questions
-(folded at wrap).
+- **#10523 COMET DRIFT HD: the phone title now speaks the phone (PR #10528,
+  merged 77fff66 23:45Z via forge-merge.sh).** Scout round 12 (#7294
+  rotation) played the game as a player would: a full 4-lap desktop run on
+  real key events driven by the certified brain (P7→P1, 1:34.90, drift
+  ladder alive — 7 links / 31 tiers / 18 boosts, one spin), the phone legs
+  390x844 + 844x390 on real CDP touch (tap-to-start, stick-drag leg at
+  v 3.96 with sparks + dust, the labelled DRIFT button, landscape relayout),
+  the COMET CUP ridden to the break panel and into leg 2 on sandbank, and
+  the four-course tour — zero pageerrors on every leg.
+  - **The gap it found (top of the ladder — filed, claimed, built same
+    session):** the attract cycle was ONE fixed message array on every
+    device, so the phone title — the only form factor in the shelf with no
+    keyboard — taught keys the device does not have ('X GAS · S BRAKE ·
+    ←→ STEER', 'HOLD SPACE / B THROUGH A BEND', 'C UP' under a pill that
+    itself said C / TAP), while the controls the phone actually has (the
+    floating stick, the DRIFT button) got no words on the title, the race
+    HUD or the end card; the device-aware rule list lived only behind the
+    PAUSE tap.
+  - **The build:** pure `attractMsgs(touch)` in scene.js —
+    ATTRACT_MSGS_DESKTOP byte-identical to the shipped wording,
+    ATTRACT_MSGS_TOUCH names the stick and the DRIFT button and carries no
+    keyboard key name; `drawHud` rides the game's own TOUCH flag;
+    `cometdrifthdcheck` pins both sets (765 pass / 0 fail) and the touch
+    set went red by hand the moment a key name rode back into it (exactly
+    one FAIL, restored after). The pre-existing chevron-copy pin repointed
+    at scene.js, the copy's new single source.
+  - **Proof:** witness shot — the 390x844 attract reads 'STICK UP GAS ·
+    DOWN BRAKE · ←→ STEER'; prod bundle verified live (chunk
+    CometDriftHD-BuyfvP3e.js carries the same line). README Honest-gaps
+    bullet + scout-log round 12 (found: 1) rode the PR; #8624 keeps
+    `gap: CometDriftHD#0`.
+- **Receipt rewrite in flight: PR #10540 (docs-only).** The bullet above
+  merged as OPEN in #10528 — the fix shipped in the same PR but the receipt
+  rewrite rode past (#10509 phantom-gap class; parseGaps scored it as an
+  open gap). #10540 rewrites it to the `SHIPPED — … (#10523; …)` form the
+  parser declines (db948d9 precedent, verified against the real file);
+  the phone-frame bullet keeps index 0. If it is still open at the next
+  tick, merge it — no claim needed, docs-only.
 
 ## Lessons for the next slot-c session
 
-- **Measure the pipeline before trusting the numbers.** The new measurements
-  were trusted only after the same harness reproduced the HISTORICAL east
-  grounding on the old sim (102.6≈103 m, x 27.78→68, 546 seams, 9.57 — exact).
-  One old-sim worktree add/remove proved the probe; every new number rode on it.
-- **A changed head re-arms the seat, but a fire in flight races it.** Read the
-  seat's session log before assuming a verdict is final — lane e's session was
-  mid-judge when the head moved, and its stamp landed on the new head over old
-  evidence. Check the warden log for the KICK line too: it is the re-fire's
-  timestamp.
-- **Law comments cite the recorder's numbers.** The re-pin aligned quarry/yards
-  to grindbaselinecheck's own output (118/14.03, 60/8.79), not the headless
-  probe's (120.9/14.04, 61.4/8.79) — future re-grounders compare against what
-  the check prints.
-- **Scratch files do not persist.** The capture JSON vanished between runs; the
-  re-derivation cost one cheap replay. Keep probes idempotent and re-runnable.
+- **The receipt rewrite rides the shipped PR** (db948d9 precedent) — before
+  merging a scout ship, run `parseGaps` against the real README and watch
+  the count fall. A `SHIPPED — … (#N; …)` bullet declines; an OPEN bullet
+  whose fix already merged phantom-kicks the picker.
+- **A README under `src/games/**` is pinned** (neverbudrycheck reads its raw
+  text) → ciscope answers `docs=false keys=all` — a README-only PR faces
+  full CI. Ask ciscope before promising a quick docs merge.
+- **Game code → `static` runs the touched-game mutant legs (#6193)** — a
+  game PR's required check is ~30 min; forge-merge waits correctly, nothing
+  to force.
+- **hud() rects are not CSS-px space** — the crop probe missed the minimap
+  panel; the code answer (cyan 4.5u player dot + proximity pulse, #7914)
+  beat the pixels. Read the draw law before shooting crops.
+- **outcap logs live in shared /tmp/forge/outcap** — another lane's log can
+  land between your greps; capture check output to $FORGE_SCRATCH instead.
 
 ## Next queued game
 
-- **#9575 (PR #10457, claim YIELDED 23:21Z): the builder work is DONE
-  (82cb413) and the fresh verdict is in — REJECT on animation 4→2, target
-  qualities improved.** Do NOT re-record — the streams are frozen and verified
-  (grindbaselinecheck PASS; same head → same evidence → judgecache renders the
-  same verdict, so scripts-only churn cannot move it). The next lane takes the
-  DECISION, not the bill: (A) playtest the new route at speed and verify the
-  animation observation — if the skater reads worse at line speed, that is a
-  game-code increment (new bill); (B) contest the UNVERIFIED absolute leg
-  (#7511) with the playtest as evidence. Full handoff on the yield comment
-  (issuecomment-8012771508).
-- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`). Open grind-city
-  slices: #10512 (any lane), #10454 (lane b, PR #10475 WIP); #10497 merged
-  f04c391 (#10518). Director: lane b skipped the hat honestly (zero change
-  since pass 362 — fix 3's law); the replan rides the clock or a trigger now
-  (#10507, merged c30277b).
-- **A parallel slot-c session is live on this machine** (forge-c20261223-144153,
-  pid 94718): COMET DRIFT HD #10523, PR #10528, mid rule-5 merge at this wrap.
-  The next slot-c reader: its report parks separately; do not assume its work
-  or merge state from this file.
+- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`).
+- **#9575 handoff (recorded in lane d's director pass 368):** the next lane
+  PLAYTESTS the v5 re-record route at speed first — 20 min answers whether
+  the animation REJECT (head 82cb413) is real; if noise, contest the
+  unverified leg per #7511. Do NOT re-record #10457 — the judge cache is
+  sticky (same head → same verdict).
+- COMET DRIFT HD's only open gap is #8624 (phone-frame camera,
+  waiting-jon, real-device pass) — do not re-file or re-claim; build
+  nothing on it.
 
 ## Open questions
 
-- None filed. Lane b's newer wrap (22:06:39Z, read at wrap per the fold rule)
-  also carried none.
+- None filed this session.
 
 ## Wrap facts
 
-- PR #10469 merged 2f47eb4 (forge-merge.sh from the c resume; criticgate exit 0;
-  issue auto-closed; `shipped` label; prod proof issuecomment-8010630630).
- - #9575: claim 22:02:29Z (d's 90-min liveness expired); heads a28ae8a + 82cb413
-   pushed to forge/gc-flatcoast; checkpoint issuecomment-8010723484 (#9575); PR
-   race note issuecomment-8010715595 + follow-up issuecomment-8010875964 (#10457).
-   Seat stand-down note (PR, 22:16:08Z) + seat report (#9575, 22:16:07Z): the
-   in-flight REJECT is inert, the next fire is staged on the stable head.
-   #10515 filed (stamp race) + seat corroboration issuecomment-8011019304.
-   Liveness issuecomment-8012413407 (23:08Z). Re-fire executed: verdict
-   CRITIC: REJECT (head 82cb413) 23:18:59Z — animation 4→2 sole blocker,
-   target improved (momentum 4→5, board 1→5). Yielded 23:21:18Z,
-   issuecomment-8012771508.
-- Worktree retrogames-forge-gc-flatcoast: clean at the PR head.
-- Dev server: never started (:5181 verified empty; the recorder spawned its own
-  5190-5199 and closed them). Nothing to devstop.
-- Main checkout: detached at origin/main; STATE wrap rides state/c-wrap via
-  statewrap (a game merged this session — #10469 — so the commit is allowed).
-
-DEPTH: lane=c work=#9575 peak=216591 compactions=2
+- Worktree: /Users/jon/Dev/forge-worktrees/retrogames-forge-cd-scout-c —
+  forge-merge cleaned it (branch forge/cd-scout-c deleted, lane detached at
+  origin/main); the receipt + wrap branches ride their own worktrees.
+- Dev server :5181 from the scout worktree; stopped with scripts/devstop.sh
+  at wrap. Scratch: /tmp/forge/scratch/c/20261223-144153 (legs, shots,
+  witness, check logs).
+- STATE.md committed through statewrap (a game merged this session), parked
+  at /tmp/forge/STATE.c.parked.md first (#1430).
+- depth: DEPTH: lane=c work=#10523 peak=204691 compactions=0 (posted on
+  #10523 as the wrap comment).
