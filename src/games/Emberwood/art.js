@@ -1145,10 +1145,17 @@ export function makeTextures() {
         // Round 12 (#9799): the glare carries the sun's colour — warm gold
         // like T.glint, not ice blue. Cool white over cool blue water read
         // grey at play distance; the look page's promise is a dusk-amber sun.
+        // #10309: the falloff was too soft — most of the blob sat at mid
+        // alpha, where warm-over-teal mixes to dark khaki at play distance.
+        // T.glint reads gold because its whole dash sits at alpha 0.9-1, so
+        // the blend result IS the texture colour; the sheen now mirrors that:
+        // a wide hot plateau (alpha >=0.95 to half radius), then a fast
+        // amber decay — a pool of sun light, not a smudge.
         const grad = g.createRadialGradient(0, 0, 2, 0, 0, 30)
-        grad.addColorStop(0, 'rgba(255,243,209,0.95)')
-        grad.addColorStop(0.45, 'rgba(255,222,150,0.5)')
-        grad.addColorStop(1, 'rgba(255,222,150,0)')
+        grad.addColorStop(0, 'rgba(255,246,208,1)')
+        grad.addColorStop(0.5, 'rgba(255,228,152,0.95)')
+        grad.addColorStop(0.78, 'rgba(255,208,124,0.5)')
+        grad.addColorStop(1, 'rgba(255,208,124,0)')
         g.fillStyle = grad
         g.fillRect(-32, -96, 64, 192)
         return c

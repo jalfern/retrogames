@@ -832,12 +832,21 @@ void main(){
         // glides over the pond in draw(), the moving highlight the still pond
         // was missing. Sized to stay inside the bbox even at the glide's
         // extremes (the pond is small; a wider band would glow the shore).
+        // #10309: at play distance the wide additive band (0.58x0.9 of the
+        // bbox, opacity <=0.48) read as a grey-tan smudge lying ON the water,
+        // not sun IN it: an additive lift over already-light teal sums toward
+        // grey no matter the hue (the glints read gold because they alpha-
+        // blend their true colour, they never sum). So the sheen joins the
+        // glint's recipe — NormalBlending, a hot-plateau warm gradient
+        // (T.sheen) and an opacity window that reaches ~0.95 — a pool of
+        // reflected light laid on the water, tighter than before so the
+        // core stays hot.
         if (waterBox && T('sheen')) {
             const gwS = waterBox.x1 - waterBox.x0, ghS = waterBox.y1 - waterBox.y0
             // plane aspect matches the blob's footprint in the texture (60x20
-            // of 64x64) so the glare lands ~26x9 world units — a band, not a ball
-            const sm = new THREE.Mesh(new THREE.PlaneGeometry(gwS * 0.58, ghS * 0.9),
-                new THREE.MeshBasicMaterial({ map: T('sheen'), transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending }))
+            // of 64x64) so the glare lands as a compact band, not a ball
+            const sm = new THREE.Mesh(new THREE.PlaneGeometry(gwS * 0.4, ghS * 0.72),
+                new THREE.MeshBasicMaterial({ map: T('sheen'), transparent: true, depthWrite: false, opacity: 0 }))
             sm.position.set(FX((waterBox.x0 + waterBox.x1) / 2), (waterBox.y0 + waterBox.y1) / 2, -0.42)
             sm.rotation.z = -0.12 // a hair of tilt: organic, but the band still reads horizontal
             screenGroup.add(sm)
@@ -1773,7 +1782,11 @@ void main(){
             sheen.mesh.position.x = sheen.cx + (u - 0.5) * sheen.gw * 0.42
             sheen.mesh.position.y = sheen.cy + Math.cos(waterTime * 0.23) * sheen.gh * 0.16
             const edge = edgeX <= 0.8 ? 1 : Math.max(0, 1 - (edgeX - 0.8) * 5)
-            sheen.mesh.material.opacity = Math.max(0, (0.32 + 0.16 * Math.sin(waterTime * 0.47 + 1.3)) * edge)
+            // #10309: alpha-blend window, not an additive lift — 0.48..0.96 so
+            // the plateau shows the gradient's true gold (T.sheen) the way
+            // T.glint's dashes do, and the dim phase stays a warm wash rather
+            // than a grey haze. The edge fade still hides the sweep's wrap.
+            sheen.mesh.material.opacity = Math.max(0, (0.72 + 0.24 * Math.sin(waterTime * 0.47 + 1.3)) * edge)
         }
         // #7754 pond pass: the foam bands breathe and the glints drift and
         // shimmer off waterTime — driven here (not in the wind pass) so the
