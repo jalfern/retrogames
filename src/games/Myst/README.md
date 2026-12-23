@@ -19,6 +19,10 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
 - **Water-first joinery:** the dock reads as built, not cast — shadowed plank
   seams, water-stained pilings, crag crowns breaking the stacks' box skyline
   (#10326 item 3).
+- **Rusted iron carries the landing:** riveted plate courses hug the drum,
+  flush iron plates seam the ground, and the furnace mouth on its south face
+  breathes onto the frame — amber sky over rust iron, the forge in view (#10326
+  item 3).
 - **The one thing that gets real care:** the linking book's starfield flight —
   page cover, seam of light, the swirl that pulls you in (#1031/#1035). It is
   the game's signature motion and the one effect drawn better than anything.

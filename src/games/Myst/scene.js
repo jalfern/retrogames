@@ -651,6 +651,7 @@ function forgeSparksPool(group, view, n) {
   pts.userData.sparks = view
   pts.userData.noPick = true
   group.add(pts)
+  return pts
 }
 
 // Near brass takes the forge's bounce: the hot tint scaled by the breath.
@@ -807,6 +808,12 @@ function gear(group, tex, r, x, y, z, speed, tag, mount = null) {
   c.rotation.x = Math.PI / 2
   c.userData.spin = speed
   c.userData.noPick = true
+  // #10326 item 3 — a solid web: a bare rim hoop reads as a floating ring;
+  // the web gives the gear mass so the Age's machinery reads as built
+  const web = mesh(new THREE.CylinderGeometry(r * 0.86, r * 0.86, r * 0.12, 14), mat(tex, { metalness: 0.45, roughness: 0.5 }), x, y, z, group)
+  web.rotation.x = Math.PI / 2
+  web.userData.spin = speed
+  web.userData.noPick = true
   const axle = mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.12, r * 1.7, 8), mat(TX.iron, { metalness: 0.6 }), x, y, z, group)
   axle.rotation.x = Math.PI / 2
   axle.userData.spin = speed
@@ -1896,13 +1903,42 @@ const BUILDERS = {
     terrainField(g, TX.mechG, 'mechanical', { metalness: 0.3, roughness: 0.6 })
     for (const [r, x, z, sp] of [[3, -9, -9, 0.5], [2, 11, -12, -0.8], [1.4, 14, -4, 1.2], [2.2, -12, 2, -0.4]]) gear(g, TX.mech, r, x, 1.5, z, sp, null, { ground: groundHeight(x, z, 'mechanical') })
     // the tower itself: a bronze drum with a waterfall running its west face
-    const tower = mesh(new THREE.CylinderGeometry(7.5, 9, 34, 18), mat(TX.mech, { metalness: 0.45, roughness: 0.5 }), 2, 17, 34, g)
+    const tower = mesh(new THREE.CylinderGeometry(7.5, 9, 34, 18), mat(TX.mech, { metalness: 0.45, roughness: 0.5, color: 0x7a4526 }), 2, 17, 34, g)
     tower.userData.noPick = true
-    forgeBounce(tower) // the drum under the forge-breath (item 13)
+    forgeBounce(tower) // the drum under the forge-breath (item 13) — at a
+    tower.userData.bounceGain = 0.35 // smolder, not a wash: the drum stays rust
     forgeLamp(g, 'mechanical')
-    forgeSparksPool(g, 'mechanical', 16)
-    gear(g, TX.mech, 3.4, 2, 9, 24.6, 0.22, null, { z: 25.55 })
-    gear(g, TX.mech, 2.2, 6.6, 12.5, 25.4, -0.34, null, { z: 25.7 })
+    const sparkPool = forgeSparksPool(g, 'mechanical', 16)
+    sparkPool.position.set(0, 4.6, -5.1) // the law's sparks ride out of the furnace mouth, not the walled seat
+    // #10326 item 3 — the landing reads as rusted iron, not clay: riveted plate
+    // courses break the drum (radius follows the taper so they hug), flush iron
+    // plates seam the ground, and the furnace mouth on the south face opens the
+    // forge-breath onto the frame — the seat lamp sits inside the drum, so the
+    // mouth is what the landing actually sees.
+    for (const by of [4, 12, 20, 28]) {
+      const rr = (yy) => 9 - 0.0441 * yy + 0.15 // follows the taper, hugs the shell
+      const band = mesh(new THREE.CylinderGeometry(rr(by + 0.55), rr(by - 0.55), 1.1, 18, 1, true), mat(TX.iron, { color: 0x241a12, metalness: 0.35, roughness: 0.6, side: THREE.DoubleSide }), 2, by, 34, g)
+      band.userData.noPick = true
+    }
+    for (const [px, pz, pr] of [[-4.5, -5.5, 0.3], [3.5, -1.5, -0.2], [-1, 4, 0.5], [1, 22.5, 0.1], [4, 21, -0.25]]) {
+      const pl = mesh(new THREE.BoxGeometry(4.6, 0.05, 3.4), mat(TX.iron, { color: 0xffd9a0, metalness: 0.15, roughness: 0.9 }), px, groundHeight(px, pz, 'mechanical') + 0.02, pz, g)
+      pl.rotation.y = pr; pl.userData.noPick = true
+      if (pz > 20) forgeBounce(pl) // plates before the mouth take the breath
+    }
+    // furnace mouth: iron jambs and lintel, a grate, and the breath itself —
+    // the glow plane breathes on the pure law via forgeBounce, the mouth lamp
+    // via the forge tag with a gain (the seat lamp is walled inside the drum).
+    // Seated above the pad's sight-line crest (ground 3.5 at the face) so the
+    // landing actually sees the forge; sparks ride the pool out of the mouth.
+    for (const jx of [0.6, 3.4]) mesh(new THREE.BoxGeometry(0.5, 3.6, 0.6), mat(TX.iron, { metalness: 0.55 }), jx, 5.2, 24.9, g).userData.noPick = true
+    mesh(new THREE.BoxGeometry(3.3, 0.5, 0.6), mat(TX.iron, { metalness: 0.55 }), 2, 7.15, 24.9, g).userData.noPick = true
+    const glow = mesh(new THREE.PlaneGeometry(2.3, 3.1), new THREE.MeshStandardMaterial({ color: 0x1a0c04, emissiveIntensity: 3 }), 2, 5.2, 24.95, g)
+    glow.rotation.y = Math.PI; glow.userData.noPick = true; forgeBounce(glow)
+    for (const gx of [1.3, 2, 2.7]) mesh(new THREE.BoxGeometry(0.12, 3.1, 0.12), mat(TX.iron, { metalness: 0.6 }), gx, 5.2, 24.8, g).userData.noPick = true
+    const mouth = new THREE.PointLight(0xff7a30, FORGE.lamp * 2, 14)
+    mouth.position.set(2, 5.0, 22.6); mouth.userData.forge = 'mechanical'; mouth.userData.forgeGain = 2; g.add(mouth)
+    gear(g, TX.mech, 3.4, 2, 9, 24.6, 0.22, null, { z: 25.3 })
+    gear(g, TX.mech, 2.2, 6.6, 12.5, 25.4, -0.34, null, { z: 25.5 })
     const fall = mesh(new THREE.PlaneGeometry(4, 16), new THREE.MeshStandardMaterial({ map: TX.sea, transparent: true, opacity: 0.7, side: THREE.DoubleSide }), -5.4, 12, 27.5, g)
     fall.rotation.y = -0.5; fall.userData.fall = true
     // the linking book on its bronze pedestal — the way home
@@ -2382,7 +2418,9 @@ export function buildWorld(ids) {
       if (o.userData.steam) anim.push({ o, f: (t) => { const p = ventPuff(t, o.userData.steamKey || 'default'); o.position.y = 0.4 + ((t * 0.7) % 1) * 2 * (0.3 + 0.7 * p); o.material.opacity = 0.15 + 0.45 * p } })
       // #838 item 13 — the forge breathes: lamps pulse on the pure law, near
       // brass takes the hot bounce, sparks ride the pool, vents puff in cadence.
-      if (o.isLight && o.userData.forge) anim.push({ o, f: (t) => { o.intensity = FORGE.lamp * forgeBreath(t) } })
+      // #10326 item 3 — forgeGain lets a lamp sit outside the drum wall (the
+      // furnace mouth) and still breathe on the pure law at its own strength
+      if (o.isLight && o.userData.forge) anim.push({ o, f: (t) => { o.intensity = FORGE.lamp * (o.userData.forgeGain || 1) * forgeBreath(t) } })
       if (o.isLight && o.userData.cloud) anim.push({ o, f: (t) => { o.intensity = CLOUD.lamp * cloudBounce(t, o.userData.cloud) } })
       if (o.userData.cloudDeck) anim.push({ o, f: (t) => { const l = deckLight(t, o.position.x, o.position.z, o.userData.cloudDeck); o.material.color.copy(o.userData.cloudBase).multiplyScalar(l) } })
       // #838 item 15 — the harbour lives: gulls wheel on the stone.js ring,
@@ -2398,7 +2436,7 @@ export function buildWorld(ids) {
       if (o.userData.smear) anim.push({ o, f: (t) => { const v = o.userData.smear; o.material.opacity = o.userData.smearBase * (0.72 + 0.28 * Math.sin(t * 0.9 + o.userData.smearPh)); o.position.x = o.userData.smearX + seaSwell(o.userData.smearX, o.position.z, t, v) * 3 } })
       if (o.userData.dial) anim.push({ o, f: (t) => { o.material.opacity = dialBreath(t) } })
       if (o.userData.wash) anim.push({ o, f: (t) => { o.material.opacity = 0.06 + 0.55 * hullWash(t, o.userData.wash) * (o.userData.washSeat || 1) } })
-      if (o.userData.forgeBounce) anim.push({ o, f: (t) => { const b = forgeBreath(t); o.material.emissive.setRGB(FORGE.bounce[0] * b, FORGE.bounce[1] * b, FORGE.bounce[2] * b) } })
+      if (o.userData.forgeBounce) anim.push({ o, f: (t) => { const b = forgeBreath(t) * (o.userData.bounceGain ?? 1); o.material.emissive.setRGB(FORGE.bounce[0] * b, FORGE.bounce[1] * b, FORGE.bounce[2] * b) } })
       if (o.userData.sparks) anim.push({ o, f: (t) => {
         const sp = forgeSparks(o.geometry.attributes.position.count, t, o.userData.sparks)
         const pa = o.geometry.attributes.position
