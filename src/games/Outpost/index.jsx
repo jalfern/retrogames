@@ -117,6 +117,26 @@ const shadeHalf = (hex) => {
 const ROCK_BODIES = ROCK_SHADES.map(shadeHalf)
 const FLOOR_BODIES = ['#251a10', '#2b1f13', '#1f150c']
 
+// #10494 lit lip: the carved edge as a bevel, not a drawn outline. The old
+// flat 2px sliver traced one uniform tan rectangle around each room cluster at
+// play scale, and irregular boundaries lost it entirely. Every rock-facing
+// side now carries three bands — a hot 1px face line where the dig halo
+// catches the rim, a warm body under it, and a grain-eroded faint fade — so
+// the edge reads as carved stone catching the colony's light (#8384 kept: one
+// carved mass against the quiet field). All three are warm (the floor's hue),
+// all sit on the DUG tile, so the rock cell stays warm-zero and the dug cell
+// stays warm-positive for outpostplay's pins. The hash is a pure function of
+// (tile, side): same cave, same paint (#4396 law holds).
+const LIP_HOT = '#b8854a'
+const LIP_WARM = '#8a6a3d'
+const LIP_FADE = '#4a371f'
+const lipGrain = (i, side) => {
+    let h = (i * 374761393 + (side + 1) * 668265263) >>> 0
+    h ^= h >>> 13
+    h = (h * 1274126177) >>> 0
+    return (h ^ (h >>> 16)) >>> 0
+}
+
 let demos = {}
 const demoRun = (seed) => {
     if (!demos[seed]) demos[seed] = plan(seed).script
@@ -255,6 +275,27 @@ const OutpostGame = () => {
             bgx.font = `${CH - 6}px monospace`
             bgx.textAlign = 'center'
             const halo = rockHalo(gs.cave.t)
+            // one lip side (#10494): hot face line on the boundary, warm body,
+            // and a faint fade on a quarter of sides so the inner edge erodes
+            // instead of tracing a machine-straight line. `u` points inward.
+            // The glint intensity follows the 4x4 rock stratum lattice, so a
+            // straight run of rim catches the halo in patches — light on
+            // carved stone, not one continuous stroke (#10494).
+            const lip = (i, side, bx, by, bw, bh, ux, uy) => {
+                const x = i % W, y = (i / W) | 0
+                const patch = lipGrain((y >> 2) * 9 + (x >> 2), side) % 5
+                const g = lipGrain(i, side)
+                const body = 1 + (g & 1)
+                const horiz = side < 2
+                bgx.fillStyle = patch < 3 ? LIP_HOT : patch === 3 ? '#a07440' : LIP_WARM
+                bgx.fillRect(bx, by, bw, bh)
+                bgx.fillStyle = LIP_WARM
+                bgx.fillRect(bx + ux, by + uy, horiz ? bw : body, horiz ? body : bh)
+                if (g % 4 === 0) {
+                    bgx.fillStyle = LIP_FADE
+                    bgx.fillRect(bx + ux * (1 + body), by + uy * (1 + body), horiz ? bw : 1, horiz ? 1 : bh)
+                }
+            }
             for (let y = 0; y < H; y++) {
                 for (let x = 0; x < W; x++) {
                     const i = y * W + x
@@ -270,14 +311,12 @@ const OutpostGame = () => {
                     } else {
                         bgx.fillStyle = FLOOR_BODIES[grainAt(x, y) % FLOOR_BODIES.length]
                         bgx.fillRect(px, py, CW, CH)
-                        // Carved edge: a warm lit sliver on every side that
-                        // touches rock, so the dug network reads as one carved
-                        // mass against the quiet field (#8384).
-                        bgx.fillStyle = '#8a6a3d'
-                        if (y > 0 && gs.cave.t[i - W] === ROCK) bgx.fillRect(px, py, CW, 2)
-                        if (y < H - 1 && gs.cave.t[i + W] === ROCK) bgx.fillRect(px, py + CH - 2, CW, 2)
-                        if (x > 0 && gs.cave.t[i - 1] === ROCK) bgx.fillRect(px, py, 2, CH)
-                        if (x < W - 1 && gs.cave.t[i + 1] === ROCK) bgx.fillRect(px + CW - 2, py, 2, CH)
+                        // Carved edge (#10494): the lit lip bevel on every
+                        // side that touches rock — see LIP_HOT above.
+                        if (y > 0 && gs.cave.t[i - W] === ROCK) lip(i, 0, px, py, CW, 1, 0, 1)
+                        if (y < H - 1 && gs.cave.t[i + W] === ROCK) lip(i, 1, px, py + CH - 1, CW, 1, 0, -1)
+                        if (x > 0 && gs.cave.t[i - 1] === ROCK) lip(i, 2, px, py, 1, CH, 1, 0)
+                        if (x < W - 1 && gs.cave.t[i + 1] === ROCK) lip(i, 3, px + CW - 1, py, 1, CH, -1, 0)
                         bgx.fillStyle = t === STAIRS ? '#ffd23e' : '#6b5433'
                         bgx.fillText(t === STAIRS ? '>' : '.', px + CW / 2, py + CH - 7)
                     }
