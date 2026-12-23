@@ -1045,7 +1045,14 @@ const TidalRushGame = () => {
                 if (e.type === 'pass' && modeRef.current === 'time' && !net.active && hud.split) {
                     runSplitsRef.current[e.i] = e.t * DT
                     const bookSplit = ttBookSplitsRef.current ? ttBookSplitsRef.current[e.i] : null
-                    if (Number.isFinite(bookSplit)) {
+                    // #10286: the book law is "last pass wins across laps" — the
+                    // book reads the FINAL lap's absolute gate clock. A delta only
+                    // means something like-for-like, so the chip pays the delta on
+                    // the final lap and shows the raw gate clock earlier (the degrade
+                    // law below), never a cross-lap number (a lap-1 gate read against
+                    // a lap-3 book printed tens of seconds of phantom delta).
+                    const finalLap = (gs.crafts[0]?.lap ?? 1) >= LAPS
+                    if (Number.isFinite(bookSplit) && finalLap) {
                         const d = e.t * DT - bookSplit
                         hud.split.textContent = `G${e.i + 1} ${d >= 0 ? '+' : '-'}${Math.abs(d).toFixed(2)}`
                         hud.split.style.color = d > 0 ? '#ff8d80' : '#6ee7a0'
