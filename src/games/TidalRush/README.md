@@ -4863,3 +4863,53 @@ Ruled out this round (do not re-hunt):
 - Round 10's ruled-out list stands (jam cull at the scramble, whitecap
   stripes, the sprint bar before the first clean pass, the storm sky, and
   everything before it).
+
+## Honest gaps — scout round, slot e (#10438, 2026-12-23)
+
+Played as a player again across seven legs on desktop 1280×720 real keys and
+phone 390×844 / 844×390 on real CDP touch; zero pageerrors on every leg. The
+attract bay breathes with a live demo hull and the picker's chips walk clean
+(TIME TRIAL → BAY SERIES → RACE, the bay ring SUNNY → STORM, the 2P seat
+chip). RACE live: a real-key throttle spin-up (5.8 m/s), a gate-follow beat
+running gates 0→9 at ~17 m/s with clean/miss states legible on the judged
+strip, and **all four air verbs landing in real play** — a held-A flat spin
+through 105 airborne ticks paying and landing as `spin`, a full-lock barrel
+(+200), a brake-commit back flip (`flip 1.65 rad`, land `flip`), and a
+brake+gas handstand (land `handstand`), each with its score payment and land
+name on the toast. The hop visual lights six gates, the pause card opens over
+a live race, the teachware legend fades out ~5 s in as #9868 composed. STORM
+BAY raced under its own sky; BAY SERIES race 1 ran with the championship
+sheet one Escape away mid-race; TIME TRIAL's course ring cycled and a trial
+ran to its splits; the phone read a real stick drag (steer −1 on a right
+drag, post-handflip sim space — correct) with the SPIN A-chip and a clean
+landscape rotation; couch 2P seated at field 3.
+
+**Found: 1 — WR64's STUNT MODE is missing.** The original's menu is
+Championship / Time Trial / **Stunt Mode** / 2P vs / Options, and the
+stunt mode is the one the FAQ calls "probably the most popular feature":
+a points run against a clock-free course where rings and ramp stunts feed a
+point record ("3000 point record at Glacier Coast"). This cabinet cites
+"Warm Up/Stunt" exactly once (the WR64 mode list, line 2209) and has never
+considered or declined it — a genuine unowned mode gap, and the one this
+session builds (#10438).
+
+Ruled out this round (do not re-hunt):
+
+- **The player's hull off-frame in a mid-trick screenshot** — harness
+  artifact, not a gap. The chase cam eases in RENDER-frame sim time
+  (`frameTicks × DT`, index.jsx chase-cam block); a synchronous `T.step()`
+  loop starves rAF, `camDt` stays 0 and the camera never moves while the
+  hull flies. A real-time settle puts the hull back mid-frame (retaken
+  shot); in real play the cam orbits the hull through a spin because the
+  look-at rides the heading. Verified by mechanism, then by re-shoot.
+- `done: false` on the scout driver's long drive legs — the driver's gate
+  target does not wrap laps; the sanctioned `autoDrive` hook (tidaldrive)
+  owns the finish proof. Not a game bug.
+- The touch pad on desktop 1280×720 — `VirtualControls` is `visible={play
+  && !paused}` on every screen by design; additive plumbing, not a WR64
+  gap.
+- `paused screen: play` after Escape — pause is an overlay over the play
+  screen; the card reads (shot 06). Not a stuck screen.
+- Round 12's ruled-out list stands (ttSplits mid-lap ledger, SERIES 4/4
+  chip preview, couch field 3, split-eye water tones, the opacity-0 choke
+  string in innerText).
