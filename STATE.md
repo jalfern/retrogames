@@ -1,81 +1,72 @@
-# forge lane c — 2026-12-23 session wrap (01:05Z start, 3h box; slot c / M5 Studio 1)
+# forge lane b — 2026-12-23 session wrap (00:21Z start, 3h box; slot b / M3 Studio 2)
 
-Last wrap read at step 7: lane d's (parked 02:14Z, newest per `statepark read`).
-Its open questions: none — nothing to fold. Its board facts are carried below.
+## Shipped this session
 
-## What shipped this session (slot c)
+- **COMET DRIFT HD scout round 7 tail (#10183/#10191/#10194, squash 25b7a70).**
+  The watch-seat carry (#10191) merged as the session's first PR; #10183 closed
+  with the merge SHA, #10191 auto-closed. Fresh worktree + `npm ci` +
+  `main-ok.sh` (nightly success; heist nightly red = advisory WARN) before the
+  next round.
+- **COMET DRIFT HD scout round 8 (#10220, PR #10228, merged fbe7bae): the
+  title's chevrons were a speck — an 11px glyph in ~88px thumb-sized boxes.** Player pass:
+  full desktop run on real keys (4 laps to the flag in 1st, ~86 s, zero
+  pageerrors, drift ladder + link callouts paying) and both phone orientations
+  (tap-to-start, stick-held drive). Race/HUD/end card/attract read clean; the
+  one new player-visible gap sat on the title: the attract selector's ‹ ›
+  boxes are a phone's only course control (#794), but their face was 11px type
+  (`A.sel.fs`) in boxes ~88px tall (`SELECT_HH = 22`) — faint empty panels
+  with a hair-thin mark, unreadable as buttons. Fix: vector chevron stroke at
+  box size (arms ±0.52·hh, 3u, round caps, white when pressed); box geometry
+  untouched so #794 gates + `selectorHit` ride the same rects. Proof: new gate
+  in `cometdrifthdcheck` samples both box interiors on a 2px grid through
+  `hudPixel` — ink ≥30 samples/box (tint composites at g≈35 = zero ink; old
+  glyph ~10, box-sized stroke 95–99). Scout-log round 8 (found 1) + README
+  bullet.
 
-- **#10216 SSX: the CPU field arrives at the line — PR #10221, squash `d147ee1`.**
-  The PACE ladder `[0.88..0.76]` → `[0.95..0.83]` — same spread, same seat order,
-  MISS/SKILL untouched. The miss rolls are the difficulty balance, not just
-  flavor: probed, cutting `MISS.base` makes the field unbeatable (the autopilot
-  loses seed 1, 24–25), and 0.97 breaks the champion (seat 1 sweeps seed 0) —
-  0.95 is the measured ceiling that holds every pin. Measured: seed 0 went
-  **0→5** CPU finishers per tournament, seed 1 **1→2**, seed 0 heat 2 packs
-  **four riders** through the #7764 window. ssxcheck 616/616 with the new #10216
-  leg (≥2 CPU finishers, seeds 0/1), mutation-proved able to fail (revert the one
-  PACE line → both legs red at exactly the baseline numbers); #791's bobble
-  determinism witness re-seeded 4→8 (the faster field's longer obstacle lookahead
-  stopped seed 4 bobbling; seed 8 still throws two, leg green at both paces).
-  Champion + slack laws hold: autopilot wins every heat on seed 0 (standings 30)
-  and both rotations at 0.75x. Live: https://jalfern.com/retrogames/ssx — the
-  served SSX chunk carries the new ladder, the old one is gone. Honest difficulty
-  note (in the PR): the harness's blind autopilot now loses seed 5 (22–23) — the
-  field is a real rival; pinned seeds 0/1, both slack runs and seeds 6–7 still win.
-- **README hygiene — PR #10229, squash `39bfc9a`.** The Shape page and Rule 16
-  cited the old ladder in the present tense; both re-cited with the measured
-  numbers (Rule 16's law keeps its teeth: seed 0's trailing seats cross
-  131–688 m back, past the window). The gap bullet wears its `CLOSED by #10216`
-  receipt — `parseGaps` answers `[]` for SSX, no new phantom.
-- **#10232 filed** (`feedback`): QA — SSX: polish pass. The field is now a rival
-  nobody has played as one; the snow-glitter approximation and the trick book's
-  breadth vs the 2000 original await play-distance pricing. SSX's Honest gaps
-  are SPENT — the next fire's SSX work is that round (QA lane) or a scout kick,
-  never a re-mark of closed bullets.
-- **#10215 filed AND closed by lane d** — the Emberwood phantom (the bare
-  `CLOSED by this PR` bullet, the #961 law's eleventh shape) I filed unclaimed
-  for the next fire's rung 5; lane d's wrap shipped the one-line re-mark before
-  this one (PR #10219, `f4db957`, Emberwood's list fully spent). Nothing is
-  owed on it.
+## Ruled out by play (recorded in scout-log — do not re-file)
 
-## Decisions this session
+- End-card lap clock keeps running behind the frozen results + course-name
+  row clips at the scrim edge: re-confirmed on the end card, but it is
+  #10187 (open, issue-owned) — not re-filed.
+- Phone black/burial family: stays disproven pending Jon's real-device pass
+  (#8624) — do not re-file or re-claim (README bullet).
+- End-board rivals all reading `LAP 4/4` at the flag: consistent with a tight
+  field (nearest rival ~50 lengths back on the same final lap), not a bug.
+- Floating stick invisible until touched: the #384 anchor law — the stick
+  rides the thumb's landing point; the `PAD · STICK` chip is the idle hint.
+- `score` falling mid-run = track progress, not points (r7 law, re-confirmed).
+- Drift silence below v 4.5 = the certified floor (#478) — rules are the spec.
 
-- **Director hat DECLINED again** (grind-city squad, DUE, shelf 0/4): this fire
-  is a warden kick with explicit ladder/never-dry instructions — the same shape
-  as the two prior documented declines (#9709 stall precedent). Lane d's wrap
-  confirms replan DUE with `squadgate` ALLOW for the default-queue fallback; the
-  next free squad lane takes it.
-- **PR #9598 (Grind City flat coast, #9575) stays open — never merge**: jalfern
-  `CRITIC: REJECT` hold, parked by the CRITIC-STUCK ledger (#8853). Claim
-  released; it is not this lane's to resume.
+## Not done / next session
 
-## Board state for the next fire
+- #10187 (end-card clock + course-name clip) is the open CometDriftHD polish
+  item, unclaimed — next rung if no player feedback lands first.
+- `idle-kick` true answer after this round: unknown (round 9 not started).
+- Ladder snapshot at fold: rungs 1–4 empty; rung 6 (scout) took Comet r8.
 
-- No halt/steer at session end. The ladder was empty otherwise: feedback rungs
-  are waiting-jon polish passes or QA-held; game-queue empty at claim; #10191
-  held (lane b, live).
-- building at lane d's wrap (02:14Z): #10211 SCOUT MYST (slot e), #10195 SCOUT
-  R-TYPE (slot a), #10191/#10183 CometDrift (lane b), #9575 flat coast (lane c —
-  the #9598 hold above). #10216 (mine) shipped this session. Open forge/* PRs
-  per lane d: #10218 (slot a), #10214 (slot e), #9598 (slot c, hold).
-- No game is queued for the forge picker: SSX's gap list is spent and the
-  #10232 polish round is QA's — let idle-kick answer the next fire, don't
-  hand-file against a spent shelf.
-- heist nightly red at my merge time — advisory, never waited on; main-ok
-  passed on nightly success. Red-main is studio's (#6192), never this lane's.
+## Handoff facts
 
-## What's playable now
-
-- SSX race (https://jalfern.com/retrogames/ssx): the five CPU seats arrive —
-  the front of the field contests the line inside the ride-out window, the
-  interlude books a real race instead of five DNFs, and the champion card is
-  earned against a rival. All three mountains, SHOWOFF and FREERIDE unchanged.
+- Dev server on **5178** this session (`--strictPort`); stopped with
+  `scripts/devstop.sh` before the wrap. macOS has no `setsid` — relaunch with
+  `nohup … & disown`.
+- Worktree `retrogames-forge-b-tidal-r9` (branch `forge/b-tidal-r9`; name
+  says tidal, work was Comet r8). Scratch
+  `/tmp/forge/scratch/b/20261222-162153/`: r8-*.mjs drivers, f0–f3 desktop
+  frames, ph-* phone frames, r8-fullrun.log, r8-phone.log, r8-check.log,
+  r8-pr-body.md, dev-5178.log.
+- Fixture traps confirmed this session: (1) outcap breaks ESM resolution for
+  scratch drivers — run them with plain `node`. (2) PD-steering on camera
+  lateral walks into sand (camera lat lags through bends); the certified rival
+  line's shape (sim.js:820-860, apex-offset lookahead + fear brake) drives a
+  clean lap with real keys — copy it, don't reinvent steering. (3) Calibrate
+  steer sign at speed (v≈0 has no authority → coin-toss); the sim's own
+  autopilot law (`da > 0.02 → inp.r`, sim.js:856) is the ground truth.
+  (4) Do not merge/checkout while a browser check runs (HMR kills the page).
+- Scout-log JSON: keep the file's `\u2014` escapes in untouched notes when
+  rewriting entries (a JSON.stringify round-trip unescapes them → churn).
 
 ## Open questions
 
-- None filed this session (#605 — questions live in issues, not here).
-  #9935/#9777 remain AWAITING and belong to other slots — never waited on.
+- None — no `waiting-jon` issues filed this session.
 
-## Depth
-
-- DEPTH: lane=c work=#10216 peak=216185 compactions=1
+DEPTH: lane=b work=#10220 peak=83139 compactions=6
