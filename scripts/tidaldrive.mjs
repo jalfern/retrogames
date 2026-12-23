@@ -493,7 +493,17 @@ try {
         })
         ok('the season completes all 4 races', !!season && season.done && season.settled === 4,
             JSON.stringify(season && { settled: season.settled, done: season.done }))
-        const crown = await page.evaluate(() => document.body.textContent)
+        // #10438: the champion sheet is React-painted a beat after the season
+        // state flips — poll in-page so the read never races the flush (the
+        // same evaluate-boundary law as any settled sheet read).
+        const crown = await page.evaluate(async () => {
+            for (let i = 0; i < 20; i++) {
+                const t = document.body.textContent
+                if (t.includes('GP COMPLETE')) return t
+                await new Promise((r) => setTimeout(r, 100))
+            }
+            return document.body.textContent
+        })
         ok('GP COMPLETE crowns a champion with the carried table', crown.includes('GP COMPLETE') && crown.includes('CHAMPION —'), '')
         const ptsTotal = season ? season.standings.reduce((a, r) => a + r.pts, 0) : -1
         ok('season points conserve 13 + 13 + 11 + 11 = 48 (the cut shrinks the back half)', ptsTotal === 48, `total=${ptsTotal}`)
@@ -1183,21 +1193,34 @@ try {
             const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'RACE')
             return !!b && b.className.includes('border-yellow-300')
         })
-        // real keys: ▼ walks RACE → BAY SERIES → TIME TRIAL, whatever mode the
-        // legs above left behind — the cycle must visit all three.
+        // #10438: the fourth mode chip — the picker is four wide now.
+        const stuntChip = () => page.evaluate(() => {
+            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'STUNT')
+            return !!b && b.className.includes('border-yellow-300')
+        })
+        // real keys: ▼ walks the four-mode cycle backwards, whatever mode the
+        // legs above left behind — the cycle must visit TIME TRIAL (#10438:
+        // RACE → BAY SERIES → TIME TRIAL → STUNT).
         let chipOn = false
-        for (let i = 0; i < 3 && !chipOn; i++) {
+        for (let i = 0; i < 4 && !chipOn; i++) {
             await page.keyboard.press('ArrowDown')
             await wait(200)
             chipOn = await ttChip()
         }
         ok('menu ▼ walks to TIME TRIAL (real key)', chipOn)
-        // real key: ▲ wraps TIME TRIAL back to RACE — the picker is a cycle,
+        // real key: ▲ steps forward to STUNT — the fourth mode rides the cycle
+        await page.keyboard.press('ArrowUp')
+        await wait(200)
+        ok('menu ▲ steps forward to STUNT', await stuntChip())
+        // real key: ▲ again wraps STUNT back to RACE — the picker is a cycle,
         // not a wall (▼ walks backwards, ▲ forwards, both wrap)
         await page.keyboard.press('ArrowUp')
         await wait(200)
         ok('menu ▲ wraps back to RACE', await raceChip())
-        // real key: ▼ steps back to TIME TRIAL — race the clock again
+        // real key: ▼ steps back one stop at a time — STUNT, then the clock
+        await page.keyboard.press('ArrowDown')
+        await wait(200)
+        ok('menu ▼ steps back to STUNT', await stuntChip())
         await page.keyboard.press('ArrowDown')
         await wait(200)
         ok('menu ▼ returns to TIME TRIAL', await ttChip())
