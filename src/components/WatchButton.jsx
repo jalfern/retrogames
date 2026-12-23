@@ -26,14 +26,35 @@ import { WATCH_KEY } from '../utils/watch'
 const TOAST_HOLD_MS = 3500
 const TOAST_FADE_MS = 700
 
-export const WatchToast = ({ className = 'absolute z-50', style }) => {
+// #10348-art: the emerald family is the arcade-wide WATCH language (#1656:
+// discoverability ruling — thumb size, contrast). A game whose declared bar
+// forbids hues outside its own palette (PONG's single phosphor on black)
+// opts in with tone="phosphor": same size, same contrast, same contract
+// text — cabinet chrome instead of material green. Default stays emerald so
+// no other game's pixels move.
+const TONES = {
+    emerald: {
+        pill: 'bg-emerald-500 border-emerald-200 text-white shadow-lg',
+        pillOn: 'bg-emerald-300 border-white text-emerald-950 scale-95',
+        attract: 'bg-emerald-500 border-emerald-200 text-white shadow-xl',
+        toast: 'bg-emerald-500/90 border border-emerald-200 text-emerald-950 shadow-lg',
+    },
+    phosphor: {
+        pill: 'bg-black/80 border-white/80 text-white',
+        pillOn: 'bg-[#ffd23f] border-white text-black scale-95',
+        attract: 'bg-black/80 border-white/80 text-white',
+        toast: 'bg-black/85 border border-white/70 text-white',
+    },
+}
+
+export const WatchToast = ({ className = 'absolute z-50', style, tone = 'emerald' }) => {
     const [faded, setFaded] = React.useState(false)
     React.useEffect(() => {
         const t = setTimeout(() => setFaded(true), TOAST_HOLD_MS)
         return () => clearTimeout(t)
     }, [])
     return (
-        <div className={`${className} left-1/2 -translate-x-1/2 max-w-[94vw] bg-emerald-500/90 border border-emerald-200 text-emerald-950 font-mono text-[11px] font-bold tracking-widest px-3 py-1 rounded-full shadow-lg pointer-events-none whitespace-normal text-center transition-opacity ease-out`} style={{ top: 'calc(8rem + var(--sat, 0px))', ...style, transitionDuration: `${TOAST_FADE_MS}ms`, opacity: faded ? 0 : 1 }}>
+        <div className={`${className} left-1/2 -translate-x-1/2 max-w-[94vw] ${TONES[tone].toast} font-mono text-[11px] font-bold tracking-widest px-3 py-1 rounded-full pointer-events-none whitespace-normal text-center transition-opacity ease-out`} style={{ top: 'calc(8rem + var(--sat, 0px))', ...style, transitionDuration: `${TOAST_FADE_MS}ms`, opacity: faded ? 0 : 1 }}>
             WATCHING — THE PROVEN ROUTE · ANY INPUT TAKES OVER
         </div>
     )
@@ -49,11 +70,11 @@ const PILL = { minWidth: 112, height: 44, fontSize: 13, padding: '0 16px', touch
 // keydown/keyup every game listens for, so pad and keyboard can't drift.
 // data-watch-toggle keeps the games' pointer-takeover listeners from eating
 // the press that turns the watcher on.
-const WatchButton = ({ on = false, disabled = false }) => (
+const WatchButton = ({ on = false, disabled = false, tone = 'emerald' }) => (
     <button
         data-watch-toggle="1"
         title={disabled ? 'no guide yet' : on ? 'stop watching — take over' : 'watch the proven route'}
-        className={`pointer-events-auto select-none rounded-full border-2 font-bold tracking-wider backdrop-blur-md transition-all ${on ? 'bg-emerald-300 border-white text-emerald-950 scale-95' : 'bg-emerald-500 border-emerald-200 text-white shadow-lg'} ${disabled ? 'opacity-40' : ''}`}
+        className={`pointer-events-auto select-none rounded-full border-2 font-bold tracking-wider backdrop-blur-md transition-all ${on ? TONES[tone].pillOn : TONES[tone].pill} ${disabled ? 'opacity-40' : ''}`}
         style={PILL}
         onPointerDown={(e) => {
             e.preventDefault()
@@ -77,14 +98,14 @@ const WatchButton = ({ on = false, disabled = false }) => (
 // first ticks). stopPropagation so the attract overlay's own tap-to-start
 // doesn't fire a second start underneath us. Games with a multi-screen boot
 // (title → select) mount it only where Space lands directly in a run.
-export const AttractWatchButton = ({ disabled = false, className = '' }) => {
+export const AttractWatchButton = ({ disabled = false, className = '', tone = 'emerald' }) => {
     const fire = (type, code, key) => window.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true }))
     return (
         <button
             data-watch-attract="1"
             data-watch-toggle="1"
             title={disabled ? 'no guide yet' : 'start and watch the proven route'}
-            className={`pointer-events-auto select-none rounded-full border-2 font-bold tracking-wider bg-emerald-500 border-emerald-200 text-white shadow-xl transition-all ${className}`}
+            className={`pointer-events-auto select-none rounded-full border-2 font-bold tracking-wider ${TONES[tone].attract} transition-all ${className}`}
             style={PILL}
             onPointerDown={(e) => {
                 e.preventDefault()
