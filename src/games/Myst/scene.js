@@ -2420,7 +2420,7 @@ export function buildWorld(ids) {
       // brass takes the hot bounce, sparks ride the pool, vents puff in cadence.
       // #10326 item 3 — forgeGain lets a lamp sit outside the drum wall (the
       // furnace mouth) and still breathe on the pure law at its own strength
-      if (o.isLight && o.userData.forge) anim.push({ o, f: (t) => { o.intensity = FORGE.lamp * (o.userData.forgeGain || 1) * forgeBreath(t) } })
+      if (o.isLight && o.userData.forge) anim.push({ o, f: (t) => { o.intensity = FORGE.lamp * forgeBreath(t) * (o.userData.forgeGain || 1) } })
       if (o.isLight && o.userData.cloud) anim.push({ o, f: (t) => { o.intensity = CLOUD.lamp * cloudBounce(t, o.userData.cloud) } })
       if (o.userData.cloudDeck) anim.push({ o, f: (t) => { const l = deckLight(t, o.position.x, o.position.z, o.userData.cloudDeck); o.material.color.copy(o.userData.cloudBase).multiplyScalar(l) } })
       // #838 item 15 — the harbour lives: gulls wheel on the stone.js ring,
