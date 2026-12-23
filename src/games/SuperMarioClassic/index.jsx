@@ -273,10 +273,28 @@ const LEVEL_2 = buildLevel({
         { type: 'koopa', c: 112 }, { type: 'goomba', c: 130 }, { type: 'goomba', c: 131 },
         { type: 'koopa', c: 150 },
     ],
+    // Piranha plants (#10383): the cart's 1-2 keeps plants on its pipes; this
+    // build's 1-2 carries three — the early pipe, the late pipe and the exit
+    // pipe — staggered so they never breathe in sync. The exit pipe's plant
+    // stays gated while Mario walks to the tripwire; it becomes the cart's
+    // stand-ready-his-descent moment when the pipe-entry exit (gap 4) ships.
+    plants: [{ c: 35, delay: 0 }, { c: 128, delay: 45 }, { c: 168, delay: 90 }],
     decor: { clouds: [], bushes: [] },
 })
 
 const LEVELS = [LEVEL_1, LEVEL_2]
+
+// ---- Piranha plants (#10383) ---------------------------------------------
+// The cart's pipe-dwellers: they ride their pipe on a RISE/OUT/SINK/GONE
+// timer (~3.2 s at 60 fps), staggered per plant by the level def's `delay`
+// so they never breathe in sync. Never emerge while Mario stands on or
+// beside the pipe; cannot be stomped; die only to fire (Starman's
+// invincibility arrives with gap 3). The hitbox is exactly the emerged
+// part — h = round(PLANT_H · out) — and the sprite draws from the same
+// number, clipped at the pipe top.
+const PLANT_W = 12, PLANT_H = 26
+const PLANT_RISE = 22, PLANT_OUT = 72, PLANT_SINK = 22, PLANT_GONE = 64
+const PLANT_CYCLE = PLANT_RISE + PLANT_OUT + PLANT_SINK + PLANT_GONE
 
 const SuperMarioGame = () => {
     const canvasRef = useRef(null)
@@ -359,6 +377,20 @@ const SuperMarioGame = () => {
                 w: 14, h: e.type === 'koopa' ? 24 : 16,
                 vx: -0.6, vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false,
             }))
+            // Piranha plants (#10383): spawn derived from the grid — scan the
+            // spawn column for the pipe top so moving a pipe can never desync
+            // a plant. The mouth is two tiles wide; the 12px plant rides
+            // centred in it, h=0 (home) until its timer says otherwise.
+            for (const p of level.plants || []) {
+                let r = 0
+                while (r < ROWS && level.grid[r][p.c] !== PIPE) r++
+                const pipeTop = r * TILE
+                enemies.push({
+                    type: 'plant', x: p.c * TILE + (TILE * 2 - PLANT_W) / 2, y: pipeTop,
+                    w: PLANT_W, h: 0, pipeTop, pipeL: p.c * TILE, pipeR: (p.c + 2) * TILE,
+                    t: 0, delay: p.delay, alive: true, flip: false, squash: 0,
+                })
+            }
             coinsArr = (level.coinArcs || []).map(cc => ({
                 x: cc.c * TILE + 4, y: cc.r * TILE + 4, w: 8, h: 8, taken: false, anim: Math.random() * 6,
             }))
@@ -594,6 +626,31 @@ const SuperMarioGame = () => {
             if (e.x < 0) { e.x = 0; e.vx *= -1 }
         }
 
+        // ---- piranha plant motion + the cart's gate (#10383) ----
+        // No gravity, no walking: it rides its pipe. `out` is 0..1 and drives
+        // both the drawn sprite (clipped at the pipe lip) and the hitbox
+        // height, so a fully retracted plant has h=0 and cannot touch
+        // anything standing on the pipe. The gate is the cart's fairness
+        // rule: the pipe holds the plant while Mario stands on or beside it —
+        // the rise freezes if he arrives mid-climb, and a plant already out
+        // keeps its cycle (the hitbox is honest either way).
+        const plantNearMario = (e) => {
+            if (mario.x + mario.w <= e.pipeL - TILE || mario.x >= e.pipeR + TILE) return false
+            return mario.y + mario.h > e.pipeTop - 20 && mario.y < e.pipeTop + 20
+        }
+        const plantTick = (e) => {
+            e.t++
+            const cyc = (e.t + e.delay) % PLANT_CYCLE
+            if (cyc < PLANT_RISE && plantNearMario(e)) { e.t--; return }
+            let f = 0
+            if (cyc < PLANT_RISE) f = cyc / PLANT_RISE
+            else if (cyc < PLANT_RISE + PLANT_OUT) f = 1
+            else if (cyc < PLANT_RISE + PLANT_OUT + PLANT_SINK) f = 1 - (cyc - PLANT_RISE - PLANT_OUT) / PLANT_SINK
+            e.out = f
+            e.h = Math.round(PLANT_H * f)
+            e.y = e.pipeTop - e.h
+        }
+
         // ---- UPDATE ----
         const update = () => {
             tick++
@@ -730,6 +787,18 @@ const SuperMarioGame = () => {
                 for (const e of enemies) {
                     if (!e.alive || e.flip || e.squash) continue
                     if (overlap(f, e)) {
+                        if (e.type === 'plant') {
+                            // Fire is the cart's kill: the plant goes for good —
+                            // the pipe keeps it, but the charge took it. A
+                            // retracted plant (h=0) cannot be hit, and fireballs
+                            // die on the pipe wall below the lip, so a plant on
+                            // a tall pipe is only burnable from above it.
+                            if (e.h <= 0) continue
+                            e.alive = false; f.dead = true
+                            addScore(200, e.x, e.pipeTop - 26, '200')
+                            audioController.playSweep(520, 130, 0.2, 'sawtooth', 0.13)
+                            break
+                        }
                         e.flip = true; e.vy = -6; f.dead = true
                         addScore(e.shell ? 200 : 100, e.x, e.y - 8, e.shell ? '200' : '100')
                         audioController.playNoise(0.1, 0.18)
@@ -745,6 +814,16 @@ const SuperMarioGame = () => {
                 if (!e.alive) continue
                 if (e.flip) { e.vy -= 0.5; e.y += e.vy; if (e.y > VIEW_H + 30) e.alive = false; continue }
                 if (e.squash > 0) { e.squash--; if (e.squash <= 0) e.alive = false; continue }
+                if (e.type === 'plant') {
+                    // activate only when near camera
+                    if (e.x > cameraX + VIEW_W + 16) continue
+                    plantTick(e)
+                    // never stompable: any contact with the emerged part hurts
+                    // (the h>0 guard keeps a retracted plant from touching
+                    // anything at all — the hitbox is the emerged part)
+                    if (e.h > 0 && overlap(mario, e)) hurt()
+                    continue
+                }
                 // activate only when near camera
                 if (e.x > cameraX + VIEW_W + 16) continue
                 e.anim++
@@ -792,7 +871,7 @@ const SuperMarioGame = () => {
                 if (!s.alive || !s.shell || s.still) continue
                 if (s.grace > 0) s.grace--
                 for (const o of enemies) {
-                    if (o === s || !o.alive || o.flip || o.squash || o.shell) continue
+                    if (o === s || !o.alive || o.flip || o.squash || o.shell || o.type === 'plant') continue
                     if (overlap(s, o)) {
                         o.flip = true; o.vy = -6; addScore(200, o.x, o.y - 8, '200')
                         audioController.playNoise(0.1, 0.18)
@@ -1245,6 +1324,40 @@ const SuperMarioGame = () => {
             ctx.restore()
         }
 
+        // Piranha plant (#10383) — the build's own grammar on the pipe's own
+        // palette: the head wears the mound's 2px sunlit cap and the pipe's
+        // body green under pipeDark rims, white spots staggered off the mouth,
+        // the mouth a black band under white lips, the stem four pixels of
+        // dark with a light edge. Drawn at its animated y and clipped at the
+        // pipe top — the clip and the hitbox are the same number (e.h), so it
+        // rises head-first out of the pipe and a retracted plant draws
+        // nothing at all.
+        const drawPlant = (e, sx) => {
+            if (e.h <= 0) return
+            const x = px(sx), y = px(e.y)
+            ctx.save()
+            ctx.beginPath()
+            ctx.rect(x - 1, y - 1, e.w + 2, e.pipeTop - y + 1)
+            ctx.clip()
+            ctx.fillStyle = C.pipe
+            ctx.fillRect(x + 1, y + 2, 10, 13)             // head body
+            ctx.fillStyle = C.pipeLight
+            ctx.fillRect(x + 2, y, 8, 2)                   // sunlit cap
+            ctx.fillStyle = C.pipeDark
+            ctx.fillRect(x, y + 2, 1, 13); ctx.fillRect(x + 11, y + 2, 1, 13) // rims
+            ctx.fillRect(x + 1, y + 15, 10, 1)             // head underside
+            ctx.fillStyle = C.white
+            ctx.fillRect(x + 1, y + 3, 2, 2); ctx.fillRect(x + 8, y + 12, 2, 2) // spots
+            ctx.fillRect(x + 3, y + 5, 6, 1); ctx.fillRect(x + 3, y + 10, 6, 1) // lips
+            ctx.fillStyle = C.black
+            ctx.fillRect(x + 3, y + 6, 6, 4)               // mouth
+            ctx.fillStyle = C.pipeDark
+            ctx.fillRect(x + 4, y + 16, 4, 10)             // stem
+            ctx.fillStyle = C.pipeLight
+            ctx.fillRect(x + 4, y + 16, 1, 10)             // stem light edge
+            ctx.restore()
+        }
+
         // #10349: flower and fireball in the build's own 1px/2px grammar —
         // petal checks around a coin core, a ring-and-core ball with a spinning
         // core. Palette is the build's (shroom red, coin yellow, block light),
@@ -1445,6 +1558,7 @@ const SuperMarioGame = () => {
                 if (sx < -20 || sx > VIEW_W + 20) continue
                 if (e.flip) { ctx.save(); ctx.translate(0, 0); ctx.scale(1, -1); drawKoopaOrGoomba(e, sx, -(e.y + e.h)); ctx.restore() }
                 else if (e.type === 'goomba') drawGoomba({ ...e, x: sx })
+                else if (e.type === 'plant') drawPlant(e, sx)
                 else drawKoopa({ ...e, x: sx })
             }
             for (const p of particles) { ctx.fillStyle = p.color; ctx.fillRect(px(p.x - cam), px(p.y), 4, 4) }
@@ -1537,7 +1651,11 @@ const SuperMarioGame = () => {
         // patrols), so there is no per-run seed to report; the only Math.random in
         // this file is decoration that cannot reach gameplay — coin sparkle phase
         // and brick-debris scatter. Seedless: {tick,score,done,level,lives,coins}.
-        exposeFeedbackState(() => ({ tick: tick, score: score, done: state === 'gameover' || state === 'win', level: levelIndex + 1, lives: lives, coins: coins, form: mario ? (mario.fire ? 'fire' : mario.big ? 'big' : 'small') : 'small', fires: fireballs.length }))
+        exposeFeedbackState(() => ({ tick: tick, score: score, done: state === 'gameover' || state === 'win', level: levelIndex + 1, lives: lives, coins: coins, form: mario ? (mario.fire ? 'fire' : mario.big ? 'big' : 'small') : 'small', fires: fireballs.length,
+            // #10383: plant telemetry for live proofs — alive count and the
+            // tallest emerged head (0 = every plant is home in its pipe)
+            plants: enemies.filter(e => e.type === 'plant' && e.alive).length,
+            plantOut: enemies.reduce((m, e) => (e.type === 'plant' && e.alive && e.h > m) ? e.h : m, 0) }))
 
         return () => {
             unexposeFeedbackState()
