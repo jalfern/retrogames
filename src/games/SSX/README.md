@@ -834,17 +834,17 @@ ssxcheck +5 through the real ollie path (compress → release, not a set
 flag), mutation-proven failable (spend stripped → 3 red; restored →
 614/614).
 
-**Queued — the CPU field dissolves at the line: 5 of 6 riders DNF every
-heat.** Node leg, seed 0, heat 1: the player on the autopilot finishes 1st
-in 67.6 s; all five CPUs are still mid-mountain when the #7764 ride-out
-window closes (240 ticks past the player's line) — they finish at
-s=1099–1471 of 1744 m with 9–12 crashes per heat, and the interlude
-classifies them by progress. Mid-course the field is real competition (the
-desktop leg's place oscillated 3→6 during the ride), but at the line it is
-scenery: a competent player wins in a procession and the standings read DNF
-across the board. The spend law left the field unchanged (same 1/6
-finishers) — the DNFs are crash-and-pace, not meter economics — so the fix
-is planner/pacing tuning with its own proof, not a one-liner.
+- **Queued — the CPU field dissolves at the line: 5 of 6 riders DNF every
+  heat.** Node leg, seed 0, heat 1: the player on the autopilot finishes 1st
+  in 67.6 s; all five CPUs are still mid-mountain when the #7764 ride-out
+  window closes (240 ticks past the player's line) — they finish at
+  s=1099–1471 of 1744 m with 9–12 crashes per heat, and the interlude
+  classifies them by progress. Mid-course the field is real competition (the
+  desktop leg's place oscillated 3→6 during the ride), but at the line it is
+  scenery: a competent player wins in a procession and the standings read DNF
+  across the board. The spend law left the field unchanged (same 1/6
+  finishers) — the DNFs are crash-and-pace, not meter economics — so the fix
+  is planner/pacing tuning with its own proof, not a one-liner.
 
 ### Scout #10101 round 13 (forge slot c, 2026-12-22) — played: the whole
 shelf as a player would — found: 2 (one shipped, one queued). Desktop
