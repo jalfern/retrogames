@@ -295,6 +295,23 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **OPEN (#10279, forge slot a 2026-12-23, scout round 10): SANDBANK's start
+  gantry was a steel slab — an escaping kart pinned the chase camera against
+  it.** A 60-frame drive down the start straight caught the frame filling with
+  a flat face three times (slab2-05/07/08: idx 11–34, grey-blue (59,74,87)
+  covering 51–70% of the frame); the seated repro named it — kart pinned at the
+  run-off seat (lat = wallLat−1, both sides, idx 12/24/32), rayAt reads steel
+  `#9aa0a8` at 1–4u across the whole grid: the start/finish gantry. It is
+  sandbank-only by construction (the gantry is sandbank's landmark — gulch
+  arch, corkscomb dune, drylake windmill; the dune's notch clears the wall
+  line and the corkscomb scan found 0 hits) and the #8285 near-camera law never
+  sees it: the law iterates `propsGroup.children`, and the landmark rides
+  `trackGroup`. The geometry is the disease — the towers stand at ±210px, the
+  deck spans ±228px at 4.6u, both inside the run-off band the chase camera
+  escapes into (#8542 parks the eye at wallLat+20 ≈ 320px): an escape or
+  spin-pin past the line drags the eye point-blank into the steel and the road
+  disappears (the 2D twin never loses it).
+
 - **CLOSED (#10236, forge slot e 2026-12-23 — scout round 9's own build): the
   wall-ride seat sank the kart out of the frame — the lifted eye kept the
   shipped look-ahead and looked over the kart's head.** Run wide into the
