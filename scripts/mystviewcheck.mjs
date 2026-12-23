@@ -140,5 +140,27 @@ const sweep = await page.evaluate(() => window.__mystTest.pickSweep())
   r.check('mouse: every bare travel/look spot is reachable', dark.length === 0,
     dark.length ? `${dark.length}/${bare.length} never clickable — e.g. ${dark.slice(0, 5).join(', ')}` : `${bare.length}/${bare.length} bare spots answer the mouse in some pose`)
 }
+// Scout round 20 (#10211) — the hub law. The library dressed its two linking
+// books and the pedestal on the DOOR wall while nodes.js authors their yaws on
+// the book wall: the cone law pointed at them at the arrival pose with the
+// meshes behind the lens, and at the pose that framed them the cone excluded
+// them — a click on a plainly visible book fell through to outLibrary's pick
+// plane and walked the player out. The mouse-reach gates above cannot see that
+// class (an anchor behind the lens reports onScreen:false and is skipped). At
+// the hub every pose's cone must be drawn where the cone points. The same
+// misplacement elsewhere (stairTop's cabinDoor, cliffPath's marker2/3 meshes
+// sitting off their authored yaws) is recorded in the README's honest gaps for
+// a later round; this gate owns the hub.
+{
+  const hubDark = []
+  for (const p of sweep || []) {
+    if (p.id !== 'library') continue
+    for (const s of p.spots || []) {
+      if (s.dressed && !s.onScreen) hubDark.push(`t${p.turn}:${s.id}`)
+    }
+  }
+  r.check('views: the hub draws every pose its cone points at', hubDark.length === 0,
+    hubDark.length ? `cone-listed but not drawn — e.g. ${hubDark.slice(0, 5).join(', ')}` : 'library: all four poses draw their cone spots')
+}
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)
