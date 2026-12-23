@@ -4044,7 +4044,13 @@ if (!SKIP_BROWSER) {
         const pageSA = await openGame(bSA, { url: URL, viewport: { width: 1280, height: 720 }, hook: '__cometHDTest', wait: 500 })
         await pageSA.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
         await pageSA.keyboard.press('KeyX')
-        await pageSA.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        // phase 'race', not screen(): screen flips at race CREATION, while
+        // the countdown still locks input — a gas held through the lock is a
+        // shorter gas (the first gate draft measured a shallow 3.5u lift, the
+        // blend fired at half strength, and the mutation looked like a no-op).
+        // Phase 'race' is the input-live moment — the scout's own
+        // reproduction waits on exactly this.
+        await pageSA.waitForFunction(() => window.__cometHDTest.game().phase === 'race', null, { timeout: 30000 })
         await pageSA.keyboard.down('ArrowUp')
         const gasAt = Date.now()
         // the on-line window samples FIRST, at speed, on the line — the
