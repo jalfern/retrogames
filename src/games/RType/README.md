@@ -486,6 +486,33 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #19, #10256, slot c, 2026-12-23): the
+fresh-hunt surfaces only — rounds 12–18's closed surfaces left untouched.
+Played as a player: a desktop real-keys leg-1 run (the colony's walls are
+solid — the floor band kills by `body:hullseg`, confirmed three deaths deep;
+the score-and-1-up economy climbs; the run ends in the PILOT OUT / SEAT 2
+handoff frame with the continue window law standing), the attract card over
+the living colony, and the phone 390x844 leg (full pad WEAR/THROW/BOMB/POD/
+FIRE over the dpad, tap-to-start, a FIRE tap flying, HUD legible at scale).
+Every deep surface then probed AND photographed on an invulnerable rig:
+Phase-1 (maw closed → open → the HOT desperation latch), Phase-2 (twin cores
+8/8, vents), the gate (planted tank under its WARNING banner, the whip's
+crack pose, the tenant at full stretch), the road's gate (route 1), the wound
+beyond (the heart-beat rotation ring → wave → lance across beats 1–3), and
+the loop-2 ramp (scroll 0.45 → 0.486, hpMul 1 → 1.24). **Found: 0.** Ruled
+out by play and probe: the empty field in the first Phase-1/Phase-2
+photographs (the rig's invulnerable ship never flies into the camera lock,
+so the hull spawns off-screen right — a rig artifact, not a draw bug; the
+gate and beyond photographs frame their subjects correctly and read clean);
+the phone letterbox (house-standard viewport centering, the same canvas box
+as galaga/r-type); the "STAGE 1 OUTER SPACE" banner over the colony interior
+(wording, out of mandate); score, the 1-up ladder and HI persistence (all
+present); colony-wall solidity (the floor band kills). One frame of the
+death cascade carries a pink/white field bar beside the PILOT OUT HUD —
+attributed in the end to the charge/lance shot renderers' own palette
+(`#ff2a5a` lance core, the stacked `#fff6d8`/`#ffd23c` charge rows): a shot
+in flight during the cascade frame, canon and law-tested, not a defect.
+
 Scout notes (SCOUT R-TYPE rotation #18, #10225, slot b, 2026-12-23): the
 Dobkeratops gate re-hunt found 1 player-visible gap — the cabinet's maw
 fired from an EMPTY throat. The 1987 arcade strategy book's law of the
