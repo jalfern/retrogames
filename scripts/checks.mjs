@@ -546,6 +546,10 @@ export const MANUAL_CHECKS = [
   // pure-data city; advisory from the lane: npm run simcitysnapcheck.
   "scripts/simcitysnapcheck.mjs",
   "scripts/slotcheck.mjs",
+  // #10428: SMC 1-2's end gap — browser-driven proof (needs the dev server):
+  // the island's red guardian turns at its ledges and a rider is carried on
+  // the lift through the wrap jump; advisory from the lane: npm run smccheck.
+  "scripts/smccheck.mjs",
   // #8338: the champion replay's proof — leg A is the pure machine (runs
   // anywhere, no store/network/Chrome), leg B the CLI end to end through the
   // mock judge (SKIPs without Chrome, criticcheck's precedent), leg C the
