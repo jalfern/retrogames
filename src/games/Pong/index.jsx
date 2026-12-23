@@ -785,17 +785,19 @@ const PongGame = () => {
                     }}
                 />
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'PONG')} onResume={handleResume} />}
-                {watching && screen !== 'attract' && <WatchToast className="absolute z-50" style={{ top: 'calc(11rem + var(--sat, 0px))' }} />}
+                {/* #10348-art — the declared bar forbids hues the phosphor field
+                    never shows, so the watch chrome rides in cabinet dress. */}
+                {watching && screen !== 'attract' && <WatchToast className="absolute z-50" style={{ top: 'calc(11rem + var(--sat, 0px))' }} tone="phosphor" />}
                 {/* #6117 — pill repositioned 4.75rem → 7.5rem (clears the score band) */}
                 {screen === 'play' && !paused && (
                     <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
-                        <WatchButton on={watching} disabled={false} />
+                        <WatchButton on={watching} disabled={false} tone="phosphor" />
                     </div>
                 )}
                 {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
                 {screen === 'attract' && (
                     <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
-                        <AttractWatchButton />
+                        <AttractWatchButton tone="phosphor" />
                     </div>
                 )}
                 {screen === 'attract' && (
