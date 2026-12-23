@@ -4761,3 +4761,42 @@ Ruled out this round (do not re-hunt):
 - Round 9's ruled-out list stands (masthead swallow, tagline orphan, dusk sky,
   green dome, landscape sprint bar, rule-chip re-order, rock-islet occlusion,
   and everything before it).
+
+## Honest gaps — scout round, slot c (#10357, 2026-12-23)
+
+Played as a player again, this lane the machine: desktop 1280×720 on real
+keys — a clean RACE-mode win (gate-follow beat, a BARREL ROLL +200 landed in
+real play off a held steer key, CLEAN toasts, the pause card's 1/5 pager), the
+finish sheet carrying the field rows #7342 decided (P2 MAKO / P3 TUNDRA booked
+at the hero's line, `LAP 3/3`, no invented times); phone 390×844 on real CDP
+touch — a stick-grip win, the next-gate glow ring and the side chip reading
+clean in portrait; a STORM BAY live leg (rain at full, whitecap stripes, the
+jam-cull hull under the chase cam at the scramble); BAY SERIES three races to
+the settle (THE CUT took MAKO — the `OUT` chip on the standings — points 7/4
+carrying, the next-race card naming GATE RHYTHM · STORM BAY); TIME TRIAL live
+(the `BEST —` / `G2 6.83` split chips, the miss choke paying); couch 2P (the
+picker seat, then the split eyes with the `P2 · MAKO` chip); the rider seat
+cycled to MAKO (the hull and the roster shift with it). Zero pageerrors on
+every leg. **Found: 0.** Every surface a player touches reads, and the picker
+teaches exactly the verbs it implements: the RIDER row and the
+`R CYCLES RIDER · C SEATS 2P` legend ride RACE mode only — in SERIES / TIME
+TRIAL those keys are the screen's own "PRESS ANY KEY" seat-take, and each
+mode's tagline names that mode's verbs.
+
+Ruled out this round (do not re-hunt):
+
+- The `ttSplits()` DEV ledger reading `{book:null, run:[]}` mid-lap — by
+  design: the run ledger writes the FINAL lap only (the gate judge's
+  `finalLap` arm, #6861); the player-visible split chips are alive.
+- The `SERIES 4/4` HUD chip on the race-3/4 settle sheet — the chip previews
+  the next race (`sr.race + 1`), agreeing with the sheet's own RACE 4/4 line.
+- Couch 2P leaving `field: 3` — the seat converts the MAKO hull into P2's
+  human hull (the `P2 · MAKO` chip); the roster shifts, it does not grow.
+- The two split eyes' water reading different tones mid-race — view-dependent
+  sea lighting at two course positions, not an eye bug.
+- `WRONG SIDE — CHOKED` inside a finish sheet's innerText with no penalty
+  lit — the pen chip is a static opacity-0 DOM node carrying the #8006
+  fallback string; innerText counts opacity-0 text. No phantom choke.
+- Round 10's ruled-out list stands (jam cull at the scramble, whitecap
+  stripes, the sprint bar before the first clean pass, the storm sky, and
+  everything before it).
