@@ -41,16 +41,21 @@ const ANCHOR_X = W / 2
 // #5375 art pass — skirts are texture, not flat fills (ART.md bar 3): each
 // skirt quad gets a vertical shade gradient (light at the top seam, dark into
 // the void) plus one 1px stratum line, so the island's underside reads as cut
-// stone under the #3895 grain. Painter-only; the sim never sees it.
+// stone under the #3895 grain. #10298: the courses stagger column to column
+// (hashed depths) and the void falloff deepens, so the largest surface in the
+// frame reads as cliff strata at play scale instead of corduroy.
+// Painter-only; the sim never sees it.
 const shade = (hex, f) => {
     const n = parseInt(hex.slice(1), 16)
     const ch = (v) => Math.max(0, Math.min(255, Math.round(v * f)))
     return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`
 }
 const SIDE1_HI = shade(SIDE1, 1.22)
-const SIDE1_LO = shade(SIDE1, 0.5)
+const SIDE1_MID = shade(SIDE1, 0.78)
+const SIDE1_LO = shade(SIDE1, 0.36)
 const SIDE2_HI = shade(SIDE2, 1.22)
-const SIDE2_LO = shade(SIDE2, 0.5)
+const SIDE2_MID = shade(SIDE2, 0.78)
+const SIDE2_LO = shade(SIDE2, 0.36)
 
 // #8236 art pass — the tops join the skirts' language: eight spot offsets
 // inside the diamond (|du|+|dv| <= 0.2 from the centre) for the hashed grain
@@ -59,7 +64,7 @@ const TOP_SPECK = [
     [0.3, 0.5], [0.5, 0.3], [0.7, 0.5], [0.5, 0.7],
     [0.4, 0.4], [0.6, 0.6], [0.4, 0.6], [0.6, 0.4],
 ]
-const STRATUM = 'rgba(10,12,30,0.28)'
+
 
 let attractPlan = null
 const attractScript = () => {
@@ -389,24 +394,34 @@ const MarbleMadnessGame = () => {
             const y0 = isoY(c0, r0, z), y1 = isoY(c1, r1, z)
             const yd = isoY(c0, r0, z - d) - y0
             ctx.lineWidth = 1
-            for (const [f, col] of [[0.3, 'rgba(255,255,255,0.09)'], [0.8, 'rgba(6,8,24,0.34)']]) {
-                const zb = z - d * f
-                ctx.strokeStyle = col
+            // #10298: one quiet seam splits the column. The old three
+            // hairlines per column blurred into corduroy at play scale —
+            // the largest surface in the frame read as a curtain, not stone.
+            const sx = x0 + (x1 - x0) * 0.5
+            const sy = y0 + (y1 - y0) * 0.5
+            ctx.strokeStyle = 'rgba(6,8,24,0.16)'
+            ctx.beginPath()
+            ctx.moveTo(sx, sy + 1)
+            ctx.lineTo(sx, sy + yd - 1)
+            ctx.stroke()
+            // cut-stone courses: two strata per column at hashed depths, so
+            // the cut lines break column to column instead of ringing the
+            // island; a faint chisel-light rides above each dark cut.
+            for (let i = 0; i < 2; i++) {
+                const f = Math.max(0.12, Math.min(0.88, 0.3 + 0.42 * i + (((h >> (i * 2)) & 3) - 1.5) * 0.07))
+                const yb0 = isoY(c0, r0, z - d * f), yb1 = isoY(c1, r1, z - d * f)
+                ctx.strokeStyle = 'rgba(6,8,24,0.30)'
                 ctx.beginPath()
-                ctx.moveTo(x0, isoY(c0, r0, zb))
-                ctx.lineTo(x1, isoY(c1, r1, zb))
+                ctx.moveTo(x0, yb0)
+                ctx.lineTo(x1, yb1)
+                ctx.stroke()
+                ctx.strokeStyle = 'rgba(255,255,255,0.07)'
+                ctx.beginPath()
+                ctx.moveTo(x0, yb0 - 1)
+                ctx.lineTo(x1, yb1 - 1)
                 ctx.stroke()
             }
-            for (let i = 0; i < 3; i++) {
-                const f = 0.22 + 0.28 * i
-                const gx = x0 + (x1 - x0) * f
-                const gy = y0 + (y1 - y0) * f
-                ctx.strokeStyle = (h + i) & 1 ? 'rgba(255,255,255,0.07)' : 'rgba(6,8,24,0.22)'
-                ctx.beginPath()
-                ctx.moveTo(gx, gy + 1)
-                ctx.lineTo(gx, gy + yd - 1)
-                ctx.stroke()
-            }
+            // sky-light lip on the top seam
             ctx.strokeStyle = 'rgba(190,235,255,0.20)'
             ctx.beginPath()
             ctx.moveTo(x0, y0 + 1.5)
@@ -499,6 +514,7 @@ const MarbleMadnessGame = () => {
                         const yB = Math.max(isoY(c, r + 1, z - dS), isoY(c + 1, r + 1, z - dS))
                         const sg = ctx.createLinearGradient(0, yT, 0, yB)
                         sg.addColorStop(0, SIDE2_HI)
+                        sg.addColorStop(0.45, SIDE2_MID)
                         sg.addColorStop(1, SIDE2_LO)
                         ctx.fillStyle = sg
                         ctx.beginPath()
@@ -508,13 +524,6 @@ const MarbleMadnessGame = () => {
                         ctx.lineTo(isoX(c, r + 1), isoY(c, r + 1, z - dS))
                         ctx.closePath()
                         ctx.fill()
-                        ctx.strokeStyle = STRATUM
-                        ctx.lineWidth = 1
-                        ctx.beginPath()
-                        const zs = z - dS * 0.55
-                        ctx.moveTo(isoX(c, r + 1), isoY(c, r + 1, zs))
-                        ctx.lineTo(isoX(c + 1, r + 1), isoY(c + 1, r + 1, zs))
-                        ctx.stroke()
                         skirtFace(c, r + 1, c + 1, r + 1, z, dS,
                             (((c * 73856093) ^ (r * 19349663) ^ 0x2f6b) >>> 8) & 3)
                     }
@@ -523,6 +532,7 @@ const MarbleMadnessGame = () => {
                         const yB = Math.max(isoY(c + 1, r, z - dE), isoY(c + 1, r + 1, z - dE))
                         const sg = ctx.createLinearGradient(0, yT, 0, yB)
                         sg.addColorStop(0, SIDE1_HI)
+                        sg.addColorStop(0.45, SIDE1_MID)
                         sg.addColorStop(1, SIDE1_LO)
                         ctx.fillStyle = sg
                         ctx.beginPath()
@@ -532,13 +542,6 @@ const MarbleMadnessGame = () => {
                         ctx.lineTo(isoX(c + 1, r), isoY(c + 1, r, z - dE))
                         ctx.closePath()
                         ctx.fill()
-                        ctx.strokeStyle = STRATUM
-                        ctx.lineWidth = 1
-                        ctx.beginPath()
-                        const ze = z - dE * 0.55
-                        ctx.moveTo(isoX(c + 1, r), isoY(c + 1, r, ze))
-                        ctx.lineTo(isoX(c + 1, r + 1), isoY(c + 1, r + 1, ze))
-                        ctx.stroke()
                         skirtFace(c + 1, r, c + 1, r + 1, z, dE,
                             (((c * 83492791) ^ (r * 63856093) ^ 0x51ab) >>> 8) & 3)
                     }
