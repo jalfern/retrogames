@@ -55,10 +55,27 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
   fireball, two in flight on a 16-tick cooldown; a hit takes fire straight to
   small. Flower and fireball draw in this build's 1px/2px grammar from its own
   palette (shroom red ring, coin-yellow core), never the sibling's sprites.
+- Piranha plants (#10383): 1-2's pipes are no longer inert — the build's three
+  pipes (cols 35, 128 and the exit 168) carry plants on a RISE 22 / OUT 72 /
+  SINK 22 / GONE 64 tick cycle (~3.2 s), staggered by the level def's `delay`
+  so they never breathe in sync. The cart's gate holds a plant while Mario
+  stands on or beside its pipe (the rise freezes; a plant already out keeps
+  its cycle); the hitbox is exactly the emerged part (`h = round(26 · out)`,
+  the sprite clipped at the pipe top from the same number), so a retracted
+  plant touches nothing and standing on a pipe lip is safe right up until the
+  head breaks the surface. Never stompable, shell-immune; fire kills for 200
+  and the plant is gone for good. Spawn scans the grid for the pipe top —
+  never a hard-coded height. 1-1 stays plant-free (the cart's faithfulness).
+  The exit pipe's plant stays gated at the tripwire until the pipe-entry exit
+  (gap 4) ships. `__feedbackInfo` carries `plants`/`plantOut` for live proofs.
 
 ## Verify
 
-- `npm run mariocheck` — boots, core rules hold, the level can be cleared.
+- `npm run mariocheck` — the SIBLING title's (SUPER MARIO) menu/boot check;
+  it does not boot this build (its URL default is `/retrogames/mario`).
+- This build's proof: `__feedbackInfo` carries `plants`/`plantOut` (#10383) —
+  the cycle, the gate and the fire kill are read from there on a live page —
+  plus `node scripts/shot.mjs` captures below.
 - `npm run lint:mario` — the scoped gate covering this directory.
 - Visual: `node scripts/shot.mjs --url http://localhost:$DEV_PORT/retrogames/mario-classic --out x.png --w 1280 --h 720 --scale 1` (attract: add `--no-start`).
 
@@ -100,12 +117,12 @@ in the PR.
 Played as a player on real keys (desktop + phone 390x844 + landscape 844x390,
 zero page errors) and compared the item/enemy tables against the cart.
 
-1. **No Fire Flower, Fire Mario or fireballs.** The cart holds flower slots in
+1. **No Fire Flower, Fire Mario or fireballs — SHIPPED (#10355).** The cart holds flower slots in
    both levels (1-1: the triangle's top block and the ? after the first pit;
    1-2: three mushroom/flower blocks); here every ? block was coin but four
    mushroom slots. The phone pad even labeled its A face FIRE — a verb this
    title never had. Fire Mario is the named game's half of its power-up table.
-2. **1-2's pipes are inert — no piranha plants.** The cart puts four plants in
+2. **1-2's pipes are inert — no piranha plants — SHIPPED (#10383).** The cart puts four plants in
    1-2 (the mid-level pipe trio plus the exit pipe); they rise and sink on a
    timer, never emerge while Mario stands on or beside the pipe, cannot be
    stomped and die only to fire or invincibility. Every pipe in both levels
