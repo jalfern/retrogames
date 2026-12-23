@@ -1906,7 +1906,13 @@ const BUILDERS = {
     const tower = mesh(new THREE.CylinderGeometry(7.5, 9, 34, 18), mat(TX.mech, { metalness: 0.45, roughness: 0.5, color: 0x7a4526 }), 2, 17, 34, g)
     tower.userData.noPick = true
     forgeBounce(tower) // the drum under the forge-breath (item 13) — at a
-    tower.userData.bounceGain = 0.35 // smolder, not a wash: the drum stays rust
+    // #10326 drum-tone ablation (PR #10522's ray instrument, two runs): at
+    // gain 0.35 the breath write (em 593f21 at peak, linear ~0.13 R) drove the
+    // face into ACES's desaturating shoulder and the rust albedo rendered
+    // CREAM — emissive-to-black ablated the wash away, metalness-to-0 did not
+    // change a pixel. 0.15 keeps the smolder under the shoulder (peak em
+    // ≈ #422e17): the drum stays rust and the breath still reads.
+    tower.userData.bounceGain = 0.15 // smolder, not a wash: the drum stays rust
     forgeLamp(g, 'mechanical')
     const sparkPool = forgeSparksPool(g, 'mechanical', 16)
     sparkPool.position.set(0, 4.6, -5.1) // the law's sparks ride out of the furnace mouth, not the walled seat
