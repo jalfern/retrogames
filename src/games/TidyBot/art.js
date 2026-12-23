@@ -74,10 +74,24 @@ const makeClassic = () => {
     const drawItem = (ctx, kind, x, y, s = 1) => {
         ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
         if (kind === 'plate') {
+            // #10508 prop fidelity: the bulb at (112,66) is the room's only
+            // light, so the plate wears a per-material shade table — a warm
+            // rim-light arc on the bulb-facing side of the rim, a cool shade
+            // arc opposite, a face gradient lit from the bulb side, and the
+            // specular dot rides the bulb direction wherever the plate travels.
+            const ang = Math.atan2(66 - y, 112 - x)
+            const ca = Math.cos(ang), sa = Math.sin(ang)
             ctx.fillStyle = '#8f9aa5'; circle(ctx, 0, 0, 6.5); ctx.fill()
             ctx.fillStyle = '#f2f0e6'; circle(ctx, 0, 0, 5.5); ctx.fill()
+            const fg = ctx.createRadialGradient(ca * 2, sa * 2, 0.5, 0, 0, 5.5)
+            fg.addColorStop(0, 'rgba(255,246,220,0.32)')
+            fg.addColorStop(1, 'rgba(255,246,220,0)')
+            ctx.fillStyle = fg; circle(ctx, 0, 0, 5.5); ctx.fill()
             ctx.strokeStyle = '#3f6fae'; ctx.lineWidth = 1; circle(ctx, 0, 0, 3.8); ctx.stroke()
-            ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(ctx, -1.6, -1.6, 1.1); ctx.fill()
+            ctx.lineWidth = 1.2
+            ctx.strokeStyle = 'rgba(255,238,196,0.55)'; ctx.beginPath(); ctx.arc(0, 0, 6.1, ang - 1, ang + 1); ctx.stroke()
+            ctx.strokeStyle = 'rgba(38,46,58,0.40)'; ctx.beginPath(); ctx.arc(0, 0, 6.1, ang + Math.PI - 1, ang + Math.PI + 1); ctx.stroke()
+            ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(ctx, ca * 2.2, sa * 2.2, 1.1); ctx.fill()
         } else if (kind === 'cup') {
             ctx.fillStyle = '#a8281e'; circle(ctx, 0, 0, 4.6); ctx.fill()
             ctx.fillStyle = '#e8442e'; circle(ctx, 0, 0, 3.6); ctx.fill()
@@ -287,10 +301,26 @@ const makeClassic = () => {
             lp.addColorStop(0.75, 'rgba(255,210,140,0.06)')
             lp.addColorStop(1, 'rgba(255,210,140,0)')
             ctx.fillStyle = lp; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
-            // 3. the far corner falls out of the light — cool, not black,
-            //    and deeper now that the room starts darker
-            const cd = ctx.createRadialGradient(286, 208, 18, 286, 208, 150)
-            cd.addColorStop(0, 'rgba(16,22,40,0.34)')
+            // 3. lit grain — #10508 light-depth verify: inside the pool the
+            //    floor grain sparkles warm (a sparse deterministic speckle that
+            //    fades with distance from the bulb), while outside the pool the
+            //    dusk glaze below has already flattened the tile grain — so
+            //    grain contrast measurably differs inside vs outside the light.
+            ctx.fillStyle = 'rgba(255,236,190,0.12)'
+            for (const g of bg('litgrain', 64, (r) => [WALL + 4 + Math.floor(r() * (VIEW_W - WALL * 2 - 8)), WALL + 4 + Math.floor(r() * (VIEW_H - WALL * 2 - 8))])) {
+                const d = Math.hypot(g[0] - 112, g[1] - 66)
+                if (d > 150) continue
+                const fall = 1 - d / 150
+                ctx.globalAlpha = fall * fall
+                ctx.fillRect(g[0], g[1], 1, 1)
+            }
+            ctx.globalAlpha = 1
+            // 4. the far corner falls further out of the light — cool, not
+            //    black, and deeper + wider now (#10508): the dining corner
+            //    recedes a full shade further than round 1 left it, so the
+            //    warm/cool diagonal reads at a glance.
+            const cd = ctx.createRadialGradient(286, 208, 18, 286, 208, 168)
+            cd.addColorStop(0, 'rgba(16,22,40,0.44)')
             cd.addColorStop(1, 'rgba(16,22,40,0)')
             ctx.fillStyle = cd; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
         },
@@ -323,14 +353,31 @@ const makeClassic = () => {
                 ctx.strokeStyle = '#59646e'; ctx.lineWidth = 1; circle(ctx, STOVE.x + ox, STOVE.y + oy, 3.4); ctx.stroke()
                 ctx.fillStyle = 'rgba(200,214,224,0.18)'; ctx.fillRect(STOVE.x + ox - 2.5, STOVE.y + oy + 3.8, 5, 1)
             }
-            // plants
+            // plants — #10508 prop fidelity: each pot carries the bulb story.
+            // The terracotta runs a top-lit gradient (the bulb hangs above),
+            // the leaf cluster and its warm highlight offset toward the bulb,
+            // a rim-light arc rides the bulb-facing leaf edge, and the pot's
+            // shade side is the flank turned away from the bulb — so the two
+            // plants mirror each other instead of sharing one fixed light.
             for (const p of PLANTS) {
+                const pcx = p.x + p.w / 2
+                const dx = 112 - pcx, dy = 66 - (p.y + 4)
+                const L = Math.hypot(dx, dy) || 1
+                const ux = dx / L, uy = dy / L
+                const ang = Math.atan2(uy, ux)
                 ctx.fillStyle = '#8a4a2c'; ctx.fillRect(p.x + 1, p.y + 5, p.w - 2, p.h - 5)
-                ctx.fillStyle = '#3f7d3a'; circle(ctx, p.x + p.w / 2, p.y + 4, 5); ctx.fill()
-                ctx.fillStyle = '#57993f'; circle(ctx, p.x + p.w / 2 - 2, p.y + 2, 2.6); ctx.fill()
-                ctx.fillStyle = 'rgba(200,255,190,0.32)'; circle(ctx, p.x + p.w / 2 + 2.6, p.y + 3.2, 1.4); ctx.fill()
+                const pg = ctx.createLinearGradient(0, p.y + 5, 0, p.y + p.h)
+                pg.addColorStop(0, 'rgba(255,214,170,0.26)')
+                pg.addColorStop(0.5, 'rgba(255,214,170,0)')
+                pg.addColorStop(1, 'rgba(40,18,8,0.30)')
+                ctx.fillStyle = pg; ctx.fillRect(p.x + 1, p.y + 5, p.w - 2, p.h - 5)
+                ctx.fillStyle = '#3f7d3a'; circle(ctx, pcx, p.y + 4, 5); ctx.fill()
+                ctx.fillStyle = '#57993f'; circle(ctx, pcx + ux * 1.6, p.y + 2 + uy * 1.2, 2.6); ctx.fill()
+                ctx.fillStyle = 'rgba(200,255,190,0.32)'; circle(ctx, pcx + ux * 2.6, p.y + 3.2 + uy * 2, 1.4); ctx.fill()
+                ctx.strokeStyle = 'rgba(214,255,190,0.38)'; ctx.lineWidth = 1
+                ctx.beginPath(); ctx.arc(pcx, p.y + 4, 4.6, ang - 0.9, ang + 0.9); ctx.stroke()
                 ctx.fillStyle = '#a05a36'; ctx.fillRect(p.x + 1, p.y + 5, p.w - 2, 1.6)
-                ctx.fillStyle = 'rgba(30,16,8,0.30)'; ctx.fillRect(p.x + p.w - 3, p.y + 6.6, 2, p.h - 6.6)
+                ctx.fillStyle = 'rgba(30,16,8,0.30)'; ctx.fillRect(ux > 0 ? p.x + p.w - 3 : p.x + 1, p.y + 6.6, 2, p.h - 6.6)
             }
         },
         paintTable: (ctx) => {
@@ -408,10 +455,36 @@ const makeClassic = () => {
                 }
                 void dy
             } else {
-                // closed face — inner-body sheen + bottom shade give the chassis
-                // a hard-edged rim instead of a flat card on the wall
+                // closed face — #10508 prop fidelity: a per-material shade table
+                // instead of a flat card. The body runs a vertical gradient (top
+                // catches the bulb, bottom falls into shade) crossed by a
+                // horizontal one (the flank turned away from the bulb cools, the
+                // bulb-facing flank warms), and a crisp 1px rim-light line rides
+                // the bulb-facing edge — so DW's right side and FR's left side
+                // read as lit while their far flanks recede, and the chassis sits
+                // IN the bulb story instead of pasted on the wall.
+                const bcx = c.x + c.w / 2
+                const rimR = 112 > bcx ? 1 : -1 // +1: bulb sits right of the body
                 ctx.fillStyle = edge; ctx.fillRect(c.x, c.y, c.w, c.h)
                 ctx.fillStyle = body; ctx.fillRect(c.x + 2, c.y + 2, c.w - 4, c.h - 4)
+                const vg = ctx.createLinearGradient(c.x, c.y, c.x, c.y + c.h)
+                vg.addColorStop(0, 'rgba(255,248,228,0.20)')
+                vg.addColorStop(0.55, 'rgba(255,248,228,0)')
+                vg.addColorStop(1, 'rgba(24,30,38,0.24)')
+                ctx.fillStyle = vg; ctx.fillRect(c.x + 2, c.y + 2, c.w - 4, c.h - 4)
+                const hg = ctx.createLinearGradient(c.x, 0, c.x + c.w, 0)
+                if (rimR > 0) {
+                    hg.addColorStop(0, 'rgba(24,30,38,0.20)')
+                    hg.addColorStop(0.75, 'rgba(24,30,38,0)')
+                    hg.addColorStop(1, 'rgba(255,240,205,0.26)')
+                } else {
+                    hg.addColorStop(0, 'rgba(255,240,205,0.26)')
+                    hg.addColorStop(0.25, 'rgba(255,240,205,0)')
+                    hg.addColorStop(1, 'rgba(24,30,38,0.20)')
+                }
+                ctx.fillStyle = hg; ctx.fillRect(c.x + 2, c.y + 2, c.w - 4, c.h - 4)
+                ctx.fillStyle = c.id === 'dw' ? 'rgba(226,240,250,0.50)' : 'rgba(255,246,222,0.50)'
+                ctx.fillRect(rimR > 0 ? c.x + c.w - 3 : c.x + 2, c.y + 2, 1, c.h - 4)
                 ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fillRect(c.x + 2, c.y + 2, c.w - 4, 1)
                 ctx.fillStyle = 'rgba(20,26,30,0.28)'; ctx.fillRect(c.x + 2, c.y + c.h - 3, c.w - 4, 1)
                 ctx.fillStyle = '#5c6a74'; ctx.fillRect(c.x + c.w / 2 - 7, c.y + 4, 14, 2.4)
