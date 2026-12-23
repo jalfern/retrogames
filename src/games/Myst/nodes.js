@@ -360,12 +360,15 @@ export const NODES = {
       { id: 'starWheel', label: 'the great stone star — rings and hub within reach', yaw: 0, w: 40, h: 34, act: 'starWheel' },
       // #10239 — the wheel's arms sit ~53° up, above the frame top at every
       // chanWheel pose: yaw alone could never frame them, so the arms lost
-      // their spot tag and the mint wears a chest-height pick plane here.
-      // 26° (not the measured 0°) keeps a clear heading from hubBook's 0°
-      // plane — identical yaws would make hub clicks a coin-toss and could
-      // strand the need:wheelOpen way home — and still sits inside the
-      // star's visible extent (±48.6°), the lookFalls2@30 precedent.
-      { id: 'wheelTurn', label: 'a spoke handle on the great wheel', yaw: 26, w: 26, h: 30, act: 'wheelTurn' },
+      // their spot tag. #10465 — scout round 24 found the chest-height pick
+      // plane that replaced them lost every ray to the ring face (#10159:
+      // dressed wins, planes only answer where nothing dressed stands), so
+      // the spot now wears a dressed haul grip and rope (scene.js chanWheel).
+      // Its bearing is -26 because this camera's +yaw is world-left: a phone
+      // thumb taps the screen-right half (#7238), so the grip wears that
+      // side; -26 still sits inside the star's visible extent (±48.6°), the
+      // lookFalls2@30 precedent.
+      { id: 'wheelTurn', label: 'a haul grip and rope at the great wheel', yaw: -26, w: 26, h: 30, act: 'wheelTurn' },
       // #10239 — measured bearing 0° (the wheel's own centre): the box itself
       // sits ~37° up, above the frame top, so it lost its spot tag and the
       // mint wears the chest-height pick plane at its true bearing.
