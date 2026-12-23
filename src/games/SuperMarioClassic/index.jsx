@@ -329,6 +329,11 @@ const SuperMarioGame = () => {
         let enemies = []
         let coinsArr = []
         let shrooms = []
+        let flowers = []
+        let fireballs = []
+        let fireCooldown = 0
+        let firePressed = false
+        let runLatch = false
         let particles = []
         let popups = []
 
@@ -336,14 +341,16 @@ const SuperMarioGame = () => {
             x: 40, y: (13 * TILE) - (big ? 28 : 16), w: 12, h: big ? 28 : 16,
             vx: 0, vy: 0, onGround: false, big: !!big,
             facing: 1, invuln: 0, anim: 0, dead: false, jumpPressed: false,
-            stompChain: 0,
+            stompChain: 0, fire: false,
         })
 
         const loadLevel = (idx) => {
             levelIndex = idx
             level = LEVELS[idx]
             const keepBig = mario ? mario.big : false
+            const keepFire = mario ? keepBig && mario.fire : false
             mario = spawnMario(keepBig)
+            mario.fire = keepFire
             cameraX = 0
             timer = 400; timerAcc = 0
             enemies = (level.enemies || []).map(e => ({
@@ -356,6 +363,10 @@ const SuperMarioGame = () => {
                 x: cc.c * TILE + 4, y: cc.r * TILE + 4, w: 8, h: 8, taken: false, anim: Math.random() * 6,
             }))
             shrooms = []
+            flowers = []
+            fireballs = []
+            fireCooldown = 0
+            firePressed = false
             particles = []
             popups = []
             state = 'play'
@@ -403,7 +414,12 @@ const SuperMarioGame = () => {
             const c = e.code
             if (c === 'ArrowLeft' || c === 'KeyA') keys.left = true
             else if (c === 'ArrowRight' || c === 'KeyD') keys.right = true
-            else if (c === 'ArrowUp' || c === 'ShiftLeft' || c === 'ShiftRight' || c === 'KeyX') keys.run = true
+            else if (c === 'ArrowUp' || c === 'ShiftLeft' || c === 'ShiftRight' || c === 'KeyX') {
+                // #10349: the cart's B button runs AND throws — one press edge
+                // feeds both (firePressed is consumed by the fireball gate).
+                if (!runLatch) { runLatch = true; firePressed = true }
+                keys.run = true
+            }
             else if (c === 'ArrowDown' || c === 'KeyS') keys.down = true
             else if (c === 'Space' || c === 'KeyZ' || c === 'ArrowUp') { keys.jump = true; if (!jumpLatch) { jumpLatch = true; mario && (mario.jumpPressed = true) } }
 
@@ -413,7 +429,7 @@ const SuperMarioGame = () => {
             const c = e.code
             if (c === 'ArrowLeft' || c === 'KeyA') keys.left = false
             else if (c === 'ArrowRight' || c === 'KeyD') keys.right = false
-            else if (c === 'ArrowUp' || c === 'ShiftLeft' || c === 'ShiftRight' || c === 'KeyX') keys.run = false
+            else if (c === 'ArrowUp' || c === 'ShiftLeft' || c === 'ShiftRight' || c === 'KeyX') { keys.run = false; runLatch = false }
             else if (c === 'ArrowDown' || c === 'KeyS') keys.down = false
             else if (c === 'Space' || c === 'KeyZ' || c === 'ArrowUp') { keys.jump = false; jumpLatch = false }
         }
@@ -446,10 +462,20 @@ const SuperMarioGame = () => {
         const bumpBlock = (c, r) => {
             const t = level.grid[r][c]
             if (t === QUESTION) {
-                const giveShroom = (level.id === '1-1' && c === 21) || (level.id === '1-1' && c === 22 && r === 5) ||
+                // #10349 item table follows the cart: flower slots give a flower
+                // to a big Mario and a mushroom to a small one (the original's
+                // rule — a flower block doubles as the small-Mario mushroom).
+                const flower = (level.id === '1-1' && ((c === 22 && r === 5) || c === 78)) ||
                     (level.id === '1-2' && (c === 18 || c === 104))
+                const shroom = (level.id === '1-1' && c === 21) || (level.id === '1-2' && c === 134)
                 level.grid[r][c] = USED
-                if (giveShroom) {
+                if (flower && !mario.big) {
+                    shrooms.push({ x: c * TILE + 2, y: r * TILE, w: 12, h: 14, vx: 0.8, vy: 0, emerging: 14 })
+                    audioController.playSweep(300, 900, 0.4, 'square', 0.12)
+                } else if (flower) {
+                    flowers.push({ x: c * TILE + 2, y: r * TILE, w: 12, h: 14, emerging: 14 })
+                    audioController.playSweep(400, 1100, 0.4, 'square', 0.12)
+                } else if (shroom) {
                     shrooms.push({ x: c * TILE + 2, y: r * TILE, w: 12, h: 14, vx: 0.8, vy: 0, emerging: 14 })
                     audioController.playSweep(300, 900, 0.4, 'square', 0.12)
                 } else {
@@ -475,9 +501,24 @@ const SuperMarioGame = () => {
             addScore(1000, mario.x, mario.y - 10, '')
         }
 
+        // #10349: the cart's flower rule — a small Mario takes a flower and gets
+        // the mushroom instead; a big one becomes Fire Mario; already-fire gets
+        // points only.
+        const takeFlower = () => {
+            if (!mario.big) { grow(); return }
+            if (mario.fire) { addScore(1000, mario.x, mario.y - 10, ''); return }
+            mario.fire = true
+            audioController.playSweep(500, 1300, 0.5, 'square', 0.14)
+            addScore(1000, mario.x, mario.y - 10, '')
+        }
+
         const hurt = () => {
             if (mario.invuln > 0) return
-            if (mario.big) {
+            if (mario.fire) {
+                // the cart's chain: fire takes a hit straight to small
+                mario.fire = false; mario.big = false; mario.h = 16; mario.y += 12; mario.invuln = 90
+                audioController.playSweep(600, 200, 0.4, 'sawtooth', 0.16)
+            } else if (mario.big) {
                 mario.big = false; mario.h = 16; mario.y += 12; mario.invuln = 90
                 audioController.playSweep(600, 200, 0.4, 'sawtooth', 0.16)
             } else {
@@ -657,6 +698,47 @@ const SuperMarioGame = () => {
                 if (overlap(mario, s)) { s.taken = true; grow() }
             }
             shrooms = shrooms.filter(s => !s.taken && s.y < VIEW_H + 40)
+
+            // ---- Fire flowers + fireballs (#10349) ----
+            // The flower sits where it sprouted (the cart's flower does not
+            // walk, unlike the mushroom); the fireball gate mirrors the cart's
+            // B-button rules: two in flight, a short cooldown between throws.
+            for (const fl of flowers) {
+                if (fl.emerging > 0) { fl.emerging--; fl.y -= 1; continue }
+                if (overlap(mario, fl)) { fl.taken = true; takeFlower() }
+            }
+            flowers = flowers.filter(fl => !fl.taken)
+            if (fireCooldown > 0) fireCooldown--
+            if (mario.fire && firePressed && fireCooldown <= 0 && fireballs.length < 2) {
+                fireballs.push({
+                    x: mario.x + (mario.facing > 0 ? mario.w : -6), y: mario.y + 6,
+                    w: 6, h: 6, vx: 4 * mario.facing, vy: 0, dead: false,
+                })
+                fireCooldown = 16
+                audioController.playSweep(900, 250, 0.08, 'square', 0.1)
+            }
+            firePressed = false
+            for (const f of fireballs) {
+                f.vy = Math.min(f.vy + 0.4, 6)
+                f.y += f.vy
+                f.x += f.vx
+                const fr = Math.floor((f.y + f.h) / TILE)
+                const fc0 = Math.floor(f.x / TILE), fc1 = Math.floor((f.x + f.w - 1) / TILE)
+                if (f.vy >= 0 && (solidAt(fc0, fr) || solidAt(fc1, fr))) { f.y = fr * TILE - f.h; f.vy = -3.6 }
+                const mid = Math.floor((f.y + f.h / 2) / TILE)
+                if (f.vx > 0 ? solidAt(Math.floor((f.x + f.w) / TILE), mid) : solidAt(Math.floor(f.x / TILE), mid)) f.dead = true
+                for (const e of enemies) {
+                    if (!e.alive || e.flip || e.squash) continue
+                    if (overlap(f, e)) {
+                        e.flip = true; e.vy = -6; f.dead = true
+                        addScore(e.shell ? 200 : 100, e.x, e.y - 8, e.shell ? '200' : '100')
+                        audioController.playNoise(0.1, 0.18)
+                        break
+                    }
+                }
+                if (f.y > VIEW_H + 20 || f.x < cameraX - 24 || f.x > cameraX + VIEW_W + 24) f.dead = true
+            }
+            fireballs = fireballs.filter(f => !f.dead)
 
             // ---- Enemies ----
             for (const e of enemies) {
@@ -997,11 +1079,18 @@ const SuperMarioGame = () => {
             ctx.translate(px(x + w / 2), px(y))
             ctx.scale(facing, 1)
             ctx.translate(-w / 2, 0)
-            const skin = C.marioSkin, red = C.marioRed, blue = C.marioBlue, shoe = C.marioShoe
+            const skin = C.marioSkin, shoe = C.marioShoe
+            // #10349 fire form: the cart's white-and-red swap — hat and shirt
+            // white, overalls red; the shirt's shadow line drops to white-on-
+            // white (the era draws the fire hat flat), overalls keep red's shade.
+            const red = mario.fire ? C.white : C.marioRed
+            const blue = mario.fire ? C.marioRed : C.marioBlue
+            const dark = mario.fire ? C.white : C.marioRedDark
+            const odark = mario.fire ? C.marioRedDark : C.marioBlueDark
             if (big) {
                 // hat — crown, brim, and the brim's underside shadow on the brow
                 ctx.fillStyle = red; ctx.fillRect(2, 0, 11, 4); ctx.fillRect(0, 3, 13, 2)
-                ctx.fillStyle = C.marioRedDark; ctx.fillRect(0, 4, 13, 1)
+                ctx.fillStyle = dark; ctx.fillRect(0, 4, 13, 1)
                 // face — skin, shade column at the back, eye, sideburn, moustache
                 ctx.fillStyle = skin; ctx.fillRect(2, 5, 9, 5)
                 ctx.fillStyle = C.marioSkinShade; ctx.fillRect(2, 6, 2, 3)
@@ -1010,10 +1099,10 @@ const SuperMarioGame = () => {
                 ctx.fillStyle = shoe; ctx.fillRect(5, 8, 5, 1) // moustache
                 // shirt — body red, hem and side shadow
                 ctx.fillStyle = red; ctx.fillRect(1, 10, 12, 8)
-                ctx.fillStyle = C.marioRedDark; ctx.fillRect(1, 16, 12, 2); ctx.fillRect(1, 10, 1, 2); ctx.fillRect(12, 10, 1, 2)
+                ctx.fillStyle = dark; ctx.fillRect(1, 16, 12, 2); ctx.fillRect(1, 10, 1, 2); ctx.fillRect(12, 10, 1, 2)
                 // overalls — blue, hem shadow, strap buttons
                 ctx.fillStyle = blue; ctx.fillRect(3, 14, 8, 8); ctx.fillRect(2, 12, 3, 4); ctx.fillRect(9, 12, 3, 4)
-                ctx.fillStyle = C.marioBlueDark; ctx.fillRect(3, 20, 8, 2)
+                ctx.fillStyle = odark; ctx.fillRect(3, 20, 8, 2)
                 ctx.fillStyle = C.coin; ctx.fillRect(3, 12, 1, 1); ctx.fillRect(10, 12, 1, 1)
                 // arms — skin with cuff shade; lifted for the fall stride, up
                 // for the death pop, alternating through the tumble
@@ -1154,6 +1243,26 @@ const SuperMarioGame = () => {
             if (step === 0) { ctx.fillRect(1, 20, 5, 1); ctx.fillRect(8, 20, 5, 1) }
             else { ctx.fillRect(2, 20, 5, 1); ctx.fillRect(7, 20, 5, 1) }
             ctx.restore()
+        }
+
+        // #10349: flower and fireball in the build's own 1px/2px grammar —
+        // petal checks around a coin core, a ring-and-core ball with a spinning
+        // core. Palette is the build's (shroom red, coin yellow, block light),
+        // never the sibling's sprites.
+        const drawFlower = (x, y) => {
+            ctx.fillStyle = C.pipeDark; ctx.fillRect(x + 5, y + 8, 2, 6)
+            ctx.fillStyle = C.bushLight; ctx.fillRect(x + 2, y + 9, 3, 2); ctx.fillRect(x + 7, y + 11, 3, 2)
+            const g = Math.floor(tick / 8) % 2
+            ctx.fillStyle = C.shroom; ctx.fillRect(x + 1, y + g, 10, 8)
+            ctx.fillStyle = C.white
+            ctx.fillRect(x + 1, y + 1 + g, 2, 2); ctx.fillRect(x + 5, y + 1 + g, 2, 2); ctx.fillRect(x + 9, y + 1 + g, 2, 2)
+            ctx.fillRect(x + 3, y + 5 + g, 2, 2); ctx.fillRect(x + 7, y + 5 + g, 2, 2)
+            ctx.fillStyle = C.coin; ctx.fillRect(x + 5, y + 3 + g, 2, 2)
+        }
+        const drawFireball = (x, y) => {
+            ctx.fillStyle = C.shroom; ctx.fillRect(x + 1, y, 4, 6); ctx.fillRect(x, y + 1, 6, 4)
+            ctx.fillStyle = C.blockLight
+            ctx.fillRect(x + 2 + (Math.floor(tick / 4) % 2), y + 2, 2, 2)
         }
 
         const drawShroom = (s) => {
@@ -1329,6 +1438,8 @@ const SuperMarioGame = () => {
             // entities
             for (const co of coinsArr) if (!co.taken) drawCoin({ x: co.x - cam, y: co.y, anim: co.anim })
             for (const s of shrooms) drawShroom({ x: s.x - cam, y: s.y })
+            for (const fl of flowers) drawFlower(fl.x - cam, fl.y)
+            for (const f of fireballs) drawFireball(f.x - cam, f.y)
             for (const e of enemies) {
                 const sx = e.x - cam
                 if (sx < -20 || sx > VIEW_W + 20) continue
@@ -1426,7 +1537,7 @@ const SuperMarioGame = () => {
         // patrols), so there is no per-run seed to report; the only Math.random in
         // this file is decoration that cannot reach gameplay — coin sparkle phase
         // and brick-debris scatter. Seedless: {tick,score,done,level,lives,coins}.
-        exposeFeedbackState(() => ({ tick: tick, score: score, done: state === 'gameover' || state === 'win', level: levelIndex + 1, lives: lives, coins: coins }))
+        exposeFeedbackState(() => ({ tick: tick, score: score, done: state === 'gameover' || state === 'win', level: levelIndex + 1, lives: lives, coins: coins, form: mario ? (mario.fire ? 'fire' : mario.big ? 'big' : 'small') : 'small', fires: fireballs.length }))
 
         return () => {
             unexposeFeedbackState()
