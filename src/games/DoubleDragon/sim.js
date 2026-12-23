@@ -315,7 +315,7 @@ export function endIntro(gs) {
     gs.intro = null
     gs.enemies.length = 0
     for (const p of fighters(gs)) {
-        p.x = p.tag === 'billy' ? 40 : 24
+        p.x = p.tag === 'billy' ? 24 : 40 // #10252: the cabinet's spawn order — P1 (Billy) left, P2 (Jimmy) right
         p.y = INTRO.walkY
         p.face = 1; p.z = 0; p.zv = 0
         p.state = 'idle'; p.stateT = 0; p.anim = 0
@@ -585,7 +585,7 @@ export function mulberry32(seed) {
 function makeFighter(tag) {
     return {
         tag,
-        x: tag === 'billy' ? 40 : 24, y: (DEEP_TOP + DEEP_BOT) / 2 | 0, face: 1,
+        x: tag === 'billy' ? 24 : 40, y: (DEEP_TOP + DEEP_BOT) / 2 | 0, face: 1, // #10252: P1 left of P2, the 1987 cabinet's own order
         z: 0, zv: 0,
         state: 'idle',    // idle|walk|jump|punch|kick|spin|throw|whip|bat|hoist|carry|heave|kickprop|grab|knee|shoulder|uppercut|elbow|grabbed|dying
         stateT: 0, anim: 0,
@@ -2619,7 +2619,7 @@ function clearField(gs) {
         p.knock = 0 // #2874: the second wind walks on immediately — no stale beat
         p.inv = CFG.respawnIFrames
         p.grabFrom = null
-        p.x = p.tag === 'billy' ? 40 : 24
+        p.x = p.tag === 'billy' ? 24 : 40 // #10252: the cabinet's spawn order — P1 (Billy) left, P2 (Jimmy) right
     }
 }
 
