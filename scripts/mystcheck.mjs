@@ -2511,7 +2511,7 @@ console.log('MYST — the island lives (#838 item 16: gulls wheel the bay, the s
   // half of the law is mystplay's frozen-frame check).
   const srcSway = readFileSync('src/games/Myst/scene.js', 'utf8')
   ok(/if \(o\.userData\.sway\) anim\.push/.test(srcSway) && /o\.rotation\.z = s\.base \+ s\.amp/.test(srcSway), 'the wind law leans every tagged crown and tuft on its own hashed beat under a gust envelope')
-  ok(/tree\(g, -3\.2, 10\.5, 4\.2, 1\.4, 0x2c5e2a, 'landingTree', 0\.065\)/.test(srcSway), 'the landing\u2019s crowns ride the wind — the trunk holds, the crown leans')
+  ok(/tree\(g, -3\.2, 10\.5, 4\.2, 1\.4, 0x2c5e2a, 'landingTree', 0\.11\)/.test(srcSway), 'the landing\u2019s crowns ride the wind — the trunk holds, the crown leans')
   ok(/isleGullBirds\(g, 'landing', \[/.test(srcSway), 'the bay ring wheels the threshold\u2019s sky too')
   ok(/lantern\(g, -1\.9, 7\.325, 10\.0\)/.test(srcSway), 'the island\u2019s one warm light stands at the stair\u2019s foot')
   ok(/roughness: 1, transparent: true \}\), 0, 3\.5, 0, palm\)/.test(srcSway) && /f\.userData\.flicker = true/.test(srcSway) && !/palm\.userData\.flicker = true/.test(srcSway), 'the palm illusion flickers on its fronds — the group flag that never landed is gone')

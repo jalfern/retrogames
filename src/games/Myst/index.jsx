@@ -1478,9 +1478,11 @@ const MystGame = () => {
           const g2 = c2.getContext('2d')
           const cam = new THREE.PerspectiveCamera(72, VW / VH, 0.1, 2000)
           const fogC = scene.fog.color.clone(), fogN = scene.fog.near, fogF = scene.fog.far
-          const hash = () => {
+          const grab = () => {
             g2.drawImage(renderer.domElement, 0, 0, 160, 90)
-            const d = g2.getImageData(0, 0, 160, 90).data
+            return g2.getImageData(0, 0, 160, 90).data
+          }
+          const hashOf = (d) => {
             let h = 2166136261
             for (let i = 0; i < d.length; i += 4) { h ^= d[i]; h = Math.imul(h, 16777619); h ^= d[i + 1]; h = Math.imul(h, 16777619); h ^= d[i + 2]; h = Math.imul(h, 16777619) }
             return h >>> 0
@@ -1496,11 +1498,22 @@ const MystGame = () => {
             scene.fog.color.set(at.fog.color); scene.fog.near = at.fog.near; scene.fog.far = at.fog.far
             for (const a of anim) a.f(t1)
             renderer.render(scene, cam)
-            const h1 = hash()
+            const d1 = grab(), h1 = hashOf(d1)
             for (const a of anim) a.f(t2)
             renderer.render(scene, cam)
-            const h2 = hash()
-            out[id] = h1 !== h2
+            const d2 = grab(), h2 = hashOf(d2)
+            // #10326 — the census reports its margin, not only its verdict:
+            // px = pixels the two instants disagree on, worstDelta = the
+            // largest per-channel gap among them. A view that breathes by a
+            // single quantized step is one slow rasterizer away from a
+            // byte-identical pair; the margin says how far it stands from that.
+            let px = 0, worstDelta = 0
+            for (let i = 0; i < d1.length; i += 4) {
+              let diff = false
+              for (let k = 0; k < 3; k++) { const dd = Math.abs(d1[i + k] - d2[i + k]); if (dd) { diff = true; if (dd > worstDelta) worstDelta = dd } }
+              if (diff) px++
+            }
+            out[id] = { moved: h1 !== h2, px, worstDelta }
           }
           scene.fog.color.copy(fogC); scene.fog.near = fogN; scene.fog.far = fogF
           for (const a of anim) a.f(wt)

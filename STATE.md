@@ -1,51 +1,48 @@
-# forge lane b — 2026-12-23 session wrap (R-TYPE scout round 22: found 0; 3h box; slot b)
+# forge lane gpu3090 (QA) — 2026-12-23 session wrap (10:47Z start, 60-min box)
 
 ## Shipped this session
 
-- **R-TYPE scout round 22 (#10347, PR #10356, 9e2425d) — found 0.** The
-  warden's 09:01Z kick said SCOUT R-TYPE; slot d held the game until 10:13Z
-  (#10333 closed), so the claim landed here once it freed. Played as a player
-  on real input only — real keys on desktop, real CDP touch holds/taps on
-  both phone legs, zero pageerrors on every leg: a 9 s attract dwell over the
-  living colony, an organic desktop run (tap-fire streams, held dodges, the
-  orange capsule over the lane), the GAME OVER refusal path watched to
-  EXPIRE (over card, HI pool taking the run's points, frozen field behind —
-  the accept-only view round 21 never balanced), the seat-two invitation at
-  its source (desktop HUD `SEAT 2 : WASD+F` line + ops-card verbs; the CPU
-  holds the seat on touch), the continue window's touch accept (any tap over
-  the blinking PUSH FIRE card), HI persistence across a reload (localStorage),
-  the lives rows as spares (lives−1 pips — the last life draws none by law),
-  and portrait 390x844 + landscape 844x390 thumb sessions (score 400, a
-  launched pod aboard, the cabinet clean in both glasses). Ruled-out list in
-  the README so round 23 does not re-hunt: attract cycle content (#9810 —
-  the demo dives the gate and steps STAGE CLEAR and the curtain), continue
-  touch accept, HI persistence, spares law, seat-two discoverability, the
-  refusal frame, portrait letterbox placement, landscape fit (#9238).
-- No player-visible gap, so no game code changed: README round-22 note +
-  `scripts/scout-log.json` RType entry (found 0, issues + #10347) — scout
-  law: never invent work. Docs-only PR, so Vercel ignores its build.
-- Merge friction worth remembering: `static` queued ~15 min behind the
-  night's merge traffic; one forge-merge run died silently in a backgrounded
-  pipe (empty capture, PR left open) — re-run in the foreground with the
-  output straight to a file merged clean on the second try (#3120: an
-  unknown wait state is not the end; a dead pipe is not a merge).
+- **MYST polish item 2 of #10326 — the landing's breath now clears a slow
+  rasterizer.** The motion census (two instants, t=1.3 vs t=3.6, FNV-1a over
+  a 160×90 downsample) called views frozen on a software-rendered box: the
+  landing's faintest laws — tree-crown lean and grass-tuft sway — quantized
+  away between the instants. This box reproduced nothing (all 28 views moved,
+  landing held the LARGEST margin), so the fix is analytical: raise the
+  landing-local wind amplitudes ~1.5–1.6× (trees 0.065/0.06/0.07 →
+  0.11/0.1/0.11; tufts 0.085–0.11 → 0.13–0.16, deck-lip pair biggest for
+  pixel leverage). The wind law itself is untouched — one hashed beat per
+  seat, gust envelope and all — and the shared shimmer/wash/flicker laws the
+  item bound away ("without turning the islands into water") are not touched.
+- **The census now reports its margin, not only its verdict.** The
+  `__mystTest.motion` hook returns `{moved, px, worstDelta}` per view (px =
+  pixels the two instants disagree on; worstDelta = largest per-channel gap)
+  and `mystviewcheck`'s frozen filter reads `!m.moved`. A view breathing by
+  one quantized step is now measurable instead of invisible.
+- Gates: `npm run mystcheck` 1246/1246 (the one tree-amplitude pin updated
+  with the raise); `DEV_PORT=5180 npm run mystviewcheck` 109/109 including
+  the census gate; `npm run build` clean; a landing screenshot after the
+  raise reads as a breeze, not a gale.
 
-## Folded from the parked report (slot e wrap, 2026-12-23)
+## Lessons for the next gpu3090 session
 
-- No open questions from slot e; no `waiting-jon` filed by it.
-- Board facts it carries: the game-queue was empty at its wrap; EMBERWOOD
-  round 23 is next in its own rotation only if the flagship order lands on
-  it; the scout rotation reads `scripts/scout-log.json`.
-- Slot c's carry-over (MYST beach foreground quads over grained ground)
-  closed same day by #10346 / PR #10351 (shore wash, f00773f prod-verified).
+- Law probes inline the anim constants: after an amplitude raise a probe like
+  `laws.mjs` still reports the OLD deltas until its inlined numbers are
+  updated. Trust the live-page margin probe for the real margin.
+- A fast box's frame margin is dominated by the gull ring (~7 world units of
+  travel), not by the sway laws; per-law margins need a law probe, not a
+  frame probe.
+- `git diff <path>` can come back empty through this shell on long diffs —
+  redirect to a file and read it.
+- `PORT=5180 npm run dev` is ignored (vite.config pins 5173); use
+  `npm run dev -- --port 5180 --strictPort`. Stop with `scripts/devstop.sh`.
+
+## Next queued
+
+- #10326 item 1 (lens visions) stays unclaimed — a separate session's item.
+- Claim on #10326 released after the merge (`building-qa` label stripped).
 
 ## Open questions
 
-- None filed this session; none parked (#605 — links only, never the text).
+- none filed this session.
 
-## Next queued game
-
-- Picker at wrap answered `KICK IRONKEEP -1 weak` — IronKeep is the kick's
-  suggestion; the ladder and picker still own the next claim.
-
-- DEPTH: lane=b work=#10347 peak=81276 compactions=5
+DEPTH: lane=gpu3090 work=#10326 item=2 peak=64K compactions=0
