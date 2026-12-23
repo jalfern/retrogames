@@ -16,8 +16,12 @@ export const NODES = {
       // head asks the shore's count, and the markers it counts stand at the
       // pier's head itself (#7943 — the shore beside the pier is waterline;
       // yaws are the steles' measured screen-right angles).
-      { id: 'forePanel', label: 'the forechamber panel', yaw: -34, w: 36, h: 48, act: 'forePanel' },
-      { id: 'marker0', label: 'a marker on the pier', yaw: 16, w: 26, h: 34, act: 'markerStele', marker: 0 },
+      // #10292 — forePanel/marker0 were near-exact sign flips of #7943's
+      // mirrored round; the re-measured bearings are +31.0 / -13.5 (the audit
+      // sweep read -16.5 for marker0 — the steles' jitter band, inside the
+      // bearing gate's tolerance). The yaws now ARE the bearings (#10214 law).
+      { id: 'forePanel', label: 'the forechamber panel', yaw: 31, w: 36, h: 48, act: 'forePanel' },
+      { id: 'marker0', label: 'a marker on the pier', yaw: -13, w: 26, h: 34, act: 'markerStele', marker: 0 },
       { id: 'marker1', label: 'a marker at the pier\u2019s head', yaw: -4, w: 26, h: 34, act: 'markerStele', marker: 1 },
     ],
   },
@@ -47,9 +51,12 @@ export const NODES = {
       { id: 'boat', label: 'the boat', yaw: 0, w: 60, h: 30, msg: 'A fishing boat, salt-rotted. It will never sail again.' },
       // #7937 — and three on the beach itself (#7943 — clear of the hull's
       // shadow from the default aim; yaws measured from the beach camera).
-      { id: 'marker4', label: 'a marker by the boat', yaw: -33, w: 26, h: 34, act: 'markerStele', marker: 4 },
+      // #10292 — marker4/marker6 were the mirrored round's other sign flips;
+      // re-measured bearings +35.5 / -35.5 (the audit's sweep read -32.0 for
+      // marker6 — the same jitter band). The yaws now ARE the bearings.
+      { id: 'marker4', label: 'a marker by the boat', yaw: 36, w: 26, h: 34, act: 'markerStele', marker: 4 },
       { id: 'marker5', label: 'a marker at the waterline', yaw: -41, w: 26, h: 34, act: 'markerStele', marker: 5 },
-      { id: 'marker6', label: 'a marker at the crag\u2019s foot', yaw: 32, w: 26, h: 34, act: 'markerStele', marker: 6 },
+      { id: 'marker6', label: 'a marker at the crag\u2019s foot', yaw: -35, w: 26, h: 34, act: 'markerStele', marker: 6 },
     ],
   },
   landing: {
@@ -107,7 +114,12 @@ export const NODES = {
       { id: 'ladderUp', label: 'up the ladder', yaw: 180, w: 80, h: 40, to: 'library' },
       { id: 'starPanel', label: 'a stone panel of star symbols', yaw: 0, w: 40, h: 30, act: 'starPanel' },
       { id: 'channelwoodDoor', label: 'a wooden door in the rock', yaw: 32, w: 34, h: 40, to: 'channelwood', need: 'starPanel', needMsg: 'The wood door will not budge. Something locks it from within the stone.' },
-      { id: 'rocketDoor', label: 'a seam of metal in the cliff wall', yaw: -60, w: 34, h: 40, reveal: 'rocketSeen', revealMsg: 'Not an illusion — cold riveted metal under the falling water, and beside the seam a reader-plate set into the rock, its sketch worn smooth. The door reads what you bring it.', need: 'obsNote', needMsg: 'Water pours across a seam of metal. Beside it, set into the rock, a reader-plate with a faded sketch: a dome on a ridge, and beneath it one word — AMATEM. The door reads what the observatory knows.', act: 'rocketDoor' },
+      // #10292 — deliberate re-aim of the audit's "large mesh, fine by design"
+      // partial: the seam's measured centre bears -30.7, so the spot points at
+      // the centre rather than wearing an exemption. The wide seam still spans
+      // the old -60 for the mouse; the cone listing moves from t3 (where the
+      // seam sat off-frame) to t0, where it is actually framed.
+      { id: 'rocketDoor', label: 'a seam of metal in the cliff wall', yaw: -31, w: 34, h: 40, reveal: 'rocketSeen', revealMsg: 'Not an illusion — cold riveted metal under the falling water, and beside the seam a reader-plate set into the rock, its sketch worn smooth. The door reads what you bring it.', need: 'obsNote', needMsg: 'Water pours across a seam of metal. Beside it, set into the rock, a reader-plate with a faded sketch: a dome on a ridge, and beneath it one word — AMATEM. The door reads what the observatory knows.', act: 'rocketDoor' },
     ],
   },
   towerBase: {
@@ -126,7 +138,10 @@ export const NODES = {
     spots: [
       { id: 'downTower', label: 'climb down', yaw: 0, w: 80, h: 40, to: 'towerBase' },
       { id: 'mechanicalBook', label: 'the book of cogs', yaw: 180, w: 30, h: 26, act: 'mechanicalBook' },
-      { id: 'towerLever', label: 'pull the great lever', yaw: 60, w: 26, h: 30, act: 'towerLever' },
+      // #10292 — off-cardinal guess, not a sign flip: the lever's measured
+      // bearing is 121.4 (the belfry's east wall). Listed at t3 either way —
+      // the law is the yaw, not the listing.
+      { id: 'towerLever', label: 'pull the great lever', yaw: 121, w: 26, h: 30, act: 'towerLever' },
     ],
   },
   cabin: {
@@ -199,7 +214,11 @@ export const NODES = {
     spots: [
       { id: 'downGate', label: 'down the steps to the terraces', yaw: 180, w: 40, h: 36, to: 'selGate' },
       { id: 'takeGear', label: 'the brass gear in the stone slot', yaw: 0, w: 26, h: 26, act: 'takeGear', gone: 'gearSelenitic' },
-      { id: 'lookMoon', label: 'the moon, close enough to touch', yaw: 62, w: 50, h: 34, act: 'lookMoon' },
+      // #10292 — deliberate re-aim of the audit's other "large mesh, fine by
+      // design" partial: the moon's measured centre bears 36.0. The huge disk
+      // still covers the old 62 for the mouse; the law is the centre, and the
+      // moon-law gate (#9016) reads the mesh projection, never the yaw.
+      { id: 'lookMoon', label: 'the moon, close enough to touch', yaw: 36, w: 50, h: 34, act: 'lookMoon' },
     ],
   },
   stoneship: {
@@ -325,7 +344,9 @@ export const NODES = {
     spots: [
       { id: 'retChanChannels', label: 'back to the landing', yaw: 180, w: 50, h: 36, to: 'channelwood' },
       { id: 'chanFlood', label: 'the great flood lever', yaw: -22, w: 26, h: 32, act: 'chanFlood' },
-      { id: 'boardRaft', label: 'the float at the head of the channel', yaw: 12, w: 28, h: 30, to: 'chanWheel', need: 'chanFlood', needMsg: 'The channel runs dry to its sluice; the float sits hard on the mud. The water lever governs it.' },
+      // #10292 — the float's measured bearing is 0 (the head of the channel,
+      // dead ahead); lookFalls shares the 0 and the tie cycles by ArrowDown.
+      { id: 'boardRaft', label: 'the float at the head of the channel', yaw: 0, w: 28, h: 30, to: 'chanWheel', need: 'chanFlood', needMsg: 'The channel runs dry to its sluice; the float sits hard on the mud. The water lever governs it.' },
       { id: 'pageChannelwoodBlue', label: 'a blue page on the wood bridge', yaw: 28, w: 24, h: 24, act: 'takePage', page: 'blue:channelwood', gone: 'pageBlue_channelwood' },
       { id: 'lookFalls', label: 'the falls at the end of the channels', yaw: 0, w: 44, h: 26, msg: 'Water crowds the sluice and pours over the lip beyond — the whole world here drains one way.' },
     ],
@@ -349,8 +370,12 @@ export const NODES = {
       // sits ~37° up, above the frame top, so it lost its spot tag and the
       // mint wears the chest-height pick plane at its true bearing.
       { id: 'hubBook', label: 'the hub of the great wheel', yaw: 0, w: 22, h: 22, to: 'cave', need: 'wheelOpen', needMsg: 'The hub is shut fast — a seam of hair-width all round its bronze cover, and nothing to pull. It is keyed to the stars, and the stars are kept higher up.' },
-      { id: 'gearChan', label: 'brass glinting inside the wheel-shelter', yaw: -32, w: 22, h: 22, act: 'takeGearChan', gone: 'gearChannelwood', need: 'wheelBite', needMsg: 'The shelter lid is shut; a stone lock keyed to the axle holds it thrown. The star-wheel above governs it.' },
-      { id: 'toChanObs', label: 'the stair to the observatory', yaw: 62, w: 40, h: 40, to: 'chanObs' },
+      // #10292 — gearChan re-measured at -42.2 (the shelter's true bearing);
+      // toChanObs at 84.1 (the stair climbs the terrace's east side, not the
+      // 62 guess). Both stay listed where the art is: gearChan gains t3,
+      // toChanObs keeps t1.
+      { id: 'gearChan', label: 'brass glinting inside the wheel-shelter', yaw: -42, w: 22, h: 22, act: 'takeGearChan', gone: 'gearChannelwood', need: 'wheelBite', needMsg: 'The shelter lid is shut; a stone lock keyed to the axle holds it thrown. The star-wheel above governs it.' },
+      { id: 'toChanObs', label: 'the stair to the observatory', yaw: 84, w: 40, h: 40, to: 'chanObs' },
       { id: 'pageChannelwoodRed', label: 'a red page in the wheel shelter', yaw: -50, w: 24, h: 24, act: 'takePage', page: 'red:channelwood', gone: 'pageRed_channelwood' },
       { id: 'lookFalls2', label: 'the falls, far below', yaw: 30, w: 40, h: 26, msg: 'From the terrace the channels are dark ribbons sewing the island shut, all of them running to the lip.' },
     ],
@@ -369,13 +394,21 @@ export const NODES = {
 
 export const AGE_LIST = ['selenitic', 'stoneship', 'mechanical', 'channelwood']
 
-// #9314 — the view cone: every spot within ±55° of the pose's look direction,
-// nearest first. The keyboard aim used to keep only the NEAREST cone spot, so
-// a second spot sharing the cone could never be activated — at mechWalk,
-// ArrowUp hit mechCall (Δ13) over boardCar (Δ17) at every pose, a soft-lock
-// for keyboard/pad-only players. viewSpots enumerates the whole cone so
-// ArrowDown can cycle it; every spot of every node sits inside some pose's
-// cone (124/124, pinned by mystcheck), so turning + cycling reaches all.
+// #9314 — the view cone: every spot within the frame's half-FOV of the pose's
+// look direction, nearest first. The keyboard aim used to keep only the
+// NEAREST cone spot, so a second spot sharing the cone could never be
+// activated — at mechWalk, ArrowUp hit mechCall (Δ13) over boardCar (Δ17) at
+// every pose, a soft-lock for keyboard/pad-only players. viewSpots enumerates
+// the whole cone so ArrowDown can cycle it; every spot of every node sits
+// inside some pose's cone (124/124, pinned by mystcheck), so turning +
+// cycling reaches all.
+// #10292 — the cone IS the frustum: the old ±55° outran the frame's ~52.3°
+// half-FOV (72° vertical, 16:9), so the cone listed spots whose centres sat
+// structurally off-frame (the audit's band class — beach marker4@t1 and
+// selTop lookMoon@t1 listed at d=54, undrawable at every pose). At the
+// tighter bound every spot still sits inside some pose's cone: the poses are
+// 90° apart, so no spot is ever more than 45° off one.
+export const CONE_DEG = 52.3
 export const viewSpots = (nodeId, turn, flags) => {
   const n = NODES[nodeId]
   const view = n.yaw + turn * 90
@@ -384,7 +417,7 @@ export const viewSpots = (nodeId, turn, flags) => {
     if (s.gone && flags && flags[s.gone]) continue
     let d = ((s.yaw - view + 540) % 360) - 180
     d = Math.abs(d)
-    if (d < 55) cone.push({ s, d })
+    if (d < CONE_DEG) cone.push({ s, d })
   }
   cone.sort((a, b) => a.d - b.d)
   return cone.map((x) => x.s)

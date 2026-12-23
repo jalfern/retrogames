@@ -2,7 +2,7 @@
 // every gate really gates, all eight pages are collectible, both bad endings
 // trap you, and the white page brings Atrus home. Node-only, no browser.
 
-import { NODES, AGE_LIST, viewSpots } from '../src/games/Myst/nodes.js'
+import { NODES, AGE_LIST, viewSpots, CONE_DEG } from '../src/games/Myst/nodes.js'
 import { freshState, dispatch, solveScript, runSolver, watchResume, isWin, STONE_SIZES, SUN_MOON, RIDE, STAR_SHAPES, WHEEL_SPOKES, WHEEL_BITE, WHEEL_RINGS, WHEEL_NOTCH, WHEEL_POINTS, spectatorViews, portraitViews, carriedItems } from '../src/games/Myst/state.js'
 import { drawVision, drawPortrait, PORTRAIT_TEAR0 } from '../src/games/Myst/visions.js'
 import { LINK_TICKS, linkingBook, linkEnvelope, linkTint, linkStars, linkDust, drawLink, linkAccel, linkSeam, LINK_PALETTE, TRAP_LINK } from '../src/games/Myst/link.js'
@@ -52,7 +52,7 @@ ok(mw0[0] && mw0[0].id === 'mechCall' && mw0.some((s) => s.id === 'boardCar'), '
 const outside = []
 for (const [id, n] of Object.entries(NODES)) {
   for (const s of n.spots) {
-    if (![0, 1, 2, 3].some((t) => angDist(s.yaw, n.yaw + t * 90) < 55)) outside.push(`${id}/${s.id}`)
+    if (![0, 1, 2, 3].some((t) => angDist(s.yaw, n.yaw + t * 90) < CONE_DEG)) outside.push(`${id}/${s.id}`)
   }
 }
 ok(outside.length === 0, `every spot sits inside some pose's cone — turning + cycling reaches all ${Object.values(NODES).reduce((a, n) => a + n.spots.length, 0)} spots${outside.length ? ` (outside: ${outside.join(', ')})` : ''}`)
@@ -61,7 +61,7 @@ for (const [id, n] of Object.entries(NODES)) {
   for (let t = 0; t < 4; t++) {
     const view = n.yaw + t * 90
     const want = n.spots
-      .filter((s) => angDist(s.yaw, view) < 55)
+      .filter((s) => angDist(s.yaw, view) < CONE_DEG)
       .sort((a, b) => angDist(a.yaw, view) - angDist(b.yaw, view))
       .map((s) => s.id)
       .join(',')

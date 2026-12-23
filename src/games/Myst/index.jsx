@@ -1111,14 +1111,54 @@ const MystGame = () => {
                   const onScreen = Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z <= 1
                   const ah = onScreen ? pickNdc(v.x, v.y, false) : null // #10159: strict — anchorHit is geometry proof
                   const anchorHit = !!(ah && ah.id === s.id)
-                  const spot = { id: s.id, dressed, onScreen, anchorHit, reached: reached.has(s.id) || anchorHit, world }
+                  const anchorNx = v.x
+                  const anchorNy = v.y
+                  // #10292 — off-centre anchor rays. The bbox centre is an
+                  // anchor, not the law: the cage hangs high (boardCar) and
+                  // the floor plates sit low (stepPlateD/E), so the centre
+                  // projects off-frame while the body is a visible sliver the
+                  // real mouse hits. Ray the mesh's OWN projected corners (the
+                  // geometry box, through matrixWorld — the spotNdc pattern;
+                  // a world-AABB corner would float off a rotated mesh) for
+                  // the ones that land on screen. Strict like the grid: a
+                  // corner ray is geometry proof. The gate then measures what
+                  // the mouse measures, and the cone/frustum gap (the ±55°
+                  // cone outrunning the frame's ~52.3° half-FOV, high/low
+                  // bodies) stops reading as unreachable.
+                  let cornerHit = false
+                  if (!reached.has(s.id) && !anchorHit && mm.mesh.isMesh && mm.mesh.geometry) {
+                    mm.mesh.updateWorldMatrix(true, false)
+                    if (!mm.mesh.geometry.boundingBox) mm.mesh.geometry.computeBoundingBox()
+                    const gb = mm.mesh.geometry.boundingBox
+                    const cx = (gb.min.x + gb.max.x) / 2
+                    const cy = (gb.min.y + gb.max.y) / 2
+                    const cz = (gb.min.z + gb.max.z) / 2
+                    for (let ci = 0; ci < 8 && !cornerHit; ci++) {
+                      v.set(ci & 1 ? gb.max.x : gb.min.x, ci & 2 ? gb.max.y : gb.min.y, ci & 4 ? gb.max.z : gb.min.z)
+                      // pull 15% toward the box centre: an exact corner
+                      // projects onto the box's own edge, and a ray through
+                      // it grazes the edge — degenerate, the raycaster
+                      // misses. The pulled point sits strictly inside the
+                      // volume, so the ray meets a face.
+                      v.x += (cx - v.x) * 0.15
+                      v.y += (cy - v.y) * 0.15
+                      v.z += (cz - v.z) * 0.15
+                      v.applyMatrix4(mm.mesh.matrixWorld)
+                      v.project(camera)
+                      if (Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z <= 1) {
+                        const ch = pickNdc(v.x, v.y, false) // #10159: strict — no rescue
+                        if (ch && ch.id === s.id) cornerHit = true
+                      }
+                    }
+                  }
+                  const spot = { id: s.id, dressed, onScreen, anchorHit, cornerHit, reached: reached.has(s.id) || anchorHit || cornerHit, world }
                   if (onScreen && !spot.reached) {
                     // diagnostic: the anchor's NDC, the ray's own heading, and
                     // what the ray actually meets there — a closer hot mesh of
                     // another spot, or nothing at all (the ray fell off).
-                    spot.ndc = [+v.x.toFixed(3), +v.y.toFixed(3)]
+                    spot.ndc = [+anchorNx.toFixed(3), +anchorNy.toFixed(3)]
                     spot.rayAz = +THREE.MathUtils.radToDeg(Math.atan2(ray.ray.direction.x, ray.ray.direction.z)).toFixed(1)
-                    spot.hits = rayHits(v.x, v.y).slice(0, 6).map((h) => {
+                    spot.hits = rayHits(anchorNx, anchorNy).slice(0, 6).map((h) => {
                       const e = hot.find((x) => x.mesh === h.object)
                       const q = e && NODES[id].spots.find((t) => t.id === e.id)
                       return { id: (e && e.id) || '?', proxy: !!(e && e.mesh.userData.pickProxy), d: +h.distance.toFixed(1), yaw: q ? q.yaw : null }
