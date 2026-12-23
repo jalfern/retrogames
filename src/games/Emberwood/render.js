@@ -2012,6 +2012,9 @@ void main(){
                 ph: waterTiles.slice(0, 8).map(w => +w.ph.toFixed(3)),
                 sheenX: sheen ? +sheen.mesh.position.x.toFixed(2) : null,
                 sheenOp: sheen ? +sheen.mesh.material.opacity.toFixed(3) : null,
+                // #10370: the sun glints on this screen (the cave law suppresses
+                // them; the vale keeps nine) — same count foliage() reports.
+                glint: glintStrips.length,
                 // #10370: the water's own tint for this screen (the cave's warm
                 // law vs the vale's pale) — the gate reads it straight off here.
                 tint: waterTint,
