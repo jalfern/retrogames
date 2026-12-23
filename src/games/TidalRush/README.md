@@ -4762,6 +4762,69 @@ Ruled out this round (do not re-hunt):
   green dome, landscape sprint bar, rule-chip re-order, rock-islet occlusion,
   and everything before it).
 
+## Honest gaps — scout round, slot c (#10384, 2026-12-23)
+
+Played as a player again, this lane the machine, five legs and zero pageerrors
+on every one: desktop 1280×720 on real keys — attract dwell in BOTH bays with
+the ◀ ▶ flip, the picker walk (modes, bay, R seat, C 2P, the round-10 legend
+line), then a 100 s organic race with gate-seeking hands: a deliberate wide
+miss on the first gate (MISS — THROTTLE DOWN toast + the WRONG SIDE — CHOKED
+chip, then the catch-up to rank 2), hop taps on the water, all four air verbs
+cycled by lap (SPIN, the full-lock BARREL, the brake-alone BACK FLIP, the
+brake+gas HANDSTAND with its FIRST coach line), BOOST off a lit meter, the
+pause card's 1/5 pager mid-beat, and the contract finish to the card + FIELD
+RESULT with the YOU badge on the hero's own row; BAY SERIES sunk twice with
+the hero last so THE CUT struck the HERO — the SEASON OVER / ELIMINATED card,
+its any-key retry on the same seed (seriesState's schedule byte-identical) and
+the ◀ ▶ quit, then a fresh season's 6-page championship pause sheet with
+RETIRE's zero-payout settle (the KAI RET row — the hull stays on the table)
+and START FROM BEGINNING's same-seed rerun; TIME TRIAL's course ring (◀ ▶
+sunny→storm), a live run with the G-chip splits, the NEW RECORD card with its
+two-column gate-split ledger, and the picker's RECORD BOOK / RESET BOOK line;
+STORM BAY on real keys — the squall front crossing, the SWELL SHIFT lap
+re-roll toast under the SQUALL % header, rain at Kai's point through the whole
+leg, the STORM MASTER card; and phone 390×844 on trusted CDP touch —
+tap-to-seat, a 45 s stick-grip drive with A taps (the thumb leaves the stick
+and re-grips — the tidalpadcheck single-touch shape), one mid-race rotation to
+844×390 and back with the stick re-gripped at its new home, and the contract
+finish to the phone-sized FIELD RESULT. **Found: 0.** Every surface a player
+touches reads, every feedback loop fires, and the picker teaches exactly the
+verbs each mode implements.
+
+Ruled out this round (do not re-hunt):
+
+- The checkered gate gantry (two masts, the crossbar, the side bead, the
+  judgment disk) reading mid-lap in both bays — the gate line's own furniture,
+  consistent at every lap and weather, taught by the ▶ chip.
+- The landscape sprint bar mid-field — round 9's ruling stands: the #8775(b)
+  pad-lift law rides it 8 px over the pad band; this round's 844×390 frame
+  shows the same measured position, not a floating orphan.
+- The ELIMINATED card's "THE SEASON ENDS AT RACE 2" — the eliminated hull's
+  own season ending at the cut race; the standings and the schedule lines carry
+  the four-race season. Wording, not a rule.
+- TT RESET BOOK absent from the record card — it lives on the picker's RECORD
+  BOOK line by design (#9375's streak chip rides the same ledger); the card's
+  job is the run.
+- RACE mode riding one course per bay — it does not: freshSeed() re-rolls the
+  layout every race; the fixed-course law is TIME TRIAL's alone.
+- The storm whitecap stripe rows on the crests and the attract storm sky —
+  rounds 9/10 rulings stand (#9920, attract mood).
+- Phone-portrait race toasts wrapping to two lines ("SHOVED — NO DAMAGE") —
+  the toast band is the game's own upper-centre ink at phone width; the text
+  stays legible and never covers the hero. #10249's text-balance law owns the
+  picker tagline, not the race toasts.
+- Online rooms being URL-only (?net=host / ?net=join&room=CODE, net.js #3220)
+  with no picker chip and no registry description/controls line — every
+  sibling multiplayer title documents its room codes in the registry
+  (BLOB BATTLE, IRON RING, VIPER PIT, SKYWARD); TIDAL RUSH is the outlier.
+  Noted for the polish pass as a catalog line, NOT filed as a scout gap: it
+  is a docs surface a player meets in the menu, never mid-play, and the
+  original (WR64, 1996) has no online mode to be missing.
+- Rounds 10/11 ruled-out lists stand (jam cull at the scramble, #7342 field
+  rows, the static opacity-0 penalty chip, ttSplits final-lap by design, the
+  SERIES 4/4 chip preview, couch field:3, split-eye water tones, the sprint
+  bar before the first clean pass, the storm sky, and everything before it).
+
 ## Honest gaps — scout round, slot c (#10357, 2026-12-23)
 
 Played as a player again, this lane the machine: desktop 1280×720 on real
