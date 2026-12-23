@@ -235,6 +235,8 @@ const LEVEL_1 = buildLevel({
 
 // World 1-2 (underground)
 const LEVEL_2 = buildLevel({
+    // exitCol (#10405): the exit pipe's column — where the descent script
+    // begins (contact starts the hop-and-sink), not an instant clear.
     id: '1-2', cols: 176, bg: 'under', exitCol: 168,
     build(a) {
         a.ground(0, 175)
@@ -276,10 +278,29 @@ const LEVEL_2 = buildLevel({
     // Piranha plants (#10383): the cart's 1-2 keeps plants on its pipes; this
     // build's 1-2 carries three — the early pipe, the late pipe and the exit
     // pipe — staggered so they never breathe in sync. The exit pipe's plant
-    // stays gated while Mario walks to the tripwire; it becomes the cart's
-    // stand-ready-his-descent moment when the pipe-entry exit (gap 4) ships.
+    // stays gated while Mario stands on or beside it; since #10405 the exit
+    // pipe is where he descends, and the descend state freezes every enemy —
+    // the gate plus the freeze are what keep the plant home through the sink.
     plants: [{ c: 35, delay: 0 }, { c: 128, delay: 45 }, { c: 168, delay: 90 }],
     decor: { clouds: [], bushes: [] },
+})
+
+// The cart's coda (#10405): 1-2's exit pipe lands on the surface — a short
+// overworld strip in the build's own sky grammar (the far cloud band and the
+// HILLS mounds draw for any non-underground bg) ending at a flagpole whose
+// clear is 1-1's clear. levelIndex stays 1 while this runs, so the clear's
+// end-of-level branch still lands on the win screen, and a death here still
+// restarts the whole of 1-2 — no checkpoint, the cart's rule.
+const CODA_2 = buildLevel({
+    id: '1-2', coda: true, cols: 34, bg: 'sky', flagCol: 26, castleCol: 29,
+    build(a) {
+        a.ground(0, 33)
+        a.set(26, 12, SOLID)   // flagpole base, as 1-1's
+    },
+    coinArcs: [],
+    enemies: [],
+    plants: [],
+    decor: { clouds: [5, 15], bushes: [9, 19] },
 })
 
 const LEVELS = [LEVEL_1, LEVEL_2]
@@ -319,6 +340,18 @@ const STAR_MUSIC = [523, 587, 659, 784, 880, 1047, 1175, 1319,
                     1319, 1047, 880, 784, 659, 587, 523, 440]
 const STAR_MUSIC_STEP = 5
 
+// The pipe descent (#10405): the cart's exit moment, in four beats — a
+// scripted hop onto the pipe's lip, a sink at a constant crawl (draw() clips
+// Mario at the rim while he is under it, so the pipe's own tiles occlude him
+// exactly as the cart's pipe entry does), a beat hanging in the pipe, then
+// the coda loads. This build's 1-2 carries no level music, so the descent
+// runs on one low sweep and silence.
+const STEP_TICKS = 20          // the hop onto the lip, frames at 60Hz
+const STEP_ARC = 10            // px of extra lift at the hop's midpoint
+const SINK_SPEED = 1.4         // px/frame inside the pipe
+const SINK_BOTTOM = 13 * TILE  // sink until the body reaches the pipe's base row
+const SINK_PAUSE = 48          // 0.8s hanging in the pipe before the coda
+
 const SuperMarioGame = () => {
     const canvasRef = useRef(null)
     const containerRef = useRef(null)
@@ -357,7 +390,7 @@ const SuperMarioGame = () => {
         let jumpLatch = false
 
         // ---- game state ----
-        let state = 'attract' // attract | play | dying | levelclear | gameover | win
+        let state = 'attract' // attract | play | descend | dying | levelclear | gameover | win
         let levelIndex = 0
         let level = LEVELS[0]
         let score = 0, coins = 0, lives = 3
@@ -383,6 +416,13 @@ const SuperMarioGame = () => {
         let runLatch = false
         let particles = []
         let popups = []
+        // #10405: the pipe descent's script — the phase machine, its timer,
+        // the pipe geometry derived from the grid at trigger time, and the
+        // pose Mario steps from. 'none' whenever the descent is not running.
+        let exitPhase = 'none' // none | step | sink | pause
+        let exitTimer = 0
+        let exitPipeTop = 0, exitPipeCX = 0
+        let exitFromX = 0, exitFromY = 0
 
         const spawnMario = (big) => ({
             x: 40, y: (13 * TILE) - (big ? 28 : 16), w: 12, h: big ? 28 : 16,
@@ -639,6 +679,71 @@ const SuperMarioGame = () => {
             audioController.playSweep(523, 1047, 0.9, 'square', 0.16)
         }
 
+        // ---- the pipe descent (#10405) ----------------------------------
+        // The cart's 1-2 ends the way it always has: the exit pipe is the
+        // door, not a tripwire. Contact starts a four-beat script (the
+        // descend branch of update()): hop onto the lip, sink below it,
+        // hang, load the coda. The pipe geometry is derived from the grid at
+        // trigger time — the same derivation the plants use — so moving the
+        // pipe can never desync the descent.
+        const beginDescend = () => {
+            state = 'descend'
+            exitPhase = 'step'
+            exitTimer = 0
+            const c = level.exitCol
+            let r = 0
+            while (r < ROWS && level.grid[r][c] !== PIPE) r++
+            exitPipeTop = r * TILE
+            exitPipeCX = (c + 1) * TILE      // centre of the two-wide mouth
+            exitFromX = mario.x
+            exitFromY = mario.y
+            mario.vx = 0; mario.vy = 0
+            mario.facing = 1
+            mario.onGround = false
+            // the descent's cue: one low sweep — the era's enter-pipe
+            // stand-in (no assets; AudioController only)
+            audioController.playSweep(392, 98, 0.4, 'square', 0.14)
+        }
+
+        // The pipe-dweller slides home as Mario steps onto its lip. The
+        // descend branch freezes every enemy, so this is the only plant
+        // motion the descent allows — and it only ever hides one.
+        const retractExitPlant = () => {
+            for (const e of enemies) {
+                if (e.type !== 'plant' || e.pipeL !== level.exitCol * TILE) continue
+                if (e.h > 0) {
+                    e.h = Math.max(0, e.h - 2)
+                    e.out = e.h / PLANT_H
+                    e.y = e.pipeTop - e.h
+                }
+            }
+        }
+
+        // The coda load: the pipe lands on the surface. levelIndex stays 1,
+        // so the flag's clear still runs the end-of-level branch into the
+        // win screen, and a death here still restarts the whole of 1-2 —
+        // no checkpoint, the cart's rule. Mario keeps his form and fire.
+        const loadCoda = () => {
+            level = CODA_2
+            cameraX = 0
+            const keepBig = mario ? mario.big : false
+            const keepFire = mario ? keepBig && mario.fire : false
+            mario = spawnMario(keepBig)
+            mario.fire = keepFire
+            enemies = []
+            coinsArr = []
+            shrooms = []
+            flowers = []
+            stars = []
+            fireballs = []
+            fireCooldown = 0
+            firePressed = false
+            particles = []
+            popups = []
+            exitPhase = 'none'
+            state = 'play'
+        }
+
         // ---- collision vs grid ----
         const collideX = () => {
             const top = Math.floor(mario.y / TILE)
@@ -733,6 +838,35 @@ const SuperMarioGame = () => {
                     if (levelIndex < LEVELS.length - 1) loadLevel(levelIndex + 1)
                     else state = 'win'
                 }
+                return
+            }
+
+            // #10405: the pipe descent. The world holds still — timer,
+            // enemies, plants, coins all freeze — while the script runs:
+            // hop onto the lip, sink below it, hang, load the coda. The
+            // pipe-lip clip in draw() is what hides Mario under the rim.
+            if (state === 'descend') {
+                exitTimer++
+                if (exitPhase === 'step') {
+                    const t = Math.min(exitTimer / STEP_TICKS, 1)
+                    mario.x = exitFromX + (exitPipeCX - mario.w / 2 - exitFromX) * t
+                    mario.y = exitFromY + (exitPipeTop - mario.h - exitFromY) * t - Math.sin(t * Math.PI) * STEP_ARC
+                    retractExitPlant()
+                    if (t >= 1) { exitPhase = 'sink'; exitTimer = 0 }
+                } else if (exitPhase === 'sink') {
+                    mario.y += SINK_SPEED
+                    retractExitPlant()
+                    if (mario.y >= SINK_BOTTOM) { exitPhase = 'pause'; exitTimer = 0 }
+                } else if (exitPhase === 'pause') {
+                    if (exitTimer >= SINK_PAUSE) loadCoda()
+                }
+                // particles / popups ride out the transition
+                for (const p of particles) { p.vy += 0.3; p.x += p.vx; p.y += p.vy; p.life-- }
+                particles = particles.filter(p => p.life > 0)
+                for (const p of popups) { p.y -= 0.6; p.life-- }
+                popups = popups.filter(p => p.life > 0)
+                const target = mario.x - VIEW_W * 0.42
+                cameraX = Math.max(0, Math.min(target, level.cols * TILE - VIEW_W))
                 return
             }
 
@@ -993,8 +1127,11 @@ const SuperMarioGame = () => {
                 mario.x = level.flagCol * TILE - mario.w + 2
                 levelClear()
             }
+            // #10405: the exit pipe — the cart's moment. The old build
+            // cleared 1-2 here with an invisible tripwire; now the pipe
+            // itself is the door: contact starts the descent script.
             if (level.exitCol && mario.x + mario.w >= level.exitCol * TILE && mario.onGround) {
-                levelClear()
+                beginDescend()
             }
 
             // ---- camera ----
@@ -1208,7 +1345,11 @@ const SuperMarioGame = () => {
         }
 
         const drawFlag = () => {
-            const fx = level.flagCol * TILE + 8
+            // The gate above decides "is the flag on screen?" with cam, but the
+            // old body drew raw world x in view space — so the pole never drew
+            // at any level's end. Same floor as draw()'s cam (#10405).
+            const cam = Math.floor(cameraX)
+            const fx = level.flagCol * TILE + 8 - cam
             ctx.fillStyle = '#d8d8d8'; ctx.fillRect(fx, 3 * TILE, 2, 10 * TILE)
             ctx.fillStyle = C.white; ctx.fillRect(fx - 2, 3 * TILE - 4, 6, 4)
             // flag
@@ -1218,7 +1359,8 @@ const SuperMarioGame = () => {
             ctx.closePath(); ctx.fill()
         }
         const drawCastle = () => {
-            const bx = level.castleCol * TILE, by = 8 * TILE
+            const cam = Math.floor(cameraX)   // view space, as drawFlag now is (#10405)
+            const bx = level.castleCol * TILE - cam, by = 8 * TILE
             const stone = (sx, sy, w, h) => {              // mortar courses + staggered joints
                 ctx.fillStyle = C.castle; ctx.fillRect(sx, sy, w, h)
                 ctx.fillStyle = C.brickLine
@@ -1699,13 +1841,25 @@ const SuperMarioGame = () => {
             }
             for (const p of particles) { ctx.fillStyle = p.color; ctx.fillRect(px(p.x - cam), px(p.y), 4, 4) }
 
-            if (state !== 'gameover') drawMarioAt(mario, cam)
+            if (state !== 'gameover') {
+                // #10405: the pipe-lip clip — while Mario sinks, only the
+                // part of him above the rim draws, so the pipe's own tiles
+                // occlude him exactly as the cart's pipe entry does.
+                if (state === 'descend' && (exitPhase === 'sink' || exitPhase === 'pause')) {
+                    ctx.save()
+                    ctx.beginPath(); ctx.rect(0, 0, VIEW_W, exitPipeTop); ctx.clip()
+                    drawMarioAt(mario, cam)
+                    ctx.restore()
+                } else {
+                    drawMarioAt(mario, cam)
+                }
+            }
 
             // popups
             for (const p of popups) drawText(p.text, px(p.x - cam), px(p.y), C.white, 1, 'center')
 
             // HUD
-            if (state === 'play' || state === 'levelclear' || state === 'dying') drawHUD()
+            if (state === 'play' || state === 'descend' || state === 'levelclear' || state === 'dying') drawHUD()
 
             // overlays
             if (state === 'attract') {
@@ -1798,10 +1952,37 @@ const SuperMarioGame = () => {
             star: mario ? mario.star : 0, stars: stars.length,
             foes: enemies.filter(e => e.alive && e.type !== 'plant').length,
             starX: stars.length ? Math.round(stars[0].x) : -1,
-            marioX: mario ? Math.round(mario.x) : -1 }))
+            marioX: mario ? Math.round(mario.x) : -1,
+            // #10405: descent telemetry for live proofs — the phase machine
+            // ('none' | 'step' | 'sink' | 'pause') and whether the coda is
+            // loaded, so a proof can read the exit moment off the frame
+            exit: exitPhase, coda: level.coda ? 1 : 0 }))
+
+        // #10405: DEV-only proof hook. QA teleports Mario onto a level and
+        // column so live proofs can reach late-level moments (the exit
+        // pipe's descent, the coda's flag) without a full playthrough; the
+        // descent itself is then driven by real key events. Stripped from
+        // production builds — import.meta.env.DEV is false there.
+        if (import.meta.env.DEV) {
+            window.__smcTest = {
+                probe: () => ({
+                    state, exitPhase, levelIndex, levelId: level.id, coda: !!level.coda,
+                    marioX: mario ? Math.round(mario.x) : -1, marioY: mario ? Math.round(mario.y) : -1,
+                    cameraX: Math.round(cameraX), lives, score,
+                }),
+                warp: (idx, x) => {
+                    loadLevel(idx)
+                    if (mario && typeof x === 'number') {
+                        mario.x = x
+                        cameraX = Math.max(0, Math.min(x - VIEW_W * 0.42, level.cols * TILE - VIEW_W))
+                    }
+                },
+            }
+        }
 
         return () => {
             unexposeFeedbackState()
+            if (import.meta.env.DEV && window.__smcTest) delete window.__smcTest
             window.removeEventListener('resize', resize)
             window.removeEventListener('keydown', handleKeyDown)
             window.removeEventListener('keyup', handleKeyUp)
