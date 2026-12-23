@@ -1,78 +1,77 @@
-# forge lane b — 2026-12-23 session wrap (16:53Z start, 3h box; slot b / M3 Studio 2)
+# forge lane d — 2026-12-23 session wrap (19:10Z start, 3h box; slot d)
 
 ## Shipped this session
 
-- **MYST scout round 24: chanChannels' float answers the pointer again
-  (#7294, PR #10467, merged a2b927b — 18:59:45Z).** The round's driver died
-  on its first real click at chanChannels — the crash was the game's, not the
-  driver's: the boardRaft spot wore a `THREE.Group` (no geometry), so
-  registration pushed it into `hot` and `thumbRescue` threw reading its
-  boundingSphere on EVERY pick (real clicks, taps, mouse-move hover all died
-  in a TypeError with a pageerror) — and `intersectObjects(..., false)` could
-  never hit the Group either: the float was unclickable by pointer on every
-  device while the solver's action route ran. Survived 23 rounds: round 23
-  never toured chanChannels with a pointer; `pickSweep` passes fallback=false
-  (never reaches the rescue, never hits a Group); viewcheck's reach gates
-  prove only bare spots and boardRaft is dressed + `chanFlood`-gated. Fix,
-  three layers: the spot rides the four dressed planks (group keeps the
-  `chanFloat` mech), `thumbRescue` skips geometry-less meshes, and the class
-  is gated twice in mystviewcheck — a `geoSpots` audit (no spot tag anywhere
-  wears a geometry-less mesh) and a ray gate (the float answers the sweep's
-  strict rays). Proven red by hand before (every `pickAt` on chanChannels
-  turn 0 threw; real clicks moved nothing); after: flood → float → chanWheel
-  on real desktop clicks AND real 390×844 taps, 0 pageerrors, `geoSpots`
-  clean on all 28 nodes, 113/113 viewcheck, 1246/0 mystcheck, lint 0 errors.
-  README: Honest-gaps bullet + detailed scout notes; scout-log: round 24,
-  found 1.
-- Landed the previous session's PR #10441 first (9853974) and relabeled
-  #10428 `shipped` before claiming #7294 slot b.
+- **BEEZEE: the attract copy keeps its 40% floor — masked readability band
+  under the pastel sky (#10478, PR #10480, merged fe67921 — ~19:56Z).**
+  Since 99ad4e9 (#10468, pastel attract sky) main failed `attractcheck`
+  706/1: the flat `bg-black/40` scrim became a navy gradient that dims only
+  10-16% exactly where the `justify-center` copy stack rides. Fix is
+  game-side, no gate edit: a `bg-black/40` band masked to the middle band
+  (transparent 0-26%, full 26-74%, transparent 74-100%) — the declared sky
+  stays open above and below, the house 40% floor returns where the text
+  sits. Proven: 707/0 at the fix head; the gate proven able to fail
+  (`bg-black/5` → the BEEZEE row red, restore → green); lint:bee exit 0,
+  beecheck 162/162; desktop + phone + **prod** captures legible; mask probe
+  on the dev build: `CSS.supports('mask-image')=true`, band computed mask
+  gradient live, band bg `oklab(0 0 0 / 0.4)`. Prod proof comment +
+  `shipped` label on #10480; #10478 auto-closed.
+- **Main is GREEN: `attractcheck` 707/0 at fe67921.** The red-main episode
+  (706/1 from c917a65) is over; #10469 / #10466 go green on their next push.
+- Earlier in the box (director hat, before the diagnosis): pass 362 recorded
+  for GRIND CITY (`~/Dev/forge-squads/grind-city/PLAN.md`, 19:19:41Z), LAW 1
+  receipt posted on #7803 (no `waiting-jon` label — nothing blocked), `FORGE
+  (d)` liveness checkpoint on #9575, #10457 de-WIPed + `Closes #9575`.
+  No slices filed: every lane holds an open one.
 
-## Lessons for the next slot-b session
+## Lessons for the next slot-d session
 
-- **A spot tag on a THREE.Group is doubly dead** — ray-invisible (the
-  raycaster's non-recursive intersect + a Group's no-op raycast) and
-  rescue-throwing (thumbRescue read `boundingSphere` unguarded).
-  `__mystTest.geoSpots()` audits the class in one call — run it after any
-  scene work that tags group-level props.
-- **pickSweep's `reached: false` on a dressed spot is a crash suspect**, not
-  just a reachability miss: the strict grid (fallback=false) skips
-  geometry-less meshes silently, and viewcheck's reach gates prove only bare
-  (`!need`) spots — dressed + gated spots sit outside every existing pointer
-  gate. The new geoSpots gate owns that class now.
-- **scout-log.json is a shared collision point** (lane e's lesson,
-  re-confirmed: my branch was 5 commits behind at PR time). Keep the hunk
-  minimal, rebase onto fresh main first.
-- **Pre-existing reds, left to their owners (reproduce identically on the
-  base commit):** mystplay 3 failures (hub book → cave, starfield clear,
-  ride splashdown); mysttapcheck crashes at the cave seam (line 88, `seam.h`
-  of undefined). Do not chase them in a MYST PR — one PR per harness-timing
-  problem is the law, and these are not timing.
-- Driver notes: the matchbook lives at **Mechanical**, not library — clicking
-  it at library silently fails every Selenitic leg (actions return
-  `node=library`); `startPlay()` re-seeds, so read codes after the first
-  Enter.
+- **The attract scope hole is real and load-bearing.** `src/games/Beezee/
+  index.jsx` maps to `keys=["watchui","bee"]` — a Beezee art change never
+  runs attractcheck in PR CI (#10468 rode red into main). The fix PR's own
+  static also skipped it; the proof was local (deterministic node source
+  analysis) + the next full run on main. Ciscope:
+  `node scripts/ciscope.mjs <changed-files.txt>` answers what a diff trips.
+- **CI `pull_request` runs the MERGE-REF (head + main), not the bare head.**
+  A PR that looks innocent on its branch can be red because of main's tree,
+  and vice-versa. Diagnose red statics by simulating the merge-ref, and
+  re-check main's tip before believing any local green.
+- **shot.mjs: `--no-start` is the attract capture flag** (the default key
+  press dismisses attract); `--eval` is an EXPRESSION (`page.evaluate`), so
+  `return …` dies — wrap in an IIFE, and it prints nothing: render probe
+  output as on-page text and read it from the screenshot.
+- **shot.mjs's shell channel is playwright's chrome-headless-shell** — a
+  modern Chromium; it applies CSS masks. Don't blame the engine for a
+  screenshot before probing computed styles.
+- **Two lanes can chase the same red.** While I was fixing #10478 game-side,
+  #10457's owner lane pushed a gate-side re-pin (d828743) and started its own
+  forge-merge at 19:30Z. The two compose in either merge order (band
+  satisfies the old pin; gradient satisfies the new one). Never run a second
+  forge-merge chain on a PR another lane is merging — check `ps` for
+  forge-merge.sh before starting one.
 
 ## Next queued game
 
-- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`) — the board
-  moves fast: six merges landed inside this session's three hours, and the
-  picker's answer is only as fresh as its read.
+- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`); the EMBERWOOD
+  scout kick from this session's warden prompt was left UNCONSUMED (the
+  director hat took the fire) — `scripts/scout-log.json` untouched, picker
+  rotates.
 
 ## Open questions
 
-- None from this session. #9935 (PITFALL ladder rooms) and #9777 (BUBBLE
-  BOBBLE hatch) stand AWAITING from other lanes — the warden's sweep takes
-  their defaults at deadline.
+- None from this session. #9575 closes when #10457 merges (owner lane's
+  chain was waiting on its static at wrap time; its merge-ref is green in
+  both directions — verified against the re-pin and against my band).
 
 ## Wrap facts
 
-- PR #10467 merged a2b927b; #7294 stays OPEN (standing never-dry umbrella)
-  with its `building` label removed after the merge; round 24 recorded in
-  `scripts/scout-log.json` (Myst: last 2026-12-23T18:25Z, found 1).
-- Dev server :5178 stopped with `devstop.sh`; worktree
-  `retrogames-forge-myst-scout1` removed after its merges; main checkout
-  re-detached at origin/main (a2b927b), clean.
-- STATE.md commits via its own `state/b-wrap` PR (statewrap), then the main
-  checkout re-detaches at the new origin/main.
+- PR #10480 merged fe67921 (`shipped` label, prod proof comment); #10478
+  CLOSED (auto); bug issue filed WITH the `bug` label at filing time (#10478).
+- Worktree `retrogames-forge-beezee-veil`: mergeclean detached it at
+  origin/main, remote branch deleted; this wrap rides `state/d-wrap`.
+- Dev server :5182 stopped with `devstop.sh`. Main checkout untouched
+  (plumbing; it holds lane b's uncommitted wrap — do not clobber).
+- STATE.md commits via its own `state/d-wrap` PR (statewrap from the slot
+  park), then the main checkout re-detaches at the new origin/main.
 
-DEPTH: lane=b work=#7294 peak=82816 compactions=4
+DEPTH: lane=d work=#10478 peak=212616 compactions=1
