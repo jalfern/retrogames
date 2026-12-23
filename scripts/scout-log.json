@@ -100,9 +100,9 @@
     "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, closed by the follow-up fix in the same claim: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Follow-up (same claim): hard cap clamp on the pin \u2014 past midCap the eased pin is cut to the cap in one tick (capCut, the L5 cut grammar), inert when no column caps the line; transit witness + capcutgut mutant in grindcamcheck, 23/23 CAUGHT. Evidence in the game README honest gaps."
   },
   "SSX": {
-    "last": "2026-12-23T02:52:04Z",
-    "found": 1,
-    "note": "scout (SCOUT SSX round 15, #10232, QA lane studio): played the full three-heat tournament - Node sim legs (seeds 0/1/5, blind autopilot) for tournament/contact/interlude facts + real-key browser legs (desktop 1280x720, phone 390x844) against the ssxplay baseline. #10216's field law holds: cpuFins 5/2/6 (floor >=2), seed 5 still the narrow loss (22-23) lane c flagged. found: 1. SHIPPED: the ride-out ghosted - the heatEnd branch stepped riders but never ran contactPass, so the one moment the field converges on the line (the arrival, the tournament's most visible pack) was pure ghosts: 0 contact events against 10-15 overlapping closing pairs per tournament on all three seeds, while the run phase was physical (12-20). the fix runs the same deterministic pass (fixed pair order, no randomness) in heatEnd after the CPU rider loop; the component already drains contact events every tick whatever the phase, so the spray read and the thunk ride along free. post-fix: 6/4/4 ride-out contacts, ghost ticks near zero, cpuFins unchanged, replay hashes stay byte-identical per seed (fixed step count, deterministic pass). ssxcheck +1 leg (>=3 ride-out contact events, seeds 0+1; reverting the heatEnd call turns it red), 617/617; lint and build green. QUEUED (ranked in #10232, unbuilt): the snow-glitter atmosphere pass (art.js) and trick-book breadth.",
+    "last": "2026-12-23T03:58:00Z",
+    "found": 0,
+    "note": "scout (SCOUT SSX round 15, #10241, slot c): played every surface on the build players actually see - desktop 1280x720 seed 0 ran the classic side twice (real keys + DEV finish lever, then the full WATCH run #9170: warmup + three heats at real speed, field arriving for real, 31 tricks banked, all five CPUs scoring every heat, PIPE AIR + INDY AIR +1924 in the basin, champion card earned, career persisting) plus SHOWOFF to its 90s clock and FREERIDE to the line; phone 390x844 FULL pad: 12 elements, every verb tappable, cycler works, interlude legible. zero pageerrors everywhere. found: 0. The round's discovery is a harness law: every look leg to round 14 was shot on ?lite=1 and index.jsx gates sparkles/streaks/rimJags behind LITE - the 'snow reads as flat paper' hint (#10232 item 2) IS the lite build; the same deterministic frame (tick 1241, s=260, v=30) re-shot non-lite shows the glitter floor, carve trails (260 points buffered), channel band and rollows all reading. Ruled out by play: heat-1 field dissolution (snapshot-timing artifact - standings lock in the ride-out window, every heat books all five CPUs), the missing mid-air trick name (#1497 airT > 0.25 gate, by design), the flat-snow look (lite artifact), the carve trail (present). Two look terms tried and reverted: wide-curvature shade and day-snow palette lift, both ~1 luma delta at play distance and the palette would contradict the #7548 look page's #f4f8ff. Forge law: a look verdict needs a non-lite shot.",
     "issues": [
       "#9860",
       "#9896",
@@ -110,7 +110,8 @@
       "#10021",
       "#10101",
       "#10190",
-      "#10232"
+      "#10232",
+      "#10241"
     ]
   },
   "Myst": {
