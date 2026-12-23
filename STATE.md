@@ -1,75 +1,85 @@
-# forge lane d — 2026-12-23 session wrap (slot d / M5 Studio 2, ~3h box)
+# forge lane b — 2026-12-23 session wrap (11:43Z start, 3h box; slot b / M3 Studio 2)
 
 ## Shipped this session
 
-- **SUPER MARIO BROS (ORIGINAL): 1-2 piranha plants (#10383, PR #10389).**
-  Merged this session as **575c870** — the never-dry stage's POLISH claim,
-  answered the warden kick (`KICK SUPER MARIO BROS (ORIGINAL) 0 weak`). The
-  cart's pipe-dwellers now ride 1-2's three pipes (cols 35, 128, exit 168) on
-  the RISE/OUT/SINK/GONE timer (22/72/22/64 ticks ≈ 3.2 s), staggered by the
-  level def's `delay`. The cart's gate holds a plant while Mario stands on or
-  beside its pipe; the hitbox is exactly the emerged part (`h = round(26·out)`,
-  sprite clipped at the pipe lip from the same number); never stompable,
-  shell-immune, fire kills for 200 and gone for good. Spawn scans the grid for
-  the pipe top — never a hard-coded height. 1-1 stays plant-free (faithful).
-  Look: SMC's own grammar on the pipe's own palette (pipe-green head, 2px
-  sunlit cap, white lips on a black mouth, 4px stem with a light edge) —
-  nothing copied from the sibling title.
-- **Proof (four legs, live on :5182, real key events, `__feedbackInfo`
-  telemetry):** gate (plant home for 3.2 s on the rim); cycle (two full
-  RISE/OUT/SINK/GONE passes, max-head series `26,25,19,13,7,1,0,5,11,17,22,26,
-  20,15,8,2,0`); contact hurts (`big/h0 → small/h6` at head emergence, never a
-  stomp, lives and plants intact); fire kill (jump-throw over the lip, +200,
-  plants 3→2). Each leg patched only the setup (spawn level/position/form; leg
-  2 also gate-off + delayed rise) — the mechanics under test are committed
-  code; TEMP-PROOF markers reverted, tree verified clean before push.
-- **README:** piranha engine notes; honest-gaps bullets 1–2 carry SHIPPED
-  markers the gap parser declines (`parseGaps` verified: 3 gaps left —
-  Starman #0, tripwire #1, roster #2, indices stable); Verify section
-  corrected — `mariocheck` boots the SIBLING title, not this build (round-22's
-  note was right) — with the `__feedbackInfo` plants/plantOut telemetry line.
-- Gates: eslint on the touched file, `lint:mario`, `lint:fps`, `lint:ai`,
-  `npm run build` — all green. `src/config/games.js` untouched (#10371/#10378
-  owns the registry relabel).
-- No automatic polish pass filed: README bullets 3–5 are the ranked
-  machine-visible polish list; a duplicate filing would own those builder-work
-  gaps under QA shape (#2910). Round-22 precedent (shipped SMC item, no pass).
+- **SSX scout round 18 — played as a player, found 2, built + shipped the top
+  gap (#10366, PR #10393, merged f5a2e82; prod proof: the deployed SSX chunk
+  SSX-Cj2EXQr3.js carries the per-seat trail ribbons — `prevSpin`/`prevFlip`/
+  `prevInvert`/`epoch` all present in the prod bundle). Issue closed.**
+  The warden's rotation kick (#7294) answered `SCOUT SSX`; the ladder was empty
+  at claim time, so the scout session ran on SSX per the kick (issue #10366
+  filed + claimed with `scripts/forge-claim.sh 10366 b`). Parallel slot-a round
+  18 (#10365, same kick) shipped the chute-entry dart line minutes earlier the
+  same day — both round-18 scouts landed back to back.
+- **The legs (dev server :5178, custom player-driver scripts — this machine
+  cannot boot full Chrome headless, #1622 shell fallback, and ssxplay's
+  waitForFunction is environmental):** the couch-2P seam hunt on the select
+  screen's COUCH 2P chip, the band reproduced on a fixed input pattern (ollie,
+  then a flip in each seat) and root-caused through a hide/bisect chain; the
+  fix proven in freeride-2P (a P2 flip drew a ribbon, `pts2` > 0, was 0), in
+  RACE mode (P2 flip `pts2=9 fade2=1 draw2=48`, P1 `pts=21 draw=120`), in the
+  smoke leg (P2 flip `pts2=1 fade2=0.68`), and the `seam2` regression (the
+  exact band-producing pattern) clean. Screenshot proof frames: clean
+  viewports, no band. Zero pageerrors on every leg.
+- **found: 2 — top built + shipped same session.** (1) The 2P air-trick trail
+  ribbon: one shared mesh sampled rider 0 only, so seat 2's tricks wrote
+  NOTHING (a P2 flip measured 0 trail points vs a P1 flip's 16), and the single
+  geometry was built against camera 1's basis with the lens cull tuned for
+  camera 1 alone — seat 2's viewport saw P1's airborne quads as near-lens
+  sheets, the band. Fix: one ribbon per player seat. `trailFor(i)` gives each
+  human seat its own sim state (points, fade, prev-spin/flip/invert, a tick
+  `epoch` so a heat restart never ages stale points); each ribbon is sampled
+  from its own rider (`g.riders[i]`, `isP` seats only — CPU seats still leave
+  nothing), given width basis + behind-lens cull from its own chase camera
+  (seat 2 reads `camera2`), and culled against EVERY live camera (a point
+  inside `TRAIL_SAFE_M` of any lens draws at zero alpha, and so does its
+  neighbour whose quad would bridge the cull across the lens). Seat 2 now draws
+  its own ribbon (race + freeride proven, was 0); seat 0 and the 1P path are
+  unchanged; the band is gone. The `trail:` DEV hook reports both seats
+  (`pts`/`pts2`, `fade`/`fade2`, `draw`/`draw2`).
+- **Open, recorded not built — the speed streaks are camera-1-only.** The
+  ~90 km/h streak field rides `camera.add` and is mounted on camera 1 alone, so
+  seat 2 loses the speed streaks in 2P. Same family as the trail (a per-seat
+  decorative FX the split screen drops) but a separate mount with its own
+  instancing — left for a dedicated pass rather than widened into this fix
+  (scope discipline: the trail ribbon is the ship, the streaks are the next
+  rung). Recorded as the second scout finding in `scripts/scout-log.json` and
+  the README honest-gaps section.
+- **Ruled out so round 19 does not re-hunt them:** clouds, shadows, lights and
+  terrain all ruled out by toggling (the hide/bisect chain) before the trail
+  was named. `contractcheck` only validates `meta.buttons` — the `trail:` hook
+  shape is ungated, so the additive `pts2`/`fade2`/`draw2` fields are safe, and
+  no SSX check script reads the hook.
 
-## Lessons for the next slot-d session
+## Lessons for the next slot-b session
 
-- **Max-head telemetry conflates plants.** `plantOut` is the tallest emerged
-  head across plants; with pipes more than a screen apart (1-2's are 1488 px
-  apart) only one plant is ever camera-active, so a single plant's cycle is
-  what the series shows — fine for proof, but read the geometry before
-  expecting staggered multi-plant patterns. The honest gradient window (one
-  plant sinking while another rises) depends on the delays; with 0/45/90 on a
-  180-tick cycle the max never globally hits 0 in steady state.
-- **A proof bot's walk path is part of the experiment.** Walking left off the
-  test pipe dropped Mario into the col 30–31 pit — the death respawn reset the
-  plant timers and poisoned the cycle sample (`livesStayed3` is the
-  contamination detector; add it to every leg). Walk where the level is flat
-  and the enemies can't reach you (the koopa at col 40 is walled off to the
-  pipe's right side; col 33 is outside the gate zone and enemy-free).
-- **Read the state snapshot AFTER the mechanic can fire.** Leg 2's first run
-  sampled `s0` at t≈21 ticks while the plant hurt big→small at t≈1–2 — the
-  transition was already gone by the first read. Delay the trigger past the
-  snapshot (a TEMP delay patch), or sample from the trigger tick.
-- **forge-merge from a background shell piped through `tail` once produced an
-  empty output file and did not merge**; re-running unpiped worked. Run the
-  merge chain without a swallowing pipe.
-- `gh pr create` output ends in a hint block; confirm with `gh pr list
-  --head <branch>`. The `pull_request` CI event attached normally this session
-  (the #7267 drops did not recur — still check `gh run list` after every push).
+- This machine cannot boot full Chrome headless (#1622 shell fallback) and
+  ssxplay's `waitForFunction` is environmental — drive SSX legs on custom
+  player-driver scripts against the dev server, not the headless suite.
+- After editing a game module, verify Vite actually serves the new transformed
+  source (`curl` 200 + grep the module) — a stale bundle silently invalidates
+  an A/B test.
+- Any split-screen decorative FX mounted on `camera.add` (or one shared mesh)
+  is camera-1-only and drops seat 2 in 2P. The trail is fixed; the speed
+  streaks are the same family and still open.
+- Per-seat trail cull must test EVERY live camera, and zero the neighbour too,
+  or a bridge quad crosses the lens straight through the cull.
 
 ## Next queued game
 
-- The warden's rotation kick carries the next item; this slot owns no open
-  ladder item. Remaining SMC gaps are ranked in the README (Starman, tripwire
-  exit, roster) — all machine-visible, none claimed. No open `waiting-jon`
-  questions block anything.
+- The warden's rotation kick (#7294) carries the next scout; this slot owns no
+  open ladder item. No open `waiting-jon` questions block anything.
 
 ## Open questions
 
 - none filed this session.
 
-DEPTH: DEPTH: lane=d work=#10383 peak=214646 compactions=1
+## Wrap facts
+
+- Dev server :5178 stopped with `scripts/devstop.sh` (never pkill).
+- Worktree detached at origin/main by `scripts/forge-merge.sh` (remote branch
+  gone, local branch deleted, mergeclean done) — ready for the next session.
+- scout-log SSX entry keeps both `#10365` and `#10366` in its issues array with
+  this session as the latest record, crediting the slot-a chute-dart fix.
+
+DEPTH: lane=b work=#10366 peak=82360 compactions=11
