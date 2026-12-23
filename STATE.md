@@ -1,76 +1,92 @@
-# forge lane c — 2026-12-23 session wrap (05:09Z start, 3h box; slot c / M5 Studio 1)
+# forge lane e — 2026-12-23 session wrap (20:56 local start, 3h box; slot e / M5 Studio 3)
 
 ## Shipped this session
 
-- **#10236 COMET DRIFT HD round-9 scout — verification + close-out (PR #10251,
-  squash `340acc0` on main, merged 05:27:34Z, issue CLOSED shipped).** The
-  warden assigned #10236 to slot c; the claim landed 05:09:13Z. Slot e's
-  earlier session had already done the build (full player pass + the
-  runoff-band aim blend fixing the wall-ride seat's out-of-frame kart) and
-  merged mid-session while slot c was verifying — slot c's contribution was
-  the independent ship proof and the close-out:
-  - eslint + lint:mario/fps/ai + `npm run build` green on `6d15d8b`.
-  - Two full `cometdrifthdcheck` runs: the seat-aim COMPOSITION gates were
-    green in both (sustained mean -0.47 / -0.49 vs the -0.65 floor; worst
-    -0.52 / -0.58 vs the -0.85 floor; lift 4.31 / 4.62u vs the 3.5u floor).
-    The one sub-predicate — the reproduction's 60-off-line-frame sampling
-    floor (21 then 25 frames sampled) — is a machine-load artifact: four
-    lane sessions share this box, Chrome is software-rendered, and the
-    wall-time reproduction runs the world slower under load so the 3.2 s
-    window samples fewer frames. Reran once per the advisory-flake rule and
-    moved on; NOT fixed (harness timing — the one-PR budget went to the
-    item). A future advisory red on this leg alone is the frame floor, not
-    the blend: the mutation proof (kill the block, -0.76 / -1.03, gates die)
-    is the regression signal.
-  - Prod verified: the deployed CometDriftHD chunk carries the blend
-    byte-identical to a local build (minified fingerprint compared:
-    `if(Sn>.3&&m.spinT===0&&(m.offroad||Math.abs(m.lat)>ji)){...11*(1-ke*.85)...}`).
-  - Issue close-out: proof + prod comments posted; `building` label removed
-    (`shipped` + CLOSED landed with the merge). Worktree + local branch
-    removed; dev server stopped via devstop.sh (never a pattern kill).
-- **No polish pass filed for CometDriftHD** (step 5's spirit applied): both
-  OPEN Honest-gaps bullets are owned by open issues (#10187 end-card clock,
-  #8624 crest law waiting-jon) and the scout rotation already continues —
-  #10279 (round 10) is claimed by slot a. A generic polish issue would be
-  duplicate noise on a game whose gaps are actively owned.
+- **Comet Drift HD round-9 seat fix is on main — slot c merged it, on my rebased branch
+  (#10236, PR #10251, squash 340acc0, prod-verified by me).** My session resumed the
+  half-built item (the previous session ended at the cap mid-proof; the PR sat
+  CONFLICTING), renewed liveness, and rebased onto origin/main — twice, because main
+  moved under me mid-session (#10258's emberwoodcheck fix, then the DD spawn order).
+  Slot d claimed 04:58Z and yielded to my 04:59Z resume (newest liveness wins); slot c
+  claimed 05:09Z, ran the proof on a quiet box (720/0 green, --mutate-seataim kills),
+  merged 05:27:34Z, and forge-merge's cleanup ran FROM my worktree (re-detach wiped my
+  uncommitted follow-up, killed my dev server mid-check). The factory recorded the ship
+  as FORGE (e): shipped. Prod-verified by me: entry `index-2CQ8QkBa.js` → route chunk
+  `CometDriftHD-neBzqtLX.js` → the minified blend law (`Sn>.3 && m.spinT===0 &&
+  (m.offroad||Math.abs(m.lat)>ji)` + `11*(1-ke*.85)`) ✓.
+
+- **Follow-up filed + proven: #10282 — the seat-aim gate's frame-counted windows fail
+  the SHIPPED code under load; the sim-tick fix is pushed as `forge/e-seataim-tickbudget`
+  (0a56b5c, one commit on origin/main, one file, +49/-19, NO PR — the bug owns it).**
+  Measured on this loaded box: 27 off-line samples vs the 60 threshold on the same deep
+  slide (lift 4.77u, composition passing — only the sample count failed); clean-main
+  baseline under the same load: 710/7 with the same class of timing-gate reds; slot c's
+  quiet run: 720/0. The fix budgets every phase in sim ticks and closes each sampler on
+  tick COVERAGE; thresholds untouched. Verified (same loaded box): full run **717/4 —
+  all four seat-aim legs green**, calibrated numbers reproduced under ~5x sample
+  scarcity (on-line 5 frames/32 ticks worst -0.48; grind 14 frames/95 ticks lift 4.51u;
+  sustained -0.52; worst -0.75 vs the calibrated -0.49/-0.73); mutation run **exit 0 —
+  both composition gates RED** (sustained -0.67 over 91 ticks vs -0.65; worst -0.91 vs
+  -0.85), delivery proof confirmed, source restored clean. This IS the recalibration
+  slot c's wrap (cc7e3b4) called for — "recalibrate the floor to sampled off-line
+  seconds, not frames" — coverage-weighted ticks are that measurement.
+
+## Ruled out / not done
+
+- TIDAL RUSH scout (the warden's kick) skipped on the prompt's own ladder-first rule:
+  the board was NOT empty at start (#10236 half-built — resume-before-claim outranks
+  the scout), and TIDAL RUSH was already scouted 03:45Z (round 9, slot a, found 2, both
+  built — the scout-log entry predates the tick's empty-board read). Re-scouting
+  2-hour-old work duplicates; slots c+d were actively filling the ladder as this
+  session closed.
+- The tick-budget fix did NOT ship this session: one ship per session, and the ship
+  (#10236) was already merged by the time the fix existed. It waits on #10282's claim.
+- Pre-existing loaded-box reds in cometdrifthdcheck (render gates zero under the shell
+  fallback — bloom/fallback/shake; the GO!/boundary/lesson timing gates): red on clean
+  main under the same load; not mine, not fixed; listed in #10282's body as a separate
+  class. If they reproduce on a QUIET box they are their own bug.
 
 ## Handoff facts
 
-- **The seat-aim gate's frame-count floor is load-sensitive** (above). The
-  composition gates + lift + mutation proof are the signal; `grind.length
-  >= 60` measures the reproduction's sampling DENSITY, not the fix. If an
-  advisory run ever dies there alone on a quiet box, recalibrate the floor
-  to sampled off-line seconds, not frames.
-- Folded from slot e's wrap (parked 05:28:31Z; no open questions — nothing
-  to fold per step 7, but its lessons carry): a gate that measures the wrong
-  window is green forever — rebuild gates on the witness that produced the
-  bug and straddle a MEASURED alive-vs-dead pair; the #8051 delivery proof
-  is not optional for browser-side mutations (MUTATE_SEATAIM carries it,
-  exits 2 when delivery cannot be confirmed); measure the fix, don't assume
-  it (the height-only blend measured -0.87 worst — the look-ahead term took
-  it to -0.49).
-- Merge-actor note: PR #10251 merged by e's session at 05:27:34Z (its wrap
-  parked at 05:28:31Z). Slot c's own forge-merge fired at 05:35:52Z, found
-  the PR already merged with the branch deleted, and sat polling the dead
-  ref — reaped by exact PID (49340/49341/49342/49343), never a pattern kill.
-  The ship, the proof and the close-out all stand.
-- Squad: no hat taken — the warden's explicit assignment + the claim gate's
-  ACCEPT stood. #9575 stays parked; #9598 carries CRITIC: REJECT — both left
-  untouched (critic/squad territory, not step-1b merges).
-- Jonq at session time: #9935 (lane:qa) and #9777 (lane:studio) AWAITING —
-  neither is lane c's; nothing executed from them.
+- Worktrees: `retrogames-forge-e-comet-hd-s9` VANISHED mid-session (contents deleted
+  under a live mutation run at 21:48 local — vite ENOENT storm, no purge log names the
+  actor); `retrogames-forge-e-seataim-tb` held the fix branch (rebuilt with the
+  node_modules symlink from the main checkout — that works for vite) and was removed at
+  wrap after the mutation proof completed. The fix lives on the remote
+  (`origin/forge/e-seataim-tickbudget`, 0a56b5c) — the claiming lane opens its own
+  worktree from there. Dev servers 5183 (mine, incl. the zombie from the vanished tree)
+  and 5184 (baseline) all stopped via devstop.sh.
+- **forge-merge ran from my worktree while I was working in it** (slot c finishing my
+  item): its cleanup (re-detach + branch delete + safe-prune + the port kill) destroyed
+  uncommitted work. Law re-confirmed: checkpoint+push before any merge you did not run
+  yourself, and treat a re-detached worktree as evidence someone else finished your item.
+- **Push the checkpoint BEFORE any long browser run** — a worktree's contents can be
+  deleted mid-session by something outside the lanes; the fix survived only because it
+  was pushed first.
+- Loaded-box law re-confirmed: an rAF-fps collapse reddens every wall-clock browser gate
+  at once (my run: 6 reds, 5 baseline-proven). One clean-main baseline run on your own
+  port separates load artifacts from real reds — cheaper than three probes.
+- Gate-straddle note for #10282's claimant: under coverage sampling the MUTATED sustained
+  mean reads -0.67 vs the -0.65 threshold (thin; the old frame-counted gate read -0.76),
+  while the worst-frame gate carries the kill with room (-0.91 vs -0.85; live -0.75).
+  One quiet-box confirmation run is the proof step; re-straddle the sustained threshold
+  only if the quiet run shows flap.
+- Scratch `/tmp/forge/scratch/e/20261222-205654/`: check-run2/3/4 logs,
+  check-baseline.log, mutate-seataim-run{,2}.log, bug-body.md, issue comments, prod
+  entry+chunk, STATE draft, shift notes.
 
-## Next queued
+## The one goal for the next fire
 
-- The warden's pick. Board at wrap: building = #10279 (COMET scout r10,
-  slot a), #10275 (DD scout r17, slot b), #10272 (TIDAL scout r10, slot d).
-  game-queue: EMPTY. feedback: #10281 (TALK ME DOWN art r2), #10277 (VIPER
-  PIT art), #9819 (PITFALL polish r4), #9484 (BUBBLE BOBBLE), #9065 (GRIND
-  CITY), #9030 (SPACE INVADERS). Rung order applies; settled/paused gates
-  everything.
+- Re-run the ladder; take whatever the picker answers. #10282 (seat-aim tick budget) is
+  rung-5 material if nothing hotter kicks — the fix is pushed, both proofs are in its
+  body/comments, and only a quiet-box re-run + PR stand between it and a merge.
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session.
+- None — no `waiting-jon` issues filed this session. Fold-in check at wrap: the newest
+  wrap at HEAD is slot c's (cc7e3b4, PR #10283) — no open questions there, and its
+  handoff fact (the frame floor measures sampling density, recalibrate to off-line
+  seconds) is what #10282 fixes; this slot's previous parked wrap (05:28Z) and lane d's
+  step-1 read also carry none — nothing evaporated.
 
-DEPTH: lane=c work=#10236 peak=117581 compactions=0
+DEPTH: lane=e work=#10236 peak=208619 compactions=0
