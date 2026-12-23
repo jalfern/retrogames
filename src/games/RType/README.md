@@ -486,6 +486,32 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #23, #10374, slot c, 2026-12-23): the
+surfaces rounds 16–22 never re-read, played as a player on real input — real
+keys on desktop, real CDP touch holds and taps on both phone legs, zero
+pageerrors on all nine legs. A 9 s attract dwell with the bed watched through
+the probe: the card rides silent-safe exactly as #7730/#3018 laws it (the bed
+belongs to the run, `music.playing` false on the attract); an organic desktop
+run (tap-fire streams under held dodges, the pod aboard at t=5 s, the
+vulcan→double cycle, three honest deaths into the mercy flicker, the continue
+window taken by a FIRE tap and the run riding back); the left edge pressed
+until it bites — held-left on keys and on touch alike, the hull grinds at the
+clamp (dx=2) and dies exactly as the S1 law pins it; the phone pad re-read at
+its DOM and found to be this game's own family — the actzone verbs (a FIRE,
+b POD, c THROW, d WEAR, e BOMB) beside the d-pad, not the full-pad shoulder
+chips, drawn thumb-width in both orientations over the letterbox glass; and
+the verbs played on a LIVING ship on touch with the wing stood down: FIRE's
+hold climbs the charge exactly like the keyboard's (trail 9→65 in a second,
+the gold round loosed on release), the BOMB tap spends the purse 3→2, and
+POD/THROW/WEAR stand inert with no pod aboard — the law, not a dead chip.
+Found: 0. Ruled out: the attract bed's silence (#7730/#3018), the left-edge
+grind (S1 law, live on keys and touch), the touch charge hold (climbs like
+the keyboard's once the ship is alive — the flat trails were death windows),
+the BOMB purse on touch (3→2 gated on a living hull), the inert pod verbs with
+no pod aboard, the actzone verb family (five verbs, both orientations), the
+continue/PILOT OUT spectate (the CPU wing carries the stage — #2971 idiom),
+the portrait letterbox and landscape split-thumb fits (#9238).
+
 Scout notes (SCOUT R-TYPE rotation #22, #10347, slot b, 2026-12-23): the
 surfaces rounds 15–21 never re-read, played as a player on real input — real
 keys on desktop, real CDP touch holds and taps on both phone legs, zero
