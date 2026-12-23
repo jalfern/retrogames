@@ -368,18 +368,19 @@ const SimCityMinGame = () => {
                 // flat dark-green sheet at a glance; the pass adds four more and
                 // a third, slightly lighter tone. Density, not blocks — the
                 // #5585 camo lesson was per-tile tone squares, not speckle count.
+                // #10460: at play scale the nine still read as DARK flecks on a
+                // sheet — five of nine wore the near-black #182f19 against one
+                // light, so the eye averaged speckle, not turf. Now eighteen
+                // (≈9% coverage, same 2px RETRO register) split 6/6/6 across
+                // the three existing grain tones, so the grain averages to turf
+                // green at upscale. Still density, never blocks; same seeded
+                // tileRand, so the sim's no-gambling law stands.
                 ctx.fillStyle = '#182f19'
-                ctx.fillRect(px + 2 + (tileRand(x, y, 0) % 21), py + 3 + (tileRand(x, y, 1) % 21), 2, 2)
-                ctx.fillRect(px + 2 + (tileRand(x, y, 2) % 21), py + 2 + (tileRand(x, y, 3) % 21), 2, 2)
-                ctx.fillRect(px + 4 + (tileRand(x, y, 6) % 19), py + 5 + (tileRand(x, y, 7) % 18), 2, 2)
-                ctx.fillRect(px + 1 + (tileRand(x, y, 10) % 24), py + 6 + (tileRand(x, y, 11) % 19), 2, 2)
-                ctx.fillRect(px + 9 + (tileRand(x, y, 12) % 16), py + 1 + (tileRand(x, y, 13) % 24), 2, 2)
-                ctx.fillStyle = '#356331'
-                ctx.fillRect(px + 2 + (tileRand(x, y, 14) % 23), py + 12 + (tileRand(x, y, 15) % 13), 2, 2)
+                for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 170 + k * 6) % 25), py + 1 + (tileRand(x, y, 171 + k * 6) % 25), 2, 2)
                 ctx.fillStyle = '#2b5229'
-                ctx.fillRect(px + 3 + (tileRand(x, y, 4) % 20), py + 3 + (tileRand(x, y, 5) % 20), 2, 2)
-                ctx.fillRect(px + 6 + (tileRand(x, y, 8) % 17), py + 7 + (tileRand(x, y, 9) % 16), 2, 2)
-                ctx.fillRect(px + 12 + (tileRand(x, y, 16) % 13), py + 16 + (tileRand(x, y, 17) % 9), 2, 2)
+                for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 206 + k * 6) % 25), py + 1 + (tileRand(x, y, 207 + k * 6) % 25), 2, 2)
+                ctx.fillStyle = '#356331'
+                for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 242 + k * 6) % 25), py + 1 + (tileRand(x, y, 243 + k * 6) % 25), 2, 2)
             }
             if (c.t === T.ROAD) {
                 ctx.fillStyle = '#3b3b45'; ctx.fillRect(px, py, TILE, TILE)
