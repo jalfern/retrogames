@@ -625,6 +625,42 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!parseGaps(read('src/games/Emberwood/README.md')).some((g) => /CLOSED by the #10124 ship/i.test(g)),
         '#10147: Emberwood\'s shipped boss-lair bullet (hash-sandwich form) declines on the real README — the phantom `KICK Emberwood 0` can never re-enter')
 }
+// ---- #10509: the LEAD-DASH form — the dash twin of #10035 hole 1 ------------
+// CometDriftHD's camera-occlusion receipt (db948d9, the #10447 ship; scout
+// slot a witnesses 2026-12-23, #10431 rotation round 11) records its closure
+// as `**SHIPPED — …** (#10447; …)` — the claim word LEADS the bullet, an em
+// dash separates, and the anchor paren sits ~150 chars out: past the colon
+// law's `:\s` (the bullet's only colons follow "scenery" and "round 11)",
+// never the claim word) and past claimsClosure's 60-char bridge, so the
+// picker AND the sweep were both silent. The receipt parsed as gap 0 and
+// idle-kick answered `KICK COMET DRIFT HD 0` — observed twice within minutes
+// of the merge (slot a's derivation, slot b's warden kick) — the
+// #3672/#3813/#7870/#9961/#9966/#10035/#10136/#10147/#10449 lineage in its
+// eleventh shape. The decline is LEAD-SCOPED on purpose: mid-bullet, a claim
+// word followed by a dash is ordinary prose — the measured #9710
+// false-positive pair lives in this very README (the OPEN phone-audit
+// bullet's "the blind spot is closed —", char ~1120, with #7294 in the
+// head), and an anywhere-scoped `\b…\b` dash law would phantom-reject
+// exactly that bullet. So only a claim word at the bullet's LEAD (after an
+// optional bold marker, dash immediately after the word) declines — and only
+// with a `#\d+` in the 400-char head window; the #961 anchor law stands.
+{
+    ok(parseGaps('## Honest gaps\n- **SHIPPED — the chase camera had no occlusion law for trackside scenery: off-course, props swallowed the eye on all three form factors** (#10447; scout slot a witnesses 2026-12-23, #10431 rotation round 11): the naming pass plus the band-only skirt landed.\n').length === 0,
+        '#10509: a LEAD-DASH closure (`**SHIPPED — …** (#NNNN; …)`) declines — the shipped camera receipt must not phantom-kick `KICK COMET DRIFT HD 0`')
+    ok(parseGaps('## Honest gaps\n- **OPEN — the phone legs render a broken frame, and the phone audit cannot see it** (scout 2026-12-22, #7294 round 3): the blind spot is closed — no. The audit still cannot see the frame; the gap stands.\n').length === 1,
+        '#10509 boundary (#9710 pair): `closed —` MID-PROSE in an OPEN bullet is punctuation, not a claim — lead-scoping keeps the real gap; an anywhere-scoped dash law would phantom-reject exactly this bullet')
+    ok(parseGaps('## Honest gaps\n- **SHIPPED — a claim word with no anchor anywhere in the head** names nothing by the anchor law.\n').length === 1,
+        '#10509 boundary (#961 law): a bare lead-dash claim with NO `#\\d+` in the head window names nothing by design — it stays an open gap; the decline must not eat honest work')
+    ok(parseGaps('## Honest gaps\n- **The crest scan on the plateau lip is still owed.** No pass has walked it on real keys.\n').length === 1,
+        '#10509 boundary: a real open gap survives — the new clause removes phantoms and nothing else')
+}
+{
+    // The phantom on the real README. The pin asserts the phantom's ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/CometDriftHD/README.md')).some((g) => /chase camera had no occlusion law/i.test(g)),
+        '#10509: CometDriftHD\'s shipped camera receipt (lead-dash form) declines on the real README — the phantom `KICK COMET DRIFT HD 0` can never re-enter, and the phone-frame bullet keeps index 0 so #8624\'s `gap: CometDriftHD#0` stays correct')
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')

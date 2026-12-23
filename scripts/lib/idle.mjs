@@ -250,6 +250,28 @@ export function parseGaps(md) {
     // substring law and the whole-bullet shape are untouched: "no new
     // mechanics" is not a receipt and stays a gap (neverbudrycheck pins both
     // boundaries).
+    // #10509 (2026-12-23): the LEAD-DASH form — the dash twin of #10035
+    // hole 1's colon law. CometDriftHD's camera-occlusion receipt (db948d9,
+    // the #10447 ship; scout slot a witnesses 2026-12-23, #10431 rotation
+    // round 11) records its closure as `**SHIPPED — the chase camera had no
+    // occlusion law …** (#10447; scout slot a witnesses …)`: the claim word
+    // LEADS the bullet, an em dash separates, and the anchor paren sits ~150
+    // chars out — past the colon law's `:\s` (the bullet's only colons
+    // follow "scenery" and "round 11)", never the claim word) and past
+    // claimsClosure's 60-char bridge, so the picker AND the sweep were both
+    // silent. The receipt parsed as gap 0 and idle-kick answered `KICK
+    // COMET DRIFT HD 0` — observed twice within minutes of the merge (slot
+    // a's derivation, slot b's warden kick) — the #3672/…/#10449 lineage in
+    // its eleventh shape. THE LAW IS LEAD-SCOPED ON PURPOSE: mid-bullet, a
+    // claim word followed by a dash is ordinary prose — the measured #9710
+    // false-positive pair lives in this very README (the OPEN phone-audit
+    // bullet's "the blind spot is closed —", char ~1120, with #7294 in the
+    // head), and an anywhere-scoped `\b…\b` dash law would phantom-reject
+    // exactly that bullet. So only a claim word at the bullet's LEAD (after
+    // an optional bold marker, dash immediately after the word) declines —
+    // and only with a `#\d+` in the 400-char head window; the #961 anchor
+    // law stands: a bare lead-dash claim names nothing and stays a gap
+    // (neverbudrycheck pins both boundaries).
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
         && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
@@ -257,6 +279,7 @@ export function parseGaps(md) {
         && !/\b(CLOSED|FIXED|SHIPPED) by this PR\b[\s\S]{0,12}#\d+/i.test(g)
         && !/\b(?:CLOSED|FIXED|SHIPPED)\b by (?:the )?#\d+/i.test(g)
         && !(/\b(?:CLOSED|FIXED|SHIPPED|STRUCK):\s/i.test(g) && /#\d+/.test(g.slice(0, 400)))
+        && !(/^\*{0,2}(?:CLOSED|SHIPPED|FIXED|STRUCK)\s*[—–-]\s/.test(g.trim()) && /#\d+/.test(g.slice(0, 400)))
         && !/no new (?:[\w-]+[ -]+){0,2}(?:gap|delta)/i.test(g)
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
