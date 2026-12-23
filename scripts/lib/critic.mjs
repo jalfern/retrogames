@@ -53,7 +53,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync } from 'node:fs'
-import { join, resolve, dirname, extname } from 'node:path'
+import { join, resolve, dirname, extname, basename } from 'node:path'
 import { hostname } from 'node:os'
 import { launchChrome } from './chromeboot.mjs'
 import { scrub } from './scrub.mjs'
@@ -610,6 +610,27 @@ async function probeAspect(file) {
   const buf = readFileSync(file)
   const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20)
   return w && h ? h / w : 9 / 16
+}
+
+// #10515: the head a recording was made at — the evidence's OWN head. The
+// recorder (grindbaseline) stamps baseline.json {sha, ...} into the
+// recording dir; hand-made dirs follow the seat's `.../head/<sha>` path
+// shape, or name the dir the full sha. The judge stamps THIS head on its
+// verdict — never the live headRefOid read at fire time: recording at H1,
+// pushing H2, then firing over the H1 evidence and stamping H2 mislabels the
+// judgment (a stale PASS would merge H2's code on H1's judgment). Empty
+// string = the recording carries no provable head; a --pr fire stands down.
+const REC_SHA_RE = /^[0-9a-f]{7,40}$/i
+export function recordedHeadFor(dir) {
+  try {
+    const b = JSON.parse(readFileSync(join(dir, 'baseline.json'), 'utf8'))
+    const s = String(b.sha || '').trim().toLowerCase()
+    if (REC_SHA_RE.test(s)) return s
+  } catch { /* no baseline.json — fall to the path shape */ }
+  const base = basename(dir).toLowerCase()
+  const parent = basename(dirname(dir)).toLowerCase()
+  if (REC_SHA_RE.test(base) && (parent === 'head' || base.length === 40)) return base
+  return ''
 }
 
 // Frames of one recording side: <dir>/frames (judging camera) and, when the

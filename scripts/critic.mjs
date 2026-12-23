@@ -67,7 +67,18 @@
 //
 // Exit codes: 0 pass — 1 reject — 2 setup/usage — 3 judge-fire failure
 // (#8462: the endpoint produced zero successful calls; nothing posted, no
-// record filed, nothing counted — the seat re-kicks when it answers).
+// record filed, nothing counted — the seat re-kicks when it answers) — 4
+// stale evidence (#10515: the PR head moved between the seat's recording and
+// this fire, or the evidence carries no recorded head and --pr was given;
+// nothing posted, no record filed, nothing counted, no judge call spent —
+// re-record BOTH sides on the current head and re-fire).
+//
+// #10515: the verdict is stamped at the head the EVIDENCE was recorded at —
+// baseline.json's sha (grindbaseline writes it) or the seat's `head/<sha>`
+// path — never at the live headRefOid read at fire time. With --pr the fire
+// stands down (exit 4) when the live head has moved since the recording: a
+// judgment on old evidence must never wear a new head's name, or a stale
+// PASS merges the new head's code on the old head's judgment.
 //
 // `score` is #7511's open leg, run once and reported: three shipped sheets,
 // 1–5 on one quality, in fresh calls each — the spread tracked against the
@@ -93,7 +104,7 @@ import { createHash } from 'node:crypto'
 import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, parseVerdict, parseScore,
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule,
-  resolveEndpoint, judgeCall, buildSheet, recordingFrames, recordingRuns, recordingCamSplit,
+  resolveEndpoint, judgeCall, buildSheet, recordingFrames, recordingRuns, recordingCamSplit, recordedHeadFor,
   simTracesIdentical, referenceSheets, formatVerdict,
   blockingSet, readPrVerdictHistory, sheetDiffPctMulti, stuckAssess, SHEET_STUCK_DIFF_PCT, ledgerSheetPairs,
   markerLine, postComment, pool,
@@ -138,7 +149,10 @@ async function judge() {
   // closingIssuesReferences is criticseat's own honest source. Fail-open: an
   // unreadable PR context never changes the verdict's shape — it just cannot
   // downgrade, and the verdict says the slice was unread.
-  let headSha = ''
+  // #10515: liveHead is the PR's head RIGHT NOW (fire time) — it is the
+  // boundary check's other side, never the stamp. The stamp is the head the
+  // EVIDENCE was recorded at (recordedHead, below).
+  let liveHead = ''
   let prLabels = []
   let sliceMeta = null
   let sliceFound = false
@@ -147,7 +161,7 @@ async function judge() {
     try {
       const repo = process.env.REPO || 'jalfern/retrogames'
       const v = JSON.parse(execFileSync('gh', ['pr', 'view', String(pr), '--json', 'headRefOid,labels'], { encoding: 'utf8' }))
-      headSha = String(v.headRefOid || '').trim()
+      liveHead = String(v.headRefOid || '').trim()
       prLabels = (v.labels || []).map((l) => String(l.name || l).toLowerCase())
       const [owner, name] = repo.split('/')
       const q = 'query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){closingIssuesReferences(first:10){nodes{number}}}}}'
@@ -207,11 +221,50 @@ async function judge() {
   }
   const filterRun = runBoth ? runId : ''
 
+  // #10515: the judge boundary. The evidence in --before/--after was recorded
+  // at a head of its own — grindbaseline stamps baseline.json {sha,...} into
+  // the recording, and the seat's dirs carry the sha as .../head/<sha>. The
+  // verdict is stamped at THAT head (recordedHead), never at the live
+  // headRefOid read at fire time: the #10515 window (record at H1, the
+  // builder pushes H2, the judge fires over the H1 evidence but stamps H2)
+  // mislabels the judgment — a stale PASS would merge H2's code on H1's
+  // judgment, and the gate's record-vs-live check was circular while the
+  // record's head WAS the live read. So: stamp the recorded head everywhere,
+  // and with --pr stand down (exit 4 — nothing posted, nothing stored,
+  // nothing counted, no judge call spent) when the PR head has moved since
+  // the recording or the evidence carries no provable head at all. Fail-open
+  // stays where it always was: an unreadable PR (no liveHead) never changes
+  // the verdict's shape — the gate re-checks marker head vs live head at
+  // merge time, so a mislabel cannot ride through anyway.
+  const recordedHead = recordedHeadFor(afterDir)
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const standDown = (why) => {
+    mkdirSync(OUT_DIR, { recursive: true })
+    const staleOut = arg('out', join(OUT_DIR, `verdict-${stamp}.json`))
+    writeFileSync(staleOut, scrub(JSON.stringify({
+      stamp, verdict: null, fireFailed: why,
+      target, strictness, strictnessGiven, run: filterRun || null, routeChanged,
+      headSha: recordedHead || null, liveHead: liveHead || null, pr: pr || null,
+      callMeta: { calls: 0, errors: 0, cached: 0, secs: 0, promptTokens: 0, completionTokens: 0 },
+    }, null, 2)))
+    console.error(`critic: ${why} Nothing was posted, stored or counted — the seat re-records on the current head and re-fires. Record: ${staleOut}`)
+    process.exit(4)
+  }
+  if (pr && liveHead) {
+    if (!recordedHead) {
+      standDown(`NO RECORDED HEAD (#10515) — the after recording (${afterDir}) carries no recorded head (no baseline.json, no head/<sha> path): the judge cannot prove which head this evidence is on, and stamping the live head is the #10515 bug. Re-record with scripts/grindbaseline.mjs (it writes baseline.json) or under a .../head/<sha> path, then re-fire.`)
+    }
+    const lh = liveHead.toLowerCase()
+    const rh = recordedHead.toLowerCase()
+    if (lh !== rh && !lh.startsWith(rh) && !rh.startsWith(lh)) {
+      standDown(`STALE EVIDENCE (#10515) — the recording was made at head ${rh.slice(0, 7)} but PR #${pr} is now at ${lh.slice(0, 7)}: the head moved between the seat's recording and this fire. A verdict stamped at a head its evidence was not recorded on is a mislabel — re-record BOTH sides on the current head (node scripts/grindbaseline.mjs) and re-fire.`)
+    }
+  }
+
   const ep = await resolveEndpoint(arg('provider', 'omlx'))
   console.error(`critic: judge ${ep.model} on ${ep.machine} via ${ep.base} — ${quals.length} qualities, strictness ${strictness}${strictness !== strictnessGiven ? ` (given ${strictnessGiven}, downgraded: ${lowWhy})` : ''}${routeChanged ? ', route-changed (absolute only)' : ''}${filterRun ? `, run "${filterRun}"` : ''}${barNote ? ` — NOTE: ${barNote}` : ''}`)
 
   mkdirSync(OUT_DIR, { recursive: true })
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   const sheetDir = join(OUT_DIR, `sheets-${stamp}`)
   mkdirSync(sheetDir, { recursive: true })
 
@@ -457,7 +510,7 @@ async function judge() {
     const failRec = {
       stamp, verdict: null, fireFailed: `zero successful judge calls (${callMeta.calls} made, ${callMeta.errors} errored, ${callMeta.cached} cached)`,
       target, strictness, strictnessGiven, run: filterRun || null, routeChanged,
-      headSha: headSha || null, pr: pr || null, callMeta,
+      headSha: recordedHead || null, liveHead: liveHead || null, pr: pr || null, callMeta,
       ep: ep ? { model: epFailSafe.model, machine: epFailSafe.machine, base: epFailSafe.base } : null,
     }
     writeFileSync(out, scrub(JSON.stringify(failRec, null, 2)))
@@ -513,7 +566,7 @@ async function judge() {
   const record = {
     stamp, verdict, target, strictness, strictnessGiven, run: filterRun || null, lowWhy: lowWhy || null, barNote: barNote || null,
     routeChanged, targetCant, cantToJon: targetCant,
-    pairVerdicts, pairRuns, absScores, gaps, meta, headSha: headSha || null, pr: pr || null,
+    pairVerdicts, pairRuns, absScores, gaps, meta, headSha: recordedHead || null, liveHead: liveHead || null, pr: pr || null,
     criticLedger: ledger,
     body,
   }
@@ -525,13 +578,13 @@ async function judge() {
   let sha256 = ''
   if (slug) {
     try {
-      const dir = join(storeRoot, slug, 'verdicts', headSha || 'no-head')
+      const dir = join(storeRoot, slug, 'verdicts', recordedHead || 'no-head')
       mkdirSync(dir, { recursive: true })
       const storeFile = `verdict-${stamp}.json`
       copyFileSync(out, join(dir, storeFile))
       for (const f of readdirSync(sheetDir)) if (/\.png$/i.test(f)) copyFileSync(join(sheetDir, f), join(dir, f))
       appendFileSync(join(storeRoot, slug, 'scores.jsonl'), JSON.stringify({
-        stamp, pr: pr ? Number(pr) : null, head: headSha || null, verdict, target, strictness,
+        stamp, pr: pr ? Number(pr) : null, head: recordedHead || null, verdict, target, strictness,
         run: filterRun || null, lowWhy: lowWhy || null, barNote: barNote || null,
         routeChanged, targetCant, cantToJon: targetCant, calls: callMeta.calls, secs: callMeta.secs,
         promptTokens: callMeta.promptTokens, completionTokens: callMeta.completionTokens,
@@ -542,7 +595,7 @@ async function judge() {
         stuck: ledger?.state === 'stuck' ? true : undefined,
         sheetDiffPct: ledger?.sheetDiffPct ?? null,
       }) + '\n')
-      storeRel = `${slug}/verdicts/${headSha || 'no-head'}/${storeFile}`
+      storeRel = `${slug}/verdicts/${recordedHead || 'no-head'}/${storeFile}`
       sha256 = createHash('sha256').update(readFileSync(join(dir, storeFile))).digest('hex')
       console.error(`critic: stored under ${dir} — ${slug}/scores.jsonl updated`)
     } catch (e) {
@@ -555,9 +608,9 @@ async function judge() {
     : ''
   // #10490: the cache note rides in `body` (appended above) — it is part of
   // what the fire did, so the record AND the posted comment both carry it.
-  const posted = pr && has('post') ? markerLine(verdict, headSha, storeRel, sha256) + '\n\n' + body + stuckNote : null
+  const posted = pr && has('post') ? markerLine(verdict, recordedHead, storeRel, sha256) + '\n\n' + body + stuckNote : null
   console.log('')
-  console.log(posted ? markerLine(verdict, headSha, storeRel, sha256) : '')
+  console.log(posted ? markerLine(verdict, recordedHead, storeRel, sha256) : '')
   console.log(body)
   console.log('')
   console.error(`critic: verdict ${verdict} — ${callMeta.calls} calls, ${callMeta.cached} cache hits, ${callMeta.secs}s, ${callMeta.promptTokens} prompt tokens on ${ep.machine}; record: ${out}`)
@@ -578,7 +631,7 @@ async function judge() {
       const repo = process.env.REPO || 'jalfern/retrogames'
       const title = `critic gauge stuck on ${slug || 'squad'} PR #${pr} — repeat REJECT on unchanged evidence`
       const ledgerLines = [
-        `CRITIC-STUCK on PR #${pr} (head ${(headSha || '?').slice(0, 7)}, target "${target}", store ${slug || '<none>'}).`,
+        `CRITIC-STUCK on PR #${pr} (head ${(recordedHead || '?').slice(0, 7)}, target "${target}", store ${slug || '<none>'}).`,
         '',
         `${ledger.note}.`,
         `Sheet diff vs the prior fire: ${ledger.sheetDiffPct ?? 'unmeasured'}% (threshold ${ledger.thresholdPct}%).`,
@@ -638,8 +691,8 @@ async function judge() {
         const note = [
           'CRITIC SEAT: three trusted `CRITIC: REJECT` verdicts on this slice — it is not moving at this bar.',
           '',
-          `PR #${pr} (head ${headSha.slice(0, 7) || 'unknown'}), target "${target}", strictness ${strictness}.`,
-          `The sheets and the verdict record live under ${storeRoot}/${slug || '<squad>'}/verdicts/${headSha || 'no-head'}/.`,
+          `PR #${pr} (head ${recordedHead.slice(0, 7) || 'unknown'}), target "${target}", strictness ${strictness}.`,
+          `The sheets and the verdict record live under ${storeRoot}/${slug || '<squad>'}/verdicts/${recordedHead || 'no-head'}/.`,
           '',
           'Per #8522 item 3 nothing parks on Jon: the lane takes another slice and the PR stays open with these verdicts. No `waiting-jon`, no question — Jon is asked only for taste, never to referee the gate.',
         ].join('\n')
