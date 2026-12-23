@@ -1741,6 +1741,11 @@ const MystGame = () => {
               SET THE COUNT
             </button>
           </div>
+          {/* #10326 item 4C — the panel's own voice. A wrong throw answers in
+              hud.message, but the bottom band hides behind this panel's scrim:
+              the setter threw into silence. The book panel reads its message
+              inline; the setter reads its too. */}
+          {hud.message && <div className="my-1 text-sm text-amber-100/90">{hud.message}</div>}
           <div className="text-sm text-amber-200/75">walk the shore and count the markers that hold light · the lever throws only the count you set · A / Enter closes</div>
         </Panel>
       )}
@@ -1903,7 +1908,11 @@ const MystGame = () => {
           ink={LINK_PALETTE[hud.book === 'red' ? 'trapRed' : 'trapBlue'].ink}
           inkText={hud.book === 'red' ? '#7f1d1d' : '#1e3a8a'}
         >
-          <div className="my-2 text-sm min-h-[3rem]" style={{ color: hud.book === 'red' ? '#7f1d1d' : '#1e3a8a', filter: `blur(${Math.max(0, (1 - (hud.placed[hud.book] || 0) / 4))}px)` }}>
+          {/* #10326 item 4B — the trap voice garbles only at zero pages (the
+              design); from the first page home the line is fully legible. The
+              old /4 ramp left 0.75/0.5/0.25px on readable lines — soft at
+              every count short of four, so the voice never seemed to resolve. */}
+          <div className="my-2 text-sm min-h-[3rem]" style={{ color: hud.book === 'red' ? '#7f1d1d' : '#1e3a8a', filter: `blur(${(hud.placed[hud.book] || 0) === 0 ? 1 : 0}px)` }}>
             {hud.message}
           </div>
           <div className="text-xs" style={{ color: '#57432a' }}>pages returned: {dots(hud.placed[hud.book] || 0)} · the words clear as the pages come home</div>
