@@ -1709,10 +1709,11 @@ const BUILDERS = {
       mesh(new THREE.BoxGeometry(0.5, 1, 0.5), mat(TX.grey), px, groundHeight(px, pz, 'stoneObservatory') + 0.5, pz, g).userData.noPick = true
     }
     boulder(g, TX.grey, -9, 5.6, -2, 1.4, 0.6); boulder(g, TX.grey, 9.4, 5.6, -3, 1.5, 1.1)
-    // #10243 — the ridge wears the anchoring's ring: the same three gulls that
-    // wheel the harbour (stone.js GULLS — the Age keeps its own sky) glide at
-    // the frame's centre line from up here, their cry carrying over the stair.
-    gullBirds(g, 'stoneObservatory')
+    // #10243 — the ridge wears the island's lantern: the watch-lamp beside the
+    // dome gutters on the flicker law (#8687 item 1's wash rides the glass),
+    // the frame's one warm source — the dome's keeper left it lit. The gull
+    // rings stay home (mystcheck's bird law: the ridge keeps its own sky).
+    lantern(g, 2.4, groundHeight(2.4, 0.6, 'stoneObservatory'), 0.6)
   },
   rocketSilo(g) {
     // #1010 — the rocket, standing in its shaft under the cliff. The floor is

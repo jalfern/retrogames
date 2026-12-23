@@ -1703,8 +1703,10 @@ library can turn to. What the round turned up:
   drop the safe's hot spot under the interior light law). selGate's tufts lean
   on the #8681 wind law — the breath between the storm's strikes. selTop's
   slot gear turns at the tower brass's pace; take it and the slot stands
-  still. stoneObservatory wears the anchoring's gull ring (STONE_VIEWS' third
-  seat — the Age keeps its own sky, cry carrying over the stair). The census
+  still. stoneObservatory wears the island's lantern — a watch-lamp beside
+  the dome guttering on the flicker law, the frame's one warm source (the
+  gull rings stay home: mystcheck's bird law keeps the ridge its own sky).
+  The census
   is now a gate: `mystviewcheck` hashes all 28 views' arrival frames at the
   scout's two instants and refuses a frozen view.
 - Verified green this round: expedition-notebook continuity across a real
