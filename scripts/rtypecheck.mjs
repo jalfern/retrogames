@@ -1873,6 +1873,99 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
         stateHash(hA) !== stateHash(hB), `${stateHash(hA)} vs ${stateHash(hB)}`)
 }
 
+// ------------------------------------------- #10195 the tail bites -----------
+{ // DOBKERATOPS'S TAIL WHIP: the cabinet's signature boss threat — the
+  // strategy book's law is "move forward to avoid the tail whip". The port's
+  // tail was draw-only (#9262's own note); now it answers on its own clock
+  // beside the maw's. The laws pin the grammar: the telegraph leads the slash,
+  // the spray rides the bullet grammar (every vx negative — the lane field's
+  // forward read), and the pocket between the impact column and the hull face
+  // is the whip's blind side, so the guide's law is geometry, not a hint.
+    const tank = (seed = 5) => { // the #2911 gate rig, local: these laws plant the tank first
+        const gs = makeGame(seed)
+        gs.p1 = null; gs.p2 = null
+        gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999
+        return gs
+    }
+    const planted = (seed = 5) => { // walk in, silence the maw, cool the tail to one crack away
+        const gs = tank(seed)
+        while (gs.dobk.x > gs.dobk.targetX) { step(gs, {}); gs.events.length = 0 }
+        gs.bullets.length = 0
+        gs.dobk.whip = null; gs.dobk.whipT = 30 // the first rear lands now — the law runs the cycle, not the walk
+        gs.dobk.mouthT = 100000 // the maw is silenced: the whip's laws read the whip alone
+        return gs
+    }
+    const gs = planted()
+    let sawRear = -1, sawCrack = -1, sawImpact = -1, spray = null
+    for (let t = 0; t < 300 && sawImpact < 0; t++) {
+        step(gs, {})
+        if (gs.events.includes('dobkrear') && sawRear < 0) sawRear = gs.tick
+        if (gs.events.includes('dobkcrack') && sawCrack < 0) sawCrack = gs.tick
+        if (gs.events.includes('dobkimpact')) { sawImpact = gs.tick; spray = gs.bullets.slice() }
+        gs.events.length = 0
+    }
+    r.check('#10195: the tail is telegraphed — the cock lands exactly whipRear ticks before the slash, the slash whipCrack before the spray',
+        sawRear >= 0 && sawCrack === sawRear + DOBK.whipRear && sawImpact === sawCrack + DOBK.whipCrack,
+        `rear@${sawRear} crack@${sawCrack} impact@${sawImpact}`)
+    const colX = gs.dobk.x + DOBK.whipReachX
+    // the snapshot lands one bullet-update later (the spray is loosed mid-step,
+    // the rounds move before the law reads them), so the column check is a
+    // band of one tick of flight — every round still rides the column's edge
+    const onGrammar = !!spray && spray.length === 8
+        && spray.every((b) => b.vx < 0 && b.vx >= -2.2 && Math.abs(b.vy) <= 0.45)
+        && spray.every((b) => b.x <= colX + 0.5 && b.x >= colX - 2.5 && Math.abs(b.y - DOBK.whipY) < 1)
+    r.check('#10195: the spray rides the bullet grammar — eight rounds, every one forward-readable (vx < 0), loosed at the impact column',
+        onGrammar, `n=${spray ? spray.length : 0} col=${Math.round(colX)}`)
+    // the guide's law made geometry: hover in the pocket (between the impact
+    // column and the hull face) and the tail cannot reach you — the spray
+    // flies LEFT only, so a round never crosses a column right of the impact
+    const g2 = planted()
+    g2.ship.inv = 0
+    g2.ship.x = g2.dobk.x - 24; g2.ship.y = DOBK.whipY // the pocket, on the impact line
+    for (let t = 0; t < 200 && !g2.ship.dead; t++) { step(g2, {}); g2.events.length = 0 }
+    r.check('#10195: "move forward to avoid the tail whip" — the pocket between the column and the face is blind side',
+        !g2.ship.dead && g2.dobk.whip === null, `dead=${g2.ship.dead ? 1 : 0} whip=${g2.dobk.whip}`)
+    // and the deep field is not: a pilot parked on the impact line, well left
+    // of the column, reads the spray crossing its band — the whip threatens
+    // where the cabinet's whip threatens
+    const g3 = planted()
+    g3.ship.inv = 0
+    g3.ship.x = g3.dobk.x + DOBK.whipReachX - 90; g3.ship.y = DOBK.whipY
+    let crossed = false
+    for (let t = 0; t < 200 && !crossed; t++) {
+        step(g3, {})
+        crossed = g3.bullets.some((b) => b.vx < 0 && b.x <= g3.ship.x + 6 && b.x >= g3.ship.x - 6 && Math.abs(b.y - g3.ship.y) < 14)
+        g3.events.length = 0
+    }
+    r.check('#10195: the deep field is whipped — spray crosses a column far from the gate',
+        crossed, `crossed=${crossed ? 1 : 0}`)
+    // and the mass beyond has no tail: the whip is a gate's verb only — the
+    // beyond rig runs its own rotation and never hears the chain (#9199's mass)
+    const beyondRig = (seed = 5) => {
+        const gs = makeGame(seed)
+        gs.p1 = null; gs.p2 = null
+        gs.route = 1
+        gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999
+        gs.dobk.dyingT = 1
+        step(gs, {}) // the gate's last tick — the handoff fires here
+        gs.events.length = 0
+        return gs
+    }
+    const g4 = beyondRig()
+    let tailVoice = 0
+    for (let t = 0; t < 400; t++) {
+        step(g4, {})
+        if (g4.events.some((e) => e === 'dobkrear' || e === 'dobkcrack' || e === 'dobkimpact')) tailVoice++
+        g4.events.length = 0
+    }
+    r.check('#10195: the mass beyond the gate has no tail — the whip is the gate\'s verb only',
+        g4.dobk.beyond === 1 && tailVoice === 0, `beyond=${g4.dobk.beyond} tailVoice=${tailVoice}`)
+}
+
 // ----------------------------------------- #9199 the wound beyond the gate --
 { // THE WOUND BEYOND THE ROAD'S GATE: the taken road's gate fall wakes a
   // pinned mass behind it — sealed hide until the fissure gapes, an authored

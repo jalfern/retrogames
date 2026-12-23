@@ -197,6 +197,12 @@ export default function RType() {
             dobkfire: () => { audioController.playTone(140, 0.06, 'square', 0.12); audioController.playTone(118, 0.06, 'square', 0.12, 0.07); audioController.playTone(96, 0.08, 'square', 0.12, 0.14); audioController.playNoise(0.07, 0.07); shake = Math.max(shake, 2) },
             dobkhurt: () => audioController.playTone(104, 0.05, 'sawtooth', 0.1),
             dobkshut: () => { audioController.playSweep(180, 54, 0.24, 'square', 0.1); audioController.playNoise(0.09, 0.08) },
+            // #10195 the tail's own voice: the cock is a rising grind, the
+            // slash a fast fall, the impact a crack under a low tone — the
+            // chain is heard before it is seen land
+            dobkrear: () => { audioController.playSweep(64, 150, 0.5, 'sawtooth', 0.08); audioController.playTone(88, 0.3, 'triangle', 0.06, 0.12) },
+            dobkcrack: () => { audioController.playSweep(420, 90, 0.2, 'square', 0.1); audioController.playNoise(0.06, 0.06) },
+            dobkimpact: () => { audioController.playTone(70, 0.09, 'square', 0.14); audioController.playNoise(0.1, 0.1); shake = Math.max(shake, 3) },
             dobkdie: () => { audioController.playSweep(120, 24, 1.1, 'sawtooth', 0.18); shake = Math.max(shake, 8) },
             // #9199 the wound beyond the gate: its rise is slower and deeper
             // than the walker's arrival — a mass waking, not a machine walking
@@ -760,6 +766,8 @@ export default function RType() {
                     mode: gs.mode, cleared: gs.cleared ? 1 : 0,
                     fin: gs.finale ? gs.finale.t : -1, // #7372 item 4: the curtain's clock (-1: no finale)
                     enemies: gs.enemies.length, bullets: gs.bullets.length,
+                    whip: gs.dobk ? (gs.dobk.whip || '') : '', whipT: gs.dobk ? gs.dobk.whipT : -1, // #10195 the tail's clock — QA legs and shots catch the pose mid-phase
+                    dkx: gs.dobk ? Math.round(gs.dobk.x - gs.camX) : -1, dkHp: gs.dobk ? gs.dobk.hp : -1, dkDying: gs.dobk ? gs.dobk.dyingT : -9, dkBeyond: gs.dobk && gs.dobk.beyond ? 1 : 0, // #10195 the tank's own truth
                     bombs: gs.bombs, blasts: gs.blasts.length, // #8854 the purse and the live bursts
                     missiles: gs.missiles.length, shots: gs.shots.length,
                     msls: gs.shots.filter((q) => q.kind === 'm').length, // #8957 the pair in flight
@@ -898,6 +906,9 @@ export default function RType() {
                     // #2911: jump the leg-3 gate — clear the stage's dreads, roll to the lock, let the tank walk in
                     if (opts.toDobk) { gs.p1 = null; gs.p2 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1' && e.on !== 'p2'); gs.bullets.length = 0; gs.missiles.length = 0; gs.camLock = false; gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
                     if (opts.openDobk && gs.dobk) { gs.dobk.mouth = 'open'; gs.dobk.mouthT = 10000 }
+                    if (opts.noWing && gs.wing) gs.wing = null // #10195: the photo rig — the CPU wing's cover-fire shreds any planted subject; solo semantics are null-safe throughout the sim
+                    if (opts.plantDobk && gs.dobk) { gs.dobk.x = gs.dobk.targetX } // #10195: the gate stands at its station at once — QA legs and shots photograph the planted fight, not the walk
+                    if (opts.whipDobk && gs.dobk) { gs.dobk.whip = null; gs.dobk.whipT = 2 } // #10195: the tail answers at once — the fixture tour's whip
                     if (typeof opts.dobkHp === 'number' && gs.dobk) gs.dobk.hp = opts.dobkHp
                     // #7372 item 4 — the final heart's cascade, already running
                     // (the exact death state: hp 0, the 240-tick wreck stagger)
@@ -980,6 +991,7 @@ export default function RType() {
                     { label: 'ROAD GATE', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ route: 1, toDobk: true }); return "the taken road's bridgehead — the road's own gate walks in on its own flesh" } }, // #8508
                     { label: 'TO FINALE', run: () => { window.__rTest.setup({ loop: 3, toDobk: true, dobkDie: true, inv: 999999 }); return 'the final heart stops — the curtain rises' } }, // #7372 item 4
                     { label: 'DOBK MAW', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ openDobk: true }); return 'the maw hangs open' } },
+                    { label: 'DOBK WHIP', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ plantDobk: true, whipDobk: true }); return 'the tail cocks high — hover forward of the impact column and it cannot reach you' } }, // #10195
                     { label: 'OPEN VENTS', run: () => { if (!gs.p2) return 'no fortress on screen — TO PHASE-2 first'; window.__rTest.setup({ openVents: true }); return 'both vents gape' } },
                     { label: 'SPAWN BIT POD', run: () => { window.__rTest.setup({ spawnBitPod: { y: Math.round(gs.ship.y) } }); return 'a bit carrier closes in — feed it fire' } },
                     { label: 'SPAWN DUELIST', run: () => { window.__rTest.setup({ spawnDuelist: { y: Math.round(gs.ship.y) } }); return 'a crimson hunter takes the stand-off — it is hunting YOU' } },
