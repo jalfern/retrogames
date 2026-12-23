@@ -1,5 +1,26 @@
 # GAUNTLET (Atari, 1985) — overhead
 
+## Look page — the bar for every art slice (#7548 rule 1)
+
+- **Remember seeing:** a torch-lit brick maze from directly overhead — a small
+  bright hero pushing a pool of light through halls that stay dark until the
+  minimap or a torch answers them.
+- **Technique:** pixel sprites at the era's resolution, nearest-neighbour
+  upscale; flat masonry blocks under a radial torch composite. No 3D, no
+  gradients on sprites.
+- **Palette and light:** nine masonry palettes, one per hall world
+  (`walls.js`); the light source is the hero's torch plus per-sprite glints.
+  The dark is functional, not mood: unlit halls are the fog the maze is made
+  of, and the lattice keeps a light cap past torch reach so walls still read
+  (#9273).
+- **The one thing that gets real care:** the masonry lattice and its bevel
+  shelf — brick faces, mortar and light cap stay legible screen-wide.
+- **Must not look like:** FOUR HALLS (first-person corridors on the same
+  engine — ours is overhead) and IRONKEEP (a lit 3D keep — ours is a dark
+  2D maze). Neither shares our torch pool or HUD column.
+- **Ours:** Thor the warrior and the hall cast are our own naming and pixels;
+  the 1985 cabinet is the bar for feel, never a model sheet.
+
 The real cabinet view: a scrolling top-down camera above ten hall mazes.
 8-way stick, swarms from generators, slam/locked doors, food economy,
 potions, keys, stairs, and Death when the timer dies. The deeper halls add
