@@ -2766,14 +2766,38 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         night.additive && dusk.additive && luma(night.rgb) > 0.9 && luma(dusk.rgb) > 0.9,
         JSON.stringify([night, dusk]))
     // the paint path seats the ink where the theme swaps (the streak field
-    // rides the camera, so a course swap never rebuilds it)
+    // rides the camera, so a course swap never rebuilds it) — #10414: every
+    // seat's field re-inks, in the per-seat loop
     const src = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
     const at = src.indexOf('const setCourseVisuals')
     const body = at < 0 ? '' : src.slice(at, at + 6000)
     ok('#9860 setCourseVisuals re-inks the streak material per theme',
         body.includes('streakInk(g.course.theme)')
-        && body.includes('streaks.pts.material.blending')
-        && body.includes('streaks.pts.material.color.setRGB'))
+        && body.includes('for (const st of streaks)')
+        && body.includes('st.pts.material.blending')
+        && body.includes('st.pts.material.color.setRGB'))
+}
+
+// ---- #10414: per-seat speed streaks — the split carries the cue on both halves ----
+{
+    const src = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#10414 the streak field is per seat (streakFor), seat 1 mounting camera2 into the scene',
+        src.includes('const streakFor = (i)')
+        && src.includes('const cam = i === 0 ? camera : camera2')
+        && src.includes('if (i === 1 && !camera2.parent) scene.add(camera2)')
+        && src.includes('cam.add(pts)'))
+    ok('#10414 each split render pass shows only its own seat\'s streaks (a frustumCulled=false camera-attached field paints in whichever lens renders)',
+        src.includes('streaks[0].pts.visible = true')
+        && src.includes('streaks[1].pts.visible = false')
+        && src.includes('streaks[0].pts.visible = false')
+        && src.includes('streaks[1].pts.visible = true'))
+    ok('#10414 the update loop drives each seat from its own rider, seat 1 only in 2P',
+        src.includes('for (let seat = 0; seat < (g.twoP ? 2 : 1); seat++)')
+        && src.includes('const ps = g.riders[seat]')
+        && src.includes('speedStreakK(kmh, ps.boost')
+        && src.includes('spawnStreak(d, st.cam)'))
+    ok('#10414 the streaks DEV hook reports per-seat opacity and mount',
+        src.includes('streaks: () => streaks.map'))
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)

@@ -804,6 +804,53 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10414 round 19 (forge slot e, 2026-12-23) — played: the run legs
+### and the couch-2P split at speed — found: 2, the top one closed this session.
+### Played: the attract cycle on desktop (one message at a time, the demo heat
+### riding behind), a full desktop run on real keys (the analog carve press law
+### ramps to -1/+1 and relaxes, an ollie+grab banks INDY AIR +189 under an x2
+### chain, a 52-degree flip, tuck carries 11.7 -> 27.6 m/s, the wind+carve beds
+### live under the run, the pause card opens and closes on '?', the heats chain),
+### phone 390x844 AND 844x390 tap-only on real CDP touch (twelve `[data-vc]`
+### nodes in each orientation, the stick drag moves the rider 0.34 / 0.43 of a
+### lane, the JUMP tap throws air; the landscape select needed an unlocked-card
+### tap — the centre tap landed on the locked MAC card, round 18's driver
+### artifact re-confirmed, not a game gap), and couch 2P at 108-110 km/h. Zero
+### page errors on every leg.
+
+**New gap, closed this session — seat 2 drew no speed streaks.** Reproduced
+live: at 108 km/h the left viewport streams the >90 km/h streak field while
+the right viewport, at 110 km/h, is bare — the round-18 carried-open bullet
+(#10366), this round's dedicated pass. The field rode `camera.add` on camera 1
+alone and `camera2` was never in the scene graph, so the split screen's right
+half lost the speed cue entirely in 2P. Fix in this PR: one streak field per
+human seat. `streakFor(i)` mounts seat 0 on `camera` and seat 1 on `camera2`
+(added to the scene at seat 1's first field, so a camera-attached Points paints
+inside its own lens); each seat's field is driven by its own rider
+(`g.riders[seat]`, seat 1 only while `g.twoP`), re-inked per theme in
+`setCourseVisuals` as before, and each split render pass shows only its own
+seat's field — a `frustumCulled = false` camera-attached field paints in
+whichever lens renders the scene, so without per-pass visibility the sibling
+field smears across the half at the wrong projection. Solo allocates and draws
+seat 0 only: the solo frame is untouched (hook: one field, opacity 0 at 50 km/h,
+under the #911 law). Proof: the `streaks:` DEV hook reports per-seat
+opacity/mount/visibility — 2P at 94-110 km/h reads seat 2 at op 0.49 on cam 2
+(was: no field at all), solo reads one field on cam 1; ssxcheck's #9860 pin
+re-baselined to the per-seat loop plus four new #10414 pins, proved red by
+renaming `streakFor` (620/621) and green restored (621/621). Proof frames:
+the bare right half at 110 km/h pre-fix, speckles on both halves post-fix.
+
+**New gap, OPEN — in couch 2P the trick meter reads seat 1 only.** The meter
+plate (and its FULL ARMS OVER teaching caption) is DOM HUD fed by `syncHud`,
+which samples `g.riders[0]`: shots of the split at speed show the plate under
+the left half and nothing under the right, so seat 2's player rides the whole
+OVER economy — the trick ledger's payoff — with no readout of their own arm.
+Seat 2 does have its own score/speed/place chip and (since #10366) its own
+trail ribbon; the meter is the one plate that never got a second seat. Left
+for a dedicated pass: the plate is a DOM element with its own teach-fade state
+(#9880), so per-seat it needs a second plate node and a `syncHud` branch, not
+a one-line mount.
+
 ### Scout #10365 round 18 (forge slot a, 2026-12-23) — played: the chute
 entry at race pace, centered — found: 1. The #10341 gate pair re-grade
 (the round-17 crash tally was a driver artifact — a steer-into-it drive
