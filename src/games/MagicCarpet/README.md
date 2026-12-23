@@ -6,11 +6,28 @@ vault reaches its quota. The rules are the #1059 sim unchanged; #1083 replaced t
 view with a MODERN GPU pass (`renderer.js`, WebGL2) while the HUD stays a crisp
 320×200 blue-stone overlay. All art and audio synthesized at runtime.
 
+## Look page (ART.md Rule 1)
+
+- **Remember seeing:** a first-person drift over seeded, sunlit rolling worlds,
+  gold pixel type on carved navy plaques, and the blue-stone 320×200 HUD band
+  anchoring the bottom of the screen.
+- **Technique:** full 3D at screen resolution (WebGL2); the HUD and every type
+  line are pixel-crisp 320×200 canvas overlay — low-res type is a deliberate
+  choice over the 3D world, never a whole-screen pixel filter.
+- **Palette and light:** three skies cycle per world arc (`PAL`, `renderer.js`):
+  noon blue over emerald relief, ember dusk, a cold third; fog is the deeper
+  medium the land dissolves into while the horizon stays the bright band. One
+  directional sun per arc; gold `#ffd860` is the only UI accent.
+- **Stroke language:** 1px carved strokes — navy `#0e1a38` plaques with a pulsing
+  gold rim (chevrons, the world-select plate); everything else is flat fills.
+- **Motion:** the camera banks and pitches with the carpet; chevrons pulse on a
+  slow sine; the attract demo narrates in ONE HTML caption line, never a wall.
+
 ## Layout
 
 - `sim.js` — the pure deterministic machine: seeded heightmap (value-noise fbm +
   three cones over a 512u wrapping map) that spells DEFORM (craters, flooding),
-  eighteen worlds (`LEVELS`: quota, wizard hoard/HP, pearl count), carpet, monsters,
+  forty-five worlds (`LEVELS`: quota, wizard hoard/HP, pearl count), carpet, monsters,
   wizard, spells, vault economy, `autopilot()` (drives the attract demo AND the
   harness), `stateHash()`. No browser APIs in here — the harness imports it directly.
 - `art.js` — rect-composed pixel sprites (wizard, tower, castle stages, giant,

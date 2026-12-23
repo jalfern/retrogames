@@ -1291,17 +1291,29 @@ const MagicCarpetGame = () => {
             plaque(0, 'prev')
             plaque(W - SEL.zw, 'next')
             ctx.textAlign = 'center'
-            ctx.font = 'bold 8px monospace'
+            // #10398: the type wears the plaques' carved plate — gold-on-gold
+            // hills ate the name line and the 5px hint smeared at upscale.
             // The floating WATCH pill (HTML, bottom:24%) sits below this
             // block — keep both lines ABOVE it so nothing is hidden behind
             // the CTA. Plaques stay in the sim's thumb-sized zone.
+            const selName = `WORLD ${selCur + 1} OF ${LEVELS.length} — ${LEVELS[selCur].name}`
+            const selHint = 'ARROWS OR TAP THE ARROWS PICK A WORLD · ANY KEY GOES'
+            ctx.font = 'bold 8px monospace'
+            const selNameW = ctx.measureText(selName).width
+            ctx.font = '6px monospace'
+            const selW = Math.max(selNameW, ctx.measureText(selHint).width) + 14
+            ctx.fillStyle = 'rgba(14, 26, 56, 0.82)'
+            ctx.fillRect(W / 2 - selW / 2, 114, selW, 24)
+            ctx.strokeStyle = `rgba(255, 216, 96, ${(0.35 + 0.4 * pulse).toFixed(3)})`
+            ctx.strokeRect(W / 2 - selW / 2 + 0.5, 114.5, selW - 1, 23)
+            ctx.font = 'bold 8px monospace'
             ctx.fillStyle = '#0e1a38'
-            ctx.fillText(`WORLD ${selCur + 1} OF ${LEVELS.length} — ${LEVELS[selCur].name}`, W / 2 + 1, 124)
+            ctx.fillText(selName, W / 2 + 1, 124)
             ctx.fillStyle = '#ffd860'
-            ctx.fillText(`WORLD ${selCur + 1} OF ${LEVELS.length} — ${LEVELS[selCur].name}`, W / 2, 123)
-            ctx.font = '5px monospace'
-            ctx.fillStyle = 'rgba(232, 200, 96, 0.8)'
-            ctx.fillText('ARROWS OR TAP THE ARROWS PICK A WORLD · ANY KEY GOES', W / 2, 134)
+            ctx.fillText(selName, W / 2, 123)
+            ctx.font = '6px monospace'
+            ctx.fillStyle = 'rgba(232, 200, 96, 0.9)'
+            ctx.fillText(selHint, W / 2, 134)
             ctx.textAlign = 'left'
         }
 
