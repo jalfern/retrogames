@@ -47,11 +47,14 @@
 // Fixture mode: --issues serves the fake GitHub from <store>/issues.json
 // (no gh calls at all) — directorcheck's engine proofs run on it.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parseRegistry } from './lib/idle.mjs';
+// #10461 fix 2: parseGaps reads the README honest-gaps list — the digest's
+// weakest source. Same parser idle-kick scores with (struck-through and
+// CLOSED-marked bullets are declined there and here alike).
+import { parseGaps, parseRegistry } from './lib/idle.mjs';
 import { has, isOpenIssue, shelfOpen } from './lib/lanes.mjs';
 import {
     DIRECT_LOCK_MS, QUALITIES, checkSliceInvariants, dirWords, directorOf, norm, normArea, normalizeQuality,
@@ -517,6 +520,71 @@ function cmdContext(flags) {
     console.log(`shelf=${shelf.unheld ?? '?'}/${shelf.lanes} unheld${shelf.shelfDue ? ' — LOW: the replan is due on the shelf, not the clock' : ''}`);
     console.log(`lastSheet=${squad.lastSheet ?? 'never'} — daily sheet: \`sheet --game ${game}\` posts the last 24 h on the goal issue (once per 24 h)`);
 
+    // #10461 fix 2: the pass's three sources, in the order the plan law reads
+    // them — the goal issue in Jon's words FIRST (comments since the last
+    // pass included), the gap vs the reference set SECOND, the README
+    // honest-gaps list LAST. The operational state (plan, merges, slices,
+    // critic, saturation, steer) follows the sources; the planning law
+    // closes the digest.
+    console.log('== GOAL (Jon\'s words) — source 1 ==');
+    if (squad.goalIssue && !fixture) {
+        const iss = ghIssue(squad.goalIssue);
+        if (!iss) console.log('goal issue unreadable');
+        else {
+            console.log(`#${iss.number} ${iss.title} [${iss.state}]`);
+            console.log(String(iss.body || '').split('\n').slice(0, 8).join('\n'));
+            // #10461 fix 2: Jon's comments since the last pass ride with the
+            // goal — his newest words ARE source 1, not a footnote. Bot
+            // chatter (FORGE/QA/WARDEN prefixes) is filtered, as always.
+            const comments = ghComments(squad.goalIssue)
+                .filter((c) => !/^(FORGE \(|QA \(|WARDEN:)/.test(String(c.body || '')));
+            const since = squad.lastPass ? comments.filter((c) => String(c.created_at || '') > squad.lastPass) : [];
+            console.log(`comments since the last pass: ${since.length}${since.length ? '' : ' — none; his newest words stand'}`);
+            for (const c of (since.length ? since : comments).slice(-3)) {
+                console.log(`  ${c.created_at} ${c.user?.login}: ${String(c.body || '').split('\n')[0].slice(0, 120)}`);
+            }
+        }
+    } else {
+        console.log('none — squad not formed (dry-run); Jon\'s quoted words live in the plan\'s Goal section');
+    }
+
+    // #10461 fix 2: the reference set — the bar the live game is judged
+    // against. The folder lives outside the repo (~/Dev/forge-reference/,
+    // one folder per squad game, hyphens stripped — the parent README's
+    // convention): CLIPS.md maps each frozen clip to the qualities it is the
+    // bar for. The director plays the game BESIDE the sheets; the digest
+    // names the folder and prints the map. Never fatal: a squad with no
+    // reference set yet plans from the goal and the README.
+    console.log('== GAP VS REFERENCE SET — source 2 ==');
+    const refDir = join(process.env.HOME || '~', 'Dev', 'forge-reference', game.split('-').join(''));
+    if (!existsSync(refDir)) {
+        console.log(`no reference set at ${refDir} — the goal and the README carry the plan (never fatal)`);
+    } else {
+        console.log(refDir);
+        try {
+            const clipsPath = join(refDir, 'CLIPS.md');
+            if (existsSync(clipsPath)) {
+                console.log(readFileSync(clipsPath, 'utf8').split('\n').slice(0, 60).join('\n'));
+            } else {
+                const files = readdirSync(refDir).filter((f) => !f.startsWith('.') && f !== 'FROZEN' && !f.startsWith('_'));
+                console.log(`no CLIPS.md — the folder holds: ${files.join(', ') || '(empty)'}`);
+            }
+            console.log('play the live game beside the sheets — each clip names the qualities it is the');
+            console.log('bar for; the gap between what the sheets show and what the game does IS the');
+            console.log('next slice\'s source.');
+        } catch { console.log(`reference set unreadable at ${refDir} — never fatal`); }
+    }
+
+    // #10461 fix 2: the README honest-gaps list — the WEAKEST source, read
+    // last. An empty or missing list never ends the plan: it is silence, not
+    // a veto (parseGaps declines struck-through and CLOSED-marked bullets —
+    // shipped work is not a gap, lib/idle.mjs's own law).
+    console.log('== README GAPS — source 3 (weakest; empty never ends the plan) ==');
+    const readmePath = squad.dir ? join(ROOT, 'src', 'games', squad.dir, 'README.md') : null;
+    const readmeGaps = readmePath && existsSync(readmePath) ? parseGaps(readFileSync(readmePath, 'utf8')) : [];
+    if (!readmeGaps.length) console.log('no open honest-gaps list — silence, not a veto: sources 1–2 still plan the pass');
+    for (const g of readmeGaps) console.log(`  - ${g.slice(0, 120)}`);
+
     console.log('== PLAN ==');
     const planText = readPlan(root);
     if (!planText) console.log('MISSING — the pass must write one (`plan --body-file …`)');
@@ -527,23 +595,6 @@ function cmdContext(flags) {
             const tags = [g.quality, g.area, g.lane && `lane ${g.lane}`, g.slice].filter(Boolean).join(' · ');
             console.log(`  ${g.order}. ${g.text.slice(0, 90)}${g.text.length > 90 ? '…' : ''}${tags ? ` [${tags}]` : ''}`);
         }
-    }
-
-    console.log('== GOAL (Jon\'s words) ==');
-    if (squad.goalIssue && !fixture) {
-        const iss = ghIssue(squad.goalIssue);
-        if (!iss) console.log('goal issue unreadable');
-        else {
-            console.log(`#${iss.number} ${iss.title} [${iss.state}]`);
-            console.log(String(iss.body || '').split('\n').slice(0, 8).join('\n'));
-            const comments = ghComments(squad.goalIssue)
-                .filter((c) => !/^(FORGE \(|QA \(|WARDEN:)/.test(String(c.body || '')));
-            for (const c of comments.slice(-3)) {
-                console.log(`  ${c.created_at} ${c.user?.login}: ${String(c.body || '').split('\n')[0].slice(0, 120)}`);
-            }
-        }
-    } else {
-        console.log('none — squad not formed (dry-run); Jon\'s quoted words live in the plan\'s Goal section');
     }
 
     console.log('== MERGED SINCE LAST PASS ==');
@@ -627,6 +678,19 @@ function cmdContext(flags) {
             for (const i of items.slice(0, 3)) console.log(`  #${i.number} ${i.title} (comments ${i.comments})`);
         } catch { console.log('steer search unavailable'); }
     }
+
+    // #10461 fix 2: the planning law closes the digest — the director reads
+    // the sources above UNDER these laws, and the pass is judged by them.
+    console.log('== PLANNING LAW (#10461) ==');
+    console.log('sources in order: 1. the goal issue (Jon\'s words) — 2. the gap vs the reference set —');
+    console.log('  3. the README gaps (weakest, never a veto). Jon\'s direction outranks anything scouting finds.');
+    console.log('not manufactured: a player would notice the change, AND the slice traces to one of the three');
+    console.log('  sources (a quality in CLIPS.md\'s table, a line in the README list, or Jon\'s own words).');
+    console.log('never parked on Jon: no squad slice and no goal issue takes waiting-jon from the squad');
+    console.log('  (one-time setup flows excepted) — a question goes through jonq ask with a default that');
+    console.log('  keeps the lanes building; past the deadline the default runs and the squad keeps moving.');
+    console.log('cannot name a slice? say so once with what was looked at, hand the free lanes the squad');
+    console.log('  scout (the SQUADSCOUT kick) — never record an empty pass and wait for a trigger.');
     return 0;
 }
 
