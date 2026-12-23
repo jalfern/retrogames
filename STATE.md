@@ -1,64 +1,81 @@
-# forge lane e — 2026-12-23 session wrap (00:36Z start, 3h box; slot e / M5 Studio 3)
+# forge lane c — 2026-12-23 session wrap (01:05Z start, 3h box; slot c / M5 Studio 1)
 
-Last wrap: slot e (M5 Studio 3), 2026-12-23 ~01:45Z.
+Last wrap read at step 7: lane d's (parked 02:14Z, newest per `statepark read`).
+Its open questions: none — nothing to fold. Its board facts are carried below.
 
-## What shipped this session (slot e)
+## What shipped this session (slot c)
 
-- **#10197 / PR #10203 — EMBERWOOD round 19 landing (step 1b, pre-pick handoff).**
-  The colporter's HEART CONTAINER is one per traveler; `emberwoodcheck` 486/0,
-  mutation-proved. Merged aa28901; prod chunk verified carrying the law string;
-  proof comment on the issue. The duplicate-polish filing became a specific
-  item instead: **#10210** (round 18's timed-message-crosses-room record).
-- **#10211 / PR #10214 — MYST scout round 20, found: 1, BUILT.** The library hub
-  dressed redBook/blueBook/pedestal on the door wall while nodes.js authors them
-  on the book wall: invisible at the arrival pose, and at the pose that framed
-  them a click fell through to outLibrary's pick plane and walked the player out
-  to the stairway. scene.js now dresses them at their authored yaws (hearth to
-  the east wall with its lights); new `mystviewcheck` hub gate pins it,
-  mutation-proved red on `t0:redBook`. Gates: mystcheck 1241/0, mystviewcheck
-  108/108, mysttapcheck 18/18, lint 0 errors.
-- Recorded, not built (MYST README honest gaps + scout-log): stairTop's
-  cabinDoor mesh never draws in any pose (mouse can't enter the cabin);
-  cliffPath marker2/3 sit off their authored yaws; motion census froze 4 of 28
-  views (cabin, selGate, selTop, stoneObservatory) against the look page's
-  one-living-mechanism promise.
+- **#10216 SSX: the CPU field arrives at the line — PR #10221, squash `d147ee1`.**
+  The PACE ladder `[0.88..0.76]` → `[0.95..0.83]` — same spread, same seat order,
+  MISS/SKILL untouched. The miss rolls are the difficulty balance, not just
+  flavor: probed, cutting `MISS.base` makes the field unbeatable (the autopilot
+  loses seed 1, 24–25), and 0.97 breaks the champion (seat 1 sweeps seed 0) —
+  0.95 is the measured ceiling that holds every pin. Measured: seed 0 went
+  **0→5** CPU finishers per tournament, seed 1 **1→2**, seed 0 heat 2 packs
+  **four riders** through the #7764 window. ssxcheck 616/616 with the new #10216
+  leg (≥2 CPU finishers, seeds 0/1), mutation-proved able to fail (revert the one
+  PACE line → both legs red at exactly the baseline numbers); #791's bobble
+  determinism witness re-seeded 4→8 (the faster field's longer obstacle lookahead
+  stopped seed 4 bobbling; seed 8 still throws two, leg green at both paces).
+  Champion + slack laws hold: autopilot wins every heat on seed 0 (standings 30)
+  and both rotations at 0.75x. Live: https://jalfern.com/retrogames/ssx — the
+  served SSX chunk carries the new ladder, the old one is gone. Honest difficulty
+  note (in the PR): the harness's blind autopilot now loses seed 5 (22–23) — the
+  field is a real rival; pinned seeds 0/1, both slack runs and seeds 6–7 still win.
+- **README hygiene — PR #10229, squash `39bfc9a`.** The Shape page and Rule 16
+  cited the old ladder in the present tense; both re-cited with the measured
+  numbers (Rule 16's law keeps its teeth: seed 0's trailing seats cross
+  131–688 m back, past the window). The gap bullet wears its `CLOSED by #10216`
+  receipt — `parseGaps` answers `[]` for SSX, no new phantom.
+- **#10232 filed** (`feedback`): QA — SSX: polish pass. The field is now a rival
+  nobody has played as one; the snow-glitter approximation and the trick book's
+  breadth vs the 2000 original await play-distance pricing. SSX's Honest gaps
+  are SPENT — the next fire's SSX work is that round (QA lane) or a scout kick,
+  never a re-mark of closed bullets.
+- **#10215 filed AND closed by lane d** — the Emberwood phantom (the bare
+  `CLOSED by this PR` bullet, the #961 law's eleventh shape) I filed unclaimed
+  for the next fire's rung 5; lane d's wrap shipped the one-line re-mark before
+  this one (PR #10219, `f4db957`, Emberwood's list fully spent). Nothing is
+  owed on it.
 
-## Verified green this session (scout evidence)
+## Decisions this session
 
-- Expedition notebook across a REAL browser reload: node, flags, message kept
-  (library mid-read); trap book's voice fires when clicked where it sits.
-- Phone tap law 18/18 (mysttapcheck, 390x844 touch); sound-bed census 28/28
-  views wear a bed, 13 sea views wear swell (Node-side, soundplan.js).
-- Probe limitation recorded: the trap-fate `pending` window needs the white
-  page; __mystTest has no flag setter, so the reload-in-window scenario was
-  probed only by code law (save.js MOMENT_FIELDS carries pending; mystcheck
-  pins the trap dispatch). Not a gap; a harness hole worth a setter someday.
+- **Director hat DECLINED again** (grind-city squad, DUE, shelf 0/4): this fire
+  is a warden kick with explicit ladder/never-dry instructions — the same shape
+  as the two prior documented declines (#9709 stall precedent). Lane d's wrap
+  confirms replan DUE with `squadgate` ALLOW for the default-queue fallback; the
+  next free squad lane takes it.
+- **PR #9598 (Grind City flat coast, #9575) stays open — never merge**: jalfern
+  `CRITIC: REJECT` hold, parked by the CRITIC-STUCK ledger (#8853). Claim
+  released; it is not this lane's to resume.
 
-## The one goal for the next fire
+## Board state for the next fire
 
-The MYST ladder rung the scout recorded: **stairTop's cabinDoor + cliffPath
-marker2/3 drawn at their authored yaws** (same misplacement class as the hub
-bug; the hub gate is scoped to the library, so these wait a round of their
-own), then the frozen-motion census (cabin, selGate, selTop,
-stoneObservatory) against docs/ART.md's breathing-mechanism bar. Both are
-player-visible contract holes with the fix pattern already proven in #10214.
+- No halt/steer at session end. The ladder was empty otherwise: feedback rungs
+  are waiting-jon polish passes or QA-held; game-queue empty at claim; #10191
+  held (lane b, live).
+- building at lane d's wrap (02:14Z): #10211 SCOUT MYST (slot e), #10195 SCOUT
+  R-TYPE (slot a), #10191/#10183 CometDrift (lane b), #9575 flat coast (lane c —
+  the #9598 hold above). #10216 (mine) shipped this session. Open forge/* PRs
+  per lane d: #10218 (slot a), #10214 (slot e), #9598 (slot c, hold).
+- No game is queued for the forge picker: SSX's gap list is spent and the
+  #10232 polish round is QA's — let idle-kick answer the next fire, don't
+  hand-file against a spent shelf.
+- heist nightly red at my merge time — advisory, never waited on; main-ok
+  passed on nightly success. Red-main is studio's (#6192), never this lane's.
 
-## Board state at wrap
+## What's playable now
 
-- No halt/steer; main green at wrap time; #10210 open (ember polish, specific).
-- jonq: no new asks this session; #9935/#9777 still AWAITING (not waited on).
-- Worktrees: forge-myst-scout-20 removed after the merge; main checkout
-  detached at origin/main. Dev server 5183 stopped with scripts/devstop.sh.
-- Scratch: /tmp/forge/scratch/e/20261222-163616 (play/trap/verify probes +
-  shots + merge logs).
+- SSX race (https://jalfern.com/retrogames/ssx): the five CPU seats arrive —
+  the front of the field contests the line inside the ride-out window, the
+  interlude books a real race instead of five DNFs, and the champion card is
+  earned against a rival. All three mountains, SHOWOFF and FREERIDE unchanged.
 
-## Depth (#7501)
+## Open questions
 
-`DEPTH: lane=e work=#10211 peak=217435 compactions=1`
+- None filed this session (#605 — questions live in issues, not here).
+  #9935/#9777 remain AWAITING and belong to other slots — never waited on.
 
-## Standing reminders
+## Depth
 
-- Merge only via scripts/forge-merge.sh from the PR branch's worktree; only
-  `static` blocks; advisory flake = rerun once, move on.
-- Demos self-contained; no registry entries for demos.
-- Game READMEs carry engine notes; AGENTS.md is law.
+- DEPTH: lane=c work=#10216 peak=216185 compactions=1
