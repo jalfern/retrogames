@@ -601,16 +601,22 @@ const SonarGame = () => {
             // #7371: 1px rim-light along the suit's top edge — the same cyan
             // family as the mask glint — so the figure reads at cabinet scale
             // against both the pool core and dark water. Inside the cell.
-            ctx.fillStyle = 'rgba(191,244,255,0.55)'; ctx.fillRect(pxp + 4, pyp + 7, 7, 1)
+            ctx.fillStyle = 'rgba(191,244,255,0.85)'; ctx.fillRect(pxp + 4, pyp + 7, 7, 1)
             // helmet (skin) + dark mask + glint + forehead lamp
             ctx.fillStyle = '#ffd9a0'; ctx.beginPath(); ctx.arc(pxp + 10, pyp + 6, 3, 0, Math.PI * 2); ctx.fill()
+            // #10410: 1px helmet rim on the same cyan family — the head is the
+            // first thing the eye looks for, and a bare skin circle vanished
+            // against lit rock at cabinet scale.
+            ctx.fillStyle = 'rgba(191,244,255,0.7)'; ctx.fillRect(pxp + 8, pyp + 4, 4, 1)
             ctx.fillStyle = '#0b2e44'; ctx.fillRect(pxp + 10, pyp + 5, 3, 3)
             ctx.fillStyle = '#bff4ff'; ctx.fillRect(pxp + 11, pyp + 5, 1, 1)
             ctx.fillStyle = '#ffdd55'; ctx.fillRect(pxp + 10, pyp + 2, 2, 2)
             // #6473: lamp throw — a 4px warm cone from the forehead lamp so the
             // facing reads at a glance; mirrored with the sprite when swimming
             // left, and kept inside the cell so neighbour pixels stay untouched.
-            ctx.fillStyle = 'rgba(255,221,85,0.18)'
+            // #10410: 0.18 → 0.30 — at cabinet scale the old alpha died and the
+            // facing read only from the lamp dot, never from the throw.
+            ctx.fillStyle = 'rgba(255,221,85,0.30)'
             ctx.beginPath()
             ctx.moveTo(pxp + 12, pyp + 2)
             ctx.lineTo(pxp + 16, pyp + 0)
