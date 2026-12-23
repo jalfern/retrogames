@@ -197,8 +197,8 @@ const paintFighter = (state, stateT = 3) => ({
     r.check('three lives and no more: the run GAME OVERs on the last one', gs.mode === 'gameover', `mode=${gs.mode} lives=${gs.billy.lives}`)
 }
 { // #10252 (scout round 16, slot b): the cabinet's spawn order — P1 left, P2 right
-    const gs = makeGame(1)
-    r.check('#10252 the cabinet's spawn order: Billy (P1, blue) walks left of Jimmy (P2, red)',
+    const gs = makeGame(1, { coop: true }) // the live default seat: the CPU partner walks beside Billy
+    r.check('#10252 the cabinet\'s spawn order: Billy (P1, blue) walks left of Jimmy (P2, red)',
         gs.billy.x < gs.jimmy.x && gs.billy.x === 24 && gs.jimmy.x === 40, `billy=${gs.billy.x} jimmy=${gs.jimmy.x}`)
 }
 { // #8969 the cabinet's meter: five units, slices not the bank
