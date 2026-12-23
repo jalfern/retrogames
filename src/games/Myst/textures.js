@@ -70,14 +70,17 @@ export const PAL = {
   sand: (v) => mix([92, 76, 52], [206, 188, 150], v),
   brass: (v) => mix([64, 44, 12], [212, 168, 74], v),
   iron: (v) => mix([24, 24, 28], [96, 98, 104], v),
-  selen: (v) => mix([8, 34, 22], [64, 176, 96], v),
+  // #10326 — slate-and-moss stone (the look page's Selenitic ground family):
+  // slate base with moss patches where the noise peaks, so the Age's rings and
+  // boulders read as built rock under the green sky instead of green stickers.
+  selen: (v) => (v < 0.62 ? mix([46, 52, 50], [104, 112, 106], v / 0.62) : mix([58, 92, 64], [98, 142, 88], (v - 0.62) / 0.38)),
   grey: (v) => mix([44, 46, 52], [150, 152, 158], v),
   mech: (v) => mix([40, 26, 10], [190, 138, 52], v),
   chand: (v) => mix([16, 40, 44], [96, 170, 150], v),
   // #7885 — ground must leave its sky's hue family: slate-and-moss stone under
   // the green Selenitic sky, rust iron under the amber Mechanical one, bark-and-
   // moss earth under teal Channelwood, wet dark slate under the grey Atlantic.
-  selenG: (v) => mix([38, 48, 42], [118, 138, 122], v),
+  selenG: (v) => mix([40, 48, 45], [108, 122, 114], v),
   mechG: (v) => mix([52, 32, 16], [142, 98, 50], v),
   chandG: (v) => mix([30, 36, 20], [84, 96, 54], v),
   stoneG: (v) => mix([26, 30, 36], [88, 96, 104], v),

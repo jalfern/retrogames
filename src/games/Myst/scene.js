@@ -1500,6 +1500,23 @@ const BUILDERS = {
     terr.userData.noPick = true
     const dial = mesh(new THREE.CylinderGeometry(1.5, 1.8, 0.45, 24), mat(TX.grey), 0, 0.25, -3, g)
     dial.userData.noPick = true
+    // #10326 — the near field reads as a built way: a run of dressed slabs from
+    // the camera's feet to the sphere's dial, flanked by two leaning steles and
+    // a fallen cap block, so the bottom of the frame is masonry under the moon
+    // instead of an empty band. Draw-only, noPick, terrain law untouched.
+    for (let i = 0; i < 8; i++) {
+      const slab = mesh(new THREE.BoxGeometry(2.4 - (i % 2) * 0.2, 0.16, 1.05), mat(TX.stoneD), (i % 3 - 1) * 0.12, 0.44, -15 + i * 1.15, g)
+      slab.rotation.y = ((i * 37) % 10 - 5) * 0.006
+      slab.userData.noPick = true
+    }
+    for (const [sx, sz, tilt] of [[-2.3, -12.5, 0.09], [2.4, -11.5, -0.07]]) {
+      const st = mesh(new THREE.BoxGeometry(0.7, 2.6, 0.5), mat(TX.grey), sx, 1.5, sz, g)
+      st.rotation.z = tilt
+      st.userData.noPick = true
+    }
+    const cap = mesh(new THREE.BoxGeometry(1.5, 0.5, 0.9), mat(TX.stoneD), -1.9, 0.6, -14.2, g)
+    cap.rotation.set(0.1, 0.5, 0.12)
+    cap.userData.noPick = true
     for (let k = 0; k < 5; k++) { const a = k * 1.256 + 0.4; boulder(g, TX.selen, Math.sin(a) * 2.2, 0.42, Math.cos(a) * 2.2 - 3, 0.3 + (k % 3) * 0.1, a) }
     for (let k = 0; k < 26; k++) {
       const a = k * 0.2419, r = 26.6 + (k % 3) * 0.5
