@@ -201,7 +201,7 @@ const sweep = await page.evaluate(() => window.__mystTest.pickSweep())
 // scout's two instants — a frozen view is a view that stopped breathing.
 {
   const motion = await page.evaluate((ids) => window.__mystTest.motion(ids), Object.keys(NODES))
-  const frozen = Object.entries(motion || {}).filter(([, moved]) => !moved).map(([id]) => id)
+  const frozen = Object.entries(motion || {}).filter(([, m]) => !m.moved).map(([id]) => id)
   r.check('views: every view breathes (motion census)', frozen.length === 0,
     frozen.length ? `frozen at t+1.3s vs t+3.6s — e.g. ${frozen.slice(0, 5).join(', ')}` : 'all 28 views move between the census instants')
 }

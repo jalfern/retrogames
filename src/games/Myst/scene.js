@@ -1061,7 +1061,11 @@ const BUILDERS = {
     // tufts with them, and the island's one warm light stands at the stair's
     // foot — the lantern that carries every other island pose now touches this
     // one too.
-    tree(g, -3.2, 10.5, 4.2, 1.4, 0x2c5e2a, 'landingTree', 0.065); tree(g, 3.4, 10.3, 3.8, 1.2, 0x2c5e2a, 'landingTree', 0.06); tree(g, 0.6, 10.7, 2.4, 1.6, 0x33652f, undefined, 0.07)
+    // #10326 — the breath was too faint to measure on a slow rasterizer: the
+    // crowns' lean quantized away between the census instants. The wind law
+    // itself is untouched (one beat per seat, gust envelope and all); only the
+    // amplitudes rise ~1.6x, so the lean clears a quantization step on any box.
+    tree(g, -3.2, 10.5, 4.2, 1.4, 0x2c5e2a, 'landingTree', 0.11); tree(g, 3.4, 10.3, 3.8, 1.2, 0x2c5e2a, 'landingTree', 0.1); tree(g, 0.6, 10.7, 2.4, 1.6, 0x33652f, undefined, 0.11)
     // the palm that does not belong here — an illusion. #8681 — the flicker
     // rides the fronds themselves: the flag used to sit on the group, where
     // the anim law's opacity write had no material to land on and the
@@ -1090,12 +1094,12 @@ const BUILDERS = {
     // stairway's sky, the same isle.js law the other four island poses wear.
     isleGullBirds(g, 'landing', [0, 9.5, 3])
     barrel(g, -1.7, 7.1, 14.6, 0.6); crate(g, 1.7, 7.0, 14.2, 0.8, 0.7)
-    tuft(g, -8, 13.1, 5.5, 1.2, 0x3f6b34, 0.09); tuft(g, 8.2, 13.1, 6.5, 1, 0x3f6b34, 0.085); tuft(g, 6.2, 9.4, 12.5, 0.9, 0x3f6b34, 0.1)
+    tuft(g, -8, 13.1, 5.5, 1.2, 0x3f6b34, 0.14); tuft(g, 8.2, 13.1, 6.5, 1, 0x3f6b34, 0.13); tuft(g, 6.2, 9.4, 12.5, 0.9, 0x3f6b34, 0.15)
     // #8687 item 4 — the wind under the player's hand: two of the three
     // sway tufts sat on cliff tops outside the frame; the deck's far lip —
     // the one surface the eye rests on, right under the stair-foot lantern —
     // now carries the breeze too.
-    tuft(g, -2.2, 6.7, 11, 0.95, 0x3f6b34, 0.11); tuft(g, 2.2, 6.7, 11, 0.85, 0x3f6b34, 0.1)
+    tuft(g, -2.2, 6.7, 11, 0.95, 0x3f6b34, 0.16); tuft(g, 2.2, 6.7, 11, 0.85, 0x3f6b34, 0.14)
     boulder(g, TX.stoneD, 11.5, 12.6, 11, 1.1, 0.4)
   },
   stairTop(g) {
