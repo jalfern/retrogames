@@ -1102,11 +1102,16 @@ const MystGame = () => {
                   const dressed = !mm.mesh.userData.pickProxy
                   box.setFromObject(mm.mesh)
                   box.getCenter(v)
+                  // #10239 — the bearing law needs the mesh's own world point:
+                  // a spot's authored yaw IS its mesh's bearing from the node
+                  // camera, atan2(dx, dz) (#10214). The gate reads world + cam
+                  // and re-derives the bearing itself; the probe stays data.
+                  const world = dressed ? [+v.x.toFixed(1), +v.y.toFixed(1), +v.z.toFixed(1)] : null
                   v.project(camera)
                   const onScreen = Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z <= 1
                   const ah = onScreen ? pickNdc(v.x, v.y, false) : null // #10159: strict — anchorHit is geometry proof
                   const anchorHit = !!(ah && ah.id === s.id)
-                  const spot = { id: s.id, dressed, onScreen, anchorHit, reached: reached.has(s.id) || anchorHit }
+                  const spot = { id: s.id, dressed, onScreen, anchorHit, reached: reached.has(s.id) || anchorHit, world }
                   if (onScreen && !spot.reached) {
                     // diagnostic: the anchor's NDC, the ray's own heading, and
                     // what the ray actually meets there — a closer hot mesh of
@@ -1121,7 +1126,7 @@ const MystGame = () => {
                   }
                   spots.push(spot)
                 }
-                out.push({ id, turn, spots })
+                out.push({ id, turn, cam: [+camera.position.x.toFixed(1), +camera.position.y.toFixed(1), +camera.position.z.toFixed(1)], spots })
               }
             }
           } finally {

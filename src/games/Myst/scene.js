@@ -171,7 +171,12 @@ function wheelAssembly(parent, x, y, z, s) {
   const cover = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 12), mat(TX.brass, { metalness: 0.35, roughness: 0.5, emissive: 0x6b4f18, emissiveIntensity: 0.4 }), 0, 0, -0.09, frame)
   cover.rotation.x = Math.PI / 2; cover.userData.mech = 'chanHub'; cover.userData.landmark = 'starWheel'; cover.userData.noPick = true
   const bk = mesh(new THREE.BoxGeometry(0.26, 0.05, 0.18), new THREE.MeshStandardMaterial({ map: TX.pageB, bumpMap: TX.pageB, bumpScale: 0.2, emissive: 0x1a1408, emissiveIntensity: 0.5 }), 0, 0, -0.16, frame)
-  bk.rotation.set(-0.5, 0.4, 0); bk.userData.spot = 'hubBook'
+  // #10239 — the hub book keeps its mesh but loses the spot tag: the box sits
+  // at the wheel's centre, ~37° above the camera's frame top at chanWheel, so
+  // no pose ever framed it (the DARK the island gate caught). The mint now
+  // wears a chest-height pick plane at the spot's own yaw instead — mouse
+  // reach restored, the book itself still visible inside the cover.
+  bk.rotation.set(-0.5, 0.4, 0)
   wheel.add(frame)
   wheel.position.set(x, y, z)
   wheel.scale.setScalar(s)
@@ -2095,7 +2100,13 @@ const BUILDERS = {
     for (let k = 0; k < 5; k++) {
       const arm = mesh(new THREE.BoxGeometry(0.8, 3.4, 0.5), mat(TX.grey), 0, 1.7, 0, star)
       arm.rotation.z = k * 1.2566
-      arm.userData.landmark = 'starWheel'; arm.userData.spot = 'wheelTurn'
+      // #10239 — the arms keep the landmark but lose the spot tag: the wheel
+      // centre sits ~53° up, far above the frame top at every chanWheel pose,
+      // so the tagged arms never framed (the DARK the island gate caught). The
+      // mint wears a chest-height pick plane at yaw 26° instead — inside the
+      // star's visible extent, clear of hubBook's 0° plane (no heading tie),
+      // and the keyboard/pad cone still reaches wheelTurn unchanged.
+      arm.userData.landmark = 'starWheel'
       if (k === 0) {
         const notch = mesh(new THREE.BoxGeometry(0.5, 0.5, 0.62), mat(TX.iron, { metalness: 0.65 }), 0, 3.25, 0, star)
         notch.userData.landmark = 'starWheel'; notch.userData.noPick = true
