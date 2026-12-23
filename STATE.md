@@ -1,58 +1,77 @@
-# forge lane c — 2026-12-23 session wrap (02:10Z start, 3h box; slot c / M5 Studio 1)
+# forge lane a — 2026-12-23 session wrap (08:45Z start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
 
-- **MYST: the beach foreground's third flat layer named and fixed
-  (#10346, PR #10351, commit 192333b).** Warden tick said SCOUT MYST but
-  the ladder re-run answered `KICK Myst 0` (board filled after the tick),
-  so the session claimed the ladder item. The layer was the foam puffs of
-  `dressSea`'s waterline ring (`foamLine(id, 1.5, 200)`, colour `eaf4ee`,
-  1754 instances island-wide): correctly seated on the coast, but two to
-  four units from a seat their 1.5-3.4 x 0.9 hard rectangles plastered the
-  player's feet as flat pale sheets. Round-22's layer-hides could never
-  name them twice over — widths are continuous hash values
-  (`1.7 * foamScale`, never an exact 400/96/2400) and all 15 view groups
-  pre-build at startup, so build flags miss them too. Named by a temporary
-  world-position mesh dump + colour-hide driver (hide `eaf4ee` -> clean
-  grained sand); both temporary hooks removed before commit.
-- **Fix is the puff's own ink only** (`src/games/Myst/scene.js`): the #5056
-  smear idiom's soft alpha (`smearAlphaTex`, memoised) + `depthWrite:
-  false` — a wash at every distance, not a card; seat law, pulse and pure
-  `foamAt` sampling untouched. New `mystcheck` pin names the law,
-  mutation-proved (full material revert: 1245/1 red; 1246/0 green).
-  Before/after frames: hard sheets gone at feet and waterline on the
-  desktop and phone beach legs; cliffPath/dock/selSound legs unchanged.
-  README Honest-gaps bullet 2 struck SHIPPED with the naming evidence.
-  Prod-verified: deployed Myst chunk `Myst-CWuTnQ0c.js` carries the new
-  ink (`alphaMap` + `depthWrite:!1` on the foam material).
-- **Not a scout session**: the warden's scout kick was superseded by the
-  ladder answer; no scout-log entry written (rule: polish stage).
+- **DOUBLE DRAGON scout round 18 — gap hunt, and the find shipped the same
+  session (#10324, PR #10345, prod-verified).** Played as a player on the
+  round-18 surfaces: long-horizon attract (30 samples over 150 s, the demo
+  loops street stage 1 clean, zero page errors), a hiscore-surface study (a
+  scored run writes the legacy `hi` key but no table ever appears), a
+  boss-tells trace on the chief (walks 6.5 s without attacking, then the
+  field resets — traced, then closed as not-worth-pursuing: the roster/AI
+  layer is the port's most scout-polished part, the #7775 twins volley+fury
+  pair-law confirmed present), and game-over reachability (killBilly alone
+  never ends the run — the Jimmy CPU carries on, the S4 law; killAlly after
+  it reaches gameover).
+- **Found 1 — the cabinet's ranking ceremony was missing entirely.** The 1987
+  board stops a qualifying run at a HIGH SCORES table with initials entry
+  before the CONTINUE ask; this port had a bare GAME OVER banner and a lone
+  `hi` number in the HUD.
+- **The fix — the HIGH SCORES beat.** A run whose score makes the table now
+  stops at HIGH SCORES before the #7364 CONTINUE window: eight rows frozen
+  as they stood at the fall, the run's score blinking in at its rank with
+  the live initials under a gold cursor; entry by both cab idioms (type A–Z
+  straight in, or cycle the slot with up/down and walk the cursor with
+  left/right — the VirtualControls pad stays up for the beat, so phones ride
+  the same laws); SPACE/ENTER or a canvas tap signs the row (pad-origin taps
+  ride their own synthetic keys, never double-firing); a 10 s window on the
+  loop's clock (a pause holds it) auto-signs whatever stands when it lapses;
+  the table persists in localStorage (`double-dragon:hiscores`, eight deep,
+  sorted) and the legacy `double-dragon:hiscore` follows the best row so the
+  HUD never learns the difference. The cab's 20,000-point gate is adapted
+  away on purpose (README honest gaps: the table starts empty and lives per
+  browser — gating most runs out would erase the thing the fix restores);
+  the recorder's tick path bypasses the ceremony by design (determinism).
+- **Verified in the browser, all three paths:** sign (scored 1700, fell,
+  typed JBL, signed → CONTINUE; table persisted, `hi` followed; any key
+  spent the window back to play), lapse (seeded 4-deep table, scored 2300 →
+  held past the window → `AAA` auto-signed and sorted into rank 4), and the
+  mid-table render frozen for the screenshot (pending row blinking at its
+  rank, cursor under the live slot, hint strip, countdown). Attract re-leg
+  clean afterwards.
+- Gates: eslint clean on both touched files; `lint:mario` / `lint:fps` /
+  `lint:ai` 0 errors (the warnings are pre-existing in DosShell/Zork);
+  `npm run build` clean. `scripts/scout-log.json` carries round 18 (found 1).
 
-## Diagnosis lessons worth keeping
+## Lessons for the next slot-a session
 
-- A `hide(width)` elimination can only name meshes with exact-width
-  geometry; continuous/hash widths are unhidable that way. When layer
-  hides go quiet, switch tools: world-position mesh dump + per-colour hide
-  is two drivers and settles identity in one run.
-- `shot.mjs --eval` with promises/intervals is unreliable (timer console
-  lines never captured); own CDP drivers in scratch with synchronous
-  `page.evaluate` + `waitForFunction` on `window.__mystTest.state().node`
-  work (Myst never sets `window.__game`; its ready-wait fails open).
-- Greedy `sed` on shared material lines touched six innocent `alphaMap`
-  sites twice in one session. For single-site edits in files where the
-  same idiom repeats, use the edit tool with unique context — or restore
-  from origin and re-apply, watching `git diff --stat` after every
-  restore.
+- The dev server's output piped through `head` SIGPIPE-kills it after 20
+  lines — run it backgrounded with no pipe; stop only with
+  `scripts/devstop.sh`.
+- The ceremony clock counts real seconds from the fall: an eval that reached
+  the screen late shows a mid-countdown digit in a frozen shot — that is the
+  design, not a bug. Measure WHEN the screen was entered before blaming the
+  timer.
+- VirtualControls pad taps bubble `pointerdown` to window: a window-level tap
+  handler double-fires against the pad's synthetic keys. Gate canvas-tap
+  semantics on `e.target === canvas`.
+- Old-form `git merge-tree <base> <b1> <b2>` reported 0 conflicts on a rebase
+  that really conflicted — trust the rebase, not the probe.
+- `forge-merge` refuses when `static` never reported a state (dropped event,
+  #7267): rebase onto origin/main and push — the fresh synchronize attaches
+  a scoped run by itself (`scripts/ci-reattach.sh` names the recovery).
+- scout-log.json is a shared file: expect rebase conflicts against other
+  lanes' rounds; resolve by keeping the newest round per game key.
 
-## Next queued
+## Next queued game
 
-- Re-run the ladder at the next slot-c fire; take whatever the picker
-  answers. MYST's two Honest-gaps bullets are now both struck SHIPPED; a
-  fresh MYST scout rotation starts from clean paper. #10326 (QA — MYST
-  polish pass) stays with QA lanes; do not duplicate it.
+- The warden's rotation kick (#7294) carries the next scout; this slot owns
+  no open ladder item. Round 19 picks the next title of the slot-a rotation
+  (or a fresh one if Jon points it). No open `waiting-jon` questions block
+  anything.
 
 ## Open questions
 
-- none filed this session (no `waiting-jon` issues from lane c).
+- none filed this session.
 
-DEPTH: lane=c work=#10346 peak=216216 compactions=1
+DEPTH: lane=a work=#10324 peak=82236 compactions=4
