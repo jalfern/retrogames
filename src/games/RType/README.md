@@ -486,6 +486,36 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #21, #10333, slot d, 2026-12-23): the
+organic leg-1 flow plus the surfaces a round-20 verb sweep does not re-read
+— flown live with real keys and real taps, not fixture photographs. Played
+as a player: a 28 s attract dwell (the demo plays itself clean — card, fleet
+line and message cycling intact over the living colony), a 95 s organic
+desktop run (leg-1 waves on tap-fire streams with held charges, three honest
+deaths into the mercy flicker, the PILOT OUT spectate frame with the SEAT 2
+invitation standing while the CPU wing carries the stage, the continue window
+taken by a FIRE tap and the run riding back, leg-2 entry under THE CONVOY
+RESUMES, the Phase-2 cores chipped to 0/7 before the wing's own pool burned),
+the pause overlay on Shift+? (field dimmed, RESUME GAME and the page dots
+standing, the world clock frozen at +0), and the phone both ways after
+tap-to-start — portrait 390x844 (tap-to-start, FIRE taps scoring, all five
+chips over the dpad) and landscape 844x390 with the side-mounted pad, the
+field measured at 411x288 in the free glass right of the d-pad and above the
+action row (the #9238 side-column fit, not the attract's 1:1 box). Zero page
+errors across every leg. **Found: 0.** Ruled out by play and probe: the lives
+rows a frame seems to lack (seat one's pips ride the bottom gear row and the
+wing's the blue 2P row — art.js drawHud, the #2980/#4060 law; every frame
+this round caught was a PILOT OUT frame, where the word replaces the pips by
+law); the green boxes beside VULCAN (the #7372 charge-tier gauge, unlit until
+the release minimum — never a mystery box); the landscape attract's 320x224
+field (the pad-hide law keeps VirtualControls off the attract glass, so the
+side-column fit has no dock to measure — a boot-card surface, out of mandate;
+in play the fit is the free glass); the PILOT OUT spectate itself (S4's
+shipped law — both pools burn before GAME OVER, #7717's continue window rides
+the wing's exhaustion, round 19 photographed the handoff frame); the wing
+hull reading as seat one's (the 2P blue livery per #4060, opposite lane, nose
+never crossed).
+
 Scout notes (SCOUT R-TYPE rotation #20, #10297, slot d, 2026-12-23): the
 surfaces rounds 18–19 left unplayed, flown live with real keys and real
 taps — not fixture photographs. Played as a player: a desktop verb run in
