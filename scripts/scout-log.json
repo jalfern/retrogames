@@ -33,9 +33,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-23T09:43:23Z",
+    "last": "2026-12-23T11:00:24Z",
     "found": 0,
-    "note": "scout round 21 (#10333, slot d): the organic leg-1 flow plus what a round-20 verb sweep does not re-read, flown live with real keys and real taps — 28 s attract dwell (demo plays itself clean), 95 s desktop run (three deaths, PILOT OUT spectate on the CPU wing, continue taken by a FIRE tap, leg-2 entry, Phase-2 cores 0/7), pause overlay frozen at +0, phone portrait + landscape after tap-to-start with the landscape field measured 411x288 in the free glass (the #9238 side-column fit). Found: 0. Ruled out: the lives rows (seat-one pips on the bottom gear row, the wing's on the blue 2P row — #2980/#4060 law; every frame caught was a PILOT OUT frame), the VULCAN green boxes (#7372 charge gauge), the landscape attract 1:1 field (pad-hide law = boot-card surface, out of mandate; in play fits the free glass), the spectate itself (S4 law, round 19 photographed), the wing livery (#4060 2P blue).",
+    "note": "scout round 22 (#10347, slot b): the surfaces rounds 15-21 never re-read, played as a player on real input \u2014 real keys on desktop, real CDP touch holds/taps on both phone legs, zero pageerrors everywhere. Attract dwell, organic desktop run, the GAME OVER refusal path watched to EXPIRE (over card, HI taking the run's points, frozen field), the seat-two invitation at its source (desktop HUD 'SEAT 2 : WASD+F' line + ops card verbs; CPU holds the seat on touch), the continue window's touch accept (any tap, over the blinking PUSH FIRE card), HI persistence across a reload (localStorage), the lives rows as spares (lives-1 pips \u2014 last life draws none by law), portrait 390x844 and landscape 844x390 thumb sessions (score 400, HI live, launched pod aboard, cabinet clean in both glasses). Found: 0. Ruled out: attract cycle content (demo dives the gate, steps STAGE CLEAR and the curtain \u2014 #9810), continue touch accept, HI persistence, lives-pip spares law, seat-two discoverability, game-over refusal frame, portrait letterbox placement, landscape fit (#9238 law).",
     "issues": [
       "#9996",
       "#10002",
@@ -45,7 +45,8 @@
       "#10225",
       "#10256",
       "#10297",
-      "#10333"
+      "#10333",
+      "#10347"
     ]
   },
   "Arkanoid": {
