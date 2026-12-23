@@ -67,10 +67,29 @@ ok('boots into attract', (await screenOf(phone)) === 'attract')
 const tpill = () => phone.$('[data-tmd-type-btn]')
 ok('TYPE pill is NOT offered before play (screen gating)', (await tpill()) === null, JSON.stringify(await typeUI(phone)))
 
-// real taps: attract -> select -> play (seat 1)
-await phone.tap('canvas'); await sleep(300)
+// real taps: attract -> select -> play (seat 1). #10299: at a phone viewport
+// the attract chip's WATCH pill — the one pointer-events-auto element in the
+// pass-through overlay — sits over the canvas centre, so a dead-centre tap is
+// intercepted and Playwright retries until TimeoutError (the same law as
+// doscheck's ESC: an intercepted frame is by design until the overlay clears).
+// Tap the documented free letterbox band BELOW the chip instead (#4564 /
+// ART.md rule 6: "the bottom letterbox stays free"): real tap, real
+// transition, off the button. The select screen mounts no overlay, so the
+// same point is clean there too.
+const tapStart = async () => {
+    const box = await (await phone.$('canvas'))?.boundingBox()
+    if (!box) { ok('canvas present for the start tap', false, 'no canvas'); return }
+    try {
+        await phone.tap('canvas', { position: { x: box.width / 2, y: box.height - 30 } })
+    } catch (e) {
+        // same law as tapPill: an intercepted tap reads RED as a FAIL line,
+        // not a stack trace — the message names the intercepting element.
+        ok('start tap lands off the WATCH pill', false, String(e.message || e).split('\n')[0])
+    }
+}
+await tapStart(); await sleep(300)
 ok('tap at attract lands on select', (await screenOf(phone)) === 'select')
-await phone.tap('canvas'); await sleep(500)
+await tapStart(); await sleep(500)
 ok('tap at select starts the run', (await screenOf(phone)) === 'play')
 ok('TYPE pill shows on a phone at play', (await tpill()) !== null, JSON.stringify(await typeUI(phone)))
 ok('MIC pill and TYPE pill coexist (one thumb row)', (await phone.$('[data-voice-coop]')) !== null)
