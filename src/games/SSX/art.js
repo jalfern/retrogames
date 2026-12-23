@@ -1031,6 +1031,46 @@ export function buildGapCues(course) {
     return g
 }
 
+// #10328 (round-17 carry): the packed-snow lane (#911) is the fast line, but
+// at speed it reads as texture, not destination — the albedo only tells you
+// you're in the trough once you're already committed. A pair of signal gates
+// 14 m before every chute mouth puts the entry on the snow while the ground
+// is still readable, the same move the crevasse wand line (#10318) makes for
+// the void. Pure data + builder on the #685 pattern: visual only, no physics,
+// poles stand OUTSIDE the lane so nothing stands on the fast line, and no
+// pole lands in a crevasse span (#889 — a mouth that opens right after a gap
+// gets no gate; the gap's own wand line is its cue).
+export const CHUTE_CUE = { ahead: 14, h: 2.2, off: 0.45, tip: 0xffc84a }
+
+export function chuteCuePlan(course) {
+    const out = []
+    for (const ch of course.chutes) {
+        const s = ch.i0 * DS - CHUTE_CUE.ahead
+        if (s < 40) continue
+        if (course.gaps.some((gp) => s > gp.s0 - 2 && s < gp.s1 + 2)) continue
+        for (const side of [-1, 1]) {
+            out.push({ s, x: ch.x + side * (ch.w + CHUTE_CUE.off), h: CHUTE_CUE.h, w: ch.w })
+        }
+    }
+    return out
+}
+
+export function buildChuteCues(course) {
+    const g = new THREE.Group()
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x2a3550 })
+    const tipMat = new THREE.MeshBasicMaterial({ color: CHUTE_CUE.tip })
+    for (const cue of chuteCuePlan(course)) {
+        const p = slopePos(course, cue.s, cue.x)
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, cue.h, 6), bodyMat)
+        pole.position.set(p.x, p.y + cue.h / 2 - 0.1, p.z)
+        g.add(pole)
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), tipMat)
+        tip.position.y = cue.h / 2 + 0.1
+        pole.add(tip)
+    }
+    return g
+}
+
 // Peaks-ring parameters, pure data so the harness can grade the silhouette
 // without a DOM (#665): varied cone counts, squashed footprints, some peaks
 // bare rock and some snow-capped, tips always below the cone height.

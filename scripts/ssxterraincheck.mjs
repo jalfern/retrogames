@@ -5,7 +5,7 @@
 // and the mountain is still winnable. Run: npm run ssxterraincheck
 
 import { buildCourse, terrainY, featureLift, openness, outcropAt, gapAt, GAP_DEPTH, GAP_X, chuteAt, COURSE_COUNT, DS } from '../src/games/SSX/course.js'
-import { snowColor, surfaceInfo, slopeAt, sparkleMask, buildTerrain, buildSparkles, detailTexture, sparkleTexture, GRIDS, rockStrata, cpuSprayCount, landingSound, carveVoice, rimJagPlan, gapCuePlan, SPARKLE_PULSE, GROOVE, speedStreakK, SASTRUGI } from '../src/games/SSX/art.js'
+import { snowColor, surfaceInfo, slopeAt, sparkleMask, buildTerrain, buildSparkles, detailTexture, sparkleTexture, GRIDS, rockStrata, cpuSprayCount, landingSound, carveVoice, rimJagPlan, gapCuePlan, chuteCuePlan, SPARKLE_PULSE, GROOVE, speedStreakK, SASTRUGI } from '../src/games/SSX/art.js'
 import { makeGame, step } from '../src/games/SSX/sim.js'
 import { decide } from '../src/games/SSX/planner.js'
 
@@ -434,6 +434,32 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         }
     }
     ok(`the express trough wears a packed-snow lane (${laneOk}/${nChutes})`, nChutes >= 8 && laneOk === nChutes)
+
+    // #10328: the lane announces itself — a pair of signal gates stands 14 m
+    // before every mouth that can carry one, outside the fast line, and no
+    // pole may stand in a crevasse span (#889).
+    {
+        let gated = 0, gatedTotal = 0, inHole = 0
+        for (let ci = 0; ci < COURSE_COUNT; ci++) {
+            const co = buildCourse(ci)
+            const plan = chuteCuePlan(co)
+            inHole += plan.filter((e) => co.gaps.some((gp) => e.s > gp.s0 - 2 && e.s < gp.s1 + 2)).length
+            for (const ch of co.chutes) {
+                const s = ch.i0 * DS - 14
+                if (s < 40) continue
+                if (co.gaps.some((gp) => s > gp.s0 - 2 && s < gp.s1 + 2)) continue
+                gatedTotal++
+                const gate = plan.filter((e) => Math.abs(e.s - s) < 1e-9)
+                const pair = gate.length === 2
+                    && gate.every((e) => e.h === 2.2)
+                    && Math.abs(gate[0].x + gate[1].x - 2 * ch.x) < 1e-9
+                    && gate.every((e) => Math.abs(Math.abs(e.x - ch.x) - (ch.w + 0.45)) < 1e-9)
+                if (pair) gated++
+            }
+        }
+        ok(`signal gates stand before every chute mouth (${gated}/${gatedTotal})`, gatedTotal >= 8 && gated === gatedTotal)
+        ok('no chute gate stands in a crevasse span (#889)', inHole === 0)
+    }
 
     const co = buildCourse(0)
     const gp = co.gaps[0]
