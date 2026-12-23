@@ -201,6 +201,18 @@ export function spawnRoom(sim, id, entry) {
     // ticks of no-damage entry makes every boss door a telegraphed duel; the
     // first hit after the grace lands exactly when the room asks for it.
     sim.grace = (s.enemies || []).some(e => e.boss) ? 60 : 0
+    // #10484 scout round 25: an open vent breathes spore once a second at
+    // anything inside 22px (stepVents), and a room entry can land the hero 20px
+    // from one — HOLLOW SPIRE III's entry row sits that close to v-3c, so a
+    // arriving player lost hearts to a hazard they had not read yet. The #7392
+    // law gives boss doors sixty ticks of no-damage entry; the vent rooms get
+    // the same doorstep: every open vent's breath is armed to a second on spawn
+    // (and on continue — loadState re-spawns the room), so the first pulse
+    // lands once the spore tell and the VENTS BREATHING count have been read.
+    if (s.vents && s.vents.length) {
+        if (!sim.ventCool) sim.ventCool = {}
+        for (const v of s.vents) if (!sim.flags.ventsOff[v.id]) sim.ventCool[v.id] = VENT_ENTRY_GRACE
+    }
     sim.enemies = (s.enemies || []).map(e => makeEnemy(e))
     sim.projectiles = []
     sim.bombs = []
@@ -262,6 +274,9 @@ function makeEnemy(e) {
 const NPC_SPEED = 0.45
 const NPC_HALT = 44
 const NPC_DWELL = 90
+// #10484: one second — the breath cycle of an open vent (stepVents) and the
+// doorstep grace every room entry arms it to (#7392's boss-door law, extended)
+const VENT_ENTRY_GRACE = 60
 
 function makeNpc(sim, n) {
     const path = (n.wander && n.wander.length >= 2) ? n.wander.map(t => [t[0], t[1]]) : [[n.x, n.y]]

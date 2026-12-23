@@ -1493,6 +1493,34 @@ const withBudget = (p, ms, label) => new Promise((resolve) => {
         ok(bitten, 'an open vent’s spore bites (the hazard is real)')
     }
 
+    // #10484 scout round 25: the vent room's doorstep. Arriving at HOLLOW
+    // SPIRE III's entry row put the hero 20px from v-3c, and an open vent
+    // breathes once a second at anything inside 22px — so a player lost hearts
+    // to a hazard they had not read yet. The #7392 law gives boss doors sixty
+    // ticks of no-damage entry; spawnRoom now arms every open vent's breath to
+    // the same second on spawn, and loadState re-spawns the room so a continue
+    // beside an open vent resumes grace-first too.
+    {
+        const s = createSim(3)
+        spawnRoom(s, 'd3-e2', [7, 8])       // the entry row: 20px from v-3c
+        s.enemies = []                      // isolate the hazard: this gate is the vent law
+        const before = s.hero.hp
+        let early = false
+        for (let i = 0; i < 59; i++) { stepSim(s, P()); if (s.hero.hp < before) { early = true; break } }
+        ok(!early, 'the vent room’s doorstep is grace — no spore bite in the first 59 ticks of entry')
+        let late = false
+        for (let i = 0; i < 6; i++) { stepSim(s, P()); if (s.hero.hp < before) { late = true; break } }
+        ok(late, 'the breath still bites a second after arrival (the hazard is real)')
+        const sv = saveState(s)
+        const t = createSim(3)
+        loadState(t, sv)
+        t.enemies = []
+        const b2 = t.hero.hp
+        let early2 = false
+        for (let i = 0; i < 59; i++) { stepSim(t, P()); if (t.hero.hp < b2) { early2 = true; break } }
+        ok(!early2, 'a continue beside an open vent resumes grace-first (no bite in 59 ticks)')
+    }
+
     // #10139 a room's words belong to that room: seal a vent, then cross a
     // room boundary inside the message's window — the new room must NOT still
     // be saying the old room's line. spawnRoom is the one boundary every
