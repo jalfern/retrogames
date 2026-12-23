@@ -50,6 +50,37 @@ try {
     await wait(2000)
     ok('boots clean', errors.length === 0, errors.join(';'))
 
+    // --- #10272 scout r10: the picker names its seat verbs before the seat.
+    // R (rider cycle) and C (couch 2P) had no in-app teaching at all — the
+    // taglines, the start legend and the pause card's controls list omitted
+    // them, and the couch line only speaks AFTER seating. The legend line
+    // names them while the rows are on screen; the taught verbs are proven
+    // to work here, then the seat and the rider are put back (the legs
+    // below assume a solo KAI field).
+    const verbs = await page.evaluate(() => /R CYCLES RIDER · C SEATS 2P/.test(document.body.innerText))
+    ok('the picker names its seat verbs (R rider · C 2P)', verbs)
+    const chipTxt = () => page.evaluate(() => {
+        const el = [...document.querySelectorAll('div, span, button')].find((n) => /2P ·/.test(n.textContent || '') && (n.textContent || '').length < 12)
+        return el ? el.textContent.trim() : ''
+    })
+    const rideTxt = () => page.evaluate(() => {
+        const chips = [...document.querySelectorAll('[data-ride-chip]')]
+        const sel = chips.find((c) => !/0\.45/.test(getComputedStyle(c).color))
+        return sel ? sel.getAttribute('data-ride-chip') : ''
+    })
+    await page.keyboard.press('KeyC'); await wait(300)
+    const chipOn = await chipTxt()
+    ok('the taught verb seats: C flips the chip ON', /ON$/.test(chipOn), chipOn)
+    const r0 = await rideTxt()
+    await page.keyboard.press('KeyR'); await wait(250)
+    const r1 = await rideTxt()
+    ok('the taught verb cycles: R moves the rider seat', r0 !== '' && r0 !== r1, `${r0}->${r1}`)
+    await page.keyboard.press('KeyC'); await wait(300)
+    const chipOff = await chipTxt()
+    ok('C seats and unseats again', /OFF$/.test(chipOff), chipOff)
+    for (let i = 0; i < 3 && (await rideTxt()) !== 'KAI'; i++) { await page.keyboard.press('KeyR'); await wait(200) }
+    ok('the seat and the rider are put back for the solo legs', (await rideTxt()) === 'KAI' && /OFF$/.test(await chipTxt()), await rideTxt())
+
     // --- solo baseline: the centre band and the countdown sit at 50%
     await page.mouse.click(640, 400)
     await page.waitForFunction(() => window.__tidalTest.probe().screen === 'play', { timeout: 8000 })

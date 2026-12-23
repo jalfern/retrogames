@@ -4694,3 +4694,55 @@ Ruled out this round (do not re-hunt):
   chip fades, #6790 corner hulls, #10005/#9884 spray, #9920 stripe rows,
   portrait start-stack, fixed-stick grip law, #290 pad-on-desktop,
   rider-ink chips).
+
+## Honest gaps — scout round, slot d (#10272, 2026-12-23)
+
+Played as a player again, this lane the machine: desktop 1280×720 — the attract
+picker in all three modes, a false-start choke caught on camera (gas held
+through the reds: WRONG SIDE — CHOKED + MISS — THROTTLE DOWN), the countdown
+reds, a trick air and a clean-pass sprint charge (CLEAN +100, the bar filling
+cyan), the pause pager, then a full STORM BAY race won on the contract hands
+(rank 1, 9277, squall front live 2→31%, three swell laps) to the finish sheet
+(STORM MASTER, FIELD RESULT with the field still on the water); phone 390×844
+portrait on trusted CDP touch gripping the fixed stick base (6.2 m/s under the
+drag; pad, stick ring and legend reading clean). Zero pageerrors on every leg.
+The water, the weather, the sheet and the pad all read as the game. What a
+player would notice is the menu's own silence:
+
+1. **THE PICKER NEVER TAUGHT ITS SEAT VERBS.** The taglines teach ◀ ▶ (bay /
+   course) and ▲ ▼ (mode), the start legend teaches the race verbs, the couch
+   line teaches P2's in-race keys — but R (cycle the rider seat) and C (seat
+   the couch 2P) were taught NOWHERE in-app: not the tagline, not the legend,
+   not the pause card's controls list (the registry entry names every other
+   attract verb and stops short of these two), and the couch line only speaks
+   AFTER the seat is taken. A keyboard-only player at the picker — where the
+   settled decisions make 2P a desktop keyboard option — sees the RIDER row
+   and the 2P · OFF chip with no way to learn the keys, while WR64's menu
+   spoke taught every verb on screen. **BUILT (#10272, same session,
+   render-only): the picker wears a legend line while the rows are on screen —
+   `R CYCLES RIDER · C SEATS 2P`, the couch line's own ink, one short line so
+   portrait never orphans a word — and the registry's attract controls entry
+   names both verbs so the pause card teaches them too.** Proven by
+   tidalcouchcheck's browser legs (the legend in the DOM, C seats and unseats,
+   R moves the seat, the seat and rider put back for the solo legs) plus two
+   tidalcheck source pins; the legend line broken by hand took both red
+   (694/695 + the DOM gate FAIL), restored 695/695 + GREEN.
+
+Ruled out this round (do not re-hunt):
+
+- The start-scramble hulls sitting at the chase cam (frames 21/22: a jammer
+  hull under the camera, translucent then opaque after GO) — the #6790 jam
+  cull family, signed at the scramble.
+- The RACE finish sheet freezing the field rows at the hero's line (P2/P3 read
+  `LAP 3/3`, no times) — #7342's decided law: booked at the crossing, still on
+  the water by progress, no invented times.
+- The AIR card naming BACK FLIP and HANDSTAND but not BARREL or SPIN — the
+  #9868 family; both are taught by the attract tagline and the registry list.
+- The sprint bar reading empty before the first clean pass — it charges and
+  fills correctly (CLEAN +100 frame); the legend plate and the attract teach
+  the verb.
+- The storm attract's dark sky and the whitecap stripe rows — the #9920 and
+  attract-mood rulings stand.
+- Round 9's ruled-out list stands (masthead swallow, tagline orphan, dusk sky,
+  green dome, landscape sprint bar, rule-chip re-order, rock-islet occlusion,
+  and everything before it).
