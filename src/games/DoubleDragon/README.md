@@ -859,6 +859,26 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 20 (2026-12-23, scout #7294, slot c, played as a player) — every
+  surface a player touches played; no new player-visible delta. Found: 0.**
+  Desktop 1280×720 on real keys: the attract cycle, the #2891 movie, and a
+  full mash-run — street (four waves + the champion) → site → factory →
+  hideout with every banner met live, Willy down, **the ropes cut with held
+  punches on real input** (`marian=free` live), the ending card; phone
+  390×844 AND 844×390 on real CDP touch (tap-to-start, d-pad walk in both
+  orientations, the JUMP node leaves the ground, PUNCH/KICK answer); the
+  pause card; the stick/knife/roast-bird loop with its gauge-band names;
+  nine roster walks-in; zero page errors on six legs. Ruled out this round,
+  not gaps: three FAILs of my own driver (a zero-delay key press that never
+  survived one tick; a walk too short to reach the wave trigger; and the
+  `warp:'marian'` fixture parking Billy past the stage camera window, where
+  the camera law re-stages him from the left edge — fixture-only, the player
+  path to the ropes is proven live above and by rounds 17/19); Willy's
+  magazine carries its 20-tick cock and the cabinet's instant-death law
+  (#8969); the held stick reads thin but the gauge band names it (#9091);
+  the portrait letterbox is the fit, landscape the sanctioned phone
+  orientation (#10073, #10367).
+
 - **CLOSED by #10367 (scout round 19, 2026-12-23, slot c, played as a player) —
   on a landscape phone the pad-type chip parked on the 1UP/HI score row.** The
   legs: desktop 1280×720 on real keys (the attract cycle, the #2891 movie, the
