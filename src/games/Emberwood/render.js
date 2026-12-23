@@ -560,13 +560,31 @@ void main(){
         skirtCounts = { tree: 0, boulder: 0, spire: 0, dead: 0 }
         for (let i = 0; i < ring; i++) {
             const a = (i / ring) * Math.PI * 2 + rndS() * 0.5
-            // the snowline's ring stands closer: its silhouettes are thin, and
-            // at the vale's far radius the seed put them all outside the frame
-            // band — sparse means sparse, not invisible (#7985). The summit's
-            // stands farthest: crags below the eye line, the view the sign keeps.
-            const rr = (kind === 'snow' ? 70 : kind === 'summit' ? 190 : 150) * Math.sqrt(k)
-            const px = cx + Math.cos(a) * (SW * TS / 2 + 26 + rndS() * rr)
-            const py = cy + Math.sin(a) * (SH * TS / 2 + 22 + rndS() * rr)
+            // The summit's ring stands farthest: crags below the eye line, the
+            // view the sign keeps. Every other kind rings per side of the visible
+            // margin (#10504 audit): one circular 26..176 budget threw the ring
+            // out of frame — the tilted perch shows a thin north band (~17
+            // units), side bands (~58) and a wide south band, so the north half
+            // projected above the frame and the east/west halves outside the side
+            // band: ~4 of 14 silhouettes landed in frame and the margin read as
+            // a grainy wash with strays, not #7985's workbench ring. Per-side
+            // budgets ring the band instead — but the phone's margin runs ~2.9x
+            // deeper in EVERY direction (#9799), where a clamp would hug the
+            // island edge and leave the outer grain empty. tb blends the clamps
+            // back into #9799's omnidirectional spread as the frame grows: tb=0
+            // at the perch, tb=1 at the phone — at tb=1 every budget IS the old
+            // formula (offsets 26/22/22, spread rr) and the two-rndS() stream
+            // keeps the phone's ring byte-identical to the round-13 calibration.
+            const far = kind === 'summit'
+            const rr = (kind === 'snow' ? 70 : 150) * Math.sqrt(k)
+            const tb = Math.min(1, (k - 1) / 1.9)
+            const rSpread = far ? 190 * Math.sqrt(k) : rr
+            const north = Math.sin(a) > 0
+            const px = cx + Math.cos(a) * (SW * TS / 2 + 26
+                + rndS() * (far ? rSpread : 30 + (rSpread - 30) * tb))
+            const py = cy + Math.sin(a) * (SH * TS / 2 + (far || !north ? 22 : 6 + 16 * tb)
+                + rndS() * (far ? rSpread : north ? 10 + (rSpread - 10) * tb
+                    : 60 + (rSpread - 60) * tb))
             const h = (16 + rndS() * 22) * (1 + (k - 1) * 0.35)
             const pick = kind === 'vale' ? (rndS() < 0.72 ? 'tree' : 'boulder')
                 : kind === 'cave' ? (rndS() < 0.7 ? 'spire' : 'boulder')
