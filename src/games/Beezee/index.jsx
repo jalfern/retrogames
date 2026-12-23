@@ -667,7 +667,7 @@ const BeeGame = () => {
         // crossveins, and three low-alpha iridescent sheen streaks — the insect
         // tells glass never has, so the flutter reads as membrane, not glass.
         const wingMat = keep(new THREE.MeshBasicMaterial({
-            map: keep(texFrom(128, 64, (x, w, h) => {
+            map: keep(texFrom(128, 64, (x, w, _h) => {
                 const wing = () => {
                     x.beginPath()
                     x.moveTo(6, 34)
