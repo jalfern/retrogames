@@ -217,7 +217,10 @@ export function dispatch(st, a) {
         s.message = 'FIVE. The last gear drops home and the whole wall turns at once — house-sized cogs above you, the drive of the tower you walked into. Somewhere behind the bronze a seal that has held since Atrus went away grinds aside, and the niche stands open.'
         ev.push('nicheOpen')
       } else {
-        s.message = `${g.sigil} settles into ${g.age}\u2019s slot and the drive takes it with a shudder. ${seatedCount(s)} of five ride the wall now.`
+        // #10326 item 4A — the slot is the subject, so the verb agrees with
+        // every sigil: "the wave and the wheel settles" was the multi-word
+        // clash; "STONESHIP's slot takes the wave and the wheel" never is.
+        s.message = `${g.age}\u2019s slot takes ${g.sigil} — the drive shudders once and holds. ${seatedCount(s)} of five ride the wall now.`
       }
       break
     }
