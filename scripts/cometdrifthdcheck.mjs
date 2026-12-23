@@ -35,6 +35,7 @@ const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
 const MUTATE_GO = args.includes('--mutate-go')
 const MUTATE_SEAT = args.includes('--mutate-seat')
+const MUTATE_SEATAIM = args.includes('--mutate-seataim')
 const MUTATE_RUNOFF = args.includes('--mutate-runoff')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -203,6 +204,43 @@ if (MUTATE_SEAT) {
             console.log('  ..    seat mutation restored')
         }
     })
+}
+
+// Round-9 scout (#10236): kill the lifted eye's sink law — the runoff-band
+// aim blend that keeps the kart composed while the eye rides above the wall
+// top. The seat-aim gate below MUST report a FAIL with it dead.
+const SEATAIM_L = 'if (camLift > 0.3 && P.spinT === 0 && (P.offroad || Math.abs(P.lat) > clampPx)) {'
+let seataimmutat = false
+let seataimPrev = null
+if (MUTATE_SEATAIM) {
+    const asrc = readFileSync(SHARD, 'utf8')
+    if (!asrc.includes(SEATAIM_L)) { console.error('MUTATE_SEATAIM: seat-aim law line not found — probing stale code.'); process.exit(2) }
+    if (!SKIP_BROWSER) seataimPrev = await snapshotServed(modUrlFor(SHARD))
+    plant(SHARD, asrc.replace(SEATAIM_L, 'if (false && camLift > 0.3 && P.spinT === 0 && (P.offroad || Math.abs(P.lat) > clampPx)) {'))
+    seataimmutat = true
+    console.log('  ..    mutated: the runoff seat-aim blend is dead — the seat-aim gate MUST report a FAIL')
+    process.on('exit', () => {
+        if (seataimmutat) {
+            pull(SHARD)
+            console.log('  ..    seat-aim mutation restored')
+        }
+    })
+}
+// #8051 delivery proof: the plant only counts once the served bytes prove the
+// browser will be handed the mutated module (the first seat-aim proof ran
+// against a stale dev-server cache — the gates measured the unmutated code
+// and the mutation looked like a no-op).
+if (MUTATE_SEATAIM && !SKIP_BROWSER) {
+    const modUrl = modUrlFor(SHARD)
+    if (seataimPrev == null) {
+        console.error(`MUTATE_SEATAIM: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
+    }
+    if (!(await awaitServedChange(seataimPrev, modUrl))) {
+        console.error(`MUTATE_SEATAIM: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser (no-op mutation, wrong file, or dead server). Restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
 }
 
 // #8051 delivery proof (replaces the #7894 want-string poll): esbuild
@@ -3991,6 +4029,85 @@ if (!SKIP_BROWSER) {
     } finally {
         await b5.close()
     }
+
+    // Round-9 scout (#10236): the wall-ride seat's sink law, on the scout's
+    // OWN reproduction (R2: 2.6 s of gas, 2 s of right steer into the berm,
+    // throttle held) — the deep slide that sank the kart to NDC y -0.98 with
+    // the block dead and -0.87 with the height term alone (scout frames
+    // 08-wall / 21-wall-1 / 31-phone; the fix's own witnesses, two identical
+    // runs: sustained seat -0.49, worst -0.73). The on-line seat is the
+    // identity (first window); the spin seat stays #8542's law (the sample
+    // excludes spinT > 0).
+    await new Promise((r) => setTimeout(r, 1500))
+    const bSA = await launch()
+    try {
+        const pageSA = await openGame(bSA, { url: URL, viewport: { width: 1280, height: 720 }, hook: '__cometHDTest', wait: 500 })
+        await pageSA.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await pageSA.keyboard.press('KeyX')
+        // phase 'race', not screen(): screen flips at race CREATION, while
+        // the countdown still locks input — a gas held through the lock is a
+        // shorter gas (the first gate draft measured a shallow 3.5u lift, the
+        // blend fired at half strength, and the mutation looked like a no-op).
+        // Phase 'race' is the input-live moment — the scout's own
+        // reproduction waits on exactly this.
+        await pageSA.waitForFunction(() => window.__cometHDTest.game().phase === 'race', null, { timeout: 30000 })
+        await pageSA.keyboard.down('ArrowUp')
+        const gasAt = Date.now()
+        // the on-line window samples FIRST, at speed, on the line — the
+        // blend's off-line gate is false here and the seat is the identity
+        const runA = await pageSA.evaluate(() => new Promise((res) => {
+            const t = window.__cometHDTest
+            const out = []
+            let n = 0
+            const s = () => {
+                const g = t.game()
+                const P = g.karts[0]
+                out.push({ y: t.kartNdc().y, off: !!P.offroad, spin: P.spinT })
+                n++
+                if (n >= 24) { res(out); return }
+                requestAnimationFrame(s)
+            }
+            requestAnimationFrame(s)
+        }))
+        // the scout's R2 reproduction to the word: gas to 2.6 s total (wall
+        // time, so a slow CI box does not stretch the approach), then 2 s of
+        // right steer into the berm, throttle held through the slide
+        const gasLeft = 2600 - (Date.now() - gasAt)
+        if (gasLeft > 0) await new Promise((r) => setTimeout(r, gasLeft))
+        await pageSA.keyboard.down('ArrowRight')
+        await new Promise((r) => setTimeout(r, 2000))
+        await pageSA.keyboard.up('ArrowRight')
+        const runSA = await pageSA.evaluate(() => new Promise((res) => {
+            const t = window.__cometHDTest
+            const out = []
+            const end = performance.now() + 3200
+            let n = 0
+            const s = () => {
+                const g = t.game()
+                const P = g.karts[0]
+                const nd = t.kartNdc()
+                const seat = t.cameraSeat()
+                out.push({ y: nd.y, off: !!P.offroad, spin: P.spinT, lift: seat.pos[1] - seat.roadY })
+                n++
+                if (n >= 320 || performance.now() > end) { res(out); return }
+                requestAnimationFrame(s)
+            }
+            requestAnimationFrame(s)
+        }))
+        await pageSA.keyboard.up('ArrowUp')
+        const onLine = runA.filter((s) => !s.off)
+        const grind = runSA.filter((s) => s.off && s.spin === 0)
+        const worstOn = onLine.length ? Math.min(...onLine.map((s) => s.y)) : 0
+        const worstGrind = grind.length ? Math.min(...grind.map((s) => s.y)) : 0
+        const meanGrind = grind.length ? grind.reduce((a, s) => a + s.y, 0) / grind.length : 0
+        const maxLift = grind.length ? Math.max(...grind.map((s) => s.lift)) : 0
+        ok(onLine.length >= 16 && worstOn >= -0.62, `the on-line seat keeps its shipped composition (${onLine.length} frames, worst NDC y ${worstOn.toFixed(2)} — the blend is the identity here)`)
+        ok(grind.length >= 60 && maxLift >= 3.5, `the grind seat engages the deep eye lift (${grind.length} off-line frames, lift peak ${maxLift.toFixed(2)}u above the road over the ~2.6u base seat — the scout's own slide read 4.8-5.0)`)
+        ok(meanGrind >= -0.65, `the sustained wall-ride seat keeps the kart mid-frame (mean NDC y ${meanGrind.toFixed(2)}; the block dead reads -0.86 — the kart hugs the bottom edge)`)
+        ok(worstGrind >= -0.85, `the worst slide frame stays composed (NDC y ${worstGrind.toFixed(2)}; the block dead reads -0.98 — one pixel from the bottom edge, and the scout's own frame 08 lost the kart entirely)`)
+    } finally {
+        await bSA.close()
+    }
 }
 
 // ---- #502 item 4: HD banking cue ----------------------------------------------------
@@ -4104,5 +4221,5 @@ console.log('floor vs elevation (#718 — nothing drives under the sand):')
 }
 
 console.log(`\ncometdrifthdcheck: ${pass} pass, ${fail} fail`)
-if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat || coursemutat) process.exit(fail > 0 ? 0 : 1)
+if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat || coursemutat || seataimmutat) process.exit(fail > 0 ? 0 : 1)
 process.exit(fail > 0 ? 1 : 0)

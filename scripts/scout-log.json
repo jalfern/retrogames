@@ -137,11 +137,11 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-23T02:05:00Z",
+    "last": "2026-12-23T03:00:28Z",
     "found": 1,
-    "note": "scout (COMET DRIFT HD round 8 - forge slot b #10220): full player pass - desktop 4-lap run to the flag in 1st (0 pageerrors, drift ladder + link callouts paying) + phone 844x390 / 390x844 tap-to-start and stick-held drive. Race, HUD, end card and attract all read clean; one new player-visible gap: the title course chevrons drew as an 11px glyph in ~88px thumb-sized boxes - a speck over the panel tint, and on a phone those boxes are the only course control (#794). BUILT same session (#10220): vector chevron at box size + a 2px-grid ink gate in cometdrifthdcheck. Nothing re-filed: end-card lap clock + course-name clip stay #10187 (open, issue-owned); phone black/burial bullet stays disproven pending #8624.",
+    "note": "scout (COMET DRIFT HD round 9 - forge slot e #10236): full player pass - desktop attract + course cycle on real keys + cup badge + reload persistence, manual-keys play (throttle, drift zigzag, turbo release, brake-to-stop), wall-ride grind witnesses (kartNdc + cameraSeat), full autopilot race to a win + end card, phone 390x844 + 844x390 tap-to-start + stick gas (v 8.47) + full-frame luma; zero pageerrors. Found 1, BUILT same session: the wall-ride/run-off-wide seat sank the kart out of frame - the lifted eye keeps the shipped look-ahead and looks over the kart (NDC y -0.86 mid-grind, out of frame at 2.5 s of grind; desktop + phone portrait) - a runoff-band aim blend (camLift>0.3 + off-line + spin-excluded, on-line identity) pulls the look height down AND shortens the 11u look-ahead by the lift fraction (15% stub) - sustained seat NDC -0.49 vs -0.86 dead, worst -0.73 vs -0.98 dead - keeps it composed; cometdrifthdcheck seat-aim gate + --mutate-seataim. Ruled out by play: no-reverse is a shipped twin law (brake holds v=0, throttle always recovers); the stuck/zig lessons fire on their own laws (offroad + throttle held); the phone stick drives on real pointer events; the end-card plate clock (#10187) and the phone black-frame bullet (#8624, gated on Jon's real-device pass) stay owned, not re-reported.",
     "issues": [
-      "#10220"
+      "#10236"
     ]
   },
   "ArmorOptional": {

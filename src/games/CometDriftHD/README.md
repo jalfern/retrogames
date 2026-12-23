@@ -295,6 +295,30 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#10236, forge slot e 2026-12-23 — scout round 9's own build): the
+  wall-ride seat sank the kart out of the frame — the lifted eye kept the
+  shipped look-ahead and looked over the kart's head.** Run wide into the
+  cliff/berm band at a bend and the eye law lifts the eye above the wall top
+  (measured seat y 4.09 vs wall top 2.42) while `lookY` rode up with the lift —
+  so the lifted eye aimed over the kart and the kart sank to the frame's bottom
+  edge (NDC y -0.98 worst on the scout's own R2 reproduction) and out of it
+  entirely at 2.5 s of grind (scout frames `08-wall`, `21-wall-1`, phone
+  portrait `31-phone-portrait-drive`: the kart half-buried behind the berm with
+  the wall face filling two thirds of the frame) — the player raced the last
+  seconds blind against the rock. This is the off-line half of the burial class
+  #8624 owns for the phone start frame; that bullet and its real-device gate on
+  any crest-law change stay Jon's, untouched. Built same session: a runoff-band
+  aim blend — `camLift > 0.3` + off-line + not spinning pulls the look height
+  down toward the kart's column AND shortens the 11u look-ahead by the same
+  fraction (15% stub kept), so the lifted eye looks down AT the kart instead of
+  over it and past it; the on-line seat and the #8542/#9866 spin seat are the
+  identity. Measured on the scout's own reproduction (2.6 s gas, 2 s right
+  steer into the berm, throttle held; two identical runs): sustained seat NDC y
+  -0.49 vs -0.86 dead, worst -0.73 vs -0.98 dead, lift peak 4.8-5.0u over the
+  ~2.6u base seat. `cometdrifthdcheck` seat-aim gate: on-line composition
+  (identity), deep-lift engagement, sustained + worst grind composition;
+  `--mutate-seataim` kills the block and the gate must die.
+
 - **CLOSED (#10220, forge slot b 2026-12-23 — scout round 8's own build): the
   title's course chevrons were a speck — an 11px glyph in ~88px thumb-sized
   boxes.** Round 8's player pass (a full 4-lap desktop run to the flag in 1st,
