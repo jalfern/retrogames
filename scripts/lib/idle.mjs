@@ -234,6 +234,22 @@ export function parseGaps(md) {
     // hash is decoration — the anchor is the closure. The #961 anchor law is
     // untouched: `CLOSED by the key` (no hash) names nothing and stays a
     // gap, and `CLOSED by 959` (no #) still names nothing (jonqcheck pins).
+    // #10449 (2026-12-23): the receipt family's TENTH shape — an adjectival
+    // filler between "new" and the noun. DoubleDragon's Round 20 scout
+    // receipt (slot c, #10434) reads "no new player-visible delta. Found:
+    // 0." — one hyphenated adjective between "new" and "delta", past the
+    // `no new (?:gap|delta)` adjacency law, so the receipt parsed as gap 0
+    // and idle-kick answered `KICK DOUBLE DRAGON 0` against a list the
+    // round itself declares found-0 (observed 2026-12-23T17:13Z on eada044;
+    // the warden's tick read the same phantom into the session prompt) — the
+    // #10035-hole-2/#10136 lineage in its tenth shape. The clause's own
+    // comment named the prescription: "a tenth shape extends the family
+    // with its own fixture, never a blanket decline." So the filler is
+    // BOUNDED — at most two adjectival words (`[\w-]+`, hyphen included)
+    // between "new" and the noun — and the noun vocabulary (gap|delta), the
+    // substring law and the whole-bullet shape are untouched: "no new
+    // mechanics" is not a receipt and stays a gap (neverbudrycheck pins both
+    // boundaries).
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
         && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
@@ -241,7 +257,7 @@ export function parseGaps(md) {
         && !/\b(CLOSED|FIXED|SHIPPED) by this PR\b[\s\S]{0,12}#\d+/i.test(g)
         && !/\b(?:CLOSED|FIXED|SHIPPED)\b by (?:the )?#\d+/i.test(g)
         && !(/\b(?:CLOSED|FIXED|SHIPPED|STRUCK):\s/i.test(g) && /#\d+/.test(g.slice(0, 400)))
-        && !/no new (?:gap|delta)/i.test(g)
+        && !/no new (?:[\w-]+[ -]+){0,2}(?:gap|delta)/i.test(g)
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
         && !/^~~/.test(g.trim()))
