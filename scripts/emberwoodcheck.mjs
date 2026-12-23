@@ -2025,10 +2025,25 @@ if (!SKIP_BROWSER) {
         await page.waitForTimeout(1500)
 
         // #789 living foliage: vale screens carry plants, and the wind moves them.
+        // #10258: the shelf attach is async per renderer — and an orientation
+        // flip recreates it (the renderer effect rides [orient, H], and any
+        // portrait viewport above flips it), restarting the attach from null.
+        // Measured: the flip→re-attach cycle runs ~2.3 s under a viewport
+        // storm, so the old fixed 500 ms sample landed inside the null window
+        // (attached=false, shelf trees=0/53) whenever a leg ran before this
+        // block. Poll the attach instead of racing it, bounded — a shelf that
+        // never attaches still fails the gates below.
         const fol0 = await page.evaluate(async () => {
-            window.__emberwoodTest.goto('ow-00', 6, 5)
-            await new Promise(r => setTimeout(r, 500))
-            return window.__emberwoodTest.foliage()
+            const T = window.__emberwoodTest
+            T.goto('ow-00', 6, 5)
+            const t0 = Date.now()
+            let fol = T.foliage()
+            while (!fol.shelfAttached && Date.now() - t0 < 10000) {
+                await new Promise(r => setTimeout(r, 120))
+                fol = T.foliage()
+            }
+            await new Promise(r => setTimeout(r, 500)) // keep the clean-path window
+            return T.foliage()
         })
         cok(fol0.trees > 8 && fol0.grass > 4 && fol0.bushes > 0,
             `THE WOOD is planted (trees=${fol0.trees}, tall grass=${fol0.grass}, bushes=${fol0.bushes})`)
