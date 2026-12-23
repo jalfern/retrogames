@@ -21,7 +21,7 @@ import { SEA_VIEWS, seaSwell, shipFloat, SHIP_ROCK, SHIP_VIEWS } from './sea.js'
 
 // The harbour poses: the pier and the quarterdeck. Both see the mooring and
 // the birds over it — one place, two seats (item 6's anchorage law, on birds).
-export const STONE_VIEWS = ['stoneship', 'stoneDeck']
+export const STONE_VIEWS = ['stoneship', 'stoneDeck', 'stoneObservatory']
 
 // FNV-style string hash in [0,1) — deterministic, no Math.random anywhere.
 function h01(s) {
