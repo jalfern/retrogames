@@ -169,3 +169,27 @@ Painters only; `sim.js` untouched (`runnercheck` 321/321 green).
 - Rung-7 art pass, gap #1 of the #9379 critique (the ridden surface had no
   mass; on the 16-game contact sheet the frame was the shelf's darkest,
   emptiest cell). Gaps 2–3 (hero presence, zone identity) stay filed there.
+
+## Art & fidelity pass — the sash (#10473)
+Painters only; `sim.js` untouched (`runnercheck` 321/321 green).
+- **Always-on trailing element (ART.md Rule 2)**: the afterimage trail only
+  engaged above 0.8× `RUN_TOP`, so normal rolling — most of a run — had
+  nothing trailing, and at play zoom the hero read as a bare ~30px glow blob
+  (Rule 2 house bar: the hero needs something that trails, sways or settles).
+  A `sashHist` ring buffer (9 entries, world coords, cleared with the other
+  per-run arrays in `startPlay` and the contract `reset`) now feeds a ribbon
+  off the neck, drawn behind `drawHero`.
+- **World-locked history**: the camera rides the hero, so screen-space history
+  would collapse to a stub; sash points are stored as world positions and
+  converted at draw time with the same `screen = world − cam` contract as
+  every other spatial element. The buffer drains (`shift`) whenever the body
+  is not in track/air/loop, so it never leaks across respawn.
+- **Two-pass capsule ribbon**: a hard `rgba(2,9,16,0.85)` outline pass under a
+  `rgba(214,255,255,0.8)` core pass, tapering along the length; a slow
+  `sin(tick*0.13 + i*0.9)` flutter keeps it swaying while rolling and it
+  settles to a stub at rest (the camera follows, so a resting runner leaves
+  the history stack under it — the ribbon collapses by design). Inside a loop
+  it traces the arc. It uses no HERO core colour, so the paint-check's unique
+  core stays provable (#7295), and the outline family matches the existing
+  rim light.
+

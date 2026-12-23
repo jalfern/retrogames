@@ -608,6 +608,8 @@ const MomentumGame = () => {
         const hist = []
         const parts = []
         const trail = []
+        // sash history (ART.md Rule 2): WORLD coords, newest last — see paint()
+        const sashHist = []
 
         const cam = () => {
             const cx = CAM_X[gs.zone], cy = CAM_Y[gs.zone]
@@ -1322,6 +1324,12 @@ const MomentumGame = () => {
             setWhoosh(screenRef.current === 'play' && spdNow > RUN_TOP
                 ? (spdNow - RUN_TOP) / (VMAX - RUN_TOP) : 0)
             const hpx = Math.round(p.x - dx0), hpy = Math.round(p.y - BODY_R - dy0)
+            // sash history: world-locked (the camera rides the hero, so screen
+            // history would collapse to a stub); drains when the body is gone
+            if (p.mode === 'track' || p.mode === 'air' || p.mode === 'loop') {
+                sashHist.push({ x: p.x, y: p.y - BODY_R })
+                if (sashHist.length > 9) sashHist.shift()
+            } else if (sashHist.length) sashHist.shift()
             if (spdNow > RUN_TOP * 0.8 && p.mode === 'track') {
                 trail.push({ x: hpx, y: hpy })
                 if (trail.length > 6) trail.shift()
@@ -1332,6 +1340,32 @@ const MomentumGame = () => {
                 circle(ctx, trail[i].x, trail[i].y, BODY_R * 0.8); ctx.fill()
             }
             ctx.globalAlpha = 1
+            // ---- sash: the trailing element at ANY speed (ART.md Rule 2) ----
+            // A position-history ribbon off the neck: it trails while the runner
+            // rolls, sways with a slow flutter, settles to a stub at rest and
+            // traces the loop's arc inside a loop. Screen = world - cam like
+            // every other spatial contract. Drawn BEHIND the body with a hard
+            // dark outline ring in the rim-light colour family, so the
+            // paint-check's unique HERO core colour stays provable (#7295).
+            if (!blinkHidden() && sashHist.length > 1) {
+                const n = sashHist.length
+                const pts = [{ x: hpx + 0.6, y: hpy - 5.2 }]
+                for (let i = n - 1; i >= 0; i--) {
+                    const h = sashHist[i], k = (n - i) / n
+                    pts.push({
+                        x: h.x - dx0 + 0.6,
+                        y: h.y - dy0 - 5.2 + Math.sin(tick * 0.13 + i * 0.9) * (0.5 + k * 1.7) - k * 1.2,
+                    })
+                }
+                for (let pass = 0; pass < 2; pass++) {
+                    for (let i = 1; i < pts.length; i++) {
+                        const k = i / pts.length
+                        capsule(ctx, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y,
+                            pass === 0 ? 4.4 - k * 2.6 : 2.6 - k * 1.6,
+                            pass === 0 ? 'rgba(2,9,16,0.85)' : 'rgba(214,255,255,0.8)')
+                    }
+                }
+            }
             drawHero(hpx, hpy)
 
             // the active loop's near half goes OVER the hero — you go through it
@@ -1523,7 +1557,7 @@ const MomentumGame = () => {
 
         const startPlay = () => {
             gs = makeGame()
-            evLog.length = 0; parts.length = 0; trail.length = 0
+            evLog.length = 0; parts.length = 0; trail.length = 0; sashHist.length = 0
             watchingRef.current = false; setWatching(false); watchPlan = null // #1637 a new run starts in your hands
             setMode('play')
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
@@ -1655,6 +1689,7 @@ const MomentumGame = () => {
                     evLog.length = 0
                     parts.length = 0
                     trail.length = 0
+                    sashHist.length = 0
                     hist.length = 0
                     cprev = {}
                     keys.left = keys.right = false
