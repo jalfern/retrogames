@@ -197,10 +197,13 @@ function groundOverlay() {
     // ground is open, kept off the lane control strip and the plant's leg gap
     // #9306 art pass: alpha raised with the wash so the pools read at play
     // scale — same seeded speckle, now actual sun on open gravel
-    lightPool(P(2.5), P(6.5), 44, 20, 0.40, 700)   // west of the haul lane, by the pile face
-    lightPool(P(10), P(3) + 16, 34, 20, 0.34, 500) // east of the plant, around its stands
-    lightPool(P(14), P(2), 24, 24, 0.36, 450)      // the undisturbed east corner
-    lightPool(P(8), P(5) + 16, 60, 13, 0.52, 1400) // the haul lane, raked bright
+    // #10397 art pass: at 1x the pools were faint speckle (speckle tints sit
+    // within a hair of the ground tan), so the alphas carry now — the pools
+    // read as sun-fleck on open gravel, still the same seeded dither language
+    lightPool(P(2.5), P(6.5), 44, 20, 0.62, 700)   // west of the haul lane, by the pile face
+    lightPool(P(10), P(3) + 16, 34, 20, 0.52, 500) // east of the plant, around its stands
+    lightPool(P(14), P(2), 24, 24, 0.55, 450)      // the undisturbed east corner
+    lightPool(P(8), P(5) + 16, 60, 13, 0.72, 1400) // the haul lane, raked bright
     g.fillStyle = 'rgba(52,36,22,0.15)'
     g.fillRect(P(7), P(4), 2 * TILE, TILE)
     for (let i = 0; i < 4; i++) {
@@ -836,10 +839,14 @@ export default function GravelYard() {
             // yard's light direction, so it now carries: a stronger warm rake
             // that reaches past mid-yard before handing over to a deeper cool
             // shade at the dock. Same palette language, readable in five seconds.
+            // #10397 art pass: at 1x the 0.22/0.08/0.20 stops still averaged to
+            // flat midday tan — the rake now carries a saturated amber over the
+            // pile face, stays warm past mid-yard, and hands over to a deep cool
+            // shade at the dock, so the declared golden hour reads at play scale.
             const wash = ctx.createLinearGradient(WORLD_X, WORLD_Y, WORLD_X + GRID_W * TILE, WORLD_Y)
-            wash.addColorStop(0, 'rgba(255,166,84,0.22)')
-            wash.addColorStop(0.5, 'rgba(255,176,92,0.08)')
-            wash.addColorStop(1, 'rgba(46,34,42,0.20)')
+            wash.addColorStop(0, 'rgba(255,152,56,0.42)')
+            wash.addColorStop(0.5, 'rgba(255,180,96,0.20)')
+            wash.addColorStop(1, 'rgba(40,30,44,0.38)')
             ctx.fillStyle = wash
             ctx.fillRect(WORLD_X, WORLD_Y, GRID_W * TILE, GRID_H * TILE)
 
