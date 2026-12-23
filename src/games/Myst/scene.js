@@ -963,10 +963,32 @@ function mooredHull() {
 const BUILDERS = {
   dock(g) {
     terrainField(g, TX.rock, 'dock')
-    for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(3.4, 0.18, 0.62), mat(TX.plank), 0, 1.3, 30 + i * 0.7, g).userData.landmark = 'dockPlank'
+    // #10326 item 3 — the deck read as one poured orange slab: six planks at
+    // a 0.08 gap fuse at the dock camera's low angle. Widen the seam to 0.18
+    // and lay a dark under-deck slab + side stringers beneath, so every gap
+    // reads as shadow between boards and the pier reads as built, not cast.
+    for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(3.4, 0.18, 0.6), mat(TX.plank), 0, 1.3, 30 + i * 0.78, g).userData.landmark = 'dockPlank'
+    const under = mesh(new THREE.BoxGeometry(3.3, 0.1, 4.75), mat(TX.wood, { color: 0x241a10 }), 0, 1.17, 31.95, g)
+    under.userData.noPick = true
+    for (const sx of [-1.72, 1.72]) mesh(new THREE.BoxGeometry(0.12, 0.24, 4.75), mat(TX.wood, { color: 0x3a2a1a }), sx, 1.22, 31.95, g).userData.noPick = true
     for (const px of [-1.5, 1.5]) for (let i = 0; i < 3; i++) mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.4), mat(TX.wood), px, 0.2, 30 + i * 1.6, g)
+    // #10326 item 3 — the pilings met the sea as clean dry pipes. A wet band
+    // at the waterline and a ledger + cross brace under the deck give the
+    // pier the water-stain and the joinery a real wharf wears.
+    for (const px of [-1.5, 1.5]) for (let i = 0; i < 3; i++) {
+      const band = mesh(new THREE.CylinderGeometry(0.165, 0.185, 0.55), mat(TX.wood, { color: 0x1a120c }), px, 0.28, 30 + i * 1.6, g)
+      band.userData.noPick = true
+    }
+    for (const lx of [-1.5, 1.5]) mesh(new THREE.BoxGeometry(0.1, 0.14, 3.4), mat(TX.wood, { color: 0x2e2013 }), lx, 0.95, 31.6, g).userData.noPick = true
+    mesh(new THREE.BoxGeometry(3.0, 0.12, 0.12), mat(TX.wood, { color: 0x2e2013 }), 0, 0.7, 31.6, g).userData.noPick = true
     seaPlane(g, 0, SEA_EXTENT)
     rocks(g, TX.rock, [[0, 2.4, 37.6, 6, 5, 2, 0], [-6, 4, 40, 8, 8, 4, 0.4], [7, 3.4, 40, 7, 7, 3, -0.3]])
+    // #10326 item 3 — the stacks' box silhouette dominated the frame. Three
+    // faceted crags crown behind them (the ridge's building block), so the
+    // shore breaks light along broken edges instead of four flat box faces.
+    crag(g, TX.rock, -3.5, 9.6, 41.5, 7, 5, 23)
+    crag(g, TX.rockS, 0.5, 7.4, 41.5, 5, 4, 12)
+    crag(g, TX.rock, 4.8, 8.9, 42, 6, 4.5, 31)
     rocks(g, TX.moss, [[-2, 3.4, 38.4, 2, 1.4, 1.2, 0], [4, 4.4, 39, 2, 2, 1, 0.5]])
     // #8215 — the pier-head stacks wore chipped caps and foot boulders: the
     // water-first look met smooth monolith boxes where rock should break light.
