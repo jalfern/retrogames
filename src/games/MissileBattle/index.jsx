@@ -95,6 +95,16 @@ const groundGrain = () => {
     gc.fillRect(0, 0, W, gh)
     gc.fillStyle = 'rgba(96,138,208,0.20)'
     gc.fillRect(0, 0, W, 1)
+    // #10262 — strata, not static: three dashed contour lines step the band
+    // into data layers (the ground is data, README Rule 1), so the speckle
+    // grain sits inside structure instead of shouting over it.
+    gc.setLineDash([4, 5])
+    gc.lineWidth = 1
+    for (const [dy, a] of [[7, 0.16], [16, 0.12], [26, 0.09]]) {
+        gc.strokeStyle = `rgba(96,138,208,${a})`
+        gc.beginPath(); gc.moveTo(0, dy + 0.5); gc.lineTo(W, dy + 0.5); gc.stroke()
+    }
+    gc.setLineDash([])
     let seed = 0x5895
     const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296 }
     gc.fillStyle = 'rgba(126,158,216,0.16)'
@@ -588,12 +598,28 @@ const MissileBattleGame = () => {
             // with the nine structures seated in its saddles (ridgeY drops to
             // exactly groundY at each column), flattening to a line if a
             // `ridgeOn` mutant is live.
+            // #10262 — the ridge reads as mountains, not mud: left-facing
+            // facets (crest falling to the right) carry a shade lighter than
+            // the base silhouette and fade with depth, and the 1px rim light
+            // brightens toward peaks so the crest edge is the brightest line
+            // in the bottom band. Flattens with the `ridgeOn` mutant: relief
+            // goes to zero, no facets, one dim rim.
             ctx.fillStyle = '#101c2e'
             ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, ridgeY(0))
             for (let x = 0; x <= W; x += 2) ctx.lineTo(x, ridgeY(x))
             ctx.lineTo(W, ridgeY(W)); ctx.lineTo(W, H); ctx.closePath(); ctx.fill()
-            ctx.strokeStyle = 'rgba(70,104,168,0.5)'; ctx.lineWidth = 1
-            ctx.beginPath(); for (let x = 0; x <= W; x += 2) { const y = ridgeY(x); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y) } ctx.stroke()
+            ctx.fillStyle = '#1a2c44'
+            for (let x = 0; x < W; x += 2) {
+                const y = ridgeY(x)
+                if (ridgeY(x + 6) > y) ctx.fillRect(x, y, 2, Math.min(CFG.groundY - y, 24))
+            }
+            ctx.lineWidth = 1
+            for (let x = 0; x < W; x += 2) {
+                const y = ridgeY(x) | 0
+                const rel = Math.min(1, (CFG.groundY - y) / 26)
+                ctx.strokeStyle = `rgba(126,166,224,${(0.22 + 0.4 * rel).toFixed(2)})`
+                ctx.beginPath(); ctx.moveTo(x, y + 0.5); ctx.lineTo(x + 2, (ridgeY(x + 2) | 0) + 0.5); ctx.stroke()
+            }
             ctx.drawImage(groundGrain(), 0, CFG.groundY)
             // persistent impact craters (#3979): a scorched notch carved into the
             // ridge at each structure destroyed this wave. Cities rebuild between
