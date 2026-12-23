@@ -33,9 +33,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-23T13:02:42Z",
+    "last": "2026-12-23T15:02:11Z",
     "found": 0,
-    "note": "scout round 23 (#10374, slot c): the surfaces rounds 16-22 never re-read, played as a player on real input — real keys on desktop, real CDP touch holds/taps on both phone legs, zero pageerrors on nine legs. Attract dwell with the bed watched through the probe (silent-safe, #7730/#3018 — the bed belongs to the run); organic desktop run (tap-fire streams under held dodges, pod aboard at t=5s, vulcan->double cycle, continue taken by a FIRE tap); the left edge pressed on keys and touch alike — the grind kills at the clamp (dx=2) exactly as the S1 law pins; the phone pad re-read at its DOM (this game wears the actzone family a FIRE/b POD/c THROW/d WEAR/e BOMB, not the full-pad shoulder chips; both orientations draw all five thumb-width) and the verbs played on a LIVING ship on touch with the wing stood down — FIRE's hold climbs the charge like the keyboard's (trail 9->65 in a second, gold round on release), BOMB spends the purse 3->2, POD/THROW/WEAR inert with no pod aboard (the law, not a dead chip). Found: 0. Ruled out: attract bed silence (#7730/#3018), left-edge grind (S1 law live on keys and touch), touch charge hold (climbs like keys once alive — flat trails were death windows), BOMB purse on touch, inert pod verbs with no pod, actzone verb family, continue/PILOT OUT spectate (CPU wing carries — #2971), portrait letterbox + landscape split-thumb fits (#9238).",
+    "note": "scout round 24 (#10408, slot c): the three bosses fought under real-key fire — rounds 14-19 photographed them, this round played them — plus the run's music state machine watched end to end, all on real input (real keys on desktop, real CDP touch on both phone legs), zero pageerrors on all seven legs, baseline 520/520 green. PHASE-1's maw fought to a kill (closed->opening->open, core chipping 12->0 under tap-fire + held charge, heat 123->617); Dobkeratops walked in and died as authored (mouth opening->open, hp 20->0, snake tenant 0.08->1 head sweeping the lane, whip clock /77->/3); the taken road's wound fought both bodies (first dies to the maw hp 30->0 whip rear/32->rear/24; the beyond form answers ring->wave->lance across beats 1-5, hp 36->0) and both gates cleared. Music held its three laws: silent attract (#7730/#3018), rtype bed riding the run (step 12->39), ducking to 0.15 on pause (#3047). Organic desktop run re-confirmed the spectate law live (three honest deaths into the colony wall, PILOT OUT t~12s, CPU wing carries PHASE-1 core 12->0 to leg 2 with the seat dark); phone legs re-confirmed the pad (five thumb-width actzone chips, 100x100 portrait d-pad / 180x180 landscape steer zone, FIRE hold climbs charge 63->70 on touch) and the BOMB purse on a living hull (3->2->1->0, one tap one bomb, echo-dedup holding — the flat 3->3 read is the death window, purse gated on the living hull). Found: 0. Ruled out: the fought bosses (all three resolve as authored under real keys), run music bed + pause duck (#3047), CPU-wing spectate in live play (#2971), BOMB purse on touch (death-window artifact), both phone fits + touch charge hold (re-confirmed).",
     "issues": [
       "#9996",
       "#10002",
@@ -47,7 +47,8 @@
       "#10297",
       "#10333",
       "#10347",
-      "#10374"
+      "#10374",
+      "#10408"
     ]
   },
   "Arkanoid": {
