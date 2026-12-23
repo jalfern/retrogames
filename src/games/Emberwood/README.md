@@ -239,6 +239,19 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-23, #10250 round 20) The potion was the one consumable the
+  vale never counted — and on a phone never drinkable.** The HUD's item row
+  listed KEY, BOMB and ARROW the moment they ran nonzero and the pad carried
+  A and B, but a potion in the pack changed nothing on screen and no touch
+  control could drink it: a phone player who bought the shop's POTION row or
+  took the elder's gift owned a heal with no button and no count, and a
+  desktop player holding three could not tell three from one. The drink verb
+  lived only as a keyboard line in the registry's controls list. —
+  **CLOSED by #10250**: the HUD counts POTION xN beside the other
+  consumables, the pad grows a thirdAction POTION chip (KeyC) that drinks on
+  a held press, the attract screen teaches the verb, and `emberwoodcheck`
+  gates the count, the chip on-screen at phone size and the drink.
+
 - **(scout 2026-12-23, #10197 round 19) The colporter's HEART CONTAINER was a
   repeat buy.** The vale's law says one container for 400 embers, and the shop
   guards its other one-time goods in words ("YE ALREADY CARRY A SHIELD",
@@ -953,3 +966,31 @@ charge carries its #1063 tell; the phone BOMB chip's static label is wording,
 not a mechanic; this round's first two driver runs failed on their own
 artifacts (a px-vs-tile goto and sub-tick synthetic presses — the round-17/18
 laws re-confirmed), never on the game.
+
+## Scout notes (SCOUT EMBERWOOD rotation #20, #10250, slot d, 2026-12-23): found: 1
+
+The full progression was played as a player would on real keys across two
+desktop legs and both phone legs, zero pageerrors on every one: a fresh
+journey in town (the elder's gift bubble on real keys, the shop panel's five
+rows, the blade bought and the colporter's hood down behind the blade gate),
+BRAMBLE HOLLOW opened by face+A on its key doors, the crack-bombed bow
+reveal, the Maw's thorn-window fight (clank on the shut ball, hits in the
+open), the Wyrm lair with its arrow-stagger law, HAWKROOST's cinderstep crack
+and the hawk's locked line, ASHFELL ASCENT on foot through the snowline, and
+the Hollow King's chain rebuilt from the round-18 law: both spore vents
+sealed by real held-B gusts (seal x2 on the fx ledger) before any steel
+clanged the mantle. The death law was walked too: hp 0 → the rise wait → A
+revives at the dungeon mouth with three hearts (d2-f0, logged). Both phone
+legs ran the pad: stick drags moved the hero under real CDP touch (portrait
+63.8 px, landscape 89.7 px), the PAUSE pager opened, and the new POTION chip
+drank on a held press at 390x844. found: 1 — the uncounted, phone-undrinkable
+potion (top gap, built + shipped same session). Ruled out here so round 21
+does not re-hunt them: the door law (face+A spends the key; the OPEN door is
+walked through — a driver that steps onto a locked door opens nothing, and a
+driver that stands two tiles away faces nothing); the vent spore law and the
+revive-at-the-mouth law; the gust-seal chain before steel (a steel-only
+driver clanks 39 of 46 swings on the mantle — driver aim, not room law); the
+wyrm's entry aggro (#7392) and the Maw's window (round 17) are design; the
+spire rooms' doors need their authored switches (a blind walk-through does
+not open them; the solver route does); a zero-millisecond click is a driver
+artifact — the fixed step must SEE a hold for the cPressed edge.
