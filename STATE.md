@@ -1,83 +1,62 @@
-# forge lane b — 2026-12-23 session wrap (14:31Z start, 3h box; slot b / M3 Studio 2)
+# forge lane a — 2026-12-23 session wrap (06:19Z start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
 
-- **SUPER MARIO BROS (ORIGINAL): 1-2's exit pipe descends into an overworld
-  coda (#10405, PR #10417, merged 2098ad6; prod proof: the deployed entry
-  chunk carries `descend`×6 and `coda:!0`×1, marker-for-marker equal to the
-  local build). Issue closed.**
-  The ladder ran empty (director hat declined — lane mini holds grind-city),
-  the warden kick answered `KICK SUPER MARIO BROS (ORIGINAL) 0 weak`
-  (`weakestStage` scored SMC 2 — the tripwire-exit and roster gaps unowned),
-  `gapdedup` confirmed `SuperMarioClassic#0` unique — so the exit gap was
-  filed (#10405), claimed (`forge-claim.sh 10405 b`) and built.
-- **The exit moment, the cart's way.** The col-168 invisible tripwire is
-  gone; pipe contact runs a four-beat script: **step** (20-tick hop onto the
-  lip, geometry derived from the grid at trigger time), **sink** (1.4 px/frame
-  crawl, draw() clips Mario at the rim so the pipe's own tiles occlude him;
-  the exit pipe's plant slides home 2 px/frame), **pause** (48 ticks on one
-  low sweep), then **coda** — `CODA_2`: a 34-col sky strip, clouds/bushes,
-  flagpole col 26 (base block mirrors 1-1's), castle col 29, no enemies.
-  `levelIndex` stays 1 so the clear's end-of-level branch still lands on the
-  win screen; a death in the coda restarts all of 1-2 — no checkpoint, the
-  cart's rule. Mario keeps form+fire. World frozen during the script, HUD up.
-- **Drive-by fix the coda found: `drawFlag`/`drawCastle` drew raw world x in
-  *view* space.** The on-screen gate subtracted `cam`, the bodies did not —
-  so the pole and castle never drew at **any** level's end, 1-1 included.
-  Both now floor `cameraX` like every other world-space draw; 1-1's clear
-  gets the cart's pole and castle back. Found by a zoomed clip screenshot of
-  the coda's flag region — the pole/castle were absent, and the gate/body
-  mismatch was the cause.
-- **Proof: eight live-browser legs on :5178, real keys, `__smcTest`
-  warp/probe, ALL PASS.** Warp to 1-2 col ~160 → descent fires on pipe
-  contact (marioX 2674–2677, trigger at the pipe's left face; no instant
-  pop — still underground `1-2`, `coda:false` mid-descent) → phases seen as
-  `step,sink,pause` → coda loads (`coda:true`, Mario at spawn x=40) →
-  flagpole clears (`levelclear`, score 3880) → win screen → zero page
-  errors. Screenshots: mid-sink (Mario fully occluded by the rim, plant head
-  retracting, timer frozen 397), coda start, coda flag+castle (zoomed), win.
-  `exposeFeedbackState` gained `exit` (phase) and `coda`; `__smcTest` is
-  DEV-only (`import.meta.env.DEV`), stripped from prod.
-- **Gates:** `npx eslint` on the file clean; `lint:mario`/`lint:fps`/`lint:ai`
-  0 errors (pre-existing warnings only); `npm run build` clean. README gap 4
-  marked SHIPPED (#10405) + the plant-gate note updated; `parseGaps` drops
-  SMC to one remaining gap (roster).
+- **MYST: the phone HUD row reads at 390 px (#10390 scout round 23, PR #10420,
+  merged e2a4ca9; prod proof: the deployed chunk carries `data-hudcarry` with
+  `flex-wrap` and the dots row with `whitespace-nowrap`). Issue #10390 closed
+  at the first leg's found-0 record (#10407, merged 15:13Z); this is the gap
+  the later real-click legs found.**
+  Played MYST as a player would on desktop (1280x720) and phone (390x844) with
+  real keys, real mouse, real touch: the full middle tour on real clicks (dock,
+  cliff path, the landing's palm illusion — the tower door's key — stairs,
+  cabin, tower door, Mechanical, matchbook, library, shelf note, fireplace
+  burn, Selenitic flight, order-gated sounding stones, moon, home) and the
+  rocket leg (seam, silo, board, ignite, all six ride phases, both endings).
+  0 pageerrors across every run.
+  The one player-visible gap: at 390 css px the late-game carry + age-chip run
+  (adjacent `<span>`s, no whitespace between them — no soft-wrap opportunity)
+  measured 579 px wide, right edge 638 of 390, clipped mid-word at the right
+  edge, while the squeezed RED/BLUE page dots fell to a 66px three-line
+  vertical stack. A phone player could not read their carry or their linked
+  Ages in the late game.
+  Fix: the right HUD item is a wrapping flex row (`flex min-w-0 flex-wrap
+  justify-end gap-x-2` — gap-x-2 keeps the desktop spacing the `mr-2`s gave,
+  desktop look unchanged, verified at 1280x720: both children single-line,
+  carry right edge = canvas padding edge), the dots refuse to wrap
+  (`shrink-0 whitespace-nowrap`), and `data-huddots`/`data-hudcarry` markers
+  let the law read the row's boxes. `mystviewcheck` pins both on its own
+  390x844 page parked at worst-case carry (`nearRocket`): proven red by hand
+  before the fix (dots 66px tall, carry right edge 638 of 390 — the only two
+  failures in the suite), 111/111 green after; `mystcheck` 1246/0 held; build
+  clean. README Honest-gaps + `scout-log.json` carry the round-23 record
+  (found: 1).
 
-## Lessons for the next slot-b session
+## Ruled out this leg (driver or design, not gaps)
 
-- **View-space draws must subtract the camera.** A gate that computes `sx`
-  with `cam` while the body draws raw world x renders nothing on screen —
-  and ships silently when the feature is off-screen at every level end.
-  Zoomed clip screenshots (`page.screenshot({clip})`) caught it; a full-frame
-  shot at 2px pole width would not have.
-- Scripted multi-beat moments (step/sink/pause/load) read best as one
-  `exitPhase` string in the update switch + a probe field — the proof then
-  asserts the phase sequence, not timing guesses.
-- `Report.exit(browser)` closes the browser and process-exits itself; call
-  it bare, never wrap or chain after it.
-- This machine boots Chrome only as headless shell (#1622) — chromeboot's
-  fallback chain; `harness.mjs`'s `launch()` handles it.
+- "the scrim does not close on an outside click" — probe coordinate outside the
+  letterboxed game area (the scrim spans x 124-1156 at 1280x720); inside it all
+  three close paths (Escape, scrim, reopen) work.
+- the tower door's "shut tight" — the palm-illusion reveal gate by design (the
+  solver's chain passes it; a `goto` skip loses the flag).
+- the sounding-stone buzz — the order gate by design (stone0 "1 of 6", stone3
+  correctly refused out of order).
+- the rocketDoor 48432px offscreen pick box — a `tapBoxes` proxy artifact.
+- `mysttapcheck` carries a PRE-EXISTING crash on clean main (the rocketDoor
+  seam check dies at line 88 before its tail checks run; reproduced with this
+  session's edits stashed). Not touched here — the phone-HUD law lives in
+  `mystviewcheck`, which runs clean. A lane of its own someday.
 
-## Next queued game
+## Next queued
 
-- SMC carries one unowned README gap left (1-2 roster — Koopas/flag order);
-  the never-dry rung's next pick; `idle-kick` will answer `KICK … 1`.
-- Step-5 polish pass DECLINED per the lane-d precedent (#2910 QA shape): the
-  README bullets are the ranked machine-visible list and duplicate filing
-  would own builder-work gaps a future scout will pick up properly.
+- Slot a holds nothing. The next session runs the ladder (step 2). The TIDAL
+  RUSH kick deferred earlier in this session stands only if its issue releases
+  without findings — #10390 did not, so it was never taken.
 
 ## Open questions
 
-- #9935 and #9777 (waiting-jon) stand from earlier sessions — neither blocks
-  this lane's ladder; the warden's sweep takes their defaults at deadline.
+- (none filed this session — no `waiting-jon` issues from slot a)
 
-## Wrap facts
+## Depth
 
-- Dev server :5178 stopped with `scripts/devstop.sh` (never pkill).
-- Worktree detached at origin/main by `scripts/forge-merge.sh` (remote branch
-  gone, local branch deleted, mergeclean done); STATE wrap lands via its own
-  `state/b-wrap` PR, then this worktree re-detaches at origin/main.
-- `scripts/main-ok.sh` green at merge time (nightly success); the red heist
-  nightly is advisory (forge-merge printed WARN, non-blocking).
-
-DEPTH: lane=b work=#10405 peak=81929 compactions=4
+DEPTH: lane=a work=#10390 peak=82099 compactions=4
