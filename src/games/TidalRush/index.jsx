@@ -1053,15 +1053,19 @@ const TidalRushGame = () => {
                 // the delta against the book's splits when it has them. Old books
                 // without splits degrade to the raw split number, never a delta.
                 if (e.type === 'pass' && modeRef.current === 'time' && !net.active && hud.split) {
-                    runSplitsRef.current[e.i] = e.t * DT
-                    const bookSplit = ttBookSplitsRef.current ? ttBookSplitsRef.current[e.i] : null
-                    // #10286: the book law is "last pass wins across laps" — the
-                    // book reads the FINAL lap's absolute gate clock. A delta only
-                    // means something like-for-like, so the chip pays the delta on
-                    // the final lap and shows the raw gate clock earlier (the degrade
-                    // law below), never a cross-lap number (a lap-1 gate read against
-                    // a lap-3 book printed tens of seconds of phantom delta).
+                    // #10286 rank 3: the book law is "FINAL-lap passes only" — the
+                    // ledger write and the chip's delta ride ONE finalLap test, so
+                    // the book is a like-for-like ledger. A gate passed clean on an
+                    // earlier lap but missed or skipped on the final lap keeps NO
+                    // entry (a hole): the loader's every-finite law rejects the book
+                    // and both readers degrade to raw gate times (the degrade law
+                    // below) — never a cross-lap number. The old last-pass-wins
+                    // ledger kept the stale earlier-lap entry, and the next run's
+                    // final-lap delta read against it: lap-scale phantoms (a lap-2
+                    // entry vs a lap-3 pass printed tens of seconds of delta).
                     const finalLap = (gs.crafts[0]?.lap ?? 1) >= LAPS
+                    if (finalLap) runSplitsRef.current[e.i] = e.t * DT
+                    const bookSplit = ttBookSplitsRef.current ? ttBookSplitsRef.current[e.i] : null
                     if (Number.isFinite(bookSplit) && finalLap) {
                         const d = e.t * DT - bookSplit
                         hud.split.textContent = `G${e.i + 1} ${d >= 0 ? '+' : '-'}${Math.abs(d).toFixed(2)}`

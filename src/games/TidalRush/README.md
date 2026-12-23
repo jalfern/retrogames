@@ -2947,12 +2947,19 @@ WR64's read trials split against the book **during** the run; the cabinet's
 book only knew a final time. Item 2 teaches it the gates. No sim law touched —
 the ledger rides events the sim already emits:
 
-- **The ledger**: every clean pass in TT mode writes `runSplitsRef[i] =
-  e.t * DT` (the event's integer tick × the sim clock), so the last pass per
-  gate wins across the 3 laps. Missed gates stay holes; a hole survives into
-  JSON as `null` and the loader's `every(finite && > 0)` rejects the array —
-  a record run with skips banks its time but not its splits, never a poisoned
-  book.
+- **The ledger**: only FINAL-lap clean passes in TT mode write `runSplitsRef[i]
+  = e.t * DT` (the event's integer tick × the sim clock), guarded by the same
+  `finalLap` test the chip's delta rides — one declaration, two readers
+  (#10286 rank 3). The book is a like-for-like ledger: a gate passed clean on
+  an earlier lap but missed or skipped on the final lap keeps NO entry, because
+  the old last-pass-wins ledger kept the stale earlier-lap entry and the next
+  run's final-lap delta read against it — a lap-scale phantom (framed:
+  G3 +23.90 / G4 −29.58 on a ~26 s lap while every other gate sat inside ±4 s).
+  A gate with no final-lap pass stays a hole; a hole survives into JSON as
+  `null` and the loader's `every(finite && > 0)` rejects the array — a record
+  run with skips banks its time but not its splits, never a poisoned book. A
+  clean run is a no-op: every gate has a final-lap pass, so the guarded write
+  books all ten.
 - **The book**: `tidalrush.tt.splits.<course>` holds the record run's ledger,
   written under the SAME `if (record)` guard as the best time (#6861 item 9's
   DNF law), and `clearTTBest` erases both keys together. An old book (record,
@@ -2970,7 +2977,15 @@ clear; plus per-bay sim legs on the fixed courses: passes carry integer
 ticks, gate seconds strictly increase, all 10 gates land in the ledger, and
 **the last pass IS the clock** (|last − finishT| < 1e-6 — the line is a
 gate, measured 3e-12 on both bays). The `ttdnf` mutant (the record guard
-dies) reddens the ledger pin alongside the DNF pin. 590/590.
+dies) reddens the ledger pin alongside the DNF pin. 590/590. The "#10286
+rank 3: the final-lap book law" section carries the fix's pins and the
+repro: the guarded-write pin (one finalLap, two readers), and storm sim legs
+that force the skip on the sim's own law (the hull placed past the line,
+G3 judged −1 with no pass event), measure the old law's stale lap-2 entry
+(loader-accepted) against the new law's hole (loader-rejected → raw times),
+print the lap-scale phantom the old book would show the next clean run, and
+prove the clean-run no-op. The `ttsplitlap` mutant (the guard dies) reddens
+the write pin.
 
 ## Ghost of the best run (#6861 item 1) — the record runs beside you
 
