@@ -1773,8 +1773,9 @@ const SuperMarioGame = () => {
             plants: enemies.filter(e => e.type === 'plant' && e.alive).length,
             plantOut: enemies.reduce((m, e) => (e.type === 'plant' && e.alive && e.h > m) ? e.h : m, 0),
             // #10394: star telemetry for live proofs — window ticks left and
-            // stars in flight
-            star: mario ? mario.star : 0, stars: stars.length }))
+            // stars in flight; marioX drives the approach timing of proofs
+            star: mario ? mario.star : 0, stars: stars.length,
+            marioX: mario ? Math.round(mario.x) : -1 }))
 
         return () => {
             unexposeFeedbackState()
