@@ -500,6 +500,10 @@ const GrindCityGame = () => {
     const modeRef = useRef('run')
     const keysRef = useRef({})
     // HUD element refs (written imperatively at 60 Hz; JSX attaches them)
+    // #10455 — the pause ledger snapshot: the frame loop mutates it every
+    // frame off the same bytes the cut chips read (read = commit); the pause
+    // sheet renders it verbatim when '?' opens it.
+    const runInfoRef = useRef(null)
     const hud = useRef({
         score: { current: null }, time: { current: null }, combo: { current: null },
         msg: { current: null }, mult: { current: null }, flash: { current: null },
@@ -1389,6 +1393,13 @@ const GrindCityGame = () => {
         let shareFlashT = 0
         let shareText = ''
         let lastShareCode = null
+        // #10455 (squad slice — HUD density): show-on-change timers for the
+        // chips the pause ledger now carries — gems flash on collection, the
+        // word hint rides 3 s when the word moves house, the objective arrow
+        // re-aims 2.5 s on a new target. World seconds (pdt84), like kickT.
+        let gemShowT75 = 0, prevGems75 = -1
+        let smoveShowT75 = 0, smoveTag75 = null
+        let nxShowT75 = 0, nxTargetKey75 = null
         if (storedBank) {
             bestLine = { score: storedBank.score, letters: storedBank.letters, won: storedBank.won }
             bestSeed = storedBank.seed
@@ -4936,7 +4947,8 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     : `CHALLENGE \u2713 ${objs.length}/${objs.length}`
                 el.style.color = goal ? '#8fd3ff' : '#ffd35e'
                 el.style.borderColor = goal ? 'rgba(143,211,255,.5)' : 'rgba(255,211,94,.7)'
-                el.style.opacity = st.mode === 'run' && st.phase === 'play' ? '0.85' : '0'
+                // #10455 — the goal list rides the pause ledger; zero ink.
+                el.style.opacity = '0'
             }
             // spot sentence tell (#3941 slice 21): the ONE chip — it reads the
             // same spotArmed/spotOut/spotDone flags the payout gates by
@@ -4973,7 +4985,8 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     : `${topRung ? '\u{1F451} ' : ''}STAGE ${st.stage + 1}/${STAGES.length} \u00b7 ${sg.short}`
                 el.style.color = st.stageClear ? '#7dffb0' : topRung ? '#ffd700' : '#ffd35e'
                 el.style.borderColor = st.stageClear ? 'rgba(125,255,176,.6)' : topRung ? 'rgba(255,215,0,.8)' : 'rgba(255,211,94,.5)'
-                el.style.opacity = st.mode === 'run' && st.phase === 'play' ? '0.85' : '0'
+                // #10455 — the stage tell rides the pause ledger; zero ink.
+                el.style.opacity = '0'
             }
             // rival ghost tell (#3941 slice 6): the ONE chip — it reads the
             // ghost sim's live score/letters (the same numbers the verdict pays
@@ -5018,7 +5031,9 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         : `RIVAL ${ghostSim.score} \u00b7 ${rl}/5${close ? ' \u00b7 CLOSE' : ''} \u00b7 ${raceReadText(rd)}${pace ? ` \u00b7 ${pace.word}` : ''}`
                     el.style.color = !rd ? '#ff9de2' : rd.lead === 'AHEAD' ? '#7dffb0' : rd.lead === 'BEHIND' ? '#ff6b6b' : '#ff9de2'
                     el.style.borderColor = !rd ? 'rgba(255,157,226,.6)' : rd.lead === 'AHEAD' ? 'rgba(125,255,176,.6)' : rd.lead === 'BEHIND' ? 'rgba(255,107,107,.6)' : 'rgba(255,157,226,.6)'
-                    el.style.opacity = close && !ghostSim.done ? (0.78 + 0.22 * Math.abs(Math.sin(performance.now() / 160))).toFixed(3) : '0.85'
+                    // #10455 — the rival chip rides the pause ledger; the race's
+                    // VOICE stays (the pings above are audio, not ink).
+                    el.style.opacity = '0'
                     if (close && !prevGhostProx && ghostPingCd <= 0) {
                         AC.playTone(1180, 0.05, 'square', 0.05); AC.playTone(1480, 0.07, 'square', 0.05, 0.05)
                         ghostPingCd = 90
@@ -5146,10 +5161,22 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     b.style.color = col
                     b.style.transform = `scale(${sc.toFixed(3)})`
                 })
+                // #10455 — the chip rides only its change moments: the reveal
+                // kick and the lease card's spell; the rest of the run the
+                // pause ledger carries the word (mounted, zero ink).
+                hud.letters.current.style.opacity = (kickT > 0 || leaseCallT > 0) ? '1' : '0'
             }
             // #3941 slice 61 — the word moves house: name this session's spot
             // for S so the player reads WHY the strip lights earlier or later.
-            if (hud.smove.current) hud.smove.current.textContent = 'WORD @ ' + sessionTagAt(st.seed)
+            if (hud.smove.current) {
+                const tag75 = sessionTagAt(st.seed)
+                if (smoveTag75 !== tag75) { smoveTag75 = tag75; smoveShowT75 = 3 }
+                if (smoveShowT75 > 0) smoveShowT75 = Math.max(0, smoveShowT75 - pdt84)
+                hud.smove.current.textContent = 'WORD @ ' + tag75
+                // #10455 — the word hint rides only the change: 3 world seconds
+                // when the word moves house, then the pause ledger carries it.
+                hud.smove.current.style.opacity = smoveShowT75 > 0 ? '1' : '0'
+            }
             // #3941 slice 74 — MOVERS TEACH legend: rides at full while the card
             // spells (the colours to decode are on screen), then fades over the
             // last 0.7 s of its 4 s ride past the card.
@@ -5163,12 +5190,19 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             if (hud.gap.current) {
                 const gapLive74 = !st.gapDone && leaseCallT <= 0 && nxGap74
                 hud.gap.current.style.color = st.gapDone ? '#ffd35e' : gapLive74 ? '#7dffb0' : 'rgba(255,255,255,.35)'
-                hud.gap.current.style.opacity = gapLive74 ? (0.72 + 0.28 * Math.sin(clock * 5)).toFixed(3) : '1'
+                // #10455 — the gap line lives on the pause ledger now; the
+                // chip stays mounted (data-q law) at zero ink in play.
+                hud.gap.current.style.opacity = '0'
             }
             if (hud.tgt.current) hud.tgt.current.style.color = st.goalsDone.score ? '#ffd35e' : (st.score >= SCORE_GOAL ? '#ffd35e' : 'rgba(255,255,255,.5)')
             if (hud.gem.current) {
-                hud.gem.current.textContent = `\u25C6 GEMS ${st.gems}/${st.gemTotal}`
+                if (st.gems !== prevGems75) { prevGems75 = st.gems; gemShowT75 = 2.5 }
+                if (gemShowT75 > 0) gemShowT75 = Math.max(0, gemShowT75 - pdt84)
+                hud.gem.current.textContent = `◆ GEMS ${st.gems}/${st.gemTotal}`
                 hud.gem.current.style.color = st.gems > 0 ? '#7dffb0' : 'rgba(255,255,255,.35)'
+                // #10455 — the gem count appears only when it changes (the
+                // collection flash); the pause ledger carries the tally.
+                hud.gem.current.style.opacity = gemShowT75 > 0 ? '1' : '0'
             }
             // #3941 slice 56 — objective arrow (THPS's screen hardware): the
             // glyph turns to the SCREEN bearing of the next objective — both
@@ -5191,8 +5225,45 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     el.querySelector('[data-q="next-arrow-label"]').textContent =
                         nxT.d < 3 ? `NEXT ${nxT.k}` : `NEXT ${nxT.k} \u00b7 ${Math.round(nxT.d)} m`
                     el.style.color = nxT.kind === 'gap' ? '#7dffb0' : '#ffd35e'
-                    el.style.opacity = '0.9'
-                } else el.style.opacity = '0'
+                    // #10455 — the arrow appears only when the target changes
+                    // (a letter banks, the word moves, the trench is last): a
+                    // 2.5 s re-aim, then the pause ledger carries NEXT.
+                    const key75 = nxT.kind + ':' + nxT.k
+                    if (key75 !== nxTargetKey75) { nxTargetKey75 = key75; nxShowT75 = 2.5 }
+                    if (nxShowT75 > 0) nxShowT75 = Math.max(0, nxShowT75 - pdt84)
+                    el.style.opacity = nxShowT75 > 0 ? '0.9' : '0'
+                } else { nxTargetKey75 = null; nxShowT75 = 0; el.style.opacity = '0' }
+            }
+            // #10455 — the pause ledger: the run's reference read, snapshotted
+            // every frame off the same bytes the cut chips read (read = commit).
+            if (!runInfoRef.current) runInfoRef.current = { title: 'RUN INFO', rows: [] }
+            {
+                const rows75 = runInfoRef.current.rows
+                const put75 = (i, text, n, color) => {
+                    while (rows75.length <= i) rows75.push({ text: '', n: 0, color: '#fff' })
+                    rows75[i].text = text
+                    rows75[i].n = n
+                    rows75[i].color = color
+                }
+                let r75 = 0
+                const banked75 = Object.keys(st.letters).length
+                put75(r75++, `WORD S-K-A-T-E · ${banked75}/5 BANKED`, banked75, '#ffd35e')
+                put75(r75++, `WORD @ ${sessionTagAt(st.seed)}`, 0, '#ffd35e')
+                put75(r75++, st.gapDone ? 'GAP OF THE DAY ✓' : 'GAP OF THE DAY · OPEN', 0, st.gapDone ? '#ffd35e' : 'rgba(255,255,255,.5)')
+                put75(r75++, `SCORE TARGET ${SCORE_GOAL}${st.score >= SCORE_GOAL ? ' ✓' : ''}`, 0, st.score >= SCORE_GOAL ? '#ffd35e' : 'rgba(255,255,255,.5)')
+                put75(r75++, `GEMS ${st.gems}/${st.gemTotal}`, st.gems, '#7dffb0')
+                const sg75 = STAGES[st.stage] ?? STAGES[0]
+                put75(r75++, `STAGE ${st.stage + 1}/${STAGES.length} · ${sg75.short}${st.stageClear ? ' ✓' : ''}`, 0, st.stageClear ? '#7dffb0' : '#ffd35e')
+                const objs75 = STAGES[st.stage]?.objs ?? CHALLENGES
+                const goal75 = st.chal < objs75.length ? objs75[st.chal] : null
+                const prog75 = st.objProgress && st.objProgress.need > 1 ? ` ${st.objProgress.have}/${st.objProgress.need}` : ''
+                put75(r75++, goal75 ? `GOAL ${st.chal + 1}/${objs75.length} · ${goal75.short}${prog75}` : `CHALLENGE ✓ ${objs75.length}/${objs75.length}`, 0, goal75 ? '#8fd3ff' : '#ffd35e')
+                if (ghostSim && !attractMode && !replayMode && screenRef.current === 'play') {
+                    put75(r75++, ghostSim.done ? `RIVAL ✓ ${ghostSim.score}` : `RIVAL ${ghostSim.score} · ${Object.keys(ghostSim.letters).length}/5`, 0, '#ff9de2')
+                }
+                if (nxT) put75(r75++, `NEXT · ${nxT.k}${nxT.d >= 3 ? ` · ${Math.round(nxT.d)} m` : ''}`, 0, nxT.kind === 'gap' ? '#7dffb0' : '#ffd35e')
+                if (st.chain > 0) put75(r75++, `LINE ${st.chainPts}×${st.mult}`, 0, '#ffd35e')
+                rows75.length = r75
             }
             if (hud.speed.current) hud.speed.current.textContent = `SPEED ${replaySpeed}\u00d7${orbitOn ? ' \u27f3 ORBIT' : ''}`
             // #3374: a sub-2 s near-miss replay wears its own badge — the run was
@@ -6309,10 +6380,10 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             {/* #3941 slice 71 — the spell target: inline-block so
                                 the reveal kick (transform scale) applies; the view
                                 loop lights these boxes as the card spells. */}
-                            <div ref={hud.letters} data-q="letters-chip" className="font-bold tracking-[0.2em]">
+                            <div ref={hud.letters} data-q="letters-chip" className="font-bold tracking-[0.2em]" style={{ opacity: 0 }}>
                                 <b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">S</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">K</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">A</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">T</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">E</b>
                             </div>
-                            <div ref={hud.smove} data-q="session-spot" className="text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e]/85" />
+                            <div ref={hud.smove} data-q="session-spot" className="text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e]/85" style={{ opacity: 0 }} />
                             {/* #3941 slice 74 — MOVERS TEACH: the chip's colour
                                 language in one line, riding from the lease card
                                 through +4 s, then out of the way. */}
@@ -6320,8 +6391,8 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                 <span className="text-[#ff8a3d]">■ MOVED</span><span className="text-white/50"> · </span><span className="text-[#7dffb0]">■ HELD</span>
                             </div>
                             <div ref={hud.gap} className="font-bold">◇ GAP OF THE DAY</div>
-                            <div ref={hud.tgt} className="font-bold">◇ SCORE {SCORE_GOAL}</div>
-                            <div ref={hud.gem} className="font-bold" />
+                            <div ref={hud.tgt} className="font-bold" style={{ opacity: 0 }}>◇ SCORE {SCORE_GOAL}</div>
+                            <div ref={hud.gem} className="font-bold" style={{ opacity: 0 }} />
                             {/* #3941 slice 56 — the objective arrow: the glyph spins to
                                 the screen bearing of the nearest objective, the label
                                 names it and its range. Letter while uncollected, gold
@@ -6922,7 +6993,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 </div>
             )}
             <VirtualControls visible={screen === 'play' && !paused} />
-            {paused && <PauseOverlay game={entry} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
+            {paused && <PauseOverlay game={entry} ledger={runInfoRef.current} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
         </div>
     )
 }
