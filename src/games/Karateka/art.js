@@ -188,6 +188,48 @@ export function paintGorge(ctx, W, H, t) {
     g.addColorStop(1, PAL.gorge)
     ctx.fillStyle = g
     ctx.fillRect(0, top, W, H - top)
+    // the near wall (#10477): rock shelves receding into the fall — flat pixel
+    // bands stepping down and darker, each wearing a jagged dusk-lit lip that
+    // is warmer under the sun's column, so the chasm reads as depth instead of
+    // a void. Jags and breaks are deterministic (the *7919 register ridgeLine
+    // and the plank grain use), never Math.random; the shelf is behind the
+    // bridge, which paintWorld draws over it.
+    const sunX = W * 0.68
+    const shelfY = [127, 141, 157]
+    const shelfBody = [PAL.rimDark, '#1a0e0c', '#130909']
+    const shelfLip = [PAL.rimRock, '#241708', '#180d08']
+    for (let s = 0; s < shelfY.length; s++) {
+        const sy = shelfY[s]
+        ctx.fillStyle = shelfBody[s]
+        ctx.fillRect(0, sy, W, H - sy)
+        // jagged lip: 8px steps with 0-2px of relief from a deterministic hash
+        ctx.fillStyle = shelfLip[s]
+        for (let x = 0; x < W; x += 8) {
+            const j = (x * 7919 + s * 104729) % 3
+            ctx.fillRect(x, sy - j, 8, 2)
+        }
+        // the lit lip: warm segments near the sun's column, dimmer with depth
+        const lit = 0.1 - s * 0.03
+        for (let x = 0; x < W; x += 8) {
+            const d = Math.abs(x + 4 - sunX)
+            if (d < 90 && (x * 7919 + s * 6151) % 5 !== 0) {
+                ctx.fillStyle = 'rgba(255,170,90,' + (lit * (1 - d / 90)).toFixed(3) + ')'
+                ctx.fillRect(x, sy - ((x * 7919 + s * 104729) % 3), 8, 1)
+            }
+        }
+    }
+    // the sun's shaft falling into the chasm, shimmering like the haze bands
+    const shaft = ctx.createLinearGradient(0, top, 0, H)
+    shaft.addColorStop(0, 'rgba(255,160,60,' + (0.1 + Math.sin(t * 0.013) * 0.02).toFixed(3) + ')')
+    shaft.addColorStop(1, 'rgba(255,120,40,0)')
+    ctx.fillStyle = shaft
+    ctx.beginPath()
+    ctx.moveTo(sunX - 14, top)
+    ctx.lineTo(sunX + 14, top)
+    ctx.lineTo(sunX + 34, H)
+    ctx.lineTo(sunX - 34, H)
+    ctx.closePath()
+    ctx.fill()
     // dust specks falling, deterministic from t
     ctx.fillStyle = 'rgba(190,120,70,0.35)'
     for (let i = 0; i < 12; i++) {
