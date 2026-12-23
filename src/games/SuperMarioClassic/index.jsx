@@ -298,14 +298,20 @@ const PLANT_CYCLE = PLANT_RISE + PLANT_OUT + PLANT_SINK + PLANT_GONE
 
 // ---- Starman (#10394) -----------------------------------------------------
 // The cart's invincible form: one brick per level hides a star (1-1: the
-// upper tier's left brick; 1-2: the upper row's middle brick — both a plain
-// jump's head-hit away, the cart's hide-in-a-brick rule). Touching the star
-// opens a ~10 s window (600 ticks): enemy contact kills, its own fast
-// arpeggio loop plays through the AudioController, and pits and the clock
-// still kill — the window is enemy immunity, not a force field.
+// first cluster's left lower brick; 1-2: the first brick after the opening
+// ? block — the cart's hide-in-a-brick rule, but the slot must be a brick a
+// plain jump's head-hit actually reaches: the two-tier clusters shield their
+// upper rows, so the star lives in the lower row). The star pops out and
+// WALKS off the brick like the build's mushrooms — a star that bounced in
+// place on the brick could never be grabbed (the head-bump parks Mario's
+// head under it, and the cluster rows pocket it). Touching the star opens a
+// ~10 s window (600 ticks): enemy contact kills, its own fast arpeggio loop
+// plays through the AudioController, and pits and the clock still kill — the
+// window is enemy immunity, not a force field.
 const STAR_TICKS = 600
 const STAR_W = 12, STAR_H = 14
-const STAR_HOP = -5.4           // the bounce it leaves the block with
+const STAR_WALK = 1.1           // it leaves the block walking, mushroom-style
+const STAR_HOP = -5.4           // the hop, but only on ground-level solids
 const STAR_GRAV = 0.35
 // The window's music: one fast pentatonic run (up-cell, down-cell), a note
 // every STAR_MUSIC_STEP ticks — the era's drive, synthesized, no assets.
@@ -543,11 +549,13 @@ const SuperMarioGame = () => {
                 // #10394 star slots: the cart hides one brick per level. The
                 // star pops out and the brick stays — the cart's item-brick
                 // rule — and a spent slot is a plain brick from then on.
-                const starSlot = (level.id === '1-1' && c === 20 && r === 5) ||
-                    (level.id === '1-2' && c === 23 && r === 5)
+                const starSlot = (level.id === '1-1' && c === 20 && r === 9) ||
+                    (level.id === '1-2' && c === 17 && r === 9)
                 if (starSlot && !starTaken.has(`${level.id}:${c}:${r}`)) {
                     starTaken.add(`${level.id}:${c}:${r}`)
-                    stars.push({ x: c * TILE + 2, y: r * TILE, w: STAR_W, h: STAR_H, emerging: STAR_H, vy: 0, taken: false })
+                    // walks away from whoever bumped it, mushroom-style
+                    const away = (mario.x + mario.w / 2) < (c * TILE + 2 + STAR_W / 2)
+                    stars.push({ x: c * TILE + 2, y: r * TILE, w: STAR_W, h: STAR_H, emerging: STAR_H, vy: 0, vx: away ? STAR_WALK : -STAR_WALK, taken: false })
                     audioController.playSweep(500, 1400, 0.4, 'square', 0.13)
                 } else if (mario.big) breakBrick(c, r)
                 else audioController.playTone(180, 0.05, 'square', 0.1)
@@ -870,7 +878,19 @@ const SuperMarioGame = () => {
                 st.y += st.vy
                 const r = Math.floor((st.y + st.h) / TILE)
                 const cl = Math.floor(st.x / TILE), cr = Math.floor((st.x + st.w - 1) / TILE)
-                for (let c = cl; c <= cr; c++) if (solidAt(c, r)) { st.y = r * TILE - st.h; st.vy = STAR_HOP; break }
+                for (let c = cl; c <= cr; c++) if (solidAt(c, r)) {
+                    st.y = r * TILE - st.h
+                    // hop only on ground-level solids: a star landing on a
+                    // brick row walks off its edge instead of bouncing into
+                    // the cluster's pocket (rows 5+9 wall it in up there)
+                    st.vy = r >= 10 ? STAR_HOP : 0
+                    break
+                }
+                st.x += st.vx
+                const mid = Math.floor((st.y + st.h / 2) / TILE)
+                if (st.vx > 0) { const c = Math.floor((st.x + st.w) / TILE); if (solidAt(c, mid)) { st.x = c * TILE - st.w; st.vx *= -1 } }
+                else { const c = Math.floor(st.x / TILE); if (solidAt(c, mid)) { st.x = (c + 1) * TILE; st.vx *= -1 } }
+                if (st.x < 0) { st.x = 0; st.vx = Math.abs(st.vx) }
                 if (overlap(mario, st)) { st.taken = true; takeStar() }
             }
             stars = stars.filter(st => !st.taken && st.y < VIEW_H + 40)
@@ -1773,8 +1793,11 @@ const SuperMarioGame = () => {
             plants: enemies.filter(e => e.type === 'plant' && e.alive).length,
             plantOut: enemies.reduce((m, e) => (e.type === 'plant' && e.alive && e.h > m) ? e.h : m, 0),
             // #10394: star telemetry for live proofs — window ticks left and
-            // stars in flight; marioX drives the approach timing of proofs
+            // stars in flight; marioX drives the approach timing of proofs;
+            // foes = alive non-plant enemies (the flip-kill proof reads it)
             star: mario ? mario.star : 0, stars: stars.length,
+            foes: enemies.filter(e => e.alive && e.type !== 'plant').length,
+            starX: stars.length ? Math.round(stars[0].x) : -1,
             marioX: mario ? Math.round(mario.x) : -1 }))
 
         return () => {
