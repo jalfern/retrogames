@@ -30,6 +30,7 @@ const MUTATE_MUSIC = args.includes('--mutate-music')
 const MUTATE_WHO = args.includes('--mutate-who')
 const MUTATE_ZIG = args.includes('--mutate-zig')
 const MUTATE_CULL = args.includes('--mutate-cull')
+const MUTATE_LANDMARK = args.includes('--mutate-landmark')
 const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
@@ -120,6 +121,25 @@ if (MUTATE_CULL) {
         if (cullmutat) {
             pull(SHARD)
             console.log('  ..    cull mutation restored')
+        }
+    })
+}
+// #10279: the landmark gate — kill the apply line and the gantry slab gate
+// (and its source pin) MUST report a FAIL.
+const LANDMARK_L = 'landmarkGroup.visible = !landmarkCullHit(cx, cz, landmarkGroup.userData.cull, band)'
+const LANDMARK_T = 'for (const t of landmarkTowers) t.visible = !camCullHit(cx, cz, t.userData.cull, true)'
+let landmarkmutat = false
+if (MUTATE_LANDMARK) {
+    const lsrc = readFileSync(SHARD, 'utf8')
+    if (!lsrc.includes(LANDMARK_L)) { console.error('MUTATE_LANDMARK: landmark apply line not found — probing stale code.'); process.exit(2) }
+    if (!lsrc.includes(LANDMARK_T)) { console.error('MUTATE_LANDMARK: tower apply line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, lsrc.replace(LANDMARK_L, 'landmarkGroup.visible = true').replace(LANDMARK_T, ''))
+    landmarkmutat = true
+    console.log('  ..    mutated: the landmark gate law is dead — the gantry slab gate MUST report a FAIL')
+    process.on('exit', () => {
+        if (landmarkmutat) {
+            pull(SHARD)
+            console.log('  ..    landmark mutation restored')
         }
     })
 }
@@ -2737,7 +2757,7 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
 // cull law hides a prop whose footprint + margin contains the camera; the
 // gates pin both directions: culled in the run-off, never on the line.
 {
-    const { camCullHit, camCulls, CAM_CULL_MARGIN_PX } = await import('../src/games/CometDriftHD/scenery.js')
+    const { camCullHit, camCulls, CAM_CULL_MARGIN_PX, landmarkCullHit } = await import('../src/games/CometDriftHD/scenery.js')
     ok(CAM_CULL_MARGIN_PX === 50, 'the cull margin is the measured 50px — line-side props keep >=20px of headroom at the racing line')
     const pit = { x: 470, z: 0, r: 143 }
     ok(camCullHit(300, 0, pit) === true, 'the escape camera (run-off, 170px from the pit centre) culls the pit')
@@ -2749,7 +2769,7 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     ok(JSON.stringify(camCulls(300, 0, line)) === JSON.stringify(camCulls(300, 0, line)), 'the law is deterministic')
     const hd = readFileSync(SHARD, 'utf8')
     ok(hd.includes('ch.visible = !camCullHit(cx, cz, c, band)'), 'index.jsx applies the cull law to every prop group each frame')
-    ok(hd.includes('camCullHit, CULL_BIG_R, clampPx } from'), 'index.jsx imports the law from scenery.js')
+    ok(hd.includes('camCullHit, landmarkCullHit, CULL_BIG_R, clampPx } from'), 'index.jsx imports the law from scenery.js')
     ok(hd.includes('const band = Math.abs(nCull.lat) > clampPx + 2'), 'the band opens only past the sim wall clamp — on the line the no-pop law is byte-identical')
     // the pin-escape crane: scout repro (straight into Gulch's first sweeper)
     // pinned the kart at lat 220 and the clamped eye at 227 — inside the thin
@@ -2759,6 +2779,41 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     ok(hd.includes('needCrane = Math.max(0, top + 1.4 - (hp + baseUp))'), 'the crane lifts the eye 1.4u over the wall tops between camera and kart')
     const sc = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scenery.js'), 'utf8')
     ok(sc.includes('m.userData.cull = { x: e.wx, z: e.wz'), 'every prop group — primitives and shelf clones alike — carries its footprint circle')
+    // #10279: the landmark gate. SANDBANK's gantry straddles the line (towers
+    // +/-210px, deck +/-228px at 4.6u) and rides trackGroup — outside the
+    // props-only loop above — so a run-off escape pinned the eye against its
+    // steel (rayAt #9aa0a8 at 1-4u). Band-only: the run-off eye culls it, the
+    // line never pops it (the gate is the start structure, driven under).
+    ok(landmarkCullHit(0, 299, { x: 0, z: 0, r: 320 }, true) === true, 'the run-off escape eye (skirt ~320px on the line) culls the gantry')
+    ok(landmarkCullHit(0, 299, { x: 0, z: 0, r: 320 }, false) === false, 'on the line the gantry never culls — it is the start structure, driven under every lap')
+    ok(landmarkCullHit(0, 600, { x: 0, z: 0, r: 320 }, true) === false, 'run-off far past the line reads the gantry as scenery, not slab')
+    selectCourse('sandbank')
+    const gantryR = Math.max(wallLatAt(0, 1), wallLatAt(0, -1)) + 20
+    const seatLat = Math.max(wallLatAt(0, 1), wallLatAt(0, -1)) - 1
+    selectCourse('gulch')
+    ok(gantryR >= 300 && gantryR <= 340, `the gantry record's r is the skirt the eye can reach at the line (${gantryR})`)
+    ok(landmarkCullHit(0, seatLat, { x: 0, z: 0, r: gantryR }, true) === true, "the scout's seated run-off eye (wallLat-1) culls the gantry with the shipped record's r")
+    ok(hd.includes('landmarkGroup.visible = !landmarkCullHit('), 'index.jsx applies the band-only landmark law to the course landmark each frame')
+    ok(hd.includes("if (TRACK.landmark === 'gantry')"), 'only the gantry carries the landmark cull record — the dune notch and the arch legs already clear the run-off band')
+    ok(sc.includes('export const landmarkCullHit'), 'scenery.js exports the landmark law (pure data in, pure booleans out)')
+    // #10279 second law: the towers' footprint. The scout's disease pose was a
+    // wall-hug AT the line (seated sL-i12: 45px from the left tower centre,
+    // lat -186 — INSIDE the clamp band), so the band-only skirt law above does
+    // not reach it: the tower face itself is the slab. Band-independent
+    // footprint (r 60 + the 50 margin): the point-blank face culls at any lat,
+    // while a clean approach passes 210px between the towers and never pops.
+    const tower = { x: 0, z: 0, r: 60 }
+    ok(camCullHit(45, 0, tower, true) === true, "the scout's wall-hug eye (45px from a tower centre) culls that tower's face")
+    ok(camCullHit(109, 0, tower, true) === true, 'inside footprint+margin (110px) the tower face culls')
+    ok(camCullHit(111, 0, tower, true) === false, 'one px past footprint+margin the tower stands — the pop boundary is the measured reach')
+    ok(camCullHit(210, 0, tower, true) === false, 'a clean line approach passes 210px from each tower centre: the gate never pops on the line')
+    ok(camCullHit(45, 0, tower, false) === false, 'the thin tower record (r 60 < CULL_BIG_R) stands on the band-only path — the apply line passes band=true to make the footprint band-independent')
+    ok(hd.includes('for (const t of landmarkTowers) t.visible = !camCullHit(cx, cz, t.userData.cull, true)'), 'index.jsx applies the band-independent tower footprint law each frame')
+    ok(hd.includes("t.userData.cull = { x: p0.x + ux * s * 210, z: p0.y + uy * s * 210, r: 60 }"), 'each tower record sits on its own world centre (line +/- perp*210) with the face-reach r')
+    ok(hd.includes("lm.getObjectByName('gantryTowerL')"), 'index.jsx hangs the records on the named tower meshes')
+    const scn = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scene.js'), 'utf8')
+    ok(scn.includes("t.name = s < 0 ? 'gantryTowerL' : 'gantryTowerR'"), 'buildGantry names the towers so the records can find them')
+    ok(scn.includes('t.add(foot)'), 'the foot rides as a tower child — hiding a tower hides its foot, no floating plinth')
 }
 
 // ---- #8535: the named chain readout pins --------------------------------

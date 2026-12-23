@@ -219,6 +219,21 @@ export const camCullHit = (cx, cz, c, band = false) => {
 }
 export const camCulls = (cx, cz, props, band = false) => props.map((c) => camCullHit(cx, cz, c, band))
 
+// ---- #10279: the landmark gate law --------------------------------------------
+// The #8285 loop walks propsGroup only — but one landmark STRADDLES the racing
+// line: SANDBANK's start gantry. Its towers stand at +/-210px and the deck
+// spans +/-228px at 4.6u, both inside the run-off band the chase camera
+// escapes into (#8542 parks the eye at wallLat+20, ~320px at the line): an
+// escape or spin-pin past the line drags the eye point-blank into the steel
+// (scout repro: seated run-off at idx 12/24/32, rayAt reads #9aa0a8 at 1-4u
+// across the frame) and the road disappears. The gantry therefore carries a
+// cull record like any prop — centred on the line, r the skirt the eye can
+// reach — but the law is band-only: on the line the gate is the start
+// structure, driven under every lap, so camCullHit's no-band path is never
+// consulted there and the no-pop law holds byte-identical. Pure data in, pure
+// booleans out — index.jsx applies it to the landmark group each tick.
+export const landmarkCullHit = (cx, cz, c, band = false) => (band ? camCullHit(cx, cz, c, true) : false)
+
 // clearance test in px: a prop footprint r must be clear of every track point
 // AND outside the sim clamp. Returns the centre in px or null if it collides.
 function place(i, side, off, r) {
