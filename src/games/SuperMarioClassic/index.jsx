@@ -240,8 +240,12 @@ const LEVEL_2 = buildLevel({
     id: '1-2', cols: 176, bg: 'under', exitCol: 168,
     build(a) {
         a.ground(0, 175)
-        for (const [c1, c2] of [[30, 31], [58, 59], [90, 91], [120, 121]])
+        for (const [c1, c2] of [[30, 31], [58, 59], [90, 91], [120, 121], [152, 163]])
             for (let c = c1; c <= c2; c++) { a.set(c, 13, EMPTY); a.set(c, 14, EMPTY) }
+        // #10428: the cart's 1-2 end gap keeps a 4-col mid platform between its
+        // two lifts — the red Koopa paces it, and it is the stepping stone that
+        // keeps the 12-col gap jumpable without ever boarding a lift.
+        for (let c = 156; c <= 159; c++) { a.set(c, 13, GROUND); a.set(c, 14, GROUND) }
         // brick ceiling
         a.row(0, 175, 2, BRICK)
         // early blocks
@@ -274,6 +278,9 @@ const LEVEL_2 = buildLevel({
         { type: 'koopa', c: 80 }, { type: 'goomba', c: 95 }, { type: 'goomba', c: 102 },
         { type: 'koopa', c: 112 }, { type: 'goomba', c: 130 }, { type: 'goomba', c: 131 },
         { type: 'koopa', c: 150 },
+        // #10428: the one red Koopa — the cart's 1-2 guardian, pacing the
+        // island between the two lifts (the kart lesson: reds turn at ledges)
+        { type: 'koopa', c: 157, red: true, vx: 0.6 },
     ],
     // Piranha plants (#10383): the cart's 1-2 keeps plants on its pipes; this
     // build's 1-2 carries three — the early pipe, the late pipe and the exit
@@ -282,6 +289,12 @@ const LEVEL_2 = buildLevel({
     // pipe is where he descends, and the descend state freezes every enemy —
     // the gate plus the freeze are what keep the plant home through the sink.
     plants: [{ c: 35, delay: 0 }, { c: 128, delay: 45 }, { c: 168, delay: 90 }],
+    // #10428: the two lifts — the left one descends, the right one ascends,
+    // counter-phase forever (the cart's cadence). Both travel the same 120px
+    // at the same speed, so their periods are identical and the ride is
+    // rhythm, not luck. Top 80 clears big Mario's head under the ceiling;
+    // bottom 200 sits 8px above the ground surface.
+    lifts: [{ c: 153, dir: 1 }, { c: 160, dir: -1 }],
     decor: { clouds: [], bushes: [] },
 })
 
@@ -416,6 +429,9 @@ const SuperMarioGame = () => {
         let runLatch = false
         let particles = []
         let popups = []
+        // #10428: the two lifts of 1-2's end gap — rebuilt by loadLevel from
+        // the level def (1-1 has none, so the array stays empty there).
+        let lifts = []
         // #10405: the pipe descent's script — the phase machine, its timer,
         // the pipe geometry derived from the grid at trigger time, and the
         // pose Mario steps from. 'none' whenever the descent is not running.
@@ -444,7 +460,10 @@ const SuperMarioGame = () => {
                 type: e.type,
                 x: e.c * TILE, y: (13 * TILE) - (e.type === 'koopa' ? 24 : 16),
                 w: 14, h: e.type === 'koopa' ? 24 : 16,
-                vx: -0.6, vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false,
+                vx: e.vx || -0.6, vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false,
+                // #10428: the red flag — only the island Koopa carries it;
+                // reds turn at ledges, greens and shells walk off.
+                red: !!e.red,
             }))
             // Piranha plants (#10383): spawn derived from the grid — scan the
             // spawn column for the pipe top so moving a pipe can never desync
@@ -460,6 +479,16 @@ const SuperMarioGame = () => {
                     t: 0, delay: p.delay, alive: true, flip: false, squash: 0,
                 })
             }
+            // #10428: the lifts rebuild from the level def each load — the
+            // left one starts waiting at the top, the right one at the bottom,
+            // so the first approach reads as the cart's counter-phase cadence.
+            // Top 80: big Mario (h 28) on it has his head at 52, clear of the
+            // row-2 ceiling bricks (32-48). Bottom 200: 8px above the ground
+            // surface, so boarding from the island is a small hop, not a leap.
+            lifts = (level.lifts || []).map(l => ({
+                x: l.c * TILE, y: l.dir > 0 ? 80 : 200, w: 32, h: 8,
+                dir: l.dir, top: 80, bottom: 200, speed: 0.75,
+            }))
             coinsArr = (level.coinArcs || []).map(cc => ({
                 x: cc.c * TILE + 4, y: cc.r * TILE + 4, w: 8, h: 8, taken: false, anim: Math.random() * 6,
             }))
@@ -740,6 +769,7 @@ const SuperMarioGame = () => {
             firePressed = false
             particles = []
             popups = []
+            lifts = []   // #10428: the coda has no lifts — the gap is behind
             exitPhase = 'none'
             state = 'play'
         }
@@ -784,6 +814,15 @@ const SuperMarioGame = () => {
             const mid = Math.floor((e.y + e.h / 2) / TILE)
             if (e.vx > 0) { const c = Math.floor((e.x + e.w) / TILE); if (solidAt(c, mid)) { e.x = c * TILE - e.w; e.vx *= -1 } }
             else if (e.vx < 0) { const c = Math.floor(e.x / TILE); if (solidAt(c, mid)) { e.x = (c + 1) * TILE; e.vx *= -1 } }
+            // #10428: the cart's ledge rule — a red Koopa turns at the edge of
+            // its platform instead of walking off. Greens and kicked shells
+            // keep the old behavior (they fall). Only checked while grounded
+            // (vy === 0 after the snap above), so nothing flips mid-air.
+            if (e.red && !e.shell && e.vy === 0) {
+                const aheadC = e.vx > 0 ? Math.floor((e.x + e.w + 1) / TILE) : Math.floor((e.x - 1) / TILE)
+                const belowR = Math.floor((e.y + e.h + 1) / TILE)
+                if (!solidAt(aheadC, belowR)) e.vx *= -1
+            }
             if (e.x < 0) { e.x = 0; e.vx *= -1 }
         }
 
@@ -874,6 +913,27 @@ const SuperMarioGame = () => {
             timerAcc++
             if (timerAcc >= 24) { timerAcc = 0; timer--; if (timer <= 0) die() }
 
+            // ---- Lifts (#10428) ----
+            // Each lift travels its 120px span at 0.75 px/tick and wraps at
+            // the ends — the cart's endless cadence, both periods equal.
+            // Riding is checked first (feet on the lip, x-overlap, not
+            // rising); the rider then takes the lift's exact displacement,
+            // which carries him through a wrap jump too. The landing snap
+            // after collideY() re-glues him every tick, so a descending lift
+            // never outruns gravity (0.75 < the snap band) and an ascending
+            // one never leaves him floating.
+            for (const l of lifts) {
+                const riding = mario.vy >= 0 &&
+                    mario.x + mario.w > l.x && mario.x < l.x + l.w &&
+                    Math.abs(mario.y + mario.h - l.y) <= 2
+                const oy = l.y
+                let ny = l.y + l.dir * l.speed
+                if (l.dir > 0 && ny >= l.bottom) ny = l.top
+                else if (l.dir < 0 && ny <= l.top) ny = l.bottom
+                l.y = ny
+                if (riding) mario.y += ny - oy
+            }
+
             // ---- Mario horizontal ----
             const accel = keys.run ? RUN_ACCEL : WALK_ACCEL
             const maxSpd = keys.run ? RUN_MAX : WALK_MAX
@@ -898,6 +958,22 @@ const SuperMarioGame = () => {
             mario.onGround = false
             mario.x += mario.vx; collideX()
             mario.y += mario.vy; collideY()
+
+            // #10428: landing on a lift — one-way platform: only a fall (or
+            // rest) lands on it, a rising jump passes through from below.
+            // The band (h + vy + 1) is wider than MAX_FALL, so nothing
+            // tunnels at top speed. Landing resets the stomp chain, as the
+            // grid snap does.
+            for (const l of lifts) {
+                if (mario.vy >= 0 &&
+                    mario.x + mario.w > l.x && mario.x < l.x + l.w &&
+                    mario.y + mario.h >= l.y && mario.y + mario.h <= l.y + l.h + mario.vy + 1) {
+                    mario.y = l.y - mario.h
+                    mario.vy = 0
+                    mario.onGround = true
+                    mario.stompChain = 0
+                }
+            }
 
             // fall in pit
             if (mario.y > VIEW_H + 40) { die(); return }
@@ -1542,28 +1618,33 @@ const SuperMarioGame = () => {
 
         const drawKoopa = (e) => {
             const x = px(e.x), y = px(e.y)
+            // #10428: the red Koopa — the cart's 1-2 guardian — wears
+            // Mario's reds on shell and rim; skin, eyes and feet keep the
+            // shared grammar. No new palette entries.
+            const shellC = e.red ? C.marioRed : C.koopaShell
+            const rimC = e.red ? C.marioRedDark : C.koopaShellDark
             if (e.shell) {
-                ctx.fillStyle = C.koopaShell; ctx.fillRect(x + 1, y + 2, 13, 10)
-                ctx.fillStyle = C.koopaShellDark; ctx.fillRect(x + 2, y + 2, 11, 2); ctx.fillRect(x + 1, y + 10, 13, 2)
+                ctx.fillStyle = shellC; ctx.fillRect(x + 1, y + 2, 13, 10)
+                ctx.fillStyle = rimC; ctx.fillRect(x + 2, y + 2, 11, 2); ctx.fillRect(x + 1, y + 10, 13, 2)
                 ctx.fillStyle = C.koopaSkin; ctx.fillRect(x + 3, y + 5, 8, 4)
                 ctx.fillStyle = C.koopaSkinShade; ctx.fillRect(x + 3, y + 7, 8, 2) // belly shade
-                ctx.fillStyle = C.koopaShellDark; ctx.fillRect(x + 6, y + 5, 1, 4)
+                ctx.fillStyle = rimC; ctx.fillRect(x + 6, y + 5, 1, 4)
                 return
             }
             const step = Math.floor(e.anim / 8) % 2
             const face = e.vx > 0 ? 1 : -1
             ctx.save(); ctx.translate(x + 7, y); ctx.scale(face, 1); ctx.translate(-7, 0)
             // shell
-            ctx.fillStyle = C.koopaShell; ctx.fillRect(1, 8, 12, 10)
-            ctx.fillStyle = C.koopaShellDark; ctx.fillRect(2, 8, 10, 2); ctx.fillRect(1, 16, 12, 2) // top rim + bottom lip
+            ctx.fillStyle = shellC; ctx.fillRect(1, 8, 12, 10)
+            ctx.fillStyle = rimC; ctx.fillRect(2, 8, 10, 2); ctx.fillRect(1, 16, 12, 2) // top rim + bottom lip
             ctx.fillStyle = C.koopaSkin; ctx.fillRect(4, 11, 6, 4)
             ctx.fillStyle = C.koopaSkinShade; ctx.fillRect(4, 13, 6, 2) // belly shade
             // head
             ctx.fillStyle = C.koopaSkin; ctx.fillRect(8, 0, 6, 7)
             ctx.fillStyle = C.white; ctx.fillRect(10, 2, 2, 2) // eye white
             ctx.fillStyle = C.black; ctx.fillRect(11, 2, 1, 2) // pupil
-            ctx.fillStyle = C.koopaShellDark; ctx.fillRect(12, 4, 2, 1) // mouth
-            ctx.fillStyle = C.koopaShellDark; ctx.fillRect(8, 6, 4, 1)
+            ctx.fillStyle = rimC; ctx.fillRect(12, 4, 2, 1) // mouth
+            ctx.fillStyle = rimC; ctx.fillRect(8, 6, 4, 1)
             // feet
             ctx.fillStyle = C.koopaSkin
             if (step === 0) { ctx.fillRect(1, 18, 5, 2); ctx.fillRect(8, 18, 5, 2) }
@@ -1825,6 +1906,19 @@ const SuperMarioGame = () => {
                 }
             }
 
+            // #10428: the lifts — the brick grammar's own platform: a 2px
+            // sunlit lip on top, the ground body, a dark under-lip and two
+            // rivets. Drawn over the tiles, under the entities.
+            for (const l of lifts) {
+                const sx = px(l.x - cam)
+                if (sx > -40 && sx < VIEW_W) {
+                    ctx.fillStyle = C.ground; ctx.fillRect(sx, l.y, l.w, l.h)
+                    ctx.fillStyle = C.groundLight; ctx.fillRect(sx, l.y, l.w, 2)
+                    ctx.fillStyle = C.groundDark; ctx.fillRect(sx, l.y + l.h - 2, l.w, 2)
+                    ctx.fillRect(sx + 6, l.y + 3, 2, 2); ctx.fillRect(sx + 24, l.y + 3, 2, 2)
+                }
+            }
+
             // entities
             for (const co of coinsArr) if (!co.taken) drawCoin({ x: co.x - cam, y: co.y, anim: co.anim })
             for (const s of shrooms) drawShroom({ x: s.x - cam, y: s.y })
@@ -1968,13 +2062,28 @@ const SuperMarioGame = () => {
                 probe: () => ({
                     state, exitPhase, levelIndex, levelId: level.id, coda: !!level.coda,
                     marioX: mario ? Math.round(mario.x) : -1, marioY: mario ? Math.round(mario.y) : -1,
+                    marioH: mario ? mario.h : 0,
+                    marioFeet: mario ? Math.round(mario.y + mario.h) : -1,
                     cameraX: Math.round(cameraX), lives, score,
+                    // #10428: lift + guardian telemetry — each lift's y in
+                    // level order, and the red Koopa's patrol state, so a
+                    // proof reads the lift cadence and the island's ledge
+                    // rule straight off the frame.
+                    lifts: lifts.map(l => Math.round(l.y)),
+                    redKoopa: (() => {
+                        const rk = enemies.find(en => en.red)
+                        return rk ? { x: Math.round(rk.x), vx: rk.vx, shell: rk.shell, alive: rk.alive, y: Math.round(rk.y) } : null
+                    })(),
                 }),
-                warp: (idx, x) => {
+                warp: (idx, x, y) => {
                     loadLevel(idx)
                     if (mario && typeof x === 'number') {
                         mario.x = x
                         cameraX = Math.max(0, Math.min(x - VIEW_W * 0.42, level.cols * TILE - VIEW_W))
+                        // #10428: an optional y seeds Mario in mid-air — the
+                        // lift proof needs him planted on a moving platform
+                        // the moment the level loads, not after a timed fall.
+                        if (typeof y === 'number') { mario.y = y; mario.vy = 0 }
                     }
                 },
             }

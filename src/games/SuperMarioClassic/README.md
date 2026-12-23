@@ -156,7 +156,7 @@ zero page errors) and compared the item/enemy tables against the cart.
    restarts all of 1-2 — no checkpoint, the cart's rule. The same PR fixed
    `drawFlag`/`drawCastle` drawing world x in view space, so the pole and
    castle now draw at every level's end.
-5. **1-2's roster is short of the cart's.** One red Koopa that turns at ledge
+5. **1-2's roster is short of the cart's — SHIPPED (#10441).** One red Koopa that turns at ledge
    edges (green koopas walk off) and the DK-style rising/falling lifts between
    the gaps; here every koopa is a green ledge-walker and nothing moves.
 
@@ -177,3 +177,14 @@ state change stops it, and Mario flashes the fire palette every 4 ticks. The
 live proof also exposed a pre-existing flip-body bug (from #19): knocked-away
 enemies rocketed upward and stayed alive forever — they now fall off-screen
 and die, which the shell sweep always meant.)
+
+(Gap 5 shipped with the #10441 PR: the cart's end gap whole — cols 152-163
+carve a pit with the 4-col island as its stepping stone, one red Koopa
+patrols the island and turns at its ledges (the cart's rule: reds turn,
+greens walk off; its shell and rim wear Mario's reds, no new palette
+entries), and two 32x8 lifts run counter-phase — the left descending from
+the top, the right ascending from the bottom, identical 120px spans at
+0.75 px/tick. The lifts are one-way platforms: a rise passes through from
+below, a fall lands, and the rider takes the lift's exact displacement
+every tick, which carries him through the wrap jump at the ends too. The
+coda loads lift-free. `npm run smccheck` pins both rules off the DEV hook.)
