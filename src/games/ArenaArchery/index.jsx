@@ -599,8 +599,16 @@ const ArenaArcheryGame = () => {
             c.fillRect(face > 0 ? 3 : -3, -19, 1, 1)
             // back quiver (opposite the facing) with owner-coloured fletching
             const qx = face > 0 ? -8 : 5
+            // #10289 art pass — the leather joins the #7327 volume language the
+            // torso, head and bow already speak: a moonlit rim on top and a
+            // shade column on the torso-side edge (the body shadows it), so the
+            // quiver reads as a hung cylinder, not the flat brown slab it was.
             c.fillStyle = '#6d4a2c'
             c.fillRect(qx, -13, 3, 7)
+            c.fillStyle = '#9c6b3d'
+            c.fillRect(qx, -13, 3, 1)
+            c.fillStyle = '#452c16'
+            c.fillRect(face > 0 ? qx + 2 : qx, -12, 1, 6)
             c.strokeStyle = color
             c.lineWidth = 1
             c.beginPath(); c.moveTo(qx + 1, -13); c.lineTo(qx + 1 - face * 2, -17); c.stroke()
