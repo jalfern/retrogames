@@ -805,7 +805,8 @@ both spines are mountains by every rule the audit imposes.
 ## Honest gaps (filed as the polish pass)
 
 ### Scout #10414 round 19 (forge slot e, 2026-12-23) — played: the run legs
-### and the couch-2P split at speed — found: 2, the top one closed this session.
+### and the couch-2P split at speed — found: 2, both closed (the second by
+### #10430 item 1, below).
 ### Played: the attract cycle on desktop (one message at a time, the demo heat
 ### riding behind), a full desktop run on real keys (the analog carve press law
 ### ramps to -1/+1 and relaxes, an ollie+grab banks INDY AIR +189 under an x2
@@ -840,16 +841,26 @@ re-baselined to the per-seat loop plus four new #10414 pins, proved red by
 renaming `streakFor` (620/621) and green restored (621/621). Proof frames:
 the bare right half at 110 km/h pre-fix, speckles on both halves post-fix.
 
-**New gap, OPEN — in couch 2P the trick meter reads seat 1 only.** The meter
-plate (and its FULL ARMS OVER teaching caption) is DOM HUD fed by `syncHud`,
-which samples `g.riders[0]`: shots of the split at speed show the plate under
-the left half and nothing under the right, so seat 2's player rides the whole
-OVER economy — the trick ledger's payoff — with no readout of their own arm.
-Seat 2 does have its own score/speed/place chip and (since #10366) its own
-trail ribbon; the meter is the one plate that never got a second seat. Left
-for a dedicated pass: the plate is a DOM element with its own teach-fade state
-(#9880), so per-seat it needs a second plate node and a `syncHud` branch, not
-a one-line mount.
+**New gap, closed by the dedicated pass (#10430 item 1, QA gpu3090) — in couch
+2P the trick meter read seat 1 only.** The meter plate (and its FULL ARMS OVER
+teaching caption) is DOM HUD fed by `syncHud`, which samples `g.riders[0]`:
+shots of the split at speed show the plate under the left half and nothing
+under the right, so seat 2's player rides the whole OVER economy — the trick
+ledger's payoff — with no readout of their own arm. Seat 2 does have its own
+score/speed/place chip and (since #10366) its own trail ribbon; the meter was
+the one plate that never got a second seat. Fix in this PR: the second plate
+node the gap predicted — gated on `twoP`, anchored at the right half's centre
+(`left-3/4 -translate-x-1/2 bottom-24`; no compact lift, because that lift is
+P1's own quirk to clear the pad band and the 2P toggle is a desktop-keyboard
+law, so touch never grows the plate a pad row to dodge); a `syncHud` 2P branch
+writes seat 2's fill and OVER blink from `g.riders[1]` under its own keys
+(`meterFill2`/`meterFull2`); and seat 2 gets its own teach latch
+(`meterTeach2Ref`) so each seat's thrown OVER retires only its own caption —
+#9880's fade law, per seat. P1's plate bytes are untouched (ssxcheck pins both
+plates) and the `meterFull()` DEV lever fills both seats in 2P. Proof: the
+split shot — P1's bar empties and its caption retires on a thrown ollie OVER
+while seat 2's bar stays full, OVER!! blinking, caption intact; ssxcheck
+624/624 with the #10430 pins.
 
 ### Scout #10365 round 18 (forge slot a, 2026-12-23) — played: the chute
 entry at race pace, centered — found: 1. The #10341 gate pair re-grade
