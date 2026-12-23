@@ -29,6 +29,16 @@ const H_PORT = 360
 const SAVE_KEY = 'emberwood.save.v1'
 const readSave = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || null } catch { return null } }
 const writeSave = (d) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)) } catch { /* private mode */ } }
+// #10339 scout round 22: a tap on a card that names a key fires that key the
+// way the pad's holder bridge does — keydown now, keyup a beat later so the
+// fixed step sees a hold, never a zero-millisecond click (round-20 law). The
+// beat is 450 ms, not a tap-length 120: the death card's revive reads the
+// aPressed EDGE, and on a software-GL phone page a 120 ms pair can land
+// entirely between two rAF frames — zero held frames, no edge, no rise.
+const cardTap = (code) => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true }))
+    setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code, bubbles: true })), 450)
+}
 const clearSave = () => { try { localStorage.removeItem(SAVE_KEY) } catch { /* private mode */ } }
 
 // #829: full quality renders at device resolution and the canvas is shown 1:1
@@ -657,20 +667,35 @@ export default function Emberwood() {
                 </div>
             )}
             {inGame && hud.death && hud.deathT > RISE_AFTER && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/85 font-mono">
+                // #10339 scout round 22: the pad — and with it the phone's ACT
+                // chip, the game's A — is hidden while death is up, so the card
+                // was a dead end on touch: it named a button the device does not
+                // have and answered no tap. The card itself is now the button:
+                // a tap fires the same A edge the pad's holder bridge delivers.
+                <div
+                    className="absolute inset-0 flex items-center justify-center bg-black/85 font-mono touch-none"
+                    onPointerDown={() => cardTap('Space')}
+                    onClick={() => cardTap('Space')}
+                >
                     <div className="text-center">
                         <div className="text-red-500 text-3xl font-bold tracking-widest mb-2">ASH FALLS</div>
-                        <div className="text-stone-300 text-sm">PRESS A TO RISE AGAIN</div>
+                        <div className="text-stone-300 text-sm">TAP, OR PRESS A, TO RISE AGAIN</div>
                     </div>
                 </div>
             )}
             {screen === 'win' && hud.winKind === 'dawn' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/85 font-mono">
+                // #10339: same dead end as the death card — "PRESS ANY KEY" with
+                // no key on the device. The card answers a tap now.
+                <div
+                    className="absolute inset-0 flex items-center justify-center bg-black/85 font-mono touch-none"
+                    onPointerDown={() => cardTap('Space')}
+                    onClick={() => cardTap('Space')}
+                >
                     <div className="text-center">
                         <div className="text-amber-200 text-3xl font-bold tracking-widest mb-2">DAWN OVER EMBERWOOD</div>
                         <div className="text-stone-300 text-sm mb-1">The Hollow King is ash, and the Dawn Heart rises. The vale is free.</div>
                         <div className="text-amber-200 text-sm">EMBERS GATHERED: {hud.embers}</div>
-                        <div className="text-stone-400 text-xs mt-3">PRESS ANY KEY</div>
+                        <div className="text-stone-400 text-xs mt-3">TAP, OR PRESS ANY KEY</div>
                     </div>
                 </div>
             )}

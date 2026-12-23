@@ -742,6 +742,18 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   `emberwoodcheck`'s #8444 leg gains the regression half (bow-less hold →
   `drawCue().visible === false`; bow-less release → no fading ring), proved
   red on the pre-fix render.)
+- A phone player who dies is stranded: the death card says "PRESS A" on a
+  device whose pad — and with it the ACT chip, the phone's A — is hidden while
+  death is up, and the card answered no tap, so the only rise path was a
+  keyboard the phone does not have (the dawn win card's "PRESS ANY KEY" was
+  the same dead end). — **CLOSED by #10339**: the card is the button —
+  `touch-none` + `onPointerDown`/`onClick` fire the same A edge the pad's
+  holder bridge delivers (`cardTap` in `index.jsx`: keydown now, keyup 450 ms
+  later so the fixed step sees a hold, never a zero-millisecond click — the
+  round-20 law; a 120 ms pair landed between two rAF frames on the
+  software-GL phone page and read as silence), and the copy now names both
+  paths ("TAP, OR PRESS A, TO RISE AGAIN"). Proved on a 390x844 touch leg:
+  die in the wyrm lair, tap the card, rise at the dungeon mouth.
 
 ## Hero poses: gait + stop/turn accents (#8054)
 
@@ -1040,3 +1052,36 @@ Driver lessons for the next round: `simState` carries no msg/enemies/door
 positions — read signs from the bubble in a screenshot and hostile rooms under
 the frozen clock, not potions; and a proof script that lets enemies live gets
 knocked off its tiles (the crossroads did it twice here).
+
+## Scout notes (SCOUT EMBERWOOD rotation #22, #10339, slot e, 2026-12-23): found: 1
+
+Played as a player would across one desktop leg (1280x720) and three phone
+legs (390x844 portrait, 844x390 landscape), zero pageerrors on every one:
+cold attract with no save (the cycling teach lines), a fresh journey in town
+on real keys (the elder's bubble on a real walk plus A), Fern Hollow with
+enemies live (hp wore to 1 on real contact, no death), the key-door at true
+adjacency, the crack-bombed bow grant, the Maw's thorn cycle under slashes,
+the bow draw on open ground (drawCue locks at the hold, release spends the
+arrow), the hawk roost cycle, the cliffs, ASHFELL, the king's vents, the win
+card, and the phone legs: tap-to-start, the stick drag under real CDP touch
+(27.5 px), the BOMB chip on a 90 ms tap (bombs 3->2), the POTION chip's
+full-HP no-op (the sim refuses the drink at full — design, not a gap), death
+in the wyrm lair and the card tap. found: 1 — the death card's dead end on
+touch (top gap, built + shipped same session): the pad hides while death is
+up, the card named a button the phone does not have and answered no tap.
+Ruled out here so round 23 does not re-hunt them: the bow draw and volley
+(a death/revive artifact ate the first leg's draw — the banner read CINDERKEEP
+I, not the wyrm lair; a clean open-ground draw spends the arrow and locks the
+cue); the key-door law (a driver one tile short faces nothing — R20's law
+re-confirmed); the shop panel (the keeper wanders; a single atomic approach
+misses — re-read `npcs()` per attempt); the BOMB chip (works on a 90 ms CDP
+tap; a stale CDP touch id from a prior stick session ate the first reading);
+the POTION chip at full HP (by design); save-during-death (autosave already
+guards `sim.death` — a dead save came from the unguarded `saveNow` QA hook,
+not from a player path); water is solid everywhere (`SOLID_TILES` owns `~` —
+a hero "in" the lake is a `goto` artifact); the journey map exists (the pause
+card's #9799 fold-out); the dawn-card handler shares the proven death-card
+path. Driver lessons: a card that names a key needs `touch-none` or the
+browser's gesture logic eats the touch pointerdown (#9357's law for overlays);
+and an edge-gated revive needs a synthetic hold long enough for one frame at
+any rate (450 ms, not a tap-length 120 ms).
