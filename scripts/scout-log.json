@@ -64,9 +64,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 8, #10185, slot a): player pass - desktop sunny+storm legs on real keys to the finish sheet, phone portrait+landscape on trusted CDP touch gripping the fixed stick base, rider-ink frames for all three pickers, real lap-3 line approach, zero pageerrors; tidaldrive DRIVE GREEN after one transient eval-timeout rerun. found 1: storm bay hid the rule it was teaching - buoyDim drained the gate flags to maroon/olive at mid distance so the course stopped answering the chip (BUILT same session, proven with a controlled same-seed before/after storm pair: masthead beacon per gate, gate-hue bead exempt from the dim traverse + fog-exempt additive halo; surfaces stay drained per #3191, sunny un-blown, finish bead reads as gantry-center light, tidalcheck 693/693). Closed by play: round-7 demo-hull ink follow-up (hull wears the picked ink on all three chips). Ruled out: portrait chip second-clause drop (intentional narrowUI), storm-frame chip fades (mid-fade opacity); round-7 list stands."
   },
   "DoubleDragon": {
-    "last": "2026-12-23T00:07:21Z",
+    "last": "2026-12-23T02:35:02Z",
     "found": 0,
-    "note": "scout round 14 (#10193, slot c): played as a player \u2014 attract on real keys, a reflex-bot desktop run that cleared Walnuts Street (score 6200, no life lost) on real keys, warp survey of all four stages plus ten boss/roster encounters, the duel and the rescue, three phone legs (pad render + tap-to-start; the walk needs a hold \u2014 the check's trusted-hold leg is green on the shipped build); found 0 \u2014 suspects ruled out by probe: the cabinet clock owns its <=10 s red blink, score popups ride the HUD not the field, the mid-field glyphs are street/wall props, the continue window exists (#7364), the seat column reads clear of the moon disc, and the written commission against the 1987 arcade is complete at source.",
+    "note": "scout round 15 (#10230, slot a): played as a player \u2014 desktop attract cycle and the #2891 movie, a masher run to stage 3 (score 12000, one life lost, zero page errors), a fifteen-stop warp survey (four arenas, nine bosses/roster, the duel, Marian, the knife drop, the ending) each with a real walk and swing, a phone 390x844 leg (pad render + tap-to-start), and a sim-truth observer: seeds 1-3 solo plus one co-op lap, all fourteen kinds, zero deaths, loop home; found 0 \u2014 suspects ruled out by probe: Linda's empty arena is the masher's own kill (hp 5, down at tick 129), the knife walk-over is green on a fresh start (the leg's null was the CPU partner's spot), the ending card ran and looped before the probe read it (#9299), the portrait letterbox is house-standard viewport centering (same canvas box as galaga/r-type), and the pad-on-desktop frame is #290's hide-on-first-key law caught by a dev start that pressed no key.",
     "issues": [
       "#10014",
       "#10073",
@@ -78,7 +78,8 @@
       "#9978",
       "#10070",
       "#10154",
-      "#10193"
+      "#10193",
+      "#10230"
     ]
   },
   "Emberwood": {
