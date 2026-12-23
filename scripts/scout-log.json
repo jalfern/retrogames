@@ -75,9 +75,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 12, #10384, slot c): five legs — desktop organic race (deliberate miss choke, all four air verbs, boost, pause pager) + finish sheet, BAY SERIES hero-cut (ELIMINATED + same-seed retry + RETIRE/START-FROM-BEGINNING sheet), TT course ring + record card + picker RESET BOOK, storm front/SWELL SHIFT leg, phone stick-grip + landscape rotation; found 0 — nine near-gaps ruled out in the README round-12 section"
   },
   "DoubleDragon": {
-    "last": "2026-12-23T13:30:00Z",
-    "found": 1,
-    "note": "scout round 19 (#10367, slot c): played as a player - desktop real-key leg (attract cycle, the #2891 movie, the street fight, the HIGH SCORES ceremony with typed initials + CONTINUE, the zero-score table skip, the pause card, the ending card and LOOP 2) and phone 390x844 + 844x390 on real CDP touch; found 1 - after a portrait-to-landscape rotation the pad-type chip parked on the 1UP/HI score row for the whole session: the #8880 chip-home law was right in the pure but measured a stale portrait canvas, because the game re-lays-out its canvas on its own rAF after the last resize fired; shipped same session - a ResizeObserver re-measures the chip home when the canvas re-lays-out, chip docks the side letterbox compact (12,129) at 844x390, padtypecheck #10367 pin names the observer. Ruled out: #9218 portrait band, #10073 cluster overlap, #8994 clock rule, #2899 watermark ghost; a transient three-dot cue did not reproduce - watch item.",
+    "last": "2026-12-23T17:25:00Z",
+    "found": 0,
+    "note": "scout round 20 (#10434, slot c): full mash-run on real keys (street four waves + champion, site, factory, hideout, banners live, ropes cut with held punches, ending card) + phone 390x844 and 844x390 on real CDP touch + pause; zero page errors on six legs; found 0 — three driver FAILs ruled out as artifacts (zero-delay press, walk short of the wave trigger, marian warp past the camera window), Willy 20-tick cock and the portrait letterbox ruled out by design",
     "issues": [
       "#10275",
       "#10014",
@@ -94,7 +94,8 @@
       "#10230",
       "#10252",
       "#10324",
-      "#10367"
+      "#10367",
+      "#10434"
     ]
   },
   "Emberwood": {
