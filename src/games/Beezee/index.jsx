@@ -96,11 +96,16 @@ const webTex = () => texFrom(128, 128, (x, w) => {
 })
 
 // ART.md #3: "ground has grain." The meadow is half of every frame, so the tile
-// carries real grain (#5988 rebuild). Mottle stays green-only — flower-colored
+// carries real grain (#5988 rebuild). Mottle stays flower-free — flower-colored
 // dots here would read as fake targets and fight the real ones (target
 // readability).
+// #10427: the tile is neutral warm luminance grain, not green. Its saturated
+// green (linear g/r ~3.2) multiplied the gold vertex pole down to olive, so
+// dry patches rendered as more green and the near field read as one uniform
+// lush tone. Hue now lives entirely in the vertex poles below; the tile only
+// modulates value (grain survives minification either way — same #5988 order).
 const grassTex = () => texFrom(256, 256, (x, w) => {
-    x.fillStyle = '#5d9b3f'; x.fillRect(0, 0, w, w)
+    x.fillStyle = '#c9c5b4'; x.fillRect(0, 0, w, w)
     // #5988: the old tile (big soft mottle r 12–60 + high-contrast wide blades)
     // minified into diagonal green smears at the bee's grazing view angles —
     // grain that survives minification is HIGH-frequency, so the octave order
@@ -110,12 +115,12 @@ const grassTex = () => texFrom(256, 256, (x, w) => {
     // one dropped 1 px dot or hairline can't print a seam.
     for (let i = 0; i < 5200; i++) {
         const px = Math.random() * w | 0, py = Math.random() * w | 0
-        x.fillStyle = Math.random() < 0.55 ? 'rgba(44,84,34,0.30)' : 'rgba(128,176,84,0.26)'
+        x.fillStyle = Math.random() < 0.55 ? 'rgba(96,90,76,0.30)' : 'rgba(238,234,220,0.26)'
         x.fillRect(px, py, 1, 1)
     }
     for (let i = 0; i < 4200; i++) {
-        const r = 46 + Math.random() * 34, g = 92 + Math.random() * 58
-        x.strokeStyle = `rgb(${r | 0},${g | 0},${34 + Math.random() * 24 | 0})`
+        const v = 118 + Math.random() * 84
+        x.strokeStyle = `rgb(${v | 0},${(v * 0.97) | 0},${(v * 0.8) | 0})`
         x.lineWidth = 0.6 + Math.random() * 0.7
         const px = Math.random() * w, py = Math.random() * w
         const lean = Math.random() * 1.6 - 0.8, h = 1.8 + Math.random() * 2.7
@@ -129,7 +134,7 @@ const grassTex = () => texFrom(256, 256, (x, w) => {
         const dark = Math.random() < 0.6
         for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, w], [0, -w], [w, w], [-w, -w], [w, -w], [-w, w]]) {
             const g = x.createRadialGradient(px + ox, py + oy, 1, px + ox, py + oy, r)
-            g.addColorStop(0, dark ? 'rgba(46,90,34,0.22)' : 'rgba(134,186,80,0.18)')
+            g.addColorStop(0, dark ? 'rgba(88,82,68,0.22)' : 'rgba(240,236,222,0.18)')
             g.addColorStop(1, 'rgba(0,0,0,0)')
             x.fillStyle = g
             x.fillRect(px + ox - r, py + oy - r, r * 2, r * 2)
@@ -139,7 +144,7 @@ const grassTex = () => texFrom(256, 256, (x, w) => {
     // as texture at mid range, where the blades alone smear.
     for (let i = 0; i < 80; i++) {
         const px = 6 + Math.random() * (w - 12), py = 6 + Math.random() * (w - 12)
-        x.fillStyle = Math.random() < 0.5 ? 'rgba(38,78,30,0.35)' : 'rgba(150,196,92,0.3)'
+        x.fillStyle = Math.random() < 0.5 ? 'rgba(92,86,70,0.35)' : 'rgba(244,240,226,0.3)'
         x.beginPath(); x.arc(px, py, 1 + Math.random() * 1.4, 0, 7); x.fill()
     }
 })
@@ -269,13 +274,23 @@ const BeeGame = () => {
             // the post-thrust view ~26 m out, field-wide share 28.6 % (inside
             // the #9458 band). The tuft tints share this function, so the gold
             // patches grow dry tufts with them.
-            const px = x + 25, pz = z + 40
+            // #10427: the neutral tile below only makes mottle VISIBLE — and at
+            // main's old phase the visible mottle was one contiguous patch
+            // parked on the spawn, so the cockpit read a single flat tone.
+            // Re-phase the field to (28, 42) and domain-warp it (A 6 m at
+            // fw 0.040): the forward view now zones dry gold near / lush green
+            // mid-band / mid transition (43 % gold, 35 % lush, 22 % mid over
+            // the cockpit frustum), field share 26.3 % (the #9458 band),
+            // corridor 19/26 m gold, blind rays 0/12.
+            const wx = x + 6 * vnoise(x * 0.040 + 7.71, z * 0.040 - 3.13)
+            const wz = z + 6 * vnoise(z * 0.040 + 11.37, x * 0.040 + 5.91)
+            const px = wx + 28, pz = wz + 42
             const n = vnoise(px * 0.049 + 0.4375, pz * 0.049 + 0.6125)
                 + 0.5 * vnoise(px * 0.126 + 32.825, pz * 0.126 - 10.725)
                 + 0.25 * vnoise(px * 0.308 - 4.35, pz * 0.308 + 22.75)
             // bias green + smoothstep: patches get crisp cores instead of a
             // uniform mid-tone wash (mean-0.5 mixes read flat from the air)
-            const t = Math.max(0, Math.min(1, (n - 0.875) * 3.5 + 0.15))
+            const t = Math.max(0, Math.min(1, (n - 0.89) * 2.8 + 0.22))
             return t * t * (3 - 2 * t)
         }
         const gTex = keep(grassTex())
@@ -289,11 +304,11 @@ const BeeGame = () => {
         {
             const p = gGeo.attributes.position
             const cols = new Float32Array(p.count * 3)
-            // #9458: real hue poles, not near-white tints. The tile's own g/r
-            // is ~3, so "dry gold" needs vColor.r/vColor.g > 3 or the patch can
-            // never out-yellow the green; old poles (0.8,1.05,0.9)/(1.32,1.2,0.52)
-            // both landed as pale washed green = flat at flight height.
-            const lush = new THREE.Color(0.62, 1.06, 0.92), dry = new THREE.Color(3.1, 1.6, 0.45), c = new THREE.Color()
+            // #9458: real hue poles, not near-white tints. #10427: with the tile
+            // now neutral luminance grain (it used to multiply the gold pole into
+            // olive), the poles carry all the hue — deep green albedo for lush,
+            // saturated gold for dry, neither fighting a green texture.
+            const lush = new THREE.Color(0.20, 0.60, 0.17), dry = new THREE.Color(1.05, 0.58, 0.09), c = new THREE.Color()
             for (let i = 0; i < p.count; i++) {
                 c.lerpColors(lush, dry, mottle(p.getX(i), p.getZ(i)))
                 cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b
