@@ -464,15 +464,27 @@ const SonarGame = () => {
                     // as LIT by the sonar flash rather than self-emitting, and the
                     // old glint kept. Iridescence stays inside the pearl palette
                     // (pink/white/ice): no new hues.
+                    // #10415: at 16px the body read as a near-flat pink smear —
+                    // the sub-1 alphas let the rose and shadow stops melt into
+                    // the abyss, and a soft gradient edge has no boundary. The
+                    // stops now ride at full alpha and a 1px full-alpha deep-rose
+                    // rim closes the circle: the hard edge is the glyph
+                    // vocabulary's answer (terrain never draws an outline, marks
+                    // do), and the dark rim is the counterweight that makes the
+                    // white core read bright at play scale. Same palette, same
+                    // declared white→rose→shadow core — now actually visible.
                     const bx = px + 8, by = py + 8
                     const body = ctx.createRadialGradient(bx - 1.2, by - 1.4, 0.4, bx, by, 3.8)
-                    body.addColorStop(0, 'rgba(255,250,252,0.95)')
-                    body.addColorStop(0.45, 'rgba(255,214,236,0.9)')
-                    body.addColorStop(0.85, 'rgba(228,150,196,0.85)')
-                    body.addColorStop(1, 'rgba(150,90,140,0.6)')
+                    body.addColorStop(0, 'rgba(255,255,255,1)')
+                    body.addColorStop(0.45, 'rgba(255,214,236,1)')
+                    body.addColorStop(0.85, 'rgba(228,150,196,1)')
+                    body.addColorStop(1, 'rgba(150,90,140,0.9)')
                     ctx.fillStyle = body
                     ctx.beginPath(); ctx.arc(bx, by, 3.8, 0, Math.PI * 2); ctx.fill()
-                    ctx.strokeStyle = 'rgba(160,220,255,0.35)'
+                    ctx.strokeStyle = 'rgba(150,90,140,0.95)'
+                    ctx.lineWidth = 1
+                    ctx.beginPath(); ctx.arc(bx, by, 4.3, 0, Math.PI * 2); ctx.stroke()
+                    ctx.strokeStyle = 'rgba(160,220,255,0.5)'
                     ctx.lineWidth = 1
                     ctx.beginPath(); ctx.arc(bx, by, 3.4, Math.PI * 0.15, Math.PI * 0.75); ctx.stroke()
                     ctx.fillStyle = '#fff'
@@ -485,11 +497,22 @@ const SonarGame = () => {
                     // is a hollow ring with a very slow 2-phase shimmer: the low phase
                     // says "remembered", the rise says "still here" (the vent ghost's
                     // readability, the issue's own reference). Hollow also keeps the
-                    // solid-vs-hollow hierarchy against the fresh bead, and the alpha
-                    // band 0.30–0.58 stays inside sonarplay's dim window and below
-                    // the bright floor (α 0.745), so a ghost can never read fresh.
+                    // solid-vs-hollow hierarchy against the fresh bead.
+                    // #10415: on the fade frame the ring never read — the low shimmer
+                    // phase AND a mid-grey strata ground both swallowed a bare 1.5px
+                    // stroke. A 1px deep-shadow halo under the band gives the glyph a
+                    // hard edge on ANY ground (the eel rings' own trick) without
+                    // adding light: the halo composites below the dim window's green
+                    // floor, so it can never be counted. The band itself rides
+                    // 0.42–0.62: composited on black that stays inside sonarplay's
+                    // dim window (R≤170 → α≤0.667) and far below the bright floor
+                    // (α 0.745), so a ghost can never read fresh — the halo lifts
+                    // legibility, the ceiling keeps the doctrine.
                     const ph = (Math.sin(t * 0.045) + 1) / 2      // ~70-tick slow cycle
-                    ctx.strokeStyle = `rgba(255,190,225,${(0.3 + 0.28 * ph * ph).toFixed(3)})`
+                    ctx.strokeStyle = 'rgba(80,30,60,0.85)'
+                    ctx.lineWidth = 3
+                    ctx.beginPath(); ctx.arc(px + 8, py + 8, 4.5, 0, Math.PI * 2); ctx.stroke()
+                    ctx.strokeStyle = `rgba(255,190,225,${(0.42 + 0.2 * ph * ph).toFixed(3)})`
                     ctx.lineWidth = 1.5
                     ctx.beginPath(); ctx.arc(px + 8, py + 8, 4.5, 0, Math.PI * 2); ctx.stroke()
                 }
