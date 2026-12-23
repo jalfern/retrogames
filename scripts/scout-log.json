@@ -300,5 +300,13 @@
     "issues": [
       "#9391"
     ]
+  },
+  "SuperMarioClassic": {
+    "last": "2026-12-23T11:55:00Z",
+    "found": 5,
+    "note": "scout (SCOUT SUPER MARIO BROS (ORIGINAL) round 1, #10349, slot d): played as a player - attract on real keys, desktop run on real keys (stomp/coin beats, three deaths into the col-19 goomba, respawn + game-over flow), phone 390x844 (tap-to-start, stick drag, A-face click) and 844x390 landscape, zero pageerrors. Item/enemy tables compared against the cart: no fire flower in either level (every ? coin but four mushroom slots; the pad's A face even said FIRE), 1-2 pipes inert where the cart has four piranha plants (1-1 plant-free is faithful), no Starman, 1-2 ends on a column tripwire not a pipe entry, no red koopa or lifts. Built the top gap same session: fire flower + Fire Mario + bouncing fireballs on the run button, proven live (form fire -> throws capped at 2 -> hit takes fire to small).",
+    "issues": [
+      "#10349"
+    ]
   }
 }

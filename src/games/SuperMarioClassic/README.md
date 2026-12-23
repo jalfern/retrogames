@@ -45,9 +45,16 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
   consecutive air-stomp and resets on landing, and the 100-coin 1-UP plays
   the rising-arpeggio jingle shared with the sibling title.
 - Shell plumbing: attract first (any key or tap starts), `?` PauseOverlay via
-  the registry entry, `VirtualControls` with the stick pad + RUN/FIRE buttons
+  the registry entry, `VirtualControls` with the stick pad + jump/run faces
   and `tapStart`, footer opted out (`footer: 'none'`, #6684), top HUD band
   (`topHud: true`, #4715) so the in-canvas band owns its corners.
+- Fire form (#10349): the item table gains flower slots (1-1 cols 22 row 5 and
+  78, 1-2 cols 18 and 104; a flower block hands a small Mario the mushroom
+  instead — the cart's rule). Fire Mario swaps hat and shirt to white and the
+  overalls to red, and the run button (the cart's B) throws a bouncing
+  fireball, two in flight on a 16-tick cooldown; a hit takes fire straight to
+  small. Flower and fireball draw in this build's 1px/2px grammar from its own
+  palette (shroom red ring, coin-yellow core), never the sibling's sprites.
 
 ## Verify
 
@@ -86,4 +93,37 @@ dot lattice in fixed 4px rows on the face — the tile-stipple order the era
 draws with, clipped 7px under the contour so the taper keeps a clean rim; the
 bush sits on a 2px pipe-dark base course where it meets the ground. Same
 palette, same 1px/2px grammar, one batched path fill per mound; before/after
-in the PR.)
+in the PR.
+
+### Round 1 scout (#10349, slot d, 2026-12-23) — new gaps, ranked
+
+Played as a player on real keys (desktop + phone 390x844 + landscape 844x390,
+zero page errors) and compared the item/enemy tables against the cart.
+
+1. **No Fire Flower, Fire Mario or fireballs.** The cart holds flower slots in
+   both levels (1-1: the triangle's top block and the ? after the first pit;
+   1-2: three mushroom/flower blocks); here every ? block was coin but four
+   mushroom slots. The phone pad even labeled its A face FIRE — a verb this
+   title never had. Fire Mario is the named game's half of its power-up table.
+2. **1-2's pipes are inert — no piranha plants.** The cart puts four plants in
+   1-2 (the mid-level pipe trio plus the exit pipe); they rise and sink on a
+   timer, never emerge while Mario stands on or beside the pipe, cannot be
+   stomped and die only to fire or invincibility. Every pipe in both levels
+   here is a pure obstacle. (1-1's plant-free pipes are faithful: the cart's
+   1-1 is the one level without plants.)
+3. **No Starman.** The cart hides one in a brick in each of 1-1 and 1-2 —
+   ~10 s of invincibility with its own music. No invincible form exists here.
+4. **1-2 ends on an invisible tripwire, not a pipe you enter.** The cart's
+   exit is a pipe Mario descends into, with an overworld coda ending at a
+   flagpole; here reaching col 168 on the ground pops the clear instantly —
+   no pipe-entry moment, no coda.
+5. **1-2's roster is short of the cart's.** One red Koopa that turns at ledge
+   edges (green koopas walk off) and the DK-style rising/falling lifts between
+   the gaps; here every koopa is a green ledge-walker and nothing moves.
+
+(Gap 1 shipped with the #10349 PR: flower slots in the item table with the
+cart's small-Mario rule, the white-and-red fire form, bouncing fireballs on
+the run button — two in flight, 16-tick cooldown — fire-takes-a-hit-straight-
+to-small. The pad's A-face relabel (the face says FIRE but the button jumps)
+is split into a follow-up so this PR stays out of the registry's all-game
+sweep.))
