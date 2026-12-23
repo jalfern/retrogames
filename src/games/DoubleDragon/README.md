@@ -859,6 +859,25 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **CLOSED by round 18 (2026-12-23, scout #7294, slot a) — the cabinet's
+  ranking ceremony was missing entirely.** The 1987 arcade keeps a high-score
+  table screen: a run that earns a place stops there, the player types their
+  initials, and only then does the ~10 s CONTINUE ask open. This board had a
+  single `hi` number in the HUD and a bare GAME OVER banner — no table, no
+  initials, no ceremony. Shipped: a run whose score makes the table (above
+  zero, and the table is short or the score beats its last row) now stops at
+  HIGH SCORES before the #7364 CONTINUE window: eight rows frozen as they
+  stood at the fall, the run's score blinking in at its rank, and live initials
+  entry — type A–Z straight in, or cycle the slot with up/down and walk the
+  cursor with left/right (the pad stays up for the beat, so phones ride the
+  same laws); SPACE/ENTER or a canvas tap signs the row, and a 10 s window
+  auto-signs whatever stands on it. The table persists in localStorage
+  (`double-dragon:hiscores`, eight deep, sorted) and the legacy `hi` follows
+  the best row, so the HUD never learns the difference. The cab's 20,000-point
+  gate is adapted away on purpose: this table starts empty and lives per
+  browser, and gating most runs out of the screen would erase the very thing
+  the gap fix restores. The recorder's tick path (recSpec straight to GAME
+  OVER) bypasses the ceremony by design — determinism first.
 - **Round 17 (2026-12-23, scout #7294, slot b) — the fresh surfaces played,
   no new delta found.** Desktop 1280×720 on real keys: attract, the #2891
   movie, street → site → factory → hideout → Willy → the ropes → the ending

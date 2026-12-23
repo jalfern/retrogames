@@ -15,7 +15,7 @@ import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
 import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3, bedFor, ENDING, skipEnding, endingPages } from './sim.js'
-import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawBanner, drawContinue, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
+import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawBanner, drawContinue, drawScores, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'double-dragon:hiscore'
@@ -36,6 +36,25 @@ const ddGame = (seed, opts = {}) => makeGame(seed, { ...opts, tip: IS_TOUCH ? TI
 // #7364: the cabinet's countdown — ten seconds of CONTINUE, the digits 9 down
 // to 0, then GAME OVER as it always was. Any key inside the window spends it.
 const CONTINUE_MS = 10000
+// #10324 round-18: the ranking beat — a run that earns a place on the table
+// stops at HIGH SCORES first (initials entry, the cab's table-then-continue
+// order), then the CONTINUE window opens. The cab's 20,000-point gate is
+// adapted away (README, honest gaps): this table lives in localStorage and
+// starts empty, so every earned place shows instead of gating most runs out.
+const HS_TABLE_KEY = 'double-dragon:hiscores'
+const HS_TABLE_SIZE = 8
+const ENTRY_MS = 10000
+const loadTable = () => {
+    try {
+        const t = JSON.parse(localStorage.getItem(HS_TABLE_KEY) || '[]')
+        return Array.isArray(t) ? t.filter((r) => r && typeof r.i === 'string' && typeof r.s === 'number').slice(0, HS_TABLE_SIZE) : []
+    } catch { return [] }
+}
+const saveTable = (t) => localStorage.setItem(HS_TABLE_KEY, JSON.stringify(t))
+// the row earns its place: a score above zero that fits the table or beats
+// its last entry (the cab gated at 20,000 — adapted away, see above)
+const makesTable = (score, table) => score > 0 && (table.length < HS_TABLE_SIZE || score > table[table.length - 1].s)
+const cycleChar = (ch, dir) => String.fromCharCode(((ch.charCodeAt(0) - 65 + dir + 26) % 26) + 65)
 
 export default function DoubleDragon() {
     const wrapRef = useRef(null)
@@ -61,6 +80,9 @@ export default function DoubleDragon() {
         let demoHold = 0
         let overAt = 0
         let contT = 0    // #7364: countdown ms left in the CONTINUE window
+        let scoreT = 0     // #10324: ms left in the HIGH SCORES ceremony window
+        let scoreTable = [] // #10324: the table as it stood when the run ended (frozen for the beat)
+        let entry = { slot: 0, chars: ['A', 'A', 'A'], rank: 0, score: 0 } // #10324: the initials being typed
         let shake = 0
         // #8093 hit-stop: ticks left frozen after a heavy landing — shell
         // state only (the #2863 law: juice never enters gs, so stateHash stays
@@ -115,6 +137,10 @@ export default function DoubleDragon() {
             // three notes rising above the pickup chime so an earned life never
             // reads as grabbed steel.
             life: () => { audioController.playTone(880, 0.08, 'square', 0.12); audioController.playTone(1175, 0.08, 'square', 0.12, 0.09); audioController.playTone(1568, 0.16, 'square', 0.12, 0.18) },
+            // #10324: the ranking beat's voice — a dry blip per letter (typed or
+            // cycled), and the sign chime rings the table row home.
+            type: () => audioController.playTone(740, 0.045, 'square', 0.09),
+            sign: () => { audioController.playTone(660, 0.07, 'square', 0.11); audioController.playTone(990, 0.1, 'square', 0.11, 0.08) },
             // #2833: the red seat's voice — every seat-centric sound the sim
             // tags `_b` lands here detuned a few percent, so at an ear Billy
             // stays blue and Jimmy stays red without looking at the screen.
@@ -561,6 +587,14 @@ export default function DoubleDragon() {
             screen = what
             setMode(what)
             if (what === 'continue') contT = CONTINUE_MS // #7364: the countdown opens
+            if (what === 'scores') {
+                // #10324: the ceremony opens — the table freezes as it stood,
+                // the run's score takes its rank, and the initials start at AAA
+                // like the cab's joystick-defaulted row.
+                scoreT = ENTRY_MS
+                scoreTable = loadTable()
+                entry = { slot: 0, chars: ['A', 'A', 'A'], rank: scoreTable.filter((r) => r.s > gs.score).length, score: gs.score }
+            }
             if (what === 'over') {
                 overAt = performance.now()
                 if (gs.score > hiscore) { hiscore = gs.score; localStorage.setItem(HS_KEY, String(hiscore)) }
@@ -572,6 +606,41 @@ export default function DoubleDragon() {
         // stage with the bank full and the score carried, and the street takes
         // us straight back. The run never rewinds: the arcade put you where you died.
         const takeContinue = () => { continueRun(gs); endTo('play') }
+
+        // #10324: the initials are in — the table takes the row (sorted, eight
+        // deep), the legacy hi follows it so the HUD never learns the
+        // difference, and the CONTINUE window opens exactly like the cab's
+        // table-then-continue order. Lapse and key-sign share this one door.
+        const confirmScores = () => {
+            if (screen !== 'scores') return
+            const table = loadTable()
+            table.push({ i: entry.chars.join(''), s: entry.score })
+            table.sort((a, b) => b.s - a.s)
+            saveTable(table.slice(0, HS_TABLE_SIZE))
+            if (entry.score > hiscore) { hiscore = entry.score; localStorage.setItem(HS_KEY, String(hiscore)); gs.hi = hiscore }
+            sfx.sign()
+            endTo('continue')
+        }
+
+        // #10324: the ceremony eats its own keys — up/down cycle the slot's
+        // letter (the joystick idiom, repeat allowed: hold to spin), left/right
+        // walk the cursor, A-Z types straight in and steps the cursor on, and
+        // SPACE/ENTER signs the table. Everything else is swallowed.
+        const scoreKey = (e) => {
+            if (e.repeat && (e.code === 'Space' || e.code === 'Enter')) return
+            const typed = e.key && e.key.length === 1 ? e.key.toUpperCase() : ''
+            if (typed >= 'A' && typed <= 'Z') {
+                entry.chars[entry.slot] = typed
+                entry.slot = Math.min(entry.slot + 1, 2)
+                sfx.type()
+                return
+            }
+            if (e.code === 'ArrowUp') { entry.chars[entry.slot] = cycleChar(entry.chars[entry.slot], 1); sfx.type(); return }
+            if (e.code === 'ArrowDown') { entry.chars[entry.slot] = cycleChar(entry.chars[entry.slot], -1); sfx.type(); return }
+            if (e.code === 'ArrowLeft') { entry.slot = Math.max(0, entry.slot - 1); return }
+            if (e.code === 'ArrowRight') { entry.slot = Math.min(2, entry.slot + 1); return }
+            if (e.code === 'Enter' || e.code === 'Space') confirmScores()
+        }
 
         const stepSim = (pad) => {
             const p2 = simPad2()
@@ -590,7 +659,7 @@ export default function DoubleDragon() {
                 // a short pad-2 rumble, the join shout's inverse).
                 if (gs.jimmy && prevHuman && !gs.jimmy.human) { cpuFx = CPU_T; sfx.seatBack(); rumbleSlot(2, 100, 0.5) }
                 if (gs.jimmy) prevHuman = gs.jimmy.human
-                if (gs.mode === 'gameover' && screen === 'play') endTo('continue') // #7364: the cabinet asks before it ends
+                if (gs.mode === 'gameover' && screen === 'play') endTo(makesTable(gs.score, loadTable()) ? 'scores' : 'continue') // #7364: the cabinet asks before it ends — #10324: and the table is read first when the score earns its place
             }
         }
 
@@ -687,13 +756,16 @@ export default function DoubleDragon() {
             ctx.restore()
             drawHud(ctx, gs, screen === 'play', connectedSlots() >= 2) // #2874: the key strip belongs to the street, not the demo; #2863: slot 2 awake = greet it
             if (screen === 'attract') drawAttract(ctx, Math.floor(gs.tick / 150), gs.tick)
-            else if (screen !== 'continue') drawBanner(ctx, gs) // #7364: the veil owns the screen — GAME OVER waits behind it
+            else if (screen !== 'continue' && screen !== 'scores') drawBanner(ctx, gs) // #7364: the veil owns the screen — GAME OVER waits behind it; #10324: the table beat owns its own veil
             // #2863: the drop-in shout, over the street and under nothing else
             if (screen === 'play' && gs.jimmy) drawJoinFx(ctx, joinFx, Math.round(gs.jimmy.x - gs.camX), Math.round(gs.jimmy.y), joinBack)
             if (screen === 'play' && gs.jimmy) drawSeatCpu(ctx, cpuFx, Math.round(gs.jimmy.x - gs.camX), Math.round(gs.jimmy.y))
             // #7364: the cabinet's second chance, over everything — the street
             // froze; only the count and the hint keep time.
             if (screen === 'continue') drawContinue(ctx, Math.floor(contT / 1000), gs.tick)
+            // #10324: the ranking beat over everything — the table, the live
+            // initials, and the window's remaining seconds keep their own time.
+            if (screen === 'scores') drawScores(ctx, scoreTable, entry, Math.floor(scoreT / 1000), gs.tick)
         }
 
         const frame = (ts) => {
@@ -734,6 +806,13 @@ export default function DoubleDragon() {
                             contT -= SIM_MS
                             gs.tick += 1
                             if (contT <= 0) endTo('over')
+                        } else if (screen === 'scores') {
+                            // #10324: the table beat waits on the same law —
+                            // the loop's clock, held by a pause, and a lapse
+                            // signs whatever initials stand on the row.
+                            scoreT -= SIM_MS
+                            gs.tick += 1
+                            if (scoreT <= 0) confirmScores()
                         }
                         acc -= SIM_MS
                     }
@@ -748,6 +827,9 @@ export default function DoubleDragon() {
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             if (screen === 'attract') { humanStart(); return }
             if (screen === 'over') { if (performance.now() - overAt > 900) endTo('attract'); return }
+            // #10324: the table beat reads its own keys before anything else —
+            // the ceremony is not a curtain to lift, it is the entry itself.
+            if (screen === 'scores') { scoreKey(e); return }
             // #7364: the cabinet asks — any key or tap inside the window spends
             // the credit and the street re-opens where the dragons fell.
             if (screen === 'continue') { takeContinue(); return }
@@ -798,9 +880,14 @@ export default function DoubleDragon() {
             if (e.code === 'KeyF') keys2.p = false
         }
         const onBlur = () => { keys.l = keys.r = keys.u = keys.d = keys.j = keys.k = keys.p = keys2.l = keys2.r = keys2.u = keys2.d = keys2.j = keys2.k = keys2.p = false }
-        const onPointer = () => {
+        const onPointer = (e) => {
             if (screen === 'attract') { humanStart(); return }
             if (screen === 'over') { if (performance.now() - overAt > 900) endTo('attract'); return }
+            // #10324: a tap on the frozen table signs the row — but only a tap
+            // ON THE CANVAS: the pad is up for this beat, and its buttons must
+            // ride their own synthetic keys (ArrowUp cycles, SPACE signs), not
+            // double-fire this window listener into an instant confirm.
+            if (screen === 'scores') { if (e.target === canvas) confirmScores(); return }
             // #7364: the cabinet asks — any key or tap inside the window spends
             // the credit and the street re-opens where the dragons fell.
             if (screen === 'continue') { takeContinue(); return }
@@ -1206,7 +1293,7 @@ export default function DoubleDragon() {
         <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)', paddingBottom: 'var(--vcpad-h, 0px)' }}>
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'DOUBLE DRAGON')} onResume={handleResume} />}
             <VirtualControls
-                visible={mode === 'play' && !paused}
+                visible={(mode === 'play' || mode === 'scores') && !paused}   // #10324: the pad stays up for the table beat — its arrows and SPACE are the entry controls
                 secondAction={{ label: 'KICK', code: 'KeyX' }}
                 thirdAction={{ label: 'PUNCH', code: 'KeyZ' }}
             />
