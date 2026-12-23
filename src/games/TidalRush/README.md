@@ -4590,3 +4590,54 @@ Ruled out by play, recorded so round 8 does not re-hunt them:
   grip the ring and drive (7.4 m/s at t=3.1, score 463).
 - **The pad on a desktop click-start.** #290 by design (the pad hides on a
   keyboard start, shows on a pointer start).
+
+## Honest gaps — scout round, slot a (#10185, 2026-12-22)
+
+Played as a player again, this lane the machine: desktop 1280×720 — a full
+SUNNY race and a full STORM BAY race on real keys with gate-seeking hands
+(rank 1 on both legs, 6228 and 6769, zero pageerrors, zero nudges), the
+finish sheet (BAY CHAMPION, 9681, FIELD RESULT P1 KAI YOU), then 390×844
+portrait AND 844×390 landscape on trusted CDP touch gripping the fixed stick
+base (both tap-to-start → play → running at 6 m/s, zero pageerrors), the
+rider-ink frames for all three picker chips, and a real lap-3 line approach.
+The water still reads as the game in both weathers — swell, crest foam, the
+#10005 cone-fan spray, wake ribbons, the hull reflection, the squall front and
+rain, the lighthouse island and ridge-lined headlands holding the look-page
+land law. What a player would notice:
+
+1. **STORM BAY HID THE RULE IT WAS TEACHING.** The rain law (#3191) dims every
+   gate material 72% toward the storm-fog navy while the fog density nearly
+   doubles — correct as a surface law, fatal as a rule teacher: at mid
+   distance the red flag reads dark maroon and the yellow flag dull olive, and
+   the course ahead stops answering the chip ("▶ RED RIGHT · YELLOW LEFT"). The
+   round's storm frame shows an empty course at the exact moment the rule is
+   being learned, while the sunny leg reads clean at the same distance; a
+   player races on memory of where the colors were, not on what the water
+   shows. The dim law is not wrong — what was missing is an anchor the rule
+   hangs on: a channel light is not a surface the rain falls on. **BUILT
+   (#10185, same session): every gate now wears a masthead beacon — a bead of
+   the gate's own hue at the masthead (emissive, and exempt from the buoyDim
+   traverse, so it keeps its hue through the squall where the flag drains)
+   plus a small additive halo that is fog-exempt and fades out on its own
+   against the bright storm sky at distance. Proven with a controlled
+   before/after pair — same seed 11, same tick budget, identical water: the
+   storm leg's gates read red-right/yellow-left at 43 km/h in the rain while
+   the surfaces stay drained (the #3191 law untouched); the sunny leg stays
+   un-blown (a bead, not a lamp); on the finish gate the bead reads as the
+   light mounted at the gantry's centre. Render-only — the sim, the laws and
+   the hash never see the mesh; tidalcheck 693/693.**
+2. **CLOSED by play — the rider ink follow-up (#10104 bullet 2).** ~~The
+   picker's demo hull still previews the KAI ink~~ — observed resolved on all
+   three chips: the demo hull wears the picked ink (KAI teal · MAKO red ·
+   TUNDRA gold, frames 10/11/12 of the round's capture set). No issue was
+   open for it; nothing to close but the note.
+
+Ruled out by play, recorded so round 9 does not re-hunt them:
+- **The portrait rule chip dropping its "· RED RIGHT" half.** Intentional: the
+  narrow column keeps the first clause and the wide UI carries both
+  (`hud.gateThen`, index.jsx). Not a contrast bug.
+- **Faded chips in the storm frames.** Mid-fade opacity states of the pop
+  layer, not a readability law.
+- Round 7's ruled-out list stands unchanged (#6790 corner hulls, #10005/#9884
+  spray, #9920 stripe rows, portrait start-stack, the fixed-stick grip law,
+  #290 pad-on-desktop).
