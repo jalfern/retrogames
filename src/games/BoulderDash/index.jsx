@@ -656,12 +656,57 @@ const DashGame = () => {
                             g.fillStyle = '#d8fbff'; g.fillRect(px + 7, py + 5, 2, 2)
                         }
                     } else if (t === FIRE) {
+                        // #10233 art pass: the old fire was a flat 12x10 two-tone
+                        // rect that read as a gold pickup token, not a hazard —
+                        // every neighbour sprite had had a pass and this was the
+                        // only rectangle left in the field. Rebuilt as a living
+                        // flame: three tongues (ember shoulders, amber body, hot
+                        // wobbling core), per-cell hash flicker off speck() so the
+                        // title stays zero-Math.random, two rising sparks, a
+                        // charred ember bed with a warm rim, and heights that
+                        // sink as the burn timer drains so burn-out is legible at
+                        // a glance instead of a two-step color flip. Renderer
+                        // only: the sim, the rules and the levels are untouched.
                         const f = gs.burn[y * W + x]
+                        const life = Math.min(1, f / CFG.burn)   // 1 fresh → 0 burned out
+                        const tw = gs.tick >> 2                  // flicker window, not strobe
+                        const fl = (n) => speck(x + 91 + n * 41 + tw, y + 151 + n * 67)
+                        // charred bed, hash-scattered cracks, warm rim under the flames
                         ctx.fillStyle = '#3a1206'; ctx.fillRect(px, py, TS, TS)
-                        ctx.fillStyle = f > CFG.burn * 0.6 ? '#ffd23f' : '#ff7a1a'
-                        ctx.fillRect(px + 2, py + 4, 12, 10)
+                        ctx.fillStyle = '#571c07'; ctx.fillRect(px + 1, py + 13, TS - 2, 2)
+                        ctx.fillStyle = '#1f0a03'
+                        ctx.fillRect(px + 2 + Math.floor(fl(1) * 4), py + 14, 2, 1)
+                        ctx.fillRect(px + 9 + Math.floor(fl(2) * 4), py + 13, 2, 1)
+                        // tongue heights sink with the burn timer; flicker adds 1px
+                        const hc = 3 + Math.round(life * 6) + (fl(3) < 0.35 ? 1 : 0)
+                        const hl = 2 + Math.round(life * 4) + (fl(4) < 0.3 ? 1 : 0)
+                        const hr = 2 + Math.round(life * 4) + (fl(5) < 0.3 ? 1 : 0)
+                        // ember shoulders
+                        ctx.fillStyle = '#d64510'
+                        ctx.fillRect(px + 3, py + 13 - hl, 3, hl)
+                        ctx.fillRect(px + 10, py + 13 - hr, 3, hr)
+                        if (life > 0.5) {
+                            ctx.fillStyle = '#ff7a1a'
+                            ctx.fillRect(px + 3, py + 13 - hl, 3, 2)
+                            ctx.fillRect(px + 10, py + 13 - hr, 3, 2)
+                        }
+                        // amber body, deepening as the cell dies
+                        ctx.fillStyle = life < 0.45 ? '#ff7a1a' : '#ff9a1f'
+                        ctx.fillRect(px + 6, py + 13 - hc, 4, hc)
+                        // hot core: 2px wide, sliding on the established tick%3 beat
+                        const wob = gs.tick % 3
+                        const ct = py + 15 - hc, ch = Math.max(2, hc - 2)
+                        ctx.fillStyle = '#ffd23f'
+                        ctx.fillRect(px + 7 + (wob > 1 ? 1 : 0), ct, 2, ch)
                         ctx.fillStyle = '#ffec9a'
-                        ctx.fillRect(px + 5 + (gs.tick % 3), py + 6, 4, 5)
+                        ctx.fillRect(px + 7 + wob, ct, 2, 2)
+                        // two rising sparks once the flame is strong enough
+                        if (life > 0.4) {
+                            ctx.fillStyle = '#ffd23f'
+                            ctx.fillRect(px + 3 + Math.floor(fl(6) * 3), py + 11 - ((gs.tick + Math.floor(fl(7) * 8)) % 9), 1, 1)
+                            ctx.fillStyle = '#ffec9a'
+                            ctx.fillRect(px + 10 + Math.floor(fl(8) * 3), py + 11 - ((gs.tick + 5 + Math.floor(fl(9) * 8)) % 9), 1, 1)
+                        }
                     } else if (t === AMO_HEAD) {
                         // the wave front — a bright, wobbling green blob (BD II)
                         ctx.fillStyle = '#1f8f2c'; ctx.fillRect(px, py, TS, TS)
