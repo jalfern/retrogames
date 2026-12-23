@@ -804,6 +804,43 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10311 round 17 (forge slot b, 2026-12-23) — played: the career
+arc past GOLD 1 and the race-speed surfaces — found: 1. Full tournament
+chain on desktop: attract → select → warmup instructor → three heats (DEV
+finish lever) → interludes → champion card → ceremony → the ROOKIE rank-up
+swell riding the real result sheet (a first win pays exactly RANK_XP[1] =
+100 XP). The career book and roster book read clean ([0,1,2,4,5] = MAC +
+KAELI joined), night showoff on PIPE DREAM and powder freeride on UNTRACKED
+both ride, and the phone legs ran tap-only in both orientations — twelve
+`[data-vc]` nodes on each, the pad-hide law holding (any trusted keydown
+hides the pad, touch revives it). Zero page errors across six browser
+sessions. The crevasse/chute corridor got its own speed drive with
+fraction-based windows read off course.js.
+
+**New gap — the crevasse mouth gives no cue until you are over it.** The
+#911 ice walls and crest line live inside the 9 m sink, and from the chase
+camera the near rim occludes them while the far rim never breaks the
+skyline: at 40 m the slope reads continuous and the only surface feature is
+the launch-lip mound — an ambiguous snow hump that also hides the shoulder
+route. Over the mouth the trench reads clearly, so the one read that costs
+a run (the sim's answer to a misread is the gap bail) is the one that
+arrives last. Fix in this PR: `gapCuePlan`/`buildGapCues` in art.js — five
+ice wands, deep-blue bodies in the hole's own palette with lit cyan tips,
+standing across the approach 16 m before every mouth on the #685 pure-data
+pattern (visual only, no physics, nothing standing in the hole per #889),
+wired into world un-LITE-gated and pinned by a new ssxterraincheck gate
+(8/8 mouths). Proof frames: the line reads as dots at 56 m and is
+unmistakable at 25 m, against the pre-fix frame where the same window was
+blank snow.
+
+Driver-side notes for future scouts (not game bugs): the express chute wears
+its packed lane and reads up close, but a steer-into-it drive banks its
+crashes on the right-side terrain, not the trough — drive chutes centered
+before grading them. The landscape 844×390 pad audit retracted both visual
+flags from the round-16 pad review: the JUMP button fits the fold, and the
+instructor card and the trick-meter plate do not overlap (their rects sit
+99 px apart).
+
 ### Scout #10259 round 16 (forge slot a, 2026-12-23) — played: the air
 moments at play distance — found: 1. Fresh-hunt angle after round 15 closed
 every surface: feel + readability of the dynamic action frames (air framing,

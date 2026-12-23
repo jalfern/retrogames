@@ -996,6 +996,41 @@ export function buildRimJags(course) {
     return g
 }
 
+// #10311 scout round 17: the crevasse mouth is geometrically silent from the
+// chase camera — the near rim occludes the ice walls, the crest line lives
+// inside the sink, and the far rim never breaks the skyline, so at race speed
+// the first honest cue is the last one and the sim's answer to a misread is
+// the gap bail. A line of five ice wands across the approach, 16 m before
+// every mouth, puts the void's width on the snow while the ground is still
+// continuous. Pure data + builder on the #685 pattern: visual only, no
+// physics, nothing standing in the hole (#889).
+export function gapCuePlan(course) {
+    const out = []
+    for (const gp of course.gaps) {
+        const s = gp.s0 - 16
+        if (s < 40) continue
+        for (const x of [-0.92, -0.46, 0, 0.46, 0.92]) out.push({ s, x, h: 1.6 })
+    }
+    return out
+}
+
+export function buildGapCues(course) {
+    const g = new THREE.Group()
+    const D = CREVASSE.deep
+    const bodyMat = new THREE.MeshLambertMaterial({ color: (D[0] << 16) | (D[1] << 8) | D[2] })
+    const tipMat = new THREE.MeshBasicMaterial({ color: 0x7cc8ff })
+    for (const cue of gapCuePlan(course)) {
+        const p = slopePos(course, cue.s, cue.x)
+        const pole = new THREE.Mesh(new THREE.ConeGeometry(0.16, cue.h, 5), bodyMat)
+        pole.position.set(p.x, p.y + cue.h / 2 - 0.15, p.z)
+        g.add(pole)
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 5), tipMat)
+        tip.position.y = cue.h / 2 + 0.18
+        pole.add(tip)
+    }
+    return g
+}
+
 // Peaks-ring parameters, pure data so the harness can grade the silhouette
 // without a DOM (#665): varied cone counts, squashed footprints, some peaks
 // bare rock and some snow-capped, tips always below the cone height.

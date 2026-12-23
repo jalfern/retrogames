@@ -5,7 +5,7 @@
 // and the mountain is still winnable. Run: npm run ssxterraincheck
 
 import { buildCourse, terrainY, featureLift, openness, outcropAt, gapAt, GAP_DEPTH, GAP_X, chuteAt, COURSE_COUNT, DS } from '../src/games/SSX/course.js'
-import { snowColor, surfaceInfo, slopeAt, sparkleMask, buildTerrain, buildSparkles, detailTexture, sparkleTexture, GRIDS, rockStrata, cpuSprayCount, landingSound, carveVoice, rimJagPlan, SPARKLE_PULSE, GROOVE, speedStreakK, SASTRUGI } from '../src/games/SSX/art.js'
+import { snowColor, surfaceInfo, slopeAt, sparkleMask, buildTerrain, buildSparkles, detailTexture, sparkleTexture, GRIDS, rockStrata, cpuSprayCount, landingSound, carveVoice, rimJagPlan, gapCuePlan, SPARKLE_PULSE, GROOVE, speedStreakK, SASTRUGI } from '../src/games/SSX/art.js'
 import { makeGame, step } from '../src/games/SSX/sim.js'
 import { decide } from '../src/games/SSX/planner.js'
 
@@ -403,6 +403,24 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok(`the snow lip crests at the danger line (${crest}/${nGaps})`, nGaps >= 5 && crest === nGaps)
     ok(`the hole floor fades cold-dark with depth (${fade}/${nGaps})`, nGaps >= 5 && fade === nGaps)
     ok(`ice rides the sink, not the rim (${icePin}/${nGaps})`, nGaps >= 5 && icePin === nGaps)
+
+    // #10311 r17: the mouth is silent from the chase camera, so every gap
+    // carries its approach line — five wands 16 m before the mouth, spanning
+    // the void's width, and nothing standing in the hole (#889).
+    {
+        let lined = 0
+        for (let ci = 0; ci < COURSE_COUNT; ci++) {
+            const co = buildCourse(ci)
+            const plan = gapCuePlan(co)
+            for (const gp of co.gaps) {
+                const line = plan.filter((e) => Math.abs(e.s - (gp.s0 - 16)) < 1e-9)
+                const spans = line.length === 5 && line.every((e) => Math.abs(e.x) <= GAP_X)
+                const clear = !plan.some((e) => e.s > gp.s0 && e.s < gp.s1)
+                if (spans && clear) lined++
+            }
+        }
+        ok(`gap cue lines stand before every mouth (${lined}/${nGaps})`, nGaps >= 5 && lined === nGaps)
+    }
 
     let laneOk = 0, nChutes = 0
     for (let ci = 0; ci < COURSE_COUNT; ci++) {
