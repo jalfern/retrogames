@@ -71,6 +71,7 @@ import {
 import { zeroCallRecord } from './lib/zerocall.mjs'
 import { parseSliceMeta, renderSliceMeta, sliceMetaErrors } from './lib/squadplan.mjs'
 import { evidenceStoreRel, fileEvidenceRecord, evidenceMarker, validateEvidenceRecord, EVIDENCE_STORE_RE } from './lib/evidence.mjs'
+import { judgeCacheKey, makeJudgeCache, pruneJudgeCache, judgeCacheEnabled, JUDGE_CACHE_MAX } from './lib/judgecache.mjs'
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 let pass = 0, fail = 0
@@ -494,6 +495,52 @@ function sectionA() {
     ok(!validateEvidenceRecord({ storeRoot: root, storeRel: badRel, sha256: bSha, pr: 4242, headSha: 'abc123def4567890', check: 'fixturecheck' }).ok, 'an unknown evidence class never gates (#8522 keeps the class list closed)')
     fs.rmSync(root, { recursive: true, force: true })
   }
+  // #10490: the evidence-keyed judge-answer cache. The key is a pure function of
+  // the call's exact input (so identical evidence -> identical answers), the
+  // store round-trips, and the enable flag honours --store + CRITIC_JUDGE_CACHE.
+  {
+    const parts = [
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,BBBB' } },
+      { type: 'text', text: 'NORTH better, SOUTH better, or SAME.' },
+    ]
+    const meta = { quality: 'park', run: 0, leg: 'pair' }
+    const k1 = judgeCacheKey(parts, meta)
+    ok(k1 === judgeCacheKey(JSON.parse(JSON.stringify(parts)), meta), 'the key is deterministic: identical parts + meta -> identical key (#10490)')
+    ok(k1 !== judgeCacheKey(parts, { ...meta, run: 1 }), 'the run index is in the key - the swapped runs stay distinct samples (#9707 majority preserved)')
+    ok(k1 !== judgeCacheKey(parts, { ...meta, leg: 'abs' }), 'the leg is in the key - pair/abs/gap calls never collide')
+    ok(k1 !== judgeCacheKey([{ type: 'text', text: 'other' }], meta), 'different input -> different key')
+    const moved = [{ type: 'image_url', image_url: { url: 'data:image/png;base64,CCCC' } }, parts[1], parts[2]]
+    ok(k1 !== judgeCacheKey(moved, meta), 'a moved sheet (different bytes) -> a different key - the cache misses and the fire judges fresh')
+    ok(judgeCacheKey([], {}) === judgeCacheKey([], {}), 'an empty call still keys deterministically')
+
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-judgecache-'))
+    const cache = makeJudgeCache(root, 'grind-city')
+    ok(cache.dir === path.join(root, 'grind-city', 'judge-cache'), 'the cache lives under <store>/<slug>/judge-cache/')
+    ok(cache.get(k1) === null, 'a missing key reads null (fail-open)')
+    cache.set(k1, { text: 'NORTH better', secs: 1.2, promptTokens: 10, completionTokens: 5 })
+    const back = cache.get(k1)
+    ok(back && back.text === 'NORTH better' && back.secs === 1.2 && back.promptTokens === 10, 'set/get round-trips the entry')
+    ok(cache.get('f'.repeat(64)) === null, 'an unknown key reads null')
+    ok(pruneJudgeCache(cache.dir) === 0, 'a dir under the bound is not pruned')
+    ok(pruneJudgeCache(path.join(root, 'no-such-dir')) === 0, 'pruning a missing dir is fail-open (returns 0, never throws)')
+    fs.rmSync(root, { recursive: true, force: true })
+
+    const saved = process.env.CRITIC_JUDGE_CACHE
+    try {
+      ok(judgeCacheEnabled('grind-city') === true, 'a fire with --store caches')
+      ok(judgeCacheEnabled('') === false, 'a fire without --store does not - manual runs judge fresh')
+      process.env.CRITIC_JUDGE_CACHE = '0'
+      ok(judgeCacheEnabled('grind-city') === false, 'CRITIC_JUDGE_CACHE=0 disables the cache (the #8462 sick-endpoint check runs with it off)')
+      process.env.CRITIC_JUDGE_CACHE = 'false'
+      ok(judgeCacheEnabled('grind-city') === false, 'CRITIC_JUDGE_CACHE=false disables too')
+      process.env.CRITIC_JUDGE_CACHE = '1'
+      ok(judgeCacheEnabled('grind-city') === true, 'CRITIC_JUDGE_CACHE=1 keeps it on')
+    } finally {
+      if (saved == null) delete process.env.CRITIC_JUDGE_CACHE
+      else process.env.CRITIC_JUDGE_CACHE = saved
+    }
+  }
 }
 
 // ------------------------------------------------------------ section B
@@ -753,7 +800,7 @@ function sectionB() {
   {
     const s = buildSandbox('writer', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [], graphql: closingIssue(8367), issue: issueBody(8367, AUTO_META()) })
     // The writer's modules + the check itself live in the lane worktree.
-    for (const f of ['scripts/critic.mjs', 'scripts/lib/critic.mjs', 'scripts/lib/chromeboot.mjs', 'scripts/lib/scrub.mjs']) {
+    for (const f of ['scripts/critic.mjs', 'scripts/lib/critic.mjs', 'scripts/lib/chromeboot.mjs', 'scripts/lib/scrub.mjs', 'scripts/lib/judgecache.mjs']) {
       fs.mkdirSync(path.dirname(path.join(s.lane, f)), { recursive: true })
       fs.copyFileSync(path.join(SRC, f), path.join(s.lane, f))
     }
@@ -1129,7 +1176,7 @@ function mockJudgeServer({ sick = false } = {}) {
 }
 
 async function sectionD() {
-  say('D — #7995 + #8522: native-layout judge, the run/bug law, the relaxed bar (only WORSE blocks), the notes, frozen-sheet gaps, store-backed marker (mock endpoint)')
+  say('D — #7995 + #8522 + #10490: native-layout judge, the run/bug law, the relaxed bar (only WORSE blocks), the notes, frozen-sheet gaps, store-backed marker, evidence-cache reuse (mock endpoint)')
   const s = buildSandbox('judgelaw', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
   const root = s.root
   const headOid = s.headOid
@@ -1253,15 +1300,39 @@ async function sectionD() {
     const r5 = await judgeRun('v5.json', ['--strictness', 'medium', '--run', 'flip'])
     ok(r5.status === 2 && /re-record with --runs flip/.test(r5.stderr || ''), 'a manual --run the recording does not carry dies with the fix named (#7995)')
 
+    // 5b. #10490: a repeat fire on UNCHANGED evidence renders the SAME verdict
+    //     from the evidence cache — zero new judge calls. This is the whole
+    //     point of the cache: the judge is non-deterministic at temp 0, so
+    //     without it a re-fire re-rolls the dice and rotates the blocking
+    //     quality (the 2026-12-23 d828743 fires: byte-identical sheets,
+    //     [momentum] -> [look]). With it the gauge is a pure function of the
+    //     evidence: identical bytes in, identical verdict out, no re-roll.
+    writeIssue('rail')
+    const rA = await judgeRun('vA.json', ['--strictness', 'medium', '--reference', refDir, '--pr', '4242', '--store', 'grind-city'])
+    const vA = readRec('vA.json')
+    const callsAfterA = mock.state.calls
+    const rB = await judgeRun('vB.json', ['--strictness', 'medium', '--reference', refDir, '--pr', '4242', '--store', 'grind-city'])
+    const vB = readRec('vB.json')
+    ok(!!vA && rA.status === 0, `the first fire renders (exit ${rA.status}) — baseline for the reuse proof${vA ? '' : ` [stderr: ${(rA.stderr || '').split('\n').filter(Boolean).slice(-6).join(' | ').slice(0, 500)}]`}`)
+    ok(!!vB && vB.verdict === vA.verdict && vB.target === vA.target, 'the repeat fire on identical evidence renders the SAME verdict — no rotation (#10490)')
+    ok(!!vB && vB.meta && vB.meta.cached > 0, `the repeat fire's answers came from the cache (meta.cached=${vB && vB.meta ? vB.meta.cached : '?'}) — the judgment is the prior fire's, earned then and reused now`)
+    ok(mock.state.calls === callsAfterA, `the repeat fire spent ZERO judge calls (${mock.state.calls} before, ${mock.state.calls} after) — a cache hit is not a call`)
+    ok(!!vB && /judge answers were reused from the evidence cache/.test(vB.body || ''), 'the verdict SAYS the answers were reused — Jon reads what the gauge did (#10490)')
+    ok(fs.existsSync(path.join(storeRoot, 'grind-city', 'judge-cache')) && fs.readdirSync(path.join(storeRoot, 'grind-city', 'judge-cache')).some((f) => f.endsWith('.json')), 'the cache lives under <store>/<slug>/judge-cache/ and holds entries')
+
     // 6. #8462: the endpoint dies mid-fire — every call 500s (the 19:19Z
     //    window). The fire fails: exit 3, a local fireFailed record, NO
     //    marker posted, NO store record filed. The head stays re-kickable.
+    //    CRITIC_JUDGE_CACHE=0 (#10490): a dead fire must stay dead — without
+    //    the off-switch this fire would render from the cache entries the
+    //    earlier fires in this sandbox filed, and the check would pass a
+    //    verdict from stale answers instead of failing.
     const sick = await mockJudgeServer({ sick: true })
     try {
       const storeCount = () => (fs.existsSync(storeDir) ? fs.readdirSync(storeDir).filter((f) => /^verdict-.*\.json$/.test(f)).length : 0)
       const storesBefore = storeCount()
       const postedBefore = fs.readFileSync(postedFile, 'utf8').length
-      const r6 = await judgeRun('v6.json', ['--strictness', 'medium', '--run', 'rail', '--pr', '4242', '--post', '--store', 'grind-city'], { CRITIC_URL: `http://127.0.0.1:${sick.port}` })
+      const r6 = await judgeRun('v6.json', ['--strictness', 'medium', '--run', 'rail', '--pr', '4242', '--post', '--store', 'grind-city'], { CRITIC_URL: `http://127.0.0.1:${sick.port}`, CRITIC_JUDGE_CACHE: '0' })
       const v6 = readRec('v6.json')
       ok(r6.status === 3 && /JUDGE FIRE FAILED \(#8462\)/.test(r6.stderr || ''), 'a fire whose endpoint died mid-call exits 3 — it fails instead of rendering a verdict (#8462)')
       ok(v6 && v6.verdict === null && /zero successful judge calls/.test(v6.fireFailed || ''), 'the dead fire leaves a local fireFailed record with the call tally — never store-backed, never posted')

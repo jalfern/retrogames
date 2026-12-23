@@ -100,6 +100,7 @@ import {
 } from './lib/critic.mjs'
 import { zeroCallRecord } from './lib/zerocall.mjs'
 import { evidenceStoreRel, fileEvidenceRecord, evidenceMarker } from './lib/evidence.mjs'
+import { judgeCacheKey, makeJudgeCache, judgeCacheEnabled } from './lib/judgecache.mjs'
 import { parseSliceMeta } from './lib/squadplan.mjs'
 import { scrub } from './lib/scrub.mjs'
 
@@ -224,8 +225,36 @@ async function judge() {
   const absScores = { before: {}, after: {} }
   let gaps = []
   const sheets = {} // hoisted: the gap call below reads the judging sheet from it
-  const callMeta = { calls: 0, secs: 0, promptTokens: 0, completionTokens: 0, errors: 0 }
+  const callMeta = { calls: 0, secs: 0, promptTokens: 0, completionTokens: 0, errors: 0, cached: 0 }
   const note = (r) => { callMeta.calls++; callMeta.secs = +(callMeta.secs + r.secs).toFixed(1); callMeta.promptTokens += r.promptTokens || 0; callMeta.completionTokens += r.completionTokens || 0; if (r.error) callMeta.errors++ }
+
+  // #10490: the evidence-keyed judge-answer cache. The judge is non-deterministic
+  // at temp 0 (continuous batching), so a re-fire on unchanged evidence re-rolls
+  // the dice and rotates the blocking quality — #8853's ledger DETECTS the
+  // rotation (CRITIC-STUCK) but cannot remove its cause. This cache removes the
+  // cause: every judge call is keyed by the exact bytes it was given (the sheet
+  // images + the question + the quality + the run index + the leg), so a repeat
+  // fire with identical evidence gets the SAME answers back — the same majority,
+  // the same verdict, no re-roll. The gauge becomes a pure function of the
+  // evidence. A hit is not a judge call (no tokens, no seconds, counted in
+  // meta.cached); errors are never cached. A fire whose recording MOVED composes
+  // different bytes, misses, and is judged fresh — the cache and the ledger's
+  // materiality test agree on what "changed" is. Fail-open: no --store (or
+  // CRITIC_JUDGE_CACHE=0) -> judge fresh, exactly as before.
+  const slug = arg('store', '')
+  const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
+  const cache = judgeCacheEnabled(slug) ? makeJudgeCache(storeRoot, slug) : null
+  const cacheGet = (parts, meta) => {
+    if (!cache) return null
+    const hit = cache.get(judgeCacheKey(parts, meta))
+    if (!hit) return null
+    callMeta.cached++
+    return { text: hit.text, secs: 0, promptTokens: 0, completionTokens: 0, error: null, cached: true }
+  }
+  const cacheSet = (parts, meta, res) => {
+    if (!cache || res.error || typeof res.text !== 'string' || !res.text) return
+    cache.set(judgeCacheKey(parts, meta), { text: res.text, secs: res.secs, promptTokens: res.promptTokens, completionTokens: res.completionTokens })
+  }
 
   {
   // Frames per camera per side. A missing game camera falls back to the
@@ -294,8 +323,15 @@ async function judge() {
       }
     }
     const results = await pool(pairJobs, 3, async (j) => {
-      const res = await judgeCall({ ep, parts: pairCallParts({ nPath: j.nPath, sPath: j.sPath, quality: j.q.name }) })
+      const parts = pairCallParts({ nPath: j.nPath, sPath: j.sPath, quality: j.q.name })
+      // #10490: identical evidence -> identical answers. The run index keeps the
+      // swapped runs distinct (runs 0/2 share an order but are separate samples —
+      // collapsing them would weaken the #9707 majority to a 2-group agreement).
+      const hit = cacheGet(parts, { quality: j.q.key, run: j.r, leg: 'pair' })
+      if (hit) return { ...j, ...hit, answer: parseVerdict(hit.text) }
+      const res = await judgeCall({ ep, parts })
       note(res)
+      cacheSet(parts, { quality: j.q.key, run: j.r, leg: 'pair' }, res)
       return { ...j, ...res, answer: parseVerdict(res.text) }
     })
     for (const q of quals) {
@@ -303,7 +339,7 @@ async function judge() {
       const allRuns = mine.map((x) => ({ answer: x.answer, order: x.order, text: x.text }))
       const v = runPairVerdict(allRuns, { simIdentical: sim.identical, qualityKey: q.key })
       pairVerdicts[q.key] = v.note ? { side: v.side, note: v.note } : { side: v.side }
-      pairRuns[q.key] = mine.map((x) => ({ run: x.r, order: x.order, answer: x.answer, secs: x.secs, promptTokens: x.promptTokens, text: (x.text || x.error || '').slice(0, 400) }))
+      pairRuns[q.key] = mine.map((x) => ({ run: x.r, order: x.order, answer: x.answer, secs: x.secs, promptTokens: x.promptTokens, cached: !!x.cached, text: (x.text || x.error || '').slice(0, 400) }))
       console.error(`critic: ${q.key} -> ${v.side} (${mine.map((x) => x.answer).join('/')})${v.note ? ` — ${v.note}` : ''}`)
     }
   }
@@ -322,8 +358,11 @@ async function judge() {
       { type: 'image_url', image_url: { url: `data:image/png;base64,${readB64(j.path)}` } },
       { type: 'text', text: absoluteQuestion(j.q.name) },
     ]
+    const hit = cacheGet(parts, { quality: j.q.key, side: j.side, leg: 'abs' })
+    if (hit) return { ...j, ...hit, score: parseScore(hit.text) }
     const res = await judgeCall({ ep, parts, maxTokens: 600 })
     note(res)
+    cacheSet(parts, { quality: j.q.key, side: j.side, leg: 'abs' }, res)
     return { ...j, ...res, score: parseScore(res.text) }
   })
   for (const r of absResults) {
@@ -364,8 +403,9 @@ async function judge() {
         ...refSheets.map((f) => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${readB64(f)}` } })),
         { type: 'text', text: 'Same run, ours and the reference sheets. Name the three biggest gaps between ours and the reference, biggest first. For each gap one line: what you see in ours, what you see in the reference, and the burned-in time (m:ss.cc) where it shows. Score how good it is, never how alike it looks.' },
       ]
-      const res = await judgeCall({ ep, parts, maxTokens: 500 })
-      note(res)
+      const hit = cacheGet(parts, { leg: 'gaps' })
+      const res = hit || await judgeCall({ ep, parts, maxTokens: 500 })
+      if (!hit) { note(res); cacheSet(parts, { leg: 'gaps' }, res) }
       gaps = (res.text || '').split('\n').map((l) => l.trim()).filter((l) => /^\d+[.)]/.test(l)).slice(0, 3)
       if (!gaps.length && res.text) gaps = [res.text.split('\n').slice(0, 3).join(' ')]
     }
@@ -376,8 +416,12 @@ async function judge() {
   // verdict record and the PR comment. The key stays in `ep`, in memory.
   const { key: _epKey, ...epSafe } = ep
   const meta = { ...epSafe, ...callMeta, machine: epSafe.machine }
-  const body = scrub(formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, targetCant, lowWhy, run: filterRun, barNote, reasons: rule.reasons }))
+  let body = scrub(formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, targetCant, lowWhy, run: filterRun, barNote, reasons: rule.reasons }))
   if (!camSplit) body += '\n\nnote: single-camera recording — the game-camera qualities judged from the judging camera (the recorder #7780 splits them).'
+  // #10490: a fire that reused cached answers says so IN the verdict — the
+  // record and the PR comment both carry it, so Jon reads what the gauge did
+  // without digging the meta. Same principle as #8294: the verdict states it.
+  if (callMeta.cached > 0) body += `\n\nnote: ${callMeta.cached} judge answers were reused from the evidence cache (#10490) — this fire's sheets are byte-identical to a prior fire's, so the verdict is that fire's, not a re-roll. The gauge does not rotate on unchanged evidence; a fire whose recording MOVED misses the cache and is judged fresh.`
 
   // #7995 item 5: the store record is filed FIRST and hashed, and the marker
   // carries the record's path + sha256 — the gate re-reads the file under
@@ -387,8 +431,8 @@ async function judge() {
   // the file cannot live inside the file); the posted comment is marker +
   // body. Fail-open as before: a filing trouble never changes the exit code —
   // it just leaves the marker un-backed, and the gate says so at merge time.
-  const slug = arg('store', '')
-  const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
+  // #10490: slug + storeRoot are defined above the judging block (the cache
+  // needs them before the first judge call); `out` stays here.
   const out = arg('out', join(OUT_DIR, `verdict-${stamp}.json`))
   // #8462: a fire whose endpoint produced ZERO successful judge calls rendered
   // no judgment — it fails the fire HERE: no verdict marker, no store record,
@@ -399,16 +443,25 @@ async function judge() {
   // leaves a local record only — nothing store-backed, nothing posted,
   // nothing counted. (#8294's barReject exemption is gone: #8522 made every
   // fire judge — there is no by-law zero-call verdict anymore.)
-  if (callMeta.calls === 0 || callMeta.errors >= callMeta.calls) {
+  // #8462 (refined by #10490): a fire that rendered NO judgment fails HERE —
+  // no verdict marker, no store record, no reject count, exit 3. A judgment is
+  // rendered by a successful judge call OR by a cache hit: the evidence was
+  // judged on a prior fire, so the answers are real (earned then, reused now —
+  // the verdict a cached fire posts is the prior fire's, not an artifact).
+  // Zero successful calls AND zero cache hits = the endpoint died and nothing
+  // was cached: the fire failed on infrastructure. (#8462's original bar —
+  // "zero successful judge calls" — is the cached===0 case.)
+  const rendered = callMeta.calls - callMeta.errors + callMeta.cached
+  if (rendered <= 0) {
     const { key: _fk, ...epFailSafe } = ep || {}
     const failRec = {
-      stamp, verdict: null, fireFailed: `zero successful judge calls (${callMeta.calls} made, ${callMeta.errors} errored)`,
+      stamp, verdict: null, fireFailed: `zero successful judge calls (${callMeta.calls} made, ${callMeta.errors} errored, ${callMeta.cached} cached)`,
       target, strictness, strictnessGiven, run: filterRun || null, routeChanged,
       headSha: headSha || null, pr: pr || null, callMeta,
       ep: ep ? { model: epFailSafe.model, machine: epFailSafe.machine, base: epFailSafe.base } : null,
     }
     writeFileSync(out, scrub(JSON.stringify(failRec, null, 2)))
-    console.error(`critic: JUDGE FIRE FAILED (#8462) — ${callMeta.calls} calls, ${callMeta.errors} errors, ZERO successful judge calls${ep ? ` on ${ep.base}` : ''}. No judgment was rendered: no marker posted, no store record filed, no reject counted. Re-fire when the endpoint answers — the seat can re-kick the same head. Record: ${out}`)
+    console.error(`critic: JUDGE FIRE FAILED (#8462) — ${callMeta.calls} calls, ${callMeta.errors} errors, ${callMeta.cached} cache hits, ZERO successful judge calls and nothing cached${ep ? ` on ${ep.base}` : ''}. No judgment was rendered: no marker posted, no store record filed, no reject counted. Re-fire when the endpoint answers — the seat can re-kick the same head. Record: ${out}`)
     process.exit(3)
   }
   // #8853: the cross-fire ledger. A REJECT that repeats on substantially
@@ -500,12 +553,14 @@ async function judge() {
   const stuckNote = ledger?.state === 'stuck'
     ? `\n\nCRITIC-STUCK (#8853): this REJECT repeats on substantially identical evidence — sheet diff ${ledger.sheetDiffPct ?? 'unmeasured'}% against the ${ledger.thresholdPct}% threshold; the prior fire (${ledger.priorStamp}, head ${(ledger.priorHead || '?').slice(0, 7)}) blocked [${(ledger.priorBlocking || []).join(', ')}], this one blocks [${blockingSet(pairVerdicts).join(', ')}]. ${ledger.note}. The judge's blocking letter on unchanged evidence is noise, not a second degradation: do NOT re-record or re-fire on this evidence. The verdict stays REJECT and the merge stays blocked (the gate is untouched); the slice parks on the critic-health issue this fire files, and the lane takes another slice (#8522 item 3).`
     : ''
+  // #10490: the cache note rides in `body` (appended above) — it is part of
+  // what the fire did, so the record AND the posted comment both carry it.
   const posted = pr && has('post') ? markerLine(verdict, headSha, storeRel, sha256) + '\n\n' + body + stuckNote : null
   console.log('')
   console.log(posted ? markerLine(verdict, headSha, storeRel, sha256) : '')
   console.log(body)
   console.log('')
-  console.error(`critic: verdict ${verdict} — ${callMeta.calls} calls, ${callMeta.secs}s, ${callMeta.promptTokens} prompt tokens on ${ep.machine}; record: ${out}`)
+  console.error(`critic: verdict ${verdict} — ${callMeta.calls} calls, ${callMeta.cached} cache hits, ${callMeta.secs}s, ${callMeta.promptTokens} prompt tokens on ${ep.machine}; record: ${out}`)
   if (posted) {
     if (!sha256) console.error('critic: WARNING — no store record behind this marker: the merge gate refuses a PASS that is not store-backed (#7995); re-run with --store <slug>')
     postComment({ pr, body: posted })
