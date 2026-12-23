@@ -65,7 +65,7 @@ import {
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule, namedVerdictWord, formatVerdict,
   sameDeclared, SIM_BOUND_QUALITIES,
   resolveEndpoint, judgeCall, buildSheet, fmtTick, markerLine, pool,
-  recordingRuns, recordingCamSplit, referenceSheets, simTracesIdentical,
+  recordingRuns, recordingCamSplit, referenceSheets, simTracesIdentical, recordedHeadFor,
   blockingSet, readPrVerdictHistory, sheetDiffPct, stuckAssess, ledgerSheetPairs,
 } from './lib/critic.mjs'
 import { zeroCallRecord } from './lib/zerocall.mjs'
@@ -1184,7 +1184,39 @@ async function sectionD() {
   const headDir = path.join(root, 'rec', 'head', 'bbbb222')
   mkNativeRec(baseDir, ['flat', 'rail'])
   mkNativeRec(headDir, ['flat', 'rail'])
+  // #10515: the recorder (grindbaseline) stamps baseline.json {sha,...} into
+  // the recording — the fixture does the same with the sandbox's real head.
+  // The dir NAMES (aaaa111/bbbb222) are NOT the heads: fires stamp
+  // baseline's sha (headOid), and the judge's boundary check has its other
+  // side to compare against. Without this every --pr fire would stand down
+  // (the fixture names carry no provable head).
+  const baseline = (sha) => JSON.stringify({ sha, seconds: 42, bytes: 123456, port: 5173, runs: ['flat', 'rail'] })
+  fs.writeFileSync(path.join(baseDir, 'baseline.json'), baseline(headOid))
+  fs.writeFileSync(path.join(headDir, 'baseline.json'), baseline(headOid))
   ok(recordingCamSplit(baseDir) && recordingRuns(baseDir).join(',') === 'flat,rail', 'the fixture recordings carry the recorder\'s native layout (run-flat-judge … run-rail-game)')
+
+  // #10515 unit: recordedHeadFor — baseline.json wins, then the seat's
+  // head/<sha> path shape, then a full-sha dir name; anything else is ''.
+  ok(recordedHeadFor(headDir) === headOid, 'recordedHeadFor: baseline.json\'s sha IS the recorded head — it beats the dir name (bbbb222)')
+  ok(recordedHeadFor(baseDir) === headOid, 'recordedHeadFor: the before side carries the same recorded head')
+  const rhRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-rechead-'))
+  const rhPath = path.join(rhRoot, 'head', 'a1b2c3d')
+  fs.mkdirSync(rhPath, { recursive: true })
+  ok(recordedHeadFor(rhPath) === 'a1b2c3d', 'recordedHeadFor: no baseline.json -> the seat\'s .../head/<sha> path shape')
+  const rh40 = path.join(rhRoot, 'anything', 'f'.repeat(40))
+  fs.mkdirSync(rh40, { recursive: true })
+  ok(recordedHeadFor(rh40) === 'f'.repeat(40), 'recordedHeadFor: no baseline.json -> a full-sha dir name')
+  fs.writeFileSync(path.join(rhPath, 'baseline.json'), JSON.stringify({ sha: 'DEADBEEF' }))
+  ok(recordedHeadFor(rhPath) === 'deadbeef', 'recordedHeadFor: baseline.json lowercases and beats the path shape')
+  fs.writeFileSync(path.join(rhPath, 'baseline.json'), JSON.stringify({ sha: 'not-a-sha!' }))
+  ok(recordedHeadFor(rhPath) === 'a1b2c3d', 'recordedHeadFor: an unparseable baseline sha falls back to the path shape')
+  const rhNone = path.join(rhRoot, 'rec', 'somedir')
+  fs.mkdirSync(rhNone, { recursive: true })
+  ok(recordedHeadFor(rhNone) === '', 'recordedHeadFor: no baseline, no shape -> "" (a --pr fire stands down on it)')
+  const rh7 = path.join(rhRoot, 'rec', 'zzz9999')
+  fs.mkdirSync(rh7, { recursive: true })
+  ok(recordedHeadFor(rh7) === '', 'recordedHeadFor: a 7-hex name OUTSIDE head/ is not a head — no shape, no baseline')
+  fs.rmSync(rhRoot, { recursive: true, force: true })
 
   // The reference folder: clip + sheet (#7995 item 3) — two sheets, one clip, one work dir.
   const refDir = path.join(root, 'ref')
@@ -1213,8 +1245,8 @@ async function sectionD() {
   // Async spawn, NOT run()/spawnSync: the judge child talks back to the mock
   // server in THIS process (curl -> 127.0.0.1), and a blocking parent freezes
   // the server — the child hangs on -m 600 and the whole check times out.
-  const judgeRun = (outName, extra, envOver = {}) => new Promise((resolve) => {
-    const cp = spawn('node', [path.join(SRC, 'scripts', 'critic.mjs'), 'judge', '--before', baseDir, '--after', headDir, '--target', 'park', '--out', path.join(root, outName), ...extra], { cwd: root, env: { ...process.env, ...env, ...envOver } })
+  const judgeRun = (outName, extra, envOver = {}, dirs = {}) => new Promise((resolve) => {
+    const cp = spawn('node', [path.join(SRC, 'scripts', 'critic.mjs'), 'judge', '--before', dirs.before || baseDir, '--after', dirs.after || headDir, '--target', 'park', '--out', path.join(root, outName), ...extra], { cwd: root, env: { ...process.env, ...env, ...envOver } })
     let stdout = ''
     let stderr = ''
     cp.stdout.on('data', (c) => { stdout += c })
@@ -1243,7 +1275,7 @@ async function sectionD() {
     ok(v1 && v1.verdict === 'PASS' && /NOTE: the named quality reads SAME/.test(v1.body || ''), '"same" on the target PASSES with the note attached — the mock reads SAME everywhere (#8522: the critic advises, it does not block)')
     ok(v1 && /NAMED: park — SAME on run "rail"/.test(v1.body || ''), 'the verdict states the named quality and its word (#8294, kept by #8522 — the ten verdicts can be counted)')
     ok(v1 && (v1.gaps || []).length === 3 && mock.state.gapImages === 3, `the gap call carried ours + every frozen sheet (${mock.state.gapImages} images) and named three gaps (#7995 item 3)`)
-    ok(v1 && v1.headSha === headOid, 'the record carries the PR head')
+    ok(v1 && v1.headSha === headOid && v1.headSha !== 'bbbb222', 'the record is stamped at the RECORDED head — baseline.json\'s sha (the sandbox head), never the dir name bbbb222 nor a fire-time read (#10515)')
 
     // The store record + the marker — and the gate reading them back.
     const storeDir = path.join(storeRoot, 'grind-city', 'verdicts', headOid)
@@ -1253,6 +1285,10 @@ async function sectionD() {
     const mStore = /^store:\s*(\S+)/m.exec(postedBody)
     const mSha = /^sha256:\s*([0-9a-f]{64})/m.exec(postedBody)
     ok(!!mStore && !!mSha, 'the posted marker carries store: + sha256: lines')
+    const mHead = /^head:\s*([0-9a-f]{7,40})/m.exec(postedBody)
+    ok(!!mHead && mHead[1] === headOid, 'the posted marker carries the RECORDED head — the evidence\'s head, not a fire-time read (#10515)')
+    const scoresLines = fs.readFileSync(path.join(storeRoot, 'grind-city', 'scores.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
+    ok(scoresLines.length === 1 && scoresLines[0].head === headOid && scoresLines[0].pr === 4242, 'scores.jsonl carries the recorded head beside the PR — the ledger cannot drift from the stamp (#10515)')
     ok(!!(mStore && mSha && storeFiles.length === 1)
       && mSha[1] === createHash('sha256').update(fs.readFileSync(path.join(storeDir, storeFiles[0]))).digest('hex')
       && mStore[1] === `grind-city/verdicts/${headOid}/${storeFiles[0]}`,
@@ -1368,6 +1404,49 @@ async function sectionD() {
     gateComments(gateMarker('verdict-bar.json', barSha))
     const gBar = gateRun()
     ok(gBar.status === 1 && /BLOCKED/.test(gBar.stderr || ''), 'a #8294 barReject REJECT still gates (exit 1) — it makes no calls BY LAW (#8462 exempts dead fires only)')
+
+    // 8. #10515: the judge boundary. The seat recorded at H1; the builder
+    //    pushed H2; the judge fires over the H1 evidence. The fire must
+    //    STAND DOWN (exit 4 — nothing posted, nothing stored, nothing
+    //    counted, no judge call spent) instead of stamping H2 on H1's
+    //    judgment: the #10515 window (record d828743, push a28ae8a, fire
+    //    over the old sides but stamp the new head) mislabeled a stale PASS
+    //    that could merge the new head's code on the old head's judgment.
+    //    The fixture's "old head" is the seed commit — the branch's parent.
+    writeIssue('rail')
+    const seedSha = git(['rev-parse', 'forge/testcritic~1'], s.plumb, s.env).stdout.trim()
+    ok(seedSha && seedSha !== headOid, `the sandbox carries a second commit for the stale-head test (seed ${seedSha.slice(0, 7)} vs head ${headOid.slice(0, 7)})`)
+    fs.writeFileSync(path.join(headDir, 'baseline.json'), baseline(seedSha))
+    const callsBeforeStale = mock.state.calls
+    const postedBeforeStale = fs.readFileSync(postedFile, 'utf8').length
+    const storesBeforeStale = storeDir && fs.existsSync(storeDir) ? fs.readdirSync(storeDir).filter((f) => /^verdict-.*\.json$/.test(f)).length : 0
+    const rS = await judgeRun('v-stale.json', ['--strictness', 'medium', '--run', 'rail', '--pr', '4242', '--post', '--store', 'grind-city'])
+    const vS = readRec('v-stale.json')
+    ok(rS.status === 4 && /STALE EVIDENCE \(#10515\)/.test(rS.stderr || ''), `a fire over evidence recorded at an older head stands down — exit 4, stderr names the move (#10515) [exit ${rS.status}]`)
+    ok(vS && vS.verdict === null && /STALE EVIDENCE/.test(vS.fireFailed || '') && vS.headSha === seedSha && vS.liveHead === headOid, 'the stand-down leaves a local record: verdict null, the RECORDED head and the live head both named — never a verdict')
+    ok(mock.state.calls === callsBeforeStale, `the stood-down fire spent ZERO judge calls (${mock.state.calls}) — no endpoint cost on stale evidence`)
+    ok(!fs.readFileSync(postedFile, 'utf8').slice(postedBeforeStale).includes('CRITIC:'), 'no CRITIC marker posted for the stood-down fire — silence never gates')
+    ok((fs.existsSync(storeDir) ? fs.readdirSync(storeDir).filter((f) => /^verdict-.*\.json$/.test(f)).length : 0) === storesBeforeStale, 'no store record filed under the live head for stale evidence — the seat re-records and re-fires')
+
+    // 9. #10515: an UNPROVEN recorded head WITH --pr also stands down
+    //    (exit 4). The fixture's headDir2 is rec/after2/bbbb222 — a 7-hex
+    //    name OUTSIDE head/ with no baseline.json: no provable head. Its
+    //    marker would say `head: unknown`, which SKIPS the gate's head
+    //    check — an unproven-head PASS could ride through today; the
+    //    fail-closed fire refuses instead.
+    const baseDir2 = path.join(root, 'rec', 'base2', 'noshape')
+    const headDir2 = path.join(root, 'rec', 'after2', 'bbbb222')
+    mkNativeRec(baseDir2, ['flat', 'rail'])
+    mkNativeRec(headDir2, ['flat', 'rail'])
+    ok(recordedHeadFor(headDir2) === '', 'the no-shape fixture carries no provable head')
+    const callsBeforeNoHead = mock.state.calls
+    const postedBeforeNoHead = fs.readFileSync(postedFile, 'utf8').length
+    const rU = await judgeRun('v-nohead.json', ['--strictness', 'medium', '--run', 'rail', '--pr', '4242', '--post', '--store', 'grind-city'], {}, { before: baseDir2, after: headDir2 })
+    const vU = readRec('v-nohead.json')
+    ok(rU.status === 4 && /NO RECORDED HEAD \(#10515\)/.test(rU.stderr || ''), `a --pr fire over evidence with no provable head stands down — exit 4 (#10515: head: unknown would skip the gate's head check) [exit ${rU.status}]`)
+    ok(vU && vU.verdict === null && /NO RECORDED HEAD/.test(vU.fireFailed || '') && vU.headSha === null && vU.liveHead === headOid, 'the no-head stand-down leaves a local record: verdict null, no recorded head, the live head named')
+    ok(mock.state.calls === callsBeforeNoHead, `the no-head stand-down spent ZERO judge calls (${mock.state.calls})`)
+    ok(!fs.readFileSync(postedFile, 'utf8').slice(postedBeforeNoHead).includes('CRITIC:'), 'no CRITIC marker posted for the no-head fire')
 
     mock.server.close()
     fs.rmSync(s.root, { recursive: true, force: true })
