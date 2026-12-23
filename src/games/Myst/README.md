@@ -1714,3 +1714,51 @@ library can turn to. What the round turned up:
   census (all 28 views wear an ambience bed, 13 sea views wear swell), and the
   trap book's voice when clicked where it sits ("...fath... rrrr... thhh
   wrriten a book...").
+
+## Scout notes (SCOUT MYST rotation #21, #10314, slot c, 2026-12-23): found: 1
+
+Played as a player on desktop (1280x720) and phone (390x844 portrait and
+844x390 landscape, real touch): cold-load attract, Enter to start, the marker
+panel's count and setter, the island walk on real keys, the palm illusion, the
+tower lever and the Mechanical book, then the Age as a player walks it — the
+switch puzzle through its panel ("each lever throws its neighbours too — light
+them all"), the gear lid, the cage/door ordering (the release button jammed
+while the cage sits in the slot, the send-down lever, the bolts), the mechRoom
+plates, latch and spectator, the cage ride home. The fireplace burn into
+Selenitic, the sounding stones (the wrong-stone reset), the throne chair's
+detents, the summit gear; the cabin safe's three numbers into Stoneship; the
+cave star panel into Channelwood — flood lever, raft, the wheel's three rings,
+the bite, the gear, the drum's three stars, the hub book home. The page economy
+was watched at the books: one page rides at a time ("Your hands are full — a
+page rides to its book one at a time"), and the blue page seats in Achenar's
+book. Phone legs: tap-to-start, pickAt-scanned tap-to-walk (dock -> cliffPath
+on a real touch), pause/resume by touch, canvas contain-fit in both
+orientations. Zero pageerrors across every run.
+
+- **Fixed — the observatory's "TRAPPED!!!" note was a one-shot reading.** The
+  note pinned beside the chart is the only clue that names the cabin safe
+  ("Search the wood cabin — the safe holds the sea-world's book"), but after
+  the first click the spot answered with the dome line alone and the hint was
+  lost for the rest of the expedition — no notebook surface, no carry label,
+  no other spot re-reads it. The game's own shelf note (the safe's code)
+  regenerates on every click, and in the 1993 original the dome's note was
+  physically pinned and re-readable: the one-shot broke the house convention
+  and the original at once. The note is now pinned beside the chart for real —
+  first read keeps its framing, later reads carry the dome line plus the note —
+  and the `obsNote` flag that keys the rocket reader-plate and the dome-axle
+  gear is untouched. A new `mystcheck` block owns it: read twice, the note must
+  answer both times and the flag must hold. Mutation-proved: with the old
+  one-shot code the gate went red on `the note stays pinned — reading the dome
+  again does not erase the clue` (1243 pass / 1 fail); green after the fix
+  (1244/0), and the live browser re-read confirmed on the second visit.
+- Verified green this round: the switch puzzle's panel copy and solve (five
+  levers, neighbour-throwing, the lid unseals), the cage/door ordering and its
+  jam message, the carry rule at the pages, the sounding stones' wrong-order
+  reset, the throne chair's sun-and-moon detent, the wheel's rings + bite +
+  drum readback, the hub book's return to the cave, the marker panel's count
+  and setter, and the phone tap law on both orientations (tap-to-start,
+  tap-to-walk, pause/resume).
+- Driver note for the next rotation: `startPlay()` re-seeds — the attract's
+  `codes()` are not the play seed's. Read the codes after the first Enter, or
+  every dial in the leg answers the wrong save (this round's first Channelwood
+  attempt walked the dials off the attract seed).

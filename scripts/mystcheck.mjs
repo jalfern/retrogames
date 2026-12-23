@@ -223,6 +223,16 @@ console.log('MYST — the star-wheel bites (the Channelwood sub-puzzle, #1017)')
   s = dispatch(s, { t: 'move', id: 'retStoneDeck' }).state
   ok(s.node === 'stoneship', 'back down at the pier, where the two pages wait')
 }
+{ // #10314 scout 21 — the observatory's note is PINNED: re-readable, the way
+  // the 1993 dome's note and this game's own shelf note both are. The note is
+  // the only clue that names the cabin safe; a one-shot reading lost it.
+  let s = { ...freshState(), node: 'stoneObservatory' }
+  s = dispatch(s, { t: 'click', id: 'observatory' }).state
+  ok(s.message.includes('TRAPPED!!!'), 'the first read hands over the TRAPPED!!! note')
+  s = dispatch(s, { t: 'click', id: 'observatory' }).state
+  ok(s.message.includes('TRAPPED!!!'), 'the note stays pinned — reading the dome again does not erase the clue')
+  ok(s.flags.obsNote, 'the note keeps its flag for the reader-plate and the dome axle')
+}
 { // fireplace needs matches; safe needs the three numbers
   let s = { ...freshState(), node: 'library' }
   ok(dispatch(s, { t: 'click', id: 'fireplace' }).events.includes('blocked'), 'fireplace cold without matches')

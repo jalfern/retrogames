@@ -450,9 +450,15 @@ function act(s, spot, ev) {
     case 'towerLever': s.message = 'The great lever is braced solid in its stone well. Whatever bell it once rang, no bell hangs here anymore.'; ev.push('look'); break
     case 'switchPanel': s.panelOpen = 'switches'; s.message = `Five iron switches: ${s.switches.join(' ')}. Switches here move gears elsewhere.`; ev.push('panel'); break
     case 'observatory': {
-      if (!has(s, 'obsNote')) { s.flags.obsNote = true; s.message = 'Inside the observatory, a chart and a note: "TRAPPED!!! — my father cannot hear us. Search the wood cabin — the safe holds the sea-world\'s book."'
-        ev.push('look') }
-      else { s.message = 'The observatory dome tracks a sun that never sets on this grey sea.'; ev.push('look') }
+      // #10314 scout 21 — the note is PINNED beside the chart, re-readable the
+      // way the 1993 dome's note and this game's own shelf note are. It is the
+      // only clue that names the cabin safe; a one-shot reading lost it.
+      const first = !has(s, 'obsNote')
+      if (first) s.flags.obsNote = true
+      s.message = first
+        ? 'Inside the observatory, a chart and a note: "TRAPPED!!! — my father cannot hear us. Search the wood cabin — the safe holds the sea-world\'s book."'
+        : 'The observatory dome tracks a sun that never sets on this grey sea. The note still pinned beside the chart reads: "TRAPPED!!! — my father cannot hear us. Search the wood cabin — the safe holds the sea-world\'s book."'
+      ev.push('look')
       break
     }
     // ---- THE ROCKET (#1010): the Amatem note opens the seam; the ride opens ----
