@@ -16,7 +16,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, crashCallout, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
+import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, crashCallout, PLACE_PTS, push, rankLabel, ROSTER, armOver } from './sim.js'
 import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, payCues, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS } from './progress.js'
 import { decide } from './planner.js'
 import { RiderPortrait } from './portraits.jsx'
@@ -2349,7 +2349,7 @@ const SSXGame = () => {
                     // naturally (hold Space, release) instead.
                     if (r.air || g.phase !== 'run') return false
                     r.vy = pw; r.air = true; r.airT = 0; r.spin = 0; r.flip = 0; r.grab = 0; r.stomp = 0; r.invert = 0
-                    r.over = r.meter >= 100
+                    armOver(r)   // #10190: the QA lever obeys the spend law too — a full meter arms once, then empties
                     push(g, { type: 'jump', who: r.id, power: pw })
                     return true
                 },
