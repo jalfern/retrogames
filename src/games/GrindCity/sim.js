@@ -1963,7 +1963,35 @@ export function step(s, input, dt = 1 / 60) {
         s.speed = s.grind.vt
         const rx = (r.bx - r.ax) / L, rz = (r.bz - r.az) / L
         s.heading = Math.atan2(rz * s.grind.travel, rx * s.grind.travel)
-        if (aEdge) {   // ollie out of the grind — keeps the chain alive
+        if (aEdge && input.down) {
+            // #10530 (squad slice — lane mini): MANUAL OUT — the grind's own
+            // change verb, the bill's "manual out" and its "drop to the flat"
+            // exit in one ask. A while ↓ is held leaves the steel nose-down:
+            // no ollie hop, the board steps off the rail onto its flat and the
+            // manual catches it — the combo carries the word (addTrick, the
+            // Transfer's own continuation path). Pure A keeps its ollie, the ↓
+            // transfer law and the bail stay byte-exact (#3233's risk twin and
+            // #8842's link are untouched): this is a new exit ON TOP, read =
+            // commit like every other exit. The manual's honest tax rides the
+            // same toll the grounded entry pays (#8220).
+            commitGrindGrab(s)
+            s.lastRail = s.grind.ri; s.lastRailT = 0   // RAIL LINE — the exit stamps the steel the line left
+            const vtOut = s.grind.vt
+            const pOut = railAt(r, s.grind.t)
+            s.grind = null
+            s.tell = 0   // leaving the steel retires the warning — every exit's own discipline
+            payBalanceOut(s)   // the hold is banked on the exit tick, same door the ollie rings
+            s.grindCd = 0.3
+            s.x = pOut.x; s.z = pOut.z
+            s.y = groundHeightAt(pOut.x, pOut.z)   // the board steps off the rail onto its flat
+            s.vy = 0   // grounded now — no hop, no fall left to integrate
+            s.speed = vtOut * (1 - (1 - MANUAL_TAX) * manualKeepOf(s.rig))   // the grind's speed carries; the manual's tax is the same toll the grounded entry pays
+            s.manual = { t: 0.001 }   // the bare entry the grounded law uses — the manual block fills the rest
+            const paidOut = addTrick(s, 'Manual', TRICK_PTS.Manual)   // the combo's continuation — the chain carries the word
+            say(s, `MANUAL OUT +${paidOut}`)
+            ev(s, 'manual:start')
+            s.chainClean = 0
+        } else if (aEdge) {   // ollie out of the grind — keeps the chain alive
             commitGrindGrab(s)
             s.lastRail = s.grind.ri; s.lastRailT = 0   // RAIL LINE — the exit stamps the steel the line left
             s.grind = null
