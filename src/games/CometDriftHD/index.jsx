@@ -21,7 +21,7 @@ import {
     S, trackGeometryStats, buildKart, makePool, makeBillboardQuadGeometry, buildArch, buildTireBars, buildSceneryItem, buildMesas, buildHills, wallTopYAt, worldAnchor, courseFloorY,
     loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, seatRollYAt, seatBankAt, buildDriver, buildRearArt, REAR_ART, spinBlurAt, landingSquash, makeStreakPool, plateauYAt,
     applySkyDither, makeStarDefs, twinkle, makeBlobShadow, exhaustOutlets, BRAKE_IDLE, BRAKE_ON, STEER_MAX,
-    hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK, calloutRows,
+    hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK, calloutRows, attractMsgs,
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
     bloomDiscs, BLOOM2D_MIN_LUMA,
     RUNOFF_SEAT, seatScale, blendForAngle, // #9866: the run-off frame laws
@@ -2306,7 +2306,7 @@ export default function CometDriftHD() {
             }
             hctx.closePath(); hctx.stroke()
             prevDrawn = true; prevRect = { x: pbx, y: pby, w: pbs, h: pbs }
-            const msgs = ['TAP ‹ › TO PICK CIRCUIT · 4 LAPS · 7 KARTS', 'X GAS · S BRAKE · ←→ STEER', 'HOLD SPACE / B THROUGH A BEND', 'BLUE VIOLET GOLD — THE LADDER PAYS', 'RE-DRIFT INSIDE A BOOST — LINK x3', 'C UP — THREE RACES FOR THE COMET CUP']
+            const msgs = attractMsgs(TOUCH)
             hctx.font = fa(A.msg.fs)
             hctx.fillStyle = '#9fc8e8'
             hctx.fillText(msgs[Math.floor(g.tick / 120) % msgs.length], W / 2, Math.round(A.msg.y))
