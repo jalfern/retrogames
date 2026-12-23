@@ -1614,3 +1614,37 @@ on a phone a left-half tap turns/steps instead of picking. That is the shared
 stick law for every `layout: 'stick'` title (VirtualControls step 5: hide the
 pad on keyboard, re-show on first touch), not a MYST pick failure; a
 tap-vs-stick heuristic there is a cross-game design change.
+
+## The trap fate carries the fall (#10159 item 1, 2026-12-22)
+
+A brother's book used to end like every other ending: the link field faded
+out of a generic black and the fate card popped in on `bg-black/85`, a cut
+with no handoff — the one place the fall is *supposed* to feel taken, not
+read. Two changes, no rule change (#838 law holds: the overlay's last frame
+and the fate screen still agree, no dead beat between them).
+
+**`link.js` — the trap's last approach holds the brother's colour.** A normal
+Age slingshots out of the field (#9903's accel law); the trap field does not
+throw you anywhere — it takes you. Over the final third of a trap flight
+(`pal.mix` set: `holdK` ramp) the star tint mix deepens toward the brother's
+ink and the core glow rises with it, so the last frame the envelope fades is
+his colour flooding the sky — crimson for SIRRUUS, cobalt for ACHENAR — the
+same flood the trap narration already describes ("crimson light floods up
+through the page"). Normal Ages are untouched (`holdK = 0` when `mix` is
+null).
+
+**`index.jsx` — the card arrives, it does not appear.** The fate screen's
+veil deepens first (`myst-veil`, 1 s; the trap veils ride in the brother's
+radial ink instead of flat black, and ACHENAR's headline now reads cobalt to
+match his book), then the headline rises out of it (`myst-rise`, 0.55 s
+delay), then the message (1.35 s), then the prompt (2.15 s). Keyframes live
+in `index.css` with the shared chrome pattern: subtle opacity moves, fire
+once per mount, no re-keyed loops. The `h1` text, the Space/Enter/tap path
+and the DOM order are untouched, so `mystplay`'s trap leg reads the card
+mid-animation exactly as before.
+
+Verified: `mystplay` trap leg green on both runs (fate lands, card text
+exact, Space links back, zero pageerrors); screenshots of the final approach,
+the mid-arrival card and the settled SIRRUUS/ACHENAR cards on 5180. The
+Spectator/phone/landing legs flaked on this box with a different failing set
+per run — advisory, unrelated code paths, rerun once per rule 3 and moved on.
