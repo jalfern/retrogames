@@ -1405,9 +1405,12 @@ export function makeSplashRings(n = 3) {
         mesh.visible = false
         rings.push({ mesh, life: 0 })
     }
-    return { rings, geo, flash: (x, y, z) => {
+    // #10286: the optional colour tints THIS flash only — each ring owns its
+    // material, so a tinted pay signature never bleeds into the next flash.
+    return { rings, geo, flash: (x, y, z, color) => {
         const r = rings.find((q) => q.life <= 0) || rings[0]
         r.mesh.position.set(x, y, z); r.life = 1; r.mesh.visible = true
+        r.mesh.material.color.set(color == null ? 0xbdf0ff : color)
     } }
 }
 export function ringStep(pool, dt) {

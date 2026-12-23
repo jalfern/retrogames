@@ -1077,6 +1077,16 @@ const TidalRushGame = () => {
                 // #6788 rung 36: the jump bill — the pop line names it while the
                 // penalty chip (hud.pen, fed by the same penalty the sim pays) lights.
                 if (e.type === 'jump') { sfx.jump(); flashPop = 1; trickPop = ''; if (hud.pop) { hud.pop.textContent = 'JUMPED THE GUN — CHOKE AT GO'; hud.pop.style.opacity = 1 } }
+                // #10286 ranked gap 3: the pay tick gets the trick's own colour in
+                // the world. The splash-ring pool (the game's own additive motion
+                // language) flashes tinted at the hull on each pay, so a barrel
+                // never reads like a flip and a handstand never reads like a spin.
+                // Presentation only: sim, pads and scoring stay byte-identical.
+                const trickRing = { trick: 0x7dd3fc, barrel: 0xfbbf24, flip: 0xf1f5f9, handstand: 0xfda4af }[e.type]
+                if (trickRing != null) {
+                    const tc = gs.crafts[e.id]
+                    if (tc) rings.flash(tc.x, tc.y + 0.06, tc.z, trickRing)
+                }
                 if (e.type === 'trick') { sfx.trick(); trickPop = 'TRICK! +250'; if (hud.pop) { hud.pop.textContent = trickPop; hud.pop.style.opacity = 1 } }
                 if (e.type === 'barrel') { sfx.barrel(); flashPop = 1; trickPop = 'BARREL ROLL +200'; if (hud.pop) { hud.pop.textContent = trickPop; hud.pop.style.opacity = 1 } }
                 if (e.type === 'flip') { sfx.flip(); flashPop = 1; trickPop = 'BACK FLIP +300'; if (hud.pop) { hud.pop.textContent = trickPop; hud.pop.style.opacity = 1 } if (!coachShown.flip) { coachShown.flip = true; coachSay('FIRST BACK FLIP — BRAKE ALONE IN AIR') } }
