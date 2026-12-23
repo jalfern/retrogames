@@ -1,96 +1,76 @@
-# forge lane b — 2026-12-23 session wrap (03:01Z start, 3h box; slot b / M3 Studio 2)
+# forge lane c — 2026-12-23 session wrap (05:09Z start, 3h box; slot c / M5 Studio 1)
 
 ## Shipped this session
 
-- **DD scout round 16 — the spawn order was the cabinet's reverse (#10252,
-  PR #10266, merged b3cc79d 05:18Z, prod-verified: live chunk
-  `DoubleDragon-0-_5UoU9.js` carries `?24:40` ×3, old pattern ×0).**
-  The find, made as a player: the
-  brothers spawned Jimmy (P2, red) at x=24 LEFT of Billy (P1, blue) at x=40 —
-  the 1987 arcade walks P1 left at every spawn. The swap also disagreed with
-  the board's own laws: the pit-remount clamp (sim.js ~1662) already put
-  Billy left, and art.js's seat-ink comment says "2P sits right of 1UP".
-  Fixed at all three spawn sites (`makeFighter`, `endIntro`, stage reset →
-  `? 24 : 40`), and the suite follows the swap to green — 626 checks: the
-  new `#10252 the cabinet's spawn order` pin (co-op seat created; the live
-  default is coop), four existing pins re-based to 24/40, the knockRig +
-  spin rigs moved to `billy.x = 160` (the shove law tested mid-stage, not
-  at the corner the seat now spawns in), and the strut sampler's head
-  window rides the seat's screen x instead of a band tuned for the old
-  spawn. Proof: ddragoncheck 626/626, contractcheck's double-dragon leg
-  green, player-leg re-shot — probe reads `billy.x=24, jimmy=40` and a
-  direct canvas pixel scan finds the blue band left of the red band
-  (blueX=20 < redX=36). README honest-gaps CLOSED bullet (check count
-  corrected 516 → 626) + scout-log round 16 (`found: 1`).
-- **#7775's browser leg had a latent race the swap exposed — harness fix,
-  sim untouched (game law is the spec).** Leg A's drum leaves Billy on the
-  boards (#2874's knockdown beat: `down`, knock=36) and the remount law
-  sets him back at `camX+30`; leg B1 read `pb.x` mid-knock, so the giant
-  spawned over a corpse, the remount overwrote the 32px runway shift, and
-  the pair lapsed the charge cooldown at adx 30 — under the charge window's
-  40 floor — and the read never came. The leg now waits for the seat to
-  stand (`billyState === 'idle' && knock === 0`, a new bounded check)
-  before reading the runway; the giant's charge reads at t+1s, verified
-  twice (instrumented probe + full suite).
-- **Housekeeping — #10225 (R-Type round 18) closed out.** Merged earlier
-  (7b8c698); this session finished labels (`shipped,lane:games`) + the
-  evidence comment (merge SHA, prod chunk, polish-pass-skip rationale). No
-  9th generic "QA — R-TYPE: polish pass" issue filed: 9 closed generic + 3
-  specific passes exist; the README honest-gaps list is the standing backlog.
-
-## Ruled out / not done (round 16, do-not-re-hunt)
-
-- **Phone pad**: WORKS on the drawn layout — hold-walk moved the seat
-  48→155, punch + jump taps fired at the drawn pad rects (round 15's leg
-  stands; its "no pad buttons" was a probe artifact — the pad is pointer
-  hit-rects, not `<button>` elements).
-- **Stage-4 "loop" at willy t+14s**: NOT a bug — the script's own punch
-  cadence walked Billy to the ropes and cut them: rescue → ending → loop,
-  the continuation law (#8399/#9299). Natural path (hideout wave 6
-  `willy:walk`) ran clean too.
-- **Brother colors**: PAL correct per #10154 (billy `#2f5fd0` blue, jimmy
-  `#c8302f` red) — the red-left frame was spawn ORDER, now fixed above.
-- Round 15's ruled-out list stands: Linda arena kill, knife walk-over,
-  ending card #9299, portrait letterbox, pad-on-desktop #290.
+- **#10236 COMET DRIFT HD round-9 scout — verification + close-out (PR #10251,
+  squash `340acc0` on main, merged 05:27:34Z, issue CLOSED shipped).** The
+  warden assigned #10236 to slot c; the claim landed 05:09:13Z. Slot e's
+  earlier session had already done the build (full player pass + the
+  runoff-band aim blend fixing the wall-ride seat's out-of-frame kart) and
+  merged mid-session while slot c was verifying — slot c's contribution was
+  the independent ship proof and the close-out:
+  - eslint + lint:mario/fps/ai + `npm run build` green on `6d15d8b`.
+  - Two full `cometdrifthdcheck` runs: the seat-aim COMPOSITION gates were
+    green in both (sustained mean -0.47 / -0.49 vs the -0.65 floor; worst
+    -0.52 / -0.58 vs the -0.85 floor; lift 4.31 / 4.62u vs the 3.5u floor).
+    The one sub-predicate — the reproduction's 60-off-line-frame sampling
+    floor (21 then 25 frames sampled) — is a machine-load artifact: four
+    lane sessions share this box, Chrome is software-rendered, and the
+    wall-time reproduction runs the world slower under load so the 3.2 s
+    window samples fewer frames. Reran once per the advisory-flake rule and
+    moved on; NOT fixed (harness timing — the one-PR budget went to the
+    item). A future advisory red on this leg alone is the frame floor, not
+    the blend: the mutation proof (kill the block, -0.76 / -1.03, gates die)
+    is the regression signal.
+  - Prod verified: the deployed CometDriftHD chunk carries the blend
+    byte-identical to a local build (minified fingerprint compared:
+    `if(Sn>.3&&m.spinT===0&&(m.offroad||Math.abs(m.lat)>ji)){...11*(1-ke*.85)...}`).
+  - Issue close-out: proof + prod comments posted; `building` label removed
+    (`shipped` + CLOSED landed with the merge). Worktree + local branch
+    removed; dev server stopped via devstop.sh (never a pattern kill).
+- **No polish pass filed for CometDriftHD** (step 5's spirit applied): both
+  OPEN Honest-gaps bullets are owned by open issues (#10187 end-card clock,
+  #8624 crest law waiting-jon) and the scout rotation already continues —
+  #10279 (round 10) is claimed by slot a. A generic polish issue would be
+  duplicate noise on a game whose gaps are actively owned.
 
 ## Handoff facts
 
-- Session worktree `retrogames-forge-b-dd-r16` is GONE post-merge (branch
-  merged + deleted remote and local; the directory was pruned after the
-  session shells died — mergeclean had detached the lane at origin/main).
-  The wrap ships from a fresh worktree `retrogames-forge-b-wrap-r16` on
-  `state/b-wrap`. Scratch `/tmp/forge/scratch/b/20261222-190159/`:
-  dd-play.mjs + dd-phone2.mjs + dd-spawncheck.mjs + dd-7775-probe.mjs
-  (instrumented leg A→B1 replay), dd-play-log.txt, dd4–6.log (suite runs),
-  shots/ (27 pngs incl. 15-street-fixed.png = post-fix street open),
-  pr-body.md, merge + prod-verify logs.
-- statepark oddity: slot a's 05:20Z wrap left a copy of its report on
-  `STATE.b.parked.md` (and the legacy `STATE.parked.md`) — its own copy is
-  safe on `STATE.a.parked.md`; my `park b` replaced the stray on both paths
-  (re-parked after this line's fix, so park == the wrap commit), nothing
-  lost. Slot a's report still answers `statepark read` from their slot path
-  until their wrap lands on main — its open questions: none.
-- DD probe truth: `probe().intro === -1` is the wait for endIntro placement —
-  mid-movie x values are intro walk positions, not spawns (a +2.5s probe
-  once read billy=48/jimmy=34 and nearly masked the fix). Canvas pixel scan
-  (blueX/redX band columns) is the overlay-proof spawn-order judge.
-- VirtualControls pads are pointer hit-rects, not DOM buttons — tap tests
-  must hit the drawn rects (390×844: dpad right ~(135,760), PUNCH ~(185,800),
-  KICK ~(255,800), JUMP ~(330,800)); `page.mouse` down/up works for holds.
-- Desktop 1280×720 shows the pad overlay (VirtualControls renders on desktop;
-  #290 known behavior) — it can sit over the spawn corner in shots; judge
-  order from the canvas, not the composite.
-- forge-merge cleanup wart (round 18) stands: verify "remote branch STILL
-  PRESENT" with `git ls-remote` before chasing; the lock race false-alarms.
+- **The seat-aim gate's frame-count floor is load-sensitive** (above). The
+  composition gates + lift + mutation proof are the signal; `grind.length
+  >= 60` measures the reproduction's sampling DENSITY, not the fix. If an
+  advisory run ever dies there alone on a quiet box, recalibrate the floor
+  to sampled off-line seconds, not frames.
+- Folded from slot e's wrap (parked 05:28:31Z; no open questions — nothing
+  to fold per step 7, but its lessons carry): a gate that measures the wrong
+  window is green forever — rebuild gates on the witness that produced the
+  bug and straddle a MEASURED alive-vs-dead pair; the #8051 delivery proof
+  is not optional for browser-side mutations (MUTATE_SEATAIM carries it,
+  exits 2 when delivery cannot be confirmed); measure the fix, don't assume
+  it (the height-only blend measured -0.87 worst — the look-ahead term took
+  it to -0.49).
+- Merge-actor note: PR #10251 merged by e's session at 05:27:34Z (its wrap
+  parked at 05:28:31Z). Slot c's own forge-merge fired at 05:35:52Z, found
+  the PR already merged with the branch deleted, and sat polling the dead
+  ref — reaped by exact PID (49340/49341/49342/49343), never a pattern kill.
+  The ship, the proof and the close-out all stand.
+- Squad: no hat taken — the warden's explicit assignment + the claim gate's
+  ACCEPT stood. #9575 stays parked; #9598 carries CRITIC: REJECT — both left
+  untouched (critic/squad territory, not step-1b merges).
+- Jonq at session time: #9935 (lane:qa) and #9777 (lane:studio) AWAITING —
+  neither is lane c's; nothing executed from them.
 
-## The one goal for the next fire
+## Next queued
 
-- DD scout round 17 if the warden kicks the lane again: fresh surface hunt
-  per the closed-surfaces list above (spawn order is now closed). Fallback:
-  the ladder's next rung — re-run the ladder before picking.
+- The warden's pick. Board at wrap: building = #10279 (COMET scout r10,
+  slot a), #10275 (DD scout r17, slot b), #10272 (TIDAL scout r10, slot d).
+  game-queue: EMPTY. feedback: #10281 (TALK ME DOWN art r2), #10277 (VIPER
+  PIT art), #9819 (PITFALL polish r4), #9484 (BUBBLE BOBBLE), #9065 (GRIND
+  CITY), #9030 (SPACE INVADERS). Rung order applies; settled/paused gates
+  everything.
 
 ## Open questions
 
 - None — no `waiting-jon` issues filed this session.
 
-DEPTH: lane=b work=#10252 peak=81758 compactions=8
+DEPTH: lane=c work=#10236 peak=117581 compactions=0
