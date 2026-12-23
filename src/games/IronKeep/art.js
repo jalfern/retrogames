@@ -495,9 +495,17 @@ const SKIN_D = shadePixel(C.skin, 0.7)
 
 const WEAPON_ART = {
     crossbow: (g) => {
-        // bow: an arc whose tips lean toward the camera
+        // bow: an arc whose tips lean toward the camera. The limbs wear the
+        // wall language — dark edge, mid core, light top edge, grain dashes —
+        // so the element on screen 100% of the time is not flat fill (#10353)
         g.line(6, 26, 26, 14, C.woodD, 5)
         g.line(74, 26, 54, 14, C.woodD, 5)
+        g.line(6, 26, 26, 14, C.wood, 3)
+        g.line(74, 26, 54, 14, C.wood, 3)
+        g.line(6, 24, 26, 12, C.woodL, 1)
+        g.line(74, 24, 54, 12, C.woodL, 1)
+        g.line(10, 25, 14, 23, C.woodD, 1); g.line(17, 21, 21, 19, C.woodD, 1)
+        g.line(70, 25, 66, 23, C.woodD, 1); g.line(63, 21, 59, 19, C.woodD, 1)
         g.line(26, 14, 54, 14, C.wood, 4)
         g.line(26, 13, 54, 13, C.woodL, 1)
         g.px(6, 26, C.ironL); g.px(74, 26, C.ironL)
@@ -511,10 +519,13 @@ const WEAPON_ART = {
         // bolt on the rail
         g.rect(39, 2, 2, 16, C.steel); g.px(40, 1, C.steelL); g.px(39, 1, C.ironL)
         g.rect(37, 15, 6, 3, C.woodD)
-        // stock running off the bottom
+        // stock running off the bottom: grain dashes across the face and a
+        // shaded inner edge so the wood reads turned, not plated (#10353)
         g.rect(33, 26, 14, 30, C.woodD)
         g.rect(35, 28, 10, 28, C.wood)
         g.rect(36, 30, 2, 24, C.woodL)
+        g.rect(43, 28, 1, 28, C.woodD)
+        g.rect(39, 33, 5, 1, C.woodD); g.rect(37, 45, 6, 1, C.woodD); g.rect(39, 52, 5, 1, C.woodD)
         g.rect(33, 40, 14, 3, C.iron); g.px(40, 44, C.gold)
         // hands anchor the silhouette: each fist overlaps the stock it grips and
         // a skin thumb bar crosses the wood in front of it, so gun and hands read
