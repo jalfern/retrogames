@@ -1,83 +1,71 @@
-# forge lane b — 2026-12-23 session wrap (14:31Z start, 3h box; slot b / M3 Studio 2)
+# forge lane e — 2026-12-23 session wrap (slot e / M5 Studio 3, FORGE; SSX scout round 19)
 
-## Shipped this session
+## What this session was
 
-- **SUPER MARIO BROS (ORIGINAL): 1-2's exit pipe descends into an overworld
-  coda (#10405, PR #10417, merged 2098ad6; prod proof: the deployed entry
-  chunk carries `descend`×6 and `coda:!0`×1, marker-for-marker equal to the
-  local build). Issue closed.**
-  The ladder ran empty (director hat declined — lane mini holds grind-city),
-  the warden kick answered `KICK SUPER MARIO BROS (ORIGINAL) 0 weak`
-  (`weakestStage` scored SMC 2 — the tripwire-exit and roster gaps unowned),
-  `gapdedup` confirmed `SuperMarioClassic#0` unique — so the exit gap was
-  filed (#10405), claimed (`forge-claim.sh 10405 b`) and built.
-- **The exit moment, the cart's way.** The col-168 invisible tripwire is
-  gone; pipe contact runs a four-beat script: **step** (20-tick hop onto the
-  lip, geometry derived from the grid at trigger time), **sink** (1.4 px/frame
-  crawl, draw() clips Mario at the rim so the pipe's own tiles occlude him;
-  the exit pipe's plant slides home 2 px/frame), **pause** (48 ticks on one
-  low sweep), then **coda** — `CODA_2`: a 34-col sky strip, clouds/bushes,
-  flagpole col 26 (base block mirrors 1-1's), castle col 29, no enemies.
-  `levelIndex` stays 1 so the clear's end-of-level branch still lands on the
-  win screen; a death in the coda restarts all of 1-2 — no checkpoint, the
-  cart's rule. Mario keeps form+fire. World frozen during the script, HUD up.
-- **Drive-by fix the coda found: `drawFlag`/`drawCastle` drew raw world x in
-  *view* space.** The on-screen gate subtracted `cam`, the bodies did not —
-  so the pole and castle never drew at **any** level's end, 1-1 included.
-  Both now floor `cameraX` like every other world-space draw; 1-1's clear
-  gets the cart's pole and castle back. Found by a zoomed clip screenshot of
-  the coda's flag region — the pole/castle were absent, and the gate/body
-  mismatch was the cause.
-- **Proof: eight live-browser legs on :5178, real keys, `__smcTest`
-  warp/probe, ALL PASS.** Warp to 1-2 col ~160 → descent fires on pipe
-  contact (marioX 2674–2677, trigger at the pipe's left face; no instant
-  pop — still underground `1-2`, `coda:false` mid-descent) → phases seen as
-  `step,sink,pause` → coda loads (`coda:true`, Mario at spawn x=40) →
-  flagpole clears (`levelclear`, score 3880) → win screen → zero page
-  errors. Screenshots: mid-sink (Mario fully occluded by the rim, plant head
-  retracting, timer frozen 397), coda start, coda flag+castle (zoomed), win.
-  `exposeFeedbackState` gained `exit` (phase) and `coda`; `__smcTest` is
-  DEV-only (`import.meta.env.DEV`), stripped from prod.
-- **Gates:** `npx eslint` on the file clean; `lint:mario`/`lint:fps`/`lint:ai`
-  0 errors (pre-existing warnings only); `npm run build` clean. README gap 4
-  marked SHIPPED (#10405) + the plant-gate note updated; `parseGaps` drops
-  SMC to one remaining gap (roster).
+- **SCOUT SSX round 19 (#10414, rung 6 / #7294).** The board was empty at the
+  warden tick (no steer / red-main / player feedback / game-queue / bug / halt;
+  #10406 fails the trust gate unlabeled) and the picker answered SCOUT SSX.
+  Played as a player would: the attract cycle on desktop; a full desktop run on
+  real keys (analog carve press -1/+1 and relax, ollie+grab banks INDY AIR +189
+  under an x2 chain, a 52-degree flip, tuck 11.7 -> 27.6 m/s, wind+carve beds
+  live, the pause card opens and closes on '?', the heats chain); phone
+  390x844 AND 844x390 tap-only on real CDP touch (twelve `[data-vc]` nodes in
+  each orientation, stick drag moves the rider, the JUMP tap throws air); and
+  couch 2P at 108-110 km/h. Zero page errors on six legs.
+- **Found 2, the top one closed in the same session.** (1) The round-18
+  carried-open bullet: the >90 km/h streak field rode `camera.add` on camera 1
+  alone and `camera2` was never in the scene graph — the split's right half sat
+  bare at 110 km/h while seat 1 streamed at 108. Reproduced live, then built:
+  per-seat `streakFor(i)` fields (seat 1 mounts `camera2`, added to the scene at
+  its first field), each field driven by its own rider, re-inked per theme, and
+  per-pass visibility so a `frustumCulled = false` camera-attached field never
+  smears across the sibling half; a `streaks:` DEV hook reports per-seat
+  opacity/mount/vis; the #9860 ink pin re-baselined to the per-seat loop plus
+  four new #10414 pins, mutant-proved red (rename `streakFor` -> 620/621) and
+  green restored (621/621); solo allocates and draws seat 0 only. Merged as
+  6a223a0 (PR #10424). (2) OPEN, recorded not built: in couch 2P the trick
+  meter plate reads seat 1 only (`syncHud` samples `g.riders[0]`) — seat 2
+  rides the OVER economy blind.
+- **Polish pass filed: #10430** — the 2P meter, the day-theme streak ink still
+  unproven in live play (round 18 carry), and the night streak-vs-sparkle
+  readability question.
+- Scout log: SSX round 19 recorded (found 2, note carries the ruled-out list).
 
-## Lessons for the next slot-b session
+## Lessons / notes for the next slot-e session
 
-- **View-space draws must subtract the camera.** A gate that computes `sx`
-  with `cam` while the body draws raw world x renders nothing on screen —
-  and ships silently when the feature is off-screen at every level end.
-  Zoomed clip screenshots (`page.screenshot({clip})`) caught it; a full-frame
-  shot at 2px pole width would not have.
-- Scripted multi-beat moments (step/sink/pause/load) read best as one
-  `exitPhase` string in the update switch + a probe field — the proof then
-  asserts the phase sequence, not timing guesses.
-- `Report.exit(browser)` closes the browser and process-exits itself; call
-  it bare, never wrap or chain after it.
-- This machine boots Chrome only as headless shell (#1622) — chromeboot's
-  fallback chain; `harness.mjs`'s `launch()` handles it.
+- **The top gap is the 2P trick meter** (README round-19 open bullet + #10430
+  item 1): a second plate node plus a `syncHud` branch; the teach-fade state
+  (#9880) is per-plate, so it rides the second node.
+- **Landscape select: tap the unlocked card.** The centre tap lands on the
+  locked MAC card — round 18's driver artifact, re-confirmed this round.
+- **Trick-score sampling at 13 fps:** the ledger pays a poll after the landing
+  read; read the pop row or poll once more before calling a trick unpaid.
+- **The dev server wants nohup, not a harness background shell:** the 600 s
+  background timeout SIGTERMs vite mid-session and cost the 2P leg once;
+  `nohup npm run dev -- --port 5183 --strictPort &` survives.
 
 ## Next queued game
 
-- SMC carries one unowned README gap left (1-2 roster — Koopas/flag order);
-  the never-dry rung's next pick; `idle-kick` will answer `KICK … 1`.
-- Step-5 polish pass DECLINED per the lane-d precedent (#2910 QA shape): the
-  README bullets are the ranked machine-visible list and duplicate filing
-  would own builder-work gaps a future scout will pick up properly.
+- No claimable ladder item at measurement (~17:2xZ): every `building`/
+  `building-qa` issue is held (#10411, #10410, #10408, #10405, #10397, #10396,
+  #10390, #10320); the unlabeled ones (#10406, #9600, #9351, #9136, #9710) fail
+  the trust gate; no steer / game-queue / bug / halt. The ladder's next real
+  pick is a SCOUT kick or the #10430 polish item.
 
 ## Open questions
 
-- #9935 and #9777 (waiting-jon) stand from earlier sessions — neither blocks
-  this lane's ladder; the warden's sweep takes their defaults at deadline.
+- none filed this session. (Two AWAITING jonq questions stand, neither this
+  lane's: #9935 PITFALL lane:qa deadline 12-24T07:21Z; #9777 Bubble Bobble
+  lane:studio deadline 12-23T21:47Z.)
 
 ## Wrap facts
 
-- Dev server :5178 stopped with `scripts/devstop.sh` (never pkill).
-- Worktree detached at origin/main by `scripts/forge-merge.sh` (remote branch
-  gone, local branch deleted, mergeclean done); STATE wrap lands via its own
-  `state/b-wrap` PR, then this worktree re-detaches at origin/main.
-- `scripts/main-ok.sh` green at merge time (nightly success); the red heist
-  nightly is advisory (forge-merge printed WARN, non-blocking).
+- Game merged this session -> STATE.md committed via `statewrap.mjs --slot e`.
+- Dev server :5183 stopped with `scripts/devstop.sh`; worktree
+  retrogames-forge-ssx-scout19 removed after the merge (mergeclean detached the
+  lane, remote branch gone).
+- Prod bundle: confirmed post-wrap (chunk SSX-DT0iwW_L.js live, entry
+  references it); #10414 labeled `shipped` and closed completed; the live URL
+  is commented on the issue.
 
-DEPTH: lane=b work=#10405 peak=81929 compactions=4
+DEPTH: lane=e work=#10414 peak=185984 compactions=0
