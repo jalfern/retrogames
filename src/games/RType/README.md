@@ -486,6 +486,37 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #24, #10408, slot c, 2026-12-23): the
+three bosses fought under real-key fire — rounds 14–19 photographed them,
+this round played them — plus the run's music state machine watched end to
+end, all on real input (real keys on desktop, real CDP touch on both phone
+legs), zero pageerrors on all seven legs, baseline 520/520 green. PHASE-1's
+maw fought to a kill: closed→opening→open with the core chipping 12→0 under
+tap-fire streams and the held charge, the fight's heat climbing 123→617 as
+it wears on; Dobkeratops walked in and died as authored — mouth
+opening→open, hp 20→0, the snake tenant stretching 0.08→1 as its head
+swept the lane, the whip clock counting /77→/3 — and the stage cleared
+behind it; the taken road's wound fought both bodies: the first dies to the
+maw (hp 30→0, whip rear/32→rear/24), the beyond form answers with the
+authored ring→wave→lance rotation across beats 1–5 (hp 36→0) and the gate
+clears. (The whip clock reading undefined on the beyond form is the probe's
+own plumbing — #9199 laws the whip non-beyond — not a player surface.) The
+music state machine held its three laws: silent on the attract (#7730/
+#3018), the `rtype` bed riding the run (step clock climbing 12→39), ducking
+to 0.15 on the pause (#3047). The organic desktop run re-confirmed the
+spectate law in live play — three honest deaths into the colony wall, PILOT
+OUT at t≈12 s, and the CPU wing carried the stage through PHASE-1 (core
+12→0) to leg 2 with the seat dark; the phone legs re-confirmed the pad (five
+thumb-width actzone chips, the 100×100 portrait d-pad and 180×180 landscape
+steer zone, FIRE's hold climbing the charge 63→70 on touch) and the BOMB
+purse on a living hull (3→2→1→0, one tap one bomb, the echo-dedup holding —
+the flat 3→3 read is the death window, the purse gated on the living hull as
+round 23 found). Found: 0. Ruled out: the fought bosses (all three resolve
+as authored under real keys), the run music bed and the pause duck, the
+CPU-wing spectate in live play (#2971 idiom), the BOMB purse on touch
+(death-window artifact explained), both phone fits and the touch charge
+hold (re-confirmed).
+
 Scout notes (SCOUT R-TYPE rotation #23, #10374, slot c, 2026-12-23): the
 surfaces rounds 16–22 never re-read, played as a player on real input — real
 keys on desktop, real CDP touch holds and taps on both phone legs, zero
