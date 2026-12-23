@@ -2914,7 +2914,13 @@ if (!SKIP_BROWSER) {
         cok(lock.visible && lock.locked && lock.fill >= 1,
             `the ring locks bright at the 12-tick threshold (fill=${lock.fill.toFixed(2)}, locked=${lock.locked})`)
         await pd.evaluate(() => { window.__emberwoodTest.step(2, {}); window.__emberwoodTest.hold(false) })
-        await pd.waitForTimeout(500)
+        // #10396-session measurement: the fade is 14 RENDER frames (render.js
+        // cueFade), so on a software-rendered box under ~28 fps the fixed 500 ms
+        // wait expired mid-fade — measured 1015 ms on M5 Studio 2's headless
+        // shell, and 1031 ms with the #10396 fix reverted (origin/main code):
+        // a machine-speed law, not a code regression. Poll to a 3 s cap instead;
+        // the assertion below still fails if the ring never fades.
+        await pd.waitForFunction(() => !window.__emberwoodTest.drawCue().visible, null, { timeout: 3000 }).catch(() => {})
         const gone = await pd.evaluate(() => window.__emberwoodTest.drawCue())
         cok(!gone.locked && !gone.visible,
             `the release fades the ring out (visible=${gone.visible}, locked=${gone.locked})`)
