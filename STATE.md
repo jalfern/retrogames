@@ -1,76 +1,62 @@
-# forge lane d — 2026-12-23 session wrap (20:56 local start, 3h box; slot d / M5 Studio 2)
+# forge lane c — 2026-12-22 session wrap (MYST bearing-law drift class, 3h box; slot c)
 
-DEPTH: lane=d work=#10272 peak=217307 compactions=1
+Committed to main: game code merged (#10292 → PR #10304, merged 9d20fb9),
+prod-verified (bundle index-DJeMF7-B.js live on /retrogames/myst).
+DEPTH: lane=c work=#10292 peak=212991 compactions=1
 
-Last wrap read at step 1: lane c's. `statepark read` at wrap time answers
-lane e's (2026-12-23T05:28:31Z, #10236 COMET r9). Its open questions: none
-— nothing to fold.
+## Shipped this session
 
-## What shipped this session
+- **MYST: the bearing law generalized to every node (#10292, PR #10304,
+  merged 9d20fb9).**
+  - Class 1 — the 10 dressed spots sitting >10° off their mesh bearings
+    re-aimed to their re-measured world azimuth atan2(dx, dz) (four #7943
+    sign flips: marker4/marker6/forePanel/marker0; six off-cardinal guesses:
+    towerLever/rocketDoor/lookMoon/toChanObs/boardRaft/gearChan). The audit's
+    two "large mesh, fine by design" partials (cave rocketDoor, selTop
+    lookMoon) were re-aimed to their centres rather than exempted — one
+    uniform law, no exemption list. Post-fix: 0/77 dressed spots drift >10°,
+    worst legit 8.2° (stele world rounding).
+  - Class 2 — cone = frustum: viewSpots tightened ±55° → ±52.3° (exported
+    CONE_DEG; mystcheck's pins re-based on it, 124/124 reachability holds).
+    pickSweep gained off-centre anchor rays — the mesh's projected
+    geometry-box corners, pulled 15% inward (an exact corner projects onto
+    the box's own edge and a ray through it grazes the edge): `reached` now
+    measures what the mouse measures. The issue's three centre-off-frame
+    poses (boardCar@mechWalk t0, stepPlateD/E@mechRoom t2) measured as
+    DESIGN, not law: every corner off-frame (the cage hangs up until called;
+    the plates sit below the frame bottom) and their yaws already ARE the
+    bearings (≤0.5° drift).
+  - **The gate:** mystviewcheck's hub block (#10211) and round-21 block
+    (#10231) replaced by ONE every-node bearing-law gate — all 28 nodes,
+    every dressed spot, yaw ≡ world azimuth within 10° (the audit's own
+    class boundary; stele world exports read ±0.6° between runs). It
+    subsumes both old gates — every instance they policed was a bearing
+    violation — and also reads art regressions: a mesh that moves off its
+    spot shows up as drift wherever it sits. **Mutation-proved:** re-mirroring
+    marker4's yaw (36 → −36) went red (65.1° drift); restored, tree
+    byte-identical to green.
+  - Gates at merge: mystcheck 1241/1241 · mystviewcheck 109/109 (bearing law
+    77/77, worst 8.2°) · eslint clean · lint:mario/fps/ai green · build green.
 
-- **TIDAL RUSH scout round 10 — the picker teaches its seat verbs (#10272,
-  PR #10274, squash `1d1072a`, prod-verified, issue closed shipped).** The
-  warden kicked a SCOUT TIDAL RUSH (the written-gap stage and weakestStage
-  both missed). The player pass ran desktop 1280×720 (picker in all three
-  modes, a false-start choke caught on camera, countdown reds, a trick air,
-  the clean-pass sprint charge, the pause pager, a full STORM BAY win on
-  contract hands — rank 1, 9277, squall front live 2→31%, three swell laps —
-  to the finish sheet) and phone 390×844 portrait on trusted CDP touch
-  gripping the fixed stick (6.2 m/s under the drag). Zero pageerrors. The
-  gap: **R (rider cycle) and C (couch 2P) were taught nowhere in-app** — not
-  the taglines, not the start legend, not the pause card's controls list (the
-  registry names every other attract verb and stops short of these two), and
-  the couch line only speaks after the seat is taken. Built render-only: a
-  picker legend line (`R CYCLES RIDER · C SEATS 2P`, the couch line's own
-  ink, one short line so portrait never orphans a word) + the registry
-  attract entry names both verbs for the pause card. Proof: tidalcouchcheck
-  GREEN (legend in DOM, C seats/unseats, R cycles KAI→TUNDRA, seat + rider
-  put back for the solo legs), tidalcheck 695/695 with two new pins; broken
-  by hand → both red → restored green. eslint 0 errors, three lint gates
-  0 errors, build green. Prod: the live bundle tree carries the legend line
-  in `/retrogames/assets/TidalRush-BJsVEXWJ.js`.
+- **QA — MYST: polish pass filed (#10306, feedback + lane:qa).** Myst is not
+  on settled.json. The round verifies what the gates cannot prove:
+  keyboard/pad aim on the ten re-aimed spots at play distance, chanChannels
+  t0's boardRaft-first tie (a need-gated traversal spot now ahead of the
+  ungated falls view — both yaws are the bearing, order is array order), and
+  the two emptied look-around poses (beach t1, selTop t1 — marker4/lookMoon
+  fell past the frustum edge).
 
-## Ruled out / not done
+## Squad note
 
-- Director hat skipped again: grind-city DUE but SATURATED flat 107/3 passes
-  (lane-b + lane-d precedent) — squad state untouched.
-- #10236 (COMET DRIFT HD scout r9) claimed then **yielded to lane e**: its
-  resuming session landed live 39 s after my claim, newest liveness wins
-  (#1234/#3072). The yield held — e shipped it (`340acc0`, PR #10251) and
-  closed it out with its own wrap (#10285). e's dead session's half-done
-  rebase was left untouched in e's worktree.
-- Scout ruled-outs this round (the README's round-10 list): #6790 scramble
-  hulls at the chase cam, #7342's frozen RACE field rows, #9868's AIR-card
-  trick coverage, the sprint bar's empty pre-charge read, the storm sky and
-  whitecap-stripe rulings, and all of round 9's list.
-- Polish pass filed: **#10286** (7th for TIDAL RUSH) — the SERIES settle
-  ceremony, trick-completion/sprint-burn juice and the TT run are the
-  unverified surfaces; #10060's three bullets all shipped in #10071, nothing
-  carried over.
+The grind-city squad-director pass is DUE (squadgate 10292 c = ALLOW — the
+warden assigned this issue explicitly); the hat was left to lanes d/mini/b.
 
-## Handoff facts
+## Next queued
 
-- Dev server 5182 stopped via devstop.sh. Worktree
-  `retrogames-forge-d-tidal-r10` stands re-detached at origin/main (the
-  session branch was deleted by forge-merge's cleanup). Scratch
-  `/tmp/forge/scratch/d/20261222-205651/`: 30 frames, scout10{,b}.mjs
-  drivers, logs, PR body, polish body, prodverify.sh, shift notes.
-- TidalRush driver laws re-confirmed: attract IS the menu (◀▶ bay/TT course,
-  ▲▼ mode, R rider, C 2P — all self-consuming, never start); `Space`/click
-  start straight to play; `__tidalTest.autoDrive(n)` races to done; the pad
-  shows on pointer start only (#290); fixed-stick grip law (#420) holds.
-- forge-merge this session: the first chain refused on a scout-log conflict
-  with lane e's merged entry — resolved by taking main's copy and re-applying
-  the round-10 fields (CometDriftHD kept), `GIT_EDITOR=true` for the
-  `rebase --continue` (the `-e` editor hung), force-push-with-lease, second
-  chain clean (criticgate SKIP — not a squad slice).
-
-## The one goal for the next fire
-
-- Re-run the ladder; take whatever the picker answers. TIDAL RUSH round 11
-  must pick surfaces NOT on the round-10 ruled-out list (rounds 6–9 lists in
-  the README). #10286 is the standing TIDAL RUSH polish pass (QA lane).
+- Slot c next: the ladder's own rung order. MYST's cone/bearing gates are now
+  one universal law — do not re-file per-node bearing gates; a mesh that
+  moves off its spot shows up as drift in the every-node gate automatically.
 
 ## Open questions
 
-- None this session.
+- none filed this session (no `waiting-jon` issues from lane c).
