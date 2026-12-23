@@ -416,8 +416,12 @@ async function judge() {
   // verdict record and the PR comment. The key stays in `ep`, in memory.
   const { key: _epKey, ...epSafe } = ep
   const meta = { ...epSafe, ...callMeta, machine: epSafe.machine }
-  const body = scrub(formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, targetCant, lowWhy, run: filterRun, barNote, reasons: rule.reasons }))
+  let body = scrub(formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, targetCant, lowWhy, run: filterRun, barNote, reasons: rule.reasons }))
   if (!camSplit) body += '\n\nnote: single-camera recording — the game-camera qualities judged from the judging camera (the recorder #7780 splits them).'
+  // #10490: a fire that reused cached answers says so IN the verdict — the
+  // record and the PR comment both carry it, so Jon reads what the gauge did
+  // without digging the meta. Same principle as #8294: the verdict states it.
+  if (callMeta.cached > 0) body += `\n\nnote: ${callMeta.cached} judge answers were reused from the evidence cache (#10490) — this fire's sheets are byte-identical to a prior fire's, so the verdict is that fire's, not a re-roll. The gauge does not rotate on unchanged evidence; a fire whose recording MOVED misses the cache and is judged fresh.`
 
   // #7995 item 5: the store record is filed FIRST and hashed, and the marker
   // carries the record's path + sha256 — the gate re-reads the file under
@@ -549,10 +553,9 @@ async function judge() {
   const stuckNote = ledger?.state === 'stuck'
     ? `\n\nCRITIC-STUCK (#8853): this REJECT repeats on substantially identical evidence — sheet diff ${ledger.sheetDiffPct ?? 'unmeasured'}% against the ${ledger.thresholdPct}% threshold; the prior fire (${ledger.priorStamp}, head ${(ledger.priorHead || '?').slice(0, 7)}) blocked [${(ledger.priorBlocking || []).join(', ')}], this one blocks [${blockingSet(pairVerdicts).join(', ')}]. ${ledger.note}. The judge's blocking letter on unchanged evidence is noise, not a second degradation: do NOT re-record or re-fire on this evidence. The verdict stays REJECT and the merge stays blocked (the gate is untouched); the slice parks on the critic-health issue this fire files, and the lane takes another slice (#8522 item 3).`
     : ''
-  const cacheNote = callMeta.cached > 0
-    ? `\n\nnote: ${callMeta.cached} judge answers were reused from the evidence cache (#10490) — this fire's sheets are byte-identical to a prior fire's, so the verdict is that fire's, not a re-roll. The gauge does not rotate on unchanged evidence; a fire whose recording MOVED misses the cache and is judged fresh.`
-    : ''
-  const posted = pr && has('post') ? markerLine(verdict, headSha, storeRel, sha256) + '\n\n' + body + stuckNote + cacheNote : null
+  // #10490: the cache note rides in `body` (appended above) — it is part of
+  // what the fire did, so the record AND the posted comment both carry it.
+  const posted = pr && has('post') ? markerLine(verdict, headSha, storeRel, sha256) + '\n\n' + body + stuckNote : null
   console.log('')
   console.log(posted ? markerLine(verdict, headSha, storeRel, sha256) : '')
   console.log(body)
