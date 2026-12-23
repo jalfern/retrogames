@@ -2018,7 +2018,16 @@ const TidalRushGame = () => {
                 m.tilt.rotation.z = c.roll * 0.75
                 m.lean.rotation.z = -c.lean * 1.15
                 m.flame.visible = c.boosting
-                if (c.boosting) m.flame.scale.set(1, 1 + Math.sin(t * 40) * 0.25, 1)
+                if (c.boosting) {
+                    // #10286 rank 2: the burn flickers in length AND radius and the
+                    // stern glow pulses half a phase out — motion the chase cam can
+                    // see at speed instead of leaving the read to the wake alone.
+                    const w = Math.sin(t * 40)
+                    const r = 1 + Math.sin(t * 40 + 1.9) * 0.14
+                    m.flame.scale.set(r, 1 + w * 0.3, r)
+                    const fu = m.flame.userData
+                    if (fu && fu.glow) fu.glow.material.opacity = 0.8 + w * 0.15
+                }
                 // head lag on landing: jolt the head pivot, decaying
                 skiJolt[i] = Math.max(0, (skiJolt[i] || 0) - DT * 2.6)
                 // #3281: the pose comes off the sim's own pitch verbs.
