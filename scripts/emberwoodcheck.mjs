@@ -1442,6 +1442,24 @@ const withBudget = (p, ms, label) => new Promise((resolve) => {
         ok(s.msg === null && s.msgT === 0, '#10139 a room change clears the previous room’s message')
     }
 
+    // #10210 the planted form of the same law, in the issue's own story:
+    // the vent-seal line ("THE GUST SEALS THE VENT — THE SPORE THINS", born
+    // in HOLLOW SPIRE III / d3-e2) must not read over the Hollow King's lair
+    // (d3-f0) after the player crosses from the vents room. Plant the toast
+    // directly (the #9929 style — however it was born, the band is room-
+    // owned), then cross the boundary the harness's goto hook makes:
+    // __emberwoodTest.goto IS spawnRoom + buildScreen (index.jsx), so a
+    // planted message across a goto dies at this same clear. Proved failable:
+    // strip the `sim.msg = null; sim.msgT = 0` clear at the bottom of
+    // spawnRoom and this leg (and the #10139 leg above) go red.
+    {
+        const s = createSim(3)
+        spawnRoom(s, 'd3-e2', [7, 7])
+        s.msg = 'THE GUST SEALS THE VENT — THE SPORE THINS'; s.msgT = 120 // planted mid-window, the vents room's own line
+        spawnRoom(s, 'd3-f0', [7, 8])
+        ok(s.msg === null && s.msgT === 0, '#10210 a planted stale message dies at the room boundary — the lair never reads the vents room')
+    }
+
     // wind-rune only the gust reaches + gust-pushes a block onto its plate
     {
         const s = createSim(3); s.items.gale = true
