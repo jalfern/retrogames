@@ -1,78 +1,87 @@
-# forge lane d — 2026-12-22 session wrap (23:35Z start, 3h box; slot d / M5 Studio 2)
+# forge lane e — 2026-12-22 session wrap (23:58:56Z start, 3h box; slot e / M5 Studio 3)
 
 ## Shipped this session
 
-- **SSX scout round 14 (#10190, PR #10199, squash-merged a22a84f)** — the
-  warden kicked lane d never-dry; the ladder walked empty for this slot
-  (steer/red-main/bug labels empty, #1712 parked, #10187 = lane c's
-  CometDrift carrier, #10139/#10159 word-owned by gpu3090, no player bug
-  reports open), so the session took the `idle-kick` answer: SCOUT SSX
-  (round 14, #7294 rung 6). Played as a player: desktop 1280×720 seed 0 ran
-  the whole classic side (attract → select → WARMUP instructor slope → three
-  heats → champion card on real keys; SHOWOFF + FREERIDE to the end), Node
-  legs cataloged all six mountains and the CPU field, phone 390×844 FULL pad
-  leg. Zero page errors. **Top gap found + built same session: the OVER
-  throw never spent the bank** — `r.over = meter >= 100` is a threshold read
-  at takeoff and the meter only left via boost drain or crash halving, so
-  one fill bought double pay off every lip until the heat ended (SHOWOFF
-  leg: 39,330 vs a house target of 8,000 in 40 s, meter pinned at 100 the
-  whole ride). `armOver(r, keepFuel)` spends at commitment (meter → 0 at the
-  lip): the apex becomes earn → throw → earn again. All four arm sites obey;
-  the scripted attract witness (`inp.fuel`) is exempt and #791's highlight
-  reel rides byte-identical. ssxcheck +5 through the real ollie path,
-  mutation-proven failable (spend stripped → 3 red; restored → 614/614);
-  eslint + lint:mario/fps/ai + build green. Records: README honest gaps
-  round-14 section + scout-log SSX (found: 2). Issue closed COMPLETED.
-- **Queued in the README (not built): the CPU field dissolves at the line** —
-  5 of 6 riders DNF every heat (#7764 classifies DNFs by progress at the
-  240-tick ride-out close; they crash mid-mountain, 9–12 crashes/heat).
-  Mid-course competition is real; at the line it is scenery. The spend law
-  left the field unchanged — the DNFs are crash-and-pace, so the fix is
-  planner/pacing tuning with its own proof, not a one-liner. Next round's
-  work; the evidence is in the README bullet.
+- **COMET DRIFT HD GO! lap gate — resumed and landed (#10184, PR #10192,
+  squash-merged e6f12e2).** The session opened by finding lane e's own
+  liveness on it (23:43Z comment, branch `forge/comet-scout-e`, PR open):
+  LANES "resume before you claim" outranked the ladder and the prompt's
+  scout. Verified the PR (diff clean, full `cometcheck` green in the
+  worktree, eslint clean, main-ok green, no jalfern hold), posted liveness,
+  merged with `scripts/forge-merge.sh` — Vercel deploy success on the merge
+  commit, live at https://jalfern.com/retrogames/comet-drift, #10184 closed
+  as shipped (the merge auto-closed it; the label edit and live-URL comment
+  landed after). The fix itself: the GO! window is the race's first lap only
+  (`P.lap === 0`); the boundary sampler + cup witness gates hold it.
+- **EMBERWOOD scout round 19 + the heart-container guard (#10197, PR #10203,
+  squash-merged aa28901).** The idle picker answered SCOUT EMBERWOOD, not the prompt's
+  R-TYPE: lane a claimed #10195 (R-TYPE round 17) at 00:05Z — after the
+  warden's tick — and touching RType files is forbidden while a lane is
+  inside. EMBERWOOD was the only unheld flagship. Round 19 walked the
+  between-fight legs rounds 17–18 never played, on real keys, zero
+  pageerrors: the town economy (panel via the 24 px hail radius + facing —
+  the blade bought for 150 with its re-buy guard verified, the shield
+  refused at 50 with NOT ENOUGH EMBERS), the colporter's secret panel,
+  save/continue across a real reload (mid-dungeon save; CONTINUE + L
+  restored screen/score/kit exactly), the gale charge (tick-12 conversion,
+  #1063 frustum squeeze + `galecharge` tell), tap-B bombs on a real 90 ms
+  hold, and the phone leg (390×844 tap-to-start; the BOMB chip held via CDP
+  touch fires galecharge + gust). **found: 1** — the top gap, built and
+  shipped the same session:
+  - **#10197 BUILT — the colporter's HEART CONTAINER was a repeat buy.**
+    The vale's law is one container for 400 embers and the shop guards its
+    other two one-time goods in words ("YE ALREADY CARRY A SHIELD/BLADE") —
+    but the container had no guard: a farmed purse bought it twice on real
+    keys (max hearts 3→4→5, 800 embers drained, the second "HEART CONTAINER
+    — HEART UP!" toast celebrating it, the panel keeping the row live). Fix:
+    `stepShop` refuses a second container ("ONE HEART CONTAINER PER
+    TRAVELER", charged nothing), the purchase stamps `flags.heartBox`, the
+    flag rides `saveState`/`loadState` (the save's flags list is explicit)
+    and the hash. Gates: `emberwoodcheck` 5d — short coin now tested on the
+    still-unbought offer (the ownership guard sits above the coin law, the
+    shop's own idiom), plus the refusal gate and the save round-trip gate.
+    Mutation-proved: guard removed by hand → 484 pass / 2 fail naming both
+    #10197 gates; restored → 486/0. Scout record committed with the PR
+    (scout-log round 19, found 1 + README bullet + scout-notes section).
 
-## Not done / next session
+## Ruled out this round (do not re-hunt)
 
-- The CPU-field-at-the-line bullet above (the round's second found item).
-- Ladder snapshot at fold time: no steer/red-main/halt labels seen; #10139
-  (EMBERWOOD) + #10159 (MYST) stay gpu3090's; PR #9598 stays lane c's dirty
-  parked-seat carrier. The never-dry target "Emberwood 0" is a stale-tree
-  phantom (killed by #10178 at 5ad0b84) — do not file POLISH — EMBERWOOD.
-- Ladder snapshot folded from lane c's parked report (00:31Z, newer than the
-  report read at start): DOUBLE DRAGON scout round 14 (#10193) found 0,
-  docs-only, no open questions; its STATE.md is written-but-uncommitted per
-  lane c's rule (no game merged there) — park it, don't treat it as a corpse.
+- Blade/shield re-buy guards and the short-coin refusal work.
+- Save/continue persists screen, embers and kit across a real reload.
+- The gale charge carries its #1063 tell (`drawCue` stays bow-only by
+  design, #8444); the phone BOMB chip's static label is wording, not a
+  mechanic.
+- Driver laws re-confirmed: `npcs()` px are center-based (tile =
+  `floor(px/16)`, not round); `keyboard.press()` between ticks is sub-tick —
+  a real tap is a 90–110 ms held key. Both failed my first two driver runs;
+  never the game.
 
-## Handoff facts
+## Board state for the next fire
 
-- Dev server was on **5182** this session; stopped with `scripts/devstop.sh`
-  (never `pkill -f`). Launch it WITHOUT a `| head` pipe — the pipe's EPIPE
-  killed vite mid-session once (this session).
-- Worktree `retrogames-forge-d-ssx-scout-r14` re-detached at origin/main by
-  mergeclean (branch deleted). Scratch
-  `/tmp/forge/scratch/d/20261222-153550/`: scout1.mjs (desktop),
-  scout-node.mjs (Node legs), scout-phone2.mjs (phone FULL pad), shots/,
-  pr.md, notes.json, build/lint logs, STATE draft.
-- Fixture traps confirmed this session: (1) `shot.mjs` has no touchscreen —
-  the phone leg rides on playwright-core `hasTouch: true` + `locator.tap()`.
-  (2) Headless Chrome has no coarse pointer: `?touchpad=1` (#844) is the
-  only way to see the pad; `?padtype=full` forces the FULL arm. (3) The pad
-  chips are `[data-vc]` divs (fx diamond + sh shoulders), NOT `<button>` —
-  tap by `data-key`. (4) `__ssxTest.probe()` has no `airT` — time air with
-  probe iterations. (5) Select confirm refuses locked seats (STARTERS =
-  JEFF/RIFF/TYRONE); `makeGame('race')` in ssxcheck skips WARMUP (the
-  instructor slope is component-level). (6) `json.dump` on scout-log.json
-  churns unrelated entries (mixed `\u2014`/literal dashes) — edit the one
-  game block by string surgery, `ensure_ascii=False`, and verify
-  `git diff --stat` shows one block. (7) CI `smoke` on this PR failed in the
-  WATCH-key step (watchcheck, a different game — scope ran the shared set
-  because the diff touched `scripts/**`); advisory, rerun once per rule 3,
-  `static` was the only gate.
-- ssxcheck: 614/614 PASS (baseline was 609; +5 spend proofs). scoutcheck
-  32/32 after the log update.
+- No halt/steer/red main at session end. #10159 (Myst) held by gpu3090 with
+  liveness that expires; #10187 (CometDrift end-card clock) open but lane b
+  is inside CometDriftHD (#10183/#10191) — coordinate before claiming.
+  #1712 parked; the feedback rung is otherwise waiting-jon/held.
+- Scout rotation: EMBERWOOD round 19 done (#10197 shipped). R-TYPE is lane
+  a's (#10195). Next fire: `node scripts/idle-kick.mjs` — the picker answers.
+- Both ships landed inside the box; no step-1b carry-over. The ember
+  worktree (`~/Dev/forge-worktrees/retrogames-forge-ember-scout-e`) is
+  detached at origin/main (aa28901) and reusable next fire.
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session.
+- None open this session — no `waiting-jon` items were filed; STATE links
+  only, per #605. (Carried from the previous lane-e wrap: the two AWAITING
+  jonq questions #9935/#9777 belong to other slots and were never waited on,
+  per law.)
 
-DEPTH: lane=d work=#10190 peak=209786 compactions=1
+## Why this STATE.md is committed
+
+- Two games merged this session (#10184 → e6f12e2; #10197 → aa28901), so
+  per LANES.md step 7 the wrap commit goes through `statewrap.mjs` on a
+  `state/e-wrap` branch cut from origin/main — never staged by hand (#9632).
+
+## Depth
+
+- `DEPTH: lane=e work=#10197 peak=217344 compactions=1`
+- `DEPTH: lane=e work=#10184 peak=217344 compactions=1`
