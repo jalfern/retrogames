@@ -898,7 +898,7 @@ const SuperMarioGame = () => {
             // ---- Enemies ----
             for (const e of enemies) {
                 if (!e.alive) continue
-                if (e.flip) { e.vy -= 0.5; e.y += e.vy; if (e.y > VIEW_H + 30) e.alive = false; continue }
+                if (e.flip) { e.vy += 0.5; e.y += e.vy; if (e.y > VIEW_H + 30) e.alive = false; continue }
                 if (e.squash > 0) { e.squash--; if (e.squash <= 0) e.alive = false; continue }
                 if (e.type === 'plant') {
                     // activate only when near camera
