@@ -493,9 +493,10 @@ try {
         })
         ok('the season completes all 4 races', !!season && season.done && season.settled === 4,
             JSON.stringify(season && { settled: season.settled, done: season.done }))
-        // #10438: the champion sheet is React-painted a beat after the season
-        // state flips — poll in-page so the read never races the flush (the
-        // same evaluate-boundary law as any settled sheet read).
+        // #10438: this leg pinned copy the sheet no longer wears — the
+        // champion heading reads `GP COMPLETE` over `GP CHAMPION · BAY
+        // SERIES` (the old `CHAMPION —` string exists nowhere in the app on
+        // origin/main). Pin the current words; same intent: crowned + table.
         const crown = await page.evaluate(async () => {
             for (let i = 0; i < 20; i++) {
                 const t = document.body.textContent
@@ -504,7 +505,7 @@ try {
             }
             return document.body.textContent
         })
-        ok('GP COMPLETE crowns a champion with the carried table', crown.includes('GP COMPLETE') && crown.includes('CHAMPION —'), '')
+        ok('GP COMPLETE crowns a champion with the carried table', crown.includes('GP COMPLETE') && crown.includes('GP CHAMPION'), '')
         const ptsTotal = season ? season.standings.reduce((a, r) => a + r.pts, 0) : -1
         ok('season points conserve 13 + 13 + 11 + 11 = 48 (the cut shrinks the back half)', ptsTotal === 48, `total=${ptsTotal}`)
         // real key: the champion sheet returns to the bay
