@@ -16074,6 +16074,39 @@ geometry: park.js's heightfield is still the physics).
   (two layers, one source each). And the terminal is untouched everywhere —
   its pair on the sheet is the freeze's proof, not a before/after.
 
+## FEATURE SURFACES (#10456 — curbs, ramps, banks and ledges read as themselves, lane c)
+
+Jon's live-site read on the board: "the ground still reads as one material."
+The paving learned joints and wear (#8840), but every raised or sloped
+feature still wore the same pour — so at speed nothing said where a bank
+leaves the flat, where a ledge top begins, or what is grindable.
+
+- **THE LAW.** `surfaces.js`'s `featureLaw` — the park's own memory at build
+  time (wear.js/polish.js are the RUN's wear; this is the park's). Each class
+  gets its own tone AND its own edge, riding the mesh's vertex palette:
+  LEDGE tops worked cool and bright across the deck, the rim ring a dark lip
+  seam under a bright arris cap, the ring below board-formed dark with course
+  bands (SPOT deck, LEDGE4, SHELF3, DECK5); CURB5 precast-bright under a
+  bright cap with the cap's shadow on its graded face and dark end caps;
+  BANKS swept-bright with the grade, a dark toe seam where they leave the
+  flat and a bright crest cap (SPOT bank, the west bank, BANK2, BERM4,
+  MOUND5, the apron); RAMPS the same toe/crest lines with a flatter, cooler
+  worked sheen (RAMP5, the drop-in, the quarterpipe wall). Terminal and yards
+  never reach the pass — #8820/#8858 identity stands; the plaza kickers keep
+  their warm mod-park tint (concreteColor) as their own language.
+- **THE SOURCES.** park.js grows four named plaza footprints (WESTBANK1,
+  DROPIN1, QUARTER1, APRON1) mirroring parkHeight's own literals — one source,
+  so the palette and the heightfield can never disagree; nothing else in
+  park.js changes by a byte.
+- **THE PROOF.** grindcheck grows the `#10456` feature law — worked top over
+  the pour, seam under cap, board-formed face, curb cap over its shadow,
+  toe/face/crest, ramp crest, and the terminal's mezzanine top FROZEN
+  byte-exact. Prove-red: the `surfacefeature` mutant flattens featureLaw and
+  this row reddens alone (`mutate surfacefeature: caught`).
+- **HONEST GAPS.** none open from this slice — the at-speed read is the
+  seam-and-cap double line at the 0.8 m mesh; a future pass may carry finer
+  edge detail in the baked texture if the board asks for it.
+
 ## SMITH & CROOKED (#8901 — the rails-and-grinding axis: the coping's directional grinds, lane d)
 
 #8801 taught the rails to read the pad at the bite. This slice teaches the

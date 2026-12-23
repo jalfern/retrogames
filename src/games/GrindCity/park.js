@@ -59,6 +59,17 @@ export const SPOT_PAD = { x0: 15.5, x1: 21.0, z0: -2.5, z1: 1.0 }
 // of z = 5.0 so the trench corridor and letter lanes stay plaza-flat.
 export const APRON_H = 1.1
 
+// #10456 — the plaza's feature footprints, NAMED for the surface law module.
+// surfaces.js reads feature geometry exactly as concreteColor reads the
+// districts: one source, so the palette and the heightfield can never disagree
+// about which ground a vertex stands on. These mirror parkHeight's own
+// literals (the west shoulder's band, the drop-in's window, the quarter's
+// curve, the apron's run-off); nothing here changes the heightfield by a byte.
+export const WESTBANK1 = { x0: -12, x1: -2, z1: -31, top: DECK_Y }
+export const DROPIN1 = { x0: -1, x1: 13, z0: -31, z1: -17, top: DECK_Y }
+export const QUARTER1 = { x0: -32, x1: -4, z0: 8, z1: 14.6, top: 2.5 }
+export const APRON1 = { x0: 21.5, x1: 34, z0: -6.5, z1: 5, top: APRON_H }
+
 // ── THE CONTOUR (#9342): poured ground that undulates ───────────────────────
 // The baseline's skated surface read as flat tan plates — the park's own
 // features (pipe, bowl, trench, quarterpipe, kickers, the spot) undulate,

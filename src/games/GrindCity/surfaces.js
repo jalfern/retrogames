@@ -26,7 +26,11 @@
 // it: brick reads brick, not red concrete.
 
 import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, COMMONS_WALKERS } from './ambience.js'
-import { RAILS, railClosest } from './park.js'
+import {
+    RAILS, railClosest,
+    SPOT, LEDGE_Y, LEDGE4, SHELF3, DECK5, CURB5, BANK2, BERM4, MOUND5, RAMP5,
+    WESTBANK1, DROPIN1, QUARTER1, APRON1,
+} from './park.js'
 
 // The ground hash — art.js's n2, single-sourced here so the law module and
 // the renderer can never drift apart on the same coordinate.
@@ -238,6 +242,121 @@ function transitionStain(x, z, y, slope, rgb) {
     }
 }
 
+// ── FEATURE SURFACES (#10456) — curbs, ramps, banks and ledges read as
+// themselves. Jon's live-site read on the board: "the ground still reads as
+// one material." The paving learned joints and wear (#8840), but every raised
+// or sloped feature still wore the same pour — so at speed nothing said where
+// a bank leaves the flat, where a ledge top begins, or what is grindable. The
+// law's answer rides the mesh's own vertex palette like every district law:
+// each feature class gets its own TONE and its own EDGE — the seam-and-cap
+// double line is the at-speed read, the original's edge-first concrete: a lip
+// wears a dark seam and a bright arris, a bank wears a dark toe and a bright
+// crest, a curb is precast-bright with the shadow its cap casts, a ledge top
+// is worked smooth and cool against the raw pour. Terminal and yards never
+// reach here — the dispatch below returns for both (#8820/#8858 identity
+// stands). Pure and deterministic like the rest: no THREE, no RNG, no
+// allocation per vertex (the feature tables are module-level).
+const FEAT_SEAM = 0.9          // the seam band: one mesh row (0.8 m) + slack
+const FEAT_CAP = 0.45          // the arris/cap row inside the seam
+
+// the distance a vertex stands off a footprint's edge — 0 inside the span,
+// growing outside; inside, the distance to the nearest edge (the seam ring)
+function edgeDist(x, z, x0, x1, z0, z1) {
+    const ox = Math.max(x0 - x, x - x1, 0), oz = Math.max(z0 - z, z - z1, 0)
+    if (ox || oz) return Math.hypot(ox, oz)
+    return Math.min(x - x0, x1 - x, z - z0, z1 - z)
+}
+
+// the feature tables — module-level so the fill loop never allocates. Each
+// mirrors park.js's own footprint (the one source above).
+const LEDGE_SPOT = { x0: SPOT.x0, x1: SPOT.x1, z0: SPOT.bankZ1, z1: SPOT.lipZ, top: LEDGE_Y }
+const LEDGE_C4 = { x0: LEDGE4.x0, x1: LEDGE4.x1, z0: LEDGE4.z0, z1: LEDGE4.z1, top: LEDGE4.h }
+const LEDGE_S3 = { x0: SHELF3.x0, x1: SHELF3.x1, z0: SHELF3.z0, z1: SHELF3.z1, top: SHELF3.h }
+const LEDGE_D5 = { x0: DECK5.x0, x1: DECK5.x1, z0: DECK5.z0, z1: DECK5.z1, top: DECK5.h }
+const RISE_SPOT = { x0: SPOT.x0, x1: SPOT.x1, z0: SPOT.bankZ0, z1: SPOT.bankZ1, top: LEDGE_Y }
+const RISE_WEST = { x0: WESTBANK1.x0, x1: WESTBANK1.x1, z1: WESTBANK1.z1, top: WESTBANK1.top }
+const RISE_B2 = { x0: BANK2.x0, x1: BANK2.x1, z0: BANK2.z0, z1: BANK2.z1, top: BANK2.top }
+const RISE_BERM = { x: BERM4.x, z: BERM4.z, rx: BERM4.rx, rz: BERM4.rz, top: BERM4.h }
+const RISE_M5 = { x: MOUND5.x, z: MOUND5.z, rx: MOUND5.rx, rzN: MOUND5.rzN, rzS: MOUND5.rzS, top: MOUND5.h }
+const RISE_APRON = { x0: APRON1.x0, x1: APRON1.x1, z0: APRON1.z0, z1: APRON1.z1, top: APRON1.top }
+const RISE_R5 = { x0: RAMP5.x0, x1: RAMP5.x1, z0: RAMP5.z0, z1: RAMP5.z1, top: RAMP5.h }
+const RISE_DROP = { x0: DROPIN1.x0, x1: DROPIN1.x1, z0: DROPIN1.z0, z1: DROPIN1.z1, top: DROPIN1.top }
+const RISE_Q1 = { x0: QUARTER1.x0, x1: QUARTER1.x1, z0: QUARTER1.z0, z1: QUARTER1.z1, top: QUARTER1.top }
+
+// LEDGES — the worked top across the whole deck, the dark lip seam and the
+// bright arris cap on its rim ring, the board-formed face on the ring below
+function featLedge(x, z, y, L, rgb) {
+    const d = edgeDist(x, z, L.x0, L.x1, L.z0, L.z1)
+    const onTop = y >= L.top - 0.4
+    if (onTop) {
+        rgb.r *= 1.045; rgb.g *= 1.05; rgb.b *= 1.065        // the worked polish — cool and bright
+        if (d < FEAT_SEAM) {
+            if (d < FEAT_CAP) { rgb.r *= 1.09; rgb.g *= 1.09; rgb.b *= 1.08 }   // the arris cap
+            else { rgb.r *= 0.85; rgb.g *= 0.85; rgb.b *= 0.87 }                // the lip seam
+        }
+    } else if (y >= L.top - 1.6 && d <= FEAT_SEAM) {
+        const k = Math.floor(y / 0.8) % 2 ? 0.97 : 1.01       // the board courses
+        rgb.r *= 0.88 * k; rgb.g *= 0.88 * k; rgb.b *= 0.90 * k
+    }
+}
+
+// CURB — precast stone: brighter and cleaner than the pour it sits in, a
+// bright cap band on top, the shadow the cap casts on its graded face, dark
+// end caps where the curb runs out
+function featCurb(x, z, y, rgb) {
+    const C = CURB5
+    if (x < C.x0 - FEAT_SEAM || x > C.x1 + FEAT_SEAM || z < C.z0 - 2.2 || z > C.z1 + 0.3) return
+    rgb.r *= 1.04; rgb.g *= 1.045; rgb.b *= 1.05
+    if (y > C.h - 0.18) { rgb.r *= 1.08; rgb.g *= 1.08; rgb.b *= 1.07 }         // the bright cap
+    else if (y > 0.05 && y > C.h - 0.5) { rgb.r *= 0.84; rgb.g *= 0.84; rgb.b *= 0.86 }  // its shadow
+    if (Math.max(C.x0 - x, x - C.x1, 0) < FEAT_SEAM) { rgb.r *= 0.9; rgb.g *= 0.9; rgb.b *= 0.92 }
+}
+
+// BANKS and RAMPS — one rise, two vocabularies. A BANK is pumpable: the swept
+// face brightens with the grade (the sun on the slope), the dark toe seam says
+// where it leaves the flat, the bright crest cap says where it tops out. A
+// RAMP is a transition: the worked sheen is flatter and cooler, the same toe
+// and crest lines. Ellipse banks (the berm, the mound) read the same by
+// radius; `sheen` is the per-class face brightening per unit of slope.
+function featRise(x, z, y, slope, F, sheen, rgb) {
+    let inside
+    if (F.rx !== undefined) {
+        const rz = F.rz !== undefined ? F.rz : (z > F.z ? F.rzN : F.rzS)
+        inside = ((x - F.x) / F.rx) ** 2 + ((z - F.z) / rz) ** 2 <= 1.15
+    } else {
+        inside = edgeDist(x, z, F.x0, F.x1, F.z0 ?? -1e9, F.z1 ?? 1e9) <= FEAT_SEAM
+    }
+    if (!inside) return
+    if (slope > 0.06 && slope < 0.17) { rgb.r *= 0.86; rgb.g *= 0.86; rgb.b *= 0.88 }   // the toe seam
+    else if (slope >= 0.17) {
+        const k = 1 + Math.min(slope, 0.6) * sheen
+        rgb.r *= k; rgb.g *= k * 0.998; rgb.b *= k * 1.004                            // the swept face
+    }
+    if (y >= F.top - 0.45 && slope < 0.2) { rgb.r *= 1.09; rgb.g *= 1.085; rgb.b *= 1.08 }  // the crest cap
+}
+
+// featureLaw — the park's own memory at build time: every named feature wears
+// its class's tone and edge. Called after the district dispatch (terminal and
+// yards never arrive) and before the transition stain, so the walked stain
+// ages the worked sheen the way it ages every face.
+function featureLaw(x, z, y, slope, rgb) {
+    featLedge(x, z, y, LEDGE_SPOT, rgb)
+    featLedge(x, z, y, LEDGE_C4, rgb)
+    featLedge(x, z, y, LEDGE_S3, rgb)
+    featLedge(x, z, y, LEDGE_D5, rgb)
+    featCurb(x, z, y, rgb)
+    featRise(x, z, y, slope, RISE_SPOT, 0.10, rgb)
+    featRise(x, z, y, slope, RISE_WEST, 0.10, rgb)
+    featRise(x, z, y, slope, RISE_B2, 0.10, rgb)
+    featRise(x, z, y, slope, RISE_BERM, 0.10, rgb)
+    featRise(x, z, y, slope, RISE_M5, 0.10, rgb)
+    featRise(x, z, y, slope, RISE_APRON, 0.10, rgb)
+    featRise(x, z, y, slope, RISE_R5, 0.05, rgb)
+    featRise(x, z, y, slope, RISE_DROP, 0.05, rgb)
+    featRise(x, z, y, slope, RISE_Q1, 0.05, rgb)
+    return rgb
+}
+
 // surfaceLaw — the district's surface language on the mesh's vertex
 // palette. rgb is a plain {r,g,b} object mutated in place (art.js reuses
 // one object through the fill loop — no allocation per vertex). Applied
@@ -248,6 +367,8 @@ function transitionStain(x, z, y, slope, rgb) {
 // double, no patches to pour; the base pour's wheel-work and gravel-spill
 // mottle ARE the district's language, and the law module leaves it
 // untouched the way it leaves the terminal's (#8858 composes with #8840).
+// The feature pass (#10456) rides between the two: the district sets the
+// language, the feature marks the grindable, the laws age both.
 export function surfaceLaw(x, z, y, slope, rgb) {
     const key = districtAt(x, z)
     if (key === 'terminal' || key === 'yards') return rgb
@@ -256,6 +377,7 @@ export function surfaceLaw(x, z, y, slope, rgb) {
     else if (key === 'quarry') quarryLaw(x, z, rgb)
     else if (key === 'commons') commonsLaw(x, z, rgb)
     else if (key === 'lot') lotLaw(x, z, rgb)
+    featureLaw(x, z, y, slope, rgb)
     transitionStain(x, z, y, slope, rgb)
     return rgb
 }
