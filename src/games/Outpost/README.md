@@ -60,6 +60,12 @@ colonists claim work off a priority queue and A-star to it.
   flashes the tile red with the reason; dwarves sharing a tile paint a cyan
   count-digit; and play keeps a one-line glyph legend. `outpostcheck` pins
   the event, `outpostplay` pins the pixels.
+- **The legend carries the play-scale tints** (#10494 gap 2): white `@`
+   is a dwarf at rest, gold `@` is hauling, red `@` is hungry, green `o` is
+   a ripe crop — a stranger maps every worker without the footer row. A
+   gold `o` inside a dug room read as ore (the look page puts gold on
+   workers, ore and the beacon ONLY), so crops live in the farm's green
+   family, from seedling `,` to ripe `o`.
 
 ## The run the harness proves
 
