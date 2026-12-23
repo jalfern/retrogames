@@ -108,9 +108,9 @@
     "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, closed by the follow-up fix in the same claim: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Follow-up (same claim): hard cap clamp on the pin \u2014 past midCap the eased pin is cut to the cap in one tick (capCut, the L5 cut grammar), inert when no column caps the line; transit witness + capcutgut mutant in grindcamcheck, 23/23 CAUGHT. Evidence in the game README honest gaps."
   },
   "SSX": {
-    "last": "2026-12-23T04:40:00Z",
+    "last": "2026-12-23T08:40:00Z",
     "found": 1,
-    "note": "scout (SCOUT SSX round 16, #10259, slot a): fresh-hunt angle after r15 closed every surface - feel + readability of the dynamic action frames at play distance (air framing, trick callouts, the OVER arm, wipeout, HUD under motion) on desktop AND phone. Chain verified end to end on both orientations: attract -> card tap -> warmup -> GO -> race heat -> finish card (JEFF 1st, 1729 m, 11973) -> next heat. Zero pageerrors across three browser sessions. Re-confirmed shipped: wipeout callout + detached-board tumble read at distance, standings card cleanest frame on the build, FULL-pad diamond (JUMP/GRAB + B/LAUNCH + face cluster) legible in portrait, PAD-STICK cycler swaps the whole arm on both orientations. FOUND 1: the OVER!! arm label (#9880 pop) is bare text-yellow-300 on raw snow - the only HUD element without a bg-black/60 plate - ~1.2:1 on white warmup snow, and it is the one chip a player must catch mid-run. Fix = dark plate, keep the blink. Driver-side notes (not game bugs): pad verbs are [data-vc] divs not text buttons, taps during phase=count are swallowed by design, landscape select grid overflows below the fold on 844x390 so tap the [data-rider] card by its box. Forge law holds: every look verdict on a non-lite shot.",
+    "note": "scout (SCOUT SSX round 17, #10311, slot b): career arc past GOLD 1 played end to end (attract -> select -> warmup -> three heats -> interludes -> champion card -> ceremony -> ROOKIE rank-up swell, first win pays exactly RANK_XP[1]=100 XP; career+roster books clean, MAC+KAELI joined), night showoff PIPE DREAM, powder freeride UNTRACKED, full roster book, phone tap-only pad legs both orientations (12 [data-vc] nodes each, pad-hide law holds), crevasse/chute corridor at speed with fraction windows off course.js. Zero pageerrors across six browser sessions. FOUND 1: the crevasse mouth is geometrically silent from the chase camera - #911 ice walls + crest line sit inside the 9 m sink, the near rim occludes them and the far rim never breaks the skyline, so at 40 m the slope reads continuous and the only cue is the ambiguous launch-lip mound that hides the shoulder; over the mouth the trench reads - the read that costs a run (gap bail) arrives last. Fix shipped in the same PR: gapCuePlan/buildGapCues - five ice wands (deep-blue body in the hole palette, lit cyan tip) across the approach 16 m before every mouth, #685 pure-data pattern, visual only, nothing in the hole (#889), pinned by a new ssxterraincheck gate (8/8 mouths); proof frames r17-80/81 (line reads at 56 m, unmistakable at 25 m). Driver-side notes (not game bugs): chutes read up close but a steer-into-it drive banks crashes on the right-side terrain - drive centered before grading; landscape 844x390 audit retracted both round-16 visual flags (JUMP fits the fold, instructor card vs meter-plate rects 99 px apart).",
     "issues": [
       "#9860",
       "#9896",
@@ -121,7 +121,8 @@
       "#10232",
       "#10241",
       "#10259",
-      "#10264"
+      "#10264",
+      "#10311"
     ]
   },
   "Myst": {
