@@ -1137,40 +1137,6 @@ const MystGame = () => {
           }
           return out
         },
-        dumpSpots: (id, turn) => { // TEMP #10239 probe — remove before commit
-          const savedGs = gs
-          const savedP = camera.position.clone()
-          const savedR = new THREE.Euler().copy(camera.rotation)
-          const v = new THREE.Vector3()
-          const out = []
-          try {
-            gs = Object.assign({}, savedGs, { node: id, turn })
-            const n = NODES[id]
-            camera.position.set(NODE_IX[id] * GAP + n.pos[0], n.pos[1], n.pos[2])
-            camera.rotation.set(0.02, Math.PI + THREE.MathUtils.degToRad(n.yaw + turn * 90), 0)
-            if (n.pitch) camera.rotateX(n.pitch)
-            camera.updateMatrixWorld(true)
-            camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-            root.updateMatrixWorld(true)
-            root.traverse((o) => {
-              if (!o.isMesh || !o.userData.spot) return
-              if (o.userData.node !== id && o.userData.pickProxy) return
-              const e = hot.find((h) => h.mesh === o)
-              if (!e || e.node !== id) return
-              const box = new THREE.Box3().setFromObject(o)
-              box.getCenter(v)
-              const w = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]
-              v.project(camera)
-              out.push({ spot: o.userData.spot, geo: o.geometry.type, vis: o.visible, w, ndc: [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)], onScreen: Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z <= 1 })
-            })
-          } finally {
-            gs = savedGs
-            camera.position.copy(savedP)
-            camera.rotation.copy(savedR)
-            camera.updateMatrixWorld(true)
-          }
-          return out
-        },
         // #1024 — park in the control room at the SPECTATOR. 'all' thaws every
         // lens (a returning explorer); the default keeps only what the walk to
         // Mechanical discovered, so the harness sees sealed lenses too.

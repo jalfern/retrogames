@@ -48,7 +48,7 @@ export const NODES = {
       // #7937 — and three on the beach itself (#7943 — clear of the hull's
       // shadow from the default aim; yaws measured from the beach camera).
       { id: 'marker4', label: 'a marker by the boat', yaw: -33, w: 26, h: 34, act: 'markerStele', marker: 4 },
-      { id: 'marker5', label: 'a marker at the waterline', yaw: 41, w: 26, h: 34, act: 'markerStele', marker: 5 },
+      { id: 'marker5', label: 'a marker at the waterline', yaw: -41, w: 26, h: 34, act: 'markerStele', marker: 5 },
       { id: 'marker6', label: 'a marker at the crag\u2019s foot', yaw: 32, w: 26, h: 34, act: 'markerStele', marker: 6 },
     ],
   },
@@ -106,7 +106,7 @@ export const NODES = {
     spots: [
       { id: 'ladderUp', label: 'up the ladder', yaw: 180, w: 80, h: 40, to: 'library' },
       { id: 'starPanel', label: 'a stone panel of star symbols', yaw: 0, w: 40, h: 30, act: 'starPanel' },
-      { id: 'channelwoodDoor', label: 'a wooden door in the rock', yaw: 60, w: 34, h: 40, to: 'channelwood', need: 'starPanel', needMsg: 'The wood door will not budge. Something locks it from within the stone.' },
+      { id: 'channelwoodDoor', label: 'a wooden door in the rock', yaw: 32, w: 34, h: 40, to: 'channelwood', need: 'starPanel', needMsg: 'The wood door will not budge. Something locks it from within the stone.' },
       { id: 'rocketDoor', label: 'a seam of metal in the cliff wall', yaw: -60, w: 34, h: 40, reveal: 'rocketSeen', revealMsg: 'Not an illusion — cold riveted metal under the falling water, and beside the seam a reader-plate set into the rock, its sketch worn smooth. The door reads what you bring it.', need: 'obsNote', needMsg: 'Water pours across a seam of metal. Beside it, set into the rock, a reader-plate with a faded sketch: a dome on a ridge, and beneath it one word — AMATEM. The door reads what the observatory knows.', act: 'rocketDoor' },
     ],
   },
@@ -166,7 +166,7 @@ export const NODES = {
       { id: 'stone3', label: 'a mid-sized stone', yaw: 14, w: 15, h: 12, act: 'toneStone', tone: 3 },
       { id: 'stone4', label: 'a small stone', yaw: -4, w: 12, h: 12, act: 'toneStone', tone: 4 },
       { id: 'stone5', label: 'the smallest stone', yaw: 8, w: 10, h: 12, act: 'toneStone', tone: 5 },
-      { id: 'lookMoon', label: 'the low moon over the field', yaw: 40, w: 40, h: 30, act: 'lookMoon' },
+      { id: 'lookMoon', label: 'the low moon over the field', yaw: 5, w: 40, h: 30, act: 'lookMoon' },
       { id: 'toSelThrone', label: 'the opened gate in the cliff', yaw: 0, w: 30, h: 40, to: 'selThrone', need: 'selPath', needMsg: 'A solid slab of green-black rock seals the passage. The stones would know better than you what opens it.' },
     ],
   },
@@ -240,7 +240,7 @@ export const NODES = {
     spots: [
       { id: 'retCave', label: 'back through the seam', yaw: 180, w: 60, h: 36, to: 'cave' },
       { id: 'boardRocket', label: 'the saddle astride the rocket', yaw: 0, w: 34, h: 26, act: 'boardRocket' },
-      { id: 'igniteSwitch', label: 'the ignition switch under the saddle', yaw: -40, w: 24, h: 22, act: 'igniteRocket' },
+      { id: 'igniteSwitch', label: 'the ignition switch under the saddle', yaw: -19, w: 24, h: 22, act: 'igniteRocket' },
       { id: 'lookRocket', label: 'the rocket itself', yaw: 20, w: 40, h: 40, msg: 'Riveted silver, three grey fins, a porthole like a wide unblinking eye. A caption on the fuel line, in Atrus\'s careful hand: "for the surface, if ever you need it."' },
     ],
   },
@@ -249,8 +249,8 @@ export const NODES = {
     caption: 'MECHANICAL — the book rests on its pedestal; the tower looms to the north',
     expect: ['mechBookStand'],
     spots: [
-      { id: 'retMechanical', label: 'the return panel', yaw: 180, w: 60, h: 36, to: 'library' },
-      { id: 'matchbook', label: 'a matchbook on the pedestal rail', yaw: -50, w: 22, h: 22, act: 'takeMatch', gone: 'matchbook' },
+      { id: 'retMechanical', label: 'the return panel', yaw: 0, w: 60, h: 36, to: 'library' },
+      { id: 'matchbook', label: 'a matchbook on the pedestal rail', yaw: -7, w: 22, h: 22, act: 'takeMatch', gone: 'matchbook' },
       { id: 'pageMechanicalBlue', label: 'a blue page by the steam vent', yaw: -15, w: 24, h: 24, act: 'takePage', page: 'blue:mechanical', gone: 'pageBlue_mechanical' },
       { id: 'toTowerWalk', label: 'the path around the tower base', yaw: 55, w: 70, h: 40, to: 'mechWalk' },
     ],
@@ -266,7 +266,7 @@ export const NODES = {
       { id: 'gearLid', label: 'the gear behind the sealed lid', yaw: -52, w: 22, h: 22, act: 'takeGearMech', gone: 'gearMechanical', need: 'switchPanel', needMsg: 'A steel lid, riveted and cross-braced, set into the tower\u2019s stone at shoulder height. A plate beside it carries five iron keys\u2019 worth of hasps. The switches govern what the switches govern.' },
       { id: 'nicheBook', label: 'the niche behind the wall', yaw: -72, w: 24, h: 26, act: 'nicheBook', need: 'nicheOpen', needMsg: 'The five slots look down the wall to where a seam runs square through the stone — a niche, sealed, its edges honeyed with old wax. The wall does not open for less than five.' },
       { id: 'mechCall', label: 'the cage call lever', yaw: 12, w: 26, h: 34, act: 'mechCall' },
-      { id: 'boardCar', label: 'step into the cage', yaw: 8, w: 22, h: 30, to: 'mechCar', need: 'mechCarDown', needMsg: 'The cage hangs twenty metres up its rails. The call lever is bolted to the wall beside it.' },
+      { id: 'boardCar', label: 'step into the cage', yaw: 4, w: 22, h: 30, to: 'mechCar', need: 'mechCarDown', needMsg: 'The cage hangs twenty metres up its rails. The call lever is bolted to the wall beside it.' },
     ],
   },
   mechCar: {
@@ -302,8 +302,8 @@ export const NODES = {
     expect: ['mechSpectator'],
     spots: [
       { id: 'exitRoom', label: 'back out to the gantry', yaw: 0, w: 50, h: 36, to: 'mechTop', need: 'mechDoorOpen', needMsg: 'The door has shut behind you. The plates govern it now.' },
-      { id: 'stepPlateD', label: 'the plate beside the door', yaw: -35, w: 24, h: 16, act: 'stepPlateD' },
-      { id: 'stepPlateE', label: 'the plate by the cage shaft', yaw: 35, w: 24, h: 16, act: 'stepPlateE' },
+      { id: 'stepPlateD', label: 'the plate beside the door', yaw: -50, w: 24, h: 16, act: 'stepPlateD' },
+      { id: 'stepPlateE', label: 'the plate by the cage shaft', yaw: 51, w: 24, h: 16, act: 'stepPlateE' },
       { id: 'mechLatch', label: 'the latch lever between the plates', yaw: 0, w: 22, h: 24, act: 'mechLatch' },
       { id: 'spectator', label: 'the great glass sphere', yaw: 180, w: 34, h: 30, act: 'spectator' },
     ],
@@ -326,7 +326,7 @@ export const NODES = {
       { id: 'retChanChannels', label: 'back to the landing', yaw: 180, w: 50, h: 36, to: 'channelwood' },
       { id: 'chanFlood', label: 'the great flood lever', yaw: -22, w: 26, h: 32, act: 'chanFlood' },
       { id: 'boardRaft', label: 'the float at the head of the channel', yaw: 12, w: 28, h: 30, to: 'chanWheel', need: 'chanFlood', needMsg: 'The channel runs dry to its sluice; the float sits hard on the mud. The water lever governs it.' },
-      { id: 'pageChannelwoodBlue', label: 'a blue page on the wood bridge', yaw: 55, w: 24, h: 24, act: 'takePage', page: 'blue:channelwood', gone: 'pageBlue_channelwood' },
+      { id: 'pageChannelwoodBlue', label: 'a blue page on the wood bridge', yaw: 28, w: 24, h: 24, act: 'takePage', page: 'blue:channelwood', gone: 'pageBlue_channelwood' },
       { id: 'lookFalls', label: 'the falls at the end of the channels', yaw: 0, w: 44, h: 26, msg: 'Water crowds the sluice and pours over the lip beyond — the whole world here drains one way.' },
     ],
   },
@@ -337,8 +337,18 @@ export const NODES = {
     spots: [
       { id: 'retChanWheel', label: 'down off the float', yaw: 180, w: 50, h: 36, to: 'chanChannels' },
       { id: 'starWheel', label: 'the great stone star — rings and hub within reach', yaw: 0, w: 40, h: 34, act: 'starWheel' },
-      { id: 'wheelTurn', label: 'a spoke handle on the great wheel', yaw: 44, w: 26, h: 30, act: 'wheelTurn' },
-      { id: 'hubBook', label: 'the hub of the great wheel', yaw: -18, w: 22, h: 22, to: 'cave', need: 'wheelOpen', needMsg: 'The hub is shut fast — a seam of hair-width all round its bronze cover, and nothing to pull. It is keyed to the stars, and the stars are kept higher up.' },
+      // #10239 — the wheel's arms sit ~53° up, above the frame top at every
+      // chanWheel pose: yaw alone could never frame them, so the arms lost
+      // their spot tag and the mint wears a chest-height pick plane here.
+      // 26° (not the measured 0°) keeps a clear heading from hubBook's 0°
+      // plane — identical yaws would make hub clicks a coin-toss and could
+      // strand the need:wheelOpen way home — and still sits inside the
+      // star's visible extent (±48.6°), the lookFalls2@30 precedent.
+      { id: 'wheelTurn', label: 'a spoke handle on the great wheel', yaw: 26, w: 26, h: 30, act: 'wheelTurn' },
+      // #10239 — measured bearing 0° (the wheel's own centre): the box itself
+      // sits ~37° up, above the frame top, so it lost its spot tag and the
+      // mint wears the chest-height pick plane at its true bearing.
+      { id: 'hubBook', label: 'the hub of the great wheel', yaw: 0, w: 22, h: 22, to: 'cave', need: 'wheelOpen', needMsg: 'The hub is shut fast — a seam of hair-width all round its bronze cover, and nothing to pull. It is keyed to the stars, and the stars are kept higher up.' },
       { id: 'gearChan', label: 'brass glinting inside the wheel-shelter', yaw: -32, w: 22, h: 22, act: 'takeGearChan', gone: 'gearChannelwood', need: 'wheelBite', needMsg: 'The shelter lid is shut; a stone lock keyed to the axle holds it thrown. The star-wheel above governs it.' },
       { id: 'toChanObs', label: 'the stair to the observatory', yaw: 62, w: 40, h: 40, to: 'chanObs' },
       { id: 'pageChannelwoodRed', label: 'a red page in the wheel shelter', yaw: -50, w: 24, h: 24, act: 'takePage', page: 'red:channelwood', gone: 'pageRed_channelwood' },
