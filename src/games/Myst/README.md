@@ -404,6 +404,53 @@ the tower door's "shut tight" is the palm reveal gate by design (the solver's
 chain passes it); the stone buzz is the order gate by design; the rocketDoor
 48432px offscreen pick box is a tapBoxes proxy artifact.
 
+Scout notes (SCOUT MYST rotation #24, #10465, slot e, 2026-12-23): found: 1
+
+Played as a player on desktop (1280x720) and phone (390x844), real keys, real
+mouse, real touch: the island's opening question (every marker stele read by
+tap, the forechamber panel dialed and thrown — wrong count refused, true count
+answers with Atrus's letter), the star terrace (the wheel face opens the ring
+panel by real click, the rings aligned by the panel's own buttons, the hub
+plane walked to the cave), the safe (dialed open by real taps on the panel's
+digit buttons, the blue book out), the sphere (opened by tap, the posts
+sang, the dials set), the library's page story to its end (the white page
+glimmered, the red book slammed — the sirrus trap flying and landing by real
+tap, link `trapRed` → pending `sirrus` → the ending screen), and the Atrus
+ending through the solver. 0 pageerrors across every run. Ruled out on this
+leg, all driver or design, not gaps: the library book tap that answered the
+pedestal's message was a probe landing mid-flight (the link guard refuses
+input while a flight rides — settled, the same tap fires the trap); the
+wheel's sub-thumb ring knobs (14-19 css px on the phone, no thumb rescue) are
+covered by the face→panel path, whose buttons are ≥44 px; marker2's 22x55
+phone box keeps its near-miss rescue; the gear shelter's shut lid is the
+axle lock by design.
+
+- **OPEN — the star terrace's spoke haul cannot be tapped: the wheel's own
+  ring face steals every ray that lands on the haul plane, on every form
+  factor** (scout slot e 2026-12-23, #10465 rotation round 24): the five-
+  spoke haul (#1017) is the only control that opens the wheel-shelter
+  (`wheelBite`) and frees gearChan — one of Mechanical's five gears — yet no
+  tap or mouse click can haul it anywhere. The chest-height pick plane that
+  stands in for the above-frame arm (#10239) loses every ray to the wheel's
+  dressed ring face: `pickNdc`'s law is "dressed geometry wins; the invisible
+  pick planes only answer where no real object stands" (#10159), and the ring
+  spans the plane's whole footprint — desktop 234x269 px plane, `pickAt` at
+  its centre reads `starWheel`; phone 88x101 px plane, the same. Real taps on
+  the plane open the ring panel; the spoke stays at 0; `wheelBite` never
+  fires by tap; the shelter stays shut; the gear is unreachable in real play.
+  Only the keyboard/pad focus cycle reaches the haul (`viewSpots` +
+  `activateSpot` bypass the ray) — an invisible input in a point-and-click
+  game. Witnesses: six real taps at the plane centre on desktop and phone —
+  spoke 0, `wheelBite` false, the panel message every time; the hubBook plane
+  (wheel centre, where the torus leaves a hole — no dressed geometry on the
+  ray) answers correctly (`pickAt` → `hubBook`, tap → the cave), proving the
+  plane machinery itself works when nothing dressed stands in its footprint;
+  the solver reaches `wheelBite` only because it dispatches `wheelTurn`
+  directly. Fix: give the haul a visible dressed handle at chest height on
+  the plane's own bearing (yaw 26°, clear of hubBook's 0° heading) — dressed
+  geometry wins the ray by the existing law, the ring keeps the rest of the
+  face, the keyboard/pad path is untouched.
+
 1. **On a phone the late-game HUD row was unreadable: the carry + age-chip
    run overflowed off the right edge, clipped mid-word, while the RED/BLUE
    page dots squeezed to a three-line vertical stack.** The chips are
