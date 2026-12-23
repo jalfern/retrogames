@@ -58,7 +58,9 @@ const kickScouts = (t) => {
 // QA mode keeps its own route — #7294's context is the forge lanes idling;
 // a QA lane's dry board is its rung-7 art pass, not a scout (#7294 scope).
 const kickQaUnchanged = (t) => /qaMode\s*\?\s*qaIdleStage\(/.test(t)
-const wardenKicksScout = (t) => /\[\[ "\$STAGE" == KICK\* \|\| "\$STAGE" == SCOUT\* \]\]/.test(t)
+// #10461: SQUADSCOUT* joined the dispatch — a squad lane's own-game scout is
+// kicked exactly like KICK*/SCOUT* (same throttle, same witnesses).
+const wardenKicksScout = (t) => /\[\[ "\$STAGE" == KICK\* \|\| "\$STAGE" == SCOUT\* \|\| "\$STAGE" == SQUADSCOUT\* \]\]/.test(t)
 const wardenScoutPulse = (t) => /scout \(#7294\)/.test(t) && /play \$\{STAGE#SCOUT \} as a player/.test(t)
 // Done-when #2: "The warden's pulse names any tick where it happens and why"
 // — a free slot with no kick is named, with the reason (held/settled).
@@ -77,7 +79,7 @@ const ciWired = (t) => /npm run scoutcheck/.test(t)
 ok(scoutExports(idleLib), 'lib/idle.mjs must export scoutStage + SCOUT_ORDER (#7294)')
 ok(kickScouts(kick), 'idle-kick.mjs must answer SCOUT <GAME> via scoutStage AFTER flagshipStage || weakestStage, reading scout-log.json fail-open')
 ok(kickQaUnchanged(kick), 'idle-kick qa mode must keep its own route — scouting is builder-mode only (#7294 scope)')
-ok(wardenKicksScout(warden), 'warden 4b must kick SCOUT* exactly like KICK* (#7294)')
+ok(wardenKicksScout(warden), 'warden 4b must kick SCOUT* exactly like KICK* — and SQUADSCOUT* with them (#7294, #10461)')
 ok(wardenScoutPulse(warden), 'the warden pulse must name the scout kick (#7294)')
 ok(wardenNamesIdle(warden), 'the warden must name every no-kick tick with its reason — Done-when #2 (#7294)')
 ok(forgeScoutPrompt(forgeSh), 'forge.sh must build the scouting prompt from the SCOUT* shape (protocol + scout-log + player-visible + found:0)')

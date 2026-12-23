@@ -339,7 +339,16 @@ if [[ -z "$CRIT" && -z "$TARGET" ]]; then
     if [[ -n "$(find "$ndf" -maxdepth 0 -mmin -20 2>/dev/null)" ]]; then
         NDSTAGE=$(head -1 "$ndf" 2>/dev/null | tr -dc 'A-Za-z0-9 ._-')
         rm -f "$ndf"   # consumed — the next needed kick rewrites it
-        if [[ "$NDSTAGE" == SCOUT* ]]; then
+        if [[ "$NDSTAGE" == SQUADSCOUT* ]]; then
+            SQUADSLUG="${NDSTAGE#SQUADSCOUT }"
+            # #10461 fix 1: the squad's own-game scout. No FORGE_SCOUT export —
+            # the scout's slices carry the squad label and squadgate rule 1 lets
+            # a squad lane claim its own squad's issues unconditionally; the
+            # #8464 exemption would only widen the fence, and fix 1 keeps this
+            # lane ON the squad's work ahead of any other game.
+            echo "$(date): squad-scout kick — squad: ${SQUADSLUG:-?}" >> "$LOG"
+            PROMPT="$PROMPT SQUAD SCOUT (#10461): the squad \"$SQUADSLUG\"'s shelf is EMPTY — no open squad:$SQUADSLUG slice — and this lane is on that squad, so its next work is a scout of the squad's OWN game, ahead of any other game. Do NOT run the claim ladder first: squadgate fences this lane to the squad's shelf, and the shelf is dry — there is nothing to claim. Run a SCOUTING SESSION on the squad's game (find it in src/config/games.js; play it as a player would — attract, a full run on desktop AND at phone size) and hold it against the real reference set, in this order: (1) Jon's words on the goal issue — the squad store at ~/Dev/forge-squads/$SQUADSLUG/squad.json names it (goalIssue); read the issue; (2) the gap between the live game and the reference set — the sheets and feel clips shipped for this squad under ~/Dev/forge-reference/ (see its README for the naming), plus the bar in docs/ART.md; (3) the game README's own Honest-gaps list, LAST — an empty or stale list is not a veto and never ends the plan. Write what is FURTHEST from them as slices onto the squad's shelf — one slice per thing a player would notice, each with a quality (QUALITIES in scripts/lib/squadplan.mjs names them; the CLI refuses a wrong guess and lists them), an area and a run: node scripts/director.mjs slice --game $SQUADSLUG --lane $SLOT --quality <q> --area <code area> --run <run id> --title \"...\" --body-file <file you wrote the slice body to>. Areas must be unique across the squad's open slices (the invariants refuse two). \"Not manufactured\" means a player would visibly feel it AND it traces to one of the three sources — it does NOT need to have been written down already. Then claim the first slice you filed (scripts/forge-claim.sh — rule 1 lets a squad lane claim its own squad's issues) and BUILD it in this session, shipping it the normal way — it is game code, so it counts for AGENTS rule 4. Record the scout in scripts/scout-log.json keyed by the game's registry dir (last as an ISO date, found as a count, one-line note) and commit it with the PR. A scout that finds nothing player-visible records found: 0 in one line, says what it looked at, and stops — it never invents work."
+        elif [[ "$NDSTAGE" == SCOUT* ]]; then
             SCOUTGAME="${NDSTAGE#SCOUT }"
             # #8507: the #8464 scout-claim exemption (squadgate.mjs) reads this
             # env var; without the export the squad fence REFUSES a fresh

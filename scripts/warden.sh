@@ -1276,16 +1276,20 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             # KICK/NONE verdict as ever, but a DRY-SETTLED line before it names
             # the games Jon's settled/paused list declined, so a dry tick reads
             # on the pulse as the list, not a dead shelf.
-            if [[ -z "$STAGE" ]]; then
-                KICKOUT=$(node "$REPO/scripts/idle-kick.mjs" 2>>"$LOG")
-                STAGE=$(print -r -- "$KICKOUT" | tail -1)
-                DRYSET=$(print -r -- "$KICKOUT" | sed -n 's/^DRY-SETTLED: //p' | tail -1)
-            fi
+            # #10461 fix 1: the stage is answered PER LANE (--lane) — a squad
+            # lane whose squad shelf is dry answers SQUADSCOUT for its own
+            # game, ahead of any other game; every other lane sees the same
+            # global ladder as before. The loop still kicks ONE slot per pulse
+            # (#7499), but a squad slot no longer waits on a non-squad slot's
+            # NONE, and a NONE for one slot is no longer a NONE for the next.
+            KICKOUT=$(node "$REPO/scripts/idle-kick.mjs" --lane "$nd_slot" 2>>"$LOG")
+            STAGE=$(print -r -- "$KICKOUT" | tail -1)
+            DRYSET=$(print -r -- "$KICKOUT" | sed -n 's/^DRY-SETTLED: //p' | tail -1)
             # #7248: on a NONE verdict, if Jon's settled/paused list is why,
             # the pulse says so once (deduped against the QA flagship sites
             # that share this reason) — a dry tick reads as the list, not a
             # dead shelf. Then the gate stands as ever.
-            if [[ "$STAGE" != KICK* && "$STAGE" != SCOUT* && -n "${DRYSET:-}" ]] \
+            if [[ "$STAGE" != KICK* && "$STAGE" != SCOUT* && "$STAGE" != SQUADSCOUT* && -n "${DRYSET:-}" ]] \
                 && [[ " ${ACTIONS[*]} " != *"dry-settled:"* ]]; then
                 ACTIONS+=("dry-settled:$DRYSET")
                 log "never-dry: nothing to pick — settled list declined (${DRYSET})"
@@ -1294,13 +1298,17 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             # the pulse WITH the reason. The DRYSET line above already names
             # the settled-list case; this names the held-everything case —
             # every unlisted game inside a live lane or on Jon's list.
-            if [[ "$STAGE" != KICK* && "$STAGE" != SCOUT* && -z "${DRYSET:-}" ]] \
+            if [[ "$STAGE" != KICK* && "$STAGE" != SCOUT* && "$STAGE" != SQUADSCOUT* && -z "${DRYSET:-}" ]] \
                 && [[ " ${ACTIONS[*]} " != *"scout-exhausted:"* ]]; then
                 ACTIONS+=("scout-exhausted:$nd_slot")
                 comment "$PULSE" "WARDEN: builder $nd_slot free — no kick: every unlisted game is held by a lane or declined by Jon's list (#7294)"
                 log "never-dry: slot $nd_slot no target — all held/settled"
             fi
-            [[ "$STAGE" == KICK* || "$STAGE" == SCOUT* ]] || break   # NONE: every game held/settled — the pulse above named it
+            # #10461: a NONE for one slot is no longer a NONE for the next —
+            # the per-lane stage may differ, so the squad slot keeps its turn
+            # (its own-game scout ahead of any other game) instead of the loop
+            # breaking on the first dry lane.
+            [[ "$STAGE" == KICK* || "$STAGE" == SCOUT* || "$STAGE" == SQUADSCOUT* ]] || continue
             nd_job=$(lane_get "$nd_slot" JOB)
             # #3419: never-dry respects the same session witnesses as kick_lane
             # — a slot quiet only because it is mid-sweep must not be re-kicked.
@@ -1332,7 +1340,10 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                 print -r -- "${STAGE#KICK }" > "$LOG_DIR/neverdry-$nd_slot"   # forge.sh puts it in the prompt
             fi
             act launchctl kickstart "gui/$(id -u)/$nd_job" >> "$LOG" 2>&1
-            if [[ "$STAGE" == SCOUT* ]]; then
+            if [[ "$STAGE" == SQUADSCOUT* ]]; then
+                comment "$PULSE" "WARDEN: squad ${STAGE#SQUADSCOUT }'s shelf is dry and builder $nd_slot is on it — squad scout (#10461): play the squad's own game beside Jon's goal issue and its reference set, file what is furthest from them as slices with a quality and a run, ship the first — kicked a squad-scout session"
+                ACTIONS+=("idle-kick:$nd_slot"); log "kicked builder $nd_slot for squad scout ${STAGE#SQUADSCOUT }"
+            elif [[ "$STAGE" == SCOUT* ]]; then
                 comment "$PULSE" "WARDEN: queue empty, builder $nd_slot free — scout (#7294): every written gap is owned — play ${STAGE#SCOUT } as a player, write the next player-visible gap, ship it — kicked a scouting session"
                 ACTIONS+=("idle-kick:$nd_slot"); log "kicked builder $nd_slot for scouting ${STAGE#SCOUT }"
             else
@@ -1340,16 +1351,18 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                 ACTIONS+=("idle-kick:$nd_slot"); log "kicked builder $nd_slot for never-dry stage ${STAGE#KICK }"
             fi
             ALIVE=kicked
-            # #7499: ONE never-dry kick per pulse. The stage is picked once
-            # per tick and shared by every slot in the answer, so kicking
-            # b, c AND d onto "DOUBLE DRAGON 0" raced three sessions into
-            # one claim — the losers burn the ladder proving what the first
-            # claim already said, or file duplicate POLISH notes for the
-            # same gap. The next pulse re-picks (the first session's
-            # `building` label moves the picker off the claimed title), so
-            # free slots spread across pulses instead of colliding. Slots
-            # skipped by a witness above (continue) re-qualify next pulse
-            # exactly as before; only a real kick ends the loop.
+            # #7499: ONE never-dry kick per pulse. Kicking b, c AND d onto
+            # "DOUBLE DRAGON 0" raced three sessions into one claim — the
+            # losers burn the ladder proving what the first claim already
+            # said, or file duplicate POLISH notes for the same gap. (#10461:
+            # the STAGE is now answered PER SLOT — a squad slot's own-game
+            # scout no longer waits on another slot's NONE — but the kick is
+            # still one per pulse.) The next pulse re-picks (the first
+            # session's `building` label moves the picker off the claimed
+            # title), so free slots spread across pulses instead of
+            # colliding. Slots skipped by a witness above (continue)
+            # re-qualify next pulse exactly as before; only a real kick ends
+            # the loop.
             break
         done
     fi
