@@ -327,7 +327,12 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
 {
   const pb = await openGame(browser, { url: URL, hook: '__mystTest', start: true, viewport: { width: 960, height: 540 } })
   await pb.evaluate(() => window.__mystTest.goto('landing'))
-  await pb.waitForTimeout(700)
+  // #10326 item 1 — the samples poll for change, they don't wait a fixed
+  // 1.6 s: on a slow renderer (software GL — this lane's 3090 idles at 2–7 fps
+  // with multi-second stalls) the goto's scene build and first landing frame
+  // land after the old interval had already fired, and two stale samples read
+  // a breathing view as frozen. The law stays: a dead photograph still fails —
+  // each poll gives up after 10 s and hands back the same bytes.
   const frame = () => pb.evaluate(() => {
     const c = document.querySelector('canvas[data-myst-stage]')
     if (!c) return ''
@@ -335,11 +340,17 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
     const x = t.getContext('2d'); x.drawImage(c, 0, 0, 160, 90)
     return x.canvas.toDataURL('image/png')
   })
+  const moved = async (prev) => {
+    for (let i = 0; i < 40; i++) {
+      const f = await frame()
+      if (f && f !== prev) return f
+      await pb.waitForTimeout(250)
+    }
+    return prev
+  }
   const f1 = await frame()
-  await pb.waitForTimeout(1600)
-  const f2 = await frame()
-  await pb.waitForTimeout(1600)
-  const f3 = await frame()
+  const f2 = await moved(f1)
+  const f3 = await moved(f2)
   r.check('the landing breathes — no two samples of its frame are byte-identical', !!f1 && !!f2 && !!f3 && f1 !== f2 && f2 !== f3 && f1 !== f3, `lens ${f1.length}/${f2.length}/${f3.length}`)
   await pb.close()
 }

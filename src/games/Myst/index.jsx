@@ -63,6 +63,7 @@ const MystGame = () => {
   const singRingRef = useRef(-1)
   const visionRefs = useRef({})
   const portraitRefs = useRef({})
+  const lensNowRef = useRef(null) // #10326 item 1 — paints the lenses the moment the panel mounts
   const attractRefs = useRef({})
   const linkRef = useRef(null)
   const screenRef = useRef('attract')
@@ -166,6 +167,7 @@ const MystGame = () => {
     const isleCryPrev = [0, 0, 0] // #838 item 16 — the island ring's own cry edges
     const fogBase = new THREE.Color()
     let raf = 0, last = 0, acc = 0, wt = 0, playTick = 0
+    let lensRaf = 0, lensLast = 0, lensT = 0 // #10326 item 1 — the lens chain's own clock
     let fade = 1, fadeDir = -1
     let attractIx = 0, attractT = 0, hudStamp = -1
     let lastSaved = null, lastSaveWt = -9 // #7193 — the throttled expedition write
@@ -363,6 +365,10 @@ const MystGame = () => {
       aim()
       if (gs.ending && screenRef.current !== 'ending') setMode('ending')
       hudStamp = -1
+      // #10326 item 1 — sync the panel on the action itself, not on the next
+      // 3D frame: on a slow renderer the first frame can take seconds, and a
+      // click that opens the Spectator must show its lenses right away.
+      syncHud(gs)
     }
     const doClick = (spotId) => {
       if (gs.panelOpen || gs.bookOpen) return
@@ -677,6 +683,50 @@ const MystGame = () => {
       setMode('play')
     }
 
+    // #10326 item 1 — the spectator lenses ride their own clock, not the 3D
+    // loop's. On a slow renderer the frame chain stalls for seconds (software
+    // GL warm-up), and the suite read frozen lenses — and a page with zero
+    // mounted ones, because the panel only rendered on the next frame. This
+    // chain runs only while the Spectator panel is open; its clock advances
+    // only on frames that actually fired, so every tick changes pixels.
+    const paintLenses = (t) => {
+      if (gs.panelOpen !== 'spectator') return
+      for (const v of spectatorViews(gs)) {
+        const cv = visionRefs.current[v.age]
+        if (!cv) continue
+        // #9251 item 4 — the phone lens is bigger (.myst-lens), so the
+        // backing follows the on-screen width at 2× (the #1027 law, the
+        // link-overlay's resize pattern); drawVision is resolution-free.
+        const bw = Math.round((cv.clientWidth || 152) * 2)
+        if (cv.width !== bw) { cv.width = bw; cv.height = Math.round(bw * 0.75) }
+        drawVision(cv.getContext('2d'), v.age, t, v.unlocked, cv.width, cv.height)
+      }
+      // #838 item 7 — the dome's home optic is never sealed: you stand there.
+      const cvM = visionRefs.current.myst
+      if (cvM) drawVision(cvM.getContext('2d'), 'myst', t, true, cvM.width, cvM.height)
+      for (const pv of portraitViews(gs)) {
+        const cv = portraitRefs.current[pv.book]
+        if (cv) drawPortrait(cv.getContext('2d'), pv.book, t, pv.placed, cv.width, cv.height)
+      }
+    }
+    const lensTick = (now) => {
+      lensRaf = requestAnimationFrame(lensTick)
+      const dt = now - lensLast
+      lensLast = now
+      if (dt <= 0) return
+      lensT += dt / 1000
+      paintLenses(lensT)
+    }
+    const armLenses = () => {
+      if (lensRaf) return
+      lensLast = performance.now()
+      lensRaf = requestAnimationFrame(lensTick)
+    }
+    // Paint at once — the panel's commit effect calls this — then keep the
+    // chain alive so the first tick can never find the lenses blank.
+    const lensNow = () => { lensT += 1 / 60; paintLenses(lensT); armLenses() }
+    lensNowRef.current = lensNow
+
     // -------------------------------------------------------------- loop ----
     const frame = (now) => {
       raf = requestAnimationFrame(frame)
@@ -837,25 +887,11 @@ const MystGame = () => {
         drawLink(lc.getContext('2d'), gs.link, Math.max(0, Math.min(1, 1 - gs.linkT / LINK_TICKS)), pw, ph)
         lc.style.opacity = String(linkEnvelope(LINK_TICKS - gs.linkT))
       }
-      if (gs.panelOpen === 'spectator') {
-        for (const v of spectatorViews(gs)) {
-          const cv = visionRefs.current[v.age]
-          if (!cv) continue
-          // #9251 item 4 — the phone lens is bigger (.myst-lens), so the
-          // backing follows the on-screen width at 2× (the #1027 law, the
-          // link-overlay's resize pattern); drawVision is resolution-free.
-          const bw = Math.round((cv.clientWidth || 152) * 2)
-          if (cv.width !== bw) { cv.width = bw; cv.height = Math.round(bw * 0.75) }
-          drawVision(cv.getContext('2d'), v.age, wt, v.unlocked, cv.width, cv.height)
-        }
-        // #838 item 7 — the dome's home optic is never sealed: you stand there.
-        const cvM = visionRefs.current.myst
-        if (cvM) drawVision(cvM.getContext('2d'), 'myst', wt, true, cvM.width, cvM.height)
-        for (const pv of portraitViews(gs)) {
-          const cv = portraitRefs.current[pv.book]
-          if (cv) drawPortrait(cv.getContext('2d'), pv.book, wt, pv.placed, cv.width, cv.height)
-        }
-      }
+      // #10326 item 1 — the spectator lenses ride the lens chain above (its
+      // own rAF on a wall-clock); the 3D loop only arms or disarms it, so a
+      // stalled 3D frame can never freeze a lens mid-vision.
+      if (gs.panelOpen === 'spectator') armLenses()
+      else if (lensRaf) { cancelAnimationFrame(lensRaf); lensRaf = 0 }
       if (screenRef.current === 'attract') {
         // #1027 — the Spectator shot: all four lenses swim live on the title
         // screen, so the attract promises what the sphere holds.
@@ -1596,6 +1632,7 @@ const MystGame = () => {
 
     return () => {
       cancelAnimationFrame(raf)
+      cancelAnimationFrame(lensRaf)
       unexposeFeedbackState()
       window.removeEventListener('mystclose', onCloseEv)
       window.removeEventListener('keydown', onKeyDown)
@@ -1613,6 +1650,13 @@ const MystGame = () => {
   }, [setMode])
 
   useEffect(() => { pausedRef.current = paused }, [paused])
+
+  // #10326 item 1 — when the Spectator panel mounts, paint its lenses at
+  // once: a slow 3D frame can take seconds, and the suite must not wait on
+  // it to see a live lens. The chain keeps ticking from here.
+  useEffect(() => {
+    if (hud.panel === 'spectator' && lensNowRef.current) lensNowRef.current()
+  }, [hud.panel])
 
   const dots = (n) => '●'.repeat(n) + '○'.repeat(Math.max(0, 4 - n))
   const heldBy = (c) => AGE_LIST.filter((a) => hud.pages?.[`${c}:${a}`])
