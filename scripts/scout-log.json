@@ -33,9 +33,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-23T04:18:56Z",
+    "last": "2026-12-23T07:10:06Z",
     "found": 0,
-    "note": "scout round 19 (#10256, slot c): fresh-hunt surfaces only (rounds 12-18 closed surfaces untouched) - desktop real-keys leg-1 run (colony walls solid, score+1-up economy, PILOT OUT/SEAT 2 handoff, continue-window law), phone 390x844 pad leg, invulnerable-rig photographs of Phase-1/Phase-2/gate/road-gate/beyond/loop-2 ramp; found 0. Ruled out: the empty field in fixture boss shots (unlocked camera leaves the hull off-screen right - rig artifact), phone letterbox (house standard), the OUTER SPACE banner over the colony (wording), colony solidity + score/1-up/HI (present). The death-cascade frame's pink/white field bar attributed to the charge/lance shot renderers' palette (#ff2a5a / #fff6d8 / #ffd23c) - a shot in flight, canon, not a defect.",
+    "note": "scout round 20 (#10297, slot d): the surfaces rounds 18-19 left unplayed, flown live - desktop verb run (pulse, both charge arms + lance, O catch+throw, M arm, force pod attach/WEAR-tail/deploy/recall, S/D caps, BOMB), leg-2 fortress flown to the core room, leg-3 bridgehead + tenant + whip, second road gate, finale curtain->ride-home->card, phone portrait AND landscape with all five pad chips, 2P drop-in + CPU handback; 0 page errors, found 0. Ruled out: throw-while-in-transit and wear-while-flying (laws, driver timing), tail-pod grind at the left wall (documented podlost law vs the inv rig), phone BOMB chip (driver touchEnd lacked the touch point - well-formed tap spends the purse), SEAT-2 banner on leg-2 shots (join announcement + standing invitation), seat-2 drop-in inheriting the CPU hull's inv state (S4 law), pink bar on LASER frames (lance palette #ff5a7a).",
     "issues": [
       "#9996",
       "#10002",
@@ -43,7 +43,8 @@
       "#10127",
       "#10149",
       "#10225",
-      "#10256"
+      "#10256",
+      "#10297"
     ]
   },
   "Arkanoid": {
