@@ -17854,7 +17854,11 @@ TIP FLOOR exit bends 0.039 at the last plane — the flats ceiling follows
 the ride at 0.05, and the slice-92 dwell anchor with it), and the frozen
 v0 line RE-RECORDED the #9258 way (1010 ticks, 0 replay hash mismatches —
 the old freeze spelled S-K only once the feed moved the win line 14 ticks
-early). The lip lane flips back: the coast feed lifts the west half over
+early). And the frozen v5 flat cruise RE-RECORDED on the new ground (the
+#8832 pads crawled on it — the 340-700 window replayed 103 launch ticks at
+min 0.65; the fresh drive coasts at min 6.15 / mean 7.75 with 0 replay
+mismatches, and every v5 sibling law re-measured and holding). The lip lane
+flips back: the coast feed lifts the west half over
 the floor, 10/15 aims pay. Two rows re-cut instead of re-priced: #8220's
 carry gap is now CONSTANT (the quiet exemption zeroes both bleeds — the
 clause reads "never narrows"), and #9234's keep route no longer bails
