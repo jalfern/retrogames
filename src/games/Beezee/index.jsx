@@ -661,19 +661,59 @@ const BeeGame = () => {
 
         // first-person bee body: wings + a fuzzy thorax rim, parented to the camera
         // #5667 gap #3: vein strokes + a bright leading rim so wings read as wings
+        // #10427 item 4: the flat half-alpha ellipse read as smoked glass. Now a
+        // real wing silhouette (narrow base, broad mid, rounded tip) with a
+        // darkened anterior margin + pterostigma cell, fanned veins with
+        // crossveins, and three low-alpha iridescent sheen streaks — the insect
+        // tells glass never has, so the flutter reads as membrane, not glass.
         const wingMat = keep(new THREE.MeshBasicMaterial({
-            map: keep(texFrom(64, 32, (x, w, h) => {
-                x.fillStyle = 'rgba(225,238,255,0.5)'
-                x.beginPath(); x.ellipse(w / 2, h / 2, w / 2 - 2, h * 0.4, 0, 0, 7); x.fill()
-                x.strokeStyle = 'rgba(240,250,255,0.95)'; x.lineWidth = 2
-                x.beginPath(); x.ellipse(w / 2, h / 2, w / 2 - 2, h * 0.4, 0, 0, 7); x.stroke()
-                x.strokeStyle = 'rgba(118,168,208,0.6)'; x.lineWidth = 1
-                for (const a of [-0.55, 0, 0.55]) {
-                    x.beginPath(); x.moveTo(7, h / 2 + a * 7)
-                    x.quadraticCurveTo(w / 2, h / 2 + a * 14, w - 5, h / 2 + a * 5); x.stroke()
+            map: keep(texFrom(128, 64, (x, w, h) => {
+                const wing = () => {
+                    x.beginPath()
+                    x.moveTo(6, 34)
+                    x.quadraticCurveTo(42, 10, 92, 13)    // anterior margin
+                    x.quadraticCurveTo(120, 16, 119, 30)  // tip round
+                    x.quadraticCurveTo(88, 46, 40, 48)    // posterior margin
+                    x.quadraticCurveTo(14, 46, 6, 34)
+                    x.closePath()
                 }
+                wing()
+                const mem = x.createLinearGradient(0, 0, w, 0)
+                mem.addColorStop(0, 'rgba(214,232,255,0.34)')
+                mem.addColorStop(0.5, 'rgba(228,240,255,0.18)')
+                mem.addColorStop(1, 'rgba(255,248,236,0.12)')
+                x.fillStyle = mem
+                x.fill()
+                // iridescent sheen: thin curved streaks clipped to the membrane
+                x.save(); wing(); x.clip()
+                x.lineWidth = 3; x.strokeStyle = 'rgba(148,224,255,0.20)'
+                x.beginPath(); x.moveTo(14, 26); x.quadraticCurveTo(60, 16, 104, 18); x.stroke()
+                x.lineWidth = 2; x.strokeStyle = 'rgba(255,178,228,0.15)'
+                x.beginPath(); x.moveTo(16, 36); x.quadraticCurveTo(64, 30, 108, 26); x.stroke()
+                x.strokeStyle = 'rgba(255,216,148,0.14)'
+                x.beginPath(); x.moveTo(12, 30); x.quadraticCurveTo(48, 24, 84, 22); x.stroke()
+                x.restore()
+                // veins: three fanned from the base + two crossveins
+                x.strokeStyle = 'rgba(112,82,40,0.55)'; x.lineWidth = 1.2
+                for (const [ex, ey] of [[100, 16], [110, 27], [94, 42]]) {
+                    x.beginPath(); x.moveTo(8, 33)
+                    x.quadraticCurveTo(52, (33 + ey) / 2 - 4, ex, ey); x.stroke()
+                }
+                x.lineWidth = 1
+                x.beginPath(); x.moveTo(46, 22); x.lineTo(50, 40); x.stroke()
+                x.beginPath(); x.moveTo(74, 17); x.lineTo(78, 36); x.stroke()
+                // anterior margin + pterostigma cell: the insect tells
+                x.strokeStyle = 'rgba(112,78,28,0.8)'; x.lineWidth = 2
+                x.beginPath(); x.moveTo(6, 34); x.quadraticCurveTo(42, 10, 92, 13)
+                x.quadraticCurveTo(112, 15, 117, 24); x.stroke()
+                x.fillStyle = 'rgba(96,64,22,0.85)'
+                x.beginPath(); x.ellipse(86, 14.5, 7, 2.4, -0.12, 0, 7); x.fill()
+                // faint cool rim on the posterior margin keeps the far edge lit
+                x.strokeStyle = 'rgba(235,245,255,0.35)'; x.lineWidth = 1
+                x.beginPath(); x.moveTo(119, 30); x.quadraticCurveTo(88, 46, 40, 48)
+                x.quadraticCurveTo(14, 46, 6, 34); x.stroke()
             })),
-            transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false,
+            transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false,
         }))
         const wingL = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.16, 0.075)), wingMat)
         wingL.position.set(0.08, -0.15, -0.28)
@@ -1284,7 +1324,15 @@ const BeeGame = () => {
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center px-6 pointer-events-none" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.85)' }}>
+                // #10427 item 5: a flat black/40 scrim turned the declared pastel
+                // sky into murky grey-brown on the very first paint. The tint is a
+                // vertical gradient now — darker at the top and bottom bands where
+                // the title and copy sit, almost clear across the sky the look page
+                // promises — so the attract opens on the meadow it advertises.
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none" style={{
+                    background: 'linear-gradient(180deg, rgba(8,12,22,0.34) 0%, rgba(8,12,22,0.10) 30%, rgba(8,12,22,0.16) 55%, rgba(8,12,22,0.32) 100%)',
+                    textShadow: '0 2px 10px rgba(0,0,0,0.85)',
+                }}>
                     <h1 className="text-6xl font-black text-amber-300" style={{ textShadow: '0 4px 0 #7a4a00, 0 10px 28px #000' }}>BEEZEE</h1>
                     <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
