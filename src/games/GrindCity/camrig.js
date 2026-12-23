@@ -391,6 +391,10 @@ export function makeFadeState(n) {
     const clear = new Int32Array(n)
     return {
         opac,
+        /** Hard-cut reset (#7780's residue law): every column stands opaque
+         *  again, dwell counters zeroed — a run's transits never bleed into
+         *  the next drop-in's first frames. */
+        reset() { opac.fill(1); clear.fill(0) },
         step(hits, dt) {
             const hit = new Uint8Array(n)
             for (const i of hits) hit[i] = 1

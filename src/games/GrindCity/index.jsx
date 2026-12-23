@@ -6125,6 +6125,12 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     // first frames. The crown/sun/revert answers forget too.
                     camCut = 1; camTick = 0; rig.pw = null; ghostRig.pw = null
                     camRig.reset()
+                    // #10454 L11 — the fade answers the same hard cut: state
+                    // opaque, and the DRAWN materials restored now, so a clone
+                    // still holding a transit's opacity cannot bleed into the
+                    // drop-in's first frames.
+                    fadeState.reset()
+                    for (const g of fadeGroups) { applyKitFade(g.grp, 1); g.last = 1 }
                     sunFlare = 0; monIgn = 0; revertCam = 0
                     // #7814 — the harness may seat a rung: ?stage=n drops the
                     // drive onto the ladder's card, so the baseline's EAST run
