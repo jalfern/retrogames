@@ -247,17 +247,30 @@ export const SPRITE_DATA = {
 }
 
 const SP = {}
+// Silhouette rim (#10317): every filled pixel touching transparent background
+// is shaded one step darker, so the outline carries the read against the
+// hero's own torch pool instead of melting into it. 4-neighbour check, one
+// place for every sprite; pool, floor and palettes untouched.
+const RIM_K = 0.5
+const rimmed = (hex) => {
+    const n = parseInt(hex.slice(1), 16)
+    return `rgb(${Math.round(((n >> 16) & 255) * RIM_K)},${Math.round(((n >> 8) & 255) * RIM_K)},${Math.round((n & 255) * RIM_K)})`
+}
 function punch(pal, rows, white = false) {
     const w = Math.max(...rows.map((r) => r.length)), h = rows.length
     const c = document.createElement('canvas')
     c.width = w; c.height = h
     const g = c.getContext('2d')
+    const at = (yy, xx) => (rows[yy] ? rows[yy][xx] : ' ') ?? ' '
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < rows[y].length; x++) {
             const ch = rows[y][x]
             if (ch === ' ') continue
             const col = white ? '#ffffff' : pal[ch]
-            if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1) }
+            if (!col) continue
+            const edge = at(y, x - 1) === ' ' || at(y, x + 1) === ' ' || at(y - 1, x) === ' ' || at(y + 1, x) === ' '
+            g.fillStyle = edge ? rimmed(col) : col
+            g.fillRect(x, y, 1, 1)
         }
     }
     return c
