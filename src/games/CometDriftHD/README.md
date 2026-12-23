@@ -391,18 +391,30 @@ brain gate). See the GP README for the full seat design and mutant history.
   a race that restarts three times; the arcade's GO! is the start's call, once.
   The fix is the lap gate: the window belongs to the race's first lap only (cup
   legs are fresh races, so each leg keeps its own start call). Player-visible.
-- **OPEN — the end card's lap clock keeps running behind the frozen results
-  (scout round 7, slot e 2026-12-22, #7294 rotation):** cross the flag and the
-  card reads TIME / BEST / SPLITS frozen while the LAP plate above the scrim
-  keeps counting — the contract's own tick advances `g.tick` after `g.end`
-  (`if (g.end) { g.tick += 1; return }`), so the plate reads 4/4 at 0:00.82 and
-  climbing under the CHAMPION title (scout frame, scratch `14-endcard.png`):
-  the race clock that just finished reads as still running on the one screen the
-  player reads longest, and the plate's course-name row clips at the scrim's top
-  edge behind the title. #8870/#7636 own the callout and the rebuild leaks; the
-  plate's live clock on the end screen is the same family one row up. Fix:
-  freeze the plate clock at the flag's tick and drop the course-name row on the
-  end screen — the champion title already names the course. Player-visible.
+- **CLOSED (#10187, forge slot e 2026-12-23 — scout round 7's own build): the
+  end card's lap clock kept running behind the frozen results.** Cross the flag
+  and the card reads TIME / BEST / SPLITS frozen while the LAP plate behind the
+  scrim keeps counting — the contract's own tick advances `g.tick` after `g.end`
+  (`if (g.end) { g.tick += 1; return }`, the sim needs its clock for hint
+  timers and decay), so the plate read 4/4 at 0:00.82 and climbing under the
+  CHAMPION title (scout frame, scratch `14-endcard.png`): the race clock that
+  just finished read as still running on the one screen the player reads
+  longest, and the plate's course-name row clipped at the scrim behind the
+  title. #8870/#7636 own the callout and the rebuild leaks; the plate's live
+  clock on the end screen is the same family one row up. The fix: `plateOf()`
+  is the plate's ONE source (drawHud paints it, the hook exports it — #7910
+  law), and its clock banks the last lap at the flag (`P.finished` draws the
+  banked `P.lapTimes` entry the sim pushes at the crossing, sim.js:786-794,
+  not the running difference); the course-name row drops when an end panel is
+  up — the panels name the course themselves (the CHAMPION title, the cup
+  break's next-race row) — with the shadow reset outside the guard so a skipped
+  row cannot leak its halo. Proven by `cometdrifthdcheck` (the freeze-law
+  source pins, the #8059 pins re-baselined to the guarded row) and
+  `cometdrifthdendcheck` (the plate sampled AS DRAWN twice 40+ ticks past the
+  flag — identical string, the banked 0:22.00, byte-identical pixels across
+  the hold — and the course band reading scrim-only; `--mutate-endplate`
+  un-freezes the clock and `--mutate-courseend` drops the guard, both runs
+  must die). Player-visible.
 - **CLOSED (#10100, forge slot d 2026-12-22 — scout round 6's own build): the
   race is over for you and the field vanishes — the end card never says where
   anyone finished.** Cross the line and the card read CHAMPION / NTH PLACE +

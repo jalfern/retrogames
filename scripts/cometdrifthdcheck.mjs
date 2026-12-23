@@ -404,8 +404,8 @@ if (args.includes('--mutate-attracthud') && !SKIP_BROWSER) {
 // precedent). Delivery proof uses the #8051 shape: esbuild may fold the
 // planted `if (false)` away, so no marker string can witness it — the served
 // module's bytes changing is the un-foldable witness.
-const CHLINE = '\n            hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))'
-const CHUTIL = '\n            if (false) hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))'
+const CHLINE = '\n                hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))'
+const CHUTIL = '\n                if (false) hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))'
 let coursemutat = false
 let coursePrev = null // #8059: served-module hash BEFORE the plant (delivery baseline)
 if (args.includes('--mutate-coursehud')) {
@@ -2025,21 +2025,23 @@ console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
 // lap plate (CometDrift/index.jsx); HD's race HUD named nothing (the name
 // only existed on the attract menu and the end tally), so mid-race the driver
 // could not tell which course the camera was swinging through. The row rides
-// under the plate on EVERY HUD frame — outside `if (racing)`, so the
-// countdown and end frames keep it; attract stays clean behind the #8047
-// gate above. The BEST row drops 41u -> 48u to clear it (the zig band at 50u
-// keeps its 2u gap). The pin carries the statement's own indent, so the
-// `if (false)`-prefixed mutant breaks it too (#8047's precedent).
-console.log('course-name HUD law (#8059 — the race names its course):')
+// under the plate outside `if (racing)` — the countdown keeps it — and #10187
+// drops it when an end panel is up (the panels name the course themselves and
+// the row's halo clipped at the scrim's top edge behind the title); attract
+// stays clean behind the #8047 gate above. The BEST row drops 41u -> 48u to
+// clear it (the zig band at 50u keeps its 2u gap). The pin carries the
+// statement's own indent, so the `if (false)`-prefixed mutant breaks it too
+// (#8047's precedent).
+console.log('course-name HUD law (#8059 — the race names its course; #10187 drops it behind the end panels):')
 {
     const jsx = readFileSync(SHARD, 'utf8')
-    const CRP = "\n            hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))"
+    const CRP = "\n                hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))"
     ok(jsx.includes(CRP), 'the course name row is drawn under the LAP plate (COURSE.short, centered, baseline TOP + 39u)')
-    const iLap = jsx.indexOf('hctx.fillText(`${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`')
+    const iLap = jsx.indexOf('hctx.fillText(`${PL.lap}  ${PL.clock}`')
     const iCourse = jsx.indexOf(CRP)
     const iRacing = jsx.indexOf('if (racing) {', iCourse)
     ok(iLap > 0 && iCourse > iLap && iRacing > iCourse,
-        'the row rides after the plate text and OUTSIDE `if (racing)` — countdown and end frames keep it, attract stays gated (#8047)')
+        'the row rides after the plate text and OUTSIDE `if (racing)` — countdown frames keep it, attract stays gated (#8047)')
     const iHalo = jsx.indexOf("hctx.shadowColor = 'rgba(0,0,0,0.7)'", iLap)
     ok(iHalo > 0 && iCourse > 0 && iHalo < iCourse && jsx.slice(iHalo, iCourse).includes('hctx.shadowBlur = 3'),
         'the row carries the dark halo (#7914 readability law — legible over whatever sand the camera swings past)')
@@ -2048,6 +2050,40 @@ console.log('course-name HUD law (#8059 — the race names its course):')
     const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }")
     ok(iAttractGate > 0 && iAttractGate < iCourse,
         "the row sits behind the #8047 attract gate — the menu never sees the race's course name")
+    // #10187: the end-panel drop law — the row is gated behind the end panels
+    // (the CHAMPION title / the cup break's next-race row name the course;
+    // the row's halo clipped at the scrim's top edge behind them), and the
+    // shadow reset stays OUTSIDE the guard so a skipped row cannot leak its
+    // halo into whatever draws next.
+    const iGuard = jsx.indexOf("const endPanel = st.screen === 'end' || st.screen === 'cupbreak' || st.screen === 'cupfinal'")
+    const iGuardIf = jsx.indexOf('if (!endPanel) {', iGuard)
+    ok(iGuard > 0 && iGuardIf > iGuard && iGuardIf < iCourse,
+        "the row is gated behind the end panels (#10187 — the end screens name the course themselves)")
+    ok(jsx.slice(iCourse, iCourse + 160).includes('hctx.shadowBlur = 0'),
+        'the shadow reset rides outside the guard — a skipped row cannot leak its halo (#10187)')
+}
+
+// #10187: the end-screen freeze laws — the LAP plate banks its clock at the
+// flag. The contract's tick keeps advancing after g.end (the sim needs its
+// clock for hint timers and decay), so the pre-fix running difference read
+// the race clock that just finished as still running — behind the frozen
+// results, on the one screen the player reads longest. The plate string has
+// ONE source: plateOf(), drawn by drawHud and exported to the hook, so what
+// the endcheck proves (two samples past the flag) is what paints.
+console.log('end-screen freeze laws (#10187 — the plate banks its clock; one plate source):')
+{
+    const jsx = readFileSync(SHARD, 'utf8')
+    const CLOCK = 'const clock = P.finished && P.lapTimes.length ? P.lapTimes[P.lapTimes.length - 1] : Math.max(0, g.tick - P.lapStart)'
+    ok(jsx.includes(CLOCK), 'the plate clock banks the last lap at the flag (P.finished draws the banked lap, not the running difference)')
+    ok(jsx.includes('const PL = plateOf()') && jsx.includes('hctx.fillText(`${PL.lap}  ${PL.clock}`'),
+        'drawHud draws the plate from plateOf() — one source for the drawn plate and the hook')
+    ok(jsx.includes('plate: () => plateOf()'),
+        'the test hook exports the plate as drawn (the endcheck samples it twice past the flag)')
+    const iClock = jsx.indexOf(CLOCK)
+    const iHelper = jsx.indexOf('const plateOf = () => {')
+    const iHud = jsx.indexOf('const drawHud = () => {')
+    ok(iHelper > 0 && iClock > iHelper && iHud > iHelper,
+        'plateOf() carries the law and precedes its consumer drawHud (the helper and the hook read one state)')
 }
 
 // ---------------------------------------------------------------- bank voices

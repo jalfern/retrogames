@@ -1722,6 +1722,22 @@ export default function CometDriftHD() {
             return t
         }
 
+        // #10187: the LAP plate AS DRAWN — the one source for drawHud and the
+        // test hook's `plate()` (#7910 law: what draws is what the check proves).
+        // The clock is the race's own law: the running difference from lapStart
+        // while the lap is live, and — the instant the player crosses the flag —
+        // the last banked lap (the sim pushes lapTimes at the crossing and sets
+        // finished, sim.js:786-794). The contract's tick keeps advancing after
+        // g.end (the sim needs its clock for hint timers and decay), so a
+        // running difference on the end screen reads the race clock that just
+        // finished as still running — behind the frozen results, on the one
+        // screen the player reads longest.
+        const plateOf = () => {
+            const P = g.karts[0]
+            const clock = P.finished && P.lapTimes.length ? P.lapTimes[P.lapTimes.length - 1] : Math.max(0, g.tick - P.lapStart)
+            return { lap: `${Math.min(P.lap + 1, LAPS)}/${LAPS}`, clock: fmtTime(clock) }
+        }
+
         const drawHud = () => {
             const P = g.karts[0]
             const u = hs()
@@ -1867,25 +1883,35 @@ export default function CometDriftHD() {
             const beat = g.tick - bestFlashAt < 45
             const lapStroke = beat ? ((g.tick >> 2) % 2 === 0 ? '#ffffff' : '#48f090')
                 : delta !== null && delta < -3 ? 'rgba(72,240,144,0.55)' : undefined
+            const PL = plateOf()
             panel(Math.round((W - 92 * u) / 2), TOP + 2 * u, Math.round(92 * u), Math.round(28 * u), lapStroke)
             hctx.textAlign = 'center'
             hctx.fillStyle = '#78a0c0'; hctx.font = fu(8)
             hctx.fillText('LAP', Math.round(W / 2), Math.round(TOP + 11 * u))
             hctx.fillStyle = '#e8f0fa'; hctx.font = fu(11)
-            hctx.fillText(`${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`, Math.round(W / 2), Math.round(TOP + 25 * u))
+            hctx.fillText(`${PL.lap}  ${PL.clock}`, Math.round(W / 2), Math.round(TOP + 25 * u))
             // #8059: the course name rides under the LAP plate on every HUD
             // frame — the GP twin's law (CometDrift draws COURSE.short under
             // its plate). The rung-7 critique found HD mid-race had nothing
             // naming *which* course you were on: the name only existed on the
             // attract menu and the end tally. Dark halo per the #7914
             // readability law so it reads over whatever sand the camera swings
-            // past; outside `if (racing)` so it rides the countdown and end
-            // frames with the plate itself.
-            hctx.font = fu(7)
-            hctx.fillStyle = '#78a0c0'
-            hctx.shadowColor = 'rgba(0,0,0,0.7)'
-            hctx.shadowBlur = 3
-            hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))
+            // past; outside `if (racing)` so it rides the countdown frames with
+            // the plate itself.
+            // #10187: the row DROPS when an end panel is up — the panels name
+            // the course themselves (the CHAMPION title, the cup break's
+            // next-race row) and at phone frame sizes the row's halo clips at
+            // the scrim's top edge behind the title. The shadow reset stays
+            // outside the guard so a skipped row cannot leak its halo into
+            // whatever draws next.
+            const endPanel = st.screen === 'end' || st.screen === 'cupbreak' || st.screen === 'cupfinal'
+            if (!endPanel) {
+                hctx.font = fu(7)
+                hctx.fillStyle = '#78a0c0'
+                hctx.shadowColor = 'rgba(0,0,0,0.7)'
+                hctx.shadowBlur = 3
+                hctx.fillText(COURSE.short, Math.round(W / 2), Math.round(TOP + 39 * u))
+            }
             hctx.shadowBlur = 0
             if (racing) {
                 // #7914 item 4: the BEST row floats over bare scene, and at the
@@ -3159,6 +3185,10 @@ export default function CometDriftHD() {
             // lead/mine flags and each row's text, for the endcheck to pin.
             endBoard: () => fieldBoard(),
             endGeom: () => endGeomOf(),
+            // #10187: the LAP plate AS DRAWN this frame — the frozen end-screen
+            // clock is proved against this string (the endcheck samples it
+            // twice, 30+ ticks past the flag) and its pixels via hudPixel.
+            plate: () => plateOf(),
             // #1637 WATCH probes: is the prover driving, did it blip, and what
             // does the race look like from the watcher's seat.
             watching: () => !!st.plan && screenRef.current === 'race',

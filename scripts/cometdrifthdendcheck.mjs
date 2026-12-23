@@ -18,8 +18,22 @@
 // the title. `--mutate-end` removes the gate — the end-screen gates MUST
 // go red under that run.
 //
+// #10187 adds the end-screen freeze laws: the LAP plate banks its clock at
+// the flag (the contract's tick advances after g.end, so the pre-fix running
+// difference climbed behind the frozen results) and the course-name row drops
+// behind the end panels (its halo clipped at the scrim's top edge behind the
+// CHAMPION title). The plate is sampled AS DRAWN twice, 40+ ticks past the
+// flag — the hook's plate() (the same string drawHud paints) plus a hudPixel
+// witness across the text band, which rides ABOVE the scrim's top edge at
+// this frame size, so the samples read the ink, not the scrim — and the
+// course band (the #8059 gate's own sampler) must read scrim-only.
+// `--mutate-endplate` un-freezes the clock and `--mutate-courseend` drops the
+// guard — those gates MUST go red under those runs.
+//
 //   npm run cometdrifthdendcheck                       # gates (dev server)
 //   npm run cometdrifthdendcheck -- --mutate-end       # the mutant MUST die
+//   npm run cometdrifthdendcheck -- --mutate-endplate  # the mutant MUST die
+//   npm run cometdrifthdendcheck -- --mutate-courseend # the mutant MUST die
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -50,6 +64,48 @@ if (args.includes('--mutate-end')) {
         if (endmut) {
             pull(SHARD)
             console.log('  ..    end mutation restored')
+        }
+    })
+}
+
+// #10187 endplate mutant: un-freeze the plate clock — restore the pre-fix
+// running difference (the contract's tick advances after g.end, so the plate
+// climbs behind the frozen results). The plate identity gate, the banked-value
+// pin and the pixel witness MUST go red under this run.
+const PLATE_L = 'const clock = P.finished && P.lapTimes.length ? P.lapTimes[P.lapTimes.length - 1] : Math.max(0, g.tick - P.lapStart)'
+const PLATE_U = 'const clock = Math.max(0, g.tick - P.lapStart)'
+let endplatemut = false
+if (args.includes('--mutate-endplate')) {
+    const src = readFileSync(SHARD, 'utf8')
+    if (!src.includes(PLATE_L)) { console.error('MUTATE_ENDPLATE: plate law line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, src.replace(PLATE_L, PLATE_U))
+    endplatemut = true
+    console.log('  ..    mutated: the plate clock un-froze — the identity/banked/pixel gates MUST report FAILs')
+    process.on('exit', () => {
+        if (endplatemut) {
+            pull(SHARD)
+            console.log('  ..    endplate mutation restored')
+        }
+    })
+}
+
+// #10187 courseend mutant: drop the end-panel guard — the course-name row
+// paints behind the end panels again (its halo clipping at the scrim's top
+// edge, the pre-#10187 readability lie). The end-screen course-band gate MUST
+// go red under this run.
+const GUARD_L = 'if (!endPanel) {'
+const GUARD_U = 'if (true) {'
+let courseendmut = false
+if (args.includes('--mutate-courseend')) {
+    const src = readFileSync(SHARD, 'utf8')
+    if (!src.includes(GUARD_L)) { console.error('MUTATE_COURSEEND: guard line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, src.replace(GUARD_L, GUARD_U))
+    courseendmut = true
+    console.log('  ..    mutated: the course row paints behind the end panels again — the band gate MUST report FAIL')
+    process.on('exit', () => {
+        if (courseendmut) {
+            pull(SHARD)
+            console.log('  ..    courseend mutation restored')
         }
     })
 }
@@ -153,6 +209,61 @@ try {
         s2.end === 'lose' && s2.finished === true && s2.finishT === s1.finishT && s2.lap === s1.lap && s2.place === s1.place && s2.lapTimes.join() === s1.lapTimes.join(),
         `end ${s1.end}->${s2.end}, finishT ${s1.finishT}->${s2.finishT}, lap ${s1.lap}->${s2.lap}, place ${s1.place}->${s2.place}, splits ${s1.lapTimes.join()}>${s2.lapTimes.join()}`)
 
+    // ---- 2b. #10187: the LAP plate banks its clock at the flag --------------
+    // The contract's tick keeps advancing after g.end (the sim needs it for
+    // hint timers and decay), so the pre-fix plate — a running difference —
+    // climbed behind the frozen results. The gate samples the plate AS DRAWN
+    // (the hook's plate() — the same string drawHud paints) twice, 40+ world
+    // ticks apart past the flag: identical strings, and the clock equal to the
+    // seeded last banked lap (1320 ticks = 0:22.00) with the lap read 4/4.
+    // The pixel witness samples the plate's text band through hudPixel — at
+    // this frame size the plate rides inside the scrim, so the samples read
+    // the scrim-composited ink: frozen frames are byte-identical across the
+    // hold; the --mutate-endplate run (running difference) climbs and must
+    // redden both gates.
+    const plateA = await page.evaluate(() => window.__cometHDTest.plate())
+    await page.waitForFunction((t) => window.__cometHDTest.probe().tick >= t, s2.tick + 40, { timeout: 30000 })
+    const plateB = await page.evaluate(() => window.__cometHDTest.plate())
+    R.check('the end-screen LAP plate is frozen at the flag (same string 40+ ticks past it)',
+        plateA.lap === plateB.lap && plateA.clock === plateB.clock,
+        `${plateA.lap} ${plateA.clock} -> ${plateB.lap} ${plateB.clock}`)
+    R.check('the frozen plate reads the banked last lap, not the running clock',
+        plateB.lap === '4/4' && plateB.clock === '0:22.00',
+        `plate ${plateB.lap} ${plateB.clock}, banked splits ${s2.lapTimes.join(',')}`)
+    const platePx = () => page.evaluate(() => {
+        const t = window.__cometHDTest
+        const H = t.hud()
+        const u = H.lap.w / 92
+        const y = H.lap.y + 21 * u
+        return [-36, -30, -24, -18, -12, -6, 0, 6, 12, 18, 24, 30, 36].map((dx) => t.hudPixel(H.lap.x + H.lap.w / 2 + dx * u, y))
+    })
+    const px1 = await platePx()
+    await page.waitForFunction((t) => window.__cometHDTest.probe().tick >= t, s2.tick + 80, { timeout: 30000 })
+    const px2 = await platePx()
+    const pxSame = px1.every((p, i) => p.r === px2[i].r && p.g === px2[i].g && p.b === px2[i].b && p.a === px2[i].a)
+    R.check("the plate's drawn pixels are identical across the hold (the clock witness)",
+        pxSame, `13 points across the text band, sampled ${s2.tick} and ${s2.tick + 80}+ ticks`)
+
+    // ---- 2c. #10187: the course-name row drops behind the end panels --------
+    // The row's halo clipped at the scrim behind the CHAMPION title (the
+    // pre-#10187 readability lie). The band is the #8059 gate's own sampler
+    // (mid-glyph, lap.y + 34.5u) — at this frame size it rides inside the
+    // scrim, so post-fix it reads scrim-only: the rgba(8,10,22,0.78) wash
+    // over nothing (a≈199, rgb 8/10/22). The --mutate-courseend run paints
+    // the row back and its ink composites to a=255 through the scrim — the
+    // gate must redden.
+    const bandA = await page.evaluate(() => {
+        const t = window.__cometHDTest
+        const H = t.hud()
+        const u = H.lap.w / 92
+        const cx = H.lap.x + H.lap.w / 2
+        const y = H.lap.y + 34.5 * u
+        return [-8.5, -6, -4.5, -3, -1.5, 0, 1.5, 3, 4.5, 6, 8.5].map((dx) => t.hudPixel(cx + dx * u, y))
+    })
+    const scrimOnly = bandA.every((p) => p.a <= 210 && Math.abs(p.r - 8) <= 4 && Math.abs(p.g - 10) <= 4 && Math.abs(p.b - 22) <= 4)
+    R.check("the end screen's course band reads scrim-only — the course row is dropped (#10187)",
+        scrimOnly, `band a ${bandA.map((p) => p.a).join(',')}`)
+
     // ---- 3. the results screen is still VISIBLE after the hold --------------
     let px = null, pxErr = null
     try {
@@ -246,9 +357,10 @@ try {
     R.check('end-screen session completed', false, e.message)
 }
 
-if (endmut) {
+if (endmut || endplatemut || courseendmut) {
     await browser.close()
-    console.log(`mutant run: ${R.failed} end-screen gate(s) went red — ${R.failed > 0 ? 'as demanded' : 'WRONG: the mutant survived'}`)
+    const who = [endmut && 'end', endplatemut && 'endplate', courseendmut && 'courseend'].filter(Boolean).join('+')
+    console.log(`mutant run (${who}): ${R.failed} end-screen gate(s) went red — ${R.failed > 0 ? 'as demanded' : 'WRONG: the mutant survived'}`)
     process.exit(R.failed > 0 ? 0 : 1)
 }
 
