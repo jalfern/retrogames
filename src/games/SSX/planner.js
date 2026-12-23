@@ -7,7 +7,18 @@
 import { segAt, terrainY, DS } from './course.js'
 
 // pace and skill per CPU seat (seat 1 = front of the grid, the quickest)
-export const PACE = [0.88, 0.85, 0.82, 0.79, 0.76]
+// #10216: the ladder rides the field's top up toward the player's pace. The old
+// [0.88..0.76] capped every seat 12-24% under the player's top, so the field
+// dissolved at the line: 5 of 6 riders DNF'd every heat, 257-629 m short at the
+// player's crossing, and the standings read scenery (round-14 scout, #10190 —
+// the deficit was pace-and-crash debt, not meter economics). The SPREAD is
+// unchanged — the seats keep their order and the #791 missChance law rides the
+// same gaps between them — so the field stays error-prone and the champion
+// laws hold: the autopilot still wins every heat on seed 0 (standings 30) and
+// both rotations' tournaments at the 0.75x slack economy. The front seats now
+// arrive inside the #7764 ride-out window and contest the line; the back of
+// the field classifies by progress, tight, instead of adrift.
+export const PACE = [0.95, 0.92, 0.89, 0.86, 0.83]
 export const SKILL = [0.92, 0.78, 0.72, 0.62, 0.55]
 
 // #791 seeded miss rate: the field is error-prone, not just pace-limited.

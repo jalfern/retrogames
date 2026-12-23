@@ -607,6 +607,22 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         g.standings.reduce((a, b) => a + b, 0) === PLACE_PTS.reduce((a, b) => a + b, 0) * HEATS)
     ok('#7764 the champion still beats the classified field', g.standings[0] === PLACE_PTS[0] * HEATS)
 }
+{ // #10216: the field ARRIVES at the line — the front seats cross inside the
+    // #7764 ride-out window instead of dissolving mid-mountain. The old pace
+    // ladder capped every seat 12-24% under the player's top: 5 of 6 riders
+    // DNF'd every heat, 257-629 m short at the player's crossing (round-14
+    // scout, #10190). The #10216 ladder (same spread, ridden up toward the
+    // player's pace) puts the front of the field in the window on both
+    // rotations — the standings stop reading scenery and the rival contests
+    // the line. Threshold: >= 2 CPU finishers per tournament; measured 5 on
+    // seed 0 (was 0) and 2 on seed 1 (was 1); the champion laws are pinned
+    // by the legs above, and reverting the PACE ladder turns this leg red.
+    for (const seed of [0, 1]) {
+        const g = autopilot(makeGame('race', seed))
+        const cpuFins = g.events.filter((e) => e.type === 'finish' && e.who > 0).length
+        ok(`#10216 seed ${seed}: the CPU field crosses the line — ${cpuFins} finishers in the ride-out window`, cpuFins >= 2)
+    }
+}
 { // #8002 unit: the rank chip never reads a place that does not exist
     const g = makeGame('race')
     ok('#8002 the gate keeps the design P1/6, never the unbooked P0/6', rankLabel(g) === 'P1/6')
@@ -1247,9 +1263,14 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#791 bobbles soften but never erase the obstacle fall', obCrash >= 1)
     ok('#791 places still change hands with the bobble in play', new Set(orders).size >= 2)
 
-    // determinism: the same seed replays bobble-for-bobble
+    // determinism: the same seed replays bobble-for-bobble. #10216 re-seeds the
+    // witness 4 -> 8: the faster field avoids obstacles cleanly enough that
+    // seed 4 stopped bobbling altogether, and a replay with no bobbles proves
+    // nothing — seed 8 still throws two (tree, rock), so the leg keeps its
+    // teeth. Calibration only; the law (identical scripts, identical hashes)
+    // is seed-independent.
     const seq = (g) => g.events.filter((e) => e.type === 'bobble' || e.type === 'crash').map((e) => `${e.type}:${e.who}:${e.what}`).join(',')
-    const r1 = raceBob(4), r2 = raceBob(4)
+    const r1 = raceBob(8), r2 = raceBob(8)
     ok('#791 the bobble sequence replays exactly, hash included',
         seq(r1) === seq(r2) && stateHash(r1) === stateHash(r2) && hasEv(r1, 'bobble'))
     const rc = cloneGame(r1); rc.riders[5].bobble = (rc.riders[5].bobble + 3) % 34
