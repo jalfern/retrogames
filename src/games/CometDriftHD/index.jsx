@@ -26,7 +26,7 @@ import {
     bloomDiscs, BLOOM2D_MIN_LUMA,
     RUNOFF_SEAT, seatScale, blendForAngle, // #9866: the run-off frame laws
 } from './scene.js'
-import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit, landmarkCullHit, CULL_BIG_R, clampPx } from './scenery.js'
+import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit, landmarkCullHit, CULL_BIG_R, SCENERY_CULL_R, clampPx } from './scenery.js'
 import { makeWear, stampKarts, decayWear, deformGeo, scarStats, SAND_WEAR, STAMP_PLUME, syncMarks, simStats } from './sand.js'
 
 // =====================================================================
@@ -440,6 +440,7 @@ export default function CometDriftHD() {
         // course swap mid-load (a stale attach must never edit a dead group).
         let propsGroup = null
         let propsPlan = null // resolved plan (grandstand centres) for the crowd swell
+        let trackCullables = [] // #10447: named trackGroup scenery (SCENERY items, tire bars) — band-only skirt, like the gantry's
         let propsRev = 0
         // #5780: the drift rubber, folded like #5776 did for the 2D bake — the
         // same g.rubber Map, the same hottest-pass-wins law, the same tread
@@ -502,10 +503,15 @@ export default function CometDriftHD() {
             }
             wear = makeWear(bminx - 420, bminz - 420, bmaxx + 420, bmaxz + 420)
             for (const key of Object.keys(sandHints)) delete sandHints[key]
-            trackGroup.add(new THREE.Mesh(M.wallL, strataMat))
-            trackGroup.add(new THREE.Mesh(M.wallR, strataMat))
-            trackGroup.add(new THREE.Mesh(M.plateauL, plateauMat))
-            trackGroup.add(new THREE.Mesh(M.plateauR, plateauMat))
+            // #10447: the naming pass — the terrain ribbons rode trackGroup
+            // unnamed, so rayAt at an off-course pose could only answer
+            // `Mesh | Scene/Group/Mesh` and the occlusion census had to guess
+            // at attribution. Names cost nothing and the gate reads them.
+            const wallLM = new THREE.Mesh(M.wallL, strataMat); wallLM.name = 'wallL'
+            const wallRM = new THREE.Mesh(M.wallR, strataMat); wallRM.name = 'wallR'
+            const plateLM = new THREE.Mesh(M.plateauL, plateauMat); plateLM.name = 'plateauL'
+            const plateRM = new THREE.Mesh(M.plateauR, plateauMat); plateRM.name = 'plateauR'
+            trackGroup.add(wallLM, wallRM, plateLM, plateRM)
             const lm = buildArch(tex(strataTex()))
             trackGroup.add(lm)
             // #1867: Dry Lake's windmill wheel turns off g.tick — presentation
@@ -558,11 +564,29 @@ export default function CometDriftHD() {
                     trackGroup.add(refLine)
                 }
             }
-            trackGroup.add(buildTireBars(
+            // #10447: the naming pass over the scenery builders. The tire bars
+            // and the SCENERY cactus/hoodoo rode trackGroup unnamed, with no
+            // footprint record — outside the #8285 props-only loop, and invisible
+            // to rayAt except as `Mesh`. Each discrete item now carries a name
+            // and a footprint circle; the skirt is the band-only landmark law:
+            // on the line nothing pops (byte-identical no-pop), past the clamp
+            // the run-off eye culls the slab it rides against instead of
+            // watching it fill the frame.
+            trackCullables = []
+            const tireBars = buildTireBars(
                 new THREE.MeshStandardMaterial({ color: 0xc8281e, roughness: 0.85 }),
                 new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.8 }),
-            ))
-            for (const sc of SCENERY) trackGroup.add(buildSceneryItem(sc))
+            )
+            tireBars.name = 'tireBars'
+            trackGroup.add(tireBars)
+            for (const bar of tireBars.children) trackCullables.push(bar)
+            for (const sc of SCENERY) {
+                const it = buildSceneryItem(sc)
+                it.name = `sc-${sc.kind}`
+                it.userData.cull = { x: sc.x, z: sc.y, r: SCENERY_CULL_R[sc.kind] || 60 }
+                trackCullables.push(it)
+                trackGroup.add(it)
+            }
             const plan = tracksidePlan()
             propsPlan = plan
             propsGroup = buildTracksidePrimitives(plan)
@@ -1532,6 +1556,12 @@ export default function CometDriftHD() {
                     landmarkGroup.visible = !landmarkCullHit(cx, cz, landmarkGroup.userData.cull, band)
                 }
                 for (const t of landmarkTowers) t.visible = !camCullHit(cx, cz, t.userData.cull, true)
+                // #10447: the trackside families — the named SCENERY items and
+                // tire bars ride trackGroup, outside the props loop above; they
+                // carry footprint records now, and the skirt is the same
+                // band-only landmark law: on the line byte-identical, past the
+                // clamp the eye culls the slab it rides against.
+                for (const t of trackCullables) t.visible = !landmarkCullHit(cx, cz, t.userData.cull, band)
             }
             camera.up.set(0, 1, 0)
             // #9866: the clamp-displacement aim blend — the wall-band clamp's
@@ -3055,6 +3085,11 @@ export default function CometDriftHD() {
                 return rc.intersectObjects(scene.children, true).slice(0, 4).map((h) => {
                     const chain = []
                     for (let o = h.object; o; o = o.parent) chain.push(o.name || o.type)
+                    // #10447: full-chain visibility — three's Raycaster does not
+                    // skip hidden meshes, so without this flag a census reads
+                    // already-culled props as the occluders that own the frame.
+                    let vis = true
+                    for (let o = h.object; o; o = o.parent) if (!o.visible) { vis = false; break }
                     const ms = Array.isArray(h.object.material) ? h.object.material : [h.object.material]
                     const m = (h.face && ms[h.face.materialIndex]) || ms[0]
                     return {
@@ -3064,8 +3099,50 @@ export default function CometDriftHD() {
                         mat: m ? `${m.type} #${m.color ? m.color.getHexString() : '--'} op${m.opacity ?? 1}${m.transparent ? ' T' : ''}` : null,
                         at: [h.point.x.toFixed(1), h.point.y.toFixed(1), h.point.z.toFixed(1)],
                         dist: Math.round(h.distance),
+                        vis,
                     }
                 })
+            },
+            // #10447: the near-eye census — every RENDERED mesh (visible chain)
+            // whose world bounding box sits within `radius` of the chase
+            // camera: chain, name, material hex, box distance, and the NDC of
+            // the box centre with an on-screen flag. The occlusion gate reads
+            // it — off-course, the eye's corridor must hold the kart and the
+            // road, not a scenery family the cull loop never sees.
+            nearEye: (radius = 20) => {
+                const out = []
+                const box = new THREE.Box3()
+                const v = new THREE.Vector3()
+                const cp = camera.position
+                scene.traverse((o) => {
+                    if (!o.isMesh || !o.geometry) return
+                    let vis = true
+                    for (let p = o; p; p = p.parent) if (!p.visible) { vis = false; break }
+                    if (!vis) return
+                    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
+                    box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)
+                    const dx = Math.max(box.min.x - cp.x, 0, cp.x - box.max.x)
+                    const dy = Math.max(box.min.y - cp.y, 0, cp.y - box.max.y)
+                    const dz = Math.max(box.min.z - cp.z, 0, cp.z - box.max.z)
+                    const d = Math.hypot(dx, dy, dz)
+                    if (d > radius) return
+                    v.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2)
+                    v.project(camera)
+                    const chain = []
+                    for (let p = o; p; p = p.parent) chain.push(p.name || p.type)
+                    const ms = Array.isArray(o.material) ? o.material : [o.material]
+                    const m = ms[0]
+                    out.push({
+                        chain: chain.reverse().join('/'),
+                        name: o.name || o.type,
+                        mat: m && m.color ? `#${m.color.getHexString()}` : null,
+                        dist: Math.round(d * 10) / 10,
+                        ndc: [Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100],
+                        on: v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1,
+                    })
+                })
+                out.sort((a, b) => a.dist - b.dist)
+                return out.slice(0, 24)
             },
             darkVis: () => {
                 // sRGB-space dark filter (getHexString is sRGB; the Color

@@ -1503,6 +1503,8 @@ export function buildTireBars(redMat, whiteMat) {
     const cyl = new THREE.CylinderGeometry(TIRE_R, TIRE_R, 0.5, 10)
     for (const b of bars) {
         const m = new THREE.Mesh(cyl, b.color === 'red' ? redMat : whiteMat)
+        m.name = 'tireBar' // #10447: the naming pass — the bars rode unnamed
+        m.userData.cull = { x: b.x, z: b.z, r: 40 } // #10447: footprint circle, band-only skirt
         m.position.set(b.x * S, b.y + 0.25, b.z * S)
         m.rotation.x = Math.PI / 2
         m.rotation.z = -b.a
