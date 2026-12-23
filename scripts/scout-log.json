@@ -89,15 +89,16 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-23T04:14:45Z",
+    "last": "2026-12-23T06:53:52Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 20, #10250, slot d): full progression on real keys, two desktop legs + both phone legs, zero pageerrors; found 1 - the potion the HUD never counted and no phone control could drink (POTION thirdAction chip + HUD count + attract teach, built + shipped same session); ruled out: face+A door law, vent/revive laws, gust-seal chain, wyrm/maw design aggro, spire authored doors, sub-tick click artifact.",
+    "note": "scout (SCOUT EMBERWOOD round 21, #10288, slot e): played as a player - three desktop legs + both phone legs, zero pageerrors, full surface map under a frozen clock; found 1 - the warp ping-pong: 8 of 13 warp arrivals land beside their own return warp and a held direction bounces the player back within a second (the clifftop heart was skipped on foot, every dungeon mouth ate its visitors) - spawnRoom arms a 45-tick warp-home inertness window that rides the save, built + shipped same session; ruled out: shop A-press (atomic approach opens the panel, #9929 holds), attract-vs-play treeline (same-load skirt counts identical - attract staging), phone stick/pause/death/revive/save-continue.",
     "issues": [
       "#9799",
       "#10059",
       "#10124",
       "#10197",
-      "#10250"
+      "#10250",
+      "#10288"
     ]
   },
   "GrindCity": {

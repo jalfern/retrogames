@@ -6,7 +6,7 @@
 //   npm run dev   (in another shell)   then   npm run emberwoodcheck
 //   EMBERWOOD_NO_BROWSER=1 npm run emberwoodcheck   # skip the Chrome leg
 import { SCREENS, TS, SW, SH, tileAt, isSolidTile } from '../src/games/Emberwood/world.js'
-import { createSim, stepSim, simState, hashState, spawnRoom, saveState, loadState, RISE_AFTER, interactTarget } from '../src/games/Emberwood/sim.js'
+import { createSim, stepSim, simState, hashState, spawnRoom, saveState, loadState, RISE_AFTER, WARP_COOL, interactTarget } from '../src/games/Emberwood/sim.js'
 import { proveGame, tilePath } from '../src/games/Emberwood/solver.js'
 import { attractBot, watchSnapshot, watchRestore } from '../src/games/Emberwood/bot.js'
 import { WIND, SHELF_DECOR, POST } from '../src/games/Emberwood/render.js'
@@ -922,6 +922,72 @@ function arcScript(seed) {
         const h1 = hashState(s)
         s.npcs[0].x += 6
         ok(hashState(s) !== h1, `hashState sees the stroll — a nudged townsman changes the world hash (${h1} vs ${hashState(s)})`)
+    }
+}
+
+// ---- 5f. #10288 scout round 21: the warp home stays inert through the momentum
+// window. Pre-fix, eight of the thirteen warp arrivals landed orthogonally beside
+// their own return warp, and a player holding a direction through a transition
+// (climbing the burned face, stepping out of a dungeon mouth) walked straight
+// back through the warp they arrived by within a second — the clifftop heart was
+// skipped and the mouths swallowed their own visitors. WARP_COOL ticks after a
+// room change, a warp whose `to` is the screen just left does not fire; every
+// other warp fires on sight.
+{
+    const UP = inp({ ly: -1 })
+    const DOWN = inp({ ly: 1 })
+    const IDLE = inp()
+    {
+        // leg 1: the clifftop climb — holding up through the warp must not ping-pong
+        const s = createSim(11)
+        spawnRoom(s, 'ow-40', [6, 8])
+        s.items.step = true
+        let at41 = -1
+        for (let i = 0; i < 150; i++) { stepSim(s, UP); if (at41 < 0 && s.screen === 'ow-41') at41 = i }
+        ok(at41 >= 0, `#10288 the burned-face climb reaches the clifftop (tick ${at41})`)
+        ok(s.screen === 'ow-41', `#10288 holding up does not ping-pong home (screen ${s.screen} at tick ${s.tick})`)
+        ok(s.warpCool === 0, `#10288 the inertness expires (warpCool ${s.warpCool})`)
+    }
+    {
+        // leg 2: a dungeon mouth — inert inside the window, live after it
+        const s = createSim(11)
+        spawnRoom(s, 'd1-e0', [7, 8])
+        s.hero.x = 1 * TS + 8; s.hero.y = 9 * TS + 8 // stand on the mouth warp (1,9)
+        stepSim(s, IDLE)
+        ok(s.screen === 'ow-00', `#10288 the mouth warp exits to the overworld (screen ${s.screen})`)
+        ok(s.warpCool === WARP_COOL && s.homeScreen === 'd1-e0', `#10288 the return warp is armed inert (cool ${s.warpCool} home ${s.homeScreen})`)
+        s.enemies.length = 0 // the crossroads is not a safe room: knockback drift once
+                             // pushed the hero off the warp tile mid-prove (#10288)
+        for (let i = 0; i < 12; i++) stepSim(s, DOWN) // walk south onto (6,9) inside the window
+        ok(s.screen === 'ow-00', `#10288 crossing the return warp inside the window is inert (screen ${s.screen})`)
+        s.hero.x = 6 * TS + 8; s.hero.y = 8 * TS + 8 // step back off the warp tile
+        for (let i = 0; i < WARP_COOL; i++) stepSim(s, IDLE) // let the window lapse
+        for (let i = 0; i < 12; i++) stepSim(s, DOWN) // and step onto (6,9) deliberately
+        ok(s.screen === 'd1-e0', `#10288 the mouth fires again after the window (screen ${s.screen})`)
+    }
+    {
+        // leg 3: a warp to any OTHER screen still fires on sight inside the window
+        const s = createSim(11)
+        spawnRoom(s, 'ow-00', [7, 8])
+        s.homeScreen = 'ow-11'; s.warpCool = WARP_COOL
+        s.enemies.length = 0
+        s.hero.x = 6 * TS + 8; s.hero.y = 8 * TS + 8
+        for (let i = 0; i < 12; i++) stepSim(s, DOWN) // onto (6,9), to = d1-e0 ≠ home
+        ok(s.screen === 'd1-e0', `#10288 an unrelated warp fires on sight inside the window (screen ${s.screen})`)
+    }
+    {
+        // leg 4: the window rides the save — and an old save arms the full window
+        const s = createSim(11)
+        spawnRoom(s, 'ow-40', [6, 8])
+        s.items.step = true
+        for (let i = 0; i < 80; i++) stepSim(s, UP) // arrive ow-41, climb a little
+        const snap = JSON.parse(JSON.stringify(saveState(s)))
+        const back = createSim(5)
+        ok(loadState(back, snap), '#10288 the save loads')
+        ok(back.warpCool === snap.warpCool && back.homeScreen === snap.homeScreen, `#10288 the window rides the save (cool ${back.warpCool} home ${back.homeScreen})`)
+        const old = { ...snap, warpCool: undefined, homeScreen: undefined }
+        const heir = createSim(6)
+        ok(loadState(heir, old) && heir.warpCool === WARP_COOL, `#10288 an old save arms the full window (cool ${heir.warpCool})`)
     }
 }
 
