@@ -2196,10 +2196,11 @@ const BUILDERS = {
       arm.rotation.z = k * 1.2566
       // #10239 — the arms keep the landmark but lose the spot tag: the wheel
       // centre sits ~53° up, far above the frame top at every chanWheel pose,
-      // so the tagged arms never framed (the DARK the island gate caught). The
-      // mint wears a chest-height pick plane at yaw 26° instead — inside the
-      // star's visible extent, clear of hubBook's 0° plane (no heading tie),
-      // and the keyboard/pad cone still reaches wheelTurn unchanged.
+      // so the tagged arms never framed (the DARK the island gate caught).
+      // #10465 — the chest-height pick plane that stood in for them lost every
+      // ray to the ring face; the haul now dresses itself as a grip and rope
+      // on the same 26° bearing (below), and the keyboard/pad cone still
+      // reaches wheelTurn unchanged.
       arm.userData.landmark = 'starWheel'
       if (k === 0) {
         const notch = mesh(new THREE.BoxGeometry(0.5, 0.5, 0.62), mat(TX.iron, { metalness: 0.65 }), 0, 3.25, 0, star)
@@ -2216,6 +2217,34 @@ const BUILDERS = {
     axle.userData.noPick = true; axle.userData.landmark = 'starWheel'
     const groove = mesh(new THREE.BoxGeometry(1.1, 0.7, 1.0), mat(TX.iron, { metalness: 0.6 }), 0, 3.1, -53, g)
     groove.userData.landmark = 'starWheel'; groove.userData.noPick = true
+    // #10465 — scout round 24 found the haul untappable: the chest-height pick
+    // plane that stood in for the above-frame arm (#10239) lost every ray to
+    // the wheel's dressed ring face, and #10159's law is "dressed geometry
+    // wins, planes only answer where no real object stands" — a plane behind
+    // the ring can never answer. So the notched ray's handle dresses itself:
+    // an iron haul grip at the housing's front-left corner, with a stub bar
+    // back to the groove and a rope climbing to the notch above. Grip and rope
+    // wear the wheelTurn tag, so tap, mouse and the keyboard/pad cone all haul
+    // the same handle — and the tagged spot gets no dead plane. The bearing is
+    // yaw -26 because this camera's +yaw is world-left: on a phone the left
+    // half of the screen is stick-and-pad chrome (#7238's tap surface is the
+    // right half), so the grip wears the side a thumb can reach.
+    const grip = mesh(new THREE.TorusGeometry(0.42, 0.11, 8, 20), mat(TX.iron, { metalness: 0.65 }), -1.66, 2.95, -52.6, g)
+    grip.userData.spot = 'wheelTurn'; grip.userData.landmark = 'starWheel'
+    // the ring's own hole would let a centre tap fall through to the face
+    // behind — a boss disc closes it, so the grip answers at its centre too
+    const boss = mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.18, 16), mat(TX.iron, { metalness: 0.6 }), -1.66, 2.95, -52.6, g)
+    boss.rotation.x = Math.PI / 2
+    boss.userData.spot = 'wheelTurn'; boss.userData.landmark = 'starWheel'
+    const bar = mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 8), mat(TX.iron, { metalness: 0.55 }), -1.105, 2.95, -52.75, g)
+    bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1.11, 0, 0.3).normalize())
+    bar.userData.noPick = true
+    const ropeGrip = new THREE.Vector3(-1.66, 3.42, -52.6)
+    const ropeDir = new THREE.Vector3(0, 9.65, -53).sub(ropeGrip)
+    const haulRope = mesh(new THREE.CylinderGeometry(0.035, 0.035, ropeDir.length(), 6), mat(TX.wood), 0, 0, 0, g)
+    haulRope.position.copy(ropeGrip).addScaledVector(ropeDir, 0.5)
+    haulRope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ropeDir.clone().normalize())
+    haulRope.userData.spot = 'wheelTurn'; haulRope.userData.landmark = 'starWheel'
     // the wheel-shelter where the red page waits, the axle lock, and the gear
     const shelter = mesh(new THREE.BoxGeometry(2.6, 2.2, 1.2), mat(TX.wood, { roughness: 0.85 }), -4.8, 3.3, -51.4, g)
     shelter.rotation.y = 0.4; shelter.userData.spot = 'pageChannelwoodRed'; shelter.userData.landmark = 'starWheel'
