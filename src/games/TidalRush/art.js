@@ -780,6 +780,9 @@ const BUOY_DIM_COL = new THREE.Color(0x1c2731)
 export function buoyDim(g, k) {
     g.traverse((m) => {
         if (!m.material) return
+        // #10185: the masthead light is exempt — it is the anchor the rule
+        // hangs on, not a surface the rain falls on (see makeBuoy).
+        if (m.userData.beacon) return
         if (m.userData.base == null) m.userData.base = m.material.color.getHex()
         m.material.color.setHex(m.userData.base).lerp(BUOY_DIM_COL, k)
     })
@@ -810,6 +813,23 @@ export function makeBuoy(colorHex) {
     ring.rotation.x = Math.PI / 2
     ring.position.y = 0.15
     g.add(ring)
+    // #10185: THE MASTHEAD BEACON — the readability anchor the rule hangs on.
+    // The rain law (#3191) dims the SURFACES; a channel light is not a
+    // surface, so the bead is exempt from buoyDim and carries the gate's own
+    // hue through the storm (the chip says RED RIGHT — the light at the
+    // masthead is that red, where the flag has drained to maroon). Emissive
+    // is the punch: buoyDim only lerps .color, so the glow survives even if
+    // a future law dims the bead's base too. A bead, not a lamp — the sunny
+    // bay stays un-blown. The halo is additive and fog-exempt: it fades out
+    // on its own against the bright storm sky at distance. On the finish gate
+    // it reads as the light mounted at the gantry's centre.
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.9, roughness: 0.4 }))
+    bead.position.set(0, 2.45, 0)
+    bead.userData.beacon = true
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.44, 10, 8), new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
+    halo.position.copy(bead.position)
+    halo.userData.beacon = true
+    g.add(bead, halo)
     return g
 }
 
