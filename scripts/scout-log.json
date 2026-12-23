@@ -63,9 +63,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 7, #10104, slot e): player pass - desktop sunny+storm legs on real keys to the lap-3 line approach, phone portrait+landscape on trusted CDP touch gripping the fixed stick base, zero pageerrors, tidaldrive green first. found 2: the finish line had no identity on the water (BUILT same session, verified on a staged final lap: checkered gantry on the last gate riding the buoy's bob/roll/rain-dim/reflection + chip 'THE LINE' on the last lap, render-only, 693/693 pins, proven red once by hand) and open: no rider select. Ruled out: #6790 corner hulls, #10005/#9884 spray, #9920 stripe rows, portrait start-stack, driver-error stick leg, #290 pad."
   },
   "DoubleDragon": {
-    "last": "2026-12-22T23:05:00Z",
-    "found": 1,
-    "note": "QA polish pass (#10173, studio lane, rung-3 detail tier): replayed the round-13 verification legs on the shipped build — desktop 1280x720 attract cycle (BLUE DRAGON: BILLY LEE card reads blue, banks/gauges blue-left red-right, 2P tag red), street + drop-in legs (both dragons, cabinet bands), phone 390x844 leg (seat ink reads in the band; the rotate-hint state in the QA shot is a keyboard-start artifact — the game's own phone leg opens with a trusted tap which seats, raises the pad and answers the hint per #8732, and is green in ddragoncheck), plus a real-keys leg across all four stages (start press, curtain lift, street combat, stick pickup walked-into, swing, warp tour with a real swing per stop, zero page errors) and ddragoncheck 624/624 on the shipped build as the full-commission proof (observer seeds 1..12 full run, S4 co-op 1..6, Marian/ending/loop). found 1 player-visible gap: the registry entry still described the pre-swap cabinet — description said JIMMY LEE the blue dragon and the controls said the first drop-in press takes the blue seat, while the game, attract card and seat inks all follow #10154 (Billy blue P1, Jimmy red P2, drop-in takes the red seat). Fixed in the same session: description + both controls lines carry the cabinet law (and name Billy the blue dragon), plus two stale seat-color comments in index.jsx corrected to match.",
+    "last": "2026-12-23T00:07:21Z",
+    "found": 0,
+    "note": "scout round 14 (#10193, slot c): played as a player — attract on real keys, a reflex-bot desktop run that cleared Walnuts Street (score 6200, no life lost) on real keys, warp survey of all four stages plus ten boss/roster encounters, the duel and the rescue, three phone legs (pad render + tap-to-start; the walk needs a hold — the check's trusted-hold leg is green on the shipped build); found 0 — suspects ruled out by probe: the cabinet clock owns its <=10 s red blink, score popups ride the HUD not the field, the mid-field glyphs are street/wall props, the continue window exists (#7364), the seat column reads clear of the moon disc, and the written commission against the 1987 arcade is complete at source.",
     "issues": [
       "#10014",
       "#10073",
@@ -76,7 +76,8 @@
       "#9355",
       "#9978",
       "#10070",
-      "#10154"
+      "#10154",
+      "#10193"
     ]
   },
   "Emberwood": {
