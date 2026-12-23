@@ -352,6 +352,39 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #24, #7294, slot b, 2026-12-23): found: 1
+
+Played as a player on desktop (1280x720) and phone (390x844), real keys, real
+mouse, real touch: the spine on real clicks (dock, cliff path, landing, palm,
+stairs, cabin, safe, tower, Mechanical, library), the Mechanical leg (walk,
+cage, room, spectator, plates), the cave star panel and channelwood door,
+then the Channelwood channels — the node round 23 never toured — on both
+form factors: the flood lever, the float, the wheel, on real clicks and real
+taps; plus a 28-node × 4-turn pick sweep on the real pick path that found
+the round's gap. 0 pageerrors after the fix; every pre-fix pointer event on
+chanChannels threw.
+
+1. **chanChannels was pointer-dead on every device, and its float was
+   unclickable even by ray: the boardRaft spot wore a `THREE.Group`, which
+   has no geometry.** The raft at the head of the channel is a group of four
+   planks; the group carried `userData.spot = 'boardRaft'`, so registration
+   pushed a geometry-less mesh into `hot`, and `thumbRescue` read its
+   `boundingSphere` unguarded — every pick call on the node (real click, tap,
+   even mouse-move hover) died in a `TypeError`, and the ray itself could
+   never hit the group either (`intersectObjects` is non-recursive). The
+   keyboard/pad cone still reached the spot — the solver's proven route ran —
+   but the mouse and the finger could not: the float, the node's headline
+   target, was invisible to pointer input on desktop and phone alike.
+   **SHIPPED (#7294, scout round 24, slot b)**: the spot now rides the four
+   dressed planks (the group keeps only the `chanFloat` rise), `thumbRescue`
+   skips geometry-less meshes, and the class is gated twice in
+   `mystviewcheck` — a `geoSpots` audit that no spot tag anywhere wears a
+   geometry-less mesh, and a ray gate that the float itself must answer the
+   sweep's strict rays. Proven by hand before the fix (every `pickAt` on
+   chanChannels turn 0 threw; real clicks logged pageerrors and moved
+   nothing); after: 0 throws, real-click and real-tap routes flood → float →
+   chanWheel on both form factors, 113/113 viewcheck, 1246/0 mystcheck.
+
 Scout notes (SCOUT MYST rotation #23, #10390, slot a, 2026-12-23): found: 1
 
 Played as a player on desktop (1280x720) and phone (390x844), real keys, real
@@ -1913,3 +1946,87 @@ Driver notes for the next rotation:
   letterbox bars at the screen edge are rescue artifacts, not geometry. A
   geometry scan should read `__mystTest.tapBoxes()` (pure boxes, no rescue),
   which is what probe6 used.
+
+## Scout notes (SCOUT MYST rotation #24, #7294, slot b, 2026-12-23): found: 1
+
+Played as a player on desktop (1280x720) with real keys and real mouse: the
+spine on real clicks (dock → cliff path → landing → palm illusion → stairs →
+cabin → safe → tower → Mechanical → library, the #23 spine regression), the
+Mechanical leg on actions (walk, cage, room, spectator, plates), the cave star
+panel and the channelwood door, then the Channelwood channels — the node round
+23's tour never visited. The round's driver crashed at chanChannels on its
+first real click (`clickSpot('chanFlood')` → pageerror), which is how the
+round's gap was found: the crash was not the driver's, it was the game's.
+After the fix the same driver's chanChannels legs ran clean, and a dedicated
+verify leg proved the node on both form factors — desktop real clicks and a
+390x844 real-touch leg (tap the lever → flood; tap the float → chanWheel),
+plus a 28-node × 4-turn `pickAt` sweep on the real pick path: 0 throws, 0
+pageerrors everywhere after the fix.
+
+1. **chanChannels: the boardRaft spot wore a `THREE.Group` — pointer input on
+   the whole node was dead, and the float was unclickable by ray on every
+   device.** The float at the head of the centre channel is a group of four
+   plank meshes plus a post; the group carried `userData.spot = 'boardRaft'`
+   (scene.js). Two independent deaths came of that one tag:
+   - **Every pick threw.** Registration pushes every `userData.spot` object
+     into `hot` without an `isMesh` check, so the group entered the hot list;
+     `thumbRescue` (index.jsx) reads `mesh.geometry.boundingSphere` unguarded
+     and a Group has no geometry — `TypeError: Cannot read properties of
+     undefined (reading 'boundingSphere')`. The real pointer path
+     (`pick(ev)` → `pickNdc` with the rescue on) and the hover path (`onMove`)
+     both run through it: every mousemove, click and tap on chanChannels died
+     in the handler and logged a pageerror. The player's clicks moved nothing.
+   - **The ray could never hit the spot anyway.** `intersectObjects(..., false)`
+     is non-recursive and a Group's `raycast` is a no-op: boardRaft was
+     unreachable by pointer even with the crash fixed. The pick-plane
+     backfill skipped it ("tagged"), so no invisible plane covered it either.
+   The keyboard/pad cone reads spot ids, not meshes, so the solver's route
+   (state.js: `S('move', { id: 'boardRaft' })`) always ran — the node looked
+   finished to every harness that drives it by actions, and only a real
+   pointer exposed it.
+
+   **Why 23 rounds missed it.** Round 23's tour never visited chanChannels
+   with a pointer; `pickSweep` passes `fallback=false`, so its strict grid
+   never reaches `thumbRescue` (no throw) and its rays never hit a Group (the
+   spot reads `reached: false` but nothing gates it); `mystviewcheck`'s
+   mouse-reach gates prove only bare (`!need`) spots, and boardRaft is
+   dressed and `need`-gated (`chanFlood`) — outside that contract by design.
+   Every gate that could have caught it was pointed somewhere else.
+
+   **SHIPPED (#7294, scout round 24, slot b)** — three layers:
+   - scene.js: the spot tag moved onto the four dressed planks (the group
+     keeps `userData.mech = 'chanFloat'` for the rise). The planks are what a
+     finger sees; `spotMesh`, `tapBoxes`, the light law and the bearing law
+     all read them correctly (first plank bearing −3.6° vs authored yaw 0,
+     inside the 10° law).
+   - index.jsx: `thumbRescue` skips geometry-less meshes (`if
+     (!mesh.geometry) continue`) — defense in depth for the class.
+   - The class gets gates: a `geoSpots` DEV hook audits every spot tag in the
+     built world for geometry, and `mystviewcheck` adds two checks — no tag
+     anywhere wears a geometry-less mesh, and chanChannels' float must answer
+     the sweep's strict rays in some pose.
+
+   Proven red by hand before the fix: all `pickAt` calls on chanChannels turn
+   0 threw; real mousemove and click logged pageerrors and the click moved
+   nothing (node and state unchanged). After: 0 throws on the
+   sweep, real-click route flood → float → chanWheel on desktop, real-tap
+   route on 390x844 phone, `geoSpots` clean on all 28 nodes (the class audit
+   is structural, so it covers every node whether swept or not),
+   mystviewcheck 113/113, mystcheck 1246/0, lint:myst 0 errors. The
+   pre-existing
+   mystplay failures (hub book, starfield, ride splashdown) and the
+   mysttapcheck crash (cave seam) reproduce identically on the base commit —
+   not this round's, left to their owners.
+
+Driver notes for the next rotation:
+
+- The matchbook lives at Mechanical, not library: round 24's driver clicked it
+  at library, the burn never lit, and every Selenitic leg silently returned
+  `node=library`. Click the matchbook at Mechanical before the flight leg.
+- A spot tag on a Group is doubly dead (ray-invisible + rescue-throwing):
+  `geoSpots()` answers the class audit in one call; run it after any scene
+  work that adds spots to group-level props.
+- `pickSweep`'s `reached: false` on a dressed spot is worth reading as a
+  crash suspect, not just a reachability miss — the strict grid skips
+  geometry-less meshes silently.
+

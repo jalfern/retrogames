@@ -143,9 +143,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-23T15:21:00Z",
+    "last": "2026-12-23T18:25:00Z",
     "found": 1,
-    "note": "scout (SCOUT MYST rotation #23, #10390, slot a): played as a player on desktop (1280x720) and phone (390x844) with real keys, real mouse and real touch — full middle tour on real clicks (dock, cliff path, landing's palm illusion, cabin, tower door, Mechanical, matchbook, library, shelf note, fireplace burn, Selenitic flight, order-gated sounding stones, moon, home) and the rocket leg (seam, silo, board, ignite, all six ride phases, both endings); 0 pageerrors. Found: 1 — the phone HUD row overflow: at 390 css px the late-game carry + age-chip run (adjacent <span>s, no wrap opportunity) measured 579 px wide, right edge at 638 of 390, clipped mid-word, while the RED/BLUE page dots squeezed to a 66px three-line stack; a phone player could not read their carry or linked Ages. SHIPPED (#10390, slot a): right item is a wrapping flex row (gap-x-2 keeps desktop spacing), dots refuse to wrap (shrink-0 whitespace-nowrap); mystviewcheck pins both on its own 390x844 page at worst-case carry (nearRocket); proven red by hand (66px / 638-of-390, the only two failures), 111/111 green after, mystcheck 1246/0 held. Ruled out this leg as driver or design, not gaps: the 'scrim outside-click' (probe coordinate outside the letterbox — inside it all three close paths work), the tower door's shut-tight (palm reveal gate by design), the stone buzz (order gate by design), the rocketDoor 48432px offscreen pick (tapBoxes proxy artifact).",
+    "note": "scout (SCOUT MYST rotation #24, #7294, slot b): played as a player on desktop (1280x720, real keys + mouse) and phone (390x844, real touch) — the spine on real clicks (dock, cliff path, landing, palm, stairs, cabin, safe, tower, Mechanical, library), the Mechanical leg, the cave star panel and channelwood door, then the Channelwood channels (the node round 23 never toured): flood lever, float, wheel on real clicks and real taps; a 28-node x 4-turn pickAt sweep on the real pick path scoped the damage (only chanChannels threw). Found: 1 — chanChannels was pointer-dead on every device and its float unclickable by ray: the boardRaft spot wore a THREE.Group (no geometry), so registration pushed it into hot and thumbRescue threw reading its boundingSphere on EVERY pick (real clicks, taps, mouse-move hover all died in a TypeError with a pageerror), and intersectObjects(..., false) could never hit the Group either — the solver's action route ran, the pointer's could not. Survived 23 rounds: round 23 never toured chanChannels with a pointer; pickSweep passes fallback=false (never reaches the rescue, never hits a Group); viewcheck's reach gates prove only bare (!need) spots and boardRaft is dressed + chanFlood-gated. SHIPPED (#7294, slot b): the spot rides the four dressed planks (group keeps the chanFloat mech), thumbRescue skips geometry-less meshes, and the class is gated twice in mystviewcheck — a geoSpots audit (no spot tag anywhere wears geometry-less mesh, clean on all 28 nodes) and a ray gate (the float answers the sweep's strict rays). Proven red by hand before (every pickAt on chanChannels turn 0 threw; real clicks moved nothing); after: 0 throws, flood -> float -> chanWheel on real clicks AND real phone taps, 113/113 viewcheck, 1246/0 mystcheck, lint 0 errors. Pre-existing (reproduce on base, left to owners): 3 mystplay failures (hub book, starfield, ride splashdown) and a mysttapcheck crash at the cave seam.",
     "issues": [
       "#10011",
       "#10012",
@@ -153,7 +153,8 @@
       "#10146",
       "#10314",
       "#10331",
-      "#10390"
+      "#10390",
+      "#7294"
     ]
   },
   "BigLoop": {

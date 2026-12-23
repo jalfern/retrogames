@@ -535,6 +535,7 @@ const MystGame = () => {
       for (const e of hotList()) {
         const mesh = e.mesh
         if (mesh.userData.pickProxy) continue // an invisible plane is not a target a finger can see
+        if (!mesh.geometry) continue // a Group wears no geometry: no anchor to aim at, and reading .boundingSphere here threw on every pick (#round-24 scout)
         mesh.updateWorldMatrix(true, false)
         if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
         if (!mesh.geometry.boundingSphere) continue
@@ -1597,6 +1598,18 @@ const MystGame = () => {
             })
           }
           return { rect: { left: r.left, top: r.top, width: r.width, height: r.height }, scale: m.s, boxes: out }
+        },
+        // #round-24 scout — the geometry-less tag audit: every spot tag in the
+        // built world, with the meshes that wear none reported. A Group-tagged
+        // spot is doubly dead — the ray never hits a Group and thumbRescue
+        // throws reading its boundingSphere — so the class gets one loud gate
+        // (mystviewcheck reads this) instead of another silent blind spot.
+        geoSpots: () => {
+          const bad = []
+          root.children.slice(0, NODE_IDS.length).forEach((g, idx) => {
+            g.traverse((o) => { if (o.userData.spot && !o.geometry) bad.push({ node: NODE_IDS[idx], id: o.userData.spot, type: o.type }) })
+          })
+          return bad
         },
         // #10159 — pick by client coords: the exact math pick() runs (letterbox
         // → NDC → pickNdc with rescue on), returned as the spot id or null.
