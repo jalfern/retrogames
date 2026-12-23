@@ -52,6 +52,8 @@
 //                                                       promise dies → red, #6886 rung 43)
 //      node scripts/tidalcheck.mjs --mutate=ttdnf      (TT records every finish — the record
 //                                                       guard dies → red, #6861 item 9)
+//      node scripts/tidalcheck.mjs --mutate=ttsplitlap (the ledger books every lap again — a
+//                                                       final-lap miss keeps a stale entry → red, #10286)
 //      node scripts/tidalcheck.mjs --mutate=ghosterase (erase spares the ghost — the dead
 //                                                       run haunts the bay → red, #6861 item 1)
 //      node scripts/tidalcheck.mjs --mutate=hopedge   (held A hops forever — the hop's
@@ -460,6 +462,10 @@ if (MUT) {
         // #6861 item 9 — the DNF guard dies: every finish records, so an
         // abandoned-run law (book untouched, no sting) has nothing to stand on.
         ttdnf: { file: 'src/games/TidalRush/index.jsx', from: 'if (record) { saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = finishT; sfx.record(true) }', to: 'saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = finishT; sfx.record(true)', note: 'TT records every finish — the record guard dies (#6861 item 9; #9165 moved the booked time from gs.t to finishT)' },
+        // #10286 rank 3 — the final-lap guard dies: the ledger books every lap
+        // again, a final-lap miss keeps its stale earlier-lap entry, and the
+        // book prints lap-scale phantoms (the guarded-write pin reddens).
+        ttsplitlap: { file: 'src/games/TidalRush/index.jsx', from: 'if (finalLap) runSplitsRef.current[e.i] = e.t * DT', to: 'runSplitsRef.current[e.i] = e.t * DT', note: 'the ledger books every lap again — a final-lap miss keeps a stale earlier-lap entry and the deltas print lap-scale phantoms (#10286 rank 3)' },
         // #6861 item 1 — the ghost outlives the book: erase clears the best
         // and its splits but leaves the dead run's hull replaying forever.
         ghosterase: { file: 'src/games/TidalRush/index.jsx', from: 'localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course)); localStorage.removeItem(ttGhostKey(course))', to: 'localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course))', note: 'erase spares the ghost — the dead run haunts the course (#6861 item 1)' },
@@ -5633,8 +5639,9 @@ console.log('\n24. the hull reflection (rung 9)')
 
 // ---- #6861 item 2: split times ----------------------------------------------
 // WR64's read trials split against the book mid-run. The ledger rides the
-// sim's own gate law: last pass per gate wins (3 laps × 10 gates), gate
-// seconds are the tick clock (e.t * DT), and the line IS a gate — the last
+// sim's own gate law: final-lap passes book the ledger (#10286 rank 3 — the
+// next section), gate seconds are the tick clock (e.t * DT), and the line IS
+// a gate — the last
 // pass lands on finishT to float dust. The book is storage law: a JSON array
 // of gate seconds written under the SAME guard as the record (#6861 item 9),
 // erased with the book, and an old book without splits degrades to null —
@@ -5673,6 +5680,89 @@ console.log('\n24. the hull reflection (rung 9)')
             Math.abs(secs[secs.length - 1] - fin) < 1e-6,
             `last=${secs[secs.length - 1].toFixed(4)} fin=${fin.toFixed(4)}`)
     }
+}
+
+// ---- #10286 rank 3: the final-lap book law ----------------------------------
+// The phantom: the ledger was last-pass-wins across ALL laps, so a gate passed
+// clean on lap 2 but missed on the final lap kept its lap-2 entry — finite,
+// loader-accepted — and the next run's final-lap delta read against it: a
+// lap-scale phantom (framed: G3 +23.90 / G4 −29.58 on a ~26 s lap while every
+// other gate sat inside ±4 s). The law now: the ledger books FINAL-lap passes
+// only — the same finalLap test the chip's delta rides, one declaration, two
+// readers. A gate with no final-lap pass is a hole; the loader's every-finite
+// law rejects the book; both readers degrade to raw gate times. A clean run is
+// a no-op: every gate has a final-lap pass, so the guarded write books all ten.
+// The ttsplitlap mutant (the guard dies) reddens the write pin below.
+{
+    const jsxBook = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+    ok('TT book: the ledger write is guarded by the chip\'s finalLap — one law, two readers',
+        jsxBook.includes('if (finalLap) runSplitsRef.current[e.i] = e.t * DT')
+        && jsxBook.split('const finalLap = (gs.crafts[0]?.lap ?? 1) >= LAPS').length === 2
+        && jsxBook.includes('if (Number.isFinite(bookSplit) && finalLap) {'))
+
+    // sim legs — the phantom reproduced on the sim's own events, then the law
+    // applied to the same events. Storm (the framed evidence's bay), solo grid.
+    const tc = TT_COURSES.find((c) => c.key === 'storm')
+    const loaderOk = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => Number.isFinite(x) && x > 0)
+    // Drive one solo run to the line. forceGate (or null): once that gate is
+    // the pending gate on the FINAL lap, the hull is placed past its line —
+    // outside GATE_R (9) and past SKIP_MARGIN (14) — so the sim's own skip law
+    // judges the gate −1 with no pass event. The placement is one gate wide:
+    // the next gate sits a full slot ahead, so nothing cascades.
+    const drive = (forceGate) => {
+        const g = makeGame(tc.seed, tc.bay, [1, 2])
+        const c0 = g.crafts[0]
+        const passes = []  // { i, t, lap } — lap as the drain sees it (post-tick)
+        const misses = []  // { i, lap }
+        let forced = false
+        for (let t = 0; t < 60 * 240 && !g.done; t++) {
+            if (!forced && forceGate != null && c0.lap === LAPS) {
+                const pi = c0.judged.findIndex((j) => j === 0)
+                if (pi === forceGate) {
+                    const gt = g.course.gates[forceGate]
+                    c0.x = gt.x + gt.tangent.x * 20
+                    c0.z = gt.z + gt.tangent.z * 20
+                    forced = true
+                }
+            }
+            step(g, autoPad(g))
+            for (const e of g.events) {
+                if (e.id !== 0) continue
+                if (e.type === 'pass') passes.push({ i: e.i, t: e.t, lap: c0.lap })
+                else if (e.type === 'miss') misses.push({ i: e.i, lap: c0.lap })
+            }
+        }
+        return { passes, misses, finishT: c0.finishT, done: g.done }
+    }
+    // the ledger laws over the same pass events: the old last-pass-wins, and
+    // the new final-lap-guarded write (index.jsx's drain replicated here — the
+    // source pin above binds it to the real one)
+    const ledgerOld = (ps) => { const L = []; for (const p of ps) L[p.i] = p.t * DT; return L }
+    const ledgerNew = (ps) => { const L = []; for (const p of ps) if (p.lap >= LAPS) L[p.i] = p.t * DT; return L }
+
+    const r1 = drive(2)    // run 1: G3 skipped on the final lap
+    const r2 = drive(null) // run 2: clean
+    ok('TT book (repro): both runs reach the line — the skip costs a gate, not the run',
+        r1.done && r2.done && Number.isFinite(r1.finishT) && Number.isFinite(r2.finishT),
+        `r1.done=${r1.done} r2.done=${r2.done}`)
+    ok('TT book (repro): the sim\'s skip law judges G3 −1 on the final lap — no pass event',
+        r1.misses.some((m) => m.i === 2 && m.lap === LAPS) && !r1.passes.some((p) => p.i === 2 && p.lap >= LAPS),
+        `misses=${JSON.stringify(r1.misses)}`)
+    const old1 = ledgerOld(r1.passes)
+    const new1 = ledgerNew(r1.passes)
+    ok('TT book (repro): the OLD law keeps a stale lap-2 G3 entry — finite, loader-accepted',
+        Number.isFinite(old1[2]) && old1[2] > 0 && loaderOk(JSON.parse(JSON.stringify(old1)))
+        && r1.passes.filter((p) => p.i === 2).every((p) => p.lap < LAPS),
+        `old1[2]=${old1[2]}`)
+    ok('TT book (repro): the NEW law leaves G3 a hole — the loader rejects the book, raw times',
+        !Number.isFinite(new1[2]) && !loaderOk(JSON.parse(JSON.stringify(new1))))
+    const old2 = ledgerOld(r2.passes)
+    const phantom = old2[2] - old1[2]
+    ok('TT book (repro): the old-law book prints a lap-scale phantom on the next clean run',
+        Math.abs(phantom) > 10, `phantom=${phantom.toFixed(2)}s (a real gate delta sits inside ±4s)`)
+    ok('TT book: a clean run books every gate under the new law — the guard is a no-op there',
+        new Set(r2.passes.map((p) => p.i)).size === N_GATES
+        && ledgerNew(r2.passes).every((x, i) => x === old2[i]))
 }
 
 // ---- #6861 item 1: the ghost of the best run ---------------------------------
