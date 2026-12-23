@@ -510,7 +510,7 @@ const BeeGame = () => {
             x.fillRect(0, 0, w, w)
         }))
         const haloMat = keep(new THREE.SpriteMaterial({
-            map: haloTex, transparent: true, depthWrite: false, fog: false, opacity: 0.85,
+            map: haloTex, transparent: true, depthWrite: false, fog: false, opacity: 0.95,
         }))
 
         // #3912: the goal must pull the eye. Flat Lambert spheres sank to dark
@@ -711,19 +711,27 @@ const BeeGame = () => {
                 g.add(stem)
                 const head = new THREE.Group()
                 head.position.y = f.stemH + 0.02
+                // #10427 item 3: head span grew 1.04 -> ~1.35 m so a head keeps
+                // a readable disc at 30-80 m. Petals scale about their own
+                // centres (the cup lookAt below aims at fixed world points, so
+                // mesh scale, not group scale, keeps the cup angle honest);
+                // the ring opens 0.27 -> 0.34 to hold the bigger blades apart.
                 const nP = f.kind === 'daisy' ? 8 : 6
                 const petals = []
                 for (let i = 0; i < nP; i++) {
                     const p = new THREE.Mesh(petalGeo, mats.petal)
                     const a = i / nP * Math.PI * 2
-                    p.position.set(Math.cos(a) * 0.27, 0.07, Math.sin(a) * 0.27)
+                    p.position.set(Math.cos(a) * 0.34, 0.07, Math.sin(a) * 0.34)
+                    p.scale.setScalar(1.3)
                     head.add(p); petals.push(p)
                 }
                 const center = new THREE.Mesh(centerGeo, mats.center)
                 center.rotation.x = -Math.PI / 2
                 center.position.y = 0.06
+                center.scale.setScalar(1.3)
                 const dome = new THREE.Mesh(centerDomeGeo, domeDayMat)
                 dome.position.y = 0.05
+                dome.scale.setScalar(1.25)
                 head.add(center, dome)
                 g.add(head)
                 const halo = new THREE.Sprite(haloMat)
@@ -737,7 +745,7 @@ const BeeGame = () => {
                 g.updateMatrixWorld(true)
                 petals.forEach((p, i) => {
                     const a = i / nP * Math.PI * 2
-                    p.lookAt(f.x + Math.cos(a) * 0.8, f.stemH + 0.62, f.z + Math.sin(a) * 0.8)
+                    p.lookAt(f.x + Math.cos(a) * 1.0, f.stemH + 0.62, f.z + Math.sin(a) * 1.0)
                 })
                 flowerNodes.push({ f, group: g, head, center, dome, petals, mats, halo })
             }
@@ -969,7 +977,12 @@ const BeeGame = () => {
                     // distance-clamped so a patch keeps a readable angular size
                     // from hover AND altitude; breathe on the world clock
                     const d = Math.hypot(n.f.x - b.x, n.f.z - b.z)
-                    const s = Math.min(3.4, Math.max(0.6, d * 0.075)) * (0.9 + 0.1 * Math.sin(gs.t * 3.1 + n.f.sway))
+                    // #10427 item 3: steeper ramp (0.075 -> 0.10) and a wider
+                    // clamp (3.4 -> 4.6) so the beacon holds angular size past
+                    // the 40-86 m haze band the #9579 pass measured; the near
+                    // clamp rises 0.6 -> 0.8 with the taller head so the glow
+                    // still rings the corolla instead of swallowing it.
+                    const s = Math.min(4.6, Math.max(0.8, d * 0.10)) * (0.9 + 0.1 * Math.sin(gs.t * 3.1 + n.f.sway))
                     n.halo.scale.set(s, s, 1)
                 }
             }

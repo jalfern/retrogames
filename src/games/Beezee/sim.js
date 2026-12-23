@@ -124,7 +124,12 @@ export function buildGarden(gardenIdx) {
         if (Math.hypot(x, z) < 11) continue                    // keep the hive pad clear
         if (flowers.some(f => Math.hypot(f.x - x, f.z - z) < 7)) continue
         const k = kindFor(rnd)
-        flowers.push({ id: flowers.length, x, z, stemH: 0.32 + rnd() * 0.45, sway: rnd() * 6.28, ...k })
+        // #10427 item 3: heads sat at 0.32-0.77 m, inside the knee-grass
+        // silhouette, so at 30-80 m a flower read as a 2-4 px speck on the
+        // grass line. Taller stems lift every head above the tuft tops; the
+        // landing window and autopilot target y both derive from stemH, so
+        // the mechanic follows the art instead of fighting it.
+        flowers.push({ id: flowers.length, x, z, stemH: 0.55 + rnd() * 0.55, sway: rnd() * 6.28, ...k })
     }
 
     const webs = []
