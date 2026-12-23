@@ -1,55 +1,58 @@
-# forge lane c — 2026-12-23 session wrap (01:12 local start, 3h box; slot c / M5 Studio 1)
+# forge lane c — 2026-12-23 session wrap (02:10Z start, 3h box; slot c / M5 Studio 1)
 
 ## Shipped this session
 
-- **MYST scout round 22 — found 2, built the top one same session
-  (#10331, PR #10336).** Warden kick said SCOUT R-TYPE, but lane b was
-  live inside R-TYPE when the slot fired (same scout, kicked 09:01Z);
-  the picker double-booked because its heldDirs only sees claimed issues.
-  Pivoted to the next unheld flagship per LANES.md ("never a game a live
-  lane is inside") and filed/claimed #10331 for it. Played as a player on
-  desktop and phone: cold-load attract, real-key turns and focus cycling,
-  real-mouse stele/panel clicks, a 28-node sweep with a five-turn hotspot
-  census (no dead node — bare spots ride their invisible pick planes,
-  #10159), the full 156-beat solve (four Ages, six panels, both brothers'
-  books, the Atrus card + Space restart), WATCH + takeover, both phone
-  legs. 91 distinct messages, zero pageerrors across every run.
-- **Found + built: the ground wore flat colour patches instead of grain.**
-  The 400-unit terrain field took its fbm map at repeat 1, so the coarse
-  octave ran 16-25 world units and every flat-shaded facet wore one flat
-  colour — the beach, the opening puzzle surface, read as a patchwork of
-  hard-edged quads under the markers, and the same stood under every
-  Age's ground. `terrainField` now repeats a cloned map 20x (coarse
-  octave near a metre, palette untouched) with anisotropy 8 for grazing
-  views; shared TX instances stay at repeat 1 for props. New `mystcheck`
-  pin names the law and its floor — mutation-proved (red at repeat 1,
-  1244/1; green 1245/0 after).
-- **Carried open (picker-visible bullet): the beach foreground still wears
-  smooth pale quads over the grained ground** — a third flat layer that
-  survives `hide(400)` (terrain fields gone) and `hide(96)` (chop gone),
-  so neither heightfield nor chop. Round-22 README bullet carries the
-  layer-hide evidence so the next rotation names the mesh instead of
-  re-deriving it. No separate polish issue needed: the bullet parses.
-- README round-22 scout notes + `scripts/scout-log.json` Myst entry ->
-  rotation #22 (found 2, issues + #10331).
+- **MYST: the beach foreground's third flat layer named and fixed
+  (#10346, PR #10351, commit 192333b).** Warden tick said SCOUT MYST but
+  the ladder re-run answered `KICK Myst 0` (board filled after the tick),
+  so the session claimed the ladder item. The layer was the foam puffs of
+  `dressSea`'s waterline ring (`foamLine(id, 1.5, 200)`, colour `eaf4ee`,
+  1754 instances island-wide): correctly seated on the coast, but two to
+  four units from a seat their 1.5-3.4 x 0.9 hard rectangles plastered the
+  player's feet as flat pale sheets. Round-22's layer-hides could never
+  name them twice over — widths are continuous hash values
+  (`1.7 * foamScale`, never an exact 400/96/2400) and all 15 view groups
+  pre-build at startup, so build flags miss them too. Named by a temporary
+  world-position mesh dump + colour-hide driver (hide `eaf4ee` -> clean
+  grained sand); both temporary hooks removed before commit.
+- **Fix is the puff's own ink only** (`src/games/Myst/scene.js`): the #5056
+  smear idiom's soft alpha (`smearAlphaTex`, memoised) + `depthWrite:
+  false` — a wash at every distance, not a card; seat law, pulse and pure
+  `foamAt` sampling untouched. New `mystcheck` pin names the law,
+  mutation-proved (full material revert: 1245/1 red; 1246/0 green).
+  Before/after frames: hard sheets gone at feet and waterline on the
+  desktop and phone beach legs; cliffPath/dock/selSound legs unchanged.
+  README Honest-gaps bullet 2 struck SHIPPED with the naming evidence.
+  Prod-verified: deployed Myst chunk `Myst-CWuTnQ0c.js` carries the new
+  ink (`alphaMap` + `depthWrite:!1` on the foam material).
+- **Not a scout session**: the warden's scout kick was superseded by the
+  ladder answer; no scout-log entry written (rule: polish stage).
 
-## Folded from the parked report (slot b wrap, merged 2026-12-23)
+## Diagnosis lessons worth keeping
 
-- Board facts it carries: #10315 (gpu3090's EMBERWOOD town light pass) was
-  the newest open rung-3 item at park time; SSX round 17 shipped (#10318).
-  SSX's polish pass #10328 (chute-distance readability) stands for any lane.
+- A `hide(width)` elimination can only name meshes with exact-width
+  geometry; continuous/hash widths are unhidable that way. When layer
+  hides go quiet, switch tools: world-position mesh dump + per-colour hide
+  is two drivers and settles identity in one run.
+- `shot.mjs --eval` with promises/intervals is unreliable (timer console
+  lines never captured); own CDP drivers in scratch with synchronous
+  `page.evaluate` + `waitForFunction` on `window.__mystTest.state().node`
+  work (Myst never sets `window.__game`; its ready-wait fails open).
+- Greedy `sed` on shared material lines touched six innocent `alphaMap`
+  sites twice in one session. For single-site edits in files where the
+  same idiom repeats, use the edit tool with unique context — or restore
+  from origin and re-apply, watching `git diff --stat` after every
+  restore.
 
 ## Next queued
 
 - Re-run the ladder at the next slot-c fire; take whatever the picker
-  answers. MYST carries one open gap (the beach foreground quads — README
-  Honest gaps, parseGaps-counted); a fresh MYST scout rotation should name
-  that mesh. The R-TYPE scout kick remains owed whenever no live lane sits
-  inside it — lane b's #10331-parallel scout may have covered ground; check
-  the scout-log before re-filing.
+  answers. MYST's two Honest-gaps bullets are now both struck SHIPPED; a
+  fresh MYST scout rotation starts from clean paper. #10326 (QA — MYST
+  polish pass) stays with QA lanes; do not duplicate it.
 
 ## Open questions
 
 - none filed this session (no `waiting-jon` issues from lane c).
 
-DEPTH: lane=c work=#10331 peak=217223 compactions=1
+DEPTH: lane=c work=#10346 peak=216216 compactions=1
