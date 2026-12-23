@@ -1,87 +1,96 @@
-# forge lane b — 2026-12-22 session wrap (14:38 PST start, 3h box; slot b / M3 Studio 2)
+# forge lane b — 2026-12-23 session wrap (00:56Z start, 3h box; slot b / M3 Studio 2)
 
 ## Shipped this session
 
-- **PR 1 — Emberwood phantom-kick closure marker (#10177, PR #10178, squash-
-  merged 5ad0b84).** The KICK Emberwood 0 scout entry survived the #10139
-  adjudication as a phantom (gap text already CLOSED by #10139 in the README).
-  Closure marker bullet in `src/games/Emberwood/README.md`, not a parser
-  change — the KICK entry is gone, #10177 closed.
-- **PR 2 — COMET DRIFT HD watch-seat carry (#10191, PR #10194, scout round
-  7 #10183).** Scout verdict **found: 1**: arm the COMET CUP (C), press Y,
-  watch leg 1 out, tap through the standings break — leg 2 launched blind
-  (kart on the grid, field gone). Two unconditional releases shipped with the
-  cup PR (bf584e1), both citing #1637 which says nothing about cup legs, and
-  contradicting the game's own attract law (#7636). Fix: the flag flip
-  releases only when the new screen is not `cupbreak` (single-race end +
-  final panel still release — #1637's law stands); the `startCupRace` leg-2/3
-  eject is dropped — `st` survives the rebuild, so the carried seat is
-  already there and a player who took the wheel or toggled Y off mid-leg is
-  never re-seated. Toast + lit WATCH pill re-arm over each launch as the
-  on-screen word. Proof: `cometdrifthdcupcheck` drives leg 1 seated with NO
-  driver-side release, then the panel tap must launch leg 2 with `watching()`
-  true and `v` climbing with no `setPlan` between — **red first** (`watching()
-  false`, `v 0`), **green after**: full cup **20/20**, carry proof `watching()
-  true`, `v 8.51`, standings sum 102, zero page errors; regression
-  `cometdrifthdcheck` green on the single-race path. scout-log round 7 +
-  README WATCH cup clause + honest-gaps bullet.
-- Scout legs walked clean (no gaps): attract, full loss run, pause/resume,
-  drift ladder + spin probe, phone both orientations, leg E — sandbank /
-  corkscomb / drylake (the three courses rounds 1–6 never raced), all four
-  single-race courses.
+- **COMET DRIFT HD watch-seat carry (#10191, PR #10194, scout round 7 #10183)
+  — squash-merged `25b7a70` at 01:23Z.** This session verified the prior
+  session's build and landed it: full `cometdrifthdcupcheck` re-run green on
+  the stable tree, `lint:hd` clean, then forge-merge. This completes the
+  scout-round-7 ship pair — the first PR (#10178, Emberwood phantom-kick
+  closure marker, #10177) merged in the prior session at 23:29Z; this session
+  landed the second.
 
-## Ruled out by play (recorded in scout-log — do not re-file)
+  Scout verdict **found: 1**: arm the COMET CUP (C), press Y, watch leg 1 out,
+  tap through the standings break — leg 2 launched blind (kart parked on the
+  grid while the field drove away; the panel said only TAP OR ANY KEY, nothing
+  told the player the autopilot was gone). Two unconditional releases shipped
+  with the cup PR (bf584e1), both citing #1637 ("the flag releases the seat") —
+  which is about the single-race finish and says nothing about cup legs — and
+  contradicting the game's own attract law (#7636). Fix: the flag flip releases
+  only when the new screen is NOT `cupbreak` (single-race end + final panel
+  still release — #1637's law stands); the `startCupRace` leg-2/3 eject is
+  dropped — `st` survives the cup rebuild (`Object.assign(g, makeGame(...))`),
+  so the carried seat is already there and a player who took the wheel or
+  toggled Y off mid-leg arrives with `st.plan` false — nobody is re-seated
+  behind their back. No new state variable; the WATCH toast + lit pill re-arm
+  over each launch as the on-screen word.
 
-- The loss-run empty horizon / no end card is a harness artifact: contract
-  `step()` sets `loopLock`, freezing the rAF loop (camera follow + end-flip
-  are loop-driven); players never call `step()`.
-- `state().score` decreasing mid-race = track progress (`lap*T.len +
-  pts[idx].s`), not points — decline means driving backwards/off-course.
-- Drift never charging under slow keys = the certified `k.v > 4.5` floor
-  (#478), shared with the 2D twin — rules are the spec.
-- No spin in 14 wall-hug samples; camera pins the kart bottom-center off-road
-  and wall-hugging — rule fine. PAD/STICK chip anchor = cross-game rule.
-- No 2P code exists — single-player by design.
-- Round 6's ruled-outs still stand (rival field strength, records, phone
-  stick, attract demo).
+  **Proof:** `cometdrifthdcupcheck` drives leg 1 seated with NO driver-side
+  release (`driveToFlag(true)` — the old trailing `setPlan(false)` is what
+  masked the bug), so the flip owns the carry; after the panel tap it asserts
+  `watching() === true`, then `v > 1` after 6 s of no input and no `setPlan`.
+  Red against the unmodified code (`watching() false`, `v 0` — the
+  player-visible bug); **green on the stable tree this session: 20/20**, incl.
+  "the seat carries through the break — leg 2 launches WATCHing" and "leg 2
+  drives itself off the line — the kart moves with no input (v 8.55)". Zero
+  page errors. `lint:hd` clean (0 errors, 3 pre-existing warnings).
+
+  **Prod verified:** https://jalfern.com/retrogames/comet-drift-hd — the
+  deployed chunk `CometDriftHD-zC5_p-8B.js` carries the fix
+  (`U.plan&&U.screen!=="cupbreak"`, the seat-carry guard unique to this
+  change; 7 `cupbreak` sites vs the pre-fix build's 6).
+
+## Housekeeping (done)
+
+- **#10191**: auto-closed on merge (`Closes #10191` in the PR body, 01:23Z);
+  live URL + merge SHA + prod proof commented; labels `building`→`shipped`.
+- **#10183**: closed `--reason completed` (01:26Z); scout-log round 7 + README
+  records committed with the PR; labels `building`→`shipped`.
+
+## Step 5 — polish pass: SKIPPED (not a duplicate filing)
+
+COMET DRIFT HD is not on Jon's settled/paused list, but the polish pipeline is
+saturated and the filing would be redundant:
+- **#10187** (POLISH — end-card lap clock) is OPEN, unowned, filed ~1.5 h ago
+  by the same scout-round-7 rotation (#7294, slot e) — it IS the QA lane's next
+  job for this game.
+- **#8624** (POLISH — chase-camera crest law, phone frames) is OPEN
+  (`waiting-jon`, do not re-claim).
+- The most recent ship (#10192, GO! lap gate, merged 00:21Z — 37 min before
+  this session) also filed no polish pass.
+- A duplicate "QA — COMET DRIFT HD: polish pass" is exactly what jalfern
+  closed hours ago (#9950 → #9952, "closing in favor of the fuller filing").
+
+The only other README honest gap (phone-legs broken frame, line 839) is a
+large renderer item OPEN since 2026-12-17, discoverable by the idle-kick
+picker from the README — not a routine polish-pass bullet.
 
 ## Not done / next session
 
-- Parallel-round coordination (this merge): lane e ran a CONCURRENT CometDriftHD
-  scout round 7 (slot e, #7294 rotation) — GO! lap gate BUILT (#10184/#10192,
-  e6f12e2), end-card clock OPEN (#10187). The merged scout-log carries both
-  slots (found 3) and the README keeps all three bullets (#10191 + #10184
-  CLOSED, #10187 OPEN). `cometdrifthdcupcheck` now carries BOTH proofs — the
-  #10184 GO! witness (`went`/`off === false`) and the #10191 carry — so the
-  combined run re-proves both laws together.
-- `idle-kick` true answer after the marker: `SCOUT COMET DRIFT HD`.
-- Ladder snapshot at fold time: feedback rung top open unheld — #8624
-  (CometDriftHD gap 0, `waiting-jon`, do not re-claim), #8693 (BubbleBobble,
-  owned); #10139 (gpu3090's, do not touch). Game-queue empty.
+- Game-queue empty (re-checked this session: no open `game-queue` issues). The
+  next slot-b session runs its own step-1 board scan for the ladder top.
+- #10187 (COMET DRIFT HD end-card clock) OPEN, unowned — QA lane's next job
+  for this game (why the polish pass was skipped above).
+- `cometdrifthdcupcheck` now carries BOTH scout-round-7 proofs together — the
+  #10184 GO! witness (`went`/`off === false`, lane e, merged #10192) and the
+  #10191 seat-carry — so the combined run re-proves both laws each time.
 
 ## Handoff facts
 
-- Dev server on **5178** this session (`--strictPort`); stopped with
-  `scripts/devstop.sh` before the wrap merge. Check `lsof -i` before starting.
+- Dev server on **5178** this session (reused the prior session's, `--strictPort`);
+  stopped with `scripts/devstop.sh` at wrap (never `pkill -f`). Check `lsof -i`
+  before starting.
 - Worktree `retrogames-forge-b-comet-r7` removed by mergeclean at wrap; main
-  checkout re-detached at origin/main. Scratch
-  `/tmp/forge/scratch/b/20261222-143846/`: r7-*.png frames, e0/e1/e2 leg-E
-  frames, ph-* phone frames, drivers r7-*.mjs, cup-seat-bug.md,
-  pr-10191-body.md, dev-5178.log.
-- Fixture traps confirmed this session: (1) `Report` has no early-exit method
-  — `await r.exit(browser)` (the un-awaited form lets the script run on past a
-  closed browser). (2) **Do not merge/checkout while a browser check runs**:
-  a `git merge --ff-only` mid-check fired Vite HMR, the page reloaded,
-  `__cometHDTest` vanished, the run crashed after the proof leg. (3)
-  `gh pr view`/`gh api` output is intercepted by an event-listen hint wrapper
-  — use `gh pr list --json` / `git log origin/main` for status. (4)
-  Playwright `page.evaluate` takes exactly ONE argument.
-- Cup check legs are real-time (≤300 s guard each; countdown ~180 ticks):
-  red run gated ≈5–6 min (gate exits after the failed carry assertion), full
-  green cup ≈15–20 min. All checks need `DEV_PORT=5178`.
+  checkout re-detached at origin/main (`25b7a70`). Scratch
+  `/tmp/forge/scratch/b/20261222-165616/`: STATE-wrap-draft.md, comment-*.md,
+  shift-notes-b.json.
+- Cup check legs are real-time (≤300 s guard each): a green full cup ≈15–20
+  min. All checks need `DEV_PORT=5178`. A `git merge`/checkout mid-check fires
+  Vite HMR and crashes the run (`__cometHDTest` vanishes) — never merge while a
+  browser check runs.
 
 ## Open questions
 
 - None — no `waiting-jon` issues filed this session.
 
-DEPTH: lane=b work=#10191 peak=81824 compactions=5
+DEPTH: lane=b work=#10183 peak=81465 compactions=2
