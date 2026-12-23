@@ -330,6 +330,12 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(CHIP_DOCK_BAND > 0 && CHIP_DOCK_BAND < 0.5 && CHIP_DOCK_TOP_PX > 0, 'the dock law constants are sane (band inside the bottom half, a real top padding)')
     ok(vc.includes('chipHomeOf(barH, vp.h, vp.w'), 'VirtualControls derives the chip home from the pure law (#7019, extended by #8880)')
     ok(/data-vc="typecycle"[\s\S]{0,1400}?chipHome === 'top'[\s\S]{0,400}?top: 'calc\(0\.75rem \+ env\(safe-area-inset-top\)\)'[\s\S]{0,900}?bottom: `calc\(0\.5rem/.test(vc), 'the chip branches: top chrome band / side letterbox / above the bar (#8880 extends #7019)')
+    // #10367 — the law above is pure and was always right; the landscape bug
+    // was live: on a rotation the game re-lays-out its canvas on its own rAF,
+    // AFTER the last resize fired, so the measured stage stayed portrait and
+    // the docked chip parked on the HI row for the whole session. The canvas
+    // box is now observed, so the law re-measures when the canvas moves.
+    ok(vc.includes('new ResizeObserver(() => { if (measureRef.current) measureRef.current() })') && vc.includes('ro.observe(cv)') && vc.includes('canvasRO.current'), 'the chip-home law re-measures when the canvas itself re-lays-out, not only on viewport events (#10367)')
     // #8880 — the docked home must be CHROME, never the game surface. #7019's
     // law cannot see the canvas: on a full-height canvas (the landscape phone)
     // the top band IS the playfield — DD's 1UP/HI score row lives at canvas

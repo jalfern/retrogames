@@ -152,6 +152,12 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // duplicating the geometry here; every pad keeps the pure width law in
     // landscape — only the landscape #3986 full pad adds the height leg.
     const padRef = useRef(null)
+    // #10367 — the canvas box the chip-home law measures: observed so the
+    // law re-runs when the canvas's OWN re-layout lands (see measureFit).
+    const canvasRO = useRef(null)
+    // the observer's callback rides this ref so it never reads measureFit
+    // before its declaration (react-hooks lint), and always the live one.
+    const measureRef = useRef(null)
     const fitRef = useRef(1)
     const [barH, setBarH] = useState(0) // #4323 — type-chip anchor (see measureFit)
     // #8880 — the stage the chip must dodge: the game canvas's measured rect,
@@ -231,6 +237,21 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         const barTop = Math.round(rect.top)
         const cv = document.querySelector('canvas')
         const cvr = cv ? cv.getBoundingClientRect() : null
+        // #10367 — the canvas's own re-layout trails the viewport events: on a
+        // rotation the game sets its canvas geometry on its next rAF, AFTER
+        // measureFit has already read the old rect, so the #8880 chip-home law
+        // keeps a stale stage for the whole landscape session — the type chip
+        // parks on the 1UP/HI row it was sworn to dodge. Observe the canvas box
+        // and re-measure when it moves; the setStage guard keeps a no-op move
+        // from re-rendering, so the observer cannot loop.
+        if (cv && typeof ResizeObserver !== 'undefined') {
+            if (canvasRO.current && canvasRO.current.el !== cv) { canvasRO.current.ro.disconnect(); canvasRO.current = null }
+            if (!canvasRO.current) {
+                const ro = new ResizeObserver(() => { if (measureRef.current) measureRef.current() })
+                ro.observe(cv)
+                canvasRO.current = { el: cv, ro }
+            }
+        }
         // The insets come from env() through a throwaway probe: --sal/--sar on
         // :root hold the raw env() token (unregistered custom properties never
         // compute), so the only honest read is to lay one out and measure it.
@@ -417,6 +438,17 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             }
         }
     }, [vp, ptype, visible, hidden, secondPad, thirdAction, fourthAction, fifthAction, secondActionProp, diag, skin, measureFit])
+
+    // #10367 — the canvas observer's lifetime is the component's, not the
+    // commit's: measureFit re-attaches it when a game swaps its canvas. The
+    // ref keeps the observer's callback off measureFit's own declaration.
+    useEffect(() => {
+        measureRef.current = measureFit
+        return () => {
+            measureRef.current = null
+            if (canvasRO.current) { canvasRO.current.ro.disconnect(); canvasRO.current = null }
+        }
+    }, [measureFit])
 
     // #8920 — publish the pad band's height as --vcpad-h so a game with
     // bottom-anchored chrome (a message bar, a caption) can lift it above the

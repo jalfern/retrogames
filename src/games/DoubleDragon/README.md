@@ -859,6 +859,36 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **CLOSED by #10367 (scout round 19, 2026-12-23, slot c, played as a player) —
+  on a landscape phone the pad-type chip parked on the 1UP/HI score row.** The
+  legs: desktop 1280×720 on real keys (the attract cycle, the #2891 movie, the
+  street fight — punches, jump, air kick, head-butt, the ROCK in hand and its
+  gauge-band label, the chain popup), the drain to GAME OVER into the #10324
+  HIGH SCORES ceremony (initials typed on real keys, signed, the CONTINUE ask,
+  a score-carrying resume), the zero-score run that correctly skips the table,
+  the pause card, the marian-free cheer into the ending card and LOOP 2; phone
+  390×844 portrait on real CDP touch (tap-to-start, d-pad hold-walk, PUNCH
+  trades, jump + air kick) and the 844×390 landscape leg. Zero page errors on
+  every leg. The landscape leg is where the delta lived: after a portrait →
+  landscape rotation the type chip (the `PAD · D-PAD` toggle) sat in the top
+  chrome band — over the canvas, hiding the 1UP/HI row — for the whole
+  session. The #8880 law that swears the chip off the playfield was always
+  right in the pure; the LIVE measurement was stale, because on a rotation the
+  game re-lays-out its canvas on its own rAF AFTER the last resize fired, so
+  the chip-home law never saw the landscape canvas and kept the #7019 dock.
+  The canvas box is now observed (a ResizeObserver re-measures the fit when it
+  moves; the setStage guard keeps a no-op move from looping), the chip docks
+  the side letterbox in its compact form as the law promises — measured at
+  844×390: chip (12,129), clear of the canvas — and padtypecheck's new #10367
+  pin names the observer if it is ever pulled. Ruled out this round, not
+  gaps: the portrait dead band above the field is the #9218 pin (round 2
+  ruled it by design); the landscape cluster overlap is the sanctioned #10073
+  side-band release; the stage clock's zero-costs-a-life rule exists (#8994);
+  the pause card's faint JALFERN.COM watermark ghost is the #2899 alpha-0.9
+  backdrop doing its job; and a transient three-dot cue above the lead dragon
+  mid-fight did not reproduce on demand across three probes — recorded here as
+  a watch item, not a gap (a scout never invents work from one frame).
+
 - **CLOSED by round 18 (2026-12-23, scout #7294, slot a) — the cabinet's
   ranking ceremony was missing entirely.** The 1987 arcade keeps a high-score
   table screen: a run that earns a place stops there, the player types their
