@@ -1944,6 +1944,33 @@ if (!SKIP_BROWSER) {
         cok(keep.mean >= 8 && keep.mean < town.mean * 0.8,
             `dungeon stays moody under the lantern (mean=${keep.mean.toFixed(1)}, band 8..${(town.mean * 0.8).toFixed(1)})`)
 
+        // #10370 scout round 23: cave ponds wore the vale's daylight water —
+        // the sun sheen at full opacity and the pale tint were the brightest,
+        // coldest slabs in every torch-dark room (the look page: "dungeon
+        // screens flip to torch-orange in near-dark"). The dark branch now
+        // carries a warm tint, dimmed torch-lit foam and NO sun sheen or
+        // glints; the vale keeps its glare. water() exposes tint + sheenOp
+        // for exactly this. Proved failable: drop the `&& !dark` off the
+        // sheen guard and the cave leg goes red.
+        {
+            const wAt = async (sid) => await page.evaluate(async (id) => {
+                window.__emberwoodTest.goto(id)
+                await new Promise(r => setTimeout(r, 350))
+                return window.__emberwoodTest.water()
+            }, sid)
+            const cave = await wAt('d1-e0')
+            const vale = await wAt('ow-11')
+            cok(cave.tiles > 0 && vale.tiles > 0,
+                `both the cave and the vale carry water to compare (cave=${cave.tiles}, vale=${vale.tiles})`)
+            cok(cave.sheenOp === null, `the cave pond wears no sun sheen (sheenOp=${cave.sheenOp})`)
+            cok(cave.glint === 0, `the cave pond wears no sun glints (glint=${cave.glint})`)
+            cok(typeof vale.sheenOp === 'number' && vale.sheenOp > 0 && vale.glint > 0,
+                `the vale pond keeps its gliding glare and glints (sheenOp=${vale.sheenOp}, glint=${vale.glint})`)
+            cok(cave.tint !== vale.tint && /^#[0-9a-f]{6}$/i.test(cave.tint || ''),
+                `the cave water wears its own tint (cave=${cave.tint}, vale=${vale.tint})`)
+            cok(cave.foam > 0, `the cave foam still laps, dimmed (foam=${cave.foam})`)
+        }
+
         // #829 crisp: full quality renders at device resolution, not the pinned
         // 480x288 CI buffer. Buffer must follow css*dpr (capped), the camera
         // aspect must match the buffer (no stretch), and MSAA must be live on

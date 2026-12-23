@@ -95,9 +95,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-23T10:03:41Z",
+    "last": "2026-12-23T12:29:43Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 22, #10339, slot e): played as a player - one desktop leg + three phone legs, zero pageerrors; found 1 - the death card's dead end on touch: the pad hides while death is up so the card named a button the phone does not have and answered no tap (the dawn win card's PRESS ANY KEY same dead end) - the card is now the button (touch-none + onPointerDown/onClick fire the A edge via a 450 ms synthetic hold; copy names both paths), built + shipped same session; ruled out: the bow draw/volley (a death/revive artifact ate the first leg), the key-door law (driver one tile short), the shop panel (the keeper wanders - re-read npcs per attempt), the BOMB chip (works on a 90 ms tap; a stale CDP touch id ate the first reading), the POTION chip at full HP (design), save-during-death (autosave guards sim.death; a dead save came from the saveNow QA hook), water solidity, the journey map (exists, #9799).",
+    "note": "scout (SCOUT EMBERWOOD round 23, #10370, slot e): played as a player - three desktop legs + two phone legs, zero pageerrors; found 1 - the cave ponds wore the vale's midday water (pale tint + full-opacity sun sheen + sun glints + white foam: the brightest slab in every torch-dark room, against the look page's torch-orange law) - dark screens now carry their own water law (warm tint + ember emissive, dimmed torch-lit foam lap, no sheen/glints underground), water() exposes the tint and emberwoodcheck gates both ways; built + shipped same session; ruled out: the lit tile cage in dark rooms (#8488's designed floor seam), dungeon scale (viewW 350 everywhere - dark-on-dark spires), the 'stuck' shop panel (this driver's own A-press beside the wandering keeper), plate/crack/block/husk readability (all read), the Maw death loop + switch-door miss (driver contamination - revive puts the hero at the mouth and the driver never re-entered).",
     "issues": [
       "#9799",
       "#10059",
@@ -105,7 +105,8 @@
       "#10197",
       "#10250",
       "#10288",
-      "#10339"
+      "#10339",
+      "#10370"
     ]
   },
   "GrindCity": {
