@@ -246,7 +246,7 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   farmed purse a player bought it twice on real keys (max hearts 3→4→5, 800
   embers drained, "HEART CONTAINER — HEART UP!" toasting the second sale while
   the panel kept the row live), so hearts grew without bound and the HUD's
-  heart row stopped meaning anything. — **CLOSED by this PR**: `stepShop`
+  heart row stopped meaning anything. — **CLOSED by #10197**: `stepShop`
   refuses a second container in the established idiom ("ONE HEART CONTAINER PER
   TRAVELER", charged nothing), the purchase stamps `flags.heartBox`, the flag
   rides `saveState`/`loadState` and the hash, and `emberwoodcheck` gates the
