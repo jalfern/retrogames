@@ -322,7 +322,11 @@ const OutpostGame = () => {
                     }
                     if (gs.cave.bush[i]) { bgx.fillStyle = '#2f9e44'; bgx.fillText('*', px + CW / 2, py + CH - 7) }
                     if (gs.farm[i] === 1) { bgx.fillStyle = '#3d7a3d'; bgx.fillText(',', px + CW / 2, py + CH - 7) }
-                    if (gs.farm[i] === 2) { bgx.fillStyle = '#ffd23e'; bgx.fillText('o', px + CW / 2, py + CH - 7) }
+                    // Ripe crop (#10494 gap 2): farm green, not ore gold. The look
+                    // page puts gold on workers, ore and the beacon ONLY — a gold
+                    // `o` inside a dug room read as ore at play scale, so the crop
+                    // joins the farm's green family (seedling `,` -> ripe `o`).
+                    if (gs.farm[i] === 2) { bgx.fillStyle = '#7ddc5d'; bgx.fillText('o', px + CW / 2, py + CH - 7) }
                 }
             }
             const [dx, dy] = gs.cave.depot
@@ -669,8 +673,13 @@ const OutpostGame = () => {
                     <span ref={setHud('queue')} className="text-red-300/90">JOBS 0</span>
                 </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/4 text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
+                {/* #10494 gap 2: the legend carries the play-scale tints, so a
+                    stranger maps every worker without the footer row: white @ is
+                    a dwarf at rest, gold @ is hauling, red @ is hungry (the sim's
+                    own priority order). The cyan pile-digit stays the depot's ink
+                    — outpostplay pins it (README: "a cyan count-digit"). */}
                 <div data-op-legend="1" className="absolute inset-x-0 bottom-2 text-center font-mono text-[11px] leading-4 text-white/70" style={{ textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
-                    <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig
+                    <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig
                 </div>
             </div>
 
