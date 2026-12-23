@@ -416,7 +416,11 @@ Then the rungs, in order:
     holding no open slice while a replan is not due, so an idle squad lane
     never reads as a dead factory. A laneless squad lane whose shelf just
     ran low WAITS one warden pass for the replan before falling back to the
-    default queue — `squadgate` enforces the wait (#8295).
+    default queue — `squadgate` enforces the wait (#8295). Under #10461 fix
+    3 the shelf no longer votes the replan due by itself (an unchanged world
+    is not a trigger): the wait rides the clock or a stamped change-trigger,
+    and an idle squad lane with an empty shelf gets the SQUADSCOUT kick
+    (fix 1) instead of idling out the window.
  1b. **Critic seat hat (#7941).** A squad config may name a `critic` lane
     (`critic` in `scripts/squads/*.json`) — the seat that judges every
     player-visible squad slice. If your slot is a seat for some squad and

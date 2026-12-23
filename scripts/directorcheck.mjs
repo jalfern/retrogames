@@ -314,16 +314,18 @@ try {
         const b4 = run(['begin', '--game', 'hat-city', '--lane', 'e', '--store', hatStore]);
         ok(b4.status === 0, `a stale hat must be takeable, got ${b4.status}: ${b4.stderr}`);
 
-        // record completes the pass AND lifts the hat.
-        const rec = run(['record', '--game', 'hat-city', '--store', hatStore]);
+        // record completes the pass AND lifts the hat. (--issues: the record
+        // stamps the pass signature, and a fixture store reads the fixture —
+        // a live gh leg would stamp an empty one for this fake game.)
+        const rec = run(['record', '--game', 'hat-city', '--store', hatStore, '--issues']);
         ok(rec.status === 0 && /hat lifted/.test(rec.stdout), `record must lift the hat: ${rec.stdout}${rec.stderr}`);
         sq = JSON.parse(readFileSync(squadPath, 'utf8'));
         ok(sq.directing === null && sq.passCount === 2, `record must stamp the pass and clear the hat, got directing=${JSON.stringify(sq.directing)} passCount=${sq.passCount}`);
 
-        // #8295: the not-due scenario below needs a WET shelf (every lane
-        // holds a slice) — a sliceless squad lane is exactly the shelf-low
-        // state that makes a replan due, so it cannot double as not-due.
-        // File lane b's slice to bring the shelf to 3/3.
+        // #10461 fix 3: a claim is not a change — filing lane b's slice
+        // stamps no trigger, and the not-due scenario below (fresh clock, no
+        // triggers) holds with a wet OR dry shelf. The slice still files
+        // because the pulse's `laneless` pin below needs every lane holding.
         const hb = run(['slice', '--game', 'hat-city', '--lane', 'b', '--quality', 'look', '--area', 'hud-and-feedback', '--run', 'flat', '--title', 'SLICE HAT CITY: hud', '--store', hatStore, '--issues']);
         ok(hb.status === 0, `lane b's slice must file to wet the shelf: ${hb.stdout}${hb.stderr}`);
 
@@ -334,8 +336,11 @@ try {
         ok(b5.status !== 0 && /NOT-DUE/.test(b5.stderr), `begin must refuse when no pass is due, got ${b5.status}: ${b5.stderr}`);
 
         // pulse reports the not-due state. With a wet shelf no squad lane is
-        // idle, so the pulse carries no `laneless` field (#8295: a sliceless
-        // squad lane now reads as shelf-due, never as not-due-with-a-hole).
+        // idle, so the pulse carries no `laneless` field. NOTE the pulse's
+        // sig-diff DID see hb's new slice and stamped `scout-added` — but
+        // AFTER computing due: this line reports the world as the warden last
+        // saw it, and the stamped trigger fires on the next reader (#10461
+        // fix 3, one pulse cycle of latency).
         const pulseNd = run(['pulse', '--game', 'hat-city', '--store', hatStore, '--issues']);
         ok(pulseNd.status === 0 && /replan not-due/.test(pulseNd.stdout), `pulse must report the not-due state: ${pulseNd.stdout}${pulseNd.stderr}`);
         ok(!/laneless=/.test(pulseNd.stdout), `a wet shelf leaves no idle squad lane, so the pulse must carry no laneless field, got: ${pulseNd.stdout}`);
@@ -357,15 +362,20 @@ try {
     }
 }
 
-// ---------- 9. #8295: the shelf rule, the wait stamp, and the daily sheet ----------
-// The replan is due on the SHELF, not only the clock: a squad whose open,
-// claimable slices run low (unheld < lanes) is due immediately even with a
-// fresh clock; a held (building) slice is NOT shelf work. The warden's first
-// dry-shelf reader stamps `shelfDryAt` — the window squadgate's fallback wait
+// ---------- 9. #8295/#10461: the wait stamp, the change-triggers, the daily sheet ----------
+// #10461 fix 3 superseded the shelf rule: a replan is due on the CLOCK or a
+// stamped change-trigger — a squad slice merged/rejected/closed, Jon commented
+// on the goal issue, or a slice added to the shelf since the last pass. An
+// unchanged world is NOT a trigger, and a claim (a held slice) is not a
+// change. The shelf count no longer votes due; it still starts the
+// `shelfDryAt` wait window (#8295) — the window squadgate's fallback wait
 // reads — and the stamp marks the dry EPISODE: an empty pass does not clear
 // it (#9709 — the re-arm fenced the lanes out forever), only a state change
-// (the shelf wet again) does. The daily sheet composes without GitHub in
-// fixture mode and posts at most once a day (`lastSheet`).
+// (the shelf wet again) does. The warden's pulse is also the change watcher:
+// it diffs the world against the last recorded pass's signature and stamps
+// `pendingTriggers`; the first observation stamps the baseline WITHOUT
+// triggers. The daily sheet composes without GitHub in fixture mode and posts
+// at most once a day (`lastSheet`).
 {
     const shelfStore = mkdtempSync(join(tmpdir(), 'directorcheck-shelf-'));
     const shelfGame = join(shelfStore, 'shelf-city');
@@ -398,26 +408,29 @@ try {
         const wet = run(['status', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
         ok(/NOT-DUE/.test(wet.stdout) && /shelf=2\/2/.test(wet.stdout), `a wet shelf with a fresh clock must read NOT-DUE: ${wet.stdout}`);
 
-        // A lane picks its slice up (building) → it leaves the shelf, and the
-        // replan is DUE on the shelf even though the clock is still fresh.
+        // A lane picks its slice up (building) → it leaves the shelf. Under
+        // #10461 fix 3 a claim is NOT a change: with a fresh clock and no
+        // stamped triggers the replan stays NOT-DUE at 1/2 — the shelf read
+        // rides the status line, and the pulse starts the #8295 wait window.
         patchLabels(numD, ['building']);
         const held = run(['status', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
-        ok(/(^|\n)DUE \(shelf 1\/2\)/.test(held.stdout), `a held slice must leave the shelf and make the replan DUE (shelf 1/2): ${held.stdout}`);
+        ok(/NOT-DUE/.test(held.stdout) && /shelf=1\/2/.test(held.stdout), `a held slice must not make the replan due — a claim is not a change (#10461): ${held.stdout}`);
 
-        // The warden's reader stamps the dry-shelf window; an empty pass
-        // does NOT clear it (#9709 — the stamp marks the dry EPISODE: record
-        // used to clear it, the next reader re-stamped it, and the re-arm
-        // fenced the squad lanes out forever while the director re-passed).
+        // The warden's first reader stamps the dry-shelf window (#8295) and
+        // the BASELINE signature — a first observation stamps no triggers,
+        // the clock rule still applies (#10461 fix 3).
         const pulse = run(['pulse', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
-        ok(pulse.status === 0 && /replan DUE \(shelf 1\/2\)/.test(pulse.stdout), `pulse must report the shelf-due state: ${pulse.stdout}${pulse.stderr}`);
+        ok(pulse.status === 0 && /replan not-due/.test(pulse.stdout), `the first pulse must read not-due (baseline, fresh clock): ${pulse.stdout}${pulse.stderr}`);
         ok(Number.isFinite(Date.parse(readSquad().shelfDryAt)), `pulse must stamp shelfDryAt on the dry shelf, got: ${readSquad().shelfDryAt}`);
         const stampBefore = readSquad().shelfDryAt;
-        const rec = run(['record', '--game', 'shelf-city', '--store', shelfStore]);
+        const rec = run(['record', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
         ok(rec.status === 0 && readSquad().shelfDryAt === stampBefore,
             `record must NOT re-arm the dry-shelf window — the stamp survives an empty pass (#9709), got: ${readSquad().shelfDryAt} (was ${stampBefore})`);
         const pulse2 = run(['pulse', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
         ok(pulse2.status === 0 && readSquad().shelfDryAt === stampBefore,
             `the next reader must not re-stamp a surviving stamp (#9709), got: ${readSquad().shelfDryAt}`);
+        ok(!readSquad().pendingTriggers,
+            `an unchanged world must stamp no trigger — it is not a trigger (#10461), got: ${JSON.stringify(readSquad().pendingTriggers)}`);
         // A state change clears it: the held slice goes back on the shelf
         // (wet — 2 unheld of 2 lanes) and the next reader lifts the stamp.
         {
@@ -429,6 +442,45 @@ try {
         const wetPulse = run(['pulse', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
         ok(wetPulse.status === 0 && readSquad().shelfDryAt === null,
             `a wet shelf must clear the stamp — the episode ended (#9709), got: ${readSquad().shelfDryAt}`);
+
+        // --- #10461 fix 3: the close-flow — Jon's law end to end ---
+        // A squad slice leaves the shelf (merged/rejected/closed): the pulse
+        // that sees the change stamps the trigger AFTER computing due (this
+        // tick still reports the world as last seen); the NEXT reader reads
+        // the replan DUE on the trigger; record consumes it — one pass per
+        // trigger, the next replan waits for the clock or a NEW change.
+        {
+            const fx = readFixtureIssues(shelfGame);
+            const it = fx.issues.find((i) => i.number === numD);
+            it.state = 'closed';
+            writeFileSync(join(shelfGame, 'issues.json'), `${JSON.stringify(fx, null, 2)}\n`);
+        }
+        const closePulse = run(['pulse', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(closePulse.status === 0 && /replan not-due/.test(closePulse.stdout),
+            `the tick that sees the close must still report the world as last seen — the trigger fires on the next reader (#10461): ${closePulse.stdout}${closePulse.stderr}`);
+        const trig = readSquad().pendingTriggers;
+        ok(trig && trig.kinds.some((k) => k.startsWith('slice-left')),
+            `pulse must stamp the slice-left trigger, got: ${JSON.stringify(readSquad().pendingTriggers)}`);
+        const duePulse = run(['pulse', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(/replan DUE \(trigger slice-left:1\)/.test(duePulse.stdout),
+            `the next reader must read the replan DUE on the stamped trigger (#10461): ${duePulse.stdout}${duePulse.stderr}`);
+        const stT = run(['status', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(/DUE \(trigger slice-left:1\)/.test(stT.stdout) && /pendingTriggers=slice-left:1/.test(stT.stdout),
+            `status must carry the trigger reason and the pendingTriggers line (#10461): ${stT.stdout}`);
+        // The record files no slice since the pass floor → EMPTY (done-when
+        // 2: the count that keeps empty director passes under 10/day). The
+        // old lastSliceAt makes the comparison deterministic — the whole
+        // block runs inside one second, and a same-second tie would read
+        // not-empty.
+        setSquad({ lastSliceAt: '2020-01-01T00:00:00Z' });
+        const recT = run(['record', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(recT.status === 0 && /EMPTY/.test(recT.stdout),
+            `a record that filed no slice must say EMPTY (#10461 done-when 2): ${recT.stdout}${recT.stderr}`);
+        const stAfter = run(['status', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(/NOT-DUE/.test(stAfter.stdout),
+            `record must consume the trigger — the next replan waits for the clock or a NEW change (#10461): ${stAfter.stdout}`);
+        ok(readSquad().passesToday >= 1 && readSquad().emptyPassToday >= 1,
+            `the status counters must count passes and empty passes (#10461 done-when 2), got passesToday=${readSquad().passesToday} emptyPassToday=${readSquad().emptyPassToday}`);
 
         // --- the daily sheet: composes in fixture mode, posts once a day ---
         const sheet1 = run(['sheet', '--game', 'shelf-city', '--store', shelfStore, '--issues']);

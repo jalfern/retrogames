@@ -48,6 +48,7 @@ import {
 } from './lib/squads.mjs';
 import { flagshipStage, weakestStage, scoutStage, squadScoutStage, qaIdleStage } from './lib/idle.mjs';
 import { builderLadder, lanePlan } from './lib/lanes.mjs';
+import { passState } from './lib/squadplan.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fails = [];
@@ -876,6 +877,93 @@ for (const law of ['Planning from the goal and the references (#10461)', 'Not ma
 }
 rmSync(ctxDir, { recursive: true, force: true });
 
+// ---------- 16. #10461 fix 3 — the replan rides the clock or a change-trigger ----------
+// Jon's law: a replan is due when the CLOCK says so OR a stamped
+// change-trigger is pending (a squad slice merged/rejected/closed, Jon
+// commented on the goal, a slice added to the shelf since the last pass).
+// An unchanged world is not a trigger: a claim is not a change, and a dry
+// shelf alone no longer votes due — it starts the #8295 wait window and
+// nothing more. One pass per trigger: record consumes. The trigger flow is
+// pinned end to end in directorcheck §9; this section pins the unit law of
+// passState, the empty-pass counters (done-when 2: <10 empty passes/day),
+// and the docs that carry the law.
+{
+    const fresh = new Date().toISOString();
+    const old = '2020-01-01T00:00:00Z';
+    const base = { lastPass: fresh, replanHours: 24, lanes: ['c', 'd'] };
+    const freshNoTrig = passState(base, { unheld: 2 });
+    ok(freshNoTrig.due === false && freshNoTrig.clockDue === false && freshNoTrig.triggerDue === false,
+        'a fresh clock with no trigger is not due');
+    const oldClock = passState({ ...base, lastPass: old }, { unheld: 2 });
+    ok(oldClock.due === true && oldClock.clockDue === true,
+        'an old clock is due (#8295 unchanged)');
+    ok(passState({ ...base, pendingTriggers: { kinds: ['slice-left:1'], at: fresh } }, { unheld: 2 }).due === true,
+        'a stamped change-trigger is due inside the clock (#10461 fix 3)');
+    // the fix-3 core: the shelf count no longer votes due by itself.
+    const dry = passState(base, { unheld: 0 });
+    ok(dry.due === false && dry.shelfDue === true,
+        'a dry shelf with a fresh clock and no trigger is NOT due — the shelf no longer votes (#10461 fix 3)');
+    ok(passState({ ...base, pendingTriggers: { kinds: ['goal-comment:1'], at: fresh } }, { unheld: 0 }).due === true,
+        'a dry shelf plus a trigger IS due');
+    ok(passState(base, { unheld: null }).shelfDue === false,
+        'an unknown shelf count keeps the read silent (#8295 law)');
+
+    // e2e on a fixture store: begin on an old clock, record files no slice →
+    // EMPTY, the counters ride status and the store, and the dry shelf still
+    // does not vote the next pulse due. (A record with no lastSliceAt is
+    // deterministically empty — the `!lastSliceAt` leg, no same-second tie.)
+    const trigDir = mkdtempSync(join(tmpdir(), 'squadcheck-trig-'));
+    const trigGame = join(trigDir, 'trig-city');
+    mkdirSync(trigGame, { recursive: true });
+    writeFileSync(join(trigGame, 'squad.json'), JSON.stringify({
+        game: 'trig-city', dir: null, formed: '2026-12-01T00:00:00Z', dryRun: true,
+        replanHours: 24, goalIssue: null, criticIssue: null, lanes: ['c', 'd'],
+        passCount: 0, lastPass: '2020-01-01T00:00:00Z',
+    }) + '\n');
+    writeFileSync(join(trigGame, 'issues.json'), JSON.stringify({
+        next: 9001,
+        issues: [{ number: 9001, title: 'SQUADS: slice — one', body: '', labels: ['squad:trig-city'], state: 'open' }],
+    }) + '\n');
+    const dirRun = (args) => spawnSync(process.execPath,
+        [join(ROOT, 'scripts', 'director.mjs'), ...args, '--store', trigDir, '--issues'],
+        { encoding: 'utf8' });
+    const begin = dirRun(['begin', '--game', 'trig-city', '--lane', 'c']);
+    ok(begin.status === 0 && /holds the hat/.test(begin.stdout),
+        `begin on an old clock takes the hat (#8295): ${begin.stdout}${begin.stderr}`);
+    const rec = dirRun(['record', '--game', 'trig-city']);
+    ok(rec.status === 0 && /EMPTY/.test(rec.stdout),
+        `a record that filed no slice says EMPTY (#10461 done-when 2): ${rec.stdout}${rec.stderr}`);
+    const ts = JSON.parse(readFileSync(join(trigGame, 'squad.json'), 'utf8'));
+    ok(ts.emptyPassCount === 1 && ts.passesToday === 1 && ts.emptyPassToday === 1 && ts.pendingTriggers === null,
+        `record must count the empty pass and consume triggers in the store (#10461): ${JSON.stringify(ts)}`);
+    const st = dirRun(['status', '--game', 'trig-city']);
+    ok(/passes\/day: 1 today \(1 empty\), empty total 1/.test(st.stdout),
+        `status must carry the pass/empty counters (#10461 done-when 2): ${st.stdout}`);
+    ok(/NOT-DUE/.test(st.stdout),
+        `after record the clock is fresh and no trigger is pending — NOT-DUE (#10461 fix 3): ${st.stdout}`);
+    // the shelf is dry (1 unheld of 2 lanes) — still NOT due: the shelf no
+    // longer votes (#10461 fix 3).
+    const pulse = dirRun(['pulse', '--game', 'trig-city']);
+    ok(/replan not-due/.test(pulse.stdout),
+        `a dry shelf must not vote the replan due (#10461 fix 3): ${pulse.stdout}${pulse.stderr}`);
+    rmSync(trigDir, { recursive: true, force: true });
+
+    // the warden's pulse-line contract survives the reason-string change:
+    // the grep tokens (`replan DUE`, `director=none`) are untouched.
+    const wardenSh = readFileSync(join(ROOT, 'scripts', 'warden.sh'), 'utf8');
+    ok(wardenSh.includes('replan DUE') && wardenSh.includes('director=none'),
+        'the warden pulse-line contract tokens survive the fix-3 reason strings');
+
+    // the docs carry the law — prose and machinery agree.
+    const trigDoc = readFileSync(join(ROOT, 'docs', 'SQUAD-DIRECTOR.md'), 'utf8');
+    ok(trigDoc.includes('When a replan is due (#8295, #10461 fix 3)') && trigDoc.includes('An unchanged world is not a trigger'),
+        'SQUAD-DIRECTOR.md carries the fix-3 due law');
+    ok(!trigDoc.includes('DUE (shelf 0/2)'), 'the old shelf-votes-due reason is gone from the docs');
+    const lanesDoc = readFileSync(join(ROOT, 'scripts', 'LANES.md'), 'utf8');
+    ok(lanesDoc.includes('the shelf no longer votes the replan due by itself') && lanesDoc.includes('SQUADSCOUT kick'),
+        'LANES.md step 1a carries the fix-3 wait law');
+}
+
 rmSync(dir, { recursive: true, force: true });
 rmSync(cliDir, { recursive: true, force: true });
 
@@ -885,4 +973,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('squadcheck: OK — #7557 done-whens + #7941 seat law + #8295 fallback wait + #10461 squad scout + goal-first planning proven');
+console.log('squadcheck: OK — #7557 done-whens + #7941 seat law + #8295 fallback wait + #10461 squad scout + goal-first planning + change-trigger replans proven');

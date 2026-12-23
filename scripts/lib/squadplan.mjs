@@ -157,12 +157,16 @@ export function checkSliceInvariants(slices) {
 export const DIRECT_LOCK_MS = 2 * 3600 * 1000;
 
 // When is the next replan due? Shared by status/begin/pulse (#7806 done-when)
-// and by squadgate's fallback wait (#8295). #8295: a replan is due when the
-// CLOCK says so OR when the shelf runs low — `unheld` open, claimable squad
-// slices (the shelfOpen predicate from lib/lanes.mjs, fed by the caller)
-// fewer than the squad's lanes. A fast lane draining the shelf must not wait
-// hours for the clock; `unheld: null` (the count is unknown) keeps the clock
-// rule alone.
+// and by squadgate's fallback wait (#8295). #10461 fix 3: a replan is due when
+// the CLOCK says so OR a stamped change-trigger is pending — a squad slice
+// merged/rejected/closed, Jon commented on the goal issue, or a slice added to
+// the shelf since the last pass (`squad.pendingTriggers`, stamped by the
+// warden's pulse that sees the change). An unchanged world is NOT a trigger:
+// the shelf count alone no longer votes due — it feeds the dry-shelf stamp
+// (#8295/#9709, which squadgate's fallback wait reads) and the status line,
+// and a lane draining the shelf by CLAIMING slices (the squad is moving)
+// rides the clock. `unheld: null` (the count is unknown) keeps the shelf read
+// silent.
 export function passState(squad, { unheld = null, now = Date.now() } = {}) {
     let clockDue = true;
     let next = null;
@@ -172,7 +176,8 @@ export function passState(squad, { unheld = null, now = Date.now() } = {}) {
     }
     const lanes = (squad.lanes || []).length;
     const shelfDue = unheld != null && lanes > 0 && unheld < lanes;
-    return { due: clockDue || shelfDue, next, clockDue, shelfDue, unheld, lanes };
+    const kinds = (squad.pendingTriggers && squad.pendingTriggers.kinds) || [];
+    return { due: clockDue || kinds.length > 0, next, clockDue, shelfDue, triggerDue: kinds.length > 0, unheld, lanes };
 }
 
 // The lane holding the hat right now, or null (a stale lock is no one's).

@@ -38,15 +38,28 @@ node scripts/director.mjs end     --game <slug>     # lift the hat without recor
 node scripts/director.mjs sheet   --game <slug>     # the daily sheet on the goal issue (#8295)
 ```
 
-**When a replan is due (#8295).** The clock (`lastPass + replanHours`) **or**
-the shelf: when fewer than `lanes` squad lanes hold an open slice, the
-replan is due immediately — a squad whose work lands fast must not idle on
-the clock. `status` prints the reason (`DUE (shelf 0/2)`, `DUE (clock)`,
-`DUE (clock+shelf)`). The shelf rule is measured by the warden's pulse every
-10 minutes; the first tick that sees the shelf low stamps `shelfDryAt`, and
-the stamp marks the dry **episode** (#9709): `record` does NOT clear it — an
-empty pass answers the replan but changes nothing — and only a reader that
-sees the shelf wet again clears it.
+**When a replan is due (#8295, #10461 fix 3).** The clock (`lastPass +
+replanHours`) **or** a stamped change-trigger: a squad slice merged/
+rejected/closed, Jon commented on the goal issue, or a slice added to the
+shelf since the last pass. **An unchanged world is not a trigger** — a claim
+(a lane picking up its slice) is not a change, and a dry shelf alone no
+longer votes due. One pass per trigger: the warden's pulse is the change
+watcher — every cycle it diffs the world (open slice ids + the goal issue's
+human comment count) against the last recorded pass's signature and stamps
+`squad.pendingTriggers`; the first observation stamps the baseline without
+triggers. `record` consumes the triggers and stamps the new signature.
+`status` prints the reason (`DUE (clock)`, `DUE (trigger slice-left:1)`,
+`DUE (clock+trigger …)`). A trigger stamped this tick fires on the next
+reader — one pulse cycle of latency.
+
+The shelf count still matters two ways: it starts the `shelfDryAt` wait
+window (#8295) — the window squadgate's fallback wait reads — and the stamp
+marks the dry **episode** (#9709): `record` does NOT clear it, only a reader
+that sees the shelf wet again does. And an empty pass (no slice filed since
+the pass began) is counted: `status` reports `passes/day: N today (M empty)`
+and the store keeps `emptyPassCount`, so the <10-empty-passes/day law is
+readable where step 1a reads. After an empty pass the NEXT replan waits for
+a trigger while free lanes go to the squad scout (fix 1) instead of idling.
 
 **The hat (#7806).** A squad lane runs the pass only when `status` says
 `DUE`, and `begin` is the lock that makes one-director-at-a-time law: it

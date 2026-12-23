@@ -7,8 +7,9 @@
 // overrules the critic once one exists. The procedure the hat follows lives
 // in docs/SQUAD-DIRECTOR.md; this file is the machinery:
 //
-//   status   — is a replan due? (#8295: the clock OR the shelf — open,
-//              unheld squad slices fewer than the squad's lanes)
+//   status   — is a replan due? (#8295, #10461 fix 3: the clock OR a stamped
+//              change-trigger; a low shelf starts the wait window but does
+//              not vote due by itself)
 //   begin    — take the director hat (#7806): refuses when no pass is due or
 //              another lane holds a fresh `directing` lock — one director at
 //              a time is law, and the lock is squad.json's, not a lane's.
@@ -211,8 +212,9 @@ function ghRawRef(ref) {
 // due-ness and of the hat, read by the engine and the gate alike.
 
 // #8295: the dry-shelf clock — squadgate's fallback wait reads it. Stamped
-// when the shelf rule first makes a replan due; cleared by any reader that
-// sees the shelf wet again — the stamp marks the dry EPISODE (#9709: an
+// when the shelf is first seen low (#10461 fix 3: the shelf no longer votes
+// the replan due — the stamp now only starts the wait window); cleared by any
+// reader that sees the shelf wet again — the stamp marks the dry EPISODE (#9709: an
 // empty pass does NOT clear it, or the next reader re-stamps and the
 // re-arm fences out the lanes that already waited the window). Written ONLY
 // through the store helpers (the WRITE LAW), and only when the value
@@ -229,6 +231,45 @@ function stampShelfDry(root, squad, shelfDue) {
         writeSquadJson(root, squad);
     }
     return squad;
+}
+
+// #10461 fix 3: the change-trigger signature — what the world looked like at
+// the last recorded pass. Open slice ids (ALL open, held included: a claim is
+// not a change; only ids GONE — merged/rejected/closed — or ids NEW — filed
+// since the last pass — are) plus the goal issue's comment count with bot
+// chatter filtered (the digest's own FORGE (/QA (/WARDEN: law). Fixture mode
+// has no comments: 0. A read that FAILED is not a world that changed: gh
+// unreachable answers null and both callers skip the diff (the pulse's
+// triggerKinds guard, record's keep-the-last-signature) — a gh outage must
+// never stamp a false trigger (fail-open, the pulse's own law).
+function passSig(game, squad, open, fixture) {
+    if (!fixture && ghJson([`repos/${REPO}`]) === null) return null;
+    const ids = open.map((s) => s.number).sort((a, b) => a - b);
+    let comments = 0;
+    if (squad.goalIssue && !fixture) {
+        const cs = ghJson([`repos/${REPO}/issues/${squad.goalIssue}/comments?per_page=100`]);
+        comments = cs === null ? -1 : cs.filter((c) => !/^(FORGE \(|QA \(|WARDEN:)/.test(String(c.body || ''))).length;
+    }
+    return { ids, comments };
+}
+
+// The trigger kinds between two signatures — Jon's law (#10461): a squad
+// slice merged/rejected/closed (ids gone), a slice added to the shelf since
+// the last pass (ids new — the squad scout, or a pass's own filing; record
+// stamps the sig AFTER filing, so a pass never trips on its own slice), or
+// Jon commented on the goal issue (the human comment count changed). An
+// unchanged world answers []: it is not a trigger.
+function triggerKinds(prev, cur) {
+    if (!prev || !cur) return [];
+    const prevIds = new Set(prev.ids || []);
+    const curIds = new Set(cur.ids || []);
+    const kinds = [];
+    const gone = (prev.ids || []).filter((id) => !curIds.has(id));
+    const added = (cur.ids || []).filter((id) => !prevIds.has(id));
+    if (gone.length) kinds.push(`slice-left:${gone.length}`);
+    if (added.length) kinds.push(`scout-added:${added.length}`);
+    if ((prev.comments ?? -1) >= 0 && (cur.comments ?? -1) >= 0 && prev.comments !== cur.comments) kinds.push('goal-comment');
+    return kinds;
 }
 
 // ---------- commands ----------
@@ -366,14 +407,46 @@ function cmdSlice(flags) {
         ghEnsureLabel(label);
         number = ghCreateIssue({ title, body, labels: [label] });
     }
+    // #10461 fix 3: the empty-pass clock — a pass that files a slice is not
+    // an empty pass. Best-effort: a store without squad.json (a fixture leg)
+    // simply carries no stamp.
+    const sliced = readSquadJson(root);
+    if (sliced) {
+        sliced.lastSliceAt = isoNow();
+        writeSquadJson(root, sliced);
+    }
     console.log(`SLICE #${number} filed — lane ${lane}, quality ${quality}, area ${area}, run ${run}${evidence ? `, evidence ${evidence} (${check})` : ''}`);
     return 0;
 }
 
 function cmdRecord(flags) {
-    const { root } = resolveStore(flags);
+    const { game, root } = resolveStore(flags);
+    const fixture = flags.issues != null && flags.issues !== 'false';
     const squad = readSquadJson(root);
     if (!squad) die('no squad.json — run `init` first');
+    // #10461 fix 3: one pass per trigger — the triggers this pass answered
+    // are consumed; the next replan waits for the clock or a NEW change. The
+    // signature is stamped AFTER any slices this pass filed (cmdSlice stamps
+    // lastSliceAt): a slice the pass itself filed is not a change for the
+    // next pass, and an unchanged world is not a trigger. The empty-pass
+    // count (done-when 2: <10 empty director passes/day) — a pass that filed
+    // no slice is empty; the floor is when THIS pass began (begin stamps
+    // passStarted), falling back to the last recorded pass for a record
+    // without a hat.
+    const floor = squad.passStarted || squad.lastPass || '';
+    const empty = !squad.lastSliceAt || squad.lastSliceAt < floor;
+    const today = isoNow().slice(0, 10);
+    if (squad.passesDate !== today) { squad.passesDate = today; squad.passesToday = 0; }
+    if (squad.emptyPassDate !== today) { squad.emptyPassDate = today; squad.emptyPassToday = 0; }
+    squad.passesToday = (squad.passesToday || 0) + 1;
+    squad.emptyPassCount = (squad.emptyPassCount || 0) + (empty ? 1 : 0);
+    if (empty) squad.emptyPassToday += 1;
+    squad.pendingTriggers = null;
+    const sig = passSig(game, squad, listSlices(game, { fixture, root }), fixture);
+    // An unreadable world keeps the last signature: a failed read is not a
+    // world that changed, and stamping null here would let the next pulse
+    // re-baseline over changes the consumed pass never actually saw.
+    if (sig !== null) squad.lastPassSig = sig;
     squad.lastPass = isoNow();
     squad.passCount = (squad.passCount || 0) + 1;
     // #9709: the stamp marks the dry EPISODE, not the last look at it. A
@@ -392,7 +465,7 @@ function cmdRecord(flags) {
         squad.directing = null;
     }
     writeSquadJson(root, squad);
-    console.log(`pass #${squad.passCount} recorded at ${squad.lastPass}`);
+    console.log(`pass #${squad.passCount} recorded at ${squad.lastPass}${empty ? ' — EMPTY (no slice filed since the pass began)' : ''}`);
     return 0;
 }
 
@@ -412,8 +485,9 @@ function cmdBegin(flags) {
     const fixture = flags.issues != null && flags.issues !== 'false';
     const squad = readSquadJson(root);
     if (!squad) die('no squad.json — run `init` first');
-    // #8295: due is the clock OR the shelf — begin reads the SAME passState
-    // status and pulse print, so a dry shelf opens the hat inside the clock.
+    // #8295/#10461 fix 3: due is the clock OR a stamped change-trigger —
+    // begin reads the SAME passState status and pulse print, so a trigger
+    // opens the hat inside the clock.
     const { due, shelfDue } = passState(squad, { unheld: unheldOf(listSlices(game, { fixture, root })) });
     if (!due) die('NOT-DUE — no replan due; squad lanes take their slices');
     stampShelfDry(root, squad, shelfDue);
@@ -422,6 +496,7 @@ function cmdBegin(flags) {
         die(`lane ${holder} holds the hat (since ${squad.directing.at}) — one director at a time; take a slice instead`);
     }
     squad.directing = { lane, at: isoNow() };
+    squad.passStarted = isoNow(); // #10461 fix 3: the empty-pass floor
     writeSquadJson(root, squad);
     console.log(`DIRECTOR: lane ${lane} holds the hat for ${game} — a lock stale after ${DIRECT_LOCK_MS / 3600000}h may be taken; \`record\` or \`end\` lifts it`);
     return 0;
@@ -455,10 +530,39 @@ function cmdPulse(flags) {
     // wait window starts on the first tick that sees the shelf low.
     const { due, next, shelfDue, clockDue, unheld, lanes } = passState(squad, { unheld: unheldOf(open) });
     stampShelfDry(root, squad, shelfDue);
+    // #10461 fix 3: the warden's every-cycle reader is ALSO the change
+    // watcher — it diffs the world against the last recorded pass's
+    // signature and stamps the triggers the replan waits for. First
+    // observation (no lastPassSig): stamp the baseline WITHOUT triggers —
+    // the clock rule still applies, and the baseline exists within one
+    // cycle. An unchanged world stamps nothing: it is not a trigger. The
+    // stamp lands AFTER the passState call above on purpose — this line
+    // reports the world as the warden last saw it, and a trigger stamped
+    // here fires on the next reader (one pulse cycle of latency).
+    const sig = passSig(game, squad, open, fixture);
+    if (sig !== null) {
+        const prevSig = squad.lastPassSig || null;
+        if (!prevSig) {
+            squad.lastPassSig = sig;
+            writeSquadJson(root, squad);
+        } else {
+            const kinds = triggerKinds(prevSig, sig);
+            if (kinds.length) {
+                squad.pendingTriggers = { kinds, at: isoNow() };
+                writeSquadJson(root, squad);
+            }
+        }
+    }
     const held = new Set(open.map((s) => norm(s.lane)));
     const laneless = due ? [] : (squad.lanes || []).map(norm).filter((l) => l && !held.has(l));
     const director = directorOf(squad);
-    const reason = shelfDue && !clockDue ? `shelf ${unheld}/${lanes}` : clockDue && !shelfDue ? 'clock' : 'clock+shelf';
+    // #10461 fix 3: the reason names the clock and the stamped triggers —
+    // the shelf no longer votes due (it starts the #8295 wait window and
+    // rides the status line). The warden's contract: `replan DUE` and
+    // `director=none` stay greppable.
+    const trig = squad.pendingTriggers && (squad.pendingTriggers.kinds || []).length
+        ? squad.pendingTriggers.kinds.join(',') : '';
+    const reason = clockDue && trig ? `clock+trigger ${trig}` : trig ? `trigger ${trig}` : 'clock';
     const parts = [
         `squad ${game}`,
         `passes=${squad.passCount || 0}`,
@@ -490,11 +594,25 @@ function cmdStatus(flags) {
     // (the warden's pulse may have missed ticks while the box slept).
     const { due, next, shelfDue, clockDue, unheld, lanes } = passState(squad, { unheld: unheldOf(open) });
     stampShelfDry(root, squad, shelfDue);
-    const reason = shelfDue && !clockDue ? `shelf ${unheld}/${lanes}` : clockDue && !shelfDue ? 'clock' : 'clock+shelf';
+    // #10461 fix 3: the reason names the clock and the stamped triggers —
+    // the shelf no longer votes due (fix 1's SQUADSCOUT and the #8295 wait
+    // window cover the dry shelf; the replan rides the clock or a change).
+    const trig = squad.pendingTriggers && (squad.pendingTriggers.kinds || []).length
+        ? squad.pendingTriggers.kinds.join(',') : '';
+    const reason = clockDue && trig ? `clock+trigger ${trig}` : trig ? `trigger ${trig}` : 'clock';
     console.log(`SQUAD ${game} — ${root}`);
     console.log(`formed=${squad.formed} dryRun=${squad.dryRun} replanHours=${squad.replanHours} passes=${squad.passCount}`);
     console.log(`lastPass=${squad.lastPass ?? 'never'} nextDue=${next ? next.toISOString() : 'NOW'}`);
-    console.log(`shelf=${unheld ?? '?'}/${lanes} unheld slice(s)${shelfDue ? ' — low, replan due' : ''}`);
+    // #10461 done-when 2: <10 empty director passes/day — the count rides the
+    // status line where step 1a reads it.
+    const today = isoNow().slice(0, 10);
+    const passesToday = squad.passesDate === today ? (squad.passesToday || 0) : 0;
+    const emptyToday = squad.emptyPassDate === today ? (squad.emptyPassToday || 0) : 0;
+    console.log(`passes/day: ${passesToday} today (${emptyToday} empty), empty total ${squad.emptyPassCount || 0}`);
+    if (squad.pendingTriggers && (squad.pendingTriggers.kinds || []).length) {
+        console.log(`pendingTriggers=${squad.pendingTriggers.kinds.join(',')} @ ${squad.pendingTriggers.at}`);
+    }
+    console.log(`shelf=${unheld ?? '?'}/${lanes} unheld slice(s)${shelfDue ? ' — low: the #8295 wait window starts; the replan rides the clock or a trigger' : ''}`);
     console.log(`director=${directorOf(squad) ?? 'none'}`);
     console.log(`plan: ${planText ? (plan.ok ? 'valid' : `INVALID (${plan.errors.length}): ${plan.errors[0]}`) : 'MISSING'}`);
     console.log(`openSlices=${open.length}${open.length ? ` (${open.map((s) => `#${s.number}/lane ${s.lane}`).join(', ')})` : ''}`);
@@ -517,7 +635,7 @@ function cmdContext(flags) {
     // #8295: the shelf and the sheet, where the pass reads them.
     const open = listSlices(game, { fixture, root });
     const shelf = passState(squad, { unheld: unheldOf(open) });
-    console.log(`shelf=${shelf.unheld ?? '?'}/${shelf.lanes} unheld${shelf.shelfDue ? ' — LOW: the replan is due on the shelf, not the clock' : ''}`);
+    console.log(`shelf=${shelf.unheld ?? '?'}/${shelf.lanes} unheld${shelf.shelfDue ? ' — LOW: the #8295 wait window starts; the replan rides the clock or a change-trigger (#10461)' : ''}`);
     console.log(`lastSheet=${squad.lastSheet ?? 'never'} — daily sheet: \`sheet --game ${game}\` posts the last 24 h on the goal issue (once per 24 h)`);
 
     // #10461 fix 2: the pass's three sources, in the order the plan law reads
