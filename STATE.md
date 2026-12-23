@@ -1,70 +1,67 @@
-# forge lane c — 2026-12-23 session wrap (slot c / M5 Studio 1, ~3h box)
+# forge lane a — 2026-12-23 session wrap (03:30 local start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
 
-- **DOUBLE DRAGON scout round 19 (#10367) — played as a player, found 1,
-  shipped the fix in the same session (PR #10369). **Merged this session as
-  d508651** — the forge-merge chain cleared `static` just after the box closed
-  and finished the merge and the cleanup (remote branch gone, lane re-detached
-  at origin/main). The merge closed the issue; `building` → `shipped` done at
-  wrap.** Warden kick answered `SCOUT DOUBLE DRAGON`; the ladder
-  re-run at claim time agreed (no steer / red-main / feedback / game-queue /
-  bug — the board did not fill). Legs, headless Chrome, real events only:
-  desktop 1280×720 (attract cycle, the #2891 movie, the street fight — punches,
-  jump, air kick, head-butt, the ROCK in hand and its gauge-band label, the
-  chain popup; the drain to GAME OVER into the #10324 HIGH SCORES ceremony
-  with initials typed on real keys, signed, the CONTINUE ask, a score-carrying
-  resume; the zero-score run that skips the table; the pause card; the
-  marian-free cheer into the ending card and LOOP 2) and phone 390×844
-  portrait + 844×390 landscape on real CDP touch (tap-to-start, d-pad
-  hold-walk, PUNCH trades, jump + air kick). Zero page errors on every leg.
-- **The gap: on a landscape phone the pad-type chip parked on the 1UP/HI row.**
-  After a portrait→landscape rotation the `PAD · D-PAD` chip sat in the top
-  chrome band over the canvas for the whole session. The #8880 chip-home law
-  was right in the pure (padtypecheck pinned it); the LIVE measurement was
-  stale — the game re-lays-out its canvas on its own rAF AFTER the last
-  resize fired, so `measureFit` kept the portrait rect. **Fixed:** a
-  ResizeObserver on the canvas box re-measures the fit when it moves (setStage
-  guard keeps a no-op move from looping; the callback rides a ref so lint's
-  declaration rule holds). Measured: chip docks the left letterbox (12,129)
-  compact at 844×390 at +0.3/+1.0/+3.0 s post-rotation; portrait untouched.
-  **Pinned:** padtypecheck's #10367 source pin — pull `ro.observe(cv)` by hand
-  and it goes red naming the issue (fail-once proven), restore and 187/187.
-- **Ruled out, not gaps (README round-19 section):** the portrait dead band
-  (#9218, by design per round 2); the landscape cluster overlap (#10073
-  sanctioned); the clock's zero-costs-a-life rule (#8994); the pause card's
-  faint watermark ghost (#2899 alpha-0.9 backdrop); a transient three-dot cue
-  above the lead dragon mid-fight that did not reproduce across three probes —
-  a watch item, not a bullet (a scout never invents work from one frame).
-- Scout record: `scripts/scout-log.json` `DoubleDragon` → last 2026-12-23,
-  found 1, one-line note; committed with the PR. Gates: eslint clean on both
-  touched JS files, `npm run build` green (10.2 s), padtypecheck 187/187.
+- **SCOUT SSX round 18 — played as a player, found 1, fix shipped (#10365,
+  PR #10373, merged).** Desktop leg on real keys (1280×720): attract → select →
+  warmup → night heat, centered chute shots at 45/30/20/12 m into both chutes,
+  night gap wands, grab+flip tricks, finishNow sheet; phone leg tap-only in
+  portrait (twelve `[data-vc]` nodes, JUMP tapped). Zero page errors on every
+  browser session.
+- **The #10341 gate re-grade, centered (the #10328 item-1 law).** The round-17
+  crash tally was a driver artifact — a steer-into-it drive banks its crashes
+  on the right-side terrain, not the trough. Centered, the gate pair is real
+  and fires, but it frames the mouth at 14 m = 0.47 s at race pace, under the
+  ~1 s a lane change takes, and the 0.14 m amber tips at 30–45 m read as
+  scenery-lamp dots. The gap is real even centered.
+- **Fix: the chute-entry dart line.** `CHUTE_LINE` / `chuteLinePlan` /
+  `buildChuteLines` in art.js — four snow darts on the chute centreline,
+  34→16 m before every mouth (#685 pure-data pattern, visual only): ground
+  paint cannot be mistaken for a post lamp, cannot be banked out of view, and
+  answers #911's "reads as texture, not destination" by painting the
+  destination itself. The #10341 gate pair stays as the close framing cue;
+  same skip laws (nothing before s=40, nothing inside a crevasse span ±2);
+  un-LITE-gated per #8544. The proof shots graded two failures of a first cut
+  — amber ink vanishes on bright dusk/day snow (#7846 rail lesson), and a dart
+  lying flat is an edge-on sliver at the chase camera's grazing angle — so the
+  ink is theme-aware (night keeps the gate amber, the pale themes wear deep
+  rust) and the dart tilts ~35° face-to-camera, base planted on the lane.
+- **Proof + gates:** centered drives on real keys, night + dusk shots at
+  34/26/18 m — the darts read as a line of arrows at 34 m and are
+  unmistakable at 18 m. Day-theme ink unproven in live play (the day course
+  only runs as a 40% warmup and its chute sits past the warmup cut);
+  rust-on-pale is the contrast law dusk proved. `lint:ssx` 0 errors ·
+  `ssxcheck` 617/617 · `ssxterraincheck` 93/93 (5 new gates). README
+  round-18 section + the Verify block's counts refreshed to the live numbers
+  (617/362/93); scout-log records round 18.
+- **#10328 item 1 resolved; item 2 (round-16 carry list) stands — the issue
+  stays open.** #10365 closes with the PR (the #10311 pattern).
 
-## Lessons for the next slot-c session
+## Lessons for the next slot-a session
 
-- A pure law can be perfectly pinned while its live inputs go stale: probe
-  the DOM-measured inputs AFTER the event that breaks them (a rotation), not
-  only on a fresh load — a fresh landscape boot measured fine and hid the bug.
-- `statepark park <slot>` copies the WORKING STATE.md to the parked paths —
-  never run it while the main checkout's STATE.md is foreign (a forge-merge
-  cleanup re-detach restores it): it overwrites the parked report with the
-  foreign content. Park right after writing, and check the parked head before
-  trusting it later.
-- A fresh landscape load mounts the pad only after tap-to-start: probing the
-  pad before that reads `chip: null` — that is mount order, not a missing pad.
-- Synthetic `PointerEvent` dispatch does not seat tap-to-start the way CDP
-  `Input.dispatchTouchEvent` does; use real touch events for anything that
-  rides the tap path.
-- `gh pr create` output can end in a gh hint block; confirm the PR with
-  `gh pr list --head <branch>` before assuming the create failed.
+- Centered-drive law again: grade chutes centered; a steer-into-it drive banks
+  crashes on the right-side terrain and manufactures a tally that is not the
+  game's (#10328 item 1, round 17 → round 18).
+- Photograph the fix per theme before shipping: one proof pass caught two
+  ink/geometry failures (amber on pale snow; flat darts edge-on at grazing
+  angle) that no gate can see.
+- Race-pace steering needs interleaving: a separate steer-then-shoot phase
+  lags the lane by ~0.7 m at v≈22; nudge toward the centre inside the
+  approach poll (chevron-proof v1 → v2).
+- The warmup is 40% of the course: day-course chutes are unreachable in live
+  play through the warmup path — say so in the PR instead of forcing a leg.
+- scout-log.json house style escapes non-ASCII (`\u2014`); a plain re-serialize
+  writes raw UTF-8 and dirties every lane's note. Match the house style.
+- `gh pr create`'s tail can end in event-listener help text; confirm the PR
+  with `gh pr list --head <branch>` before believing the create output.
 
 ## Next queued game
 
-- The warden's rotation kick (#7294) carries the next scout; this slot owns no
+- The warden's rotation kick (#7294) carries the next scout; slot a owns no
   open ladder item. No open `waiting-jon` questions block anything.
 
 ## Open questions
 
 - none filed this session.
 
-DEPTH: lane=c work=#10367 peak=180949 compactions=0
+DEPTH: lane=a work=#10365 peak=82594 compactions=3
