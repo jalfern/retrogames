@@ -1071,6 +1071,70 @@ export function buildChuteCues(course) {
     return g
 }
 
+// #10328 item-1 re-grade (scout round 18, centered drive): the gate pair frames
+// the mouth at 14 m, but 14 m is 0.47 s at race pace — under the ~1 s a lane
+// change takes — and the 0.14 m amber tips read as scenery-lamp dots at 30–45 m.
+// A line of four snow darts on the lane centreline, 34→16 m before every mouth,
+// puts the fast line on the snow a second earlier: ground paint cannot be
+// mistaken for a post lamp, cannot be banked out of view, and answers #911's
+// "reads as texture, not destination" by painting the destination itself. Pure
+// data + builder on the #685 pattern: visual only, no physics, and the #10341
+// skip laws are the gates' — nothing before s=40, nothing inside a crevasse
+// span ±2 (the gap's own wand line owns that air).
+// The proof shots graded two failures of a first cut: amber ink vanishes on the
+// bright dusk/day snow (same lesson #7846 teaches the rails), and a dart lying
+// flat on the snow is an edge-on sliver at the chase camera's grazing angle.
+// So the ink is theme-aware (night keeps the gate amber; the pale themes wear
+// deep rust) and the dart tilts ~35° off the snow, face toward the camera,
+// base still planted on the lane.
+export const CHUTE_LINE = { ahead: 34, step: 6, count: 4, len: 2.2, wid: 1.3, tilt: 0.6 }
+
+export function chuteLineInk(theme) {
+    return theme === 'night' ? 0xffc84a : 0x8a2a10
+}
+
+export function chuteLinePlan(course) {
+    const out = []
+    for (const ch of course.chutes) {
+        const mouth = ch.i0 * DS
+        for (let k = 0; k < CHUTE_LINE.count; k++) {
+            const s = mouth - CHUTE_LINE.ahead + k * CHUTE_LINE.step
+            if (s < 40) continue
+            if (course.gaps.some((gp) => s > gp.s0 - 2 && s < gp.s1 + 2)) continue
+            out.push({ s, x: ch.x, k })
+        }
+    }
+    return out
+}
+
+export function buildChuteLines(course) {
+    const g = new THREE.Group()
+    const mat = new THREE.MeshBasicMaterial({
+        color: chuteLineInk(course.theme), transparent: true, opacity: 0.95, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false,
+    })
+    const { len: L, wid: W, tilt } = CHUTE_LINE
+    for (const cue of chuteLinePlan(course)) {
+        // a dart planted on the snow and tilted up-slope-facing: shoulders back,
+        // tail notched forward so the eye reads an arrow pointing down-slope,
+        // and the lean turns its face to the chase camera instead of edge-on
+        const geo = new THREE.BufferGeometry()
+        geo.setAttribute('position', new THREE.Float32BufferAttribute([
+            0, 0, L / 2, -W / 2, 0, -L / 2, 0, 0, -L / 2 + L * 0.45,
+            0, 0, L / 2, 0, 0, -L / 2 + L * 0.45, W / 2, 0, -L / 2,
+        ], 3))
+        const p = slopePos(course, cue.s, cue.x)
+        const q = slopePos(course, cue.s + 1, cue.x)
+        const tri = new THREE.Mesh(geo, mat)
+        tri.position.set(p.x, p.y + 0.06, p.z)
+        tri.rotation.order = 'YXZ'
+        tri.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) // follow the lane's azimuth
+        tri.rotation.x = -tilt // lean the face toward the camera
+        g.add(tri)
+    }
+    return g
+}
+
 // Peaks-ring parameters, pure data so the harness can grade the silhouette
 // without a DOM (#665): varied cone counts, squashed footprints, some peaks
 // bare rock and some snow-capped, tips always below the cone height.

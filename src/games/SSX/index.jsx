@@ -27,7 +27,7 @@ import { padState } from '../../utils/padState'
 import WatchButton, { AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, WATCH_HELP, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, buildGapCues, buildChuteCues, attachShelf, makeHeroRider, poseRider, sprayField, makeSprite, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, streakInk, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
+import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, buildGapCues, buildChuteCues, buildChuteLines, attachShelf, makeHeroRider, poseRider, sprayField, makeSprite, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, streakInk, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
 
 // #9034 fix #2 — the ceremony's medal faces, code-drawn (house law: no image
 // assets): disc + rim + star per tier, the presentation the cabinet made, worn
@@ -502,6 +502,10 @@ const SSXGame = () => {
             // LITE-gated (#8544), and additive: they stand outside the fast
             // line, never on it.
             world.add(keep(buildChuteCues(g.course)))
+            // #10328 item-1 (round-18 re-grade): the chevron line is the same
+            // readability law a second earlier — ground paint on the lane
+            // centreline, never LITE-gated (#8544), visual only (no physics).
+            world.add(keep(buildChuteLines(g.course)))
             // #8544: the house crystals ride the showoff leg only — race and
             // freeride on the same course data ignore them (the sim gates the
             // brush on the mode), so the air never shows a target that does

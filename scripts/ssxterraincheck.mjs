@@ -4,8 +4,8 @@
 // flat lit snow, detail UVs tile deterministically, painted==ridden untouched),
 // and the mountain is still winnable. Run: npm run ssxterraincheck
 
-import { buildCourse, terrainY, featureLift, openness, outcropAt, gapAt, GAP_DEPTH, GAP_X, chuteAt, COURSE_COUNT, DS } from '../src/games/SSX/course.js'
-import { snowColor, surfaceInfo, slopeAt, sparkleMask, buildTerrain, buildSparkles, detailTexture, sparkleTexture, GRIDS, rockStrata, cpuSprayCount, landingSound, carveVoice, rimJagPlan, gapCuePlan, chuteCuePlan, SPARKLE_PULSE, GROOVE, speedStreakK, SASTRUGI } from '../src/games/SSX/art.js'
+import { buildCourse, terrainY, featureLift, openness, outcropAt, gapAt, GAP_DEPTH, GAP_X, chuteAt, slopePos, COURSE_COUNT, DS } from '../src/games/SSX/course.js'
+import { snowColor, surfaceInfo, slopeAt, sparkleMask, buildTerrain, buildSparkles, detailTexture, sparkleTexture, GRIDS, rockStrata, cpuSprayCount, landingSound, carveVoice, rimJagPlan, gapCuePlan, chuteCuePlan, chuteLinePlan, CHUTE_LINE, buildChuteLines, SPARKLE_PULSE, GROOVE, speedStreakK, SASTRUGI } from '../src/games/SSX/art.js'
 import { makeGame, step } from '../src/games/SSX/sim.js'
 import { decide } from '../src/games/SSX/planner.js'
 
@@ -459,6 +459,47 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         }
         ok(`signal gates stand before every chute mouth (${gated}/${gatedTotal})`, gatedTotal >= 8 && gated === gatedTotal)
         ok('no chute gate stands in a crevasse span (#889)', inHole === 0)
+    }
+
+    // #10328 item-1 (round-18 re-grade, centered drive): the gates are 0.47 s
+    // of warning at race pace and their tips read as lamp dots at distance, so
+    // a chevron line paints the lane on the snow from 34 m — same skip laws as
+    // the gates, one dart per station on the lane centreline.
+    {
+        let lined = 0, linedTotal = 0, inHole = 0, onLane = 0, stations = 0
+        for (let ci = 0; ci < COURSE_COUNT; ci++) {
+            const co = buildCourse(ci)
+            const plan = chuteLinePlan(co)
+            inHole += plan.filter((e) => co.gaps.some((gp) => e.s > gp.s0 - 2 && e.s < gp.s1 + 2)).length
+            for (const ch of co.chutes) {
+                const mouth = ch.i0 * DS
+                let want = 0
+                for (let k = 0; k < CHUTE_LINE.count; k++) {
+                    const s = mouth - CHUTE_LINE.ahead + k * CHUTE_LINE.step
+                    if (s < 40) continue
+                    if (co.gaps.some((gp) => s > gp.s0 - 2 && s < gp.s1 + 2)) continue
+                    want++
+                    const arrow = plan.filter((e) => e.k === k && Math.abs(e.s - s) < 1e-9)
+                    if (arrow.length === 1 && Math.abs(arrow[0].x - ch.x) < 1e-9) onLane++
+                }
+                stations += want
+                const line = plan.filter((e) => e.s > mouth - CHUTE_LINE.ahead - 1e-9 && e.s < mouth + 1e-9)
+                if (want > 0 && line.length === want && line.every((e) => Math.abs(e.x - ch.x) < 1e-9)) lined++
+                linedTotal++
+            }
+        }
+        ok(`the chevron line leads to every chute mouth (${lined}/${linedTotal})`, linedTotal >= 8 && lined === linedTotal)
+        ok(`every chevron station sits on its lane centreline (${onLane}/${stations})`, stations >= 24 && onLane === stations)
+        ok('no chute chevron stands in a crevasse span (#889)', inHole === 0)
+        {
+            const co = buildCourse(1)
+            const plan = chuteLinePlan(co)
+            const g = buildChuteLines(co)
+            ok('the chevron builder stands one dart per plan entry', plan.length > 0 && g.children.length === plan.length)
+            const p0 = slopePos(co, plan[0].s, plan[0].x)
+            const m0 = g.children[0]
+            ok('chevrons sit on the snow at their plan station', Math.abs(m0.position.x - p0.x) < 1e-9 && Math.abs(m0.position.y - (p0.y + 0.06)) < 1e-9)
+        }
     }
 
     const co = buildCourse(0)

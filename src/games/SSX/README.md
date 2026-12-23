@@ -443,9 +443,9 @@ spectators tagged, crowd hops at the stands, zero page errors.
 ## Verify
 
 ```bash
-npm run lint:ssx && npm run ssxcheck     # 346 checks, blocks merges (CI `static`)
-npm run ssxmountaincheck                # 257 checks: mountain feel (#638, #665, #889, #1621)
-npm run ssxterraincheck                 # 76 checks: snow/rock surfaces (#669, #685, #844, #889)
+npm run lint:ssx && npm run ssxcheck     # 617 checks, blocks merges (CI `static`)
+npm run ssxmountaincheck                # 362 checks: mountain feel (#638, #665, #889, #1621)
+npm run ssxterraincheck                 # 93 checks: snow/rock surfaces (#669, #685, #844, #889)
 npm run ssxmodelcheck                    # browser: hero loads, 6 poses distinct,
                                           #   keys drive poses, race still winnable,
                                           #   #615 rider polish (grab reach, boot weld,
@@ -803,6 +803,43 @@ freeride on UNTRACKED. `ssxmountaincheck` audits all eight courses now:
 both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
+
+### Scout #10365 round 18 (forge slot a, 2026-12-23) — played: the chute
+entry at race pace, centered — found: 1. The #10341 gate pair re-grade
+(the round-17 crash tally was a driver artifact — a steer-into-it drive
+banks its crashes on the right-side terrain, not the trough): centered,
+the pair is real and fires, but it frames the mouth at 14 m, which is
+0.47 s at race pace — under the ~1 s a lane change takes — and the 0.14 m
+amber tips at 30–45 m read as scenery-lamp dots, not a gate; the sunken
+lane still reads as texture until committed. The desktop leg (1280×720,
+real keys) ran attract → select → warmup → night heat with centered shots
+at 45/30/20/12 m into both chutes, the night gap wands, grab+flip tricks
+and the finishNow sheet; the phone leg ran tap-only in portrait (twelve
+`[data-vc]` nodes, JUMP tapped) — the landscape leg that showed no pad was
+a driver artifact (the tap landed on the locked MAC card), not a game gap.
+Zero page errors.
+
+**New gap — the chute-entry cue arrives too late and too small to steer
+on.** A gate pair at 14 m gives a lane change less than half a second, and
+its tips are lamp dots at distance. Fix in this PR: `CHUTE_LINE` /
+`chuteLinePlan` / `buildChuteLines` in art.js — four snow darts on the
+chute centreline, 34→16 m before every mouth: ground paint cannot be
+mistaken for a post lamp, cannot be banked out of view, and answers #911's
+"reads as texture, not destination" by painting the destination itself.
+The proof shots graded two failures of a first cut: amber ink vanishes on
+the bright dusk/day snow (the #7846 rail lesson again), and a dart lying
+flat on the snow is an edge-on sliver at the chase camera's grazing angle
+— so the ink is theme-aware (night keeps the gate amber; the pale themes
+wear deep rust) and the dart tilts ~35° off the snow, face toward the
+camera, base planted on the lane. The #10341 gate pair stays as the close
+framing cue; same skip laws (nothing before s=40, nothing inside a
+crevasse span ±2), wired un-LITE-gated per #8544 and pinned by five new
+ssxterraincheck gates. Proof frames: the darts read as a line of arrows at
+34 m on night and dusk and are unmistakable at 18 m. The day-theme ink is
+unproven in live play — the day course only runs as a 40% warmup and its
+chute sits past the warmup cut — but rust-on-pale is the contrast law dusk
+just proved. Resolves #10328 item 1; item 2 (the round-16 carry list)
+stands, so the issue stays open.
 
 ### Scout #10311 round 17 (forge slot b, 2026-12-23) — played: the career
 arc past GOLD 1 and the race-speed surfaces — found: 1. Full tournament
