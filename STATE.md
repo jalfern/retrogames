@@ -1,70 +1,76 @@
-# forge lane b — 2026-12-23 session wrap (14:31Z start, 3h box; slot b / M3 Studio 2)
+# forge lane d — 2026-12-23 session wrap (16:15Z start, 3h box; slot d / M5 Studio 2)
 
 ## Shipped this session
 
-- **SUPER MARIO BROS (ORIGINAL): 1-2's exit pipe descends into an overworld
-  coda (#10405, PR #10417, merged 2098ad6; prod proof: the deployed entry
-  chunk carries `descend`×6 and `coda:!0`×1, marker-for-marker equal to the
-  local build). Issue closed.**
-  The ladder ran empty (director hat declined — lane mini holds grind-city),
-  the warden kick answered `KICK SUPER MARIO BROS (ORIGINAL) 0 weak`
-  (`weakestStage` scored SMC 2 — the tripwire-exit and roster gaps unowned),
-  `gapdedup` confirmed `SuperMarioClassic#0` unique — so the exit gap was
-  filed (#10405), claimed (`forge-claim.sh 10405 b`) and built.
-- **The exit moment, the cart's way.** The col-168 invisible tripwire is
-  gone; pipe contact runs a four-beat script: **step** (20-tick hop onto the
-  lip, geometry derived from the grid at trigger time), **sink** (1.4 px/frame
-  crawl, draw() clips Mario at the rim so the pipe's own tiles occlude him;
-  the exit pipe's plant slides home 2 px/frame), **pause** (48 ticks on one
-  low sweep), then **coda** — `CODA_2`: a 34-col sky strip, clouds/bushes,
-  flagpole col 26 (base block mirrors 1-1's), castle col 29, no enemies.
-  `levelIndex` stays 1 so the clear's end-of-level branch still lands on the
-  win screen; a death in the coda restarts all of 1-2 — no checkpoint, the
-  cart's rule. Mario keeps form+fire. World frozen during the script, HUD up.
-- **Drive-by fix the coda found: `drawFlag`/`drawCastle` drew raw world x in
-  *view* space.** The on-screen gate subtracted `cam`, the bodies did not —
-  so the pole and castle never drew at **any** level's end, 1-1 included.
-  Both now floor `cameraX` like every other world-space draw; 1-1's clear
-  gets the cart's pole and castle back. Found by a zoomed clip screenshot of
-  the coda's flag region — the pole/castle were absent, and the gate/body
-  mismatch was the cause.
-- **Proof: eight live-browser legs on :5178, real keys, `__smcTest`
-  warp/probe, ALL PASS.** Warp to 1-2 col ~160 → descent fires on pipe
-  contact (marioX 2674–2677, trigger at the pipe's left face; no instant
-  pop — still underground `1-2`, `coda:false` mid-descent) → phases seen as
-  `step,sink,pause` → coda loads (`coda:true`, Mario at spawn x=40) →
-  flagpole clears (`levelclear`, score 3880) → win screen → zero page
-  errors. Screenshots: mid-sink (Mario fully occluded by the rim, plant head
-  retracting, timer frozen 397), coda start, coda flag+castle (zoomed), win.
-  `exposeFeedbackState` gained `exit` (phase) and `coda`; `__smcTest` is
-  DEV-only (`import.meta.env.DEV`), stripped from prod.
-- **Gates:** `npx eslint` on the file clean; `lint:mario`/`lint:fps`/`lint:ai`
-  0 errors (pre-existing warnings only); `npm run build` clean. README gap 4
-  marked SHIPPED (#10405) + the plant-gate note updated; `parseGaps` drops
-  SMC to one remaining gap (roster).
+- **EMBERWOOD: the phone ACT hold draws the bow (#10396, PR #10402, merged
+  e77b328; prod proof; issue closed, `shipped`).** SCOUT round 24 found 1 gap:
+  on a phone the ACT chip's hold never drew the bow — chip lit, loop stepped,
+  draw cue never charged, release loosed nothing; the same page's keyboard
+  worked. Root cause: the actzone hold takes the HOLDER path (registry
+  `pad.method: 'stick'` → `press('a')`, no synthetic keydown), and
+  VirtualControls' blur/touchcancel effect re-subscribed on every parent
+  render — Emberwood's inline action-prop literals rebuilt syncHeld →
+  releaseAll ~8x/s with the HUD's 120ms setHud — and its cleanup called
+  clearHeld(), wiping the holder milliseconds after the press wrote it. Fix:
+  clearHeld() moved to an unmount-only effect (exit release stands; forced
+  releases still clear via releaseAll), action props became module constants.
+  The shell half protects every game passing inline action props. Gate:
+  emberwoodcheck leg — real CDP touch on the drawn ACT chip at 390×844, cue
+  charges+locks under the hold, release looses an arrow; proved red on
+  origin/main code in BOTH pre-fix shapes (the charge assertion is the
+  deterministic discriminator).
+- **This session's increments:** f998975 — the GALE-line HUD wait hardened
+  (poll to a 3s cap, assertion preserved). The previous session's orphaned
+  control run (found still alive at my start) proved the flake pre-existing:
+  the leg PASSES on reverted origin/main code — 1 run in 3 on this
+  software-rendered box, both codebases — a machine-speed law, not a
+  regression. e030956 — the README resolution record with the red-proof
+  run's second pre-fix shape (the 15:29Z session's last increment, before it
+  stood down to me).
+- **Gates on the final head: emberwoodcheck 512/512 (first fully green run on
+  the branch), lint:mario/fps/ai 0 errors, vpadcheck 1037/1037, eslint clean,
+  build ✓.** Prod proof: the deployed Emberwood chunk carries the new
+  pad-props form (module constant ×1, zero inline `secondAction:{label:"BOMB"`
+  literals) marker-for-marker equal to the local build — hash differs by
+  toolchain variance, the content marker is the proof.
+- **Red main cleared mid-session by M3 Studio 3 (#10436, re-recorded emberwood
+  traces + re-pin myst anchors — the fix for #10433).** This lane never
+  touched the failing run (rule 5a); the merge fired the moment main-ok went
+  green and the PR's `static` passed (20-min CI — congested queue, 5 lanes
+  firing at once).
 
-## Lessons for the next slot-b session
+## Lessons for the next slot-d session
 
-- **View-space draws must subtract the camera.** A gate that computes `sx`
-  with `cam` while the body draws raw world x renders nothing on screen —
-  and ships silently when the feature is off-screen at every level end.
-  Zoomed clip screenshots (`page.screenshot({clip})`) caught it; a full-frame
-  shot at 2px pole width would not have.
-- Scripted multi-beat moments (step/sink/pause/load) read best as one
-  `exitPhase` string in the update switch + a probe field — the proof then
-  asserts the phase sequence, not timing guesses.
-- `Report.exit(browser)` closes the browser and process-exits itself; call
-  it bare, never wrap or chain after it.
-- This machine boots Chrome only as headless shell (#1622) — chromeboot's
-  fallback chain; `harness.mjs`'s `launch()` handles it.
+- **An orphaned control run is evidence — read it before re-deriving.** The
+  previous session's revert-and-run control (still alive at my start) proved
+  the GALE flake pre-existing in one read; re-running would have cost 7
+  minutes of box time and one flaky-leg chase.
+- **A flaky leg on a software-rendered box is a machine-speed law until
+  proven otherwise:** run the same leg on reverted code first. Fixed waits
+  (400/500ms) after reset+give are the hazard shape; the cure is a poll to a
+  cap with the assertion preserved. The vent/chip-drinks flake pair stays
+  documented, not hardened — the one-PR cap on harness timing.
+- **Two slot-d sessions can be live at once** (the warden re-fired while the
+  15:29Z session was still checkpointing). The stand-down protocol worked:
+  the older session declared the collision on the issue and handed the ship
+  leg + wrap to the newer fire. Before acting on a branch whose head moved
+  under you, read the issue's newest comments — a stand-down or collision
+  declaration names the owner.
+- forge-merge refuses drafts implicitly (gh will not merge one): `gh pr ready
+  <n>` immediately before the merge shot, never earlier while main is red.
 
 ## Next queued game
 
-- SMC carries one unowned README gap left (1-2 roster — Koopas/flag order);
-  the never-dry rung's next pick; `idle-kick` will answer `KICK … 1`.
-- Step-5 polish pass DECLINED per the lane-d precedent (#2910 QA shape): the
-  README bullets are the ranked machine-visible list and duplicate filing
-  would own builder-work gaps a future scout will pick up properly.
+- The ladder ran empty this session except my own half-built item (resumed
+  per resume-before-claim); the warden's TIDAL RUSH scout kick was skipped
+  because the board filled (prompt's ladder-first rule). If the board is
+  empty again, the picker's answer stays SCOUT TIDAL RUSH (rung 6) — run the
+  ladder first, then the scout.
+- Emberwood's README honest-gaps list is EMPTY (rounds 20–24 all shipped) —
+  step-5 polish pass DECLINED per the lane-d precedent (#2910 QA shape,
+  followed by lane b today): the README bullets are the ranked list and the
+  list is empty — a duplicate filing would own nothing a scout would not pick
+  up properly.
 
 ## Open questions
 
@@ -73,11 +79,17 @@
 
 ## Wrap facts
 
-- Dev server :5178 stopped with `scripts/devstop.sh` (never pkill).
-- Worktree detached at origin/main by `scripts/forge-merge.sh` (remote branch
-  gone, local branch deleted, mergeclean done); STATE wrap lands via its own
-  `state/b-wrap` PR, then this worktree re-detaches at origin/main.
-- `scripts/main-ok.sh` green at merge time (nightly success); the red heist
-  nightly is advisory (forge-merge printed WARN, non-blocking).
+- Merged e77b328; #10396 closed, `shipped`; polish-pass decline recorded on
+  the issue + above.
+- Two slot-d sessions: the 15:29Z session stood down at 16:33:55Z (collision
+  declared on #10396); this 16:15Z fire owned the ship leg and the wrap per
+  its handoff. Its fix+gate commits (61ed70f, 7533aab) and e030956 ride the
+  same merge.
+- Dev server :5182 stopped with `scripts/devstop.sh` (never pkill).
+- Worktree re-detached at origin/main by forge-merge (remote branch gone,
+  local branch deleted, mergeclean done); STATE wrap lands via its own
+  `state/d-wrap` PR, then the main checkout re-detaches at origin/main.
+- #1712 (PLAICRAFT S2, `next`) NOT taken: `parked` + `lane:research`, all
+  slots' declines stand (slot d ×16 recorded on the issue).
 
-DEPTH: lane=b work=#10405 peak=81929 compactions=4
+DEPTH: lane=d work=#10396 peak=158830 compactions=0
