@@ -148,9 +148,10 @@ const sweep = await page.evaluate(() => window.__mystTest.pickSweep())
 // plane and walked the player out. The mouse-reach gates above cannot see that
 // class (an anchor behind the lens reports onScreen:false and is skipped). At
 // the hub every pose's cone must be drawn where the cone points. The same
-// misplacement elsewhere (stairTop's cabinDoor, cliffPath's marker2/3 meshes
-// sitting off their authored yaws) is recorded in the README's honest gaps for
-// a later round; this gate owns the hub.
+// misplacement elsewhere is owned by the gates below and a filed follow-up:
+// round 21 (#10231) took stairTop's doors and cliffPath's marker steles; the
+// audit's remaining instances (#10239) wait for their round. This gate owns
+// the hub.
 {
   const hubDark = []
   for (const p of sweep || []) {
@@ -161,6 +162,24 @@ const sweep = await page.evaluate(() => window.__mystTest.pickSweep())
   }
   r.check('views: the hub draws every pose its cone points at', hubDark.length === 0,
     hubDark.length ? `cone-listed but not drawn — e.g. ${hubDark.slice(0, 5).join(', ')}` : 'library: all four poses draw their cone spots')
+}
+// Round 21 (#10231) — the hub law leaves the hub. stairTop dressed its doors
+// at the art's bearings (#303: tower NE, cabin NW, both on the approach side)
+// while nodes.js authored the cardinals ±90; cliffPath's marker yaws were
+// measured from the BEACH camera. The cone listed all four at poses that
+// faced empty ground and excluded them at the poses that framed them — at
+// stairTop that was a progression hole (towerDoor is the tower's one door).
+// The yaws now ARE the dressed bearings; these two nodes own the gate.
+{
+  const coneDark = []
+  for (const p of sweep || []) {
+    if (p.id !== 'stairTop' && p.id !== 'cliffPath') continue
+    for (const s of p.spots || []) {
+      if (s.dressed && !s.onScreen) coneDark.push(`${p.id} t${p.turn}:${s.id}`)
+    }
+  }
+  r.check('views: stairTop and cliffPath draw every pose their cone points at', coneDark.length === 0,
+    coneDark.length ? `cone-listed but not drawn — e.g. ${coneDark.slice(0, 5).join(', ')}` : 'stairTop + cliffPath: all poses draw their cone spots')
 }
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)

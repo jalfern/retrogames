@@ -1673,15 +1673,24 @@ library can turn to. What the round turned up:
   its fire light and candles), and a new `mystviewcheck` hub gate pins it —
   every pose's cone drawn where the cone points. Mutation-proved: put the red
   book back on the door wall and the gate goes red on `t0:redBook`.
-- **Recorded, not built — stairTop's cabinDoor never draws.** The cone lists
+- **Fixed by #10231 — stairTop's cabinDoor never draws.** The cone lists
   the cabin door at the pose that faces it, but the dressed door mesh projects
   into no pose's frame: a mouse click at the stair top cannot enter the cabin
-  (the keyboard cone can). The same misplacement class as the hub bug; the hub
-  gate is scoped to the library and this waits its turn.
-- **Recorded, not built — cliffPath's marker2/marker3 sit off their authored
+  (the keyboard cone can). The same misplacement class as the hub bug. Round
+  21 re-measured the yaws from the node's own camera — cabinDoor -32, and the
+  class's unrecorded fourth instance towerDoor 28 (the #303 cardinals ±90
+  never matched the art they name) — so the arrival pose now draws and answers
+  both doors: a real-mouse drive enters the cabin and the clock tower. A
+  `mystviewcheck` gate owns stairTop + cliffPath; mutation-proved (cabinDoor
+  back to -90 → red on `t3:cabinDoor`). The rest of the class island-wide is
+  #10239.
+- **Fixed by #10231 — cliffPath's marker2/marker3 sit off their authored
   yaws.** The stele meshes are built near -10 degrees where nodes.js authors
   -24 (marker2): at the poses the cone lists them they do not answer a click
-  where a player aims.
+  where a player aims. The yaws had been measured from the beach camera — a
+  different node's lens (#7943's own note says so); re-measured from the
+  cliffPath camera (-156 / 149) the steles answer a real click at the arrival
+  pose, the pose that frames them.
 - **Recorded — the motion census froze four views.** Canvas hashes at t+1.3s
   against t+3.6s across all 28 nodes: 24 breathe; cabin, selGate, selTop and
   stoneObservatory stand still. The look page promises one living mechanism
