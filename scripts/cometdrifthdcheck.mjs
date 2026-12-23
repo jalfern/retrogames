@@ -35,6 +35,7 @@ const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
 const MUTATE_GO = args.includes('--mutate-go')
 const MUTATE_SEAT = args.includes('--mutate-seat')
+const MUTATE_SEATAIM = args.includes('--mutate-seataim')
 const MUTATE_RUNOFF = args.includes('--mutate-runoff')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -201,6 +202,25 @@ if (MUTATE_SEAT) {
         if (seatmutat) {
             pull(seatPath)
             console.log('  ..    seat mutation restored')
+        }
+    })
+}
+
+// Round-9 scout (#10236): kill the lifted eye's sink law — the runoff-band
+// aim blend that keeps the kart composed while the eye rides above the wall
+// top. The seat-aim gate below MUST report a FAIL with it dead.
+const SEATAIM_L = 'if (camLift > 0.3 && P.spinT === 0 && (P.offroad || Math.abs(P.lat) > clampPx)) {'
+let seataimmutat = false
+if (MUTATE_SEATAIM) {
+    const asrc = readFileSync(SHARD, 'utf8')
+    if (!asrc.includes(SEATAIM_L)) { console.error('MUTATE_SEATAIM: seat-aim law line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, asrc.replace(SEATAIM_L, 'if (false && camLift > 0.3 && P.spinT === 0 && (P.offroad || Math.abs(P.lat) > clampPx)) {'))
+    seataimmutat = true
+    console.log('  ..    mutated: the runoff seat-aim blend is dead — the seat-aim gate MUST report a FAIL')
+    process.on('exit', () => {
+        if (seataimmutat) {
+            pull(SHARD)
+            console.log('  ..    seat-aim mutation restored')
         }
     })
 }
@@ -3991,6 +4011,63 @@ if (!SKIP_BROWSER) {
     } finally {
         await b5.close()
     }
+
+    // Round-9 scout (#10236): the wall-ride seat's sink law. A kart ground
+    // along the cliff band off the line — the run-wide seat — must keep its
+    // kart composed in frame while the eye rides above the wall top. The
+    // pre-fix build pitched it to NDC y -0.86 mid-grind and fully out of
+    // frame at 2.5 s of it (scout frames 08-wall / 21-wall-1 / 31-phone).
+    // The on-line seat is the identity (first window), and the spin seat
+    // stays #8542's law (the sample excludes spinT > 0).
+    await new Promise((r) => setTimeout(r, 1500))
+    const bSA = await launch()
+    try {
+        const pageSA = await openGame(bSA, { url: URL, viewport: { width: 1280, height: 720 }, hook: '__cometHDTest', wait: 500 })
+        await pageSA.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await pageSA.keyboard.press('KeyX')
+        await pageSA.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await pageSA.evaluate(() => { window.__cometHDTest.game().count = 1 })
+        const { TRACK: TSA, wallLatAt: WALSA } = await import('../src/games/CometDrift/track.js')
+        const iSA = 460
+        const pSA = TSA.pts[iSA]
+        const sideSA = pSA.k > 0 ? 1 : -1
+        const latSA = WALSA(iSA, sideSA) - 6
+        const nxSA = Math.cos(pSA.a + Math.PI / 2) * sideSA
+        const nySA = Math.sin(pSA.a + Math.PI / 2) * sideSA
+        await pageSA.evaluate(({ x, y, a, idx }) => {
+            const P = window.__cometHDTest.game().karts[0]
+            P.x = x; P.y = y; P.a = a; P.idx = idx; P.hint = idx; P.v = 7
+            P.spinT = 0; P.driftT = 0; P.boostT = 0; P.offroad = false
+        }, { x: pSA.x + nxSA * latSA, y: pSA.y + nySA * latSA, a: pSA.a, idx: iSA })
+        await pageSA.keyboard.down('ArrowUp')
+        const runSA = await pageSA.evaluate(() => new Promise((res) => {
+            const t = window.__cometHDTest
+            const out = []
+            let n = 0
+            const s = () => {
+                const g = t.game()
+                const P = g.karts[0]
+                const nd = t.kartNdc()
+                const seat = t.cameraSeat()
+                out.push({ y: nd.y, off: !!P.offroad, spin: P.spinT, lift: seat.pos[1] - seat.roadY, lat: P.lat })
+                n++
+                if (n >= 200) { res(out); return }
+                requestAnimationFrame(s)
+            }
+            requestAnimationFrame(s)
+        }))
+        await pageSA.keyboard.up('ArrowUp')
+        const onLine = runSA.slice(0, 40).filter((s) => !s.off)
+        const grind = runSA.filter((s) => s.off && s.spin === 0)
+        const worstOn = onLine.length ? Math.min(...onLine.map((s) => s.y)) : 0
+        const worstGrind = grind.length ? Math.min(...grind.map((s) => s.y)) : 0
+        const maxLift = grind.length ? Math.max(...grind.map((s) => s.lift)) : 0
+        ok(onLine.length >= 20 && worstOn >= -0.62, `the on-line seat keeps its shipped composition (${onLine.length} frames, worst NDC y ${worstOn.toFixed(2)} — the blend is the identity here)`)
+        ok(grind.length >= 40 && maxLift > 1.0, `the grind seat engages the eye lift (${grind.length} off-line frames, lift peak ${maxLift.toFixed(2)}u above the road — the window is real)`)
+        ok(worstGrind > -0.78, `the lifted eye looks DOWN at the kart on the wall-ride seat (worst NDC y ${worstGrind.toFixed(2)}; the pre-fix build read -0.86 and lost the kart at 2.5 s of grind)`)
+    } finally {
+        await bSA.close()
+    }
 }
 
 // ---- #502 item 4: HD banking cue ----------------------------------------------------
@@ -4104,5 +4181,5 @@ console.log('floor vs elevation (#718 — nothing drives under the sand):')
 }
 
 console.log(`\ncometdrifthdcheck: ${pass} pass, ${fail} fail`)
-if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat || coursemutat) process.exit(fail > 0 ? 0 : 1)
+if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat || coursemutat || seataimmutat) process.exit(fail > 0 ? 0 : 1)
 process.exit(fail > 0 ? 1 : 0)

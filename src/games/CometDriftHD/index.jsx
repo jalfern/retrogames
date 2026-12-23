@@ -1478,8 +1478,24 @@ export default function CometDriftHD() {
             // wider than any miss the slit shows them). Horizontal only: the
             // vfov is pinned, so the vertical axis law is shipped, invariant.
             let lookX = hx + fx0 * 11
-            const lookY = hp + 0.95 + camLift * 0.5
+            let lookY = hp + 0.95 + camLift * 0.5
             let lookZ = hz + fz0 * 11
+            // Round-9 scout (#10236): the lifted eye's sink law. When the eye
+            // rides above the wall top (camLift engaged) and the kart is off
+            // the line band — the berm / wall-ride seat — the shipped
+            // look-ahead pitches the kart to the frame's bottom edge (measured
+            // NDC y -0.86 mid-grind, and fully out of frame at 2.5 s of it:
+            // scout frames 08-wall / 21-wall-1). Blend the look height down
+            // toward the kart's own column by the lift's fraction so the
+            // lifted eye looks down AT the kart instead of over it. Spin is
+            // excluded (the #8542/#9866 spin seat is shipped law); on the line
+            // camLift sits at zero and the term is the identity. The crest
+            // law and the phone-frame hole stay untouched (#8624 waits on
+            // Jon's real-device pass for those).
+            if (camLift > 0.3 && P.spinT === 0 && (P.offroad || Math.abs(P.lat) > clampPx)) {
+                const f = Math.min(1, camLift / 2)
+                lookY += (hp + 0.55 - lookY) * f
+            }
             const eyeX = camera.position.x; const eyeZ = camera.position.z
             const kx = hx - eyeX; const kz = hz - eyeZ       // the kart's column, horizontal
             const ax = lookX - eyeX; const az = lookZ - eyeZ // the axis, horizontal
