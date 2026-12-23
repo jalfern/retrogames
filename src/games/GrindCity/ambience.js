@@ -1966,6 +1966,36 @@ export const BAND_COLLIDERS = [
     }),
 ]
 
+// ── #10454 L11 — THE FOREGROUND FADES: the rider corridor's column table ──────
+// The fade law (camrig.js corridorHits) asks what is DRAWN between lens and
+// rider — so these columns carry the kits' own drawn dimensions with NO
+// CAM_PROP_SLACK/CAM_WALL_SLACK padding: the padding is the body's keep-off
+// budget, and padding the occlusion test is the measured false positive that
+// scoped #9354's mid-line cap (a post that occluded nothing pulled the park
+// lens in to a close-up). Single source, the same law as every refusal set:
+// painted == faded. The five kits the plaza/street runs ride — the judged
+// runs' ground (#10454 measured its occluders on flat and line); other
+// stages' kits join the table the day a judged run rides them. Bollards carry
+// no PROP_TOP entry — art.js:5603-5606 draws the post 0.75 under a cap at
+// 0.89, cited here. `entry` keeps the kit object the art.js walk drew FROM, so
+// the render side can bind a drawn group to its column by identity, never index.
+const FADE_BOLLARD = { r: 0.11, top: 0.89 }
+const fadeCol = (k, foot, top) => {
+    const s = k.s || 1
+    const polar = k.x === undefined
+    const x = polar ? Math.cos(k.a) * k.r : k.x
+    const z = polar ? Math.sin(k.a) * k.r : k.z
+    let f = foot[k.kind], t = top[k.kind]
+    if (f === undefined && k.kind === 'bollard') { f = FADE_BOLLARD.r; t = FADE_BOLLARD.top }
+    if (f === undefined || t === undefined) return null
+    const y0 = polar ? (k.r < 52 ? 0.02 : 0) : parkHeight(x, z)
+    return { entry: k, kind: k.kind, x, z, r: f * s, y0, y1: y0 + t * s }
+}
+export const FADE_PROPS = [
+    ...STREETLINE_KIT, ...PLAZA_BAND_KIT, ...PLAZA_LINE_KIT, ...PLAZA_CORRIDOR_KIT,
+].map((k) => fadeCol(k, PROP_FOOTPRINT, PROP_TOP)).filter(Boolean)
+    .concat(STREET_KIT.map((k) => fadeCol(k, BAND_FOOTPRINT, BAND_TOP)).filter(Boolean))
+
 // ── #9078 — THE SURROUNDS AND THE CROWD, as keep-off volumes the rig reads ───
 // The L7/L8 law one rung wider, same single-source law: painted == dodged. The
 // map-edge haze bank is the mist cylinder art.js stands (its haze mesh reads
