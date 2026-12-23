@@ -196,6 +196,11 @@ const paintFighter = (state, stateT = 3) => ({
     for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('three lives and no more: the run GAME OVERs on the last one', gs.mode === 'gameover', `mode=${gs.mode} lives=${gs.billy.lives}`)
 }
+{ // #10252 (scout round 16, slot b): the cabinet's spawn order — P1 left, P2 right
+    const gs = makeGame(1, { coop: true }) // the live default seat: the CPU partner walks beside Billy
+    r.check('#10252 the cabinet\'s spawn order: Billy (P1, blue) walks left of Jimmy (P2, red)',
+        gs.billy.x < gs.jimmy.x && gs.billy.x === 24 && gs.jimmy.x === 40, `billy=${gs.billy.x} jimmy=${gs.jimmy.x}`)
+}
 { // #8969 the cabinet's meter: five units, slices not the bank
     const gs = makeGame(3)
     gs.billy.inv = 0
@@ -2770,9 +2775,9 @@ console.log('p2 pad seat (#2860)')
     const fresh = makeGame(7, { coop: true })
     r.check('#2891 the movie consumes nothing from the seeded stream — rng word and id counter untouched',
         a.gs.rngState === fresh.rngState && a.gs.nextId === fresh.nextId, `rng=${a.gs.rngState}/${fresh.rngState} nextId=${a.gs.nextId}/${fresh.nextId}`)
-    r.check('#2891 spawn truth after the curtain — seats at 40/24 on the walk line, fresh i-frames, wave 0, stage 1, tick rewound to 0',
-        a.gs.intro === null && a.gs.tick === 0 && a.gs.billy.x === 40 && a.gs.billy.y === INTRO.walkY &&
-        a.gs.billy.state === 'idle' && a.gs.billy.inv === CFG.respawnIFrames && a.gs.jimmy.x === 24 &&
+    r.check('#2891 spawn truth after the curtain — seats at 24/40 on the walk line (the cabinet\'s order, #10252: P1 left), fresh i-frames, wave 0, stage 1, tick rewound to 0',
+        a.gs.intro === null && a.gs.tick === 0 && a.gs.billy.x === 24 && a.gs.billy.y === INTRO.walkY &&
+        a.gs.billy.state === 'idle' && a.gs.billy.inv === CFG.respawnIFrames && a.gs.jimmy.x === 40 &&
         a.gs.enemies.length === 0 && a.gs.waveIdx === 0 && a.gs.stage === 1 && a.gs.mode === 'play',
         `tick=${a.gs.tick} x=${a.gs.billy.x} lives=${a.gs.billy.lives}`)
     const solo = mkRun(7)
@@ -2782,7 +2787,7 @@ console.log('p2 pad seat (#2860)')
     // skip law
     const sk = mkRun(7, { coop: true, skipAt: 40 })
     r.check('#2891 any input after the grace beat lifts the curtain — and lands clean on spawn truth',
-        sk.gs.intro === null && sk.gs.tick <= 41 && sk.gs.billy.x === 40 && sk.gs.enemies.length === 0 && sk.ev.includes('stage'),
+        sk.gs.intro === null && sk.gs.tick <= 41 && sk.gs.billy.x === 24 && sk.gs.enemies.length === 0 && sk.ev.includes('stage'),
         `tick=${sk.gs.tick} x=${sk.gs.billy.x}`)
     r.check('#2891 a skipped movie is equally residue-free — hash parity with the plain stage',
         stateHash(sk.gs) === stateHash(makeGame(7, { coop: true })), `hash=${stateHash(sk.gs)}`)
@@ -2898,6 +2903,7 @@ console.log('p2 pad seat (#2860)')
     const knockRig = (seed, verb, kind = 'williams', extra = {}) => {
         const gs = makeGame(seed)
         gs.billy.inv = CFG.respawnIFrames
+        gs.billy.x = 160 // mid-stage: the shove law is tested where both sides have room, not at the spawn corner (#10252 moved the seat)
         const e = mk(kind, extra.x ?? gs.billy.x + (extra.left ? -14 : 14), extra.y ?? gs.billy.y,
             { hp: 30, attackCooldown: 9999, castCooldown: 99999 })
         gs.enemies.push(e)
@@ -2937,6 +2943,7 @@ console.log('p2 pad seat (#2860)')
     { // the spin boots both ways — and shoves both ways
         const gs = makeGame(53)
         gs.billy.inv = CFG.respawnIFrames
+        gs.billy.x = 160 // mid-stage: the outward shove needs room on both sides (#10252 moved the seat to the corner)
         const L = mk('williams', gs.billy.x - 16, gs.billy.y, { hp: 30, attackCooldown: 9999, face: 1 })
         const R = mk('williams', gs.billy.x + 16, gs.billy.y, { hp: 30, attackCooldown: 9999 })
         gs.enemies.push(L, R)
@@ -5959,6 +5966,17 @@ const defuseConsent = async (page) => {
     r.check('#7775 browser: the heave bites — the drum costs a life through the real key path',
         bit, bit ? 'lives paid' : 'timeout — the drum never landed')
 
+    // #10252: leg A's drum left the seat on the boards — the #2874 knockdown
+    // beat drops him where he fell for 36 ticks, then the remount law sets him
+    // back at camX+30. B1's runway below is only real on a STANDING seat: read
+    // pb mid-knock and the giant spawns over a corpse, the remount overwrites
+    // the 32px shift, and the pair lapses the cooldown at adx 30 — under the
+    // charge window's 40 floor, and the read never comes. The wait is bounded
+    // and reports, the same contract as the curtain above.
+    const stood = await waitOr(() => { const p = window.__ddTest.probe(); return p.billyState === 'idle' && p.knock === 0 }, 6000)
+    r.check('#7775 browser: the seat stands before the giant\'s runway — the knockdown remount (#2874) lands first',
+        stood, stood ? 'billy idle on his feet' : 'timeout — the seat never stood')
+
     // Leg B1 — the green giant's shoulder, his own clean street. The charge
     // is a short window (two telegraph beats, then the run ends on contact),
     // so a sticky sampler watches for it; exact state match — a substring test
@@ -5966,11 +5984,12 @@ const defuseConsent = async (page) => {
     // the law made visible: his setup attackCooldown is 40 ticks, and the bare
     // +80 spawn lets him walk into grab range before the cooldown expires —
     // the charge window [40,150] closes behind him and the read never comes.
-    // Billy 32px WEST of the spawn point leaves the pair at adx 112 when the
-    // cooldown lapses: mid-window with margin to spare. lives:3 — leg A's drum
-    // legitimately spent a life (and the roper's fist followed), and in solo
-    // Billy is the only body that eats the hits: a game-over mid-window
-    // freezes the crowd before the charge ever reads.
+    // Billy 32px WEST of where he stands leaves the pair opening at adx 102
+    // (giant at billy.x+80=110, Billy clamped to 8); the giant's walk leaves
+    // them mid-window (~adx 58) when the cooldown lapses: margin to spare.
+    // lives:3 — leg A's drum legitimately spent a life (and the roper's fist
+    // followed), and in solo Billy is the only body that eats the hits: a
+    // game-over mid-window freezes the crowd before the charge ever reads.
     await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, clearBarrels: true, inv: 0, lives: 3 }))
     const pb = await page.evaluate(() => window.__ddTest.probe())
     await page.evaluate(() => window.__ddTest.setup({ mibobo: true }))
@@ -6294,7 +6313,7 @@ const defuseConsent = async (page) => {
     try { await page.waitForFunction(() => window.__ddTest.probe().intro === -1, { timeout: 8000 }); lifted = true } catch {}
     const p2 = await page.evaluate(() => window.__ddTest.probe())
     r.check('#2891 browser: the crime is named, the curtain lifts on a clean stage — cast gone, seat home, mode play',
-        captionSeen && lifted && p2.enemies === 0 && p2.x === 40 && p2.mode === 'play',
+        captionSeen && lifted && p2.enemies === 0 && p2.x === 24 && p2.mode === 'play',
         `caption=${captionSeen} lifted=${lifted} enemies=${p2.enemies} x=${p2.x}`)
     await page.keyboard.down('ArrowRight')
     await page.waitForTimeout(500)
@@ -6332,7 +6351,7 @@ const defuseConsent = async (page) => {
     await page2.waitForTimeout(400)
     const np = await page2.evaluate(() => window.__ddTest.probe())
     r.check('#2891 browser: ?nointro=1 declines the movie at the cabinet — straight to the street',
-        np.screen === 'play' && np.intro === -1 && np.x === 40, `screen=${np.screen} intro=${np.intro} x=${np.x}`)
+        np.screen === 'play' && np.intro === -1 && np.x === 24, `screen=${np.screen} intro=${np.intro} x=${np.x}`)
     await page2.close()
     r.check('#2891 browser: skip/cancel legs ran with zero page errors', errs.length === 0, errs.join(' | ') || 'clean')
 }
@@ -6507,7 +6526,7 @@ const defuseConsent = async (page) => {
         proto.fillRect = function (x, y, w, h) {
             const cs = String(this.fillStyle)
             if (cs === '#ffffff' && y >= 19 && y + h <= 26 && x >= 254 && x + w <= 266) window.__tagWhite++
-            if (cs === '#e8e8ec' && w === 8 && h === 8 && y > 40 && x >= 28 && x <= 48) window.__headMin = Math.min(window.__headMin, x)
+            if (cs === '#e8e8ec' && w === 8 && h === 8 && y > 40 && window.__seatX !== undefined && x >= window.__seatX - 14 && x <= window.__seatX + 2) window.__headMin = Math.min(window.__headMin, x)
             return ofill.apply(this, arguments)
         }
         const oscale = proto.scale
@@ -6549,7 +6568,15 @@ const defuseConsent = async (page) => {
         ps >= 1, `squash=${ps}`)
     // item 3: the strut walks — while flourish rides, the head rect (8x8 of
     // gi white) must paint at least 2 px behind the seat's logical edge.
-    await page.evaluate(() => { window.__headMin = 999; return window.__ddTest.setup({ billyFlourish: 20 }) })
+    // #10252: the sampler window rides the seat's screen x, not a hardcoded
+    // band — the spawn moved to 24, and a fixed [28,48] window read the
+    // partner's idle head instead of Billy's strutting one.
+    await page.evaluate(() => {
+        window.__headMin = 999
+        const p = window.__ddTest.probe()
+        window.__seatX = Math.round(p.x - p.cam)
+        return window.__ddTest.setup({ billyFlourish: 20 })
+    })
     await page.waitForTimeout(450)
     const pd = await page.evaluate(() => {
         const p = window.__ddTest.probe()
