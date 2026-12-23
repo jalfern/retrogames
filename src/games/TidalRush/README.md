@@ -4641,3 +4641,49 @@ Ruled out by play, recorded so round 9 does not re-hunt them:
 - Round 7's ruled-out list stands unchanged (#6790 corner hulls, #10005/#9884
   spray, #9920 stripe rows, portrait start-stack, the fixed-stick grip law,
   #290 pad-on-desktop).
+
+## Honest gaps — scout round, slot a (#10249, 2026-12-22)
+
+Scout pass: desktop SUNNY leg to the finish sheet on real keys, desktop STORM
+leg across two squall fronts, phone 390×844 portrait and 844×390 landscape on
+trusted CDP touch; attract frames for both bays, countdown reds and GO, a
+storm-front catch at 12% and 55%, lightning strikes caught on camera. Four
+driver runs, zero pageerrors. Found 2, built both (render-only):
+
+- **The storm's lightning ate the bay masthead.** sim.js strikes every 5–14 s
+  and the flash paints the whole bay white for ~0.3 s (#3348's sanctioned
+  drama). The masthead — the race's own title line — was bare pale text on the
+  sky, so every strike swallowed it while the scrimmed chips (rule, score,
+  speed) kept reading. Caught on camera at squall 56%: masthead gone, trick
+  card washed. Built: the masthead wears the pop line's hard-shadow idiom (a
+  1 px black offset plus a soft dark glow), so it reads on the dark storm sky
+  AND on a flash-lit white one. Proof: the squall-56% frame (before, masthead
+  invisible) vs `22-storm-flash-*.png` (after, masthead reading through the
+  strike).
+- **The portrait attract tagline orphaned its last word.** At 390 px the race
+  tagline wrapped as "… 3 LAPS · ◀ ▶ TO / PICK" — one word alone on its own
+  line under the chip stack, on every portrait visit. Built: `text-balance`
+  splits the two lines evenly at phone width and is a no-op once the line
+  fits, so desktop is untouched. Proof: the portrait attract frame (before)
+  vs `21-portrait-attract-balanced.png` (after).
+
+Ruled out this round (do not re-hunt):
+
+- The attract's dusk sky in both bays — the intentional menu mood, not a
+  weather bug (sunny has no rain, storm carries streaks, same sky law).
+- The "green dome" in the portrait frames — a rock islet with a gate buoy's
+  mast and bead peeking behind it; scenery in the #6790 family.
+- The dark bar mid-screen on a landscape phone — the sprint bar riding 8 px
+  above the pad band (#8775(b)'s measured law), not a floating HUD orphan.
+- SPIN missing from the race-start legend and the AIR card — taught by the
+  attract tagline ("HIT A CREST · HOLD SPIN · BANK THE TRICK"), the registry
+  controls list and the pause card; the legend is a ~5 s plate (#9868).
+- The rule chip's clauses re-ordering mid-race — the ▶ arrow marks the NEXT
+  gate, not a rule change.
+- The rock islet hiding the player's own hull at the ram moment — WR64's
+  rocks occlude the same way at chase distance, and the RAMMED toast carries
+  the toll.
+- Round 8's ruled-out list stands (portrait chip second clause, storm-frame
+  chip fades, #6790 corner hulls, #10005/#9884 spray, #9920 stripe rows,
+  portrait start-stack, fixed-stick grip law, #290 pad-on-desktop,
+  rider-ink chips).

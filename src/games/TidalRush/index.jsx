@@ -3465,7 +3465,19 @@ const TidalRushGame = () => {
                     edge lands ≈ 12+24px down, so the 8px law holds) and the bay
                     label never sits under it. */}
                 <div ref={setHud('mid')} data-hud="mid" className="absolute flex flex-col items-center text-center" style={{ top: `calc(${chipDocked ? 2.75 : 0.5}rem + var(--sat, 0px))`, left: 'var(--sal, 0px)', right: 'var(--sar, 0px)' }}>
-                    <div ref={setHud('bay')} className="text-[10px] tracking-[0.35em] mb-1" style={{ color: '#bfe9ff' }}>SUNNY BAY</div>
+                    {/* #10249 scout r9: the bay masthead was bare pale text on
+                        the sky — and the storm's lightning (sim.js: a strike
+                        every 5–14 s, flash decaying in ~0.3 s) paints the whole
+                        bay white for that beat (#3348's drama, sanctioned).
+                        For the length of a strike the masthead — the race's own
+                        title line — vanished into the flash while the scrimmed
+                        chips (rule, score, speed) kept reading. The pop line
+                        already carries the hard-shadow idiom (#6861's family);
+                        the masthead wears it too: a 1 px black offset plus a
+                        soft dark glow, so the line reads on the dark storm sky
+                        AND on a flash-lit white one. Render-only — the sim
+                        never sees a textShadow. */}
+                    <div ref={setHud('bay')} className="text-[10px] tracking-[0.35em] mb-1" style={{ color: '#bfe9ff', textShadow: '1px 1px 0 rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.75)' }}>SUNNY BAY</div>
                     {/* #6301 item 3: the sea-state meter — the swell the hull
                         actually feels (front-mixed dominant amp, the same law
                         stateOf publishes), sunny as the baseline. Calm reads a
@@ -3705,7 +3717,12 @@ const TidalRushGame = () => {
                             </div>
                         )
                     })()}
-                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ MODE · ◀▶ COURSE` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
+                    {/* #10249 scout r9: at 390 px portrait the race tagline
+                        wrapped as "… 3 LAPS · ◀ ▶ TO / PICK" — one orphan word
+                        on its own line under the chip stack. text-wrap: balance
+                        splits the two lines evenly at phone width and is a
+                        no-op once the line fits (desktop unchanged). */}
+                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 text-balance mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ MODE · ◀▶ COURSE` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
                     <AttractMessage className="mb-4 text-cyan-50/85" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
                 </div>
