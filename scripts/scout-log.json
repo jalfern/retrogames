@@ -47,7 +47,7 @@
   "Arkanoid": {
     "last": "2026-12-15T15:10:00Z",
     "found": 3,
-    "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets — the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
+    "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets \u2014 the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
     "last": "2026-12-22T19:03:21Z",
@@ -123,12 +123,12 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-22T18:55:00Z",
+    "last": "2026-12-22T23:32:05Z",
     "found": 2,
-    "note": "scout (COMET DRIFT HD round 6, #10094, slot d): played as a player - attract live (tick 300/5s, webgpu+bloom), course tour all four from the title, organic desktop win from P7 on real keys (pure-pursuit + drift ladder, 1:45.17, SPLITS 27.5/25.0/25.0/24.7, rivals frozen a lap back at the flag), pause card, prover (Y) full race P2->P1 by lap 3, phone 390x844 + 844x390 tap-to-start and left-half stick (the pad-bar dead zone that ate the first probe's touches is the conventional stick-left/chips-right split, not a gap - elementFromPoint names the fixed left-half surface). found 2: the single-race end card shows no field classification (cup panels have the table; the sim freezes at the player's flag so the order is stable and the card shows none of it) - BUILT this round; and no wrong-way feedback when a spin leaves the player driving backwards (no wrongway law in HD or twin). Ruled out by play, not filed: rival field strength (pack racing on lap 1 in the prover frame; the overtake-from-P7 design holds), records (BEST row + top-3 + flash exist), phone stick (works on the left half), attract demo (live).",
+    "note": "scout (COMET DRIFT HD round 7, #7294 rotation, slot e): played as a player - attract live (diorama karts move, tick 152->206), four-course chevron tour from the title, manual start + countdown, 100 s organic desktop run on real keys (pure pursuit + drift ladder, P1 through lap 3), pause card, prover (Y) full race (P3->P1 by lap 3, seven-row end board, 1:36.95), cup arm leg 1, phone 390x844 + 844x390 (tap-to-start, left-half stick steers and throttles, kart stays in frame worst|x| 0.46, zero page errors). found 2: the GO! callout re-fires at the head of every lap (the crossing law re-arms lapStart on every line pass, sim.js:789-790; scout frame LAP 3/4 at 0:00.05 with GO! blazing mid-race) - BUILT this round (#10184); and the end card's lap clock keeps running behind the frozen results while the course-name row clips at the scrim edge (#10187). Ruled out by play or ownership, not filed: portrait wall-pin occlusion (the #8624 burial family - a drive-reachable witness, recorded there), slipstream invisibility and the missing final-lap callout (absent from the original lineage - players cannot miss what they were never taught; not a readability lie), phone stick/HUD/cup leg/end board (all working), drift rubber (#6020 shipped, twin README note stale), structure lettering (wording, recorded residual).",
     "issues": [
-      "#10009",
-      "#10094"
+      "#10184",
+      "#10187"
     ]
   },
   "ArmorOptional": {
