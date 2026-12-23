@@ -4034,12 +4034,29 @@ if (!SKIP_BROWSER) {
         const latSA = WALSA(iSA, sideSA) - 6
         const nxSA = Math.cos(pSA.a + Math.PI / 2) * sideSA
         const nySA = Math.sin(pSA.a + Math.PI / 2) * sideSA
+        await pageSA.keyboard.down('ArrowUp')
+        await new Promise((r) => setTimeout(r, 900))
+        // the on-line window samples FIRST, at speed, before the teleport —
+        // a kart already seated in the band has no on-line frames left
+        const runA = await pageSA.evaluate(() => new Promise((res) => {
+            const t = window.__cometHDTest
+            const out = []
+            let n = 0
+            const s = () => {
+                const g = t.game()
+                const P = g.karts[0]
+                out.push({ y: t.kartNdc().y, off: !!P.offroad, spin: P.spinT })
+                n++
+                if (n >= 40) { res(out); return }
+                requestAnimationFrame(s)
+            }
+            requestAnimationFrame(s)
+        }))
         await pageSA.evaluate(({ x, y, a, idx }) => {
             const P = window.__cometHDTest.game().karts[0]
             P.x = x; P.y = y; P.a = a; P.idx = idx; P.hint = idx; P.v = 7
             P.spinT = 0; P.driftT = 0; P.boostT = 0; P.offroad = false
         }, { x: pSA.x + nxSA * latSA, y: pSA.y + nySA * latSA, a: pSA.a, idx: iSA })
-        await pageSA.keyboard.down('ArrowUp')
         const runSA = await pageSA.evaluate(() => new Promise((res) => {
             const t = window.__cometHDTest
             const out = []
@@ -4057,7 +4074,7 @@ if (!SKIP_BROWSER) {
             requestAnimationFrame(s)
         }))
         await pageSA.keyboard.up('ArrowUp')
-        const onLine = runSA.slice(0, 40).filter((s) => !s.off)
+        const onLine = runA.filter((s) => !s.off)
         const grind = runSA.filter((s) => s.off && s.spin === 0)
         const worstOn = onLine.length ? Math.min(...onLine.map((s) => s.y)) : 0
         const worstGrind = grind.length ? Math.min(...grind.map((s) => s.y)) : 0
