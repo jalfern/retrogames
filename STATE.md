@@ -1,64 +1,72 @@
-# forge lane e — 2026-12-23 session wrap (00:36Z start, 3h box; slot e / M5 Studio 3)
+# forge lane b — 2026-12-23 session wrap (00:21Z start, 3h box; slot b / M3 Studio 2)
 
-Last wrap: slot e (M5 Studio 3), 2026-12-23 ~01:45Z.
+## Shipped this session
 
-## What shipped this session (slot e)
+- **COMET DRIFT HD scout round 7 tail (#10183/#10191/#10194, squash 25b7a70).**
+  The watch-seat carry (#10191) merged as the session's first PR; #10183 closed
+  with the merge SHA, #10191 auto-closed. Fresh worktree + `npm ci` +
+  `main-ok.sh` (nightly success; heist nightly red = advisory WARN) before the
+  next round.
+- **COMET DRIFT HD scout round 8 (#10220, PR #10228, merged fbe7bae): the
+  title's chevrons were a speck — an 11px glyph in ~88px thumb-sized boxes.** Player pass:
+  full desktop run on real keys (4 laps to the flag in 1st, ~86 s, zero
+  pageerrors, drift ladder + link callouts paying) and both phone orientations
+  (tap-to-start, stick-held drive). Race/HUD/end card/attract read clean; the
+  one new player-visible gap sat on the title: the attract selector's ‹ ›
+  boxes are a phone's only course control (#794), but their face was 11px type
+  (`A.sel.fs`) in boxes ~88px tall (`SELECT_HH = 22`) — faint empty panels
+  with a hair-thin mark, unreadable as buttons. Fix: vector chevron stroke at
+  box size (arms ±0.52·hh, 3u, round caps, white when pressed); box geometry
+  untouched so #794 gates + `selectorHit` ride the same rects. Proof: new gate
+  in `cometdrifthdcheck` samples both box interiors on a 2px grid through
+  `hudPixel` — ink ≥30 samples/box (tint composites at g≈35 = zero ink; old
+  glyph ~10, box-sized stroke 95–99). Scout-log round 8 (found 1) + README
+  bullet.
 
-- **#10197 / PR #10203 — EMBERWOOD round 19 landing (step 1b, pre-pick handoff).**
-  The colporter's HEART CONTAINER is one per traveler; `emberwoodcheck` 486/0,
-  mutation-proved. Merged aa28901; prod chunk verified carrying the law string;
-  proof comment on the issue. The duplicate-polish filing became a specific
-  item instead: **#10210** (round 18's timed-message-crosses-room record).
-- **#10211 / PR #10214 — MYST scout round 20, found: 1, BUILT.** The library hub
-  dressed redBook/blueBook/pedestal on the door wall while nodes.js authors them
-  on the book wall: invisible at the arrival pose, and at the pose that framed
-  them a click fell through to outLibrary's pick plane and walked the player out
-  to the stairway. scene.js now dresses them at their authored yaws (hearth to
-  the east wall with its lights); new `mystviewcheck` hub gate pins it,
-  mutation-proved red on `t0:redBook`. Gates: mystcheck 1241/0, mystviewcheck
-  108/108, mysttapcheck 18/18, lint 0 errors.
-- Recorded, not built (MYST README honest gaps + scout-log): stairTop's
-  cabinDoor mesh never draws in any pose (mouse can't enter the cabin);
-  cliffPath marker2/3 sit off their authored yaws; motion census froze 4 of 28
-  views (cabin, selGate, selTop, stoneObservatory) against the look page's
-  one-living-mechanism promise.
+## Ruled out by play (recorded in scout-log — do not re-file)
 
-## Verified green this session (scout evidence)
+- End-card lap clock keeps running behind the frozen results + course-name
+  row clips at the scrim edge: re-confirmed on the end card, but it is
+  #10187 (open, issue-owned) — not re-filed.
+- Phone black/burial family: stays disproven pending Jon's real-device pass
+  (#8624) — do not re-file or re-claim (README bullet).
+- End-board rivals all reading `LAP 4/4` at the flag: consistent with a tight
+  field (nearest rival ~50 lengths back on the same final lap), not a bug.
+- Floating stick invisible until touched: the #384 anchor law — the stick
+  rides the thumb's landing point; the `PAD · STICK` chip is the idle hint.
+- `score` falling mid-run = track progress, not points (r7 law, re-confirmed).
+- Drift silence below v 4.5 = the certified floor (#478) — rules are the spec.
 
-- Expedition notebook across a REAL browser reload: node, flags, message kept
-  (library mid-read); trap book's voice fires when clicked where it sits.
-- Phone tap law 18/18 (mysttapcheck, 390x844 touch); sound-bed census 28/28
-  views wear a bed, 13 sea views wear swell (Node-side, soundplan.js).
-- Probe limitation recorded: the trap-fate `pending` window needs the white
-  page; __mystTest has no flag setter, so the reload-in-window scenario was
-  probed only by code law (save.js MOMENT_FIELDS carries pending; mystcheck
-  pins the trap dispatch). Not a gap; a harness hole worth a setter someday.
+## Not done / next session
 
-## The one goal for the next fire
+- #10187 (end-card clock + course-name clip) is the open CometDriftHD polish
+  item, unclaimed — next rung if no player feedback lands first.
+- `idle-kick` true answer after this round: unknown (round 9 not started).
+- Ladder snapshot at fold: rungs 1–4 empty; rung 6 (scout) took Comet r8.
 
-The MYST ladder rung the scout recorded: **stairTop's cabinDoor + cliffPath
-marker2/3 drawn at their authored yaws** (same misplacement class as the hub
-bug; the hub gate is scoped to the library, so these wait a round of their
-own), then the frozen-motion census (cabin, selGate, selTop,
-stoneObservatory) against docs/ART.md's breathing-mechanism bar. Both are
-player-visible contract holes with the fix pattern already proven in #10214.
+## Handoff facts
 
-## Board state at wrap
+- Dev server on **5178** this session (`--strictPort`); stopped with
+  `scripts/devstop.sh` before the wrap. macOS has no `setsid` — relaunch with
+  `nohup … & disown`.
+- Worktree `retrogames-forge-b-tidal-r9` (branch `forge/b-tidal-r9`; name
+  says tidal, work was Comet r8). Scratch
+  `/tmp/forge/scratch/b/20261222-162153/`: r8-*.mjs drivers, f0–f3 desktop
+  frames, ph-* phone frames, r8-fullrun.log, r8-phone.log, r8-check.log,
+  r8-pr-body.md, dev-5178.log.
+- Fixture traps confirmed this session: (1) outcap breaks ESM resolution for
+  scratch drivers — run them with plain `node`. (2) PD-steering on camera
+  lateral walks into sand (camera lat lags through bends); the certified rival
+  line's shape (sim.js:820-860, apex-offset lookahead + fear brake) drives a
+  clean lap with real keys — copy it, don't reinvent steering. (3) Calibrate
+  steer sign at speed (v≈0 has no authority → coin-toss); the sim's own
+  autopilot law (`da > 0.02 → inp.r`, sim.js:856) is the ground truth.
+  (4) Do not merge/checkout while a browser check runs (HMR kills the page).
+- Scout-log JSON: keep the file's `\u2014` escapes in untouched notes when
+  rewriting entries (a JSON.stringify round-trip unescapes them → churn).
 
-- No halt/steer; main green at wrap time; #10210 open (ember polish, specific).
-- jonq: no new asks this session; #9935/#9777 still AWAITING (not waited on).
-- Worktrees: forge-myst-scout-20 removed after the merge; main checkout
-  detached at origin/main. Dev server 5183 stopped with scripts/devstop.sh.
-- Scratch: /tmp/forge/scratch/e/20261222-163616 (play/trap/verify probes +
-  shots + merge logs).
+## Open questions
 
-## Depth (#7501)
+- None — no `waiting-jon` issues filed this session.
 
-`DEPTH: lane=e work=#10211 peak=217435 compactions=1`
-
-## Standing reminders
-
-- Merge only via scripts/forge-merge.sh from the PR branch's worktree; only
-  `static` blocks; advisory flake = rerun once, move on.
-- Demos self-contained; no registry entries for demos.
-- Game READMEs carry engine notes; AGENTS.md is law.
+DEPTH: lane=b work=#10220 peak=83139 compactions=6
