@@ -111,10 +111,28 @@ const SideRails = ({ theme = 'dark' }) => {
                 ...(right ? { right: 0 } : { left: 0 }),
                 [right ? 'borderLeft' : 'borderRight']: `1px solid ${dark ? '#4c3a22' : '#c9b48d'}`,
                 background: [
-                    'repeating-linear-gradient(92deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 2px, transparent 2px, transparent 7px)',
+                    // #10295 grain figure: two hairline passes at mismatched angles
+                    // (91/89deg) and periods (6px fine + 27px soft bands) interfere
+                    // into long uneven streaks — the old single 2px/7px screen-door
+                    // read as a painted border, not wood.
+                    `repeating-linear-gradient(91deg, rgba(0,0,0,${dark ? '0.14' : '0.08'}) 0px, rgba(0,0,0,${dark ? '0.14' : '0.08'}) 1px, transparent 1px, transparent 6px)`,
+                    `repeating-linear-gradient(89deg, rgba(0,0,0,${dark ? '0.09' : '0.06'}) 0px, rgba(0,0,0,${dark ? '0.09' : '0.06'}) 3px, transparent 3px, transparent 27px)`,
+                    // copper sheen (#4688 recipe, kept as-is)
                     `repeating-linear-gradient(${right ? 92 : 88}deg, ${dark ? 'rgba(214,171,113,0.05)' : 'rgba(122,90,50,0.07)'} 0px, ${dark ? 'rgba(214,171,113,0.05)' : 'rgba(122,90,50,0.07)'} 1px, transparent 1px, transparent 9px)`,
+                    // #10295 plank joints: two seams with a value break — a dark
+                    // reveal line plus a one-step light lip under it — so the board
+                    // reads as three planks, not one slab (the #4688 screws pin the
+                    // outer two; positions stay as the recipe set them).
+                    `linear-gradient(180deg, transparent 0%, transparent 33.8%, ${dark ? 'rgba(0,0,0,0.55)' : 'rgba(120,90,50,0.35)'} 33.8%, ${dark ? 'rgba(0,0,0,0.55)' : 'rgba(120,90,50,0.35)'} 34.4%, ${dark ? 'rgba(238,220,186,0.10)' : 'rgba(255,255,255,0.55)'} 34.4%, ${dark ? 'rgba(238,220,186,0.10)' : 'rgba(255,255,255,0.55)'} 35%, transparent 35%, transparent 67.2%, ${dark ? 'rgba(0,0,0,0.55)' : 'rgba(120,90,50,0.35)'} 67.2%, ${dark ? 'rgba(0,0,0,0.55)' : 'rgba(120,90,50,0.35)'} 67.8%, ${dark ? 'rgba(238,220,186,0.10)' : 'rgba(255,255,255,0.55)'} 67.8%, ${dark ? 'rgba(238,220,186,0.10)' : 'rgba(255,255,255,0.55)'} 68.4%, transparent 68.4%, transparent 100%)`,
+                    // #10295 contact shade: a dark reveal at the inner edge where
+                    // the cheek meets the play field, so the boundary reads as a
+                    // joint and not a cut.
+                    `linear-gradient(${right ? '270deg' : '90deg'}, transparent 0%, transparent 92%, ${dark ? 'rgba(0,0,0,0.35)' : 'rgba(120,90,50,0.22)'} 96%, ${dark ? 'rgba(0,0,0,0.55)' : 'rgba(120,90,50,0.32)'} 100%)`,
+                    // #10295 screen-glow falloff: the cheek face pools light toward
+                    // the play area — the falloff the flat board was missing.
+                    `linear-gradient(${right ? '270deg' : '90deg'}, ${dark ? 'rgba(214,171,113,0)' : 'rgba(255,252,240,0)'} 45%, ${dark ? 'rgba(214,171,113,0.06)' : 'rgba(255,252,240,0.08)'} 78%, ${dark ? 'rgba(238,220,186,0.11)' : 'rgba(255,252,240,0.16)'} 100%)`,
                     // dark: coal board brightening toward the screen; light: blond wood.
-                    `linear-gradient(${right ? '270deg' : '90deg'}, ${dark ? '#0c0805 0%, #171008 55%, #241a0e 100%' : '#efe6d2 0%, #e9dec7 55%, #e2d5ba 100%'})`,
+                    `linear-gradient(${right ? '270deg' : '90deg'}, ${dark ? '#080503 0%, #171008 50%, #241a0e 86%, #2e2010 100%' : '#e2d5ba 0%, #e9dec7 55%, #efe6d2 100%'})`,
                 ].join(', '),
                 boxShadow: dark
                     ? 'inset 0 1px 0 rgba(238,220,186,0.08), inset 0 -1px 0 rgba(0,0,0,0.85)'
