@@ -267,7 +267,13 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   120ms setHud — and its cleanup called clearHeld(), wiping the holder the
   actzone's press had just written milliseconds earlier; the sim never saw a
   sustained aHeld, so the 12-tick draw threshold never charged (the keys Set
-  survived the wipe — the keyboard A/B). The fix: clearHeld moved to an
+  survived the wipe — the keyboard A/B). Two shapes were measured: when the
+  wipe landed before tick 12 the hold drew nothing (the scout's runs); when it
+  landed after, the draw completed but the wipe's false tick WAS the release
+  edge, so the arrow loosed mid-hold and the ring never showed its lock (the
+  red-proof run). Both are the same law — the hold is at the wipe's mercy —
+  and the gate's charge assertion (fill≥1, locked under the hold) fails on
+  both. The fix: clearHeld moved to an
   unmount-only effect (the exit release stands; releaseAll still clears on a
   forced release), the action props became module constants, and the phone
   hold-draw is gated in emberwoodcheck — real CDP touch on the drawn ACT chip:
