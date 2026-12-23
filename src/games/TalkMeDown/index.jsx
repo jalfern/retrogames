@@ -1040,11 +1040,14 @@ export default function TalkMeDown() {
                     if (--c.t <= 0) hudRef.current.curtain = null
                 }
             }
-            g.font = '7px "Press Start 2P", monospace'; g.fillStyle = '#8a8f98'
+            // #10281: the status row is printed cabinet text — one size step up
+            // (7 -> 8) and the etched-hardware ink (#5958's #c9cfd9) so the run
+            // state parses at play scale instead of whispering under the fuse.
+            g.font = '8px "Press Start 2P", monospace'; g.fillStyle = ART.ETCH.ink
             if (screenRef.current === 'play' && gs) {
                 g.fillText(`R${gs.round}  BOMBS ${gs.bombsCleared}/${QUOTA_BOMBS}  STRIKES ${gs.strikes}/${MAX_STRIKES}`, 10, ART.H - 4)
                 const scoreStr = `SCORE ${gs.score}`
-                g.fillText(scoreStr, ART.W - 10 - scoreStr.length * 7, ART.H - 4)
+                g.fillText(scoreStr, ART.W - 10 - scoreStr.length * 8, ART.H - 4)
             }
             drawEdgeFlash(g, hudRef.current)
         }

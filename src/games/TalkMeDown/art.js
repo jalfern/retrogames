@@ -105,8 +105,10 @@ export function drawPanelShell(g) {
     // only tells you where it went (the original hides it — shout the joke).
     g.fillStyle = P.plate; g.fillRect(PANEL.x + 128, PANEL.y + 8, 116, 24)
     g.fillStyle = P.plateHi; g.fillRect(PANEL.x + 128, PANEL.y + 8, 116, 2); g.fillRect(PANEL.x + 128, PANEL.y + 8, 2, 24)
-    g.font = FONT(6)
-    stamped(g, 'SERIAL: SEE BACK', PANEL.x + 134, PANEL.y + 23)
+    // #10281: one size step up (6 -> 7) so the plate reads at play scale;
+    // x nudged 2px left keeps the wider string inside the plate edge.
+    g.font = FONT(7)
+    stamped(g, 'SERIAL: SEE BACK', PANEL.x + 132, PANEL.y + 23)
     // bolt — #4010: lifted into the hardware row (rel 1..23) so the alarm
     // row (toast band, rel 25..47) passes below it without truncating the hex
     const bx = PANEL.x + 256, by = PANEL.y + 12
@@ -122,11 +124,13 @@ export function drawPanelShell(g) {
     for (let i = 0; i < 9; i++) { g.fillStyle = P.off; g.fillRect(PANEL.x + 288 + i * 12, PANEL.y + 14, 8, 8) }
     // strike breakers
     for (let i = 0; i < 3; i++) { g.fillStyle = '#1c1e22'; g.fillRect(PANEL.x + 372 + i * 0, PANEL.y, 0, 0); g.beginPath(); g.arc(PANEL.x + 380 - i * 14, PANEL.y + 18, 5, 0, 7); g.fillStyle = '#20242a'; g.fill() }
-    // labels — #4010: stepped down one row (baseline rel 54) so the alarm
-    // row above them (rel 27..47, the drawBanner band) is never a strike cluster
-    g.font = FONT(7)
-    stamped(g, 'BOMB  SQUAD', PANEL.x + 12, PANEL.y + 54)
-    stamped(g, 'STRIKES', PANEL.x + 336, PANEL.y + 54)
+    // labels — #4010: stepped down one row so the alarm row above them (the
+    // drawBanner band, rel 25..46) is never a strike cluster. #10281: one size
+    // step up (7 -> 8) and the baseline one px down (rel 55) — the 8px caps
+    // (rel 47..55) keep the 1px separation from the band and 3px to the seam.
+    g.font = FONT(8)
+    stamped(g, 'BOMB  SQUAD', PANEL.x + 12, PANEL.y + 55)
+    stamped(g, 'STRIKES', PANEL.x + 336, PANEL.y + 55)
 }
 
 export function drawLeds(g, n) {
@@ -872,8 +876,8 @@ export function drawBack(g, batteries, tick, serial = 'XX0X0', held = 0, trayIn 
 // shout about. Pulses bright when a FLIP call reached the mic (#1247 law —
 // heard words make things visible, they never act).
 export function drawFlipHint(g, pulse, tick) {
-    g.font = FONT(7)
-    stamped(g, '^ UP FLIPS IT', PANEL.x + 96, PANEL.y + 54, pulse && tick % 16 < 10 ? '#ffd23e' : ETCH.ink) // #4010: rides the stepped label row
+    g.font = FONT(8) // #10281: rides the stepped label row, one size step up
+    stamped(g, '^ UP FLIPS IT', PANEL.x + 96, PANEL.y + 55, pulse && tick % 16 < 10 ? '#ffd23e' : ETCH.ink)
 }
 
 // ---- chrome bits -----------------------------------------------------------
