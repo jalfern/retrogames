@@ -96,6 +96,13 @@ draws the gold `LINK xN!` callout under the lap plate.
   charge tier (blue #48b8ff / violet #b878ff / gold #ffd23c) at the rear
   wheels + half-rate for the rival pack; dust off sand/spins; tier-tinted
   exhaust cones under boost. Deterministic jitter = tick-hash noise.
+  #10406 law: each cone's base is anchored at its chrome outlet
+  (`geometry.translate(0, 0.5, 0)` before `rotation.x = -PI/2` maps the cone
+  axis to world -Z, behind the kart) and the boost tier scales THAT axis
+  (`scale.set(1, len, 1)`, len = (0.45 + tier*0.3) * flick) — the tier
+  stretches the flame backward; thickness stays the 0.085 radius. Scaling a
+  radial axis instead thickened the flame vertically and left every tier the
+  same length.
 - #478 item 3 kart feel: accent-colored spokes (3 bars/face) ride every wheel
   pivot on both backends; a lagging ghost set fades in as `spinBlurAt(v)`
   climbs (0 below 2.5, 1 by 7 px/tick) so wheels streak at speed and sit
@@ -914,6 +921,24 @@ brain gate). See the GP README for the full seat design and mutant history.
     `cometdrifthdscenerycheck` grows to 101 gates (+19); two new mutants
     (single-sponsor collapse, bunting sag into headspace) must die; the
     #502 landmark gate now expects `gulch:arch corkscomb:dune` (#740 law).
+- **OPEN — the chase camera has no occlusion law for trackside scenery:
+  off-course, props swallow the eye on all three form factors** (scout slot a
+  2026-12-23, #10431 rotation round 11): three witnesses, one disease. The
+  desktop manual leg (real keys, GULCH) ran wide right and a red trackside
+  sign filled the frame with the kart invisible behind it at 29 km/h, 22
+  lengths back; the 390x844 portrait leg (left into the dirt) put a brown
+  slab across the left half of the frame with the kart half off the bottom
+  edge; the 844x390 landscape leg (right into the pit buildings) parked the
+  eye at a white `#ffffff` scenery wall 19u out that owned 60% of the frame
+  while the kart stuck at 13 km/h against the building. `rayAt` at the pose
+  names the occluders only `Mesh | Scene/Group/Mesh` — the scenery carries no
+  names, and unlike the #10279 gantry (which rides `trackGroup` outside the
+  #8285 props-only cull loop) these are unnamed `propsGroup`-family meshes
+  with no cull record, so the #10279 fix shape — a footprint cull record per
+  named prop plus a band-only skirt — is the right law but needs a naming
+  pass over the scenery builders first. Too big to root-cause inside a scout
+  time-box; the repro is seated: `reset(7)`, skip the countdown, 120 ticks of
+  gas, 60 of gas+right, 25 straight, then `rayAt(0,0)` / `rayAt(0,-0.5)`.
 - **OPEN — the phone legs render a broken frame, and the phone audit
   cannot see it** (scout slot c 2026-12-17, #7294 rotation): at the 390x844
   portrait viewport the race frame comes back BLACK on the default backend
