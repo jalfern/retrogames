@@ -571,6 +571,33 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /no new delta found/i.test(g)),
         '#10136: DoubleDragon\'s Round 2 receipt declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
 }
+// ---- #10449: the receipt family's tenth shape — "no new player-visible delta" ---
+// DoubleDragon's Round 20 scout receipt (slot c, 2026-12-23, #10434) writes
+// "no new player-visible delta. Found: 0." — one hyphenated adjectival
+// filler between "new" and the noun, past the `no new (?:gap|delta)`
+// adjacency law. The receipt parsed as gap 0, idle-kick answered
+// `KICK DOUBLE DRAGON 0` against a list the round itself declares found-0,
+// and the warden's tick read the same phantom into every session's prompt —
+// the #3672/#3813/#7870/#9961/#9966/#10035/#10136 lineage in its tenth
+// shape. The clause's own comment named the prescription: "a tenth shape
+// extends the family with its own fixture, never a blanket decline" — the
+// filler is now BOUNDED (≤2 adjectival words), and the noun vocabulary
+// (gap|delta) plus the substring/whole-bullet laws are untouched.
+{
+    ok(parseGaps('## Honest gaps\n- **Round 20 (2026-12-23, scout #7294, slot c, played as a player) — every surface a player touches played; no new player-visible delta. Found: 0.** Desktop 1280×720 on real keys: the attract cycle ran clean; zero page errors on six legs.\n').length === 0,
+        '#10449: a `no new player-visible delta` scout receipt declines — it is history, not work; counting it phantom-kicked `KICK DOUBLE DRAGON 0` against a found-0 list')
+    ok(parseGaps('## Honest gaps\n- **The rope-phase partner read is still owed.** No verification pass has walked it on real keys.\n').length === 1,
+        '#10449 boundary: a real open gap survives — the bounded filler removes phantoms and nothing else')
+    ok(parseGaps('## Honest gaps\n- **The lift\'s crest scan is still owed — the fix needs no new mechanics, only a better eye.**\n').length === 1,
+        '#10449 boundary: the noun vocabulary is untouched — "no new mechanics" is not a receipt, the bullet survives')
+}
+{
+    // The phantom on the real README. The pin asserts the phantom's ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /no new player-visible delta/i.test(g)),
+        '#10449: DoubleDragon\'s Round 20 receipt declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
+}
 // ---- #10147: the hash-sandwich form — "CLOSED by the #NNNN ship" ----------
 // Emberwood's boss-lair bullet (466e575, #10124) records its closure as
 // `— **CLOSED by the #10124 ship**:` — claim word, "by", an article, the
