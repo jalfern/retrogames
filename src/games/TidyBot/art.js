@@ -487,8 +487,18 @@ const makeClassic = () => {
             botM.antV = (botM.antV + (antTarget - botM.antX) * 0.16) * 0.78
             botM.antX += botM.antV
             const lx = botM.leanX, ly = botM.leanY, sq = botM.squash
+            // chassis geometry — leans into travel, squashes on the stop
+            // (#10495: hoisted above the silhouette pass, which rides the same numbers)
+            const cy0 = y - 5.5 + wob * 0.3 + ly + sq * 0.9
+            const chw = 5 + sq * 0.6
             // shadow — soft contact ellipse, same grounding language as the props (#7235)
             contactEllipse(ctx, x, y + 7, 8.5 + sq, 3.2)
+            // hero read (#10495 gap 1): a near-black 1px silhouette skin around
+            // chassis and treads, so the bot separates from floor and props at
+            // play scale — the eye lands on the hero before the house
+            ctx.fillStyle = '#0b1a20'
+            ctx.fillRect(x - chw - 1 + lx * 0.5, cy0 - 1, chw * 2 + 2, 13 - sq * 1.4)
+            ctx.fillRect(x - 8, y - 7, 5, 14); ctx.fillRect(x + 3, y - 7, 5, 14)
             // treads — the band scroll only while the bot actually drives
             ctx.fillStyle = '#12262e'
             ctx.fillRect(x - 7, y - 6, 3, 12); ctx.fillRect(x + 4, y - 6, 3, 12)
@@ -498,19 +508,23 @@ const makeClassic = () => {
                 const ty = y + t + (treadOff % 4)
                 ctx.fillRect(x - 7, ty, 3, 1.4); ctx.fillRect(x + 4, ty, 3, 1.4)
             }
-            // chassis — leans into travel, squashes on the stop
-            const cy0 = y - 5.5 + wob * 0.3 + ly + sq * 0.9
-            const chw = 5 + sq * 0.6
+            // chassis
             ctx.fillStyle = '#1d3d4a'; ctx.fillRect(x - chw + lx * 0.5, cy0, chw * 2, 11 - sq * 1.4)
             ctx.fillStyle = '#5fc8de'; ctx.fillRect(x - 4 + lx * 0.6, cy0 + 1, 8 - sq * 0.4, 9 - sq * 1.2)
             ctx.fillStyle = '#8fe0ee'; ctx.fillRect(x - 4 + lx * 0.6, cy0 + 1, 8 - sq * 0.4, 2)
+            // warm bulb rim (#10495 gap 1): the one overhead bulb catches the
+            // bot's crown — a brass rim over the dark silhouette ties the hero
+            // into the room's light story instead of pasting it on top
+            ctx.fillStyle = '#e9b872'; ctx.fillRect(x - chw - 1 + lx * 0.5, cy0 - 1, chw * 2 + 2, 1)
             // visor + eye (looks where it walks, rides the lean)
             const d = { up: [0, -1.4], down: [0, 1.4], left: [-1.4, 0], right: [1.4, 0] }[gs2.facing]
             ctx.fillStyle = '#0e2028'; ctx.fillRect(x - 3 + lx * 0.7, y - 2.5 + wob * 0.3 + ly + sq * 0.7, 6, 3.4)
             ctx.fillStyle = tick % 90 < 6 ? '#fff2a0' : '#ffc23f'
             circle(ctx, x + d[0] + lx * 0.7, y - 0.8 + d[1] + wob * 0.3 + ly + sq * 0.7, 1.3); ctx.fill()
             // antenna — damped spring: kicks against travel, settles after the stop
-            ctx.strokeStyle = '#2c5f6e'; ctx.lineWidth = 1
+            // (stem brightened for the hero read, #10495 gap 1: a 1px dark stalk
+            // vanished against the room at play scale)
+            ctx.strokeStyle = '#4a8fa0'; ctx.lineWidth = 1
             ctx.beginPath(); ctx.moveTo(x + 2.5 + lx * 0.6, y - 5 + ly); ctx.lineTo(x + 3.5 + botM.antX + lx, y - 9.5 + ly * 0.6); ctx.stroke()
             ctx.fillStyle = '#ff6a5c'; circle(ctx, x + 3.5 + botM.antX + lx, y - 10 + ly * 0.6, 1.3); ctx.fill()
             // held cargo (#2266): front arm floats over the head with a bob;
