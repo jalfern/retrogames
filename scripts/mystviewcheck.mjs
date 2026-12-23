@@ -140,46 +140,56 @@ const sweep = await page.evaluate(() => window.__mystTest.pickSweep())
   r.check('mouse: every bare travel/look spot is reachable', dark.length === 0,
     dark.length ? `${dark.length}/${bare.length} never clickable — e.g. ${dark.slice(0, 5).join(', ')}` : `${bare.length}/${bare.length} bare spots answer the mouse in some pose`)
 }
-// Scout round 20 (#10211) — the hub law. The library dressed its two linking
-// books and the pedestal on the DOOR wall while nodes.js authors their yaws on
-// the book wall: the cone law pointed at them at the arrival pose with the
-// meshes behind the lens, and at the pose that framed them the cone excluded
-// them — a click on a plainly visible book fell through to outLibrary's pick
-// plane and walked the player out. The mouse-reach gates above cannot see that
-// class (an anchor behind the lens reports onScreen:false and is skipped). At
-// the hub every pose's cone must be drawn where the cone points. The same
-// misplacement elsewhere is owned by the gates below and a filed follow-up:
-// round 21 (#10231) took stairTop's doors and cliffPath's marker steles; the
-// audit's remaining instances (#10239) wait for their round. This gate owns
-// the hub.
+// #10292 — one law, one gate: the bearing law leaves its node-specific homes.
+// The hub law (#10211) owned library's poses; round 21 (#10231) owned
+// stairTop + cliffPath; both policed the same violation per node — the cone
+// listing a pose the dressed art does not draw. The audit sweep (#10239) then
+// measured the same violation on every node in two classes: 10 dressed spots
+// sat >10° off their mesh bearing (four near-exact sign flips from #7943's
+// mirrored round, six off-cardinal guesses), and the ±55° cone outran the
+// frame's ~52.3° half-FOV. The fix: every yaw now IS its re-measured bearing
+// (the audit's two "large mesh, fine by design" partials — cave rocketDoor
+// and selTop lookMoon — were re-aimed deliberately to their centres rather
+// than exempted), and the cone IS the frustum (CONE_DEG = 52.3 in nodes.js),
+// so the class cannot come back from either side. This gate owns the law for
+// ALL 28 nodes in one leg — it subsumes both old gates because every instance
+// they policed was a bearing violation, and it also reads art regressions: a
+// mesh that moves off its spot now shows up as drift, wherever it sits.
+//   the bearing law (#10214): every dressed spot's authored yaw equals its
+//     mesh's world azimuth atan2(dx, dz) from the node camera. The gate
+//     re-derives the bearing from pickSweep's world+cam exports — the probe
+//     stays data. Tolerance 10° is the audit's own class boundary: the
+//     steles' rounded world exports read ±0.6° apart between runs (worst
+//     legit drift 8.2°), and the drift class starts above 10.
+// Mutation proof (#10292): re-mirror marker4's yaw (36 → −36) → red.
 {
-  const hubDark = []
-  for (const p of sweep || []) {
-    if (p.id !== 'library') continue
-    for (const s of p.spots || []) {
-      if (s.dressed && !s.onScreen) hubDark.push(`t${p.turn}:${s.id}`)
+  const norm = (a) => ((a + 540) % 360) - 180
+  const TOL = 10
+  const drift = []
+  let worst = 0
+  let measured = 0
+  for (const [id, n] of Object.entries(NODES)) {
+    const poses = (sweep || []).filter((p) => p.id === id)
+    const cam0 = (poses.find((p) => p.turn === 0) || poses[0] || {}).cam
+    if (!cam0) continue
+    for (const s of n.spots) {
+      // the world rides whichever pose lists the spot; the camera position is
+      // pose-independent, so any pose's world reads against t0's cam
+      let w = null
+      for (const p of poses) {
+        const sp = (p.spots || []).find((x) => x.id === s.id)
+        if (sp && sp.world) { w = sp.world; break }
+      }
+      if (!w) continue // bare spot — its pick plane wears the yaw by construction
+      measured++
+      const az = (Math.atan2(w[0] - cam0[0], w[2] - cam0[2]) * 180) / Math.PI
+      const d = Math.abs(norm(s.yaw - az))
+      worst = Math.max(worst, d)
+      if (d > TOL) drift.push(`${id}/${s.id}: yaw ${s.yaw} vs bearing ${az.toFixed(1)} (${d.toFixed(1)}°)`)
     }
   }
-  r.check('views: the hub draws every pose its cone points at', hubDark.length === 0,
-    hubDark.length ? `cone-listed but not drawn — e.g. ${hubDark.slice(0, 5).join(', ')}` : 'library: all four poses draw their cone spots')
-}
-// Round 21 (#10231) — the hub law leaves the hub. stairTop dressed its doors
-// at the art's bearings (#303: tower NE, cabin NW, both on the approach side)
-// while nodes.js authored the cardinals ±90; cliffPath's marker yaws were
-// measured from the BEACH camera. The cone listed all four at poses that
-// faced empty ground and excluded them at the poses that framed them — at
-// stairTop that was a progression hole (towerDoor is the tower's one door).
-// The yaws now ARE the dressed bearings; these two nodes own the gate.
-{
-  const coneDark = []
-  for (const p of sweep || []) {
-    if (p.id !== 'stairTop' && p.id !== 'cliffPath') continue
-    for (const s of p.spots || []) {
-      if (s.dressed && !s.onScreen) coneDark.push(`${p.id} t${p.turn}:${s.id}`)
-    }
-  }
-  r.check('views: stairTop and cliffPath draw every pose their cone points at', coneDark.length === 0,
-    coneDark.length ? `cone-listed but not drawn — e.g. ${coneDark.slice(0, 5).join(', ')}` : 'stairTop + cliffPath: all poses draw their cone spots')
+  r.check('views: the bearing law holds on every node (yaw = mesh azimuth)', drift.length === 0,
+    drift.length ? `${drift.length}/${measured} spots drift — e.g. ${drift.slice(0, 3).join('; ')}` : `${measured}/${measured} dressed spots within ${TOL}° (worst ${worst.toFixed(1)}°)`)
 }
 // #10243 — the motion census, as a gate. The round-20 scout (#10211) froze a
 // hash census: 24 of 28 views breathe; cabin, selGate, selTop and
