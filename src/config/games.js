@@ -321,7 +321,7 @@ export const GAMES = [
     {
         path: '/mario-classic',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: 'RUN', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', aLabel: 'JUMP', buttons: [{ label: 'RUN', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #10371: the A face dispatched Space (jump) but faceLayout defaulted its label to FIRE — fire lives on the RUN face (KeyX), so the A face reads JUMP'},
         builtBy: 'qwen',
         genre: 'platform',
         added: '2026-09-13',

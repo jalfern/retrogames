@@ -644,6 +644,10 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         '/comet-drift-hd': { aLabel: 'DRIFT', bHidden: true },
         '/emberwood': { aLabel: 'ACT', bLabel: 'BOMB' },
         '/mario-kart': { aLabel: 'ITEM', bLabel: 'DRIFT' },
+        // #10371: the classic one-shot build's A face dispatches Space (jump)
+        // while faceLayout defaults the label to FIRE — fire lives on the RUN
+        // face (KeyX), so the A face must read JUMP.
+        '/mario-classic': { aLabel: 'JUMP', bLabel: 'RUN' },
     }
     for (const [path, want] of Object.entries(verbs)) {
         const g = GAMES.find((e) => e.path === path)
