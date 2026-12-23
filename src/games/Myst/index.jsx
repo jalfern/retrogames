@@ -1102,11 +1102,16 @@ const MystGame = () => {
                   const dressed = !mm.mesh.userData.pickProxy
                   box.setFromObject(mm.mesh)
                   box.getCenter(v)
+                  // #10239 — the bearing law needs the mesh's own world point:
+                  // a spot's authored yaw IS its mesh's bearing from the node
+                  // camera, atan2(dx, dz) (#10214). The gate reads world + cam
+                  // and re-derives the bearing itself; the probe stays data.
+                  const world = dressed ? [+v.x.toFixed(1), +v.y.toFixed(1), +v.z.toFixed(1)] : null
                   v.project(camera)
                   const onScreen = Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z <= 1
                   const ah = onScreen ? pickNdc(v.x, v.y, false) : null // #10159: strict — anchorHit is geometry proof
                   const anchorHit = !!(ah && ah.id === s.id)
-                  const spot = { id: s.id, dressed, onScreen, anchorHit, reached: reached.has(s.id) || anchorHit }
+                  const spot = { id: s.id, dressed, onScreen, anchorHit, reached: reached.has(s.id) || anchorHit, world }
                   if (onScreen && !spot.reached) {
                     // diagnostic: the anchor's NDC, the ray's own heading, and
                     // what the ray actually meets there — a closer hot mesh of
@@ -1121,9 +1126,43 @@ const MystGame = () => {
                   }
                   spots.push(spot)
                 }
-                out.push({ id, turn, spots })
+                out.push({ id, turn, cam: [+camera.position.x.toFixed(1), +camera.position.y.toFixed(1), +camera.position.z.toFixed(1)], spots })
               }
             }
+          } finally {
+            gs = savedGs
+            camera.position.copy(savedP)
+            camera.rotation.copy(savedR)
+            camera.updateMatrixWorld(true)
+          }
+          return out
+        },
+        dumpSpots: (id, turn) => { // TEMP #10239 probe — remove before commit
+          const savedGs = gs
+          const savedP = camera.position.clone()
+          const savedR = new THREE.Euler().copy(camera.rotation)
+          const v = new THREE.Vector3()
+          const out = []
+          try {
+            gs = Object.assign({}, savedGs, { node: id, turn })
+            const n = NODES[id]
+            camera.position.set(NODE_IX[id] * GAP + n.pos[0], n.pos[1], n.pos[2])
+            camera.rotation.set(0.02, Math.PI + THREE.MathUtils.degToRad(n.yaw + turn * 90), 0)
+            if (n.pitch) camera.rotateX(n.pitch)
+            camera.updateMatrixWorld(true)
+            camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+            root.updateMatrixWorld(true)
+            root.traverse((o) => {
+              if (!o.isMesh || !o.userData.spot) return
+              if (o.userData.node !== id && o.userData.pickProxy) return
+              const e = hot.find((h) => h.mesh === o)
+              if (!e || e.node !== id) return
+              const box = new THREE.Box3().setFromObject(o)
+              box.getCenter(v)
+              const w = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]
+              v.project(camera)
+              out.push({ spot: o.userData.spot, geo: o.geometry.type, vis: o.visible, w, ndc: [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)], onScreen: Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z <= 1 })
+            })
           } finally {
             gs = savedGs
             camera.position.copy(savedP)
