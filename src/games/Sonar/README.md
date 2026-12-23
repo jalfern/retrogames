@@ -64,6 +64,11 @@ mid-cave. Any driving key or tap hands back (shared blips); the end of the run
 releases the seat silently. DEV probes: `__sonarTest.watching()`,
 `watchSfx()`, `hint()` (planner's next call).
 
+The in-play pill is chrome over the pixel board: it sits dimmed (40%) while a
+dive is live (#10415-2) — hover, focus, press and the seated TAKE state bring
+it back to full, so the board owns the frame and the control is one gesture
+away.
+
 ## Verify
 ```bash
 npm run sonarcheck            # 255 checks: gen, wavefront honesty, determinism,

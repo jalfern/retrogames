@@ -1010,8 +1010,10 @@ const SonarGame = () => {
                     <AttractWatchButton />
                 </div>
             )}
+            {/* #10415-2: chrome recedes while a dive is live — dim the emerald pill
+                at rest; hover/focus/press and the seated TAKE state bring it back. */}
             {screen === 'play' && !paused && (
-                <div className="absolute pointer-events-auto z-50" style={{ bottom: 'calc(12.5rem + var(--sab, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
+                <div className={`absolute pointer-events-auto z-50 transition-opacity duration-200 ${watching ? 'opacity-100' : 'opacity-40 hover:opacity-100 focus-within:opacity-100 active:opacity-100'}`} style={{ bottom: 'calc(12.5rem + var(--sab, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
