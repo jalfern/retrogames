@@ -127,14 +127,11 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-22T23:55:00Z",
-    "found": 3,
-    "note": "scout (COMET DRIFT HD round 7 - TWO parallel slots, e #7294 rotation + b #10183): found 3. Slot e: the GO! callout re-fired at the head of every lap (crossing law re-arms lapStart on every line pass, sim.js:789-790) - BUILT (#10184/#10192, GO! is the race's start call); and the end card's lap clock keeps running behind the frozen results while the course-name row clips at the scrim edge (#10187, open). Slot b: the WATCH seat died at the cup break - arm the cup (C), press Y, watch leg 1, tap through the standings break, and leg 2 launched blind: the flag flip AND startCupRace legs 2-3 both ejected the seat, both citing #1637 which says nothing about cup legs - BUILT (#10191): the flip releases only when the new screen is not the break (single-race end + final panel still release), the startCupRace eject is dropped - the seat rides the cup (st survives the rebuild), toast + lit pill re-arm over each launch, and a player who took the wheel or toggled Y off mid-leg is never re-seated; cometdrifthdcupcheck gained the carry proof (leg 1 driven seated with NO driver-side release, panel tap, watching() true + v climbs with no setPlan between), proven red first then green 20/20. Slot b ruled out by play, not filed (do not re-file): the loss-run empty horizon / no end card is a harness artifact - contract step() sets loopLock which freezes the rAF loop (camera follow + end-flip are loop-driven); players never call step(). state().score decreasing mid-race is track progress (lap*T.len + pts[idx].s), not points. Drift never charging under slow keys = the certified k.v > 4.5 floor (#478), shared with the 2D twin - rules are the spec. The PAD/STICK chip reading 'center of playfield' in landscape = the cross-game anchor rule (108px from bottom). No 2P code exists - single-player by design. Slot e ruled out by play or ownership: portrait wall-pin occlusion (the #8624 burial family - a drive-reachable witness, recorded there), slipstream invisibility and the missing final-lap callout (absent from the original lineage - players cannot miss what they were never taught), phone stick/HUD/cup leg/end board (all working), drift rubber (#6020 shipped, twin README note stale), structure lettering (wording, recorded residual). Round 6's ruled-outs still stand (rival field strength, records, phone stick, attract demo).",
+    "last": "2026-12-23T02:05:00Z",
+    "found": 1,
+    "note": "scout (COMET DRIFT HD round 8 - forge slot b #10220): full player pass - desktop 4-lap run to the flag in 1st (0 pageerrors, drift ladder + link callouts paying) + phone 844x390 / 390x844 tap-to-start and stick-held drive. Race, HUD, end card and attract all read clean; one new player-visible gap: the title course chevrons drew as an 11px glyph in ~88px thumb-sized boxes - a speck over the panel tint, and on a phone those boxes are the only course control (#794). BUILT same session (#10220): vector chevron at box size + a 2px-grid ink gate in cometdrifthdcheck. Nothing re-filed: end-card lap clock + course-name clip stay #10187 (open, issue-owned); phone black/burial bullet stays disproven pending #8624.",
     "issues": [
-      "#10191",
-      "#10183",
-      "#10184",
-      "#10187"
+      "#10220"
     ]
   },
   "ArmorOptional": {

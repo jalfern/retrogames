@@ -295,6 +295,21 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#10220, forge slot b 2026-12-23 — scout round 8's own build): the
+  title's course chevrons were a speck — an 11px glyph in ~88px thumb-sized
+  boxes.** Round 8's player pass (a full 4-lap desktop run to the flag in 1st,
+  zero pageerrors, plus phone sizes 844×390 and 390×844 tap-to-start and
+  stick-held) found the race, HUD, end card and attract all reading clean —
+  with one exception: the attract selector, whose boxes are the ONLY course
+  control a phone has (#794 made the chevrons real buttons), drew its ‹ › as
+  11px type in boxes ~88px tall — two faint empty panels with a hair-thin mark
+  each, unreadable as buttons at a glance. Fix: the face is now a vector
+  stroke sized to the box (arms at ±0.52·hh, 3u stroke, round caps, white
+  when pressed), and the box geometry is untouched, so #794's gates and
+  `selectorHit` still ride the same rects. Proof: a new gate in
+  `cometdrifthdcheck` samples both box interiors on a 2px grid — the ink must
+  own ≥30 samples per box (the 13% panel tint composites at g≈35 and reads
+  zero ink; the old glyph read ~10 samples, the box-sized stroke reads 95–99).
 - **CLOSED (#10191, forge slot b 2026-12-22 — scout round 7's own build): the
   WATCH seat died at the cup break — leg 2 started blind after a watched leg 1.**
   Arm the cup (C), press Y, watch leg 1 out, tap through the standings break —
