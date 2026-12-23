@@ -791,6 +791,61 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10190 round 14 (forge slot d, 2026-12-22) — played: every mountain
+on the shelf as a catalog and a player — found: 2 (one shipped, one queued).
+Desktop 1280×720 seed 0 ran the whole classic side as a player would:
+attract, select, the WARMUP instructor slope, the three-heat tournament on
+real keys to the champion card — the trick ledger banking under pressure
+(180s, grabs, OVER!! chains to 39k, wipeout callouts firing) — then SHOWOFF
+and FREERIDE each ridden to the end. Node legs walked the pure sim: all six
+mountains cataloged (lengths 1224–1856 m, rails 0–5, pipes 0–2, glades only
+on 0 and 3 — the mountains genuinely differ), the CPU field as competition,
+and the trick grammar's reach read off the ledger laws. Phone leg 390×844 on
+the FULL pad: all twelve pad elements visible (B-FLIP/F-FLIP shoulders,
+d-pad, stick, the ✕JUMP/○BST/□GRAB/△INVERT diamond, the PAD·FULL cycler) and
+every verb tappable — a JUMP tap ollies, an air GRAB tap banks (AIR, 684 pts,
+meter 9, chain ×2): round 13's burial fix holds on the full arm. Zero page
+errors on every leg. Ruled out by play: a blind bang-bang bot's repeated
+crash points are course content, not template defects — the s≈192 wipeout
+was ALPINE GLADE's first tree (s=176, x=−0.32), a line to carve around.
+
+**Shipped — the trick economy's apex was a refund loop: OVER never spent
+the bank.** The meter is the whole economy (`boostGain: 0.02` per trick
+point — the sim's own comment): tricks fill it, a full meter arms OVER at
+the lip (double pay), boost drains it. But the throw never **spent** —
+`r.over = r.meter >= 100` is a threshold read at takeoff, and the meter only
+ever left via boost drain or a crash halving. One fill bought double pay off
+every lip until the heat ended: this round's SHOWOFF leg scored **39,330
+against a house target of 8,000 in 40 s** with the meter pinned at 100 the
+whole ride (every lip logged OVER!!), and a race rider who filled mid-heat
+kept boost at the 38 m/s ceiling forever — the CPU field, already a
+crash-prone 1/6 finisher, had no answer. The apex was a state you reach once
+and keep, not a decision you make. Fix (#10190): `armOver(r, keepFuel)` —
+the throw spends at commitment (meter → 0 at the lip), so the top of the
+economy is earn → throw → earn again. All four arm sites obey (ollie, gap
+crest, lip, the DEV launch lever). The scripted attract witness (`inp.fuel` —
+"a real input never carries fuel", CFG.attractFuel's own words) is exempt,
+the way it is exempt from every other earned-meter law: #791's highlight
+reel ("the hot demo arrives OVER at almost every lip") rides on
+byte-identical, and the live attract world (`decide(g, p, true)`) is
+unchanged. A bail mid-OVER never refunds the arm — crash still eats half of
+whatever is left unspent, and the spend happens at the throw. Proven:
+ssxcheck +5 through the real ollie path (compress → release, not a set
+flag), mutation-proven failable (spend stripped → 3 red; restored →
+614/614).
+
+**Queued — the CPU field dissolves at the line: 5 of 6 riders DNF every
+heat.** Node leg, seed 0, heat 1: the player on the autopilot finishes 1st
+in 67.6 s; all five CPUs are still mid-mountain when the #7764 ride-out
+window closes (240 ticks past the player's line) — they finish at
+s=1099–1471 of 1744 m with 9–12 crashes per heat, and the interlude
+classifies them by progress. Mid-course the field is real competition (the
+desktop leg's place oscillated 3→6 during the ride), but at the line it is
+scenery: a competent player wins in a procession and the standings read DNF
+across the board. The spend law left the field unchanged (same 1/6
+finishers) — the DNFs are crash-and-pace, not meter economics — so the fix
+is planner/pacing tuning with its own proof, not a one-liner.
+
 ### Scout #10101 round 13 (forge slot c, 2026-12-22) — played: the whole
 shelf as a player would — found: 2 (one shipped, one queued). Desktop
 1280×720 ran the full arc: attract, select, warmup, the three-heat

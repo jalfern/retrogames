@@ -1161,12 +1161,20 @@ function stepShop(sim, inp) {
         const offer = menu[sim.shop.sel]
         if (offer.item === 'shield' && sim.items.shield) { say(sim, 'YE ALREADY CARRY A SHIELD', 100); return }
         if (offer.item === 'blade' && sim.items.blade) { say(sim, 'YE ALREADY CARRY THE EMBER BLADE', 100); return }
+        // #10197: the README's law is ONE container for 400 embers — the shop's
+        // two other one-time goods already guard their re-buy; the container did
+        // not, so a farmed purse could grow hearts without bound.
+        // #10197: the README's law is ONE container for 400 embers — the shop's
+        // two other one-time goods already guard their re-buy; the container did
+        // not, so a farmed purse could grow hearts without bound.
+        if (offer.item === 'heart' && sim.flags.heartBox) { say(sim, 'ONE HEART CONTAINER PER TRAVELER', 100); return }
         if (sim.score >= offer.price) {
             sim.score -= offer.price
             if (offer.item === 'arrows') { grant(sim, 'arrows'); if (sim.shop.id === 'colporter') sim.items.arrows += 10 }
             else if (offer.item === 'bombs') { grant(sim, 'bombs'); sim.items.bombs += 3 } // shop bundle 4 = +3 after grant
             else grant(sim, offer.item)
             emit(sim, 'buy', sim.hero.x, sim.hero.y)
+            if (offer.item === 'heart') sim.flags.heartBox = true
         } else say(sim, 'NOT ENOUGH EMBERS', 90)
     }
     if (inp.bPressed || inp.startPressed) sim.shop.open = false
@@ -1262,6 +1270,7 @@ export function saveState(sim) {
             killed: { ...sim.flags.killed }, boss1: sim.flags.boss1, boss2: sim.flags.boss2, boss3: sim.flags.boss3, boss4: sim.flags.boss4,
             emberTaken: !!sim.flags.emberTaken, dawnheart: !!sim.flags.dawnheart,
             elderGifted: !!sim.flags.elderGifted,
+            heartBox: !!sim.flags.heartBox, // #10197: the one-container law rides the save
         },
         cut: { ...sim.cut },
         lastDungeonEntry: { ...sim.lastDungeonEntry },

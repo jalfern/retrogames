@@ -3,6 +3,7 @@ import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../..
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { audioController } from '../../utils/AudioController'
 import WatchButton, { WatchToast } from '../../components/WatchButton'
+import AttractMessage from '../../components/AttractMessage'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import {
   COLORS,
@@ -30,6 +31,16 @@ const MENU_TYPE_FILTER = {
   wear_ring: '=', // #9414
   throw: isThrowable, // #3491: a predicate, not one glyph — missiles live on `/` and `)`
 }
+
+// ART.md rule 6 / shell law: attract first. ONE line on screen at a time,
+// cycling, in the cart's own message-line voice (the declared RETRO bar);
+// the press prompt stays its own line, never stacked over the copy.
+const ATTRACT_LINES = [
+  'Welcome to the Dungeons of Doom!',
+  'Find the stairs (%) and descend — the Amulet of Yendor waits on depth 20.',
+  'Wield the sword, wear the armor, quaff the potion — or die never knowing.',
+  'Eat when hungry, rest when hurt: the dark keeps no promises.',
+]
 const menuEntries = (inventory, phase) => {
   const filterType = MENU_TYPE_FILTER[phase]
   const entries = inventory.map((item, i) => ({ item, i }))
@@ -370,6 +381,15 @@ export default function RogueGame() {
   const containerRef = useRef(null)
   const [isMobile, setIsMobile] = useState(false)
   const [mapScale, setMapScale] = useState(1)
+  // ART.md rule 6 / shell law: attract first. The sim is already seated
+  // (turn 0, ?seed / ?dlvl pins honored at create) and a turn-based dungeon
+  // cannot move itself — the attract screen only masks it until the first
+  // key or tap, so starting never re-dispatches NEW_GAME and never loses a
+  // pin. The ref mirrors the state for the keydown closure (effect deps are
+  // [state, releaseWatch], so a state-only read would go stale).
+  const [attract, setAttract] = useState(true)
+  const attractRef = useRef(true)
+  const leaveAttract = () => { attractRef.current = false; setAttract(false) }
   const mapRef = useRef(null)
   const touchStartRef = useRef(null)
 
@@ -530,6 +550,10 @@ export default function RogueGame() {
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) {
         e.preventDefault()
       }
+
+      // ART.md rule 6 / shell law: attract first — the first key un-masks the
+      // seated dungeon (nothing has moved; see the attract state above).
+      if (attractRef.current) { leaveAttract(); return }
 
       // #1637 batch 23 WATCH: Y seats the game's OWN BFS crawler (the route
       // roguecheck descends 20/20 seeds with) at any live position — it plans
@@ -701,6 +725,47 @@ export default function RogueGame() {
   // d-pad unmounts with it and the only cancel was Escape (a phone has none).
   // A tap anywhere on a menu now cancels it — the same action as Escape.
   const closeMenu = () => dispatch({ type: 'CLOSE_MENU' })
+
+  // ── ATTRACT ────────────────────────────────────────────────
+  // ART.md rule 6: the attract shows the game off, not a static title — a
+  // dim sample of the glyph grammar (the game's own look) under one cycling
+  // line in the cart's message voice, the press prompt on its own line. No
+  // HUD is drawn here, so no text can stack over one (the rule-6 law).
+  if (attract) {
+    return (
+      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
+           onPointerDown={leaveAttract}>
+        <div style={{ flex: 1, position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px', padding: '0 16px', textAlign: 'center' }}>
+          <div style={{ color: PHOS_HERO, fontSize: '34px', letterSpacing: '10px', textShadow: '0 0 18px rgba(125,255,174,0.45)' }}>ROGUE</div>
+          <pre aria-hidden="true" style={{
+            margin: 0, color: PHOS_FLOOR, fontFamily: '"Courier New", Courier, monospace',
+            fontSize: '14px', lineHeight: '18px', letterSpacing: '1px',
+            textShadow: '0 0 8px rgba(60,226,115,0.25)',
+          }}>
+{[
+  [['-------+----', PHOS_STRUCT]],
+  [['|..', PHOS_FLOOR], ['@', PHOS_HERO], ['....', PHOS_FLOOR], ['!', PHOS_BRIGHT], ['..|', PHOS_FLOOR]],
+  [['|....', PHOS_FLOOR], ['B', PHOS_BRIGHT], ['..', PHOS_FLOOR], ['[', PHOS_BRIGHT], ['..|', PHOS_FLOOR]],
+  [['-------%----', PHOS_STRUCT]],
+].map((row, ri) => (
+  <div key={ri}>{row.map(([t, c], ci) => (
+    <span key={ci} style={{ color: c }}>{t}</span>
+  ))}</div>
+))}
+          </pre>
+          <AttractMessage messages={ATTRACT_LINES} style={{
+            color: PHOS_BRIGHT, fontFamily: '"Courier New", Courier, monospace',
+            fontSize: '13px', lineHeight: '18px', margin: 0,
+          }} />
+          <div style={{ color: PHOS_STRUCT, fontSize: '12px', letterSpacing: '2px' }}>
+            PRESS ANY KEY — OR TAP — TO BEGIN THE DESCENT
+          </div>
+        </div>
+        <div className="rogue-crt-overlay" aria-hidden="true" />
+        <style>{CRT_CSS}</style>
+      </div>
+    )
+  }
 
   // ── GAME OVER ──────────────────────────────────────────────
   if (phase === 'gameover') {

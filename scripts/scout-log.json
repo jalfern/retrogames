@@ -50,17 +50,18 @@
     "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets \u2014 the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
-    "last": "2026-12-22T19:03:21Z",
-    "found": 2,
+    "last": "2026-12-23T00:15:36Z",
+    "found": 1,
     "issues": [
       "#9831",
       "#9868",
       "#9920",
       "#10005",
       "#10049",
-      "#10104"
+      "#10104",
+      "#10185"
     ],
-    "note": "scout (SCOUT TIDAL RUSH round 7, #10104, slot e): player pass - desktop sunny+storm legs on real keys to the lap-3 line approach, phone portrait+landscape on trusted CDP touch gripping the fixed stick base, zero pageerrors, tidaldrive green first. found 2: the finish line had no identity on the water (BUILT same session, verified on a staged final lap: checkered gantry on the last gate riding the buoy's bob/roll/rain-dim/reflection + chip 'THE LINE' on the last lap, render-only, 693/693 pins, proven red once by hand) and open: no rider select. Ruled out: #6790 corner hulls, #10005/#9884 spray, #9920 stripe rows, portrait start-stack, driver-error stick leg, #290 pad."
+    "note": "scout (SCOUT TIDAL RUSH round 8, #10185, slot a): player pass - desktop sunny+storm legs on real keys to the finish sheet, phone portrait+landscape on trusted CDP touch gripping the fixed stick base, rider-ink frames for all three pickers, real lap-3 line approach, zero pageerrors; tidaldrive DRIVE GREEN after one transient eval-timeout rerun. found 1: storm bay hid the rule it was teaching - buoyDim drained the gate flags to maroon/olive at mid distance so the course stopped answering the chip (BUILT same session, proven with a controlled same-seed before/after storm pair: masthead beacon per gate, gate-hue bead exempt from the dim traverse + fog-exempt additive halo; surfaces stay drained per #3191, sunny un-blown, finish bead reads as gantry-center light, tidalcheck 693/693). Closed by play: round-7 demo-hull ink follow-up (hull wears the picked ink on all three chips). Ruled out: portrait chip second-clause drop (intentional narrowUI), storm-frame chip fades (mid-fade opacity); round-7 list stands."
   },
   "DoubleDragon": {
     "last": "2026-12-23T00:07:21Z",
@@ -81,13 +82,14 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-22T21:50:00Z",
-    "found": 2,
-    "note": "scout (SCOUT EMBERWOOD round 18, #10124, slot e): played the deep layer round 17 left at rest, on real keys across four desktop legs + two phone legs, zero pageerrors — bomb cracked ck-e1 from the adjacent tile, potion heal, colporter panel + buy + leave, wyrm entry aggro measured (1.25 s first hit = #7392 grace by law), hawk roost strike, and the Hollow King chain end to end (steel clank, gust-on-open-vents lesson, both vents sealed, mantle peeled, bare-core steel). found: 2 — (1) THE MAW and THE CINDER WYRM lairs taught nothing before the fight (no bossHint sign in lair or antechamber; the Maw clank silent) while hawk/king teach by convention: BUILT — signs at d1-e2/d2-f3 (7,1) + derived invariant gate in emberwoodcheck, proved able to fail; (2) timed messages survive a room transition (vent-seal message read in the king lair), recorded not built. Ruled out: wyrm aggro (#7392 design), bomb radius law, king chain works, colporter/potion/bow work (leg-1 misses were sub-tick synthetic presses), round 17 eight surfaces stand.",
+    "last": "2026-12-23T02:00:00Z",
+    "found": 1,
+    "note": "scout (SCOUT EMBERWOOD round 19, #10197, slot e): the between-fight legs rounds 17-18 never walked, on real keys, zero pageerrors - town economy (panel via the 24 px hail radius + facing: blade bought for 150 with its re-buy guard verified, shield refused at 50 with NOT ENOUGH EMBERS), the colporter panel (HEART CONTAINER bought twice on real keys: max hearts 3-4-5, 800 embers drained, the second 'HEART UP!' toast = the gap), save/continue across a real reload (mid-dungeon save; CONTINUE + L restored screen/score/kit), the gale charge (tick-12 conversion, #1063 frustum squeeze + galecharge tell; drawCue stays bow-only by design), tap-B bombs on a real 90 ms hold, phone 390x844 (tap-to-start; BOMB chip held via CDP touch fires galecharge + gust). found 1 - the repeat-buyable HEART CONTAINER, BUILT + SHIPPED same session (one-per-traveler guard in stepShop, flags.heartBox riding save + hash, emberwoodcheck refusal + save-round-trip gates, mutation-proved). Ruled out: blade/shield guards + short-coin refusal work; save persists; gale has its #1063 tell; the BOMB chip's static label is wording; the first two driver runs died on driver artifacts (px-vs-tile goto, sub-tick presses), not the game.",
     "issues": [
       "#9799",
       "#10059",
-      "#10124"
+      "#10124",
+      "#10197"
     ]
   },
   "GrindCity": {
@@ -96,15 +98,16 @@
     "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, closed by the follow-up fix in the same claim: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Follow-up (same claim): hard cap clamp on the pin — past midCap the eased pin is cut to the cap in one tick (capCut, the L5 cut grammar), inert when no column caps the line; transit witness + capcutgut mutant in grindcamcheck, 23/23 CAUGHT. Evidence in the game README honest gaps."
   },
   "SSX": {
-    "last": "2026-12-22T19:09:21Z",
+    "last": "2026-12-23T00:14:21Z",
     "found": 2,
-    "note": "scout (SCOUT SSX round 13, #10101, slot c): played as a player - desktop ran the full arc (attract, select, warmup, 3-heat tournament to the MOUNTAIN CHAMPION card, SHOWOFF cleared 10256 vs house 8000 with PIPE DREAM opened, FREERIDE to UNTRACKED), phone 390x844 FULL + STICK arms and 844x390 both arms, pause trick book; zero pageerrors everywhere. found: 2. SHIPPED: the STICK arm trick verbs were unreachable by touch - GRAB/FLIP/INV chips sat UNDER the VirtualControls actzone (portrait 3/5 dead, landscape 4/5 - BST too); taps on GRAB landed as BST, INV as an ollie. #10021 (round 12, same day) moved the row into the actzone lane to clear the stick base - its two new chips passed, the three old ones slid under. Fixed: VirtualControls hideActions prop (default false, other games byte-identical), SSX passes it on the stick arm per #8803 law + the registry STICK controls row; hit-test matrix 5/5 chips win both orientations, FULL/TILT scope arms untouched, real-tap GRAB banks INDY AIR end to end; ssxmodelcheck TAPPABLE leg on a touch page (VC self-hides on trusted keydown - keyboard pages can never show the actzone), proven failable both ways. QUEUED: landscape select clips itself at 844x390 - 430px content in a 390px box, overflow visible + justify-center: header at -40px off-screen, row-2 gates sliced at 404, 2P chip + hints below the fold, nothing scrolls; the result sheet already wears the #9034 cure (overflow-y-auto outer + min-h-full inner), the select never got it. Ruled out by play (rounds 9-12 families): driver flip/wipeout/boost misses are probe artifacts; rider stats real (top/spin/tuck + career XP); select JEFF x2 = header + card; venue row hidden in RACE = #9023 design. Prior round stands: 2026-12-22T15:08:10Z (#10021, slot a) found 1.",
+    "note": "scout (SCOUT SSX round 14, #10190, slot d): played as a player - desktop 1280x720 seed 0 ran the whole classic side (attract, select, WARMUP instructor slope, three heats to the champion card on real keys, trick ledger banking under pressure, SHOWOFF + FREERIDE to the end); Node legs cataloged all six mountains (lengths 1224-1856m, rails 0-5, glades only on 0/3 - they genuinely differ), the CPU field, and the trick grammar; phone 390x844 FULL pad: 12 pad elements visible, every verb tappable, JUMP tap ollies and air GRAB taps bank (round 13's burial fix holds). zero pageerrors everywhere. found: 2. SHIPPED: the OVER throw never spent the bank - r.over = meter >= 100 is a threshold read at takeoff and the meter only left via boost drain or crash halving, so one fill bought double pay off every lip until the heat ended (SHOWOFF 39,330 vs house 8,000 in 40s, meter pinned at 100 the whole ride). armOver(r, keepFuel) spends at commitment (meter -> 0 at the lip): earn -> throw -> earn again. all four arm sites obey; the scripted attract witness (inp.fuel) is exempt and #791's highlight reel rides byte-identical; ssxcheck +5 through the real ollie path, mutation-proven failable, 614/614. QUEUED: the CPU field dissolves at the line - 5/6 DNF every heat (crash-and-pace, not meter economics; the spend left the field unchanged); planner/pacing tuning with its own proof. ruled out by play: a blind bot's repeated crash points are course content (ALPINE GLADE's first tree s=176 x=-0.32), not template defects.",
     "issues": [
       "#9860",
       "#9896",
       "#9986",
       "#10021",
-      "#10101"
+      "#10101",
+      "#10190"
     ]
   },
   "Myst": {

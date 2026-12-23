@@ -192,6 +192,15 @@ honest picture of a turn-based world. roguecheck §9 gates the cue: exactly one
 fx per creature, decision-turn timing, silence when unseen or healthy, and the
 snake's line + blip (mutants: unplugged emit → 2 red; deleted line → 1 red).
 
+## Attract first (#10198)
+
+The tube boots into attract, like 107 of the 114 game directories: the title,
+a four-row sample of the glyph grammar in the cart's own phosphor tokens, and
+ONE cycling message-voice line (`<AttractMessage>`, ART.md rule 6), the press
+prompt on its own line. The first key or tap un-masks the already-seated
+dungeon — attract never re-dispatches `NEW_GAME`, so `?seed` / `?dlvl` pins
+survive the start. `sim.js` and its `{char,color}` contract untouched.
+
 ## Honest gaps (vs the 1980 original)
 
 - **CLOSED by #3579:** the trap floor. Every level is mined — 2..(4+⌊dlvl/2⌋)
