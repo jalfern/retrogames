@@ -1493,6 +1493,34 @@ const withBudget = (p, ms, label) => new Promise((resolve) => {
         ok(bitten, 'an open vent’s spore bites (the hazard is real)')
     }
 
+    // #10484 scout round 25: the vent room's doorstep. Arriving at HOLLOW
+    // SPIRE III's entry row put the hero 20px from v-3c, and an open vent
+    // breathes once a second at anything inside 22px — so a player lost hearts
+    // to a hazard they had not read yet. The #7392 law gives boss doors sixty
+    // ticks of no-damage entry; spawnRoom now arms every open vent's breath to
+    // the same second on spawn, and loadState re-spawns the room so a continue
+    // beside an open vent resumes grace-first too.
+    {
+        const s = createSim(3)
+        spawnRoom(s, 'd3-e2', [7, 8])       // the entry row: 20px from v-3c
+        s.enemies = []                      // isolate the hazard: this gate is the vent law
+        const before = s.hero.hp
+        let early = false
+        for (let i = 0; i < 59; i++) { stepSim(s, P()); if (s.hero.hp < before) { early = true; break } }
+        ok(!early, 'the vent room’s doorstep is grace — no spore bite in the first 59 ticks of entry')
+        let late = false
+        for (let i = 0; i < 6; i++) { stepSim(s, P()); if (s.hero.hp < before) { late = true; break } }
+        ok(late, 'the breath still bites a second after arrival (the hazard is real)')
+        const sv = saveState(s)
+        const t = createSim(3)
+        loadState(t, sv)
+        t.enemies = []
+        const b2 = t.hero.hp
+        let early2 = false
+        for (let i = 0; i < 59; i++) { stepSim(t, P()); if (t.hero.hp < b2) { early2 = true; break } }
+        ok(!early2, 'a continue beside an open vent resumes grace-first (no bite in 59 ticks)')
+    }
+
     // #10139 a room's words belong to that room: seal a vent, then cross a
     // room boundary inside the message's window — the new room must NOT still
     // be saying the old room's line. spawnRoom is the one boundary every
@@ -2092,7 +2120,13 @@ if (!SKIP_BROWSER) {
             T.reset(11)
             await new Promise(r => setTimeout(r, 300))
             T.goto('d3-f0', 2, 3) // beside vent v-k1 — its spores hurt on the room's law
-            await new Promise(r => setTimeout(r, 2200))
+            // #10484: the doorstep grace arms the vent's first breath a second
+            // out, so this wait is in WORLD ticks past entry, not wall time —
+            // a starved software-GL page must not read as "the hazard went
+            // silent" (#7760: harness waits are world seconds, never setTimeout
+            // budgets that outrun the world clock).
+            const t0 = T.state().tick
+            for (let i = 0; i < 80 && T.state().tick < t0 + 75; i++) await new Promise(r => setTimeout(r, 100))
             const hurt = T.state()
             T.give({ potions: 2 })
             await new Promise(r => setTimeout(r, 300))
@@ -2771,7 +2805,15 @@ if (!SKIP_BROWSER) {
             return T.state().shop
         })
         cok(opened === true, 'the gate opens the shop panel from the keeper\'s tile')
-        await page.waitForTimeout(300)
+        // #10484: the panel is React-rendered off hud.shop, which the loop
+        // syncs from the sim on its next frame — the hook's T.step flips the
+        // sim synchronously, so a fixed wall wait raced the render on starved
+        // software-GL pages (run 2: the sim had the shop open and the purchase
+        // landed in the score, yet no [data-shop] in the DOM after 300ms).
+        // Poll for the handle instead, capped; a true timeout still fails the
+        // assertions below with the same teeth.
+        await page.waitForFunction(() => !!document.querySelector('[data-shop]'),
+            null, { polling: 250, timeout: 5000 }).catch(() => {})
         const shopBroke = await page.evaluate(() => ({
             panel: !!document.querySelector('[data-shop]'),
             rows: [...document.querySelectorAll('[data-shop-row]')].map(el => ({ dim: el.dataset.dim, owned: el.textContent.includes('(OWNED)') })),
@@ -2783,10 +2825,19 @@ if (!SKIP_BROWSER) {
         cok(shopBroke.msg === 'NOT ENOUGH EMBERS',
             `pressing A broke surfaces the refusal inside the panel ("${shopBroke.msg || 'nothing'}")`)
         await page.evaluate(() => window.__emberwoodTest.setEmbers(200))
-        await page.waitForTimeout(300)
-        const shopRich = await page.evaluate(() =>
-            [...document.querySelectorAll('[data-shop-row]')].every(el => el.dataset.dim === '0'))
-        cok(shopRich, 'giving embers clears every dim marker')
+        // #10484: same render race for the dim clear — poll for the state the
+        // assertion reads, and give it teeth: an empty row list must FAIL, not
+        // pass vacuously through Array.every (run 2: the panel never rendered
+        // and this assert went green on zero rows).
+        await page.waitForFunction(() => {
+            const rows = [...document.querySelectorAll('[data-shop-row]')]
+            return rows.length === 5 && rows.every(el => el.dataset.dim === '0')
+        }, null, { polling: 250, timeout: 5000 }).catch(() => {})
+        const shopRich = await page.evaluate(() => {
+            const rows = [...document.querySelectorAll('[data-shop-row]')]
+            return rows.length === 5 && rows.every(el => el.dataset.dim === '0')
+        })
+        cok(shopRich, 'giving embers clears every dim marker (all five rows)')
         await page.evaluate(() => {
             const T = window.__emberwoodTest
             T.step(1, {}) // clear the A edge in the hook's contractPrev

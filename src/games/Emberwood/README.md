@@ -239,6 +239,26 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-23, #10484 round 25) The vent rooms' doorstep bit the
+  arriving hero before the room could be read — SHIPPED (#10484).** An open
+  vent breathes spore once a second at anything inside 22px (`stepVents`), and
+  HOLLOW SPIRE III's entry row lands the hero 20px from v-3c: measured live,
+  arrival cost hearts 3→1 in ~1.4 s — one chip per spawn, the green spore burst
+  the only tell, and it arrives after the heart is gone. The game's own #7392
+  law gives boss doors sixty ticks of no-damage entry ("standing on a boss
+  spawn used to chip a full-health player within 1-2 s … read as ambushes
+  instead of duels"); the vent rooms had no counterpart, so the act-two hazard
+  was the one entry damage with no grace and no arrival tell. — **CLOSED by
+  #10484**: `spawnRoom` arms every open vent's breath to `VENT_ENTRY_GRACE`
+  (60 ticks — the same second as the breath cycle) on spawn, and `loadState`
+  re-spawns the room, so a continue beside an open vent resumes grace-first
+  too. The first pulse lands a second after arrival, once the spore tell and
+  the VENTS BREATHING count have been read. `emberwoodcheck` gates the law
+  three ways — no bite in the first 59 ticks of entry, the bite still lands at
+  tick 60 (the hazard stays real), and the continue round-trip resumes
+  grace-first — proved able to fail (the arming removed by hand: bite at tick
+  0, gate red, restored).
+
 - **(scout 2026-12-23, #10396 round 24) On a phone the ACT chip's hold never
   draws the bow — SHIPPED (#10396).** The bow is gated content and its only firing verb is a HELD
   A ("HOLD A — DRAW THE BOW, RELEASE TO LOOSE", taught on the attract card and
