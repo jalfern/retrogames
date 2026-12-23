@@ -84,6 +84,11 @@ const MESSAGES = [
 const freshSeed = () => (Date.now() ^ Math.round(performance.now() * 1024)) >>> 0
 
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`
+// #10438: the stunt horn — WR64's stunt mode is a points run against the
+// clock, so the run ends on the horn, not on the line. Two minutes: a lap
+// is ~50-75 s, so the run is two laps of banked tricks with a hair of a
+// third — enough air for the trick economy to speak, short enough to chase.
+const STUNT_CLOCK = 120
 // #6277 item 4: WR64 read course records as xx.xx — the BEST column carries
 // hundredths (the finish column keeps the race clock's tenths).
 const fmtBest = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${String(Math.floor((t * 100) % 100)).padStart(2, '0')}`
@@ -102,6 +107,21 @@ const loadTTBest = (course) => {
 }
 const saveTTBest = (course, t) => {
     try { localStorage.setItem(ttKey(course), String(t)) } catch { /* private mode: the record just doesn't persist */ }
+}
+// #10438 STUNT MODE: WR64's stunt mode is a POINTS run — the FAQ's "3000
+// point record at Glacier Coast" is a per-course point book. This cabinet
+// keeps each course's best points on the machine (house try/catch pattern —
+// private mode just doesn't persist the record). Points, not seconds, so
+// the book never runs fmtBest: a record is a plain integer.
+const stuntKey = (course) => `tidalrush.stunt.${course}`
+const loadStuntBest = (course) => {
+    try {
+        const v = Number(localStorage.getItem(stuntKey(course)))
+        return Number.isFinite(v) && v > 0 ? v : null
+    } catch { return null }
+}
+const saveStuntBest = (course, pts) => {
+    try { localStorage.setItem(stuntKey(course), String(pts)) } catch { /* private mode: the record just doesn't persist */ }
 }
 // #6861 item 2: per-gate splits of the best run — WR64 read trial splits
 // against the book mid-run. The book is a JSON array of gate seconds (one per
@@ -235,6 +255,10 @@ const TidalRushGame = () => {
     const couchRef = useRef(false)
     const modeRef = useRef('race')
     const ttBestRef = useRef(null)                    // #6846: the bay's record as this session knows it
+    // #10438: the stunt book as this session knows it + the horn guard (the
+    // run settles once — at the horn, or at a lap-3 crossing before it).
+    const stuntBestRef = useRef(null)
+    const stuntSettledRef = useRef(false)
     const ttBookSplitsRef = useRef(null)             // #6861 item 2: the book's gate splits as this session knows them
     const runSplitsRef = useRef([])                  // #6861 item 2: this run's gate seconds (last pass per gate)
     const ttTraceRef = useRef([])                   // #6861 item 1: this run's hero trace (memory until the line)
@@ -249,7 +273,7 @@ const TidalRushGame = () => {
     const seasonSelRef = useRef(0)
     const seasonRef = useRef(null)
     const pickMode = useCallback((m) => {
-        const next = m === 'series' ? 'series' : m === 'time' ? 'time' : 'race'
+        const next = m === 'series' ? 'series' : m === 'time' ? 'time' : m === 'stunt' ? 'stunt' : 'race'
         if (modeRef.current === next) return
         modeRef.current = next; setModeUI(next)
         // #9279: couch two-player is a RACE-mode seat — leaving RACE retires it.
@@ -259,7 +283,8 @@ const TidalRushGame = () => {
         if (next !== 'race' && rideRef.current) { rideRef.current = 0; setRideUI(0) }
         // #6861 item 5: entering TIME TRIALS lands on the first course of
         // the bay the picker was already showing — no silent course swap.
-        if (next === 'time') {
+        // #10438: STUNT rides the same course ring, so it lands the same way.
+        if (next === 'time' || next === 'stunt') {
             const c = TT_COURSES.find((x) => x.bay === bayRef.current) || TT_COURSES[0]
             ttCourseRef.current = c; setTtCourse(c)
         }
@@ -1132,6 +1157,10 @@ const TidalRushGame = () => {
                 }
                 if (e.type === 'lap') sfx.lap()
                 if (e.type === 'finish') {
+                    // #10438 STUNT MODE: the horn owns the run's end — but a
+                    // lap-3 crossing BEFORE the horn still settles, on POINTS
+                    // and never on the line (settleStunt guards double-settle).
+                    if (modeRef.current === 'stunt' && !net.active && !seriesRef.current) { settleStunt(); return }
                     // #9165: the line IS the clock — book the event's own hull's
                     // finishT (the sim booked it at the crossing tick), never
                     // drain-time gs.t: on a catch-up frame the drain lands ticks
@@ -1200,6 +1229,30 @@ const TidalRushGame = () => {
                     }
                 }
             }
+        }
+
+        // #10438 STUNT MODE: the horn owns the run's end. WR64's stunt mode is
+        // a points run against the clock — the FAQ's "3000 point record at
+        // Glacier Coast" is a per-course point book — so this cabinet banks
+        // every point the trick economy pays until the horn, then keeps each
+        // course's best POINTS on the machine. The book is read at the horn
+        // (never cached stale), so a record only ever improves. The sheet
+        // speaks the trials' record language with points going UP.
+        const settleStunt = () => {
+            if (stuntSettledRef.current) return
+            stuntSettledRef.current = true
+            const course = ttCourseRef.current
+            const prev = loadStuntBest(course.key)
+            const pts = gs.score
+            const record = prev == null || pts > prev
+            if (record) { saveStuntBest(course.key, pts); stuntBestRef.current = pts; sfx.record(true) }
+            else sfx.finish(false)
+            audioController.stopLoopVoice()
+            setResult({
+                place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage,
+                stunt: { record, prev, name: course.name, pts, clock: STUNT_CLOCK, early: gs.t < STUNT_CLOCK },
+            })
+            setMode('over')
         }
 
         // #6168 BAY SERIES: the season settles on the FIELD, not on the hero's
@@ -1454,6 +1507,10 @@ const TidalRushGame = () => {
                     ttTraceRef.current.push(Math.round(c0.x * 100), Math.round(c0.z * 100), Math.round(c0.y * 100), Math.round(c0.heading * 1000))
                 }
                 if (playing) { drainEvents(); checkSeriesSettle() }
+                // #10438: the stunt horn — the run ends on the clock, not on
+                // the line. settleStunt guards the double-settle (a lap-3
+                // crossing before the horn settles first, on points).
+                if (playing && modeRef.current === 'stunt' && !stuntSettledRef.current && gs.t >= STUNT_CLOCK) settleStunt()
             }
             if (!prevGo && gs.lightPhase >= 1 && playing) {
                 sfx.go(); goUntil = gs.t + 1.1
@@ -2279,7 +2336,7 @@ const TidalRushGame = () => {
             }
             if (hud.score) hud.score.firstChild.nodeValue = String(gs.crafts[mySeat()].score)
             if (hud.speed) hud.speed.firstChild.nodeValue = String(Math.round(p.speed * 3.6))
-            if (hud.lap) hud.lap.textContent = `LAP ${Math.min(p.lap, LAPS)}/${LAPS}`
+            if (hud.lap) hud.lap.textContent = modeRef.current === 'stunt' && !net.active ? 'STUNT' : `LAP ${Math.min(p.lap, LAPS)}/${LAPS}`
             // #9868 scout: the teachware legend is a start-of-race plate, not a
             // permanent overlay. #9141 hid it on short viewports where the pad bar
             // landed it on the hull; on tall viewports it sat over the water and the
@@ -2295,15 +2352,21 @@ const TidalRushGame = () => {
             }
             if (hud.rank) {
                 // #6846: in TIME TRIALS the rank chip becomes the record chip —
-                // the field is you and the clock.
-                if (modeRef.current === 'time' && !net.active) {
+                // the field is you and the clock. #10438: STUNT gets the same
+                // chip as the POINTS book (REC — until the first run banks).
+                if (modeRef.current === 'stunt' && !net.active) {
+                    const b = stuntBestRef.current
+                    hud.rank.textContent = b ? `REC ${b}` : 'REC —'
+                } else if (modeRef.current === 'time' && !net.active) {
                     const b = ttBestRef.current
                     hud.rank.textContent = b ? `BEST ${fmtBest(b)}` : 'BEST —'
                 } else {
                     hud.rank.textContent = `P${rankAt(gs, mySeat())}/${gs.crafts.length}`
                 }
             }
-            if (hud.clock) hud.clock.textContent = fmt(gs.t)
+            // #10438: the clock chip counts DOWN in STUNT — the horn is the
+            // run's end, so the remaining water is what the player chases.
+            if (hud.clock) hud.clock.textContent = modeRef.current === 'stunt' && !net.active ? fmt(Math.max(0, STUNT_CLOCK - gs.t)) : fmt(gs.t)
             // #9279 couch two-player — the P2 readout rides the same DOM-ref
             // law as P1's: written only while the split lives, silent outside.
             if (hud.p2wrap) {
@@ -2684,6 +2747,22 @@ const TidalRushGame = () => {
                 ttGhostRef.current = loadTTGhost(course.key)
                 startRaceWith(course.seed, course.bay, false, null, [1, 2])
                 sfx.ttStart()
+                return
+            }
+            // #10438 STUNT MODE — WR64's points run: the same fixed water as
+            // the trials (the course's seed IS the course), THE CUT's out law
+            // strikes both rivals, and the run ends on the CLOCK (settleStunt
+            // at the horn), not on the line. The book is this machine's best
+            // points per course, read at the start for the REC chip.
+            if (modeRef.current === 'stunt' && !net.active) {
+                seriesRef.current = null
+                setSeriesView(null)
+                const course = ttCourseRef.current
+                stuntBestRef.current = loadStuntBest(course.key)
+                stuntSettledRef.current = false
+                // the universal GO sting rides the lights (#3135); the TT
+                // wind-up stays the trials' own voice — one call site, one pin.
+                startRaceWith(course.seed, course.bay, false, null, [1, 2])
                 return
             }
             // #6168: BAY SERIES — a 4-race season on alternating bays, each
@@ -3068,9 +3147,9 @@ const TidalRushGame = () => {
                     return
                 }
                 // #6168/#6846: ▲ ▼ on the attract walks RACE → BAY SERIES →
-                // TIME TRIAL (▼ wraps back).
+                // TIME TRIAL → STUNT (▼ wraps back). #10438 adds the fourth.
                 if (screenRef.current === 'attract' && (e.code === 'ArrowUp' || e.code === 'ArrowDown') && !net.active) {
-                    const order = ['race', 'series', 'time']
+                    const order = ['race', 'series', 'time', 'stunt']
                     const i = order.indexOf(modeRef.current)
                     pickMode(order[(i + (e.code === 'ArrowDown' ? order.length - 1 : 1)) % order.length])
                     return
@@ -3660,10 +3739,12 @@ const TidalRushGame = () => {
                 <div className="absolute inset-0 flex flex-col items-center justify-start text-center px-6 pt-[4vh] pb-4 pointer-events-none bg-gradient-to-b from-black/70 via-black/15 to-transparent">
                     <h1 className="text-6xl font-black italic mb-2 text-white" style={{ textShadow: '4px 0 0 #0a7fb8, -4px 0 0 #ff5a3c, 0 12px 30px #000' }}>TIDAL RUSH</h1>
                     <div className="flex items-center gap-4 mb-2">
-                        {mode === 'time'
+                        {mode === 'time' || mode === 'stunt'
                             /* #6861 item 5: in TIME TRIALS the chips pick the
                                COURSE, not the bay — three fixed waters, each
-                               button wearing its bay's ink. */
+                               button wearing its bay's ink. #10438: STUNT
+                               rides the same ring (the fixed water IS the
+                               course identity in both modes). */
                             ? TT_COURSES.map((c) => (
                                 <button key={c.key} type="button" onClick={() => pickCourse(c)} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${ttCourse.key === c.key ? (c.bay === 'storm' ? 'border-slate-100 text-slate-100 bg-slate-400/20' : 'border-yellow-300 text-yellow-200 bg-yellow-300/10') : 'border-cyan-300/25 text-cyan-200/45'}`}>{c.name}</button>
                             ))
@@ -3683,7 +3764,12 @@ const TidalRushGame = () => {
                     <div className="grid grid-cols-2 gap-2 mb-2 w-full sm:flex sm:w-auto sm:items-center">
                         <button type="button" onClick={() => pickMode('race')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'race' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>RACE</button>
                         <button type="button" onClick={() => pickMode('series')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'series' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{`BAY SERIES · ${GP_RACES} RACES`}</button>
-                        <button type="button" onClick={() => pickMode('time')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'race' && !netUi ? '' : ' col-span-2'} ${mode === 'time' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>TIME TRIAL</button>
+                        <button type="button" onClick={() => pickMode('time')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'race' && !netUi || mode === 'stunt' ? '' : ' col-span-2'} ${mode === 'time' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>TIME TRIAL</button>
+                        {/* #10438: the fourth chip — WR64's stunt mode, the one
+                            the FAQ calls "probably the most popular feature".
+                            Four chips read 2×2 on the phone grid, so neither
+                            TIME TRIAL nor STUNT spans. */}
+                        <button type="button" onClick={() => pickMode('stunt')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'stunt' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>STUNT</button>
                         {/* #9279 couch two-player — the seat button. RACE mode,
                             offline only; C on the keyboard flips the same seat. */}
                         {mode === 'race' && !netUi && (
@@ -3725,10 +3811,13 @@ const TidalRushGame = () => {
                         book on the picker itself (every course side by side,
                         read fresh off the machine every render) and lets a
                         stuck best be erased. Two taps: arm in red, then confirm. */}
-                    {mode === 'time' && (() => {
+                    {(mode === 'time' || mode === 'stunt') && (() => {
                         /* #6861 item 5: the book shows all three courses, read
-                           fresh off the machine every render. */
-                        const book = TT_COURSES.map((c) => ({ c, best: loadTTBest(c.key), streak: loadTTStreak(c.key) }))
+                           fresh off the machine every render. #10438: STUNT
+                           shows the POINTS book in the same idiom — points,
+                           no streaks, and no reset button this round (the
+                           trials' erase affordance stays theirs). */
+                        const book = TT_COURSES.map((c) => ({ c, best: mode === 'stunt' ? loadStuntBest(c.key) : loadTTBest(c.key), streak: mode === 'stunt' ? 0 : loadTTStreak(c.key) }))
                         /* #6861 item 4: the picker previews the FIXED course —
                            the course never changes between attempts, so learning
                            it IS the mode's identity. Same gate-rhythm law as the
@@ -3765,10 +3854,10 @@ const TidalRushGame = () => {
                                     {`FIXED COURSE ${idx + 1}/${TT_COURSES.length} · ${ttCourse.name} · SAME EVERY ATTEMPT`}
                                 </p>
                                 <div className="flex items-center gap-3 text-[11px] tracking-[0.2em] font-bold">
-                                    <span className="text-cyan-200/55">RECORD BOOK</span>
+                                    <span className="text-cyan-200/55">{mode === 'stunt' ? 'POINTS BOOK' : 'RECORD BOOK'}</span>
                                     {book.map(({ c, best, streak }) => (
                                         <span key={c.key} className={`tabular-nums ${ttCourse.key === c.key ? 'text-yellow-200' : 'text-cyan-200/55'}`}>
-                                            {`${c.name} ${best == null ? '—' : fmtBest(best)}`}
+                                            {`${c.name} ${best == null ? '—' : mode === 'stunt' ? best : fmtBest(best)}`}
                                             {/* #9375: the streak reads on the ledger — consecutive
                                                 records get an emerald chip, the way WR64's book
                                                 carried the improvement, not just the time. */}
@@ -3778,6 +3867,7 @@ const TidalRushGame = () => {
                                         </span>
                                     ))}
                                 </div>
+                                {mode === 'time' && (
                                 <button
                                     type="button"
                                     onClick={(e) => {
@@ -3791,6 +3881,7 @@ const TidalRushGame = () => {
                                 >
                                     {ttResetArm ? `TAP AGAIN — ERASE ALL ${TT_COURSES.length} COURSES` : 'RESET BOOK'}
                                 </button>
+                                )}
                             </div>
                         )
                     })()}
@@ -3799,7 +3890,7 @@ const TidalRushGame = () => {
                         on its own line under the chip stack. text-wrap: balance
                         splits the two lines evenly at phone width and is a
                         no-op once the line fits (desktop unchanged). */}
-                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 text-balance mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ MODE · ◀▶ COURSE` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
+                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 text-balance mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ MODE · ◀▶ COURSE` : mode === 'stunt' ? `POINTS RUN · ${STUNT_CLOCK}s ON THE CLOCK · FIXED COURSE · ▲▼ MODE · ◀▶ COURSE` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
                     <AttractMessage className="mb-4 text-cyan-50/85" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
                 </div>
@@ -4055,6 +4146,25 @@ const TidalRushGame = () => {
                             <p className="text-sm text-cyan-200/80 mb-4">{`score ${result.score} · the clock is the only judge`}</p>
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — RUN IT AGAIN · ◀ ▶ PICK COURSE</p>
                         </>
+                    ) : result.stunt ? (
+                        /* #10438 STUNT MODE: WR64's points sheet — the run named,
+                           the points big, the record in the trials' language with
+                           points going UP (+N OVER YOUR BEST, no ▼margin: a
+                           stunt record is a number climbed, not a time shaved). */
+                        <>
+                            <h2 className="text-4xl font-black mb-1 text-yellow-300">STUNT</h2>
+                            <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`${result.stunt.name} · FIXED COURSE · ${result.stunt.clock}s · POINTS`}</p>
+                            <p className="text-3xl font-black tabular-nums mb-3" style={{ textShadow: '2px 2px 0 #000' }}>{result.stunt.pts}</p>
+                            {result.stunt.record ? (
+                                <p className="px-3 py-1 rounded text-sm font-black tracking-[0.2em] text-emerald-200 bg-emerald-300/15 mb-3">
+                                    {result.stunt.prev == null ? 'NEW RECORD — FIRST RUN ON THIS MACHINE' : `NEW RECORD · +${result.stunt.pts - result.stunt.prev} OVER YOUR BEST`}
+                                </p>
+                            ) : (
+                                <p className="text-sm text-cyan-200/80 mb-3">{`BEST ${result.stunt.prev} · YOU ${result.stunt.pts}`}</p>
+                            )}
+                            <p className="text-sm text-cyan-200/80 mb-4">{`score ${result.score} · the horn is the only judge`}</p>
+                            <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — RUN IT AGAIN · ◀ ▶ PICK COURSE</p>
+                        </>
                     ) : (
                         <>
                             <h2 className={`text-4xl font-black mb-1 ${result.place === 1 ? 'text-yellow-300' : 'text-cyan-200'}`}>
@@ -4215,9 +4325,9 @@ const TidalRushGame = () => {
                         // without a reload. The same pinned sheet carries the
                         // way back (the series sheet above is WR64's order).
                         { label: 'CONTINUE', hint: 'back to the water', tone: 'sky', onPick: () => setPause(false) },
-                        { label: 'QUIT TO BAY', hint: 'back to the picker — RACE, BAY SERIES, TIME TRIAL', tone: 'mist', onPick: () => { setPause(false); endToMenuRef.current?.() } },
+                        { label: 'QUIT TO BAY', hint: 'back to the picker — RACE, BAY SERIES, TIME TRIAL, STUNT', tone: 'mist', onPick: () => { setPause(false); endToMenuRef.current?.() } },
                     ] : null)}
-                    actionsTitle={seriesRef.current ? 'CHAMPIONSHIP' : mode === 'time' ? 'TIME TRIAL' : 'RACE'}
+                    actionsTitle={seriesRef.current ? 'CHAMPIONSHIP' : mode === 'time' ? 'TIME TRIAL' : mode === 'stunt' ? 'STUNT' : 'RACE'}
                     actionSel={seasonSel} />
             )}
             {/* #6777 — BRAKE rides the #2324 thirdAction rail: the stick's

@@ -5605,6 +5605,35 @@ console.log('\n24. the hull reflection (rung 9)')
         jsxTT.split('sfx.ttStart()').length === 2)
 }
 
+// ---- #10438 STUNT MODE: the points run ends on the horn, not the line ------
+// WR64's fourth menu mode is a points run against the clock on a fixed
+// course. The ride is pure: the same solo grid the trials line up (THE CUT's
+// out law strikes both rivals), the same fixed water (the course's seed IS
+// the course). The END law lives in index.jsx only — the sim keeps looping
+// laps until the horn cuts at STUNT_CLOCK, and a lap-3 crossing before the
+// horn still settles on points. No sim law changed; these pins prove the
+// ride stays pure and the horn stays the only judge.
+{
+    const solo = makeGame(TT_COURSES[0].seed, TT_COURSES[0].bay, [1, 2])
+    ok('stunt: the ride is the trials\' solo grid — one hull lines up',
+        solo.crafts.length === 1 && solo.crafts[0].id === 0)
+    const jsxS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+    ok('stunt: the horn cuts the run at STUNT_CLOCK seconds',
+        jsxS.includes('const STUNT_CLOCK = 120') && jsxS.includes('gs.t >= STUNT_CLOCK) settleStunt()'))
+    ok('stunt: a lap-3 crossing before the horn settles on points, not the line',
+        jsxS.includes("modeRef.current === 'stunt' && !net.active && !seriesRef.current) { settleStunt(); return }"))
+    ok('stunt: the settle guards the double-cut (horn and line share one path)',
+        jsxS.includes('if (stuntSettledRef.current) return'))
+    ok('stunt: the book is per-course POINTS on the machine',
+        jsxS.includes("tidalrush.stunt.") && jsxS.includes('saveStuntBest(course.key, pts)'))
+    ok('stunt: the picker walks to it as the fourth mode',
+        jsxS.includes("const order = ['race', 'series', 'time', 'stunt']") && jsxS.includes("pickMode('stunt')"))
+    ok('stunt: the HUD counts the horn down, not the race up',
+        jsxS.includes('STUNT_CLOCK - gs.t'))
+    ok('stunt: the sheet speaks points, with the trials\' record language',
+        jsxS.includes('result.stunt ?') && jsxS.includes('OVER YOUR BEST'))
+}
+
 // ---- #6861 item 6: the record-moment celebration ---------------------------
 // The record pill slams in, a splash ring opens and a deterministic droplet
 // fan bursts behind it — presentation only, on top of the finish sheet the
@@ -5634,7 +5663,11 @@ console.log('\n24. the hull reflection (rung 9)')
         // #9375: the streak write rides the SAME guard — one ledger, one guard.
         jsxTT.includes('if (record) { saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); saveTTStreak(course.key, streak); ttBestRef.current = finishT; sfx.record(true) }'))
     ok('TT DNF: the sting has no second, unguarded call site',
-        jsxTT.split('sfx.record(').length === 3)
+        // #10438: STUNT's sting is the third call site and rides its own
+        // guard — settleStunt plays it only under `if (record)`, at the horn
+        // or at a lap-3 crossing (a finished run), never on a DNF.
+        jsxTT.split('sfx.record(').length === 4
+            && jsxTT.includes('if (record) { saveStuntBest(course.key, pts); stuntBestRef.current = pts; sfx.record(true) }'))
 }
 
 // ---- #6861 item 2: split times ----------------------------------------------

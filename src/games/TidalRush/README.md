@@ -4864,6 +4864,50 @@ Ruled out this round (do not re-hunt):
   stripes, the sprint bar before the first clean pass, the storm sky, and
   everything before it).
 
+## STUNT MODE — #10438, the fourth menu mode (scout round 13, slot e)
+
+WR64's menu is Championship / Time Trial / **Stunt Mode** / 2P vs / Options,
+and the stunt mode is the one the world-of-nintendo FAQ calls "probably the
+most popular feature": a points run whose record is a number ("3000 point
+record at Glacier Coast"), fed by rings and ramp stunts. This cabinet had
+cited "Warm Up/Stunt" once (the WR64 mode list) and never declined it — a
+genuine unowned mode gap, and round 13's find.
+
+**The ride is pure — zero new sim law.** Stunt lines up on the trials'
+shape: `startRaceWith(course.seed, course.bay, false, null, [1, 2])` — the
+course's fixed seed IS the fixed water (the rung-39 measured drivability
+inheritance), and THE CUT's out law strikes both rivals into a solo field.
+The picker walks to it as the fourth mode (`▲▼` order `race → series →
+time → stunt`), wears the trials' course ring and fixed-course preview, and
+shows a **POINTS BOOK** row (per-course best, read fresh every render; no
+reset button this round — the erase affordance stays the trials').
+
+**The end law lives in index.jsx only.** The sim keeps looping laps; the
+run ends on the **horn** — `STUNT_CLOCK = 120` seconds, checked at the tail
+of `simTick` (`gs.t >= STUNT_CLOCK → settleStunt()`), so the HUD clock
+chip counts DOWN (`1:56.2` at the gun) and the sheet says "the horn is the
+only judge". A lap-3 crossing before the horn settles through the same
+`settleStunt()` (guarded by `stuntSettledRef`) — the run ends on POINTS,
+never on the line. Two minutes was chosen so the run is two laps of banked
+tricks with a hair of a third: enough air for the trick economy to speak,
+short enough to chase.
+
+**The book is points, per course.** `tidalrush.stunt.<course>` in
+localStorage (house try/catch — private mode just doesn't persist), integer
+points, read at the horn so a record only ever improves. The HUD's rank
+chip becomes `REC —` / `REC 1284` (the trials' BEST-chip idiom); the lap
+chip reads `STUNT`. The sheet speaks the trials' record language with
+points going UP: `NEW RECORD · +N OVER YOUR BEST`, first run on the machine
+says so, a short run reads `BEST n · YOU m`.
+
+**Proven live** (scratch stuntcheck leg, screenshots 18–22): picker STUNT
+chip + course ring + POINTS BOOK; run starts on the solo grid with the
+countdown HUD; horn cuts at t=121; book banks 1284; second run's sheet
+reads `BEST 1284 · YOU 537` and leaves the book untouched; fresh page's
+picker shows the booked points. `tidalcheck` pins the ride (solo grid, horn
+call, double-cut guard, book key, mode walk, countdown chip, sheet
+language) beside the trials' section.
+
 ## Honest gaps — scout round, slot e (#10438, 2026-12-23)
 
 Played as a player again across seven legs on desktop 1280×720 real keys and
