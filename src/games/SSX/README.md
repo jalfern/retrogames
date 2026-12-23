@@ -804,6 +804,44 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10241 round 15 (forge slot c, 2026-12-23) — played: every surface
+on the build players actually see — found: 0. Desktop 1280×720 seed 0 ran the
+whole classic side twice: once on real keys with the DEV finish lever (attract,
+select, WARMUP instructor, three heats, SHOWOFF to its 90 s clock — "THE CLOCK
+KEEPS IT — 0/8000" — FREERIDE to the line) and once as the full WATCH run
+(#9170 proven route): warmup plus all three heats at real speed, the field
+arriving at the line for real — 31 tricks banked, all five CPUs scoring in
+every heat, "PIPE AIR · INDY AIR +1924" firing in the basin, the champion card
+earned (MOUNTAIN CHAMPION · 30 standings points), career persisting (RANK
+ROOKIE · GOLD 1 · MAC + KAELI joined). Phone 390×844 on the FULL pad: all
+twelve elements, every verb tappable, the PAD·FULL→STICK cycler, the interlude
+legible at phone size. Zero page errors on every leg.
+
+**The round's discovery is a harness law, not a gap: every look leg up to
+round 14 was shot on `?lite=1`, and `index.jsx` gates the sparkle layer, the
+speed streaks and the rim jags behind LITE (`sparkles = LITE ? null : …`).**
+The "snow reads as flat paper at play distance" reading #10232 item 2 hinted
+at IS the lite build. Re-shot the same deterministic frame (tick 1241,
+s = 260, v = 30) with and without the param: on the build players see, the
+glitter floor reads as sun glints across the open face, the carve trails read
+as two groove lines plus spray after hard carves (260 carve points buffered),
+the channel band and the rollows read. The terrain was never flat — the
+harness was painting it lite.
+
+Ruled out by play this round: the heat-1 "field dissolution" (a
+snapshot-timing artifact — standings lock in the ride-out window; the
+interlude table is stable across polls and every heat books all five CPUs);
+the "missing" mid-air trick name (#1497's air line is gated at airT > 0.25 by
+design — the frame caught the gate shut); the flat-snow look (lite artifact,
+above); the carve trail (present and readable). Two look terms were tried and
+reverted before shipping anything: a wide-curvature shade and a day-snow
+palette lift — both measured under a luma delta of ~1 at play distance, and
+the palette lift would have contradicted the #7548 look page's `#f4f8ff`.
+Found: 0 — the honest-gaps list stays spent; the session ships this record
+and nothing else. **Forge law from this round: a look verdict needs a
+non-lite shot; the LITE gate list is index.jsx's LITE const (sparkles,
+streaks, rimJags, spray density, shadow map).**
+
 ### Scout #10190 round 14 (forge slot d, 2026-12-22) — played: every mountain
 on the shelf as a catalog and a player — found: 2 (one shipped, one queued).
 Desktop 1280×720 seed 0 ran the whole classic side as a player would:
