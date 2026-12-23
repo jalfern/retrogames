@@ -32,6 +32,50 @@ the park and every trick name are ours.
 - **Ours:** the stacks, the gantry and the track are our own freight yard.
   The genre named in the brief is the bar for feel, never a model sheet.
 
+## THE CROWD — the NPC law (#10497, the fidelity slice's look page)
+
+- **What the player should remember seeing:** a plaza that reacts — a watcher
+  who turns as you thread past, a crowd that half-steps out of your line, and
+  one figure who raises an arm as you go by. The crowd is the moment the city
+  stops being scenery.
+- **The bodies:** the crowd rides the shelf's rigged CC0 characters — Kenney
+  Mini Skate (skater boy/girl) and KayKit Adventurers (rogue plain,
+  barbarian): TWO packs, never one kit re-hued, split by a deterministic hash
+  so the line reads as kinds of people (#8351 slice 5's law, unchanged). The
+  code-drawn wardrobes (#7800 item 2) stay the fallback until — or if — the
+  GLB lands; a failed fetch never pops the crowd back to code figures.
+- **The idle law:** breathing, a weight shift that SETTLES at each extreme
+  (the smoothstep dwell — "something settles after a step"), a slow lateral
+  sway beneath it (wide for the `sway` kind seeded in every crowd, hash-
+  modest for the rest), and the kinds the line has always worn: lean on the
+  curb, watch the run, thumb in a pocket.
+- **The acknowledgement law (#10497):** a rider passing inside 6.5 m at speed
+  stamps the figure; the amplitude decays to stillness over 1.1 s. The pose
+  lands ON TOP of the rig's idle frame: the head turns toward the rider, the
+  body half-steps back along the away-bearing (the anchor never moves — the
+  site law is untouched), and the hash-picked ~40% raise an arm as they pass
+  (shoulder-led, the phone kind's own idiom; elbows where the rig has them).
+  Walking crowds (the commons', the yards' rail-head walker) turn and watch,
+  then walk — the plaza's cheer (#7429) keeps its own hop law, untouched.
+  **The close-range fade:** inside ~2.5 m the chase camera is in the figure's
+  face and a full acknowledgement reads as a glitch (a turned back where an
+  idle face was), so the ack fades out as the rider sweeps through and is
+  full by 4.5 m, where the turn reads side-on (`ackNear`, pure and monotone).
+- **Faces at play scale — the look page's verdict:** at chase distance a face
+  IS head-turn direction plus hat/hair silhouette. Features stay lobby-scale
+  (the card faces in `faces.js`); no face machinery is added at play scale —
+  the turn is the read, and the library bodies carry their own painted faces
+  for the close-ups the shop and lobby already give.
+- **Proportions:** the rigged bodies carry human scale against the rider and
+  the deck; the code fallback keeps the wardrobe law's human build range
+  (0.92–1.08). The rider's own animation is NOT this slice's — item 11.
+- **What it must not look like:** a chorus — one pose repeated, or everyone
+  jumping at once. The kinds differ (flourish vs turn-and-step, sway vs lean
+  vs watch vs phone), the phases differ (per-figure offsets), and the
+  acknowledgement decays at the figure's own stamp. And never the original's
+  characters: the genre is the bar for feel, the packs are CC0 originals, and
+  every figure is our own crowd (docs/ART.md).
+
 ## Layout of the code
 
 | file | role |
@@ -42,7 +86,7 @@ the park and every trick name are ours.
 | `search.js` | **the thinking bot (#3394)** — attract style v3. Route knowledge stays scripted (its `drive()` mirrors the planner's steering/pump/push/balance — slice 32 closed the mirror's last hole), but at every trick decision it rolls candidate press-schedules through the *real* `sim.step` and commits the best: PROVEN AIR means a gap pop only commits when the rollout actually clears the trench and a rail pop only when it latches. Rollouts run on a full clone (`cloneSim`) so the live board is never touched; planning is pure, so attract stays deterministic. Since slice 40 the schedule carries STEER bits with authority (`steerMerge` — the word's direction replaces waypoint steer for that tick, identically in proof and execution) and the manual decision holds ladder candidates: the thinker rides Manual360/540/720 when the rollout proves it. |
 | `music.js` | **the bed (#3167)** — the original A-minor groove + the landing-pitch law, as pure data. The cabinet schedules it from its sim ticks, so pause stops it and the replay runs silent. |
 | `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
-| `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
+| `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road, the standers'/crowds' idle laws (breathe, the settling weight shift, the sway) and the close-pass acknowledgement law (`ackInRange`/`ackAmp`/`ackBearing`, #10497 — the crowd stops being scenery). Zero THREE, zero randomness; the sim never imports it. |
 | `shop.js` | **the skate shop (#3941 slices 16–17, #7970 slice 218)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v3` codec with its v2→v3 and v1 migration doors, bank/buy/equip/sell-the-socks rules and the buy-back badge (the CROWN law: `buyback === owns('game')`; `allOwned` stays the WALL law). Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. Since #8592 every GEAR row also carries its deck's `shape` (len/halfW/kick/kickAt/nose/tail/wheelR/truckX) and underside `graphic` key — pure catalog data; the board group in rider.js builds the silhouette from it. |
 | `rider.js` | **the real skater and the board (#4315, #8592)** — the Kenney Mini Skate GLB body with poseSkater's wind-blended channels composed onto its bones, and **the deck group**: `buildBoardShape` is shape-aware — every GEAR row's silhouette (length, width, kick curl, tip profile round/square/point/blunt, wheel radius, bolt circle) builds its own board, so the shop ladder reads as twelve boards, not one board in twelve colours (#7715's read: size-on-screen plus shape). `thick`/`dished` stay board constants — the stance is poseSkater's frozen territory. The ground kiss is invariant per rung (`wheelY = −0.120 + wheelR`: fat cruiser wheels lift the axle, the deck height never moves). `syncBoardPaint` is the paint-watch: `applyDeck` (art.js) repaints `mats.deck`'s colour per equipped rung — that colour is the rig's only state channel — and the deck group reads it back at render time, swapping silhouette + underside brand together (buffers retire one fire late, never mid-render; the ghost's unmatched glass swaps nothing). The underside brands echo the shop rack's DECK_MARKS at 3D scale, all thin code-generated solids on `mats.art` so the shop paint tints them. |
 | `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
