@@ -17833,3 +17833,30 @@ analyzed clearance height; at full juice (bomb) the lift is the full 0.75 m.
 bite, the 49 968-pose ride sweep, L8's seats and L11's windows all hold),
 mutant roster 25/25, and the pair-leg re-recorded at the new head before the
 seat re-fired.
+## THE QUIET BOARD KEEPS ITS SPEED (#9575 — the coast axis: the bleed ramp closes AT COAST_TOP, squad slice, lane d)
+
+**The law.** A board coasting untouched on the flats no longer bleeds the
+old flat 0.10 m/s: the quiet band below COAST_TOP is dead-zero (measured:
+speeds 7 and 8 keep everything over 60 quiet ticks), the bleed opens
+proportionally above it (0.116 at 10, 0.143 at 12), and the CRUISE_MIN
+floor still lifts the crawl (a 6 m/s board rides up to 6.5 — a −0.5
+"bleed"). A held B cancels the exemption (the slice-29 tail balance: the
+kicked board bleeds the ROLL, 2.99 vs 3.00 — B still never ADDS). The rail
+seat re-grounded by probe to (−9, 0.1): bite d0.51 inside the 0.6 sphere,
+grind 128t, along 1.85, seed-invariant across five seeds.
+
+**What it moved.** The law held the leg, so every downstream clock moved
+and the pin web re-priced in two passes (grindcheck's banner governs): the
+witness 19530/t1024 → 19530/t1010, the searched line 39918/t2324 →
+40262/t2307, WORDS62 re-timed (E holds the door at 1009), the saddle
+tables re-derived by `scripts/gcsaddle.mjs` (DRAIN's A rides with K; the
+TIP FLOOR exit bends 0.039 at the last plane — the flats ceiling follows
+the ride at 0.05, and the slice-92 dwell anchor with it), and the frozen
+v0 line RE-RECORDED the #9258 way (1010 ticks, 0 replay hash mismatches —
+the old freeze spelled S-K only once the feed moved the win line 14 ticks
+early). The lip lane flips back: the coast feed lifts the west half over
+the floor, 10/15 aims pay. Two rows re-cut instead of re-priced: #8220's
+carry gap is now CONSTANT (the quiet exemption zeroes both bleeds — the
+clause reads "never narrows"), and #9234's keep route no longer bails
+(the death clauses go dormant; the keeper re-derivation is the follow-up
+bill). grindcheck: ALL GREEN, including `--mutate coastoff` caught.

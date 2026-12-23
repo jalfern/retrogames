@@ -99,6 +99,37 @@
 // floor lifts the pop's ground tick, the longer arc needs the earlier
 // trigger). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
+//
+// #9575 FLAT COAST re-ground (slice: the quiet board keeps its speed — the
+// coast ramp closes AT COAST_TOP, the band below bleeds dead-zero and the
+// floor still lifts the crawl). The law held the leg, so every downstream
+// clock/score moved and the pin web re-priced in two passes (titles keep
+// their history, the banner governs): witness 19530/t1024 → 19530/t1010
+// (the quiet clock is 14 ticks shorter), searched 39918/t2324 →
+// 40262/t2307 (commits 234/303/639/844/1577/1967, the gate still flips),
+// the style clocks v2 1026 / v6 18870/t1173 / v8 26014 / v9 24168 / v10
+// 1018 / v11 21563/t1079, and the lip lane FLIPS — the coast feed lifts the
+// west half back over the floor (10/15 aims pay, the shipped aim still
+// rides tier-less at 1.29). The rail-latch seat re-grounded by probe
+// (WP_RAIL (−9,−1) → (−9,0.1): bite d0.51 inside the 0.6 sphere, grind
+// 128t, along 1.85 — seed-invariant). WORDS62 re-timed (E holds the door
+// at 1009) and SADDLE_YAWS/ARCS re-derived by scripts/gcsaddle.mjs —
+// DRAIN's A rides with K (0.008715, the bank fires 10 ticks earlier), the
+// TIP FLOOR exit bends 0.039 at the last plane, so the flats ceiling
+// follows the ride at 0.05 and the slice-92 dwell anchor follows with it
+// (0.0476657741353302, the median 0.8355 → 0.8197). v0 RE-RECORDED the
+// #9258 way (makeBot(0), seed 7, 1010 ticks, 0 replay hash mismatches —
+// the coast feed moved the win line 14 ticks early and the old freeze
+// spelled S-K only); #9122's window re-measures min 8.63 / max 8.67, zero
+// crawl. The stream re-prices: coping/bare vt 5.257, ride152 latchVt
+// 5.25671038719145 (BYTE152 unchanged), plant exits 4.291/6.046. #8220's
+// carry gap is now CONSTANT — the quiet exemption zeroes both bleeds below
+// COAST_TOP, so the clause re-cuts from "the gap widens" to "never
+// narrows". #9234's keep route no longer bails under the coast feed (the
+// gap landing reads long): the death clauses go DORMANT — zero bails ×4,
+// one shared score 9495, the junk rig byte-identical — and the keeper
+// re-derivation is the follow-up bill. The slice-33 coast row re-cut:
+// dead-zero at 7/8, 0.116 at 10, the floor lifts the crawl (6 → 6.5).
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, ROLL, COAST_TOP, COAST_RAMP, PUSH_GAIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, plantKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS, numWord } from '../src/games/GrindCity/levels.js'
