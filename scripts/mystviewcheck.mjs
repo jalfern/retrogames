@@ -140,6 +140,24 @@ const sweep = await page.evaluate(() => window.__mystTest.pickSweep())
   r.check('mouse: every bare travel/look spot is reachable', dark.length === 0,
     dark.length ? `${dark.length}/${bare.length} never clickable — e.g. ${dark.slice(0, 5).join(', ')}` : `${bare.length}/${bare.length} bare spots answer the mouse in some pose`)
 }
+// #round-24 scout — chanChannels wore its boardRaft spot on a THREE.Group:
+// the ray never hits a Group (intersectObjects is non-recursive), and
+// thumbRescue threw reading the Group's boundingSphere, so EVERY pointer
+// event on the node died and the float was unclickable on every device —
+// the solver's route ran, the mouse's could not. The bare-spot gate above
+// never saw it: boardRaft is dressed and `need`-gated, outside that
+// contract. The class gets two gates of its own: no spot tag may wear a
+// geometry-less mesh anywhere in the world (the geoSpots audit), and the
+// raft's own planks must answer the sweep's strict rays in some pose.
+const geoless = await page.evaluate(() => window.__mystTest.geoSpots())
+r.check('mouse: no spot is tagged on a geometry-less mesh', geoless.length === 0,
+  geoless.length ? `${geoless.length} tag(s) — e.g. ${geoless.slice(0, 3).map((g) => `${g.node}:${g.id} (${g.type})`).join(', ')}` : 'every tagged spot wears geometry the ray and the rescue can read')
+{
+  let raft = null
+  for (const p of sweep || []) for (const s of p.spots || []) if (p.id === 'chanChannels' && s.id === 'boardRaft' && s.reached) { raft = { turn: p.turn, s }; break }
+  r.check('mouse: the chanChannels float answers the ray', !!raft,
+    raft ? `boardRaft reached at turn ${raft.turn} via the ${raft.s.anchorHit ? 'anchor' : 'corner'} ray` : 'no pose of chanChannels ever hit the float — a Group tag is ray-invisible')
+}
 // #10292 — one law, one gate: the bearing law leaves its node-specific homes.
 // The hub law (#10211) owned library's poses; round 21 (#10231) owned
 // stairTop + cliffPath; both policed the same violation per node — the cone

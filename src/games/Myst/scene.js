@@ -2149,11 +2149,16 @@ const BUILDERS = {
     gate.userData.landmark = 'chanSluice'; gate.userData.mech = 'chanSluice'; gate.userData.noPick = true
     const overfall = mesh(new THREE.PlaneGeometry(7, 4.2, 1, 10), new THREE.MeshStandardMaterial({ map: TX.sea, transparent: true, opacity: 0.7, side: THREE.DoubleSide }), 0, 2.2, -22.6, g)
     overfall.userData.fall = true; overfall.userData.noPick = true
-    // the float at the head of the centre channel: mud-bound until the water rises
+    // the float at the head of the centre channel: mud-bound until the water rises.
+    // #round-24 scout — the spot rides the PLANKS, never the group: a Group has
+    // no geometry, the ray never hits it (intersectObjects is non-recursive) and
+    // thumbRescue threw on it — every pointer event on chanChannels died there
+    // and boardRaft was unclickable on every device. The dressed planks are the
+    // target a finger sees; the group only carries the float's rise (mech).
     const raft = new THREE.Group()
-    for (const px of [-0.9, -0.3, 0.3, 0.9]) mesh(new THREE.BoxGeometry(0.34, 0.14, 2.4), mat(TX.plank), px, 0, 0, raft)
+    for (const px of [-0.9, -0.3, 0.3, 0.9]) { const plank = mesh(new THREE.BoxGeometry(0.34, 0.14, 2.4), mat(TX.plank), px, 0, 0, raft); plank.userData.spot = 'boardRaft' }
     const post = mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2), mat(TX.wood), 0, 0.6, -1.1, raft); post.userData.noPick = true
-    raft.position.set(0, 0.14, -25.6); raft.userData.mech = 'chanFloat'; raft.userData.spot = 'boardRaft'
+    raft.position.set(0, 0.14, -25.6); raft.userData.mech = 'chanFloat'
     g.add(raft)
     // the flood lever, iron against the channel wall
     mesh(new THREE.BoxGeometry(0.32, 2, 0.32), mat(TX.iron, { metalness: 0.6 }), -2.2, 1, -34.6, g).userData.landmark = 'chanSluice'
