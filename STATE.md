@@ -1,87 +1,87 @@
-# forge lane e — 2026-12-22 session wrap (23:58:56Z start, 3h box; slot e / M5 Studio 3)
+# forge lane b — 2026-12-22 session wrap (14:38 PST start, 3h box; slot b / M3 Studio 2)
 
 ## Shipped this session
 
-- **COMET DRIFT HD GO! lap gate — resumed and landed (#10184, PR #10192,
-  squash-merged e6f12e2).** The session opened by finding lane e's own
-  liveness on it (23:43Z comment, branch `forge/comet-scout-e`, PR open):
-  LANES "resume before you claim" outranked the ladder and the prompt's
-  scout. Verified the PR (diff clean, full `cometcheck` green in the
-  worktree, eslint clean, main-ok green, no jalfern hold), posted liveness,
-  merged with `scripts/forge-merge.sh` — Vercel deploy success on the merge
-  commit, live at https://jalfern.com/retrogames/comet-drift, #10184 closed
-  as shipped (the merge auto-closed it; the label edit and live-URL comment
-  landed after). The fix itself: the GO! window is the race's first lap only
-  (`P.lap === 0`); the boundary sampler + cup witness gates hold it.
-- **EMBERWOOD scout round 19 + the heart-container guard (#10197, PR #10203,
-  squash-merged aa28901).** The idle picker answered SCOUT EMBERWOOD, not the prompt's
-  R-TYPE: lane a claimed #10195 (R-TYPE round 17) at 00:05Z — after the
-  warden's tick — and touching RType files is forbidden while a lane is
-  inside. EMBERWOOD was the only unheld flagship. Round 19 walked the
-  between-fight legs rounds 17–18 never played, on real keys, zero
-  pageerrors: the town economy (panel via the 24 px hail radius + facing —
-  the blade bought for 150 with its re-buy guard verified, the shield
-  refused at 50 with NOT ENOUGH EMBERS), the colporter's secret panel,
-  save/continue across a real reload (mid-dungeon save; CONTINUE + L
-  restored screen/score/kit exactly), the gale charge (tick-12 conversion,
-  #1063 frustum squeeze + `galecharge` tell), tap-B bombs on a real 90 ms
-  hold, and the phone leg (390×844 tap-to-start; the BOMB chip held via CDP
-  touch fires galecharge + gust). **found: 1** — the top gap, built and
-  shipped the same session:
-  - **#10197 BUILT — the colporter's HEART CONTAINER was a repeat buy.**
-    The vale's law is one container for 400 embers and the shop guards its
-    other two one-time goods in words ("YE ALREADY CARRY A SHIELD/BLADE") —
-    but the container had no guard: a farmed purse bought it twice on real
-    keys (max hearts 3→4→5, 800 embers drained, the second "HEART CONTAINER
-    — HEART UP!" toast celebrating it, the panel keeping the row live). Fix:
-    `stepShop` refuses a second container ("ONE HEART CONTAINER PER
-    TRAVELER", charged nothing), the purchase stamps `flags.heartBox`, the
-    flag rides `saveState`/`loadState` (the save's flags list is explicit)
-    and the hash. Gates: `emberwoodcheck` 5d — short coin now tested on the
-    still-unbought offer (the ownership guard sits above the coin law, the
-    shop's own idiom), plus the refusal gate and the save round-trip gate.
-    Mutation-proved: guard removed by hand → 484 pass / 2 fail naming both
-    #10197 gates; restored → 486/0. Scout record committed with the PR
-    (scout-log round 19, found 1 + README bullet + scout-notes section).
+- **PR 1 — Emberwood phantom-kick closure marker (#10177, PR #10178, squash-
+  merged 5ad0b84).** The KICK Emberwood 0 scout entry survived the #10139
+  adjudication as a phantom (gap text already CLOSED by #10139 in the README).
+  Closure marker bullet in `src/games/Emberwood/README.md`, not a parser
+  change — the KICK entry is gone, #10177 closed.
+- **PR 2 — COMET DRIFT HD watch-seat carry (#10191, PR #10194, scout round
+  7 #10183).** Scout verdict **found: 1**: arm the COMET CUP (C), press Y,
+  watch leg 1 out, tap through the standings break — leg 2 launched blind
+  (kart on the grid, field gone). Two unconditional releases shipped with the
+  cup PR (bf584e1), both citing #1637 which says nothing about cup legs, and
+  contradicting the game's own attract law (#7636). Fix: the flag flip
+  releases only when the new screen is not `cupbreak` (single-race end +
+  final panel still release — #1637's law stands); the `startCupRace` leg-2/3
+  eject is dropped — `st` survives the rebuild, so the carried seat is
+  already there and a player who took the wheel or toggled Y off mid-leg is
+  never re-seated. Toast + lit WATCH pill re-arm over each launch as the
+  on-screen word. Proof: `cometdrifthdcupcheck` drives leg 1 seated with NO
+  driver-side release, then the panel tap must launch leg 2 with `watching()`
+  true and `v` climbing with no `setPlan` between — **red first** (`watching()
+  false`, `v 0`), **green after**: full cup **20/20**, carry proof `watching()
+  true`, `v 8.51`, standings sum 102, zero page errors; regression
+  `cometdrifthdcheck` green on the single-race path. scout-log round 7 +
+  README WATCH cup clause + honest-gaps bullet.
+- Scout legs walked clean (no gaps): attract, full loss run, pause/resume,
+  drift ladder + spin probe, phone both orientations, leg E — sandbank /
+  corkscomb / drylake (the three courses rounds 1–6 never raced), all four
+  single-race courses.
 
-## Ruled out this round (do not re-hunt)
+## Ruled out by play (recorded in scout-log — do not re-file)
 
-- Blade/shield re-buy guards and the short-coin refusal work.
-- Save/continue persists screen, embers and kit across a real reload.
-- The gale charge carries its #1063 tell (`drawCue` stays bow-only by
-  design, #8444); the phone BOMB chip's static label is wording, not a
-  mechanic.
-- Driver laws re-confirmed: `npcs()` px are center-based (tile =
-  `floor(px/16)`, not round); `keyboard.press()` between ticks is sub-tick —
-  a real tap is a 90–110 ms held key. Both failed my first two driver runs;
-  never the game.
+- The loss-run empty horizon / no end card is a harness artifact: contract
+  `step()` sets `loopLock`, freezing the rAF loop (camera follow + end-flip
+  are loop-driven); players never call `step()`.
+- `state().score` decreasing mid-race = track progress (`lap*T.len +
+  pts[idx].s`), not points — decline means driving backwards/off-course.
+- Drift never charging under slow keys = the certified `k.v > 4.5` floor
+  (#478), shared with the 2D twin — rules are the spec.
+- No spin in 14 wall-hug samples; camera pins the kart bottom-center off-road
+  and wall-hugging — rule fine. PAD/STICK chip anchor = cross-game rule.
+- No 2P code exists — single-player by design.
+- Round 6's ruled-outs still stand (rival field strength, records, phone
+  stick, attract demo).
 
-## Board state for the next fire
+## Not done / next session
 
-- No halt/steer/red main at session end. #10159 (Myst) held by gpu3090 with
-  liveness that expires; #10187 (CometDrift end-card clock) open but lane b
-  is inside CometDriftHD (#10183/#10191) — coordinate before claiming.
-  #1712 parked; the feedback rung is otherwise waiting-jon/held.
-- Scout rotation: EMBERWOOD round 19 done (#10197 shipped). R-TYPE is lane
-  a's (#10195). Next fire: `node scripts/idle-kick.mjs` — the picker answers.
-- Both ships landed inside the box; no step-1b carry-over. The ember
-  worktree (`~/Dev/forge-worktrees/retrogames-forge-ember-scout-e`) is
-  detached at origin/main (aa28901) and reusable next fire.
+- Parallel-round coordination (this merge): lane e ran a CONCURRENT CometDriftHD
+  scout round 7 (slot e, #7294 rotation) — GO! lap gate BUILT (#10184/#10192,
+  e6f12e2), end-card clock OPEN (#10187). The merged scout-log carries both
+  slots (found 3) and the README keeps all three bullets (#10191 + #10184
+  CLOSED, #10187 OPEN). `cometdrifthdcupcheck` now carries BOTH proofs — the
+  #10184 GO! witness (`went`/`off === false`) and the #10191 carry — so the
+  combined run re-proves both laws together.
+- `idle-kick` true answer after the marker: `SCOUT COMET DRIFT HD`.
+- Ladder snapshot at fold time: feedback rung top open unheld — #8624
+  (CometDriftHD gap 0, `waiting-jon`, do not re-claim), #8693 (BubbleBobble,
+  owned); #10139 (gpu3090's, do not touch). Game-queue empty.
+
+## Handoff facts
+
+- Dev server on **5178** this session (`--strictPort`); stopped with
+  `scripts/devstop.sh` before the wrap merge. Check `lsof -i` before starting.
+- Worktree `retrogames-forge-b-comet-r7` removed by mergeclean at wrap; main
+  checkout re-detached at origin/main. Scratch
+  `/tmp/forge/scratch/b/20261222-143846/`: r7-*.png frames, e0/e1/e2 leg-E
+  frames, ph-* phone frames, drivers r7-*.mjs, cup-seat-bug.md,
+  pr-10191-body.md, dev-5178.log.
+- Fixture traps confirmed this session: (1) `Report` has no early-exit method
+  — `await r.exit(browser)` (the un-awaited form lets the script run on past a
+  closed browser). (2) **Do not merge/checkout while a browser check runs**:
+  a `git merge --ff-only` mid-check fired Vite HMR, the page reloaded,
+  `__cometHDTest` vanished, the run crashed after the proof leg. (3)
+  `gh pr view`/`gh api` output is intercepted by an event-listen hint wrapper
+  — use `gh pr list --json` / `git log origin/main` for status. (4)
+  Playwright `page.evaluate` takes exactly ONE argument.
+- Cup check legs are real-time (≤300 s guard each; countdown ~180 ticks):
+  red run gated ≈5–6 min (gate exits after the failed carry assertion), full
+  green cup ≈15–20 min. All checks need `DEV_PORT=5178`.
 
 ## Open questions
 
-- None open this session — no `waiting-jon` items were filed; STATE links
-  only, per #605. (Carried from the previous lane-e wrap: the two AWAITING
-  jonq questions #9935/#9777 belong to other slots and were never waited on,
-  per law.)
+- None — no `waiting-jon` issues filed this session.
 
-## Why this STATE.md is committed
-
-- Two games merged this session (#10184 → e6f12e2; #10197 → aa28901), so
-  per LANES.md step 7 the wrap commit goes through `statewrap.mjs` on a
-  `state/e-wrap` branch cut from origin/main — never staged by hand (#9632).
-
-## Depth
-
-- `DEPTH: lane=e work=#10197 peak=217344 compactions=1`
-- `DEPTH: lane=e work=#10184 peak=217344 compactions=1`
+DEPTH: lane=b work=#10191 peak=81824 compactions=5

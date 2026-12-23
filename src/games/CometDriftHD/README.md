@@ -285,15 +285,38 @@ identical certified route the 2D twin seats and cometcheck races to victory
 with (`cometdrifthdcheck` replays the same decide lines against this build).
 Semantics match the twin exactly: Y hands over the attract-demo flag
 (`st.plan`), any driving key takes the wheel back, the flag releases silently
-at the finish, and the attract ▶ WATCH button starts the race and seats the
-prover in one tap. Proof: the `comet-drift-hd` watchcheck pilot + the
+at the finish — except under the cup's standings break (#10191, scout round 7):
+there the flag is not the finish, the seat rides to the next leg and the toast
++ lit pill re-arm over the launch; a player who took the wheel or toggled Y off
+mid-leg is never re-seated — and the attract ▶ WATCH button starts the race and
+seats the prover in one tap. Proof: the `comet-drift-hd` watchcheck pilot + the
 batch-13 source pins in `scripts/watchcheck.mjs` (including the no-forked-
 brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
-- **OPEN — the GO! callout re-fires at the head of every lap (scout round 7,
-  slot e 2026-12-22, #7294 rotation):** the race screen's own callout window is
+- **CLOSED (#10191, forge slot b 2026-12-22 — scout round 7's own build): the
+  WATCH seat died at the cup break — leg 2 started blind after a watched leg 1.**
+  Arm the cup (C), press Y, watch leg 1 out, tap through the standings break —
+  and leg 2 launched with the prover ejected: the flag flip AND `startCupRace`
+  legs 2-3 both released the seat, both citing #1637 ("the flag releases the
+  seat"), which says nothing about cup legs — and it contradicted the game's own
+  attract law (#7636: the demo keeps the route running after its race ends). The
+  break panel said only TAP OR ANY KEY; nothing told the player the autopilot
+  was gone while the field drove away. Fix: the flip releases only when the new
+  screen is not the break (the single-race end and the final panel still release
+  — #1637's law stands), and the `startCupRace` eject is dropped — `st` survives
+  the cup rebuild, so the carried seat is already there, and a player who took
+  the wheel or toggled Y off mid-leg arrives with `st.plan` false and is never
+  re-seated. The toast + lit WATCH pill re-arm over each launch as the on-screen
+  word. Proof: `cometdrifthdcupcheck` drives leg 1 seated with NO driver-side
+  release (the flip owns it), then the panel tap must launch leg 2 with
+  `watching()` true and `v` climbing with no `setPlan` in between — proven red
+  first (`watching() false`, `v 0`), green after (`watching() true`, `v 8.55`).
+
+- **CLOSED (#10184, scout round 7, slot e 2026-12-22, #7294 rotation — built
+  the same round in #10192): the GO! callout re-fired at the head of every
+  lap:** the race screen's own callout window is
   `phase === 'race' && g.tick - P.lapStart < 40` (#8870 kept it off the end and
   cup panels), but the sim's crossing law re-arms `lapStart` on EVERY line pass
   (sim.js:789-790), so the 52 px green GO! opens again at the head of lap 2, 3
