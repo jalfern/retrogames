@@ -2939,6 +2939,57 @@ if (!SKIP_BROWSER) {
         await withBudget(pd.close(), 10000, 'draw-cue page close')
     })
 
+    await phoneLeg('#10396 the phone ACT hold draws the bow and looses', async (br) => {
+        // Scout round 24's gap, gated on the REAL surface: on a phone the ACT
+        // chip's hold never drew the bow — the chip lit, the loop stepped, yet
+        // the cue never appeared and the release loosed nothing, while a
+        // keyboard Space hold on the same page did. Root cause: VirtualControls'
+        // blur/touchcancel effect re-subscribed on every render (the game's
+        // inline action props rebuilt releaseAll ~8x/s with the HUD) and its
+        // cleanup called clearHeld() — wiping the holder the actzone's press('a')
+        // had just written, so the sim never saw a sustained aHeld. The fix moved
+        // clearHeld to an unmount-only effect and stabilized the props. This leg
+        // drives real CDP touch on the drawn ACT chip (the #9357 idiom — the
+        // action buttons bind touch-none and a synthesized Playwright tap never
+        // reaches them): the cue must charge and lock under the hold (the
+        // 12-tick threshold, ~200ms), and the release must loose an arrow.
+        // Proved red pre-fix on 2026-12-23: fill stayed 0.00 for the whole hold,
+        // arrows 12->12.
+        const pg = await openGame(br, { url: URL, viewport: { width: 390, height: 844 }, start: false, hook: '__emberwoodTest', touch: true, dsf: 1 })
+        await pg.touchscreen.tap(195, 400) // leave attract + re-show the pad (touch, not a trusted keydown — step-5 hide law)
+        await pg.waitForFunction(() => !!window.__emberwoodTest, null, { timeout: 15000 })
+        await pg.waitForTimeout(400)
+        await pg.evaluate(() => {
+            const t = window.__emberwoodTest
+            t.reset(11)
+            t.give({ bow: true, arrows: 12 })
+            t.goto('ow-01', 7, 5)
+        })
+        await pg.waitForTimeout(300)
+        const chip = await pg.evaluate(() => {
+            const el = document.querySelector('[data-vc="a"]')
+            if (!el) return null
+            const r = el.getBoundingClientRect()
+            return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
+        })
+        cok(chip !== null, '#10396: the ACT chip is on-screen at phone size')
+        if (chip) {
+            const arrows0 = await pg.evaluate(() => window.__emberwoodTest.state().items.arrows)
+            const cdp = await pg.context().newCDPSession(pg)
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: chip.x, y: chip.y, id: 7 }] })
+            await pg.waitForTimeout(450) // past the 12-tick draw threshold with room for a slow CI box
+            const mid = await pg.evaluate(() => window.__emberwoodTest.drawCue())
+            cok(mid.visible && mid.locked && mid.fill >= 1,
+                `#10396: the phone ACT hold charges the draw ring to its lock (fill=${mid.fill.toFixed(2)}, locked=${mid.locked}, visible=${mid.visible})`)
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+            await pg.waitForTimeout(500)
+            const after = await pg.evaluate(() => window.__emberwoodTest.state().items.arrows)
+            cok(after === arrows0 - 1,
+                `#10396: the release looses an arrow on touch (${arrows0} -> ${after})`)
+        }
+        await withBudget(pg.close(), 10000, 'ACT-hold page close')
+    })
+
     await phoneLeg('#9357 say bubble clears the pad band + type chip', async (br) => {
         // Scout round 8 gate: on phones the world's say bubble sat UNDER the pad
         // band and its fixed type chip — the BOMB refusal rendered half-hidden
