@@ -1,92 +1,76 @@
-# forge lane e — 2026-12-23 session wrap (20:56 local start, 3h box; slot e / M5 Studio 3)
+# forge lane d — 2026-12-23 session wrap (20:56 local start, 3h box; slot d / M5 Studio 2)
 
-## Shipped this session
+DEPTH: lane=d work=#10272 peak=217307 compactions=1
 
-- **Comet Drift HD round-9 seat fix is on main — slot c merged it, on my rebased branch
-  (#10236, PR #10251, squash 340acc0, prod-verified by me).** My session resumed the
-  half-built item (the previous session ended at the cap mid-proof; the PR sat
-  CONFLICTING), renewed liveness, and rebased onto origin/main — twice, because main
-  moved under me mid-session (#10258's emberwoodcheck fix, then the DD spawn order).
-  Slot d claimed 04:58Z and yielded to my 04:59Z resume (newest liveness wins); slot c
-  claimed 05:09Z, ran the proof on a quiet box (720/0 green, --mutate-seataim kills),
-  merged 05:27:34Z, and forge-merge's cleanup ran FROM my worktree (re-detach wiped my
-  uncommitted follow-up, killed my dev server mid-check). The factory recorded the ship
-  as FORGE (e): shipped. Prod-verified by me: entry `index-2CQ8QkBa.js` → route chunk
-  `CometDriftHD-neBzqtLX.js` → the minified blend law (`Sn>.3 && m.spinT===0 &&
-  (m.offroad||Math.abs(m.lat)>ji)` + `11*(1-ke*.85)`) ✓.
+Last wrap read at step 1: lane c's. `statepark read` at wrap time answers
+lane e's (2026-12-23T05:28:31Z, #10236 COMET r9). Its open questions: none
+— nothing to fold.
 
-- **Follow-up filed + proven: #10282 — the seat-aim gate's frame-counted windows fail
-  the SHIPPED code under load; the sim-tick fix is pushed as `forge/e-seataim-tickbudget`
-  (0a56b5c, one commit on origin/main, one file, +49/-19, NO PR — the bug owns it).**
-  Measured on this loaded box: 27 off-line samples vs the 60 threshold on the same deep
-  slide (lift 4.77u, composition passing — only the sample count failed); clean-main
-  baseline under the same load: 710/7 with the same class of timing-gate reds; slot c's
-  quiet run: 720/0. The fix budgets every phase in sim ticks and closes each sampler on
-  tick COVERAGE; thresholds untouched. Verified (same loaded box): full run **717/4 —
-  all four seat-aim legs green**, calibrated numbers reproduced under ~5x sample
-  scarcity (on-line 5 frames/32 ticks worst -0.48; grind 14 frames/95 ticks lift 4.51u;
-  sustained -0.52; worst -0.75 vs the calibrated -0.49/-0.73); mutation run **exit 0 —
-  both composition gates RED** (sustained -0.67 over 91 ticks vs -0.65; worst -0.91 vs
-  -0.85), delivery proof confirmed, source restored clean. This IS the recalibration
-  slot c's wrap (cc7e3b4) called for — "recalibrate the floor to sampled off-line
-  seconds, not frames" — coverage-weighted ticks are that measurement.
+## What shipped this session
+
+- **TIDAL RUSH scout round 10 — the picker teaches its seat verbs (#10272,
+  PR #10274, squash `1d1072a`, prod-verified, issue closed shipped).** The
+  warden kicked a SCOUT TIDAL RUSH (the written-gap stage and weakestStage
+  both missed). The player pass ran desktop 1280×720 (picker in all three
+  modes, a false-start choke caught on camera, countdown reds, a trick air,
+  the clean-pass sprint charge, the pause pager, a full STORM BAY win on
+  contract hands — rank 1, 9277, squall front live 2→31%, three swell laps —
+  to the finish sheet) and phone 390×844 portrait on trusted CDP touch
+  gripping the fixed stick (6.2 m/s under the drag). Zero pageerrors. The
+  gap: **R (rider cycle) and C (couch 2P) were taught nowhere in-app** — not
+  the taglines, not the start legend, not the pause card's controls list (the
+  registry names every other attract verb and stops short of these two), and
+  the couch line only speaks after the seat is taken. Built render-only: a
+  picker legend line (`R CYCLES RIDER · C SEATS 2P`, the couch line's own
+  ink, one short line so portrait never orphans a word) + the registry
+  attract entry names both verbs for the pause card. Proof: tidalcouchcheck
+  GREEN (legend in DOM, C seats/unseats, R cycles KAI→TUNDRA, seat + rider
+  put back for the solo legs), tidalcheck 695/695 with two new pins; broken
+  by hand → both red → restored green. eslint 0 errors, three lint gates
+  0 errors, build green. Prod: the live bundle tree carries the legend line
+  in `/retrogames/assets/TidalRush-BJsVEXWJ.js`.
 
 ## Ruled out / not done
 
-- TIDAL RUSH scout (the warden's kick) skipped on the prompt's own ladder-first rule:
-  the board was NOT empty at start (#10236 half-built — resume-before-claim outranks
-  the scout), and TIDAL RUSH was already scouted 03:45Z (round 9, slot a, found 2, both
-  built — the scout-log entry predates the tick's empty-board read). Re-scouting
-  2-hour-old work duplicates; slots c+d were actively filling the ladder as this
-  session closed.
-- The tick-budget fix did NOT ship this session: one ship per session, and the ship
-  (#10236) was already merged by the time the fix existed. It waits on #10282's claim.
-- Pre-existing loaded-box reds in cometdrifthdcheck (render gates zero under the shell
-  fallback — bloom/fallback/shake; the GO!/boundary/lesson timing gates): red on clean
-  main under the same load; not mine, not fixed; listed in #10282's body as a separate
-  class. If they reproduce on a QUIET box they are their own bug.
+- Director hat skipped again: grind-city DUE but SATURATED flat 107/3 passes
+  (lane-b + lane-d precedent) — squad state untouched.
+- #10236 (COMET DRIFT HD scout r9) claimed then **yielded to lane e**: its
+  resuming session landed live 39 s after my claim, newest liveness wins
+  (#1234/#3072). The yield held — e shipped it (`340acc0`, PR #10251) and
+  closed it out with its own wrap (#10285). e's dead session's half-done
+  rebase was left untouched in e's worktree.
+- Scout ruled-outs this round (the README's round-10 list): #6790 scramble
+  hulls at the chase cam, #7342's frozen RACE field rows, #9868's AIR-card
+  trick coverage, the sprint bar's empty pre-charge read, the storm sky and
+  whitecap-stripe rulings, and all of round 9's list.
+- Polish pass filed: **#10286** (7th for TIDAL RUSH) — the SERIES settle
+  ceremony, trick-completion/sprint-burn juice and the TT run are the
+  unverified surfaces; #10060's three bullets all shipped in #10071, nothing
+  carried over.
 
 ## Handoff facts
 
-- Worktrees: `retrogames-forge-e-comet-hd-s9` VANISHED mid-session (contents deleted
-  under a live mutation run at 21:48 local — vite ENOENT storm, no purge log names the
-  actor); `retrogames-forge-e-seataim-tb` held the fix branch (rebuilt with the
-  node_modules symlink from the main checkout — that works for vite) and was removed at
-  wrap after the mutation proof completed. The fix lives on the remote
-  (`origin/forge/e-seataim-tickbudget`, 0a56b5c) — the claiming lane opens its own
-  worktree from there. Dev servers 5183 (mine, incl. the zombie from the vanished tree)
-  and 5184 (baseline) all stopped via devstop.sh.
-- **forge-merge ran from my worktree while I was working in it** (slot c finishing my
-  item): its cleanup (re-detach + branch delete + safe-prune + the port kill) destroyed
-  uncommitted work. Law re-confirmed: checkpoint+push before any merge you did not run
-  yourself, and treat a re-detached worktree as evidence someone else finished your item.
-- **Push the checkpoint BEFORE any long browser run** — a worktree's contents can be
-  deleted mid-session by something outside the lanes; the fix survived only because it
-  was pushed first.
-- Loaded-box law re-confirmed: an rAF-fps collapse reddens every wall-clock browser gate
-  at once (my run: 6 reds, 5 baseline-proven). One clean-main baseline run on your own
-  port separates load artifacts from real reds — cheaper than three probes.
-- Gate-straddle note for #10282's claimant: under coverage sampling the MUTATED sustained
-  mean reads -0.67 vs the -0.65 threshold (thin; the old frame-counted gate read -0.76),
-  while the worst-frame gate carries the kill with room (-0.91 vs -0.85; live -0.75).
-  One quiet-box confirmation run is the proof step; re-straddle the sustained threshold
-  only if the quiet run shows flap.
-- Scratch `/tmp/forge/scratch/e/20261222-205654/`: check-run2/3/4 logs,
-  check-baseline.log, mutate-seataim-run{,2}.log, bug-body.md, issue comments, prod
-  entry+chunk, STATE draft, shift notes.
+- Dev server 5182 stopped via devstop.sh. Worktree
+  `retrogames-forge-d-tidal-r10` stands re-detached at origin/main (the
+  session branch was deleted by forge-merge's cleanup). Scratch
+  `/tmp/forge/scratch/d/20261222-205651/`: 30 frames, scout10{,b}.mjs
+  drivers, logs, PR body, polish body, prodverify.sh, shift notes.
+- TidalRush driver laws re-confirmed: attract IS the menu (◀▶ bay/TT course,
+  ▲▼ mode, R rider, C 2P — all self-consuming, never start); `Space`/click
+  start straight to play; `__tidalTest.autoDrive(n)` races to done; the pad
+  shows on pointer start only (#290); fixed-stick grip law (#420) holds.
+- forge-merge this session: the first chain refused on a scout-log conflict
+  with lane e's merged entry — resolved by taking main's copy and re-applying
+  the round-10 fields (CometDriftHD kept), `GIT_EDITOR=true` for the
+  `rebase --continue` (the `-e` editor hung), force-push-with-lease, second
+  chain clean (criticgate SKIP — not a squad slice).
 
 ## The one goal for the next fire
 
-- Re-run the ladder; take whatever the picker answers. #10282 (seat-aim tick budget) is
-  rung-5 material if nothing hotter kicks — the fix is pushed, both proofs are in its
-  body/comments, and only a quiet-box re-run + PR stand between it and a merge.
+- Re-run the ladder; take whatever the picker answers. TIDAL RUSH round 11
+  must pick surfaces NOT on the round-10 ruled-out list (rounds 6–9 lists in
+  the README). #10286 is the standing TIDAL RUSH polish pass (QA lane).
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session. Fold-in check at wrap: the newest
-  wrap at HEAD is slot c's (cc7e3b4, PR #10283) — no open questions there, and its
-  handoff fact (the frame floor measures sampling density, recalibrate to off-line
-  seconds) is what #10282 fixes; this slot's previous parked wrap (05:28Z) and lane d's
-  step-1 read also carry none — nothing evaporated.
-
-DEPTH: lane=e work=#10236 peak=208619 compactions=0
+- None this session.
