@@ -253,6 +253,24 @@ const GalagaGame = () => {
             ctx.fillStyle = f % 24 < 12 ? '#59f7ff' : '#2a90a8'            // pulse
             ctx.fillRect(x - 1, y - 2, 2, 2)
         }
+        // The rescue pod IS the captured fighter falling home: the player's own hull
+        // grammar (same rows family, red spine, cyan canopy) at fall scale, with the
+        // captive's blink cadence turned friendly-cyan on the canopy and a two-frame
+        // descent flick under the tail so it reads as falling, not floating. Integer
+        // fillRect only — the vector triangle this replaces was the one anti-aliased
+        // object in the frame, off the rim→face→sheen stroke language (#3384).
+        const FALL_ROWS = [2, 4, 4, 6, 8, 10, 8, 6, 4]
+        const drawFaller = (x, y, f) => {
+            ctx.fillStyle = '#f4f4ff'
+            for (let r = 0; r < FALL_ROWS.length; r++) ctx.fillRect(x - (FALL_ROWS[r] >> 1), y - 4 + r, FALL_ROWS[r], 1)
+            ctx.fillStyle = '#9aa7d8'                                          // tail shade
+            ctx.fillRect(x - 3, y, 6, 1); ctx.fillRect(x - 2, y + 1, 4, 1)
+            ctx.fillStyle = '#ff4a4a'; ctx.fillRect(x - 1, y - 3, 2, 5)        // spine stripe
+            ctx.fillStyle = f % 20 < 10 ? '#59f7ff' : '#2a90a8'                // friendly blink (captive cadence)
+            ctx.fillRect(x - 1, y - 2, 2, 2)
+            if (f % 12 < 6) { ctx.fillStyle = '#59f7ff'; ctx.fillRect(x - 1, y + 5, 2, 2) }   // descent flick
+            else { ctx.fillStyle = '#2a90a8'; ctx.fillRect(x, y + 5, 1, 1) }
+        }
         // A captured fighter: the player's own pixel silhouette held dim by the hive,
         // with a tow clamp overhead and a red distress cockpit — never mistakable
         // for the live player. Same fillRect grammar as every other sprite (#5905).
@@ -456,8 +474,7 @@ const GalagaGame = () => {
             for (const b of gs.shots) ctx.fillRect(b.x - 1, b.y - 4, 2, 6)
             ctx.fillStyle = '#ff8a5c'
             for (const b of gs.enemyShots) ctx.fillRect(b.x - 1, b.y - 2, 2, 5)
-            ctx.fillStyle = '#dfe8ff'
-            for (const f of gs.fallers) { ctx.beginPath(); ctx.moveTo(f.x, f.y - 6); ctx.lineTo(f.x + 4, f.y + 5); ctx.lineTo(f.x - 4, f.y + 5); ctx.closePath(); ctx.fill() }
+            for (const f of gs.fallers) drawFaller(f.x, f.y, tk)
             const p = gs.player
             if (p.state === 'alive') {
                 // #8417: trail derived from the previous drawn tick; a jump bigger
