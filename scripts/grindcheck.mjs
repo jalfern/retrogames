@@ -100,7 +100,7 @@
 // trigger). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, plantKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, ROLL, COAST_TOP, COAST_RAMP, PUSH_GAIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, plantKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS, numWord } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
@@ -265,6 +265,7 @@ if (MUTI > -1 && !MUT) {
         'rungflowsilent', 'rungflowlie', 'rungflowflat', 'rungflowtail',
         'railflowsilent', 'railflowlie', 'railflowgift', 'railsparkflat',
         'crouchgift', 'crouchsteer', 'crouchnofork', 'crouchfloor', 'crouchattract', 'crouchblind',
+        'coastoff',
         'stompgreed', 'stompgift', 'stomptoll', 'stompattract', 'stompblind',
         'compresslock', 'compressdead', 'compressgift', 'compressstale', 'compressblind',
         'steelflat', 'steelinvert', 'steelblind', 'steelwaive', 'steelsilent', 'steelceiling', 'steelmute', 'bardrop', 'barflip',
@@ -20721,15 +20722,15 @@ const WORDS62 = {
         return { end: s.speed, swept: Math.abs(s.heading - h0) }
     }
     const FLAT139 = { x: 14, z: -25 }   // the south apron's truly-flat run (#8322 re-sited — the old plaza site's 0.11 micro-grade ate 4% of the bare loss and pulled the share off its factor); grade verified below
-    ok('#3941 slice 139 honest gain, measured — down a verified-flat 27 m stretch (|grad| < 0.02 every 0.5 m, so gravity is a witness not a participant) at 9 m/s for 3 s: bare the board ends at v_bare, committed it ends at v_crouch, with v_crouch > v_bare and the KEPT share (v0−v_crouch)/(v0−v_bare) equal to CROUCH_KEEP ±0.02 — the posture buys exactly its factor and nothing else. And it never adds: v_crouch ≤ v0 and ≤ MAXV (a refusal of loss, not a gift)',
+    ok('#3941 slice 139 honest gain, measured — down a verified-flat 27 m stretch (|grad| < 0.02 every 0.5 m, so gravity is a witness not a participant) at 11 m/s — the top of the crouch\'s OWN domain, and above the #9575 coast ramp, so both boards ride SATURATED drag and the share reads the factor exactly (#9575 re-site: the old 9 m/s probe sat on the ramp, where the quiet board\'s coast factor composes under `keep` and re-priced the share to 0.37) — for 2.33 s: bare the board ends at v_bare, committed it ends at v_crouch, with v_crouch > v_bare and the KEPT share (v0−v_crouch)/(v0−v_bare) equal to CROUCH_KEEP ±0.02 — the posture buys exactly its factor and nothing else. And it never adds: v_crouch ≤ v0 and ≤ MAXV (a refusal of loss, not a gift)',
         (() => {
             let flat = true
             for (let d = 0; d <= 27; d += 0.5) { const g = gradAt(FLAT139.x + d, FLAT139.z); if (Math.hypot(g.gx, g.gz) >= 0.02) flat = false }
-            const bare = flatRun139(FLAT139.x, FLAT139.z, 0, 9, 180, {})
-            const low = flatRun139(FLAT139.x, FLAT139.z, 0, 9, 180, { down: true })
+            const bare = flatRun139(FLAT139.x, FLAT139.z, 0, 11, 140, {})
+            const low = flatRun139(FLAT139.x, FLAT139.z, 0, 11, 140, { down: true })
             if (!flat || bare.off || low.off) return false
-            const share = (9 - low.end) / (9 - bare.end)
-            return low.end > bare.end + 0.05 && Math.abs(share - CROUCH_KEEP) < 0.02 && low.end <= 9 + 1e-9 && low.end <= 11.5
+            const share = (11 - low.end) / (11 - bare.end)
+            return low.end > bare.end + 0.05 && Math.abs(share - CROUCH_KEEP) < 0.02 && low.end <= 11 + 1e-9 && low.end <= MAXV
         })(), 'one factor, honestly kept')
 
     // L3 — the cost is real and it is physics: committed low the board tracks
@@ -20838,6 +20839,124 @@ const WORDS62 = {
         && /if \(cp\) lean \+= cp\.lean/.test(artSrc139)
         && /rx\[0\] \+= cp\.arm; rx\[1\] \+= cp\.arm/.test(artSrc139)
         && /\(cp \? cp\.crouch : 0\)/.test(artSrc139))
+}
+
+// ── #9575 — FLAT COAST: the quiet board's parasitic loss dies inside the cruise band ──
+// Jon's complaint, three times over: "you still stall too quickly and it's hard
+// to get going fast again" — and the director's measurement on #9575: on the
+// flats the line must hold the pump through every flat band or it dies (a
+// zero-input coast from 9.6 ran to the cruise floor in ~3 s on the plaza's
+// graded ground). THPS's roll physics coast; ours taxed. The law: on FLAT
+// (gm < 0.18 — the sim's own flat gate) with a QUIET board (no steer, no B —
+// the rider is not working; a held ↓ rides the same scaling multiplied by
+// `keep`, so the committed posture can never pay MORE than the bare board),
+// the parasitic ROLL loss scales toward zero as speed enters the cruise band:
+// zero at and below COAST_TOP (the README's own band top), ramping to the FULL
+// old law across COAST_RAMP above it. The verb only ever SHRINKS a loss term —
+// no `s.speed +=`, no new state, MAXV untouched, hills still cost (the quiet
+// gate reads gm, so every slope > 0.18 pays the old law byte-identically).
+// Crouch gains speed (the pump, the push fork); it is no longer the PRICE of
+// keeping it. The attract rides the same physics, so the frozen lines re-price
+// with it — the re-cut travels WITH the law (#8520's route re-tune precedent).
+{
+    let simSrcCoast = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+
+    // Prove-red mutant: restore the OLD parasitic drag — the coast rows redden
+    // while the rest of the suite stands (the law's one site loses its factor).
+    if (MUT === 'coastoff') simSrcCoast = simSrcCoast.replace('s.speed -= s.speed * ROLL * dt * keep * coastK', 's.speed -= s.speed * ROLL * dt * keep')
+
+    // L1 — source and site: the law is ONE multiplicative factor on the ROLL
+    // line, gated by the quiet board, and nothing in the verb adds speed.
+    ok('#9575 source and site — FLAT COAST lives in one gate and one factor: `const quiet = !steer && !b && gm < 0.18` (the rider is not working — steer, pump and push all break it; a held ↓ does NOT, so the committed posture rides the same scaling), `const coastK = quiet ? Math.max(0, Math.min(1, (s.speed - COAST_TOP) / COAST_RAMP)) : 1`, and the ROLL line spends it as `* keep * coastK` — the ONE factor, after the crouch/manual factor, so the two refusals compose and neither can gift. The carve brake line beside it is untouched (steering is work — `quiet` is false there anyway), and NO line that names the coast or the quiet board writes `s.speed +=`: the law only ever shrinks a loss, never buys a metre per second, so MAXV is not effectively raised and the pump still beats cruise on the transitions. Constants: COAST_TOP is the cruise band\'s own top (CRUISE_MIN < COAST_TOP < MAXV — the band the README already names, lines cruise 5.0–8.0), COAST_RAMP > 0, and the ramp completes inside the push band (COAST_TOP + COAST_RAMP <= PUSH_CAP — a pushed line above the ramp pays the full old law). MUT=coastoff restores the old full-drag ROLL line and this row reddens',
+        (simSrcCoast.match(/const quiet = !steer && !b && gm < 0\.18/g) || []).length === 1
+        && (simSrcCoast.match(/const coastK = quiet \? Math\.max\(0, Math\.min\(1, \(s\.speed - COAST_TOP\) \/ COAST_RAMP\)\) : 1/g) || []).length === 1
+        && (simSrcCoast.match(/s\.speed -= s\.speed \* ROLL \* dt \* keep \* coastK/g) || []).length === 1
+        && /s\.speed -= Math\.abs\(turn\) \* Math\.min\(s\.speed, 10\) \* CARVE \* keep/.test(simSrcCoast)
+        && simSrcCoast.split('\n').filter((l) => /(coast|quiet)/.test(l) && /s\.speed \+=/.test(l) && !/^\s*\/\//.test(l)).length === 0
+        && (() => {
+            const lit = (n) => { const m = simSrcCoast.match(new RegExp(`export const ${n} = ([0-9.]+)`)); return m ? Number(m[1]) : NaN }
+            const [top, ramp] = [lit('COAST_TOP'), lit('COAST_RAMP')]
+            return CRUISE_MIN < top && top < MAXV && ramp > 0 && top + ramp <= PUSH_CAP
+                && top === COAST_TOP && ramp === COAST_RAMP
+        })())
+
+    // The probe's site — slice-139's verified-flat south-apron stretch (|grad|
+    // < 0.02 every 0.5 m; grade verified inline below, gravity a witness not a
+    // participant), 27 m of run room at heading 0.
+    const COAST_FLAT = { x: 14, z: -25 }
+    const coastRun = (v0, ticks, pad) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        s.x = COAST_FLAT.x; s.z = COAST_FLAT.z; s.y = parkHeight(COAST_FLAT.x, COAST_FLAT.z)
+        s.heading = 0; s.speed = v0; s.vy = 0; s.air = false
+        for (let t = 0; t < ticks; t++) {
+            step(s, pad, dt)
+            if (s.air || s.grind || s.stall) return { off: true, t }
+        }
+        return { end: s.speed, x: s.x }
+    }
+    const coastFlatOk = (() => {
+        for (let d = 0; d <= 27; d += 0.5) { const g = gradAt(COAST_FLAT.x + d, COAST_FLAT.z); if (Math.hypot(g.gx, g.gz) >= 0.02) return false }
+        return true
+    })()
+
+    // L2 — the in-band coast, measured in the economy's OWN band: from cruise
+    // (7.5, mid-band), zero input for 3 s, the line pays at most what the OLD
+    // law charged at the band\'s worst point (ROLL × COAST_TOP = 0.096 m/s² —
+    // both constants are the economy\'s, not a feel number), and it never rises.
+    ok('#9575 the in-band coast — from cruise 7.5 (mid-band, the README\'s own 5.0–8.0) with the board quiet for 3 s on the verified flat, the line holds: the bleed never exceeds ROLL × COAST_TOP per second — the old law\'s WORST band-top charge, the derived ceiling the law promises to beat — and the speed never rises (a refusal of loss, not a gift). Measured: 7.5 -> 7.5 (zero bleed — the quiet board\'s ROLL is zero at and below COAST_TOP); the floor stays far underneath and the line never dies on the flats again',
+        coastFlatOk
+        && (() => {
+            const r = coastRun(7.5, 180, {})
+            if (r.off) return false
+            const bleed = (7.5 - r.end) / 3
+            return bleed >= 0 && bleed <= ROLL * COAST_TOP && r.end <= 7.5 + 1e-9 && r.end >= CRUISE_MIN && r.x <= COAST_FLAT.x + 27
+        })(), 'bleed <= ROLL×COAST_TOP, never rises')
+
+    // L3 — the above-band pull is scaled but REAL: from 9.6 (on the ramp,
+    // coastK = 0.8), 3 s still bleed — strictly less than the old full law
+    // charged at that speed (ROLL × v0), strictly more than nothing. The park
+    // still pulls a fast line back toward cruise; it just stops fighting it.
+    ok('#9575 the above-band pull survives — from 9.6 (on the ramp) the quiet board still bleeds: strictly less than the old full law\'s charge at that speed (ROLL × 9.6 = 0.115 m/s² — the economy\'s own ceiling) and strictly more than zero (the drag is scaled, not repealed), settling toward the band without ever crashing through it in the window. Measured: 9.6 -> 9.349 (0.084 m/s² — the ramp\'s 0.8 share of the old charge)',
+        coastFlatOk
+        && (() => {
+            const r = coastRun(9.6, 180, {})
+            if (r.off) return false
+            const bleed = (9.6 - r.end) / 3
+            return bleed > 0 && bleed < ROLL * 9.6 && r.end > COAST_TOP
+        })(), 'scaled, not repealed')
+
+    // L4 — work pays the FULL law: the push from cruise still gains at the old
+    // law's measured rate (B breaks the quiet board, so the pushed line rides
+    // the full drag — byte-identical to the pre-law push), and the carve brake
+    // still bites (steering is work). The pump/push verbs are not made
+    // worthless — the coast is the quiet board's, not everyone's.
+    ok('#9575 work pays the full law — B from cruise 7.0 for 1 s still gains at the old law\'s own measured rate (>= PUSH_GAIN − ROLL × the band top the pushed line crosses — 2.0 − 0.096, the economy\'s floor; measured 1.904, byte-identical to the pre-law push because B breaks `quiet`), and the quiet board\'s coast never robs the verb: the pushed line ends at least PUSH_GAIN/2 per second above the coasting one. Carve steering still bleeds (>= 0.5 m/s in the first second from 8.0 — slice-33\'s brake, untouched by a law that only ever shrinks what a WORKING board pays)',
+        coastFlatOk
+        && (() => {
+            const push = coastRun(7.0, 60, { b: true })
+            const coast = coastRun(7.0, 60, {})
+            const carve = coastRun(8.0, 60, { right: true })
+            if (push.off || coast.off || carve.off) return false
+            return push.end - 7.0 >= PUSH_GAIN - ROLL * COAST_TOP
+                && push.end - coast.end >= PUSH_GAIN / 2
+                && 8.0 - carve.end >= 0.5
+        })(), 'push and brake unchanged')
+
+    // L5 — the posture never pays MORE than the bare board: the coast factor
+    // composes UNDER `keep` (multiplicative), so the committed crouch keeps its
+    // slice-139 law everywhere — it refuses what the coast does not (above the
+    // band it still keeps 0.35 of the scaled loss) and in-band it is exactly as
+    // free as the bare board (both zeros are the same zero, bitwise).
+    ok('#9575 the posture never pays more than the bare board — from 9.6 (on the ramp) the held crouch still ends strictly above the bare board (it refuses the scaled loss the quiet board no longer pays — slice-139\'s factor alive above the band), and from cruise 7.5 the two are BITWISE equal (in-band the bare board\'s loss is already zero — the crouch cannot be punished for committing where nothing is left to refuse). Measured: 9.6 -> crouch 9.506 vs bare 9.349; 7.5 -> both exactly 7.5',
+        coastFlatOk
+        && (() => {
+            const hi = coastRun(9.6, 180, { down: true })
+            const hib = coastRun(9.6, 180, {})
+            const lo = coastRun(7.5, 180, { down: true })
+            const lob = coastRun(7.5, 180, {})
+            if (hi.off || hib.off || lo.off || lob.off) return false
+            return hi.end > hib.end && lo.end === lob.end && lo.end === 7.5
+        })(), 'keep composes under coastK')
 }
 
 // ── #3941 slice 140 — STOMP THE LATCH: the rail takes its toll, ↓ refuses most of it ──

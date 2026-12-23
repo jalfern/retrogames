@@ -78,6 +78,27 @@ export const ROLL = 0.012             // rolling resistance, fraction/s (halved 
 // over with a push or two instead of sliding back.
 export const HILL_KEEP = 0.55         // slope-gravity factor inside the hill band (both directions — conserved)
 export const HILL_SLOPE = 0.55        // m/m — the band edge: bowl walls ride ≤ 0.54; TRANS_MIN 0.30's gentle half is in-band, the steep half and every wall ≥ 0.55 keep full G
+// ── FLAT COAST (#9575 — the feel clip's bar: almost no input at line speed) ──
+// Jon's complaint, three times over: "you still stall too quickly and it's hard
+// to get going fast again" — and the director's measurement on this issue: on
+// the flats the line must hold the pump through every flat band or it dies (the
+// zero-input coast from 9.6 ran to the cruise floor in ~3 s on the plaza's
+// graded ground). THPS's roll physics coast; ours taxed. The fix is a band, not
+// a loosening: on FLAT (gm < 0.18 — the sim's own flat gate) with a QUIET board
+// (no steer, no B — the rider is not working; a held ↓ rides the same scaling,
+// multiplied by `keep`, so the committed posture can never pay MORE than the
+// bare board), the parasitic ROLL loss scales toward zero as speed enters the
+// cruise band: zero at and below COAST_TOP (the README's own band top — lines
+// cruise 5.0–8.0), ramping to the FULL old law across COAST_RAMP above it.
+// Honest by construction: the law only ever SHRINKS a loss term (multiplicative,
+// ≤ 1) — no `s.speed +=`, no new state, MAXV untouched; above the band the old
+// pull still exists (a pumped line still settles toward cruise, and the pump
+// still beats it on the transitions), any verb — steer, pump, push — is work
+// and pays the full law, and the slope-gravity honesty laws (HILL_KEEP, the
+// dead-stop escape) are untouched: hills still cost. Crouch gains speed (the
+// pump, the push fork); it is no longer the PRICE of keeping it.
+export const COAST_TOP = 8.0          // m/s — the cruise band's top: at and below it a quiet board's ROLL is zero
+export const COAST_RAMP = 2.0         // m/s wide — above COAST_TOP the full ROLL ramps back in across this width
 // #3941 slice 33 — THE CARVE IS A BRAKE, NOT A PARKING METER. 0.10 was picked
 // before slice 31's carry existed; measured, it burned 4.37 m/s off the witness
 // line and 2.41 off the pipe leg alone — a tax on merely steering a line, while
@@ -2492,7 +2513,12 @@ export function step(s, input, dt = 1 / 60) {
     // 12 bled the pinned lines' steering too (v0 median 7.99 → 7.72); 10 keeps
     // the brake strictly stronger than the old law at every speed ≥ 8.
     s.speed -= Math.abs(turn) * Math.min(s.speed, 10) * CARVE * keep
-    s.speed -= s.speed * ROLL * dt * keep
+    // FLAT COAST (#9575): the quiet board's parasitic loss scales toward zero
+    // inside the cruise band (see the law above the constants). The carve brake
+    // above is untouched — steering is work and `quiet` is false there anyway.
+    const quiet = !steer && !b && gm < 0.18
+    const coastK = quiet ? Math.max(0, Math.min(1, (s.speed - COAST_TOP) / COAST_RAMP)) : 1
+    s.speed -= s.speed * ROLL * dt * keep * coastK
     s.speed = Math.max(0, Math.min(MAXV, s.speed))
 
     // an inherent cruise floor: gentle ground never hard-sticks — a slow
