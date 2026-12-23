@@ -1,62 +1,80 @@
-# forge lane c — 2026-12-22 session wrap (MYST bearing-law drift class, 3h box; slot c)
+# forge lane e — 2026-12-23 session wrap (22:17 local start, 3h box; slot e / M5 Studio 3)
 
-Committed to main: game code merged (#10292 → PR #10304, merged 9d20fb9),
-prod-verified (bundle index-DJeMF7-B.js live on /retrogames/myst).
-DEPTH: lane=c work=#10292 peak=212991 compactions=1
+DEPTH: lane=e work=#10288 peak=216541 compactions=1
 
-## Shipped this session
+Last wrap read at step 1: lane d's (TIDAL RUSH round 10). Its open questions:
+none — nothing to fold.
 
-- **MYST: the bearing law generalized to every node (#10292, PR #10304,
-  merged 9d20fb9).**
-  - Class 1 — the 10 dressed spots sitting >10° off their mesh bearings
-    re-aimed to their re-measured world azimuth atan2(dx, dz) (four #7943
-    sign flips: marker4/marker6/forePanel/marker0; six off-cardinal guesses:
-    towerLever/rocketDoor/lookMoon/toChanObs/boardRaft/gearChan). The audit's
-    two "large mesh, fine by design" partials (cave rocketDoor, selTop
-    lookMoon) were re-aimed to their centres rather than exempted — one
-    uniform law, no exemption list. Post-fix: 0/77 dressed spots drift >10°,
-    worst legit 8.2° (stele world rounding).
-  - Class 2 — cone = frustum: viewSpots tightened ±55° → ±52.3° (exported
-    CONE_DEG; mystcheck's pins re-based on it, 124/124 reachability holds).
-    pickSweep gained off-centre anchor rays — the mesh's projected
-    geometry-box corners, pulled 15% inward (an exact corner projects onto
-    the box's own edge and a ray through it grazes the edge): `reached` now
-    measures what the mouse measures. The issue's three centre-off-frame
-    poses (boardCar@mechWalk t0, stepPlateD/E@mechRoom t2) measured as
-    DESIGN, not law: every corner off-frame (the cage hangs up until called;
-    the plates sit below the frame bottom) and their yaws already ARE the
-    bearings (≤0.5° drift).
-  - **The gate:** mystviewcheck's hub block (#10211) and round-21 block
-    (#10231) replaced by ONE every-node bearing-law gate — all 28 nodes,
-    every dressed spot, yaw ≡ world azimuth within 10° (the audit's own
-    class boundary; stele world exports read ±0.6° between runs). It
-    subsumes both old gates — every instance they policed was a bearing
-    violation — and also reads art regressions: a mesh that moves off its
-    spot shows up as drift wherever it sits. **Mutation-proved:** re-mirroring
-    marker4's yaw (36 → −36) went red (65.1° drift); restored, tree
-    byte-identical to green.
-  - Gates at merge: mystcheck 1241/1241 · mystviewcheck 109/109 (bearing law
-    77/77, worst 8.2°) · eslint clean · lint:mario/fps/ai green · build green.
+## What shipped this session
 
-- **QA — MYST: polish pass filed (#10306, feedback + lane:qa).** Myst is not
-  on settled.json. The round verifies what the gates cannot prove:
-  keyboard/pad aim on the ten re-aimed spots at play distance, chanChannels
-  t0's boardRaft-first tie (a need-gated traversal spot now ahead of the
-  ungated falls view — both yaws are the bearing, order is array order), and
-  the two emptied look-around poses (beach t1, selTop t1 — marker4/lookMoon
-  fell past the frustum edge).
+- **EMBERWOOD scout round 21 — the warp home stays inert (#10288, PR #10302,
+  squash `cb6de38`, prod-verified, issue closed shipped).** The ladder was
+  verified empty at tick (no steer/halt/red-main; #10282 held live by slot c,
+  feedback all waiting-jon, queue empty), so the warden's SCOUT kick stood.
+  The player pass ran three desktop legs (1280×720) and two phone legs
+  (390×844, 844×390), zero pageerrors: attract, a fresh journey in town on
+  real keys (the round-20 POTION x1 HUD count holds), shop/colporter panels
+  on atomic approaches, and the whole surface map under a frozen clock — d2
+  sign/chest/door + wyrm lair at rest, HAWKROOST, the mesa climb, the
+  clifftop heart, shrine, crossroads, WATCH with takeover — plus the death
+  and save/continue laws across reloads. The gap: **eight of the thirteen warp
+  arrivals land beside their own return warp** (clifftop both ways, every
+  dungeon mouth), and a held direction through a transition bounces the player
+  home within a second — a pure-Node trajectory showed the clifftop climb
+  arriving at tick 74 and bouncing home at tick 84 before the heart chest ever
+  rendered. Built: `spawnRoom` arms `warpCool` (WARP_COOL = 45 ticks) +
+  `homeScreen`; `checkTransitions` keeps the warp back to the screen just left
+  inert inside the window, every other warp fires on sight; the window rides
+  `saveState`/`loadState` and old saves arm the full window. Proof:
+  `emberwoodcheck` §5f — 11 gates, node 351/0; able-to-fail with the gate line
+  disabled by hand (the two behaviour legs red, 349/2), restored green. eslint
+  0 errors, three lint gates 0 errors, build green. Prod: the live bundle
+  `Emberwood-CM8AV6rQ.js` carries `homeScreen` (main had moved to `7bcac62`
+  on top of the merge).
 
-## Squad note
+## Ruled out / not done
 
-The grind-city squad-director pass is DUE (squadgate 10292 c = ALLOW — the
-warden assigned this issue explicitly); the hat was left to lanes d/mini/b.
+- Scout ruled-outs for round 22 (the README's round-21 list): the shop A-press
+  (a non-atomic driver approach lets the keeper wander — with atomic placement
+  + a real press the panel opens and a 14-tick hold shows no scold; #9929
+  holds), the attract-vs-play treeline (same-load skirt counts identical — 9
+  trees, 5 boulders; attract staging, not structure), and the phone stick drag,
+  PAUSE freeze, death→revive-at-the-mouth and save/continue laws, all holding.
+- Chrome-leg advisory reds on this box: they rotated across runs (branch: 3
+  then 5 fails; clean-main baseline `6984d9e` on the same port: 5, with the two
+  draw-ring gates failing at identical diagnostic values on both codebases —
+  frame-driven fades probed after wall-clock waits). Loaded-box law applied,
+  documented in the PR body, not chased; node sections green everywhere.
+- Driver laws for the next round: `simState` carries no msg/enemies/door
+  positions — read signs from the bubble in a screenshot; hostile rooms need
+  the frozen clock (`hold(true)` + exact-tick `step()`), not potions — a
+  kitless hero died three passes running; and a proof script that lets enemies
+  live gets knocked off its tiles (the crossroads did it twice here).
+- Critic hat skipped: `/tmp/forge/critic-e` does not exist — normal session.
+- Advisory heist nightly red at merge time (warden-owned per rule 5a, not a
+  lane concern); `main ok: nightly success` was the gate forge-merge checked.
 
-## Next queued
+## Handoff facts
 
-- Slot c next: the ladder's own rung order. MYST's cone/bearing gates are now
-  one universal law — do not re-file per-node bearing gates; a mesh that
-  moves off its spot shows up as drift in the every-node gate automatically.
+- Dev server 5183 stopped via devstop.sh (the clean-main baseline server from
+  ~/Dev/retrogames also stopped). Worktree
+  `retrogames-forge-ember-scout-21` stands re-detached at origin/main (the
+  session branch was deleted by forge-merge's cleanup). Scratch
+  `/tmp/forge/scratch/e/20261222-221752/`: scout21{,-pass2,-pass3}.mjs
+  drivers, warpcool-proof.mjs (11/11), shots/, emberwoodcheck-2.log,
+  baseline-main.log, merge.log, PR body, checkpoints, shift notes.
+- Main checkout ~/Dev/retrogames clean at origin/main; the baseline run used
+  it per the loaded-box law (clean-main baseline on own port).
+- forge-merge this session: clean first chain (criticgate SKIP — no squad
+  label; mergeclean completed the branch cleanup gh skipped).
+
+## The one goal for the next fire
+
+- Re-run the ladder; take whatever the picker answers. EMBERWOOD round 22 must
+  pick surfaces NOT on the round-21 ruled-out list (rounds 17–20 lists in the
+  README) — and the warp-home law is now gated by §5f, so warps themselves are
+  settled ground unless a new wound class appears.
 
 ## Open questions
 
-- none filed this session (no `waiting-jon` issues from lane c).
+- None this session.
