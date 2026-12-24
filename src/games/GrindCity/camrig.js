@@ -418,10 +418,13 @@ export function makeFadeState(n) {
  * #10634 — PLAZA READ tunables: how far the open-ground chase lens closes in.
  * The street back-off (5.2 + ride tell) was sized for the wall ring; out in the
  * wide plaza the same pose left the rider at the BOTTOM of the #9340 reference
- * band (15–25% of frame height; the bomb pose read ~13%). These close the gap
- * where the ground is open and leave it exactly alone where the walls are.
+ * band (15–25% of frame height; the bomb pose read ~13%). The PULL closes the
+ * gap where the ground is open and leaves it exactly alone where the walls are;
+ * the RISE (#10657 critic round) lifts the lens over the plaza crowd the closer
+ * pose passes — see the term below.
  */
 export const PLAZA_PULL = 0.8   // metres off the back-off at full openness
+export const PLAZA_RISE = 0.75  // metres the lens LIFTS at full openness + full juice (the gauge rides SQUARED — see the PLAZA READ block)
 export const PLAZA_OPEN = 2.5   // band clearance (m) where the pull starts
 export const PLAZA_FULL = 7     // band clearance (m) where the pull is full
 
@@ -473,13 +476,30 @@ export function camPose(st, o) {
     // seats keep their proven pose), in the open it is full. Position-only, so
     // the dolly still drives with speed (#3941 s138 L3 measures at a fixed spot,
     // where the term cancels), and attract keeps its tour pose.
+    // The RISE is the #10657 critic round's half: the first cut pulled alone and
+    // the seat saw the closer lens pass nose-to-nose with the plaza crowd — a
+    // bystander loomed over half the frame and ate the line ahead. The lift seats
+    // the lens ABOVE the pass-by figures (the near figure measures farther than
+    // the before lens' did) and the look rides up with it, so the framing holds
+    // (the horizon stays in frame — a bare lift would pitch past it). The rise
+    // rides the SAME gauge as the back-off, SQUARED: the #4343 L4 crawl witness
+    // pins in the rail tube with ~1 cm of margin, and a linear lift at crawl
+    // (≈1.7 cm) slid the ideal pose out of the tube and the witness died; the
+    // square is ≈0.001 at crawl (the lens stays at rail height to the millimetre)
+    // and ≈0.65 at the plaza cruise the #10657 seat actually rode (6–9 m/s),
+    // where it seats the lens at the analyzed clearance height. The rider keeps
+    // the size the pull bought.
+    let plazaLift = 0
     if (mode === 'chase' && !(o && o.attract)) {
         const open = Math.min(1, Math.max(0, (bandClearance(st.x - fx * back, st.y + high, st.z - fz * back) - PLAZA_OPEN) / (PLAZA_FULL - PLAZA_OPEN)))
         back -= PLAZA_PULL * open
+        const rj = rideJuice(st.speed)
+        plazaLift = PLAZA_RISE * open * rj * rj
+        high += plazaLift
     }
     const sx = -fz, sz = fx   // stage right of the board
     const pos = { x: st.x - fx * back + sx * side, y: st.y + high, z: st.z - fz * back + sz * side }
-    const look = { x: st.x + fx * lead + sx * side * 0.45, y: st.y + (mode === 'action' ? 0.55 : 0.7), z: st.z + fz * lead + sz * side * 0.45 }
+    const look = { x: st.x + fx * lead + sx * side * 0.45, y: st.y + (mode === 'action' ? 0.55 : 0.7) + plazaLift, z: st.z + fz * lead + sz * side * 0.45 }
     if (landB > 0) {
         look.x += (landX - look.x) * landB
         look.y += (landY - look.y) * landB

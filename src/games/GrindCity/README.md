@@ -17798,3 +17798,33 @@ corridor fade windows measure inside the bound. `grindcheck` ALL GREEN,
 ALL MUTANTS CAUGHT (25/25). Pair-leg on run `flat`, same frozen pads:
 **same-route on BOTH cameras** (judge + game — position trace and per-mark sim
 hash identical, max speed 9.27 both sides): the lens moved, the world did not.
+
+**The critic round (#10657): the pull alone loomed the crowd — the RISE seats
+the lens above it.** The first cut's pair-leg came back REJECT: the closer lens
+passed nose-to-nose with the plaza crowd — a bystander loomed over the
+foreground and ate the line ahead ("closer and lower"). Not judge noise: the
+pair leg said before 3-of-4 and the absolute leg scored camera 5→3, and the
+geometry backs it — at the seat's own cruise the v1 lens rode at (back 5.7,
+high 2.4), 1.2 m behind the before lens and at crowd eye level. The fix is
+`PLAZA_RISE = 0.75 m` on the SAME openness factor: the lens lifts above the
+pass-by figures and the look rides up with it, so the framing holds — lens→look
+pitch 9.8° → 11.0° down, horizon stays in frame (a bare lift would pitch past
+it). The look-ray is the mechanism: 6 m out it now stands at 1.72 m — over a
+bystander's head — where the before lens' ray stood at 1.36 m, through the
+chest. The rider keeps the size the pull bought: at the run's 9.27 m/s peak
+the plaza pose measures (back 5.69, high 2.89) against the before (6.89, 2.4)
+— ~14% larger at the feet — replayed off the seed-7 run the recording actually
+captured (trace 6.2–9.3 m/s, open ground end to end, clearance 14–46 m).
+
+The rise rides the ride gauge **SQUARED**, and that is the law's fingerprint:
+the #4343 L4 crawl witness pins in the rail tube with ~1 cm of margin, and a
+linear lift at crawl (≈1.7 cm at 0.4 m/s) slid the ideal pose out of the tube
+and the witness died — 0 crawl rail-alone-blocked frames, suite RED. The
+square is ≈0.001 at crawl (the lens stays at rail height to the millimetre —
+the witness came back at exactly its committed 2 crawl frames) and ≈0.65 at
+the plaza cruise the seat actually rode, where it seats the lens at the
+analyzed clearance height; at full juice (bomb) the lift is the full 0.75 m.
+`grindcamcheck` re-proved ALL GREEN at the risen pose (71 PASS, 0 FAIL — L4's
+bite, the 49 968-pose ride sweep, L8's seats and L11's windows all hold),
+mutant roster 25/25, and the pair-leg re-recorded at the new head before the
+seat re-fired.
