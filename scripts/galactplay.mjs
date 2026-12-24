@@ -167,18 +167,26 @@ await wait(300)
         // 'rescued' detections below (both fire later). A death mid-fall (deadT 90 ticks
         // outlives the pod fall) would only steal the catch this section is about.
         await page.evaluate(() => window.__galagaTest.setup({ player: { invuln: 1e9 } }))
-        // wait for the captive to dive, then shoot it with REAL Space presses
+        // wait for the CAPTOR PAIR to dive (the captive's dive pulls its Boss
+        // Galaga down with it), then shoot the BOSS with REAL Space presses —
+        // the rescue is the boss mid-dive, never the captive itself
         let loose = null
         for (let i = 0; i < 500 && !loose; i++) {
             const st = await probe()
-            const capt = st.enemies.find((e) => e.kind === 'captive' && e.state === 'dive')
-            if (capt) {
-                const dx = capt.x - st.player.x
+            // while a captive lives, Rule 3 grounds the whole roster — the
+            // ONLY boss that can be diving is the one holding the captive
+            const bs = st.enemies.find((e) => e.kind === 'boss' && e.state === 'dive')
+            const capt = st.enemies.find((e) => e.kind === 'captive')
+            if (bs) {
+                const dx = bs.x - st.player.x
+                // fire only when the captive is NOT in the bullet's lane — a
+                // stray hit on your own captive is the loss, not the rescue
+                const clear = !capt || Math.abs(capt.x - bs.x) > 14
                 if (Math.abs(dx) > 6) {
                     await page.keyboard.down(dx > 0 ? 'ArrowRight' : 'ArrowLeft')
                     await wait(90)
                     await page.keyboard.up(dx > 0 ? 'ArrowRight' : 'ArrowLeft')
-                } else if (st.player.shots === 0) {
+                } else if (st.player.shots === 0 && clear) {
                     // #5911: fire only with no bullet in flight. A stray bullet still
                     // travelling at the kill moment shoots down the just-released falling
                     // fighter — the game's real friendly-fire rule — and the catch never
@@ -186,14 +194,14 @@ await wait(300)
                     await page.keyboard.press('Space')
                     await wait(90)
                 } else {
-                    await wait(40) // bullet in flight; let it travel before firing again
+                    await wait(40) // bullet in flight or lane blocked; let it resolve
                 }
             } else {
                 await wait(50)
             }
             loose = (await probe()).evLog.find((e) => e.type === 'fighterloose') || null
         }
-        r.check('gunfire (real Space) takes down the captive carrying YOUR fighter', !!loose)
+        r.check('gunfire (real Space) takes down the Boss Galaga diving with YOUR fighter', !!loose)
         if (loose) {
             let resc = null
             for (let i = 0; i < 400 && !resc; i++) {

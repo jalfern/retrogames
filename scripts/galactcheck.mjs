@@ -13,7 +13,7 @@
 import { makeGame, step, decide, CFG, stateHash } from '../src/games/Galaga/sim.js'
 import { REGISTRY, resolvePath, MAX_STEP, W, H } from '../src/games/Galaga/paths.js'
 import { plan } from '../src/games/Galaga/planner.js'
-import { WAVES } from '../src/games/Galaga/waves.js'
+import { WAVES, colX, rowY } from '../src/games/Galaga/waves.js'
 import { FONT, GLYPH_W, GLYPH_H, GAP, glyphFor, textWidth, drawText } from '../src/games/Galaga/font.js'
 
 const MUT = process.argv.includes('--mutate')
@@ -213,25 +213,40 @@ section('CAPTURE / RESCUE CHAIN (the bonus, end to end)')
     for (let t = 0; t < 500; t++) { g5.player.invuln = 30; step(g5, {}) }
     const captive = g5.enemies.find((e) => e.kind === 'captive')
     ok(!!captive && captive.aboard, 'the stage after a capture has no captive aboard — the fighter was not taken')
-    // put the captive straight into its dive, shoot it down, catch the fighter
+    // THE CAPTOR PAIR (Namco 1981, #10768): the captive's dive pulls its Boss
+    // Galaga down with it; shooting the BOSS mid-dive is the rescue. Put the
+    // pair straight into its dive, shoot the boss down, catch the freed one.
+    const boss = g5.enemies.find((e) => e.id === captive.captor)
+    ok(!!boss && boss.holds && boss.holds.includes(captive.id),
+        'the aboard captive has no captor boss — the pair was never built')
     captive.state = 'hold'
+    if (boss) boss.state = 'hold'
+    const divePair = () => {
+        const pair = [[captive, 'zig'], [boss, boss && (boss.col % 2 ? 'zig' : 'loop')]].filter(([en]) => en)
+        for (const [en, path] of pair) {
+            if (en.state === 'hold') {
+                en.state = 'dive'
+                en.path = resolvePath(path, { x: en.x, y: en.y, px: 112, py: 258, dir: 1 })
+                en.uT = 0
+                en.fired = true
+            }
+        }
+    }
     let loose = false, rescued = false
     for (let t = 0; t < 3000 && !rescued; t++) {
         g5.player.invuln = 30
-        if (captive.state === 'hold' && captive.kind === 'captive') {
-            captive.state = 'dive'
-            captive.path = resolvePath('zig', { x: captive.x, y: captive.y, px: 112, py: 258, dir: 1 })
-            captive.uT = 0
-            captive.fired = true
-        }
-        const targetX = g5.fallers.length ? g5.fallers[0].x : captive.x
+        divePair()
+        const targetX = g5.fallers.length ? g5.fallers[0].x : (boss ? boss.x : captive.x)
         g5.player.x = targetX
-        const wantFire = !g5.fallers.length && captive.state === 'dive' && Math.abs(targetX - captive.x) < 6
+        // fire at the boss only when the captive is NOT in the bullet's lane —
+        // a stray hit on your own captive is the loss, not the rescue
+        const clear = !boss || Math.abs(captive.x - targetX) > 12
+        const wantFire = !g5.fallers.length && !!boss && boss.state === 'dive' && Math.abs(targetX - boss.x) < 6 && clear
         step(g5, { f: wantFire && g5.shots.length < 2 ? 1 : 0 })
         loose = loose || g5.events.some((e) => e.type === 'fighterloose')
         rescued = g5.events.some((e) => e.type === 'rescued')
     }
-    ok(loose, 'the captive never died to gunfire in its dive (setup or hitboxes broken)')
+    ok(loose, 'the captor boss never died to gunfire in its dive (setup or hitboxes broken)')
     ok(rescued, 'the falling fighter was never caught')
     ok(g5.double, 'a rescued fighter did not DOUBLE the player — the bonus is theatre')
     ok(g5.lives === 3, `lives after rescue ${g5.lives} (capture costs one, rescue pays one back)`)
@@ -242,6 +257,101 @@ section('CAPTURE / RESCUE CHAIN (the bonus, end to end)')
     g6.shots.push({ x: 112, y: 168 })
     for (let t = 0; t < 10 && g6.fallers.length; t++) step(g6, {})
     ok(g6.events.some((e) => e.type === 'lostfighter'), 'a bullet passed through the falling fighter without killing it — friendly fire is off')
+    // THE LOSS (Namco 1981): shooting your own captive pays the flat price
+    // and drops NO pod — the fighter is gone, the rescue was never yours.
+    const shootCaptive = (diving) => {
+        const g = makeGame(1)
+        for (let t = 0; t < 200 && g.phase !== 'play'; t++) step(g, {})
+        const cap = { id: 'x-loss', kind: 'captive', col: 3, row: 3, aboard: true, hp: 1, state: diving ? 'dive' : 'hold', x: 91, y: 146, uT: 0, path: resolvePath(diving ? 'zig' : 'entryBeeL', { x: 91, y: 146, px: 112, py: 258, dir: 1 }), fired: true }
+        g.enemies.push(cap)
+        g.score = 0
+        g.shots.push({ x: 91, y: 160 })
+        for (let t = 0; t < 40 && cap.state !== 'dead'; t++) step(g, {})
+        return { state: cap.state, score: g.score, loose: g.events.some((e) => e.type === 'fighterloose'), fallers: g.fallers.length }
+    }
+    const lossHold = shootCaptive(false)
+    ok(lossHold.state === 'dead' && lossHold.score === CFG.score.captive && !lossHold.loose && !lossHold.fallers,
+        `shooting the captive in hold paid ${lossHold.score} and dropped ${lossHold.fallers} pod(s) — expected the flat ${CFG.score.captive} and nothing`)
+    const lossDive = shootCaptive(true)
+    ok(lossDive.state === 'dead' && lossDive.score === CFG.score.captiveDive && !lossDive.loose && !lossDive.fallers,
+        `shooting the captive in its dive paid ${lossDive.score} and dropped ${lossDive.fallers} pod(s) — expected the flat ${CFG.score.captiveDive} and nothing`)
+    // NO RESCUE OUTSIDE THE DIVE WINDOW: a boss shot down in formation frees nothing
+    const g9 = makeGame(1)
+    for (let t = 0; t < 200 && g9.phase !== 'play'; t++) step(g9, {})
+    g9.enemies = [
+        { id: 'x-boss9', kind: 'boss', col: 6, row: 1, hp: 2, state: 'hold', x: colX(6), y: rowY(1), uT: 0, path: resolvePath('entryBossL', { x: colX(6), y: rowY(1), dir: 1 }), fired: false, holds: ['x-cap9'] },
+        { id: 'x-cap9', kind: 'captive', col: 3, row: 3, aboard: true, hp: 1, state: 'hold', x: colX(3), y: rowY(3), uT: 0, path: resolvePath('entryBeeR', { x: colX(3), y: rowY(3), dir: 1 }), fired: false, captor: 'x-boss9' },
+    ]
+    g9.pt = 30 // the captive's escort timer (col 3 → pt 91) stays outside the probe window
+    g9.nextDiveAt = 1e9 // freeze the roster: the probe is about the kill, not the tree
+    g9.shots.push({ x: colX(6), y: rowY(1) + 40 }, { x: colX(6), y: rowY(1) + 52 })
+    for (let t = 0; t < 40 && g9.enemies[0].state !== 'dead'; t++) step(g9, {})
+    ok(g9.enemies[0].state === 'dead' && g9.enemies[1].state === 'hold'
+        && !g9.events.some((e) => e.type === 'fighterloose') && !g9.fallers.length,
+        'a Boss Galaga shot down in FORMATION freed its captive — the rescue window is the dive, not the kill')
+    // THE ESCORT LADDER, in the real chain: the captor boss shot mid-dive
+    // (Namco 1981, #10768 item 3) pays the escort rung — 1,600, not the
+    // plain 400 and never the old 450.
+    const escortKill = g5.events.find((e) => e.type === 'kill' && e.id === boss.id)
+    ok(escortKill && escortKill.pts === 1600,
+        `the captor boss shot mid-dive paid ${escortKill ? escortKill.pts : 'nothing'} — expected the escort ladder's 1,600`)
+}
+
+// ------------------------------------------------------------- score table ----
+// The arcade's ladder reads true (Namco 1981, #10768 item 3): the Butterfly
+// (Ulysses) tier pays 80/160; the mid-tier boss pays 150 in hold, 400 in its
+// dive — and 800/1,600 while it still holds a LIVE captive (the escort
+// ladder). The values are the spec, so the check pins them, not whatever CFG
+// happens to say. One synthetic scene proves every rung: a frozen stage, one
+// probe victim in a lane nothing else flies, real bullets, real killEnemy.
+const shootSpec = (spec, dive) => {
+    const { holds, ...rest } = spec
+    const g = makeGame(1)
+    for (let t = 0; t < 200 && g.phase !== 'play'; t++) step(g, {})
+    const e = { id: 'x-probe', ...rest, hp: rest.hp ?? 1, state: dive ? 'dive' : 'hold', x: colX(rest.col), y: rowY(rest.row), uT: 0, fired: true }
+    e.path = resolvePath(dive ? 'zig' : 'entryBeeL', { x: e.x, y: e.y, px: 112, py: 258, dir: 1 })
+    // a near-static dive: path ticks stretched, so the rung is about the
+    // kill, not about where the path happens to fly that tick
+    if (dive) e.path = { ...e.path, ticks: 1e6 }
+    if (holds) {
+        const cap = {
+            id: 'x-probecap', kind: 'captive', col: 3, row: 3, aboard: true, hp: 1,
+            state: holds === 'gone' ? 'gone' : 'hold', x: colX(3), y: rowY(3), uT: 0,
+            path: resolvePath('entryBeeR', { x: colX(3), y: rowY(3), dir: 1 }), fired: false,
+        }
+        g.enemies.push(cap)
+        e.holds = ['x-probecap']
+    }
+    g.enemies.push(e)
+    g.pt = 30 // outside every timer the frozen roster could trip
+    g.nextDiveAt = 1e9 // freeze the roster: the probe is about the kill, not the tree
+    g.score = 0
+    for (let t = 0; t < 60 && e.state !== 'dead'; t++) {
+        g.player.invuln = 30
+        if (g.shots.length < 2) g.shots.push({ x: e.x, y: e.y + 12 })
+        step(g, {})
+    }
+    return { pts: g.score, state: e.state }
+}
+
+section('SCORE TABLE — the arcade ladder reads true (#10768)')
+{
+    ok(WAVES[1].rows.some((r) => r.kind === 'butterfly') && WAVES[2].rows.some((r) => r.kind === 'butterfly'),
+        'no Butterfly (Ulysses) tier in the boss scripts — the roster gap is still ours')
+    const bh = shootSpec({ kind: 'butterfly', col: 7, row: 2 }, false)
+    ok(bh.state === 'dead' && bh.pts === 80, `a butterfly shot in formation paid ${bh.pts} — expected the arcade's 80`)
+    const bd = shootSpec({ kind: 'butterfly', col: 7, row: 2 }, true)
+    ok(bd.state === 'dead' && bd.pts === 160, `a butterfly shot mid-dive paid ${bd.pts} — expected the arcade's 160`)
+    const ph = shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2 }, false)
+    ok(ph.state === 'dead' && ph.pts === 150, `a plain boss shot in formation paid ${ph.pts} — expected the arcade's 150`)
+    const pd = shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2 }, true)
+    ok(pd.state === 'dead' && pd.pts === 400, `a plain boss shot mid-dive paid ${pd.pts} — expected the arcade's 400`)
+    const eh = shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2, holds: ['x-probecap'] }, false)
+    ok(eh.state === 'dead' && eh.pts === 800, `an escort boss shot in formation paid ${eh.pts} — expected the escort rung's 800`)
+    const ed = shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2, holds: ['x-probecap'] }, true)
+    ok(ed.state === 'dead' && ed.pts === 1600, `an escort boss shot mid-dive paid ${ed.pts} — expected the escort rung's 1,600`)
+    const fg = shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2, holds: 'gone' }, false)
+    ok(fg.state === 'dead' && fg.pts === 150, `a boss whose captive is already gone paid ${fg.pts} — expected the plain 150`)
 }
 
 // ------------------------------------------------------------- bonus ships ----
@@ -404,6 +514,14 @@ if (MUT) {
     tryMut('rescueDouble=false (rescue grants no double)', { rescueDouble: false }, rescued)
     tryMut('bonusFirst=inf (the 20,000 threshold never comes)', { bonusFirst: 1e9 }, () => bonusChain().awards >= 2)
     tryMut('bonusEvery=inf (no second threshold after the first)', { bonusEvery: 1e9 }, () => bonusChain().awards >= 2)
+    tryMut('scoreEscort=150 (the escort hold rung collapses to the plain 150)', { scoreEscort: { boss: 150 } },
+        () => shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2, holds: ['x-probecap'] }, false).pts === 800)
+    tryMut('scoreEscortDive=400 (the escort dive rung collapses to the plain 400)', { scoreEscortDive: { boss: 400 } },
+        () => shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2, holds: ['x-probecap'] }, true).pts === 1600)
+    tryMut('score.butterfly=50 (the Butterfly tier pays like a bee)', { score: { ...CFG.score, butterfly: 50 } },
+        () => shootSpec({ kind: 'butterfly', col: 7, row: 2 }, false).pts === 80)
+    tryMut('scoreDive.boss=450 (the old dive rung comes back)', { scoreDive: { ...CFG.scoreDive, boss: 450 } },
+        () => shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2 }, true).pts === 400)
 }
 
 console.log(`\ngalactcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)

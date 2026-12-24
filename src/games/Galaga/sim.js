@@ -47,10 +47,27 @@ export const CFG = {
     // rescue pod caps at (#10761).
     bonusFirst: 20000,
     bonusEvery: 70000,
-    r: { bee: 7, boss: 9, flag: 10, captive: 7, player: 5 },
-    hp: { bee: 1, boss: 2, flag: 4, captive: 1 },
-    score: { bee: 50, boss: 150, flag: 400, captive: 100, rescue: 2000 },
-    scoreDive: { bee: 100, boss: 300, flag: 800, captive: 200 },
+    r: { bee: 7, butterfly: 8, boss: 9, flag: 10, captive: 7, player: 5 },
+    hp: { bee: 1, butterfly: 1, boss: 2, flag: 4, captive: 1 },
+    // Captured fighter (Namco 1981, #10768): shooting YOUR captive is the
+    // loss — a flat 500 in hold, 1,000 in its dive. The rescue pod comes
+    // only from the Boss Galaga that holds it, shot down mid-dive.
+    // SCORE TABLE (Namco 1981, #10768 item 3): the arcade's table reads as
+    // TOTALS per rung, and the house convention is additive — a diving kill
+    // pays score + scoreDive. The dive bonuses below are chosen so the
+    // totals are the arcade's: bee 50/100, Butterfly (Ulysses) 80/160,
+    // mid-tier boss 150/400 — and 800/1,600 while the boss holds a captive
+    // (the ESCORT LADDER below, which pays its rungs as totals). The
+    // Flagship rung stays ours (400/800) until a scout supplies the
+    // arcade's number — fidelity beats invention.
+    score: { bee: 50, butterfly: 80, boss: 150, flag: 400, captive: 500, captiveDive: 1000, rescue: 2000 },
+    scoreDive: { bee: 50, butterfly: 80, boss: 250, flag: 800 },
+    // ESCORT LADDER (Namco 1981, #10768): a Boss Galaga still holding a
+    // LIVE captive is worth more — 800 in hold, 1,600 in its dive (the
+    // original's 150/400/800/1600 ladder). Free or lose the captive and
+    // the boss drops back to the plain 150/400.
+    scoreEscort: { boss: 800 },
+    scoreEscortDive: { boss: 1600 },
 }
 
 const sway = (gs) => Math.sin(gs.pt / CFG.swayPeriod * Math.PI * 2) * CFG.swayAmp
@@ -179,6 +196,17 @@ function commit(gs, e, act) {
     }
     e.uT = 0
     e.base = { x: sx, y: e.y }
+    // THE CAPTOR PAIR dives together (Namco 1981): the captive's dive pulls
+    // its Boss Galaga down with it — that pair IS the rescue window. Forced
+    // on the APPLY side: decide()'s tree never commits a second diver while
+    // a captive holds the stage (Rule 3), so the tree's pins stay intact and
+    // the exception lives in the hands, not in the mind.
+    if (act.type === 'dive' && e.kind === 'captive' && e.captor) {
+        const boss = gs.enemies.find((en) => en.id === e.captor)
+        if (boss && alive(boss) && boss.state === 'hold') {
+            commit(gs, boss, { type: 'dive', path: boss.col % 2 ? 'zig' : 'loop', dir: colX(boss.col) < W / 2 ? 1 : -1 })
+        }
+    }
 }
 
 // the dive clock ramps on the CLIMBING convoy counter, so the pressure keeps
@@ -206,17 +234,41 @@ function killEnemy(gs, e) {
             pts += 10000
             gs.events.push({ type: 'perfect' })
         }
+    } else if (e.kind === 'captive') {
+        // THE LOSS (Namco 1981): your own captive pays a flat 500 in hold,
+        // 1,000 in its dive — and drops NOTHING. The pod belongs to the
+        // boss-rescue branch below, never to the captive's own death.
+        pts = diving ? CFG.score.captiveDive : CFG.score.captive
+    } else if (e.kind === 'boss' && e.holds && e.holds.some((id) => {
+        const c = gs.enemies.find((o) => o.id === id)
+        return c && alive(c)
+    })) {
+        // ESCORT LADDER (Namco 1981, #10768): the boss still holding a LIVE
+        // captive pays the escort rung — 800 in hold, 1,600 in its dive.
+        // A freed ('gone') or shot-down captive returns it to 150/400.
+        pts = diving ? CFG.scoreEscortDive[e.kind] : CFG.scoreEscort[e.kind]
     } else {
-        pts = (e.kind === 'captive' ? CFG.score.captive * (e.aboard ? 2 : 1) : CFG.score[e.kind]) +
-            (diving ? CFG.scoreDive[e.kind] || 0 : 0)
+        pts = CFG.score[e.kind] + (diving ? CFG.scoreDive[e.kind] || 0 : 0)
     }
     gs.score += pts
     gs.events.push({ type: 'kill', id: e.id, kind: e.kind, x: e.x, y: e.y, pts })
     awardShips(gs)
     if (gs.beamOwner === e.id) gs.beamOwner = null
-    if (e.kind === 'captive' && e.aboard) {
-        gs.fallers.push({ x: e.x, y: e.y, vy: 1.3 })
-        gs.events.push({ type: 'fighterloose', x: e.x, y: e.y })
+    if (e.kind === 'boss' && diving && e.holds && e.holds.length) {
+        // RESCUE (Namco 1981, #10768): the Boss Galaga holding your fighter
+        // is shot down WHILE DIVING WITH IT — every captive it holds is
+        // freed and falls as a catchable fighter (the catch pays +2,000, a
+        // life and the DOUBLE). Shot outside its dive window: no rescue —
+        // the captive stays aboard. Freed captives are 'gone', not dead:
+        // they were released, not shot down, so they pay nothing.
+        for (const cid of e.holds) {
+            const cap = gs.enemies.find((en) => en.id === cid)
+            if (cap && alive(cap)) {
+                cap.state = 'gone'
+                gs.fallers.push({ x: e.x, y: e.y, vy: 1.3 })
+                gs.events.push({ type: 'fighterloose', x: e.x, y: e.y })
+            }
+        }
     }
 }
 
