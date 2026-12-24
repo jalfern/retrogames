@@ -2213,8 +2213,15 @@ export function drawBanner(ctx, gs) {
         center(`LOOP ${gs.loop} : THE FLEET CLOSES RANKS`, 100, '#ff9a3c')
     } else if (gs.dobk && gs.dobk.beyond && gs.tick - gs.dobk.at < 170) {
         // #9199 the mass beyond the gate announces itself in its own colour —
-        // the road's gate was violet; what grows behind it burns hotter
-        center('BEYOND THE GATE : THE WOUND', 100, gs.tick % 20 < 12 ? '#ff30a0' : '#701850')
+        // the road's gate was violet; what grows behind it burns hotter.
+        // #10652 the blink's dim phase used to sit on the mass's own flesh
+        // (#701850 over the #2a0c24 hide bands — the mass is sealed sky to
+        // floor, so the banner's ground IS the dark it blinked to): at phone
+        // scale eight dim ticks of an eight-tick window read as the message
+        // vanishing. The dim phase rides the mass's rivet grammar instead —
+        // magenta clear of the hide bands — so the blink pulses without ever
+        // dropping the line.
+        center('BEYOND THE GATE : THE WOUND', 100, gs.tick % 20 < 12 ? '#ff30a0' : '#a82878')
     } else if (gs.dobk && gs.tick - gs.dobk.at < 170) {
         // #8508: on the taken road the warning names the road's own gate —
         // violet, not ember; the walker is the same grammar, the road is not
