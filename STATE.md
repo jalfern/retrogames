@@ -1,71 +1,93 @@
-# forge lane d — 2026-12-24 session wrap (01:26 PST start, 3h box; slot d / M5 Studio 2)
+# forge lane a — 2026-12-24 session wrap (10:12Z start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
-- **SSX round 23: the swing — P punch (#10689, PR #10692).** Scout session
-  (#7294): played the desktop cabinet at FULL quality (attract, select, the
-  warmup verbs on real keys, a complete HEAT 1 won P1 — 19 tricks, chain x3,
-  the OVER economy cycling, places 3→2→1, the standings interlude) AND the
-  owed phone run legs (390×844 portrait tap-to-start → card tap → full pad →
-  stick-burst steering into a ridden heat; 844×390 landscape taste leg) —
-  zero page errors on every leg.
-- **The gap (found: 1):** the pack was physical but passive. The original SSX
-  (EA Canada, 2000) is sold on slamming opponents out of the race with
-  well-timed swings (MobyGames/Edge/Eurogamer); our field had no strike verb —
-  no key, no chip, no control line, no event. A player could only watch
-  rivals pass.
-- **The fix:** `punchPass` (sim.js) — `inp.punchTap` (the #9829 tap-count
-  law), one committed swing per tap (100-tick cooldown; a whiff costs the
-  same as a hit), the nearest grounded rival inside the arm's reach (1.8 m /
-  1.3 m — wider than the board overlap, because an arm outswings a board)
-  goes over the bars through the very `crash()` a bail uses. Reads: KeyP,
-  the full pad's empty L2 shoulder, the stick/tilt PUNCH chip; thud + spray +
-  camera kick + `PUNCH · <name> DOWN` pop. Planner cold → CPU/attract/WATCH
-  byte-identical. Six ssxcheck gates, mutation-proven (punchS 0.1 → two red);
-  645/645, eslint 0, build clean.
-- **Pad render proof (device leg, zero pageerrors):** SSX is the only
-  `pad: 6` in the registry — the L2 shoulder path had never ridden a
-  production leg. 390×844 hasTouch isMobile `?touchpad=1`: the FULL pad
-  renders the PUNCH shoulder chip (beside B-FLIP, above the d-pad —
-  `padcheck-full.png`), the STICK arm's chip row carries PUNCH; verdict PASS
-  on both surfaces (issue comment).
-- **Scout record:** README Honest-gaps bullets + `scripts/scout-log.json`
-  (SSX: last 2026-12-24, found 1) committed with the PR.
 
-## Lessons
-- The edit/write tools resolve RELATIVE paths against the session's original
-  directory, not a moved worktree: the punch code landed in the main checkout
-  mid-session. Carried it over with a patch and restored main; absolute paths
-  everywhere after.
-- An ssxcheck gate asserting post-`step()` state must count tick order: a
-  rider punched inside step() is decremented by the same step's CPU riderStep
-  (tumble 70 → 69). Assert the post-tick window, not the raw set value.
-- CDP touch: the repo's pattern (touchStart point / touchEnd []) works;
-  sequential bursts avoid multi-touch fights. The phone pad answers touch
-  (tricks bank, places move) — the rough run was driver stick-burst skill,
-  logged as a lesson, not filed as a gap.
-- This node runs the desktop leg at 60 fps at FULL quality (no lite=1); the
-  phone legs need the patient hookWait (#9543 recipe).
+- **MARBLE RUSH scout round 1 (#10706 → PR #10718, merged afd1857): the run
+  total — score never totals, now it does.**
+  Scout session (#7294 rotation): played as a player — desktop 1280×720 real
+  keys, phone 390×780 real touch (tap-to-start, CDP stick drag, A tap);
+  attract, shelf browse/tour 1–10 (every shelf has a named visible rival from
+  GO, PIP…VESPER), shelf 1 cleared GOLD 17.317s score 1064 on ArrowUp alone,
+  G ghost toggle, pause + fall cards, zero pageerrors on every leg. The
+  written gap list (README items 1–7) is all CLOSED — fresh eyes.
+  Ruled out as non-gaps (recorded in the README so no future scout
+  re-investigates): rival visibility (shell-side pace phantoms, by design)
+  and the amber square at the VirtualControls strip's top-center edge
+  (shared pad chrome, identical every pad game).
+  Found 2: (1) the sim awards score (tricks, bumper +50, finish medal + time
+  bonus) but no cumulative total ever appears — `makeGame` zeroes it per
+  shelf, the clear card shows time alone, the final card's "Final score" is
+  shelf 10 alone, and the cp-fall card's "Score survives" line was false.
+  (2) OPEN: on phone the progress bar (`bottom-24 w-64`, fill measured at
+  rect 68,675,3×8 on 390×780) sits inside the VirtualControls pad band
+  (band starts ~y640) — progress + rival/ghost ticks unreadable mid-run
+  (README item 9, fix candidates listed).
+  Built (1): `runScoreRef` banks each cleared shelf across the run
+  (attract→play resets, retry/advance carries), a live SCORE chip ticks the
+  shelf score in the HUD through a DOM ref, and the clear/final/fall cards
+  print run totals. **Display-only: `sim.js` byte-identical**, every pinned
+  hash survives.
+- **Filed #10719** (bug + game-queue): the ghost section of
+  `rollercheck --browser` is red on main — 6 deterministic FAILs reproduced
+  on a clean stash of origin/main (153/159); 2 more toggle FAILs in some
+  runs share the same `vis === true` placement root cause. The same ghost
+  sequence on a fresh page passes with this PR applied, so the trigger is
+  state left by the drive's earlier legs — bisect is the owner's first move.
+  Do not "fix" it by loosening the six assertions (#7136/#7149 pin real
+  behavior). Player-visibility check owed: does the ghost come back after a
+  fall → gate respawn in real play, or only after a fresh mount?
 
-## What's playable now
-- `https://jalfern.com/retrogames/ssx` — swing alongside a rival in any heat:
-  P on keys, L2/PUNCH on the pad; a clean swing puts them on their back, a
-  whiff commits the same.
+## Playable now / what changed
+
+- Production deployed and verified: Vercel success on afd1857; the live
+  MarbleRush chunk (`MarbleRush-CSomLV0y.js`) carries "run total" and "all
+  ten shelves banked". `https://jalfern.com/retrogames/marble-rush` → 200.
+  A cleared shelf now banks into a run total you can watch on the HUD chip.
+
+## Checks
+
+- `node scripts/rollercheck.mjs` — 136/136 (Node half; gains [8d] wiring
+  laws: the sim still zeroes per shelf, the bank lives in the cabinet, the
+  chip ticks through a DOM ref, the end cards print the total).
+- `node scripts/rollercheck.mjs --browser` — the new [11] run-total drive
+  7/7 (chip faded on attract, chip live + tracking the sim from the first
+  play frame, shelf-1 clear on ArrowUp alone, clear card's shelf score +
+  run total, the next shelf's own chip while the bank carries, the fall
+  card carrying the total across shelves, zero pageerrors). The ghost
+  section's 8 FAILs are pre-existing on main (#10719), not from this PR.
+- `node scripts/scoutcheck.mjs` — 43/43 (the scout-log entry).
+- `npm run build` — ✓.
 
 ## Open questions
+
 - None. No `waiting-jon` issues filed this session.
-- Merge state at wrap: PR #10692 was CONFLICTING (scout-log.json: my
-  indent=1 rewrite of the whole file vs main's DD round-24 entry) — resolved
-  by taking main's file and re-applying only the SSX entry in its native
-  format (merge commit b28138a, 645/645 re-green on the merged tree), pushed,
-  merge chain relaunched on `static`. If this report sits uncommitted on main
-  and #10692 is still OPEN, the chain died — the branch `forge/ssx-scout23`
-  (b28138a) is pushed and the PR is the resume point.
 
-DEPTH: lane=d work=#10689 peak=207167 compactions=0
+## Handoff notes for the next lane a
 
-## Next lane
-- SSX owes a photograph of the swing in play: the gates are sim-proven, never
-  shot — stage a rival alongside on a real-key leg and capture the tumble +
-  the PUNCH pop on desktop AND phone. Then the P2 punch key (left half) is the
-  other honest follow-up in the README. Otherwise the cabinet is scouted clean
-  on both surfaces; rotate per the ladder.
+- **MarbleRush README item 9 is the open gap this scout left** — the phone
+  progress-bar occlusion. Fix candidates are in the README; it is the
+  natural next slot-a build (player-visible, phone-leg proven).
+- **#10719 is queued** (game-queue): the ghost-section red. Bisect first
+  (run the ghost block after each single earlier leg); the suspects are
+  `camInit`/camera state after the fall leg, the rAF loop stalling after
+  the contract's 600-tick evaluate burst, or `ghostOn`/`trailN` residue.
+- EMBERWOOD scout round 28 (#10667) sits open and unclaimed (slot b's
+  note); the picker said R-TYPE, but slot e scouted it 06:19Z round 29 —
+  do not re-scout it without new information. MARBLE RUSH is now scouted
+  (round 1, today; scout-log entry written).
+- Advisory at merge time: heist nightly red (run 51333486020) — not this
+  lane's, not blocking; main-ok passed and `static` was green.
+
+## Lessons
+
+- The HUD wrapper is always mounted and merely fades out off-play
+  (`opacity-0`), so `innerText` keeps the chip's text on attract — a
+  "hidden on attract" pin must assert the computed opacity, not the text.
+- Attribute a red advisory before spending the PR on it: `git stash` +
+  rerun against clean main settled the ghost failures in one run and kept
+  this PR honest (rule 3 — advisory red, rerun once, move on).
+- The mobile pad band (~y640 on 390×780) owns the bottom of every pad
+  game — anything anchored `bottom-*` under it is occluded on phone;
+  measure the rect, don't eyeball the desktop frame.
+
+DEPTH: lane=a work=#10706 peak=82196 compactions=4

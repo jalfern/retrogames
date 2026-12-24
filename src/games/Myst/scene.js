@@ -2342,13 +2342,38 @@ const BUILDERS = {
     const shelter = mesh(new THREE.BoxGeometry(2.6, 2.2, 1.2), mat(TX.wood, { roughness: 0.85 }), -4.8, 3.3, -51.4, g)
     shelter.rotation.y = 0.4; shelter.userData.spot = 'pageChannelwoodRed'; shelter.userData.landmark = 'starWheel'
     cloudDeck(shelter, 'chanWheel') // the wood shelter dims as a bank crosses the terrace
-    // #10698 — the shelter gear read too small at rest (the scout's scans
-    // missed it on two tours): radius up a touch, and a warm emissive the
-    // pop-out loop flashes once the gear finishes scaling up — the glint cue.
-    const gearChan = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.22, 8), mat(TX.brass, { metalness: 0.6 }), -4.8, 3.7, -50.7, g)
-    gearChan.rotation.z = Math.PI / 2; gearChan.userData.mech = 'chanGear'; gearChan.userData.spot = 'gearChan'; gearChan.userData.landmark = 'starWheel'
+    // #10702 — scout round 28: the bite's promise was invisible. The gear stood
+    // BEHIND the shelter box (local z +0.65 — the far face from this camera), so
+    // every pixel of it belonged to the page's dressed meshes: 0 exposed at all
+    // eight turns, 387 only after the page was taken, and the game's own
+    // gear-before-page solve order was impossible with a mouse. The needMsg has
+    // always said "the shelter lid is shut" — so now it is: a hatch on a top
+    // hinge that swings out when the wheel locks, and the gear rides to the
+    // mouth's inner side (world az -50.7 — the side a thumb reaches, the same
+    // law as the haul grip's -26), face to the player, stamped with the
+    // five-spoke star the take message promises. Dressed and nearest at its own
+    // pixels, it wins the ray the way #10159's law intends.
+    const lidGeo = new THREE.BoxGeometry(2.4, 1.9, 0.12)
+    lidGeo.translate(0, -0.95, 0) // the hinge is the mesh origin: the panel hangs from its top edge
+    const lid = mesh(lidGeo, mat(TX.wood, { roughness: 0.8 }), 0, 1.0, -0.68, shelter)
+    lid.userData.noPick = true; lid.userData.mech = 'chanLid'
+    cloudDeck(lid, 'chanWheel')
+    const gearMount = new THREE.Group()
+    gearMount.position.set(-4.3669, 3.45, -52.43)
+    gearMount.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(4.3669, 0.15, -3.57).normalize())
+    // #10698's readability cue rides the rebuild: the same larger radius, and
+    // the warm emissive the pop-out loop flashes once the gear finishes scaling
+    // up — now it flashes on a gear the player can actually see and click.
+    const gearChan = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.24, 8), mat(TX.brass, { metalness: 0.6 }), 0, 0, 0, gearMount)
+    g.add(gearMount)
+    gearChan.userData.mech = 'chanGear'; gearChan.userData.spot = 'gearChan'; gearChan.userData.landmark = 'starWheel'
     gearChan.material.emissive.setHex(0xffd27a); gearChan.material.emissiveIntensity = 0
+    gearChan.scale.setScalar(0.001) // the chanGear mech swells it home on the bite
     gearChan.visible = false
+    const stamp = mesh(starGeometry(5), mat(TX.brass, { metalness: 0.75, roughness: 0.25 }), 0, 0.135, 0, gearChan)
+    stamp.rotation.x = -Math.PI / 2 // lie on the face that looks out; the mech's spin turns it in its own plane
+    stamp.scale.setScalar(0.72)
+    stamp.userData.noPick = true
     const rail = mesh(new THREE.BoxGeometry(3.4, 0.18, 0.18), mat(TX.iron, { metalness: 0.55 }), 2.6, 2.55, -54.2, g)
     rail.userData.noPick = true
     const rope = mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2), mat(TX.wood), 4.2, 3.4, -54.4, g); rope.userData.noPick = true

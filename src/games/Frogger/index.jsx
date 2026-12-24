@@ -88,7 +88,10 @@ const FroggerGame = () => {
                     if (hh % 4 !== 0) continue
                     const px = gx + (hh % 5)
                     const py = gy + ((hh >> 5) % 5)
-                    ctx.fillStyle = (hh & 8) ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.11)'
+                    // #10717 art pass — motes were tuned for a 2x zoom and
+                    // vanished at the ~420px board width the game plays at;
+                    // one notch up so every band shares one texture language.
+                    ctx.fillStyle = (hh & 8) ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.15)'
                     ctx.fillRect(px, py, 1.5, 1.5)
                 }
             }
@@ -477,7 +480,7 @@ const FroggerGame = () => {
             ctx.fillRect(hx + 3, hy + 3, CELL - 8, CELL - 8)
             ctx.fillStyle = 'rgba(0,0,0,0.30)'              // pond top shadow
             ctx.fillRect(hx + 3, hy + 3, CELL - 8, 2)
-            ctx.fillStyle = 'rgba(255,255,255,0.14)'        // ripples
+            ctx.fillStyle = 'rgba(255,255,255,0.20)'        // ripples (#10717 lift)
             ctx.fillRect(hx + 5, hy + 12, 5, 1)
             ctx.fillRect(hx + 9, hy + 9, 4, 1)
         }
@@ -767,12 +770,16 @@ const FroggerGame = () => {
                 for (let line = 0; line < 2; line++) {
                     const ry = y - 5 + line * 9
                     const off = ((gs.tickN * (r % 2 ? 0.18 : -0.14) * (line ? 0.6 : 1)) % 26 + 26) % 26
-                    ctx.fillStyle = line ? 'rgba(160,215,255,0.10)' : 'rgba(160,215,255,0.16)'
+                    // #10717 art pass — the crests were 1px at 0.10/0.16 and
+                    // read as flat paint at play scale; the front line gets a
+                    // 2px crest and both alphas lift one notch. Same drift,
+                    // same hash2 pattern, same fixed constants.
+                    ctx.fillStyle = line ? 'rgba(160,215,255,0.17)' : 'rgba(160,215,255,0.26)'
                     for (let x = 0; x < 22; x++) {
                         const seg = hash2(x + line * 31, r * 13 + line)
                         if (seg % 3 === 0) continue
                         const len = 5 + (seg % 5)
-                        ctx.fillRect(((x * 13 + off) % (W + 26)) - 13, ry + ((seg >> 3) % 3) - 1, len, 1)
+                        ctx.fillRect(((x * 13 + off) % (W + 26)) - 13, ry + ((seg >> 3) % 3) - 1, len, line ? 1 : 2)
                     }
                 }
             }

@@ -360,6 +360,65 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #28, #10702, slot c, 2026-12-24): found: 1
+
+Played as a player on desktop (1280×720, real keys and real mouse) and phone
+(390×844, real touch), plus a landscape leg (844×390): the beats rotations
+25–27 had never taken with real input — the whole rocket spine to the surface
+ending (the AMATEM note at the Stoneship observatory, the reader-plate seam in
+the cave, the silo, the saddle, the ignition, all five ride stages and the
+splash) on BOTH form factors, the brother trap after the WHITE page (the red
+book's crimson flight and the sirrus fate screen), a wrong sounding stone (the
+buzzer and the reset), the marker solve followed by a real page reload, and
+the full spine on all three form factors. Driven with real input only: keys
+for start / turn / Enter-close, mouse clicks at tapBoxes coordinates verified
+with `pickAt`, real touchscreen taps at phone scale. Seed 27 pinned
+(`?seed=27`), the canonical 156-step route. 0 pageerrors on every leg. Ruled
+out on this leg, not gaps: the reload test's fresh start is the documented pin
+law — `?seed=` beats the notebook (#1008), so it beats the save too, and the
+seed itself rode the reload (27 → 27); the landscape leg plays with no rotate
+lockout; the trap's fate screen, the rocket ride's five stages and the
+wrong-stone buzzer all answered exactly as written. One driver-side discovery
+that is NOT a game gap, recorded so the next rotation does not re-chase it:
+the route's `closeBook` step presses Enter, and with the book already closed
+Enter is `activateSpot()` — at the library that seats the white page at the
+pedestal and ends the game (atrus) mid-route, so a tour testing the brother
+trap must stop at the blueBook step, one before.
+
+1. **The Channelwood gear the wheel's bite promises never showed itself, and
+   every pixel of it belonged to the red page.** The bite message says "far
+   inside the wheel-shelter something old unlatches" — but on screen nothing
+   changes: the shelter stays a shut wooden box, and the gear's whole
+   projected box sits behind the shelter's dressed meshes, so a full 360° of
+   turns finds ZERO canvas pixels where a click picks the gear — every one of
+   them picks `pageChannelwoodRed` instead (measured: 0 exposed at all eight
+   turns; 387 only AFTER the page is taken). The player who hauls the wheel
+   for the gear clicks the glinting brass and is handed the page; the gear —
+   one of five, "Five, to open something that should stay shut", the niche
+   behind the gallery wall holding MYST's own Descriptive book — is only
+   reachable in the one order the game's own solve route (gear at step 108,
+   page at 117) declares impossible with a mouse. Five independent runs across
+   two sessions and both form factors hit it — not flakiness. The game's own
+   prose had promised the missing art three times: the spot's need message
+   "The shelter lid is shut", the bite's "something old unlatches", the take
+   message "from the opened shelter" — no lid existed in the scene.
+   **SHIPPED (#10702, scout round 28, slot c)**: the shelter wears a real
+   hatch on a top hinge (mech `chanLid`) that swings out past horizontal when
+   the wheel locks and stays open — "the opened shelter" is now the take
+   message's true word — and the gear rides to the mouth's inner side (world
+   az -50.7, the side a thumb reaches, the same law as the haul grip's -26),
+   face to the player, swelling home on the existing `chanGear` mech and
+   spinning with the five-spoke star stamp the take message promises. Dressed
+   and nearest at its own pixels, it wins the ray the way #10159's law
+   intends; the spot's yaw is re-measured to -48 for the bearing law (#10214).
+   Verified: `mysttapcheck` grows a chanWheel leg — the gear drawn at the
+   arrival pose at 390×844 (60×35 css px), the centre tap hits it (the page no
+   longer steals the ray), a real touchscreen tap lifts it, and once the gear
+   is gone the page stands behind it; `mystcheck` 1246/0; `mystviewcheck`
+   113/113 with the bearing law at 79/79; and the full desktop rocket route
+   re-run on real input lifts the gear at step 108 with no not-clickable note
+   and still ends on the surface.
+
 Scout notes (SCOUT MYST rotation #27, #10658, slot a, 2026-12-24): found: 3
 
 Played as a player on desktop (1280×720, real keys and real mouse) and phone
