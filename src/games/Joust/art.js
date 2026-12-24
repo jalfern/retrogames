@@ -696,6 +696,21 @@ export function paintBedrock(ctx, W, top, H, pits, t) {
             px(ctx, x, top + ry, 2, 1, col)
         }
     }
+    // The ground/bedrock seam was one unbroken horizontal across the frame —
+    // the last machined line in a carved rock. Seeded shadow chips bite the
+    // seam so the boundary reads as a rock line; wells skip (their crust is
+    // the bright line paintLava owns).
+    let sm = 7919
+    for (let x = 0; x < W; x += 3) {
+        sm = (Math.imul(sm, 1103515245) + 12345) >>> 0
+        if ((sm >> 11) % 4 !== 0) continue
+        if (pits.some(([a, b]) => x >= a - 2 && x < b + 2)) continue
+        const w = 2 + (sm >> 9) % 3
+        // stoneCarve's language: every bite carries a lit lip, so the chip
+        // reads on the cold stone as well as on the glow-warmed seam
+        px(ctx, x, top, w, 1, '#4a5166')
+        px(ctx, x, top + 1, w, 1 + (sm >> 12) % 2, '#141720')
+    }
     // grain specks — deterministic seed, breathe by brightness only
     let sd = 4194301
     for (let i = 0; i < 90; i++) {
@@ -724,6 +739,29 @@ export function paintBedrock(ctx, W, top, H, pits, t) {
             const ph = ((wx * 1103515245 + 977) >>> 9) % 14
             px(ctx, wx, top + (((t >> 2) + ph) % 8), 1, 1, '#f8a030')
             px(ctx, wx, top, 1, 1, '#f87818')
+        }
+        // #10606: the well walls were two machined vertical light lines. Chip
+        // them in stoneCarve's language — seeded lip+ink bites into the bedrock
+        // beside the well — static per well (no t), so nothing shimmers between
+        // frames. The ink tone reads on the glow column and the cold stone alike.
+        let cs = (Math.imul(x0 + 1, 2654435761) >>> 0)
+        for (let y = top + 3; y < H - 3; y += 2) {
+            cs = (Math.imul(cs, 1103515245) + 12345) >>> 0
+            if ((cs >> 10) % 2 === 0) {
+                const w = 1 + (cs >> 8) % 2
+                const dy = (cs >> 12) % 2
+                px(ctx, x0 - 1 - w, y + dy, w, 1, '#3c4356')
+                px(ctx, x0 - 1 - w, y + dy + 1, w, 1, '#0d0f16')
+                px(ctx, x0 - 1, y + dy, 1, 2, '#0d0f16')
+            }
+            cs = (Math.imul(cs, 1103515245) + 12345) >>> 0
+            if ((cs >> 10) % 2 === 0) {
+                const w = 1 + (cs >> 8) % 2
+                const dy = (cs >> 12) % 2
+                px(ctx, x1 + 1, y + dy, w, 1, '#3c4356')
+                px(ctx, x1 + 1, y + dy + 1, w, 1, '#0d0f16')
+                px(ctx, x1, y + dy, 1, 2, '#0d0f16')
+            }
         }
     }
 }
