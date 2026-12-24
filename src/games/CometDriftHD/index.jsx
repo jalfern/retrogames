@@ -433,6 +433,7 @@ export default function CometDriftHD() {
         let landmarkWheel = null // #1867: the Dry Lake windmill's wheel (null on other courses)
         let landmarkGroup = null // #10279: the course landmark group (the gantry carries a band-only skirt record)
         let landmarkTowers = [] // #10279: the gantry's two towers — each carries a band-INDEPENDENT footprint record
+        let landmarkSight = [] // #10580: the Gulch arch's slab class (legs + span + key) — culled by the eye-to-kart sightline, no footprint circle
         let sandMeshes = []
         const sandHints = {}
         // #639: trackside dressing lives in its own group so it can rebuild with
@@ -513,6 +514,20 @@ export default function CometDriftHD() {
             const plateLM = new THREE.Mesh(M.plateauL, plateauMat); plateLM.name = 'plateauL'
             const plateRM = new THREE.Mesh(M.plateauR, plateauMat); plateRM.name = 'plateauR'
             trackGroup.add(wallLM, wallRM, plateLM, plateRM)
+            // #10580: the runoff wall/plateau is the slab class the chase camera
+            // can end up inside of at an off-course stall — the #8542 note records
+            // that nothing culls them. They join the sightline list; the law in
+            // updateCamera culls them only while the KART is off-course, and only
+            // by the eye-to-kart segment (no bbox-inside test — the terrain bbox
+            // is the whole runoff, and the ground the kart stands on is a hit AT
+            // the kart, inside the far margin, so it never culls). On-course
+            // frames are byte-identical: the law is gated off the run-off band.
+            landmarkSight = []
+            for (const m of [wallLM, wallRM, plateLM, plateRM]) {
+                m.userData.sightBox = new THREE.Box3().setFromObject(m)
+                m.userData.sightTerrain = true
+                landmarkSight.push(m)
+            }
             const lm = buildArch(tex(strataTex()))
             trackGroup.add(lm)
             // #1867: Dry Lake's windmill wheel turns off g.tick — presentation
@@ -520,6 +535,20 @@ export default function CometDriftHD() {
             // it (the dune/gantry/arch have no moving parts).
             landmarkWheel = lm.getObjectByName('windmillWheel')
             landmarkGroup = lm
+            // #10580: the arch's slab class carries no footprint record — its
+            // legs stand at ~189px lateral, INSIDE the clamp band, so a circle
+            // centred on one would pop on a clean line pass. The law is the
+            // sightline itself (updateCamera): a slab between eye and kart, or
+            // one the eye sits inside, culls this tick. The gantry keeps #10279's
+            // records; the runoff terrain is in the sight list on every course
+            // (above), so this loop only adds the Gulch arch's own slabs.
+            lm.updateMatrixWorld(true)
+            if (TRACK.landmark !== 'gantry') {
+                for (const n of ['archLegL', 'archLegR', 'archSpan', 'archKey']) {
+                    const m = lm.getObjectByName(n)
+                    if (m) { m.userData.sightBox = new THREE.Box3().setFromObject(m); landmarkSight.push(m) }
+                }
+            }
             // #10279: SANDBANK's gantry straddles the line — towers +/-210px,
             // deck +/-228px at 4.6u — inside the run-off band the chase camera
             // escapes into. It rides trackGroup, outside the props-only cull
@@ -975,6 +1004,8 @@ export default function CometDriftHD() {
 
         const tmpF = new THREE.Vector3()
         const tmpR = new THREE.Vector3()
+        const sightRc = new THREE.Raycaster() // #10580: the sightline law's probe
+        const sightDir = new THREE.Vector3()
         const UP = new THREE.Vector3(0, 1, 0)
 
         let raf = 0; let acc = 0; let last = performance.now()
@@ -1563,6 +1594,42 @@ export default function CometDriftHD() {
                 // band-only landmark law: on the line byte-identical, past the
                 // clamp the eye culls the slab it rides against.
                 for (const t of trackCullables) t.visible = !landmarkCullHit(cx, cz, t.userData.cull, band)
+            }
+            // #10580 scout round 14: the sightline law — the sentence #8285
+            // says for a prop the eye rides against and #10279 says for a
+            // gantry tower's face, for the slab class that has no footprint
+            // circle: a Gulch arch leg or span standing between the eye and
+            // the kart (or the eye sitting inside one) culls this tick, so a
+            // stall in the run-off by the line keeps kart and road in frame
+            // instead of one slab of rock. On the line the eye-to-kart segment
+            // passes under the span and wide of the legs — the look is
+            // byte-identical there, the seat is not.
+            // #10580: gated off the run-off band — on-course the eye-to-kart
+            // segment never crosses the wall/plateau or the arch legs (it runs
+            // over the road, under the span), so the look is byte-identical
+            // there; only a kart stalled in the run-off gets its occluders
+            // culled. The occluders are the runoff terrain (README #8542: nothing
+            // culls them) plus, on the Gulch, the arch slab class.
+            const offSight = Math.abs(P.lat) > clampPx
+            if (landmarkSight.length && offSight) {
+                const kx = P.x * S; const ky = hp + 0.6; const kz = P.y * S
+                sightDir.set(kx - camera.position.x, ky - camera.position.y, kz - camera.position.z)
+                const kartDist = sightDir.length()
+                if (kartDist > 0.9) {
+                    sightDir.divideScalar(kartDist)
+                    sightRc.set(camera.position, sightDir)
+                    sightRc.far = kartDist - 0.9
+                    for (const m of landmarkSight) {
+                        // terrain skips the bbox-inside test (its bbox is the
+                        // whole runoff); a small slab the eye sits inside culls.
+                        const inside = !m.userData.sightTerrain && m.userData.sightBox.containsPoint(camera.position)
+                        m.visible = !inside && sightRc.intersectObject(m, false).length === 0
+                    }
+                } else {
+                    for (const m of landmarkSight) m.visible = true
+                }
+            } else {
+                for (const m of landmarkSight) m.visible = true
             }
             camera.up.set(0, 1, 0)
             // #9866: the clamp-displacement aim blend — the wall-band clamp's
@@ -3357,6 +3424,17 @@ export default function CometDriftHD() {
             // #8751: the stall lesson's contract — countdown, AS DRAWN this
             // frame, and the rect the gates sample.
             stuckLesson: () => ({ t: g.stuckHintT, drawn: stuckDrawn, rect: hudRects.stuck }),
+            // #10580: the sightline law's seat read — which arch slabs the
+            // eye-to-kart sightline is hiding this tick (empty off-gulch), with
+            // each slab's world centre so a gate can seat poses off the arch
+            // itself instead of off a remembered number.
+            landmarkSight: () => landmarkSight.map((m) => {
+                const b = m.userData.sightBox
+                return {
+                    name: m.name, vis: m.visible,
+                    c: b ? [(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2] : null,
+                }
+            }),
             // #10102: the wrong-way band's contract — the sim's tick counter,
             // AS DRAWN this frame, and the rect the gates sample (#7910 law).
             wrongLesson: () => ({ t: g.karts[0].wrongT, drawn: wrongDrawn, rect: hudRects.wrong }),
