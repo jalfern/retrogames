@@ -415,6 +415,17 @@ export function makeFadeState(n) {
 }
 
 /**
+ * #10634 — PLAZA READ tunables: how far the open-ground chase lens closes in.
+ * The street back-off (5.2 + ride tell) was sized for the wall ring; out in the
+ * wide plaza the same pose left the rider at the BOTTOM of the #9340 reference
+ * band (15–25% of frame height; the bomb pose read ~13%). These close the gap
+ * where the ground is open and leave it exactly alone where the walls are.
+ */
+export const PLAZA_PULL = 0.8   // metres off the back-off at full openness
+export const PLAZA_OPEN = 2.5   // band clearance (m) where the pull starts
+export const PLAZA_FULL = 7     // band clearance (m) where the pull is full
+
+/**
  * The ideal camera pose for one frame (before the solid-body pass). `st` is a
  * stateOf() snapshot, `o` = { mode: 'chase'|'action'|'replay', attract }.
  * Features 4 + 5 of #4316 live here: the air pulls back and tilts down at the
@@ -425,7 +436,7 @@ export function camPose(st, o) {
     const mode = o && o.mode ? o.mode : 'chase'
     const hd = st.heading
     const fx = Math.cos(hd), fz = Math.sin(hd)
-    let back = mode === 'action' ? 1.9 : mode === 'replay' ? 3.4 : o && o.attract ? 7.2 : 5.6
+    let back = mode === 'action' ? 1.9 : mode === 'replay' ? 3.4 : o && o.attract ? 7.2 : 5.2
     const side = mode === 'action' ? 2.7 : mode === 'replay' ? 0.9 : 0
     let high = mode === 'action' ? 0.9 : mode === 'replay' ? 1.15 : 2.4
     let lead = mode === 'action' ? 1.1 : mode === 'replay' ? 2.2 : 3
@@ -453,6 +464,18 @@ export function camPose(st, o) {
         const rj = rideJuice(st.speed)
         back += RIDE_BACK * rj
         lead += RIDE_LEAD * rj
+    }
+    // #10634 — PLAZA READ: the chase lens closes in on OPEN ground, so the rider
+    // keeps their size while the wide plaza streams past (the street back-off was
+    // sized for the wall ring; in the plaza it read the rider small). The pull
+    // keys on the PRE-PULL ideal's band clearance — one honest evaluation, no
+    // feedback: inside the street band the term is exactly 0 (the #9054 L8 hug
+    // seats keep their proven pose), in the open it is full. Position-only, so
+    // the dolly still drives with speed (#3941 s138 L3 measures at a fixed spot,
+    // where the term cancels), and attract keeps its tour pose.
+    if (mode === 'chase' && !(o && o.attract)) {
+        const open = Math.min(1, Math.max(0, (bandClearance(st.x - fx * back, st.y + high, st.z - fz * back) - PLAZA_OPEN) / (PLAZA_FULL - PLAZA_OPEN)))
+        back -= PLAZA_PULL * open
     }
     const sx = -fz, sz = fx   // stage right of the board
     const pos = { x: st.x - fx * back + sx * side, y: st.y + high, z: st.z - fz * back + sz * side }
