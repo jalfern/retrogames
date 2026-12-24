@@ -7011,7 +7011,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             {shopOpen && shopV && (
                 <div data-q="shop-screen" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#0a0a12] font-mono select-none" onPointerDown={() => { if (hud.shopFn.current) hud.shopFn.current.close() }}>
                     <div className="text-3xl font-black italic tracking-[0.25em] text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">SKATE SHOP</div>
-                    <div data-q="shop-wallet" className={`mt-1 text-sm font-black italic tracking-[0.2em] ${shopV.buyback ? 'text-[#ffd700]' : 'text-[#7dffb0]'}`}>◆ {shopV.wallet}</div>
+                    <div data-q="shop-wallet" className={`mt-1 text-sm font-black italic tracking-[0.2em] ${shopV.buyback ? 'text-[#ffd700]' : 'text-[#7dffb0]'}`}>◆ {shopV.wallet} GEMS</div>
                     {/* #3941 slice 18 — THE KEEPER: a face behind the counter
                         (THPS1's pro-shop clerk, plaza idiom — backwards cap,
                         shades, counter bar). The bubble re-inks with every
@@ -7071,7 +7071,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             {RIDERS.map((r) => {
                                 const on = riderV === r.id
                                 const trade = ['pop', 'roll', 'land'].filter((k) => r.k[k] !== 1)
-                                    .map((k) => `${k.toUpperCase()} ×${r.k[k]}`).join(' · ') || 'NO TRADE — THE BASELINE'
+                                    .map((k) => `${{ pop: 'OLLIE', roll: 'SPEED', land: 'LAND' }[k]} ×${r.k[k]}`).join(' · ') || 'NO TRADE — THE BASELINE'
                                 // #8097 — the signature verb reads = commit: the shelf
                                 // names the rider's own ladder ceiling, the same number
                                 // the sim clamps by (sig.manualMax → ladderCap). #8220
@@ -7129,14 +7129,14 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                     // brand voice, numbers are read = commit.
                                     const winkStat = (k, txt) => (g.st && g.st[k] ? txt(g.st[k]) : null)
                                     const wink = sold ? null : slot.key === 'helm'
-                                        ? (g.cost > 0 ? 'SAVE ×1 / RUN' : null)
+                                        ? (g.cost > 0 ? 'SAVES ONE FALL PER RUN' : null)
                                         : [
-                                            winkStat('pop', (n) => `POP +${(n * RIG_POP).toFixed(2)}`),
-                                            winkStat('roll', (n) => `ROLL +${Math.round(n * RIG_ROLL * 100)}%`),
+                                            winkStat('pop', (n) => `OLLIE +${(n * RIG_POP).toFixed(2)}`),
+                                            winkStat('roll', (n) => `SPEED +${Math.round(n * RIG_ROLL * 100)}%`),
                                             winkStat('land', (n) => `LAND +${n * RIG_LAND}°`),
                                         ].filter(Boolean).join(' · ') || null
                                     const winkLine = wink ? (g.voice ? `${g.voice} · ${wink}` : wink) : null
-                                    const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
+                                    const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'YOU CAN AFFORD IT' : `NEED ${g.cost - shopV.wallet} MORE ◆`
                                     return (
                                         <div key={g.id} data-q={`gear-${g.id}`} className={`gc-press transition-colors duration-150 relative flex items-center justify-between gap-3 overflow-hidden rounded border px-3 py-1.5 ${worn ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'} ${sold && soldFlash ? 'animate-[gc-sold_0.45s_ease-out]' : ''}`}>
                                             {/* #4173 — the transaction moment: a pink strike draws across the row the tick the socks leave the shelf (the label swap alone read as silence next to the bought-row animations). The strike is the flash; the struck-through name below is the truth that stays. */}
