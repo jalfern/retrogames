@@ -9,6 +9,13 @@
 // 2600); every line here lands inside the frame at real size, sized down by
 // fitSize at narrow widths.
 //
+// #10792 gap 1 (art pass round 2): the shell used to draw an ADVENTURE title
+// line OVER this frame, so the wall read title + quest + numeral + prompt —
+// four lines at once against bar 6. The title now cycles as the first message
+// of the slot and the shell draws no line of its own over the frame; the
+// variant picker (dot-matrix number + blinking prompt) stays the persistent
+// chrome, so the picker remains reachable while one message turns at a time.
+//
 // Layout law (#4586): nothing may sit below 0.72*h. The shell draws the
 // WATCH hint + pill as a flow stack anchored to the bottom edge (pb-24),
 // so the attract chrome needs its own air above it — number and prompt live
@@ -20,6 +27,7 @@ import { cycleAttract } from '../../utils/attractLines.js'
 export const HOLD = 144
 
 export const INFO_MSGS = [
+    'ADVENTURE',
     'FIND THE GOLDEN CHALICE',
     'CARRY IT TO THE GOLD CASTLE',
     'YORGLES HUNT THE CHALICE',

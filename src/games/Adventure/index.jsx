@@ -995,9 +995,9 @@ const AdventureGame = () => {
                 ctx.fillStyle = DIM
                 ctx.fillRect(0, 0, GW, GH)
                 ctx.textAlign = 'center'
-                ctx.fillStyle = COLORS.yellow
-                ctx.font = '10px monospace'
-                ctx.fillText('ADVENTURE', GW / 2, GH * 0.28)
+                // #10792 gap 1 — the shell draws NO line of its own over the
+                // frame: the title cycles inside attractFrame (bar 6, one
+                // message at a time) and the picker chrome stays with it.
                 for (const l of attractFrame(sim.tick, GW, GH, variant)) {
                     ctx.fillStyle = l.col
                     ctx.font = `${l.size}px monospace`
