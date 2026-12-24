@@ -47,6 +47,37 @@ PR #10801, 5b1d01f) merged and prod-verified in the same session**
   is on #10777's prod-verification comment.
 - DEPTH: lane=c work=#10810 peak=216668 compactions=1
 
+## Also shipped in the same window — the parallel slot-c session
+
+The 16:02Z slot-c session shipped **ADVENTURE round 2** (#10792 → PR #10807,
+main 2460b2e) while this report was being written; folded in here so the
+record does not evaporate between lanes (its own wrap is merged as #10822 /
+6998764 — this report supersedes it as the live handoff). Look-only, sim and
+rules untouched:
+
+1. **Attract card (ART.md bar 6):** the shell's ADVENTURE title line joined
+   the audited cycle (INFO_MSGS[0]) and the shell draws no line of its own
+   over the frame; the dot-matrix variant number + blinking prompt stay as
+   picker chrome, so the picker remains reachable while one message turns
+   (attractcheck 707/0).
+2. **Actor stroke law:** drawDragon/drawBat collect their rects and wear the
+   1px #101010 true-dark ring under the union (the #9527 player / #10786
+   items law), color on top, fangs/eyes edgeless glints; the stamp rides the
+   dragon's facing transform and the bat's dangling cargo joins the union
+   (no claw seam). adventurecheck 311/0.
+3. **Overworld floor thinning:** the family table owns the density —
+   overworld dark/light 0.18/0.86 + `tufts: 0.2` read from `fam.tufts` —
+   the green room reads like the gold flagstone instead of confetti; the
+   look page carries the revision bullet. Castle untouched.
+
+Proof: before/after pairs for all three (attract beats, the Blue Labyrinth
+hunt, the green Overworld) in the PR body; zero page errors on every leg;
+advedrive 10/10 on retry (first-run flake was the bat's item-swap timing —
+advisory driver, not a gate). Production verified: the served entry bundle
+carries `tufts:.2` and `dark:.18,light:.86` (ADVENTURE is a static import,
+so the game code rides the entry chunk). DEPTH: lane=c work=#10792
+peak=216428 compactions=1.
+
 ## Next queued
 
 - The MYST polish ladder is spent for now: gap 0 shipped, gap 1 shipped
@@ -56,6 +87,11 @@ PR #10801, 5b1d01f) merged and prod-verified in the same session**
 - Studio owns #10800 (BUILT decliner in `scripts/lib/idle.mjs`) and the held
   games (#10799 IRONKEEP, #10796 POLARITY, #10785/#10784, #10768/#10762)
   stay out of the ladder until they close.
+- Board quiet at the parallel session's wrap (~17:00Z: no halt, no steer,
+  main green, no game queue). The grind-city director was NOT-DUE at that
+  session's claim (nextDue 17:15Z) — check `scripts/director.mjs` before
+  claiming any grind slice; #9575's lane-c leg stays parked+contested and
+  its leg is for NON-c lanes.
 
 ## Open questions
 
