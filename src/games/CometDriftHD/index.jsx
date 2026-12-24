@@ -243,6 +243,7 @@ export default function CometDriftHD() {
     const pausedRef = useRef(false)
     const gameRef = useRef(null)
     const screenRef = useRef('attract')
+    const resetToRef = useRef(null) // effect republishes: the pause sheet's way-out rides the ref (#10560)
     const [watching, setWatching] = useState(false) // #1637 WATCH: mirrors st.plan (the drive flag) for the chrome
     const [attractUi, setAttractUi] = useState(true)
     const keysRef = useRef({})
@@ -1656,6 +1657,10 @@ export default function CometDriftHD() {
         // off-road dump; HD owns the band it rides and the look around it.
         const ZIG_TEXT = 'OFF-ROAD! TAP-TAP THE STEER'
         const STUCK_TEXT = 'STALLED — S / STICK-DOWN BACKS OFF'
+        // #10560 scout: the door wording — a touch kart walled onto a plateau
+        // cannot back off its way home, and `?` is a keyboard-only door; while
+        // it is stalled the band persists and this is what it says.
+        const STUCK_TAP_TEXT = 'STALLED — TAP FOR MENU'
         // #10102: the wrong-way band's words — the genre's standing answer,
         // in the cabinet's own voice.
         const WRONG_TEXT = 'WRONG WAY!'
@@ -2116,8 +2121,16 @@ export default function CometDriftHD() {
             // #8751: the stall band — the zig band's blink law, one row under
             // it. The lesson fires once per race in the sim; the band rides the
             // countdown, so it leaves with the same decay the zig band uses.
-            const stuckOn = st.screen !== 'attract' && g.stuckHintT > 0
-            const stuckBlink = stuckOn && (g.stuckHintT > 60 || (g.tick >> 3) % 2 === 0)
+            // #10560 scout: the lesson band (once per race) teaches the way
+            // out — but a kart walled onto a plateau cannot back off, and on
+            // touch there is no `?` for the pause sheet. While a TOUCH kart is
+            // genuinely stalled (off-road, near-stopped, not spinning) the band
+            // stays up, solid, with the door wording. Desktop keeps the lesson
+            // exactly as shipped — `?` is its door.
+            const P0 = g.karts[0]
+            const stallNow = TOUCH && st.screen === 'race' && P0.offroad && P0.v < CFG.stuckV && P0.spinT === 0
+            const stuckOn = st.screen !== 'attract' && (g.stuckHintT > 0 || stallNow)
+            const stuckBlink = stuckOn && (g.stuckHintT <= 0 ? stallNow : (g.stuckHintT > 60 || (g.tick >> 3) % 2 === 0))
             stuckDrawn = stuckBlink
             if (stuckBlink) {
                 const K = hudRects.stuck
@@ -2127,7 +2140,7 @@ export default function CometDriftHD() {
                 hctx.fillStyle = '#f8d040'
                 hctx.shadowColor = 'rgba(240,160,32,0.85)'
                 hctx.shadowBlur = 7 * u
-                hctx.fillText(STUCK_TEXT, Math.round(K.x + K.w / 2), K.base)
+                hctx.fillText(g.stuckHintT > 0 ? STUCK_TEXT : STUCK_TAP_TEXT, Math.round(K.x + K.w / 2), K.base)
                 hctx.shadowBlur = 0
                 hctx.textAlign = 'left'
             }
@@ -2924,6 +2937,7 @@ export default function CometDriftHD() {
             sparks.clear(); dust.clear(); streaks.clear()
             setPadOn(screen === 'race')
         }
+        resetToRef.current = resetTo // #10560 scout: the JSX pause sheet calls ride the ref (TidalRush #9267 law)
 
         // #7660: arm/disarm the COMET CUP from the title (C key or the badge) —
         // GP's #1737 law: toggling resets the cup, the badge keeps its state.
@@ -2988,6 +3002,21 @@ export default function CometDriftHD() {
                 }
                 audioController.init()
                 if (cupOn) startCupRace(); else resetTo('race')
+            }
+            else if (st.screen === 'race') {
+                // #10560 scout: the stall band IS a door — a tap on the drawn
+                // band opens the pause sheet (RESTART RACE / QUIT TO TITLE).
+                // On touch this is the only reachable sheet; the drawn rect is
+                // the contract rect (#7910 law), so only a drawn band taps.
+                const K = hudRects.stuck
+                const rect = glCanvas.getBoundingClientRect()
+                if (stuckDrawn && K && e && rect.width > 0 && rect.height > 0) {
+                    const cx = (e.clientX - rect.left) / rect.width * cssW
+                    const cy = (e.clientY - rect.top) / rect.height * cssH
+                    if (cx >= K.x && cx <= K.x + K.w && cy >= K.y && cy <= K.y + K.h) {
+                        pausedRef.current = true; setPaused(true)
+                    }
+                }
             }
             else if (st.screen === 'end' && performance.now() - (st.endAt || 0) > 400) resetTo('attract')
             // #7660: the cup panels advance on the same 400 ms dismissal law as
@@ -3700,7 +3729,18 @@ export default function CometDriftHD() {
                 </div>
             )}
             <VirtualControls visible={padOn && !paused && TOUCH} />
-            {paused && <PauseOverlay game={GAMES.find((x) => x.label === 'COMET DRIFT HD')} badge={COURSE.name} onResume={handleResume} />}
+            {paused && <PauseOverlay game={GAMES.find((x) => x.label === 'COMET DRIFT HD')} badge={COURSE.name} onResume={handleResume}
+                // #10560 scout: the one-way door — a race paused had only RESUME,
+                // and a phone kart walled onto the plateau (stick-down backs off
+                // nowhere) had no exit short of a page reload. Same pinned sheet
+                // TidalRush #9267 ships; scoped to a live race — the end screen
+                // already dismisses to the title on its own.
+                actions={screenRef.current === 'race' ? [
+                    { label: 'RESTART RACE', hint: 'from the grid — same course', tone: 'gold', onPick: () => { handleResume(); resetToRef.current?.('race') } },
+                    { label: 'QUIT TO TITLE', hint: 'course picker + COMET CUP', tone: 'mist', onPick: () => { handleResume(); resetToRef.current?.('attract') } },
+                ] : null}
+                actionsTitle="RACE"
+            />}
         </div>
     )
 }

@@ -76,7 +76,7 @@
       "#10438",
       "#10532"
     ],
-    "note": "scout (SCOUT TIDAL RUSH round 14, #10532, slot a): six legs \u2014 desktop picker + real STUNT chip-click run to the horn sheet (NEW RECORD 564), pause-card rulebook paging mid-run, re-probed picker walk (functional, \u25bc walks backward by convention), rematch-from-sheet, phone portrait/landscape on real CDP touch incl. STUNT chip tap; found 1 \u2014 STUNT invisible in the in-game rulebook (registry text), built this session"
+    "note": "scout (SCOUT TIDAL RUSH round 14, #10532, slot a): six legs — desktop picker + real STUNT chip-click run to the horn sheet (NEW RECORD 564), pause-card rulebook paging mid-run, re-probed picker walk (functional, ▼ walks backward by convention), rematch-from-sheet, phone portrait/landscape on real CDP touch incl. STUNT chip tap; found 1 — STUNT invisible in the in-game rulebook (registry text), built this session"
   },
   "DoubleDragon": {
     "last": "2026-12-24T01:25:00Z",
@@ -168,11 +168,11 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-23T23:10:00Z",
+    "last": "2026-12-23T01:50:00Z",
     "found": 1,
-    "note": "scout (SCOUT COMET DRIFT HD round 12, #10523, slot c): played as a player - a full 4-lap desktop run on real key events driven by the certified brain (P7 to P1, 1:34.90, drift ladder alive: 7 links / 31 tiers / 18 boosts, one spin), the phone legs 390x844 and 844x390 on real CDP touch (tap-to-start, stick-drag leg at v 3.96 with sparks + dust, the labelled DRIFT button, landscape relayout), the COMET CUP armed and ridden to the break panel and into leg 2 on sandbank, and the course tour (sandbank noon / corkscomb dawn / drylake heat all read); zero pageerrors on every leg. Found 1: the attract cycle is ONE fixed message array on every device, so the phone title teaches keyboard keys ('X GAS · S BRAKE', 'HOLD SPACE / B', 'C UP' under a pill that says C / TAP) while the controls the phone actually has - the floating stick and the DRIFT button - get no words on the title, HUD or end card; the device-aware rule list only exists behind the PAUSE tap. Built the same session: pure attractMsgs(touch) in scene.js, drawHud rides the game TOUCH flag, cometdrifthdcheck pins both sets and the touch set went red by hand when a key name rode back into it.",
+    "note": "scout (SCOUT COMET DRIFT HD round 13, #10560, slot a): played as a player - a full 4-lap desktop run on real key events driven by the certified brain (P7 to P1, 'GULCH CHAMPION!'), the phone legs 390x844 and 844x390 on real CDP touch (selector taps cycle course, the cup badge arms/disarms, stick-up drag = GAS at v 8.57, horizontal-only drag yields v=0, portrait renders clean, zero pageerrors); the round-12 black-frame OPEN bullet did NOT reproduce in portrait. Found 1: a kart walled onto the off-course plateau is a dead end for touch players - the #8751 stall lesson fires once per race for 240 ticks then vanishes, backing off cannot escape the shelf, g.end fires only when the PLAYER finishes, and pause is keyboard-only ('?'; VirtualControls has no pause verb), so the race never ends and a phone kart has no exit short of a page reload. Built the same session: the TidalRush #9267 one-way door - the pause sheet grows RESTART RACE / QUIT TO TITLE scoped to a live race (resetToRef), the stall band persists solid on touch while genuinely stalled with door wording 'STALLED - TAP FOR MENU', and a tap on the drawn band opens the sheet (#7910 drawn-rect law); renderer/JSX only, no sim change, brain route untouched. Gates: cometdrifthdcheck 765/765, phonecheck 47/47 after fixing its own pre-blend sampling coin flip in the run-off seat-law window (harness-only; the base build showed the same flip).",
     "issues": [
-      "#10523"
+      "#10560"
     ]
   },
   "ArmorOptional": {
