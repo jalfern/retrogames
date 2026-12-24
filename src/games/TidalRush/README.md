@@ -4957,3 +4957,68 @@ Ruled out this round (do not re-hunt):
 - Round 12's ruled-out list stands (ttSplits mid-lap ledger, SERIES 4/4
   chip preview, couch field 3, split-eye water tones, the opacity-0 choke
   string in innerText).
+
+## Honest gaps — scout round, slot a (#10532, 2026-12-23)
+
+Played as a player again: desktop 1280×720 on real keys and phone 390×844 /
+844×390 on real CDP touch; zero pageerrors on every leg. Desktop: the
+picker's STUNT chip clicked — the player action the tagline invites — the
+run started with Space, and a gate-follow beat rode a REAL STUNT run: the
+REC — chip, the 120 s clock counting 1:59.3 → 0:00.0, the lap chip STUNT,
+an organic full-lock barrel off a crest paying BARREL ROLL +200 · +35 AIR
+for 564. Mid-run the card was paged open to read the rulebook, then every
+key released and the WORLD clock run to the horn: the sheet came up clean —
+STUNT · SUNNY · FIXED COURSE · 120s · POINTS · 564, **NEW RECORD — FIRST
+RUN ON THIS MACHINE**, the REC chip now reading REC 564. Phone: the fixed
+stick base under a real drag (throttle 0.98, steer −0.63), the SPIN chip
+paying `a: true` on the pad, the PAUSE pill opening the card, a clean
+landscape rotation, and the STUNT chip tapped by text into a real phone
+STUNT run (REC —, 1:50.9 on the clock, 100 banked by t=9, airborne). The
+picker walk was re-probed with exact tagline extraction: six discrete
+presses, every one advancing exactly one mode — ▲ walks RACE → BAY SERIES →
+TIME TRIAL → STUNT, ▼ the mirror, both wrap. What a player would notice is
+the rulebook's silence about the fourth mode:
+
+1. **STUNT WAS INVISIBLE IN THE RULEBOOK.** The picker grew STUNT (#10438)
+   and its tagline shouts POINTS RUN, but the registry text that PauseOverlay
+   renders as the in-game rulebook never learned the mode's name: the
+   description walked RACE, BAY SERIES and TIME TRIALS mode by mode and
+   stopped; the controls' mode-walk line read "▲ ▼ walks RACE, BAY SERIES …
+   or TIME TRIAL"; there was no scoring row for the points run. A player who
+   pressed ? mid-STUNT to ask "what am I doing here?" got the race rulebook —
+   nothing about the 120 s clock, the horn, the points or the book — and the
+   only STUNT text on the card was the QUIT line's mode-name list. (The
+   arcade menu's tagline is a first-sentence teaser by design — `tagline()`
+   splits the description at the first period — so the pause card is the only
+   surface that renders the full mode list, and it was silent.) **BUILT
+   (#10532, same session, registry text): the description gains a STUNT RUN
+   sentence — THE CUT striking the field to a solo rider, 120 s on the clock,
+   the horn the only judge, points against the per-course POINTS BOOK; the
+   controls gain a STUNT scoring row, and the mode-walk line now names all
+   four modes.** Proven in live play, not by source pin: the pause card paged
+   mid-STUNT — page 2/5 (description) carries the STUNT RUN sentence, page
+   4/5 (controls) the scoring row, page 5/5 the four-mode walk line — and the
+   horn sheet closed the loop.
+
+Ruled out this round (do not re-hunt):
+
+- **▼ walks the mode list BACKWARD** (RACE → STUNT → TIME TRIAL → BAY
+  SERIES) while ▲ walks it forward — a direction convention, not dropped
+  keys: the attract handler steps ArrowDown by `order.length − 1` and
+  ArrowUp by 1, both wrapping; six discrete presses advanced exactly one
+  mode each, and the taught order (RACE → BAY SERIES → TIME TRIAL → STUNT)
+  is ▲'s. This round's first driver read three ▼ presses as "only one
+  landed" — it measured against the wrong direction; the walk was correct
+  all along.
+- **The horn sheet flashing ~0.35 s and the run re-starting as RACE** —
+  driver artifact, not a game bug: the sheet and the picker take ANY key
+  ("TAP / PRESS ANY KEY — RUN IT AGAIN"), and the scout driver's steering
+  keydowns leaked into the sheet's handlers and ended up re-seating a fresh
+  RACE run (the P1/3 rank chip; the picker's mode starts at RACE and does
+  not persist across a return to the bay). Re-shot with every key released
+  before the horn — the sheet above; and the clean contract verified on its
+  own: Space on the horn sheet re-ran STUNT (REC 564 on the book, 1:59.1
+  counting down — the same mode, not a reset).
+- Round 13's ruled-out list stands (off-frame hull mid-trick, `done: false`
+  on long drives, the desktop touch pad, `paused screen: play`), and round
+  12's with it.
