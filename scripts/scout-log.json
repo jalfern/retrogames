@@ -157,9 +157,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-24T03:10:00Z",
+    "last": "2026-12-23T22:05:00Z",
     "found": 1,
-    "note": "scout (SCOUT MYST rotation #25, #10562, slot d): played as a player - desktop 1280x720 real keys/mouse (attract, opening question, the spine to the cage ride), phone 390x844 real touch, 844x390 landscape leg, the cave at all four turns on both form factors, worst-case carry row; 0 pageerrors. Round-24 lead checked first: mystplay 58/58 on base (the #1031/#1035 linking work fixed the hub-book/starfield/splashdown beats), mysttapcheck cave section still red + crashing. Found 1 - the cave never read as a room: the arrival pose stood outside the radius-9 shell, so t0 was a cutaway diorama (floating rock disc, skirt rim, stalactite legs over void) and t1-t3 faced empty sky. BUILT same session: pose seated inside the shell (pos [0,1.7,3.4], node yaw 180), spot yaws re-measured as world bearings, the library ladder dressed on the +z wall (the bare-spot backfill's 12-unit plane stood outside a radius-9 room), a wall lamp for the climb, tapcheck's cave section fixed + crash guarded. mystcheck 1246/0, mystviewcheck 112/113 (the one red is a pre-existing gate-metric bug on base 8656a2a - the phone-dots law measures the stretched flex box, not the one-line row - filed as its own bug note), mysttapcheck 18/18.",
+    "note": "scout (SCOUT MYST rotation #26, #10628, slot a): played as a player - desktop 1280x720 real keys, phone 390x844 real touch; the beats the rotation had not toured recently: Stoneship Age end to end (dock/deck/observatory) and the Selenitic mountain side (throne/terrace/switchbacks/summit gear + moon), Stoneship beats plus both terrace nodes on the phone after the rotate card's PLAY IN PORTRAIT; 0 pageerrors. Ruled out: rotate card (known dismissible, round 22), DEV goto-hook stale message (harness-only), mystplay rocket-ride check flips under suite load (~1s margin; quiet + clean-base both 58/58 = harness timing). Found 1 - the Selenitic terraces read as standing on nothing: camera eye 6cm/12cm above the gravel bed at selGate/selTop, so the #9361 dressing rendered at a grazing angle and the bottom ~40% of both frames was a featureless smear (hide-the-mesh probe: bare TX.grey floor box). BUILT same session: eyes lifted (selGate 4.5->5.3, selTop 9.5->10.2) + mid-terrace silhouette haul (6 selGate boulders off the steps' pick ray and moon sightline, 3 dressed-stone slabs, 5 selTop boulders under the eye line). mystviewcheck 113/113, mystplay 58/58, mysttapcheck 18/18, mystcheck 1246/0.",
     "issues": [
       "#10011",
       "#10012",
@@ -169,7 +169,8 @@
       "#10331",
       "#10390",
       "#7294",
-      "#10562"
+      "#10562",
+      "#10628"
     ]
   },
   "BigLoop": {

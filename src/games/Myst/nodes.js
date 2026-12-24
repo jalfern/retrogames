@@ -210,7 +210,11 @@ export const NODES = {
     ],
   },
   selGate: {
-    pos: [0, 4.5, -10], yaw: 0, sky: 'selenitic', amb: 'wind',
+    // #10628 — eye lifted off the bed: at 4.5 the camera sat 6 cm over the
+    // gravel and the whole terrace rendered at a grazing angle (a flat smear
+    // under the wall). 5.3 opens the bed's top face so the #9361 dressing
+    // and the mid-terrace boulders read as silhouettes, not streaks.
+    pos: [0, 5.3, -10], yaw: 0, sky: 'selenitic', amb: 'wind',
     caption: 'Terraces cut into the mountain flank — switchback steps climb toward the summit',
     expect: ['selMountain'],
     spots: [
@@ -220,7 +224,9 @@ export const NODES = {
     ],
   },
   selTop: {
-    pos: [0, 9.5, -6], yaw: 0, sky: 'selenitic', amb: 'wind',
+    // #10628 — same lift as selGate: the ledge bed top is 9.38, so the old
+    // 9.5 eye grazed it; 10.2 gives the ground band depth against the gear.
+    pos: [0, 10.2, -6], yaw: 0, sky: 'selenitic', amb: 'wind',
     caption: 'The summit ledge — the moon huge overhead, and a brass gear in a wall slot',
     expect: ['selGear'],
     spots: [
