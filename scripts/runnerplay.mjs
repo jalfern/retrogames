@@ -78,6 +78,20 @@ await wait(400)
     const a = await probe()
     r.check('a real key starts a fresh run', a.screen === 'play' && a.score === 0 && a.rings === 0, `screen=${a.screen} score=${a.score}`)
 
+    // #10785 scout round 1: the HUD carries the run clock — the original's
+    // third pillar (SCORE / TIME / RINGS). The chip must exist on a live run
+    // and advance with the WORLD tick, not sit at 0:00 forever.
+    const clockAt = () => page.evaluate(() => {
+        const el = document.querySelector('[data-clock]')
+        return el ? el.textContent : null
+    })
+    const toSecs = (t) => { const [m, s] = String(t).split(':'); return Number(m) * 60 + Number(s) }
+    const c0 = await clockAt()
+    await wait(1400)
+    const c1 = await clockAt()
+    r.check('the HUD carries a run clock that advances with the world',
+        c0 !== null && c1 !== null && toSecs(c1) > toSecs(c0), `clock ${c0} -> ${c1}`)
+
     // THE SECTOR BED: an original synth loop per zone, from the shared music
     // engine. The probe carries the engine's own state — pre-fix there is no
     // bed at all (playing=false), so this check fails on the old build.
