@@ -1692,8 +1692,12 @@ if (MUT) {
         const rimIdxFile = join(HERE, '..', 'src', 'games', 'TenDeep', 'index.jsx')
         const idxOrig = readFileSync(rimIdxFile, 'utf8')
         const idxMutants = [
-            ['the west/east lamp core freezes (glow literal back in the painter)',
-                'rgba(255,200,110,${(fl.glow * lit).toFixed(2)})', 'rgba(255,200,110,${(0.75 * lit).toFixed(2)})'],
+            // #10762 gap 3: the flame speaks the sconce language now — opaque
+            // palette, pose stepped on the flare braid. Freezing the pose is
+            // the new "glow literal back in the painter": the fire stops
+            // flickering and the frozen-fire pin loses its flare channel.
+            ['the west/east lamp flame stops flickering (pose frozen to one frame)',
+                'const pose = fl.flare > 0 ? 0 : 1', 'const pose = 0'],
             ['the cobble pool ignores the fire (constant decal back)',
                 'rgba(255,180,80,${(fl.pool * lit).toFixed(3)})', 'rgba(255,180,80,${(0.10 * lit).toFixed(3)})'],
             ['the well-mouth freezes mid-breath',
