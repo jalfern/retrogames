@@ -381,10 +381,12 @@ export function makeFallFX(lite) {
 //   satin  — the shipped brushed sheen, mid roughness, soft env catch
 //   gravel — matte, pebbled, edges worn down by the rails, chipped joints
 //   ice    — bright, slick, hairline cracks, joints frost bright, sky mirror
-// One plate cell tiled along the course per tag: a seam treatment at the tile
-// edge plus the tag grain. Multiplied over the vertex colors, so the plate
-// shading (and the start/goal checkers) keep their read; the texture only adds
-// the surface the flat fill was missing. Textures are cached per tag —
+// The tile holds TWO plate cells (A/B): each carries a seam treatment at its
+// leading edge plus the tag grain, and the cells alternate base tone, grain
+// seed and mottle so adjacent 9 m plates never read as one tone (#10551).
+// Multiplied over the vertex colors, so the plate shading (and the start/goal
+// checkers) keep their read; the texture only adds the surface the flat fill
+// was missing. Textures are cached per tag —
 // buildStage rebuilds on every shelf switch. Null outside the browser:
 // rollercheck imports buildStage in Node, which has no canvas — the floor then
 // keeps its vertex colors alone.
@@ -401,112 +403,122 @@ function makePlateTexture(tag) {
     if (plateTexCache[key]) return plateTexCache[key]
     const c = document.createElement('canvas')
     c.width = 256
-    c.height = 256
+    c.height = 512 // two plate cells: adjacent 9 m plates alternate tone (#10551)
     const g = c.getContext('2d')
+    plateCell(g, key, 0, 0)
+    plateCell(g, key, 256, 1)
+    const tex = new THREE.CanvasTexture(c)
+    tex.wrapS = THREE.RepeatWrapping
+    tex.wrapT = THREE.RepeatWrapping
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 8 // grazing chase-cam angles keep the grain crisp
+    plateTexCache[key] = tex
+    return tex
+}
+
+// One plate cell (256 px) of the given tag at y-offset oy inside the tile.
+// alt picks between the tile's two cells — a slightly different base tone,
+// grain seed and mottle, so adjacent plates never read as one tone at
+// chase-cam distance (#10551). Each cell carries its leading-edge seam
+// treatment; tiling puts one groove at every plate boundary, the same 9 m
+// rhythm plateColor's vertex seam uses.
+function plateCell(g, key, oy, alt) {
     if (key === 'gravel') {
         // warm matte base a step under satin's brightness — gravel absorbs
-        g.fillStyle = '#d9d3ca'
-        g.fillRect(0, 0, 256, 256)
+        g.fillStyle = alt ? '#d2ccc3' : '#d9d3ca'
+        g.fillRect(0, oy, 256, 256)
         // pebble field: deterministic scatter, mixed dark and light grains
         for (let i = 0; i < 420; i++) {
-            const x = (i * 67 + ((i * i) % 29) * 7) % 256
-            const y = (i * 113 + ((i * i) % 23) * 11) % 256
-            const r = 0.8 + (i % 3) * 0.7
-            g.fillStyle = i % 3 ? 'rgba(58,52,46,0.20)' : 'rgba(255,250,240,0.16)'
+            const x = (i * 67 + ((i * i) % 29) * 7 + alt * 31) % 256
+            const y = oy + ((i * 113 + ((i * i) % 23) * 11 + alt * 17) % 256)
+            const r = 0.8 + ((i + alt) % 3) * 0.7
+            g.fillStyle = (i + alt) % 3 ? 'rgba(58,52,46,0.20)' : 'rgba(255,250,240,0.16)'
             g.beginPath()
             g.arc(x, y, r, 0, 6.2832)
             g.fill()
         }
         // coarse mottle, heavier than satin's faint one
         for (let i = 0; i < 6; i++) {
-            const mx = (i * 97) % 256
-            const my = (i * 61) % 256
+            const mx = (i * 97 + alt * 43) % 256
+            const my = oy + ((i * 61 + alt * 37) % 256)
             const rg = g.createRadialGradient(mx, my, 6, mx, my, 80)
-            rg.addColorStop(0, i % 2 ? 'rgba(255,252,244,0.05)' : 'rgba(70,62,54,0.06)')
+            rg.addColorStop(0, (i + alt) % 2 ? 'rgba(255,252,244,0.05)' : 'rgba(70,62,54,0.06)')
             rg.addColorStop(1, 'rgba(0,0,0,0)')
             g.fillStyle = rg
-            g.fillRect(0, 0, 256, 256)
+            g.fillRect(0, oy, 256, 256)
         }
-        // chipped joint: a wide dirt groove with jagged light catch dashes
+        // chipped joint: a wide dirt groove with jagged light catch dashes on
+        // the cell's leading edge (the trailing edge gets the next cell's)
         g.fillStyle = 'rgba(40,34,28,0.42)'
-        g.fillRect(0, 0, 256, 5)
-        g.fillRect(0, 251, 256, 5)
+        g.fillRect(0, oy, 256, 5)
         for (let i = 0; i < 32; i++) {
             g.fillStyle = 'rgba(255,248,236,0.18)'
-            g.fillRect((i * 41) % 256, i % 2 ? 1 : 252, 6 + (i % 5), 2)
+            g.fillRect((i * 41) % 256, oy + (i % 2 ? 1 : 2), 6 + (i % 5), 2)
         }
     } else if (key === 'ice') {
         // cool bright base — ice starts light and stays light
-        g.fillStyle = '#f3f8fc'
-        g.fillRect(0, 0, 256, 256)
+        g.fillStyle = alt ? '#edf3f8' : '#f3f8fc'
+        g.fillRect(0, oy, 256, 256)
         // slick streaks: long, smooth, few — sheen lines running with v
         for (let i = 0; i < 26; i++) {
-            const x = (i * 53) % 256
-            const a = 0.02 + ((i * 7) % 4) * 0.006
-            g.fillStyle = i % 2 ? `rgba(255,255,255,${a})` : `rgba(150,180,205,${a})`
-            g.fillRect(x, 0, 2 + (i % 3), 256)
+            const x = (i * 53 + alt * 29) % 256
+            const a = 0.02 + ((i * 7 + alt * 2) % 4) * 0.006
+            g.fillStyle = (i + alt) % 2 ? `rgba(255,255,255,${a})` : `rgba(150,180,205,${a})`
+            g.fillRect(x, oy, 2 + (i % 3), 256)
         }
         // hairline cracks: thin wandering dark lines with a small branch each
         g.strokeStyle = 'rgba(90,120,150,0.22)'
         g.lineWidth = 1
         for (let k = 0; k < 3; k++) {
-            let x = ((k * 83 + 17) % 180) + 30
-            let y = 0
+            let x = ((k * 83 + 17 + alt * 23) % 180) + 30
+            let y = oy
             g.beginPath()
             g.moveTo(x, y)
             for (let j = 1; j <= 5; j++) {
                 x += ((k * 7 + j * 13) % 23) - 11
-                y = j * 51
+                y = oy + j * 51
                 g.lineTo(x, y)
                 if (j === 3) { g.moveTo(x, y); g.lineTo(x + 14, y + 9); g.moveTo(x, y) }
             }
             g.stroke()
         }
-        // frost joint: a bright band with a cool shadow under each edge
+        // frost joint: a bright band with a cool shadow under the leading edge
         g.fillStyle = 'rgba(255,255,255,0.5)'
-        g.fillRect(0, 2, 256, 3)
-        g.fillRect(0, 251, 256, 3)
+        g.fillRect(0, oy + 2, 256, 3)
         g.fillStyle = 'rgba(120,150,180,0.25)'
-        g.fillRect(0, 5, 256, 2)
-        g.fillRect(0, 249, 256, 2)
+        g.fillRect(0, oy + 5, 256, 2)
     } else {
-        g.fillStyle = '#eef0f4'
-        g.fillRect(0, 0, 256, 256)
+        g.fillStyle = alt ? '#e8ebf1' : '#eef0f4'
+        g.fillRect(0, oy, 256, 256)
         // brushed satin grain along the road (streaks run with v, the s axis).
-        // Fine and faint on purpose: coarser grain reads as woodgrain smudge, and
-        // satin is a sheen, not a pattern (art pass, #5401 gap 1)
+        // Still fine 1–2 px streaks — coarser grain reads as woodgrain smudge,
+        // and satin is a sheen, not a pattern (art pass, #5401 gap 1) — but a
+        // step stronger: the old 0.010–0.026 alphas tonemapped away at
+        // chase-cam distance and the ribbon read as one grey smear (#10551)
         for (let i = 0; i < 140; i++) {
-            const x = (i * 37) % 256
-            const a = 0.010 + ((i * 13) % 5) * 0.004
-            g.fillStyle = i % 2 ? `rgba(255,255,255,${a})` : `rgba(30,36,48,${a})`
-            g.fillRect(x, 0, 1 + (i % 2), 256)
+            const x = (i * 37 + alt * 53) % 256
+            const a = 0.026 + ((i * 13 + alt * 3) % 5) * 0.008
+            g.fillStyle = (i + alt) % 2 ? `rgba(255,255,255,${a})` : `rgba(30,36,48,${a})`
+            g.fillRect(x, oy, 1 + (i % 2), 256)
         }
         // faint large-scale mottle so a run of plates never reads as one tone
         for (let i = 0; i < 4; i++) {
-            const mx = (i * 97) % 256
-            const my = (i * 61) % 256
+            const mx = (i * 97 + alt * 41) % 256
+            const my = oy + ((i * 61 + alt * 29) % 256)
             const rg = g.createRadialGradient(mx, my, 4, mx, my, 90)
-            rg.addColorStop(0, i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(24,30,42,0.035)')
+            rg.addColorStop(0, (i + alt) % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(24,30,42,0.045)')
             rg.addColorStop(1, 'rgba(0,0,0,0)')
             g.fillStyle = rg
-            g.fillRect(0, 0, 256, 256)
+            g.fillRect(0, oy, 256, 256)
         }
-        // seam groove across the tile edge (v = 0), split so tiling is seamless:
-        // dark groove with a bright light-catch just inside it
-        g.fillStyle = 'rgba(16,20,30,0.38)'
-        g.fillRect(0, 0, 256, 4)
-        g.fillRect(0, 252, 256, 4)
-        g.fillStyle = 'rgba(255,255,255,0.24)'
-        g.fillRect(0, 4, 256, 2)
-        g.fillRect(0, 250, 256, 2)
+        // seam groove on the cell's leading edge: dark groove with a bright
+        // light-catch just inside it, a step stronger so the plate rhythm
+        // survives tonemapping at chase-cam distance (#10551)
+        g.fillStyle = 'rgba(16,20,30,0.5)'
+        g.fillRect(0, oy, 256, 4)
+        g.fillStyle = 'rgba(255,255,255,0.4)'
+        g.fillRect(0, oy + 4, 256, 2)
     }
-    const tex = new THREE.CanvasTexture(c)
-    tex.wrapS = THREE.RepeatWrapping
-    tex.wrapT = THREE.RepeatWrapping
-    tex.colorSpace = THREE.SRGBColorSpace
-    tex.anisotropy = 4
-    plateTexCache[key] = tex
-    return tex
 }
 
 // ---------- stage floor ----------
@@ -528,9 +540,9 @@ export function buildStage(course) {
     }
     if (runStart !== null) runs.push([runStart, course.len])
 
-    // uv: u across the ribbon, v along it in plate cells (seam every 9 m, the
-    // same period plateColor's seam band uses) so the texture tiles with the
-    // plate rhythm instead of stretching over the whole course
+    // uv: u across the ribbon, v along it in plate cells — the tile holds two
+    // cells (18 m per repeat) so adjacent plates alternate tone (#10551), and
+    // the seam period stays 9 m, the same rhythm plateColor's seam band uses
     // per-tag floor meshes (#7149 item 2): a run is split into maximal spans
     // of one surface tag; each span gets its own material (grain + sheen +
     // env catch per PLATE_LOOK). Spans share their boundary row — duplicated
@@ -572,7 +584,10 @@ export function buildStage(course) {
                     const c = plateColor(course, hue, s, ci, cols, start, goal)
                     flat.push(p.x, p.y, p.z)
                     flatc.push(c.r, c.g, c.b)
-                    suv.push(ci / (cols - 1), s / 9)
+                    // v: the tile holds TWO plate cells (18 m per repeat), so
+                    // adjacent 9 m plates sample different cells and alternate
+                    // tone/grain (#10551); 9 m still equals one texture cell
+                    suv.push(ci / (cols - 1), s / 18)
                 }
             }
             for (let ri = 0; ri < k + 1 - cell0; ri++) {
