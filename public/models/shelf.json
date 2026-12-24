@@ -1,16 +1,16 @@
 {
   "schema": "retrogames-model-shelf/1",
   "version": 1,
-  "updated": "2026-12-17",
+  "updated": "2026-12-23",
   "units": "metres (1 unit = 1 m)",
   "licensePolicy": "CC0 / public domain only",
   "browse": "fetch /retrogames/models/shelf.json, or import src/utils/modelShelf.js and call browse()",
   "facing": "forward = local +Z, up = +Y; \"fronted\" models face +Z, \"radial\" have no meaningful front, \"rigged\" carry facing in the pose",
   "note": "Scenery is Forge-authored CC0 in the KayKit voxel idiom — itch.io pack downloads are outside the GitHub/npm-only network rule. Rigged characters and the buggy keep their original pack provenance. Every static model declares a facing (#901); vertex-coloured kit pieces have it proven from geometry, rigged/textured pieces carry it by convention.",
   "totals": {
-    "count": 51,
-    "bytes": 2622556,
-    "triangles": 4332,
+    "count": 58,
+    "bytes": 2888052,
+    "triangles": 8886,
     "categories": [
       "characters",
       "vehicles",
@@ -1646,6 +1646,223 @@
         "w": 0.068,
         "h": 0.04,
         "d": 0.071
+      },
+      "tags": [
+        "prop",
+        "street",
+        "city"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "streetlight",
+      "name": "street light",
+      "summary": "Voxel street light (post + head), textured citybits atlas",
+      "category": "props",
+      "pack": "KayKit: City Builder Bits 1.0",
+      "author": "Kay Lousberg (kaylousberg.com)",
+      "license": "CC0-1.0",
+      "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+      "note": "Pulled 2026-12-23 from the pack .gltf+.bin + shared citybits atlas (512^2 webp); native pack scale kept; optimized via scripts/blender.sh optimize_glb.py --texsize 512 --webp; see public/models/props/LICENSE.txt",
+      "path": "models/props/streetlight.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 12456,
+      "triangles": 176,
+      "vertices": 193,
+      "meters": {
+        "w": 0.269,
+        "h": 0.96,
+        "d": 0.069
+      },
+      "tags": [
+        "prop",
+        "street",
+        "city"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "trafficlight_A",
+      "name": "traffic light A",
+      "summary": "Voxel traffic light (post + three-lens head), textured citybits atlas",
+      "category": "props",
+      "pack": "KayKit: City Builder Bits 1.0",
+      "author": "Kay Lousberg (kaylousberg.com)",
+      "license": "CC0-1.0",
+      "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+      "note": "Pulled 2026-12-23 from the pack .gltf+.bin + shared citybits atlas (512^2 webp); native pack scale kept; optimized via scripts/blender.sh optimize_glb.py --texsize 512 --webp; see public/models/props/LICENSE.txt",
+      "path": "models/props/trafficlight_A.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 37368,
+      "triangles": 508,
+      "vertices": 909,
+      "meters": {
+        "w": 0.174,
+        "h": 0.729,
+        "d": 0.151
+      },
+      "tags": [
+        "prop",
+        "street",
+        "city"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "car_sedan",
+      "name": "sedan car",
+      "summary": "Voxel sedan (body + cab, four wheels), textured citybits atlas",
+      "category": "props",
+      "pack": "KayKit: City Builder Bits 1.0",
+      "author": "Kay Lousberg (kaylousberg.com)",
+      "license": "CC0-1.0",
+      "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+      "note": "Pulled 2026-12-23 from the pack .gltf+.bin + shared citybits atlas (512^2 webp); native pack scale kept; optimized via scripts/blender.sh optimize_glb.py --texsize 512 --webp; root node rebased so the wheels sit on the origin; see public/models/props/LICENSE.txt",
+      "path": "models/props/car_sedan.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 64168,
+      "triangles": 1222,
+      "vertices": 1560,
+      "meters": {
+        "w": 0.419,
+        "h": 0.369,
+        "d": 0.938
+      },
+      "tags": [
+        "prop",
+        "vehicle",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "car_taxi",
+      "name": "taxi car",
+      "summary": "Voxel taxi (tall-body sedan), textured citybits atlas",
+      "category": "props",
+      "pack": "KayKit: City Builder Bits 1.0",
+      "author": "Kay Lousberg (kaylousberg.com)",
+      "license": "CC0-1.0",
+      "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+      "note": "Pulled 2026-12-23 from the pack .gltf+.bin + shared citybits atlas (512^2 webp); native pack scale kept; optimized via scripts/blender.sh optimize_glb.py --texsize 512 --webp; root node rebased so the wheels sit on the origin; see public/models/props/LICENSE.txt",
+      "path": "models/props/car_taxi.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 67472,
+      "triangles": 1256,
+      "vertices": 1657,
+      "meters": {
+        "w": 0.419,
+        "h": 0.434,
+        "d": 0.938
+      },
+      "tags": [
+        "prop",
+        "vehicle",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "car_hatchback",
+      "name": "hatchback car",
+      "summary": "Voxel hatchback (short body), textured citybits atlas",
+      "category": "props",
+      "pack": "KayKit: City Builder Bits 1.0",
+      "author": "Kay Lousberg (kaylousberg.com)",
+      "license": "CC0-1.0",
+      "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+      "note": "Pulled 2026-12-23 from the pack .gltf+.bin + shared citybits atlas (512^2 webp); native pack scale kept; optimized via scripts/blender.sh optimize_glb.py --texsize 512 --webp; root node rebased so the wheels sit on the origin; see public/models/props/LICENSE.txt",
+      "path": "models/props/car_hatchback.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 62292,
+      "triangles": 1194,
+      "vertices": 1506,
+      "meters": {
+        "w": 0.419,
+        "h": 0.369,
+        "d": 0.806
+      },
+      "tags": [
+        "prop",
+        "vehicle",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "dumpster",
+      "name": "dumpster",
+      "summary": "Voxel dumpster (box body + lid), textured citybits atlas",
+      "category": "props",
+      "pack": "KayKit: City Builder Bits 1.0",
+      "author": "Kay Lousberg (kaylousberg.com)",
+      "license": "CC0-1.0",
+      "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+      "note": "Pulled 2026-12-23 from the pack .gltf+.bin + shared citybits atlas (512^2 webp); native pack scale kept; optimized via scripts/blender.sh optimize_glb.py --texsize 512 --webp; see public/models/props/LICENSE.txt",
+      "path": "models/props/dumpster.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 13500,
+      "triangles": 126,
+      "vertices": 236,
+      "meters": {
+        "w": 0.566,
+        "h": 0.317,
+        "d": 0.353
+      },
+      "tags": [
+        "prop",
+        "street",
+        "city"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "bush_city",
+      "name": "city bush",
+      "summary": "Voxel bush (clumped foliage), textured citybits atlas",
+      "category": "props",
+      "pack": "KayKit: City Builder Bits 1.0",
+      "author": "Kay Lousberg (kaylousberg.com)",
+      "license": "CC0-1.0",
+      "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+      "note": "Pulled 2026-12-23 from the pack .gltf+.bin + shared citybits atlas (512^2 webp); native pack scale kept; optimized via scripts/blender.sh optimize_glb.py --texsize 512 --webp; see public/models/props/LICENSE.txt",
+      "path": "models/props/bush_city.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 8240,
+      "triangles": 72,
+      "vertices": 82,
+      "meters": {
+        "w": 0.189,
+        "h": 0.381,
+        "d": 0.199
       },
       "tags": [
         "prop",

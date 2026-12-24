@@ -1668,11 +1668,11 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('#4359 the park has two bodies — modelUrlFor sends the ghost to skater-girl and the player stays on skater-boy, and attachRider fetches per-body (never a hard-coded boy)',
         /skater-boy\.glb$/.test(GIRLMOD.modelUrlFor(false)) && /skater-girl\.glb$/.test(GIRLMOD.modelUrlFor(true))
         && /fetch\(modelUrlFor\(ghost\)\)/.test(rdRaw) && GIRLMOD.modelUrlFor(true) !== GIRLMOD.modelUrlFor(false))
-    ok('#4359 the girl is a shelf citizen within budget — CC0 Kenney Mini Skate entry whose sizeBytes match the file on disk, sha provenance in LICENSE, and the whole shelf still under 2.6 MB (ratcheted from 2.5 by #8734 — the de-draco hydrant re-export)',
+    ok('#4359 the girl is a shelf citizen within budget — CC0 Kenney Mini Skate entry whose sizeBytes match the file on disk, sha provenance in LICENSE, and the whole shelf still under 2.8 MB (ratcheted from 2.6 by #10512 — the roadside kit\'s seven CC0 props; #8734 ratcheted from 2.5)',
         !!girlEntry && girlEntry.license === 'CC0-1.0' && /Kenney: Mini Skate/.test(girlEntry.pack)
         && girlEntry.sizeBytes === girlBuf.length
         && /character-skate-girl\.glb sha256\s*e611f7d9/.test(lic15)
-        && shelf15.entries.reduce((a, e) => a + e.sizeBytes, 0) < 2.6 * 1024 * 1024)
+        && shelf15.entries.reduce((a, e) => a + e.sizeBytes, 0) < 2.8 * 1024 * 1024)
     ok('#4359 one skeleton fits both — the girl carries the same seven bones, and every clip the grammar speaks exists with the boy\'s exact key counts (weldBoots and the grab solve transfer by construction)',
         bonesOf(girlJ) === bonesOf(boyJ)
         && ['idle', 'skate', 'skate-stand', 'skate-air', 'skate-grab'].every(n => ckGirl[n] !== undefined && ckGirl[n] === ckBoy[n]))
@@ -31107,6 +31107,90 @@ const WORDS62 = {
         && AMBC9204.PROP_COLLIDERS.some((p) => Math.abs(p.x + 18) < 0.01 && Math.abs(p.z - 8) < 0.01)
         && !AMBC9204.PROP_COLLIDERS.some((p) => Math.abs(p.x + 20.25) < 0.01 && Math.abs(p.z - 7.25) < 0.01),
         `bad=${bad9204.length}${bad9204.length ? ': ' + bad9204.map((c) => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''} dressed=${dressed9204}/${KIT9204.length} kit=${KIT9204.length} open=${open9204} uncovered=${uncovered9204}`)
+}
+
+// ── #10512 — ROADSIDE: the band's own furniture law ──
+// The ring road's band wore nothing but paint between its two travel lanes:
+// no parked cars at the curb, no signals at the crossings, no bins for the
+// drivers. ROADSIDE_KIT (ambience.js) seats the shelf's seven roadside props
+// (KayKit City Builder Bits 1.0, CC0 — streetlight, trafficlight_A,
+// car_sedan/taxi/hatchback, dumpster, bush_city) on the band's shoulders by
+// scaling the ring's own centre line radially (ringPt × r/RROAD, #8181's
+// width law — polar placement lands furniture up to 75 m off the band at the
+// superellipse's diagonals), east arc empty (x ≤ 50 — the tram corridor's
+// and the East District's horizon, #8320/#8181's own law), both travel lanes
+// (r 55.8 / 60.2) clear by ≥ 1.5 m. The renderer swaps the GLBs through the
+// street's own loader with code-drawn boxes as the fallback; the camera's
+// keep-off reads the SAME array (BAND_COLLIDERS — painted == dodged, #9001's
+// law); the sim hears zero bytes. Prove-red: MUT=roadsideoff empties
+// ROADSIDE_KIT — the kit's counts fall to zero and both rows redden.
+{
+    const ambRaw10512 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const artRaw10512 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw10512 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: empty the roadside kit — the band returns to bare paint
+    const ambMut10512 = MUT === 'roadsideoff'
+        ? ambRaw10512.replace(/export const ROADSIDE_KIT = \(\(\) => \{[\s\S]*?\n\}\)\(\)/, 'export const ROADSIDE_KIT = []')
+        : ambRaw10512
+    const n10512 = (s, sub) => s.split(sub).length - 1
+    const slc10512 = (() => {
+        const i = ambMut10512.indexOf('export const ROADSIDE_KIT = (() => {')
+        const j = ambMut10512.indexOf('// ── #8320 — the far ring')
+        return i >= 0 && j > i ? ambMut10512.slice(i, j) : ''
+    })()
+    const kinds10512 = ['car', 'streetlight', 'trafficlight', 'dumpster', 'bush'].filter((k) => slc10512.includes(`put('${k}'`)).length
+    const anchorCount10512 = (slc10512.match(/put\('/g) || []).length
+    ok('#10512 the roadside law — the band\'s own furniture is designed, not scattered: ROADSIDE_KIT seats five kinds (parked cars at the inner curb, streetlights and bushes at the inner shoulder, signals at the three outer-shoulder crossings, bins past the verge) by scaling the ring\'s own centre line radially (#8181\'s width law — never polar cos/sin, which lands furniture up to 75 m off the band at the diagonals), the east arc stays empty (x ≤ 50 — the tram corridor and the East District\'s horizon, #8320\'s own law), both travel lanes (55.8 / 60.2) stay clear, the renderer swaps the shelf\'s GLBs through the street\'s own loader with code-drawn fallbacks, the camera\'s BAND_COLLIDERS reads the SAME array (painted == dodged, #9001\'s law), and the sim hears none of it; prove-red: MUT=roadsideoff empties ROADSIDE_KIT and the counts fall to zero',
+        n10512(ambMut10512, 'export const ROADSIDE_KIT = (() => {') === 1
+        && anchorCount10512 >= 5
+        && kinds10512 === 5
+        && n10512(artRaw10512, 'ROADSIDE_KIT') >= 2
+        && n10512(artRaw10512, "'streetlight', 'trafficlight_A', 'car_sedan', 'car_taxi', 'car_hatchback', 'dumpster', 'bush_city'") === 1
+        && n10512(artRaw10512, 'streetlight: 5.0, trafficlight_A: 4.4') === 1
+        && n10512(artRaw10512, "kind === 'streetlight' ? 'streetlight'") === 1
+        && n10512(artRaw10512, "kind === 'trafficlight' ? 'trafficlight_A'") === 1
+        && n10512(artRaw10512, "kind === 'dumpster' ? 'dumpster'") === 1
+        && n10512(artRaw10512, "kind === 'bush' ? 'bush_city'") === 1
+        && n10512(artRaw10512, "kind === 'car' ?") === 1
+        && n10512(ambMut10512, '...ROADSIDE_KIT.map(') === 1
+        && !/ROADSIDE/.test(simRaw10512),
+        `anchors=${anchorCount10512}/5 kinds=${kinds10512}/5 artJoin=${n10512(artRaw10512, 'ROADSIDE_KIT')} bandJoin=${n10512(ambMut10512, '...ROADSIDE_KIT.map(')} simClean=${!/ROADSIDE/.test(simRaw10512)}`)
+
+    // the runtime row — the shipped scene wears the law: every piece sits on
+    // the ring's own radial (the cross product with roadPt's point is ~0 — the
+    // #8181 scaling law, which polar placement breaks by up to 75 m at the
+    // diagonals), west of the tram line (x ≤ 50), out of BOTH travel lanes
+    // (55.8 / 60.2) by ≥ 1.5 m, and the camera's BAND_COLLIDERS carries every
+    // piece at the same x/z — painted == dodged; prove-red: MUT=roadsideoff
+    // empties the kit and every count falls to zero
+    const ctx10512 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc10512 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx10512 }) },
+        configurable: true, writable: true,
+    })
+    const AMB10512 = await import('../src/games/GrindCity/ambience.js')
+    const KIT10512 = AMB10512.ROADSIDE_KIT || []
+    const BAND10512 = AMB10512.BAND_COLLIDERS || []
+    let west10512 = 0, onRay10512 = 0, clearLanes10512 = 0, dodged10512 = 0
+    for (const k of KIT10512) {
+        if (k.x <= 50) west10512++
+        const p = AMB10512.roadPt((((k.a / (Math.PI * 2)) % 1 + 1) % 1))
+        if (Math.abs(k.x * p.z - k.z * p.x) < 0.5) onRay10512++
+        if (Math.abs(k.r - 55.8) >= 1.5 && Math.abs(k.r - 60.2) >= 1.5) clearLanes10512++
+        if (BAND10512.some((c) => Math.abs(c.x - k.x) < 0.01 && Math.abs(c.z - k.z) < 0.01)) dodged10512++
+    }
+    ok('#10512 runtime — every roadside piece is ON the band (the ring\'s own radial, #8181\'s width law), west of the tram line (x ≤ 50), out of BOTH travel lanes (55.8 / 60.2) by ≥ 1.5 m, and the camera\'s BAND_COLLIDERS carries every piece at the same x/z — painted == dodged, #9001\'s law; prove-red: MUT=roadsideoff empties the kit and every count falls to zero',
+        KIT10512.length >= 18
+        && west10512 === KIT10512.length
+        && onRay10512 === KIT10512.length
+        && clearLanes10512 === KIT10512.length
+        && dodged10512 === KIT10512.length,
+        `kit=${KIT10512.length} west=${west10512} onRay=${onRay10512} lanes=${clearLanes10512} dodged=${dodged10512}`)
+    Object.defineProperty(globalThis, 'document', { value: prevDoc10512, configurable: true, writable: true })
 }
 
 // ── #9513 — THE CORRIDOR GETS ITS STREET: the surrounds law ──
