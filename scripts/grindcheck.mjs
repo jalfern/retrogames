@@ -31300,6 +31300,91 @@ const WORDS62 = {
     Object.defineProperty(globalThis, 'document', { value: prevDoc10512, configurable: true, writable: true })
 }
 
+// ── #10512 slice 3 — LEGEND SIGNAGE + PLANTED VERGE ──
+// Two bare surfaces the shipped street still wore: the shop sign bands (plain
+// lightbox/painted hue — the storefronts had no NAMES) and the verge between
+// the road's outer edge and the street wall (bare floor under the kit's tree
+// row). Slice 3 gives the bands their legends — a canvas wordmark per shop
+// (three word families by style, deterministic hash, sub-line every third
+// shop, backlit warm vs painted panel) on the sign box's plaza-facing face
+// (local -x, the material array's nx slot) while the other five faces keep
+// the band's old read — and plants the verge: a raised bed (stone curbs both
+// sides, soil within) with layered groundcover, grass at the road-side lip,
+// shrubs at the wall-side lip, on the kit's own fixed polar circle so bed and
+// tree row stand together. Placement law (settled by probe + ray verify,
+// 2026-12-23): the superellipse's corners step the band OUT past the
+// fixed-polar kit — the shipped props already stand on that asphalt — so the
+// bed keeps the circle and the renderer yields what the corners never wore:
+// curbs skip the on-band angles, the soil hides under the band (0.015 <
+// 0.02), plants keep standing where the kit's trees do. East arc empty
+// (cos(a)·66 > 50 — the tram corridor's law). Draw-only: sim.js hears zero
+// bytes, no new colliders (the bed is sub-lens-height — #9001's low-kind law
+// keeps it out), and the shelf stays under its ratchet (canvas, no assets).
+// Prove-red: MUT=signageoff blanks the legend's texture call and MUT=vergeoff
+// empties VERGE_PLANT — the source rows redden under each.
+{
+    const ambRawS3 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const artRawS3 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRawS3 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plants: blank the legend's call, empty the bed's data
+    const artMutS3 = MUT === 'signageoff'
+        ? artRawS3.replace('makeShopSignTexture(s.style, i, s.lit)', 'null')
+        : artRawS3
+    const ambMutS3 = MUT === 'vergeoff'
+        ? ambRawS3.replace(/export const VERGE_PLANT = Array\.from\(\{ length: 220 \}, \(_, i\) => \{[\s\S]*?\}\)\.filter\(Boolean\)/, 'export const VERGE_PLANT = []')
+        : ambRawS3
+    const nS3 = (s, sub) => s.split(sub).length - 1
+    const sliceS3 = ambMutS3.slice(ambMutS3.indexOf('export const VERGE_BED'), ambMutS3.indexOf('// ── #8948'))
+    ok('#10512 slice 3 the legend law — every shop band carries a WORD: makeShopSignTexture draws a 512×72 canvas wordmark (three word families by style — food, goods, garage; the deterministic i×13+style×7+1 hash, never Math.random; a sub-line every third shop; lit = backlit warm core, unlit = painted panel in the awning family\'s frame) onto the sign box\'s plaza-facing face (the material array\'s nx slot — the same side as the glass strip under it), while the other five faces keep the band\'s old read so the box\'s edges still belong to the wall; prove-red: MUT=signageoff blanks the texture call',
+        nS3(artMutS3, 'function makeShopSignTexture(style, i, lit)') === 1
+        && nS3(artMutS3, 'makeShopSignTexture(s.style, i, s.lit)') === 1
+        && nS3(artMutS3, '[side, legendMat, side, side, side, side]') === 1
+        && nS3(artMutS3, 'SHOP_SIGN_WORDS[style % 3]') === 1
+        && nS3(artMutS3, 'rnd01(i * 13 + style * 7 + 1)') === 1
+        && nS3(artMutS3, 'i % 3 === 1 ? SHOP_SIGN_SUBS') === 1,
+        `fn=${nS3(artMutS3, 'function makeShopSignTexture(style, i, lit)')} call=${nS3(artMutS3, 'makeShopSignTexture(s.style, i, s.lit)')} faces=${nS3(artMutS3, '[side, legendMat, side, side, side, side]')}`)
+    ok('#10512 slice 3 the verge law — the kit\'s tree row stands in a BED, not on bare floor: VERGE_BED (r 64.6–66.4, curb 0.26, east 50) + VERGE_PLANT (220 polar slots, fr salts 261–271 — designed, not scattered; 72% grass) plant the strip between the road\'s outer edge and the street wall, grass at the road-side lip (64.8–65.4), shrubs at the wall-side lip (65.6–66.2), hues 0–3, the east arc empty (cos(a)·66 > 50 — the tram corridor\'s law), on the kit\'s own fixed polar so bed and tree row stand together; the renderer merges per #9256\'s idiom (one curb mesh per ring, tufts one mesh per hue family), the curbs skip the on-band angles the superellipse\'s corners carry, and the soil hides under the band (0.015 < 0.02); prove-red: MUT=vergeoff empties VERGE_PLANT',
+        nS3(ambMutS3, 'export const VERGE_BED = { r0: 64.6, r1: 66.4, curbH: 0.26, east: 50 }') === 1
+        && nS3(ambMutS3, 'export const VERGE_PLANT = Array.from({ length: 220 }, (_, i) => {') === 1
+        && nS3(ambMutS3, 'if (Math.cos(a) * 66 > 50) return null') === 1
+        && nS3(ambMutS3, 'const grass = fr(i, 263) < 0.72') === 1
+        && ['fr(i, 261)', 'fr(i, 267)', 'fr(i, 269)', 'fr(i, 271)'].every((salt) => nS3(ambMutS3, salt) === 1)
+        && nS3(ambMutS3, 'fr(i, 265)') === 2   // one salt feeds both lips — the bed's own layering
+        && nS3(artRawS3, 'const B = VERGE_BED') === 1
+        && nS3(artRawS3, 'for (const p of VERGE_PLANT)') === 1
+        && nS3(artRawS3, 'const eastSeg = (am) => Math.cos(am) * 66 > B.east') === 1
+        && nS3(artRawS3, 'if (r > rl - hwBand - 0.08 && r < rl + hwBand + 0.08) continue') === 1
+        && nS3(artRawS3, 'mergeGeometries(geos)') === 1
+        && nS3(artRawS3, 'mergeGeometries(list)') === 1
+        && !/Math\.random/.test(sliceS3)
+        && !/VERGE|SHOP_SIGN|SignTexture/.test(simRawS3),
+        `bed=${nS3(ambMutS3, 'export const VERGE_BED')} plants=${nS3(ambMutS3, 'export const VERGE_PLANT = Array.from({ length: 220 }, (_, i) => {')} curbs=${nS3(artRawS3, 'mergeGeometries(geos)')} tufts=${nS3(artRawS3, 'mergeGeometries(list)')} simClean=${!/VERGE|SHOP_SIGN|SignTexture/.test(simRawS3)}`)
+
+    // the runtime row — the shipped module answers its own law: the bed's
+    // numbers and every plant slot sit where the data claims (inside the
+    // bed's width, out of the east arc, on its kind's lip, hue/scale in
+    // range). ambience.js is pure data (no document — the stub lives in the
+    // blocks that import art.js), so this imports clean.
+    const AMBS3 = await import('../src/games/GrindCity/ambience.js')
+    const BEDS3 = AMBS3.VERGE_BED || {}
+    const PLANTS3 = AMBS3.VERGE_PLANT || []
+    let inBedS3 = 0, westS3 = 0, lipS3 = 0, hueS3 = 0
+    for (const p of PLANTS3) {
+        if (p.r >= BEDS3.r0 && p.r <= BEDS3.r1) inBedS3++
+        if (Math.cos(p.a) * 66 <= BEDS3.east) westS3++
+        if (p.kind === 'grass' ? (p.r >= 64.8 && p.r <= 65.4) : (p.r >= 65.6 && p.r <= 66.2)) lipS3++
+        if (Number.isInteger(p.hue) && p.hue >= 0 && p.hue <= 3 && p.s > 0) hueS3++
+    }
+    ok('#10512 slice 3 runtime — the verge data answers its own law: every plant sits inside the bed\'s width (64.6–66.4), out of the tram corridor\'s east arc (cos(a)·66 ≤ 50), on its kind\'s lip (grass road-side 64.8–65.4, shrubs wall-side 65.6–66.2), with an integer hue 0–3 and a positive scale — 160+ slots of designed groundcover, the bed under the kit\'s tree row',
+        BEDS3.r0 === 64.6 && BEDS3.r1 === 66.4 && BEDS3.curbH === 0.26 && BEDS3.east === 50
+        && PLANTS3.length >= 160
+        && inBedS3 === PLANTS3.length
+        && westS3 === PLANTS3.length
+        && lipS3 === PLANTS3.length
+        && hueS3 === PLANTS3.length,
+        `bed=${BEDS3.r0}–${BEDS3.r1} plants=${PLANTS3.length} inBed=${inBedS3} west=${westS3} lip=${lipS3} hueS=${hueS3}`)
+}
+
 // ── #9513 — THE CORRIDOR GETS ITS STREET: the surrounds law ──
 // The scout round (222) read the stage-1 run at eye level: the corridor the
 // line ACTUALLY rides — the gap-lane shoulders the drop-in roll crosses, the

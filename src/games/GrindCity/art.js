@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3873,6 +3873,64 @@ function makeSignTexture(kind) {
     return tex
 }
 
+// ── #10512 slice 3 — the shopfront sign bands carry a LEGEND ─────────────────
+// The #8729 wall gave most shopfronts a sign band, but the band wore the
+// lightbox's glyph dashes (lightboxTex) or a flat awning hue — signage with
+// no words, which the README's honest gaps named as a later slice ("invented
+// signage is a later slice's"). This is that slice: every band now carries a
+// wordmark. Three styles, three word families (the diner eats, the shop sells,
+// the workshop welds), one hash picks the word per shop — designed, not
+// scattered, the same law as the kit tables. A lit shop's legend is a backlit
+// lightbox (warm core, dark glyphs — the band glows at dusk like the glass
+// strip under it); a dark shop's is a painted panel (dark ground, cream glyph,
+// an accent frame in the awning family). The wordmark is the read at speed;
+// the sub-line (every third shop) is the detail up close. Canvas, no asset:
+// the shelf stays under its ratchet.
+const SHOP_SIGN_WORDS = [
+    ['NOODLES', 'PIZZA', 'CAFE', 'RECORDS', 'DELI', 'TACOS'],
+    ['BOOKS', 'VIDEO', 'PHOTO', 'TOYS', 'GIFTS', 'SHOES'],
+    ['GARAGE', 'TIRES', 'PARTS', 'WELDING', 'REPAIR', 'METAL'],
+]
+const SHOP_SIGN_SUBS = ['OPEN 7', "EST '79", '24H', 'CASH', 'FRESH', 'USED']
+const SHOP_SIGN_FRAMES = ['#c4553b', '#3b7fc4', '#4aa06a', '#d7a03c']   // the awning family
+function makeShopSignTexture(style, i, lit) {
+    const cv = document.createElement('canvas')
+    cv.width = 512; cv.height = 72
+    const g = cv.getContext('2d')
+    const words = SHOP_SIGN_WORDS[style % 3]
+    const word = words[Math.floor(rnd01(i * 13 + style * 7 + 1) * words.length) % words.length]
+    const sub = i % 3 === 1 ? SHOP_SIGN_SUBS[i % SHOP_SIGN_SUBS.length] : null
+    g.textAlign = 'center'; g.textBaseline = 'middle'
+    if (lit) {
+        // the backlit box: dark frame, warm core, the glyph reads as silhouette
+        g.fillStyle = '#241a10'; g.fillRect(0, 0, 512, 72)
+        g.fillStyle = '#ffd98c'; g.fillRect(4, 4, 504, 64)
+        g.fillStyle = '#2a1c10'
+        g.font = 'italic 900 42px sans-serif'
+        g.fillText(word, 256, sub ? 27 : 36)
+        if (sub) {
+            g.font = '700 17px sans-serif'
+            g.fillText(sub, 256, 56)
+        }
+    } else {
+        // the painted panel: dark ground, cream glyph, accent frame
+        g.fillStyle = '#1c2233'; g.fillRect(0, 0, 512, 72)
+        g.strokeStyle = SHOP_SIGN_FRAMES[i % SHOP_SIGN_FRAMES.length]
+        g.lineWidth = 5; g.strokeRect(4, 4, 504, 64)
+        g.fillStyle = '#ffe98a'
+        g.font = 'italic 900 42px sans-serif'
+        g.fillText(word, 256, sub ? 27 : 36)
+        if (sub) {
+            g.font = '700 17px sans-serif'
+            g.fillStyle = '#7dffb0'
+            g.fillText(sub, 256, 56)
+        }
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
 // ── #8320 CC0 pass — library street furniture on the curb line ──────────────
 // The asset law (Jon, #7803): surrounds come from public-domain libraries,
 // several sources, recorded per asset in the shelf. KayKit City Builder Bits
@@ -4700,8 +4758,14 @@ export function buildCity(scene) {
             m.add(aw)
         }
         if (s.sign) {
+            // #10512 slice 3 — the band carries a LEGEND: the wordmark faces
+            // the plaza (local -x, the same side as the glass strip under it),
+            // the other five faces keep the band's old read (lightbox glow or
+            // painted hue) so the box's edges still belong to the wall
+            const side = s.lit ? LIT_SIGN[(i + 1) % LIT_SIGN.length] : hueMats[(i + 1) % hueMats.length]
+            const legendMat = new THREE.MeshBasicMaterial({ map: makeShopSignTexture(s.style, i, s.lit) })
             const sg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, s.w * 0.66),
-                s.lit ? LIT_SIGN[(i + 1) % LIT_SIGN.length] : hueMats[(i + 1) % hueMats.length])
+                [side, legendMat, side, side, side, side])
             sg.position.set(-s.dp / 2 - 0.08, s.h - 1.0, 0)
             m.add(sg)
         }
@@ -4781,7 +4845,15 @@ export function buildCity(scene) {
             c1.position.y = 2.1
             const c2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72, 1), leafMats[k.hue])
             c2.position.set(0.4, 2.7, 0.2)
-            grp.add(trunk, c1, c2)
+            // #10512 slice 3 — the canopy layers: two more blobs at other
+            // heights with a shade-shifted leaf, so the code-drawn tree (the
+            // fallback the GLB swap stands in for) reads as a crown with depth
+            // instead of two lollipops — the same stroke the shelf's trees wear
+            const c3 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), leafMats[(k.hue + 1) % 4])
+            c3.position.set(-0.45, 2.4, -0.3)
+            const c4 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), leafMats[k.hue])
+            c4.position.set(0.1, 3.15, -0.15)
+            grp.add(trunk, c1, c2, c3, c4)
         } else if (k.kind === 'bin') {
             const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.85, 10), steelMat)
             b.position.y = 0.43
@@ -4840,6 +4912,104 @@ export function buildCity(scene) {
         bulb.position.set(x, l.h + 0.1, z)
         g.add(pole, bulb)
     })
+    // #10512 slice 3 — the planted verge: the strip between the road's outer
+    // edge and the street wall that #8320's kit left as bare floor. The bed
+    // (ambience.js VERGE_BED/VERGE_PLANT) rides the kit's own fixed polar —
+    // the wall ring and the lamps ride it too — so at the cardinals it fills
+    // the 63.5→67 gap exactly, and at the superellipse's corners, where the
+    // band steps OUT past the circle (the kit's own props stand on that
+    // asphalt in the shipped build), the bed yields what the corners never
+    // wore: the curbs skip the on-band angles, the soil hides under the band
+    // (0.015 < 0.02), and the tufts keep standing exactly where the kit's
+    // trees do. Merged per #9256's idiom — each curb one mesh, the tufts one
+    // mesh per hue family — the whole strip costs 11 draw calls, not 190.
+    {
+        const B = VERGE_BED
+        const TAU = Math.PI * 2
+        const hwBand = (ROAD_OUT - ROAD_IN) / 2
+        // the band's centre-line radius at this polar angle — roadPt walks the
+        // block once, so t = a/2π reads the same angle the kit seats on
+        const bandR = (a) => {
+            const c = roadPt((((a % TAU) + TAU) % TAU) / TAU)
+            return Math.hypot(c.x, c.z)
+        }
+        const eastSeg = (am) => Math.cos(am) * 66 > B.east
+        const SN = 180
+        // soil — one quad ring across the bed's width, wound up like the band
+        // (#8519); at the corners the band's own plane (0.02) covers it
+        const soilPos = []
+        const soilIdx = []
+        for (let i = 0; i < SN; i++) {
+            const a0 = (i / SN) * TAU, a1 = ((i + 1) / SN) * TAU
+            if (eastSeg((a0 + a1) / 2)) continue
+            const b = soilPos.length / 3
+            soilPos.push(
+                Math.cos(a0) * B.r0, 0.015, Math.sin(a0) * B.r0,
+                Math.cos(a0) * B.r1, 0.015, Math.sin(a0) * B.r1,
+                Math.cos(a1) * B.r0, 0.015, Math.sin(a1) * B.r0,
+                Math.cos(a1) * B.r1, 0.015, Math.sin(a1) * B.r1)
+            soilIdx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3)
+        }
+        const soilGeo = new THREE.BufferGeometry()
+        soilGeo.setAttribute('position', new THREE.Float32BufferAttribute(soilPos, 3))
+        soilGeo.setIndex(soilIdx)
+        soilGeo.computeVertexNormals()
+        const soil = new THREE.Mesh(soilGeo, new THREE.MeshStandardMaterial({ color: 0x4a3a26, roughness: 1 }))
+        soil.receiveShadow = true
+        g.add(soil)
+        // curbs — per-segment boxes along the ring, merged per ring; a segment
+        // yields where the band would carry it (a curb across a traffic lane)
+        const curbGeo = (r) => {
+            const geos = []
+            for (let i = 0; i < SN; i++) {
+                const a0 = (i / SN) * TAU, a1 = ((i + 1) / SN) * TAU
+                const am = (a0 + a1) / 2
+                if (eastSeg(am)) continue
+                const rl = bandR(am)
+                if (r > rl - hwBand - 0.08 && r < rl + hwBand + 0.08) continue
+                const box = new THREE.BoxGeometry(2 * r * Math.sin((a1 - a0) / 2) + 0.04, B.curbH, 0.16)
+                box.applyMatrix4(new THREE.Matrix4().compose(
+                    new THREE.Vector3(Math.cos(am) * r, B.curbH / 2, Math.sin(am) * r),
+                    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -am - Math.PI / 2, 0)),
+                    new THREE.Vector3(1, 1, 1)))
+                geos.push(box)
+            }
+            return geos.length ? mergeGeometries(geos) : null
+        }
+        for (const r of [B.r0, B.r1]) {
+            const cg = curbGeo(r)
+            if (!cg) continue
+            const curb = new THREE.Mesh(cg, concreteMat)
+            curb.castShadow = true
+            curb.receiveShadow = true
+            g.add(curb)
+        }
+        // groundcover — the data's own layering: grass tufts at the road-side
+        // lip, shrubs at the wall-side lip, each sunk into the soil; one mesh
+        // per hue family (#9256), shrubs casting like the kit's planter bushes
+        for (const kind of ['grass', 'shrub']) {
+            const byHue = [[], [], [], []]
+            for (const p of VERGE_PLANT) {
+                if (p.kind !== kind) continue
+                const g0 = kind === 'grass'
+                    ? new THREE.ConeGeometry(0.16, 0.42, 5)
+                    : new THREE.IcosahedronGeometry(0.32, 1)
+                g0.translate(0, kind === 'grass' ? 0.17 : 0.24, 0)
+                g0.applyMatrix4(new THREE.Matrix4().compose(
+                    new THREE.Vector3(Math.cos(p.a) * p.r, 0, Math.sin(p.a) * p.r),
+                    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.a * 3, 0)),
+                    new THREE.Vector3(p.s, p.s, p.s)))
+                byHue[p.hue].push(g0)
+            }
+            byHue.forEach((list, h) => {
+                if (!list.length) return
+                const m = new THREE.Mesh(mergeGeometries(list), leafMats[h])
+                if (kind === 'shrub') m.castShadow = true
+                m.receiveShadow = true
+                g.add(m)
+            })
+        }
+    }
     // #10512 — ROADSIDE: the band's own furniture. The kit's precomputed x/z
     // (ambience.js ROADSIDE_KIT — ringPt-scaled, ON the band) seat the shelf's
     // parked cars, signals, streetlights, bins and bushes; the code-drawn box
