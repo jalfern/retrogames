@@ -14,7 +14,7 @@ import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotat
 import { MUSIC } from '../src/utils/AudioController.js'
 import { computeStandings } from '../src/games/SSX/net.js'
 import * as THREE from 'three'
-import { MUSIC_TRACKS, MUSIC_STEP, START_VISTA, propYaw, buildScenery, PLACEHOLDER_IDS, primitivesToKeep, swapPlaceholders, surfaceInfo, windAt, flagSway, crowdPlan, crowdHop, crowdHype, animateDecor, CROWD, makeRider, poseRider, buildCrystals, animateCrystals, CRYSTAL_TIERS, streakInk } from '../src/games/SSX/art.js'
+import { MUSIC_TRACKS, MUSIC_STEP, START_VISTA, propYaw, buildScenery, PLACEHOLDER_IDS, primitivesToKeep, swapPlaceholders, surfaceInfo, windAt, flagSway, crowdPlan, crowdHop, crowdHype, animateDecor, speedStreakK, streakHalfWidth, CROWD, makeRider, poseRider, buildCrystals, animateCrystals, CRYSTAL_TIERS, streakInk } from '../src/games/SSX/art.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 let pass = 0, fail = 0
@@ -2800,6 +2800,48 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         && body.includes('st.line.material.color.setRGB'))
 }
 
+// ---- #10545: the plain race tuck must SEE its speed cue -------------------
+{
+    // Round 20's frames (tuck 80 vs topspeed 102): the dominant heat state —
+    // a plain tuck at 100-115 km/h — rode the old /35 ramp with no floor
+    // (K 0.3-0.7), so the cue arrived only under boost (+0.55) or a chute
+    // (+0.85), and the world-unit half-width left the far field a 1px
+    // hairline: the day tuck streamed nothing past the camera and the hill
+    // read slow. The law now opens at 0.45 above 90 and ramps /40; the
+    // half-width rides |z| so every ribbon keeps one apparent screen weight.
+    const k95 = speedStreakK(95, false, false)
+    const k102 = speedStreakK(102, false, false)
+    const k110 = speedStreakK(110, false, false)
+    ok('#10545 a plain tuck at 95 km/h reads (target opacity >= 0.45)',
+        Math.min(0.8, k95 * 0.85) >= 0.45, String(k95))
+    ok('#10545 a plain tuck at 102 km/h reads strongly (target >= 0.6)',
+        Math.min(0.8, k102 * 0.85) >= 0.6, String(k102))
+    ok('#10545 the plain tuck still lifts with speed (95 < 102 < 110)',
+        k95 < k102 && k102 < k110)
+    ok('#10545 under 90 the law stays dead exactly as #911 seated it',
+        speedStreakK(89, false, false) === 0 && speedStreakK(60, false, false) === 0)
+    ok('#10545 the boost and chute terms ride on top unchanged',
+        speedStreakK(60, false, true) === 0.85 && speedStreakK(70, true, false) === 0.55)
+    ok('#10545 boost lifts a mid-speed ride into the cue',
+        speedStreakK(75, true, false) > speedStreakK(75, false, false) + 0.5)
+    // Apparent thickness: hw/|z| is the screen weight — one band across the
+    // field's depth, not a hairline falling off with distance.
+    const app = (z, size) => streakHalfWidth(z, size) / Math.abs(z)
+    const dayNear = app(-6, streakInk('day').size)
+    const dayFar = app(-40, streakInk('day').size)
+    ok('#10545 the day ribbon keeps one apparent thickness from z=-6 to z=-40',
+        Math.abs(dayFar - dayNear) / dayNear < 0.1, `${dayNear} vs ${dayFar}`)
+    ok('#10545 the night glow stays the thinner of the two (the #9860 order survives the width law)',
+        app(-20, streakInk('night').size) < app(-20, streakInk('day').size))
+    ok('#10545 the half-width never collapses below the old near-field weight',
+        streakHalfWidth(-40, 0.85) >= 0.4)
+    // Source pin: the ribbon loop rides the pure width law, not a world constant.
+    const src = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#10545 the ribbon loop rides streakHalfWidth (no world-unit half-width constant)',
+        src.includes('streakHalfWidth(d.z, st.ink ? st.ink.size : 0.5)')
+        && !src.includes('st.ink.size * 0.09'))
+}
+
 // ---- #10414: per-seat speed streaks — the split carries the cue on both halves ----
 {
     const src = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
@@ -2835,7 +2877,7 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         src.includes('const tz = d.z - len')
         && src.includes('const len = (1.6 + flow * 0.055) * weight'))
     ok('#10430 the ribbon width rides the ink weight (constant apparent thickness)',
-        src.includes('const hw = st.ink ? st.ink.size * 0.09 : 0.045'))
+        src.includes('streakHalfWidth(d.z, st.ink ? st.ink.size : 0.5)'))
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)

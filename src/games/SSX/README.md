@@ -804,6 +804,49 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10545 round 20 (forge slot c, 2026-12-24) — played: the attract
+### cycle on desktop AND phone, the character select, the warmup slope with
+### the instructor, a full heat-1 leg on real keys (INDY AIR +187 under the
+### x2 chain off a crouch-release ollie), WATCH at speed, and the top-speed
+### tuck — found: 1, closed this session.
+### Played: attract 1280x720 and 390x844 tap-only (title, pop row, mode row,
+### WATCH all read at phone size), character select (8 riders, earn-locks,
+### couch-2P toggle), the warmup slope (instructor lines fire on the verbs),
+### heat 1 with the field live (P3/6, pack contact at speed), the trick leg
+### (INDY AIR +187, chain x2, meter filling), WATCH with the takeover banner,
+### and a 16-second tuck to 102 km/h. Zero page errors on every leg.
+
+**New gap, closed this session — at race-top-speed tuck the speed cue never
+arrived.** The frames: a tuck at 80 km/h and the same tuck at 102 — the
+dominant heat state — differ by a number, not a screen. The >90 law
+(`speedStreakK`) rode the old `/35` ramp with no floor (K 0.34 at 102 →
+target opacity 0.29), and the ribbon half-width was a world-unit constant
+(`ink.size * 0.09`), so apparent thickness fell with distance: the far field
+was a 1px hairline and the only ribbons that read were the near ones crossing
+the open sky, where the day's dark steel ink shows as scratches. The cue only
+ever arrived under boost (+0.55) or a chute (+0.85) — the economy inverted:
+the exception read fast, the race read slow. The original (SSX, EA Sports
+BIG, 2000) made plain speed thunderous — edge motion blur and FOV; here the
+peripheral cue the law promised never arrived at race speed. Fix in this PR:
+the law opens at 0.45 above the 90 threshold and ramps `/40` (a plain tuck at
+95 reads at target 0.49, at 102 at 0.64; under 90 stays dead exactly as #911
+seated it; the boost and chute terms ride on top unchanged); `streakHalfWidth`
+— a pure table beside the ink it dresses — rides the half-width with `|z|` so
+every ribbon keeps ONE apparent screen thickness (~6 px at 720p, the day cue
+heavier than the night glow per #9860); the spawn bands bias to the side walls
+and the snow ahead (55/25/20) and drop the dedicated top band, so the open sky
+keeps the occasional ribbon instead of a standing queue of scratches.
+`ssxcheck` pins the law (readable floor at 95/102, dead under 90, boost/chute
+unchanged, monotone lift), the width law (one apparent band z=-6..-40, night
+thinner than day, never below the old near-field weight) and the source pin
+(the ribbon loop rides `streakHalfWidth`); the #10430 width pin re-seats on
+the new law. Proven red by hand: the old ramp fails the two readability gates
+(636/638), restored green (638/638). After frame: the 102 km/h tuck streams
+the warp field on the snow and horizon. Recorded, not built: the WARMUP
+COMPLETE sheet was photographed still on screen ~13 s into a live HEAT 1/3 —
+the card's law seats it on the `warmEnd` beat, so the overlap needs a
+dedicated leg to confirm before it is filed.
+
 ### Scout #10414 round 19 (forge slot e, 2026-12-23) — played: the run legs
 ### and the couch-2P split at speed — found: 2, both closed (the second by
 ### #10430 item 1, below).
