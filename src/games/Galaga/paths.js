@@ -19,7 +19,7 @@ export const W = 224
 export const H = 288
 export const MAX_STEP = 9
 
-// name -> { ticks, end, band?, build(ctx) -> pts[] }  (end: anchor|exit|top)
+// name -> { ticks, end, band?, build(ctx) -> pts[] }  (end: anchor|exit|top|side|slot)
 export const REGISTRY = {
     // one-way S-dive aimed (loosely) at the player's x when committed
     zig: {
@@ -131,6 +131,23 @@ export const REGISTRY = {
         build: (c) => [
             [112, -24], [112, 44], [70, 74], [c.x - 20, c.y + 18], [c.x, c.y],
         ],
+    },
+    // the Challenging Stage fly-through (Namco 1981): a formation sweeps the
+    // whole screen on a sine "dance" and exits the far side — it never lands
+    // on a slot and never turns around, so the sim retires it to 'gone'
+    fly: {
+        ticks: 150, end: 'side',
+        build: (c) => {
+            const s = c.dir || 1
+            const x1 = s > 0 ? W + 20 : -20
+            const pts = []
+            const n = 10
+            for (let i = 0; i <= n; i++) {
+                const u = i / n
+                pts.push([c.x + (x1 - c.x) * u, c.y + Math.sin(u * Math.PI * 2.5) * 12])
+            }
+            return pts
+        },
     },
 }
 

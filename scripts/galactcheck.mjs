@@ -46,6 +46,7 @@ section('PATH AUDIT (every path, every tick — offline)')
             if (p.end === 'anchor') ok(Math.hypot(end[0] - ctx.x, end[1] - ctx.y) < 1.5, `${name}: loop does not return to its anchor`)
             if (p.end === 'exit') ok(end[1] >= H + 16, `${name}: one-way does not exit through the bottom (ends y=${end[1].toFixed(1)})`)
             if (p.end === 'top') ok(end[1] <= -14, `${name}: does not leave through the top (ends y=${end[1].toFixed(1)})`)
+            if (p.end === 'side') ok(end[0] <= -16 || end[0] >= W + 16, `${name}: fly-through does not exit the side (ends x=${end[0].toFixed(1)})`)
         }
     }
     ok(REGISTRY.beam.band && REGISTRY.beam.band[1] > REGISTRY.beam.band[0], 'beam has no open-band window')

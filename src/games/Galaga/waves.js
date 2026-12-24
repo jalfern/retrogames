@@ -42,6 +42,41 @@ export const WAVES = [
     },
 ]
 
+// THE CHALLENGING STAGE (Namco 1981): 40 bees in five groups of eight fly
+// straight through the sky — they never hold formation and never fire. The
+// five groups are the five classic fly-through shapes (line, arc, wedge,
+// column, ring), entered from alternating sides, staggered a group apart;
+// each shape offsets its members' entry y so the group keeps its formation
+// while it crosses.
+export function buildChallenge() {
+    const shapes = [
+        // line: pure trail — the stagger alone spaces the eight
+        () => ({ dx: 0, dy: 0 }),
+        // arc: the group bulges upward as it crosses
+        (m) => ({ dx: m * 3, dy: -Math.sin((m / 7) * Math.PI) * 26 }),
+        // wedge: a V, point leading
+        (m) => ({ dx: 0, dy: Math.abs(m - 3.5) * 8 - 14 }),
+        // column: eight stacked, crossing as one file
+        (m) => ({ dx: 0, dy: (m - 3.5) * 11 }),
+        // ring: a loose oval of eight
+        (m) => ({ dx: Math.cos((m / 8) * Math.PI * 2) * 12, dy: Math.sin((m / 8) * Math.PI * 2) * 10 }),
+    ]
+    const sides = [1, -1, 1, -1, 1]
+    const out = []
+    for (let g = 0; g < 5; g++) {
+        for (let m = 0; m < 8; m++) {
+            out.push({
+                kind: 'bee', col: m, row: g, group: g, dir: sides[g],
+                id: `ch-${g}-${m}`,
+                y: 66 + g * 36 + shapes[g](m).dy,
+                startTick: 6 + g * 90 + m * 7,
+                entry: 'fly',
+            })
+        }
+    }
+    return out
+}
+
 export const entryName = (e) => {
     if (e.kind === 'captive') return e.col % 2 ? 'entryBeeR' : 'entryBeeL'
     if (e.kind === 'flag') return 'entryFlag'
