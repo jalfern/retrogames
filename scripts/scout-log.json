@@ -79,9 +79,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 14, #10532, slot a): six legs \u2014 desktop picker + real STUNT chip-click run to the horn sheet (NEW RECORD 564), pause-card rulebook paging mid-run, re-probed picker walk (functional, \u25bc walks backward by convention), rematch-from-sheet, phone portrait/landscape on real CDP touch incl. STUNT chip tap; found 1 \u2014 STUNT invisible in the in-game rulebook (registry text), built this session"
   },
   "DoubleDragon": {
-    "last": "2026-12-23T17:25:00Z",
+    "last": "2026-12-24T01:25:00Z",
     "found": 0,
-    "note": "scout round 20 (#10434, slot c): full mash-run on real keys (street four waves + champion, site, factory, hideout, banners live, ropes cut with held punches, ending card) + phone 390x844 and 844x390 on real CDP touch + pause; zero page errors on six legs; found 0 — three driver FAILs ruled out as artifacts (zero-delay press, walk short of the wave trigger, marian warp past the camera window), Willy 20-tick cock and the portrait letterbox ruled out by design",
+    "note": "scout round 21 (#10548, slot e): 150s mash-run on real keys (street four waves + champion, site, factory, hideout pair; pickups rock/bird/dynamite/whip/stick; score delta; roster signatures linda/roper/jeff/twins/abobo; ropes cut with held punches marian=free) + phone 390x844 and 844x390 on real CDP touch (tap-to-start, d-pad hold-walk, PUNCH/KICK/JUMP chips, tip strip in pad wording) + zero page errors on six legs; found 0 — setup() fixture accumulation and the tick-0 empty street (curtain law 24/40) ruled out as fixture/law, mid-demo brother order ruled out as dragonBrain footwork",
     "issues": [
       "#10275",
       "#10014",
@@ -99,7 +99,8 @@
       "#10252",
       "#10324",
       "#10367",
-      "#10434"
+      "#10434",
+      "#10548"
     ]
   },
   "Emberwood": {
