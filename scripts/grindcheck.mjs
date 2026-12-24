@@ -8850,12 +8850,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return validRun(p) === false
         })())
     const cab20raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    const cab20 = MUT === 'rigtext' ? cab20raw.replace("'SAVE ×1 / RUN'", "''") : cab20raw
+    const cab20 = MUT === 'rigtext' ? cab20raw.replace("'SAVES ONE FALL PER RUN'", "''") : cab20raw
     ok('#3941 slice 22 (and 20) read = commit at the counter and the chip: shelf rows print the row\'s own stat vector × the RIG_* constants, the helm sells the save by name, and the rig chip rides play and replay only',
-        /SAVE ×1 \/ RUN/.test(cab20)
+        /SAVES ONE FALL PER RUN/.test(cab20)
         && /g\.st && g\.st\[k\]/.test(cab20)
-        && /POP \+\$\{\(n \* RIG_POP\)\.toFixed\(2\)\}/.test(cab20)
-        && /ROLL \+\$\{Math\.round\(n \* RIG_ROLL \* 100\)\}%/.test(cab20)
+        && /OLLIE \+\$\{\(n \* RIG_POP\)\.toFixed\(2\)\}/.test(cab20)
+        && /SPEED \+\$\{Math\.round\(n \* RIG_ROLL \* 100\)\}%/.test(cab20)
         && /LAND \+\$\{n \* RIG_LAND\}/.test(cab20)
         && /rg\.pop \* RIG_POP/.test(cab20)
         && /screenRef\.current === 'play' \|\| screenRef\.current === 'replay'/.test(cab20)

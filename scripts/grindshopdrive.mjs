@@ -122,7 +122,7 @@ r.check('the store round-trips the banked wallet in v3 shape',
 
 // open the till from the chip (real pointer)
 await page.click('[data-q="shop-chip"]')
-r.check('the till opens on the card you just earned', (await walletLine()) === '◆ 2', await walletLine())
+r.check('the till opens on the card you just earned', (await walletLine()) === '◆ 2 GEMS', await walletLine())
 {
     const k = await st()
     const kd = await keeperDom()
@@ -146,8 +146,8 @@ r.check('#4115 — the clerk types: gc-type armed on the line at ~40 ms per char
     }))
 r.check('the shelf is a catalog: all four slot headers render', await page.evaluate(() =>
     ['deck', 'helm', 'pad', 'skate'].every(k => !!document.querySelector(`[data-q="slot-${k}"]`))))
-r.check('the shelf tells the truth: NEON is 4 ◆ short at two gems',
-    (await rowText('neon')).includes('4 ◆ SHORT') && (await rowText('neon')).includes('6'), await rowText('neon'))
+r.check('the shelf tells the truth: NEON reads NEED 4 MORE ◆ at two gems',
+    (await rowText('neon')).includes('NEED 4 MORE ◆') && (await rowText('neon')).includes('6'), await rowText('neon'))
 
 // unaffordable clicks change nothing
 await page.click('[data-q="gear-foam"] [role="button"]')
@@ -191,8 +191,8 @@ await page.waitForFunction(() => window.__grindTest.state().shop.socks === false
         o.shop.wallet === 4 && o.shop.socks === false && dom.includes('SOLD') && dom.includes('BAREFEET'),
         `wallet ${o.shop.wallet} row ${dom}`)
     r.check('the sale stamps the store — the gag never comes back', (await shopStore())?.socks === false, JSON.stringify(await shopStore()))
-    r.check('four gems in pocket and the shelf knows it: CRANIUM reads IN BUDGET',
-        (await rowText('cranium')).includes('IN BUDGET'), await rowText('cranium'))
+    r.check('four gems in pocket and the shelf knows it: CRANIUM reads YOU CAN AFFORD IT',
+        (await rowText('cranium')).includes('YOU CAN AFFORD IT'), await rowText('cranium'))
     const kd = await keeperDom()
     r.check('the sock sale gets its own celebration: sell-socks, mood happy, and the bubble quotes the two gems it just paid',
         o.keeper && o.keeper.id === 'sell-socks' && o.keeper.mood === 'happy'
@@ -277,7 +277,7 @@ await waitForHook()
 
 // keys wait at the counter: Space at an open till must not drop in
 await page.click('[data-q="shop-chip"]')
-r.check('the chip reopens the till from the lobby', (await walletLine()) === '◆ 7', await walletLine())
+r.check('the chip reopens the till from the lobby', (await walletLine()) === '◆ 7 GEMS', await walletLine())
 {
     const k = await st()
     r.check('a returning customer with a deck on the shelf gets the short welcome: greet-hi (not the new-skater speech)',
@@ -291,7 +291,7 @@ r.check('the chip reopens the till from the lobby', (await walletLine()) === '�
 }
 await page.keyboard.press('Space')
 await page.waitForTimeout(150)
-r.check('Space at the till does not start a run', (await st()).screen !== 'play' && (await walletLine()) === '◆ 7')
+r.check('Space at the till does not start a run', (await st()).screen !== 'play' && (await walletLine()) === '◆ 7 GEMS')
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
 
@@ -304,8 +304,8 @@ await page.click('[data-q="shop-chip"]')
         await page.evaluate((list) => list.every((id) => !!document.querySelector(`[data-q="gear-${id}"]`))
             && document.querySelectorAll('[data-q^="gear-"]').length === list.length, ids),
         `${ids.length} catalog ids`)
-    r.check('new rungs read honest at seven gems: SWIM CAP IN BUDGET, MAPLE DISTRICT exactly 1 ◆ SHORT',
-        (await rowText('swim')).includes('IN BUDGET') && (await rowText('maple')).includes('1 ◆ SHORT'),
+    r.check('new rungs read honest at seven gems: SWIM CAP reads YOU CAN AFFORD IT, MAPLE DISTRICT exactly NEED 1 MORE ◆',
+        (await rowText('swim')).includes('YOU CAN AFFORD IT') && (await rowText('maple')).includes('NEED 1 MORE ◆'),
         `${await rowText('swim')} | ${await rowText('maple')}`)
     await page.click('[data-q="gear-swim"] [role="button"]')
     await page.waitForFunction(() => window.__grindTest.state().shop.wear.helm === 'swim', { timeout: 3000 })
@@ -337,17 +337,17 @@ await page.click('[data-q="shop-chip"]')
         const fullkit = await rowText('fullkit'), flats = await rowText('flats')
         const cap = await rowText('cap'), plain = await rowText('plain')
         const none = await rowText('none'), socks = await rowText('socks')
-        r.check('the paid rows speak their stats: the crown deck prints POP +0.30 · ROLL +8%, a paid helm sells the save, the full kit its degrees, the flats their roll and land',
-            game.includes('POP +0.30') && game.includes('ROLL +8%') && cranium.includes('SAVE ×1 / RUN')
-            && fullkit.includes('LAND +16°') && flats.includes('ROLL +8%') && flats.includes('LAND +8°'),
+        r.check('the paid rows speak their stats: the crown deck prints OLLIE +0.30 · SPEED +8%, a paid helm sells the save, the full kit its degrees, the flats their speed and land',
+            game.includes('OLLIE +0.30') && game.includes('SPEED +8%') && cranium.includes('SAVES ONE FALL PER RUN')
+            && fullkit.includes('LAND +16°') && flats.includes('SPEED +8%') && flats.includes('LAND +8°'),
             `${game} | ${cranium} | ${fullkit} | ${flats}`)
         const canaryRow = await rowText('canary'), hiwayRow = await rowText('hiway'), neonRow = await rowText('neon')
-        r.check('#3941 slice 22 brand lines sell personalities the ladder can\'t: CANARY is pure pop (POP +0.15, no roll), HIGHWAY is pure road (ROLL +8%, no pop), NEON LINE opens the shelf with one unit of roll',
-            canaryRow.includes('POP +0.15') && !/ROLL/.test(canaryRow)
-            && hiwayRow.includes('ROLL +8%') && !/POP/.test(hiwayRow)
-            && neonRow.includes('ROLL +4%') && !/POP/.test(neonRow),
+        r.check('#3941 slice 22 brand lines sell personalities the ladder can\'t: CANARY is pure pop (OLLIE +0.15, no speed), HIGHWAY is pure road (SPEED +8%, no ollie), NEON LINE opens the shelf with one unit of speed',
+            canaryRow.includes('OLLIE +0.15') && !/SPEED/.test(canaryRow)
+            && hiwayRow.includes('SPEED +8%') && !/OLLIE/.test(hiwayRow)
+            && neonRow.includes('SPEED +4%') && !/OLLIE/.test(neonRow),
             `${canaryRow} | ${hiwayRow} | ${neonRow}`)
-        const bareLine = (t) => !/POP|SAVE|LAND \+|ROLL \+/.test(t)
+        const bareLine = (t) => !/OLLIE|SAVES ONE FALL|LAND \+|SPEED \+/.test(t)
         r.check('born-wearing rows carry no wink line — the cap that saves nobody is silent about saving',
             bareLine(cap) && bareLine(plain) && bareLine(none) && bareLine(socks),
             `${cap} | ${plain} | ${none} | ${socks}`)
