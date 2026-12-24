@@ -35,7 +35,7 @@ The whole point of this title is the contract between the four modules:
 |------|-----|---------------|
 | `paths.js` | every enemy flight is a **named, sampled path** (`zig`, `swoop`, `loop`, `beam`, `carry`, `rejoin`, entries) | `galactcheck` PATH AUDIT — every path is sampled offline: continuity (step ≤ 9 px), entries land exactly on their slot, loops return to their anchor, one-ways exit the bottom |
 | `waves.js` | the stage scripts (`SWARM / BOSSES / GUARD`) — cycled forever by the convoy loop — and formation math | audit + both harnesses |
-| `sim.js` | one `step(gs, input)` — pure. Behavior tree `decide()` per enemy: **captive dives first → tractor beam (once/stage) → dive roster (max 2 divers)** | `galactcheck` LIVE AUDIT (same path audit re-run on the *actual* per-tick positions of a real run), TREE PINS, mutation suite |
+| `sim.js` | one `step(gs, input)` — pure. Behavior tree `decide()` per enemy: **captive dives first → tractor beam (once/stage) → dive roster (cap climbs with the stage)** | `galactcheck` LIVE AUDIT (same path audit re-run on the *actual* per-tick positions of a real run), TREE PINS, mutation suite |
 | `planner.js` | the autopilot: lane-margin dodging + lead-aim, **lateral only** (the fighter owns one band) | its proven run IS the attract-mode demo, replayed tick-for-tick through the real `step()` |
 
 ## The capture chain (the title's actual feature)
@@ -79,8 +79,13 @@ string, no blank faces, `drawText` box containment.
   or the autopilot (lateral-only) can be driven into an undodgeable corner.
 - **The timer ends the stage, not the player** (classic rule): escaped bees
   re-form for the next assault.
-- **Max 2 simultaneous divers** — pinned by a live-audit rule, and one of the
-  ten mutants (`diveMin=inf` must also make the audit *unable to observe any
+- **The dive cap climbs with the convoy counter** (Namco 1981: "the number
+  of attackers coming at you at any one time … is gradually increased") —
+  two divers through the first loop, three from stage 5, four from stage 9.
+  The turns keep their `periodFor` spacing, so a bigger sky is never a
+  flood. Pinned by a live audit (a stage-5 sky holds exactly three, a
+  stage-9 sky fills to four) and by mutants (`capEvery=inf` must flatten
+  the climb; `diveMin=inf` must also make the audit *unable to observe any
   dive*, which is why the dive probe demands ≥3 dives before it can pass).
 - **The convoy loop never ends (Namco 1981, #10716).** The stage scripts cycle
   and the run's stage counter climbs forever — "the set of four different
@@ -114,11 +119,20 @@ and the bar in docs/ART.md — what a player would notice is missing or wrong:
    player harmlessly (a scoring round, not a threat) and the wave cycle
    advances as usual on clear — the banner reads `CHALLENGING STAGE n` only
    for this mode.
-3. **The hive never grows.** The original: "the number of attackers coming at
-   you at any one time … is gradually increased", with faster, trickier
-   patterns (crossfire, corner traps, circling up from behind). Ours commits
-   at most two divers on every stage forever — stage 6 plays like stage 1.
-   Pinned by design (Rules below); logged here as the feel gap it is.
+3. **The hive never grows — BUILT (#10889).** The original: "the number of
+   attackers coming at you at any one time … is gradually increased", with
+   faster, trickier patterns (crossfire, corner traps, circling up from
+   behind). Ours committed at most two divers on every stage forever —
+   stage 6 played like stage 1. The roster cap now climbs with the convoy
+   counter (`capFor`): two through the first loop — the feel is untouched —
+   three from stage 5, four from stage 9, and at the top rung the
+   even-column Butterfly joins the boss tier's circling loop, the
+   original's "circling up from behind". Turns keep their `periodFor`
+   spacing, so a bigger sky is never a flood; corner traps stay out by the
+   wall-column rule (an undodgeable corner is not a game). `galactcheck`
+   pins the ladder, a live stage-5 sky holding exactly three, a stage-9
+   sky filling to four, the circling rule, and a `capEvery=inf` mutant
+   that must flatten the climb.
 4. ~~**No bonus ships.**~~ SHIPPED (#10761): the arcade awarded a bonus
    fighter at 20,000 points (dip-switch dependent) and then every
    60,000–80,000. The sim now does the same — +1 fighter at 20,000, then
@@ -176,8 +190,8 @@ score to just under a bonus threshold so a real crossing can be played
 **named sampled path** (`paths.js`) so the harness can audit dives offline —
 continuity ≤9 px/step, entries landing on their slot, loops closing. The sim
 (`sim.js`) is pure `(state, input)` with zero `Math.random()`; the behavior
-tree is pinned by live audit (captive dives first, beam once/stage, max 2
-divers). The title's feature is the capture chain: Flagship's tractor beam →
+tree is pinned by live audit (captive dives first, beam once/stage, the
+dive cap climbing with the stage). The title's feature is the capture chain: Flagship's tractor beam →
 captive escort next stage, paired with a Boss Galaga → shoot the boss
 mid-dive → catch the freed fighter for the DOUBLE. Attract mode replays the
 autopilot's proven run tick-for-tick. Deep
