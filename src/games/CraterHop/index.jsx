@@ -77,6 +77,9 @@ const CraterHopGame = () => {
         let stars = []
         // edge-detection for sound (presentation only — never touches state)
         let prev = { grounded: true, shots: 0, booms: 0, kills: 0, vents: 0, crawlers: 0 }
+        // presentation-only fx state (never enters sim state / stateHash)
+        let muzzleUntil = 0
+        let dust = []
 
         const buildStars = (seed) => {
             // deterministic starfield so same seed => same sky
@@ -102,6 +105,8 @@ const CraterHopGame = () => {
             keys = { l: false, r: false, a: false, b: false }
             clearT = 0
             prev = { grounded: true, shots: 0, booms: 0, kills: 0, vents: 0, crawlers: 0, leaps: 0 }
+            muzzleUntil = 0
+            dust = []
             setSc('play')
         }
 
@@ -116,7 +121,27 @@ const CraterHopGame = () => {
         const sfx = (g) => {
             // presentation-only edges; Math.random never touches sim state
             if (g.jeep.grounded && !prev.grounded) audioController.playSweep(320, 120, 0.12, 'triangle', 0.06)
-            if (g.shots.length > prev.shots) audioController.playTone(880, 0.05, 'square', 0.04)
+            if (g.shots.length > prev.shots) {
+                audioController.playTone(880, 0.05, 'square', 0.04)
+                muzzleUntil = g.tick + 5 // the flash rides the same edge as the tone
+            }
+            // landing / takeoff kick a puff off the wheels — deterministic, off
+            // the tick, so the dust is presentation and the sim stays reproducible
+            const j = g.jeep
+            if (j.grounded !== prev.grounded) {
+                const n = j.grounded ? 6 : 3
+                for (let i = 0; i < n; i++) {
+                    dust.push({
+                        x: j.x - 4 + i * 2, y: j.y - 1,
+                        vx: (i - n / 2) * 0.35, vy: -0.4 - (i % 3) * 0.15, t: 0,
+                    })
+                }
+            }
+            for (let i = dust.length - 1; i >= 0; i--) {
+                const d = dust[i]
+                d.x += d.vx; d.y += d.vy; d.vy += 0.05; d.t++
+                if (d.t > 14) dust.splice(i, 1)
+            }
             if (g.booms.length > prev.booms) audioController.playNoise(0.18, 0.12)
             if (g.stats.kills > prev.kills) audioController.playSweep(200, 900, 0.15, 'square', 0.05)
             if (g.vents.length > prev.vents) audioController.playSweep(110, 55, 0.25, 'sine', 0.05) // the ground opening
@@ -224,26 +249,59 @@ const CraterHopGame = () => {
                 ctx.fillRect(x - 6, y - 12, 12, 8)
                 return
             }
-            // wheels
-            ctx.fillStyle = '#222'
-            ctx.fillRect(x - 8, y - 4, 5, 4)
-            ctx.fillRect(x + 3, y - 4, 5, 4)
+            // wheel dust from landings / takeoffs rides behind the sprite
+            for (const d of dust) {
+                ctx.fillStyle = `rgba(201,168,106,${0.5 * (1 - d.t / 14)})`
+                ctx.fillRect(Math.round(d.x - cam), Math.round(d.y), 1, 1)
+            }
+            // treads — a dark run with light links marching with position, so
+            // the wheels read as moving track instead of two black boxes
+            ctx.fillStyle = '#1a1a1a'
+            ctx.fillRect(x - 9, y - 4, 18, 4)
             ctx.fillStyle = '#555'
-            ctx.fillRect(x - 7, y - 3, 3, 2)
-            ctx.fillRect(x + 4, y - 3, 3, 2)
+            const march = Math.round(j.x / 2) & 1
+            for (let tx = x - 8 + march; tx < x + 9; tx += 4) ctx.fillRect(tx, y - 3, 2, 2)
+            ctx.fillStyle = '#777'
+            ctx.fillRect(x - 7, y - 3, 2, 2) // hubs stay put while links march
+            ctx.fillRect(x + 4, y - 3, 2, 2)
             // body — our own boxy crawler, not any cabinet's sprite
             ctx.fillStyle = '#3f7f3f'
             ctx.fillRect(x - 9, y - 9, 18, 5)
+            ctx.fillStyle = '#57b057'
+            ctx.fillRect(x - 9, y - 9, 18, 1) // top light
             ctx.fillStyle = '#2f5f2f'
             ctx.fillRect(x - 9, y - 6, 18, 2)
+            ctx.fillStyle = '#274927'
+            ctx.fillRect(x - 9, y - 9, 1, 5) // rear shadow
+            ctx.fillRect(x + 8, y - 9, 1, 5) // front shadow
             // cabin + cannon
             ctx.fillStyle = '#4f9f4f'
             ctx.fillRect(x - 4, y - 13, 8, 4)
+            ctx.fillStyle = '#6fcf6f'
+            ctx.fillRect(x - 4, y - 13, 8, 1)
+            const recoil = g.tick < muzzleUntil ? 1 : 0
             ctx.fillStyle = '#ccc'
-            ctx.fillRect(x + 4, y - 12, 8, 2) // barrel points right
+            ctx.fillRect(x + 4 - recoil, y - 12, 8 - recoil, 2) // barrel points right
+            if (recoil) {
+                // muzzle flash on the shot edge — the gun has a voice now
+                ctx.fillStyle = '#ffe9a0'
+                ctx.fillRect(x + 12, y - 12, 2, 2)
+                ctx.fillStyle = '#ff8833'
+                ctx.fillRect(x + 11, y - 13, 1, 1)
+                ctx.fillRect(x + 14, y - 13, 1, 1)
+                ctx.fillRect(x + 11, y - 10, 1, 1)
+                ctx.fillRect(x + 14, y - 10, 1, 1)
+            }
             // headlight
             ctx.fillStyle = '#ffe9a0'
             ctx.fillRect(x + 8, y - 8, 1, 2)
+            // night headlight: a faint warm pool stepping down the ground ahead
+            for (let k = 0; k < 4; k++) {
+                const gx = j.x + 10 + k * 5
+                const gy = Math.round(groundAt(g.terrain, gx))
+                ctx.fillStyle = `rgba(255,233,160,${0.09 - k * 0.02})`
+                ctx.fillRect(Math.round(gx - cam), gy - 1, 5, 2)
+            }
         }
 
         const paintEntities = (g, cam) => {
@@ -520,6 +578,8 @@ const CraterHopGame = () => {
                     gs = makeGame({ seed: contractSeed })
                     keys = { l: false, r: false, a: false, b: false }
                     clearT = 0
+                    muzzleUntil = 0
+                    dust = []
                     buildStars(contractSeed)
                     setSc('play')
                 },
