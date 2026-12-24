@@ -406,8 +406,14 @@ const PolarityGame = () => {
             fieldMix += (polT - fieldMix) * 0.07
             // Endpoints are the declared families: L #cfeaff (207,234,255),
             // D #d878ff (216,120,255) — nothing new enters the palette.
-            const fogR = Math.round(207 + (216 - 207) * fieldMix)
-            const fogG = Math.round(234 + (120 - 234) * fieldMix)
+            // #10549 rung-7 gap-1: the endpoints were swapped against the
+            // declared meaning above (fieldMix 1 = light pole), so the stage
+            // answered LIGHT with the dark family and the game's differentiator
+            // read backwards against the HUD chip and the hull. Swapped: 1 pools
+            // the cyan family, 0 the magenta — same families, same lerp,
+            // renderer-only, no hitbox moves.
+            const fogR = Math.round(216 + (207 - 216) * fieldMix)
+            const fogG = Math.round(120 + (234 - 120) * fieldMix)
             // #9443 rung-7 gap-1: 0.11 was a wash nobody sees — the declared
             // differentiator has to READ at a glance, so the peak lifts to 0.20
             // (still under the vignette's 0.42 edge, still a wash, not a tint).
