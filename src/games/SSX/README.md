@@ -804,6 +804,51 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10597 round 21 (forge slot c, 2026-12-24) — played: the full pad on
+### desktop AND phone, the trick economy on real keys, a 45 s WATCH ride, the
+### manual, the warmup→race handoff — found: 1, closed this session.
+### Played: attract cycle and select at 1280×720 and 390×844 (8 cards,
+### earn-locks, couch-2P toggle), the warmup slope, HEAT 1 on real keys
+### (crouch-release ollie, INDY AIR chain to x3, meter to 100, **OVER!! INDY
+### AIR +1480** at score 6525), a boost to 137 km/h at FULL quality (the
+### >90 streaks and spray rooster tail read — round 20's fix is live, and
+### `?lite=1` zeroes the streak field, so the cue cannot be graded on a lite
+### URL), the wall crash with its WALL! callout, finishNow → interlude →
+### HEAT 2/3 NEON HEIGHTS in the night theme, a 45 s WATCH ride (the planner
+### banks 8 tricks, 0 crashes, 9290), the manual via hold-through-landing
+### (manualT 0.45), and the phone pad (twelve `[data-vc]` nodes, stick drag to
+### press 0.68, JUMP hold into the air). Zero page errors on every leg.
+
+**New gap, closed this session — the phone FULL pad's GRAB tap never latched.**
+The default phone pad's trick chips ride VirtualControls' `exBind` (synthetic
+keydown/keyup on touchstart/touchend), and a finger TAP is touchstart+touchend
+inside one frame gap, so the held-key path never sampled it: the #9829 pulse
+law ("a tap that fits inside a single frame gap still registers") was wired
+only to the game's own stick/compact row chips. Measured: the native
+touchstart reaches the chip, the chip's `onTouchStart` prop fires the keydown
+when invoked directly, yet a pure tap left the sim latch at 0 on 3/3 attempts
+while a trusted keyboard hold banked INDY AIR. A second measured fact shaped
+the fix: one tap arrives as TWO down/up pairs (the touch pair plus a
+compat-mouse pair ~4 ms after touchend), so a naive pulse-on-down toggles the
+latch on and straight off — the sim's law toggles twice per two pulses. Fix in
+this PR: `onDown` pulses the sim latch on the KeyX down edge, trusted key or
+synthetic, debounced to one pulse per 40 ms tap; the up edge is a no-op (the
+latch law). Proof: the phone tapcheck (race, ollie, tap on
+`[data-vc="fx"][data-key="KeyX"]`) was RED 3/3 pre-fix and GREEN post-fix with
+INDY AIR +187/+386/+570 banking and the chain climbing; breaking the debounce
+(`> 40` → `> 0`) reddens it again, restored green. `ssxcheck` 638/638, the
+three scoped lint gates and the build green.
+
+Recorded, not built: round 20's carried candidate — the WARMUP COMPLETE sheet
+"photographed ~13 s into a live HEAT 1/3" — did NOT reproduce on the dedicated
+leg: the card appeared exactly once at `mode=warmup phase=warmEnd` (the
+designed beat) and cleared at `mode=race phase=count`, and the code law is
+airtight (warmUi seats only in warmup mode; `startPlay` clears it per ride).
+Buried. Also recorded: the manual's trigger is the landing tick (the edge must
+already be held — sim.js `inp.scrub`), so a driver that presses after
+touchdown sees nothing; hold-through-landing enters it, as #3901 and
+`ssxcheck` 9g pin.
+
 ### Scout #10545 round 20 (forge slot c, 2026-12-24) — played: the attract
 ### cycle on desktop AND phone, the character select, the warmup slope with
 ### the instructor, a full heat-1 leg on real keys (INDY AIR +187 under the
