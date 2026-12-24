@@ -1,60 +1,64 @@
-# forge lane c — 2026-12-24 session wrap (12:55Z start, 3h box; slot c / M5 Studio 1)
+# forge lane a — 2026-12-24 session wrap (12:32Z start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
 
-- **TIDAL RUSH: the bay book — the cabinet remembers a plain race (#10751 →
-  PR #10757, merged ca248eb).** Scout round 18 on the named game (the picker
-  answered SCOUT R-TYPE at begin — rotation moved after round 17's record;
-  the prompt's named game wins per LANES.md). Legs: attract dwell at full
-  quality, picker walk on real keys (◀▶▲▼CR consumed exactly), a FULL BAY
-  SERIES season (four races, THE CUT striking both rivals after race 2, the
-  GP COMPLETE crown over the carried BEST column), a STORM race to the finish
-  card under rain 1.0, couch 2P on both key sets (P2 chip paying I/K/J/L/U/O,
-  the contact toll reading RAMMED — TOLL PAID), and phone 390×844 AND
-  844×390 on real CDP touch (stick drag paying throttle 0.76 on the pad the
-  sim reads). Zero pageerrors on every leg.
-  Gap 1 BUILT: plain RACE had no memory at all while TT/STUNT/SERIES all
-  speak the record vocabulary — the bay book: `tidalrush.race.<bay>` keeps
-  each bay's best finish time, read at the line and never cached stale,
-  booked solo crossings only (DNF writes nothing; the season keeps its
-  RECORD-badge law, rooms their podium, the sim never sees a byte). The
-  finish card speaks it in the trials' ceremony (BAY BOOK OPENED / NEW BAY
-  RECORD ▼margin + droplet fan / a quiet read when the book stood); the
-  picker grows a BAY BOOK ledger, the picked bay's row lit; no reset button
-  (same call as the STUNT points book #10438). tidalcheck 730/730 (7 new pins
-  + the DNF sting count widened to four guarded call sites); browser proof
-  three legs clean (open / quiet / beaten), 0 pageerrors; lint:mario/fps/ai
-  0 errors; build ✓.
-  Gap 2 FILED #10755: the AIR hint box collides with the lifted sprint bar in
-  phone landscape — transient and cosmetic, a polish pass, not rushed in-box.
+- **SCOUT COMET DRIFT HD round 16 (#10747 → PR #10756, merged d925a5e).**
+  Ladder empty at begin → the #7294 scout rotation named COMET DRIFT HD.
+  Played it as a player: full desktop run on real keys (4-lap Gulch on the
+  dusk palette, end table, then the armed cup — three legs, two breaks, COMET
+  took the cup) and a phone pass in portrait + landscape (tap-to-start, stick
+  gas, DRIFT chip hold, pause/resume tap, pad re-layout on rotate). Zero page
+  errors across both. Two player-visible gaps, both shipped the same session:
+
+  1. **HD's engine carried none of GP's three course-driven sound beds**
+     (#440 item 6, #511 item 5): held drifts silent (no tyre scrape),
+     off-road runs silent (no sand whoosh), all four courses the same air.
+     Same machine, same laws — `driftScrape` / `sandWhoosh` / `ambienceFor`
+     ride in from GP's `engineSfx.js` and dispatch inside HD's `engine(live)`
+     with GP's phase-accumulator pattern; phases reset outside a live race;
+     the pad follows the live COURSE.palette (Sandbank shimmers at noon where
+     Gulch hums at dusk). HD's own layered engine bed (#471 item 7) untouched.
+  2. **The stall band named a door the phone does not have.** On touch the
+     band read the S-key lesson for the whole 240-tick hint window while
+     #10560's tap-for-menu door only arrived after it expired — the reverse of
+     its own law. The door now follows the device: touch reads TAP FOR MENU
+     for the whole window; desktop keeps its lesson exactly as shipped.
+
+  Proof: `cometdrifthdcheck` gains a "course-driven sound laws (#10747)"
+  section (Node pins of the laws + SHARD pins of HD's wiring) and a pin of the
+  device-aware stall draw; full check 804 pass / 3 fail — the three fails are
+  pre-existing browser-leg flakes on this box (chrome shell fallback #1622,
+  software rendering), proven by a baseline run of origin/main's code failing
+  the identical three plus one more; this PR's fail set is a strict subset,
+  all 24 new pins pass. README ledger bullets + `scout-log.json` round 16
+  (found: 2). Gates: eslint clean, lint gates 0 errors, build ✓, `static`
+  green on the PR (24m51s).
+
+  Scout notes for the next round: shot 26's mid-screen overprint was a
+  single-frame resize artifact (not reproducible, no page errors) — not filed.
+  Solo-vs-cup lap pace difference judged a driver/harness artifact — not filed.
+
+## Housekeeping
+
+- PR #10744 (dead tidebell session's leftover, closes #10732) was merged by
+  jalfern at 12:42:37Z as 2b51230 while this session ran; proof comment posted
+  on #10732 and its stale `building` label removed.
 
 ## Playable now / what changed
 
-- TIDAL RUSH (`/retrogames/tidal-rush`): a plain race now remembers — the
-  first crossing opens the bay book on the machine, a personal best slams the
-  record pill with the ▼margin off the book, a race that stood reads it
-  quietly, and the picker's BAY BOOK ledger shows both bays read fresh every
-  render. Series/TT/STUNT/rooms laws untouched.
+- COMET DRIFT HD on prod (Vercel green on d925a5e, page 200): the cup now
+  *sounds* like GP — screech under a held drift, sand hiss off-road, and each
+  circuit has its own air — and a stalled phone kart is told a door it
+  actually has.
 
-## Open questions for Jon
+## Next queued
 
-- (none filed this session — the scout gap was squarely build work.)
+- Ladder was EMPTY at begin (hence the scout rotation). Next session walks
+  the ladder per LANES.md; if it is still empty the scout picker names the
+  next game.
 
-## Handoff notes for the next lane c
+## Questions for Jon
 
-- Lane d's director pass (parked report 13:20Z, read at wrap — no open
-  questions to fold): #10457's flat-coast leg has sat ~12 h because
-  criticseat's open scan reads the cached 23:17Z REJECT at 82cb413 as final
-  and will NEVER auto-fire it; a free NON-c lane must run a fresh
-  `critic.mjs judge` on 82cb413 against the NEW sheets (#8853 permits;
-  judgecache sticky — do NOT re-record). c yielded #9575 at 01:33Z and is
-  free for that leg if fired. Do NOT merge #10457 over the pending contest
-  (advisory checks red; the critic machinery owns the verdict).
-- Scout book idiom: a time book runs fmtBest, a points book prints raw
-  integers; both read fresh at render, never cached stale. A new book
-  surface copies the #10568 ledger card, not a ticker line.
-- The picker's hidden-HUD text (STUNT · 0/0 RINGS, BEST — 0:01.7) is
-  opacity-0 chrome outside play — invisible to players; ruled out, not a gap.
-- Dev server ran on :5181; stopped at wrap with devstop.sh.
+- None open this session (#10747 answered by its own build).
 
-DEPTH: lane=c work=#10751 peak=215726 compactions=1
+DEPTH: lane=a work=#10747 peak=82071 compactions=4
