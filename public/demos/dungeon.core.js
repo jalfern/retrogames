@@ -49,7 +49,7 @@ globalThis.DungeonRenderer = (function () {
   const RANGE = 8;
   const FOV_V = 72 * Math.PI / 180;
   const TILE = 128, ATLAS = 512, TC = ATLAS / TILE;
-  const MAT = { BRICK: 0, FLAG: 1, TIMBER: 2, WATER: 3, GRAVEL: 4, STAIR_UP: 5, STAIR_DN: 6, DOOR: 7, RAT: 8, SKEL: 9, GOB: 10, SNAKE: 11, WYRM: 12, WRAITH: 13, KING: 14, TROLL: 15, MINOTAUR: 16 };
+  const MAT = { BRICK: 0, FLAG: 1, TIMBER: 2, WATER: 3, GRAVEL: 4, STAIR_UP: 5, STAIR_DN: 6, DOOR: 7, RAT: 8, SKEL: 9, GOB: 10, SNAKE: 11, WYRM: 12, WRAITH: 13, KING: 14, TROLL: 15, MINOTAUR: 16, SCONCE: 17 };
   const DOOR_W = 0.86, DOOR_H = 0.94;
 
   function mulberry32(seed) {
@@ -401,6 +401,39 @@ globalThis.DungeonRenderer = (function () {
         g.fillStyle = '#b8ff4a';
         g.beginPath(); g.arc(28.5, 18, 2, 0, 7); g.fill();
         g.beginPath(); g.arc(35.5, 18, 2, 0, 7); g.fill();
+        g.restore();
+      }
+    }
+    // 17 SCONCE — iron wall bracket with a live flame, the fixture the torch
+    // light always lacked (#10762). Two frames in the empty upper band of
+    // tile 11 (canvas x 384–512, y 256–320); flame on top, bracket on the
+    // bottom edge so the billboard hangs it below the wall crown. The 300 ms
+    // frame step flickers the flame between its two poses.
+    {
+      const ox = 3 * TILE, oy = 2 * TILE;
+      for (const f of [0, 1]) {
+        g.save(); g.translate(ox + f * (TILE / 2), oy);
+        // wall plate + iron arm
+        g.fillStyle = '#34343c';
+        g.fillRect(26, 46, 12, 16);
+        g.strokeStyle = '#45454f'; g.lineWidth = 4; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(32, 50); g.quadraticCurveTo(30, 40, 32, 32); g.stroke();
+        // torch shaft
+        g.strokeStyle = '#5a4632'; g.lineWidth = 5;
+        g.beginPath(); g.moveTo(32, 36); g.lineTo(32, 24); g.stroke();
+        // flame — two poses so the frame step flickers
+        g.fillStyle = '#e8641e';
+        if (!f) {
+          g.beginPath(); g.moveTo(25, 26); g.quadraticCurveTo(23, 14, 32, 5); g.quadraticCurveTo(41, 14, 39, 26); g.closePath(); g.fill();
+          g.fillStyle = '#f5a028';
+          g.beginPath(); g.moveTo(28, 24); g.quadraticCurveTo(27, 15, 32, 10); g.quadraticCurveTo(37, 15, 36, 24); g.closePath(); g.fill();
+        } else {
+          g.beginPath(); g.moveTo(25, 26); g.quadraticCurveTo(26, 12, 35, 4); g.quadraticCurveTo(40, 14, 39, 26); g.closePath(); g.fill();
+          g.fillStyle = '#f5a028';
+          g.beginPath(); g.moveTo(28, 24); g.quadraticCurveTo(29, 14, 34, 9); g.quadraticCurveTo(36, 15, 36, 24); g.closePath(); g.fill();
+        }
+        g.fillStyle = '#ffd23e';
+        g.fillRect(30, 22, 4, 4);
         g.restore();
       }
     }
@@ -851,7 +884,10 @@ void main(){
     };
     api.pose = () => ({ x: logic.x, y: logic.y, z: logic.z, yaw: logic.yaw });
     api.renderPose = () => ({ x: view.x, y: view.y, z: api.eyeZ, yaw: view.yaw });
-    api.light = (x, y, z, r, g, b, radius, life) => { lights.push({ x, y, z, r, g, b, radius, life: Math.max(1, life), t: 0 }); };
+    // maxI (optional) caps a persistent light's intensity so it can never
+    // sort above the torch's slot floor and evict it (#10762 sconces);
+    // omitted → unchanged, byte-identical for deepglass.
+    api.light = (x, y, z, r, g, b, radius, life, maxI) => { lights.push({ x, y, z, r, g, b, radius, life: Math.max(1, life), t: 0, maxI }); };
     api.blocked = (x, y) => cellBlocks(api.maze, Math.floor(x), Math.floor(y));
     api.viewCells = (x, y, r) => viewCells(api.maze, x == null ? logic.x : x, y == null ? logic.y : y, r || RANGE);
 
@@ -996,6 +1032,7 @@ void main(){
       8: [0, 0.5], 9: [0.25, 0.5], 10: [0.5, 0.5],
       11: [0.75, 0.75, 0.125], 12: [0.75, 0.875, 0.125], 13: [0.75, 0.625, 0.125],
       14: [0, 0.75], 15: [0.25, 0.75], 16: [0.5, 0.75],
+      17: [0.75, 0.5, 0.125],  // sconce: tile 11 upper band, two frames
     };
     function buildSprites() {
       sn = 0;
@@ -1106,7 +1143,8 @@ void main(){
       for (const L of lights) {
         const k = 1 - L.t / L.life;
         const pulse = k > 0.8 ? (1 - k) / 0.2 : k;
-        slots.push({ x: L.x, y: L.y, z: L.z + 0.9, col: [L.r, L.g, L.b], radius: L.radius, cone: [0.0, 0.0, -1.0], I: 1.6 * clamp(pulse, 0, 1) });
+        const I = L.maxI != null ? Math.min(1.6 * clamp(pulse, 0, 1), L.maxI) : 1.6 * clamp(pulse, 0, 1);
+        slots.push({ x: L.x, y: L.y, z: L.z + 0.9, col: [L.r, L.g, L.b], radius: L.radius, cone: [0.0, 0.0, -1.0], I });
       }
       slots.sort((a, b) => b.I - a.I);
       const LC = new Float32Array(6), LCol = new Float32Array(6), LPR = new Float32Array(4), LPC = new Float32Array(6), LI = new Float32Array(2);
