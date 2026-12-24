@@ -137,7 +137,7 @@
   "SSX": {
     "last": "2026-12-24T08:20:00Z",
     "found": 1,
-    "note": "scout (SCOUT SSX round 22, #10660, slot c): played as a player \u2014 desktop 1280x720 AND phone 390x844: attract, select, solo warmup, all three heat guns and rides, interludes, final champion sheet, freeride sheet + ceremony. Found and closed: seat 3 (mage) rode at 0.58 scale vs the field's 0.71-0.80 \u2014 the rig fit box included the mage's unskinned hat+cape meshes, shrinking the whole rig (half-size rider sunk between the bindings at every race-heat gun; warmup gun clean only because warmup is solo). Fixed via exported fitHeroBox (skinned-body-only fit) + ssxcheck gate; rigdiag/riders DEV probes added. All six rigs now 0.75-0.80. Zero page errors."
+    "note": "scout (SCOUT SSX round 22, #10660, slot c): played as a player \u2014 desktop 1280x720: attract, select, solo warmup, all three heat guns and rides, interludes, final champion sheet, freeride sheet + ceremony; phone 390x844: attract + select only (the run leg was driver-void \u2014 a blind tap landed on a locked card; owed next session). Found and closed: seat 3 (mage) rode at 0.58 scale vs the field's 0.71-0.80 \u2014 the rig fit box included the mage's unskinned hat+cape meshes, shrinking the whole rig (half-size rider sunk between the bindings at every race-heat gun; warmup gun clean only because warmup is solo). Fixed via exported fitHeroBox (skinned-body-only fit) + ssxcheck gate; rigdiag/riders DEV probes added. All six rigs now 0.75-0.80. Zero page errors."
   },
   "Myst": {
     "last": "2026-12-23T22:05:00Z",

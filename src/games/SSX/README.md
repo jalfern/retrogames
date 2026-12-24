@@ -805,10 +805,11 @@ both spines are mountains by every rule the audit imposes.
 ## Honest gaps (filed as the polish pass)
 
 ### Scout #10660 round 22 (forge slot c, 2026-12-24) — played: the whole
-### tournament on desktop AND phone — attract, select, the solo warmup, all
-### three heat guns and rides, the interludes, the final champion sheet, the
-### freeride sheet and its ceremony — found: 1, closed this session. Zero
-### page errors on every leg.
+### tournament on desktop (1280×720), and attract + select on phone
+### (390×844) — the phone run leg was driver-void this session — attract,
+### select, the solo warmup, all three heat guns and rides, the interludes,
+### the final champion sheet, the freeride sheet and its ceremony — found: 1,
+### closed this session. Zero page errors on every leg.
 
 **New gap, closed this session — one CPU rider rode the whole mountain at
 half size, sunk between the bindings.** At every race-heat gun the
@@ -832,7 +833,9 @@ height on every gun and ride.
 Noted, not shipped: the final champion sheet repeats its headline and
 why-line twice (a wording pass, not a mechanics gap); the phone select card
 tap confirms fine — a blind centre tap landing on a locked card is driver
-error, not a gap.
+error, not a gap. Owed to the next session: the phone run leg (the void one
+this session never left select), and a re-shot of the gun line on phone now
+that the mage rides at field height.
 
 ### Scout #10597 round 21 (forge slot c, 2026-12-24) — played: the full pad on
 ### desktop AND phone, the trick economy on real keys, a 45 s WATCH ride, the
