@@ -559,9 +559,17 @@ const BritanniaGame = () => {
             const sh = blockShades(tx, ty)
             // #9566 biome-edge dither: a tile whose neighbour is a different
             // terrain checks its outer 16px sub-block ring in the neighbour's
-            // mid tone, so the border melts into an 8px checker band instead of
+            // tones, so the border melts into a mottled band instead of
             // staircasing — the soft-continuous-terrain bar this loop exists
             // for. Draw-time only: world hashes and the sim are untouched.
+            // #10678 art pass: the ring was an EVEN 8px parity checker, and at
+            // cabinet scale the regular checker read as a camo STAMP smeared
+            // across every biome seam — the loudest thing in the frame, and the
+            // sameness test's failure (a stranger saw generic noise, not
+            // Britannia). Seeded sparse mottle instead: each 8px check survives
+            // on its own hash at ~40% density, in the neighbour's mid tone or a
+            // mid→dark blend of it, so the band mottles like the #7370 fringe
+            // and the stair-step melt keeps its job without the stamp.
             const vvAt = (x, y) => { const w = world.get(x, y); return w < 9 ? w : 8 }
             const nb = [vvAt(tx, ty - 1), vvAt(tx, ty + 1), vvAt(tx - 1, ty), vvAt(tx + 1, ty)]
             const h2 = bs / 2
@@ -570,17 +578,19 @@ const BritanniaGame = () => {
                 if (ts > 0 && cobbleBlock(tx, ty, bx, by)) s = Math.max(0, s - 1)
                 ctx.fillStyle = s === 2 ? hi : s === 0 ? lo : mid
                 ctx.fillRect(sx + bx * bs, sy + by * bs, bs, bs)
-                // ring sub-blocks on a differing edge get the checker dither
-                let edgeC = null
-                if (by === 0 && nb[0] !== vv) edgeC = TERR[nb[0]][1]
-                else if (by === SUB - 1 && nb[1] !== vv) edgeC = TERR[nb[1]][1]
-                else if (bx === 0 && nb[2] !== vv) edgeC = TERR[nb[2]][1]
-                else if (bx === SUB - 1 && nb[3] !== vv) edgeC = TERR[nb[3]][1]
-                if (edgeC) {
+                // ring sub-blocks on a differing edge get the mottle
+                let edgeV = null
+                if (by === 0 && nb[0] !== vv) edgeV = nb[0]
+                else if (by === SUB - 1 && nb[1] !== vv) edgeV = nb[1]
+                else if (bx === 0 && nb[2] !== vv) edgeV = nb[2]
+                else if (bx === SUB - 1 && nb[3] !== vv) edgeV = nb[3]
+                if (edgeV !== null) {
+                    const ec = TERR[edgeV][1]
+                    const ed = mixHexTo(ec, TERR[edgeV][0], 0.5)
                     for (let cy = 0; cy < 2; cy++) for (let cx = 0; cx < 2; cx++) {
-                        // one global 8px parity so the checker runs through tiles
-                        if (((tx * SUB + bx) * 2 + cx + (ty * SUB + by) * 2 + cy) % 2 !== 0) continue
-                        ctx.fillStyle = edgeC
+                        const h = hash2(tx * SUB + bx, ty * SUB + by, 97 + cy * 2 + cx)
+                        if (h > 0.4) continue
+                        ctx.fillStyle = h < 0.16 ? ed : ec
                         ctx.fillRect(sx + bx * bs + cx * h2, sy + by * bs + cy * h2, h2, h2)
                     }
                 }
