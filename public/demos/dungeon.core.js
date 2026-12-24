@@ -592,8 +592,12 @@ vec3 lightAt(vec3 p, vec3 n, vec3 camPos, vec3 LCol0,
     float att = clamp(1.0 - dl / LPR[i].x, 0.0, 1.0);
     att = att * att * (3.0 - 2.0 * att);
     float cone = clamp(dot(df, LPC[i]), 0.0, 1.0);
-    cone = mix(0.45, 1.0, pow(cone, 1.5));
-    lam = max(lam, I * att * cone * (0.30 + 0.70 * max(dot(n, d), 0.0)));
+    // #10762 gap-2: the off-axis floor carries the torch's spill onto side
+    // walls. At 0.45 the mid band (d≈5-8) fell below the warm gate and read
+    // as grey-blue mud between the lit pool and the fog silhouette; 0.58
+    // keeps fire colour on the walls deep enough for the rim to catch.
+    cone = mix(0.58, 1.0, pow(cone, 1.5));
+    lam = max(lam, I * att * cone * (0.34 + 0.66 * max(dot(n, d), 0.0)));
   }
   float fog = clamp((fogd - 3.0) / 12.0, 0.0, 1.0);
   fog *= fog;
@@ -658,8 +662,9 @@ void main(){
   // fades out as the torch light rises. #6721: it also steps aside where the
   // torch's WARM channel reaches, so the lit pool keeps its fire colour
   // instead of being desaturated back into mud. Then a midtone lift opens
-  // the mud.
-  float warm = clamp(vLight.r * 1.6 - 0.25, 0.0, 1.0);
+  // the mud. #10762 gap-2: the gate sits a touch lower (0.25 -> 0.20) so the
+  // warm channel and the fog rim overlap in the mid band instead of butting.
+  float warm = clamp(vLight.r * 1.6 - 0.20, 0.0, 1.0);
   c += alb * vec3(0.085, 0.10, 0.145) * (1.0 - clamp(dot(vLight, vec3(0.3333)), 0.0, 1.0)) * (1.0 - 0.8 * warm);
   c = pow(c, vec3(0.90));
   // #7889 the floor catches the torch: flagstone mortar seams and a two-scale
@@ -688,7 +693,10 @@ void main(){
   // colour, the vanishing point keeps its black; only the middle band where
   // a hall dissolves gets the silhouette
   float rim = pow(1.0 - abs(dot(normalize(vN), vd)), 3.0);
-  rim *= smoothstep(0.04, 0.28, fog) * (1.0 - smoothstep(0.60, 0.95, fog));
+  // #10762 gap-2: the rim starts where the warm channel fades (fog≈0.02-0.13,
+  // d≈5-8) instead of fog 0.04-0.28 (d≈8-9), so silhouette and fire colour
+  // overlap and the grey seam between them never stands alone.
+  rim *= smoothstep(0.015, 0.13, fog) * (1.0 - smoothstep(0.60, 0.95, fog));
   c += vec3(0.085, 0.11, 0.16) * rim * fog;
   float gn = fract(sin(dot(vW.xy + vec2(vW.z), vec2(12.9898, 78.233))) * 43758.5453);
   c += vec3(0.006, 0.007, 0.011) * gn * fog;
