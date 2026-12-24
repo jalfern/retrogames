@@ -98,6 +98,36 @@ if (r.check('rocketDoor: seam drawn and on screen at the arrival pose', !!seam, 
   r.exit(browser)
 }
 
+// ---- chanWheel: the gear the wheel's bite promises (#10702) ----------------
+// Scout round 28 measured the bite's reward untappable: the gear stood behind
+// the shelter box and every pixel of it belonged to the page's dressed meshes
+// (0 exposed at all eight turns; 387 only after the page was taken), so the
+// game's own gear-before-page solve order was impossible with a real mouse.
+// The lid now swings open on the bite and the gear rides to the mouth's inner
+// side, face to the player — dressed and nearest at its own pixels (#10159).
+await page.evaluate(() => window.__mystTest.goto('chanWheel'))
+await page.waitForTimeout(400)
+// the bite: three hauls of the wheel (hook-set — this gate measures the tap,
+// not the puzzle)
+for (let k = 0; k < 3; k++) { await page.evaluate(() => window.__mystTest.click('wheelTurn')); await page.waitForTimeout(350) }
+tb = await tapBoxes()
+const gb = box(tb.boxes, 'gearChan')
+if (r.check('gearChan: drawn and on screen after the bite', !!gb, gb ? `${gb.w}×${gb.h} css px at the arrival pose` : 'no box — the bite’s gear never framed')) {
+  r.info('gearChan size', `${gb.w}×${gb.h} css px at 390×844 — thumb is ${THUMB}px`)
+  const c = centre(gb)
+  r.check('gearChan: tap at drawn centre hits it (the page no longer steals the ray)', (await pickAt(c.x, c.y)) === 'gearChan')
+  await page.touchscreen.tap(c.x, c.y)
+  await page.waitForTimeout(450)
+  const taken = await page.evaluate(() => { const s = window.__mystTest.state(); return { gear: !!s.flags.gearChannelwood, msg: (s.message || '').slice(0, 70) } })
+  r.check('gearChan: a real tap lifts the gear', taken.gear, taken.msg)
+  // once the gear is gone the face behind it answers as the page again — the
+  // solve route's gear-before-page order, both halves reachable by thumb
+  await page.waitForTimeout(1800)
+  r.check('gearChan: the page stands behind it once the gear is gone', (await pickAt(c.x, c.y)) === 'pageChannelwoodRed')
+} else {
+  r.exit(browser)
+}
+
 // ---- the real fingers: one touchscreen.tap per interaction ----------------
 await page.evaluate(() => window.__mystTest.goto('dock'))
 await page.waitForTimeout(350)

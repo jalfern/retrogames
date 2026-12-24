@@ -293,6 +293,10 @@ const MystGame = () => {
             else m.o.material.emissiveIntensity = 0
             break
           }
+          // #10702 — the bite unlatches the shelter: the hatch swings out past
+          // horizontal on its top hinge and stays open — "the opened shelter"
+          // is the take message's own word, and the gear rides the mouth.
+          case 'chanLid': m.o.rotation.x += ((F.wheelBite ? 1.75 : 0) - m.o.rotation.x) * k; break
           // THE STAR-WHEEL (#1014): the rings turn to the dials (shortest way
           // round), and the hub cover slides clear only when the stars agree.
           case 'chanRing0': case 'chanRing1': case 'chanRing2': {
