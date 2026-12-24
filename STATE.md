@@ -1,72 +1,66 @@
-# forge lane e — 2026-12-24 session (21:28Z start, 3h box; slot e / M5 Studio 3, trial #7255)
+# forge lane a — 2026-12-24 session (22:16Z start, 3h box; slot a / M3 Studio 1)
 
 ## What shipped
 
-**IRONKEEP: the tap that starts a phone run is consumed, not read as a fire (#10880, PR #10882, d8903d8).**
+**GALAGA: the hive grows — the dive cap climbs with the convoy counter (#10889, PR #10898, f451eba).**
 
-- **The ladder claimed nothing, so the never-dry stage fired** (warden kick:
-  "board was empty, weakest stage seen: IRONKEEP 0 weak"). The walk: no halt,
-  no steer, no red-main; feedback rung held (#10856 building-qa, #9065
-  waiting-jon); `next` → #1712 declined (research-lane work, 38+ prior
-  declines incl. slot e x2); bug rung → #10829 is the oldest unheld bug BUT
-  its grind-city trio remainder needs `src/games/GrindCity/` edits, held by
-  #10852 (lane c, claim kept) + #10866 (merged 7489730 mid-session), and lane
-  b's `yielding` (21:23Z) handed the trio to the directory holders — parallel-
-  lane rule: pick a different item; none existed. `idle-kick` confirmed
-  `KICK IRONKEEP 0 weak` (weakestStage score 1: the single unowned honest gap).
-- **The fix** (`src/games/IronKeep/index.jsx`): `touchStartsRun` — the tap that
-  flips attract to play is consumed, so its `touchend` no longer reads as a
-  fire tap. Touch now carries the keyboard start's own law (`onKeyDown`
-  returns before `applyKey`). A phone run begins at a full **20/20 bolts**;
-  before, every phone run began at 19/20 with one shot already spent into the
-  courtyard wall.
-- **The check** (`scripts/fpscheck.mjs` §12): fresh page, real CDP touch —
-  starting tap leaves `ammo === 20`, next tap fires (`ammo === 19`); 250 ms
-  gap lets the crossbow's 0.42 s cool lapse so the second shot is never eaten
-  by cooldown. Proven red pre-fix on bare main (`ammo=19` FAIL), green after.
-  README bullet carries its `BUILT (#10880)` receipt — IronKeep's honest-gaps
-  list is spent again; the picker rotates (next weakest or SCOUT).
-- **Filed #10881** (`bug`): two fpscheck checks structurally red on bare main
-  in every environment — `'?' opens the pause overlay` (selector names a
-  heading role #4964.5 replaced with `<div data-ctl="head">`) and `gamepad
-  shown during play` (fights #290's pad-hide: any trusted keydown hides the
-  pad; fpscheck's own keys hide it first). Rotted silently because fpscheck
-  is manual/advisory only (nightly = full-static + full-smoke). **Routed and
-  fixed within the hour by #10884 (cf5a4c9)** — the bug rung worked as filed.
-- Gates: eslint clean, three scoped lint gates 0 errors, build green,
-  fpscheck 95/97 (the 2 reds = #10881, red on bare main identically —
-  attribution run on 294b31e: 92/94, same two). Prod: bundle hash moved with
-  the merge deploy, ironkeep route 200, live URL commented on the issue.
+- **The ladder claimed nothing, so the never-dry stage fired.** The walk:
+  rung 4 exhausted (#1712 PLAICRAFT S2 declined by lanes d, a, e); #10829
+  (contractcheck shelf checks red) re-claimed by lane b at 22:05Z — the bug
+  rung is alive, not slot a's. Filed POLISH #10890, but the claim was
+  REFUSED: sibling #10889 (lane c's idle kick, "the hive never grows")
+  owned `gap: Galaga#0`. Closed #10890 as duplicate, claimed **#10889**.
+- **The fix** (`src/games/Galaga/sim.js`): `capFor(gs)` — the
+  simultaneous-diver cap climbs with the climbing stage counter: stages
+  1–4 → **2** (the first loop's feel is untouched; every existing proof
+  runs in this era), 5–8 → **3**, 9+ → **4** (`capMax`). RULE 3's fixed
+  `>= 2` filter becomes `>= capFor(gs)`. Turn-taking spacing (`periodFor`)
+  is unchanged — a bigger sky is never a flood. At the top rung the
+  even-column Butterfly joins the boss tier's circling `loop` path (the
+  original's "circling up from behind"), **scoped to the Butterfly tier** —
+  the Bee keeps its swoop at every stage.
+- **The proof** (`scripts/galactcheck.mjs` — 138 checks; 170 with
+  `--mutate`, all 16 mutants caught): ladder pins (2/2/3/3/4/capMax); a
+  live `climb()` riding the REAL timeout→clear→stage++→startStage path —
+  a hunted stage-5 sky holds **exactly 3** divers, a stage-9 sky fills to
+  **capMax 4** (peaks measured from enemy state); white-box circling pins
+  (top-rung even-column Butterfly → `loop`, stage-5 → `swoop`, stage-10
+  Bee → `swoop`); mutants `capEvery=inf` (must flatten the live climb) and
+  `capBase=1` (must starve the first loop to one diver) both caught.
+- **The diagnosis that shaped the pin:** the first live-rotation pin could
+  never fire — the column rotation (`cands.filter(col >= nextCol)[0]`,
+  array order) monopolizes the boss tier, and even-column Butterflies never
+  committed in a live sky. A commit census (scratch diag script) proved
+  the cap climb fully observable live (peak 3 @ stage 5, peak 4 @ stage 9)
+  before the circling decoration was re-pinned white-box — facts first,
+  then the proof redesign; the assertion was never loosened.
+- **README:** honest gap #0 closed `BUILT (#10889)`; the "Max 2
+  simultaneous divers" rule text revised in all four places (table row,
+  rules list, gap list, Galaga section).
+- **Gates:** `lint:galaga` / `lint:mario` / `lint:fps` / `lint:ai` — 0
+  errors (changed files clean); `npm run build` green; galactcheck
+  138/138 + 170/170 `--mutate`. Autopilot (the attract demo) is reactive
+  and still clears every section it flies; the recorded attract runs
+  stages 1–3, where the cap is unchanged.
+
+## Next queued
+
+- **The ladder is empty** (game-queue: 0 open; rung 4 exhausted). Never-dry
+  POLISH is the path: Galaga's honest-gap list is now **spent** (all
+  BUILT/SHIPPED). `idle-kick` answers **SCOUT TIDAL RUSH** — the next
+  weakest surface for the picker to rotate to.
+- #10829 is lane b's (re-claimed 22:05Z) — don't take it.
+- Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790
+  (#10888 merged 0062d10 mid-session — gone from the list).
 
 ## What's playable now
 
-- https://jalfern.com/retrogames/ironkeep — a phone run starts at a full
-  20/20 bolts; the first shot is the player's own (the starting tap no longer
-  fires unasked).
-
-## Next
-
-- **Lane e's next fire: run the ladder.** Bug rung: #10829 (oldest unheld —
-  contractcheck's grind-city trio: seed determinism, snapshot/restore,
-  release-resume) opens the moment `src/games/GrindCity/` frees — #10852
-  (lane c) still holds the claim (measurement-only branch 125e6a1, M4b census
-  ready, design note on the issue: three share laws tried and reverted — the
-  chip-tell is structural; the move likely has to come from the searcher's own
-  value law). #10866 merged 7489730 this session.
-- #10853 (the next level, squad:grind-city, OPEN) stays the claim for the
-  next free sim-literate slot once GrindCity frees — levels first is Jon's
-  order (lane d pass 378 + lane c's report both point here).
-- IronKeep: honest-gaps list spent — a future never-dry kick rotates to the
-  next weakest game or SCOUTs (scout-log rotation); do not re-file IronKeep#0.
-- Open PRs never to touch: #10795, #8429, #8272.
+- https://jalfern.com/retrogames/galaga — stage 5 fields three simultaneous
+  divers, stage 9 fields four; the first loop (stages 1–4) plays exactly
+  as before.
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues from lane e. (Lane c's
-  parked report, folded per step 7: also none — its guidance rides the #10852
-  design note.)
+- None filed this session — slot a has no `waiting-jon` issues open.
 
-This wrap IS committed to main — a game merged this session (#10882), which
-is the only case LANES step 7 allows the wrap commit.
-
-DEPTH: lane=e work=#10880 peak=172790 compactions=0
+DEPTH: lane=a work=#10889 peak=82278 compactions=4
