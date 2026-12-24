@@ -31400,6 +31400,78 @@ const WORDS62 = {
         `bed=${BEDS3.r0}–${BEDS3.r1} plants=${PLANTS3.length} inBed=${inBedS3} west=${westS3} lip=${lipS3} hueS=${hueS3}`)
 }
 
+// ── #10512 slice 4 — TRAFFIC WEARS BODIES ──
+// The moving half of the vehicle bill: the ring's six cars and the outer
+// shuttles rode two code-drawn boxes each (makeCarMesh — body + cab,
+// sun-faded hue, #8519's shadow seat) while slice 1 dressed the curb with
+// the shelf's sedan/taxi/hatchback GLBs. The fleet now rides the same three
+// bodies through the street's own loader — kinds cycling by fleet index
+// exactly like the parked cars, the code box staying as the fallback until
+// the fetch lands — and a −0.30 drop (dy) lands the GLB's wheels (its
+// origin, probe-verified: length along local Z, base at the wheels) on the
+// band's own 0.02 plane from the pose's y 0.32: 0.32 − 0.30 = 0.02. The box
+// chassis' float stays the fallback's own read. Draw-only: the sim hears
+// zero bytes and no new collider joins — traffic keeps its ghost lanes (the
+// issue's scope law: collision only as solid as the existing furniture).
+// Zero new pulls: the three car GLBs are the shelf's own, the budget stays
+// at its 98.4% ratchet. Prove-red: MUT=trafficoff drops the swap join — the
+// wire row's anchors fall to zero.
+{
+    const artRawT4 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRawT4 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: drop the fleet's swap join — the traffic returns to boxes
+    const artMutT4 = MUT === 'trafficoff'
+        ? artRawT4.replace('swapStreetProps(trafficSwaps)', 'void 0')
+        : artRawT4
+    const nT4 = (s, sub) => s.split(sub).length - 1
+    ok('#10512 slice 4 the traffic law — the fleet that streams past on the line wears the shelf\'s own bodies: the ring\'s six cars AND the outer shuttles register for the street loader\'s swap (trafficSwaps — kinds cycling sedan/taxi/hatchback by fleet index, the parked cars\' own mapping), the code-drawn box stays the fallback, and the −0.30 dy lands the GLB\'s wheels on the band\'s 0.02 plane from the pose\'s y 0.32 (0.32 − 0.30 = 0.02 — probe: the GLBs run their length along local Z, the wheels at the origin, ×4.3 the 1.8 × ~4.0 m slab the parked cars wear); one sun shapes the swapped bodies through the swap chain\'s own shadow seat (#8519 extends to traffic), and the sim hears none of it — no new collider, traffic keeps its ghost lanes; prove-red: MUT=trafficoff drops the swap join and the anchors fall to zero',
+        nT4(artMutT4, 'swapStreetProps(trafficSwaps)') === 1
+        && nT4(artMutT4, 'trafficSwaps.push') === 2
+        && nT4(artMutT4, 'dy: -0.3') === 2
+        && nT4(artMutT4, 'if (dy) clone.position.y = dy') === 1
+        && nT4(artMutT4, 'life.cars.push') === 1
+        && nT4(artMutT4, 'life.outCars.push') === 1
+        && !/carPose|outCarPose|OUT_LANES|CARS/.test(simRawT4),
+        `join=${nT4(artMutT4, 'swapStreetProps(trafficSwaps)')} pushes=${nT4(artMutT4, 'trafficSwaps.push')} dy=${nT4(artMutT4, 'dy: -0.3')} dropLaw=${nT4(artMutT4, 'if (dy) clone.position.y = dy')} simClean=${!/carPose|outCarPose|OUT_LANES|CARS/.test(simRawT4)}`)
+
+    // the runtime row — the fleet the swap registers answers its own law: the
+    // ring wears six, every pose rides at the y 0.32 the −0.30 dy drops onto
+    // the band's 0.02 plane (the arithmetic the wire row's anchor promises,
+    // four clocks deep per car), and the outer shuttles keep the same y — the
+    // whole fleet wears bodies at the road's own height
+    const ctxT4 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDocT4 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctxT4 }), createElementNS: () => ({ addEventListener() {}, removeEventListener() {} }) },
+        configurable: true, writable: true,
+    })
+    const AMBT4 = await import('../src/games/GrindCity/ambience.js')
+    const DY_T4 = -0.3, BAND_T4 = 0.02
+    let seatedT4 = 0, clocksT4 = 0
+    for (let j = 0; j < AMBT4.CARS.length; j++) {
+        for (const t of [0, 37.5, 91.25, 160]) {
+            clocksT4++
+            if (Math.abs(AMBT4.carPose(j, t).y + DY_T4 - BAND_T4) < 1e-9) seatedT4++
+        }
+    }
+    let outT4 = 0, outSeatedT4 = 0
+    for (let j = 0; j < AMBT4.OUT_LANES.length; j++) {
+        outT4++
+        if (Math.abs(AMBT4.outCarPose(j, 44.5).y + DY_T4 - BAND_T4) < 1e-9) outSeatedT4++
+    }
+    ok('#10512 slice 4 runtime — the fleet the swap registers answers its own law: the ring wears six cars, every pose rides at the y 0.32 the −0.30 dy drops onto the band\'s 0.02 plane (0.32 − 0.30 = 0.02 — the wheels seated, four clocks deep per car), and the outer shuttles keep the same y — the whole fleet wears bodies at the road\'s own height',
+        AMBT4.CARS.length === 6
+        && seatedT4 === clocksT4
+        && clocksT4 === 24
+        && outT4 >= 6
+        && outSeatedT4 === outT4,
+        `fleet=${AMBT4.CARS.length} seated=${seatedT4}/${clocksT4} outer=${outT4} outerSeated=${outSeatedT4}`)
+    Object.defineProperty(globalThis, 'document', { value: prevDocT4, configurable: true, writable: true })
+}
+
 // ── #9513 — THE CORRIDOR GETS ITS STREET: the surrounds law ──
 // The scout round (222) read the stage-1 run at eye level: the corridor the
 // line ACTUALLY rides — the gap-lane shoulders the drop-in roll crosses, the

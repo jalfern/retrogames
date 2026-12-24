@@ -4158,7 +4158,12 @@ function loadStreetProps() {
 function swapStreetProps(entries) {
     loadStreetProps().then((props) => {
         if (!props) return
-        for (const { grp, kind, i } of entries) {
+        // #10512 slice 4 — entries may carry `dy`: the clone's own y drop in
+        // group-local units. The traffic fleet's groups ride at the pose's
+        // y 0.32; the GLB's wheels sit at its origin, so dy = -0.3 lands them
+        // on the band's 0.02 plane. Every other kit passes no dy and keeps
+        // the group origin exactly.
+        for (const { grp, kind, i, dy } of entries) {
             const id = kind === 'bench' ? 'bench_city'
                 : kind === 'bin' ? (i % 2 ? 'trash_b' : 'trash_a')
                     : kind === 'hydrant' ? 'fire_hydrant'
@@ -4178,6 +4183,7 @@ function swapStreetProps(entries) {
             const clone = props[id].clone(true)
             clone.userData.library = id // the probe counts swapped street props by this tag
             clone.scale.setScalar(STREET_PROP_SCALE[id])
+            if (dy) clone.position.y = dy   // #10512 slice 4 — the traffic's wheel seat
             // #8519 — library props arrive with no shadow setup: the bench,
             // bin and hydrant cast and catch like everything else on the
             // street, so they sit ON the concrete instead of hovering over it.
@@ -7024,19 +7030,30 @@ export function buildLife(scene) {
         grp.traverse((o) => { if (o.isMesh) o.castShadow = true })
         return grp
     }
-    CARS.forEach((c) => {
+    // #10512 slice 4 — THE TRAFFIC WEARS BODIES: the fleet registers for the
+    // street loader's swap, the parked cars' own chain — sedan/taxi/hatchback
+    // cycling by fleet index (the ring six first, then the outer shuttles),
+    // the code-drawn box staying as the fallback until the fetch lands. dy
+    // drops the GLB's wheels (its origin, probe-verified) from the pose's
+    // y 0.32 onto the band's 0.02 plane; the box chassis' float is the
+    // fallback's own read, untouched.
+    const trafficSwaps = []
+    CARS.forEach((c, i) => {
         const grp = makeCarMesh(CAR_HUES[c.hue % CAR_HUES.length])
         scene.add(grp)
         life.cars.push({ g: grp })
+        trafficSwaps.push({ grp, kind: 'car', i, dy: -0.3 })
     })
     // #8729 inc 3 — traffic beyond the ring road: the outer shuttles on the
     // grid's own avenues (ambience.js computed the clean spans; the poses are
     // the tram's law — run it, flip, run it back).
-    OUT_LANES.forEach((c) => {
+    OUT_LANES.forEach((c, j) => {
         const grp = makeCarMesh(CAR_HUES[c.hue % CAR_HUES.length])
         scene.add(grp)
         life.outCars.push({ g: grp })
+        trafficSwaps.push({ grp, kind: 'car', i: CARS.length + j, dy: -0.3 })
     })
+    swapStreetProps(trafficSwaps)
     // #8320 slice 2 — the tram cars: boxy bodies on the east corridor, window
     // band, skirt, roof, a pantograph Z reaching the trolley wire, dark
     // bogies. Length runs along z, like the cars' own axes.
