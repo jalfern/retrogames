@@ -160,6 +160,19 @@ function newCanvas() {
 }
 
 // the shared bones: brick wall, floor slabs, the keeper's door, wall shadow
+//
+// The wall's carved-stone light model (#10897 art pass): the floor already had
+// this care — lit lip, foot-sheen, grain — but the wall, the keep's largest
+// mass, was one hash-chosen tone per brick: a flat fill (ART.md rule 3). Now
+// every brick wears the era's three-tone shading — a lit top lip where the
+// light rakes it, the body, a shadowed foot where the course below casts —
+// plus sparse deterministic grain, so the masonry reads carved, not printed.
+const BRICK_SHADES = [
+    { body: '#333947', lit: '#3f4657', foot: '#272c39' },   // sunk course
+    { body: STONE, lit: '#485061', foot: '#2c3240' },       // body course
+    { body: STONE_L, lit: STONE_H, foot: STONE },           // raised course
+]
+
 function paintBricks(g) {
     g.fillStyle = STONE_D
     g.fillRect(0, 0, W, GROUND_Y)
@@ -168,9 +181,20 @@ function paintBricks(g) {
         for (let c = -1; c * 16 + off < W; c++) {
             const x = c * 16 + off, y = r * 8
             const hsh = brickHash(r, c)
-            g.fillStyle = hsh > 0.86 ? STONE_L : hsh > 0.5 ? STONE : '#333947'
+            const sh = BRICK_SHADES[hsh > 0.86 ? 2 : hsh > 0.5 ? 1 : 0]
+            g.fillStyle = sh.body
             g.fillRect(x + 1, y + 1, 14, 6)
-            if (hsh > 0.93) { g.fillStyle = STONE_H; g.fillRect(x + 2, y + 1, 3, 1) }  // chipped highlight
+            g.fillStyle = sh.lit                        // the lit top lip
+            g.fillRect(x + 1, y + 1, 14, 1)
+            g.fillStyle = sh.foot                       // the shadowed foot
+            g.fillRect(x + 1, y + 6, 14, 1)
+            // grain — a speck or two per brick, deterministic like the rest
+            const hgr = brickHash(r + 200, c * 3 + 7)
+            if (hgr > 0.62) {
+                g.fillStyle = hgr > 0.88 ? sh.lit : sh.foot
+                g.fillRect(x + 3 + Math.floor(hgr * 10), y + 3, 1, 1)
+            }
+            if (hsh > 0.93) { g.fillStyle = STONE_H; g.fillRect(x + 2, y + 2, 3, 1) }  // chipped highlight
             if (hsh < 0.06) { g.fillStyle = STONE_D; g.fillRect(x + 9, y + 4, 4, 2) }  // soot
         }
     }
@@ -299,7 +323,11 @@ function buildBackground() {
     const g = cv.getContext('2d')
 
     paintBricks(g)
-    g.fillStyle = 'rgba(248,168,0,0.10)'   // firelight wash — the warm hall
+    // firelight wash — the warm hall. Faint, as the look page promises: at 0.10
+    // the flat amber collapsed the hue-220 cold stone into olive-brown and the
+    // wall lost Graymount's identity (#10897 art pass); the torch pools below
+    // carry the firelight, the wash only warms it.
+    g.fillStyle = 'rgba(248,168,0,0.06)'
     g.fillRect(0, 0, W, GROUND_Y)
     // firelight pools under the two torches (#8127): a five-percent wash is a
     // whisper — the pools are the firelight the look page promises on the wall
