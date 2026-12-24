@@ -7,10 +7,13 @@
   HELP! from the top.
 - **Technique:** chunky pixel sprites on the fixed 224×256 world, nearest-
   neighbour upscale; every texture generated in code, no assets.
-- **Palette and light:** night site — a graded sky within a step of black so
-  the red girders and cyan ladders keep every bit of contrast, a sodium glow
-  at the site floor. Light reads from ABOVE on the steel (lit flange edge over
-  shadowed web over deep bottom flange) and from the LEFT on the ladders.
+- **Palette and light:** night site — a graded sky (a visible zenith-to-horizon
+  step, kept dark enough that the red girders and cyan ladders keep every bit
+  of contrast) and a sodium pool at the site floor the skyline and crane
+  silhouette against. Revised in the #10661 art pass: the first grade sat below
+  the perceptual threshold at play scale, so the site read as void. Light reads
+  from ABOVE on the steel (lit flange edge over shadowed web over deep bottom
+  flange) and from the LEFT on the ladders.
 - **The one thing that gets real care:** the girder stack — every 8 px segment
   is lit edge / flange body / shadowed web / shadow line / deep bottom flange
   with a bolted joint and a rivet head, so the steel reads as structure at
