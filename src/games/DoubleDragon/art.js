@@ -2180,15 +2180,30 @@ export function drawGrabPrompt(ctx, p, camX) {
     const sx = Math.round(p.x - camX)
     if (sx < -40 || sx > W + 40) return
     const s = 'MASH KICK!'
-    // y-46: the HELP! talk-box zone — clear of the holder's wound bank
-    // (enemy HP sits at sy-31, #9091) and of the fighter's own crown
-    // Clamped inside the street: the camera rests at 0 near the spawn end,
-    // so a seat grabbed at the left edge (the wave-0 thug walks into an idle
-    // Billy at his spawn) would otherwise center the lesson off-screen —
-    // "ASH KICK!" — and the one word that teaches the escape halves.
+    // #10694: the grab lesson wears the street's own ink. Bare white glyphs
+    // were the weakest-contrast word on the screen, and #2897's phone law
+    // says a static 1px sliver downscales away — so the lesson gets the
+    // HELP! talk-box treatment: dark ring, cream paper, dark-red ink, the
+    // box's 2-frame wobble (off the seat's own state clock), tail pointing
+    // at the thrashing body. y-47 keeps the box clear of the holder's wound
+    // bank (enemy HP sits at sy-31, #9091). Clamped inside the street: the
+    // camera rests at 0 near the spawn end, so a seat grabbed at the left
+    // edge (the wave-0 thug walks into an idle Billy at his spawn) would
+    // otherwise center the lesson off-screen — "ASH KICK!" — and the one
+    // word that teaches the escape halves.
     const tw = textWidth(s, 1)
-    const lx = Math.max(4, Math.min(Math.round(sx - tw / 2), W - 4 - tw))
-    labelOut(ctx, s, lx, Math.round(p.y) - 46, '#fff', 1)
+    const bw = tw + 10
+    const j = (Math.floor((p.stateT || 0) / 4) % 2 ? 1 : -1)
+    const bx = Math.max(2, Math.min(sx - Math.round(bw / 2) + j, W - bw - 2))
+    const by = Math.round(p.y) - 47
+    const tx = Math.max(bx + 2, Math.min(sx - 2, bx + bw - 7))
+    ctx.fillStyle = '#241c14'
+    ctx.fillRect(bx - 1, by - 1, bw + 2, 13)
+    ctx.fillRect(tx, by + 11, 5, 3)
+    ctx.fillStyle = '#f4f1e4'
+    ctx.fillRect(bx, by, bw, 11)
+    ctx.fillRect(tx + 1, by + 11, 3, 2)
+    label(ctx, s, bx + 5, by + 2, '#7a1e2e', 1)
 }
 
 function drawFighter(ctx, b, camX, pal, props) {
