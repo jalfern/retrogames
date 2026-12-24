@@ -14,7 +14,9 @@ The arcade's scripted-swarm shooter (route `/galaga`). 224×288, fixed 60 Hz,
 - **Palette and light:** deep-space void `#0d0828→#040309` with violet/indigo
   nebula wisps (never warm — the bee palette and pixel probes own the warm
   band). Carriers: hull white `#f4f4ff`, bee gold/orange, thruster cyan
-  `#59f7ff`. Light source is the ships themselves (thrusters, canopy glass);
+  `#59f7ff`. The bonus set (stage 4+ pulse) adds three bands the winged cast
+  does not own: crimson scorpion, violet stingray, magenta galaxian with a
+  white-hot core. Light source is the ships themselves (thrusters, canopy glass);
   there is no ground and no sun.
 - **The one thing that gets real care:** the hero's exhaust (#8417) — a tiered
   plume that runs longer on the bright thruster frame, leans against travel,
@@ -131,10 +133,20 @@ and the bar in docs/ART.md — what a player would notice is missing or wrong:
    paired with a boss at stage build, the pair dives together, the boss shot
    mid-dive frees the pod, and shooting the captive pays the flat 500/1,000
    and drops nothing.
-6. **No transforms.** From stage 4 the original pulses a bee out of formation
-   into a three-ship bonus set (scorpions / stingrays / Galaxian flagships,
-   1,000/2,000/3,000 for the set). With the loop endless, stage 4+ exists and
-   the transform simply is not there.
+6. ~~**No transforms.**~~ SHIPPED (#10768 item 2): from stage 4 the hive pulses
+   its front line out of formation — once per stage, at the first tick past pt
+   300 where the three row-0 bees nearest the field centre (cols 3–5) are all
+   holding — along a synchronized break-off arc (the `pulse` path), each
+   transformed at the path's midpoint into the three-ship bonus set: scorpion
+   (1,000) / stingray (2,000) / galaxian (3,000), left to right. The set pays
+   its flat rungs — no additive dive bonus, the issue gives one number per
+   ship — and the galaxian tier arrives armored (hp 2). A Challenging Stage
+   carries no formation: neither pulses. Each rung owns a band and a silhouette
+   the winged cast does not have — crimson pincers and a curling stinger, a
+   violet glide-disk with a barbed tail, a magenta dart with a white-hot core —
+   in the same rim→face→sheen stroke language. `galactcheck`'s TRANSFORM
+   section pins the gate, the set order, the seating, one-pulse-per-stage, the
+   rungs and the armor, with four mutants of its own.
 7. ~~**The roster and score table are ours.**~~ SHIPPED (#10768): the
    Butterfly (Ulysses) tier is in the hive from the second convoy script on
    (jade wings, the bee's flap cadence — 80/160), and the mid-tier boss pays
@@ -148,7 +160,7 @@ and the bar in docs/ART.md — what a player would notice is missing or wrong:
 
 ```bash
 npm run galactcheck          # Node: paths, live audit, tree, chain, mutants (~2 s)
-npm run galactcheck -- --mutate   # + 10 mutants that MUST die
+npm run galactcheck -- --mutate   # + 14 mutants that MUST die
 npm run galactplay           # Chrome, real keys (needs `npm run dev`)
 npm run lint:galaga
 ```

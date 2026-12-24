@@ -286,6 +286,129 @@ const GalagaGame = () => {
             ctx.fillStyle = '#8fffc2'; ctx.fillRect(x - 1, y - 6, 1, 2)    // thorax sheen
             ctx.fillStyle = '#ff5d5d'; ctx.fillRect(x - 1, y + 1, 2, 2)    // danger tail (family)
         }
+        // THE BONUS SET (#10768 item 2): the stage 4+ pulse turns front-line bees
+        // into scorpion / stingray / galaxian. Each rung owns a band and a silhouette
+        // the winged cast does not have — no bee-gold, no boss-blue, no butterfly-jade:
+        // crimson arthropod, violet glide-disk, magenta dart — all in the same integer
+        // fillRect rim→face→sheen stroke language (#3384) with the family's red danger
+        // tail, so the set reads as one family and three distinct prizes.
+        // Scorpion rung (1,000): a crimson arthropod with NO wings — two pincer arms
+        // that open and close on the family 3-beat cadence (#5907), a banded
+        // carapace, four leg nubs, and a segmented tail curling off-centre into the
+        // family's red stinger. The pincers are the silhouette: nothing else on the
+        // field has a grip.
+        const drawScorpion = (x, y, f) => {
+            const beat = Math.floor((f % 21) / 7)   // 0 open → 1 mid → 2 closed
+            const spread = beat === 0 ? 1 : 0       // the open beat reaches 1px wider
+            for (const s of [-1, 1]) {
+                // arm — a dark segment from the carapace shoulder out to the claw
+                ctx.fillStyle = '#38090e'
+                ctx.fillRect(s < 0 ? x - 5 : x + 3, y - 6, 2, 2)
+                // claw — two prongs over a 1px grip gap; the tips carry the sheen
+                const outer = s < 0 ? x - 8 - spread : x + 6 + spread
+                const inner = s < 0 ? x - 6 : x + 4
+                ctx.fillStyle = '#38090e'
+                ctx.fillRect(outer, y - 9, 2, 2)            // outer prong
+                ctx.fillRect(inner, y - 9, 2, 2)            // inner prong
+                ctx.fillRect(s < 0 ? x - 8 - spread : x + 4, y - 7, 5 - spread, 1) // palm
+                ctx.fillStyle = '#ff9d7a'
+                ctx.fillRect(outer, y - 9, 1, 1)            // prong tips catch the light
+                ctx.fillRect(s < 0 ? inner + 1 : inner, y - 9, 1, 1)
+            }
+            // carapace — the rim→face→sheen plate, two dark eyes flanking the sheen
+            plate(x - 3, y - 5, 6, 6, '#38090e', '#e0452e', '#ff9d7a')
+            ctx.fillStyle = '#1c0508'
+            ctx.fillRect(x - 2, y - 4, 1, 1); ctx.fillRect(x + 1, y - 4, 1, 1)
+            // legs — one dark nub per side, low on the carapace
+            ctx.fillStyle = '#38090e'
+            ctx.fillRect(x - 4, y - 2, 1, 1); ctx.fillRect(x + 3, y - 2, 1, 1)
+            ctx.fillRect(x - 4, y, 1, 1); ctx.fillRect(x + 3, y, 1, 1)
+            // abdomen — alternating bands over the dark gap (the bee's band language)
+            ctx.fillStyle = '#e0452e'; ctx.fillRect(x - 2, y + 1, 4, 1)
+            ctx.fillStyle = '#1c0508'; ctx.fillRect(x - 2, y + 2, 4, 1)
+            ctx.fillStyle = '#e0452e'; ctx.fillRect(x - 2, y + 3, 4, 1)
+            // tail — two segments curling off-centre to the right, then the red stinger
+            ctx.fillStyle = '#e0452e'
+            ctx.fillRect(x - 1, y + 4, 2, 1)
+            ctx.fillRect(x, y + 5, 2, 1)
+            ctx.fillStyle = '#ff5d5d'; ctx.fillRect(x + 1, y + 6, 2, 2)
+            ctx.fillStyle = '#1c0508'; ctx.fillRect(x + 2, y + 8, 1, 1)
+        }
+        // Stingray rung (2,000): a violet glide-disk — no flap at all, the wings
+        // UNDULATE on a 2-beat (tips ride high on the spread beat, droop 1px on the
+        // tuck), the disk is a rim→face→sheen diamond, two cephalic horns front the
+        // nose, and the tail trails into the family's red barbed stinger. The flat
+        // wide silhouette is nothing else on the field owns.
+        const RAY_ROWS = [[-4, 6], [-3, 12], [-2, 16], [-1, 18], [0, 16], [1, 10], [2, 4]]
+        const drawStingray = (x, y, f) => {
+            const beat = Math.floor((f % 14) / 7)   // 0 spread → 1 tucked (a 2-beat glide)
+            for (const [dy, w] of RAY_ROWS) {
+                ctx.fillStyle = '#22084a'
+                ctx.fillRect(x - (w >> 1), y + dy, w, 1)
+            }
+            for (const [dy, w] of RAY_ROWS) {
+                if (w < 6) continue
+                ctx.fillStyle = '#8a4adf'
+                ctx.fillRect(x - (w >> 1) + 1, y + dy, w - 2, 1)
+            }
+            ctx.fillStyle = '#d9b8ff'                       // sheen along the top face row
+            ctx.fillRect(x - 5, y - 3, 10, 1)
+            // wingtips — the droop IS the motion: the tip blocks ride 1px low on the tuck
+            for (const s of [-1, 1]) {
+                ctx.fillStyle = '#22084a'
+                ctx.fillRect(s < 0 ? x - 10 : x + 8, y - 1 + beat, 2, 2)
+                ctx.fillStyle = '#d9b8ff'
+                ctx.fillRect(s < 0 ? x - 10 : x + 9, y - 1 + beat, 1, 1)
+            }
+            // cephalic horns — two dark blocks fronting the nose, sheen on the tips
+            ctx.fillStyle = '#22084a'
+            ctx.fillRect(x - 3, y - 7, 2, 3); ctx.fillRect(x + 1, y - 7, 2, 3)
+            ctx.fillStyle = '#d9b8ff'
+            ctx.fillRect(x - 3, y - 7, 1, 1); ctx.fillRect(x + 2, y - 7, 1, 1)
+            // eyes — sheen dots on the disk's top face, flanking the horns
+            ctx.fillStyle = '#d9b8ff'
+            ctx.fillRect(x - 1, y - 4, 1, 1); ctx.fillRect(x, y - 4, 1, 1)
+            // tail — a thin violet line trailing into the family's red barbed stinger
+            ctx.fillStyle = '#8a4adf'; ctx.fillRect(x, y + 3, 1, 2)
+            ctx.fillStyle = '#ff5d5d'; ctx.fillRect(x - 1, y + 5, 2, 2)
+            ctx.fillStyle = '#12042a'; ctx.fillRect(x - 1, y + 7, 2, 1)
+        }
+        // Galaxian flagship rung (3,000): the proudest hull on the field — a magenta
+        // dart with a tall sheened core, swept-back wing blades stepping down and out
+        // on the family flap cadence (they settle 1px on the tuck, #5907), a white-hot
+        // pulse core in the Flagship's own emitter blink (the flag's cadence, the set's
+        // colour), and the family's red danger tail. It takes two hits (CFG.hp 2): the
+        // sprite is armored because the ship is.
+        const drawGalaxian = (x, y, f) => {
+            const beat = Math.floor((f % 21) / 7)
+            const settle = beat === 2 ? 1 : 0
+            // wing blades — four 2x2 steps sweeping down-and-out per side
+            for (const s of [-1, 1]) {
+                const steps = [[3, -6], [5, -4], [7, -2], [9, 0]]
+                for (const [out, dy] of steps) {
+                    const bx = s < 0 ? x - out - 1 : x + out
+                    const by = y + dy + settle
+                    ctx.fillStyle = '#4a0d3d'
+                    ctx.fillRect(bx, by, 2, 2)
+                    ctx.fillStyle = '#d43aa8'
+                    ctx.fillRect(s < 0 ? bx + 1 : bx, by, 1, 1)   // face on the core side
+                }
+                ctx.fillStyle = '#ffb8ee'                          // the tip blade catches light
+                ctx.fillRect(s < 0 ? x - 10 : x + 10, y + 0 + settle, 1, 1)
+            }
+            // core column — the rim→face→sheen plate, tall and narrow
+            plate(x - 2, y - 8, 5, 10, '#4a0d3d', '#d43aa8', '#ffb8ee')
+            ctx.fillStyle = '#ffb8ee'; ctx.fillRect(x - 1, y - 9, 2, 1)   // nose tip
+            ctx.fillStyle = '#260620'
+            ctx.fillRect(x - 1, y - 6, 1, 1); ctx.fillRect(x + 1, y - 6, 1, 1) // eyes
+            // pulse core — the flag's emitter blink in a dark socket, white-hot centre
+            ctx.fillStyle = '#260620'; ctx.fillRect(x - 1, y - 4, 3, 4)
+            ctx.fillStyle = f % 24 < 12 ? '#ffffff' : '#ffb8ee'
+            ctx.fillRect(x, y - 3, 1, 2)
+            // danger tail — the family's, over a dark tip
+            ctx.fillStyle = '#ff5d5d'; ctx.fillRect(x - 1, y + 2, 2, 3)
+            ctx.fillStyle = '#260620'; ctx.fillRect(x - 1, y + 5, 2, 1)
+        }
         // The rescue pod IS the captured fighter falling home: the player's own hull
         // grammar (same rows family, red spine, cyan canopy) at fall scale, with the
         // captive's blink cadence turned friendly-cyan on the canopy and a two-frame
@@ -506,6 +629,9 @@ const GalagaGame = () => {
                 else if (e.kind === 'butterfly') drawButterfly(e.x, e.y, tk)
                 else if (e.kind === 'boss') drawBoss(e.x, e.y, tk)
                 else if (e.kind === 'flag') drawFlag(e.x, e.y, tk)
+                else if (e.kind === 'scorpion') drawScorpion(e.x, e.y, tk)
+                else if (e.kind === 'stingray') drawStingray(e.x, e.y, tk)
+                else if (e.kind === 'galaxian') drawGalaxian(e.x, e.y, tk)
                 else drawCaptive(e.x, e.y, tk)
             }
             ctx.fillStyle = '#fff7c9'
