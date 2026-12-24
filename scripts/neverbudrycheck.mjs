@@ -723,6 +723,26 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!parseGaps(read('src/games/Galaga/README.md')).some((g) => /No Challenging Stage/i.test(g)),
         '#10767: Galaga\'s shipped challenge-stage bullet declines on the real README — phantom 2 of 2 can never re-enter, so weakestStage no longer scores the phantoms as GALAGA gaps')
 }
+// ---- #10800: the BUILT phrase window — the fourteenth shape ------------------
+// IronKeep's scout-round-1 receipt (#10782, 2026-12-24) closes its secret-walls
+// bullet with `**Top gap — BUILT in this PR (#10782): one bump-open seam per
+// hall …**`: BUILT and the anchor sit 12 chars apart, so #10767's adjacent
+// `BUILT \(#\d+` missed it — the shipped bullet survived parseGaps as gap 0 and
+// idle-kick answered `KICK IRONKEEP 0 weak` (observed ~15:45Z, forge slot d;
+// the #961/…/#10767 lineage). The window law: `BUILT` + up to four plain words
+// + `(#\d+` declines; the adjacent form, the comma form and the bare-`BUILT (`
+// boundary are pinned above — the window's edges are pinned here, and the real
+// README below.
+{
+    ok(parseGaps('## Honest gaps\n- **No secret walls, no hidden rooms.** Every wall was uniform and solid — **Top gap — BUILT in this PR (#10782): one bump-open seam per hall.**\n').length === 0,
+        '#10800: the interposed-phrase receipt (`BUILT in this PR (#N)`) declines — IronKeep\'s shipped secret-seams bullet must not phantom-kick `KICK IRONKEEP 0 weak`')
+    ok(parseGaps('## Honest gaps\n- **BUILT in the armoury PR (#10782): the seams now open.**\n').length === 0,
+        '#10800 boundary (near edge): four plain words between BUILT and the anchor still decline — the measured window is {0,4}, not {0,3}')
+    ok(parseGaps('## Honest gaps\n- **BUILT on the plan but not the crypt (#7294) — the stair is still dark.**\n').length === 1,
+        '#10800 boundary (far edge): five plain words between BUILT and the anchor is prose, not a receipt — honest work survives')
+    ok(!parseGaps(read('src/games/IronKeep/README.md')).some((g) => /No secret walls/i.test(g)),
+        '#10800: IronKeep\'s secret-walls receipt declines on the real README — the phantom can never re-enter')
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')

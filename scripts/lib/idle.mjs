@@ -298,9 +298,17 @@ export function parseGaps(md) {
     // forms sit mid-bullet inside the bold heading, TidalRush's comma form
     // opens the same paren. The #961 anchor law stands: a bare `BUILT (` with
     // no hash names nothing and stays a gap (neverbudrycheck pins both).
+    // #10800: IronKeep's secret-seams receipt writes `**Top gap — BUILT in this
+    // PR (#10782): …**` — verb and anchor 12 chars apart, so the adjacent form
+    // above missed it and the shipped bullet phantom-kicked `KICK IRONKEEP 0
+    // weak` (observed 2026-12-24 ~15:45Z, forge slot d; the #961/…/#10767
+    // lineage, fourteenth shape). The law widens to a MEASURED phrase window:
+    // `BUILT` + up to four plain words + `(#\d+` declines; five or more words
+    // between verb and anchor is prose and stays a gap (neverbudrycheck pins
+    // the window's both edges and the real IronKeep README).
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
-        && !/BUILT \(#\d+/i.test(g)
+        && !/BUILT(?:\s+[A-Za-z][A-Za-z0-9'’-]*){0,4}\s*\(#[0-9]+/i.test(g)
         && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
         && !/CLOSED by (slice|rung|step|batch|item|shake|sweep)\b/i.test(g)
         && !/\b(CLOSED|FIXED|SHIPPED) by this PR\b[\s\S]{0,12}#\d+/i.test(g)
