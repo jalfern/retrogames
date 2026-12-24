@@ -241,22 +241,24 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 - **(scout 2026-12-24, #10576 round 26) The trade prompt promised a trade the
   press would not keep — SHIPPED (#10576).** The HUD's `A — TRADE AT THE EMBER
-  SHOP` showed whenever the keeper sat inside 26px in ANY direction (#994's
-  live-track proximity), while the press trades with the facing-tile shop npc —
-  `npcNear`'s 14px window on the tile 0.9·TS ahead of the hero. Measured live
-  this round: the hero 20px east of the keeper facing east (the shop building
-  behind him), the prompt in the DOM and `shop: false` after the press on the
-  same frame — the player is promised a trade and answers with a slash clank.
-  The keeper's own halt (`NPC_HALT` 44px) means he is not drifting inside the
-  band, so the lie was purely the facing/radius mismatch between prompt and
-  press. — **CLOSED by #10576**: `sim.js` exports `tradeNpc(sim)` — the shop npc
-  the press would trade with, requires-gate included — and the HUD prompt asks
-  exactly that predicate: it shows where a press trades and stays silent where
-  a press slashes. `emberwoodcheck` gates both halves in node (facing away
-  inside the old band: no promise and no trade; facing him from one tile below:
-  named and traded; the colporter's blade gate rides the predicate) and in a
-  Chrome leg (prompt live at the keeper's live tile, silent eight ticks east
-  inside the old band, re-seated press trades).
+  SHOP` showed inside a **26px** band in ANY direction (#994's live-track
+  proximity), while the press trades with the facing-tile shop npc (`npcNear`'s
+  tier-1: a 14px window on the tile 0.9·TS ahead of the hero) or with any shop
+  npc inside **24px** (the tier-2 close-range catch — "hailed from any side").
+  The two laws left a 2px-wide lying band: a hero 25.8px from the keeper facing
+  away saw the prompt and the press answered with a slash clank (measured live:
+  prompt in the DOM, `shop: false` after the press on the same frame). The
+  keeper's own halt (`NPC_HALT` 44px) means he is not drifting inside the band,
+  so the lie was purely the radius mismatch between prompt and press. —
+  **CLOSED by #10576**: `sim.js` exports `tradeNpc(sim)` — the shop npc the
+  press trades with, both tiers included, requires-gate folded in — and the HUD
+  prompt asks exactly that predicate: it shows where a press trades and stays
+  silent where a press slashes. `emberwoodcheck` gates both halves in node
+  (facing him from one tile below: named and traded; the 24-26 ring facing
+  away: no promise and no trade; inside the 24px catch: hailed from any side;
+  the colporter's blade gate rides the predicate both ways) and in a Chrome leg
+  (prompt live at the keeper's live tile, the press opens the card, four south
+  ticks into the ring: silent and no trade, re-seated: trades).
 
 - **(QA 2026-12-23, #10504) The margin-skirt silhouettes didn't ring the
   screen — SHIPPED (#10504 gap 1).** The look page (#7985) calls for a
@@ -1312,5 +1314,6 @@ inside NPC_HALT (44px) — a probe that aims at his map tile from far away aims
 at a stale tile; read npcs() live and seat off his live position; (2) the
 trade opens on RELEASE (#3148) and only when sim.cool === 0 — a slash's 16-tick
 cool eats the next release, so step idle ticks between press legs; (3) the
-prompt band and the trade window are different predicates by design of the
-bug — gate them together, never one alone.
+press's trade rule is TWO tiers (facing tile 14px, plus a 24px any-side catch,
+#994) while the prompt was a flat 26px — gate the 24-26 ring and the catch
+together, never one alone.
