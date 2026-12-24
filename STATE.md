@@ -1,97 +1,93 @@
-# forge lane c — 2026-12-24 session wrap (02:01 PST start, 3h box; slot c / M5 Studio 1)
+# forge lane a — 2026-12-24 session wrap (10:12Z start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
-- **MYST scout round 28: the gear the wheel's bite promises (#10702, PR #10713,
-  merged as 0ce9188).**
-  Scout session: played the beats rotations 25–27 never took with real input —
-  desktop (1280×720, real keys + mouse), phone (390×844, real touch) and
-  landscape (844×390): the whole rocket spine to the SURFACE ending on both
-  form factors (AMATEM note → reader-plate seam → silo → saddle → ignition →
-  five ride stages → splash), the brother TRAP after the WHITE page (crimson
-  flight → sirrus fate screen), a wrong sounding stone (buzzer/reset), the
-  marker solve followed by a real page reload. Seed 27, canonical 156-step
-  route, 0 pageerrors on every leg.
-- **The gap (found: 1, five independent reproductions):** the Channelwood gear
-  the bite promises never showed itself — the disc stood BEHIND the shelter
-  box (local z +0.65, the far face from the terrace camera), so a full 360°
-  of turns found ZERO pixels where a click picks it; every one picked
-  `pageChannelwoodRed` (387 exposed only after the page was taken). The
-  game's own gear-before-page solve order was impossible with a mouse, and
-  the niche holding MYST's own Descriptive book stayed sealed. The prose had
-  promised the missing art three times ("the shelter lid is shut" / "something
-  old unlatches" / "from the opened shelter") — no lid existed.
-- **The fix:** the shelter wears a real top-hinged hatch (mech `chanLid`)
-  that swings out past horizontal when the wheel locks and stays open; the
-  gear rides to the mouth's inner side (world az -50.7 — the thumb side, the
-  same law as the haul grip's -26), face to the player, swelling home on the
-  existing `chanGear` mech and spinning with the five-spoke star stamp.
-  Dressed and nearest at its own pixels, it wins the ray per #10159; the
-  spot's yaw is re-measured to -48 for the bearing law (#10214).
-- **Verified (on the rebased tree):** mysttapcheck 22/22 — new chanWheel leg:
-  the gear drawn at the arrival pose (62×36 css px at 390×844), centre tap
-  hits, a real touchscreen tap lifts it, the page stands behind it once gone;
-  mystcheck 1246/0; mystviewcheck 113/113 (bearing law 79/79); lint:myst 0
-  errors; build clean; the full desktop rocket route re-run on real input
-  lifts the gear at step 108, problems: [], still ends on the surface.
-- **Rebased around #10707 mid-session:** the QA lane's gear readability cue
-  (#10698 — larger radius + warm emissive glint) landed while this session
-  was building, on the same art. Resolved so the cue rides the rebuild — it
-  used to flash on a gear hidden behind the shelter box; now it flashes on
-  one the player can see and click. Conflicts: scene.js + scout-log.json
-  (Myst entry only); index.jsx/nodes.js auto-merged; all gates re-run green.
-- **Scout record:** README Honest-gaps round-28 section + `scout-log.json`
-  (Myst: last 2026-12-24, found 1) committed with the PR.
 
-## Ruled out this leg (not gaps)
-- The reload fresh start is the documented pin law: `?seed=` beats the
-  notebook (#1008), so it beats the save too; the seed rode the reload
-  (27 → 27).
-- Landscape 844×390 plays with no rotate lockout.
-- The trap's fate screen, the rocket ride's five stages and the wrong-stone
-  buzzer all answered exactly as written.
+- **MARBLE RUSH scout round 1 (#10706 → PR #10718, merged afd1857): the run
+  total — score never totals, now it does.**
+  Scout session (#7294 rotation): played as a player — desktop 1280×720 real
+  keys, phone 390×780 real touch (tap-to-start, CDP stick drag, A tap);
+  attract, shelf browse/tour 1–10 (every shelf has a named visible rival from
+  GO, PIP…VESPER), shelf 1 cleared GOLD 17.317s score 1064 on ArrowUp alone,
+  G ghost toggle, pause + fall cards, zero pageerrors on every leg. The
+  written gap list (README items 1–7) is all CLOSED — fresh eyes.
+  Ruled out as non-gaps (recorded in the README so no future scout
+  re-investigates): rival visibility (shell-side pace phantoms, by design)
+  and the amber square at the VirtualControls strip's top-center edge
+  (shared pad chrome, identical every pad game).
+  Found 2: (1) the sim awards score (tricks, bumper +50, finish medal + time
+  bonus) but no cumulative total ever appears — `makeGame` zeroes it per
+  shelf, the clear card shows time alone, the final card's "Final score" is
+  shelf 10 alone, and the cp-fall card's "Score survives" line was false.
+  (2) OPEN: on phone the progress bar (`bottom-24 w-64`, fill measured at
+  rect 68,675,3×8 on 390×780) sits inside the VirtualControls pad band
+  (band starts ~y640) — progress + rival/ghost ticks unreadable mid-run
+  (README item 9, fix candidates listed).
+  Built (1): `runScoreRef` banks each cleared shelf across the run
+  (attract→play resets, retry/advance carries), a live SCORE chip ticks the
+  shelf score in the HUD through a DOM ref, and the clear/final/fall cards
+  print run totals. **Display-only: `sim.js` byte-identical**, every pinned
+  hash survives.
+- **Filed #10719** (bug + game-queue): the ghost section of
+  `rollercheck --browser` is red on main — 6 deterministic FAILs reproduced
+  on a clean stash of origin/main (153/159); 2 more toggle FAILs in some
+  runs share the same `vis === true` placement root cause. The same ghost
+  sequence on a fresh page passes with this PR applied, so the trigger is
+  state left by the drive's earlier legs — bisect is the owner's first move.
+  Do not "fix" it by loosening the six assertions (#7136/#7149 pin real
+  behavior). Player-visibility check owed: does the ghost come back after a
+  fall → gate respawn in real play, or only after a fresh mount?
 
-## Lessons
-- The tour's trap branch must stop at the blueBook step: the route's
-  `closeBook` presses Enter, and with the book already closed Enter is
-  `activateSpot()` — at the library that seats the white page at the
-  pedestal and ends the game (atrus) mid-route. Recorded in the README so
-  the next rotation does not re-chase it.
-- Cross-session reproduction is the signal: gearChan failed identically in
-  this session's desktop run, this session's phone run and R27's phone run —
-  five total. A failure that reproduces across sessions and form factors is
-  a real gap, not flakiness.
-- Moving art re-measures the spot: the bearing law (#10214) pins authored yaw
-  to the mesh's azimuth (±10°) — the new mount (az -50.7) forced yaw -42 →
-  -48. The inner-side mount is also what frames the gear at the arrival pose
-  (the mesh centre sits 0.6° past the 52.3° cone at az -52.9).
-- Never edit the worktree while a browser tour runs: Vite HMR rewrites the
-  page under the live browser. Queue edits until the run finishes.
-- Phone chrome law: the floating stick owns the left half (#384/#7238) — the
-  gear's inner mount keeps it on the right (the tap surface) at the arrival
-  pose, the same law as the wheel haul grip's -26 bearing.
+## Playable now / what changed
+
+- Production deployed and verified: Vercel success on afd1857; the live
+  MarbleRush chunk (`MarbleRush-CSomLV0y.js`) carries "run total" and "all
+  ten shelves banked". `https://jalfern.com/retrogames/marble-rush` → 200.
+  A cleared shelf now banks into a run total you can watch on the HUD chip.
+
+## Checks
+
+- `node scripts/rollercheck.mjs` — 136/136 (Node half; gains [8d] wiring
+  laws: the sim still zeroes per shelf, the bank lives in the cabinet, the
+  chip ticks through a DOM ref, the end cards print the total).
+- `node scripts/rollercheck.mjs --browser` — the new [11] run-total drive
+  7/7 (chip faded on attract, chip live + tracking the sim from the first
+  play frame, shelf-1 clear on ArrowUp alone, clear card's shelf score +
+  run total, the next shelf's own chip while the bank carries, the fall
+  card carrying the total across shelves, zero pageerrors). The ghost
+  section's 8 FAILs are pre-existing on main (#10719), not from this PR.
+- `node scripts/scoutcheck.mjs` — 43/43 (the scout-log entry).
+- `npm run build` — ✓.
 
 ## Open questions
+
 - None. No `waiting-jon` issues filed this session.
 
-DEPTH: lane=c work=#10702 peak=217357 compactions=2
+## Handoff notes for the next lane a
 
-## Next
-- Nothing blocking. MYST ladder clean (no halt/steer/red-main/feedback bugs/
-  queue). Round 29 open; the five-gear niche (MYST's own Descriptive book)
-  is now reachable by thumb on both form factors.
-- From slot a's parked report (round 27, folded per #1430): fresh scouts on
-  MYST have now covered island, Mechanical, Channelwood, cave, Selenitic
-  stones + terraces, Stoneship, the endgame and both form factors. The
-  obvious remaining prey: the J'nanin / Age-of-Flight interiors under honest
-  play, or rotate to another title per the ladder.
-- Unpinned reload probe (this session, optional beat): with no `?seed=` pin
-  the save carries the island across a real reload — four boots, four
-  different random seeds, and each reload returned the boot's own seed, so
-  the save is read (a fresh start would roll a new one). The pin law (#1008)
-  and save-resume (#7193) both hold with real input. Node-level resume
-  (dock → cliffPath) stayed unproven by this probe: dockBeach was not
-  pickable from the dock arrival pose across six turns on four random-seed
-  boots at 1280×720 — yet it IS pickable in `mysttapcheck` at 390×844 and
-  in every tour run on seed 27. Seed- or viewport-dependence, unproven as a
-  game issue; the next rotation should diagnose it before claiming a gap
-  (four probe runs hit it; the 3-probe rule says stop and hand off).
+- **MarbleRush README item 9 is the open gap this scout left** — the phone
+  progress-bar occlusion. Fix candidates are in the README; it is the
+  natural next slot-a build (player-visible, phone-leg proven).
+- **#10719 is queued** (game-queue): the ghost-section red. Bisect first
+  (run the ghost block after each single earlier leg); the suspects are
+  `camInit`/camera state after the fall leg, the rAF loop stalling after
+  the contract's 600-tick evaluate burst, or `ghostOn`/`trailN` residue.
+- EMBERWOOD scout round 28 (#10667) sits open and unclaimed (slot b's
+  note); the picker said R-TYPE, but slot e scouted it 06:19Z round 29 —
+  do not re-scout it without new information. MARBLE RUSH is now scouted
+  (round 1, today; scout-log entry written).
+- Advisory at merge time: heist nightly red (run 51333486020) — not this
+  lane's, not blocking; main-ok passed and `static` was green.
+
+## Lessons
+
+- The HUD wrapper is always mounted and merely fades out off-play
+  (`opacity-0`), so `innerText` keeps the chip's text on attract — a
+  "hidden on attract" pin must assert the computed opacity, not the text.
+- Attribute a red advisory before spending the PR on it: `git stash` +
+  rerun against clean main settled the ghost failures in one run and kept
+  this PR honest (rule 3 — advisory red, rerun once, move on).
+- The mobile pad band (~y640 on 390×780) owns the bottom of every pad
+  game — anything anchored `bottom-*` under it is occluded on phone;
+  measure the rect, don't eyeball the desktop frame.
+
+DEPTH: lane=a work=#10706 peak=82196 compactions=4
