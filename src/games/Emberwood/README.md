@@ -239,6 +239,23 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-24, #10602 round 27) The gear column never named the bow —
+  SHIPPED (#10602).** The right-hand HUD column is the vale's inventory read:
+  BIG KEY, SHIELD, EMBER BLADE, GALE CHARM and CINDERSTEP each grow a line the
+  moment they are held — but the bow, the weapon that turns A from a slash
+  into a 12-tick draw and spends ARROW on every loose, had no line of its own.
+  Worse, the ARROW count on the left folds in behind `items.bow` (the
+  hudEntries list in index.jsx), so pre-fix the bow announced itself only as
+  ammo: a player holding it saw `ARROW x12` and no weapon named anywhere on
+  the card. Round 27 caught it mid-draw — the draw ring lit (fill 1, lock
+  bright) and the release loosed (arrows 12 -> 11) while the gear column
+  beside the hero read SHIELD / EMBER BLADE and nothing else. — **CLOSED by
+  #10602**: one line, `BOW` in lime-200 (cyan was the bow's own draw-ring
+  vocabulary but GALE CHARM already wears it), folded into the same
+  `hud.items` mask as its siblings. Verified live, no harness grown: the DOM
+  read IS the gate — `[data-hud="right"]` reads the room name alone kitless
+  and gains `BOW` the instant `give({bow})` lands.
+
 - **(scout 2026-12-24, #10576 round 26) The trade prompt promised a trade the
   press would not keep — SHIPPED (#10576).** The HUD's `A — TRADE AT THE EMBER
   SHOP` showed inside a **26px** band in ANY direction (#994's live-track
@@ -1317,3 +1334,47 @@ cool eats the next release, so step idle ticks between press legs; (3) the
 press's trade rule is TWO tiers (facing tile 14px, plus a 24px any-side catch,
 #994) while the prompt was a flat 26px — gate the 24-26 ring and the catch
 together, never one alone.
+
+### Scout round 27 (2026-12-24, #10602, slot a)
+
+Played as a player on desktop (1280x720, real keys) and phone (390x844 +
+844x390, real CDP touch) against the modeled original and docs/ART.md. Three
+driver generations: v1 toured 25 screens clean with every phone leg green
+(attract-with-save, stick walk, ACT-bow hold/release, BOMB chip); v1's
+desktop control legs then turned out to be driver bugs, not game gaps — the
+death block swallows every input until an A-press after RISE_AFTER (90
+ticks), so one early death froze the walk chain, burned the bow's Space edge
+on the revive (hold stayed 0, release answered as a slash) and ran every
+shop leg against a hero that never opened a trade. v3, with safe-town legs
+first and ensureAlive between risky ones, landed everything: the keeper's
+card on real keys (blade bought 500 -> 350, shield 350 -> 270, the
+zero-embers refusal), the colporter's blade gate (heart refused at 350,
+bought at 600 with maxHp 3 -> 4, re-buy refused), the elder's gift (potions
+0 -> 1) and his repeat hint on the full 320-tick message, the desktop bow
+draw (ring fill 1 / locked, release loosed arrows 12 -> 11), the bomb
+(3 -> 2), the gale hold (charge swell + gust fx), the walk chain
+town -> shrine -> wood -> cliffs -> clifftop through the CINDERSTEP warp
+behind the burned face (heart chest + ember crack on top), and the tuskroot
+duel (slash/heal/fx all fire; the hero fell at iteration 10 on hp
+[3,2,3,3,2,3,2,3,2,1,0] — real difficulty data, not a gap).
+
+found: 1 — the gear column's missing BOW line (top gap, bullet above; built
++ shipped the same session). Ruled out by play so round 28 does not re-hunt
+them: ASHFELL is late-game by design — the shrine's north gap is a heart
+door (dr-heart) that `blocked()` keeps solid until `flags.emberTaken`, and
+the spire's (1,9) warps ride the same req, so a fresh hero dying at the
+shrine's wisp line is the vale saying "come back", not a broken exit; the
+death overlay's input swallow is the overlay's own law ("TAP, OR PRESS A,
+TO RISE AGAIN"); the attract card already carries a prominent CONTINUE LAST
+JOURNEY button over PRESS ANY KEY-OR-TAP-TO-BEGIN; the shop's refusal lines
+read in their boxed strip under the panel footer (NOT ENOUGH EMBERS, HEART
+CONTAINER — HEART UP!, YE ALREADY CARRY ...); the heart row draws hero.max
+hearts — a 3-heart read on a bought container was a downscale miscount, the
+code and state agree at 4; the shrine's five enemies are the authored
+gauntlet (the chain crosses it geared). Driver lessons for round 28:
+(1) ensureAlive before ANY control-dependent leg — a dead hero eats input
+and every later leg then reads as a game bug; (2) npcs() is screen-local,
+goto town before reading it; (3) state() carries no message bubble —
+refusal lines need a screenshot, not a poll; (4) CDP taps need >=60ms
+holds or the sim's edge decode misses them; (5) openGame shots are 2x —
+`sips -Z 640` before review or the context bill is double.
