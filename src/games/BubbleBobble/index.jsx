@@ -320,10 +320,22 @@ const Bob = () => {
                 ctx.arcTo(x, y, x + w, y, r)
                 ctx.closePath()
                 ctx.clip()
-                ctx.fillStyle = t.plat
+                // body: a 2-stop gradient so the slab carries volume — rounded
+                // rock lit from above, not a flat strip (the look page's one
+                // cared-for surface; the flat fill read as a nailed plank)
+                const g = ctx.createLinearGradient(0, y, 0, y + h)
+                g.addColorStop(0, t.plat)
+                g.addColorStop(0.55, t.plat)
+                g.addColorStop(1, t.platDark)
+                ctx.fillStyle = g
                 ctx.fillRect(x, y, w, h)
+                // lit top lip — the cave is unlit, so the slab's own lip is the
+                // only light a footstep reads from (look page)
                 ctx.fillStyle = t.platLite
                 ctx.fillRect(x, y, w, 2)
+                ctx.fillStyle = 'rgba(255,255,255,0.28)'
+                ctx.fillRect(x + r, y, w - 2 * r, 1)
+                // dark under-lip: the slab's shadowed underside
                 ctx.fillStyle = t.platDark
                 ctx.fillRect(x, y + h - 2, w, 2)
                 ctx.restore()
@@ -338,18 +350,31 @@ const Bob = () => {
             slab(0, H - 4, W, 4)
         }
         const drawWalls = (t) => {
-            // the cave is boxed in: thick brick walls on both sides, drawn over
-            // the platform ends and the waterline so the box reads as one shell
+            // the cave is boxed in: CARVED strata walls on both sides — soft
+            // vertical rock bands, sparse seam ticks, a lit inner rim. The old
+            // brick courses + rungs read as ladders / scaffolding (DONKEY KONG
+            // country — forbidden by the look page); strata read as carved cave.
             for (const x0 of [0, W - 8]) {
                 ctx.fillStyle = t.platDark
                 ctx.fillRect(x0, 0, 8, H)
-                for (let y = 0; y < H; y += 10) {
+                for (let y = 0; y < H; y += 12) {
+                    const h = hash2(x0 + 3, y)
+                    // vertical band: a soft lit column inside the dark shell
+                    ctx.globalAlpha = 0.35
                     ctx.fillStyle = t.plat
-                    ctx.fillRect(x0 + 1, y + 2, 6, 3)
-                    ctx.fillStyle = t.platLite
-                    ctx.fillRect(x0 + 1, y + 2, 6, 1)
-                    ctx.fillStyle = t.platDark
-                    ctx.fillRect(x0 + 1, y + 4, 6, 1)
+                    ctx.fillRect(x0 + 1 + (h % 3), y + 1, 3, 9)
+                    ctx.globalAlpha = 1
+                    // sparse horizontal seam tick — strata, not a course
+                    if (h % 4 !== 0) {
+                        ctx.fillStyle = 'rgba(0,0,0,0.4)'
+                        ctx.fillRect(x0 + 1, y + 10, 6, 1)
+                    }
+                    if (h % 7 === 0) {
+                        ctx.globalAlpha = 0.5
+                        ctx.fillStyle = t.platLite
+                        ctx.fillRect(x0 + 2 + (h % 4), y + 3, 1, 2)
+                        ctx.globalAlpha = 1
+                    }
                 }
                 ctx.fillStyle = t.platLite
                 ctx.fillRect(x0 === 0 ? 7 : x0, 0, 1, H)
