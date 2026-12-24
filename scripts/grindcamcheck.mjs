@@ -974,10 +974,12 @@ function drive9078(stage, tick) {
         `${crossings} face crossings in [360,460], skater to ${worstSk.toFixed(2)} m, body to ${worstCam.toFixed(2)} m`)
 }
 {
-    // INSTANCE 2 — the east head at 370: the haze bank's band entry blocks the
-    // line, and the ease's graze stays inside the band's own slack (never
-    // seated deeper than the law keeps off).
-    const m = drive9078(6, 400).get(370)
+    // INSTANCE 2 — the east head at 329 (re-ground on the #9575 v5 re-record:
+    // the coast route reaches the band edge ~41 ticks earlier than the crawl's
+    // 370 did — the old pin now reads blocked false, body -0.05): the haze
+    // bank's band entry blocks the line, and the ease's graze stays inside the
+    // band's own slack (never seated deeper than the law keeps off).
+    const m = drive9078(6, 400).get(329)
     const mCam = CAM.massClearance(m.p.x, m.p.y, m.p.z)
     ok("#9078 L9 the east head's haze-bank entry blocks the line and the ease graze stays inside the band slack",
         m.r.blocked && mCam >= -0.35,

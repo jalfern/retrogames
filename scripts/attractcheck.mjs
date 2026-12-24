@@ -343,7 +343,14 @@ const REACT_TITLES = [
         // #4808: veil lifted 55 → 40 so the sunlit meadow reads through the
         // attract (bomb-defuse #4518 pattern); pin the pin so the file-first
         // anchor is the veil, not the HUD timer track (bg-black/45).
-        dimFrom: 'bg-black/40',
+        // #10468 (#10427 item 5): the veil is a tinted vertical gradient now —
+        // the flat black/40 turned the declared pastel sky into murky
+        // grey-brown on the first paint. The pin re-grounds onto the new veil
+        // (the block still carries the bg-black/45 HUD track, so the pin keeps
+        // its file-first-anchor job) and the pinned-gradient audit accepts a
+        // tinted stop — the unpinned path stays pure-black ≥ 0.40.
+        dimFrom: 'linear-gradient(180deg, rgba(8,12,22,0.34) 0%, rgba(8,12,22,0.10) 30%, rgba(8,12,22,0.16) 55%, rgba(8,12,22,0.32) 100%)',
+        dimZero: 'linear-gradient(180deg, rgba(8,12,22,0) 0%, rgba(8,12,22,0) 30%, rgba(8,12,22,0) 55%, rgba(8,12,22,0) 100%)',
         wrap: `    'WIND DRIFTS YOUR HOVER',\n`,
         leak: `    'BANK AT THE HIVE BEFORE SUNSET',\n`,
     },
@@ -481,8 +488,12 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
     // when its copy does NOT ride over the demo (#5589: Excitebike's copy
     // anchors below the terrain band, so the veil is a vignette, not a
     // readability scrim). The floor still applies to every unpinned title.
+    // A PINNED gradient is the title's own declaration of its veil, so the
+    // audit asks only that the declared stops carry real alpha — tinted
+    // rgba (Beezee #10468: rgba(8,12,22,…) over the pastel sky) counts;
+    // the unpinned scan above stays pure-black >= 0.40.
     const dimOk = dimFrom
-        ? block.includes(dimFrom) && (dimFrom.includes('linear-gradient') ? /rgba\(0,0,0,0\.(?:[1-9]\d|[4-9])/.test(dimFrom) : +dimFrom.split('/').pop() >= dimMin)
+        ? block.includes(dimFrom) && (dimFrom.includes('linear-gradient') ? /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0\.(?:[1-9]\d|[4-9])/.test(dimFrom) : +dimFrom.split('/').pop() >= dimMin)
         : !!(scrimHit ? +scrimHit[1] >= 40 : gradHit && +gradHit[1] >= 0.4)
     ok(dimOk, `${label}: the demo dims behind the attract text`,
         dimFrom || (scrimHit || gradHit || ['no scrim'])[0].slice(0, 72))

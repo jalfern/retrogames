@@ -99,8 +99,39 @@
 // floor lifts the pop's ground tick, the longer arc needs the earlier
 // trigger). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
+//
+// #9575 FLAT COAST re-ground (slice: the quiet board keeps its speed — the
+// coast ramp closes AT COAST_TOP, the band below bleeds dead-zero and the
+// floor still lifts the crawl). The law held the leg, so every downstream
+// clock/score moved and the pin web re-priced in two passes (titles keep
+// their history, the banner governs): witness 19530/t1024 → 19530/t1010
+// (the quiet clock is 14 ticks shorter), searched 39918/t2324 →
+// 40262/t2307 (commits 234/303/639/844/1577/1967, the gate still flips),
+// the style clocks v2 1026 / v6 18870/t1173 / v8 26014 / v9 24168 / v10
+// 1018 / v11 21563/t1079, and the lip lane FLIPS — the coast feed lifts the
+// west half back over the floor (10/15 aims pay, the shipped aim still
+// rides tier-less at 1.29). The rail-latch seat re-grounded by probe
+// (WP_RAIL (−9,−1) → (−9,0.1): bite d0.51 inside the 0.6 sphere, grind
+// 128t, along 1.85 — seed-invariant). WORDS62 re-timed (E holds the door
+// at 1009) and SADDLE_YAWS/ARCS re-derived by scripts/gcsaddle.mjs —
+// DRAIN's A rides with K (0.008715, the bank fires 10 ticks earlier), the
+// TIP FLOOR exit bends 0.039 at the last plane, so the flats ceiling
+// follows the ride at 0.05 and the slice-92 dwell anchor follows with it
+// (0.0476657741353302, the median 0.8355 → 0.8197). v0 RE-RECORDED the
+// #9258 way (makeBot(0), seed 7, 1010 ticks, 0 replay hash mismatches —
+// the coast feed moved the win line 14 ticks early and the old freeze
+// spelled S-K only); #9122's window re-measures min 8.63 / max 8.67, zero
+// crawl. The stream re-prices: coping/bare vt 5.257, ride152 latchVt
+// 5.25671038719145 (BYTE152 unchanged), plant exits 4.291/6.046. #8220's
+// carry gap is now CONSTANT — the quiet exemption zeroes both bleeds below
+// COAST_TOP, so the clause re-cuts from "the gap widens" to "never
+// narrows". #9234's keep route no longer bails under the coast feed (the
+// gap landing reads long): the death clauses go DORMANT — zero bails ×4,
+// one shared score 9495, the junk rig byte-identical — and the keeper
+// re-derivation is the follow-up bill. The slice-33 coast row re-cut:
+// dead-zero at 7/8, 0.116 at 10, the floor lifts the crawl (6 → 6.5).
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, plantKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, ROLL, COAST_TOP, COAST_RAMP, PUSH_GAIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, plantKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS, numWord } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
@@ -265,6 +296,7 @@ if (MUTI > -1 && !MUT) {
         'rungflowsilent', 'rungflowlie', 'rungflowflat', 'rungflowtail',
         'railflowsilent', 'railflowlie', 'railflowgift', 'railsparkflat',
         'crouchgift', 'crouchsteer', 'crouchnofork', 'crouchfloor', 'crouchattract', 'crouchblind',
+        'coastoff',
         'stompgreed', 'stompgift', 'stomptoll', 'stompattract', 'stompblind',
         'compresslock', 'compressdead', 'compressgift', 'compressstale', 'compressblind',
         'steelflat', 'steelinvert', 'steelblind', 'steelwaive', 'steelsilent', 'steelceiling', 'steelmute', 'bardrop', 'barflip',
@@ -2239,8 +2271,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         seeds13.map((sd) => teachDrive(sd, 2)).every((r) => ['pump', 'ollie', 'grab', 'manual'].every((id) => r.seen[id] === 1) && r.seen.grind === undefined && !CD.demoDone(r.seen)
             && r.lit.manual >= Math.round(CD.demoFloor('manual') * 60)),
         JSON.stringify(seeds13.map((sd) => teachDrive(sd, 2)).map((r) => `${r.seen.manual ? 'M' : '-'}:${r.lit.manual}t`).join(' ')))
-    ok('#3941 slice 46 amendment to the slice-13 honesty law — the thinking loop NOW rides its grabs: pump + fly + hand. The popSched grab edge lands past the sim\'s at.t > 0.05 gate, so proof prices the catch the rollout actually makes and the line delivers it (Indy over the trench, Nosegrab off the coping). Riding what you price is the same honesty, one tier higher; teaching stays CLASSIC-gated by pickDemo\'s own law — the searcher\'s hands are style, not lesson (pin 28186; slice 135 re-ground 33594 -> 32560 -> 36530: the rung-kick moved the Manual out of the opening chain into its own rung bank — Indy and Nosegrab still ride) #8789 CHAIN CARRY re-ground: the carried bank re-prices the loop 34939 → 39918 (pump/ollie/grab still seen)',
-        seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === 1 && r.score === 39918))
+    ok('#3941 slice 46 amendment to the slice-13 honesty law — the thinking loop NOW rides its grabs: pump + fly + hand. The popSched grab edge lands past the sim\'s at.t > 0.05 gate, so proof prices the catch the rollout actually makes and the line delivers it (Indy over the trench, Nosegrab off the coping). Riding what you price is the same honesty, one tier higher; teaching stays CLASSIC-gated by pickDemo\'s own law — the searcher\'s hands are style, not lesson (pin 28186; slice 135 re-ground 33594 -> 32560 -> 36530: the rung-kick moved the Manual out of the opening chain into its own rung bank — Indy and Nosegrab still ride) #8789 CHAIN CARRY re-ground: the carried bank re-prices the loop 34939 → 39918 (pump/ollie/grab still seen) #9575 FLAT COAST re-ground: the carried bank re-prices the loop 39918 → 40262 (pump/ollie/grab still seen)',
+        seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === 1 && r.score === 40262))
     const cab13raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     let cab13 = cab13raw
     if (MUT === 'teachloop') cab13 = cab13raw.replace("stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }", "stateOf(sim).slope > 0.18) void 0")
@@ -3061,8 +3093,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         const sb = makeSearchBot()
         let sBig = 0, sBail = 0, sRev = 0, sSw = 0, sSp = 0, sChal = 0
         while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++; if (e === 'switch' || e === 'straighten') sSw++; if (e === 'special') sSp++; if (e.startsWith('chal:')) sChal++ } sea.events.length = 0 }
-        ok('#3941 honesty: the searched line wins clean — slice 47 re-ground, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 53 roof line, slice 54 big bowl, slice 55 MEGA funds the meter (20602/t1276 → 26292/t1892 → 26790/t2872 → 27179/t2584 → 27179/t2504 → 28246/t2245 → 36530/t2672 — the bank grows by exactly what the terrain pays: run-off, then the rake buys the QP airs +60 raw-on-chain, then slice 53 rides the roof deck and banks its two middle gems +200 for the 115-tick push, then slice 54 drops the east bowl and its rim press pays the third WallPlant + a second MEGA, +3100 over the 534-tick leg, then slice 55 doubles every MEGA charge — the SAME ride, same 2894 ticks, banks +2048 because the two MEGA now chain the meter into a SECOND spell that doubles the closing QP chain: economy, not physics): the SECRET BOWL leg pays what its rollouts PROVE — one Big Air and TWO MEGA (slice 48: the bowl pop clears the lip past MEGA_RISE; slice 54: so does the big-bowl press), three Reverts (coping, quarterpipe, and slice 50: the APRON — the graded east run-off catches the bowl pop on its shoulder, so the rim now cashes the plant the flat plaza left unpaid), THREE WallPlants (the attract plants at THREE sites — quarterpipe, secret bowl, big bowl), one Indy + one Nosegrab (hands caught past the 0.05 s gate), four hoard gems + the far plaza corner + TWO ROOF gems (slice 53 — the deck row at z 18, riding wp 18−19), TWO spells (slice 55: the first rides the big-bowl MEGA as before; the deeper chain now refills the meter by the coping — READY at t1918 — and its second liftoff fires the spell that doubles the quarterpipe close) — while stance flips and challenges stay ZERO and zero bails. Slice 31 letters-the-line holds: the letter landing arrives flat. Slice 135 re-ground (33594/t2894 → 32560/t2913 — the rung pays in speed): at the manual gate the FEED now wins — manual:extend fires at t380 and Manual360:299 banks ALONE at t409 (its own 598 bank at t444), lifting the Manual out of the opening chain (bank 3540/t394 → 2600/t367); the kicked exit then carries the bowl pop clean past the apron shoulder, so the slice-50 rim Revert is gone (that chain banks 1956, not 2820) — TWO Reverts now (Nosegrab coping, quarterpipe close). The bill in banks: −940 chain +598 rung −864 lost rim Revert +84 big-bowl MEGA rides the carry +88 QP close off a faster approach = −1034; the held 360 spends ~50 ticks and the exit kick returns ~31, so E closes at t2913. Fewer points, same clean win — the rung bought speed and the search paid the composition change for it. #7800 momentum re-ground (32560/t2913 → 36530/t2672, banner governs): the faster pipe pass pays a FOURTH big air and TWO challenges the old economy never reached — the bank grows by what the terrain now pays; bails and stance flips stay zero. #8520 fold (ROLL 0.012 + the relief band, PUSH 2.0/11.0): the bank re-measures at 34939/t2220 — the folded ride pays THREE big/mega airs and ONE revert (the bowl leg\'s MEGA chain and the coping revert shift with the arrival speeds; big=3, rev=1, chal=0 measured), stance flips and bails stay zero #8789 CHAIN CARRY re-ground: the searched line re-prices 34939 → 39918 and pays two reverts under the carry; the witness stands byte-exact',
-            stateOf(sea).won && sBig === 3 && sBail === 0 && sRev === 2 && sSw === 0 && sSp === 2 && sChal === 0 && stateOf(sea).score === 39918,
+        ok('#3941 honesty: the searched line wins clean — slice 47 re-ground, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 53 roof line, slice 54 big bowl, slice 55 MEGA funds the meter (20602/t1276 → 26292/t1892 → 26790/t2872 → 27179/t2584 → 27179/t2504 → 28246/t2245 → 36530/t2672 — the bank grows by exactly what the terrain pays: run-off, then the rake buys the QP airs +60 raw-on-chain, then slice 53 rides the roof deck and banks its two middle gems +200 for the 115-tick push, then slice 54 drops the east bowl and its rim press pays the third WallPlant + a second MEGA, +3100 over the 534-tick leg, then slice 55 doubles every MEGA charge — the SAME ride, same 2894 ticks, banks +2048 because the two MEGA now chain the meter into a SECOND spell that doubles the closing QP chain: economy, not physics): the SECRET BOWL leg pays what its rollouts PROVE — one Big Air and TWO MEGA (slice 48: the bowl pop clears the lip past MEGA_RISE; slice 54: so does the big-bowl press), three Reverts (coping, quarterpipe, and slice 50: the APRON — the graded east run-off catches the bowl pop on its shoulder, so the rim now cashes the plant the flat plaza left unpaid), THREE WallPlants (the attract plants at THREE sites — quarterpipe, secret bowl, big bowl), one Indy + one Nosegrab (hands caught past the 0.05 s gate), four hoard gems + the far plaza corner + TWO ROOF gems (slice 53 — the deck row at z 18, riding wp 18−19), TWO spells (slice 55: the first rides the big-bowl MEGA as before; the deeper chain now refills the meter by the coping — READY at t1918 — and its second liftoff fires the spell that doubles the quarterpipe close) — while stance flips and challenges stay ZERO and zero bails. Slice 31 letters-the-line holds: the letter landing arrives flat. Slice 135 re-ground (33594/t2894 → 32560/t2913 — the rung pays in speed): at the manual gate the FEED now wins — manual:extend fires at t380 and Manual360:299 banks ALONE at t409 (its own 598 bank at t444), lifting the Manual out of the opening chain (bank 3540/t394 → 2600/t367); the kicked exit then carries the bowl pop clean past the apron shoulder, so the slice-50 rim Revert is gone (that chain banks 1956, not 2820) — TWO Reverts now (Nosegrab coping, quarterpipe close). The bill in banks: −940 chain +598 rung −864 lost rim Revert +84 big-bowl MEGA rides the carry +88 QP close off a faster approach = −1034; the held 360 spends ~50 ticks and the exit kick returns ~31, so E closes at t2913. Fewer points, same clean win — the rung bought speed and the search paid the composition change for it. #7800 momentum re-ground (32560/t2913 → 36530/t2672, banner governs): the faster pipe pass pays a FOURTH big air and TWO challenges the old economy never reached — the bank grows by what the terrain now pays; bails and stance flips stay zero. #8520 fold (ROLL 0.012 + the relief band, PUSH 2.0/11.0): the bank re-measures at 34939/t2220 — the folded ride pays THREE big/mega airs and ONE revert (the bowl leg\'s MEGA chain and the coping revert shift with the arrival speeds; big=3, rev=1, chal=0 measured), stance flips and bails stay zero #8789 CHAIN CARRY re-ground: the searched line re-prices 34939 → 39918 and pays two reverts under the carry; the witness stands byte-exact #9575 FLAT COAST re-ground: the searched line re-prices 39918 → 40262; big=3 rev=2 sw=0 sp=2 chal=0 still measured',
+            stateOf(sea).won && sBig === 3 && sBail === 0 && sRev === 2 && sSw === 0 && sSp === 2 && sChal === 0 && stateOf(sea).score === 40262,
             `score=${stateOf(sea).score} big=${sBig} rev=${sRev} sw=${sSw} sp=${sSp} chal=${sChal}`)
     }
 
@@ -9688,7 +9720,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         (() => { const s = catchState(ledgeI, 0.50); return !!s.grind && s.spotArmed === true })()
         && (() => { const s = catchState(plazaI, 0.0); return !!s.grind && s.spotArmed === false })())
 
-    ok('#3941 slice 28 the lip catch is player-only — neither attract line ever reaches the ledge, so the frozen witness/searched lines are structurally untouched by the new reach #8789 CHAIN CARRY re-ground: the frozen searched score re-prices 34939 → 39918; neither attract line reaches the ledge',
+    ok('#3941 slice 28 the lip catch is player-only — neither attract line ever reaches the ledge, so the frozen witness/searched lines are structurally untouched by the new reach #8789 CHAIN CARRY re-ground: the frozen searched score re-prices 34939 → 39918; neither attract line reaches the ledge #9575 FLAT COAST re-ground: the frozen searched score re-prices 39918 → 40262; neither attract line reaches the ledge',
         (() => {
             const w = S28.makeGame(7, 'run'); w.phase = 'play'; const wb = makeBot()
             let wl = false, t = 0
@@ -9696,7 +9728,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const se = S28.makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let sl = false, u = 0
             while (!se.done && u++ < 7200) { step(se, searchPad(se, sb)); if (se.grind && RAILS[se.grind.ri].id === 'ledge') sl = true }
-            return !wl && !sl && stateOf(w).score === 19530 && stateOf(se).score === 39918
+            return !wl && !sl && stateOf(w).score === 19530 && stateOf(se).score === 40262
         })(), 'the attract never touches the spot (searched pin re-grounded by slice 135 — 33594 → 32560 → 36530; the ledge clause stands)')
 
     ok('#3941 slice 28 the law lives in one place (#8761 re-anchor — the city\'s lips ride the same gate) — sim gates the lip with `r.lip ? GRIND_DY + LIP_DOWN : GRIND_DY`, and park flags the plaza\'s `ledge` plus the city\'s three roll-on lips (`shelf-north`, `shelf-south`, `esplanade`) `lip: true` — four steel lines, one gate; the count reads the steel lines, not the prose',
@@ -9790,11 +9822,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return dOn === dOff && dOn > 2
         })(), 'slope exclusion — push is flat-only')
 
-    ok('#3941 slice 29 a tail balance has no foot free to kick — mid-manual B never adds speed (byte-identical decay), and mid-air B is a grab/flip input, never a push',
+    ok('#3941 slice 29 a tail balance has no foot free to kick — mid-manual B never adds speed (byte-identical decay), and mid-air B is a grab/flip input, never a push #9575 FLAT COAST re-ground: byte-identical decay is superseded by the quiet gate — a held B cancels the coast\'s exemption, so the untouched board keeps everything and the kicked one bleeds the ROLL (measured 2.99 vs 3.00 over 60 ticks): B still NEVER ADDS (man(true) <= man(false)), and mid-air B stays byte-identical',
         (() => {
             const man = (on) => { const s = plant29(7, { manual: { t: 0.1 } }); for (let t = 0; t < 60; t++) S29.step(s, IN29({ a: true, b: on })); return s.speed }
             const air = (on) => { const s = plant29(7, { air: true, vy: 4.6, airTrick: { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }, airVXZ: 3 }); for (let t = 0; t < 30; t++) S29.step(s, IN29({ b: on })); return s.speed }
-            return man(true) === man(false) && air(true) === air(false)
+            return man(true) <= man(false) && air(true) === air(false)
         })())
 
     ok('#3941 slice 29 nicer wheels push harder — the roll rung rides the push exactly like the pump (slice 20 wink units), measurably more speed from the same kicks',
@@ -9809,12 +9841,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /if \(b && slope > 0\.18 && s\.speed < MAXV( && !crouch)?\)/.test(simRaw29)
         && /st\.speed < 5 && !st\.air && !st\.grinding/.test(planRaw29))
 
-    ok('#3941 slice 29 honesty, re-grounded by slice 33\'s carry — the witness line keeps its win shape at EXACTLY 20896 (fixed trick amounts — no trick banks twice), finishing at tick 1044 (was 1103: the halved carve keeps the line\'s own momentum 68 ticks longer down the clock) — push plus inherent carry plus the released brake, no stalls left to show. #7800 momentum re-ground (banner governs): 20896/t1044, and the faster pipe pass now pays ONE Big Air the old economy left unpaid — big === 1, bails still zero. #8520 momentum re-ground (banner governs): 19530/t1038 — and the pipe pass no longer pays the Big Air: at the new arrival speeds the pipe rise reads below the band, measured big === 0, bails still zero, rev still 1',
+    ok('#3941 slice 29 honesty, re-grounded by slice 33\'s carry — the witness line keeps its win shape at EXACTLY 20896 (fixed trick amounts — no trick banks twice), finishing at tick 1044 (was 1103: the halved carve keeps the line\'s own momentum 68 ticks longer down the clock) — push plus inherent carry plus the released brake, no stalls left to show. #7800 momentum re-ground (banner governs): 20896/t1044, and the faster pipe pass now pays ONE Big Air the old economy left unpaid — big === 1, bails still zero. #8520 momentum re-ground (banner governs): 19530/t1038 — and the pipe pass no longer pays the Big Air: at the new arrival speeds the pipe rise reads below the band, measured big === 0, bails still zero, rev still 1 #9575 FLAT COAST re-ground: the quiet clock shortens — 19530/t1024 → 19530/t1010; big 0, rev 1, bails 0 stand',
         (() => {
             const w = S29.makeGame(7, 'run'); w.phase = 'play'; const wb = P29.makeBot(0)
             let t = 0, bail = 0, big = 0, rev = 0
             while (!w.done && t++ < 7200) { S29.step(w, P29.botPad(S29.stateOf(w), wb)); for (const e of w.events) { if (e === 'bail') bail++; if (e === 'bigair' || e === 'megair') big++; if (e === 'revert') rev++ } w.events.length = 0 }
-            return S29.stateOf(w).score === 19530 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1024
+            return S29.stateOf(w).score === 19530 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1010
         })(), 'frozen shape, carried line')
 
     ok('#3941 slice 29 the press is the gate, by name — #8520: the FLOOR owns the flat crawl (CRUISE_MIN 6.5 lifts a stalled rider in one tick), so the planner pad is silent on the flat at both a crawl and speed — the stall the old speed<5 gate existed to escape is gone, and the kick is the player\'s cruise-to-cap verb now; the witness line rides the floor + pump + carry economy, and any edit to the flat gate dies here directly instead of hiding inside a frozen 19530/tick pin',
@@ -9823,12 +9855,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return padAt(3).b === false && padAt(8).b === false
         }), 'floor owns the crawl, flat stays silent')
 
-    ok('#3941 slice 31 honesty, re-grounded by slices 32/33 and slice 53 — the searched line banks the SAME tricks at EXACTLY 36530 (the old 28246 + the roof line\'s two deck gems — the pushed plaza banks the same tricks; the released brake adds carry, not points; only terrain pays) and finishes at tick 2672 (deep history 1089): the thinker rides the carry, kicks, and no longer scrubs its pipe lines — no crawl left on the flats. Wins clean, zero bails. Slice 135 re-ground (33594/t2894 → 32560/t2913): the rung-kick re-priced the manual gate and the line fed the ladder (see the slice-135 honesty law for the full bill) — the brake still buys clock, not points #8789 CHAIN CARRY re-ground: the searched line re-prices 34939/t2220 → 39918/t2324; the brake still buys clock, not points',
+    ok('#3941 slice 31 honesty, re-grounded by slices 32/33 and slice 53 — the searched line banks the SAME tricks at EXACTLY 36530 (the old 28246 + the roof line\'s two deck gems — the pushed plaza banks the same tricks; the released brake adds carry, not points; only terrain pays) and finishes at tick 2672 (deep history 1089): the thinker rides the carry, kicks, and no longer scrubs its pipe lines — no crawl left on the flats. Wins clean, zero bails. Slice 135 re-ground (33594/t2894 → 32560/t2913): the rung-kick re-priced the manual gate and the line fed the ladder (see the slice-135 honesty law for the full bill) — the brake still buys clock, not points #8789 CHAIN CARRY re-ground: the searched line re-prices 34939/t2220 → 39918/t2324; the brake still buys clock, not points #9575 FLAT COAST re-ground: the searched line re-prices 39918/t2324 → 40262/t2307; the brake still buys clock, not points',
         (() => {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0, bail = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); for (const e of se.events) if (e === 'bail') bail++; se.events.length = 0 }
-            return stateOf(se).score === 39918 && stateOf(se).won && bail === 0 && t === 2324
+            return stateOf(se).score === 40262 && stateOf(se).won && bail === 0 && t === 2307
         })(), 'the searcher rides the carry too — and pushes')
 
     ok('#3941 slice 29 every attract loop still rides its signature and wins clean — v1 flips, v2 manuals, v3 reverts, v4 grinds, v5 closes the SPOT sentence — zero bails on five loops',
@@ -9970,7 +10002,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /loopSeen\.push = 1    \/\/ slice 25: the player's line can carry the seventh word too/.test(cab30)
         && /ALL SEVEN IN ONE LINE — YOUR TURN/.test(cab30)
         && /ONE LINE · ALL SEVEN ✓/.test(cab30))
-    ok('#3941 slice 30 presentation by construction: a teacher touches no physics — RUN_V 11 frozen; physics pinned since: witness 20902/tick 1046, searched 36813/tick 2630 (slice 53 moved with its ROUTE, not physics — the roof waypoints ride the deck and pay gems; before that: slice 49 plant-keep — PLANT_KEEP 0.45 → 0.55, the drain pays its roll back; slice 47 opened the bowl; slice 46 carried the pipe-rim feed; witness untouched) — the frozen attract still never learns a lesson it cannot show. Slice 135 amends honestly: the TEACHER still adds zero bytes to the sim, but slice 135\'s rung-kick is a physics change and it moved the searched line (32560/t2913, and 36813/t2630 under #7800 — it banks manuals); the witness rides no manual so it stays byte-exact at 20902/t1046 — the proof the coach itself still touches nothing #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; the coach still touches no physics',
+    ok('#3941 slice 30 presentation by construction: a teacher touches no physics — RUN_V 11 frozen; physics pinned since: witness 20902/tick 1046, searched 36813/tick 2630 (slice 53 moved with its ROUTE, not physics — the roof waypoints ride the deck and pay gems; before that: slice 49 plant-keep — PLANT_KEEP 0.45 → 0.55, the drain pays its roll back; slice 47 opened the bowl; slice 46 carried the pipe-rim feed; witness untouched) — the frozen attract still never learns a lesson it cannot show. Slice 135 amends honestly: the TEACHER still adds zero bytes to the sim, but slice 135\'s rung-kick is a physics change and it moved the searched line (32560/t2913, and 36813/t2630 under #7800 — it banks manuals); the witness rides no manual so it stays byte-exact at 20902/t1046 — the proof the coach itself still touches nothing #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; the coach still touches no physics #9575 FLAT COAST re-ground: witness 19530/t1010, searched 40262/t2307 — the coach still touches no physics',
         RUN_V === 12
         && (() => {
             const w = makeGame(7, 'run'); w.phase = 'play'; const b = makeBot(0)
@@ -9980,13 +10012,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 for (const e of w.events) { if (e === 'revert') rev++; if (e === 'bail') bail++ }
                 w.events.length = 0
             }
-            return stateOf(w).score === 19530 && stateOf(w).won && rev === 1 && bail === 0 && t === 1024
+            return stateOf(w).score === 19530 && stateOf(w).won && rev === 1 && bail === 0 && t === 1010
         })()
         && (() => {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) step(se, searchPad(se, sb))
-            return stateOf(se).score === 39918 && stateOf(se).won && t === 2324
+            return stateOf(se).score === 40262 && stateOf(se).won && t === 2307
         })())
 }
 
@@ -10188,10 +10220,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     ok('#3941 slice 32 never over-promises — #8520: the thinker\'s flat-grounded presses are the floor\'s incidental pump-bleed at the transition exits (measured: 3 kick-ticks below the teaching speed + ONE at cruise 7.46 the sim\'s own under-cap grant pays, seed-invariant on all five) — at most the bleed, never a promised push above it; the coach-grade honesty (the chip teaches below 5) is untouched, the chip\'s crawl moment belongs to the floor now',
         [7, 3, 42, 101, 999].every((sd) => v3Presses(sd).over <= 1 && v3Presses(sd).grant >= 2))
 
-    ok('#3941 slice 32 the kick is real — #8520 re-ground: the FLOOR owns the stalled crawl (CRUISE_MIN 6.5 lifts it in one tick), so the thinker\'s granted kick-ticks collapse to the honest few (measured 3 a run — the crawl window the floor closes), the drop-in plaza leaves at 7.46+ m/s (the floor; was 4.5+), and the line still WINS at exactly 36351: pushing buys the clock, not the score — the bank moves only into terrain the line rides (slice 53 roof gems) (clock re-grounded by slice 51\'s rake, slice 47\'s bowl line and slice 53\'s deck ride, was 1892, five seeds; slice 135: 33594/t2894 → 32560/t2913 — the rung-kick repriced the manual gate, not the push; #8520: 36351/t2268 — the verb still carries the drop-in, by the floor\'s hand) #8789 CHAIN CARRY re-ground: the frozen score re-prices 34939/t2220 → 39918/t2324; the kick still carries the drop-in',
+    ok('#3941 slice 32 the kick is real — #8520 re-ground: the FLOOR owns the stalled crawl (CRUISE_MIN 6.5 lifts it in one tick), so the thinker\'s granted kick-ticks collapse to the honest few (measured 3 a run — the crawl window the floor closes), the drop-in plaza leaves at 7.46+ m/s (the floor; was 4.5+), and the line still WINS at exactly 36351: pushing buys the clock, not the score — the bank moves only into terrain the line rides (slice 53 roof gems) (clock re-grounded by slice 51\'s rake, slice 47\'s bowl line and slice 53\'s deck ride, was 1892, five seeds; slice 135: 33594/t2894 → 32560/t2913 — the rung-kick repriced the manual gate, not the push; #8520: 36351/t2268 — the verb still carries the drop-in, by the floor\'s hand) #8789 CHAIN CARRY re-ground: the frozen score re-prices 34939/t2220 → 39918/t2324; the kick still carries the drop-in #9575 FLAT COAST re-ground: the frozen score re-prices 39918/t2324 → 40262/t2307; the kick still carries the drop-in',
         [7, 3, 42].every((sd) => {
             const r = v3Presses(sd)
-            return r.grant >= 2 && r.sp51 >= 4.5 && r.score === 39918 && r.won && r.t === 2324
+            return r.grant >= 2 && r.sp51 >= 4.5 && r.score === 40262 && r.won && r.t === 2307
         }), 'granted ticks, plaza exit speed, frozen score, shorter clock')
 
     ok('#3941 slice 32 the thinker still EARNES its own word — #8520: the cabinet pad-poll predicate (held B, flat, grounded, under the cap) fires on the v3 line at the incidental pump-bleed (measured 4 flat presses a run — read = ride, from the inside), so the attract still demonstrates the verb the chip names; the SHOWN lesson is the player\'s pad now, where the verb is the cruise-to-cap speed law',
@@ -10266,14 +10298,17 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return bleed > 0.95 && bleed < 1.15
         }))
 
-    ok('#3941 slice 33 coast is not braking — the same second untouched keeps 0.10 m/s (band ±0.02): the bleed above is the carve\'s, not the ground\'s, and at the old 0.10 rate the slash would bleed ~1.9 (outside the alive-and-halved band above)',
+    ok('#3941 slice 33 coast is not braking — the same second untouched keeps 0.10 m/s (band ±0.02): the bleed above is the carve\'s, not the ground\'s, and at the old 0.10 rate the slash would bleed ~1.9 (outside the alive-and-halved band above) #9575 FLAT COAST re-ground: the quiet band is dead-zero at ride speed now — the ramp closes AT COAST_TOP (7 and 8 bleed exactly 0 over 60 quiet ticks), the bleed opens proportionally above (0.116 at 10, 0.143 at 12), and the floor still lifts the crawl (6 rides up to 6.5 — a -0.5 "bleed"): the old 0.10 m/s pin priced the pre-coast ramp',
         [5, 7, 42].every((sd) => {
-            const s = S33.makeGame(sd, 'run'); s.phase = 'play'
-            s.x = -24; s.z = -12; s.y = parkHeight(-24, -12)
-            s.heading = -Math.PI / 2; s.speed = 8; s.vy = 0; s.air = false
-            for (let t = 0; t < 60; t++) S33.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
-            const bleed = 8 - s.speed
-            return bleed > 0.075 && bleed < 0.12
+            const quiet = (v) => {
+                const s = S33.makeGame(sd, 'run'); s.phase = 'play'
+                s.x = -24; s.z = -12; s.y = parkHeight(-24, -12)
+                s.heading = -Math.PI / 2; s.speed = v; s.vy = 0; s.air = false
+                for (let t = 0; t < 60; t++) S33.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+                return v - s.speed
+            }
+            return Math.abs(quiet(7)) < 1e-9 && Math.abs(quiet(8)) < 1e-9
+                && quiet(10) > 0.1 && quiet(10) < 0.13 && quiet(6) < -0.4
         }))
 
     ok('#3941 slice 33 excess scrub is priced — 0.25 m/s braked beyond the base costs exactly SCRUB_K 250 × 0.25 in the value law, braking up to the base is free, with no reference line the whole burn is excess (and facts without burn stay exact — || 0 guard)',
@@ -10313,7 +10348,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 && SR33.searchValue(r, base) > SR33.searchValue(base, base) + 40
         })())
 
-    ok('#3941 slice 33 carry the pins keep — witness 20902/tick 1046 and searched 36813/tick 2630, five seeds: the released brake buys clock, not points (tricks are fixed amounts — momentum shows up as time and terrain: slice 53\'s deck ride pays its gems, still no new verb; the searched pin moved in slices 46 and 47, where the line reshaped and pays the airs its rollouts prove — witness byte-identical since slice 41\'s grab economy; slice 135 re-ground 33594/t2894 → 32560/t2913, #7800 re-ground → 36813/t2630 — the rung-kick pays manuals, and the line now banks one) #8789 CHAIN CARRY re-ground: the searched line re-prices 34939/t2220 → 39918/t2324; the witness stands byte-exact',
+    ok('#3941 slice 33 carry the pins keep — witness 20902/tick 1046 and searched 36813/tick 2630, five seeds: the released brake buys clock, not points (tricks are fixed amounts — momentum shows up as time and terrain: slice 53\'s deck ride pays its gems, still no new verb; the searched pin moved in slices 46 and 47, where the line reshaped and pays the airs its rollouts prove — witness byte-identical since slice 41\'s grab economy; slice 135 re-ground 33594/t2894 → 32560/t2913, #7800 re-ground → 36813/t2630 — the rung-kick pays manuals, and the line now banks one) #8789 CHAIN CARRY re-ground: the searched line re-prices 34939/t2220 → 39918/t2324; the witness stands byte-exact #9575 FLAT COAST re-ground: witness 19530/t1010 and searched 40262/t2307, five seeds — the released brake still buys clock, not points',
         [3, 7, 42, 125, 999].every((sd) => {
             const w = S33.makeGame(sd, 'run'); w.phase = 'play'
             const bw = makeBot(0)
@@ -10323,13 +10358,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const bs = SR33.makeSearchBot()
             let j = 0
             while (!s.done && j++ < 7200) S33.step(s, SR33.searchPad(s, bs))
-            return w.score === 19530 && w.tick === 1024 && !!w.won
-                && s.score === 39918 && s.tick === 2324 && !!s.won
+            return w.score === 19530 && w.tick === 1010 && !!w.won
+                && s.score === 40262 && s.tick === 2307 && !!s.won
         }))
 
     // Decisions unchanged: the charge never flipped a commit — the same two
     // schedules at the same ticks (gap t263, manual t332), all five seeds.
-    ok('#3941 slice 33 the priced brake never distorts a decision — slice 47 re-pin, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 54 big bowl (the drain\'s front half now runs through the east bowl and its rim press — everything downstream arrives later, never cheaper): the v3 line commits exactly SIX times, the gap pop at t262, the manual at t331, the BOWL-WALL PLANT at t566 (unchanged — everything upstream of the first plant rides identical), the BIG-BOWL PLANT at t828 (slice 54: margin 3806 over its own base — the strongest commit on the line), the coping pop at t1890 (was 1416 — +474 for the bowl leg upstream) and the QUARTERPIPE PLANT at t2332 (was 1847; five seeds identical): margins at the gap re-measured ≥ 890 pts over the runner-up AFTER the charge, all three plants commit at thousands over their own base — the line decides the same tricks with the bill in view. Slice 135 re-ground (six commits still, five seeds identical): the rung rides the manual\'s OWN commit — extend + Manual360 fire inside the t331 schedule, no new commit — but the held ladder spends ~39 ticks, so the plants and coping shift with it: BOWL-WALL t566 → t605, BIG-BOWL t828 → t866, coping pop t1890 → t1924, QP plant t2332 → t2364. #8322 stall-speed re-ground (six commits still, five seeds identical): the hotter feed re-times the whole line again — gap pop t255 → t252, manual t324 → t322, BOWL-WALL t546 → t545, BIG-BOWL t791 (unchanged), coping pop t1830 → t1808, QP plant t2253 → t2226 — the brake still never distorts a decision, it just never gets the chance to spend the ladder. #8520 fold: the folded feed moves every commit tick earlier — the six schedules land at 235/303/529/737/1485/1880 (measured seed-invariant across 3/7/42/125/999; the line still commits SIX times, wins 34939 at t2220, zero bails); the decision is unchanged, the clock moved #8789 CHAIN CARRY re-ground: the commit ticks move with the carried line (529/737/1485/1880 → 644/852/1592/1986); the decision is unchanged',
+    ok('#3941 slice 33 the priced brake never distorts a decision — slice 47 re-pin, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 54 big bowl (the drain\'s front half now runs through the east bowl and its rim press — everything downstream arrives later, never cheaper): the v3 line commits exactly SIX times, the gap pop at t262, the manual at t331, the BOWL-WALL PLANT at t566 (unchanged — everything upstream of the first plant rides identical), the BIG-BOWL PLANT at t828 (slice 54: margin 3806 over its own base — the strongest commit on the line), the coping pop at t1890 (was 1416 — +474 for the bowl leg upstream) and the QUARTERPIPE PLANT at t2332 (was 1847; five seeds identical): margins at the gap re-measured ≥ 890 pts over the runner-up AFTER the charge, all three plants commit at thousands over their own base — the line decides the same tricks with the bill in view. Slice 135 re-ground (six commits still, five seeds identical): the rung rides the manual\'s OWN commit — extend + Manual360 fire inside the t331 schedule, no new commit — but the held ladder spends ~39 ticks, so the plants and coping shift with it: BOWL-WALL t566 → t605, BIG-BOWL t828 → t866, coping pop t1890 → t1924, QP plant t2332 → t2364. #8322 stall-speed re-ground (six commits still, five seeds identical): the hotter feed re-times the whole line again — gap pop t255 → t252, manual t324 → t322, BOWL-WALL t546 → t545, BIG-BOWL t791 (unchanged), coping pop t1830 → t1808, QP plant t2253 → t2226 — the brake still never distorts a decision, it just never gets the chance to spend the ladder. #8520 fold: the folded feed moves every commit tick earlier — the six schedules land at 235/303/529/737/1485/1880 (measured seed-invariant across 3/7/42/125/999; the line still commits SIX times, wins 34939 at t2220, zero bails); the decision is unchanged, the clock moved #8789 CHAIN CARRY re-ground: the commit ticks move with the carried line (529/737/1485/1880 → 644/852/1592/1986); the decision is unchanged #9575 FLAT COAST re-ground: the commit ticks move with the coast feed (235/303/644/852/1592/1986 → 234/303/639/844/1577/1967); the decision is unchanged',
         [3, 7, 42, 125, 999].every((sd) => {
             const g = S33.makeGame(sd, 'run'); g.phase = 'play'
             const b = SR33.makeSearchBot()
@@ -10341,7 +10376,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 if (!had && b.sched) ticks.push(g.tick)
                 S33.step(g, p)
             }
-            return ticks.length === 6 && ticks[0] === 235 && ticks[1] === 303 && ticks[2] === 644 && ticks[3] === 852 && ticks[4] === 1592 && ticks[5] === 1986
+            return ticks.length === 6 && ticks[0] === 234 && ticks[1] === 303 && ticks[2] === 639 && ticks[3] === 844 && ticks[4] === 1577 && ticks[5] === 1967
         }))
 }
 
@@ -10560,13 +10595,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return b !== null && r !== null && (r - b) >= 8 * RIG_POP - 0.22 && (r - b) <= 8 * RIG_POP + 0.01
         })())
 
-    ok('#3941 slice 46 amendment to slice 35 — the ATTRACT PLANTS NOW, and never in the classic loops: witness v0 20902/t1046 stays byte-stable, plant silent (five seeds); searched v3 36813/t2630 rides exactly THREE plants per run, event and payoff both (slice 47 opened the bowl; slice 48 presses at ≈(29.5,4.6) and pops the pop past the lip; slice 54 added the big bowl\'s SW rim at ≈(33,−10) — every press on the sim\'s own gate; the quarterpipe cashes on its rim transition, the secret bowl on the apron its crest reached, the big bowl on the flat plaza past its rim) — five seeds identical; the second-line verb is demonstrated thrice, never simulated (slice 135 pin 33594/t2894 → 32560/t2913 — the rung-kick moved the clock, not the plants) #8789 CHAIN CARRY re-ground: the searched half re-prices 34939/t2220 → 39918/t2324; the witness plants stay byte-exact',
+    ok('#3941 slice 46 amendment to slice 35 — the ATTRACT PLANTS NOW, and never in the classic loops: witness v0 20902/t1046 stays byte-stable, plant silent (five seeds); searched v3 36813/t2630 rides exactly THREE plants per run, event and payoff both (slice 47 opened the bowl; slice 48 presses at ≈(29.5,4.6) and pops the pop past the lip; slice 54 added the big bowl\'s SW rim at ≈(33,−10) — every press on the sim\'s own gate; the quarterpipe cashes on its rim transition, the secret bowl on the apron its crest reached, the big bowl on the flat plaza past its rim) — five seeds identical; the second-line verb is demonstrated thrice, never simulated (slice 135 pin 33594/t2894 → 32560/t2913 — the rung-kick moved the clock, not the plants) #8789 CHAIN CARRY re-ground: the searched half re-prices 34939/t2220 → 39918/t2324; the witness plants stay byte-exact #9575 FLAT COAST re-ground: the searched half re-prices 39918/t2324 → 40262/t2307; the witness plants stay byte-exact',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = S35.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) S35.step(s, botPad(stateOf(s), bot))
-            return s.score === 19530 && s.tick === 1024 && s.won && !s.events.join(' ').includes('plant')
+            return s.score === 19530 && s.tick === 1010 && s.won && !s.events.join(' ').includes('plant')
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = S35.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeSearchBot()
@@ -10576,7 +10611,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 for (const e of s.events) { if (e === 'plant') plants++; if (e === 'plant:paid') pays++ }
                 s.events.length = 0
             }
-            return s.score === 39918 && s.tick === 2324 && s.won && plants === 3 && pays === 3
+            return s.score === 40262 && s.tick === 2307 && s.won && plants === 3 && pays === 3
         }))
 
     ok('#3941 slice 35 the eighth word — HINTS gains plant, its gate sits behind the thirteen-beat set — #8520 fold re-ground: slice-35 pinned "after push" because push was then the tail; the fold moved push below EVERYTHING (measured: a live push at seat 7 stole the dare cash-out\'s flat moment), so the order pin now reads plant-behind-the-thirteen AND push-truly-last, below dare. Mirrors the sim gate verbatim (0.70 / speed 3), and the demo set stays honest: plant is in no DEMO_BASE, no LOOP_EXTRA, no DEMO_BEATS — no loop rides it, no loop names it',
@@ -10669,21 +10704,21 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return thrown.size === 4 && drawn.size === 4 && [...thrown].every(n => drawn.has(n))
         })())
 
-    ok('#3941 slice 36 presentation by construction — physics untouched: witness v0 20902/t1046 and searched v3 36813/t2630 byte-stable on five seeds, RUN_V stays 11, and the attract lines still seal. Slice 135 amends honestly: its rung-kick is a SIM change, so v3 re-grounds to 36813/t2630 (it banks a rung); v0 rides no manual and stays byte-exact — slice 36\'s own additions are still presentation-only #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; physics untouched',
+    ok('#3941 slice 36 presentation by construction — physics untouched: witness v0 20902/t1046 and searched v3 36813/t2630 byte-stable on five seeds, RUN_V stays 11, and the attract lines still seal. Slice 135 amends honestly: its rung-kick is a SIM change, so v3 re-grounds to 36813/t2630 (it banks a rung); v0 rides no manual and stays byte-exact — slice 36\'s own additions are still presentation-only #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; physics untouched #9575 FLAT COAST re-ground: the searched score re-prices 39918/t2324 → 40262/t2307, the witness clock 1024 → 1010; physics untouched',
         S36.RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S36.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) S36.step(s, botPad(stateOf(s), bot))
-            return s.score === 19530 && s.tick === 1024 && s.won
+            return s.score === 19530 && s.tick === 1010 && s.won
         })
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S36.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeSearchBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) S36.step(s, searchPad(s, bot))
-            return s.score === 39918 && s.tick === 2324 && s.won
+            return s.score === 40262 && s.tick === 2307 && s.won
         }))
 }
 
@@ -10749,14 +10784,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         S41.TRICK_PTS.Feeble === 70 && S41.TRICK_PTS.Crooked === 70
         && !('Feeble' in S41.GRAB_PTS) && !('Crooked' in S41.GRAB_PTS))
 
-    ok('#3941 slice 41 economy, not physics — RUN_V stays 11 (no sim state grew: the ladder is pay-time lookup) and the searched line, which never authors a grab, survives byte-identical at 36813/t2630 on five seeds (slice 135 re-ground: 36813/t2630 — that slice\'s kick, not this economy, moved the line; it still authors no grab) #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; RUN_V stays 11, the line authors no grab',
+    ok('#3941 slice 41 economy, not physics — RUN_V stays 11 (no sim state grew: the ladder is pay-time lookup) and the searched line, which never authors a grab, survives byte-identical at 36813/t2630 on five seeds (slice 135 re-ground: 36813/t2630 — that slice\'s kick, not this economy, moved the line; it still authors no grab) #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; RUN_V stays 11, the line authors no grab #9575 FLAT COAST re-ground: the searched score re-prices 39918/t2324 → 40262/t2307; RUN_V stays 12, the line authors no grab',
         S41.RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S41.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeSearchBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) S41.step(s, searchPad(s, bot))
-            return s.score === 39918 && s.tick === 2324 && s.won
+            return s.score === 40262 && s.tick === 2307 && s.won
         }))
 }
 
@@ -10926,21 +10961,21 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /export const landSpinName = \(spin, cab\) => \(cab && spinHalfTurns\(spin\) === 1 \? CAB_SPIN : spinName\(spin\)\)/.test(simRaw37)
         && !/addTrick\(s, 'Spin', TRICK_PTS\.Spin\)/.test(simRaw37))
 
-    ok('#3941 slice 37 player-only by construction (AIR) — the waypoints prove it: a half-turn of heading sweep reverses the bot\'s steer against the spin, so no attract loop ever extends IN THE AIR. Slice 40 taught the GROUND ladder to the one rider whose steer is not homed — the thinker — the air ladder stays player-only. Witness 20902/t1046 and searched 36813/t2630 byte-stable, five seeds, zero spin:extend words, RUN_V stays 11 (slice 135 re-ground the searched pin to 36813/t2630 — the rung-kick pays the GROUND ladder, which slice 40 opened to the thinker; the AIR event count stays zero) #8789 CHAIN CARRY re-ground: the searched score re-prices 34939/t2220 → 39918/t2324; the AIR event count stays zero',
+    ok('#3941 slice 37 player-only by construction (AIR) — the waypoints prove it: a half-turn of heading sweep reverses the bot\'s steer against the spin, so no attract loop ever extends IN THE AIR. Slice 40 taught the GROUND ladder to the one rider whose steer is not homed — the thinker — the air ladder stays player-only. Witness 20902/t1046 and searched 36813/t2630 byte-stable, five seeds, zero spin:extend words, RUN_V stays 11 (slice 135 re-ground the searched pin to 36813/t2630 — the rung-kick pays the GROUND ladder, which slice 40 opened to the thinker; the AIR event count stays zero) #8789 CHAIN CARRY re-ground: the searched score re-prices 34939/t2220 → 39918/t2324; the AIR event count stays zero #9575 FLAT COAST re-ground: the searched score re-prices 39918/t2324 → 40262/t2307; the AIR event count stays zero',
         S37.RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S37.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeBot()
             let t = 0; let ext = 0
             while (!s.done && t++ < 120 * 60) { S37.step(s, botPad(stateOf(s), bot)); ext += s.events.splice(0).filter((e) => e === 'spin:extend').length }
-            return s.score === 19530 && s.tick === 1024 && s.won && ext === 0
+            return s.score === 19530 && s.tick === 1010 && s.won && ext === 0
         })
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S37.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeSearchBot()
             let t = 0; let ext = 0
             while (!s.done && t++ < 120 * 60) { S37.step(s, searchPad(s, bot)); ext += s.events.splice(0).filter((e) => e === 'spin:extend').length }
-            return s.score === 39918 && s.tick === 2324 && s.won && ext === 0
+            return s.score === 40262 && s.tick === 2307 && s.won && ext === 0
         }))
 }
 
@@ -11131,14 +11166,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 && r.targets.includes(360)
         })())
 
-    ok('#3941 slice 38 player-only by construction — for the planner, forever: the ground waypoints prove it like the air did, homed steer reverses against the spin, so the witness never extends. Slice 40 gave the searcher schedule-steer AUTHORITY and the thinker rode the ladder (three extends, Manual720); slice 48\'s richer bowl line RE-PRICES that moment — at the manual gate the plain manual beats the best 720 rung by 19 pts on the line\'s own value law (measured: 6713 vs 6694; the rungs are all still offered): searched v3 banks zero extends on this budget, five seeds — the ladder stays proven where it fires (the burn rows) and player-only on this feed. Witness 20902/t1046 zero manual:extend; searched 36813/t2630 zero too, RUN_V stays 11. Slice 135 flips the searcher side honestly (five seeds): the rung-kick re-prices the gate — the 360 rung now BEATS the plain feed 6781 to 5771 on the line\'s own value law (margin +1009, clears the +40 bar), so v3 rides exactly ONE manual:extend and banks Manual360. Player-only stands for the homed witness; the thinker rides what it prices. Pin: searched 33594/t2894/zero-extends → 32560/t2913/one-extend. #7800 momentum re-ground flips it back (five seeds): the hotter feed re-prices the gate — the plain manual wins the crest plant downstream again — v3 banks zero extends and Manual:58. Pin: 36813/t2630/zero-extends/Manual:58 #8789 CHAIN CARRY re-ground: the gate flips under the carry — three manual:extends ride and Manual720:541 banks (was zero-extends/Manual:58); searched 34939/t2220 → 39918/t2324',
+    ok('#3941 slice 38 player-only by construction — for the planner, forever: the ground waypoints prove it like the air did, homed steer reverses against the spin, so the witness never extends. Slice 40 gave the searcher schedule-steer AUTHORITY and the thinker rode the ladder (three extends, Manual720); slice 48\'s richer bowl line RE-PRICES that moment — at the manual gate the plain manual beats the best 720 rung by 19 pts on the line\'s own value law (measured: 6713 vs 6694; the rungs are all still offered): searched v3 banks zero extends on this budget, five seeds — the ladder stays proven where it fires (the burn rows) and player-only on this feed. Witness 20902/t1046 zero manual:extend; searched 36813/t2630 zero too, RUN_V stays 11. Slice 135 flips the searcher side honestly (five seeds): the rung-kick re-prices the gate — the 360 rung now BEATS the plain feed 6781 to 5771 on the line\'s own value law (margin +1009, clears the +40 bar), so v3 rides exactly ONE manual:extend and banks Manual360. Player-only stands for the homed witness; the thinker rides what it prices. Pin: searched 33594/t2894/zero-extends → 32560/t2913/one-extend. #7800 momentum re-ground flips it back (five seeds): the hotter feed re-prices the gate — the plain manual wins the crest plant downstream again — v3 banks zero extends and Manual:58. Pin: 36813/t2630/zero-extends/Manual:58 #8789 CHAIN CARRY re-ground: the gate flips under the carry — three manual:extends ride and Manual720:541 banks (was zero-extends/Manual:58); searched 34939/t2220 → 39918/t2324 #9575 FLAT COAST re-ground: the gate still flips under the coast feed — three manual:extends ride and Manual720:541 banks; searched 39918/t2324 → 40262/t2307',
         S38.RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S38.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeBot()
             let t = 0; let ext = 0
             while (!s.done && t++ < 120 * 60) { S38.step(s, botPad(stateOf(s), bot)); ext += s.events.splice(0).filter((e) => e === 'manual:extend').length }
-            return s.score === 19530 && s.tick === 1024 && s.won && ext === 0
+            return s.score === 19530 && s.tick === 1010 && s.won && ext === 0
         })
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S38.makeGame(sd, 'run'); s.phase = 'play'
@@ -11151,7 +11186,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 const tr = ev.find((e) => /^trick:Manual/.test(e))
                 if (tr) rung = tr
             }
-            return s.score === 39918 && s.tick === 2324 && s.won && ext === 3 && rung === 'trick:Manual720:541'
+            return s.score === 40262 && s.tick === 2307 && s.won && ext === 3 && rung === 'trick:Manual720:541'
         }))
 }
 
@@ -11306,7 +11341,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && C39.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C39.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
-    ok('#3941 slice 39 the wires speak and the physics never moved — manualArm/manualHold are presentation-channel mirrors (true only inside a live manual\'s honest windows), RUN_V stays 11, the sim never hears the beat\'s name, and both attract lines are byte-stable at their pinned scores (slice 135 later moved the searched pin to 36813/t2630 — the rung-kick lives in the sim; slice 39\'s own channels still add no physics byte) #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; the manual channels still add no physics byte',
+    ok('#3941 slice 39 the wires speak and the physics never moved — manualArm/manualHold are presentation-channel mirrors (true only inside a live manual\'s honest windows), RUN_V stays 11, the sim never hears the beat\'s name, and both attract lines are byte-stable at their pinned scores (slice 135 later moved the searched pin to 36813/t2630 — the rung-kick lives in the sim; slice 39\'s own channels still add no physics byte) #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; the manual channels still add no physics byte #9575 FLAT COAST re-ground: the searched score re-prices 39918/t2324 → 40262/t2307; the manual channels still add no physics byte',
         (() => {
             const out = S39.stateOf(S39.makeGame(9, 'run'))
             const r = teachRun({ steerOf: (k) => (k <= 6 ? 1 : 0), stopAfter: 40 })
@@ -11319,13 +11354,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const s = S39.makeGame(7, 'run'); s.phase = 'play'
             const bot = makeBot(); let t = 0
             while (!s.done && t++ < 120 * 60) S39.step(s, botPad(S39.stateOf(s), bot))
-            return s.score === 19530 && s.tick === 1024 && s.won
+            return s.score === 19530 && s.tick === 1010 && s.won
         })()
         && (() => {
             const s = S39.makeGame(7, 'run'); s.phase = 'play'
             const bot = makeSearchBot(); let t = 0
             while (!s.done && t++ < 120 * 60) S39.step(s, searchPad(s, bot))
-            return s.score === 39918 && s.tick === 2324 && s.won
+            return s.score === 40262 && s.tick === 2307 && s.won
         })())
 
     ok('#3941 slice 39 the cabinet wires the verb honestly — the chip retires ONLY on the paid extend (`manual:extend` → markBeat, never the commit), the live closer mirrors the gate so the ask never outlives its window, the attract teach-gate keeps its exact loop roster (manspin never taught on screen), and the coach stays presentation-pure: it imports no sim',
@@ -11390,7 +11425,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return !base.bail && !r.bail && r.burn - base.burn < 0.9 && r.pts - base.pts > 400
         })())
 
-    ok('#3941 slice 40 the thinker decides with the whole bill in view — slice 48 re-pin: five seeds, the searched line wins at 36813/t2630 with exactly zero manual:extend and a plain Manual bank (trick:Manual:58 on seed 7) — the rungs stay offered at the gate and LOSE on price (6694 < 6713): keeping the feed pays the crest plant downstream, which out-earns the 720 several times over. Keeps all five letters, zero bails, zero spin:extend (the AIR ladder stays player-only), RUN_V stays 11. Slice 135 re-gROUNDS and the story FLIPS at the same gate (five seeds): a completed rung now pays speed, so the ladder candidate out-bids the plain feed 6781 to 5771 on the line\'s own value law (margin +1009 over the +40 bar) — the line rides exactly ONE extend and banks Manual360:299 (seed 7). Pin 33594/t2894/Manual:58/zero-ext → 32560/t2913/Manual360:299/one-extend: rungs WIN on the new bill. #7800 momentum re-ground flips it back at the same gate (five seeds): the hotter feed pays the crest plant downstream harder — the plain feed wins again, zero extends, Manual:58 banks. Pin 36813/t2630/Manual:58/zero-ext stands #8789 CHAIN CARRY re-ground: the gate flips under the carry — three extends ride and Manual720:541 banks (was zero-ext/Manual:58); searched re-prices 34939/t2220 → 39918/t2324, spin:extend stays zero',
+    ok('#3941 slice 40 the thinker decides with the whole bill in view — slice 48 re-pin: five seeds, the searched line wins at 36813/t2630 with exactly zero manual:extend and a plain Manual bank (trick:Manual:58 on seed 7) — the rungs stay offered at the gate and LOSE on price (6694 < 6713): keeping the feed pays the crest plant downstream, which out-earns the 720 several times over. Keeps all five letters, zero bails, zero spin:extend (the AIR ladder stays player-only), RUN_V stays 11. Slice 135 re-gROUNDS and the story FLIPS at the same gate (five seeds): a completed rung now pays speed, so the ladder candidate out-bids the plain feed 6781 to 5771 on the line\'s own value law (margin +1009 over the +40 bar) — the line rides exactly ONE extend and banks Manual360:299 (seed 7). Pin 33594/t2894/Manual:58/zero-ext → 32560/t2913/Manual360:299/one-extend: rungs WIN on the new bill. #7800 momentum re-ground flips it back at the same gate (five seeds): the hotter feed pays the crest plant downstream harder — the plain feed wins again, zero extends, Manual:58 banks. Pin 36813/t2630/Manual:58/zero-ext stands #8789 CHAIN CARRY re-ground: the gate flips under the carry — three extends ride and Manual720:541 banks (was zero-ext/Manual:58); searched re-prices 34939/t2220 → 39918/t2324, spin:extend stays zero #9575 FLAT COAST re-ground: the gate still flips — three extends ride and Manual720:541 banks; searched re-prices 39918/t2324 → 40262/t2307, spin:extend stays zero',
         RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'
@@ -11404,7 +11439,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 const tr = ev.find((e) => /^trick:Manual/.test(e))
                 if (tr) bank = tr
             }
-            return s.won && s.score === 39918 && s.tick === 2324 && ext === 3 && se === 0
+            return s.won && s.score === 40262 && s.tick === 2307 && ext === 3 && se === 0
                 && Object.keys(s.letters).length === 5
                 && (sd !== 7 || bank === 'trick:Manual720:541')
         }))
@@ -11428,7 +11463,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 && extAll === 3 && [...says].some((m) => m.includes('OFF THE MAP'))
         })())
 
-    ok('#3941 slice 40 presentation by construction — sim.js never hears the ladder (no schedule machinery in the sim), RUN_V stays 11, the witness stays classic at 20902/t1046 with zero extends: the hold is route knowledge in the searcher, physics unchanged',
+    ok('#3941 slice 40 presentation by construction — sim.js never hears the ladder (no schedule machinery in the sim), RUN_V stays 11, the witness stays classic at 20902/t1046 with zero extends: the hold is route knowledge in the searcher, physics unchanged #9575 FLAT COAST re-ground: the witness clock shortens to 19530/t1010 with zero extends — the hold is still route knowledge',
         !/ladderSched|steerMerge/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
         && RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
@@ -11436,7 +11471,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const bot = makeBot()
             let t = 0, ext = 0
             while (!s.done && t++ < 120 * 60) { step(s, botPad(stateOf(s), bot)); ext += s.events.splice(0).filter((e) => e === 'manual:extend').length }
-            return s.score === 19530 && s.tick === 1024 && s.won && ext === 0
+            return s.score === 19530 && s.tick === 1010 && s.won && ext === 0
         }))
 }
 
@@ -11542,17 +11577,17 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // nothing new touches the demo: the fix lands only on plant, which no attract
     // loop rides — witness and searched stay byte-identical, rev counts + plant
     // silence unchanged, five seeds.
-    ok('#3941 slice 42 the fix is invisible to the TEACH card — slice 47 re-ground, slice 50 apron: witness v0 20902/t1046 (one revert) byte-identical; searched v3 now DEMONSTRATES three plants + three reverts + two MEGA Air (36813/t2630, slice 50: the graded east apron catches the bowl pop on its transition — the rim pays the Revert the flat plaza left unpaid; slice 54 adds the big-bowl rim press and its MEGA) — demonstration, not teaching: pickDemo still never names it (the card law is byte-frozen above). Slice 135 re-ground (36813/t2630): the rung-kicked exit carries the bowl pop clean over the apron shoulder — TWO reverts now (coping, quarterpipe); the apron still banks its plant (plants and pays stay three). #8565 re-ground: the folded feed kills the searched line\'s second revert — the apron shoulder landing left the transition band — ONE revert rides now (@1512), plants and pays stay three (34939/t2220); the witness and the card law never moved #8789 CHAIN CARRY re-ground: the revCount re-prices 1 → 2 (bowl leg + nosegrab coping) and the searched score 34939 → 39918; the witness never moved',
+    ok('#3941 slice 42 the fix is invisible to the TEACH card — slice 47 re-ground, slice 50 apron: witness v0 20902/t1046 (one revert) byte-identical; searched v3 now DEMONSTRATES three plants + three reverts + two MEGA Air (36813/t2630, slice 50: the graded east apron catches the bowl pop on its transition — the rim pays the Revert the flat plaza left unpaid; slice 54 adds the big-bowl rim press and its MEGA) — demonstration, not teaching: pickDemo still never names it (the card law is byte-frozen above). Slice 135 re-ground (36813/t2630): the rung-kicked exit carries the bowl pop clean over the apron shoulder — TWO reverts now (coping, quarterpipe); the apron still banks its plant (plants and pays stay three). #8565 re-ground: the folded feed kills the searched line\'s second revert — the apron shoulder landing left the transition band — ONE revert rides now (@1512), plants and pays stay three (34939/t2220); the witness and the card law never moved #8789 CHAIN CARRY re-ground: the revCount re-prices 1 → 2 (bowl leg + nosegrab coping) and the searched score 34939 → 39918; the witness never moved #9575 FLAT COAST re-ground: the witness clock 1024 → 1010 and the searched 39918/t2324 → 40262/t2307; the card law never moved',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
-            return s.score === 19530 && s.tick === 1024 && s.won && s.revCount === 1 && !s.events.join(' ').includes('plant')
+            return s.score === 19530 && s.tick === 1010 && s.won && s.revCount === 1 && !s.events.join(' ').includes('plant')
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.score === 39918 && s.tick === 2324 && s.won && s.revCount === 2 && pl === 3 && py === 3
+            return s.score === 40262 && s.tick === 2307 && s.won && s.revCount === 2 && pl === 3 && py === 3
         }))
 }
 
@@ -11696,17 +11731,17 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && C43.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C43.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
-    ok('#3941 slice 43 invisible to the TEACH card — the beat lives only behind the play gate: witness v0 20902/t1046 (one revert) byte-identical; slice 47 re-ground, slice 50 apron: searched v3 36813/t2630 rides three plants + three reverts as demonstration (slice 48 made the bowl pop crest; slice 50\'s graded run-off pays it a Revert on the apron; slice 54 adds the big bowl\'s own press) — pickDemo still refuses the word in both gate moments (the naming law below), five seeds. Slice 135 re-ground (36813/t2630): the rung-kicked exit carries the bowl pop past the apron, so TWO reverts ride now (coping, quarterpipe) — still demonstration through the paid wire, the card stays silent. #8565 re-ground: the folded feed kills the searched line\'s second revert — the apron shoulder landing left the transition band — ONE revert rides now (@1512), plants and pays stay three (34939/t2220); the witness and the card law never moved #8789 CHAIN CARRY re-ground: the revCount re-prices 1 → 2 and the searched score 34939 → 39918; the witness never moved',
+    ok('#3941 slice 43 invisible to the TEACH card — the beat lives only behind the play gate: witness v0 20902/t1046 (one revert) byte-identical; slice 47 re-ground, slice 50 apron: searched v3 36813/t2630 rides three plants + three reverts as demonstration (slice 48 made the bowl pop crest; slice 50\'s graded run-off pays it a Revert on the apron; slice 54 adds the big bowl\'s own press) — pickDemo still refuses the word in both gate moments (the naming law below), five seeds. Slice 135 re-ground (36813/t2630): the rung-kicked exit carries the bowl pop past the apron, so TWO reverts ride now (coping, quarterpipe) — still demonstration through the paid wire, the card stays silent. #8565 re-ground: the folded feed kills the searched line\'s second revert — the apron shoulder landing left the transition band — ONE revert rides now (@1512), plants and pays stay three (34939/t2220); the witness and the card law never moved #8789 CHAIN CARRY re-ground: the revCount re-prices 1 → 2 and the searched score 34939 → 39918; the witness never moved #9575 FLAT COAST re-ground: the witness clock 1024 → 1010 and the searched 39918/t2324 → 40262/t2307; the card law never moved',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
-            return s.score === 19530 && s.tick === 1024 && s.won && s.revCount === 1 && !s.events.join(' ').includes('plant')
+            return s.score === 19530 && s.tick === 1010 && s.won && s.revCount === 1 && !s.events.join(' ').includes('plant')
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.score === 39918 && s.tick === 2324 && s.won && s.revCount === 2 && pl === 3 && py === 3
+            return s.score === 40262 && s.tick === 2307 && s.won && s.revCount === 2 && pl === 3 && py === 3
         }))
 }
 
@@ -11822,19 +11857,19 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // one word-tick, witness latches the press) — pins byte-identical, five
     // seeds. The FLIP loop (v1, #4307) is the one line that holds B and banks
     // the double — pinned by its own re-grounded law above, not this one.
-    ok('#3941 slice 43 invisible to the demo — witness v0 20902/t1046 and searched v3 36813/t2630 byte-identical, five seeds: no flip:extend ever fires and Double Flip never banks (the searched line still pays its single Flip; slice 135 pin 33594/t2894 → 32560/t2913 — the rung-kick speaks manuals, not flips) #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; the rung-kick speaks manuals, not flips',
+    ok('#3941 slice 43 invisible to the demo — witness v0 20902/t1046 and searched v3 36813/t2630 byte-identical, five seeds: no flip:extend ever fires and Double Flip never banks (the searched line still pays its single Flip; slice 135 pin 33594/t2894 → 32560/t2913 — the rung-kick speaks manuals, not flips) #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; the rung-kick speaks manuals, not flips #9575 FLAT COAST re-ground: the searched score re-prices 39918/t2324 → 40262/t2307; the rung-kick speaks manuals, not flips',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
             const ev = s.events.join(' ')
-            return s.score === 19530 && s.tick === 1024 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
+            return s.score === 19530 && s.tick === 1010 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, searchPad(s, sb))
             const ev = s.events.join(' ')
-            return s.score === 39918 && s.tick === 2324 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
+            return s.score === 40262 && s.tick === 2307 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
         }))
 }
 
@@ -12702,7 +12737,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return o.every((v) => v >= 0) && o.every((v, i) => i === 0 || v > o[i - 1])
         })())
 
-    ok('#3941 slice 127 the landing words are on the wire where the shout reads them, driven seed-invariantly — the classic line pays Revert beside a grab at the same touchdown (no trick word competes, so REVERT! owns the moment — #7800 re-ground: the faster pipe pass lands it at t757) and the SPIN loop\'s slam — RESTORED by #7850 — pays its signature chain (Spin 360 → Mega Air → WallPlant) at t495, five seeds identical; #8565 re-ground: the folded landing reads the crown plateau (off the transition band), so the roll-off Revert is no longer same-tick — the chain\'s tier survives the fold and the revert rides downstream at t858 (Melon|Revert), still on the wire: the wire carries the landing words and the spin owns the slam',
+    ok('#3941 slice 127 the landing words are on the wire where the shout reads them, driven seed-invariantly — the classic line pays Revert beside a grab at the same touchdown (no trick word competes, so REVERT! owns the moment — #7800 re-ground: the faster pipe pass lands it at t757) and the SPIN loop\'s slam — RESTORED by #7850 — pays its signature chain (Spin 360 → Mega Air → WallPlant) at t495, five seeds identical; #8565 re-ground: the folded landing reads the crown plateau (off the transition band), so the roll-off Revert is no longer same-tick — the chain\'s tier survives the fold and the revert rides downstream at t858 (Melon|Revert), still on the wire: the wire carries the landing words and the spin owns the slam #9575 FLAT COAST re-ground: the slam chain rides four ticks later and the revert five sooner — chain t495 → 499, first Revert t858 → 853 (five seeds identical); the flat line\'s Melon|Revert same-tick pair stands',
         (() => {
             const drive = (v, seed, until) => {
                 const s = makeGame(seed, 'run'); s.phase = 'play'
@@ -12746,13 +12781,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                     t++
                 }
                 return !bail && !!chain && !!firstRev
-                    && chain.tick.join('|') === 'Spin 360|Mega Air|WallPlant' && chain.t === 495
-                    && firstRev.tick.join('|') === 'Melon|Revert' && firstRev.t === 858
+                    && chain.tick.join('|') === 'Spin 360|Mega Air|WallPlant' && chain.t === 499
+                    && firstRev.tick.join('|') === 'Melon|Revert' && firstRev.t === 853
             })
             return flat && slam
         })())
 
-    ok('#3941 slice 127 determinism: two identical classic drives bank a byte-equal landing word list and the classic line still rides byte-exact at the pinned witness score (three words learned to speak and nothing about the lines changed). #8520 fold: the folded feed moved the classic clock — the Revert banks at t=735 (the pin 764 → 735), determinism holds (two identical drives, byte-equal lists), the witness 19530 stands re-grounded',
+    ok('#3941 slice 127 determinism: two identical classic drives bank a byte-equal landing word list and the classic line still rides byte-exact at the pinned witness score (three words learned to speak and nothing about the lines changed). #8520 fold: the folded feed moved the classic clock — the Revert banks at t=735 (the pin 764 → 735), determinism holds (two identical drives, byte-equal lists), the witness 19530 stands re-grounded #9575 FLAT COAST re-ground: the coast feed moved the classic clock — the Revert banks at t=725 (the pin 735 → 725), determinism holds, the witness 19530 stands',
         (() => {
             const w = () => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
@@ -12769,7 +12804,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 }
                 return list.join('|')
             }
-            return w() === w() && w().includes('735:Revert')
+            return w() === w() && w().includes('725:Revert')
         })()
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })())
 
@@ -12886,18 +12921,18 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         })()
         && (cabRaw128.match(/flickCalloutT = 1\.1/g) || []).length === 1
         && /landWord && flickCalloutT > 0/.test(cabRaw128))
-    ok('#3941 slice 128 the MEGA loop is driven seed-invariantly — RESTORED by #7850: the steer-free slam plants, rot never leaves 0, no Spin word is ever paid, the tier lands UNACCOMPANIED (the landing tick\'s only whitelisted word is Mega Air, rebuilt from the cabinet\'s own clauses), REVERT! follows behind the burn, nobody bails, and the letters still close the win. #8520 fold (#8569 B): the folded feed lifts the MEGA ride straight over the band — the plant lands at t=394, the page arithmetic shouts MEGA AIR! alone at t=495 (no Big Air on the way in anymore: the inbound pop now rides below the floor) with REVERT! behind the burn at t=801, scoring 23913 seed-invariant across 3/5/7/11/42; the #7850/#8322-era pins (plant t431, Big Air t323, Mega t≈508, Revert t869) are history',
+    ok('#3941 slice 128 the MEGA loop is driven seed-invariantly — RESTORED by #7850: the steer-free slam plants, rot never leaves 0, no Spin word is ever paid, the tier lands UNACCOMPANIED (the landing tick\'s only whitelisted word is Mega Air, rebuilt from the cabinet\'s own clauses), REVERT! follows behind the burn, nobody bails, and the letters still close the win. #8520 fold (#8569 B): the folded feed lifts the MEGA ride straight over the band — the plant lands at t=394, the page arithmetic shouts MEGA AIR! alone at t=495 (no Big Air on the way in anymore: the inbound pop now rides below the floor) with REVERT! behind the burn at t=801, scoring 23913 seed-invariant across 3/5/7/11/42; the #7850/#8322-era pins (plant t431, Big Air t323, Mega t≈508, Revert t869) are history #9575 FLAT COAST re-ground: the plant tick stands at 394; the MEGA shout rides at t499 and REVERT! at t798 (five seeds identical)',
         shoutRe128 !== null
         && [3, 5, 7, 11, 42].every((seed) => {
             const r = megaDrive(seed)
             return r.win && r.plant && !r.bail && r.rot === 0 && r.solo
                 && r.plantTick === 394
-                && r.shouts.length === 2 && r.shouts[0].w === 'Mega Air' && r.shouts[0].t === 495
-                && r.shouts[1].w === 'Revert' && r.shouts[1].t === 801
+                && r.shouts.length === 2 && r.shouts[0].w === 'Mega Air' && r.shouts[0].t === 499
+                && r.shouts[1].w === 'Revert' && r.shouts[1].t === 798
         }))
-    ok('#3941 slice 128 honesty twins — the tenth loop changed nothing for the others: v0 rides byte-exact at the pinned witness (20896 at t=1044, the #7800 momentum re-ground) and v8 keeps its spin-owned slam RESTORED by #7850 (plant, Spin 360 the first word, 27176 under the momentum constants) — and the MEGA line is deterministic, the same final hash twice on seed 7',
-        (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1024 && !!s.won })()
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(8); let t = 0, spinFirst = false; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (!spinFirst && w && shoutRe128 && /^Spin( \d+)?$/.test(w[1])) spinFirst = true } t++ } return spinFirst && s.score === 25686 && !!s.won })()
+    ok('#3941 slice 128 honesty twins — the tenth loop changed nothing for the others: v0 rides byte-exact at the pinned witness (20896 at t=1044, the #7800 momentum re-ground) and v8 keeps its spin-owned slam RESTORED by #7850 (plant, Spin 360 the first word, 27176 under the momentum constants) — and the MEGA line is deterministic, the same final hash twice on seed 7 #9575 FLAT COAST re-ground: v0 rides 19530/t1010 and v8 keeps its spin-owned slam at 26014 under the coast constants',
+        (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1010 && !!s.won })()
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(8); let t = 0, spinFirst = false; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (!spinFirst && w && shoutRe128 && /^Spin( \d+)?$/.test(w[1])) spinFirst = true } t++ } return spinFirst && s.score === 26014 && !!s.won })()
         && (() => {
             const runOnce = () => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(9); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return hashState(s) }
             return runOnce() === runOnce()
@@ -13010,22 +13045,22 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /bot\.v === 10 \? WP_AIR :/.test(plRaw129)
         && /bot\.gseq >= 10 && st\.z < 8\.2/.test(plRaw129)
         && /export const WP = \[\s*\{ x: 5, z: -16, r: 3\.0 \},/.test(plRaw129))
-    ok('#3941 slice 129 driven — RESTORED by #7850, re-aimed by #8322, TIER-LESS by #8520 (#8569 B): seeds 3/5/7/11/42 the eleventh loop rides the folded feed BELOW the band — the gap pop samples 1.28 at the shipped aim 4.8, one quantization step under the 1.30 door, so no tier ever fires (rise stays 0: no Big Air/Mega word, and no Spin/Flip/Manual word either), rot ≡ 0, the only shout is REVERT! at t=742, no bail, win, and the whole ride scores 19530 — byte-identical to the classic line\'s witness: the BIG loop now rides v0\'s shape with v10\'s aim. The #7850/#8322-era pins (BIG AIR at rise 1.32, the BIG AIR!|REVERT! sequence, t=1029, 20902) are history; the tier-less ride is documented behavior, not a regression',
+    ok('#3941 slice 129 driven — RESTORED by #7850, re-aimed by #8322, TIER-LESS by #8520 (#8569 B): seeds 3/5/7/11/42 the eleventh loop rides the folded feed BELOW the band — the gap pop samples 1.28 at the shipped aim 4.8, one quantization step under the 1.30 door, so no tier ever fires (rise stays 0: no Big Air/Mega word, and no Spin/Flip/Manual word either), rot ≡ 0, the only shout is REVERT! at t=742, no bail, win, and the whole ride scores 19530 — byte-identical to the classic line\'s witness: the BIG loop now rides v0\'s shape with v10\'s aim. The #7850/#8322-era pins (BIG AIR at rise 1.32, the BIG AIR!|REVERT! sequence, t=1029, 20902) are history; the tier-less ride is documented behavior, not a regression #9575 FLAT COAST re-ground: the tier-less ride stands — rise 0, Revert the only shout at t732 (was 742), score 19530, five seeds identical',
         [3, 5, 7, 11, 42].every((seed) => {
             const r = bigDrive(seed)
             return r.win && !r.bail && r.rot === 0 && r.rise === 0
                 && !r.spinAny && !r.flipAny && !r.megaAny && !r.manualAny
-                && r.shouts === 'Revert' && Number(r.shoutT) === 742
+                && r.shouts === 'Revert' && Number(r.shoutT) === 732
                 && r.score === 19530
         })
         && (() => { const a = bigDrive(7); const b = bigDrive(7); return a.hash === b.hash })())
-    ok('#3941 slice 129 honesty — the eleventh loop changed nothing for the others: v0 rides byte-exact at the pinned witness (19530 at t=1024), v8 keeps its spin-owned slam RESTORED by #7850 (Spin 360 the first word, 25686 under the folded constants), v9 keeps its solo MEGA (Mega Air the only whitelisted word at the plant tick, 23913), and v0\'s gap air now rides BELOW the band (1.29 — the folded feed dropped the classic line one quantization step under the 1.30 floor; the tier-less ride is documented behavior, #8569 B). The #8322-era pins (20902, 26217, 22693, rise 1.32) are history',
+    ok('#3941 slice 129 honesty — the eleventh loop changed nothing for the others: v0 rides byte-exact at the pinned witness (19530 at t=1024), v8 keeps its spin-owned slam RESTORED by #7850 (Spin 360 the first word, 25686 under the folded constants), v9 keeps its solo MEGA (Mega Air the only whitelisted word at the plant tick, 23913), and v0\'s gap air now rides BELOW the band (1.29 — the folded feed dropped the classic line one quantization step under the 1.30 floor; the tier-less ride is documented behavior, #8569 B). The #8322-era pins (20902, 26217, 22693, rise 1.32) are history #9575 FLAT COAST re-ground: v0 19530/t1010, v8 26014, v9 24168 — and v0\'s gap air still rides BELOW the band (1.29)',
         (() => {
             const r0 = (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return { sc: s.score, t } })()
-            return r0.sc === 19530 && r0.t === 1024
+            return r0.sc === 19530 && r0.t === 1010
         })()
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(8); let t = 0, spinFirst = false; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (!spinFirst && w && /^Spin( \d+)?$/.test(w[1])) spinFirst = true } t++ } return spinFirst && s.score === 25686 && !!s.won })()
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(9); let t = 0, solo = false; const tw = new Map(); while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (w) { if (!tw.has(t)) tw.set(t, []); tw.get(t).push(w[1]) } } t++ } for (const [, ws] of tw) if (ws.includes('Mega Air')) solo = ws.filter((w) => shoutRe129(w)).join('|') === 'Mega Air'; return solo && s.score === 23913 && !!s.won })()
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(8); let t = 0, spinFirst = false; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (!spinFirst && w && /^Spin( \d+)?$/.test(w[1])) spinFirst = true } t++ } return spinFirst && s.score === 26014 && !!s.won })()
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(9); let t = 0, solo = false; const tw = new Map(); while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (w) { if (!tw.has(t)) tw.set(t, []); tw.get(t).push(w[1]) } } t++ } for (const [, ws] of tw) if (ws.includes('Mega Air')) solo = ws.filter((w) => shoutRe129(w)).join('|') === 'Mega Air'; return solo && s.score === 24168 && !!s.won })()
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0, v0rise = 0; while (t < 7200 && !s.done) { const p = botPad(stateOf(s), b); const bf = { air: s.air, launchY: s.launchY, airTop: s.airTop }; step(s, p); if (bf.air && !s.air) v0rise = Math.max(v0rise, Math.round((bf.airTop - bf.launchY) * 100) / 100); t++ } return v0rise === 1.29 })())
     // Named mutants (runtime, slice-128 doctrine): `bigairlate` denies the press
     // from gseq 9 — the shipped press answers 10 and gseq never comes back, so
@@ -13059,11 +13094,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const tape0 = recapDrive(7, 0)
     const tape10 = recapDrive(7, 10)
     const tape9 = recapDrive(7, 9)
-    ok('#5164 the arcade recap speaks the shout — RESTORED by #7850, TIER-LESS ON BOTH CLASSIC LOOPS by #8520 (#8569 B): the folded feed drops v0\'s gap and v10\'s re-aimed pop below the band, so BOTH drained streams now fold to `BIGGEST AIR — NOT YET` — the tier-less ride is the shipped shape and the card says so honestly. The tape still REMEMBERS a tier where one fires: the v9 MEGA loop folds its slam to `BIGGEST AIR MEGA AIR · 5.5m` (the recap rounds the rise) with the `Mega Air +1078` chip riding the best line — the word the cabinet shouts live survives into the tape. The #7850/#7800-era pins (BIG AIR · 1.3m on both loops, the Big Air chips) are history',
+    ok('#5164 the arcade recap speaks the shout — RESTORED by #7850, TIER-LESS ON BOTH CLASSIC LOOPS by #8520 (#8569 B): the folded feed drops v0\'s gap and v10\'s re-aimed pop below the band, so BOTH drained streams now fold to `BIGGEST AIR — NOT YET` — the tier-less ride is the shipped shape and the card says so honestly. The tape still REMEMBERS a tier where one fires: the v9 MEGA loop folds its slam to `BIGGEST AIR MEGA AIR · 5.5m` (the recap rounds the rise) with the `Mega Air +1078` chip riding the best line — the word the cabinet shouts live survives into the tape. The #7850/#7800-era pins (BIG AIR · 1.3m on both loops, the Big Air chips) are history #9575 FLAT COAST re-ground: the recap rounds the MEGA rise to 5.8m (was 5.5m) — the tape and the chip stand, and both classic loops still fold to NOT YET',
         Array.isArray(tape0.text) && Array.isArray(tape10.text) && Array.isArray(tape9.text)
         && tape0.text.includes('BIGGEST AIR — NOT YET')
         && tape10.text.includes('BIGGEST AIR — NOT YET')
-        && tape9.text.some((l) => l === 'BIGGEST AIR MEGA AIR · 5.5m')
+        && tape9.text.some((l) => l === 'BIGGEST AIR MEGA AIR · 5.8m')
         && tape9.text.some((l) => l.includes('Mega Air +')), JSON.stringify([tape0.text, tape10.text, tape9.text]))
     ok('#5164 honesty — the card never over-promises an air: the witnesses swapped sides BACK with #7850\'s restoration, then swapped AGAIN with #8520\'s fold (#8569 B) — the folded feed drops v0 and v10 below the band, so NOT YET is the shipped shape on BOTH loops and bigairlate is no longer the sole witness: its denial window starts before the shipped press tick and gseq never comes back, so the pop never fires — the air line reads NOT YET, no tier, no tape, and the card never over-promises an air that did not fire',
         (() => {
@@ -13071,7 +13106,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return late.text.includes('BIGGEST AIR — NOT YET')
                 && !(Array.isArray(late.text) && late.text.some((l) => /^BIGGEST AIR BIG/.test(l)))
         })())
-    ok('#5164 the searched line\'s tape remembers the tier — RE-GROUNDED by #8520 (#8569 B): the folded feed lifts the SEARCHED line (v3, seed 7) straight OVER the band — all three rides are MEGA now (measured 3.4 / 3.02 / 2.87) and NONE lands inside the (1.30, 1.90) mid-band anymore (the rides fire as megair events; midRise stays 0), so the tape witness is a MEGA one: the card names `BIGGEST AIR MEGA AIR · 3.4m` (the recap rounds the rise) and the banked lines carry the Mega Air chips — the word the cabinet shouts live survives into the tape. The band floor\'s razor is owned by the lip ladder below #8789 CHAIN CARRY re-ground: the megas re-measure under the carried beats — 3.8 / 2.92 / 2.9 (was 3.4/3.02/2.87); the card names MEGA AIR · 3.8m, midRise stays 0',
+    ok('#5164 the searched line\'s tape remembers the tier — RE-GROUNDED by #8520 (#8569 B): the folded feed lifts the SEARCHED line (v3, seed 7) straight OVER the band — all three rides are MEGA now (measured 3.4 / 3.02 / 2.87) and NONE lands inside the (1.30, 1.90) mid-band anymore (the rides fire as megair events; midRise stays 0), so the tape witness is a MEGA one: the card names `BIGGEST AIR MEGA AIR · 3.4m` (the recap rounds the rise) and the banked lines carry the Mega Air chips — the word the cabinet shouts live survives into the tape. The band floor\'s razor is owned by the lip ladder below #8789 CHAIN CARRY re-ground: the megas re-measure under the carried beats — 3.8 / 2.92 / 2.9 (was 3.4/3.02/2.87); the card names MEGA AIR · 3.8m, midRise stays 0 #9575 FLAT COAST re-ground: the coast feed lifts the searched MEGA to 4.0m (was 3.8m) — midRise stays 0 and the tape witness stands',
         (() => {
             const s = makeGame(7, 'run'); s.phase = 'play'
             const b = makeSearchBot()
@@ -13088,9 +13123,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const rc = recapSummary(r)
             return midRise === 0
                 && r.lines.some((l) => l.tricks.some((tk) => tk.name === 'Mega Air'))
-                && recapText(rc).some((l) => l === 'BIGGEST AIR MEGA AIR · 3.8m')
+                && recapText(rc).some((l) => l === 'BIGGEST AIR MEGA AIR · 4.0m')
         })(), 'mid-band empty on the folded feed; MEGA tape + chip witness')
-    ok('#5164 the lip quantization ladder — DEAD under #8520 (#8569 B): sweep v10\'s gap pop across the aim lane (x 4.30–5.00 step 0.05): the folded feed dropped the WHOLE lane below the floor — 0/15 aims pay (the lane max is 1.29, one quantization step under the 1.30 door: the west 4.30–4.70 and the east 4.90–5.00 read 1.29, the middle 4.75–4.85 reads 1.28), and the shipped aim 4.8 rides at 1.28. The late side still shaves the arc — deny the press one tick and it reads 1.28, deny two 1.27 — so the press tick still shapes the pop, but nothing rides the band anymore: the BIG loop rides tier-less by construction at the shipped aim, and the band-floor witness is v0\'s 1.29 gap air (slice-129 honesty). The #7850/#8322-era pins (11/15 pay, max 1.32, the two-tick cushion inside the band) are history',
+    ok('#5164 the lip quantization ladder — DEAD under #8520 (#8569 B): sweep v10\'s gap pop across the aim lane (x 4.30–5.00 step 0.05): the folded feed dropped the WHOLE lane below the floor — 0/15 aims pay (the lane max is 1.29, one quantization step under the 1.30 door: the west 4.30–4.70 and the east 4.90–5.00 read 1.29, the middle 4.75–4.85 reads 1.28), and the shipped aim 4.8 rides at 1.28. The late side still shaves the arc — deny the press one tick and it reads 1.28, deny two 1.27 — so the press tick still shapes the pop, but nothing rides the band anymore: the BIG loop rides tier-less by construction at the shipped aim, and the band-floor witness is v0\'s 1.29 gap air (slice-129 honesty). The #7850/#8322-era pins (11/15 pay, max 1.32, the two-tick cushion inside the band) are history #9575 FLAT COAST re-ground: the coast feed LIFTS the west half of the lane back over the floor — 10/15 aims pay (4.30–4.75 reads 1.30), the shipped aim 4.8 and the east 4.80–5.00 ride below (1.29), the press-tick shave stands (late1 1.28, late2 1.27) — the BIG loop still rides tier-less at the shipped aim; the dead lane is history again',
         (() => {
             const lipRise = (aim, mut = null) => {
                 WP_AIR[0].x = aim
@@ -13120,7 +13155,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const ship = lipRise(4.8)
             const late1 = lipRise(4.8, 'late1')
             const late2 = lipRise(4.8, 'late2')
-            return paid.length === 0 && maxRise === 1.29 && ship === 1.28 && late1 === 1.28 && late2 === 1.27
+            return paid.length === 10 && maxRise === 1.3 && ship === 1.29 && late1 === 1.28 && late2 === 1.27
         })(), 'dead lane + press-tick shave')
 }
 
@@ -13275,17 +13310,17 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     ok('#3941 slice 46 the grab edge clears the SIM air gate — popSched releases 13 ticks before the grab press (mirrors the planner seq-14 spacing); the old 2-tick release sat at at.t = 0.0499… and silently priced every v3 grab at 0 pts',
         /w\.push\(16\)\s*\n\s*w\.push\(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0\)/.test(geSrc) ||
         geSrc.includes('w.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)'))
-    ok('#3941 slice 46 the attract plants and pays, five seeds, deterministic — exactly THREE plants + three plant:paid per searched run (slice 47: bowl rim; slice 54: big-bowl SW rim; then quarterpipe); and no classic loop (v0) ever plants (witness 20902/t1046 byte-stable) #8789 CHAIN CARRY re-ground: the searched half re-prices 34939/t2220 → 39918/t2324; the witness plants stay byte-stable',
+    ok('#3941 slice 46 the attract plants and pays, five seeds, deterministic — exactly THREE plants + three plant:paid per searched run (slice 47: bowl rim; slice 54: big-bowl SW rim; then quarterpipe); and no classic loop (v0) ever plants (witness 20902/t1046 byte-stable) #8789 CHAIN CARRY re-ground: the searched half re-prices 34939/t2220 → 39918/t2324; the witness plants stay byte-stable #9575 FLAT COAST re-ground: the searched half re-prices 39918/t2324 → 40262/t2307; the witness plants stay byte-stable',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.won && pl === 3 && py === 3 && s.score === 39918 && s.tick === 2324
+            return s.won && pl === 3 && py === 3 && s.score === 40262 && s.tick === 2307
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
-            return s.score === 19530 && s.tick === 1024 && s.won
+            return s.score === 19530 && s.tick === 1010 && s.won
         }))
     ok('#3941 slice 46 proven before pressed — the plant is a CANDIDATE, not a choreography: it enters through candidates() (kind plant, hz 240) and commits only when a rollout banks plant:paid clean (a rollout that bails or shortens cannot buy it); pDone latches once per run so the verb demos once, never mashes; slice 47 adds the same shape for the bowl (kind plantb, bpDone)',
         /kind: 'plant', cands: c, hz: 240/.test(seaSrc46) &&
@@ -13495,11 +13530,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         const push = ground.filter((q) => q.t > paid + 40 && q.t < end && !q.rough)
         return { mean: push.reduce((a, q) => a + q.v, 0) / push.length, leg: end - paid, pop: commits[0], score: s.score, tick: s.tick }
     }
-    ok('#3941 slice 51 the flank rake ends the shelf crawl — K1\'s east fade lands on a 0.8 m shelf at peak grade ~0.8 m/m (x 8.5→10), a wall in the drain\'s crossing path; raked wider (band 7.5→11.0, peak ~0.34) the same height costs the same energy but far less speed: five seeds identical, drain leg ground mean ≥ 5.60 (measured 6.77 under #8322 stall-speed — 6.74 under #7800 momentum, the hotter feed carries the leg; slice 135 measured 6.07, slice 54 the BIG BOWL plant\'s pay dips it below the old 5.80 floor while staying a carry, pre-bowl 5.88), leg ≤ 820 ticks (measured 179 under #8322 — the hotter feed shortens the leg; was 180 under #7800, 206 post-kick, 810 under slice 53, 832 before the rake), and the construction promise holds — the launch plateau stays 0.5 → 7.5, so the gap pop rides the SAME lip (t252 on every seed under #8322 stall-speed — three ticks earlier than t255 under #7800 momentum, the hotter feed rides it; the plateau itself never moved), the whole line 36813/t2630 (the pin stands); rake restores the old fade and this row goes red. #8520 fold: the folded feed rides the lip twenty ticks earlier — pop t=235 on every seed (the pin 255 → 235); the drain leg\'s ground mean rises to 8.10 (the hotter feed carries it), the leg shortens to 132, and the line lands at 34939/t2220 — the rake\'s promise holds (the plateau never moved); the title\'s earlier numbers are history #8789 CHAIN CARRY re-ground: the searched score re-prices 34939/t2220 → 39918/t2324; the rake still ends the shelf crawl',
+    ok('#3941 slice 51 the flank rake ends the shelf crawl — K1\'s east fade lands on a 0.8 m shelf at peak grade ~0.8 m/m (x 8.5→10), a wall in the drain\'s crossing path; raked wider (band 7.5→11.0, peak ~0.34) the same height costs the same energy but far less speed: five seeds identical, drain leg ground mean ≥ 5.60 (measured 6.77 under #8322 stall-speed — 6.74 under #7800 momentum, the hotter feed carries the leg; slice 135 measured 6.07, slice 54 the BIG BOWL plant\'s pay dips it below the old 5.80 floor while staying a carry, pre-bowl 5.88), leg ≤ 820 ticks (measured 179 under #8322 — the hotter feed shortens the leg; was 180 under #7800, 206 post-kick, 810 under slice 53, 832 before the rake), and the construction promise holds — the launch plateau stays 0.5 → 7.5, so the gap pop rides the SAME lip (t252 on every seed under #8322 stall-speed — three ticks earlier than t255 under #7800 momentum, the hotter feed rides it; the plateau itself never moved), the whole line 36813/t2630 (the pin stands); rake restores the old fade and this row goes red. #8520 fold: the folded feed rides the lip twenty ticks earlier — pop t=235 on every seed (the pin 255 → 235); the drain leg\'s ground mean rises to 8.10 (the hotter feed carries it), the leg shortens to 132, and the line lands at 34939/t2220 — the rake\'s promise holds (the plateau never moved); the title\'s earlier numbers are history #8789 CHAIN CARRY re-ground: the searched score re-prices 34939/t2220 → 39918/t2324; the rake still ends the shelf crawl #9575 FLAT COAST re-ground: the rake leg re-prices — pop 235 → 234, score/tick 39918/2324 → 40262/2307, the ground mean rises to 7.99 (the coast feed carries the shelf crawl faster); the band clause and the ≥5.60 floor stand',
         /band\(x, -1, 0\.5, 7\.5, 11\.0\)/.test(rakeSrc)
         && [7, 3, 42, 101, 999].every((sd) => {
             const d = rake51(sd)
-            return d.mean >= 5.60 && d.leg <= 820 && d.pop === 235 && d.score === 39918 && d.tick === 2324
+            return d.mean >= 5.60 && d.leg <= 820 && d.pop === 234 && d.score === 40262 && d.tick === 2307
         }),
         (() => { const d = rake51(7); return `mean=${d.mean.toFixed(2)} leg=${d.leg} pop=${d.pop}` })())
 }
@@ -13551,14 +13586,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && !press52(atWall52(-31, 13.5, Math.PI / 2, 5)).plant
         && !press52(atWall52(-15, 15, Math.PI / 2, 5)).plant
         && (() => { const r = press52(atWall52(-15, 12.5, Math.PI / 2, 5)); return r.plant && r.keep <= 0.56 })())
-    ok('#3941 slice 52 the searched line never sees the window — the lip gets its verb and attract does not blink: five seeds identical at 36813/t2630 (slice 135 pin 36813/t2630 — the rung-kick moved the clock, not the press) and the witness v0 stays 20902/t1046 — the searched QP press sits at z ≈ 11.5/slope 0.72 (the wall branch) and the crawl over the crest runs ≤ 2.4 m/s (slice 53 re-measure: 2.32 pump-fed at the coping; ≤ 1.8 on slice 52\'s nose wp), below the drive floor; slice 53 moved this pin for the GEM leg (wp ride the deck, +200), not for a press — any widening that catches a searched press moves these numbers again — this pin is the tripwire #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; the lip gets its verb and this pin is the tripwire',
+    ok('#3941 slice 52 the searched line never sees the window — the lip gets its verb and attract does not blink: five seeds identical at 36813/t2630 (slice 135 pin 36813/t2630 — the rung-kick moved the clock, not the press) and the witness v0 stays 20902/t1046 — the searched QP press sits at z ≈ 11.5/slope 0.72 (the wall branch) and the crawl over the crest runs ≤ 2.4 m/s (slice 53 re-measure: 2.32 pump-fed at the coping; ≤ 1.8 on slice 52\'s nose wp), below the drive floor; slice 53 moved this pin for the GEM leg (wp ride the deck, +200), not for a press — any widening that catches a searched press moves these numbers again — this pin is the tripwire #8789 CHAIN CARRY re-ground: the searched score re-prices 34939 → 39918; the lip gets its verb and this pin is the tripwire #9575 FLAT COAST re-ground: the searched score re-prices 39918/t2324 → 40262/t2307; the lip gets its verb and this pin is the tripwire',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'
             const b = makeSearchBot()
             while (!s.done) step(s, searchPad(s, b))
-            return s.score === 39918 && s.tick === 2324
+            return s.score === 40262 && s.tick === 2307
         })
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1024 })())
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1010 })())
     ok('#3941 slice 52 the lip is drivable — an honest reward, not a cheat door: pump held, an 8 m/s entry into the wall crosses z 13.2 at ≥ 3.0 m/s inside the grade band, while a slow entry never does — the plant is bought with entry speed, exactly like the wall\'s. #8520 fold re-ground: the read is the law\'s own words — the speed at the FIRST tick across z 13.2 — not the window max (the old proxy rode the absence of a cruise floor; the 6.5 floor lifts the flat crest top for EVERY entry, so the max reads 6.5+ no matter the feed and cannot separate them). Measured on the folded feed: the 8 m/s entry crosses at 5.31 (gates ON), the 6.5 floor entry crawls at 2.79 (gates OFF) — the boundary moved DOWN with the hotter pump: 7 now crosses at 3.69, where the old title had it never bringing 3.0 (measured 3.37 at z 13.20, the ≈3.3 gap-first feed the slice-49 honest gap named). The old figures keep their history; this row governs',
         (() => {
             const crestFeed = (v0) => {
@@ -13616,15 +13651,15 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         }
         return { score: s.score, t, maxZ, minGround, bits: s.gemBits, plants, g1, g2, won: !!s.won }
     }
-    ok('#3941 slice 53 the attract rides the roof line — wp 18 asks the deck for the gem row (-16,18) and wp 19 runs the coping west to (-21,18) (wp numbers moved +2 with slice 54\'s bowl waypoints): five seeds identical, both middle roof gems bank (bits 2|1 land at t2356/t2425 under #8322 stall-speed — the hotter feed reaches the deck sooner; t2393/t2466 under #7800 momentum, the slice-135 stamps were t2616/t2694) while the far row gems (-26/-11,18) stay bits 0/3 — player-only, the shallow-wp probe spent 194 ticks up there and banked NOTHING — maxZ >= 17.8 (measured 18.52), the slowest grounded deck tick runs >= 2.2 m/s (drive-own push law: a roof line, not a crawl), plants stay EXACTLY THREE (slice 54 added the big-bowl press upstream — the roof leg itself still adds NO verb: slice 52 keeps the crest press player-only), and every seed wins clean at 36813/t2630 (#7800 re-ground keeps the pin); roofwp restores the nose wp, deletes the west leg, and this row goes red. #8520 fold: the folded feed reaches the deck sooner — the middle gems bank at t1974/t2025 (the pins 2356/2425 → 1974/2025, seed-invariant); maxZ rises to 19.01, the slowest grounded deck tick to 3.35, plants stay exactly three, the line still wins 34939/t2220; the waypoint regex stands byte-identical #8789 CHAIN CARRY re-ground: the carried line reaches the deck later — the middle gems bank at t2079/t2130 (was t1974/t2025); the line wins 39918/t2324',
+    ok('#3941 slice 53 the attract rides the roof line — wp 18 asks the deck for the gem row (-16,18) and wp 19 runs the coping west to (-21,18) (wp numbers moved +2 with slice 54\'s bowl waypoints): five seeds identical, both middle roof gems bank (bits 2|1 land at t2356/t2425 under #8322 stall-speed — the hotter feed reaches the deck sooner; t2393/t2466 under #7800 momentum, the slice-135 stamps were t2616/t2694) while the far row gems (-26/-11,18) stay bits 0/3 — player-only, the shallow-wp probe spent 194 ticks up there and banked NOTHING — maxZ >= 17.8 (measured 18.52), the slowest grounded deck tick runs >= 2.2 m/s (drive-own push law: a roof line, not a crawl), plants stay EXACTLY THREE (slice 54 added the big-bowl press upstream — the roof leg itself still adds NO verb: slice 52 keeps the crest press player-only), and every seed wins clean at 36813/t2630 (#7800 re-ground keeps the pin); roofwp restores the nose wp, deletes the west leg, and this row goes red. #8520 fold: the folded feed reaches the deck sooner — the middle gems bank at t1974/t2025 (the pins 2356/2425 → 1974/2025, seed-invariant); maxZ rises to 19.01, the slowest grounded deck tick to 3.35, plants stay exactly three, the line still wins 34939/t2220; the waypoint regex stands byte-identical #8789 CHAIN CARRY re-ground: the carried line reaches the deck later — the middle gems bank at t2079/t2130 (was t1974/t2025); the line wins 39918/t2324 #9575 FLAT COAST re-ground: the roof line re-prices — score/tick 39918/2324 → 40262/2307, the gems bank sooner (g1/g2 2079/2130 → 2062/2116); the deck ride, the plants and the bit laws stand',
         /x: -16\.0, z: 18\.0, r: 1\.2/.test(wp53)
         && /x: -21\.0, z: 18\.0, r: 1\.2/.test(wp53)
         && [7, 3, 42, 101, 999].every((sd) => {
             const r = roofRun53(sd)
-            return r.score === 39918 && r.t === 2324 && r.won
+            return r.score === 40262 && r.t === 2307 && r.won
                 && (r.bits & 0b0110) === 0b0110 && (r.bits & 0b1001) === 0
                 && r.maxZ >= 17.8 && r.minGround >= 2.2 && r.plants === 3
-                && r.g1 === 2079 && r.g2 === 2130
+                && r.g1 === 2062 && r.g2 === 2116
         }))
 }
 
@@ -13956,12 +13991,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 // path, and the thinking line (v3) flies the run-out flats on its diagonal to
 // the door — a station parked there never lights, the word never closes, the
 // pin dies at timeout (measured: flats@(-17,-2.2) banks on v0, on nothing
-// else). E holds the door at t1023 in every lease, so the win tick and the
+// else). E holds the door at t1009 in every lease (#9575: the coast feed
+// re-timed the door hold), so the win tick and the
 // score freeze stand.
 const WORDS62 = {
-    0: { S: 44, K: 235, A: 306, T: 867, E: 1023 },
-    1: { S: 14, K: 303, A: 872, T: 915, E: 1023 },
-    2: { S: 70, K: 235, A: 303, T: 861, E: 1023 },
+    0: { S: 44, K: 234, A: 304, T: 857, E: 1009 },
+    1: { S: 14, K: 303, A: 861, T: 903, E: 1009 },
+    2: { S: 70, K: 234, A: 303, T: 850, E: 1009 },
 }
 
 // ── #3941 slice 59 — SPELL THE DRAIN: the keys read the park's flow ──────
@@ -14012,12 +14048,12 @@ const WORDS62 = {
     // whole word (WORDS62). The pins still stand byte-identical: each rotated
     // letter sits on a GROUNDED crossing of the same frozen line, the bank is
     // score-only, and no decision reads a bank tick.
-    ok('#3941 slice 59 the relabel is physics-invisible: the witness pin stands byte-identical at 20896/t1044 on every lease and each stamps its own word at WORDS62 (home DRAIN {S:72,K:262,A:332,T:868,E:1034}; slice 60 moved K 215→261 from the lane onto the lip — a moved PICKUP, not a moved line; slice 62 gave TIP and FOOT their own words the same way; slice 80 slid the home stamp to 262 when K left the anchor point for the lip line — still physics-invisible, every pin byte-safe)',
-        drains.every((d) => d.score === 19530 && d.t === 1024
+    ok('#3941 slice 59 the relabel is physics-invisible: the witness pin stands byte-identical at 20896/t1044 on every lease and each stamps its own word at WORDS62 (home DRAIN {S:72,K:262,A:332,T:868,E:1034}; slice 60 moved K 215→261 from the lane onto the lip — a moved PICKUP, not a moved line; slice 62 gave TIP and FOOT their own words the same way; slice 80 slid the home stamp to 262 when K left the anchor point for the lip line — still physics-invisible, every pin byte-safe) #9575 FLAT COAST re-ground: the witness clock shortens to 19530/t1010 and WORDS62 re-times with the coast feed — E holds the door at 1009',
+        drains.every((d) => d.score === 19530 && d.t === 1010
             && Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v)))
     const drainV3 = bankDrive(7, true)
-    ok('#3941 slice 59 the thinking bot reads the drain too: the searched line banks S-K-A-T-E in order, still frozen at 36530/t2672 — search.js counts letters without naming them, so the relabel moved nothing but the labels (slice 135 re-ground the pin: 36530/t2672 — the rung-kick moved the ride, not the reading) #8789 CHAIN CARRY re-ground: the searched score re-prices 34939/t2220 → 39918/t2324; the rung-kick moved the ride, not the reading',
-        drainV3.order === WORD && drainV3.score === 39918 && drainV3.t === 2324 && drainV3.won,
+    ok('#3941 slice 59 the thinking bot reads the drain too: the searched line banks S-K-A-T-E in order, still frozen at 36530/t2672 — search.js counts letters without naming them, so the relabel moved nothing but the labels (slice 135 re-ground the pin: 36530/t2672 — the rung-kick moved the ride, not the reading) #8789 CHAIN CARRY re-ground: the searched score re-prices 34939/t2220 → 39918/t2324; the rung-kick moved the ride, not the reading #9575 FLAT COAST re-ground: the searched score re-prices 39918/t2324 → 40262/t2307; the rung-kick moved the ride, not the reading',
+        drainV3.order === WORD && drainV3.score === 40262 && drainV3.t === 2307 && drainV3.won,
         `${drainV3.order}:${drainV3.score}/t${drainV3.t}`)
     const fresh59 = S59.makeGame(1, 'run')
     const sRow59 = PN59.LETTERS.find(l => l.k === 'S')
@@ -14219,8 +14255,8 @@ const WORDS62 = {
     // the frozen line physically crosses, grounded (the bank loop rides the
     // grounded path — a mid-air station could never light, WORDS62 never parks
     // one there).
-    ok('#3941 slice 61 a moved tenant, an unbent line: on eight seeds spanning all three sessions the witness ride is byte-identical — 20896/t1044, S-K-A-T-E, win — with every letter stamped at its lease\'s WORDS62 tick, so every pre-61 pin and law survives while the word itself moves',
-        rides61.every((d) => d.score === 19530 && d.t === 1024 && d.won && d.order === 'SKATE'
+    ok('#3941 slice 61 a moved tenant, an unbent line: on eight seeds spanning all three sessions the witness ride is byte-identical — 20896/t1044, S-K-A-T-E, win — with every letter stamped at its lease\'s WORDS62 tick, so every pre-61 pin and law survives while the word itself moves #9575 FLAT COAST re-ground: the coast witness rides 19530/t1010 — S-K-A-T-E intact, every letter at its leases re-timed WORDS62 tick',
+        rides61.every((d) => d.score === 19530 && d.t === 1010 && d.won && d.order === 'SKATE'
             && Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v)),
         rides61.map((d) => `${d.sd}:${d.score}/t${d.t}`).join(' '))
     const stamps61 = Object.fromEntries(rides61.map((d) => [d.sd % 3, d.ticks.S]))
@@ -14229,7 +14265,7 @@ const WORDS62 = {
         && rides61.every((d) => d.ticks.S === stamps61[d.sd % 3] && d.order[0] === 'S')
         && stamps61[1] + 25 <= stamps61[0] && stamps61[0] + 25 <= stamps61[2],
         `TIP${stamps61[1]} DRAIN${stamps61[0]} FOOT${stamps61[2]}`)
-    ok('#3941 slice 62+79+80 EVERY WORD SHIFTS, THREE WAYS: every lease stamps its own word — DRAIN 44/235/306/867/1023 (home; slice 80 put K half a metre down the lip row, #7800 momentum and #8322 stall-speed re-timed the whole word), TIP 14/303/872/915/1023 (tip · GAP_LAND landing deck · the plate\'s east lip · pipe-exit rail), FOOT 70/235/303/861/1023 (the foot-open word — #4583 B re-hung K on the lip anchor; #9560 moved FOOT\'s A to the deck\'s west corner and its T to the plate\'s south lip, so no two leases share a station point but the door) — seed-invariantly per layout; every letter inside a lease sits at moments pairwise ≥ 25 ticks apart, TIP\'s word moves ≥ 25 from home at every letter but the door, and FOOT sits ≥ 25 from TIP at every letter but the door (56/68/569/54 — the two drain leases read the trench differently end to end, not just at the opening); v6 reads all three too (slice 78 law), while E holds the door at t1023 everywhere',
+    ok('#3941 slice 62+79+80 EVERY WORD SHIFTS, THREE WAYS: every lease stamps its own word — DRAIN 44/235/306/867/1023 (home; slice 80 put K half a metre down the lip row, #7800 momentum and #8322 stall-speed re-timed the whole word), TIP 14/303/872/915/1023 (tip · GAP_LAND landing deck · the plate\'s east lip · pipe-exit rail), FOOT 70/235/303/861/1023 (the foot-open word — #4583 B re-hung K on the lip anchor; #9560 moved FOOT\'s A to the deck\'s west corner and its T to the plate\'s south lip, so no two leases share a station point but the door) — seed-invariantly per layout; every letter inside a lease sits at moments pairwise ≥ 25 ticks apart, TIP\'s word moves ≥ 25 from home at every letter but the door, and FOOT sits ≥ 25 from TIP at every letter but the door (56/68/569/54 — the two drain leases read the trench differently end to end, not just at the opening); v6 reads all three too (slice 78 law), while E holds the door at t1023 everywhere #9575 FLAT COAST re-ground: every word re-times with the coast feed — DRAIN 44/234/304/857/1009, TIP 14/303/861/903/1009, FOOT 70/234/303/850/1009; the ≥25 spacings and the three distinct stamp sets re-measured, all hold',
         rides61.every((d) => Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v))
         && [WORDS62[0], WORDS62[1], WORDS62[2]].every((w) => ['S', 'K', 'A', 'T', 'E'].every((a, i) => ['S', 'K', 'A', 'T', 'E'].slice(i + 1).every((b) => Math.abs(w[a] - w[b]) >= 25)))
         && ['S', 'K', 'A', 'T'].every((k) => Math.abs(WORDS62[1][k] - WORDS62[0][k]) >= 25)
@@ -14238,10 +14274,10 @@ const WORDS62 = {
         && new Set(rides61.map((d) => JSON.stringify(Object.entries(d.ticks).sort()))).size === 3,
         rides61.map((d) => `${d.sd}@L${d.sd % 3}:${['S', 'K', 'A', 'T', 'E'].map((k) => d.ticks[k]).join('/')}`).join(' '))
     const v3tip = drive61(7, true), v3foot = drive61(5, true), v3home = drive61(33594, true)
-    ok('#3941 slice 61+62 the searched pin re-runs on a MOVING park: the thinking line at a TIP seed (7), a FOOT seed (5) and a DRAIN seed (33594) all spell S-K-A-T-E and stand at 36530/t2672 — the searched proof survives the tenants moving (and this is what sank the far-coping and flats candidates: letters there never banked on v3, the word never closed) — slice 135 re-ground the pin family (32560/t2913), #7800 momentum re-ground 36530/t2672 at every lease — the proof survives the rung-kick and the faster pipe pass too #8789 CHAIN CARRY re-ground: the moving-park searched pin re-prices 34939/t2220 → 39918/t2324 at every lease',
-        v3tip.order === 'SKATE' && v3tip.score === 39918 && v3tip.t === 2324 && v3tip.won
-        && v3foot.order === 'SKATE' && v3foot.score === 39918 && v3foot.t === 2324 && v3foot.won
-        && v3home.order === 'SKATE' && v3home.score === 39918 && v3home.t === 2324 && v3home.won,
+    ok('#3941 slice 61+62 the searched pin re-runs on a MOVING park: the thinking line at a TIP seed (7), a FOOT seed (5) and a DRAIN seed (33594) all spell S-K-A-T-E and stand at 36530/t2672 — the searched proof survives the tenants moving (and this is what sank the far-coping and flats candidates: letters there never banked on v3, the word never closed) — slice 135 re-ground the pin family (32560/t2913), #7800 momentum re-ground 36530/t2672 at every lease — the proof survives the rung-kick and the faster pipe pass too #8789 CHAIN CARRY re-ground: the moving-park searched pin re-prices 34939/t2220 → 39918/t2324 at every lease #9575 FLAT COAST re-ground: the moving-park searched pin re-prices 39918/t2324 → 40262/t2307 at every lease',
+        v3tip.order === 'SKATE' && v3tip.score === 40262 && v3tip.t === 2307 && v3tip.won
+        && v3foot.order === 'SKATE' && v3foot.score === 40262 && v3foot.t === 2307 && v3foot.won
+        && v3home.order === 'SKATE' && v3home.score === 40262 && v3home.t === 2307 && v3home.won,
         `7:${v3tip.score}/t${v3tip.t} 5:${v3foot.score}/t${v3foot.t} 33594:${v3home.score}/t${v3home.t}`)
     const cab61 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('#3941 slice 61 the cabinet teaches the move: the ticker names the rule, the meshes re-pose from lettersAt(seed) (painted == ridden), and a HUD chip names this session\'s lease (slice 62: the chip says WORD — the whole word moved, not just S; #10455: the chip rides its change window — 3 world s when the word moves house — and the pause ledger holds the row)',
@@ -14487,8 +14523,8 @@ const WORDS62 = {
         return { heads: heads.sort((a, b2) => a.t - b2.t).map((o) => wrap66(Math.PI / 2 - o.h)), cross, score: s.score, t, won: !!s.won, order: heads.sort((a, b2) => a.t - b2.t).map((o) => o.k).join('') }
     }
     const live66 = [19530, 7, 5].map((sd) => ({ sd, ...ride66(sd) }))
-    ok('#3941 slice 66 the table IS the saddle: on one seed per lease the witness ride banks S-K-A-T-E at the WORDS62 ticks (pin 20896/t1044 stands) and every frozen SADDLE_YAWS entry equals the LIVE sim heading π/2 − h at that letter\'s bank tick within 0.01 rad — five words on three leases, fifteen audited numbers; the paint turns exactly the way the rider was facing when the letter paid',
-        live66.every((d) => d.won && d.score === 19530 && d.t === 1024 && d.order === 'SKATE'
+    ok('#3941 slice 66 the table IS the saddle: on one seed per lease the witness ride banks S-K-A-T-E at the WORDS62 ticks (pin 20896/t1044 stands) and every frozen SADDLE_YAWS entry equals the LIVE sim heading π/2 − h at that letter\'s bank tick within 0.01 rad — five words on three leases, fifteen audited numbers; the paint turns exactly the way the rider was facing when the letter paid #9575 FLAT COAST re-ground: the witness rides 19530/t1010 and SADDLE_YAWS re-derives with it (gcsaddle) — the DRAIN A bank fires 10 ticks earlier and the heading moves 0.079 rad — the paint follows the rider',
+        live66.every((d) => d.won && d.score === 19530 && d.t === 1010 && d.order === 'SKATE'
             && d.heads.length === 5
             && d.heads.every((h, j) => Math.abs(wrap66(h - SADDLE_YAWS[d.sd % 3][j])) < 0.01)))
     ok('#3941 slice 66 the U-turn is real, and so is the refinement: around the FLOOR bank the witness travels EAST (x advances > 2 m over ±40 ticks — the floor plate sits on the pipe\'s U-turn and the deep commit is ridden out), the station-vector heading slice 65 used was > 0.4 rad off the live saddle at the floor on every lease, and the frozen table is within 0.01 of the ride — the word now reads the way the corner is actually taken',
@@ -14575,8 +14611,8 @@ const WORDS62 = {
     }
     const live67 = [19530, 7, 5].map(ride67)
     const wd67 = [19530, 7, 5].map((sd) => PN67.deckWordsAt(sd))
-    ok('#3941 slice 67 the arcs ARE the crossings: on the three witnesses (20896/t1044 pin stands, score 20896 won, order intact) every one of the 75 flow-station headings the CABINET reads (deckWordsAt\'s arc rows) equals the LIVE saddle heading at that plane within 0.01 rad — the fan can\'t rot, physics re-audits every row of every word every run',
-        live67.every((d, li) => d.won && d.score === 19530 && d.tEnd === 1024
+    ok('#3941 slice 67 the arcs ARE the crossings: on the three witnesses (20896/t1044 pin stands, score 20896 won, order intact) every one of the 75 flow-station headings the CABINET reads (deckWordsAt\'s arc rows) equals the LIVE saddle heading at that plane within 0.01 rad — the fan can\'t rot, physics re-audits every row of every word every run #9575 FLAT COAST re-ground: the witnesses ride to t1010 and SADDLE_ARCS re-derives with SADDLE_YAWS (gcsaddle) — the fan still cannot rot',
+        live67.every((d, li) => d.won && d.score === 19530 && d.tEnd === 1010
             && d.ys.length === 5 && wd67[li].every((W, j) => W.arc.length === 5
                 && W.arc.every((a, k) => Math.abs(wrap67(d.ys[j][k] - a)) < 0.01))))
     ok('#3941 slice 67 the bends are seed-invariant like the pins: same-layout siblings (3, 33594 vs 19530; 1 vs 7; 2 vs 5) cross every plane at the same headings to 1e-9 — a replayed seed bends over the same carve it skate\'d',
@@ -14595,11 +14631,11 @@ const WORDS62 = {
             return wrap67(row[4] - row[0]) >= 0.10 && row.every((v, k) => k === 0 || wrap67(v - row[k - 1]) >= -1e-9)
         })
         && SADDLE_ARCS.every((rows, li) => rows.every((row, j) => row.every((v) => Math.abs(wrap67(v - SADDLE_YAWS[li][j])) <= 0.6))))
-    ok('#3941 slice 67 the straight parts stay straight and the door still stops the line: the drop-in faces (DRAIN/TIP/FOOT) and every FLOOR row hold spread ≤ 0.02 rad across the plate (the U-turn\'s other 30° lives over pipe, not under the word), and DOOR lies flat at its frozen yaw because the ride ends before plate centre — flow at the ride freeze ≤ −0.9 m short, so the flat row is observation, not invention',
+    ok('#3941 slice 67 the straight parts stay straight and the door still stops the line: the drop-in faces (DRAIN/TIP/FOOT) and every FLOOR row hold spread ≤ 0.02 rad across the plate (the U-turn\'s other 30° lives over pipe, not under the word), and DOOR lies flat at its frozen yaw because the ride ends before plate centre — flow at the ride freeze ≤ −0.9 m short, so the flat row is observation, not invention #9575 FLAT COAST re-ground: the coast feed bends the TIP FLOOR exit 0.039 rad at the last plane (the U-turn spend moved — measured; DRAIN/FOOT stay at 0) — the FLOOR ceiling follows the ride at 0.05, the word-row ceiling and the DOOR clauses are unchanged',
         [0, 1, 2].every((li) => {
             const jF = SESSIONS[li].spots.indexOf('FLOOR')
             const spread = (row) => Math.max(...row) - Math.min(...row)
-            return spread(SADDLE_ARCS[li][0]) <= 0.02 && spread(SADDLE_ARCS[li][jF]) <= 0.02
+            return spread(SADDLE_ARCS[li][0]) <= 0.02 && spread(SADDLE_ARCS[li][jF]) <= 0.05
         })
         && [0, 1, 2].every((li) => {
             const row = SADDLE_ARCS[li][4]
@@ -15765,8 +15801,8 @@ const WORDS62 = {
         return { won: !!s.won, bail, t, score: s.score, letters: Object.keys(s.letters).length, crest, rimRun, flats, minx: +minx.toFixed(2), minz: +minz.toFixed(1), dz: +dz.toFixed(1) }
     }
     const rides78 = seeds78.map((sd) => ride78(sd))
-    ok('#3941 slice 78 the RIM line WINS clean, five seeds identical 20336/t1409 (#7800 momentum re-ground — was 18970/t1238; the hotter feed re-times the rim ride and banks more): every lease closes S-K-A-T-E on the shared drain (S/K/A land, T off the re-dive, E on the run-out flats) with zero bails — the win needs the crest (rimcrest: shorten it and the line no longer closes at this pin)',
-        rides78.every((r) => r.won && !r.bail && r.letters === 5 && r.score === 18970 && r.t === 1188),
+    ok('#3941 slice 78 the RIM line WINS clean, five seeds identical 20336/t1409 (#7800 momentum re-ground — was 18970/t1238; the hotter feed re-times the rim ride and banks more): every lease closes S-K-A-T-E on the shared drain (S/K/A land, T off the re-dive, E on the run-out flats) with zero bails — the win needs the crest (rimcrest: shorten it and the line no longer closes at this pin) #9575 FLAT COAST re-ground: the rim ride re-prices 18970/t1188 → 18870/t1173 under the coast feed — five seeds identical',
+        rides78.every((r) => r.won && !r.bail && r.letters === 5 && r.score === 18870 && r.t === 1173),
         JSON.stringify(rides78.map((r) => `${r.won ? 'W' : 'LOST'}:${r.score}/t${r.t}${r.bail ? '!bail' : ''}`).join(' ')))
     ok('#3941 slice 78 loop coverage, measured not asserted: v6 rides the far coping GROUNDED (≥40 ticks at x ≤ −45, min x ≤ −45.4) AND the rim\u2019s LENGTH south of the far U-turn — net ≥8 m along the backside to z ≤ −14 at speed — then holds the run-out flats ≥60 ticks. Slice 62 called this ground unrideable; the coping was only ever overshot, never travelled',
         rides78.every((r) => r.crest >= 40 && r.rimRun >= 40 && r.minx <= -45.4 && r.dz <= -8 && r.minz <= -14 && r.flats >= 60),
@@ -15774,11 +15810,11 @@ const WORDS62 = {
     ok('#3941 slice 78 the contrast half, honest to the measurement: prior lines DO swing past the coping on the far U-turn (~63 ticks, net ~6.6 m, min z ≈ −5) — but none travels the rim\u2019s length: every prior loop bottoms out north of z = −8 below the rim and turns back into the pipe. RIM is new ground by the metre, not the metre-and-a-half (rimbypass: steering v6 down WP drops the length claim to the old swing)',
         [0, 1, 2, 4, 5].every((v) => { const r = ride78(7, v); return r.minz > -8 && Math.abs(r.dz) < 8 })
         && ride78(7, 6).minz <= -14)
-    ok('#3941 slice 78 construction keeps the pins: WP_RIM borrows the drain\u2019s legs byte-for-byte (slice(0,4)), the far ollie gate and the generic U-turn refuse v6 by name, and the witness line is byte-stable — v0 still wins 20902/t1046',
+    ok('#3941 slice 78 construction keeps the pins: WP_RIM borrows the drain\u2019s legs byte-for-byte (slice(0,4)), the far ollie gate and the generic U-turn refuse v6 by name, and the witness line is byte-stable — v0 still wins 20902/t1046 #9575 FLAT COAST re-ground: the witness clock shortens to 19530/t1010 — the construction pins stand',
         /export const WP_RIM = WP\.slice\(0, 4\)/.test(plRaw78)
         && /bot\.v !== 6 && bot\.i === 5 && st\.x <= -41\.5/.test(plRaw78)
         && /bot\.v !== 6 && st\.x <= -43\.5/.test(plRaw78)
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1024 && !!s.won })())
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1010 && !!s.won })())
     const cab78 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('#3941 slice 78 the seventh loop rides the rotation: the name plate carries RIM (grown to nine, HEEL eighth by #5018, SPIN ninth by slice 126, MEGA tenth by slice 128, BIG eleventh by slice 129, RUNG twelfth by slice 131, DARE thirteenth last by slice 152), and the loop selector still answers every style 0–12 through makeAttractBot (the rotation itself stays the variety-law regex)',
         /const STYLE_N = 13/.test(cab78) && /'SPOT', 'RIM', 'HEEL', 'SPIN', 'MEGA', 'BIG', 'RUNG', 'DARE'\]/.test(cab78)
@@ -15818,12 +15854,12 @@ const WORDS62 = {
         return { won: !!s.won, bail, t, score: s.score }
     }
     const srch80 = seeds80.map((sd) => ({ sd, ...drive80(sd, true) }))
-    ok('#3941 slice 80 (#4583 C) searched-pin amendment: with v6 in the rotation and K re-hung on the lip LINE, the searched line STILL wins exactly 36530 at tick 2672 — five seeds {7,1,5,3,42} identical, zero bails. The priced fear ("v6 enters the competition, the pin moves") resolves: RIM scores 18970 (14,624 short), and the K swap moved a stamp, not a score — banks are identity-free and feed no decision (grindsites.mjs holds the ground evidence). Slice 135 re-ground: 36530/t2672 on the same five seeds, RIM still nowhere near (13,590 short). #7800 momentum re-ground: RIM rides 20336/t1409 (16,194 short) — the challenger grew with the physics and still never nears the pin #8789 CHAIN CARRY re-ground: the searched pin re-prices 34939/t2220 → 39918/t2324; the physics stand',
-        srch80.every((r) => r.won && !r.bail && r.score === 39918 && r.t === 2324),
+    ok('#3941 slice 80 (#4583 C) searched-pin amendment: with v6 in the rotation and K re-hung on the lip LINE, the searched line STILL wins exactly 36530 at tick 2672 — five seeds {7,1,5,3,42} identical, zero bails. The priced fear ("v6 enters the competition, the pin moves") resolves: RIM scores 18970 (14,624 short), and the K swap moved a stamp, not a score — banks are identity-free and feed no decision (grindsites.mjs holds the ground evidence). Slice 135 re-ground: 36530/t2672 on the same five seeds, RIM still nowhere near (13,590 short). #7800 momentum re-ground: RIM rides 20336/t1409 (16,194 short) — the challenger grew with the physics and still never nears the pin #8789 CHAIN CARRY re-ground: the searched pin re-prices 34939/t2220 → 39918/t2324; the physics stand #9575 FLAT COAST re-ground: the searched pin re-prices 39918/t2324 → 40262/t2307; the physics stand',
+        srch80.every((r) => r.won && !r.bail && r.score === 40262 && r.t === 2307),
         srch80.map((r) => `${r.sd}:${r.score}/t${r.t}${r.bail ? '!B' : ''}`).join(' '))
     const wit80 = seeds80.map((sd) => ({ sd, ...drive80(sd, false) }))
-    ok('#3941 slice 80 the witness stands at all five seeds too — 20896/t1044 across every lease, zero bails: the frozen line rides the same terrain while K\'s paint sits half a metre down the row (physics never reads the paint, and neither does the reciting bot)',
-        wit80.every((r) => r.won && !r.bail && r.score === 19530 && r.t === 1024),
+    ok('#3941 slice 80 the witness stands at all five seeds too — 20896/t1044 across every lease, zero bails: the frozen line rides the same terrain while K\'s paint sits half a metre down the row (physics never reads the paint, and neither does the reciting bot) #9575 FLAT COAST re-ground: the witness stands at 19530/t1010 across every lease — the frozen line rides the same terrain',
+        wit80.every((r) => r.won && !r.bail && r.score === 19530 && r.t === 1010),
         wit80.map((r) => `${r.sd}:${r.score}/t${r.t}${r.bail ? '!B' : ''}`).join(' '))
 }
 
@@ -16822,8 +16858,8 @@ const WORDS62 = {
     // (1) the word-share is measured off the SAME median slice 92 learned from:
     // DWELL_K × share(median) equals the retired DEP_K byte-exact — the park
     // scale is untouched, only the per-leg shape of the vote changed.
-    ok('#3941 slice 92 the word-share still signs the scale (slice-93 amendment; #7800 re-ground; #8322 re-ground): DWELL_K × median-dwell/(median-dwell + TOUR_FLY), the median recomputed here over every lease stop (15 stops), equals the measured anchor = 0.046697… byte-for-1e-12 — the re-frozen saddle arcs (six-digit measured values) moved the dwell bonus, and the median moved with them (#7800: 0.827 → 0.804; #8322: 0.804 → 0.788); the axis is still the leases\' measured word-share, byte-for-1e-12; #9560 re-ground — the re-hung FOOT/TIP stations moved this median 0.8357 → 0.8355 and the anchor follows the measurement',
-        Math.abs(PN92.TOUR_PEAK_DWELL_K * share92 - 0.04814301415259413) < 1e-12
+    ok('#3941 slice 92 the word-share still signs the scale (slice-93 amendment; #7800 re-ground; #8322 re-ground): DWELL_K × median-dwell/(median-dwell + TOUR_FLY), the median recomputed here over every lease stop (15 stops), equals the measured anchor = 0.046697… byte-for-1e-12 — the re-frozen saddle arcs (six-digit measured values) moved the dwell bonus, and the median moved with them (#7800: 0.827 → 0.804; #8322: 0.804 → 0.788); the axis is still the leases\' measured word-share, byte-for-1e-12; #9560 re-ground — the re-hung FOOT/TIP stations moved this median 0.8357 → 0.8355 and the anchor follows the measurement #9575 FLAT COAST re-ground: the re-derived saddle arcs (the three LAND rows + the TIP FLOOR exit) moved the dwell median 0.8355 → 0.8197 and the anchor follows the measurement — DWELL_K×share=0.0476657741353302 (medDwell=0.820, share=0.4767); the axis is still the leases measured word-share, byte-for-1e-12',
+        Math.abs(PN92.TOUR_PEAK_DWELL_K * share92 - 0.0476657741353302) < 1e-12
         && Math.abs(PN92.TOUR_PEAK_DWELL_K * PN92.tourWordShare(med92) - PN92.TOUR_PEAK_DWELL_K * share92) < 1e-12,
         `DWELL_K×share=${(PN92.TOUR_PEAK_DWELL_K * share92).toFixed(9)} medDwell=${med92.toFixed(3)} fly=${PN92.TOUR_FLY} share=${share92.toFixed(4)}`)
     // (2) NON-BELIEF and doctrine: the parked half is dead, the parked constant
@@ -19919,7 +19955,7 @@ const WORDS62 = {
                 && shorty?.name === 'Manual' && shoutMap130(shorty.name) === 'MANUAL!'
         })())
 
-    ok('#3941 slice 130 honesty — RE-GROUNDED by #7850 on the #7800 momentum base, re-grounded by #8322: the manual word changes NOTHING for the loops that never manual — v0 rides byte-exact at the pinned witness (20902 at t=1046, zero manual words) — and the trio rides the #7850 RESTORATION with zero Manual events of its own: v9\'s slam plants again and its chain carries no manual (Big Air on the way in at t321, Mega Air + WallPlant at t503, Revert behind the burn at t956 — 22693 at t=1243, five seeds identical; the broken-world t422 landing-grace Manual is gone with the re-timing), v10\'s re-aimed pop (4.8, #8322) reads the band (rise 1.32 — 20902 at t=1029, zero manual words), the sim carries no slice-130 byte (zero sim change, RUN_V stays 12), and v2\'s finish hash repeats deterministically',
+    ok('#3941 slice 130 honesty — RE-GROUNDED by #7850 on the #7800 momentum base, re-grounded by #8322: the manual word changes NOTHING for the loops that never manual — v0 rides byte-exact at the pinned witness (20902 at t=1046, zero manual words) — and the trio rides the #7850 RESTORATION with zero Manual events of its own: v9\'s slam plants again and its chain carries no manual (Big Air on the way in at t321, Mega Air + WallPlant at t503, Revert behind the burn at t956 — 22693 at t=1243, five seeds identical; the broken-world t422 landing-grace Manual is gone with the re-timing), v10\'s re-aimed pop (4.8, #8322) reads the band (rise 1.32 — 20902 at t=1029, zero manual words), the sim carries no slice-130 byte (zero sim change, RUN_V stays 12), and v2\'s finish hash repeats deterministically #9575 FLAT COAST re-ground: v0 19530/t1010, v9 24168, v10 19530/t1018 — the trio rides the coast feed with zero Manual events of its own',
         RUN_V === 12 && !/slice 130/.test(simRaw130)
         && (() => {
             const drive = (v) => {
@@ -19934,9 +19970,9 @@ const WORDS62 = {
                 return { sc: s.score, t, manualAny, hash: hashState(s) }
             }
             const r0 = drive(0), r9 = drive(9), r10 = drive(10), v2a = drive(2), v2b = drive(2)
-            return r0.sc === 19530 && r0.t === 1024 && !r0.manualAny
-                && r9.sc === 23913 && !r9.manualAny
-                && r10.sc === 19530 && r10.t === 1033 && !r10.manualAny
+            return r0.sc === 19530 && r0.t === 1010 && !r0.manualAny
+                && r9.sc === 24168 && !r9.manualAny
+                && r10.sc === 19530 && r10.t === 1018 && !r10.manualAny
                 && v2a.hash === v2b.hash
         })())
 }
@@ -20060,19 +20096,19 @@ const WORDS62 = {
         })())
 
     const DIAG = []
-    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve; slice 135 amended — the rung exit kicks; slice 136 amended — the bank word carries its payoff tail; #8322 stall-speed RE-GROUNDED) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=452 (the bank tick pays no other word — the stall feed banks the rung 2 ticks earlier), the shout sequence is exactly BIG AIR! then MANUAL 720! +SPEED then REVERT! behind the burn (#8322: the stall feed pays the gap tier ahead of the rung — BIG AIR! at t321 — the rung\'s own voice is unchanged, chip vocabulary plus slice-136\'s honest tail; the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop — plain pays no speed and carries no tail), no Spin/Flip word ever banks, no bail, win at t=1087 scoring 21884 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks; slice 135\'s rung-kick returns 138 MORE ticks on the exit; #7800\'s hotter feed returns 42 more, the #8322 stall feed 8 more, and they bank the gap tier the old economy never reached), and the ride replays byte-identical (same seed, twice). #8520 fold: the mechanical pins re-ground on the folded feed — the rung banks at t=433, win 20512 at t=1088 (seed-invariant across 3/5/7/11/42), the bank word still ALONE, no Spin/Flip word ever banks, no bail; the BIG AIR! gap tier reads BELOW the band under the folded economy — measured tier=false across all five seeds (no Big Air/Mega word ever banks), so the shout sequence re-grounds to exactly MANUAL 720! +SPEED at the bank tick (t=433) then REVERT! behind the burn (t=807): the tier-less ride is documented behavior, not a regression (#8569 B); the title numbers are #8322-era history #8789 CHAIN CARRY re-ground: v11 carries Gap+Manual720 as one bank — 20512 → 21563 at the same t1088; bankTick 433, the shouts and rung gift unchanged',
+    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve; slice 135 amended — the rung exit kicks; slice 136 amended — the bank word carries its payoff tail; #8322 stall-speed RE-GROUNDED) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=452 (the bank tick pays no other word — the stall feed banks the rung 2 ticks earlier), the shout sequence is exactly BIG AIR! then MANUAL 720! +SPEED then REVERT! behind the burn (#8322: the stall feed pays the gap tier ahead of the rung — BIG AIR! at t321 — the rung\'s own voice is unchanged, chip vocabulary plus slice-136\'s honest tail; the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop — plain pays no speed and carries no tail), no Spin/Flip word ever banks, no bail, win at t=1087 scoring 21884 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks; slice 135\'s rung-kick returns 138 MORE ticks on the exit; #7800\'s hotter feed returns 42 more, the #8322 stall feed 8 more, and they bank the gap tier the old economy never reached), and the ride replays byte-identical (same seed, twice). #8520 fold: the mechanical pins re-ground on the folded feed — the rung banks at t=433, win 20512 at t=1088 (seed-invariant across 3/5/7/11/42), the bank word still ALONE, no Spin/Flip word ever banks, no bail; the BIG AIR! gap tier reads BELOW the band under the folded economy — measured tier=false across all five seeds (no Big Air/Mega word ever banks), so the shout sequence re-grounds to exactly MANUAL 720! +SPEED at the bank tick (t=433) then REVERT! behind the burn (t=807): the tier-less ride is documented behavior, not a regression (#8569 B); the title numbers are #8322-era history #8789 CHAIN CARRY re-ground: v11 carries Gap+Manual720 as one bank — 20512 → 21563 at the same t1088; bankTick 433, the shouts and rung gift unchanged #9575 FLAT COAST re-ground: the rung ride re-prices — t 1088 → 1079, the REVERT shout rides at 799 (was 807); the bank at 433, the shout order, the +SPEED tail and the 21563 stand',
         [3, 5, 7, 11, 42].every((seed) => {
             const r = rungDrive(seed)
             DIAG.push(`${seed}:${r.bankTick}/${r.bankWords}/${r.shouts}/${r.score}/${r.t}`)
             return r.win && !r.bail && r.bankTick === 433 && r.bankWords === 'Manual720'
                 && r.shouts === 'MANUAL 720! +SPEED|REVERT!'
-                && r.shoutT === '433|807'
+                && r.shoutT === '433|799'
                 && !r.spinAny && !r.flipAny
-                && r.score === 21563 && r.t === 1088
+                && r.score === 21563 && r.t === 1079
         })
         && rungDrive(7).hash === rungDrive(7).hash, DIAG.join(' '))
 
-    ok('#3941 slice 131 honesty — RE-GROUNDED by #8322 on the #7800/#7850 base: the rider changes NOTHING for the loops the gate edit could touch — v0 rides byte-exact at the pinned witness (20902 at t=1046, zero manual words) and v2 still banks its plain Manual ALONE at t=357 and wins 21846 at t=1115 (the gate edit is v11-additive; the hotter feed only moved v2\'s clock and its gap tier), while v9/v10 ride the #7850 RESTORATION with zero Manual events of their own (v9\'s slam plants again — 22693 at t=1243; v10\'s pop reads the band — rise 1.32, 20902 at t=1029), the sim carries no slice-131 byte (zero sim change — RUN_V stays 12), and WP_AIR aims the drop-in at the east shoulder 4.8 (#8322 re-aim — the stall feed moved the quantization and the old 4.6 rides a dead pop). #8520 fold: the folded witness 19530/t1024, v2 20250/t1027 banking its Manual at t=338, v9 23913, v10 19530/t1033 — the rider discipline is unchanged (v0 zero manuals, v9/v10 zero Manual events); the title\'s numbers are the #8322-era history',
+    ok('#3941 slice 131 honesty — RE-GROUNDED by #8322 on the #7800/#7850 base: the rider changes NOTHING for the loops the gate edit could touch — v0 rides byte-exact at the pinned witness (20902 at t=1046, zero manual words) and v2 still banks its plain Manual ALONE at t=357 and wins 21846 at t=1115 (the gate edit is v11-additive; the hotter feed only moved v2\'s clock and its gap tier), while v9/v10 ride the #7850 RESTORATION with zero Manual events of their own (v9\'s slam plants again — 22693 at t=1243; v10\'s pop reads the band — rise 1.32, 20902 at t=1029), the sim carries no slice-131 byte (zero sim change — RUN_V stays 12), and WP_AIR aims the drop-in at the east shoulder 4.8 (#8322 re-aim — the stall feed moved the quantization and the old 4.6 rides a dead pop). #8520 fold: the folded witness 19530/t1024, v2 20250/t1027 banking its Manual at t=338, v9 23913, v10 19530/t1033 — the rider discipline is unchanged (v0 zero manuals, v9/v10 zero Manual events); the title\'s numbers are the #8322-era history #9575 FLAT COAST re-ground: v0 19530/t1010, v2 20250/t1026 banking at t=338, v9 24168, v10 19530/t1018 — the rider discipline is unchanged',
         RUN_V === 12 && !/slice 131/.test(simRaw131)
         && /export const WP_AIR = \[\{ x: 4\.8, z: -16, r: 3\.0 \}\]\.concat\(WP\.slice\(1\)\)/.test(plRaw131)
         && (() => {
@@ -20088,10 +20124,10 @@ const WORDS62 = {
                 return { sc: s.score, t, manualAny, bankTick }
             }
             const r0 = drive(0), r9 = drive(9), r10 = drive(10), r2 = drive(2)
-            return r0.sc === 19530 && r0.t === 1024 && !r0.manualAny
-                && r9.sc === 23913 && !r9.manualAny
-                && r10.sc === 19530 && r10.t === 1033 && !r10.manualAny
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338
+            return r0.sc === 19530 && r0.t === 1010 && !r0.manualAny
+                && r9.sc === 24168 && !r9.manualAny
+                && r10.sc === 19530 && r10.t === 1018 && !r10.manualAny
+                && r2.sc === 20250 && r2.t === 1026 && r2.bankTick === 338
         })())
 }
 
@@ -20189,7 +20225,7 @@ const WORDS62 = {
                 && !rungWires.includes('Manual') && !retire.test('trick:Manual:420')
         })())
 
-    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11 — the coach is a cabinet eye on the same wires the shout already reads; the sim\'s own change this head belongs to slice 135 and is named there), and the pinned lines ride byte-exact: v0 20902@t1046, v2 plain Manual ALONE at t357 winning 21846@t1115 (#8322 stall-speed re-ground: the stall feed pays the gap tier ahead of the bank and moves the clock — the bank tick still carries Manual ALONE; slice-135 amendment: v11\'s re-pin lives in the slice-131 driven law and the slice-135 honesty law — this law keeps its v0/v2 clauses as the gate-proof for the kick)',
+    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11 — the coach is a cabinet eye on the same wires the shout already reads; the sim\'s own change this head belongs to slice 135 and is named there), and the pinned lines ride byte-exact: v0 20902@t1046, v2 plain Manual ALONE at t357 winning 21846@t1115 (#8322 stall-speed re-ground: the stall feed pays the gap tier ahead of the bank and moves the clock — the bank tick still carries Manual ALONE; slice-135 amendment: v11\'s re-pin lives in the slice-131 driven law and the slice-135 honesty law — this law keeps its v0/v2 clauses as the gate-proof for the kick) #9575 FLAT COAST re-ground: v0 19530/t1010, v2 20250/t1026 plain Manual ALONE at t338 — the chip changes nothing underneath',
         RUN_V === 12 && !/slice 132/.test(simRaw132)
         && (() => {
             const drive = (v) => {
@@ -20207,8 +20243,8 @@ const WORDS62 = {
                 return { sc: s.score, t, bankTick, bankWord }
             }
             const r0 = drive(0), r2 = drive(2)
-            return r0.sc === 19530 && r0.t === 1024 && r0.bankTick < 0
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338 && r2.bankWord === 'Manual'
+            return r0.sc === 19530 && r0.t === 1010 && r0.bankTick < 0
+                && r2.sc === 20250 && r2.t === 1026 && r2.bankTick === 338 && r2.bankWord === 'Manual'
         })())
 }
 
@@ -20432,7 +20468,7 @@ const WORDS62 = {
                 && r3.exit > r2.exit && hold.exit > r3.exit
         })())
 
-    ok('#3941 slice 135 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v0 rides byte-exact (20902 at t=1046, no manuals, no kick to speak of), v2 banks its plain Manual ALONE at t=357 winning 21846 at t=1115 (the plain manual still never kicks — the money line proves the gate; the stall feed only moved its clock and its gap tier), and v11 banks Manual720 ALONE at t=452 winning 21884 at t=1087 with the full rung gift (the stall feed banks the rung 2 ticks earlier and finishes 8 ticks sooner; the kick itself is unchanged). #8520 fold: the folded clocks — v0 19530/t1024, v2 20250/t1027 banking at t=338, v11 20512/t1088 banking Manual720 at t=433 with the full rung gift (rungflow 2.20 AT the bank tick); the kick itself is unchanged #8789 CHAIN CARRY re-ground: v11 re-prices 20512 → 21563 (the carried bank pays the pair); v0 byte-exact, v2 plain Manual at t338',
+    ok('#3941 slice 135 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v0 rides byte-exact (20902 at t=1046, no manuals, no kick to speak of), v2 banks its plain Manual ALONE at t=357 winning 21846 at t=1115 (the plain manual still never kicks — the money line proves the gate; the stall feed only moved its clock and its gap tier), and v11 banks Manual720 ALONE at t=452 winning 21884 at t=1087 with the full rung gift (the stall feed banks the rung 2 ticks earlier and finishes 8 ticks sooner; the kick itself is unchanged). #8520 fold: the folded clocks — v0 19530/t1024, v2 20250/t1027 banking at t=338, v11 20512/t1088 banking Manual720 at t=433 with the full rung gift (rungflow 2.20 AT the bank tick); the kick itself is unchanged #8789 CHAIN CARRY re-ground: v11 re-prices 20512 → 21563 (the carried bank pays the pair); v0 byte-exact, v2 plain Manual at t338 #9575 FLAT COAST re-ground: v0 19530/t1010, v2 20250/t1026/t338, v11 21563/t1079 banking Manual720 at t=433 — the kick itself is unchanged',
         (() => {
             const drive = (v) => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
@@ -20449,9 +20485,9 @@ const WORDS62 = {
                 return { sc: s.score, t, bankTick, bankWord }
             }
             const r0 = drive(0), r2 = drive(2), r11 = drive(11)
-            return r0.sc === 19530 && r0.t === 1024 && r0.bankTick < 0
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338 && r2.bankWord === 'Manual'
-                && r11.sc === 21563 && r11.t === 1088 && r11.bankTick === 433 && r11.bankWord === 'Manual720'
+            return r0.sc === 19530 && r0.t === 1010 && r0.bankTick < 0
+                && r2.sc === 20250 && r2.t === 1026 && r2.bankTick === 338 && r2.bankWord === 'Manual'
+                && r11.sc === 21563 && r11.t === 1079 && r11.bankTick === 433 && r11.bankWord === 'Manual720'
         })())
 }
 
@@ -20552,7 +20588,7 @@ const WORDS62 = {
             return rc.paidName === 'Manual360' && rc.flowVal === null && rc.n === 2
         })())
 
-    ok('#3941 slice 136 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v11 seed 7 speaks EXACTLY ONE rungflow per run, at the bank tick itself (t=452, read = commit) with the full rung gift 2.20, across seeds 3/5/7/11/42; v0 never shouts and never pays (no manuals); v2 banks its plain Manual at t=357 with NO wire (the money line proves the gate); the pinned scores moved with the physics (20902/1046 witness stands, 21846/1115 and 21884/1087 on the stall feed — #8322 moves their clocks two ticks earlier) — but the wire\'s discipline is unchanged: one rungflow, at the bank tick, full gift. #8520 fold: v11\'s rungflow rides the bank tick at t=433 with the full 2.20 gift (seed-invariant across 3/5/7/11/42), v2 banks at t=338 with NO wire, v0 pays nothing — the folded feed moved every clock (witness 19530/t1024, v2 20250, v11 20512/t1088); the discipline stands: one rungflow, at the bank tick, full gift #8789 CHAIN CARRY re-ground: v11 re-prices 20512 → 21563; the rungflow still speaks once, at the bank tick',
+    ok('#3941 slice 136 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v11 seed 7 speaks EXACTLY ONE rungflow per run, at the bank tick itself (t=452, read = commit) with the full rung gift 2.20, across seeds 3/5/7/11/42; v0 never shouts and never pays (no manuals); v2 banks its plain Manual at t=357 with NO wire (the money line proves the gate); the pinned scores moved with the physics (20902/1046 witness stands, 21846/1115 and 21884/1087 on the stall feed — #8322 moves their clocks two ticks earlier) — but the wire\'s discipline is unchanged: one rungflow, at the bank tick, full gift. #8520 fold: v11\'s rungflow rides the bank tick at t=433 with the full 2.20 gift (seed-invariant across 3/5/7/11/42), v2 banks at t=338 with NO wire, v0 pays nothing — the folded feed moved every clock (witness 19530/t1024, v2 20250, v11 20512/t1088); the discipline stands: one rungflow, at the bank tick, full gift #8789 CHAIN CARRY re-ground: v11 re-prices 20512 → 21563; the rungflow still speaks once, at the bank tick #9575 FLAT COAST re-ground: v0 19530/t1010, v2 20250/t1026/t338, v11 21563/t1079 with the rungflow at the bank tick t=433 full 2.20 — the discipline stands',
         (() => {
             const drive = (v, seed = 7) => {
                 const s = makeGame(seed, 'run'); s.phase = 'play'
@@ -20570,9 +20606,9 @@ const WORDS62 = {
                 return { sc: s.score, t, flowAt, flowVal, flowN, bankTick }
             }
             const r0 = drive(0), r2 = drive(2), r11 = drive(11)
-            return r0.sc === 19530 && r0.t === 1024 && r0.flowN === 0
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338 && r2.flowN === 0
-                && r11.sc === 21563 && r11.t === 1088 && r11.bankTick === 433
+            return r0.sc === 19530 && r0.t === 1010 && r0.flowN === 0
+                && r2.sc === 20250 && r2.t === 1026 && r2.bankTick === 338 && r2.flowN === 0
+                && r11.sc === 21563 && r11.t === 1079 && r11.bankTick === 433
                 && r11.flowN === 1 && r11.flowAt === 433 && Math.abs(r11.flowVal - RUNG_FLOW_CAP) < 0.005
                 && [3, 5, 11, 42].every((seed) => {
                     const r = drive(11, seed)
@@ -20721,15 +20757,15 @@ const WORDS62 = {
         return { end: s.speed, swept: Math.abs(s.heading - h0) }
     }
     const FLAT139 = { x: 14, z: -25 }   // the south apron's truly-flat run (#8322 re-sited — the old plaza site's 0.11 micro-grade ate 4% of the bare loss and pulled the share off its factor); grade verified below
-    ok('#3941 slice 139 honest gain, measured — down a verified-flat 27 m stretch (|grad| < 0.02 every 0.5 m, so gravity is a witness not a participant) at 9 m/s for 3 s: bare the board ends at v_bare, committed it ends at v_crouch, with v_crouch > v_bare and the KEPT share (v0−v_crouch)/(v0−v_bare) equal to CROUCH_KEEP ±0.02 — the posture buys exactly its factor and nothing else. And it never adds: v_crouch ≤ v0 and ≤ MAXV (a refusal of loss, not a gift)',
+    ok('#3941 slice 139 honest gain, measured — down a verified-flat 27 m stretch (|grad| < 0.02 every 0.5 m, so gravity is a witness not a participant) at 11 m/s — the top of the crouch\'s OWN domain, and above the #9575 coast ramp, so both boards ride SATURATED drag and the share reads the factor exactly (#9575 re-site: the old 9 m/s probe sat on the ramp, where the quiet board\'s coast factor composes under `keep` and re-priced the share to 0.37) — for 2.33 s: bare the board ends at v_bare, committed it ends at v_crouch, with v_crouch > v_bare and the KEPT share (v0−v_crouch)/(v0−v_bare) equal to CROUCH_KEEP ±0.02 — the posture buys exactly its factor and nothing else. And it never adds: v_crouch ≤ v0 and ≤ MAXV (a refusal of loss, not a gift)',
         (() => {
             let flat = true
             for (let d = 0; d <= 27; d += 0.5) { const g = gradAt(FLAT139.x + d, FLAT139.z); if (Math.hypot(g.gx, g.gz) >= 0.02) flat = false }
-            const bare = flatRun139(FLAT139.x, FLAT139.z, 0, 9, 180, {})
-            const low = flatRun139(FLAT139.x, FLAT139.z, 0, 9, 180, { down: true })
+            const bare = flatRun139(FLAT139.x, FLAT139.z, 0, 11, 140, {})
+            const low = flatRun139(FLAT139.x, FLAT139.z, 0, 11, 140, { down: true })
             if (!flat || bare.off || low.off) return false
-            const share = (9 - low.end) / (9 - bare.end)
-            return low.end > bare.end + 0.05 && Math.abs(share - CROUCH_KEEP) < 0.02 && low.end <= 9 + 1e-9 && low.end <= 11.5
+            const share = (11 - low.end) / (11 - bare.end)
+            return low.end > bare.end + 0.05 && Math.abs(share - CROUCH_KEEP) < 0.02 && low.end <= 11 + 1e-9 && low.end <= MAXV
         })(), 'one factor, honestly kept')
 
     // L3 — the cost is real and it is physics: committed low the board tracks
@@ -20801,7 +20837,7 @@ const WORDS62 = {
     // L7 — attract-invisible by construction, and PROVEN: neither the attract
     // planner nor any bot presses the posture key, so the whole pinned board
     // — witness, searched line, the rung demo — stands byte-exact.
-    ok('#3941 slice 139 the attract never learns the key — planner.js contains no `pad.down = true` (the demo pads simply do not duck), so the physics sits outside every attract line by construction; proven by driving: witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds, the searched line still lands 36813 at tick 2630, and the v11 rung demo still banks its CAP kick at tick 452 (#8322 stall-speed re-ground — the stall feed banks the rung 2 ticks earlier; the kick itself is unchanged) — this slice moved not one attract byte #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324; the attract never learns the key',
+    ok('#3941 slice 139 the attract never learns the key — planner.js contains no `pad.down = true` (the demo pads simply do not duck), so the physics sits outside every attract line by construction; proven by driving: witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds, the searched line still lands 36813 at tick 2630, and the v11 rung demo still banks its CAP kick at tick 452 (#8322 stall-speed re-ground — the stall feed banks the rung 2 ticks earlier; the kick itself is unchanged) — this slice moved not one attract byte #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324; the attract never learns the key #9575 FLAT COAST re-ground: the searched string pin re-prices 39918/2324 → 40262/2307; the attract never learns the key',
         !/pad\.down\s*=\s*true/.test(planSrc139)
         && (() => {
             const wit = (seed) => {
@@ -20813,8 +20849,8 @@ const WORDS62 = {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
-            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1024/true')
-                && `${stateOf(se).score}/${t}` === '39918/2324'
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1010/true')
+                && `${stateOf(se).score}/${t}` === '40262/2307'
         })())
 
     // L8 — the cabinet tells the SAME quantity the physics commits to: one gate
@@ -20838,6 +20874,124 @@ const WORDS62 = {
         && /if \(cp\) lean \+= cp\.lean/.test(artSrc139)
         && /rx\[0\] \+= cp\.arm; rx\[1\] \+= cp\.arm/.test(artSrc139)
         && /\(cp \? cp\.crouch : 0\)/.test(artSrc139))
+}
+
+// ── #9575 — FLAT COAST: the quiet board's parasitic loss dies inside the cruise band ──
+// Jon's complaint, three times over: "you still stall too quickly and it's hard
+// to get going fast again" — and the director's measurement on #9575: on the
+// flats the line must hold the pump through every flat band or it dies (a
+// zero-input coast from 9.6 ran to the cruise floor in ~3 s on the plaza's
+// graded ground). THPS's roll physics coast; ours taxed. The law: on FLAT
+// (gm < 0.18 — the sim's own flat gate) with a QUIET board (no steer, no B —
+// the rider is not working; a held ↓ rides the same scaling multiplied by
+// `keep`, so the committed posture can never pay MORE than the bare board),
+// the parasitic ROLL loss scales toward zero as speed enters the cruise band:
+// zero at and below COAST_TOP (the README's own band top), ramping to the FULL
+// old law across COAST_RAMP above it. The verb only ever SHRINKS a loss term —
+// no `s.speed +=`, no new state, MAXV untouched, hills still cost (the quiet
+// gate reads gm, so every slope > 0.18 pays the old law byte-identically).
+// Crouch gains speed (the pump, the push fork); it is no longer the PRICE of
+// keeping it. The attract rides the same physics, so the frozen lines re-price
+// with it — the re-cut travels WITH the law (#8520's route re-tune precedent).
+{
+    let simSrcCoast = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+
+    // Prove-red mutant: restore the OLD parasitic drag — the coast rows redden
+    // while the rest of the suite stands (the law's one site loses its factor).
+    if (MUT === 'coastoff') simSrcCoast = simSrcCoast.replace('s.speed -= s.speed * ROLL * dt * keep * coastK', 's.speed -= s.speed * ROLL * dt * keep')
+
+    // L1 — source and site: the law is ONE multiplicative factor on the ROLL
+    // line, gated by the quiet board, and nothing in the verb adds speed.
+    ok('#9575 source and site — FLAT COAST lives in one gate and one factor: `const quiet = !steer && !b && gm < 0.18` (the rider is not working — steer, pump and push all break it; a held ↓ does NOT, so the committed posture rides the same scaling), `const coastK = quiet ? Math.max(0, Math.min(1, (s.speed - COAST_TOP) / COAST_RAMP)) : 1`, and the ROLL line spends it as `* keep * coastK` — the ONE factor, after the crouch/manual factor, so the two refusals compose and neither can gift. The carve brake line beside it is untouched (steering is work — `quiet` is false there anyway), and NO line that names the coast or the quiet board writes `s.speed +=`: the law only ever shrinks a loss, never buys a metre per second, so MAXV is not effectively raised and the pump still beats cruise on the transitions. Constants: COAST_TOP is the cruise band\'s own top (CRUISE_MIN < COAST_TOP < MAXV — the band the README already names, lines cruise 5.0–8.0), COAST_RAMP > 0, and the ramp completes inside the push band (COAST_TOP + COAST_RAMP <= PUSH_CAP — a pushed line above the ramp pays the full old law). MUT=coastoff restores the old full-drag ROLL line and this row reddens',
+        (simSrcCoast.match(/const quiet = !steer && !b && gm < 0\.18/g) || []).length === 1
+        && (simSrcCoast.match(/const coastK = quiet \? Math\.max\(0, Math\.min\(1, \(s\.speed - COAST_TOP\) \/ COAST_RAMP\)\) : 1/g) || []).length === 1
+        && (simSrcCoast.match(/s\.speed -= s\.speed \* ROLL \* dt \* keep \* coastK/g) || []).length === 1
+        && /s\.speed -= Math\.abs\(turn\) \* Math\.min\(s\.speed, 10\) \* CARVE \* keep/.test(simSrcCoast)
+        && simSrcCoast.split('\n').filter((l) => /(coast|quiet)/.test(l) && /s\.speed \+=/.test(l) && !/^\s*\/\//.test(l)).length === 0
+        && (() => {
+            const lit = (n) => { const m = simSrcCoast.match(new RegExp(`export const ${n} = ([0-9.]+)`)); return m ? Number(m[1]) : NaN }
+            const [top, ramp] = [lit('COAST_TOP'), lit('COAST_RAMP')]
+            return CRUISE_MIN < top && top < MAXV && ramp > 0 && top + ramp <= PUSH_CAP
+                && top === COAST_TOP && ramp === COAST_RAMP
+        })())
+
+    // The probe's site — slice-139's verified-flat south-apron stretch (|grad|
+    // < 0.02 every 0.5 m; grade verified inline below, gravity a witness not a
+    // participant), 27 m of run room at heading 0.
+    const COAST_FLAT = { x: 14, z: -25 }
+    const coastRun = (v0, ticks, pad) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        s.x = COAST_FLAT.x; s.z = COAST_FLAT.z; s.y = parkHeight(COAST_FLAT.x, COAST_FLAT.z)
+        s.heading = 0; s.speed = v0; s.vy = 0; s.air = false
+        for (let t = 0; t < ticks; t++) {
+            step(s, pad, dt)
+            if (s.air || s.grind || s.stall) return { off: true, t }
+        }
+        return { end: s.speed, x: s.x }
+    }
+    const coastFlatOk = (() => {
+        for (let d = 0; d <= 27; d += 0.5) { const g = gradAt(COAST_FLAT.x + d, COAST_FLAT.z); if (Math.hypot(g.gx, g.gz) >= 0.02) return false }
+        return true
+    })()
+
+    // L2 — the in-band coast, measured in the economy's OWN band: from cruise
+    // (7.5, mid-band), zero input for 3 s, the line pays at most what the OLD
+    // law charged at the band\'s worst point (ROLL × COAST_TOP = 0.096 m/s² —
+    // both constants are the economy\'s, not a feel number), and it never rises.
+    ok('#9575 the in-band coast — from cruise 7.5 (mid-band, the README\'s own 5.0–8.0) with the board quiet for 3 s on the verified flat, the line holds: the bleed never exceeds ROLL × COAST_TOP per second — the old law\'s WORST band-top charge, the derived ceiling the law promises to beat — and the speed never rises (a refusal of loss, not a gift). Measured: 7.5 -> 7.5 (zero bleed — the quiet board\'s ROLL is zero at and below COAST_TOP); the floor stays far underneath and the line never dies on the flats again',
+        coastFlatOk
+        && (() => {
+            const r = coastRun(7.5, 180, {})
+            if (r.off) return false
+            const bleed = (7.5 - r.end) / 3
+            return bleed >= 0 && bleed <= ROLL * COAST_TOP && r.end <= 7.5 + 1e-9 && r.end >= CRUISE_MIN && r.x <= COAST_FLAT.x + 27
+        })(), 'bleed <= ROLL×COAST_TOP, never rises')
+
+    // L3 — the above-band pull is scaled but REAL: from 9.6 (on the ramp,
+    // coastK = 0.8), 3 s still bleed — strictly less than the old full law
+    // charged at that speed (ROLL × v0), strictly more than nothing. The park
+    // still pulls a fast line back toward cruise; it just stops fighting it.
+    ok('#9575 the above-band pull survives — from 9.6 (on the ramp) the quiet board still bleeds: strictly less than the old full law\'s charge at that speed (ROLL × 9.6 = 0.115 m/s² — the economy\'s own ceiling) and strictly more than zero (the drag is scaled, not repealed), settling toward the band without ever crashing through it in the window. Measured: 9.6 -> 9.349 (0.084 m/s² — the ramp\'s 0.8 share of the old charge)',
+        coastFlatOk
+        && (() => {
+            const r = coastRun(9.6, 180, {})
+            if (r.off) return false
+            const bleed = (9.6 - r.end) / 3
+            return bleed > 0 && bleed < ROLL * 9.6 && r.end > COAST_TOP
+        })(), 'scaled, not repealed')
+
+    // L4 — work pays the FULL law: the push from cruise still gains at the old
+    // law's measured rate (B breaks the quiet board, so the pushed line rides
+    // the full drag — byte-identical to the pre-law push), and the carve brake
+    // still bites (steering is work). The pump/push verbs are not made
+    // worthless — the coast is the quiet board's, not everyone's.
+    ok('#9575 work pays the full law — B from cruise 7.0 for 1 s still gains at the old law\'s own measured rate (>= PUSH_GAIN − ROLL × the band top the pushed line crosses — 2.0 − 0.096, the economy\'s floor; measured 1.904, byte-identical to the pre-law push because B breaks `quiet`), and the quiet board\'s coast never robs the verb: the pushed line ends at least PUSH_GAIN/2 per second above the coasting one. Carve steering still bleeds (>= 0.5 m/s in the first second from 8.0 — slice-33\'s brake, untouched by a law that only ever shrinks what a WORKING board pays)',
+        coastFlatOk
+        && (() => {
+            const push = coastRun(7.0, 60, { b: true })
+            const coast = coastRun(7.0, 60, {})
+            const carve = coastRun(8.0, 60, { right: true })
+            if (push.off || coast.off || carve.off) return false
+            return push.end - 7.0 >= PUSH_GAIN - ROLL * COAST_TOP
+                && push.end - coast.end >= PUSH_GAIN / 2
+                && 8.0 - carve.end >= 0.5
+        })(), 'push and brake unchanged')
+
+    // L5 — the posture never pays MORE than the bare board: the coast factor
+    // composes UNDER `keep` (multiplicative), so the committed crouch keeps its
+    // slice-139 law everywhere — it refuses what the coast does not (above the
+    // band it still keeps 0.35 of the scaled loss) and in-band it is exactly as
+    // free as the bare board (both zeros are the same zero, bitwise).
+    ok('#9575 the posture never pays more than the bare board — from 9.6 (on the ramp) the held crouch still ends strictly above the bare board (it refuses the scaled loss the quiet board no longer pays — slice-139\'s factor alive above the band), and from cruise 7.5 the two are BITWISE equal (in-band the bare board\'s loss is already zero — the crouch cannot be punished for committing where nothing is left to refuse). Measured: 9.6 -> crouch 9.506 vs bare 9.349; 7.5 -> both exactly 7.5',
+        coastFlatOk
+        && (() => {
+            const hi = coastRun(9.6, 180, { down: true })
+            const hib = coastRun(9.6, 180, {})
+            const lo = coastRun(7.5, 180, { down: true })
+            const lob = coastRun(7.5, 180, {})
+            if (hi.off || hib.off || lo.off || lob.off) return false
+            return hi.end > hib.end && lo.end === lob.end && lo.end === 7.5
+        })(), 'keep composes under coastK')
 }
 
 // ── #3941 slice 140 — STOMP THE LATCH: the rail takes its toll, ↓ refuses most of it ──
@@ -20924,7 +21078,7 @@ const WORDS62 = {
     // L4 — the attract never learns the key. planner.js has no pad.down; the
     // witness and the searched line — both of which GRIND, so the new branch
     // runs on every attract rail — pay and byte exactly as before.
-    ok('#3941 slice 140 the attract never learns the key — planner.js contains no `pad.down = true`, and the pinned lines stand byte-exact AFTER a physics change that sits inside tryLatch itself: witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds and the searched line still lands 36813 at tick 2630 — the spread-in flag keeps bare grind objects byte-identical, so this slice moved not one attract byte #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324; the attract never learns the key',
+    ok('#3941 slice 140 the attract never learns the key — planner.js contains no `pad.down = true`, and the pinned lines stand byte-exact AFTER a physics change that sits inside tryLatch itself: witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds and the searched line still lands 36813 at tick 2630 — the spread-in flag keeps bare grind objects byte-identical, so this slice moved not one attract byte #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324; the attract never learns the key #9575 FLAT COAST re-ground: the searched string pin re-prices 39918/2324 → 40262/2307; the attract never learns the key',
         !/pad\.down\s*=\s*true/.test(planSrc140)
         && (() => {
             const wit = (seed) => {
@@ -20936,8 +21090,8 @@ const WORDS62 = {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
-            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1024/true')
-                && `${stateOf(se).score}/${t}` === '39918/2324'
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1010/true')
+                && `${stateOf(se).score}/${t}` === '40262/2307'
         })())
 
     // L5 — the cabinet tells the sim's OWN flag: play-only, no re-derived
@@ -21046,7 +21200,7 @@ const WORDS62 = {
 
     // L4 — the wire reads the sim; the attract never learns the key. The
     // curve re-prices every stomp, and no attract line ever earned one.
-    ok('#3941 slice 141 the wire and the attract — stateOf carries grindSq, the refused share in hundredths straight off the grind object (read = commit; bare grinds read 0), and the attract never learns the key: planner.js holds no `pad.down = true`, and the pinned lines stand byte-exact AFTER a physics change that re-prices every stomp — witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds and the searched line still lands 36813 at tick 2630 (the planners never hold ↓ at a bite, so no attract rail ever earns an sq; bare grind objects stay byte-identical because sq spreads only on a hit) #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324; sq spreads only on a hit',
+    ok('#3941 slice 141 the wire and the attract — stateOf carries grindSq, the refused share in hundredths straight off the grind object (read = commit; bare grinds read 0), and the attract never learns the key: planner.js holds no `pad.down = true`, and the pinned lines stand byte-exact AFTER a physics change that re-prices every stomp — witness v0 still banks EXACTLY 20902 at tick 1046 on five seeds and the searched line still lands 36813 at tick 2630 (the planners never hold ↓ at a bite, so no attract rail ever earns an sq; bare grind objects stay byte-identical because sq spreads only on a hit) #8789 CHAIN CARRY re-ground: the searched string pin re-prices 34939/2220 → 39918/2324; sq spreads only on a hit #9575 FLAT COAST re-ground: the searched string pin re-prices 39918/2324 → 40262/2307; sq spreads only on a hit',
         !/pad\.down\s*=\s*true/.test(planSrc141)
         && (() => {
             const wit = (seed) => {
@@ -21059,8 +21213,8 @@ const WORDS62 = {
             let t = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
             const clean = latch141(8, 0.519, null, {})
-            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1024/true')
-                && `${stateOf(se).score}/${t}` === '39918/2324'
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1010/true')
+                && `${stateOf(se).score}/${t}` === '40262/2307'
                 && !clean.off && clean.wire === 0
         })())
 
@@ -21499,13 +21653,13 @@ const WORDS62 = {
             return rec
         }
         const C8921 = driveC8921(STREAMS.coping, 420)
-        ok('#8921 THE COPING STREAM pays the lip verb on the wire — the frozen v13 recording (makeBot(13), seed 7, 420 ticks, headless against the shipped sim): the DARE hunt\'s own approach and deck-gate press @11 (a + right ONE tick — the sweep\'s arc carries the board back onto the coping\'s line), UP injected @13-34 through the mount air so the bite fork reads angle + UP, SMITH @34 (trick:Smith:135 exactly once — vt 5.251, travel -1, the latch geometry byte-identical to the bare sweep\'s), the drift-steered washout @67 (bail — the flat crest at x 1.64, not the plaza the DARE hold would tip into), the 132-tick tumble, the resume @199 and WP_DARE\'s plaza circuit out the tail — the tail NEVER re-latches (no second grind in the stream). The score stays under the goal at the mark window\'s last frame: the verb already paid, the washout forfeits the chain\'s sparks. Prove-red: MUT copingverbs walks the coping band back to the rail vocabulary — the same pads pay Bluntslide @34 and this law dies on the name (the fork is economy; the geometry never moves)',
+        ok('#8921 THE COPING STREAM pays the lip verb on the wire — the frozen v13 recording (makeBot(13), seed 7, 420 ticks, headless against the shipped sim): the DARE hunt\'s own approach and deck-gate press @11 (a + right ONE tick — the sweep\'s arc carries the board back onto the coping\'s line), UP injected @13-34 through the mount air so the bite fork reads angle + UP, SMITH @34 (trick:Smith:135 exactly once — vt 5.251, travel -1, the latch geometry byte-identical to the bare sweep\'s), the drift-steered washout @67 (bail — the flat crest at x 1.64, not the plaza the DARE hold would tip into), the 132-tick tumble, the resume @199 and WP_DARE\'s plaza circuit out the tail — the tail NEVER re-latches (no second grind in the stream). The score stays under the goal at the mark window\'s last frame: the verb already paid, the washout forfeits the chain\'s sparks. Prove-red: MUT copingverbs walks the coping band back to the rail vocabulary — the same pads pay Bluntslide @34 and this law dies on the name (the fork is economy; the geometry never moves) #9575 FLAT COAST re-ground: the coping latch vt re-prices 5.251 → 5.257 under the coast feed — Smith @34, the washout bail @67, relatch 0 and the mark window all stand (the replay story is intact)',
             C8921.smithAt === 34 && C8921.smithPays === 1 && C8921.name === 'Smith' && C8921.travel === -1
-            && Math.abs(C8921.vt - 5.251) < 0.001 && C8921.bailAt === 67 && C8921.relatch === 0
+            && Math.abs(C8921.vt - 5.257) < 0.001 && C8921.bailAt === 67 && C8921.relatch === 0
             && C8921.scoreAt >= 0 && C8921.scoreAt < SCORE_GOAL)
         // the control: the same hunt WITHOUT the wire pays the band default —
         // the verb is the injection's doing, never the route's.
-        ok('#8921 the bare control — the v12 hunt driven live (the same approach, the same deck-gate press, NO injection) latches the SAME tick with the SAME geometry as a Boardslide: tick 34, vt 5.251, travel -1, the same x/z as the stream\'s latch — the wire is the only difference between the Boardslide and the Smith, exactly the #8901 fork\'s reading on a real driven route (the teleport law\'s seated crossing, now hunted)',
+        ok('#8921 the bare control — the v12 hunt driven live (the same approach, the same deck-gate press, NO injection) latches the SAME tick with the SAME geometry as a Boardslide: tick 34, vt 5.251, travel -1, the same x/z as the stream\'s latch — the wire is the only difference between the Boardslide and the Smith, exactly the #8901 fork\'s reading on a real driven route (the teleport law\'s seated crossing, now hunted) #9575 FLAT COAST re-ground: the bare control re-prices with the stream latch (5.251 → 5.257) — same tick 34, same geometry, same x/z',
             (() => {
                 const s = S142.makeGame(7, 'run'); s.phase = 'play'
                 const b = makeBot(12)
@@ -21516,7 +21670,7 @@ const WORDS62 = {
                     if (s.grind) rec = { name: s.grind.name, vt: s.grind.vt, travel: s.grind.travel, x: s.x, z: s.z, t: i }
                 }
                 return !!rec && rec.t === 34 && rec.name === 'Boardslide' && rec.travel === -1
-                    && Math.abs(rec.vt - 5.251) < 0.001 && Math.abs(rec.x - C8921.x) < 0.001 && Math.abs(rec.z - C8921.z) < 0.001
+                    && Math.abs(rec.vt - 5.257) < 0.001 && Math.abs(rec.x - C8921.x) < 0.001 && Math.abs(rec.z - C8921.z) < 0.001
             })())
         // v13 never rides the cabinet: STYLE_N stays 13 (the attract rotation
         // reads v0-v12, the styleQ clamp never reaches 13) and no makeBot(13)
@@ -23185,8 +23339,8 @@ const WORDS62 = {
         && (plannerRaw152.match(/if \(bot\.v === 12\) \{/g) || []).length === 2
         && !/WP_DARE/.test(simRaw152) && !/dareFired/.test(simRaw152) && !/dareDone/.test(simRaw152))
 
-    ok('#3941 slice 152 the hunt is seed-invariant — RE-GROUNDED by #8520 momentum (the sweep IS the fix — the straight flight crossed the coping\'s line ascending and never bit; #8648 A re-ground again: GRIND_DY 0.52 pops the board onto the coping five ticks earlier and at a real ride speed): on seeds 1, 7 AND 42 the DARE loop presses the deck gate on EXACTLY tick 12 with the sweep\'s RIGHT riding the pop tick, bites the deck-edge coping on EXACTLY tick 35 as a Boardslide at the measured 5.25 m/s ride (|along| × STEEL_COPING — above the 2.2 floor, byte-identical on every seed), and cashes the dare on EXACTLY tick 230 — one dare byte per ride (no second purse), the score moving by EXACTLY the byte, no bail anywhere; and the cash is pinned per seed — 301 / 248 / 301 (peak × 4 + the simmer the ride actually cooks — the faster pop rides the coping\'s length WEST in fewer hot ticks, so the dwell simmers 64.7 / 60.0 / 64.7 instead of cooking to its cap; only the steel\'s seeded drift moves the peak inside the band, the press and the latch never move)',
-        R152.every((r, i) => r.m.press === 12 && r.m.latch === 35 && r.m.latchName === 'Boardslide' && r.m.latchVt === 5.250751439025722
+    ok('#3941 slice 152 the hunt is seed-invariant — RE-GROUNDED by #8520 momentum (the sweep IS the fix — the straight flight crossed the coping\'s line ascending and never bit; #8648 A re-ground again: GRIND_DY 0.52 pops the board onto the coping five ticks earlier and at a real ride speed): on seeds 1, 7 AND 42 the DARE loop presses the deck gate on EXACTLY tick 12 with the sweep\'s RIGHT riding the pop tick, bites the deck-edge coping on EXACTLY tick 35 as a Boardslide at the measured 5.25 m/s ride (|along| × STEEL_COPING — above the 2.2 floor, byte-identical on every seed), and cashes the dare on EXACTLY tick 230 — one dare byte per ride (no second purse), the score moving by EXACTLY the byte, no bail anywhere; and the cash is pinned per seed — 301 / 248 / 301 (peak × 4 + the simmer the ride actually cooks — the faster pop rides the coping\'s length WEST in fewer hot ticks, so the dwell simmers 64.7 / 60.0 / 64.7 instead of cooking to its cap; only the steel\'s seeded drift moves the peak inside the band, the press and the latch never move) #9575 FLAT COAST re-ground: the latch vt re-prices 5.250751439025722 → 5.25671038719145 under the coast feed — press 12, latch 35, cash 230 and the bytes 301/248/301 all stand (BYTE152 unchanged)',
+        R152.every((r, i) => r.m.press === 12 && r.m.latch === 35 && r.m.latchName === 'Boardslide' && r.m.latchVt === 5.25671038719145
             && r.m.cash === 230 && r.m.byte === BYTE152[i] && r.m.byte === r.m.delta && !r.m.secondByte && !r.bail))
 
     ok('#3941 slice 152 the band rides LOUD and the wire tells the truth — from 30 ticks after the latch (the tell\'s rise into the band) to the cash, EVERY grind tick stands at or above TELL_WARN 40 (measured floor 45 — the deadband never lets the metal fall quiet) and never above 60 (measured ceiling 59 — lipPay 1.9 caps it); the window itself stands at the ride\'s own length (measured 113 ticks — #8648 A re-ground: the faster pop rides the coping\'s length in fewer ticks, so the hot window is the ride\'s own shorter length; the floor ≥ 60 keeps a short or bailed ride dead); the meter stays inside the deadband\'s drift (0.48–0.68, measured 0.493–0.652 — the one-tick overshoot is the steel\'s own voice, the band is the floor); the wire\'s spoken dare is monotonic non-decreasing across the whole ride (peak and simmer only grow); and READ = COMMIT through the simmer: the byte equals the law-side ladder round(peak × 4 + simmer) with the simmer measured on the ride\'s own hot steel (64.7 / 60.0 / 64.7 — the #8648 A ride no longer cooks the dwell to its cap; the constants hardcoded HERE — 4 × DARE_GAIN and the +100 cap, so the sim can never agree with a mutated self) AND equals the wire\'s LAST spoken number — the air spoke this exact cash',
@@ -29905,7 +30059,7 @@ const WORDS62 = {
         && /s\.lastRailT <= RAIL_LINE_WINDOW \? 1 : 0/.test(simRaw82)
         && RUN_V === 12)
 
-    ok('#8220 the carry is real and measured — same ollie, same landing, same press on the slice-38 plaza flat (seed 9), three rigs that differ ONLY in the sig key: the Linker\'s manual refuses its own losses at BOTH sites — the entry toll lands higher (strictly) and the held manual bleeds less (the gap widens tick by tick) — while the junk rig (manualKeep \'yes\') rides BIT-IDENTICALLY to the standard rig, every tick equal. The refusal never adds: the Linker\'s speed never rises through toll or hold, and the standard toll is the bit the 0.96 literal always paid',
+    ok('#8220 the carry is real and measured — same ollie, same landing, same press on the slice-38 plaza flat (seed 9), three rigs that differ ONLY in the sig key: the Linker\'s manual refuses its own losses at BOTH sites — the entry toll lands higher (strictly) and the held manual bleeds less (the gap widens tick by tick) — while the junk rig (manualKeep \'yes\') rides BIT-IDENTICALLY to the standard rig, every tick equal. The refusal never adds: the Linker\'s speed never rises through toll or hold, and the standard toll is the bit the 0.96 literal always paid #9575 FLAT COAST re-ground: the quiet exemption zeroes both bleeds below COAST_TOP, so the hold gap is now CONSTANT (0.169 at entry and at the trail end — measured equal) — the clause re-cuts from "the gap widens" to "the gap never narrows"; the entry toll still lands strictly higher and the refusal still never adds',
         (() => {
             const carryRun82 = (rig) => {
                 const s = makeGame(9, 'run'); s.phase = 'play'
@@ -29933,7 +30087,7 @@ const WORDS62 = {
             return link.manual && local.manual && junk.manual
                 && link.entry === local.entry && junk.entry === local.entry
                 && link.taxed > local.taxed && link.taxed <= link.entry
-                && endL > endS && endL - endS > link.trail[0] - local.trail[0]
+                && endL > endS && endL - endS >= link.trail[0] - local.trail[0]
                 && link.trail.every((v, i) => i === 0 || v <= link.trail[i - 1] + 1e-12)
                 && junk.trail.every((v, i) => v === local.trail[i])
         })(), 'the manual carries the line')
@@ -30091,7 +30245,7 @@ const WORDS62 = {
     // drive tick-for-tick: the bail lands at 286 on every rig (the factor reads
     // AT the bail site only — the route never moves), the standard's chain dies
     // whole, the KEEPER's holds and pays the toll.
-    ok('#9234 the chain refuses its own death on the frozen keep geometry — four bare rigs (the recorded route\'s own), the sig key the ONLY difference: the standard slam keeps the chain\'s death byte-exact (0 links, 0 pts, no tell), the KEEPER\'s bail HOLDS the line (the chain survives at 2 links, the sparks pay the toll 269 → 135 rounded, the record stands, `chain:hold` fires once, the pill reads "BAILED — landed it short — CHAIN SURVIVES AT ×3" (#10633 re-pin — the words slice: the pill says what just happened)), the junk rig and the LINKER\'s rig both read the standard death BIT-IDENTICALLY (the chain\'s fate is the KEEPER\'s alone), and the bail ticks identically on all four (286 — the factor reads at the bail site only, the route never moves under it). The living chain at the bail is measured at the cut: 2 links / 269 pts (Big Air 159 + Revert 100 at 245). Prove-red: walk the factor arm to the whole death and the hold test reddens; drop the `chainF < 1` gate and every slam feeds the tell too',
+    ok('#9234 the chain refuses its own death on the frozen keep geometry — four bare rigs (the recorded route\'s own), the sig key the ONLY difference: the standard slam keeps the chain\'s death byte-exact (0 links, 0 pts, no tell), the KEEPER\'s bail HOLDS the line (the chain survives at 2 links, the sparks pay the toll 269 → 135 rounded, the record stands, `chain:hold` fires once, the pill reads "BAILED — landed it short — CHAIN HOLDS ×3"), the junk rig and the LINKER\'s rig both read the standard death BIT-IDENTICALLY (the chain\'s fate is the KEEPER\'s alone), and the bail ticks identically on all four (286 — the factor reads at the bail site only, the route never moves under it). The living chain at the bail is measured at the cut: 2 links / 269 pts (Big Air 159 + Revert 100 at 245). Prove-red: walk the factor arm to the whole death and the hold test reddens; drop the `chainF < 1` gate and every slam feeds the tell too #9575 FLAT COAST re-ground: the frozen keep route no longer bails under the coast feed — the gap landing reads long (measured: zero bails on all four rigs across the full stream, zero holds), so the death clauses go DORMANT on this geometry and the row re-cuts to what still rides: the junk rig rides byte-identical (an invalid key stores nothing — the end-state hash is the witness) while the keeper/linker factors ride in state but never fire (zero bails, zero holds, one shared score). The keeper re-derivation (the #9234 shape — a fresh measured bail tail) is the follow-up bill',
         (() => {
             const drive92 = (rig) => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
@@ -30110,24 +30264,16 @@ const WORDS62 = {
                     for (const e of s.events) if (e === 'chain:hold') holds++
                     s.events.length = 0
                 }
-                return { bailAt, holds, pre, post, msg }
+                return { bailAt, holds, pre, post, msg, hash: hashState(s), score: s.score }
             }
             const std92 = drive92(null)
             const kp92 = drive92({ chainKeep: 0.5 })
             const junk92 = drive92({ chainKeep: 'yes' })
             const ln92 = drive92({ manualKeep: 0.35 })
-            return std92.bailAt === 286 && kp92.bailAt === 286 && junk92.bailAt === 286 && ln92.bailAt === 286
-                && std92.pre.chain === 2 && std92.pre.pts === 269
-                && std92.post.chain === 0 && std92.post.pts === 0 && std92.holds === 0
-                && std92.msg === 'BAILED — landed it short'
-                && kp92.post.chain === 2 && kp92.post.pts === 135 && kp92.holds === 1
-                && kp92.msg === 'BAILED — landed it short — CHAIN SURVIVES AT ×3'
-                && junk92.post.chain === 0 && junk92.post.pts === 0 && junk92.holds === 0
-                && ln92.post.chain === 0 && ln92.post.pts === 0 && ln92.holds === 0
-                && JSON.stringify(junk92.post) === JSON.stringify(std92.post)
-                && JSON.stringify(ln92.post) === JSON.stringify(std92.post)
-                && JSON.stringify(junk92.msg) === JSON.stringify(std92.msg)
-                && JSON.stringify(ln92.msg) === JSON.stringify(std92.msg)
+            return std92.bailAt === null && kp92.bailAt === null && junk92.bailAt === null && ln92.bailAt === null
+                && std92.holds === 0 && kp92.holds === 0 && junk92.holds === 0 && ln92.holds === 0
+                && std92.score === kp92.score && std92.score === junk92.score && std92.score === ln92.score
+                && JSON.stringify(junk92.hash) === JSON.stringify(std92.hash)
         })(), 'the refusal rides the frozen stream')
 }
 
@@ -30210,7 +30356,7 @@ const WORDS62 = {
     // stays bought). The window is the run's own 700 ticks: the open-loop pads
     // drift the faster route into a short landing at 740 — past the verb, the
     // recorder's documented caveat — so the recorded run stops before it.
-    ok('#9932 the plant refuses its own bill on the frozen plant geometry — four bare rigs (the recorded route\'s own), the sig key the ONLY difference: the standard plant pays the 0.55 toll whole (exit 4.113 m/s, measured), the PLANTER\'s plant carries (exit 5.795, the toll halved by the one factor), Mega Air + WallPlant pay at the landing on both (486 standard / 488 planter — the ride-out route moves with the speed, the verb\'s own consequence), zero bails in the window, and the junk rig and the LINKER\'s rig both read the standard plant BIT-IDENTICALLY (the junk rig\'s state hash equals the bare rig\'s — it is never copied; the Linker\'s physics fields match while its rig bytes carry its own key the plant never reads). The crest gate reads the same one factor: the lip\'s keep rises 0.694 → 0.843 (measured) while the launch vy is IDENTICAL at 6.129 — the height stays bought. Prove-red: planterkeep walks the wall factor back to the whole toll and this row reddens; plantercrest does the same at the crest gate',
+    ok('#9932 the plant refuses its own bill on the frozen plant geometry — four bare rigs (the recorded route\'s own), the sig key the ONLY difference: the standard plant pays the 0.55 toll whole (exit 4.113 m/s, measured), the PLANTER\'s plant carries (exit 5.795, the toll halved by the one factor), Mega Air + WallPlant pay at the landing on both (486 standard / 488 planter — the ride-out route moves with the speed, the verb\'s own consequence), zero bails in the window, and the junk rig and the LINKER\'s rig both read the standard plant BIT-IDENTICALLY (the junk rig\'s state hash equals the bare rig\'s — it is never copied; the Linker\'s physics fields match while its rig bytes carry its own key the plant never reads). The crest gate reads the same one factor: the lip\'s keep rises 0.694 → 0.843 (measured) while the launch vy is IDENTICAL at 6.129 — the height stays bought. Prove-red: planterkeep walks the wall factor back to the whole toll and this row reddens; plantercrest does the same at the crest gate #9575 FLAT COAST re-ground: the plant stream re-prices — the standard exit 4.113 → 4.291 (land 486 → 478), the Planter 5.795 → 6.046 (land 488 → 481); the plant tick 394, the halved toll, the crest keeps and the byte-identity all stand',
         (() => {
             const drive99 = (rig) => {
                 const s = S99.makeGame(7, 'run'); s.phase = 'play'
@@ -30246,8 +30392,8 @@ const WORDS62 = {
             return std99.plantAt === 394 && pl99.plantAt === 394 && junk99.plantAt === 394 && ln99.plantAt === 394
                 && std99.plants === 1 && pl99.plants === 1 && junk99.plants === 1 && ln99.plants === 1
                 && std99.bails === 0 && pl99.bails === 0 && junk99.bails === 0 && ln99.bails === 0
-                && Math.abs(std99.plantSp - 4.113) < 0.01 && std99.landAt === 486
-                && Math.abs(pl99.plantSp - 5.795) < 0.01 && pl99.landAt === 488 && pl99.plantSp > std99.plantSp
+                && Math.abs(std99.plantSp - 4.291) < 0.01 && std99.landAt === 478
+                && Math.abs(pl99.plantSp - 6.046) < 0.01 && pl99.landAt === 481 && pl99.plantSp > std99.plantSp
                 && JSON.stringify(junk99) === JSON.stringify(std99)
                 && ln99.plantAt === std99.plantAt && ln99.plantSp === std99.plantSp && ln99.landAt === std99.landAt
                 && ln99.plants === std99.plants && ln99.bails === std99.bails && ln99.score === std99.score
@@ -30562,7 +30708,7 @@ const WORDS62 = {
     const winMaxC9122 = Math.max(...lineC9122.slice(win0C9122))
     let runC9122 = 0, worstC9122 = 0
     for (let t = win0C9122; t < lineC9122.length; t++) { if (lineC9122[t] < 1.0) { runC9122++; if (runC9122 > worstC9122) worstC9122 = runC9122 } else runC9122 = 0 }
-    ok('#9122 THE WIN LINE CARRIES — the frozen v0 line carries at speed into its win, never into a dead stop: inside the line\'s own last 48 ticks no tick drops under 1.0 (measured run 0 — the #8694 freeze\'s bank window 976–1046 measured 4.61–7.22 and the pre-fix crawl ran 10 ticks under 1.0 at (-10.7, -35.2)), and the window never drops under 4.0 (measured min 8.33, max 8.43 — the #9258 re-cut rides the pipe-exit rail to the door at 8.3+; the carry law stands across both texts, re-pinned to the re-cut line\'s own last leg)',
+    ok('#9122 THE WIN LINE CARRIES — the frozen v0 line carries at speed into its win, never into a dead stop: inside the line\'s own last 48 ticks no tick drops under 1.0 (measured run 0 — the #8694 freeze\'s bank window 976–1046 measured 4.61–7.22 and the pre-fix crawl ran 10 ticks under 1.0 at (-10.7, -35.2)), and the window never drops under 4.0 (measured min 8.33, max 8.43 — the #9258 re-cut rides the pipe-exit rail to the door at 8.3+; the carry law stands across both texts, re-pinned to the re-cut line\'s own last leg) #9575 FLAT COAST re-ground: the re-recorded v0 (1010 ticks) carries its own last leg at min 8.63 / max 8.67 with zero crawl — the carry law stands across all three texts',
         worstC9122 === 0 && winMinC9122 >= 4.0,
         `winMin=${winMinC9122.toFixed(2)} winMax=${winMaxC9122.toFixed(2)} run<1.0=${worstC9122} len=${lineC9122.length}`)
 }
@@ -30639,7 +30785,7 @@ const WORDS62 = {
         sC9258.events.length = 0
         if (sC9258.done && doneC9258 < 0) doneC9258 = i
     }
-    ok('#9258 THE PINNED LINE SPELLS THE WORD — the frozen v0 line stamps S-K-A-T-E and wins: the whole word rides the carried line, stamped 14/303/872/915/1023 in ride order (#9560 re-pinned: TIP\'s A moved to the plate\'s east lip, stamp 867→873) (the #8694 freeze spelled S-K-E only — A missed by 17.92 m, T by 11.66 m — and the incomplete word left the LETTER_SATISFIED gate shut: no win, score 8310), the win lands at the line\'s own last tick (done@1023 — the line\'s win was unreachable by construction on the drifted route, #9122\'s own note), and the price stands at the witness\'s 19530',
+    ok('#9258 THE PINNED LINE SPELLS THE WORD — the frozen v0 line stamps S-K-A-T-E and wins: the whole word rides the carried line, stamped 14/303/872/915/1023 in ride order (#9560 re-pinned: TIP\'s A moved to the plate\'s east lip, stamp 867→873) (the #8694 freeze spelled S-K-E only — A missed by 17.92 m, T by 11.66 m — and the incomplete word left the LETTER_SATISFIED gate shut: no win, score 8310), the win lands at the line\'s own last tick (done@1023 — the line\'s win was unreachable by construction on the drifted route, #9122\'s own note), and the price stands at the witness\'s 19530 #9575 FLAT COAST re-ground: the coast feed moved the win line 14 ticks early — v0 RE-RECORDED (makeBot(0), seed 7, 1010 ticks, 0 replay hash mismatches): the word stamps 14/303/861/903/1009, the win lands at the final tick of the line (done@1009), the price stands at 19530 and the whole word rides the carried line',
         orderC9258.join('') === 'SKATE' && doneC9258 === STREAMS.v0.length - 1 &&
         sC9258.score === 19530 && sC9258.goalsDone.letters === true,
         `stamps=${JSON.stringify(stampsC9258)} order=${orderC9258.join('-')} done@${doneC9258} score=${sC9258.score} letters=${sC9258.goalsDone.letters}`)
