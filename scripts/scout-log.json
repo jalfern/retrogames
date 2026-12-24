@@ -33,9 +33,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-23T23:38:49Z",
+    "last": "2026-12-24T03:05:00Z",
     "found": 0,
-    "note": "scout round 26 (#10537, slot e): the reward-vocabulary audit + a full player pass - attract dwell, a 110 s organic desktop run on real keys (dark-seat carry through Phase-1 into leg 2, one 1UP at 20 000, CONTINUE taken by a real key, Phase-2 cores chipped 8->0), the four-hearts/arm-family fixture tour (missiles, options, thrown, double, speed 2, duelist, crawler, bitpod, road bridgehead, beyond gate) and both phone legs on real CDP touch (chips dispatched, score climbed), zero pageerrors. Every sim event checked against the sfx table: 109 handlers, none mute - the extension rings via the quoted '1up' key (the audit's first cut misread it silent until a duplicate-key lint caught the lie); HUD speaking rows checked line by line. found: 0.",
+    "note": "scout round 27 (#10582, slot a): the seat-two leg as a human - rounds 22-26 all played with the CPU wing and never sat in seat two. Drop-in by a real KeyW (wingHuman=1), WASD flew it, every verb landed live on a healthy wing: G deployed (attached->fly) and recalled (fly->return->attached), R flipped the wear (nose->tail), H threw the docked pair (opts 2f0->0f2), F put rounds downrange with the held charge biting on release, V handed the seat back (wingHuman 1->0, wing live) and the next seat-two press took it again; phone legs hold the law the other way (touch keeps seat two with the CPU). Mid-run pause with the seat human: sim froze under the card (t=100->100), seat-two presses leaked nothing, resume moved. Attract demo flies co-op from the first frame (CPU wing live, human=0, x 137->176, hulls over the card band). found: 0. Ruled out: the loose-sampled 'dead verbs' read (the wing had died mid-probe - respawnWing strips the orbs; presses inside the death window drain unbuffered, the same law seat one runs off the same drained latches, bomb gated !s.dead - standard shmup, identical in both seats); HI-score persistence (localStorage-backed, HS_KEY); pause key-leak (no leak, both directions).",
     "issues": [
       "#9996",
       "#10002",
@@ -50,7 +50,8 @@
       "#10374",
       "#10408",
       "#10439",
-      "#10537"
+      "#10537",
+      "#10582"
     ]
   },
   "Arkanoid": {
