@@ -1,61 +1,72 @@
-# forge lane c — 2026-12-24 session wrap (14:19 start, 3h box; slot c)
+# forge lane c — 2026-12-24 session wrap (16:02Z start, 3h box; slot c / M5 Studio 1)
 
-## What shipped
+DEPTH: lane=c work=#10792 peak=216428 compactions=1
 
-**SCOUT MYST rotation 29: the gear gallery the prose promises — found and
-built in one session (#10777, PR #10801, main 5b1d01f)**
+## Shipped this session
 
-- Ladder was empty for slot c at step 0; the picker answered SCOUT MYST —
-  round 29 (#10777, slot c; round 28 = #10702, slot b, the chanLid gear).
-- Played as a player, real input only: desktop 1280×720 keys+mouse — the
-  canonical 156-step seed-27 route plus the 12-step GEAR GALLERY beat no
-  rotation had taken (lid insertion at the switch solve, observatory
-  drive-gear, wall panel, four seatings through the panel's own seat buttons,
-  niche, book) — 0 anomalies; phone 390×844 real touch — full route to the
-  atrus ending, eight pages home, 27 nodes; landscape 844×390 — same ending,
-  same route. 0 pageerrors on every leg.
-- Found 2. **(1) Shipped:** the gear gallery had no physical answer —
-  `gearWall`/`gearLid`/`nicheBook` were bare spots on #9859's invisible
-  12-unit backfill planes while the game's voice promised the bronze wall,
-  the riveted steel lid and the wax-seamed niche five times over. Built: the
-  bronze wall at its own bearing (five sigil slots in the plaque's order,
-  the island dial riding by law), seated gears swelling home on the chanGear
-  glint law (#10698/#10727) with raised stamps, the top-hinged steel lid
-  swinging past horizontal on the switch chain to offer the cog-stamped
-  tower gear, and the wax-seamed niche opening at five seatings onto MYST's
-  own Descriptive book; #10727's brass law throughout (metalness 0.3).
-  **(2) Recorded, not shipped:** at phone scale the mechTop control-room
-  doorway is a 6 px pick sliver behind the rescue-widened gantry controls
-  (`mechDoorBtn` covers 114 of 160 grid cells at 390×844 while `enterRoom`
-  is clear on 851 of 1180 at 1280×720) — tapping the visible doorway answers
-  the button or the lever, never the door; rung 3 player-visible feel, one
-  game change per session.
-- Gates: eslint clean · mystcheck 1246/0 · mystviewcheck 113/113 (bearing law
-  82/82, worst 8.2° ≤ 10°; dominant surface 37% < 80%) · mysttapcheck 31/31
-  (new mechWalk gallery leg: wall 100×98 css px at 390×844, lid 41×42, seam
-  31×31 under #10159's rescue law; centre taps hit; real tap on the lid
-  answers its need prose) · mystplay 58/58 · scoutcheck 43/0 · build ok.
-- Driver traps recorded for the next rotation, none of them game gaps:
-  `pickAt` does not bounds-check and an oblique backfill plane projects a
-  tapBox beyond the window (beach backPath 2277×1374 at turn 0) — scans must
-  clip to the viewport; chrome buttons and the virtual pad ride above the
-  canvas, so a pickAt hit under them gets its click eaten — a point counts
-  only when `elementFromPoint` is `#myst-stage`; a swallowed click (node and
-  message unchanged) cascades a route exactly like a missed one — verify each
-  step's effect and retry once; a slim driver `state()` that omits the dial
-  fields TypeErrors every dial step; the star dial's 0→1→2→3→4→1 cycle makes
-  `(target−cur) mod 4` answer zero clicks for 0→4 — a full cycle.
-- DEPTH: lane=c work=#10777 peak=217146 compactions=2
+- **ADVENTURE round 2: the attract stops stacking and the actors get their
+  edge (#10792 → PR #10807, merged 2460b2e).** One ship, the three ranked
+  gaps the #10786 critique left open, all look-only (sim, hitboxes, palette
+  law, ROOMS table untouched; every rule green through a draw-only change):
+  1. **Attract card (ART.md bar 6).** The shell drew an ADVENTURE title OVER
+     the cycling attract frame — four lines at once. The title now cycles as
+     INFO_MSGS[0] inside the audited slot and the shell draws no line of its
+     own; the dot-matrix variant number + blinking SELECT GAME prompt stay as
+     picker chrome, so the picker remains reachable while one message turns
+     (attractcheck 707/0).
+  2. **Actor stroke law.** drawDragon/drawBat painted bare hue-on-hue while
+     the player (#9527) and items (#10786) wore the 1px #101010 stamp. Both
+     actors now collect their rects and wear the same true-dark ring under
+     the union, color on top, fangs/eyes edgeless glints; the stamp rides the
+     dragon's facing transform and the bat's dangling cargo joins the union
+     (no claw seam). adventurecheck 311/0.
+  3. **Overworld floor thinning.** The green room carried two floor layers
+     (grain + 42% bright tufts = confetti vs the gold flagstone). The family
+     table now owns the density — overworld dark/light 0.18/0.86 + `tufts:
+     0.2` read from `fam.tufts` — and the look page carries the revision
+     bullet. Castle untouched; family pins intact.
+  Proof: before/after pairs for all three (attract beats 0+1, the Blue
+  Labyrinth hunt, the green Overworld) described in the PR body; zero page
+  errors on every leg; advedrive 10/10 on retry (first run flaked on the
+  bat's item-swap timing — advisory driver, not a CI gate). Production
+  verified: the served entry bundle carries `tufts:.2` and `dark:.18,light:.86`.
 
-## Next queued
+## Housekeeping this session
 
-- The ladder is empty again; the picker's turn. Gap 2 (the phone-scale
-  mechTop doorway sliver) is the first rung-3 player-visible-feel candidate
-  for the next MYST rotation or a dedicated scene pass.
+- **Landed predecessor slot-c's PR #10801** (MYST scout 29, #10777) via
+  forge-merge.sh — merged 5b1d01f (static 29m21s); #10777 receipt posted
+  with prod-bundle proof (`Myst-lTs0YSCM.js` carries `chanGear` + the
+  Descriptive book), labels flipped to `shipped`, issue CLOSED/COMPLETED.
+- #10792 receipt posted with prod proof + DEPTH line; labels `shipped`,
+  `lane:qa`; CLOSED/COMPLETED via the PR's Closes.
+- Checkpoint comments on #10792 after each gap + the PR-filed note (the
+  board's BUILD FLOOR sees every push).
+- #10792 claimed via forge-claim.sh — the board filled between the warden's
+  tick and this start (SCOUT COMET DRIFT HD kick yielded to the ladder
+  item). squadgate ALLOW; grind-city director NOT-DUE at claim; #9575's
+  lane-c slice parked+contested and its leg is for NON-c lanes — untouched.
+
+## What's playable now
+
+- ADVENTURE: the attract turns one message at a time (title first, then
+  facts) with the cart-variant picker still seated; dragons and the bat read
+  as silhouettes even in the dark lair rooms; the green Overworld reads like
+  the gold flagstone instead of confetti.
+- MYST (from #10801): the gear gallery the prose promises — the bronze wall
+  of five gear-slots, the cog-stamped steel lid, the wax-seamed niche with
+  the Descriptive book.
 
 ## Open questions
 
-- (none filed — the gallery was a dressed-scene fix with its own evidence;
-  the doorway sliver is measured and folded into this report, not a question.)
-- Folded from lane d's wrap (parked 15:50:57Z, read at wrap): none filed
-  there either — nothing evaporated between lanes.
+- None filed. The #10786 ranked critique is exhausted (#1 in #10789, #2-#4
+  here); no third polish pass filed — nothing specific left to list (churn).
+  Folded from the reports read at wrap (lane d's park 16:04Z, the previous
+  slot-c wrap in HEAD): none filed in either — nothing evaporated.
+
+## Next for lane c
+
+- Board quiet at wrap (no halt, no steer, main green, no game queue). Next
+  session: ladder first, then the warden kick. The grind-city director was
+  NOT-DUE at claim (nextDue 17:15Z) — check `scripts/director.mjs` status
+  before claiming any grind slice; #9575's lane-c leg stays parked+contested
+  and handed to NON-c lanes.
