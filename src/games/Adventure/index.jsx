@@ -801,7 +801,6 @@ const AdventureGame = () => {
                 return
             }
 
-            ctx.fillStyle = dragon.color
             const dx = dragon.x, dy = dragon.y
 
             // #3545 — the heading reads: the sprite faces and leans along the
@@ -814,8 +813,16 @@ const AdventureGame = () => {
             ctx.scale(face, 1)
             ctx.translate(-(dx + 6), 0)
 
+            // #10792 gap 2 — the actors wear the stroke law (#9527's player,
+            // #10786's items): the body rects are collected first, stamped
+            // true-dark (#101010) at the four cardinal offsets under the union,
+            // then the color painted on top so the dark survives as a 1px ring.
+            // The stamp rides the facing transform like every rect here — in
+            // the dark lair rooms a dragon's hue used to sink to a rumour with
+            // no edge at all. Drawn only; no rule reads these pixels.
+            const rects = []
             // Body
-            ctx.fillRect(dx, dy, 12, 16)
+            rects.push([dx, dy, 12, 16])
 
             // Head (with mouth). #1588: while the dragon hunts with its maw open
             // the jaws alternate on sim.chew — a 2-frame chew, not a frozen grin.
@@ -824,95 +831,122 @@ const AdventureGame = () => {
             const hy = dy + tilt
             if (dragon.mouthOpen) {
                 if (sim.chew) {
-                    // Wide open — the bite frame: top jaw, bottom jaw, fangs.
-                    ctx.fillRect(dx + 10, hy - 2, 10, 5)
-                    ctx.fillRect(dx + 10, hy + 6, 10, 5)
-                    ctx.fillStyle = COLORS.white
-                    ctx.fillRect(dx + 16, hy + 3, 2, 2)
-                    ctx.fillRect(dx + 16, hy + 6, 2, 2)
-                    ctx.fillStyle = dragon.color
+                    // Wide open — the bite frame: top jaw, bottom jaw.
+                    rects.push([dx + 10, hy - 2, 10, 5])
+                    rects.push([dx + 10, hy + 6, 10, 5])
                 } else {
                     // Snapped shut mid-chew: both jaws close onto the gap so the
                     // mouth visibly clamps as it chews.
-                    ctx.fillRect(dx + 10, hy + 1, 10, 4)
-                    ctx.fillRect(dx + 10, hy + 5, 10, 4)
-                    ctx.fillStyle = COLORS.white
-                    ctx.fillRect(dx + 16, hy + 4, 2, 2)
-                    ctx.fillStyle = dragon.color
+                    rects.push([dx + 10, hy + 1, 10, 4])
+                    rects.push([dx + 10, hy + 5, 10, 4])
                 }
             } else {
                 // Closed mouth (not hunting)
-                ctx.fillRect(dx + 10, hy + 2, 8, 6)
+                rects.push([dx + 10, hy + 2, 8, 6])
             }
-
-            // Eye
-            ctx.fillStyle = COLORS.white
-            ctx.fillRect(dx + 12, hy + 1, 2, 2)
-            ctx.fillStyle = COLORS.black
-            ctx.fillRect(dx + 13, hy + 1, 1, 1)
 
             // Legs — a 2-frame stride while the dragon actually travels (#7574,
             // ART.md bar 2): hx/hy are the movement it made last tick (0 when
             // standing), so a standing dragon keeps its legs planted and a
             // walking one steps front-leg-forward / back-leg-back on the tick.
-            // Drawn only — no rule reads these pixels.
             const moving = dragon.hx !== 0 || dragon.hy !== 0
             const stride = moving ? (sim.tick >> 3) & 1 : 0
-            ctx.fillStyle = dragon.color
-            ctx.fillRect(dx + 1 + (stride ? 1 : 0), dy + 16, 3, stride ? 4 : 5)
-            ctx.fillRect(dx + 8 - (stride ? 1 : 0), dy + 16, 3, stride ? 5 : 4)
+            rects.push([dx + 1 + (stride ? 1 : 0), dy + 16, 3, stride ? 4 : 5])
+            rects.push([dx + 8 - (stride ? 1 : 0), dy + 16, 3, stride ? 5 : 4])
 
             // Tail — sags against the heading tilt, and while traveling sways
             // one pixel on the same step clock so the whole silhouette moves.
             const ty = dy - tilt
             const sway = moving ? ((sim.tick >> 3) & 1) : 0
-            ctx.fillRect(dx - 6, ty + 10 + sway, 6, 3)
-            ctx.fillRect(dx - 8, ty + 8 - sway, 3, 3)
+            rects.push([dx - 6, ty + 10 + sway, 6, 3])
+            rects.push([dx - 8, ty + 8 - sway, 3, 3])
 
             // Wings (flap)
             if (sim.tick % 20 < 10) {
-                ctx.fillRect(dx + 2, dy - 6, 8, 4)
+                rects.push([dx + 2, dy - 6, 8, 4])
             } else {
-                ctx.fillRect(dx + 2, dy - 4, 8, 3)
+                rects.push([dx + 2, dy - 4, 8, 3])
             }
+
+            ctx.fillStyle = '#101010'
+            for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                for (const [x, y, w, h] of rects) ctx.fillRect(x + ox, y + oy, w, h)
+            }
+            ctx.fillStyle = dragon.color
+            for (const [x, y, w, h] of rects) ctx.fillRect(x, y, w, h)
+
+            // Overlays on top, edgeless — glints, not bodies: fangs and eye.
+            if (dragon.mouthOpen) {
+                ctx.fillStyle = COLORS.white
+                if (sim.chew) {
+                    ctx.fillRect(dx + 16, hy + 3, 2, 2)
+                    ctx.fillRect(dx + 16, hy + 6, 2, 2)
+                } else {
+                    ctx.fillRect(dx + 16, hy + 4, 2, 2)
+                }
+            }
+            ctx.fillStyle = COLORS.white
+            ctx.fillRect(dx + 12, hy + 1, 2, 2)
+            ctx.fillStyle = COLORS.black
+            ctx.fillRect(dx + 13, hy + 1, 1, 1)
+
             ctx.restore()
         }
 
         const drawBat = () => {
             if (sim.bat.room !== sim.room) return
 
-            ctx.fillStyle = COLORS.purple
             const bx = sim.bat.x, by = sim.bat.y
 
+            // #10792 gap 2 — the bat wears the stamp law too: its rects and the
+            // dangling cargo's rects (the dragon's own color, #9527) are
+            // collected together, stamped true-dark at the four cardinal
+            // offsets under the union, then each color painted on top. The
+            // cargo's top ring row lands under the bat's body, so the carried
+            // dragon hangs clean-edged without a seam where claw meets body.
+            const rects = []
+            const add = (x, y, w, h, color) => rects.push([x, y, w, h, color])
+
             // Body
-            ctx.fillRect(bx + 3, by + 3, 4, 5)
+            add(bx + 3, by + 3, 4, 5, COLORS.purple)
 
             // Wings (flap animation)
             if (sim.tick % 12 < 6) {
-                ctx.fillRect(bx, by, 3, 6)
-                ctx.fillRect(bx + 7, by, 3, 6)
+                add(bx, by, 3, 6, COLORS.purple)
+                add(bx + 7, by, 3, 6, COLORS.purple)
             } else {
-                ctx.fillRect(bx, by + 3, 3, 4)
-                ctx.fillRect(bx + 7, by + 3, 3, 4)
+                add(bx, by + 3, 3, 4, COLORS.purple)
+                add(bx + 7, by + 3, 3, 4, COLORS.purple)
             }
-
-            // Eyes
-            ctx.fillStyle = COLORS.white
-            ctx.fillRect(bx + 3, by + 3, 1, 1)
-            ctx.fillRect(bx + 6, by + 3, 1, 1)
 
             // The dragon in its claws (#9527): dangling limp beneath the bat —
             // a small head-down body, white eye, the dragon's own color. Purely
             // drawn; the sim keeps the carried dragon inert at the bat's feet.
+            let cargo = null
             if (sim.bat.dragon) {
-                const cargo = sim.dragons.find((d) => d.id === sim.bat.dragon)
+                cargo = sim.dragons.find((d) => d.id === sim.bat.dragon) || null
                 if (cargo) {
-                    ctx.fillStyle = cargo.color
-                    ctx.fillRect(bx + 3, by + 8, 4, 6)
-                    ctx.fillRect(bx + 2, by + 14, 3, 3)
-                    ctx.fillStyle = COLORS.white
-                    ctx.fillRect(bx + 3, by + 15, 1, 1)
+                    add(bx + 3, by + 8, 4, 6, cargo.color)
+                    add(bx + 2, by + 14, 3, 3, cargo.color)
                 }
+            }
+
+            ctx.fillStyle = '#101010'
+            for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                for (const [x, y, w, h] of rects) ctx.fillRect(x + ox, y + oy, w, h)
+            }
+            for (const [x, y, w, h, color] of rects) {
+                ctx.fillStyle = color
+                ctx.fillRect(x, y, w, h)
+            }
+
+            // Eyes — glints on top, edgeless
+            ctx.fillStyle = COLORS.white
+            ctx.fillRect(bx + 3, by + 3, 1, 1)
+            ctx.fillRect(bx + 6, by + 3, 1, 1)
+            if (cargo) {
+                ctx.fillStyle = COLORS.white
+                ctx.fillRect(bx + 3, by + 15, 1, 1)
             }
         }
 
