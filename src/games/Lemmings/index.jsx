@@ -1077,8 +1077,45 @@ const LemGame = () => {
             }
 
             // spawn cave + exit door
-            ctx.fillStyle = '#241608'
-            ctx.fillRect(meta.spawn.x * TS - 3, (meta.spawn.y - 1) * TS, TS + 6, TS + 2)
+            // #10714 art pass: the entrance got the treatment the exit door
+            // already had (#6120) — the whole crowd streams through this hole
+            // every second of the level, and it was the frame's last flat
+            // fill. House hardware grammar: a steel frame sunk into the
+            // terrain with lintel, cheeks and rivet glints; a dark earth mouth
+            // with an ember breath on the WORLD clock (the entrance's warm
+            // voice against the exit's cool green); two hatch shutters that
+            // snap apart on the spawn cadence (dialEvery — world clock, so FF
+            // and replays animate it with the sim). Art only.
+            {
+                const sx = Math.round(meta.spawn.x * TS)
+                const bodyTop = meta.spawn.y * TS - TS         // body-row top, as the door's
+                const pouring = gs.spawned < meta.spawnCount && gs.tick % dialEvery(gs) < 6
+                const slide = pouring ? 3 : 0                  // shutters snap, pixel-snap
+                const sw = Math.floor((TS + 6) / 2) - slide    // each shutter panel's width
+                ctx.fillStyle = '#454f59'                      // frame block, sunk in terrain
+                ctx.fillRect(sx - 5, bodyTop - 2, TS + 10, TS * 2 + 2)
+                ctx.fillStyle = '#8b98a2'                      // lintel + cheeks
+                ctx.fillRect(sx - 5, bodyTop - 2, TS + 10, 2)
+                ctx.fillRect(sx - 5, bodyTop - 2, 2, TS * 2 + 2)
+                ctx.fillRect(sx + TS + 3, bodyTop - 2, 2, TS * 2 + 2)
+                ctx.fillStyle = '#c8d2da'                      // rivet glints
+                ctx.fillRect(sx - 4, bodyTop - 1, 1, 1); ctx.fillRect(sx + TS + 3, bodyTop - 1, 1, 1)
+                ctx.fillStyle = '#150c04'                      // the mouth: dark earth
+                ctx.fillRect(sx - 3, bodyTop, TS + 6, TS * 2 - 1)
+                const breath = pouring
+                    ? ['#8a4a12', '#b06018', '#d88428', '#b06018'][Math.floor(gs.tick / 12) % 4]
+                    : '#5a3210'
+                ctx.fillStyle = breath                         // ember seam above the shutters
+                ctx.fillRect(sx - 2, bodyTop, TS + 4, 1)
+                ctx.fillStyle = '#39434d'                      // hatch shutters, parting
+                ctx.fillRect(sx - 3, bodyTop + 1, sw, TS * 2 - 3)
+                ctx.fillRect(sx + TS + 3 - sw, bodyTop + 1, sw, TS * 2 - 3)
+                ctx.fillStyle = '#6b7883'                      // inner-edge highlights
+                ctx.fillRect(sx + 3 - slide, bodyTop + 1, 1, TS * 2 - 3)
+                ctx.fillRect(sx + TS + 3 - sw, bodyTop + 1, 1, TS * 2 - 3)
+                ctx.fillStyle = pouring ? '#d88428' : '#5a3210' // hot threshold where they pour out
+                ctx.fillRect(sx - 3, bodyTop + TS * 2 - 1, TS + 6, 1)
+            }
             const ex = Math.round(meta.exit.x * TS), ey = Math.round(meta.exit.y * TS - TS)
             // #6120: the goal of the whole game read as a flat green pill.
             // Redrawn in the house hardware grammar (vents, trampolines,
