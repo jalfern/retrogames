@@ -137,8 +137,28 @@ export const CREVASSE = {
 // #911: the speed-streak intensity law. Past ~90 km/h streaks stream the
 // screen edges, a held boost lifts them, and an express chute lights them up
 // at far lower speed — the trough's own speed cue while expressAt > 1.
+// #10545 (scout round 20): the plain race tuck — the dominant state of a
+// heat, 100-115 km/h — rode the old /35 ramp with no floor (K 0.3-0.7), so
+// the cue only ever arrived under boost (+0.55) or a chute (+0.85): a day
+// tuck at 102 km/h streamed nothing past the camera and the hill read slow.
+// Above the 90 threshold the law now opens at 0.45 and ramps /40: a plain
+// tuck at 95 reads (K 0.58), at 102 strongly (0.75), and under 90 stays dead
+// exactly as #911 seated it. The boost and chute terms ride on top unchanged.
 export function speedStreakK(kmh, boost, inChute) {
-    return Math.max(0, (kmh - 90) / 35) + (boost ? 0.55 : 0) + (inChute ? 0.85 : 0)
+    const base = kmh > 90 ? 0.45 + (kmh - 90) / 40 : 0
+    return base + (boost ? 0.55 : 0) + (inChute ? 0.85 : 0)
+}
+
+// #10545: the ribbon's half-width was a world-unit constant (ink.size * 0.09),
+// so apparent thickness fell with distance — at z=-40 the cue was a 1px
+// hairline and the field read as sparse scratches with only the near ribbons
+// (the open-sky crossers) visible. Screen thickness is hw/|z| * H/(2 tan vFOV/2);
+// a half-width that rides |z| keeps every ribbon at ONE screen weight — a warp
+// field at one motion language, not a scratch field. Pure table, the #10430
+// ink precedent: the width law lives beside the intensity law it dresses.
+export function streakHalfWidth(z, inkSize) {
+    const d = Math.abs(z) || 6
+    return Math.max(0.05, inkSize * 0.0127 * d)
 }
 
 // #9860: the speed-streak INK law — the half #911 never had. Additive pale

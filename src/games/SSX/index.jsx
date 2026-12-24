@@ -27,7 +27,7 @@ import { padState } from '../../utils/padState'
 import WatchButton, { AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, WATCH_HELP, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, buildGapCues, buildChuteCues, buildChuteLines, attachShelf, makeHeroRider, poseRider, sprayField, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, streakInk, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
+import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, buildGapCues, buildChuteCues, buildChuteLines, attachShelf, makeHeroRider, poseRider, sprayField, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, streakInk, streakHalfWidth, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
 
 // #9034 fix #2 — the ceremony's medal faces, code-drawn (house law: no image
 // assets): disc + rim + star per tier, the presentation the cabinet made, worn
@@ -350,8 +350,14 @@ const SSXGame = () => {
             const halfH = -z * Math.tan((66 * Math.PI) / 360)
             const halfW = halfH * (cam.aspect || 1.6)
             const band = Math.random()
-            if (band < 0.42) { d.px = (0.55 + 0.45 * Math.random()) * halfW * (Math.random() < 0.5 ? -1 : 1); d.py = (Math.random() - 0.5) * halfH * 0.7 }
-            else if (band < 0.62) { d.py = (0.6 + 0.4 * Math.random()) * halfH * (Math.random() < 0.5 ? -1 : 1); d.px = (Math.random() - 0.5) * halfW * 0.7 }
+            // #10545: the bands bias to the periphery and the snow ahead —
+            // the old split threw 20% of the field into a dedicated top band
+            // and 38% anywhere in the frame, so a third of the ribbons crossed
+            // the open sky where the day ink reads as scratches. Side walls
+            // and the slope ahead carry the warp; the sky keeps the occasional
+            // full-face ribbon instead of a standing queue of them.
+            if (band < 0.55) { d.px = (0.55 + 0.45 * Math.random()) * halfW * (Math.random() < 0.5 ? -1 : 1); d.py = (Math.random() - 0.5) * halfH * 0.7 }
+            else if (band < 0.8) { d.py = -(0.5 + 0.4 * Math.random()) * halfH; d.px = (Math.random() - 0.5) * halfW * 0.7 }
             else { d.px = (0.4 + 0.6 * Math.random()) * halfW * (Math.random() < 0.5 ? -1 : 1); d.py = (Math.random() - 0.5) * halfH }
             d.z = far ? z : -(34 + Math.random() * 12)
         }
@@ -1726,9 +1732,13 @@ const SSXGame = () => {
                         // a snow speck. Length scales with flow and ink weight.
                         const len = (1.6 + flow * 0.055) * weight
                         // Ribbon quad: head/tail pair straddling the stream
-                        // axis by the ink half-width — constant apparent
-                        // thickness on screen, radial warp line, not a hairline.
-                        const hw = st.ink ? st.ink.size * 0.09 : 0.045
+                        // axis by the ink half-width — #10545: the half-width
+                        // rides |z| (streakHalfWidth, art.js) so every ribbon
+                        // keeps ONE apparent screen thickness; the old world-
+                        // unit constant left the far field a 1px hairline and
+                        // the cue read as sparse sky scratches. Constant
+                        // apparent thickness on screen, radial warp line, not a hairline.
+                        const hw = streakHalfWidth(d.z, st.ink ? st.ink.size : 0.5)
                         const o = i * 12
                         const hz = d.z
                         const tz = d.z - len
