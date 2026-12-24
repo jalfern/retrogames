@@ -345,6 +345,21 @@ async function judge() {
   await Promise.all(jobs)
   console.error(`critic: ${jobs.length} sheets composed in ${sheetDir}`)
 
+  // #10593: evidence-level identity. The pair leg judges these exact sheet
+  // bytes; when every sheet of a camera is byte-identical across the two
+  // sides, the judge saw identical bytes on every call and a directional
+  // pair-leg name is unrepresentable on ANY quality (the 6a936b5 lesson: a
+  // "camera went DOWN" REJECT on zero pixel difference). Honest skip: a
+  // missing or differing sheet -> false, never assumed.
+  const evidenceIdentical = {}
+  for (const cam of Object.keys(frames)) {
+    evidenceIdentical[cam] = ['NORTH', 'SOUTH', 'abs'].every((word) => {
+      const a = sheets[`${cam}|before|${word}`], b = sheets[`${cam}|after|${word}`]
+      try { return !!a && !!b && existsSync(a) && existsSync(b) && readFileSync(a).equals(readFileSync(b)) } catch { return false }
+    })
+  }
+  console.error(`critic: evidence #10593 — ${Object.keys(evidenceIdentical).map((c) => `${c} ${evidenceIdentical[c] ? 'byte-identical' : 'differ'}`).join(', ') || 'no cameras'}`)
+
   // Pair leg (#7554's recipe): per quality, `runs` calls — the order swaps
   // every run (run 0: NORTH=before, SOUTH=after; run 1 inverted; …). Both
   // sheets go in ONE call, named by the word printed on them. The agreement
@@ -390,7 +405,7 @@ async function judge() {
     for (const q of quals) {
       const mine = results.filter((x) => x.q.key === q.key).sort((a, b) => a.r - b.r)
       const allRuns = mine.map((x) => ({ answer: x.answer, order: x.order, text: x.text }))
-      const v = runPairVerdict(allRuns, { simIdentical: sim.identical, qualityKey: q.key })
+      const v = runPairVerdict(allRuns, { simIdentical: sim.identical, qualityKey: q.key, evidenceIdentical: evidenceIdentical[q.camera] })
       pairVerdicts[q.key] = v.note ? { side: v.side, note: v.note } : { side: v.side }
       pairRuns[q.key] = mine.map((x) => ({ run: x.r, order: x.order, answer: x.answer, secs: x.secs, promptTokens: x.promptTokens, cached: !!x.cached, text: (x.text || x.error || '').slice(0, 400) }))
       console.error(`critic: ${q.key} -> ${v.side} (${mine.map((x) => x.answer).join('/')})${v.note ? ` — ${v.note}` : ''}`)
