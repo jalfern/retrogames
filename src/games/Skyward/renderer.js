@@ -350,15 +350,19 @@ void main(){
                 if (dry > 0) c.lerp(DRY, dry)
                 if (lush > 0) c.lerp(LUSH, lush)
             }
-            // #5426 — mottle: broad patches (~18 m) ±13 %, fine speckle (~1.7 m)
-            // ±7 %, on top of the old slow sine wash (kept, quieter).
-            // #8425 — a ~7 m mid octave between the two: at race distance the
-            // 18 m patches blur together and the 1.7 m speckle mipmaps away,
-            // leaving the slope smooth between them.
+            // #5426 — mottle: broad patches (~18 m) ±13 % over a slow wash.
+            // Every octave in this loop must stay above the vertex grid's
+            // Nyquist: the grid is 760/132 ≈ 5.8 m per quad, so anything finer
+            // aliases. The old 1.7 m speckle and the 3.7/2.7 m sine wash sat
+            // far under it and beat into a diagonal moiré lattice — the sand
+            // wore corduroy at chase distance. #8425's "the speckle mipmaps
+            // away" never held here: vertex colours have no mips. Metre-scale
+            // grain is the ground CanvasTexture's job (it really does mipmap
+            // and aniso), so the speckle layer is gone and the wash/mid run
+            // at ~30/37 m and ~14 m.
             const mottle = 0.78 + 0.44 * fbm2(x * 0.055 + 40, z * 0.055 - 17)
-            const speck = 0.9 + 0.2 * vnoise2(x * 0.6, z * 0.6)
-            const mid = 0.94 + 0.12 * vnoise2(x * 0.14 + 5, z * 0.14 - 9)
-            const g = (0.95 + 0.1 * ((Math.sin(x * 1.7) + Math.sin(z * 2.3)) * 0.25 + 0.5)) * mottle * speck * mid
+            const mid = 0.94 + 0.12 * vnoise2(x * 0.07 + 5, z * 0.07 - 9)
+            const g = (0.95 + 0.1 * ((Math.sin(x * 0.21) + Math.sin(z * 0.17)) * 0.25 + 0.5)) * mottle * mid
             col[i * 3] = c.r * g; col[i * 3 + 1] = c.g * g; col[i * 3 + 2] = c.b * g
         }
         terGeo.setAttribute('color', new THREE.BufferAttribute(col, 3))
