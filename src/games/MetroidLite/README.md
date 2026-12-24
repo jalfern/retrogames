@@ -31,6 +31,11 @@ below. Light falls from above; depth answers with hue, not just value.
 - **Language:** hard axis-aligned rects and 2px stair-steps only — no
   anti-aliased vectors on the play plane; the hunter is pinned by a cool
   contact shadow `rgba(4,7,14,.4)` under the boots.
+- **Creatures:** a crawler is a carapace, not a smear — 1px outline
+  `#1a0b26`, a lit-from-above three-tone dome (undercarriage `#5b2478`,
+  shell `#8e44ad`, crown `#b06fd6`), segment seams, shins that clear the
+  shell hem across the two scuttle frames, and the hunter's contact
+  shadow under the feet (#10588).
 
 ## Engine
 
