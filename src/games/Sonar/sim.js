@@ -444,7 +444,13 @@ function touchCell(g) {
             took = i
         }
     }
-    if (took >= 0 && g.have >= g.pearls.length) g.score += 150
+    if (took >= 0 && g.have >= g.pearls.length) {
+        // #10749: the cave-clear bonus was a silent score jump — a player who
+        // cleared the cave's last pearl heard only the ordinary chime and could
+        // never tell the bonus exists. It now speaks like every other beat.
+        g.score += 150
+        g.events.push({ type: 'pearlBonus', score: 150 })
+    }
     for (const e of g.eels) {
         if (eelCell(e) === c) hit(g, e)
     }

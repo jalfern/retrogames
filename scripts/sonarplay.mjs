@@ -137,6 +137,19 @@ await wait(400)
 }
 
 // ---- swim the whole cave with the planner's arrows: pearls, score, descend ----
+// #10749: latch the moment the shell raises the CAVE CLEARED toast (inline
+// opacity, set by the game loop the frame the pearlBonus event lands). The run
+// below banks EVERY pearl before the vent — the planner targets unclaimed
+// pearls until none remain — so the toast MUST come up. A silent score jump
+// is the bug this gate kills; the sim side (event, exactly once) is pinned in
+// sonarcheck, this proves the shell announces it to a real player.
+await page.evaluate(() => {
+    window.__bonusSeen = false
+    const el = [...document.querySelectorAll('div')].find(d => (d.textContent || '').trim() === 'CAVE CLEARED +150')
+    if (!el) return
+    new MutationObserver(() => { if (el.style.opacity === '1') window.__bonusSeen = true })
+        .observe(el, { attributes: true, attributeFilter: ['style'] })
+})
 let descended = false
 for (let i = 0; i < 900; i++) {
     const s = await probe()
@@ -152,6 +165,10 @@ for (let i = 0; i < 900; i++) {
     const s = await probe()
     r.check('real arrows + pings crossed the cave and DOWN the vent', descended, `depth=${s.screen === 'over' ? 'over' : s.depth} score=${s.score}`)
     r.check('pearls were collected on the way', s.score > 0, `score=${s.score}`)
+    // #10749: every pearl banked above means the +150 fired — and the player
+    // must have HEARD/SEEN it, not just had the score ride up.
+    const seen = await page.evaluate(() => window.__bonusSeen === true)
+    r.check('the all-pearls +150 bonus announced itself (CAVE CLEARED toast)', seen, 'the toast never came up — the bonus is still a silent score jump (#10749)')
 }
 
 // ---- a rigged approach, but the kill itself is the real sim colliding ----
