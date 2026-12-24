@@ -202,8 +202,9 @@ const IronKeepGame = () => {
             doors = L.doors.map(d => ({ ...d, open: 0, target: 0 }))
             doorAt.clear()
             for (const d of doors) doorAt.set(d.y * W + d.x, d)
+            // sx/sy: the spawn point — the attract demo's dead rise back to it (#10799).
             enemies = L.props.filter(p => KINDS[p.t]).map(p => ({
-                kind: p.t, ...KINDS[p.t], x: p.x, y: p.y, hp: KINDS[p.t].hp,
+                kind: p.t, ...KINDS[p.t], x: p.x, y: p.y, sx: p.x, sy: p.y, hp: KINDS[p.t].hp,
                 id: ++eid, state: 'idle', t: 0, cool: rand() * 0.8, flash: 0, ang: 0, sink: 0,
                 awake: false, clear: false, moving: false,
             }))
@@ -438,8 +439,10 @@ const IronKeepGame = () => {
             e.awake = true
             if (e.hp <= 0) {
                 e.state = 'dead'; e.t = 0; e.sink = 0
-                kills++
-                score += e.score
+                // The attract diorama's deaths are a show, not a run: the
+                // title HUD keeps its static tally (#10799). The run resets
+                // through loadLevel(0,false) anyway.
+                if (mode !== 'attract') { kills++; score += e.score }
                 sfx('kill', Math.max(0.25, 1 - Math.hypot(e.x - px, e.y - py) / 14))
                 spawnParts(e.x, e.y, 0.4, 7, 'blood', 1.6)
                 if (e.kind === 'boss') { shake = Math.max(shake, 7); say('THE WARDEN FALLS'); sfx('power') }
@@ -526,6 +529,58 @@ const IronKeepGame = () => {
             }
         }
 
+        // ------------------------------------------------------ attract diorama
+        // ART.md bar 6 (#10799): the title shows the game off, not a still-life.
+        // The real sim (simTick) runs against a ghost parked at the level
+        // start: enemies wake, converge down the field and attack it; the
+        // demo crossbow picks the nearest one off; the keep gives its dead
+        // back after a rest, and a stir wakes the sleepers so the far halls
+        // join the fight instead of standing frozen. Nothing here can reach
+        // a run: hurt() is mode-guarded (the ghost is invincible), demo
+        // shots bypass the ammo book, sfx stays behind the AudioContext
+        // unlock, and every exit from attract goes through loadLevel(0,false)
+        // + startPlay(), which reset the run state and reseed rand (#1473).
+        const DEMO_RISE = 6            // seconds a corpse rests before it rises
+        const DEMO_STIR = 9            // seconds between keeps-stirring wakes
+        let demoCool = 0, stirT = 2.5  // the first stir lands early: alive at once
+        function demoTick(dt) {
+            if ((fieldTick-- <= 0)) { buildField(); fieldTick = 8 }
+            demoShoot(dt)
+            simTick(dt)
+            demoRise()
+            if ((stirT -= dt) <= 0) {
+                stirT = DEMO_STIR
+                for (const e of enemies) wakeOne(e)
+            }
+        }
+        function demoShoot(dt) {
+            demoCool -= dt
+            if (demoCool > 0) return
+            let best = null, bd = 11
+            for (const e of enemies) {
+                if (e.state === 'dead') continue
+                const d = Math.hypot(e.x - px, e.y - py)
+                if (d < bd && los(px, py, e.x, e.y)) { bd = d; best = e }
+            }
+            if (!best) { demoCool = 0.3; return }
+            const a = Math.atan2(best.y - py, best.x - px) + (rand() - 0.5) * 0.05
+            const dx = Math.cos(a), dy = Math.sin(a)
+            demoCool = 0.7 + rand() * 0.5
+            kick = 1; flash = 0.075
+            shake = Math.max(shake, 1.2)
+            sfx('fire', 0.6)
+            shots.push({ x: px + dx * 0.4, y: py + dy * 0.4, dx, dy, sp: 7.5, dmg: WEAPONS[0].dmg, kind: 'fire', foe: false, t: 0 })
+        }
+        function demoRise() {
+            for (const e of enemies) {
+                if (e.state !== 'dead' || e.t < DEMO_RISE) continue
+                e.hp = KINDS[e.kind].hp
+                e.x = e.sx; e.y = e.sy
+                e.state = 'active'; e.awake = true; e.t = 0
+                e.sink = 0; e.flash = 0; e.cool = rand() * 0.8
+            }
+        }
+
         // ------------------------------------------------------------- update
         function update(dt) {
             clock += dt
@@ -549,6 +604,7 @@ const IronKeepGame = () => {
             if (mode === 'attract') {
                 pang += dt * 0.22
                 bobAmp = 0
+                demoTick(dt)
                 return
             }
             runTick++
@@ -616,6 +672,16 @@ const IronKeepGame = () => {
                 if (Math.abs(p.x - px) < 0.5 && Math.abs(p.y - py) < 0.5) collect(p)
             }
 
+            simTick(dt)
+        }
+
+        // The mode-agnostic half of update(): field, enemies, projectiles and
+        // particles. Play runs it after the player section; the attract
+        // diorama (demoTick) runs it against a ghost parked at the level
+        // start so the title shows the game off instead of a still-life
+        // (ART.md bar 6, #10799). hurt() is mode-guarded, so the ghost takes
+        // no damage from the fight it draws.
+        function simTick(dt) {
             // ---- field ----
             if ((fieldTick-- <= 0)) { buildField(); fieldTick = 8 }
 
@@ -1448,7 +1514,7 @@ const IronKeepGame = () => {
                 setHealth: (n) => { health = n },
                 spawn: (kind, x, y) => {
                     const e = {
-                        kind, ...KINDS[kind], x, y, hp: KINDS[kind].hp, id: ++eid, state: 'idle', t: 0,
+                        kind, ...KINDS[kind], x, y, sx: x, sy: y, hp: KINDS[kind].hp, id: ++eid, state: 'idle', t: 0,
                         cool: 0, flash: 0, ang: 0, sink: 0, awake: false, clear: false, moving: false,
                     }
                     enemies.push(e)

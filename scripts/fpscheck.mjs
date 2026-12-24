@@ -189,6 +189,43 @@ await r.check('lone Shift does not start the game', (await st()).mode === 'attra
 const padAttract = await page.locator('span:text-is("A")').count()
 await r.check('gamepad hidden on the title screen', padAttract === 0, `found ${padAttract}`)
 
+// 1b. The attract diorama lives (ART.md bar 6, #10799): the title runs the
+// real sim against a ghost parked at the level start — enemies move, attack,
+// die, and the keep gives its dead back after a rest. Driven by step() like
+// §4 (exact, not a frame-rate lottery), then unfrozen for the sections after.
+await call('freeze', true)
+const demo = await page.evaluate(() => {
+    const T = window.__keepTest
+    const s0 = T.state()
+    const out = { moved: false, attacked: false, died: false, rose: false, pans: false, kills0: s0.kills }
+    let prev = T.list()
+    const deadIds = new Set()
+    let sawDead = false
+    for (let i = 0; i < 1440; i++) {           // 24 s of title at 60 Hz
+        T.step(1)
+        if (i % 6) continue
+        const cur = T.list()
+        if (cur.some((e, j) => prev[j] && (Math.abs(e.x - prev[j].x) > 0.02 || Math.abs(e.y - prev[j].y) > 0.02))) out.moved = true
+        if (cur.some(e => e.state === 'attack')) out.attacked = true
+        for (const e of cur) if (e.state === 'dead') { sawDead = true; deadIds.add(e.id) }
+        if (sawDead && cur.some(e => deadIds.has(e.id) && e.state !== 'dead')) out.rose = true
+        prev = cur
+    }
+    const s = T.state()
+    out.pans = Math.abs(s.ang - s0.ang) > 0.5
+    out.died = sawDead || s.kills > s0.kills
+    out.kills = s.kills
+    out.mode = s.mode
+    return out
+})
+await r.check('attract enemies move', demo.moved, JSON.stringify(demo))
+await r.check('attract enemies attack', demo.attacked, JSON.stringify(demo))
+await r.check('attract enemies die', demo.died, JSON.stringify(demo))
+await r.check('the keep gives its dead back', demo.rose, JSON.stringify(demo))
+await r.check('the title camera still pans', demo.pans, JSON.stringify(demo))
+await r.check('the demo never leaves the title', demo.mode === 'attract', `mode=${demo.mode}`)
+await call('freeze', false)
+
 // 2. '?' opens the shared pause overlay (and the gamepad must stay hidden).
 await page.keyboard.press('?')
 await page.waitForTimeout(250)
@@ -202,6 +239,8 @@ await page.keyboard.press('ArrowRight')
 await page.waitForTimeout(500)
 let s = await st()
 await r.check('a key starts the first hall', s.mode === 'play' && s.level === 0, `mode=${s.mode} level=${s.level}`)
+await r.check('the demo left no residue in the run', s.score === 0 && s.ammo === 20 && s.health === 100 && s.kills === 0,
+    `score=${s.score} ammo=${s.ammo} hp=${s.health} kills=${s.kills}`)
 await r.check('dungeon music is playing', !!s.music?.playing && s.music.track === 'keep', JSON.stringify(s.music))
 await r.check('gamepad shown during play', (await page.locator('span:text-is("A")').count()) > 0)
 
