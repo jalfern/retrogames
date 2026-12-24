@@ -27,6 +27,13 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   flush iron plates seam the ground, and the furnace mouth on its south face
   breathes onto the frame — amber sky over rust iron, the forge in view (#10326
   item 3).
+- **The tower base keeps its bronze promise:** at Mechanical's tower base the
+  gear gallery stands dressed — a riveted bronze wall of five sigil slots with
+  each gear swelling home as the hand seats it, a cross-braced steel lid that
+  swings aside on the switch chain to offer the tower's cog-stamped gear, and a
+  wax-seamed niche that opens at five seatings onto MYST's own Descriptive book
+  (#10777). The game's voice promised the wall five times over; the eye now gets
+  it too.
 - **The one thing that gets real care:** the linking book's starfield flight —
   page cover, seam of light, the swirl that pulls you in (#1031/#1035). It is
   the game's signature motion and the one effect drawn better than anything.
@@ -359,6 +366,113 @@ drifting past the fog, or floating 60 units up like a boulder, and a scene that 
 mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
+
+Scout notes (SCOUT MYST rotation #29, #10777, slot c, 2026-12-24): found: 2
+
+Played as a player on desktop (1280×720, real keys and real mouse) and phone
+(390×844, real touch), plus a landscape leg (844×390): the canonical 156-step
+route of seed 27 (`?seed=27`) on all three form factors — desktop 0 anomalies,
+phone to the atrus ending with all eight pages home and 27 nodes visited,
+landscape to the same ending on the same route — plus the beat no rotation had
+taken with real input:
+the GEAR GALLERY sub-quest the canonical route skips. Two insertions where a
+player naturally stands (the steel lid the moment the switch panel solves; the
+Stoneship observatory's drive-gear right after the AMATEM note), then back to
+Mechanical's tower base to play the whole sub-quest: the bronze wall panel, the
+four carried gears seated through the panel's own seat buttons, the niche, the
+Descriptive book. Driven with real input only: keys for start / turn /
+Enter-close, mouse clicks at tapBoxes coordinates verified with `pickAt`, real
+touchscreen taps at phone scale, DOM panel-button clicks for the dials, levers
+and seats — no `action()` hook shortcuts. 0 pageerrors on every leg. Ruled out
+on this leg, not gaps: the gallery's bronze reads as bronze under the dusk
+light (polished brass would go black — #10727's law held in the leg's shots),
+the lid's swing reads toward the player, each seating's prose matches the
+plaque's own order, and the island dial rides its slot from the first frame.
+One player-visible disease filed and built in the same session (gap 1 below);
+one recorded for the ladder (gap 2). Three driver-side traps from the same leg,
+recorded so the next rotation does not re-chase them, none of them game gaps:
+`pickAt` does not bounds-check, and a wide backfill plane at an oblique turn
+projects a tapBox far beyond the window (the beach's backPath measured
+2277×1374 css px at turn 0) — a driver that trusts the raw scan clicks an
+off-screen point that lands nowhere and the route cascades silently; chrome
+buttons and the virtual pad ride above the canvas, so a pickAt hit under them
+gets its click eaten (landscape's first backPath hit landed on the WATCH stack);
+and a swallowed click (node and message unchanged) cascades a route exactly
+like a missed one — the scout now verifies every step's effect and retries
+once. The game itself is unaffected by all three: a human taps what they see,
+and sees when a tap answered.
+
+1. **The gear gallery the prose promises had no physical answer in the world —
+   the whole sub-quest was a set of invisible pick planes.** `mechWalk` carries
+   three act spots — `gearWall` ("a bronze wall of five gear-slots"), `gearLid`
+   ("the gear behind the sealed lid"), `nicheBook` ("the niche behind the wall")
+   — and the scene dressed none of them: the tower base showed its slabs, gears,
+   cage, lever, panel, pipes and barrel, but no wall, no lid, no niche, no book.
+   All three fell back to #9859's invisible 12-unit pick planes, so the player
+   opened the seating panel through invisible bronze, seated gears into slots
+   that were not on screen, and read a niche that was not there — while the
+   game's own voice promised the art five times: the wall's message ("Five brass
+   slots in the tower's wall, each stamped with a sigil — the sun and moon, the
+   five-spoke star, the wave and the wheel, the three meshed cogs, the island
+   dial … Behind the bronze, something counts to five"), the lid's needMsg ("A
+   steel lid, riveted and cross-braced, set into the tower's stone at shoulder
+   height"), the niche's needMsg ("a seam runs square through the stone — a
+   niche, sealed, its edges honeyed with old wax"), switchSolved ("Somewhere a
+   sealed gear-lid clunks aside") and takeGearMech ("stamped with three meshed
+   cogs"). gears.js was pure and honest ("the five brass slots in the wall of
+   Mechanical's tower"); the world was empty. Round 28 (#10702) dressed one gear
+   (the chanLid shelter) — the same class, one layer down.
+   **SHIPPED (#10777, scout round 29, slot c)**: the bronze wall stands at the
+   gearWall bearing — base on the yard floor, framed, riveted, five slots in the
+   plaque's own order, each a recessed collar with its engraved sigil and the
+   gear that swells home when the hand seats it; the island's dial rides its
+   slot by law from the first frame (fixed, gears.js), and seated gears take the
+   chanGear glint law (#10698/#10727): one warm flash as it lands, a readable
+   floor after, the raised stamp showing only with its gear. The steel lid hangs
+   from a top hinge at the gearLid bearing, riveted and cross-braced to shoulder
+   height; the switch chain swings it past horizontal toward the player and the
+   tower's own gear waits behind — web wearing the spot, stamped with three
+   meshed cogs — and once the hand lifts it the recess stands empty (the gone
+   law). The wax-seamed niche sits a metre below the slot row, clear of the
+   wall's own centre tap: at five seatings the seam slides aside and MYST's own
+   Descriptive book comes forward off the bronze, wearing the spot so the
+   reading click lands on it. #10727's brass law throughout — diffuse brass at
+   metalness 0.3, never 0.6: polished brass goes black under the dusk.
+   Verified: `mysttapcheck` grows a mechWalk leg — all three spots drawn and
+   tapped at the gallery pose (one left turn from the arrival; wall 100×98 css
+   px at 390×844, lid 41×42, seam 31×31 — the sub-thumb slivers noted, #10159's
+   rescue law covers them as it covers the cave's water plate), centre taps hit
+   each, a real touchscreen tap on the lid answers its own need prose, and the
+   wall opens the gears panel; `mystcheck` 1246/0 (state untouched);
+   `mystviewcheck` 113/113 with the bearing law at 82/82 dressed spots (worst
+   8.2°) and the dominant surface at 37% — the wall is a section on the tower
+   face, sky over the shoulder; `mystplay` 58/58 (the solver route still wins);
+   and the beat leg itself — 156 route steps + the 12-step beat on real input,
+   0 anomalies, 0 pageerrors: the lid insertion lifted the tower's gear at the
+   switch solve, four seatings swelled the gears home ("FIVE. The last gear
+   drops home and the whole wall turns at once"), the niche opened and the book
+   answered the click with its own prose.
+
+2. **At phone scale the tower-top control-room doorway is a 6-pixel sliver
+   behind the gantry controls — tapping the doorway a player can see answers
+   the button or the lever, never the door.** Measured at 390×844 with the
+   door open: the `enterRoom` doorway projects to 65×93 css px, and a 6 px
+   pick grid over that box returns `mechDoorBtn` on 114 of 160 cells and
+   `mechSendDown` on 31 — the gantry controls' pick regions (their real meshes
+   plus #10159's thumb-rescue ring, which does not shrink with the scene)
+   cover the doorway's projection; only a 65×6 strip along its top edge and a
+   12×12 corner at bottom-left still pick `enterRoom`. The identical grid at
+   1280×720 returns `enterRoom` on 851 of 1180 cells: generous on desktop, a
+   pixel hunt on a phone. #10159's rescue law covers the 31–42 px slivers
+   (the gallery's lid and seam, gap 1) — not 6 px. A phone player who taps the
+   doorway they can see gets the button sinking home a second time, or the
+   lever, and no door; this round's own phone leg stalled 116 steps at this
+   node until its scan grew a fine pass. Recorded, not shipped: one game change
+   ships per session and this one is the gallery (gap 1); the fix belongs to a
+   scene pass at mechTop — give the doorway a thumb-wide answer that does not
+   fight the controls in front of it (wear the spot on the open door frame's
+   visible face, or keep the controls' pick regions off the doorway at phone
+   scale). Ladder: rung 3, player-visible feel.
 
 Scout notes (SCOUT MYST rotation #28, #10702, slot c, 2026-12-24): found: 1
 
