@@ -357,16 +357,20 @@ const DonkeyKongGame = () => {
             [180, 220, 14, 36], [196, 188, 26, 68],
         ]
         const BACKDROP_WINDOWS = [
-            [8, 204, '#33230d'], [14, 212, '#241a0a'], [20, 222, '#33230d'],
-            [6, 232, '#241a0a'], [34, 222, '#241a0a'], [156, 232, '#241a0a'],
-            [184, 228, '#241a0a'], [202, 196, '#33230d'], [208, 208, '#241a0a'],
-            [214, 220, '#33230d'], [198, 232, '#241a0a'],
+            [8, 204, '#4d3414'], [14, 212, '#35250e'], [20, 222, '#4d3414'],
+            [6, 232, '#35250e'], [34, 222, '#35250e'], [156, 232, '#35250e'],
+            [184, 228, '#35250e'], [202, 196, '#4d3414'], [208, 208, '#35250e'],
+            [214, 220, '#4d3414'], [198, 232, '#35250e'],
         ]
         const drawBackdrop = () => {
+            // #10661 art pass: the grade gets a visible step — the old stops sat
+            // within a hair of black, so the upscale flattened them and the sky
+            // read as dead field. Still dark enough that the red girders and
+            // cyan ladders keep every bit of their contrast (docs/ART.md bar 3).
             const grad = ctx.createLinearGradient(0, 0, 0, GH)
-            grad.addColorStop(0, '#0b0e17')
-            grad.addColorStop(0.55, '#080a11')
-            grad.addColorStop(1, '#05060b')
+            grad.addColorStop(0, '#111726')
+            grad.addColorStop(0.55, '#0b0f1a')
+            grad.addColorStop(1, '#070a11')
             ctx.fillStyle = grad
             ctx.fillRect(0, 0, GW, GH)
             for (const [sx, sy, sc] of BACKDROP_STARS) {
@@ -378,12 +382,17 @@ const DonkeyKongGame = () => {
             // silhouette against it instead of dissolving into the void. Warm,
             // still within a step of black: the girders keep every bit of
             // contrast (docs/ART.md bar 3).
-            const glow = ctx.createLinearGradient(0, GH - 84, 0, GH)
+            // #10661 art pass: the pool reads — the old end stop (#1a1207) was a
+            // smudge at play scale, so the floor band stayed the murkiest third
+            // of the frame. Warm sodium, but the girder red (#d03030) and the
+            // ladder cyan stay several times brighter than the hottest tone.
+            const glow = ctx.createLinearGradient(0, GH - 96, 0, GH)
             glow.addColorStop(0, 'rgba(0,0,0,0)')
-            glow.addColorStop(1, '#1a1207')
+            glow.addColorStop(0.55, '#241708')
+            glow.addColorStop(1, '#402a0e')
             ctx.fillStyle = glow
-            ctx.fillRect(0, GH - 84, GW, 84)
-            ctx.fillStyle = '#161c2b'
+            ctx.fillRect(0, GH - 96, GW, 96)
+            ctx.fillStyle = '#1f2836'
             for (const [bx, by, bw, bh] of BACKDROP_BLOCKS) ctx.fillRect(bx, by, bw, bh)
             for (const [wx, wy, wc] of BACKDROP_WINDOWS) {
                 ctx.fillStyle = wc
@@ -391,7 +400,7 @@ const DonkeyKongGame = () => {
             }
             // Tower crane, top right: mast, jib over the site, hook cable. Two
             // pixels of silhouette — depth, not decoration.
-            ctx.fillStyle = '#1b2231'
+            ctx.fillStyle = '#283243'
             ctx.fillRect(208, 26, 2, 4)   // apex
             ctx.fillRect(208, 30, 2, 120) // mast
             ctx.fillRect(184, 32, 38, 2)  // jib
