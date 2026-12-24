@@ -32,7 +32,7 @@ const SIM_MS = 1000 / 60
 
 let proven = null
 const provenRun = () => {
-    if (!proven) proven = plan(makeGame(0))
+    if (!proven) proven = plan(makeGame(0), { stopWaves: 3 })
     return proven
 }
 
@@ -109,7 +109,7 @@ const GalagaGame = () => {
                 else if (e.type === 'fighterloose') audioController.playSweep(700, 300, 0.3, 'triangle', 0.06)
                 else if (e.type === 'lostfighter') { say('FIGHTER LOST!'); audioController.playDeath() }
                 else if (e.type === 'death') { audioController.playDeath(); shake = 8 }
-                else if (e.type === 'stage') say(`CHALLENGING STAGE ${gs.wave + 1}`)
+                else if (e.type === 'stage') say(`STAGE ${gs.stage}`)
                 else if (e.type === 'go') audioController.playTone(520, 0.12, 'square', 0.05)
                 else if (e.type === 'timeout') say('TIME UP — WAVE ESCAPES')
             }
@@ -118,7 +118,9 @@ const GalagaGame = () => {
         const finish = (win) => {
             const sc = gs.score
             setEnd({ win, score: sc })
-            if (win) localStorage.setItem('galaga.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+            // the arcade recorded EVERY run's score on the board at game over —
+            // a dead run was never excluded from the Hall of Fame (#10716)
+            localStorage.setItem('galaga.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
         }
@@ -374,7 +376,7 @@ const GalagaGame = () => {
             drawText(ctx, hi, Math.round((W - textWidth(hi)) / 2), 12, '#f8e9a0')
             const stageLabel = 'STAGE'
             drawText(ctx, stageLabel, W - 8 - textWidth(stageLabel), 3, '#9ecbff')
-            const wave = String(gs.wave + 1)
+            const wave = String(gs.stage)
             drawText(ctx, wave, W - 8 - textWidth(wave), 12, '#dfe8ff')
             // X2 pulses on the wing-pod cadence (f%24<14) while DOUBLE is flown.
             if (gs.double) drawText(ctx, 'X2', W - 8 - textWidth('X2'), 21, gs.tick % 24 < 14 ? '#59f7ff' : '#2a90a8')
@@ -616,7 +618,7 @@ const GalagaGame = () => {
             mountDbg({
                 title: 'GALAGA',
                 getState: () => [
-                    `${WAVES[gs.wave].name}  wave ${gs.wave + 1}/3  lives ${gs.lives}  score ${gs.score}${gs.double ? '  DOUBLE!' : ''}`,
+                    `${WAVES[gs.wave].name}  stage ${gs.stage}  lives ${gs.lives}  score ${gs.score}${gs.double ? '  DOUBLE!' : ''}`,
                     `player ${gs.player.x.toFixed(0)},${gs.player.y.toFixed(0)} ${gs.player.state}  shots ${gs.shots.length}  band ${gs.enemies.some((e) => e.state === 'beam' && e.bandX) ? 'OPEN' : '-'}`,
                     `fleet ${gs.enemies.filter((e) => e.state !== 'dead' && e.state !== 'wait').length} alive  divers ${gs.enemies.filter((e) => e.state === 'dive').length}  escorts ${gs.enemies.filter((e) => e.kind === 'captive').length}`,
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}`,
@@ -625,11 +627,13 @@ const GalagaGame = () => {
                     {
                         label: 'PROGNOSIS', run: () => {
                             if (gs.end) return `already ${gs.end}`
-                            const clone = JSON.parse(JSON.stringify({ wave: gs.wave, lives: gs.lives }))
-                            const p = plan(makeGame(clone.wave), { maxTicks: 8000 })
+                            const clone = JSON.parse(JSON.stringify({ wave: gs.wave, lives: gs.lives, stage: gs.stage }))
+                            const g = makeGame(clone.wave)
+                            g.stage = clone.stage // the ramp rides the climbing counter
+                            const p = plan(g, { maxTicks: 8000, stopWaves: 3 })
                             return p.ok
-                                ? `WINNABLE: the autopilot clears the hive from a fresh stage ${clone.wave + 1} (${p.receipts.kills} kills, ${p.receipts.deaths} deaths spent). Mid-stage positions are not re-solvable — this solver starts from wave tops.`
-                                : `NOT WINNABLE from a fresh wave ${clone.wave + 1}: ${p.end}`
+                                ? `SURVIVABLE: the autopilot flies three stages from stage ${clone.stage} without the run ending (${p.receipts.kills} kills, ${p.receipts.deaths} deaths spent). The convoy loop never ends — death is the only ending. Mid-stage positions are not re-solvable; this solver starts from stage tops.`
+                                : `NOT SURVIVABLE from stage ${clone.stage}: ${p.end}`
                         },
                     },
                     { label: '+1 LIFE', run: () => { gs.lives++; return `lives ${gs.lives}` } },

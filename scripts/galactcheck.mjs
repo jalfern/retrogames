@@ -13,6 +13,7 @@
 import { makeGame, step, decide, CFG, stateHash } from '../src/games/Galaga/sim.js'
 import { REGISTRY, resolvePath, MAX_STEP, W, H } from '../src/games/Galaga/paths.js'
 import { plan } from '../src/games/Galaga/planner.js'
+import { WAVES } from '../src/games/Galaga/waves.js'
 import { FONT, GLYPH_W, GLYPH_H, GAP, glyphFor, textWidth, drawText } from '../src/games/Galaga/font.js'
 
 const MUT = process.argv.includes('--mutate')
@@ -58,10 +59,10 @@ section('THE RUN (autopilot = attract demo) + LIVE trajectory audit')
 const t0 = Date.now()
 const live = { maxStep: 0, teleports: 0, diveKinds: new Set(), kills: 0, deaths: 0, clears: 0, prev: new Map() }
 const gs = makeGame(0)
-let seen = 0
 const r = plan(gs, {
-    onFrame: () => {
-        for (const e of gs.enemies) {
+    stopWaves: 3, // one full convoy loop — the run has no win state anymore
+    onFrame: (t, g, evs) => {
+        for (const e of g.enemies) {
             const key = e.seq
             const b = live.prev.get(key)
             live.prev.set(key, { x: e.x, y: e.y, state: e.state, path: e.path, pt: gs.pt, epoch: gs.epoch })
@@ -83,32 +84,42 @@ const r = plan(gs, {
                 }
             }
         }
-        for (const ev of gs.events.slice(seen)) {
-            seen++
+        for (const ev of evs) {
             if (ev.type === 'dive') live.diveKinds.add(ev.path)
             if (ev.type === 'kill') live.kills++
             if (ev.type === 'death') live.deaths++
-            if (ev.type === 'clear') live.clears++
+            if (ev.type === 'stage') live.clears++ // a stage transition, clear or timeout
         }
     },
 })
 const solveMs = Date.now() - t0
-ok(r.ok, `the autopilot did not clear the hive: end=${r.end} wave=${gs.wave}`)
+ok(r.ok, `the autopilot did not fly one full convoy loop: end=${r.end} wave=${gs.wave} stage=${gs.stage}`)
 ok(solveMs < 30000, `solve took ${solveMs}ms — the gate must stay seconds`)
 ok(live.maxStep <= MAX_STEP, `live per-tick move ${live.maxStep.toFixed(2)} > ${MAX_STEP} — the audit budget is a contract`)
 ok(live.teleports === 0, `${live.teleports} on-screen path handoffs — a bee blinking across the screen can dodge no one`)
 ok(live.diveKinds.has('zig') && live.diveKinds.has('swoop') && live.diveKinds.has('loop'),
     `dive kinds used: ${[...live.diveKinds].join(',')} — every script in the library must see play`)
 ok(live.kills >= 40, `only ${live.kills} kills — the hive did not really empty`)
-ok(live.clears === 2 || r.ok, `cleared ${live.clears} stages`)
+ok(live.clears >= 3, `cleared ${live.clears} stages — one full loop of the convoy scripts is the proof`)
 
 // ------------------------------------------------------------------ slack rule ----
-section('SLACK RULE (one fewer life: still winnable)')
+section('SLACK RULE (one fewer life: still survivable)')
 {
     const slack = makeGame(0)
     slack.lives = CFG.life - 1
-    const rs = plan(slack)
-    ok(rs.ok, `ZERO SLACK — with ${CFG.life - 1} lives the solver itself cannot win; one human mistake would lose the game`)
+    const rs = plan(slack, { stopWaves: 3 })
+    ok(rs.ok, `ZERO SLACK — with ${CFG.life - 1} lives the solver itself cannot fly one loop; one human mistake would lose the game`)
+}
+
+// ------------------------------------------------------------- the convoy loop ----
+section('THE CONVOY LOOP (the arcade never ended — #10716)')
+{
+    const g = makeGame(0)
+    const rp = plan(g, { stopWaves: 4, maxTicks: 12000 })
+    ok(rp.ok && !g.end, `the loop run ended early: end=${g.end} stage=${g.stage}`)
+    ok(g.wave === 1 && g.stage === 5,
+        `after four clears the loop read wave=${g.wave} stage=${g.stage} — the scripts cycle (0,1,2,0,1) while the counter climbs (1..5)`)
+    ok(g.stage > WAVES.length, `stage counter ${g.stage} did not climb past the script count — the loop is still a fixed three-stage diorama`)
 }
 
 // ------------------------------------------------------------- behavior tree pins ----
@@ -236,7 +247,7 @@ section('CAPTURE / RESCUE CHAIN (the bonus, end to end)')
 section('DETERMINISM (the attract replay is not theatre)')
 {
     const a = makeGame(0)
-    const pa = plan(a)
+    const pa = plan(a, { stopWaves: 3 })
     const h1 = stateHash(a)
     const b = makeGame(0)
     for (const inp of pa.script) step(b, inp)

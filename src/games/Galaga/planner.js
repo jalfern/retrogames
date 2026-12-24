@@ -138,25 +138,34 @@ export function policy(gs, st = { dodge: 0 }) {
     return { l: bx < 0 ? 1 : 0, r: bx > 0 ? 1 : 0, u: 0, d: 0, f: aligned ? 1 : 0 }
 }
 
-export function plan(gs, { maxTicks = 20000, onFrame = null } = {}) {
+// `stopWaves`: the proof target. The convoy loop never ends (Namco 1981), so
+// "won" is not a state this game has — the solver's contract is now "flew one
+// full loop of stage scripts without the run ending". Default 3 = one loop.
+export function plan(gs, { maxTicks = 20000, onFrame = null, stopWaves = 3 } = {}) {
     const script = []
     const receipts = { kills: 0, deaths: 0, dodges: 0, rescues: 0, captures: 0, waves: 0 }
     const st = { dodge: 0 }
-    let seen = 0
-    for (let t = 0; t < maxTicks && !gs.end; t++) {
+    for (let t = 0; t < maxTicks && !gs.end && receipts.waves < stopWaves; t++) {
         const inp = policy(gs, st)
         script.push(inp)
         if (inp.l || inp.r) receipts.dodges++
         step(gs, inp)
-        for (const ev of gs.events.slice(seen)) {
-            seen++
+        // DRAIN the events — the same contract the UI carries (index.jsx
+        // splices them every frame). An index cursor cannot work here: the
+        // sim's harvest() splices the array past 300 events and a cursor
+        // silently skips everything behind the cut (#10716).
+        const evs = gs.events.splice(0)
+        for (const ev of evs) {
             if (ev.type === 'kill') receipts.kills++
             if (ev.type === 'death') receipts.deaths++
             if (ev.type === 'rescued') receipts.rescues++
             if (ev.type === 'captured') receipts.captures++
-            if (ev.type === 'clear') receipts.waves++
+            // a STAGE transition is the loop's unit — a stage ends by full
+            // clear OR by the convoy clock (which pushes 'timeout', not
+            // 'clear'); counting only clears would never see the loop turn
+            if (ev.type === 'stage') receipts.waves++
         }
-        if (onFrame) onFrame(t, gs)
+        if (onFrame) onFrame(t, gs, evs)
     }
-    return { ok: gs.end === 'win', script, receipts, end: gs.end, lives: gs.lives }
+    return { ok: !gs.end && receipts.waves >= stopWaves, script, receipts, end: gs.end, lives: gs.lives }
 }
