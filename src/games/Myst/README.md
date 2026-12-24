@@ -19,6 +19,10 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
 - **Water-first joinery:** the dock reads as built, not cast — shadowed plank
   seams, water-stained pilings, crag crowns breaking the stacks' box skyline
   (#10326 item 3).
+- **The cave is a room, not a dome over sea:** a solid rock floor seats every
+  spire, boulder and door; the water lives only as the circular pool under the
+  fall; a rock skirt closes the shell's hanging rim so the room sits on a base
+  (#10326 item 3).
 - **Rusted iron carries the landing:** riveted plate courses hug the drum,
   flush iron plates seam the ground, and the furnace mouth on its south face
   breathes onto the frame — amber sky over rust iron, the forge in view (#10326
@@ -1984,8 +1988,10 @@ resolved — recorded so round 24 does not re-hunt them:
 4. **The stick zone's left-half turns-and-steps instead of picking** is the
    #384 floating-stick behavior already recorded as a deferred cross-game
    finding in "Phone tap targets" (#10159) — not new.
-5. **The cave's flat wall** is #10326 item 3's surface, owned by the gpu3090
-   lane's view-pass work — not a scout build target.
+5. **The cave's flat wall** is #10326 item 3's surface. First pass (studio,
+   this PR) seated the room: rock floor, fall pool, base skirt. Still open on
+   the shell itself — strata courses (a torus-ring attempt read as a cage and
+   was dropped), the unlit star panel at arrival distance, and door jambs.
 6. **The degenerate 48432px fall-plane pick and the nav desync after a
    NO-CHANGE outCabin** the drivers reported were tooling artifacts of
    probe-side pick calls, not player-visible surfaces; real-input legs never
