@@ -75,6 +75,35 @@ the park and every trick name are ours.
 - **Ours:** the stacks, the gantry and the track are our own freight yard.
   The genre named in the brief is the bar for feel, never a model sheet.
 
+## THE CREST — the look (#10853, the eighth park's look page)
+
+- **What the player should remember seeing:** morning on the hillside — pale
+  stucco walls in cool white light, a chain of retaining-wall caps the line
+  hops ledge to ledge down the terraces, and the crest arch standing over the
+  top step with the whole city behind it.
+- **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
+  The crest is one analytic height field like every park: the terraces are
+  banded shelves, the retaining walls their risers, the street a smoothstep
+  climb between them — nothing is a prop the physics cannot read.
+- **Palette and light:** the hour BEFORE the plaza's — clear morning: cool
+  white sun high and east, long shadows down the steps, thin haze on the
+  skyline. Stucco cream and sage-green shutters, oxide-red roof tile, cool
+  grey stone caps — our own hues; the stoops and planters carry the green,
+  the walls the cream. It never wears the yards' coal grey, the terminal's
+  terrazzo gold or the lot's warm asphalt (the sameness test, ART.md Rule 3).
+- **The one thing that gets real care:** the crest arch — the only structure
+  in the game the rider climbs TO: the card's tour closes under it, and from
+  the top step the rider looks back down the whole descent, terrace by
+  terrace.
+- **What it must not look like:** SSX (snow fields and wide fast lines — the
+  crest is a climb of tight terraces and short hops) and TIDAL RUSH (water
+  and sunset gloss — the crest's morning is dry stone and stucco, no glare).
+  Within GRIND CITY it never wears the commons' lawn green as ground — the
+  crest's green is shutters and planters on cream, not turf.
+- **Ours:** the terraces, the wall caps and the arch are our own hillside.
+  The genre named in the brief (the frozen set's San Francisco streets clip)
+  is the bar for feel and breadth, never a model sheet.
+
 ## THE ROAD WEARS ITS OWN (#10512 — the look axis: the ring road's band furniture rides the shelf, lane b)
 
 The ring road's band wore nothing but paint between its two travel lanes: no

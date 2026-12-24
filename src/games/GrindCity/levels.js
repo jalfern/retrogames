@@ -67,6 +67,11 @@ export const PARKS = [
     // leaves it. Its card joins LADDER's YARDS branch as it lands (one entry
     // each).
     { id: 'YARDS', name: 'THE YARDS' },
+    // THE CREST — the eighth park (#10853, lane c): the city's hillside
+    // residential terrace, east of the yards — where the streets climb out of
+    // the freight flats. Its card joins LADDER's CREST branch as it lands
+    // (one entry each).
+    { id: 'CREST', name: 'THE CREST' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -112,6 +117,12 @@ export const LADDER = [
     // park's own climb (the crossbeam ride closes the tour above the yard);
     // the branch deepens as the yards' ground does.
     { park: 'YARDS', branch: 6, cards: [13], capstone: 13 },
+    // THE CREST (#10853): the descent's eighth park — the hillside terrace.
+    // One card hangs here — with one card, that card crowns the branch (the
+    // first-card law every prior branch rode). Its capstone is the park's own
+    // climb (the cap chain closes the tour above the crest green); the branch
+    // deepens as the crest's ground does.
+    { park: 'CREST', branch: 7, cards: [14], capstone: 14 },
 ]
 
 export const STAGES = [
@@ -424,6 +435,30 @@ export const STAGES = [
             { id: 'railGrab', name: 'THE CROSSBEAM · RAIL GRAB', short: 'BEAM GRAB', pts: 2400 },
             { id: 'switch3',  name: 'FAKIE THE MAZE · 3 SWITCH TRICKS', short: 'SWITCH ×3', pts: 2900 },
             { id: 'roofMega', name: 'THE STACKS ANSWER · MEGA AIR', short: 'STACK MEGA', pts: 3500 },
+        ],
+    },
+    {
+        // #10853 (lane c — the breadth axis, levels first on Jon's order):
+        // the crest's first card, and the ladder's descent past the freight
+        // side — the eighth park and the first that is a CLIMB through
+        // residential ground: terrace shelves split by retaining caps, the
+        // street switchbacking up on smoothstep grades, stoops on the crest
+        // green. The line is the cap chain: pop each cap (0.9), grind its
+        // rail north-south (0.7 over, the house law), roll onto the next
+        // terrace and pop the next cap — ledge-to-ledge up the hill. The
+        // objectives REUSE established ids (the OBJ_TARGETS table stays
+        // pinned — no new gate ships with a new park), and the clock keeps
+        // descending (28).
+        park: 'the-crest',
+        capstone: true,
+        name: 'THE CREST LINE',
+        short: 'CREST',
+        time: 28,
+        blurb: 'THE CLIMB OPENS — pop the caps, grind the chain, close the tour under the arch',
+        objs: [
+            { id: 'railGrab', name: 'HOLD THE CAP LINE · RAIL GRAB', short: 'CAP GRAB', pts: 2600 },
+            { id: 'stall3',   name: 'THREE STOOP LOCKS · 3 COPING STALLS', short: 'STALL ×3', pts: 3100 },
+            { id: 'mega2',    name: 'TWO DECKS DOWN · 2 MEGA AIRS', short: 'MEGA ×2', pts: 3800 },
         ],
     },
 ]
