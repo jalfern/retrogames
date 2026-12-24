@@ -196,6 +196,12 @@ const PaperboyGame = () => {
         // remaining; 0 = off. Shell state only, never enters gs (#2863), and
         // it holds on pause like the toast does.
         let banner = 0, bannerName = '', bannerFoot = ''
+        // #10856 gap 5: the get-up — the original's wipeout had a beat: crash,
+        // frozen scroll, then a rise. The shell tracks the stun edge (never
+        // enters gs, #2863): the tick stun hits 0 fires a rising breath and a
+        // dust puff at the boy's feet, and the grace (gs.inv) finally shows —
+        // the boy shimmers while the road can't touch him.
+        let wasStunned = false
         const wind = () => {
             const sc = screenRef.current
             if (sc === 'over') return // the sweeps own the beat
@@ -205,6 +211,29 @@ const PaperboyGame = () => {
             if (pausedRef.current) g *= 0.15 // #3047/#8324's law — the bed steps back with the music
             else if (gs.stun > 0) g = Math.min(g, 0.006) // frozen scroll: the air idles
             audioController.setLoopWind(g, w.c)
+        }
+
+        // #10856 gap 3: the chain's cadence IS the crank — one click per half
+        // revolution of the pedal circle, so the ratchet quickens with the gear
+        // exactly like the visible crank (drawBoy's ph rides the same
+        // 0.09*(pedal+1) rad/tick): crawl is a lazy 1.7/s, cruise 3.4/s, mash
+        // 5.2/s. The original's mashing was audible effort; this is that
+        // effort's metronome. Driven by the sim-tick delta, so pause (frozen
+        // ticks) goes silent, a stun (frozen scroll) hangs the chain, and
+        // attract rides half volume like the wind. Shell state, never gs (#2863).
+        let clickPhase = 0, lastChainTick = -1
+        const chain = () => {
+            const dt = gs.tick - lastChainTick
+            if (dt < 0) { lastChainTick = gs.tick; clickPhase = 0; return } // a game reset: re-sync
+            lastChainTick = gs.tick
+            if (dt === 0) return // paused / frozen frame — the chain waits in silence
+            if (dt > 20) { clickPhase = 0; return } // background catch-up re-phases
+            if (gs.stun > 0 || gs.end) return // frozen scroll: the chain hangs silent
+            clickPhase += 0.09 * (gs.pedal + 1) * dt
+            if (clickPhase < Math.PI) return
+            clickPhase %= Math.PI // a catch-up frame fires at most one click
+            const sc = screenRef.current
+            audioController.playNoise(0.02, sc === 'attract' ? 0.008 : gs.pedal === 2 ? 0.02 : 0.015)
         }
 
         // #10856 gap 2: the carry window ticks with the frame — the wind opens
@@ -313,6 +342,15 @@ const PaperboyGame = () => {
         const doSim = (inp) => {
             step(gs, inp)
             handleEvents(gs.events.splice(0))
+            // #10856 gap 5: the stun→ride edge IS the get-up — a rising breath
+            // and dust off the feet, then the grace flicker owns the rest
+            if (wasStunned && gs.stun === 0 && !gs.end) {
+                const quiet = screenRef.current === 'attract' ? 0.5 : 1
+                audioController.playSweep(170, 540, 0.16, 'triangle', 0.05 * quiet)
+                const [px, py] = proj(gs.x, 0)
+                burst(px, py - 1, 7, '#c9bda6')
+            }
+            wasStunned = gs.stun > 0
             if (gs.end) finish(gs.end === 'win')
         }
 
@@ -894,13 +932,23 @@ const PaperboyGame = () => {
         // at pedal rate while the wheel stays planted.
         const drawBoy = (bx, by, lean, hurt) => {
             ctx.save(); ctx.translate(bx, by)
+            // #10856 gap 5: the grace finally shows — a soft shimmer while the
+            // road can't touch him (stage-start grace and post-crash alike);
+            // the hurt wobble owns the frame during a stun, so no shimmer there
+            if (gs.inv > 0 && !hurt) ctx.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(gs.tick * 0.25))
+            const baseA = ctx.globalAlpha // the shimmer, if any, scales everything below
+            // #10856 gap 3: mash is a pose, not just a speed — the boy pitches
+            // forward into the crank and the bob deepens, so the effort reads
+            // at a glance the way the original's mashing did. The hurt wobble
+            // owns the frame during a stun; the pose yields to it.
+            const mash = gs.pedal === 2 && !hurt ? 1 : 0
             if (hurt) ctx.rotate(Math.sin(gs.tick / 2) * 0.18)
-            else ctx.rotate(lean * 0.12)
+            else ctx.rotate(lean * 0.12 + mash * 0.07)
             shadow(0, 1, 7, 2)
-            const bob = Math.sin(gs.tick * 0.09 * (gs.pedal + 1)) * 0.7
+            const bob = Math.sin(gs.tick * 0.09 * (gs.pedal + 1)) * (0.7 + mash * 0.35)
             const ph = gs.tick * 0.09 * (gs.pedal + 1)
             // speed streaks flanking the wheel — they peek from behind the frame
-            ctx.globalAlpha = 0.35
+            ctx.globalAlpha = baseA * 0.35
             ctx.strokeStyle = '#e8ecf2'
             ctx.lineWidth = 1.3
             ctx.beginPath()
@@ -909,7 +957,7 @@ const PaperboyGame = () => {
             ctx.moveTo(-10, -0.2); ctx.lineTo(-4.6, -0.2)
             ctx.moveTo(4.6, -0.2); ctx.lineTo(10, -0.2)
             ctx.stroke()
-            ctx.globalAlpha = 1
+            ctx.globalAlpha = baseA
             // Every part gets a 1px dark outline then an inset fill, and the
             // fills carry two value steps — the era's way of making a 20px
             // sprite read at a glance (QA #6266: the old pile of flat rects).
@@ -1047,6 +1095,7 @@ const PaperboyGame = () => {
             close() // #10856 gap 2: the win carry ticks before the beds — the swell owns the frame
             music() // #10840 the bed follows the screen, the stage and the pause — every frame
             wind() // #10856 the wind follows the pedal — every frame, same cadence
+            chain() // #10856 the crank clicks follow the ticks — same cadence, pause-silent
             paint()
             syncHud()
         }
