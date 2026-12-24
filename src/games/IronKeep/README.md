@@ -272,12 +272,21 @@ A-button fire, look-drag, shell PAUSE). Zero page errors on every leg.
   20,18 / approach 8,14), a carved dead-end loot pocket behind each, walked
   into like the doors — fpscheck §7d plus the geometry audit pin seam-solid-
   until-bumped, pocket-gated-by-seam and gate-safe.**
-- **The attract diorama is frozen.** The title camera pans across a still
-  scene: the enemy standing in the room never moves, attacks or dies, and the
-  card shows title + subtitle + controls all at once. docs/ART.md Rule 6 asks
-  the attract to *show the game off* — the other titles' attract modes run a
-  living demo (Tidal Rush, Galaga, Sonar, Raccoon Heist). A pan over a
-  still-life is the static title the rule exists to prevent.
+- **The attract diorama is frozen — BUILT (#10799).** The title camera panned
+  across a still scene: the enemy standing in the room never moved, attacked
+  or died, and a pan over a still-life is the static title docs/ART.md Rule 6
+  exists to prevent. Shipped: the real sim now runs behind the title against a
+  ghost parked at the level start (`simTick` extracted from `update()`, run by
+  both play and the diorama) — enemies wake, converge down the field and
+  attack; the demo crossbow picks the nearest one off on a 0.7–1.2 s cadence;
+  a corpse rests six seconds and rises at its spawn point; a stir every nine
+  seconds wakes the sleepers so the far halls join the fight. hurt() is
+  mode-guarded (the ghost is invincible), demo shots bypass the ammo book,
+  sfx stays behind the audio unlock, and every attract exit resets through
+  loadLevel(0,false) — fpscheck §1b proves move / attack / die / rise / pan
+  and that the first key leaves no residue (score 0 · ammo 20 · hp 100 ·
+  kills 0). The card half of the old bullet was already satisfied by #4537
+  (ec776c3): one cycling line at a time under the title.
 - **The roster never hardens.** All three halls field the same grunt/hound/
   mage trio; the Warden is the only new shape in the keep. Wolf3D's convoy
   escalated as you descended (guards, then officers, then SS). Descending here
