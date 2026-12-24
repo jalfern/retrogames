@@ -252,6 +252,40 @@ from 6 fast taps, not 0 and not 6), and the gun falls silent after the last tap
 (#4073's auto-fire leak passed the first two for months; only the quiescence law
 catches it). If you touch input handling, run both.
 
+## Honest gaps — scout round 1 (2026-12-24, #10782, slot d)
+
+Played as a player would: attract dwell, a real-keys Hall I run (combat, the
+armoury errand, the gold gate, the exit bonus), the Halls II/III beats on
+staged warps, the Warden's gate-smash watched live from outside the bar
+("THE GATE SPLINTERS" two seconds after one wake-shot), and both phone legs on
+CDP touch (tap-to-start, floating stick travel + turn with a visible knob,
+A-button fire, look-drag, shell PAUSE). Zero page errors on every leg.
+
+- **No secret walls, no hidden rooms.** Wolfenstein 3D (1992) hid its treasure
+  behind walls you found by walking into them — bumping a seam was half the
+  game's exploration economy, and every level carried at least one. Here every
+  wall is uniform and solid and every prop sits in plain sight on the floor:
+  there is nothing to find, and a player who runs the walls of every corridor
+  (as Wolf3D trained them to) learns the keep has no seams. **Top gap —
+  building this session (#10782): one bump-open secret per hall, a carved loot
+  pocket behind it, dead-ended so no key gate can ever be shortcut.**
+- **The attract diorama is frozen.** The title camera pans across a still
+  scene: the enemy standing in the room never moves, attacks or dies, and the
+  card shows title + subtitle + controls all at once. docs/ART.md Rule 6 asks
+  the attract to *show the game off* — the other titles' attract modes run a
+  living demo (Tidal Rush, Galaga, Sonar, Raccoon Heist). A pan over a
+  still-life is the static title the rule exists to prevent.
+- **The roster never hardens.** All three halls field the same grunt/hound/
+  mage trio; the Warden is the only new shape in the keep. Wolf3D's convoy
+  escalated as you descended (guards, then officers, then SS). Descending here
+  changes the room count, not the fight — the third hall feels like the first
+  with more corridors.
+- **The tap that starts a phone run also fires a bolt.** `onTouchStart` flips
+  attract to play and the same tap's `onTouchEnd` reads as a fire tap
+  (touchMoved < 12): the run begins at 19/20 bolts with one shot already spent
+  into the courtyard wall. Trivial, but it is the first thing a phone player's
+  crossbow does, and it does it unasked.
+
 ## Known gaps / next steps
 
 - **No vertical look.** Eye height is fixed at 0.5 tiles (Wolf's own limitation);
