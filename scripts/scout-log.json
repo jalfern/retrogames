@@ -119,9 +119,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-24T11:50:00Z",
-    "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 29, #10667, slot c): played as a player - desktop legs (attract, act1 walk/doors/chests, wyrm, ashfell, spire, king, hawk) plus the phone leg on the lane server (tap-to-start, stick-drag, BOMB-chip gale hold, '?' pause overlay, 0 pageerrors); found 1, BUILT same session: the husk's taught 'kill it from behind' was unexecutable - the neck snapped to the hero every tick and the deflect read the quantized swing direction, so steel/arrows/gusts/bombs all clanked from any aimed angle (0/8 approach sweep, and even a clean 79deg flank bent back into the cone by 4-way facing) - the rule is now executable: the gaze freezes in the rooted stare (the husk tracks only while advancing) and the front armor is a positional 60deg cone against the hero's seat (inside clanks, outside any steel/arrow/bomb lands), the arrow's inverted fromFront special case removed; strafe-kill player model lands 3/3 with 0 clanks, duel gate green.",
+    "last": "2026-12-24T17:08:00Z",
+    "found": 0,
+    "note": "scout round 30 (#10784, slot a): played as a player - desktop full-route driver v4 on real keys (0 pageerrors): shop open/refusal/B-close, warp swallow, d1-e0 chest->key, key door->d1-e1, BOMB refusal, locked-door refusals, death->revive, Maw mechanics (slash clanks when the maw is closed, contact damage, death->d1-e0), '?' pause freeze/resume; the A leg proved end to end (chest (9,2) -> key -> door (7,0) -> d1-e1); d1-e1 clean-room combat proved on real keys - the husk down in 3 west-seat slashes (round 29's gaze-freeze law is player-executable: rooted at spawn dist 16.5, gaze south, hero west = flank) and both bats down on the freeze double-read (two foes() reads ~90ms apart, identical = frozen), room fully clear at hp 3; both phone legs (390x844 portrait measured with a live DOM probe - tap-to-start, stick walk, A slash arc, B-chip refusal; 844x390 landscape on free glass - stick, walk, arc) with the shots judged vs docs/ART.md (diorama style intact, #9183 letterbox), 0 pageerrors on every leg; ruled out by play + code so round 31 does not re-hunt them: the husk's back exists and the west seat kills (3/3, hp intact), the bat freeze window is reachable and killable on try 1, door interaction needs a press-into-the-door first (walkTo alone stops outside the facing-tile range), chests are solid (approach from below, face up), the d1-e1 plate puzzle's intended solve is a three-stage push (row 6 is walled at cols 7-8: down to row 7, right along row 7, up onto plate (11,6)) - solvable on real keys but not yet automation-proven, goto() respawns every foe at full hp with fresh gaze (never goto between slashes; a disclosed repositioning convenience, mechanics stay real keys), and the ember economy is structurally real (kill = flat 45% ember / 15% heart, grass 30%/tile once, ow-00 full clear ~3.6 embers -> ~6-7 min of competent play affords BOMBS x4 at 30) but not live-measured (blocked on a non-lethal farm driver); the open items are driver-side, not game gaps: the block push needs closed-loop telemetry (simState/test hooks expose no block position; open-loop holds overshoot - the block advances one tile per 8-tick cool while the hero presses) so the B leg (block->plate->switch door->d1-e2), C leg (d1-e2 chests->key door->d1-e3) and D leg (Maw sword-only kill, mechanics verified in run3) remain unproven end to end; found: 0.",
     "issues": [
       "#9799",
       "#10059",
@@ -136,7 +136,8 @@
       "#10576",
       "#10602",
       "#10671",
-      "#10667"
+      "#10667",
+      "#10784"
     ]
   },
   "GrindCity": {
