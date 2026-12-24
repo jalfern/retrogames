@@ -20,6 +20,21 @@ const st = () => page.evaluate(() => window.__grindTest.state())
 const grounded = () => page.waitForFunction(() => { const s = window.__grindTest.state(); return s.phase === 'play' && !s.air }, null, { timeout: 8000 })
 const FLAT = { x: 5, z: -10, y: 0, heading: 0, speed: 6, vy: 0 }
 
+// #10865 — the trick names live in the corner stack now (data-q="trickstack"):
+// one row per paid name, the container's opacity is the stack's. Exact per row —
+// the old callout law (the word verbatim, or it never spoke) survives the move.
+const stackRows = (pg) => pg.evaluate(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return []
+    return Array.from(el.children).map((c) => c.textContent).filter((t) => !/^\+\d+$/.test(t))
+})
+const stackHas = async (pg, name) => (await stackRows(pg)).includes(name)
+const stackSpeaks = (pg, name, timeout) => pg.waitForFunction((n) => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return false
+    return Array.from(el.children).some((c) => c.textContent === n)
+}, name, { timeout }).then(() => true).catch(() => false)
+
 // tap to start: a real key drops the rider in
 await page.keyboard.press('Space')
 await page.waitForFunction(() => window.__grindTest.state().screen === 'play', null, { timeout: 8000 })
@@ -37,25 +52,20 @@ await page.keyboard.down('KeyB')
 await page.waitForFunction(() => window.__grindTest.state().airFlip, null, { timeout: 1200 })
 await page.keyboard.up('KeyB')
 // the ask is silent — read = commit (#5007 item 1): mid-air, before the pay,
-// the callout must NOT speak the name; the press never earns a word.
+// the stack must NOT hold the name; the press never earns a word.
 await page.waitForTimeout(150)
-const askSilent = await page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return !el || !(el.textContent === 'KICKFLIP!' && parseFloat(el.style.opacity || '0') > 0)
-})
+const askSilent = !(await stackHas(page, 'KICKFLIP!'))
 let tapGrew = false
 try { await page.waitForFunction(() => window.__grindTest.state().airFlipTurns >= 2, null, { timeout: 900 }); tapGrew = true } catch { /* expected */ }
 await page.waitForFunction(() => !window.__grindTest.state().air, null, { timeout: 4000 })
 // THE NAME — the wire paid trick:Kickflip: at speed 6 (the flipDir stamp,
-// slice 119); the callout must SHOUT it while it burns (#5007 item 1).
-const shouted = await page.waitForFunction(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return !!el && el.textContent === 'KICKFLIP!' && parseFloat(el.style.opacity || '0') > 0
-}, null, { timeout: 1500 }).then(() => true).catch(() => false)
+// slice 119); the corner stack must SHOUT it while it burns (#5007 item 1,
+// #10865 — the names left the centre band for the stack).
+const shouted = await stackSpeaks(page, 'KICKFLIP!', 1500)
 const tapPhase = (await st()).phase
 r.check('tap flips once — a released B never grows the demand past one turn and the landing stays clean',
     !tapGrew && tapPhase === 'play', `grew=${tapGrew} phase=${tapPhase}`)
-r.check('the paid flick shouts its name — the callout says KICKFLIP! the moment the wire pays it, and the ask stayed silent before the pay (read = commit, never the press)',
+r.check('the paid flick shouts its name — the corner stack says KICKFLIP! the moment the wire pays it, and the ask stayed silent before the pay (read = commit, never the press) (#10865)',
     shouted && askSilent, `shouted=${shouted} askSilent=${askSilent}`)
 
 // ── 2) HOLD — B continuous from the kick: the wire grows 1→2 at the catch,
@@ -80,11 +90,8 @@ try {
 } catch { /* recorded below */ }
 await page.waitForFunction(() => !window.__grindTest.state().air || window.__grindTest.state().phase !== 'play', null, { timeout: 4000 })
 // THE DOUBLE'S NAME — the held pop at speed 6 stamps flipDir:1, flipName
-// prefixes Double; the callout shouts it at the pay (#5007 item 1).
-const shoutedD = await page.waitForFunction(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return !!el && el.textContent === 'DOUBLE KICKFLIP!' && parseFloat(el.style.opacity || '0') > 0
-}, null, { timeout: 1500 }).then(() => true).catch(() => false)
+// prefixes Double; the corner stack shouts it at the pay (#5007 item 1).
+const shoutedD = await stackSpeaks(page, 'DOUBLE KICKFLIP!', 1500)
 await page.keyboard.up('KeyB')
 // the chain banks on its clock (chainClean + ~0.6 s), not at touchdown —
 // wait for the money to reach the wire before judging.
@@ -99,7 +106,7 @@ r.check('hold asks — the demand grows 1→2 mid-air and the HUD says 720! whil
 r.check('the double lands — same flat pop rides clean (phase play) and banks its money on the wire',
     landed.phase === 'play' && banked && landed.score > before.score + 100,
     `phase=${landed.phase} score=${before.score}->${landed.score} banked=${banked}`)
-r.check('the paid double shouts its name — DOUBLE KICKFLIP! on the callout the moment the wire pays it', shoutedD)
+r.check('the paid double shouts its name — DOUBLE KICKFLIP! in the corner stack the moment the wire pays it (#10865)', shoutedD)
 
 // ── 3) RELEASE-KILL — let B up before the catch, press it again mid-second:
 //        the ask died with the release (slice 38's kill law at flip
@@ -161,20 +168,14 @@ while (Date.now() - noseT0 < 500) {
     await page.waitForTimeout(16)
 }
 // the ask stays silent — the word fires at the PAY, never the press (#5020).
-const armedSilent = await page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return !el || !(el.textContent === 'NOLLIE KICKFLIP!' && parseFloat(el.style.opacity || '0') > 0)
-})
+const armedSilent = !(await stackHas(page, 'NOLLIE KICKFLIP!'))
 await page.waitForFunction(() => !window.__grindTest.state().air, null, { timeout: 4000 })
-const shoutedN = await page.waitForFunction(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return !!el && el.textContent === 'NOLLIE KICKFLIP!' && parseFloat(el.style.opacity || '0') > 0
-}, null, { timeout: 1500 }).then(() => true).catch(() => false)
+const shoutedN = await stackSpeaks(page, 'NOLLIE KICKFLIP!', 1500)
 await page.keyboard.up('ArrowDown')
 const nPhase = (await st()).phase
 r.check('crouch + flick is a NOLLIE — the wire carries the stamp mid-air (read = commit, before any pay), the ask stayed silent before the bank, and the air lands clean',
     nollieArmed && nPhase === 'play' && armedSilent, `armed=${nollieArmed} phase=${nPhase} armedSilent=${armedSilent}`)
-r.check('the banked nollie shouts its composed name — NOLLIE KICKFLIP! on the callout the moment the wire pays it (#3941 slice 120)', shoutedN)
+r.check('the banked nollie shouts its composed name — NOLLIE KICKFLIP! in the corner stack the moment the wire pays it (#3941 slice 120, #10865)', shoutedN)
 r.check('the nose LOADS on the page (#5037) — the nose channel climbs off zero while the flip races (the board is visibly dipped through the pop, riding the flip clock), and the wire is dead-zero again once the run rolls on',
     nosePeak >= 0.12 && (await st()).nose === 0, `nosePeak=${nosePeak.toFixed(3)} noseGround=${(await st()).nose}`)
 
@@ -182,9 +183,10 @@ r.check('the nose LOADS on the page (#5037) — the nose channel climbs off zero
 //        SHOW the name it banks. A fresh context on purpose: the run above may
 //        have banked a line, and a banked re-ride is the player's own — silent
 //        by law. Here the bot's OWN v7 line rides: it pops the plaza→pipe
-//        crest and lands the Heelflip, and the hoisted callout shouts
-//        HEELFLIP! over the title while the screen stays 'attract' — the old
-//        in-fragment div never mounted here, which is the bug this closes.
+//        crest and lands the Heelflip, and the corner stack shouts HEELFLIP!
+//        over the title while the screen stays 'attract' (#10865 — names live
+//        in the stack now; the stack's clear rule is what keeps the old
+//        in-fragment div's silence guarantee).
 const demoCtx = await browser.newContext()
 const demo = await demoCtx.newPage()
 demo.setDefaultTimeout(60000)
@@ -192,14 +194,9 @@ const demoErrors = []
 demo.on('pageerror', (e) => demoErrors.push(String(e)))
 await demo.goto(BASE + '?seed=7&style=7', { waitUntil: 'load' })
 await demo.waitForFunction(() => !!window.__grindTest, null, { timeout: 15000 })
-const demoShout = await demo.waitForFunction(() => {
-    const s = window.__grindTest.state()
-    if (s.screen !== 'attract') return false
-    const el = document.querySelector('[data-q="callout"]')
-    return !!el && el.textContent === 'HEELFLIP!' && parseFloat(el.style.opacity || '0') > 0
-}, null, { timeout: 60000 }).then(() => true).catch(() => false)
+const demoShout = await stackSpeaks(demo, 'HEELFLIP!', 60000)
 const demoScreen = await demo.evaluate(() => window.__grindTest.state().screen)
-r.check('the heel demo shouts over the title — ?style=7 rides with no key pressed and the callout says HEELFLIP! while the screen is still attract (#5018)',
+r.check('the heel demo shouts over the title — ?style=7 rides with no key pressed and the corner stack says HEELFLIP! while the screen is still attract (#5018, #10865)',
     demoShout && demoScreen === 'attract', `shout=${demoShout} screen=${demoScreen}`)
 r.check('the demo page is error-free too', demoErrors.length === 0, demoErrors.slice(0, 2).join(' | '))
 await demoCtx.close()

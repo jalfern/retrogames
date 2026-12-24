@@ -5,8 +5,8 @@
 // always pointed at the next waypoint, never down one spin. v8 (WP_SPIN) rides
 // the quarterpipe's east-end nose at the head of the run, the sim's own WALL
 // PLANT buys the hang, and slice 37's own hold law extends the ask through the
-// half-turn boundary; release before the second boundary banks SPIN 360! on the
-// callout — every mechanism pre-existing, only the LINE is new.
+// half-turn boundary; release before the second boundary banks SPIN 360! in the
+// corner stack — every mechanism pre-existing, only the LINE is new.
 // ?style=8 origins the rotation on SPIN (the ?style knob is slice-39 plumbing),
 // so this leg sees the FIRST loop a visitor-on-a-SPIN-loop gets: the corner
 // chip says LOOP 1/9 · SPIN (the plate grew 8→9), the board plants the nose
@@ -34,9 +34,12 @@ const chip = () => page.evaluate(() => {
     const el = document.querySelector('[data-q="attract-style"]')
     return el ? { txt: el.textContent, op: Number(el.style.opacity) } : null
 })
-const callout = () => page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return el && parseFloat(el.style.opacity || '0') > 0 ? el.textContent : null
+// #10865 — the names live in the corner stack now (data-q="trickstack"): one
+// row per paid name, the container's opacity is the stack's. Exact per row.
+const stackWords = () => page.evaluate(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return []
+    return Array.from(el.children).map((c) => c.textContent).filter((t) => !/^\+\d+$/.test(t))
 })
 
 // ── 1) the SPIN loop leads — chip + rider, no keys ──────────────────────────
@@ -53,16 +56,16 @@ r.check('the ninth rider rides: ?style=8 origins the rotation on SPIN — the bo
 
 // ── 2) the spin is demonstrated, not promised — sampled through the leg ─────
 // No key is EVER pressed: the plant is the sim's own, the ladder word arrives
-// on the callout at the pay. The shout burns 1.1 s; the word is caught by
-// SAMPLING through the air, never waited on after (the lesson of slice 123).
+// in the corner stack at the pay. The word rides the stack while the line is
+// unbanked; it is caught by SAMPLING through the air, never waited on after
+// (the lesson of slice 123).
 let sawPlant = false, sawSpin = false
 const seen = new Set()
 const deadline = Date.now() + 75_000
 while (Date.now() < deadline) {
     const s = await st()
     if (s.airPlant) sawPlant = true
-    const c = await callout()
-    if (c !== null) { seen.add(c); if (/^SPIN( \d+)!$/.test(c)) sawSpin = true }
+    for (const t of await stackWords()) { seen.add(t); if (/^SPIN( \d+)!$/.test(t)) sawSpin = true }
     if (sawPlant && sawSpin) break
     await page.waitForTimeout(50)
 }

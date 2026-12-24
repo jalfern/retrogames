@@ -5,10 +5,11 @@
 // a steered-180 bank shouts SPIN! (the wire pays `Spin` — slice 3's bytes — and
 // mid-air the ask stayed silent, #5020 read = commit); slice 37's proven plant
 // route lands a grown 360 and shouts SPIN 360! verbatim; when a spin AND a flip
-// pay the SAME bank the events arrive spin-first and the flick word takes the
-// single shout slot (KICKFLIP!, the spin still counting in the chain); and the
-// manual — paid, but outside the shout's vocabulary — stays quiet on the callout.
-// Zero page errors; assert the state wire and the callout element, not pixels.
+// pay the SAME bank the corner stack lists EVERY paid name (#10865 retired the
+// single slot — KICKFLIP! AND SPIN! each get their own entry, the spin still
+// counting in the chain); and the manual — part of the vocabulary since slice
+// 130 — speaks its rung too. Zero page errors; assert the state wire and the
+// stack element, not pixels.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
@@ -22,14 +23,26 @@ page.on('pageerror', (e) => { errors.push(String(e)) })
 const st = () => page.evaluate(() => window.__grindTest.state())
 const grounded = () => page.waitForFunction(() => { const s = window.__grindTest.state(); return s.phase === 'play' && !s.air }, null, { timeout: 8000 })
 const FLAT = { x: -4, z: 6, y: 0, heading: Math.PI / 2, speed: 10, vy: 0 }
+// #10865 — the names live in the corner stack now (data-q="trickstack"): one
+// row per paid name, the container's opacity is the stack's. shout() is exact
+// per row; the dark check is the stack empty (it banks with the line).
 const shout = (text, ms = 4000) => page.waitForFunction((t) => {
-    const el = document.querySelector('[data-q="callout"]')
-    return !!el && el.textContent === t && parseFloat(el.style.opacity || '0') > 0
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return false
+    return Array.from(el.children).some((c) => c.textContent === t)
 }, text, { timeout: ms }).then(() => true).catch(() => false)
-const calloutDark = () => page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
+const stackDark = () => page.evaluate(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
     return !el || !(parseFloat(el.style.opacity || '0') > 0)
 })
+// the manual speaks its rung — any MANUAL-family word (plain MANUAL! or a
+// numbered rung, the rung's ` +SPEED` tail optional) counts;
+// grindmanualshout's bankText law, on the stack.
+const manualSpoken = (ms = 800) => page.waitForFunction(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return false
+    return Array.from(el.children).some((c) => /^MANUAL( \d+)?!( \+SPEED)?$/.test(c.textContent))
+}, null, { timeout: ms }).then(() => true).catch(() => false)
 
 // the round trip, real keys (grindcabdrive's proven shape): flat lane at speed
 // 10, steer held through the pop tick (spin commits steer·180 at takeoff),
@@ -37,11 +50,11 @@ const calloutDark = () => page.evaluate(() => {
 // `flick` taps B in the air.
 const roundTrip = async (dir, { flick = false } = {}) => {
     await grounded()
-    // let the PREVIOUS bank's shout fade before judging darkness — the 1.1 s
-    // callout linger is old news, not this leg's ask (leg 3's SPIN 360! would
-    // otherwise still be lit at the pop).
+    // let the PREVIOUS bank's word leave the stack before judging darkness —
+    // the stack banks with the line (its own clean-ride clock), not this leg's
+    // ask (leg 3's SPIN 360! would otherwise still be standing at the pop).
     await page.waitForFunction(() => {
-        const el = document.querySelector('[data-q="callout"]')
+        const el = document.querySelector('[data-q="trickstack"]')
         return !el || !(parseFloat(el.style.opacity || '0') > 0)
     }, null, { timeout: 3000 }).catch(() => {})
     await page.waitForFunction(() => window.__grindTest.state().manualT <= 0, null, { timeout: 3000 }).catch(() => {})
@@ -53,7 +66,7 @@ const roundTrip = async (dir, { flick = false } = {}) => {
     try {
         await page.waitForFunction(() => window.__grindTest.state().air, null, { timeout: 2500 })
         await page.keyboard.up('Space')
-        if (!await calloutDark()) dark = false
+        if (!await stackDark()) dark = false
         await page.keyboard.up(dir)
         if (flick) {
             await page.keyboard.down('KeyB')
@@ -74,7 +87,7 @@ r.check('the run starts from the attract with a real key', true)
 // ── 1) THE BARE WORD — a spin-only bank says SPIN!
 const a1 = await roundTrip('ArrowRight')
 const spin1 = await shout('SPIN!')
-r.check('a spin-only bank shouts SPIN! — the steered 180 pays slice-3 bytes (trick:Spin) and the callout says the wire name verbatim, uppercased, fired only at the bank: mid-air the channel stayed dark (#3941 slice 122, #5020 read = commit)',
+r.check('a spin-only bank shouts SPIN! — the steered 180 pays slice-3 bytes (trick:Spin) and the corner stack says the wire name verbatim, uppercased, fired only at the bank: mid-air the stack stayed dark (#3941 slice 122, #5020 read = commit, #10865)',
     a1.dark && spin1 && a1.land && a1.land.stance === 'switch',
     `dark=${a1.dark} shout=${spin1} stance=${a1.land && a1.land.stance}`)
 
@@ -116,9 +129,10 @@ r.check('the numbered rung shouts too — a grown 360 landed clean off a plant a
     atGate && grewPlant && landedPlant.phase === 'play' && landedPlant.chain >= chainBefore + 2 && spin360,
     `gate=${atGate} grew=${grewPlant} phase=${landedPlant.phase} chain=${chainBefore}→${landedPlant.chain} shout=${spin360}`)
 
-// ── 3) THE SINGLE SLOT TAKES THE FLICK WORD — spin AND flip on one bank:
-// the events arrive spin-first, so KICKFLIP! owns the callout at the pay,
-// while the spin still banks its own 40 and stands in the chain apart.
+// ── 3) THE STACK TAKES BOTH WORDS — spin AND flip on one bank: the events
+// arrive spin-first, and #10865 retired the single slot — the corner stack
+// lists EVERY paid name, so KICKFLIP! AND SPIN! each get their own entry while
+// the spin still banks its own 40 and stands in the chain apart.
 // A fresh line first (start() re-drops the run, regular stance, empty chain)
 // — the line above idled out mid-leg and banked, so only a hermetic line can
 // count this bank's two tricks.
@@ -134,16 +148,18 @@ await page.waitForTimeout(400)
 const cBefore = await st()
 const a4 = await roundTrip('ArrowRight', { flick: true })
 const flipWins = await shout('KICKFLIP!')
-const spinQuiet = !await shout('SPIN!', 500)   // the losing word never gets the slot
-r.check('when spin and flip pay the SAME bank the composed line is spoken by the deeper verb — the callout ends on KICKFLIP! (spin pays first, flip takes the single slot) while the spin banks its own 40 and stands in the chain apart. This lip bank can stack its own amplitude tier/revert beside them — at THIS bank those words ride the msg toast, NOT the shout: the slot is hot and slice 127\'s landing family never overwrites a word already lit, which is the family rule working from the other side',
-    a4.dark && flipWins && spinQuiet && a4.land
-    && a4.land.chain - cBefore.chain >= 2 && a4.land.chainPts - cBefore.chainPts >= 140
-    && !await shout('BIG AIR!', 300) && !await shout('MEGA AIR!', 300) && !await shout('REVERT!', 300),
-    `dark=${a4.dark} flip=${flipWins} spinQuiet=${spinQuiet} chain=${cBefore.chain}→${a4.land.chain} pts=${cBefore.chainPts}→${a4.land.chainPts}`)
+const spinVoiced = await shout('SPIN!', 500)   // #10865: the stack lists both — no slot to win
+r.check('when spin and flip pay the SAME bank the stack speaks BOTH — KICKFLIP! and SPIN! each get their own entry (#10865 retired the single slot, no word overwrites another) while the spin banks its own 40 and stands in the chain apart (chain +2, pts +140 at this bank)',
+    a4.dark && flipWins && spinVoiced && a4.land
+    && a4.land.chain - cBefore.chain >= 2 && a4.land.chainPts - cBefore.chainPts >= 140,
+    `dark=${a4.dark} flip=${flipWins} spin=${spinVoiced} chain=${cBefore.chain}→${a4.land.chain} pts=${cBefore.chainPts}→${a4.land.chainPts}`)
 
-// ── 4) honest silence outside the vocabulary — the manual PAYS (manualPts
-// climbs while it holds) but it is not a shout word: no MANUAL! ever reaches
-// the callout. The grace is 0.22 s and a CDP keystroke round trip eats a third
+// ── 4) the manual speaks its rung too — it PAYS (manualPts climbs while it
+// holds) and the manual family joined the shout's vocabulary in slice 130, so
+// a plain manual (no steering) releases as Manual and the corner stack says
+// MANUAL!. (Slice 122 wrote this leg when the manual sat outside the word set;
+// #10865 moves the names to the stack — the word set is no longer "air-naming
+// only".) The grace is 0.22 s and a CDP keystroke round trip eats a third
 // of it, so arm inside ONE evaluate — read the live countdown and set the same
 // keysRef the real handler fills (grindspindrive's sanctioned delivery fallback)
 // on the very read that sees the window open.
@@ -167,10 +183,10 @@ try {
     ptsSeen = (await st()).manualPts || 0
 } catch { /* recorded below */ }
 await page.evaluate(() => window.__grindTest.release('Space'))
-const manualQuiet = !await shout('MANUAL!', 800)
-r.check('the manual stays out of the shout — it pays (manual arms off the landing grace and manualPts climbs) yet the callout never says MANUAL!: the word set is the air-naming family only',
-    setup.land && armed && manualOn && ptsSeen > 0 && manualQuiet,
-    `armed=${armed} manual=${manualOn} pts=${ptsSeen} quiet=${manualQuiet}`)
+const manualVoiced = await manualSpoken(800)
+r.check('the manual speaks its rung too — it pays (manual arms off the landing grace and manualPts climbs), releases as a plain manual, and the corner stack says MANUAL! (the manual family joined the shout\'s vocabulary in slice 130; #10865 moved the names to the stack — the word set is no longer "air-naming only")',
+    setup.land && armed && manualOn && ptsSeen > 0 && manualVoiced,
+    `armed=${armed} manual=${manualOn} pts=${ptsSeen} word=${manualVoiced}`)
 
 await page.screenshot({ path: `${process.env.OUT_DIR || '.'}/spin-live.png` })
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))

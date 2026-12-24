@@ -4,11 +4,11 @@
 // proves the words reach the PLAYER: it opens the page as a visitor does —
 // ?seed=7&style=10 — and watches the real attract ride with real sound running.
 // The corner chip must name LOOP 1/13 · BIG, the board must OLLIE, and the shout
-// must be the tier's OWN words — "BIG AIR!" — on the callout, verbatim (plus
+// must be the tier's OWN words — "BIG AIR!" — in the corner stack, verbatim (plus
 // Revert! at landing). The words must not be the spin's (Spin 360!) nor the
 // mega's (MEGA AIR!) — the tier family's middle word is spoken here and nowhere
-// else in the plate. Shouts burn 1.1 s and the ride outlasts them, so the leg
-// SAMPLES through the loop and collects every word, never waiting on a word
+// else in the plate. The words ride the stack while the line is unbanked, so the
+// leg SAMPLES through the loop and collects every word, never waiting on a word
 // after the ride. Advisory, like every browser leg.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
@@ -26,9 +26,12 @@ const chip = () => page.evaluate(() => {
     const el = document.querySelector('[data-q="attract-style"]')
     return el ? { txt: el.textContent, op: Number(el.style.opacity) } : null
 })
-const callout = () => page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return el && parseFloat(el.style.opacity || '0') > 0 ? el.textContent : null
+// #10865 — the names live in the corner stack now (data-q="trickstack"): one
+// row per paid name, the container's opacity is the stack's. Exact per row.
+const stackWords = () => page.evaluate(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return []
+    return Array.from(el.children).map((c) => c.textContent).filter((t) => !/^\+\d+$/.test(t))
 })
 
 let style0 = -1, chip0 = null
@@ -51,8 +54,7 @@ const deadline = Date.now() + 45_000
 while (Date.now() < deadline) {
     const s = await st()
     if (s.air) everAir = true
-    const c = await callout()
-    if (c !== null) seen.add(c)
+    for (const t of await stackWords()) seen.add(t)
     // #3941 slice 131 fix: this hook exposes `air` (stateOf), not `airborne` —
     // the stale read kept everAir false, so the loop ran the whole window and
     // could catch a following loop's shouts once the plate grew past BIG. Read
@@ -60,7 +62,7 @@ while (Date.now() < deadline) {
     if (everAir && !s.air && !s.grinding && !s.manual && !s.wallPlant && seen.has('REVERT!')) break
     await page.waitForTimeout(50)
 }
-r.check('the shout on the cabinet is the BIG AIR tier, verbatim — the callout speaks BIG AIR! (the tier family\'s middle word at rise 1.30, driven by the gap pop at the line) and Revert! at landing (#3941 slice 129)',
+r.check('the shout on the cabinet is the BIG AIR tier, verbatim — the corner stack speaks BIG AIR! (the tier family\'s middle word at rise 1.30, driven by the gap pop at the line) and Revert! at landing (#3941 slice 129, #10865)',
     seen.has('BIG AIR!') && seen.has('REVERT!'),
     `seen=${[...seen].join('|') || 'nothing'}`)
 r.check('one word at the pop — the tier rides UNCOMPANIED on the board: the ride that says BIG AIR! does NOT say Spin 360! or MEGA AIR! or BOARDSLIDE! (the rot ≡ 0 discipline, witnessed by the ear) (#3941 slice 129)',

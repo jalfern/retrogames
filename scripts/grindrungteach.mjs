@@ -26,9 +26,12 @@ const chip = () => page.evaluate(() => {
     const el = document.querySelector('[data-q="coach"]')
     return el ? { txt: el.textContent, op: Number(el.style.opacity) } : null
 })
-const callout = () => page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return el && parseFloat(el.style.opacity || '0') > 0 ? el.textContent : null
+// #10865 — the names live in the corner stack now (data-q="trickstack"): one
+// row per paid name, the container's opacity is the stack's. Exact per row.
+const stackWords = () => page.evaluate(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return []
+    return Array.from(el.children).map((c) => c.textContent).filter((t) => !/^\+\d+$/.test(t))
 })
 
 // ── 1) the visitor opens on the RUNG loop, keys untouched
@@ -64,10 +67,11 @@ while (Date.now() < deadline) {
         rungTarget = s.manualTarget
     }
     if (rungSeen && s.manual && Math.abs(s.manualTarget || 0) >= 720 && hint !== 'rung') { capClosed = true; capAt = s.manualTarget }
-    const c = await callout()
-    if (c && /^MANUAL 720!/.test(c) && !banked) banked = true
+    const words = await stackWords()
+    const shoutRow = words.find((t) => /^MANUAL 720!/.test(t)) || null
+    if (shoutRow && !banked) banked = true
     if (banked) {
-        if (c && /^MANUAL 720!/.test(c)) bankShout = c
+        if (shoutRow) bankShout = shoutRow
         maskRung = maskRung || (s.coach && s.coach.demo ? s.coach.demo.seen.rung === 1 : false)
         if (hint === 'rung') demoHintAfterBank = false
     }

@@ -4,13 +4,14 @@
 // The Node laws pin the cabinet rule; this leg proves the page: a cross-line ollie
 // onto the plaza rail shouts BOARDSLIDE! at the latch (mid-air dark — read =
 // commit); a parallel approach shouts 50-50!; a held-B lip grab releases into
-// FEEBLE! on the callout; a kickflip INTO the rail pays flick-then-grind, so the
-// freshest verb owns the single slot (BOARDSLIDE! speaks, KICKFLIP! never gets
-// it, the flick still banks its own points); and the roof keeps its #3233 voice —
-// the word the roof rail pays stays suppressed while ROOF GRIND! owns the moment.
-// The shout burns 1.1 s and the ride-out outlasts it, so every word is caught by
-// SAMPLING the callout through the whole leg, not by waiting on it after.
-// Zero page errors; assert the state wire and the callout element, not pixels.
+// FEEBLE! in the stack; a kickflip INTO the rail pays flick-then-grind, and
+// #10865 retired the single slot — the corner stack lists EVERY paid name, so
+// KICKFLIP! AND BOARDSLIDE! each get their own entry (the flick still banks its
+// own points); and the roof keeps its #3233 voice — the word the roof rail pays
+// stays suppressed while ROOF GRIND! owns the moment. The word rides the corner
+// stack while the line is unbanked, so every word is caught by SAMPLING the stack
+// through the whole leg, not by waiting on it after.
+// Zero page errors; assert the state wire and the stack element, not pixels.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
@@ -22,20 +23,25 @@ const errors = []
 page.on('pageerror', (e) => { errors.push(String(e)) })
 
 const st = () => page.evaluate(() => window.__grindTest.state())
-const litText = () => page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return el && parseFloat(el.style.opacity || '0') > 0 ? el.textContent : null
+// #10865 — the names live in the corner stack now (data-q="trickstack"): one
+// row per paid name, the container's opacity is the stack's (1 while the line
+// is unbanked, 0 once it banks or the screen leaves). Exact per row — the old
+// callout law (the word verbatim, or it never spoke) survives the move.
+const litWords = () => page.evaluate(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return []
+    return Array.from(el.children).map((c) => c.textContent).filter((t) => !/^\+\d+$/.test(t))
 })
 const dark = () => page.waitForFunction(() => {
-    const el = document.querySelector('[data-q="callout"]')
+    const el = document.querySelector('[data-q="trickstack"]')
     return !el || !(parseFloat(el.style.opacity || '0') > 0)
 }, null, { timeout: 3500 }).then(() => true).catch(() => false)
 
 // plaza ground sits at y 0; the roof deck at ROOF_Y = 2.5
 const pY = (x, z) => (x <= -4 && x >= -32 && z >= 13.6 && z <= 15 ? 2.5 : 0)
 
-// One rail approach, real keys. Samples the callout through the whole leg (the
-// 1.1 s burn dies while the ride-out is still running, so waiting after the leg
+// One rail approach, real keys. Samples the corner stack through the whole leg (the
+// word rides the stack while the line is unbanked, so waiting after the leg
 // would miss its own word). The grind ride-out is ridden out BEFORE returning:
 // the rail lock pins x/z to the line every tick — teleporting mid-grind drags
 // the pose back and the next pop is wasted.
@@ -53,8 +59,7 @@ const railLeg = async ({ x, z, heading, speed, flick = false, grabMs = 0, expect
     const seen = new Set()
     const sample = async () => {
         if (expect === null) return
-        const t = await litText()
-        if (t !== null) seen.add(t)
+        for (const t of await litWords()) seen.add(t)
     }
     await page.evaluate((p) => window.__grindTest.teleport(p), { x, z, y: pY(x, z), heading, speed, vy: 0 })
     await page.waitForTimeout(80)   // settle, but pop NEAR the pose — the crossing window is ~0.5 s
@@ -63,7 +68,7 @@ const railLeg = async ({ x, z, heading, speed, flick = false, grabMs = 0, expect
     try {
         await page.waitForFunction(() => window.__grindTest.state().air, null, { timeout: 2500 })
     } catch { /* the pop itself is judged by the grind wait below */ }
-    if ((await litText()) !== null) darkMid = false         // mid-air must be wordless
+    if ((await litWords()).length > 0) darkMid = false         // mid-air must be wordless
     if (flick) {
         await page.keyboard.down('KeyB')             // the flick asks IN the air (grindflipdrive's order)
         try { await page.waitForFunction(() => window.__grindTest.state().airFlip, null, { timeout: 1200 }) } catch {}
@@ -111,42 +116,42 @@ r.check('the run starts from the attract with a real key', true)
 
 // ── 1) THE RAIL WORD — a cross-line ollie onto the plaza rail shouts BOARDSLIDE!
 const L1 = await railLeg({ x: -12.5, z: -2, heading: 0, speed: 6, expect: 'BOARDSLIDE!' })
-r.check('the rail shouts its name — a cross-line ollie latches the plaza rail and the callout says BOARDSLIDE! verbatim at the latch (trick:Boardslide, slice-3 bytes); mid-air the channel stayed dark (#5020 read = commit, #3941 slice 123)',
+r.check('the rail shouts its name — a cross-line ollie latches the plaza rail and the corner stack says BOARDSLIDE! verbatim at the latch (trick:Boardslide, slice-3 bytes); mid-air the channel stayed dark (#5020 read = commit, #3941 slice 123, #10865)',
     L1.grinding && L1.darkMid && L1.got,
     `grind=${L1.grinding} dark=${L1.darkMid} shout=${L1.got} seen=${L1.seen}`)
 
 // ── 2) THE PARALLEL WORD — approach along the rail line: 50-50!
 const L2 = await railLeg({ x: -13, z: -5.2, heading: Math.atan2(8, 10), speed: 6, expect: '50-50!' })
-r.check('the parallel latch shouts its own word — an approach along the rail line pays trick:50-50 and the callout says 50-50! (the angle ternary\'s first branch gets its own shout)',
+r.check('the parallel latch shouts its own word — an approach along the rail line pays trick:50-50 and the corner stack says 50-50! (the angle ternary\'s first branch gets its own shout)',
     L2.grinding && L2.got,
     `grind=${L2.grinding} shout=${L2.got} seen=${L2.seen}`)
 
 // ── 3) THE LIP GRAB — hold B on the rail, release past the commit floor: FEEBLE!
 const L3 = await railLeg({ x: -12.5, z: -2, heading: 0, speed: 6, grabMs: 450, expect: 'FEEBLE!' })
-r.check('the held lip grab shouts on release — B past the commit floor pays trick:Feeble and the callout says FEEBLE! (the travel-signed grab name rides the same paid-event site)',
+r.check('the held lip grab shouts on release — B past the commit floor pays trick:Feeble and the corner stack says FEEBLE! (the travel-signed grab name rides the same paid-event site)',
     L3.grinding && L3.held && L3.got,
     `grind=${L3.grinding} held=${L3.held} shout=${L3.got} seen=${L3.seen}`)
 
-// ── 4) THE SINGLE SLOT TAKES THE RAIL WORD — kickflip INTO the rail: the
-// latch bank pays the flick first, then the grind name, so the freshest verb
-// owns the callout. KICKFLIP! never gets the slot (the pump overwrites the name
-// before the frame writes — the sampler must see only the rail word); the flick
-// banks its own points beside the grind (raw 80 + 100 ≥ 170, the chain gains
-// the flick name — Boardslide already stands in the chain from leg 1, unique).
+// ── 4) THE STACK TAKES BOTH WORDS — kickflip INTO the rail: the latch bank
+// pays the flick first, then the grind name (tryLatch pays grab → spin → flip
+// → grind). #10865 retired the single slot: the corner stack lists EVERY paid
+// name, so KICKFLIP! AND BOARDSLIDE! each get their own entry — the freshest
+// verb no longer overwrites the earlier one. The flick still banks its own points
+// beside the grind (raw 80 + 100 ≥ 170, the chain gains the flick name).
 const cBefore = await st()
 const L4 = await railLeg({ x: -12.5, z: -2, heading: 0, speed: 6, flick: true, expect: 'BOARDSLIDE!' })
-const kickQuiet = !L4.seen.includes('KICKFLIP!')
+const bothVoiced = L4.seen.includes('BOARDSLIDE!') && L4.seen.includes('KICKFLIP!')
 const after4 = await st()
-r.check('when a flip and the rail pay the SAME latch the freshest verb speaks — the callout says BOARDSLIDE! and KICKFLIP! never gets the slot (tryLatch pays grab → spin → flip → grind), while the flick still banks its own points beside the grind',
-    L4.grinding && L4.got && kickQuiet
+r.check('when a flip and the rail pay the SAME latch the stack speaks BOTH — KICKFLIP! and BOARDSLIDE! each get their own entry (tryLatch pays grab → spin → flip → grind; #10865 retired the single slot, no overwrite), while the flick still banks its own points beside the grind',
+    L4.grinding && L4.got && bothVoiced
     && after4.chainPts - cBefore.chainPts >= 170 && after4.chain - cBefore.chain >= 1,
-    `grind=${L4.grinding} slide=${L4.got} kickQuiet=${kickQuiet} chain=${cBefore.chain}→${after4.chain} pts=${cBefore.chainPts}→${after4.chainPts} seen=${L4.seen}`)
+    `grind=${L4.grinding} slide=${L4.got} both=${bothVoiced} chain=${cBefore.chain}→${after4.chain} pts=${cBefore.chainPts}→${after4.chainPts} seen=${L4.seen}`)
 
-// ── 5) THE ROOF KEEPS ITS VOICE — #3233: the roof line has its own callout,
+// ── 5) THE ROOF KEEPS ITS VOICE — #3233: the roof line has its own moment,
 // so the 50-50 word the roof coping pays stays suppressed at the latch.
 const L5 = await railLeg({ x: -18, z: 14.0, heading: 0, speed: 6, expect: 'ROOF GRIND!' })
 const railQuiet = !L5.seen.includes('50-50!') && !L5.seen.includes('BOARDSLIDE!')
-r.check('the roof keeps its voice — an ollie onto the roof coping latches the roof rail (the sim pays its 50-50 word on the wire) yet the callout reads ROOF GRIND!, never a trick word: the guard suppresses words paid while riding the roof (#3233 doctrine intact)',
+r.check('the roof keeps its voice — an ollie onto the roof coping latches the roof rail (the sim pays its 50-50 word on the wire) yet the corner stack reads ROOF GRIND!, never a trick word: the guard suppresses words paid while riding the roof (#3233 doctrine intact, #10865)',
     L5.grinding && L5.got && railQuiet,
     `grind=${L5.grinding} roof=${L5.got} railQuiet=${railQuiet} seen=${L5.seen}`)
 

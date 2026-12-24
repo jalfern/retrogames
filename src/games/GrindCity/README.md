@@ -17599,18 +17599,28 @@ trusted touch taps on the menu and the pad; zero page errors on every leg):
   portrait + landscape tap-card-7 → RUN 7 → STAGE 7/14 · DOCKS in play;
   desktop ArrowDown still cycles; fade law intact for the coach card and the
   rest of the cluster through the flight).
-- **OPEN: the trick shout covers the view's centre at the commit moment.**
-  Every trick names itself in a large shout across the middle of the view
-  (desktop ~32% height, phone ~46%, `data-q="callout"`) for about a second and
-  then vanishes — captured mid-line at ticks 700 and 1009 — while the player's
-  eyes are on exactly that band (the landing, the line ahead). All five
-  reference clips keep trick text in the corners and never cover the line
-  (`level-college-line.mp4`: the chain names accumulate bottom-right, "FS
-  Boardslide ✧ Inward Heelflip ✧ Manual"). The fix should move trick names to a
-  corner stack that ACCUMULATES while the line is unbanked (the links already
-  earned stay listed until bank or bail), keep the newest name's pop, and
-  leave the callout serving the other centre messages (bails, dare kicks,
-  stage cards).
+- **BUILT (#10865): the trick shout left the view's centre — a corner stack
+  accumulates the line while it's unbanked.** The gap it closed: every trick
+  named itself in a large shout across the middle of the view (desktop ~32%
+  height, phone ~46%, `data-q="callout"`) for about a second and then vanished
+  — captured mid-line at ticks 700 and 1009 — while the player's eyes were on
+  exactly that band (the landing, the line ahead). All five reference clips keep
+  trick text in the corners and never cover the line (`level-college-line.mp4`:
+  the chain names accumulate bottom-right, "FS Boardslide ✧ Inward Heelflip ✧
+  Manual"). The fix shipped: trick names now ride a corner stack
+  (`data-q="trickstack"`) that ACCUMULATES every paid name while the line is
+  unbanked (the links already earned stay listed until bank or bail), keeps the
+  newest name's pop, and the callout element stays mounted for the other centre
+  messages (bails, dare kicks, stage cards). **Honest deviations from the
+  reference:** the stack sits TOP-LEFT, not bottom-right — bottom-right is this
+  cabinet's phone-pad zone and desktop tell column, so the corner the reference
+  uses is occupied here; the stack caps at 6 visible entries with a dim `+N` pill
+  past that (the clips show unbounded accumulation — a long line would overrun
+  the view); and the old landWord "first-paid speaks" guard is RETIRED (it
+  arbitrated the one centre shout — the stack lists every paid name, so a Spin
+  landing with Revert stacks BOTH). The roof's quiet law stands: a word paid
+  WHILE RIDING the roof stays quiet, ROOF GRIND! owns the moment (in the stack
+  now).
 - **OPEN: the plaza's mid-band is empty floor.** Between the furniture ring
   (rails, planters, kiosks, lamps) and the skyline ring the band is bare
   concrete to the horizon (ticks 14/700/1009). The fifth clip is the bar for

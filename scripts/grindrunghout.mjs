@@ -3,12 +3,13 @@
 // sim has always paid the manual ladder (slice 38) and the cabinet has always
 // shouted rung names at the bank (slice 130) — what no loop ever did was TURN
 // one. v11 RUNG holds steer while the tail is down and the ladder climbs to its
-// 720° ceiling; the release banks Manual720 and the callout says MANUAL 720!.
-// This leg opens the page as a visitor does — ?seed=7&style=11 — and watches:
-// the corner chip names LOOP 1/13 · RUNG, the shout sequence is MANUAL 720!
-// then REVERT!, and no spin/tier word steals the ride. The bot says what the
-// bot pays (#5018) — here it also SPINS what it shouts. Sample through the
-// burn (shouts last 1.1 s), never wait on a word. Advisory, like every leg.
+// 720° ceiling; the release banks Manual720 and the corner stack says
+// MANUAL 720! +SPEED. This leg opens the page as a visitor does —
+// ?seed=7&style=11 — and watches: the corner chip names LOOP 1/13 · RUNG, the
+// stack words are MANUAL 720! +SPEED then REVERT!, and no spin/tier word steals
+// the ride. The bot says what the bot pays (#5018) — here it also SPINS what it
+// shouts. Sample through the ride (the word rides the stack while the line is
+// unbanked), never wait on a word. Advisory, like every leg.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
@@ -25,9 +26,12 @@ const chip = () => page.evaluate(() => {
     const el = document.querySelector('[data-q="attract-style"]')
     return el ? { txt: el.textContent, op: Number(el.style.opacity) } : null
 })
-const callout = () => page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return el && parseFloat(el.style.opacity || '0') > 0 ? el.textContent : null
+// #10865 — the names live in the corner stack now (data-q="trickstack"): one
+// row per paid name, the container's opacity is the stack's. Exact per row.
+const stackWords = () => page.evaluate(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return []
+    return Array.from(el.children).map((c) => c.textContent).filter((t) => !/^\+\d+$/.test(t))
 })
 
 let style0 = -1, chip0 = null
@@ -58,12 +62,11 @@ while (Date.now() < deadline) {
         everManual = true
         if (s.manualName) chipNames.add(s.manualName)
     }
-    const c = await callout()
-    if (c !== null) seen.add(c)
+    for (const t of await stackWords()) seen.add(t)
     if (everManual && !s.manual && seen.has('MANUAL 720! +SPEED') && seen.has('REVERT!')) break
     await page.waitForTimeout(50)
 }
-r.check('the rung rides the callout — the twelfth rider turns the ladder WHOLE, banks Manual720 and the callout speaks MANUAL 720! +SPEED verbatim (chip vocabulary, space included, plus slice-136\'s honest payoff tail — the rung that spat the board out says so), then Revert! at the far coping (#3941 slice 131, tail #3941 slice 136)',
+r.check('the rung rides the corner stack — the twelfth rider turns the ladder WHOLE, banks Manual720 and the stack speaks MANUAL 720! +SPEED verbatim (chip vocabulary, space included, plus slice-136\'s honest payoff tail — the rung that spat the board out says so), then Revert! at the far coping (#3941 slice 131, tail #3941 slice 136, #10865)',
     everManual && seen.has('MANUAL 720! +SPEED') && seen.has('REVERT!'),
     `manual=${everManual} seen=${[...seen].join('|') || 'nothing'}`)
 r.check('the shout is the rung it paid — the ride that says MANUAL 720! +SPEED never asks for words it did not bank: no Spin 360!, no tier word (BIG/MEGA AIR!), no boardslide family on this loop, and no bare +SPEED word standing without its rung (#3941 slice 131, tail discipline #3941 slice 136)',

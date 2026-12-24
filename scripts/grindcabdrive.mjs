@@ -3,8 +3,8 @@
 // THPS (PS1, 1999) never exits fakie silently: the completed 180 that
 // straightens the board is a HALFCAB and the game prints it. Here the browser
 // rides the genre's round trip: a steered 180 lands fakie (SWITCH! — slice 3),
-// the next steered 180 straightens — and the page shouts HALFCAB! on the paid
-// callout (slice 121), while mid-air the ask stayed silent (read = commit,
+// the next steered 180 straightens — and the page shouts HALFCAB! in the corner
+// stack (slice 121, #10865), while mid-air the ask stayed silent (read = commit,
 // #5020). With a flick riding the exit the word composes into ONE name:
 // HALFCAB KICKFLIP!. Steer releases BEFORE the half-turn boundary on purpose:
 // slice 37's hold-extension would grow the ask to 360, and a 360 is a full
@@ -22,12 +22,17 @@ page.on('pageerror', (e) => { errors.push(String(e)) })
 const st = () => page.evaluate(() => window.__grindTest.state())
 const grounded = () => page.waitForFunction(() => { const s = window.__grindTest.state(); return s.phase === 'play' && !s.air }, null, { timeout: 8000 })
 const FLAT = { x: -4, z: 6, y: 0, heading: Math.PI / 2, speed: 10, vy: 0 }
+// #10865 — the names live in the corner stack now (data-q="trickstack"): one
+// row per paid name, the container's opacity is the stack's. shout() is exact
+// per row (the old callout law: the word verbatim, or it never spoke); the dark
+// check is the stack empty (it banks with the line, faster than the old 1.1 s burn).
 const shout = (text, ms = 4000) => page.waitForFunction((t) => {
-    const el = document.querySelector('[data-q="callout"]')
-    return !!el && el.textContent === t && parseFloat(el.style.opacity || '0') > 0
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return false
+    return Array.from(el.children).some((c) => c.textContent === t)
 }, text, { timeout: ms }).then(() => true).catch(() => false)
 const calloutDark = () => page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
+    const el = document.querySelector('[data-q="trickstack"]')
     return !el || !(parseFloat(el.style.opacity || '0') > 0)
 })
 
@@ -71,14 +76,14 @@ r.check('the run starts from the attract with a real key', true)
 // ── 1) INTO SWITCH — the regular 180 stays nameless (bytes slice 3)
 const a1 = await roundTrip('ArrowRight')
 const toSwitch = a1.land && a1.land.stance === 'switch'
-r.check('a steered 180 lands fakie — the board is SWITCH (slice 3) — and mid-air the callout stayed dark: no word before the landing commits (#5020 read = commit)',
+r.check('a steered 180 lands fakie — the board is SWITCH (slice 3) — and mid-air the stack stayed dark: no word before the landing commits (#5020 read = commit, #10865)',
     toSwitch && a1.dark, `stance=${a1.land && a1.land.stance} dark=${a1.dark}`)
 
 // ── 2) THE WORD — straighten the stance and the game prints it
 const a2 = await roundTrip('ArrowRight')
 const shouted = await shout('HALFCAB!')
 const straight = a2.land && a2.land.stance === 'regular'
-r.check('the same-steer 180 straightens the stance AND the bank shouts HALFCAB! — the spin exits switch under its genre name, verbatim on the callout, fired from the paid event only (#3941 slice 121)',
+r.check('the same-steer 180 straightens the stance AND the bank shouts HALFCAB! — the spin exits switch under its genre name, verbatim in the corner stack, fired from the paid event only (#3941 slice 121, #10865)',
     straight && shouted, `stance=${a2.land && a2.land.stance} shout=${shouted}`)
 
 // ── 3) THE COMPOSED WORD — a flick riding the exit is ONE name
