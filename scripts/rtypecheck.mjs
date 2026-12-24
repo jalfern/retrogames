@@ -3724,6 +3724,39 @@ const hudClearRow = (src) => {
         hudClearRow(artSrc), `clean=${hudClearRow(artSrc)}`)
 }
 
+// ---------------------------------------- #scout29 the gear row never fuses ---
+{
+    // Scout round 29 (#10636): the gear row used to ride fixed columns — a
+    // full bit chain printed SHIELD (246..286) under the purse's B (284..288),
+    // the glyphs sharing columns so the row read as one fused token; and a
+    // charge arm holding two orbs + the M pod sat the amber bead (147..151)
+    // inside the gauge's first box (150..158). gearRowInk now lays every token
+    // out by its own measured ink; this law reads the SAME function the draw
+    // calls and proves no two tokens share a column however the load stacks.
+    const { gearRowInk } = await import('../src/games/RType/art.js')
+    const INK = { opt: 4, bead: 4, gauge: 8, bit: 7, shield: 41, b: 5, spark: 4 }
+    const PURSE_X = 284 // the B glyph's column in drawHud — the cluster stays clear of it
+    const sparks = [292, 299, 306].map((x) => [x, x + INK.spark])
+    for (const weapon of ['vulcan', 'laser', 'wave', 'double']) {
+        const g = gearRowInk(weapon, 2, true, 4) // the heaviest load: two orbs + M pod + full chain
+        const spans = []
+        for (const x of g.optX) spans.push([x, x + INK.opt])
+        if (g.beadX >= 0) spans.push([g.beadX, g.beadX + INK.bead])
+        for (const x of g.gaugeX) spans.push([x, x + INK.gauge])
+        for (const x of g.bitX) spans.push([x, x + INK.bit])
+        if (g.shieldX >= 0) spans.push([g.shieldX, g.shieldX + INK.shield])
+        spans.push([PURSE_X, PURSE_X + INK.b], ...sparks)
+        let clear = g.end < PURSE_X - 2
+        let worst = ''
+        for (let i = 0; i + 1 < spans.length; i++) {
+            const gap = spans[i + 1][0] - spans[i][1]
+            if (gap < 2) { clear = false; worst = `gap ${gap} @col ${spans[i][0]}` }
+        }
+        r.check(`#scout29 the gear row never fuses (${weapon} + two orbs + M pod + full chain): every token keeps clear columns and the cluster stays off the purse`,
+            clear, `end=${g.end} purse=${PURSE_X}${worst ? ' ' + worst : ''}`)
+    }
+}
+
 // --------------------------------------------- #7360 the loop escalates ----
 {
     // loop 0 IS the base table — the mapping the stage has always run

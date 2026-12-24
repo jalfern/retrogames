@@ -37,7 +37,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 477 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate)
+node scripts/rtypecheck.mjs       # sim + browser: 525 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate, #scout29 the gear row never fuses)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf` + `route-deaf` + `bridge-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -485,6 +485,38 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   the hash mix and the sealed hide (fire clanks whole, bombs chip through).
 
 ## Honest gaps (S5+)
+
+Scout notes (SCOUT R-TYPE rotation #29, #10636, slot e, 2026-12-23): played
+as a player on three live legs — desktop 1280x720 on real keys (a 14 s
+attract dwell over the living colony, then an organic run: seat one's three
+lives burned in the opening pocket and the CPU wing carried Phase-1 to the
+gape and the fork portal, Phase-2's cores under the wing's fire, both pools
+burning twice and the CONTINUE card taken by a stray fire-tap — the cabinet's
+any-key law, the run scoring 28 050) — plus a fixture tour of every surface a
+player reaches (the arm family, the force pod, the bit chain and its shield,
+all three hearts, the taken road's gate, the beyond) — and both phone legs on
+real CDP touch (390x844 portrait rode the wing through a PHASE-1 kill into
+leg 2 and tapped the CONTINUE card down; 844x390 landscape played its own run;
+the pad's five directions, the FIRE taps and holds and the WEAR/THROW/BOMB/
+POD/FIRE chips all landed on both). Zero pageerrors on every leg. The
+fresh-eyes find was the gear row itself: on fixed columns the bottom HUD row
+fused its tokens — a full bit chain printed SHIELD (columns 246..286) under
+the purse's B (284..288), the glyphs sharing columns so the row read as one
+fused word, and a charge arm holding two orbs plus the M pod sat the amber
+bead inside the gauge's first box (150..158). Both were photographed on
+desktop (the fused row rides every frame of the boss legs) and derived from
+the draw for the phone's smaller gear row. **Built this round:** the gear row
+now lays out by one measured cursor (`gearRowInk` — every token advances by
+its own ink, the purse stays pinned at the right edge), and four new laws read
+the same function the draw calls: on the heaviest load, on every arm, no two
+tokens share a column and the cluster stays clear of the purse. Ruled out by
+play and code: the BEYOND banner's dim frame (the banner blinks 12 bright /
+8 dim ticks — the photo caught the dim phase, not a contrast gap); the BOMB
+chip reading flat on the phone legs (the death-window purse gate, rounds
+23/24's law); the portrait black band above the field (the #9183 fit law — a
+320x224 field on 390 px glass is width-bound and its bottom rides the pad
+band by law); the continue card's wording (wording is out of the scout
+mandate). Found: 1. Measured: 525/525.
 
 Scout notes (SCOUT R-TYPE rotation #28, #10609, slot e, 2026-12-23): the
 arrival-law hunt — legs that went deep instead of wide. Desktop (1280x720,

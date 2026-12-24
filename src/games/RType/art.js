@@ -2055,6 +2055,40 @@ export function drawBlast(ctx, bl, camX) {
     }
 }
 
+// #scout29 — the gear row lays out by a measured cursor, never by fixed
+// columns. Every token advances the cursor by its own ink, so no two tokens
+// share a column however the load stacks: on fixed columns a full bit chain
+// printed SHIELD under the purse's B (the glyphs shared columns 284-285, the
+// row read as one fused token) and a charge arm holding two orbs plus the M
+// pod sat the amber bead inside the gauge's first box. The purse (B + sparks)
+// stays pinned at the right edge; this returns where each token rides and
+// where the left cluster's ink ends, so the draw and the harness law read the
+// same numbers.
+export function gearRowInk(weapon, optN, hasM, nBits) {
+    const wl = weapon === 'wave' ? 'WAVE' : weapon === 'laser' ? 'LASER' : weapon === 'double' ? 'DOUBLE' : 'VULCAN'
+    const gauged = weapon === 'wave' || weapon === 'laser' || weapon === 'vulcan'
+    let x = 90 + textWidth(wl) + 8
+    const optX = []
+    for (let i = 0; i < optN; i++) { optX.push(x); x += 7 }
+    const beadX = hasM ? x : -1
+    if (hasM) x += 7
+    const gaugeX = []
+    if (gauged) { x += 3; for (let i = 0; i < 3; i++) { gaugeX.push(x); x += 10 } x += 1 }
+    const bitX = []
+    for (let i = 0; i < nBits; i++) { bitX.push(x); x += 10 }
+    x += 2
+    const shieldX = nBits === 4 ? x : -1
+    if (shieldX >= 0) x += textWidth('SHIELD') + 4
+    // the first column past the left cluster's ink (purse B rides at 284)
+    const end = shieldX >= 0 ? shieldX + textWidth('SHIELD')
+        : bitX.length ? bitX[bitX.length - 1] + 7
+        : gaugeX.length ? gaugeX[gaugeX.length - 1] + 8
+        : beadX >= 0 ? beadX + 4
+        : optX.length ? optX[optX.length - 1] + 4
+        : 90 + textWidth(wl)
+    return { wl, optX, beadX, gaugeX, bitX, shieldX, end }
+}
+
 export function drawHud(ctx, gs) {
     drawText(ctx, '1UP', 8, 8, (gs.tick % 50) < 36 ? '#e03030' : '#601010')
     drawText(ctx, String(gs.score).padStart(7, '0'), 44, 8, '#f0f0f0')
@@ -2080,21 +2114,24 @@ export function drawHud(ctx, gs) {
     else if (gs.ship.out && gs.wing && !gs.wing.out && gs.wing.lives > 0) {
         drawText(ctx, 'PILOT OUT', 8, H - 7, (gs.tick % 30) < 20 ? '#e03030' : '#701818')
     }
-    const wl = gs.ship.weapon === 'wave' ? 'WAVE' : gs.ship.weapon === 'laser' ? 'LASER' : gs.ship.weapon === 'double' ? 'DOUBLE' : 'VULCAN'
+    const optN = (gs.ship.opts || []).filter((o) => o.docked).length
+    // #scout29 the gear row rides one measured cursor (gearRowInk) — no two
+    // tokens share a column however the load stacks
+    const gear = gearRowInk(gs.ship.weapon, optN, !!gs.ship.missiles, gs.bits.length)
+    const wl = gear.wl
     const wcol = gs.ship.weapon === 'wave' ? '#37d0ff' : gs.ship.weapon === 'laser' ? '#ff5a7a' : '#9ac93c'
     drawText(ctx, wl, 90, H - 7, wcol)
     // #2919 option pips: one gold bead per docked orb, riding right behind
     // the arm word — the shield-guns stay readable in the middle of a fight
-    const optN = (gs.ship.opts || []).filter((o) => o.docked).length
-    for (let i = 0; i < optN; i++) {
+    for (let i = 0; i < gear.optX.length; i++) {
         ctx.fillStyle = ((gs.tick >> 3) % 4) === 0 ? '#fff2c0' : '#ffd870'
-        ctx.fillRect(90 + textWidth(wl) + 8 + i * 7, H - 5, 4, 4)
+        ctx.fillRect(gear.optX[i], H - 5, 4, 4)
     }
     // #8957 the M pod's arm: one amber bead behind the option beads — the
     // pair is aboard and riding the main shot
-    if (gs.ship.missiles) {
+    if (gear.beadX >= 0) {
         ctx.fillStyle = ((gs.tick >> 3) % 4) === 0 ? '#ffe0b0' : '#d88018'
-        ctx.fillRect(90 + textWidth(wl) + 8 + optN * 7, H - 5, 4, 4)
+        ctx.fillRect(gear.beadX, H - 5, 4, 4)
     }
     // #2919 the summon names itself at the score field, ember-style (#2906)
     if (gs.optAnn > 0) drawText(ctx, 'OPTIONS', 108, 8, ((gs.tick >> 2) % 2) ? '#ffd870' : '#7c5a10')
@@ -2118,12 +2155,12 @@ export function drawHud(ctx, gs) {
         }
     }
     // bit pips (S3): one diamond per chained drone; the full chain spells SHIELD
-    for (let i = 0; i < gs.bits.length; i++) {
-        const bx = 200 + i * 10, by = H - 6
+    for (let i = 0; i < gear.bitX.length; i++) {
+        const bx = gear.bitX[i], by = H - 6
         ctx.fillStyle = gs.bits.length === 4 ? '#7ad64a' : '#46a02a'
         ctx.fillRect(bx + 2, by, 4, 4); ctx.fillRect(bx + 1, by + 1, 6, 2); ctx.fillRect(bx + 3, by - 1, 2, 6)
     }
-    if (gs.bits.length === 4) drawText(ctx, 'SHIELD', 246, H - 7, (gs.tick % 40) < 28 ? '#7ad64a' : '#2c5018')
+    if (gear.shieldX >= 0) drawText(ctx, 'SHIELD', gear.shieldX, H - 7, (gs.tick % 40) < 28 ? '#7ad64a' : '#2c5018')
     // #8854 the bomb purse: one gold spark per bomb in the bank, riding the
     // gear row's right end — spent bombs stay as dark sockets, so the purse
     // is never a mystery (the second button the cabinet always carried)
@@ -2141,10 +2178,10 @@ export function drawHud(ctx, gs) {
         // trigger cannot loose
         const hot = gs.ship.weapon === 'laser'
         const warm = gs.ship.weapon === 'vulcan'
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < gear.gaugeX.length; i++) {
             const lit = gs.ship.charge >= [10, 25, 50][i]
             ctx.fillStyle = lit ? (i === 2 ? (hot ? '#ffe8ee' : warm ? '#ffd23c' : '#eaffff') : hot ? '#ff8aa0' : warm ? '#9ac93c' : '#8ae8ff') : hot ? '#40121e' : warm ? '#243410' : '#1c2c44'
-            ctx.fillRect(150 + i * 10, H - 7, 8, 7)
+            ctx.fillRect(gear.gaugeX[i], H - 7, 8, 7)
         }
     }
     // dual pools (S4): seat two keeps its tickets in a blue row under 1UP

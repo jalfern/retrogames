@@ -33,9 +33,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-23T22:40:00Z",
+    "last": "2026-12-24T06:19:53Z",
     "found": 1,
-    "note": "scout round 28 (#10609, slot e): the arrival-law hunt \u2014 desktop leg (attract + full campaign: legs 1-2-3, Dobkeratops, STAGE CLEAR 42650, loop 1, 19 deaths, 4 continues) and both phone legs on real CDP touch (portrait to PHASE-3 + STAGE CLEAR 137300, landscape 45100; zero pageerrors) played as a player; found the off-screen boss fight \u2014 every dreadnought's first window (maw gape, vent gape, first volley) opened before its hull entered frame, the desktop run cleared Phase-1 with the bio-ship never drawn \u2014 and shipped the arrival law (p1Awake/p2Awake/dkAwake) plus the #2951 fan-law split; found: 1.",
+    "note": "scout round 29 (#10636, slot e): played as a player - desktop leg (attract dwell over the living colony + a 150 s organic run: seat one's three lives burned in the opening pocket, the CPU wing carried Phase-1 to the gape and the fork portal, the CONTINUE card taken by a stray fire-tap per the any-key law) + a fixture tour of every surface a player reaches (the arm family, the force pod, the bit chain and its shield, all three hearts, the taken road's gate, the beyond) + both phone legs on real CDP touch (390x844 portrait rode the wing through a PHASE-1 kill into leg 2 and tapped CONTINUE down; 844x390 landscape played its own run; the pad's five directions, FIRE taps/holds and the WEAR/THROW/BOMB/POD/FIRE chips all landed; zero pageerrors on every leg); the fresh-eyes find was the gear row itself - on fixed columns the bottom HUD row fused its tokens (a full bit chain printed SHIELD at cols 246..286 under the purse's B at 284..288, the glyphs sharing columns; a charge arm holding two orbs plus the M pod sat the amber bead inside the gauge's first box) - and shipped the measured-cursor layout (gearRowInk: every token advances by its own ink, the purse pinned at the right edge) with four laws reading the same function the draw calls; ruled out by play + code: the BEYOND banner's dim frame (the banner blinks 12 bright / 8 dim ticks), the BOMB chip reading flat on the phone legs (the death-window purse gate, rounds 23/24), the portrait black band above the field (the #9183 fit law); found: 1.",
     "issues": [
       "#9996",
       "#10002",
@@ -52,7 +52,8 @@
       "#10439",
       "#10537",
       "#10582",
-      "#10609"
+      "#10609",
+      "#10636"
     ]
   },
   "Arkanoid": {
@@ -80,7 +81,7 @@
       "#10585",
       "#10607"
     ],
-    "note": "scout (SCOUT TIDAL RUSH round 16, #10607, slot d): three passes, zero pageerrors — desktop real-keys picker walk + Enter AND chip-click starts for all four modes, a full BAY SERIES season on the autopilot (THE CUT at race 2, points 7→28, GP COMPLETE crown), storm-front RACE, couch 2P split-screen with both riders on the real two-hand keyboard, phone 390×844 + 844×390 on real CDP touch (stick drag pays throttle 1.0, chips fire). Found: picker stack illegible over open water (BUILT: shadow + ink step + ledger backing) and one shared sprint meter straddling the 2P split seam — P2 rides blind. Ruled out: the pass-1 \"STUNT menu launches SERIES\" anomaly (scout trace error), C-on-series starting the race (any-key convention, verb row is race-gated), the dead-season ref leak (harness-only, filed #10610), the pass-2 phone no-pad (driver geometry)."
+    "note": "scout (SCOUT TIDAL RUSH round 16, #10607, slot d): three passes, zero pageerrors \u2014 desktop real-keys picker walk + Enter AND chip-click starts for all four modes, a full BAY SERIES season on the autopilot (THE CUT at race 2, points 7\u219228, GP COMPLETE crown), storm-front RACE, couch 2P split-screen with both riders on the real two-hand keyboard, phone 390\u00d7844 + 844\u00d7390 on real CDP touch (stick drag pays throttle 1.0, chips fire). Found: picker stack illegible over open water (BUILT: shadow + ink step + ledger backing) and one shared sprint meter straddling the 2P split seam \u2014 P2 rides blind. Ruled out: the pass-1 \"STUNT menu launches SERIES\" anomaly (scout trace error), C-on-series starting the race (any-key convention, verb row is race-gated), the dead-season ref leak (harness-only, filed #10610), the pass-2 phone no-pad (driver geometry)."
   },
   "DoubleDragon": {
     "last": "2026-12-24T03:17:40Z",
@@ -135,7 +136,7 @@
   "SSX": {
     "last": "2026-12-24T03:55:00Z",
     "found": 1,
-    "note": "scout (SCOUT SSX round 21, #10597, slot c): played as a player — desktop 1280x720 FULL quality AND phone 390x844: attract, select, warmup, heat 1 on real keys (INDY AIR chain x3, meter 100, OVER!! INDY AIR +1480 at 6525), boost 137 km/h with the round-20 streak cue legible (a lite URL zeroes the streak field), wall crash, finish -> HEAT 2 night theme, 45 s WATCH ride (8 tricks, 0 crashes, 9290), manual via hold-through-landing, phone pad stick drag + JUMP hold; zero pageerrors on every leg. found 1 — CLOSED same session: the phone FULL pad GRAB tap never latched (exBind synthetic keydown; a sub-frame tap is never sampled; the #9829 pulse law rode only the stick/compact row); measured one tap arriving as two down/up pairs (touch + compat-mouse ~4 ms after touchend), so the fix pulses the sim latch on the KeyX down edge debounced to 40 ms; tapcheck RED 3/3 pre-fix, GREEN post-fix (INDY AIR banks, chain climbs), prove-red by breaking the debounce. Buried round 20's carried warmup-card candidate on a dedicated leg (card only at warmEnd, cleared at race count).",
+    "note": "scout (SCOUT SSX round 21, #10597, slot c): played as a player \u2014 desktop 1280x720 FULL quality AND phone 390x844: attract, select, warmup, heat 1 on real keys (INDY AIR chain x3, meter 100, OVER!! INDY AIR +1480 at 6525), boost 137 km/h with the round-20 streak cue legible (a lite URL zeroes the streak field), wall crash, finish -> HEAT 2 night theme, 45 s WATCH ride (8 tricks, 0 crashes, 9290), manual via hold-through-landing, phone pad stick drag + JUMP hold; zero pageerrors on every leg. found 1 \u2014 CLOSED same session: the phone FULL pad GRAB tap never latched (exBind synthetic keydown; a sub-frame tap is never sampled; the #9829 pulse law rode only the stick/compact row); measured one tap arriving as two down/up pairs (touch + compat-mouse ~4 ms after touchend), so the fix pulses the sim latch on the KeyX down edge debounced to 40 ms; tapcheck RED 3/3 pre-fix, GREEN post-fix (INDY AIR banks, chain climbs), prove-red by breaking the debounce. Buried round 20's carried warmup-card candidate on a dedicated leg (card only at warmEnd, cleared at race count).",
     "issues": [
       "#9860",
       "#9896",
