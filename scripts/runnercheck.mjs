@@ -137,9 +137,13 @@ section('WORLD (segments march forward; the loop sits on a real floor)')
             }
         }
         for (const d of z.drones) {
-            if (d.kind === 'patrol') {
+            if (d.kind === 'patrol' || d.kind === 'hop') {
                 ok(s.groundY(z, d.x0) !== null && s.groundY(z, d.x1) !== null,
-                    `${z.name}: a patrol drone (${d.x0}-${d.x1}) sweeps over a pit`)
+                    `${z.name}: a ${d.kind} drone (${d.x0}-${d.x1}) sweeps over a pit`)
+            } else if (d.kind === 'diver') {
+                const gy = s.groundY(z, d.x)
+                ok(gy !== null && (gy - s.BODY_R) - (d.y + (d.amp || 50)) > s.DRONE_R + BODY_R,
+                    `${z.name}: a diver drone (${d.x}) dives into the grounded envelope — its low point must stay an air-only threat`)
             } else {
                 const gy = s.groundY(z, d.x)
                 ok(gy !== null && (gy - s.BODY_R) - d.y > s.DRONE_R + BODY_R + 10,

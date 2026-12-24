@@ -146,8 +146,11 @@ export const ZONES = [
         springs: [[1150, 225, -900]],
         boosts: [[1420, 1680], [2650, 2730]],
         // #627: an enemy in every zone. The patrol guards the pre-spike flat;
-        // the hover sits on the spring's proven apex — air-only prize.
-        drones: [{ kind: 'patrol', x0: 820, x1: 940 }, { kind: 'hover', x: 1550, y: -35 }],
+        // the hover sits on the spring's proven apex — air-only prize. The hop
+        // (#10828) bounces the plateau UNDER the spring's arc: spring riders fly
+        // over it, a grounded runner must time the bounce or roll it away.
+        drones: [{ kind: 'patrol', x0: 820, x1: 940 }, { kind: 'hover', x: 1550, y: -35 },
+            { kind: 'hop', x0: 1420, x1: 1660, hop: 30 }],
         ck: 1620, goal: 2740, deathY: 620, yMin: -66, loops: [],
     },
     {
@@ -172,7 +175,10 @@ export const ZONES = [
         // #627: the patrol guards the flat AFTER both loop exits (its mouth is
         // clear — a staggered body must never be dropped short of a loop); the
         // hover sits above the post-spike run — only an airborne body reaches it.
-        drones: [{ kind: 'patrol', x0: 1450, x1: 1520 }, { kind: 'hover', x: 1700, y: 380 }],
+        // The diver (#10828) strikes over the far flat: its low point stays
+        // above the grounded envelope, so only a jumping or rolling body meets it.
+        drones: [{ kind: 'patrol', x0: 1450, x1: 1520 }, { kind: 'hover', x: 1700, y: 380 },
+            { kind: 'diver', x: 2000, y: 330, amp: 55, phase: 0.3 }],
         ck: 1000, goal: 2050, deathY: 760, yMin: 0,
         // two loops on the flat run after the dive. loops[0] is the load-bearing
         // one: its apex rings are the ONLY rings that survive the far spike. The
@@ -530,7 +536,8 @@ export function springFor(z, x, holeStart) {
 export const loopRequire = (r) => 5 * G * r
 
 // Drone position is a pure function of the tick — the patrol is a triangle
-// wave over its span, the hover bobs. No per-drone state, so a death/respawn
+// wave over its span, the hover bobs, the hop bounces along the patrol's sweep,
+// the diver strikes over its post. No per-drone state, so a death/respawn
 // never desyncs them and the renderer can draw them from the same math.
 export function dronePos(g, i) {
     const z = ZONES[g.zone]
@@ -538,10 +545,25 @@ export function dronePos(g, i) {
     if (d.kind === 'hover') {
         return { x: d.x, y: d.y + HOVER_BOB * Math.sin(g.tick * 0.15) }
     }
+    if (d.kind === 'diver') {
+        // air family: hangs high, plunges fast, drifts back up — a strike, not
+        // a bob. The low point stays above the grounded envelope (runnercheck
+        // grades it), so only a jumping or rolling body ever meets it.
+        const ph = (g.tick * 0.05 + (d.phase || 0)) % 1
+        const drop = ph < 0.25 ? ph / 0.25 : 1 - (ph - 0.25) / 0.75
+        return { x: d.x, y: d.y + (d.amp || 50) * drop }
+    }
     const span = d.x1 - d.x0
     const u = (g.tick * DRL_SPEED / span) % 2
     const f = u < 1 ? u : 2 - u
     const x = d.x0 + f * span
+    if (d.kind === 'hop') {
+        // ground family: the patrol's sweep plus a vertical hop. A grounded body
+        // meets it only near the low part of the bounce; the contact rules are
+        // the same kind-agnostic ones as every other drone.
+        const hop = (d.hop || 30) * Math.abs(Math.sin(g.tick * 0.11 + (d.phase || 0)))
+        return { x, y: groundY(z, x) - DRONE_R - hop }
+    }
     return { x, y: groundY(z, x) - DRONE_R }
 }
 

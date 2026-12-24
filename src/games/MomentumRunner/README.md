@@ -68,7 +68,10 @@ All synthesized at runtime (no assets) through the shared chiptune engine
   the loop whose apex rings are load-bearing (only SKY LOOP's loops[0]); the
   WORLD gate scopes the apex-ring geometry to flagged loops only.
 - `DRONE_R` is 18 (was 10) so bodies read at a glance on a phone; every zone
-  carries a patrol + hover. A patrol never sits within a loop's stagger-shadow
+  carries a patrol + hover, and zones 2–3 carry a third family of their own
+  (#10828): EMBER's `hop` (patrol sweep + vertical bounce) and SKY LOOP's
+  `diver` (fixed post, vertical plunge). All four kinds are pure functions of
+  the tick in `dronePos`. A patrol never sits within a loop's stagger-shadow
   (SKY LOOP's starts at 1450, past loop[1]'s exit at 1360).
 - Fork ramps are quarter-pipe arcs (steep launch, flat landing) with identical
   run/rise; the commit window keys off `FORK_RAMP`, not the segment array.
@@ -226,7 +229,16 @@ chip and stick-up jump), zero page errors. Held against Sonic the Hedgehog
   answers the cue, a death re-arms it), and the controls list now carries the
   roll.
 - **Every sector reuses the same two drone shapes.** Patrol + hover, all
-  three zones; the original gives each zone its own enemy family. Zones 2–3
-  change palette and tempo, not threat shape. OPEN.
+  three zones; the original gives each zone its own enemy family. BUILT
+  (#10828): each zone now carries its own family — EMBER GAUNTLET adds a
+  `hop` drone (the patrol's sweep plus a vertical bounce, under the spring's
+  arc so spring riders fly over it and grounded runners must time it), SKY
+  LOOP adds a `diver` (hangs high, plunges on a fixed post; its low point
+  stays above the grounded envelope, so only a jumping or rolling body meets
+  it). Both are pure functions of the tick in `dronePos`, the contact rules
+  are the same kind-agnostic ones, and runnercheck grades each family's
+  placement. Pre-contact tell: rotors spin up with proximity + one warning
+  chirp per approach. The roll also got its voice — a rising sweep in, a
+  falling one out.
 
 
