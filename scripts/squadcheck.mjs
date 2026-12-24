@@ -821,11 +821,18 @@ if (realSquads14.length) {
     };
     const dry = [{ number: 9001, title: 'unrelated queue item', body: '', labels: ['game-queue'], pull_request: false }];
     const wet = [...dry, { number: 9002, title: 'SQUADS: slice', body: '', labels: [`squad:${sq.game}`], pull_request: false }];
+    // #10813: a parked slice is not work a lane can take — it must not switch
+    // the squad's own-game scout off for as long as it stays open. The shared
+    // `parked` predicate (lib/lanes.mjs) is the rule; squadgate's shelf count
+    // and the ladder already honor it, and so must this.
+    const parkedOnly = [...dry, { number: 9003, title: 'SQUADS: slice', body: '', labels: [`squad:${sq.game}`, 'parked'], pull_request: false }];
     if (inLane) {
         ok(kick(inLane, dry) === `SQUADSCOUT ${sq.game}`,
             `dry shelf + a lane on the squad answers SQUADSCOUT ${sq.game} — got "${kick(inLane, dry)}"`);
         ok(!kick(inLane, wet).startsWith('SQUADSCOUT'),
             'a wet shelf falls through to the ladder — the shelf IS the squad lane\'s work');
+        ok(kick(inLane, parkedOnly) === `SQUADSCOUT ${sq.game}`,
+            `squad lane, only open slice parked, answers SQUADSCOUT ${sq.game} (#10813) — got "${kick(inLane, parkedOnly)}"`);
     }
     if (outLane) ok(!kick(outLane, dry).startsWith('SQUADSCOUT'),
         'a lane on no squad never answers SQUADSCOUT — the fence stands');

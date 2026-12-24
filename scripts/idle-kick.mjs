@@ -33,6 +33,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, scoutStage, squadScoutStage, heldDirs, ownsGap, ownedGapIds, SCOUT_PENDING_TTL_MS } from './lib/idle.mjs'
+import { parked } from './lib/lanes.mjs'
 import { parseSettled, settledState, listState } from './lib/settled.mjs'
 import { parseSquadsDir } from './lib/squads.mjs'
 
@@ -157,13 +158,22 @@ const ladder = qaMode
 // ONLY while its shelf is dry, and ahead of every other game (Jon, #10461:
 // "when the squad's shelf is empty that is what it does next, ahead of any
 // other game"). The shelf count is the same open-issue view the fence uses:
-// an open `squad:<game>` issue (PRs were filtered out at the fetch). A squad
-// lane with a wet shelf falls through to the ladder untouched — its work is
-// the shelf itself (squadgate rule 1), which the TARGET ladder claims.
+// an open, NON-PARKED `squad:<game>` issue (PRs were filtered out at the
+// fetch). #10813: a parked slice is not work a lane can take, so it must not
+// switch the scout off for as long as it stays open — the shared `parked`
+// predicate (lib/lanes.mjs) is the rule squadgate's shelf count and the
+// ladder already honor, and `has()` reads both label shapes (this file's
+// issues carry label NAMES). A slice another lane is BUILDING still counts
+// as wet, on purpose: one lane per game — SQUADSCOUT would send a second
+// lane into the game a live lane is inside (#2797's refused-claim
+// collision) — and a corpse slice is resumed through the TARGET ladder
+// (step 1b), not scouted around. A squad lane with a wet shelf falls
+// through to the ladder untouched — its work is the shelf itself (squadgate
+// rule 1), which the TARGET ladder claims.
 let stage = null
 if (laneArg && !qaMode) {
     const sq = squads.find((s) => (s.lanes || []).includes(laneArg))
-    if (sq && !issues.some((i) => i.labels.includes(`squad:${sq.game}`))) {
+    if (sq && !issues.some((i) => i.labels.includes(`squad:${sq.game}`) && !parked(i))) {
         stage = squadScoutStage(squads, laneArg, shelf, pending)
     }
 }
