@@ -804,6 +804,39 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10660 round 22 (forge slot c, 2026-12-24) — played: the whole
+### tournament on desktop (1280×720), and attract + select on phone
+### (390×844) — the phone run leg was driver-void this session — attract,
+### select, the solo warmup, all three heat guns and rides, the interludes,
+### the final champion sheet, the freeride sheet and its ceremony — found: 1,
+### closed this session. Zero page errors on every leg.
+
+**New gap, closed this session — one CPU rider rode the whole mountain at
+half size, sunk between the bindings.** At every race-heat gun the
+mage-bodied seat 3 read as a seated prop: hat and cape low on a full-size
+board, the figure sliding down the mountain in one pose while the field
+stood and carved. (The warmup gun looked clean only because the warmup is
+solo — seat 3 does not exist there.) Measured with a new `rigdiag` DEV
+probe: that rig's model group scaled to 0.58 while the field rode
+0.71-0.80, head 0.68 m above the rig root against 0.91-0.98 m for the
+others — a half-size rider on the fixed-size board. Cause: the rig fit in
+makeHeroRider took `Box3.setFromObject` over the whole "Rig", and the mage
+is the one body in the pack that ships unskinned hat + cape meshes; their
+bind bounds stretched the fit box past the other bodies, so the uniform
+scale shrank the rider. The pose blend was never at fault (pose targets and
+bone resolution measured clean on all six rigs). Fixed by fitting the BODY —
+the skinned meshes — in a new exported `fitHeroBox`, gated in ssxcheck
+("#10660 the rig fit measures skinned bodies, not unskinned props"). After:
+all six rigs 0.75-0.80, heads 0.91-0.98 m, the mage standing at field
+height on every gun and ride.
+
+Noted, not shipped: the final champion sheet repeats its headline and
+why-line twice (a wording pass, not a mechanics gap); the phone select card
+tap confirms fine — a blind centre tap landing on a locked card is driver
+error, not a gap. Owed to the next session: the phone run leg (the void one
+this session never left select), and a re-shot of the gun line on phone now
+that the mage rides at field height.
+
 ### Scout #10597 round 21 (forge slot c, 2026-12-24) — played: the full pad on
 ### desktop AND phone, the trick economy on real keys, a 45 s WATCH ride, the
 ### manual, the warmup→race handoff — found: 1, closed this session.

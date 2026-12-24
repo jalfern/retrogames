@@ -14,7 +14,7 @@ import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotat
 import { MUSIC } from '../src/utils/AudioController.js'
 import { computeStandings } from '../src/games/SSX/net.js'
 import * as THREE from 'three'
-import { MUSIC_TRACKS, MUSIC_STEP, START_VISTA, propYaw, buildScenery, PLACEHOLDER_IDS, primitivesToKeep, swapPlaceholders, surfaceInfo, windAt, flagSway, crowdPlan, crowdHop, crowdHype, animateDecor, speedStreakK, streakHalfWidth, CROWD, makeRider, poseRider, buildCrystals, animateCrystals, CRYSTAL_TIERS, streakInk } from '../src/games/SSX/art.js'
+import { MUSIC_TRACKS, MUSIC_STEP, START_VISTA, propYaw, buildScenery, PLACEHOLDER_IDS, primitivesToKeep, swapPlaceholders, surfaceInfo, windAt, flagSway, crowdPlan, crowdHop, crowdHype, animateDecor, speedStreakK, streakHalfWidth, CROWD, makeRider, poseRider, fitHeroBox, buildCrystals, animateCrystals, CRYSTAL_TIERS, streakInk } from '../src/games/SSX/art.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 let pass = 0, fail = 0
@@ -1988,6 +1988,23 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     const cv = posed({ ...AIR, air: false, flip: 0, invert: 0, steerSm: 1 })
     ok('#904 carving lifts a rail while the nose stays down the fall line — tilt about x',
         Math.abs(cv.noseY) < 0.1 && Math.abs(cv.upZ) > 0.1)
+}
+// #10660: the rig fit measures the body, not props. The mage's unskinned hat +
+// cape stretched the fit box and shrank that whole rig to 0.58 while the
+// field rode 0.71-0.80 — a half-size rider sunk between the bindings. This
+// gate builds a body plus an oversized unskinned prop and reads the fit box.
+{
+    const rig = new THREE.Group()
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.8, 0.4), new THREE.MeshBasicMaterial())
+    body.isSkinnedMesh = true // a real pack body carries a skeleton; the flag is all the fit reads
+    body.position.y = 0.9
+    rig.add(body)
+    const cape = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.0, 0.2), new THREE.MeshBasicMaterial())
+    cape.position.y = 1.0
+    rig.add(cape)
+    const box = fitHeroBox(rig)
+    ok('#10660 the rig fit measures skinned bodies, not unskinned props (mage hat/cape)',
+        Math.abs(box.max.y - box.min.y - 1.8) < 0.01 && Math.abs(box.min.y) < 0.01)
 }
 
 // #1497: live trick naming — the screen must spell the trick WHILE it is

@@ -2114,6 +2114,21 @@ export function retunePose(name, offs, hero) {
     if (hero.pose === name) hero.cur = {}
 }
 
+// #10660: the rig fit measures the BODY — the skinned meshes — not every mesh
+// in the file. The mage ships an unskinned hat + cape whose bind bounds
+// stretch the box past the other four bodies; fitting to them shrank the
+// whole rig to 0.58 (the field rides 0.71-0.80) and the rider read as a
+// half-size figure sunk between the bindings. Props keep their authored
+// proportions because the scale is uniform. A file with no skinned mesh
+// (none today) falls back to the whole-rig box.
+export function fitHeroBox(rigRoot) {
+    rigRoot.updateMatrixWorld(true)
+    const box = new THREE.Box3()
+    rigRoot.traverse((o) => { if (o.isSkinnedMesh) box.expandByObject(o) })
+    if (box.isEmpty()) box.setFromObject(rigRoot)
+    return box
+}
+
 export function makeHeroRider(color, modelFile = 'rogue', id = 0) {
     const root = new THREE.Group()
     const yaw = new THREE.Group()
@@ -2131,7 +2146,7 @@ export function makeHeroRider(color, modelFile = 'rogue', id = 0) {
         const rigRoot = gltf.scene.children.find((c) => c.name === 'Rig') || gltf.scene
         const bones = {}
         rigRoot.traverse((o) => { bones[o.name] = o })
-        const box = new THREE.Box3().setFromObject(rigRoot)
+        const box = fitHeroBox(rigRoot)
         const h = box.max.y - box.min.y
         const model = new THREE.Group()
         model.add(rigRoot)
