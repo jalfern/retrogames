@@ -1841,6 +1841,36 @@ function exitKindOf(s, r, travel) {
     return overVoid(p.x + dx * EXIT_READ_PROBE, p.z + dz * EXIT_READ_PROBE) ? 'gap' : 'drop'
 }
 
+// #10530 (squad slice — lane mini) visual leg: THE AIM of the read — where
+// the tip marker points. Pure, the same walk as exitKindOf (same reach, the
+// same ahead-only law, never the rail you're on): 'rail' aims at the closest
+// point of the steel the read promised — the line continues, drawn; 'gap'
+// aims the probe past the tip at tip height (the void reads straight ahead);
+// 'drop' aims the probe grounded on the ground beyond (the flat the end
+// offers). The read never promises a link the ↓ law would refuse: a 'rail'
+// word with no steel ahead (geometry moved under a stale field — defence,
+// not play) falls through to the probe point, never a phantom. Reads =
+// commit: the kind comes from the committed field, the aim from this law.
+export function exitAimOf(s, r, travel) {
+    const kind = s.grind && s.grind.exitRead
+    if (!kind) return null
+    const L = railLen(r)
+    const dx = ((r.bx - r.ax) / L) * travel, dz = ((r.bz - r.az) / L) * travel
+    const p = railAt(r, travel > 0 ? 1 : 0)
+    if (kind === 'rail') {
+        for (let ri = 0; ri < RAILS.length; ri++) {
+            if (ri === s.grind.ri) continue                              // never the rail you're on
+            const c = railClosest(RAILS[ri], p.x, p.z)
+            if (c.d > TRANSFER_REACH) continue                          // out of the window
+            const q = railAt(RAILS[ri], c.t)
+            if ((q.x - p.x) * dx + (q.z - p.z) * dz <= 0) continue      // ahead only — never behind
+            return { x: q.x, y: q.y, z: q.z }
+        }
+    }
+    const gx = p.x + dx * EXIT_READ_PROBE, gz = p.z + dz * EXIT_READ_PROBE
+    return { x: gx, y: kind === 'drop' ? groundHeightAt(gx, gz) : p.y, z: gz }
+}
+
 /** One 60 Hz tick. input = {left,right,up,down,a,b} booleans. */
 export function step(s, input, dt = 1 / 60) {
     s.tick++

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // railmanualcheck — #10530 (GRIND CITY squad slice — lane mini): MANUAL OUT,
-// the BLUNT PIVOT and THE END READS — the grind's own change verbs and its
-// exit read-ahead, proven pure-Node against the frozen pad streams.
+// the BLUNT PIVOT, THE END READS and the marker's AIM — the grind's own
+// change verbs, its exit read-ahead and the art law that points the tip
+// marker where the ↓ law would take the rider, proven pure-Node against the
+// frozen pad streams.
 //
 // The sibling verb is the blunt pivot (the bill's "a blunt pivot" mid-grind):
 // one ↑ on a live grind turns the deck across the steel into the blunt
@@ -25,12 +27,18 @@
 // reach, and the read never speaking of a dead end (an exit before the
 // window silences it).
 //
+// Section 6 is the visual leg's aim law (exitAimOf): the tip marker points
+// where the ↓ law would take the rider — 'rail' at the steel inside the
+// transfer window (never the rail you're on, never behind, never a phantom
+// when the window holds no steel), 'gap'/'drop' at the probe past the tip,
+// 'drop' grounded on the flat beyond — and the aim seeds nothing.
+//
 // Node-first: the sim is pure (sim.js + park.js, zero deps). The streams are
 // the repo's OWN frozen pad streams (lib/grindbaseline-streams.mjs) — the
 // 'v4' rail run, seed 7, the same text grindcheck's rail arm rides.
-import { makeGame, step, EXIT_READ_AHEAD } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, EXIT_READ_AHEAD, exitAimOf } from '../src/games/GrindCity/sim.js'
 import { CHARS, STREAMS } from './lib/grindbaseline-streams.mjs'
-import { RAILS, railLen, railAt, railClosest, overVoid } from '../src/games/GrindCity/park.js'
+import { RAILS, railLen, railAt, railClosest, overVoid, groundHeightAt } from '../src/games/GrindCity/park.js'
 
 const padAt = (pat, i) => {
     const b = CHARS.indexOf(pat[i])
@@ -234,6 +242,77 @@ const kindFromGeometry = (ri, travel) => {
         step(s, { down: true, a: true })   // manual out on the latch tick — the exit wins
         ok(!s.grind, 'the exit wins the tick — the grind is gone')
         ok(!s.events.some((e) => e.startsWith('exitread:')), 'the read never speaks of a dead end — an exit before the window rings nothing')
+    }
+}
+
+// ── 6. THE MARKER'S AIM: the read's aim law (exitAimOf) — the art points
+// where the ↓ law would take the rider (#10530 visual leg) ──────────────────
+// The tip marker aims by the read's own law: 'rail' at the steel inside the
+// transfer window ahead (never the rail you're on, never behind, never a
+// phantom when the window holds no steel), 'gap'/'drop' at the probe past
+// the tip — 'drop' grounded on the flat beyond, 'gap' holding tip height.
+// The same literals as section 5 pin the law; the aim seeds nothing (the
+// grind's own JSON stands across the call). The geometry legs ride the arm
+// — an unarmed read has no kind to aim (the fail-proof reddens the arms and
+// these stand down, section 5's own shape).
+{
+    const ride = rideToGrind()
+    ok(ride !== null, 'the frozen v4 rail stream latches a grind (instrument alive)')
+    if (ride) {
+        const { s, tick } = ride
+        const pat = STREAMS.v4
+        s.events.length = 0
+        let armed = false, kind = null, ri = -1, travel = 0
+        for (let i = 0; i < 260 && s.grind; i++) {
+            step(s, padAt(pat, tick + i))
+            s.events.length = 0
+            if (!armed && s.grind && s.grind.exitRead !== undefined) {
+                armed = true; kind = s.grind.exitRead; ri = s.grind.ri; travel = s.grind.travel
+                const r = RAILS[ri]
+                const L = railLen(r)
+                const dx = ((r.bx - r.ax) / L) * travel, dz = ((r.bz - r.az) / L) * travel
+                const tip = railAt(r, travel > 0 ? 1 : 0)
+                const grindJson = JSON.stringify(s.grind)
+                const aim = exitAimOf(s, r, travel)
+                ok(JSON.stringify(s.grind) === grindJson, 'the aim seeds nothing — the grind stands (pure law)')
+                const ahead = (aim.x - tip.x) * dx + (aim.z - tip.z) * dz
+                ok(ahead > 0, `the aim is ahead of the tip — never behind the rider (dot ${ahead.toFixed(2)} m)`)
+                if (kind === 'rail') {
+                    let onSteel = false
+                    for (let k = 0; k < RAILS.length; k++) {
+                        if (k === ri) continue
+                        const c = railClosest(RAILS[k], aim.x, aim.z)
+                        if (c.d < 1e-6) { onSteel = true; break }
+                    }
+                    const inWindow = Math.hypot(aim.x - tip.x, aim.z - tip.z) <= TRANSFER_REACH_PIN + 1e-9
+                    ok(onSteel, 'the rail aim sits ON the steel it promises')
+                    ok(inWindow, `the rail aim is inside the transfer window (${TRANSFER_REACH_PIN} m reach)`)
+                } else {
+                    const dProbe = Math.hypot(aim.x - tip.x, aim.z - tip.z)
+                    ok(Math.abs(dProbe - EXIT_PROBE_PIN) < 1e-9, `the ${kind} aim rides the probe past the tip (${dProbe.toFixed(2)} m = ${EXIT_PROBE_PIN} m)`)
+                    if (kind === 'drop') {
+                        ok(Math.abs(aim.y - groundHeightAt(aim.x, aim.z)) < 1e-9, 'the drop aim grounds on the flat beyond')
+                    } else {
+                        ok(Math.abs(aim.y - tip.y) < 1e-9, 'the gap aim holds tip height — the void reads straight ahead')
+                    }
+                }
+                console.log(`  ·   rail ${ri} reads "${kind}" — the marker aims (${aim.x.toFixed(2)}, ${aim.y.toFixed(2)}, ${aim.z.toFixed(2)}) from the tip (${tip.x.toFixed(2)}, ${tip.y.toFixed(2)}, ${tip.z.toFixed(2)})`)
+                // no phantom: a dead-end rail forced to say "rail" falls back
+                // to the probe point — the read never promises a link the ↓ law
+                // would refuse. (This stream's end is a dead end; if the park
+                // moves and steel appears ahead, the rail leg above owns it.)
+                const geo = kindFromGeometry(ri, travel)
+                if (!geo.hasRailAhead) {
+                    const saved = s.grind.exitRead
+                    s.grind.exitRead = 'rail'
+                    const aim2 = exitAimOf(s, r, travel)
+                    s.grind.exitRead = saved
+                    const gx = tip.x + dx * EXIT_PROBE_PIN, gz = tip.z + dz * EXIT_PROBE_PIN
+                    ok(Math.hypot(aim2.x - gx, aim2.z - gz) < 1e-9, 'a dead end forced to say "rail" aims the probe — never a phantom link')
+                }
+            }
+        }
+        ok(armed, 'the read arms (the aim leg has a committed kind to aim)')
     }
 }
 

@@ -2504,6 +2504,81 @@ export function buildSecretHint(scene) {
     return { sprite }
 }
 
+// ── #10530 (squad slice — lane mini) visual leg — THE END READS BEFORE IT
+// ARRIVES, as art: the tip marker. When the grind's read arms (the sim's
+// committed exitRead field), a glowing double chevron floats just past the
+// approached tip, aimed by the read's own law (sim's exitAimOf): toward the
+// next steel when the line continues, straight into the void when the end
+// drops to a gap, down at the flat when the ground catches it. The bob and
+// the throb are the roofline marker's idiom (baseY + sin, one pulse). Pure
+// dressing: the sim never sees it, the height field never learns of it.
+// The palette lives with STEEL_SPARK below — the marker's hues ARE the
+// sparks' hues, one table, no second hex.
+export function buildExitMarker(scene) {
+    const group = new THREE.Group()
+    group.rotation.order = 'YXZ'
+    const matA = new THREE.MeshBasicMaterial({
+        color: EXIT_MARK_COL.rail, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+        side: THREE.DoubleSide,
+    })
+    const matB = matA.clone()
+    // one chevron: an arrowhead with a V-cut base, built in XY pointing +Y
+    // then laid flat (rotateX +90° maps +Y → +Z) so the group's +Z is the
+    // aim axis. Two of them stack along +Z — a forward tell, not a stat:
+    // the second rides smaller and dimmer behind the first.
+    const chevron = (mat, scale, zOff) => {
+        const shape = new THREE.Shape()
+        shape.moveTo(0, 0.42)      // the point
+        shape.lineTo(-0.3, 0.0)    // left barb
+        shape.lineTo(0, 0.16)      // the V-cut — a chevron, not a slab
+        shape.lineTo(0.3, 0.0)     // right barb
+        shape.closePath()
+        const geo = new THREE.ShapeGeometry(shape)
+        geo.rotateX(Math.PI / 2)
+        const m = new THREE.Mesh(geo, mat)
+        m.scale.setScalar(scale)
+        m.position.z = zOff
+        m.renderOrder = 9
+        return m
+    }
+    group.add(chevron(matA, 1, 0.18))
+    group.add(chevron(matB, 0.68, -0.22))
+    group.visible = false
+    scene.add(group)
+    let life = 0, target = 0
+    return {
+        group,
+        place(tip, aim) {
+            const dx = aim.x - tip.x, dy = aim.y - tip.y, dz = aim.z - tip.z
+            const flat = Math.hypot(dx, dz) || 1e-6
+            // float just past the tip, above the steel line — YXZ so the
+            // yaw lands first and the pitch tips the laid-flat chevron
+            // toward the aim (a drop grounds it, a rail keeps it level)
+            group.userData.baseY = tip.y + 0.34
+            group.position.set(tip.x + (dx / flat) * 0.45, group.userData.baseY, tip.z + (dz / flat) * 0.45)
+            group.rotation.y = Math.atan2(dx, dz)
+            group.rotation.x = -Math.atan2(dy, flat)
+        },
+        setKind(kind) {
+            const col = EXIT_MARK_COL[kind] || EXIT_MARK_COL.rail
+            matA.color.setHex(col)
+            matB.color.setHex(col)
+        },
+        show() { target = 1; group.visible = true },
+        hide() { target = 0 },
+        update(now, dt) {
+            life += (target - life) * Math.min(1, dt * 9)
+            if (target === 0 && life < 0.02) { life = 0; group.visible = false; return }
+            const pulse = 0.72 + 0.28 * Math.sin(now * 5.2)
+            matA.opacity = life * pulse
+            matB.opacity = life * pulse * 0.55
+            group.position.y = (group.userData.baseY || 0) + Math.sin(now * 2.2) * 0.05
+            group.scale.setScalar(0.85 + 0.15 * life)
+        },
+    }
+}
+
 // ── #5697 slice 170 — THE FINALE'S MONUMENT: the plaza's answer to the top ──
 // A gold crown hovering over the open plaza — ring, three spikes, one gem —
 // turning slow. Until the ladder is done it stays dim (steel-gold, no light):
@@ -3394,6 +3469,16 @@ export const STEEL_SPARK = {
     deck: 0xaec0e0,     // cold steel-blue — stone scratches, it does not glow
 }
 export const STEEL_DUST = { deck: 0xa8b4c4 }   // ledge grit: colder than landing dust (0xbfb8ac, warm)
+// #10530 visual leg — the tip marker's palette: the park's OWN steel
+// language, the temperature law this section states (hot glows sit warm
+// r>b, stone sits cold b>r): amber for the rail onward, cold steel-blue
+// for the void, white-hot for the landing. One table, no second hex —
+// the marker's hues ARE the sparks' hues (read = commit, one source).
+const EXIT_MARK_COL = {
+    rail: STEEL_SPARK.rail,      // the line continues on steel
+    gap: STEEL_SPARK.deck,       // void does not glow
+    drop: STEEL_SPARK.coping,    // solid ground, a warm catch
+}
 // #9113 — THE GROUND'S OWN MIST: one named hue for every particle the park's
 // surfaces throw (landing dust, carve mist), so a thrown puff wears the
 // concrete language of the surface it came off instead of a pool base. The
