@@ -17,6 +17,11 @@ import { launch, openGame, Report } from './lib/harness.mjs'
 
 const URL = process.env.MYST_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/myst`
 const THUMB = 44 // css px — the platform minimum thumb target
+// #10810 — the doorway cone's enterRoom share the dressed face must win back
+// at phone scale (measured before the face: 12/165 = 7%; with the face: 57/165
+// = 35%, the rest of the cone being the open leaf's and the button's own
+// pixels and halos). Set beneath the post-fix measurement, above the floor.
+const DOORWAY_CONE_MIN = 0.3
 const browser = await launch({ headless: true })
 const r = new Report('mysttapcheck')
 const page = await openGame(browser, { url: URL, hook: '__mystTest', start: true, touch: true, viewport: { width: 390, height: 844 } })
@@ -213,5 +218,110 @@ r.check('gearWall: the wall opens the gears panel', gst.panelOpen === 'gears', `
 await page.evaluate(() => window.__mystTest.action({ t: 'closePanel' }))
 await page.waitForTimeout(200)
 r.check('panel closes and the gallery answers again', (await state()).panelOpen === null)
+
+// ---- mechTop: the doorway the phone can see (#10810) ------------------------
+// Scout round 29 measured the tower-top doorway as a pick desert at 390×844:
+// over the 65×93 css px enterRoom cone a 6 px grid answered mechDoorBtn on 107
+// cells and mechSendDown on 42, enterRoom on 12 — the gantry controls' 44 css px
+// thumb halos (which do not shrink with the scene) swallow the whole doorway,
+// and the bare enterRoom plane could only answer its top and bottom strips. The
+// doorway now wears its own dressed face — the dark passage plane seated in the
+// frame where the door hangs when open — so the opening answers the door at its
+// own pixels, the rescue halo lands on the door for a thumb near-miss, and a
+// real tap walks through it. The shut door keeps its law: tap it, press the
+// release.
+await page.evaluate(() => window.__mystTest.goto('mechTop'))
+await page.waitForTimeout(400)
+tb = await tapBoxes()
+const shutDoor = box(tb.boxes, 'mechDoorBtn')
+if (r.check('mechTop: the shut door is drawn and on screen', !!shutDoor, shutDoor ? `${shutDoor.w}×${shutDoor.h} css px` : 'no box')) {
+  const c = centre(shutDoor)
+  r.check('mechTop: tap at the shut door centre still presses the release', (await pickAt(c.x, c.y)) === 'mechDoorBtn')
+}
+// stage the solve: the cage down, then the button swings the door open
+await page.evaluate(() => window.__mystTest.click('mechSendDown'))
+await page.waitForTimeout(500)
+await page.evaluate(() => window.__mystTest.click('mechDoorBtn'))
+await page.waitForTimeout(1600)
+tb = await tapBoxes()
+const face = box(tb.boxes, 'enterRoom')
+const cone = tb.boxes.find((b) => b.id === 'enterRoom' && b.proxy && b.onScreen)
+if (r.check('mechTop: the open doorway wears a dressed face', !!face, face ? `${face.w}×${face.h} css px` : 'enterRoom is still a bare plane — the cone has no dressed answer')) {
+  r.info('face size', `${face.w}×${face.h} css px at 390×844 — thumb is ${THUMB}px; the face's rescue halo makes the answer thumb-wide`)
+  const c = centre(face)
+  r.check('mechTop: tap at the doorway face answers the door', (await pickAt(c.x, c.y)) === 'enterRoom')
+  const nm = nearMiss(face)
+  r.check('mechTop: near-miss inside thumb still lands on the door', (await pickAt(nm.x, nm.y)) === 'enterRoom',
+    `offset (${Math.round(nm.x - c.x)},${Math.round(nm.y - c.y)}) css px — before the face this ray was rescued to the button or the lever`)
+  // the controls keep their own pixels: the lever still answers at its own box,
+  // the doorway's face does not overreach onto it
+  const lv = box(tb.boxes, 'mechSendDown')
+  if (lv) {
+    const lc = centre(lv)
+    r.check('mechTop: the lever still answers at its own pixels', (await pickAt(lc.x, lc.y)) === 'mechSendDown')
+  }
+}
+// the cone grid: the doorway must dominate its own projection now — measured
+// before the face, enterRoom took 12 of 165 cells (7%); the face and its halo
+// take the doorway's share of the cone back.
+if (cone) {
+  const tally = {}
+  let cells = 0
+  for (let gx = cone.x + 3; gx < cone.x + cone.w; gx += 6) {
+    for (let gy = cone.y + 3; gy < cone.y + cone.h; gy += 6) {
+      const id = (await pickAt(gx, gy)) || 'MISS'
+      tally[id] = (tally[id] || 0) + 1
+      cells++
+    }
+  }
+  const er = tally.enterRoom || 0
+  r.check('mechTop: the doorway takes its share of the cone back at phone scale', er / cells >= DOORWAY_CONE_MIN,
+    `enterRoom ${er}/${cells} cells (${Math.round((er / cells) * 100)}%) — before the face this read 12/165 (7%); the rest of the cone is the open leaf's and the button's own pixels and halos`)
+  r.info('cone tally', JSON.stringify(tally))
+  // the real finger: a tap on the doorway walks through it — the node the whole
+  // sub-quest hangs on, answered by the face under the thumb (skipped when the
+  // face is missing: the red run must report, not crash)
+  if (face) {
+    const fc = centre(face)
+    await page.touchscreen.tap(fc.x, fc.y)
+    await page.waitForTimeout(600)
+    const thru = await state()
+    r.check('mechTop: a real tap on the doorway walks through it', thru.node === 'mechRoom', `node=${thru.node}`)
+  }
+}
+// desktop keeps its generosity: the same cone at 1280×720 answered enterRoom
+// on 870 of 1189 cells before the face; the face adds dressed pixels of its
+// own and the cone plane still answers the air around the doorway, so the
+// share must not fall.
+const desk = await openGame(browser, { url: URL, hook: '__mystTest', start: true, touch: false, viewport: { width: 1280, height: 720 } })
+await desk.evaluate(() => window.__mystTest.goto('mechTop'))
+await desk.waitForTimeout(400)
+await desk.evaluate(() => window.__mystTest.click('mechSendDown'))
+await desk.waitForTimeout(500)
+await desk.evaluate(() => window.__mystTest.click('mechDoorBtn'))
+await desk.waitForTimeout(1600)
+const dtb = await desk.evaluate(() => window.__mystTest.tapBoxes())
+const dface = dtb.boxes.find((b) => b.id === 'enterRoom' && !b.proxy && b.onScreen)
+const dcone = dtb.boxes.find((b) => b.id === 'enterRoom' && b.proxy && b.onScreen)
+const deskPick = (x, y) => desk.evaluate(([x, y]) => window.__mystTest.pickAt(x, y), [x, y])
+if (r.check('mechTop desktop: the doorway face is drawn', !!dface, dface ? `${dface.w}×${dface.h} css px` : 'no dressed face')) {
+  r.check('mechTop desktop: tap at the doorway face answers the door', (await deskPick(dface.x + dface.w / 2, dface.y + dface.h / 2)) === 'enterRoom')
+}
+if (dcone) {
+  const tally = {}
+  let cells = 0
+  for (let gx = dcone.x + 6; gx < dcone.x + dcone.w; gx += 6) {
+    for (let gy = dcone.y + 6; gy < dcone.y + dcone.h; gy += 6) {
+      const id = (await deskPick(gx, gy)) || 'MISS'
+      tally[id] = (tally[id] || 0) + 1
+      cells++
+    }
+  }
+  const er = tally.enterRoom || 0
+  r.check('mechTop desktop: the cone stays generous', er / cells >= 0.6,
+    `enterRoom ${er}/${cells} cells (${Math.round((er / cells) * 100)}%) — before the face this read 870/1189 (73%)`)
+  r.info('desktop cone tally', JSON.stringify(tally))
+}
+await desk.close()
 
 r.exit(browser)

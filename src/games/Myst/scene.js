@@ -967,6 +967,24 @@ function mooredHull() {
   return ship
 }
 
+// #9859's backfill plane as one shared formula: an invisible pick plane 12
+// units out from the node's camera, sized to the spot's own w/h cone — the
+// bare spot's wide angular answer on screen. buildNode wears it for every spot
+// no mesh tags; a builder that dresses a bare spot's own face (mechTop's #10810
+// doorway) wears the cone by hand beside it, because tagging the face silences
+// the backfill's `tagged` check for that spot.
+function barePlane(g, sp, cam) {
+  const d = 12
+  const a = THREE.MathUtils.degToRad(sp.yaw)
+  const pw = 2 * d * Math.tan(THREE.MathUtils.degToRad(Math.min(88, sp.w || 40)) / 2)
+  const ph = 2 * d * Math.tan(THREE.MathUtils.degToRad(Math.min(88, sp.h || 30)) / 2)
+  const q = mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), cam[0] + Math.sin(a) * d, cam[1], cam[2] + Math.cos(a) * d, g)
+  q.userData.spot = sp.id
+  q.userData.pickProxy = 1
+  q.rotation.y = a
+  return q
+}
+
 const BUILDERS = {
   dock(g) {
     terrainField(g, TX.rock, 'dock')
@@ -2332,6 +2350,25 @@ const BUILDERS = {
     frame.userData.noPick = true
     const door = mesh(new THREE.BoxGeometry(1.8, 2.7, 0.18), mat(TX.iron, { metalness: 0.65, roughness: 0.35 }), 0, 1.4, 14.1, g)
     door.userData.spot = 'mechDoorBtn'; door.userData.landmark = 'mechDoorSteel'; door.userData.mech = 'doorTop'
+    // #10810 — the open doorway's visible face: a dark passage plane seated in
+    // the frame's own face, where the door hangs when it swings open. Dressed,
+    // so a tap on the opening answers the door itself (#10159's law: the
+    // nearest dressed geometry wins the ray, and the face's anchor becomes the
+    // thumb-rescue target at the doorway's centre) — measured before this face
+    // stood, the 65×93 css px doorway cone at 390×844 answered mechDoorBtn on
+    // 107 of 165 grid cells and mechSendDown on 42: the controls' 44 px thumb
+    // halos (which do not shrink with the scene) swallow the whole doorway and
+    // the bare enterRoom plane could only answer its top and bottom strips.
+    // Shut, the door stands in front of it (14.19 over 14.12), so the closed
+    // path — tap the door, press the release — is byte-for-byte untouched.
+    const face = mesh(new THREE.PlaneGeometry(1.7, 2.6), new THREE.MeshStandardMaterial({ color: 0x1a1420, roughness: 0.9, side: THREE.DoubleSide }), 0, 1.4, 14.12, g)
+    face.userData.spot = 'enterRoom'; face.userData.landmark = 'mechDoorSteel'
+    // the face tags enterRoom, so #9859's backfill no longer sees the spot as
+    // bare and would skip its cone: wear the cone plane by hand beside the
+    // face (one formula, barePlane), so the wide angular answer — desktop's
+    // generous air clicks, the phone cone's top and bottom strips — survives
+    // the dressed face instead of being silenced by it.
+    barePlane(g, NODES.mechTop.spots.find((s) => s.id === 'enterRoom'), NODES.mechTop.pos)
     const btn = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 12), new THREE.MeshStandardMaterial({ color: 0xc43a2a, emissive: 0x7a160c, roughness: 0.4 }), 1.35, 1.5, 14.1, g)
     btn.rotation.x = Math.PI / 2; btn.userData.spot = 'mechDoorBtn'; btn.userData.landmark = 'mechDoorSteel'
     // the send-down lever, and the cage when it is at the landing
@@ -2667,14 +2704,7 @@ export function buildWorld(ids) {
     g.traverse((o) => { if (o.userData.spot) tagged.add(o.userData.spot) })
     for (const sp of NODES[id].spots) {
       if (tagged.has(sp.id)) continue
-      const d = 12
-      const a = THREE.MathUtils.degToRad(sp.yaw)
-      const pw = 2 * d * Math.tan(THREE.MathUtils.degToRad(Math.min(88, sp.w || 40)) / 2)
-      const ph = 2 * d * Math.tan(THREE.MathUtils.degToRad(Math.min(88, sp.h || 30)) / 2)
-      const q = mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), cam[0] + Math.sin(a) * d, cam[1], cam[2] + Math.cos(a) * d, g)
-      q.userData.spot = sp.id
-      q.userData.pickProxy = 1
-      q.rotation.y = a
+      barePlane(g, sp, cam)
     }
     root.add(g)
     g.traverse((o) => {
