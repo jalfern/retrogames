@@ -261,8 +261,10 @@ const InkletGame = () => {
         const doSim = () => {
             if (outcome) return
             handleEvents(sim.step())
-            // the wet trail: a stain every few ticks while moving, fades into paper
-            if (sim.tick % 3 === 0 && Math.hypot(sim.vx, sim.vy) > 40) {
+            // the wet trail: a stain every few ticks while moving, fades into
+            // paper — sparse enough that blots read as discrete stains, not a
+            // stacked grey wash (overlapping translucent ellipses sum alphas)
+            if (sim.tick % 10 === 0 && Math.hypot(sim.vx, sim.vy) > 40) {
                 trail.push({ x: sim.x, y: sim.y + sim.r * 0.6, r: 3 + Math.random() * 3, rot: Math.random() * 3, life: 130 })
                 if (trail.length > 90) trail.splice(0, trail.length - 90)
             }
@@ -804,7 +806,7 @@ const InkletGame = () => {
             if (sc === 'play') drawHud()
             if (outcome) drawInterstitial()
             if (sc === 'attract') {
-                ctx.fillStyle = 'rgba(246,239,220,0.55)'
+                ctx.fillStyle = 'rgba(246,239,220,0.14)'
                 ctx.fillRect(0, 0, W, H)
                 text('INKLET', W / 2, H / 2 - 64, 52, PALETTE.ink, 'center', 6, true)
                 text('draw the road — release the droplet', W / 2, H / 2 - 18, 18, PALETTE.vermilion, 'center', 0, true)

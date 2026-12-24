@@ -400,14 +400,31 @@ export function drawDroplet(ctx, sim, pose) {
     }
 }
 
-// the trail: fresh gloss right behind the droplet, then paper stains that fade
+// the trail: fresh gloss right behind the droplet, then paper stains that fade.
+// Two passes per stain: a wet core that dries (alpha falls with the square of
+// age), and a bleed halo that wicks outward into the paper grain as it ages —
+// the stain spreads and lightens, the way ink settles on a desk blotter.
 export function drawTrail(ctx, trail) {
     ctx.save()
     for (const t of trail) {
-        const a = Math.min(1, t.life / 40) * 0.16
-        ctx.fillStyle = `rgba(38,49,94,${a})`
+        const fade = t.life / 130            // 1 fresh → 0 gone
+        const age = 1 - fade
+        // per-blot shape jitter from the seed data, so stains vary in size
+        const j = 0.7 + (t.rot % 1) * 0.7
+        // dry stain: warm paper-stain wash that wicks wider as it ages —
+        // navy at low alpha over cream reads grey, sepia reads as stain;
+        // round blots, never flat dashes (flat + rotated = hatched smear)
+        const spread = 0.9 + age * 0.5
+        ctx.fillStyle = `rgba(146,122,86,${0.05 + 0.09 * fade})`
         ctx.beginPath()
-        ctx.ellipse(t.x, t.y, t.r, t.r * 0.62, t.rot, 0, Math.PI * 2)
+        ctx.ellipse(t.x, t.y, t.r * spread * j, t.r * spread * j * 0.85, t.rot, 0, Math.PI * 2)
+        ctx.fill()
+        // wet core: near-solid ink round blot right behind the droplet (alpha
+        // must stay high or navy over cream reads grey), dries into the stain
+        ctx.fillStyle = `rgba(38,49,94,${0.12 + 0.7 * fade * fade * fade})`
+        const cr = t.r * (0.45 + 0.45 * fade) * j
+        ctx.beginPath()
+        ctx.ellipse(t.x, t.y, cr, cr * 0.85, t.rot, 0, Math.PI * 2)
         ctx.fill()
     }
     ctx.restore()
