@@ -859,6 +859,24 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 21 (2026-12-24, scout #7294, slot e, played as a player) — every
+  surface a player touches played; no new player-visible delta. Found: 0.**
+  Desktop 1280×720 on real keys: the attract cycle, the #2891 movie, and a
+  150 s mash-run — street four waves + the champion, site, factory, hideout
+  with the pair entering; pickups met live (rock, roast bird, dynamite, whip,
+  the stick and its gauge-band name); the score delta riding the HUD (#2810);
+  the roster signatures watched in (the whip woman, the prop-thrower, the
+  mirror rival who mirrored a strike straight back, the twins' pair, the
+  giant); the ropes cut with held punches on real input (`marian=free` live);
+  phone 390×844 AND 844×390 on real CDP touch (tap-to-start, d-pad hold-walk,
+  the PUNCH / KICK / JUMP chips actuate in both orientations, and the tip
+  strip wears the pad's wording — "D-PAD WALKS · JUMP · KICK · PUNCH", the
+  #7365 tip law); zero page errors on six legs. Ruled out this round, not
+  gaps: `setup()` fixtures accumulating fighters across calls (DEV-only — a
+  player never calls it); the empty street at tick 0 is the curtain law's
+  spawn truth (24/40, #2897); the brothers' mid-demo order is `dragonBrain`
+  footwork, not a spawn site (#10252 pins the three spawn sites).
+
 - **Round 20 (2026-12-23, scout #7294, slot c, played as a player) — every
   surface a player touches played; no new player-visible delta. Found: 0.**
   Desktop 1280×720 on real keys: the attract cycle, the #2891 movie, and a
