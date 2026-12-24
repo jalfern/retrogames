@@ -2830,6 +2830,17 @@ const TidalRushGame = () => {
                 startRaceWith(r0.seed, r0.bay, false)
                 return
             }
+            // #10610: the RACE fall-through carries only the race that created
+            // it. TIME TRIAL and STUNT null the season up top and the season
+            // branch rebuilds it — the fall-through used to inherit whatever
+            // seriesRef held, so a harness-only return path (setMode moves the
+            // screen, nothing else) could leave a finished season to answer
+            // for the next plain race: the stale SERIES chip on the HUD, the
+            // season's finish ceremony (and its recap over a 4-entry schedule
+            // — a TypeError mid-settle), the CHAMPIONSHIP pause card. Same
+            // guard as the branches above; the law is total.
+            seriesRef.current = null
+            setSeriesView(null)
             startRaceWith(humanSeed, bayRef.current, false)
             // #9279 couch two-player: P2 takes seat 1 — hull 1 (MAKO), the same
             // seat canon the room rides (net.js seatHull). The human flag is the

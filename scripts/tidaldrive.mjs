@@ -515,6 +515,116 @@ try {
         ok('champion screen → any key returns to the attract', back === 'attract', `screen=${back}`)
     }
 
+    // #10610 — a race carries only the season that created it. Drive a season
+    // to the champion sheet, leave the bay through the harness-only path that
+    // keeps the ref (setMode moves the screen, nothing else — no player exit
+    // can do this), pick RACE with real keys and start: the plain race must
+    // carry no season — no SERIES chip on the HUD, the plain two-row pause
+    // card, and its own settle sheet at the line. Against the unfixed
+    // fall-through this leg is red three ways AND the stale season's settle
+    // crashes (its recap maps five results over the four-race schedule).
+    {
+        await page.evaluate(() => window.__tidalTest.setMode('attract'))
+        await wait(400)
+        // real keys: cycle the mode picker to BAY SERIES (▼ wraps the order)
+        for (let i = 0; i < 4; i++) {
+            const on = await page.evaluate(() => {
+                const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('BAY SERIES'))
+                return !!b && b.className.includes('border-yellow-300')
+            })
+            if (on) break
+            await page.keyboard.press('ArrowDown')
+            await wait(200)
+        }
+        // real key: start the season
+        await page.keyboard.press('Space')
+        await wait(600)
+        const stS = await page.evaluate(() => window.__tidalTest.seriesState())
+        ok('#10610 leg: a fresh season starts', !!stS && stS.settled === 0,
+            JSON.stringify(stS && { settled: stS.settled }))
+        // the season to the crown — the leg above's shape (autoDrive bursts,
+        // dispatched Space between sheets)
+        const seasonS = await page.evaluate(async () => {
+            for (let i = 0; i < 120; i++) {
+                const s = window.__tidalTest.seriesState()
+                if (!s || s.done) break
+                window.__tidalTest.autoDrive(2000)
+                const s2 = window.__tidalTest.seriesState()
+                if (window.__tidalTest.probe().screen === 'over' && s2 && !s2.done) {
+                    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
+                    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))
+                }
+                await new Promise((r) => setTimeout(r, 0))
+            }
+            return window.__tidalTest.seriesState()
+        })
+        ok('#10610 leg: the season crowns', !!seasonS && seasonS.done && seasonS.settled === 4,
+            JSON.stringify(seasonS && { settled: seasonS.settled, done: seasonS.done }))
+        // the harness-only return: the screen moves to the bay, the dead
+        // season stays in seriesRef (the state no player action can reach)
+        await page.evaluate(() => window.__tidalTest.setMode('attract'))
+        await wait(300)
+        const keptS = await page.evaluate(() => window.__tidalTest.seriesState())
+        ok('#10610 leg: the abandon path keeps the dead season (precondition)', !!keptS && keptS.done,
+            JSON.stringify(keptS && { done: keptS.done }))
+        // real keys: cycle to RACE — the chip's text is exactly 'RACE' (the
+        // BAY SERIES chip says RACES, so the match is exact)
+        let raceChipS = false
+        for (let i = 0; i < 4; i++) {
+            raceChipS = await page.evaluate(() => {
+                const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'RACE')
+                return !!b && b.className.includes('border-yellow-300')
+            })
+            if (raceChipS) break
+            await page.keyboard.press('ArrowDown')
+            await wait(200)
+        }
+        ok('#10610 leg: menu ▲▼ picks RACE (real key)', raceChipS === true, '')
+        // real key: start the plain race — the fall-through under test
+        await page.keyboard.press('Space')
+        await wait(600)
+        const midS = await page.evaluate(() => ({
+            screen: window.__tidalTest.probe().screen,
+            series: window.__tidalTest.seriesState(),
+            chip: (() => {
+                const el = [...document.querySelectorAll('div')].find((d) => /^SERIES \d\/4$/.test(d.textContent.trim()))
+                return el ? el.textContent.trim() : ''
+            })(),
+        }))
+        ok('#10610 law: the plain race carries no season', midS.screen === 'play' && midS.series === null,
+            `screen=${midS.screen} series=${midS.series ? 'kept' : 'null'}`)
+        ok('#10610 symptom 1: no SERIES chip rides the plain race HUD', midS.chip === '', `chip="${midS.chip}"`)
+        // the pause card — the plain two-row sheet, never the championship's
+        await page.keyboard.press('Escape')
+        await wait(400)
+        const pauseS = await page.evaluate(() => document.body.textContent)
+        ok('#10610 symptom 3: the plain pause card, not CHAMPIONSHIP',
+            pauseS.includes('QUIT TO BAY') && !pauseS.includes('CHAMPIONSHIP') && !pauseS.includes('START FROM BEGINNING'),
+            `champ=${pauseS.includes('CHAMPIONSHIP')} quitToBay=${pauseS.includes('QUIT TO BAY')}`)
+        await page.keyboard.press('Escape')
+        await wait(300)
+        // the finish — the race's own sheet. The unfixed path CRASHES here
+        // (settleSeriesRace's recap maps five results over the four-race
+        // schedule), so the burst catches the throw: a thrown settle fails.
+        const finS = await page.evaluate(async () => {
+            let threw = null
+            for (let i = 0; i < 60; i++) {
+                try {
+                    window.__tidalTest.autoDrive(2000)
+                } catch (e) { threw = String((e && e.message) || e); break }
+                if (window.__tidalTest.probe().screen === 'over') break
+                await new Promise((r) => setTimeout(r, 0))
+            }
+            return { screen: window.__tidalTest.probe().screen, text: document.body.textContent, threw }
+        })
+        ok('#10610 symptom 2: the race settles on its own sheet',
+            finS.threw === null && finS.screen === 'over' && !finS.text.includes('GP COMPLETE'),
+            `screen=${finS.screen} gp=${finS.text.includes('GP COMPLETE')} threw=${finS.threw || 'none'}`)
+        // leave the bay clean for the next leg (over → Escape → the picker)
+        await page.keyboard.press('Escape')
+        await wait(300)
+    }
+
     // #6168 slice 3 — the WR64 championship pause menu + the record law, in
     // two fresh seasons. A: race 1 settles normally (first crossings RECORD,
     // the sheet carries BEST), then the menu opens on the pause sheet and
