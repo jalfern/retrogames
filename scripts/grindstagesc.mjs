@@ -26,7 +26,7 @@ import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 // seed math (the chip's truth IS leaseMoversAt — grindcheck WORDS71 pins the
 // table itself, this leg pins the chip's wiring to it).
 import { STAGES, PARKS, LADDER, numWord } from '../src/games/GrindCity/levels.js'
-import { leaseMoversAt } from '../src/games/GrindCity/park.js'
+import { leaseMoversAt, YARDS_SEAT, groundHeightAt } from '../src/games/GrindCity/park.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 await requireDevServer(BASE)
@@ -92,6 +92,21 @@ for (const c of CASES) {
 // TWICE (#8219) is the grab2 counter gate — the same seed shape rung 3 rides.
 const LAUNCH_ROOF = { x: -4, z: 6, y: 0, heading: Math.PI / 2, speed: 10, airVXZ: 10, air: true, vy: 7.3, launchY: 0, airTop: 0, airTrick: { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 } }
 const LAUNCH_GAP = { x: 0, z: 2.4, y: 0.3500493867804704, heading: Math.PI / 2, speed: 11, airVXZ: 11, air: true, vy: 6.6, launchY: 0.3500493867804704, airTop: 0.3500493867804704, airTrick: { t: 0.1, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 } }
+// #10858 — the YARDS re-cut, derived from the park's own exports (the #9234
+// re-cut law: re-derive, don't retune feel). The #9768 fromSeat wire rode
+// wherever the drop-in ROLL left the rider at snapshot time — measured: the
+// seat-pop off stack A1 (5.2 m) rolls into the A2/A3 cross-lane within seconds
+// (FLAT COAST: zero drag), and the wire caught it at z −26.28 on A2's top
+// (clears) or z −23.76 mid-fall in the gap (the boundary land fires at rise
+// ≈0.19 < BIG_RISE — amp null, the gate never closes: #10858's five failures).
+// The re-cut launches from the SEAT itself: x/z from YARDS_SEAT, y from the
+// park's own groundHeightAt (5.2 — the stack tops are terrain), the drop-in's
+// own heading (+z, sim.js DROPIN_OF), vy derived for a measured rise over
+// MEGA_RISE 1.90: 7.3 → rise 1.95 (margin 0.05 — too thin for a pinned
+// law); 7.8 → rise 2.23 (margin 0.33), landing on A3's edge band or the gap
+// floor — rise is airTop − launchY, surface-independent, so ±0.1 m landing
+// drift cannot demote the tier.
+const LAUNCH_YARDS = { x: YARDS_SEAT.x, z: YARDS_SEAT.z, y: groundHeightAt(YARDS_SEAT.x, YARDS_SEAT.z), heading: Math.PI / 2, speed: 10, airVXZ: 10, air: true, vy: 7.8, launchY: groundHeightAt(YARDS_SEAT.x, YARDS_SEAT.z), airTop: groundHeightAt(YARDS_SEAT.x, YARDS_SEAT.z), airTrick: { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 } }
 const RUNGS = [
     { n: 0, name: 'DOWNTOWN PLAZA', short: 'PLAZA', wire: true, launch: LAUNCH_ROOF },   // roofMega — the resume wire carries the launch
     { n: 1, name: 'SUNSET BASIN', short: 'BASIN', seed: { chal: 2, railGrabCnt: 1 } },              // HOLD THE LINE · RAIL GRAB
@@ -108,12 +123,14 @@ const RUNGS = [
     // YARDS branches (#9761's scout found the lobby gap ON these parks' cards).
     // LOT's capstone gate is grab2 — the counter shape rung 4 rides. TERMINAL's
     // and YARDS's are roofMega — a LANDING-CONTEXT gate (OBJ_CTX), so the tour
-    // rides the resume wire like rung 1; fromSeat launches from the park's own
-    // drop-in seat (the ground every park guarantees) instead of the plaza's
-    // calibrated spot — the amplitude base follows the seat's y.
+    // rides the resume wire like rung 1. TERMINAL keeps #9768's fromSeat (its
+    // seat is flat ground — the rider stays put); YARDS re-cut at #10858: its
+    // seat is a 5.2 m stack top the drop-in rolls off within seconds, so the
+    // wire launches from the seat itself, derived from YARDS_SEAT +
+    // groundHeightAt (see LAUNCH_YARDS).
     { n: 11, name: 'THE LOT LINE', short: 'LOT', seed: { chal: 2, railGrabCnt: 2 } },                     // THE LONG RIDE WEST · GRAB ×2 — the LOT branch's card and capstone; the grab2 counter gate, the same shape rung 4 rides
     { n: 12, name: 'THE TERMINAL LINE', short: 'TERMINAL', wire: true, fromSeat: true, launch: LAUNCH_ROOF }, // THE SHAFT ANSWERS · MEGA AIR — landing-context gate; rung 1's launch shape from the terminal's seat
-    { n: 13, name: 'THE YARDS LINE', short: 'YARDS', wire: true, fromSeat: true, launch: LAUNCH_ROOF },    // THE STACKS ANSWER · MEGA AIR — landing-context gate; rung 1's launch shape from the yards' seat
+    { n: 13, name: 'THE YARDS LINE', short: 'YARDS', wire: true, launch: LAUNCH_YARDS },                 // THE STACKS ANSWER · MEGA AIR — landing-context gate; the seat-stack pop re-cut at #10858 (LAUNCH_YARDS — derived, not fromSeat)
 ]
 
 // #9768 — the seed table and the registry must agree: the walk reads RUNGS,
