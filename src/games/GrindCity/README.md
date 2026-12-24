@@ -5,6 +5,38 @@ S-K-A-T-E, gap the trench, grinds and manuals included, before 2:00 drops.
 Original IP (no licensed names, trademarks or levels); the genre is Tony Hawk,
 the park and every trick name are ours.
 
+## THE EAST DISTRICT — the look (#10529, Jon's item 9: a place, not a card)
+
+- **The stage confirm (the item's own law).** All fourteen lines played against
+  the plaza on the 2026-12-23 pass: the six plaza cards wear one sun-baked tan,
+  the quarry is golden dust, the commons green, the lot / terminal / yards each
+  own a grade — but the EAST DISTRICT's three cards (DOCKS / ROOFS / BOWL) are
+  the waterfront that should read as a port and wore a hazy day. It is the
+  stage that looks least like the plaza in code (marine concrete, the drained
+  canal, oil-stained aprons, CANAL_KIT / QUAY_CLUSTERS / TRAMS /
+  WATERFRONT_LIGHTS) and the one most in need of the bill. **EAST DISTRICT
+  confirmed** — no fifteenth stage; depth before breadth.
+- **What the player should remember seeing:** the port after dark — a held
+  sodium hour the plaza never reaches: cool marine concrete, the drained
+  canal's damp dark, lamp bulbs striking first along the quay, the amber
+  horizon the whole waterfront glows against.
+- **Technique:** full 3D at screen resolution; one grade layer (ambience
+  EAST_LOOK) repaints sky / fog / sun / IBL and tints the poured concrete.
+  Zero sim bytes — the park stays one height field.
+- **Palette and light:** marine grey-green concrete, rust and sodium amber from
+  the lit kit (QUAY_LAMPS / WATERFRONT_LIGHTS / tram windows are unlit basic
+  materials, so they read as the district's own light source), night water in
+  the canal's damp. The district keeps ONE clock — a held cool marine
+  dusk-night — while the plaza's cards cycle sunset → midnight.
+- **The one thing that gets real care:** the sun's per-park base. The frame
+  loop's light-answer used to re-floor the plaza's 3.1 over every park, so a
+  graded park's dim sun never survived a frame; it now reads `SUN_BASE_INT`
+  (art.js), the district's sodium directional holds, and the night reads.
+- **What it must not look like:** the plaza (sun-baked warm tan, clean blue
+  sky) and TIDAL RUSH (sea glare and sunset gloss). The district is cool, damp
+  and sodium-lit (the sameness test, ART.md Rule 3).
+- **Ours:** the canal, the quays, the tram and the light line are our own port.
+
 ## THE YARDS — the look (#8858, the seventh park's look page)
 
 - **What the player should remember seeing:** freight at the shift hour —

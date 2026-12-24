@@ -2039,6 +2039,13 @@ export function lookKeyForStage(stage) {
     return 'plaza'
 }
 
+// #10529 — the sun's per-park base, a LIVE binding: applyLookGrade sets it to
+// the graded park's own sunIntensity (the plaza's 3.1 stays the floor), and the
+// frame loop's light-answer (#5697 slice 170) reads THIS instead of a hardcoded
+// 3.1 — otherwise it re-floors the plaza's golden hour over every park and the
+// East District's held night never reads. Presentation only.
+export let SUN_BASE_INT = 3.1
+
 export function applyLookGrade(scene, renderer, key, lights = {}) {
     if (!LOOK_BASELINE) {
         // capture the shipped state on first call — whatever the scene wears
@@ -2087,7 +2094,7 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
     // fog + lights
     const fog = look ? look.fog : LOOK_BASELINE.fog
     if (scene.fog && fog) { scene.fog.color.setHex(fog.color); scene.fog.near = fog.near; scene.fog.far = fog.far }
-    if (lights.sun) { lights.sun.color.setHex(look ? look.sunTint : LOOK_BASELINE.sunCol); lights.sun.intensity = look ? look.sunIntensity : LOOK_BASELINE.sunInt }
+    if (lights.sun) { lights.sun.color.setHex(look ? look.sunTint : LOOK_BASELINE.sunCol); lights.sun.intensity = look ? look.sunIntensity : LOOK_BASELINE.sunInt; SUN_BASE_INT = look ? look.sunIntensity : 3.1 }
     if (lights.hemi) {
         lights.hemi.color.setHex(look ? look.hemiSky : LOOK_BASELINE.hemiSky)
         // #8858 key fix — every look defines `hemiGround` (ambience.js), but

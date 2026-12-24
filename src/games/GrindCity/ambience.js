@@ -258,34 +258,35 @@ export const WALKER_LOOKS = WALKERS.map((w, i) => {
 export const EAST_LOOK = {
     key: 'east',
     parkKey: 'east-district',          // the stage field slice 1 sets to bind
-    // steel zenith → sea-smoke → grey-green haze band → sodium-dust horizon:
-    // the plaza's clean blue-and-sand ladder, curdled by marine layer
-    // #7851 reject rework: the haze was a whisper — the pair leg read the
-    // district "same" as the plaza at sheet scale. Pushed one clear step
-    // harder on every channel (deeper zenith, denser cold fog, flatter IBL)
-    // so the sameness test passes at a glance; still the same ladder, curdled.
+    // #10529 (Jon's item 9) — THE EAST DISTRICT WEARS A HELD SODIUM NIGHT.
+    // The plaza's ladder cycles sunset → midnight across its cards; the
+    // district keeps ONE clock — the port after dark. Night zenith → marine
+    // blue → the sodium-dust band the lamps raise → the amber horizon the
+    // whole waterfront glows against. The lit kit (QUAY_LAMPS / WATERFRONT_LIGHTS /
+    // tram windows, all unlit basic materials) becomes the district's light
+    // source, so the night reads dressed, not dark. Deepened from the #7851
+    // haze rework (same ladder shape, now curdled by night, not by day).
     sky: [
-        [0, '#2c4a66'],
-        [0.45, '#68849a'],
-        [0.75, '#a4b2b2'],
-        [1, '#c9bc9e'],
+        [0, '#131c28'],                // night zenith: steel-navy, near-black
+        [0.45, '#24323e'],             // marine blue, the harbour air
+        [0.75, '#4c4436'],             // sodium-dust band the lamps raise
+        [1, '#a5793e'],                // the amber horizon — the port's glow
     ],
-    sunSkyCol: '#e4d2a0',              // the disc, dimmed through the haze
-    glowTint: 0xbfa97c,                // the glow plane's material tint (plaza: white)
-    fog: { color: 0xa9bcc0, near: 34, far: 140 },   // pulled in harder, colder
-    envIntensity: 0.3,                 // overcast: a flatter IBL than the plaza's 0.5
-    sunTint: 0xd3bf92, sunIntensity: 2.0,           // sodium through marine haze
-    hemiSky: 0x93aab8, hemiGround: 0x5d6258, hemiIntensity: 1.0,
+    sunSkyCol: '#d9c08a',              // a dim pale sodium disc through the haze
+    glowTint: 0x8a6a38,                // the glow plane's sodium tint (plaza: white)
+    fog: { color: 0x272d29, near: 32, far: 112 },   // night marine haze: dark, the quarry's dust still pulled in harder (#7770)
+    envIntensity: 0.16,                // night IBL: flatter still than the haze's 0.3
+    sunTint: 0xa8905e, sunIntensity: 0.75,          // a dim sodium directional — the light keeps a direction
+    hemiSky: 0x333d48, hemiGround: 0x54402a, hemiIntensity: 0.55,   // night fill + sodium ground bounce
     // the district footprint (x 56–104, z −48..48 — east of the ring road)
     footprint: { x0: 56, x1: 104, z0: -48, z1: 48 },
-    // poured-marine concrete: cool grey-green where the plaza is sun-baked warm.
-    // #7851 reject rework: one clear step cooler AND darker — at sheet scale
-    // the old 0.80/0.81/0.79 read as the plaza's own grey.
-    concrete: { r: 0.64, g: 0.70, b: 0.68 },
+    // poured-marine concrete at night: cool grey-green, a step darker than the
+    // haze day so the lamps carry the frame (#10529: deepen, don't replace).
+    concrete: { r: 0.44, g: 0.51, b: 0.50 },
     // the drained canal trench reads damp and dark
-    canal: { z0: -3.5, z1: -0.5, darken: 0.6 },
+    canal: { z0: -3.5, z1: -0.5, darken: 0.5 },
     // the loading-dock aprons read oil-stained
-    docks: { x0: 60, x1: 85, z0: 20, z1: 30, darken: 0.78 },
+    docks: { x0: 60, x1: 85, z0: 20, z1: 30, darken: 0.7 },
 }
 
 // #7770 — THE QUARRY's grade: golden hour over the pit. The ladder of places
