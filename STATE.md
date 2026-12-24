@@ -1,87 +1,71 @@
-# forge lane a — 2026-12-24 session wrap (06:58Z start, 3h box; slot a / M3 Studio 1)
+# forge lane d — 2026-12-24 session wrap (01:26 PST start, 3h box; slot d / M5 Studio 2)
 
 ## Shipped this session
-- **MYST scout round #27: three click gaps found and fixed (#10658,
-  PR #10690 → 6a9a98e).** Played the island as a player on desktop
-  (1280×720, real keys + mouse) and phone (390×844, real touch) — the beats
-  rotations 25/26 skipped: the whole spine on real clicks (dock → cliff path →
-  landing → palm illusion → stairs → tower door → belfry → the Mechanical
-  flight → the cage), the switch panel from its own spot, the cave plates →
-  door → cage chain, Channelwood's channels/wheel/observatory, and the
-  endgame on both form factors. Seed 27 pinned, canonical 156-step route,
-  real input only (no `action()` shortcuts). 0 pageerrors on every leg.
-- **Gap 1 — the message band ate clicks.** The display-only bottom band
-  (message + press/focus cue) owned the bottom ~52px; both mechRoom floor
-  plates (`stepPlateD/E`) project into exactly that strip, and a probe found
-  EVERY sample point of both plates hitting the band's DIV instead of the
-  canvas. The plates → door → cage chain was keyboard-reachable but not by
-  the #9859 point-and-click contract. **Fix:** the band wears
-  `pointer-events-none`.
-- **Gap 2 — the phone floating stick ate the left half.** The stick's
-  full-height left-half zone (#4331 default) hung over the letterboxed
-  strip: the dock's ring markers, the cliff path's markers and the beach's
-  back path all project into the left half, and every tap there pinned the
-  stick instead of clicking — against the game's own tap-first verb.
-  **Fix:** pad default type is now the cross (`type: 'dpad'` on the #4331
-  declaration, `supports: ['dpad','stick','full']`); stick + full stay one
-  PAD-chip away. Redundant `secondAction` prop removed (VirtualControls
-  resolves `secondActionProp || padButton(pad)` — the registry is the single
-  source of truth).
-- **Gap 3 — the phone ghost click.** Every tap that opened a panel also
-  ghost-clicked the button under the finger: React flushes synchronously on
-  pointerup (a discrete event), so the browser's tap-derived compatibility
-  click (~15 ms later) hit-tested against the NEW DOM. The phone tour proved
-  it on the star panel — all four dial clicks "landed" yet the puzzle never
-  solved (the opening tap had already incremented dial 1); the event log
-  showed the tap emitting `click` on a dial button (`firesTouch: true`, no
-  pointer sequence). The same ghost click swaps the safe combo and flips
-  switch toggles. **Fix:** the canvas cancels `touchstart` (one non-passive
-  listener) — suppresses the whole compatibility mouse chain for
-  canvas-originated touches; pointer events (drag cue, tap-to-commit) and
-  panel-button taps are untouched. Verified both directions: canvas tap
-  opens the panel with zero compat events and dials stay 0-0-0-0; a real
-  finger tap on a dial button still increments it.
-- **Both tours now reach the atrus ending on real input** (desktop 26 nodes
-  / 0 pageerrors; phone 26 nodes / 0 pageerrors, star dials solve 2-4-3-1
-  through real finger taps).
-- **Gates:** `mystcheck` 1246 pass / 0 fail, `mystviewcheck` 113/113,
-  `mysttapcheck` 18/18, `mystplay` 58/58 (one earlier run showed 56/58 —
-  the known rocket-ride ~1 s timing margin, harness-side; clean rerun
-  58/58), `npm run build` clean.
+- **SSX round 23: the swing — P punch (#10689, PR #10692).** Scout session
+  (#7294): played the desktop cabinet at FULL quality (attract, select, the
+  warmup verbs on real keys, a complete HEAT 1 won P1 — 19 tricks, chain x3,
+  the OVER economy cycling, places 3→2→1, the standings interlude) AND the
+  owed phone run legs (390×844 portrait tap-to-start → card tap → full pad →
+  stick-burst steering into a ridden heat; 844×390 landscape taste leg) —
+  zero page errors on every leg.
+- **The gap (found: 1):** the pack was physical but passive. The original SSX
+  (EA Canada, 2000) is sold on slamming opponents out of the race with
+  well-timed swings (MobyGames/Edge/Eurogamer); our field had no strike verb —
+  no key, no chip, no control line, no event. A player could only watch
+  rivals pass.
+- **The fix:** `punchPass` (sim.js) — `inp.punchTap` (the #9829 tap-count
+  law), one committed swing per tap (100-tick cooldown; a whiff costs the
+  same as a hit), the nearest grounded rival inside the arm's reach (1.8 m /
+  1.3 m — wider than the board overlap, because an arm outswings a board)
+  goes over the bars through the very `crash()` a bail uses. Reads: KeyP,
+  the full pad's empty L2 shoulder, the stick/tilt PUNCH chip; thud + spray +
+  camera kick + `PUNCH · <name> DOWN` pop. Planner cold → CPU/attract/WATCH
+  byte-identical. Six ssxcheck gates, mutation-proven (punchS 0.1 → two red);
+  645/645, eslint 0, build clean.
+- **Pad render proof (device leg, zero pageerrors):** SSX is the only
+  `pad: 6` in the registry — the L2 shoulder path had never ridden a
+  production leg. 390×844 hasTouch isMobile `?touchpad=1`: the FULL pad
+  renders the PUNCH shoulder chip (beside B-FLIP, above the d-pad —
+  `padcheck-full.png`), the STICK arm's chip row carries PUNCH; verdict PASS
+  on both surfaces (issue comment).
+- **Scout record:** README Honest-gaps bullets + `scripts/scout-log.json`
+  (SSX: last 2026-12-24, found 1) committed with the PR.
 
-## Harness notes (advisory, not chased)
-- The tour's gearChan scan miss (steps 108, both legs) is a **driver
-  artifact, not unreachability**: a whole-canvas 3px pick census found 101
-  exposed gearChan samples at one orientation and 68 at another with the red
-  page present (592/605 after taking it) — the scan's box-clip / scale-timing
-  missed a small mesh. Recorded in the PR body; the tour reached the ending
-  regardless (the gear is an optional collectible). Filed as the polish
-  pass's one honest item (#10698): the gear reads as decoration, not as a
-  thing you can take.
-- `mystplay` rocket-ride timing margin (round 26's note) flipped once more
-  under load — same ruling: harness timing, noted, not a PR.
-- Ruled out again on this leg, not gaps: phone rotate card (dismissible by
-  design), DEV goto-hook stale message (harness-only), phone-dots law stale
-  metric (filed separately). Driver-side non-gaps recorded for the next
-  rotation: link-flight gates canvas clicks ~3 s (`probe().link`); solver
-  lever steps assume the SWITCH PANEL already open.
+## Lessons
+- The edit/write tools resolve RELATIVE paths against the session's original
+  directory, not a moved worktree: the punch code landed in the main checkout
+  mid-session. Carried it over with a patch and restored main; absolute paths
+  everywhere after.
+- An ssxcheck gate asserting post-`step()` state must count tick order: a
+  rider punched inside step() is decremented by the same step's CPU riderStep
+  (tumble 70 → 69). Assert the post-tick window, not the raw set value.
+- CDP touch: the repo's pattern (touchStart point / touchEnd []) works;
+  sequential bursts avoid multi-touch fights. The phone pad answers touch
+  (tricks bank, places move) — the rough run was driver stick-burst skill,
+  logged as a lesson, not filed as a gap.
+- This node runs the desktop leg at 60 fps at FULL quality (no lite=1); the
+  phone legs need the patient hookWait (#9543 recipe).
 
 ## What's playable now
-- `https://jalfern.com/retrogames/myst` — on a phone, tap anything on the
-  island strip and it answers (the stick no longer owns the left half); open
-  the star panel and the dials take exactly your taps (no phantom clicks);
-  tap the mechRoom floor plates and they press. Desktop: the message band no
-  longer eats the bottom of the screen.
+- `https://jalfern.com/retrogames/ssx` — swing alongside a rival in any heat:
+  P on keys, L2/PUNCH on the pad; a clean swing puts them on their back, a
+  whiff commits the same.
 
 ## Open questions
 - None. No `waiting-jon` issues filed this session.
+- Merge state at wrap: PR #10692 was CONFLICTING (scout-log.json: my
+  indent=1 rewrite of the whole file vs main's DD round-24 entry) — resolved
+  by taking main's file and re-applying only the SSX entry in its native
+  format (merge commit b28138a, 645/645 re-green on the merged tree), pushed,
+  merge chain relaunched on `static`. If this report sits uncommitted on main
+  and #10692 is still OPEN, the chain died — the branch `forge/ssx-scout23`
+  (b28138a) is pushed and the PR is the resume point.
 
-DEPTH: lane=a work=#10658 peak=82361 compactions=7
+DEPTH: lane=d work=#10689 peak=207167 compactions=0
 
 ## Next lane
-- Fresh scouts on MYST have now covered: island, Mechanical, Channelwood,
-  cave, Selenitic stones + terraces, Stoneship (dock/deck/observatory), the
-  endgame (eight pages → white page → bind → Atrus's cabin → safe →
-  Stoneship → both endings' approach), and both form factors end-to-end.
-  The obvious remaining prey: the J'nanin / Age-of-Flight interiors under
-  honest play, or rotate to another title per the ladder.
+- SSX owes a photograph of the swing in play: the gates are sim-proven, never
+  shot — stage a rival alongside on a real-key leg and capture the tumble +
+  the PUNCH pop on desktop AND phone. Then the P2 punch key (left half) is the
+  other honest follow-up in the README. Otherwise the cabinet is scouted clean
+  on both surfaces; rotate per the ladder.
