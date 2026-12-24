@@ -179,7 +179,9 @@ function drawRingStructure(ctx, st, pal, cam, t) {
         const w = Math.min(1, (dist - 340) / 160) * Math.min(1, (FAR - dist) / 240)
         if (w <= 0.02) return
         const p = proj(0, RING_R, dist, cam)
-        const r = Math.max(RING_R * p.s, 9 + 6 * w)
+        // #10848: the clamp gives the structure room to read — at 9+6w the
+        // spokes and lights were sub-pixel and the ghost was a thin halo
+        const r = Math.max(RING_R * p.s, 14 + 8 * w)
         const a = 0.44 * w
         ctx.save()
         // glow first and faint — structure carries the read, never a blob
@@ -188,11 +190,13 @@ function drawRingStructure(ctx, st, pal, cam, t) {
         ctx.globalAlpha = a * 0.35
         ctx.fillStyle = g
         ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.6, 0, Math.PI * 2); ctx.fill()
-        ctx.globalAlpha = a * 0.75
+        // truss spokes — chunky (>=2 px, the look page's stroke law) at the
+        // close ring's own 14-count, so ghost and near truss are one grammar
+        ctx.globalAlpha = a * 0.8
         ctx.strokeStyle = pal.gridGlow
-        ctx.lineWidth = 1
-        for (let i = 0; i < 6; i++) {
-            const sa = (i / 6) * Math.PI * 2 + t * 0.004
+        ctx.lineWidth = Math.max(2, r * 0.07)
+        for (let i = 0; i < 14; i++) {
+            const sa = (i / 14) * Math.PI * 2 + t * 0.004
             ctx.beginPath()
             ctx.moveTo(p.x + Math.cos(sa) * r * 0.86, p.y + Math.sin(sa) * r * 0.86)
             ctx.lineTo(p.x + Math.cos(sa) * r * 1.14, p.y + Math.sin(sa) * r * 1.14)
@@ -200,11 +204,23 @@ function drawRingStructure(ctx, st, pal, cam, t) {
         }
         ctx.globalAlpha = a
         ctx.strokeStyle = pal.grid
-        ctx.lineWidth = Math.max(1, r * 0.09)
+        ctx.lineWidth = Math.max(2, r * 0.09)
         ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.14, 0, Math.PI * 2); ctx.stroke()
         ctx.strokeStyle = '#eaffff'
-        ctx.lineWidth = Math.max(1, r * 0.045)
+        ctx.lineWidth = Math.max(2, r * 0.05)
         ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.86, 0, Math.PI * 2); ctx.stroke()
+        // cable stays down to the ribbon (#10848): a halo has no feet — the
+        // look page lists stays as structure, and the ghost was the one pass
+        // that drew none, so the ring floated unanchored at the horizon
+        ctx.globalAlpha = a * 0.9
+        ctx.strokeStyle = pal.gridGlow
+        ctx.lineWidth = Math.max(1.5, r * 0.06)
+        for (const sx of [-0.9, 0.9]) {
+            ctx.beginPath()
+            ctx.moveTo(p.x + sx * r * 1.14, p.y + r * 0.55)
+            ctx.lineTo(p.x + sx * r * 2.4, HORIZON_Y + 30)
+            ctx.stroke()
+        }
         // running lights chase the inner band on the near path's own phase
         // (#8896 signature, #9875 gap 3): same count, radius and speed as
         // drawTrussRing, so the ghost and the close ring are one object
@@ -214,7 +230,7 @@ function drawRingStructure(ctx, st, pal, cam, t) {
             const b = 0.2 + 0.8 * Math.max(0, Math.cos(la - t * 0.07))
             ctx.globalAlpha = a * b
             ctx.beginPath()
-            ctx.arc(p.x + Math.cos(la) * r * 0.99, p.y + Math.sin(la) * r * 0.99, Math.max(1, r * 0.05), 0, Math.PI * 2)
+            ctx.arc(p.x + Math.cos(la) * r * 0.99, p.y + Math.sin(la) * r * 0.99, Math.max(1.5, r * 0.08), 0, Math.PI * 2)
             ctx.fill()
         }
         ctx.restore()
