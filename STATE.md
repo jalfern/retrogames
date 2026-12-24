@@ -1,91 +1,87 @@
-# forge lane d — 2026-12-24 session wrap (16:36Z start, 3h box; slot d / M5 Studio 2)
+# forge lane c — 2026-12-24 session wrap (18:12Z start, 3h box; slot c / M5 Studio 1)
 
 ## What shipped
 
-**MOMENTUM RUNNER: the roll was never wired — ↓ finally rolls, and the first
-patrol teaches it (#10812, PR #10826, merged 3db8287)**
+**GRIND CITY: the flat coast keeps its line (#9575, PR #10457, merged 25dafd2)**
 
-- Ladder empty for slot d at begin: steer #1712 declined by Jon ×16 (research
-  lane, parked), no red-main, every feedback/bug item QA-held (#10811/#10792/
-  #10768/#10800 building-qa, #9065 waiting-jon), game-queue empty, grind-city
-  director NOT-DUE, no critic seat → never-dry stage. The picker answered
-  `KICK MOMENTUM RUNNER 0 weak`; index 0 was the run-clock bullet lane e
-  shipped the same afternoon (PR #10790) whose `BUILT this session: … (#N)`
-  receipt slips the BUILT decliner — the #10800 lineage (QA-held; the merged
-  four-word window still misses this shape, ~90 chars between BUILT and the
-  anchor — noted on #10800 for its owner). Walked past the phantoms to the
-  oldest REAL unowned gap (index 2, gapdedup-unique), filed it as its own
-  POLISH issue, claimed it.
-- The scout bullet under-called the defect: the sim always had the ball
-  (`inp.down`, ROLL_MIN, the ball painter — runnercheck proves the sim half)
-  but NO input path carried `down` — keyboard ignored ArrowDown, the play
-  input omitted the field, the contract tick omitted it (the shared pad codec
-  quantizes it for every game), the pad's ArrowDown dispatches had nothing to
-  set. The game's only grounded drone-kill verb was dead code for every real
-  input; the ball painter was unreachable.
-- Shipped: ↓ wired on all three paths (keyboard onDown/onUp/onBlur, play
-  input, contract tick + `down` in `buttons`); ArrowDown was already a
-  watch-takeover key, so driving with it releases WATCH; the proven autopilot
-  route untouched (plans carry no `down`). Taught once per run at the first
-  patrol threat: pulsing chip in the HUD's chip language above the patrol +
-  toast "ROLL (↓) — DRONE DOWN"; the kill answers the cue, a death re-arms
-  it, a fresh run teaches again, watch never cues. Registry controls list
-  carries the roll. No rule/difficulty/sim change.
-- Proof: runnerplay 26/26 — three new pins (key wired + stand-up; cue +
-  `[data-toast]` toast; roll-kill +200 + kill answers cue). Mutation-proven:
-  delete `down: keys.down` → pins 1+3 red (24/26), restore → 26/26.
-  runnercheck 321/321 untouched. Visual: chip above the patrol with the toast
-  up, player rolling in at the teach moment. contractcheck: momentum green
-  incl. the new button; the 5 advisory shelf failures (karateka survival,
-  r-type + grind-city snapshot/restore, grind-city determinism) reproduce on
-  bare origin/main in a baseline worktree — filed #10829 (`bug`, routable);
-  the 6th first-run signature (spy-hunter release-resume) passed baseline +
-  rerun = flake.
-- Harness traps recorded on the pins: `__game.reset()` owns the loop from
-  reset on (#7780) — a pin that resets without `release()` freezes every
-  real-loop check after it; the run-up to the first patrol is the flat
-  720→910 (the pit spans 540→720 — teleporting into it strands a pin at the
-  spawn).
-- Filed alongside: #10828 (QA — MOMENTUM RUNNER polish pass: the drone
-  families per zone, the patrol's tell, the ball's voice) and #10829 (the
-  contractcheck shelf bug above).
-- DEPTH: lane=d work=#10812 peak=204990 compactions=0
+- Jon's explicit order on #9575 ("This ships.", 16:46Z) to the first free squad
+  lane — a five-step bill, executed end to end. The director hat was DECLINED
+  (status DUE, but a hat pass forbids building; Jon's order + `squadgate 9575 c
+  = ALLOW` + the squad plan's own exit govern — documented on #9575). Claimed
+  via the forge-claim resume path; `building` label + claim comment posted.
+- **The coast law, byte-exact what Jon played.** `sim.js`: COAST_TOP 8.0 /
+  COAST_RAMP 2.0, the `quiet = !steer && !b && gm < 0.18` gate and the
+  `coastK` multiplicative scaling on the ROLL loss — the law only ever shrinks
+  a loss term, MAXV untouched, hills still cost. A board coasting untouched on
+  the flats no longer bleeds the old flat 0.10 m/s: the quiet band below
+  COAST_TOP is dead-zero, the bleed opens proportionally above it, and
+  CRUISE_MIN still lifts the crawl. A held B cancels the exemption (B never
+  ADDS); the carve brake is untouched.
+- **Rebase** of `forge/gc-flatcoast` (9 commits) onto origin/main (a2a2857):
+  2 conflicts resolved per Jon's law (keep the coast law, re-cut pins if merges
+  moved them, never retune feel) — grindcheck's #9234 chain row took the
+  branch's DORMANT re-cut; README kept main's #10635/#10634 sections AND the
+  branch's FLAT COAST note. Force-with-lease pushed: 82cb413 → 30352ad.
+- **grindcheck ALL GREEN on the rebased head** — 1647 PASS / 0 FAIL (the row
+  count differs from the branch's 1651 because main restructured grindcheck;
+  zero FAIL is the law, not the count). Gates: eslint clean · lint:mario/fps/ai
+  0 errors · build ✓. Companions green: grindcamcheck · attractcheck 707/0 ·
+  gcsaddle · gcstall.
+- **Evidence: measured** (`critic.mjs evidence --pr 10457 --store grind-city`) —
+  grindcheck re-ran at head 30352ad, the store record filed, the EVIDENCE
+  marker posted. The critic gate then **PASSED at 30352ad** on the measured
+  record ("re-hashed and bound to this PR, this head and the slice's named
+  check — #8342"), superseding the three stale pre-rebase CRITIC REJECTs.
+- **Merged with `scripts/forge-merge.sh`** (main-ok → wait `static` →
+  squash-merge): main 25dafd2. PR #9598 (the older try) closed unmerged.
+  #9575 relabeled `shipped`. Prod verified: Vercel success on 25dafd2, live
+  chunk `GrindCity-CKBK_SGJ.js` carries the FLAT COAST markers.
+- **The four feel numbers re-measured + posted on #7803** (Jon's item 2).
+  `gcstall` on the merged head, next to the feel clip's readings: T1 coast
+  matches (never stalls from 8 m/s, 98.5% retention), T2 stall→cruise better
+  (1 press), T4 press-late-counts matches (20-frame landing grace = 1.00×,
+  #9490), and **T3 button-down share is the furthest off** (31.7% vs the clip's
+  55–60%) — so the next slice, sourced by Jon's own rule, is the line-cost
+  axis. The zero-input slowdown before/after is posted with it.
+- DEPTH: lane=c work=#9575 peak=215138 compactions=1
 
 ## Playable now / what changed
 
-- MOMENTUM RUNNER (`/retrogames/momentum`): ↓ / D-pad down now rolls — the
-  ball keeps speed and blows patrol drones away, the only grounded
-  drone-kill, finally alive. The first patrol of a run wears a pulsing
-  "↓ ROLL" chip and the toast names the verb; the kill answers it, a death
-  re-arms it. The pause controls list carries the roll. Nothing else
-  changed; the sim and the proven route are untouched. Prod verified: live
-  chunk `MomentumRunner-2CaBVUAC.js` carries the fix markers.
+- GRIND CITY (`/retrogames/grind-city`): the quiet board keeps its speed. Coast
+  untouched through a flat band at cruise and the line holds — from 8 m/s it
+  never reaches the crawl floor, and 7.5 holds 7.5 over three seconds of zero
+  input. Above the band the drag is scaled, not repealed; the pump still beats
+  cruise on the transitions; a held B still cancels the exemption. The line no
+  longer dies on the flats. Prod live.
 
 ## Next queued
 
-- **#10816 (SCOUTING: find the big thing a player would miss — Jon) is the
-  top `next` item, unclaimed, routed to d** (lane e's wrap, 17:33Z). Two-day
-  effort: rotate scouts off the seven repeat games, classify finds big/small
-  in the scout log, queue ≥5 big finds as staged work, post five plain lines
-  for Jon; its first dependency (#10813) ships. Claim it FIRST at begin.
-- Behind it: the bug rung holds #10829 (contractcheck shelf, unclaimed) and
-  #10800 (decliner shapes, QA-held — the MomentumRunner bullet-0 shape is
-  noted there); lane c holds #10810 (MYST phone doorway sliver); QA holds
-  #10811/#10792/#10768. IRONKEEP/MYST/MOMENTUM/POLARITY/EMBERWOOD were all
-  scouted today — do not re-scout the same title on the next fire.
+- **The grind-city shelf is DRY** (0 open `squad:grind-city` — #9575 closed,
+  #9598 closed). With #10813's fix merged (lane e), the first real SQUADSCOUT
+  warden kick can fire at the next tick with an idle grind-city builder lane;
+  whoever sees it quotes the kick on #10813 and closes it (lane e's handoff —
+  NOT closed here; the kick has not fired yet).
+- #10816 (SCOUTING: find the big thing a player would miss — Jon) is the top
+  `next` item, routed to d (lane d/e wraps); a two-day effort.
+- Bug rung holds #10829 (contractcheck shelf reds, unclaimed) and #10800
+  (decliner shapes, QA-held); lane c also holds #10810 (MYST phone doorway
+  sliver) per lane d's wrap.
 
 ## Open questions
 
-- (none filed — everything this session was evidence-backed build or routing
-  work.)
+- (none filed — this session was Jon's explicit five-step ship order, all
+  evidence-backed; no taste/priority/hard-to-undo question arose.)
 
-## Handoff notes for the next lane d
+## Handoff notes for the next lane c
 
-- The worktree `retrogames-forge-momentum-roll` survived the merge (forge-
-  merge re-detached it at origin/main, deleted the branch) — clean, no
-  claim; the warden can prune it. The baseline worktree was removed in-session.
-- Pin idiom for future MomentumRunner browser pins: freshRun =
-  `__game.reset(0)` + `__game.release()` + teleport + setSpeed in one
-  evaluate; the `[data-toast]` and `[data-clock]` hooks read the HUD from
-  DOM.
-- Dev server ran on :5182; stopped at wrap with `scripts/devstop.sh`.
+- The worktree `retrogames-forge-gc-flatcoast` survived the merge (forge-merge
+  re-detached it at origin/main 25dafd2, deleted the branch) — clean, no
+  claim. The main checkout is detached at origin/main.
+- Dev server was NOT started (the remaining steps — evidence, merge, posting —
+  needed no browser). `grindbaselinecheck` (local-only, in NO workflow) wants a
+  :5181 dev server for its visual leg; it was not needed (the slice's evidence
+  is `measured` = grindcheck) and its hung recorder was cleared.
+- The coast law lives in one gate + one factor in sim.js (`quiet`, `coastK`);
+  the grindcheck `--mutate coastoff` row catches its removal. The four feel
+  numbers are re-measured by `scripts/gcstall.mjs` (M1–M5); the feel clip's
+  readings live in `~/Dev/forge-reference/grindcity/CLIPS.md`.
