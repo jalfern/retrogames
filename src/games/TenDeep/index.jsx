@@ -373,10 +373,24 @@ const paintRim = (ctx, gs, bob, doorIdx, dim = 0) => {
         ctx.fillStyle = `rgba(255,180,80,${(fl.pool * lit).toFixed(3)})`
         ctx.beginPath(); ctx.ellipse(src.x, 166, 16, 5, 0, 0, Math.PI * 2); ctx.fill()
         ctx.fillStyle = '#3a3f5c'; ctx.fillRect(src.x - 1, 140, 2, 22)
-        ctx.fillStyle = `rgba(255,200,110,${(fl.glow * lit).toFixed(2)})`
-        ctx.fillRect(src.x - 2, 136 + fl.lift, 4, 4)
-        ctx.fillStyle = `rgba(255,236,170,${((0.32 + 0.34 * fl.flare) * lit).toFixed(2)})`
-        ctx.fillRect(src.x - 1, 135 + fl.lift, 2, 2)
+        // #10762 gap 3: the lamp's flame now speaks the dungeon sconces' fire
+        // language (dungeon.core.js mat 17) — #e8641e outer, #f5a028 middle,
+        // #ffd23e core, opaque like the atlas flame, dimmed only by the
+        // door-cut beat. The sconce flickers by stepping two poses on a 300ms
+        // clock; the town has no ms clock (bob is frames), so the pose steps
+        // on the flare braid's zero-crossings — the same discrete-flicker
+        // law, in town time. Pose B leans the tip a pixel, as the sconce's
+        // second pose leans its teardrop; the core sits at the base, hottest.
+        const pose = fl.flare > 0 ? 0 : 1
+        ctx.globalAlpha = Math.min(1, Math.max(0, lit))
+        ctx.fillStyle = '#e8641e'
+        ctx.fillRect(src.x - 1 + pose, 135 + fl.lift, 2, 2)   // tip, leans on pose B
+        ctx.fillRect(src.x - 2, 137 + fl.lift, 4, 3)          // body
+        ctx.fillStyle = '#f5a028'
+        ctx.fillRect(src.x - 1, 137 + fl.lift, 2, 2)          // middle
+        ctx.fillStyle = '#ffd23e'
+        ctx.fillRect(src.x - 1, 139 + fl.lift, 2, 1)          // core, at the base
+        ctx.globalAlpha = 1
     }
     // hedges (the far-lane blockers) and door steps: the map IS the art — the
     // same tiles sim.js refuses to let you walk through are what you can see.

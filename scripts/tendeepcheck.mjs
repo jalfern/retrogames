@@ -921,7 +921,11 @@ section('THE RIM — surface-world pins (stage 2 of #1127)')
         const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'TenDeep', 'index.jsx'), 'utf8')
         ok(/rimFlame\(src, bob\)/.test(idxSrc), 'paintRim stopped asking rimFlame for the lamps')
         ok(/rimFlame\(RIM_WELL_FLAME, bob\)/.test(idxSrc), 'the well glow stopped asking rimFlame')
-        ok(/fl\.glow/.test(idxSrc) && /fl\.pool/.test(idxSrc) && /fl\.lift/.test(idxSrc),
+        // #10762 gap 3: the lamp flame speaks the sconce's fire language now —
+        // opaque palette, stepped pose — so the frozen-fire pin rides the
+        // channels the painter actually spends: pool, lift and the flare's
+        // pose step. Three live channels, never one constant fill.
+        ok(/fl\.pool/.test(idxSrc) && /fl\.lift/.test(idxSrc) && /fl\.flare/.test(idxSrc),
             'a lamp channel went back to a literal — the fire is frozen in the painter')
         ok(/wf\.flare/.test(idxSrc), 'the well glow is a literal again — the mouth stopped breathing')
         ok(!/0\.7 \+ 0\.2 \* Math\.sin\(bob \/ 11\)/.test(idxSrc), 'the lockstep lamp sine (both lamps, one beat) is still in paintRim')
@@ -1688,8 +1692,12 @@ if (MUT) {
         const rimIdxFile = join(HERE, '..', 'src', 'games', 'TenDeep', 'index.jsx')
         const idxOrig = readFileSync(rimIdxFile, 'utf8')
         const idxMutants = [
-            ['the west/east lamp core freezes (glow literal back in the painter)',
-                'rgba(255,200,110,${(fl.glow * lit).toFixed(2)})', 'rgba(255,200,110,${(0.75 * lit).toFixed(2)})'],
+            // #10762 gap 3: the flame speaks the sconce language now — opaque
+            // palette, pose stepped on the flare braid. Freezing the pose is
+            // the new "glow literal back in the painter": the fire stops
+            // flickering and the frozen-fire pin loses its flare channel.
+            ['the west/east lamp flame stops flickering (pose frozen to one frame)',
+                'const pose = fl.flare > 0 ? 0 : 1', 'const pose = 0'],
             ['the cobble pool ignores the fire (constant decal back)',
                 'rgba(255,180,80,${(fl.pool * lit).toFixed(3)})', 'rgba(255,180,80,${(0.10 * lit).toFixed(3)})'],
             ['the well-mouth freezes mid-breath',
