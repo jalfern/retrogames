@@ -1089,28 +1089,37 @@ export function makeTextures() {
     // must never shift. Transparent canvases: the renderer lays them as thin
     // overlays on the water tiles, so only the painted pixels carry alpha.
     const phash = (i) => { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s) }
-    T.foam = (() => {
+    // #10504 gap 3: the shore foam is a CONTINUOUS wash hugging the bank. The
+    // old band floated mid-strip and the north-south coast strips ran the band
+    // ACROSS the shore, so every edge read as a dashed picket. Two density
+    // variants — foamHi (wash on the v=1 side) and foamLo (v=0 side) — let each
+    // coast side put the wash against the water at the tile boundary; every
+    // column of the wash carries alpha (jitter 0.82..1.0, never 0), so
+    // consecutive strips fuse into one unbroken fringe. Pure phash math, no
+    // rnd(): the seeded sequence must never shift.
+    const foamTex = (hi) => {
         const [c, g] = mk(16, 6)
-        // an irregular foam band: lumpy bright pixels with spray tails, density
-        // varying along the strip so no two shore edges pulse alike
-        for (let x = 0; x < 16; x++) {
-            const h = phash(x * 3 + 1)
-            const tall = h > 0.6
-            const a = (0.55 + phash(x * 7 + 2) * 0.45).toFixed(2)
-            g.fillStyle = `rgba(223,242,250,${a})`
-            g.fillRect(x, tall ? 2 : 3, 1, tall ? 2 : 1)
-            if (phash(x * 11 + 5) > 0.55) {
-                g.fillStyle = 'rgba(168,216,234,0.5)'
-                g.fillRect(x, tall ? 4 : 2, 1, 1)
+        // bank-side wash: three rows against the shore edge, fading waterward
+        const rows = hi ? [0, 1, 2] : [5, 4, 3]
+        const alphas = [0.92, 0.74, 0.56]
+        for (let i = 0; i < 3; i++) {
+            for (let x = 0; x < 16; x++) {
+                const a = alphas[i] * (0.82 + 0.18 * phash(x * 31 + i * 7 + (hi ? 5 : 9)))
+                g.fillStyle = `rgba(223,242,250,${a.toFixed(2)})`
+                g.fillRect(x, rows[i], 1, 1)
             }
         }
-        // stray foam flecks off the band, so the edge never reads as one stripe
-        for (let i = 0; i < 6; i++) {
-            g.fillStyle = 'rgba(223,242,250,0.4)'
-            g.fillRect((phash(i * 13 + 9) * 16) | 0, (phash(i * 17 + 4) * 6) | 0, 1, 1)
+        // a few spray flecks on the water side — sparkle, never a row of them
+        const far = hi ? [4, 5] : [1, 0]
+        for (let i = 0; i < 5; i++) {
+            g.fillStyle = `rgba(168,216,234,${(0.3 + 0.2 * phash(i * 13 + (hi ? 2 : 6))).toFixed(2)})`
+            g.fillRect((phash(i * 17 + 4) * 16) | 0, far[i & 1], 1, 1)
         }
         return c
-    })()
+    }
+    T.foamHi = foamTex(true)
+    T.foamLo = foamTex(false)
+    T.foam = T.foamLo
     T.glint = (() => {
         const [c, g] = mk(8, 3)
         // a soft sun-dash: bright core row fading at both ends with a faint

@@ -250,9 +250,18 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   close ring — while `tb = min(1, (k−1)/1.9)` blends back into #9799's
   omnidirectional spread as the frame grows, so the phone legs (k ≈ 2.9,
   margin ~2.9× deeper in every direction) stay byte-identical at tb=1.
-  Cave legs re-shot (spires/boulders ring left/right/south). Still open
-  under #10504: the dusk-amber grade is weak (gap 2), and the pond shore
-  foam reads as dashed picket (gap 3).
+  Cave legs re-shot (spires/boulders ring left/right/south). Gap 2 shipped
+  (#10546, dusk-amber grade); gap 3 shipped — the pond shore foam read as a
+  dashed picket because the band floated mid-strip and the north-south coast
+  strips ran it ACROSS the shore (#10504). The foam texture is now a
+  continuous wash hugging one edge (`T.foamHi` = v=1 side, `T.foamLo` = v=0
+  side), each wet edge picks the variant whose wash side faces the water
+  (N/W → foamLo, S/E → foamHi), and the vertical coast strips rotate −90° so
+  the band runs along the shore; every wash column carries alpha (jitter
+  0.82..1.0, never 0), so consecutive strips fuse into an unbroken fringe.
+  The lap stays in the texture offset, the seeded `:foam` stream order never
+  shifts, and the cave keeps its torch-lit dim (probe 515/0). #10504's
+  polish ladder is complete: gaps 1–3 (#10533, #10546, this) all shipped.
 
 - **(scout 2026-12-23, #10484 round 25) The vent rooms' doorstep bit the
   arriving hero before the room could be read — SHIPPED (#10484).** An open

@@ -764,19 +764,28 @@ void main(){
                     // thin overlay strip on the shore side of each wet edge,
                     // phased per edge so the bands never pulse in lockstep.
                     // Render-only: the sim, solver and attract never see these.
-                    const ft = T('foam')
-                    if (ft) {
+                    // #10504 gap 3: each edge picks the foam variant whose wash
+                    // side faces the WATER (foamHi = v=1 side, foamLo = v=0
+                    // side), and the north-south coast strips rotate -90° so the
+                    // band runs ALONG the shore instead of across it — together
+                    // with the continuous-wash texture, consecutive strips fuse
+                    // into an unbroken fringe instead of a dashed picket.
+                    const ftHi = T('foamHi')
+                    const ftLo = T('foamLo')
+                    if (ftHi && ftLo) {
                         waterBox = waterBox
                             ? { x0: Math.min(waterBox.x0, x * TS), x1: Math.max(waterBox.x1, (x + 1) * TS), y0: Math.min(waterBox.y0, y * TS), y1: Math.max(waterBox.y1, (y + 1) * TS) }
                             : { x0: x * TS, x1: (x + 1) * TS, y0: y * TS, y1: (y + 1) * TS }
                         const D = 3.5
+                        // [neighbour, px, py, w, h, rotZ, texture key] — wash side
+                        // faces the water: N/W coasts take foamLo, S/E take foamHi.
                         const edges = [
-                            [x, y - 1, x * TS + 8, y * TS + D / 2, TS, D],
-                            [x, y + 1, x * TS + 8, (y + 1) * TS - D / 2, TS, D],
-                            [x - 1, y, x * TS + D / 2, y * TS + 8, D, TS],
-                            [x + 1, y, (x + 1) * TS - D / 2, y * TS + 8, D, TS],
+                            [x, y - 1, x * TS + 8, y * TS + D / 2, TS, D, 0, ftLo],
+                            [x, y + 1, x * TS + 8, (y + 1) * TS - D / 2, TS, D, 0, ftHi],
+                            [x - 1, y, x * TS + D / 2, y * TS + 8, TS, D, -Math.PI / 2, ftLo],
+                            [x + 1, y, (x + 1) * TS - D / 2, y * TS + 8, TS, D, -Math.PI / 2, ftHi],
                         ]
-                        for (const [nx, ny, px, py, w, h] of edges) {
+                        for (const [nx, ny, px, py, w, h, rz, ft] of edges) {
                             if (tileAt(s, nx, ny) === '~') continue
                             // #7862 foam-lap pass: each strip wears its own clone of
                             // the foam texture so draw() can slide the fringe pattern
@@ -789,6 +798,7 @@ void main(){
                             fc.needsUpdate = true
                             const fm = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
                                 new THREE.MeshBasicMaterial({ map: fc, transparent: true, depthWrite: false, opacity: 0.7, color: dark ? '#c9a06a' : '#ffffff' }))
+                            fm.rotation.z = rz
                             fm.position.set(FX(px), py, -0.5)
                             screenGroup.add(fm)
                             foamStrips.push({
