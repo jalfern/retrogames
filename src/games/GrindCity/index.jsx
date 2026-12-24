@@ -16,6 +16,8 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, ladderCap, RUNG_FLOW_CAP, DARE_KICK_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
+import { exitAimOf } from './sim.js'   // #10530 visual leg: the aim law — its own line so the slice-142/149 import pins keep their exact braces (the #6045 shape)
+import { lineAheadOf } from './sim.js'   // #10530 item 4: the chain law — its own line, same shape (the #6045 shape)
 import { STAGES, LADDER, PARKS, clampStage, numWord } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -26,7 +28,8 @@ import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resum
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA, chipText, padVerbsFor } from './coach.js'
 import { drawStageFace, FACE_W, FACE_H } from './faces.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildTrace, pushTrace, clearTrace, stepTrace, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig, SUN_BASE_INT } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildTrace, pushTrace, clearTrace, stepTrace, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig, SUN_BASE_INT, buildExitMarker } from './art.js'
+import { buildChainMarkers } from './art.js'   // #10530 item 4: the chain markers — its own line so the art import's pinned braces stand (the #6045 shape)
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -62,7 +65,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS, railAt } from './park.js'
 import { makeWear, wearReset, wearFromEvents, wearFade } from './wear.js' // #3941 slice 170 — the park remembers the run: the laws live in wear.js, the cabinet only feeds and blits; slice 179 — wearFade, the dissolve the wipe arms
 import { makePuddles, puddleReset, puddleTick, puddleSplash } from './puddles.js' // #3941 slice 198 — the park holds water: named puddles at the true basins; the laws live in puddles.js, the cabinet only feeds the board's facts and spends the throw
 import { makePolish, polishReset, polishFromEvents, polishFade } from './polish.js' // #3941 slice 172 — the steel remembers the run: same discipline, one byte more (the latch's own ri); slice 179 — polishFade, the same dissolve on the strips
@@ -684,6 +687,13 @@ const GrindCityGame = () => {
         // the ladder is done, then lit. View-side dressing (the view loop owns
         // its turn + ignite); the sim never sees it.
         const crownMon = buildCrownMonument(scene)
+        // #10530 visual leg — the tip marker: the committed read's aim,
+        // drawn. View-side dressing (the view loop arms/hides it off the
+        // grind's own field); the sim never sees it.
+        const exitMark = buildExitMarker(scene)
+        // #10530 item 4 — the chain markers: the line beyond the first link,
+        // drawn. Same view-side dressing; the sim never sees it.
+        const chainMark = buildChainMarkers(scene)
         const rig = buildSkater(scene)
         // #3941 slice 6 — the rival: the same rig grammar in cyan glass. It is
         // a second skater, not an echo of the player: hoodie + deck recolored,
@@ -1284,6 +1294,9 @@ const GrindCityGame = () => {
         let tickEvents = []
         let pumpCd = 0
         let lastSec = 999
+        // #10530 visual leg — the tip marker's arm key (rail + kind +
+        // direction): one arm per ride, a transfer's fresh latch re-arms.
+        let exitMarkKey = null
         // #3401 style tell: the attract corner names the rider, and the thinker
         // flashes each commit — the search was invisible except by its tricks.
         let stylePrevCommit = 0
@@ -2058,6 +2071,19 @@ const GrindCityGame = () => {
             else if (e === 'win') { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => AC.playTone(f, 0.14, 'square', 0.11 * vs, i * 0.11)) }
             else if (e === 'timeup') AC.playSweep(400, 120, 0.5, 'sawtooth', 0.12 * vs)
             else if (e === 'gap') AC.playSweep(600, 1400, 0.25, 'square', 0.09 * vs)
+            // #10530 (squad slice — lane mini) — THE END READS: the read-ahead's
+            // voice, per kind — the rail onward rises (the line continues), the
+            // gap sinks low and square (the stake), the drop ticks neutral
+            // (the flat catches it). The callout already names the word; this
+            // is the cabinet answering it before the end arrives.
+            else if (e === 'exitread:rail') AC.playSweep(520, 780, 0.09, 'triangle', 0.05 * vs)
+            else if (e === 'exitread:gap') AC.playTone(220, 0.09, 'square', 0.05 * vs)
+            else if (e === 'exitread:drop') AC.playTone(440, 0.05, 'triangle', 0.045 * vs)
+            // #10530 — the deferred bluntpivot wire (the 01:16Z handoff's own
+            // list): the deck's turn scrapes across the steel — a low sweep
+            // under short gravel, the blunt's own voice. The sweep art and the
+            // callout carried the confirmation meanwhile; now it sounds.
+            else if (e === 'bluntpivot') { AC.playSweep(300, 520, 0.12, 'sawtooth', 0.055 * vs); AC.playNoise(0.06, 0.04 * vs) }
         }
 
         // #3381: copy a link that re-rides the banked line — one press off the
@@ -3633,6 +3659,47 @@ const GrindCityGame = () => {
                 // Plaza steel (riskTell 0) can never flare. Read = commit: the
                 // flare rides the SAME wire the sim commits as byte tell:<n>.
                 if ((vst.riskTell || 0) >= TELL_WARN) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw * 1.25, sparkT)
+            }
+            // #10530 (squad slice — lane mini) visual leg — THE END READS BEFORE IT
+            // ARRIVES, as art: the committed read (read = commit — the field the sim
+            // spends once per ride) arms the tip marker, and exitAimOf's own law aims
+            // it — the marker never points at a link the ↓ law would refuse, nor
+            // behind the rider. One arm per ride: the key is the rail + kind +
+            // direction; a transfer's fresh latch is a new ride and re-arms. The
+            // grind gone hides it — the end is chosen, the tell retires with the
+            // question. The ride the eye follows owns the field (replay included).
+            {
+                const gr = actor.grind
+                const wantRead = !!(gr && gr.exitRead !== undefined && vst.grinding)
+                if (wantRead) {
+                    const key = `${gr.ri}:${gr.exitRead}:${gr.travel > 0 ? 1 : 0}`
+                    if (key !== exitMarkKey) {
+                        exitMarkKey = key
+                        const r = RAILS[gr.ri]
+                        const aim = exitAimOf(actor, r, gr.travel)
+                        if (aim) {
+                            exitMark.place(railAt(r, gr.travel > 0 ? 1 : 0), aim)
+                            exitMark.setKind(gr.exitRead)
+                        }
+                        exitMark.show()
+                        // #10530 item 4 — THE LINE IS A LINE: the chain beyond
+                        // the first link, drawn. The committed read is the only
+                        // input (read = commit); the chain law walks the same
+                        // reach the ↓ law asks with, so the markers never draw
+                        // a link the law would refuse. One arm per ride, like
+                        // the tip marker: the chain rides the same key.
+                        const chain = lineAheadOf(actor, r, gr.travel)
+                        for (let ci = 0; ci < chain.length; ci++) chainMark.place(ci, chain[ci].tip, chain[ci].aim)
+                        if (chain.length) chainMark.show(chain.length)
+                        else chainMark.hide()
+                    }
+                } else if (exitMarkKey !== null) {
+                    exitMarkKey = null
+                    exitMark.hide()
+                    chainMark.hide()
+                }
+                exitMark.update(vst.tick * DT, pdt84)
+                chainMark.update(vst.tick * DT, pdt84)
             }
             // #3941 slice 159 + slice 160 — THE PEAK IS REMEMBERED (#5556 gap #4):
             // the sim's darePeak rides the live tell on every grind/stall tick and

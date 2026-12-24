@@ -704,6 +704,24 @@ export const PARK2_RAILS = [
     // grind.ri index into PARK2_RAILS rides untouched.
     { id: 'quay-rail', ax: 81, ay: 1.4, az: -4.75, bx: 89, by: 1.4, bz: -4.75, kind: 'rail' },
     { id: 'quay-link', ax: 91, ay: 0.7, az: -4.75, bx: 101, by: 0.7, bz: -4.75, kind: 'rail' },
+    // #10530 bill item 4's geometry leg — THE LINE RUNS ON WEST: quay-rail's A
+    // tip was the East's one strict link-law dead end (the railnet probe's only
+    // bank candidate — a drop tip facing the flat court), with the kicker
+    // flank's rise beyond it. The catch is the
+    // proven drop shape — house 0.7 starting 0.4 m west of the tip (the 0.4 gap
+    // / 0.7 drop between ledge→link's 0.65 and spur→rim's 0.8, the same arc
+    // family the link law was measured on) — and the rail runs ON: a measured
+    // chord from the court's flat (the foot end caps house 0.7 exactly, the
+    // ramp-handrail's own law) up over the rise (the kicker flank's band,
+    // 0.0 at x 78 to 0.539 by x 76 — probed against groundHeightAt) to the
+    // crest, standing at least house height everywhere (measured 0.729 min over
+    // the samples) and topping out 0.741 over the plateau — the exit off the
+    // crest reads as the bill's own "drop to the flat." The launch lane
+    // (x 68..76) stays west of the crest end; the court's props stay clear
+    // (probed — no PROP_COLLIDERS within the span). Appended LAST inside
+    // PARK2_RAILS so every stored grind.ri index into the city rides untouched
+    // (#8793's precedent — the seam re-pins the districts below it).
+    { id: 'quay-rise', ax: 80.6, ay: 0.7, az: -4.75, bx: 76, by: 1.28, bz: -4.75, kind: 'rail' },
 ]
 
 // ── PARK 2 — THE EAST DISTRICT (#7815, squad slice 2/4) ───────────────────
