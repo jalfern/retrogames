@@ -241,7 +241,7 @@ if (MUTI > -1 && !MUT) {
         'pushoff', 'pushcap', 'pushslope', 'pushmanual', 'pushroll', 'pushwitness',
         'pushchip', 'pushbase', 'pushearn', 'sealword',
         'carryroll', 'skewsched', 'softowe',
-        'thinkpush', 'thinkfast',
+        'thinkpush', 'thinkfast', 'linecost',
         'carvehalve', 'carveburn', 'burnfact',
         'helmrows', 'padrows', 'skaterows',
         'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'bowlgate', 'bowlcgate', 'hoardline', 'plantnofloor', 'floorforall', 'plantkeep', 'planterkeep', 'plantercrest', 'apron', 'rake', 'crestplant', 'roofwp',
@@ -827,6 +827,38 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         /bot\.thinks \? searchPad\(sim, bot\) : botPad\(stateOf\(sim\), bot\)/.test(cabThink) &&
         /makeAttractBot = \(v\) => \(v === 3 \? makeSearchBot\(\) : makeBot\(v\)\)/.test(cabThink) &&
         /nSearch: bot\.nSearch \|\| 0/.test(cabThink))
+}
+
+// ── LINE KEEP (#10852) — the line asks for the hands ─────────────────────────
+// The share law's own prove-red, the coastoff shape: the mutant that removes
+// the re-arm (rearmManual never fires) collapses the searched line's button
+// share to the pre-law floor and this row goes red. The share is the slice's
+// judgment number (gcstall M4b): 41.4% before, 56.7% after — inside the
+// feel clip's 55–60% band — and the row pins the floor at 50% (the band's
+// lower edge minus the measurement's own slack).
+{
+    const seaRawLC = readFileSync(new URL('../src/games/GrindCity/search.js', import.meta.url), 'utf8')
+    const seaLC = MUT === 'linecost'
+        ? seaRawLC.replace('if (bot.mKind) { bot.mDone = false; bot.mKind = false }', 'if (false) { bot.mDone = false; bot.mKind = false }')
+        : seaRawLC
+    const SLC = seaLC === seaRawLC
+        ? { makeSearchBot, searchPad }
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(seaLC)).toString('base64'))
+    ok('#10852 LINE KEEP — the line asks for the hands: the searched line holds a button on ≥ 50% of its play ticks (measured 56.7% seed-invariant, the feel clip\'s band 55–60%; the manuals it sustains bank six rungs and carry the chain — the re-arm removed and this row goes red at the 41.4% floor)',
+        (() => {
+            const g = makeGame(7, 'run'); g.phase = 'play'
+            const b = SLC.makeSearchBot()
+            let t = 0, down = 0, play = 0
+            while (!g.done && t++ < 120 * 60) {
+                const p = SLC.searchPad(g, b)
+                step(g, p)
+                if (g.phase !== 'play') break
+                play++
+                const n = (p.left ? 1 : 0) + (p.right ? 1 : 0) + (p.up ? 1 : 0) + (p.down ? 1 : 0) + (p.a ? 1 : 0) + (p.b ? 1 : 0)
+                if (n > 0) down++
+            }
+            return g.won && down / play >= 0.50
+        })())
 }
 
 // ── run replay (#3225): the cabinet logs packed inputs; a replay re-steps ──
