@@ -456,8 +456,14 @@ const SSXGame = () => {
         // flip ledger and the invert roll run while the key is held.
         let grabTapSeq = 0, grabTapSeen = 0, grabLatchShown = false, grabPulseAt = -1e9
         const takeGrabTap = () => { const n = grabTapSeq - grabTapSeen; if (n > 0) grabTapSeen = grabTapSeq; return n }
+        // scout round 23 (#10689): the swing is a tap like the grab latch —
+        // one input tick per tap, counted not held (a held punch key would
+        // re-swing on every cooldown tick; the original's swing commits once).
+        let punchTapSeq = 0, punchTapSeen = 0
+        const takePunchTap = () => { const n = punchTapSeq - punchTapSeen; if (n > 0) punchTapSeen = punchTapSeq; return n }
         const pressTrick = (code, down) => {
             if (code === 'KeyX') { if (down) grabTapSeq++; return }
+            if (code === 'KeyP') { if (down) punchTapSeq++; return }
             if (down) keys.add(code); else keys.delete(code)
             setTrickHeld((prev) => {
                 const s = new Set(prev)
@@ -819,6 +825,31 @@ const SSXGame = () => {
                     }
                     audioController.playFilteredNoise(0.16, 0.09, 180)
                 }
+                // scout round 23 (#10689): the swing lands — a dry thud under
+                // the victim's crash blast, a spray burst at the contact point,
+                // a kick of the camera, and the pop names what just happened:
+                // the read that teaches the verb (you swung, they are down).
+                // The victim's own tumble, spray and debris ride the crash
+                // event crash() pushes — this is only the attacker's read.
+                if (e.type === 'punch') {
+                    const rp = slopePos(g.course, e.s, e.x)
+                    for (let k = 0; k < 8; k++) {
+                        const fan = (Math.random() - 0.5) * 1.8
+                        putSpray(
+                            rp.x + Math.cos(rp.th) * fan, rp.y + 0.15, rp.z - Math.sin(rp.th) * fan,
+                            Math.cos(rp.th) * fan * 2.2 + (Math.random() - 0.5) * 2.4,
+                            1.8 + Math.random() * 2.2,
+                            -Math.sin(rp.th) * fan * 2.2 + (Math.random() - 0.5) * 2,
+                        )
+                    }
+                    audioController.playFilteredNoise(0.3, 0.12, 150)
+                    audioController.playTone(95, 0.12, 'square', 0.07)
+                    if (seat0) {
+                        shake = Math.max(shake, 0.35)
+                        const victim = g.riders[e.at]
+                        setPop(`PUNCH · ${victim ? victim.name : 'RIVAL'} DOWN`, 90)
+                    }
+                }
                 if (e.type === 'up' && mine) audioController.playTone(330, 0.08, 'square', 0.05)
                 if (e.type === 'boost' && mine) audioController.playSweep(80, 190, 0.22, 'sawtooth', 0.09)
                 if (e.type === 'grind' && mine) audioController.playTone(1100, 0.08, 'square', 0.05)
@@ -1038,6 +1069,10 @@ const SSXGame = () => {
                 // tick — the sim's AIR branch toggles the latch once per tap,
                 // spent (a sub-frame double tap toggles twice, never merges).
                 grabTap: takeGrabTap(),
+                // scout round 23 (#10689): the swing — seat 1's verb alone this
+                // round (the couch seat-2 keyboard carries no punch key yet;
+                // logged as an honest follow-up in the README).
+                punchTap: takePunchTap(),
                 invert: keys.has('KeyV'),
                 flip: keys.has('KeyZ') ? (tiltActive ? flipDirFromTilt(tiltY) || 1 : 1) : keys.has('KeyC') ? 2 : 0,
                 tuck: keys.has('ArrowUp') || (tiltActive && bodyFromTilt(tiltY).tuck),
@@ -2175,6 +2210,10 @@ const SSXGame = () => {
                 if (now - grabPulseAt > 40) { grabPulseAt = now; pressTrick('KeyX', true) }
                 return
             }
+            // scout round 23 (#10689): the swing key rides the same pulse law —
+            // a tap counts once (the sim's cooldown absorbs a double-dispatch
+            // pair, the way it absorbs a second tap mid-commitment).
+            if (code === 'KeyP' && !e.repeat) { punchTapSeq++; return }
             keys.add(e.code)
         }
         const onUp = (e) => keys.delete(e.code)
@@ -3360,8 +3399,8 @@ const SSXGame = () => {
                         same two codes join the row here; TILT keeps the VC
                         A/B buttons and its three-trick row untouched. */}
                     {(padTypeUI === 'stick'
-                        ? [['JUMP', 'Space'], ['BST', 'ShiftLeft'], ['GRAB', 'KeyX'], ['FLIP', 'KeyZ'], ['INV', 'KeyV']]
-                        : [['GRAB', 'KeyX'], ['FLIP', 'KeyZ'], ['INV', 'KeyV']]).map(([label, code]) => (
+                        ? [['JUMP', 'Space'], ['BST', 'ShiftLeft'], ['GRAB', 'KeyX'], ['FLIP', 'KeyZ'], ['INV', 'KeyV'], ['PUNCH', 'KeyP']]
+                        : [['GRAB', 'KeyX'], ['FLIP', 'KeyZ'], ['INV', 'KeyV'], ['PUNCH', 'KeyP']]).map(([label, code]) => (
                         <button
                             key={code}
                             data-ssx-trick={code}

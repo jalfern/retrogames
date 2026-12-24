@@ -76,6 +76,13 @@ export const CFG = {
     contactClose: 0.4,         // m/s of closing speed before boards count as a bump —
                                // the start grid rides at equal speed and must not
                                // phantom-bump into a scrub before the gun
+    punchS: 1.8,               // scout round 23 (#10689): the arm swing's reach,
+                               // longitudinal (m) — a touch past the board overlap,
+                               // because an arm outswings a board
+    punchX: 1.3,               // lateral reach (m) — wider than contactX: the swing
+                               // crosses lanes the boards never overlap
+    punchCd: 100,              // ticks of commitment after a swing (1.7 s): a whiff
+                               // costs the same as a hit — the swing commits
     bobbleMeter: 12,           // meter scrubbed off by the obstacle
     bobbleT: 34,               // frames of off-balance wobble after a clip
     invertRate: 420,           // #791 slice 12: deg/s the board rolls about its long
@@ -205,6 +212,7 @@ function newRider(i, isP, gridBack, stats) {
         miss: false,
         bobble: 0, bobbleOb: -1,
         hitT: 0, // #8455 ticks of bump immunity left — one collision, one event
+        punchT: 0, // scout round 23 (#10689): ticks of the swing's commitment left
         jumpHeld: false, steerSm: 0, press: 0, takeSpin: 0, seedPhase: i * 1.7 + 0.4,
     }
 }
@@ -472,6 +480,7 @@ function endManual(g, r, pay) {
 function riderStep(g, r, inp) {
     const c = g.course
     const dt = 1 / 60
+    if (r.punchT > 0) r.punchT-- // scout round 23: the swing's commitment ticks down even mid-tumble
     if (r.tumble > 0) {
         r.tumble--
         r.v = Math.max(6, r.v - 12 * dt)
@@ -970,6 +979,39 @@ export function contactPass(g) {
     }
 }
 
+// Scout round 23 (#10689) — the original's other half of the pack: SSX (EA
+// Canada, 2000) "allows and encourages slamming opponents out of the race"
+// (MobyGames' own line), a well-timed right-stick swing knocks a rival off
+// their board (Edge's interview; Eurogamer's "Road Rash-style jolts"). Our
+// pack was physical but passive — contactPass shoves, never strikes. This is
+// the swing: a pending tap (inp.punchTap, the #9829 tap-count law) commits
+// the rider to ONE swing; the nearest rival inside the arm's reach — grounded,
+// not already down, not bump-immune — goes over the bars through the very
+// crash() a bail uses, so the tumble, the spray, the meter dump and the
+// recovery all ride existing law. A whiff costs the same cooldown as a hit:
+// the swing commits, mashing never does. The planner is cold (it never emits
+// punchTap — the #3901 manual law), so CPU lines, the attract demo and every
+// WATCH replay stay byte-identical: punch is the player's verb alone.
+export function punchPass(g, r, taps) {
+    if (!taps || r.tumble > 0 || r.air || r.punchT > 0 || r.finished) return false
+    r.punchT = CFG.punchCd
+    let best = null, bestD = Infinity
+    for (const o of g.riders) {
+        if (o === r) continue
+        if (o.tumble > 0 || o.air || o.hitT > 0 || o.finished) continue
+        const ds = Math.abs(o.s - r.s)
+        if (ds >= CFG.punchS) continue
+        const dx = Math.abs(o.x - r.x)
+        if (dx >= CFG.punchX) continue
+        const d = ds + dx * 2
+        if (d < bestD) { bestD = d; best = o }
+    }
+    if (!best) return false
+    crash(g, best, 'punch')
+    push(g, { type: 'punch', who: r.id, at: best.id, s: (r.s + best.s) / 2, x: (r.x + best.x) / 2 })
+    return true
+}
+
 export function step(g, inp = {}, inp2 = {}) {
     if (g.end) return
     g.tick++
@@ -1024,6 +1066,10 @@ export function step(g, inp = {}, inp2 = {}) {
     // is still riding. Solo flips phase on the same tick the finish books,
     // so the guard never fires there and the run stays byte-identical.
     if (!p.finished) { riderStep(g, p, inp); finishCheck(g, p) }
+    // scout round 23 (#10689): the swing resolves on the tick it is thrown —
+    // before the pack pass, so a rider put on their back by a punch is already
+    // tumbling when contactPass scans (it skips tumbled boards, as always).
+    if (inp.punchTap) punchPass(g, p, inp.punchTap)
     if (g.mode === 'warmup') coachWarmup(g, p) // #8002 item 5: the instructor speaks
     // #9022: seat 2 rides its own input — the CPU loop below skips every isP
     // seat, so P2 is only ever stepped through inp2.
