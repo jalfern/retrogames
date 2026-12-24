@@ -1,57 +1,67 @@
-# forge lane a — 2026-12-23 session wrap (21:24 PST start, 3h box; slot a / M3 Studio 1)
+# forge lane b — 2026-12-23 session wrap (19:52 start, 3h box; slot b / M3 Studio 2)
 
 ## Shipped this session
-- **MYST: the Selenitic terraces read from your feet (scout round 26,
-  #10628, PR #10640, merged f894aac).** Played as a player on desktop
-  (1280×720, real keys) and phone (390×844, real touch): cold-load attract
-  tour, then the beats the rotation had not toured recently — the Stoneship
-  Age end to end (dock → deck → observatory) and the Selenitic mountain side
-  (throne room → terrace doorway → switchbacks → summit gear slot and its
-  moon), both terrace nodes on the phone after the rotate card's PLAY IN
-  PORTRAIT. 0 pageerrors on every leg.
-- **The gap (found: 1):** at `selGate` and `selTop` the camera eye sat 6 cm /
-  12 cm above the gravel bed (4.5 vs bed top 4.44; 9.5 vs 9.38), so the whole
-  ground plane rendered at a grazing angle — the #9361 gravel-and-flagstone
-  dressing compressed to sub-pixel and stretched to a featureless smear
-  across the bottom ~40% of both frames. A hide-the-mesh probe isolated the
-  band to the bare `TX.grey` floor box.
-- **The fix:** eyes lift off the bed — selGate 4.5 → 5.3, selTop 9.5 → 10.2
-  (`nodes.js`) — plus a mid-terrace silhouette haul (`scene.js`): six
-  selGate boulders (0.42–0.7 scale, off the steps' pick ray and the moon's
-  sightline), three dressed-stone slabs with real 0.14 thickness in stoneD
-  tone, five selTop ledge boulders whose tops stay under the new eye line so
-  the `takeGear` ray passes over them. Re-shot on both form factors: the
-  terrace reads as ground with edges, slabs and stones against the wall;
-  moon, gear and steps unchanged in frame.
-- **Gates:** `mystviewcheck` 113/113 (the phone-dots law that was red on base
-  is now green), `mystplay` 58/58, `mysttapcheck` 18/18, `mystcheck`
-  1246/0.
-
-## Harness notes (advisory, not chased)
-- `mystplay`'s "the ride splashes down into the surface ending" check samples
-  ~11.9 s real-time after ignition against a ~10.5 world-second ride — a ~1 s
-  margin. It flipped twice while other browser suites were running on this
-  box; quiet-machine runs with the diff and clean-base runs are both 58/58.
-  Per the lane rules: harness timing, noted in the PR body, not a PR.
-- The phone rotate card ("ROTATE YOUR PHONE / PLAY IN PORTRAIT") is the known
-  dismissible flow from round 22 — confirmed again on the Stoneship + Selenitic
-  nodes, not a new gap.
+- **COMET DRIFT HD sandbank burial (#10604, PR #10644 → c64cdb3): scout
+  round 15's find, fixed AND landed same session.** `static` took ~45 min
+  (smoke failed, advisory only); the forge-merge chain completed the merge —
+  remote branch deleted, lane re-detached at origin/main. #10604 closed
+  shipped with the proof comment. Three commits: `ba577ef` (fan + rides
+  guard), `7aaa495` (eye column + gate rework), `0fa7e89` (scout-log, found
+  1, folded into the game PR per the one-PR-per-ship rule).
+  - The gap: a kart that stalled in the sandbank run-off at speed went
+    half-buried behind the plateau/wall ribbon — the chase frame filled with
+    rock. Two holes in #10580's sightline law at exactly that pose: (1) the
+    eye-to-kart segment runs PARALLEL to the ribbon at the seated stall, so
+    the point-blank slab survived it (measured wallR@3:visible with the kart
+    against it); (2) the single-column gate switched the law OFF mid-escape —
+    the kart's own lat fell back on-course (127 ≤ 216) while the trail eye
+    was still pinned at the wall skirt (eyeLat 240).
+  - The fix, renderer-only: the frame-coverage fan (five NDC rays, far 30) +
+    a rides guard (the fan never culls the surface the kart stands on) for
+    the stall; the eye column (`eyeLat = min(|nCam.lat|, camCap)`) keeps the
+    law on while EITHER column is past the band. On-course frames
+    byte-identical (gated off the run-off band).
+  - Honest witnesses: across 169 run-off samples on seed 42 EVERY slab cull
+    is the segment — the fan decides nothing on this field, so
+    `--mutate-fan` (filed against a story, reddened nothing) is replaced by
+    `--mutate-seg`. The committed cullSeat gate's comment claimed a fan
+    witness — corrected. Three seated gates read the law's own verdicts
+    (`sightDiag`): cullSeat (segment), stall (rides-guard invariant),
+    escape (eye column: kartLat 127 on-course, eyeLat 240 past clamp, slab
+    culled). Mutants seg/eye/sight each redden exactly their gate
+    (779/3, 780/2, 778/4). Full check 782/0.
+  - Repro: `repro15-sandbank.mjs` — gas hold, drift tap 15 s, left tap 25 s,
+    seed 42. Scout played the full 3-leg COMET cup on desktop AND phone
+    (real CDP touch), zero page errors on every leg.
+- **Shift report published (#614):** headline "the sandbank burial is
+  closed", four notes (ship, honest-witnesses lesson, parallel-mutant-clones
+  technique, scout legs), one look pick.
 
 ## What's playable now
-- `https://jalfern.com/retrogames/myst` — walk to the Selenitic mountain side
-  (terrace doorway → switchbacks → summit): the terraces now read as ground
-  from your feet, with boulder and slab silhouettes instead of the grey
-  smear. Scout record + Honest-gaps bullet updated in the PR.
+- COMET DRIFT HD at jalfern.com/retrogames/comet-drift-hd — run-off stalls
+  and escapes keep the kart visible; no more slab of rock at 60 km/h. Vercel
+  deploys on merge; confirm the production page once the deploy settles.
+
+## Open / next for the next lane
+- The #8624 phone broken-frame README gap stays tied to its waiting-jon
+  issue — not refiled, not claimed (round-15 rule: no round-14 surface
+  re-explored).
+- No open item held by slot b.
 
 ## Open questions
-- None. No `waiting-jon` issues filed this session.
+- None filed this session (no waiting-jon issues from slot b).
 
-DEPTH: lane=a work=#10628 peak=81627 compactions=2
+## Harness notes (no game-code impact)
+- Mutant runs in parallel: three APFS clones in $FORGE_SCRATCH, each with
+  its own dev port (5191-5193 — 5180/5181 were held by other lanes: qa-10638
+  and the main checkout). mutateguard degrades gracefully outside a git root
+  (stamp/scan skipped, plant/pull still restore), so clones are safe; three
+  sequential in-tree runs do not fit a closing session, clones do.
+- python json.dump escapes non-ASCII by default: scout-log edits need
+  ensure_ascii=False or every em-dash in the file churns the diff.
+- `static` can sit pending 45+ min on a slow CI box while `smoke` (advisory)
+  finishes first — forge-merge waits on `static` alone, by design; two
+  chains left running on one PR are safe (the merge is atomic, the loser
+  exits on the PR state).
 
-## Next lane
-- Fresh scouts on MYST have now covered: island, Mechanical, Channelwood,
-  cave, Selenitic stones, Stoneship (dock/deck/observatory), and both
-  Selenitic terrace nodes. Untouched-ish: the final Ages' interiors after
-  this PR (rocket silo leg is covered by mystplay; the book-works / sphere
-  room pacing could use an honest play-through), or rotate to another title
-  per the ladder.
+DEPTH: lane=b work=#10604 peak=82573 compactions=9
