@@ -14,7 +14,7 @@
 // if freeze/thaw ever learns to lie again, this goes red first.
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { makeGame, step, decide, volleyOK, survives, CFG, stateHash, L, D } from '../src/games/Polarity/sim.js'
+import { makeGame, step, decide, volleyOK, survives, freeze, thaw, CFG, stateHash, L, D } from '../src/games/Polarity/sim.js'
 import { REGISTRY, resolvePath, MAX_STEP, W } from '../src/games/Polarity/paths.js'
 import { WAVES } from '../src/games/Polarity/waves.js'
 import { dartHull } from '../src/games/Polarity/hulls.js'
@@ -300,6 +300,102 @@ section('COLOR RULES (absorb / kill / pass-through / shell / nova, end to end)')
     ok(g.enemies.some((e) => e.state !== 'dead'), 'the fleet evaporated on timeout — the wipe made stalling safe')
 }
 
+// ---------------------------------------------------------------------- chain ----
+// Ikaruga's engine of mastery: consecutive kills of the SAME colour compound
+// the score (base x min(chain, chainMultCap)); an opposite-colour kill
+// re-anchors the chain at 1 in the new colour; death breaks it outright.
+// No timer — the chain lives until the colour or the pilot changes, exactly
+// as the original. Every pin here is a player-visible rule: the score on the
+// board is only honest if these hold.
+const chainFleet = (g, colors) => {
+    // stage-0 fixtures: parked darts, no dives, an invulnerable pilot — the
+    // question under test is the chain, not survival
+    g.nextDiveAt = 1e9
+    g.player.invuln = 1e9
+    return colors.map((color, i) => {
+        const x = 40 + i * 24
+        const e = { id: `ch-${i}`, kind: 'dart', color, col: 0, row: 1, hp: CFG.hp.dart, state: 'hold', x, y: 148, uT: 0, seq: `CH-${i}`, path: resolvePath('zig', { x, y: 148, px: 112, py: 264, dir: 1 }), fired: false }
+        g.enemies.push(e)
+        return e
+    })
+}
+const chainKill = (g, e) => {
+    const before = g.score
+    g.shots.push({ x: e.x, y: e.y, color: e.color === L ? D : L })
+    step(g, {})
+    return { dead: e.state === 'dead', pts: g.score - before }
+}
+{
+    // two same-colour kills inside the run: the chain anchors at 1 and the
+    // second kill extends it AND pays the multiplier
+    const g = makeGame(0)
+    for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+    const [a, b] = chainFleet(g, [D, D])
+    const k1 = chainKill(g, a)
+    ok(k1.dead, 'chain fixture: first dart refused to die')
+    ok(g.chainN === 1 && g.chainColor === D, `chain did not anchor on the first kill (n=${g.chainN} color=${g.chainColor})`)
+    ok(k1.pts === CFG.score.dart, `chain-1 kill paid ${k1.pts} — the first link must pay base`)
+    const k2 = chainKill(g, b)
+    ok(k2.dead, 'chain fixture: second dart refused to die')
+    ok(g.chainN === 2, `second same-colour kill did not extend the chain (n=${g.chainN})`)
+    ok(k2.pts === CFG.score.dart * 2, `chain-2 kill paid ${k2.pts} — the second link must pay base x2`)
+    ok(g.events.some((e) => e.type === 'kill' && e.chain === 2 && e.chainColor === D), 'the kill event does not carry the chain — the renderer cannot juice what the sim does not say')
+}
+{
+    // an opposite-colour kill re-anchors at 1 in the NEW colour — the chain
+    // follows the colour, it does not merely stop
+    const g = makeGame(0)
+    for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+    const [d1, d2, l1] = chainFleet(g, [D, D, L])
+    chainKill(g, d1)
+    chainKill(g, d2)
+    ok(g.chainN === 2 && g.chainColor === D, 'chain fixture: dark pair did not compound')
+    const k = chainKill(g, l1)
+    ok(k.dead, 'chain fixture: the light dart refused to die')
+    ok(g.chainN === 1 && g.chainColor === L, `opposite-colour kill did not re-anchor at 1 (n=${g.chainN} color=${g.chainColor})`)
+    ok(k.pts === CFG.score.dart, `re-anchored kill paid ${k.pts} — a fresh chain-1 must pay base, not the old multiplier`)
+}
+{
+    // death breaks the chain outright — a dead pilot banks nothing
+    const g = makeGame(0)
+    for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+    const [a] = chainFleet(g, [D])
+    chainKill(g, a)
+    ok(g.chainN === 1, 'chain fixture: no chain to break')
+    g.player.invuln = 0
+    g.player.pol = L
+    g.enemyShots.push({ x: g.player.x, y: g.player.y, vx: 0, vy: 0, color: D })
+    step(g, {})
+    ok(g.player.state === 'dead', 'chain fixture: the pilot did not die')
+    ok(g.chainN === 0 && g.chainColor === null, `death did not break the chain (n=${g.chainN} color=${g.chainColor})`)
+}
+{
+    // the multiplier cap is a contract: a long chain pays the CAP, not the count
+    const g = makeGame(0)
+    for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+    if (!Number.isFinite(CFG.chainMultCap)) {
+        ok(false, `CFG.chainMultCap is ${CFG.chainMultCap} — the multiplier cap is not a contract yet`)
+    } else {
+        const fleet = chainFleet(g, Array.from({ length: CFG.chainMultCap + 3 }, () => D))
+        for (const e of fleet.slice(0, CFG.chainMultCap + 2)) chainKill(g, e)
+        ok(g.chainN === CFG.chainMultCap + 2, `chain fixture: only ${g.chainN} of ${CFG.chainMultCap + 2} links landed`)
+        const k = chainKill(g, fleet[fleet.length - 1])
+        ok(k.pts === CFG.score.dart * CFG.chainMultCap, `chain ${CFG.chainMultCap + 3} paid ${k.pts} — the multiplier must cap at ${CFG.chainMultCap}`)
+    }
+}
+{
+    // freeze/thaw honesty: a scan mid-chain must not eat the chain (the
+    // determinism pin catches the lie globally; this names it)
+    const g = makeGame(0)
+    for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+    const [a, b] = chainFleet(g, [D, D])
+    chainKill(g, a)
+    chainKill(g, b)
+    const f = freeze(g)
+    thaw(g, f)
+    ok(g.chainN === 2 && g.chainColor === D, `freeze/thaw ate the chain (n=${g.chainN} color=${g.chainColor})`)
+}
+
 // ---------------------------------------------------------------- script audit ----
 section('SCRIPT AUDIT (walls walk, storms land, both colors always act)')
 for (const [i, w] of WAVES.entries()) {
@@ -536,6 +632,34 @@ if (MUT) {
         ...WAVES[1],
         walls: WAVES[1].walls.flatMap((wl, i) => (i === 0 ? [{ ...wl }, { ...wl, color: wl.color === L ? D : L, t: wl.t + 8 }] : [wl])),
     }, wallPairing)
+    const chainCompounds = () => {
+        const g = makeGame(0)
+        for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+        const [a, b] = chainFleet(g, [D, D])
+        chainKill(g, a)
+        const k = chainKill(g, b)
+        return g.chainN === 2 && k.pts === CFG.score.dart * 2
+    }
+    tryMut('chainMultCap=1 (the multiplier is dead)', { chainMultCap: 1 }, chainCompounds)
+}
+if (MUT) {
+    const simPath = new URL('../src/games/Polarity/sim.js', import.meta.url).pathname
+    const simOrig = readFileSync(simPath, 'utf8')
+    const chainMutants = [
+        ['the chain refuses to compound (every kill re-anchors at 1)', simPath, simOrig,
+            'if (gs.chainN > 0 && gs.chainColor === e.color) gs.chainN++',
+            'gs.chainN = 1'],
+    ]
+    for (const [name, path, orig, from, to] of chainMutants) {
+        if (!orig.includes(from)) { ok(false, `chain mutant anchor: ${name}`); continue }
+        plant(path, orig.replace(from, to))
+        try {
+            const child = spawnSync(process.execPath, [process.argv[1]], { encoding: 'utf8' })
+            ok(child.status !== 0, `chain mutant SURVIVED: ${name}`)
+        } finally {
+            pull(path)
+        }
+    }
 }
 
 
