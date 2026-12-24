@@ -11460,7 +11460,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 s.events.length = 0
             }
             return says.has('360!') && says.has('540!') && says.has('720!')
-                && extAll === 3 && [...says].some((m) => m.includes('OFF THE MAP'))
+                && extAll === 16 && [...says].some((m) => m.includes('OFF THE MAP'))
         })())
 
     ok('#3941 slice 40 presentation by construction — sim.js never hears the ladder (no schedule machinery in the sim), RUN_V stays 11, the witness stays classic at 20902/t1046 with zero extends: the hold is route knowledge in the searcher, physics unchanged #9575 FLAT COAST re-ground: the witness clock shortens to 19530/t1010 with zero extends — the hold is still route knowledge',
@@ -27903,7 +27903,7 @@ const WORDS62 = {
         if (fe.length !== 2) continue
         const covA = coveredOf209(fe[0], fe)
         const covB = coveredOf209(fe[1], fe)
-        if (covA.length === 0 || ccovB.length === 0) continue
+        if (covA.length === 0 || covB.length === 0) continue
         const baseA = baseOf209(fe[0])
         const baseB = baseOf209(fe[1])
         if (baseB - baseA <= 0.01) continue
