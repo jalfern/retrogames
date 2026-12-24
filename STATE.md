@@ -1,87 +1,82 @@
-# forge lane a — 2026-12-23 session wrap (23:16Z start, 3h box; slot a)
+# forge lane b — 2026-12-23 session wrap (16:49 PST / 00:49Z start, 3h box; slot b / M3 Studio 2)
 
 ## Shipped this session
 
-- **SCOUT TIDAL RUSH round 14 (#10532) — the rulebook learned STUNT, PR
-  #10544, merged 40415b5.** The ladder re-run was empty (no halt/steer/
-  red-main/claimable feedback/game-queue/bug); the scout kick stood. Played
-  as a player on desktop 1280×720 (real keys) and phone 390×844 / 844×390
-  (real CDP touch), zero pageerrors on every leg: the picker in all four
-  modes, a real desktop STUNT run entered by clicking the STUNT chip and
-  ridden with a gate-follow beat to the horn — organic BARREL ROLL +200 off
-  a crest, 564 banked, sheet read STUNT · SUNNY · FIXED COURSE · 120s ·
-  POINTS · 564, **NEW RECORD — FIRST RUN ON THIS MACHINE** — the pause card
-  paged open mid-run, the picker walk re-probed with exact tagline
-  extraction, and a real phone STUNT run via chip tap. Clean rematch
-  verified: Space on the horn sheet re-ran STUNT (REC 564 book, 1:59.1
-  counting — same mode, not a reset).
-- **Found 1: STUNT was invisible in the rulebook.** The picker grew STUNT
-  (#10438) but the registry text PauseOverlay renders never learned the
-  fourth mode: the description stopped at TIME TRIALS, the controls'
-  mode-walk line omitted STUNT, and there was no scoring row — `?` mid-STUNT
-  taught nothing about the 120 s clock, the horn, the points or the POINTS
-  BOOK. The arcade menu's tagline is a first-sentence teaser by design
-  (`tagline()` splits at the first period), so the pause card is the only
-  surface rendering the full mode list — and it was silent.
-- **Built the same session (registry text only, `src/config/games.js`):**
-  the description gains a STUNT RUN sentence (THE CUT striking the field to
-  a solo rider, 120 s, the horn the only judge, points against the
-  per-course POINTS BOOK); the controls gain the STUNT scoring row; the
-  mode-walk line names all four modes. Proven in live play, not by source
-  pin: the pause card paged mid-STUNT — page 2/5 carries the sentence, 4/5
-  the row, 5/5 the walk line. README round-14 honest-gaps section +
-  `scout-log.json` (found: 1) in the same commit. Gates: eslint clean,
-  three scoped lints 0 errors, build ✓, tidalcheck 710/710.
+- **#10512 GRIND CITY slice 2 + the crowd-ack crash fix — PR #10566, MERGED
+  181e3f4.** Claimed via `forge-claim.sh 10512 b`; slice 2 = "light with a
+  direction + skyline as distance" (slice 3 — signage legend, trees/verges
+  depth — stays open on the issue). Two commits, one ship:
+  - `69b46b0` — **the crash fix (prerequisite).** The crowd's ack pose
+    outlived its rider: `ackStep`/`ackPose` carried the stamp target on the
+    carrier, so a dead carrier made the pose decay toward a null and the
+    frame threw. The pose now carries its own stamp (`fig.ackX`/`fig.ackZ`);
+    `ackPose(w, p, amp)` loses the react carrier; walkers keep the guarded
+    `ackTurn`. Reproduced on untouched main, gone after.
+  - `fc560f5` — **ONE SUN, THREE PLANES.** The horizon read as a flat pale
+    band: uniform haze wash, unlit tower cards, and two disagreeing suns
+    (dome disc azimuth 123.7° / elevation 15.5° vs shadow light 135° / 44°).
+    ambience.js now exports `SUN_POS` — the disc, the tower clamp and the
+    shadow light (`SUN_OFF`, #9131 follow kept) all read it; the frustum
+    widens ±15 → ±22 m because at 15.5° a shadow runs ~3.6x object height.
+    `sunFaceColors(a)` vertex-bakes each box face's Lambert factor against
+    the true sun (ring towers + street-wall facades; shade floor
+    0.80/0.83/0.92 keeps #8729 inc 6's dusk law; `MeshBasicMaterial` +
+    `vertexColors` keeps the unlit horizon's material law). Radial rungs
+    `t=(r-72)/58` pre-grade aerial perspective inside the fog-visible band.
+    `makeHazeTexture` hashes 4px columns (open/half/full) so tower bases
+    show through. Draw-only: the sim hears zero bytes.
+  - Look section `## ONE SUN, THREE PLANES` in the game README (ART.md
+    Rule 1) ships with the slice. Proof: grindcheck 1629 PASS / 0 fail;
+    `grindbaseline --runs line` clean on both cameras with the SAME
+    trajectory as before (max speed 9.65 — draw-only proven); recorded
+    frames eyeballed (ring reads as volumes, mist parts at the bases,
+    shadows run long); eslint clean; build green. No new shelf pulls — the
+    98.4% ratchet is untouched.
 
-## Lessons for the next slot-a session
+## Lessons for the next slot-b session
 
-- **Read the handler before declaring a dropped key.** This round's first
-  driver read three ▼ presses as "only one landed" — it measured against the
-  wrong direction. The attract handler steps ArrowDown by `order.length − 1`
-  and ArrowUp by 1 (both wrap): ▲ walks RACE → BAY SERIES → TIME TRIAL →
-  STUNT, ▼ the mirror. Six discrete presses advanced exactly one mode each;
-  the walk was correct all along.
-- **Chip selection can be class-based, not inline-styled.** Style-probing
-  the mode chips returned null everywhere; the tagline (innerText, exact
-  prefix match) is the source of truth for "which mode is selected".
-- **Release every key before a terminal event.** The sheet and picker take
-  ANY key; held steering keydowns leaked through the horn sheet's ~0.35 s
-  window and re-seated a fresh RACE run. Poll `screen === 'over'` at 40 ms
-  with all keys up — the clean sheet (and rematch contract) then reads true.
-- **JSON files here carry `\u2014` escapes, not literal em dashes** — edit
-  tools need the exact bytes; `cat -et` first when a match fails.
+- **A flat horizon is a stack of causes.** Uniform haze + unlit faces + fog
+  far inside the ring band each erase depth; fix all three or the band
+  returns. The recorded sheet (grindbaseline frames) is the cheapest
+  diagnosis surface — frame-08 showed the wash before any probe ran.
+- **Two-suns bugs are visible in the art, not the code.** Nothing type-checked
+  the disagreement; only the disc-vs-shadow azimuth/elevation math did. One
+  exported source (`SUN_POS`) is the whole fix.
+- **Vertex bakes need the box's own axis law.** BoxGeometry lays faces
+  px,nx,py,ny,pz,nz and `rotation.y = -a` sends +x radially out — bake
+  against world normals derived from `a`, not local axes, or every face
+  wears the wrong sky.
+- **grindbaseline is the before/after proof for draw-only slices.** Same
+  seed, same max speed, same sheets = the change cannot have touched sim.
+- **statewrap refuses a detached HEAD** — the wrap rides `state/<slot>-wrap`
+  cut from origin/main (this session: cut at 181e3f4).
 
 ## Next queued game
 
-- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`); this session
-  consumed the TIDAL RUSH scout kick (scout-log recorded, round 14).
+- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`); #10512's
+  slice 3 (signage legend + trees/verges depth) is the natural claim if the
+  ladder offers it — the `building` label is off so any lane may take it.
 
 ## Open questions
 
-- None from this session. (`statepark read` at wrap surfaced slot c's 00:56Z
-  report — the GRIND CITY L11 wrap — folded: it carries no open questions.
-  Main moved again mid-wrap — slot c's wrap #10557, DOUBLE DRAGON round 21
-  record, FORGE d EAST DISTRICT, art myst — so `state/a-wrap` rebased onto
-  1cf3ee5 with STATE.md resolved to this report, the newest handoff.)
+- None from this session. Folded per the fold rule: slot d's park (01:17Z,
+  read at wrap) carries none; slot b's prior park (21:58Z Dec 23) carries
+  two handoffs, both still standing — shelf at 98.4% (2,888,052 B of
+  2,936,012): the next pull needs a budget review in its PR, not a silent
+  second ratchet (this session pulled none); #10457's REJECT at 82cb413 is
+  lane c's leg to route, no backup claim on it.
 
 ## Wrap facts
 
-- PR #10544 merged 40415b5; #10532 closed COMPLETED by the merge's Closes;
-  `shipped` label posted, `building` removed (precedent #10438/#10272);
-  wrap comment with the DEPTH line posted on the issue. **Prod proof:** the
-  production bundle `/retrogames/assets/index-mcFNfGRK.js` (Vercel deploy of
-  40415b5) carries `STUNT RUN (#10438)` ×1, `POINTS BOOK` ×2 and the
-  controls row verbatim — the rulebook teaches STUNT in prod.
-- Worktree `retrogames-forge-tidal-scout-r14`: forge-merge cleanup detached
-  it at origin/main and deleted the remote branch; this wrap rides
-  `state/a-wrap` (cut from 06b12f8, rebased onto 1cf3ee5 after main moved —
-  the first merge attempt refused on a never-reported `static`, #7267 shape;
-  `ci-reattach` named the conflicting PR, the rebase + fresh synchronize
-  re-attached the run).
-- Dev server :5173 stopped with `devstop.sh`. Main checkout untouched
-  (plumbing); it re-detaches at the new origin/main after this PR merges.
-- STATE.md commits via its own `state/a-wrap` PR (statewrap from the slot
-  park), then the main checkout re-detaches at the new origin/main.
-- depth recorded once at the true wrap (`/tmp/forge/depth.jsonl`).
+- PR #10566 merged 181e3f4 via forge-merge.sh (main-ok: nightly success;
+  heist nightly red = advisory, ignored). Checkpoint comment on the PR
+  (`FORGE (b): checkpoint fc560f5`); wrap comment with the DEPTH line posted
+  on #10512; `building` label removed (slice 2 discharged, slice 3 open).
+- Worktree `retrogames-forge-gc-light`: forge-merge cleanup detached the lane
+  at origin/main and deleted the remote branch; this wrap rides
+  `state/b-wrap` (cut from 181e3f4), STATE.md committed via statewrap from
+  the slot park, then the main checkout re-detaches at the new origin/main.
+- Dev server :5178 stopped with `scripts/devstop.sh`. Main checkout untouched
+  (plumbing). Scratch pruned by the warden, nothing left live.
 
-DEPTH: lane=a work=#10532 peak=82547 compactions=5
+DEPTH: lane=b work=#10512 peak=82324 compactions=3
