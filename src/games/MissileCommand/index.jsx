@@ -82,7 +82,33 @@ const groundSpecks = (() => {
             y: GROUND_Y + 3 + Math.round(rnd() * 40),
             w: rnd() < 0.55 ? 2 : rnd() < 0.30 ? 3 : 5,
             a: 0.22 + rnd() * 0.30,
+            // #10759 — grain in earth tones, not cool grey: the band reads as
+            // soil under the strata, not dust on a void.
+            c: rnd() < 0.6 ? '#6a5a48' : '#8a7a5e',
         })
+    }
+    return arr
+})()
+
+// #10759 art pass — sediment strata for the earth band. The band under the
+// yellow lip was #5393's grain over a flat near-black fill: a speckled void,
+// and the screen's identity band (six towns, three batteries) stood on a
+// wire. Earth now reads as earth — a warm dark base with seeded horizontal
+// sediment bands in the era's brown/umber family, no new hue. Seeded once at
+// module load, same discipline as skyStars/groundSpecks: paint-only, no dice,
+// the hit law and the #5749 footprint boxes untouched.
+const groundStrata = (() => {
+    let s = 0x517a9e21 >>> 0
+    const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)
+    const tones = ['#1d1712', '#241c15', '#191410', '#2a2118', '#1f1813']
+    const arr = []
+    let y = GROUND_Y + 9
+    let i = 0
+    while (y < SCREEN_HEIGHT) {
+        const h = 3 + Math.round(rnd() * 6)
+        arr.push({ y, h, c: tones[i % tones.length] })
+        y += h
+        i++
     }
     return arr
 })()
@@ -775,8 +801,16 @@ const MissileCommandGame = () => {
             // scanline floating over a void.
             // 2026-12-10 QA pass (#6018): grain alpha and warm rim both
             // lifted so the lip reads as city light, not a mat finish.
-            ctx.fillStyle = '#08080e'
+            // #10759 — the stratum: warm dark earth base + seeded sediment
+            // bands replace the flat near-black fill, so the identity band
+            // stands on ground, not a void. Lip, warm rim and grain ride on
+            // top exactly as #5393/#6018 placed them.
+            ctx.fillStyle = '#171310'
             ctx.fillRect(0, GROUND_Y + 5, SCREEN_WIDTH, SCREEN_HEIGHT - GROUND_Y - 5)
+            for (const st of groundStrata) {
+                ctx.fillStyle = st.c
+                ctx.fillRect(0, st.y, SCREEN_WIDTH, st.h)
+            }
             ctx.fillStyle = '#151524'
             ctx.fillRect(0, GROUND_Y + 5, SCREEN_WIDTH, 2)
             // warm rim — a faint strip of horizon light hugging the lip so
@@ -785,7 +819,7 @@ const MissileCommandGame = () => {
             ctx.fillRect(0, GROUND_Y + 7, SCREEN_WIDTH, 2)
             for (const sp of groundSpecks) {
                 ctx.globalAlpha = sp.a
-                ctx.fillStyle = '#8a8aa8'
+                ctx.fillStyle = sp.c
                 ctx.fillRect(sp.x, sp.y, sp.w, 1)
             }
             ctx.globalAlpha = 1

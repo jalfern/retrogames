@@ -1,5 +1,23 @@
 # MISSILE COMMAND (1980, Atari)
 
+## Look page (ART.md Rule 1, written by the #10759 art pass)
+
+- **Remember:** six towns and three batteries holding a lit ground line against
+  a sky that rains red; every raid ends in rings of light over the skyline.
+- **Technique:** code-drawn pixel shapes on the 4:3 letterbox — flat era fills
+  with seeded grain, strata and gradients; no sprite assets, ever.
+- **Palette and light:** night navy sky lifting to a warm horizon; the ground
+  line is the light source (yellow lip, warm haze, earth strata below it).
+  Reds carry the threat, cyan the construction, blue the towns.
+- **The one thing that gets real care:** the explosion rings — layered colour
+  bursts that clear the sky. The game's signature and its reward.
+- **What it must not look like:** MISSILE BATTLE (the closest neighbour — same
+  navy-sky defender composition); MC's identity is the town-skyline band and
+  its rings, not mountain ridges. SPACE INVADERS (black void, sprite rows);
+  MC's sky is graded night with a lit horizon, not empty black.
+- **Ours:** the towns, batteries and names are our own; the 1980 original is
+  the feel and depth bar, never a model sheet.
+
 Six cities, three silos, ten interceptors a salvo. Wave after wave of
 warheads picks targets off the board; explosions clear the sky. Bonus between
 waves pays 100 per living city and 50 per spare missile, then reloads.
