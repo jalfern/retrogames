@@ -303,7 +303,16 @@ const KaratekaGame = () => {
                     setSc('play')
                 },
                 tick: (pad) => {
-                    if (!gs || gs.end) return
+                    // #10829: no `gs.end` gate here. The contract owns the clock
+                    // while it drives step(); sim.js keeps the tick running after
+                    // won/lost (step() does `tick++; return` once phase is won/lost),
+                    // and that is the only path that can reach that line — the rAF
+                    // loop above gates on `!gs.end` itself, so real play still
+                    // freezes on the death frame. Gating spec.tick on gs.end froze
+                    // the contract tick at the death tick and failed `run survives
+                    // all 600 ticks`. handleEvents drains its queue, so it is inert
+                    // once the end event has been consumed.
+                    if (!gs) return
                     step(gs, { left: !!pad.left, right: !!pad.right, block: !!pad.down, punch: !!pad.a, kick: !!pad.b, throw: false })
                     handleEvents(gs, false)
                 },

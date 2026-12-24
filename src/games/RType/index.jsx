@@ -18,6 +18,27 @@ const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
 const CONTINUE_MS = 10000 // #7717: the cabinet's window, ten seconds of hesitation
 
+// #10829: JSON.stringify is not a faithful snapshot of the sim — it turns
+// Infinity into null, and the hull-segments' armour IS Infinity (sim.js
+// hullseg hp/inv). A JSON snapshot restored hp:null: stateHash reads
+// `e.hp === Infinity ? -1 : e.hp` and hashed the null as 0 instead of -1
+// (snapshot/restore round-trip FAIL), and the sim would treat the wall as
+// killable. This clone keeps every number whole (Infinity, NaN included),
+// drops only functions — the authored pending runs JSON dropped too — and
+// recurses through plain data and arrays.
+const cloneSim = (v) => {
+    if (Array.isArray(v)) return v.map(cloneSim)
+    if (v && typeof v === 'object') {
+        const o = {}
+        for (const k of Object.keys(v)) {
+            const cv = v[k]
+            if (typeof cv !== 'function') o[k] = cloneSim(cv)
+        }
+        return o
+    }
+    return v
+}
+
 export default function RType() {
     const wrapRef = useRef(null)
     const pausedRef = useRef(false)
@@ -1066,7 +1087,7 @@ export default function RType() {
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
-                snapshot: () => JSON.parse(JSON.stringify(gs)),
+                snapshot: () => cloneSim(gs), // #10829: JSON-safe clone that keeps Infinity armour whole
                 restore: (s) => { gs = s },
             })
         }
