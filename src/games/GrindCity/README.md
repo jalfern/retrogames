@@ -32,6 +32,17 @@ the park and every trick name are ours.
   loop's light-answer used to re-floor the plaza's 3.1 over every park, so a
   graded park's dim sun never survived a frame; it now reads `SUN_BASE_INT`
   (art.js), the district's sodium directional holds, and the night reads.
+- **The wash that killed the first night (the page's second law).** The first
+  night grade rendered as a murky underexposed wash and the critic REJECTed it;
+  both causes were probe-proven, not guessed: the dome's CanvasTexture was the
+  one canvas in art.js without `colorSpace = SRGBColorSpace`, so the authored
+  stops uploaded as LINEAR and re-encoded ~2 steps brighter (the plaza's golden
+  hour had been tuned by eye against that wash — a true night could never
+  read), and the cloud bands / mist bank are one mesh across every grade baked
+  with the plaza's day air — the grade now tints their materials
+  (`cloudTint` / `hazeTint`). **A clean night is readable by lamp light, never
+  by ambient wash:** dark sky is what the stops author; readability comes from
+  the sodium directional, the ground bounce and the additive pools.
 - **What it must not look like:** the plaza (sun-baked warm tan, clean blue
   sky) and TIDAL RUSH (sea glare and sunset gloss). The district is cool, damp
   and sodium-lit (the sameness test, ART.md Rule 3).
