@@ -1348,8 +1348,25 @@ const BUILDERS = {
     pglyph.userData.noPick = true
     const wd = mesh(new THREE.BoxGeometry(1.8, 2.6, 0.3), mat(TX.plank), 4.8, 1.3, -6.8, g)
     wd.rotation.y = -0.6; wd.userData.spot = 'channelwoodDoor'
-    const fall = seaPlane(g, 0.1, 16, 0.55)
-    fall.position.set(-4.8, 0.1, -6.4); fall.userData.spot = 'rocketDoor'
+    // #10326 item 3 — the room becomes a cavern: a solid rock floor seats every
+    // formation (the old 16-unit plane read as open ocean inside the dome), the
+    // water stays only as the pool under the fall with a wet band seating its
+    // cut, and strata rings high on the dome give the shell readable rock
+    // courses. Seated above every prop the node can raise (fallTop tops at 4.1,
+    // the true stars at 4.0), so nothing intersects. Draw-only: spots, gates
+    // and the star code untouched.
+    const floor = mesh(new THREE.CircleGeometry(9.4, 40), mat(TX.rock, { color: 0x7b848e }), 0, 0, 0, g)
+    floor.rotation.x = -Math.PI / 2
+    floor.userData.noPick = true
+    // skirt: the shell's rim hangs below y0 and the old plane hid that void;
+    // a rock cone under the floor edge closes it so the room reads seated.
+    const skirt = mesh(new THREE.CylinderGeometry(9.4, 7, 3, 32, 1, true), mat(TX.rock, { color: 0x8a939e, emissive: 0x2c343c, emissiveIntensity: 0.7 }), 0, -1.5, 0, g)
+    skirt.userData.noPick = true
+    // pool: a circle inside the floor disc (a square plane's corners hung over
+    // the rim), seated under the fall with the spot on it for the picker.
+    const fall = mesh(new THREE.CircleGeometry(2.6, 24), mat(TX.sea.clone(), { color: 0x9fc4d8, transparent: true, opacity: 0.85 }), -4.2, 0.12, -5.2, g)
+    fall.rotation.x = -Math.PI / 2
+    fall.userData.spot = 'rocketDoor'
     const fallTop = mesh(new THREE.PlaneGeometry(2, 3.4), new THREE.MeshStandardMaterial({ map: TX.sea, transparent: true, opacity: 0.7, side: THREE.DoubleSide }), -4.8, 2.4, -7.4, g)
     fallTop.userData.spot = 'rocketDoor'; fallTop.userData.fall = true
     // #8203 — the dome is the star code's only clue, so it carries the room:
