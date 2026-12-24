@@ -85,7 +85,7 @@ const plaza = await ride('plaza', 0.9, false)
 // under TELL_WARN — the lip is expensive, the meter is live, the purse stays
 // EMPTY every tick. The bite chip names the STEEL here (exact text at opacity
 // 1, 20+ samples) and no dare chip ever speaks; the ride settles clean.
-const BITE_TEXT = 'THAT RAIL BITES BACK — RIDE CLEAN'
+const BITE_TEXT = 'A HOT RAIL CAN BITE — RIDE CLEAN'
 const quiet = await ride('deckedge', 0.35, false)
 {
     const biteS = quiet.out.filter((p) => p.hd === 'bite')
@@ -121,7 +121,7 @@ const hot = await ride('deckedge', 0.9, true)
         `${armedS.length} armed samples, W ${W}, last ${lastW}, jump ${jump}, settled ${hot.settled}`)
 }
 {
-    const DARE_TEXT = 'HOT STEEL — LAND CLEAN, CASH IT'
+    const DARE_TEXT = 'A HOT RAIL — LAND CLEAN, CASH OUT'
     const dareS = hot.out.filter((p) => p.hd === 'dare')
     const flags = await page.evaluate(() => window.__grindTest.state().coach.flags)
     const chipOk = dareS.length > 0 && dareS.every((p) => p.d > 0 && p.ch === DARE_TEXT)

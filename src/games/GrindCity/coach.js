@@ -21,27 +21,27 @@ export const HINT_TTL = 8            // seconds of mercy before a hint steps asi
 // One hint per beat of the pump → transition → air → landing → rail loop,
 // phone-brief text.
 export const HINTS = [
-    { id: 'pump', text: 'HOLD B ON A SLOPE — PUMP = SPEED' },
-    { id: 'ollie', text: 'OLLIE AT THE LIP — FLY THE GAP' },
-    { id: 'grab', text: 'HOLD A IN AIR — GRAB PAYS BY REACH' },
-    { id: 'manual', text: 'TAP A AS YOU LAND — MANUAL' },
-    { id: 'grind', text: 'HOLD B ON A RAIL — FEEBLE GRIND' },
-    { id: 'spot', text: 'GRIND IT, LAND IT — SPOT LINE +600' },
+    { id: 'pump', text: 'HOLD B ON A SLOPE — PUMP FOR SPEED' },
+    { id: 'ollie', text: 'TAP A AT THE LIP — OLLIE, FLY IT' },
+    { id: 'grab', text: 'HOLD A IN AIR — GRAB FOR POINTS' },
+    { id: 'manual', text: 'PRESS A ON LANDING — RIDE A MANUAL' },
+    { id: 'grind', text: 'HOLD B ON A RAIL — GRIND IT' },
+    { id: 'spot', text: 'LAND A GRIND CLEAN — SPOT +600' },
     // #3941 slice 30 — the push, named. The slice-29 verb had no lesson: riders
     // found it by accident or not at all (the #3406 complaint's other half).
-    { id: 'push', text: 'HOLD B ON FLAT — PUSH OFF' },
+    { id: 'push', text: 'HOLD B ON FLAT — PUSH TO ROLL' },
     // #3941 slice 35 — the wall, named. The park's steepest surfaces (pipe
     // walls, the south quarterpipe) reach 1.6 m/m; since slice 35 they pay.
-    { id: 'plant', text: 'A ON THE WALL — PLANT = BIG AIR' },
+    { id: 'plant', text: 'TAP A ON A WALL — PLANT FOR AIR' },
     // #3941 slice 43 (#4291) — the glue, named. Slice 42 made plant→revert
     // reliable; the chip teaches the connective half right where the combo
     // lives. Live-only like plant and manspin: no card word, no demo loop.
-    { id: 'revert', text: 'PLANT OFF THE WALL — REVERT' },
+    { id: 'revert', text: 'OFF THE WALL — REVERT AS YOU LAND' },
     // #3941 slice 39 — the held-steer ask, named. Slice 38 grew the ground
     // ladder (steer completes the 180, holding rides 360/540/720) but nobody
     // taught it: the chip says it in the manual's own vocabulary — steer
     // commits, the hold grows it, `360!` is what the HUD will answer.
-    { id: 'manspin', text: 'STEER + HOLD IN A MANUAL — 360!' },
+    { id: 'manspin', text: 'IN A MANUAL, STEER + HOLD — 360!' },
     // #3941 slice 45 — TEACH THE FLIP. Slice 43 gave the board its catch and
     // its double, and recorded the honest gap: the coach had no flip beat. Two
     // gates, one per commit: the single names itself at the start of an air
@@ -50,8 +50,8 @@ export const HINTS = [
     // second turn still fits (`dflipAsk`). The chip dying mid-hold is the
     // release lesson: the air can no longer pay 720 (slice 43's all-or-nothing
     // law). Live-only like revert and manspin — the attract never asks twice.
-    { id: 'flip', text: 'TAP B IN AIR — FLIP' },
-    { id: 'dflip', text: 'HOLD B — DOUBLE FLIP' },
+    { id: 'flip', text: 'TAP B IN AIR TO FLIP' },
+    { id: 'dflip', text: 'HOLD B IN AIR — DOUBLE FLIP' },
     // #3941 slice 132 — TEACH THE RUNG, in the shout's own vocabulary. Slice 39's
     // manspin names the ask; once a rung is rung, the CLIMB is the lesson: every
     // held half-turn adds a rung the chip prints live (slice 38) and the bank
@@ -63,7 +63,7 @@ export const HINTS = [
     // the move); slice 133 taught the plate — the RUNG loop is the rung's demo
     // loop now (LOOP_EXTRA 11). It still never asks twice, and still no card
     // word: the climb stays a chip.
-    { id: 'rung', text: 'HELD STEER CLIMBS — MANUAL 720!' },
+    { id: 'rung', text: 'IN A MANUAL, HOLD — CLIMB 720!' },
     // #3941 slice 153 — TEACH THE CASH-OUT. Slice 150 gave the park its dare
     // economy and slice 151 its simmer, but nobody taught the purse: a
     // first-time PLAYER grinds hot, sees the tell, and never learns the peak
@@ -73,7 +73,7 @@ export const HINTS = [
     // exactly while the money is pending, and the landing settles both).
     // Live-only like revert and the flip family: no card word, no demo loop —
     // the plaza never arms a dare, so no attract loop can honestly ride it.
-    { id: 'dare', text: 'HOT STEEL — LAND CLEAN, CASH IT' },
+    { id: 'dare', text: 'A HOT RAIL — LAND CLEAN, CASH OUT' },
     // #5517 slice-153 backlog — TEACH THE BITE: the tell's quiet rise, before
     // the cash arms. Slice 153 taught the purse but the chip stood silent until
     // the tell crossed TELL_WARN: the first hot ride named the money, never the
@@ -83,7 +83,7 @@ export const HINTS = [
     // quote ("RIDE IT CLEAN", 36 chars) to the ≤34 phone-brief cap the roster
     // law pins. Live-only like dare: the plaza pays 1.000× and never speaks a
     // tell, so no loop can honestly demo it.
-    { id: 'bite', text: 'THAT RAIL BITES BACK — RIDE CLEAN' },
+    { id: 'bite', text: 'A HOT RAIL CAN BITE — RIDE CLEAN' },
 ]
 
 const fin = (v) => Number.isFinite(v)

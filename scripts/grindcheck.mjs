@@ -9845,7 +9845,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 
 // ── TEACH THE PUSH (#3941 slice 30) — the verb finally has a name ───────
 // Slice 29 gave the plazas a push; nobody taught it. This slice names it:
-// the coach chip speaks `HOLD B ON FLAT — PUSH OFF` at its honest moment —
+// the coach chip speaks `HOLD B ON FLAT — PUSH TO ROLL` at its honest moment —
 // the flat roll below the cap (|slope| < 0.18, speed < 11 = PUSH_CAP, grounded,
 // off-manual — #8520 fold moved the boundary off the dead stall crawl under 5),
 // the SAME visible gate the sim grants by — placed LAST in pickHint so the
@@ -10575,7 +10575,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         }))
 
     ok('#3941 slice 35 the eighth word — HINTS gains plant, its gate sits behind the thirteen-beat set — #8520 fold re-ground: slice-35 pinned "after push" because push was then the tail; the fold moved push below EVERYTHING (measured: a live push at seat 7 stole the dare cash-out\'s flat moment), so the order pin now reads plant-behind-the-thirteen AND push-truly-last, below dare. Mirrors the sim gate verbatim (0.70 / speed 3), and the demo set stays honest: plant is in no DEMO_BASE, no LOOP_EXTRA, no DEMO_BEATS — no loop rides it, no loop names it',
-        COACH.HINTS.some((h) => h.id === 'plant' && h.text === 'A ON THE WALL — PLANT = BIG AIR')
+        COACH.HINTS.some((h) => h.id === 'plant' && h.text === 'TAP A ON A WALL — PLANT FOR AIR')
         && coachRaw35.indexOf('!f.grind') < coachRaw35.indexOf("if (!f.plant")
         && coachRaw35.indexOf('!f.dare') < coachRaw35.indexOf('!f.push')
         && /if \(!f\.plant && rolling\(st\) && fin\(st\.slope\) && st\.slope >= 0\.70\s*&& fin\(st\.speed\) && st\.speed >= 3\)/.test(coachRaw35)
@@ -11207,7 +11207,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     }
 
     ok('#3941 slice 39 the ask has a beat and honest words — manspin joins the roster NINTH, phone-brief, naming the full verb: steer commits, the hold grows it, and 360! is the HUD\'s own answer (slice-38 vocabulary)',
-        C39.HINTS.some((h) => h.id === 'manspin' && h.text === 'STEER + HOLD IN A MANUAL — 360!' && h.text.length <= 34)
+        C39.HINTS.some((h) => h.id === 'manspin' && h.text === 'IN A MANUAL, STEER + HOLD — 360!' && h.text.length <= 34)
         && C39.HINTS.at(-6).id === 'manspin')   // slice 45 grew the tail (flip, dflip), slice 132 appended rung, slice 153 appended the cash-out, #5517 the tell's quiet rise — manspin keeps its ninth seat in lesson order
 
     ok('#3941 slice 39 gate truth-table — the arm window (steer can still commit) and the hold-alive window under the cap (steer still buys the next half-turn) name manspin; a released steer, the 720 cap, no manual, junk inputs and a spent beat all stay silent',
@@ -11613,7 +11613,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     }
 
     ok('#3941 slice 43 the glue has a beat and honest words — revert joins the roster TENTH (right after the plant it connects), phone-brief, naming the connective verb the HUD answers; the card still speaks only its seven (#4291)',
-        C43.HINTS.some((h) => h.id === 'revert' && h.text === 'PLANT OFF THE WALL — REVERT' && h.text.length <= 34)
+        C43.HINTS.some((h) => h.id === 'revert' && h.text === 'OFF THE WALL — REVERT AS YOU LAND' && h.text.length <= 34)
         && C43.HINTS.map((h) => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip,rung,dare,bite')   // slice 45 grew the tail after the glue, slice 132 appended rung, slice 153 the cash-out, #5517 the tell's quiet rise; revert keeps its tenth seat
 
     ok('#3941 slice 43 gate truth-table — the plant-earned climb (slice-35\'s own numbers: slope ≥ 0.70, speed ≥ 3, rolling) and the plant arc (airPlant) name revert; the first wall still teaches PLANT, and a slow/shallow climb, a plain air, junk flags, the lobby and a spent beat all stay silent',
@@ -11884,9 +11884,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const GG = 9.8 * 1.35
     const flipT = (w) => (w.vy + Math.sqrt(Math.max(0, w.vy * w.vy + 2 * GG * Math.max(0, w.y - parkHeight(w.x, w.z))))) / GG
 
-    ok('#3941 slice 45 the flip has its beats and honest words — flip and dflip join the roster ELEVENTH + TWELFTH, phone-brief, naming the verb and the hold: TAP B IN AIR — FLIP, HOLD B — DOUBLE FLIP',
-        C45.HINTS.some((h) => h.id === 'flip' && h.text === 'TAP B IN AIR — FLIP' && h.text.length <= 34)
-        && C45.HINTS.some((h) => h.id === 'dflip' && h.text === 'HOLD B — DOUBLE FLIP' && h.text.length <= 34)
+    ok('#3941 slice 45 the flip has its beats and honest words — flip and dflip join the roster ELEVENTH + TWELFTH, phone-brief, naming the verb and the hold: TAP B IN AIR TO FLIP, HOLD B IN AIR — DOUBLE FLIP',
+        C45.HINTS.some((h) => h.id === 'flip' && h.text === 'TAP B IN AIR TO FLIP' && h.text.length <= 34)
+        && C45.HINTS.some((h) => h.id === 'dflip' && h.text === 'HOLD B IN AIR — DOUBLE FLIP' && h.text.length <= 34)
         && C45.HINTS.at(-5).id === 'flip' && C45.HINTS.at(-4).id === 'dflip')   // slice 132 appended rung, slice 153 appended the cash-out, #5517 the tell's quiet rise — the flip pair keeps its order
 
     ok('#3941 slice 45 gate truth-table — the un-pressed ask names flip, the live hold names dflip; the asked single (hold dead) stays silent on the double, spent beats never return, and junk on the wire teaches nothing',
@@ -20110,7 +20110,7 @@ const WORDS62 = {
 
     ok('#3941 slice 132 the climb has its beat and honest words — rung joins the roster THIRTEENTH (last, slice-45 join-last precedent), phone-brief, and its two numbers ARE the chip\'s and the shout\'s: manualSpinName(4) pays Manual720, the live chip prints MANUAL 720 off manualHalfTurns, and slice 130\'s mapping shouts MANUAL 720! — the lesson can name no rung the vocabulary lacks',
         C132.HINTS.length === 15 && C132.HINTS.at(-3).id === 'rung'   // slice 153 appended the cash-out, #5517 the tell's quiet rise — rung keeps its thirteenth seat
-        && C132.HINTS.at(-3).text === 'HELD STEER CLIMBS — MANUAL 720!' && C132.HINTS.at(-3).text.length <= 34
+        && C132.HINTS.at(-3).text === 'IN A MANUAL, HOLD — CLIMB 720!' && C132.HINTS.at(-3).text.length <= 34
         && manualSpinName(4) === 'Manual720' && manualHalfTurns(720) === 4
         && coRaw132.indexOf('return \'manspin\'') < coRaw132.indexOf('return \'rung\'')
         && coRaw132.indexOf('return \'rung\'') < coRaw132.indexOf('return \'flip\''))   // the climb inherits the ask — gate seat between them
@@ -23482,7 +23482,7 @@ const WORDS62 = {
     if (MUT === 'daregate') coMut153 = coRaw153.replace('fin(st.dare) && st.dare > 0', 'fin(st.dare) && st.dare >= 0')
     if (MUT === 'dareremind') coMut153 = coRaw153.replace('!f.dare && fin(st.dare) && st.dare > 0', 'fin(st.dare) && st.dare > 0')
     if (MUT === 'daredemo') coMut153 = coRaw153.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'dare'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }")
-    if (MUT === 'daretext') coMut153 = coRaw153.replace("'HOT STEEL — LAND CLEAN, CASH IT'", "'HOT STEEL — LAND CLEAN AND CASH IT NOW'")
+    if (MUT === 'daretext') coMut153 = coRaw153.replace("'A HOT RAIL — LAND CLEAN, CASH OUT'", "'HOT STEEL — LAND CLEAN AND CASH IT NOW'")
     if (MUT === 'daresteal') coMut153 = coRaw153.replace('if (!f.pump && rolling(st)', "if (!f.dare && fin(st.dare) && st.dare > 0) return 'dare'\n    if (!f.pump && rolling(st)")
     const C153 = coMut153 === coRaw153 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut153).toString('base64'))
 
@@ -23497,7 +23497,7 @@ const WORDS62 = {
     const hot153 = { phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: 0, slope: 0.1, dare: 328 }
 
     ok('#3941 slice 153 the cash-out has a beat and honest words — dare joins the roster FOURTEENTH (after the rung; #5517 grew the tail with the tell\'s quiet rise), phone-brief, in the purse\'s own vocabulary (the tell is hot steel; the landing is the cash); the card still speaks only its seven (#3941 slice 150\'s honest gap, closed for the PLAYER this time)',
-        C153.HINTS.some((h) => h.id === 'dare' && h.text === 'HOT STEEL — LAND CLEAN, CASH IT' && h.text.length <= 34)
+        C153.HINTS.some((h) => h.id === 'dare' && h.text === 'A HOT RAIL — LAND CLEAN, CASH OUT' && h.text.length <= 34)
         && C153.HINTS.length === 15
         && C153.HINTS.map((h) => h.id).join(',').endsWith(',rung,dare,bite'))
 
@@ -23622,7 +23622,7 @@ const WORDS62 = {
     const quietB = { phase: 'play', air: false, grinding: true, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: 0, slope: 0.1, riskTell: 32, dare: 0 }
 
     ok('#5517 the quiet rise has a beat and honest words — bite joins the roster FIFTEENTH (join-last after the cash-out), phone-brief, naming the STEEL not the cash (the issue\'s quote trimmed of its "IT" to fit the 34-char cap the roster law pins)',
-        CB.HINTS.some((h) => h.id === 'bite' && h.text === 'THAT RAIL BITES BACK — RIDE CLEAN' && h.text.length <= 34)
+        CB.HINTS.some((h) => h.id === 'bite' && h.text === 'A HOT RAIL CAN BITE — RIDE CLEAN' && h.text.length <= 34)
         && CB.HINTS.length === 15
         && CB.HINTS.map((h) => h.id).join(',').endsWith(',dare,bite'))
 

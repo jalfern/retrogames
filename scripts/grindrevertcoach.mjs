@@ -1,6 +1,6 @@
 // grindrevertcoach — #3941 slice 43 (#4291): TEACH THE GLUE, PROVEN WITH REAL KEYS.
 // The Node laws pin the revert gate and its demo-refusal in pure code; this leg
-// proves the PAGE: a plant's arc names `PLANT OFF THE WALL — REVERT` while the
+// proves the PAGE: a plant's arc names `OFF THE WALL — REVERT AS YOU LAND` while the
 // verb is still payable (the revert banks only at the landing, so the chip speaks
 // BEFORE the money), the lesson retires ON the paid revert (read = commit), and a
 // second plant stays quiet while the HUD still answers REVERT (earned-quiet).
@@ -97,7 +97,7 @@ for (let attempt = 0; attempt < 3 && !planted1; attempt++) {
 const arcNamed = s1.some((s) => s.hint === 'revert')
 const namedWhileAir = s1.some((s) => s.hint === 'revert' && s.air)
 const namedBeforePay = s1.some((s, i) => s.hint === 'revert' && !s1.slice(0, i + 1).some((x) => x.earned))
-const chipText = s1.some((s) => s.chip === 'PLANT OFF THE WALL — REVERT')
+const chipText = s1.some((s) => s.chip === 'OFF THE WALL — REVERT AS YOU LAND')
 const paid = s1.some((s) => s.earned && s.plant && /REVERT/.test(s.msg))
 const quietAfter = (() => {
     const i = s1.findIndex((s) => s.earned)
@@ -120,7 +120,7 @@ for (let attempt = 0; attempt < 3 && !planted2; attempt++) {
     s2 = await sampleStop()
     planted2 = s2.some((s) => s.plant)
 }
-const secondQuiet = s2.every((s) => s.hint !== 'revert' && s.chip !== 'PLANT OFF THE WALL — REVERT')
+const secondQuiet = s2.every((s) => s.hint !== 'revert' && s.chip !== 'OFF THE WALL — REVERT AS YOU LAND')
 const paidAgain = s2.some((s) => /REVERT/.test(s.msg))
 r.check('earned-quiet forever — a second plant never shows the chip again, yet REVERT +100 still speaks',
     flew2 && planted2 && secondQuiet && paidAgain, `quiet=${secondQuiet} paid=${paidAgain}`)

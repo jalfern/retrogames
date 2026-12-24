@@ -981,8 +981,8 @@ The QA polish pass, builder's hand.
 
 - **Item 2 — readable floor per lesson text length** (`coach.js`
   `demoFloor(id) = clamp(text.length / READ_CPS, DEMO_MIN, 1.2)`, READ_CPS 30
-  glanceable chars/s): the two long cards — PUMP = SPEED (32 chars → 1.07 s)
-  and FEEBLE GRIND (31 → 1.03 s) — sit at the classics' ~1 s benchmark.
+  glanceable chars/s): the two long cards — PUMP FOR SPEED (34 chars → 1.13 s)
+  and GRIND IT (27 → 0.90 s) — sit at the classics' ~1 s benchmark.
   **Honest cap:** the air-bound lessons (ollie, grab, manual — `AIR_BOUND`)
   keep the 0.5 s base: their honest moment is a ~0.7 s air, and stretching
   their chip past the lip or the landing grace would starve the next lesson
@@ -1160,7 +1160,7 @@ tally arrived in cold silence.
   PUMP · FLY · GRAB · MANUAL: loops 0–1 fill the first three, loop 2 closes
   the card with a real demonstration. Loop 3 stays out (slice 13's
   no-grab-promise law unchanged).
-- **Grind joins the live coach only.** `HOLD B ON A RAIL — FEEBLE GRIND`
+- **Grind joins the live coach only.** `HOLD B ON A RAIL — GRIND IT`
   surfaces while `grinding` is true and earns on the *actual* hold-B (the pad
   poll, never a bare latch) — teaching the #3289 vocabulary at the moment the
   rail is under the board. The demo must not show it, and here is the
@@ -2339,7 +2339,7 @@ No new persistent state — the plant rides `airTrick` (`plant`, `plantPts`), so
 **RUN_V 11, both pins and the replay wire stay frozen**: witness v0
 19380/t1035 and searched v3 20702/t1023 byte-identical on all five seeds, and
 `plant` never appears in any attract line (grindcheck pins it). The coach
-gains its eighth beat, `A ON THE WALL — PLANT = BIG AIR`, gated last
+gains its eighth beat, `TAP A ON A WALL — PLANT FOR AIR`, gated last
 (slice-30 doctrine — strictly additive) and mirroring the sim gate verbatim,
 earned-quiet on the `plant:paid` commit, not the launch press. The demo set
 does NOT teach it: no attract loop rides a 0.70 wall, so no loop may name it
@@ -2479,7 +2479,7 @@ renames on completion) and 540 is never asked; reverse kills; zero page errors.
 
 Slice 38 grew the ground ladder; nobody taught it (the honest gap it recorded:
 "the coach names the manual but not the held-steer ask"). Slice 30 named the
-push; this names the ask — `STEER + HOLD IN A MANUAL — 360!`, the ninth coach
+push; this names the ask — `IN A MANUAL, STEER + HOLD — 360!`, the ninth coach
 beat (`manspin`), spoken at the manual's two honest windows and earned only when
 the ladder actually grows.
 
@@ -2686,7 +2686,7 @@ learns to plant is its own (pin-moving) question.
 
 Slice 42 made plant→revert reliable, but the lesson said nothing about it: the
 plant chip names the pop and the `REVERT +100` still arrived unadvertised. The
-tenth beat closes that — `PLANT OFF THE WALL — REVERT`, gated at the two honest
+tenth beat closes that — `OFF THE WALL — REVERT AS YOU LAND`, gated at the two honest
 moments of the combo it names. CLIMB: slice-35's own gate (grounded, slope
 ≥ 0.70, speed ≥ 3) with the plant already earned — the first steep wall still
 teaches PLANT, every wall after it teaches the glue, so the wall's lesson
@@ -2817,7 +2817,7 @@ windows, computed in the sim from the SAME physics the commit pays by:
   death is the release lesson: hold past the true end and slice 43's
   all-or-nothing law eats it.
 - **The beats (11th + 12th, `coach.js`, placed LAST — slice-30 doctrine):**
-  `TAP B IN AIR — FLIP`, `HOLD B — DOUBLE FLIP`. Early air belongs to the
+  `TAP B IN AIR TO FLIP`, `HOLD B IN AIR — DOUBLE FLIP`. Early air belongs to the
   grab beat until earned, falling air to the manual beat; the open face of a
   big air is the flip's to name. Earned-quiet at the BANK — the cabinet
   retires on `trick:Flip:` / `trick:Double Flip:` (paid events, plant:paid
@@ -7290,7 +7290,7 @@ art mirroring `flipRot` across it — only the NAME was generic.
   composed name + the paid value at the commit it pays, and the bank float
   carries the chain's own names beside the count and the multiplier — see
   "Name the tricks" at the foot); the coach chips still teach the family verb
-  (`TAP B IN AIR — FLIP`) rather than the two named verbs — naming the lesson
+  (`TAP B IN AIR TO FLIP`) rather than the two named verbs — naming the lesson
   is a taste call for the feel gate; the legacy `Flip` name stays reachable
   only through non-finite dirs, never through live play.
 
@@ -8137,7 +8137,7 @@ mid-band stay with QA (#5164, lane:qa). Gap and WallPlant stay quiet by design.
 
 **What the player sees.** Ride a manual and steer into the ladder: the instant
 a rung is rung — the chip has just renamed itself `MANUAL 360` — a thirteenth
-lesson chip lights: **HELD STEER CLIMBS — MANUAL 720!** It stands exactly while
+lesson chip lights: **IN A MANUAL, HOLD — CLIMB 720!** It stands exactly while
 the held steer still buys the next half-turn, and vanishes the tick the board
 reaches the ceiling the text names, with the callout `MANUAL 720!` following
 when the bank pays. Do it once and the chip never returns.
@@ -9441,7 +9441,7 @@ Slice 150 priced the survival, slice 151 its simmer, slice 152 the bot's
 hunt — and slice 150's honest gap still stood for the PLAYER: a
 first-time rider grinds hot, sees the tell, and never learns the peak is
 CASH waiting on a clean landing. This slice teaches the purse: the
-fourteenth coach beat, `HOT STEEL — LAND CLEAN, CASH IT` (31 chars,
+fourteenth coach beat, `A HOT RAIL — LAND CLEAN, CASH OUT` (31 chars,
 join-last after the rung). The gate reads the wire's OWN pending number —
 `st.dare > 0`, slice 150's stateOf field: no new wire, no hash churn, no
 sim change at all (read = commit by construction — the chip speaks
@@ -9495,7 +9495,7 @@ Slice 153's honest gaps, closed one by one. The RISE gap first: a first-
 time rider on the deckedge lip (lipPay 1.907) grinds into the loud band
 with the tell climbing and the coach silent — the dare chip only arms at
 `st.dare > 0`, which is the PENDING number, i.e. after a clean landing.
-The fifteenth coach beat, `THAT RAIL BITES BACK — RIDE CLEAN` (33 chars —
+The fifteenth coach beat, `A HOT RAIL CAN BITE — RIDE CLEAN` (33 chars —
 the issue's 36-char quote trimmed of "IT" to fit the ≤34 phone-brief cap
 pinned in grindcheck; the discipline is the words, not the length),
 speaks the lesson EARLIER: while the tell is LIVE (`fin(st.riskTell) &&
