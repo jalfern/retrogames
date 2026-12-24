@@ -83,10 +83,11 @@
     "note": "scout (SCOUT TIDAL RUSH round 16, #10607, slot d): three passes, zero pageerrors — desktop real-keys picker walk + Enter AND chip-click starts for all four modes, a full BAY SERIES season on the autopilot (THE CUT at race 2, points 7→28, GP COMPLETE crown), storm-front RACE, couch 2P split-screen with both riders on the real two-hand keyboard, phone 390×844 + 844×390 on real CDP touch (stick drag pays throttle 1.0, chips fire). Found: picker stack illegible over open water (BUILT: shadow + ink step + ledger backing) and one shared sprint meter straddling the 2P split seam — P2 rides blind. Ruled out: the pass-1 \"STUNT menu launches SERIES\" anomaly (scout trace error), C-on-series starting the race (any-key convention, verb row is race-gated), the dead-season ref leak (harness-only, filed #10610), the pass-2 phone no-pad (driver geometry)."
   },
   "DoubleDragon": {
-    "last": "2026-12-24T03:17:40Z",
+    "last": "2026-12-24T05:56:12Z",
     "found": 0,
-    "note": "scout round 22 (#10589, slot b): 100s mash-run on real keys (street waves 0-3 + natural stage-2 advance at 50s; warps site/factory/hideout; closers foreman/vance-flung/duel/mibobo/willy under the BOSS pip bar with the magazine; ropes scene with CUT HER LOOSE and the waiting pose before it; ending tableau; Loop-2 tag) + 2P desktop keyboard seat (first WASD/FGV input takes the red seat, V jumps, nine idle seconds hand it back to the CPU) + phone 390x844 and 844x390 on real CDP touch (tap-to-start seats, pad shows in both orientations); found 0 - setup() closer fixture resets are round 21's DEV-only fixture law, portrait letterbox is the sanctioned fit (#10073/#10367), solo game-over is pinned by ddragoncheck's own legs",
+    "note": "scout round 23 (#10631, slot c): desktop campaign on real keys (attract + #2891 movie, street waves 0-3 + champion, site, factory, hideout with the duel won, ropes met tied, ending, loop 2 with score carried; CPU Jimmy walked the whole run; knife picked up and thrown live) + phone 390x844 and 844x390 on CDP touch (tap-to-start seats, d-pad hold-walk, PUNCH/KICK/JUMP chips actuate); zero pageerrors; found 0 - the phone tip strip reading ARROWS/Z/X/SPACE was this driver's missing page-level touch emulation (#7365 IS_TOUCH), the ropes held only because rescueReady gates on a cleared yard and the marian warp fixture mis-stages (round 20 law), portrait dead band is the #9218 pin",
     "issues": [
+      "#10631",
       "#10275",
       "#10014",
       "#10073",
