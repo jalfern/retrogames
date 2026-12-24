@@ -743,6 +743,34 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!parseGaps(read('src/games/IronKeep/README.md')).some((g) => /No secret walls/i.test(g)),
         '#10800: IronKeep\'s secret-walls receipt declines on the real README — the phantom can never re-enter')
 }
+
+// #10876 (idle-kick phantom-kicks MOMENTUM RUNNER 0 weak): the scout-round-1
+// receipt (#10785/#10790) closed its two shipped bullets in notations no law
+// knew, and idle-kick answered `KICK MOMENTUM RUNNER 0 weak` over the two
+// phantoms — fifteenth and sixteenth shapes of the #961/…/#10800 lineage.
+// Both edges of both laws pinned here (the measured one and a near-miss that
+// stays prose), plus the real MomentumRunner README so the phantoms can never
+// re-enter.
+{
+    ok(parseGaps('## Honest gaps\n- **The run has no clock.** BUILT this session: the HUD TIME chip, the goal-card ' +
+        'sector count and the run clock itself, all measured against the original. (#10785).\n').length === 0,
+        '#10876 Law A: BUILT-this-session receipt + a #number anchor anywhere in the bullet declines — the measured ' +
+        'phantom (anchor at char 409 of 417, 14 words past the verb) never re-enters')
+    ok(parseGaps('## Honest gaps\n- **Portrait phones stacked the HUD chips.** FIXED in the same PR: the chips ' +
+        'restack under 480px wide.\n').length === 0,
+        '#10876 Law B: FIXED-in-the-same-PR declines without a hash — the PR carrying the bullet is the anchor (#6989 precedent)')
+    ok(parseGaps('## Honest gaps\n- **The run has no clock.** BUILT this session: the HUD TIME chip.\n').length === 1,
+        '#10876 Law A boundary (#961): the session phrase with no anchor names nothing and stays a gap')
+    ok(parseGaps('## Honest gaps\n- **The run has no clock.** BUILT during this session, after the audit sweep landed: ' +
+        'the HUD TIME chip. (#10785).\n').length === 1,
+        '#10876 near-miss: a window around the phrase is prose under both laws and stays a gap')
+    ok(parseGaps('## Honest gaps\n- **HUD chip.** BUILT the same PR (#10877) — honest follow-up.\n').length === 0,
+        '#10876: BUILT-the-same-PR + anchor declines regardless of word distance')
+    ok(parseGaps('## Honest gaps\n- **Goal card.** CLOSED in the same PR as the fix it measures.\n').length === 0,
+        '#10876: CLOSED-in-the-same-PR declines without a hash')
+    ok(!parseGaps(read('src/games/MomentumRunner/README.md')).some((g) => /no clock|stacked the HUD/i.test(g)),
+        "#10876: MomentumRunner's two shipped bullets decline on the real README — the phantom-kick can never recur")
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')
