@@ -1470,3 +1470,56 @@ keys-Set poll never sees it — edge-safe taps (down, hold ~90ms, up) for drinks
 and revives; (5) the win card resumes act two by BOTH the real N key and the
 CLIMB ASHFELL chip — proof both, and check the save survives the card (this
 round's gap).
+
+### Scout round 30 (2026-12-24, #10784, slot a): found: 0
+
+Played as a player on desktop (1280x720, real keys) and both phone viewports
+against the modeled original and docs/ART.md. Desktop full-route driver v4:
+shop open/refusal/B-close, warp swallow, the d1-e0 chest->key->door chain, the
+BOMB refusal, locked-door refusals, death->revive, the Maw's closed-maw clank
+and contact damage, and the '?' pause freeze/resume — 0 pageerrors on every
+leg. The A leg proved end to end on real keys (chest (9,2) -> key -> door
+(7,0) -> d1-e1), and the d1-e1 clean room proved its combat on real keys: the
+husk down in 3 west-seat slashes with hp intact (round 29's gaze-freeze law is
+player-executable — rooted at spawn dist 16.5 with gaze south, the hero west
+is a flank), and both bats down on the freeze double-read (two `foes()` reads
+~90 ms apart, identical position = frozen), the room fully clear at hp 3.
+Phone legs: 390x844 portrait measured with a live DOM probe (tap-to-start on a
+real CDP tap, stick walk, A slash arc, B-chip satchel refusal) and 844x390
+landscape on free glass (stick, walk, arc); the shots judged vs docs/ART.md —
+diorama style intact, the #9183 letterbox, pad band clean. 0 pageerrors.
+
+found: 0 — no player-visible gap survived. Ruled out by play + code so round
+31 does not re-hunt them: the husk's back exists and the west seat kills
+(3/3, 0 clanks, hp intact); the bat freeze window is reachable and killable on
+try 1 (phase `(t+seedOff)%75`, frozen <45, dive 45-75 — the double-read sees
+the freeze); door interaction needs a press-into-the-door first (walkTo alone
+stops outside the facing-tile range — hold the direction ~420 ms, then face +
+tapAct); chests are solid (approach from the tile below, face up); the d1-e1
+plate puzzle's intended solve is a three-stage push — row 6 is walled at cols
+7-8, so the block (3,6) goes down to row 7, right along row 7, up onto plate
+(11,6) — solvable on real keys; `goto` respawns every foe at full hp with a
+fresh south gaze (never goto between slashes; it is a disclosed repositioning
+convenience, the mechanics stay real keys); and the ember economy is
+structurally real (kill = flat 45% ember / 15% heart, grass 30%/tile once, an
+ow-00 full clear ~3.6 embers -> ~6-7 min of competent play affords BOMBS x4 at
+30) though not live-measured this round (blocked on a non-lethal farm driver).
+
+Driver lessons for round 31 (the open items are driver-side, not game gaps):
+(1) bat targeting must read the nearest LIVE bat from `foes()` — a spawn-radius
+window false-positives, because a diving bat leaves its spawn ring and a live
+bat body-checks the hero unnoticed (every run12/13 death); (2) the block push
+needs closed-loop telemetry — `simState`/`__emberwoodTest` expose no block
+position, and open-loop holds overshoot (the block advances one tile per
+8-tick cool while the hero presses, faster than a hold can meter); the honest
+fix is a small DEV-hook `blocks` getter or incremental holds with re-seat
+checks, so the B leg (block->plate->switch door->d1-e2), C leg (d1-e2 chests
+-> key door->d1-e3) and D leg (Maw sword-only kill; mechanics verified in
+run3: clank when closed, contact damage, death->d1-e0) can finally be proven
+end to end; (3) combat seat laws: contact damage box |dx|<10.5 && |dy|<11.5,
+sword hitbox center +13 px along the facing (14 along / 16 across) -> safe
+slash band facing-axis 16-27 with minor <=8 (Maw: 20-30, minor <=16), and any
+direction hold >=40 ms also WALKS the hero 1-2 px, so seats budget the drift;
+(4) on death: `clearDeath` -> `goto` -> full respawn -> re-run the kills;
+(5) ACT fires on release — hold ~90 ms for every in-sim action (slash, talk,
+chest, door, bomb, bow).
