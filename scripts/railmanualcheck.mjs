@@ -36,7 +36,7 @@
 // Node-first: the sim is pure (sim.js + park.js, zero deps). The streams are
 // the repo's OWN frozen pad streams (lib/grindbaseline-streams.mjs) — the
 // 'v4' rail run, seed 7, the same text grindcheck's rail arm rides.
-import { makeGame, step, EXIT_READ_AHEAD, exitAimOf, LINE_AHEAD_MAX, lineAheadOf } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, EXIT_READ_AHEAD, exitAimOf, LINE_AHEAD_MAX, lineAheadOf, TRANSFER_REACH } from '../src/games/GrindCity/sim.js'
 import { CHARS, STREAMS } from './lib/grindbaseline-streams.mjs'
 import { RAILS, railLen, railAt, railClosest, overVoid, groundHeightAt } from '../src/games/GrindCity/park.js'
 
@@ -448,6 +448,82 @@ const kindFromGeometry = (ri, travel) => {
             }
         }
     }
+}
+
+// ── 8. THE CENSUS: the line is a line (#10530 item 4) — the network audit.
+// Jon's item 10: "A rail that leads to the next rail — the line continues…
+// The rail network is a line, not a list of isolated sticks." The census
+// walks the SAME laws the read and the ↓ transfer ask with (TRANSFER_REACH
+// window, ahead-only projection, never the rail itself): a rail is DEAD when
+// neither of its ends sees any other steel. The tranche (#10530's five LINK
+// rails) is pinned end to end — each source tip sees its link, each link's
+// far end answers its destination, and every connection's drop sits inside
+// the ledge→link 0.65 m precedent (the ±0.52 latch window, #8648): the read
+// never promises a link the ↓ law would refuse. The dead-end count ratchets
+// DOWN (14 at the tranche's commit; the bill wants 0) — it never climbs.
+{
+    console.log('8. THE CENSUS — the line is a line (#10530 item 4)')
+    const idxOf = Object.fromEntries(RAILS.map((r, i) => [r.id, i]))
+    // does rail `ri`'s end at `travel` see rail `oj` ahead? — exitKindOf's
+    // own walk: the tip, the window, the projection. null = no steel.
+    const sees = (ri, travel, oj) => {
+        const r = RAILS[ri]
+        const L = railLen(r)
+        const dx = ((r.bx - r.ax) / L) * travel, dz = ((r.bz - r.az) / L) * travel
+        const p = railAt(r, travel > 0 ? 1 : 0)
+        const c = railClosest(RAILS[oj], p.x, p.z)
+        if (c.d > TRANSFER_REACH) return null
+        const q = railAt(RAILS[oj], c.t)
+        if ((q.x - p.x) * dx + (q.z - p.z) * dz <= 0) return null
+        return { p, q, d: c.d }
+    }
+    const isDead = (ri) => ![...RAILS.keys()].some((oj) => oj !== ri && (sees(ri, 1, oj) || sees(ri, -1, oj)))
+    const dead = [...RAILS.keys()].filter(isDead)
+    ok(dead.length <= 14, `the dead-end census ratchets down (${dead.length} ≤ 14 — the bill wants 0; it never climbs)`)
+    // the tranche, pinned end to end: [link, src id, src end (+1=B/-1=A),
+    // dst id, dst end, back?] — `back` is the destination's own end seeing
+    // the link back; ramp-line answers deck-line's steel one-way on purpose
+    // (deck-line's own ends stay honest gaps — the census's checkpoint list).
+    const TRANCHE = [
+        ['quarry-mid', 'shelf-south', 1, 'pit-rim', 0, true],
+        ['quarry-north', 'shelf-north', 1, 'quarry-link', 0, true],
+        ['quarry-mid-south', 'shelf-south', 0, 'quarry-link-south', 0, true],
+        ['mezz-drop', 'mezz-rail', 0, 'terminal-link', 0, true],
+        ['ramp-line', 'ramp-handrail', 1, 'deck-line', 0, false],
+    ]
+    const DROP_MAX = 0.65   // the ledge→link precedent — the latch window's own ceiling
+    for (const [linkId, srcId, srcEnd, dstId, dstEnd, back] of TRANCHE) {
+        const li = idxOf[linkId], si = idxOf[srcId], di = idxOf[dstId]
+        if (li === undefined || si === undefined || di === undefined) {
+            ok(false, `${linkId}: the tranche's steel exists (${linkId}/${srcId}/${dstId} all in RAILS)`)
+            continue
+        }
+        const s = sees(si, srcEnd > 0 ? 1 : -1, li)
+        ok(!!s, `${linkId}: ${srcId}'s ${srcEnd > 0 ? 'B' : 'A'} end sees it (${s ? s.d.toFixed(2) + ' m ahead' : 'no steel in the window'})`)
+        if (!s) continue
+        // the link's far tip: the end away from the source's tip
+        const a0 = railAt(RAILS[li], 0), a1 = railAt(RAILS[li], 1)
+        const farTravel = (a0.x - s.p.x) ** 2 + (a0.z - s.p.z) ** 2 < (a1.x - s.p.x) ** 2 + (a1.z - s.p.z) ** 2 ? 1 : -1
+        const lToD = sees(li, farTravel, di)
+        ok(!!lToD, `${linkId}: its far end answers ${dstId} (${lToD ? lToD.d.toFixed(2) + ' m' : 'the line stops here'})`)
+        if (back) {
+            const dToL = sees(di, dstEnd > 0 ? 1 : -1, li)
+            ok(!!dToL, `${linkId}: ${dstId}'s answer end sees it back (${dToL ? dToL.d.toFixed(2) + ' m' : 'one-way steel'})`)
+        }
+        if (lToD) {
+            // drop honesty at both connections: the dy the latch window sees
+            // (the source tip to the link's near steel, the link's far tip to
+            // the destination's steel) — never a read that over-promises
+            const dDrop = Math.abs(s.p.y - s.q.y)
+            const fDrop = Math.abs(lToD.p.y - lToD.q.y)
+            ok(dDrop <= DROP_MAX && fDrop <= DROP_MAX,
+                `${linkId}: both drops inside the ${DROP_MAX} m precedent (src ${dDrop.toFixed(2)}, dst ${fDrop.toFixed(2)})`)
+        }
+    }
+    // fail-proven shape: the tranche's links are append-only steel — the
+    // census counts them, the ratchet holds at 14 with them, and a removed
+    // link reddens both the pin and the ratchet (proved by hand at the
+    // commit: LINE_LINKS minus mezz-drop → pin FAIL + ratchet 16 > 14).
 }
 
 console.log(fails === 0 ? 'RAILMANUALCHECK: all gates pass' : `RAILMANUALCHECK: ${fails} FAIL`)

@@ -1583,7 +1583,40 @@ export const YARDS_RAILS = [
 // #8858 appended the yards' two LAST after the lot (gantry-beam, yard-track
 // take 32..33) — the append-only law holds: every stored grind.ri index in
 // the six districts rides untouched.
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS]
+// #10530 (squad slice — lane mini) item 4 — THE LINE IS A LINE: the first
+// tranche of LINK rails, the composition's seventh source, appended LAST so
+// every stored grind.ri index — the plaza's 0..10 through the yards' 32..33
+// — rides untouched (the YARDS_RAILS precedent, #8858). The census said 22
+// of 37 rails were dead at BOTH ends: the park was the bill's "list of
+// isolated sticks", not the line Jon's item 10 asks for ("a rail that leads
+// to the next rail… the line continues"). A LINK is the plaza's own `link`
+// pattern (#3941, ledge → link) applied where the geometry is honest: the
+// source tip's axis continued, a gap ≤ 1 m, a drop ≤ 0.40 m — inside the
+// ledge→link 0.65 m precedent and the ±0.52 latch window (#8648) — ahead-only
+// per the transfer's own projection, no void on the path, ground under every
+// sample. Each LINK dies with its district's dead end answered: the quarry's
+// corridor (shelf-south ↔ pit-rim ↔ shelf-north ↔ quarry-link, and the south
+// sentence), the terminal's mezzanine down to the concourse (a DESCENDING
+// link — the bank-spur precedent — so neither end over-promises: a flat link
+// at mezz height would read 'rail' over steel 1.8 m below the latch window),
+// and the ramp's top out to the deck line's steel. The read never promises a
+// link the ↓ law would refuse; the census check (railmanualcheck §8) pins the
+// tranche and ratchets the dead-end count down — it never climbs.
+export const LINE_LINKS = [
+    // the quarry corridor, north to south: shelf-south's B end reads the pit
+    // rim's A end for the first time (#10530 item 4) — the corridor's two
+    // halves were 6 m of air apart.
+    { id: 'quarry-mid', ax: 114.7, ay: 1.15, az: -10.0, bx: 117.5, by: 1.15, bz: -5.5, kind: 'rail' },
+    { id: 'quarry-north', ax: 114.7, ay: 1.15, az: 30.0, bx: 114.7, by: 1.15, bz: 31.5, kind: 'rail' },
+    { id: 'quarry-mid-south', ax: 114.7, ay: 1.15, az: -31.0, bx: 114.7, by: 1.15, bz: -29.5, kind: 'rail' },
+    // the terminal's descent: mezz-rail's A end runs down the mezzanine's own
+    // slope to the concourse, where terminal-link's A end answers it.
+    { id: 'mezz-drop', ax: 250.0, ay: 2.5, az: -14.0, bx: 246.6, by: 0.9, bz: -14.0, kind: 'rail' },
+    // the ramp's crest: ramp-handrail's B end (the top, y 2.7) continues flat
+    // north to the deck line's steel — the ramp finally leads somewhere.
+    { id: 'ramp-line', ax: 215.5, ay: 2.7, az: -25.0, bx: 215.2, by: 2.7, bz: -17.5, kind: 'rail' },
+]
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
  *  a different park: the mezzanine's climb and slab, the bearing wall and
