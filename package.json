@@ -66,6 +66,7 @@
     "tidalcapture": "node scripts/tidalcapture.mjs",
     "tidalcuecheck": "node scripts/tidalcuecheck.mjs",
     "tidalpadcheck": "node scripts/tidalpadcheck.mjs",
+    "tidalphonecheck": "node scripts/tidalphonecheck.mjs",
     "tidalseriescheck": "node scripts/tidalseriescheck.mjs",
     "tidalstreakcheck": "node scripts/tidalstreakcheck.mjs",
     "launchprobe": "node scripts/probe-tidal-launch-timing.mjs",
