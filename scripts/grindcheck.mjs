@@ -22603,6 +22603,37 @@ const WORDS62 = {
             const maxW = ride.wire.length ? Math.max(...ride.wire) : 999
             return clean && maxW < WARN149 && ride.wire.length > 60
         })())
+
+    // #10530 bill item 1 — THE BOARD READS THE DRIFT: the deck's roll channel
+    // wears the same balance money the rider wears (slice-149's factor, inline,
+    // no new constant). The pin rides slice-149's scope (A149/S149/RAILS/ri149);
+    // pose-only — the sim is untouched, and bal 0 must stay byte-exact with the
+    // slice-91 static lean (its pins above pin the same channel at bal: 0).
+    ok('#10530 bill item 1 THE BOARD READS THE DRIFT — poseSkater writes the grind balance onto the deck ROLL channel in the rider\u2019s own money: the slice-149 factor bal·(0.10+0.18·(lipPay−1)) rides T[0] beside gside·GRIND_LEAN, so drifting TOWARD the rail side digs the edge in and drifting away flattens the deck toward the wash — plaza y 0.5 rolls GRIND_LEAN ± 0.05 at bal ±0.5 (sign mirrors), the deckedge\u2019s own height rolls GRIND_LEAN + 0.5·(0.10+0.18·(lipPay−1)) ≈ 0.232 (expensive steel digs harder at the SAME wobble, the rider\u2019s ~2.6× scale), bal 0 stands at exactly GRIND_LEAN on both grounds (the slice-91 static lean, byte-exact), and the nose pitch (rotation.z = sin(t·40)·0.05 + 0.1) is UNCHANGED at every bal — the drift owns the roll channel alone',
+        (() => {
+            const rig = () => ({
+                g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+                deck: { rotation: { x: 0, y: 0, z: 0 } },
+                torso: { rotation: { x: 0, y: 0, z: 0 } },
+                head: { rotation: { x: 0, y: 0, z: 0 } },
+                capTop: { rotation: { x: 0, y: 0, z: 0 } },
+                brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+                legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+                arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
+                wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+            })
+            const gst = (y, bal) => ({ x: 0, y, z: 0, heading: 0, speed: 5, vy: 0, phase: 'play', manual: null, stall: null, air: false, airTrick: null, sw: false, grind: { ri: 0, t: 0.5, vt: 4, bal, drift: 0.2, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, side: 1 } })
+            const pose = (y, bal) => { const r = rig(); A149.poseSkater(r, gst(y, bal), 0.5, 0, 0, 0); return r }
+            const yde = RAILS[ri149('deckedge')].ay + 0.02
+            const near = (a, b) => Math.abs(a - b) <= 1e-3
+            const L = A149.GRIND_LEAN
+            const PITCH = Math.sin(0.5 * 40) * 0.05 + 0.1
+            const pP = pose(0.5, 0.5), pN = pose(0.5, -0.5), p0 = pose(0.5, 0), pD = pose(yde, 0.5), pD0 = pose(yde, 0)
+            return near(pP.deck.rotation.x, L + 0.05) && near(pN.deck.rotation.x, L - 0.05)
+                && near(pD.deck.rotation.x, L + 0.5 * (0.10 + 0.18 * Math.max(0, S149.lipPay(yde) - 1))) && pD.deck.rotation.x > 0.23 && pD.deck.rotation.x < 0.235
+                && near(p0.deck.rotation.x, L) && near(pD0.deck.rotation.x, L)
+                && near(pP.deck.rotation.z, PITCH) && near(pN.deck.rotation.z, PITCH) && near(pD.deck.rotation.z, PITCH)
+        })())
 }
 
 
