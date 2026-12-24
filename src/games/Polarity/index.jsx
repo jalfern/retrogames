@@ -760,7 +760,12 @@ const PolarityGame = () => {
                 <div className="absolute w-28 h-1.5 bg-white/15 rounded overflow-hidden" style={{ top: 'calc(6.6rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))' }}>
                     <div ref={setHud('charge')} className="h-full bg-cyan-300 transition-all duration-150" style={{ width: '0%' }} />
                 </div>
-                <div ref={setHud('nova')} className="absolute text-cyan-200 font-mono text-[10px] font-bold animate-pulse transition-opacity" style={{ top: 'calc(7.4rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))', opacity: 0 }}>NOVA READY — FLIP</div>
+                {/* #10796: the pulse rides an INNER span. A running CSS
+                    animation outranks the inline opacity gate syncHud writes,
+                    so with animate-pulse on this div the hint pulsed on screen
+                    at charge 0/10 — the HUD claimed the nova was ready while
+                    the meter sat empty. Gate the wrapper, pulse the child. */}
+                <div ref={setHud('nova')} className="absolute text-cyan-200 font-mono text-[10px] font-bold transition-opacity" style={{ top: 'calc(7.4rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))', opacity: 0 }}><span className="animate-pulse">NOVA READY — FLIP</span></div>
                 {/* #8621: the CORE strip — the win condition's readout that never
                     expires. The chip wears the shell colour (the body arc's
                     language); the two bars are REMAINING quota per colour
