@@ -47,8 +47,8 @@ export const CFG = {
     // rescue pod caps at (#10761).
     bonusFirst: 20000,
     bonusEvery: 70000,
-    r: { bee: 7, butterfly: 8, boss: 9, flag: 10, captive: 7, player: 5 },
-    hp: { bee: 1, butterfly: 1, boss: 2, flag: 4, captive: 1 },
+    r: { bee: 7, butterfly: 8, boss: 9, flag: 10, captive: 7, player: 5, scorpion: 8, stingray: 9, galaxian: 10 },
+    hp: { bee: 1, butterfly: 1, boss: 2, flag: 4, captive: 1, scorpion: 1, stingray: 1, galaxian: 2 },
     // Captured fighter (Namco 1981, #10768): shooting YOUR captive is the
     // loss — a flat 500 in hold, 1,000 in its dive. The rescue pod comes
     // only from the Boss Galaga that holds it, shot down mid-dive.
@@ -60,7 +60,7 @@ export const CFG = {
     // (the ESCORT LADDER below, which pays its rungs as totals). The
     // Flagship rung stays ours (400/800) until a scout supplies the
     // arcade's number — fidelity beats invention.
-    score: { bee: 50, butterfly: 80, boss: 150, flag: 400, captive: 500, captiveDive: 1000, rescue: 2000 },
+    score: { bee: 50, butterfly: 80, boss: 150, flag: 400, captive: 500, captiveDive: 1000, rescue: 2000, scorpion: 1000, stingray: 2000, galaxian: 3000 },
     scoreDive: { bee: 50, butterfly: 80, boss: 250, flag: 800 },
     // ESCORT LADDER (Namco 1981, #10768): a Boss Galaga still holding a
     // LIVE captive is worth more — 800 in hold, 1,600 in its dive (the
@@ -68,10 +68,19 @@ export const CFG = {
     // the boss drops back to the plain 150/400.
     scoreEscort: { boss: 800 },
     scoreEscortDive: { boss: 1600 },
+    // THE TRANSFORM (Namco 1981, #10768 item 2): from stage 4 the hive pulses
+    // its front-line bees out of formation into the three-ship bonus set. The
+    // set pays its flat rungs — scorpion 1,000 / stingray 2,000 / galaxian
+    // 3,000 — and carries NO dive rung: the issue gives one number per ship,
+    // so the house's additive dive bonus does not apply to the bonus set.
+    transformAt: 300,
 }
 
 const sway = (gs) => Math.sin(gs.pt / CFG.swayPeriod * Math.PI * 2) * CFG.swayAmp
 const alive = (e) => e.state !== 'dead' && e.state !== 'gone'
+
+// The bonus set's rungs, left to right across the pulsed trio (#10768 item 2).
+const TRANSFORM_SET = ['scorpion', 'stingray', 'galaxian']
 
 export function makeGame(wave = 0) {
     const gs = {
@@ -116,6 +125,7 @@ function startStage(gs, w) {
     gs.timeLeft = gs.challenge ? 900 : WAVES[w].time
     gs.beamOwner = null
     gs.beamUsed = false
+    gs.transformed = false
     gs.nextDiveAt = 24
     gs.nextCol = 0
     gs.enemyShots = []
@@ -445,6 +455,16 @@ export function step(gs, input = {}) {
         }
         const q = e.path.fn(u)
         e.x = q[0]; e.y = q[1]
+        if (e.transformTo && e.state === 'dive' && u >= 0.5) {
+            // the pulse's midpoint: the ship becomes its set rung — hp and
+            // radius re-read from CFG at the swap. A bee dies to one hit at
+            // full hp, so nothing heals here; the galaxian tier simply
+            // arrives armored (hp 2).
+            e.kind = e.transformTo
+            e.hp = CFG.hp[e.kind]
+            e.transformTo = null
+            gs.events.push({ type: 'transform', id: e.id, kind: e.kind, x: e.x, y: e.y })
+        }
         if (e.state === 'beam' && inBand && p.state === 'carried') { e.bandX = q[0]; p.carryX = q[0] }
         // divers lead the player — but never at point-blank range: the
         // bullet is dodgeable or it is not a game
@@ -461,6 +481,32 @@ export function step(gs, input = {}) {
             e.state = 'carry'
             e.path = resolvePath('carry', { x: e.x, y: e.y, dir: 1 })
             e.uT = 0
+        }
+    }
+
+    // THE TRANSFORM (Namco 1981, #10768 item 2): from stage 4 the hive pulses
+    // its front line out of formation into the three-ship bonus set. Once per
+    // stage, at the first tick past CFG.transformAt where the trio is all
+    // HOLDING: the three row-0 bees nearest the field centre (ties by lower
+    // column — SWARM's front line is columns 2–5, so the trio is 3, 4, 5)
+    // commit to the pulse path, each transformed at the path's midpoint into
+    // its set rung, left to right scorpion / stingray / galaxian. Apply-side
+    // (the captor-pair idiom): decide()'s tree is untouched — the exception
+    // lives in the hands, not the mind, and the TREE PINS survive by
+    // construction. A Challenging Stage carries no formation and the boss
+    // scripts carry no bees — neither pulses.
+    if (!gs.transformed && gs.phase === 'play' && !gs.challenge && gs.stage >= 4 && gs.pt >= CFG.transformAt) {
+        const front = gs.enemies.filter((e) => e.kind === 'bee' && e.row === 0 && alive(e))
+        front.sort((a, b) => Math.abs(colX(a.col) - W / 2) - Math.abs(colX(b.col) - W / 2) || a.col - b.col)
+        const trio = front.slice(0, 3)
+        if (trio.length === 3 && trio.every((e) => e.state === 'hold')) {
+            gs.transformed = true
+            trio.sort((a, b) => a.col - b.col)
+            trio.forEach((e, i) => {
+                e.transformTo = TRANSFORM_SET[i]
+                commit(gs, e, { type: 'dive', path: 'pulse', dir: colX(e.col) < W / 2 ? -1 : 1 })
+            })
+            gs.events.push({ type: 'transformpulse', stage: gs.stage })
         }
     }
 
