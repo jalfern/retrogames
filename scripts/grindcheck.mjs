@@ -24980,14 +24980,14 @@ const WORDS62 = {
             return holds === 0 && span && rN > r0
         })())
 
-    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361 and #8858\'s gantry beam 44 m at 441 — the city\'s longest, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 4729 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — #8793 composed the East\'s six, whose 646 take 2399 → 3045 — #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 3045 → 3307 — and #8871 wired the lot\'s own steel: the deck-edge line\'s 161, the ramp handrail\'s 141 and the foundation beam\'s 161 — 3307 → 3770 — and #8890 spread the line east: the link rail\'s 51 — 3770 → 3821 — and #8974 spread it north: the quarry link\'s 51 — 3821 → 3872 — and #8989 spread it south: the quarry link\'s measured 51 — 3872 → 3923 — and #8999 spread it west: the commons link\'s measured 21 — 3923 → 3944 — and #9052 spread it to the terminal: the link rail\'s measured 31 — 3944 → 3975 — and #8858 wired the yards\' own steel: the gantry beam\'s 441 (the city\'s longest line now — 44 m across the yard) and the worn yard-track\'s 101 — 3975 → 4517; #8932\'s west-end re-cut (the head reaches west to 321 for the roll-on approach, 10 m → 13 m) took the yard-track to 131 rings — 4517 → 4547 — and #9569 spread it to the east quay: the lead-in rail at 81 rings and the link rail at 101 — 4547 → 4729, all re-measured from the law module; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
+    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361 and #8858\'s gantry beam 44 m at 441 — the city\'s longest, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 4776 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — #8793 composed the East\'s six, whose 646 take 2399 → 3045 — #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 3045 → 3307 — and #8871 wired the lot\'s own steel: the deck-edge line\'s 161, the ramp handrail\'s 141 and the foundation beam\'s 161 — 3307 → 3770 — and #8890 spread the line east: the link rail\'s 51 — 3770 → 3821 — and #8974 spread it north: the quarry link\'s 51 — 3821 → 3872 — and #8989 spread it south: the quarry link\'s measured 51 — 3872 → 3923 — and #8999 spread it west: the commons link\'s measured 21 — 3923 → 3944 — and #9052 spread it to the terminal: the link rail\'s measured 31 — 3944 → 3975 — and #8858 wired the yards\' own steel: the gantry beam\'s 441 (the city\'s longest line now — 44 m across the yard) and the worn yard-track\'s 101 — 3975 → 4517; #8932\'s west-end re-cut (the head reaches west to 321 for the roll-on approach, 10 m → 13 m) took the yard-track to 131 rings — 4517 → 4547 — and #9569 spread it to the east quay: the lead-in rail at 81 rings and the link rail at 101 — 4547 → 4729 — and #10530 carried the line west off the lead-in\'s tip: the quay-rise at 47 rings — 4729 → 4776, all re-measured from the law module; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
         P174.POLISH_SEG === 0.1
         && RAILS.every((r) => P174.polishRings(r) === Math.max(2, Math.ceil(Math.hypot(r.bx - r.ax, r.bz - r.az) / 0.1) + 1))
         && P174.polishRings(DECK) === 281
         && P174.polishRings(RAILS.find((r) => r.id === 'esplanade')) === 361
         && P174.polishRings(RAILS.find((r) => r.id === 'gantry-beam')) === 441
         && P174.polishRings(RAILS.find((r) => r.id === 'yard-track')) === 131
-        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 4729)
+        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 4776)
 
     ok('#3941 slice 174 freeze-dot law — one stall\'s mark is a decimetre dot, not a quarter-metre band: a single stall on the 28 m deckedge paints exactly ONE ring, and that ring\'s cell width — the mark\'s width in metres — is ≤ 0.1 m (slice 173\'s own gap sharpened: the freeze remembers a point; segcoarse widens the dot back to a 0.25 m band — this law is what dies)',
         (() => {
@@ -29162,14 +29162,15 @@ const WORDS62 = {
             && [r.ay, r.by].every((y) => y > 0))
         && PARK2_RAILS.every((r) => RAILS.some((p) => p.id === r.id)))
 
-    ok('#7816 the vocabulary is the shipped one — kind ∈ {rail, coping, bar} (#8096 grew it by one), and the district carries NO lip/deck/spot flags: park.js keeps the district flag-free while the city\'s lips ride theirs (#8761: four `lip: true` steel lines — the plaza\'s ledge, the quarry\'s two shelves, the commons\' esplanade — and two `deck: true`; the census pins of slice 28 and slice 142 L2 pass re-cut); and the district\'s angled steels are the bank spur and the new bar — the spur the steep one, descending 4.6 m over its 12 m span (the geometry the plaza never used outside dropin), the bar a gentle 0.6 m over its 8 m',
+    ok('#7816 the vocabulary is the shipped one — kind ∈ {rail, coping, bar} (#8096 grew it by one), and the district carries NO lip/deck/spot flags: park.js keeps the district flag-free while the city\'s lips ride theirs (#8761: four `lip: true` steel lines — the plaza\'s ledge, the quarry\'s two shelves, the commons\' esplanade — and two `deck: true`; the census pins of slice 28 and slice 142 L2 pass re-cut); and the district\'s angled steels are the bank spur, the new bar and #10530\'s quay-rise — the spur the steep one, descending 4.6 m over its 12 m span (the geometry the plaza never used outside dropin), the bar a gentle 0.6 m over its 8 m, and the quay-rise the climber: 0.58 m over its 4.6 m span, the line\'s west continuation in the ramp-handrail\'s own measured-chord shape (the kicker flank\'s rise)',
         PARK2_RAILS.every((r) => ['rail', 'coping', 'bar'].includes(r.kind)
             && Object.keys(r).every((k) => ['id', 'ax', 'ay', 'az', 'bx', 'by', 'bz', 'kind', 'lip', 'deck', 'spot'].includes(k))
             && r.lip === undefined && r.deck === undefined && r.spot === undefined)
-        && PARK2_RAILS.filter((r) => r.ay !== r.by).length === 2
+        && PARK2_RAILS.filter((r) => r.ay !== r.by).length === 3
         && byId['bank-spur'].by < byId['bank-spur'].ay
         && Math.abs((byId['bank-spur'].ay - byId['bank-spur'].by) / railLen(byId['bank-spur']) - 4.6 / 12) < 1e-9
-        && byId['deck-bar'].by < byId['deck-bar'].ay)
+        && byId['deck-bar'].by < byId['deck-bar'].ay
+        && byId['quay-rise'].by > byId['quay-rise'].ay)
 
     ok('#7816 the projection laws hold on the new steel — railAt pins both ends and the midpoint, railClosest reads a point ON a rail as d≈0 at its own t and clamps past the tip',
         PARK2_RAILS.every((r) => {
@@ -29182,9 +29183,10 @@ const WORDS62 = {
             return ends && on.d < 1e-9 && Math.abs(on.t - 0.5) < 1e-9 && past.t === 1
         }))
 
-    ok('#7816 every rail keeps a real latch band — the tip law (t ∈ (0.03, 0.97)) leaves 94% of the span rideable, and the shortest steel in the district still carries 7.5 m of it',
-        PARK2_RAILS.every((r) => 0.94 * railLen(r) >= 7.5)
-        && Math.abs(0.94 * railLen(byId['deck-lip']) - 7.52) < 1e-9)
+    ok('#7816 every rail keeps a real latch band — the tip law (t ∈ (0.03, 0.97)) leaves 94% of the span rideable, and the shortest steel in the district still carries its measured band — the deck lip\'s 7.52 m and #10530\'s quay-rise 4.324 m (the line\'s west continuation is the district\'s shortest steel: 94% of its 4.6 m chord — the tip law holds on ANY span, this pin is the measurement and a future rail re-measures it)',
+        PARK2_RAILS.every((r) => 0.94 * railLen(r) >= 4.3)
+        && Math.abs(0.94 * railLen(byId['deck-lip']) - 7.52) < 1e-9
+        && Math.abs(0.94 * railLen(byId['quay-rise']) - 4.324) < 1e-9)
 
     ok('#7816 the new steel sells its own steel — the three copings ride STEEL_COPING, the bare spur and the bare deck lip ride RAIL_TOLL (the district\'s flags ride bare per the census law above), and the strict charge order holds across the district (every steel CHARGES, none waives)',
         steelOf(byId['roof2']) === 'coping' && steelToll(byId['roof2']) === STEEL_COPING
