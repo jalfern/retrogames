@@ -278,10 +278,19 @@ const MystGame = () => {
           }
           case 'chanGear': {
             const on = F.wheelBite && !F.gearChannelwood ? 1 : 0.001
+            const prev = m.o.scale.x
             m.o.scale.x += (on - m.o.scale.x) * k
             m.o.scale.y = m.o.scale.z = m.o.scale.x
             m.o.rotation.y += dt * (on > 0.5 ? 0.9 : 0)
             m.o.visible = on > 0.02
+            // #10698 — the glint cue: as the gear finishes scaling up, one
+            // brief warm flash on the brass pulls the eye; it re-arms each
+            // time the gear drops away, so a re-open flashes again.
+            if (on > 0.5) {
+              if (!m.o.userData.glinted && prev < 0.97 && m.o.scale.x >= 0.97) { m.o.userData.glinted = true; m.o.userData.glint = 0.8 }
+            } else m.o.userData.glinted = false
+            if (m.o.userData.glint > 0) { m.o.userData.glint = Math.max(0, m.o.userData.glint - dt); m.o.material.emissiveIntensity = 2.2 * (m.o.userData.glint / 0.8) ** 2 }
+            else m.o.material.emissiveIntensity = 0
             break
           }
           // THE STAR-WHEEL (#1014): the rings turn to the dials (shortest way

@@ -2342,8 +2342,12 @@ const BUILDERS = {
     const shelter = mesh(new THREE.BoxGeometry(2.6, 2.2, 1.2), mat(TX.wood, { roughness: 0.85 }), -4.8, 3.3, -51.4, g)
     shelter.rotation.y = 0.4; shelter.userData.spot = 'pageChannelwoodRed'; shelter.userData.landmark = 'starWheel'
     cloudDeck(shelter, 'chanWheel') // the wood shelter dims as a bank crosses the terrace
-    const gearChan = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 8), mat(TX.brass, { metalness: 0.6 }), -4.8, 3.7, -50.7, g)
+    // #10698 — the shelter gear read too small at rest (the scout's scans
+    // missed it on two tours): radius up a touch, and a warm emissive the
+    // pop-out loop flashes once the gear finishes scaling up — the glint cue.
+    const gearChan = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.22, 8), mat(TX.brass, { metalness: 0.6 }), -4.8, 3.7, -50.7, g)
     gearChan.rotation.z = Math.PI / 2; gearChan.userData.mech = 'chanGear'; gearChan.userData.spot = 'gearChan'; gearChan.userData.landmark = 'starWheel'
+    gearChan.material.emissive.setHex(0xffd27a); gearChan.material.emissiveIntensity = 0
     gearChan.visible = false
     const rail = mesh(new THREE.BoxGeometry(3.4, 0.18, 0.18), mat(TX.iron, { metalness: 0.55 }), 2.6, 2.55, -54.2, g)
     rail.userData.noPick = true
