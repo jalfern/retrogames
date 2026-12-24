@@ -490,8 +490,11 @@ const PaperboyGame = () => {
 
         const drawProp = (p, P) => {
             if (p.kind === 'house') {
-                const [hx, hy, k] = proj(p.side * 78, p.dy)
-                const w = 34 * k, hh = 26 * k
+                // the house line hugs the kerb (#10723 art pass): the 1989
+                // street is houses-behind-the-sidewalk, not houses adrift in
+                // the field. Visual x only — the sim knows side and s, never x.
+                const [hx, hy, k] = proj(p.side * 70, p.dy)
+                const w = 38 * k, hh = 30 * k
                 shadow(hx, hy + 1 * k, w * 0.58, 3 * k)
                 const pal = P.wall[Math.abs(Math.round(p.s / 60)) % P.wall.length]
                 const pal2 = P.wall2[Math.abs(Math.round(p.s / 60)) % P.wall2.length]
@@ -522,7 +525,7 @@ const PaperboyGame = () => {
                 ctx.fillStyle = 'rgba(255,255,255,0.3)'
                 ctx.fillRect(hx - 2.4 * k, hy - hh - 11 * k, 4.8 * k, 1.4 * k)
                 ctx.fillStyle = P.door
-                ctx.fillRect(hx - 3 * k + p.side * 5 * k, hy - 9 * k, 6 * k, 9 * k)
+                ctx.fillRect(hx - 3 * k - p.side * 5 * k, hy - 9 * k, 6 * k, 9 * k)
                 ctx.fillStyle = P.win
                 ctx.fillRect(hx - w * 0.32, hy - hh * 0.75, 5 * k, 5 * k)
                 ctx.fillRect(hx + w * 0.12, hy - hh * 0.75, 5 * k, 5 * k)
@@ -538,18 +541,21 @@ const PaperboyGame = () => {
                 ctx.fillRect(hx + w * 0.12 + 2.1 * k, hy - hh * 0.75, 0.8 * k, 5 * k)
                 ctx.fillRect(hx + w * 0.12, hy - hh * 0.75 + 2.1 * k, 5 * k, 0.8 * k)
                 ctx.fillStyle = P.stripe
-                ctx.fillRect(hx - 3 * k + p.side * 5 * k + 4.2 * k, hy - 5 * k, 1.2 * k, 1.2 * k)
+                ctx.fillRect(hx - 3 * k - p.side * 5 * k + 4.2 * k, hy - 5 * k, 1.2 * k, 1.2 * k)
                 ctx.fillStyle = P.kerb
-                ctx.fillRect(hx - 4.5 * k + p.side * 5 * k, hy - 1.2 * k, 9 * k, 1.2 * k)
-                // the mailbox sits between the door and the road; its flag
-                // rises the moment the doorstep is delivered
-                const [mx, my, mk] = proj(p.side * 68, p.dy)
+                ctx.fillRect(hx - 4.5 * k - p.side * 5 * k, hy - 1.2 * k, 9 * k, 1.2 * k)
+                // the mailbox stands at the kerb between door and road — the
+                // flag-rise is the beat's anchor, so it gets a readable body
+                // (#10723: at 7px the flag pop was invisible at play scale)
+                const [mx, my, mk] = proj(p.side * 60, p.dy)
                 ctx.fillStyle = P.door
-                ctx.fillRect(mx - mk, my - 9 * mk, 2 * mk, 9 * mk)
+                ctx.fillRect(mx - 1.2 * mk, my - 11 * mk, 2.4 * mk, 11 * mk)
                 ctx.fillStyle = P.box
-                ctx.fillRect(mx - 3.5 * mk, my - 13 * mk, 7 * mk, 5 * mk)
-                if (p.done) { ctx.fillStyle = '#e8443a'; ctx.fillRect(mx + 2.5 * mk, my - 19 * mk, 1.5 * mk, 6 * mk) }
-                else { ctx.fillStyle = P.kerb; ctx.fillRect(mx + 2.5 * mk, my - 13.5 * mk, 3.5 * mk, 1.5 * mk) }
+                ctx.fillRect(mx - 4.5 * mk, my - 16 * mk, 9 * mk, 6 * mk)
+                ctx.fillStyle = 'rgba(255,255,255,0.35)'
+                ctx.fillRect(mx - 4.5 * mk, my - 16 * mk, 9 * mk, 1.2 * mk)
+                if (p.done) { ctx.fillStyle = '#e8443a'; ctx.fillRect(mx + 3 * mk, my - 23 * mk, 2 * mk, 7 * mk) }
+                else { ctx.fillStyle = P.kerb; ctx.fillRect(mx + 3 * mk, my - 16.8 * mk, 4 * mk, 1.8 * mk) }
             } else if (p.kind === 'tree') {
                 const [tx, ty, k] = proj(p.side * 66, p.dy)
                 // every tree its own face: scale, trunk height, lobe spread and
