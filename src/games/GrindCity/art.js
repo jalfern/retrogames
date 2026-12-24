@@ -3117,7 +3117,13 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         // Boardslide / 50-50 carry no entry and keep the frozen pose exact.
         const sp = SLIDE_POSES[s.grind.name] || null
         if (sp) {
-            deckYaw = sp.yaw
+            // #10530 — the pivot's sweep: the yaw channel is raw (born with
+            // the name, constant while the board slides) EXCEPT when a
+            // mid-grind blunt pivot armed the ramp — then the deck turns
+            // across the steel 0 → sp.yaw over PIVOT_RAMP_T instead of
+            // teleporting. Absent ramp (every bite-born pose, ghosts,
+            // resumed states): ?? 1 keeps the byte-exact frozen yaw.
+            deckYaw = sp.yaw * (s.grind.yawRamp ?? 1)
             lean += sp.lean
             tuck += sp.tuck
         }

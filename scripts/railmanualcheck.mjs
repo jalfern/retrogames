@@ -1,6 +1,13 @@
 #!/usr/bin/env node
-// railmanualcheck — #10530 (GRIND CITY squad slice — lane mini): MANUAL OUT,
-// the grind's own change verb, proven pure-Node against the frozen pad streams.
+// railmanualcheck — #10530 (GRIND CITY squad slice — lane mini): MANUAL OUT
+// and the BLUNT PIVOT — the grind's own change verbs, proven pure-Node
+// against the frozen pad streams.
+//
+// The sibling verb is the blunt pivot (the bill's "a blunt pivot" mid-grind):
+// one ↑ on a live grind turns the deck across the steel into the blunt
+// presentation — the word pays once, the meter takes the turn's kick, and the
+// laws beside it stand (exits win the same tick, a born-Bluntslide bite never
+// re-pays).
 //
 // The bill (#10530, Jon's item 10): "a trick change mid-grind — the grind
 // accepts an input that changes what it is: a manual out …" and "a choice of
@@ -90,6 +97,55 @@ console.log('railmanualcheck — #10530 manual out (A+↓ on a live grind)')
         ok(!s.manual, 'the ↓ edge never starts a manual — the transfer/bail law stands (#3233, #8842)')
         const moved = s.grind && s.grind.ri !== riBefore
         ok(!s.grind || moved || s.phase !== 'play', '↓ resolves as transfer (new rail) or bail — as built')
+    }
+}
+
+// ── 3. the sibling verb: one ↑ on a live grind pivots the deck blunt ────────
+{
+    const ride = rideToGrind()
+    ok(ride !== null, 'the frozen v4 rail stream latches a grind (instrument alive)')
+    if (ride) {
+        const { s } = ride
+        const nameBefore = s.grind.name
+        const balBefore = s.grind.bal
+        const chainBefore = s.chainPts
+        s.events.length = 0   // the frame bus drains every tick in play (index.jsx) — clear it so the pivot's own ring is readable
+        step(s, { up: true })   // the ↑ press — the pivot fires once, read = commit
+        ok(!!s.grind && s.grind.name === 'Bluntslide', `the grind changed what it is (${nameBefore} → Bluntslide)`)
+        ok(!!s.grind && s.grind.yawRamp !== undefined && s.grind.yawRamp < 1, 'the yaw ramp armed — the art sweeps the deck across the steel, not snaps it')
+        ok(!!s.grind && Math.abs(s.grind.bal) >= Math.abs(balBefore) + 0.2, `the stake bit — the meter unsettled away from center (${balBefore.toFixed(2)} → ${s.grind.bal.toFixed(2)})`)
+        ok(s.chainPts > chainBefore && JSON.stringify(s.chain).includes('Bluntslide'), 'the combo carries the word (chain holds Bluntslide, paid)')
+        ok(s.events.includes('bluntpivot'), 'the event rings')
+        ok(/BLUNT PIVOT/.test(s.msg || ''), `the callout speaks (${s.msg})`)
+        // one pivot per ride: a second ↑ never re-pays
+        const chainPts2 = s.chainPts
+        step(s, { up: true })
+        ok(s.chainPts === chainPts2, 'one pivot per ride — a second ↑ never re-pays the word')
+        // the sweep advances with the world's clock and lands inside its window
+        let landed = false
+        for (let i = 0; i < 14 && s.grind; i++) { step(s, {}); if (s.grind.yawRamp === 1) { landed = true; break } }
+        ok(!s.grind || landed, 'the sweep lands at 1 inside its 0.2 s window (or the rail ended first — as built)')
+    }
+}
+
+// ── 4. the pivot's laws beside it are untouched ─────────────────────────────
+{
+    const ride = rideToGrind()
+    if (ride) {
+        const { s } = ride
+        s.grind.name = 'Bluntslide'   // the bite-born blunt pose (↑ at the latch names it)
+        const chainPts = s.chainPts
+        step(s, { up: true })
+        ok(s.chainPts === chainPts && !!s.grind && s.grind.name === 'Bluntslide', 'a born-Bluntslide grind never re-pays the pivot — the name guard stands')
+    }
+}
+{
+    const ride = rideToGrind()
+    if (ride) {
+        const { s } = ride
+        step(s, { up: true, a: true })   // A+↑ same tick — the exit wins, the pivot never fires
+        ok(!s.grind && !!s.air, 'exits win the same tick — A+↑ ollies out, no pivot on a dead grind')
+        ok(!/BLUNT PIVOT/.test(s.msg || ''), 'the pivot never spoke — the exit callout stands')
     }
 }
 
