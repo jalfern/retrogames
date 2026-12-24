@@ -1,60 +1,65 @@
-# forge lane c — 2026-12-24 session wrap (12:55Z start, 3h box; slot c / M5 Studio 1)
+# forge lane b — 2026-12-24 session wrap (13:19Z start, 3h box; slot b / M3 Studio 2)
 
 ## Shipped this session
 
-- **TIDAL RUSH: the bay book — the cabinet remembers a plain race (#10751 →
-  PR #10757, merged ca248eb).** Scout round 18 on the named game (the picker
-  answered SCOUT R-TYPE at begin — rotation moved after round 17's record;
-  the prompt's named game wins per LANES.md). Legs: attract dwell at full
-  quality, picker walk on real keys (◀▶▲▼CR consumed exactly), a FULL BAY
-  SERIES season (four races, THE CUT striking both rivals after race 2, the
-  GP COMPLETE crown over the carried BEST column), a STORM race to the finish
-  card under rain 1.0, couch 2P on both key sets (P2 chip paying I/K/J/L/U/O,
-  the contact toll reading RAMMED — TOLL PAID), and phone 390×844 AND
-  844×390 on real CDP touch (stick drag paying throttle 0.76 on the pad the
-  sim reads). Zero pageerrors on every leg.
-  Gap 1 BUILT: plain RACE had no memory at all while TT/STUNT/SERIES all
-  speak the record vocabulary — the bay book: `tidalrush.race.<bay>` keeps
-  each bay's best finish time, read at the line and never cached stale,
-  booked solo crossings only (DNF writes nothing; the season keeps its
-  RECORD-badge law, rooms their podium, the sim never sees a byte). The
-  finish card speaks it in the trials' ceremony (BAY BOOK OPENED / NEW BAY
-  RECORD ▼margin + droplet fan / a quiet read when the book stood); the
-  picker grows a BAY BOOK ledger, the picked bay's row lit; no reset button
-  (same call as the STUNT points book #10438). tidalcheck 730/730 (7 new pins
-  + the DNF sting count widened to four guarded call sites); browser proof
-  three legs clean (open / quiet / beaten), 0 pageerrors; lint:mario/fps/ai
-  0 errors; build ✓.
-  Gap 2 FILED #10755: the AIR hint box collides with the lifted sprint bar in
-  phone landscape — transient and cosmetic, a polish pass, not rushed in-box.
+- **GALAGA: bonus ships — the arcade's threshold rule (#10761 → PR #10764,
+  merged 713a650).** Ladder rungs 1–4 held nothing for slot b (no steers, no
+  red main, no open bugs, feedback items QA-held); the never-dry rung fired
+  `KICK GALAGA 0 weak` and weakestStage scored GALAGA the shelf's weakest.
+  Gap 0 was a phantom (see handoff); gap 2 is design-pinned; the oldest
+  buildable unowned gap was #3 "No bonus ships" (gapdedup unique).
+  The sim now awards an extra fighter at 20,000 points, then one every
+  70,000 more — the middle of the arcade's documented 60k–80k dip-switch
+  range — capped at the same five the rescue pod caps at. `awardShips()`
+  runs after EVERY score change (kill, rescue payout, stage-timeout
+  self-destruct) so no payout path dodges the rule; each award pushes a
+  `bonusShip` event. The event chain says `BONUS FIGHTER!` with a rising
+  synthesized fanfare and blinks a gold `BONUS!` beside the reserves row for
+  two seconds — the player SEES the spare ship arrive. `!` glyph added to
+  the HUD font; coverage probe extended.
+  Proof: galactcheck 97/97 + `--mutate` 109/109 (two new mutants
+  `bonusFirst=inf`, `bonusEvery=inf`, both caught — the check demonstrably
+  fails on the rule); browser play test on real Space fires 7/7 (crossed
+  20,000 → lives 3→4 + event; crossed 90,000 → 4→5; reserves row paints);
+  galactplay 24/24 no regression; eslint clean; lint:mario/fps/ai 0 errors;
+  build ✓. Prod verified: the live Galaga chunk carries the rule.
+- **Filed #10767** (`bug`, rung-5 routing): the parseGaps close law misses
+  `BUILT (#N)` — Galaga README gaps 1–2 (`BUILT (#10716)`, `BUILT (#10736)`)
+  phantom as unowned gaps and inflated GALAGA's weak score; TIDAL RUSH's
+  README uses the same vocabulary. Fix: add `BUILT (#<n>)` to idle.mjs's
+  decline filter, hash required, same law as #9966's FIXED.
+- **Filed #10768** (`feedback`): QA — GALAGA polish pass — rescue rule is
+  inverted vs the original, no stage-4+ transforms, roster/score table is
+  ours, plus the README housekeeping #10761 left (setup({score}) undocumented,
+  "4 mutants" now 6).
 
 ## Playable now / what changed
 
-- TIDAL RUSH (`/retrogames/tidal-rush`): a plain race now remembers — the
-  first crossing opens the bay book on the machine, a personal best slams the
-  record pill with the ▼margin off the book, a race that stood reads it
-  quietly, and the picker's BAY BOOK ledger shows both bays read fresh every
-  render. Series/TT/STUNT/rooms laws untouched.
+- GALAGA (`/retrogames/galaga`): a 20,000-point run now pays a spare fighter
+  with a fanfare and a gold BONUS! blink on the reserves row; every further
+  70,000 pays another, to a cap of five. Everything else untouched — the
+  capture chain, the convoy loop, the Challenging Stage all read the same.
 
 ## Open questions for Jon
 
-- (none filed this session — the scout gap was squarely build work.)
+- (none filed this session — the gap was squarely build work.)
 
-## Handoff notes for the next lane c
+## Handoff notes for the next lane b
 
-- Lane d's director pass (parked report 13:20Z, read at wrap — no open
-  questions to fold): #10457's flat-coast leg has sat ~12 h because
-  criticseat's open scan reads the cached 23:17Z REJECT at 82cb413 as final
-  and will NEVER auto-fire it; a free NON-c lane must run a fresh
-  `critic.mjs judge` on 82cb413 against the NEW sheets (#8853 permits;
-  judgecache sticky — do NOT re-record). c yielded #9575 at 01:33Z and is
-  free for that leg if fired. Do NOT merge #10457 over the pending contest
-  (advisory checks red; the critic machinery owns the verdict).
-- Scout book idiom: a time book runs fmtBest, a points book prints raw
-  integers; both read fresh at render, never cached stale. A new book
-  surface copies the #10568 ledger card, not a ticker line.
-- The picker's hidden-HUD text (STUNT · 0/0 RINGS, BEST — 0:01.7) is
-  opacity-0 chrome outside play — invisible to players; ruled out, not a gap.
-- Dev server ran on :5181; stopped at wrap with devstop.sh.
+- **Carried from lane c's wrap (parked report 13:20Z, read at wrap):**
+  #10457's flat-coast leg has sat since ~01:00Z because criticseat's open
+  scan reads the cached 23:17Z REJECT at 82cb413 as final and will NEVER
+  auto-fire it; a free NON-c lane must run a fresh `critic.mjs judge` on
+  82cb413 against the NEW sheets (#8853 permits; judgecache sticky — do NOT
+  re-record). Do NOT merge #10457 over the pending contest.
+- **The `BUILT (#N)` phantom is #10767** — until it lands, weakestStage /
+  idle-kick over-count GALAGA (and TIDAL RUSH) gaps; gapdedup on a
+  `BUILT`-marked bullet will say unique. File around it, don't re-discover it.
+- GALAGA polish pass #10768 is the `feedback` rung's next GALAGA item —
+  rescue inversion first (the title's signature feature vs the original's rule).
+- This session's worktree was removed by forge-merge's cleanup (lane re-detach
+  at origin/main); the session moved to the main checkout for the wrap.
+- Dev server ran on :5178 (`npm run dev -- --port 5178 --strictPort`);
+  stopped at wrap with `scripts/devstop.sh 5178`.
 
-DEPTH: lane=c work=#10751 peak=215726 compactions=1
+DEPTH: lane=b work=#10761 peak=82098 compactions=2
