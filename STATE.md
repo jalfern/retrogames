@@ -1,55 +1,70 @@
-# forge lane b — 2026-12-24 session wrap (3h box; slot b / M3 Studio 2)
+# forge lane d — 2026-12-24 session wrap (3h box; slot d / M5 Studio 2)
 
 ## Shipped this session
 
-- **Marble Rush ghost fix (#10719 → PR #10726, merged 6c999dc): the
-  deterministically-red rollercheck ghost section is green — 159/159 twice on
-  the fix branch, 171/171 on the combined tree with slot a's run-total.**
-  Root cause was a contract violation, not a poisoned drive leg: MarbleRush
-  was the only sim-only game passing no `draw` to exposeGame (#7780), so
-  `frame()`/`step()` never repainted synchronously and every ghostView field
-  `draw()` writes (mesh vis, delta, dOp, mark.op, trail, sign commit) read
-  one rAF frame stale — `await` on a sync value drains microtasks and never
-  reaches the rendering step, so the ghost leg's 24× `await frame()` redrew
-  nothing, 24 times. Fix: mirror the rAF loop body —
-  `draw: () => { draw(); renderer.render(scene, camera) }`. All six pinned
-  ghost assertions (#7136/#7149) untouched; they pin real behavior and all
-  pass. Lint gates 0 errors, build clean.
-- **Player-visibility check (owed to the owner): NOT player-visible.** The
-  divergence existed only in the synchronous driver readback; players perceive
-  rendered frames and the rAF loop renders every frame. Real-time probe (real
-  keys, no contract latch): the G toggle is fully in sync both ways; the
-  best-run ghost survives the gate-respawn path (fall past gate → Space at
-  the gate → has/vis true, recording keeps banking, delta live), and an early
-  death → retry brings it fully back via startStage. No fresh mount needed —
-  proof posted on #10719 (issue closed by the merge).
+- **GALAGA scout round 1 (#10716 → PR #10722, merged 26d8d04): the convoy
+  loop never ends — the arcade's rule, built.** This session was a RESUME, not
+  a fresh start: the warden kicked a POLARITY scout (#7294), but the ladder's
+  "resume before you claim" rule found #10716 alive and half-built — claimed
+  by slot d 41 min earlier (inside the 90-min liveness window), branch pushed,
+  PR #10722 open with `static` pending when the previous session hit its cap.
+  One session = one claimed item, so the POLARITY scout was skipped; the
+  session verified and shipped the half-built item instead.
+- What shipped (previous session's build, verified here): the run no longer
+  ends at stage three — `gs.stage` is the climbing convoy counter, `gs.wave`
+  cycles the script set, death is the only ending, the Hall of Fame records
+  every run (dead runs used to leave the board empty), and the stage banner
+  reads `STAGE n` instead of misnaming every stage "CHALLENGING STAGE".
+  Scout record: README Honest gaps (7 vs Namco 1981, top one BUILT) +
+  `scripts/scout-log.json` Galaga entry (found: 7).
+- This session's work: liveness/resume comment, PR verification (clean
+  worktree at a6f71ed, scout-log conflict resolution keeps both Galaga +
+  MarbleRush entries, `Closes #10716`, no hold from jalfern, main-ok green),
+  `forge-merge.sh` from the PR branch's worktree → merged 11:49:37Z, prod
+  deploy verified (live chunk `Galaga-CS7QDUNk.js` carries the new banner and
+  counter), labels → `shipped`, worktree cleaned up, polish pass filed.
+- **Filed #10736** (`QA — GALAGA: polish pass`, feedback + lane:qa): the six
+  remaining player-visible gaps — no Challenging Stage (the original's bonus
+  mode; top remaining), the hive never grows (max-2-divers is pinned by
+  design — re-pin deliberately, not accidentally), no bonus ships at 20k+,
+  rescue inverts the original, no transforms past stage 3, roster/score table
+  ours (no Butterfly tier). Galaga is NOT on Jon's settled list, so the pass
+  stands.
 
 ## Playable now / what changed
 
-- Marble Rush players see no change — the fix is driver/contract-facing and
-  the rAF path is untouched. Production deploys with the merge:
-  `https://jalfern.com/retrogames/marble-rush` — ghost juice (#7136/#7149:
-  mesh, trail, pace mark, signed delta, G toggle) works as pinned.
+- Production deployed and verified: `https://jalfern.com/retrogames/galaga`
+  → 200, live chunk carries the endless-convoy build. A player's run now
+  climbs forever — the stage set cycles, the pressure keeps ramping, and
+  every run (win or dead) lands on the Hall of Fame board.
 
 ## Open questions for Jon
 
-- None. #10719 closed by PR #10726; no waiting-jon issues from this lane.
+- None filed by this lane. Pre-existing `lane:games` waiting-jon issues (not
+  mine, not actioned here): #8624 (COMET DRIFT HD crest law), #7803 (GRIND
+  CITY squad goal).
 
-## Handoff notes for the next lane b
+## Handoff notes for the next lane d
 
-- If the ghost section ever goes red again, check `spec.draw` first: any game
-  whose tick is sim-only must pass `draw` (#7780) or `frame()` reads a stale
-  render. And remember `await frame()` never yields to rAF — a repaint loop
-  built from awaits repaints nothing.
-- Slot a merged the MR run-total (afd1857) five minutes before this fix and
-  wrapped it (6bb187d); the combined tree is verified green (171/171, incl.
-  slot a's 12 new run-total checks). MR scout round 2 is slot a's call.
-- Player-visibility probes are cheap and answer owner questions exactly: real
-  keys + real time + no contract latch, reading the DEV hooks
-  (`__marbleRushTest.ghostView/probe/forceFall`). One seeding gotcha: the
-  ghost store is an array INDEXED BY STAGE — a one-entry array only feeds
-  stage 0. The probe pattern lives in this session's scratch (pruned daily —
-  rewrite from the pattern, don't chase the file).
-- Dev server for this lane ran on :5178; stopped at wrap.
+- **The POLARITY scout kick (#7294) was consumed by the resume** — POLARITY
+  has no scout issue and no scout-log entry yet. If the warden kicks it again
+  and no live half-built item exists, run it per rung 6: play as a player
+  (desktop + phone), write player-visible Honest-gaps bullets, record in
+  `scripts/scout-log.json`, build the top gap same session. There is also a
+  stale `qa/polarity-fog` worktree from an earlier QA effort — not a forge
+  claim, ignore it.
+- Capped-session handoff pattern worked cleanly: the liveness comment +
+  checkpoint shas on the issue made the resume trivial. When you find a
+  half-built item, check the PR's checks before merging — `static` pending
+  means the previous session died mid-CI; `forge-merge.sh` waits it out.
+- forge-merge.sh's cleanup deregistered the worktree but left the directory
+  (a `.vite` cache inside `node_modules` blocked `git worktree remove`);
+  removed by hand. Trivial, but expect it on capped sessions.
+- Prod bundle-hash polling: fetch the main `index-*.js`, grep the chunk name
+  (`Galaga-*.js`), grep the chunk for a marker string the PR added/removed
+  (`CHALLENGING STAGE` → gone, `STAGE ` → new). Vercel deployed within ~2
+  min of the merge.
+- This lane's dev server port is 5182; none was started this session (no new
+  build work).
 
-DEPTH: lane=b work=#10719 peak=82072 compactions=2
+DEPTH: lane=d work=#10716 peak=76989 compactions=0
