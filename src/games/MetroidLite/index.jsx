@@ -277,7 +277,7 @@ const MetroidGame = () => {
         // translates the world plane, flash washes the air below the
         // probe-pinned sky band, deathFx drives the three-phase disintegration
         // that replaces the one-frame death vanish. Everything decays per frame.
-        let shake = 0, flash = 0, deathFx = null
+        let shake = 0, flash = 0, deathFx = null, scarfHist = []
 
         const cam = () => ({
             x: Math.max(0, Math.min(RIGHT_WALL, Math.round(gs.p.x + gs.p.w / 2 - VIEW_W / 2))),
@@ -832,6 +832,12 @@ const MetroidGame = () => {
                     }
                 } else if (!blink && !(gs.dead > 0)) {
                     const f = p.face
+                    // #10616 Rule 2: the scarf history ring — signed trail px per
+                    // frame. Segments read it lagged (k*4 frames), so the cloth
+                    // trails velocity while it moves and straightens with a
+                    // staggered settle once motion ends. Renderer-local only.
+                    scarfHist.unshift(Math.max(-3, Math.min(3, -p.vx * 0.9)))
+                    if (scarfHist.length > 16) scarfHist.length = 16
                     const OUT = '#0b1220'                           // 1px silhouette rim
                     const ol = (x, y, w, h) => { ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 1, w + 2, h + 2) }
                     const run = gs.tick % 12 < 6 && Math.abs(p.vx) > 0.4
@@ -889,6 +895,20 @@ const MetroidGame = () => {
                     ctx.fillRect(cx, py + 10, 5, 1)
                     ctx.fillStyle = '#d3dce6'
                     ctx.fillRect(f > 0 ? cx + 4 : cx, py + 8, 1, 2)
+                    // #10616 Rule 2: suit scarf — three stair-stepped segments on
+                    // the back shoulder in suit tones (belt red into the dark side
+                    // plate), lagged through the ring so they trail while the
+                    // hunter moves and settle straight when he stops. Hard rects
+                    // and 2px steps only, inside the same outline language.
+                    const sBack = f > 0 ? -1 : 1
+                    for (let k = 0; k < 3; k++) {
+                        const h = scarfHist[k * 4] || 0
+                        const lx = (f > 0 ? px - 1 : px + 9) + sBack * k * 2 + Math.round(h * (k + 1) / 2)
+                        const ly = py + 8 + k * 2
+                        ol(lx, ly, 2, 2)
+                        ctx.fillStyle = k === 0 ? '#c0392b' : k === 1 ? '#a34e0e' : '#7e3a0c'
+                        ctx.fillRect(lx, ly, 2, 2)
+                    }
                 }
             }
             ctx.restore()
@@ -939,7 +959,7 @@ const MetroidGame = () => {
         const startPlay = () => {
             gs = makeGame()
             evLog.length = 0
-            shake = 0; flash = 0; deathFx = null
+            shake = 0; flash = 0; deathFx = null; scarfHist.length = 0
             toast = 0; toastMsg = '' // #9461: the demo's last toast must not ride into the fresh run
             watchingRef.current = false; setWatching(false) // #1637 a new road starts under your own feet
             droveRef.current = false; canSeatRef.current = true; setCanSeat(true) // fresh road, script matches from tick 0
