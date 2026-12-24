@@ -41,6 +41,17 @@
   and a hand-item colour badge for phone legibility, and the rise rite its
   own gold ring. Gated in `adventurecheck`: family table, sound coverage,
   HUD reads and rise juice; prove-red on the family and coverage laws.
+- **Floor-texture density is the family's (#10792 round-2 gap 4).** The
+  round-1 critique measured the green Overworld against the Gold Castle's
+  flagstone: same grain law, but the overworld carried TWO floor layers —
+  speckle grain plus the tuft motif at 42% of the 24px cells in
+  lighten(bg,60) — and the bright-on-green chips read as confetti at play
+  zoom where the castle's banner sits on the wall half and its floor reads
+  clean. The family table now owns the thinning: overworld grain shares
+  0.18/0.86 and a `tufts` rate of 0.2 (the castle's 0.32/0.68 grain is
+  untouched — its low-contrast chips already read as texture). Density is
+  the family's voice; the stroke grammar, the motifs and the course
+  heights are unchanged.
 
 ## Engine notes
 

@@ -374,7 +374,11 @@ const AdventureGame = () => {
                 for (let gy = 8; gy < GH - 8; gy += 24) {
                     for (let gx = 8; gx < GW - 8; gx += 24) {
                         const h = speckleHash(room.id * 7 + 3, gx, gy)
-                        if (h < 0.42) {
+                        // #10792 gap 3 — the tuft rate is the family's: the
+                        // overworld's bright-on-green tufts at 42% of the 24px
+                        // cells read as confetti over the grain; 20% keeps the
+                        // motif without the wall of chips.
+                        if (h < (fam.tufts ?? 0.42)) {
                             const tx = gx + (((h * 91) % 10) | 0)
                             const ty = gy + (((h * 57) % 10) | 0)
                             ctx.fillRect(tx, ty, 2, 1)
@@ -595,7 +599,7 @@ const AdventureGame = () => {
         // mutant gates pin it; the family is the derived voice on top.
         const FAMILIES = {
             castle: { desat: 0.8, course: 12, dark: 0.32, light: 0.68, motif: 'banner' },
-            overworld: { desat: 0.35, course: 16, dark: 0.22, light: 0.78, motif: 'tuft' },
+            overworld: { desat: 0.35, course: 16, dark: 0.18, light: 0.86, motif: 'tuft', tufts: 0.2 },
             labyrinth: { desat: 0.5, course: 8, dark: 0.4, light: 0.6, motif: 'stud' },
             lair: { desat: 0.7, course: 12, dark: 0.32, light: 0.68, motif: 'ember' },
         }
