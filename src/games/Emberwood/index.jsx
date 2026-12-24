@@ -322,8 +322,28 @@ export default function Emberwood() {
 
             if (sc === 'play' && sim.win && !sim._winSeen) {
                 sim._winSeen = true
-                clearSave()
-                setHasSave(false)
+                // #10671 scout round 28: the ember card is MID-JOURNEY — act two
+                // lives on the same card (CLIMB ASHFELL / KeyN). The old law
+                // cleared the save the instant ANY win card showed, true for the
+                // dawn card where the tale IS told, but on the ember card that
+                // turned one fumbled key — the card's own "ANY OTHER KEY ENDS THE
+                // TALE" invites the fumble — into total progress loss: autosave
+                // (every tick once a boss is down) had a fresh save ready and the
+                // loop destroyed it on sight, so a wrong key landed on attract
+                // with no CONTINUE and the whole journey gone. The ember card now
+                // writes the act-two-ready state (win=false, heart taken, the lair
+                // position) instead, so a wrong key ends the session but CONTINUE
+                // resumes exactly where N would have. The dawn card keeps the old
+                // clear: the tale is told, a new journey is the only road.
+                if (sim.flags.dawnheart) {
+                    clearSave()
+                    setHasSave(false)
+                } else {
+                    const snap = saveState(sim)
+                    snap.win = false
+                    writeSave(snap)
+                    setHasSave(true)
+                }
                 setMode('win')
                 try { audioController.playFanfare() } catch { /* audio locked */ }
             }
@@ -442,6 +462,8 @@ export default function Emberwood() {
                 state: () => simState(sim),
                 heroPos: () => ({ x: sim.hero.x, y: sim.hero.y, dir: sim.hero.dir }),
                 npcs: () => sim.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, wi: n.wi, moving: n.moving, dwell: n.dwell })), // #8486 gate: the keeper's live tile
+                foes: () => sim.enemies.map(e => ({ type: e.type, x: e.x, y: e.y, hp: e.hp, dead: !!e.dead, open: e.open || 0, stagger: e.stagger || 0, mantle: e.mantle || 0, charging: e.charging || 0, rest: e.rest || 0, st: e.st || 0, lockAxis: e.lockAxis || null })), // #10671 scout: the driver's eyes on the foe — simState carries no enemies, and a player-driven fight leg cannot steer blind
+                msg: () => (sim.msg ? { text: sim.msg, t: sim.msgT } : null), // #10671 scout: the say bubble — round 27 lesson (3): state() carries no message, and a refusal line is player-visible proof
                 reset: (seed) => { const fresh = createSim(seed || 11); Object.assign(sim, fresh); rend.buildScreen(sim.screen, sim.flags, sim.cut); setMode('play'); return simState(sim) },
                 step: (n, pad) => { const p = pad || {}; for (let i = 0; i < n; i++) stepSim(sim, padToInput(p, contractPrev)); return simState(sim) },
                 goto: (id, x, y) => {

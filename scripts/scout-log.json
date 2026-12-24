@@ -113,9 +113,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-24T04:30:18Z",
+    "last": "2026-12-24T08:50:32Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 27, #10602, slot a): played as a player - shop chain on real keys (blade+shield bought, zero-embers refusal), colporter blade-gate heart flow (refused at 350, bought at 600, maxHp 3->4, re-buy refused), elder gift + repeat hint, desktop bow draw/release (arrows 12->11), bomb, gale, walk chain town->shrine->wood->cliffs->clifftop via the CINDERSTEP warp, tuskroot duel (hero fell at iteration 10 - difficulty data), phone legs green; found 1: the HUD gear column never named the BOW (the ARROW count was gated on it) - one lime-200 line, DOM-verified.",
+    "note": "scout (SCOUT EMBERWOOD round 28, #10671, slot d): played as a player - the win path end to end on real keys (Maw killed in its thorn window + heart container maxHp 3->4, Wyrm killed on the arrow law (2 open-maw staggers + 2 carves) + Ember Heart card + CLIMB ASHFELL on N, Hollow King vent (2,2) sealed on a real-key gale, Cinderhawk roost taps 9->3 with stoop dodges, phone tap-to-start + B-chip gale hold); found 1: the Ember Heart win card cleared the save the instant it showed (autosave had a fresh one ready), so the card's own \"ANY OTHER KEY ENDS THE TALE\" turned one fumbled key into total progress loss (attract, no CONTINUE) - the ember card now writes the act-two-ready save instead, CONTINUE resumes where N would have, dawn card keeps the clear.",
     "issues": [
       "#9799",
       "#10059",
@@ -128,7 +128,8 @@
       "#10396",
       "#10484",
       "#10576",
-      "#10602"
+      "#10602",
+      "#10671"
     ]
   },
   "GrindCity": {

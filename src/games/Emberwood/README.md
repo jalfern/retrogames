@@ -239,6 +239,24 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-24, #10671 round 28) The Ember Heart card ate the save that
+  made it resumable — SHIPPED (#10671).** The win loop cleared the save the
+  instant ANY win card showed (the `sim.win && !_winSeen` branch in index.jsx).
+  For the DAWN card that is right — the tale is told, a new journey is the only
+  road. But the EMBER card is mid-journey: act two lives on the same card
+  (CLIMB ASHFELL / KeyN), and autosave — every tick once a boss is down — had a
+  fresh save ready at the chest. The loop destroyed it on sight, so the card's
+  own "ANY OTHER KEY ENDS THE TALE" turned one fumbled key (Space, the game's
+  universal confirm) into total progress loss: attract with no CONTINUE, the
+  heart and the whole act-one journey gone. Proven live pre-fix: a save that
+  existed before the card read `hasSave=false` at the card, and a wrong key
+  landed on attract with no CONTINUE offered. — **CLOSED by #10671**: the ember
+  card now writes the act-two-ready state (`saveState` snap with `win=false`,
+  heart taken, the lair position) instead of clearing; the dawn card keeps the
+  old clear. Verified live, no harness grown: post-fix the same legs read
+  `hasSave=true` at the card, CONTINUE offered after a wrong key, and CONTINUE
+  resumes the act-two-ready state (win=false, play mode).
+
 - **(scout 2026-12-24, #10602 round 27) The gear column never named the bow —
   SHIPPED (#10602).** The right-hand HUD column is the vale's inventory read:
   BIG KEY, SHIELD, EMBER BLADE, GALE CHARM and CINDERSTEP each grow a line the
@@ -1378,3 +1396,43 @@ goto town before reading it; (3) state() carries no message bubble —
 refusal lines need a screenshot, not a poll; (4) CDP taps need >=60ms
 holds or the sim's edge decode misses them; (5) openGame shots are 2x —
 `sips -Z 640` before review or the context bill is double.
+
+### Scout round 28 (2026-12-24, #10671, slot d)
+
+Played as a player on desktop (1280x720, real keys) against the modeled
+original and docs/ART.md, hunting the player-driven win path end to end:
+attract cold load (the seven teach lines cycling over the lit diorama), a
+fresh journey in town on real keys, then the bosses on real keys — THE MAW
+killed in its thorn window (horizontal stand-off slashes, 8->0 hp across two
+attempts, boss1), the HEART CONTAINER chest pressed at (4,1) (maxHp 3->4), THE
+CINDER WYRM killed on the arrow law (two open-maw volleys staggered it, two
+carves finished it, boss2), the EMBER HEART chest pressed at (12,1) (the win
+card, CLIMB ASHFELL chip live), and CLIMB ASHFELL on the real N key (play
+resumes in the lair, act two armed). Act two: THE HOLLOW KING's first vent
+(2,2) sealed on a real-key gale ("THE GUST SEALS THE VENT — THE SPORE THINS"),
+and THE CINDERHAWK's roost taps landed (9->7->5->3) with stoop dodges stepping
+off the locked line. One phone leg (390x844, real CDP touch): tap-to-start and
+the B chip held for the gale charge. Zero pageerrors on every leg.
+
+found: 1 — the Ember Heart card's save-eating (top gap, bullet above; built +
+shipped the same session). Ruled out by play so round 29 does not re-hunt them:
+the heart door (dr-heart) is walk-passable the moment emberTaken is carried
+(blocked() keys off the flag, not doorsOpen) — a driver that steerTo'd the
+shrine's top-row tile in a straight line got pinned on the interior wall rows,
+not a locked gate; the vent-seal law is proven on vent (2,2) and the
+mantle/king legs that followed are driver cascades (one unsealed vent keeps the
+mantle whole, and a hero death respawns the boss off-room); the Cinderhawk's
+roost-tap and stoop-dodge laws hold (the kill leg ended on a respawned hawk
+after stoop deaths — difficulty data, not a gap); the phone B-chip gale did not
+re-prove this round on the portrait viewport (driver geometry), while the
+desktop gale+seal and the phone ACT/BOMB/POTION chips of rounds 26-27 stand.
+Driver lessons for round 29: (1) reset() is the only clean exit from attract —
+goto alone leaves the prove-route bot driving the hero through the boss room
+(the v2 contamination); (2) revive() caps hp at 3, so a re-goto after death
+starts half-dead — give every fight attempt a fresh sim; (3) steerTo is a
+straight line and pins on interior walls — path around them or goto to a
+doorstep; (4) a 0ms keyboard.press can land between two rAF frames and the
+keys-Set poll never sees it — edge-safe taps (down, hold ~90ms, up) for drinks
+and revives; (5) the win card resumes act two by BOTH the real N key and the
+CLIMB ASHFELL chip — proof both, and check the save survives the card (this
+round's gap).
