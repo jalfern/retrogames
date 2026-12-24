@@ -1680,14 +1680,14 @@ export const STOOPS8 = [
 
 // THE CREST'S STEEL: the caps' own rails — furniture that exists nowhere
 // else. Each rides 0.7 over its cap (the house law, the yard's gantry's own
-// read) and runs the terrace's full north-south span: three long grinds
-// splitting the hill, the ledge-to-ledge chain the line hops cap to cap.
-// Appended LAST: every stored grind.ri index rides untouched (the deck-bar
-// precedent, #8096).
+// read) and runs 56 m of the terrace's north-south span (z −28..28 — the
+// city's longest grinds, the ledge-to-ledge chain the line hops cap to cap):
+// three long grinds splitting the hill. Appended LAST: every stored
+// grind.ri index rides untouched (the deck-bar precedent, #8096).
 export const CREST_RAILS = [
-    { id: 'cap-rail-1', ax: 350.5, ay: 2.5, az: -40, bx: 350.5, by: 2.5, bz: 40, kind: 'rail' },
-    { id: 'cap-rail-2', ax: 362.5, ay: 3.4, az: -40, bx: 362.5, by: 3.4, bz: 40, kind: 'rail' },
-    { id: 'cap-rail-3', ax: 372.5, ay: 4.3, az: -40, bx: 372.5, by: 4.3, bz: 40, kind: 'rail' },
+    { id: 'cap-rail-1', ax: 350.5, ay: 2.5, az: -28, bx: 350.5, by: 2.5, bz: 28, kind: 'rail' },
+    { id: 'cap-rail-2', ax: 362.5, ay: 3.4, az: -28, bx: 362.5, by: 3.4, bz: 28, kind: 'rail' },
+    { id: 'cap-rail-3', ax: 372.5, ay: 4.3, az: -28, bx: 372.5, by: 4.3, bz: 28, kind: 'rail' },
 ]
 
 export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS]

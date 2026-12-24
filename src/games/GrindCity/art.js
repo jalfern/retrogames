@@ -1940,10 +1940,10 @@ export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the do
 // by rayAt at the repro camera: VOID — no geometry within 300 m, while every
 // other district's open face wore pale sky because it sits inside 260). R must
 // stand east of the shelf's farthest ride point plus the chase rig's margin
-// (MESH_EAST 288.5 + 8 = 296.5): every park's open faces then meet the dome —
-// a ray from inside a sphere always does — and the sky the hall wears is the
-// house's own gradient, not the void.
-export const SKY_DOME_R = 360
+// (MESH_EAST 384 + 8 = 392 — #10853 grew the shelf east to the crest): every
+// park's open faces then meet the dome — a ray from inside a sphere always
+// does — and the sky the hall wears is the house's own gradient, not the void.
+export const SKY_DOME_R = 400
 // #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
 // applyLookGrade can repaint the dome in place, and the scene's shipped
 // (plaza) state is captured once as the restore baseline.
@@ -6713,6 +6713,36 @@ export function buildCity(scene) {
             m.castShadow = true
             g.add(m)
         }
+    }
+    // ── #10853 — THE CREST ARCH: the one structure in the game the rider
+    // climbs TO — the look page's "one thing that gets real care". Two
+    // stucco-cream piers with oxide-tile caps stand off the crest green's
+    // line (z ±5.5 — the rider passes between them at z 0), and the lintel
+    // carries the hillside's own crest over the top step: the card's tour
+    // closes under it, and from the top step the rider looks back down the
+    // whole descent, terrace by terrace. Presentation only: the sim never
+    // sees it (the piers stand clear of the ridden line, the lintel far
+    // above the body line — the house's furniture law). Seated through
+    // groundHeightAt — the same seam law the mesh rides.
+    {
+        const stuccoMat = new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.85, metalness: 0.05 })
+        const tileMat = new THREE.MeshStandardMaterial({ color: 0xa4553c, roughness: 0.7, metalness: 0.1 })
+        const gy = groundHeightAt(380, 0)   // the crest green's own height
+        for (const sz of [-1, 1]) {
+            const pier = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.4, 0.7), stuccoMat)
+            pier.position.set(380, gy + 1.7, sz * 5.5)
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.95), tileMat)
+            cap.position.set(380, gy + 3.5, sz * 5.5)
+            pier.castShadow = cap.castShadow = true
+            pier.receiveShadow = cap.receiveShadow = true
+            g.add(pier, cap)
+        }
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 12.4), stuccoMat)
+        lintel.position.set(380, gy + 3.85, 0)
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.18, 12.8), tileMat)
+        ridge.position.set(380, gy + 4.18, 0)
+        lintel.castShadow = ridge.castShadow = true
+        g.add(lintel, ridge)
     }
     // ── #9256 — THE STACKS WEAR THEIR OWN CORRUGATION: the look page's
     // promise drawn (the #8858 remaining bar: "painted-steel corrugation").
