@@ -5205,3 +5205,63 @@ down; the corrected walk (▲ forwards) played the run above.
   ▼ walk convention — re-walked this round and reaffirmed: a direction
   convention, measured and documented, not dropped keys — the horn-sheet
   re-seat, the STUNT-Enter anomaly, the dead-season ref leak #10610).
+
+## Honest gaps — scout round 18, slot c (#10751, 2026-12-24)
+
+Played as a player on fresh ground. Round 17 toured the attract dwell, the
+picker walk, STUNT, TIME TRIAL, a plain race and the portrait phone; this
+round took what it did not: a FULL BAY SERIES season (four races on real
+keys with autopilot middles — THE CUT striking both rivals after race 2, the
+field thinning to P1/2, the GP COMPLETE crown over the carried BEST column),
+a STORM race to the finish card under full rain (rain 1.0, the STORM MASTER
+voice, the FIELD RESULT book), couch 2P on both key sets (C seats MAKO, the
+P2 chip paying I/K/J/L/U/O, the contact toll reading RAMMED — TOLL PAID),
+and the landscape phone 844×390 on real CDP touch (tap-to-start, the stick
+drag paying throttle 0.76 on the pad the sim reads). Zero pageerrors on
+every leg; the picker's hidden-HUD text (STUNT · 0/0 RINGS, BEST — 0:01.7)
+is opacity-0 chrome outside play — invisible, ruled out, not a gap.
+
+1. **THE CABINET FORGOT A PLAIN RACE — THE RECORD VOCABULARY STOPPED AT
+   RACE'S DOOR.** Every other surface speaks the machine's memory: TIME
+   TRIAL keeps a per-course book (best, splits, ghost, streak) with the
+   RECORD BOOK ledger on the picker; STUNT keeps a POINTS BOOK in the same
+   card idiom; the BAY SERIES pays RECORD badges and a champion BEST
+   column. But the mode the cabinet opens on — a plain RACE on a bay — had
+   no memory at all: a first-ever race and a personal-best race greeted the
+   player with the identical silent card, nothing persisted across sessions,
+   and the picker showed no book. WR64's law is that the machine remembers;
+   a player's best lap of the bay met silence. **BUILT THIS SESSION** —
+   the bay book: `tidalrush.race.<bay>` keeps each bay's best finish time
+   (house try/catch pattern), read at the line and never cached stale, so a
+   record only ever improves; only a booked solo crossing records (the seat
+   filter + `her.finished` gate it — DNF writes nothing, the season keeps
+   its RECORD-badge law, rooms keep their podium, the sim never sees a
+   byte). The finish card speaks it in the trials' ceremony: first crossing
+   slams `BAY BOOK OPENED — FIRST RACE ON THIS MACHINE`, an improvement
+   `NEW BAY RECORD · ▼N.NN UNDER YOUR BEST` with the droplet fan, and a
+   race that stood reads the book quietly (`BAY BOOK m:ss.ss · YOU +N.NN`)
+   so the memory is on the sheet even when it wasn't beat. The picker grows
+   a BAY BOOK ledger — two ruled rows read fresh every render, the picked
+   bay's row lit — in the #10568 card idiom. No reset button this round:
+   same call as the STUNT points book (#10438), the erase affordance stays
+   with the surface that grew it. Pins: seven new tidalcheck gates plus the
+   DNF sting count widened (the sting now has four guarded call sites —
+   TT, the bay book, STUNT, the series — and no unguarded one).
+
+2. **FILED, NOT BUILT — the AIR hint box collides with the lifted sprint bar
+   in phone landscape.** On 844×390, before the first jump, the airborne
+   trick hint (AIR / BRAKE = BACK FLIP · BRAKE+GAS = HANDSTAND) floats over
+   the sprint bar while the bar is lifted mid-sprint — two transient readouts
+   sharing one strip of frame. Cosmetic and narrow (landscape only, hint
+   clears on the first jump, the bar settles), but it is a readability
+   collision a player sees. Filed as its own issue for a polish pass rather
+   than rushed inside the book session.
+
+- Notes, not gaps: the STUNT/TT picker preview water stays the race course
+  (the mode tagline and the FIXED COURSE ledger row carry the identity —
+  WR64's menu never previewed a mode's water either); the couch 2P book
+  records the hero's crossing only (P2's line is seat-filtered out of the
+  settle — the machine's book is the machine's, one row per bay); the
+  rounds 12–17 ruled-out lists stand, re-walked where this round touched
+  them (the picker key law consumed ◀▶▲▼CR exactly; tap-to-start seated on
+  both phone orientations; the finish card's back keys open the bay door).
