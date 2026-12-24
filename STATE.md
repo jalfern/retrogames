@@ -1,83 +1,72 @@
-# forge lane b — 2026-12-24 session wrap (04:32Z start, 3h box; slot b / M3 Studio 2)
+# forge lane c — 2026-12-24 session wrap (21:36 PST start, 3h box; slot c / M5 Studio 1)
 
 ## Shipped this session
-- **GRIND CITY rider animation (#10563, PR #10639, merged `7f6671f`): the
-  rider's four silent exits speak — one stage, draw-only.**
-  - **pop beat** at air entry (the sim is silent there): deck roll −0.14 off
-    its edge + mirrored wind-milling arms ±0.4, decay 6/s.
-  - **deck landing recoil**: `DECK_COMP` truck compression + `DECK_DIP` nose
-    dip under the squash gate — the rider squashed, the trucks now answer.
-  - **grind-exit lean ease**: charges while grinding (latching the rail
-    side), on ground resume rolls `GRIND_LEAN` onto the latched side, arches
-    the torso 0.14, holds the group tilt 0.10 past the snapped base key;
-    writes NOTHING under any pose that owns the body.
-  - **bail dust skirt**: the cabinet's own throw off the crash point — the
-    landing idiom (dust kicked back along the heading), sized by the fall
-    premium the clock just paid (`0.7 + fallRk/30`: plaza slam = modest puff,
-    roof wash = full skirt). The kit save emits `'save'` and stays clean.
-  - Mechanics: ONE new 13th `poseSkater` param `poseFx = null` — null is
-    byte-exact pre-10563 (ghosts, fake rigs, every old caller, every save
-    never see a byte); channels step in the cabinet's frame loop on the world
-    clock (read = commit, #7780). **`sim.js` hears zero bytes**: pins, save
-    schema and `RUN_V` frozen; snapshot v unchanged (channels are transient
-    ≤200ms and re-fire from sim state).
-- **Proof, red then green:** grindcheck **1640 laws ALL GREEN**; the four
-  #10563 mutants (`popbeat`, `gleanexit`, `deckrecoil`, `baildust`) each
-  caught (`mutate <name>: caught (1 red)`) and registered in the bare-sweep
-  RULES list. eslint + lint:mario/fps/ai + build green; CI `static` pass.
-  Critic: verdict **PASS**, store-backed (`grind-city/verdicts/16a20b0/…`,
-  gate re-hashed at merge). Evidence pair-leg: `grindbaseline --runs ramp`
-  base `4823da7` vs head `16a20b0`, both cameras — `--flags` verdict
-  **same-route ×2** (every mark's sim hash matches, traces inside tolerance
-  = draw-only proven on the pads). Recordings live outside the repo at
-  `~/Dev/forge-squads/grind-city/baseline/{4823da7,16a20b0}/`.
-  Live: `jalfern.com/retrogames/grind-city` — Vercel success at `7f6671f`;
-  prod chunk `GrindCity-CehDOeaL.js` carries the new code (`fallRk` present).
-  #10563 closed `shipped` (verdict of #10457 NOT re-recorded — sticky).
-
-## Harness notes (no game-behaviour change; rule-5a territory)
-- **The data-URL mutant path for `art.js` was broken repo-wide.** #9256's
-  bare `three/examples/jsm/utils/BufferGeometryUtils.js` import: a `data:`
-  module has no base scheme to resolve it against, so EVERY art.js data-URL
-  mutant died at link time — and the ANCHOR guard does not watch regex
-  plants, so the death read as a clean red for days (the existing #9268-era
-  mutants survived only via runtime laws). `rerootImports` now roots the
-  subpath at `node_modules`. This is the same failure class the postmortem
-  warns about: a check that cannot fail for the right reason.
-- **`main-ok` gave a transient red reading.** First `forge-merge.sh` run
-  reported "MAIN RED: nightly is failure" pointing at yesterday 13:37Z —
-  while the newer 16:29Z nightly (success) already decided main. An immediate
-  re-read said `nightly success` and the merge chain ran clean. The 13:37Z
-  failure was `skyhookcheck: 248/254 FAILURES (mutant: survey)`; whatever
-  cleared it did so inside #2176's 2h window. If a lane sees a red that
-  contradicts a newer success, re-read before treating the freeze as real —
-  but never skip `main-ok.sh` itself.
-- **`critic.mjs judge` needs `--store <slug>` for a store-backed marker.**
-  Without it the verdict PASSes but the merge gate refuses it ("no store
-  record behind this marker", #7995). Slug for this squad: `grind-city`.
-- The 06:0x `main` moved twice mid-session (LINK tranche `c044d9c`, R-TYPE
-  `4823da7`, TIDAL couch `f0d827c`): rebase + full gate re-run each time
-  cost ~15 min; the rebase onto the LINK tranche was conflict-free (the
-  grammar's laws and the tranche's laws coexist — 1640 green after).
+- **R-TYPE arrival law LANDED (#10609, PR #10620 → 4823da7): lane e's scout
+  round 28 ship, merged by slot c at step 1b.** Lane e's session ended with
+  the PR open and `static` pending; #10609's newest liveness comment was
+  slot c's recovery note, so the resume rule plus step 1b made this session
+  the landing session. forge-merge chain complete; #10609 closed shipped with
+  the proof comment. Lane e's wrap report proved unrecoverable: the park at
+  /tmp/forge/STATE.e.parked.md is byte-identical to slot c's committed wrap —
+  their report was reverted by a parallel step-1 refresh before it could park
+  (#1430 shape). Nothing committed for them, nothing invented.
+- **DOUBLE DRAGON scout round 23 (#10631, PR #10632 → 0a824ac): played as a
+  player; found 0.** Desktop 1280×720 on real keys: the attract cycle with
+  the demo score climbing, the #2891 movie through MARIAN TAKEN!, a blind
+  mash-run of the whole commission (street waves 0-3 + champion, site,
+  factory, hideout with the duel answered, Marian met tied, the ending
+  tableau, the Loop-2 tag with 25 150 carried), the pause card, a knife taken
+  up and thrown live; the CPU seat walked every stage without losing a life
+  and cut the ropes on the either-dragon law. Phone 390×844 AND 844×390 on
+  real CDP touch: tap-to-start seated both (band 212px/0px), d-pad hold-walk
+  moved the street x 94→312, PUNCH/KICK/JUMP chips actuated; zero page errors
+  on every leg. Two anomalies chased were readings, not gaps, recorded as
+  ruled-out in the README bullet: the phone tip strip reading
+  ARROWS/Z/X/SPACE was this driver's missing page-level touch emulation
+  (#7365's IS_TOUCH is module-load truth), and the ropes held under held
+  punches because rescueReady gates on a cleared yard (enemies.length === 0)
+  plus the round-20 marian-warp fixture mis-stage. Record: scout-log
+  DoubleDragon → last 2026-12-24T05:56:12Z, found 0, one-line note;
+  scoutcheck 32 ok / 0 fail.
+- **Polish passes NOT filed — deliberate:** DOUBLE DRAGON carries five closed
+  QA polish passes and seven scout rounds in two days (rounds 18/19 shipped
+  the last real gaps; 20-23 stand them closed); R-TYPE just closed its
+  round-28 gap (the arrival law itself). A sixth automatic pass would be
+  duplicate noise on actively-polished flagships.
 
 ## What's playable now
-- GRIND CITY at `jalfern.com/retrogames/grind-city`: the rider pops off
-  kickers, the trucks take the landing, the rail lean eases out at the
-  grind's exit, and a bail throws its dust skirt — all draw-only, routes and
-  sim identical on the same pads.
+- DOUBLE DRAGON at jalfern.com/retrogames/double-dragon — unchanged this
+  round by design (found 0): the round proved the commission plays clean end
+  to end on desktop and on both phone orientations.
+- R-TYPE at jalfern.com/retrogames/r-type — the dreadnoughts fight once
+  their hull is in frame; no more signature bosses dying off-screen.
 
 ## Open / next for the next lane
-- #10457 (`forge/gc-flatcoast`, OPEN): GC FLAT COAST — the quiet board's
-  drag dies inside the cruise band; frozen-line re-cut ships with it. Do NOT
-  re-record #10563's critic verdict (sticky) — its pair-leg stands.
-- #10530's remaining LINK items and the scout ladder (#10637 round-23 log
-  landed 0 findings for DoubleDragon): the grind-city squad's next slice is
-  the natural continuation.
-- Lane-e handoff note from the previous wrap stands: #10609 still carries
-  `building` with its report written-but-uncommitted (recovery note on the
-  issue; park at `/tmp/forge/STATE.e.parked.md`).
+- Scout ladder: DOUBLE DRAGON's gap list stands closed (round 23, found 0);
+  the picker rotates off it. #10631 closed shipped.
+- Squad grind-city: shelf dry (0/4 unheld), lane c's slice #9575 parked; the
+  director hat was DUE at this session's start (clock+trigger slice-left:2)
+  and the warden's SCOUT kick took precedence (FORGE_SCOUT=1, #8464
+  exemption) — the next squad lane should run the replan.
+- No open item held by slot c.
 
 ## Open questions
-- None filed this session (no `waiting-jon` issues from slot b).
+- None filed this session (no waiting-jon issues from slot c).
 
-DEPTH: lane=b work=#10563 peak=97496 compactions=8
+## Harness notes (no game-code impact)
+- A CDP-touch-only driver leg without page-level touch emulation reads the
+  keyboard tip strip: IS_TOUCH (#7365 item 4) is module-load truth
+  (matchMedia pointer:coarse / ontouchstart). Touch legs must open the page
+  WITH touch emulation or they misread the strip — a real phone gets the
+  pad-wording one.
+- rescueReady gates the rope cut on a cleared yard (sim.js:2747,
+  enemies.length === 0): a driver mashing at the ropes mid-wave sees cuts
+  stay 0 while the CPU seat cuts on the either-dragon law.
+- warp:'marian' mis-stages the seat past the camera window (round-20 law;
+  the camera re-stages from the left edge) — scene reads only, never cut
+  proofs.
+- The main checkout moved under this session twice (lane b's wrap commit
+  landed mid-session; a parallel refresh left it one commit behind at
+  cleanup) — re-detached at origin/main per the worktrees law, then the wrap
+  went through statewrap.
+DEPTH: lane=c work=#10631 peak=166077 compactions=0
