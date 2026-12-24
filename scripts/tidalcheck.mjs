@@ -5637,6 +5637,33 @@ console.log('\n24. the hull reflection (rung 9)')
         jsxS.includes('result.stunt ?') && jsxS.includes('OVER YOUR BEST'))
 }
 
+// ---- #10751 scout r18: RACE's memory — the bay book --------------------------
+// Every other surface spoke the record vocabulary (TT book + ghost, STUNT
+// points book, series RECORD badges) while a plain race greeted a personal
+// best in silence. WR64's law is that the machine remembers: per-bay best
+// finish time in localStorage, read at the line (never cached stale),
+// recorded only on a booked solo crossing, celebrated in the trials'
+// ceremony on the sheet and read back on the picker's ledger. The season
+// keeps its RECORD-badge law, rooms keep their podium, the sim never sees a
+// byte. Static pins in the house idiom — the browser proof rides the scout legs.
+{
+    const jsxBook = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+    ok('race book: the bay book is per-bay seconds on the machine',
+        jsxBook.includes('tidalrush.race.') && jsxBook.includes('saveRaceBest(gs.stage, finishT)'))
+    ok('race book: read at the line, so a record only ever improves',
+        jsxBook.includes('const prev = loadRaceBest(gs.stage)') && jsxBook.includes('prev == null || finishT < prev'))
+    ok('race book: only a booked solo crossing records — season and rooms keep their laws',
+        jsxBook.includes('if (soloRace && her && her.finished)'))
+    ok('race book: the record rides the house sting',
+        jsxBook.includes('if (record) { saveRaceBest(gs.stage, finishT); sfx.record(true) }'))
+    ok('race book: the sheet celebrates in the trials\' ceremony, in the race\'s voice',
+        jsxBook.includes('data-race-burst') && jsxBook.includes('NEW BAY RECORD') && jsxBook.includes('BAY BOOK OPENED'))
+    ok('race book: a race that stood reads the book quietly',
+        jsxBook.includes('BAY BOOK ${fmtBest(result.raceBook.prev)}'))
+    ok('race book: the picker ledger reads the books fresh, every render',
+        jsxBook.includes('data-race-book-picker') && jsxBook.includes('loadRaceBest(key)'))
+}
+
 // ---- #6861 item 6: the record-moment celebration ---------------------------
 // The record pill slams in, a splash ring opens and a deterministic droplet
 // fan bursts behind it — presentation only, on top of the finish sheet the
@@ -5669,8 +5696,12 @@ console.log('\n24. the hull reflection (rung 9)')
         // #10438: STUNT's sting is the third call site and rides its own
         // guard — settleStunt plays it only under `if (record)`, at the horn
         // or at a lap-3 crossing (a finished run), never on a DNF.
-        jsxTT.split('sfx.record(').length === 4
-            && jsxTT.includes('if (record) { saveStuntBest(course.key, pts); stuntBestRef.current = pts; sfx.record(true) }'))
+        // #10751: the bay book's sting is the fourth and rides the SAME
+        // shape — the race book plays it only under `if (record)`, at the
+        // hero's booked crossing, never on a DNF (her.finished gates it).
+        jsxTT.split('sfx.record(').length === 5
+            && jsxTT.includes('if (record) { saveStuntBest(course.key, pts); stuntBestRef.current = pts; sfx.record(true) }')
+            && jsxTT.includes('if (record) { saveRaceBest(gs.stage, finishT); sfx.record(true) }'))
 }
 
 // ---- #6861 item 2: split times ----------------------------------------------

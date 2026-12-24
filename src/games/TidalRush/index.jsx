@@ -123,6 +123,22 @@ const loadStuntBest = (course) => {
 const saveStuntBest = (course, pts) => {
     try { localStorage.setItem(stuntKey(course), String(pts)) } catch { /* private mode: the record just doesn't persist */ }
 }
+// Scout round 18 (#10751): RACE's memory — the cabinet keeps each bay's best
+// finish time. Every other surface spoke the record vocabulary (the TT book +
+// ghost, the STUNT points book, the series' RECORD badges) while a plain race
+// greeted a personal best in silence; WR64's law is that the machine
+// remembers. Seconds per bay, so the book runs fmtBest like the trials'
+// (house try/catch pattern — private mode just doesn't persist the record).
+const raceKey = (bay) => `tidalrush.race.${bay}`
+const loadRaceBest = (bay) => {
+    try {
+        const v = Number(localStorage.getItem(raceKey(bay)))
+        return Number.isFinite(v) && v > 0 ? v : null
+    } catch { return null }
+}
+const saveRaceBest = (bay, t) => {
+    try { localStorage.setItem(raceKey(bay), String(t)) } catch { /* private mode: the record just doesn't persist */ }
+}
 // #6861 item 2: per-gate splits of the best run — WR64 read trial splits
 // against the book mid-run. The book is a JSON array of gate seconds (one per
 // gate, last pass wins across laps); an old book (record only, no splits)
@@ -1227,12 +1243,28 @@ const TidalRushGame = () => {
                     // rooms book their own field (seriesView / the TT block /
                     // ROOM PODIUM) — this capture is RACE-mode only.
                     const soloRace = modeRef.current === 'race' && !net.active && !seriesRef.current
+                    // Scout round 18 (#10751): the cabinet remembers the bay's
+                    // best race. The book is read at the line (never cached
+                    // stale), so a record only ever improves — same law as the
+                    // TT and STUNT books. Only a booked crossing records (the
+                    // seat filter above means this is the local rider's line,
+                    // and her.finished means the line itself); the season keeps
+                    // its own RECORD-badge law, rooms keep their podium, and
+                    // the book stays the machine's — presentation and memory
+                    // only, the sim never sees a byte.
+                    let raceBook = null
+                    if (soloRace && her && her.finished) {
+                        const prev = loadRaceBest(gs.stage)
+                        const record = prev == null || finishT < prev
+                        if (record) { saveRaceBest(gs.stage, finishT); sfx.record(true) }
+                        raceBook = { record, prev, t: finishT }
+                    }
                     // #10115: the booked field wears the picker's seat — the
                     // swapped names ride this display copy (fieldRows is the
                     // sim's own freeze; the sheet reads what we hand it).
                     const field = fieldRows(gs)
                     if (rideRef.current) for (const row of field) row.name = rideName(gs.crafts, row, rideRef.current)
-                    setResult({ place: gs.rank, t: finishT, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}), ...(soloRace ? { field } : {}) })
+                    setResult({ place: gs.rank, t: finishT, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}), ...(soloRace ? { field } : {}), ...(raceBook ? { raceBook } : {}) })
                     if (seriesRef.current && !net.active) {
                         // #6168: in a BAY SERIES race the hero's line is not the
                         // end — WR64 pays on the final sheet, so the field keeps
@@ -3999,6 +4031,27 @@ const TidalRushGame = () => {
                             </div>
                         )
                     })()}
+                    {/* Scout round 18 (#10751): the cabinet remembers — RACE gets
+                        the book surface too. WR64's machine kept its records where
+                        the player looks; this ledger reads the bay books fresh off
+                        the machine every render (same card idiom as the trials'
+                        ledger, #10568), the picked bay's row lit. No reset button
+                        this round — same call as the STUNT points book (#10438):
+                        the erase affordance stays with the surface that grew it. */}
+                    {mode === 'race' && !netUi && (() => {
+                        const book = [['sunny', 'SUNNY BAY'], ['storm', 'STORM BAY']].map(([key, name]) => ({ key, name, best: loadRaceBest(key) }))
+                        return (
+                            <div data-race-book-picker className="pointer-events-auto w-60 mb-4 border border-cyan-300/15 rounded-sm overflow-hidden text-[11px] tracking-[0.2em] font-bold bg-black/50">
+                                <div className="px-2 py-0.5 text-[9px] tracking-[0.3em] text-cyan-200/50 bg-cyan-300/5 text-left">BAY BOOK</div>
+                                {book.map(({ key, name, best }) => (
+                                    <div key={key} className={`flex items-baseline justify-between gap-2 px-2 py-0.5 tabular-nums border-t border-cyan-300/10 ${bay === key ? 'text-yellow-200 bg-yellow-300/5' : 'text-cyan-200/75'}`}>
+                                        <span>{name}</span>
+                                        <span>{best == null ? '—' : fmtBest(best)}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )
+                    })()}
                     {/* #10249 scout r9: at 390 px portrait the race tagline
                         wrapped as "… 3 LAPS · ◀ ▶ TO / PICK" — one orphan word
                         on its own line under the chip stack. text-wrap: balance
@@ -4320,6 +4373,39 @@ const TidalRushGame = () => {
                             </h2>
                             <p className="text-lg mb-3">{result.stage === 'storm' ? 'storm bay' : 'sunny bay'} · time {fmt(result.t)} · score {result.score}</p>
                             <p className="text-sm text-cyan-200/80 mb-4">{result.place === 1 ? (result.stage === 'storm' ? 'You read a sea that re-rolled under you. The bay never saw you coming.' : 'Mako never saw your wake.') : 'Cleaner gates charge more sprint — try the crests.'}</p>
+                            {result.raceBook && (
+                                /* Scout round 18 (#10751): the cabinet remembers —
+                                   a personal best gets the record ceremony in the
+                                   race's own voice: the trials' slam-in pill with
+                                   the ▼margin off the book, first crossing opens
+                                   the book on this machine. A race that did not
+                                   beat it reads the book quietly, so the memory
+                                   is on the sheet even when it stood. The
+                                   keyframes ride this branch's own copies —
+                                   same named-copy law as the STUNT sheet
+                                   (#10568); the tt-* originals live inside the
+                                   TT branch's <style> and do not exist here. */
+                                result.raceBook.record ? (
+                                    <div className="relative mb-3">
+                                        <style>{`@keyframes race-rec { 0%, 100% { background: transparent } 50% { background: rgba(52, 211, 153, 0.30) } }
+@keyframes race-rec-slam { 0% { transform: scale(2.3); opacity: 0 } 60% { transform: scale(0.92); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+@keyframes race-drop { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.95 } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.3); opacity: 0 } }
+@keyframes race-ring { 0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.8 } 100% { transform: translate(-50%, -50%) scale(1.7); opacity: 0 } }`}</style>
+                                        <div data-race-burst className="pointer-events-none absolute inset-0" aria-hidden="true">
+                                            <span className="absolute left-1/2 top-1/2 h-10 w-24 rounded-full border border-emerald-300/60" style={{ animation: 'race-ring 0.7s ease-out 0.15s 1 both' }} />
+                                            {Array.from({ length: TT_DROPS }, (_, i) => {
+                                                const d = ttDrop(i)
+                                                return <span key={i} className="absolute left-1/2 top-1/2 rounded-full bg-emerald-200" style={{ width: d.size, height: d.size, animation: `race-drop 0.65s ease-out ${d.delay}s 1 both`, '--dx': d.dx, '--dy': d.dy }} />
+                                            })}
+                                        </div>
+                                        <p data-race-book className="relative px-3 py-1 rounded text-sm font-black tracking-[0.2em] text-emerald-200" style={{ animation: 'race-rec-slam 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) 1 both, race-rec 0.8s ease-in-out 2 0.5s' }}>
+                                            {result.raceBook.prev == null ? 'BAY BOOK OPENED — FIRST RACE ON THIS MACHINE' : `NEW BAY RECORD · ▼${(result.raceBook.prev - result.raceBook.t).toFixed(2)} UNDER YOUR BEST`}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <p data-race-book className="text-sm text-cyan-200/80 mb-3">{`BAY BOOK ${fmtBest(result.raceBook.prev)} · YOU +${(result.raceBook.t - result.raceBook.prev).toFixed(2)}`}</p>
+                                )
+                            )}
                             {result.field && (
                                 /* #7342 FIELD RESULT — the book at the hero's line:
                                    the WHOLE field in ROOM PODIUM's row idiom.
