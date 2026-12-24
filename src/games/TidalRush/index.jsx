@@ -3853,18 +3853,29 @@ const TidalRushGame = () => {
                                 <p className="text-[9px] tracking-[0.3em] text-cyan-200/60" data-tt-preview-label>
                                     {`FIXED COURSE ${idx + 1}/${TT_COURSES.length} · ${ttCourse.name} · SAME EVERY ATTEMPT`}
                                 </p>
-                                <div className="flex items-center gap-3 text-[11px] tracking-[0.2em] font-bold">
-                                    <span className="text-cyan-200/55">{mode === 'stunt' ? 'POINTS BOOK' : 'RECORD BOOK'}</span>
+                                {/* #10568: the book reads as a book — a ledger
+                                    card, one ruled row per course, value
+                                    right-aligned in tabular figures, the same
+                                    row idiom as the SERIES standings and the
+                                    GATE SPLITS table. The picker's single
+                                    ticker line gave three bests no spine; same
+                                    data, same fresh read every render, same
+                                    streak chip (#9375). */}
+                                <div className="w-60 border border-cyan-300/15 rounded-sm overflow-hidden text-[11px] tracking-[0.2em] font-bold">
+                                    <div className="px-2 py-0.5 text-[9px] tracking-[0.3em] text-cyan-200/50 bg-cyan-300/5 text-left">{mode === 'stunt' ? 'POINTS BOOK' : 'RECORD BOOK'}</div>
                                     {book.map(({ c, best, streak }) => (
-                                        <span key={c.key} className={`tabular-nums ${ttCourse.key === c.key ? 'text-yellow-200' : 'text-cyan-200/55'}`}>
-                                            {`${c.name} ${best == null ? '—' : mode === 'stunt' ? best : fmtBest(best)}`}
-                                            {/* #9375: the streak reads on the ledger — consecutive
-                                                records get an emerald chip, the way WR64's book
-                                                carried the improvement, not just the time. */}
-                                            {streak >= 2 && (
-                                                <span data-tt-streak={c.key} className="ml-1 px-1 rounded bg-emerald-300/20 text-emerald-200 font-black">{`×${streak}`}</span>
-                                            )}
-                                        </span>
+                                        <div key={c.key} className={`flex items-baseline justify-between gap-2 px-2 py-0.5 tabular-nums border-t border-cyan-300/10 ${ttCourse.key === c.key ? 'text-yellow-200 bg-yellow-300/5' : 'text-cyan-200/55'}`}>
+                                            <span>
+                                                {c.name}
+                                                {/* #9375: the streak reads on the ledger — consecutive
+                                                    records get an emerald chip, the way WR64's book
+                                                    carried the improvement, not just the time. */}
+                                                {streak >= 2 && (
+                                                    <span data-tt-streak={c.key} className="ml-1 px-1 rounded bg-emerald-300/20 text-emerald-200 font-black">{`×${streak}`}</span>
+                                                )}
+                                            </span>
+                                            <span>{best == null ? '—' : mode === 'stunt' ? best : fmtBest(best)}</span>
+                                        </div>
                                     ))}
                                 </div>
                                 {mode === 'time' && (
@@ -4150,15 +4161,43 @@ const TidalRushGame = () => {
                         /* #10438 STUNT MODE: WR64's points sheet — the run named,
                            the points big, the record in the trials' language with
                            points going UP (+N OVER YOUR BEST, no ▼margin: a
-                           stunt record is a number climbed, not a time shaved). */
+                           stunt record is a number climbed, not a time shaved).
+                           #10568: the sheet celebrates at play distance. The
+                           record pill borrows the trials' ceremony (slam-in,
+                           splash ring, droplet fan — the tt-* keyframes live
+                           inside the TT branch's own <style> and do not exist
+                           here, so this sheet carries its own named copies);
+                           the horn — the law that ends the run — gets a rubber
+                           stamp, pressed once as the sheet opens. Presentation
+                           only: settleStunt, the book law and the rematch
+                           contract are untouched. */
                         <>
-                            <h2 className="text-4xl font-black mb-1 text-yellow-300">STUNT</h2>
+                            <style>{`@keyframes stunt-rec { 0%, 100% { background: rgba(52, 211, 153, 0.15) } 50% { background: rgba(52, 211, 153, 0.32) } }
+@keyframes stunt-rec-slam { 0% { transform: scale(2.3); opacity: 0 } 60% { transform: scale(0.92); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+@keyframes stunt-drop { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.95 } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.3); opacity: 0 } }
+@keyframes stunt-ring { 0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.8 } 100% { transform: translate(-50%, -50%) scale(1.7); opacity: 0 } }
+@keyframes stunt-stamp { 0% { transform: rotate(-14deg) scale(2.4); opacity: 0 } 60% { transform: rotate(-8deg) scale(0.94); opacity: 1 } 100% { transform: rotate(-8deg) scale(1); opacity: 1 } }`}</style>
+                            <div className="relative flex items-center gap-3 mb-1">
+                                <h2 className="text-4xl font-black text-yellow-300">STUNT</h2>
+                                <span data-stunt-stamp className="px-2 py-0.5 border-2 border-amber-300/70 rounded-sm text-amber-300/90 text-[11px] font-black tracking-[0.25em]" style={{ animation: 'stunt-stamp 0.45s cubic-bezier(0.19, 1.5, 0.32, 1.1) 0.35s 1 both' }}>
+                                    HORN BLOWN
+                                </span>
+                            </div>
                             <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`${result.stunt.name} · FIXED COURSE · ${result.stunt.clock}s · POINTS`}</p>
                             <p className="text-3xl font-black tabular-nums mb-3" style={{ textShadow: '2px 2px 0 #000' }}>{result.stunt.pts}</p>
                             {result.stunt.record ? (
-                                <p className="px-3 py-1 rounded text-sm font-black tracking-[0.2em] text-emerald-200 bg-emerald-300/15 mb-3">
-                                    {result.stunt.prev == null ? 'NEW RECORD — FIRST RUN ON THIS MACHINE' : `NEW RECORD · +${result.stunt.pts - result.stunt.prev} OVER YOUR BEST`}
-                                </p>
+                                <div className="relative mb-3">
+                                    <div data-stunt-burst className="pointer-events-none absolute inset-0" aria-hidden="true">
+                                        <span className="absolute left-1/2 top-1/2 h-10 w-24 rounded-full border border-emerald-300/60" style={{ animation: 'stunt-ring 0.7s ease-out 0.15s 1 both' }} />
+                                        {Array.from({ length: TT_DROPS }, (_, i) => {
+                                            const d = ttDrop(i)
+                                            return <span key={i} className="absolute left-1/2 top-1/2 rounded-full bg-emerald-200" style={{ width: d.size, height: d.size, animation: `stunt-drop 0.65s ease-out ${d.delay}s 1 both`, '--dx': d.dx, '--dy': d.dy }} />
+                                        })}
+                                    </div>
+                                    <p className="relative px-3 py-1 rounded text-sm font-black tracking-[0.2em] text-emerald-200" style={{ animation: 'stunt-rec-slam 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) 1 both, stunt-rec 0.8s ease-in-out 2 0.5s' }}>
+                                        {result.stunt.prev == null ? 'NEW RECORD — FIRST RUN ON THIS MACHINE' : `NEW RECORD · +${result.stunt.pts - result.stunt.prev} OVER YOUR BEST`}
+                                    </p>
+                                </div>
                             ) : (
                                 <p className="text-sm text-cyan-200/80 mb-3">{`BEST ${result.stunt.prev} · YOU ${result.stunt.pts}`}</p>
                             )}
