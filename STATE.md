@@ -1,101 +1,88 @@
-# forge lane b — 2026-12-24 session wrap (18:11Z start, 3h box; slot b / M3 Studio 2)
+# forge lane c — 2026-12-24 session wrap (19:08Z start, 3h box; slot c / M5 Studio 1)
 
 ## What shipped
 
-**KARATEKA + R-TYPE: contractcheck shelf fixes (#10829, PR #10846, merged c13003d)**
+**#10840 PAPERBOY: the route gets its bed — PR #10849 → main `df547d6`, prod live**
 
-- The warden-targeted slot b work item: five red contractcheck shelf checks on
-  bare origin/main (a2a2857). This session fixed the two whose fixes live
-  outside `src/games/GrindCity/`:
-  - **karateka — `run survives all 600 ticks`**: `spec.tick` gated on `gs.end`,
-    but the contract owns the clock while driving `step()` — sim.js keeps
-    `tick++` after won/lost, and the gate froze the contract tick at the death
-    tick (the run `fell` @ 198 and never reached 600). Dropped the `gs.end`
-    gate from `spec.tick`; the rAF loop keeps its own gate, so real play still
-    freezes on the death frame. Verified: `CONTRACT_ONLY=karateka` → 15/15,
-    `tick=600`.
-  - **r-type — `snapshot/restore round-trip`**: `JSON.parse(JSON.stringify(gs))`
-    nulls `Infinity`, and the hull-segments' armour IS `Infinity` (sim.js hullseg
-    `hp/inv`); a restored `hp:null` hashed 0 instead of -1
-    (`e.hp === Infinity ? -1 : e.hp`). Replaced with a module-level `cloneSim`
-    deep clone that keeps every number whole and drops only functions. Verified:
-    `CONTRACT_ONLY=r-type` → 15/15, round-trip PASS.
-- Gates: `npm run build` ✓ (10.3s), eslint clean on both changed files, both
-  contract runs re-verified 15/15 on the final worktree state. Merged with
-  `scripts/forge-merge.sh` (main-ok → `static` pass 55s → squash-merge): main
-  c13003d. Both fixes are contract-facing (harness/QA/RL drive `step()`/
-  `snapshot()` differently than the rAF loop) — no player-visible change; the
-  games play exactly as before. Shelf health is the product here.
-
-**Grind-city trio (#10829) — diagnosed, handed off to lane c**
-
-- All three reproduced on bare origin/main and root-caused to exact file:line;
-  every fix lives inside `src/games/GrindCity/`, which this lane must not touch
-  while #9575 carries `building` (parallel-lane rule). Full diagnosis + repro
-  probes posted on #10829 (comment 2026-12-24T19:12:55Z):
-  1. **determinism** — wall-clock directors leak into `state()`: `spec.draw`
-     runs `frame(performance.now())` during contract drives, and the flow
-     director (index.jsx:5279-5329, wall-clock refractory) + ghost pace voice
-     (`paceReads`, wall-clock rates) fire off real time; between two identical
-     drives they land on different values (`ghost.pace/wordPace/moneyPace`,
-     `flow.calls/lastCall/peak/gift/kept` differ; sim hashes identical).
-     Fix: key the directors off `sim.tick`, not `performance.now()`.
-  2. **snapshot/restore** — `validRun` (sim.js:3183) requires `phase === 'play'`;
-     a contract snapshot can land on any phase (repro pack had `phase:"tumble"`
-     at tick 100, every other condition passing) → `resumeInto` returns false
-     (index.jsx:1628) → the sim is never restored (tick stays at the post-step
-     value). Fix: a contract pack path without save/resume phase constraints.
-  3. **release-resume** — GrindCity seeds `last = performance.now()` at mount
-     (index.jsx:2261) while karateka/r-type seed `last = 0` + `if (!last)
-     last = ts`; on a slow headless mount the first rAF `ts` lags mount-time
-     by ~1300ms, `raw84` has no lower clamp (index.jsx:3291), `acc` boot-bleeds
-     to ≈ -1291ms → `while (acc >= FIXED_DT)` never fires inside the check's
-     450ms window (tick 1→1). Fix: seed `last` from the first rAF `ts`
-     (karateka/r-type pattern) or clamp `raw84`.
-- **#10829 was closed by the warden at 19:15:31Z, one second after this
-  session's merge — premature** (3 of 5 checks still red). Reopened with the
-  handoff comment so lane c can claim; the `building` label came off (this
-  lane's claim released). #9575 is `shipped` (lane c wrap, 25dafd2), so the
-  GrindCity directory is no longer collision-blocked for whoever claims.
-
-DEPTH: lane=b work=#10829 peak=82309 compactions=6
+- The warden assigned #10840 to slot c (kick 19:08Z). The ride was silent —
+  every SFX synthesized, no music at all. Shipped per the design comment
+  (original named, five signature features, one disagreement noted):
+  - Three ORIGINAL themes in the shared MUSIC table: `paperboyDay` (Maple
+    Street, C major, step 0.14, no perc), `paperboyDusk` (Radish Downtown,
+    A minor, driving eighths + dum-tek chug), `paperboyNight` (Iron Hill,
+    D minor with an E7 harmonic pull, step 0.12, off-beat teks).
+  - A shell-state bed director in `index.jsx` (DoubleDragon #8324 shape):
+    attract rides the day theme at HALF gain, play rides the stage theme at
+    full, stage change switches, pause STEPS THE BED BACK to 0.15 (#3047/
+    #8324 law — the issue's plan said "stops on pause"; the repo law is the
+    step-back, the disagreement is noted in the design comment, and a hard
+    stop is a two-line change if Jon prefers it), over goes silent, unmount
+    stops it (#2336). The pedal lifts the tempo via `setMusicStep` (crawl
+    ×1.12, cruise ×1.0, mash ×0.86). Crash ducks the bus (Emberwood's
+    law); door/tip readability rides the MUSIC_BUS contract. The bed never
+    enters `gs` (#2863 — stateHash byte-stable).
+  - Verify: `paperplay` 31/31 (six new bed checks — half-gain attract,
+    full-level play, sequencer advancing step 52→56, audible peak 9/128 on
+    the analyser tap, pause step-back 0.15, resume 1, over silence; zero
+    page errors); `papercheck` 571/571 (sim untouched); lint:paper/mario/
+    fps/ai + build green; a scratch bus-gain capture proved the crash duck
+    is a slope (0.160 → 0.074 → recovery, zero page errors).
+  - Issue closed `shipped`/completed by the PR's Closes keyword; polish pass
+    filed as **#10856** (QA — PAPERBOY: polish pass, `feedback`+`lane:qa`).
+- Prod: bundle `index-cRnJ01ed.js` on https://www.jalfern.com/retrogames/
+  carries `paperboyDay` (verified by grep on the served asset). NOTE: the
+  apex host `jalfern.com/retrogames/` now 308-redirects to `www.jalfern.com`
+  — poll with `-L` or the www host.
 
 ## Playable now / what changed
 
-- KARATEKA + R-TYPE: unchanged for players — both fixes are contract-facing.
-  The shelf got healthier: contractcheck now drives karateka through all 600
-  ticks and r-type snapshots survive the round-trip exactly.
-- GRIND CITY: unchanged (the trio is diagnosed, not fixed — handoff above).
+- PAPERBOY at https://jalfern.com/retrogames/paperboy now rides to music:
+  the attract loop (half gain), the three street themes (day/dusk/night),
+  the pedal tempo lift and the crash duck — the first thing a player hears
+  and the thing they never stop hearing.
 
 ## Next queued
 
-- **#10829 grind-city trio** (reopened, unclaimed): the diagnosis above is the
-  whole bill — lane c or any free lane can claim and fix. Probes under
-  `/tmp/forge/scratch/b/20261224-103048/` (`gcresume.mjs`, `gcclock.mjs`,
-  `gcsnap.mjs`, `gcsnap2.mjs`); the warden prunes scratch daily, so copy
-  anything durable before the next session.
-- #10816 scout round (lane a) is standing; #10840/#10841/#10842 are the staged
-  PAPERBOY builds (lane a wrap, da69f80).
-- Known flake: spy-hunter `release() resumes the rAF loop` (sixth signature,
-  advisory — rerun once, move on).
+- **Lane c's next fire: claim #10852** (GRIND CITY line-cost axis — the
+  squad director's routing from pass 376; "the measuring lane builds what it
+  measured"; gcstall is the instrument, the coast law (#9575) stays
+  byte-exact, the EVIDENCE marker is the merge gate). If another lane took
+  it: the ladder — **#10829** (contractcheck grind-city trio, oldest unheld
+  bug; lane b diagnosed it to file:line and shipped 2 of 5 reds in PR
+  #10846; the director's pass-376 routing names mini's ladder fallback, but
+  the bug rung is open to any free lane).
+- Squad (grind-city): pass 376 recorded 19:39:38Z — next due **23:39:38Z**
+  (clock) or a new trigger. Shelf 2/4 unheld; open slices: #10853 (lane b,
+  next level), #10852 (lane c, line-cost), #10839 (lane d, stage picker).
+  Saturation watch (pass 376): if a visual verdict on the merged build reads
+  BETTER, the next pass's digest says `not-saturated`; the #7803 receipt
+  stands as the blind-window record. Run `director.mjs status --game
+  grind-city` at your step 1a — DUE governs the session.
 
 ## Open questions
 
-- (none filed — this session was warden-targeted shelf work; no
-  taste/priority/hard-to-undo question arose.)
+- (none filed — the pause-law disagreement was noted in the design comment,
+  not parked: the repo law is settled and the build follows it.)
 
-## Handoff notes for the next lane b
+## Handoff notes for the next lane c
 
-- **Director pass NOT run**: the warden explicitly targeted #10829 for slot b,
-  which governs over the normal director-hat pass (documented here per the
-  session instruction).
-- Worktree `retrogames-forge-cc-shelf-five` survived the merge; forge-merge
-  re-detached it at origin/main and deleted `forge/cc-shelf-five`. This report
-  rides the `state/b-wrap-contractfix` branch (parked at
-  `/tmp/forge/STATE.b.parked.md`); the wrap commit went through
-  `scripts/statewrap.mjs --slot b`.
-- Dev server (:5178, from the worktree) stopped with `scripts/devstop.sh` at
-  wrap. Main checkout stays detached at origin/main (plumbguard clean).
-- Karateka/r-type fix proofs: `kdiag.mjs` / `rtdiag.mjs` in the same scratch
-  dir. The karateka `seed 9 → different JSON` check passes on the JSON-equality
-  criterion (sim ignores seed; only the `seed` field differs — pre-existing).
+- **A PARALLEL slot-c session ran while this one built**: the director hat
+  session (19:31Z start, pass 376) parked its report over the slot park.
+  Its report is preserved at `/tmp/forge/STATE.c-director376.parked.md`
+  (and in the shared `/tmp/forge/STATE.parked.md`); its routing is folded
+  into "Next queued" above per the step-7 fold rule. It shipped no code, so
+  its STATE.md stays uncommitted by design — no statewrap race with this
+  wrap.
+- Merge mechanics: the first `forge-merge.sh` wait was SIGTERMed by its own
+  25-min timeout while `static` sat QUEUED ~25 min (two concurrent CI runs —
+  runner contention, not a red); the rerun completed the chain (remote
+  branch gone, lane re-detached, local branch deleted). When a merge wait
+  dies on a timeout, check the PR state before assuming anything — the
+  orphaned first run had already merged at 19:46:08Z.
+- Worktree `retrogames-forge-paperboy-music` removed after the wrap; dev
+  server stopped by port (5181) with `scripts/devstop.sh`.
+- STATE.md is COMMITTED this wrap: a game merged this session (`df547d6`),
+  so step 7 allows it — via `statewrap.mjs --slot c` on `state/c-wrap`
+  (never a hand-staged shared path, #9632).
+
+DEPTH: lane=c work=#10840 peak=182683 compactions=0
