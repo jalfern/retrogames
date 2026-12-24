@@ -27,7 +27,7 @@ const ok = (cond, name, detail = '') => {
     else { fails++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const { ROUNDS, COLS, DIRT_TOP, DIRT_BOT, AIR_TOP, layerOf } = await import('../src/games/DigDug/levels.js')
+const { ROUNDS, COLS, DIRT_TOP, DIRT_BOT, AIR_TOP, layerOf, FIELD_Y0, VEG_TABLE, VEG_WINDOW } = await import('../src/games/DigDug/levels.js')
 
 async function fresh() {
     const sim = await import(`../src/games/DigDug/sim.js?c=${Date.now()}`)
@@ -193,6 +193,46 @@ function rig(p, o, row, pcol, ocol) {
     let died = false
     for (let i = 0; i < 5 && !died; i++) { died = gs.events.some((ev) => ev.type === 'death'); step(gs, {}); died = died || gs.events.some((ev) => ev.type === 'death'); gs.events.length = 0 }
     ok(died, 'touching a solid enemy is fatal')
+}
+
+// ---------------------------------------------------------- bonus layer ----
+console.log('bonus layer')
+{
+    const gs = S.makeGame(0)
+    gs.rocksDropped = 2
+    S.step(gs, {})
+    ok(gs.veggies.every((v) => v.live && v.ttl === S.CFG.veggieTtl), 'two rocks sprout the veggies with a timer')
+    ok(gs.veggies.every((v) => VEG_TABLE.some((t) => t.kind === v.kind && t.pts === v.pts)), 'every veggie carries a table kind and its points')
+    ok(gs.veggies.every((v) => {
+        const [lo, hi] = VEG_WINDOW(0)
+        const i = VEG_TABLE.findIndex((t) => t.kind === v.kind)
+        return i >= lo && i <= hi
+    }), 'round 0 stays inside the documented low window')
+    const again = S.makeGame(0)
+    again.rocksDropped = 2
+    S.step(again, {})
+    ok(again.veggies.every((v, i) => v.kind === gs.veggies[i].kind && v.pts === gs.veggies[i].pts), 'the kind spread is seeded, not random')
+    // expiry: an untouched veggie leaves. The world stays safe for the run:
+    // no respawn, and twelve ticks cannot reach the player from the spawn corners
+    const v = gs.veggies[0]
+    v.ttl = 4
+    gs.respawnT = 1e9
+    let gone = false
+    for (let t = 0; t < 12 && !gone; t++) {
+        S.step(gs, {})
+        gone = gs.events.some((ev) => ev.type === 'veggieGone' && ev.id === v.id)
+        gs.events.length = 0
+    }
+    ok(gone && !v.live, 'an untouched veggie expires')
+    // taking one pays the table value, not a flat rate
+    const g2 = S.makeGame(0)
+    g2.rocksDropped = 2
+    S.step(g2, {})
+    const w = g2.veggies[0]
+    g2.player.x = w.col * S.CELL + S.CELL / 2
+    g2.player.y = FIELD_Y0 + w.row * S.CELL + S.CELL / 2
+    S.step(g2, {})
+    ok(g2.events.some((ev) => ev.type === 'veggie' && ev.pts === w.pts) && w.taken, 'taking a veggie pays its own table points')
 }
 
 // ----------------------------------------------------------------- pilot ----

@@ -75,3 +75,23 @@ export const PUMP_POINTS = {
 }
 export const ROCK_BASE = 300 // per enemy: ROCK_BASE * (layer+1) * how-many-this-rock-crushed
 export const ROUND_BONUS = (round) => 1000 * (round + 1)
+
+// The original's bonus ladder. Documented: Internet Archive's arcade_digdug
+// page — "the most points attainable from a single bonus fruit (or vegetable)
+// is 8000 from the pineapple, which appears in every round of the game from
+// the seventeenth round onwards"; the rest of the table is the classic score
+// table (MobyGames). The two-rock items pay by kind, and the window per round
+// gates the high tiers. Only the 8000-at-17 gate is documented; the mid
+// windows are a calibration choice (README honest-gaps notes it).
+export const VEG_TABLE = [
+    { kind: 'garlic', pts: 200 },
+    { kind: 'turnip', pts: 300 },
+    { kind: 'pork', pts: 500 },
+    { kind: 'eggplant', pts: 600 },
+    { kind: 'grasshopper', pts: 700 },
+    { kind: 'rooster', pts: 800 },
+    { kind: 'pig', pts: 1000 },
+    { kind: 'apple', pts: 2000 },
+    { kind: 'pineapple', pts: 8000 },
+]
+export const VEG_WINDOW = (round) => (round >= 17 ? [0, 8] : round >= 9 ? [2, 7] : [0, 4])

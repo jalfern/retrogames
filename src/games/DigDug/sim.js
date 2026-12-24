@@ -22,6 +22,7 @@
 import {
     CELL, COLS, ROWS, W, H, HUD_ROW, AIR_TOP, AIR_BOT, DIRT_TOP, DIRT_BOT,
     FLOOR_ROW, FIELD_Y0, LAYERS, layerOf, ROUNDS, PUMP_POINTS, ROCK_BASE, ROUND_BONUS,
+    VEG_TABLE, VEG_WINDOW,
 } from './levels.js'
 
 export { W, H, CELL, COLS, ROWS, LAYERS, layerOf }
@@ -38,6 +39,7 @@ export const CFG = {
     respawn: 240, cornerExit: 30,
     deathFreeze: 90, roundPause: 120,
     maxLives: 5, extraLife: 10000,
+    veggieTtl: 600, veggieWarn: 120, // the original's items vanish if unreached
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
@@ -92,7 +94,10 @@ function startRound(gs, round) {
     gs.phaseT = 0
     buildGrid(gs)
     gs.rocks = R.rocks.map((k) => ({ id: gs._nextId++, col: k.col, row: k.row, y: cy(k.row), state: 'held', vy: 0, squash: 0 }))
-    gs.veggies = R.vegSpots.map((v, i) => ({ id: gs._nextId++, col: v.col, row: v.row, spot: i, live: false, bob: i * 7 }))
+    gs.veggies = R.vegSpots.map((v, i) => {
+        const k = VEG_TABLE[vegKind(gs.seed, i, gs.round)]
+        return { id: gs._nextId++, col: v.col, row: v.row, spot: i, live: false, taken: false, gone: false, ttl: 0, kind: k.kind, pts: k.pts, bob: i * 7 }
+    })
     gs.queue = R.comp.slice()
     const rot = seedRot(gs.seed)
     gs.enemies = []
@@ -100,6 +105,12 @@ function startRound(gs, round) {
     gs.respawnT = CFG.respawn; gs.escapeT = 0
     gs.player = { x: cx(9), y: cy(AIR_BOT), dir: [1, 0], digT: 0, moving: false, deadT: 0 }
     gs.harpoon = null
+}
+
+// which bonus item a spot carries this round: seeded, inside the round's window
+function vegKind(seed, spot, round) {
+    const [lo, hi] = VEG_WINDOW(round)
+    return lo + (fnv(`${seed}:veg:${spot}`) >>> 0) % (hi - lo + 1)
 }
 
 function seedRot(seed) {
@@ -458,18 +469,21 @@ function updateRocks(gs) {
             if (k.squash > 0) k.squash--
         }
     }
-    // veggies sprout after two rocks
-    if (gs.rocksDropped >= 2) {
-        for (const v of gs.veggies) {
-            if (!v.live) { v.live = true; gs.events.push({ type: 'veggieSpawn', id: v.id, col: v.col, row: v.row }) }
+    // veggies sprout after two rocks — and leave again: the original's bonus
+    // items must be reached before they disappear (Internet Archive). The
+    // sprout runs after the live loop so the timer starts on the next tick.
+    for (const v of gs.veggies) {
+        if (!v.live || v.taken) continue
+        if (--v.ttl <= 0) { v.live = false; v.gone = true; gs.events.push({ type: 'veggieGone', id: v.id }); continue }
+        if (colOf(gs.player.x) === v.col && rowOf(gs.player.y) === v.row) {
+            v.taken = true
+            addScore(gs, v.pts, { kind: 'veggie' })
+            gs.events.push({ type: 'veggie', id: v.id, pts: v.pts })
         }
     }
-    for (const v of gs.veggies) {
-        if (v.live && !v.taken && colOf(gs.player.x) === v.col && rowOf(gs.player.y) === v.row) {
-            v.taken = true
-            const pts = 300 + gs.round * 100
-            addScore(gs, pts, { kind: 'veggie' })
-            gs.events.push({ type: 'veggie', id: v.id, pts })
+    if (gs.rocksDropped >= 2) {
+        for (const v of gs.veggies) {
+            if (!v.live && !v.gone) { v.live = true; v.ttl = CFG.veggieTtl; gs.events.push({ type: 'veggieSpawn', id: v.id, col: v.col, row: v.row, kind: v.kind, pts: v.pts }) }
         }
     }
 }
@@ -541,7 +555,10 @@ function startRoundFresh(gs) {
     const R = ROUNDS[gs.round]
     buildGrid(gs)
     gs.rocks = R.rocks.map((k) => ({ id: gs._nextId++, col: k.col, row: k.row, y: cy(k.row), state: 'held', vy: 0, squash: 0 }))
-    gs.veggies = R.vegSpots.map((v, i) => ({ id: gs._nextId++, col: v.col, row: v.row, spot: i, live: false, bob: i * 7 }))
+    gs.veggies = R.vegSpots.map((v, i) => {
+        const k = VEG_TABLE[vegKind(gs.seed, i, gs.round)]
+        return { id: gs._nextId++, col: v.col, row: v.row, spot: i, live: false, taken: false, gone: false, ttl: 0, kind: k.kind, pts: k.pts, bob: i * 7 }
+    })
     gs.queue = R.comp.slice()
     gs.enemies = []
     const rot = seedRot(gs.seed)
@@ -597,7 +614,7 @@ export function stateHash(gs) {
         gs.harpoon ? `${gs.harpoon.state}${gs.harpoon.attached || 0}${gs.harpoon.len.toFixed(1)}` : '-',
         ...gs.enemies.map((e) => `${e.id}${e.kind}${e.state}${e.x.toFixed(2)},${e.y.toFixed(2)},s${e.stage}${e.ghost ? 'g' : ''}${e.flee ? 'f' : ''}`),
         ...gs.rocks.map((k) => `${k.id}${k.state}${k.y.toFixed(1)}`),
-        ...gs.veggies.map((v) => `${v.id}${v.live ? 1 : 0}${v.taken ? 1 : 0}`),
+        ...gs.veggies.map((v) => `${v.id}${v.live ? 1 : 0}${v.taken ? 1 : 0}${v.ttl}`),
     ]
     return fnv(parts.join('|'))
 }

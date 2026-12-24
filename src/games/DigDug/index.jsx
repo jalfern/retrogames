@@ -18,7 +18,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { W, H, CELL, COLS, AIR_TOP, DIRT_TOP, DIRT_BOT, FLOOR_ROW, FIELD_Y0, LAYERS, layerOf, ROUNDS } from './levels.js'
-import { makeGame, step, stateHash } from './sim.js'
+import { makeGame, step, stateHash, CFG } from './sim.js'
 import { plan, decide } from './planner.js'
 
 const SIM_MS = 1000 / 60
@@ -86,6 +86,7 @@ const DigDugGame = () => {
                 // landing: low rumble under a debris noise bed, not one tone
                 else if (e.type === 'rockLand') { shake = 6; audioController.playNoise(0.22, 0.1); audioController.playTone(55, 0.26, 'sine', 0.1) }
                 else if (e.type === 'veggieSpawn') audioController.playSweep(520, 980, 0.2, 'triangle', 0.06)
+                else if (e.type === 'veggieGone') audioController.playSweep(520, 160, 0.22, 'sine', 0.05)
                 // pickup jingle: rising three, not one sweep
                 else if (e.type === 'veggie') { say(`VEGGIE +${e.pts}`); pop(e.col * CELL + 8, FIELD_Y0 + e.row * CELL + 8, `+${e.pts}`); audioController.playTone(660, 0.08, 'square', 0.07); audioController.playTone(880, 0.08, 'square', 0.07, 0.08); audioController.playTone(1100, 0.14, 'square', 0.07, 0.16) }
                 else if (e.type === 'fire') audioController.playNoise(0.3, 0.05)
@@ -348,6 +349,9 @@ const DigDugGame = () => {
         }
         const drawVeggie = (v) => {
             if (!v.live || v.taken) return
+            // last two seconds blink — the original's items simply vanish;
+            // the blink is the warning, not a clock
+            if (v.ttl <= CFG.veggieWarn && (gs.tick >> 3) % 2 === 0) return
             const x = cx(v.col), y = cy(v.row) + Math.sin((gs.tick + v.bob * 9) / 22)
             ctx.fillStyle = '#ff8a3f'
             ctx.beginPath(); ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y - 4); ctx.lineTo(x, y + 7); ctx.closePath(); ctx.fill()
@@ -703,7 +707,7 @@ const DigDugGame = () => {
                     player: { x: gs.player.x, y: gs.player.y, deadT: gs.player.deadT, moving: gs.player.moving },
                     enemies: gs.enemies.map((e) => ({ kind: e.kind, x: e.x, y: e.y, stage: e.stage, ghost: e.ghost, flee: e.flee })),
                     rocks: gs.rocks.map((k) => ({ col: k.col, state: k.state })),
-                    veggies: gs.veggies.map((v) => ({ col: v.col, row: v.row, live: v.live, taken: !!v.taken })),
+                    veggies: gs.veggies.map((v) => ({ col: v.col, row: v.row, live: v.live, taken: !!v.taken, ttl: v.ttl, kind: v.kind, pts: v.pts })),
                     end: gs.end,
                 }),
                 gameTime: () => gs.tick / 60,
