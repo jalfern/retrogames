@@ -3764,12 +3764,26 @@ const TidalRushGame = () => {
                     </div>
                     <div ref={setHud('pop')} data-hud="pop" className="mt-2 text-xl font-black text-cyan-200 transition-opacity duration-300 max-w-[50vw] break-words" style={{ opacity: 0, textShadow: '0 0 14px #08f, 2px 2px 0 #000' }} />
                     <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-yellow-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
-                    {/* #6785: the airborne verb cue — lights with the chip, never lies about real air */}
-                    <div ref={setHud('airHint')} className="mt-1 font-mono text-[10px] tracking-[0.15em] text-amber-200 border border-amber-300/40 bg-black/70 rounded px-3 py-1 leading-snug max-w-[88vw] transition-opacity duration-150" style={{ opacity: 0 }}>
+                    {/* #6785: the airborne verb cue — lights with the chip, never lies about real air.
+                        #10755: on a SHORT viewport the flow seat (under the AIR chip, y169-206 at
+                        390px) shares the middle strip with the padLift-lifted stack (y151-194) and
+                        spills onto the pad's top edge — measured at 844x390 and 568x320. Short
+                        viewports seat the box in the sky corner instead: out of flow (absolute at
+                        the band's top edge, under the docked type chip), left-aligned with the
+                        score column, compacted to fit between the chip row (bottom ~33) and the
+                        score column (top 84) with the 8px law on both sides. The AIR chip stays in
+                        flow — it never touches the boost bar (y149-165 vs 182-194). The sprint
+                        bar's lifted position is untouched (#10755's law); tall viewports keep the
+                        flow byte-for-byte (the media query never fires). Render-only: the sim, the
+                        laws and the hash never see a className. */}
+                    <div ref={setHud('airHint')} className="mt-1 font-mono text-[10px] tracking-[0.15em] text-amber-200 border border-amber-300/40 bg-black/70 rounded px-3 py-1 leading-snug max-w-[88vw] transition-opacity duration-150 [@media(max-height:500px)]:absolute [@media(max-height:500px)]:top-0 [@media(max-height:500px)]:left-3 [@media(max-height:500px)]:mt-0 [@media(max-height:500px)]:text-[9px] [@media(max-height:500px)]:leading-tight [@media(max-height:500px)]:py-0.5" style={{ opacity: 0 }}>
                         <div>BRAKE = BACK FLIP</div>
                         <div>BRAKE + GAS = HANDSTAND</div>
                     </div>
-                    <div ref={setHud('coach')} className="mt-2 text-[11px] font-mono tracking-widest text-amber-200 border border-amber-300/40 bg-black/70 rounded px-3 py-1 transition-opacity duration-300" style={{ opacity: 0 }} />
+                    {/* #10755: with the hint seated out of flow on short viewports, the coach line
+                        would slide up into the stack band (y173-198 vs the stack's 151-194); mt-12
+                        keeps it at its former pad-edge seat (~y213) — where it has always ridden. */}
+                    <div ref={setHud('coach')} className="mt-2 text-[11px] font-mono tracking-widest text-amber-200 border border-amber-300/40 bg-black/70 rounded px-3 py-1 transition-opacity duration-300 [@media(max-height:500px)]:mt-12" style={{ opacity: 0 }} />
                 </div>
                 {/* #8978 scout round: on a SHORT viewport (landscape phone,
                     390 px tall) the column — dots row over a text-8xl GO —
