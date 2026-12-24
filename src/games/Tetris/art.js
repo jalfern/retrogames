@@ -158,6 +158,31 @@ const MARQUEE_PIECES = [
     { id: 4, cells: [[0, 0], [1, 0], [1, 1], [2, 1]] },   // S — 3 rows
 ]
 
+// #10619 art pass: the frame's void gets one environment step. The contact-
+// sheet comparison showed this frame as the flattest rectangle on the shelf —
+// uniform #000 edge to edge with texture only inside the well. A pre-baked
+// phosphor falloff centred on the well gives the margins a barely-there light
+// and the corners settle to true black: the same law as the well lattice
+// (#5604) — texture, not a second palette. The well interior is painted over
+// this (black fill + lattice), so the field still reads black at a glance and
+// the lattice's contrast is untouched. Baked once, blitted per frame.
+let AMBIENCE = null
+export function frameAmbience(ctx, w, h, cx, cy) {
+    if (!AMBIENCE) {
+        AMBIENCE = document.createElement('canvas')
+        AMBIENCE.width = w
+        AMBIENCE.height = h
+        const g = AMBIENCE.getContext('2d')
+        const grad = g.createRadialGradient(cx, cy, 24, cx, cy, 168)
+        grad.addColorStop(0, 'rgba(22,22,22,1)')
+        grad.addColorStop(0.5, 'rgba(13,13,13,0.6)')
+        grad.addColorStop(1, 'rgba(0,0,0,0)')
+        g.fillStyle = grad
+        g.fillRect(0, 0, w, h)
+    }
+    ctx.drawImage(AMBIENCE, 0, 0)
+}
+
 export function artColumn(ctx, x, y, h, t, s = 8) {
     const n = MARQUEE_PIECES.length
     // #8502: precompute each piece's slot — its own row height plus one

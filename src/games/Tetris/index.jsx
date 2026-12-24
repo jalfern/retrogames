@@ -25,7 +25,7 @@ import { choosePlan, driveInput, nextDemoLevel, DEMO_LEVELS } from './planner.js
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { musicStep } from './music.js'
-import { blockTile, text5, artColumn, cursorArrow, wellLattice } from './art.js'
+import { blockTile, text5, artColumn, cursorArrow, wellLattice, frameAmbience } from './art.js'
 
 const SIM_MS = FIXED_DT
 const W = 256, H = 240
@@ -356,6 +356,7 @@ const TetrisGame = () => {
             if (screenRef.current === 'type' || screenRef.current === 'level') { paintMenu(); return }
             ctx.fillStyle = '#000'
             ctx.fillRect(0, 0, W, H)
+            frameAmbience(ctx, W, H, FX + 5 * CELL, FY + 10 * CELL) // #10619: margin light, corners black
             const s = screenRef.current === 'play' || screenRef.current === 'over' ? gs : demo
             if (!s) return
             const t = s.tick
