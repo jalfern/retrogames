@@ -331,6 +331,14 @@
       "#10349"
     ]
   },
+  "Galaga": {
+    "last": "2026-12-24T12:05:00Z",
+    "found": 7,
+    "note": "scout (SCOUT GALAGA round 1, #10716, slot d): played as a player - attract on real keys, desktop run on arrows+Space (died like a player at 700 pts into an EMPTY Hall of Fame - the board only recorded wins), boss round under WATCH (flag+boss+bee formation, tractor beam at pt 726), dead run to the game-over screen, phone 390x844 (tap-to-start, FIRE tap fires: 4 fire events) and 844x390 landscape, zero pageerrors on every leg. Held against Namco 1981: found 7, one BUILT same session - the run ended at stage 3 with a win screen while the original's convoy loop never ends; now the stage scripts cycle and the stage counter climbs forever, death is the only ending and the board records every run (galactcheck 87/87 incl. the loop-turn pin). Remaining: no Challenging Stage (the original's stage 3/7/11 bonus mode - 40 ships, 10k perfect; the banner used to misname every stage after it), the hive never grows (max 2 divers forever vs the original's rising attacker count), no bonus ships at 20k+, rescue inverts the original (shoot your captive, not the boss that took it), no transforms past stage 3, roster/score table ours (no Butterfly tier).",
+    "issues": [
+      "#10716"
+    ]
+  },
   "MarbleRush": {
     "last": "2026-12-24T10:40:00Z",
     "found": 2,

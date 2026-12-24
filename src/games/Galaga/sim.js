@@ -52,7 +52,10 @@ const alive = (e) => e.state !== 'dead'
 
 export function makeGame(wave = 0) {
     const gs = {
-        tick: 0, pt: 0, wave, score: 0, lives: CFG.life,
+        // `stage` is the RUN's convoy counter (Namco 1981: the set of stage
+        // scripts repeats forever and the number keeps climbing — death is the
+        // only ending). `wave` is the script index and cycles; stage never does.
+        tick: 0, pt: 0, wave, stage: wave + 1, score: 0, lives: CFG.life,
         double: false, end: null, phase: 'banner', phaseT: CFG.banner,
         pending: null, events: [], shots: [], enemyShots: [], fallers: [],
         enemies: [], beamOwner: null, beamUsed: false, cap: null, escorts: [], kills: 0,
@@ -165,7 +168,9 @@ function commit(gs, e, act) {
     e.base = { x: sx, y: e.y }
 }
 
-const periodFor = (gs) => Math.max(CFG.diveMin, CFG.diveBase - gs.kills * CFG.divePerKill - gs.wave * CFG.divePerWave)
+// the dive clock ramps on the CLIMBING convoy counter, so the pressure keeps
+// building past the first loop (stage 1 ramps exactly as wave 0 always did)
+const periodFor = (gs) => Math.max(CFG.diveMin, CFG.diveBase - gs.kills * CFG.divePerKill - (gs.stage - 1) * CFG.divePerWave)
 
 function killEnemy(gs, e) {
     const diving = e.state === 'dive' || e.state === 'beam'
@@ -208,10 +213,13 @@ export function step(gs, input = {}) {
         gs.pending = null
         if (reason === 'dead' || gs.lives <= 0) { gs.end = 'dead'; return harvest(gs) }
         if (reason === 'clear') {
-            if (gs.wave + 1 >= 3) { gs.end = 'win'; gs.events.push({ type: 'win' }); return harvest(gs) }
-            gs.wave++
+            // THE CONVOY LOOP NEVER ENDS: the stage scripts cycle and the
+            // convoy counter climbs forever (the arcade's rule — a win screen
+            // after three stages was ours, never the original's).
+            gs.wave = (gs.wave + 1) % WAVES.length
+            gs.stage++
             startStage(gs, gs.wave)
-            gs.events.push({ type: 'stage', wave: gs.wave })
+            gs.events.push({ type: 'stage', wave: gs.wave, stage: gs.stage })
             return harvest(gs)
         }
         if (reason === 'capture') {
@@ -433,7 +441,7 @@ const STATE_IDX = { wait: 0, entry: 1, hold: 2, dive: 3, beam: 4, return: 5, car
 const PSTATE = { alive: 0, dead: 1, carried: 2 }
 
 export function stateHash(gs) {
-    const nums = [gs.tick, gs.pt, gs.wave, gs.score, gs.lives, gs.double ? 1 : 0, gs.phase === 'play' ? 1 : 0, gs.player.x, gs.player.y, PSTATE[gs.player.state]]
+    const nums = [gs.tick, gs.pt, gs.wave, gs.stage, gs.score, gs.lives, gs.double ? 1 : 0, gs.phase === 'play' ? 1 : 0, gs.player.x, gs.player.y, PSTATE[gs.player.state]]
     for (const e of gs.enemies) nums.push(STATE_IDX[e.state], Math.round(e.x * 8), Math.round(e.y * 8), e.hp)
     for (const b of gs.shots) nums.push(Math.round(b.x * 8), Math.round(b.y * 8))
     for (const b of gs.enemyShots) nums.push(Math.round(b.x * 8), Math.round(b.y * 8))

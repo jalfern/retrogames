@@ -32,7 +32,7 @@ The whole point of this title is the contract between the four modules:
 | File | Job | Who proves it |
 |------|-----|---------------|
 | `paths.js` | every enemy flight is a **named, sampled path** (`zig`, `swoop`, `loop`, `beam`, `carry`, `rejoin`, entries) | `galactcheck` PATH AUDIT — every path is sampled offline: continuity (step ≤ 9 px), entries land exactly on their slot, loops return to their anchor, one-ways exit the bottom |
-| `waves.js` | the three stages as scripts (`SWARM / BOSSES / GUARD`), formation math | audit + both harnesses |
+| `waves.js` | the stage scripts (`SWARM / BOSSES / GUARD`) — cycled forever by the convoy loop — and formation math | audit + both harnesses |
 | `sim.js` | one `step(gs, input)` — pure. Behavior tree `decide()` per enemy: **captive dives first → tractor beam (once/stage) → dive roster (max 2 divers)** | `galactcheck` LIVE AUDIT (same path audit re-run on the *actual* per-tick positions of a real run), TREE PINS, mutation suite |
 | `planner.js` | the autopilot: lane-margin dodging + lead-aim, **lateral only** (the fighter owns one band) | its proven run IS the attract-mode demo, replayed tick-for-tick through the real `step()` |
 
@@ -77,8 +77,56 @@ string, no blank faces, `drawText` box containment.
 - **Max 2 simultaneous divers** — pinned by a live-audit rule, and one of the
   four mutants (`diveMin=inf` must also make the audit *unable to observe any
   dive*, which is why the dive probe demands ≥3 dives before it can pass).
+- **The convoy loop never ends (Namco 1981, #10716).** The stage scripts cycle
+  and the run's stage counter climbs forever — "the set of four different
+  Stages repeats over and over", the arcade's rule; a win screen was ours,
+  never the original's. Death is the only ending, and the Hall of Fame records
+  every run's score. `galactcheck` pins the turn: four clears read wave=1
+  stage=5 (scripts cycle, the counter climbs) and no `win` ending exists.
 - The heist lesson holds: the frame catch-up is capped at **250 ms of world
   per frame**, so a slow runner slows the world instead of skipping it.
+
+## Honest gaps (scout round 1 — #10716, 2026-12-24, slot d)
+
+Played as a player: attract on real keys, a desktop run on arrows + Space
+(died like a player, 700 pts), the boss round under WATCH (flag + boss + bee
+formation, the tractor beam at pt 726), a dead run to the game-over screen,
+and the phone legs (390×844 tap-to-start with a FIRE tap that fires, 844×390
+landscape). Zero page errors on every leg. Held against Namco's GALAGA (1981)
+and the bar in docs/ART.md — what a player would notice is missing or wrong:
+
+1. **The run ended at stage three — BUILT (#10716).** The original's convoy
+   loop never ends: the stage set "repeats over and over" with faster, more
+   numerous attacks as it climbs. Ours showed a win screen after GUARD. The
+   scripts now cycle, the stage counter climbs forever, death is the only
+   ending, and the Hall of Fame records every run.
+2. **No Challenging Stage.** The original's stage 3 — and every fourth stage
+   after — is a bonus stage: 40 ships fly five groups of eight without ever
+   firing; a full group pays 1,000–3,000, all 40 pay 10,000, otherwise 100
+   per hit. Ours fields a third combat stage instead, and the banner used to
+   call every stage "CHALLENGING STAGE", spending the original's name for the
+   mode that is missing (it now reads `STAGE n`).
+3. **The hive never grows.** The original: "the number of attackers coming at
+   you at any one time … is gradually increased", with faster, trickier
+   patterns (crossfire, corner traps, circling up from behind). Ours commits
+   at most two divers on every stage forever — stage 6 plays like stage 1.
+   Pinned by design (Rules below); logged here as the feel gap it is.
+4. **No bonus ships.** The arcade awarded a bonus fighter at 20,000 points
+   (dip-switch dependent) and then every 60,000–80,000. Ours: lives come only
+   from rescue pods.
+5. **Rescue shoots your own fighter.** The original frees your captured
+   fighter by destroying the Boss Galaga that took it, while it dives with
+   yours; shooting the captured fighter itself loses it (500/1,000 pts, no
+   rescue). Ours inverts it: killing the captive drops the pod you catch for
+   the DOUBLE.
+6. **No transforms.** From stage 4 the original pulses a bee out of formation
+   into a three-ship bonus set (scorpions / stingrays / Galaxian flagships,
+   1,000/2,000/3,000 for the set). With the loop endless, stage 4+ exists and
+   the transform simply is not there.
+7. **The roster and score table are ours.** No Butterfly (Ulysses) tier
+   (80/160 in the original); our mid-tier boss pays 150/450 against the
+   original's 150/400/800/1600 escort ladder, and a captured fighter pays
+   100/200 against 500/1,000.
 
 ## Verify
 
