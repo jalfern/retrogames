@@ -1005,6 +1005,15 @@ const MarbleRushGame = () => {
             exposeGame({
                 id: 'marble-rush',
                 buttons: ['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y'],
+                // #7780/#10719 — one synchronous loop body per contract frame().
+                // Without this, frame() read back whatever the rAF loop last
+                // drew: a driver that reset+stepped+read in one burst saw stale
+                // mesh/readout state (the ghost section raced the render loop —
+                // `await` on a sync value never yields to rAF, so DOM fields
+                // updated only inside draw() stayed one frame behind). The
+                // visual half of the loop body is draw() + render; the sim
+                // half is tick.
+                draw: () => { draw(); renderer.render(scene, camera) },
                 reset: (seed) => {
                     gs = makeGame(seed >>> 0, gs.stageIdx)
                     buildStageArt(gs.stageIdx)
