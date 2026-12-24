@@ -73,10 +73,13 @@ player actually gets, in plain Node.
   original's ground holes; the last survivor's corner lap is a simplification
   of the original's re-entry.
 - No 2-player hot-seat, no hi-score table beyond the local 8-entry board.
-- Bonus veggies never expire: the original's two-rock items must be reached
-  before they disappear, and span a 200-8000 point ladder (pineapple from
-  round 17); ours sprout at fixed spots and sit forever at a flat
-  300 + round*100. Staged: #10870.
+- Bonus veggies follow the original's rule: they sprout after the second
+  dropped rock, must be reached before they disappear (blink in the last two
+  seconds, then gone for the round), and pay the documented ladder — 200
+  garlic up to the 8000 pineapple, which the original only serves from round
+  17 on (Internet Archive arcade_digdug). Only that round-17 gate is
+  documented; the mid-tier windows (low tiers rounds 0–8, mid tiers 9–16)
+  are a calibration choice. (#10870)
 - The dig ends at round 3: the original loops forever with escalating waves
   (four after level 12) and pace (after 36); ours stops at "THE DIG IS
   DONE". Staged: #10871.
