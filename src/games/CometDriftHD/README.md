@@ -302,6 +302,24 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **OPEN — the Gulch start arch carries no cull record, and a kart stalled
+  nose-first in the run-off by the line leaves the chase frame solid rock:
+  no kart, no track, no way home** (scout round 14, slot e, #10580). Both
+  play legs found the pose inside six seconds: hold GAS off the grid and
+  the first sweeper's run-off puts the kart in the sand gutter by the
+  start arch (measured lat 219), and a nose-first stall there seats the
+  chase camera ~4u from the strata legs with the span overhead — the
+  portrait frame comes back one slab (ray witness: the centre pixel hits
+  the unnamed leg mesh `#b07050` at d4, the kart's own wheel below it at
+  d6, the road behind both), and the only cue left is the stall band over
+  rock. The cull laws have no record to act on: #10279 gave SANDBANK's
+  gantry towers band-INDEPENDENT footprint records for exactly this slab
+  class and left the arch on the claim "the arch's low legs already clear
+  the band" — this pose falsifies it — and the pin-escape crane's
+  threshold (kart AND trail past clamp+2) misses a kart at lat 219, so no
+  lift engages either. Player-visible readability hole at the one
+  off-course pose the first corner hands every player; the phone portrait
+  frustum shows it worst, landscape and desktop catch it at angles.
 - **CLOSED (#10560, forge slot a 2026-12-23 — scout round 13's own build):
   a kart walled onto the off-course plateau was a dead end for touch
   players — the race never ends, and pause is keyboard-only.** Scout play
