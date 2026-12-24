@@ -322,8 +322,28 @@ export default function Emberwood() {
 
             if (sc === 'play' && sim.win && !sim._winSeen) {
                 sim._winSeen = true
-                clearSave()
-                setHasSave(false)
+                // #10671 scout round 28: the ember card is MID-JOURNEY — act two
+                // lives on the same card (CLIMB ASHFELL / KeyN). The old law
+                // cleared the save the instant ANY win card showed, true for the
+                // dawn card where the tale IS told, but on the ember card that
+                // turned one fumbled key — the card's own "ANY OTHER KEY ENDS THE
+                // TALE" invites the fumble — into total progress loss: autosave
+                // (every tick once a boss is down) had a fresh save ready and the
+                // loop destroyed it on sight, so a wrong key landed on attract
+                // with no CONTINUE and the whole journey gone. The ember card now
+                // writes the act-two-ready state (win=false, heart taken, the lair
+                // position) instead, so a wrong key ends the session but CONTINUE
+                // resumes exactly where N would have. The dawn card keeps the old
+                // clear: the tale is told, a new journey is the only road.
+                if (sim.flags.dawnheart) {
+                    clearSave()
+                    setHasSave(false)
+                } else {
+                    const snap = saveState(sim)
+                    snap.win = false
+                    writeSave(snap)
+                    setHasSave(true)
+                }
                 setMode('win')
                 try { audioController.playFanfare() } catch { /* audio locked */ }
             }
