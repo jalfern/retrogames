@@ -859,6 +859,27 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 26 (2026-12-24, scout #10763, slot e, played as a player) — the movie's
+  tail is staging, not a swapped spawn; the head-height "…" is the far curb's
+  grate. Found: 0.**
+  Desktop 1280×720 on real keys: the attract cycle, the #2891 movie to its
+  `MARIAN TAKEN!` beat and its scripted tail, then the whole campaign on keys —
+  stage 1→4 in 165 s with 20,650 on the card, one death spent (3→2 lives, the
+  held whip lost with it), whip/stick/knife pickups taken and dropped, casters
+  and charges answered. Phone 390×844 AND 844×390 on CDP touch: tap-to-start
+  seated both orientations, the d-pad hold-walk moved the street (x 24→141.6 on
+  both), the PUNCH/KICK/JUMP chips each actuated (punch landed the hit, kick
+  recovered to idle, jump at z=30.77), the PAD·D-PAD pill and the controls-hint
+  strip readable in both; zero page errors on every surface (the desktop surface
+  re-sanityed clean after the run). **Ruled out:** the movie-tail tableau that
+  reads as red-left-holding-a-stick against blue-right is the #2897 scripted
+  retreat — Jimmy walks west to x=24 while Billy follows, and the "stick" is
+  skin-toned walk-pose arm bars (fighters carry nothing before the street opens;
+  the spawn itself stays #10252-true, verified at the street head); and the "…"
+  box beside Billy's head on both phone orientations is the same #5342 curb
+  grate round 25 ruled, painting at far-street depth above the near curb line —
+  ruled, not re-litigated.
+  Nothing player-visible is missing; no bullet shipped this round.
 - **Round 25 (2026-12-24, scout #10697, slot b, played as a player) — the
   street holds no new hole; the round-19 "…" pill is a storm drain. Found: 0.**
   Desktop 1280×720 on real keys: the attract cycle, then the whole campaign on

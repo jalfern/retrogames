@@ -85,9 +85,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 17, #10663, slot d): the modes round 16 did not tour - attract dwell (demo hull auto-drives, copy cycles), picker walk on real keys, a real-key throttle leg, a finished race to the finish card and the card's own keys, phone 390x844 (2x2 picker grid, tap-start STUNT and TIME TRIAL, pad on the water); zero pageerrors on every leg. Found: the finish card's Left/Right were the dead keys #9267 thought it killed - on a plain RACE/TT/STUNT card they fell through to the bay-pick law and silently rerolled the preview sim under the still-up card (measured gs.t 74.27 -> 0.7, screen stayed over). BUILT: they now open the bay door like Escape, the bay-pick block is gated to attract, the series sheet + net room laws untouched, tidaldrive leg fails on the old code. Re-confirmed not re-hunted: the backward down-arrow walk convention (rounds 12-14 measured exclusion; this round's driver misread the direction the same way). Desktop legs played the STUNT run to its settle sheet (13/20 rings, record banked) and the TT run to the record (7 splits); tidaldrive's #10438/#6846 legs carry the contract proof."
   },
   "DoubleDragon": {
-    "last": "2026-12-24T10:12:00Z",
+    "last": "2026-12-24T13:44:55Z",
     "found": 0,
-    "note": "scout round 25 (#10697, slot b): desktop campaign on real keys (attract, then stage 1->4 in 138s with 3 lives left and score 13850; site/factory/hideout/marian warps sampled at each stage head) + phone 390x844/844x390 on CDP touch (tap-to-start both, d-pad hold-walk x 24->111 both, PUNCH/KICK/JUMP chips each fire - punch pose, kick recovers to idle, jump z=50 - PADS pill, zero pageerrors). Found 0: every leg and all four stages read faithful and playable; ruled out the mid-street '...' pill round 19 carried as a three-dot cue - it is the #5342 curb storm grates (art.js drawBackground, one per 240px block, 11x4px), background hardware that walks with the street, not a cue; timeUp kill and the continue chain confirmed present, not re-litigated. No new player-visible gap; no bullet shipped.",
+    "note": "scout round 26 (#10763, slot e): desktop campaign on real keys (attract, #2891 movie to the MARIAN TAKEN beat and its scripted tail, then stage 1->4 in 165s with 20650 on the card and one death spent) + phone 390x844/844x390 on CDP touch (tap-to-start both orientations, d-pad hold-walk x 24->141.6 both, PUNCH/KICK/JUMP chips each actuate - punch landed score 300, kick recovers to idle, jump z=30.77 - PAD pill and hint strip readable both ways, zero pageerrors; desktop surface re-sanityed clean). Found 0: ruled out the movie-tail tableau reading as a swapped spawn carrying a stick - it is the #2897 scripted west retreat (Jimmy to x=24, Billy following) with skin-toned walk-pose arm bars, spawn still #10252-true at the street head; and the head-height '...' box on phones is the #5342 curb grate round 25 ruled, painted at far-street depth. Not re-litigated.",
     "issues": [
       "#10631",
       "#10275",
@@ -111,7 +111,8 @@
       "#10589",
       "#10630",
       "#10673",
-      "#10697"
+      "#10697",
+      "#10763"
     ]
   },
   "Emberwood": {
