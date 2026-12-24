@@ -1,7 +1,7 @@
 // grindkiss — THE PEAK TIER KISSES, THE EDGE HEATS, THE RISE TICKS (#3941 slice 159 / #5556).
 // grindcheck pins the three cabinet-local tells headlessly; this drives the LIVE
 // cabinet through six legs. LEG 0 — the walk-by card: the FIRST LINE? coach
-// card carries the hunt nudge (`THE DECKEDGE · LIP PAY 1.9 — HUNT IT`) before
+// card carries the hunt nudge (`THE DECKEDGE · ITS LIP PAYS 1.9× — HUNT IT`) before
 // the first Space, and the hunt card still sells the loop. LEG 1 — the edge
 // heats + the rise ticks: armStall seats the deckedge at held balances; the
 // bite chip's border ramps with the LIVE tell (α ≈ 0.68 at tell 23 under
@@ -56,8 +56,8 @@ const card = await page.evaluate(() => {
     const hunt = document.querySelector('[data-q="hunt-card"]')
     return { nudge: nudge ? nudge.textContent : null, hunt: hunt ? hunt.textContent : null }
 })
-r.check('the walk-by card names the prize — the FIRST LINE? coach card carries the hunt nudge `THE DECKEDGE · LIP PAY 1.9 — HUNT IT` (data-q="coach-hunt") and the hunt card still sells THE HUNT over THE DECKEDGE · LIP PAY 1.9, before a single byte of play',
-    cardOk && card.nudge === 'THE DECKEDGE · LIP PAY 1.9 — HUNT IT' && !!card.hunt && card.hunt.includes('THE HUNT') && card.hunt.includes('THE DECKEDGE · LIP PAY 1.9'),
+r.check('the walk-by card names the prize — the FIRST LINE? coach card carries the hunt nudge `THE DECKEDGE · ITS LIP PAYS 1.9× — HUNT IT` (data-q="coach-hunt") and the hunt card still sells THE HUNT over THE DECKEDGE · ITS LIP PAYS 1.9×, before a single byte of play (#10633 re-pin — the words slice read the price as a sentence)',
+    cardOk && card.nudge === 'THE DECKEDGE · ITS LIP PAYS 1.9× — HUNT IT' && !!card.hunt && card.hunt.includes('THE HUNT') && card.hunt.includes('THE DECKEDGE · ITS LIP PAYS 1.9×'),
     `nudge=${JSON.stringify(card.nudge)} hunt=${JSON.stringify(card.hunt)}`)
 
 await page.keyboard.press('Space')

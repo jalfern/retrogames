@@ -9804,7 +9804,8 @@ rides the wires the cabinet already reads, every number is the sim's own.
   slot), so `proxTicks159` drains through `kissVoices` — the counter is the
   proof channel, not the game.
 - **THE WALK-BY CARD.** The attract's first coach card now carries the hunt
-  nudge `THE DECKEDGE · LIP PAY 1.9 — HUNT IT` — the same text the hunt
+  nudge `THE DECKEDGE · ITS LIP PAYS 1.9× — HUNT IT` (#10633's words — the
+  price reads as a sentence now) — the same text the hunt
   card sells, so the lobby teaches the prize before a single byte of play.
   (The hunt card itself is untouched; the nudge rides the card the lobby
   already mounts.)
@@ -15033,8 +15034,9 @@ touching anyone else's bytes.
   standard ladder, which is what makes old packs resume byte-identically.
   **No new top-level state field**: `makeGame`'s shape is exactly the validRun
   schema it always was — RUN_V stays 12.
-- **The shelf speaks the sig.** The rider row carries ` · LADDER TO 1080°`
-  under the stance's trade — the shelf tells you what the rider is FOR before
+- **The shelf speaks the sig.** The rider row carries ` · MANUALS CLIMB TO
+  1080°` (#10633's words — the ladder named as the manual's climb) under the
+  stance's trade — the shelf tells you what the rider is FOR before
   you drop in. `?rider=` boots the harness onto a stance the way `?stage=`
   names a rung: the SAME `loadRider` trust gate reads the parameter (junk rides
   THE LOCAL), one-shot, never written back to the store.
@@ -15307,9 +15309,9 @@ land 0.85 }` (the trade law holds across six), `sig: { manualKeep: 0.35 }`.
   stays ≤ 1, exit speed never exceeds entry, and the rung kick stays the
   game's only exit kick. The rail line's own window is ONE law for every
   rider again: both window sites read `RAIL_LINE_WINDOW` directly.
-- **The shelf speaks the sig.** The rider row carries ` · MANUALS CARRY`
-  under the stance's trade — the shelf names the verb in the player's
-  language before you drop in.
+- **The shelf speaks the sig.** The rider row carries ` · MANUALS KEEP MORE
+  SPEED` (#10633's words — the carry named as kept speed) under the stance's
+  trade — the shelf names the verb in the player's language before you drop in.
 - **The carry, measured.** Three rigs differing ONLY in the sig key run the
   same ollie, landing and press on the plaza flat: the Linker's toll lands
   higher and the held manual bleeds less — the gap widens tick by tick —
@@ -15412,7 +15414,8 @@ Linker pattern: a rider whose signature verb changes how the park rides.
   hands the curve back BIT-FOR-BIT (the ternary's first arm), so every pinned
   attract line, every frozen stream and the six other personas' bites never
   moved a byte.
-- **The shelf speaks the sig.** The rider row carries ` · STEEL SLIDES` under
+- **The shelf speaks the sig.** The rider row carries ` · STEEL KEEPS LESS
+  SPEED` (#10633's words — the slide named as kept speed) under
   the stance's trade — and the sim fires `bite:refuse` at every BUFFER latch,
   the verb's own tell on the trace (the event adds no sim state).
 - **The baseline** — the `bite` run is the recorder's cleanest A/B pair: the
@@ -17214,8 +17217,8 @@ refused share's toll (`chainPts × (1 − chainKeep)`, rounded), the line's RECO
 — its names, its multiplier — stands, and the bank clock restarts as it always
 did. `{ id: 'keeper', k: { pop 1.15, roll 0.9, land 1 }, sig: { chainKeep: 0.5 } }`
 — one-up-one-down across the eight, no pair dominates. Tell: the `chain:hold`
-event + the bail pill's `— CHAIN HOLDS ×N`; the shelf card names the verb
-(`· CHAIN HOLDS`). `chainKeepOf` is the family's junk-safe factor (finite, in
+event + the bail pill's `— CHAIN SURVIVES AT ×N` (#10633's words); the shelf
+card names the verb (`· A SLAM KEEPS THE CHAIN`). `chainKeepOf` is the family's junk-safe factor (finite, in
 (0,1), else 1): every rig without the key — the seven other personas, every
 pinned line, every frozen stream — dies byte-identically, and the save path
 stays the helmet's law (the kit still eats the slam whole). Seated on the
@@ -17233,7 +17236,7 @@ Revert at 245, the chain living at 2 links / 269 pts) + the measured bail tail
 a neutral ride-out (tumble 286-414, resume @415). The A/B, measured tick-for-
 tick on the frozen text: the standard's chain dies whole (0/0, no tell); the
 KEEPER's holds (2 links, the sparks pay 269 → 135, `chain:hold` once, the pill
-reads `BAILED — landed it short — CHAIN HOLDS ×3`); the junk rig and the
+reads `BAILED — landed it short — CHAIN SURVIVES AT ×3`, #10633's words); the junk rig and the
 LINKER's rig read the standard death byte-identically. The bail lands at 286 on
 all four rigs — the factor reads at the bail site only, the route never moves
 under it. grindcheck pins the law (the #9234 section: junk-safe factor, one-key-

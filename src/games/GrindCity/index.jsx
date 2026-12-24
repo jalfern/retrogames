@@ -332,11 +332,18 @@ const MESSAGES = [
     'THE ARROW HUNTS YOUR NEXT LETTER · FOLLOW IT AND THE LINE WRITES ITSELF',
     'THE GAP ARROW MARKS THE LIP · OVER THE HOLE IT FINDS YOUR LANDING',
     'GROUNDED IN THE PIT? THE ARROW READS YOUR FACE · FACING NORTH, THE WALL IS YOUR WAY OUT',
-    'S-K-A-T-E SITS WHERE THE LINE RIDES — EVERY LEASE SPELLS THE WORD IN RIDE ORDER',
-    'THE WHOLE WORD MOVES HOUSE — TIP, DRAIN OR FOOT RE-SITS S-K-A-T-E · READ THE DROP-IN CALL',
+    // #10633 — the words slice: "EVERY LEASE SPELLS" and "MOVES HOUSE … READ THE
+    // DROP-IN CALL" were the forge's own shorthand (lease = the seed-picked
+    // session, house = the re-seat). The lines now say what the player sees:
+    // the letters spell the word in ride order, and the word re-sits between
+    // drops with the drop-in call naming where.
+    'S-K-A-T-E SITS WHERE THE LINE RIDES — THE LETTERS SPELL THE WORD IN RIDE ORDER',
+    'THE WORD MOVES BETWEEN DROPS — THE DRAIN, THE TIP OR THE FOOT RE-SITS S-K-A-T-E · THE DROP-IN CALL NAMES WHERE IT SITS',
     'WHAT TO PRESS: A OLLIES · B PUMPS AND FLIPS · ◀ ▶ STEERS — WHAT HAPPENS: CLEAN TRICKS BANK, A BAIL FORFEITS THE LINE',
     'A = OLLIE · HOLD IN AIR = GRAB · PRESS ON LANDING = MANUAL',
-    'GRAB PAY BY REACH · INDY 60 · NOSEGRAB 90 · MELON 110 · METHOD 140',
+    // #10633 — the words slice: "PAY BY REACH" named the rule in the forge's
+    // shorthand; the deeper hold is what a stranger feels, so the line says it.
+    'DEEPER GRABS PAY MORE · INDY 60 · NOSEGRAB 90 · MELON 110 · METHOD 140',
     'B = PUMP SLOPES · HOLD ON FLAT GROUND = PUSH OFF · FLIP IN THE AIR · HOLD ON A RAIL = GRAB',
     'HOLD B ON A RAIL = FEEBLE / CROOKED · ARROW-KEY TO BALANCE',
     '↓+A AT A LIP = STALL · LEAN THE METER · PRESS A TO POP',
@@ -6670,7 +6677,11 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     (16%), above the callout (32%+). Attract-gated by the loop. */}
                 <div ref={hud.huntCard} data-q="hunt-card" className="pointer-events-none absolute left-1/2 top-[26%] -translate-x-1/2 whitespace-nowrap rounded border border-[#ff8a3d]/50 bg-black/55 px-4 py-1.5 text-center drop-shadow-[0_3px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }}>
                     <div className="text-xl font-black italic tracking-[0.22em] text-[#ff8a3d] sm:text-3xl">THE HUNT</div>
-                    <div className="mt-0.5 text-[9px] font-black tracking-[0.1em] text-white/85 sm:text-[11px]">THE DECKEDGE · LIP PAY 1.9</div>
+                    {/* #10633 — the words slice: "LIP PAY 1.9" was the forge's
+                        shorthand for the deckedge's ladder rung (sim.js:656 —
+                        deckedge 1.907). The line now reads as the sentence it
+                        is: the lip pays 1.9×. */}
+                    <div className="mt-0.5 text-[9px] font-black tracking-[0.1em] text-white/85 sm:text-[11px]">THE DECKEDGE · ITS LIP PAYS 1.9×</div>
                 </div>
                 {/* #5697 slice 170 — THE CROWN CARD: the ceremony's face. The
                     tick that closes a rung's tour arms it (name + gold class),
@@ -6881,7 +6892,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                     nudge: the FIRST LINE? card also names the
                                     hunt's prize, so a visitor learns the deck
                                     edge exists before the board ever bites. */}
-                                <div data-q="coach-hunt" className="mt-1 text-[10px] font-black tracking-[0.12em] text-[#ff8a3d] [@media(max-height:500px)]:mt-0.5">THE DECKEDGE · LIP PAY 1.9 — HUNT IT</div>
+                                <div data-q="coach-hunt" className="mt-1 text-[10px] font-black tracking-[0.12em] text-[#ff8a3d] [@media(max-height:500px)]:mt-0.5">THE DECKEDGE · ITS LIP PAYS 1.9× — HUNT IT</div>
                                 <div data-q="coach-tally" className="mt-1 text-[10px] font-black tracking-[0.14em] [@media(max-height:500px)]:mt-0.5">
                                     {DEMO_BEATS.map((id, i) => (
                                         <span key={id}>
@@ -7080,17 +7091,25 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                 // — the shelf names it in the player's language (the
                                 // factor itself is the sim's law: sig.manualKeep →
                                 // manualKeepOf, the manual's refused losses).
-                                const sig = r.sig?.manualMax ? ` · LADDER TO ${r.sig.manualMax}°`
-                                    : r.sig?.manualKeep ? ' · MANUALS CARRY'
-                                    : r.sig?.biteKeep ? ' · STEEL SLIDES'
+                                // #10633 — the words slice: the sig verbs speak plain.
+                                // The shelf row is read mid-till by a stranger — "LADDER
+                                // TO 1080°" or "MANUALS CARRY" named the forge's own
+                                // shorthand, not what the rider DOES. Each line now says
+                                // the mechanic in the player's language (the sim's law
+                                // underneath is untouched — the words only): the ladder
+                                // is the manual's climb, carry is kept speed, holds is
+                                // the chain surviving the slam.
+                                const sig = r.sig?.manualMax ? ` · MANUALS CLIMB TO ${r.sig.manualMax}°`
+                                    : r.sig?.manualKeep ? ' · MANUALS KEEP MORE SPEED'
+                                    : r.sig?.biteKeep ? ' · STEEL KEEPS LESS SPEED'
                                     // #9234 — THE KEEPER's verb reads = commit: the shelf
                                     // names the chain's refused death (sig.chainKeep →
                                     // chainKeepOf, the ground bail's kept share).
-                                    : r.sig?.chainKeep ? ' · CHAIN HOLDS'
+                                    : r.sig?.chainKeep ? ' · A SLAM KEEPS THE CHAIN'
                                     // #9932 — THE PLANTER's verb reads = commit: the shelf
                                     // names the plant's refused bill (sig.plantKeep →
                                     // plantKeepOf, the plant family's kept share).
-                                    : r.sig?.plantKeep ? ' · PLANTS CARRY' : ''
+                                    : r.sig?.plantKeep ? ' · PLANTS KEEP MORE SPEED' : ''
                                 return (
                                     <div key={r.id} data-rider={r.id} className={`gc-press flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${on ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
                                         <div className="min-w-0">
