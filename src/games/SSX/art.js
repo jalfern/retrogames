@@ -1496,7 +1496,12 @@ export function buildSky(course) {
             for (let px = 0; px < 96; px++) {
                 const u = px / 95
                 const l = peakSkinLuma(u, v)
-                const t = peakTone(u, phase)
+                // #10638: soften the baked tone toward 1 — flat-shaded facets
+                // already carry a hard light/shadow two-tone, and a full-contrast
+                // texture terminator landing inside one facet doubled it into a
+                // muddy dark smudge at race distance. The texture now warms and
+                // cools; the light does the two-tone.
+                const t = 0.45 + 0.55 * peakTone(u, phase)
                 const o = (py * 96 + px) * 4
                 img.data[o] = clamp255(255 * l * (PEAK_TINT.shadow[0] + (PEAK_TINT.lit[0] - PEAK_TINT.shadow[0]) * t))
                 img.data[o + 1] = clamp255(255 * l * (PEAK_TINT.shadow[1] + (PEAK_TINT.lit[1] - PEAK_TINT.shadow[1]) * t))
@@ -1531,8 +1536,19 @@ export function buildSky(course) {
         peak.scale.set(pk.sx, 1, pk.sz)
         peak.rotation.y = hash(pk.ang * 5.3) * Math.PI
         if (pk.cap) {
-            const cap = new THREE.Mesh(new THREE.ConeGeometry(pk.rad * 0.32, pk.h * 0.25, pk.segs), new THREE.MeshLambertMaterial({ color: mixHex(capCol, haze * 0.9), flatShading: true }))
-            cap.position.y = pk.h * 0.345
+            // #10638: the cap used to be a steeper cone perched on the body, so
+            // its base overhung the slope as a paper-hat seam ring. Match the
+            // body's slope (dR/dy = -2*rad/h) and sink it a hair outside the
+            // surface: the snow reads as a shell grown on the mountain, apex
+            // clearing the tip, facets aligned (same segs + spin).
+            const yb = pk.h * (0.56 + hash(pk.ang * 19.1) * 0.10)   // snowline, from base
+            const rb = pk.rad * (1 - yb / pk.h)
+            const rc = rb + pk.rad * 0.025
+            const hc = rc * pk.h / pk.rad
+            // openEnded: a base disc would show its underside annulus as a
+            // seam ring from the chase cam — the body cone fills the view below.
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(rc, hc, pk.segs, 1, true), new THREE.MeshLambertMaterial({ color: mixHex(capCol, haze * 0.9), flatShading: true }))
+            cap.position.y = yb - pk.h / 2 + hc / 2
             cap.rotation.y = peak.rotation.y
             peak.add(cap)
         }
@@ -1542,11 +1558,11 @@ export function buildSky(course) {
     // #9283 item 1: treeline break — a band of pines skirt the lower slope of
     // every peak, so each cone reads as a mountain with a forest hem instead
     // of one unshaded tone from base to tip. The band sits under the snowline
-    // (f ≤ 0.29 of the cone, caps start at 0.345) and the per-instance colour
-    // carries that peak's own haze tier, so the hem recedes with the range
-    // instead of pasting one green ring on the horizon. One InstancedMesh for
-    // the whole ring — a single draw call; the plan is hash-seeded so every
-    // load grows the same forest (same law as peaksRing).
+    // (f ≤ 0.29 of the cone; the #10638 cap shell starts at 0.56) and the
+    // per-instance colour carries that peak's own haze tier, so the hem recedes
+    // with the range instead of pasting one green ring on the horizon. One
+    // InstancedMesh for the whole ring — a single draw call; the plan is
+    // hash-seeded so every load grows the same forest (same law as peaksRing).
     {
         const treeGeo = new THREE.ConeGeometry(1, 1, 5)
         const treeMat = new THREE.MeshLambertMaterial({ color: 0xffffff })
@@ -1561,14 +1577,17 @@ export function buildSky(course) {
             const pz = Math.cos(pk.ang) * pk.dist
             const py = -pk.h + pk.tip + pk.h / 2
             const cs = Math.cos(spin), sn = Math.sin(spin)
-            const n = 6 + Math.floor(hash(ti * 41.3 + 5.7) * 7)
+            // #10638: 6–12 trees of 9–17 m were sub-pixel at 420–720 m — the
+            // hem read as dirt smudges, not a forest. Bigger and denser so the
+            // band reads as pines at race distance (still under the snowline).
+            const n = 10 + Math.floor(hash(ti * 41.3 + 5.7) * 10)
             const haze = hazeTier(aerialHaze(pk.dist))
             const col = base.clone().lerp(fogC, Math.min(1, haze * 0.92 + 0.04))
             for (let k = 0; k < n; k++) {
                 const f = 0.05 + hash(ti * 3.1 + k * 7.7) * 0.24      // up from the cone base
                 const a = hash(ti * 11.9 + k * 3.3) * Math.PI * 2     // around the cone
                 const r = pk.rad * (1 - f) * (1.0 + hash(ti * 5.5 + k * 1.9) * 0.05)
-                const th = 9 + hash(ti * 13.1 + k * 9.4) * 8          // tree height, m
+                const th = 16 + hash(ti * 13.1 + k * 9.4) * 14        // tree height, m (#10638)
                 // cone-local surface point, base sunk a little into the slope
                 const lx = Math.cos(a) * r
                 const lz = Math.sin(a) * r
