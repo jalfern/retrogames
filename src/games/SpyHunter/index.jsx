@@ -176,6 +176,21 @@ const SpyHunterGame = () => {
                 t: i % 3,
             })
         }
+        // asphalt patchwork (#10586): the road's own large-scale tone, in the
+        // verge's language — seeded resurfaced slabs in the charcoal family,
+        // scrolling with the world. Tones step by ~3 values off the lane tints
+        // so a patch reads as poured asphalt, not a mismatched print.
+        const RPATCH = ['#4b4b54', '#3e3e47', '#46464f']
+        const rpatches = []
+        for (let i = 0; i < 8; i++) {
+            rpatches.push({
+                x: ROAD_L + 6 + Math.floor(texHash(i + 61, 3) * (ROAD_R - ROAD_L - 46)),
+                y: Math.floor(texHash(i + 23, 47) * H),
+                w: 18 + Math.floor(texHash(i + 5, 71) * 17),
+                h: 10 + Math.floor(texHash(i + 37, 19) * 11),
+                t: i % 3,
+            })
+        }
 
         const say = (m) => { toastMsg = m; toast = 120 }
         const burst = (cx, cy, n, col) => {
@@ -471,6 +486,23 @@ const SpyHunterGame = () => {
             ctx.fillRect(ROAD_L + 58, 0, 56, H)
             ctx.fillStyle = '#41414a'
             ctx.fillRect(ROAD_L + 115, 0, 54, H)
+            // curb-edge shading (#10586): the asphalt falls away from the
+            // curbs — a deepest 1px inner rim on each apron, so the road edge
+            // reads as depth instead of a stripe butting the rumble strip.
+            ctx.fillStyle = '#2f2f38'
+            ctx.fillRect(ROAD_L + 3, 0, 1, H)
+            ctx.fillRect(ROAD_R - 4, 0, 1, H)
+            // asphalt patchwork (#10586): the seeded slabs, each with a 1px
+            // darker bottom seam and a lighter right catch — poured, not printed.
+            for (const p of rpatches) {
+                const py = (p.y + scr) % (H + 24) - 12
+                ctx.fillStyle = RPATCH[p.t]
+                ctx.fillRect(p.x, py, p.w, p.h)
+                ctx.fillStyle = '#34343d'
+                ctx.fillRect(p.x, py + p.h, p.w, 1)
+                ctx.fillStyle = '#3a3a43'
+                ctx.fillRect(p.x + p.w, py, 1, p.h)
+            }
             // dithered grain: light + dark hash passes at 2px pitch give the
             // asphalt tooth instead of flat fill (scrolls with the world)
             ctx.fillStyle = '#505059'
@@ -529,19 +561,20 @@ const SpyHunterGame = () => {
                 ctx.fillRect(b, ly + 1, 1, 4)
                 ctx.fillRect(c, ly - 3, 1, 3)
             }
-            // wheel polish: two continuous dashed tracks per lane a shade
-            // darker, each with a 1px lighter shoulder — the polished bands
-            // cars leave, not random ticks
+            // wheel polish: two near-continuous tracks per lane a shade darker,
+            // each with a 1px lighter shoulder — the polished bands cars leave.
+            // 18px dashes on a 20px pitch (#10586): long enough to read as a
+            // track at play scale, the old 12-on-24 read as scattered ticks.
             for (const lc of [ROAD_L + 30, ROAD_L + 86, ROAD_L + 143]) {
                 for (const off of [-11, 11]) {
                     const tx = lc + off
-                    for (let y = -24; y < H + 24; y += 24) {
-                        const ly = (y + scr) % (H + 24) - 12
+                    for (let y = -24; y < H + 24; y += 20) {
+                        const ly = (y + scr) % (H + 20) - 10
                         ctx.fillStyle = '#3b3b44'
-                        ctx.fillRect(tx, ly, 2, 12)
+                        ctx.fillRect(tx, ly, 2, 18)
                         ctx.fillStyle = '#4b4b54'
-                        ctx.fillRect(tx - 1, ly, 1, 12)
-                        ctx.fillRect(tx + 2, ly, 1, 12)
+                        ctx.fillRect(tx - 1, ly, 1, 18)
+                        ctx.fillRect(tx + 2, ly, 1, 18)
                     }
                 }
             }
