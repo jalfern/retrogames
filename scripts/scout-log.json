@@ -108,9 +108,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-24T02:20:00Z",
+    "last": "2026-12-24T04:30:18Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 26, #10576, slot c): played as a player - attract cycle with the proof-route bot behind the card, town walk on real keys, elder audience (potion lands), shop panel opened at the keeper's live tile and bought on real keys (500->480), 25-screen goto tour with a frame each, slash arc live at +70ms with hit-flash, blind flail in the hollow (three cinderlings + a bat killed a kitless hero in 6s), Maw lair under arrow+steel, Cinderhawk roost at three clocks, phone 390x844 + 844x390 real CDP touch (tap-to-start, stick drag, ACT 900ms hold draw fill 1 locked + release looses, BOMB/POTION chips, pause); zero pageerrors. found 1 - the trade prompt's lie: the HUD 'A — TRADE' showed inside a flat 26px any-direction band while the press trades with the facing-tile shop npc (npcNear tier-1, 14px) or any shop npc inside 24px (tier-2 any-side catch, #994) - measured live (prompt in DOM, shop false after the press on the same frame at d=25.8 facing away); the keeper's NPC_HALT 44px means he is not drifting inside the band, so the lie was the 24-26 ring where prompt and press disagree. BUILT same session (sim.js exports tradeNpc - the press's own predicate, requires-gated - and the HUD prompt asks it; emberwoodcheck gates both halves in node and in a Chrome leg, proved able to fail). ruled out by play: the dark-room stone grid is the lantern pool (render.js), the tuskroot's green band is its mossy mane sprite (no HP bars anywhere), cave water torch law holds, the wyrm's tail plates read, snowline/cliffs read per the look page, phone pad + chips hold both orientations.",
+    "note": "scout (SCOUT EMBERWOOD round 27, #10602, slot a): played as a player - shop chain on real keys (blade+shield bought, zero-embers refusal), colporter blade-gate heart flow (refused at 350, bought at 600, maxHp 3->4, re-buy refused), elder gift + repeat hint, desktop bow draw/release (arrows 12->11), bomb, gale, walk chain town->shrine->wood->cliffs->clifftop via the CINDERSTEP warp, tuskroot duel (hero fell at iteration 10 - difficulty data), phone legs green; found 1: the HUD gear column never named the BOW (the ARROW count was gated on it) - one lime-200 line, DOM-verified.",
     "issues": [
       "#9799",
       "#10059",
@@ -122,7 +122,8 @@
       "#10370",
       "#10396",
       "#10484",
-      "#10576"
+      "#10576",
+      "#10602"
     ]
   },
   "GrindCity": {

@@ -604,6 +604,13 @@ export default function Emberwood() {
                     <div data-hud="right" className="text-right">
                         <div className="text-violet-200 text-sm">{hud.room}</div>
                         {hud.ventsOpen > 0 && <div className="text-amber-300 text-xs animate-pulse">VENTS BREATHING x{hud.ventsOpen}</div>}
+                        {/* scout round 27 (#10602): the bow was the one weapon the gear
+                            column never named. The ARROW count on the left only appears
+                            once the bow is held (the fold below gates it on items.bow),
+                            so a player saw the ammo but never the weapon itself — every
+                            other piece of gear grows a row here. Cyan was the bow's own
+                            draw-ring vocabulary but GALE CHARM already wears it. */}
+                        {hud.items.bow && <div className="text-lime-200 text-xs">BOW</div>}
                         {hud.items.bigkey && <div className="text-amber-200 text-xs">BIG KEY</div>}
                         {hud.items.shield && <div className="text-sky-200 text-xs">SHIELD</div>}
                         {hud.items.blade && <div className="text-orange-300 text-xs">EMBER BLADE</div>}
