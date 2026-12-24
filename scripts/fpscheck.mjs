@@ -29,7 +29,7 @@ const args = process.argv.slice(2)
 const url = opt(args, '--url', KEEP_URL_DEFAULT)
 const maxMs = +opt(args, '--max-ms', 20)
 
-const { LEVELS } = await import('../src/games/IronKeep/levels.js')
+const { LEVELS, KINDS, hardenStats } = await import('../src/games/IronKeep/levels.js')
 const { SPRITE_META } = await import('../src/games/IronKeep/art.js')
 
 // --------------------------------------------------------------- geometry
@@ -157,6 +157,51 @@ for (let i = 0; i < LEVELS.length; i++) {
     const { bad, have, floor } = auditLevel(L)
     r.check(`${L.name}: completable`, bad.length === 0,
         bad.length ? bad.join('; ') : `${floor} tiles, keys {${[...have].join('') || 'none'}}`)
+}
+
+// --- convoy harden (#10862): the roster escalates as you descend. Wolf3D's
+// convoy grew guards → officers → SS; here each hall adds a shape (Hall I is
+// bolts-and-teeth only, the occultist first joins the field in Hall II, Hall
+// III keeps the full trio plus the Warden) and hardens what it fields: more
+// bolts, faster shots back, more score per kill. The audit reads the level
+// defs and the engine's own hardenStats — no copied numbers.
+console.log('\n--- convoy harden ---')
+{
+    const shapes = i => new Set(LEVELS[i].props.filter(p => KINDS[p.t]).map(p => p.t))
+    const [s1, s2, s3] = [shapes(0), shapes(1), shapes(2)]
+    const count = (i, k) => LEVELS[i].props.filter(p => p.t === k).length
+    r.check('Hall I fields no occultist', count(0, 'mage') === 0, `mage count=${count(0, 'mage')}`)
+    r.check('Hall I fields only grunt + hound', [...s1].every(t => t === 'grunt' || t === 'hound'), `shapes={${[...s1]}}`)
+    r.check('the occultist first joins the field in Hall II', count(1, 'mage') >= 1, `mage count=${count(1, 'mage')}`)
+    r.check('Hall III keeps the full trio plus the Warden',
+        count(2, 'grunt') > 0 && count(2, 'hound') > 0 && count(2, 'mage') > 0 && count(2, 'boss') === 1,
+        `grunt=${count(2, 'grunt')} hound=${count(2, 'hound')} mage=${count(2, 'mage')} boss=${count(2, 'boss')}`)
+    r.check('each descent adds a shape, never subtracts one',
+        [...s1].every(t => s2.has(t)) && [...s2].every(t => s3.has(t)),
+        `I={${[...s1]}} II={${[...s2]}} III={${[...s3]}}`)
+    const [h1, h2, h3] = LEVELS.map(L => L.harden)
+    r.check('Hall I is the baseline (no harden)', !h1, `harden=${JSON.stringify(h1)}`)
+    r.check("harden is exactly the spec'd sets",
+        !!h2 && h2.hp === 1.3 && h2.cool === 0.85 && h2.score === 1.5
+        && !!h3 && h3.hp === 1.6 && h3.cool === 0.75 && h3.score === 2,
+        `II=${JSON.stringify(h2)} III=${JSON.stringify(h3)}`)
+    r.check('harden strictly ordered across halls (hp up, cool down, score up)',
+        !!h2 && !!h3 && h2.hp < h3.hp && h2.cool > h3.cool && h2.score < h3.score,
+        `II hp${h2?.hp} cool${h2?.cool} score${h2?.score} vs III hp${h3?.hp} cool${h3?.cool} score${h3?.score}`)
+    r.check('the hp ladder is 14→18→22 (grunt) and 22→29→35 (mage)',
+        hardenStats(KINDS.grunt, 'grunt', h2).hp === 18 && hardenStats(KINDS.grunt, 'grunt', h3).hp === 22
+        && hardenStats(KINDS.mage, 'mage', h2).hp === 29 && hardenStats(KINDS.mage, 'mage', h3).hp === 35,
+        `grunt ${KINDS.grunt.hp}→${hardenStats(KINDS.grunt, 'grunt', h2).hp}→${hardenStats(KINDS.grunt, 'grunt', h3).hp}, `
+        + `mage ${KINDS.mage.hp}→${hardenStats(KINDS.mage, 'mage', h2).hp}→${hardenStats(KINDS.mage, 'mage', h3).hp}`)
+    const w2 = hardenStats(KINDS.boss, 'boss', h2), w3 = hardenStats(KINDS.boss, 'boss', h3)
+    r.check('the Warden never scales',
+        w2.hp === 220 && w3.hp === 220 && w2.score === 3000 && w3.score === 3000
+        && w2.coolBase === KINDS.boss.cool && w3.coolBase === KINDS.boss.cool,
+        `boss hp ${w2.hp}/${w3.hp} score ${w2.score}/${w3.score} coolBase ${w2.coolBase}/${w3.coolBase}`)
+    r.check('deeper kills pay more (the visible signal)',
+        hardenStats(KINDS.grunt, 'grunt', h2).score === 150 && hardenStats(KINDS.grunt, 'grunt', h3).score === 200
+        && hardenStats(KINDS.mage, 'mage', h3).score === 440,
+        `grunt 100→150→200, mage H3 ${hardenStats(KINDS.mage, 'mage', h3).score}`)
 }
 
 // --- enemy locomotion frames (ART.md bar 2, #5531): a closing enemy used to
@@ -645,6 +690,28 @@ await call('freeze', false)
 await page.waitForTimeout(1500)
 const perf = await call('perf')
 await r.check(`renders under ${maxMs}ms/frame`, perf.avg < maxMs, `avg=${perf.avg}ms max=${perf.max}ms over ${perf.n} frames`)
+
+// 11b. Convoy harden runtime (#10862): a fresh Hall III fields every shape
+// above its gatehouse baseline — and the Warden at exactly his signature 220.
+// The DEV spawn hook hardens like its hall, so the harness sees the same world
+// the player does. Pure load-time reads: no sim step needed, hp is set at spawn.
+await call('freeze', true)
+await call('gotoLevel', 2)
+const hall3 = await call('list')
+const baseline = { grunt: KINDS.grunt.hp, hound: KINDS.hound.hp, mage: KINDS.mage.hp }
+const fielded = hall3.filter(e => e.kind in baseline)
+const hardened = fielded.filter(e => e.hp > baseline[e.kind])
+const warden3 = hall3.find(e => e.kind === 'boss')
+await r.check('every live Hall III shape is above its gatehouse baseline',
+    fielded.length >= 9 && hardened.length === fielded.length,
+    `${hardened.length}/${fielded.length} above baseline; hp seen: ${[...new Set(fielded.map(e => e.hp))].sort((a, b) => a - b).join(',')}`)
+await r.check('the Warden keeps his signature 220', !!warden3 && warden3.hp === KINDS.boss.hp, `hp=${warden3?.hp}`)
+const sid = await call('spawn', 'grunt', 8.5, 18.5)
+const sHard = await byId(sid)
+const wantHp = hardenStats(KINDS.grunt, 'grunt', LEVELS[2].harden).hp
+await r.check('the DEV spawn hardens like its hall', sHard && sHard.hp === wantHp,
+    `spawned hp=${sHard?.hp} (Hall III grunt baseline ${KINDS.grunt.hp}, hardened ${wantHp})`)
+await call('gotoLevel', 0)
 
 await r.check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await page.screenshot({ path: 'scripts/.shots/keep-play.png' })
