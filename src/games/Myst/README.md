@@ -2339,3 +2339,31 @@ Driver notes for the next rotation:
   crash suspect, not just a reachability miss — the strict grid skips
   geometry-less meshes silently.
 
+
+## QA polish pass (#10727, studio, 2026-12-24)
+
+Art & fidelity audit of the #10702 shelter rebuild, photographed at every
+chanWheel pose (1280×720, system Chrome) and critiqued against ART.md. Found
+and fixed three gaps:
+
+- **The offered gear was a black disc.** Brass at `metalness 0.6` with no env
+  map goes black under the dusk light, and the five-spoke stamp wore the same
+  brass, so the take message's star had no contrast at play distance. The body
+  now keeps diffuse brass (`metalness 0.3`) and a warm emissive floor (0.24)
+  once the glint decays; the stamp is polished brighter (`metalness 0.15`) with
+  its own 0.35 floor, so the star reads against the disc from every pose where
+  the gear faces the player (turns 0 and 3). At turns 1–2 the shelter box
+  stands between: honest occlusion, and the #10159 ray law is untouched — at
+  the gear's own pixels the gear still wins the ray (centre pick = `gearChan`).
+- **The open lid read as a plank in the air.** It now wears real hinge
+  hardware: an iron barrel along the hinge axis and two straps crossing the
+  panel face, so an open lid is a lid ON a hinge.
+- **The latch had no tell of its own** (ART.md bar 4). The bite's square clack
+  is the wheel's; the lid's hinge now takes the panel's weight with a wooden
+  groan (`chanLatch`: triangle sweep down, then the old lock dropping under
+  it), fired once per opening as the lid crosses 0.35 rad and re-armed when it
+  shuts.
+
+Ruled-out for the next rotation: nothing new — the eight-pose shoot script
+pattern (bite, then turn through the poses, shoot + tapBoxes per pose) is the
+cheap way to re-run this audit after any shelter work.

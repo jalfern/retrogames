@@ -2358,19 +2358,35 @@ const BUILDERS = {
     const lid = mesh(lidGeo, mat(TX.wood, { roughness: 0.8 }), 0, 1.0, -0.68, shelter)
     lid.userData.noPick = true; lid.userData.mech = 'chanLid'
     cloudDeck(lid, 'chanWheel')
+    // #10727 — the hinge reads as hardware: an iron barrel along the hinge
+    // axis and two straps crossing it on the panel face, so an open lid is a
+    // lid ON a hinge, not a plank hanging in the air (the audit's pose-2 shot
+    // showed a bare dark flap).
+    const barrel = mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.5, 10), mat(TX.iron, { metalness: 0.3, roughness: 0.5 }), 0, 1.0, -0.68, shelter)
+    barrel.rotation.z = Math.PI / 2; barrel.userData.noPick = true
+    for (const sx of [-0.8, 0.8]) {
+      const strap = mesh(new THREE.BoxGeometry(0.16, 0.5, 0.06), mat(TX.iron, { metalness: 0.3, roughness: 0.5 }), sx, -0.3, 0.09, lid)
+      strap.userData.noPick = true
+    }
     const gearMount = new THREE.Group()
     gearMount.position.set(-4.3669, 3.45, -52.43)
     gearMount.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(4.3669, 0.15, -3.57).normalize())
     // #10698's readability cue rides the rebuild: the same larger radius, and
     // the warm emissive the pop-out loop flashes once the gear finishes scaling
     // up — now it flashes on a gear the player can actually see and click.
-    const gearChan = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.24, 8), mat(TX.brass, { metalness: 0.6 }), 0, 0, 0, gearMount)
+    // #10727 — the audit shot showed the offered gear as a black disc: brass at
+    // metalness 0.6 with no env map goes black under the dusk light, and the
+    // stamp wore the same brass so the five-spoke star had no contrast. The
+    // body now keeps diffuse brass and the stamp a polished brighter one with
+    // its own warm emissive floor (the mech raises it while the gear is offered).
+    const gearChan = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.24, 8), mat(TX.brass, { metalness: 0.3, roughness: 0.45 }), 0, 0, 0, gearMount)
     g.add(gearMount)
     gearChan.userData.mech = 'chanGear'; gearChan.userData.spot = 'gearChan'; gearChan.userData.landmark = 'starWheel'
     gearChan.material.emissive.setHex(0xffd27a); gearChan.material.emissiveIntensity = 0
     gearChan.scale.setScalar(0.001) // the chanGear mech swells it home on the bite
     gearChan.visible = false
-    const stamp = mesh(starGeometry(5), mat(TX.brass, { metalness: 0.75, roughness: 0.25 }), 0, 0.135, 0, gearChan)
+    const stamp = mesh(starGeometry(5), mat(TX.brass, { metalness: 0.15, roughness: 0.4 }), 0, 0.135, 0, gearChan)
+    stamp.material.emissive.setHex(0xffe6a8); stamp.material.emissiveIntensity = 0
     stamp.rotation.x = -Math.PI / 2 // lie on the face that looks out; the mech's spin turns it in its own plane
     stamp.scale.setScalar(0.72)
     stamp.userData.noPick = true
