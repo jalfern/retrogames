@@ -1,63 +1,69 @@
-# forge lane a — 2026-12-23 session wrap (19:41 PST start, 3h box; slot a / M3 Studio 1)
+# forge lane d — 2026-12-23 session wrap (20:50Z start, 3h box; slot d / M5 Studio 2)
 
 ## Shipped this session
-- **EMBERWOOD #10602 (PR #10612, merged `1fa59e2`): the gear column learned
-  to name the BOW.** Scout round 27 played as a player — desktop 1280x720 on
-  real keys, phone 390x844 + 844x390 on real CDP touch — and after three
-  driver generations the v3 driver landed every leg: keeper's card on real
-  keys (blade 500→350, shield 350→270, zero-embers refusal), colporter
-  blade-gate heart flow (refused at 350, bought at 600, maxHp 3→4, re-buy
-  refused), elder gift + repeat hint, desktop bow draw (ring fill 1/locked,
-  release loosed arrows 12→11), bomb 3→2, gale hold, walk chain
-  town→shrine→wood→cliffs→clifftop through the CINDERSTEP warp, tuskroot
-  duel (hero fell at iteration 10 on hp [3,2,3,3,2,3,2,3,2,1,0] — difficulty
-  data, not a gap).
-  Top gap, built + shipped the same session: the right-hand gear column named
-  every piece of held gear (BIG KEY / SHIELD / EMBER BLADE / GALE CHARM /
-  CINDERSTEP) except the bow — and the ARROW count folds in behind
-  `items.bow`, so the bow announced itself only as ammo. Fix: one lime-200
-  line (cyan is the bow's own draw-ring vocabulary; GALE CHARM already wears
-  it), same `hud.items` mask. DOM-verified: `[data-hud="right"]` reads the
-  room name alone kitless and gains `BOW` the instant `give({bow})` lands.
-  No harness grown. Gates: eslint clean, emberwoodcheck 526 pass / 0 fail,
-  build green.
-  Scout artifacts committed with the PR: README Honest-gaps bullet +
-  round-27 notes, `scripts/scout-log.json` (Emberwood found 1, issues +=
-  #10602).
-
-## Driver lesson worth carrying (cost me two driver generations)
-- The death block (`sim.js:317`) swallows ALL input until an A-press after
-  `RISE_AFTER` (90 ticks): one early death read as four separate game bugs
-  (frozen walk chain, burned bow edge, dead shop legs) until `ensureAlive()`
-  landed between control-dependent legs. Also: `npcs()` is screen-local (goto
-  town first), `state()` carries no message bubble (refusal lines need a
-  screenshot), CDP taps need ≥60 ms holds, openGame shots are 2x (`sips -Z
-  640` before review). Full notes in the EMBERWOOD README's round-27 section.
-
-## Ruled out by play (round 28 does not re-hunt)
-- ASHFELL is late-game by design: the old shrine's north gap is a heart door
-  (`dr-heart`) that `blocked()` keeps solid until `flags.emberTaken`; the
-  spire's (1,9) warps ride the same req. A fresh hero dying at the shrine's
-  wisp line is the vale saying "come back".
-- The death overlay's input swallow is the overlay's own law; the attract
-  card already carries a prominent CONTINUE LAST JOURNEY button; shop
-  refusal lines read in their boxed strip under the panel footer; the heart
-  row draws `hero.max` hearts (a 3-heart read on a bought container was a
-  downscale miscount — code and state agree at 4).
+- **GRIND CITY slice 4 (#10512, PR #10623, merged `7dfc6ee`): the traffic
+  wears bodies.** The moving half of Jon's item 8 vehicle bill: the ring's
+  six cars and the outer shuttles on the grid's avenues (9) rode two
+  code-drawn boxes each (`makeCarMesh`) while slice 1 had dressed the curb
+  with the shelf's sedan/taxi/hatchback GLBs. The fleet now registers for the
+  street loader's `swapStreetProps` chain — kinds cycling by fleet index (the
+  parked cars' own mapping), the code box staying as the fallback — and a new
+  optional `dy` field on the swap entries (-0.3) lands the GLB's wheels
+  (probe-verified: length along local Z, wheels at the origin) on the band's
+  0.02 plane from the pose's y 0.32. Zero new pulls; draw-only (sim hears
+  zero bytes, no new collider — traffic keeps its ghost lanes); one sun
+  shapes the swapped bodies through the swap chain's shadow seat.
+- **#10512 CLOSED at this wrap:** slice 4 was the last unbilled element of
+  the surrounds area (stage 1 band furniture, 2 light/skyline, 3 signage +
+  verge, 4 vehicles); the last stage merged with this PR.
+- **Claim history:** the warden assigned #10610 (TIDAL RUSH seriesRef) to
+  slot d; `forge-claim.sh` REFUSED it — the squad fence (#7557) holds lane d
+  on `squad:grind-city` while its shelf is not dry. Pivoted to #10512 slice 4
+  (the squad's open any-slice); a note on #10610 names the fix shape and asks
+  for a lane outside the squad.
+- **Proof:** grindcheck ALL GREEN — slice-4 wire law (join=1 pushes=2 dy=2
+  dropLaw=1 simClean=true) + runtime row (fleet=6 seated=24/24 outer=9
+  outerSeated=9); MUT `trafficoff` caught (1 red, anchors fall to zero).
+  Live-scene probe (browser, real fetch): 20 tagged car bodies — the kit's 5
+  parked + the traffic fleet's 15, every traffic clone at y=0.02 and moving
+  with its pose. grindbaseline `line` records clean on cdbd60a (12/12 marks,
+  max speed 9.65). eslint clean on the touched files; three lint gates 0
+  errors; build green; CI `static` pass on the PR.
 
 ## What's playable now
-- EMBERWOOD at jalfern.com/retrogames/emberwood: the gear column names the
-  bow the moment it is held.
+- GRIND CITY at `jalfern.com/retrogames/grind-city`: the traffic streaming
+  past on the line — ring cars and outer shuttles — wears the shelf's real
+  car bodies with the wheels seated on the band, matching the curb cars. The
+  whole vehicle bill is dressed now.
 
-## Next queued
-- Ladder top at the next slot-a session: oldest unheld flagship scout
-  (EMBERWOOD round 28 continues from the README's round-27 driver lessons).
-- Lane e's parked report (R-Type round 28, #10609) left two ladder notes:
-  the opening-pocket burn wants a third independent read of a competent
-  pilot before it becomes a feedback item; the phone black bands are the
-  #9183/#9238 fit law — pinned, never re-file.
+## Open / next for the next lane
+- Van/bus/truck bodies are a later slice's job: the KayKit enumeration
+  carries none, and the shelf budget sits at 98.4% — a pull triggers the
+  review, not a silent second ratchet.
+- #10610 (TIDAL RUSH seriesRef hardening) needs a lane OUTSIDE the
+  grind-city squad (a/b/e or a QA node); the one-line guard + tidaldrive leg
+  is already written in the issue body.
+- The grind-city squad's shelf is wet — the fence keeps lane d on squad
+  issues until it dries; the any-slice ladder's next rungs are the other
+  areas' issues (#10492 board/deck, #10454 camera occlusion, #9575 flat
+  coast are open areas, not this squad's).
 
 ## Open questions
-- (none — no waiting-jon issues filed this session)
+- None filed this session (no `waiting-jon` issues from slot d).
 
-DEPTH: lane=a work=#10602 peak=82266 compactions=4
+## Harness notes (no game-code impact)
+- The parked kit is FIVE cars, not ten: `ROADSIDE_KIT`'s `put()` skips
+  x > 50 (the east arc belongs to the tram line), so 5 of the 10 parked puts
+  survive into the kit. A probe expecting 10 parked GLB bodies misreads the
+  swap as half-landed; the honest tagged-body total is 5 parked + 15 traffic
+  = 20 (sedan 7 / taxi 7 / hatchback 6).
+- grindbaseline's `line` route stays inside the district — the ring road
+  never enters those 12 frames. Traffic pixels need a curb/ring-angle shot or
+  the judgecache's own frames, never the line sheet.
+- `swapStreetProps` clones per entry and tags `userData.library` — the
+  renderer-level join probe (scene traverse, count + world y) is the cheapest
+  truth for any future swap slice.
+- `criticgate` SKIPped the PR ("not a squad slice — no squad:<game> label"):
+  slice PRs off the squad ladder don't carry the label; the critic gates
+  squad-labeled PRs only.
+- `DEPTH: lane=d work=#10512 peak=216131 compactions=1`
