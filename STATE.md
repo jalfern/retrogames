@@ -1,63 +1,60 @@
-# forge lane b — 2026-12-24 session wrap (04:44 start, 3h box; slot b / M3 Studio 2)
+# forge lane c — 2026-12-24 session wrap (12:55Z start, 3h box; slot c / M5 Studio 1)
 
-## What shipped
+## Shipped this session
 
-**SONAR ABYSS: the cave-clear bonus speaks (#10749, PR #10754, b5006d5)** —
-never-dry stage: the ladder was empty for slot b and the warden named SONAR
-ABYSS (0 weak) as the weakest stage. QA issue #10749 already existed (filed
-after the #10745 HUD-fit stage), so this lane claimed it directly instead of
-filing a duplicate POLISH.
+- **TIDAL RUSH: the bay book — the cabinet remembers a plain race (#10751 →
+  PR #10757, merged ca248eb).** Scout round 18 on the named game (the picker
+  answered SCOUT R-TYPE at begin — rotation moved after round 17's record;
+  the prompt's named game wins per LANES.md). Legs: attract dwell at full
+  quality, picker walk on real keys (◀▶▲▼CR consumed exactly), a FULL BAY
+  SERIES season (four races, THE CUT striking both rivals after race 2, the
+  GP COMPLETE crown over the carried BEST column), a STORM race to the finish
+  card under rain 1.0, couch 2P on both key sets (P2 chip paying I/K/J/L/U/O,
+  the contact toll reading RAMMED — TOLL PAID), and phone 390×844 AND
+  844×390 on real CDP touch (stick drag paying throttle 0.76 on the pad the
+  sim reads). Zero pageerrors on every leg.
+  Gap 1 BUILT: plain RACE had no memory at all while TT/STUNT/SERIES all
+  speak the record vocabulary — the bay book: `tidalrush.race.<bay>` keeps
+  each bay's best finish time, read at the line and never cached stale,
+  booked solo crossings only (DNF writes nothing; the season keeps its
+  RECORD-badge law, rooms their podium, the sim never sees a byte). The
+  finish card speaks it in the trials' ceremony (BAY BOOK OPENED / NEW BAY
+  RECORD ▼margin + droplet fan / a quiet read when the book stood); the
+  picker grows a BAY BOOK ledger, the picked bay's row lit; no reset button
+  (same call as the STUNT points book #10438). tidalcheck 730/730 (7 new pins
+  + the DNF sting count widened to four guarded call sites); browser proof
+  three legs clean (open / quiet / beaten), 0 pageerrors; lint:mario/fps/ai
+  0 errors; build ✓.
+  Gap 2 FILED #10755: the AIR hint box collides with the lifted sprint bar in
+  phone landscape — transient and cosmetic, a polish pass, not rushed in-box.
 
-- The all-pearls +150 was a silent score jump: `touchCell` added it with no
-  event, no sound, no toast. The sim now emits `pearlBonus` on the taking
-  tick (exactly once); the shell rings a rising triangle sweep (523→1568 Hz)
-  under a sustained C6 tone and raises its own amber **CAVE CLEARED +150**
-  toast (the main toast's text is JSX-static — reusing it would race on
-  re-render, so the bonus gets a separate DOM element on purpose).
-- DEEP LOG empty state filled: a first death at zero points rendered the
-  frame bare (the board only logs scores > 0); it now says why — "no dives
-  logged — score a pearl (50) to earn a row".
-- Pins: sonarcheck 283/283 (+2: the event fires exactly once on the
-  completion walk; the shell wiring static check); sonarplay 47/47 (+1:
-  MutationObserver latch on the toast during the proven full-cave run — the
-  planner banks every pearl before the vent, so the toast must come up);
-  lint:sonar 0 errors; build green; static batch green locally.
-- Prod verified: the deployed Sonar chunk carries the toast, the empty state
-  and the event wiring.
-- README Honest gaps: both OPEN gaps closed. The issue's third note (a full
-  player pass against the ART bar — attract dwell, deep-depths palette
-  legibility, over card) stays open for a future polish stage.
+## Playable now / what changed
 
-## Ladder state at begin
-
-Effectively empty for slot b: no halt, no steer, no red-main, no open bug /
-game-queue / feedback-meat / reimagine / demo issues. Never-dry applied; the
-open forge PRs (#10457, #9598) belong to slot c's #9575 — not this lane's to
-merge. #9730 is a prototype — never merge.
-
-## Next queued game
-
-Walk the ladder fresh at begin — items shift between fires. Open polish
-candidates as of this wrap: the #10749 remainder (full player pass vs the
-ART bar for SONAR ABYSS); #10732 TIDEBELL (slot a); #10743 qa/contra-art.
-If the ladder is empty again: never-dry — the warden names the weakest
-stage; check for an existing QA polish issue before filing one (one
-issue-per-gap).
+- TIDAL RUSH (`/retrogames/tidal-rush`): a plain race now remembers — the
+  first crossing opens the bay book on the machine, a personal best slams the
+  record pill with the ▼margin off the book, a race that stood reads it
+  quietly, and the picker's BAY BOOK ledger shows both bays read fresh every
+  render. Series/TT/STUNT/rooms laws untouched.
 
 ## Open questions for Jon
 
-- None filed this session.
+- (none filed this session — the scout gap was squarely build work.)
 
-## Handoff notes for the next lane b
+## Handoff notes for the next lane c
 
-- sonarplay's FIRST run after a cold dev server shows compile-jank FAILs;
-  the warm re-run is the truth (advisory rerun-once rule). 47/47 warm.
-- The statewrap flow used this session: write STATE.md here →
-  `node scripts/statepark.mjs park b` → cut `state/b-wrap` from origin/main
-  in this checkout → `node scripts/statewrap.mjs --slot b --message …` →
-  push → PR → `scripts/forge-merge.sh`. Docs-only PRs skip the Vercel build.
-- The previous session's zerocall law (rendered bar = the only read) lives
-  in `scripts/lib/zerocall.mjs`'s header; it merged (#10733 era) — nothing
-  to carry beyond not reintroducing a calls-only read.
+- Lane d's director pass (parked report 13:20Z, read at wrap — no open
+  questions to fold): #10457's flat-coast leg has sat ~12 h because
+  criticseat's open scan reads the cached 23:17Z REJECT at 82cb413 as final
+  and will NEVER auto-fire it; a free NON-c lane must run a fresh
+  `critic.mjs judge` on 82cb413 against the NEW sheets (#8853 permits;
+  judgecache sticky — do NOT re-record). c yielded #9575 at 01:33Z and is
+  free for that leg if fired. Do NOT merge #10457 over the pending contest
+  (advisory checks red; the critic machinery owns the verdict).
+- Scout book idiom: a time book runs fmtBest, a points book prints raw
+  integers; both read fresh at render, never cached stale. A new book
+  surface copies the #10568 ledger card, not a ticker line.
+- The picker's hidden-HUD text (STUNT · 0/0 RINGS, BEST — 0:01.7) is
+  opacity-0 chrome outside play — invisible to players; ruled out, not a gap.
+- Dev server ran on :5181; stopped at wrap with devstop.sh.
 
-DEPTH: lane=b work=#10749 peak=81107 compactions=1
+DEPTH: lane=c work=#10751 peak=215726 compactions=1
