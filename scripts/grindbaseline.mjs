@@ -225,17 +225,114 @@ const patStr = (run) => STREAMS[run.stream].slice(0, run.ticks)
 
 // In-page: drive the fixed pad stream, burn nothing, sample 12 frames + the
 // route trace + the feature counters. Pure function of (seed, pads, commit).
-const DRIVE = ({ seed, ticks, marks, pat, chars }) => {
+// #10565 — the lens subject probe. The ?judgecam lens is a pure function of
+// the skater's state with NO solid-body solve (index.jsx JUDGE_CAM), so on a
+// fast route it can end up behind/inside plaza furniture and the sheet's
+// tiles carry empty ground: on the frozen v5 stream (seed 7) ticks ~500-560
+// show no skater at all, and the critic scored "skater animation" on tiles
+// with no subject (#9575's contest measured two of twelve). So the drive
+// first scans which ticks carry the skater IN THE LENS BOX (pass 1: a 10-tick
+// stride, the frame's pixels probed for the skater's own colors — shirt red
+// or deck teal; the yellow plaza stripe quantizes into the helmet-orange
+// bucket and is NOT a subject signal, measured on a blank frame at t520),
+// then re-seats each mark onto the nearest covered tick within ±45 (forward
+// first, greedy in mark order, a tick claimed once) and samples there. The
+// re-seat is a pure function of (seed, pads, commit): the scan is the same
+// pixels on the same commit, so A and B record the same targets. A mark with
+// no covered tick inside the window keeps its tick and reports subject
+// false — an honest blank, never a silent one.
+// #10565 — the coverage scan, on its OWN page: a second g.reset() in one
+// page crashes the game (reset does not clear the stepped run's presentation
+// actors — ackPose reads null on the reset's synchronous draw, measured), so
+// the scan gets a fresh mount and the drive another. Pure function of
+// (seed, pads, commit): the same pixels on the same commit.
+const SCAN = ({ seed, ticks, pat, chars, thr }) => {
     const g = window.__game
-    g.reset(seed)
     const padAt = (i) => {
         const b = chars.indexOf(pat[i])
         const m = b < 0 ? 0 : b
         return { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
     }
-    const frames = [], ticksAt = [], hashes = [], trace = [], heldStable = []
+    // The subject probe: downscale the frame, count skater-color pixels in
+    // the lens-center box (both lenses seat the skater near center),
+    // threshold is per lens (measured): the judge lens seats the skater at
+    // ~267 box pixels and a blank frame at 0 (thr 15); the game camera's
+    // skater is ~10-30 box pixels depending on distance (measured 12 at
+    // t340) and the game lens is the shipping camera WITH a collision solve
+    // — it never tiles empty ground — so thr 4 catches an absent skater
+    // without failing a far one. The yellow plaza stripe quantizes into the helmet-orange
+    // bucket and is NOT a subject signal (measured on a blank frame at
+    // t520) — shirt red and deck teal only. Duplicated verbatim in DRIVE
+    // below: page.evaluate serializes ONE function, so a module-scope helper
+    // never crosses into the page.
+    const subjectOf = (dataUrl) => new Promise((res, rej) => {
+        const im = new Image()
+        im.onload = () => {
+            const W = 120, H = 83
+            const cv = document.createElement('canvas'); cv.width = W; cv.height = H
+            const ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0, W, H)
+            const d = ctx.getImageData(0, 0, W, H).data
+            let n = 0
+            for (let y = (H * 0.25) | 0; y < (H * 0.95) | 0; y++)
+                for (let x = (W * 0.30) | 0; x < (W * 0.70) | 0; x++) {
+                    const i = (y * W + x) * 4, r = d[i], gr = d[i + 1], b = d[i + 2]
+                    if ((r > 140 && gr < 80 && b < 80) || (gr > 110 && b > 110 && r < 90)) n++
+                }
+            res(n >= thr)
+        }
+        im.onerror = rej
+        im.src = dataUrl
+    })
+    return (async () => {
+        g.reset(seed)
+        const covered = []
+        for (let i = 0; i < ticks; i++) {
+            g.step(padAt(i), 1)
+            if ((i + 1) % 10 === 0) {
+                // the SAME hold recipe the drive's grab uses (50 ms + rAF):
+                // the game camera's presentation eases in real time, so a
+                // probe with no hold and a grab with one can straddle the
+                // threshold on the same tick (measured at t340/game) — the
+                // scan must see what the drive will ship.
+                await new Promise((r) => setTimeout(r, 50))
+                await new Promise((r) => requestAnimationFrame(r))
+                if (await subjectOf(g.frame())) covered.push(i + 1)
+            }
+        }
+        g.release()
+        return covered
+    })()
+}
+
+const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
+    const g = window.__game
+    const padAt = (i) => {
+        const b = chars.indexOf(pat[i])
+        const m = b < 0 ? 0 : b
+        return { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
+    }
+    // the subject probe (duplicated from SCAN — see the note there)
+    const subjectOf = (dataUrl) => new Promise((res, rej) => {
+        const im = new Image()
+        im.onload = () => {
+            const W = 120, H = 83
+            const cv = document.createElement('canvas'); cv.width = W; cv.height = H
+            const ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0, W, H)
+            const d = ctx.getImageData(0, 0, W, H).data
+            let n = 0
+            for (let y = (H * 0.25) | 0; y < (H * 0.95) | 0; y++)
+                for (let x = (W * 0.30) | 0; x < (W * 0.70) | 0; x++) {
+                    const i = (y * W + x) * 4, r = d[i], gr = d[i + 1], b = d[i + 2]
+                    if ((r > 140 && gr < 80 && b < 80) || (gr > 110 && b > 110 && r < 90)) n++
+                }
+            res(n >= thr)
+        }
+        im.onerror = rej
+        im.src = dataUrl
+    })
+    const frames = [], ticksAt = [], hashes = [], trace = [], heldStable = [], subject = []
     const seen = { grind: 0, air: 0, flip: 0, airTicks: 0, maxSpeed: 0, dist: 0, slope: 0, stage: 0, manualTicks: 0, deepManual: 0, railLine: 0 }
-    let px = null, pz = null, t = 0
+    let px = null, pz = null, t = 0, oi = 0
     const sample = () => {
         const s = g.state()
         if (s.grinding) seen.grind++
@@ -251,28 +348,53 @@ const DRIVE = ({ seed, ticks, marks, pat, chars }) => {
         px = s.x; pz = s.z
         return s
     }
-    return (async () => {
-        for (const m of marks) {
-            while (t < m) { g.step(padAt(t), 1); t++; if (t % 10 === 0) { const s = sample(); trace.push([t, s.x, s.z, s.speed]) } }
-            sample()
-            await new Promise((r) => setTimeout(r, 50))
-            await new Promise((r) => requestAnimationFrame(r))
-            const s = g.state()
-            const f1 = g.frame()
-            frames.push(f1)
-            ticksAt.push(t)
-            hashes.push(s.hash)
-            // criterion B (#7780, Jon via #7853): in-session frame
-            // determinism — over a real-time hold with no sim step the
-            // frozen-frame door must repaint nothing, so the regrab is
-            // byte-identical. Recorded per mark for the check to assert.
-            await new Promise((r) => setTimeout(r, 120))
-            await new Promise((r) => requestAnimationFrame(r))
-            heldStable.push(g.frame() === f1)
+    // the re-seat targets: nearest covered tick within ±45, forward first,
+    // greedy in mark order, a tick claimed once
+    const cov = new Set(covered)
+    const used = new Set()
+    const targets = marks.map((m) => {
+        for (let d = 0; d <= 45; d++) {
+            for (const o of (d === 0 ? [0] : [d, -d])) {
+                const t = m + o
+                if (t < 1 || t >= ticks || used.has(t) || !cov.has(t)) continue
+                used.add(t)
+                return t
+            }
         }
-        while (t < ticks) { g.step(padAt(t), 1); t++; if (t % 10 === 0) { const s = sample(); trace.push([t, s.x, s.z, s.speed]) } }
+        used.add(m)
+        return m
+    })
+    const order = targets.map((t, i) => ({ t, i })).sort((a, b) => a.t - b.t)
+    return (async () => {
+        g.reset(seed)
+        while (t < ticks) {
+            g.step(padAt(t), 1); t++
+            if (t % 10 === 0) { const s = sample(); trace.push([t, s.x, s.z, s.speed]) }
+            while (oi < order.length && order[oi].t === t) {
+                const s = sample()
+                await new Promise((r) => setTimeout(r, 50))
+                await new Promise((r) => requestAnimationFrame(r))
+                const f1 = g.frame()
+                subject.push(await subjectOf(f1))
+                frames.push(f1)
+                ticksAt.push(t)
+                hashes.push(s.hash)
+                // criterion B (#7780, Jon via #7853): in-session frame
+                // determinism — over a real-time hold with no sim step the
+                // frozen-frame door must repaint nothing, so the regrab is
+                // byte-identical. Recorded per mark for the check to assert.
+                await new Promise((r) => setTimeout(r, 120))
+                await new Promise((r) => requestAnimationFrame(r))
+                heldStable.push(g.frame() === f1)
+                oi++
+            }
+        }
         g.release()
-        return { metaId: g.meta && g.meta.id, frames, ticksAt, hashes, heldStable, trace, seen, pads: pat }
+        return {
+            metaId: g.meta && g.meta.id, frames, ticksAt, hashes, heldStable, trace, seen, subject,
+            reseats: marks.map((m, i) => ({ mark: m, to: targets[i], moved: targets[i] !== m })),
+            pads: pat,
+        }
     })()
 }
 
@@ -416,9 +538,24 @@ try {
                 try {
                     browser = await launch()
                     const url = `${base}/retrogames/grind-city?seed=${run.seed}${cam === 'judge' ? '&judgecam=1' : ''}${run.stage != null ? `&stage=${run.stage}` : ''}${run.rider != null ? `&rider=${run.rider}` : ''}`
+                    // #10565: the coverage scan on its OWN page and browser — a
+                    // second g.reset() in one page crashes the game's reset
+                    // (measured: ackPose reads null on the reset's draw after a
+                    // stepped run), so the scan and the drive each get a fresh
+                    // mount. The scan is a pure function of (seed, pads,
+                    // commit), so the drive's re-seats are reproducible.
+                    const scanBrowser = await launch()
+                    let covered = []
+                    try {
+                        const scanPage = await openGame(scanBrowser, { url, viewport: { width: 900, height: 620 }, hook: '__game', hookWait: 60000 })
+                        covered = await scanPage.evaluate(SCAN, { seed: run.seed, ticks: run.ticks, pat: patStr(run), chars: CHARS, thr: cam === 'judge' ? 15 : 4 })
+                        try { await scanPage.close() } catch { /* shell already gone */ }
+                    } finally {
+                        try { await scanBrowser.close() } catch { /* shell already gone */ }
+                    }
                     const page = await openGame(browser, { url, viewport: { width: 900, height: 620 }, hook: '__game', hookWait: 60000 })
                     await page.waitForFunction(() => !!window.__game, { timeout: 45000 })
-                    const out = await page.evaluate(DRIVE, { seed: run.seed, ticks: run.ticks, marks: runMarks(run), pat: patStr(run), chars: CHARS })
+                    const out = await page.evaluate(DRIVE, { seed: run.seed, ticks: run.ticks, marks: runMarks(run), pat: patStr(run), chars: CHARS, covered, thr: cam === 'judge' ? 15 : 4 })
                     if (!out.metaId || out.metaId !== 'grind-city') throw new Error(`page did not mount grind-city (got ${out.metaId})`)
                     const d = join(outDir, `run-${run.id}-${cam}`)
                     mkdirSync(d, { recursive: true })
@@ -426,12 +563,12 @@ try {
                     writeFileSync(join(d, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'))
                     out.frames.forEach((f, i) => writeFileSync(join(d, `frame-${String(i).padStart(2, '0')}.png`), Buffer.from(f.split(',')[1], 'base64')))
                     writeFileSync(join(d, 'pads.txt'), out.pads)
-                    writeFileSync(join(d, 'trace.json'), JSON.stringify({ run: run.id, cam, seed: run.seed, ticks: out.ticksAt, hashes: out.hashes, heldStable: out.heldStable, trace: out.trace, seen: out.seen }, null, 1))
+                    writeFileSync(join(d, 'trace.json'), JSON.stringify({ run: run.id, cam, seed: run.seed, ticks: out.ticksAt, hashes: out.hashes, heldStable: out.heldStable, trace: out.trace, seen: out.seen, subject: out.subject, reseats: out.reseats }, null, 1))
                     try { await page.close() } catch { /* page died with the browser — the recording is already on disk */ }
                     try { await browser.close() } catch { /* single-process shell already gone */ }
                     browser = null
                     record.push({ id: run.id, cam, feature: run.feature, seed: run.seed, hashes: out.hashes, trace: out.trace, seen: out.seen })
-                    console.error(`  ${run.id}/${cam}: ${out.seen.grind} grind ticks, ${out.seen.flip} flip ticks, ${out.seen.airTicks} air ticks, ${out.seen.manualTicks} manual ticks (deepest MANUAL ${out.seen.deepManual}), max speed ${out.seen.maxSpeed}`)
+                    console.error(`  ${run.id}/${cam}: ${out.seen.grind} grind ticks, ${out.seen.flip} flip ticks, ${out.seen.airTicks} air ticks, ${out.seen.manualTicks} manual ticks (deepest MANUAL ${out.seen.deepManual}), max speed ${out.seen.maxSpeed}, ${out.reseats.filter((r) => r.moved).length}/12 marks re-seated onto a covered tick, subject ${out.subject.filter(Boolean).length}/12`)
                     lastErr = null
                     break
                 } catch (e) {
