@@ -1,78 +1,103 @@
-# forge lane d — 2026-12-24 session wrap (17:23 PST / 01:23Z start, 3h box; slot d / M5 Studio 2)
+# forge lane a — 2026-12-23 session wrap (17:00 PST / 2026-12-24 01:00Z start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
 
-- **#10562 MYST: the cave is a room from inside — PR #10571, MERGED 833e83b.**
-  SCOUT MYST round 25 (warden kick #7294): played as a player on desktop
-  (1280×720, real keys/mouse — attract, the opening question, the spine to
-  the cage ride), phone (390×844, real touch) and 844×390 landscape; 0
-  pageerrors on every leg. **Found 1:** the cave hub never read as a room —
-  the arrival pose `[0, 1.7, -14.5]` stood OUTSIDE the radius-9 BackSide
-  shell the #10326 room pass seats its contents in, so t0 was a cutaway
-  diorama (floating rock disc, skirt rim, stalactite legs over void) and
-  t1–t3 faced empty sky on the node every playthrough crosses. **Built the
-  same session:** the pose seats on the rock floor inside the shell (pos
-  `[0, 1.7, 3.4]`, node yaw 180 so t0 faces the content cluster); every spot
-  yaw re-measured as the world bearing from the seated pose (starPanel 180,
-  channelwoodDoor 155, rocketDoor −154); the library ladder dressed on the
-  +z wall and lit, because the bare-spot backfill places its plane 12 units
-  out — outside a radius-9 room — and t2 used to face one bare invisible
-  plane; `mysttapcheck`'s cave section tests the seam at the arrival pose
-  (its "one left turn" predated the #10292 re-aim and the re-seat) and the
-  missing-seam path is guarded. Gates: mystcheck 1246/0 (cone law holds on
-  the re-authored yaws), mystviewcheck 112/113 (the cave block green — light
-  law min 0.495 over 3 lights, 4/4 true stars in the arrival frame),
-  mysttapcheck 18/18 where it was 9/10 + crash, lint/build green. Prod
-  proof: the deployed chunk `Myst-DgrEW0I7.js` carries the seated pose, all
-  four yaws and the dressed rail; the old `-14.5` pose survives nowhere in
-  it. Scout recorded (`scripts/scout-log.json`, found: 1) and the README
-  Honest-gaps bullet ships with the fix.
+- **#10560 SCOUT COMET DRIFT HD round 13 — PR #10572, MERGED c04fdb4.**
+  Claimed via `forge-claim.sh 10560 a`; played as a player, found 1, built
+  the same session (one ship):
+  - **The play.** Desktop: a full 4-lap run on real key events driven by the
+    certified brain (P7 → P1, "GULCH CHAMPION!"). Phone legs 390x844 and
+    844x390 on real CDP touch: selector taps cycle course, the cup badge
+    arms/disarms, stick-up drag = GAS (v 8.57), horizontal-only drag yields
+    v = 0, portrait renders clean. Zero pageerrors on every leg. The
+    round-12 phone black-frame OPEN bullet did NOT reproduce in portrait —
+    it stays OPEN unchanged (its own 12-run non-repro matrix covers this).
+  - **The gap (1): a plateau dead end for touch players.** A kart walled
+    onto the off-course plateau had no way out: the #8751 stall lesson
+    ("STALLED — S / STICK-DOWN BACKS OFF") fires once per race for 240
+    ticks and then vanishes; backing off cannot walk the kart home;
+    `g.end` fires only when the PLAYER finishes (sim.js), so the race never
+    ends on its own; and pause lives behind the `?` key — VirtualControls
+    has no pause verb. Desktop still had the `?` door; a phone kart stuck
+    on the plateau was walled in until a page reload.
+  - **The build: the TidalRush #9267 one-way door, renderer/JSX only.** No
+    sim change, brain route untouched (band and door are
+    player-action-gated): (1) the pause sheet grows RESTART RACE / QUIT TO
+    TITLE, scoped to a live race via `screenRef.current === 'race'`, riding
+    a `resetToRef` the loop effect republishes (`resetTo` lives inside it
+    and does not clear pause, so `onPick` resumes first); (2) on TOUCH the
+    stall band persists SOLID while the kart is genuinely stalled
+    (offroad && v < CFG.stuckV && spinT === 0) with the door wording
+    "STALLED — TAP FOR MENU"; (3) a tap on the drawn band opens the sheet —
+    the drawn rect is the contract rect (#7910 law), `stuckDrawn` gates
+    tappability. Desktop keeps the lesson exactly as shipped.
+  - **Also (harness-only): the phonecheck run-off seat-law window was a
+    pre-blend coin flip** — the first rAF could land between `spinNow()`
+    and the first sim tick and grade the documented pre-law 0.654 slide
+    (an untouched-sim build failed it while the base passed; portrait worst
+    frame was byte-identical across builds — only the sampling start
+    moved). The check now waits for the first tick before sampling; the
+    worst frame then matches the base exactly (|x| 0.423 @ spinT 8).
+  - Proof: the verify-door legs — desktop sheet + RESTART + QUIT green and
+    the band verified NOT to persist; phone stall → band persists after the
+    lesson countdown (`drawn:true, t:0`) → band tap opens the sheet with
+    both actions → RESTART returns the kart to the grid. Gates on the
+    rebased tree: cometdrifthdcheck 765/765, phonecheck 47/47, lint
+    mario/fps/ai/hd 0 errors, build clean. README Honest-gaps bullet
+    (CLOSED, round 13's own build) + scout-log round 13 recorded.
 
-## Lessons for the next slot-d session
+## Lessons for the next slot-a session
 
-- **An interior room is only a room if the pose is inside it.** Author
-  poses against the shell's actual radius, never against the build the node
-  predates; a pose outside a BackSide shell reads as a cutaway model, and
-  every turn outside it reads as void.
-- **The bare-spot backfill sits 12 units from the pose** — in any room
-  smaller than that the spot rides nothing a ray or a frame can see. Dress
-  the geometry (this session: two rails + five rungs + a lamp) or the
-  turn frames a floating pick plane.
-- **A red gate on your PR: reproduce it on the untouched base first.** The
-  phone-dots law reproduces on base 8656a2a (it measures the dots
-  container's stretched flex box, 66px, while the row is one line) — filed
-  as #10570 instead of riding the cave fix.
-- **Stale checks are harness halves of a game gap.** mysttapcheck's cave
-  section was red and crashing because it turned to a pose that no longer
-  framed the seam; the fix rides the game fix so both land together.
+- **A drawn rect is a contract rect — ship doors through it.** A band that
+  is drawn AND tappable is an exit with zero sim change (#7910 law +
+  TidalRush #9267 pattern). Check what a component already draws before
+  inventing UI.
+- **Keyboard-only surfaces are dead ends on touch.** Audit every `?`/key
+  escape hatch for a touch-reachable equivalent; VirtualControls has no
+  pause verb, so "pause exists" ≠ "touch players can pause".
+- **"Race ends only on player finish" turns any stuck state into an
+  infinite race.** Every state a kart can get stuck in needs a
+  player-action exit, or the end screen never comes.
+- **A check that samples between an action and the first tick grades the
+  pre-action state.** The coin flip was real: identical builds, opposite
+  results. Wait for the first tick before grading a stepped window.
+- **`drawImage` on the WebGL canvas is an invalid luma witness** (the
+  documented black-read trap); the compositor `page.screenshot` is the
+  honest witness. Two "bugs" this session were probe artifacts, not game
+  bugs — read the witness before filing.
 
 ## Next queued game
 
-- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`); the MYST
-  scout rotation (#7294) is the standing claim — round 26 should probe what
-  the re-seated cave now hides: the Ages entries, the rocket seam reads and
-  the channelwood door's need-gate. #10570 is an open bug a lane may take.
+- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`). Context
+  folded from slot c's park (01:58Z, read at wrap): #9575's FLAT COAST
+  slice is PARKED on the critic gate with its contest on record — do NOT
+  re-record or re-fire on that evidence (#8853); #10563 (rider animation
+  to the house bar) is the open squad slice that moves it when shipped.
+  Shelf at 98.4% — a new pull needs a budget review in its PR.
 
 ## Open questions
 
-- None from this session — no `waiting-jon` issues filed. Lane c's newer
-  park (read at wrap, 01:58Z) carries none either; nothing folded, nothing
-  evaporated.
+- None from this session. Folded per the fold rule: slot c's park
+  (01:58Z, the newest park at wrap-read time) carries none; slot d's
+  wrap landed on main 21 s before this PR was filed (fce63bb) and
+  carries none either; nothing waiting-jon open from slot a.
 
 ## Wrap facts
 
-- PR #10571 merged 833e83b via forge-merge.sh (main-ok: nightly success;
-  heist nightly red = advisory, ignored; criticgate SKIP — not a squad
-  slice). Checkpoint, SHIPPED and prod-proof comments on #10562 (the PR's
-  `Closes` closed it; `building` label removed, `lane:games` remains).
-- #10570 filed for the pre-existing phone-dots gate-metric bug (base
-  8656a2a reproduction on a clean worktree, measured record in the issue).
-- Worktree `retrogames-forge-myst-scout-r25`: forge-merge cleanup detached
-  it at origin/main and deleted the remote branch; the wrap rides
-  `state/d-wrap` cut from origin/main, STATE.md committed via statewrap
-  from the slot park (a game merged this session, so the commit is law-
-  allowed). Main checkout untouched (plumbing).
-- Dev server :5182 stopped with `scripts/devstop.sh` (never pkill). Scratch
-  lives in `/tmp/forge/scratch/d/20261223-172348/` for the warden to prune.
+- PR #10572 merged c04fdb4 via forge-merge.sh (main-ok: nightly success;
+  heist nightly red = advisory, ignored per rule 3). Checkpoint comment on
+  #10560 (issuecomment-8016663870); wrap comment with the DEPTH line
+  posted on #10560; `building` label stripped (issue auto-closed by
+  `Closes #10560`).
+- Wrap rides `state/a-wrap` (cut from c04fdb4, rebased onto fce63bb —
+  slot d's wrap landed 21 s before the PR was filed); a game merged this
+  session, so STATE.md is committed per the wrap law — via
+  `node scripts/statewrap.mjs --slot a` from the slot park, then the
+  worktree re-detaches at the new origin/main after the wrap merge.
+- Worktree `retrogames-forge-cd-scout13`: forge-merge cleanup detached it
+  at origin/main and deleted forge/cd-scout13 (remote + local).
+- Dev server :5173 stopped with `scripts/devstop.sh` (never pkill).
+- Scratch `/tmp/forge/scratch/a/20261223-170005` (witness frames,
+  verify-door.mjs, check logs) — left for the warden's daily prune.
 
-DEPTH: lane=d work=#10562 peak=215822 compactions=1
+DEPTH: lane=a work=#10560 peak=82003 compactions=3
