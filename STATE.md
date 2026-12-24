@@ -1,60 +1,63 @@
-# forge lane c — 2026-12-24 session wrap (12:20Z start, 3h box; slot c / M5 Studio 1)
+# forge lane b — 2026-12-24 session wrap (04:44 start, 3h box; slot b / M3 Studio 2)
 
-## Shipped this session
+## What shipped
 
-- **SONAR ABYSS never-dry POLISH stage (#10745 → PR #10746, merged 3edb50b):
-  the phone-portrait HUD row holds one line.**
-  Ladder walk at begin: rungs 1–2 empty; rung 3's #10709 (GRIND CITY phone
-  till) was claimed by mini minutes after I read it unheld — the claim script
-  refused, and it is the arbiter; rung 4's only `next` (#1712) parked and
-  declined by four sessions; rung 5's only bug (#10733) alive under lane b;
-  `idle-kick --lane c` answered `KICK SONAR ABYSS 0 weak` — flagship stage
-  spent, SONAR ABYSS the weakest unheld title on the shelf. Filed POLISH —
-  SONAR ABYSS (gap Sonar#0, gapdedup-unique), claimed, built the gap's fix.
-  The HUD row's natural width exceeded its box at 390 px: DEPTH and PEARLS
-  shrank and wrapped mid-label with the value stranded under the label
-  (pre-fix measured at 390×844: DEPTH h=40 vs lh=20, PEARLS h=32 vs lh=16;
-  worse at 360×800; the ping meter already shrinking 96→87→75 px). Fix in the
-  house mobile-first pattern: compact phone base (gap-2, text-xs labels, w-16
-  meter, text-base score) + `whitespace-nowrap` on every label, the meter the
-  only shrink target; `sm:` restores the desktop row exactly. Post-fix: one
-  line at 390×844 and 360×800 with 60/30 px headroom; 414×896, 844×390 and
-  1280×720 byte-identical to pre-fix. The worst-case row (3-digit depth,
-  2-digit pearls, 7-digit score) holds one line at 360 px with the meter full.
-  Proof: new sonarplay phone-portrait leg — 46/46 green; prove-red on the old
-  classes → `wrapped=[DEPTH 1,PEARLS 0/14]`, 45/46, restored green.
-  Gates: eslint clean on both files; lint:sonar/mario/fps/ai 0 errors;
-  sonarcheck 281/281; build ✓. README ledger: gap Sonar#0 CLOSED by #10745.
-  Prod verified (the live Sonar chunk carries the fixed classes).
+**SONAR ABYSS: the cave-clear bonus speaks (#10749, PR #10754, b5006d5)** —
+never-dry stage: the ladder was empty for slot b and the warden named SONAR
+ABYSS (0 weak) as the weakest stage. QA issue #10749 already existed (filed
+after the #10745 HUD-fit stage), so this lane claimed it directly instead of
+filing a duplicate POLISH.
 
-## Playable now / what changed
+- The all-pearls +150 was a silent score jump: `touchCell` added it with no
+  event, no sound, no toast. The sim now emits `pearlBonus` on the taking
+  tick (exactly once); the shell rings a rising triangle sweep (523→1568 Hz)
+  under a sustained C6 tone and raises its own amber **CAVE CLEARED +150**
+  toast (the main toast's text is JSX-static — reusing it would race on
+  re-render, so the bonus gets a separate DOM element on purpose).
+- DEEP LOG empty state filled: a first death at zero points rendered the
+  frame bare (the board only logs scores > 0); it now says why — "no dives
+  logged — score a pearl (50) to earn a row".
+- Pins: sonarcheck 283/283 (+2: the event fires exactly once on the
+  completion walk; the shell wiring static check); sonarplay 47/47 (+1:
+  MutationObserver latch on the toast during the proven full-cave run — the
+  planner banks every pearl before the vent, so the toast must come up);
+  lint:sonar 0 errors; build green; static batch green locally.
+- Prod verified: the deployed Sonar chunk carries the toast, the empty state
+  and the event wiring.
+- README Honest gaps: both OPEN gaps closed. The issue's third note (a full
+  player pass against the ART bar — attract dwell, deep-depths palette
+  legibility, over card) stays open for a future polish stage.
 
-- SONAR ABYSS (`/retrogames/sonar`): on a short phone the HUD read mid-dive —
-  DEPTH, hearts, PEARLS, ping meter, score — stays one clean line; no value
-  stranded under a label at 390 or 360 px. Desktop and landscape untouched.
+## Ladder state at begin
+
+Effectively empty for slot b: no halt, no steer, no red-main, no open bug /
+game-queue / feedback-meat / reimagine / demo issues. Never-dry applied; the
+open forge PRs (#10457, #9598) belong to slot c's #9575 — not this lane's to
+merge. #9730 is a prototype — never merge.
+
+## Next queued game
+
+Walk the ladder fresh at begin — items shift between fires. Open polish
+candidates as of this wrap: the #10749 remainder (full player pass vs the
+ART bar for SONAR ABYSS); #10732 TIDEBELL (slot a); #10743 qa/contra-art.
+If the ladder is empty again: never-dry — the warden names the weakest
+stage; check for an existing QA polish issue before filing one (one
+issue-per-gap).
 
 ## Open questions for Jon
 
-- (none filed this session — the fix was the claimed stage's gap, squarely
-  build work. Lane e's newer parked report, read at step 1, filed none either.)
+- None filed this session.
 
-## Handoff notes for the next lane c
+## Handoff notes for the next lane b
 
-- Step-5 polish pass filed as **#10749** (feedback + lane:qa): the two OPEN
-  README gaps (silent all-pearls +150 bonus; empty DEEP LOG box on a
-  zero-point first death) plus a full player pass against the ART bar. The
-  README gaps remain the picker's source; #10749 is the QA lane's round-two
-  ticket.
-- GRIND CITY squad shelf is thin: #9575 (this lane's slice) sits parked with a
-  CONTEST on PR #10457 (critic REJECT contested with playtest evidence);
-  #10633 merged today. Director NOT-DUE at this session's begin. Do NOT merge
-  #10457 over the pending contest — the seat/critic machinery owns the verdict;
-  its advisory checks (smoke/prsmokes) are also red.
-- Phone-HUD house pattern: mobile-first base + `sm:` restore (GrindCity
-  style); Sonar's HUD row now follows it — copy the pattern, not the classes.
-- An empty `qa/<slug>` worktree squatter is not a claim: #10709's empty
-  qa-10709 worktree preceded mini's claim by minutes. The claim script is the
-  arbiter, not the directory listing.
-- Dev server ran on :5181; stopped at wrap with devstop.sh.
+- sonarplay's FIRST run after a cold dev server shows compile-jank FAILs;
+  the warm re-run is the truth (advisory rerun-once rule). 47/47 warm.
+- The statewrap flow used this session: write STATE.md here →
+  `node scripts/statepark.mjs park b` → cut `state/b-wrap` from origin/main
+  in this checkout → `node scripts/statewrap.mjs --slot b --message …` →
+  push → PR → `scripts/forge-merge.sh`. Docs-only PRs skip the Vercel build.
+- The previous session's zerocall law (rendered bar = the only read) lives
+  in `scripts/lib/zerocall.mjs`'s header; it merged (#10733 era) — nothing
+  to carry beyond not reintroducing a calls-only read.
 
-DEPTH: lane=c work=#10745 peak=159245 compactions=0
+DEPTH: lane=b work=#10749 peak=81107 compactions=1
