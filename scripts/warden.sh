@@ -1283,7 +1283,10 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             # global ladder as before. The loop still kicks ONE slot per pulse
             # (#7499), but a squad slot no longer waits on a non-squad slot's
             # NONE, and a NONE for one slot is no longer a NONE for the next.
-            KICKOUT=$(node "$REPO/scripts/idle-kick.mjs" --lane "$nd_slot" 2>>"$LOG")
+            # #10647: --pending points at the warden's machine-local
+            # scout-pending.json — the picker skips games a parallel lane was
+            # already answered SCOUT for and stamps its own verdict in flight.
+            KICKOUT=$(node "$REPO/scripts/idle-kick.mjs" --lane "$nd_slot" --pending "$LOG_DIR/scout-pending.json" 2>>"$LOG")
             STAGE=$(print -r -- "$KICKOUT" | tail -1)
             DRYSET=$(print -r -- "$KICKOUT" | sed -n 's/^DRY-SETTLED: //p' | tail -1)
             # #7248: on a NONE verdict, if Jon's settled/paused list is why,

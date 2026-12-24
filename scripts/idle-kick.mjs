@@ -28,11 +28,11 @@
 // the checkout, which the warden has just fetched to origin/main.
 // Any failure answers NONE — a broken helper must never fabricate a kick.
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, scoutStage, squadScoutStage, heldDirs, ownsGap, ownedGapIds } from './lib/idle.mjs'
+import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, scoutStage, squadScoutStage, heldDirs, ownsGap, ownedGapIds, SCOUT_PENDING_TTL_MS } from './lib/idle.mjs'
 import { parseSettled, settledState, listState } from './lib/settled.mjs'
 import { parseSquadsDir } from './lib/squads.mjs'
 
@@ -129,6 +129,20 @@ const qaMode = (process.argv[2] || '') === 'qa'
 // scout needs to know WHO is asking, because the #7557 fence is per-lane.
 const laneAt = process.argv.indexOf('--lane')
 const laneArg = laneAt >= 0 && process.argv[laneAt + 1] !== undefined ? process.argv[laneAt + 1] : null
+// #10647: `--pending <path>` — the warden passes its $LOG_DIR
+// scout-pending.json. The picker reads it (skipping games a parallel lane was
+// already answered SCOUT for) and stamps its own SCOUT/SQUADSCOUT verdict
+// into it, so two lanes three minutes apart cannot get the same game. The
+// marker is machine-local — never a repo file, the warden checks out
+// origin/main. Absent arg, missing or malformed file: fail-open to {} — the
+// pre-#10647 kick harness (no --pending) behaves exactly as before.
+const pendAt = process.argv.indexOf('--pending')
+const pendingPath = pendAt >= 0 && process.argv[pendAt + 1] !== undefined ? process.argv[pendAt + 1] : null
+let pending = {}
+if (pendingPath) {
+    try { pending = JSON.parse(readFileSync(pendingPath, 'utf8')) } catch { pending = {} }
+    if (!pending || typeof pending !== 'object') pending = {}
+}
 // #7294: one heldDirs computation serves both builder rungs (weakest + scout).
 const builderHeld = heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa')))
 const ladder = qaMode
@@ -137,7 +151,7 @@ const ladder = qaMode
       || weakestStage({ games: shelf, qaIssues, heldDirs: builderHeld, settled, squadGames, allIssues: issues })
       // #7294: the written gap list is spent — scout instead of stopping.
       // Builder mode only (see the header): the QA path keeps its NONE.
-      || scoutStage({ games: shelf, heldDirs: builderHeld, settled, scoutLog, squadGames })
+      || scoutStage({ games: shelf, heldDirs: builderHeld, settled, scoutLog, squadGames, pending })
 
 // #10461 fix 1: the squad's own-game scout — ONLY for a lane ON the squad,
 // ONLY while its shelf is dry, and ahead of every other game (Jon, #10461:
@@ -150,7 +164,7 @@ let stage = null
 if (laneArg && !qaMode) {
     const sq = squads.find((s) => (s.lanes || []).includes(laneArg))
     if (sq && !issues.some((i) => i.labels.includes(`squad:${sq.game}`))) {
-        stage = squadScoutStage(squads, laneArg, shelf)
+        stage = squadScoutStage(squads, laneArg, shelf, pending)
     }
 }
 if (!stage) stage = ladder
@@ -173,6 +187,23 @@ const verdict = stage
         : stage.scout ? `SCOUT ${stage.game}`
         : `KICK ${stage.game} ${stage.index}${stage.weak ? ' weak' : ''}`)
     : 'NONE'
+// #10647: stamp the SCOUT/SQUADSCOUT verdict in flight, so a parallel lane
+// three minutes later rotates to the next game instead of answering the same
+// one (observed 2026-12-24: DOUBLE DRAGON scouted twice, three minutes apart).
+// Machine-local marker file, best-effort: a failed write never breaks the
+// verdict — the next tick just rotates on. Expired entries (> one scout round,
+// SCOUT_PENDING_TTL_MS) are pruned on write so the file stays small; a
+// SQUADSCOUT whose game is off the registry resolves dir '' and stamps nothing.
+if (pendingPath && stage && (stage.scout || stage.squadScout) && stage.dir) {
+    const now = Date.now()
+    const fresh = {}
+    for (const [dir, e] of Object.entries(pending)) {
+        const t = e && typeof e === 'object' ? (typeof e.ts === 'string' ? Date.parse(e.ts) : Number(e.ts)) : NaN
+        if (Number.isFinite(t) && now - t < SCOUT_PENDING_TTL_MS) fresh[dir] = e
+    }
+    fresh[stage.dir] = { slot: laneArg || 'builder', ts: new Date(now).toISOString() }
+    try { writeFileSync(pendingPath, `${JSON.stringify(fresh, null, 2)}\n`) } catch { /* best-effort */ }
+}
 if (!stage && settled.length) {
     const named = []
     // #8721: same id channel as the stages — the explanation must not name a

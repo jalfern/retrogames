@@ -9,7 +9,10 @@
 // unlisted game is held by a live lane; it never returns a settled or
 // paused game." Test 1 below IS that sentence. The rest pins the order
 // (Jon's flagships first), the rotation (scripts/scout-log.json), one lane
-// per game, the wiring (idle-kick → warden → forge.sh → LANES.md) and the
+// per game, the wiring (idle-kick → warden → forge.sh → LANES.md), the
+// pending-scout dedupe (#10647: a SCOUT answer stamps $LOG_DIR
+// scout-pending.json; the next parallel lane's kick skips the game until the
+// marker expires — machine-local, fail-open both ways) and the
 // log's shape — the loud half: a malformed lane write is named here, not
 // silently failed-open by the picker (settled.json's law).
 //
@@ -21,7 +24,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { scoutStage, SCOUT_ORDER, FLAGSHIPS, weakestStage, flagshipStage, parseRegistry } from './lib/idle.mjs'
+import { scoutStage, squadScoutStage, scoutPendingFresh, SCOUT_PENDING_TTL_MS, SCOUT_ORDER, FLAGSHIPS, weakestStage, flagshipStage, parseRegistry } from './lib/idle.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p) => readFileSync(join(root, p), 'utf8')
@@ -74,6 +77,20 @@ const lanesScout = (t) => /SCOUT <GAME>/.test(t) && /SCOUTING SESSION/.test(t)
     && /found: 0/.test(t) && /player-visible only/i.test(t)
 const aliasWired = (p, table) => /"scoutcheck"\s*:/.test(p) && /'scoutcheck'/.test(table)
 const ciWired = (t) => /npm run scoutcheck/.test(t)
+// #10647: pending-scout dedupe — a SCOUT <GAME> answer stamps the game into
+// the warden's $LOG_DIR/scout-pending.json (machine-local, never a repo file:
+// the warden checks out origin/main), and the next parallel lane's kick skips
+// it until the marker expires (one scout round). Fail-open BOTH directions:
+// absent --pending, missing or malformed file → {} — the pre-#10647 kick
+// harness (no --pending) behaves exactly as before.
+const kickPendingDedupe = (t) => /--pending/.test(t) && /catch \{ pending = \{\} \}/.test(t)
+    && /scoutStage\(\{ games: shelf, heldDirs: builderHeld, settled, scoutLog, squadGames, pending \}\)/.test(t)
+    && /squadScoutStage\(squads, laneArg, shelf, pending\)/.test(t)
+    && /fresh\[stage\.dir\] = \{ slot: laneArg \|\| 'builder', ts: new Date\(now\)\.toISOString\(\) \}/.test(t)
+const wardenPendingKick = (t) => /idle-kick\.mjs" --lane "\$nd_slot" --pending "\$LOG_DIR\/scout-pending\.json"/.test(t)
+const idlePendingLib = (t) => /export const SCOUT_PENDING_TTL_MS/.test(t) && /export function scoutPendingFresh/.test(t)
+    && /&& !scoutPendingFresh\(pending, g\.dir\)/.test(t)
+    && /squadScoutStage\(squads, lane, shelf, pending = \{\}\)/.test(t)
 
 // --------------------------------------------------------------- laws ----
 ok(scoutExports(idleLib), 'lib/idle.mjs must export scoutStage + SCOUT_ORDER (#7294)')
@@ -86,6 +103,9 @@ ok(forgeScoutPrompt(forgeSh), 'forge.sh must build the scouting prompt from the 
 ok(lanesScout(forgeMd), 'LANES.md rung 6 must carry the scouting stage: SCOUT verdict, protocol, rotation, STOP-legal boundary')
 ok(aliasWired(pkg, checksTable), 'scoutcheck must exist in package.json AND CORE.checks, or CI never runs it')
 ok(ciWired(ciyml), 'ci.yml static job must run scoutcheck (core scope)')
+ok(kickPendingDedupe(kick), 'idle-kick must read --pending fail-open, skip in-flight games in both scout stages, and stamp its SCOUT/SQUADSCOUT verdict (#10647)')
+ok(wardenPendingKick(warden), 'the warden kick call must pass --pending "$LOG_DIR/scout-pending.json" (#10647)')
+ok(idlePendingLib(idleLib), 'lib/idle must export the TTL + freshness helper and consult pending in scoutStage/squadScoutStage (#10647)')
 
 // ------------------------------------------------------- behaviour (Jon's
 // Done-when, sentence for sentence) ----------------------------------------
@@ -155,6 +175,31 @@ ok(scoutStage({ ...dryShelf, scoutLog: { GrindCity: { last: 'garbage', found: 'x
     'an unreadable scout record reads as never-scouted (fail-open, settled.json\'s law)')
 ok(scoutStage({ games: [{ dir: 'RType', label: null, gaps: [] }] }).dir === 'RType',
     'a label-less registry entry matches SCOUT_ORDER through its dir words')
+
+// #10647: pending-scout dedupe — a game answered SCOUT minutes ago is skipped
+// by the NEXT parallel lane's kick; the marker expires after one scout round.
+ok(SCOUT_PENDING_TTL_MS === 3 * 3600 * 1000, 'the pending TTL is one scout round (3h)')
+const pendFresh = { GrindCity: { slot: 'a', ts: new Date(now - 60000).toISOString() } }
+const pendExpired = { GrindCity: { slot: 'a', ts: new Date(now - (SCOUT_PENDING_TTL_MS + 60000)).toISOString() } }
+ok(scoutStage({ ...dryShelf, pending: pendFresh }).dir === 'TidalRush',
+    '#10647: a fresh pending GRIND CITY yields to TIDAL RUSH — two lanes three minutes apart get different games')
+ok(scoutStage({ ...dryShelf, pending: pendExpired }).dir === 'GrindCity',
+    '#10647: an expired pending marker reads as scoutable again (fail-open on staleness)')
+ok(scoutPendingFresh(pendFresh, 'GrindCity') && !scoutPendingFresh(pendExpired, 'GrindCity')
+    && !scoutPendingFresh({ GrindCity: { ts: 'garbage' } }, 'GrindCity')
+    && !scoutPendingFresh({}, '') && !scoutPendingFresh(null, 'GrindCity'),
+    '#10647: freshness is TTL-only, garbage-safe, and never keys on an empty dir')
+const allPending = Object.fromEntries(GS.filter((g) => g.label !== 'DEMO REEL').map((g) => [g.dir, { slot: 'x', ts: new Date(now).toISOString() }]))
+ok(scoutStage({ ...dryShelf, pending: allPending }) === null,
+    "#10647: every game pending in flight → null (the warden's scout-exhausted pulse names it)")
+// squadScoutStage: the squad's own game pending in flight falls through to the
+// regular ladder; an off-registry squad (dir '') is never treated as pending.
+const squad = [{ game: 'grind-city', lanes: ['c'] }]
+ok(squadScoutStage(squad, 'c', GS)?.dir === 'GrindCity', 'test fixture: the squad stage answers its own game')
+ok(squadScoutStage(squad, 'c', GS, pendFresh) === null,
+    '#10647: a squad whose game was just answered SCOUT falls through to the ladder (null)')
+ok(squadScoutStage([{ game: 'no-such-game', lanes: ['x'] }], 'x', GS, { '': { slot: 'y', ts: new Date(now).toISOString() } })?.dir === '',
+    '#10647: an off-registry squad resolves dir "" and is never pending-skipped')
 ok(SCOUT_ORDER.length === 8 && new Set(SCOUT_ORDER).size === 8
     && SCOUT_ORDER.slice(0, 4).join() === 'GRIND CITY,TIDAL RUSH,DOUBLE DRAGON,R-TYPE'
     && SCOUT_ORDER.slice(4).join() === FLAGSHIPS.filter((f) => !['DOUBLE DRAGON', 'R-TYPE'].includes(f)).join(),
@@ -188,11 +233,11 @@ ok(logWhy === '', `scripts/scout-log.json malformed (${logWhy}) — a lane write
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     const spec = {
-        kick: [kick, [kickScouts, kickQaUnchanged]],
-        warden: [warden, [wardenKicksScout, wardenScoutPulse, wardenNamesIdle]],
+        kick: [kick, [kickScouts, kickQaUnchanged, kickPendingDedupe]],
+        warden: [warden, [wardenKicksScout, wardenScoutPulse, wardenNamesIdle, wardenPendingKick]],
         forgeSh: [forgeSh, [forgeScoutPrompt]],
         forge: [forgeMd, [lanesScout]],
-        idleLib: [idleLib, [scoutExports]],
+        idleLib: [idleLib, [scoutExports, idlePendingLib]],
         pkg: [pkg, [(t) => aliasWired(t, checksTable)]],
         table: [checksTable, [(t) => aliasWired(pkg, t)]],
         ci: [ciyml, [ciWired]],
@@ -201,13 +246,17 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['scoutStage dropped from the chain', 'kick', (t) => t.replace(/\|\| scoutStage\(\{[^}]*\}\)/, '|| null')],
         ['SCOUT verdict removed', 'kick', (t) => t.replace('stage.scout ? `SCOUT ${stage.game}`', 'false')],
         ['scout-log read removed', 'kick', (t) => t.replace(/catch \{ scoutLog = \{\} \}/, 'catch { scoutLog = null }')],
-        ['warden stops kicking SCOUT', 'warden', (t) => t.replace('"$STAGE" == SCOUT* ]] || break', '"$STAGE" == NOPE ]] || break')],
+        ['pending dedupe unwired from the scoutStage call', 'kick', (t) => t.replace(/scoutStage\(\{ games: shelf, heldDirs: builderHeld, settled, scoutLog, squadGames, pending \}\)/, 'scoutStage({ games: shelf, heldDirs: builderHeld, settled, scoutLog, squadGames })')],
+        ['verdict stamp removed', 'kick', (t) => t.replace(/fresh\[stage\.dir\] = \{ slot: laneArg \|\| 'builder', ts: new Date\(now\)\.toISOString\(\) \}/, 'void 0')],
+        ['warden stops kicking SCOUT', 'warden', (t) => t.replace(' || "$STAGE" == SCOUT* ', '')],
         ['scout pulse lost', 'warden', (t) => t.replace('scout (#7294)', 'never-dry (#7294)')],
         ['no-kick reason text removed (Done-when #2)', 'warden', (t) => t.replace("no kick: every unlisted game is held by a lane or declined by Jon's list (#7294)", 'nothing to kick')],
         ['scout-exhausted marker removed', 'warden', (t) => t.replace(/scout-exhausted/g, 'no-target')],
+        ['--pending dropped from the warden kick call', 'warden', (t) => t.replace(/ --pending "\$LOG_DIR\/scout-pending\.json"/, '')],
         ['forge scout prompt lost', 'forgeSh', (t) => t.replace('SCOUTING SESSION on $SCOUTGAME', 'POLISH pass on $SCOUTGAME')],
         ['LANES scouting stage deleted', 'forge', (t) => t.replace(/\*\*Scouting[\s\S]*?never invents work\./, '(scouting stage deleted)')],
         ['scoutStage export removed', 'idleLib', (t) => t.replace('export function scoutStage', 'function scoutStage')],
+        ['pending check removed from scoutable', 'idleLib', (t) => t.replace(/&& !scoutPendingFresh\(pending, g\.dir\)/, '')],
         ['alias removed from package.json', 'pkg', (t) => t.replace(/"scoutcheck"\s*:\s*"[^"]*",?/, '')],
         ['CORE entry removed', 'table', (t) => t.replace(/'scoutcheck',?/, '')],
         ['ci step removed', 'ci', (t) => t.replace(/- run: npm run scoutcheck\n/, '')],
