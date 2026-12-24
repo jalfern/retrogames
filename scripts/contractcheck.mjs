@@ -190,8 +190,21 @@ for (const p of RUN) {
         g.release()
         return a
     })
-    await page.waitForTimeout(450)
-    const after = await page.evaluate(() => window.__game.state().tick)
+    // #10829 signature 6 — the wait is a budget, not a deadline. The check's
+    // law (:14) is that release() hands the clock back and the tick advances
+    // ON ITS OWN; how long a loaded CI box takes to grant the first frame is
+    // the machine's, not the game's. A fixed 450 ms window starves when the
+    // compositor stalls past it (spy-hunter tick 1 → 1, 2026-12-24: the game
+    // side is clean — screenRef is set synchronously in reset (#7780's law),
+    // `last` seeds from the first frame ts, 250 ms catch-up cap). Poll in
+    // small steps up to ~2 s so a late-unblocked frame still counts; the pass
+    // criterion (tick advances after release) is unchanged, a dead loop still
+    // fails — it just takes the full budget to say so.
+    let after = resume
+    for (let i = 0; i < 20 && after <= resume; i++) {
+        await page.waitForTimeout(100)
+        after = await page.evaluate(() => window.__game.state().tick)
+    }
     r.check(`${p.id}: release() resumes the rAF loop`, after > resume, `tick ${resume} → ${after}`)
 
     r.check(`${p.id}: zero page errors`, errs.length === 0, errs.join(' | '))
