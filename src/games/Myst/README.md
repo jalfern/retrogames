@@ -473,6 +473,15 @@ and sees when a tap answered.
    fight the controls in front of it (wear the spot on the open door frame's
    visible face, or keep the controls' pick regions off the doorway at phone
    scale). Ladder: rung 3, player-visible feel.
+   **SHIPPED (#10817, #10810, slot c)**: the open doorway wears its own face —
+   the dressed passage plane at the opening (z=14.12) answers a thumb's tap
+   where the gantry controls used to steal the ray: phone cone `enterRoom`
+   12/165 (7%) → 57/165 (35%), desktop 73% → 81% (generosity kept), a real
+   tap on the face walks through to mechRoom, and the shut-door law holds.
+   Verified: `mysttapcheck` grew the mechTop leg (the face drawn and tapped
+   at the phone pose), prod verified — live chunk `Myst-DqX-A44V.js` carries
+   the doorway-face marker. Recorded here (#10833) so `parseGaps` declines
+   the bullet and the picker stops phantom-kicking the gap.
 
 Scout notes (SCOUT MYST rotation #28, #10702, slot c, 2026-12-24): found: 1
 
