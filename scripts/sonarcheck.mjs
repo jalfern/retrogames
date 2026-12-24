@@ -140,6 +140,46 @@ section('WINNABILITY (space-time planner, 5 seeds x 4 depths, zero hits demanded
     ok(ms < 9000, `planner took ${ms} ms — the audit must stay fast enough to gate merges`)
 }
 
+section('DESCENT LAW (#10708 — the abyss never brightens)')
+{
+    // The old shell wrapped at MAX_DEPTH=4: a carried run came back to depth 1's
+    // two slow eels while score and lives rode on — the promised "next, darker
+    // depth" turned BRIGHTER at the top. The law now lives in the sim
+    // (nextDepth / eelPressure) and the shell reads it; these pins are what
+    // stop a wrap or a reset coming back.
+    let wrap = 0
+    for (let d = 1; d <= 40; d++) if (s.nextDepth(d) !== d + 1) wrap++
+    ok(wrap === 0, `nextDepth wrapped or stalled ${wrap} times — the descent must go one depth deeper, forever`)
+    let easier = 0
+    for (let d = 1; d <= 12; d++) {
+        const a = s.eelPressure(d), b = s.eelPressure(d + 1)
+        if (b.n < a.n || b.every > a.every) easier++
+    }
+    ok(easier === 0, `eel pressure got easier at ${easier} depth steps — the dark must compound, never reset`)
+    const p4 = s.eelPressure(4), p5 = s.eelPressure(5)
+    ok(p5.n > p4.n && p5.every < p4.every, `depth 5 is not darker than depth 4 (${JSON.stringify(p4)} -> ${JSON.stringify(p5)}) — the old wrap point must still escalate`)
+    const p9 = s.eelPressure(9)
+    ok(p9.n <= 6 && p9.every >= 3, `pressure ceiling broken (${JSON.stringify(p9)}) — 6 patrols at 3-tick steps is the map's fair limit`)
+    for (const depth of [4, 5, 6]) {
+        const cave = s.genCave(0xC0FFEE, depth)
+        const eels = s.makeEels(cave, depth, (cave.seed ^ 0xABCD) >>> 0)
+        const want = s.eelPressure(depth)
+        ok(eels.length >= 1 && eels.every(e => e.every === want.every), `depth ${depth}: eels do not step on the curve's ${want.every} — makeEels drifted from eelPressure`)
+        ok(eels.length <= want.n, `depth ${depth}: ${eels.length} eels over the curve's ${want.n}`)
+    }
+    // and the new floor must stay winnable: past the old cap, clean crossings.
+    let deep = 0
+    for (const seed of SEEDS) {
+        for (const depth of [5, 6]) {
+            const r = s.planRun(s.genCave(seed, depth))
+            if (r.end === 'descend' && r.g.lives === 3) deep++
+            else fails.push(`seed ${seed.toString(16)} d${depth}: end=${r.end} lives=${r.g.lives} — the deep dark ate the witness`)
+        }
+    }
+    pass += deep
+    ok(deep === 10, `only ${deep}/10 deep crossings (depths 5-6) were clean`)
+}
+
 section('INTEGRITY (every lit cell = one recomputed wavefront arrival)')
 {
     const cave = s.genCave(0xC0FFEE, 2)

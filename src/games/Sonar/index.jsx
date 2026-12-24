@@ -23,7 +23,7 @@ import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import {
     CFG, W, H, ROCK, DIRS, idx, cx, cy,
-    genCave, makeGame, planRun, planStep, playerMove, ping, step, stateHash, known, eelContacts, eelCell, contactHeat, ventSignal, pearlSignal, attractJoinAt, replay,
+    genCave, makeGame, planRun, planStep, playerMove, ping, step, stateHash, known, eelContacts, eelCell, contactHeat, ventSignal, pearlSignal, attractJoinAt, replay, nextDepth,
 } from './sim.js'
 
 const TS = 16
@@ -32,7 +32,6 @@ const CH = H * TS
 const SIM_MS = 50                                  // CFG tick = 1/20 s
 const RING_TRAIL = 3                             // #2367: trailing echoes behind each live ping ring
 const DEMO_SEED = 0xC0FFEE
-const MAX_DEPTH = 4
 const ARROWS = Object.keys(DIRS)
 
 const planCache = new Map()
@@ -230,12 +229,12 @@ const SonarGame = () => {
             if (!gs.end) handleEvents(step(gs).events)
             if (gs.end) {
                 if (sc === 'attract') {
-                    if (gs.end === 'descend') loadDepth(depth >= MAX_DEPTH ? 1 : depth + 1, true)
+                    if (gs.end === 'descend') loadDepth(nextDepth(depth), true)
                     else loadDepth(1, true)
                 } else if (sc === 'play') {
                     if (gs.end === 'descend') {
                         runScore += gs.score; livesCarry = gs.lives
-                        loadDepth(depth >= MAX_DEPTH ? 1 : depth + 1, false)
+                        loadDepth(nextDepth(depth), false)
                     } else finish()
                 }
             }
