@@ -138,9 +138,23 @@ const PaperboyGame = () => {
             for (const e of evts) {
                 if (e.type === 'deliver') {
                     audioController.playSweep(520 + 60 * Math.min(e.streak, 6), 980 + 80 * Math.min(e.streak, 6), 0.12, 'square', 0.06)
-                    say(`+${e.pts}${e.streak > 1 ? ` x${e.streak}` : ''}`)
-                    const [px, py] = proj(e.side * 70, e.s - gs.s)
-                    burst(px, py, 8, '#ffe08a')
+                    if (e.sub) {
+                        // the want layer paid: a subscriber's cha-ching over the door blip
+                        audioController.playSweep(880, 1760, 0.14, 'square', 0.05)
+                        say(`SUBSCRIBER +${e.pts}`)
+                        const [px, py] = proj(e.side * 70, e.s - gs.s)
+                        burst(px, py, 12, '#7CFC9A')
+                    } else {
+                        say(`+${e.pts}${e.streak > 1 ? ` x${e.streak}` : ''}`)
+                        const [px, py] = proj(e.side * 70, e.s - gs.s)
+                        burst(px, py, 8, '#ffe08a')
+                    }
+                } else if (e.type === 'tip') {
+                    // money scooped off the road: a cash blip and a green burst at the spot
+                    audioController.playSweep(1040, 2080, 0.09, 'triangle', 0.05)
+                    say(`TIP +$${e.amt}`)
+                    const [px, py] = proj(e.x, Math.max(0, e.s - gs.s))
+                    burst(px, py, 8, '#7CFC9A')
                 } else if (e.type === 'miss') audioController.playTone(150, 0.07, 'square', 0.05)
                 else if (e.type === 'lean') audioController.playTone(110, 0.05, 'square', 0.04)
                 else if (e.type === 'empty') audioController.playTone(80, 0.06, 'triangle', 0.05)
@@ -158,7 +172,7 @@ const PaperboyGame = () => {
 
         const finish = (win) => {
             const sc = gs.score
-            setEnd({ win, score: sc })
+            setEnd({ win, score: sc, subs: gs.subs, tips: gs.tips })
             if (win) localStorage.setItem('paperboy.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
@@ -430,7 +444,7 @@ const PaperboyGame = () => {
             for (const h of hsList) {
                 const dy = h.s - gs.s
                 if (dy > LOOK || dy < -20) continue
-                props.push({ kind: 'house', dy, side: h.side, done: h.done, s: h.s })
+                props.push({ kind: 'house', dy, side: h.side, done: h.done, want: h.want, sub: h.sub, s: h.s })
             }
             for (const c of gs.crates) { const dy = c.s - gs.s; if (dy <= LOOK && dy > -20) props.push({ kind: 'crate', dy, x: c.x, w: c.w || CFG.crateW }) }
             for (const d of gs.dogs) {
@@ -469,6 +483,29 @@ const PaperboyGame = () => {
                 ctx.fillStyle = '#f5f2e8'
                 ctx.fillRect(-2.2 * fk, -1.7 * fk, 4.4 * fk, 3.2 * fk)
                 ctx.restore()
+            }
+            // subscriber bills — an arc from the doorstep, then a flat note on
+            // the road waiting to be ridden over. The dark rim keeps the note
+            // readable on road AND on the brief stretch of verge it flies over.
+            for (const b of gs.bills) {
+                const dy = b.s - gs.s
+                if (dy > LOOK || dy < -12) continue
+                let wx = b.x, ws = b.s, lift = 0
+                if (gs.tick < b.t0 + CFG.billFly) {
+                    const t = Math.max(0, (gs.tick - b.t0) / CFG.billFly)
+                    wx = b.x0 + (b.x - b.x0) * t
+                    ws = b.s0 + (b.s - b.s0) * t
+                    lift = Math.sin(Math.PI * t) * 20
+                }
+                const [fx, fy, fk] = proj(wx, ws - gs.s)
+                if (lift > 0.5) shadow(fx, fy, 3 * fk * (1 - lift / 50), 1.1 * fk)
+                const ly = fy - lift * fk
+                ctx.fillStyle = '#173317'
+                ctx.fillRect(fx - 3.6 * fk, ly - 2.6 * fk, 7.2 * fk, 5.2 * fk)
+                ctx.fillStyle = '#57c463'
+                ctx.fillRect(fx - 2.8 * fk, ly - 1.8 * fk, 5.6 * fk, 3.6 * fk)
+                ctx.fillStyle = '#e9f5d8'
+                ctx.fillRect(fx - 1 * fk, ly - 1 * fk, 2 * fk, 2 * fk)
             }
             ctx.restore()
 
@@ -556,6 +593,23 @@ const PaperboyGame = () => {
                 ctx.fillRect(mx - 4.5 * mk, my - 16 * mk, 9 * mk, 1.2 * mk)
                 if (p.done) { ctx.fillStyle = '#e8443a'; ctx.fillRect(mx + 3 * mk, my - 23 * mk, 2 * mk, 7 * mk) }
                 else { ctx.fillStyle = P.kerb; ctx.fillRect(mx + 3 * mk, my - 16.8 * mk, 4 * mk, 1.8 * mk) }
+                // the want sign (#10816 scout find — the original's whole
+                // economy): a yard board for houses that ordered the paper.
+                // It stands past the hedges where the road reads it, and it
+                // leaves the moment the house becomes a subscriber. Colours
+                // sit >24 RGB from P.grass in every theme, so the #186
+                // banding gate skips them like the hedge/flower keys.
+                if (p.want && !p.sub) {
+                    const [gx, gy, gk] = proj(p.side * 80, p.dy + 3)
+                    ctx.fillStyle = '#4a3222'
+                    ctx.fillRect(gx - 0.8 * gk, gy - 9 * gk, 1.6 * gk, 9 * gk)
+                    ctx.fillStyle = '#f2ead8'
+                    ctx.fillRect(gx - 5 * gk, gy - 16 * gk, 10 * gk, 7.5 * gk)
+                    ctx.fillStyle = 'rgba(255,255,255,0.5)'
+                    ctx.fillRect(gx - 5 * gk, gy - 16 * gk, 10 * gk, 1 * gk)
+                    ctx.fillStyle = '#d43a2f'
+                    ctx.fillRect(gx - 3 * gk, gy - 14.2 * gk, 6 * gk, 4.2 * gk)
+                }
             } else if (p.kind === 'tree') {
                 const [tx, ty, k] = proj(p.side * 66, p.dy)
                 // every tree its own face: scale, trunk height, lobe spread and
@@ -763,6 +817,7 @@ const PaperboyGame = () => {
             if (h.lives) h.lives.textContent = 'x' + gs.lives
             if (h.streak) h.streak.textContent = gs.streak > 1 ? `x${gs.streak}` : ''
             if (h.doors) h.doors.textContent = `${gs.delivered}/${gs.totalHouses}`
+            if (h.subs) h.subs.textContent = String(gs.subs)
             if (h.prog) {
                 const pct = Math.min(100, (gs.s / STAGES[gs.si].len) * 100)
                 h.prog.style.width = `${pct}%`
@@ -880,7 +935,9 @@ const PaperboyGame = () => {
                     screen: screenRef.current, tick: gs.tick, si: gs.si, s: +gs.s.toFixed(2), x: +gs.x.toFixed(2),
                     pedal: gs.pedal, lives: gs.lives, score: gs.score, streak: gs.streak, papers: gs.papers,
                     delivered: gs.delivered, end: gs.end, keys: { ...keys }, lastDir,
-                    houses: gs.houses.map((h) => ({ s: h.s, side: h.side, done: h.done })),
+                    subs: gs.subs, tips: gs.tips,
+                    houses: gs.houses.map((h) => ({ s: h.s, side: h.side, done: h.done, want: h.want, sub: h.sub })),
+                    bills: gs.bills.map((b) => ({ s: b.s, x: b.x, amt: b.amt, t0: b.t0, tick: gs.tick })),
                     flights: gs.flights.map((f) => ({ x: +f.x.toFixed(1), s: +f.s.toFixed(1), fwd: !!f.fwd })),
                     dogs: gs.dogs.map((d) => ({ s0: d.s0, x: +d.x.toFixed(1), gone: d.gone })),
                     carts: gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).map((t0) => ({ s: c.s, x: +(c.from * (84 - (gs.tick - t0) * CFG.carSpd)).toFixed(1) }))),
@@ -1015,6 +1072,7 @@ const PaperboyGame = () => {
                     <span className="text-amber-200">PAPERS <b ref={setHud('papers')}>29</b></span>
                     <span className="text-red-300">LIVES <b ref={setHud('lives')}>x3</b></span>
                     <span className="text-cyan-200">DOORS <b ref={setHud('doors')}>0/77</b></span>
+                    <span className="text-emerald-200">SUBS <b ref={setHud('subs')}>0</b></span>
                     <span ref={setHud('streak')} className="text-yellow-300 font-bold" />
                     <span className="text-2xl font-bold tracking-wider" style={{ color: '#fff3c4', textShadow: '0 2px 0 #000, 0 0 8px rgba(0,0,0,0.85), 0 3px 10px #000' }}><span ref={setHud('score')}>000000</span></span>
                     <span className="text-yellow-200/80"><span ref={setHud('hiscore')}>000000</span></span>
@@ -1047,6 +1105,9 @@ const PaperboyGame = () => {
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : 'text-red-400'}`}>{end.win ? 'ROUTES COMPLETE' : 'OUT OF LIVES'}</h2>
                     <p className="text-lg mb-4">{end.score} pts{end.win ? ' — every doorstep in town' : ''}</p>
+                    {(end.subs > 0 || end.tips > 0) && (
+                        <p className="text-sm mb-4 text-emerald-200">{end.subs} subscribers signed · ${end.tips} caught in tips</p>
+                    )}
                     <div className="bg-black/50 border border-amber-400/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-amber-300 font-bold mb-1 tracking-widest">HALL OF FAME</div>
                         {board().map((r, i) => (

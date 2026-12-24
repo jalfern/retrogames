@@ -6,6 +6,10 @@
 //
 //   houses:    one char per delivery slot — L/R = which side's door, ' ' = none.
 //              slots sit at houseBase + i*houseStep.
+//   wants:     one char per slot, index-aligned with `houses` — 'w' = this
+//              house WANTS a paper (a yard sign says so); delivering to it
+//              converts it to a subscriber, and subscribers throw money you
+//              catch by riding over it. '.' = no sign, delivery as usual.
 //   crates:    {s, x, w} — wrecked furniture on the road (w defaults to CFG.crateW)
 //   dogs:      {s, side} — lunge across the road when your s enters range
 //   crossings: {s, P, ph, from} — a cart enters the road every P ticks (phase
@@ -17,6 +21,7 @@ export const STAGES = [
         name: 'MAPLE STREET', theme: 'day', len: 5200,
         houseBase: 260, houseStep: 200,
         houses: 'LRRLRLLRLRLLRRLRLLRRLRL',
+        wants: 'ww.ww..ww.ww.ww..ww.ww.',
         crates: [
             { s: 900, x: 0, w: 16 }, { s: 1750, x: 22 }, { s: 2600, x: -24 },
             { s: 3500, x: 6 }, { s: 4400, x: -14 },
@@ -32,6 +37,7 @@ export const STAGES = [
         name: 'RADISH DOWNTOWN', theme: 'dusk', len: 5600,
         houseBase: 240, houseStep: 180,
         houses: 'RLRRLRLLRRLRLLRRLRLLRRLRLL',
+        wants: 'w.ww.w.ww.w.w.ww..w.w.w.w.',
         crates: [
             { s: 900, x: -18 }, { s: 1550, x: 0, w: 16 }, { s: 2350, x: 20 },
             { s: 2850, x: -8, w: 14 }, { s: 3500, x: 26 }, { s: 4300, x: 0, w: 16 },
@@ -53,6 +59,7 @@ export const STAGES = [
         name: 'IRON HILL', theme: 'night', len: 6000,
         houseBase: 260, houseStep: 190,
         houses: 'LRLRRLRLLRRLRLLRRLRLLRRLRLRL',
+        wants: '.ww.w.ww.w.ww..w.ww.w..w.ww.',
         crates: [
             { s: 800, x: -14, w: 10 }, { s: 800, x: 14, w: 10 },
             { s: 1800, x: 0, w: 16 }, { s: 2500, x: -22 }, { s: 3380, x: 18, w: 12 },
@@ -71,7 +78,17 @@ export const STAGES = [
     },
 ]
 
-for (const st of STAGES) st.houseCount = st.houses.replace(/[^LR]/g, '').length
+for (const st of STAGES) {
+    st.houseCount = st.houses.replace(/[^LR]/g, '').length
+    // the wants string is index-aligned with houses: same length, and a 'w'
+    // only ever sits on a real door (a sign on a fence is not a customer)
+    if (st.wants.length !== st.houses.length) throw new Error(`${st.name}: wants/houses length mismatch`)
+    for (let i = 0; i < st.wants.length; i++) {
+        if (st.wants[i] === 'w' && !'LR'.includes(st.houses[i])) throw new Error(`${st.name}: wants 'w' on no-door slot ${i}`)
+        if (!'.w'.includes(st.wants[i])) throw new Error(`${st.name}: bad wants char '${st.wants[i]}' at ${i}`)
+    }
+    st.wantCount = st.wants.split('').filter((c) => c === 'w').length
+}
 
 // Renderer palettes — every colour the painter uses lives here so a stage is
 // one honest object, and the pixel probes in paperplay can name what they see.

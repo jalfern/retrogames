@@ -402,6 +402,17 @@ if (MUT) {
         if (!r.ok) console.log('      probe why:', r.why)
         return r.ok
     })
+
+    // 7. the want layer pays nothing — want-houses deliver but never convert,
+    //    no bill is thrown, the economy is a decoration (the #10816 find)
+    mut('subEcon=false (the want layer is scenery)', { subEcon: false }, () => {
+        const g = makeGame(0)
+        const h0 = houseList(STAGES[0]).find((h) => h.want)
+        drive(g, h0.s - 4, {})
+        g.x = h0.side * 20
+        run(g, { throw: h0.side }, 12)
+        return g.subs === 1 && g.bills.length === 1 && g.score === 150
+    })
 }
 
 console.log(`\npapercheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)

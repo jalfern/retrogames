@@ -49,6 +49,20 @@ to believe a DP the sim doesn't honour.
 - **The DP must disagree when physics lies.** A `steer` mutant (0.3 px/t,
   grid inconsistent) must NOT produce a verified win — the replay witness,
   not the DP, gets the final word.
+- **Subscribers are a route, not a score garnish.** `levels.js` carries a
+  `wants` string index-aligned with `houses` ('w' = this door ordered the
+  paper; the import audit throws on a length mismatch or a 'w' under a blank
+  slot). Delivering to a want-house converts it: +`subBonus`, the yard sign
+  comes down, and a bill is thrown onto the road — landing at a slot-index-
+  derived spot (`x = side*(30+(i*13)%18)`, `s = door+70+(i*29)%50`, amount
+  `[25,50,75][i%3]`) after `billDelay` ticks of beat and a `billFly`-tick arc.
+  Riding over a landed bill pays `tip`; riding past it costs nothing but the
+  money. Everything is derived from `i`, so the same route always throws the
+  same money and the proven run catches `tips` on its witness. **Fidelity
+  note:** the 1989 original re-visited towns, so subscribers threw on the
+  return lap; these routes are one-pass, so the throw happens the moment the
+  boy rides past after signing the house up. `subEcon=false` is the mutant
+  that dies when the economy stops paying.
 
 ## Files
 
@@ -56,7 +70,8 @@ to believe a DP the sim doesn't honour.
   steering, carts on absolute tick phases, dogs keyed to your `s`, one
   `step(state, input)`, zero `Math.random` (papercheck throws on it).
 - `levels.js` — three scripted routes: houses (one char per slot, L/R),
-  crates, dogs (`s0` keyed), crossings `{s, P, ph, from}` (cart grid
+  `wants` (index-aligned with houses, 'w' = ordered the paper), crates, dogs
+  (`s0` keyed), crossings `{s, P, ph, from}` (cart grid
   `ph + k·P`, enters at |x|=84, sweeps in 56 ticks, 79+ tick gaps). Palettes
   for day/dusk/night.
 - `planner.js` — `solveStage` (grid DP + lean-constrained throw ticks +
@@ -67,7 +82,7 @@ to believe a DP the sim doesn't honour.
   where the physics put him.
 - `scripts/papercheck.mjs` — route audit (a window a crate/crossing would
   steal is a build failure), engine pins, the proven run, the slack ladder,
-  determinism, six mutants. `scripts/paperplay.mjs` — Chrome, real keys only:
+  determinism, seven mutants. `scripts/paperplay.mjs` — Chrome, real keys only:
   timed throws, lean gate, crash ledger, death, restart, pixels vs physics —
    and the look of 1989, graded in pixels (#186): a column of fully-opaque
    road/grass pixels must stay flat — 3+ luminance edges (Δ≥5) or a 10th–90th
@@ -80,7 +95,8 @@ to believe a DP the sim doesn't honour.
 ## Knobs worth knowing
 
 `CFG`: `wwin` (16), `steer` (2.4), `PEDAL` [1.2, 2.0, 2.8], `dogR` (30),
-`carAhead` (26), `carSpd` (3), `stun` (45), `iframes` (120). Grid `G`=0.8
+`carAhead` (26), `carSpd` (3), `stun` (45), `iframes` (120), `subEcon` (true),
+`subBonus` (100), `tipR` (16), `billDelay` (10), `billFly` (16). Grid `G`=0.8
 is 3 slots per steer tick; DP slots and sim positions coincide exactly at
 2.4 px/t so DP x-positions ARE sim positions.
 
