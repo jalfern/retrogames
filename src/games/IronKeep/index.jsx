@@ -1468,10 +1468,16 @@ const IronKeepGame = () => {
         const onMouseUp = () => { input.fire = false }
 
         // touch: drag the viewport to look, tap to fire (the gamepad handles travel)
-        let touchX = null, touchMoved = 0
+        // #10880: the tap that LEAVES attract is consumed, not read as a fire —
+        // the keyboard start carries the same law (onKeyDown returns before
+        // applyKey, so the starting key maps to no action). Touch used to fall
+        // through to onTouchEnd with the mode already 'play', so every phone run
+        // began at 19/20 bolts with one shot already spent into the courtyard
+        // wall — the first thing a phone player's crossbow did, unasked.
+        let touchX = null, touchMoved = 0, touchStartsRun = false
         const onTouchStart = (e) => {
             audioController.init()
-            if (mode === 'attract') { loadLevel(0, false); startPlay() }
+            if (mode === 'attract') { loadLevel(0, false); startPlay(); touchStartsRun = true }
             touchX = e.touches[0].clientX
             touchMoved = 0
         }
@@ -1484,8 +1490,9 @@ const IronKeepGame = () => {
             e.preventDefault()
         }
         const onTouchEnd = () => {
-            if (touchX !== null && touchMoved < 12 && mode === 'play') { input.fire = true; input.queued = true; setTimeout(() => { input.fire = false }, 90) }
+            if (touchX !== null && !touchStartsRun && touchMoved < 12 && mode === 'play') { input.fire = true; input.queued = true; setTimeout(() => { input.fire = false }, 90) }
             touchX = null
+            touchStartsRun = false
         }
 
         // ------------------------------------------------------------- dev hook

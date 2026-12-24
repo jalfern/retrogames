@@ -316,11 +316,16 @@ A-button fire, look-drag, shell PAUSE). Zero page errors on every leg.
   order, the harden sets and the hp ladder statically, and a fresh-Hall-III
   runtime leg proves every live shape above its gatehouse baseline with the
   Warden at exactly 220.
-- **The tap that starts a phone run also fires a bolt.** `onTouchStart` flips
-  attract to play and the same tap's `onTouchEnd` reads as a fire tap
-  (touchMoved < 12): the run begins at 19/20 bolts with one shot already spent
-  into the courtyard wall. Trivial, but it is the first thing a phone player's
-  crossbow does, and it does it unasked.
+- **The tap that starts a phone run also fires a bolt — BUILT (#10880).**
+  `onTouchStart` flipped attract to play and the same tap's `onTouchEnd` read
+  as a fire tap (touchMoved < 12): the run began at 19/20 bolts with one shot
+  already spent into the courtyard wall — trivial, but the first thing a phone
+  player's crossbow did, and it did it unasked. Shipped: the tap that leaves
+  attract is consumed (`touchStartsRun`), carrying the keyboard start's own
+  law (`onKeyDown` returns before `applyKey`, so the starting key maps to no
+  action). A phone run begins at a full 20/20 and the next tap is the
+  player's own shot; fpscheck §12 proves both halves on a fresh page with
+  real CDP touch.
 
 ## Known gaps / next steps
 
