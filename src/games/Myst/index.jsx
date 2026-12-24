@@ -649,6 +649,17 @@ const MystGame = () => {
     canvas.addEventListener('pointermove', onMove)
     canvas.addEventListener('pointerup', onUp)
     canvas.addEventListener('pointercancel', onCancel)
+    // #10658 — kill the ghost click. React flushes synchronously on pointerup
+    // (a discrete event), so a tap that opens a panel leaves the browser's
+    // tap-derived compatibility click landing on whatever button is NOW under
+    // the finger: a phantom dial click corrupts the star dials, the safe combo
+    // and the switch toggles, with no way for the player to see why. Cancelling
+    // touchstart on the canvas suppresses that whole compatibility chain
+    // (mousedown/mouseup/click); pointer events are untouched, so the drag cue
+    // and tap-to-commit keep working. Touches that begin on a panel button
+    // never reach this listener — real finger taps on the dials still click.
+    const onCanvasTouch = (ev) => { ev.preventDefault() }
+    canvas.addEventListener('touchstart', onCanvasTouch, { passive: false })
 
     const startPlay = () => {
       // #7193 — the notebook remembers the expedition, not just the island:
@@ -1664,6 +1675,7 @@ const MystGame = () => {
       canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerup', onUp)
       canvas.removeEventListener('pointercancel', onCancel)
+      canvas.removeEventListener('touchstart', onCanvasTouch)
       touchRef.current = null; hoverRef.current = null
       if (import.meta.env.DEV) { unmountDbg(); delete window.__mystTest }
       if (watchToastTimer) clearTimeout(watchToastTimer)
@@ -1744,8 +1756,14 @@ const MystGame = () => {
           </div>
           {/* #8920 — on a phone the pad owns the bottom band; --vcpad-h (published
               by VirtualControls while the bar is drawn) lifts this message above
-              it. Unset on desktop: the bar stays at the foot, as the original's. */}
-          <div className="absolute left-0 right-0 bg-black/70 px-4 py-2 text-[13px] text-amber-50/90 min-h-[52px]" style={{ bottom: 'var(--vcpad-h, 0px)', paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
+              it. Unset on desktop: the bar stays at the foot, as the original's.
+              #10658 — the band is display-only (message + press/focus cue, no
+              handler of its own), so it must not eat the click underneath: the
+              mechanical room's floor plates sit in this bottom strip, and a
+              mouse tap there died on the black bar instead of pressing the
+              plate — the point-and-click contract (#9859) says every spot
+              answers the mouse where it sits on screen. */}
+          <div className="absolute left-0 right-0 bg-black/70 px-4 py-2 text-[13px] text-amber-50/90 min-h-[52px] pointer-events-none" style={{ bottom: 'var(--vcpad-h, 0px)', paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
             {/* #7896 item 3: the touch press cue — the spot under the finger,
                 named, until the finger lifts. #9314: the keyboard focus cue
                 rides the same band — ArrowDown cycles it, the suffix names
@@ -2030,7 +2048,7 @@ const MystGame = () => {
           <WatchButton on={watching} />
         </div>
       )}
-      <VirtualControls visible={screen === 'play' && !paused && !hud.link} secondAction={{ label: '↺', code: 'KeyX' }} />
+      <VirtualControls visible={screen === 'play' && !paused && !hud.link} />
 
       {paused && (
         <PauseOverlay

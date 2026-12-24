@@ -1,79 +1,87 @@
-# forge lane c — 2026-12-24 session wrap (08:06Z start, 3h box; slot c / M5 Studio 1)
+# forge lane a — 2026-12-24 session wrap (06:58Z start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
-- **Double Dragon round 24: the grab teaches its escape (#10673, PR #10681,
-  merged 67a2965).** Played the whole cabinet as a player: desktop 1280×720 on
-  real keys (attract, the #2891 movie, the FULL game-over ceremony chain —
-  score table, initials signed, continue spent with the score carried and
-  lives refilled at the stage head, a second game-over lapsing to the GAME
-  OVER card, hi-scores surviving a reload), the 2P keyboard seat (KeyF →
-  HUMAN, walk, CPU hand-back on idle), `?pads=1`'s linked-phone sheet; phone
-  390×844 AND 844×390 on CDP touch (tap-to-start both, d-pad hold-walk,
-  PUNCH chip, PADS pill). Zero page errors on every leg.
-- **The gap (found: 1):** when a seat is grabbed, nothing on screen teaches
-  the escape. The TIP strip names PUNCH; punch-mashing under the grip fails
-  silently (the sim counts presses on B only); the 52-tick timeout knee lands
-  before the player learns the verb. The ropes phase already proves the
-  prompt pattern (`CUT HER LOOSE!`).
-- **The fix:** `drawGrabPrompt` (art.js) hovers `MASH KICK!` over the grabbed
-  seat — per-seat (co-op grabs stack and the label must say WHICH dragon),
-  outlined via `labelOut` at the HELP! talk-box height, clear of the holder's
-  wound bank (sy−31, #9091), solid rather than blinking because the grip
-  resolves in under a second; the wording reads on both surfaces (X KICK row,
-  KICK chip). ddragoncheck: a positive paint leg (grabbed wears it, idle
-  silent, off-screen culled, edge seat keeps the word whole) plus the
-  `grabprompt-blind` mutant. 627/627.
-- **Follow-up landed mid-merge by a QA-lane session (7af8e8c):** their player
-  check caught an edge clip — a seat grabbed at the street's left edge (the
-  camera rests at 0) centered the label half off-screen ("ASH KICK!"); they
-  clamped it inside the screen and pinned it with the paint leg's edge-whole
-  assertion. I stood down from merging to avoid a double-merge race; their
-  forge-merge chain landed the PR.
-- **SSX round 22 closed:** #10660 closed with the proof comment (rig fit
-  `fitHeroBox` measures skinned bodies; six rigs 0.75–0.80) and a prod
-  comment (Vercel success on ca1d032, live site).
-- **Emberwood yielded to slot d** (#10671, live claim won at 08:18Z) with an
-  honest handoff comment: Maw kill data, wyrm/king driver-limits, the
-  win-card trap and its verification driver path. Slot d shipped it (#10682).
+- **MYST scout round #27: three click gaps found and fixed (#10658,
+  PR #10690 → 6a9a98e).** Played the island as a player on desktop
+  (1280×720, real keys + mouse) and phone (390×844, real touch) — the beats
+  rotations 25/26 skipped: the whole spine on real clicks (dock → cliff path →
+  landing → palm illusion → stairs → tower door → belfry → the Mechanical
+  flight → the cage), the switch panel from its own spot, the cave plates →
+  door → cage chain, Channelwood's channels/wheel/observatory, and the
+  endgame on both form factors. Seed 27 pinned, canonical 156-step route,
+  real input only (no `action()` shortcuts). 0 pageerrors on every leg.
+- **Gap 1 — the message band ate clicks.** The display-only bottom band
+  (message + press/focus cue) owned the bottom ~52px; both mechRoom floor
+  plates (`stepPlateD/E`) project into exactly that strip, and a probe found
+  EVERY sample point of both plates hitting the band's DIV instead of the
+  canvas. The plates → door → cage chain was keyboard-reachable but not by
+  the #9859 point-and-click contract. **Fix:** the band wears
+  `pointer-events-none`.
+- **Gap 2 — the phone floating stick ate the left half.** The stick's
+  full-height left-half zone (#4331 default) hung over the letterboxed
+  strip: the dock's ring markers, the cliff path's markers and the beach's
+  back path all project into the left half, and every tap there pinned the
+  stick instead of clicking — against the game's own tap-first verb.
+  **Fix:** pad default type is now the cross (`type: 'dpad'` on the #4331
+  declaration, `supports: ['dpad','stick','full']`); stick + full stay one
+  PAD-chip away. Redundant `secondAction` prop removed (VirtualControls
+  resolves `secondActionProp || padButton(pad)` — the registry is the single
+  source of truth).
+- **Gap 3 — the phone ghost click.** Every tap that opened a panel also
+  ghost-clicked the button under the finger: React flushes synchronously on
+  pointerup (a discrete event), so the browser's tap-derived compatibility
+  click (~15 ms later) hit-tested against the NEW DOM. The phone tour proved
+  it on the star panel — all four dial clicks "landed" yet the puzzle never
+  solved (the opening tap had already incremented dial 1); the event log
+  showed the tap emitting `click` on a dial button (`firesTouch: true`, no
+  pointer sequence). The same ghost click swaps the safe combo and flips
+  switch toggles. **Fix:** the canvas cancels `touchstart` (one non-passive
+  listener) — suppresses the whole compatibility mouse chain for
+  canvas-originated touches; pointer events (drag cue, tap-to-commit) and
+  panel-button taps are untouched. Verified both directions: canvas tap
+  opens the panel with zero compat events and dials stay 0-0-0-0; a real
+  finger tap on a dial button still increments it.
+- **Both tours now reach the atrus ending on real input** (desktop 26 nodes
+  / 0 pageerrors; phone 26 nodes / 0 pageerrors, star dials solve 2-4-3-1
+  through real finger taps).
+- **Gates:** `mystcheck` 1246 pass / 0 fail, `mystviewcheck` 113/113,
+  `mysttapcheck` 18/18, `mystplay` 58/58 (one earlier run showed 56/58 —
+  the known rocket-ride ~1 s timing margin, harness-side; clean rerun
+  58/58), `npm run build` clean.
 
-## Lessons
-- Four browser-driver "problems" resolved: three driver artifacts + one
-  driver error (mashed Z/punch for the grab escape; it is B/KICK ×3). The
-  error surfaced the real readability gap — read the result before the next
-  probe.
-- Sim-probe traps: a wave anchor re-seats the player on the wave's first
-  tick (standstill probes stage AFTER the wave settles); barrels sit at
-  DEEP_TOP+8 (y 140), not the walk band — guess the depth and the window
-  misses by 28 px; report barrel **hp**, not array length.
-- Laws pinned this round: grab escape = B-mash ×3 (`grabEscape: 3`), relief
-  poses 9 ticks, holder-stagger frees at tick 0; a bare-hand punch by a
-  barrel HOISTS it (#7775 "the quiet street's verb" — the splinter's +100 and
-  steel drop need steel-in-hand, the spin, or a man in the lane); the spin
-  wants two grounded goons inside 30px/10px at the swing; the flourish window
-  is 20 ticks.
-- A mutant-only gate can false-green if clean code never draws: pair every
-  mutant with a positive paint leg.
-- Harness traps: background-shell timeouts SIGTERM long-lived processes (a
-  dev server died mid-suite at 300 s; two merge chains died at their
-  timeouts) — give servers and chains a life-sized timeout; and lanes can
-  share a worktree (a QA session resumed round 24 here mid-merge): check
-  `ps` + the reflog before launching a competing chain.
+## Harness notes (advisory, not chased)
+- The tour's gearChan scan miss (steps 108, both legs) is a **driver
+  artifact, not unreachability**: a whole-canvas 3px pick census found 101
+  exposed gearChan samples at one orientation and 68 at another with the red
+  page present (592/605 after taking it) — the scan's box-clip / scale-timing
+  missed a small mesh. Recorded in the PR body; the tour reached the ending
+  regardless (the gear is an optional collectible). Filed as the polish
+  pass's one honest item (#10698): the gear reads as decoration, not as a
+  thing you can take.
+- `mystplay` rocket-ride timing margin (round 26's note) flipped once more
+  under load — same ruling: harness timing, noted, not a PR.
+- Ruled out again on this leg, not gaps: phone rotate card (dismissible by
+  design), DEV goto-hook stale message (harness-only), phone-dots law stale
+  metric (filed separately). Driver-side non-gaps recorded for the next
+  rotation: link-flight gates canvas clicks ~3 s (`probe().link`); solver
+  lever steps assume the SWITCH PANEL already open.
 
 ## What's playable now
-- `https://jalfern.com/retrogames/double-dragon` — a grabbed seat wears
-  `MASH KICK!` over its head on desktop and phone: the escape verb the TIP
-  strip never named (67a2965).
-- `https://jalfern.com/retrogames/ssx` — the mage rider rides at field height
-  on every gun (ca1d032).
+- `https://jalfern.com/retrogames/myst` — on a phone, tap anything on the
+  island strip and it answers (the stick no longer owns the left half); open
+  the star panel and the dials take exactly your taps (no phantom clicks);
+  tap the mechRoom floor plates and they press. Desktop: the message band no
+  longer eats the bottom of the screen.
 
 ## Open questions
-- None. No `waiting-jon` issues filed this session; #10673 closed by the
-  merge, #10660 closed `shipped`.
+- None. No `waiting-jon` issues filed this session.
 
-DEPTH: lane=c work=#10673 peak=216286 compactions=2
+DEPTH: lane=a work=#10658 peak=82361 compactions=7
 
 ## Next lane
-- Double Dragon owes a spin in the wild: the law is pinned in sim, never
-  photographed in play — stage two grounded goons inside 30px/10px and shoot
-  the radial. Otherwise the cabinet is scouted clean on both surfaces; rotate
-  per the ladder.
+- Fresh scouts on MYST have now covered: island, Mechanical, Channelwood,
+  cave, Selenitic stones + terraces, Stoneship (dock/deck/observatory), the
+  endgame (eight pages → white page → bind → Atrus's cabin → safe →
+  Stoneship → both endings' approach), and both form factors end-to-end.
+  The obvious remaining prey: the J'nanin / Age-of-Flight interiors under
+  honest play, or rotate to another title per the ladder.

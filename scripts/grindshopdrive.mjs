@@ -122,7 +122,7 @@ r.check('the store round-trips the banked wallet in v3 shape',
 
 // open the till from the chip (real pointer)
 await page.click('[data-q="shop-chip"]')
-r.check('the till opens on the card you just earned', (await walletLine()) === '◆ 2', await walletLine())
+r.check('the till opens on the card you just earned', (await walletLine()) === '◆ 2 GEMS', await walletLine())
 {
     const k = await st()
     const kd = await keeperDom()
@@ -146,8 +146,8 @@ r.check('#4115 — the clerk types: gc-type armed on the line at ~40 ms per char
     }))
 r.check('the shelf is a catalog: all four slot headers render', await page.evaluate(() =>
     ['deck', 'helm', 'pad', 'skate'].every(k => !!document.querySelector(`[data-q="slot-${k}"]`))))
-r.check('the shelf tells the truth: NEON is 4 ◆ short at two gems',
-    (await rowText('neon')).includes('4 ◆ SHORT') && (await rowText('neon')).includes('6'), await rowText('neon'))
+r.check('the shelf tells the truth: NEON reads NEED 4 MORE ◆ at two gems',
+    (await rowText('neon')).includes('NEED 4 MORE ◆') && (await rowText('neon')).includes('6'), await rowText('neon'))
 
 // unaffordable clicks change nothing
 await page.click('[data-q="gear-foam"] [role="button"]')
@@ -191,8 +191,8 @@ await page.waitForFunction(() => window.__grindTest.state().shop.socks === false
         o.shop.wallet === 4 && o.shop.socks === false && dom.includes('SOLD') && dom.includes('BAREFEET'),
         `wallet ${o.shop.wallet} row ${dom}`)
     r.check('the sale stamps the store — the gag never comes back', (await shopStore())?.socks === false, JSON.stringify(await shopStore()))
-    r.check('four gems in pocket and the shelf knows it: CRANIUM reads IN BUDGET',
-        (await rowText('cranium')).includes('IN BUDGET'), await rowText('cranium'))
+    r.check('four gems in pocket and the shelf knows it: CRANIUM reads YOU CAN AFFORD IT',
+        (await rowText('cranium')).includes('YOU CAN AFFORD IT'), await rowText('cranium'))
     const kd = await keeperDom()
     r.check('the sock sale gets its own celebration: sell-socks, mood happy, and the bubble quotes the two gems it just paid',
         o.keeper && o.keeper.id === 'sell-socks' && o.keeper.mood === 'happy'
@@ -277,7 +277,7 @@ await waitForHook()
 
 // keys wait at the counter: Space at an open till must not drop in
 await page.click('[data-q="shop-chip"]')
-r.check('the chip reopens the till from the lobby', (await walletLine()) === '◆ 7', await walletLine())
+r.check('the chip reopens the till from the lobby', (await walletLine()) === '◆ 7 GEMS', await walletLine())
 {
     const k = await st()
     r.check('a returning customer with a deck on the shelf gets the short welcome: greet-hi (not the new-skater speech)',
@@ -291,7 +291,7 @@ r.check('the chip reopens the till from the lobby', (await walletLine()) === '�
 }
 await page.keyboard.press('Space')
 await page.waitForTimeout(150)
-r.check('Space at the till does not start a run', (await st()).screen !== 'play' && (await walletLine()) === '◆ 7')
+r.check('Space at the till does not start a run', (await st()).screen !== 'play' && (await walletLine()) === '◆ 7 GEMS')
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
 
@@ -304,8 +304,8 @@ await page.click('[data-q="shop-chip"]')
         await page.evaluate((list) => list.every((id) => !!document.querySelector(`[data-q="gear-${id}"]`))
             && document.querySelectorAll('[data-q^="gear-"]').length === list.length, ids),
         `${ids.length} catalog ids`)
-    r.check('new rungs read honest at seven gems: SWIM CAP IN BUDGET, MAPLE DISTRICT exactly 1 ◆ SHORT',
-        (await rowText('swim')).includes('IN BUDGET') && (await rowText('maple')).includes('1 ◆ SHORT'),
+    r.check('new rungs read honest at seven gems: SWIM CAP reads YOU CAN AFFORD IT, MAPLE DISTRICT exactly NEED 1 MORE ◆',
+        (await rowText('swim')).includes('YOU CAN AFFORD IT') && (await rowText('maple')).includes('NEED 1 MORE ◆'),
         `${await rowText('swim')} | ${await rowText('maple')}`)
     await page.click('[data-q="gear-swim"] [role="button"]')
     await page.waitForFunction(() => window.__grindTest.state().shop.wear.helm === 'swim', { timeout: 3000 })
@@ -337,17 +337,17 @@ await page.click('[data-q="shop-chip"]')
         const fullkit = await rowText('fullkit'), flats = await rowText('flats')
         const cap = await rowText('cap'), plain = await rowText('plain')
         const none = await rowText('none'), socks = await rowText('socks')
-        r.check('the paid rows speak their stats: the crown deck prints POP +0.30 · ROLL +8%, a paid helm sells the save, the full kit its degrees, the flats their roll and land',
-            game.includes('POP +0.30') && game.includes('ROLL +8%') && cranium.includes('SAVE ×1 / RUN')
-            && fullkit.includes('LAND +16°') && flats.includes('ROLL +8%') && flats.includes('LAND +8°'),
+        r.check('the paid rows speak their stats: the crown deck prints OLLIE +0.30 · SPEED +8%, a paid helm sells the save, the full kit its degrees, the flats their speed and land',
+            game.includes('OLLIE +0.30') && game.includes('SPEED +8%') && cranium.includes('SAVES ONE FALL PER RUN')
+            && fullkit.includes('LAND +16°') && flats.includes('SPEED +8%') && flats.includes('LAND +8°'),
             `${game} | ${cranium} | ${fullkit} | ${flats}`)
         const canaryRow = await rowText('canary'), hiwayRow = await rowText('hiway'), neonRow = await rowText('neon')
-        r.check('#3941 slice 22 brand lines sell personalities the ladder can\'t: CANARY is pure pop (POP +0.15, no roll), HIGHWAY is pure road (ROLL +8%, no pop), NEON LINE opens the shelf with one unit of roll',
-            canaryRow.includes('POP +0.15') && !/ROLL/.test(canaryRow)
-            && hiwayRow.includes('ROLL +8%') && !/POP/.test(hiwayRow)
-            && neonRow.includes('ROLL +4%') && !/POP/.test(neonRow),
+        r.check('#3941 slice 22 brand lines sell personalities the ladder can\'t: CANARY is pure pop (OLLIE +0.15, no speed), HIGHWAY is pure road (SPEED +8%, no ollie), NEON LINE opens the shelf with one unit of speed',
+            canaryRow.includes('OLLIE +0.15') && !/SPEED/.test(canaryRow)
+            && hiwayRow.includes('SPEED +8%') && !/OLLIE/.test(hiwayRow)
+            && neonRow.includes('SPEED +4%') && !/OLLIE/.test(neonRow),
             `${canaryRow} | ${hiwayRow} | ${neonRow}`)
-        const bareLine = (t) => !/POP|SAVE|LAND \+|ROLL \+/.test(t)
+        const bareLine = (t) => !/OLLIE|SAVES ONE FALL|LAND \+|SPEED \+/.test(t)
         r.check('born-wearing rows carry no wink line — the cap that saves nobody is silent about saving',
             bareLine(cap) && bareLine(plain) && bareLine(none) && bareLine(socks),
             `${cap} | ${plain} | ${none} | ${socks}`)
@@ -514,9 +514,9 @@ const chipRig = () => page.evaluate(() => {
         JSON.stringify({ rig: w.rig, saveLeft: w.saveLeft, saveCnt: w.saveCnt }))
     await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && Number(el.style.opacity) > 0 }, { timeout: 4000 }).catch(() => {})
     const c1 = await chipRig()
-    r.check('the rig chip rides the line: POP · ROLL · LAND and SAVE READY, printed in the exact units the sim pays by',
-        c1 && Number(c1.op) > 0 && c1.text.includes('POP +0.30') && c1.text.includes('ROLL +16%')
-        && c1.text.includes('LAND +24°') && c1.text.includes('SAVE READY'),
+    r.check('the rig chip rides the line: OLLIE · SPEED · LAND and SLAM SAVE READY, printed in the exact units the sim pays by',
+        c1 && Number(c1.op) > 0 && c1.text.includes('OLLIE +0.30') && c1.text.includes('SPEED +16%')
+        && c1.text.includes('LAND +24°') && c1.text.includes('SLAM SAVE READY'),
         JSON.stringify(c1))
     await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
     await page.reload()
@@ -551,21 +551,21 @@ const chipRig = () => page.evaluate(() => {
     await page.evaluate(() => window.__grindTest.teleport({ chain: ['Manual'], chainPts: 10, chainClean: 0 }))
     await page.waitForFunction(() => window.__grindTest.state().saveLeft === 1, { timeout: 4000 })
     const p1 = await st()
-    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && /SAVE READY/.test(el.textContent) }, { timeout: 4000 }).catch(() => {})
+    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && /SLAM SAVE READY/.test(el.textContent) }, { timeout: 4000 }).catch(() => {})
     const pc1 = await chipRig()
-    r.check('one banked line buys one save: full-kit pads deposit 1.2, the save lands in the pocket with 0.2 slack, and the chip reads SAVE READY (#3941 slice 23)',
-        p1.saveBank === 0.2 && p1.saveLeft === 1 && pc1 && Number(pc1.op) > 0 && /SAVE READY/.test(pc1.text) && !/SPENT/.test(pc1.text),
+    r.check('one banked line buys one save: full-kit pads deposit 1.2, the save lands in the pocket with 0.2 slack, and the chip reads SLAM SAVE READY (#3941 slice 23)',
+        p1.saveBank === 0.2 && p1.saveLeft === 1 && pc1 && Number(pc1.op) > 0 && /SLAM SAVE READY/.test(pc1.text) && !/SPENT/.test(pc1.text),
         JSON.stringify({ saveBank: p1.saveBank, pc1 }))
     await page.evaluate(() => window.__grindTest.teleport({ grind: { ri: 0, t: 0.5, bal: 5, vt: 0, travel: 1, trickle: 0, drift: 0 } }))
     await page.waitForFunction(() => window.__grindTest.state().phase === 'tumble', { timeout: 4000 })
     const p2 = await st()
     await page.waitForFunction(() => window.__grindTest.state().phase === 'play', { timeout: 8000 })
     const p3 = await st()
-    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && /BANK \d+%/.test(el.textContent) }, { timeout: 4000 }).catch(() => {})
+    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && /NEXT SAVE \d+%/.test(el.textContent) }, { timeout: 4000 }).catch(() => {})
     const pc2 = await chipRig()
-    r.check('one save cashes one slam in Chrome: the wash-out spends the pocket (scramble, feet kept) and the chip falls back to BANK 20% — the residue it really holds, never a fake SPENT (#3941 slice 23)',
+    r.check('one save cashes one slam in Chrome: the wash-out spends the pocket (scramble, feet kept) and the chip falls back to NEXT SAVE 20% — the residue it really holds, never a fake SAVE SPENT (#3941 slice 23)',
         p2.saveCnt === 1 && p2.saveLeft === 0 && p3.phase === 'play'
-        && pc2 && /BANK 20%/.test(pc2.text) && !/SPENT|READY/.test(pc2.text),
+        && pc2 && /NEXT SAVE 20%/.test(pc2.text) && !/SPENT|READY/.test(pc2.text),
         JSON.stringify({ saveCnt: p2.saveCnt, saveLeft: p2.saveLeft, pc2 }))
     await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
 }
@@ -586,9 +586,9 @@ const chipRig = () => page.evaluate(() => {
     const bw = await st()
     await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && Number(el.style.opacity) > 0 }, { timeout: 4000 }).catch(() => {})
     const cb = await chipRig()
-    r.check('a pure-pop board rides a pure-pop line: the canary card reads pop 3 on state and the chip prints ONLY POP +0.15 — the label is the whole story (#3941 slice 22)',
+    r.check('a pure-pop board rides a pure-pop line: the canary card reads pop 3 on state and the chip prints ONLY OLLIE +0.15 — the label is the whole story (#3941 slice 22)',
         bw.rig.pop === 3 && bw.rig.roll === 0 && bw.rig.land === 0 && bw.rig.save === 0
-        && cb && Number(cb.op) > 0 && cb.text === 'POP +0.15',
+        && cb && Number(cb.op) > 0 && cb.text === 'OLLIE +0.15',
         JSON.stringify({ rig: bw.rig, cb }))
     await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
     await page.reload()

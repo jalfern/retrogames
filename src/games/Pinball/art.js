@@ -410,10 +410,55 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     if (!tb) return;
     const v = tb.view;
     // lamps under glass: every lit element throws its glow onto the field
-    for (const b of tb.bumpers || []) pool(b.x, b.y, b.r * 3.4, pal.hotRgb, 0.17);
+    for (const b of tb.bumpers || []) {
+        pool(b.x, b.y, b.r * 3.4, pal.hotRgb, 0.24);
+        // #10691: lacquer reflection — the dome's glow mirrored in the polished
+        // field just below it (a squashed radial, the playfield sheen idiom),
+        // so the domes sit IN the lacquer instead of on top of it.
+        ctx.save();
+        ctx.translate(b.x, b.y + b.r + 7);
+        ctx.scale(1, 0.32);
+        const rf = ctx.createRadialGradient(0, 0, 0, 0, 0, b.r + 8);
+        rf.addColorStop(0, `rgba(${pal.trailRgb},0.2)`);
+        rf.addColorStop(1, `rgba(${pal.trailRgb},0)`);
+        ctx.fillStyle = rf; ctx.beginPath(); ctx.arc(0, 0, b.r + 8, 0, 7); ctx.fill();
+        ctx.restore();
+    }
     if (tb.magnet) pool(tb.magnet.x, tb.magnet.y, 52, pal.magRgb, 0.16);
     if (tb.kb) pool((tb.kb.x1 + tb.kb.x2) / 2, tb.kb.yFrom, 26, pal.laneRgb, 0.13);
     if (tb.kbL) pool((tb.kbL.x1 + tb.kbL.x2) / 2, tb.kbL.yFrom, 26, pal.laneRgb, 0.13);
+    // #10691 rung 7: contact shadows + light pools under the table's lit
+    // furniture. The bar's first promise is "a lit, reflective cabinet" — the
+    // slings, drop bank and kicker only read as lit when they cast a shadow
+    // beneath and pool light around them, the way real table furniture sits in
+    // the lacquer. All coordinates come from tb, so CABINET TWO's exact mirror
+    // follows the data; palette keys only, so every kit dresses itself.
+    const contact = (x1, y1, x2, y2, rgb, pa, pr) => {
+        pool((x1 + x2) / 2, (y1 + y2) / 2, pr, rgb, 0.16);
+        // shadow AFTER the pool: a dark edge on a lifted surface reads as
+        // contact; a black line on the raw field is invisible.
+        ctx.save();
+        ctx.globalAlpha = pa; ctx.strokeStyle = '#000'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x1, y1 + 2.5); ctx.lineTo(x2, y2 + 2.5); ctx.stroke();
+        ctx.restore();
+    };
+    for (const s of tb.slings || []) contact(s.x1, s.y1, s.x2, s.y2, pal.laneRgb, 0.45, 26);
+    if (tb.targets && tb.targets.length) {
+        let tx0 = 1e9, tx1 = -1e9;
+        for (const t of tb.targets) { tx0 = Math.min(tx0, t.x1); tx1 = Math.max(tx1, t.x2); }
+        const ty = tb.targetY;
+        // one bank pool + a shadow edge under the whole row: the bank sits in
+        // the lacquer, lit from the field around it
+        pool((tx0 + tx1) / 2, ty, (tx1 - tx0) / 2 + 18, pal.hotRgb, 0.14);
+        ctx.save();
+        ctx.globalAlpha = 0.42; ctx.strokeStyle = '#000'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(tx0 - 2, ty + 7); ctx.lineTo(tx1 + 2, ty + 7); ctx.stroke();
+        ctx.restore();
+    }
+    if (tb.kicker) {
+        const kx = tb.kicker.side > 0 ? 24 : W - 24;
+        pool(kx, tb.kicker.yAt, 20, pal.kickerRgb, 0.15);
+    }
     // firelane bed — a dim strip down the dome's flank holding the lane,
     // descending chevrons that read "this lane runs DOWN into the tower".
     ctx.save();

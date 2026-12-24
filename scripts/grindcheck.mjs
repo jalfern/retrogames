@@ -8728,7 +8728,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return mid.pop === 3 && mid.roll === 2 && mid.land === 1 && mid.save === 0
                 && r.pop === 5 && r.save === 1 && r.land === 6 && r.roll === 8
         })())
-    ok('#3941 slice 22 physics reads the label, not the ladder: the neon board (which sells only roll) throws the SAME first ollie as barefoot, while CANARY adds exactly 0.15 m/s — POP +N on the row is the whole story',
+    ok('#3941 slice 22 physics reads the label, not the ladder: the neon board (which sells only roll) throws the SAME first ollie as barefoot, while CANARY adds exactly 0.15 m/s — OLLIE +N on the row is the whole story',
         (() => {
             const vy = (rig) => {
                 const s = S20.makeGame(5, 'run'); s.phase = 'play'
@@ -8850,12 +8850,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return validRun(p) === false
         })())
     const cab20raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    const cab20 = MUT === 'rigtext' ? cab20raw.replace("'SAVE ×1 / RUN'", "''") : cab20raw
+    const cab20 = MUT === 'rigtext' ? cab20raw.replace("'SAVES ONE FALL PER RUN'", "''") : cab20raw
     ok('#3941 slice 22 (and 20) read = commit at the counter and the chip: shelf rows print the row\'s own stat vector × the RIG_* constants, the helm sells the save by name, and the rig chip rides play and replay only',
-        /SAVE ×1 \/ RUN/.test(cab20)
+        /SAVES ONE FALL PER RUN/.test(cab20)
         && /g\.st && g\.st\[k\]/.test(cab20)
-        && /POP \+\$\{\(n \* RIG_POP\)\.toFixed\(2\)\}/.test(cab20)
-        && /ROLL \+\$\{Math\.round\(n \* RIG_ROLL \* 100\)\}%/.test(cab20)
+        && /OLLIE \+\$\{\(n \* RIG_POP\)\.toFixed\(2\)\}/.test(cab20)
+        && /SPEED \+\$\{Math\.round\(n \* RIG_ROLL \* 100\)\}%/.test(cab20)
         && /LAND \+\$\{n \* RIG_LAND\}/.test(cab20)
         && /rg\.pop \* RIG_POP/.test(cab20)
         && /screenRef\.current === 'play' \|\| screenRef\.current === 'replay'/.test(cab20)
@@ -9362,9 +9362,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         })())
     const cab23raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cab23 = MUT === 'savewire' ? cab23raw.replace(/e === 'savebank'/g, 'e === false') : cab23raw
-    ok('#3941 slice 23 the pocket reads honest on the HUD and rings its own coin: the chip prints SAVE ×n while saves stack, BANK {pct}% while the next one funds, and the deposit has its own voice on the event wire',
-        /st\.saveLeft > 1/.test(cab23) && /SAVE \\u00d7\$\{st\.saveLeft\}/.test(cab23)
-        && /BANK \$\{Math\.round\(st\.saveBank \* 100\)\}%/.test(cab23)
+    ok('#3941 slice 23 the pocket reads honest on the HUD and rings its own coin: the chip prints SLAM SAVES ×n while saves stack, NEXT SAVE {pct}% while the next one funds, and the deposit has its own voice on the event wire',
+        /st\.saveLeft > 1/.test(cab23) && /SLAM SAVES \\u00d7\$\{st\.saveLeft\}/.test(cab23)
+        && /NEXT SAVE \$\{Math\.round\(st\.saveBank \* 100\)\}%/.test(cab23)
         && /e === 'savebank'/.test(cab23))
 }
 

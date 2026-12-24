@@ -15,7 +15,7 @@ import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
 import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3, bedFor, ENDING, skipEnding, endingPages } from './sim.js'
-import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawBanner, drawContinue, drawScores, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
+import { drawBackground, drawBilly, drawJimmy, drawGrabPrompt, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawBanner, drawContinue, drawScores, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'double-dragon:hiscore'
@@ -743,6 +743,10 @@ export default function DoubleDragon() {
                 else if (q.kind === 'introMarian') drawIntroMarian(ctx, q.o, gs.camX, gs.tick)
                 else drawPickup(ctx, q.o, gs.camX)
             }
+            // #10673: the grab-escape lesson over the thrashing seat(s) — the
+            // street answers the grip with the word that frees it
+            drawGrabPrompt(ctx, gs.billy, gs.camX)
+            if (gs.jimmy) drawGrabPrompt(ctx, gs.jimmy, gs.camX)
             for (const pr of gs.projectiles) drawProjectile(ctx, pr, gs.camX)
             // particles (juice layer — Math.random law: never reaches state)
             for (let i = part.length - 1; i >= 0; i--) {

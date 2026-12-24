@@ -1406,12 +1406,20 @@ export const GAMES = [
     {
         path: '/myst',
         showcase: 'flagship',
-        // #4331: the first-person island. The default stick carries the same
+        // #4331: the first-person island. The stick carries the same
         // turn/step/use verbs as the keyboard (arrows turn, ▲ steps, SPACE/A
         // uses the center target); ↺ is the turn-left second verb and rides
         // the registry, not the prop, so the ↺ button actually renders.
-        // NOT 'dpad': this is a 3D, pointer-driven game — the stick stays.
-        pad: { layout: 'stick', buttons: [{ label: '↺', code: 'KeyX' }], aLabel: 'USE', analog: false, supports: ['stick', 'full'], reason: '#4331 — the stick turns/steps and FACE=USE uses the center target, ↺ turns left; full = the same verbs through the same channels (#3108 law)' },
+        // #10658: the DEFAULT is the cross, not the floating stick. On a phone
+        // the island draws as a letterboxed strip with every pad control in the
+        // black bands below it — except the stick's left-half zone, which hung
+        // over the strip and ate every tap on a left-side spot: the game's own
+        // first verb is "tap what you see", and half the screen answered the
+        // thumb with an anchored stick instead of a click. The cross keeps the
+        // turn/step verbs in the band under the strip, so the strip stays fully
+        // tappable; the stick and the full cluster stay one PAD-chip switch
+        // away, #4331's verbs unchanged for anyone who prefers them.
+        pad: { layout: 'stick', type: 'dpad', buttons: [{ label: '↺', code: 'KeyX' }], aLabel: 'USE', analog: false, supports: ['dpad', 'stick', 'full'], reason: "#10658 — cross default: the letterboxed phone strip stays 100% tappable (the floating stick's left half ate left-side taps); stick/full one chip away, #4331's turn/step/use verbs ride the same channels" },
         builtBy: 'forge',
         genre: 'puzzle',
         added: '2026-10-15',
