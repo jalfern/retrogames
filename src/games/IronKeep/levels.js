@@ -36,6 +36,12 @@ const L1 = {
         { x: 9, y: 6, w: 3, h: 1, wall: '%', door: [10, 6], lock: 'G' },
     ],
     start: { x: 5.5, y: 19.5, a: -Math.PI / 2 },
+    // Wolf3D hid its loot behind walls you found by walking into them (#10782
+    // scout round 1). A secret is a wall tile that looks like every other wall
+    // and opens on a bump; the pockets behind it are dead ends carved into the
+    // rock, so no secret can ever shortcut a key-gated door.
+    secrets: [[3, 13]],
+    pockets: [[2, 12], [3, 12]],
     props: [
         ['grunt', 7.5, 16.5], ['grunt', 3.5, 20.5],
         ['grunt', 15.5, 16.5], ['grunt', 19.5, 15.5], ['hound', 20.5, 19.5],
@@ -47,6 +53,8 @@ const L1 = {
         ['mage', 14.5, 5.5], ['mage', 24.5, 5.5],
         ['grunt', 20.5, 8.5], ['grunt', 22.5, 10.5], ['grunt', 16.5, 10.5],
         ['goblet', 13.5, 4.5], ['goblet', 18.5, 4.5], ['chest', 21.5, 4.5],
+        // the courtyard secret's pocket (dead end behind the seam at 3,13)
+        ['chest', 2.5, 12.5], ['bolts', 3.5, 12.5],
     ],
     exit: [28, 7],
 }
@@ -79,6 +87,8 @@ const L2 = {
         { x: 7, y: 13, w: 4, h: 1, wall: '|', door: [8, 13] },
     ],
     start: { x: 3.5, y: 22.5, a: 0 },
+    secrets: [[20, 18]],
+    pockets: [[20, 17], [21, 17]],
     props: [
         ['potion', 6.5, 20.5], ['bolts', 4.5, 19.5],
         ['grunt', 14.5, 21.5], ['grunt', 18.5, 20.5], ['mage', 22.5, 22.5],
@@ -93,6 +103,8 @@ const L2 = {
         ['goblet', 24.5, 9.5], ['goblet', 30.5, 5.5], ['chest', 27.5, 4.5],
         ['keyGold', 25.5, 5.5], ['potion', 30.5, 9.5],
         ['banner', 14.5, 3.5], ['chest', 17.5, 2.5],
+        // the long-hall secret's pocket (dead end behind the seam at 20,18)
+        ['chest', 20.5, 17.5], ['goblet', 21.5, 17.5],
     ],
     exit: [19, 3],
 }
@@ -122,6 +134,8 @@ const L3 = {
         { x: 9, y: 6, w: 4, h: 1, wall: '*', door: [10, 6] },
     ],
     start: { x: 3.5, y: 18.5, a: 0 },
+    secrets: [[8, 14]],
+    pockets: [[8, 13], [9, 13]],
     props: [
         ['bolts', 4.5, 16.5], ['potion', 8.5, 16.5], ['grunt', 8.5, 19.5],
         ['hound', 5.5, 20.5], ['potion', 2.5, 15.5],
@@ -141,6 +155,8 @@ const L3 = {
         ['keyGold', 15.5, 4.5], ['goblet', 19.5, 4.5], ['banner', 13.5, 8.5],
         ['chest', 18.5, 3.5], ['bolts', 20.5, 8.5],
         ['grunt', 25.5, 5.5], ['grunt', 30.5, 5.5], ['chest', 30.5, 9.5],
+        // the approach secret's pocket (dead end behind the seam at 8,14)
+        ['chest', 8.5, 13.5], ['bolts', 9.5, 13.5],
     ],
     exit: [32, 6],
 }
@@ -173,10 +189,14 @@ export function buildLevel(def) {
     }
     const [ex, ey] = def.exit
     g[ey][ex] = 'X'
+    // Pocket rooms behind the secret seams (#10782): carved out of the rock
+    // after every room and corridor, so they can only ever open onto a seam.
+    for (const [px, py] of def.pockets || []) g[py][px] = '.'
     const props = def.props.map(([t, x, y]) => ({ t, x, y }))
     return {
         name: def.name, hint: def.hint, short: def.short || '', w, h, fog: def.fog ?? 1,
         rows: g.map(r => r.join('')), doors, props, start: def.start, exit: def.exit,
+        secrets: def.secrets || [], pockets: def.pockets || [],
     }
 }
 

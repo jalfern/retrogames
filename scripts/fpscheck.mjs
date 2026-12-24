@@ -36,11 +36,16 @@ const { SPRITE_META } = await import('../src/games/IronKeep/art.js')
 // A tile is walkable if it is floor, an unlocked door, or a locked door whose
 // key the walker already holds. 'X' (exit) is solid: reaching a *neighbour*
 // of the exit is a win, because the player triggers it by walking into it.
-function reachable(L, have) {
+// `useSecrets` opens the bump-open seams (#10782): a player finds them by
+// walking into walls, so the audit must count them — and must also prove, with
+// them shut, that the pocket loot is gated BY the seam and that no seam ever
+// shortcuts a key-locked door.
+function reachable(L, have, useSecrets = true) {
     const start = [L.start.x | 0, L.start.y | 0]
     const seen = new Set([start[1] * L.w + start[0]])
     const q = [start]
-    const open = (c) => c === '.' || c === 'D'
+    const sec = useSecrets ? new Set((L.secrets || []).map(([x, y]) => y * L.w + x)) : null
+    const open = (c, i) => c === '.' || c === 'D' || (sec && sec.has(i))
         || (c === 'L' && have.has('I')) || (c === 'G' && have.has('G'))
     while (q.length) {
         const [x, y] = q.shift()
@@ -48,7 +53,7 @@ function reachable(L, have) {
             const nx = x + dx, ny = y + dy
             if (nx < 0 || ny < 0 || nx >= L.w || ny >= L.h) continue
             const i = ny * L.w + nx
-            if (seen.has(i) || !open(L.rows[ny][nx])) continue
+            if (seen.has(i) || !open(L.rows[ny][nx], i)) continue
             seen.add(i)
             q.push([nx, ny])
         }
@@ -86,6 +91,35 @@ function auditLevel(L) {
     for (const d of L.doors) {
         const c = L.rows[d.y][d.x]
         if (c !== 'D' && c !== 'L' && c !== 'G') bad.push(`door at ${d.x},${d.y} is '${c}' in the grid`)
+    }
+
+    // Secret seams (#10782): every hall hides at least one. A seam must WEAR A
+    // WALL in the grid (it is found by walking into it, not by reading the map),
+    // its pockets must be floor, and the pocket loot must be gated BY the seam:
+    // unreachable with the seams shut, reachable with them open — and with them
+    // open and no keys in hand the exit must still be sealed, so no seam can
+    // ever shortcut a key-gated door.
+    const secList = L.secrets || []
+    if (secList.length === 0) bad.push('level has no secret seam')
+    for (const [x, y] of secList) {
+        const c = L.rows[y]?.[x]
+        if (c !== '#' && c !== '=' && c !== '%' && c !== '*' && c !== '|') bad.push(`secret at ${x},${y} is '${c}', not a wall`)
+    }
+    for (const [x, y] of L.pockets || []) {
+        if (L.rows[y]?.[x] !== '.') bad.push(`pocket at ${x},${y} is not floor`)
+    }
+    const pocketTiles = new Set((L.pockets || []).map(([x, y]) => y * L.w + x))
+    const pocketProps = L.props.filter(p => pocketTiles.has((p.y | 0) * L.w + (p.x | 0))
+        && !['grunt', 'hound', 'mage', 'boss'].includes(p.t))
+    const secOpenSeen = reachable(L, new Set(), true)
+    const secShutSeen = reachable(L, new Set(), false)
+    for (const p of pocketProps) {
+        const i = (p.y | 0) * L.w + (p.x | 0)
+        if (!secOpenSeen.has(i)) bad.push(`pocket prop ${p.t} at ${p.x},${p.y} unreachable even with the seam open`)
+        if (secShutSeen.has(i)) bad.push(`pocket prop ${p.t} at ${p.x},${p.y} reachable without bumping the seam`)
+    }
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => secOpenSeen.has((ey + dy) * L.w + (ex + dx)))) {
+        bad.push('a secret shortcuts a key gate: the exit is reachable with no keys')
     }
 
     // Key-gated fixed point: keep re-walking until the key set stops growing, so
@@ -474,6 +508,35 @@ await r.check('an open gate is never battered — the quiet route walks it', !cW
     `windup=${cWind2} reached=${cQuiet}`)
 await r.check('the quiet hall keeps every lock on its gates',
     (await st()).doors.every(d => !d.broken), JSON.stringify((await st()).doors.filter(d => d.broken).map(d => [d.x, d.y])))
+
+// 7d. Secret seams (#10782): Wolf3D's bump-the-wall economy. The seam in the
+// courtyard at (3,13) wears the courtyard's brick until a blocked move opens
+// it; the pocket behind pays bolts. The geometry half proves the same seam is
+// shut-to-the-eye and gate-safe on the map; this proves the BODY opens it.
+await call('gotoLevel', 0)
+await call('setHealth', 9999)
+await call('warp', 3.5, 14.6, -Math.PI / 2)
+await call('step', 4)
+await r.check('the seam reads as wall until bumped', (await call('solidAt', 3, 13)) === true,
+    `solidAt(3,13)=${await call('solidAt', 3, 13)}`)
+await call('setAmmo', 100)
+let sSeamOpen = false, sSeamMsg = ''
+for (let i = 0; i < 40 && !sSeamOpen; i++) {
+    await call('input', 'fwd', 1)
+    await call('step', 3)
+    const ss = await st()
+    if (ss.secretsOpen === 1) { sSeamOpen = true; sSeamMsg = ss.msg }
+}
+await call('input', 'fwd', 0)
+await r.check('bumping the seam opens a hidden passage',
+    sSeamOpen && !(await call('solidAt', 3, 13)), `open=${sSeamOpen} solidAt=${await call('solidAt', 3, 13)}`)
+await r.check('the passage is announced', /HIDDEN PASSAGE/.test(sSeamMsg), `msg="${sSeamMsg}"`)
+await call('input', 'fwd', 1)
+await call('step', 40)
+await call('input', 'fwd', 0)
+const sPkt = await st()
+await r.check('the pocket pays out', sPkt.ammo >= 114 && sPkt.y < 13.5,
+    `ammo=${sPkt.ammo} (100+14 bolts) y=${sPkt.y.toFixed(1)}`)
 
 // §8 below assumes Hall I (its exit warp and next-hall check) — restore it.
 await call('gotoLevel', 0)

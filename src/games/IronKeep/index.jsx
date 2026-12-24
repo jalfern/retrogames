@@ -140,6 +140,7 @@ const IronKeepGame = () => {
         let doors = []                 // {x,y,lock,open,target}
         const doorAt = new Map()       // y*W+x -> door
         let enemies = [], props = [], shots = [], parts = []
+        let secrets = new Set(), secretOpen = new Set()   // #10782: seam tiles + opened ones
         let field = null               // BFS distance field to the player
         let smashField = null         // the Warden's route: same field, locked doors passable
         let px = 2, py = 2, pang = 0
@@ -207,6 +208,12 @@ const IronKeepGame = () => {
                 awake: false, clear: false, moving: false,
             }))
             props = L.props.filter(p => !KINDS[p.t]).map(p => ({ kind: p.t, x: p.x, y: p.y, gone: false, bob: rand() * 6 }))
+            // Secret seams (#10782): wall tiles that open on a bump, like the
+            // doors next to them — but without a panel, and once open they stay
+            // open (the grid char flips to floor for the renderer, the field and
+            // the collision in one stroke).
+            secrets = new Set((L.secrets || []).map(([x, y]) => y * W + x))
+            secretOpen = new Set()
             shots = []; parts = []
             px = L.start.x; py = L.start.y; pang = L.start.a
             killTotal = enemies.length
@@ -265,6 +272,32 @@ const IronKeepGame = () => {
                 d.target = 1; opened = true; sfx('door')
                 if (d.lock === 'G') say('THE GOLD KEY TURNS')
                 if (d.lock === 'L') say('THE IRON KEY TURNS')
+            }
+            return opened
+        }
+
+        // Secret seams (#10782, Wolf3D's bump-the-wall economy): the same push
+        // idiom as tryDoors — called only when a move was BLOCKED on an axis, so
+        // walking into a wall is the verb, on keyboard and on the phone stick
+        // alike. A seam wears its neighbourhood's wall texture until it opens,
+        // then the grid char flips to floor: renderer, collision and the BFS
+        // field all read the one grid, so the passage exists everywhere at once.
+        // The pocket behind is a dead end, so no seam can shortcut a key gate.
+        function trySecrets(x, y) {
+            let opened = false
+            const ox = x | 0, oy = y | 0
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                const tx = ox + dx, ty = oy + dy
+                const i = ty * W + tx
+                if (!secrets.has(i) || secretOpen.has(i)) continue
+                if (Math.hypot(tx + 0.5 - px, ty + 0.5 - py) > 1.5) continue
+                secretOpen.add(i)
+                grid[ty] = grid[ty].slice(0, tx) + '.' + grid[ty].slice(tx + 1)
+                say('A HIDDEN PASSAGE')
+                sfx('power')
+                shake = Math.max(shake, 0.35)
+                opened = true
+                buildField()
             }
             return opened
         }
@@ -549,8 +582,8 @@ const IronKeepGame = () => {
             const vy = (dy * sp + dx * str) * dt
             if (vx || vy) {
                 const { mx, my } = movePlayer(vx, vy)
-                if (!mx && vx) tryDoors(px, py)
-                if (!my && vy) tryDoors(px, py)
+                if (!mx && vx) { tryDoors(px, py); trySecrets(px, py) }
+                if (!my && vy) { tryDoors(px, py); trySecrets(px, py) }
                 const m = Math.hypot(mx, my)
                 bobAmp = Math.min(1, bobAmp + m * 5)
                 bob += m * 9
@@ -1398,6 +1431,7 @@ const IronKeepGame = () => {
                     health, ammo, lives, score, keys: { ...keys }, weapon, owned: owned.slice(),
                     enemies: enemies.filter(e => e.state !== 'dead').length,
                     kills, killTotal, doors: doors.map(d => ({ x: d.x, y: d.y, open: +d.open.toFixed(2), lock: d.lock, broken: !!d.broken })),
+                    secrets: secrets.size, secretsOpen: secretOpen.size,
                     wallAhead: at((px + Math.cos(pang) * 0.6) | 0, (py + Math.sin(pang) * 0.6) | 0),
                     frameMs: +frameMs.toFixed(2), frameMax: +frameMax.toFixed(2),
                     msg, msgT: +msgT.toFixed(2), fog: LEVELS[li].fog,

@@ -721,6 +721,78 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         ok(`#10689 the cold planner never swings — ${punches} punch events, ${hotDecide} hot decides in two blind tournaments`, punches === 0 && hotDecide === 0)
     }
 }
+{ // scout round 24 (#10774): seat 2 swings too — the couch keyboard's left
+    // half gets the same verb the right half's KeyP carries. One hand per
+    // swing: each seat's tap commits THAT seat's punchPass and nobody else's;
+    // a rival in reach falls whichever seat threw it (Road-Rash law is two-
+    // way), and solo has no inp2 channel at all.
+    // Stage law: the CPUs park deep behind the start (clean snow), the actors
+    // ride the grid band (-14..-10 — the ground a fresh run crosses without a
+    // bail), and each leg places exactly the rivals its swing may find. The
+    // grid's lateral band is fenced, so separation is longitudinal only.
+    const stage2 = (g) => {
+        run(g, 200) // into the run, past the gun's stagger
+        clear(g)
+        for (const x of g.riders) { x.air = false; x.tumble = 0; x.punchT = 0; x.hitT = 0; x.finished = false }
+        g.riders.slice(2).forEach((x, i) => { x.s = -200 - i * 20; x.x = 0 })
+        return g.riders
+    }
+    { // seat 2's clean swing lands, through the very crash a bail uses
+        const g = makeGame('race', 0, 0, { twoP: true })
+        const [p, q, r] = stage2(g)
+        q.s = -14; q.x = 0 // seat 2 alongside a CPU
+        r.s = -13.4; r.x = 0.4
+        p.s = -11; p.x = 0 // seat 1 three metres back — its hand must stay cold
+        const crashesBefore = r.crashes
+        step(g, {}, { punchTap: 1 })
+        ok('#10774 seat 2\'s clean swing puts a rival alongside on their back',
+            r.tumble >= 69 && r.crashes === crashesBefore + 1 && hasEv(g, 'punch', (e) => e.who === 1 && e.at === 2))
+        ok('#10774 seat 2\'s swing commits — the cooldown rides the attacker', q.punchT === CFG.punchCd && p.punchT === 0)
+    }
+    { // one hand per swing: each seat's tap commits THAT seat's cooldown
+        const g = makeGame('race', 0, 0, { twoP: true })
+        const [p, q] = stage2(g)
+        p.s = -14; p.x = 0 // both seats swing at empty snow
+        q.s = -11; q.x = 0
+        step(g, { punchTap: 1 }, { punchTap: 1 })
+        ok('#10774 each seat\'s tap commits its own swing — both cooldowns ride their own attacker, nobody falls',
+            p.punchT === CFG.punchCd && q.punchT === CFG.punchCd && g.riders.every((x) => x.tumble === 0) && !hasEv(g, 'punch'))
+        // and a seat-1 tap with a rival INSIDE seat 1's reach falls to seat 1's
+        // hand, never booking a swing for seat 2
+        const g2 = makeGame('race', 0, 0, { twoP: true })
+        const [p2, q2] = stage2(g2)
+        p2.s = -14; p2.x = 0
+        q2.s = -13.4; q2.x = 0
+        step(g2, { punchTap: 1 }, {})
+        ok('#10774 seat 1 can knock seat 2 over — the jolt is two-way, the hands stay separate',
+            q2.tumble >= 69 && hasEv(g2, 'punch', (e) => e.who === 0 && e.at === 1) && q2.punchT === 0)
+    }
+    { // solo has no inp2 channel: a stray tap-count there swings nobody
+        const g = makeGame('race')
+        const [p, q, r] = stage2(g)
+        q.s = -13.4; q.x = 0
+        r.s = -14; r.x = 0.4
+        step(g, {}, { punchTap: 1 })
+        ok('#10774 solo ignores the inp2 channel entirely',
+            p.punchT === 0 && q.punchT === 0 && r.tumble === 0 && !hasEv(g, 'punch'))
+    }
+    { // the cold planner stays cold on BOTH seats: two blind 2P tournaments,
+        // zero punch events — the CPU lines and the WATCH replays keep their law
+        let punches = 0
+        for (const seed of [0, 1]) {
+            const g = makeGame('race', seed, 0, { twoP: true })
+            let t = 0
+            while (!g.end && t < 400000) {
+                const riding = g.phase === 'run'
+                step(g, riding ? decide(g, g.riders[0]) : {}, riding ? decide(g, g.riders[1]) : {})
+                punches += g.events.filter((e) => e.type === 'punch').length
+                clear(g)
+                t++
+            }
+        }
+        ok(`#10774 the cold planner never swings from either seat — ${punches} punch events in two blind 2P tournaments`, punches === 0)
+    }
+}
 { // #8002 unit: the rank chip never reads a place that does not exist
     const g = makeGame('race')
     ok('#8002 the gate keeps the design P1/6, never the unbooked P0/6', rankLabel(g) === 'P1/6')

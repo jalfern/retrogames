@@ -2343,7 +2343,7 @@ console.log('MYST — the forge breathes (#838 item 13: MECHANICAL lit from its 
   ok(/if \(o\.isLight && o\.userData\.forge\) anim\.push/.test(srcSC) && /o\.intensity = FORGE\.lamp \* forgeBreath\(t\)/.test(srcSC), 'the anim loop breathes every forge lamp on the law')
   ok((srcSC.match(/forgeLamp\(g, '/g) || []).length === 5, 'one forge lamp in each of the five Mechanical views')
   ok((srcSC.match(/forgeSparksPool\(g, '/g) || []).length === 5, 'one spark pool in each Mechanical view')
-  ok((srcSC.match(/forgeBounce\(/g) || []).length >= 3 && /o\.material\.emissive\.setRGB\(FORGE\.bounce\[0\] \* b/.test(srcSC), 'near brass wears the hot bounce, tinted by the breath')
+  ok((srcSC.match(/forgeBounce\(/g) || []).length >= 3 && /forgeBounce\(tower\)/.test(srcSC) && /o\.material\.emissive\.setRGB\(FORGE\.bounce\[0\] \* b/.test(srcSC), 'near brass wears the hot bounce, tinted by the breath — the drum tower itself among them')
   ok(/if \(o\.userData\.sparks\) anim\.push/.test(srcSC) && /pa\.setXYZ\(i, sp\[i\]\.x, 0\.6 \+ sp\[i\]\.y, sp\[i\]\.z\)/.test(srcSC), 'the scene rewrites each spark pool from the law every frame')
   ok(/ventPuff\(t, o\.userData\.steamKey/.test(srcSC) && /steamKey = 'mechBlueVent'/.test(srcSC), 'the blue-page vent puffs on its own cadence')
 }

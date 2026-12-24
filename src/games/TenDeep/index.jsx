@@ -772,14 +772,43 @@ const TenDeepGame = () => {
                 if (!sightKeys.has(sk)) { sightKeys.add(sk); freshSights++ }
             }
             if (freshSights) audioController.playSweep(150, 85, 0.28, 'triangle', 0.05)
-            R.setSprites(mobs.map((m, i) => {
+            // #10762 — wall sconces: an iron bracket with a live flame on
+            // corridor-facing walls near the party, recomputed when the party
+            // changes tile. The glow is capped below the torch's slot floor,
+            // so a fixture lights the dark without ever evicting the torch.
+            sconceAnim += dt * 1000
+            const sconceTile = gs.floor + ':' + Math.floor(gs.x) + ',' + Math.floor(gs.y)
+            if (sconceTile !== sconceKey && gs.map) {
+                sconceKey = sconceTile
+                sconces.length = 0
+                const px = Math.floor(gs.x), py = Math.floor(gs.y)
+                for (let dy = -6; dy <= 6 && sconces.length < 6; dy++) {
+                    for (let dx = -6; dx <= 6 && sconces.length < 6; dx++) {
+                        const wx = px + dx, wy = py + dy
+                        if (!gs.map.wall(wx, wy)) continue
+                        let nx = 0, ny = 0
+                        if (!gs.map.wall(wx, wy - 1)) ny = -1
+                        else if (!gs.map.wall(wx, wy + 1)) ny = 1
+                        else if (!gs.map.wall(wx - 1, wy)) nx = -1
+                        else if (!gs.map.wall(wx + 1, wy)) nx = 1
+                        else continue
+                        sconces.push({ x: wx + 0.5 + nx * 0.56, y: wy + 0.5 + ny * 0.56 })
+                    }
+                }
+            }
+            for (const c of sconces) R.light(c.x, c.y, 0.25, 1.0, 0.55, 0.18, 2.6, 90, 0.55)
+            const sprList = mobs.map((m, i) => {
                 // #2321 — each species keeps its own proportions (a slinking
                 // adder, a towering Hollow King); the pack-count growth rides
                 // on top of the shape's base size, exactly as before.
                 const grow = Math.min(m.count - 1, 3) * 0.07
                 const sz = m.size || { w: 0.62, h: 0.62 }
                 return { x: m.x + 0.5, y: m.y + 0.5, z: 0, fz: sz.fz || 0, mat: m.mat, w: sz.w + grow, h: sz.h + grow, anim: mobAnim + i * 140 }
-            }))
+            })
+            for (let i = 0; i < sconces.length; i++) {
+                sprList.push({ x: sconces[i].x, y: sconces[i].y, z: 0, fz: 0.98, mat: 17, w: 0.4, h: 0.4, anim: sconceAnim + i * 170 })
+            }
+            R.setSprites(sprList)
             R.frame(dt)
         }
 
@@ -793,6 +822,10 @@ const TenDeepGame = () => {
         // #2321: packs already heard entering the cone this floor (spawn keys).
         let sightFloor = -1
         const sightKeys = new Set()
+        // #10762: wall sconces — the bracket list is recomputed when the
+        // party changes tile; sconceAnim drives the flame's frame flicker.
+        let sconceKey = '', sconceAnim = 0
+        const sconces = []
         // #1756: the door-cut beat ({ kind, f }, paint frames) and the night
         // ambience scheduler (wind period tick + gust-edge memory). Both live
         // only in the shell — the sim switched truth the instant it was told.
