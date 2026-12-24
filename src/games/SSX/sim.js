@@ -1076,6 +1076,11 @@ export function step(g, inp = {}, inp2 = {}) {
     if (g.twoP && g.riders[1] && !g.riders[1].finished) {
         riderStep(g, g.riders[1], inp2)
         finishCheck(g, g.riders[1])
+        // scout round 24 (#10774): seat 2's swing resolves on the tick it is
+        // thrown — the same law seat 1's rides above, other hand. punchPass
+        // holds the reach, the commitment and the crash, so the jolt, the
+        // spray, the meter dump and the recovery all ride existing law.
+        if (inp2.punchTap) punchPass(g, g.riders[1], inp2.punchTap)
     }
     for (const r of g.riders) {
         if (r.isP) continue

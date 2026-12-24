@@ -804,6 +804,43 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10774 round 24 (forge slot b, 2026-12-24) — played: the desktop
+### cabinet at FULL quality (1280×720: attract, select, the 2P toggle, the
+### warmup verbs on real keys, a ridden HEAT 1 with tricks and bails, the
+### standings interlude, the champion sheet) AND both phone legs again
+### (390×844 portrait; 844×390 landscape) driven by tapping the FULL PAD's
+### registry chips — found: 2, built: 1. Zero page errors on every leg.
+
+**New gap, closed this session — couch seat 2 had no swing.** Round 23 shipped
+the punch for seat 1's hand and logged seat 2 as an honest follow-up; the
+follow-up is this session's build. Couch 2P seats two humans on one keyboard
+(#9022), and the left half carried every verb but the swing — a P2 who got
+shoved had no way to answer. Built: `R` on the left half rides seat 1's `P`
+tap-count law exactly (one counter per seat, one swing per tap), and
+`inp2.punchTap` resolves through the same `punchPass` on the same tick seat
+1's does — so reach, commitment, the crash, the spray, the meter dump and the
+recovery are all existing law, and the jolt is two-way (each seat can knock
+the other over). The P2 key-law strip under seat 2's HUD and the select's P2
+teach line both quote `R PUNCH`, and the registry control line does too.
+Solo has no inp2 channel at all, and the cold planner stays cold on both
+seats: two blind 2P tournaments, zero punch events. Pinned by five ssxcheck
+gates (seat 2's clean swing, per-seat commitment, the two-way jolt, solo
+ignoring inp2, blind 2P staying clean), proven red-then-green.
+
+**New gap, logged not built — landscape phone: the shell footer sits on the
+playfield.** At 844×390 the App shell's pad-band gate (`max-width: 480px` +
+coarse pointer, #885) does not fire, so the fixed JALFERN.COM/SSX mark stays
+bottom-center — over the snow between the d-pad and the chip diamond, behind
+the WATCH pill (shots `l2-03-run`, `l-03-run`). Portrait is clean: the mark
+moves to the top band there. This is shell-wide law, not SSX's — the fix
+lives in App.jsx/GameChrome (move the mark on short viewports, or a per-game
+`footer: 'none'` opt-out like TidalRush and PrinceOfPersia carry), outside a
+game lane's session; filed here as the observation it is. The phone legs
+otherwise re-confirm round 23's verdict: the chips answer (landscape's JUMP
+chip banked an AIR +71 into P1; the pause door works on phone) and the
+portrait ride rode rough on this driver's drag-burst steering — round 23's
+driver lesson, re-confirmed, not a gap.
+
 ### Scout #10689 round 23 (forge slot d, 2026-12-24) — played: the desktop
 ### cabinet at FULL quality (1280×720: attract, select, the warmup verbs on
 ### real keys, a complete HEAT 1 won P1 — 19 tricks, chain x3, the OVER
