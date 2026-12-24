@@ -46,7 +46,7 @@ const SWIPE_MIN = 24
 // swallows its taps (SSX #10021 moved the chip row into the actzone's lane and
 // buried GRAB/FLIP/INV under it). A game whose pad owns the verbs passes
 // hideActions; every other game keeps the actzone exactly as before.
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, hideActions = false, visible = true, diag = false, skin = null }) => {
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -1193,6 +1193,14 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
 
     const isHeld = (c) => held.has(c)
 
+    // #10614 gap 2: the latched-hold law. Some games keep an action's state in
+    // the SIM (SSX's grab is tap-to-toggle), so a chip lit only by finger
+    // contact goes dark while the trick is still held. The game passes
+    // `latchedHeld` — the codes the sim says are held — and the chips light on
+    // finger OR latch. Chip lights only: the d-pad/stick keeps `isHeld`, since
+    // a direction lit by the sim would lie about steering.
+    const isLit = (c) => exHeld.has(c) || !!(latchedHeld && latchedHeld.has(c))
+
     // #885 "glass" skin (Apple / Xbox Cloud reference): thin bright ring, faint
     // fill with an inner top highlight, and a pressed state that sinks + brightens
     // then fades back (transition). `skin` is the themed-skin hook (#885): games
@@ -1223,7 +1231,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // are stripped — what's left is what the button DOES in this game (#906 law).
     // The chip skin itself lives in padSkin.js (#3127) — PadLink imports the
     // same builder, so the phone page wears the identical parts.
-    const chipCls = (code, tintOn, tintOff) => skinChip(exHeld.has(code), tintOn, tintOff)
+    const chipCls = (code, tintOn, tintOff) => skinChip(isLit(code), tintOn, tintOff)
     const shChip = (b) => (
         <div
             key={b.code + b.label}
@@ -1242,7 +1250,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             data-vc="fx"
             data-key={b.code}
             style={{ gridColumn: col, gridRow: row, width: btnFull, height: btnFull }}
-            className={`${skinChip(exHeld.has(b.code), tintOn, tintOff, 'rounded-full')} touch-none`}
+            className={`${skinChip(isLit(b.code), tintOn, tintOff, 'rounded-full')} touch-none`}
             {...exBind(b.code)}
         >
             <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(verbOf(b.label).length) }}>{verbOf(b.label)}</span>
@@ -1325,7 +1333,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     data-vc="b"
                     data-key={secondAction.code}
                     style={{ gridColumn: 3, gridRow: 2, width: btnFull, height: btnFull }}
-                    className={`${skinChip(exHeld.has(secondAction.code), 'bg-orange-400/40', 'bg-orange-500/25', 'rounded-full')} touch-none`}
+                    className={`${skinChip(isLit(secondAction.code), 'bg-orange-400/40', 'bg-orange-500/25', 'rounded-full')} touch-none`}
                     {...exBind(secondAction.code)}
                 >
                     <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(verbOf(bLabelLive).length) }}>{verbOf(bLabelLive)}</span>
@@ -1336,7 +1344,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     data-vc="a"
                     data-key="Space"
                     style={{ gridColumn: 2, gridRow: 3, width: btnFull, height: btnFull }}
-                    className={`${skinChip(exHeld.has('Space'), 'bg-red-400/40', 'bg-red-500/25', 'rounded-full')} touch-none`}
+                    className={`${skinChip(isLit('Space'), 'bg-red-400/40', 'bg-red-500/25', 'rounded-full')} touch-none`}
                     {...exBind('Space')}
                 >
                     <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabelLive.length) }}>{aLabelLive}</span>

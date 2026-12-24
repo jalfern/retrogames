@@ -343,7 +343,11 @@ const SSXGame = () => {
         // seat 1 rides `camera2` — added to the scene at seat 1's first field
         // so a camera-attached Points paints inside its own lens. Solo
         // allocates seat 0 only, exactly as before.
-        const STREAKS = LITE ? 0 : 56
+        // #10614 gap 1: LITE used to zero the field, so low-spec boxes lost the
+        // >90 km/h speed cue entirely — the cue is a law, not decoration. A
+        // reduced field (16 ribbons) at LITE width (x2.6 below) keeps the warp
+        // readable where 56 thin ones were dropped whole.
+        const STREAKS = LITE ? 16 : 56
         const streaks = []
         const spawnStreak = (d, cam, far) => {
             const z = -(6 + Math.random() * 36)
@@ -1738,7 +1742,11 @@ const SSXGame = () => {
                         // unit constant left the far field a 1px hairline and
                         // the cue read as sparse sky scratches. Constant
                         // apparent thickness on screen, radial warp line, not a hairline.
-                        const hw = streakHalfWidth(d.z, st.ink ? st.ink.size : 0.5)
+                        // #10614 gap 1: LITE trades count for weight — the
+                        // reduced field's ribbons run wide so the cue reads on
+                        // low-spec hardware. The pinned call stays verbatim;
+                        // the multiplier wraps it.
+                        const hw = streakHalfWidth(d.z, st.ink ? st.ink.size : 0.5) * (LITE ? 2.6 : 1)
                         const o = i * 12
                         const hz = d.z
                         const tz = d.z - len
@@ -1930,6 +1938,20 @@ const SSXGame = () => {
                 h.air.textContent = named ? pv : 'A I R'
                 h.air.style.letterSpacing = named ? '0.12em' : '0.35em'
                 h.air.style.opacity = showAir ? '1' : '0'
+                // #10614 gap 3: the manual cue. #3901 pays a held edge at the
+                // landing tick — a player who never saw it coming gets nothing
+                // and no read that the window existed. The tag rides the air
+                // line: DIM while a paid trick can still land (the window is
+                // open), BRIGHT while the edge is actually held (mid-air it is
+                // primed; on the ground the manual itself runs and pays on
+                // release). The virtual d-pad dispatches ArrowDown, so the pad
+                // arm reads the same law.
+                if (h.airManual) {
+                    const edge = keys.has('ArrowDown') || (tiltActive && bodyFromTilt(tiltY).scrub)
+                    const live = !!p.manual
+                    const open = showAir || live
+                    h.airManual.style.opacity = live ? '1' : open ? (edge ? '0.9' : '0.3') : '0'
+                }
             }
             if (h.count) {
                 // #8785: the banner's fade is paint-local. SHOWOFF never advances
@@ -2798,7 +2820,14 @@ const SSXGame = () => {
                         plate hugging the variable-length trick name. The plate
                         darkens chrome only — the dusk law (#6911/#8928, slope
                         brightest) is untouched. */}
-                    <div ref={setHud('air')} className="mt-1 inline-block bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-xs tracking-[0.35em] text-cyan-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
+                    {/* #10614 gap 3: the manual tag rides the air line — #3901
+                        pays a held edge at the landing tick, a combo state the
+                        player could not see; the tag makes the window readable
+                        before touchdown (dim) and the hold live (amber). */}
+                    <div className="mt-1 flex items-center gap-1">
+                        <div ref={setHud('air')} className="inline-block bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-xs tracking-[0.35em] text-cyan-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
+                        <span ref={setHud('airManual')} className="inline-block bg-black/60 border border-amber-300/40 rounded px-1.5 py-0.5 text-[9px] font-bold tracking-widest text-amber-200 transition-opacity duration-150" style={{ opacity: 0 }}>MANUAL</span>
+                    </div>
                 </div>
                 {/* #9022: the countdown banners each sit in their OWN half in
                     2P — a banner on the split line is half-read by each
@@ -3357,7 +3386,11 @@ const SSXGame = () => {
                 own codes (#3108) — hideActions retires the duplicate there so the
                 row's GRAB/FLIP/INV chips stay tappable (#10021 slid the row into
                 the actzone's lane and buried them). FULL and TILT keep theirs. */}
-            <VirtualControls visible={play && !paused && TOUCH_PAD} hideActions={padTypeUI === 'stick'} secondAction={{ label: 'BST', code: 'ShiftLeft' }} />
+            {/* #10614 gap 2: the trick chips light on the SIM latch, not the
+                finger — tap-to-toggle GRAB stays lit while the trick is held.
+                trickHeld is the custom trick row's own light source; the VC
+                chips now read the same set, one law across both rows. */}
+            <VirtualControls visible={play && !paused && TOUCH_PAD} hideActions={padTypeUI === 'stick'} secondAction={{ label: 'BST', code: 'ShiftLeft' }} latchedHeld={trickHeld} />
         </div>
 
         {screen === 'over' && result && (
