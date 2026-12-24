@@ -13,7 +13,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import AttractMessage from '../../components/AttractMessage'
 import { GAMES } from '../../config/games'
-import { audioController } from '../../utils/AudioController'
+import { audioController, MUSIC } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { W, H, CFG, PEDAL, G, makeGame, step, stateHash } from './sim.js'
@@ -123,6 +123,38 @@ const PaperboyGame = () => {
         let lastDir = -1, throwQ = null
         const evLog = []
 
+        // #10840: the route's bed — shell state, never enters gs (#2863's law:
+        // stateHash stays byte-stable). Attract rides the day theme at half
+        // gain (setMusicLevel's own comment: the original's attract had its
+        // soundtrack on); play rides the current stage's theme at full; a stage
+        // change switches the theme; pause steps the bed back to 0.15
+        // (#3047/#8324's law — Contra, DoubleDragon, Arkanoid); over goes
+        // silent under the dead/win sweeps. The pedal lifts the tempo through
+        // setMusicStep (SuperMario's seam): the tempo carries the route.
+        const BEDS = { day: 'paperboyDay', dusk: 'paperboyDusk', night: 'paperboyNight' }
+        const PEDAL_TEMPO = [1.12, 1, 0.86] // crawl / cruise / mash step multipliers
+        let bedNow = null, bedLevel = 1, bedPedal = -1
+        const music = () => {
+            const sc = screenRef.current
+            let want = null
+            if (sc === 'play') want = BEDS[STAGES[gs.si].theme]
+            else if (sc === 'attract') want = BEDS[STAGES[0].theme] // the demo rides stage 0
+            if (want !== bedNow) {
+                bedNow = want
+                bedPedal = -1 // a new bed re-stages its own tempo below
+                if (want) audioController.startMusic(want)
+                else audioController.stopMusic() // over: the sweeps own the beat
+            }
+            if (!bedNow) { bedLevel = 1; return } // stopMusic reset the bus — mirror it
+            const lvl = pausedRef.current ? 0.15 : sc === 'attract' ? 0.5 : 1
+            if (lvl !== bedLevel) { audioController.setMusicLevel(lvl); bedLevel = lvl }
+            if (gs.pedal !== bedPedal) {
+                bedPedal = gs.pedal
+                const base = MUSIC[bedNow] && MUSIC[bedNow].step
+                if (base) audioController.setMusicStep(base * PEDAL_TEMPO[gs.pedal])
+            }
+        }
+
         const say = (m) => { toastMsg = m; toast = 130 }
         const part = []
         const burst = (cx, cy, n, col) => {
@@ -159,7 +191,7 @@ const PaperboyGame = () => {
                 else if (e.type === 'lean') audioController.playTone(110, 0.05, 'square', 0.04)
                 else if (e.type === 'empty') audioController.playTone(80, 0.06, 'triangle', 0.05)
                 else if (e.type === 'throw') audioController.playSweep(700, 300, 0.08, 'triangle', 0.03)
-                else if (e.type === 'crash') { audioController.playNoise(0.25, 0.1); shake = 7; say('CRASH!') }
+                else if (e.type === 'crash') { audioController.playNoise(0.25, 0.1); audioController.duckMusic(0.45, 0.5); shake = 7; say('CRASH!') } // #10840 the CRASH peaks over the bed (Emberwood's duck law); door blips and tips stay readable through the bus contract itself
                 else if (e.type === 'scare') audioController.playSweep(900, 500, 0.14, 'sawtooth', 0.05)
                 else if (e.type === 'lunge') audioController.playTone(220, 0.08, 'sawtooth', 0.03)
                 else if (e.type === 'stageclear') {
@@ -839,6 +871,7 @@ const PaperboyGame = () => {
                     while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS }
                 }
             }
+            music() // #10840 the bed follows the screen, the stage and the pause — every frame
             paint()
             syncHud()
         }
@@ -945,6 +978,8 @@ const PaperboyGame = () => {
                     evLog: evLog.slice(-100),
                 }),
                 start: startPlay,
+                musicState: () => audioController._musicState(), // #10840 the SuperMario precedent — the bed's live state for paperplay
+                musicPeak: () => audioController._peak(),        // #10840 the analyser tap: the harness can hear the engine
                 watching: () => watchingRef.current, // #1637 watchcheck: is the proven line delivering?
                 hash: () => stateHash(gs),
                 proj: (x, dy) => proj(x, dy),
@@ -1043,6 +1078,7 @@ const PaperboyGame = () => {
         exposeFeedbackState(() => ({ tick: gs.tick, score: gs.score, done: gs.end != null, delivered: gs.delivered, lives: gs.lives }))
 
         return () => {
+            audioController.stopMusic() // #10840/#2336: the bed belongs to this mount, not the tab
             unexposeFeedbackState()
             if (import.meta.env.DEV) { if (window.__paperTest) delete window.__paperTest; unexposeGame(); unmountDbg() }
             window.removeEventListener('keydown', onDown)
