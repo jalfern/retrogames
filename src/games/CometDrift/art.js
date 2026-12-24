@@ -530,16 +530,43 @@ export function buildGround(pal = PALETTE) {
     const groove = ROAD_R - 40
     x.stroke(offsetPath(-groove)); x.stroke(offsetPath(groove))
 
-    // patch kit: deterministic darker repairs scattered along the road
-    x.fillStyle = P.roadPatch
+    // patch kit: deterministic darker repairs scattered along the road.
+    // #10854: hash-jittered placement, angle and size. The old kit swept lat
+    // linearly and cycled three angles off a constant straight heading, so the
+    // repairs tiled into a diamond lattice at speed; repairs now read as
+    // repairs. Two-tone: a sealant sliver of fresh asphalt along the leading
+    // edge, and every fourth patch carries a companion sliver (the seam of a
+    // resurfaced pour).
     for (let i = 0; i < TRACK.N; i += 9) {
         const q = TRACK.pts[i]
-        const lat = ((i * 53) % (2 * (ROAD_R - 30))) - (ROAD_R - 30)
+        const h1 = crackHash(i * 3 + 1); const h2 = crackHash(i * 7 + 2); const h3 = crackHash(i * 11 + 5)
+        const lat = (h1 * 2 - 1) * (ROAD_R - 34)
         const px = q.x + Math.cos(q.a + Math.PI / 2) * lat
         const py = q.y + Math.sin(q.a + Math.PI / 2) * lat
-        x.save(); x.translate(px, py); x.rotate(q.a + (i % 3) * 0.5)
-        x.fillRect(-16 - (i % 2) * 10, -8, 32 + (i % 2) * 20, 16)
+        const w = 26 + h2 * 34; const h = 10 + h3 * 10
+        x.save(); x.translate(px, py); x.rotate(q.a + (h1 - 0.5) * 1.1)
+        x.fillStyle = P.roadPatch
+        x.fillRect(-w / 2, -h / 2, w, h)
+        x.fillStyle = P.road
+        x.fillRect(-w / 2 + 2, -h / 2, w - 4, 2)
+        if (i % 36 === 0) {
+            x.fillStyle = P.roadPatch
+            x.fillRect(-w / 2 + 4, h / 2 + 1, w * 0.6, h * 0.7)
+        }
         x.restore()
+    }
+    // #10854: asphalt grain — one-texel speckle in two tones (a dark groove
+    // fleck and a faint bone fleck) scattered over the road band, so the
+    // surface reads worn under the lamp instead of printed flat. Texture-space
+    // scale: ~3 world px is one texel, matching the apron grain's speck size.
+    for (let i = 0; i < TRACK.N * 5; i++) {
+        const q = TRACK.pts[i % TRACK.N]
+        const h1 = crackHash(i * 13 + 7); const h2 = crackHash(i * 17 + 3)
+        const lat = (h2 * 2 - 1) * (ROAD_R - 6)
+        const px = q.x + Math.cos(q.a + Math.PI / 2) * lat + (h1 - 0.5) * 14
+        const py = q.y + Math.sin(q.a + Math.PI / 2) * lat + (h2 - 0.5) * 14
+        x.fillStyle = i % 3 ? P.groove : 'rgba(242, 230, 210, 0.07)'
+        x.fillRect(px, py, 3, 3)
     }
     // sealed cracks crossing the road, every ~60 samples
     x.strokeStyle = P.groove; x.lineWidth = 2
