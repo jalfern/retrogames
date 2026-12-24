@@ -305,6 +305,42 @@ r.check('any key starts the route', s.screen === 'play', `screen=${s.screen}`)
     r.check('and it rides again immediately', fresh.screen === 'play' && fresh.lives === 3, `screen=${fresh.screen} lives=${fresh.lives}`)
 }
 
+// ---- #10856 gap 2: the win is a close, not a sweep ----
+{
+    // walk to the last stage's end: a clean makeGame (its 150-tick grace makes
+    // the short roll-in crash-proof), then a roll into the finish line
+    const st = await probe()
+    await ensureSetup({ si: st.stages - 1 })
+    const p1 = await probe()
+    await ensureSetup({ s: p1.stageLen - 24 })
+    const win = await waitEv((e) => e.type === 'win', 200)
+    r.check('the last stage delivers into a win', !!win, win ? 'win event seen' : 'no win event')
+    // the carry window (~550ms): the bed is held, the wind swells to its own
+    // max — gain AND brightness, setLoopWind's law. The swell only exists
+    // inside the close; the old code could not produce it.
+    let swelled = null
+    for (let i = 0; i < 10 && !swelled; i++) {
+        const w = await page.evaluate(() => window.__paperTest.loopState())
+        const m = await page.evaluate(() => window.__paperTest.musicState())
+        if (w.wind && w.wind.gain >= 0.045 && w.wind.cut >= 800 && m.playing) swelled = { gain: w.wind.gain, cut: w.wind.cut }
+        await wait(70)
+    }
+    r.check('the bed carries and the wind swells into the close', !!swelled,
+        swelled ? `wind ${swelled.gain.toFixed(3)}/${Math.round(swelled.cut)}Hz under a held bed` : 'no swell seen in the window')
+    // the close completes: the fanfare's stopMusic takes the bed down, and the
+    // over screen stays silent under it
+    await wait(1400)
+    const after = await page.evaluate(() => ({ m: window.__paperTest.musicState(), w: window.__paperTest.loopState() }))
+    r.check('the fanfare lands and the over screen goes silent', !after.m.playing && !after.w.wind, `playing=${after.m.playing} wind=${after.w.wind ? after.w.wind.gain : null}`)
+    // one press back to a fresh route for the next block
+    await page.keyboard.press('KeyZ')
+    await wait(1100)
+    await page.keyboard.press('KeyZ')
+    await wait(300)
+    const back = await probe()
+    r.check('one press back to the route', back.screen === 'play' && back.lives === 3, `screen=${back.screen} lives=${back.lives}`)
+}
+
 // ---- ? pauses and hands the handlebars back ----
 {
     await page.keyboard.press('Shift+Slash')

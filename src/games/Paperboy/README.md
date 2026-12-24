@@ -106,6 +106,19 @@ SuperMario precedent): half-gain attract bed, full-level play with the
 sequencer advancing, an audible engine (peak > 0 on the analyser tap), the
 pause step-back and its restore, and silence on the over screen.
 
+## The win is a close (#10856 gap 2)
+
+The route's end was one sweep — an ending, not a close. On the player's
+screen the win now opens a ~550ms carry window (33 frames, shell-local
+`winClose`, never in `gs`): `music()` holds the bed, `close()` opens the
+wind bed to its own max (gain 0.05, cutoff 900 — `setLoopWind`'s law: the
+speed bus is the only swell lever with headroom, since `setMusicLevel`
+clamps at 1 and play is already there), and at the window's end
+`playFanfare()` takes the over screen — Marble Madness's carry-bank law.
+The attract demo's win keeps its sweep: that ending belongs to the witness.
+`paperplay` proves the swell through the `_loopState` hook — a held bed
+under a swelling wind inside the window, silence after the fanfare.
+
 ## Files
 
 - `sim.js` — the pure tick machine. s-forward + lateral x, bang-bang
