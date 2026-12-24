@@ -5087,3 +5087,70 @@ Ruled out this round (do not re-hunt):
 - Rounds 12–14's ruled-out lists stand (off-frame hull mid-trick, `done:
   false` on long drives, the desktop touch pad, `paused screen: play`, the
   ▼ walk convention, the horn-sheet re-seat).
+
+## Honest gaps — scout round, slot d (#10607, 2026-12-23)
+
+Played as a player again on three passes, real keys and real CDP touch,
+zero pageerrors on every leg: desktop 1280×720 — attract dwell, the picker
+walked with real ▲▼ through all four modes with Enter AND chip clicks as
+two starts, a full BAY SERIES season on the autopilot (four races, THE CUT
+at race 2, points carrying 7→14→21→28, the GP COMPLETE crown), RACE under
+the storm front (rain 1.0, swell 1.91), the couch 2P split-screen with both
+riders under throttle on the real two-hand keyboard (P1 arrows + P2 IJKL,
+60 s in, both viewports live with the P2 chip paying); phone 390×844 +
+844×390 on real touch — the fixed stick drag paying throttle 1.0 on the pad
+the sim reads, steer −0.08 on the right-drag, the BOOST and SPIN chips
+each firing their code.
+
+1. **THE PICKER STACK SQUINTED OVER OPEN WATER.** At desktop height the
+   picker's lower rows reach past the #4129 veil onto bare swell: the mode
+   tagline, the seat-verb rows and the RECORD BOOK ledger were cyan/45–60
+   on mid-teal water — the shot that proved it was a sunny-bay picker with
+   "SLALOM UNDER SUN · 3 LAPS · ◀ ▶ TO PICK" dissolving into the wave
+   highlights, and the ledger rows reading as ink-on-swell. The mode a
+   player is about to pick is the one screen that must never be hard to
+   read. **BUILT (#10607, same session, one law):** every water row of the
+   picker wears a dark shadow under the glyphs and one step more ink
+   (/55→/80, /60→/85), and the record-book card itself gains a `bg-black/50`
+   backing so its rows read as ink-on-card. After-shots: the tagline, the
+   verb row, the ledger and the storm phase all read clean; the scene keeps
+   its veil. Pinned by tidalcheck #10607 (4 source legs: tagline, verb row,
+   2P row, ledger backing — 723/723 ok).
+
+2. **COUCH 2P HAS ONE SPRINT METER, AND IT STRADDLES THE SEAM.** The split
+   screen itself is real and correct — two viewports, the P2·MAKO chip
+   paying its own speed/lap/rank — but the sprint bar is a single meter
+   centered on the screen, which in split is the seam between the two
+   viewports: it reads as P1's (it is P1's), and **P2 rides blind** — no
+   sprint charge visible to the player on the arrows, in a mode whose whole
+   point is two hands on one keyboard watching two hulls. WR64's 2P keeps a
+   per-rider HUD; the fix shape is a second bar under the P2 viewport (or
+   one bar per side), fed from the same `gs.sprint` read the P1 bar uses.
+
+Ruled out this round (do not re-hunt):
+
+- **The "STUNT menu Enter launches SERIES" anomaly** — scout trace error,
+  not a game law: pass 1's walk mislabeled its own ▲ presses (ArrowDown
+  from STUNT walks back to TIME TRIAL, and the driver shot the sheet while
+  the picker still read STUNT). Pass 2 audited with ground truth: Enter
+  from the STUNT menu launches STUNT (`STUNT · 0/20 RINGS` chip, rings
+  bank, 9/20 on the autopilot line), and chip clicks launch all four modes
+  identically. The mode law is sound; do not re-hunt the picker's mode
+  dispatch.
+- **C on a non-RACE picker starts that mode's race** — the picker takes
+  ANY key to start (the horn-sheet convention, round 15), and the "C SEATS
+  2P" verb row is gated to `mode === 'race'`, so the key is never taught
+  where it does not seat. Convention, not a lie.
+- **A finished season's ref riding into the next plain race** — real state
+  hole (`startRace`'s RACE fall-through never nulls `seriesRef`), but
+  harness-only: every PLAYER exit from a season sheet clears it (champion
+  any-key, ELIMINATED ◀▶, pause QUIT THE GAME); the repro needed the
+  `setMode('attract')` DEV hook. Filed as hardening #10610, not a
+  player gap.
+- **The phone stick missing the pad on the first tap recipe** — driver
+  geometry (pass 2 tapped the menu's start text, never entered play, so no
+  pad existed to read); the pass-3 recipe (tap to start, then the
+  `fixedstick` box) pays throttle 1.0 / steer −0.08 on both orientations.
+- Rounds 12–15's ruled-out lists stand (off-frame hull mid-trick, `done:
+  false` on long drives, the desktop touch pad, `paused screen: play`, the
+  ▼ walk convention, the horn-sheet re-seat).

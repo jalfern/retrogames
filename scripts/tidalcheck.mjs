@@ -6530,6 +6530,31 @@ console.log('\n24. the hull reflection (rung 9)')
         'the registry controls list omits the picker seat verbs')
 }
 
+// #10607 scout r16: the picker stack reaches past the #4129 veil onto open
+// water at desktop height — the tagline, the verb rows and the ledger were
+// cyan/45-60 on mid-teal swell. The law: every water row of the picker wears
+// a dark shadow under the glyphs and one step more ink; the record-book card
+// itself gets a backing so its rows read as ink on card.
+{
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+    const jsxSrc = readFileSync(join(root, 'src/games/TidalRush/index.jsx'), 'utf8')
+    const lines = jsxSrc.split('\n')
+    const row = (frag) => lines.find((l) => l.includes(frag)) || ''
+    const legible = (l) => l.includes('text-shadow') && /text-cyan-200\/(80|85)/.test(l)
+    ok('#10607: the picker tagline reads over open water',
+        legible(row('POINTS CARRY · ▲▼ TO PICK')),
+        'the tagline lost its shadow/ink step')
+    ok('#10607: the picker seat-verb row reads over open water',
+        legible(row('data-picker-verbs')),
+        'the verb row lost its shadow/ink step')
+    ok('#10607: the couch 2P verb row reads over open water',
+        legible(row('P2 RIDES MAKO')),
+        'the 2P row lost its shadow/ink step')
+    ok('#10607: the record-book card backs its rows',
+        row('w-60 border border-cyan-300/15').includes('bg-black/50'),
+        'the ledger card lost its backing')
+}
+
 // §rings — #10585 scout r15: WR64's Stunt Mode is fed by rings; the POINTS
 // RUN course now carries them. The line is course data (two per gate gap on
 // the centerline), the collect law is a pass-through band over the swell, and

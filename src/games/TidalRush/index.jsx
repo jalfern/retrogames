@@ -3856,10 +3856,10 @@ const TidalRushGame = () => {
                         matter (same ink as the couch line, one short line so
                         portrait never orphans a word). */}
                     {mode === 'race' && !netUi && (
-                        <p className="text-[9px] tracking-[0.2em] text-cyan-200/60 mb-2" data-picker-verbs>R CYCLES RIDER · C SEATS 2P</p>
+                        <p className="text-[9px] tracking-[0.2em] text-cyan-200/85 [text-shadow:0_1px_5px_rgba(0,0,0,0.9)] mb-2" data-picker-verbs>R CYCLES RIDER · C SEATS 2P</p>
                     )}
                     {mode === 'race' && !netUi && couchUI && (
-                        <div className="text-[9px] tracking-[0.2em] text-cyan-200/60 mb-2">P2 RIDES MAKO — I GAS · K BRAKE · J/L STEER · U TRICK · O SPRINT</div>
+                        <div className="text-[9px] tracking-[0.2em] text-cyan-200/85 [text-shadow:0_1px_5px_rgba(0,0,0,0.9)] mb-2">P2 RIDES MAKO — I GAS · K BRAKE · J/L STEER · U TRICK · O SPRINT</div>
                     )}
                     {/* #6861 items 3+8: the RECORD BOOK surface — WR64 kept the
                         trials' times in the cart's data; this cabinet shows the
@@ -3905,7 +3905,7 @@ const TidalRushGame = () => {
                                         </g>
                                     ))}
                                 </svg>
-                                <p className="text-[9px] tracking-[0.3em] text-cyan-200/60" data-tt-preview-label>
+                                <p className="text-[9px] tracking-[0.3em] text-cyan-200/85 [text-shadow:0_1px_5px_rgba(0,0,0,0.9)]" data-tt-preview-label>
                                     {`FIXED COURSE ${idx + 1}/${TT_COURSES.length} · ${ttCourse.name} · SAME EVERY ATTEMPT`}
                                 </p>
                                 {/* #10568: the book reads as a book — a ledger
@@ -3916,10 +3916,13 @@ const TidalRushGame = () => {
                                     ticker line gave three bests no spine; same
                                     data, same fresh read every render, same
                                     streak chip (#9375). */}
-                                <div className="w-60 border border-cyan-300/15 rounded-sm overflow-hidden text-[11px] tracking-[0.2em] font-bold">
+                                {/* #10607 scout r16: the ledger rides open water at
+                                    desktop height — the card gets a backing so the
+                                    rows read as ink on card, not ink on swell. */}
+                                <div className="w-60 border border-cyan-300/15 rounded-sm overflow-hidden text-[11px] tracking-[0.2em] font-bold bg-black/50">
                                     <div className="px-2 py-0.5 text-[9px] tracking-[0.3em] text-cyan-200/50 bg-cyan-300/5 text-left">{mode === 'stunt' ? 'POINTS BOOK' : 'RECORD BOOK'}</div>
                                     {book.map(({ c, best, streak }) => (
-                                        <div key={c.key} className={`flex items-baseline justify-between gap-2 px-2 py-0.5 tabular-nums border-t border-cyan-300/10 ${ttCourse.key === c.key ? 'text-yellow-200 bg-yellow-300/5' : 'text-cyan-200/55'}`}>
+                                        <div key={c.key} className={`flex items-baseline justify-between gap-2 px-2 py-0.5 tabular-nums border-t border-cyan-300/10 ${ttCourse.key === c.key ? 'text-yellow-200 bg-yellow-300/5' : 'text-cyan-200/75'}`}>
                                             <span>
                                                 {c.name}
                                                 {/* #9375: the streak reads on the ledger — consecutive
@@ -3956,7 +3959,13 @@ const TidalRushGame = () => {
                         on its own line under the chip stack. text-wrap: balance
                         splits the two lines evenly at phone width and is a
                         no-op once the line fits (desktop unchanged). */}
-                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 text-balance mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ MODE · ◀▶ COURSE` : mode === 'stunt' ? `POINTS RUN · ${STUNT_CLOCK}s ON THE CLOCK · FIXED COURSE · ▲▼ MODE · ◀▶ COURSE` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
+                    {/* #10607 scout r16: at desktop height the picker stack reaches
+                        past the #4129 veil onto open water — the tagline, the verb
+                        rows and the ledger were cyan/45-60 on mid-teal swell and
+                        the player squinted to read what a mode is for. One
+                        legibility law for the water rows: a dark shadow under the
+                        glyphs and one step more ink. The scene keeps its veil. */}
+                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/80 [text-shadow:0_1px_5px_rgba(0,0,0,0.9)] text-balance mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ MODE · ◀▶ COURSE` : mode === 'stunt' ? `POINTS RUN · ${STUNT_CLOCK}s ON THE CLOCK · FIXED COURSE · ▲▼ MODE · ◀▶ COURSE` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
                     <AttractMessage className="mb-4 text-cyan-50/85" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
                 </div>
