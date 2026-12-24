@@ -112,7 +112,7 @@ console.log('railmanualcheck — #10530 manual out (A+↓ on a live grind)')
         s.events.length = 0   // the frame bus drains every tick in play (index.jsx) — clear it so the pivot's own ring is readable
         step(s, { up: true })   // the ↑ press — the pivot fires once, read = commit
         ok(!!s.grind && s.grind.name === 'Bluntslide', `the grind changed what it is (${nameBefore} → Bluntslide)`)
-        ok(!!s.grind && s.grind.yawRamp !== undefined && s.grind.yawRamp < 1, 'the yaw ramp armed — the art sweeps the deck across the steel, not snaps it')
+        ok(!!s.grind && s.grind.pivotSweep !== undefined && s.grind.pivotSweep < 1, 'the pivot sweep armed — the art sweeps the deck across the steel, not snaps it')
         ok(!!s.grind && Math.abs(s.grind.bal) >= Math.abs(balBefore) + 0.2, `the stake bit — the meter unsettled away from center (${balBefore.toFixed(2)} → ${s.grind.bal.toFixed(2)})`)
         ok(s.chainPts > chainBefore && JSON.stringify(s.chain).includes('Bluntslide'), 'the combo carries the word (chain holds Bluntslide, paid)')
         ok(s.events.includes('bluntpivot'), 'the event rings')
@@ -123,7 +123,7 @@ console.log('railmanualcheck — #10530 manual out (A+↓ on a live grind)')
         ok(s.chainPts === chainPts2, 'one pivot per ride — a second ↑ never re-pays the word')
         // the sweep advances with the world's clock and lands inside its window
         let landed = false
-        for (let i = 0; i < 14 && s.grind; i++) { step(s, {}); if (s.grind.yawRamp === 1) { landed = true; break } }
+        for (let i = 0; i < 14 && s.grind; i++) { step(s, {}); if (s.grind.pivotSweep === 1) { landed = true; break } }
         ok(!s.grind || landed, 'the sweep lands at 1 inside its 0.2 s window (or the rail ended first — as built)')
     }
 }

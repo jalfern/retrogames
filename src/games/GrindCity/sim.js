@@ -206,7 +206,7 @@ const STALL_BAIL = 1.15       // balance meter limit — tighter than a grind's 
 // drift-second (the seeded drift's own scale), AWAY from center: correct it
 // (steer) or wash (|bal|>1 bails, the law untouched). PIVOT_RAMP_T is the
 // sweep the art wears — the deck turns across the rail in a fifth of a
-// second, readable, not a teleport (the yaw channel is otherwise raw: born
+// second, readable, not a teleport (the deck's turn channel is otherwise raw: born
 // with the name, constant while the board slides).
 export const PIVOT_KICK = 0.25
 export const PIVOT_RAMP_T = 0.2
@@ -2032,8 +2032,8 @@ export function step(s, input, dt = 1 / 60) {
         // steel into the blunt presentation: the name flips (the pose key
         // flips with it — the wind machinery loads the body over the new
         // contact), the combo carries the word (addTrick Bluntslide, the
-        // Transfer's own continuation path), and the art sweeps the yaw across
-        // the rail instead of snapping it (yawRamp). The stake is the meter:
+        // Transfer's own continuation path), and the art sweeps the deck's turn across
+        // the rail instead of snapping it (pivotSweep). The stake is the meter:
         // the turn unsettles bal by one drift-second, AWAY from center —
         // correct it (steer) or wash (|bal|>1 bails, the law untouched). One
         // pivot per ride — the NAME GUARD is the one-shot: after the turn the
@@ -2044,14 +2044,14 @@ export function step(s, input, dt = 1 / 60) {
         if (s.grind && input.up && s.grind.name !== 'Bluntslide') {
             commitGrindGrab(s)   // a held grab ends — the turning deck drops the hand
             s.grind.name = 'Bluntslide'
-            s.grind.yawRamp = 0   // the art sweeps the deck across the steel (0 → 1 over PIVOT_RAMP_T)
+            s.grind.pivotSweep = 0   // the art sweeps the deck across the steel (0 → 1 over PIVOT_RAMP_T)
             s.grind.bal += (s.grind.bal >= 0 ? 1 : -1) * PIVOT_KICK   // the stake: the turn unsettles the meter, away from center
             const paid = addTrick(s, 'Bluntslide', TRICK_PTS.Bluntslide)   // the combo's continuation — the chain carries the word
             say(s, `BLUNT PIVOT +${paid}`)
             ev(s, 'bluntpivot')
         }
-        if (s.grind && s.grind.yawRamp !== undefined && s.grind.yawRamp < 1) {
-            s.grind.yawRamp = Math.min(1, s.grind.yawRamp + dt / PIVOT_RAMP_T)   // the sweep advances with the world's clock
+        if (s.grind && s.grind.pivotSweep !== undefined && s.grind.pivotSweep < 1) {
+            s.grind.pivotSweep = Math.min(1, s.grind.pivotSweep + dt / PIVOT_RAMP_T)   // the sweep advances with the world's clock
         }
         s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
         return s
