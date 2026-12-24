@@ -445,6 +445,17 @@ export function buildAirship() {
     const envelope = new THREE.Mesh(envGeo, envMat)
     group.add(envelope)
 
+    // Structural ring ribs: thin dark weld rings riding the envelope at three
+    // stations. The baked texture's rings vanish at chase-cam distance; these
+    // break the egg silhouette at any range and read as a worked-over hull.
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0x2b3037, roughness: 0.55, metalness: 0.35 })
+    for (const rz of [-10, 0, 10]) {
+        const rr = 6.2 * Math.sqrt(1 - (rz / 22) ** 2) + 0.05
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.16, 8, 48), ringMat)
+        ring.position.z = rz
+        group.add(ring)
+    }
+
     // Moon rim — a fresnel shell gated by the moon's bearing, so the envelope
     // separates from the night sea/sky at distance: light catches the grazing
     // edge that faces the moon, a faint ambient rim keeps the far side from
@@ -505,56 +516,85 @@ export function buildAirship() {
         group.add(strut)
     }
 
-    // tail: fin + stabilizers with orange tips
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.5, 3.6), strutMat)
-    fin.position.set(0, 2.6, -19.5)
+    // tail: a proper cruciform that stands proud of the envelope — the chase
+    // camera lives behind the ship, so the tail carries the silhouette. Panels
+    // wear weathered signal orange (the livery accent, extended from the tips)
+    // with a faint emissive so they never sink into the night sea.
+    const tailMat = new THREE.MeshStandardMaterial({
+        color: 0xa8562a, roughness: 0.65, metalness: 0.15,
+        emissive: 0x2a120a, emissiveIntensity: 0.55,
+    })
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 8.0, 5.2), tailMat)
+    fin.position.set(0, 3.6, -19.5)
     group.add(fin)
-    // orange cap on the fin crown — the dead-aft chase view lives on the tail,
-    // so the vertical fin carries the livery too, not just the stabilizer tips
-    const finCap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 3.6), orangeMat)
-    finCap.position.set(0, 5.1, -19.5)
+    // bright orange cap on the fin crown — the topmost point of the ship
+    const finCap = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.6, 5.2), orangeMat)
+    finCap.position.set(0, 7.35, -19.5)
     group.add(finCap)
-    const stab = new THREE.Mesh(new THREE.BoxGeometry(8, 0.3, 3.2), strutMat)
-    stab.position.set(0, 0.6, -19.5)
+    const stab = new THREE.Mesh(new THREE.BoxGeometry(14, 0.34, 4.4), tailMat)
+    stab.position.set(0, 0.5, -19.5)
     group.add(stab)
-    for (const sx of [-3.9, 3.9]) {
-        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 3.2), orangeMat)
-        tip.position.set(sx, 0.6, -19.5)
+    for (const sx of [-6.7, 6.7]) {
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 4.4), orangeMat)
+        tip.position.set(sx, 0.5, -19.5)
         group.add(tip)
     }
+    // rudder block aft of the envelope's tail point — machinery, not a blob
+    const rudder = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 3.2), strutMat)
+    rudder.position.set(0, -0.2, -21.6)
+    group.add(rudder)
 
     // nav lights: port red, starboard green, white strobe on top
     const navGeo = new THREE.SphereGeometry(0.24, 8, 8)
     const navL = new THREE.Mesh(navGeo, new THREE.MeshBasicMaterial({ color: 0xff3b30 }))
-    navL.position.set(-4.15, 0.6, -19.5)
+    navL.position.set(-7.15, 0.5, -19.5)
     const navR = new THREE.Mesh(navGeo, new THREE.MeshBasicMaterial({ color: 0x34c759 }))
-    navR.position.set(4.15, 0.6, -19.5)
+    navR.position.set(7.15, 0.5, -19.5)
     const topStrobe = new THREE.Mesh(navGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }))
     topStrobe.position.set(0, 6.35, -6)
     group.add(navL, navR, topStrobe)
     strobes.push(topStrobe)
 
-    // engine pods + two-blade props
+    // engine pods on pylons, set wide and aft so the chase view sees two
+    // spinning props flanking the tail — the old mid-ship pods sat half-buried
+    // in the envelope and never read. Props face aft, spin about local z.
     const podGeo = new THREE.CylinderGeometry(0.85, 0.95, 3.4, 12)
     podGeo.rotateX(Math.PI / 2)
-    const bladeGeo = new THREE.BoxGeometry(0.22, 3.6, 0.12)
-    for (const sx of [-5.2, 5.2]) {
+    const intakeGeo = new THREE.CylinderGeometry(1.02, 1.02, 0.45, 12)
+    intakeGeo.rotateX(Math.PI / 2)
+    const bladeGeo = new THREE.BoxGeometry(0.24, 4.0, 0.12)
+    // prop-blur discs: faint additive circles the blades spin inside — in the
+    // night dark the bare blades vanish, the blur arc reads as spinning motion
+    const blurGeo = new THREE.CircleGeometry(2.15, 24)
+    const blurMat = new THREE.MeshBasicMaterial({
+        color: 0x9fc4d4, transparent: true, opacity: 0.1,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    })
+    for (const sx of [-6.6, 6.6]) {
         const pod = new THREE.Mesh(podGeo, strutMat)
-        pod.position.set(sx, -3.4, -4)
+        pod.position.set(sx, -3.0, -13)
         group.add(pod)
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 0.24), strutMat)
-        arm.position.set(sx * 0.72, -3.0, -4)
-        arm.rotation.z = sx > 0 ? -0.35 : 0.35
+        // intake ring: an orange band at the pod's forward end — the machinery
+        // gets a livery accent so the pods never read as holes in the night
+        const intake = new THREE.Mesh(intakeGeo, orangeMat)
+        intake.position.set(sx, -3.0, -11.5)
+        group.add(intake)
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.28, 0.28), strutMat)
+        arm.position.set(sx * 0.72, -2.1, -13)
+        arm.rotation.z = sx > 0 ? -0.46 : 0.46
         group.add(arm)
         const prop = new THREE.Group()
-        const b1 = new THREE.Mesh(bladeGeo, new THREE.MeshStandardMaterial({ color: 0x1c2126, roughness: 0.5 }))
+        const b1 = new THREE.Mesh(bladeGeo, new THREE.MeshStandardMaterial({ color: 0x272e35, roughness: 0.5 }))
         const b2 = b1.clone()
         b2.rotation.z = Math.PI / 2
         const hub = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), strutMat)
         prop.add(b1, b2, hub)
-        prop.position.set(sx, -3.4, -2.1)
+        prop.position.set(sx, -3.0, -15.1)
         group.add(prop)
         props.push(prop)
+        const blur = new THREE.Mesh(blurGeo, blurMat)
+        blur.position.set(sx, -3.0, -15.25)
+        group.add(blur)
     }
 
     // the winch hook — slice 2's tease, slung under the gondola nose
