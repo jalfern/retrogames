@@ -657,12 +657,35 @@ function floorLedge(ctx, x, y, top, front, crack, seed) {
     ctx.fillStyle = 'rgba(255,236,200,0.08)'
     ctx.fillRect(x, y + T - 1, T, 1)
     if (crack) {
-        ctx.strokeStyle = 'rgba(0,0,0,0.45)'
+        // #10684: the crack was two mirrored strokes — a stamp that repeated on
+        // every loose tile and read as a check-mark logo on the lit cap. It is
+        // now a seeded fracture: one jagged hairline walking down the stone with
+        // a short branch and a cap spall, so each loose tile cracks differently
+        // and the ledge reads damaged, not branded. Per-tile seed, 1px strokes.
+        const s = seed || 1
+        const pts = []
+        let cx = x + 4 + Math.floor(hash(s * 3.7) * (T - 9))
+        let cy = y + 1
+        pts.push([cx, cy])
+        const segs = 3 + Math.floor(hash(s * 5.1) * 2)
+        for (let i = 1; i <= segs; i++) {
+            cy = y + 1 + Math.round((i / segs) * (T - 6))
+            cx = Math.max(x + 3, Math.min(x + T - 4, cx + Math.round(hash(s * 7.3 + i) * 4 - 2)))
+            pts.push([cx, cy])
+        }
+        ctx.strokeStyle = 'rgba(0,0,0,0.42)'
         ctx.lineWidth = 1
         ctx.beginPath()
-        ctx.moveTo(x + 6, y + 2); ctx.lineTo(x + 13, y + 12)
-        ctx.moveTo(x + 21, y + 3); ctx.lineTo(x + 17, y + 13)
+        ctx.moveTo(pts[0][0] + 0.5, pts[0][1])
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] + 0.5, pts[i][1])
         ctx.stroke()
+        const b = pts[1 + Math.floor(hash(s * 9.7) * (pts.length - 2))]
+        ctx.beginPath()
+        ctx.moveTo(b[0] + 0.5, b[1])
+        ctx.lineTo(b[0] + (hash(s * 11.3) > 0.5 ? 4 : -4) + 0.5, b[1] + 3)
+        ctx.stroke()
+        ctx.fillStyle = 'rgba(0,0,0,0.30)'
+        ctx.fillRect(x + 2 + Math.floor(hash(s * 13.9) * (T - 5)), y + 1, 2, 1)
     }
 }
 
