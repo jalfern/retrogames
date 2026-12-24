@@ -5083,17 +5083,18 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             if (hud.rigChip.current) {
                 const rg = st.rig
                 const parts = []
-                if (rg.pop > 0) parts.push(`POP +${(rg.pop * RIG_POP).toFixed(2)}`)
-                if (rg.roll > 0) parts.push(`ROLL +${Math.round(rg.roll * RIG_ROLL * 100)}%`)
+                if (rg.pop > 0) parts.push(`OLLIE +${(rg.pop * RIG_POP).toFixed(2)}`)
+                if (rg.roll > 0) parts.push(`SPEED +${Math.round(rg.roll * RIG_ROLL * 100)}%`)
                 if (rg.land > 0) parts.push(`LAND +${rg.land * RIG_LAND}\u00b0`)
                 // save banks (#3941 slice 23): the pocket counts honestly — ×n
                 // when pads have banked extra saves, the live bank fraction while
-                // one is still being funded, SPENT only when a lid rider has
-                // cashed theirs with nothing left behind.
-                if (st.saveLeft > 1) parts.push(`\u26d1 SAVE \u00d7${st.saveLeft} READY`)
-                else if (st.saveLeft > 0) parts.push('\u26d1 SAVE READY')
-                else if (rg.land > 0 && st.saveBank > 0) parts.push(`\u26d1 BANK ${Math.round(st.saveBank * 100)}%`)
-                else if (rg.save > 0) parts.push('\u26d1 SPENT')
+                // one is still being funded, SAVE SPENT only when a lid rider has
+                // cashed theirs with nothing left behind. (#10633: the chip wears
+                // the shelf's plain words — SLAM SAVE is the helm's own promise.)
+                if (st.saveLeft > 1) parts.push(`\u26d1 SLAM SAVES \u00d7${st.saveLeft} READY`)
+                else if (st.saveLeft > 0) parts.push('\u26d1 SLAM SAVE READY')
+                else if (rg.land > 0 && st.saveBank > 0) parts.push(`\u26d1 NEXT SAVE ${Math.round(st.saveBank * 100)}%`)
+                else if (rg.save > 0) parts.push('\u26d1 SAVE SPENT')
                 hud.rigChip.current.textContent = parts.join(' \u00b7 ')
                 const rigVis = parts.length > 0 && (screenRef.current === 'play' || screenRef.current === 'replay')
                 hud.rigChip.current.style.opacity = rigVis ? '0.85' : '0'

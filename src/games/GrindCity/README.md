@@ -1520,8 +1520,9 @@ same honour in **winks** — small, capped, DISPLAYED numbers:
   rider keeps their feet for). The unit is the shelf RUNG (index), so the
   born-wearing freebie (rung 0) winks nothing — the plaza cap saves nobody.
 - **read = commit**: the shelf prints each row's exact stat next to the price
-  (`POP +0.40`, `SAVE ×1 / RUN`, `LAND +16°`, `ROLL +16%`), and the in-run
-  chip prints the run's live units (`#3233` honesty). `stateOf` carries
+  (`OLLIE +0.40`, `SPEED +36%`, `LAND +8°`, the helm reads `SAVES ONE FALL
+  PER RUN`), and the in-run chip prints the run's live units in the same plain
+  words (`#3233` honesty). `stateOf` carries
   `rig/saveLeft/saveCnt` — the same numbers the physics pays by.
 - **rules are the rules**: the save forfeits the chain like any bail — it
   only swaps the 1.15 s tumble for a 0.45 s scramble, spent until the next
@@ -1682,9 +1683,9 @@ run; slice 23 makes the pads earn theirs: clean lines **fund the pocket**.
 - **Barefoot is the floor**: zero land units deposit nothing, so every bot
   line, witness/searched pin and replay wire stays byte-identical (grindcheck
   pins the witness recital to zero bank *and* zero pocket).
-- **Tells** (read = commit, #3233): the rig chip prints `⛑ SAVE ×n READY`
-  while saves stack, `⛑ BANK {pct}%` while the next one funds, `⛑ SPENT` only
-  when a lid rider has cashed theirs with nothing left; the bank landing says
+- **Tells** (read = commit, #3233): the rig chip prints `⛑ SLAM SAVES ×n READY`
+  while saves stack, `⛑ NEXT SAVE {pct}%` while the next one funds, `⛑ SAVE
+  SPENT` only when a lid rider has cashed theirs with nothing left; the bank landing says
   `PADS BANKED +1 SAVE — n IN THE POCKET`, the cashed slam names what's left
   (`SAVE — 2 MORE IN THE POCKET`), and `savebank` rings its own coin-drop,
   quieter than the save it funds. `stateOf` carries `saveBank` (the same

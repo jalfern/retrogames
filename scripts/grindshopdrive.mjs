@@ -514,9 +514,9 @@ const chipRig = () => page.evaluate(() => {
         JSON.stringify({ rig: w.rig, saveLeft: w.saveLeft, saveCnt: w.saveCnt }))
     await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && Number(el.style.opacity) > 0 }, { timeout: 4000 }).catch(() => {})
     const c1 = await chipRig()
-    r.check('the rig chip rides the line: POP · ROLL · LAND and SAVE READY, printed in the exact units the sim pays by',
-        c1 && Number(c1.op) > 0 && c1.text.includes('POP +0.30') && c1.text.includes('ROLL +16%')
-        && c1.text.includes('LAND +24°') && c1.text.includes('SAVE READY'),
+    r.check('the rig chip rides the line: OLLIE · SPEED · LAND and SLAM SAVE READY, printed in the exact units the sim pays by',
+        c1 && Number(c1.op) > 0 && c1.text.includes('OLLIE +0.30') && c1.text.includes('SPEED +16%')
+        && c1.text.includes('LAND +24°') && c1.text.includes('SLAM SAVE READY'),
         JSON.stringify(c1))
     await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
     await page.reload()
@@ -551,21 +551,21 @@ const chipRig = () => page.evaluate(() => {
     await page.evaluate(() => window.__grindTest.teleport({ chain: ['Manual'], chainPts: 10, chainClean: 0 }))
     await page.waitForFunction(() => window.__grindTest.state().saveLeft === 1, { timeout: 4000 })
     const p1 = await st()
-    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && /SAVE READY/.test(el.textContent) }, { timeout: 4000 }).catch(() => {})
+    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && /SLAM SAVE READY/.test(el.textContent) }, { timeout: 4000 }).catch(() => {})
     const pc1 = await chipRig()
-    r.check('one banked line buys one save: full-kit pads deposit 1.2, the save lands in the pocket with 0.2 slack, and the chip reads SAVE READY (#3941 slice 23)',
-        p1.saveBank === 0.2 && p1.saveLeft === 1 && pc1 && Number(pc1.op) > 0 && /SAVE READY/.test(pc1.text) && !/SPENT/.test(pc1.text),
+    r.check('one banked line buys one save: full-kit pads deposit 1.2, the save lands in the pocket with 0.2 slack, and the chip reads SLAM SAVE READY (#3941 slice 23)',
+        p1.saveBank === 0.2 && p1.saveLeft === 1 && pc1 && Number(pc1.op) > 0 && /SLAM SAVE READY/.test(pc1.text) && !/SPENT/.test(pc1.text),
         JSON.stringify({ saveBank: p1.saveBank, pc1 }))
     await page.evaluate(() => window.__grindTest.teleport({ grind: { ri: 0, t: 0.5, bal: 5, vt: 0, travel: 1, trickle: 0, drift: 0 } }))
     await page.waitForFunction(() => window.__grindTest.state().phase === 'tumble', { timeout: 4000 })
     const p2 = await st()
     await page.waitForFunction(() => window.__grindTest.state().phase === 'play', { timeout: 8000 })
     const p3 = await st()
-    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && /BANK \d+%/.test(el.textContent) }, { timeout: 4000 }).catch(() => {})
+    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && /NEXT SAVE \d+%/.test(el.textContent) }, { timeout: 4000 }).catch(() => {})
     const pc2 = await chipRig()
-    r.check('one save cashes one slam in Chrome: the wash-out spends the pocket (scramble, feet kept) and the chip falls back to BANK 20% — the residue it really holds, never a fake SPENT (#3941 slice 23)',
+    r.check('one save cashes one slam in Chrome: the wash-out spends the pocket (scramble, feet kept) and the chip falls back to NEXT SAVE 20% — the residue it really holds, never a fake SAVE SPENT (#3941 slice 23)',
         p2.saveCnt === 1 && p2.saveLeft === 0 && p3.phase === 'play'
-        && pc2 && /BANK 20%/.test(pc2.text) && !/SPENT|READY/.test(pc2.text),
+        && pc2 && /NEXT SAVE 20%/.test(pc2.text) && !/SPENT|READY/.test(pc2.text),
         JSON.stringify({ saveCnt: p2.saveCnt, saveLeft: p2.saveLeft, pc2 }))
     await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
 }
@@ -586,9 +586,9 @@ const chipRig = () => page.evaluate(() => {
     const bw = await st()
     await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && Number(el.style.opacity) > 0 }, { timeout: 4000 }).catch(() => {})
     const cb = await chipRig()
-    r.check('a pure-pop board rides a pure-pop line: the canary card reads pop 3 on state and the chip prints ONLY POP +0.15 — the label is the whole story (#3941 slice 22)',
+    r.check('a pure-pop board rides a pure-pop line: the canary card reads pop 3 on state and the chip prints ONLY OLLIE +0.15 — the label is the whole story (#3941 slice 22)',
         bw.rig.pop === 3 && bw.rig.roll === 0 && bw.rig.land === 0 && bw.rig.save === 0
-        && cb && Number(cb.op) > 0 && cb.text === 'POP +0.15',
+        && cb && Number(cb.op) > 0 && cb.text === 'OLLIE +0.15',
         JSON.stringify({ rig: bw.rig, cb }))
     await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
     await page.reload()
