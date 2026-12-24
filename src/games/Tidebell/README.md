@@ -42,6 +42,30 @@ an iron post, or brings down the anchor. Rest bells heal you and keep your place
   It gives up resolution, slowly, if frames run long. `?lite=1` turns shadows and AO off.
 - `audio.js` one theme bent to fit each place. High water fills the arrangement in and lifts it.
 
+## Honest gaps
+
+Scout round 1 (2026-12-24, slot a, #10732) played the game start-to-finale on
+desktop and phone. Two guidance gaps, both fixed in the scout PR:
+
+- **CLOSED (#10732) — the finale was never taught.** The Hush cannot be beaten
+  by striking: it only hears the bell, and only while it screams (`hush` in
+  `sim.js` — ring at d < 7, then strike the `heard`/`reel` window). No dialog
+  line, sign or objective said so, so a first-timer reaches the last room with
+  three tongue-bosses' worth of habits and no readable win condition. Fixed: a
+  sign beside the belfry entrance ("Strikes slide off the quiet…") plus an
+  objective line and compass that name the Hush once you are inside the tower.
+- **CLOSED (#10732) — the objective went stale inside the belfry.** On entering
+  the Drowned Belfry the HUD still said "Go down to the Drowned Belfry" and the
+  compass pointed back at the sea warp. Fixed: `objective()` in `data.js`
+  returns the Hush errand while `map === 'belfry'` and `!flags.won`.
+
+Ruled out as non-gaps in the same pass: phone pad occlusion (every
+bottom-anchored panel offsets by `--vcpad-h`; dialog and shop rects measured
+above the 212px pad band at 390×780), great-bell gating (hold-B with all three
+tongues drains the sea to GREAT — verified live), boss bar / toast / first-hint
+placement, and the tide re-flooding mid-fight (an enemy `hymn` mechanic, not a
+bug).
+
 ## Checks
 
 `npm run tidebellcheck` (Node, no browser): the maps make sense, the tide rules hold, a run replays

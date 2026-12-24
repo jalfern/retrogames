@@ -500,11 +500,12 @@ const belfry = () => dungeon('belfry', [
     '###########,,,,,=,,,,,###########',
     '###########,,d,,,,,d,,###########',
     '###########,,,,,3,,,,,###########',
-    '###########..r........###########',
+    '###########..r.s......###########',
     '################S################',
     '#################################',
 ], {
     S: { type: 'warp', id: 'out', to: 'sea', at: 'w-belfry' }, k: foe('knight'), e: foe('jelly'), d: foe('drownling', 2), r: { type: 'rest' }, z: { type: 'crack' },
+    s: { type: 'sign', id: 's-belfry', text: 'Strikes slide off the quiet. It only hears the bell. Ring in its face, and strike while it screams.' },
     M: { type: 'gate', id: 'gate5', when: FLOOD }, p: { type: 'post', dl: [1, 0] },
     B: { type: 'chest', id: 'bigkey4', gives: 'bigkey' }, X: { type: 'door', id: 'bossdoor4', lock: 'bigkey' }, Q: { h: 2, type: 'boss', id: 'hush', kind: 'hush' },
 }, { name: 'The Drowned Belfry', mood: 'belfry' })
