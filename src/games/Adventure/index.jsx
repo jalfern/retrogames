@@ -697,27 +697,73 @@ const AdventureGame = () => {
         const drawItem = (item) => {
             if (item.room !== sim.room || item.carried) return
 
-            ctx.fillStyle = item.color
+            // #10786 art pass — the stroke language reaches the items: every
+            // sprite collects its rects first, then wears the player's true-dark
+            // edge (#9527's #101010, the same law) as a 1px silhouette stamp at
+            // the four cardinal offsets under the union of the rects, shape
+            // painted on top so the dark survives only as a 1px ring. Before
+            // this, items were bare item.color fills: the white sword and the
+            // magnet hung as edgeless glyphs on the Overworld green and a
+            // same-hue item vanished on its room tone. Drawn only — the hitbox
+            // never moves and no rule reads these pixels.
+            const rects = []
+            const add = (x, y, w, h, color) => rects.push([x, y, w, h, color])
 
             if (item.id === 'sword') {
                 // Sword shape: blade + handle
-                ctx.fillRect(item.x + 2, item.y, 2, 14)
-                ctx.fillRect(item.x, item.y + 10, 6, 2)
-                ctx.fillStyle = '#a08000'
-                ctx.fillRect(item.x + 1, item.y + 12, 4, 4)
+                add(item.x + 2, item.y, 2, 14, item.color)
+                add(item.x, item.y + 10, 6, 2, item.color)
+                add(item.x + 1, item.y + 12, 4, 4, '#a08000')
             } else if (item.id.endsWith('Key')) {
                 // Key shape
-                ctx.fillRect(item.x + 2, item.y, 4, 8)
-                ctx.fillRect(item.x, item.y, 8, 3)
-                ctx.fillRect(item.x + 2, item.y + 8, 2, 6)
-                ctx.fillRect(item.x + 4, item.y + 10, 3, 2)
-                ctx.fillRect(item.x + 4, item.y + 13, 2, 2)
+                add(item.x + 2, item.y, 4, 8, item.color)
+                add(item.x, item.y, 8, 3, item.color)
+                add(item.x + 2, item.y + 8, 2, 6, item.color)
+                add(item.x + 4, item.y + 10, 3, 2, item.color)
+                add(item.x + 4, item.y + 13, 2, 2, item.color)
             } else if (item.id === 'chalice' || item.id === 'chalice2') {
                 // Chalice / goblet shape
-                ctx.fillRect(item.x + 2, item.y, 6, 3)
-                ctx.fillRect(item.x + 3, item.y + 3, 4, 2)
-                ctx.fillRect(item.x + 4, item.y + 5, 2, 5)
-                ctx.fillRect(item.x + 2, item.y + 10, 6, 2)
+                add(item.x + 2, item.y, 6, 3, item.color)
+                add(item.x + 3, item.y + 3, 4, 2, item.color)
+                add(item.x + 4, item.y + 5, 2, 5, item.color)
+                add(item.x + 2, item.y + 10, 6, 2, item.color)
+            } else if (item.id === 'bridge') {
+                // Bridge: horizontal plank
+                add(item.x, item.y, item.w, 2, item.color)
+                add(item.x, item.y + item.h - 2, item.w, 2, item.color)
+                add(item.x, item.y, 2, item.h, item.color)
+                add(item.x + item.w - 2, item.y, 2, item.h, item.color)
+            } else if (item.id === 'magnet') {
+                // Magnet: U shape
+                add(item.x, item.y, 3, item.h, item.color)
+                add(item.x + item.w - 3, item.y, 3, item.h, item.color)
+                add(item.x, item.y, item.w, 3, item.color)
+                add(item.x, item.y + item.h - 3, 3, 3, COLORS.red)
+                add(item.x + item.w - 3, item.y + item.h - 3, 3, 3, COLORS.red)
+            } else if (item.id === 'dot') {
+                // The gray dot: one pixel, visible only loose in the sealed
+                // Red Maze — the original dot is invisible in most rooms
+                // (and invisible while carried). A 1px speck gets no edge:
+                // the ring would be the sprite.
+                if (sim.room !== R.RED_LAB_1 && sim.room !== R.RED_LAB_2) return
+                ctx.fillStyle = COLORS.grey
+                ctx.fillRect(item.x, item.y, 1, 1)
+                return
+            } else {
+                add(item.x, item.y, item.w, item.h, item.color)
+            }
+
+            ctx.fillStyle = '#101010'
+            for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                for (const [x, y, w, h] of rects) ctx.fillRect(x + ox, y + oy, w, h)
+            }
+            for (const [x, y, w, h, color] of rects) {
+                ctx.fillStyle = color
+                ctx.fillRect(x, y, w, h)
+            }
+
+            // Overlays on top, edgeless — glints, not bodies.
+            if (item.id === 'chalice' || item.id === 'chalice2') {
                 // A quiet twinkle on the resting cup (the chalice is always the
                 // brightest thing in its room).
                 if (sim.tick % 20 < 10) {
@@ -739,29 +785,6 @@ const AdventureGame = () => {
                         ctx.fillRect(item.x + 2, item.y + 1, 6, 2)
                     }
                 }
-            } else if (item.id === 'bridge') {
-                // Bridge: horizontal plank
-                ctx.fillRect(item.x, item.y, item.w, 2)
-                ctx.fillRect(item.x, item.y + item.h - 2, item.w, 2)
-                ctx.fillRect(item.x, item.y, 2, item.h)
-                ctx.fillRect(item.x + item.w - 2, item.y, 2, item.h)
-            } else if (item.id === 'magnet') {
-                // Magnet: U shape
-                ctx.fillRect(item.x, item.y, 3, item.h)
-                ctx.fillRect(item.x + item.w - 3, item.y, 3, item.h)
-                ctx.fillRect(item.x, item.y, item.w, 3)
-                ctx.fillStyle = COLORS.red
-                ctx.fillRect(item.x, item.y + item.h - 3, 3, 3)
-                ctx.fillRect(item.x + item.w - 3, item.y + item.h - 3, 3, 3)
-            } else if (item.id === 'dot') {
-                // The gray dot: one pixel, visible only loose in the sealed
-                // Red Maze — the original dot is invisible in most rooms
-                // (and invisible while carried)
-                if (sim.room !== R.RED_LAB_1 && sim.room !== R.RED_LAB_2) return
-                ctx.fillStyle = COLORS.grey
-                ctx.fillRect(item.x, item.y, 1, 1)
-            } else {
-                ctx.fillRect(item.x, item.y, item.w, item.h)
             }
         }
 
