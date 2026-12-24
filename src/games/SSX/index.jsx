@@ -2486,7 +2486,32 @@ const SSXGame = () => {
                 },
                 riders: () => riders.map((rig) => {
                     const h = rig.userData.hero
-                    return { hero: h ? 1 : h === false ? 2 : 0, pose: h ? h.pose : null, bones: h ? Object.keys(h.bones).length : 0 }
+                    if (!h) return { hero: h === false ? 2 : 0, pose: null, bones: 0 }
+                    const tk = Object.keys(h.targets[h.pose] || {})
+                    return {
+                        hero: 1, pose: h.pose, bones: Object.keys(h.bones).length,
+                        // #10660 pose self-diagnostics: how many bones the live pose
+                        // target names, and how many of those resolve in this rig.
+                        // tKeys > 0 with ovl === 0 = a dead blend (a ghost rider);
+                        // tKeys === 0 = the pose target itself came out empty.
+                        tKeys: tk.length, ovl: tk.filter((k) => h.bones[k]).length,
+                        ring: h.idleRing ? { n: h.idleRing.n, dur: +h.idleRing.duration.toFixed(2), f0: Object.keys(h.idleRing.frames[0] || {}).length } : null,
+                    }
+                }),
+                // #10660: per-rig fit diagnostics — the model group's uniform
+                // scale and y-offset (the box-fit in makeHeroRider) plus the
+                // world height of three bones above the rig root. A rig whose
+                // scale or bone heights disagree with the field is mis-fit by
+                // the box, not mis-posed.
+                rigdiag: () => riders.map((rig) => {
+                    const h = rig.userData.hero
+                    if (!h) return null
+                    const rootY = rig.getWorldPosition(_nearV2).y
+                    const wy = (n) => { const b = h.bones[n]; return b ? +(b.getWorldPosition(_nearV2).y - rootY).toFixed(2) : null }
+                    return {
+                        scale: +h.model.scale.x.toFixed(2), my: +h.model.position.y.toFixed(2),
+                        hips: wy('hips'), head: wy('head'), foot: wy('footl'),
+                    }
                 }),
                 fps: () => Math.round(fpsEMA),
                 // #844 QA probes: wipeout scene (flying board + live spray

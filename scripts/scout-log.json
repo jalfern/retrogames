@@ -135,27 +135,9 @@
     "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, closed by the follow-up fix in the same claim: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Follow-up (same claim): hard cap clamp on the pin \u2014 past midCap the eased pin is cut to the cap in one tick (capCut, the L5 cut grammar), inert when no column caps the line; transit witness + capcutgut mutant in grindcamcheck, 23/23 CAUGHT. Evidence in the game README honest gaps."
   },
   "SSX": {
-    "last": "2026-12-24T03:55:00Z",
+    "last": "2026-12-24T08:20:00Z",
     "found": 1,
-    "note": "scout (SCOUT SSX round 21, #10597, slot c): played as a player \u2014 desktop 1280x720 FULL quality AND phone 390x844: attract, select, warmup, heat 1 on real keys (INDY AIR chain x3, meter 100, OVER!! INDY AIR +1480 at 6525), boost 137 km/h with the round-20 streak cue legible (a lite URL zeroes the streak field), wall crash, finish -> HEAT 2 night theme, 45 s WATCH ride (8 tricks, 0 crashes, 9290), manual via hold-through-landing, phone pad stick drag + JUMP hold; zero pageerrors on every leg. found 1 \u2014 CLOSED same session: the phone FULL pad GRAB tap never latched (exBind synthetic keydown; a sub-frame tap is never sampled; the #9829 pulse law rode only the stick/compact row); measured one tap arriving as two down/up pairs (touch + compat-mouse ~4 ms after touchend), so the fix pulses the sim latch on the KeyX down edge debounced to 40 ms; tapcheck RED 3/3 pre-fix, GREEN post-fix (INDY AIR banks, chain climbs), prove-red by breaking the debounce. Buried round 20's carried warmup-card candidate on a dedicated leg (card only at warmEnd, cleared at race count).",
-    "issues": [
-      "#9860",
-      "#9896",
-      "#9986",
-      "#10021",
-      "#10101",
-      "#10190",
-      "#10232",
-      "#10241",
-      "#10259",
-      "#10264",
-      "#10311",
-      "#10365",
-      "#10366",
-      "#10414",
-      "#10545",
-      "#10597"
-    ]
+    "note": "scout (SCOUT SSX round 22, #10660, slot c): played as a player \u2014 desktop 1280x720 AND phone 390x844: attract, select, solo warmup, all three heat guns and rides, interludes, final champion sheet, freeride sheet + ceremony. Found and closed: seat 3 (mage) rode at 0.58 scale vs the field's 0.71-0.80 \u2014 the rig fit box included the mage's unskinned hat+cape meshes, shrinking the whole rig (half-size rider sunk between the bindings at every race-heat gun; warmup gun clean only because warmup is solo). Fixed via exported fitHeroBox (skinned-body-only fit) + ssxcheck gate; rigdiag/riders DEV probes added. All six rigs now 0.75-0.80. Zero page errors."
   },
   "Myst": {
     "last": "2026-12-23T22:05:00Z",
