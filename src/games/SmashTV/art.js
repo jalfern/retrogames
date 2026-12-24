@@ -424,13 +424,24 @@ export function buildFloor(roomIdx, seed, w = 256) {
         const sag = 2 + Math.floor(rnd() * 3)
         g.beginPath(); g.moveTo(x + 0.5, gy + 7); g.quadraticCurveTo(x + 6.5, gy + 7 + sag, x + 12.5, gy + 7); g.stroke()
     }
-    // parked arena cams: body, lens into the arena, glint, tally light on some
+    // parked arena cams: body, lens into the arena, glint, tally light.
+    // #10643 rung 7: the look page's Remember line promises them "watching from
+    // the top edge", but a 5x4 cool-on-cool body with a 60%-chance 1px tally
+    // vanished after the app upscale — the top edge read as a dark band. Each cam
+    // now wears the crate's stroke language hand-drawn at this scale: the 1px
+    // equipment-cyan rim (lit side left, shade side right, as on the crate), the
+    // tungsten KEY lid on its one upward face, and a lit tally on EVERY cam —
+    // bright core plus a dark-red housing pixel so the lamp reads as lit rather
+    // than as a stray speck. Still 1px runs and flat fills, no gameplay change.
     for (let x = 20; x < w - 8; x += 44 + Math.floor(rnd() * 8)) {
-        px(g, x, gy + 2, 5, 4, '#2b3145')
-        px(g, x, gy + 2, 5, 1, '#454c66')
+        px(g, x + 1, gy, 2, 1, '#ff4f4f') // tally core
+        px(g, x + 3, gy, 1, 1, '#7a1616') // tally housing
+        px(g, x - 1, gy + 1, 1, 5, '#5dc8ff') // rim, lit side
+        px(g, x + 6, gy + 1, 1, 5, '#2b5a7a') // rim, shade side
+        px(g, x, gy + 1, 6, 1, KEY) // one lamp on the upward face
+        px(g, x, gy + 2, 6, 4, '#2b3145') // body
         px(g, x + 1, gy + 6, 3, 1, '#10141f') // lens barrel aiming at the floor
-        px(g, x + 2, gy + 6, 1, 1, '#5dc8ff')
-        if (rnd() < 0.6) px(g, x + 1, gy + 1, 1, 1, '#ff4f4f') // tally light
+        px(g, x + 2, gy + 6, 1, 1, '#5dc8ff') // glint in the barrel
     }
     return c
 }
