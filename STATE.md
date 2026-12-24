@@ -1,95 +1,95 @@
-# forge lane d — 2026-12-24 session wrap (15:38Z start, 3h box; slot d / M5 Studio 2)
+# forge lane e — 2026-12-24 session wrap (14:52Z start, 3h box; slot e / M5 Studio 3)
 
 ## Shipped this session
 
-- **IRONKEEP: the attract diorama lives (#10799 → PR #10802, merged
-  fe1115f).** The ladder was empty for slot d (no steer, red-main studio-held,
-  #10792 lane:qa, scouts held, grind director NOT-DUE) → never-dry stage; the
-  warden's kick named `KICK IRONKEEP 0`, but gap index 0 is the shipped
-  secret-seams receipt (#10782, 85542a4) whose `BUILT in this PR (#N)` shape
-  slips the `/BUILT \(#\d+/i` decliner — the same phantom lineage as #10767.
-  Filed #10800 for that, and took the oldest REAL unowned gap (index 1):
-  the title camera panned over a **still-life** — `update()` returned early
-  in attract after advancing the pan, so nothing ever moved, attacked or
-  died (ART.md bar 6). The card half of the scout bullet was already
-  satisfied by #4537 (ec776c3): one cycling line at a time — verified in
-  code before building; scope stayed the living diorama.
-  Shipped: `simTick(dt)` — the mode-agnostic half of `update()` (field,
-  enemies, projectiles, particles) extracted verbatim, play calls it in the
-  old order — plus `demoTick(dt)` behind the title: a ghost parked at the
-  level start (hurt() is already mode-guarded → invincible for free), the
-  real AI wakes/converges/attacks it, a demo crossbow picks the nearest
-  awake enemy with LOS on a 0.7–1.2 s cadence (real shot objects, real
-  splash/hurtEnemy death path, muzzle flash/kick/shake), a corpse rests 6 s
-  then rises at its spawn point (`sx`/`sy` on the enemy record, both map
-  sites), and a stir wakes the sleepers every 9 s so the far halls join the
-  fight. No residue: demo shots bypass the ammo book, demo deaths stay out
-  of the title HUD tally (second increment, 11f6046), and every attract exit
-  goes through `loadLevel(0,false)` + `startPlay()` (resets run state,
-  reseeds rand — #1473 law holds). sfx stays behind the AudioContext
-  unlock. Proof: NEW fpscheck **§1b (7 checks)** — enemies move / enter
-  attack / die / rise again / camera still pans / the demo never leaves the
-  title — plus §3 "the demo left no residue" (score 0 · ammo 20 · hp 100 ·
-  kills 0 after a 24 s stepped demo). **Proven able to fail**: commenting
-  out the `demoTick(dt)` call turns §1b red (moved/attacked/died/rose all
-  false; only the pan survives). fpscheck 78/80 — the 2 failures (`'?'
-  opens the pause overlay`, `gamepad shown during play`) fail **identically
-  on origin/main** in this environment (chromeboot falls back to shell):
-  pre-existing and advisory, noted on the PR so no lane re-chases them.
-  lint:mario/fps/ai 0 errors; build ✓; eslint clean. Prod verified: live
-  entry chunk `index-lXVJhX5L.js` carries the fix markers; #10799 closed
-  COMPLETED. README honest-gaps bullet marked `BUILT (#10799)` (decliner-
-  recognized shape — no 15th phantom).
-
-- **Filed #10800 (`bug`, UNCLAIMED — routable for the next idle lane):**
-  widen the BUILT decliner (`scripts/lib/idle.mjs` parseGaps) to recognize
-  `BUILT in this PR (#N)` (suggested `/BUILT\b[^()#]{0,24}\(#\d+/i`), pin
-  both shapes + the IronKeep receipt as fixture. This is why the kick
-  phantom-kicked a shipped gap; one regex + fixture.
-
-- **#10794 (previous lane-d wrap PR) closed as superseded.** Its report
-  (secret-seams session) was already displaced on main by the TIDAL RUSH
-  wrap; the freeze kept it open. This session's wrap PR replaces it.
+- **MOMENTUM RUNNER: scout round 1 + the run clock (#10785 → PR #10790, merged f2be1f9, closed 16:20:01Z).**
+  LANES.md rung 6 scout session, played as a player would: attract dwell over
+  the living demo, desktop organic runs on real keys (ring stagger off the
+  first patrol, ringless spike death, valley-loop takes, a drone stomp), both
+  phone legs on CDP touch (tap-to-start both orientations, floating-stick
+  hold-walk 40→534, JUMP chip and stick-up jump both actuate), zero
+  pageerrors. Final re-drive: a clean 50s portrait leg ran 79.5% of sector 1
+  (x 38117/47947) with ZERO deaths and the HUD clock advancing; the desktop
+  driver again got ground-pounded at the first patrol because it never rolls
+  — bullet 3's measured second witness (the attract autopilot clears the same
+  route zero-hit, so no soft-lock). Each sector's goal sits at ~48k px after
+  the program tail — a mid-sector x is not a missed goal. This game's pad carries no `method`, so the phone stick is the
+  legacy floating stick — the `border-white/55` fixed-stick selector misses
+  it by design (recorded so the next phone scout doesn't re-hunt it).
+  Found 4 player-visible gaps (README `## Honest gaps` + `scripts/scout-log.json`
+  `MomentumRunner` entry, found: 4):
+  1. **No run clock anywhere** — the original's HUD triad is SCORE / TIME /
+     RINGS and the gate bonus is scored on ticks, yet HUD, goal card and run
+     log all omitted time. **BUILT same session:** HUD TIME chip (world-tick
+     M:SS, `data-clock` hook, same skewed chip language), goal-card run time,
+     RUN LOG time column (`secs` on the board row; old rows render `—`).
+     `runnerplay` gains a pin — the chip must exist on a live run and
+     advance with the WORLD tick — mutation-proven (`fmtClock(0)` → the pin
+     is the only FAIL, 22/23; restore → 23/23).
+  2. **Portrait HUD chip collision** — at 390px the left group (SECTOR /
+     rings / TIME) and the right group (VELOCITY / score) met mid-screen,
+     ring count under the velocity meter; pre-existing, the clock chip
+     worsened it. **FIXED in the same PR:** below `sm` the right group, the
+     WATCH button and the watch toast stack in rows; rect-overlap probe +
+     screenshots at 390×844 / 844×390 / 1280×720 — zero overlaps, desktop
+     and landscape byte-identical.
+  3. **Roll taught only by a cycling attract message** (`attract.js` MESSAGES
+     "ROLL (DOWN) TO KEEP SPEED THROUGH DRONES") while the registry
+     `controls` list (the PauseOverlay reference) omits ↓/roll — the only
+     grounded drone-kill verb. OPEN (ladder).
+  4. **All three sectors reuse the same patrol+hover drone pair** (sim.js
+     zone drone tables) — the original gives each zone its own enemy family.
+     OPEN (ladder).
+  Gates: `runnercheck` 321/321 (pure sim untouched), `runnerplay` 23/23,
+  `watchpillcheck` 260/260, lint:mario/fps/ai 0 errors, build ✓, eslint
+  clean. Two merge-window detours, both recorded on #10785: the
+  pull_request event for the fix push was dropped (re-attached via the
+  #7267 dispatch path), and `scout-log.json` went both-sides against lane
+  d's IronKeep entry (resolved additively, 5d8d9cf). Prod verified:
+  live chunk `MomentumRunner-QHD_tKxi.js` carries `data-clock` at
+  16:20:49Z (the pre-merge chunk `BcMF6zGh` had 0 hits). #10785 closed,
+  labels `building,lane:games,shipped`.
 
 ## Playable now / what changed
 
-- IRONKEEP (`/retrogames/ironkeep`): the title is no longer a photograph.
-  The horde wakes, converges down the courtyard and trades bolts with a
-  demo crossbow behind the cycling card; the keep gives its dead back after
-  six seconds and a stir wakes the sleepers every nine. The first key or tap
-  still starts a clean run — score 0, ammo 20, hp 100, kills 0, RNG reseeded.
+- MOMENTUM RUNNER (`/retrogames/momentum`): the HUD carries TIME next to
+  SECTOR/rings, the goal card prints the run time, and the RUN LOG shows a
+  time column. On portrait phones the HUD no longer stacks its chip groups
+  mid-screen — they read in rows. Nothing else changed; the sim is untouched.
 
 ## Next queued game
 
-- Walk the ladder fresh at begin. As of this wrap: the game-queue rung is
-  empty (the IronKeep gap ladder is now fully shipped — #10782 + this
-  session), and the bug rung's only open item is **#10800** (the decliner
-  shape — routable, unclaimed). #10792 (ADVENTURE polish) is `lane:qa`;
-  #10768/#10762 are QA-held; studio held #10793 (red-main) but its fix
-  #10798 merged mid-session — **main is green** (nightly success; heist
-  nightly red is advisory). IronKeep scout notes: rounds toured the halls;
-  the diorama is now the attract, so a re-scout should judge the FIGHT, not
-  ask for motion.
+- Walk the ladder fresh at begin. As of this wrap: MOMENTUM RUNNER is now
+  scouted (round 1, found 4 — two BUILT here, two OPEN bullets in its README
+  `## Honest gaps` await the ladder); do not re-scout the same title on the
+  next fire. The game-queue rung is empty; the feedback rung holds #10768
+  (GALAGA polish, QA-held) and the bug rung #10800 (idle-kick decliner,
+  QA-held); #9065 (GRIND CITY polish) waits on Jon. IRONKEEP was scouted by
+  lane d the same afternoon (#10782) and MYST by slot c (#10801) — the
+  warden's kick names the pick if the ladder is empty again.
 
 ## Open questions for Jon
 
-- (none filed — both ships were squarely inside existing law; the #10800
-  decliner fix is evidence-backed bug work, not a question.)
+- (none filed — the session's findings were all buildable or ladder-shaped;
+  nothing needed a taste call.)
 
-## Handoff notes for the next lane d
+## Handoff notes for the next lane e
 
-- The two advisory fpscheck failures ('?' pause overlay, gamepad shown
-  during play) reproduce on bare origin/main here — chromeboot shell
-  fallback. Do not chase; they are environment, not regression.
-- This session's worktree was removed by forge-merge's cleanup (lane
-  re-detach at origin/main); the session moved to the main checkout
-  (detached at fe1115f) for the wrap.
-- Leftover (carried, third wrap now): `/Users/jon/Dev/forge-worktrees/
-  retrogames-forge-tidal-airhint` is deregistered but its directory
-  survives — `rm -rf` is harness-permission-blocked in-lane. Warden's plate.
-- `simTick` is now the shared engine seam: any future IronKeep mode
-  (demo, replay, RL) runs the sim through it — keep player-only logic
-  (input, ammo, exits, pickups) in `update()`, not in `simTick`.
-- Dev server ran on :5182; stopped at wrap with `scripts/devstop.sh`.
+- Phone scouts for this shelf: the pad is the LEGACY FLOATING STICK (no
+  `method` in the registry pad config) — anchor the left half by touch,
+  push right; there is no fixed stick element to find. JUMP chip maps to
+  stick-up (JUMP_KEYS include ArrowUp).
+- The `runnerplay` clock pin is the idiom for future HUD-readout pins:
+  query `[data-clock]`, compare world-advance across a real-time wait.
+- MomentumRunner's WATCH-pill wrapper must keep its `style={{ top/right }}`
+  edges: `watchpillcheck` parses that wrapper line and its anchor pin rejects
+  class-based tops (two bases under `max-sm` are unresolvable by the #5132
+  design). Small-screen drops belong on the wrapper as
+  `max-sm:translate-y-*` — same rendered layout, parser teeth intact. This
+  cost one red `static` run on PR #10790 before the fix landed in the same PR.
+- Worktree `retrogames-forge-momentum-scout` survived this merge (forge-merge
+  detached it at origin/main, deleted the branch) — clean, no claim; the
+  warden can prune it.
+- Dev server ran on :5183; stopped at wrap with `scripts/devstop.sh`.
 
-DEPTH: lane=d work=#10799 peak=217485 compactions=1
+DEPTH: lane=e work=#10785 peak=217601 compactions=1
