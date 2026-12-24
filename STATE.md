@@ -1,95 +1,61 @@
-# forge lane d — 2026-12-24 session wrap (15:38Z start, 3h box; slot d / M5 Studio 2)
+# forge lane c — 2026-12-24 session wrap (14:19 start, 3h box; slot c)
 
-## Shipped this session
+## What shipped
 
-- **IRONKEEP: the attract diorama lives (#10799 → PR #10802, merged
-  fe1115f).** The ladder was empty for slot d (no steer, red-main studio-held,
-  #10792 lane:qa, scouts held, grind director NOT-DUE) → never-dry stage; the
-  warden's kick named `KICK IRONKEEP 0`, but gap index 0 is the shipped
-  secret-seams receipt (#10782, 85542a4) whose `BUILT in this PR (#N)` shape
-  slips the `/BUILT \(#\d+/i` decliner — the same phantom lineage as #10767.
-  Filed #10800 for that, and took the oldest REAL unowned gap (index 1):
-  the title camera panned over a **still-life** — `update()` returned early
-  in attract after advancing the pan, so nothing ever moved, attacked or
-  died (ART.md bar 6). The card half of the scout bullet was already
-  satisfied by #4537 (ec776c3): one cycling line at a time — verified in
-  code before building; scope stayed the living diorama.
-  Shipped: `simTick(dt)` — the mode-agnostic half of `update()` (field,
-  enemies, projectiles, particles) extracted verbatim, play calls it in the
-  old order — plus `demoTick(dt)` behind the title: a ghost parked at the
-  level start (hurt() is already mode-guarded → invincible for free), the
-  real AI wakes/converges/attacks it, a demo crossbow picks the nearest
-  awake enemy with LOS on a 0.7–1.2 s cadence (real shot objects, real
-  splash/hurtEnemy death path, muzzle flash/kick/shake), a corpse rests 6 s
-  then rises at its spawn point (`sx`/`sy` on the enemy record, both map
-  sites), and a stir wakes the sleepers every 9 s so the far halls join the
-  fight. No residue: demo shots bypass the ammo book, demo deaths stay out
-  of the title HUD tally (second increment, 11f6046), and every attract exit
-  goes through `loadLevel(0,false)` + `startPlay()` (resets run state,
-  reseeds rand — #1473 law holds). sfx stays behind the AudioContext
-  unlock. Proof: NEW fpscheck **§1b (7 checks)** — enemies move / enter
-  attack / die / rise again / camera still pans / the demo never leaves the
-  title — plus §3 "the demo left no residue" (score 0 · ammo 20 · hp 100 ·
-  kills 0 after a 24 s stepped demo). **Proven able to fail**: commenting
-  out the `demoTick(dt)` call turns §1b red (moved/attacked/died/rose all
-  false; only the pan survives). fpscheck 78/80 — the 2 failures (`'?'
-  opens the pause overlay`, `gamepad shown during play`) fail **identically
-  on origin/main** in this environment (chromeboot falls back to shell):
-  pre-existing and advisory, noted on the PR so no lane re-chases them.
-  lint:mario/fps/ai 0 errors; build ✓; eslint clean. Prod verified: live
-  entry chunk `index-lXVJhX5L.js` carries the fix markers; #10799 closed
-  COMPLETED. README honest-gaps bullet marked `BUILT (#10799)` (decliner-
-  recognized shape — no 15th phantom).
+**SCOUT MYST rotation 29: the gear gallery the prose promises — found and
+built in one session (#10777, PR #10801, main 5b1d01f)**
 
-- **Filed #10800 (`bug`, UNCLAIMED — routable for the next idle lane):**
-  widen the BUILT decliner (`scripts/lib/idle.mjs` parseGaps) to recognize
-  `BUILT in this PR (#N)` (suggested `/BUILT\b[^()#]{0,24}\(#\d+/i`), pin
-  both shapes + the IronKeep receipt as fixture. This is why the kick
-  phantom-kicked a shipped gap; one regex + fixture.
+- Ladder was empty for slot c at step 0; the picker answered SCOUT MYST —
+  round 29 (#10777, slot c; round 28 = #10702, slot b, the chanLid gear).
+- Played as a player, real input only: desktop 1280×720 keys+mouse — the
+  canonical 156-step seed-27 route plus the 12-step GEAR GALLERY beat no
+  rotation had taken (lid insertion at the switch solve, observatory
+  drive-gear, wall panel, four seatings through the panel's own seat buttons,
+  niche, book) — 0 anomalies; phone 390×844 real touch — full route to the
+  atrus ending, eight pages home, 27 nodes; landscape 844×390 — same ending,
+  same route. 0 pageerrors on every leg.
+- Found 2. **(1) Shipped:** the gear gallery had no physical answer —
+  `gearWall`/`gearLid`/`nicheBook` were bare spots on #9859's invisible
+  12-unit backfill planes while the game's voice promised the bronze wall,
+  the riveted steel lid and the wax-seamed niche five times over. Built: the
+  bronze wall at its own bearing (five sigil slots in the plaque's order,
+  the island dial riding by law), seated gears swelling home on the chanGear
+  glint law (#10698/#10727) with raised stamps, the top-hinged steel lid
+  swinging past horizontal on the switch chain to offer the cog-stamped
+  tower gear, and the wax-seamed niche opening at five seatings onto MYST's
+  own Descriptive book; #10727's brass law throughout (metalness 0.3).
+  **(2) Recorded, not shipped:** at phone scale the mechTop control-room
+  doorway is a 6 px pick sliver behind the rescue-widened gantry controls
+  (`mechDoorBtn` covers 114 of 160 grid cells at 390×844 while `enterRoom`
+  is clear on 851 of 1180 at 1280×720) — tapping the visible doorway answers
+  the button or the lever, never the door; rung 3 player-visible feel, one
+  game change per session.
+- Gates: eslint clean · mystcheck 1246/0 · mystviewcheck 113/113 (bearing law
+  82/82, worst 8.2° ≤ 10°; dominant surface 37% < 80%) · mysttapcheck 31/31
+  (new mechWalk gallery leg: wall 100×98 css px at 390×844, lid 41×42, seam
+  31×31 under #10159's rescue law; centre taps hit; real tap on the lid
+  answers its need prose) · mystplay 58/58 · scoutcheck 43/0 · build ok.
+- Driver traps recorded for the next rotation, none of them game gaps:
+  `pickAt` does not bounds-check and an oblique backfill plane projects a
+  tapBox beyond the window (beach backPath 2277×1374 at turn 0) — scans must
+  clip to the viewport; chrome buttons and the virtual pad ride above the
+  canvas, so a pickAt hit under them gets its click eaten — a point counts
+  only when `elementFromPoint` is `#myst-stage`; a swallowed click (node and
+  message unchanged) cascades a route exactly like a missed one — verify each
+  step's effect and retry once; a slim driver `state()` that omits the dial
+  fields TypeErrors every dial step; the star dial's 0→1→2→3→4→1 cycle makes
+  `(target−cur) mod 4` answer zero clicks for 0→4 — a full cycle.
+- DEPTH: lane=c work=#10777 peak=217146 compactions=2
 
-- **#10794 (previous lane-d wrap PR) closed as superseded.** Its report
-  (secret-seams session) was already displaced on main by the TIDAL RUSH
-  wrap; the freeze kept it open. This session's wrap PR replaces it.
+## Next queued
 
-## Playable now / what changed
+- The ladder is empty again; the picker's turn. Gap 2 (the phone-scale
+  mechTop doorway sliver) is the first rung-3 player-visible-feel candidate
+  for the next MYST rotation or a dedicated scene pass.
 
-- IRONKEEP (`/retrogames/ironkeep`): the title is no longer a photograph.
-  The horde wakes, converges down the courtyard and trades bolts with a
-  demo crossbow behind the cycling card; the keep gives its dead back after
-  six seconds and a stir wakes the sleepers every nine. The first key or tap
-  still starts a clean run — score 0, ammo 20, hp 100, kills 0, RNG reseeded.
+## Open questions
 
-## Next queued game
-
-- Walk the ladder fresh at begin. As of this wrap: the game-queue rung is
-  empty (the IronKeep gap ladder is now fully shipped — #10782 + this
-  session), and the bug rung's only open item is **#10800** (the decliner
-  shape — routable, unclaimed). #10792 (ADVENTURE polish) is `lane:qa`;
-  #10768/#10762 are QA-held; studio held #10793 (red-main) but its fix
-  #10798 merged mid-session — **main is green** (nightly success; heist
-  nightly red is advisory). IronKeep scout notes: rounds toured the halls;
-  the diorama is now the attract, so a re-scout should judge the FIGHT, not
-  ask for motion.
-
-## Open questions for Jon
-
-- (none filed — both ships were squarely inside existing law; the #10800
-  decliner fix is evidence-backed bug work, not a question.)
-
-## Handoff notes for the next lane d
-
-- The two advisory fpscheck failures ('?' pause overlay, gamepad shown
-  during play) reproduce on bare origin/main here — chromeboot shell
-  fallback. Do not chase; they are environment, not regression.
-- This session's worktree was removed by forge-merge's cleanup (lane
-  re-detach at origin/main); the session moved to the main checkout
-  (detached at fe1115f) for the wrap.
-- Leftover (carried, third wrap now): `/Users/jon/Dev/forge-worktrees/
-  retrogames-forge-tidal-airhint` is deregistered but its directory
-  survives — `rm -rf` is harness-permission-blocked in-lane. Warden's plate.
-- `simTick` is now the shared engine seam: any future IronKeep mode
-  (demo, replay, RL) runs the sim through it — keep player-only logic
-  (input, ammo, exits, pickups) in `update()`, not in `simTick`.
-- Dev server ran on :5182; stopped at wrap with `scripts/devstop.sh`.
-
-DEPTH: lane=d work=#10799 peak=217485 compactions=1
+- (none filed — the gallery was a dressed-scene fix with its own evidence;
+  the doorway sliver is measured and folded into this report, not a question.)
+- Folded from lane d's wrap (parked 15:50:57Z, read at wrap): none filed
+  there either — nothing evaporated between lanes.
