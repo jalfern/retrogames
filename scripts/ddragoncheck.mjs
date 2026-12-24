@@ -53,7 +53,7 @@ import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, ENDING, endingPages, skipEnding, TIP, TIP_TOUCH, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
-import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, drawEnemy, WEAPON_LABEL, WEAPON_INK, FOOD_LABEL, FOOD_INK, ENDING_INK } from '../src/games/DoubleDragon/art.js'
+import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, drawEnemy, drawGrabPrompt, WEAPON_LABEL, WEAPON_INK, FOOD_LABEL, FOOD_INK, ENDING_INK } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -1564,6 +1564,27 @@ const paintFighter = (state, stateT = 3) => ({
     const artSrcPaint = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
     r.check('#8511: the prop/bat tables come from the sim — no bare CFG.propHoist/propThrow/propKick/bat read off a local shadow',
         !/\bCFG\.(propHoist|propThrow|propKick|bat)\b/.test(artSrcPaint.replace(/SIMCFG\./g, '')), 'source pinned')
+}
+
+{ // #10673: the grab-escape lesson paints — a grabbed seat wears MASH KICK
+    // over its head, an idle seat stays silent, an off-screen seat is culled,
+    // and an edge seat keeps the word whole (the clamp leg: the camera rests
+    // at 0 near the spawn end, so an edge grab centered the label off-screen)
+    const counting = () => { const c = { fillStyle: '', n: 0, boxes: [] }; c.fillRect = (x, y, w, h) => { c.n += 1; c.boxes.push([x, w]) }; return c }
+    const ctxA = counting()
+    drawGrabPrompt(ctxA, { state: 'grabbed', x: 100, y: 100 }, 0)
+    const drewGrabbed = ctxA.n > 0
+    const ctxB = counting()
+    drawGrabPrompt(ctxB, { state: 'idle', x: 100, y: 100 }, 0)
+    const quietIdle = ctxB.n === 0
+    const ctxC = counting()
+    drawGrabPrompt(ctxC, { state: 'grabbed', x: 900, y: 100 }, 0)
+    const culled = ctxC.n === 0
+    const ctxD = counting()
+    drawGrabPrompt(ctxD, { state: 'grabbed', x: 6, y: 100 }, 0)
+    const whole = ctxD.n > 0 && ctxD.boxes.every(([x, w]) => x >= 0 && x + w <= W)
+    r.check('#10673: the grab-escape lesson paints — the grabbed seat wears MASH KICK over its head, the idle seat stays silent, the off-screen seat is culled, and the edge seat keeps the word whole',
+        drewGrabbed && quietIdle && culled && whole, `drew=${drewGrabbed} idleQuiet=${quietIdle} offscreenCulled=${culled} edgeWhole=${whole}`)
 }
 
 { // #8513: the HUD reads the hand — every holdable weapon names itself
@@ -5380,6 +5401,24 @@ if (MUTANT) {
                     const fg = ink.filter((c) => c === '#8fd0ff')
                     return fg.length === 25
                         ? 'HARM NAMED: the hideout\'s pill reads 1-1 in street blue again — the fourth chapter wears the first chapter\'s tag, and a player who just punched through the factory cannot see where they are: the stage pill lies about the run'
+                        : null
+                },
+            },
+            {
+                // #10673: the grab-escape lesson. Cut the prompt and the
+                // escape verb dies again: the TIP strip teaches PUNCH only,
+                // punch-mashing while grabbed fails silently, and the 52-tick
+                // timeout knee lands before the player learns the real verb.
+                name: 'grabprompt-blind',
+                anchor: "export function drawGrabPrompt(ctx, p, camX) {\n    if (!p || p.state !== 'grabbed') return",
+                plant: "export function drawGrabPrompt(ctx, p, camX) {\n    if (true) return /* MUTANT(grabprompt-blind): the street goes silent under the grip */",
+                harm: async () => {
+                    const m = await import(`../src/games/DoubleDragon/art.js?mutant=grabprompt-blind${Date.now()}`)
+                    const c = { fillStyle: '', n: 0 }
+                    c.fillRect = () => { c.n += 1 }
+                    m.drawGrabPrompt(c, { state: 'grabbed', x: 100, y: 100 }, 0)
+                    return c.n === 0
+                        ? 'HARM NAMED: the grabbed seat says nothing — the player keeps mashing the PUNCH the TIP strip teaches (it does nothing against the grip), the timeout knee lands, and the escape verb is never learned'
                         : null
                 },
             },

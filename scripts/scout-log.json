@@ -85,9 +85,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 17, #10663, slot d): the modes round 16 did not tour - attract dwell (demo hull auto-drives, copy cycles), picker walk on real keys, a real-key throttle leg, a finished race to the finish card and the card's own keys, phone 390x844 (2x2 picker grid, tap-start STUNT and TIME TRIAL, pad on the water); zero pageerrors on every leg. Found: the finish card's Left/Right were the dead keys #9267 thought it killed - on a plain RACE/TT/STUNT card they fell through to the bay-pick law and silently rerolled the preview sim under the still-up card (measured gs.t 74.27 -> 0.7, screen stayed over). BUILT: they now open the bay door like Escape, the bay-pick block is gated to attract, the series sheet + net room laws untouched, tidaldrive leg fails on the old code. Re-confirmed not re-hunted: the backward down-arrow walk convention (rounds 12-14 measured exclusion; this round's driver misread the direction the same way). Desktop legs played the STUNT run to its settle sheet (13/20 rings, record banked) and the TT run to the record (7 splits); tidaldrive's #10438/#6846 legs carry the contract proof."
   },
   "DoubleDragon": {
-    "last": "2026-12-24T05:56:12Z",
-    "found": 0,
-    "note": "scout round 23 (#10631, slot c): desktop campaign on real keys (attract + #2891 movie, street waves 0-3 + champion, site, factory, hideout with the duel won, ropes met tied, ending, loop 2 with score carried; CPU Jimmy walked the whole run; knife picked up and thrown live) + phone 390x844 and 844x390 on CDP touch (tap-to-start seats, d-pad hold-walk, PUNCH/KICK/JUMP chips actuate); zero pageerrors; found 0 - the phone tip strip reading ARROWS/Z/X/SPACE was this driver's missing page-level touch emulation (#7365 IS_TOUCH), the ropes held only because rescueReady gates on a cleared yard and the marian warp fixture mis-stages (round 20 law), portrait dead band is the #9218 pin Same-day slot-d parallel round (#10630, PR #10637): FULL natural run to THE END and the loop home at 26,050 (ropes cut on held punches, Billy's bank emptied in the yard, Jimmy carried) + both phone legs on trusted touch (130 px hold-walk, chip trades); found 0 again - two independent plays rule the same surfaces out",
+    "last": "2026-12-24T08:48:29Z",
+    "found": 1,
+    "note": "scout round 24 (#10673, slot c): desktop campaign on real keys (attract, #2891 movie, game-over ceremony chain: score table, initials signed, continue spent with score carried + lives refilled, second gameover to attract; hi-scores persist) + 2P seat takes the first key, hands back to CPU on idle; ?pads=1 phone sheet + phone 390x844/844x390 on CDP touch (tap-to-start both, d-pad hold-walk, PUNCH chip, PADS pill); zero pageerrors. Found 1: nothing teaches the grab escape - the TIP strip teaches PUNCH, punch-mashing under the grip fails silently (presses ride B only), the 52-tick knee lands before the verb is learned. Shipped: drawGrabPrompt hovers MASH KICK! over the grabbed seat (per-seat, outlined at HELP! height, solid), edge-clamped so an edge seat's lesson never spills off the street, pinned by a ddragoncheck paint leg (edge-whole assertion) + grabprompt-blind mutant. Lessons: grab escape = B/KICK x3 not Z; relief 9 ticks; bare punch by a barrel HOISTS (splinter needs steel/spin/man); spin wants 2 goons in 30px/10px; flourish 20 ticks; wave anchor re-seats tick 1.",
     "issues": [
       "#10631",
       "#10275",
@@ -109,7 +109,8 @@
       "#10434",
       "#10548",
       "#10589",
-      "#10630"
+      "#10630",
+      "#10673"
     ]
   },
   "Emberwood": {
