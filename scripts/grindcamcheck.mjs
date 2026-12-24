@@ -31,7 +31,7 @@
 
 import { makeGame, step, stateOf } from '../src/games/GrindCity/sim.js'
 import { parkHeight, BOUND, SECRET, RAILS, railAt, railClosest } from '../src/games/GrindCity/park.js'
-import { crowdKeepOff, CROWD_R } from '../src/games/GrindCity/ambience.js' // #9078 L10 — the figure table the rig's columns come from
+import { crowdKeepOff, CROWD_R, FADE_PROPS } from '../src/games/GrindCity/ambience.js' // #9078 L10 — the figure table the rig's columns come from; #10454 L11 — the corridor's column table
 import { STREAMS, CHARS } from './lib/grindbaseline-streams.mjs' // #9078 — the recorded frozen streams the instance rows drive
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { readFileSync } from 'node:fs'
@@ -98,6 +98,13 @@ const MUTS = {
     liftcrane: [['Math.min(LIFT_MAX + LIFT_DEPTH_K * depth, LIFT_DEPTH_MAX)', 'LIFT_DEPTH_MAX']],
     pinoff: [['const step = PIN_RATE * dt', 'const step = 1e9']],
     pinfrozen: [['Math.min(step, target - pin)', 'Math.min(step, 0)']],
+    // #10454 L11 — the foreground fades have teeth both ways: freeze the
+    // fade-out and the opaque window measures 9 ticks on BOTH judged runs
+    // (frozen-measured at 7ce453f: flat stop @t441, line stop @t334) — over
+    // the bound; kill the corridor and the law passes vacuously — the
+    // non-vacuity row catches that.
+    fadeout: [['opac[i] = Math.max(0, opac[i] - FADE_OUT_RATE * dt)', 'opac[i] = Math.max(0, opac[i])']],
+    corridordead: [['for (let a = 0; a < FADE_ANCHORS.length; a++) {', 'for (let a = 0; a < 0; a++) {']],
     bankzero: [['const c = r > CAM_BANK_MAX ? CAM_BANK_MAX : r < -CAM_BANK_MAX ? -CAM_BANK_MAX : r\n    return c > CAM_BANK_DEAD || c < -CAM_BANK_DEAD ? c : 0', 'return 0']],
     bankcap: [['const c = r > CAM_BANK_MAX ? CAM_BANK_MAX : r < -CAM_BANK_MAX ? -CAM_BANK_MAX : r', 'const c = r']],
     // #3941 slice 138 — THE RIDE LOOKS ITS SPEED
@@ -1112,6 +1119,62 @@ function drive9078(stage, tick) {
     ok('#9872 the pin never lags past a cap — a column collapsing under a settled pin CUTS it to the cap (the body never transits the figure\'s band)',
         initClear && initCapEqD && !sOverCap && !bodyInCol && cutFired && minDepth >= 1 && figBlocks,
         `init clear+uncapped (${initClear}/${initCapEqD}), s>cap ${sOverCap ? 'BREACH' : 'never'}, body-in-column ${bodyInCol ? 'YES' : 'never'}, cut ${cutFired ? 'fired' : 'NEVER'}, collapse ${minDepth.toFixed(2)} m, figure is the cap ${figBlocks}`)
+}
+
+// ── #10454 L11 — THE FOREGROUND FADES, on the judged runs' own frozen ticks ──
+// The law the issue names: anything between lens and rider fades out, and the
+// rider is never hidden for more than a moment. These rows replay flat and
+// line's frozen streams — the same texts grindbaseline records — through the
+// rig's own per-frame path (frame(): camPose → place → clamp, the exact
+// index.jsx chain) and the corridor/fade state, then bound the opaque window
+// at FADE_WINDOW_MAX ticks. Non-vacuity comes first: the corridor MUST meet
+// columns on these runs — the pre-fix repro at a2b927b measured 56 padded-
+// column hit ticks on flat (bus stop 37, palm 7, sign 6, lamp 6) and 16 on
+// line, the #9354-scoped mid-line cap class the seat verdict fenced off — a
+// corridor that finds nothing would pass the bound trivially.
+{
+    const runFade = (streamKey, ticks) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        const rig = makeCamRig()
+        const fade = CAM.makeFadeState(FADE_PROPS.length)
+        const stream = STREAMS[streamKey]
+        let hitTicks = 0, worst = 0, worstKind = '', rises = 0
+        const runLen = new Int32Array(FADE_PROPS.length)
+        const prev = new Float64Array(FADE_PROPS.length).fill(1)
+        for (let i = 0; i < ticks && i < stream.length; i++) {
+            const b = CHARS.indexOf(stream[i]); const m = b < 0 ? 0 : b
+            step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dt)
+            const st = stateOf(s)
+            if (st.phase === 'done') break
+            const p = frame(rig, st, modeOf(st)).p
+            const hits = CAM.corridorHits(p, { x: st.x, y: st.y, z: st.z }, FADE_PROPS)
+            if (hits.length) hitTicks++
+            fade.step(hits, dt)
+            const hitSet = new Set(hits)
+            for (let c = 0; c < FADE_PROPS.length; c++) {
+                if (hitSet.has(c)) {
+                    if (fade.opac[c] > prev[c] + 1e-9) rises++ // opacity climbing while the column occludes = a pop
+                    if (fade.opac[c] > CAM.FADE_MID) {
+                        runLen[c]++
+                        if (runLen[c] > worst) { worst = runLen[c]; worstKind = FADE_PROPS[c].kind }
+                    } else runLen[c] = 0
+                } else runLen[c] = 0
+                prev[c] = fade.opac[c]
+            }
+        }
+        return { hitTicks, worst, worstKind, rises }
+    }
+    const flatL11 = runFade('v5', 700)
+    const lineL11 = runFade('v0', 1024)
+    ok('#10454 L11 the corridor meets what the lens actually hides — the judged runs ride through kit columns (the law is not vacuous)',
+        flatL11.hitTicks > 0 && lineL11.hitTicks > 0,
+        `flat ${flatL11.hitTicks} hit ticks, line ${lineL11.hitTicks} (pre-fix repro at a2b927b: 56 / 16)`)
+    ok('#10454 L11 the rider is never hidden for more than a moment — the worst opaque window on the corridor is bounded on BOTH judged runs',
+        flatL11.worst <= CAM.FADE_WINDOW_MAX && lineL11.worst <= CAM.FADE_WINDOW_MAX,
+        `flat ${flatL11.worst}t (${flatL11.worstKind}), line ${lineL11.worst}t (${lineL11.worstKind}) ≤ ${CAM.FADE_WINDOW_MAX}t (${(CAM.FADE_WINDOW_MAX / 60).toFixed(2)} s) — a frozen fade measures 9t on both`)
+    ok('…and the fade is one-way while a column occludes — no pop back above the hidden line mid-transit',
+        flatL11.rises === 0 && lineL11.rises === 0,
+        `rises-while-hit: flat ${flatL11.rises}, line ${lineL11.rises}`)
 }
 
 if (MUT) {

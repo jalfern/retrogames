@@ -137,7 +137,8 @@ const census = (raw) => {
 // crane holds the names after its last station (presentation clock, like every
 // timer here — the 2 s stare promise measures separately and is untouched).
 const WHISPER_T = 1.4
-import { makeCamRig, camClearance, camPose, camPinch, camBank, FOV_PIN, FOV_RIDE, rideJuice } from './camrig.js'
+import { makeCamRig, camClearance, camPose, camPinch, camBank, FOV_PIN, FOV_RIDE, rideJuice, corridorHits, makeFadeState, FADE_MID } from './camrig.js'
+import { FADE_PROPS } from './ambience.js' // #10454 L11 — the corridor's column table (drawn dims, one source)
 import { attachRider } from './rider.js'
 
 const FIXED_DT = 1000 / 60
@@ -714,6 +715,43 @@ const GrindCityGame = () => {
         // skyline towers, lamps and signs against the walls, walkers on circuits
         // and traffic on a ring road. Backdrop only: no physics, no scoring.
         buildCity(scene)
+        // #10454 L11 — THE FOREGROUND FADES: bind the drawn kit groups to their
+        // corridor columns ONCE per build, by identity (the kit entry object is
+        // the key — FADE_PROPS carries the same reference, never an index).
+        // The swap loader replaces children later; the group objects survive,
+        // so the binding never goes stale.
+        const fadeCols = new Map(FADE_PROPS.map((c, i) => [c.entry, i]))
+        const fadeGroups = []
+        scene.traverse((o) => {
+            const e = o.userData && o.userData.fadeEntry
+            if (e && fadeCols.has(e)) fadeGroups.push({ grp: o, ci: fadeCols.get(e), last: 1 })
+        })
+        const fadeState = makeFadeState(FADE_PROPS.length)
+        // Apply one column's opacity to its drawn group: materials clone lazily
+        // on the first fade (the meshes' materials are shared across the kit —
+        // one prop must never fade its neighbours), the traverse reads the LIVE
+        // children so a GLB-swapped lamp fades like a code-drawn palm, and
+        // depthWrite follows the opacity so a faded prop never occludes the
+        // rider by depth. Shadows ride the mesh's own cast flag through the
+        // window — a fully faded prop keeps casting until it un-fades, the
+        // honest cost of a 50 ms dissolve.
+        const fadeMat = (mat, o) => {
+            let m = mat
+            if (!m.userData || !m.userData.fadeCloned) {
+                m = mat.clone()
+                m.userData.fadeCloned = true
+                m.transparent = true
+            }
+            m.opacity = o
+            m.depthWrite = o >= 0.999
+            return m
+        }
+        const applyKitFade = (grp, o) => {
+            grp.traverse((m) => {
+                if (!m.isMesh || !m.material) return
+                m.material = Array.isArray(m.material) ? m.material.map((mat) => fadeMat(mat, o)) : fadeMat(m.material, o)
+            })
+        }
         // #7407: the framed edge — curb on the clamp, sidewalk to the seam
         buildEdge(scene)
         const life = buildLife(scene)
@@ -4575,6 +4613,22 @@ const GrindCityGame = () => {
             // outranks it — the catch is felt, never at the cost of the lens law.
             if (!orbit && latchBeat > 0) camera.position.y -= latchBeat * 0.045
             if (CAM_SOLID) camRig.clamp(camera.position)   // the keep-off floor outranks the shake (0.15 m of it survives)
+            // #10454 L11 — THE FOREGROUND FADES: anything the lens→rider corridor
+            // meets fades out. The solid-body laws move the camera where they can
+            // (#9354 scoped the mid-line cap to the band-kit class on the seat's
+            // verdict — a broad cap pulled the park lens in), so the fade is the
+            // law's other half, and it is measured, not hopeful: on the judged
+            // runs the corridor met bus stops, palms, signs and lamps for up to
+            // 0.22 s before this law (repro at head a2b927b). grindcamcheck's L11
+            // row bounds the opaque window at FADE_WINDOW_MAX ticks — a moment.
+            if (CAM_SOLID) {
+                const hits = corridorHits(camera.position, { x: vst.x, y: vst.y, z: vst.z }, FADE_PROPS)
+                fadeState.step(hits, worldDt84 > 0 && worldDt84 <= 0.5 ? worldDt84 : 1 / 60)
+                for (const g of fadeGroups) {
+                    const o = fadeState.opac[g.ci]
+                    if (Math.abs(o - g.last) > 0.004) { applyKitFade(g.grp, o); g.last = o }
+                }
+            }
             // #3941 slice 116 — bank the lens into the carve (#4316 L6). Pure
             // orientation: roll the up-vector about the forward axis by camBank
             // of the world-ticked visCarve, then lookAt. The solid-body pass has
@@ -5353,6 +5407,16 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 // #8519 diag — scene/renderer handles so probe scripts can reach
                 // renderer.properties / live programs without re-deriving them.
                 __dbg: { scene, renderer, parkMesh, sun, camera, rig },
+                // #10454 L11 — the fade registry's live view: how many drawn kit
+                // groups bound to corridor columns, and how many columns are on
+                // the corridor and still opaque right now. The QA one-liner that
+                // the binding is real, not hopeful (bound must equal FADE_PROPS
+                // once the swap lands; opaque spikes only during a transit).
+                fade: () => ({
+                    bound: fadeGroups.length,
+                    cols: FADE_PROPS.length,
+                    opaque: fadeGroups.reduce((n, g) => n + (fadeState.opac[g.ci] > FADE_MID ? 1 : 0), 0),
+                }),
                 // #9078 — DEV-only scene ray-name, the #9057 rayAt pattern: the
                 // rig's occluder hunt names what sits between lens and skater
                 // at the repro camera (hit chain + material colour + world
@@ -6132,6 +6196,12 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     // first frames. The crown/sun/revert answers forget too.
                     camCut = 1; camTick = 0; rig.pw = null; ghostRig.pw = null
                     camRig.reset()
+                    // #10454 L11 — the fade answers the same hard cut: state
+                    // opaque, and the DRAWN materials restored now, so a clone
+                    // still holding a transit's opacity cannot bleed into the
+                    // drop-in's first frames.
+                    fadeState.reset()
+                    for (const g of fadeGroups) { applyKitFade(g.grp, 1); g.last = 1 }
                     sunFlare = 0; monIgn = 0; revertCam = 0
                     // #7814 — the harness may seat a rung: ?stage=n drops the
                     // drive onto the ladder's card, so the baseline's EAST run

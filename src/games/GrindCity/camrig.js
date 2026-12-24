@@ -102,6 +102,18 @@
 //      one, so no separate push-out exists (dead code is harness bloat).
 //      Camera-side only — the sim never sees the crowd, and the crowd never
 //      sees the rig.
+//   L11 THE FOREGROUND FADES (#10454) — Jon's live-site law: "Anything between
+//      lens and rider fades out or the camera moves; the rider is never hidden
+//      for more than a moment." The solid-body laws move the camera; #9354's
+//      seat verdict scoped the mid-line cap to the band-kit class (the broad
+//      cap pulled the park lens in), so plaza line-kit props with a CLEAR
+//      endpoint — bus stop, palm, sign, lamp — were MEASURED between lens and
+//      rider on the judged runs (flat 56 ticks / longest 0.20 s, line 16 /
+//      0.22 s, repro at head a2b927b). The law's other half is the other
+//      mechanism Jon named: the camera stays put and anything whose DRAWN
+//      volume pierces the rider corridor (lens → board/waist/head) fades out —
+//      corridorHits() picks the columns, makeFadeState() eases them, and the
+//      opaque window is bounded at FADE_WINDOW_MAX ticks: a moment.
 // Pure module: Node + browser, zero randomness. Its one dependency is the
 // truth: park.js (the ridden surface) and sim.js's G (the parabola land()
 // rides). camPose() is the SOLE pose source — index.jsx renders it,
@@ -316,6 +328,91 @@ export function crowdClearance(x, y, z, crowd) {
  *  The lens widens by FOV_PIN × this — single-sourced so the render and the
  *  proof read the same number. */
 export const camPinch = (ev) => (ev && ev.d > CAM_MIN_D ? Math.min(1, Math.max(0, 1 - ev.s / ev.d)) : 0)
+
+// ── #10454 L11 — THE FOREGROUND FADES: the corridor math and the fade state ──
+// The rider is a volume, not a point: the corridor is the lens → three anchors
+// (board, the rig's own waist at +0.9, head) and a column "hits" when any
+// anchor segment pierces its DRAWN cylinder. FADE_PROPS (ambience.js) carries
+// the drawn dims with no keep-off slack — the padding is the body's budget,
+// not the occlusion test's (#9354's measured false positive).
+export const FADE_ANCHORS = [0.05, 0.9, 1.6] // m above the deck: board, waist (the rig's skater point), head — camPose looks at +0.7 and rider.js scales the rig past 1.6; a generous head over-fades, the safe direction
+export const FADE_OUT_RATE = 9      // opacity/s toward 0 — the "moment": FADE_MID is crossed in ~55 ms
+export const FADE_IN_RATE = 2.2     // opacity/s back to 1 — the exit never pops (L3's grammar)
+export const FADE_EXIT_DWELL = 6    // clear ticks before an un-fade starts — corridor-edge flicker stays faded
+export const FADE_MID = 0.5         // the "hidden" threshold the law's window measures
+export const FADE_WINDOW_MAX = 8    // ticks — the moment's bound; grindcamcheck's L11 row asserts it
+
+/** Exact segment-vs-vertical-cylinder pierce: the horizontal 2D segment meets
+ *  the circle on a t-interval, y(t) is linear, and the segment pierces the
+ *  volume iff the two intervals overlap. */
+export function segHitsColumn(p0, p1, c) {
+    const dx = p1.x - p0.x, dz = p1.z - p0.z
+    const fx = p0.x - c.x, fz = p0.z - c.z
+    const a = dx * dx + dz * dz
+    let ta = 0, tb = 1
+    if (a < 1e-12) {
+        if (fx * fx + fz * fz > c.r * c.r) return false
+    } else {
+        const bq = 2 * (fx * dx + fz * dz)
+        const cq = fx * fx + fz * fz - c.r * c.r
+        const disc = bq * bq - 4 * a * cq
+        if (disc < 0) return false
+        const sq = Math.sqrt(disc)
+        const t1 = (-bq - sq) / (2 * a), t2 = (-bq + sq) / (2 * a)
+        ta = Math.max(0, Math.min(t1, t2))
+        tb = Math.min(1, Math.max(t1, t2))
+        if (ta > tb) return false
+    }
+    const ya = p0.y + (p1.y - p0.y) * ta, yb = p0.y + (p1.y - p0.y) * tb
+    return Math.max(ya, yb) >= c.y0 && Math.min(ya, yb) <= c.y1
+}
+
+/** Which columns does the lens→rider corridor meet? `deck` is the board's own
+ *  point; the anchors rise FADE_ANCHORS above it. Returns column indices. */
+export function corridorHits(lens, deck, cols) {
+    const hits = []
+    for (let i = 0; i < cols.length; i++) {
+        const c = cols[i]
+        for (let a = 0; a < FADE_ANCHORS.length; a++) {
+            if (segHitsColumn(lens, { x: deck.x, y: deck.y + FADE_ANCHORS[a], z: deck.z }, c)) { hits.push(i); break }
+        }
+    }
+    return hits
+}
+
+/** Per-column fade state — pure, so the check steps it on the judged runs' own
+ *  ticks and index.jsx applies the same numbers to the drawn kit. Opacity eases
+ *  toward 0 while a column is on the corridor and back toward 1 after
+ *  FADE_EXIT_DWELL clear ticks (edge flicker never chatters). step() answers
+ *  the count of columns that are BOTH on the corridor and still opaque
+ *  (> FADE_MID) — the law's "hidden" set, the number the window bound reads. */
+export function makeFadeState(n) {
+    const opac = new Float64Array(n).fill(1)
+    const clear = new Int32Array(n)
+    return {
+        opac,
+        /** Hard-cut reset (#7780's residue law): every column stands opaque
+         *  again, dwell counters zeroed — a run's transits never bleed into
+         *  the next drop-in's first frames. */
+        reset() { opac.fill(1); clear.fill(0) },
+        step(hits, dt) {
+            const hit = new Uint8Array(n)
+            for (const i of hits) hit[i] = 1
+            let opaque = 0
+            for (let i = 0; i < n; i++) {
+                if (hit[i]) {
+                    clear[i] = 0
+                    opac[i] = Math.max(0, opac[i] - FADE_OUT_RATE * dt)
+                } else {
+                    clear[i]++
+                    if (clear[i] >= FADE_EXIT_DWELL) opac[i] = Math.min(1, opac[i] + FADE_IN_RATE * dt)
+                }
+                if (hit[i] && opac[i] > FADE_MID) opaque++
+            }
+            return opaque
+        },
+    }
+}
 
 /**
  * The ideal camera pose for one frame (before the solid-body pass). `st` is a
