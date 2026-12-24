@@ -196,7 +196,12 @@ npm run dev && npm run tendeepplay   # headless Chrome, real key events,
   is strict (`rimDoorAt(tx,ty)` must match — DOORAWAY otherwise), `leave`
   steps you onto your own threshold, and F descends from anywhere (pad law).
   The shell draws the same map you walk: lamp pools, hedges, door steps, and a
-  walker whose stride keys to tile parity (idle = still). Pure data, zero rng:
+  walker whose stride keys to tile parity (idle = still). The lamp flames speak
+  the dungeon sconces' fire language (#10762 gap 3): the same teardrop palette
+  (`#e8641e` outer, `#f5a028` middle, `#ffd23e` core at the base), opaque like
+  the atlas flame, posing on the flare braid's zero-crossings — the sconce's
+  300 ms step law translated into town time — so street and deep share one fire.
+  Pure data, zero rng:
   proofs bypass the town, so every campaign pin stands. tendeepcheck +8 gates
   (map well-formedness, edge/hedge/well refusals, lane round-trip + facing,
   strict door, all-doors-reachable + threshold on leave, hash rides the walk,

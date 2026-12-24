@@ -921,7 +921,11 @@ section('THE RIM — surface-world pins (stage 2 of #1127)')
         const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'TenDeep', 'index.jsx'), 'utf8')
         ok(/rimFlame\(src, bob\)/.test(idxSrc), 'paintRim stopped asking rimFlame for the lamps')
         ok(/rimFlame\(RIM_WELL_FLAME, bob\)/.test(idxSrc), 'the well glow stopped asking rimFlame')
-        ok(/fl\.glow/.test(idxSrc) && /fl\.pool/.test(idxSrc) && /fl\.lift/.test(idxSrc),
+        // #10762 gap 3: the lamp flame speaks the sconce's fire language now —
+        // opaque palette, stepped pose — so the frozen-fire pin rides the
+        // channels the painter actually spends: pool, lift and the flare's
+        // pose step. Three live channels, never one constant fill.
+        ok(/fl\.pool/.test(idxSrc) && /fl\.lift/.test(idxSrc) && /fl\.flare/.test(idxSrc),
             'a lamp channel went back to a literal — the fire is frozen in the painter')
         ok(/wf\.flare/.test(idxSrc), 'the well glow is a literal again — the mouth stopped breathing')
         ok(!/0\.7 \+ 0\.2 \* Math\.sin\(bob \/ 11\)/.test(idxSrc), 'the lockstep lamp sine (both lamps, one beat) is still in paintRim')
