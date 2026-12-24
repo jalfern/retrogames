@@ -713,6 +713,37 @@ await r.check('the DEV spawn hardens like its hall', sHard && sHard.hp === wantH
     `spawned hp=${sHard?.hp} (Hall III grunt baseline ${KINDS.grunt.hp}, hardened ${wantHp})`)
 await call('gotoLevel', 0)
 
+// 12. The tap that starts a phone run must not fire (#10880, honest gap
+// IronKeep#0): onTouchStart flips attract to play, and the same tap's
+// touchend used to read as a fire tap — every phone run began at 19/20
+// bolts with one shot already spent into the courtyard wall. The keyboard
+// start never had the leak (onKeyDown returns before applyKey, so the
+// starting key maps to no action); touch now carries the same law. Fresh
+// page, real CDP touch, both halves proven: the starting tap leaves a full
+// 20/20, and the next tap fires.
+await fresh()
+{
+    const box = await page.locator('canvas').boundingBox()
+    const cdp = await page.context().newCDPSession(page)
+    const tap = async () => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 9 }] })
+        await page.waitForTimeout(60)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await tap()
+    await page.waitForTimeout(300)
+    let ts = await st()
+    await r.check('a tap starts the first hall', ts.mode === 'play' && ts.level === 0, `mode=${ts.mode} level=${ts.level}`)
+    await r.check('the starting tap does not fire a bolt', ts.ammo === 20, `ammo=${ts.ammo}`)
+    // let the crossbow's 0.42 s cooldown lapse, so the second tap's shot is never
+    // eaten by cool — a cooldown-eaten shot passes `ammo === 19` for the wrong reason
+    await page.waitForTimeout(250)
+    await tap()
+    await page.waitForTimeout(300)
+    ts = await st()
+    await r.check('the next tap fires', ts.ammo === 19, `ammo=${ts.ammo}`)
+}
+
 await r.check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await page.screenshot({ path: 'scripts/.shots/keep-play.png' })
 
