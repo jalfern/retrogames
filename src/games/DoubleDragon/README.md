@@ -859,6 +859,20 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 25 (2026-12-24, scout #10697, slot b, played as a player) — the
+  street holds no new hole; the round-19 "…" pill is a storm drain. Found: 0.**
+  Desktop 1280×720 on real keys: the attract cycle, then the whole campaign on
+  keys — stage 1→4 in 138 s with three lives left and 13,850 on the card —
+  plus the site/factory/hideout/marian warps sampled at each stage head. Phone
+  390×844 AND 844×390 on CDP touch: tap-to-start seated both orientations, the
+  d-pad hold-walk moved the street (x 24→111 on both), the PUNCH/KICK/JUMP
+  chips each actuated (punch pose, kick recovering to idle, jump at z=50), the
+  PADS pill present; zero page errors on both surfaces. **Ruled out:** the
+  small "…" box mid-street that round 19 carried as a three-dot cue is the
+  #5342 curb storm grates (art.js `drawBackground`, one per 240 px block,
+  11×4 px) — background hardware that walks with the street, not a cue; and
+  the time-up kill plus the continue chain are present, not re-litigated.
+  Nothing player-visible is missing; no bullet shipped this round.
 - **Round 24 (2026-12-24, scout #7294, slot c, played as a player) — the grab
   never taught its escape; the street now says it. Found: 1, SHIPPED (#10673).**
   Desktop 1280×720 on real keys: the attract cycle, the #2891 movie to its
