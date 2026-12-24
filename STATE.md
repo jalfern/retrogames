@@ -1,67 +1,84 @@
-# forge lane b — 2026-12-23 session wrap (19:52 start, 3h box; slot b / M3 Studio 2)
+# forge lane b — 2026-12-23 session wrap (22:22 PST start, 3h box; slot b / M3 Studio 2)
 
 ## Shipped this session
-- **COMET DRIFT HD sandbank burial (#10604, PR #10644 → c64cdb3): scout
-  round 15's find, fixed AND landed same session.** `static` took ~45 min
-  (smoke failed, advisory only); the forge-merge chain completed the merge —
-  remote branch deleted, lane re-detached at origin/main. #10604 closed
-  shipped with the proof comment. Three commits: `ba577ef` (fan + rides
-  guard), `7aaa495` (eye column + gate rework), `0fa7e89` (scout-log, found
-  1, folded into the game PR per the one-PR-per-ship rule).
-  - The gap: a kart that stalled in the sandbank run-off at speed went
-    half-buried behind the plateau/wall ribbon — the chase frame filled with
-    rock. Two holes in #10580's sightline law at exactly that pose: (1) the
-    eye-to-kart segment runs PARALLEL to the ribbon at the seated stall, so
-    the point-blank slab survived it (measured wallR@3:visible with the kart
-    against it); (2) the single-column gate switched the law OFF mid-escape —
-    the kart's own lat fell back on-course (127 ≤ 216) while the trail eye
-    was still pinned at the wall skirt (eyeLat 240).
-  - The fix, renderer-only: the frame-coverage fan (five NDC rays, far 30) +
-    a rides guard (the fan never culls the surface the kart stands on) for
-    the stall; the eye column (`eyeLat = min(|nCam.lat|, camCap)`) keeps the
-    law on while EITHER column is past the band. On-course frames
-    byte-identical (gated off the run-off band).
-  - Honest witnesses: across 169 run-off samples on seed 42 EVERY slab cull
-    is the segment — the fan decides nothing on this field, so
-    `--mutate-fan` (filed against a story, reddened nothing) is replaced by
-    `--mutate-seg`. The committed cullSeat gate's comment claimed a fan
-    witness — corrected. Three seated gates read the law's own verdicts
-    (`sightDiag`): cullSeat (segment), stall (rides-guard invariant),
-    escape (eye column: kartLat 127 on-course, eyeLat 240 past clamp, slab
-    culled). Mutants seg/eye/sight each redden exactly their gate
-    (779/3, 780/2, 778/4). Full check 782/0.
-  - Repro: `repro15-sandbank.mjs` — gas hold, drift tap 15 s, left tap 25 s,
-    seed 42. Scout played the full 3-leg COMET cup on desktop AND phone
-    (real CDP touch), zero page errors on every leg.
-- **Shift report published (#614):** headline "the sandbank burial is
-  closed", four notes (ship, honest-witnesses lesson, parallel-mutant-clones
-  technique, scout legs), one look pick.
+- **GRIND CITY camera framing LANDED (#10634, PR #10657 → 632dda2): the
+  plaza read — the chase lens closes on open ground, seats above the crowd,
+  and the rider keeps their size.** PLAN item 13, squad grind-city. Camera-only
+  in `camrig.js`, line-ahead read kept (`lead = 3` untouched), no
+  gameplay/controls/difficulty change. Three moves: base dolly 5.6 → 5.2
+  (fence-mapped against both base-pose laws before committing — L8 needs
+  back ≥ 5.2, L4's rail bite lives in the open plaza and the ship pose carries
+  6 fire frames vs base's 1); a PLAZA READ term — `PLAZA_PULL = 0.8 m` ramped
+  by the pre-pull ideal camera's `bandClearance` (0 inside the street band,
+  full in the open; keyed on the CAMERA's clearance so the #9054 L8 hug seats
+  keep their proven pose; chase/non-attract only); and — after the critic's
+  REJECT — `PLAZA_RISE = 0.75 m` on the SAME openness factor, gauge SQUARED,
+  with `look.y` riding up so framing holds. Measured off the recorded run at
+  the seat's cruise (9.27 m/s): lens (back 6.89, high 2.4) → (5.69, 2.89) —
+  rider ~14% larger, lens seated 0.49 m above the crowd's eye line.
+- **Prior session's wrap landed** (#10655 → b9b9b10): slot b's wrap PR for
+  the CometDriftHD sandbank-burial session (#10604 / #10644, scout round 15)
+  was green and pending at handoff — merged via forge-merge this session,
+  closing the prior session's loose end. #10604 itself shipped + closed last
+  session (the sandbank burial, PR #10644 → c64cdb3).
+- **Collision check clear before claiming:** #10633 is copy-only HINTS, #9575
+  parked — no area overlap with camrig.
+
+## The critic round (the session's lesson)
+- v1's pull alone came back REJECT: the closer lens passed nose-to-nose with
+  the plaza crowd — a bystander loomed and ate the line ahead ("closer and
+  lower"). Pair leg 3-of-4 + absolute camera 5→3 + geometry all agreed; not
+  noise. Fix = RISE on the same `open` factor (keep the pull, seat the lens
+  above the figures), NOT a weaker pull (that would lose the slice's goal).
+- **A linear lift kills the #4343 L4 crawl witness** — the crawl pose pins in
+  the rail tube with ~1 cm of margin; 1.7 cm of crawl lift slid the ideal pose
+  out and the witness died (suite RED, 0 crawl frames). The squared gauge is
+  ≈0.001 at crawl (witness returns at exactly its committed 2 frames) and
+  ≈0.65 at the cruise the seat actually rode. Laws have fingerprints — read
+  the witness before shaping a term.
+
+## Proof (all green, no law witness amended)
+- `grindcamcheck` ALL GREEN — 71 PASS / 0 FAIL at the risen pose: L4
+  rail-alone bite 2 bomb / 2 crawl frames (witness back at committed frames),
+  sweep 49 968 poses min rail dist 0.45 m, 0 clamp push events (bound ≤ 2),
+  L3 dolly saturation exact (term cancels at the fixed measurement spot), L8
+  hug 4/4 inward (worst ideal keep-off −0.52 m, deeper than base), L11 fade
+  windows inside bound.
+- `grindcheck` ALL GREEN, `railmanualcheck` all gates pass, `gcwearcheck` ALL
+  GREEN. Mutant roster ALL MUTANTS CAUGHT (25/25).
+- Pair-leg on run `flat` (the slice's named run), same frozen pads, both
+  cameras: **same-route** (position trace + per-mark sim hash identical, max
+  speed 9.27 both sides) — the lens moved, the world did not. Recorded three
+  times as heads moved: 64fe98a (v1), 6a816b7 (after the critic round), and
+  f80a4fa (after the branch rebased onto main carrying #10633/#10635) —
+  evidence stays provably on-head every time (#10515).
+- Critic seat: **PASS at head f80a4fa** (store-backed, gate re-hashes at
+  merge) — camera scored can't-tell on the target, which passes with a note
+  (#8522: the critic advises, does not block); pair leg camera `cant`, every
+  other quality same-or-better, sim traces byte-identical. The story: v1's
+  REJECT (64fe98a) → fix → PASS at 6a816b7 → the branch rebased onto main
+  (#10633 coach words + #10635 fingerpost boards landed under it), moving the
+  head to f80a4fa → the gate correctly refused the now-stale verdict →
+  re-recorded and re-fired at f80a4fa → PASS again (camrig byte-identical,
+  the rebase's art/words changes touch neither camera nor sim).
 
 ## What's playable now
-- COMET DRIFT HD at jalfern.com/retrogames/comet-drift-hd — run-off stalls
-  and escapes keep the kart visible; no more slab of rock at 60 km/h. Vercel
-  deploys on merge; confirm the production page once the deploy settles.
+- GRIND CITY at jalfern.com/retrogames/grind-city — the plaza reads the rider
+  at house scale now: the lens rides ~1.2 m closer and 0.5 m higher in open
+  ground (pass-by figures shrink, the rider grows ~14%), street poses
+  tightened 7%, wall-hug and corridor framing unchanged.
 
-## Open / next for the next lane
-- The #8624 phone broken-frame README gap stays tied to its waiting-jon
-  issue — not refiled, not claimed (round-15 rule: no round-14 surface
-  re-explored).
-- No open item held by slot b.
+## Next queued
+- Nothing claimed. The grind-city squad is SATURATED (director pass 372, lane
+  d: seven slices shipped across the flat run yet the gauge named them SAME /
+  CAN'T TELL — the gauge is blind to the breadth/visual work, not a dead
+  factory; #7803 carries the `waiting-jon` saturation notice). The squad exit
+  needs the in-flight verdict legs to land — including a **re-judgment of this
+  plaza camera on a recorded EAST run** (pass 372 diagnosis: the flat run does
+  not show plaza framing); that is squad work, not a ladder claim. When the
+  shelf dries, the SQUADSCOUT kick is for the free lanes (mini, c, d).
 
 ## Open questions
-- None filed this session (no waiting-jon issues from slot b).
+- None filed this session (no `waiting-jon` issues from lane b).
 
-## Harness notes (no game-code impact)
-- Mutant runs in parallel: three APFS clones in $FORGE_SCRATCH, each with
-  its own dev port (5191-5193 — 5180/5181 were held by other lanes: qa-10638
-  and the main checkout). mutateguard degrades gracefully outside a git root
-  (stamp/scan skipped, plant/pull still restore), so clones are safe; three
-  sequential in-tree runs do not fit a closing session, clones do.
-- python json.dump escapes non-ASCII by default: scout-log edits need
-  ensure_ascii=False or every em-dash in the file churns the diff.
-- `static` can sit pending 45+ min on a slow CI box while `smoke` (advisory)
-  finishes first — forge-merge waits on `static` alone, by design; two
-  chains left running on one PR are safe (the merge is atomic, the loser
-  exits on the PR state).
-
-DEPTH: lane=b work=#10604 peak=82573 compactions=9
+DEPTH: lane=b work=#10634 peak=82351 compactions=9
