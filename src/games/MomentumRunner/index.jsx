@@ -1869,7 +1869,7 @@ const MomentumGame = () => {
                     </div>
                     <span className="text-2xl font-black text-white tracking-wider" style={{ textShadow: '0 0 14px rgba(102,246,255,0.8)' }}><span ref={setHud('score')}>00000</span></span>
                 </div>
-                <div ref={setHud('toast')} className="absolute inset-x-0 top-[30%] text-center text-amber-200 font-mono font-bold text-2xl tracking-[0.3em] transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 16px #fa0' }} />
+                <div ref={setHud('toast')} data-toast="1" className="absolute inset-x-0 top-[30%] text-center text-amber-200 font-mono font-bold text-2xl tracking-[0.3em] transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 16px #fa0' }} />
             </div>
 
             {screen === 'attract' && (
