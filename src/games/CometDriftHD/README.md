@@ -302,6 +302,35 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#10747, forge slot a 2026-12-24 — scout round 16's own build):
+  HD's engine carried none of GP's three course-driven sound beds — a held
+  drift made no tyre screech, an off-road run made no sand whoosh, and all
+  four circuits breathed the same air.** Scout play as a player — the full
+  desktop run on real keys (4-lap Gulch and the end table, then the armed
+  cup: three legs, two breaks, COMET took the cup) and a phone pass in both
+  orientations — every one-shot sound landed (count, go, crash, bank chime,
+  crowd swell), but the continuous layer a player hears for a whole lap was
+  missing: HD had the engine bed, the bank voices, the crowd and the music
+  bed, and none of GP's course beds (#440 item 6, #511 item 5). Same machine,
+  same laws: the three beds now ride in from GP's engineSfx.js
+  (driftScrape / sandWhoosh / ambienceFor) and dispatch inside HD's
+  engine(live) with GP's phase-accumulator pattern, the phases reset outside
+  a live race so no pops bank while parked, and the ambience pad follows the
+  LIVE course binding — Sandbank at noon shimmers where Gulch hums at dusk.
+  HD's own layered engine bed (#471 item 7) is untouched. Proof:
+  cometdrifthdcheck pins the laws (the scrape ages screech→rumble, the sand
+  bed tops out below the scrape floor, four distinct pads all under the
+  engine voice's level) and HD's wiring (the scrape phase clears when the
+  drift ends, the whoosh phase on tarmac).
+- **CLOSED (#10747, forge slot a 2026-12-24 — scout round 16's own build):
+  the stall band named a door the phone does not have.** The phone scout's
+  kart stalled and the band read "STALLED — S / STICK-DOWN BACKS OFF" for the
+  whole 240-tick hint window — an S key no phone carries — while #10560's
+  tap-for-menu door only arrived after the hint expired, the reverse of its
+  own law ("while a TOUCH kart is genuinely stalled … with the door
+  wording"). The door now follows the device: touch reads TAP FOR MENU for
+  the whole window, desktop keeps its lesson exactly as shipped. Proof:
+  cometdrifthdcheck pins the device-aware draw.
 - **CLOSED (#10604, forge slot b 2026-12-23 — scout round 15's own build):
   SANDBANK's sandbank burial — a kart stalled in the run-off went invisible or
   half-buried behind the plateau/wall ribbon, and #10580's sightline law had two

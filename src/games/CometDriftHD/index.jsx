@@ -10,6 +10,7 @@ import { mountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER, rivalBoostFx, rivalVoiceFx, spin, gapsOf } from '../CometDrift/sim.js'
 import { bankVoices, engineRegister, crowdSwellGain, nearestStandPx, CROWD_GAIN, CROWD_PERIOD, CROWD_BURST, CROWD_FREQ } from './audio.js'
+import { driftScrape, sandWhoosh, ambienceFor } from '../CometDrift/engineSfx.js'
 import { TRACK, surfaceAt, wallLatAt, SCENERY, COURSE, COURSES, selectCourse, crestDust, TEX, TX, TY, rutTexel } from '../CometDrift/track.js'
 import { selectorHit, cupBadgeGeom, cupBadgeHit } from '../CometDrift/selector.js'
 import { CUP, CUP_RACES, makeCup, tally, standings, leaderName, cupDone } from '../CometDrift/cup.js'
@@ -1244,9 +1245,30 @@ export default function CometDriftHD() {
                 else audioController.playTone(880, 0.1, timbre, d.fx.vol)
             }
         }
+        // #440 item 6 laws, shared with the GP twin: the course-driven beds
+        // (drift scrape, sand whoosh, per-course ambience) come from GP's
+        // engineSfx.js — same machine, same sound laws; the engine bed below
+        // stays HD's own layered design (#471 item 7). Accumulators fire the
+        // pops on each law's period; the laws stay pure so cometdrifthdcheck
+        // can gate them without a browser or an audio device.
+        let scrapeAcc = 0, whooshAcc = 0, ambAcc = 0
         const engine = (live) => {
-            if (!live || g.phase !== 'race') return
+            if (!live || g.phase !== 'race') { scrapeAcc = 0; whooshAcc = 0; ambAcc = 0; return }
             const P = g.karts[0]
+            // #511 item 5: the lights have a sound — a soft pad under the bed
+            // tuned by the course palette (dusk warm, noon thin, dawn cool,
+            // dry-lake heat shimmer), so the circuits don't all smell of the
+            // same canyon air.
+            const am = ambienceFor(COURSE.palette)
+            ambAcc += 1 / am.period
+            if (ambAcc >= 1) { ambAcc -= 1; audioController.playTone(am.freq, (am.period / 60) * 0.9, am.type, am.vol) }
+            // tyre-scrape under a held drift — a bright crackle that ages into
+            // a rumble as the charge grips back — and the sand bed off-road,
+            // far below the scrape floor since sand drinks the top end.
+            const sc = driftScrape(P.driftT, P.v)
+            if (sc) { scrapeAcc += 1 / sc.period; if (scrapeAcc >= 1) { scrapeAcc -= 1; audioController.playFilteredNoise(sc.dur, sc.vol, sc.freq) } } else scrapeAcc = 0
+            const ws = sandWhoosh(P.offroad, P.v)
+            if (ws) { whooshAcc += 1 / ws.period; if (whooshAcc >= 1) { whooshAcc -= 1; audioController.playFilteredNoise(ws.dur, ws.vol, ws.freq) } } else whooshAcc = 0
             if (P.v < 0.5) return
             // layered saws on a gear curve: the pitch ladder steps with speed,
             // turbo sits on top of the gear, not in place of it (#471 item 7)
@@ -2259,7 +2281,12 @@ export default function CometDriftHD() {
                 hctx.fillStyle = '#f8d040'
                 hctx.shadowColor = 'rgba(240,160,32,0.85)'
                 hctx.shadowBlur = 7 * u
-                hctx.fillText(g.stuckHintT > 0 ? STUCK_TEXT : STUCK_TAP_TEXT, Math.round(K.x + K.w / 2), K.base)
+                // #10747 scout round 16: the door follows the DEVICE, not the
+                // hint clock — the old ternary showed the keyboard lesson for
+                // the whole 240-tick hint window on touch, naming an S key no
+                // phone has; #10560's law wants the door wording while a TOUCH
+                // kart is stalled, and desktop keeps its lesson either way.
+                hctx.fillText(TOUCH ? STUCK_TAP_TEXT : STUCK_TEXT, Math.round(K.x + K.w / 2), K.base)
                 hctx.shadowBlur = 0
                 hctx.textAlign = 'left'
             }
