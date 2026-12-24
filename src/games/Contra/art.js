@@ -460,8 +460,19 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     // silhouette at 4% contrast is not a crown. The band now starts at 13 with
     // a 15px variance so its crowns read as foliage at native scale; the near
     // band (base 168, unhazed) keeps the depth order.
-    band(0.22, 150, 13, 15, 26, C.mtnFar, C.mtnNear, skyL)
-    band(0.45, 168, 8, 9, 22, C.mtnNear, C.canopy, 0)
+    // 2026-12-24 art pass (#10742 rung 7, gap #1): the wall sat in the bottom
+    // fifth — far base 150 / mid 168 left native y 80-150, the middle of the
+    // frame, an empty sky gradient, and the far mass hazed toward the horizon
+    // tone landed within a few percent of the sky behind it, so the whole
+    // mid-frame read as one flat green field. The bands now own the middle of
+    // the frame (far base 126, mid 150) with bigger, denser crowns, and the
+    // far haze leans to a tone DARKER than the horizon instead of toward it:
+    // the far mass silhouettes against the sky and the value stack
+    // sky → far mass → mid mass → canopy separates by value at a glance.
+    // Same parallax speeds, same palette family, same four silhouettes, same
+    // hashes: deterministic, art-only.
+    band(0.22, 126, 16, 18, 24, C.mtnFar, C.mtnNear, '#082613')
+    band(0.45, 150, 11, 12, 20, C.mtnNear, C.canopy, 0)
     // canopy band with lit bumps; a few fireflies twinkle (cosmetic)
     ctx.fillStyle = C.canopy
     ctx.fillRect(0, 176, 384, 20)
