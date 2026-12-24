@@ -187,14 +187,29 @@ export function genCave(seed, depth) {
 }
 
 // ---------------------------------------------------------------- eels ----
+// #10708 — the eel pressure curve, ONE function so makeEels, the planner's
+// fairness and the checks all read the same law: the count climbs with depth
+// to a cap of 6 and the step interval tightens 7..4 then floors at 3. Strictly
+// "never easier" per depth — the vent's promise ("the next, darker depth")
+// holds forever, which is what killed the old MAX_DEPTH=4 wrap that sent a
+// carried run back to depth 1's two slow eels.
+export function eelPressure(depth) {
+    return { n: Math.min(1 + depth, 6), every: Math.max(3, CFG.eelBase - depth) }
+}
+
+// #10708 — the descent law: every vent goes ONE depth deeper, forever. The old
+// shell wrapped at MAX_DEPTH=4, sending a carried run back to depth 1's two
+// slow eels — the abyss got brighter at the top. The law lives here so the
+// shell and the checks read one function, never a duplicated ternary.
+export const nextDepth = (depth) => depth + 1
+
 // A patrol is a BFS path between two room centers, walked ping-pong. Fully
 // deterministic: the ROUTE array fixes the eel's whole future, so the planner
 // can read the truth to survive the attract replay while the PLAYER only ever
 // learns where the eel was when a wavefront last touched it.
 export function makeEels(cave, depth, rngSeed) {
     const rng = rng32((rngSeed ^ 0x51ed270b) >>> 0)
-    const n = Math.min(1 + depth, 5)
-    const every = Math.max(4, CFG.eelBase - depth)
+    const { n, every } = eelPressure(depth)
     const eels = []
     const L = cave.centers.length
     for (let i = 0; i < n; i++) {
