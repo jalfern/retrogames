@@ -100,12 +100,15 @@ and the bar in docs/ART.md — what a player would notice is missing or wrong:
    numerous attacks as it climbs. Ours showed a win screen after GUARD. The
    scripts now cycle, the stage counter climbs forever, death is the only
    ending, and the Hall of Fame records every run.
-2. **No Challenging Stage.** The original's stage 3 — and every fourth stage
-   after — is a bonus stage: 40 ships fly five groups of eight without ever
-   firing; a full group pays 1,000–3,000, all 40 pay 10,000, otherwise 100
-   per hit. Ours fields a third combat stage instead, and the banner used to
-   call every stage "CHALLENGING STAGE", spending the original's name for the
-   mode that is missing (it now reads `STAGE n`).
+2. **No Challenging Stage — BUILT (#10736).** Stage 3 — and every fourth
+   after (7, 11, 15…) — is now the bonus stage: 40 bees fly five groups of
+   eight (line / arc / wedge / column / ring) on sine "dances" and exit the
+   far side without ever firing, holding or turning back. Each hit pays 100;
+   clearing a group pays 1,000/1,500/2,000/3,000 as the challenge number
+   grows; all 40 pays 10,000 PERFECT. The stage also passes through the
+   player harmlessly (a scoring round, not a threat) and the wave cycle
+   advances as usual on clear — the banner reads `CHALLENGING STAGE n` only
+   for this mode.
 3. **The hive never grows.** The original: "the number of attackers coming at
    you at any one time … is gradually increased", with faster, trickier
    patterns (crossfire, corner traps, circling up from behind). Ours commits

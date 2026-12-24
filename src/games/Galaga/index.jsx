@@ -109,7 +109,9 @@ const GalagaGame = () => {
                 else if (e.type === 'fighterloose') audioController.playSweep(700, 300, 0.3, 'triangle', 0.06)
                 else if (e.type === 'lostfighter') { say('FIGHTER LOST!'); audioController.playDeath() }
                 else if (e.type === 'death') { audioController.playDeath(); shake = 8 }
-                else if (e.type === 'stage') say(`STAGE ${gs.stage}`)
+                else if (e.type === 'stage') say(e.challenge ? `CHALLENGING STAGE ${gs.stage}` : `STAGE ${gs.stage}`)
+                else if (e.type === 'bonus') { say(`GROUP BONUS +${e.pts}`); audioController.playSweep(520, 1040, 0.4, 'square', 0.06) }
+                else if (e.type === 'perfect') { say('PERFECT! +10000'); audioController.playSweep(660, 1760, 0.8, 'square', 0.09); shake = 4 }
                 else if (e.type === 'go') audioController.playTone(520, 0.12, 'square', 0.05)
                 else if (e.type === 'timeout') say('TIME UP — WAVE ESCAPES')
             }
@@ -460,7 +462,7 @@ const GalagaGame = () => {
                 ctx.closePath(); ctx.fill()
             }
             for (const e of gs.enemies) {
-                if (e.state === 'dead' || e.state === 'wait') continue
+                if (e.state === 'dead' || e.state === 'wait' || e.state === 'gone') continue
                 if (e.state === 'beam') { drawFlag(e.x, e.y, tk); continue }
                 if (e.state === 'carry') {
                     drawFlag(e.x, e.y, tk)
@@ -596,7 +598,7 @@ const GalagaGame = () => {
                     screen: screenRef.current, tick: gs.tick, wave: gs.wave, score: gs.score,
                     lives: gs.lives, double: gs.double, end: gs.end, phase: gs.phase,
                     player: { x: gs.player.x, y: gs.player.y, state: gs.player.state, shots: gs.shots.length },
-                    enemies: gs.enemies.filter((e) => e.state !== 'dead' && e.state !== 'wait')
+                    enemies: gs.enemies.filter((e) => e.state !== 'dead' && e.state !== 'wait' && e.state !== 'gone')
                         .map((e) => ({ kind: e.kind, state: e.state, x: Math.round(e.x), y: Math.round(e.y) })),
                     beam: gs.enemies.some((e) => e.state === 'beam' && e.bandX) ? gs.enemies.find((e) => e.state === 'beam').bandX : 0,
                     pt: gs.pt, beamUsed: gs.beamUsed,

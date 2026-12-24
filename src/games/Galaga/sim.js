@@ -11,7 +11,7 @@
 
 import { resolvePath } from './paths.js'
 import { W, H, MAX_STEP } from './paths.js'
-import { buildStage, rowY, colX, WAVES } from './waves.js'
+import { buildStage, buildChallenge, rowY, colX, WAVES } from './waves.js'
 
 export { W, H }
 
@@ -48,7 +48,7 @@ export const CFG = {
 }
 
 const sway = (gs) => Math.sin(gs.pt / CFG.swayPeriod * Math.PI * 2) * CFG.swayAmp
-const alive = (e) => e.state !== 'dead'
+const alive = (e) => e.state !== 'dead' && e.state !== 'gone'
 
 export function makeGame(wave = 0) {
     const gs = {
@@ -68,9 +68,16 @@ export function makeGame(wave = 0) {
 
 function startStage(gs, w) {
     gs.epoch = (gs.epoch || 0) + 1
-    const stage = buildStage(w, gs.escorts)
+    // CHALLENGING STAGE (Namco 1981): stage 3, then every fourth (7, 11,
+    // 15...). 40 bees fly through in five groups of eight — they never
+    // attack and never hold formation; the stage ends when the sky is clear.
+    gs.challenge = gs.stage % 4 === 3
+    const stage = gs.challenge ? buildChallenge() : buildStage(w, gs.escorts)
     gs.enemies = stage.map((e) => {
-        const p = resolvePath(e.entry, { x: colX(e.col), y: e.y, px: CFG.pStartX, py: CFG.pStartY, dir: 1 })
+        const d = e.dir || 1
+        const p = resolvePath(e.entry, gs.challenge
+            ? { x: d > 0 ? -12 : W + 12, y: e.y, px: CFG.pStartX, py: CFG.pStartY, dir: d }
+            : { x: colX(e.col), y: e.y, px: CFG.pStartX, py: CFG.pStartY, dir: 1 })
         return {
             ...e,
             seq: `${gs.epoch}:${e.id}`,
@@ -83,7 +90,7 @@ function startStage(gs, w) {
     gs.phase = 'banner'
     gs.phaseT = CFG.banner
     gs.pt = 0
-    gs.timeLeft = WAVES[w].time
+    gs.timeLeft = gs.challenge ? 900 : WAVES[w].time
     gs.beamOwner = null
     gs.beamUsed = false
     gs.nextDiveAt = 24
@@ -176,8 +183,27 @@ function killEnemy(gs, e) {
     const diving = e.state === 'dive' || e.state === 'beam'
     e.state = 'dead'
     gs.kills++
-    const pts = (e.kind === 'captive' ? CFG.score.captive * (e.aboard ? 2 : 1) : CFG.score[e.kind]) +
-        (diving ? CFG.scoreDive[e.kind] || 0 : 0)
+    let pts
+    if (gs.challenge) {
+        // CHALLENGING STAGE scoring (Namco 1981): 100 per bee; clearing a
+        // group of eight pays a bonus that grows with the challenge number
+        // (challenge #n is stage 4n-1, so n = (stage+1)/4); all 40 is PERFECT.
+        pts = 100
+        const group = gs.enemies.filter((o) => o.group === e.group)
+        if (group.every((o) => o.state === 'dead')) {
+            const n = (gs.stage + 1) / 4
+            const tier = n <= 2 ? 1000 : n <= 4 ? 1500 : n <= 6 ? 2000 : 3000
+            pts += tier
+            gs.events.push({ type: 'bonus', n, pts: tier })
+        }
+        if (gs.enemies.every((o) => o.state === 'dead')) {
+            pts += 10000
+            gs.events.push({ type: 'perfect' })
+        }
+    } else {
+        pts = (e.kind === 'captive' ? CFG.score.captive * (e.aboard ? 2 : 1) : CFG.score[e.kind]) +
+            (diving ? CFG.scoreDive[e.kind] || 0 : 0)
+    }
     gs.score += pts
     gs.events.push({ type: 'kill', id: e.id, kind: e.kind, x: e.x, y: e.y, pts })
     if (gs.beamOwner === e.id) gs.beamOwner = null
@@ -219,7 +245,7 @@ export function step(gs, input = {}) {
             gs.wave = (gs.wave + 1) % WAVES.length
             gs.stage++
             startStage(gs, gs.wave)
-            gs.events.push({ type: 'stage', wave: gs.wave, stage: gs.stage })
+            gs.events.push({ type: 'stage', wave: gs.wave, stage: gs.stage, challenge: gs.challenge })
             return harvest(gs)
         }
         if (reason === 'capture') {
@@ -284,7 +310,12 @@ export function step(gs, input = {}) {
         if (e.state === 'entry') {
             e.uT++
             const u = e.uT / e.path.ticks
-            if (u >= 1) { e.state = 'hold'; e.x = colX(e.col) + sway(gs); e.y = e.y0 || rowY(e.row) }
+            if (u >= 1) {
+                // a fly-through (Challenging Stage) leaves the screen and is
+                // retired; everything else snaps to its formation slot
+                if (e.path.end === 'side') e.state = 'gone'
+                else { e.state = 'hold'; e.x = colX(e.col) + sway(gs); e.y = e.y0 || rowY(e.row) }
+            }
             else { const q = e.path.fn(u); e.x = q[0]; e.y = q[1] }
             continue
         }
@@ -408,7 +439,9 @@ export function step(gs, input = {}) {
         gs.enemyShots = gs.enemyShots.filter((b) => !b.hit)
         if (p.state === 'alive') {
             for (const e of gs.enemies) {
-                if (!alive(e) || e.state === 'wait' || e.state === 'hold' || e.state === 'carry') continue
+                // the bonus round never collides — its bees are targets, not
+                // threats (Namco's framing: a stage made purely for scoring)
+                if (gs.challenge || !alive(e) || e.state === 'wait' || e.state === 'hold' || e.state === 'carry') continue
                 if (Math.hypot(p.x - e.x, p.y - e.y) < CFG.r.player + CFG.r[e.kind]) { hurtPlayer(gs, e.kind); break }
             }
         }
@@ -422,12 +455,12 @@ export function step(gs, input = {}) {
         // the stage clock ends the STAGE, not the player (classic Galaga):
         // the survivors self-destruct, 25 each, and the next wave begins
         for (const e of gs.enemies) {
-            if (alive(e)) {
-                e.state = 'dead'
-                gs.kills++
-                gs.score += 25
-                gs.events.push({ type: 'kill', id: e.id, kind: e.kind, x: e.x, y: e.y, pts: 25, timeout: true })
-            }
+            if (!alive(e)) continue
+            if (gs.challenge) { e.state = 'gone'; continue } // survivors just leave; no self-destruct payout
+            e.state = 'dead'
+            gs.kills++
+            gs.score += 25
+            gs.events.push({ type: 'kill', id: e.id, kind: e.kind, x: e.x, y: e.y, pts: 25, timeout: true })
         }
         gs.events.push({ type: 'timeout' })
         endStage(gs, 'clear')
@@ -437,7 +470,7 @@ export function step(gs, input = {}) {
 
 const harvest = (gs) => { if (gs.events.length > 300) gs.events.splice(0, gs.events.length - 300); return gs }
 
-const STATE_IDX = { wait: 0, entry: 1, hold: 2, dive: 3, beam: 4, return: 5, carry: 6, dead: 7 }
+const STATE_IDX = { wait: 0, entry: 1, hold: 2, dive: 3, beam: 4, return: 5, carry: 6, dead: 7, gone: 8 }
 const PSTATE = { alive: 0, dead: 1, carried: 2 }
 
 export function stateHash(gs) {
