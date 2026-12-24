@@ -103,7 +103,15 @@ const PolarityGame = () => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 220) evLog.splice(0, evLog.length - 220)
             for (const e of evts) {
-                if (e.type === 'kill') { audioController.playNoise(0.06, 0.05); burst(e.x, e.y, 8, e.color === 'L' ? '#bfe9ff' : '#e07aff'); shake = 3 }
+                if (e.type === 'kill') {
+                    // chain juice: the pitch climbs with the chain, the burst swells —
+                    // the score is going up and the player should HEAR it
+                    const ch = e.chain || 1
+                    audioController.playNoise(0.06, 0.05)
+                    if (ch >= 2) audioController.playTone(Math.min(520 + ch * 90, 1660), 0.05, 'square', 0.04)
+                    burst(e.x, e.y, 8 + Math.min(ch, 6) * 2, e.color === 'L' ? '#bfe9ff' : '#e07aff')
+                    shake = 3
+                }
                 else if (e.type === 'fire') audioController.playTone(e.color === 'L' ? 920 : 640, 0.04, 'square', 0.03)
                 else if (e.type === 'efire') audioController.playTone(e.color === 'L' ? 300 : 220, 0.03, 'triangle', 0.02)
                 else if (e.type === 'absorb') { audioController.playSweep(240, 560, 0.09, 'sine', 0.04); burst(e.x, e.y, 3, '#9fe8ff') }
@@ -120,7 +128,7 @@ const PolarityGame = () => {
                 else if (e.type === 'shell') { say(`SHELL ${e.color === 'L' ? 'LIGHT' : 'DARK'} — fire ${e.color === 'L' ? 'DARK' : 'LIGHT'}`) }
                 else if (e.type === 'ring') audioController.playSweep(400, 200, 0.2, 'square', 0.05)
                 else if (e.type === 'dive') audioController.playSweep(660, 220, 0.3, 'sawtooth', 0.04)
-                else if (e.type === 'death') { audioController.playDeath(); shake = 8 }
+                else if (e.type === 'death') { audioController.playDeath(); shake = 8; if (e.chainLost) say('CHAIN BROKEN') }
                 else if (e.type === 'timeout') { say('CLOCK DEAD — PAY THE FIGHTER, RUN IT AGAIN'); audioController.playSweep(300, 80, 0.5, 'square', 0.08) }
                 else if (e.type === 'stage') say(`STAGE ${gs.wave + 1}`)
                 else if (e.type === 'go') audioController.playTone(520, 0.12, 'square', 0.05)
@@ -543,6 +551,16 @@ const PolarityGame = () => {
             }
             if (h.charge) h.charge.style.width = `${Math.round((gs.charge / CFG.chargeMax) * 100)}%`
             if (h.nova) h.nova.style.opacity = gs.charge >= CFG.chargeMax ? '1' : '0'
+            if (h.chain) {
+                const on = gs.chainN >= 2
+                h.chain.style.opacity = on ? '1' : '0'
+                if (on) {
+                    h.chain.textContent = `CHAIN ×${Math.min(gs.chainN, CFG.chainMultCap)}`
+                    const col = gs.chainColor === 'L' ? '#bfe9ff' : '#e08aff'
+                    h.chain.style.color = col
+                    h.chain.style.textShadow = `0 0 6px ${col}`
+                }
+            }
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             // #8621: the CORE strip — the win condition's own readout, persistent
             // instead of a 1.25 s toast: the chip wears the shell colour (the
@@ -653,6 +671,7 @@ const PolarityGame = () => {
                     shots: gs.shots.map((b) => ({ x: Math.round(b.x), y: Math.round(b.y), color: b.color })),
                     eShots: gs.enemyShots.length, storms: gs.storms.map((s) => s.x),
                     timeLeft: gs.timeLeft,
+                    chain: gs.chainN, chainColor: gs.chainColor,
                     board: board(), evLog: evLog.slice(-90),
                 }),
                 start: startPlay,
@@ -664,6 +683,7 @@ const PolarityGame = () => {
                     if (opts.player) Object.assign(gs.player, opts.player)
                     if (opts.lives !== undefined) gs.lives = opts.lives
                     if (opts.charge !== undefined) gs.charge = opts.charge
+                    if (opts.chain !== undefined) { gs.chainN = opts.chain; gs.chainColor = opts.chainColor ?? null } // #10820: pin the CHAIN readout from the browser
                     if (opts.shot) gs.enemyShots.push({ x: opts.shot.x, y: opts.shot.y, vx: 0, vy: opts.shot.vy ?? 0, color: opts.shot.color })
                     if (opts.coreQuota && gs.core) Object.assign(gs.core.quota, opts.coreQuota)
                     evLog.length = 0
@@ -697,7 +717,7 @@ const PolarityGame = () => {
                 title: 'POLARITY',
                 getState: () => [
                     `${['CALM WATERS', 'STORMFRONT', 'REACTOR'][gs.wave]}  lives ${gs.lives}  score ${gs.score}  clock ${gs.timeLeft}`,
-                    `player ${gs.player.x.toFixed(0)},${gs.player.y.toFixed(0)} ${gs.player.pol}  charge ${gs.charge}/${CFG.chargeMax}  shots ${gs.shots.length}`,
+                    `player ${gs.player.x.toFixed(0)},${gs.player.y.toFixed(0)} ${gs.player.pol}  charge ${gs.charge}/${CFG.chargeMax}  shots ${gs.shots.length}  chain ${gs.chainN}${gs.chainColor || ''}`,
                     `hostiles ${gs.enemies.filter((e) => e.state !== 'dead' && e.state !== 'wait').length}  bullets ${gs.enemyShots.length}  storms ${gs.storms.length}  volley ${gs.lastVolley ? gs.lastVolley.color : '-'}`,
                     gs.core ? `core ${gs.core.quota.L}/${gs.core.quota.D} drained, shell ${gs.core.shell}` : `core down`,
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}`,
@@ -766,6 +786,11 @@ const PolarityGame = () => {
                     at charge 0/10 — the HUD claimed the nova was ready while
                     the meter sat empty. Gate the wrapper, pulse the child. */}
                 <div ref={setHud('nova')} className="absolute text-cyan-200 font-mono text-[10px] font-bold transition-opacity" style={{ top: 'calc(7.4rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))', opacity: 0 }}><span className="animate-pulse">NOVA READY — FLIP</span></div>
+                {/* CHAIN (#10820): Ikaruga's engine of mastery, made visible —
+                    consecutive same-colour kills compound the score. Shown from
+                    x2, wearing the chain colour (the hull language), persistent
+                    until the colour or the pilot changes: no timer to race. */}
+                <div ref={setHud('chain')} className="absolute font-mono text-[11px] font-bold transition-opacity" style={{ top: 'calc(8.2rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))', opacity: 0 }}>CHAIN ×2</div>
                 {/* #8621: the CORE strip — the win condition's readout that never
                     expires. The chip wears the shell colour (the body arc's
                     language); the two bars are REMAINING quota per colour

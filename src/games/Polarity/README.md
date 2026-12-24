@@ -42,8 +42,24 @@ the win condition.
 - `index.jsx` — the shell: fixed timestep with catch-up cap, attract/play/
   pause/over, VirtualControls (the pad declares the X/flip B button), the CORE
   strip (#8621 — the HUD's persistent readout of the win condition: shell chip
-  + remaining quota per colour), DEV hook. All art is renderer-side; the sim
+  + remaining quota per colour), the CHAIN readout (#10820 — `CHAIN ×N` in the
+  chain colour from ×2, no timer), DEV hook. All art is renderer-side; the sim
   never sees the painter, so every hitbox is exactly where the sim put it.
+
+## Chain scoring (#10820)
+
+Ikaruga's engine of mastery, in `killEnemy`: consecutive kills of the **same
+colour** compound — `pts = base × min(chainN, CFG.chainMultCap)` (cap 8). An
+opposite-colour kill re-anchors the chain at 1 in the new colour; death (and
+the timeout life-loss) breaks it outright. No timer — the chain lives until
+the colour or the pilot changes, exactly as the original. Nova kills pay the
+same law (the panic button has a score cost), the chain carries across stage
+transitions, and `freeze`/`thaw`/`stateHash` know the chain fields so a scan
+mid-chain cannot eat it. The kill event carries `chain`/`chainColor`; the
+renderer climbs the kill pitch with the chain and swells the burst. 18 pins in
+`polarcheck` (anchor, compound, re-anchor, death-break, cap, freeze/thaw) +
+one swap mutant and one `--mutate` text mutant; proven red-before the sim
+change.
 
 ## Honest gaps
 

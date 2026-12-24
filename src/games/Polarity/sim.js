@@ -12,6 +12,8 @@
 //   - your shots kill only enemies of the OPPOSITE color
 //   - a full charge spent on a flip = FLUX NOVA (clears bullets, kills
 //     everything except the core behind its shell)
+//   - consecutive kills of the SAME colour compound the score (CHAIN);
+//     an opposite-colour kill re-anchors at 1, death breaks it outright
 //   - the core's shell only takes shots opposite to the shell's color and
 //     needs BOTH colors' quotas drained — a one-polarity pilot cannot win
 // The volley gate volleyOK() is the engine's promise, not a suggestion:
@@ -65,6 +67,7 @@ export const CFG = {
     hp: { dart: 1, weaver: 2 },
     score: { dart: 50, weaver: 90, core: 1200, absorb: 5, novaBall: 3 },
     scoreDive: { dart: 100 },
+    chainMultCap: 8,         // the chain multiplier stops climbing here (the original caps too)
     // load-bearing switches (each has a mutant in polarcheck --mutate)
     flipAbsorb: true,       // same-color bullets are absorbed, not lethal
     shotColorMatters: true, // your shots only kill the opposite color
@@ -93,6 +96,7 @@ export function makeGame(wave = 0) {
         end: null, phase: 'banner', phaseT: CFG.banner, pending: null,
         events: [], shots: [], enemyShots: [], storms: [],
         enemies: [], lastVolley: null, kills: 0,
+        chainN: 0, chainColor: null,
         nextDiveAt: 30, nextCol: 0, noscan: false,
         player: { x: CFG.pStartX, y: CFG.pStartY, pol: L, state: 'alive', deadT: 0, cool: 0, invuln: 60 },
     }
@@ -225,9 +229,18 @@ function killEnemy(gs, e, via) {
     const diving = e.state === 'dive'
     e.state = 'dead'
     gs.kills++
-    const pts = CFG.score[e.kind] + (diving ? CFG.scoreDive[e.kind] || 0 : 0) + (via === 'nova' ? 20 : 0)
+    // CHAIN (Ikaruga's engine of mastery): consecutive kills of the SAME
+    // colour compound the score — base x min(chainN, chainMultCap). An
+    // opposite-colour kill re-anchors the chain at 1 in the NEW colour; the
+    // chain has no timer, it lives until the colour or the pilot changes.
+    // A nova that wipes a mixed board pays this law too: the chain ends at
+    // the last colour's run, so the panic button has a score cost.
+    if (gs.chainN > 0 && gs.chainColor === e.color) gs.chainN++
+    else { gs.chainN = 1; gs.chainColor = e.color }
+    const mult = Math.min(gs.chainN, CFG.chainMultCap)
+    const pts = (CFG.score[e.kind] + (diving ? CFG.scoreDive[e.kind] || 0 : 0) + (via === 'nova' ? 20 : 0)) * mult
     gs.score += pts
-    ev(gs, { type: 'kill', id: e.id, kind: e.kind, color: e.color, x: e.x, y: e.y, pts })
+    ev(gs, { type: 'kill', id: e.id, kind: e.kind, color: e.color, x: e.x, y: e.y, pts, chain: gs.chainN, chainColor: gs.chainColor })
 }
 
 function hurtPlayer(gs, cause) {
@@ -237,7 +250,9 @@ function hurtPlayer(gs, cause) {
     p.deadT = CFG.deadT
     gs.lives--
     gs.charge = 0
-    ev(gs, { type: 'death', cause, x: p.x, y: p.y })
+    const hadChain = gs.chainN >= 2 // the toast tells the pilot what the death cost
+    gs.chainN = 0; gs.chainColor = null // a dead pilot banks nothing
+    ev(gs, { type: 'death', cause, x: p.x, y: p.y, chainLost: hadChain })
 }
 
 function endStage(gs, reason) {
@@ -466,6 +481,7 @@ export function step(gs, input = {}) {
         // the clock does NOT wipe the fleet — stalling is not a tactic.
         // A stranded pilot pays a life and re-faces the stage.
         gs.lives--
+        gs.chainN = 0; gs.chainColor = null // the clock breaks the chain too
         ev(gs, { type: 'timeout', lives: gs.lives })
         endStage(gs, gs.lives > 0 ? 'retry' : 'dead')
     }
@@ -488,7 +504,8 @@ export function freeze(gs) {
         n: [gs.tick, gs.pt, gs.timeLeft, gs.score, gs.lives, gs.charge, gs.kills,
             gs.wallIdx, gs.stormIdx, gs.nextDiveAt, gs.nextCol,
             gs.lastVolley ? gs.lastVolley.tick : -1, gs.lastVolley ? (gs.lastVolley.color === L ? 0 : 1) : 2,
-            gs.wave, gs.phase === 'play' ? 1 : 0],
+            gs.wave, gs.phase === 'play' ? 1 : 0,
+            gs.chainN, gs.chainColor === L ? 0 : gs.chainColor === D ? 1 : 2],
         p: [gs.player.x, gs.player.y, gs.player.cool, PSTATE[gs.player.state], gs.player.invuln, gs.player.deadT, gs.player.pol === L ? 0 : 1],
         e: gs.enemies.map((e) => [e.x, e.y, e.uT, SIDX.indexOf(e.state), e.fired ? 1 : 0, e.nextShot || 0, e.alt === L ? 0 : 1, e.nextRing || 0, e.nextFan || 0, e.gap || 0, e.quota ? e.quota.L : 0, e.quota ? e.quota.D : 0, e.hp, e.shell === L ? 0 : 1]),
         s: gs.shots.map((b) => ({ ...b })),
@@ -501,12 +518,13 @@ export function freeze(gs) {
 }
 
 export function thaw(gs, f) {
-    const [tick, pt, timeLeft, score, lives, charge, kills, wallIdx, stormIdx, nextDiveAt, nextCol, lvt, lvc, wave, wasPlay] = f.n
+    const [tick, pt, timeLeft, score, lives, charge, kills, wallIdx, stormIdx, nextDiveAt, nextCol, lvt, lvc, wave, wasPlay, chainN, chainC] = f.n
     gs.tick = tick; gs.pt = pt; gs.timeLeft = timeLeft; gs.score = score; gs.lives = lives
     gs.charge = charge; gs.kills = kills; gs.wallIdx = wallIdx; gs.stormIdx = stormIdx
     gs.nextDiveAt = nextDiveAt; gs.nextCol = nextCol
     gs.lastVolley = lvc === 2 ? null : { color: lvc === 0 ? L : D, tick: lvt }
     gs.wave = wave
+    gs.chainN = chainN; gs.chainColor = chainC === 0 ? L : chainC === 1 ? D : null
     // a hypothetical stage clear must never leak into the real game:
     // phase and pending are the last two numbers, and they lie together
     gs.pending = null
@@ -570,7 +588,7 @@ export function stateHash(gs) {
         gs.phase === 'play' ? 1 : 0, gs.player.x, gs.player.y,
         PSTATE[gs.player.state], gs.player.pol === L ? 0 : 1,
         gs.lastVolley ? gs.lastVolley.tick : -1, gs.lastVolley ? (gs.lastVolley.color === L ? 0 : 1) : 2,
-        gs.wallIdx, gs.stormIdx]
+        gs.wallIdx, gs.stormIdx, gs.chainN, gs.chainColor === L ? 0 : gs.chainColor === D ? 1 : 2]
     for (const e of gs.enemies) {
         nums.push(SIDX.indexOf(e.state), Math.round(e.x * 8), Math.round(e.y * 8), e.hp,
             e.kind === 'core' ? e.quota.L * 8 + e.quota.D : 0, e.kind === 'core' ? (e.shell === L ? 1 : 0) : 0)
