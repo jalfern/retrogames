@@ -4103,21 +4103,26 @@ import { armRival, makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, 
             (() => { const p = Object.freeze({ score: 1150, letters: 3 }); const r = Object.freeze({ score: 1000, letters: 1 })
                 const a = raceDelta(p, r); const b = raceDelta(p, r)
                 return a.lead === 'AHEAD' && b.lead === 'AHEAD' && a.scoreDelta === b.scoreDelta && a.lettersDelta === b.lettersDelta })())
-        // MUT=racedelta flips the up-arrow down — the flattery law sees red.
-        const DT = (rd) => { const t = raceReadText(rd); return MUT === 'racedelta' ? t.replace('\u25b2', '\u25bc') : t }
-        ok('#3941 raceReadText: money first — the word with an L on a money tie, a dead heat says so',
-            DT({ scoreDelta: 150, lettersDelta: 2, lead: 'AHEAD' }) === '\u25b2+150' &&
-            DT({ scoreDelta: -80, lettersDelta: -1, lead: 'BEHIND' }) === '\u25bc-80' &&
-            DT({ scoreDelta: 0, lettersDelta: 1, lead: 'AHEAD' }) === '\u25b2+1L' &&
-            DT({ scoreDelta: 0, lettersDelta: -2, lead: 'BEHIND' }) === '\u25bc-2L' &&
-            DT({ scoreDelta: 0, lettersDelta: 0, lead: 'EVEN' }) === '=EVEN')
+        // MUT=racedelta flips AHEAD ↔ BEHIND — the flattery law sees red.
+        const DT = (rd) => {
+            const t = raceReadText(rd)
+            if (MUT !== 'racedelta') return t
+            if (rd.lead === 'EVEN') return '150 AHEAD'
+            return t.replace(rd.lead === 'AHEAD' ? 'AHEAD' : 'BEHIND', rd.lead === 'AHEAD' ? 'BEHIND' : 'AHEAD')
+        }
+        ok('#3941 raceReadText: money first — the word on a money tie, a dead heat says so (#10633 plain words)',
+            DT({ scoreDelta: 150, lettersDelta: 2, lead: 'AHEAD' }) === '150 AHEAD' &&
+            DT({ scoreDelta: -80, lettersDelta: -1, lead: 'BEHIND' }) === '80 BEHIND' &&
+            DT({ scoreDelta: 0, lettersDelta: 1, lead: 'AHEAD' }) === '1 LETTER AHEAD' &&
+            DT({ scoreDelta: 0, lettersDelta: -2, lead: 'BEHIND' }) === '2 LETTERS BEHIND' &&
+            DT({ scoreDelta: 0, lettersDelta: 0, lead: 'EVEN' }) === 'EVEN')
         ok('#3941 raceDelta × raceReadText: the text says what the read is — on every lead, every axis',
             (() => { let all = true
                 for (const ps of [0, 900, 1000, 1100]) for (const rs of [0, 900, 1000, 1100])
                     for (const pl of [0, 2, 5]) for (const rl of [0, 2, 5]) {
                         const rd = D(ps, pl, rs, rl); const t = raceReadText(rd)
-                        all = all && (rd.lead === 'EVEN' ? t === '=EVEN'
-                            : rd.lead === 'AHEAD' ? t.startsWith('\u25b2+') : t.startsWith('\u25bc-'))
+                        all = all && (rd.lead === 'EVEN' ? t === 'EVEN'
+                            : rd.lead === 'AHEAD' ? t.endsWith(' AHEAD') : t.endsWith(' BEHIND'))
                     }
                 return all })())
     }
@@ -4742,7 +4747,7 @@ import { flowGift, FLOW_GIFT } from '../src/games/GrindCity/flow.js'
         (cabG.match(/data-q="flow-gift"/g) || []).length === 1 &&
         /result\.flowGift > 0 && <div data-q="flow-gift"/.test(cabG) &&
         /result\.flowKeptTier === 3 \? '#ff4d4d' : result\.flowKeptTier === 2 \? '#ff8a3d' : '#ffd35e'/.test(cabG) &&
-        /FLOW \{FLOW_TIERS\[result\.flowKeptTier\]/.test(cabG) &&
+        /YOUR FLOW HELD \{FLOW_TIERS\[result\.flowKeptTier\]/.test(cabG) &&
         // the gift + kept byte in BOTH contract states (additive keys — count 2)
         (cabG.match(/peak: flowPeakTier, gift: flowGiftKept\(flowHolds\)/g) || []).length === 2 &&
         // the sim never learns the gift: no gift vocabulary reaches sim.js
@@ -4915,7 +4920,7 @@ import { flowKeepStep, flowKeptTier, FLOW_KEEP_AT } from '../src/games/GrindCity
         /const gb = bankGems\(shop, pendingResult\.gems \+ flowGiftN\)/.test(cabK) &&
         // the over card says the KEPT tier out loud, in the chip's colours
         /result\.flowKeptTier === 3 \? '#ff4d4d' : result\.flowKeptTier === 2 \? '#ff8a3d' : '#ffd35e'/.test(cabK) &&
-        /FLOW \{FLOW_TIERS\[result\.flowKeptTier\]/.test(cabK) &&
+        /YOUR FLOW HELD \{FLOW_TIERS\[result\.flowKeptTier\]/.test(cabK) &&
         // the kept byte in BOTH contract states (additive keys — count is 2)
         (cabK.match(/kept: flowKeptTier\(flowHolds\), /g) || []).length === 2 &&
         // the sim never learns the keep: no keep vocabulary reaches sim.js

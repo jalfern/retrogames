@@ -5214,8 +5214,8 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     }
                     const { pace } = paceReads()
                     el.textContent = ghostSim.done
-                        ? `RIVAL \u2713 ${ghostSim.score}`
-                        : `RIVAL ${ghostSim.score} \u00b7 ${rl}/5${close ? ' \u00b7 CLOSE' : ''} \u00b7 ${raceReadText(rd)}${pace ? ` \u00b7 ${pace.word}` : ''}`
+                        ? `RIVAL FINISHED \u00b7 ${ghostSim.score}`
+                        : `RIVAL ${ghostSim.score} \u00b7 LETTERS ${rl}/5${close ? ' \u00b7 CLOSE' : ''} \u00b7 ${raceReadText(rd)}${pace ? ` \u00b7 ${pace.word}` : ''}`
                     el.style.color = !rd ? '#ff9de2' : rd.lead === 'AHEAD' ? '#7dffb0' : rd.lead === 'BEHIND' ? '#ff6b6b' : '#ff9de2'
                     el.style.borderColor = !rd ? 'rgba(255,157,226,.6)' : rd.lead === 'AHEAD' ? 'rgba(125,255,176,.6)' : rd.lead === 'BEHIND' ? 'rgba(255,107,107,.6)' : 'rgba(255,157,226,.6)'
                     // #10455 — the rival chip rides the pause ledger; the race's
@@ -5446,7 +5446,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 const prog75 = st.objProgress && st.objProgress.need > 1 ? ` ${st.objProgress.have}/${st.objProgress.need}` : ''
                 put75(r75++, goal75 ? `GOAL ${st.chal + 1}/${objs75.length} · ${goal75.short}${prog75}` : `CHALLENGE ✓ ${objs75.length}/${objs75.length}`, 0, goal75 ? '#8fd3ff' : '#ffd35e')
                 if (ghostSim && !attractMode && !replayMode && screenRef.current === 'play') {
-                    put75(r75++, ghostSim.done ? `RIVAL ✓ ${ghostSim.score}` : `RIVAL ${ghostSim.score} · ${Object.keys(ghostSim.letters).length}/5`, 0, '#ff9de2')
+                    put75(r75++, ghostSim.done ? `RIVAL FINISHED · ${ghostSim.score}` : `RIVAL ${ghostSim.score} · LETTERS ${Object.keys(ghostSim.letters).length}/5`, 0, '#ff9de2')
                 }
                 if (nxT) put75(r75++, `NEXT · ${nxT.k}${nxT.d >= 3 ? ` · ${Math.round(nxT.d)} m` : ''}`, 0, nxT.kind === 'gap' ? '#7dffb0' : '#ffd35e')
                 if (st.chain > 0) put75(r75++, `LINE ${st.chainPts}×${st.mult}`, 0, '#ffd35e')
@@ -6925,7 +6925,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             {/* #3941 slice 187 — THE FLOW PAYS: the peak flow tier's
                                 gem gift, the gauge turned gift. The tier wears the
                                 chip's own colour (REDLINE red, HOT orange, WARM gold). */}
-                            {result.flowGift > 0 && <div data-q="flow-gift" className="font-black" style={{ color: result.flowKeptTier === 3 ? '#ff4d4d' : result.flowKeptTier === 2 ? '#ff8a3d' : '#ffd35e' }}>FLOW {FLOW_TIERS[result.flowKeptTier] || ''} +{result.flowGift} ◆</div>}
+                            {result.flowGift > 0 && <div data-q="flow-gift" className="font-black" style={{ color: result.flowKeptTier === 3 ? '#ff4d4d' : result.flowKeptTier === 2 ? '#ff8a3d' : '#ffd35e' }}>YOUR FLOW HELD {FLOW_TIERS[result.flowKeptTier] || ''} — +{result.flowGift} ◆ BANKED</div>}
                             <div className={result.secret ? 'font-bold text-[#7dffb0]' : 'text-white/50'}>{result.secret ? '★ SECRET SPOT FOUND' : '★ SECRET SPOT · HIDDEN IN THE PARK'}</div>
                             {(() => {
                                 const objs = STAGES[result.stage ?? 0]?.objs ?? CHALLENGES

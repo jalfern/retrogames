@@ -106,15 +106,17 @@ export function raceDelta(p, r) {
     return { scoreDelta, lettersDelta, lead }
 }
 
-/** The chip's delta voice (#3941 slice 182): the read as text — money first
- *  (`\u25b2+150` / `\u25bc-80`), the word breaking a money tie (`\u25b2+1L` /
- *  `\u25bc-1L`), and a dead heat saying so (`=EVEN`). The arrows only point
- *  where the facts point: the chip can never flatter the player. */
+/** The chip's delta voice (#3941 slice 182; #10633 — the words a stranger
+ *  reads): the read as plain words — money first (`150 AHEAD` / `80 BEHIND`),
+ *  the word breaking a money tie (`1 LETTER AHEAD` / `2 LETTERS BEHIND`), and
+ *  a dead heat saying so (`EVEN`). The words only point where the facts point:
+ *  the chip can never flatter the player. */
 export function raceReadText(rd) {
-    if (rd.lead === 'EVEN') return '=EVEN'
-    const arrow = rd.lead === 'AHEAD' ? '\u25b2' : '\u25bc'
-    if (rd.scoreDelta !== 0) return `${arrow}${rd.scoreDelta > 0 ? '+' : '-'}${Math.abs(rd.scoreDelta)}`
-    return `${arrow}${rd.lettersDelta > 0 ? '+' : '-'}${Math.abs(rd.lettersDelta)}L`
+    if (rd.lead === 'EVEN') return 'EVEN'
+    const word = rd.lead === 'AHEAD' ? 'AHEAD' : 'BEHIND'
+    if (rd.scoreDelta !== 0) return `${Math.abs(rd.scoreDelta)} ${word}`
+    const n = Math.abs(rd.lettersDelta)
+    return `${n} ${n === 1 ? 'LETTER' : 'LETTERS'} ${word}`
 }
 
 // ── #3941 slice 183 — THE PACE VOICE ───────────────────────────────────────
