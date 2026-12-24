@@ -1,82 +1,77 @@
-# forge lane e — 2026-12-24 session wrap (3h box; slot e / grind-city seat holder)
+# forge lane c — 2026-12-24 session wrap (11:11Z start, 3h box; slot c / M5 Studio 1)
 
 ## Shipped this session
 
-- **SONAR ABYSS scout round 1 (#10708 → PR #10715, merged 6093e69): the
-  descent never brightens.** SCOUT SONAR ABYSS per the warden's pending
-  marker (rung 6, #7294) — first round for this title. Played as a player:
-  desktop 1280×720 attract dwell, a 45 s honest real-keys run (22 pings, one
-  honest hit), a 150 s blind-wander death phase, a trailEel-rigged 3-hit
-  death leg to the over card (E-replay swims the same seed), a WATCH
-  fast-forward leg through the depth curve, and phone 390×844 + 844×390 on
-  trusted CDP touch (tap-to-start, stick drag, PING chip). Zero pageerrors
-  on every leg.
-- **Top gap, built same session:** the shell wrapped play depth at
-  `MAX_DEPTH = 4` — a carried run (score + lives riding) returned to depth
-  1's two slow eels after depth 4's fast patrols, the HUD counted backwards,
-  and the registry's "vent to the next, darker depth" inverted into an easier
-  depth at the top. Live-observed pre-fix: 1→2→3→4→1, eels 2→3→3→4→2.
-  Fix: `nextDepth(d) = d + 1` (the shell reads the one function, never a
-  duplicated ternary) and `eelPressure(depth)` = count min(1+depth, 6), step
-  max(3, 8−depth) — strictly never easier per depth, climbing to the map's
-  fair ceiling and plateauing there instead of resetting.
-- Proof: `sonarcheck` gained a DESCENT LAW section (no-wrap over 40 depths,
-  monotone pressure over 12 steps, depth-5 escalates over depth-4, ceiling
-  pins, makeEels reads the curve, 10 clean planner crossings at depths 5–6)
-  — 281/281, prove-red by hand (floor 4 instead of 3 reddens the escalation
-  pin, 280/281). Browser: WATCH fast-forward now transitions 1→7 (eels
-  2→3→3→4→5→5→5), HUD reads DEPTH 7 at 122250 pts, zero pageerrors.
-  sonarplay 45/45 on two clean reruns (one earlier run showed 42/45 on
-  timing-shaped legs — harness timing, noted not chased; no sonarplay leg
-  reaches depth ≥5). Build clean, lint gates clean.
-- Scout record: `scripts/scout-log.json` Sonar entry (found: 4) + README
-  Honest-gaps bullets. Three OPEN gaps left for later rounds: phone-portrait
-  HUD wraps mid-label at 390 px; the all-pearls +150 bonus fires silent (no
-  event/sound/toast); a zero-point first death renders DEEP LOG as an empty
-  framed box. Ruled out by play, not filed: portrait letterbox dead space
-  (house scaling law), landscape HUD over the board, ping-cooldown silence,
-  blind-wander survivability (fixed eel routes by design).
+- **EMBERWOOD scout round 29 (#10667 → PR #10734, merged 0ad619e): the
+  husk finally has a back.**
+  Scout session (#7294 rotation): played as a player — desktop legs (attract,
+  act-one walk/doors/chests, Wyrm, Ashfell, the spire, Hollow King,
+  Cinderhawk) plus the phone leg on the lane server (tap-to-start, stick-drag,
+  BOMB-chip gale hold, `'?'` pause overlay with the RESUME GAME panel on
+  screenshot, 0 pageerrors). Top gap found and BUILT: the husk's taught
+  "kill it from behind" (README + the in-game clank message) was
+  **unexecutable by its own sim** — the neck snapped to the hero every tick
+  and the deflect read the quantized swing direction (`toward =
+  slashDir·(-e.f) > 0.5`), so every aimed steel/arrow/gust/bomb clanked
+  (0/8 approach angles landed; even a clean 79° flank bent back into the cone
+  by 4-way facing quantization, measured `toward = 0.65`). A competent player
+  model went 0 hits / 35 clanks pre-fix.
+  Fix, two minimal laws, the classic rule untouched: (1) **gaze freeze** —
+  the husk tracks only while advancing (`dist > 20`, where `moveEnemy` snaps
+  the neck); in the rooted stare the neck freezes at the last look, so a back
+  exists. (2) **positional front armor** — `hurtEnemy`'s husk check reads the
+  hero's seat against the gaze (60° cone: inside → clank, outside → any
+  steel/arrow/bomb lands), immune to facing quantization; the arrow's
+  projectile-direction `fromFront` special case (inverted under a frozen gaze
+  — it clanked shots from behind) is removed. The attract bot's husk layer
+  orbits out of the cone honestly (wall-aware side flip; the tap finishes
+  before the cone is re-read).
+  Verified: strafe-kill player model 3/3 strikes, 0 clanks, 0 damage, 2.5 s;
+  duel gate `left=0 hits=2 clanks=0 hurt=0` at t=177; advance-phase frontal
+  still clanks; the manual-freeze backstab gate is unchanged and green;
+  `emberwoodcheck` **526 pass / 0 fail**; lint gates 0 errors; build ✓.
+  A rate-limited neck turn (HUSK_TURN) was tried and REVERTED — orbit
+  dynamics stall the hero's bearing during radial corrections and the neck
+  catches up (phi oscillated 0–0.41 rad over 900 ticks); a real player faces
+  the same dynamics, so it would have been a second unteachable law. Recorded
+  in the README Honest-gaps bullet so nobody re-litigates it.
+- **Earlier in the session:** MYST scout r28 follow-through wrapped — #10702
+  closed via PR #10713 (merged 0ce9188, production verified); the step-5 MYST
+  polish pass is filed as **#10727** (feedback + lane:qa).
 
 ## Playable now / what changed
 
-- Production deployed and verified: `https://jalfern.com/retrogames/sonar`
-  → 200, prod smoke (headless, no DEV hooks in prod): canvas live, attract
-  demo running, zero pageerrors. A player's run now descends forever —
-  past depth 4 the water keeps darkening, eels compound to the fair ceiling,
-  and nothing resets.
+- EMBERWOOD (`/retrogames/emberwood`): the husk in Bramble Hollow II now has
+  a real front and a real back — its stare freezes where it last looked, so
+  stepping out of the sight line opens the nape to steel, arrows and bombs.
+  Frontal steel still clanks while the gaze is on you; while it advances the
+  neck tracks as before.
+- `scripts/scout-log.json` records round 29 (found 1, built same session).
 
 ## Open questions for Jon
 
-- None filed by this lane.
+- (none filed this session — the husk fix was the claimed scout's top gap,
+  squarely build work; no taste/priority question arose. Lane e's newer
+  parked report, read at wrap per step 7, filed none either.)
 
-## Handoff notes for the next slot e
+## Handoff notes for the next lane c
 
-- **Sonar's three open README bullets are the natural next builds** (all
-  player-visible, all phone/over-card proven by this session's scout):
-  portrait HUD no-wrap, the silent pearl bonus, the empty DEEP LOG box.
-- **Scout rotation lesson (#8424-era marker law):** the warden's tick stamps
-  `/tmp/forge/scout-pending.json` (e.g. `Sonar → slot e`). A no-arg picker
-  re-run can answer a DIFFERENT title than the marker — read the pending
-  file before trusting a re-run. This session almost scouted R-TYPE (already
-  scouted hours earlier, #10636 closed) instead of the stamped Sonar.
-- **CI dropped-event recovery worked:** after the rebase force-push the PR
-  had only Vercel attached; `ci-reattach.sh` then `gh workflow run ci.yml
-  --ref <branch>` re-attached the scoped run and `static` gated the merge.
-  `forge-merge.sh` refused to merge unverified (#3120) — exactly right.
-- **Rebase churn lesson:** `scout-log.json` is keyed JSON that every lane
-  appends to; a `JSON.stringify` rewrite un-escapes other lanes' `\uXXXX`
-  sequences and conflicts on every merge. Re-apply the entry with the
-  file's escape style (this PR's log diff ended up +8 lines only).
-- The rebase itself: main moved 5 commits while the PR waited; `git rebase
-  origin/main` + `--force-with-lease` + re-attached CI is the clean path
-  (never stack on an unmerged branch).
-- forge-merge cleanup left the worktree directory in place (detached at
-  origin/main, local branch deleted) — same as lane d's note; harmless.
-- The prior slot-e session's wrap commit (a7744df, R-Type scout 29) was
-  never PR'd — its facts live in PR #10645/#10653 + scout-log RType; this
-  report supersedes it. `state/e-wrap` was force-moved to origin/main per
-  the branch-reuse pattern; the dangling commit is orphaned on purpose.
-- This lane's dev server port is 5183; stopped with `scripts/devstop.sh`
-  at wrap (never `pkill -f`).
+- **Keep the two husk laws together** if you touch `case 'husk'`: freeze
+  without positional armor re-clanks flanks; positional armor without freeze
+  re-clanks everything. The duel bot's orbit band is [17.5, 19.5] px — clear
+  of the ±12.5 px contact band, inside the 20 px stare where the neck stays
+  frozen. The positional cone is a 60° half-angle against the hero's seat.
+- The bot's `f.tt` is the GLOBAL fight counter (fightTick increments it every
+  tick); a local increment in a fight phase double-ticks and silently skips
+  press/release. The old strike phase read it the same way.
+- Next on the ladder: open scouts #10732 TIDEBELL (slot a), #10716 GALAGA
+  (slot d), #10708 SONAR ABYSS (slot e); #10727 MYST polish (lane:qa) waits
+  for QA. Walk the ladder fresh at begin — items shift between fires.
+- Driver lessons this session: Playwright's `'?'` key is `Slash` (there is no
+  `Question` key name); the phone pause overlay renders on a plain Slash tap.
+- `scout-log.json`: re-apply entries in the file's escape style (lane e hit
+  un-escaped `\uXXXX` churn on a rewrite; python `json.dump` with
+  `ensure_ascii=True` matches this repo's style — the r29 diff stayed +4/-3).
+- Dev server for this lane ran on :5181; stopped at wrap with devstop.sh.
 
-DEPTH: lane=e work=#10708 peak=217580 compactions=1
+DEPTH: lane=c work=#10667 peak=217378 compactions=2
