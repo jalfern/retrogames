@@ -104,9 +104,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-23T22:00:00Z",
+    "last": "2026-12-24T02:20:00Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 25, #10484, slot d): played as a player - attract dwell + tick motion, desktop town walk, FERN HOLLOW slash burst, bomb cracked ck-00, bow draw cue + loose on real keys, gale sealed v-3b (HUD VENTS BREATHING 3->2), four boss lairs + a 12-screen tour, pause pager all four pages, death->rise at the dungeon entrance, save->reload->CONTINUE, phone 390x844 + 844x390 on real CDP touch (tap-to-start, fixed-stick walk vector, ACT tap slash, ACT 900ms hold charges the draw cue and the release looses - the #10396 law holds -, BOMB/POTION chips, pause button + pager); zero pageerrors on every leg. found 1 - the vent rooms' doorstep: an open vent breathes once a second inside 22px and HOLLOW SPIRE III's entry row lands the hero 20px from v-3c, so arrival cost hearts (3->1 in ~1.4 s live; the spore burst is the tell and arrives after the heart) - the #7392 boss-door entry grace had no vent-room counterpart; BUILT same session (spawnRoom arms every open vent's breath to 60 ticks on spawn and on continue; emberwoodcheck gates the entry grace + the tick-60 bite + the continue round-trip, proved able to fail). ruled out by play: the shop-talk miss was the scout's own probe (it stepped onto the keeper's tile, so the facing target read one tile past him), the Fern Hollow slash burst landing nothing is the sprig's dormant-until-34px law (#10139 adjudicated), phone HUD and pad legible in both orientations, pause-over-death resumes to the death card, continue resumes the saved room alive.",
+    "note": "scout (SCOUT EMBERWOOD round 26, #10576, slot c): played as a player - attract cycle with the proof-route bot behind the card, town walk on real keys, elder audience (potion lands), shop panel opened at the keeper's live tile and bought on real keys (500->480), 25-screen goto tour with a frame each, slash arc live at +70ms with hit-flash, blind flail in the hollow (three cinderlings + a bat killed a kitless hero in 6s), Maw lair under arrow+steel, Cinderhawk roost at three clocks, phone 390x844 + 844x390 real CDP touch (tap-to-start, stick drag, ACT 900ms hold draw fill 1 locked + release looses, BOMB/POTION chips, pause); zero pageerrors. found 1 - the trade prompt's lie: the HUD 'A — TRADE' showed inside a flat 26px any-direction band while the press trades with the facing-tile shop npc (npcNear tier-1, 14px) or any shop npc inside 24px (tier-2 any-side catch, #994) - measured live (prompt in DOM, shop false after the press on the same frame at d=25.8 facing away); the keeper's NPC_HALT 44px means he is not drifting inside the band, so the lie was the 24-26 ring where prompt and press disagree. BUILT same session (sim.js exports tradeNpc - the press's own predicate, requires-gated - and the HUD prompt asks it; emberwoodcheck gates both halves in node and in a Chrome leg, proved able to fail). ruled out by play: the dark-room stone grid is the lantern pool (render.js), the tuskroot's green band is its mossy mane sprite (no HP bars anywhere), cave water torch law holds, the wyrm's tail plates read, snowline/cliffs read per the look page, phone pad + chips hold both orientations.",
     "issues": [
       "#9799",
       "#10059",
@@ -117,7 +117,8 @@
       "#10339",
       "#10370",
       "#10396",
-      "#10484"
+      "#10484",
+      "#10576"
     ]
   },
   "GrindCity": {

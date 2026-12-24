@@ -475,6 +475,18 @@ export function interactTarget(sim) {
     return null
 }
 
+// #10576 scout round 26: ONE law for the trade beat, read by both sides. The
+// press trades with the facing-tile shop npc (npcNear's 14px window on the
+// tile 0.9*TS ahead of the hero, requires-gated); the HUD's "A — TRADE" prompt
+// used to be a separate 26px any-direction proximity, so a player inside that
+// band facing away from the keeper was promised a trade and got a slash clank
+// (measured live: prompt in the DOM, shop false after the press). The prompt
+// now asks the press's own predicate: it shows exactly when A would trade.
+export function tradeNpc(sim) {
+    const t = interactTarget(sim)
+    return t && t.kind === 'npc' && t.npc.kind === 'shop' ? t.npc : null
+}
+
 function primaryAction(sim) {
     const h = sim.hero
     const t = interactTarget(sim)
