@@ -217,7 +217,14 @@ chip and stick-up jump), zero page errors. Held against Sonic the Hedgehog
   the runner into the ball that keeps speed and is the only grounded way to
   blow a patrol drone away — but the pause controls list (the reference a
   player actually opens) never mentions it, and nothing in-run teaches the
-  stomp when the first patrol threatens. OPEN.
+  stomp when the first patrol threatens. BUILT (#10812): the bullet
+  under-called it — ↓ was never WIRED at all: no input path carried `down`
+  into the sim (keyboard, virtual pad and contract alike), so the ball was
+  dead for every real input and the ball painter was unreachable code. Wired
+  on all three paths, taught in-run once per run at the first patrol threat
+  (a pulsing chip rides above the patrol, the toast names the verb, the kill
+  answers the cue, a death re-arms it), and the controls list now carries the
+  roll.
 - **Every sector reuses the same two drone shapes.** Patrol + hover, all
   three zones; the original gives each zone its own enemy family. Zones 2–3
   change palette and tempo, not threat shape. OPEN.

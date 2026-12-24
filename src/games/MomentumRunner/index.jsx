@@ -30,6 +30,11 @@ import {
 
 const SIM_MS = 1000 / 60
 const JUMP_KEYS = ['Space', 'KeyZ', 'ArrowUp']
+// #10812 roll-teach: the first patrol threat opens the cue window — the chip
+// rides above the patrol for ROLL_CUE_TICKS sim ticks (2.5 s), once per run,
+// re-armed by a death and answered by the kill itself.
+const ROLL_CUE_AHEAD = 420
+const ROLL_CUE_TICKS = 150
 // the run clock: world ticks -> M:SS. The original's HUD triad is SCORE / TIME /
 // RINGS; this shelf carried the other two and not the clock, while the gate
 // bonus itself is scored on ticks (#10785 scout round 1).
@@ -590,7 +595,10 @@ const MomentumGame = () => {
         let musicOn = false, musicZone = -1
         let contractSeed = 0
         let cprev = {}
-        const keys = { left: false, right: false }
+        const keys = { left: false, right: false, down: false }
+        // #10812 roll-teach state: T counts the chip down, Done gates it to one
+        // cue per run, Zone/Drone pin the chip to the patrol that threatened.
+        let rollCueT = 0, rollCueDone = false, rollCueZone = -1, rollCueDrone = -1
         let jumpEdge = false, jumpCut = false
         // #1637 WATCH — seat planRun() at the LIVE runner (the same clone-and-plan
         // PROGNOSIS runs). The sim is deterministic and runnercheck replays these
@@ -710,12 +718,12 @@ const MomentumGame = () => {
                 else if (e.type === 'spring') { audioController.playSweep(300, 1100, 0.24, 'sawtooth', 0.08); burst(e.x, gs.p.y, 8, '#ff9f43') }
                 else if (e.type === 'loop') { audioController.playSweep(400, 1400, 0.5, 'square', 0.08); say('LOOP! +500') }
                 else if (e.type === 'hit') { audioController.playNoise(0.16, 0.09); audioController.playSweep(240, 90, 0.2, 'sawtooth', 0.07); shake = 8; burst(gs.p.x, gs.p.y - BODY_R, 10, '#ff5a5a') }
-                else if (e.type === 'drone') { audioController.playNoise(0.12, 0.08); audioController.playSweep(900, 200, 0.18, 'square', 0.06); burst(e.x, e.y, 12, '#7df9ff'); say('DRONE DOWN +200') }
+                else if (e.type === 'drone') { audioController.playNoise(0.12, 0.08); audioController.playSweep(900, 200, 0.18, 'square', 0.06); burst(e.x, e.y, 12, '#7df9ff'); say('DRONE DOWN +200'); rollCueT = 0 } // #10812 the kill answers the cue — the chip dies with the drone
                 else if (e.type === 'crash') { audioController.playNoise(0.2, 0.1); shake = 10; say('TOO SLOW!') }
                 else if (e.type === 'wall') { audioController.playNoise(0.14, 0.08); audioController.playSweep(200, 70, 0.25, 'sawtooth', 0.07); shake = 6; burst(e.x, gs.p.y - BODY_R, 8, '#8fa3b8') }
                 else if (e.type === 'save') { audioController.playTone(880, 0.12, 'sine', 0.06); audioController.playTone(1320, 0.18, 'sine', 0.05); say('CHECKPOINT') }
                 else if (e.type === 'die') audioController.playDeath()
-                else if (e.type === 'respawn') { audioController.playSweep(220, 700, 0.4, 'triangle', 0.07); audioController.startMusic(RUNNER_BEDS[gs.zone]); say('BACK TO CHECKPOINT') }
+                else if (e.type === 'respawn') { audioController.playSweep(220, 700, 0.4, 'triangle', 0.07); audioController.startMusic(RUNNER_BEDS[gs.zone]); say('BACK TO CHECKPOINT'); rollCueDone = false; rollCueT = 0 } // #10812 a death re-arms the teach
                 else if (e.type === 'tally') { tallyAnim = { time: e.time, rings: e.rings, t: 0 }; say(`SECTOR CLEAR +${e.time + e.rings}`); burst(gs.p.x, gs.p.y - BODY_R, 12, '#ffd23f') }
                 else if (e.type === 'goal') { audioController.playSweep(660, 1760, 0.5, 'square', 0.09) }
             }
@@ -751,10 +759,29 @@ const MomentumGame = () => {
             const before = gs.ev.length
             const inp = watchingRef.current && watchPlan
                 ? (watchI < watchPlan.length ? watchPlan[watchI++] : { right: true }) // #1637 the proven line, tick for tick
-                : { right: keys.right, left: keys.left, jumpEdge, jumpCut }
+                : { right: keys.right, left: keys.left, jumpEdge, jumpCut, down: keys.down }
             step(gs, inp)
             maybeEnterLoop(gs)
             handleEvents(gs.ev.slice(before))
+            // #10812 roll-teach: the ball was always in the sim (down while
+            // moving) but no input path ever carried it and nothing in-run
+            // showed the verb. The first patrol of a run is the moment it
+            // matters — one cue per run, re-armed by a death (a death teaches
+            // nothing you did not act on), answered by the kill itself.
+            if (!watchingRef.current && !rollCueDone && !gs.end && gs.p.mode === 'track' && !gs.p.rolling) {
+                const dz = ZONES[gs.zone].drones || []
+                for (let i = 0; i < dz.length; i++) {
+                    if (dz[i].kind !== 'patrol' || gs.droneDown.has(gs.zone * 100 + i)) continue
+                    const ahead = dronePos(gs, i).x - gs.p.x
+                    if (ahead > 30 && ahead < ROLL_CUE_AHEAD) {
+                        rollCueDone = true; rollCueT = ROLL_CUE_TICKS
+                        rollCueZone = gs.zone; rollCueDrone = i
+                        say('ROLL (↓) — DRONE DOWN')
+                        break
+                    }
+                }
+            }
+            if (rollCueT > 0) rollCueT--
             climbWatch()
             jumpEdge = false; jumpCut = false
             hist.push([gs.tick, Math.round(gs.p.x), Math.round(gs.p.y), gs.p.mode, Math.round(gs.p.s), gs.rings, gs.deaths, gs.end ? 1 : 0])
@@ -1325,6 +1352,37 @@ const MomentumGame = () => {
                 ctx.beginPath(); ctx.moveTo(px - (r + 4) * Math.cos(rot), py - r * 0.75 - 2 * Math.sin(rot)); ctx.lineTo(px + (r + 4) * Math.cos(rot), py - r * 0.75 + 2 * Math.sin(rot)); ctx.stroke()
             }
 
+            // #10812: the roll-teach chip — rides above the patrol that
+            // threatened, in the HUD's own chip language (dark slab, cyan rim,
+            // pulse) with a pointer down to the threat. It dies with the drone
+            // (the cue answers the action) or when the window closes; a dead
+            // patrol never wears it.
+            if (rollCueT > 0 && rollCueZone === gs.zone && !gs.droneDown.has(gs.zone * 100 + rollCueDrone)) {
+                const dc = dronePos(gs, rollCueDrone)
+                const cpx = dc.x - dx0, cpy = dc.y - dy0
+                if (cpx > -60 && cpx < VIEW_W + 60) {
+                    const pulse = 0.55 + 0.45 * Math.sin(tick * 0.22)
+                    const cw = 66, chh = 22, ccx = cpx - cw / 2, ccy = cpy - DRONE_R - 36
+                    ctx.save()
+                    ctx.globalAlpha = Math.min(1, rollCueT / 30)
+                    ctx.fillStyle = 'rgba(3,8,16,0.82)'
+                    ctx.strokeStyle = `rgba(102,246,255,${(0.45 + 0.5 * pulse).toFixed(3)})`
+                    ctx.lineWidth = 1.5
+                    ctx.fillRect(ccx, ccy, cw, chh)
+                    ctx.strokeRect(ccx, ccy, cw, chh)
+                    ctx.beginPath()
+                    ctx.moveTo(cpx - 5, ccy + chh); ctx.lineTo(cpx + 5, ccy + chh); ctx.lineTo(cpx, ccy + chh + 7)
+                    ctx.closePath()
+                    ctx.fillStyle = `rgba(102,246,255,${(0.3 + 0.4 * pulse).toFixed(3)})`
+                    ctx.fill()
+                    ctx.fillStyle = '#aef6ff'
+                    ctx.font = '700 13px monospace'
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+                    ctx.fillText('↓ ROLL', cpx, ccy + chh / 2 + 0.5)
+                    ctx.restore()
+                }
+            }
+
             // ---- afterimages, then the hero ----
             const spdNow = p.mode === 'air' ? Math.hypot(p.vx, p.vy) : Math.abs(p.s || 0)
             ensureWhoosh()
@@ -1567,6 +1625,7 @@ const MomentumGame = () => {
             gs = makeGame()
             evLog.length = 0; parts.length = 0; trail.length = 0; sashHist.length = 0
             watchingRef.current = false; setWatching(false); watchPlan = null // #1637 a new run starts in your hands
+            rollCueDone = false; rollCueT = 0; rollCueZone = -1 // #10812 a fresh run teaches again
             setMode('play')
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
@@ -1590,14 +1649,16 @@ const MomentumGame = () => {
             if (watchingRef.current && isTakeoverKey(e)) releaseWatch()
             if (e.code === 'ArrowLeft') keys.left = true
             if (e.code === 'ArrowRight') keys.right = true
+            if (e.code === 'ArrowDown') keys.down = true // #10812 the roll — the sim always had it, no input ever carried it
             if (JUMP_KEYS.includes(e.code)) jumpEdge = true
         }
         const onUp = (e) => {
             if (e.code === 'ArrowLeft') keys.left = false
             if (e.code === 'ArrowRight') keys.right = false
+            if (e.code === 'ArrowDown') keys.down = false
             if (JUMP_KEYS.includes(e.code) && gs.p.mode === 'air') jumpCut = true
         }
-        const onBlur = () => { keys.left = keys.right = false }
+        const onBlur = () => { keys.left = keys.right = keys.down = false }
         const onPointer = () => {
             const sc = screenRef.current
             if (sc === 'attract') startPlay()
@@ -1630,6 +1691,7 @@ const MomentumGame = () => {
                         screen: screenRef.current, tick: gs.tick, zone: gs.zone, zoneName: ZONES[gs.zone].name,
                         x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, mode: p.mode,
                         rolling: !!p.rolling,
+                        rollCue: rollCueT > 0, rollCueDone, // #10812 the teach cue's state
                         vx: Math.round(p.vx || 0), vy: Math.round(p.vy || 0), s: Math.round(p.s || 0),
                         cam: c,
                         // THE screen pixel the hero is painted at (screen = world - cam)
@@ -1690,7 +1752,7 @@ const MomentumGame = () => {
             })
             exposeGame({
                 id: 'momentum',
-                buttons: ['left', 'right', 'up', 'a'],
+                buttons: ['left', 'right', 'up', 'a', 'down'], // #10812 the roll is a real pad button now
                 reset: (seed) => {
                     contractSeed = seed >>> 0
                     gs = makeGame()
@@ -1700,8 +1762,9 @@ const MomentumGame = () => {
                     sashHist.length = 0
                     hist.length = 0
                     cprev = {}
-                    keys.left = keys.right = false
+                    keys.left = keys.right = keys.down = false
                     jumpEdge = jumpCut = false
+                    rollCueDone = false; rollCueT = 0; rollCueZone = -1 // #10812
                     demoAt = 0
                     shake = 0
                     setMode('play')
@@ -1714,6 +1777,7 @@ const MomentumGame = () => {
                         right: !!pad.right, left: !!pad.left,
                         jumpEdge: aNow && !(cprev.a || cprev.up),
                         jumpCut: !aNow && (cprev.a || cprev.up) && gs.p.mode === 'air',
+                        down: !!pad.down, // #10812 the contract carries the roll like every other pad field
                     })
                     maybeEnterLoop(gs)
                     handleEvents(gs.ev.slice(before))

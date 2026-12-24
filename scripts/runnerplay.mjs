@@ -226,6 +226,57 @@ await wait(400)
     r.check('rolling through a ring cluster collects rings (real keys)', rings > 0 && ev > 0, `rings=${rings} ringEvents=${ev}`)
 }
 
+// ---- #10812: the roll is wired and taught — real ArrowDown, real patrol ----
+{
+    // A fresh run per pin: __game.reset re-arms the teach cue and clears the
+    // keys, so no pin inherits another's state.
+    const freshRun = async (x, v) => {
+        await page.evaluate(([tx, tv]) => { window.__game.reset(0); window.__runnerTest.teleport(tx); window.__runnerTest.setSpeed(tv) }, [x, v])
+        await wait(80)
+    }
+    // 1. THE KEY IS WIRED: the sim always had the ball (down while moving),
+    //    but no input path carried it — a real ArrowDown held while moving
+    //    must curl the body, and release must stand it back up. Pre-fix this
+    //    fails: rolling never became true for any real key.
+    await freshRun(300, 300)
+    await page.keyboard.down('ArrowRight')
+    await page.keyboard.down('ArrowDown')
+    let rolled = false
+    for (let i = 0; i < 30; i++) { if ((await probe()).rolling) { rolled = true; break } await wait(15) }
+    await page.keyboard.up('ArrowDown')
+    await page.keyboard.up('ArrowRight')
+    let stood = false
+    for (let i = 0; i < 30; i++) { if (!(await probe()).rolling) { stood = true; break } await wait(15) }
+    r.check('a real ArrowDown rolls the runner (the key is wired), release stands up',
+        rolled && stood, `rolled=${rolled} stood=${stood}`)
+
+    // 2. THE TEACH: a fresh run approaching the first patrol must raise the
+    //    cue — once per run (rollCueDone), chip riding above the threat.
+    await freshRun(600, 260)
+    await page.keyboard.down('ArrowRight')
+    let cue = false
+    for (let i = 0; i < 60; i++) { if ((await probe()).rollCue) { cue = true; break } await wait(15) }
+    const cueDone = (await probe()).rollCueDone
+    await page.keyboard.up('ArrowRight')
+    r.check('the first patrol threat raises the roll-teach cue (once per run)',
+        cue && cueDone, `cue=${cue} done=${cueDone}`)
+
+    // 3. THE PROMISE: the bullet's own claim through real keys — the cue is
+    //    up, the player rolls into the patrol and blows it away (+200, DRONE
+    //    DOWN), and the kill answers the cue (the chip is gone).
+    await freshRun(600, 260)
+    await page.keyboard.down('ArrowRight')
+    for (let i = 0; i < 60; i++) { if ((await probe()).rollCue) break; await wait(15) }
+    await page.keyboard.down('ArrowDown')
+    let killed = false
+    for (let i = 0; i < 90; i++) { const q = await probe(); if (q.evLog.some(e => e.type === 'drone')) { killed = true; break } await wait(15) }
+    await page.keyboard.up('ArrowDown')
+    await page.keyboard.up('ArrowRight')
+    const kq = await probe()
+    r.check('rolling into the first patrol blows it away and the kill answers the cue',
+        killed && kq.score >= 200 && !kq.rollCue, `killed=${killed} score=${kq.score} cue=${kq.rollCue}`)
+}
+
 // ---- the totem remembers: save, then a pit death returns you there ----
 {
     await page.evaluate(() => { window.__runnerTest.teleport(1780); window.__runnerTest.setSpeed(300) })
