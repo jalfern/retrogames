@@ -67,7 +67,7 @@ const GalagaGame = () => {
 
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
-        let demoAt = 0, toast = 0, toastMsg = '', shake = 0
+        let demoAt = 0, toast = 0, toastMsg = '', shake = 0, bonusFlash = 0
         // #8417: last drawn player position, for the visual exhaust/motion trail.
         // Paint-side only — the sim and its hitboxes never see this.
         let prevPX = null, prevPY = null
@@ -106,6 +106,10 @@ const GalagaGame = () => {
                 else if (e.type === 'beam') { say('TRACTOR BEAM!'); audioController.playSweep(180, 520, 0.6, 'sine', 0.07) }
                 else if (e.type === 'captured') { say('FIGHTER CAPTURED!'); audioController.playSweep(600, 90, 0.8, 'square', 0.09); shake = 8 }
                 else if (e.type === 'rescued') { say('FIGHTER RESCUED — DOUBLE!'); audioController.playSweep(440, 1320, 0.5, 'square', 0.09) }
+                // BONUS FIGHTER (Namco 1981 threshold rule, #10761): a rising
+                // fanfare plus a two-second gold blink on the reserves row —
+                // the player must SEE the spare ship arrive, not just score it.
+                else if (e.type === 'bonusShip') { say('BONUS FIGHTER!'); audioController.playSweep(523, 2093, 0.7, 'square', 0.08); bonusFlash = 120 }
                 else if (e.type === 'fighterloose') audioController.playSweep(700, 300, 0.3, 'triangle', 0.06)
                 else if (e.type === 'lostfighter') { say('FIGHTER LOST!'); audioController.playDeath() }
                 else if (e.type === 'death') { audioController.playDeath(); shake = 8 }
@@ -384,12 +388,16 @@ const GalagaGame = () => {
             if (gs.double) drawText(ctx, 'X2', W - 8 - textWidth('X2'), 21, gs.tick % 24 < 14 ? '#59f7ff' : '#2a90a8')
             const reserves = Math.min(Math.max(0, gs.lives - 1), 6)
             for (let i = 0; i < reserves; i++) drawLifeShip(12 + i * 11, 21)
+            // the bonus-ship blink (#10761): gold BONUS! pulses beside the
+            // reserves row for two seconds after a threshold award
+            if (bonusFlash > 0 && gs.tick % 12 < 6) drawText(ctx, 'BONUS!', 12 + reserves * 11 + 6, 21, '#ffd23f')
         }
 
         const paint = () => {
             const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0
             const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0
             if (shake > 0) shake *= 0.85; if (shake < 0.4) shake = 0
+            if (bonusFlash > 0) bonusFlash--
             // Sky: deep vertical gradient on the void, three faint nebula wisps drifting
             // slowly (violet/indigo — never warm, so the bee palette and the galactplay
             // pixel probes stay untouched), then the two star layers twinkling.
@@ -613,6 +621,9 @@ const GalagaGame = () => {
                     if (opts.wave !== undefined) { gs = makeGame(opts.wave); gs.end = null }
                     if (opts.player) Object.assign(gs.player, opts.player)
                     if (opts.lives !== undefined) gs.lives = opts.lives
+                    // #10761: set the score to just under a bonus threshold and
+                    // cross it with real fire — the play test for the award
+                    if (opts.score !== undefined) gs.score = opts.score
                     evLog.length = 0
                     return true
                 },

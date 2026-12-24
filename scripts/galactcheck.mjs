@@ -244,6 +244,50 @@ section('CAPTURE / RESCUE CHAIN (the bonus, end to end)')
     ok(g6.events.some((e) => e.type === 'lostfighter'), 'a bullet passed through the falling fighter without killing it — friendly fire is off')
 }
 
+// ------------------------------------------------------------- bonus ships ----
+// The arcade's threshold rule (Namco 1981, #10761): an extra fighter at
+// 20,000 points, then one every 70,000 more (the middle of the documented
+// 60k–80k dip-switch range). The probe crosses those ABSOLUTE thresholds
+// with a real rescue payout (+2,000) — the values are the spec, so the
+// check pins them, not whatever CFG happens to say.
+const bonusChain = () => {
+    const g = makeGame(0)
+    for (let t = 0; t < 200 && g.phase !== 'play'; t++) step(g, {})
+    let awards = 0
+    const cross = (to) => {
+        g.score = to
+        g.player.invuln = 1e9 // the probe's player is a standing dummy
+        g.fallers.push({ x: g.player.x, y: g.player.y - 50, vy: 1.3 })
+        for (let t = 0; t < 120; t++) {
+            const ev = g.events.length
+            step(g, {})
+            awards += g.events.slice(ev).filter((e) => e.type === 'bonusShip').length
+            if (!g.fallers.length && awards) break
+        }
+    }
+    cross(19900) // +2,000 rescue -> 21,900 >= 20,000: the first award
+    cross(89900) // +2,000 -> 91,900 >= 90,000: the second award
+    return { awards, lives: g.lives, nextBonus: g.nextBonus }
+}
+section('BONUS SHIPS (the arcade threshold rule — #10761)')
+{
+    ok(CFG.bonusFirst === 20000 && CFG.bonusEvery === 70000,
+        `CFG bonus thresholds are ${CFG.bonusFirst}/${CFG.bonusEvery} — the arcade's 20,000 then 70,000 is the spec`)
+    const b = bonusChain()
+    ok(b.awards === 2, `the threshold chain paid ${b.awards} bonus fighters across two crossings — expected 2 (20,000 and 90,000)`)
+    ok(b.lives === CFG.life + 2, `lives after two awards: ${b.lives} — expected ${CFG.life + 2}`)
+    ok(b.nextBonus === 160000, `nextBonus after two awards: ${b.nextBonus} — expected 160,000 (20,000 + 2 x 70,000)`)
+    // below the first threshold, nothing is awarded
+    const g2 = makeGame(0)
+    let below = false
+    for (let t = 0; t < 300; t++) {
+        step(g2, {})
+        if (g2.events.some((e) => e.type === 'bonusShip')) below = true
+        g2.events.length = 0
+    }
+    ok(!below && g2.score < CFG.bonusFirst, `a bonus ship was awarded below ${CFG.bonusFirst} (score ${g2.score}) — the rule fires on nothing`)
+}
+
 // ------------------------------------------------------------ determinism ----
 section('DETERMINISM (the attract replay is not theatre)')
 {
@@ -271,9 +315,9 @@ section('HUD FONT (the banner reads are code, not DOM — #5912)')
     const blanks = Object.entries(FONT).filter(([ch, rows]) => ch !== ' ' && rows.every((r) => r === 0))
     ok(blanks.length === 0, `blank glyphs: ${blanks.map(([c]) => JSON.stringify(c)).join(' ') || 'none'}`)
     // Coverage: the full face, and every string the in-canvas HUD draws.
-    const missing = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/ '].filter((ch) => !FONT[ch])
+    const missing = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/ !'].filter((ch) => !FONT[ch])
     ok(missing.length === 0, `font is missing glyphs: ${missing.map((c) => JSON.stringify(c)).join(' ')}`)
-    for (const s of ['1UP', 'HIGH SCORE', 'STAGE', 'X2']) {
+    for (const s of ['1UP', 'HIGH SCORE', 'STAGE', 'X2', 'BONUS!']) {
         const miss = [...s].filter((ch) => !FONT[ch])
         ok(miss.length === 0, `HUD string '${s}' has no glyph for ${miss.map((c) => JSON.stringify(c)).join(' ')}`)
     }
@@ -358,6 +402,8 @@ if (MUT) {
     tryMut('escortPeriod=inf (captive never dives)', { escortPeriod: 1e9 }, captiveDives)
     tryMut('diveBase=inf (no dive cadence ever)', { diveMin: 1e9, diveBase: 1e9 }, divesRun)
     tryMut('rescueDouble=false (rescue grants no double)', { rescueDouble: false }, rescued)
+    tryMut('bonusFirst=inf (the 20,000 threshold never comes)', { bonusFirst: 1e9 }, () => bonusChain().awards >= 2)
+    tryMut('bonusEvery=inf (no second threshold after the first)', { bonusEvery: 1e9 }, () => bonusChain().awards >= 2)
 }
 
 console.log(`\ngalactcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
