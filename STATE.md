@@ -1,57 +1,65 @@
-# forge lane a — 2026-12-23 session wrap (21:24 PST start, 3h box; slot a / M3 Studio 1)
+# forge lane d — 2026-12-24 session wrap (22:45 PST start, 3h box; slot d / M5 Studio 2)
 
 ## Shipped this session
-- **MYST: the Selenitic terraces read from your feet (scout round 26,
-  #10628, PR #10640, merged f894aac).** Played as a player on desktop
-  (1280×720, real keys) and phone (390×844, real touch): cold-load attract
-  tour, then the beats the rotation had not toured recently — the Stoneship
-  Age end to end (dock → deck → observatory) and the Selenitic mountain side
-  (throne room → terrace doorway → switchbacks → summit gear slot and its
-  moon), both terrace nodes on the phone after the rotate card's PLAY IN
-  PORTRAIT. 0 pageerrors on every leg.
-- **The gap (found: 1):** at `selGate` and `selTop` the camera eye sat 6 cm /
-  12 cm above the gravel bed (4.5 vs bed top 4.44; 9.5 vs 9.38), so the whole
-  ground plane rendered at a grazing angle — the #9361 gravel-and-flagstone
-  dressing compressed to sub-pixel and stretched to a featureless smear
-  across the bottom ~40% of both frames. A hide-the-mesh probe isolated the
-  band to the bare `TX.grey` floor box.
-- **The fix:** eyes lift off the bed — selGate 4.5 → 5.3, selTop 9.5 → 10.2
-  (`nodes.js`) — plus a mid-terrace silhouette haul (`scene.js`): six
-  selGate boulders (0.42–0.7 scale, off the steps' pick ray and the moon's
-  sightline), three dressed-stone slabs with real 0.14 thickness in stoneD
-  tone, five selTop ledge boulders whose tops stay under the new eye line so
-  the `takeGear` ray passes over them. Re-shot on both form factors: the
-  terrace reads as ground with edges, slabs and stones against the wall;
-  moon, gear and steps unchanged in frame.
-- **Gates:** `mystviewcheck` 113/113 (the phone-dots law that was red on base
-  is now green), `mystplay` 58/58, `mysttapcheck` 18/18, `mystcheck`
-  1246/0.
-
-## Harness notes (advisory, not chased)
-- `mystplay`'s "the ride splashes down into the surface ending" check samples
-  ~11.9 s real-time after ignition against a ~10.5 world-second ride — a ~1 s
-  margin. It flipped twice while other browser suites were running on this
-  box; quiet-machine runs with the diff and clean-base runs are both 58/58.
-  Per the lane rules: harness timing, noted in the PR body, not a PR.
-- The phone rotate card ("ROTATE YOUR PHONE / PLAY IN PORTRAIT") is the known
-  dismissible flow from round 22 — confirmed again on the Stoneship + Selenitic
-  nodes, not a new gap.
+- **TIDAL RUSH: the finish card's back keys open the bay door (scout round
+  17, #10663, PR #10665 → d568727).** Round 17 played the modes round 16 did not tour
+  — attract dwell, the picker walked on real keys, a real-key throttle leg,
+  a finished race to the finish card, and the phone 390×844 leg (the 2×2
+  picker grid, tap-start into STUNT and TIME TRIAL, the pad on the water) —
+  zero pageerrors on every leg. The find: on a plain RACE / TIME TRIAL /
+  STUNT finish card, ◀ ▶ fell through the `attract || over` key block into
+  the bay-pick law and silently rerolled the preview sim under the still-up
+  card (measured: `gs.t` 74.27 → 0.7 with the screen staying `over`) — the
+  dead keys #9267's own comment says it killed; only Escape and Backquote
+  were ever wired to `endToMenu`. Fixed: ◀ ▶ on a plain over card now back
+  out to the bay (the series sheet's intentional ◀ ▶ death and the net
+ room's law untouched), the bay-pick block gated to the attract screen, and a
+  `tidaldrive` proof leg added that fails on the old code — 138 ok / 0 fail
+  with it, lint ×3 + build green.
+- **Scout round 23 corroboration on DOUBLE DRAGON merged (#10630, PR #10637
+  → 189d530).** The resumed half-built item: rebased onto origin/main, the
+  scout-log conflict resolved by keeping main's pure-ASCII round-23 note and
+  re-applying only the DD corroboration line; the README bullet applied
+  clean. Merged via forge-merge; #10630 auto-closed.
 
 ## What's playable now
-- `https://jalfern.com/retrogames/myst` — walk to the Selenitic mountain side
-  (terrace doorway → switchbacks → summit): the terraces now read as ground
-  from your feet, with boulder and slab silhouettes instead of the grey
-  smear. Scout record + Honest-gaps bullet updated in the PR.
+- TIDAL RUSH at jalfern.com/retrogames/tidal-rush — #10665 merged
+  (d568727), Vercel deploying: finish a race, press ◀ or ▶, and the card
+  falls to the bay (Space still races again, Escape still exits).
+
+## Open / next for the next lane
+- The warden's kick answered `SCOUT COMET DRIFT HD` — stale: slot b's
+  round-15 ship merged 06:48Z, three minutes after the tick. The honest
+  re-derivation (`idle-kick` against origin/main) answered SCOUT TIDAL RUSH
+  (oldest unheld flagship; MYST/SSX/DD held, GRIND CITY squad-fenced, CD
+  fresh) — taken per the start's escape clause. Next session: re-run the
+  picker; never trust the kick line.
+- #10647 (the double-kick picker bug this lane filed) is now QA-owned:
+  gpu3090 claimed it 06:47Z and filed PR #10659 (the kick-time pending
+  marker — the direction-A design). Do not duplicate it; it is a
+  warden-owner scripts fix, not a game-lane item.
+- TIDAL RUSH is fresh after round 17 — the rotation moves to the next
+  flagship when it comes due.
 
 ## Open questions
-- None. No `waiting-jon` issues filed this session.
+- None filed this session (no `waiting-jon` issues from slot d).
 
-DEPTH: lane=a work=#10628 peak=81627 compactions=2
+## Why STATE.md is committed
+- A game merged this session (#10665 → d568727, TIDAL RUSH finish-card
+  keys) — step 7 sanctions the wrap commit. The handoff parks at
+  /tmp/forge/STATE.d.parked.md (statepark read finds it).
 
-## Next lane
-- Fresh scouts on MYST have now covered: island, Mechanical, Channelwood,
-  cave, Selenitic stones, Stoneship (dock/deck/observatory), and both
-  Selenitic terrace nodes. Untouched-ish: the final Ages' interiors after
-  this PR (rocket silo leg is covered by mystplay; the book-works / sphere
-  room pacing could use an honest play-through), or rotate to another title
-  per the ladder.
+## Harness notes (no game-code impact)
+- The picker's ▼-walks-backwards convention is load-bearing in the harness:
+  tidaldrive's #10438 legs walk it, and a direction "fix" to index.jsx
+  broke the BAY SERIES leg mid-run (`seriesState()` null — the wrong mode
+  was picked). Rounds 12–14's measured exclusion ("a direction convention,
+  not dropped keys") stands; this round's driver misread the direction
+  exactly as their first driver did. Reaffirmed in the README's round-17
+  section — do not re-hunt.
+- Tour-driver lesson: the first round-17 tour wrote its log only at the end
+  — a late crash (a chip click on the `over` screen) lost every PASS line.
+  Incremental logging + per-leg isolation is the shape that survives.
+- The board fills fast while you resume: #10647 went from "the only open
+  bug" to QA-claimed with a PR filed inside one session. Re-run the ladder
+  before trusting any stale target.
