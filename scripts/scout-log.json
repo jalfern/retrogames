@@ -85,9 +85,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 17, #10663, slot d): the modes round 16 did not tour - attract dwell (demo hull auto-drives, copy cycles), picker walk on real keys, a real-key throttle leg, a finished race to the finish card and the card's own keys, phone 390x844 (2x2 picker grid, tap-start STUNT and TIME TRIAL, pad on the water); zero pageerrors on every leg. Found: the finish card's Left/Right were the dead keys #9267 thought it killed - on a plain RACE/TT/STUNT card they fell through to the bay-pick law and silently rerolled the preview sim under the still-up card (measured gs.t 74.27 -> 0.7, screen stayed over). BUILT: they now open the bay door like Escape, the bay-pick block is gated to attract, the series sheet + net room laws untouched, tidaldrive leg fails on the old code. Re-confirmed not re-hunted: the backward down-arrow walk convention (rounds 12-14 measured exclusion; this round's driver misread the direction the same way). Desktop legs played the STUNT run to its settle sheet (13/20 rings, record banked) and the TT run to the record (7 splits); tidaldrive's #10438/#6846 legs carry the contract proof."
   },
   "DoubleDragon": {
-    "last": "2026-12-24T08:48:29Z",
-    "found": 1,
-    "note": "scout round 24 (#10673, slot c): desktop campaign on real keys (attract, #2891 movie, game-over ceremony chain: score table, initials signed, continue spent with score carried + lives refilled, second gameover to attract; hi-scores persist) + 2P seat takes the first key, hands back to CPU on idle; ?pads=1 phone sheet + phone 390x844/844x390 on CDP touch (tap-to-start both, d-pad hold-walk, PUNCH chip, PADS pill); zero pageerrors. Found 1: nothing teaches the grab escape - the TIP strip teaches PUNCH, punch-mashing under the grip fails silently (presses ride B only), the 52-tick knee lands before the verb is learned. Shipped: drawGrabPrompt hovers MASH KICK! over the grabbed seat (per-seat, outlined at HELP! height, solid), edge-clamped so an edge seat's lesson never spills off the street, pinned by a ddragoncheck paint leg (edge-whole assertion) + grabprompt-blind mutant. Lessons: grab escape = B/KICK x3 not Z; relief 9 ticks; bare punch by a barrel HOISTS (splinter needs steel/spin/man); spin wants 2 goons in 30px/10px; flourish 20 ticks; wave anchor re-seats tick 1.",
+    "last": "2026-12-24T10:12:00Z",
+    "found": 0,
+    "note": "scout round 25 (#10697, slot b): desktop campaign on real keys (attract, then stage 1->4 in 138s with 3 lives left and score 13850; site/factory/hideout/marian warps sampled at each stage head) + phone 390x844/844x390 on CDP touch (tap-to-start both, d-pad hold-walk x 24->111 both, PUNCH/KICK/JUMP chips each fire - punch pose, kick recovers to idle, jump z=50 - PADS pill, zero pageerrors). Found 0: every leg and all four stages read faithful and playable; ruled out the mid-street '...' pill round 19 carried as a three-dot cue - it is the #5342 curb storm grates (art.js drawBackground, one per 240px block, 11x4px), background hardware that walks with the street, not a cue; timeUp kill and the continue chain confirmed present, not re-litigated. No new player-visible gap; no bullet shipped.",
     "issues": [
       "#10631",
       "#10275",
@@ -110,7 +110,8 @@
       "#10548",
       "#10589",
       "#10630",
-      "#10673"
+      "#10673",
+      "#10697"
     ]
   },
   "Emberwood": {
