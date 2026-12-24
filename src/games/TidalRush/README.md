@@ -5127,6 +5127,18 @@ each firing their code.
    per-rider HUD; the fix shape is a second bar under the P2 viewport (or
    one bar per side), fed from the same `gs.sprint` read the P1 bar uses.
 
+   **FIXED (#10615, QA studio).** One bar per side: the bottom stack (pen
+   chip / sprint bar / legend) rides the LEFT eye with the centre cluster
+   (#9346's law, `hud.stack.style.left` 25% in the split), and the P2·MAKO
+   chip grew a second bar in MAKO's ink (`#ff5a3c`), fed in the same draw
+   block from the seat-1 hull's own meter. The scout's `gs.sprint` shorthand
+   names no field — the sim carries the meter PER CRAFT (`gs.crafts[i].
+   boost`, the same read the P1 bar makes), so the P2 bar reads
+   `gs.crafts[1].boost`. `tidalcouchcheck` pins two bars in the split (one
+   per eye; the P2 bar live-fed through the DEV `place` hook — two writes,
+   two reads), one in solo, and the retire back to one. Proven killable:
+   mutant (stack back at the seam + dead feed) → 3 pins red, rest green.
+
 Ruled out this round (do not re-hunt):
 
 - **The "STUNT menu Enter launches SERIES" anomaly** — scout trace error,

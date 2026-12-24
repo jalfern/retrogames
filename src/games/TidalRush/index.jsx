@@ -2428,6 +2428,11 @@ const TidalRushGame = () => {
                     if (hud.p2speed) hud.p2speed.firstChild.nodeValue = String(Math.round(q.speed * 3.6))
                     if (hud.p2lap) hud.p2lap.textContent = `LAP ${Math.min(q.lap, LAPS)}/${LAPS}`
                     if (hud.p2rank) hud.p2rank.textContent = `P${rankAt(gs, 1)}/${gs.crafts.length}`
+                    // #10615: P2's sprint meter — the SAME read the P1 bar
+                    // makes (this hull's boost), fed into the P2 chip so the
+                    // right eye carries its own bar instead of riding blind
+                    // behind P1's seam-straddling one. Render-only.
+                    if (hud.p2boost) hud.p2boost.style.width = `${Math.round(q.boost * 100)}%`
                 }
             }
             // #9279 couch two-player — P1's column keeps its #3389 inset idiom
@@ -2446,6 +2451,12 @@ const TidalRushGame = () => {
             // Render-only: sim, laws and the hash never see a style.
             if (hud.mid) hud.mid.style.right = couchSplit ? '50%' : 'var(--sar, 0px)'
             if (hud.count) hud.count.style.left = couchSplit ? '25%' : '50%'
+            // #10615: the bottom stack (pen chip / sprint bar / legend) is P1's
+            // own chrome — in the split it rides the LEFT eye with the centre
+            // cluster (#9346's law), so the sprint bar stops straddling the
+            // seam and P2's chip bar (#10615) answers for the right eye.
+            // Solo keeps the stack at 50% byte-for-byte. Render-only.
+            if (hud.stack) hud.stack.style.left = couchSplit ? '25%' : '50%'
             if (hud.boost) hud.boost.style.width = `${Math.round(p.boost * 100)}%`
             // #9229: the dead button answers back — while B is held on an
             // EMPTY meter the bar glows (sim-time decay, #9206 law), and the
@@ -3327,6 +3338,11 @@ const TidalRushGame = () => {
                         if (s.z != null) c.z = s.z
                         if (s.heading != null) c.heading = s.heading
                         if (s.speed != null) c.speed = s.speed
+                        // #10615: the sprint meter — the couch check feeds P2's
+                        // chip bar from here (a dead P2 pad never crosses a
+                        // gate line, so the write is stable: no drain, no
+                        // miss penalty). DEV-only, same family as the fields above.
+                        if (s.boost != null) c.boost = s.boost
                     }
                 },
                 // #6301 item 4: spray pool census — alive count per ring plus the
@@ -3755,6 +3771,13 @@ const TidalRushGame = () => {
                             <div ref={setHud('p2speed')} className="text-xl font-black text-yellow-200 leading-6">0<span className="text-[10px]"> km/h</span></div>
                             <div ref={setHud('p2lap')} className="text-[11px] tracking-widest">LAP 1/3</div>
                             <div ref={setHud('p2rank')} className="text-[11px] tracking-widest">P1/3</div>
+                            {/* #10615: P2's sprint meter — MAKO's own ink
+                                (0xff5a3c), the same bar idiom as P1's stack,
+                                so the right eye reads its boost instead of
+                                riding blind behind the seam. */}
+                            <div data-hud="p2boostwrap" className="mt-1.5 h-2 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
+                                <div ref={setHud('p2boost')} data-hud="p2boost" className="h-full bg-gradient-to-r from-amber-400 to-[#ff5a3c]" style={{ width: '0%' }} />
+                            </div>
                         </div>
                     </div>
                 )}
@@ -3765,9 +3788,9 @@ const TidalRushGame = () => {
                     deliberate lines; the shared JALFERN.COM footer is opted
                     out of (registry `footer: 'none'`) so the chrome no longer
                     stacks a fifth line under it. */}
-                <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64" style={padLift ? { bottom: `${padLift}px` } : undefined}>
+                <div ref={setHud('stack')} className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64" style={padLift ? { bottom: `${padLift}px` } : undefined}>
                     <div ref={setHud('pen')} className="mx-auto w-fit mb-1.5 px-3 py-1 border border-red-400/60 bg-black/70 rounded text-[10px] font-black tracking-widest text-red-300 transition-opacity duration-200" style={{ opacity: 0 }}>WRONG SIDE — CHOKED</div>
-                    <div ref={setHud('boostwrap')} className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
+                    <div ref={setHud('boostwrap')} data-hud="boostwrap" className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('boost')} className="h-full bg-gradient-to-r from-cyan-300 to-sky-500" style={{ width: '0%' }} />
                     </div>
                     {/* #8564: the legend wore bare cyan ink — fine over the

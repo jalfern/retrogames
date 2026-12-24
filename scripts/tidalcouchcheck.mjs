@@ -9,6 +9,12 @@
 // centre cluster intersects col1 and the cluster centre sits in the left
 // eye; solo keeps both at 50% and retiring the seat restores it. Advisory
 // lane tool (#3104 rung 3) — run: npm run tidalcouchcheck.
+// #10615 (SCOUT round 16): the sprint bar had the same disease — ONE bar
+// centred on the seam, so P2 rode blind in the right eye. The bottom stack
+// now rides the left eye with the cluster (#9346's law) and the P2 chip
+// carries a second bar fed from seat 1's boost. This check pins two bars in
+// the split (one per eye, the P2 bar live-fed via the place hook), one in
+// solo, and the retire back to one.
 import { launch } from './lib/harness.mjs'
 
 const BASE = `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
@@ -34,6 +40,10 @@ const rects = (page) => page.evaluate(() => {
         layer,
         mid: r('[data-hud="mid"]'), count: r('[data-hud="count"]'),
         pop: r('[data-hud="pop"]'), col1: r('[data-hud="col1"]'),
+        // #10615: the sprint bars — P1's rides the bottom stack, P2's the
+        // P2 chip. Solo must carry exactly one (the chip is unmounted);
+        // the split carries two, one per eye.
+        boost: r('[data-hud="boostwrap"]'), p2boost: r('[data-hud="p2boostwrap"]'),
     }
 })
 const hit = (a, b) => a && b && !(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y)
@@ -89,6 +99,10 @@ try {
     const seamS = R.layer ? R.layer.x + R.layer.w / 2 : NaN
     ok('solo mid centred', R.mid && Math.abs(centre(R.mid) - seamS) < 4, R.mid ? `centre ${centre(R.mid).toFixed(0)} want ${seamS.toFixed(0)}` : 'no mid')
     ok('solo countdown centred', R.count && Math.abs(centre(R.count) - seamS) < 4, R.count ? `centre ${centre(R.count).toFixed(0)} want ${seamS.toFixed(0)}` : 'no count')
+    // #10615: solo carries ONE sprint bar, centred at the seam — the second
+    // (P2 chip) bar is unmounted while the seat is off.
+    ok('solo sprint bar centred', R.boost && Math.abs(centre(R.boost) - seamS) < 4, R.boost ? `centre ${centre(R.boost).toFixed(0)} want ${seamS.toFixed(0)}` : 'no bar')
+    ok('solo carries one sprint bar', R.p2boost === null, R.p2boost ? `stray bar at x ${R.p2boost.x.toFixed(0)}` : '')
     // NOTE: no band-level "mid clear of col1" assertion — the mid band is a
     // full-width flex container BY DESIGN (that is how the toast centres);
     // only its children (toast/legend/countdown) carry pixels. The split
@@ -117,6 +131,25 @@ try {
     ok('split mid rides left eye', R.mid && Math.abs(centre(R.mid) - eyeC) < 4, R.mid ? `centre ${centre(R.mid).toFixed(0)} want ${eyeC.toFixed(0)}` : 'no mid')
     ok('split countdown clear of col1', !hit(R.count, R.col1), R.count && R.col1 ? `count ${R.count.x.toFixed(0)}-${R.count.right.toFixed(0)} col1 ${R.col1.x.toFixed(0)}-${R.col1.right.toFixed(0)}` : 'missing')
     ok('split countdown in left eye', R.count && R.count.right < seam, R.count ? `right ${R.count.right.toFixed(0)}` : 'no count')
+    // #10615: the sprint bar leaves the seam. P1's stack rides the LEFT eye
+    // (#9346's law — the bar no longer straddles the split), and the P2 chip
+    // carries the second bar inside the RIGHT eye. Two bars in the split.
+    ok('split sprint bar in left eye', R.boost && R.boost.right < seam && Math.abs(centre(R.boost) - eyeC) < 4, R.boost ? `bar ${R.boost.x.toFixed(0)}-${R.boost.right.toFixed(0)} centre ${centre(R.boost).toFixed(0)} want ${eyeC.toFixed(0)} seam ${seam.toFixed(0)}` : 'no bar')
+    ok('split carries a second bar in the right eye', R.p2boost && R.p2boost.x > seam, R.p2boost ? `x ${R.p2boost.x.toFixed(0)} seam ${seam.toFixed(0)}` : 'no P2 bar')
+
+    // --- #10615 feed leg: the P2 bar is LIVE-fed from seat 1's boost — the
+    //     place hook writes the meter and the chip's bar must read it back
+    //     (two writes, two reads: the bar follows the sim, not a static
+    //     style). The couch P2 pad is dead here, so the hull never crosses a
+    //     gate line: no drain, no miss penalty — the write is stable.
+    await page.evaluate(() => window.__tidalTest.place([{ id: 1, boost: 0.66 }]))
+    await wait(250)
+    const feed1 = await page.evaluate(() => { const el = document.querySelector('[data-hud="p2boost"]'); return el ? el.style.width : null })
+    ok('P2 bar fed from seat 1 boost', feed1 === '66%', `width ${feed1}`)
+    await page.evaluate(() => window.__tidalTest.place([{ id: 1, boost: 0.25 }]))
+    await wait(250)
+    const feed2 = await page.evaluate(() => { const el = document.querySelector('[data-hud="p2boost"]'); return el ? el.style.width : null })
+    ok('P2 bar follows the next write', feed2 === '25%', `width ${feed2}`)
 
     // --- miss-toast leg: straight into the first gate line skips it, the
     //     toast lights, and it must stay in the left eye, off col1
@@ -153,6 +186,8 @@ try {
     R = await rects(page)
     const seamR = R.layer ? R.layer.x + R.layer.w / 2 : NaN
     ok('retired mid centred again', R.mid && Math.abs(centre(R.mid) - seamR) < 4, R.mid ? `centre ${centre(R.mid).toFixed(0)} want ${seamR.toFixed(0)}` : 'no mid')
+    // #10615: retiring the seat unmounts the chip — one bar again.
+    ok('retired split carries one bar again', R.p2boost === null, R.p2boost ? `stray bar at x ${R.p2boost.x.toFixed(0)}` : '')
     ok('zero pageerrors', errors.length === 0, errors.slice(0, 3).join(';'))
     await page.close()
 } finally {
