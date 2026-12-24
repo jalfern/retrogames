@@ -173,11 +173,11 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports \u2014 the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-24T06:30:00Z",
-    "found": 1,
-    "note": "scout (SCOUT COMET DRIFT HD round 15, #10604, slot b): played as a player - the full cup on real keys (all three legs, COMET won), then the sandbank burial reproduced on the gas-off stall at the first sweeper: the chase frame filled with the run-off wall/plateau ribbon, the kart half-buried behind it. Two holes in #10580's sightline law at exactly that pose, both fixed renderer-only: the frame-coverage fan (five NDC rays plus a rides guard so the surface the kart stands on never pops) for the stall, and the eye-column half of the gate (the law stays on while the trail eye is past the clamp even as the kart's own lat falls back on-course) for the escape. Gates read the law's own verdicts (sightDiag) off three seated poses: cullSeat witnesses the segment, the stall seat the rides-guard invariant, the escape seat the eye column. Mutants --mutate-seg / --mutate-eye / --mutate-sight each redden their witness; the fan carries no mutant because it decides nothing on the scout's field (measured, 169 samples). Full check 782/0.",
+    "last": "2026-12-24T13:10:00Z",
+    "found": 2,
+    "note": "scout (SCOUT COMET DRIFT HD round 16, #10747, slot a): played as a player - full desktop run on real keys (4-lap Gulch + end table, then the armed cup: three legs, two breaks, COMET won) and a phone pass in portrait + landscape (tap-to-start, stick gas, DRIFT chip, pause/resume, pad re-layout), zero page errors. Two gaps, both shipped the same session: (1) HD's engine carried none of GP's three course-driven beds - held drifts silent (no tyre scrape), off-road runs silent (no sand whoosh), all four courses the same air (no ambience pad); the laws now ride in from GP engineSfx.js with the phase-accumulator dispatch and the ambience follows the live course binding. (2) the stall band named a keyboard door on touch for the whole 240-tick hint window (#10560's tap-for-menu law arrived late); the door now follows the device. cometdrifthdcheck pins laws + wiring.",
     "issues": [
-      "#10604"
+      "#10747"
     ]
   },
   "ArmorOptional": {

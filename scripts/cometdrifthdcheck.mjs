@@ -1904,6 +1904,7 @@ console.log('the off-road stall lesson (#8751, Node half):')
     ok(jsx2.includes("const STUCK_TEXT = 'STALLED — S / STICK-DOWN BACKS OFF'"), '#8751: HD draws the stall lesson (band text)')
     ok(jsx2.includes('stuckLesson: () => ({ t: g.stuckHintT, drawn: stuckDrawn, rect: hudRects.stuck })'), '#8751: HD publishes the stall contract (probe)')
     ok(jsx2.includes("if (ev.e === 'stuckHint' && ev.who === 'COMET')"), '#8751: HD voices the stall blip player-only (#7894 law)')
+    ok(jsx2.includes('hctx.fillText(TOUCH ? STUCK_TAP_TEXT : STUCK_TEXT,'), '#10747: the stall band names a door the device has — touch reads TAP FOR MENU for the whole hint window, desktop keeps the S lesson (#10560 law conformed)')
 }
 {
     const jsx = readFileSync(SHARD, 'utf8')
@@ -2186,6 +2187,53 @@ console.log('bank voices (#478 item 5 — gold bell chime):')
     ok(bankVoices(0).every((v) => v.t !== 'sine') && bankVoices(1).every((v) => v.t !== 'sine'), 'blue and violet have NO bell — the chime is GOLD-only')
     ok(GOLD_CHIME.every((c, i) => i === 0 || c[4] > GOLD_CHIME[i - 1][4]), 'chime notes arpeggiate (rising delays, not a chord stab)')
     ok(readFileSync(SHARD, 'utf8').includes('bankVoices(ev.tier)'), 'index.jsx drives the COMET bank voices from bankVoices(ev.tier)')
+}
+
+// ------------------------------------------------- course-driven sound laws
+// Scout round 16 (#10747): the HD twin had the engine bed, bank voices, crowd
+// and music but none of GP's three course-driven beds — the held-drift tyre
+// scrape, the off-road sand whoosh and the per-course ambience pad. The laws
+// are SHARED from GP's engineSfx.js (same machine, same sound); HD's
+// index.jsx only accumulates phases and calls AudioController. Node half:
+// the laws themselves; source half: HD dispatches all three.
+console.log('course-driven sound laws (#10747 — GP scrape/whoosh/ambience ride HD):')
+{
+    const ES = await import('file://' + resolve(HERE, '../src/games/CometDrift/engineSfx.js') + '?t=' + Date.now())
+    const { driftScrape, sandWhoosh, ambienceFor, AMBIENCE, SCRAPE, WHOOSH } = ES
+    // scrape: silent with no drift or under min speed; a slide ages — the
+    // cutoff falls and the volume grows as the charge grips back.
+    ok(driftScrape(0, 8) === null, 'no drift, no scrape')
+    ok(driftScrape(30, SCRAPE.minV - 0.5) === null, 'under min speed the tyre is silent')
+    const scHot = driftScrape(SCRAPE.maxGrip, 12), scFresh = driftScrape(1, 8)
+    ok(scHot.freq < scFresh.freq, `the scrape ages from screech to rumble (cutoff ${scFresh.freq} -> ${scHot.freq}Hz at full grip)`)
+    ok(scHot.vol > scFresh.vol, 'the scrape grows louder as the charge grips')
+    ok(scHot.period === SCRAPE.period && SCRAPE.period === 4, 'the scrape crackle rides a 4-tick period')
+    // whoosh: silent on the road or under min speed; sand drinks the top end,
+    // so its ceiling stays far below the scrape floor.
+    ok(sandWhoosh(false, 10) === null, 'on the road there is no sand bed')
+    ok(sandWhoosh(true, WHOOSH.minV - 0.5) === null, 'crawling off-road is silent')
+    const ws = sandWhoosh(true, 12)
+    ok(ws.freq === 800 && ws.dur === 0.12, `full-speed sand is a low bed (800Hz, 0.12s)`)
+    ok(ws.freq < scHot.freq, 'the sand bed tops out below the scrape floor — the two never blur together')
+    ok(WHOOSH.period === 8 && WHOOSH.period > SCRAPE.period, 'the sand bed breathes slower than the scrape')
+    // ambience: one pad per palette, all four circuits distinct, the unknown
+    // falling back to dusk; every pad stays under the engine voice's level.
+    ok(Object.keys(AMBIENCE).length >= 4, `every palette has its own pad (${Object.keys(AMBIENCE).join(', ')})`)
+    const freqs = Object.values(AMBIENCE).map((a) => a.freq)
+    ok(new Set(freqs).size === freqs.length, 'no two courses share the same air')
+    ok(ambienceFor('nowhere').freq === AMBIENCE.dusk.freq, 'an unknown palette falls back to dusk')
+    ok(Object.values(AMBIENCE).every((a) => a.vol <= 0.011 && a.period >= 36), 'the pads stay faint and slow — ambience you notice got in the way')
+    // source half: HD imports the shared laws and dispatches all three.
+    const jsx = readFileSync(SHARD, 'utf8')
+    ok(jsx.includes("import { driftScrape, sandWhoosh, ambienceFor } from '../CometDrift/engineSfx.js'"), 'HD shares the laws from GP engineSfx.js — same machine, same sound')
+    ok(jsx.includes('let scrapeAcc = 0, whooshAcc = 0, ambAcc = 0'), 'HD accumulates the three phases')
+    ok(jsx.includes("if (!live || g.phase !== 'race') { scrapeAcc = 0; whooshAcc = 0; ambAcc = 0; return }"), 'the phases reset outside a live race — no pops banked while parked')
+    ok(jsx.includes('const am = ambienceFor(COURSE.palette)'), 'the ambience pad follows the LIVE course binding — it changes with the circuit')
+    ok(jsx.includes('audioController.playTone(am.freq, (am.period / 60) * 0.9, am.type, am.vol)'), 'the pad fires on its own period')
+    ok(jsx.includes('const sc = driftScrape(P.driftT, P.v)'), 'the scrape law reads the held-drift charge')
+    ok(jsx.includes('audioController.playFilteredNoise(sc.dur, sc.vol, sc.freq) } } else scrapeAcc = 0'), 'the scrape fires as filtered noise and its phase clears when the drift ends')
+    ok(jsx.includes('const ws = sandWhoosh(P.offroad, P.v)'), 'the whoosh law reads the off-road state')
+    ok(jsx.includes('audioController.playFilteredNoise(ws.dur, ws.vol, ws.freq) } } else whooshAcc = 0'), 'the whoosh fires as filtered noise and its phase clears on tarmac')
 }
 
 // ---------------------------------------------------------------- race music
