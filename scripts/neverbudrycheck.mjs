@@ -661,6 +661,35 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!parseGaps(read('src/games/CometDriftHD/README.md')).some((g) => /chase camera had no occlusion law/i.test(g)),
         '#10509: CometDriftHD\'s shipped camera receipt (lead-dash form) declines on the real README — the phantom `KICK COMET DRIFT HD 0` can never re-enter, and the phone-frame bullet keeps index 0 so #8624\'s `gap: CometDriftHD#0` stays correct')
 }
+
+// ---- #10666: the found:0 heading-declaration form — the twelfth shape --------
+// DoubleDragon's Round 23 slot-d parallel play (2026-12-24, scout #7294,
+// #10630) records its zero-findings receipt as `**… — corroborates found:
+// 0.**`: the count TERMINATES the bold heading, and the bullet carries no
+// claim word and no `no new <noun>` clause, so every decline above missed
+// it and the picker answered `KICK DOUBLE DRAGON 0` against a found-0 list
+// (observed 2026-12-23, gpu3090; #3672/#3813/#7870/#9961/#9966/#10035/
+// #10136/#10147/#10449/#10509 lineage). The decline is HEADING-TERMINAL on
+// purpose: `found: 0` at the bold-close is a receipt; a mid-heading mention
+// is prose and survives. Bounded to the literal 0 — a nonzero count is
+// never a receipt (#9966 measured law).
+{
+    ok(parseGaps('## Honest gaps\n- **Round 23, slot d\'s parallel play (2026-12-24, scout #7294, #10630) — corroborates found: 0.** The rotation kicked two lanes three minutes apart and both played. Two independent plays now rule the same list out; the next round scouts with fresh legs, not a re-walk of this one.\n').length === 0,
+        '#10666: a heading-terminal `found: 0` declaration declines — the slot-d receipt must not phantom-kick `KICK DOUBLE DRAGON 0`')
+    ok(parseGaps('## Honest gaps\n- **The last audit found: 0 of them measured, and the gap stands.** No re-walk has proven otherwise; the list still owes its proof.\n').length === 1,
+        '#10666 boundary: `found: 0` MID-heading ("0 of them measured") is not terminal — the bold-close law keeps the real gap; a blanket `found: 0` law would phantom-reject exactly this bullet')
+    ok(parseGaps('## Honest gaps\n- **The scout logged found: 3 new deltas on the factory floor.** The list still owes its fix.\n').length === 1,
+        '#10666 boundary (#9966 law): a NONZERO count is never a receipt — `found: 3` survives, the clause is bounded to the literal 0')
+    ok(parseGaps('## Honest gaps\n- **The crest scan on the plateau lip is still owed.** No pass has walked it on real keys.\n').length === 1,
+        '#10666 boundary: a real open gap survives — the new clause removes phantoms and nothing else')
+}
+{
+    // The phantom on the real README. The pin asserts the phantom's ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /slot d's parallel play/i.test(g)),
+        '#10666: DoubleDragon\'s slot-d corroborate-receipt (found:0 heading form) declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')
