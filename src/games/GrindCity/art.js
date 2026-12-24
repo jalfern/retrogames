@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
+import { LINE_AHEAD_MAX } from './sim.js' // #10530 item 4 — the chain law's own cap; its own line so the slice-149 pin's braces stand (the #6045 shape)
 import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
@@ -2504,6 +2505,152 @@ export function buildSecretHint(scene) {
     return { sprite }
 }
 
+// ── #10530 (squad slice — lane mini) visual leg — THE END READS BEFORE IT
+// ARRIVES, as art: the tip marker. When the grind's read arms (the sim's
+// committed exitRead field), a glowing double chevron floats just past the
+// approached tip, aimed by the read's own law (sim's exitAimOf): toward the
+// next steel when the line continues, straight into the void when the end
+// drops to a gap, down at the flat when the ground catches it. The bob and
+// the throb are the roofline marker's idiom (baseY + sin, one pulse). Pure
+// dressing: the sim never sees it, the height field never learns of it.
+// The palette lives with STEEL_SPARK below — the marker's hues ARE the
+// sparks' hues, one table, no second hex.
+export function buildExitMarker(scene) {
+    const group = new THREE.Group()
+    group.rotation.order = 'YXZ'
+    const matA = new THREE.MeshBasicMaterial({
+        color: EXIT_MARK_COL.rail, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+        side: THREE.DoubleSide,
+    })
+    const matB = matA.clone()
+    // one chevron: an arrowhead with a V-cut base, built in XY pointing +Y
+    // then laid flat (rotateX +90° maps +Y → +Z) so the group's +Z is the
+    // aim axis. Two of them stack along +Z — a forward tell, not a stat:
+    // the second rides smaller and dimmer behind the first.
+    const chevron = (mat, scale, zOff) => {
+        const shape = new THREE.Shape()
+        shape.moveTo(0, 0.42)      // the point
+        shape.lineTo(-0.3, 0.0)    // left barb
+        shape.lineTo(0, 0.16)      // the V-cut — a chevron, not a slab
+        shape.lineTo(0.3, 0.0)     // right barb
+        shape.closePath()
+        const geo = new THREE.ShapeGeometry(shape)
+        geo.rotateX(Math.PI / 2)
+        const m = new THREE.Mesh(geo, mat)
+        m.scale.setScalar(scale)
+        m.position.z = zOff
+        m.renderOrder = 9
+        return m
+    }
+    group.add(chevron(matA, 1, 0.18))
+    group.add(chevron(matB, 0.68, -0.22))
+    group.visible = false
+    scene.add(group)
+    let life = 0, target = 0
+    return {
+        group,
+        place(tip, aim) {
+            const dx = aim.x - tip.x, dy = aim.y - tip.y, dz = aim.z - tip.z
+            const flat = Math.hypot(dx, dz) || 1e-6
+            // float just past the tip, above the steel line — YXZ so the
+            // yaw lands first and the pitch tips the laid-flat chevron
+            // toward the aim (a drop grounds it, a rail keeps it level)
+            group.userData.baseY = tip.y + 0.34
+            group.position.set(tip.x + (dx / flat) * 0.45, group.userData.baseY, tip.z + (dz / flat) * 0.45)
+            group.rotation.y = Math.atan2(dx, dz)
+            group.rotation.x = -Math.atan2(dy, flat)
+        },
+        setKind(kind) {
+            const col = EXIT_MARK_COL[kind] || EXIT_MARK_COL.rail
+            matA.color.setHex(col)
+            matB.color.setHex(col)
+        },
+        show() { target = 1; group.visible = true },
+        hide() { target = 0 },
+        update(now, dt) {
+            life += (target - life) * Math.min(1, dt * 9)
+            if (target === 0 && life < 0.02) { life = 0; group.visible = false; return }
+            const pulse = 0.72 + 0.28 * Math.sin(now * 5.2)
+            matA.opacity = life * pulse
+            matB.opacity = life * pulse * 0.55
+            group.position.y = (group.userData.baseY || 0) + Math.sin(now * 2.2) * 0.05
+            group.scale.setScalar(0.85 + 0.15 * life)
+        },
+    }
+}
+
+// ── #10530 (squad slice — lane mini) item 4 — THE LINE IS A LINE, as art:
+// the chain markers. The tip marker headlines one link; these draw the REST
+// of the network reachable from here (sim's lineAheadOf) — one chevron per
+// hop, floating past the tip of the steel the rider leaves toward the steel
+// it reaches, each smaller and dimmer than the last: the line reads as a
+// line, not a billboard. Same steel palette as the tip marker (the chain
+// only exists when the line continues — EXIT_MARK_COL.rail, one table, no
+// second hex), same bob idiom, phase-offset so the hops breathe out of
+// step. Pure dressing: the sim never sees it, the height field never learns
+// of it.
+export function buildChainMarkers(scene) {
+    const markers = []
+    for (let i = 0; i < LINE_AHEAD_MAX; i++) {
+        const group = new THREE.Group()
+        group.rotation.order = 'YXZ'
+        const mat = new THREE.MeshBasicMaterial({
+            color: EXIT_MARK_COL.rail, transparent: true, opacity: 0,
+            blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+            side: THREE.DoubleSide,
+        })
+        // one chevron per hop — the tip marker's double is the headline;
+        // the chain is the whisper behind it (same shape language, smaller)
+        const shape = new THREE.Shape()
+        shape.moveTo(0, 0.42)      // the point
+        shape.lineTo(-0.3, 0.0)    // left barb
+        shape.lineTo(0, 0.16)      // the V-cut — a chevron, not a slab
+        shape.lineTo(0.3, 0.0)     // right barb
+        shape.closePath()
+        const geo = new THREE.ShapeGeometry(shape)
+        geo.rotateX(Math.PI / 2)
+        const m = new THREE.Mesh(geo, mat)
+        m.scale.setScalar(0.6 - i * 0.16)   // each hop smaller — the line fades into distance
+        m.renderOrder = 9
+        group.add(m)
+        group.visible = false
+        scene.add(group)
+        markers.push({ group, mat, baseY: 0, phase: i * 1.3 })
+    }
+    let life = 0, target = 0, shown = 0
+    return {
+        place(i, tip, aim) {
+            const mk = markers[i]
+            if (!mk) return
+            const dx = aim.x - tip.x, dy = aim.y - tip.y, dz = aim.z - tip.z
+            const flat = Math.hypot(dx, dz) || 1e-6
+            // float just past the tip, above the steel line — the tip
+            // marker's own idiom (YXZ: yaw lands first, pitch tips the
+            // laid-flat chevron toward the aim)
+            mk.baseY = tip.y + 0.3
+            mk.group.position.set(tip.x + (dx / flat) * 0.4, mk.baseY, tip.z + (dz / flat) * 0.4)
+            mk.group.rotation.y = Math.atan2(dx, dz)
+            mk.group.rotation.x = -Math.atan2(dy, flat)
+        },
+        show(n) { shown = Math.max(0, Math.min(n, markers.length)); target = 1 },
+        hide() { target = 0; shown = 0 },
+        update(now, dt) {
+            life += (target - life) * Math.min(1, dt * 9)
+            if (target === 0 && life < 0.02) { life = 0; for (const mk of markers) mk.group.visible = false; return }
+            const pulse = 0.72 + 0.28 * Math.sin(now * 5.2)
+            for (let i = 0; i < markers.length; i++) {
+                const mk = markers[i]
+                mk.group.visible = i < shown
+                if (i >= shown) continue
+                // each hop dimmer than the last — the line fades into distance
+                mk.mat.opacity = life * pulse * (0.5 - i * 0.17)
+                mk.group.position.y = mk.baseY + Math.sin(now * 2.2 + mk.phase) * 0.05
+            }
+        },
+    }
+}
+
 // ── #5697 slice 170 — THE FINALE'S MONUMENT: the plaza's answer to the top ──
 // A gold crown hovering over the open plaza — ring, three spikes, one gem —
 // turning slow. Until the ladder is done it stays dim (steel-gold, no light):
@@ -3394,6 +3541,16 @@ export const STEEL_SPARK = {
     deck: 0xaec0e0,     // cold steel-blue — stone scratches, it does not glow
 }
 export const STEEL_DUST = { deck: 0xa8b4c4 }   // ledge grit: colder than landing dust (0xbfb8ac, warm)
+// #10530 visual leg — the tip marker's palette: the park's OWN steel
+// language, the temperature law this section states (hot glows sit warm
+// r>b, stone sits cold b>r): amber for the rail onward, cold steel-blue
+// for the void, white-hot for the landing. One table, no second hex —
+// the marker's hues ARE the sparks' hues (read = commit, one source).
+const EXIT_MARK_COL = {
+    rail: STEEL_SPARK.rail,      // the line continues on steel
+    gap: STEEL_SPARK.deck,       // void does not glow
+    drop: STEEL_SPARK.coping,    // solid ground, a warm catch
+}
 // #9113 — THE GROUND'S OWN MIST: one named hue for every particle the park's
 // surfaces throw (landing dust, carve mist), so a thrown puff wears the
 // concrete language of the surface it came off instead of a pool base. The
@@ -4001,7 +4158,12 @@ function loadStreetProps() {
 function swapStreetProps(entries) {
     loadStreetProps().then((props) => {
         if (!props) return
-        for (const { grp, kind, i } of entries) {
+        // #10512 slice 4 — entries may carry `dy`: the clone's own y drop in
+        // group-local units. The traffic fleet's groups ride at the pose's
+        // y 0.32; the GLB's wheels sit at its origin, so dy = -0.3 lands them
+        // on the band's 0.02 plane. Every other kit passes no dy and keeps
+        // the group origin exactly.
+        for (const { grp, kind, i, dy } of entries) {
             const id = kind === 'bench' ? 'bench_city'
                 : kind === 'bin' ? (i % 2 ? 'trash_b' : 'trash_a')
                     : kind === 'hydrant' ? 'fire_hydrant'
@@ -4021,6 +4183,7 @@ function swapStreetProps(entries) {
             const clone = props[id].clone(true)
             clone.userData.library = id // the probe counts swapped street props by this tag
             clone.scale.setScalar(STREET_PROP_SCALE[id])
+            if (dy) clone.position.y = dy   // #10512 slice 4 — the traffic's wheel seat
             // #8519 — library props arrive with no shadow setup: the bench,
             // bin and hydrant cast and catch like everything else on the
             // street, so they sit ON the concrete instead of hovering over it.
@@ -6867,19 +7030,30 @@ export function buildLife(scene) {
         grp.traverse((o) => { if (o.isMesh) o.castShadow = true })
         return grp
     }
-    CARS.forEach((c) => {
+    // #10512 slice 4 — THE TRAFFIC WEARS BODIES: the fleet registers for the
+    // street loader's swap, the parked cars' own chain — sedan/taxi/hatchback
+    // cycling by fleet index (the ring six first, then the outer shuttles),
+    // the code-drawn box staying as the fallback until the fetch lands. dy
+    // drops the GLB's wheels (its origin, probe-verified) from the pose's
+    // y 0.32 onto the band's 0.02 plane; the box chassis' float is the
+    // fallback's own read, untouched.
+    const trafficSwaps = []
+    CARS.forEach((c, i) => {
         const grp = makeCarMesh(CAR_HUES[c.hue % CAR_HUES.length])
         scene.add(grp)
         life.cars.push({ g: grp })
+        trafficSwaps.push({ grp, kind: 'car', i, dy: -0.3 })
     })
     // #8729 inc 3 — traffic beyond the ring road: the outer shuttles on the
     // grid's own avenues (ambience.js computed the clean spans; the poses are
     // the tram's law — run it, flip, run it back).
-    OUT_LANES.forEach((c) => {
+    OUT_LANES.forEach((c, j) => {
         const grp = makeCarMesh(CAR_HUES[c.hue % CAR_HUES.length])
         scene.add(grp)
         life.outCars.push({ g: grp })
+        trafficSwaps.push({ grp, kind: 'car', i: CARS.length + j, dy: -0.3 })
     })
+    swapStreetProps(trafficSwaps)
     // #8320 slice 2 — the tram cars: boxy bodies on the east corridor, window
     // band, skirt, roof, a pantograph Z reaching the trolley wire, dark
     // bogies. Length runs along z, like the cars' own axes.

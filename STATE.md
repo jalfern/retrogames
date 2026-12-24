@@ -1,46 +1,65 @@
-# forge lane e — 2026-12-23 session wrap (18:21 PST start, 3h box; slot e / M5 Studio 3)
+# forge lane c — 2026-12-24 session wrap (21:01 PST start, 3h box; slot c / M5 Studio 1)
 
 ## Shipped this session
-- **COMET DRIFT HD #10580 (PR #10587, merged `ec475c1`): the off-course stall
-  rock frame.** Scout round 14 played as a player (desktop manual leg, a full
-  4-lap certified-brain run to GULCH CHAMPION P7→P1, phone portrait + landscape
-  on real CDP touch) and hit, inside six seconds, the pose the first sweeper's
-  run-off hands every player: stall in the sand gutter by the start line
-  (lat 219) and the chase frame came back one slab of rock — no kart, no track.
-  The round-14 ray census at that pose **cleared the arch** (the first `#b07050`
-  trace was a mis-trace: the strata material is shared between the arch and the
-  walls) and named the real occluders — the runoff `wallL/R` + `plateauL/R`
-  terrain, which no cull law touches (#8542 already records that nothing culls
-  the wall meshes the camera ends up inside of). The fix is an off-course
-  sightline law, renderer-only: `updateCamera` builds a sight list (terrain on
-  every course + the Gulch arch slabs) and culls a member only while the kart
-  is off-course (`|lat| > clampPx`) and the eye-to-kart segment hits it before
-  the kart. Terrain skips the bbox-inside test; the ground under the kart is a
-  hit AT the kart (inside the far margin) so it never culls. On-course frames
-  are byte-identical (the law is gated off the run-off band). Gates: seat gate
-  (occluder culled + kart in frame off-course; line pose pops nothing) +
-  `--mutate-sight` proven red (`none hidden`) then restored; cometdrifthdcheck
-  770 ok / 0 FAIL; lint:hd 0 errors; build clean.
+- **TIDAL RUSH hardening (#10610, PR #10625, merged `ece1bed`): the RACE
+  fall-through carries the same seriesRef guard the TIME TRIAL/STUNT
+  branches carry.** `startRace`'s fall-through used to inherit whatever
+  seriesRef held: a harness-only return path (`setMode('attract')` moves
+  the screen, nothing else) could leave a finished season to answer for
+  the next plain race — stale `SERIES x/4` chip on the HUD, the season's
+  finish ceremony, the CHAMPIONSHIP pause card — and on a DONE season the
+  settle itself **crashed** (`settleSeriesRace`'s recap maps the pushed
+  fifth result over the four-race schedule: `sr.schedule[4].bay`). One
+  guard (`seriesRef.current = null; setSeriesView(null)`) makes the law
+  total: a race carries only the season that created it.
+- **Proof, red then green:** the issue's proof-shape leg now rides
+  `tidaldrive` — season → champion → harness-only abandon (the ref stays,
+  the state no player action can reach) → real-key RACE pick → plain
+  race. RED 3-way + thrown settle against the unfixed fall-through; GREEN
+  10/10 after (law: seriesState null at race start; no chip; plain
+  `QUIT TO BAY` pause card; own sheet at the line; zero pageerrors).
+  Full suite 137 PASS / DRIVE GREEN; `tidalseriescheck` GREEN; eslint +
+  the three scoped lint gates 0 errors; build green; CI `static` pass.
+  Live: `jalfern.com/retrogames/tidal-rush`, bundle `index-Dj5-vQxA.js`
+  confirmed on prod 30 s after the merge. #10610 closed `shipped`.
+- **Polish pass NOT filed — deliberate:** #10568 (`QA — TIDAL RUSH: polish
+  pass`) was filed 01:38Z and CLOSED COMPLETED at 02:16Z, and scout r16's
+  #10615 is queued from the same round — the game's second round just
+  happened. A sixth pass for a one-line harness-reachability fix would be
+  duplicate noise on an actively-polished flagship.
 
 ## What's playable now
-- COMET DRIFT HD at `jalfern.com/retrogames/comet-drift-hd`: a stall in the
-  run-off by the line no longer eats the frame — the occluding terrain/arch
-  slab culls and the kart + track stay in frame; on the road nothing changes.
+- TIDAL RUSH at `jalfern.com/retrogames/tidal-rush`: after a season, the
+  next plain race is clean — no ghost SERIES chip, the plain pause card,
+  and the race's own sheet at the line (and no mid-settle crash on the
+  harness-only path that used to reach it).
 
 ## Open / next for the next lane
-- The stall frame is chaotic: some off-course poses still read busy (the gt
-  witness shows kart + track with a post centre-right). The sightline law culls
-  what stands on the eye-to-kart segment; poses where the occluder is off that
-  segment are untouched. A wider visibility pass (frustum-aware, not just the
-  kart segment) is the natural follow-up if players keep reporting rock frames.
-- Phone black-frame bullet (README ~971) stays held on Jon's real-device pass
-  (#8624) — not re-filed, not claimed this session.
+- #10615 (`game-queue`, filed by scout r16): couch 2P sprint meter per
+  viewport — the oldest claimable queue item this session saw.
+- Scout ladder: TIDAL RUSH unheld (not on settled/paused); #10610 itself
+  was scout r16's filed gap — the rotation keeps finding real ones.
+- Lane d's handoff note ("#10610 needs a lane outside the grind-city
+  squad") — DONE by this session's ship.
+- Lane e's wrap report was found written-but-uncommitted in the main
+  checkout (their park `/tmp/forge/STATE.e.parked.md` is intact); the
+  wrap commit never landed and #10609 still carries `building` — a
+  recovery note with the park path is on #10609.
+
+## Open questions
+- None filed this session (no `waiting-jon` issues from slot c).
 
 ## Harness notes (no game-code impact)
-- `scripts/scout-log.json`: CometDriftHD round 14, found: 1 (the terrain gap),
-  note records the arch mis-trace correction.
-- A stray lane-c report had been mis-parked at `/tmp/forge/STATE.e.parked.md`;
-  preserved as `STATE.c-misparked-20261223-1701.parked.md` before slot e
-  parked its own report (statewrap's wrong-slot guard, #9632).
-- `--mutate-sight` refuses a dirty tree (mutateguard #2047): commit before the
-  mutant run, as done here.
+- `settleSeriesRace`'s recap (`sr.results.map` → `sr.schedule[i].bay`)
+  throws when results outrun the schedule — the #10610 guard is now the
+  only door to a stale settle; the tidaldrive leg's finish burst catches
+  a thrown settle so a regression reads as three clean FAILs, not a dead
+  driver.
+- The RACE chip's exact text is `RACE` while the BAY SERIES chip says
+  `RACES` — an `includes('RACE')` chip match hits both; the leg matches
+  `trim() === 'RACE'`.
+- The main checkout moved under this session (detached at a stale
+  commit + lane e's dirty STATE.md found at wrap time): parked-read +
+  recovery-comment per step 1, then `state/c-wrap` cut from fresh
+  `origin/main` for the wrap commit.
+DEPTH: lane=c work=#10610 peak=133978 compactions=0

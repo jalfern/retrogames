@@ -61,8 +61,8 @@
     "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets \u2014 the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
-    "last": "2026-12-24T03:02:00Z",
-    "found": 1,
+    "last": "2026-12-24T04:25:00Z",
+    "found": 2,
     "issues": [
       "#9831",
       "#9868",
@@ -77,9 +77,10 @@
       "#10384",
       "#10438",
       "#10532",
-      "#10585"
+      "#10585",
+      "#10607"
     ],
-    "note": "scout (SCOUT TIDAL RUSH round 15, #10585, slot d): six legs \u2014 desktop real-keys attract + picker walk + a FULL organic RACE to the finish sheet (gate-follow steering, air verbs on real air, pause card paged mid-run with a choke lit), a 38 s STUNT fixed-course leg (REC chip, 1:20.7 counting, points banking), STORM under full rain, phone 390x844 + 844x390 on CDP touch (stick drag throttle 0.98 / steer -0.75 on the pad the sim reads, SPIN chip, landscape clean); zero pageerrors. Found 1 \u2014 the POINTS RUN course carries no rings: WR64 Stunt Mode is fed by rings and ramp stunts (this README round 13 cites the FAQ) and the fixed course has zero collectibles, so the mode rides race water; BUILT same session (a stunt ring line on the course, +100 a pass-through, the sheet counts rings)."
+    "note": "scout (SCOUT TIDAL RUSH round 16, #10607, slot d): three passes, zero pageerrors — desktop real-keys picker walk + Enter AND chip-click starts for all four modes, a full BAY SERIES season on the autopilot (THE CUT at race 2, points 7→28, GP COMPLETE crown), storm-front RACE, couch 2P split-screen with both riders on the real two-hand keyboard, phone 390×844 + 844×390 on real CDP touch (stick drag pays throttle 1.0, chips fire). Found: picker stack illegible over open water (BUILT: shadow + ink step + ledger backing) and one shared sprint meter straddling the 2P split seam — P2 rides blind. Ruled out: the pass-1 \"STUNT menu launches SERIES\" anomaly (scout trace error), C-on-series starting the race (any-key convention, verb row is race-gated), the dead-season ref leak (harness-only, filed #10610), the pass-2 phone no-pad (driver geometry)."
   },
   "DoubleDragon": {
     "last": "2026-12-24T03:17:40Z",
@@ -108,9 +109,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-24T02:20:00Z",
+    "last": "2026-12-24T04:30:18Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 26, #10576, slot c): played as a player - attract cycle with the proof-route bot behind the card, town walk on real keys, elder audience (potion lands), shop panel opened at the keeper's live tile and bought on real keys (500->480), 25-screen goto tour with a frame each, slash arc live at +70ms with hit-flash, blind flail in the hollow (three cinderlings + a bat killed a kitless hero in 6s), Maw lair under arrow+steel, Cinderhawk roost at three clocks, phone 390x844 + 844x390 real CDP touch (tap-to-start, stick drag, ACT 900ms hold draw fill 1 locked + release looses, BOMB/POTION chips, pause); zero pageerrors. found 1 - the trade prompt's lie: the HUD 'A \u2014 TRADE' showed inside a flat 26px any-direction band while the press trades with the facing-tile shop npc (npcNear tier-1, 14px) or any shop npc inside 24px (tier-2 any-side catch, #994) - measured live (prompt in DOM, shop false after the press on the same frame at d=25.8 facing away); the keeper's NPC_HALT 44px means he is not drifting inside the band, so the lie was the 24-26 ring where prompt and press disagree. BUILT same session (sim.js exports tradeNpc - the press's own predicate, requires-gated - and the HUD prompt asks it; emberwoodcheck gates both halves in node and in a Chrome leg, proved able to fail). ruled out by play: the dark-room stone grid is the lantern pool (render.js), the tuskroot's green band is its mossy mane sprite (no HP bars anywhere), cave water torch law holds, the wyrm's tail plates read, snowline/cliffs read per the look page, phone pad + chips hold both orientations.",
+    "note": "scout (SCOUT EMBERWOOD round 27, #10602, slot a): played as a player - shop chain on real keys (blade+shield bought, zero-embers refusal), colporter blade-gate heart flow (refused at 350, bought at 600, maxHp 3->4, re-buy refused), elder gift + repeat hint, desktop bow draw/release (arrows 12->11), bomb, gale, walk chain town->shrine->wood->cliffs->clifftop via the CINDERSTEP warp, tuskroot duel (hero fell at iteration 10 - difficulty data), phone legs green; found 1: the HUD gear column never named the BOW (the ARROW count was gated on it) - one lime-200 line, DOM-verified.",
     "issues": [
       "#9799",
       "#10059",
@@ -122,7 +123,8 @@
       "#10370",
       "#10396",
       "#10484",
-      "#10576"
+      "#10576",
+      "#10602"
     ]
   },
   "GrindCity": {
@@ -131,9 +133,9 @@
     "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, closed by the follow-up fix in the same claim: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Follow-up (same claim): hard cap clamp on the pin \u2014 past midCap the eased pin is cut to the cap in one tick (capCut, the L5 cut grammar), inert when no column caps the line; transit witness + capcutgut mutant in grindcamcheck, 23/23 CAUGHT. Evidence in the game README honest gaps."
   },
   "SSX": {
-    "last": "2026-12-24T01:40:00Z",
+    "last": "2026-12-24T03:55:00Z",
     "found": 1,
-    "note": "scout (SCOUT SSX round 20, #10545, slot c): played as a player \u2014 attract 1280x720 AND 390x844 tap-only (title/pop row/mode row/WATCH read at phone size), character select (8 riders, earn-locks, 2P toggle), warmup slope with the instructor lines, a full heat-1 leg on real keys (crouch-release ollie off the f=0.12 lip banks INDY AIR +187 under x2, meter fills), WATCH with the takeover banner, and a 16 s tuck to 102 km/h; zero pageerrors on every leg. found 1 \u2014 CLOSED same session: the >90 km/h speed cue never arrived at the dominant race state (plain tuck): the law rode /35 with no floor (K 0.34 at 102 -> target 0.29) and the world-unit ribbon half-width left the far field a 1px hairline, so the only visible streaks were near ones crossing the open sky as scratches; boost/chute were the only states that read fast. BUILT: speedStreakK opens at 0.45 above 90 and ramps /40 (95 reads 0.49, 102 reads 0.64, under 90 dead as #911 seated, boost/chute terms unchanged); streakHalfWidth pure law rides |z| so every ribbon keeps one apparent screen thickness (~6px at 720p, day heavier than night per #9860); spawn bands bias side-wall/snow-ahead 55/25/20 and drop the dedicated top band. ssxcheck: 10 new gates (readability floor, dead-under-90, boost/chute unchanged, monotone, one apparent band z=-6..-40, night thinner, floor weight, source pin) + the #10430 width pin re-seated; proven red by hand (old ramp 636/638) green restored (638/638). After frame: warp field on snow+horizon at the 102 tuck. Recorded not built: the WARMUP COMPLETE sheet photographed ~13 s into a live HEAT 1/3 \u2014 the card law seats it on the warmEnd beat; needs a dedicated leg before filing.",
+    "note": "scout (SCOUT SSX round 21, #10597, slot c): played as a player — desktop 1280x720 FULL quality AND phone 390x844: attract, select, warmup, heat 1 on real keys (INDY AIR chain x3, meter 100, OVER!! INDY AIR +1480 at 6525), boost 137 km/h with the round-20 streak cue legible (a lite URL zeroes the streak field), wall crash, finish -> HEAT 2 night theme, 45 s WATCH ride (8 tricks, 0 crashes, 9290), manual via hold-through-landing, phone pad stick drag + JUMP hold; zero pageerrors on every leg. found 1 — CLOSED same session: the phone FULL pad GRAB tap never latched (exBind synthetic keydown; a sub-frame tap is never sampled; the #9829 pulse law rode only the stick/compact row); measured one tap arriving as two down/up pairs (touch + compat-mouse ~4 ms after touchend), so the fix pulses the sim latch on the KeyX down edge debounced to 40 ms; tapcheck RED 3/3 pre-fix, GREEN post-fix (INDY AIR banks, chain climbs), prove-red by breaking the debounce. Buried round 20's carried warmup-card candidate on a dedicated leg (card only at warmEnd, cleared at race count).",
     "issues": [
       "#9860",
       "#9896",
@@ -149,7 +151,8 @@
       "#10365",
       "#10366",
       "#10414",
-      "#10545"
+      "#10545",
+      "#10597"
     ]
   },
   "Myst": {

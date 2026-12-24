@@ -245,6 +245,62 @@ and the verge its bed — both code-drawn, both draw-only.
   both cameras (draw-only: same trajectory, max speed 9.65). eslint clean on
   the touched files; build green.
 
+## THE TRAFFIC WEARS BODIES (#10512 slice 4 — the look axis: the moving vehicles ride the shelf, lane d)
+
+The vehicle bill had two halves and only one was dressed: the curb's ten parked
+cars wore the shelf's sedan/taxi/hatchback GLBs (slice 1), while the traffic
+that streams past on the line — the ring's six cars and the outer shuttles on
+the grid's avenues — was still two code-drawn boxes per car (`makeCarMesh`:
+body + cab, sun-faded hue, #8519's shadow seat). The fleet now wears the same
+bodies.
+
+- **THE SWAP.** The ring six AND the outer shuttles register for the street
+  loader's `swapStreetProps` chain — kinds cycling sedan/taxi/hatchback by
+  fleet index (the parked cars' own `i % 3` mapping), the code-drawn box
+  staying as the fallback until the fetch lands, clones tagged
+  `userData.library` like every other library prop. Zero new pulls: the three
+  car GLBs are the shelf's own (KayKit City Builder Bits 1.0, CC0 — the same
+  pack the curb cars wear), the budget stays at its 98.4% ratchet; the next
+  pull (a van, a bus, a truck — the pack enumeration carries none) triggers
+  the review, not a silent second ratchet.
+- **THE SEAT.** Probe-verified placement law: all three GLBs run their length
+  along local Z — the heading convention's forward axis, no yaw offset — with
+  the wheels at the origin; at the street's ×4.3 scale the body lands
+  1.8 × ~4.0 m, the parked cars' own slab footprint (the band is ROAD_IN
+  52.5 → ROAD_OUT 63.5, the cars ride ±2.2 off the centre). The moving
+  fleet's groups ride at the pose's y 0.32, so the swap entries carry
+  `dy: -0.3` — the clone's own drop, group-local units — landing the wheels
+  at 0.32 − 0.30 = 0.02, the band's own plane. The box chassis' float (body
+  bottom 0.465) stays the fallback's own read, untouched.
+- **THE SUN.** The swap chain's own shadow seat (castShadow + receiveShadow,
+  #8519) extends slice 2's one-sun law to traffic: the swapped bodies cast
+  and catch under SUN_POS like everything else on the street.
+- **THE COST.** Draw-only: `carPose`/`outCarPose` never reach sim.js and no
+  new collider joins — traffic keeps today's ghost-lane status (the issue's
+  scope law: collision with new furniture only as solid as the existing
+  street furniture; the moving fleet never had a collider). Gameplay,
+  controls and difficulty unchanged. The hue the boxes wear is fallback-only
+  now — the GLB bodies bring their own paint, the taxi's own yellow reading
+  as a cab mid-run.
+- **THE TALLY — carried, not grown.** KayKit **City Builder Bits 1.0**
+  (CC0-1.0): the three car bodies, the same pull slice 1 seated on the curb.
+  Poly Haven **asphalt_02** (CC0-1.0): the band the traffic now sits on.
+  Kenney **Mini Skate** (CC0-1.0): the riders. Three index families reading
+  together — unchanged from slice 1's tally; this slice pulls nothing.
+- **THE HONEST GAPS, NAMED.** No van/bus/truck on the shelf (the KayKit
+  enumeration carries none — a pull is a later slice's job, budget review
+  pending); the box fallback keeps its chassis float (fallback-only — the GLB
+  seats the wheels); traffic stays ghost (no collider — the scope law, and
+  hitting traffic is not this game's bill); the parked cars' fallback box
+  (slice 1's `RS_FALLBACK.car`, length along X) keeps its pre-swap read —
+  fallback-only, the GLB replaces it on every real load.
+- **THE PROOF.** grindcheck ALL GREEN — the slice-4 wire law (the swap join,
+  the fleet's two push sites, the dy drop law, the sim clean) and its runtime
+  row (the ring wears six, every pose seats at 0.32 − 0.30 = 0.02 on four
+  clocks, the outer shuttles keep the same y); MUT `trafficoff` drops the
+  swap join — prove-red. grindbaseline's `line` records clean (the traffic
+  streams past on the run). eslint clean on the touched files; build green.
+
 ## THE CROWD — the NPC law (#10497, the fidelity slice's look page)
 
 - **What the player should remember seeing:** a plaza that reacts — a watcher
