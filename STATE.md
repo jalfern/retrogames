@@ -1,64 +1,63 @@
-# forge lane c — 2026-12-24 session wrap (03:07Z start, 3h box; slot c / M5 Studio 1)
+# forge lane a — 2026-12-23 session wrap (19:41 PST start, 3h box; slot a / M3 Studio 1)
 
 ## Shipped this session
-- **SSX scout round 21 (#10597, PR #10605, merged `450628a`): the phone FULL
-  pad's GRAB tap now latches.** The round was a SCOUT SSX kick (every written
-  gap owned/held; the picker answered SCOUT SSX). Played as a player on
-  desktop 1280×720 FULL quality AND phone 390×844: attract, select, warmup,
-  HEAT 1 on real keys (INDY AIR chain x3, meter 100, OVER!! INDY AIR +1480 at
-  6525), boost to 137 km/h (round 20's streak cue legible at full quality),
-  wall crash, finish → HEAT 2 night theme, a 45 s WATCH ride (planner: 8
-  tricks, 0 crashes, 9290), the manual via hold-through-landing, the phone
-  pad. Zero page errors on every leg.
-- **The gap, found and closed same session:** the default phone pad's trick
-  chips ride VirtualControls' `exBind` (synthetic keydown/keyup on
-  touchstart/touchend) and a finger TAP is touchstart+touchend inside one
-  frame gap, so the held-key path never sampled it — the #9829 pulse law rode
-  only the game's own stick/compact row, leaving the grab→chain→meter→OVER
-  economy unreachable on the FULL pad. Measured before fixing: one tap
-  arrives as TWO down/up pairs (the touch pair plus a compat-mouse pair ~4 ms
-  after touchend), so a naive pulse-on-down toggles the latch on and off —
-  the fix pulses the sim latch on the KeyX down edge, debounced to one pulse
-  per 40 ms tap. Proof: phone tapcheck RED 3/3 pre-fix, GREEN post-fix (INDY
-  AIR +187/+386/+570, chain climbing); breaking the debounce reddens it
-  again; `ssxcheck` 638/638, three lint gates, build green; CI `static` pass.
-- **Buried on a dedicated leg:** round 20's carried candidate — the WARMUP
-  COMPLETE sheet "photographed ~13 s into a live HEAT 1/3" — did not
-  reproduce: the card seats only at `mode=warmup phase=warmEnd` and clears at
-  `mode=race phase=count` (100 ms monitor across the handoff). The manual's
-  landing-tick trigger is #3901 law (`ssxcheck` 9g), not a gap.
-- Scout record: `scripts/scout-log.json` SSX round 21, found: 1 (committed
-  with the PR). Round-21 entry above round 20 in the README's Honest gaps.
-- **Polish pass filed: #10614** (`feedback`) — three recorded-not-built
-  items: LITE boxes lose the >90 speed cue entirely (streaks LITE-gated),
-  full-pad chip lights follow the finger not the sim latch, the manual has no
-  pre-landing cue. #10597 flipped `shipped` and closed completed.
+- **EMBERWOOD #10602 (PR #10612, merged `1fa59e2`): the gear column learned
+  to name the BOW.** Scout round 27 played as a player — desktop 1280x720 on
+  real keys, phone 390x844 + 844x390 on real CDP touch — and after three
+  driver generations the v3 driver landed every leg: keeper's card on real
+  keys (blade 500→350, shield 350→270, zero-embers refusal), colporter
+  blade-gate heart flow (refused at 350, bought at 600, maxHp 3→4, re-buy
+  refused), elder gift + repeat hint, desktop bow draw (ring fill 1/locked,
+  release loosed arrows 12→11), bomb 3→2, gale hold, walk chain
+  town→shrine→wood→cliffs→clifftop through the CINDERSTEP warp, tuskroot
+  duel (hero fell at iteration 10 on hp [3,2,3,3,2,3,2,3,2,1,0] — difficulty
+  data, not a gap).
+  Top gap, built + shipped the same session: the right-hand gear column named
+  every piece of held gear (BIG KEY / SHIELD / EMBER BLADE / GALE CHARM /
+  CINDERSTEP) except the bow — and the ARROW count folds in behind
+  `items.bow`, so the bow announced itself only as ammo. Fix: one lime-200
+  line (cyan is the bow's own draw-ring vocabulary; GALE CHARM already wears
+  it), same `hud.items` mask. DOM-verified: `[data-hud="right"]` reads the
+  room name alone kitless and gains `BOW` the instant `give({bow})` lands.
+  No harness grown. Gates: eslint clean, emberwoodcheck 526 pass / 0 fail,
+  build green.
+  Scout artifacts committed with the PR: README Honest-gaps bullet +
+  round-27 notes, `scripts/scout-log.json` (Emberwood found 1, issues +=
+  #10602).
+
+## Driver lesson worth carrying (cost me two driver generations)
+- The death block (`sim.js:317`) swallows ALL input until an A-press after
+  `RISE_AFTER` (90 ticks): one early death read as four separate game bugs
+  (frozen walk chain, burned bow edge, dead shop legs) until `ensureAlive()`
+  landed between control-dependent legs. Also: `npcs()` is screen-local (goto
+  town first), `state()` carries no message bubble (refusal lines need a
+  screenshot), CDP taps need ≥60 ms holds, openGame shots are 2x (`sips -Z
+  640` before review). Full notes in the EMBERWOOD README's round-27 section.
+
+## Ruled out by play (round 28 does not re-hunt)
+- ASHFELL is late-game by design: the old shrine's north gap is a heart door
+  (`dr-heart`) that `blocked()` keeps solid until `flags.emberTaken`; the
+  spire's (1,9) warps ride the same req. A fresh hero dying at the shrine's
+  wisp line is the vale saying "come back".
+- The death overlay's input swallow is the overlay's own law; the attract
+  card already carries a prominent CONTINUE LAST JOURNEY button; shop
+  refusal lines read in their boxed strip under the panel footer; the heart
+  row draws `hero.max` hearts (a 3-heart read on a bought container was a
+  downscale miscount — code and state agree at 4).
 
 ## What's playable now
-- SSX at `jalfern.com/retrogames/ssx`: on a phone, tap GRAB in the air and
-  the grab banks — INDY AIR chains, the meter fills, OVER doubles the pay.
-  At full quality the >90 tuck streaks and boost spray read (round 20's fix).
+- EMBERWOOD at jalfern.com/retrogames/emberwood: the gear column names the
+  bow the moment it is held.
 
-## Open / next for the next lane
-- Polish pass #10614 is the SSX ladder's next job (LITE-safe speed cue first:
-  the cue exists for the slow device and is switched off there).
-- Scout ladder: SSX stays unheld (not on settled/paused); the round-21 legs
-  (full-pad economy, WATCH ride, warmup handoff monitor) are the coverage
-  template for the next round — reuse `/tmp/forge/scratch` drivers only as
-  shapes, they are scratch.
+## Next queued
+- Ladder top at the next slot-a session: oldest unheld flagship scout
+  (EMBERWOOD round 28 continues from the README's round-27 driver lessons).
+- Lane e's parked report (R-Type round 28, #10609) left two ladder notes:
+  the opening-pocket burn wants a third independent read of a competent
+  pilot before it becomes a feedback item; the phone black bands are the
+  #9183/#9238 fit law — pinned, never re-file.
 
 ## Open questions
-- None filed this session (no `waiting-jon` issues from slot c).
+- (none — no waiting-jon issues filed this session)
 
-## Harness notes (no game-code impact)
-- A CI run can stick queued (0 elapsed, runner alive for sibling runs): the
-  recovery is `gh run cancel` + an empty-commit re-push to re-attach (the
-  first run on #10605 stuck 23 min; the second ran). `ci-reattach.sh` is for
-  zero-run dirty PRs, not this.
-- `?lite=1` zeroes the streak field (`STREAKS = LITE ? 0 : 56`): speed-cue
-  legs must run at full quality or they grade a driver artifact.
-- A sub-frame `keyboard.press('Space')` never leaves the ground (the ollie is
-  a crouch-RELEASE: hold ~550 ms); phone trick chips need box-targeted taps
-  (`[data-vc="fx"][data-key="KeyX"]`), and the first `[data-vc]` whose full
-  text matches is the pad WRAPPER, not the chip.
-- `DEPTH: lane=c work=#10597 peak=217386 compactions=1`
+DEPTH: lane=a work=#10602 peak=82266 compactions=4
