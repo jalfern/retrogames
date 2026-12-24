@@ -17747,3 +17747,85 @@ arms while the GLB fetch fails — the shipped path rides the board above; the
 offline fallback's arms are the next pass's. The marquee's stretched word on
 its sliver sides stands (documented intent: the edge reads as the board's
 edge from anywhere in the plaza).
+
+## THE PLAZA READS THE RIDER (#10634 — the camera axis: the chase lens closes on open ground and the rider keeps their size, squad slice, lane b)
+
+The complaint (#10634, PLAN item 13): **the rider reads small in a wide plaza.**
+The chase back-off — 5.6 m base, +1.6 m of ride tell at full juice — was sized
+for the street wall ring. Out in the open plaza the same pose parked the rider
+at the bottom of the #9340 reference band (15–25% of frame height); at bombing
+speed the full-juice pose (back 7.2, FOV 59) read ~13%, under the band. The fix
+is camera-only and keeps the line-ahead read (`lead = 3` untouched):
+
+1. **Base dolly 5.6 → 5.2**, high unchanged at 2.4 — the street pose tightens
+   7%. The fence map (below) prices the move against both base-pose laws
+   before it was committed.
+2. **The PLAZA READ term** — `PLAZA_PULL = 0.8 m` off the back-off at full
+   openness, ramped by the PRE-PULL ideal camera position's `bandClearance`
+   (`PLAZA_OPEN = 2.5` → `PLAZA_FULL = 7`). Keyed on the CAMERA's own band
+   clearance, not the skater's: inside the street band the term is exactly 0 —
+   the #9054 L8 hug seats (cameras at r ≈ 63.5, inside the wall band) keep
+   their proven pose — and on open ground it is full. One honest evaluation, no
+   feedback loop. Chase, non-attract only: attract keeps its tour pose, and
+   action/replay never see it.
+
+Net framing: plaza cruise 5.6 → 4.4 m, plaza bomb 7.2 → 6.0 m (−21% / −17%);
+street poses tighten 7% (cruise 5.6 → 5.2, bomb 7.2 → 6.8). The rider reads
+~20–27% larger in the plaza; the bomb pose leaves the band's bottom edge. The
+FOV lens base lives in index.jsx (`CAM_FOV[camMode] + …`), out of this slice's
+camrig-only area, and stays untouched.
+
+**The fence map, before the commit.** Both base-pose laws were re-measured
+across a (back, high) grid by patching the chase-base literals into a temp
+module and replicating L4's crawl-rail witness (the seed-7 run) and L8's seat
+table (independent maths, same grammar as the suite). L8 needs `back ≥ 5.2` —
+at 5.0 one inward seat leaves the band keep-off (−0.32 m, the exact #9054
+failure). L4's rail bite is non-monotonic in `high` and lives in the OPEN
+plaza (the base's single fire sits at band clearance 18.6 m — the deckedge
+rail, not the street); 1779 of 1794 witness chase ticks are open ground. 9 of
+30 grid candidates clear both fences; the ship pose (5.2, 2.4) carries 6
+rail-fire frames against the base's 1 — margin, not a knife edge. The term was
+then added on top and re-proved against the full suite, no law witness amended.
+
+**The laws.** `grindcamcheck` ALL GREEN — 71 PASS, 0 FAIL: L4's rail-alone
+bite DEEPENS (2 crawl frames, 1 at base — the pull moves the open-ground crawl
+pose deeper onto the deckedge rail); the ride sweep holds (49 968 poses, min
+rail dist 0.45 m = CAM_RAIL_R, 0 clamp rail-push events, bound ≤ 2); the #3941
+s138 dolly still drives with speed (L3 measures at a fixed spot, where the
+term cancels — the +RIDE_BACK saturation is exact); L8's hug seats hold 4/4
+inward with the worst ideal keep-off at −0.52 m (deeper than base); L11's
+corridor fade windows measure inside the bound. `grindcheck` ALL GREEN,
+`railmanualcheck` all gates pass, `gcwearcheck` ALL GREEN. Mutant roster:
+ALL MUTANTS CAUGHT (25/25). Pair-leg on run `flat`, same frozen pads:
+**same-route on BOTH cameras** (judge + game — position trace and per-mark sim
+hash identical, max speed 9.27 both sides): the lens moved, the world did not.
+
+**The critic round (#10657): the pull alone loomed the crowd — the RISE seats
+the lens above it.** The first cut's pair-leg came back REJECT: the closer lens
+passed nose-to-nose with the plaza crowd — a bystander loomed over the
+foreground and ate the line ahead ("closer and lower"). Not judge noise: the
+pair leg said before 3-of-4 and the absolute leg scored camera 5→3, and the
+geometry backs it — at the seat's own cruise the v1 lens rode at (back 5.7,
+high 2.4), 1.2 m behind the before lens and at crowd eye level. The fix is
+`PLAZA_RISE = 0.75 m` on the SAME openness factor: the lens lifts above the
+pass-by figures and the look rides up with it, so the framing holds — lens→look
+pitch 9.8° → 11.0° down, horizon stays in frame (a bare lift would pitch past
+it). The look-ray is the mechanism: 6 m out it now stands at 1.72 m — over a
+bystander's head — where the before lens' ray stood at 1.36 m, through the
+chest. The rider keeps the size the pull bought: at the run's 9.27 m/s peak
+the plaza pose measures (back 5.69, high 2.89) against the before (6.89, 2.4)
+— ~14% larger at the feet — replayed off the seed-7 run the recording actually
+captured (trace 6.2–9.3 m/s, open ground end to end, clearance 14–46 m).
+
+The rise rides the ride gauge **SQUARED**, and that is the law's fingerprint:
+the #4343 L4 crawl witness pins in the rail tube with ~1 cm of margin, and a
+linear lift at crawl (≈1.7 cm at 0.4 m/s) slid the ideal pose out of the tube
+and the witness died — 0 crawl rail-alone-blocked frames, suite RED. The
+square is ≈0.001 at crawl (the lens stays at rail height to the millimetre —
+the witness came back at exactly its committed 2 crawl frames) and ≈0.65 at
+the plaza cruise the seat actually rode, where it seats the lens at the
+analyzed clearance height; at full juice (bomb) the lift is the full 0.75 m.
+`grindcamcheck` re-proved ALL GREEN at the risen pose (71 PASS, 0 FAIL — L4's
+bite, the 49 968-pose ride sweep, L8's seats and L11's windows all hold),
+mutant roster 25/25, and the pair-leg re-recorded at the new head before the
+seat re-fired.
