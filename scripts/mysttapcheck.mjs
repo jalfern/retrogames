@@ -166,4 +166,52 @@ if (r.check('forePanel: drawn after returning to the dock', !!fpBox)) {
   await page.waitForTimeout(200)
   r.check('panel closes and the island answers again', (await state()).panelOpen === null)
 }
+
+// ---- mechWalk: the gear gallery the prose promises (#10777) ----------------
+// Scout round 29 measured the sub-quest untappable in the strongest sense:
+// gearWall / gearLid / nicheBook were bare spots on invisible backfill planes
+// while the game's own voice described "a bronze wall of five gear-slots", "a
+// steel lid, riveted and cross-braced, set into the tower's stone at shoulder
+// height" and "a seam runs square through the stone — a niche, sealed". The
+// wall now stands at its own bearing from the seated pose, dressed and nearest
+// at its pixels (#10159's law). The gallery reads at one left turn from the
+// arrival pose (view bearing -65: the wall spans -89..-55, the lid -59..-45);
+// goto resets turn to 0, the same pose law as the cave's re-seat.
+await page.evaluate(() => window.__mystTest.goto('mechWalk'))
+await page.waitForTimeout(400)
+await page.keyboard.press('ArrowLeft')
+await page.waitForTimeout(400)
+tb = await tapBoxes()
+// the biggest drawn box per id — the hidden twins (the book behind the seam,
+// the tower's gear behind the lid) project as sub-pixel points and must never
+// win the box over their visible host
+const bigBox = (id) => tb.boxes.filter((b) => b.id === id && !b.proxy && b.onScreen)
+  .sort((a, b) => b.w * b.h - a.w * a.h)[0]
+for (const [id, what] of [['gearWall', 'the bronze wall'], ['gearLid', 'the steel lid'], ['nicheBook', 'the sealed seam']]) {
+  const b = bigBox(id)
+  if (!r.check(`${id}: ${what} drawn and on screen at the gallery pose`, !!b, b ? `${b.w}×${b.h} css px` : 'no box')) continue
+  r.info(`${id} size`, `${b.w}×${b.h} css px at 390×844 — thumb is ${THUMB}px${b.w < THUMB ? ' (thinner than a thumb)' : ''}`)
+  const c = centre(b)
+  r.check(`${id}: tap at drawn centre hits it`, (await pickAt(c.x, c.y)) === id)
+}
+// the real finger: a tap on the lid answers with the need — the switches have
+// not run yet, and the needMsg is the lid's own prose ("A steel lid, riveted…")
+const lb = bigBox('gearLid')
+if (lb) {
+  const c = centre(lb)
+  await page.touchscreen.tap(c.x, c.y)
+  await page.waitForTimeout(450)
+  const st = await state()
+  r.check('gearLid: a real tap answers the sealed lid with its need', /steel lid/.test(st.message || ''), `message "${(st.message || '').slice(0, 60)}…"`)
+}
+// the wall's tap opens the gears panel — the seating path's front door (the
+// seating itself is the solver's route, not this gate's: taps, not puzzles)
+await page.evaluate(() => window.__mystTest.click('gearWall'))
+await page.waitForTimeout(300)
+const gst = await state()
+r.check('gearWall: the wall opens the gears panel', gst.panelOpen === 'gears', `panelOpen=${gst.panelOpen}`)
+await page.evaluate(() => window.__mystTest.action({ t: 'closePanel' }))
+await page.waitForTimeout(200)
+r.check('panel closes and the gallery answers again', (await state()).panelOpen === null)
+
 r.exit(browser)

@@ -2057,6 +2057,200 @@ const BUILDERS = {
     barrel(g, 8.4, 0.45, -6, 0.7); crate(g, -8, 0.32, 4.5, 1, 0.8)
     const valve = mesh(new THREE.TorusGeometry(0.4, 0.06, 6, 12), mat(TX.brass, { metalness: 0.7 }), -2.4, 0.7, 7.8, g)
     valve.rotation.x = 1.3; valve.userData.spin = 0.15; valve.userData.noPick = true
+    // #10777 — scout round 29: the gear gallery the prose promises was never
+    // dressed. gearWall / gearLid / nicheBook were bare spots on invisible
+    // backfill planes while the game's own voice described "a bronze wall of
+    // five gear-slots", "a steel lid, riveted and cross-braced, set into the
+    // tower's stone at shoulder height", and "a seam runs square through the
+    // stone — a niche, sealed, its edges honeyed with old wax". The whole
+    // sub-quest — four Age gears, five slots, the niche holding MYST's own
+    // Descriptive book — had no physical answer in the world. Round 28 (#10702)
+    // dressed one gear (the chanLid shelter); this dresses the gallery itself,
+    // at the spots' own bearings from the seated pose, dressed-and-nearest at
+    // their pixels (#10159's law). #10727's brass law rides throughout: diffuse
+    // brass at metalness 0.3, never 0.6 — polished brass goes black under the
+    // dusk light, and the stamps keep their own warm emissive floor.
+    const GAL_X = 3.2, GAL_Z = -8.5 // the mechWalk camera pose — every bearing below is measured from it
+    const atBearing = (obj, bearingDeg, dist, y) => {
+      const a = THREE.MathUtils.degToRad(bearingDeg)
+      obj.position.set(GAL_X + Math.sin(a) * dist, y, GAL_Z + Math.cos(a) * dist)
+      obj.rotation.y = a + Math.PI // the mesh's +z face looks back at the camera
+      return obj
+    }
+    const brassDiffuse = { metalness: 0.3, roughness: 0.45 }
+    // --- the bronze wall of five slots (gearWall, bearing -72, 11 units out) ---
+    // The wall stands on the yard floor (base y 0.15, crown 5.55) so its
+    // projected box centres a metre above the eye line — the spot's own centre
+    // tap lands on bare bronze in the gap between the slot row and the seam.
+    const wall = new THREE.Group()
+    atBearing(wall, -72, 11, 2.85)
+    g.add(wall)
+    const wallBody = mesh(new THREE.BoxGeometry(6.8, 5.4, 0.5), mat(TX.mech, { metalness: 0.4, roughness: 0.5 }), 0, 0, 0, wall)
+    wallBody.userData.spot = 'gearWall'
+    // the frame: a bronze border and corner rivets so the wall reads as built, not cast
+    for (const [fx, fy, fw, fh] of [[0, 2.7, 6.8, 0.3], [0, -2.7, 6.8, 0.3], [-3.4, 0, 0.3, 5.4], [3.4, 0, 0.3, 5.4]]) {
+      const f = mesh(new THREE.BoxGeometry(fw, fh, 0.62), mat(TX.brass, brassDiffuse), fx, fy, 0.02, wall)
+      f.userData.noPick = true
+    }
+    for (const [rx, ry] of [[-3.15, 2.45], [3.15, 2.45], [-3.15, -2.45], [3.15, -2.45]]) {
+      const riv = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.12, 8), mat(TX.iron, { metalness: 0.4 }), rx, ry, 0.3, wall)
+      riv.rotation.x = Math.PI / 2; riv.userData.noPick = true
+    }
+    // the wall stands on two iron feet seated on the yard floor
+    for (const fx of [-2.4, 2.4]) {
+      const foot = mesh(new THREE.BoxGeometry(0.5, 0.4, 0.9), mat(TX.iron, { metalness: 0.4 }), fx, -2.7, 0, wall)
+      foot.userData.noPick = true
+    }
+    // five slots in a row: a recessed disc, its sigil, and the gear that swells
+    // home when the hand seats it. Order is the plaque's own (gears.js): sun and
+    // moon, five-spoke star, wave and wheel, three meshed cogs, the island dial.
+    const SLOT_X = [-2.1, -1.05, 0, 1.05, 2.1]
+    const slotKeys = ['selenitic', 'channelwood', 'stoneship', 'mechanical', 'myst']
+    slotKeys.forEach((key, i) => {
+      const sx = SLOT_X[i]
+      const recess = mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.16, 16), mat(TX.iron, { metalness: 0.35, roughness: 0.6 }), sx, 0.7, 0.22, wall)
+      recess.rotation.x = Math.PI / 2; recess.userData.noPick = true
+      // the sigil, engraved on the recess floor — visible while the slot is empty
+      const sig = new THREE.Group()
+      sig.position.set(sx, 0.7, 0.31)
+      wall.add(sig)
+      const sigMat = mat(TX.brass, { metalness: 0.15, roughness: 0.4 })
+      sigMat.emissive.setHex(0xffe6a8); sigMat.emissiveIntensity = 0.18
+      if (key === 'selenitic') {
+        const sun = mesh(new THREE.CircleGeometry(0.16, 12), sigMat, -0.12, 0.1, 0, sig)
+        const moon = mesh(new THREE.TorusGeometry(0.14, 0.035, 6, 14), sigMat, 0.14, -0.1, 0, sig)
+        sun.userData.noPick = true; moon.userData.noPick = true
+      } else if (key === 'channelwood') {
+        const star = mesh(starGeometry(5), sigMat, 0, 0, 0, sig)
+        star.scale.setScalar(0.5); star.userData.noPick = true
+      } else if (key === 'stoneship') {
+        const wheel = mesh(new THREE.TorusGeometry(0.15, 0.035, 6, 14), sigMat, 0, 0.12, 0, sig)
+        const wave = mesh(new THREE.BoxGeometry(0.4, 0.05, 0.03), sigMat, 0, -0.14, 0, sig)
+        wheel.userData.noPick = true; wave.userData.noPick = true
+      } else if (key === 'mechanical') {
+        for (const [cx, cy] of [[-0.13, 0.08], [0.13, 0.08], [0, -0.12]]) {
+          const cog = mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 10), sigMat, cx, cy, 0, sig)
+          cog.userData.noPick = true
+        }
+      } else {
+        const dial = mesh(new THREE.CircleGeometry(0.18, 14), sigMat, 0, 0, 0, sig)
+        const needle = mesh(new THREE.BoxGeometry(0.03, 0.24, 0.03), sigMat, 0, 0.05, 0.02, sig)
+        dial.userData.noPick = true; needle.userData.noPick = true
+      }
+      // the gear that rides the slot: the island's own never leaves; the four
+      // Age gears swell home on the gallerySlot mech when the hand seats them
+      const seat = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.2, 10), mat(TX.brass, brassDiffuse), sx, 0.7, 0.34, wall)
+      seat.rotation.x = Math.PI / 2
+      seat.userData.noPick = true
+      seat.userData.mech = 'gallerySlot'; seat.userData.key = key; seat.userData.fixed = key === 'myst'
+      seat.material.emissive.setHex(0xffd27a); seat.material.emissiveIntensity = 0
+      if (key === 'myst') seat.scale.setScalar(1) // the island dial rides its slot by law
+      else seat.scale.setScalar(0.001)
+      // the gear's own raised stamp — the sigil the take message promises
+      const face = new THREE.Group()
+      face.position.set(sx, 0.7, 0.46)
+      wall.add(face)
+      const stampMat = mat(TX.brass, { metalness: 0.15, roughness: 0.4 })
+      stampMat.emissive.setHex(0xffe6a8); stampMat.emissiveIntensity = 0
+      if (key === 'channelwood') {
+        const st = mesh(starGeometry(5), stampMat, 0, 0, 0, face)
+        st.scale.setScalar(0.62); st.userData.noPick = true
+      } else if (key === 'mechanical') {
+        for (const [cx, cy] of [[-0.14, 0.09], [0.14, 0.09], [0, -0.13]]) {
+          const cog = mesh(new THREE.TorusGeometry(0.11, 0.032, 6, 10), stampMat, cx, cy, 0, face)
+          cog.userData.noPick = true
+        }
+      } else if (key === 'selenitic') {
+        const sun = mesh(new THREE.CircleGeometry(0.15, 12), stampMat, -0.12, 0.1, 0, face)
+        const moon = mesh(new THREE.TorusGeometry(0.13, 0.035, 6, 14), stampMat, 0.14, -0.1, 0, face)
+        sun.userData.noPick = true; moon.userData.noPick = true
+      } else if (key === 'stoneship') {
+        const wheel = mesh(new THREE.TorusGeometry(0.14, 0.035, 6, 14), stampMat, 0, 0.12, 0, face)
+        const wave = mesh(new THREE.BoxGeometry(0.38, 0.05, 0.03), stampMat, 0, -0.14, 0, face)
+        wheel.userData.noPick = true; wave.userData.noPick = true
+      } else {
+        const dial = mesh(new THREE.CircleGeometry(0.17, 14), stampMat, 0, 0, 0, face)
+        const needle = mesh(new THREE.BoxGeometry(0.03, 0.22, 0.03), stampMat, 0, 0.05, 0.02, face)
+        dial.userData.noPick = true; needle.userData.noPick = true
+      }
+      face.userData.slotFace = key
+      face.visible = key === 'myst' // the stamp shows only with its gear seated
+      seat.userData.face = face // the gallerySlot mech raises and lowers the stamp with the gear
+    })
+    // --- the steel lid (gearLid, bearing -52, shoulder height) ---
+    // The lid wears the spot while it is shut (the click that answers with the
+    // needMsg); the tower's gear behind it wears the same spot once the switches
+    // unseal the lid and offer the gear. Complementary visibility, one spot.
+    // The hinge is the plate's top edge at y 2.9: the lid hangs to shoulder
+    // height (its centre at the eye line) and swings out past horizontal toward
+    // the player when the switch chain unlatches it.
+    const lidPivot = new THREE.Group()
+    atBearing(lidPivot, -52, 10, 2.9)
+    g.add(lidPivot)
+    const lidGeo = new THREE.BoxGeometry(2.4, 2.4, 0.16)
+    lidGeo.translate(0, -1.2, 0) // the hinge is the pivot's origin: the lid hangs from its top edge
+    const lid = mesh(lidGeo, mat(TX.iron, { metalness: 0.45, roughness: 0.4 }), 0, 0, 0, lidPivot)
+    lid.userData.spot = 'gearLid'; lid.userData.mech = 'mechLid'
+    // rivets and the cross-brace so an open lid is hardware, not a loose plate (#10727)
+    for (const [rx, ry] of [[-1.0, -0.3], [1.0, -0.3], [-1.0, -2.1], [1.0, -2.1]]) {
+      const riv = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 8), mat(TX.iron, { metalness: 0.4 }), rx, ry, 0.1, lid)
+      riv.rotation.x = Math.PI / 2; riv.userData.noPick = true
+    }
+    for (const rot of [0.78, -0.78]) {
+      const brace = mesh(new THREE.BoxGeometry(0.14, 2.6, 0.06), mat(TX.iron, { metalness: 0.4 }), 0, -1.2, 0.11, lid)
+      brace.rotation.z = rot; brace.userData.noPick = true
+    }
+    const hinge = mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.5, 10), mat(TX.iron, { metalness: 0.4 }), 0, 0, 0, lidPivot)
+    hinge.rotation.z = Math.PI / 2; hinge.userData.noPick = true
+    // the tower's own gear, offered behind the opened lid — still warm from the
+    // drive it came off, stamped with three meshed cogs (the take message's own
+    // word). Its web wears the spot so the click lands on dressed brass.
+    const lidRim = mesh(new THREE.TorusGeometry(0.72, 0.13, 8, 18), mat(TX.brass, brassDiffuse), 0, -1.2, -0.35, lidPivot)
+    lidRim.userData.noPick = true; lidRim.visible = false
+    const lidGear = mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.22, 12), mat(TX.brass, brassDiffuse), 0, -1.2, -0.35, lidPivot)
+    lidGear.rotation.x = Math.PI / 2
+    lidGear.userData.spot = 'gearLid'; lidGear.userData.noPick = false
+    lidGear.material.emissive.setHex(0xffd27a); lidGear.material.emissiveIntensity = 0
+    lidGear.scale.setScalar(0.001); lidGear.visible = false
+    const lidStamp = new THREE.Group()
+    lidStamp.position.set(0, -1.2, -0.22)
+    lidPivot.add(lidStamp)
+    const stampMat = mat(TX.brass, { metalness: 0.15, roughness: 0.4 })
+    stampMat.emissive.setHex(0xffe6a8); stampMat.emissiveIntensity = 0
+    for (const [cx, cy] of [[-0.17, 0.1], [0.17, 0.1], [0, -0.17]]) {
+      const cog = mesh(new THREE.TorusGeometry(0.16, 0.045, 6, 12), stampMat, cx, cy, 0, lidStamp)
+      cog.userData.noPick = true
+    }
+    lidStamp.visible = false
+    lid.userData.gear = lidGear; lid.userData.rim = lidRim; lid.userData.stamp = lidStamp
+    // --- the sealed niche (nicheBook, bearing -72, proud of the wall) ---
+    // "The five slots look down the wall to where a seam runs square through
+    // the stone" — the seam sits a metre below the slot row at shoulder height,
+    // clear of the wall's own centre tap. Before the five seat it answers the
+    // click with its need; once the wall opens the seam slides aside and the
+    // book comes forward. The seam wears the spot while sealed; the book wears
+    // it once revealed.
+    const seam = mesh(new THREE.BoxGeometry(2.0, 2.0, 0.14), mat(TX.stoneD, { roughness: 0.7 }), 0, -1.6, 0.3, wall)
+    seam.userData.spot = 'nicheBook'; seam.userData.mech = 'nicheSeam'
+    // the honeyed wax seam: a thin warm line square through the stone (a child
+    // of the seam, so the slide carries it)
+    const wax = mesh(new THREE.BoxGeometry(2.0, 0.06, 0.05), mat(TX.brass, brassDiffuse), 0, 0, 0.09, seam)
+    wax.material.emissive.setHex(0xffd98a); wax.material.emissiveIntensity = 0.3; wax.userData.noPick = true
+    // the Descriptive book of MYST, sealed in old-honey wax — revealed when the
+    // niche opens. It wears the spot so the reading click lands on it.
+    const book = new THREE.Group()
+    book.position.set(0, -1.6, 0.1)
+    wall.add(book)
+    const cover = mesh(new THREE.BoxGeometry(0.9, 1.2, 0.22), mat(TX.wood, { roughness: 0.7 }), 0, 0, 0, book)
+    cover.userData.spot = 'nicheBook'; cover.userData.noPick = false
+    const pages = mesh(new THREE.BoxGeometry(0.8, 1.1, 0.16), mat(TX.stoneD, { roughness: 0.8 }), 0, 0, 0.06, book)
+    pages.userData.noPick = true
+    const sealWax = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10), mat(TX.brass, brassDiffuse), 0, -0.2, 0.14, book)
+    sealWax.rotation.x = Math.PI / 2
+    sealWax.material.emissive.setHex(0xffd98a); sealWax.material.emissiveIntensity = 0.35; sealWax.userData.noPick = true
+    book.visible = false
+    book.scale.setScalar(0.001)
+    seam.userData.book = book // the nicheSeam mech slides the seam and raises the book
   },
   mechCar(g) {
     // #9745 — the deck grates over the drop: an iron rim ring and seven cross
