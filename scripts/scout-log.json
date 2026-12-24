@@ -1,327 +1,330 @@
 {
-  "SuperMario": {
-    "last": "2026-12-22T06:00:00Z",
-    "found": 9,
-    "note": "scout (SCOUT SUPER MARIO BROS round 1, #9893, slot d): played as a player - attract on real keys, organic desktop run (died to the col-19 goomba like a player), stomp/mushroom/hurt/death/flagpole beats on real keys + DEV hooks, bonus room + underground looks, phone 390x844 (tap-to-start, stick drag, jump tap) and 844x390 landscape, zero pageerrors. Found 9, four BUILT same session: phone pad faces inverted (jump face read FIRE via faceLayout's default aLabel, fireball face read the letter F) -> aLabel JUMP + B FIRE; flat 100 stomp -> airborne chain table 100..8000 with a 1UP at the 10th; flagpole grab paid no height points (slide teleported to a fixed high grab) -> points by grab height 100..5000 and the slide starts at the real touch; no hurry-up (setMusicStep seam unused) -> tempo x0.55 under TIME 100. Five remaining logged in the README Honest gaps: no Starman; three-enemy roster (no buzzy/hammer bro/spiny/lakitu/bullet bill); no moving or half-solid platforms; no Bowser/axe/bridge in 1-4; fireball kills off-chain.",
-    "issues": [
-      "#9893"
-    ]
-  },
-  "IceClimber": {
-    "last": "2026-12-22T10:20:00Z",
-    "found": 4,
-    "note": "scout (SCOUT ICE CLIMBER round, #9962, slot e): played as a player - attract, desktop real-keys run (hammer detour + the band walk-through proof: the carried shield stunned the marcher, stun 144, unscathed crossing), honest beast contact down + partner-touch revive, the bore, the thief's window (stolen path, +500 advance), the shoulder stack on the first try; phone 390x844 + 844x390 with TRUSTED CDP touch holds: the pad ownership matrix settled (P1 = floating stick + JUMP button, P2 = cross + J chip on a hold; a 0 ms tap only ever fires the edge-latched jump, and the first drive's 'dead chips' were a downed P2 plus tap-vs-hold) - #9480's fix stands, no gap there. Gaps: the floor was one marcher per mountain and the hammer post answered it (the original fields a roster incl. charging polar bears) - BUILT this round as the bear on M2/M3 (crouch tell, fence-capped lunge, calm; the sweep commits only against grounded prey inside the reach, so the hop gate's proof stays its own); remaining: the revive-into-band re-down loop (invuln 1.5 s vs an awake animal), and the play WATCH pill over the massif's top-left ice corner on desktop. Logged in the game README. Same day, slot a (#9959 round): a beast downed the climber in the teaching band and the run soft-locked (partner idled at spawn, the 75 s clock ran out on the body) - built the down-respawn timer (CFG.downRespawn, 300 ticks, body returns to the floor spawn; touch-revive checked first so the co-op race is untouched) with pins + the downRespawn=false mutation; also rewrote the two #9940 bullets to the **SHIPPED (#9940)** lead form, which un-phantom-kicked gap 0 (the filter hole itself is filed as #9961).",
-    "issues": [
-      "#9962",
-      "#9959"
-    ]
-  },
-  "BubbleBobble": {
-    "last": "2026-12-22T05:55:00Z",
-    "found": 1,
-    "note": "scout (#9484 round 2, QA mini): attract over the live demo (247 ticks/4s), desktop run on real keys (blow/trap tried, GAME OVER + restart read clean), phone 390x720 tap-to-start leg; zero page errors everywhere. found: 1 player-visible bullet - solo life pips wore the second seat blue (pip row from the first commit, no blue dragon on screen in solo; HUD read as a two-seat cabinet). Ruled out by play, not filed: the shop leg (the scout blind keys died the run before the door; shop exists per #7378), the phone stick (floating anchor by design), GAME OVER flow (clean), attract cycling (live demo, no text over HUD). Top gap built same session: solo pips all green, two-seat keeps the echo.",
-    "issues": [
-      "#9484"
-    ]
-  },
-  "SkyhookSalvage": {
-    "last": "2026-12-20T21:20:00Z",
-    "found": 1,
-    "note": "scout (SCOUT SKYHOOK SALVAGE round, #9454, slot b): played as a player - attract, a full desktop session on real keys with a ~300 ms state probe (survey -> winch lower -> haul -> stow cycles to score 1400, storm 0.12 -> 0.62, the strike fuse warning on its ~9 s cadence nine times on leg 2), three probe iterations to learn the winch state machine (stowed/lowering/hooked/hauling/retracting), a sea leg and both phone legs at 390x844 (tap seats, stick pad + WINCH chip render, zero pageerrors); found 1 - the cabinet has no memory: no TOP/HIGH SCORE anywhere and zero localStorage in the game, while the repo ships arcade.<game>.top a dozen times (Joust, QBert, Tetris...). Ruled out by play, not filed: the deck set-down (+400) - the attract win-proof flies the carry-and-set-down cycle and the carry HUD states the band as numbers, the probe's miss was skill (hauling aboard instead of carrying low over a deck); the strike cadence (fires on schedule); the sea leg's 210 m climb (probe artifact - stale held keys from the main leg made up outrank down, not a game law); the phone legs (clean); the README's own #6957 deferred items (recorded there, not new). BUILT same session (top): arcade.skyhooksalvage.top behind try/catch (Joust's law - private mode forgets, never throws), loaded at mount and live-updated the moment the score passes the record so a closed tab keeps the run; TOP line + NEW HIGH SCORE tag on the over-card, TOP line on the attract card once a record exists, top in the harness feedback state; proof: browser leg (record -> die -> NEW HIGH SCORE -> reload -> attract TOP -> worse run shows TOP without the tag, localStorage read back), eslint/skyhookcheck/build green. First Skyhook round.",
-    "issues": [
-      "#9454"
-    ]
-  },
-  "RType": {
-    "last": "2026-12-24T06:19:53Z",
-    "found": 1,
-    "note": "scout round 29 (#10636, slot e): played as a player - desktop leg (attract dwell over the living colony + a 150 s organic run: seat one's three lives burned in the opening pocket, the CPU wing carried Phase-1 to the gape and the fork portal, the CONTINUE card taken by a stray fire-tap per the any-key law) + a fixture tour of every surface a player reaches (the arm family, the force pod, the bit chain and its shield, all three hearts, the taken road's gate, the beyond) + both phone legs on real CDP touch (390x844 portrait rode the wing through a PHASE-1 kill into leg 2 and tapped CONTINUE down; 844x390 landscape played its own run; the pad's five directions, FIRE taps/holds and the WEAR/THROW/BOMB/POD/FIRE chips all landed; zero pageerrors on every leg); the fresh-eyes find was the gear row itself - on fixed columns the bottom HUD row fused its tokens (a full bit chain printed SHIELD at cols 246..286 under the purse's B at 284..288, the glyphs sharing columns; a charge arm holding two orbs plus the M pod sat the amber bead inside the gauge's first box) - and shipped the measured-cursor layout (gearRowInk: every token advances by its own ink, the purse pinned at the right edge) with four laws reading the same function the draw calls; ruled out by play + code: the BEYOND banner's dim frame (the banner blinks 12 bright / 8 dim ticks), the BOMB chip reading flat on the phone legs (the death-window purse gate, rounds 23/24), the portrait black band above the field (the #9183 fit law); found: 1.",
-    "issues": [
-      "#9996",
-      "#10002",
-      "#10038",
-      "#10127",
-      "#10149",
-      "#10225",
-      "#10256",
-      "#10297",
-      "#10333",
-      "#10347",
-      "#10374",
-      "#10408",
-      "#10439",
-      "#10537",
-      "#10582",
-      "#10609",
-      "#10636"
-    ]
-  },
-  "Arkanoid": {
-    "last": "2026-12-15T15:10:00Z",
-    "found": 3,
-    "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets \u2014 the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
-  },
-  "TidalRush": {
-    "last": "2026-12-24T07:35:00Z",
-    "found": 1,
-    "issues": [
-      "#9831",
-      "#9868",
-      "#9920",
-      "#10005",
-      "#10049",
-      "#10104",
-      "#10185",
-      "#10249",
-      "#10272",
-      "#10357",
-      "#10384",
-      "#10438",
-      "#10532",
-      "#10585",
-      "#10607",
-      "#10663"
-    ],
-    "note": "scout (SCOUT TIDAL RUSH round 17, #10663, slot d): the modes round 16 did not tour - attract dwell (demo hull auto-drives, copy cycles), picker walk on real keys, a real-key throttle leg, a finished race to the finish card and the card's own keys, phone 390x844 (2x2 picker grid, tap-start STUNT and TIME TRIAL, pad on the water); zero pageerrors on every leg. Found: the finish card's Left/Right were the dead keys #9267 thought it killed - on a plain RACE/TT/STUNT card they fell through to the bay-pick law and silently rerolled the preview sim under the still-up card (measured gs.t 74.27 -> 0.7, screen stayed over). BUILT: they now open the bay door like Escape, the bay-pick block is gated to attract, the series sheet + net room laws untouched, tidaldrive leg fails on the old code. Re-confirmed not re-hunted: the backward down-arrow walk convention (rounds 12-14 measured exclusion; this round's driver misread the direction the same way). Desktop legs played the STUNT run to its settle sheet (13/20 rings, record banked) and the TT run to the record (7 splits); tidaldrive's #10438/#6846 legs carry the contract proof."
-  },
-  "DoubleDragon": {
-    "last": "2026-12-24T05:56:12Z",
-    "found": 0,
-    "note": "scout round 23 (#10631, slot c): desktop campaign on real keys (attract + #2891 movie, street waves 0-3 + champion, site, factory, hideout with the duel won, ropes met tied, ending, loop 2 with score carried; CPU Jimmy walked the whole run; knife picked up and thrown live) + phone 390x844 and 844x390 on CDP touch (tap-to-start seats, d-pad hold-walk, PUNCH/KICK/JUMP chips actuate); zero pageerrors; found 0 - the phone tip strip reading ARROWS/Z/X/SPACE was this driver's missing page-level touch emulation (#7365 IS_TOUCH), the ropes held only because rescueReady gates on a cleared yard and the marian warp fixture mis-stages (round 20 law), portrait dead band is the #9218 pin Same-day slot-d parallel round (#10630, PR #10637): FULL natural run to THE END and the loop home at 26,050 (ropes cut on held punches, Billy's bank emptied in the yard, Jimmy carried) + both phone legs on trusted touch (130 px hold-walk, chip trades); found 0 again - two independent plays rule the same surfaces out",
-    "issues": [
-      "#10631",
-      "#10275",
-      "#10014",
-      "#10073",
-      "#8970",
-      "#9153",
-      "#9218",
-      "#9291",
-      "#9355",
-      "#9978",
-      "#10070",
-      "#10154",
-      "#10193",
-      "#10230",
-      "#10252",
-      "#10324",
-      "#10367",
-      "#10434",
-      "#10548",
-      "#10589",
-      "#10630"
-    ]
-  },
-  "Emberwood": {
-    "last": "2026-12-24T08:50:32Z",
-    "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 28, #10671, slot d): played as a player - the win path end to end on real keys (Maw killed in its thorn window + heart container maxHp 3->4, Wyrm killed on the arrow law (2 open-maw staggers + 2 carves) + Ember Heart card + CLIMB ASHFELL on N, Hollow King vent (2,2) sealed on a real-key gale, Cinderhawk roost taps 9->3 with stoop dodges, phone tap-to-start + B-chip gale hold); found 1: the Ember Heart win card cleared the save the instant it showed (autosave had a fresh one ready), so the card's own \"ANY OTHER KEY ENDS THE TALE\" turned one fumbled key into total progress loss (attract, no CONTINUE) - the ember card now writes the act-two-ready save instead, CONTINUE resumes where N would have, dawn card keeps the clear.",
-    "issues": [
-      "#9799",
-      "#10059",
-      "#10124",
-      "#10197",
-      "#10250",
-      "#10288",
-      "#10339",
-      "#10370",
-      "#10396",
-      "#10484",
-      "#10576",
-      "#10602",
-      "#10671"
-    ]
-  },
-  "GrindCity": {
-    "last": "2026-12-22T04:00:00Z",
-    "found": 1,
-    "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, closed by the follow-up fix in the same claim: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Follow-up (same claim): hard cap clamp on the pin \u2014 past midCap the eased pin is cut to the cap in one tick (capCut, the L5 cut grammar), inert when no column caps the line; transit witness + capcutgut mutant in grindcamcheck, 23/23 CAUGHT. Evidence in the game README honest gaps."
-  },
-  "SSX": {
-    "last": "2026-12-24T08:20:00Z",
-    "found": 1,
-    "note": "scout (SCOUT SSX round 22, #10660, slot c): played as a player \u2014 desktop 1280x720: attract, select, solo warmup, all three heat guns and rides, interludes, final champion sheet, freeride sheet + ceremony; phone 390x844: attract + select only (the run leg was driver-void \u2014 a blind tap landed on a locked card; owed next session). Found and closed: seat 3 (mage) rode at 0.58 scale vs the field's 0.71-0.80 \u2014 the rig fit box included the mage's unskinned hat+cape meshes, shrinking the whole rig (half-size rider sunk between the bindings at every race-heat gun; warmup gun clean only because warmup is solo). Fixed via exported fitHeroBox (skinned-body-only fit) + ssxcheck gate; rigdiag/riders DEV probes added. All six rigs now 0.75-0.80. Zero page errors."
-  },
-  "Myst": {
-    "last": "2026-12-23T22:05:00Z",
-    "found": 1,
-    "note": "scout (SCOUT MYST rotation #26, #10628, slot a): played as a player - desktop 1280x720 real keys, phone 390x844 real touch; the beats the rotation had not toured recently: Stoneship Age end to end (dock/deck/observatory) and the Selenitic mountain side (throne/terrace/switchbacks/summit gear + moon), Stoneship beats plus both terrace nodes on the phone after the rotate card's PLAY IN PORTRAIT; 0 pageerrors. Ruled out: rotate card (known dismissible, round 22), DEV goto-hook stale message (harness-only), mystplay rocket-ride check flips under suite load (~1s margin; quiet + clean-base both 58/58 = harness timing). Found 1 - the Selenitic terraces read as standing on nothing: camera eye 6cm/12cm above the gravel bed at selGate/selTop, so the #9361 dressing rendered at a grazing angle and the bottom ~40% of both frames was a featureless smear (hide-the-mesh probe: bare TX.grey floor box). BUILT same session: eyes lifted (selGate 4.5->5.3, selTop 9.5->10.2) + mid-terrace silhouette haul (6 selGate boulders off the steps' pick ray and moon sightline, 3 dressed-stone slabs, 5 selTop boulders under the eye line). mystviewcheck 113/113, mystplay 58/58, mysttapcheck 18/18, mystcheck 1246/0.",
-    "issues": [
-      "#10011",
-      "#10012",
-      "#10097",
-      "#10146",
-      "#10314",
-      "#10331",
-      "#10390",
-      "#7294",
-      "#10562",
-      "#10628"
-    ]
-  },
-  "BigLoop": {
-    "last": "2026-12-15T14:05:00Z",
-    "found": 1,
-    "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports \u2014 the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
-  },
-  "CometDriftHD": {
-    "last": "2026-12-24T06:30:00Z",
-    "found": 1,
-    "note": "scout (SCOUT COMET DRIFT HD round 15, #10604, slot b): played as a player - the full cup on real keys (all three legs, COMET won), then the sandbank burial reproduced on the gas-off stall at the first sweeper: the chase frame filled with the run-off wall/plateau ribbon, the kart half-buried behind it. Two holes in #10580's sightline law at exactly that pose, both fixed renderer-only: the frame-coverage fan (five NDC rays plus a rides guard so the surface the kart stands on never pops) for the stall, and the eye-column half of the gate (the law stays on while the trail eye is past the clamp even as the kart's own lat falls back on-course) for the escape. Gates read the law's own verdicts (sightDiag) off three seated poses: cullSeat witnesses the segment, the stall seat the rides-guard invariant, the escape seat the eye column. Mutants --mutate-seg / --mutate-eye / --mutate-sight each redden their witness; the fan carries no mutant because it decides nothing on the scout's field (measured, 169 samples). Full check 782/0.",
-    "issues": [
-      "#10604"
-    ]
-  },
-  "ArmorOptional": {
-    "last": "2026-12-18T05:06Z",
-    "found": 1,
-    "note": "scout (SCOUT ARMOR OPTIONAL, slot b): headless probe + desktop/phone play + HUD/sim/art read. Filed POLISH #8552 (game-queue + lane:games, gap: ArmorOptional#0) and shipped the same session: the plates readout \u2014 a breastplate pip on the bottom strip beside the helms, full steel while the armor is on, an empty frame blinking the suit's red the moment it is not (law 1: the armor IS the health bar, but it was legible only on the 16 px sprite under shake/flash/mercy-blink). Display-side ink in paintHud; armorcheck imports sim+planner only, every gate and proven march untouched. Ruled out by scouting: healing (law 1), ground candles, parity march-ground (armorcheck \u00a749 pins it), bonus stage (new phase vs 267 gates), damage/fx feedback (fx complete), music (SFX-only by design)."
-  },
-  "Beezee": {
-    "last": "2026-12-18T15:41:00Z",
-    "found": 1,
-    "note": "scout (SCOUT BEEZEE, slot d, #7294 rotation \u2014 BEEZEE is the honest weakestStage: score 1 via #7298, zero README gaps; the flagship's own 'when the list runs out, scout the next gap' clause): beecheck 156/156 + beeplay run twice against main \u2014 the real-keys proof of the teaching garden is 22/23, deterministic FAIL 'nectar was banked at the hive (banked=0)' on both runs. Root-caused from the logs: the bee drinks 4 by t=35 (~20 m out), then 55 s of squall orbit (distHome oscillates 10\u219220\u219210 \u2014 cruise 3.75 vs CLOVER peak 6.0, settled wind law), then the last metres: the hive-rock gecko (range 1.9 around (4.6, 0.5)) lashes the band 2.73\u20136.53 m from the hive \u2014 exactly where the driver drops to its 1.2 m bank altitude. Run 2: lashed at ~5 m, the whole load spills (#6932 law), then re-lashed every 2.5\u20134.5 s while it lingered scare-struck until health 0 (end=stung); run 1: same spill, end=sun. The spiral contradicts hurt()'s own comment ('the cost of carelessness is the trip you just flew, not a life') \u2014 wasps withdraw ('not a tax collector'), the gecko had no spacing. Geometry ruled the fix: the deliver disk (hd < 2.6) is provably gecko-safe (its nearest point to the rock is 2.03 m > 1.9), so a fast-and-high approach that drops only inside the disk never meets the rock. Filed #8709 (game-queue + lane:games, Part of #7298), claimed, built same session: sim mercy law (a SPILLING lash extends the cool by CFG.geckoSpillCool = 4 s; empty loiterers keep the 2.5\u20134.5 s cadence \u2014 the rock stays a hazard), GECKO LAW section (2 laws + mutant; 162/162, 180/180 --mutate), driver plays the documented counter (#6961 shape) \u2192 beeplay 23/23. Ruled out by play: squall harshness (slice 1, 349c4f8, already on main), wasp reach at the hive (leash 11 from homes \u226518 m out \u2014 the hive approach is gecko-only), autopilot regression (beecheck green throughout \u2014 the failure is the human-speed path the autopilot's fast-and-high flight hides)."
-  },
-  "Pong": {
-    "last": "2026-12-19T14:31:29Z",
-    "found": 2,
-    "note": "scout (SCOUT PONG #9014, #7294 rotation, slot c \u2014 PONG had never been scouted, no scout-log entry): played as a player would \u2014 attract + the GAME/RANGE dials (RIGHT cycles NORMAL>HARD>TWO>EASY>NORMAL, UP/DOWN turn RANGE 1\u2192FREE, default NORMAL is the declared shipped physics) + a played desktop match on real keys with holds (6 organic points to 4-2, rally hits 3\u219218 between points, q ends it honestly, the card names YOU WIN, any key restarts at zeroes, ? opens/closes the pause card) + phone 390x844 on the real touch path (tap-to-start, floating-stick CDP drag moves the paddle 199\u2192385\u2192295, QUIT chip lifecycle start\u2192play\u2192over\u2192restart) + 844x390 landscape; 21/21 legs, zero pageerrors everywhere. 2 player-visible bullets \u2014 (1) CLOSED same session, the top gap: the band-skip wound \u2014 the 1.05\u00d7 return acceleration is uncapped, so after ~19 returns |dx| exceeds the 10px collision band and the ball jumped the whole band in one tick, phasing through an ALIGNED paddle (Node phase sweep: 9-43% of approaches at dx 11-17.3; organic driver sweep: 12 of 220 points across 24 seeds, 9 seeds, BOTH seats) \u2014 fixed same session: tickPong re-tests the one tick shape the discrete test cannot see (prev right of the band, new left of it) at the exact crossing point (linear within a tick, so exact), mirror fallback on the machine seat; |dx| \u2264 band untouched (shape unreachable \u2014 pinned traces bit-identical); pongcheck \u00a7tunnel (mechanism, whole skip window, honest miss stays a miss, discrete law at dx=band, mirror seat, organic zero-tunnel sweep) + 2 mutants; seven pins honestly re-baselined (driver concedes 15\u21927, HARD 38\u219236 with the new loss list 8/14/20/21, r3/r5/r7/r9 \u2192 3/3/24/36, speedups source-count 2\u21924) \u2014 189/0. (2) OPEN: the pad bar's FIRE face button is a dead verb in play (shell default A face, #906 legacy layout; the game hears no Space mid-rally \u2014 it only starts/restarts and takes over a watched rally; the 1972 cabinet had no buttons). Ruled out by play, not filed: the passive-listener console errors are console-only noise (the touch path is proven live by the stick legs); the landscape PAD\u00b7STICK chip over the table is translucent and transient and the chip-ergonomics legs pin 667\u00d7375; the attract title card and the dial defaults are chrome/declared physics; the faint numerals read on every viewport shot."
-  },
-  "SpaceInvaders": {
-    "last": "2026-12-19T15:35:00Z",
-    "found": 3,
-    "note": "scout (SCOUT SPACE INVADERS, #9021, #7294 rotation, slot e): attract + real-key desktop run (sweep+fire; kill boom + value popup shot-verified at the kill spot) + death/respawn/game-over legs on a probed seed + phone 390x844 and 844x390 (tap-to-start, stick-zone drag steers both ways, A fires); zero pageerrors on every leg. 3 player-visible bullets: (1) CLOSED same session \u2014 the player's shot phased through incoming bombs (Node probe: overlap tick, both survive, the bomb lands and kills); the cabinet's mutual annihilation restored, swept on pb0/eb0 because the 8+2.5 px/t closing speed tunnels a per-tick point check on ~1 approach in 4; invaderscheck \u00a716 witness 6/6 cancels 0 eaten + a deletion mutant; WATCH brick pin recounted 5500->5400 (a cancel delays the route's kill, the fleet marches longer and stomps more brick, measured 5440 standing). (2) OPEN-BLOCKED \u2014 the score area lacks the original's four flag standards (wave-progress pennants; semantics UNVERIFIED in-repo, don't guess). (3) OPEN-BLOCKED \u2014 one bomb squiggle for every shooter row where the cabinet varied three animated families (mapping UNVERIFIED in-repo). Ruled out by play/code: kill boom + popups (#3582/#1906), death boom spark fan (#7218), march/saucer warble/forts/wave table/speed law/bonus life all present; respawn re-centers is a code fact but the original's respawn position is unverified \u2014 not filed; phone HUD reads clean at both sizes."
-  },
-  "Pacman": {
-    "last": "2026-12-20T16:12:24Z",
-    "found": 6,
-    "note": "scout (SCOUT PAC-MAN round, #9377, #7294 rotation, slot c \u2014 PAC-MAN had never been scouted, no scout-log entry): played as a player would \u2014 attract (the demo rides and its dare windows), a desktop 1280x720 run on real keys (row-23 left, col-6 climb, the tunnel wrap, the (23,26) energizer: fright + the 200/400/800 chain live, a natural death + respawn, forced game over, the ladder cheats to the r2 brief and r14), and both phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, d-pad LEFT hold moves the wedge); zero pageerrors on every leg. 6 player-visible bullets \u2014 (1) CLOSED same session, the top gap: the arcade siren bed was missing entirely, the maze silent between the one-shot cues \u2014 the cabinet warble restored as a pure law in move.js (eaten-fraction pitch AND tempo climb, fright band at 0.6x cadence, all-eyes silence), dice-free like the #3677 rumble, one warble sweep per pulse in the loop gated to live play; pacmancheck \u00a7siren 25 legs (244/0, proved red by flipping the eaten fraction \u2014 5 red \u2014 green restored) + pacmandrive two wiring legs 19/19 (siren=normal in play, normal\u2192fright on the energizer). (2-6) OPEN: the 7,000-point extra life (cabinet default dip), the HIGH SCORE HUD call-out (Galaga/Joust keep it here, PAC-MAN does not), Cruise Elroy (Blinky dot-driven surge), the two-player alternate, and the game-over dead end with no restart cue (the cabinet returns to attract). Ruled out by play, not filed: restart after game over works (the first probe miss was the driver strict score===0 poll racing the first dot), the intermission briefs, the fright white-flash, the tunnel crawl + rumble, the single-maze layout (the 1980 cabinet keeps one layout across levels), the phone pad path, the random dot-eat pitch (seeded spec, #1473).",
-    "issues": [
-      "#9377"
-    ]
-  },
-  "Rogue": {
-    "last": "2026-12-21T08:30:00Z",
-    "found": 2,
-    "note": "Build scout for #9500 (polish pass). Sized gap 1 at play distance first (the issue's ask): over 300 seeds x dlvl 1-10, 4.89% of item placements are rings and 0.85 co-located pair-cells per dungeon \u2014 a player meets one ring in ~53% of floors; the replacement-law change is player-visible but sparse, ship it with an honest README note, not fanfare. Two gaps found: (1) PHONE ITEM-USE IS A DEAD END \u2014 the d-pad opens quaff/read/wear_ring/eat/drop menus, but every menu screen's only pointer handler is onPointerDown={closeMenu} (#9475's tap-anywhere-cancels) and the pad unmounts while a menu is open, so a phone player can never select an entry; item use is keyboard-only today. (2) gap 2's skipped r_guess naming prompt sits behind that same dead-end menu chain \u2014 phone-visible the moment item use works. Gap 5 (flee greedy vs room-routing) is NOT player-noticeable in short corridors \u2014 leave for a dedicated routing PR. Prior scout (#9414) kept its findings: rings already half-shipped; stone-map names are ASCII-art, not meaning.",
-    "issues": [
-      "#9500"
-    ]
-  },
-  "MissileBattle": {
-    "last": "2026-12-20T23:10:00Z",
-    "found": 4,
-    "note": "scout (SCOUT MISSILE BATTLE round 1, #9467, slot d): played as a player \u2014 attract (autopilot demo firing, HUD hidden), a full desktop run on real keys + sky clicks (launch/boom/split/cityHit/baseHit/deny beats captured; my own click-play lost wave 1 at score 125 \u2014 the slack rule and the autopilot's proven run say the wave is holdable, the driver was the weak hand), the dark-map end card with its EMPTY hall of fame, the pause card, phone legs 390x844 + 844x390 on CDP touch (tap-to-start, tap-fire 17 shots, same deterministic beats; portrait HUD wraps but reads, landscape one line), and a YOU+CPU duo wave (sector line + seat card + per-seat ledgers; the CPU out-scored me 785-115); zero pageerrors on every leg. found: 4 \u2014 TOP built + shipped same session: the HALL OF FAME only remembered completed defenses, so every dark-map run (the arcade's normal ending, and what an early run actually ends as) left the table empty forever; finish() now writes the board on every end and missileplay's dark-map leg pins that a lost run enters it (proved red pre-fix). OPEN: the last CITY LOST toast paints over the end card headline; the between-wave breather is a two-second toast where the arcade paused on a scoring screen counting each surviving city and base; no initials entry \u2014 the arcade's table asked for three letters. Ruled out by play, not filed: banner/clear-phase input death (the arcade's between-wave pause, by design), the 900ms over-screen guard (anti-misclick), wave-1 loss difficulty (slack rule holds), 2P sector law (worked).",
-    "issues": [
-      "#9467"
-    ]
-  },
-  "MetroidLite": {
-    "last": "2026-12-20T22:40:00Z",
-    "found": 5,
-    "note": "scout (SCOUT METROID-LITE round 1, #9461, slot d): played as a player \u2014 attract observation (demo lives at 60tps, copy cycles, item pickup at tick 397), a full organic desktop run on real keys (beacon A syncs on the walk, the pit-spike death loop live: 4 hits -> 3-phase disintegration -> respawn at the beacon with full energy), the shelf climb + beam/crack leg, the WATCH seat (witnessed the whole zero-hit run: items at ticks 410/1256/1510, shaft at 1764, hall at 1896, relic win 2150 pts 0 deaths + Hunt Log), takeover law (an ordinary key takes over, Y then refuses \u2014 'no guide yet'), the pause card, and both phone legs on trusted CDP touch (tap-to-start, floating-stick drag dx=162 on 390x844 AND 844x390, A-chip jump, B-chip lands; zero pageerrors on every leg). found: 5 player-visible bullets. TOP gap built same session: the attract demo's last toast leaks into the fresh run \u2014 startPlay() resets gs/evLog/shake/flash/deathFx but not toast/toastMsg, so a start within ~1.5s of a demo pickup opens the run on 'POWER BEAM ACQUIRED' while the BEAM chip stays dim and X fires nothing (screenshot 04-play-start); the contract reset() does clear them. Ruled out by play/probe, not filed: the phone 'missing stick' was my own selector (the floating stick #384 is data-vc=stick, not fixedstick \u2014 verified live dx=162); shaft strictness (the witness clears it zero-hit; my blind driver never reached the throat); death silence (playDeath() exists \u2014 only the jump is silent); crawler passivity and spike/door readability (design comments + clean screenshots); the pause card's registry description naming the wrong door rule is wording, excluded by scout law (noted in the PR body only).",
-    "issues": [
-      "#9461"
-    ]
-  },
-  "Asteroids": {
-    "last": "2026-12-20T17:20:00Z",
-    "found": 4,
-    "note": "scout (SCOUT ASTEROIDS, #9383, slot d rotation, first round for this title): played as a player - attract with the demo live (tick 2->166, the demo banked 490 before the first key), a desktop run on real keys at 1280x720 (thrust/rotate/fire hands banked the first 20, then the DEV panel's own 'Drop a rock on the ship' cheat played the collision law three times: three lives spent, three rocks intact, score frozen at 20 - the ram gap measured live), GAME OVER + any-key restart, a 60 s seated WATCH run (wave 2, 21670, five lives, zero deaths), and both phone legs on trusted CDP touch (390x844 + 844x390: tap-to-start, floating-stick zone drag rotates, FIRE chip present) plus a DOM probe of the pad in both layouts; zero pageerrors on every leg. found: 4. (1) CLOSED same session (top) - the ram law: the 1979 cabinet's hull-to-rock collision broke the rock too (split chain + table + bloom, like a shot); ours took the life and left the rock untouched - tickAsteroids now runs the hit path on the ram on the seeded stream; six asteroidscheck gates + one mutant, prove-red at rammed.hit=false, 149/0 green; the saucer-bonus gate world takes invulnUntil=1e9 because its ship sat on the rock it tested. (2) OPEN - hyperspace unreachable on phone: the registry pad declares no verbs, so faceLayout hides B and the secondAction HYPERSPACE prop is dropped in silence (DOM-probed in both layouts; stick + FIRE only). (3) OPEN - no HIGH SCORE anywhere (the cabinet shows it; the house pattern arcade.<slug>.top exists in four sibling games). (4) OPEN - the saucer hover warble is uniform for both sizes where the cabinet throbs slow-low (large) vs fast-high (small). Ruled out by play/probe, not filed: rock rotation (#4423 draw-time tumble), hyperspace arrival mercy (#2001 documented decision, not relitigated), saucer path/aim laws (#2001/#3553/#3568 already scrutinized), death hull debris (#6189), the phone FIRE chip (present as a span - my first probe only searched <button> tags), the stick zone (bottom-left anchor, works), wave-1 rock count and respawn grace (unverified against the cabinet - not filed on memory).",
-    "issues": [
-      "#9383"
-    ]
-  },
-  "SimCityMin": {
-    "last": "2026-12-20T23:20:00Z",
-    "found": 3,
-    "note": "scout (SCOUT SIMCITY-MIN round, #9472, slot e): played as a player - desktop leg on real keys (hand-built city on the keyboard path: road corridor, plant on the wire, RES/IND/FIRE/floodplain RES, then years 8-18 live: smolder watch, scripted fire doused by the station, quake foreshock + collapses, tax steering, watch-decline on a self-built city, pause overlay, flood drown + drain), the planner win leg replayed in-browser (charter y16 pop 432), and phone legs 390x844 + 844x390 on trusted touch (tap-to-start, tap-to-place, pad). Zero page errors. Gaps: (1) the attract named no map and the pointer door opened only RIVERBEND - SMOKESTACK/EMBERFALL keyboard-only, unreachable on touch (shipped this PR: map chips fire the same Digit keydown); (2) tool prices invisible - TOOLTIPS dead code, legend names without costs; (3) win card never reads back simcitymin.best though it is written. Screenshots + report in the lane scratch."
-  },
-  "Pinball": {
-    "last": "2026-12-20T20:53:53Z",
-    "found": 3,
-    "note": "scout (SCOUT PINBALL round 1, #9442, slot e): played as a player \u2014 attract row, a full desktop run on real keys (spinner/orbit/ramp-set/magnet/kickback/bonus ladder all fired), the three-strike TILT, EMBER RIDER's mirror leg, and both phone legs (tap-start, PULL hold, NUDGE, dpad); top gap built same session \u2014 per-cabinet backglass high score + the score-milestone REPLAY free ball; two bullets left open (results card sits on the DMD glass; TILT still pays the ball's bonus)."
-  },
-  "Frogger": {
-    "last": "2026-12-20T18:30:03Z",
-    "found": 4,
-    "note": "scout (SCOUT FROGGER, #9402, slot e \u2014 Frogger had no scout-log entry): played as a player \u2014 attract on desktop + phone, a full manual desktop run on real keys (one hop in, flattened on road row 10, respawn at 2 lives; game-over card; the 2P duel via 2 at attract), watch mode over the road/river/home legs, and both phone legs (390x844 + 844x390); a 10-shot screenshot campaign with zero pageerrors on every leg. Mechanics audit against Wikipedia \u00a7Gameplay (the sourcing this repo cites) + code198x found NOTHING missing: lady frog, the 20k bonus frog, score wrap, row-entry freeze, time bonus, 2P duel, the L5 ease and distinct deaths all ship per the cited laws, and the median rest strip is faithful ('a median strip separates the two main parts'). found: 4 player-visible bullets. TOP gap built + shipped same session: the river carried no alligators \u2014 \u00a7Gameplay's 'a river with logs, alligators, and turtles' shipped as logs + turtles only. Row 3 is now an alligator lane: wide green backs ride like logs ('the backs of alligators \u2026 carry the frog') and the mouth at the head end kills while the jaws are open ('avoid \u2026 the open mouths of alligators') \u2014 jaws cycle on the lane's seeded phase (open 48 of every 240 ticks), landing in an open mouth or riding a back the jaws catch is its own snap death with its own bite sound (#1508 distinct-death law). Seat law earned by the sweep: never land in the mouth zone, jaws open or closed \u2014 the same-tick riding drift (dir*speed*m \u2264 1.8 px) moves the frog into the mouth check AFTER the hop lands, so supportedAtT judges the post-drift position at a \u00b15 margin (a landing 1 px clear drifted into the jaws inside one tick \u2014 seed 1000 t3131); wide 3-cell gators at the original log lane's pitch keep the lane a usable escape surface for the turtle\u2192gator\u2192left-bound-log chain (the sparse first cut deadlocked the candidate set and shed lives). Proof: froggercheck 130/0 \u2014 19 new gator pins (jaw-cycle arithmetic + dt projection, open-mouth death, closed-mouth ride, rider catch on the shipped tick, snap distinctness, shell wiring) \u2014 proved red by disabling the jaws (7 FAIL) and restored green; the 49-seed gapsweep holds zero deaths, 2882 homes \u2265 2850, maxGap 613. OPEN (next round): submerged turtles are near-invisible (the dive row \u2014 the one that drowns a rider \u2014 is the faintest read on the board: shell hint + two bubble arcs only); a home-row gap death rings the water ripple over the grass band; the WATCH toast covers the board mid-rows at 720p (shell-shared WatchButton.jsx, not a Frogger fix). Ruled out by play/code: the attract demo handles the gator lane reactively (sidestep off open jaws); the blanket open-jaw landing ban deadlocked the seat (every candidate value-2, tie-break hopped up into the turtles) \u2014 the zone-based law replaced it.",
-    "issues": [
-      "#9402"
-    ]
-  },
-  "DonkeyKong": {
-    "last": "2026-12-20T17:55:00Z",
-    "found": 4,
-    "note": "scout (SCOUT DONKEY KONG round 1, #9384, slot e): played as a player \u2014 attract (the demo moves), a human desktop run on real keys (ground mallet picked up and shattered by held swings, six-ladder climb to girder 2, honest barrel deaths and respawns, the drum lit and a flame climbing, the seat's own autopilot banking a full lap to 4200), the game-over card, and both phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, stick drag dx=75, up-drag climb, jump chip); zero pageerrors on every leg. found: 4 \u2014 (1) the GAME OVER card is the whole curtain with no restart cue; (2) no player-alternating mode the cabinet shipped; (3) the run begins cold, no climb-in movie; (4) the prose-carried 7,000 bonus life promoted to a bullet and BUILT same session as the top gap (BONUS_LIFE_SCORE law, once per run, dice-free, rides cloneWorld + stateHash; kongcheck \u00a7bonus-life proved red by flipping >= to > and green restored; kongdrive 23/23 pays it live and carries it across the capture rebuild). Ruled out by play, not filed: DK animates (chest-beat cadence + throw pose), HELP! calls during play and stops when the tower answers, popup grammar, fire law, half-rungs, corner pair, phone HUD readability \u2014 the portrait letterbox dead space is the shared shell scaling law, not game code.",
-    "issues": [
-      "#9384"
-    ]
-  },
-  "Pitfall": {
-    "last": "2026-12-20T17:17:33Z",
-    "found": 1,
-    "note": "scout (SCOUT PITFALL #9395, #7294 rotation, slot e \u2014 first round for the title): played as a player would \u2014 attract, an organic desktop run on real keys (screen 0 goal card, two swamp deaths at the contact bog, respawn law), the signature legs on real keys (vine grab + swing in the tar room, croc-river mount and the sink-takes-the-rider death, pit fall into the cave, the \u00b13 underground border hop 1\u2192253, the screen-0 WAY OUT climb escaping by the canopy), and phone 390x844 on the real touch path (tap-to-start, floating-stick CDP drag runs Harry 50\u2192502, the FIRE jump chip jumps alone and under true multi-touch); zero pageerrors on every leg. 1 player-visible bullet \u2014 CLOSED same session, the top gap: the cave scorpion drew under the crocs' cave shade (#4936) and read as a smudge (measured: sprite luma 62 over 40 strata at 0.35 dim \u2014 a player sees the tracker only when the kill line is on them); fixed undimmed, the dark-end palette carrying the cave mood; pitfallcheck #9395 pixel gate through the letterbox math (luma \u226575 and \u226530 above the bare strata; the old dim measures 62/+22 and dies \u2014 prove-red by hand, 190/191 then 191/191). Ruled out by play, not filed: the river west-bank 'death' was the sink law riding a sinking back (correct #4915); swamp contact deaths are the ROM's bog; the phone letterbox and the invisible fixed-stick zone are the house floating-stick pattern; ladderXs empty on home is a state-wire fact (ladderHints carries escape@30), not player-visible; cave treasure rows vs the original UNVERIFIED in-repo \u2014 not filed on memory."
-  },
-  "RaccoonHeist": {
-    "last": "2026-12-20T21:21:04Z",
-    "found": 3,
-    "note": "scout (SCOUT RACCOON HEIST, #9420, #7294 rotation, slot e): played as a player - attract, a full desktop run of job 1 through heistplay (CLEAN GETAWAY 4/4 $930, every verb bodied, gate chain + result card pinned) and a 390x844 touch pass (tap-to-start through brief into play, stick walk 4.33 m on real pointer events, CROUCH toggle lit green, LURE flung with its trail and the count 2->1, drag-orbit, shell PAUSE button) with zero pageerrors on every leg. 3 player-visible bullets: (1) CLOSED same session - SPRINT had no touch control: the dash the engine calls how you actually escape lived only in three keyboard codes (DASH_KEYS), so on a phone the escape half of the stealth economy did not exist (walk = caught, crouch = still caught, slower) and the README controls table listed touch sprint as an em-dash; SPRINT is now a toggle on the pad right cluster (amber armed ink; wind drains only while the stick is pushed, so the toggle is safe and the sim walks under the wind floor); heistplay taps the real button and pins stick-pushed sprint draining wind above walk speed. (2) CLOSED by slot a follow-up same round - the camera one-tap fixes had no touch equivalents (G recentre, wheel zoom were keyboard/mouse-only) while the touch-only pad hint told phone players to press G; the pad now wears a CAM button beside SPRINT (one tap pushes the same 'cam' action the KeyG handler pushes) and two fingers on the look surface pinch-zoom through the wheel's own 4.5-13 m clamp (spread = closer, one finger stays the orbit drag); footer, attract card and registry controls say what each device has, and heistplay taps the real CAM button and drives synthetic two-pointer pinch events on the canvas. (3) OPEN - the HUD job sub-line and CART row carry no scrim and lose contrast against lit windows and lamp halos at phone size as the camera turns. Ruled out by play/code: pause IS reachable on touch (the shell PAUSE button dispatches the synthetic ?), crouch/lure/crew/stick/action all work by real taps, action sounds exist (pickup, chew), the attract diorama animates (rain, puddle shimmer, tail sway), the result card carries numbers."
-  },
-  "MarbleMadness": {
-    "last": "2026-12-20T20:40:00Z",
-    "found": 7,
-    "note": "scout (SCOUT MARBLE MADNESS round 1, #9437, slot d): played as a player would - attract x2 (diorama + demo pilot clearing live), a real-key desktop run (inertia glide measured: hold 1.2s -> v=0.186, decay 0.186->0.179 over 1.2s), the WATCH campaign on real clicks, a 390x844 phone leg on CDP touch (tap-to-start + stick drag steers: pos 17.5,2.5 -> 15,0), death + game-over + restart. found 7, all in the README: (1) the goal ring is off-screen at race start with no direction/distance cue while the attract diorama shows the whole course - steering by feel; (2) timeUp is the quietest death - no sfx case, no banner, no shake, no particles, marble hidden, vs full juice on every other death; (3) phone cabinet is a letterbox ~1/3 of the viewport, HUD ~8px, stick zone far from the pad chrome; (4) pad shows a FIRE button for a game with no fire verb and Space unhandled; (5) attract hint 'Y - WATCH THE PROVEN ROUTE' actually starts a plain run (attract keys take the start branch); (6) mid-run WATCH seats re-plan from the live marble and the re-plan is not the proven route: 2 of 2 mid-run seats (tick 21, tick ~78) died on ULTIMATE / game over with 6 deaths each while the tick-0 seat wins COURSE COMPLETE 731700 - yet every seating is advertised as THE PROVEN ROUTE; (7) no two-player mode (the 1984 cabinet shipped simultaneous 2P; AGENTS default = CPU opponent). Building (1) this session: an on-screen goal compass. Main RED (#9398, studio-owned) - ship = push + PR, no merge."
-  },
-  "Adventure": {
-    "last": "2026-12-20T19:25:00Z",
-    "found": 3,
-    "note": "scout (SCOUT ADVENTURE round, #9409, slot d): played as a player \u2014 attract with the SELECT GAME picker and the WATCH seat, a desktop wander (5 rooms, the bridge picked up), cross-room nav into the Dragon Lair, the hunt to the death card (mouth-open bite at 4 px), restart on a real key, a full Y-seat win (score 6, ~116 s), and both phone legs on trusted CDP touch (tap-to-start + floating-stick walk 0\u21924 on 390x844 and 844x390); zero pageerrors on every leg. found: 3 \u2014 the manual's post-death rite missing (eaten offered rise-in-same-world vs the last-resort re-deal; the port only had the re-deal \u2014 TOP, built + shipped same session: sim.rise + the two-verb death card + the phone RISE chip + the guide line; adventurecheck 244/0 + one mutant; live proof: die in the Lair, R rises at the start post with the world intact, Space still re-deals), the dragons never fleeing a sword-bearing player (the 2600 difficulty switch's flee setting), and the one-directional bat (the cart's bat could be caught and carried and could carry dragons off). Ruled out by play, not filed: the 2 s death flash before the card (paced, not missing), the yellow dot on the gold floor (the dark edge restores contrast, documented), the wipe band mid-sweep (transient juice), the floating stick's idle ghost (#7239 wake-on-touch), nav stalls in the Blue Labyrinth mazes (my driver's naive walk, not the game). First round for this title.",
-    "issues": [
-      "#9409"
-    ]
-  },
-  "Lemmings": {
-    "last": "2026-12-20T22:31:24Z",
-    "found": 1,
-    "note": "scout (SCOUT LEMMINGS-LITE round 2, #9424, slot a): independent pass after round 1 \u2014 verified the panel-tap fix on the live dev server (lemwatch probe 13/13: WATCH re-seats by KeyY and holds seated through a held FF pointerdown, the WATCH+FF run wins exited 4 / dead 0 with hash 79e8d574 byte-identical to the 1x win, stage tap still unseats per #1637, zero pageerrors; lemcheck 573/573, lemplay 98/98), then played the win flow as a player. found: 1 \u2014 progression did not exist: the win card says LEVEL CLEARED (ALL LEDGES CROSSED on the last board) and the HUD numbers the boards, but the only actions are RETRY (the SAME ledge) or any key \u2192 TITLE \u2192 attract \u2192 startPlay \u2192 THE SPIRE; boards 2\u20138 were unreachable in normal play, and retryLevel's own comment carried the question ('the arcade question: continue?'). Built + shipped same session (top gap): NEXT LEDGE \u2014 on a win that is not the last board the card offers NEXT LEDGE \u25b8 (Enter or tap; nextLevel loads levelIdx+1 with a sweep stepped up from the retry's), RETRY stays (#3949 contract), a lost run offers no NEXT, the last board is unchanged. Pinned in lemplay end-to-end: the win card's NEXT button, ENTER loading THE MASSIF live, and the next board played to its own end (dial-cranked spawn to all ten bodies, NUKE's carpet, a loss card with no NEXT). Ruled out by play: ?seed=N is the QA repro pin (gameContract law), not a player path; the attract demo's level cycling is attract-only, never a progression. Round-1 WATCH/panel fix re-verified green this pass.",
-    "issues": [
-      "#9424"
-    ]
-  },
-  "BoulderDash": {
-    "last": "2026-12-20T20:39:14Z",
-    "found": 5,
-    "note": "scout (SCOUT BOULDER DASH, #9433, #7294 rotation, slot c): played as a player \u2014 attract + demo cave, a hand-driven desktop dig run on real keys (spawn pocket, L-tunnel to the gem row, exit pocket, probe at 6 moves, 0 pageerrors), and phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, canvas taps step one cell, floating-stick drag steers; 2 gems collected portrait, 0 pageerrors). FOUND 5: (1) the cave never hunts \u2014 the original Boulder Man absent, BUILT same session (wake/chase/crush/contact laws + CFG switches + prove-red); (2) Volman/Milo bounce-killers absent; (3) FIRST CUT dormant \u2014 cave 1 carries no boulder; (4) phone-portrait HUD collides at 390 px (score under the PAUSE chip); (5) phone-portrait letterbox dead space (~300 px, ~10 px cells, taps outside the band inert). dashplay (49-check) exceeded the box at ~28 min browser time under a load-23 machine and was stopped by this slot mid-run; the Node gates (dashcheck 270/270 baseline) plus the hand-driven legs carry the desktop proof."
-  },
-  "MissileCommand": {
-    "last": "2026-12-21T13:30:00Z",
-    "found": 1,
-    "note": "scout (SCOUT MISSILE COMMAND, #9664, slot b): played as a player \u2014 attract, a 40 s organic desktop defense on real mouse clicks, the wave card, city loss, saucers, a forced THE END + rematch, the 2P board, WATCH, and phone legs at 390x844; zero pageerrors on every leg. 1 player-visible gap: the solo over card never says what the raid scored \u2014 the number lives only in the 24 px top HUD row the death's own bursts can cover, and the card says only BEST (hot-seat already prints both books, #3630 slice 2; house law: the over card carries run + record + NEW tag, the #9454 family). Fix shipped under #9664 (slot e): the solo card wears SCORE under THE END, BEST/NEW BEST and the rematch hint step down, 2P untouched, three missilecmdcheck source pins. Ruled out by play: desktop fire path, stick aim speed, HUD legibility, attract, saucer/smart/2P rules."
-  },
-  "Centipede": {
-    "last": "2026-12-21T20:52:00Z",
-    "found": 0,
-    "note": "scout (slot c never-dry kick, #9762): played as a player - attract card, a desktop run on real keys, the staged crawl-floor endgame (side heads emerging on the floor row), a phone-size frame; every one of the seven #9387 gaps reads shipped on screen (clover/hedge formations, wave-ladder column, crawl-floor slide, side-head emergence, the chew ladder); the touch pad hiding on the keyboard start is #290 by design, not a gap. found: 0 player-visible gaps - the written list is spent, one day after round #9387 closed all seven. The picker's KICK CENTIPEDE 0 weak was the stale shot-cap bullet (#9728 shipped the one-dart law an hour earlier; the bullet never closed); closed here per the notation law so the phantom kick stops.",
-    "issues": [
-      "#9387",
-      "#9762"
-    ]
-  },
-  "Defender": {
-    "last": "2026-12-20T17:10:00Z",
-    "found": 6,
-    "note": "scout (SCOUT DEFENDER round, #9391, slot c): played as a player - attract (demo moves, lit-pixel diff), a desktop 1280x720 human run on real keys (east leg with volleys, climb, the WATCH seat's signature chain: +250 catch and +500 RESCUED popups, waves 1->4, bonus life at 10k, humans 5->4), a deliberate crash (death freeze + respawn) and the GAME OVER card with its restart cue, plus both phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, stick drag walks, BOMB/FIRE chips on the pad); zero pageerrors on every leg. 6 player-visible bullets in the README: the hostiles never shoot (the cabinet's landers and mutants fire projectiles - a ship is lost to an enemy OR its projectile; this port kills by contact only - TOP GAP, built same session), five humanoids where the cabinet carries ten, no wave-end bonus for the survivors, the planet never explodes nor returns after the overrun, the second wave roster (baiters/bombers/pods/swarmers) missing, and landers dropping all at once instead of staggered teleports. Ruled out by play, not filed: the phone BOMB chip read unchanged on my first tap - my own chip-coordinate error (I hit FIRE), the pad itself dispatches both verbs; the radar-on-top layout is this port's declared look, not a missing mechanic.",
-    "issues": [
-      "#9391"
-    ]
-  },
-  "SuperMarioClassic": {
-    "last": "2026-12-23T11:55:00Z",
-    "found": 5,
-    "note": "scout (SCOUT SUPER MARIO BROS (ORIGINAL) round 1, #10349, slot d): played as a player - attract on real keys, desktop run on real keys (stomp/coin beats, three deaths into the col-19 goomba, respawn + game-over flow), phone 390x844 (tap-to-start, stick drag, A-face click) and 844x390 landscape, zero pageerrors. Item/enemy tables compared against the cart: no fire flower in either level (every ? coin but four mushroom slots; the pad's A face even said FIRE), 1-2 pipes inert where the cart has four piranha plants (1-1 plant-free is faithful), no Starman, 1-2 ends on a column tripwire not a pipe entry, no red koopa or lifts. Built the top gap same session: fire flower + Fire Mario + bouncing fireballs on the run button, proven live (form fire -> throws capped at 2 -> hit takes fire to small).",
-    "issues": [
-      "#10349"
-    ]
-  }
+ "SuperMario": {
+  "last": "2026-12-22T06:00:00Z",
+  "found": 9,
+  "note": "scout (SCOUT SUPER MARIO BROS round 1, #9893, slot d): played as a player - attract on real keys, organic desktop run (died to the col-19 goomba like a player), stomp/mushroom/hurt/death/flagpole beats on real keys + DEV hooks, bonus room + underground looks, phone 390x844 (tap-to-start, stick drag, jump tap) and 844x390 landscape, zero pageerrors. Found 9, four BUILT same session: phone pad faces inverted (jump face read FIRE via faceLayout's default aLabel, fireball face read the letter F) -> aLabel JUMP + B FIRE; flat 100 stomp -> airborne chain table 100..8000 with a 1UP at the 10th; flagpole grab paid no height points (slide teleported to a fixed high grab) -> points by grab height 100..5000 and the slide starts at the real touch; no hurry-up (setMusicStep seam unused) -> tempo x0.55 under TIME 100. Five remaining logged in the README Honest gaps: no Starman; three-enemy roster (no buzzy/hammer bro/spiny/lakitu/bullet bill); no moving or half-solid platforms; no Bowser/axe/bridge in 1-4; fireball kills off-chain.",
+  "issues": [
+   "#9893"
+  ]
+ },
+ "IceClimber": {
+  "last": "2026-12-22T10:20:00Z",
+  "found": 4,
+  "note": "scout (SCOUT ICE CLIMBER round, #9962, slot e): played as a player - attract, desktop real-keys run (hammer detour + the band walk-through proof: the carried shield stunned the marcher, stun 144, unscathed crossing), honest beast contact down + partner-touch revive, the bore, the thief's window (stolen path, +500 advance), the shoulder stack on the first try; phone 390x844 + 844x390 with TRUSTED CDP touch holds: the pad ownership matrix settled (P1 = floating stick + JUMP button, P2 = cross + J chip on a hold; a 0 ms tap only ever fires the edge-latched jump, and the first drive's 'dead chips' were a downed P2 plus tap-vs-hold) - #9480's fix stands, no gap there. Gaps: the floor was one marcher per mountain and the hammer post answered it (the original fields a roster incl. charging polar bears) - BUILT this round as the bear on M2/M3 (crouch tell, fence-capped lunge, calm; the sweep commits only against grounded prey inside the reach, so the hop gate's proof stays its own); remaining: the revive-into-band re-down loop (invuln 1.5 s vs an awake animal), and the play WATCH pill over the massif's top-left ice corner on desktop. Logged in the game README. Same day, slot a (#9959 round): a beast downed the climber in the teaching band and the run soft-locked (partner idled at spawn, the 75 s clock ran out on the body) - built the down-respawn timer (CFG.downRespawn, 300 ticks, body returns to the floor spawn; touch-revive checked first so the co-op race is untouched) with pins + the downRespawn=false mutation; also rewrote the two #9940 bullets to the **SHIPPED (#9940)** lead form, which un-phantom-kicked gap 0 (the filter hole itself is filed as #9961).",
+  "issues": [
+   "#9962",
+   "#9959"
+  ]
+ },
+ "BubbleBobble": {
+  "last": "2026-12-22T05:55:00Z",
+  "found": 1,
+  "note": "scout (#9484 round 2, QA mini): attract over the live demo (247 ticks/4s), desktop run on real keys (blow/trap tried, GAME OVER + restart read clean), phone 390x720 tap-to-start leg; zero page errors everywhere. found: 1 player-visible bullet - solo life pips wore the second seat blue (pip row from the first commit, no blue dragon on screen in solo; HUD read as a two-seat cabinet). Ruled out by play, not filed: the shop leg (the scout blind keys died the run before the door; shop exists per #7378), the phone stick (floating anchor by design), GAME OVER flow (clean), attract cycling (live demo, no text over HUD). Top gap built same session: solo pips all green, two-seat keeps the echo.",
+  "issues": [
+   "#9484"
+  ]
+ },
+ "SkyhookSalvage": {
+  "last": "2026-12-20T21:20:00Z",
+  "found": 1,
+  "note": "scout (SCOUT SKYHOOK SALVAGE round, #9454, slot b): played as a player - attract, a full desktop session on real keys with a ~300 ms state probe (survey -> winch lower -> haul -> stow cycles to score 1400, storm 0.12 -> 0.62, the strike fuse warning on its ~9 s cadence nine times on leg 2), three probe iterations to learn the winch state machine (stowed/lowering/hooked/hauling/retracting), a sea leg and both phone legs at 390x844 (tap seats, stick pad + WINCH chip render, zero pageerrors); found 1 - the cabinet has no memory: no TOP/HIGH SCORE anywhere and zero localStorage in the game, while the repo ships arcade.<game>.top a dozen times (Joust, QBert, Tetris...). Ruled out by play, not filed: the deck set-down (+400) - the attract win-proof flies the carry-and-set-down cycle and the carry HUD states the band as numbers, the probe's miss was skill (hauling aboard instead of carrying low over a deck); the strike cadence (fires on schedule); the sea leg's 210 m climb (probe artifact - stale held keys from the main leg made up outrank down, not a game law); the phone legs (clean); the README's own #6957 deferred items (recorded there, not new). BUILT same session (top): arcade.skyhooksalvage.top behind try/catch (Joust's law - private mode forgets, never throws), loaded at mount and live-updated the moment the score passes the record so a closed tab keeps the run; TOP line + NEW HIGH SCORE tag on the over-card, TOP line on the attract card once a record exists, top in the harness feedback state; proof: browser leg (record -> die -> NEW HIGH SCORE -> reload -> attract TOP -> worse run shows TOP without the tag, localStorage read back), eslint/skyhookcheck/build green. First Skyhook round.",
+  "issues": [
+   "#9454"
+  ]
+ },
+ "RType": {
+  "last": "2026-12-24T06:19:53Z",
+  "found": 1,
+  "note": "scout round 29 (#10636, slot e): played as a player - desktop leg (attract dwell over the living colony + a 150 s organic run: seat one's three lives burned in the opening pocket, the CPU wing carried Phase-1 to the gape and the fork portal, the CONTINUE card taken by a stray fire-tap per the any-key law) + a fixture tour of every surface a player reaches (the arm family, the force pod, the bit chain and its shield, all three hearts, the taken road's gate, the beyond) + both phone legs on real CDP touch (390x844 portrait rode the wing through a PHASE-1 kill into leg 2 and tapped CONTINUE down; 844x390 landscape played its own run; the pad's five directions, FIRE taps/holds and the WEAR/THROW/BOMB/POD/FIRE chips all landed; zero pageerrors on every leg); the fresh-eyes find was the gear row itself - on fixed columns the bottom HUD row fused its tokens (a full bit chain printed SHIELD at cols 246..286 under the purse's B at 284..288, the glyphs sharing columns; a charge arm holding two orbs plus the M pod sat the amber bead inside the gauge's first box) - and shipped the measured-cursor layout (gearRowInk: every token advances by its own ink, the purse pinned at the right edge) with four laws reading the same function the draw calls; ruled out by play + code: the BEYOND banner's dim frame (the banner blinks 12 bright / 8 dim ticks), the BOMB chip reading flat on the phone legs (the death-window purse gate, rounds 23/24), the portrait black band above the field (the #9183 fit law); found: 1.",
+  "issues": [
+   "#9996",
+   "#10002",
+   "#10038",
+   "#10127",
+   "#10149",
+   "#10225",
+   "#10256",
+   "#10297",
+   "#10333",
+   "#10347",
+   "#10374",
+   "#10408",
+   "#10439",
+   "#10537",
+   "#10582",
+   "#10609",
+   "#10636"
+  ]
+ },
+ "Arkanoid": {
+  "last": "2026-12-15T15:10:00Z",
+  "found": 3,
+  "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets \u2014 the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
+ },
+ "TidalRush": {
+  "last": "2026-12-24T07:35:00Z",
+  "found": 1,
+  "issues": [
+   "#9831",
+   "#9868",
+   "#9920",
+   "#10005",
+   "#10049",
+   "#10104",
+   "#10185",
+   "#10249",
+   "#10272",
+   "#10357",
+   "#10384",
+   "#10438",
+   "#10532",
+   "#10585",
+   "#10607",
+   "#10663"
+  ],
+  "note": "scout (SCOUT TIDAL RUSH round 17, #10663, slot d): the modes round 16 did not tour - attract dwell (demo hull auto-drives, copy cycles), picker walk on real keys, a real-key throttle leg, a finished race to the finish card and the card's own keys, phone 390x844 (2x2 picker grid, tap-start STUNT and TIME TRIAL, pad on the water); zero pageerrors on every leg. Found: the finish card's Left/Right were the dead keys #9267 thought it killed - on a plain RACE/TT/STUNT card they fell through to the bay-pick law and silently rerolled the preview sim under the still-up card (measured gs.t 74.27 -> 0.7, screen stayed over). BUILT: they now open the bay door like Escape, the bay-pick block is gated to attract, the series sheet + net room laws untouched, tidaldrive leg fails on the old code. Re-confirmed not re-hunted: the backward down-arrow walk convention (rounds 12-14 measured exclusion; this round's driver misread the direction the same way). Desktop legs played the STUNT run to its settle sheet (13/20 rings, record banked) and the TT run to the record (7 splits); tidaldrive's #10438/#6846 legs carry the contract proof."
+ },
+ "DoubleDragon": {
+  "last": "2026-12-24T05:56:12Z",
+  "found": 0,
+  "note": "scout round 23 (#10631, slot c): desktop campaign on real keys (attract + #2891 movie, street waves 0-3 + champion, site, factory, hideout with the duel won, ropes met tied, ending, loop 2 with score carried; CPU Jimmy walked the whole run; knife picked up and thrown live) + phone 390x844 and 844x390 on CDP touch (tap-to-start seats, d-pad hold-walk, PUNCH/KICK/JUMP chips actuate); zero pageerrors; found 0 - the phone tip strip reading ARROWS/Z/X/SPACE was this driver's missing page-level touch emulation (#7365 IS_TOUCH), the ropes held only because rescueReady gates on a cleared yard and the marian warp fixture mis-stages (round 20 law), portrait dead band is the #9218 pin Same-day slot-d parallel round (#10630, PR #10637): FULL natural run to THE END and the loop home at 26,050 (ropes cut on held punches, Billy's bank emptied in the yard, Jimmy carried) + both phone legs on trusted touch (130 px hold-walk, chip trades); found 0 again - two independent plays rule the same surfaces out",
+  "issues": [
+   "#10631",
+   "#10275",
+   "#10014",
+   "#10073",
+   "#8970",
+   "#9153",
+   "#9218",
+   "#9291",
+   "#9355",
+   "#9978",
+   "#10070",
+   "#10154",
+   "#10193",
+   "#10230",
+   "#10252",
+   "#10324",
+   "#10367",
+   "#10434",
+   "#10548",
+   "#10589",
+   "#10630"
+  ]
+ },
+ "Emberwood": {
+  "last": "2026-12-24T08:50:32Z",
+  "found": 1,
+  "note": "scout (SCOUT EMBERWOOD round 28, #10671, slot d): played as a player - the win path end to end on real keys (Maw killed in its thorn window + heart container maxHp 3->4, Wyrm killed on the arrow law (2 open-maw staggers + 2 carves) + Ember Heart card + CLIMB ASHFELL on N, Hollow King vent (2,2) sealed on a real-key gale, Cinderhawk roost taps 9->3 with stoop dodges, phone tap-to-start + B-chip gale hold); found 1: the Ember Heart win card cleared the save the instant it showed (autosave had a fresh one ready), so the card's own \"ANY OTHER KEY ENDS THE TALE\" turned one fumbled key into total progress loss (attract, no CONTINUE) - the ember card now writes the act-two-ready save instead, CONTINUE resumes where N would have, dawn card keeps the clear.",
+  "issues": [
+   "#9799",
+   "#10059",
+   "#10124",
+   "#10197",
+   "#10250",
+   "#10288",
+   "#10339",
+   "#10370",
+   "#10396",
+   "#10484",
+   "#10576",
+   "#10602",
+   "#10671"
+  ]
+ },
+ "GrindCity": {
+  "last": "2026-12-22T04:00:00Z",
+  "found": 1,
+  "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, closed by the follow-up fix in the same claim: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Follow-up (same claim): hard cap clamp on the pin \u2014 past midCap the eased pin is cut to the cap in one tick (capCut, the L5 cut grammar), inert when no column caps the line; transit witness + capcutgut mutant in grindcamcheck, 23/23 CAUGHT. Evidence in the game README honest gaps."
+ },
+ "SSX": {
+  "last": "2026-12-24T10:55:00Z",
+  "found": 1,
+  "note": "scout (SCOUT SSX round 23, #10689, slot d): played as a player - desktop 1280x720 FULL quality (attract, select, warmup verbs on real keys, a complete HEAT 1 won P1: 19 tricks, chain x3, OVER economy cycling, places 3->2->1, standings interlude) AND the owed phone run legs (390x844 portrait tap-to-start -> card tap -> full pad -> stick-burst steer into a ridden heat; 844x390 landscape taste leg), zero pageerrors on every leg. Found and closed: the pack was physical but passive - the original SSX (EA Canada, 2000) is sold on slamming opponents out of the race (MobyGames) with well-timed swings knocking rivals off their boards (Edge, Eurogamer's Road-Rash jolts), and our field had no strike verb at all (no key, no chip, no control line, no event). Built punchPass: inp.punchTap tap-count (#9829 law), one committed swing (100-tick cooldown, whiff costs the same), nearest grounded rival inside the arm's reach (1.8m/1.3m) goes over the bars through crash(); KeyP + L2 shoulder chip + stick/tilt PUNCH chip; thud+spray+shake+PUNCH pop; planner cold so CPU/attract/WATCH stay byte-identical; six ssxcheck gates, mutation-proven. Ruled out by play, not filed: the phone run leg's rough ride (four crashes, P6) - driver stick-burst skill, the pad answers touch; the champion-sheet wording repeat (round 22's note, wording not mechanics).",
+  "issues": [
+   "#10689"
+  ]
+ },
+ "Myst": {
+  "last": "2026-12-23T22:05:00Z",
+  "found": 1,
+  "note": "scout (SCOUT MYST rotation #26, #10628, slot a): played as a player - desktop 1280x720 real keys, phone 390x844 real touch; the beats the rotation had not toured recently: Stoneship Age end to end (dock/deck/observatory) and the Selenitic mountain side (throne/terrace/switchbacks/summit gear + moon), Stoneship beats plus both terrace nodes on the phone after the rotate card's PLAY IN PORTRAIT; 0 pageerrors. Ruled out: rotate card (known dismissible, round 22), DEV goto-hook stale message (harness-only), mystplay rocket-ride check flips under suite load (~1s margin; quiet + clean-base both 58/58 = harness timing). Found 1 - the Selenitic terraces read as standing on nothing: camera eye 6cm/12cm above the gravel bed at selGate/selTop, so the #9361 dressing rendered at a grazing angle and the bottom ~40% of both frames was a featureless smear (hide-the-mesh probe: bare TX.grey floor box). BUILT same session: eyes lifted (selGate 4.5->5.3, selTop 9.5->10.2) + mid-terrace silhouette haul (6 selGate boulders off the steps' pick ray and moon sightline, 3 dressed-stone slabs, 5 selTop boulders under the eye line). mystviewcheck 113/113, mystplay 58/58, mysttapcheck 18/18, mystcheck 1246/0.",
+  "issues": [
+   "#10011",
+   "#10012",
+   "#10097",
+   "#10146",
+   "#10314",
+   "#10331",
+   "#10390",
+   "#7294",
+   "#10562",
+   "#10628"
+  ]
+ },
+ "BigLoop": {
+  "last": "2026-12-15T14:05:00Z",
+  "found": 1,
+  "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports \u2014 the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
+ },
+ "CometDriftHD": {
+  "last": "2026-12-24T06:30:00Z",
+  "found": 1,
+  "note": "scout (SCOUT COMET DRIFT HD round 15, #10604, slot b): played as a player - the full cup on real keys (all three legs, COMET won), then the sandbank burial reproduced on the gas-off stall at the first sweeper: the chase frame filled with the run-off wall/plateau ribbon, the kart half-buried behind it. Two holes in #10580's sightline law at exactly that pose, both fixed renderer-only: the frame-coverage fan (five NDC rays plus a rides guard so the surface the kart stands on never pops) for the stall, and the eye-column half of the gate (the law stays on while the trail eye is past the clamp even as the kart's own lat falls back on-course) for the escape. Gates read the law's own verdicts (sightDiag) off three seated poses: cullSeat witnesses the segment, the stall seat the rides-guard invariant, the escape seat the eye column. Mutants --mutate-seg / --mutate-eye / --mutate-sight each redden their witness; the fan carries no mutant because it decides nothing on the scout's field (measured, 169 samples). Full check 782/0.",
+  "issues": [
+   "#10604"
+  ]
+ },
+ "ArmorOptional": {
+  "last": "2026-12-18T05:06Z",
+  "found": 1,
+  "note": "scout (SCOUT ARMOR OPTIONAL, slot b): headless probe + desktop/phone play + HUD/sim/art read. Filed POLISH #8552 (game-queue + lane:games, gap: ArmorOptional#0) and shipped the same session: the plates readout \u2014 a breastplate pip on the bottom strip beside the helms, full steel while the armor is on, an empty frame blinking the suit's red the moment it is not (law 1: the armor IS the health bar, but it was legible only on the 16 px sprite under shake/flash/mercy-blink). Display-side ink in paintHud; armorcheck imports sim+planner only, every gate and proven march untouched. Ruled out by scouting: healing (law 1), ground candles, parity march-ground (armorcheck \u00a749 pins it), bonus stage (new phase vs 267 gates), damage/fx feedback (fx complete), music (SFX-only by design)."
+ },
+ "Beezee": {
+  "last": "2026-12-18T15:41:00Z",
+  "found": 1,
+  "note": "scout (SCOUT BEEZEE, slot d, #7294 rotation \u2014 BEEZEE is the honest weakestStage: score 1 via #7298, zero README gaps; the flagship's own 'when the list runs out, scout the next gap' clause): beecheck 156/156 + beeplay run twice against main \u2014 the real-keys proof of the teaching garden is 22/23, deterministic FAIL 'nectar was banked at the hive (banked=0)' on both runs. Root-caused from the logs: the bee drinks 4 by t=35 (~20 m out), then 55 s of squall orbit (distHome oscillates 10\u219220\u219210 \u2014 cruise 3.75 vs CLOVER peak 6.0, settled wind law), then the last metres: the hive-rock gecko (range 1.9 around (4.6, 0.5)) lashes the band 2.73\u20136.53 m from the hive \u2014 exactly where the driver drops to its 1.2 m bank altitude. Run 2: lashed at ~5 m, the whole load spills (#6932 law), then re-lashed every 2.5\u20134.5 s while it lingered scare-struck until health 0 (end=stung); run 1: same spill, end=sun. The spiral contradicts hurt()'s own comment ('the cost of carelessness is the trip you just flew, not a life') \u2014 wasps withdraw ('not a tax collector'), the gecko had no spacing. Geometry ruled the fix: the deliver disk (hd < 2.6) is provably gecko-safe (its nearest point to the rock is 2.03 m > 1.9), so a fast-and-high approach that drops only inside the disk never meets the rock. Filed #8709 (game-queue + lane:games, Part of #7298), claimed, built same session: sim mercy law (a SPILLING lash extends the cool by CFG.geckoSpillCool = 4 s; empty loiterers keep the 2.5\u20134.5 s cadence \u2014 the rock stays a hazard), GECKO LAW section (2 laws + mutant; 162/162, 180/180 --mutate), driver plays the documented counter (#6961 shape) \u2192 beeplay 23/23. Ruled out by play: squall harshness (slice 1, 349c4f8, already on main), wasp reach at the hive (leash 11 from homes \u226518 m out \u2014 the hive approach is gecko-only), autopilot regression (beecheck green throughout \u2014 the failure is the human-speed path the autopilot's fast-and-high flight hides)."
+ },
+ "Pong": {
+  "last": "2026-12-19T14:31:29Z",
+  "found": 2,
+  "note": "scout (SCOUT PONG #9014, #7294 rotation, slot c \u2014 PONG had never been scouted, no scout-log entry): played as a player would \u2014 attract + the GAME/RANGE dials (RIGHT cycles NORMAL>HARD>TWO>EASY>NORMAL, UP/DOWN turn RANGE 1\u2192FREE, default NORMAL is the declared shipped physics) + a played desktop match on real keys with holds (6 organic points to 4-2, rally hits 3\u219218 between points, q ends it honestly, the card names YOU WIN, any key restarts at zeroes, ? opens/closes the pause card) + phone 390x844 on the real touch path (tap-to-start, floating-stick CDP drag moves the paddle 199\u2192385\u2192295, QUIT chip lifecycle start\u2192play\u2192over\u2192restart) + 844x390 landscape; 21/21 legs, zero pageerrors everywhere. 2 player-visible bullets \u2014 (1) CLOSED same session, the top gap: the band-skip wound \u2014 the 1.05\u00d7 return acceleration is uncapped, so after ~19 returns |dx| exceeds the 10px collision band and the ball jumped the whole band in one tick, phasing through an ALIGNED paddle (Node phase sweep: 9-43% of approaches at dx 11-17.3; organic driver sweep: 12 of 220 points across 24 seeds, 9 seeds, BOTH seats) \u2014 fixed same session: tickPong re-tests the one tick shape the discrete test cannot see (prev right of the band, new left of it) at the exact crossing point (linear within a tick, so exact), mirror fallback on the machine seat; |dx| \u2264 band untouched (shape unreachable \u2014 pinned traces bit-identical); pongcheck \u00a7tunnel (mechanism, whole skip window, honest miss stays a miss, discrete law at dx=band, mirror seat, organic zero-tunnel sweep) + 2 mutants; seven pins honestly re-baselined (driver concedes 15\u21927, HARD 38\u219236 with the new loss list 8/14/20/21, r3/r5/r7/r9 \u2192 3/3/24/36, speedups source-count 2\u21924) \u2014 189/0. (2) OPEN: the pad bar's FIRE face button is a dead verb in play (shell default A face, #906 legacy layout; the game hears no Space mid-rally \u2014 it only starts/restarts and takes over a watched rally; the 1972 cabinet had no buttons). Ruled out by play, not filed: the passive-listener console errors are console-only noise (the touch path is proven live by the stick legs); the landscape PAD\u00b7STICK chip over the table is translucent and transient and the chip-ergonomics legs pin 667\u00d7375; the attract title card and the dial defaults are chrome/declared physics; the faint numerals read on every viewport shot."
+ },
+ "SpaceInvaders": {
+  "last": "2026-12-19T15:35:00Z",
+  "found": 3,
+  "note": "scout (SCOUT SPACE INVADERS, #9021, #7294 rotation, slot e): attract + real-key desktop run (sweep+fire; kill boom + value popup shot-verified at the kill spot) + death/respawn/game-over legs on a probed seed + phone 390x844 and 844x390 (tap-to-start, stick-zone drag steers both ways, A fires); zero pageerrors on every leg. 3 player-visible bullets: (1) CLOSED same session \u2014 the player's shot phased through incoming bombs (Node probe: overlap tick, both survive, the bomb lands and kills); the cabinet's mutual annihilation restored, swept on pb0/eb0 because the 8+2.5 px/t closing speed tunnels a per-tick point check on ~1 approach in 4; invaderscheck \u00a716 witness 6/6 cancels 0 eaten + a deletion mutant; WATCH brick pin recounted 5500->5400 (a cancel delays the route's kill, the fleet marches longer and stomps more brick, measured 5440 standing). (2) OPEN-BLOCKED \u2014 the score area lacks the original's four flag standards (wave-progress pennants; semantics UNVERIFIED in-repo, don't guess). (3) OPEN-BLOCKED \u2014 one bomb squiggle for every shooter row where the cabinet varied three animated families (mapping UNVERIFIED in-repo). Ruled out by play/code: kill boom + popups (#3582/#1906), death boom spark fan (#7218), march/saucer warble/forts/wave table/speed law/bonus life all present; respawn re-centers is a code fact but the original's respawn position is unverified \u2014 not filed; phone HUD reads clean at both sizes."
+ },
+ "Pacman": {
+  "last": "2026-12-20T16:12:24Z",
+  "found": 6,
+  "note": "scout (SCOUT PAC-MAN round, #9377, #7294 rotation, slot c \u2014 PAC-MAN had never been scouted, no scout-log entry): played as a player would \u2014 attract (the demo rides and its dare windows), a desktop 1280x720 run on real keys (row-23 left, col-6 climb, the tunnel wrap, the (23,26) energizer: fright + the 200/400/800 chain live, a natural death + respawn, forced game over, the ladder cheats to the r2 brief and r14), and both phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, d-pad LEFT hold moves the wedge); zero pageerrors on every leg. 6 player-visible bullets \u2014 (1) CLOSED same session, the top gap: the arcade siren bed was missing entirely, the maze silent between the one-shot cues \u2014 the cabinet warble restored as a pure law in move.js (eaten-fraction pitch AND tempo climb, fright band at 0.6x cadence, all-eyes silence), dice-free like the #3677 rumble, one warble sweep per pulse in the loop gated to live play; pacmancheck \u00a7siren 25 legs (244/0, proved red by flipping the eaten fraction \u2014 5 red \u2014 green restored) + pacmandrive two wiring legs 19/19 (siren=normal in play, normal\u2192fright on the energizer). (2-6) OPEN: the 7,000-point extra life (cabinet default dip), the HIGH SCORE HUD call-out (Galaga/Joust keep it here, PAC-MAN does not), Cruise Elroy (Blinky dot-driven surge), the two-player alternate, and the game-over dead end with no restart cue (the cabinet returns to attract). Ruled out by play, not filed: restart after game over works (the first probe miss was the driver strict score===0 poll racing the first dot), the intermission briefs, the fright white-flash, the tunnel crawl + rumble, the single-maze layout (the 1980 cabinet keeps one layout across levels), the phone pad path, the random dot-eat pitch (seeded spec, #1473).",
+  "issues": [
+   "#9377"
+  ]
+ },
+ "Rogue": {
+  "last": "2026-12-21T08:30:00Z",
+  "found": 2,
+  "note": "Build scout for #9500 (polish pass). Sized gap 1 at play distance first (the issue's ask): over 300 seeds x dlvl 1-10, 4.89% of item placements are rings and 0.85 co-located pair-cells per dungeon \u2014 a player meets one ring in ~53% of floors; the replacement-law change is player-visible but sparse, ship it with an honest README note, not fanfare. Two gaps found: (1) PHONE ITEM-USE IS A DEAD END \u2014 the d-pad opens quaff/read/wear_ring/eat/drop menus, but every menu screen's only pointer handler is onPointerDown={closeMenu} (#9475's tap-anywhere-cancels) and the pad unmounts while a menu is open, so a phone player can never select an entry; item use is keyboard-only today. (2) gap 2's skipped r_guess naming prompt sits behind that same dead-end menu chain \u2014 phone-visible the moment item use works. Gap 5 (flee greedy vs room-routing) is NOT player-noticeable in short corridors \u2014 leave for a dedicated routing PR. Prior scout (#9414) kept its findings: rings already half-shipped; stone-map names are ASCII-art, not meaning.",
+  "issues": [
+   "#9500"
+  ]
+ },
+ "MissileBattle": {
+  "last": "2026-12-20T23:10:00Z",
+  "found": 4,
+  "note": "scout (SCOUT MISSILE BATTLE round 1, #9467, slot d): played as a player \u2014 attract (autopilot demo firing, HUD hidden), a full desktop run on real keys + sky clicks (launch/boom/split/cityHit/baseHit/deny beats captured; my own click-play lost wave 1 at score 125 \u2014 the slack rule and the autopilot's proven run say the wave is holdable, the driver was the weak hand), the dark-map end card with its EMPTY hall of fame, the pause card, phone legs 390x844 + 844x390 on CDP touch (tap-to-start, tap-fire 17 shots, same deterministic beats; portrait HUD wraps but reads, landscape one line), and a YOU+CPU duo wave (sector line + seat card + per-seat ledgers; the CPU out-scored me 785-115); zero pageerrors on every leg. found: 4 \u2014 TOP built + shipped same session: the HALL OF FAME only remembered completed defenses, so every dark-map run (the arcade's normal ending, and what an early run actually ends as) left the table empty forever; finish() now writes the board on every end and missileplay's dark-map leg pins that a lost run enters it (proved red pre-fix). OPEN: the last CITY LOST toast paints over the end card headline; the between-wave breather is a two-second toast where the arcade paused on a scoring screen counting each surviving city and base; no initials entry \u2014 the arcade's table asked for three letters. Ruled out by play, not filed: banner/clear-phase input death (the arcade's between-wave pause, by design), the 900ms over-screen guard (anti-misclick), wave-1 loss difficulty (slack rule holds), 2P sector law (worked).",
+  "issues": [
+   "#9467"
+  ]
+ },
+ "MetroidLite": {
+  "last": "2026-12-20T22:40:00Z",
+  "found": 5,
+  "note": "scout (SCOUT METROID-LITE round 1, #9461, slot d): played as a player \u2014 attract observation (demo lives at 60tps, copy cycles, item pickup at tick 397), a full organic desktop run on real keys (beacon A syncs on the walk, the pit-spike death loop live: 4 hits -> 3-phase disintegration -> respawn at the beacon with full energy), the shelf climb + beam/crack leg, the WATCH seat (witnessed the whole zero-hit run: items at ticks 410/1256/1510, shaft at 1764, hall at 1896, relic win 2150 pts 0 deaths + Hunt Log), takeover law (an ordinary key takes over, Y then refuses \u2014 'no guide yet'), the pause card, and both phone legs on trusted CDP touch (tap-to-start, floating-stick drag dx=162 on 390x844 AND 844x390, A-chip jump, B-chip lands; zero pageerrors on every leg). found: 5 player-visible bullets. TOP gap built same session: the attract demo's last toast leaks into the fresh run \u2014 startPlay() resets gs/evLog/shake/flash/deathFx but not toast/toastMsg, so a start within ~1.5s of a demo pickup opens the run on 'POWER BEAM ACQUIRED' while the BEAM chip stays dim and X fires nothing (screenshot 04-play-start); the contract reset() does clear them. Ruled out by play/probe, not filed: the phone 'missing stick' was my own selector (the floating stick #384 is data-vc=stick, not fixedstick \u2014 verified live dx=162); shaft strictness (the witness clears it zero-hit; my blind driver never reached the throat); death silence (playDeath() exists \u2014 only the jump is silent); crawler passivity and spike/door readability (design comments + clean screenshots); the pause card's registry description naming the wrong door rule is wording, excluded by scout law (noted in the PR body only).",
+  "issues": [
+   "#9461"
+  ]
+ },
+ "Asteroids": {
+  "last": "2026-12-20T17:20:00Z",
+  "found": 4,
+  "note": "scout (SCOUT ASTEROIDS, #9383, slot d rotation, first round for this title): played as a player - attract with the demo live (tick 2->166, the demo banked 490 before the first key), a desktop run on real keys at 1280x720 (thrust/rotate/fire hands banked the first 20, then the DEV panel's own 'Drop a rock on the ship' cheat played the collision law three times: three lives spent, three rocks intact, score frozen at 20 - the ram gap measured live), GAME OVER + any-key restart, a 60 s seated WATCH run (wave 2, 21670, five lives, zero deaths), and both phone legs on trusted CDP touch (390x844 + 844x390: tap-to-start, floating-stick zone drag rotates, FIRE chip present) plus a DOM probe of the pad in both layouts; zero pageerrors on every leg. found: 4. (1) CLOSED same session (top) - the ram law: the 1979 cabinet's hull-to-rock collision broke the rock too (split chain + table + bloom, like a shot); ours took the life and left the rock untouched - tickAsteroids now runs the hit path on the ram on the seeded stream; six asteroidscheck gates + one mutant, prove-red at rammed.hit=false, 149/0 green; the saucer-bonus gate world takes invulnUntil=1e9 because its ship sat on the rock it tested. (2) OPEN - hyperspace unreachable on phone: the registry pad declares no verbs, so faceLayout hides B and the secondAction HYPERSPACE prop is dropped in silence (DOM-probed in both layouts; stick + FIRE only). (3) OPEN - no HIGH SCORE anywhere (the cabinet shows it; the house pattern arcade.<slug>.top exists in four sibling games). (4) OPEN - the saucer hover warble is uniform for both sizes where the cabinet throbs slow-low (large) vs fast-high (small). Ruled out by play/probe, not filed: rock rotation (#4423 draw-time tumble), hyperspace arrival mercy (#2001 documented decision, not relitigated), saucer path/aim laws (#2001/#3553/#3568 already scrutinized), death hull debris (#6189), the phone FIRE chip (present as a span - my first probe only searched <button> tags), the stick zone (bottom-left anchor, works), wave-1 rock count and respawn grace (unverified against the cabinet - not filed on memory).",
+  "issues": [
+   "#9383"
+  ]
+ },
+ "SimCityMin": {
+  "last": "2026-12-20T23:20:00Z",
+  "found": 3,
+  "note": "scout (SCOUT SIMCITY-MIN round, #9472, slot e): played as a player - desktop leg on real keys (hand-built city on the keyboard path: road corridor, plant on the wire, RES/IND/FIRE/floodplain RES, then years 8-18 live: smolder watch, scripted fire doused by the station, quake foreshock + collapses, tax steering, watch-decline on a self-built city, pause overlay, flood drown + drain), the planner win leg replayed in-browser (charter y16 pop 432), and phone legs 390x844 + 844x390 on trusted touch (tap-to-start, tap-to-place, pad). Zero page errors. Gaps: (1) the attract named no map and the pointer door opened only RIVERBEND - SMOKESTACK/EMBERFALL keyboard-only, unreachable on touch (shipped this PR: map chips fire the same Digit keydown); (2) tool prices invisible - TOOLTIPS dead code, legend names without costs; (3) win card never reads back simcitymin.best though it is written. Screenshots + report in the lane scratch."
+ },
+ "Pinball": {
+  "last": "2026-12-20T20:53:53Z",
+  "found": 3,
+  "note": "scout (SCOUT PINBALL round 1, #9442, slot e): played as a player \u2014 attract row, a full desktop run on real keys (spinner/orbit/ramp-set/magnet/kickback/bonus ladder all fired), the three-strike TILT, EMBER RIDER's mirror leg, and both phone legs (tap-start, PULL hold, NUDGE, dpad); top gap built same session \u2014 per-cabinet backglass high score + the score-milestone REPLAY free ball; two bullets left open (results card sits on the DMD glass; TILT still pays the ball's bonus)."
+ },
+ "Frogger": {
+  "last": "2026-12-20T18:30:03Z",
+  "found": 4,
+  "note": "scout (SCOUT FROGGER, #9402, slot e \u2014 Frogger had no scout-log entry): played as a player \u2014 attract on desktop + phone, a full manual desktop run on real keys (one hop in, flattened on road row 10, respawn at 2 lives; game-over card; the 2P duel via 2 at attract), watch mode over the road/river/home legs, and both phone legs (390x844 + 844x390); a 10-shot screenshot campaign with zero pageerrors on every leg. Mechanics audit against Wikipedia \u00a7Gameplay (the sourcing this repo cites) + code198x found NOTHING missing: lady frog, the 20k bonus frog, score wrap, row-entry freeze, time bonus, 2P duel, the L5 ease and distinct deaths all ship per the cited laws, and the median rest strip is faithful ('a median strip separates the two main parts'). found: 4 player-visible bullets. TOP gap built + shipped same session: the river carried no alligators \u2014 \u00a7Gameplay's 'a river with logs, alligators, and turtles' shipped as logs + turtles only. Row 3 is now an alligator lane: wide green backs ride like logs ('the backs of alligators \u2026 carry the frog') and the mouth at the head end kills while the jaws are open ('avoid \u2026 the open mouths of alligators') \u2014 jaws cycle on the lane's seeded phase (open 48 of every 240 ticks), landing in an open mouth or riding a back the jaws catch is its own snap death with its own bite sound (#1508 distinct-death law). Seat law earned by the sweep: never land in the mouth zone, jaws open or closed \u2014 the same-tick riding drift (dir*speed*m \u2264 1.8 px) moves the frog into the mouth check AFTER the hop lands, so supportedAtT judges the post-drift position at a \u00b15 margin (a landing 1 px clear drifted into the jaws inside one tick \u2014 seed 1000 t3131); wide 3-cell gators at the original log lane's pitch keep the lane a usable escape surface for the turtle\u2192gator\u2192left-bound-log chain (the sparse first cut deadlocked the candidate set and shed lives). Proof: froggercheck 130/0 \u2014 19 new gator pins (jaw-cycle arithmetic + dt projection, open-mouth death, closed-mouth ride, rider catch on the shipped tick, snap distinctness, shell wiring) \u2014 proved red by disabling the jaws (7 FAIL) and restored green; the 49-seed gapsweep holds zero deaths, 2882 homes \u2265 2850, maxGap 613. OPEN (next round): submerged turtles are near-invisible (the dive row \u2014 the one that drowns a rider \u2014 is the faintest read on the board: shell hint + two bubble arcs only); a home-row gap death rings the water ripple over the grass band; the WATCH toast covers the board mid-rows at 720p (shell-shared WatchButton.jsx, not a Frogger fix). Ruled out by play/code: the attract demo handles the gator lane reactively (sidestep off open jaws); the blanket open-jaw landing ban deadlocked the seat (every candidate value-2, tie-break hopped up into the turtles) \u2014 the zone-based law replaced it.",
+  "issues": [
+   "#9402"
+  ]
+ },
+ "DonkeyKong": {
+  "last": "2026-12-20T17:55:00Z",
+  "found": 4,
+  "note": "scout (SCOUT DONKEY KONG round 1, #9384, slot e): played as a player \u2014 attract (the demo moves), a human desktop run on real keys (ground mallet picked up and shattered by held swings, six-ladder climb to girder 2, honest barrel deaths and respawns, the drum lit and a flame climbing, the seat's own autopilot banking a full lap to 4200), the game-over card, and both phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, stick drag dx=75, up-drag climb, jump chip); zero pageerrors on every leg. found: 4 \u2014 (1) the GAME OVER card is the whole curtain with no restart cue; (2) no player-alternating mode the cabinet shipped; (3) the run begins cold, no climb-in movie; (4) the prose-carried 7,000 bonus life promoted to a bullet and BUILT same session as the top gap (BONUS_LIFE_SCORE law, once per run, dice-free, rides cloneWorld + stateHash; kongcheck \u00a7bonus-life proved red by flipping >= to > and green restored; kongdrive 23/23 pays it live and carries it across the capture rebuild). Ruled out by play, not filed: DK animates (chest-beat cadence + throw pose), HELP! calls during play and stops when the tower answers, popup grammar, fire law, half-rungs, corner pair, phone HUD readability \u2014 the portrait letterbox dead space is the shared shell scaling law, not game code.",
+  "issues": [
+   "#9384"
+  ]
+ },
+ "Pitfall": {
+  "last": "2026-12-20T17:17:33Z",
+  "found": 1,
+  "note": "scout (SCOUT PITFALL #9395, #7294 rotation, slot e \u2014 first round for the title): played as a player would \u2014 attract, an organic desktop run on real keys (screen 0 goal card, two swamp deaths at the contact bog, respawn law), the signature legs on real keys (vine grab + swing in the tar room, croc-river mount and the sink-takes-the-rider death, pit fall into the cave, the \u00b13 underground border hop 1\u2192253, the screen-0 WAY OUT climb escaping by the canopy), and phone 390x844 on the real touch path (tap-to-start, floating-stick CDP drag runs Harry 50\u2192502, the FIRE jump chip jumps alone and under true multi-touch); zero pageerrors on every leg. 1 player-visible bullet \u2014 CLOSED same session, the top gap: the cave scorpion drew under the crocs' cave shade (#4936) and read as a smudge (measured: sprite luma 62 over 40 strata at 0.35 dim \u2014 a player sees the tracker only when the kill line is on them); fixed undimmed, the dark-end palette carrying the cave mood; pitfallcheck #9395 pixel gate through the letterbox math (luma \u226575 and \u226530 above the bare strata; the old dim measures 62/+22 and dies \u2014 prove-red by hand, 190/191 then 191/191). Ruled out by play, not filed: the river west-bank 'death' was the sink law riding a sinking back (correct #4915); swamp contact deaths are the ROM's bog; the phone letterbox and the invisible fixed-stick zone are the house floating-stick pattern; ladderXs empty on home is a state-wire fact (ladderHints carries escape@30), not player-visible; cave treasure rows vs the original UNVERIFIED in-repo \u2014 not filed on memory."
+ },
+ "RaccoonHeist": {
+  "last": "2026-12-20T21:21:04Z",
+  "found": 3,
+  "note": "scout (SCOUT RACCOON HEIST, #9420, #7294 rotation, slot e): played as a player - attract, a full desktop run of job 1 through heistplay (CLEAN GETAWAY 4/4 $930, every verb bodied, gate chain + result card pinned) and a 390x844 touch pass (tap-to-start through brief into play, stick walk 4.33 m on real pointer events, CROUCH toggle lit green, LURE flung with its trail and the count 2->1, drag-orbit, shell PAUSE button) with zero pageerrors on every leg. 3 player-visible bullets: (1) CLOSED same session - SPRINT had no touch control: the dash the engine calls how you actually escape lived only in three keyboard codes (DASH_KEYS), so on a phone the escape half of the stealth economy did not exist (walk = caught, crouch = still caught, slower) and the README controls table listed touch sprint as an em-dash; SPRINT is now a toggle on the pad right cluster (amber armed ink; wind drains only while the stick is pushed, so the toggle is safe and the sim walks under the wind floor); heistplay taps the real button and pins stick-pushed sprint draining wind above walk speed. (2) CLOSED by slot a follow-up same round - the camera one-tap fixes had no touch equivalents (G recentre, wheel zoom were keyboard/mouse-only) while the touch-only pad hint told phone players to press G; the pad now wears a CAM button beside SPRINT (one tap pushes the same 'cam' action the KeyG handler pushes) and two fingers on the look surface pinch-zoom through the wheel's own 4.5-13 m clamp (spread = closer, one finger stays the orbit drag); footer, attract card and registry controls say what each device has, and heistplay taps the real CAM button and drives synthetic two-pointer pinch events on the canvas. (3) OPEN - the HUD job sub-line and CART row carry no scrim and lose contrast against lit windows and lamp halos at phone size as the camera turns. Ruled out by play/code: pause IS reachable on touch (the shell PAUSE button dispatches the synthetic ?), crouch/lure/crew/stick/action all work by real taps, action sounds exist (pickup, chew), the attract diorama animates (rain, puddle shimmer, tail sway), the result card carries numbers."
+ },
+ "MarbleMadness": {
+  "last": "2026-12-20T20:40:00Z",
+  "found": 7,
+  "note": "scout (SCOUT MARBLE MADNESS round 1, #9437, slot d): played as a player would - attract x2 (diorama + demo pilot clearing live), a real-key desktop run (inertia glide measured: hold 1.2s -> v=0.186, decay 0.186->0.179 over 1.2s), the WATCH campaign on real clicks, a 390x844 phone leg on CDP touch (tap-to-start + stick drag steers: pos 17.5,2.5 -> 15,0), death + game-over + restart. found 7, all in the README: (1) the goal ring is off-screen at race start with no direction/distance cue while the attract diorama shows the whole course - steering by feel; (2) timeUp is the quietest death - no sfx case, no banner, no shake, no particles, marble hidden, vs full juice on every other death; (3) phone cabinet is a letterbox ~1/3 of the viewport, HUD ~8px, stick zone far from the pad chrome; (4) pad shows a FIRE button for a game with no fire verb and Space unhandled; (5) attract hint 'Y - WATCH THE PROVEN ROUTE' actually starts a plain run (attract keys take the start branch); (6) mid-run WATCH seats re-plan from the live marble and the re-plan is not the proven route: 2 of 2 mid-run seats (tick 21, tick ~78) died on ULTIMATE / game over with 6 deaths each while the tick-0 seat wins COURSE COMPLETE 731700 - yet every seating is advertised as THE PROVEN ROUTE; (7) no two-player mode (the 1984 cabinet shipped simultaneous 2P; AGENTS default = CPU opponent). Building (1) this session: an on-screen goal compass. Main RED (#9398, studio-owned) - ship = push + PR, no merge."
+ },
+ "Adventure": {
+  "last": "2026-12-20T19:25:00Z",
+  "found": 3,
+  "note": "scout (SCOUT ADVENTURE round, #9409, slot d): played as a player \u2014 attract with the SELECT GAME picker and the WATCH seat, a desktop wander (5 rooms, the bridge picked up), cross-room nav into the Dragon Lair, the hunt to the death card (mouth-open bite at 4 px), restart on a real key, a full Y-seat win (score 6, ~116 s), and both phone legs on trusted CDP touch (tap-to-start + floating-stick walk 0\u21924 on 390x844 and 844x390); zero pageerrors on every leg. found: 3 \u2014 the manual's post-death rite missing (eaten offered rise-in-same-world vs the last-resort re-deal; the port only had the re-deal \u2014 TOP, built + shipped same session: sim.rise + the two-verb death card + the phone RISE chip + the guide line; adventurecheck 244/0 + one mutant; live proof: die in the Lair, R rises at the start post with the world intact, Space still re-deals), the dragons never fleeing a sword-bearing player (the 2600 difficulty switch's flee setting), and the one-directional bat (the cart's bat could be caught and carried and could carry dragons off). Ruled out by play, not filed: the 2 s death flash before the card (paced, not missing), the yellow dot on the gold floor (the dark edge restores contrast, documented), the wipe band mid-sweep (transient juice), the floating stick's idle ghost (#7239 wake-on-touch), nav stalls in the Blue Labyrinth mazes (my driver's naive walk, not the game). First round for this title.",
+  "issues": [
+   "#9409"
+  ]
+ },
+ "Lemmings": {
+  "last": "2026-12-20T22:31:24Z",
+  "found": 1,
+  "note": "scout (SCOUT LEMMINGS-LITE round 2, #9424, slot a): independent pass after round 1 \u2014 verified the panel-tap fix on the live dev server (lemwatch probe 13/13: WATCH re-seats by KeyY and holds seated through a held FF pointerdown, the WATCH+FF run wins exited 4 / dead 0 with hash 79e8d574 byte-identical to the 1x win, stage tap still unseats per #1637, zero pageerrors; lemcheck 573/573, lemplay 98/98), then played the win flow as a player. found: 1 \u2014 progression did not exist: the win card says LEVEL CLEARED (ALL LEDGES CROSSED on the last board) and the HUD numbers the boards, but the only actions are RETRY (the SAME ledge) or any key \u2192 TITLE \u2192 attract \u2192 startPlay \u2192 THE SPIRE; boards 2\u20138 were unreachable in normal play, and retryLevel's own comment carried the question ('the arcade question: continue?'). Built + shipped same session (top gap): NEXT LEDGE \u2014 on a win that is not the last board the card offers NEXT LEDGE \u25b8 (Enter or tap; nextLevel loads levelIdx+1 with a sweep stepped up from the retry's), RETRY stays (#3949 contract), a lost run offers no NEXT, the last board is unchanged. Pinned in lemplay end-to-end: the win card's NEXT button, ENTER loading THE MASSIF live, and the next board played to its own end (dial-cranked spawn to all ten bodies, NUKE's carpet, a loss card with no NEXT). Ruled out by play: ?seed=N is the QA repro pin (gameContract law), not a player path; the attract demo's level cycling is attract-only, never a progression. Round-1 WATCH/panel fix re-verified green this pass.",
+  "issues": [
+   "#9424"
+  ]
+ },
+ "BoulderDash": {
+  "last": "2026-12-20T20:39:14Z",
+  "found": 5,
+  "note": "scout (SCOUT BOULDER DASH, #9433, #7294 rotation, slot c): played as a player \u2014 attract + demo cave, a hand-driven desktop dig run on real keys (spawn pocket, L-tunnel to the gem row, exit pocket, probe at 6 moves, 0 pageerrors), and phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, canvas taps step one cell, floating-stick drag steers; 2 gems collected portrait, 0 pageerrors). FOUND 5: (1) the cave never hunts \u2014 the original Boulder Man absent, BUILT same session (wake/chase/crush/contact laws + CFG switches + prove-red); (2) Volman/Milo bounce-killers absent; (3) FIRST CUT dormant \u2014 cave 1 carries no boulder; (4) phone-portrait HUD collides at 390 px (score under the PAUSE chip); (5) phone-portrait letterbox dead space (~300 px, ~10 px cells, taps outside the band inert). dashplay (49-check) exceeded the box at ~28 min browser time under a load-23 machine and was stopped by this slot mid-run; the Node gates (dashcheck 270/270 baseline) plus the hand-driven legs carry the desktop proof."
+ },
+ "MissileCommand": {
+  "last": "2026-12-21T13:30:00Z",
+  "found": 1,
+  "note": "scout (SCOUT MISSILE COMMAND, #9664, slot b): played as a player \u2014 attract, a 40 s organic desktop defense on real mouse clicks, the wave card, city loss, saucers, a forced THE END + rematch, the 2P board, WATCH, and phone legs at 390x844; zero pageerrors on every leg. 1 player-visible gap: the solo over card never says what the raid scored \u2014 the number lives only in the 24 px top HUD row the death's own bursts can cover, and the card says only BEST (hot-seat already prints both books, #3630 slice 2; house law: the over card carries run + record + NEW tag, the #9454 family). Fix shipped under #9664 (slot e): the solo card wears SCORE under THE END, BEST/NEW BEST and the rematch hint step down, 2P untouched, three missilecmdcheck source pins. Ruled out by play: desktop fire path, stick aim speed, HUD legibility, attract, saucer/smart/2P rules."
+ },
+ "Centipede": {
+  "last": "2026-12-21T20:52:00Z",
+  "found": 0,
+  "note": "scout (slot c never-dry kick, #9762): played as a player - attract card, a desktop run on real keys, the staged crawl-floor endgame (side heads emerging on the floor row), a phone-size frame; every one of the seven #9387 gaps reads shipped on screen (clover/hedge formations, wave-ladder column, crawl-floor slide, side-head emergence, the chew ladder); the touch pad hiding on the keyboard start is #290 by design, not a gap. found: 0 player-visible gaps - the written list is spent, one day after round #9387 closed all seven. The picker's KICK CENTIPEDE 0 weak was the stale shot-cap bullet (#9728 shipped the one-dart law an hour earlier; the bullet never closed); closed here per the notation law so the phantom kick stops.",
+  "issues": [
+   "#9387",
+   "#9762"
+  ]
+ },
+ "Defender": {
+  "last": "2026-12-20T17:10:00Z",
+  "found": 6,
+  "note": "scout (SCOUT DEFENDER round, #9391, slot c): played as a player - attract (demo moves, lit-pixel diff), a desktop 1280x720 human run on real keys (east leg with volleys, climb, the WATCH seat's signature chain: +250 catch and +500 RESCUED popups, waves 1->4, bonus life at 10k, humans 5->4), a deliberate crash (death freeze + respawn) and the GAME OVER card with its restart cue, plus both phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, stick drag walks, BOMB/FIRE chips on the pad); zero pageerrors on every leg. 6 player-visible bullets in the README: the hostiles never shoot (the cabinet's landers and mutants fire projectiles - a ship is lost to an enemy OR its projectile; this port kills by contact only - TOP GAP, built same session), five humanoids where the cabinet carries ten, no wave-end bonus for the survivors, the planet never explodes nor returns after the overrun, the second wave roster (baiters/bombers/pods/swarmers) missing, and landers dropping all at once instead of staggered teleports. Ruled out by play, not filed: the phone BOMB chip read unchanged on my first tap - my own chip-coordinate error (I hit FIRE), the pad itself dispatches both verbs; the radar-on-top layout is this port's declared look, not a missing mechanic.",
+  "issues": [
+   "#9391"
+  ]
+ },
+ "SuperMarioClassic": {
+  "last": "2026-12-23T11:55:00Z",
+  "found": 5,
+  "note": "scout (SCOUT SUPER MARIO BROS (ORIGINAL) round 1, #10349, slot d): played as a player - attract on real keys, desktop run on real keys (stomp/coin beats, three deaths into the col-19 goomba, respawn + game-over flow), phone 390x844 (tap-to-start, stick drag, A-face click) and 844x390 landscape, zero pageerrors. Item/enemy tables compared against the cart: no fire flower in either level (every ? coin but four mushroom slots; the pad's A face even said FIRE), 1-2 pipes inert where the cart has four piranha plants (1-1 plant-free is faithful), no Starman, 1-2 ends on a column tripwire not a pipe entry, no red koopa or lifts. Built the top gap same session: fire flower + Fire Mario + bouncing fireballs on the run button, proven live (form fire -> throws capped at 2 -> hit takes fire to small).",
+  "issues": [
+   "#10349"
+  ]
+ }
 }

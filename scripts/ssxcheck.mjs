@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, crashCallout, fmtTime, rankLabel, ROSTER, RIDER_COLORS, contactPass } from '../src/games/SSX/sim.js'
+import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, crashCallout, fmtTime, rankLabel, ROSTER, RIDER_COLORS, contactPass, punchPass } from '../src/games/SSX/sim.js'
 import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, payCues, CAREER_KEY, RANKS, RANK_XP, emptyCareer, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS, VENUE_KEY } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs, SECRET_COUNT, ALL_COURSES, venueById, venueCourseIdx } from '../src/games/SSX/course.js'
@@ -643,6 +643,83 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         }
     }
     ok(`#10232 the ride-out shoves — ${rideContacts} contact events in the heatEnd window (seeds 0+1)`, rideContacts >= 3)
+}
+{ // #10689 scout round 23: the swing — the original's other half of the pack.
+    // SSX (EA Canada, 2000) "allows and encourages slamming opponents out of
+    // the race" (MobyGames), a well-timed swing knocking a rival off their
+    // board (Edge; Eurogamer's "Road Rash-style jolts"). Our pack was
+    // physical but passive — contactPass shoves, never strikes. These legs
+    // pin the new law: a committed swing puts a rival inside the arm's reach
+    // on their back through crash(); a whiff costs the same cooldown; the
+    // reach is the arm's, not the board's; airborne/down riders cannot swing;
+    // and the cold planner never swings — the CPU line, the attract demo and
+    // every WATCH replay stay byte-identical (the #3901 manual law).
+    const stage = (g) => {
+        run(g, 200) // into the run, past the gun's stagger
+        clear(g)
+        const p = g.riders[0], r = g.riders[1]
+        p.air = false; p.tumble = 0; p.punchT = 0; p.finished = false
+        r.air = false; r.tumble = 0; r.hitT = 0; r.finished = false
+        p.s = r.s - 0.6; p.x = r.x - 0.4
+        return { p, r }
+    }
+    { // a clean swing lands, through the very crash a bail uses
+        const g = makeGame('race')
+        const { p, r } = stage(g)
+        const crashesBefore = r.crashes
+        step(g, { punchTap: 1 })
+        ok('#10689 a clean swing puts a rival alongside on their back',
+            r.tumble >= 69 && r.crashes === crashesBefore + 1 && hasEv(g, 'punch', (e) => e.who === 0 && e.at === 1))
+        ok('#10689 the swing commits — the cooldown rides the attacker', p.punchT === CFG.punchCd)
+    }
+    { // the reach is the arm's, not the board's: inside pays, outside whiffs
+        const g = makeGame('race')
+        const { p, r } = stage(g)
+        r.x = p.x + CFG.punchX + 0.3 // just past the lateral reach
+        step(g, { punchTap: 1 })
+        const whiff = r.tumble === 0
+        p.punchT = 0
+        r.x = p.x + CFG.punchX - 0.3 // just inside
+        step(g, { punchTap: 1 })
+        ok('#10689 the reach is the arm\'s — inside pays, outside whiffs', whiff && r.tumble >= 69)
+    }
+    { // a whiff commits: the cooldown eats the swing that follows a rival
+        const g = makeGame('race')
+        const { p, r } = stage(g)
+        r.s = p.s + 40 // out of reach — a whiff
+        step(g, { punchTap: 1 })
+        const committed = p.punchT === CFG.punchCd && r.tumble === 0
+        r.s = p.s + 0.6; r.x = p.x // walk a rival into the arm mid-commitment
+        step(g, { punchTap: 1 })
+        ok('#10689 a whiff commits — the cooldown eats the swing that follows', committed && r.tumble === 0)
+    }
+    { // airborne and down riders cannot swing
+        const g = makeGame('race')
+        const { p } = stage(g)
+        p.air = true
+        const air = punchPass(g, p, 1) === false
+        p.air = false; p.tumble = 30
+        const down = punchPass(g, p, 1) === false
+        ok('#10689 airborne and down riders cannot swing', air && down)
+    }
+    { // the cold planner never swings — no punch event and no hot decide in
+        // two whole blind tournaments: the field, the attract and the WATCH
+        // lines stay byte-identical to the pre-swing build
+        let punches = 0, hotDecide = 0
+        for (const seed of [0, 1]) {
+            const g = makeGame('race', seed)
+            let t = 0
+            while (!g.end && t < 400000) {
+                const inp = g.phase === 'run' ? decide(g, g.riders[0]) : {}
+                if (inp.punchTap) hotDecide++
+                step(g, inp)
+                punches += g.events.filter((e) => e.type === 'punch').length
+                clear(g)
+                t++
+            }
+        }
+        ok(`#10689 the cold planner never swings — ${punches} punch events, ${hotDecide} hot decides in two blind tournaments`, punches === 0 && hotDecide === 0)
+    }
 }
 { // #8002 unit: the rank chip never reads a place that does not exist
     const g = makeGame('race')
