@@ -3208,11 +3208,22 @@ const TidalRushGame = () => {
                     if (screenRef.current === 'play') for (const c of keys) swallow.add(c)
                     return
                 }
+                // #9267's law, finished (#10663 round 17): on a PLAIN finish
+                // card ◀ ▶ back out to the bay — the same door Escape and
+                // Backquote open. Before this they fell through to the bay-pick
+                // block below and silently rerolled the preview sim under the
+                // still-up card (a player pressing ◀ saw nothing happen). The
+                // series sheet keeps its own law above (◀ ▶ die there — the GP
+                // fixes the bays), and a live room keeps the room's law.
+                if (screenRef.current === 'over' && !net.active && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+                    endToMenu()
+                    return
+                }
                 // ◀ ▶ on the menu picks the bay instead of starting the race —
                 // except in TIME TRIALS (#6861 item 5), where ◀ ▶ cycles the
                 // three fixed courses; a net room keeps the bay law (the room's
                 // water is the bay's, not a TT course).
-                if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+                if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && screenRef.current === 'attract') {
                     if (modeRef.current === 'time' && !net.active) {
                         const i = TT_COURSES.findIndex((c) => c.key === ttCourseRef.current.key)
                         const dir = e.code === 'ArrowRight' ? 1 : TT_COURSES.length - 1
