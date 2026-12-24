@@ -4412,8 +4412,8 @@ const GrindCityGame = () => {
                     // Rebuild only when the list changes (per trick, not per
                     // frame); the pop scale writes per frame while it burns.
                     const sig = `${trickStack.length}:${trickStack.map((entry) => entry.name).join('|')}`
-                    if (sig !== stackSig.current) {
-                        stackSig.current = sig
+                    if (sig !== stackSig) {
+                        stackSig = sig
                         const el = hud.trickStack.current
                         el.textContent = ''
                         const base = Math.max(0, trickStack.length - STACK_SHOW)
@@ -4445,7 +4445,7 @@ const GrindCityGame = () => {
                 // isn't narrating clears the stack outright, so a name mid-pop
                 // can't bleed into the replay, the recap flight or the next run.
                 trickStack.length = 0
-                stackSig.current = ''
+                stackSig = ''
                 hud.trickStack.current.textContent = ''
                 hud.trickStack.current.style.opacity = 0
                 // #3941 slice 136 — the rung-chip flash retires with the screen too,

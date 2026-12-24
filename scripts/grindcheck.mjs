@@ -13195,7 +13195,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         // so a screen that isn't narrating clears it outright — the list AND
         // the signature, or a name mid-pop bleeds into the replay, the recap
         // flight, or the next play.
-        && /trickStack\.length = 0\s*\n\s*stackSig\.current = ''/.test(cabF)
+        && /trickStack\.length = 0\s*\n\s*stackSig = ''/.test(cabF)
         // the bank line rides the sim's msg channel, untouched by the stack
         && simRawF.includes('say(s, `+${pts}  x${mult(s)}'))
 }
