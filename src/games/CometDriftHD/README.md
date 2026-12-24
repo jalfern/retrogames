@@ -302,6 +302,30 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#10580, forge slot e 2026-12-23 — scout round 14's own build):
+  a kart stalled in the run-off by the start line left the chase frame solid
+  rock — no kart, no track, no way home — and the rock was the RUNOFF TERRAIN,
+  not the arch.** Scout play found the pose inside six seconds: hold GAS off the
+  grid and the first sweeper's run-off puts the kart in the sand gutter by the
+  line (measured lat 219), where the chase camera settles against the strata
+  wall / plateau the kart fell onto and the portrait frame comes back one slab
+  (witness: centre pixel a strata surface at d5, no kart in frame). The
+  occluders were in no cull law: #8542 records that the near-camera law only
+  iterates `propsGroup` and "nothing culls the wall meshes (`M.wallL`/`M.wallR`
+  with `strataMat`) the camera can end up inside of", and the plateau likewise.
+  The first trace blamed the Gulch arch (`#b07050`), but the strata material is
+  SHARED between the arch and the walls — the centre-ray occluder was the
+  wall/plateau, a mis-trace the round-14 ray census corrected. The fix is an
+  off-course sightline law, renderer-only: `updateCamera` builds a sight list
+  (runoff wallL/R + plateauL/R on every course, plus the Gulch arch legs/span/
+  key) and, ONLY while the kart is off-course (|lat| > clampPx — the run-off
+  band, so on-course frames are byte-identical), culls a member when the
+  eye-to-kart segment hits it before the kart. Terrain skips the bbox-inside
+  test (its bbox is the whole runoff) and the ground the kart stands on is a hit
+  AT the kart, inside the far margin, so it never culls — no floating kart.
+  Proof: the seat gate seats the off-course pose off the arch's own probe
+  centres (an occluder culled, kart in frame) and the line pose pops nothing;
+  `--mutate-sight` kills the apply line and reddens the seat half.
 - **CLOSED (#10560, forge slot a 2026-12-23 — scout round 13's own build):
   a kart walled onto the off-course plateau was a dead end for touch
   players — the race never ends, and pause is keyboard-only.** Scout play
