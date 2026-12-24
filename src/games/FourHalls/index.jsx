@@ -767,8 +767,15 @@ const FourHallsGame = () => {
             // before the hero walks it; floor keeps the near-black. Explored
             // cells paint over both, and the hint stays dimmer than every
             // explored colour, so it reads as silhouette, not map knowledge.
+            // #10811 art pass: the ladder's steps were all under ~1.5:1
+            // against the #05050c bed, so at play scale the map read as a
+            // void and the silhouette law bought nothing. The whole ladder
+            // lifts to legible luminance — the ORDER is untouched (hint
+            // floor < explored floor < hint wall < explored wall), so the
+            // hint still reads as silhouette and the explored cells still
+            // read as map knowledge.
             for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
-                ctx.fillStyle = gs.levelData.grid[r][c] === '#' ? '#262f44' : '#0d1420'
+                ctx.fillStyle = gs.levelData.grid[r][c] === '#' ? '#3a4661' : '#16202f'
                 ctx.fillRect(px + c * s, py + r * s, s - 0.6, s - 0.6)
             }
             ctx.strokeStyle = '#3d4a66'
@@ -778,10 +785,10 @@ const FourHallsGame = () => {
                 for (let c = 0; c < W; c++) {
                     if (!map[r * W + c]) continue
                     const ch = gs.levelData.grid[r][c]
-                    ctx.fillStyle = ch === '#' ? '#4a5568'
+                    ctx.fillStyle = ch === '#' ? '#61708c'
                         : ch === 'X' ? ((gs.tick >> 3) % 2 === 0 ? '#54c8ff' : '#1d5a7d')
                             : ch === 'D' ? '#c96a3a'
-                                : ch === 'L' ? '#ffd23f' : '#1a2436'
+                                : ch === 'L' ? '#ffd23f' : '#2c3a55'
                     ctx.fillRect(px + c * s, py + r * s, s, s)
                 }
             }
