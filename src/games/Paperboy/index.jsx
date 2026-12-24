@@ -162,6 +162,31 @@ const PaperboyGame = () => {
             }
         }
 
+        // #10856 gap 1: the sustained bed under the route — a speed-linked
+        // wind/road hum on the engine's loop-wind graph (#3300, its own slot
+        // beside the music bus, so the two never yield each other's voice).
+        // The tempo carries the music; the wind carries the speed: crawl is a
+        // whisper, cruise a hum, mash a hiss (loudness AND brightness open
+        // together — setLoopWind's own law). Attract rides half. A stun (the
+        // frozen scroll) drops the air to idle. over goes silent under the
+        // dead/win sweeps — stopMusic already cut the bed there, and
+        // hasWindBed() re-asserts it when the route returns (#7846's law).
+        const WIND = [
+            { g: 0.012, c: 240 },  // crawl  (1.2 px/t)
+            { g: 0.022, c: 420 },  // cruise (2.0 px/t)
+            { g: 0.040, c: 660 },  // mash   (2.8 px/t)
+        ]
+        const wind = () => {
+            const sc = screenRef.current
+            if (sc === 'over') return // the sweeps own the beat
+            if (!audioController.hasWindBed() && !audioController.startLoopWind(0.05)) return
+            const w = WIND[gs.pedal] || WIND[1]
+            let g = sc === 'attract' ? w.g * 0.5 : w.g
+            if (pausedRef.current) g *= 0.15 // #3047/#8324's law — the bed steps back with the music
+            else if (gs.stun > 0) g = Math.min(g, 0.006) // frozen scroll: the air idles
+            audioController.setLoopWind(g, w.c)
+        }
+
         const say = (m) => { toastMsg = m; toast = 130 }
         const part = []
         const burst = (cx, cy, n, col) => {
@@ -929,6 +954,7 @@ const PaperboyGame = () => {
                 }
             }
             music() // #10840 the bed follows the screen, the stage and the pause — every frame
+            wind() // #10856 the wind follows the pedal — every frame, same cadence
             paint()
             syncHud()
         }
@@ -1137,6 +1163,7 @@ const PaperboyGame = () => {
 
         return () => {
             audioController.stopMusic() // #10840/#2336: the bed belongs to this mount, not the tab
+            audioController.stopLoopWind() // #10856: same law for the wind — the route's air leaves with the route
             unexposeFeedbackState()
             if (import.meta.env.DEV) { if (window.__paperTest) delete window.__paperTest; unexposeGame(); unmountDbg() }
             window.removeEventListener('keydown', onDown)
