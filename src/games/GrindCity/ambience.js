@@ -81,14 +81,20 @@ function pushClear(a, r, w, dp) {
 
 // ── skyline ─────────────────────────────────────────────────────────────────
 // Flat dusk towers at r 72–150 m: beyond every ride line, inside the sky dome
-// (r 360 — #9105's coverage law), deep enough in the fog band (far 200) to read as atmosphere. The
-// sun sits at azimuth atan2(180,-120) ≈ 123.7° — towers near that azimuth are
-// clamped low so the disc never gets swallowed whole. #8181: the radius is
-// post-push — towers whose box stood on the East District's ground (or on the
-// road band) ride out until the district's horizon is the district's own.
+// (r 360 — #9105's coverage law), deep enough in the fog band (far 200) to read as atmosphere.
+// #10512 slice 2 — ONE SUN, ONE SOURCE: the disc the dome paints, the light
+// that casts the shadows (index.jsx) and the clamp below all read SUN_POS.
+// The pair used to disagree — the disc at azimuth atan2(180,-120) ≈ 123.7° /
+// elevation 15.5°, the shadow light at 135° / 44° — every lit face and every
+// shadow told a different story about where the sun was. Towers near the sun's
+// azimuth are clamped low so the disc never gets swallowed whole. #8181: the
+// radius is post-push — towers whose box stood on the East District's ground
+// (or on the road band) ride out until the district's horizon is the
+// district's own.
 export const CITY_R0 = 72
 export const CITY_R1 = 150
-const SUN_A = Math.atan2(180, -120)
+export const SUN_POS = { x: -120, y: 60, z: 180 }  // the dome's disc = the light's direction
+const SUN_A = Math.atan2(SUN_POS.z, SUN_POS.x)     // tower-angle convention: a = atan2(z, x)
 
 export const SKYLINE = Array.from({ length: 26 }, (_, i) => {
     const a = (i / 26) * Math.PI * 2 + (fr(i, 3) - 0.5) * 0.22

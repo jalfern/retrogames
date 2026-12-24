@@ -147,6 +147,51 @@ with code-drawn boxes as the fallback until the fetch lands.
   dodged by the camera) both stand; MUT `roadsideoff` reddens the wire row
   (anchors 0/5, kinds 0/5) — prove-red. shelfcheck 380 pass / 0 fail at the
   ratcheted cap. eslint clean on the touched files, build green.
+
+## ONE SUN, THREE PLANES (#10512 slice 2 — the look axis: light with a direction + skyline as distance, lane b)
+
+The horizon used to read as a flat pale band. Three causes, one fix each:
+the haze wall was one uniform wash dissolving every tower base into the same
+mist; the ring's towers were unlit flat cards with no directional read; and
+the park kept TWO suns — the dome's disc at azimuth 123.7° / elevation
+15.5°, the shadow light at 135° / 44° — so every lit face and every shadow
+told a different story about where the sun was. This slice makes the horizon
+three planes under ONE sun: the ring wears baked faces and radial rungs, the
+mist parts instead of piling, and the light stands on the disc's own vector.
+
+- **ONE SUN, ONE SOURCE.** ambience.js exports `SUN_POS = { x: -120, y: 60,
+  z: 180 }` — the dome's disc, the tower clamp's azimuth and the shadow light
+  all read it (art.js's `SUN_DIR` is now that export; index.jsx's light stands
+  on it at shadow-camera range, `SUN_OFF`, and the #9131 follow keeps it on
+  the rider). At the disc's 15.5° elevation a shadow runs ~3.6x the object's
+  height, so the frustum widens ±15 → ±22 m — the old box cut every long dusk
+  shadow mid-stride. Districts retint sun COLOR per grade (inc 6's law);
+  direction is baked once and never retinted.
+- **THE RING WEARS ITS FACES.** `sunFaceColors(a)` in art.js bakes each
+  BoxGeometry face's Lambert factor against the true sun direction into vertex
+  colors (face order px,nx,py,ny,pz,nz against the box's world normals at
+  rotation.y = -a): sun-side faces warm and lifted, away-side faces in cool
+  shade, roofs taking what the low disc gives. The shade floor stays
+  0.80/0.83/0.92 so the "two thirds glowing reads as dusk" window-bake law
+  (#8729 inc 6) survives, and `MeshBasicMaterial` + `vertexColors` keeps the
+  unlit horizon's material law — fog still grades it. The street wall's
+  facades wear the same bake, so the ribbon reads as a wall standing in light.
+- **RUNGS, NOT A BAND.** Aerial perspective pre-graded by radius: `rung =
+  (r - 72) / 58` folds into the tower tint — near rungs stand darker and
+  warmer (the plane a hand could reach), the far end leans pale and cool so
+  what the fog has not swallowed already leans into the air. The plaza's fog
+  ends 130–140, so the rungs only carry 72–130; past that the air owns the
+  tower and the clamp keeps the far plateau honest.
+- **MIST WITH GAPS.** `makeHazeTexture` is a 256px canvas of hashed 4px
+  columns — a fifth of them open the bank to a breath (0.12 alpha), a fifth
+  halve it, the rest stand full — so tower bases show through where the air
+  parts. The color law is inc 6's untouched: sunset mist, warm NEUTRAL, one
+  mesh across every grade; the cold districts still carry it.
+- **THE PROOF.** grindcheck 1629 PASS / 0 fail; the `line` baseline records
+  clean on both cameras with the SAME trajectory as before (max speed 9.65 —
+  this slice touches draw only, never sim); eslint clean on the touched
+  files; build green. Recorded frames: the ring reads as volumes with
+  directional faces and the rider's shadow runs long at the disc's angle.
 ## THE CROWD — the NPC law (#10497, the fidelity slice's look page)
 
 - **What the player should remember seeing:** a plaza that reacts — a watcher
