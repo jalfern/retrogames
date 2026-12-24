@@ -599,6 +599,7 @@ const MomentumGame = () => {
         // #10812 roll-teach state: T counts the chip down, Done gates it to one
         // cue per run, Zone/Drone pin the chip to the patrol that threatened.
         let rollCueT = 0, rollCueDone = false, rollCueZone = -1, rollCueDrone = -1
+        let prevRolling = false, lastTellAt = -999 // #10828: roll-voice transition + proximity-tell cooldown
         let jumpEdge = false, jumpCut = false
         // #1637 WATCH — seat planRun() at the LIVE runner (the same clone-and-plan
         // PROGNOSIS runs). The sim is deterministic and runnercheck replays these
@@ -763,6 +764,29 @@ const MomentumGame = () => {
             step(gs, inp)
             maybeEnterLoop(gs)
             handleEvents(gs.ev.slice(before))
+            // #10828 roll voice: the ball's two ends get a synth stamp — a rising
+            // sweep as it tucks under, a falling one as it pops back up. The sim
+            // has no roll event, so the frame loop watches the transition. The
+            // autopilot never rolls, so CHAIN never hears a word of this.
+            const rollingNow = !!gs.p.rolling
+            if (rollingNow !== prevRolling && !gs.end) {
+                if (rollingNow) audioController.playSweep(180, 520, 0.1, 'square', 0.045)
+                else audioController.playSweep(520, 200, 0.12, 'triangle', 0.04)
+            }
+            prevRolling = rollingNow
+            // #10828 pre-contact tell: one warning chirp per approach — the
+            // nearest live drone inside 240px, on a 90-tick cooldown. Ambient,
+            // not a teaching chip: #10812's cue stays the only instruction.
+            if (!gs.end && gs.p.mode === 'track' && gs.tick - lastTellAt > 90) {
+                const dz2 = ZONES[gs.zone].drones || []
+                let near = false
+                for (let i = 0; i < dz2.length; i++) {
+                    if (gs.droneDown.has(gs.zone * 100 + i)) continue
+                    const dp = dronePos(gs, i)
+                    if (Math.hypot(dp.x - gs.p.x, dp.y - (gs.p.y - BODY_R)) < 240) { near = true; break }
+                }
+                if (near) { lastTellAt = gs.tick; audioController.playTone(1568, 0.045, 'square', 0.03) }
+            }
             // #10812 roll-teach: the ball was always in the sim (down while
             // moving) but no input path ever carried it and nothing in-run
             // showed the verb. The first patrol of a run is the moment it
@@ -1334,13 +1358,17 @@ const MomentumGame = () => {
                 ctx.globalAlpha = 1
             }
 
-            // ---- drones: ground patrols + hovers, rotors spin, body glows ----
+            // ---- drones: patrols, hovers, hoppers, divers — rotors spin,
+            // bodies glow; each family wears its own accent (#10828) ----
             for (let i = 0; i < (z.drones || []).length; i++) {
                 if (gs.droneDown.has(gs.zone * 100 + i)) continue
                 const d = dronePos(gs, i)
                 const px = d.x - dx0, py = d.y - dy0
                 if (px < -20 || px > VIEW_W + 20) continue
-                const rot = tick * 0.6
+                // proximity tell: the rotor spins up as the body closes in
+                const dd = Math.hypot(d.x - gs.p.x, d.y - (gs.p.y - BODY_R))
+                const prox = Math.max(0, 1 - dd / 300)
+                const rot = tick * (0.6 + 2.6 * prox)
                 const r = DRONE_R
                 ctx.fillStyle = P.panel0
                 ctx.beginPath(); ctx.ellipse(px, py, r * 1.15, r * 0.8, 0, 0, Math.PI * 2); ctx.fill()
@@ -1350,6 +1378,35 @@ const MomentumGame = () => {
                 ctx.beginPath(); ctx.arc(px, py - 1, r * 0.28, 0, Math.PI * 2); ctx.fill()
                 ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2
                 ctx.beginPath(); ctx.moveTo(px - (r + 4) * Math.cos(rot), py - r * 0.75 - 2 * Math.sin(rot)); ctx.lineTo(px + (r + 4) * Math.cos(rot), py - r * 0.75 + 2 * Math.sin(rot)); ctx.stroke()
+                if (d.kind === 'hop') {
+                    // ground family, ember zone: a shock-skid — two legs angled
+                    // down, amber rim once the body is close (the rotor tell
+                    // already spun up; this is the family's own signature)
+                    ctx.strokeStyle = '#ff9f43'
+                    ctx.lineWidth = 2
+                    ctx.beginPath()
+                    ctx.moveTo(px - r * 0.7, py + r * 0.55); ctx.lineTo(px - r * 1.15, py + r * 1.25)
+                    ctx.moveTo(px + r * 0.7, py + r * 0.55); ctx.lineTo(px + r * 1.15, py + r * 1.25)
+                    ctx.stroke()
+                    if (prox > 0.35) {
+                        ctx.globalAlpha = (prox - 0.35) * 0.9
+                        ctx.strokeStyle = '#ff9f43'; ctx.lineWidth = 1.5
+                        ctx.beginPath(); ctx.ellipse(px, py, r * 1.35, r * 1.0, 0, 0, Math.PI * 2); ctx.stroke()
+                        ctx.globalAlpha = 1
+                    }
+                } else if (d.kind === 'diver') {
+                    // air family: a strike nose + a faint dashed dive lane to
+                    // the floor, brightening as the plunge lands
+                    ctx.fillStyle = '#ff5a5a'
+                    ctx.beginPath()
+                    ctx.moveTo(px - 5, py + r * 0.5); ctx.lineTo(px + 5, py + r * 0.5); ctx.lineTo(px, py + r * 1.5)
+                    ctx.closePath(); ctx.fill()
+                    ctx.strokeStyle = `rgba(255,90,90,${(0.12 + 0.3 * prox).toFixed(3)})`
+                    ctx.lineWidth = 1.5
+                    ctx.setLineDash([4, 6])
+                    ctx.beginPath(); ctx.moveTo(px, py + r * 1.6); ctx.lineTo(px, py + r * 1.6 + 90); ctx.stroke()
+                    ctx.setLineDash([])
+                }
             }
 
             // #10812: the roll-teach chip — rides above the patrol that
