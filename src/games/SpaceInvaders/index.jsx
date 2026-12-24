@@ -309,6 +309,24 @@ const SpaceInvadersGame = () => {
                 parts.push({ x, y, vx: Math.cos(a) * 1.7, vy: Math.sin(a) * 1.7 - 0.5, life: 16, col: k % 2 ? '#ffffff' : '#c9ccd1', h: 1, grav: 0.05 })
             }
         }
+        // #10677 — ART.md bar 5 juice: a real impact kicks the frame. Integer
+        // GAME-pixel offsets cycled from world.tick (the QBert/Toybox house
+        // grammar: replays and lite captures shake identically, no entropy),
+        // render only — the sim and its seed anchors stay untouched. Half the
+        // window kicks at full amp, the tail at half (one pixel minimum).
+        const SHAKE_TAB = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]
+        let shakeUntil = -1
+        let shakeAmp = 0
+        let shakeLen = 0
+        const kick = (tick, len, amp) => {
+            if (tick + len > shakeUntil) { shakeUntil = tick + len; shakeAmp = amp; shakeLen = len }
+        }
+        const shakeXY = () => {
+            if (world.tick >= shakeUntil) return [0, 0]
+            const a = (shakeUntil - world.tick) * 2 > shakeLen ? shakeAmp : Math.max(1, shakeAmp >> 1)
+            const o = SHAKE_TAB[world.tick % SHAKE_TAB.length]
+            return [o[0] * a, o[1] * a]
+        }
         const MARCH_TONES = [110, 98, 87, 78] // the original's descending four
         let marchStep = 0
         let marchAt = 0
@@ -338,6 +356,9 @@ const SpaceInvadersGame = () => {
             marchAt = 0
             warbleAt = 0
             prevMarchEvents = 0
+            shakeUntil = -1
+            shakeAmp = 0
+            shakeLen = 0
         }
 
         const doSim = (input) => {
@@ -358,9 +379,13 @@ const SpaceInvadersGame = () => {
                 const cx = world.playerX + PLAYER_W / 2
                 cannonBurst(cx, PLAYER_Y + PLAYER_H / 2)
                 boom(cx - 5, PLAYER_Y, '#ffffff')
+                // #10677 — the cannon dying is the frame's hardest impact
+                kick(world.tick, 14, 2)
             }
             if (was === 'play' && world.phase === 'over') {
                 audioController.playSweep(400, 80, 0.5)
+                // #10677 — the run ending lands the last kick of the family
+                kick(world.tick, 10, 2)
                 // #1637 WATCH: the end of the run is the end of the route —
                 // the seat releases silently, like the racer's finish flag.
                 if (watchingRef.current) { watchingRef.current = false; setWatching(false) }
@@ -384,6 +409,8 @@ const SpaceInvadersGame = () => {
             if (prevUfo && !world.ufo && ufoPts > 0) {
                 popup(prevUfo.x + 8, UFO_Y, ufoPts)
                 ufoBurst(prevUfo.x + 8, UFO_Y + 4, ufoPts)
+                // #10677 — a saucer down is a lighter kick: one pixel, short
+                kick(world.tick, 8, 1)
             }
             // #1906 attract law — an advance beat when the demo crosses a wave.
             if (isAttractMode && world.wave !== prevWave && world.phase === 'play') waveBannerAt = world.tick
@@ -460,6 +487,11 @@ const SpaceInvadersGame = () => {
             ctx.save()
             ctx.translate(viewOX, viewOY)
             ctx.scale(viewScale, viewScale)
+            // #10677 — the impact kick: whole frame (playfield + HUD band) in
+            // integer game pixels; draw() already cleared the view black, so the
+            // shifted edge shows nothing but the void. Cosmetic only.
+            const [shx, shy] = shakeXY()
+            if (shx || shy) ctx.translate(shx, shy)
             ctx.fillStyle = '#000000'
             ctx.fillRect(0, 0, GW, GH)
 
