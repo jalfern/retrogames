@@ -97,6 +97,8 @@ const PaperboyGame = () => {
     const stageStartRef = useRef(0) // tick the current stage began (the route's junction)
     const lastSiRef = useRef(0)
     const droveRef = useRef(false) // #1637 batch 7: any drive input since the junction — the road left the witness line
+    const [steered, setSteered] = useState(false) // #10842: the drag-to-steer hint lives until the first steering input
+    const steeredRef = useRef(false)
     const overAtRef = useRef(0)
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hudRef = useRef({})
@@ -882,6 +884,7 @@ const PaperboyGame = () => {
             }
             if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }
             droveRef.current = true // #1637 batch 7: from here the road is yours, not the witness's
+            if (!steeredRef.current && e.code.startsWith('Arrow')) { steeredRef.current = true; setSteered(true) } // #10842: the first steer retires the drag hint
             if (e.code === 'ArrowLeft') { keys.l = true; lastDir = -1 }
             if (e.code === 'ArrowRight') { keys.r = true; lastDir = 1 }
             if (e.code === 'ArrowUp') keys.u = true
@@ -1119,9 +1122,11 @@ const PaperboyGame = () => {
             )}
 
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'PAPERBOY')} onResume={handleResume} />}
-            {/* #1637 WATCH — the proven pedal-line; mid-stage it says no guide. */}
+            {/* #1637 WATCH — the proven pedal-line; mid-stage it says no guide.
+                #10842: the toast rides below the pill's new 7rem dock (the 8rem
+                default sat inside the pill band once the pill moved under the chips). */}
             {play && watching && (
-                <WatchToast className="absolute z-50" />
+                <WatchToast className="absolute z-50" style={{ top: 'calc(10.5rem + var(--sat, 0px))' }} />
             )}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
@@ -1129,9 +1134,22 @@ const PaperboyGame = () => {
                     <AttractWatchButton />
                 </div>
             )}
+            {/* #10842: the pill rides BELOW the HUD chip row — at 390x844 the shared
+                4.75rem band put the 112x44 pill on top of the score/hiscore chips. */}
             {play && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} disabled={!watching && !canSeat} />
+                </div>
+            )}
+            {/* #10842: the floating stick is invisible until a thumb lands on the left
+                half — this faint joystick silhouette (base + stem + knob: a stick, not
+                a button) shows where steering lives, and retires on the first steer. */}
+            {play && !paused && (
+                <div aria-hidden="true" className="absolute z-40 pointer-events-none flex flex-col items-center transition-opacity duration-500" style={{ left: '16%', bottom: '24%', opacity: steered ? 0 : 1 }}>
+                    <div className="w-10 h-10 rounded-full bg-white/20 ring-1 ring-white/40" />
+                    <div className="w-1.5 h-8 bg-white/25 -mt-1" />
+                    <div className="w-24 h-7 rounded-[100%] border-2 border-white/30 bg-white/5 -mt-2" />
+                    <span className="mt-1.5 text-[10px] font-mono tracking-widest text-white/40">DRAG TO STEER</span>
                 </div>
             )}
             <VirtualControls visible={play && !paused} />
