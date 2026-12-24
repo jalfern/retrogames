@@ -90,9 +90,9 @@ r.check('a fresh plaza opens on the hunt — ?style=12 origins the ladder on DAR
     const suffixI = hist.findIndex((h) => h.op > 0.5 && /· THE DECKEDGE/.test(h.txt))
     const biteI = hist.findIndex((h) => h.g)
     const retired = hist.some((h) => h.g && !/· THE DECKEDGE/.test(h.txt))
-    const cardI = hist.findIndex((h) => h.cardOp > 0.5 && /THE HUNT/.test(h.cardTxt) && /THE DECKEDGE · LIP PAY 1\.9/.test(h.cardTxt))
+    const cardI = hist.findIndex((h) => h.cardOp > 0.5 && /THE HUNT/.test(h.cardTxt) && /THE DECKEDGE · ITS LIP PAYS 1\.9×/.test(h.cardTxt))   // #10633 re-pin — the words slice read the price as a sentence
     const approachOk = arc && suffixI >= 0 && (biteI < 0 || suffixI < biteI) && retired
-    r.check('the hunt\'s approach is NAMED before the bite, and the ladder gets its title — the corner chip carries `· THE DECKEDGE` while the board seeks (observed visible BEFORE the first steel sample, and the bite retires it: a grinding sample stands with the suffix gone), while the first lap raises the title card `THE HUNT` over `THE DECKEDGE · LIP PAY 1.9` (3.5 s of world time, attract-gated) — the regex legs still match: the suffix only ever GREW the line',
+    r.check('the hunt\'s approach is NAMED before the bite, and the ladder gets its title — the corner chip carries `· THE DECKEDGE` while the board seeks (observed visible BEFORE the first steel sample, and the bite retires it: a grinding sample stands with the suffix gone), while the first lap raises the title card `THE HUNT` over `THE DECKEDGE · ITS LIP PAYS 1.9×` (3.5 s of world time, attract-gated; #10633 re-pin — the words slice) — the regex legs still match: the suffix only ever GREW the line',
         approachOk && cardI >= 0,
         `arc=${arc} suffixI=${suffixI} biteI=${biteI} retired=${retired} cardI=${cardI} first="${suffixI >= 0 ? hist[suffixI].txt : ''}"`)
 }

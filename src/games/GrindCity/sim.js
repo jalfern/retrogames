@@ -1362,7 +1362,10 @@ function bail(s, why) {
     s.spotArmed = false; s.spotOut = false       // the sentence dies with the line (#21)
     s.speed = 0; s.vy = 0
     s.camShake = 1
-    say(s, (rk > 1 ? (cut > 0 ? `${why} ×${rk.toFixed(1)} — GROUND TAKES ${cut}` : `${why} ×${rk.toFixed(1)}`) : why) + (chainHeld ? ` — CHAIN HOLDS ×${mult(s)}` : ''))   // the pill wears the premium it just paid, the bill when the ground collected one and (#9234) the chain the eighth rider's refusal left standing; plaza text stays bare
+    // #10633 — the words slice: the pill's "CHAIN HOLDS ×N" was the forge's
+    // shorthand for the eighth rider's refused death. A stranger mid-slam
+    // reads "WHAT JUST HAPPENED" — the line now says it: the chain survives at ×N.
+    say(s, (rk > 1 ? (cut > 0 ? `${why} ×${rk.toFixed(1)} — GROUND TAKES ${cut}` : `${why} ×${rk.toFixed(1)}`) : why) + (chainHeld ? ` — CHAIN SURVIVES AT ×${mult(s)}` : ''))   // the pill wears the premium it just paid, the bill when the ground collected one and (#9234) the chain the eighth rider's refusal left standing; plaza text stays bare
     if (cut > 0) { s.cutFlashT = 1.2; s.cutFlashPts = cut }   // the red mirror of the bank flash — money leaving (#3941 slice 148)
     ev(s, 'bail')
     ev(s, `fall:${s.fallRk}`)   // read = commit — the byte carries the premium the clock just paid (0..100); fall:0 is a plaza slam, priced nothing

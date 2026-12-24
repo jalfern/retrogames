@@ -124,7 +124,7 @@ const RUNS = [
     // pair: the same text, the rider the only difference — the bare rig's chain
     // dies whole at the bail (0 links / 0 pts), the KEEPER's holds (2 links,
     // the sparks pay the toll 269 → 135, the record stands, `chain:hold` is
-    // the verb's tell and the pill reads CHAIN HOLDS). The mark window seats
+    // the verb's tell and the pill reads CHAIN SURVIVES AT ×N, #10633's words). The mark window seats
     // the bail on frame 6 (286) and the pill on frames 7-9; the resume rides
     // frame 11 (436). ?rider=keeper seats the rig on the harness reset.
     { id: 'keep', feature: 'THE KEEPER refuses the chain\'s death — the roster\'s eighth rider\'s own verb (the roster run\'s carry geometry to the trick build + the measured bail tail; the rider the only difference)', seed: 7, stream: 'keep', ticks: 460, markFrom: 106, rider: 'keeper' },
