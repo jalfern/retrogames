@@ -25,7 +25,7 @@
 // so a district's palette tints the texture's own speckle and joints with
 // it: brick reads brick, not red concrete.
 
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, COMMONS_WALKERS } from './ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, COMMONS_WALKERS } from './ambience.js'
 import {
     RAILS, railClosest,
     SPOT, LEDGE_Y, LEDGE4, SHELF3, DECK5, CURB5, BANK2, BERM4, MOUND5, RAMP5,
@@ -53,11 +53,14 @@ const ss = (a, b, x) => {
 // bounds (the seam vertex at x = 56 takes the plaza's pour), while the
 // quarry/commons/lot/terminal seams take their OWN pour (x >= x0), and the
 // yards seam (#8858) takes the yards' pour the same way — the seam vertex at
-// x = 288 stands on ballast, never on the terminal's terrazzo. West of the
-// East District, beyond the footprints' z bounds, or past the yards' east
-// edge is the plaza's own ground — the default language, byte-identical to
-// what it was before.
+// x = 288 stands on ballast, never on the terminal's terrazzo — and the crest
+// seam (#10853) the same again: the seam vertex at x = 336 stands on the
+// hillside's street stone, never on the yards' ballast. West of the East
+// District, beyond the footprints' z bounds, or past the crest's east edge is
+// the plaza's own ground — the default language, byte-identical to what it was
+// before.
 export function districtAt(x, z) {
+    if (x >= CREST_LOOK.footprint.x0 && x < CREST_LOOK.footprint.x1 && z > CREST_LOOK.footprint.z0 && z < CREST_LOOK.footprint.z1) return 'crest'
     if (x >= YARDS_LOOK.footprint.x0 && x < YARDS_LOOK.footprint.x1 && z > YARDS_LOOK.footprint.z0 && z < YARDS_LOOK.footprint.z1) return 'yards'
     if (x >= TERMINAL_LOOK.footprint.x0 && x < TERMINAL_LOOK.footprint.x1 && z > TERMINAL_LOOK.footprint.z0 && z < TERMINAL_LOOK.footprint.z1) return 'terminal'
     if (x >= LOT_LOOK.footprint.x0 && x < LOT_LOOK.footprint.x1 && z > LOT_LOOK.footprint.z0 && z < LOT_LOOK.footprint.z1) return 'lot'
@@ -219,6 +222,28 @@ function lotLaw(x, z, rgb) {
     }
 }
 
+// ── CREST — the hillside's poured stone (#10853) ─────────────────────────
+// The crest's ground is not concrete and not ballast: it is the hillside's
+// own poured street stone — pale cream-grey, dry and matte, the stucco's
+// family a step down. No expansion joints (the terraces are cut stone, not
+// civic pours) and no wear paint (the hill has no court): the law is the
+// cell-scale weathering the morning leaves on stone — a hair paler where
+// the sun strikes the shelf, a hair cooler where the retaining walls hold
+// the shade — plus the poured aggregate's own speckle. Cell-scale only
+// (≥ 2.4 m), the grid law's own bar; the caps' crisp edges read through
+// park8ShadeAt's curvature, never through the palette.
+function crestLaw(x, z, rgb) {
+    // the shelf weathering — one cell per 2.4 m: the sun's strike and the
+    // walls' shade, deterministic from the ground hash
+    const cell = h2(Math.round(x / 2.4) + 311, Math.round(z / 2.4) - 173)
+    const k = 0.94 + cell * 0.12
+    rgb.r *= k; rgb.g *= k; rgb.b *= k * 0.99   // cool a hair in the shade cells
+    // the aggregate speckle — the pour's own stone, brighter where it shows
+    const agg = h2(Math.round(x * 1.3) + 47, Math.round(z * 1.3) + 89)
+    if (agg > 0.8) { const a = (agg - 0.8) * 1.2; rgb.r += a * 0.1; rgb.g += a * 0.09; rgb.b += a * 0.08 }
+    if (agg < 0.12) { const a = (0.12 - agg) * 1.1; rgb.r *= 1 - a * 0.08; rgb.g *= 1 - a * 0.08; rgb.b *= 1 - a * 0.07 }
+}
+
 // ── the transition stain (#8840 item 2) — every district, terminal never ─
 // The arc under a coping's crest is the one every landing walks: the
 // transition face (sloped ground within reach of a coping, below its
@@ -377,6 +402,7 @@ export function surfaceLaw(x, z, y, slope, rgb) {
     else if (key === 'quarry') quarryLaw(x, z, rgb)
     else if (key === 'commons') commonsLaw(x, z, rgb)
     else if (key === 'lot') lotLaw(x, z, rgb)
+    else if (key === 'crest') crestLaw(x, z, rgb)
     featureLaw(x, z, y, slope, rgb)
     transitionStain(x, z, y, slope, rgb)
     return rgb
@@ -402,6 +428,7 @@ export const STEEL_FINISH = {
     lot:      { bar: { color: 0x8e959c, roughness: 0.38, metalness: 0.72 }, coping: { color: 0x767d84, roughness: 0.45, metalness: 0.58 }, cap: 0xf2d13c },
     terminal: { bar: { color: 0x6e767f, roughness: 0.50, metalness: 0.60 }, coping: { color: 0x6e767f, roughness: 0.50, metalness: 0.60 }, cap: 0xf2b13c },
     yards:    { bar: { color: 0x7d4a38, roughness: 0.62, metalness: 0.22 }, coping: { color: 0x6e4232, roughness: 0.66, metalness: 0.18 }, cap: 0xe89a3c },
+    crest:    { bar: { color: 0x8a9298, roughness: 0.42, metalness: 0.60 }, coping: { color: 0x79828a, roughness: 0.46, metalness: 0.55 }, cap: 0xcfd6d2 },
 }
 
 // steelFor — the finish table's entry for a rail: its district's bar/coping
