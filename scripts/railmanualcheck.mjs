@@ -36,7 +36,7 @@
 // Node-first: the sim is pure (sim.js + park.js, zero deps). The streams are
 // the repo's OWN frozen pad streams (lib/grindbaseline-streams.mjs) — the
 // 'v4' rail run, seed 7, the same text grindcheck's rail arm rides.
-import { makeGame, step, EXIT_READ_AHEAD, exitAimOf } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, EXIT_READ_AHEAD, exitAimOf, LINE_AHEAD_MAX, lineAheadOf } from '../src/games/GrindCity/sim.js'
 import { CHARS, STREAMS } from './lib/grindbaseline-streams.mjs'
 import { RAILS, railLen, railAt, railClosest, overVoid, groundHeightAt } from '../src/games/GrindCity/park.js'
 
@@ -313,6 +313,140 @@ const kindFromGeometry = (ri, travel) => {
             }
         }
         ok(armed, 'the read arms (the aim leg has a committed kind to aim)')
+    }
+}
+
+// ── 7. THE LINE IS A LINE: the chain beyond the first link (#10530 item 4) ──
+// "A rail that leads to the next rail — the line continues... The rail
+// network is a line, not a list of isolated sticks." The chain law (sim's
+// lineAheadOf) walks the steel beyond the first link under the SAME laws
+// the read and the ↓ transfer ask with — re-derived here beside the sim:
+// every hop floats past a real tip, aims at unvisited real steel inside the
+// transfer window, ahead of the tip it left; the cap trims the tail. The
+// frozen stream's end is a dead end (section 6's own note), so the stream
+// leg pins the honest silence and the no-phantom fall-through; the
+// synthetic leg rides a rail the park chains two hops onward (found by the
+// same decomposition) and pins the walk itself.
+{
+    // the transfer's own projection: velocity along the rail you're on, onto
+    // the next rail's direction — the sign the rider travels the next rail in
+    const travelOn = (rFrom, travelFrom, rTo) => {
+        const Lf = railLen(rFrom)
+        const vx = (rFrom.bx - rFrom.ax) / Lf * travelFrom
+        const vz = (rFrom.bz - rFrom.az) / Lf * travelFrom
+        const Lt = railLen(rTo)
+        const along = vx * (rTo.bx - rTo.ax) / Lt + vz * (rTo.bz - rTo.az) / Lt
+        return Math.sign(along) || 1
+    }
+    // the next steel from a rail's tip: closest inside the window, ahead only
+    const nextSteel = (ri, travel) => {
+        const r = RAILS[ri]
+        const L = railLen(r)
+        const dx = ((r.bx - r.ax) / L) * travel, dz = ((r.bz - r.az) / L) * travel
+        const tip = railAt(r, travel > 0 ? 1 : 0)
+        let best = null
+        for (let k = 0; k < RAILS.length; k++) {
+            if (k === ri) continue
+            const c = railClosest(RAILS[k], tip.x, tip.z)
+            if (c.d > TRANSFER_REACH_PIN) continue
+            const q = railAt(RAILS[k], c.t)
+            if ((q.x - tip.x) * dx + (q.z - tip.z) * dz <= 0) continue
+            if (!best || c.d < best.d) best = { ri: k, d: c.d }
+        }
+        return best
+    }
+    // find a rail that chains two hops onward (the park's authored links
+    // guarantee one exists — the network table is the spec)
+    let chained = null
+    for (let ri = 0; ri < RAILS.length && !chained; ri++) {
+        for (const travel of [1, -1]) {
+            const first = nextSteel(ri, travel)
+            if (!first) continue
+            const t1 = travelOn(RAILS[ri], travel, RAILS[first.ri])
+            const second = nextSteel(first.ri, t1)
+            if (second) { chained = { ri, travel, first }; break }
+        }
+    }
+    ok(chained !== null, 'the park carries a rail that chains two hops onward (the line has a rest to draw)')
+    if (chained) {
+        const fake = { grind: { ri: chained.ri, exitRead: 'rail' } }
+        const r = RAILS[chained.ri]
+        const grindJson = JSON.stringify(fake.grind)
+        const chain = lineAheadOf(fake, r, chained.travel)
+        ok(JSON.stringify(fake.grind) === grindJson, 'the chain law seeds nothing — the grind stands (pure law)')
+        ok(chain.length <= LINE_AHEAD_MAX, `the chain respects the cap (${chain.length} ≤ ${LINE_AHEAD_MAX} markers beyond the first)`)
+        ok(chain.length >= 1, `the chained rail's walk continues past the first link (${chain.length} marker(s): rail ${chained.ri} → ${chained.first.ri} → …)`)
+        // the structural legs, re-derived beside the sim: every tip rides the
+        // steel the previous aim named (hop 0: the first link), every aim is
+        // unvisited real steel inside the window, ahead of the tip it left —
+        // the chain is a line of hops, never a phantom, never a loop
+        const visited = new Set([chained.ri])
+        let prevAimRail = -1
+        let tipsOk = true, aimsOk = true, windowOk = true, aheadOk = true
+        let dirOnTip = travelOn(RAILS[chained.ri], chained.travel, RAILS[chained.first.ri])
+        for (let i = 0; i < chain.length; i++) {
+            const hop = chain[i]
+            const tipRail = i === 0 ? chained.first.ri : prevAimRail
+            const tr = RAILS[tipRail]
+            if (railClosest(tr, hop.tip.x, hop.tip.z).d > 1e-6) tipsOk = false
+            const Lt = railLen(tr)
+            const dx = ((tr.bx - tr.ax) / Lt) * dirOnTip
+            const dz = ((tr.bz - tr.az) / Lt) * dirOnTip
+            if ((hop.aim.x - hop.tip.x) * dx + (hop.aim.z - hop.tip.z) * dz <= 0) aheadOk = false
+            if (Math.hypot(hop.aim.x - hop.tip.x, hop.aim.z - hop.tip.z) > TRANSFER_REACH_PIN + 1e-9) windowOk = false
+            let aimRail = -1
+            for (let k = 0; k < RAILS.length; k++) {
+                if (visited.has(k)) continue
+                if (railClosest(RAILS[k], hop.aim.x, hop.aim.z).d < 1e-6) { aimRail = k; break }
+            }
+            if (aimRail < 0) { aimsOk = false; continue }
+            visited.add(aimRail)
+            dirOnTip = travelOn(tr, dirOnTip, RAILS[aimRail])
+            prevAimRail = aimRail
+        }
+        ok(tipsOk, 'every chain marker floats past a real tip — the steel the rider leaves')
+        ok(aheadOk, 'every hop aims ahead of the tip it left — never behind the rider')
+        ok(windowOk, `every hop aims inside the transfer window (${TRANSFER_REACH_PIN} m reach)`)
+        ok(aimsOk, 'every hop aims at unvisited real steel — the line never loops, never a phantom')
+        console.log(`  ·   rail ${chained.ri} chains: ${chain.length} marker(s) beyond the first link (cap ${LINE_AHEAD_MAX})`)
+    }
+}
+{   // the frozen stream's own end: honest silence, and the no-phantom fall-through
+    const ride = rideToGrind()
+    ok(ride !== null, 'the frozen v4 rail stream latches a grind (instrument alive)')
+    if (ride) {
+        const { s, tick } = ride
+        const pat = STREAMS.v4
+        let armed = false, kind = null, ri = -1, travel = 0, chainAtArm = null
+        for (let i = 0; i < 260 && s.grind; i++) {
+            step(s, padAt(pat, tick + i))
+            s.events.length = 0
+            if (!armed && s.grind && s.grind.exitRead !== undefined) {
+                armed = true; kind = s.grind.exitRead; ri = s.grind.ri; travel = s.grind.travel
+                // the chain at the arm tick — the grind is alive there (the
+                // stream rides on to its end; sections 5/6's own shape)
+                chainAtArm = lineAheadOf(s, RAILS[ri], travel)
+            }
+        }
+        ok(armed, 'the read arms (the chain leg has a committed kind to walk)')
+        if (armed) {
+            if (kind !== 'rail') {
+                ok(chainAtArm.length === 0, `a ${kind} end draws no chain — the honest silence (the line does not continue)`)
+            } else {
+                ok(chainAtArm.length <= LINE_AHEAD_MAX, `the rail end's chain respects the cap (${chainAtArm.length} ≤ ${LINE_AHEAD_MAX})`)
+            }
+            // no phantom: a dead end forced to say "rail" draws no chain —
+            // hop 0 finds no steel, the walk stops. The read never promises
+            // a link the ↓ law would refuse. (The forced state is synthetic:
+            // the stream's grind may have run its end by now — the law reads
+            // the committed field alone.)
+            const geo = kindFromGeometry(ri, travel)
+            if (!geo.hasRailAhead) {
+                const fake = { grind: { ri, exitRead: 'rail' } }
+                const chain2 = lineAheadOf(fake, RAILS[ri], travel)
+                ok(chain2.length === 0, 'a dead end forced to say "rail" draws no chain — never a phantom link')
+            }
+        }
     }
 }
 

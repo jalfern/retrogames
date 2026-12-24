@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
+import { LINE_AHEAD_MAX } from './sim.js' // #10530 item 4 — the chain law's own cap; its own line so the slice-149 pin's braces stand (the #6045 shape)
 import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
@@ -2575,6 +2576,77 @@ export function buildExitMarker(scene) {
             matB.opacity = life * pulse * 0.55
             group.position.y = (group.userData.baseY || 0) + Math.sin(now * 2.2) * 0.05
             group.scale.setScalar(0.85 + 0.15 * life)
+        },
+    }
+}
+
+// ── #10530 (squad slice — lane mini) item 4 — THE LINE IS A LINE, as art:
+// the chain markers. The tip marker headlines one link; these draw the REST
+// of the network reachable from here (sim's lineAheadOf) — one chevron per
+// hop, floating past the tip of the steel the rider leaves toward the steel
+// it reaches, each smaller and dimmer than the last: the line reads as a
+// line, not a billboard. Same steel palette as the tip marker (the chain
+// only exists when the line continues — EXIT_MARK_COL.rail, one table, no
+// second hex), same bob idiom, phase-offset so the hops breathe out of
+// step. Pure dressing: the sim never sees it, the height field never learns
+// of it.
+export function buildChainMarkers(scene) {
+    const markers = []
+    for (let i = 0; i < LINE_AHEAD_MAX; i++) {
+        const group = new THREE.Group()
+        group.rotation.order = 'YXZ'
+        const mat = new THREE.MeshBasicMaterial({
+            color: EXIT_MARK_COL.rail, transparent: true, opacity: 0,
+            blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+            side: THREE.DoubleSide,
+        })
+        // one chevron per hop — the tip marker's double is the headline;
+        // the chain is the whisper behind it (same shape language, smaller)
+        const shape = new THREE.Shape()
+        shape.moveTo(0, 0.42)      // the point
+        shape.lineTo(-0.3, 0.0)    // left barb
+        shape.lineTo(0, 0.16)      // the V-cut — a chevron, not a slab
+        shape.lineTo(0.3, 0.0)     // right barb
+        shape.closePath()
+        const geo = new THREE.ShapeGeometry(shape)
+        geo.rotateX(Math.PI / 2)
+        const m = new THREE.Mesh(geo, mat)
+        m.scale.setScalar(0.6 - i * 0.16)   // each hop smaller — the line fades into distance
+        m.renderOrder = 9
+        group.add(m)
+        group.visible = false
+        scene.add(group)
+        markers.push({ group, mat, baseY: 0, phase: i * 1.3 })
+    }
+    let life = 0, target = 0, shown = 0
+    return {
+        place(i, tip, aim) {
+            const mk = markers[i]
+            if (!mk) return
+            const dx = aim.x - tip.x, dy = aim.y - tip.y, dz = aim.z - tip.z
+            const flat = Math.hypot(dx, dz) || 1e-6
+            // float just past the tip, above the steel line — the tip
+            // marker's own idiom (YXZ: yaw lands first, pitch tips the
+            // laid-flat chevron toward the aim)
+            mk.baseY = tip.y + 0.3
+            mk.group.position.set(tip.x + (dx / flat) * 0.4, mk.baseY, tip.z + (dz / flat) * 0.4)
+            mk.group.rotation.y = Math.atan2(dx, dz)
+            mk.group.rotation.x = -Math.atan2(dy, flat)
+        },
+        show(n) { shown = Math.max(0, Math.min(n, markers.length)); target = 1 },
+        hide() { target = 0; shown = 0 },
+        update(now, dt) {
+            life += (target - life) * Math.min(1, dt * 9)
+            if (target === 0 && life < 0.02) { life = 0; for (const mk of markers) mk.group.visible = false; return }
+            const pulse = 0.72 + 0.28 * Math.sin(now * 5.2)
+            for (let i = 0; i < markers.length; i++) {
+                const mk = markers[i]
+                mk.group.visible = i < shown
+                if (i >= shown) continue
+                // each hop dimmer than the last — the line fades into distance
+                mk.mat.opacity = life * pulse * (0.5 - i * 0.17)
+                mk.group.position.y = mk.baseY + Math.sin(now * 2.2 + mk.phase) * 0.05
+            }
         },
     }
 }

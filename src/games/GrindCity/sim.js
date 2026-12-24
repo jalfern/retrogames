@@ -472,6 +472,13 @@ const EXIT_READ_PROBE = 1.2
 // the read's own voice, per kind — the callout names what the end offers, in
 // the bill's words: the rail onward, the gap, the drop to the flat
 const EXIT_READ_SAY = { rail: 'END AHEAD — RAIL ON', gap: 'END AHEAD — THE GAP', drop: 'END AHEAD — THE DROP' }
+// #10530 (squad slice — lane mini) item 4 — THE LINE IS A LINE: how many
+// steel links BEYOND the first the chain law draws. The tip marker headlines
+// one link (exitAimOf); the chain markers whisper the rest — two hops is a
+// line you can read ("this rail leads to that one, which leads to the
+// next"), three reads as a billboard. The cap is the art's, not the law's:
+// the walk stops where the line honestly stops, the cap only trims the tail.
+export const LINE_AHEAD_MAX = 2
 // #8220 — THE MANUAL CARRIES THE LINE (Jon's #8248-C answer: "give the sixth
 // skater a different ability, one that visibly works in the park as it is
 // today (for example carrying speed through a manual)"). The railWindow reach
@@ -1869,6 +1876,63 @@ export function exitAimOf(s, r, travel) {
     }
     const gx = p.x + dx * EXIT_READ_PROBE, gz = p.z + dz * EXIT_READ_PROBE
     return { x: gx, y: kind === 'drop' ? groundHeightAt(gx, gz) : p.y, z: gz }
+}
+
+// #10530 (squad slice — lane mini) item 4 — THE LINE IS A LINE: the chain
+// beyond the first link. "A rail that leads to the next rail — the line
+// continues... The rail network is a line, not a list of isolated sticks."
+// exitAimOf draws one link; this walks the REST of the network reachable
+// from here — the steel after the next steel, up to LINE_AHEAD_MAX hops —
+// so the line reads as a line. Every hop rides the SAME laws the read and
+// the ↓ transfer ask with (TRANSFER_REACH, ahead-only, never a visited
+// rail): the chain never promises a link the law would refuse, and it stops
+// where the line honestly stops — a dead end ends the chain, never a
+// phantom. Direction on each next rail is the transfer's own projection
+// (findTransfer's law): the rider's velocity along the rail they're on,
+// projected onto the next rail's direction. Pure: reads geometry, seeds
+// nothing, writes nothing — the committed read is the only input.
+// Each hop returns { tip, aim }: the tip the marker floats past (the steel
+// the rider leaves, in its travel direction) and the aim (the steel it
+// reaches). Hop 0's aim is the first link — the exit marker's own aim — so
+// the chain's markers ride hops 1..LINE_AHEAD_MAX.
+export function lineAheadOf(s, r, travel) {
+    const out = []
+    const kind = s.grind && s.grind.exitRead
+    if (kind !== 'rail') return out
+    const seen = new Set([s.grind.ri])
+    // the rider's velocity direction: along the current rail, in the travel sign
+    let vx = (r.bx - r.ax) / railLen(r) * travel
+    let vz = (r.bz - r.az) / railLen(r) * travel
+    let cur = r, curTravel = travel
+    for (let hop = 0; hop <= LINE_AHEAD_MAX; hop++) {
+        const L = railLen(cur)
+        const dx = ((cur.bx - cur.ax) / L) * curTravel, dz = ((cur.bz - cur.az) / L) * curTravel
+        const tip = railAt(cur, curTravel > 0 ? 1 : 0)
+        // the next steel: closest inside the transfer window, ahead only, never visited
+        let best = null
+        for (let ri = 0; ri < RAILS.length; ri++) {
+            if (seen.has(ri)) continue
+            const c = railClosest(RAILS[ri], tip.x, tip.z)
+            if (c.d > TRANSFER_REACH) continue
+            const q = railAt(RAILS[ri], c.t)
+            if ((q.x - tip.x) * dx + (q.z - tip.z) * dz <= 0) continue
+            if (!best || c.d < best.d) best = { ri, q }
+        }
+        if (!best) break
+        seen.add(best.ri)
+        // hop 0's aim is the exit marker's own — the chain's markers are the rest
+        if (hop > 0) out.push({ tip: { x: tip.x, y: tip.y, z: tip.z }, aim: { x: best.q.x, y: best.q.y, z: best.q.z } })
+        // the next leg: direction on the next rail is the transfer's own projection
+        const rB = RAILS[best.ri]
+        const LB = railLen(rB)
+        const along = vx * (rB.bx - rB.ax) / LB + vz * (rB.bz - rB.az) / LB
+        curTravel = Math.sign(along) || 1
+        vx = (rB.bx - rB.ax) / LB * curTravel
+        vz = (rB.bz - rB.az) / LB * curTravel
+        cur = rB
+        if (out.length >= LINE_AHEAD_MAX) break
+    }
+    return out
 }
 
 /** One 60 Hz tick. input = {left,right,up,down,a,b} booleans. */
