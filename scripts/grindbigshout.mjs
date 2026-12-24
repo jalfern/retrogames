@@ -74,7 +74,7 @@ r.check('one word at the pop — the tier rides UNCOMPANIED on the board: the ri
 // (a proper run, never an attract ride) and end it by running the clock
 // out — that is a finished run — then sample the card: the tape line and
 // the BIGGEST AIR line must be on the DOM, honestly no-tricks shape
-// ("THE TAPE — NO LINES BANKED" / "BIGGEST AIR — NOT YET" — the run banked
+// ("YOUR RUN — NO LINES BANKED" / "BIGGEST AIR — NOT YET" — the run banked
 // nothing: no parked letters, no tricks, no bigair event). A finished run
 // can never pay a BIG AIR! into this card: the tier rides the attract only
 // (the live run always rides the Classic v0) — the tier content is pinned
@@ -99,8 +99,8 @@ const cw = await page.evaluate(async () => {
     }
     return { screen: window.__grindTest.state().screen, text: document.body.textContent }
 })
-r.check('the recap card renders on a finished run — THE TAPE line and the BIGGEST AIR line are on the card, the honest no-tricks shape (a finished run banks nothing; the v10 tier content is pinned synthetically, not live) (#5164 recap witness, structural)',
-    cw && /THE TAPE — NO LINES BANKED/.test(cw.text || '') && /BIGGEST AIR — NOT YET/.test(cw.text || '') && !/BEST LINE/.test(cw.text || '') && !/BIG AIR!/.test(cw.text || ''),
+r.check('the recap card renders on a finished run — YOUR RUN line and the BIGGEST AIR line are on the card, the honest no-tricks shape (a finished run banks nothing; the v10 tier content is pinned synthetically, not live) (#5164 recap witness, structural)',
+    cw && /YOUR RUN — NO LINES BANKED/.test(cw.text || '') && /BIGGEST AIR — NOT YET/.test(cw.text || '') && !/BEST LINE/.test(cw.text || '') && !/BIG AIR!/.test(cw.text || ''),
     `screen=${cw ? cw.screen : 'n/a'} text=${cw ? cw.text.replace(/\s+/g, ' ').slice(0, 240) : 'n/a'}`)
 
 for (const e of errors) r.fail(`page error: ${e}`)

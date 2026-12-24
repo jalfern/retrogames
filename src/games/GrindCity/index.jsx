@@ -6831,7 +6831,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         {/* #3470 waiting line — a run left mid-page waits right here;
                             R or tap continues it at the exact tick. */}
                         {pendingV && (
-                            <span data-q="resume-line" onPointerDown={(e) => { e.stopPropagation(); if (hud.resumeFn.current) hud.resumeFn.current() }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/60 bg-black/50 px-3 py-1 text-sm font-black italic tracking-[0.12em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse sm:tracking-[0.2em] [@media(max-height:500px)]:mt-1">LINE WAITS · {pendingV.sim.score} PTS — R / TAP</span>
+                            <span data-q="resume-line" onPointerDown={(e) => { e.stopPropagation(); if (hud.resumeFn.current) hud.resumeFn.current() }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/60 bg-black/50 px-3 py-1 text-sm font-black italic tracking-[0.12em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse sm:tracking-[0.2em] [@media(max-height:500px)]:mt-1">YOUR RUN WAITS · {pendingV.sim.score} PTS — R / TAP</span>
                         )}
                         {/* #3941 slice 11 (#3964 finding 4): a visitor who has
                             never dropped in gets the line explained in one card —
@@ -6957,7 +6957,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             return (
                                 <div className="mt-3 rounded border border-[#ffd35e]/30 bg-black/45 px-4 py-2">
                                     {rc.map((t) => (
-                                        <div key={t} className={`whitespace-nowrap text-xs font-bold tracking-[0.14em] ${t.startsWith('THE TAPE') ? 'text-[#ffd35e]' : 'text-white/80'}`}>{t}</div>
+                                        <div key={t} className={`whitespace-nowrap text-xs font-bold tracking-[0.14em] ${t.startsWith('YOUR RUN') ? 'text-[#ffd35e]' : 'text-white/80'}`}>{t}</div>
                                     ))}
                                 </div>
                             )

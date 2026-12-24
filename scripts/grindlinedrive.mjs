@@ -1,7 +1,7 @@
 // grindlinedrive — #3470 waiting line in real Chrome: the claims only a
 // browser can make. grindcheck owns the math (restore == continuous); this
 // leg proves the wiring a player feels:
-//   - a clean plaza shows no LINE WAITS chip,
+//   - a clean plaza shows no YOUR RUN WAITS chip,
 //   - skating ~3 s auto-saves the run (store + pending),
 //   - RELOAD: the attract offers the exact saved tick with a visible chip,
 //   - a real R keystroke resumes: play screen, line consumed, the run's
@@ -137,7 +137,7 @@ await waitForHook()
 const p2 = await pending()
 const st0 = await probe()
 r.check('after reload the plaza kept the line', !!p2 && p2.tick >= 120, `tick ${p2 && p2.tick}`)
-r.check('the attract shows the LINE WAITS chip', (await chip() || '').includes('LINE WAITS'), await chip())
+r.check('the attract shows the YOUR RUN WAITS chip', (await chip() || '').includes('YOUR RUN WAITS'), await chip())
 r.check('attract still rides on its own (not stuck on the dead run)', st0.screen === 'attract', st0.screen)
 
 // a real R resumes at the packed instant, with the line consumed
@@ -227,7 +227,7 @@ r.check('#3941 live: the contract rides the waiting line — the stored pack car
 await page.reload()
 await waitForHook()
 r.check('#3941 live: after reload the line still waits — the chip proves the pack validated WITH its flow key',
-    (await chip() || '').includes('LINE WAITS'), await chip())
+    (await chip() || '').includes('YOUR RUN WAITS'), await chip())
 
 // a real R resumes — and the resumed run's contract is the PACK's contract
 await page.keyboard.press('KeyR')
