@@ -8599,7 +8599,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 && /data-q=\{`icon-\$\{g\.id\}`\}/.test(cab73))
             ok('#4173 — the wall keeps its headers and carries its clerk: every rack header is sticky to the shelf top on a solid plate of the screen\'s own ink (rows slide under, the label never scrolls away), and the keeper block rides the till width — 430px on phones, 640px at md, no narrower than the wall it talks over',
                 /data-q=\{`slot-\$\{slot\.key\}`\} className="md:col-span-2 sticky top-0 z-10 -mx-1 bg-\[#0a0a12\]/.test(cab73)
-                && /data-q="keeper" data-mood=\{keeperLine\.mood\} className="mt-2 flex w-\[min\(92vw,430px\)\] md:w-\[min\(92vw,640px\)\]/.test(cab19raw))
+                && /data-q="keeper" data-mood=\{keeperLine\.mood\} className="mt-2 flex shrink-0 w-\[min\(92vw,430px\)\] md:w-\[min\(92vw,640px\)\]/.test(cab19raw))
             ok('#4173 — SOLD gets its moment: the sale fires a one-shot flash (set on the sell tick, cleared on a timer, reset when the till closes so a reopen never replays a dead sale), the flash drives a deflate on the row and a strike line that draws across it, the name keeps its strikethrough after the flash is gone, and both keyframes live in the sheet',
                 /setSoldFlash\(true\)/.test(cabSold) && /soldFlashTimer\.current = setTimeout\(\(\) => setSoldFlash\(false\), 600\)/.test(cabSold)
                 && /clearTimeout\(soldFlashTimer\.current\); setSoldFlash\(false\)/.test(cabSold)
