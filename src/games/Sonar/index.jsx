@@ -940,15 +940,22 @@ const SonarGame = () => {
                     PAUSE/PADS (right) always on at the corners — top-2 wrote
                     DEPTH over ARCADE and the score over PAUSE (QA #3688 #1).
                     Drop the row below the button stack; the dark band above
-                    the cave fits it on desktop AND phone landscape. */}
-                <div className="absolute left-3 right-3 flex items-center gap-3 text-cyan-50 font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))' }}>
-                    <span ref={setHud('depth')} className="font-bold tracking-widest text-sm" />
-                    <span ref={setHud('lives')} className="text-red-400 text-sm" />
-                    <span>PEARLS <span ref={setHud('pearls')} className="font-bold text-fuchsia-300" /></span>
-                    <div className="w-24 h-2.5 bg-black/50 rounded overflow-hidden border border-cyan-800/60">
+                    the cave fits it on desktop AND phone landscape.
+                    #10745: at phone portrait the row's natural width exceeded
+                    the box and DEPTH/PEARLS shrank and wrapped mid-label with
+                    the value stranded under the label. The phone base is
+                    compact (tighter gap, no wide tracking, smaller score,
+                    shorter meter), every label is nowrap, and the meter is the
+                    only shrink target — the worst-case row holds one line down
+                    to 360 px. sm: restores the desktop row exactly. */}
+                <div className="absolute left-3 right-3 flex items-center gap-2 text-cyan-50 font-mono text-xs sm:gap-3" style={{ top: 'calc(4.9rem + var(--sat, 0px))' }}>
+                    <span ref={setHud('depth')} className="whitespace-nowrap font-bold sm:tracking-widest sm:text-sm" />
+                    <span ref={setHud('lives')} className="whitespace-nowrap text-red-400 sm:text-sm" />
+                    <span className="whitespace-nowrap">PEARLS <span ref={setHud('pearls')} className="font-bold text-fuchsia-300" /></span>
+                    <div className="w-16 h-2.5 bg-black/50 rounded overflow-hidden border border-cyan-800/60 sm:w-24">
                         <div ref={setHud('ping')} className="h-full bg-cyan-300" style={{ width: '100%' }} />
                     </div>
-                    <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
+                    <span className="ml-auto whitespace-nowrap text-base font-bold sm:text-xl" style={{ textShadow: '0 2px 5px #000' }}>
                         <span ref={setHud('score')}>000000</span>
                     </span>
                 </div>

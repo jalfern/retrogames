@@ -164,10 +164,13 @@ instead of 3 reddens the escalation pin).
   counted BACKWARDS and the score rode on; the "next, darker depth" promise
   inverted into an easier depth at the top. Built this session: depth climbs
   forever and the eel curve compounds to its ceiling (see The descent law).
-- **OPEN (scout round 1):** the phone-portrait HUD row wraps mid-label at
-  390 px — "DEPTH / 1" and "PEARLS / 0/14" split across two lines with the
-  value stranded under the label; the row needs a no-wrap flex or smaller
-  tracking at phone widths.
+- **CLOSED by #10745 (POLISH stage, slot c):** the phone-portrait HUD row
+  wrapped mid-label at 390 px — "DEPTH / 1" and "PEARLS / 0/14" split across
+  two lines with the value stranded under the label. The phone base is now
+  compact (gap-2, text-xs labels, w-16 meter, text-base score) with
+  whitespace-nowrap on every label and the meter as the only shrink target;
+  sm: restores the desktop row exactly. Measured: one line at 390×844 and
+  360×800, worst-case row fits at 360 px with the meter full.
 - **OPEN (scout round 1):** the all-pearls +150 bonus fires as a silent score
   jump — `touchCell` adds it with no event, no sound, no toast, so a player
   who clears the cave's last pearl hears only the ordinary pearl chime and

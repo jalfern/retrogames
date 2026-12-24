@@ -753,5 +753,38 @@ for (let i = 0; i < 900; i++) {
     r.check('after U the next dive is random again (no URL edit)', sp.screen === 'play' && sp.seed !== SEED, `screen=${sp.screen} seed=${(sp.seed ?? -1).toString(16)}`)
 }
 
+// ---- #10745 phone-portrait HUD fit: at 390 px the row's natural width used
+// to exceed the box, so DEPTH and PEARLS shrank and wrapped mid-label with the
+// value stranded under the label. The row must hold ONE line on a phone:
+// every label span measures one line-height tall, and the row's children plus
+// gaps never exceed the row's own width. ----
+{
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })
+    phone.setDefaultTimeout(60000)
+    phone.on('pageerror', e => errors.push(`[pageerror:phone] ${e.message}`))
+    await phone.goto(URL, { waitUntil: 'networkidle' })
+    await phone.waitForSelector('canvas')
+    await phone.keyboard.press('KeyX')
+    await phone.waitForFunction(() => window.__sonarTest && window.__sonarTest.probe().screen === 'play', null, { timeout: 15000 })
+    await wait(300)
+    const fit = await phone.evaluate(() => {
+        const spans = [...document.querySelectorAll('span')]
+        const depth = spans.find(s => /^DEPTH/.test(s.textContent || ''))
+        const row = depth.parentElement
+        const wrapped = [...row.children]
+            .filter(el => el.tagName === 'SPAN')
+            .filter(el => el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.4)
+            .map(el => (el.textContent || '').trim())
+        const rr = row.getBoundingClientRect()
+        const kidW = [...row.children].reduce((a, el) => a + el.getBoundingClientRect().width, 0)
+        const gaps = (row.children.length - 1) * parseFloat(getComputedStyle(row).gap || 0)
+        return { wrapped, overflow: Math.round(kidW + gaps - rr.width) }
+    })
+    r.check('the phone-portrait HUD row holds one line at 390 px (no mid-label wrap)',
+        fit.wrapped.length === 0 && fit.overflow <= 0,
+        `wrapped=[${fit.wrapped.join(',')}] overflow=${fit.overflow}px`)
+    await phone.close()
+}
+
 r.check('zero page errors across the whole playthrough', errors.length === 0, errors.slice(0, 4).join(' | '))
 r.exit(browser)
