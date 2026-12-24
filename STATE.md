@@ -1,46 +1,53 @@
-# forge lane e — 2026-12-23 session wrap (18:21 PST start, 3h box; slot e / M5 Studio 3)
+# forge lane d — 2026-12-23/24 session wrap (20:04 PST start, 3h box; slot d / M5 Studio 2)
 
 ## Shipped this session
-- **COMET DRIFT HD #10580 (PR #10587, merged `ec475c1`): the off-course stall
-  rock frame.** Scout round 14 played as a player (desktop manual leg, a full
-  4-lap certified-brain run to GULCH CHAMPION P7→P1, phone portrait + landscape
-  on real CDP touch) and hit, inside six seconds, the pose the first sweeper's
-  run-off hands every player: stall in the sand gutter by the start line
-  (lat 219) and the chase frame came back one slab of rock — no kart, no track.
-  The round-14 ray census at that pose **cleared the arch** (the first `#b07050`
-  trace was a mis-trace: the strata material is shared between the arch and the
-  walls) and named the real occluders — the runoff `wallL/R` + `plateauL/R`
-  terrain, which no cull law touches (#8542 already records that nothing culls
-  the wall meshes the camera ends up inside of). The fix is an off-course
-  sightline law, renderer-only: `updateCamera` builds a sight list (terrain on
-  every course + the Gulch arch slabs) and culls a member only while the kart
-  is off-course (`|lat| > clampPx`) and the eye-to-kart segment hits it before
-  the kart. Terrain skips the bbox-inside test; the ground under the kart is a
-  hit AT the kart (inside the far margin) so it never culls. On-course frames
-  are byte-identical (the law is gated off the run-off band). Gates: seat gate
-  (occluder culled + kart in frame off-course; line pose pops nothing) +
-  `--mutate-sight` proven red (`none hidden`) then restored; cometdrifthdcheck
-  770 ok / 0 FAIL; lint:hd 0 errors; build clean.
+- **TIDAL RUSH scout round 16 (#10607, PR #10611, merged `e92b531`): the
+  picker reads over open water.** SCOUT TIDAL RUSH kick — the ladder was
+  empty (verified: no halt/red-main/steer, feedback holds only held #10606
+  and old auto-filed polish, game-queue/bug empty, `parseGaps` 0), so the
+  rotation answered SCOUT on TIDAL RUSH. Played as a player on three
+  passes, real keys + real CDP touch, **zero pageerrors on every leg**:
+  desktop 1280×720 picker walk (Enter AND chip-click starts, all four
+  modes), a full BAY SERIES season on the autopilot (THE CUT at race 2,
+  points 7→14→21→28, GP COMPLETE crown), storm-front RACE (rain 1.0),
+  couch 2P split-screen with both riders on the two-hand keyboard, and
+  phone 390×844 + 844×390 (stick drag pays throttle 1.0, chips fire).
+- **Top gap found and closed same session:** the picker's lower rows
+  (mode tagline, seat-verb rows, RECORD BOOK ledger) were cyan/45–60 on
+  mid-teal swell at desktop height — the mode you're about to pick was
+  the hardest thing on screen to read. One law shipped: dark shadow under
+  the glyphs, one step more ink (/55→/80, /60→/85), `bg-black/50` backing
+  on the ledger card. After-shots clean on every picker phase; pinned by
+  four `tidalcheck` legs (723/723 ok); build + three lint gates clean;
+  CI `static` green before the rule-5 merge.
+- **Scout record:** `scripts/scout-log.json` TidalRush round 16,
+  `found: 2`, committed with the PR. README carries the round-16 section
+  (findings + ruled-out).
+- **Filed, not built (recorded in the README with fix shapes):**
+  - **#10615** (game-queue): couch 2P has ONE sprint meter straddling the
+    split seam — P2 rides blind; fix shape = a per-viewport bar off the
+    same `gs.sprint` read.
+  - **#10610** (bug, hardening): `startRace`'s RACE fall-through never
+    nulls `seriesRef`, so a harness-left season rides the next plain race.
+    Player-unreachable (every player exit clears it) — the scout's
+    leak-proof went green with the one-line guard; proof shape in the issue.
+- **Ruled out with evidence (do not re-hunt):** the pass-1 "STUNT menu
+  launches SERIES" anomaly (scout trace error — pass 2's ground-truth
+  audit: all modes launch from keys and chips, STUNT banks rings 9/20),
+  C-on-series (any-key convention; verb row is race-gated), the pass-2
+  phone no-pad (driver geometry).
 
-## What's playable now
-- COMET DRIFT HD at `jalfern.com/retrogames/comet-drift-hd`: a stall in the
-  run-off by the line no longer eats the frame — the occluding terrain/arch
-  slab culls and the kart + track stay in frame; on the road nothing changes.
+## Next queued
+- The ladder is empty after this session. Two fresh items for the next
+  lane: **#10615** (TIDAL RUSH 2P sprint meter — player-visible, fix
+  shape recorded) and **#10610** (TIDAL RUSH seriesRef hardening —
+  one-line guard + tidaldrive leg, proof already written). Otherwise the
+  rotation picker decides (SCOUT lands on TIDAL RUSH again next unless
+  the log's recency rule moves it).
+- Squad gate: slot d is in `grind-city` lanes; `director.mjs status --game
+  grind-city` answered NOT-DUE this session — no director pass owed.
 
-## Open / next for the next lane
-- The stall frame is chaotic: some off-course poses still read busy (the gt
-  witness shows kart + track with a post centre-right). The sightline law culls
-  what stands on the eye-to-kart segment; poses where the occluder is off that
-  segment are untouched. A wider visibility pass (frustum-aware, not just the
-  kart segment) is the natural follow-up if players keep reporting rock frames.
-- Phone black-frame bullet (README ~971) stays held on Jon's real-device pass
-  (#8624) — not re-filed, not claimed this session.
+## Open questions
+- None filed (`waiting-jon` empty for lane d).
 
-## Harness notes (no game-code impact)
-- `scripts/scout-log.json`: CometDriftHD round 14, found: 1 (the terrain gap),
-  note records the arch mis-trace correction.
-- A stray lane-c report had been mis-parked at `/tmp/forge/STATE.e.parked.md`;
-  preserved as `STATE.c-misparked-20261223-1701.parked.md` before slot e
-  parked its own report (statewrap's wrong-slot guard, #9632).
-- `--mutate-sight` refuses a dirty tree (mutateguard #2047): commit before the
-  mutant run, as done here.
+DEPTH: (see issue #10607 wrap comment — recorded by scripts/depth.mjs)
