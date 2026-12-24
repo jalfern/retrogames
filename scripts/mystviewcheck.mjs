@@ -246,9 +246,24 @@ r.check('mouse: no spot is tagged on a geometry-less mesh', geoless.length === 0
       const b = e.getBoundingClientRect()
       return { x: Math.round(b.x), w: Math.round(b.width), h: Math.round(b.height) }
     }
-    return { dots: q('[data-huddots]'), carry: q('[data-hudcarry]') }
+    // #10570 — the dots law measures the TEXT line, not the container box.
+    // The container is a flex item, and align-items:stretch grows it to the
+    // HUD row's height — ever since round 23 (#10390) made the carry/age
+    // chips a wrapping flex row (four lines = 66px), the box reads 66px
+    // while the dots' text is still one line. A Range over the contents
+    // returns the union of the line boxes: one line reads the line box
+    // (what the law always meant), and the squeezed stack round 23 was
+    // about reads double or more — the teeth stay on the original failure.
+    const dots = document.querySelector('[data-huddots]')
+    let dotsLine = null
+    if (dots) {
+      const range = document.createRange()
+      range.selectNodeContents(dots)
+      dotsLine = { h: Math.round(range.getBoundingClientRect().height) }
+    }
+    return { dots: dotsLine, carry: q('[data-hudcarry]') }
   })
-  r.check('phone: the page dots stay on one line', !!hud.dots && hud.dots.h <= 20, hud.dots ? `${hud.dots.h}px tall` : 'row missing')
+  r.check('phone: the page dots stay on one line', !!hud.dots && hud.dots.h <= 20, hud.dots ? `${hud.dots.h}px of text line` : 'row missing')
   r.check('phone: the carry row stays inside the viewport', !!hud.carry && hud.carry.x + hud.carry.w <= 390,
     hud.carry ? `right edge at ${hud.carry.x + hud.carry.w} of 390` : 'row missing')
   await ppage.close()
