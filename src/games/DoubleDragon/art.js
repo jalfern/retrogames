@@ -2167,6 +2167,24 @@ export function throwBeat(state, stateT, tag) {
 export function drawBilly(ctx, b, camX, props) { drawFighter(ctx, b, camX, PAL.billy, props) }
 export function drawJimmy(ctx, b, camX, props) { drawFighter(ctx, b, camX, PAL.jimmy, props) }
 
+// #10673: the grab-escape lesson. Nothing on screen taught that the way out of
+// a grip is mashing KICK — the TIP strip teaches PUNCH, and punch-mashing while
+// grabbed fails silently until the knee lands (sim: grabTimeout 52, presses on
+// B only). So the street says it: while a seat is grabbed, one word hovers over
+// the thrashing body. "MASH KICK!" reads on both surfaces — the keyboard's
+// X KICK row and the touch chip labeled KICK. No blink: the grip resolves in
+// under a second, so the lesson must land on sight. Per-seat, not a banner —
+// in co-op both dragons can be grabbed at once and the label must say WHICH.
+export function drawGrabPrompt(ctx, p, camX) {
+    if (!p || p.state !== 'grabbed') return
+    const sx = Math.round(p.x - camX)
+    if (sx < -40 || sx > W + 40) return
+    const s = 'MASH KICK!'
+    // y-46: the HELP! talk-box zone — clear of the holder's wound bank
+    // (enemy HP sits at sy-31, #9091) and of the fighter's own crown
+    labelOut(ctx, s, Math.round(sx - textWidth(s, 1) / 2), Math.round(p.y) - 46, '#fff', 1)
+}
+
 function drawFighter(ctx, b, camX, pal, props) {
     const sx = Math.round(b.x - camX)
     const sy = Math.round(b.y)

@@ -859,6 +859,37 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 24 (2026-12-24, scout #7294, slot c, played as a player) — the grab
+  never taught its escape; the street now says it. Found: 1, SHIPPED (#10673).**
+  Desktop 1280×720 on real keys: the attract cycle, the #2891 movie to its
+  `MARIAN TAKEN!` beat, then the whole game-over ceremony end to end — the
+  score table, initials typed and signed, the continue window spent with the
+  score carried and lives refilled at the stage head, a second game-over
+  lapsing to the GAME OVER card and home to attract, and the hi-score table
+  surviving a reload. The 2P seat took the first key (KeyF → HUMAN), walked
+  under a real hand and handed back to the CPU on idle; `?pads=1` opened the
+  linked-phone sheet. Phone 390×844 AND 844×390 on CDP touch: tap-to-start
+  seated both orientations, the d-pad hold-walk moved the street (x 24→91
+  portrait, 39→90 landscape), the PUNCH chip actuated, the PADS pill present;
+  zero page errors. **Found:** when a seat is grabbed, nothing on screen
+  teaches the escape — the TIP strip names PUNCH, punch-mashing under the grip
+  fails silently (the sim counts presses on B only), and the 52-tick timeout
+  knee lands before the player learns the verb; the ropes phase already proves
+  the prompt pattern (`CUT HER LOOSE!`). **Shipped:** `drawGrabPrompt` (art.js)
+  hovers `MASH KICK!` over the grabbed seat — per-seat (co-op grabs stack and
+  the label must say WHICH dragon), outlined at the HELP! talk-box height,
+  solid rather than blinking because the grip resolves in under a second; the
+  wording reads on both surfaces (the X KICK row, the KICK chip). Pinned by
+  ddragoncheck: a positive paint leg (grabbed wears it, idle silent,
+  off-screen culled) plus the `grabprompt-blind` mutant. Driver lessons this
+  round: the grab escape is B/KICK mashes (3 presses), never Z; relief poses
+  9 ticks after a free; a bare-hand punch by a barrel HOISTS it (the quiet
+  street's verb — the splinter's +100 and steel drop need steel-in-hand, the
+  spin, or a man in the lane); the spin wants two grounded goons inside
+  30px/10px at the swing; the flourish window is 20 ticks; and a wave anchor
+  re-seats the player on its first tick, so standstill probes stage after the
+  wave settles.
+
 - **Round 23 (2026-12-24, scout #7294, slot c, played as a player) — every
   surface a player touches played; no new player-visible delta. Found: 0.**
   Desktop 1280×720 on real keys: the attract cycle with the demo's score
