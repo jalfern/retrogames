@@ -224,12 +224,18 @@ const closedRun = (stageIdx, drive, cap = 7200) => {
     const g = makeGame(7, 'run', stageIdx)
     g.phase = 'play'
     let lastPlaySpeed = null, maxSpeed = 0, floorTicks = 0, firstFloor = null, playTicks = 0, t = 0
+    let downTicks = 0   // #10852 M4b — the closed-loop input share (T3) counts here, on the LIVE hands
     // the witness law's own shape: step until done or the cap — a tumble is
     // ridden through, not a stop (speed metrics count play ticks only)
     while (!g.done && t++ < cap) {
-        step(g, drive(g))
+        const p = drive(g)
+        step(g, p)
         if (g.phase === 'play') {
             playTicks++
+            // #10852 M4b — count the pad the brain actually played (same 60 Hz,
+            // any-button count M4 uses on the frozen streams)
+            const n = (p.left ? 1 : 0) + (p.right ? 1 : 0) + (p.up ? 1 : 0) + (p.down ? 1 : 0) + (p.a ? 1 : 0) + (p.b ? 1 : 0)
+            if (n > 0) downTicks++
             const v = g.speed
             if (v > maxSpeed) maxSpeed = v
             if (playTicks >= 60 && v < STALL_AT) { floorTicks++; if (firstFloor === null) firstFloor = playTicks }
@@ -242,6 +248,7 @@ const closedRun = (stageIdx, drive, cap = 7200) => {
         endsStalled: lastPlaySpeed !== null && lastPlaySpeed < STALL_AT,
         floorFrac: playTicks ? +(floorTicks / playTicks).toFixed(3) : 0,
         firstFloorTick: firstFloor,
+        downShare: playTicks ? +(downTicks / playTicks).toFixed(3) : 0,   // #10852 M4b
     }
 }
 
@@ -453,6 +460,19 @@ const meanDown = m4.reduce((a, r) => a + r.downShare, 0) / m4.length
 const among = m4.map((r) => (r.downShare > 0 ? [r.histShare[1] / r.downShare, r.histShare[2] / r.downShare, r.histShare[3] / r.downShare] : [0, 0, 0]))
 const meanAmong = (i) => among.reduce((a, v) => a + v[i], 0) / among.length
 console.log(`  mean down-share ${(meanDown * 100).toFixed(1)}% (the reference: 55–60% by eye); among the down ticks: 1 button ${(meanAmong(0) * 100).toFixed(0)}%, 2 buttons ${(meanAmong(1) * 100).toFixed(0)}%, 3+ ${(meanAmong(2) * 100).toFixed(0)}% (the reference: "usually direction + one face button, seldom more than two")`)
+// #10852 M4b — the CLOSED-LOOP census: the same T3 share, but on the repo's own
+// brains riding live (M3b's runs), not the frozen pads. M4 is "a floor, not a
+// census"; this is the representative line's real hands. The searcher (stage 0)
+// is the non-witness representative the slice names; the plaza witness cards are
+// the closed-loop floor. Physics-DEPENDENT (the brains roll the live law), so a
+// feel law moves this number — which is exactly what T3 needs to move toward band.
+console.log(`\nM4b LINE COST (T3, the closed-loop census) — the LIVE brains' own input share (M4's frozen pads are a floor; this is the roll law's real hands):`)
+for (const r of m3b) {
+    console.log(`  plaza card stage ${r.stage}: v0 witness  down ${(r.downShare * 100).toFixed(1)}% of ${r.playTicks} play ticks`)
+}
+const plazaDownMean = m3b.reduce((a, r) => a + r.downShare, 0) / m3b.length
+console.log(`  searcher (stage 0):     down ${(m3Search.downShare * 100).toFixed(1)}% of ${m3Search.playTicks} play ticks  <- the representative (non-witness) line`)
+console.log(`  plaza witness mean down ${(plazaDownMean * 100).toFixed(1)}%  |  searcher (representative) ${(m3Search.downShare * 100).toFixed(1)}%  vs M4 floor ${(meanDown * 100).toFixed(1)}% (reference band 55–60% while a line is being built)`)
 console.log(`\nM5 FORGIVENESS (T4) — how late can a press still count (the reference idea: THPS1's ~20-frame buffer / wallride trigger):`)
 for (const r of m5f1) {
     console.log(`  F1 landing grace (seed ${r.seed}): ${r.windowFrames} frames (${r.windowSecs}s) — a manual press this late after touchdown still counts; the sim armed ${r.armedGrace}s (MANUAL_GRACE)`)
