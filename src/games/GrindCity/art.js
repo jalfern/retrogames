@@ -6674,17 +6674,30 @@ export function buildLife(scene) {
 // law still returns the site's own point; the body leans away for the length
 // of the acknowledgement and settles back into it.
 function ackStep(fig, p, react, t) {
-    if (react && ackInRange(react.x, react.z, p.x, p.z)) fig.ack = t
+    // The stamp carries its own target (#10512 slice 2's crash fix): the
+    // cabinet hands react = null the moment the rider drops under the 3.5 m/s
+    // earshot gate (index.jsx's #7429 law) — a run's end, a stall, the win
+    // approach. An ack stamped inside ACK_DECAY then outlives its carrier, and
+    // ackPose reading react.x off the dead carrier killed the frame loop
+    // (the `line` run's judgecam recording died on it). The figure remembers
+    // WHERE the line passed and the pose decays toward that point.
+    if (react && ackInRange(react.x, react.z, p.x, p.z)) {
+        fig.ack = t
+        fig.ackX = react.x
+        fig.ackZ = react.z
+    }
     return ackAmp(t, fig.ack)
 }
-function ackPose(fig, p, amp, react) {
+function ackPose(fig, p, amp) {
     // #10497 round 2 — the close-range fade: at point-blank the chase camera
     // is in the figure's face and a full acknowledgement reads as a glitch
     // (a turned back where an idle face was); the ack fades out as the rider
     // sweeps through and is full at mid range, where the turn reads side-on.
-    const a = amp * ackNear(Math.hypot(react.x - p.x, react.z - p.z))
+    // The target is the figure's own last stamp (fig.ackX/ackZ, set by
+    // ackStep) — never the live react, which can be null mid-decay.
+    const a = amp * ackNear(Math.hypot(fig.ackX - p.x, fig.ackZ - p.z))
     if (a <= 0.001) return
-    const bear = ackBearing(react.x, react.z, p.x, p.z)
+    const bear = ackBearing(fig.ackX, fig.ackZ, p.x, p.z)
     let rel = bear - p.ry
     while (rel > Math.PI) rel -= Math.PI * 2
     while (rel < -Math.PI) rel += Math.PI * 2
@@ -6861,7 +6874,7 @@ export function stepLife(life, t, react) {
         // turn toward the rider, a half-step back, and (flourish kind) an
         // arm up as the rider passes — decaying back to stillness.
         const amp = ackStep(w, p, react, t)
-        if (amp > 0) ackPose(w, p, amp, react)
+        if (amp > 0) ackPose(w, p, amp)
     })
     // #9061 — the yard's crowd idles on the yard's own site: the standers'
     // idle law (breathing, a slow weight shift, the watchers' head turn, the
@@ -6899,7 +6912,7 @@ export function stepLife(life, t, react) {
         // #10497 — the lot's crowd acknowledges too: the same law on top of
         // the same idle frame, the anchor's own site law untouched.
         const amp = ackStep(w, p, react, t)
-        if (amp > 0) ackPose(w, p, amp, react)
+        if (amp > 0) ackPose(w, p, amp)
     })
     // #9272 — the three districts' crowds idle on their own floors (east on
     // park2Height, the quarry on park3Height, the terminal on park6Height),
@@ -6936,7 +6949,7 @@ export function stepLife(life, t, react) {
             // #10497 — east, quarry, terminal and the yards' hands all
             // acknowledge a close pass: one law, every district's crowd.
             const amp = ackStep(w, p, react, t)
-            if (amp > 0) ackPose(w, p, amp, react)
+            if (amp > 0) ackPose(w, p, amp)
         })
     }
     poseCrowd(life.eastCrowd, eastCrowdPose)
