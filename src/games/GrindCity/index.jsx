@@ -7022,14 +7022,14 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 through to the plaza while the till is open. */}
             {shopOpen && shopV && (
                 <div data-q="shop-screen" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#0a0a12] font-mono select-none" onPointerDown={() => { if (hud.shopFn.current) hud.shopFn.current.close() }}>
-                    <div className="text-3xl font-black italic tracking-[0.25em] text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">SKATE SHOP</div>
-                    <div data-q="shop-wallet" className={`mt-1 text-sm font-black italic tracking-[0.2em] ${shopV.buyback ? 'text-[#ffd700]' : 'text-[#7dffb0]'}`}>◆ {shopV.wallet} GEMS</div>
+                    <div className="shrink-0 text-3xl font-black italic tracking-[0.25em] text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">SKATE SHOP</div>
+                    <div data-q="shop-wallet" className={`mt-1 shrink-0 text-sm font-black italic tracking-[0.2em] ${shopV.buyback ? 'text-[#ffd700]' : 'text-[#7dffb0]'}`}>◆ {shopV.wallet} GEMS</div>
                     {/* #3941 slice 18 — THE KEEPER: a face behind the counter
                         (THPS1's pro-shop clerk, plaza idiom — backwards cap,
                         shades, counter bar). The bubble re-inks with every
                         event; the mood sets the mouth and the synth voice. */}
                     {keeperLine && (
-                        <div key={keeperTalk.uid} data-q="keeper" data-mood={keeperLine.mood} className="mt-2 flex w-[min(92vw,430px)] md:w-[min(92vw,640px)] items-end gap-2 px-1">
+                        <div key={keeperTalk.uid} data-q="keeper" data-mood={keeperLine.mood} className="mt-2 flex shrink-0 w-[min(92vw,430px)] md:w-[min(92vw,640px)] items-end gap-2 px-1">
                             {/* #4115 item 1 — the keeper has a BODY: shoulders
                                 fill the frame, sleeves reach over the bar and the
                                 hands rest on its lip (THPS1's clerk leans on his
@@ -7077,7 +7077,12 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         for its specialty in another channel — no free units, no
                         dominance — and the stance MULTIPLIES what you earned, so
                         barefoot stays barefoot under every rider. */}
-                    <div data-q="rider-shelf" className="mt-3 w-[min(92vw,430px)] md:w-[min(92vw,640px)]">
+                    {/* #10709 — the rider shelf is a band of the plate, not the plate:
+                        on a phone its wrapped trade lines stack it past 600px, so it
+                        carries its own cap and scrolls inside (every rider still one
+                        scroll away — nothing is hidden by an ellipsis). The gear wall
+                        below takes whatever height is left. */}
+                    <div data-q="rider-shelf" className="mt-3 shrink-0 max-h-[32vh] overflow-y-auto w-[min(92vw,430px)] md:w-[min(92vw,640px)]">
                         <div className="px-1 pb-1 text-[9px] font-black tracking-[0.3em] text-white/40">RIDER — ONE STANCE, ONE TRADE</div>
                         <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-x-3">
                             {RIDERS.map((r) => {
@@ -7127,7 +7132,11 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         widens and every shelf sets its rows in two columns (the
                         original's rack), with the slot header spanning both.
                         Phones keep the honest single column. */}
-                    <div data-q="shop-shelf" className="mt-3 w-[min(92vw,430px)] md:w-[min(92vw,640px)] max-h-[60vh] space-y-2 overflow-y-auto pr-1">
+                    {/* #10709 — the till fits a phone: every other band of the plate is
+                        shrink-0, so this shelf is the one element that gives — it absorbs
+                        whatever height the viewport leaves and scrolls inside it. The plate
+                        always fits; the wall keeps its 60vh cap when there is room. */}
+                    <div data-q="shop-shelf" className="mt-3 w-[min(92vw,430px)] md:w-[min(92vw,640px)] max-h-[60vh] min-h-0 space-y-2 overflow-y-auto pr-1">
                         {SLOTS.map((slot) => (
                             <div key={slot.key} className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-x-3">
                                 <div data-q={`slot-${slot.key}`} className="md:col-span-2 sticky top-0 z-10 -mx-1 bg-[#0a0a12] px-1 pb-1 text-[9px] font-black tracking-[0.3em] text-white/40">{slot.label}</div>
@@ -7184,9 +7193,9 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         truncation ate — "TILL", not "SHOP": you are inside the shop,
                         and the till is the register, the game's own word for it. The
                         red is slice 190's loss red; the line leaves when they do. */}
-                    {sockLost > 0 && <div data-q="sock-lost" className="mt-3 max-w-[92vw] text-center text-[11px] font-black italic tracking-[0.16em] text-[#ff4d4d]">TILL FULL — {sockLost} ◆ LOST</div>}
-                    {shopV.buyback && <div data-q="buyback" className="mt-3 max-w-[92vw] animate-pulse text-center text-[11px] font-black italic tracking-[0.16em] text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.5)]">◆ YOU BOUGHT BACK THE GAME ◆ THANKS FOR KEEPING THE PLAZA ALIVE</div>}
-                    <div data-q="shop-exit" className="mt-4 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
+                    {sockLost > 0 && <div data-q="sock-lost" className="mt-3 shrink-0 max-w-[92vw] text-center text-[11px] font-black italic tracking-[0.16em] text-[#ff4d4d]">TILL FULL — {sockLost} ◆ LOST</div>}
+                    {shopV.buyback && <div data-q="buyback" className="mt-3 shrink-0 max-w-[92vw] animate-pulse text-center text-[11px] font-black italic tracking-[0.16em] text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.5)]">◆ YOU BOUGHT BACK THE GAME ◆ THANKS FOR KEEPING THE PLAZA ALIVE</div>}
+                    <div data-q="shop-exit" className="mt-4 shrink-0 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
                 </div>
             )}
             {/* #9542 — THE LEDGER: the career's book. The sim counts tricks
