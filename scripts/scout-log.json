@@ -86,7 +86,7 @@
   "DoubleDragon": {
     "last": "2026-12-24T05:56:12Z",
     "found": 0,
-    "note": "scout round 23 (#10631, slot c): desktop campaign on real keys (attract + #2891 movie, street waves 0-3 + champion, site, factory, hideout with the duel won, ropes met tied, ending, loop 2 with score carried; CPU Jimmy walked the whole run; knife picked up and thrown live) + phone 390x844 and 844x390 on CDP touch (tap-to-start seats, d-pad hold-walk, PUNCH/KICK/JUMP chips actuate); zero pageerrors; found 0 - the phone tip strip reading ARROWS/Z/X/SPACE was this driver's missing page-level touch emulation (#7365 IS_TOUCH), the ropes held only because rescueReady gates on a cleared yard and the marian warp fixture mis-stages (round 20 law), portrait dead band is the #9218 pin",
+    "note": "scout round 23 (#10631, slot c): desktop campaign on real keys (attract + #2891 movie, street waves 0-3 + champion, site, factory, hideout with the duel won, ropes met tied, ending, loop 2 with score carried; CPU Jimmy walked the whole run; knife picked up and thrown live) + phone 390x844 and 844x390 on CDP touch (tap-to-start seats, d-pad hold-walk, PUNCH/KICK/JUMP chips actuate); zero pageerrors; found 0 - the phone tip strip reading ARROWS/Z/X/SPACE was this driver's missing page-level touch emulation (#7365 IS_TOUCH), the ropes held only because rescueReady gates on a cleared yard and the marian warp fixture mis-stages (round 20 law), portrait dead band is the #9218 pin Same-day slot-d parallel round (#10630, PR #10637): FULL natural run to THE END and the loop home at 26,050 (ropes cut on held punches, Billy's bank emptied in the yard, Jimmy carried) + both phone legs on trusted touch (130 px hold-walk, chip trades); found 0 again - two independent plays rule the same surfaces out",
     "issues": [
       "#10631",
       "#10275",
@@ -107,7 +107,8 @@
       "#10367",
       "#10434",
       "#10548",
-      "#10589"
+      "#10589",
+      "#10630"
     ]
   },
   "Emberwood": {

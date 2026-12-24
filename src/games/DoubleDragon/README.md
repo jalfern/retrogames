@@ -886,6 +886,24 @@ of nightly 44762398189).
   moments later; the portrait dead band above the field is the #9218 pin
   (round 2 ruled it by design).
 
+- **Round 23, slot d's parallel play (2026-12-24, scout #7294, #10630) —
+  corroborates found: 0.** The rotation kicked two lanes three minutes apart
+  and both played. A FULL natural desktop run on real keys — Walnuts Street's
+  four waves and the champion, site and factory bannered in, the hideout's
+  seven waves with Willy's magazine, the ropes cut on held punches
+  (`marian=free` live), the THE END tableau and the loop home to Walnuts
+  Street with the score carried (26,050); Billy's bank emptied in the yard and
+  Jimmy carried the run (the second-wind law live) — plus both phone legs on
+  trusted CDP touch (390×844 tap-to-start, the cross and the PUNCH / KICK /
+  JUMP chips with the #7365 tip strip, a 130 px hold-walk on real touch;
+  844×390 landscape re-lays into the side letterbox). Zero page errors. The
+  same surfaces ruled out by play: the `2P` tag over the moon (#4837's seat
+  label), the banner-moment empty fields (curtain law), the spawn
+  shoulder-to-shoulder (#10252's order closing as they walk), the four-stage
+  shape (#2807), the cabinet's gun (Willy's magazine, #7745), the sanctioned
+  fits (#10073/#10367). Two independent plays now rule the same list out; the
+  next round scouts with fresh legs, not a re-walk of this one.
+
 - **Round 22 (2026-12-24, scout #7294, slot b, played as a player) — every
   surface a player touches played; no new player-visible delta. Found: 0.**
   Desktop 1280×720 on real keys: the attract cycle, the #2891 movie, a 100 s
