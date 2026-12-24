@@ -461,6 +461,10 @@ const SSXGame = () => {
         // re-swing on every cooldown tick; the original's swing commits once).
         let punchTapSeq = 0, punchTapSeen = 0
         const takePunchTap = () => { const n = punchTapSeq - punchTapSeen; if (n > 0) punchTapSeen = punchTapSeq; return n }
+        // scout round 24 (#10774): seat 2's hand rides the same tap-count law
+        // on the left half's R — one counter per seat, one swing per tap.
+        let punchTapSeq2 = 0, punchTapSeen2 = 0
+        const takePunchTap2 = () => { const n = punchTapSeq2 - punchTapSeen2; if (n > 0) punchTapSeen2 = punchTapSeq2; return n }
         const pressTrick = (code, down) => {
             if (code === 'KeyX') { if (down) grabTapSeq++; return }
             if (code === 'KeyP') { if (down) punchTapSeq++; return }
@@ -1069,9 +1073,9 @@ const SSXGame = () => {
                 // tick — the sim's AIR branch toggles the latch once per tap,
                 // spent (a sub-frame double tap toggles twice, never merges).
                 grabTap: takeGrabTap(),
-                // scout round 23 (#10689): the swing — seat 1's verb alone this
-                // round (the couch seat-2 keyboard carries no punch key yet;
-                // logged as an honest follow-up in the README).
+                // scout round 23 (#10689): the swing — seat 1's hand. Scout
+                // round 24 (#10774): seat 2's hand rides the same tap-count
+                // law on R, in inp2 below; the logged follow-up has shipped.
                 punchTap: takePunchTap(),
                 invert: keys.has('KeyV'),
                 flip: keys.has('KeyZ') ? (tiltActive ? flipDirFromTilt(tiltY) || 1 : 1) : keys.has('KeyC') ? 2 : 0,
@@ -1079,15 +1083,16 @@ const SSXGame = () => {
                 scrub: keys.has('ArrowDown') || (tiltActive && bodyFromTilt(tiltY).scrub),
             }
             // #9022: couch 2P — P2 rides the LEFT keyboard half (W tuck, A/D
-            // steer, S scrub, F jump, G boost, H grab, B invert, Q/E flips),
-            // the same inp shape P1's right half assembles. Solo passes
-            // nothing: step's inp2 default is untouched and the CPU loop
-            // still owns riders 1..5.
+            // steer, S scrub, F jump, G boost, H grab, B invert, Q/E flips,
+            // R punch — scout round 24), the same inp shape P1's right half
+            // assembles. Solo passes nothing: step's inp2 default is untouched
+            // and the CPU loop still owns riders 1..5.
             const inp2 = g.twoP ? {
                 steer: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0),
                 jump: keys.has('KeyF'),
                 boost: keys.has('KeyG'),
                 grab: keys.has('KeyH'),
+                punchTap: takePunchTap2(),
                 invert: keys.has('KeyB'),
                 flip: keys.has('KeyQ') ? 1 : keys.has('KeyE') ? 2 : 0,
                 tuck: keys.has('KeyW'),
@@ -2214,6 +2219,10 @@ const SSXGame = () => {
             // a tap counts once (the sim's cooldown absorbs a double-dispatch
             // pair, the way it absorbs a second tap mid-commitment).
             if (code === 'KeyP' && !e.repeat) { punchTapSeq++; return }
+            // scout round 24 (#10774): the couch left half's swing key — seat
+            // 2's R rides the same pulse law as seat 1's P (a tap counts once;
+            // the sim's cooldown absorbs a double-dispatch pair).
+            if (code === 'KeyR' && !e.repeat) { punchTapSeq2++; return }
             keys.add(e.code)
         }
         const onUp = (e) => keys.delete(e.code)
@@ -2964,7 +2973,8 @@ const SSXGame = () => {
                 {twoP && (
                     /* #9986 scout round 11: seat 2's key law — the left-half
                         cluster P2 rides (W tuck, A/D steer, S scrub, F jump,
-                        G boost, H grab, B invert, Q/E flips) existed only in
+                        G boost, H grab, B invert, Q/E flips; round 24 adds
+                        R punch) existed only in
                         the inp2 comment: the chip names the toggle, the strip
                         names the seat, the coach card is warmup-only (and 2P
                         skips warmup). One compact glass under the strip, on
@@ -2973,7 +2983,7 @@ const SSXGame = () => {
                         Anchored left+right inside the right half so narrow
                         desktops wrap it to two lines instead of bleeding. */
                     <div data-hud="p2keys" className="absolute bg-black/60 border border-fuchsia-300/40 rounded px-3 py-1 text-[9px] tracking-[0.2em] text-fuchsia-100/90 text-center" style={{ top: 'calc(7.75rem + var(--sat, 0px))', left: 'calc(50% + 0.75rem)', right: '0.75rem' }}>
-                        P2 · A/D STEER · W TUCK · S SCRUB · F JUMP · G BST · H GRAB · B INV · Q/E FLIP
+                        P2 · A/D STEER · W TUCK · S SCRUB · F JUMP · G BST · H GRAB · B INV · Q/E FLIP · R PUNCH
                     </div>
                 )}
                 {/* #7778 touch portrait: the bottom anchor sat under the stick
@@ -3252,7 +3262,7 @@ const SSXGame = () => {
                                 touch path never meets it (Jon's multiplayer law:
                                 a phone has no second driver). */
                             <div className="text-[9px] tracking-[0.25em] text-fuchsia-200/80 mt-1 max-w-[26rem] text-center">
-                                P2 RIDES THE LEFT KEY HALF · A/D STEER · W TUCK · S SCRUB · F JUMP · G BST · H GRAB · B INVERT · Q/E FLIP
+                                P2 RIDES THE LEFT KEY HALF · A/D STEER · W TUCK · S SCRUB · F JUMP · G BST · H GRAB · B INVERT · Q/E FLIP · R PUNCH
                             </div>
                         )}
                         {/* #8639: the hint quotes keys on a device that has none of
