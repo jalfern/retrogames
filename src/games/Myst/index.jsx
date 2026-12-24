@@ -1078,6 +1078,8 @@ const MystGame = () => {
           const topOf = (o) => { let q = o; while (q.parent && q.parent !== root) q = q.parent; return q }
           return {
             cam: camPos.toArray().map((v) => +v.toFixed(2)),
+            fog: { near: +scene.fog.near.toFixed(1), far: +scene.fog.far.toFixed(1), col: scene.fog.color.getHexString() },
+            tone: renderer.toneMappingExposure,
             hits: rc.intersectObject(root, true).slice(0, 4).map((h) => {
               const top = topOf(h.object)
               return {
@@ -1088,6 +1090,14 @@ const MystGame = () => {
                 // 96-unit chop sheet from the 400 field from the 2400 sea).
                 w: (h.object.geometry && h.object.geometry.parameters && h.object.geometry.parameters.width) || 0,
                 col: h.object.material && h.object.material.color ? h.object.material.color.getHexString() : '',
+                // #10326 drum-tone follow-up — the wash instrument: the ray names
+                // the surface, these name its SHADE (emissive write, metal/rough,
+                // map) so "rust albedo renders cream" is measured term by term,
+                // not guessed. Fog + exposure ride the same answer.
+                em: h.object.material && h.object.material.emissive ? h.object.material.emissive.getHexString() : '',
+                mt: h.object.material ? h.object.material.metalness : -1,
+                rn: h.object.material ? h.object.material.roughness : -1,
+                mp: h.object.material && h.object.material.map ? 1 : 0,
                 op: h.object.material ? h.object.material.opacity : 1,
                 ud: h.object.userData ? Object.keys(h.object.userData).join(',') : '',
                 top: top === root ? 'root' : (top.name || top.type) + '#' + root.children.indexOf(top),

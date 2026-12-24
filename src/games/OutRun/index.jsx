@@ -234,18 +234,44 @@ const OutRunGame = () => {
             const jitter = grand()
             ctx.fillStyle = jitter < 0.5 ? `rgba(255,255,255,${0.02 + jitter * 0.05})` : `rgba(0,0,0,${0.02 + jitter * 0.05})`
             ctx.fillRect(-10, p2.y, W + 20, spanY + 1)
+            const xLo = Math.min(p1.x - p1.w, p2.x - p2.w) + 2
+            const xHi = Math.max(p1.x + p1.w, p2.x + p2.w) - 2
+            // ---- large-scale tarmac structure (#10539 art pass) --------------------
+            // The grain below is 1px and sub-perceptual at play scale, and the
+            // 3-segment two-tone reads as one ~300px slab near the camera: the near
+            // half-frame was a dead grey field. World-fixed structure gives the coat
+            // a scale at any distance — joints, wear, patches — all inside this
+            // strip's clip and all seeded per segment, so they scroll with the road.
+            // Paint only: the sim's collision props are untouched.
+            if (idx % 4 === 0) {                       // transverse expansion joints
+                const jh = Math.min(4, Math.max(1, spanY * 0.14))
+                ctx.fillStyle = 'rgba(0,0,0,0.34)'
+                ctx.fillRect(-10, p1.y - jh, W + 20, jh)
+            }
+            for (const lf of [-2 / 3, 0, 2 / 3]) {    // tyre-wear bands, one per lane
+                const ww1 = p1.w * 0.085, ww2 = p2.w * 0.085
+                poly(p1.x + lf * p1.w - ww1, p1.y, p1.x + lf * p1.w + ww1, p1.y, p2.x + lf * p2.w + ww2, p2.y, p2.x + lf * p2.w - ww2, p2.y, 'rgba(0,0,0,0.13)')
+            }
+            if (spanY > 4 && xHi - xLo > 24 && grand() < 0.2) {   // patch repairs
+                const pw = (xHi - xLo) * (0.16 + grand() * 0.18)
+                const px = xLo + grand() * (xHi - xLo - pw)
+                const py = p2.y + spanY * (0.1 + grand() * 0.5)
+                const ph = spanY * (0.3 + grand() * 0.35)
+                ctx.fillStyle = grand() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.05)'
+                ctx.fillRect(px, py, pw, ph)
+            }
             // seeded grain, area-proportional (#6644): the count follows the strip's
             // on-screen area via asphaltGrain, so near strips carry dense speckle and
             // far strips fade to nothing — the old height-only law capped at 10 read
-            // as one dead grey sheet at speed.
-            const xLo = Math.min(p1.x - p1.w, p2.x - p2.w) + 2
-            const xHi = Math.max(p1.x + p1.w, p2.x + p2.w) - 2
+            // as one dead grey sheet at speed. Near strips lift their alpha too, so
+            // the coat reads at device scale 1 and not only at 2 (#10539).
+            const near = spanY > 18
             const count = asphaltGrain(spanY, xHi - xLo)
             for (let k = 0; k < count; k++) {
                 const y = p2.y + grand() * spanY
                 const x = xLo + grand() * (xHi - xLo)
                 const w = 1 + Math.floor(grand() * 2)
-                ctx.fillStyle = (k & 1) ? 'rgba(0,0,0,0.20)' : 'rgba(255,255,255,0.14)'
+                ctx.fillStyle = (k & 1) ? `rgba(0,0,0,${near ? 0.26 : 0.20})` : `rgba(255,255,255,${near ? 0.18 : 0.14})`
                 ctx.fillRect(Math.round(x), Math.round(y), w, 1)
             }
             ctx.restore()

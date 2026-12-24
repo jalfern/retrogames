@@ -997,6 +997,27 @@ brain gate). See the GP README for the full seat design and mutant history.
   The real-device pass above is the only remaining path to settle this
   bullet; while #8624 waits on Jon for it, do not re-file or re-claim this
   gap — the mechanical work is disproven, not undone.
+- **SHIPPED — the phone title taught keyboard keys; the stick and the DRIFT
+  button had no words on any surface a phone player reads** (#10523; scout
+  slot c 2026-12-23, #7294 rotation, round 12): the attract cycle was ONE
+  fixed message array on every device, so on a 390x844 phone — the only form
+  factor in the shelf with no keyboard — the control-teaching lines named keys
+  the device does not have ('X GAS · S BRAKE · ←→ STEER', 'HOLD SPACE / B
+  THROUGH A BEND', and 'C UP' under a pill that itself said C / TAP), while
+  the controls the phone actually has — the floating stick (up = gas, down =
+  brake, ←→ = steer) and the big labelled DRIFT button — got no words on the
+  title, the race HUD or the end card; the device-aware rule list lived only
+  behind the PAUSE tap. Scout play proved it was a wording hole and not a
+  control hole: tap-to-start, a stick-drag leg (v 3.96 under stick throttle,
+  sparks + dust alive) and the DRIFT button all worked at 390x844 and
+  844x390 with zero pageerrors. The fix is a pure `attractMsgs(touch)`
+  selector in scene.js (Node-safe): the touch set names the stick and the
+  DRIFT button and carries no keyboard key name at all; the desktop set is
+  the shipped wording, byte-identical. `drawHud` rides the game's own TOUCH
+  flag; `cometdrifthdcheck` pins both sets (765 pass / 0 fail) and the touch
+  set went red by hand the moment a key name rode back into it. Witness: the
+  390x844 attract reads 'STICK UP GAS · DOWN BRAKE · ←→ STEER', and the prod
+  bundle carries the same line.
 - **CLOSED (#8535, scout slot c 2026-12-17, #7294 rotation; shipped
   d4b8cf1/3e62719):** the rival chain hunt paid
   silently. The sim emits a `link` event for EVERY kart that re-seats

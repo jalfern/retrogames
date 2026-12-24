@@ -1370,6 +1370,32 @@ export function calloutRows(active) {
 // sat on its top arc — and every rival dot near it — on every race frame.
 export const PILL_DOCK = 50
 
+// ---- #10523: the attract cycle's control lessons, per device. ONE fixed
+// array taught keyboard keys on every form factor, so a phone — the only one
+// in the shelf with no keyboard — read 'X GAS · S BRAKE' and 'HOLD SPACE'
+// while its real controls (the floating stick, the labelled DRIFT button)
+// went unworded on every surface a phone player reads before the PAUSE tap.
+// The selector is pure and Node-safe so cometdrifthdcheck can pin both sets:
+// the touch set names the stick and the DRIFT button and carries no keyboard
+// key name at all; the desktop set is the shipped wording, untouched.
+export const ATTRACT_MSGS_DESKTOP = [
+    'TAP ‹ › TO PICK CIRCUIT · 4 LAPS · 7 KARTS',
+    'X GAS · S BRAKE · ←→ STEER',
+    'HOLD SPACE / B THROUGH A BEND',
+    'BLUE VIOLET GOLD — THE LADDER PAYS',
+    'RE-DRIFT INSIDE A BOOST — LINK x3',
+    'C UP — THREE RACES FOR THE COMET CUP',
+]
+export const ATTRACT_MSGS_TOUCH = [
+    'TAP ‹ › TO PICK CIRCUIT · 4 LAPS · 7 KARTS',
+    'STICK UP GAS · DOWN BRAKE · ←→ STEER',
+    'HOLD THE DRIFT BUTTON IN A BEND',
+    'BLUE VIOLET GOLD — THE LADDER PAYS',
+    'RE-DRIFT INSIDE A BOOST — LINK x3',
+    'TAP THE CUP BADGE — THREE RACES',
+]
+export const attractMsgs = (touch) => (touch ? ATTRACT_MSGS_TOUCH : ATTRACT_MSGS_DESKTOP)
+
 // ---- #511 item 4: the attract screen's vertical stack. Fractions of H put
 // the title baseline 0.06H above the course-name line — at lite scale (u≈1.5
 // on 640x426) that gap is ~26px under a 46px title, so 'HD · CORKSCOMB

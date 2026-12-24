@@ -2560,7 +2560,7 @@ console.log('attract chevron buttons (#794 — the phone can pick a course):')
     ok(SRC794.includes('attractStickTick') && SRC794.includes('STICK_ON') && SRC794.includes('setStick'),
         'HD cycles the course on the analog stick (#534 law ported)')
     ok(/ArrowLeft' \|\| e\.code === 'ArrowRight'/.test(SRC794), 'HD cycles on d-pad Arrow keys on the title')
-    ok(SRC794.includes("'TAP ‹ › TO PICK CIRCUIT"), 'the attract copy teaches the chevron control')
+    ok(SCENE794.includes("'TAP ‹ › TO PICK CIRCUIT"), 'the attract copy teaches the chevron control')
     ok(SRC794.includes('pressFresh') && SRC794.includes('selPress'), 'HD tracks + exposes the chevron press state for the pressable-look gate')
 }
 
@@ -2584,6 +2584,22 @@ if (args.includes('--mutate-attract')) {
             console.log('  ..    attract mutation restored')
         }
     })
+}
+console.log('attract control lessons (#10523 — the cycle speaks the player device):')
+{
+    const AS10523 = await import('file://' + SCENE + '?t=' + (Date.now() + 11))
+    const { attractMsgs, ATTRACT_MSGS_DESKTOP, ATTRACT_MSGS_TOUCH } = AS10523
+    const d = attractMsgs(false)
+    const t = attractMsgs(true)
+    ok(d === ATTRACT_MSGS_DESKTOP && t === ATTRACT_MSGS_TOUCH, 'the selector answers the shipped arrays by device')
+    ok(d.length === 6 && t.length === 6, 'both cycles keep six messages')
+    ok(d.some((m) => m.includes('X GAS')) && d.some((m) => m.includes('SPACE')), 'the desktop cycle still teaches its keys as shipped')
+    const KEY = /\b(X|S|SPACE|B|C)\b/
+    ok(t.every((m) => !KEY.test(m)), 'the touch cycle carries no keyboard key name at all')
+    ok(t.some((m) => m.includes('STICK')) && t.some((m) => m.includes('DRIFT')), 'the touch cycle names the stick and the DRIFT button')
+    const SRC10523 = readFileSync(SHARD, 'utf8')
+    ok(SRC10523.includes('attractMsgs(TOUCH)'), 'drawHud rides the per-device selector via the game TOUCH flag')
+    ok(!SRC10523.includes("'X GAS · S BRAKE · ←→ STEER'"), 'the inline desktop array is gone from index.jsx')
 }
 console.log('attract stack (#511 item 4 — glyph-box stacking, fitted name corridor):')
 {

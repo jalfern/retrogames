@@ -57,6 +57,10 @@
 // `return 2` to `return 0` — lanelivecheck C3a + F1 go red (the mislabel
 // that turned a dead resolver into hours of "live" lanes); drop the
 // never-dry `break` — F10 goes red (three sessions race one shared stage).
+// For #10516 drop the identity period from the critic-seat prompt in
+// forge.sh ("slot $SLOT. Wearing" -> "slot $SLOT wearing") — the #10516
+// critic-leg pins go red for all five slots (the witness contract the seat
+// fire just broke: seatLive never saw a live critic fire). Verified by hand.
 // For #7903 three flips, all verified by hand: in scripts/lib/slotlive.mjs
 // drop the `sig.streamPastExit` conjunct from the tap witness — G14/G17b go
 // red (a cleanly finished session's own last gasp would HOLD the lane: every
@@ -91,7 +95,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync, utimesSync, mkdirSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { builderLadder, lanePlan } from './lib/lanes.mjs'
+import { builderLadder, lanePlan, lanePattern } from './lib/lanes.mjs'
 import { LANE_NAMES } from './lib/laneNames.mjs'
 import { laneVerdict, zombieVerdict, deadEvidence } from './lib/lanebusy.mjs'
 import { slotVerdict, slotLive, DEFAULT_STAMP_CAP_MIN, DEFAULT_LOG_CAP_MIN, DEFAULT_STREAM_CAP_MIN } from './lib/slotlive.mjs'
@@ -654,6 +658,32 @@ const board = read('../src/pages/ForgeBoard.jsx'), floor = read('../src/pages/fl
 
 ok(/SLOT=a/.test(forge) && /a\|b\) SLOT=\$a/.test(forge), 'forge.sh parses its slot (default a)')
 ok(forge.includes('THE FORGE on slot $SLOT'), 'forge.sh names the slot in the prompt (identity = pgrep-able)')
+// #10516: the witness contract — EVERY fire a slot starts (builder AND critic
+// seat) must carry "THE FORGE on slot <slot>." in its argv, because warden's
+// lane table, telemetry, the watch supervisor and criticseat's seatLive all
+// pgrep lanePattern(id) = `opencode run.*THE FORGE on slot <slot>\.`. The
+// critic prompt used to read "slot $SLOT wearing …" (no period): seatLive
+// never saw a live critic fire, the WAITING guard failed open, and a mid-fire
+// kick was recorded as if it had started a session. Both prompt templates are
+// extracted from forge.sh's real source, instantiated per slot, and matched
+// against the planner's own lanePattern; the negative control rebuilds the
+// pre-fix critic text (period dropped) and demands it NOT match — the pin has
+// teeth against the exact regression it guards.
+{
+    const promptLines = forge.split('\n').filter((l) => /^\s*PROMPT="You are THE FORGE on slot \$SLOT/.test(l))
+    ok(promptLines.length === 2, `#10516 forge.sh builds exactly two identity prompts (builder + critic seat): found ${promptLines.length}`)
+    const builder = promptLines.find((l) => l.startsWith('PROMPT="')) || ''
+    const critic = promptLines.find((l) => l.startsWith('    PROMPT="')) || ''
+    const inst = (tpl, slot) => tpl.replaceAll('${CRITSQUAD:-?}', 'grind-city').replaceAll('$CRIT', '10457').replaceAll('$SLOT', slot)
+    for (const slot of ['a', 'b', 'c', 'd', 'e']) {
+        const pat = new RegExp(lanePattern(slot))
+        const argv = (tpl) => `opencode run --model omlx/x --auto ${inst(tpl, slot)}`
+        ok(builder && pat.test(argv(builder)), `#10516 slot ${slot}: the builder fire argv matches lanePattern (witness sees it)`)
+        ok(critic && pat.test(argv(critic)), `#10516 slot ${slot}: the critic-seat fire argv matches lanePattern (seatLive sees the seat live)`)
+        const preFix = critic.replace(/slot \$SLOT\./, 'slot $SLOT')
+        ok(!pat.test(argv(preFix)), `#10516 slot ${slot}: the pre-fix critic text (no period) is rejected — the pin fails on the regression`)
+    }
+}
 ok(/5178/.test(forge) && /5173/.test(forge), 'forge.sh: port 5173 slot a, 5178 slot b')
 ok(forge.includes('target-$SLOT') && forge.includes('forge-claim.sh'), 'forge.sh hands over the warden target + claim script')
 

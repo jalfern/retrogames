@@ -52,8 +52,11 @@ colonists claim work off a priority queue and A-star to it.
   `depot + carried + eaten + rotten == start + harvested`. Ore mirrors it
   (`mined == ore + carried`).
 - **Rally resolves from STATE**: `gs.rally && every living dwarf ON the
-  stairs` — the only state that descends. Starvation pulls dwarves off the
-  stairs and back; the chain can't fake it.
+  stairs` — the only state that descends. Rally is absolute: a dwarf on
+  the stairs waits there and pick jobs may not pull it off (#10510 — once
+  farms actually ripened, their priority-2 pick jobs stole dwarves off
+  the stairs and the run timed out with a full larder). Starvation still
+  pulls dwarves off the stairs and back; the chain can't fake it.
 - **Hunger is a clock, and the clock kills**: 8 ticks/unit, 100 to peak,
   40 ticks at peak with an empty depot and a dwarf dies.
 - **A refusal must be SEEN.** Every deny event carries `why,x,y`; the shell

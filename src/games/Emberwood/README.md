@@ -239,6 +239,21 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(QA 2026-12-23, #10504) The margin-skirt silhouettes didn't ring the
+  screen — SHIPPED (#10504 gap 1).** The look page (#7985) calls for a
+  workbench ring around the margin; one circular 26..176 radial budget in
+  `buildSkirt` instead threw the ring out of frame on the tilted perch —
+  the north band projects ~17 units, the side bands ~58, the south wider,
+  so ~4 of 14 silhouettes landed in frame and the margin read as a grainy
+  wash with strays. Per-side budgets (`buildSkirt`, render.js) now ring the
+  band — ~11 of 14 in frame on the perch wood, the snowline still a sparse
+  close ring — while `tb = min(1, (k−1)/1.9)` blends back into #9799's
+  omnidirectional spread as the frame grows, so the phone legs (k ≈ 2.9,
+  margin ~2.9× deeper in every direction) stay byte-identical at tb=1.
+  Cave legs re-shot (spires/boulders ring left/right/south). Still open
+  under #10504: the dusk-amber grade is weak (gap 2), and the pond shore
+  foam reads as dashed picket (gap 3).
+
 - **(scout 2026-12-23, #10484 round 25) The vent rooms' doorstep bit the
   arriving hero before the room could be read — SHIPPED (#10484).** An open
   vent breathes spore once a second at anything inside 22px (`stepVents`), and

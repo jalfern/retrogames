@@ -38,6 +38,13 @@ const COL = {
     [T.PLAINS]: [0.78, 0.7, 0.28], [T.DESERT]: [0.9, 0.78, 0.42], [T.HILLS]: [0.52, 0.46, 0.22],
     [T.MOUNTAIN]: [0.62, 0.62, 0.7],
 }
+// #10517 gap 1: relief heights for the hillshade — a pseudo-elevation per tile
+// (terrain band + seeded noise) so flat biomes still carry landform and the
+// continent stops reading as one flat pastel sheet. Art-only: never read by sim.
+const TERRH = {
+    [T.OCEAN]: 0, [T.COAST]: 0.08, [T.GRASS]: 0.3, [T.PLAINS]: 0.34,
+    [T.DESERT]: 0.28, [T.HILLS]: 0.72, [T.MOUNTAIN]: 1,
+}
 // #5549 art pass: the fog shroud keeps each terrain's hue family. The old shroud
 // painted every unseen land tile the same cold slate, so a turn-2 board read as
 // one featureless grey field — terrain identity only existed after exploration.
@@ -67,13 +74,21 @@ const SHROUD = (() => {
 })()
 
 function hexPrismGeometry(size) {
-    const p = []; const top = []; const bot = []
+    const p = []; const cl = []   // positions + baked vertex shade (#10517 gap 1)
+    const top = []; const bot = []
     for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i); const vx = size * Math.cos(a), vz = size * Math.sin(a); top.push([vx, 1, vz]); bot.push([vx, 0, vz]) }
-    const tri = (a, b, c) => p.push(...a, ...b, ...c)
-    for (let i = 1; i < 5; i++) tri(top[0], top[i + 1], top[i])             // top fan (normals up)
-    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; tri(top[i], bot[j], bot[i]); tri(top[i], top[j], bot[j]) } // walls (normals outward)
+    // #10517 gap 1: the prism carried no per-vertex shade, so every wall met its
+    // neighbour at the same value and the lattice vanished at play scale. The top
+    // fan stays at 1.0; walls get a height ramp (0.9 at the rim → 0.5 at the base)
+    // so each hex reads as a lit crown on a shaded flank — one rim language for
+    // the whole board. Multiplies instanceColor (three.js folds both into vColor);
+    // tops are untouched, so palette, fog grades and the unseenMin floor hold.
+    const tri = (a, b, c, sa, sb, sc) => { p.push(...a, ...b, ...c); cl.push(sa, sa, sa, sb, sb, sb, sc, sc, sc) }
+    for (let i = 1; i < 5; i++) tri(top[0], top[i + 1], top[i], 1, 1, 1)    // top fan (normals up)
+    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; tri(top[i], bot[j], bot[i], 0.9, 0.5, 0.5); tri(top[i], top[j], bot[j], 0.9, 0.9, 0.5) } // walls (normals outward)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3))
     // #6679 art pass: planar (x,z) UVs so the shared grain texture can speak on
     // every face — the prism had no uv attribute at all, so any map was dead.
     const uv = []
@@ -529,7 +544,7 @@ export function createView(gs) {
 
     // ---- terrain: instanced hex prism, per-instance colour ----
     const count = W * RH
-    const hexMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.92, metalness: 0.02, map: grainTexture() })
+    const hexMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.92, metalness: 0.02, map: grainTexture(), vertexColors: true })   // #10517 gap 1: vertexColors carries the baked rim shade
     const hexes = new THREE.InstancedMesh(hexPrismGeometry(0.985), hexMat, count)
     hexes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3)
     hexes.frustumCulled = false
@@ -717,6 +732,23 @@ export function updateView(view, gs, extra = {}) {
         }
         return g
     })())
+    // #10517 gap 1: hillshade. Pseudo-elevation per tile (TERRH band + seeded
+    // noise), cached once like the grain; each explored land tile is lit by one
+    // northwest sun — slopes rising to the east/south catch the light, slopes
+    // falling away from it dim. The continent stops reading as one flat pastel
+    // sheet: every biome carries landform, hills and mountains read as mass.
+    // Ocean/coast stay flat (water has no relief) and the shroud is never
+    // touched, so the unseenMin floor and the fog grades hold. Art-only: the
+    // sim never reads colours.
+    const elev = view._elev || (view._elev = (() => {
+        const e = new Float32Array(gs.tiles.length)
+        for (let i = 0; i < e.length; i++) {
+            const c = i % CFG.W, r = (i - c) / CFG.W
+            e[i] = TERRH[gs.tiles[i].terr] + (hash2(c, r, 5) - 0.5) * 0.22
+        }
+        return e
+    })())
+    const E = (c, r) => (c < 0 || c >= CFG.W || r < 0 || r >= CFG.H ? 0 : elev[r * CFG.W + c])
     let hz = 0   // #2075 probe: how many sea tiles carried the horizon tint last frame
     for (let i = 0; i < gs.tiles.length; i++) {
         const tl = gs.tiles[i]
@@ -737,6 +769,12 @@ export function updateView(view, gs, extra = {}) {
         } else {
             const g0 = grain[i]
             col.setRGB(base[0] * k * g0, base[1] * k * g0, base[2] * k * g0)
+            // #10517 gap 1: hillshade — one northwest light, slopes read as landform
+            if (tl.terr !== T.OCEAN && tl.terr !== T.COAST) {
+                const c0 = i % CFG.W, r0 = (i - c0) / CFG.W
+                const sh = 1 + 0.5 * ((E(c0 + 1, r0) - E(c0 - 1, r0)) + (E(c0, r0 + 1) - E(c0, r0 - 1)))
+                col.multiplyScalar(Math.min(1.14, Math.max(0.84, sh)))
+            }
             const owner = tl.owner
             if (owner >= 0) {
                 // #7621 gap 2: the hue-preserving owner cast. The old flat RGB lerp
