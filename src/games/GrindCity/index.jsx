@@ -3368,7 +3368,21 @@ const GrindCityGame = () => {
                 // #3941 slice 11: doing the beat retires the lesson (coach)
                 if (e === 'ollie') { markBeat('ollie'); demoMark('ollie'); loopSeen.ollie = 1 }
                 else if (e === 'grab') { markBeat('grab'); demoMark('grab'); loopSeen.grab = 1 }
-                else if (e.startsWith('bail')) { loopSeen = {} }   // a broken line re-signs from scratch (slice 25)
+                else if (e.startsWith('bail')) {
+                    loopSeen = {}   // a broken line re-signs from scratch (slice 25)
+                    // #10563 — THE DUST SKIRT: the ground takes the rider with a
+                    // flick of dust off the crash point, the premium the clock just
+                    // paid setting its size — a plaza slam (fall:0) is a modest puff,
+                    // a roof wash (fall:67) throws a full skirt. fallRk is stamped on
+                    // the state before this event fires (sim.js bail()); the throw
+                    // mirrors the landing idiom — dust kicked back along the heading —
+                    // and rides the world clock, so the frozen-frame door holds: a
+                    // re-fire throws nothing new. The kit save emits 'save' and stays
+                    // clean — the helmet absorbs the slam whole.
+                    const hxb = Math.cos(vst.heading), hzb = Math.sin(vst.heading)
+                    const bpw = 0.7 + (vst.fallRk || 0) / 30
+                    dust(fx.dust, vst.x, vst.y + 0.02, vst.z, -hxb, -hzb, bpw)
+                }
                 // #4080 item 4: a manual started — live retires its lesson, and
                 // in the MANUAL loop the local just demonstrated the beat too.
                 // (Grind earns its demo on the pad poll in simTick — the verb

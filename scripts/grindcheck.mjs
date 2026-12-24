@@ -138,7 +138,16 @@ const YIELD_TIE_EPS = 1e-6
 // of nightly 48694514221 were an unlisted ./puddles.js import). Sites that
 // need more than this (extra rewrites, per-family maps) keep their own.
 const GC_DIR = new URL('../src/games/GrindCity/', import.meta.url).href
-const rerootImports = (src) => src.replace(/from '\.\/([\w-]+\.js)'/g, (_m, f) => `from '${GC_DIR}${f}'`)
+// #10563 — art.js also wears a bare three SUBPATH import (#9256's mergeGeometries,
+// 2026-12-20): a data: module has no base scheme to resolve it against, so every
+// art.js data-URL mutant died on it at link time — and the anchor guard does not
+// watch regex plants, so the death read as a clean red for days. File URLs are
+// hierarchical and resolve from any base; the subpath lands on the real file.
+const NM_DIR = new URL('../node_modules/', import.meta.url).href
+const rerootImports = (src) => src
+    .replace(/from '\.\/([\w-]+\.js)'/g, (_m, f) => `from '${GC_DIR}${f}'`)
+    .replace(/from 'three\/examples\/jsm\/utils\/BufferGeometryUtils\.js'/g,
+        `from '${NM_DIR}three/examples/jsm/utils/BufferGeometryUtils.js'`)
 
 // --mutate [rule] breaks one load-bearing rule; the check MUST go red.
 // Bare --mutate (nightly form, #601) runs every rule in fresh children.
@@ -305,7 +314,8 @@ if (MUTI > -1 && !MUT) {
         'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute',
         'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire',
         'copingverbs', 'lot-link', 'quarry-link', 'quarry-link-south', 'commons-link', 'terminal-link',
-        'fliquiet', 'floatquiet', 'civildrop', 'parkbedflat']
+        'fliquiet', 'floatquiet', 'civildrop', 'parkbedflat',
+        'popbeat', 'gleanexit', 'deckrecoil', 'baildust']
     const survived = []
     const crashed = []
     const anchored = []
@@ -9434,7 +9444,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     if (MUT === 'sealamnesia') cab25 = cab25.replace('loopSeen = {}; loopSealT = 0   // slice 25: every loop gets a fresh seal card', '')
     ok('#3941 slice 25 cabinet wiring: the seal resets with every loop, clears on a bail, signs on all seven (slice 30 grew the card), speaks the line and wears it on the card',
         /loopSeen = \{\}; loopSealT = 0/.test(cab25)
-        && /e\.startsWith\('bail'\)\) \{ loopSeen = \{\} \}/.test(cab25)
+        // #10563 re-anchor: the bail branch grew the dust skirt inside it — the
+        // seal's clear still rides the branch head, now across the opening brace
+        && /e\.startsWith\('bail'\)\) \{\s*loopSeen = \{\}/.test(cab25)
         && /DEMO_BEATS\.every\(\(id\) => loopSeen\[id\] === 1\)/.test(cab25)
         && /ALL SEVEN IN ONE LINE — YOUR TURN/.test(cab25)
         && /ONE LINE · ALL SEVEN ✓/.test(cab25)
@@ -31702,17 +31714,20 @@ const WORDS62 = {
 // ── #10563 — rider grammar: pop beat, deck landing recoil, grind exit lean ──
 // The rider had four silent exits: air entry (the pop — the sim is silent
 // there), touchdown (the rider squashed, the trucks did not), grind exit (the
-// rail lean snapped away with the base key) and… the sim's bail already
-// throws dust; the grammar's third surface is the EASED LEAN, not a fourth
-// throw. All three channels are presentation-only, stepped in the cabinet on
-// the world clock (read = commit, the #7780 discipline — pure functions of
-// the tick sequence) and forwarded as ONE mutated buffer through poseSkater's
-// 13th argument. sim.js hears zero bytes: pins, save schema and RUN_V frozen.
+// rail lean snapped away with the base key) and the bail (camShake and a
+// voice — but not one particle: the landing dust only answers land:, and a
+// rail wash emits no land:). Three pose channels are presentation-only,
+// stepped in the cabinet on the world clock (read = commit, the #7780
+// discipline — pure functions of the tick sequence) and forwarded as ONE
+// mutated buffer through poseSkater's 13th argument; the fourth — the dust
+// skirt — is the cabinet's own throw off the crash point, sized by the fall
+// premium the clock just paid. sim.js hears zero bytes: pins, save schema
+// and RUN_V frozen.
 // null poseFx (the default: ghosts, fake rigs, every old caller, every save)
 // writes nothing — the pre-10563 pose is byte-exact and the hygiene laws
 // never see a byte. Prove-red: MUT popbeat zeroes the pop kick, gleanexit
 // zeroes the group-tilt surface of the exit lean, deckrecoil zeroes the nose
-// dip — each kills its runtime law below.
+// dip, baildust zeroes the skirt's power — each kills its law below.
 {
     const artRaw10563 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const cabRaw10563 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
@@ -31834,6 +31849,16 @@ const WORDS62 = {
             && rC.trucks[1].pivot.position.y === rA.trucks[1].pivot.position.y
             && rC.deck.rotation.z === rA.deck.rotation.z)
     }
+    // the fourth surface is the cabinet's own: the bail's dust skirt. The law
+    // reads the MUT-aware copy — a disk read would pass pristine under mutation
+    // and the tooth would lie. baildust zeroes the power expression.
+    const cabMut10563 = MUT === 'baildust'
+        ? cabRaw10563.replace('const bpw = 0.7 + (vst.fallRk || 0) / 30', 'const bpw = 0')
+        : cabRaw10563
+    ok('#10563 the bail throws its dust skirt: the crash tick kicks dust back along the heading off the crash point (the landing idiom) inside the bail branch beside the loop re-sign, sized by the fall premium the clock just paid — 0.7 at a plaza slam (fall:0), ~2.9 at the roof’s 67 (the dust pool’s own power→count/velocity curve caps the skirt); the throw reads fallRk off the visible state (the replay’s own stamp in replay mode), and the skirt stays cabinet-side — sim.js hears no byte of it',
+        /else if \(e\.startsWith\('bail'\)\) \{\s*loopSeen = \{\}[\s\S]*?const hxb = Math\.cos\(vst\.heading\), hzb = Math\.sin\(vst\.heading\)\s*const bpw = 0\.7 \+ \(vst\.fallRk \|\| 0\) \/ 30\s*dust\(fx\.dust, vst\.x, vst\.y \+ 0\.02, vst\.z, -hxb, -hzb, bpw\)\s*\}/.test(cabMut10563)
+        && (cabMut10563.match(/dust\(fx\.dust, vst\.x, vst\.y \+ 0\.02, vst\.z, -hxb, -hzb, bpw\)/g) || []).length === 1
+        && !/hxb|hzb|bpw/.test(simRaw10563))
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
