@@ -655,11 +655,17 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled
 // it). Returns { game: <slug>, dir, squadScout: true } or null when the lane
 // is on no squad — the caller (idle-kick.mjs --lane) checks shelf dryness
 // first: this stage fires only for a dry shelf.
-export function squadScoutStage(squads, lane, shelf) {
+export function squadScoutStage(squads, lane, shelf, pending = {}) {
     const mine = (squads || []).find((s) => (s.lanes || []).includes(lane))
     if (!mine) return null
     const entry = (shelf || []).find((g) => squadMatch(g, mine.game))
-    return { game: mine.game, dir: entry ? entry.dir : '', squadScout: true }
+    // #10647: the squad's own game already answered as SCOUT (a fresh
+    // pending marker) falls through to null, so the lane takes the regular
+    // ladder instead of scouting the same game twice. An off-registry squad
+    // resolves dir '' — never treated as pending, nothing to dedupe on.
+    const dir = entry ? entry.dir : ''
+    if (dir && scoutPendingFresh(pending, dir)) return null
+    return { game: mine.game, dir, squadScout: true }
 }
 
 // ---- the scouting stage (#7294, Jon 2026-12-14) --------------------------
@@ -694,10 +700,32 @@ export function squadScoutStage(squads, lane, shelf) {
 // game, not a gap; when this stage fires the written list is empty by
 // definition). heldDirs: dirs another lane is inside (building /
 // building-qa titles). settled: parsed scripts/settled.json entries.
-// scoutLog: parsed scripts/scout-log.json. Returns { game, dir, scout: true }
-// — or null when EVERY candidate is held by a live lane or declined by
-// Jon's list: the lone legal NONE (#7294 Done-when — "never NONE, unless
-// every unlisted game is held by a live lane").
+// scoutLog: parsed scripts/scout-log.json. pending: parsed
+// $LOG_DIR/scout-pending.json — { "<Dir>": { slot, ts } }, the marker
+// idle-kick stamps when it answers SCOUT <GAME>, so two parallel lanes three
+// minutes apart do not both get the same game (#10647). Entries older than
+// SCOUT_PENDING_TTL_MS are ignored (fail-open, both directions).
+// Returns { game, dir, scout: true } — or null when EVERY candidate is held
+// by a live lane, declined by Jon's list, or already scouted-pending: the
+// lone legal NONE (#7294 Done-when — "never NONE, unless every unlisted game
+// is held by a live lane" or pending in flight).
+
+// #10647: pending-scout markers live in the warden's $LOG_DIR
+// (scout-pending.json, keyed by registry dir — machine-local, never a repo
+// file: the warden checks out origin/main and a locally-written tracked file
+// would conflict). Shape { "<Dir>": { slot, ts } }. A marker older than one
+// scout round (3h) is ignored: a stale marker must not dry the shelf, and a
+// crashed session's marker expires on its own. TTL only — a scout-log commit
+// never clears a marker, so rotation cannot re-pick a just-scouted game.
+export const SCOUT_PENDING_TTL_MS = 3 * 3600 * 1000
+
+export function scoutPendingFresh(pending, dir, now = Date.now()) {
+    if (!dir) return false
+    const e = pending && typeof pending === 'object' ? pending[dir] : null
+    if (!e || typeof e !== 'object') return false
+    const t = typeof e.ts === 'string' ? Date.parse(e.ts) : Number(e.ts)
+    return Number.isFinite(t) && now - t < SCOUT_PENDING_TTL_MS
+}
 
 // Jon's scouting order (#7294): the flagships he named, in the order he
 // named them, then the FLAGSHIPS list (#841, extended by #2795) deduped
@@ -709,7 +737,7 @@ export const SCOUT_ORDER = (() => {
     return out
 })()
 
-export function scoutStage({ games = [], heldDirs = [], settled = [], scoutLog = {}, squadGames = [] } = {}) {
+export function scoutStage({ games = [], heldDirs = [], settled = [], scoutLog = {}, squadGames = [], pending = {} } = {}) {
     const held = new Set(heldDirs.map(norm))
     // -1 = never scouted (or an unreadable entry): older than any real
     // timestamp, and -1 - -1 = 0 keeps the comparator total (a -Infinity
@@ -721,12 +749,15 @@ export function scoutStage({ games = [], heldDirs = [], settled = [], scoutLog =
     }
     // A candidate is scoutable when no lane is inside it, it is not a demo,
     // Jon's list does not decline it (#7248 — every name form it carries,
-    // same law as weakestStage), and no squad owns it (#7557 — a squad's
-    // game is scouted by the squad, never by a lane outside the fence).
+    // same law as weakestStage), no squad owns it (#7557 — a squad's
+    // game is scouted by the squad, never by a lane outside the fence),
+    // and no lane was answered SCOUT for it moments ago (#10647 — a fresh
+    // pending marker; an expired one reads as scoutable again).
     const scoutable = (g) => !held.has(norm(g.dir))
         && !/^demos?\b/i.test(g.label || dirWords(g.dir))
         && !listState([g.label, g.dir, dirWords(g.dir)], settled)
         && !squadGames.some((s) => squadMatch(g, s))
+        && !scoutPendingFresh(pending, g.dir)
     const tier1 = []
     const taken = new Set()
     for (const w of SCOUT_ORDER) {
