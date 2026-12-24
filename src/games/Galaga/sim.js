@@ -36,6 +36,14 @@ export const CFG = {
     divePerKill: 2,
     divePerWave: 8,
     diveMin: 42,
+    // THE HIVE GROWS (Namco 1981: "the number of attackers coming at you at
+    // any one time ... is gradually increased"): the simultaneous-diver cap
+    // climbs with the climbing convoy counter — capBase through the first
+    // rungs, one more every capEvery stages, never past capMax (gap
+    // Galaga#0, #10889). periodFor tightens the turns; this widens the sky.
+    capBase: 2,
+    capEvery: 4,
+    capMax: 4,
     escortPeriod: 64,
     beamPeriod: 700,
     beamOff: false,
@@ -162,22 +170,35 @@ export function decide(gs, e) {
         return null
     }
 
-    // RULE 3 — the dive roster: ONE committed diver at a time (the tree
-    // hands out turns via gs.nextDiveAt — per-enemy modulo was a swarm
-    // flood no pilot could read), and never while a captive leads the
-    // formation (that is the rescue window Rule 1 opens).
+    // RULE 3 — the dive roster: the tree hands out turns via gs.nextDiveAt
+    // (per-enemy modulo was a swarm flood no pilot could read), never while
+    // a captive leads the formation (that is the rescue window Rule 1
+    // opens), and never more than capFor(gs) divers in the sky at once.
     if (e.kind === 'flag' || e.kind === 'captive') return null
     if (hasCaptive(gs)) return null
     if (t >= gs.nextDiveAt) {
-        // the hive commits AT MOST two fighters at a time (classic pairs):
-        // three divers plus their bullets is a pincer with no readable
-        // answer, and a pincer with no answer is not a game
-        if (gs.enemies.filter((en) => en.state === 'dive').length >= 2) return null
+        // THE HIVE GROWS (Namco 1981: "the number of attackers coming at
+        // you at any one time ... is gradually increased"): the cap climbs
+        // with the climbing convoy counter — 2 through the first loop, 3
+        // from stage 5, 4 from stage 9. Commits stay spaced by periodFor,
+        // so a higher cap is never a flood: the turns keep their distance
+        // and the pincer keeps its readable answer — the sky just holds
+        // more of it.
+        if (gs.enemies.filter((en) => en.state === 'dive').length >= capFor(gs)) return null
         const cands = gs.enemies.filter((en) => en.state === 'hold' && en.kind !== 'flag' && en.kind !== 'captive')
         const rot = cands.filter((en) => en.col >= gs.nextCol)
         const pick = (rot.length ? rot : cands)[0]
         if (pick && pick.id === e.id) {
-            const path = e.kind === 'boss' ? (e.col % 2 ? 'zig' : 'loop') : (e.col % 2 ? 'zig' : 'swoop')
+            // at the TOP RUNG the circling pattern leaves the boss tier:
+            // even-column Butterflies fly the loop too — the original's
+            // "circling up from behind" (crossfire comes from the column
+            // rotation; corner traps stay out by the wall-column rule).
+            // Scoped to the Butterfly tier: the Bee's swoop is the Bee's
+            // run at every stage.
+            const circling = e.kind === 'butterfly' && capFor(gs) >= CFG.capMax
+            const path = e.kind === 'boss' ? (e.col % 2 ? 'zig' : 'loop')
+                : e.col % 2 ? 'zig'
+                    : circling ? 'loop' : 'swoop'
             return { type: 'dive', path, dir: colX(e.col) < W / 2 ? 1 : -1 }
         }
     }
@@ -222,6 +243,13 @@ function commit(gs, e, act) {
 // the dive clock ramps on the CLIMBING convoy counter, so the pressure keeps
 // building past the first loop (stage 1 ramps exactly as wave 0 always did)
 const periodFor = (gs) => Math.max(CFG.diveMin, CFG.diveBase - gs.kills * CFG.divePerKill - (gs.stage - 1) * CFG.divePerWave)
+
+// THE HIVE GROWS (gap Galaga#0, #10889): the other half of the ramp —
+// periodFor tightens the turns, capFor widens the sky. The cap is the
+// arcade's "attackers ... gradually increased": 2 through the first loop,
+// +1 every capEvery stages, capped at capMax. Pure function of gs.stage,
+// so the harness can interrogate the ladder without flying a run.
+export const capFor = (gs) => Math.min(CFG.capMax, CFG.capBase + Math.floor((gs.stage - 1) / CFG.capEvery))
 
 function killEnemy(gs, e) {
     const diving = e.state === 'dive' || e.state === 'beam'

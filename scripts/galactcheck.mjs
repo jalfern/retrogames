@@ -10,7 +10,12 @@
 //   npm run galactcheck -- --mutate   # re-break the load-bearing rules;
 //                                     # a surviving mutant means a check
 //                                     # stopped touching the code
-import { makeGame, step, decide, CFG, stateHash } from '../src/games/Galaga/sim.js'
+//
+// The roster cap's climb is pinned too (gap Galaga#0, #10889): the ladder
+// (2 → 3 → 4), a real stage-5 sky that holds exactly three and a stage-9
+// sky that fills to capMax, the Butterfly's loop at the top rung, and a
+// capEvery=inf mutant that must flatten the climb.
+import { makeGame, step, decide, CFG, stateHash, capFor } from '../src/games/Galaga/sim.js'
 import { REGISTRY, resolvePath, MAX_STEP, W, H } from '../src/games/Galaga/paths.js'
 import { plan } from '../src/games/Galaga/planner.js'
 import { WAVES, colX, rowY } from '../src/games/Galaga/waves.js'
@@ -123,6 +128,91 @@ section('THE CONVOY LOOP (the arcade never ended — #10716)')
     ok(g.stage > WAVES.length, `stage counter ${g.stage} did not climb past the script count — the loop is still a fixed three-stage diorama`)
 }
 
+// THE HIVE GROWS helper: ride the REAL convoy path to the requested stage
+// (timeout -> clear -> stage++ -> startStage, the same transitions a live
+// run lives through — the sky never empties by itself, the timer ends the
+// stage), then hunt the shelf (kills at the cadence floor: periodFor sits
+// on diveMin, so commits land every 42 ticks against 80-88-tick paths) and
+// stand in a sky that WILL shoot back. The roster cap's climb, observed.
+const climb = (stage) => {
+    const g = makeGame(0)
+    for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+    while (g.stage < stage) {
+        g.timeLeft = 1 // the real timeout ends the stage — no cheats on the climb
+        let landed = false
+        for (let t = 0; t < 400; t++) {
+            step(g, {})
+            if (g.phase === 'play') { landed = true; break }
+        }
+        if (!landed) break // banner/pending never cleared — the assertions below fail loudly
+    }
+    g.kills = 60 // a real late run has hunted the shelf; the cadence sits at its floor
+    g.beamUsed = true // isolate the roster rule: no beam, no captive, no rescue lock
+    let peak = 0
+    for (let t = 0; t < 2600 && !g.end && g.phase === 'play'; t++) {
+        g.player.invuln = 30 // the dummy stands still; the swarm WILL shoot at it
+        step(g, {})
+        peak = Math.max(peak, g.enemies.filter((e) => e.state === 'dive').length)
+    }
+    return { peak, stage: g.stage }
+}
+
+// the circling rule, white-box: the live rotation hands turns to whichever
+// tier's columns come up first, so WHO dives on a given tick is the wave's
+// business — this pins the PATH the tree picks for a slot, one enemy at a
+// time (the same synthetic-enemy pattern the captive pins use).
+const circler = (stage, kind = 'butterfly') => {
+    const g = makeGame(0)
+    for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+    g.stage = stage
+    g.kills = 60
+    g.beamUsed = true
+    // one even-column fighter, alone in the sky: nothing else can take the turn
+    g.enemies = [{ id: 'x-slot', kind, col: 4, row: 2, hp: 1, state: 'hold', x: 113, y: 116, uT: 0, path: null, fired: false, base: { x: 113, y: 116 } }]
+    g.nextDiveAt = 0
+    g.nextCol = 0
+    return decide(g, g.enemies[0])
+}
+
+// ---------------------------------------------------------- the hive grows ----
+section('THE HIVE GROWS (the roster cap climbs with the convoy counter — gap Galaga#0, #10889)')
+{
+    // the ladder: 2 divers through the first loop, 3 from stage 5, 4 from
+    // stage 9, capped at capMax — the arcade's "attackers ... gradually
+    // increased", and the first loop's feel is untouched
+    ok(capFor({ stage: 1 }) === 2 && capFor({ stage: 4 }) === 2,
+        `the first loop's cap is not 2: stage1=${capFor({ stage: 1 })} stage4=${capFor({ stage: 4 })}`)
+    ok(capFor({ stage: 5 }) === 3 && capFor({ stage: 8 }) === 3,
+        `the second rung is not 3: stage5=${capFor({ stage: 5 })} stage8=${capFor({ stage: 8 })}`)
+    ok(capFor({ stage: 9 }) === CFG.capMax && capFor({ stage: 40 }) === CFG.capMax,
+        `the top rung is not ${CFG.capMax}: stage9=${capFor({ stage: 9 })} stage40=${capFor({ stage: 40 })}`)
+
+    // the climb is REAL, not a number on a wall: a hunted stage-5 sky holds
+    // exactly three divers (the second rung, capped); the stage-9 sky fills
+    // to capMax — the hive grows past the first loop's two, all the way up
+    const r5 = climb(5)
+    ok(r5.stage === 5, `the stage-5 climb landed on stage ${r5.stage}`)
+    ok(r5.peak >= 3, `stage 5 peak ${r5.peak} — the second rung never materialised (cap ${capFor({ stage: 5 })})`)
+    ok(r5.peak <= 3, `stage 5 peak ${r5.peak} blew past the cap of 3 — the hive overcommitted`)
+    const r9 = climb(9)
+    ok(r9.stage === 9, `the stage-9 climb landed on stage ${r9.stage}`)
+    ok(r9.peak >= CFG.capMax, `stage 9 peak ${r9.peak} — the top rung never materialised (cap ${CFG.capMax})`)
+    ok(r9.peak <= CFG.capMax, `stage 9 peak ${r9.peak} blew past capMax ${CFG.capMax}`)
+
+    // and the top rung's extra sky is the CIRCLING pattern, not a flood:
+    // the even-column Butterfly flies the loop up there, the swoop down
+    // here, and the Bee keeps its swoop at every stage
+    const top = circler(9)
+    ok(top && top.type === 'dive' && top.path === 'loop',
+        `the top rung's even-column Butterfly flew '${top && top.path}' — the circling pattern never left the boss tier`)
+    const low = circler(5)
+    ok(low && low.type === 'dive' && low.path === 'swoop',
+        `stage 5's even-column Butterfly flew '${low && low.path}' — the swoop came back before the top rung`)
+    const bee = circler(10, 'bee')
+    ok(bee && bee.type === 'dive' && bee.path === 'swoop',
+        `the stage-10 Bee flew '${bee && bee.path}' — the circling rule leaked out of the Butterfly tier`)
+}
+
 // ------------------------------------------------------------- behavior tree pins ----
 section('BEHAVIOR TREE (rule order is the law)')
 {
@@ -145,7 +235,9 @@ section('BEHAVIOR TREE (rule order is the law)')
     for (let k = 0; k < CFG.escortPeriod * 4 && CFG.diveMin < 1e8; k++) { g2.pt++; if (decide(g2, beeLocked)) { anyBeeDived = true; break } }
     ok(!anyBeeDived, 'a formation bee dove while a captive held the stage — Rule 1 priority is dead')
 
-    // at most two divers share the sky
+    // the hive never overcommits: the peak stays within the CURRENT stage's
+    // cap (this dummy run lives in the first-loop era, where the cap is 2;
+    // the cap only climbs from stage 5 — pinned in THE HIVE GROWS below)
     const g3 = makeGame(1)
     let peak = 0
     for (let t = 0; t < 3000 && !g3.end && g3.phase !== 'banner'; t++) step(g3, {})
@@ -155,7 +247,7 @@ section('BEHAVIOR TREE (rule order is the law)')
         peak = Math.max(peak, g3.enemies.filter((e) => e.state === 'dive').length)
         if (g3.end) break
     }
-    ok(peak <= 2, `peak ${peak} simultaneous divers — the hive overcommitted (cap is 2)`)
+    ok(peak <= capFor(g3), `peak ${peak} simultaneous divers at stage ${g3.stage} — the hive overcommitted (cap is ${capFor(g3)})`)
 
     // the tractor beam: fires, carries, and never a second time per stage
     const g4 = makeGame(1)
@@ -655,6 +747,12 @@ if (MUT) {
         () => shootSpec({ kind: 'butterfly', col: 7, row: 2 }, false).pts === 80)
     tryMut('scoreDive.boss=450 (the old dive rung comes back)', { scoreDive: { ...CFG.scoreDive, boss: 450 } },
         () => shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2 }, true).pts === 400)
+    // --- THE HIVE GROWS: a flattened climb must leave the live sky flat;
+    // a starved first loop must show up on the ladder the pins read
+    tryMut('capEvery=inf (the cap never climbs)', { capEvery: 1e9 },
+        () => climb(9).peak >= 3)
+    tryMut('capBase=1 (the first loop starves to one diver)', { capBase: 1 },
+        () => capFor({ stage: 1 }) === 2)
 }
 
 console.log(`\ngalactcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
