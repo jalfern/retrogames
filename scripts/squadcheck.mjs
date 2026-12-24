@@ -857,8 +857,17 @@ writeFileSync(join(ctxStore, 'squad.json'), JSON.stringify({
     passCount: 10, lastPass: '2026-12-22T00:00:00Z',
 }) + '\n');
 writeFileSync(join(ctxStore, 'issues.json'), JSON.stringify({ next: 9001, issues: [] }) + '\n');
+// #10839: the fixture owns source 3. The live GrindCity README legitimately
+// grows OPEN honest-gap bullets as a scout logs them (that is the digest's
+// job — show them to the next pass), so a selftest that asserted silence
+// against the LIVE readme rode on repo state and reddened on a shipped fix.
+// The fixture README's only bullets are DECLINED forms (struck-through,
+// SHIPPED (#N)), so parseGaps reads an empty list through the real parser
+// and the silence law is proven on controlled state.
+const ctxReadme = join(ctxDir, 'fixture-game-README.md');
+writeFileSync(ctxReadme, '# Fixture game\n\n## Honest gaps\n\n- ~~**A struck gap (#1234): it shipped.**~~\n- **SHIPPED (#5678) — documented work, declined by the #7870 law.**\n');
 const ctx = spawnSync(process.execPath,
-    [join(ROOT, 'scripts', 'director.mjs'), 'context', '--game', 'grind-city', '--store', ctxDir, '--issues'],
+    [join(ROOT, 'scripts', 'director.mjs'), 'context', '--game', 'grind-city', '--store', ctxDir, '--issues', '--readme', ctxReadme],
     { encoding: 'utf8', env: { ...process.env, HOME: ctxDir } }); // HOME redirected: no reference set exists here
 ok(ctx.status === 0, `context exits 0 on a squad with no reference set (never fatal) — got ${ctx.status}: ${String(ctx.stderr).slice(0, 200)}`);
 const ctxOut = ctx.stdout || '';
