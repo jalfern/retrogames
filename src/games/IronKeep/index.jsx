@@ -439,8 +439,10 @@ const IronKeepGame = () => {
             e.awake = true
             if (e.hp <= 0) {
                 e.state = 'dead'; e.t = 0; e.sink = 0
-                kills++
-                score += e.score
+                // The attract diorama's deaths are a show, not a run: the
+                // title HUD keeps its static tally (#10799). The run resets
+                // through loadLevel(0,false) anyway.
+                if (mode !== 'attract') { kills++; score += e.score }
                 sfx('kill', Math.max(0.25, 1 - Math.hypot(e.x - px, e.y - py) / 14))
                 spawnParts(e.x, e.y, 0.4, 7, 'blood', 1.6)
                 if (e.kind === 'boss') { shake = Math.max(shake, 7); say('THE WARDEN FALLS'); sfx('power') }
