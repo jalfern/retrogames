@@ -17703,3 +17703,46 @@ clear letter in table order and reddened the five-post row at (0,0) and
 
 **HONEST GAPS.** None opened — slice 56's letter-legs bullet is struck
 above; the list's z-alone corridor residual stands unchanged.
+
+## THE FINGERPOST CARRIES ITS STORY (#10635 — the prop-faces law: squad slice, look · line, lane c)
+
+The shelf's signpost — and the code-drawn kit's sign before the swap — wore
+blank arms (park kit, the GLB) or a blank bulb-glow face strip (street
+fallback): signage with no words, the same dead read #10512 slice 3 took off
+the shopfront bands. #10635's law: **every prop face that reads as a sign
+either carries its story or stops reading as a sign.** This is the slice that
+walks the law through the kit:
+
+- **The board.** `addFingerLegend(grp, i)` in `art.js` rides a painted-wood
+  legend across both arms at arm height (y 1.68, 2.1 × 0.78 m core + two
+  back-to-back legend planes so neither side reads mirrored text) on every
+  kit sign anchor — street line, roadside, the parks' kit — at the swap, so
+  the face the player reads is a word, not blank wood. The word is one
+  hash-pick per anchor from `FINGER_WORDS` (EAST, DOCKS, PLAZA, LOOP, LINE,
+  PARK, BOWL, YARDS, HALL, GATE, COAST, RAIL — this city's own places;
+  nothing copied, no real brands), the same designed-not-scattered law as the
+  kit tables: deterministic, replays stay byte-exact. One canvas per word,
+  cached in a Map — the shelf stays under its ratchet.
+- **The street fallback.** The code-drawn sign's blank `bulbMat` face strip
+  wears the same legend map (the strip is 0.03 deep, so the map's side faces
+  never read) — the law holds offline as well as on the swap.
+- **The lightbox edges.** `lightboxTex`'s glyph dashes are gone: an edge that
+  reads as fake text is signage with no story. The band's non-legend faces now
+  read as what they are — the side of a lit box: warm core, dark frame.
+
+**Measured, not claimed.** A scene probe at the frozen v0 stream's ticks
+counted the five stage-0 sign anchors carrying board cores + legend planes
+(visible, in-frustum; a rayAt from the game camera lands on the core at
+(-4.1, 1.7, -17.6) and (0.9, 1.7, -14.8)), and the `line` run's mark window
+(ticks 694-1023) walks away from every anchor — the pair-leg on the named
+run reads the plaza's own ground, so the change is judged on the scene
+measurement plus the sheet's shopfront bands, which the dashes removal also
+touches. grindcheck ALL GREEN (the sim is untouched: renderer-only, zero sim
+bytes).
+
+**HONEST GAPS.** One residual, fallback-only: the PARK kit's code-drawn sign
+(the two blank wooden arms at `art.js`'s park sign branch) keeps its blank
+arms while the GLB fetch fails — the shipped path rides the board above; the
+offline fallback's arms are the next pass's. The marquee's stretched word on
+its sliver sides stands (documented intent: the edge reads as the board's
+edge from anywhere in the plaza).
