@@ -30688,7 +30688,7 @@ const WORDS62 = {
     })
     const prevDoc9105 = globalThis.document
     Object.defineProperty(globalThis, 'document', {
-        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9105 }) },
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9105 }), createElementNS: () => ({ addEventListener() {}, removeEventListener() {} }) },
         configurable: true, writable: true,
     })
     const THREE9105 = await import('three')
@@ -30775,7 +30775,7 @@ const WORDS62 = {
     })
     const prevDoc9140 = globalThis.document
     Object.defineProperty(globalThis, 'document', {
-        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9140 }) },
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9140 }), createElementNS: () => ({ addEventListener() {}, removeEventListener() {} }) },
         configurable: true, writable: true,
     })
     const THREE9140 = await import('three')
@@ -30866,7 +30866,7 @@ const WORDS62 = {
     })
     const prevDoc9169 = globalThis.document
     Object.defineProperty(globalThis, 'document', {
-        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9169 }) },
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9169 }), createElementNS: () => ({ addEventListener() {}, removeEventListener() {} }) },
         configurable: true, writable: true,
     })
     const THREE9169 = await import('three')
@@ -30966,7 +30966,7 @@ const WORDS62 = {
     })
     const prevDoc9160 = globalThis.document
     Object.defineProperty(globalThis, 'document', {
-        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9160 }) },
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9160 }), createElementNS: () => ({ addEventListener() {}, removeEventListener() {} }) },
         configurable: true, writable: true,
     })
     const THREE9160 = await import('three')
@@ -31074,7 +31074,7 @@ const WORDS62 = {
     })
     const prevDoc9204 = globalThis.document
     Object.defineProperty(globalThis, 'document', {
-        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9204 }) },
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9204 }), createElementNS: () => ({ addEventListener() {}, removeEventListener() {} }) },
         configurable: true, writable: true,
     })
     const THREE9204 = await import('three')
@@ -31245,7 +31245,7 @@ const WORDS62 = {
     })
     const prevDoc10512 = globalThis.document
     Object.defineProperty(globalThis, 'document', {
-        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx10512 }) },
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx10512 }), createElementNS: () => ({ addEventListener() {}, removeEventListener() {} }) },
         configurable: true, writable: true,
     })
     const AMB10512 = await import('../src/games/GrindCity/ambience.js')
@@ -31347,7 +31347,7 @@ const WORDS62 = {
     })
     const prevDoc9513 = globalThis.document
     Object.defineProperty(globalThis, 'document', {
-        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9513 }) },
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9513 }), createElementNS: () => ({ addEventListener() {}, removeEventListener() {} }) },
         configurable: true, writable: true,
     })
     const THREE9513 = await import('three')
