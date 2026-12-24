@@ -6850,13 +6850,18 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             slice 13 made it live: the demo chip names each beat
                             at the moment the bot rides it, and this tally keeps
                             score of what you've watched. */}
-                        <div ref={hud.tourHide} data-q="attract-tourhide" className="flex flex-col items-center transition-opacity duration-700">
                         {/* #8321 — THE GRID: every card, one tap each, no
                             gate — the answer to "I don't know if I can jump to
-                            other levels". It rides the dwell-fade cluster
-                            (#4555's law — the cluster fades while the crane
-                            dwells and returns when the board is yours), so the
-                            phone's letter zone stays clean through the flight.
+                            other levels". #10839 moved it OUT of the dwell-fade
+                            cluster: #4555's law steps attract text out of the
+                            crane's letter preview, but faded to opacity 0 the
+                            picker was invisible exactly when the menu is up —
+                            and on a phone the ▲▼ detail line is a keyboard
+                            hint (taps measured dead, 2026-12-24), portrait
+                            folds it under the coach card, so touch had no
+                            visible way to see or pick a card. The fade still
+                            steps the coach card and the rest of the cluster
+                            through the flight; the picker rides the lobby.
                             The capstones are read off LADDER (the branch
                             crowns — never hardcoded indices) and wear a gold
                             edge + 👑; the seat fills gold. #9768 — every card
@@ -6884,6 +6889,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                 )
                             })}
                         </div>
+                        <div ref={hud.tourHide} data-q="attract-tourhide" className="flex flex-col items-center transition-opacity duration-700">
                         {coachCard && (
                             <div data-q="coach-card" className="mt-3 rounded border border-[#7dffb0]/40 bg-black/50 px-4 py-2 text-center [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:py-1">
                                 <div className="text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0]">FIRST LINE?</div>

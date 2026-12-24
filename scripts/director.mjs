@@ -698,7 +698,12 @@ function cmdContext(flags) {
     // a veto (parseGaps declines struck-through and CLOSED-marked bullets —
     // shipped work is not a gap, lib/idle.mjs's own law).
     console.log('== README GAPS — source 3 (weakest; empty never ends the plan) ==');
-    const readmePath = squad.dir ? join(ROOT, 'src', 'games', squad.dir, 'README.md') : null;
+    // #10839 (harness): --readme points source 3 at a fixture file so a
+    // selftest can run the digest against a controlled README — the live
+    // honest-gaps list legitimately grows OPEN bullets as a scout logs gaps
+    // (that is the system working: the digest shows them to the next pass),
+    // and a selftest must not ride on that repo state.
+    const readmePath = flags.readme ? flags.readme : (squad.dir ? join(ROOT, 'src', 'games', squad.dir, 'README.md') : null);
     const readmeGaps = readmePath && existsSync(readmePath) ? parseGaps(readFileSync(readmePath, 'utf8')) : [];
     if (!readmeGaps.length) console.log('no open honest-gaps list — silence, not a veto: sources 1–2 still plan the pass');
     for (const g of readmeGaps) console.log(`  - ${g.slice(0, 120)}`);

@@ -141,9 +141,12 @@
     ]
   },
   "GrindCity": {
-    "last": "2026-12-22T04:00:00Z",
-    "found": 1,
-    "note": "scout round 9 (slot b, #9872): full player session - attract cold load, desktop real-keys run (kick-push, ollie+grab, kickflip, manual), grind proof via attract autopilot (13 grinds/34 airs), phone 390x844 + 844x394 touch leg; zero page errors. 1 gap found, closed by the follow-up fix in the same claim: crowd standees cover the rider mid-pass (60% frame). Root-caused: pin eases at symmetric PIN_RATE 4.5, camera body lags inside the crowd keep-off the walk refused (probe: 2/478 ticks, -0.43 m). Built + REVERTED same session: asymmetric inward rate cut lag to -0.06 m but screenshots show the pin transit still leaves the figure point-blank - the transit, not the rate, is the occlusion window; next attempt needs a hard column clamp or lift-over, not a faster crossing. Ruled out: pump-on-flat (correct gate), missing tree colliders (in BAND_COLLIDERS). Follow-up (same claim): hard cap clamp on the pin — past midCap the eased pin is cut to the cap in one tick (capCut, the L5 cut grammar), inert when no column caps the line; transit witness + capcutgut mutant in grindcamcheck, 23/23 CAUGHT. Evidence in the game README honest gaps."
+    "last": "2026-12-24T20:30:00Z",
+    "found": 3,
+    "note": "scout round 10 (SQUADSCOUT #10461 fix 1, slot d): played as a player - attract on the live autopilot, takeover on Space, a real-keys manual leg (push/steer/ollie), the frozen win line (stream v0, seed 7) stamped at 14/150/303/500/700/861/903/1009, feel probes, and both phone legs (390x844 portrait + 844x390 landscape, touch taps on the menu and the pad); zero page errors on every leg. Found 3, filed 1 as a slice and BUILT it: #10839 - the stage picker is unreachable by touch (the grid rode the #4555 dwell-fade cluster at opacity 0 exactly while the menu is up, the ▲▼ detail line is a keyboard hint - taps measured dead on the row - and portrait folds it under the coach card), so a phone player could never see or pick the other thirteen lines against Jon's #7803 word \"reachable in a few taps ... on phone and desktop; do it next\"; the picker now rides the lobby outside the fade in both orientations, one tap seats a card and RUN drops into it, keyboard cycle untouched (verified: portrait+landscape tap-card-7 -> RUN 7 -> STAGE 7/14 DOCKS in play; desktop ArrowDown still cycles). LOGGED not built (README honest gaps, for the next pass): the trick shout covers the view's centre at the commit moment where all five reference clips keep trick text in the corner accumulating; the plaza's mid-band between the furniture ring and the skyline is bare floor where environment-and-people.mp4 fills the band with the street continuing.",
+    "issues": [
+      "#10839"
+    ]
   },
   "SSX": {
     "last": "2026-12-24T14:54:00Z",
