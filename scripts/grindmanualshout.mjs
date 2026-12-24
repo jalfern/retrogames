@@ -7,9 +7,10 @@
 // the attract — v2's own line banks a plain Manual at t=366, so a visitor on
 // ?style=2 watches the second rider shout MANUAL! mid-roll (read = commit: the
 // word rides the bank, never the press) — and live play — a real-key manual
-// steered through one half-turn and released pays Manual180, and the callout
+// steered through one half-turn and released pays Manual180, and the corner stack
 // says MANUAL 180!, the chip's own vocabulary with the space included. Sample
-// through the burn (shouts last 1.1 s), never wait on a word. Advisory, like
+// through the ride (the word rides the stack while the line is unbanked), never
+// wait on a word. Advisory, like
 // every browser leg.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
@@ -27,9 +28,12 @@ const chip = () => page.evaluate(() => {
     const el = document.querySelector('[data-q="attract-style"]')
     return el ? { txt: el.textContent, op: Number(el.style.opacity) } : null
 })
-const callout = () => page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return el && parseFloat(el.style.opacity || '0') > 0 ? el.textContent : null
+// #10865 — the names live in the corner stack now (data-q="trickstack"): one
+// row per paid name, the container's opacity is the stack's. Exact per row.
+const stackWords = () => page.evaluate(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return []
+    return Array.from(el.children).map((c) => c.textContent).filter((t) => !/^\+\d+$/.test(t))
 })
 
 let style0 = -1, chip0 = null
@@ -51,12 +55,11 @@ let banked = false
 while (Date.now() < deadline) {
     const s = await st()
     if (s.manual) banked = true
-    const c = await callout()
-    if (c !== null) seen.add(c)
+    for (const t of await stackWords()) seen.add(t)
     if (banked && !s.manual && seen.has('MANUAL!')) break
     await page.waitForTimeout(50)
 }
-r.check('the attract says the paid bank — v2 rolls out of its gap-landing manual, the board paid Manual, and the callout speaks MANUAL! with the chip silent of rungs (#3941 slice 130)',
+r.check('the attract says the paid bank — v2 rolls out of its gap-landing manual, the board paid Manual, and the corner stack speaks MANUAL! with the chip silent of rungs (#3941 slice 130, #10865)',
     banked && seen.has('MANUAL!'),
     `banked=${banked} seen=${[...seen].join('|') || 'nothing'}`)
 r.check('one honest word — the plain bank shouts MANUAL alone: no rung number the ladder never turned (no MANUAL 180!/720!), no tier word, no spin word on this ride (#3941 slice 130)',
@@ -101,11 +104,10 @@ await page.keyboard.up('Space').catch(() => {})   // release banks Manual180
 let bankText = null
 const d3 = Date.now() + 3_000
 while (Date.now() < d3 && !bankText) {
-    const c = await callout()
-    if (c && /^MANUAL( \d+)?!$/.test(c)) bankText = c
+    for (const t of await stackWords()) if (/^MANUAL( \d+)?!$/.test(t)) { bankText = t; break }
     await page.waitForTimeout(40)
 }
-r.check('live play shouts the rung it paid — a real-key manual turned one half-turn, released, banked Manual180, and the callout says MANUAL 180! — the chip\'s vocabulary, space included (#3941 slice 130)',
+r.check('live play shouts the rung it paid — a real-key manual turned one half-turn, released, banked Manual180, and the corner stack says MANUAL 180! — the chip\'s vocabulary, space included (#3941 slice 130, #10865)',
     started && done180 && bankText === 'MANUAL 180!',
     `started=${started} done180=${done180} word=${bankText || 'nothing'}`)
 

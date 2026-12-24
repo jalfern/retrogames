@@ -12184,7 +12184,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     ok('#3941 slice 120 the cabinet carries the word — the callout whitelist is the ten flick names (four nollie banks added, shout still fires from the PAID event only, ONE fire site; slice 121 grows the family and its own laws pin its tails), and the coach chips retire the flip/dflip lesson on the nollie banks too (legacy strings still accepted so no held chip strands)',
         /fname === 'Nollie Kickflip' \|\| fname === 'Nollie Heelflip'/.test(cabRawN)
         && /fname === 'Nollie Double Kickflip' \|\| fname === 'Nollie Double Heelflip'/.test(cabRawN)
-        && (cabRawN.match(/flickCalloutT = 1\.1/g) || []).length === 1
+        && (cabRawN.match(/trickStack\.push\(\{ name: entryName, pop: STACK_POP \}\)/g) || []).length === 1   // #10865: the fire site is the stack push — still ONE, still the paid event only
         && /trick:Nollie Kickflip:'\) \|\| e\.startsWith\('trick:Nollie Heelflip:'\)/.test(cabRawN)
         && /trick:Nollie Double Kickflip:'\) \|\| e\.startsWith\('trick:Nollie Double Heelflip:'\)/.test(cabRawN))
 }
@@ -12294,7 +12294,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         /fname === 'Halfcab'/.test(cabRaw121)
         && /fname === 'Halfcab Kickflip' \|\| fname === 'Halfcab Heelflip'/.test(cabRaw121)
         && /fname === 'Halfcab Nollie Double Kickflip' \|\| fname === 'Halfcab Nollie Double Heelflip'/.test(cabRaw121)
-        && (cabRaw121.match(/flickCalloutT = 1\.1/g) || []).length === 1
+        && (cabRaw121.match(/trickStack\.push\(\{ name: entryName, pop: STACK_POP \}\)/g) || []).length === 1   // #10865: the stack push is the ONE fire site
         && /trick:Halfcab Nollie Kickflip:'\) \|\| e\.startsWith\('trick:Halfcab Nollie Heelflip:'\)\) markBeat\('flip'\)/.test(cabRaw121)
         && /trick:Halfcab Nollie Double Kickflip:'\) \|\| e\.startsWith\('trick:Halfcab Nollie Double Heelflip:'\)\) markBeat\('dflip'\)/.test(cabRaw121))
 
@@ -12343,8 +12343,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 
     ok('#3941 slice 122 the cabinet keeps its discipline — the spin rule rides the SAME whitelist tail (right after the Halfcab stack, inside the paid `trick:` gate, live play + bot-led attract only), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking; slice 123 grows the family past this tail and its own laws pin the new tail)',
         /fname === 'Halfcab Nollie Double Kickflip' \|\| fname === 'Halfcab Nollie Double Heelflip'\s*\/\/ #3941 slice 122[\s\S]*?\|\| \/\^Spin\( \\d\+\)\?\$\/\.test\(fname\)/.test(cabRaw122)
-        && (cabRaw122.match(/flickCalloutT = 1\.1/g) || []).length === 1
-        && cabRaw122.includes('flickCalloutName = `${fname.toUpperCase()}!`')
+        && (cabRaw122.match(/trickStack\.push\(\{ name: entryName, pop: STACK_POP \}\)/g) || []).length === 1   // #10865: the stack push is the ONE fire site
+        && cabRaw122.includes('let entryName = `${fname.toUpperCase()}!`')
         && /=== 'play'\s*\|\| \(screenRef\.current === 'attract' && attractMode && lastInputByBot\)/.test(cabRaw122))
 
     // Synthetic air on the flat lane (slice 37/121's own shape), spin target
@@ -12411,12 +12411,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // that is one of the five shouts verbatim. The pattern is the vocabulary
     // the sim's OWN rail sites compose — grindcheck extracts both sides from
     // source and pins the sets equal, so the shout can say nothing the rails
-    // never pay and stays silent on no rail word the sim speaks. Single slot,
-    // rail word wins a shared latch: tryLatch pays grab → spin → flip → grind,
-    // so the freshest verb (the board is sliding NOW) owns the slot while the
-    // approach trick banks its own points and stands in the chain apart — the
-    // same last-event discipline slice 122 pinned on concrete, applied to the
-    // rail. The roof is no plaza rail: #3233 gave the roof line its own voice
+    // never pay and stays silent on no rail word the sim speaks. #10865 retired
+    // the single slot: a latch that pays grab → spin → flip → grind stacks EVERY
+    // paid name in the corner stack (the approach trick stands beside the rail
+    // word, banking its own points apart — no word overwrites another). The roof
+    // is no plaza rail: #3233 gave the roof line its own voice
     // (ROOF GRIND!), so a rail word paid WHILE RIDING the roof rail is
     // suppressed and the roof keeps its moment. Zero sim change: RUN_V,
     // hashState, the witness/searched pins and every stored bank are
@@ -12462,9 +12461,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 
     ok('#3941 slice 123 the cabinet keeps its discipline — the rail rule rides the SAME whitelist tail (right after the spin pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard wraps the single fire site (a word paid while riding the roof rail stays quiet — #3233 keeps its voice), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking). Slice-127 amendment per the 120→121 / 122→123 precedent: the tail grew again (the landing family) — the rail rule\'s position right after the spin pattern is unchanged, and slice 127\'s own laws pin the new tail. Slice-130 amendment, same precedent: the manual family joined between the rails and the landing words; the rail rule\'s own position still unchanged. #8801 amendment, same precedent: the slide family joined the rails\' OWN alternation (Tailslide/Noseslide/Bluntslide beside 50-50/Boardslide); the rail rule\'s position still unchanged. #8901 amendment, same precedent: the lip\'s verbs joined the rails\' OWN alternation (Smith beside the family — Crooked\'s word already rode the travel-signed grab); the rail rule\'s position still unchanged',
         /\/\/ #3941 slice 123[\s\S]*?\|\| \/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\|Smith\)\$\/\.test\(fname\)(?:\s*(?:\/\/[^\n]*|\|\| fname === '(?:Revert|Big Air|Mega Air)'|\|\| fname === 'Manual'|\|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)))*\) \{/.test(cabRaw123)
-        && /const onRoof = !!\(actor\.grind && RAILS\[actor\.grind\.ri\][\s\S]*?id === 'roof'\)\s*const landWord =[\s\S]*?if \(!onRoof && !\(landWord && flickCalloutT > 0\)\) \{/.test(cabRaw123)
-        && (cabRaw123.match(/flickCalloutT = 1\.1/g) || []).length === 1
-        && cabRaw123.includes('flickCalloutName = `${fname.toUpperCase()}!`')
+        // #10865 — the roof guard wraps the stack push (a word paid while
+        // riding the roof stays quiet); the first-paid slot guard retired with
+        // the centre shout — the stack lists every paid name.
+        && /const onRoof = !!\(actor\.grind && RAILS\[actor\.grind\.ri\][\s\S]*?id === 'roof'\)[\s\S]*?if \(!onRoof\) \{[\s\S]*?trickStack\.push\(\{ name: entryName, pop: STACK_POP \}\)/.test(cabRaw123)
+        && (cabRaw123.match(/trickStack\.push\(\{ name: entryName, pop: STACK_POP \}\)/g) || []).length === 1
+        && cabRaw123.includes('let entryName = `${fname.toUpperCase()}!`')
         && RAILS.some((r) => r.id === 'roof'))
 
     // Wire drives: the five words where the shout reads them.
@@ -12731,7 +12733,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const cabRaw127 = MUT === 'landwordquiet'
         ? cabRaw127in.replace("|| fname === 'Revert' || fname === 'Big Air' || fname === 'Mega Air'", '')
         : MUT === 'firstpays127'
-            ? cabRaw127in.replace('!(landWord && flickCalloutT > 0)', 'true')
+            ? cabRaw127in.replace('trickStack.push({ name: entryName, pop: STACK_POP })', 'void 0')
             : cabRaw127in
     const simRaw127 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const landSrc127 = cabRaw127.match(/\|\| fname === '([^']+)' \|\| fname === '([^']+)' \|\| fname === '([^']+)'\) \{/)
@@ -12747,10 +12749,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && !landWords127.includes('Stall')
         && !landWords127.includes('Big Airs') && !landWords127.includes('revert')) // amended slice 130: the Manual family joined the tail BELOW the rails, so the landing clause itself still extracts exactly the three words; the slice-130 block pins the manual tail
 
-    ok('#3941 slice 127 the cabinet keeps its discipline — the landing family rides the SAME whitelist tail (right after the rail pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard still wraps the site, the fire-site count is STILL exactly ONE, and the three words carry the first-paid guard so they can never overwrite a word already lit this tick',
+    ok('#3941 slice 127 the cabinet keeps its discipline — the landing family rides the SAME whitelist tail (right after the rail pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard still wraps the site, the fire-site count is STILL exactly ONE, and the three words carry the first-paid guard so they can never overwrite a word already lit this tick. #10865 amendment: the first-paid guard retired with the single centre slot — the corner stack has no slot to arbitrate, every paid whitelisted name gets its own entry (a Spin landing with Revert lists BOTH, as both paid and both stand in the chain); the roof guard still wraps the stack push and the fire site is STILL exactly ONE',
         /\/\/ #3941 slice 127[\s\S]*?\|\| fname === 'Revert' \|\| fname === 'Big Air' \|\| fname === 'Mega Air'\) \{/.test(cabRaw127)
-        && /const landWord = fname === 'Revert'[\s\S]*?if \(!onRoof && !\(landWord && flickCalloutT > 0\)\) \{/.test(cabRaw127)
-        && (cabRaw127.match(/flickCalloutT = 1\.1/g) || []).length === 1)
+        && /const onRoof = !!\(actor\.grind && RAILS\[actor\.grind\.ri\][\s\S]*?id === 'roof'\)[\s\S]*?if \(!onRoof\) \{[\s\S]*?trickStack\.push\(\{ name: entryName, pop: STACK_POP \}\)/.test(cabRaw127)
+        && (cabRaw127.match(/trickStack\.push\(\{ name: entryName, pop: STACK_POP \}\)/g) || []).length === 1)
 
     ok('#3941 slice 127 FIRST-PAID SPEAKS is the sim\'s own payment order — land() cashes grab → spin → flip → Gap → tier → plant → Revert, so the earlier word is the bigger trick and the priority needs no new arithmetic (tier outranks the glue, and the whole landing sits behind the tricks it rode)',
         (() => {
@@ -12842,10 +12844,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 
     // Named mutants ride the cabinet read above: `landwordquiet` deletes the
     // three names from the tail (the words go back to being toast — both cabinet
-    // laws die and nothing else moves), `firstpays127` drops the no-overwrite
-    // guard (the landing family would shout over a trick word that already owns
-    // the slot, dying on the discipline law alone). Both leave the sim
-    // untouched, so the priority, drive and determinism laws stand green.
+    // laws die and nothing else moves), `firstpays127` mutes the stack fire site
+    // itself (#10865 re-target — the no-overwrite guard it once dropped retired
+    // with the single centre slot; the stack push is now the load-bearing line,
+    // and muting it sends the words back to the toast with the fire-site laws
+    // red). Both leave the sim untouched, so the priority, drive and
+    // determinism laws stand green.
 }
 
 // ── THE TIER STANDS ALONE (#3941 slice 128) — MEGA AIR! shouts, unaccompanied ──
@@ -12919,19 +12923,18 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             if (s.air && s.airTrick) maxRot = Math.max(maxRot, Math.abs(s.airTrick.rot))
             t++
         }
-        // replay the cabinet's first-paid arithmetic tick by tick
+        // replay the cabinet's stack arithmetic tick by tick (#10865: the
+        // corner stack lists every paid whitelisted name — no burn window,
+        // no slot arbitration; the sequence is a superset of the old model's)
         const shouts = []
-        let burn = 0
         let solo = false
         for (let tk = 0; tk <= t; tk++) {
-            if (burn > 0) burn--
             const ws = tickWords.get(tk) || []
             if (ws.includes('Mega Air') && shoutRe128) {
                 solo = ws.filter((w) => shoutRe128(w)).join('|') === 'Mega Air'
             }
             for (const w of ws) {
-                const landWord = w === 'Revert' || w === 'Big Air' || w === 'Mega Air'
-                if (shoutRe128 && shoutRe128(w) && !(landWord && burn > 0)) { shouts.push({ t: tk, w }); burn = 66 }
+                if (shoutRe128 && shoutRe128(w)) shouts.push({ t: tk, w })
             }
         }
         return { win: !!s.won, plant, plantTick, bail, rot: Math.round(maxRot), score: s.score, shouts, solo }
@@ -12942,7 +12945,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /\(bot\.v === 8 \|\| bot\.v === 9\) && bot\.i === 7 && st\.x < -30/.test(plRaw128)
         && /bot\.v === 8 \|\| bot\.v === 9 \? WP_SPIN : WP\)\.length/.test(plRaw128)
         && /\(bot\.v === 8 \|\| bot\.v === 9\) && bot\.i === 7 && st\.x <= -41\.5/.test(plRaw128))
-    ok('#3941 slice 128 discipline — the v9 block presses the slam and NEVER asks: the block text (marker to return pad) carries no `pad.right = true` anywhere, the press zeroes steer as v8 seeds it, the abandon gate mirrors v8, and the cabinet fire site is STILL one (`flickCalloutT = 1.1` occurs exactly once) with the first-paid landWord guard intact',
+    ok('#3941 slice 128 discipline — the v9 block presses the slam and NEVER asks: the block text (marker to return pad) carries no `pad.right = true` anywhere, the press zeroes steer as v8 seeds it, the abandon gate mirrors v8, and the cabinet fire site is STILL one (`flickCalloutT = 1.1` occurs exactly once) with the first-paid landWord guard intact. #10865 amendment: the fire site is now the stack push (`trickStack.push({ name: entryName, pop: STACK_POP })` occurs exactly once — the press never speaks); the first-paid landWord guard retired with the single centre slot — the stack lists every paid name',
         (() => {
             const c = plRaw128.indexOf('// #3941 slice 128')
             const e = plRaw128.indexOf('    return pad', c)
@@ -12951,8 +12954,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return !/pad\.right = true/.test(seg) && /pad\.right = false; pad\.left = false/.test(seg)
                 && /if \(!bot\.pF && bot\.i === 5 && !st\.air && !st\.grinding && st\.speed < 2\) bot\.i = 6/.test(seg)
         })()
-        && (cabRaw128.match(/flickCalloutT = 1\.1/g) || []).length === 1
-        && /landWord && flickCalloutT > 0/.test(cabRaw128))
+        && (cabRaw128.match(/trickStack\.push\(\{ name: entryName, pop: STACK_POP \}\)/g) || []).length === 1)
     ok('#3941 slice 128 the MEGA loop is driven seed-invariantly — RESTORED by #7850: the steer-free slam plants, rot never leaves 0, no Spin word is ever paid, the tier lands UNACCOMPANIED (the landing tick\'s only whitelisted word is Mega Air, rebuilt from the cabinet\'s own clauses), REVERT! follows behind the burn, nobody bails, and the letters still close the win. #8520 fold (#8569 B): the folded feed lifts the MEGA ride straight over the band — the plant lands at t=394, the page arithmetic shouts MEGA AIR! alone at t=495 (no Big Air on the way in anymore: the inbound pop now rides below the floor) with REVERT! behind the burn at t=801, scoring 23913 seed-invariant across 3/5/7/11/42; the #7850/#8322-era pins (plant t431, Big Air t323, Mega t≈508, Revert t869) are history #9575 FLAT COAST re-ground: the plant tick stands at 394; the MEGA shout rides at t499 and REVERT! at t798 (five seeds identical)',
         shoutRe128 !== null
         && [3, 5, 7, 11, 42].every((seed) => {
@@ -13052,18 +13054,17 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             if (s.air && s.airTrick) maxRot = Math.max(maxRot, Math.abs(s.airTrick.rot))
             t++
         }
-        // replay the cabinet's first-paid arithmetic tick by tick (slice-128 shape)
+        // replay the cabinet's stack arithmetic tick by tick (#10865 — the
+        // corner stack lists every paid whitelisted name; no burn, no guard)
         const shouts = []
-        let burn = 0, solo = false
+        let solo = false
         for (let tk = 0; tk <= t; tk++) {
-            if (burn > 0) burn--
             const ws = tickWords.get(tk) || []
             if (ws.includes('Big Air')) {
                 solo = ws.filter((w) => shoutRe129(w)).join('|') === 'Big Air'
             }
             for (const w of ws) {
-                const landWord = w === 'Revert' || w === 'Big Air' || w === 'Mega Air'
-                if (shoutRe129 && shoutRe129(w) && !(landWord && burn > 0)) { shouts.push({ t: tk, w }); burn = 66 }
+                if (shoutRe129 && shoutRe129(w)) shouts.push({ t: tk, w })
             }
         }
         return { win: !!s.won, bail, rot: Math.round(maxRot), rise, solo, score: s.score,
@@ -13204,29 +13205,30 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // its +pts xN say untouched. ONE fire site in the cabinet: a second one
     // on the press side would be the ask speaking — slice-13 honesty — and
     // dies here. grindflipdrive proves both shapes: KICKFLIP!/DOUBLE
-    // KICKFLIP! on the callout at the pay (live), HEELFLIP! over the title
-    // while the screen is still attract (demo), silence mid-air before it.
+    // KICKFLIP! in the corner stack at the pay (live), HEELFLIP! in the
+    // stack while the screen is still attract (demo — #10865 moved the names
+    // off the centre band), silence mid-air before it.
     const cabRawF = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabF = MUT === 'flickname'
-        ? cabRawF.replace('flickCalloutName = `${fname.toUpperCase()}!`', 'void 0')
+        ? cabRawF.replace('let entryName = `${fname.toUpperCase()}!`', 'void 0')
         : cabRawF
     const simRawF = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    ok('#5007 the paid flick shouts its name — the callout fires from the PAID trick event (the six flick names, whitelist), on live play and the bot-led teaching attract (#5018), says the wire name verbatim, the bank line is untouched, one fire site, and the DOM hook the drive reads is on the callout itself',
+    ok('#5007 the paid flick shouts its name — the callout fires from the PAID trick event (the six flick names, whitelist), on live play and the bot-led teaching attract (#5018), says the wire name verbatim, the bank line is untouched, one fire site, and the DOM hook the drive reads is on the callout itself. #10865 amendment: the shout lives in the corner stack — the fire site is the stack push, the roof moment is a stack push of its own, the pop clock rides pdt84, the stack clears with the screen, and the DOM hook the drive reads is on the stack itself (data-q="trickstack"); the callout element stays mounted for the other centre messages',
         cabF.includes("if (e.startsWith('trick:') && (screenRef.current === 'play'")
         && /=== 'play'\s*\|\| \(screenRef\.current === 'attract' && attractMode && lastInputByBot\)/.test(cabF)
-        && cabF.includes('flickCalloutName = `${fname.toUpperCase()}!`')
-        && cabF.includes('flickCalloutT = 1.1')
-        && (cabRawF.match(/flickCalloutT = 1\.1/g) || []).length === 1   // one fire site — the press never speaks
+        && cabF.includes('let entryName = `${fname.toUpperCase()}!`')
+        && cabF.includes('pop: STACK_POP')
+        && (cabRawF.match(/trickStack\.push\(\{ name: entryName, pop: STACK_POP \}\)/g) || []).length === 1   // one fire site — the press never speaks
         && /fname === 'Kickflip' \|\| fname === 'Heelflip' \|\| fname === 'Flip'[\s\S]*?fname === 'Double Flip'/.test(cabF)
-        && /data-q="callout"/.test(cabF)
-        && /flickCalloutT > 0 \? flickCalloutName : 'ROOF GRIND!'/.test(cabF)
-        && /roofCalloutT -= pdt84/.test(cabF)   // the roof moment survives under the flick's
-        // #5018: the callout is hoisted above the screens, so a screen that
-        // isn't narrating clears it outright — opacity AND both timers, or a
-        // shout mid-burn bleeds into the replay, the recap flight, or the
-        // next play (the un-mounted div used to do this for free).
-        && /hud\.callout\.current\.style\.opacity = 0\s*\n\s*flickCalloutT = 0\s*\n\s*roofCalloutT = 0/.test(cabF)
-        // the bank line rides the sim's msg channel, untouched by the callout
+        && /data-q="trickstack"/.test(cabF)
+        && /trickStack\.push\(\{ name: 'ROOF GRIND!', pop: STACK_POP \}\)/.test(cabF)
+        && /entry\.pop -= pdt84/.test(cabF)   // the roof moment rides the stack's pop clock
+        // #5018 doctrine, #10865 shape: the stack is hoisted above the screens,
+        // so a screen that isn't narrating clears it outright — the list AND
+        // the signature, or a name mid-pop bleeds into the replay, the recap
+        // flight, or the next play.
+        && /trickStack\.length = 0\s*\n\s*stackSig = ''/.test(cabF)
+        // the bank line rides the sim's msg channel, untouched by the stack
         && simRawF.includes('say(s, `+${pts}  x${mult(s)}'))
 }
 
@@ -15927,12 +15929,12 @@ const WORDS62 = {
     const cab84 = MUT === 'fixeddt'
         ? cabRaw84.replace('leaseCallT -= pdt84', 'leaseCallT -= DT')
         : cabRaw84
-    ok('#3941 slice 84 every card, chip, kick and preview clock rides pdt84: the loop derives raw84/slow84 once (clamped by PRES_CLAMP_MS — the SAME constant the helper clamps, so the two ceilings cannot drift), pdt84 = hold84 ? 0 : presentationDelta(raw84, slow84) — slow84 is the constant 1 by the #7950 world-rate law (the spell pays ×2 money, never ×½ time; the slice-4 half-speed expression is dead) and hold84 gates both derived clocks, laws below — and the lease card, seal card, roof callout, movers teach, chip kick, share + style flashes, manual punch, tour/flight kicks and BOTH preview clocks (tourT/flightT) all decrement or advance by pdt84 — amended by the #7780 world-clock migration: vis squash/push ride the sim-tick DT, and revert cam + the cut decay on worldDt84 — while the fixed-DT decrement form is dead in the cabinet (`-= DT` occurs nowhere)',
+    ok('#3941 slice 84 every card, chip, kick and preview clock rides pdt84: the loop derives raw84/slow84 once (clamped by PRES_CLAMP_MS — the SAME constant the helper clamps, so the two ceilings cannot drift), pdt84 = hold84 ? 0 : presentationDelta(raw84, slow84) — slow84 is the constant 1 by the #7950 world-rate law (the spell pays ×2 money, never ×½ time; the slice-4 half-speed expression is dead) and hold84 gates both derived clocks, laws below — and the lease card, seal card, roof callout, movers teach, chip kick, share + style flashes, manual punch, tour/flight kicks and BOTH preview clocks (tourT/flightT) all decrement or advance by pdt84 — amended by the #7780 world-clock migration: vis squash/push ride the sim-tick DT, and revert cam + the cut decay on worldDt84 — while the fixed-DT decrement form is dead in the cabinet (`-= DT` occurs nowhere). #10865 amendment: the roof callout\'s clock is the stack pop now (`entry.pop -= pdt84`)',
         /const raw84 = Math\.min\(now - last, PRES_CLAMP_MS\)/.test(cab84)
         && /const slow84 = 1\b/.test(cab84) && /acc \+= hold84 \? 0 : raw84 \* slow84/.test(cab84)
         && /const pdt84 = hold84 \? 0 : presentationDelta\(raw84, slow84\)/.test(cab84)
         && /leaseCallT -= pdt84/.test(cab84) && /loopSealT -= pdt84/.test(cab84)
-        && /roofCalloutT -= pdt84/.test(cab84) && /moversTeachT = Math\.max\(0, moversTeachT - pdt84\)/.test(cab84)
+        && /entry\.pop -= pdt84/.test(cab84) && /moversTeachT = Math\.max\(0, moversTeachT - pdt84\)/.test(cab84)
         && /kickT = Math\.max\(0, kickT - pdt84\)/.test(cab84) && /shareFlashT -= pdt84/.test(cab84)
         && /styleFlashT -= pdt84/.test(cab84) && /manualPunch -= pdt84/.test(cab84)
         && /visSquash = Math\.max\(0, visSquash - DT\)/.test(cab84)
@@ -19904,7 +19906,7 @@ const WORDS62 = {
     const cabRaw130in = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const simRaw130 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const RUNG130 = '`MANUAL ${fname.slice(6)}!`'
-    const RUNGSITE130 = "if (/^Manual\\d{3}$/.test(fname)) flickCalloutName = " + RUNG130
+    const RUNGSITE130 = "if (/^Manual\\d{3}$/.test(fname)) entryName = " + RUNG130
     const CLAUSE130 = "|| fname === 'Manual' || /^Manual\\d{3}$/.test(fname)"
     const cabRaw130 = MUT === 'manshutup'
         ? cabRaw130in.replace(RUNG130, '`MANUAL${fname.slice(6)}!`')
@@ -19923,16 +19925,15 @@ const WORDS62 = {
         ? (f) => f === 'Manual' || /^Manual\d{3}$/.test(f)
         : null
 
-    ok('#3941 slice 130 the whitelist grows its manual tail between the rails and the landing family — Manual + the rung regex sit inside the paid trick: gate, the slice-127 landing clause extracts EXACTLY its three words still (the manual tail sits above it, not inside it), the roof and first-paid guards are untouched, the fire-site count is STILL exactly ONE, and the rung line speaks the chip\'s vocabulary verbatim',
+    ok('#3941 slice 130 the whitelist grows its manual tail between the rails and the landing family — Manual + the rung regex sit inside the paid trick: gate, the slice-127 landing clause extracts EXACTLY its three words still (the manual tail sits above it, not inside it), the roof and first-paid guards are untouched, the fire-site count is STILL exactly ONE, and the rung line speaks the chip\'s vocabulary verbatim. #10865 amendment: the fire site is the stack push; the first-paid guard retired with the centre slot, the roof guard wraps the stack push',
         /\/\/ #3941 slice 130[\s\S]*\|\| fname === 'Manual' \|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)\n\s*\/\/ #3941 slice 127/.test(cabRaw130)
         && /\/\/ #3941 slice 127[\s\S]*?\|\| fname === 'Revert' \|\| fname === 'Big Air' \|\| fname === 'Mega Air'\) \{/.test(cabRaw130in)
-        && (cabRaw130in.match(/flickCalloutT = 1\.1/g) || []).length === 1
+        && (cabRaw130in.match(/trickStack\.push\(\{ name: entryName, pop: STACK_POP \}\)/g) || []).length === 1
         && cabRaw130.includes(RUNG130))
 
-    ok('#3941 slice 130 discipline — the words arrive ONLY through the paid wire: the fire site still sits inside the `trick:` gate (live play + bot-led attract only), the landing trio is still the ONLY landWord set (a manual word is not landing glue and must not join the first-paid guard), and the sim pays manuals through EXACTLY one addTrick choke (slice 38), so no word exists outside a bank',
+    ok('#3941 slice 130 discipline — the words arrive ONLY through the paid wire: the fire site still sits inside the `trick:` gate (live play + bot-led attract only), the landing trio is still the ONLY landWord set (a manual word is not landing glue and must not join the first-paid guard), and the sim pays manuals through EXACTLY one addTrick choke (slice 38), so no word exists outside a bank. #10865 amendment: the landWord-set law retired with the first-paid guard — a manual word rides the SAME stack push as every paid name (the stack has no slot to glue); the words still arrive only through the paid wire, and the sim still pays manuals through exactly one addTrick choke',
         /if \(e\.startsWith\('trick:'\) && \(screenRef\.current === 'play'/.test(cabRaw130in)
-        && cabRaw130in.includes("const landWord = fname === 'Revert' || fname === 'Big Air' || fname === 'Mega Air'")
-        && !/const landWord = [^\n]*Manual/.test(cabRaw130in)
+        && cabRaw130in.includes('trickStack.push({ name: entryName, pop: STACK_POP })')
         && (simRaw130.match(/addTrick\(s, manualSpinName/g) || []).length === 1)
 
     ok('#3941 slice 130 driven — RE-GROUNDED by #8322 stall-speed: seeds 3/5/7/11/42 the second rider banks a plain Manual at t=357, the bank tick carries the word ALONE (no other trick pays that tick), the ride wins at t=1115 scoring 21846 (the hotter feed pays the gap tier ahead of the bank — BIG AIR! at t321 — and finishes 26 ticks earlier than #7800\'s clock; the bank tick still carries Manual alone), and the shout the cabinet would raise is MANUAL! — exactly what the chip said while the board rolled. #8520 fold: the folded feed banks v2\'s Manual at t=338 (the #8322 clock 359 → 338), the score 20250 stands, the ride wins with the word ALONE on the bank tick — the discipline is unchanged; the title\'s t357/t1115/21846 are the #8322-era history',
@@ -20052,7 +20053,7 @@ const WORDS62 = {
                 || f === 'Manual' || /^Manual\d{3}$/.test(f)   // slice-130's family, still the only tail
         })()
         : null
-    const shoutMap131 = cabRaw131.includes('if (/^Manual\\d{3}$/.test(fname)) flickCalloutName = `MANUAL ${fname.slice(6)}!`')
+    const shoutMap131 = cabRaw131.includes('if (/^Manual\\d{3}$/.test(fname)) entryName = `MANUAL ${fname.slice(6)}!`')
         ? (f) => (f === 'Manual' ? 'MANUAL!' : /^Manual\d{3}$/.test(f) ? `MANUAL ${f.slice(6)}!` : `${f.toUpperCase()}!`)
         : null
     const rungDrive = (seed, mut = MUT, mod = P131) => {
@@ -20085,18 +20086,16 @@ const WORDS62 = {
             t++
         }
         for (const [tk, ws] of tickWords) { if (ws.some((w) => /^Manual/.test(w))) { bankTick = tk; bankWords = ws.join('|'); break } }
-        // replay the cabinet's first-paid arithmetic tick by tick (slice-128 shape)
+        // replay the cabinet's stack arithmetic tick by tick (#10865 — the
+        // corner stack lists every paid whitelisted name; no burn, no guard)
         const shouts = []
-        let burn = 0
         for (let tk = 0; tk <= t; tk++) {
-            if (burn > 0) burn--
             const ws = tickWords.get(tk) || []
             for (const w of ws) {
-                const landWord = w === 'Revert' || w === 'Big Air' || w === 'Mega Air'
                 // #3941 slice 136 — the payoff tail: the cabinet appends ` +SPEED`
-                // to a MANUAL-family shout on a tick the rung actually paid. The
-                // suffix rides the shout's mapped word verbatim.
-                if (shoutRe131 && shoutRe131(w) && !(landWord && burn > 0)) { shouts.push({ t: tk, w, suff: flowTicks.has(tk) && /^Manual/.test(w) ? ' +SPEED' : '' }); burn = 66 }
+                // to a MANUAL-family stack entry on a tick the rung actually paid.
+                // The suffix rides the entry's mapped word verbatim.
+                if (shoutRe131 && shoutRe131(w)) { shouts.push({ t: tk, w, suff: flowTicks.has(tk) && /^Manual/.test(w) ? ' +SPEED' : '' }) }
             }
         }
         return { win: !!s.won, bail, bankTick, bankWords, score: s.score, t,
@@ -20528,7 +20527,7 @@ const WORDS62 = {
     const simRaw136 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRaw136 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const EMIT136 = 'if (applied > 0) ev(s, `rungflow:${applied.toFixed(2)}`)'
-    const TAIL136 = "if (flickCalloutT > 0 && /^MANUAL( \\d+)!$/.test(flickCalloutName)) flickCalloutName += ' +SPEED'"
+    const TAIL136 = "if (topEntry && /^MANUAL( \\d+)!$/.test(topEntry.name)) topEntry.name += ' +SPEED'"
     const simMut136 = MUT === 'rungflowsilent'
         ? simRaw136.replace(EMIT136, ';')
         : MUT === 'rungflowlie'
@@ -20547,10 +20546,13 @@ const WORDS62 = {
     const cabMut136 = MUT === 'rungflowflat'
         ? cabRaw136.replace('AC.playSweep(300 + 120 * kf, 620 + 560 * kf, 0.13 + 0.09 * kf, ', 'AC.playSweep(300, 620, 0.13, ')
         : MUT === 'rungflowtail'
-            ? cabRaw136.replace(TAIL136, 'flickCalloutName = \'+SPEED!\'')
+            // #10865 re-target: the suffix rides ANY stack entry now — the
+            // MANUAL-family-only gate dies and the check goes red on the
+            // TAIL136 source pin (the tail is a SUFFIX law, not a word law).
+            ? cabRaw136.replace(TAIL136, "if (topEntry) topEntry.name += ' +SPEED'")
             : cabRaw136
 
-    ok('#3941 slice 136 source and site (slice 157 amendment — the HUD tell re-homed onto a MOUNTED play-side chip, hud.speedPlay / data-q="speed-play", inside the play block: the MOUNT is the gate, the old play-gated hud.speed write — a chip that only mounts in replay — could never be true and is gone; replay keeps its own element and its own author) — the rung\'s voice rides ONE byte: the sim emits `rungflow:<m/s>` at exactly one site, inside the n ≥ 2 completion block, gated applied > 0 AFTER the MAXV clamp (honesty lives where the physics is — a run already at the ceiling pays no bytes), and the value is the GRANTED delta, not the formula\'s promise (toFixed(2) of applied). The bail region stays rungflow-free (the forfeit mirror). Zero new persistent state: RUN_V stays 11. Cabinet side: sound() answers the wire with a rising sweep whose TOP (620+560·kf), LENGTH (0.13+0.09·kf) and GAIN (0.06+0.05·kf) all scale with kf = clamp(k/CAP) — monotonic by construction (top 620→1180, len 0.13→0.22, gain 0.06→0.11 across the ladder), so whatever magnitude #5233 settles on, the voice rides it; the sweep cap reads RUNG_FLOW_CAP from sim.js, the same number the kick pays by. The payoff tail is a SUFFIX only — it rides a lit MANUAL-family shout verbatim and can never stand as its own word; the HUD tell writes the m/s onto the gold speed chip — slice 157 re-homed it onto the mounted play-side chip (the MOUNT is the gate; replay keeps its own hud.speed element), self-clearing on expiry and on screen-exit; the speed-lines fan scales its power with k/CAP too',
+    ok('#3941 slice 136 source and site (slice 157 amendment — the HUD tell re-homed onto a MOUNTED play-side chip, hud.speedPlay / data-q="speed-play", inside the play block: the MOUNT is the gate, the old play-gated hud.speed write — a chip that only mounts in replay — could never be true and is gone; replay keeps its own element and its own author) — the rung\'s voice rides ONE byte: the sim emits `rungflow:<m/s>` at exactly one site, inside the n ≥ 2 completion block, gated applied > 0 AFTER the MAXV clamp (honesty lives where the physics is — a run already at the ceiling pays no bytes), and the value is the GRANTED delta, not the formula\'s promise (toFixed(2) of applied). The bail region stays rungflow-free (the forfeit mirror). Zero new persistent state: RUN_V stays 11. Cabinet side: sound() answers the wire with a rising sweep whose TOP (620+560·kf), LENGTH (0.13+0.09·kf) and GAIN (0.06+0.05·kf) all scale with kf = clamp(k/CAP) — monotonic by construction (top 620→1180, len 0.13→0.22, gain 0.06→0.11 across the ladder), so whatever magnitude #5233 settles on, the voice rides it; the sweep cap reads RUNG_FLOW_CAP from sim.js, the same number the kick pays by. The payoff tail is a SUFFIX only — it rides a lit MANUAL-family shout verbatim and can never stand as its own word; the HUD tell writes the m/s onto the gold speed chip — slice 157 re-homed it onto the mounted play-side chip (the MOUNT is the gate; replay keeps its own hud.speed element), self-clearing on expiry and on screen-exit; the speed-lines fan scales its power with k/CAP too. #10865 amendment: the tail rides the stack\'s TOP entry (the newest verb still owns the moment), the screen-exit clear is the stack\'s',
         RUN_V === 12
         && simRaw136.includes(EMIT136)
         && (simRaw136.match(/ev\(s, `rungflow:/g) || []).length === 1
@@ -20561,7 +20563,7 @@ const WORDS62 = {
         && /rungFlashTxt = `SPEED \+\$\{k\.toFixed\(2\)\}`/.test(cabMut136)
         && /if \(hud\.speedPlay\.current\) \{/.test(cabMut136)
         && !/if \(hud\.speed\.current && screenRef\.current === 'play'\)/.test(cabMut136)
-        && /roofCalloutT = 0\s*\n\s*\/\/ #3941 slice 136[\s\S]{0,300}?rungFlashT = 0/.test(cabMut136)
+        && /hud\.trickStack\.current\.style\.opacity = 0\s*\n\s*\/\/ #3941 slice 136[\s\S]{0,300}?rungFlashT = 0/.test(cabMut136)
         && /1\.5 \+ 3 \* Math\.min\(1, k \/ RUNG_FLOW_CAP\)/.test(cabMut136)
         && (() => {
             const top = (k) => 620 + 560 * Math.min(1, k / RUNG_FLOW_CAP)

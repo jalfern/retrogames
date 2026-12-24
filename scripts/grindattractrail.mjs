@@ -4,9 +4,9 @@
 // the keyboard) must demonstrate the rail inside the first minute: the corner chip
 // names LOOP 1/9 · RAIL, the board latches the plaza rail, and the shout speaks
 // the rail's own words — BOARDSLIDE! at the latch, FEEBLE! when the held-B lip
-// verb lands on the callout. The shout burns 1.1 s and the ride outlasts it, so
-// every word is caught by SAMPLING through the leg, never waited on after (the
-// lesson that killed slice 123's first drafts). Then the rotation proves it is
+// verb lands in the corner stack. The word rides the stack while the line is
+// unbanked, so every word is caught by SAMPLING through the leg, never waited on
+// after (the lesson that killed slice 123's first drafts). Then the rotation proves it is
 // unbroken: the NEXT loop rides SPOT — CLASSIC is deferred, not lost. Zero keys,
 // zero page errors: this is the demo a visitor who never taps actually sees.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
@@ -28,9 +28,12 @@ const chip = () => page.evaluate(() => {
     const el = document.querySelector('[data-q="attract-style"]')
     return el ? { txt: el.textContent, op: Number(el.style.opacity) } : null
 })
-const callout = () => page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return el && parseFloat(el.style.opacity || '0') > 0 ? el.textContent : null
+// #10865 — the names live in the corner stack now (data-q="trickstack"): one
+// row per paid name, the container's opacity is the stack's. Exact per row.
+const stackWords = () => page.evaluate(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return []
+    return Array.from(el.children).map((c) => c.textContent).filter((t) => !/^\+\d+$/.test(t))
 })
 
 // ── 1) the first loop a visitor gets is the RAIL loop ────────────────────────
@@ -54,8 +57,7 @@ let spinWords = []
 while (Date.now() < deadline) {
     const s = await st()
     if (s.grinding) { if (!wasGrind) spinWords.push(`latch@${s.tick | 0}`); grindTicks++; wasGrind = true } else wasGrind = false
-    const c = await callout()
-    if (c !== null) seen.add(c)
+    for (const t of await stackWords()) seen.add(t)
     if (grindTicks > 0 && seen.has('BOARDSLIDE!') && seen.has('FEEBLE!') && !s.grinding) break
     await page.waitForTimeout(60)
 }

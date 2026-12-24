@@ -537,6 +537,8 @@ const GrindCityGame = () => {
         // way to the next letter (and the gap once S-K-A-T-E is spelled)
         nx: { current: null },
         gem: { current: null }, cut: { current: null }, callout: { current: null },
+        // #10865 — the trick-name corner stack: the unbanked line's names
+        trickStack: { current: null },
         manual: { current: null }, switchT: { current: null }, rigChip: { current: null },
         // #3941 slice 4 — the special meter's ONE tell + the world tint it paints
         special: { current: null }, tint: { current: null },
@@ -2354,15 +2356,21 @@ const GrindCityGame = () => {
         // the machine spends between contract marks cannot leak into a frame.
         let lastKey84 = ''
         let prevGemBits = 0   // gem-sparkle burst edge detector (#3233)
-        let prevRoofGrind = false   // roof-grind callout edge detector (#3233 tail)
-        let roofCalloutT = 0
-        // #5007 item 1: the named flick gets its own callout moment — THPS
-        // shouts the name at the landing. Read = commit: the timer is set ONLY
-        // from the paid `trick:<Name>:<pts>` event (the wire already carries the
-        // name), never from the press/ask (slice-13 honesty). The bank line
-        // keeps its +pts xN say — this is the trick's voice, the bank is the line's.
-        let flickCalloutT = 0
-        let flickCalloutName = ''
+        let prevRoofGrind = false   // roof-grind stack edge detector (#3233 tail)
+        // #10865 — trick names live in a corner stack, not a centre shout: THPS
+        // keeps the chain's names in a corner and never covers the line
+        // (level-college-line.mp4 — "FS Boardslide ✧ Inward Heelflip ✧ Manual").
+        // Read = commit still holds: an entry is born ONLY from the paid
+        // `trick:<Name>:<pts>` event (the wire already carries the name), never
+        // from the press/ask (slice-13 honesty). The stack mirrors the unbanked
+        // line — `s.chain` IS the line, so bank or bail (the moments the chain
+        // dies) empties it, and a ground cut that leaves `chain:hold` standing
+        // keeps the list alive (#10633). The bank line keeps its +pts xN say —
+        // the stack is the trick's voice, the bank is the line's.
+        const STACK_POP = 0.4     // newest entry's pop burn (s): scale 1.22 → 1
+        const STACK_SHOW = 6      // visible entries; the rest hide behind a +N pill
+        let trickStack = []       // { name, pop } — oldest first, newest at the foot
+        let stackSig = ''         // last rendered list shape (rebuild only on change)
         // #3941 slice 136 — the rung kick's HUD tell: the gold speed chip (idle
         // in play — replay is its only author since birth) flashes the m/s the
         // rung actually granted. Rides the same paid event as the shout suffix.
@@ -3456,14 +3464,14 @@ const GrindCityGame = () => {
                 else if (e.startsWith('dare:')) { markBeat('dare'); markBeat('bite') }
                 // #5007 item 1: the paid flick SHOUTS its name — fired from the
                 // event, never the press (read = commit; the wire name IS the
-                // paid name, legacy strings included — the callout says what the
+                // paid name, legacy strings included — the stack says what the
                 // bank was paid, byte for byte). The whitelist is the six flick
                 // names the retire keys above already key on; grabs and the rest
                 // keep their own msg-channel voices. Live play AND the teaching
                 // attract — the bot's OWN line (lastInputByBot): a demo must show
-                // what it pays (#5018), so the Heelflip loop shouts its heel name
-                // over the title. A banked re-ride is the player's own (silent),
-                // and the replay stays silent, like the roof callout.
+                // what it pays (#5018), so the Heelflip loop stacks its heel name
+                // in the corner. A banked re-ride is the player's own (silent),
+                // and the replay stays silent, like the roof stack.
                 if (e.startsWith('trick:') && (screenRef.current === 'play'
                     || (screenRef.current === 'attract' && attractMode && lastInputByBot))) {
                     const fname = e.slice(6, e.lastIndexOf(':'))
@@ -3489,9 +3497,9 @@ const GrindCityGame = () => {
                         // non-finite spin never pays at all (abs(NaN) > 0 is false),
                         // the legacy-pose bytes can't reach this word. Halfcab is its
                         // own name (slice 121) and never matches; when spin AND flip
-                        // pay the SAME bank the events arrive spin-first, so the
-                        // flick word takes the single shout slot — the composed line
-                        // is spoken by the deeper verb, pinned, not a surprise.
+                        // pay the SAME bank the stack lists BOTH (#10865 retired the
+                        // single slot — each paid name gets its own entry, the spin
+                        // still banking its own points apart, no word overwrites another).
                         || /^Spin( \d+)?$/.test(fname)
                         // #3941 slice 123 — the rail family shouts too: THPS prints
                         // the name of every registered trick, rails included (catch
@@ -3503,10 +3511,11 @@ const GrindCityGame = () => {
                         // the coping's directional verb — `Crooked`'s word already
                         // rides the travel-signed grab), commitGrindGrab the
                         // travel-signed `Feeble`/`Crooked`, the stall exit `Stall` —
-                        // so the shout can say nothing the rails never pay. Single
-                        // slot, rail word wins a shared latch (tryLatch pays grab →
-                        // spin → flip → grind, so the newest verb takes the slot
-                        // while the approach trick still banks apart); the roof is no
+                        // so the shout can say nothing the rails never pay. #10865
+                        // retired the single slot: a latch that pays grab → spin →
+                        // flip → grind stacks EVERY paid name (the approach trick
+                        // stands beside the rail word, no word overwrites another);
+                        // the roof is no
                         // plaza rail — #3233 gave the roof line its own voice, so a
                         // word paid WHILE RIDING the roof stays quiet and ROOF
                         // GRIND! owns the moment.
@@ -3531,27 +3540,34 @@ const GrindCityGame = () => {
                         // whitelist tail for the reason slice 123 let the rails in:
                         // land() pays them AT the callout moment (grab → spin → flip
                         // → Gap → tier → plant → Revert, one tick), so no HUD is
-                        // retimed. FIRST-PAID SPEAKS: land()'s payment order IS the
-                        // priority — a word already lit this tick owns the slot and
-                        // these three never overwrite (the landWord guard below), so
-                        // a Spin landing with revert is spoken by the spin and the
-                        // REVERT rides the toast, while a landing whose only name is
-                        // Revert shouts REVERT!. Gap stays toast (the original names
-                        // tricks; a gap bonus is not a trick name) and so does the
-                        // Manual family (its exit pays mid-roll — slice-122 law).
+                        // retimed. #10865 retired the old FIRST-PAID SPEAKS slot
+                        // arbitration (the centre was one shout): the stack lists
+                        // every paid name, so a Spin landing with revert stacks
+                        // BOTH links — the reference accumulates every name — while
+                        // Gap stays toast (the original names tricks; a gap bonus is
+                        // not a trick name) and so does the Manual family's exit pay
+                        // (its exit pays mid-roll — slice-122 law).
                         || fname === 'Revert' || fname === 'Big Air' || fname === 'Mega Air') {
                         const onRoof = !!(actor.grind && RAILS[actor.grind.ri]
                             && RAILS[actor.grind.ri].id === 'roof')
-                        const landWord = fname === 'Revert' || fname === 'Big Air' || fname === 'Mega Air'
-                        if (!onRoof && !(landWord && flickCalloutT > 0)) {
-                            flickCalloutName = `${fname.toUpperCase()}!`
+                        // #10865 — the stack has no single slot: every paid
+                        // whitelisted name gets its own entry (a Spin landing
+                        // with Revert lists BOTH — both paid, both standing in
+                        // the chain, and the reference accumulates every name).
+                        // The old landWord "first-paid speaks" guard was slot
+                        // arbitration for the one centre shout; with the centre
+                        // clear it retires. The onRoof quiet law stands: words
+                        // paid WHILE RIDING the roof stay quiet, ROOF GRIND!
+                        // owns the moment — in the corner now.
+                        if (!onRoof) {
                             // #3941 slice 130 — the rung speaks the CHIP's vocabulary
-                            // (#3233's live tell prints `MANUAL 360 +pts`): the shout
+                            // (#3233's live tell prints `MANUAL 360 +pts`): the entry
                             // adds the space the page already prints, digits still the
                             // exact half-turns the ladder paid. Manual itself needs no
                             // transform — MANUAL! is already the chip's bare word.
-                            if (/^Manual\d{3}$/.test(fname)) flickCalloutName = `MANUAL ${fname.slice(6)}!`
-                            flickCalloutT = 1.1
+                            let entryName = `${fname.toUpperCase()}!`
+                            if (/^Manual\d{3}$/.test(fname)) entryName = `MANUAL ${fname.slice(6)}!`
+                            trickStack.push({ name: entryName, pop: STACK_POP })
                         }
                     }
                 }
@@ -3571,7 +3587,12 @@ const GrindCityGame = () => {
                     // v11 shows what it pays (#5018).
                     const k = parseFloat(e.slice(9)) || 0
                     if (k > 0) {
-                        if (flickCalloutT > 0 && /^MANUAL( \d+)!$/.test(flickCalloutName)) flickCalloutName += ' +SPEED'
+                        // #10865 — the suffix upgrades the stack's TOP entry: the
+                        // newest verb still owns the moment (same tick, same
+                        // "newest wins the slot" semantics as the old single
+                        // callout — a spin paid after the manual takes the top).
+                        const topEntry = trickStack[trickStack.length - 1]
+                        if (topEntry && /^MANUAL( \d+)!$/.test(topEntry.name)) topEntry.name += ' +SPEED'
                         if (screenRef.current === 'play') {
                             rungFlashTxt = `SPEED +${k.toFixed(2)}`
                             rungFlashT = 1.0
@@ -4363,47 +4384,70 @@ const GrindCityGame = () => {
             // (#7780 — the bob rides the world clock: pure tick phase)
             if (roofLine?.marker) roofLine.marker.position.y = roofLine.marker.userData.baseY + Math.sin(vst.tick * DT * 2.2) * 0.16
 
-            // ── roof-grind callout (#3233 tail) ─────────────────────────────
-            // The roof coping grind fires the same generic trick HUD text as
-            // every other rail — mark the roof line with its own moment. The
-            // roof's own voice stays live-play only; the replay is silent and
-            // is not narrated. #5018 extends the FLICK arm to the teaching
-            // attract: the Heelflip demo must SHOW the heel name it banks, so
-            // the bot's own line narrates the paid flick over the title (a
-            // banked re-ride is the player's own — silent; lastInputByBot).
+            // ── trick-name corner stack (#10865 — was: roof-grind callout #3233) ──
+            // The trick shout left the view's centre: names accumulate in the
+            // top-left corner while the line is unbanked, the way every
+            // reference clip keeps trick text in a corner and never covers the
+            // line. The centre band (the landing, the line ahead) stays clear
+            // at commit; the callout element stays mounted for the other centre
+            // messages. The roof coping grind still marks its own moment — in
+            // the stack now (live-play only; the replay is silent and is not
+            // narrated). #5018's teaching-attract arm rides the same stack: the
+            // Heelflip demo shows the heel name it banks where names now live
+            // (a banked re-ride is the player's own — silent; lastInputByBot).
             const demoNarrate = screenRef.current === 'attract' && attractMode && lastInputByBot
             if (screenRef.current === 'play' || demoNarrate) {
                 if (screenRef.current === 'play') {
                     const g = actor.grind
                     const isRoofGrind = !!(g && RAILS[g.ri] && RAILS[g.ri].id === 'roof')
-                    if (isRoofGrind && !prevRoofGrind) roofCalloutT = 1.1
+                    if (isRoofGrind && !prevRoofGrind) trickStack.push({ name: 'ROOF GRIND!', pop: STACK_POP })
                     prevRoofGrind = isRoofGrind
                 }
-                if (roofCalloutT > 0) roofCalloutT -= pdt84
-                if (flickCalloutT > 0) flickCalloutT -= pdt84
-                if (hud.callout.current) {
-                    // #5007 item 1: the paid flick's name owns the callout while
-                    // it burns; the roof grind keeps its own moment underneath.
-                    const ct = flickCalloutT > 0 ? flickCalloutT : roofCalloutT
-                    if (ct > 0) {
-                        hud.callout.current.textContent = flickCalloutT > 0 ? flickCalloutName : 'ROOF GRIND!'
-                        hud.callout.current.style.opacity = Math.min(1, ct * 2.6).toFixed(3)
-                        hud.callout.current.style.transform = `translate(-50%,0) scale(${1 + Math.max(0, ct - 0.78) * 0.7})`
-                    } else hud.callout.current.style.opacity = 0
-                    // #5018 — the demo callout takes the clear top-centre slot
-                    // (the attract title column owns the middle of the screen);
-                    // live play keeps its class slot (top-[46%] / sm:top-[32%]).
-                    hud.callout.current.style.top = demoNarrate ? '6%' : ''
+                // The line IS the chain: bank or bail empties it and the stack
+                // leaves with it (the bank toast carries the full line as the
+                // farewell); a cut that leaves chain:hold standing keeps it.
+                if (st.chain.length === 0 && trickStack.length > 0) trickStack.length = 0
+                for (const entry of trickStack) if (entry.pop > 0) entry.pop -= pdt84
+                if (hud.trickStack.current) {
+                    // Rebuild only when the list changes (per trick, not per
+                    // frame); the pop scale writes per frame while it burns.
+                    const sig = `${trickStack.length}:${trickStack.map((entry) => entry.name).join('|')}`
+                    if (sig !== stackSig) {
+                        stackSig = sig
+                        const el = hud.trickStack.current
+                        el.textContent = ''
+                        const base = Math.max(0, trickStack.length - STACK_SHOW)
+                        if (base > 0) {
+                            const more = document.createElement('div')
+                            more.textContent = `+${base}`
+                            more.className = 'text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e]/50 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]'
+                            el.appendChild(more)
+                        }
+                        for (let i = base; i < trickStack.length; i++) {
+                            const row = document.createElement('div')
+                            row.textContent = trickStack[i].name
+                            row.className = 'text-sm font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] sm:text-base'
+                            el.appendChild(row)
+                        }
+                    }
+                    hud.trickStack.current.style.opacity = trickStack.length > 0 ? 1 : 0
+                    const kids = hud.trickStack.current.children
+                    const base = Math.max(0, trickStack.length - STACK_SHOW)
+                    const pill = base > 0 ? 1 : 0
+                    for (let i = base + pill; i < kids.length; i++) {
+                        const entry = trickStack[i - pill]
+                        const sc = entry && entry.pop > 0 ? 1 + Math.max(0, entry.pop - 0.2) * 1.1 : 1
+                        kids[i].style.transform = `scale(${sc.toFixed(3)})`
+                    }
                 }
-            } else if (hud.callout.current) {
-                // the callout is hoisted above the screens (#5018) — a screen
-                // that isn't narrating clears it outright: opacity AND both
-                // timers, so a flick mid-shout can't bleed into the replay, the
-                // recap flight, or the next play (the un-mounted div used to do
-                // this for free).
-                hud.callout.current.style.opacity = 0
-                flickCalloutT = 0
-                roofCalloutT = 0
+            } else if (hud.trickStack.current) {
+                // hoisted above the screens (#5018 doctrine) — a screen that
+                // isn't narrating clears the stack outright, so a name mid-pop
+                // can't bleed into the replay, the recap flight or the next run.
+                trickStack.length = 0
+                stackSig = ''
+                hud.trickStack.current.textContent = ''
+                hud.trickStack.current.style.opacity = 0
                 // #3941 slice 136 — the rung-chip flash retires with the screen too,
                 // so a shout seconds from the timeout can't bleed into the recap,
                 // the replay or the next run's opening.
@@ -6468,14 +6512,20 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 <div ref={hud.coach} data-q="coach" className={`pointer-events-none absolute rounded border border-[#7dffb0]/40 bg-black/45 px-3 py-1 text-[11px] font-black italic tracking-[0.14em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud
                     ? 'left-2 bottom-[calc(8rem+var(--sab,0px))] max-w-[47vw] text-left whitespace-normal leading-[1.2]'
                     : 'left-1/2 bottom-16 max-w-[92vw] -translate-x-1/2 truncate text-center'}`} style={{ opacity: 0 }} />
-                {/* #5018 — the paid-flick callout, hoisted above the screens
-                    (coach-chip precedent, slice 13): it shouts in live play AND
-                    over the teaching attract, where the HEEL loop banks the
-                    heel-side flick it shows — a demo that can't display its own
-                    name was the bug. The loop owns its opacity + top slot (the
-                    demo sits in the clear top-centre slot; the title column owns
-                    the middle; a screen that isn't narrating clears it). */}
+                {/* #5018 — the centre callout, hoisted above the screens
+                    (coach-chip precedent, slice 13). #10865 moved the trick
+                    names to the corner stack below: the element stays mounted
+                    for the other centre messages — bails, dare kicks and stage
+                    cards ride their existing channels untouched, and the centre
+                    band is clear at the commit moment. */}
                 <div data-q="callout" ref={hud.callout} className="absolute left-1/2 top-[46%] whitespace-nowrap text-2xl font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_0_16px_rgba(242,169,60,.7)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:top-[32%] sm:text-4xl" style={{ opacity: 0 }} />
+                {/* #10865 — the trick-name corner stack, hoisted with the
+                    callout (#5018 doctrine): names accumulate top-left while
+                    the line is unbanked — the eye's home band beside the
+                    line-readout, never over the landing or the line ahead.
+                    The loop owns its entries, pops and opacity; a screen that
+                    isn't narrating clears it. */}
+                <div data-q="trickstack" ref={hud.trickStack} className="absolute left-2 top-[calc(0.5rem+var(--sat,0px))] flex flex-col items-start gap-px sm:left-3" style={{ opacity: 0 }} />
                 {screen === 'play' && (
                     <>
                         {/* #3941 slice 167 — the speed field: SSX's velocity

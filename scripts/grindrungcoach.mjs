@@ -34,9 +34,12 @@ const sample = () => page.evaluate(() => {
         line: manualEl ? manualEl.textContent.trim() : null,
     }
 })
-const callout = () => page.evaluate(() => {
-    const el = document.querySelector('[data-q="callout"]')
-    return el && parseFloat(el.style.opacity || '0') > 0 ? el.textContent : null
+// #10865 — the names live in the corner stack now (data-q="trickstack"): one
+// row per paid name, the container's opacity is the stack's. Exact per row.
+const stackWords = () => page.evaluate(() => {
+    const el = document.querySelector('[data-q="trickstack"]')
+    if (!el || parseFloat(el.style.opacity || '0') === 0) return []
+    return Array.from(el.children).map((c) => c.textContent).filter((t) => !/^\+\d+$/.test(t))
 })
 
 // drop into live play and stage the rider at the trench approach (grindmanualshout's pose)
@@ -92,8 +95,7 @@ await page.keyboard.up('Space').catch(() => {})
 let shout = null
 const d2 = Date.now() + 3_000
 while (Date.now() < d2 && !shout) {
-    const c = await callout()
-    if (c && /^MANUAL 720!/.test(c)) shout = c
+    for (const t of await stackWords()) if (/^MANUAL 720!/.test(t)) { shout = t; break }
     await page.waitForTimeout(40)
 }
 r.check('the chip stands on the climb — a real-key manual steered into the ladder answers RUNG between the rungs (the chip naming 360/540 while the word is up) and retires to the eye the tick the ask dies at the 720 ceiling (#3941 slice 132)',
@@ -101,7 +103,7 @@ r.check('the chip stands on the climb — a real-key manual steered into the lad
     && Math.abs(rungTargetSeen || 0) >= 360 && Math.abs(rungTargetSeen || 0) < 720
     && capClosed && Math.abs(capTarget || 0) >= 720,
     `climb=${rungSeen}/${rungTargetSeen} text="${rungText}" capClosed=${capClosed}@${capTarget}`)
-r.check('the rung lesson retires on the PAID rung — releasing at the ceiling banks Manual720, the callout shouts MANUAL 720! +SPEED (live play, live kick — slice-136\'s tail rides the paid rung in the player\'s own run), and the store carries rung as demonstrated (read = commit: the word pays, the beat rests)',
+r.check('the rung lesson retires on the PAID rung — releasing at the ceiling banks Manual720, the corner stack shouts MANUAL 720! +SPEED (live play, live kick — slice-136\'s tail rides the paid rung in the player\'s own run), and the store carries rung as demonstrated (read = commit: the word pays, the beat rests) (#10865)',
     done720 && shout === 'MANUAL 720! +SPEED',
     `done720=${done720} shout=${shout || 'nothing'}`)
 
@@ -120,14 +122,14 @@ while (Date.now() < d3) {
     const s = await sample()
     if (s.hint === 'rung') quiet = false
     if (s.flags.rung === 1) flagsOk = true
-    const c = await callout()
-    if (c === 'MANUAL 180!') bank2 = c
+    const words = await stackWords()
+    if (words.includes('MANUAL 180!')) bank2 = 'MANUAL 180!'
     if (s.line === 'MANUAL 180 +0' || /^MANUAL 180 \+\d+$/.test(s.line || '')) break
     await page.waitForTimeout(35)
 }
 await page.waitForTimeout(400)
-const c2 = await callout()
-if (c2 === 'MANUAL 180!') bank2 = c2
+const c2 = await stackWords()
+if (c2.includes('MANUAL 180!')) bank2 = 'MANUAL 180!'
 await page.keyboard.up('Space').catch(() => {})
 r.check('earned-quiet — after the climb is demonstrated, a second steered manual teaches nothing more (RUNG never re-signs), the store still carries rung:1, and the shout keeps working without the chip (#3941 slice 132)',
     started2 && quiet && flagsOk,
