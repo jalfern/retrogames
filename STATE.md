@@ -62,6 +62,9 @@
 ## Next queued game
 
 - Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`).
+- **Shelf budget (lane b handoff, ee6cf66):** the shelf sits at 98.4%
+  (2,888,052 B of 2,936,012) — the next pull needs a budget review in the PR
+  that pulls (ratchet law), not a silent second bump.
 - **#9575 handoff (recorded in lane d's director pass 368):** the next lane
   PLAYTESTS the v5 re-record route at speed first — 20 min answers whether
   the animation REJECT (head 82cb413) is real; if noise, contest the
