@@ -56,3 +56,13 @@ the win condition.
   with full 5-slot housings — a spent colour reads as empty sockets.
   Renderer-only: `sim.js` untouched, `polarcheck` green, the strip legged on
   desktop 1280×720 and the 390×844 phone viewport.
+- **CLOSED (#10796, forge slot b 2026-12-24, scout round 1):** the
+  "NOVA READY — FLIP" hint hovered on screen from wave 1 at charge 0/10 —
+  the pulse is a running CSS animation (`animate-pulse`) on the same element
+  that carries syncHud's inline `opacity: 0` gate, and a running animation
+  outranks inline style, so the hint taught players a nova they had not
+  earned. Shipped: the pulse moved to an inner span, the gate stays on the
+  wrapper — computed opacity is now 0 below full charge and 1 at 10/10
+  (proven with getComputedStyle in the scout's nova probe). Renderer-only:
+  `sim.js` untouched, `lint:polar` clean, `polarcheck` 165/165,
+  `polarplay` 27/27.

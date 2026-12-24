@@ -386,5 +386,13 @@
     "issues": [
       "#10782"
     ]
+  },
+  "Polarity": {
+    "last": "2026-12-24T16:11:00Z",
+    "found": 1,
+    "note": "scout (SCOUT POLARITY round 1, #10796, slot b — first round for this title): played as a player - desktop 1280x720 real keys (attract dwell + WATCH pilot to the win card, score 3525; manual 12 s burst; staged wave-2 and REACTOR legs; pause), phone 390x844 + 844x390 trusted touch (tap-to-start both orientations, float-stick drag up/right, B flip, A fire); zero pageerrors on every leg. Held against the shell bar + docs/ART.md: found 1 - TOP, built same session: the NOVA READY — FLIP hint pulsed on screen at charge 0/10 (Tailwind animate-pulse on the gated element outranks syncHud's inline opacity:0; computed 0.369 at charge 0) — pulse moved to an inner span, gate stays on the wrapper; computed opacity now 0 below full charge, 1 at 10/10. Ruled out by play: REACTOR core + CORE strip missing in one desk shot (core legitimately dead mid-mop-up after quota filled; natural-progression probe renders both, strip opacity 1), phone A/B taps doing nothing (fighter was dead to a dart diver mid-drag; dead fighter correctly ignores input), stale wave banner (wave chip + toast agreed), attract copy (cycling info messages present), win/game-over cards clean.",
+    "issues": [
+      "#10796"
+    ]
   }
 }
