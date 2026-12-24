@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -1754,19 +1754,27 @@ function makeCloudTexture(seed) {
 }
 
 function makeHazeTexture() {
-    // vertical falloff for the mist bank: thick at the floor, gone by its top
+    // vertical falloff for the mist bank: thick at the floor, gone by its top.
+    // #10512 slice 2 — mist with gaps: the bank used to be one uniform wash
+    // and that is what turned the tower ring into a flat band — every base
+    // dissolved into the same pale wall. Hashed columns (four pixels wide, so
+    // the pools read metres, not pixels) thin the mist to a breath or open a
+    // window to the ring behind: depth reads where the air parts, not where
+    // it piles. The color law is inc 6's: sunset mist, warm NEUTRAL, one mesh
+    // across every grade — the cold districts (east harbour) must still carry it.
     const cv = document.createElement('canvas')
-    cv.width = 8; cv.height = 64
+    cv.width = 256; cv.height = 64
     const g = cv.getContext('2d')
-    const grad = g.createLinearGradient(0, 64, 0, 0)
-    // #8729 inc 6 — the mist bank is sunset mist: warm where it was noon blue.
-    // A warm NEUTRAL, not a full amber: the bank is one mesh across every
-    // grade, and the cold districts (east harbour) must still carry it.
-    grad.addColorStop(0, 'rgba(236,214,182,0.50)')
-    grad.addColorStop(0.55, 'rgba(236,214,182,0.22)')
-    grad.addColorStop(1, 'rgba(236,214,182,0)')
-    g.fillStyle = grad
-    g.fillRect(0, 0, 8, 64)
+    for (let x = 0; x < 256; x += 4) {
+        const hsh = Math.abs(Math.sin((x / 4) * 91.7 + 13.1) * 47453.7) % 1
+        const gap = hsh < 0.2 ? 0.12 : hsh < 0.42 ? 0.5 : 1
+        const grad = g.createLinearGradient(0, 64, 0, 0)
+        grad.addColorStop(0, `rgba(236,214,182,${(0.5 * gap).toFixed(3)})`)
+        grad.addColorStop(0.55, `rgba(236,214,182,${(0.22 * gap).toFixed(3)})`)
+        grad.addColorStop(1, 'rgba(236,214,182,0)')
+        g.fillStyle = grad
+        g.fillRect(x, 0, 4, 64)
+    }
     const tex = new THREE.CanvasTexture(cv)
     tex.colorSpace = THREE.SRGBColorSpace
     return tex
@@ -1859,7 +1867,33 @@ export const SKY_GRAD = [
     [1, '#ffd9a0'],    // horizon — gold
 ]
 export const SUN_SKY_COL = '#ffbe6e'              // the SKY's sun disc — inc 6: low and amber
-export const SUN_DIR = { x: -120, y: 60, z: 180 } // where the dome puts it
+export const SUN_DIR = SUN_POS // #10512 slice 2 — one sun, one source: the dome's disc IS ambience's SUN_POS, the same vector the shadow light stands on (index.jsx)
+// the normalized disc direction — the one vector every horizon face is baked against
+const SUN_N = new THREE.Vector3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z).normalize()
+// #10512 slice 2 — the one-sun face bake: BoxGeometry lays its 24 vertices
+// face by face (+x, -x, +y, -y, +z, -z); a horizon box at angle a with
+// rotation.y = -a sends +x radially OUT, -x at the plaza, ±z tangential — so
+// each face's Lambert factor against the disc is a per-face constant. Baked
+// into vertex colors, the unlit horizon (#8729's law: fog grades it) keeps
+// its material and gains the directional read: sun-side faces warm and
+// lifted, away-side faces in the cool shade, roofs taking what the low disc
+// gives. Returns 72 floats (6 faces x 4 verts x rgb).
+function sunFaceColors(a) {
+    const ca = Math.cos(a), sa = Math.sin(a)
+    const fn = [
+        [ca, 0, sa], [-ca, 0, -sa], [0, 1, 0], [0, -1, 0], [-sa, 0, ca], [sa, 0, -ca],
+    ]
+    const out = new Float32Array(72)
+    for (let f = 0; f < 6; f++) {
+        const k = Math.max(0, fn[f][0] * SUN_N.x + fn[f][1] * SUN_N.y + fn[f][2] * SUN_N.z)
+        const cr = 0.8 + k * 0.28, cg = 0.83 + k * 0.2, cb = 0.92 + k * 0.1
+        for (let v = 0; v < 4; v++) {
+            const o = (f * 4 + v) * 3
+            out[o] = cr; out[o + 1] = cg; out[o + 2] = cb
+        }
+    }
+    return out
+}
 export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the dome
 // #9105 — the dome's radius is a COVERAGE LAW, not a taste: the sixth park
 // stands at x 239.5..288.5 (PARK6 / MESH_EAST), past the old 260 — a rider at
@@ -4454,8 +4488,23 @@ export function buildCity(scene) {
         // inc 6 — unlit rises take the cool shade (the sun's other side); lit
         // rises keep their tint so the window bake carries the warmth.
         const shade = litTower ? [1, 1, 1] : [0.8, 0.83, 0.92]
-        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0] * shade[0], tint * ft[1] * shade[1], tint * ft[2] * shade[2]) })
+        // #10512 slice 2 — the ring reads in rungs, not a band: aerial
+        // perspective pre-graded by radius. Near rungs stand darker and
+        // warmer — the plane a hand could reach; the far end leans pale and
+        // cool so what the fog has not swallowed already leans into the air.
+        // The plaza's fog ends 130–140: past that the air owns the tower and
+        // the rung's job is done (the clamp keeps the far plateau honest).
+        const rung = Math.min(1, Math.max(0, (b.r - CITY_R0) / (130 - CITY_R0)))
+        const rr = tint * (0.88 + rung * 0.17)
+        const rg = tint * (0.85 + rung * 0.18)
+        const rb = tint * (0.8 + rung * 0.24)
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(rr * ft[0] * shade[0], rg * ft[1] * shade[1], rb * ft[2] * shade[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp), mat)
+        // #10512 slice 2 — one sun on the ring: the faces wear the disc's own
+        // direction (sunFaceColors), so each rise reads as a volume lit from
+        // one side instead of a flat pale card through the fog.
+        m.geometry.setAttribute('color', new THREE.BufferAttribute(sunFaceColors(b.a), 3))
+        mat.vertexColors = true
         m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
         m.rotation.y = -b.a
         // #8729 inc 4 — the skyline gets a crown: tall rises step back twice
@@ -4595,6 +4644,12 @@ export function buildCity(scene) {
         const warm = s.lit ? [1.06, 0.99, 0.88] : [1, 1, 1]
         const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0] * warm[0], tint * ft[1] * warm[1], tint * ft[2] * warm[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(s.dp, s.h, s.w), mat)
+        // #10512 slice 2 — the street wall wears the same sun as the ring:
+        // each block's plaza-facing face lifts where the disc reaches it and
+        // cools where it does not, so the ribbon reads as a wall standing in
+        // light, not a strip of flat cards.
+        m.geometry.setAttribute('color', new THREE.BufferAttribute(sunFaceColors(s.a), 3))
+        mat.vertexColors = true
         m.position.set(Math.cos(s.a) * s.r, s.h / 2, Math.sin(s.a) * s.r)
         m.rotation.y = -s.a
         const para = new THREE.Mesh(new THREE.BoxGeometry(s.dp * 1.05, 0.35, s.w * 1.02), roofMat)

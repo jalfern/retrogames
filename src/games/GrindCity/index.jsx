@@ -138,7 +138,7 @@ const census = (raw) => {
 // timer here — the 2 s stare promise measures separately and is untouched).
 const WHISPER_T = 1.4
 import { makeCamRig, camClearance, camPose, camPinch, camBank, FOV_PIN, FOV_RIDE, rideJuice, corridorHits, makeFadeState, FADE_MID } from './camrig.js'
-import { FADE_PROPS } from './ambience.js' // #10454 L11 — the corridor's column table (drawn dims, one source)
+import { FADE_PROPS, SUN_POS } from './ambience.js' // #10454 L11 — the corridor's column table (drawn dims, one source); #10512 slice 2 — one sun, one source
 import { attachRider } from './rider.js'
 
 const FIXED_DT = 1000 / 60
@@ -758,8 +758,14 @@ const GrindCityGame = () => {
 
         // #8729 inc 6 — the sun is low and gold (dusk), not white noon: the
         // park's own grade floor, overridable per district like everything else.
+        // #10512 slice 2 — and it is ONE sun: the light stands on the dome's
+        // own disc (ambience's SUN_POS), azimuth 123.7° at 15.5° elevation —
+        // the dusk the sky paints. It used to cast from 44°, a noon the sky
+        // never shows: every shadow disagreed with every lit face. The offset
+        // is the disc direction at shadow-camera range; frame() keeps it.
         const sun = new THREE.DirectionalLight(0xffc084, 2.7)
-        sun.position.set(-40, 55, 40)
+        const SUN_OFF = new THREE.Vector3(SUN_POS.x, SUN_POS.y, SUN_POS.z).normalize().multiplyScalar(130)
+        sun.position.copy(SUN_OFF)
         sun.castShadow = true
         // #8519 — the shadow camera was a loose ±60 box with the default
         // near/far (0.5/500): a -0.002 bias over a 500-unit depth range is a
@@ -778,8 +784,12 @@ const GrindCityGame = () => {
         // actually seen; the judge lens sits 3.6 m off the skater and the haze
         // fog only starts at 60 m, so the window covers what the lens shows.
         // #8519's bias/normalBias and the near/far stay exactly as measured.
-        sun.shadow.camera.left = -15; sun.shadow.camera.right = 15
-        sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -15
+        // #10512 slice 2 — the box widens ±15 → ±22: at the disc's 15.5°
+        // elevation a shadow runs 3.6x the object's height, so the old box
+        // cut every long dusk shadow mid-stride. 1024 over 44 m is ~23
+        // texels/m — PCFSoft's soft edge carries the rest (#7803's bar).
+        sun.shadow.camera.left = -22; sun.shadow.camera.right = 22
+        sun.shadow.camera.top = 22; sun.shadow.camera.bottom = -22
         sun.shadow.camera.updateProjectionMatrix()
         scene.add(sun)
         scene.add(sun.target)   // #9131 — the follow frustum needs a live target matrix
@@ -4685,14 +4695,15 @@ const GrindCityGame = () => {
             }
 updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             // #9131 — the shadow frustum rides the skater: sun and target move
-            // together so the ±15 m window stays centred on the rider. The light
-            // DIRECTION is the same offset the static setup had (-40, 55, +40
-            // from the subject), so the shadow angle never changes — only its
+            // together so the ±22 m window stays centred on the rider. The light
+            // DIRECTION is the same offset the static setup had (SUN_OFF — the
+            // disc's own direction from the subject), so the shadow angle never
+            // changes — only its
             // resolution where it is seen. Two vector writes per frame; the
             // shadow map re-renders on the draw below anyway, and the frozen-
             // frame door above skips the whole draw when the world did not move.
             if (SHA) {
-                sun.position.set(vst.x - 40, vst.y + 55, vst.z + 40)
+                sun.position.set(vst.x + SUN_OFF.x, vst.y + SUN_OFF.y, vst.z + SUN_OFF.z)
                 sun.target.position.set(vst.x, vst.y, vst.z)
                 sun.target.updateMatrixWorld()
             }
