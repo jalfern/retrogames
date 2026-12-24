@@ -81,9 +81,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 15, #10585, slot d): six legs — desktop real-keys attract + picker walk + a FULL organic RACE to the finish sheet (gate-follow steering, air verbs on real air, pause card paged mid-run with a choke lit), a 38 s STUNT fixed-course leg (REC chip, 1:20.7 counting, points banking), STORM under full rain, phone 390x844 + 844x390 on CDP touch (stick drag throttle 0.98 / steer -0.75 on the pad the sim reads, SPIN chip, landscape clean); zero pageerrors. Found 1 — the POINTS RUN course carries no rings: WR64 Stunt Mode is fed by rings and ramp stunts (this README round 13 cites the FAQ) and the fixed course has zero collectibles, so the mode rides race water; BUILT same session (a stunt ring line on the course, +100 a pass-through, the sheet counts rings)."
   },
   "DoubleDragon": {
-    "last": "2026-12-24T01:25:00Z",
+    "last": "2026-12-24T03:17:40Z",
     "found": 0,
-    "note": "scout round 21 (#10548, slot e): 150s mash-run on real keys (street four waves + champion, site, factory, hideout pair; pickups rock/bird/dynamite/whip/stick; score delta; roster signatures linda/roper/jeff/twins/abobo; ropes cut with held punches marian=free) + phone 390x844 and 844x390 on real CDP touch (tap-to-start, d-pad hold-walk, PUNCH/KICK/JUMP chips, tip strip in pad wording) + zero page errors on six legs; found 0 — setup() fixture accumulation and the tick-0 empty street (curtain law 24/40) ruled out as fixture/law, mid-demo brother order ruled out as dragonBrain footwork",
+    "note": "scout round 22 (#10589, slot b): 100s mash-run on real keys (street waves 0-3 + natural stage-2 advance at 50s; warps site/factory/hideout; closers foreman/vance-flung/duel/mibobo/willy under the BOSS pip bar with the magazine; ropes scene with CUT HER LOOSE and the waiting pose before it; ending tableau; Loop-2 tag) + 2P desktop keyboard seat (first WASD/FGV input takes the red seat, V jumps, nine idle seconds hand it back to the CPU) + phone 390x844 and 844x390 on real CDP touch (tap-to-start seats, pad shows in both orientations); found 0 - setup() closer fixture resets are round 21's DEV-only fixture law, portrait letterbox is the sanctioned fit (#10073/#10367), solo game-over is pinned by ddragoncheck's own legs",
     "issues": [
       "#10275",
       "#10014",
@@ -102,7 +102,8 @@
       "#10324",
       "#10367",
       "#10434",
-      "#10548"
+      "#10548",
+      "#10589"
     ]
   },
   "Emberwood": {
