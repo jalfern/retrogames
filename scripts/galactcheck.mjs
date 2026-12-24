@@ -354,6 +354,130 @@ section('SCORE TABLE — the arcade ladder reads true (#10768)')
     ok(fg.state === 'dead' && fg.pts === 150, `a boss whose captive is already gone paid ${fg.pts} — expected the plain 150`)
 }
 
+// ------------------------------------------------------------- the transform ----
+// The stage 4+ pulse (Namco 1981, #10768 item 2): from stage 4 the hive pulses
+// its front-line bees out of formation into the three-ship bonus set — once per
+// stage, at the first tick past the pt-300 gate where the trio is all holding.
+// The set order is left-to-right scorpion / stingray / galaxian on flat rungs
+// (1,000 / 2,000 / 3,000 — the issue gives one number per ship, so the house's
+// additive dive bonus does NOT apply), the galaxian tier arrives armored (hp 2),
+// and a Challenging Stage carries no formation: neither pulses. The values are
+// the spec, so the check pins them, not whatever CFG happens to say.
+const SET_KINDS = ['scorpion', 'stingray', 'galaxian']
+const transformRun = (target, watch = 800) => {
+    // Force-clear stages up to `target`, then watch for the pulse on it.
+    // `watch` bounds the pulse wait — a challenge stage never transforms, so
+    // its probe passes a short watch (the stage clock runs out at 900).
+    const g = makeGame(0)
+    for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+    for (let s = g.stage; s < target && !g.end; s++) {
+        g.player.invuln = 1e9
+        for (const e of g.enemies) if (e.state !== 'dead' && e.state !== 'gone') e.state = 'dead'
+        for (let t = 0; t < 140; t++) { g.player.invuln = 1e9; step(g, {}) }
+    }
+    let pulseEv = null
+    let ptAtPulse = -1
+    const transforms = []
+    for (let i = 0; i < watch && transforms.length < 3; i++) {
+        g.player.invuln = 1e9
+        const n = g.events.length
+        step(g, {})
+        for (const e of g.events.slice(n)) {
+            if (e.type === 'transformpulse' && !pulseEv) { pulseEv = e; ptAtPulse = g.pt }
+            if (e.type === 'transform') transforms.push(e)
+        }
+        if (pulseEv && transforms.length === 3) break
+    }
+    return { g, pulseEv, ptAtPulse, transforms }
+}
+const landSet = (g) => {
+    // the pulse is 84 ticks out-and-home, then the rejoin flies it back to the
+    // slot — 269 ticks door to door, so the wait is generous and breaks on hold
+    for (let i = 0; i < 400; i++) {
+        g.player.invuln = 1e9
+        step(g, {})
+        const ships = g.enemies.filter((e) => SET_KINDS.includes(e.kind))
+        if (ships.length === 3 && ships.every((e) => e.state === 'hold')) break
+    }
+    return g.enemies.filter((e) => SET_KINDS.includes(e.kind))
+}
+const transformRungs = () => {
+    const run = transformRun(4)
+    const ships = landSet(run.g)
+    run.g.nextDiveAt = 1e9 // freeze the roster: the probe is about the rungs, not the tree
+    const hp = Object.fromEntries(ships.map((e) => [e.kind, e.hp]))
+    const scoreOf = (kind) => {
+        const e = ships.find((en) => en.kind === kind && en.state !== 'dead' && en.state !== 'gone')
+        if (!e) return 'missing'
+        for (let s = 0; s < 3; s++) {
+            run.g.shots.push({ x: e.x, y: e.y + 4 })
+            for (let i = 0; i < 8; i++) {
+                run.g.player.invuln = 1e9
+                step(run.g, {})
+                const k = run.g.events.find((ev) => ev.type === 'kill' && ev.id === e.id)
+                run.g.events.length = 0
+                if (k) return k.pts
+            }
+            if (e.state === 'dead' || e.state === 'gone') return 'no-pts'
+        }
+        return 'no-kill'
+    }
+    return { hp, scorpion: scoreOf('scorpion'), stingray: scoreOf('stingray'), galaxian: scoreOf('galaxian') }
+}
+
+section('THE TRANSFORM (stage 4+ pulse — #10768 item 2)')
+{
+    // below the gate: stage 1 never pulses, however far pt climbs
+    const g1 = makeGame(0)
+    let early = false
+    for (let i = 0; i < 500 && !early; i++) {
+        g1.player.invuln = 1e9
+        step(g1, {})
+        early = g1.events.some((e) => e.type === 'transformpulse')
+        g1.events.length = 0
+    }
+    ok(!early && g1.stage === 1, `stage 1 pulsed (early=${early}, stage=${g1.stage}) — the pulse is a stage-4+ rule`)
+
+    const run = transformRun(4)
+    ok(!!run.pulseEv, 'the pulse never fired on stage 4 past the pt gate')
+    ok(run.ptAtPulse >= 300, `the pulse fired at pt ${run.ptAtPulse} — the gate is the first tick past 300`)
+    ok(run.transforms.length === 3, `${run.transforms.length} ships transformed — expected the three-ship set`)
+    ok(run.transforms.map((t) => t.kind).join(',') === 'scorpion,stingray,galaxian',
+        `set order left-to-right: ${run.transforms.map((t) => t.kind).join(',')} — expected scorpion,stingray,galaxian`)
+
+    // the trio seats its own row in hold; hp is re-read at the swap (galaxian armored)
+    const ships = landSet(run.g)
+    ok(ships.length === 3 && ships.every((e) => e.row === 0 && [3, 4, 5].includes(e.col) && e.state === 'hold'),
+        `trio not seated row 0 cols 3-5 in hold: ${ships.map((e) => `${e.kind}@${e.col},${e.state}`).join(' ') || 'none'}`)
+    const hpOf = (k) => (ships.find((e) => e.kind === k) || {}).hp
+    ok(hpOf('scorpion') === 1 && hpOf('stingray') === 1 && hpOf('galaxian') === 2,
+        `hp after the swap: scorpion ${hpOf('scorpion')} / stingray ${hpOf('stingray')} / galaxian ${hpOf('galaxian')} — expected 1/1/2 (the galaxian arrives armored)`)
+
+    // one pulse per stage
+    run.g.events.length = 0
+    let pulse2 = 0
+    for (let i = 0; i < 300; i++) {
+        run.g.player.invuln = 1e9
+        step(run.g, {})
+        pulse2 += run.g.events.filter((e) => e.type === 'transformpulse').length
+        run.g.events.length = 0
+    }
+    ok(pulse2 === 0, `a second pulse fired on the same stage (${pulse2}) — once per stage is the rule`)
+
+    // the rungs pay flat in hold — 1,000 / 2,000 / 3,000, and no dive rung on top
+    const t = transformRungs()
+    ok(t.scorpion === 1000, `the scorpion paid ${t.scorpion} — expected the set's flat 1,000`)
+    ok(t.stingray === 2000, `the stingray paid ${t.stingray} — expected the set's flat 2,000`)
+    ok(t.galaxian === 3000, `the galaxian paid ${t.galaxian} — expected the set's flat 3,000`)
+
+    // a Challenging Stage carries no formation: stage 7 never pulses. The watch
+    // is short — a challenge stage never transforms, and its clock runs out at
+    // 900, so a long wait would age the stage out and prove nothing.
+    const run7 = transformRun(7, 500)
+    ok(run7.g.stage === 7 && run7.g.challenge && !run7.pulseEv,
+        `stage ${run7.g.stage} (challenging=${run7.g.challenge}) pulsed=${!!run7.pulseEv} — a challenge stage carries no formation`)
+}
+
 // ------------------------------------------------------------- bonus ships ----
 // The arcade's threshold rule (Namco 1981, #10761): an extra fighter at
 // 20,000 points, then one every 70,000 more (the middle of the documented
@@ -518,6 +642,15 @@ if (MUT) {
         () => shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2, holds: ['x-probecap'] }, false).pts === 800)
     tryMut('scoreEscortDive=400 (the escort dive rung collapses to the plain 400)', { scoreEscortDive: { boss: 400 } },
         () => shootSpec({ kind: 'boss', col: 7, row: 1, hp: 2, holds: ['x-probecap'] }, true).pts === 1600)
+    // --- the transform (#10768 item 2): the gate, the rungs, the armor
+    tryMut('transformAt=1e9 (the pulse never fires)', { transformAt: 1e9 },
+        () => { const r = transformRun(4); return !!r.pulseEv && r.transforms.length === 3 })
+    tryMut('transformAt=1 (the pulse beats the pt-300 gate)', { transformAt: 1 },
+        () => transformRun(4).ptAtPulse >= 300)
+    tryMut('score.scorpion=50 (the 1,000 rung collapses)', { score: { ...CFG.score, scorpion: 50 } },
+        () => transformRungs().scorpion === 1000)
+    tryMut('hp.galaxian=1 (the galaxian arrives unarmored)', { hp: { ...CFG.hp, galaxian: 1 } },
+        () => transformRungs().hp.galaxian === 2)
     tryMut('score.butterfly=50 (the Butterfly tier pays like a bee)', { score: { ...CFG.score, butterfly: 50 } },
         () => shootSpec({ kind: 'butterfly', col: 7, row: 2 }, false).pts === 80)
     tryMut('scoreDive.boss=450 (the old dive rung comes back)', { scoreDive: { ...CFG.scoreDive, boss: 450 } },

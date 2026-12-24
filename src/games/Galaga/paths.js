@@ -98,6 +98,25 @@ export const REGISTRY = {
             [c.slot.x, c.slot.y],
         ],
     },
+    // THE TRANSFORM PULSE (Namco 1981, #10768 item 2): a formation bee breaks
+    // off on a synchronized arc — out, up over the hive's head, and home to
+    // the SAME slot, where the ship transforms at the path's midpoint. It ends
+    // on its slot like an entry: the pulse re-seats the roster, it does not
+    // leave the stage.
+    pulse: {
+        ticks: 84, end: 'slot',
+        build: (c) => {
+            const s = c.dir || 1
+            return [
+                [c.x, c.y],
+                [c.x + s * 14, c.y - 4],
+                [c.x + s * 24, c.y - 18],
+                [c.x + s * 12, c.y - 30],
+                [c.x - s * 4, c.y - 22],
+                [c.x, c.y],
+            ]
+        },
+    },
     entryBeeL: {
         ticks: 145, end: 'slot',
         build: (c) => [
