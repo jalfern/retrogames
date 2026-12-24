@@ -1695,6 +1695,16 @@ const BUILDERS = {
       slab.rotation.y = sy; slab.userData.noPick = true
     }
     for (const [gx, gz, gs] of [[-3, -1, 0.2], [2, -2, 0.16], [5.5, -3, 0.22], [-6, -6, 0.18], [1, -8, 0.15], [-4, -9, 0.2], [6, -9, 0.16], [0, -11, 0.18], [3.5, -5, 0.14], [-7, -2, 0.2], [2.5, 1.5, 0.17], [-2.5, 2.5, 0.19]]) boulder(g, gs > 0.19 ? TX.grey : TX.selenG, gx, 4.41, gz, gs, gx * 1.7)
+    // #10628 — the terrace reads from your feet: the gravel bed's 0.2-scale
+    // grit is sub-pixel at a standing eye, so the mid-terrace wears boulders
+    // and dressed-stone slabs tall enough to silhouette against the wall —
+    // the ground band gains edges instead of one flat sheet. Seats kept off
+    // the steps' pick ray (x <= 4.2) and off the moon's sightline (low).
+    for (const [gx, gz, gs] of [[-3.4, -3.2, 0.55], [2.6, -4.6, 0.65], [-1.2, -6.8, 0.5], [4.2, -7.6, 0.6], [-5.6, -8.4, 0.7], [0.6, -2.4, 0.42]]) boulder(g, gs > 0.5 ? TX.selen : TX.grey, gx, 4.41, gz, gs, gx * 1.3)
+    for (const [sx, sz, sw, sd, sy] of [[-2.6, -4.4, 2.6, 1.8, 0.1], [2.2, -6.2, 2.2, 1.6, -0.14], [-4.8, -1.8, 2.0, 1.5, 0.22]]) {
+      const slab = mesh(new THREE.BoxGeometry(sw, 0.14, sd), mat(TX.stoneD), sx, 4.45, sz, g)
+      slab.rotation.y = sy; slab.userData.noPick = true
+    }
     // the switchback steps, cut against the grey rock at the right of the terrace
     const steps = new THREE.Group()
     for (let i = 0; i < 7; i++) mesh(new THREE.BoxGeometry(2.4, 0.55 + i * 0.3, 1.5), mat(TX.stoneD), 5.6 + (i % 2) * 1.5, 4.6 + i * 0.55, -3 + Math.floor(i / 2) * 2.1, steps)
@@ -1744,6 +1754,11 @@ const BUILDERS = {
       slab.rotation.y = sy; slab.userData.noPick = true
     }
     for (const [gx, gz, gs] of [[-2.1, -0.7, 0.2], [1.2, -0.55, 0.16], [4.9, -2.2, 0.22], [-5.1, -5.6, 0.18], [0.8, -6.4, 0.15], [-3.6, -7.8, 0.2], [5.4, -8.6, 0.16], [-0.6, -9.8, 0.18], [2.8, -3.2, 0.14], [-6.2, -1.1, 0.2]]) boulder(g, gs > 0.19 ? TX.grey : TX.selenG, gx, 9.33, gz, gs, gx * 1.7)
+    // #10628 — the ledge's mid-ground silhouette haul (selGate's law): grit at
+    // 0.2 scale cannot break a grazing ground band, so mid-ledge boulders
+    // stand between the eye and the gear slot. Tops stay under the eye line
+    // (9.33 + ~0.6 < 10.2) so the takeGear ray passes over them.
+    for (const [gx, gz, gs] of [[-3.2, -2.6, 0.5], [2.8, -3.4, 0.6], [-1.6, -5.4, 0.45], [4.4, -6.6, 0.55], [-4.6, -7.8, 0.62]]) boulder(g, gs > 0.5 ? TX.selen : TX.grey, gx, 9.33, gz, gs, gx * 1.3)
     tuft(g, -2.6, 9.38, -2.9, 0.9, 0x2f6a44); tuft(g, 4.2, 9.38, -6.8, 1, 0x2f6a44)
     // the gear, brass against green-black rock, riding its sun-and-moon slot —
     // everything mounted at z descending toward the camera so nothing buries

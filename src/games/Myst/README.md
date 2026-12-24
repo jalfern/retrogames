@@ -360,6 +360,43 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #26, #10628, slot a, 2026-12-23): found: 1
+
+Played as a player on desktop (1280×720, real keys) and phone (390×844, real
+touch): cold-load attract tour, then the beats the rotation had not toured
+recently — the Stoneship Age end to end (dock → deck → observatory) and the
+Selenitic mountain side (throne room → terrace doorway → switchbacks → the
+summit gear slot and its moon), the Stoneship beats plus both Selenitic
+terrace nodes on the phone after dismissing the rotate card with PLAY IN
+PORTRAIT. 0 pageerrors on every leg. Ruled out on this leg, not gaps: the
+phone rotate card is the known dismissible flow (round 22); the DEV `goto`
+pose hook leaves the previous arrival message on screen (harness-only, no
+player sees it); `mystplay`'s rocket-ride check has a ~1 s margin on its
+splashdown sample and flipped twice under suite load — quiet-machine and
+clean-base runs are both 58/58, so it is harness timing, not the game.
+
+1. **The Selenitic terraces read as standing on nothing: at selGate and
+   selTop the camera eye sat centimetres above the gravel bed (4.5 against a
+   bed top of 4.44; 9.5 against 9.38), so every surface between the player's
+   feet and the mountain wall rendered at a grazing angle — the #9361
+   gravel-and-flagstone dressing (0.06 slabs, 0.2-scale grit) compressed to
+   sub-pixel and stretched to a featureless grey/green smear across the
+   bottom ~40% of both frames, while the wall, steps and moon carried all
+   the depth.** A hide-the-mesh probe isolated the band to the bare `TX.grey`
+   floor box showing between the eye and the wall: the dressed bed was
+   edge-on, its boulders and tufts a few pixels tall at 5–15 units. Measured
+   on both form factors before and after.
+   **SHIPPED (#10628, scout round 26, slot a)**: the eyes lift off the bed —
+   selGate 4.5 → 5.3, selTop 9.5 → 10.2 — so the bed's top face opens into
+   the frame, and the mid-terrace wears a silhouette haul: six selGate
+   boulders (0.42–0.7 scale, seated off the steps' pick ray and the moon's
+   sightline), three dressed-stone slabs with real 0.14 thickness and stoneD
+   tone against the gravel, five selTop ledge boulders whose tops stay under
+   the new eye line so the takeGear ray passes over them. Both nodes re-shot
+   on desktop and phone: the terrace reads as ground with edges, slabs and
+   stones against the wall. Gates: `mystviewcheck` 113/113, `mystplay` 58/58,
+   `mysttapcheck` 18/18, `mystcheck` 1246/0.
+
 Scout notes (SCOUT MYST rotation #25, #10562, slot d, 2026-12-24): found: 1
 
 Played as a player on desktop (1280×720, real keys and real mouse) and phone
