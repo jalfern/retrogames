@@ -158,9 +158,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-23T22:05:00Z",
-    "found": 1,
-    "note": "scout (SCOUT MYST rotation #26, #10628, slot a): played as a player - desktop 1280x720 real keys, phone 390x844 real touch; the beats the rotation had not toured recently: Stoneship Age end to end (dock/deck/observatory) and the Selenitic mountain side (throne/terrace/switchbacks/summit gear + moon), Stoneship beats plus both terrace nodes on the phone after the rotate card's PLAY IN PORTRAIT; 0 pageerrors. Ruled out: rotate card (known dismissible, round 22), DEV goto-hook stale message (harness-only), mystplay rocket-ride check flips under suite load (~1s margin; quiet + clean-base both 58/58 = harness timing). Found 1 - the Selenitic terraces read as standing on nothing: camera eye 6cm/12cm above the gravel bed at selGate/selTop, so the #9361 dressing rendered at a grazing angle and the bottom ~40% of both frames was a featureless smear (hide-the-mesh probe: bare TX.grey floor box). BUILT same session: eyes lifted (selGate 4.5->5.3, selTop 9.5->10.2) + mid-terrace silhouette haul (6 selGate boulders off the steps' pick ray and moon sightline, 3 dressed-stone slabs, 5 selTop boulders under the eye line). mystviewcheck 113/113, mystplay 58/58, mysttapcheck 18/18, mystcheck 1246/0.",
+    "last": "2026-12-24T09:20:00Z",
+    "found": 3,
+    "note": "scout (SCOUT MYST rotation #27, #10658, slot a): played as a player - desktop 1280x720 real keys+mouse, phone 390x844 real touch; the beats rotations 25/26 skipped: whole spine on real clicks, switch panel from its own spot, cave plates chain, Channelwood channels/wheel/observatory, endgame both form factors; seed 27, canonical 156-step route, real input only (no action() shortcuts); 0 pageerrors. Ruled out: rotate card, goto-hook stale message, mystplay margin, phone-dots law; plus two driver-side non-gaps recorded for the next rotation (link-flight click gate ~3s; solver toggle steps assume the switch panel open). Found 3 - the message band (display-only bg-black/70 bottom strip) owned the bottom 52px and every sample point of both mechRoom floor plates hit its DIV instead of the canvas, so the plates/door/cage chain was keyboard-reachable but not by the #9859 point-and-click contract; and on phone the floating stick full-height left-half zone (#4331 default) ate every tap on left-side spots (dock/cliffPath/beach markers unclickable without turning them right first), against the game's own tap-first verb; and on phone every tap that opened a panel also ghost-clicked the button under the finger - React flushes synchronously on pointerup, so the browser's tap-derived compatibility click (~15ms later) hit-tested against the NEW DOM: the phone tour's star-panel dials all 'landed' yet the puzzle never solved because the opening tap had already incremented dial 1 (event log: click on BUTTON, firesTouch true, no pointer sequence); the same ghost click swaps the safe combo and flips switch toggles. BUILT same session: band wears pointer-events-none; pad default type now dpad (cross keeps turn/step in the band under the letterboxed strip, stick+full one PAD chip away; canvas cancels touchstart (non-passive) killing the compatibility mouse chain for canvas-originated touches while pointer events and panel-button taps keep working. Verified: plate taps reach canvas, left-half marker taps land, cross arms turn, chip switches back to stick; canvas tap opens the panel with zero compatibility events and dials stay 0-0-0-0, real dial-button tap still increments.",
     "issues": [
       "#10011",
       "#10012",
@@ -171,7 +171,8 @@
       "#10390",
       "#7294",
       "#10562",
-      "#10628"
+      "#10628",
+      "#10658"
     ]
   },
   "BigLoop": {

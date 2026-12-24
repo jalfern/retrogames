@@ -360,6 +360,95 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #27, #10658, slot a, 2026-12-24): found: 3
+
+Played as a player on desktop (1280×720, real keys and real mouse) and phone
+(390×844, real touch): the beats the two previous rotations had skipped — the
+whole spine on real clicks (dock → cliff path → landing → palm illusion →
+stairs → tower door → belfry → the Mechanical flight → the cage), the switch
+panel solved from its own spot, the cave plates → door → cage chain,
+Channelwood's channels → wheel → observatory, and the endgame on both form
+factors (eight pages, the white page, the bind, Atrus's cabin, the safe,
+Stoneship, the two endings' approach). Driven with real input only: keys for
+start / turn / Enter-close, mouse clicks at tapBoxes coordinates verified with
+`pickAt`, DOM panel-button clicks for the dials and levers — no `action()`
+hook shortcuts. Seed 27 pinned (`?seed=27`), the canonical 156-step route.
+0 pageerrors on every leg. Ruled out on this leg, not gaps: the phone rotate
+card is the known dismissible flow (round 22); the DEV `goto` pose hook leaves
+the previous arrival message on screen (harness-only); `mystplay`'s
+rocket-ride margin is harness timing; the `mystviewcheck` phone-dots law is a
+stale metric filed on its own. Two driver-side discoveries that are NOT game
+gaps, recorded so the next rotation does not re-chase them: the link flight
+gates every canvas click for its ~3 s starfield (`probe().link` non-null — a
+player watching the flight waits the same way), and the solver route's lever
+steps assume the SWITCH PANEL is already open, where a real player first
+clicks the spot that wears it. Two more, found building this round's phone
+proof: a need-gated spot answers a premature tap with its need message while
+the mechanism runs — the cage takes a few seconds to sink down its rails
+after the call lever (`boardCar`'s `mechCarDown`) — so a tour that taps the
+instant a step lands derails; wait for the mechanism and step in again, the
+way a player does. And a fixed sample grid can miss a spot's exposed pixels
+on the small letterboxed strip (the beach's back path: all nine grid samples
+landed on marker proxies, yet a whole-region scan found the path exposed on
+the first turn) — scan the projected region for ANY pixel that picks the
+spot before calling it unreachable.
+
+1. **The message band ate clicks: the Mechanical Room's floor plates could not
+    be pressed with the mouse or a finger on either form factor.** The bottom
+    band (the `bg-black/70 min-h-[52px]` strip carrying the arrival message and
+    the press/focus cue) is display-only — no handler of its own — yet it owned
+    the bottom strip of the screen: both mechRoom plates (stepPlateD,
+    stepPlateE) project into exactly that strip, and a nine-point overlay probe
+    found EVERY sample point of both plates hitting the band's DIV instead of
+    the canvas. A tap on a plate died on the black bar; the plates → door →
+    cage chain was reachable by keyboard cone but not by the point-and-click
+    contract (#9859) that says every spot answers the mouse where it sits.
+    **SHIPPED (#10658, scout round 27, slot a)**: the band wears
+    `pointer-events-none` — display-only chrome cannot own the pixel beneath
+    it, and the plates answer the mouse again on desktop and phone.
+
+2. **On a phone the floating stick's left half ate every tap on a left-side
+    spot — half the screen answered the thumb with an anchored stick instead
+    of a click.** The island draws on a phone as a letterboxed strip with the
+    pad chrome in the black bands below it, except the floating stick's
+    full-height left-half zone (#4331's default), which hung over the strip:
+    the dock's ring markers, the cliff path's markers and the beach's back
+    path all projected into the left half, and every tap there pinned the
+    virtual stick — the spots were unreachable without first turning them into
+    the right half, against the game's own first verb, "click / tap what you
+    see to move, turn, and use". **SHIPPED (#10658, scout round 27, slot a)**:
+    the pad's default controller type is now the cross (`type: 'dpad'` on the
+    #4331 declaration) — the cross keeps the turn/step verbs and its chrome
+    rides in the band under the strip, so the strip stays 100% tappable, and
+    the stick and the full cluster stay one PAD-chip switch away for anyone
+    who prefers them (#4331's verbs ride the same channels). Verified on a
+    real phone leg: a left-half marker taps through to the canvas
+    (elementFromPoint = CANVAS, the click lands), the cross's left and right
+    arms turn the view, and the chip switches back to the stick with its zone
+    intact.
+
+3. **On a phone every tap that opened a panel also ghost-clicked the button
+     under the finger — the star dials could be corrupted by the very tap that
+     opened the panel, into a state the route's clicks could not solve.** React
+     flushes synchronously on pointerup (a discrete event), so a tap that opens
+     a panel leaves the browser's tap-derived compatibility click (mousedown /
+     mouseup / click, ~15 ms later) hit-tested against the NEW DOM: whatever
+     dial button, safe dial or switch toggle now sits under the finger takes a
+     click the player never made. The phone tour proved it on the star panel —
+     all four dial clicks "landed" (zero not-clickable notes, panel stayed
+     open), yet the puzzle never solved and the Channelwood door stayed locked;
+     the event log showed the opening tap itself emitting `click` on a dial
+     button (`firesTouch: true`, no pointer sequence on the button), leaving
+     dial 1 at 1 before the first route click. The same ghost click swaps the
+     safe's combination and flips switch toggles. **SHIPPED (#10658, scout
+     round 27, slot a)**: the canvas cancels `touchstart` (one non-passive
+     listener) — that suppresses the whole compatibility mouse chain for
+     touches that begin on the canvas while pointer events (the drag cue,
+     tap-to-commit) are untouched; a touch that begins on a panel button never
+     reaches the listener, so a real finger tap on a dial still clicks.
+     Verified: a canvas tap opens the panel with no compatibility events and
+     the dials stay 0-0-0-0; a real tap on a dial button still increments it.
+
 Scout notes (SCOUT MYST rotation #26, #10628, slot a, 2026-12-23): found: 1
 
 Played as a player on desktop (1280×720, real keys) and phone (390×844, real
