@@ -486,6 +486,27 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #28, #10609, slot e, 2026-12-23): the
+arrival-law hunt — legs that went deep instead of wide. Desktop (1280x720,
+real keys): a 14 s attract dwell over the living colony, then a run that
+burned seat one's three lives in the first 21 s and rode the CPU wing as a
+dark seat through the whole campaign — Phase-1 locked at play+32 s, the
+WARNING-banner bridgehead at 137 s, Dobkeratops down, STAGE CLEAR at
+42 650, the loop rebuilt, loop 1 to leg 2, 19 deaths and 4 CONTINUE windows
+taken by a real key, 96 000 score, zero pageerrors. Phone legs on real CDP
+touch (390x844 portrait and 844x390 landscape, both full runs): tap-to-start,
+the d-pad in all five directions, FIRE taps and holds and the WEAR/THROW/
+BOMB/POD chips all landed; portrait rode the wing to PHASE-3 and STAGE CLEAR
+at 137 300 through two tapped CONTINUE cards, landscape played its own run to
+45 100; the pad band, the fit law and the HUD rows read clean at both sizes
+and zero pageerrors on either leg. The deep legs found the gap the wide
+rounds missed: every dreadnought fought from off-screen — the bullet below.
+Ruled out by play: the phone black bands above and below the field (the
+#9183/#9238 fit law, pinned by checks), the BOMB press that drained on a dead
+seat (round 27's law, not a gap), the opening-pocket burn (round 26 saw it
+too; two weak-policy runs against the teach curve and the winnability floor
+stand as the evidence — not filed). Found: 1.
+
 Scout notes (SCOUT R-TYPE rotation #27, #10582, slot a, 2026-12-24): the
 seat-two leg as a human — rounds 22–26 all played with the CPU wing beside
 them and never sat in seat two, so this round rode the wingman's seat on real
@@ -1043,6 +1064,21 @@ Bullet 1 is the top gap: built + shipped in #9847. Bullet 2 shipped in
    Winnability re-measured by the same floors — the ladder's climb replaces
    the spare-bit economy on the capture path, and the floors hold.
 
+- **CLOSED by #10609 (scout round 28, slot e) — the dreadnoughts fought from
+  off-screen:** every hull spawns 150-170 px past the right edge and slides in
+  at 0.9 px/tick, but each fight clock counted from spawn: Phase-1's first maw
+  gape opened at tick 140 and its window closed at ~320 while the face arrived
+  at ~333 — the scout's desktop run cleared the stage with the bio-ship never
+  in frame until its death; Phase-2's first vent gaped at 130 against a
+  ~267-tick arrival and the tank's first volley at 180 against ~233 (its
+  WARNING banner over an empty field, `p3x: 467` at spawn). The arrival law
+  (`p1Awake`/`p2Awake`/`dkAwake`) now gates each clock — maw cycle, twin vents,
+  the tank's volley rotation and the tail whip — on the hull's face being in
+  frame: the hull arrives, THEN it fights. The walk/stomp clocks keep running
+  (the approach is the drama); the mounted guns already held their own
+  on-screen fire gates. #2951's fan law split into the two halves the design
+  always claimed: the pilot who leaves the aimed line lives, the one who sits
+  on it falls.
 - **CLOSED by #9810 — the attract demo never showed the game's hooks: the
   fork was never taken, and the demo re-seeded before the banner, the loops
   and the finale could play (scout, SCOUT R-TYPE round 10, #9810, slot
