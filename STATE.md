@@ -33,13 +33,13 @@
     CometDriftHD-BuyfvP3e.js carries the same line). README Honest-gaps
     bullet + scout-log round 12 (found: 1) rode the PR; #8624 keeps
     `gap: CometDriftHD#0`.
-- **Receipt rewrite in flight: PR #10540 (docs-only).** The bullet above
-  merged as OPEN in #10528 — the fix shipped in the same PR but the receipt
-  rewrite rode past (#10509 phantom-gap class; parseGaps scored it as an
-  open gap). #10540 rewrites it to the `SHIPPED — … (#10523; …)` form the
-  parser declines (db948d9 precedent, verified against the real file);
-  the phone-frame bullet keeps index 0. If it is still open at the next
-  tick, merge it — no claim needed, docs-only.
+- **Receipt rewrite landed: PR #10540 → 1c29c4f (docs-only, same session).**
+  The bullet above merged as OPEN in #10528 — the fix shipped in the same PR
+  but the receipt rewrite rode past (#10509 phantom-gap class; parseGaps
+  scored it as an open gap). #10540 rewrote it to the `SHIPPED — … (#10523;
+  …)` form the parser declines (db948d9 precedent, verified against the real
+  file): `parseGaps(CometDriftHD)` 2 → 1, the phone-frame bullet keeps
+  index 0, both neverbudrycheck content pins still pass.
 
 ## Lessons for the next slot-c session
 
