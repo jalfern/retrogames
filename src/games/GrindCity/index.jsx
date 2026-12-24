@@ -26,7 +26,7 @@ import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resum
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA, chipText, padVerbsFor } from './coach.js'
 import { drawStageFace, FACE_W, FACE_H } from './faces.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildTrace, pushTrace, clearTrace, stepTrace, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildTrace, pushTrace, clearTrace, stepTrace, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig, SUN_BASE_INT } from './art.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -4504,9 +4504,9 @@ const GrindCityGame = () => {
             // it). The base 3.1 is the sun's own constructor number.
             if (sunFlare > 0) {
                 sunFlare = Math.max(0, sunFlare - worldDt84 * 0.55)   // #7780 world clock
-                sun.intensity = 3.1 + sunFlare * 1.7
-            } else if (sun.intensity !== 3.1) {
-                sun.intensity = 3.1
+                sun.intensity = SUN_BASE_INT + sunFlare * 1.7
+            } else if (sun.intensity !== SUN_BASE_INT) {
+                sun.intensity = SUN_BASE_INT
             }
             // #5697 slice 170 — the monument answers the done bit: the plaza's
             // crown turns slowly, dim steel-gold until the ladder is complete,

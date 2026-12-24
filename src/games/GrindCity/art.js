@@ -1925,6 +1925,13 @@ export function buildSky(scene) {
     g.fillStyle = grad
     g.fillRect(0, 0, 16, 256)
     const tex = new THREE.CanvasTexture(cv)
+    // #10529 — the dome's texture wears the SAME color-space tag as every other
+    // canvas in this file (clouds, haze, glow, env, horizon all set it): without
+    // it the authored stops upload as LINEAR and re-encode ~2 steps brighter —
+    // the plaza's golden hour was tuned by eye against that wash, and a true
+    // night ladder rendered as a pale grey-blue murk (the #10529 critic reject's
+    // root cause). The dome now draws the stops as authored.
+    tex.colorSpace = THREE.SRGBColorSpace
     // #8858 — the sky rides a RIG that follows the lens. The dome is a skybox:
     // every park's camera must stay INSIDE it. The yards' footprint (x 288–336)
     // put the chase cam outside a 260 m dome centred on the origin — BackSide
@@ -1993,7 +2000,9 @@ export function buildSky(scene) {
     // #7817 slice 4 — hold the parts: the grade layer repaints THIS dome's
     // canvas and re-tints the disc + glow when the park identity changes.
     // One sky, one source of truth — the grade never builds a second sky.
-    SKY_PARTS = { dome, sun, glow, cv, tex, rig, horizon: { mesh: horizon, cv: hcv, tex: htex } }
+    // #10529 — the haze bank joins the held parts: it is a wash layer the
+    // grade must reach (its baked texture wears the plaza's day air).
+    SKY_PARTS = { dome, sun, glow, cv, tex, rig, haze, horizon: { mesh: horizon, cv: hcv, tex: htex } }
     return dome
 }
 
@@ -2039,6 +2048,13 @@ export function lookKeyForStage(stage) {
     return 'plaza'
 }
 
+// #10529 — the sun's per-park base, a LIVE binding: applyLookGrade sets it to
+// the graded park's own sunIntensity (the plaza's 3.1 stays the floor), and the
+// frame loop's light-answer (#5697 slice 170) reads THIS instead of a hardcoded
+// 3.1 — otherwise it re-floors the plaza's golden hour over every park and the
+// East District's held night never reads. Presentation only.
+export let SUN_BASE_INT = 3.1
+
 export function applyLookGrade(scene, renderer, key, lights = {}) {
     if (!LOOK_BASELINE) {
         // capture the shipped state on first call — whatever the scene wears
@@ -2083,11 +2099,20 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
             paintHorizon(SKY_PARTS.horizon.cv)
             SKY_PARTS.horizon.tex.needsUpdate = true
         }
+        // #10529 — the WASH LAYERS read the grade too: the cloud bands and the
+        // mist bank are one mesh each across every grade (their baked textures
+        // wear the plaza's day air, fog:false so scene fog never touches them).
+        // The first night grade left them painting light-grey daylight over a
+        // dim scene — the critic reject's "murky wash". The grade tints their
+        // MATERIALS: a night park darkens both to its own air; every other park
+        // (and the plaza restore) keeps the authored white.
+        for (const c of CLOUDS) c.mesh.material.color.setHex(look ? look.cloudTint : 0xffffff)
+        if (SKY_PARTS.haze) SKY_PARTS.haze.material.color.setHex(look ? look.hazeTint : 0xffffff)
     }
     // fog + lights
     const fog = look ? look.fog : LOOK_BASELINE.fog
     if (scene.fog && fog) { scene.fog.color.setHex(fog.color); scene.fog.near = fog.near; scene.fog.far = fog.far }
-    if (lights.sun) { lights.sun.color.setHex(look ? look.sunTint : LOOK_BASELINE.sunCol); lights.sun.intensity = look ? look.sunIntensity : LOOK_BASELINE.sunInt }
+    if (lights.sun) { lights.sun.color.setHex(look ? look.sunTint : LOOK_BASELINE.sunCol); lights.sun.intensity = look ? look.sunIntensity : LOOK_BASELINE.sunInt; SUN_BASE_INT = look ? look.sunIntensity : 3.1 }
     if (lights.hemi) {
         lights.hemi.color.setHex(look ? look.hemiSky : LOOK_BASELINE.hemiSky)
         // #8858 key fix — every look defines `hemiGround` (ambience.js), but
