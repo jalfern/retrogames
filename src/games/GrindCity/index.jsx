@@ -2058,6 +2058,19 @@ const GrindCityGame = () => {
             else if (e === 'win') { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => AC.playTone(f, 0.14, 'square', 0.11 * vs, i * 0.11)) }
             else if (e === 'timeup') AC.playSweep(400, 120, 0.5, 'sawtooth', 0.12 * vs)
             else if (e === 'gap') AC.playSweep(600, 1400, 0.25, 'square', 0.09 * vs)
+            // #10530 (squad slice — lane mini) — THE END READS: the read-ahead's
+            // voice, per kind — the rail onward rises (the line continues), the
+            // gap sinks low and square (the stake), the drop ticks neutral
+            // (the flat catches it). The callout already names the word; this
+            // is the cabinet answering it before the end arrives.
+            else if (e === 'exitread:rail') AC.playSweep(520, 780, 0.09, 'triangle', 0.05 * vs)
+            else if (e === 'exitread:gap') AC.playTone(220, 0.09, 'square', 0.05 * vs)
+            else if (e === 'exitread:drop') AC.playTone(440, 0.05, 'triangle', 0.045 * vs)
+            // #10530 — the deferred bluntpivot wire (the 01:16Z handoff's own
+            // list): the deck's turn scrapes across the steel — a low sweep
+            // under short gravel, the blunt's own voice. The sweep art and the
+            // callout carried the confirmation meanwhile; now it sounds.
+            else if (e === 'bluntpivot') { AC.playSweep(300, 520, 0.12, 'sawtooth', 0.055 * vs); AC.playNoise(0.06, 0.04 * vs) }
         }
 
         // #3381: copy a link that re-rides the banked line — one press off the

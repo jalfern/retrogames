@@ -457,6 +457,21 @@ export const RAIL_LINE_WINDOW = 1.5
 // link and still excludes the diagonal neighbours (≥3.9 m). Reach, not slack:
 // the transfer is a deliberate ask and a miss bails (#3233 read = commit).
 export const TRANSFER_REACH = 2.5
+// #10530 (squad slice — lane mini) — THE END READS BEFORE IT ARRIVES: bill
+// item 3's read-ahead window — metres of steel left to the APPROACHED end at
+// which the end names what lies beyond it ("the exits read BEFORE the rail
+// ends"). ~2.3 s at the grind's slowest speed (vt floors at 1.6), ~1 s at a
+// healthy 5 m/s: the rider reads the choice while there is still steel under
+// the board to act on it. The window is a read, never a law — the exits
+// themselves (manual out, ollie, transfer, end pop) are untouched.
+export const EXIT_READ_AHEAD = 5.0
+// the probe just past the tip that names the ground beyond the end — far
+// enough to clear the tip's own footprint, short enough to still read "the
+// next feature", the same share findTransfer's window covers
+const EXIT_READ_PROBE = 1.2
+// the read's own voice, per kind — the callout names what the end offers, in
+// the bill's words: the rail onward, the gap, the drop to the flat
+const EXIT_READ_SAY = { rail: 'END AHEAD — RAIL ON', gap: 'END AHEAD — THE GAP', drop: 'END AHEAD — THE DROP' }
 // #8220 — THE MANUAL CARRIES THE LINE (Jon's #8248-C answer: "give the sixth
 // skater a different ability, one that visibly works in the park as it is
 // today (for example carrying speed through a manual)"). The railWindow reach
@@ -1798,6 +1813,34 @@ function findTransfer(s) {
     return { ri: best.ri, t, travel }
 }
 
+// #10530 (squad slice — lane mini) — what the APPROACHED end offers, the
+// read-ahead behind "the exits read BEFORE the rail ends: the gap to the next
+// ledge, the drop to the flat, the rail onward". Classified from the rail
+// table and the park's own floor predicate alone:
+//   'rail' — the next steel sits inside the transfer window of the tip,
+//            AHEAD in the travel direction (the line continues — the rider
+//            leaves the end toward it and ↓ re-latches the steel);
+//   'gap'  — the ground a probe past the tip is void (the end drops the rider
+//            into the gap — ollie or manual out decides the landing);
+//   'drop' — solid ground beyond (the end pop lands on the flat or the ledge).
+// Pure: reads geometry, seeds nothing, writes nothing — the grind branch
+// spends the word. The same reach the transfer asks with (TRANSFER_REACH), so
+// the read never promises a link the ↓ law would refuse.
+function exitKindOf(s, r, travel) {
+    const L = railLen(r)
+    const dx = ((r.bx - r.ax) / L) * travel, dz = ((r.bz - r.az) / L) * travel
+    const p = railAt(r, travel > 0 ? 1 : 0)
+    for (let ri = 0; ri < RAILS.length; ri++) {
+        if (ri === s.grind.ri) continue                              // never the rail you're on
+        const c = railClosest(RAILS[ri], p.x, p.z)
+        if (c.d > TRANSFER_REACH) continue                          // out of the window
+        const q = railAt(RAILS[ri], c.t)
+        if ((q.x - p.x) * dx + (q.z - p.z) * dz <= 0) continue      // ahead only — never behind
+        return 'rail'
+    }
+    return overVoid(p.x + dx * EXIT_READ_PROBE, p.z + dz * EXIT_READ_PROBE) ? 'gap' : 'drop'
+}
+
 /** One 60 Hz tick. input = {left,right,up,down,a,b} booleans. */
 export function step(s, input, dt = 1 / 60) {
     s.tick++
@@ -2052,6 +2095,28 @@ export function step(s, input, dt = 1 / 60) {
         }
         if (s.grind && s.grind.pivotSweep !== undefined && s.grind.pivotSweep < 1) {
             s.grind.pivotSweep = Math.min(1, s.grind.pivotSweep + dt / PIVOT_RAMP_T)   // the sweep advances with the world's clock
+        }
+        // #10530 (squad slice — lane mini): THE END READS BEFORE IT ARRIVES —
+        // bill item 3's read-ahead: "the exits read BEFORE the rail ends: the
+        // gap to the next ledge, the drop to the flat, the rail onward. The
+        // rider chooses; the camera shows the choice." Once per ride, the tick
+        // the approached end enters the window, the end names what lies beyond
+        // it: the callout speaks (EXIT_READ_SAY), the event rings (the cabinet
+        // voices it per kind), and the field rides the grind for the legs and
+        // the art to read. The exits above own the same tick — a grind that
+        // died this tick never reads (s.grind is null): the read speaks only
+        // of a live end. A transfer's fresh latch is a new ride — the field is
+        // born undefined again and the new end reads in its own time. Read =
+        // commit like every voice here; the field is JSON-safe on the grind,
+        // presentation-additive like pivotSweep (stateOf's wire is untouched).
+        if (s.grind && s.grind.exitRead === undefined) {
+            const dEnd = (s.grind.travel > 0 ? 1 - s.grind.t : s.grind.t) * L
+            if (dEnd <= EXIT_READ_AHEAD) {
+                const kind = exitKindOf(s, r, s.grind.travel)
+                s.grind.exitRead = kind
+                say(s, EXIT_READ_SAY[kind])
+                ev(s, `exitread:${kind}`)
+            }
         }
         s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
         return s

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// railmanualcheck — #10530 (GRIND CITY squad slice — lane mini): MANUAL OUT
-// and the BLUNT PIVOT — the grind's own change verbs, proven pure-Node
-// against the frozen pad streams.
+// railmanualcheck — #10530 (GRIND CITY squad slice — lane mini): MANUAL OUT,
+// the BLUNT PIVOT and THE END READS — the grind's own change verbs and its
+// exit read-ahead, proven pure-Node against the frozen pad streams.
 //
 // The sibling verb is the blunt pivot (the bill's "a blunt pivot" mid-grind):
 // one ↑ on a live grind turns the deck across the steel into the blunt
@@ -17,11 +17,20 @@
 // laws it rides beside are untouched: pure A keeps its ollie (air, no
 // manual), the ↓ edge keeps the transfer/bail law (never a manual).
 //
+// Section 5 is the bill's "the exits read BEFORE the rail ends: the gap to
+// the next ledge, the drop to the flat, the rail onward" — the read-ahead:
+// once per ride, inside EXIT_READ_AHEAD of the approached end, the grind
+// names what lies beyond it (exitRead kind + callout + event), the kind
+// agreeing with the park's own geometry under the transfer window's own
+// reach, and the read never speaking of a dead end (an exit before the
+// window silences it).
+//
 // Node-first: the sim is pure (sim.js + park.js, zero deps). The streams are
 // the repo's OWN frozen pad streams (lib/grindbaseline-streams.mjs) — the
 // 'v4' rail run, seed 7, the same text grindcheck's rail arm rides.
-import { makeGame, step } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, EXIT_READ_AHEAD } from '../src/games/GrindCity/sim.js'
 import { CHARS, STREAMS } from './lib/grindbaseline-streams.mjs'
+import { RAILS, railLen, railAt, railClosest, overVoid } from '../src/games/GrindCity/park.js'
 
 const padAt = (pat, i) => {
     const b = CHARS.indexOf(pat[i])
@@ -146,6 +155,85 @@ console.log('railmanualcheck — #10530 manual out (A+↓ on a live grind)')
         step(s, { up: true, a: true })   // A+↑ same tick — the exit wins, the pivot never fires
         ok(!s.grind && !!s.air, 'exits win the same tick — A+↑ ollies out, no pivot on a dead grind')
         ok(!/BLUNT PIVOT/.test(s.msg || ''), 'the pivot never spoke — the exit callout stands')
+    }
+}
+
+// ── 5. THE END READS: the exits read before the rail ends (#10530 item 3) ───
+// The read-ahead re-derived beside the sim: the kind the grind speaks must
+// agree with the park's own geometry under the transfer window's own reach —
+// 'rail' exactly when a steel sits ahead inside it, 'gap' when the probe past
+// the tip is void, 'drop' when the ground beyond is solid. The literals 2.5
+// and 1.2 pin TRANSFER_REACH and the probe distance as law: a sim-side move
+// reddens this leg until the check re-derives (the file's own motto).
+const TRANSFER_REACH_PIN = 2.5
+const EXIT_PROBE_PIN = 1.2
+const kindFromGeometry = (ri, travel) => {
+    const r = RAILS[ri]
+    const L = railLen(r)
+    const dx = ((r.bx - r.ax) / L) * travel, dz = ((r.bz - r.az) / L) * travel
+    const p = railAt(r, travel > 0 ? 1 : 0)
+    let hasRailAhead = false
+    for (let k = 0; k < RAILS.length; k++) {
+        if (k === ri) continue
+        const c = railClosest(RAILS[k], p.x, p.z)
+        if (c.d > TRANSFER_REACH_PIN) continue
+        const q = railAt(RAILS[k], c.t)
+        if ((q.x - p.x) * dx + (q.z - p.z) * dz <= 0) continue
+        hasRailAhead = true
+        break
+    }
+    const probeVoid = overVoid(p.x + dx * EXIT_PROBE_PIN, p.z + dz * EXIT_PROBE_PIN)
+    const kind = hasRailAhead ? 'rail' : probeVoid ? 'gap' : 'drop'
+    return { kind, hasRailAhead, probeVoid }
+}
+{
+    const ride = rideToGrind()
+    ok(ride !== null, 'the frozen v4 rail stream latches a grind (instrument alive)')
+    if (ride) {
+        const { s, tick } = ride
+        const pat = STREAMS.v4
+        const r0 = RAILS[s.grind.ri]
+        const dEndAtLatch = (s.grind.travel > 0 ? 1 - s.grind.t : s.grind.t) * railLen(r0)
+        console.log(`  ·   latched rail ${s.grind.ri} (${railLen(r0).toFixed(2)} m) at dEnd ${dEndAtLatch.toFixed(2)} m; the read window is ${EXIT_READ_AHEAD} m`)
+        s.events.length = 0
+        let armed = false, kind = null, armD = -1, armTick = -1, armRi = -1, armTravel = 0, readEvents = 0, spoke = ''
+        for (let i = 0; i < 260 && s.grind; i++) {
+            step(s, padAt(pat, tick + i))
+            for (const e of s.events) if (e.startsWith('exitread:')) readEvents++
+            s.events.length = 0
+            if (!armed && s.grind && s.grind.exitRead !== undefined) {
+                armed = true; kind = s.grind.exitRead; armTick = i; spoke = s.msg || ''
+                armRi = s.grind.ri; armTravel = s.grind.travel
+                armD = (armTravel > 0 ? 1 - s.grind.t : s.grind.t) * railLen(RAILS[armRi])
+            }
+        }
+        ok(armed, `the read arms inside the ${EXIT_READ_AHEAD} m window — the end names itself before it arrives (grind tick +${armTick})`)
+        ok(armD >= 0 && armD <= EXIT_READ_AHEAD + 1e-9, `the arm is honest about distance (${armD.toFixed(2)} m ≤ ${EXIT_READ_AHEAD} m)`)
+        ok(kind === 'rail' || kind === 'gap' || kind === 'drop', `the kind is one of the bill's three (${kind})`)
+        // the geometry legs ride the arm — an unarmed read has no kind to
+        // re-derive (the fail-proof reddens the arms above and these stand down)
+        if (armed) {
+            const geo = kindFromGeometry(armRi, armTravel)
+            ok(geo.kind === kind, `the kind agrees with the park's geometry re-derived beside it (${kind} = ${geo.kind})`)
+            ok((kind === 'rail') === geo.hasRailAhead && (kind === 'gap') === (!geo.hasRailAhead && geo.probeVoid), 'the structural decomposition holds — rail ⇔ steel ahead in the window, gap ⇔ void beyond, drop ⇔ solid beyond')
+            console.log(`  ·   rail ${armRi} reads "${kind}" at ${armD.toFixed(2)} m — geometry: steel-ahead ${geo.hasRailAhead}, void-beyond ${geo.probeVoid}`)
+        }
+        ok(readEvents === 1, `the read rings exactly once per ride — one end, one name (the frozen stream rides one rail to its end; ${readEvents} rings)`)
+        ok(/END AHEAD/.test(spoke), `the callout speaks at the arm tick (${spoke})`)
+    }
+}
+{   // the read never speaks of a dead end: an exit before the window silences it
+    const ride = rideToGrind()
+    if (ride) {
+        const { s } = ride
+        const r0 = RAILS[s.grind.ri]
+        const dEnd = (s.grind.travel > 0 ? 1 - s.grind.t : s.grind.t) * railLen(r0)
+        ok(dEnd > EXIT_READ_AHEAD, `the stream latches outside the window (${dEnd.toFixed(2)} m > ${EXIT_READ_AHEAD} m) — the dead-end leg has room (stream moved? re-derive)`)
+        s.events.length = 0
+        s.dPrev = true
+        step(s, { down: true, a: true })   // manual out on the latch tick — the exit wins
+        ok(!s.grind, 'the exit wins the tick — the grind is gone')
+        ok(!s.events.some((e) => e.startsWith('exitread:')), 'the read never speaks of a dead end — an exit before the window rings nothing')
     }
 }
 
