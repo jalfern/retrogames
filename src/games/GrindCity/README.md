@@ -17577,6 +17577,55 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 10 (2026-12-24, slot d — SQUADSCOUT #10461 fix 1: a full player
+session against the frozen five-clip set and Jon's words on #7803: attract on
+the live autopilot, takeover on Space, a real-keys manual leg, the frozen win
+line (stream v0, seed 7) stamped at ticks 14/150/303/500/700/861/903/1009,
+feel probes, and both phone legs at 390×844 portrait + 844×390 landscape with
+trusted touch taps on the menu and the pad; zero page errors on every leg):
+
+- **SHIPPED (#10839, built this session): the stage picker was unreachable by
+  touch.** The 14-card grid (`data-q="stage-grid"`, "TAP A CARD TO PICK IT")
+  rode the #4555 dwell-fade cluster at opacity 0 exactly while the menu is up
+  (the attract crane tour sets `tour` true on the lobby), the ▲▼ detail line is
+  a keyboard hint — taps on it measured dead on phone landscape — and portrait
+  folds it under the coach card, so a phone player could neither see nor pick
+  the other thirteen lines. Against Jon's #7803 word ("Every level that exists
+  must be reachable in a few taps from the start of the game, on phone and
+  desktop … Until this ships, the new levels do not exist for the player. Do
+  it next.") the picker now rides the lobby OUTSIDE the fade in both
+  orientations: one tap seats a card, the RUN button names the seat, the in-play
+  HUD names it, and the desktop keyboard cycle is untouched (verified:
+  portrait + landscape tap-card-7 → RUN 7 → STAGE 7/14 · DOCKS in play;
+  desktop ArrowDown still cycles; fade law intact for the coach card and the
+  rest of the cluster through the flight).
+- **OPEN: the trick shout covers the view's centre at the commit moment.**
+  Every trick names itself in a large shout across the middle of the view
+  (desktop ~32% height, phone ~46%, `data-q="callout"`) for about a second and
+  then vanishes — captured mid-line at ticks 700 and 1009 — while the player's
+  eyes are on exactly that band (the landing, the line ahead). All five
+  reference clips keep trick text in the corners and never cover the line
+  (`level-college-line.mp4`: the chain names accumulate bottom-right, "FS
+  Boardslide ✧ Inward Heelflip ✧ Manual"). The fix should move trick names to a
+  corner stack that ACCUMULATES while the line is unbanked (the links already
+  earned stay listed until bank or bail), keep the newest name's pop, and
+  leave the callout serving the other centre messages (bails, dare kicks,
+  stage cards).
+- **OPEN: the plaza's mid-band is empty floor.** Between the furniture ring
+  (rails, planters, kiosks, lamps) and the skyline ring the band is bare
+  concrete to the horizon (ticks 14/700/1009). The fifth clip is the bar for
+  exactly that band — CLIPS.md: "what fills the space between the park and the
+  horizon" — and fills it with the street continuing: parallel curb/ledge
+  lines, parked and moving cars, a tram crossing behind, shopfronts and piers
+  at the line's edge, pedestrians walking and standing near the line, all of
+  it moving between frames. Jon's word (2026-12-16): the environment and
+  surrounds are "making slow progress but can be faster". The four shipped
+  surrounds slices each moved a layer; this band is the layer none filled. The
+  fix should add street-life props placed IN the band (a parallel curb/ledge
+  line, clustered street objects), one moving landmark per park grade, and a
+  walker circuit crossing the band's near edge — original, code-drawn, no sim
+  rule change.
+
 Scout round 9 (2026-12-22, slot b — a full player session against the
 THPS PS2-era bar: attract cold load, a desktop real-keys run (kick-push
 9.3 m/s, ollie+grab chain, kickflip, manual, steering), grind proof via
