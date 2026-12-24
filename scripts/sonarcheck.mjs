@@ -451,6 +451,10 @@ section('PEARL MEMORY (heard pearls stay remembered until taken, #2594)')
     // pickup banks +50 and all-collect +150 (pre-existing rules); the ghost
     // must clear at any memory state.
     ok(g3.have === 1 && g3.score === 200 && s.pearlSignal(g3, 0) === 0, `ghost pickup wrong: have=${g3.have} score=${g3.score} sig=${s.pearlSignal(g3, 0)} — taken must clear at any memory state (50 pickup + 150 completion, unchanged)`)
+    // #10749 — and the bonus must ANNOUNCE itself: a score-only jump is an
+    // invisible mechanic. The walk's last move banks the cave's only pearl, so
+    // its tick must carry exactly one pearlBonus for the shell to ring.
+    ok(g3.events.filter(e => e.type === 'pearlBonus').length === 1, `the all-pearls bonus fired silently — clearing the last pearl must emit pearlBonus exactly once (the shell rings it and toasts; #10749)`)
 
     // #2601 — and never on an ordinary re-light: a pearl that is STILL fresh
     // when a second front lands is re-confirmed, not revived.
@@ -468,6 +472,9 @@ section('PEARL MEMORY (heard pearls stay remembered until taken, #2594)')
     // is a silence the pixels pretend to explain.
     const jsxP = readFileSync(new URL('../src/games/Sonar/index.jsx', import.meta.url), 'utf8')
     ok(/pearlEcho[\s\S]{0,80}playTone\(155/.test(jsxP), 'the ghost-revive tone is not wired in the shell — pearlEcho events go unplayed (#2601)')
+    // #10749 — same law for the cave-clear bonus: the sim event must reach a
+    // sound in the shell, or the pixels pretend to explain a silence.
+    ok(/pearlBonus[\s\S]{0,120}playSweep/.test(jsxP), 'the cave-clear bonus is not wired in the shell — pearlBonus events go unplayed (#10749)')
 
     // #2601 item 2 — the law the descent toast promises: memory never carries a
     // cave across. A descent starts with zero knowledge — ghosts and all.

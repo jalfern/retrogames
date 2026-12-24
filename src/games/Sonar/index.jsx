@@ -85,7 +85,7 @@ const SonarGame = () => {
         let byTick = null
         let raf = 0, last = 0, acc = 0
         let tickBase = 0
-        let toast = 0
+        let toast = 0, bonusToast = 0
         let runScore = 0, livesCarry = CFG.lives
         const held = []
         // #6148 render-only facing/kick — the diver's self-knowledge from the last
@@ -160,6 +160,7 @@ const SonarGame = () => {
                 else if (e.type === 'hit') { audioController.playNoise(0.18, 0.1); audioController.playSweep(300, 90, 0.3, 'sawtooth', 0.08); buzz([90, 40, 90]) }   // #2383: the long one — you got touched
                 else if (e.type === 'die') audioController.playDeath()
                 else if (e.type === 'pearlEcho') audioController.playTone(155, 0.18, 'sine', 0.06)   // #2601: the ghost's revival — low, flat, below every live sound
+                else if (e.type === 'pearlBonus') { audioController.playSweep(523, 1568, 0.35, 'triangle', 0.08); audioController.playTone(1046, 0.22, 'sine', 0.05); bonusToast = 70 }   // #10749: the cave-clear bonus — rising sweep under a sustained tone, plus its own toast; never a silent jump again
                 else if (e.type === 'descend') { audioController.playSweep(220, 880, 0.5, 'triangle', 0.08); toast = 40 }   // #2601 item 2: the beat's toast text teaches the per-cave memory reset
                 else if (e.type === 'contact') nearestRing = nearestRing < 0 ? e.ring : Math.min(nearestRing, e.ring)
             }
@@ -671,6 +672,8 @@ const SonarGame = () => {
             if (hud.depth) hud.depth.textContent = `DEPTH ${depth}`
             if (hud.toast) hud.toast.style.opacity = toast > 0 ? '1' : '0'
             if (toast > 0 && !pausedRef.current) toast--
+            if (hud.bonusToast) hud.bonusToast.style.opacity = bonusToast > 0 ? '1' : '0'
+            if (bonusToast > 0 && !pausedRef.current) bonusToast--
         }
 
         // ---------- input ----------
@@ -962,6 +965,13 @@ const SonarGame = () => {
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-teal-300 font-mono font-bold text-2xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #0ff' }}>
                     THE MAP FORGETS
                 </div>
+                {/* #10749: the cave-clear bonus gets its own voice — a second
+                    toast under the descent one, amber = prize. The main toast's
+                    text is JSX-static (THE MAP FORGETS), so the bonus cannot
+                    reuse it without a text race on re-render. */}
+                <div ref={setHud('bonusToast')} className="absolute inset-x-0 top-1/2 text-center text-amber-300 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #fa0' }}>
+                    CAVE CLEARED +150
+                </div>
             </div>
 
             {screen === 'attract' && (
@@ -995,6 +1005,12 @@ const SonarGame = () => {
                                 <span>{i + 1}. depth {r.depth}</span><span>seed {r.seed?.toString(16)}</span><span>{r.score}</span>
                             </div>
                         ))}
+                        {/* #10749: a first death at zero points used to render
+                            this frame bare — the board only logs scores > 0, so
+                            the empty state said nothing. Now it says why. */}
+                        {board().length === 0 && (
+                            <div className="text-cyan-50/70">no dives logged — score a pearl (50) to earn a row</div>
+                        )}
                     </div>
                     {/* #2601 item 4: the seed printed above is now a verb — E (or
                         holding the water on touch) swims THIS cave again. */}

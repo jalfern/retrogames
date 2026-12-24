@@ -171,13 +171,20 @@ instead of 3 reddens the escalation pin).
   whitespace-nowrap on every label and the meter as the only shrink target;
   sm: restores the desktop row exactly. Measured: one line at 390×844 and
   360×800, worst-case row fits at 360 px with the meter full.
-- **OPEN (scout round 1):** the all-pearls +150 bonus fires as a silent score
-  jump — `touchCell` adds it with no event, no sound, no toast, so a player
-  who clears the cave's last pearl hears only the ordinary pearl chime and
-  can never tell the bonus exists.
-- **OPEN (scout round 1):** a first death at zero points renders DEEP LOG as
-  an empty framed box — a record header with no records reads as broken
-  chrome; an empty board should say so (or the box should stay hidden).
+- **CLOSED by #10749 (POLISH round 2, slot b):** the all-pearls +150 bonus
+  fired as a silent score jump — `touchCell` added it with no event, no sound,
+  no toast, so a player who cleared the cave's last pearl heard only the
+  ordinary pearl chime and could never tell the bonus exists. The sim now emits
+  `pearlBonus` on the taking tick; the shell rings a rising triangle sweep
+  (523→1568 Hz) under a sustained C6 tone and shows its own amber
+  "CAVE CLEARED +150" toast below the descent one (the main toast's text is
+  JSX-static, so the bonus cannot reuse it without a text race). `sonarcheck`
+  pins the event — exactly once, on the completion walk — and the shell wiring,
+  the same law as `pearlEcho`.
+- **CLOSED by #10749 (POLISH round 2, slot b):** a first death at zero points
+  rendered DEEP LOG as an empty framed box — a record header with no records
+  read as broken chrome (the board only logs scores > 0). The empty state now
+  says why: "no dives logged — score a pearl (50) to earn a row".
 - **CLOSED by #2365:** eels telegraph only via contacts; no distance cue on a
   ping's first lit ring — contacts now carry the ring that lit them and
   heat/pitch maps nearness (#2365).
