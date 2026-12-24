@@ -18,7 +18,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { buildArt, toCanvas, drawText, textWidth, rng, hex } from './art'
-import { LEVELS, WALL_TEX } from './levels'
+import { LEVELS, WALL_TEX, KINDS, hardenStats } from './levels'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { cycleAttract } from '../../utils/attractLines'
 
@@ -49,12 +49,8 @@ const CSS = {
 }
 
 // ---- enemy archetypes -------------------------------------------------------
-const KINDS = {
-    grunt: { hp: 14, speed: 1.75, sight: 13, range: 9.5, cool: 1.25, score: 100, fire: 'bolt', r: 0.34, hold: 3.2 },
-    hound: { hp: 10, speed: 3.15, sight: 13, range: 0.85, cool: 0.85, score: 80, fire: 'bite', r: 0.3, hold: 0 },
-    mage: { hp: 22, speed: 1.5, sight: 15, range: 12, cool: 1.9, score: 220, fire: 'fire', r: 0.34, hold: 4.5 },
-    boss: { hp: 220, speed: 1.75, sight: 22, range: 16, cool: 1.05, score: 3000, fire: 'fire3', r: 0.55, hold: 0 },
-}
+// KINDS lives in levels.js (#10862) so the node-side audit compares against
+// the engine's real baselines; hardenStats applies a level's `harden` set here.
 
 const WEAPONS = [
     { name: 'CROSSBOW', cool: 0.42, dmg: 9, spread: 0.012, ammo: 1, kind: 'hitscan' },
@@ -203,11 +199,16 @@ const IronKeepGame = () => {
             doorAt.clear()
             for (const d of doors) doorAt.set(d.y * W + d.x, d)
             // sx/sy: the spawn point — the attract demo's dead rise back to it (#10799).
-            enemies = L.props.filter(p => KINDS[p.t]).map(p => ({
-                kind: p.t, ...KINDS[p.t], x: p.x, y: p.y, sx: p.x, sy: p.y, hp: KINDS[p.t].hp,
-                id: ++eid, state: 'idle', t: 0, cool: rand() * 0.8, flash: 0, ang: 0, sink: 0,
-                awake: false, clear: false, moving: false,
-            }))
+            // #10862: every enemy copy carries its hall's hardening (hp/maxHp,
+            // coolBase, score); the Warden never scales.
+            enemies = L.props.filter(p => KINDS[p.t]).map(p => {
+                const st = hardenStats(KINDS[p.t], p.t, L.harden)
+                return {
+                    kind: p.t, ...st, x: p.x, y: p.y, sx: p.x, sy: p.y, hp: st.hp,
+                    id: ++eid, state: 'idle', t: 0, cool: rand() * 0.8, flash: 0, ang: 0, sink: 0,
+                    awake: false, clear: false, moving: false,
+                }
+            })
             props = L.props.filter(p => !KINDS[p.t]).map(p => ({ kind: p.t, x: p.x, y: p.y, gone: false, bob: rand() * 6 }))
             // Secret seams (#10782): wall tiles that open on a bump, like the
             // doors next to them — but without a panel, and once open they stay
@@ -574,7 +575,7 @@ const IronKeepGame = () => {
         function demoRise() {
             for (const e of enemies) {
                 if (e.state !== 'dead' || e.t < DEMO_RISE) continue
-                e.hp = KINDS[e.kind].hp
+                e.hp = e.maxHp // #10862: the hardened copy's own max, not KINDS
                 e.x = e.sx; e.y = e.sy
                 e.state = 'active'; e.awake = true; e.t = 0
                 e.sink = 0; e.flash = 0; e.cool = rand() * 0.8
@@ -830,7 +831,7 @@ const IronKeepGame = () => {
                 if (clear && e.cool <= 0 && dist <= e.range) {
                     e.state = 'attack'
                     e.t = e.fire === 'bite' ? 0.1 : 0.32
-                    e.cool = KINDS[e.kind].cool * (0.8 + rand() * 0.45)
+                    e.cool = e.coolBase * (0.8 + rand() * 0.45) // #10862: the hardened cooldown
                 }
             }
 
@@ -1513,8 +1514,11 @@ const IronKeepGame = () => {
                 setAmmo: (n) => { ammo = n },
                 setHealth: (n) => { health = n },
                 spawn: (kind, x, y) => {
+                    // #10862: the DEV spawn hardens like its hall, so the harness
+                    // sees the same world the player does.
+                    const st = hardenStats(KINDS[kind], kind, LEVELS[li].harden)
                     const e = {
-                        kind, ...KINDS[kind], x, y, sx: x, sy: y, hp: KINDS[kind].hp, id: ++eid, state: 'idle', t: 0,
+                        kind, ...st, x, y, sx: x, sy: y, hp: st.hp, id: ++eid, state: 'idle', t: 0,
                         cool: 0, flash: 0, ang: 0, sink: 0, awake: false, clear: false, moving: false,
                     }
                     enemies.push(e)
