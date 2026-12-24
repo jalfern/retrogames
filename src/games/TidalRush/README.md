@@ -5172,15 +5172,17 @@ Ruled out this round (do not re-hunt):
 Played as a player again on the modes round 16 did not tour, real keys,
 real clicks and real CDP touch, zero pageerrors on every leg: desktop
 1280×720 — attract dwell (the demo hull auto-drives, the copy cycles),
-the picker walked with real ▼/▲, a real-key throttle leg, a finished race
-to the finish card, and the finish card's own keys; phone 390×844 — the
-2×2 picker grid (#9848), tap-start into STUNT and into TIME TRIAL, the
-pad on the water, both sims running. The desktop STUNT-horn and TIME-
-TRIAL full runs ride tidaldrive's #10438/#6846 contract legs (green with
-this slice); this round's own STUNT attempt started a BAY SERIES race
-instead — the driver walked ▼ three stops expecting the forward order and
-landed on the backwards one, the same misread rounds 12's first driver
-wrote down.
+the picker walked with real ▲, a real-key throttle leg, a STUNT run to
+its settle sheet (`STUNT · 13/20 RINGS`, the course record banked), a
+FULL TIME TRIAL run to the record (seven splits on the sheet, BEST
+1:13.91), a finished plain race to the finish card and the card's own
+keys, the plain-race pause sheet (QUIT TO BAY) and the series
+championship menu; phone 390×844 — the 2×2 picker grid (#9848),
+tap-start into STUNT and into TIME TRIAL, the pad on the water, both
+sims running. The first STUNT attempt started a BAY SERIES race instead
+— the driver walked ▼ three stops expecting the forward order and landed
+on the backwards one, the same misread rounds 12's first driver wrote
+down; the corrected walk (▲ forwards) played the run above.
 
 1. **THE FINISH CARD'S ◀ ▶ WERE THE DEAD KEYS #9267 THOUGHT IT KILLED.**
    On a plain RACE / TIME TRIAL / STUNT finish card, ◀ and ▶ fell through
