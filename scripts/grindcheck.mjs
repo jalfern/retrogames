@@ -4072,15 +4072,15 @@ import { armRival, makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, 
     // MUT=verdict lets ties count as wins — the dead-heat pin sees red.
     const V = (p, r) => {
         const v = raceVerdict(p, r)
-        return MUT === 'verdict' && v === 'DEAD HEAT \u2014 TIE' ? 'OUTPACED THE RIVAL' : v
+        return MUT === 'verdict' && v === 'DEAD HEAT \u2014 YOU TIED' ? 'YOU OUTSCORED THE RIVAL' : v
     }
-    ok('#3941 verdict: outscoring the rival wins', V({ score: 1000, letters: 5, allTick: 900 }, { score: 900, letters: 5, allTick: 500 }) === 'OUTPACED THE RIVAL')
-    ok('#3941 verdict: a faster S-K-A-T-E wins on a lower score', V({ score: 800, letters: 5, allTick: 500 }, { score: 900, letters: 5, allTick: 600 }) === 'FASTER TO S-K-A-T-E')
-    ok('#3941 verdict: both at once names both', V({ score: 1000, letters: 5, allTick: 500 }, { score: 900, letters: 5, allTick: 600 }) === 'OUTRAN AND OUTSCORING')
-    ok('#3941 verdict: a rival that never finished the word is no shield', V({ score: 800, letters: 5, allTick: 700 }, { score: 900, letters: 4, allTick: null }) === 'FASTER TO S-K-A-T-E')
-    ok('#3941 verdict: behind is behind', V({ score: 800, letters: 5, allTick: 700 }, { score: 900, letters: 5, allTick: 600 }) === 'RIVAL AHEAD')
-    ok('#3941 verdict: a dead heat is honest, never flattered', V({ score: 900, letters: 5, allTick: 600 }, { score: 900, letters: 5, allTick: 600 }) === 'DEAD HEAT \u2014 TIE')
-    ok('#3941 verdict: a player who never finishes cannot win on speed', V({ score: 950, letters: 4, allTick: null }, { score: 900, letters: 5, allTick: 600 }) === 'OUTPACED THE RIVAL')
+    ok('#3941 verdict: outscoring the rival wins', V({ score: 1000, letters: 5, allTick: 900 }, { score: 900, letters: 5, allTick: 500 }) === 'YOU OUTSCORED THE RIVAL')
+    ok('#3941 verdict: a faster S-K-A-T-E wins on a lower score', V({ score: 800, letters: 5, allTick: 500 }, { score: 900, letters: 5, allTick: 600 }) === 'YOU FINISHED S-K-A-T-E FIRST')
+    ok('#3941 verdict: both at once names both', V({ score: 1000, letters: 5, allTick: 500 }, { score: 900, letters: 5, allTick: 600 }) === 'YOU WON BOTH — SCORE AND SPEED')
+    ok('#3941 verdict: a rival that never finished the word is no shield', V({ score: 800, letters: 5, allTick: 700 }, { score: 900, letters: 4, allTick: null }) === 'YOU FINISHED S-K-A-T-E FIRST')
+    ok('#3941 verdict: behind is behind', V({ score: 800, letters: 5, allTick: 700 }, { score: 900, letters: 5, allTick: 600 }) === 'THE RIVAL LEADS')
+    ok('#3941 verdict: a dead heat is honest, never flattered', V({ score: 900, letters: 5, allTick: 600 }, { score: 900, letters: 5, allTick: 600 }) === 'DEAD HEAT \u2014 YOU TIED')
+    ok('#3941 verdict: a player who never finishes cannot win on speed', V({ score: 950, letters: 4, allTick: null }, { score: 900, letters: 5, allTick: 600 }) === 'YOU OUTSCORED THE RIVAL')
 
     // ── slice 182 THE RACE READS: the live delta on the verdict's own axes ──
     // raceVerdict fires at the buzzer; the chip wants the race situation NOW,

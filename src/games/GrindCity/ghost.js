@@ -80,11 +80,11 @@ export function raceFrom(seed, log, stage = 0, rig) {
 export function raceVerdict(p, r) {
     const byScore = p.score > r.score
     const bySpeed = p.allTick !== null && (r.allTick === null || p.allTick < r.allTick)
-    if (byScore && bySpeed) return 'OUTRAN AND OUTSCORING'
-    if (byScore) return 'OUTPACED THE RIVAL'
-    if (bySpeed) return 'FASTER TO S-K-A-T-E'
-    if (p.score === r.score && p.letters === r.letters) return 'DEAD HEAT — TIE'
-    return 'RIVAL AHEAD'
+    if (byScore && bySpeed) return 'YOU WON BOTH — SCORE AND SPEED'
+    if (byScore) return 'YOU OUTSCORED THE RIVAL'
+    if (bySpeed) return 'YOU FINISHED S-K-A-T-E FIRST'
+    if (p.score === r.score && p.letters === r.letters) return 'DEAD HEAT — YOU TIED'
+    return 'THE RIVAL LEADS'
 }
 
 /** The live race read (#3941 slice 182 — THE RACE READS): raceVerdict only
