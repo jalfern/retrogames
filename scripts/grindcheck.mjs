@@ -22481,12 +22481,12 @@ const WORDS62 = {
         return { wire, det, prem: Math.round((S149.lipPay(p.y) - 1) * 100) }
     }
 
-    ok('#3941 slice 149 source and site — THE STEEL TELLS YOU FIRST: sim.js exports TELL_WARN = 40 once; the live meter is written at EXACTLY the two steel balance sites — grind `' + TELL_G + '` and stall `' + TELL_S + '`, each once, each IMMEDIATELY before its bail test (the last live read is the crash read); the zero discipline stands at EIGHT sites (`s.tell = 0` — kit save, tumble recovery, ollie-out, rail end, stall pop, grind attach, stall attach, and the #8842 transfer re-latch), the kit-save zero rides right after `s.fallCut = 0` in the save branch (the kit absorbs the warning with the slam AND the bill); bail() commits `ev(s, `tell:${s.tell || 0}`)` once, ordered after `fall:` and `cut:`; state grows additive `tell: 0,` once; stateOf grows ONE additive `riskTell: (s.grind || s.stall) ? (s.tell || 0) : 0,` — alive-only. The cabinet goes loud at the tell: import of TELL_WARN, flare `if ((vst.riskTell || 0) >= TELL_WARN) emit(` once inside the grind spray block, groan crossing `>= TELL_WARN && tellArmed` once and re-arm `<= TELL_WARN / 2` once. The rig leans it: art.js imports lipPay from sim (one table, ten spends stands from slice 146), grind lean `' + LEAN_G + '` once, stall\u2019s shipped base scaled `* 0.22 * (1 + 0.12 * Math.max(0, lipPay(s.y) - 1))` once, and the carve guard now exempts the rail (`|| s.grind || s.phase === \'tumble\'`) so the lean owns rotation.z while a line stands on steel. RUN_V stays 12 (additive, old packs read undefined \u2192 0)',
+    ok('#3941 slice 149 source and site — THE STEEL TELLS YOU FIRST: sim.js exports TELL_WARN = 40 once; the live meter is written at EXACTLY the two steel balance sites — grind `' + TELL_G + '` and stall `' + TELL_S + '`, each once, each IMMEDIATELY before its bail test (the last live read is the crash read); the zero discipline stands at NINE sites (`s.tell = 0` — kit save, tumble recovery, ollie-out, rail end, stall pop, grind attach, stall attach, the #8842 transfer re-latch, and the #10530 manual-out), the kit-save zero rides right after `s.fallCut = 0` in the save branch (the kit absorbs the warning with the slam AND the bill); bail() commits `ev(s, `tell:${s.tell || 0}`)` once, ordered after `fall:` and `cut:`; state grows additive `tell: 0,` once; stateOf grows ONE additive `riskTell: (s.grind || s.stall) ? (s.tell || 0) : 0,` — alive-only. The cabinet goes loud at the tell: import of TELL_WARN, flare `if ((vst.riskTell || 0) >= TELL_WARN) emit(` once inside the grind spray block, groan crossing `>= TELL_WARN && tellArmed` once and re-arm `<= TELL_WARN / 2` once. The rig leans it: art.js imports lipPay from sim (one table, ten spends stands from slice 146), grind lean `' + LEAN_G + '` once, stall\u2019s shipped base scaled `* 0.22 * (1 + 0.12 * Math.max(0, lipPay(s.y) - 1))` once, and the carve guard now exempts the rail (`|| s.grind || s.phase === \'tumble\'`) so the lean owns rotation.z while a line stands on steel. RUN_V stays 12 (additive, old packs read undefined \u2192 0)',
         simSrc149 === simRaw149
             && (simRaw149.match(/export const TELL_WARN = 40/g) || []).length === 1
             && (simRaw149.match(new RegExp(TELL_G.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1
             && (simRaw149.match(new RegExp(TELL_S.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1
-            && (simRaw149.match(/s\.tell = 0/g) || []).length === 8   // #8842 re-anchor: THE TRANSFER's re-latch is the eighth zero site — fresh steel starts its meter silent, exactly as tryLatch's grind attach does
+            && (simRaw149.match(/s\.tell = 0/g) || []).length === 9   // #10530 re-anchor: MANUAL OUT is the ninth zero site — every exit retires the warning, the ollie's own discipline extended to the grind's new change verb
             && /s\.fallCut = 0[^\n]*\n\s*s\.tell = 0/.test(simRaw149)
             && (simRaw149.match(/ev\(s, `tell:\$\{s\.tell \|\| 0\}`\)/g) || []).length === 1
             && simRaw149.indexOf('ev(s, `cut:${cut}`)') < simRaw149.indexOf('ev(s, `tell:${s.tell || 0}`)')
@@ -22602,6 +22602,37 @@ const WORDS62 = {
             const clean = ride.det === null || ride.det?.tumble !== true
             const maxW = ride.wire.length ? Math.max(...ride.wire) : 999
             return clean && maxW < WARN149 && ride.wire.length > 60
+        })())
+
+    // #10530 bill item 1 — THE BOARD READS THE DRIFT: the deck's roll channel
+    // wears the same balance money the rider wears (slice-149's factor, inline,
+    // no new constant). The pin rides slice-149's scope (A149/S149/RAILS/ri149);
+    // pose-only — the sim is untouched, and bal 0 must stay byte-exact with the
+    // slice-91 static lean (its pins above pin the same channel at bal: 0).
+    ok('#10530 bill item 1 THE BOARD READS THE DRIFT — poseSkater writes the grind balance onto the deck ROLL channel in the rider\u2019s own money: the slice-149 factor bal·(0.10+0.18·(lipPay−1)) rides T[0] beside gside·GRIND_LEAN, so drifting TOWARD the rail side digs the edge in and drifting away flattens the deck toward the wash — plaza y 0.5 rolls GRIND_LEAN ± 0.05 at bal ±0.5 (sign mirrors), the deckedge\u2019s own height rolls GRIND_LEAN + 0.5·(0.10+0.18·(lipPay−1)) ≈ 0.232 (expensive steel digs harder at the SAME wobble, the rider\u2019s ~2.6× scale), bal 0 stands at exactly GRIND_LEAN on both grounds (the slice-91 static lean, byte-exact), and the nose pitch (rotation.z = sin(t·40)·0.05 + 0.1) is UNCHANGED at every bal — the drift owns the roll channel alone',
+        (() => {
+            const rig = () => ({
+                g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+                deck: { rotation: { x: 0, y: 0, z: 0 } },
+                torso: { rotation: { x: 0, y: 0, z: 0 } },
+                head: { rotation: { x: 0, y: 0, z: 0 } },
+                capTop: { rotation: { x: 0, y: 0, z: 0 } },
+                brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+                legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+                arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
+                wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+            })
+            const gst = (y, bal) => ({ x: 0, y, z: 0, heading: 0, speed: 5, vy: 0, phase: 'play', manual: null, stall: null, air: false, airTrick: null, sw: false, grind: { ri: 0, t: 0.5, vt: 4, bal, drift: 0.2, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, side: 1 } })
+            const pose = (y, bal) => { const r = rig(); A149.poseSkater(r, gst(y, bal), 0.5, 0, 0, 0); return r }
+            const yde = RAILS[ri149('deckedge')].ay + 0.02
+            const near = (a, b) => Math.abs(a - b) <= 1e-3
+            const L = A149.GRIND_LEAN
+            const PITCH = Math.sin(0.5 * 40) * 0.05 + 0.1
+            const pP = pose(0.5, 0.5), pN = pose(0.5, -0.5), p0 = pose(0.5, 0), pD = pose(yde, 0.5), pD0 = pose(yde, 0)
+            return near(pP.deck.rotation.x, L + 0.05) && near(pN.deck.rotation.x, L - 0.05)
+                && near(pD.deck.rotation.x, L + 0.5 * (0.10 + 0.18 * Math.max(0, S149.lipPay(yde) - 1))) && pD.deck.rotation.x > 0.23 && pD.deck.rotation.x < 0.235
+                && near(p0.deck.rotation.x, L) && near(pD0.deck.rotation.x, L)
+                && near(pP.deck.rotation.z, PITCH) && near(pN.deck.rotation.z, PITCH) && near(pD.deck.rotation.z, PITCH)
         })())
 }
 

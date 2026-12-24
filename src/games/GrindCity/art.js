@@ -3161,7 +3161,14 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         // for a mirrored approach (grindcheck pins both). 0 = pre-slice-91
         // resumed state or ghost lines: byte-exact old pose, no lean.
         const gside = s.grind.side || 0
-        deckTilt = gside * GRIND_LEAN
+        // #10530 bill item 1 — THE BOARD READS THE DRIFT: the rider's balance
+        // money (slice-149's factor, verbatim grammar, no new constant) rides
+        // the deck's roll channel too — drifting TOWARD the rail side digs the
+        // edge in, drifting away from it flattens the deck toward the wash.
+        // bal 0 writes +0: the slice-91 static lean, byte-exact. The rider's
+        // own lean stays raw on g.rotation.z below — the two surfaces agree by
+        // construction (same bal sign, same premium-scaled factor).
+        deckTilt = gside * GRIND_LEAN + (s.grind.bal || 0) * (0.10 + 0.18 * Math.max(0, lipPay(s.y) - 1))
         // #8801 — THE SLIDE WEARS ITS CONTACT: the family the state carries
         // swings the deck's contact end onto the steel and loads the body over
         // it, so the pose on the rig says the same trick the callout speaks.
@@ -3169,7 +3176,13 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         // Boardslide / 50-50 carry no entry and keep the frozen pose exact.
         const sp = SLIDE_POSES[s.grind.name] || null
         if (sp) {
-            deckYaw = sp.yaw
+            // #10530 — the pivot's sweep: the yaw channel is raw (born with
+            // the name, constant while the board slides) EXCEPT when a
+            // mid-grind blunt pivot armed the ramp — then the deck turns
+            // across the steel 0 → sp.yaw over PIVOT_RAMP_T instead of
+            // teleporting. Absent ramp (every bite-born pose, ghosts,
+            // resumed states): ?? 1 keeps the byte-exact frozen yaw.
+            deckYaw = sp.yaw * (s.grind.pivotSweep ?? 1)
             lean += sp.lean
             tuck += sp.tuck
         }

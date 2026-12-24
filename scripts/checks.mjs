@@ -170,11 +170,14 @@ export const SCOPES = {
   // sim is pure and the planner bot is the winnability witness (it must make
   // every goal inside the clock), so the gate needs no browser; gcdrive.mjs is
   // the browser leg and runs on the lane.
+  // railmanualcheck (#10530) — the rail's manual-out verb: pure Node on the
+  // same frozen v4 rail stream grindcheck's rail arm rides; fail-proven by
+  // hand (the && input.down gate removed → the regression row reddens).
   // grindposedriveab (#4327) — the pop-vs-ease A/B leg at CI shape. Still
   // DIAGNOSTIC: the calibration dispatches have not produced a green clause
   // pass, and the runtime pop knob snaps only the wind-channel composition,
   // not the #4315 clip crossfade that dominates the pixels (see #4327).
-  skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true], 'grindcamcheck', 'gcwearcheck', ['gcwearcheck', true]], smoke: ['grindposedrive'] },
+  skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true], 'railmanualcheck', 'grindcamcheck', 'gcwearcheck', ['gcwearcheck', true]], smoke: ['grindposedrive'] },
   // SKYHOOK SALVAGE (#6166): cargo airship over the storm sea; the sim is pure
   // and the survey loop is its own witness, so skyhookcheck is Node-only —
   // 29 tests pin the field brake, the survey earn, the storm ladder and

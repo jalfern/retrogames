@@ -199,6 +199,17 @@ const GRAB_COMMIT_T = 0.30    // s a rail grab must be held before it pays
 const STALL_COMMIT_T = 0.30   // s a stall must be held before it pays
 const STALL_MAX_T = 4         // s auto-pop cap (like the manual's 5 s)
 const STALL_BAIL = 1.15       // balance meter limit — tighter than a grind's 1
+// #10530 (squad slice — lane mini): THE BLUNT PIVOT — the grind's second
+// change verb (the bill's "a trick change mid-grind … a blunt pivot"): one ↑
+// on a live grind turns the deck across the steel into the blunt presentation.
+// PIVOT_KICK is the stake — the turn unsettles the balance meter by one
+// drift-second (the seeded drift's own scale), AWAY from center: correct it
+// (steer) or wash (|bal|>1 bails, the law untouched). PIVOT_RAMP_T is the
+// sweep the art wears — the deck turns across the rail in a fifth of a
+// second, readable, not a teleport (the deck's turn channel is otherwise raw: born
+// with the name, constant while the board slides).
+export const PIVOT_KICK = 0.25
+export const PIVOT_RAMP_T = 0.2
 const LIP_LL = 0.9            // m lateral reach of a coping lip
 const LIP_DY = 0.75           // m vertical reach — coping sits ~0.7 above decks
 
@@ -1963,7 +1974,35 @@ export function step(s, input, dt = 1 / 60) {
         s.speed = s.grind.vt
         const rx = (r.bx - r.ax) / L, rz = (r.bz - r.az) / L
         s.heading = Math.atan2(rz * s.grind.travel, rx * s.grind.travel)
-        if (aEdge) {   // ollie out of the grind — keeps the chain alive
+        if (aEdge && input.down) {
+            // #10530 (squad slice — lane mini): MANUAL OUT — the grind's own
+            // change verb, the bill's "manual out" and its "drop to the flat"
+            // exit in one ask. A while ↓ is held leaves the steel nose-down:
+            // no ollie hop, the board steps off the rail onto its flat and the
+            // manual catches it — the combo carries the word (addTrick, the
+            // Transfer's own continuation path). Pure A keeps its ollie, the ↓
+            // transfer law and the bail stay byte-exact (#3233's risk twin and
+            // #8842's link are untouched): this is a new exit ON TOP, read =
+            // commit like every other exit. The manual's honest tax rides the
+            // same toll the grounded entry pays (#8220).
+            commitGrindGrab(s)
+            s.lastRail = s.grind.ri; s.lastRailT = 0   // RAIL LINE — the exit stamps the steel the line left
+            const vtOut = s.grind.vt
+            const pOut = railAt(r, s.grind.t)
+            s.grind = null
+            s.tell = 0   // leaving the steel retires the warning — every exit's own discipline
+            payBalanceOut(s)   // the hold is banked on the exit tick, same door the ollie rings
+            s.grindCd = 0.3
+            s.x = pOut.x; s.z = pOut.z
+            s.y = groundHeightAt(pOut.x, pOut.z)   // the board steps off the rail onto its flat
+            s.vy = 0   // grounded now — no hop, no fall left to integrate
+            s.speed = vtOut * (1 - (1 - MANUAL_TAX) * manualKeepOf(s.rig))   // the grind's speed carries; the manual's tax is the same toll the grounded entry pays
+            s.manual = { t: 0.001 }   // the bare entry the grounded law uses — the manual block fills the rest
+            const paidOut = addTrick(s, 'Manual', TRICK_PTS.Manual)   // the combo's continuation — the chain carries the word
+            say(s, `MANUAL OUT +${paidOut}`)
+            ev(s, 'manual:start')
+            s.chainClean = 0
+        } else if (aEdge) {   // ollie out of the grind — keeps the chain alive
             commitGrindGrab(s)
             s.lastRail = s.grind.ri; s.lastRailT = 0   // RAIL LINE — the exit stamps the steel the line left
             s.grind = null
@@ -1986,6 +2025,33 @@ export function step(s, input, dt = 1 / 60) {
             lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = null
             ev(s, 'grind:end')
+        }
+        // #10530 (squad slice — lane mini): BLUNT PIVOT — the grind's second
+        // change verb, the bill's "a blunt pivot" mid-grind (its sibling is the
+        // manual out above). One ↑ on a live grind turns the deck across the
+        // steel into the blunt presentation: the name flips (the pose key
+        // flips with it — the wind machinery loads the body over the new
+        // contact), the combo carries the word (addTrick Bluntslide, the
+        // Transfer's own continuation path), and the art sweeps the deck's turn across
+        // the rail instead of snapping it (pivotSweep). The stake is the meter:
+        // the turn unsettles bal by one drift-second, AWAY from center —
+        // correct it (steer) or wash (|bal|>1 bails, the law untouched). One
+        // pivot per ride — the NAME GUARD is the one-shot: after the turn the
+        // grind IS Bluntslide and never re-pays (a born-Bluntslide bite
+        // included); a transfer's fresh latch is a new ride. Exits win the
+        // same tick (the chain above nulled the grind first). Read = commit
+        // like every verb.
+        if (s.grind && input.up && s.grind.name !== 'Bluntslide') {
+            commitGrindGrab(s)   // a held grab ends — the turning deck drops the hand
+            s.grind.name = 'Bluntslide'
+            s.grind.pivotSweep = 0   // the art sweeps the deck across the steel (0 → 1 over PIVOT_RAMP_T)
+            s.grind.bal += (s.grind.bal >= 0 ? 1 : -1) * PIVOT_KICK   // the stake: the turn unsettles the meter, away from center
+            const paid = addTrick(s, 'Bluntslide', TRICK_PTS.Bluntslide)   // the combo's continuation — the chain carries the word
+            say(s, `BLUNT PIVOT +${paid}`)
+            ev(s, 'bluntpivot')
+        }
+        if (s.grind && s.grind.pivotSweep !== undefined && s.grind.pivotSweep < 1) {
+            s.grind.pivotSweep = Math.min(1, s.grind.pivotSweep + dt / PIVOT_RAMP_T)   // the sweep advances with the world's clock
         }
         s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
         return s
