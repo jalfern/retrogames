@@ -11,6 +11,9 @@ score; three expired orders and you're fired. Quota: 1000.
   with hazard-yellow zones, and machines that never stop moving.
 - **Technique:** flat vector shapes at screen resolution on canvas; the floor is
   baked once into an offscreen texture (per-plate jitter, grain, stains, paint).
+  All bakes (floor, racks, gantry head) are device-resolution — 2× the game-unit
+  grid the 2× backing store draws into (#10725), so the tuned wear never
+  bilinear-blurs at play scale.
 - **Palette and light:** night shift. Ground is cool slate (luma ~38–47, blue-
   shifted), lit by one cool overhead pool at the floor's centre falling to an edge
   vignette. Carriers: hazard amber `#c9971f` (walkway, dock hatch, perimeter) and

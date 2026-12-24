@@ -591,8 +591,16 @@ const FloorBossGame = () => {
         const buildFloorTex = () => {
             const fw = COLS * TILE, fh = ROWS * TILE
             const tex = document.createElement('canvas')
-            tex.width = fw; tex.height = fh
+            // #10725 art pass (rung 7, gap 1): baked at DEVICE resolution. The
+            // canvas backing is 2x (ctx.scale(2,2)) but this bake was 1x, so
+            // drawImage upscaled every tuned speck into bilinear blur — the
+            // wear pattern six passes balanced (#5936→#9392) could never show
+            // at the exposure players see. A 2x canvas + scale(2,2) inside the
+            // bake keeps every coordinate, alpha and seed unchanged;
+            // paintFloor draws it 1:1. Same floor, at its own resolution.
+            tex.width = fw * 2; tex.height = fh * 2
             const c = tex.getContext('2d')
+            c.scale(2, 2)
             const rnd = fbRand(0x5936)
             // steel plates (2x2 tiles), each a shade off its neighbour — wear
             // is never uniform, and the jitter is what kills the flat-fill read
@@ -776,8 +784,11 @@ const FloorBossGame = () => {
         const buildRackTex = (r) => {
             const S = TILE + RACK_O * 2
             const tex = document.createElement('canvas')
-            tex.width = S; tex.height = S
+            // #10725: device-resolution bake (same law as the floor) — 1x
+            // pixels under the 2x ctx were bilinear-blurred into flat boxes.
+            tex.width = S * 2; tex.height = S * 2
             const c = tex.getContext('2d')
+            c.scale(2, 2)
             const rnd = fbRand((r.x * 7349 + r.y * 911 + (r.owner + 2) * 131) | 0)
             const x = RACK_O, y = RACK_O
             // shade table: body luma jittered per cell (the floor's per-plate
@@ -823,8 +834,10 @@ const FloorBossGame = () => {
             // a seeded bolt circle, one scuff arc, catch-light on the lit rim
             const S = 28
             const tex = document.createElement('canvas')
-            tex.width = S; tex.height = S
+            // #10725: device-resolution bake (same law as the floor)
+            tex.width = S * 2; tex.height = S * 2
             const c = tex.getContext('2d')
+            c.scale(2, 2)
             const rnd = fbRand(0x6728)
             const cx = S / 2, cy = S / 2
             c.fillStyle = '#3a4a58'; c.beginPath(); c.arc(cx, cy + 2, 9, 0, Math.PI * 2); c.fill()
@@ -849,7 +862,10 @@ const FloorBossGame = () => {
         }
         const paintFloor = () => {
             if (!floorTex) floorTex = buildFloorTex()
-            ctx.drawImage(floorTex, GX, GY)
+            // #10725: explicit 1:1 destination — the bake is now 2x device
+            // px, so drawing it at game-unit size maps it 1:1 onto the 2x
+            // backing store instead of upscaling a 1x bake.
+            ctx.drawImage(floorTex, GX, GY, COLS * TILE, ROWS * TILE)
         }
 
         const paintWalls = () => {
@@ -955,7 +971,8 @@ const FloorBossGame = () => {
             // #9751: the slew head is baked — shade bands + bolt ring + wear,
             // not two flat arcs (the floor's material language, at 28px)
             if (!gantryTex) gantryTex = buildGantryTex()
-            ctx.drawImage(gantryTex, bx - 14, by - 14)
+            // #10725: explicit size — the bake is 2x device px
+            ctx.drawImage(gantryTex, bx - 14, by - 14, 28, 28)
             if (gs.arm.swing > 0 && gs.arm.target) {
                 // gantry in motion: the boom rotates toward the rack and the
                 // sleeve telescopes out; the drop lands the tick the swing ends
@@ -1066,7 +1083,8 @@ const FloorBossGame = () => {
                 const key = `${r.x},${r.y},${r.owner}`
                 let tex = rackTexMap.get(key)
                 if (!tex) { tex = buildRackTex(r); rackTexMap.set(key, tex) }
-                ctx.drawImage(tex, x - RACK_O, y - RACK_O)
+                // #10725: explicit size — the bake is 2x device px
+                ctx.drawImage(tex, x - RACK_O, y - RACK_O, TILE + RACK_O * 2, TILE + RACK_O * 2)
                 r.items.forEach((k, i) => {
                     drawItem(ctx, k, x + 8 + (i % 2) * 10, y + 8 + Math.floor(i / 2) * 10, 0.72)
                 })
