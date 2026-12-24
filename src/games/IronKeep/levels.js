@@ -12,6 +12,28 @@
 // Props (enemies / pickups / the player start) live in their own list so the grid
 // stays a pure description of geometry.
 
+// ---- enemy archetypes (#10862: this table lives here so the node-side audit
+// compares against the engine's real baselines, not a copy) --------------------
+export const KINDS = {
+    grunt: { hp: 14, speed: 1.75, sight: 13, range: 9.5, cool: 1.25, score: 100, fire: 'bolt', r: 0.34, hold: 3.2 },
+    hound: { hp: 10, speed: 3.15, sight: 13, range: 0.85, cool: 0.85, score: 80, fire: 'bite', r: 0.3, hold: 0 },
+    mage: { hp: 22, speed: 1.5, sight: 15, range: 12, cool: 1.9, score: 220, fire: 'fire', r: 0.34, hold: 4.5 },
+    boss: { hp: 220, speed: 1.75, sight: 22, range: 16, cool: 1.05, score: 3000, fire: 'fire3', r: 0.55, hold: 0 },
+}
+
+// #10862 — the convoy hardens as you descend: a level def may carry a `harden`
+// multiplier set ({ hp, cool, score }) that the spawn factory applies to each
+// enemy copy — more bolts to kill, faster shots back, more score per kill.
+// The Warden (boss) never scales: his 220 hp is the signature the "dies to the
+// Lancer" promise is measured against. The copy carries its own maxHp /
+// coolBase so the dead's rise (demoRise) and the cooldown reset read the
+// hardened stats, never KINDS.
+export function hardenStats(base, kind, hard) {
+    if (!hard || kind === 'boss') return { ...base, maxHp: base.hp, coolBase: base.cool }
+    const hp = Math.round(base.hp * hard.hp)
+    return { ...base, hp, maxHp: hp, coolBase: base.cool * hard.cool, score: Math.round(base.score * hard.score) }
+}
+
 const L1 = {
     name: 'I · THE GATEHOUSE',
     short: 'GATEHOUSE',
@@ -50,7 +72,9 @@ const L1 = {
         ['chest', 27.5, 15.5], ['potion', 25.5, 21.5], ['banner', 29.5, 14.5],
         ['repeater', 3.5, 4.5], ['keyGold', 7.5, 3.5],
         ['potion', 7.5, 8.5], ['bolts', 4.5, 8.5], ['bolts', 6.5, 6.5],
-        ['mage', 14.5, 5.5], ['mage', 24.5, 5.5],
+        // #10862: Hall I is the garrison it pretends to be — bolts and teeth.
+        // The great hall's two occultists came out; its three-grunt garrison
+        // still holds the loot. No `harden` here: Hall I is the baseline.
         ['grunt', 20.5, 8.5], ['grunt', 22.5, 10.5], ['grunt', 16.5, 10.5],
         ['goblet', 13.5, 4.5], ['goblet', 18.5, 4.5], ['chest', 21.5, 4.5],
         // the courtyard secret's pocket (dead end behind the seam at 3,13)
@@ -65,6 +89,9 @@ const L2 = {
     hint: 'THE KENNELS HOLD THE IRON KEY',
     w: 34, h: 26,
     fog: 0.82,
+    // #10862: the Undercroft is where the occultist first joins the field —
+    // and where the convoy starts to harden.
+    harden: { hp: 1.3, cool: 0.85, score: 1.5 },
     rooms: [
         { x: 2, y: 19, w: 7, h: 5, wall: '=' },      // landing (start)
         { x: 12, y: 19, w: 14, h: 5, wall: '#' },    // long hall
@@ -115,6 +142,9 @@ const L3 = {
     hint: 'THE VAULT HOLDS THE IRON KEY',
     w: 34, h: 22,
     fog: 0.7,
+    // #10862: the Black Hall fields the full trio plus the Warden — and the
+    // keep's deepest hardening. The Warden himself never scales.
+    harden: { hp: 1.6, cool: 0.75, score: 2 },
     rooms: [
         { x: 2, y: 15, w: 9, h: 6, wall: '=' },      // approach (start)
         { x: 14, y: 13, w: 16, h: 8, wall: '#' },    // the black hall (warden)
@@ -197,6 +227,7 @@ export function buildLevel(def) {
         name: def.name, hint: def.hint, short: def.short || '', w, h, fog: def.fog ?? 1,
         rows: g.map(r => r.join('')), doors, props, start: def.start, exit: def.exit,
         secrets: def.secrets || [], pockets: def.pockets || [],
+        harden: def.harden || null,
     }
 }
 

@@ -123,6 +123,21 @@ near floor there goes red.
 Four archetypes (`KINDS`): legionary (bolt), hound (melee, fast), occultist (two
 fireballs, keeps its distance), the Warden (3-shot fan, 220hp, charges).
 
+- **The convoy hardens as you descend** (#10862): each hall fields its own
+  roster — Hall I is bolts-and-teeth only (legionaries + hounds; the great
+  hall's two occultists came out, its three-legionary garrison holds the
+  loot), Hall II is where the occultist first joins the field, Hall III keeps
+  the full trio plus the Warden. Each descent adds a shape, never subtracts
+  one. Halls II/III also carry a `harden` multiplier set
+  ({ hp: 1.3, cool: 0.85, score: 1.5 } / { hp: 1.6, cool: 0.75, score: 2 })
+  that the spawn factory applies to the enemy copy: grunt 14→18→22 hp, mage
+  22→29→35, faster shots back, and deeper kills pay more score (kills already
+  pay `e.score`, so the signal is free). The Warden never scales — his 220 hp
+  is the signature the "dies to the Lancer" promise is measured against.
+  `demoRise` and the cooldown reset read the copy's own `maxHp` / `coolBase`,
+  and the DEV `spawn` hook hardens like its hall so the harness sees the same
+  world the player does.
+
 - **Wake** on line of sight, or on gunfire within 11 tiles, or when a nearby ally is
   hit. Once awake, always awake.
 - **The Warden breaks down locked doors** (#4067): when the horde BFS says the boss
@@ -215,10 +230,12 @@ los(x0,y0,x1,y1) solidAt(x,y) fieldAt(x,y) smashAt(x,y) art() perf()
 
 ## Harness — `npm run fpscheck`
 
-51 + 10 checks (§7b adds the ten gate-smash laws #4067, §7c the ten batter-stage
-laws #4073). Geometry half runs in node (it imports `levels.js` directly — no DOM
-there); gameplay half drives Chrome through `openGame(browser, { hook: '__keepTest' })`,
-the generalised sibling of `openMario`.
+94 checks — 80 on main plus the fourteen convoy-harden laws (#10862: eleven
+static audit, three runtime; §7b added the ten gate-smash laws #4067, §7c the
+ten batter-stage laws #4073). Geometry half runs in node (it imports
+`levels.js` directly — no DOM there); gameplay half drives Chrome through
+`openGame(browser, { hook: '__keepTest' })`, the generalised sibling of
+`openMario`.
 
 | Group | Examples |
 |---|---|
@@ -229,6 +246,7 @@ the generalised sibling of `openMario`.
 | Gate-smash (#4067) | horde field stops at a gold gate and a grunt never opens it, **the smash route crosses where the horde field stops**, telegraphed wind-up + say-line, gate splinters (open, unlocked, walkable), chase resumes through the gap, only the barred gate is broken |
 | Batter stage (#4073) | black hall opens barred at both gates, iron key in the vault, horde field dead-ends at the sentinel Warden, the route crosses the bar, wind-up → splinter → chase through the breach at the gate the player stands at, shrine gate stays barred, and the quiet key-route is proven never to batter |
 | Secret seams (#10782) | audit: every hall hides a seam, it wears a wall in the grid, its pockets are floor, pocket loot unreachable with the seams shut and reachable with them open, no seam shortcuts a key gate; browser: seam solid until bumped, a blocked move opens it, "A HIDDEN PASSAGE", the pocket pays out |
+| Convoy harden (#10862) | audit: Hall I fields no occultist and only grunt+hound, the occultist first joins in Hall II, Hall III keeps trio+Warden, shapes strictly grow across halls, harden sets exact and strictly ordered, hp ladder 14→18→22 / 22→29→35, the Warden never scales, deeper kills pay more; browser: fresh Hall III fields every live shape above its gatehouse baseline, the Warden exactly 220, the DEV spawn hardens like its hall |
 | Flow | exit clears the hall and loads the next, death spends a life and restarts, last exit reaches `win` (not a hang), frame budget, zero page errors |
 | Audio | the analyser tap shows signal while the dungeon track plays (same idea as `audcheck`) |
 
@@ -287,11 +305,17 @@ A-button fire, look-drag, shell PAUSE). Zero page errors on every leg.
   and that the first key leaves no residue (score 0 · ammo 20 · hp 100 ·
   kills 0). The card half of the old bullet was already satisfied by #4537
   (ec776c3): one cycling line at a time under the title.
-- **The roster never hardens.** All three halls field the same grunt/hound/
-  mage trio; the Warden is the only new shape in the keep. Wolf3D's convoy
-  escalated as you descended (guards, then officers, then SS). Descending here
-  changes the room count, not the fight — the third hall feels like the first
-  with more corridors.
+- **The roster never hardens — BUILT (#10862).** All three halls field the same
+  grunt/hound/mage trio; the Warden is the only new shape in the keep. Wolf3D's
+  convoy escalated as you descended (guards, then officers, then SS). Shipped:
+  per-hall rosters (Hall I bolts-and-teeth only, the occultist first joins in
+  Hall II, Hall III keeps the full trio + the Warden — each descent adds a
+  shape, never subtracts one) plus per-hall `harden` sets (hp up, cooldown
+  down, score up — grunt 14→18→22, mage 22→29→35; the Warden never scales,
+  his 220 hp is the signature). fpscheck's convoy section proves the roster
+  order, the harden sets and the hp ladder statically, and a fresh-Hall-III
+  runtime leg proves every live shape above its gatehouse baseline with the
+  Warden at exactly 220.
 - **The tap that starts a phone run also fires a bolt.** `onTouchStart` flips
   attract to play and the same tap's `onTouchEnd` reads as a fire tap
   (touchMoved < 12): the run begins at 19/20 bolts with one shot already spent
