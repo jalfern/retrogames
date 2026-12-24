@@ -379,7 +379,7 @@ console.log('\n[6] the parity bridge (drawn ≡ ridden)')
     const cTmp = new THREE.Color()
     const plateHues = []
     for (let i = 0; i < colAttr.count; i++) {
-        const sM = uvAttr.getY(i) * 9 // v is in 9 m plate cells
+        const sM = uvAttr.getY(i) * 18 // v is in plate cells; 18 m per tile (two cells, #10551)
         if (sM < 3.4 || sM > c0.len - 2.4) continue // start/goal checkers, not plate tone
         cTmp.setRGB(colAttr.getX(i), colAttr.getY(i), colAttr.getZ(i))
         cTmp.getHSL(hslTmp, THREE.SRGBColorSpace)
