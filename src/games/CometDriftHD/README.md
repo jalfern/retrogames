@@ -302,6 +302,41 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#10604, forge slot b 2026-12-23 — scout round 15's own build):
+  SANDBANK's sandbank burial — a kart stalled in the run-off went invisible or
+  half-buried behind the plateau/wall ribbon, and #10580's sightline law had two
+  holes at exactly that pose.** Scout play drove the full cup (all three legs,
+  COMET won), then a gas-off stall at the first sweeper: the kart came to rest
+  against the run-off terrain at speed and the chase frame filled with rock —
+  half the kart hidden behind the slab the camera settled against. Two holes,
+  two fixes, both measured on the scout's field (seed 42). **Stall hole:** at
+  the seated run-off stall the eye trails 273px behind at the SAME lateral as
+  the kart, so the eye-to-kart segment runs PARALLEL to the wall ribbon and
+  never crosses it (measured: wallR visible at d3 with the kart against it).
+  The fix is the frame-coverage FAN, renderer-only: five NDC rays (centre +
+  four quadrants at ±0.55/±0.35, `fanRc.far = 30`) name the slabs the eye looks
+  THROUGH at close range, and a `rides` guard spares the surface the kart stands
+  on (mesh never fan-culled while the kart's xz sits inside its sightBox
+  footprint and the eye's height is within ±1.5u of its band) — no floating
+  kart. Measured across the whole run-off (169 samples): every cull on this
+  field is the SEGMENT crossing the ribbon when the eye sits outside the wall
+  line and the kart inside it — the fan is the close-range net for the poses
+  the segment cannot see, and the rides guard is the invariant the stall gate
+  names. **Escape hole:** a kart that runs off and drives back lets its own lat
+  fall under the clamp while the trail eye is still pinned at the wall skirt —
+  the single-column gate turned the law OFF mid-escape and the frame was one
+  slab of rock at 60 km/h. The gate now reads the eye's column too
+  (`eyeLat = min(|nCam.lat|, camCap)`; law on while EITHER column is past the
+  band); on the line both are under, so on-course frames stay byte-identical.
+  Proof is three gates on seated poses: #8285's cullSeat (grandstand side —
+  the segment culls wallR+plateauR there, ndc 0,−0.46, no slab point-blank),
+  the stall seat (law on via the kart column; nothing the kart rides is
+  culled), and the escape seat (law on on the EYE column alone — kartLat 127
+  on-course, eyeLat 240 past the clamp 216 — culling the slab the eye sits
+  against). Mutants: `--mutate-seg` empties the cull gates' culled sets,
+  `--mutate-eye` turns the law off at the escape seat, `--mutate-sight` kills
+  the apply line. The fan carries no mutant: it decides nothing on the scout's
+  field (measured), so there is nothing for one to redden.
 - **CLOSED (#10580, forge slot e 2026-12-23 — scout round 14's own build):
   a kart stalled in the run-off by the start line left the chase frame solid
   rock — no kart, no track, no way home — and the rock was the RUNOFF TERRAIN,

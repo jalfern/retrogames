@@ -1015,6 +1015,10 @@ export default function CometDriftHD() {
         // THROUGH at close range; the gates sample the frame, not a line.
         const FAN_NDC = [{ x: 0, y: 0 }, { x: -0.55, y: 0.35 }, { x: 0.55, y: 0.35 }, { x: -0.55, y: -0.35 }, { x: 0.55, y: -0.35 }]
         const fanRc = new THREE.Raycaster()
+        // #10604: the burial law's per-frame verdicts — the sightDiag hook
+        // reads them, so a gate can name WHICH half of the law culled a slab
+        // (segment / fan / eye-column) instead of guessing from visibility.
+        const sightFacts = { on: false, offSight: false, eyeLat: 0, kartLat: 0 }
         fanRc.far = 30
         const UP = new THREE.Vector3(0, 1, 0)
 
@@ -1620,12 +1624,27 @@ export default function CometDriftHD() {
             // there; only a kart stalled in the run-off gets its occluders
             // culled. The occluders are the runoff terrain (README #8542: nothing
             // culls them) plus, on the Gulch, the arch slab class.
-            const offSight = Math.abs(P.lat) > clampPx
+            // #10604: the gate reads the EYE's column too — the escape half. A
+            // kart that runs off and drives back lets its own lat fall under the
+            // clamp while the trail camera is still pinned against the run-off
+            // slab (measured on the sandbank: escape samples with the eye at the
+            // wall skirt, the frame one slab of rock at 60 km/h). The law stays
+            // on while EITHER column is past the band; on the line both are, so
+            // the look there is byte-identical.
+            const eyeLat = Math.abs(nCam.lat) > camCap ? camCap : Math.abs(nCam.lat)
+            const offSight = Math.abs(P.lat) > clampPx || eyeLat > clampPx
+            // #10604: record the gate's own verdicts for the sightDiag hook —
+            // both lat columns and whether the law ran at all this frame.
+            sightFacts.on = false
+            sightFacts.offSight = offSight
+            sightFacts.eyeLat = eyeLat
+            sightFacts.kartLat = Math.abs(P.lat)
             if (landmarkSight.length && offSight) {
                 const kx = P.x * S; const ky = hp + 0.6; const kz = P.y * S
                 sightDir.set(kx - camera.position.x, ky - camera.position.y, kz - camera.position.z)
                 const kartDist = sightDir.length()
                 if (kartDist > 0.9) {
+                    sightFacts.on = true
                     sightDir.divideScalar(kartDist)
                     sightRc.set(camera.position, sightDir)
                     sightRc.far = kartDist - 0.9
@@ -1650,13 +1669,19 @@ export default function CometDriftHD() {
                         if (!hit && !rides) {
                             for (let i = 0; i < FAN_NDC.length && !hit; i++) hit = fanRc.intersectObject(m, false).length > 0
                         }
+                        // #10604: which half decided this slab — the fan half
+                        // only decides when the segment missed and the kart
+                        // does not ride the mesh. The gate reads these facts,
+                        // not visibility alone (escape names the seg-culled
+                        // slab; stall names the rides guard).
+                        m.userData.sightF = { seg, fan: !seg && !rides && hit, inside, rides }
                         m.visible = !inside && !hit
                     }
                 } else {
-                    for (const m of landmarkSight) m.visible = true
+                    for (const m of landmarkSight) { m.visible = true; m.userData.sightF = null }
                 }
             } else {
-                for (const m of landmarkSight) m.visible = true
+                for (const m of landmarkSight) { m.visible = true; m.userData.sightF = null }
             }
             camera.up.set(0, 1, 0)
             // #9866: the clamp-displacement aim blend — the wall-band clamp's
@@ -3462,6 +3487,26 @@ export default function CometDriftHD() {
                     c: b ? [(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2] : null,
                 }
             }),
+            // #10604: the burial law's per-frame verdicts — the gate witness.
+            // offSight is the two-column gate (the kart's OR the eye's lat
+            // past the clamp band); each mesh carries which half decided it
+            // (seg / fan / inside / rides; null when the law is off). The
+            // stall gate names the rides-guard invariant; the escape gate
+            // names the eye column that kept the law on while the kart's own
+            // lat fell back on-course.
+            sightDiag: () => ({
+                on: sightFacts.on, offSight: sightFacts.offSight,
+                eyeLat: Math.round(sightFacts.eyeLat), kartLat: Math.round(sightFacts.kartLat),
+                clampPx,
+                meshes: landmarkSight.map((m) => {
+                    const f = m.userData.sightF
+                    return {
+                        name: m.name, vis: m.visible, terrain: !!m.userData.sightTerrain,
+                        seg: f ? f.seg : null, fan: f ? f.fan : null,
+                        inside: f ? f.inside : null, rides: f ? f.rides : null,
+                    }
+                }),
+            }),
             // #10102: the wrong-way band's contract — the sim's tick counter,
             // AS DRAWN this frame, and the rect the gates sample (#7910 law).
             wrongLesson: () => ({ t: g.karts[0].wrongT, drawn: wrongDrawn, rect: hudRects.wrong }),
@@ -3702,6 +3747,40 @@ export default function CometDriftHD() {
                     }
                 }
                 return { ok: false, tried: tried.slice(0, 6) }
+            },
+            // #10604: the burial gate's two solved seats — measured poses from
+            // the scout's sandbank run-off (seed 42, round-15 capture), every
+            // camera input pinned like runoffSeat and v=0 so the seated frame
+            // IS the pose: 'stall' is the rides-guard witness (kart turned
+            // across the run-off past the clamp band — the law runs on the
+            // kart column and nothing the kart stands on is culled), 'escape'
+            // is the eye-column witness (kart driving back out of the gutter,
+            // its own lat under the clamp, the trail eye still pinned at the
+            // wall skirt — pre-fix that frame was one slab of rock at 60
+            // km/h). Nearest-index resolution keeps the seat off remembered
+            // track numbers; the gate reads the law's own verdicts (sightDiag)
+            // off the seated frame, so the facts are measured, not assumed.
+            sightSeat: (which) => {
+                const NAMED = {
+                    stall: { x: 5194, y: 5744, a: -0.888 },
+                    escape: { x: 5161, y: 5531, a: -1.961 },
+                }
+                const pose = typeof which === 'string' ? NAMED[which] : which
+                if (!pose) return { ok: false, why: 'unknown seat' }
+                const k = g.karts[0]
+                const N = TRACK.N
+                let j = 0; let best = Infinity
+                for (let i = 0; i < N; i++) {
+                    const p = TRACK.pts[i]
+                    const d = (p.x - pose.x) * (p.x - pose.x) + (p.y - pose.y) * (p.y - pose.y)
+                    if (d < best) { best = d; j = i }
+                }
+                const p = TRACK.pts[j]
+                k.x = pose.x; k.y = pose.y; k.a = pose.a; k.v = 0; k.spinT = 0; k.boostT = 0
+                k.hint = j; k.idx = j; k.wpress = 0
+                camA = pose.a; fovK = 0; crestK = 0; dipK = 0; camLift = 0; shake = 0
+                const n = surfaceAt(pose.x, pose.y, j)
+                return { ok: true, which, i: j, seat: [Math.round(pose.x), Math.round(pose.y)], surf: n.surf, trackA: Math.round(p.a * 100) / 100 }
             },
             // #9866: fire the sim's OWN spin on the player (the exported spin
             // helper: spinT + the spin event on the sim's channel) — the next
