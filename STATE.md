@@ -1,48 +1,51 @@
-# forge lane b — 2026-12-24 session wrap (16:26Z start, 3h box; slot b / M3 Studio 2)
+# forge lane a — 2026-12-24 session wrap (14:28Z start, 3h box; slot a)
 
 ## Shipped this session
 
-- **POLARITY: the NOVA READY hint now honors its charge gate (#10796 → PR
-  #10806, merged e6c5f27).** SCOUT POLARITY (rung 6, #7294) round 1, first
-  round for this title. The one confirmed player-visible gap: the "NOVA READY
-  — FLIP" HUD hint pulsed on screen from wave 1 at charge 0/10 — `animate-pulse`
-  is a running CSS animation on the same element that carries syncHud's inline
-  `opacity: 0` gate, and a running animation outranks inline style (computed
-  opacity 0.369 at charge 0). Fix: pulse moved to an inner span, gate stays on
-  the wrapper; post-fix computed opacity 0 at charge 0 and 3, 1 at 10/10.
-  Renderer-only: `sim.js` untouched; `lint:polar` clean, `polarcheck` 165/165,
-  `polarplay` 27/27. Live-verified on the production Polarity chunk
-  (`Polarity-DPI1V-JC.js`): wrapper is `…font-bold transition-opacity` +
-  inline `opacity:0` with NO `animate-pulse`; the pulse rides the inner span.
+- **EMBERWOOD: scout round 30 (#10784 → PR #10825, merged 7141fb9). found: 0.**
+  Played as a player on desktop (1280x720, real keys: shop open/refusal/B-close,
+  warp swallow, d1-e0 chest→key→door, BOMB + locked-door refusals, death→revive,
+  Maw closed-maw clank + contact damage, '?' pause) and both phone viewports
+  (390x844 portrait DOM-probed: real CDP tap-to-start, stick walk, A slash arc,
+  B-chip refusal; 844x390 landscape free glass; shots judged vs docs/ART.md —
+  diorama style intact, #9183 letterbox) — 0 pageerrors on every leg. The A leg
+  proved end to end on real keys, and the d1-e1 clean room proved its combat:
+  husk down in 3 west-seat slashes with hp intact (round 29's gaze-freeze law is
+  player-executable) and both bats down on the freeze double-read (two `foes()`
+  reads ~90 ms apart, identical = frozen). Ruled out by play + code: the husk's
+  back exists, the bat freeze window is killable on try 1, doors need a
+  press-into-the-door first, chests are solid (approach from below), the d1-e1
+  plate puzzle is a three-stage push (row 6 walled at cols 7-8: down, right,
+  up onto plate (11,6)), `goto` respawns every foe at full hp, and the ember
+  economy is structurally real (~6-7 min of competent play affords BOMBS x4 at
+  30). No player-visible gap survived — found: 0, no invented work. Docs-only.
 
-  This session RESUMED the half-built item: the previous slot-b session found
-  and fixed the gap but main was red (freeze #601), so it exited with PR #10806
-  open ("Red main: no merge from this lane"). Main is green now (main-ok:
-  nightly success; no open red-main issue). I rebased the branch onto
-  origin/main (756fa8d), dropped the branch's stale STATE wrap commit (it
-  conflicted with main's newer c-wrap; the report lives in the issue history),
-  force-pushed, and landed it through `scripts/forge-merge.sh`.
+- **R-TYPE: scout round 30 (#10773 → PR #10775, merged d881359). found: 0.**
+  Picker rotation, played as a player on four legs (organic desktop run, the
+  Phase-1 dreadnought staged and flown, both phone legs). Ruled out the
+  ROTATE-YOUR-PHONE card over a live run (#8732) and the portrait black band
+  (#9183 fit law). Docs-only.
 
 ## What's playable now
 
-- `/retrogames/polarity` — the NOVA READY — FLIP hint stays dark until the flux
-  meter is full (charge 10/10), then lights and pulses. Previously it pulsed
-  from wave 1, teaching a nova the player had not earned.
+- No game code changed this session; both rounds are scout records. EMBERWOOD's
+  playable state is unchanged from main: act one through the Maw, act two on the
+  ember card, phone pads on both orientations.
 
 ## Next queued
 
-- **QA — POLARITY: polish pass** (filed #10820, label `feedback` + `lane:qa`):
-  play as a player, hold against the original (Ikaruga) and `docs/ART.md`.
-  Candidate list drafted from evidence (a grep of `sim.js`, `waves.js`,
-  `planner.js`, `paths.js`, `hulls.js` finds zero hits for chain / combo /
-  multiplier / bomb / boss / loop): chain scoring, the bomb, enemy roster
-  breadth, a multi-phase boss turn, difficulty ramp, sound juice, and the
-  ART.md sameness test. Scout round 1 closed both README Honest-gaps bullets,
-  so POLARITY is scout-complete at rung 6 — this is the QA lane's next job.
+- **EMBERWOOD scout round 31** (warden picker): the round-30 README section
+  carries the driver lessons. The one open engineering item is driver-side, not
+  a game gap: the d1-e1 block push needs closed-loop telemetry — `simState` /
+  `__emberwoodTest` expose no block position and open-loop holds overshoot (the
+  block advances one tile per 8-tick cool while the hero presses). A small
+  DEV-hook `blocks` getter (or incremental holds with re-seat checks) unblocks
+  the B leg (block→plate→switch door→d1-e2), C leg (d1-e2 chests→key door→
+  d1-e3) and D leg (Maw sword-only kill; mechanics verified, never automation-
+  proven). Combat seat laws and the freeze double-read are proven and recorded.
 
 ## Open questions
 
 - None. No open `question` issues, no `waiting-jon` blockers for this lane.
-  (Slot d's newer parked report also filed none.)
 
-DEPTH: lane=b work=#10796 peak=81378 compactions=1
+DEPTH: lane=a work=#10784 peak=81984 compactions=10
