@@ -285,8 +285,22 @@ export function parseGaps(md) {
     // and the gap stands.**") is not terminal and survives. Bounded to
     // the literal 0 (the #9966 measured law: a nonzero count is never a
     // receipt), same 400-char head window as the #9710 laws.
+    // #10767: Galaga's honest-gaps list records two shipped bullets as
+    // `**The run ended at stage three — BUILT (#10716).**` / `**No Challenging
+    // Stage — BUILT (#10736).**` (L98/L103) — BUILT is the repo's ship verb
+    // (TidalRush's changelog carries `BUILT (#N, …)` at L4049+), but the
+    // vocabulary above knows CLOSED/SHIPPED/FIXED/STRUCK and not BUILT, so
+    // both bullets survived as phantoms: idle-kick answered `KICK GALAGA 0
+    // weak` and weakestStage scored the phantoms as unowned gaps (observed
+    // 2026-12-24, slot b; the #3672/…/#10509/#10666 lineage, thirteenth
+    // shape). The law is the #9966 FIXED shape scoped to the MEASURED PAREN
+    // form: `BUILT` + `(#\d+` declines anywhere in the bullet — Galaga's
+    // forms sit mid-bullet inside the bold heading, TidalRush's comma form
+    // opens the same paren. The #961 anchor law stands: a bare `BUILT (` with
+    // no hash names nothing and stays a gap (neverbudrycheck pins both).
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
+        && !/BUILT \(#\d+/i.test(g)
         && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
         && !/CLOSED by (slice|rung|step|batch|item|shake|sweep)\b/i.test(g)
         && !/\b(CLOSED|FIXED|SHIPPED) by this PR\b[\s\S]{0,12}#\d+/i.test(g)

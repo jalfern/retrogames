@@ -690,6 +690,39 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /slot d's parallel play/i.test(g)),
         '#10666: DoubleDragon\'s slot-d corroborate-receipt (found:0 heading form) declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
 }
+// ---- #10767: the BUILT paren form — the thirteenth shape ---------------------
+// Galaga's honest-gaps list (scout round 1, #10716, 2026-12-24) records two
+// shipped bullets as `**The run ended at stage three — BUILT (#10716).**` and
+// `**No Challenging Stage — BUILT (#10736).**` (L98/L103): BUILT is the repo's
+// ship verb in TidalRush's changelog too (`BUILT (#N, …)`, L4049+), but the
+// claim-word vocabulary knows CLOSED/SHIPPED/FIXED/STRUCK and not BUILT, so
+// both bullets survived parseGaps as phantom gaps — idle-kick answered
+// `KICK GALAGA 0 weak` and weakestStage scored the phantoms as unowned gaps
+// (observed 2026-12-24, slot b; the #3672/#3813/#7870/#9961/#9966/#10035/
+// #10136/#10147/#10449/#10509/#10666 lineage). The law is the #9966 FIXED
+// shape scoped to the MEASURED PAREN form: `BUILT` + `(#\d+` declines anywhere
+// in the bullet (Galaga's forms sit mid-bullet inside the bold heading;
+// TidalRush's comma form opens the same paren). The #961 anchor law stands —
+// a bare `BUILT (` with no hash names nothing.
+{
+    ok(parseGaps('## Honest gaps\n- **The run ended at stage three — BUILT (#10716).** The original\'s convoy loop never ends; the scripts now cycle and the Hall of Fame records every run.\n').length === 0,
+        '#10767: the BUILT paren closure (`… — BUILT (#NNNN).`) declines — Galaga\'s shipped stage-cycle bullet must not phantom-kick `KICK GALAGA 0 weak`')
+    ok(parseGaps('## Honest gaps\n- **BUILT (#9141, same session).** The phone legs grew a real hull.\n').length === 0,
+        '#10767: the TidalRush comma form (`BUILT (#N, …)`) declines under the same paren-open law — the vocabulary gap was never Galaga-only')
+    ok(parseGaps('## Honest gaps\n- **BUILT (see the changelog).** The hull is still owed — the word names no issue.\n').length === 1,
+        '#10767 boundary (#961 law): a bare `BUILT (` with NO `#\\d+` names nothing by design — it stays an open gap; the decline must not eat honest work')
+    ok(parseGaps('## Honest gaps\n- **The crest scan on the plateau lip is still owed.** No pass has walked it on real keys.\n').length === 1,
+        '#10767 boundary: a real open gap survives — the new clause removes phantoms and nothing else')
+}
+{
+    // The phantoms on the real README. The pins assert the phantoms' ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/Galaga/README.md')).some((g) => /run ended at stage three/i.test(g)),
+        '#10767: Galaga\'s shipped stage-cycle bullet (BUILT paren form) declines on the real README — phantom 1 of 2 can never re-enter')
+    ok(!parseGaps(read('src/games/Galaga/README.md')).some((g) => /No Challenging Stage/i.test(g)),
+        '#10767: Galaga\'s shipped challenge-stage bullet declines on the real README — phantom 2 of 2 can never re-enter, so weakestStage no longer scores the phantoms as GALAGA gaps')
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')
