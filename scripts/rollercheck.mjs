@@ -18,6 +18,10 @@
 // synthesized pace sheets (monotone, calibrated to the medal band, shaped not
 // linear), the weave/hop containment, and the law that keeps them render-only
 // — the sim never sees them, so every pinned hash survives.
+// [8d] is the run total (#10706 scout): the sim's score is per-shelf, the
+// cabinet banks it — presentation-only, so the sim stays byte-identical and
+// the wiring laws live here (Node half); the Chrome half [11] drives a real
+// shelf-1 clear and proves the cards carry the total across shelves.
 //
 // Run: npm run rollercheck                           (CI half, Node-only)
 //      npm run rollercheck -- --browser              (+ Chrome drive, lane-run)
@@ -675,6 +679,22 @@ console.log('\n[8c] the shelf\'s rivals (#7149 item 1, the rival half)')
     ok('RIVAL: the sim never sees the rivals', !/rival/i.test(simSrc))
 }
 
+console.log('\n[8d] the run total (#10706 scout): presentation-only wiring laws')
+{
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+    const idx = readFileSync(join(root, 'src/games/MarbleRush/index.jsx'), 'utf8')
+    const simSrc = readFileSync(join(root, 'src/games/MarbleRush/sim.js'), 'utf8')
+    // the law that keeps this honest: the carry is shell-side, so the sim's
+    // per-shelf zeroing (and every pinned hash) survives untouched
+    ok('SCORE: the sim still zeroes per shelf — the bank lives in the cabinet', /score: 0/.test(simSrc))
+    ok('SCORE: every cleared shelf banks into the run before the card reads it', idx.includes('runScoreRef.current += gs.score'))
+    ok('SCORE: a NEW run from attract resets the bank; retries and advances carry it', idx.includes('if (fresh) runScoreRef.current = 0'))
+    ok('SCORE: the HUD chip ticks the shelf score per frame through a DOM ref', idx.includes('hud.score.textContent = `SCORE ${gs.score}`'))
+    // fall, cp-fall and clear cards all print the total; the final card prints
+    // the banked ten-shelf number
+    ok('SCORE: the end cards print the run total', idx.split('result.total').length - 1 >= 3 && idx.includes('all ten shelves banked'))
+}
+
 if (BROWSER) {
     console.log('\n[9] Chrome drive (real keys)')
     const { launch, openGame, requireDevServer } = await import('./lib/harness.mjs')
@@ -870,6 +890,59 @@ if (BROWSER) {
         await dcdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
         ok('pad: the dpad type steers through the holder (was dead before #7228)', st.steer < 0)
         await dp.close()
+    }
+
+    // the run total (#10706 scout), driven on a FRESH page with real keys:
+    // the HUD chip is live from the first play frame, a shelf-1 clear on
+    // ArrowUp alone (the scout's line) prints the shelf score AND the run
+    // total on the card, and the next shelf's fall card must CARRY that same
+    // total — a run survives its shelves.
+    console.log('\n[11] the run total (fresh page, real keys)')
+    {
+        const sp = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+        let spErr = 0
+        sp.on('pageerror', () => { spErr += 1 })
+        await sp.goto(url, { waitUntil: 'load' })
+        await sp.waitForFunction(() => !!window.__marbleRushTest, null, { timeout: 15000 })
+        await sp.waitForTimeout(600)
+        // the HUD wrapper is always mounted and merely fades out off-play, so
+        // innerText keeps the chip's text on attract — the pin is the fade
+        const chipAttract = await sp.evaluate(() => {
+            const el = [...document.querySelectorAll('div')].find((d) => /^SCORE \d+$/.test(d.textContent || ''))
+            return el ? getComputedStyle(el.parentElement.parentElement).opacity : 'missing'
+        })
+        ok('score: the HUD chip is faded out on the attract screen', chipAttract === '0')
+        await sp.keyboard.press('Space')
+        await sp.waitForTimeout(1500)
+        const chip0 = await sp.evaluate(() => {
+            const el = [...document.querySelectorAll('div')].find((d) => /^SCORE \d+$/.test(d.textContent || ''))
+            return { text: el ? el.textContent : null, sim: window.__marbleRushTest.probe().score }
+        })
+        ok('score: the HUD chip is live from the first play frame and tracks the sim', chip0.text === `SCORE ${chip0.sim}`)
+        await sp.keyboard.down('ArrowUp')
+        await sp.waitForFunction(() => window.__marbleRushTest.probe().screen === 'over', null, { timeout: 90000 }).catch(() => {})
+        await sp.keyboard.up('ArrowUp')
+        const clear = await sp.evaluate(() => ({ txt: document.body.innerText, score: window.__marbleRushTest.probe().score }))
+        const clearedCard = clear.txt.includes('SHELF CLEARED') || /MEDAL/.test(clear.txt)
+        ok('score: shelf 1 clears on ArrowUp alone and the chip banked it', clearedCard && clear.score > 0)
+        ok('score: the clear card prints the shelf score AND the run total',
+            clear.txt.includes(`Shelf score ${clear.score}`) && clear.txt.includes(`run total ${clear.score}`))
+        // advance to shelf 2: the chip resets to the new shelf's zero, the
+        // bank does not — a fall here must print the carried total
+        await sp.keyboard.press('Space')
+        await sp.waitForTimeout(1700)
+        const chip2 = await sp.evaluate(() => {
+            const el = [...document.querySelectorAll('div')].find((d) => /^SCORE \d+$/.test(d.textContent || ''))
+            return { text: el ? el.textContent : null, sim: window.__marbleRushTest.probe().score }
+        })
+        ok('score: the next shelf starts its own chip — the bank carries',
+            chip2.text === `SCORE ${chip2.sim}` && chip2.sim < clear.score)
+        await sp.evaluate(() => window.__marbleRushTest.forceFall())
+        await sp.waitForFunction(() => window.__marbleRushTest.probe().screen === 'over', null, { timeout: 12000 }).catch(() => {})
+        const fell = await sp.evaluate(() => document.body.innerText)
+        ok('score: the fall card carries the run total across shelves', fell.includes(`run total ${clear.score}`))
+        ok('score: zero page errors on the run-total drive', spErr === 0)
+        await sp.close()
     }
 
     ok('zero page errors across the whole drive', errors === 0)

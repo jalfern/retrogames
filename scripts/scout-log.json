@@ -329,5 +329,14 @@
     "issues": [
       "#10349"
     ]
+  },
+  "MarbleRush": {
+    "last": "2026-12-24T10:40:00Z",
+    "found": 2,
+    "note": "scout (SCOUT MARBLE RUSH slot-a rotation round 1, #10706, #7294): played as a player - desktop 1280x720 real keys, phone 390x780 real touch (tap-to-start, CDP stick drag, A tap); attract, shelf browse/tour 1-10 (every shelf has a named visible rival from GO, PIP..VESPER), shelf 1 cleared GOLD 17.317s score 1064 on ArrowUp alone, G ghost toggle, pause card, fall card on shelf 10 with hint, zero pageerrors. The written gap list (README items 1-7) is all CLOSED (#7116/#7136/#7228/#7149) - fresh eyes. Ruled out as non-gaps: rival visibility (shell-side pace phantoms, by design) and the lone amber square at the VirtualControls strip's top-center edge (shared pad chrome, identical every pad game - recorded in the README so no future scout re-investigates). Found 2: the sim awards score (tricks, BUMPER +50, finish medal+time bonus) but no cumulative total ever appears - makeGame zeroes it per shelf, the clear card shows time alone and the final card's 'Final score' is shelf 10 alone, and the cp-fall card's 'Score survives' line is false; and on phone the progress bar (bottom-24 w-64, measured rect y675 on 390x780) sits inside the VirtualControls pad band (band starts ~y640) so progress + rival/ghost ticks are unreadable mid-run. BUILT same session: run total - runScoreRef banks each cleared shelf across the run (attract->play resets, retry/advance carries), live SCORE chip in the HUD (DOM ref, sim untouched), run totals on clear/final/fall cards. sim.js byte-identical; rollercheck gains a browser check pinning the chip + the final card's ten-shelf total.",
+    "issues": [
+      "#7294",
+      "#10706"
+    ]
   }
 }

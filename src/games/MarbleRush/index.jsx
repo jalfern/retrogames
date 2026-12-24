@@ -72,6 +72,10 @@ const MarbleRushGame = () => {
     const pausedRef = useRef(false)
     const selRef = useRef(0)
     const bestRef = useRef(best)
+    // run total (#10706 scout): the sim's score is per-shelf — makeGame zeroes
+    // it — so the cabinet banks each cleared shelf's score here and the cards
+    // and HUD read a total the player can actually watch grow.
+    const runScoreRef = useRef(0)
     const resultRef = useRef(null)
     const startStageRef = useRef(null)
     const attractRef = useRef(null)
@@ -463,7 +467,7 @@ const MarbleRushGame = () => {
                     if (e.lost > 0 && hud.pop) { hud.pop.textContent = `LOST ×${e.lost}`; hud.pop.style.opacity = 1 }
                 }
                 if (e.type === 'die') {
-                    showResult({ kind: gs.cpArmed ? 'cp-fall' : 'fall', t: gs.t, stage: gs.stageIdx + 1, name: courseFor(gs.stageIdx).name, score: gs.score })
+                    showResult({ kind: gs.cpArmed ? 'cp-fall' : 'fall', t: gs.t, stage: gs.stageIdx + 1, name: courseFor(gs.stageIdx).name, score: gs.score, total: runScoreRef.current })
                     setMode('over')
                 }
                 if (e.type === 'finish') {
@@ -473,18 +477,25 @@ const MarbleRushGame = () => {
                     if (b[idx] == null || gs.t < b[idx]) { b[idx] = Math.round(gs.t * 100) / 100; bestRef.current = b; setBest([...b]); saveBest(b); saveGhost(localStorage, idx, b[idx], runRec) }
                     const unlocked = Math.min(STAGE_COUNT - 1, idx + 1)
                     if (selRef.current < unlocked) { selRef.current = unlocked; setStageSel(unlocked) }
+                    // bank the shelf into the run total BEFORE the card reads it
+                    // (#10706 scout): the old "Final score" was shelf 10 alone.
+                    runScoreRef.current += gs.score
+                    const total = runScoreRef.current
                     if (idx + 1 >= STAGE_COUNT) {
-                        showResult({ kind: 'final', medal: e.medal, t: gs.t, score: gs.score, best: bestRef.current })
+                        showResult({ kind: 'final', medal: e.medal, t: gs.t, score: total, best: bestRef.current })
                         setMode('over')
                     } else {
-                        showResult({ kind: 'clear', medal: e.medal, t: gs.t, score: gs.score, next: idx + 1, name: courseFor(idx).name, best: bestRef.current[idx] })
+                        showResult({ kind: 'clear', medal: e.medal, t: gs.t, score: gs.score, total, next: idx + 1, name: courseFor(idx).name, best: bestRef.current[idx] })
                         setMode('over')
                     }
                 }
             }
         }
 
-        function startStage(idx) {
+        function startStage(idx, fresh) {
+            // fresh = a NEW run (attract → play): the run total resets. Advances
+            // and retries carry it (#10706 scout).
+            if (fresh) runScoreRef.current = 0
             gs = makeGame(seedFromQuery() ?? freshSeed(), idx)
             buildStageArt(idx)
             runRec = []
@@ -766,6 +777,9 @@ const MarbleRushGame = () => {
             const hud = hudRef.current
             if (hud.stage) hud.stage.textContent = `SHELF ${gs.stageIdx + 1}/${STAGE_COUNT} · ${course.name}${gs.cpArmed ? ' ⚑' : ''}`
             if (hud.clock) hud.clock.textContent = fmt(gs.t)
+            // the shelf's score, live (#10706 scout): BUMPER +50 and trick banks
+            // used to flash and vanish — the player never saw a total grow.
+            if (hud.score) hud.score.textContent = `SCORE ${gs.score}`
             if (hud.speed) hud.speed.firstChild.nodeValue = String(Math.round(gs.v * 3.6))
             if (hud.prog) hud.prog.style.width = `${Math.round((gs.s / course.len) * 100)}%`
             // ghost juice (#7149): the pace mark — where your best run was at
@@ -929,7 +943,7 @@ const MarbleRushGame = () => {
                     sfx.pick()
                     return
                 }
-                if (e.code !== 'Tab') startStage(selRef.current)
+                if (e.code !== 'Tab') startStage(selRef.current, true)
                 return
             }
             if (screenRef.current === 'over') {
@@ -945,11 +959,11 @@ const MarbleRushGame = () => {
             window.__marbleRushTest = {
                 get state() { return stateOf(gs) },
                 hash: () => stateHash(gs),
-                press: (code) => { keys.add(code); if (screenRef.current === 'attract') startStage(selRef.current) },
+                press: (code) => { keys.add(code); if (screenRef.current === 'attract') startStage(selRef.current, true) },
                 release: (code) => keys.delete(code),
                 setPad: (o) => Object.assign(padRef, o),
                 step: (n = 1) => { for (let i = 0; i < n; i++) simTick(); return stateOf(gs) },
-                setMode: (m) => { if (m === 'play') startStage(selRef.current); else { attractLoop(); setMode('attract') } },
+                setMode: (m) => { if (m === 'play') startStage(selRef.current, true); else { attractLoop(); setMode('attract') } },
                 setStage: (i) => { selRef.current = Math.max(0, Math.min(STAGE_COUNT - 1, i)); setStageSel(selRef.current); attractLoop() },
                 probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current, pad: { steer: padRef.steer, throttle: padRef.throttle, brake: padRef.brake, a: padRef.a } }),
                 view: () => ({ spinZ: marble.mesh.rotation.z, camY: camera.position.y, envI: marble.mesh.material.envMapIntensity, y: gs.y, falling: gs.falling }),
@@ -1086,7 +1100,7 @@ const MarbleRushGame = () => {
             style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}
             onPointerDown={() => {
                 if (pausedRef.current) return
-                if (screenRef.current === 'attract') startStageRef.current && startStageRef.current(selRef.current)
+                if (screenRef.current === 'attract') startStageRef.current && startStageRef.current(selRef.current, true)
                 else if (screenRef.current === 'over' && advanceFnRef.current) advanceFnRef.current()
             }}
         >
@@ -1107,6 +1121,7 @@ const MarbleRushGame = () => {
                         <div ref={setHud('speed')} className="text-2xl font-black leading-6 text-sky-50">0<span className="text-[10px] ml-1 text-sky-200/90 tracking-wide">km/h</span></div>
                     </div>
                     <div ref={setHud('clock')} className="mt-1 bg-black/60 border border-sky-300/40 rounded px-3 py-1 text-sm text-sky-50">0:00.00</div>
+                    <div ref={setHud('score')} className="mt-1 bg-black/60 border border-sky-300/40 rounded px-3 py-1 text-sm text-amber-200/95">SCORE 0</div>
                     <div ref={setHud('delta')} className="mt-1 bg-black/60 border border-sky-300/40 rounded px-3 py-1 text-sm transition-opacity duration-200" style={{ opacity: 0, display: 'none' }}>GHOST</div>
                     <div ref={setHud('rdelta')} className="mt-1 bg-black/60 border border-sky-300/40 rounded px-3 py-1 text-sm transition-opacity duration-200" style={{ opacity: 0, display: 'none' }}>RIVAL</div>
                 </div>
@@ -1168,7 +1183,7 @@ const MarbleRushGame = () => {
                     {result.kind === 'fall' && (
                         <>
                             <h2 className="text-4xl font-black mb-1 text-rose-300">DOWN YOU GO</h2>
-                            <p className="text-lg mb-3">{result.name} · died at {fmt(result.t)}</p>
+                            <p className="text-lg mb-3">{result.name} · died at {fmt(result.t)} · run total {result.total}</p>
                             <p className="text-sm text-sky-200/80 mb-4">Brake before the curve, board bridges when the deck is near center.</p>
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY · RETRY FROM THE START</p>
                         </>
@@ -1176,7 +1191,7 @@ const MarbleRushGame = () => {
                     {result.kind === 'cp-fall' && (
                         <>
                             <h2 className="text-4xl font-black mb-1 text-emerald-300">THE GATE REMEMBERS</h2>
-                            <p className="text-lg mb-3">{result.name} · down at {fmt(result.t)} — back at the checkpoint</p>
+                            <p className="text-lg mb-3">{result.name} · down at {fmt(result.t)} — back at the checkpoint · shelf {result.score} · run {result.total}</p>
                             <p className="text-sm text-sky-200/80 mb-4">Clock keeps running. Score survives. The gate is lit green — go get the shelf.</p>
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY · RETURN TO THE GATE</p>
                         </>
@@ -1187,6 +1202,7 @@ const MarbleRushGame = () => {
                                 {result.medal === 'none' ? 'SHELF CLEARED' : `${result.medal.toUpperCase()} MEDAL`}
                             </h2>
                             <p className="text-lg mb-1">{result.name} · {fmt(result.t)} {result.best != null && result.t <= result.best ? '· NEW BEST' : ''}</p>
+                            <p className="text-sm mb-1 text-amber-200/95">Shelf score {result.score} · run total {result.total}</p>
                             <p className="text-sm text-sky-200/80 mb-4">Next: {STAGES[result.next].name} — {STAGES[result.next].medals[0]}s for gold</p>
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY · ROLL ON</p>
                         </>
@@ -1194,7 +1210,7 @@ const MarbleRushGame = () => {
                     {result.kind === 'final' && (
                         <>
                             <h2 className="text-4xl font-black mb-1 text-amber-300">ALL TEN SHELVES</h2>
-                            <p className="text-lg mb-1">Final score {result.score}</p>
+                            <p className="text-lg mb-1">Final score {result.score} — all ten shelves banked</p>
                             <p className="text-sm mb-4 flex flex-wrap justify-center gap-x-3 gap-y-1">
                                 {result.best.map((b, i) => (
                                     <span key={i} className="text-sky-100/90">{i + 1}·{b != null ? fmt(b) : '—'}</span>

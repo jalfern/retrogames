@@ -190,3 +190,29 @@ off the bot; humans earn it differently.
    (rollercheck [8c] + `--mutate=rival`). The G toggle hides it with the ghost —
    "race the shelf alone" means alone. What remains honest: the rival is a pace
    reference, not an obstacle — it collides with nothing, including you.
+ 8. Score never totals — **CLOSED by #10706 (scout round 1, 2026-12-24)**:
+    the sim awards score (trick banks, BUMPER +50, finish medal + time bonus),
+    but nothing cumulative ever appeared: `makeGame` zeroes it per shelf, the
+    clear card showed the time alone, and the final card's "Final score" was
+    shelf 10's score pretending to be a run. A scout clearing shelf 1 had no
+    way to see what the later shelves were worth. Now: the HUD carries a live
+    `SCORE` chip (this shelf, ticking up as tricks and bumpers bank — DOM ref,
+    zero per-frame React), `runScoreRef` banks each cleared shelf's score across
+    the run (a NEW run from attract resets it; retries and advances carry it),
+    the clear/final cards print the run total, and the fall cards print it too —
+    the cp-fall card's "Score survives" line is finally true. Presentation-only:
+    `sim.js` is untouched (stateHash, autoPad and the pinned bot lines stay
+    byte-identical); rollercheck's new browser check pins the HUD chip and the
+    final card's ten-shelf total.
+ 9. Phone HUD occlusion — the progress bar (`bottom-24`, w-64) sits inside the
+    VirtualControls pad band on a portrait phone (390×780: the band starts
+    ~y640, the bar renders at y675), so the run progress, the rival and ghost
+    pace marks and the Δ readouts are unreadable mid-run unless the pad is
+    hidden. The score chip (#10706) shares the band's top edge — the top-row
+    chips (stage/best/clock/speed) stay clear. Fix candidate: lift the bottom
+    HUD stack (progress + deltas) above the pad band on touch layouts, or move
+    the bar to the top edge where the phone keeps its sky.
+    NOTE (harness, not a gap): the attract/play strip shows one lone amber
+    square at the strip's top-center edge on both desktop and phone — shared
+    VirtualControls chrome, identical across every pad game; logged here so a
+    future scout doesn't re-investigate it as a MarbleRush artifact.
