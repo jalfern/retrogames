@@ -2182,7 +2182,13 @@ export function drawGrabPrompt(ctx, p, camX) {
     const s = 'MASH KICK!'
     // y-46: the HELP! talk-box zone — clear of the holder's wound bank
     // (enemy HP sits at sy-31, #9091) and of the fighter's own crown
-    labelOut(ctx, s, Math.round(sx - textWidth(s, 1) / 2), Math.round(p.y) - 46, '#fff', 1)
+    // Clamped inside the street: the camera rests at 0 near the spawn end,
+    // so a seat grabbed at the left edge (the wave-0 thug walks into an idle
+    // Billy at his spawn) would otherwise center the lesson off-screen —
+    // "ASH KICK!" — and the one word that teaches the escape halves.
+    const tw = textWidth(s, 1)
+    const lx = Math.max(4, Math.min(Math.round(sx - tw / 2), W - 4 - tw))
+    labelOut(ctx, s, lx, Math.round(p.y) - 46, '#fff', 1)
 }
 
 function drawFighter(ctx, b, camX, pal, props) {

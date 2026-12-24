@@ -1567,8 +1567,10 @@ const paintFighter = (state, stateT = 3) => ({
 }
 
 { // #10673: the grab-escape lesson paints — a grabbed seat wears MASH KICK
-    // over its head, an idle seat stays silent, an off-screen seat is culled
-    const counting = () => { const c = { fillStyle: '', n: 0 }; c.fillRect = () => { c.n += 1 }; return c }
+    // over its head, an idle seat stays silent, an off-screen seat is culled,
+    // and an edge seat keeps the word whole (the clamp leg: the camera rests
+    // at 0 near the spawn end, so an edge grab centered the label off-screen)
+    const counting = () => { const c = { fillStyle: '', n: 0, boxes: [] }; c.fillRect = (x, y, w, h) => { c.n += 1; c.boxes.push([x, w]) }; return c }
     const ctxA = counting()
     drawGrabPrompt(ctxA, { state: 'grabbed', x: 100, y: 100 }, 0)
     const drewGrabbed = ctxA.n > 0
@@ -1578,8 +1580,11 @@ const paintFighter = (state, stateT = 3) => ({
     const ctxC = counting()
     drawGrabPrompt(ctxC, { state: 'grabbed', x: 900, y: 100 }, 0)
     const culled = ctxC.n === 0
-    r.check('#10673: the grab-escape lesson paints — the grabbed seat wears MASH KICK over its head, the idle seat stays silent, the off-screen seat is culled',
-        drewGrabbed && quietIdle && culled, `drew=${drewGrabbed} idleQuiet=${quietIdle} offscreenCulled=${culled}`)
+    const ctxD = counting()
+    drawGrabPrompt(ctxD, { state: 'grabbed', x: 6, y: 100 }, 0)
+    const whole = ctxD.n > 0 && ctxD.boxes.every(([x, w]) => x >= 0 && x + w <= W)
+    r.check('#10673: the grab-escape lesson paints — the grabbed seat wears MASH KICK over its head, the idle seat stays silent, the off-screen seat is culled, and the edge seat keeps the word whole',
+        drewGrabbed && quietIdle && culled && whole, `drew=${drewGrabbed} idleQuiet=${quietIdle} offscreenCulled=${culled} edgeWhole=${whole}`)
 }
 
 { // #8513: the HUD reads the hand — every holdable weapon names itself

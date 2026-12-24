@@ -881,7 +881,11 @@ of nightly 44762398189).
   solid rather than blinking because the grip resolves in under a second; the
   wording reads on both surfaces (the X KICK row, the KICK chip). Pinned by
   ddragoncheck: a positive paint leg (grabbed wears it, idle silent,
-  off-screen culled) plus the `grabprompt-blind` mutant. Driver lessons this
+  off-screen culled, edge seat whole) plus the `grabprompt-blind` mutant.
+  The label is clamped inside the street: the camera rests at 0 near the
+  spawn end, so a seat grabbed at the left edge first wore the lesson
+  centered half off-screen (`ASH KICK!`) — the edge seat now keeps the word
+  whole. Driver lessons this
   round: the grab escape is B/KICK mashes (3 presses), never Z; relief poses
   9 ticks after a free; a bare-hand punch by a barrel HOISTS it (the quiet
   street's verb — the splinter's +100 and steel drop need steel-in-hand, the
