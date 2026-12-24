@@ -269,7 +269,23 @@ export function step(g, inp = {}) {
         } else {
             g.missed++
             g.streak = 0
-            push(g, { type: 'miss', side: f.side, s: f.s0 })
+            // #10841: why this paper missed — the door geometry at the moment
+            // of the throw. The lean gate means every side throw starts leaned,
+            // so the cause is always geometric: the nearest door on that side
+            // was still ahead (early), already passed (late), or in-window but
+            // already had its paper (done). The fields ride on the event for
+            // the render layer to say out loud; the rule, the slack proof and
+            // the proven run do not move.
+            let near = null
+            for (const h of g.houses) {
+                if (h.side !== f.side) continue
+                if (!near || Math.abs(h.s - f.s0) < Math.abs(near.s - f.s0)) near = h
+            }
+            const cause = !near ? 'none'
+                : near.s - f.s0 > CFG.wwin ? 'early'
+                : f.s0 - near.s > CFG.wwin ? 'late'
+                : 'done'
+            push(g, { type: 'miss', side: f.side, s: f.s0, cause, doorS: near ? near.s : null })
         }
     }
 

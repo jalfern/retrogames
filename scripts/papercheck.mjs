@@ -10,7 +10,9 @@
 // sweep, the dog lunge, the crash ledger, the F-throw, stage clear) ·
 // the proven run (all three stages, at MID) · THE SLACK RULE (every stage
 // re-solved at FULL THROTTLE and at a CRAWL with the door windows 2px tighter
-// per side AND with zero spare papers) · determinism.
+// per side AND with zero spare papers) · the coach pins (#10841: door 1's
+// window is unchanged with the coach on, and the miss event names an honest
+// cause) · determinism.
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -325,6 +327,76 @@ section('DETERMINISM')
     ok(stateHash(g3) !== stateHash(g1), 'stateHash ignores deliveries')
     g2.x += 0.4
     ok(stateHash(g1) !== stateHash(g2), 'stateHash ignores the handlebars')
+}
+
+// ---------------------------------------------------------------------- coach ----
+section('COACH (#10841) — door 1 keeps its window with the coach on')
+{
+    // The coach beat + miss-cause words live in the RENDER layer (index.jsx);
+    // the sim only grew two event fields (cause, doorS). These pins prove the
+    // door rule is exactly what it was — +/-16 around door 1's s, lean-gated —
+    // and that the miss event names an honest cause. The coach has no runtime
+    // flag: it is always on, so this IS the sim "with the coach on".
+    const door1 = houseList(STAGES[0])[0]
+    ok(door1.side === -1 && door1.s === 260, 'door 1 is MAPLE STREET slot 0 — the left door at s=260')
+    ok(CFG.wwin === 16, 'the door window is unchanged at +/-16')
+    // a side throw is judged once the paper crosses the road (~9 ticks):
+    // throw, then let the flight settle (the engine pins' idiom), collecting
+    // every event along the way
+    const throwSettle = (g, inp) => {
+        const ev = run(g, inp)
+        for (let i = 0; i < 30 && g.flights.length; i++) ev.push(...run(g, {}))
+        return ev
+    }
+    {
+        // the lean gate is untouched: an unleaned throw is a flail, never a paper
+        const g = makeGame(0)
+        const ev = run(g, { steer: 0, throw: -1 })
+        ok(ev.some((e) => e.type === 'lean') && !ev.some((e) => e.type === 'miss'), 'an unleaned throw is still a lean flail — no paper flies, no miss event')
+    }
+    {
+        // the window edge is inclusive: the throw tick advances s by PEDAL[mid]
+        // = 2, so driving to 242 puts s0 exactly on the edge (244)
+        const g = makeGame(0)
+        run(g, { steer: -1 }, 3)                        // x = -7.2, past LEAN=6
+        drive(g, door1.s - CFG.wwin - 2, { steer: 0 })  // s = 242 exactly (mid pedal: integer s)
+        const ev = throwSettle(g, { steer: 0, throw: -1 })
+        ok(ev.some((e) => e.type === 'deliver' && e.s === 260), 'a throw whose s0 lands exactly on the window edge (244) still delivers on door 1')
+    }
+    {
+        // one pedal-step short of the edge: s0 = 242 is 18px from the door
+        const g = makeGame(0)
+        run(g, { steer: -1 }, 3)
+        drive(g, door1.s - 20, { steer: 0 })            // s = 240 -> s0 = 242
+        const m = throwSettle(g, { steer: 0, throw: -1 }).find((e) => e.type === 'miss')
+        ok(m && m.cause === 'early' && m.doorS === 260, 'a throw 18px short of the door misses EARLY and names door 1')
+    }
+    {
+        // a crawl just outside the window: s0 = 243.6 is 16.4px from the door
+        const g = makeGame(0)
+        run(g, { steer: -1, pedal: 0 }, 3)              // s = 3.6, x = -7.2
+        drive(g, 242, { steer: 0, pedal: 0 })           // s = 242.4 -> s0 = 243.6
+        const m = throwSettle(g, { steer: 0, pedal: 0, throw: -1 }).find((e) => e.type === 'miss')
+        ok(m && m.cause === 'early' && m.doorS === 260, 'a throw one crawl-step outside the window (s0=243.6) misses EARLY and names door 1')
+    }
+    {
+        // 22px past the door: the nearest door on the side is behind -> late
+        const g = makeGame(0)
+        run(g, { steer: -1 }, 3)
+        drive(g, door1.s + 20, { steer: 0 })            // s = 280 -> s0 = 282
+        const m = throwSettle(g, { steer: 0, throw: -1 }).find((e) => e.type === 'miss')
+        ok(m && m.cause === 'late' && m.doorS === 260, 'a throw 22px past the door misses LATE and names door 1')
+    }
+    {
+        // the fourth honest edge: the door is in-window but already delivered
+        const g = makeGame(0)
+        run(g, { steer: -1 }, 3)
+        drive(g, door1.s - CFG.wwin - 2, { steer: 0 })  // s = 242 -> s0 = 244: lands
+        throwSettle(g, { steer: 0, throw: -1 })
+        run(g, { steer: 0 }, 5)                         // s = 254, still in-window
+        const m = throwSettle(g, { steer: 0, throw: -1 }).find((e) => e.type === 'miss')
+        ok(m && m.cause === 'done' && m.doorS === 260, 'a second throw at a delivered door misses DONE and names door 1')
+    }
 }
 
 // ------------------------------------------------------------------ mutations ----

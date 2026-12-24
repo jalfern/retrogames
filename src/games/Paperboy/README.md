@@ -36,6 +36,20 @@ to believe a DP the sim doesn't honour.
   Miss = a wasted paper and a dead streak. The slack rule re-proves every
   route with the windows **2px tighter per side, at full throttle AND at a
   crawl, with zero spare papers** — every one of those solves wins.
+- **The first two minutes teach the window out loud (#10841).** Door 1 of
+  stage 1 carries a coach beat — kerb-side chevron + "LEAN LEFT · THROW" on
+  the door's own projection — retired by the first throw that resolves AT
+  that door (a panic throw from far back does not erase the lesson). The
+  `miss` event names its cause from the door geometry at the throw
+  (`early`/`late`/`done`, plus that door's `s`) and the render layer says it
+  in the existing toast; the lean flail says "HOLD THE LEAN, THEN THROW".
+  **Fidelity note:** the plan's cause list was `lean`/`early`/`late`, but
+  the lean gate burns an unleaned throw as a `lean` flail before a paper
+  flies, so `lean` can never be a miss cause — the lesson rides the event
+  that fires. `done` (in-window, already delivered) is the fourth honest
+  case. The coach is render + event text only: geometry, the slack rule and
+  the proven run do not move, and `papercheck`'s COACH section pins door 1's
+  window (edge-land, causes, flail) with it on.
 - **A cart closes the road behind its nose** (`carAhead` px of swept span).
   A cart (3 px/t) outruns the handlebars (2.4), so "beat it across" is only
   true AHEAD of the nose; the DP's blocked set encodes exactly that, and

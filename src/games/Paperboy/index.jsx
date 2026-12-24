@@ -16,7 +16,7 @@ import { GAMES } from '../../config/games'
 import { audioController, MUSIC } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
-import { W, H, CFG, PEDAL, G, makeGame, step, stateHash } from './sim.js'
+import { W, H, CFG, PEDAL, G, makeGame, step, stateHash, houseList } from './sim.js'
 import { STAGES, PALETTES } from './levels.js'
 import { solveGame } from './planner.js'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -123,6 +123,11 @@ const PaperboyGame = () => {
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
         const keys = { l: false, r: false, u: false, d: false }
         let lastDir = -1, throwQ = null
+        // #10841 coach beat: stage 1 door 1 only — render + event text; the
+        // sim's geometry, slack rule and proven run never moved for it. The
+        // hint lives until a throw at that door lands or misses.
+        const coachDoor = houseList(STAGES[0])[0]   // MAPLE STREET slot 0 — the left door at s=260
+        let coachDone = false
         const evLog = []
 
         // #10840: the route's bed — shell state, never enters gs (#2863's law:
@@ -172,6 +177,7 @@ const PaperboyGame = () => {
             for (const e of evts) {
                 if (e.type === 'deliver') {
                     audioController.playSweep(520 + 60 * Math.min(e.streak, 6), 980 + 80 * Math.min(e.streak, 6), 0.12, 'square', 0.06)
+                    if (e.s === coachDoor.s) coachDone = true // #10841: door 1 landed — the coach's beat is done
                     if (e.sub) {
                         // the want layer paid: a subscriber's cha-ching over the door blip
                         audioController.playSweep(880, 1760, 0.14, 'square', 0.05)
@@ -189,8 +195,26 @@ const PaperboyGame = () => {
                     say(`TIP +$${e.amt}`)
                     const [px, py] = proj(e.x, Math.max(0, e.s - gs.s))
                     burst(px, py, 8, '#7CFC9A')
-                } else if (e.type === 'miss') audioController.playTone(150, 0.07, 'square', 0.05)
-                else if (e.type === 'lean') audioController.playTone(110, 0.05, 'square', 0.04)
+                } else if (e.type === 'miss') {
+                    audioController.playTone(150, 0.07, 'square', 0.05)
+                    // #10841: say WHY, in the player's voice — the sim names
+                    // the door geometry at the throw, the toast says it. A
+                    // `lean` can never be a miss cause: the lean gate burns an
+                    // unleaned throw as a flail before a paper flies, and that
+                    // lesson rides the lean event below instead.
+                    if (e.cause === 'early') say('TOO EARLY — THE DOOR IS AHEAD')
+                    else if (e.cause === 'late') say('TOO LATE — THE DOOR IS BEHIND')
+                    else if (e.cause === 'done') say('ALREADY DELIVERED')
+                    // a throw AT door 1 retires the coach — near the door, not
+                    // from far back: a panic throw 200px out must not erase the
+                    // lesson before the player ever reaches the door. Judgment
+                    // lands ~9 ticks after the throw, so gs.s is the throw's s
+                    // plus a pedal's drift; 96 covers both.
+                    if (e.doorS === coachDoor.s && Math.abs(coachDoor.s - gs.s) <= 96) coachDone = true
+                } else if (e.type === 'lean') {
+                    audioController.playTone(110, 0.05, 'square', 0.04)
+                    say('HOLD THE LEAN, THEN THROW')             // #10841: the flail IS the lesson
+                }
                 else if (e.type === 'empty') audioController.playTone(80, 0.06, 'triangle', 0.05)
                 else if (e.type === 'throw') audioController.playSweep(700, 300, 0.08, 'triangle', 0.03)
                 else if (e.type === 'crash') { audioController.playNoise(0.25, 0.1); audioController.duckMusic(0.45, 0.5); shake = 7; say('CRASH!') } // #10840 the CRASH peaks over the bed (Emberwood's duck law); door blips and tips stay readable through the bus contract itself
@@ -502,6 +526,37 @@ const PaperboyGame = () => {
             }
             props.sort((a, b) => b.dy - a.dy)
             for (const p of props) drawProp(p, P)
+
+            // #10841 coach beat — stage 1 door 1 only, render + event text:
+            // the sim's geometry never moved for it. While the door is ahead,
+            // a kerb-side chevron and the one rule that opens the game ride
+            // the scroll on the door's own projection; the first throw that
+            // resolves AT that door (landed, or missed near it) retires it for
+            // the rest of the route — a panic throw from far back does not.
+            if (screenRef.current === 'play' && gs.si === 0 && !coachDone) {
+                const cdy = coachDoor.s - gs.s
+                if (cdy > 0 && cdy <= LOOK) {
+                    // road side of the kerb, not the house's own face: at door
+                    // distance the house projection spans ~72-96px and a
+                    // chevron on it vanishes into the wall (smoke shot #1).
+                    const [cx, cy, ck] = proj(coachDoor.side * 40, cdy)
+                    const hy = cy - 4 * ck                       // door mid-height
+                    ctx.fillStyle = '#ffe08a'
+                    ctx.beginPath()                              // chevron points at the kerb door
+                    ctx.moveTo(cx - 5 * ck, hy)
+                    ctx.lineTo(cx + ck, hy - 4 * ck)
+                    ctx.lineTo(cx + ck, hy + 4 * ck)
+                    ctx.closePath(); ctx.fill()
+                    const msg = 'LEAN LEFT · THROW'
+                    ctx.font = `bold ${Math.max(8, Math.round(9 * ck))}px monospace`
+                    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
+                    const [tx] = proj(coachDoor.side * 34, cdy)
+                    ctx.fillStyle = 'rgba(16,28,12,0.85)'        // shadow first: reads on verge and road
+                    ctx.fillText(msg, tx + 1, hy + 1)
+                    ctx.fillStyle = '#ffe08a'
+                    ctx.fillText(msg, tx, hy)
+                }
+            }
 
             // the boy
             const [bx, by] = proj(gs.x, 0)
@@ -882,7 +937,7 @@ const PaperboyGame = () => {
             gs = makeGame(0)
             evLog.length = 0; part.length = 0
             keys.l = keys.r = keys.u = keys.d = false
-            throwQ = null; lastDir = -1
+            throwQ = null; lastDir = -1; coachDone = false // #10841: a fresh route brings the coach back
             watchingRef.current = false; setWatching(false); stageStartRef.current = 0; lastSiRef.current = 0; droveRef.current = false // #1637 a new route starts with the bars in your hands
             canSeatRef.current = true; setCanSeat(true) // #1650 fresh route = seat available at the line
             setMode('play')
@@ -1051,7 +1106,7 @@ const PaperboyGame = () => {
                     gs = makeGame(0)
                     evLog.length = 0; part.length = 0
                     keys.l = keys.r = keys.u = keys.d = false
-                    throwQ = null; lastDir = -1
+                    throwQ = null; lastDir = -1; coachDone = false // #10841
                     prevA = false; demoAt = 0
                     setMode('play')
                 },
