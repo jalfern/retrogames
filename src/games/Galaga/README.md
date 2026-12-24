@@ -46,8 +46,8 @@ with it (Namco 1981, #10768). Shoot **the boss mid-dive** and your fighter is
 freed as a falling pod; catch it and you fly the **DOUBLE** (two fighters, two
 shot pairs). Shoot **your own captive** and it is lost — a flat 500 (1,000 in
 its dive), no pod; a boss shot down in formation frees nothing.
-`galactcheck` runs the chain in Node (101 checks, 113 with the 6 mutants —
-all six die);
+`galactcheck` runs the chain in Node (110 checks, 130 with the 10 mutants —
+all ten die);
 `galactplay` runs it in Chrome with **real key events only** (24 checks,
 including steering into the visible beam by sampling the canvas the browser
 actually painted).
@@ -78,7 +78,7 @@ string, no blank faces, `drawText` box containment.
 - **The timer ends the stage, not the player** (classic rule): escaped bees
   re-form for the next assault.
 - **Max 2 simultaneous divers** — pinned by a live-audit rule, and one of the
-  four mutants (`diveMin=inf` must also make the audit *unable to observe any
+  ten mutants (`diveMin=inf` must also make the audit *unable to observe any
   dive*, which is why the dive probe demands ≥3 dives before it can pass).
 - **The convoy loop never ends (Namco 1981, #10716).** The stage scripts cycle
   and the run's stage counter climbs forever — "the set of four different
@@ -135,22 +135,28 @@ and the bar in docs/ART.md — what a player would notice is missing or wrong:
    into a three-ship bonus set (scorpions / stingrays / Galaxian flagships,
    1,000/2,000/3,000 for the set). With the loop endless, stage 4+ exists and
    the transform simply is not there.
-7. **The roster and score table are ours.** No Butterfly (Ulysses) tier
-   (80/160 in the original); our mid-tier boss pays 150/450 against the
-   original's 150/400/800/1600 escort ladder. (The captured fighter's
-   500/1,000 landed with #10768 — the rest of the ladder is still ours.)
+7. ~~**The roster and score table are ours.**~~ SHIPPED (#10768): the
+   Butterfly (Ulysses) tier is in the hive from the second convoy script on
+   (jade wings, the bee's flap cadence — 80/160), and the mid-tier boss pays
+   the arcade's 150/400 — 800/1,600 while it still holds a LIVE captive (the
+   escort ladder; a freed captive returns it to 150/400). Dive rungs are
+   additive, so the TOTALS read the arcade's table: bee 50/100, butterfly
+   80/160, boss 150/400. The Flagship rung stays ours (400/800) until a
+   scout supplies the arcade's number.
 
 ## Verify
 
 ```bash
 npm run galactcheck          # Node: paths, live audit, tree, chain, mutants (~2 s)
-npm run galactcheck -- --mutate   # + 6 mutants that MUST die
+npm run galactcheck -- --mutate   # + 10 mutants that MUST die
 npm run galactplay           # Chrome, real keys (needs `npm run dev`)
 npm run lint:galaga
 ```
 
 `__galagaTest` (dev only): `probe()` (positions, band x, pt, evLog),
-`start()`, `hash()`, `setup({wave, player, lives})`.
+`start()`, `hash()`, `setup({wave, player, lives, score})` — `score` sets the
+score to just under a bonus threshold so a real crossing can be played
+(#10761).
 
 ## Galaga
 

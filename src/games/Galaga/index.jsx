@@ -100,7 +100,7 @@ const GalagaGame = () => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 220) evLog.splice(0, evLog.length - 220)
             for (const e of evts) {
-                if (e.type === 'kill') { audioController.playNoise(0.06, 0.05); burst(e.x, e.y, 8, e.kind === 'flag' ? '#ff5d5d' : '#ffd23f'); shake = 3 }
+                if (e.type === 'kill') { audioController.playNoise(0.06, 0.05); burst(e.x, e.y, 8, e.kind === 'flag' ? '#ff5d5d' : e.kind === 'butterfly' ? '#8fffc2' : '#ffd23f'); shake = 3 }
                 else if (e.type === 'fire') audioController.playTone(880, 0.04, 'square', 0.03)
                 else if (e.type === 'dive') audioController.playSweep(660, 220, 0.35, 'sawtooth', 0.05)
                 else if (e.type === 'beam') { say('TRACTOR BEAM!'); audioController.playSweep(180, 520, 0.6, 'sine', 0.07) }
@@ -260,6 +260,31 @@ const GalagaGame = () => {
             ctx.fillStyle = '#0a0a14'; ctx.fillRect(x - 2, y - 3, 4, 4)   // socket
             ctx.fillStyle = f % 24 < 12 ? '#59f7ff' : '#2a90a8'            // pulse
             ctx.fillRect(x - 1, y - 2, 2, 2)
+        }
+        // Butterfly (Ulysses) tier (Namco 1981, #10768): the bee's slim
+        // anatomy under a pair of jade wings — the boss's 3-beat flap cadence
+        // (#5907) on the same rim→face→sheen plate stroke language (#3384),
+        // but the green band the bee does not own: the hive's mid-tier reads
+        // wider and cooler than a bee, narrower than the boss it precedes.
+        const drawButterfly = (x, y, f) => {
+            const beat = Math.floor((f % 21) / 7) // 0 spread → 1 half-tuck → 2 tucked
+            const reach = beat === 2 ? 5 : beat === 1 ? 7 : 9
+            for (const s of [-1, 1]) {
+                const ox = s < 0 ? x - reach - 1 : x + 2
+                plate(ox, y - 5, reach, 8, '#0c3a24', '#1f9e5a', '#8fffc2')
+                ctx.fillStyle = '#0c3a24'                                  // wing points
+                ctx.fillRect(s < 0 ? ox : ox + reach - 1, y - 6, 1, 1)
+                ctx.fillRect(s < 0 ? ox : ox + reach - 1, y + 3, 1, 1)
+            }
+            ctx.fillStyle = '#0c3a24'                                      // antennae tips
+            ctx.fillRect(x - 2, y - 9, 1, 1); ctx.fillRect(x + 1, y - 9, 1, 1)
+            ctx.fillStyle = '#062818'; ctx.fillRect(x - 1, y - 8, 2, 2)    // head
+            ctx.fillStyle = '#8fffc2'                                      // eyes
+            ctx.fillRect(x - 1, y - 7, 1, 1); ctx.fillRect(x + 1, y - 7, 1, 1)
+            ctx.fillStyle = '#1f9e5a'; ctx.fillRect(x - 1, y - 6, 2, 6)    // slim thorax + abdomen
+            ctx.fillStyle = '#062818'; ctx.fillRect(x - 1, y - 4, 2, 1); ctx.fillRect(x - 1, y - 1, 2, 1) // bands
+            ctx.fillStyle = '#8fffc2'; ctx.fillRect(x - 1, y - 6, 1, 2)    // thorax sheen
+            ctx.fillStyle = '#ff5d5d'; ctx.fillRect(x - 1, y + 1, 2, 2)    // danger tail (family)
         }
         // The rescue pod IS the captured fighter falling home: the player's own hull
         // grammar (same rows family, red spine, cyan canopy) at fall scale, with the
@@ -478,6 +503,7 @@ const GalagaGame = () => {
                     continue
                 }
                 if (e.kind === 'bee') drawBee(e.x, e.y, tk)
+                else if (e.kind === 'butterfly') drawButterfly(e.x, e.y, tk)
                 else if (e.kind === 'boss') drawBoss(e.x, e.y, tk)
                 else if (e.kind === 'flag') drawFlag(e.x, e.y, tk)
                 else drawCaptive(e.x, e.y, tk)

@@ -47,13 +47,27 @@ export const CFG = {
     // rescue pod caps at (#10761).
     bonusFirst: 20000,
     bonusEvery: 70000,
-    r: { bee: 7, boss: 9, flag: 10, captive: 7, player: 5 },
-    hp: { bee: 1, boss: 2, flag: 4, captive: 1 },
+    r: { bee: 7, butterfly: 8, boss: 9, flag: 10, captive: 7, player: 5 },
+    hp: { bee: 1, butterfly: 1, boss: 2, flag: 4, captive: 1 },
     // Captured fighter (Namco 1981, #10768): shooting YOUR captive is the
     // loss — a flat 500 in hold, 1,000 in its dive. The rescue pod comes
     // only from the Boss Galaga that holds it, shot down mid-dive.
-    score: { bee: 50, boss: 150, flag: 400, captive: 500, captiveDive: 1000, rescue: 2000 },
-    scoreDive: { bee: 100, boss: 300, flag: 800 },
+    // SCORE TABLE (Namco 1981, #10768 item 3): the arcade's table reads as
+    // TOTALS per rung, and the house convention is additive — a diving kill
+    // pays score + scoreDive. The dive bonuses below are chosen so the
+    // totals are the arcade's: bee 50/100, Butterfly (Ulysses) 80/160,
+    // mid-tier boss 150/400 — and 800/1,600 while the boss holds a captive
+    // (the ESCORT LADDER below, which pays its rungs as totals). The
+    // Flagship rung stays ours (400/800) until a scout supplies the
+    // arcade's number — fidelity beats invention.
+    score: { bee: 50, butterfly: 80, boss: 150, flag: 400, captive: 500, captiveDive: 1000, rescue: 2000 },
+    scoreDive: { bee: 50, butterfly: 80, boss: 250, flag: 800 },
+    // ESCORT LADDER (Namco 1981, #10768): a Boss Galaga still holding a
+    // LIVE captive is worth more — 800 in hold, 1,600 in its dive (the
+    // original's 150/400/800/1600 ladder). Free or lose the captive and
+    // the boss drops back to the plain 150/400.
+    scoreEscort: { boss: 800 },
+    scoreEscortDive: { boss: 1600 },
 }
 
 const sway = (gs) => Math.sin(gs.pt / CFG.swayPeriod * Math.PI * 2) * CFG.swayAmp
@@ -225,6 +239,14 @@ function killEnemy(gs, e) {
         // 1,000 in its dive — and drops NOTHING. The pod belongs to the
         // boss-rescue branch below, never to the captive's own death.
         pts = diving ? CFG.score.captiveDive : CFG.score.captive
+    } else if (e.kind === 'boss' && e.holds && e.holds.some((id) => {
+        const c = gs.enemies.find((o) => o.id === id)
+        return c && alive(c)
+    })) {
+        // ESCORT LADDER (Namco 1981, #10768): the boss still holding a LIVE
+        // captive pays the escort rung — 800 in hold, 1,600 in its dive.
+        // A freed ('gone') or shot-down captive returns it to 150/400.
+        pts = diving ? CFG.scoreEscortDive[e.kind] : CFG.scoreEscort[e.kind]
     } else {
         pts = CFG.score[e.kind] + (diving ? CFG.scoreDive[e.kind] || 0 : 0)
     }

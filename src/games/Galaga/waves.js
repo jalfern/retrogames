@@ -17,7 +17,11 @@ const row = (kind, r, c0, c1) => {
     return out
 }
 
-// escorts: [{col, row, aboard}] fighters taken in earlier stages
+// escorts: [{col, row, aboard}] fighters taken in earlier stages.
+// THE TIERS (Namco 1981, #10768): SWARM (stage 1) is pure bee — the hive's
+// gentle intro; from the second script on the FRONT line upgrades to the
+// Butterfly (Ulysses) tier (80/160, one hit, jade wings) over the boss
+// mid-tier. The scripts cycle forever, so the tiers climb with the convoy.
 export const WAVES = [
     {
         name: 'SWARM',
@@ -28,7 +32,7 @@ export const WAVES = [
         name: 'BOSSES',
         rows: [
             { kind: 'flag', col: 3, row: 0 }, { kind: 'flag', col: 4, row: 0 },
-            ...row('boss', 1, 2, 5), ...row('bee', 2, 1, 6),
+            ...row('boss', 1, 2, 5), ...row('butterfly', 2, 1, 6),
         ],
         time: 3300,
     },
@@ -36,7 +40,7 @@ export const WAVES = [
         name: 'GUARD',
         rows: [
             { kind: 'flag', col: 2, row: 0 }, { kind: 'flag', col: 5, row: 0 },
-            ...row('boss', 1, 1, 6), ...row('bee', 2, 0, 7),
+            ...row('boss', 1, 1, 6), ...row('butterfly', 2, 0, 7),
         ],
         time: 3400,
     },
