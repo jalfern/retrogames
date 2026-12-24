@@ -228,6 +228,7 @@ the generalised sibling of `openMario`.
 | Combat | bolts wound then kill and score, pickups resupply, **hound paths 10 tiles with no LOS**, Warden wakes and dies to the Lancer |
 | Gate-smash (#4067) | horde field stops at a gold gate and a grunt never opens it, **the smash route crosses where the horde field stops**, telegraphed wind-up + say-line, gate splinters (open, unlocked, walkable), chase resumes through the gap, only the barred gate is broken |
 | Batter stage (#4073) | black hall opens barred at both gates, iron key in the vault, horde field dead-ends at the sentinel Warden, the route crosses the bar, wind-up → splinter → chase through the breach at the gate the player stands at, shrine gate stays barred, and the quiet key-route is proven never to batter |
+| Secret seams (#10782) | audit: every hall hides a seam, it wears a wall in the grid, its pockets are floor, pocket loot unreachable with the seams shut and reachable with them open, no seam shortcuts a key gate; browser: seam solid until bumped, a blocked move opens it, "A HIDDEN PASSAGE", the pocket pays out |
 | Flow | exit clears the hall and loads the next, death spends a life and restarts, last exit reaches `win` (not a hang), frame budget, zero page errors |
 | Audio | the analyser tap shows signal while the dungeon track plays (same idea as `audcheck`) |
 
@@ -251,6 +252,42 @@ that class of bug violates — a tap registers, the cooldown still throttles (2�
 from 6 fast taps, not 0 and not 6), and the gun falls silent after the last tap
 (#4073's auto-fire leak passed the first two for months; only the quiescence law
 catches it). If you touch input handling, run both.
+
+## Honest gaps — scout round 1 (2026-12-24, #10782, slot d)
+
+Played as a player would: attract dwell, a real-keys Hall I run (combat, the
+armoury errand, the gold gate, the exit bonus), the Halls II/III beats on
+staged warps, the Warden's gate-smash watched live from outside the bar
+("THE GATE SPLINTERS" two seconds after one wake-shot), and both phone legs on
+CDP touch (tap-to-start, floating stick travel + turn with a visible knob,
+A-button fire, look-drag, shell PAUSE). Zero page errors on every leg.
+
+- **No secret walls, no hidden rooms.** Wolfenstein 3D (1992) hid its treasure
+  behind walls you found by walking into them — bumping a seam was half the
+  game's exploration economy, and every level carried at least one. Here every
+  wall is uniform and solid and every prop sits in plain sight on the floor:
+  there is nothing to find, and a player who runs the walls of every corridor
+  (as Wolf3D trained them to) learns the keep has no seams. **Top gap — BUILT
+  in this PR (#10782): one bump-open seam per hall (courtyard 3,13 / long hall
+  20,18 / approach 8,14), a carved dead-end loot pocket behind each, walked
+  into like the doors — fpscheck §7d plus the geometry audit pin seam-solid-
+  until-bumped, pocket-gated-by-seam and gate-safe.**
+- **The attract diorama is frozen.** The title camera pans across a still
+  scene: the enemy standing in the room never moves, attacks or dies, and the
+  card shows title + subtitle + controls all at once. docs/ART.md Rule 6 asks
+  the attract to *show the game off* — the other titles' attract modes run a
+  living demo (Tidal Rush, Galaga, Sonar, Raccoon Heist). A pan over a
+  still-life is the static title the rule exists to prevent.
+- **The roster never hardens.** All three halls field the same grunt/hound/
+  mage trio; the Warden is the only new shape in the keep. Wolf3D's convoy
+  escalated as you descended (guards, then officers, then SS). Descending here
+  changes the room count, not the fight — the third hall feels like the first
+  with more corridors.
+- **The tap that starts a phone run also fires a bolt.** `onTouchStart` flips
+  attract to play and the same tap's `onTouchEnd` reads as a fire tap
+  (touchMoved < 12): the run begins at 19/20 bolts with one shot already spent
+  into the courtyard wall. Trivial, but it is the first thing a phone player's
+  crossbow does, and it does it unasked.
 
 ## Known gaps / next steps
 
