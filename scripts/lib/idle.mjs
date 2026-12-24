@@ -306,12 +306,38 @@ export function parseGaps(md) {
     // `BUILT` + up to four plain words + `(#\d+` declines; five or more words
     // between verb and anchor is prose and stays a gap (neverbudrycheck pins
     // the window's both edges and the real IronKeep README).
+    // #10876: MOMENTUM RUNNER's scout-round-1 receipt (#10785/#10790,
+    // f2be1f9, 2026-12-24) closes its two shipped bullets in notations no
+    // law knew: `BUILT this session: … (#10785).` — the anchor measures at
+    // char 409 of the 417-char bullet, 14 plain words past the verb, outside
+    // #10800's {0,4}-word window AND 9 chars past the 400-char head window
+    // the claim laws use — and `FIXED in the same PR: …` with no `#\d+`
+    // anchor at all (the `by this PR` law demands hash, and the README never
+    // cites f2be1f9's number). Both survived as phantoms: idle-kick answered
+    // `KICK MOMENTUM RUNNER 0 weak` and weakestStage scored the two phantoms
+    // as unowned gaps (observed 2026-12-24, QA gpu3090; the #961/…/#10767/
+    // #10800 lineage, fifteenth and sixteenth shapes). Two bounded laws, and
+    // a sweep of every game README measured the blast radius at exactly the
+    // two phantoms: the SESSION-PHRASE receipt — `BUILT (this|the same)
+    // (session|PR|pass)` + `#\d+` declines whatever follows the colon; the
+    // phrase is the bounded scope (receipt vocabulary, not a generic claim
+    // word), so the anchor is tested over the whole bullet — the measured one
+    // outlives the head window by 9 chars — and the #961 edge stands: the
+    // phrase with no anchor names nothing and stays a gap, and a near-miss
+    // window (`BUILT during this session, after the audit sweep: … (#N)`) is
+    // prose under both laws and stays one too — and the SAME-PR receipt, the
+    // #6989 named-unit precedent extended: `(CLOSED|FIXED|SHIPPED) in the
+    // same PR` declines without a hash, because the PR that carries the
+    // bullet IS the anchor (neverbudrycheck pins both edges of both laws and
+    // the real MomentumRunner README).
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
         && !/BUILT(?:\s+[A-Za-z][A-Za-z0-9'’-]*){0,4}\s*\(#[0-9]+/i.test(g)
+        && !(/\bBUILT (?:this|the same) (?:session|PR|pass)\b/i.test(g) && /#\d+/.test(g))
         && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
         && !/CLOSED by (slice|rung|step|batch|item|shake|sweep)\b/i.test(g)
         && !/\b(CLOSED|FIXED|SHIPPED) by this PR\b[\s\S]{0,12}#\d+/i.test(g)
+        && !/\b(?:CLOSED|FIXED|SHIPPED) in the same PR\b/i.test(g)
         && !/\b(?:CLOSED|FIXED|SHIPPED)\b by (?:the )?#\d+/i.test(g)
         && !(/\b(?:CLOSED|FIXED|SHIPPED|STRUCK):\s/i.test(g) && /#\d+/.test(g.slice(0, 400)))
         && !(/^\*{0,2}(?:CLOSED|SHIPPED|FIXED|STRUCK)\s*[—–-]\s/.test(g.trim()) && /#\d+/.test(g.slice(0, 400)))
