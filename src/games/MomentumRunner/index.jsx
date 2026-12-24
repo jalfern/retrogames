@@ -1773,10 +1773,13 @@ const MomentumGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             {/* #1637 WATCH — planRun() drives the sector from the live runner;
-                any input takes over. Pill below the chrome band (#437). */}
+                any input takes over. Pill below the chrome band (#437). On
+                narrow phones the pill drops below the stacked right HUD group
+                (#10785) — as a translate, so the wrapper's style edges keep
+                riding the safe-area insets watchpillcheck parses. */}
             {play && watching && <WatchToast className="absolute z-50 top-[calc(10.75rem + var(--sat,0px))] max-sm:top-[calc(14.25rem+var(--sat,0px))]" />}
             {play && !paused && (
-                <div className="absolute z-50 pointer-events-auto top-[calc(7.4rem+var(--sat,0px))] max-sm:top-[calc(10.9rem+var(--sat,0px))]" style={{ right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto max-sm:translate-y-14" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
