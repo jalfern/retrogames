@@ -127,6 +127,24 @@ export const parked = (i) => has(i, 'needs-approval') || has(i, 'waiting-jon') |
 // rule counts it too (`passState` in lib/squadplan.mjs): one predicate, three
 // readers — gate, ladder and director never disagree about what is claimable.
 export const shelfOpen = (i) => !has(i, 'building') && !has(i, 'building-qa') && !parked(i)
+// #10894: the occupancy half of workability. A wet slice fences a lane only
+// while a squad lane can WORK it: an open `building`/`building-qa` issue on a
+// squad game means a live lane holds that game's directory (LANES.md's
+// parallel-lane law — no other lane may touch src/games/<game>/), so the
+// squad's own slices are unworkable and must not fence the lane off the
+// default queue forever (#10887: one wet-but-held slice stranded a squad lane
+// behind a slice it could never claim). Carriers are the planner's — the
+// `squad:` label first, the title second. All lanes share the jalfern account,
+// so the holder is NOT excluded: any building issue counts, even one the
+// claiming lane itself holds. A false DRY fails open (the gate falls through
+// to the #8295 wait, never strands); the director's dryness predicate
+// (passState) stays separate — the gate refuses only while actionable > 0, so
+// the two can diverge without stranding anything.
+export const gameHeldByBuilding = (rows, slug, squads) => rows.some((i) => {
+    if (!has(i, 'building') && !has(i, 'building-qa')) return false
+    const carrier = squadOfIssue(i, squads)
+    return carrier ? carrier.game === slug : titleSquadSlug(i.title, squads) === slug
+})
 const qaHeld = (i) => has(i, 'building-qa')
 // #6178: the QA lane files its own feedback items titled "QA — <GAME>: …"
 // (the warden's triage uses the same QA* title discriminator). Those stay
