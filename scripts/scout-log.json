@@ -356,5 +356,13 @@
     "issues": [
       "#10708"
     ]
+  },
+  "Tidebell": {
+    "last": "2026-12-24T12:18:00Z",
+    "found": 2,
+    "note": "scout (SCOUT TIDEBELL slot-a rotation round 1, #10732): played as a player - desktop 1280x720 real keys, phone 390x780 real touch (CDP held taps; instant touchscreen taps fall between sim steps and the edge sampler misses them); spawn/walk/control basis, Marrow dialog + bell grant, jaw combat wind-up/leap/splash telegraphs, all three tongue dungeons + bosses, great bell (hold B with three tongues drains the sea to GREAT, bellCd 200), belfry at GREAT + Hush room, Tansy shop menu, phone dialog and shop rects measured above the 212px pad band, death overlay code path, zero pageerrors in every phase. Found 2, both BUILT same session: the finale defeat condition was taught nowhere (The Hush only hears the bell - a sign now stands at the belfry entrance and objective()+compass point at the Hush inside the tower) and the objective went stale inside the belfry (HUD said 'Go down to the Drowned Belfry' while standing in it). Ruled out as non-gaps: phone pad occlusion (bottom panels offset by --vcpad-h), great-bell gating, tide re-flooding mid-fight (enemy hymn mechanic), boss bar/toast/first-hint placement.",
+    "issues": [
+      "#10732"
+    ]
   }
 }

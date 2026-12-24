@@ -98,6 +98,7 @@ export function objective(s) {
     if (!f.keepDone) return { text: 'Find the first tongue: Barnacle Keep, west over the marsh', map: 'sea', ent: 'w-keep', in: 'keep' }
     if (!f.kelpDone) return { text: 'Find the second tongue: north, over the broken bridge', map: 'sea', ent: 'w-kelp', in: 'kelp' }
     if (!f.forgeDone) return { text: 'Find the third tongue: swim east to Stormglass Head', map: 'sea', ent: 'w-forge', in: 'forge' }
+    if (!f.won && s.map === 'belfry') return { text: 'The Hush waits in the high room. Ring the bell in its face.', map: 'belfry', ent: 'hush', in: 'belfry', great: true }
     if (!f.won) return { text: s.map === 'sea' && s.level !== 2 ? 'Hold BELL until the whole sea leaves' : 'Go down to the Drowned Belfry', map: 'sea', ent: 'w-belfry', in: 'belfry', great: true }
     return { text: 'The tide keeps its own time now', map: 'sea', ent: 'marrow', done: true, it }
 }
