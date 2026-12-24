@@ -41,6 +41,12 @@ export const CFG = {
     beamOff: false,
     rescueDouble: true,
     maxCaptive: 6,
+    // BONUS SHIP (Namco 1981): an extra fighter at 20,000 points, then one
+    // every 60,000–80,000 more (dip-switch dependent). We take 70,000 — the
+    // middle of the documented range — and cap at the same five fighters the
+    // rescue pod caps at (#10761).
+    bonusFirst: 20000,
+    bonusEvery: 70000,
     r: { bee: 7, boss: 9, flag: 10, captive: 7, player: 5 },
     hp: { bee: 1, boss: 2, flag: 4, captive: 1 },
     score: { bee: 50, boss: 150, flag: 400, captive: 100, rescue: 2000 },
@@ -59,7 +65,7 @@ export function makeGame(wave = 0) {
         double: false, end: null, phase: 'banner', phaseT: CFG.banner,
         pending: null, events: [], shots: [], enemyShots: [], fallers: [],
         enemies: [], beamOwner: null, beamUsed: false, cap: null, escorts: [], kills: 0,
-        nextDiveAt: 24, nextCol: 0,
+        nextDiveAt: 24, nextCol: 0, nextBonus: CFG.bonusFirst,
         player: { x: CFG.pStartX, y: CFG.pStartY, state: 'alive', deadT: 0, cool: 0, invuln: 60, carryX: 0 },
     }
     startStage(gs, wave)
@@ -206,10 +212,24 @@ function killEnemy(gs, e) {
     }
     gs.score += pts
     gs.events.push({ type: 'kill', id: e.id, kind: e.kind, x: e.x, y: e.y, pts })
+    awardShips(gs)
     if (gs.beamOwner === e.id) gs.beamOwner = null
     if (e.kind === 'captive' && e.aboard) {
         gs.fallers.push({ x: e.x, y: e.y, vy: 1.3 })
         gs.events.push({ type: 'fighterloose', x: e.x, y: e.y })
+    }
+}
+
+// BONUS SHIP (Namco 1981, #10761): every time the score crosses a threshold
+// — the first at 20,000, then one every 70,000 more (the middle of the
+// arcade's documented 60k–80k dip-switch range) — the player earns a spare
+// fighter, capped at the same five the rescue pod caps at. Called after
+// every score change so no payout path can dodge the rule.
+function awardShips(gs) {
+    while (gs.score >= gs.nextBonus) {
+        gs.lives = Math.min(5, gs.lives + 1)
+        gs.nextBonus += CFG.bonusEvery
+        gs.events.push({ type: 'bonusShip', score: gs.score, lives: gs.lives })
     }
 }
 
@@ -401,6 +421,7 @@ export function step(gs, input = {}) {
             gs.lives = Math.min(5, gs.lives + 1)
             if (CFG.rescueDouble) gs.double = true
             gs.events.push({ type: 'rescued', x: f.x, y: f.y })
+            awardShips(gs)
         }
     }
     gs.fallers = gs.fallers.filter((f) => !f.got && f.y < H + 12)
@@ -462,6 +483,7 @@ export function step(gs, input = {}) {
             gs.score += 25
             gs.events.push({ type: 'kill', id: e.id, kind: e.kind, x: e.x, y: e.y, pts: 25, timeout: true })
         }
+        awardShips(gs)
         gs.events.push({ type: 'timeout' })
         endStage(gs, 'clear')
     }

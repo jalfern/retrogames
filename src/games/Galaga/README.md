@@ -114,9 +114,13 @@ and the bar in docs/ART.md — what a player would notice is missing or wrong:
    patterns (crossfire, corner traps, circling up from behind). Ours commits
    at most two divers on every stage forever — stage 6 plays like stage 1.
    Pinned by design (Rules below); logged here as the feel gap it is.
-4. **No bonus ships.** The arcade awarded a bonus fighter at 20,000 points
-   (dip-switch dependent) and then every 60,000–80,000. Ours: lives come only
-   from rescue pods.
+4. ~~**No bonus ships.**~~ SHIPPED (#10761): the arcade awarded a bonus
+   fighter at 20,000 points (dip-switch dependent) and then every
+   60,000–80,000. The sim now does the same — +1 fighter at 20,000, then
+   every 70,000 (the middle of the documented range), capped at the same
+   five the rescue pod caps at, with a fanfare and a gold BONUS! blink on
+   the reserves row. `galactcheck` pins both thresholds and proves each
+   crossing pays exactly one ship.
 5. **Rescue shoots your own fighter.** The original frees your captured
    fighter by destroying the Boss Galaga that took it, while it dives with
    yours; shooting the captured fighter itself loses it (500/1,000 pts, no
