@@ -310,6 +310,78 @@ const MystGame = () => {
             if (F.wheelBite && prevLid < 0.35 && m.o.rotation.x >= 0.35) sfx('chanLatch')
             break
           }
+          // #10777 — scout round 29: the gear gallery answers the hand. Each
+          // seated gear swells home into its slot on the chanGear glint law
+          // (#10698/#10727): one warm flash as it lands, a readable floor after,
+          // and the raised stamp shows only with its gear seated. The island's
+          // own dial never leaves — fixed by gears.js law, riding its slot from
+          // the first frame.
+          case 'gallerySlot': {
+            const seated = m.o.userData.fixed || !!s.gearsSeated[m.o.userData.key]
+            const on = seated ? 1 : 0.001
+            const prev = m.o.scale.x
+            m.o.scale.x += (on - m.o.scale.x) * k
+            m.o.scale.y = m.o.scale.z = m.o.scale.x
+            m.o.visible = on > 0.02
+            if (on > 0.5) {
+              if (!m.o.userData.glinted && prev < 0.97 && m.o.scale.x >= 0.97) { m.o.userData.glinted = true; m.o.userData.glint = 0.8 }
+            } else m.o.userData.glinted = false
+            if (m.o.userData.glint > 0) { m.o.userData.glint = Math.max(0, m.o.userData.glint - dt); m.o.material.emissiveIntensity = 2.2 * (m.o.userData.glint / 0.8) ** 2 }
+            else m.o.material.emissiveIntensity = seated ? 0.24 : 0
+            const face = m.o.userData.face
+            if (face) {
+              face.visible = seated
+              for (const c of face.children) if (c.material) c.material.emissiveIntensity = seated ? 0.4 : 0
+            }
+            break
+          }
+          // #10777 — the steel lid: the switch chain unlatches it ("Somewhere a
+          // sealed gear-lid clunks aside" — switchSolved's own message). It
+          // swings out past horizontal on its top hinge and the tower's gear
+          // waits behind, warm and stamped with three meshed cogs; once the hand
+          // lifts it the recess stands empty.
+          case 'mechLid': {
+            const open = !!F.switchPanel
+            const offer = open && !F.gearMechanical
+            m.o.rotation.x += ((open ? -1.75 : 0) - m.o.rotation.x) * k
+            const gear = m.o.userData.gear
+            const rim = m.o.userData.rim
+            const stamp = m.o.userData.stamp
+            if (rim) rim.visible = offer
+            if (gear) {
+              const on = offer ? 1 : 0.001
+              const prev = gear.scale.x
+              gear.scale.x += (on - gear.scale.x) * k
+              gear.scale.y = gear.scale.z = gear.scale.x
+              gear.visible = offer
+              if (offer) {
+                if (!gear.userData.glinted && prev < 0.97 && gear.scale.x >= 0.97) { gear.userData.glinted = true; gear.userData.glint = 0.8 }
+              } else gear.userData.glinted = false
+              if (gear.userData.glint > 0) { gear.userData.glint = Math.max(0, gear.userData.glint - dt); gear.material.emissiveIntensity = 2.2 * (gear.userData.glint / 0.8) ** 2 }
+              else gear.material.emissiveIntensity = offer ? 0.24 : 0
+            }
+            if (stamp) {
+              stamp.visible = offer
+              for (const c of stamp.children) if (c.material) c.material.emissiveIntensity = offer ? 0.4 : 0
+            }
+            break
+          }
+          // #10777 — the niche: five gears seated and the wall opens — the seam
+          // slides aside and the wax-sealed Descriptive book comes forward off
+          // the bronze.
+          case 'nicheSeam': {
+            const open = !!F.nicheOpen
+            m.o.position.x += (m.x0 + (open ? 2.3 : 0) - m.o.position.x) * k
+            const book = m.o.userData.book
+            if (book) {
+              book.visible = open
+              const sc = open ? 1 : 0.001
+              book.scale.x += (sc - book.scale.x) * k
+              book.scale.y = book.scale.z = book.scale.x
+              book.position.z += ((open ? 0.55 : 0.1) - book.position.z) * k
+            }
+            break
+          }
           // THE STAR-WHEEL (#1014): the rings turn to the dials (shortest way
           // round), and the hub cover slides clear only when the stars agree.
           case 'chanRing0': case 'chanRing1': case 'chanRing2': {
