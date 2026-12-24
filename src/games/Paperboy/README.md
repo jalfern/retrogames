@@ -119,6 +119,16 @@ The attract demo's win keeps its sweep: that ending belongs to the witness.
 `paperplay` proves the swell through the `_loopState` hook — a held bed
 under a swelling wind inside the window, silence after the fanfare.
 
+## The junction is a reveal (#10856 gap 4)
+
+`stageclear` used to be a sweep + a toast while the street cut from day to
+dusk underneath it. Now a newspaper-headline banner (`NEW PAPER` + the new
+street's name, the retired street + bonus as foot lines) rides across the
+road for the swap: 88 ticks, shell-local `banner` state (never in `gs`,
+holds on pause), drawn last in `paint()` so it rides over everything,
+including the attract demo. The final stageclear is the win's close above —
+it gets no banner.
+
 ## Files
 
 - `sim.js` — the pure tick machine. s-forward + lateral x, bang-bang
