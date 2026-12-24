@@ -41,10 +41,13 @@ The whole point of this title is the contract between the four modules:
 The red Flagship runs the `beam` path once per stage; inside the band the
 fighter is **captured** (a life, but `escorts` grows). The next stage the
 captured fighter flies as a *captive* in the hive's formation — diving first,
-shooting at you. Shoot **your own escort** down and it falls as a rescue
-pod; catch the pod and you fly the **DOUBLE** (two fighters, two shot pairs).
-`galactcheck` runs the chain in Node (84 checks, 92 with the 4 mutants —
-all four die);
+shooting at you — and every captive is **held by a Boss Galaga** that dives
+with it (Namco 1981, #10768). Shoot **the boss mid-dive** and your fighter is
+freed as a falling pod; catch it and you fly the **DOUBLE** (two fighters, two
+shot pairs). Shoot **your own captive** and it is lost — a flat 500 (1,000 in
+its dive), no pod; a boss shot down in formation frees nothing.
+`galactcheck` runs the chain in Node (101 checks, 113 with the 6 mutants —
+all six die);
 `galactplay` runs it in Chrome with **real key events only** (24 checks,
 including steering into the visible beam by sampling the canvas the browser
 actually painted).
@@ -121,25 +124,27 @@ and the bar in docs/ART.md — what a player would notice is missing or wrong:
    five the rescue pod caps at, with a fanfare and a gold BONUS! blink on
    the reserves row. `galactcheck` pins both thresholds and proves each
    crossing pays exactly one ship.
-5. **Rescue shoots your own fighter.** The original frees your captured
-   fighter by destroying the Boss Galaga that took it, while it dives with
-   yours; shooting the captured fighter itself loses it (500/1,000 pts, no
-   rescue). Ours inverts it: killing the captive drops the pod you catch for
-   the DOUBLE.
+5. ~~**Rescue shoots your own fighter.**~~ SHIPPED (#10768): the original
+   frees your captured fighter by destroying the Boss Galaga that took it,
+   while it dives with yours; shooting the captured fighter itself loses it
+   (500/1,000 pts, no rescue). The sim now does the same — every captive is
+   paired with a boss at stage build, the pair dives together, the boss shot
+   mid-dive frees the pod, and shooting the captive pays the flat 500/1,000
+   and drops nothing.
 6. **No transforms.** From stage 4 the original pulses a bee out of formation
    into a three-ship bonus set (scorpions / stingrays / Galaxian flagships,
    1,000/2,000/3,000 for the set). With the loop endless, stage 4+ exists and
    the transform simply is not there.
 7. **The roster and score table are ours.** No Butterfly (Ulysses) tier
    (80/160 in the original); our mid-tier boss pays 150/450 against the
-   original's 150/400/800/1600 escort ladder, and a captured fighter pays
-   100/200 against 500/1,000.
+   original's 150/400/800/1600 escort ladder. (The captured fighter's
+   500/1,000 landed with #10768 — the rest of the ladder is still ours.)
 
 ## Verify
 
 ```bash
 npm run galactcheck          # Node: paths, live audit, tree, chain, mutants (~2 s)
-npm run galactcheck -- --mutate   # + 4 mutants that MUST die
+npm run galactcheck -- --mutate   # + 6 mutants that MUST die
 npm run galactplay           # Chrome, real keys (needs `npm run dev`)
 npm run lint:galaga
 ```
@@ -155,7 +160,8 @@ continuity ≤9 px/step, entries landing on their slot, loops closing. The sim
 (`sim.js`) is pure `(state, input)` with zero `Math.random()`; the behavior
 tree is pinned by live audit (captive dives first, beam once/stage, max 2
 divers). The title's feature is the capture chain: Flagship's tractor beam →
-captive escort next stage → shoot your own escort down → catch the pod for the
-DOUBLE. Attract mode replays the autopilot's proven run tick-for-tick. Deep
+captive escort next stage, paired with a Boss Galaga → shoot the boss
+mid-dive → catch the freed fighter for the DOUBLE. Attract mode replays the
+autopilot's proven run tick-for-tick. Deep
 notes in **[`src/games/Galaga/README.md`](src/games/Galaga/README.md)**; verify
 with `npm run galactcheck` (in the `static` CI gate) and `npm run galactplay`.

@@ -49,8 +49,11 @@ export const CFG = {
     bonusEvery: 70000,
     r: { bee: 7, boss: 9, flag: 10, captive: 7, player: 5 },
     hp: { bee: 1, boss: 2, flag: 4, captive: 1 },
-    score: { bee: 50, boss: 150, flag: 400, captive: 100, rescue: 2000 },
-    scoreDive: { bee: 100, boss: 300, flag: 800, captive: 200 },
+    // Captured fighter (Namco 1981, #10768): shooting YOUR captive is the
+    // loss — a flat 500 in hold, 1,000 in its dive. The rescue pod comes
+    // only from the Boss Galaga that holds it, shot down mid-dive.
+    score: { bee: 50, boss: 150, flag: 400, captive: 500, captiveDive: 1000, rescue: 2000 },
+    scoreDive: { bee: 100, boss: 300, flag: 800 },
 }
 
 const sway = (gs) => Math.sin(gs.pt / CFG.swayPeriod * Math.PI * 2) * CFG.swayAmp
@@ -179,6 +182,17 @@ function commit(gs, e, act) {
     }
     e.uT = 0
     e.base = { x: sx, y: e.y }
+    // THE CAPTOR PAIR dives together (Namco 1981): the captive's dive pulls
+    // its Boss Galaga down with it — that pair IS the rescue window. Forced
+    // on the APPLY side: decide()'s tree never commits a second diver while
+    // a captive holds the stage (Rule 3), so the tree's pins stay intact and
+    // the exception lives in the hands, not in the mind.
+    if (act.type === 'dive' && e.kind === 'captive' && e.captor) {
+        const boss = gs.enemies.find((en) => en.id === e.captor)
+        if (boss && alive(boss) && boss.state === 'hold') {
+            commit(gs, boss, { type: 'dive', path: boss.col % 2 ? 'zig' : 'loop', dir: colX(boss.col) < W / 2 ? 1 : -1 })
+        }
+    }
 }
 
 // the dive clock ramps on the CLIMBING convoy counter, so the pressure keeps
@@ -206,17 +220,33 @@ function killEnemy(gs, e) {
             pts += 10000
             gs.events.push({ type: 'perfect' })
         }
+    } else if (e.kind === 'captive') {
+        // THE LOSS (Namco 1981): your own captive pays a flat 500 in hold,
+        // 1,000 in its dive — and drops NOTHING. The pod belongs to the
+        // boss-rescue branch below, never to the captive's own death.
+        pts = diving ? CFG.score.captiveDive : CFG.score.captive
     } else {
-        pts = (e.kind === 'captive' ? CFG.score.captive * (e.aboard ? 2 : 1) : CFG.score[e.kind]) +
-            (diving ? CFG.scoreDive[e.kind] || 0 : 0)
+        pts = CFG.score[e.kind] + (diving ? CFG.scoreDive[e.kind] || 0 : 0)
     }
     gs.score += pts
     gs.events.push({ type: 'kill', id: e.id, kind: e.kind, x: e.x, y: e.y, pts })
     awardShips(gs)
     if (gs.beamOwner === e.id) gs.beamOwner = null
-    if (e.kind === 'captive' && e.aboard) {
-        gs.fallers.push({ x: e.x, y: e.y, vy: 1.3 })
-        gs.events.push({ type: 'fighterloose', x: e.x, y: e.y })
+    if (e.kind === 'boss' && diving && e.holds && e.holds.length) {
+        // RESCUE (Namco 1981, #10768): the Boss Galaga holding your fighter
+        // is shot down WHILE DIVING WITH IT — every captive it holds is
+        // freed and falls as a catchable fighter (the catch pays +2,000, a
+        // life and the DOUBLE). Shot outside its dive window: no rescue —
+        // the captive stays aboard. Freed captives are 'gone', not dead:
+        // they were released, not shot down, so they pay nothing.
+        for (const cid of e.holds) {
+            const cap = gs.enemies.find((en) => en.id === cid)
+            if (cap && alive(cap)) {
+                cap.state = 'gone'
+                gs.fallers.push({ x: e.x, y: e.y, vy: 1.3 })
+                gs.events.push({ type: 'fighterloose', x: e.x, y: e.y })
+            }
+        }
     }
 }
 

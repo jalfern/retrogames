@@ -93,11 +93,26 @@ export function buildStage(w, escorts = []) {
         list.push({ kind: 'captive', col: c, row: ROWS - 1, aboard: !!esc.aboard })
     }
     const byRow = [...new Set(list.map((e) => e.row))].sort((a, b) => a - b)
-    return list.map((e, i) => ({
+    const out = list.map((e, i) => ({
         ...e,
         id: `${w}-${i}`,
         y: rowY(e.row),
         startTick: 6 + byRow.indexOf(e.row) * 45 + (i % 8) * 6,
         entry: entryName(e),
     }))
+    // THE CAPTOR PAIR (Namco 1981, #10768): every aboard captive is held by
+    // a Boss Galaga — the pair dives together, and shooting the BOSS mid-dive
+    // is the only rescue (shooting the captive itself is the loss). Round-
+    // robin over the wave's bosses; a boss-less wave (SWARM) leaves the
+    // captive unpaired — it dives alone (Rule 1) and no rescue window opens.
+    const bosses = out.filter((e) => e.kind === 'boss')
+    let bi = 0
+    for (const e of out) {
+        if (e.kind !== 'captive' || !e.aboard || !bosses.length) continue
+        const boss = bosses[bi++ % bosses.length]
+        e.captor = boss.id
+        boss.holds = boss.holds || []
+        boss.holds.push(e.id)
+    }
+    return out
 }

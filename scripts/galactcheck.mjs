@@ -13,7 +13,7 @@
 import { makeGame, step, decide, CFG, stateHash } from '../src/games/Galaga/sim.js'
 import { REGISTRY, resolvePath, MAX_STEP, W, H } from '../src/games/Galaga/paths.js'
 import { plan } from '../src/games/Galaga/planner.js'
-import { WAVES } from '../src/games/Galaga/waves.js'
+import { WAVES, colX, rowY } from '../src/games/Galaga/waves.js'
 import { FONT, GLYPH_W, GLYPH_H, GAP, glyphFor, textWidth, drawText } from '../src/games/Galaga/font.js'
 
 const MUT = process.argv.includes('--mutate')
@@ -213,25 +213,40 @@ section('CAPTURE / RESCUE CHAIN (the bonus, end to end)')
     for (let t = 0; t < 500; t++) { g5.player.invuln = 30; step(g5, {}) }
     const captive = g5.enemies.find((e) => e.kind === 'captive')
     ok(!!captive && captive.aboard, 'the stage after a capture has no captive aboard — the fighter was not taken')
-    // put the captive straight into its dive, shoot it down, catch the fighter
+    // THE CAPTOR PAIR (Namco 1981, #10768): the captive's dive pulls its Boss
+    // Galaga down with it; shooting the BOSS mid-dive is the rescue. Put the
+    // pair straight into its dive, shoot the boss down, catch the freed one.
+    const boss = g5.enemies.find((e) => e.id === captive.captor)
+    ok(!!boss && boss.holds && boss.holds.includes(captive.id),
+        'the aboard captive has no captor boss — the pair was never built')
     captive.state = 'hold'
+    if (boss) boss.state = 'hold'
+    const divePair = () => {
+        const pair = [[captive, 'zig'], [boss, boss && (boss.col % 2 ? 'zig' : 'loop')]].filter(([en]) => en)
+        for (const [en, path] of pair) {
+            if (en.state === 'hold') {
+                en.state = 'dive'
+                en.path = resolvePath(path, { x: en.x, y: en.y, px: 112, py: 258, dir: 1 })
+                en.uT = 0
+                en.fired = true
+            }
+        }
+    }
     let loose = false, rescued = false
     for (let t = 0; t < 3000 && !rescued; t++) {
         g5.player.invuln = 30
-        if (captive.state === 'hold' && captive.kind === 'captive') {
-            captive.state = 'dive'
-            captive.path = resolvePath('zig', { x: captive.x, y: captive.y, px: 112, py: 258, dir: 1 })
-            captive.uT = 0
-            captive.fired = true
-        }
-        const targetX = g5.fallers.length ? g5.fallers[0].x : captive.x
+        divePair()
+        const targetX = g5.fallers.length ? g5.fallers[0].x : (boss ? boss.x : captive.x)
         g5.player.x = targetX
-        const wantFire = !g5.fallers.length && captive.state === 'dive' && Math.abs(targetX - captive.x) < 6
+        // fire at the boss only when the captive is NOT in the bullet's lane —
+        // a stray hit on your own captive is the loss, not the rescue
+        const clear = !boss || Math.abs(captive.x - targetX) > 12
+        const wantFire = !g5.fallers.length && !!boss && boss.state === 'dive' && Math.abs(targetX - boss.x) < 6 && clear
         step(g5, { f: wantFire && g5.shots.length < 2 ? 1 : 0 })
         loose = loose || g5.events.some((e) => e.type === 'fighterloose')
         rescued = g5.events.some((e) => e.type === 'rescued')
     }
-    ok(loose, 'the captive never died to gunfire in its dive (setup or hitboxes broken)')
+    ok(loose, 'the captor boss never died to gunfire in its dive (setup or hitboxes broken)')
     ok(rescued, 'the falling fighter was never caught')
     ok(g5.double, 'a rescued fighter did not DOUBLE the player — the bonus is theatre')
     ok(g5.lives === 3, `lives after rescue ${g5.lives} (capture costs one, rescue pays one back)`)
@@ -242,6 +257,38 @@ section('CAPTURE / RESCUE CHAIN (the bonus, end to end)')
     g6.shots.push({ x: 112, y: 168 })
     for (let t = 0; t < 10 && g6.fallers.length; t++) step(g6, {})
     ok(g6.events.some((e) => e.type === 'lostfighter'), 'a bullet passed through the falling fighter without killing it — friendly fire is off')
+    // THE LOSS (Namco 1981): shooting your own captive pays the flat price
+    // and drops NO pod — the fighter is gone, the rescue was never yours.
+    const shootCaptive = (diving) => {
+        const g = makeGame(1)
+        for (let t = 0; t < 200 && g.phase !== 'play'; t++) step(g, {})
+        const cap = { id: 'x-loss', kind: 'captive', col: 3, row: 3, aboard: true, hp: 1, state: diving ? 'dive' : 'hold', x: 91, y: 146, uT: 0, path: resolvePath(diving ? 'zig' : 'entryBeeL', { x: 91, y: 146, px: 112, py: 258, dir: 1 }), fired: true }
+        g.enemies.push(cap)
+        g.score = 0
+        g.shots.push({ x: 91, y: 160 })
+        for (let t = 0; t < 40 && cap.state !== 'dead'; t++) step(g, {})
+        return { state: cap.state, score: g.score, loose: g.events.some((e) => e.type === 'fighterloose'), fallers: g.fallers.length }
+    }
+    const lossHold = shootCaptive(false)
+    ok(lossHold.state === 'dead' && lossHold.score === CFG.score.captive && !lossHold.loose && !lossHold.fallers,
+        `shooting the captive in hold paid ${lossHold.score} and dropped ${lossHold.fallers} pod(s) — expected the flat ${CFG.score.captive} and nothing`)
+    const lossDive = shootCaptive(true)
+    ok(lossDive.state === 'dead' && lossDive.score === CFG.score.captiveDive && !lossDive.loose && !lossDive.fallers,
+        `shooting the captive in its dive paid ${lossDive.score} and dropped ${lossDive.fallers} pod(s) — expected the flat ${CFG.score.captiveDive} and nothing`)
+    // NO RESCUE OUTSIDE THE DIVE WINDOW: a boss shot down in formation frees nothing
+    const g9 = makeGame(1)
+    for (let t = 0; t < 200 && g9.phase !== 'play'; t++) step(g9, {})
+    g9.enemies = [
+        { id: 'x-boss9', kind: 'boss', col: 6, row: 1, hp: 2, state: 'hold', x: colX(6), y: rowY(1), uT: 0, path: resolvePath('entryBossL', { x: colX(6), y: rowY(1), dir: 1 }), fired: false, holds: ['x-cap9'] },
+        { id: 'x-cap9', kind: 'captive', col: 3, row: 3, aboard: true, hp: 1, state: 'hold', x: colX(3), y: rowY(3), uT: 0, path: resolvePath('entryBeeR', { x: colX(3), y: rowY(3), dir: 1 }), fired: false, captor: 'x-boss9' },
+    ]
+    g9.pt = 30 // the captive's escort timer (col 3 → pt 91) stays outside the probe window
+    g9.nextDiveAt = 1e9 // freeze the roster: the probe is about the kill, not the tree
+    g9.shots.push({ x: colX(6), y: rowY(1) + 40 }, { x: colX(6), y: rowY(1) + 52 })
+    for (let t = 0; t < 40 && g9.enemies[0].state !== 'dead'; t++) step(g9, {})
+    ok(g9.enemies[0].state === 'dead' && g9.enemies[1].state === 'hold'
+        && !g9.events.some((e) => e.type === 'fighterloose') && !g9.fallers.length,
+        'a Boss Galaga shot down in FORMATION freed its captive — the rescue window is the dive, not the kill')
 }
 
 // ------------------------------------------------------------- bonus ships ----
