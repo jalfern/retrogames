@@ -142,6 +142,7 @@ const PaperboyGame = () => {
         const PEDAL_TEMPO = [1.12, 1, 0.86] // crawl / cruise / mash step multipliers
         let bedNow = null, bedLevel = 1, bedPedal = -1
         const music = () => {
+            if (winClose > 0) return // #10856 gap 2: the carry window holds the bed — the fanfare is coming, not silence
             const sc = screenRef.current
             let want = null
             if (sc === 'play') want = BEDS[STAGES[gs.si].theme]
@@ -176,6 +177,13 @@ const PaperboyGame = () => {
             { g: 0.022, c: 420 },  // cruise (2.0 px/t)
             { g: 0.040, c: 660 },  // mash   (2.8 px/t)
         ]
+        // #10856 gap 2: the win is a close, not a sweep — a short carry window
+        // where the bed keeps singing and the wind swells to its own max, then
+        // playFanfare takes the over screen (Marble Madness's carry-bank law;
+        // setMusicLevel can't swell past 1 and play is already at 1, so the
+        // wind — the speed bus with headroom — is the swell lever). Ticks
+        // remaining; 0 = off. Shell state only, never enters gs (#2863).
+        let winClose = 0
         const wind = () => {
             const sc = screenRef.current
             if (sc === 'over') return // the sweeps own the beat
@@ -185,6 +193,19 @@ const PaperboyGame = () => {
             if (pausedRef.current) g *= 0.15 // #3047/#8324's law — the bed steps back with the music
             else if (gs.stun > 0) g = Math.min(g, 0.006) // frozen scroll: the air idles
             audioController.setLoopWind(g, w.c)
+        }
+
+        // #10856 gap 2: the carry window ticks with the frame — the wind opens
+        // to its own max (gain AND brightness, setLoopWind's law), the bed is
+        // held by music()'s early return, and at the window's end playFanfare
+        // takes over. The fanfare stops the bed itself; bedNow mirrors that
+        // here so music() never stops it twice on the next frame.
+        const close = () => {
+            if (!winClose) return
+            winClose -= 1
+            if (winClose === 0) { audioController.playFanfare(); bedNow = null; return }
+            if (!audioController.hasWindBed() && !audioController.startLoopWind(0.05)) return
+            audioController.setLoopWind(0.05, 900)
         }
 
         const say = (m) => { toastMsg = m; toast = 130 }
@@ -248,7 +269,14 @@ const PaperboyGame = () => {
                 else if (e.type === 'stageclear') {
                     audioController.playSweep(400, 1300, 0.5, 'square', 0.07)
                     say(`${STAGES[e.si].name} COMPLETE +${e.bonus}${e.perfect ? ' — PERFECT ROUTE' : ''}`)
-                } else if (e.type === 'win') audioController.playSweep(500, 1800, 0.9, 'square', 0.08)
+                } else if (e.type === 'win') {
+                    // #10856 gap 2: on the player's route the win is a close —
+                    // the bed carries, the wind swells, the fanfare lands. The
+                    // attract demo's win keeps its sweep: that ending belongs
+                    // to the witness, and the demo must not start a close.
+                    if (screenRef.current === 'play') winClose = 33
+                    else audioController.playSweep(500, 1800, 0.9, 'square', 0.08)
+                }
                 else if (e.type === 'dead') audioController.playSweep(300, 50, 1.1, 'sawtooth', 0.1)
             }
         }
@@ -953,6 +981,7 @@ const PaperboyGame = () => {
                     while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS }
                 }
             }
+            close() // #10856 gap 2: the win carry ticks before the beds — the swell owns the frame
             music() // #10840 the bed follows the screen, the stage and the pause — every frame
             wind() // #10856 the wind follows the pedal — every frame, same cadence
             paint()
@@ -1050,6 +1079,7 @@ const PaperboyGame = () => {
                 watchSfx: watchSfxLog, // #1654 the shared handoff blip log
                 probe: () => ({
                     screen: screenRef.current, tick: gs.tick, si: gs.si, s: +gs.s.toFixed(2), x: +gs.x.toFixed(2),
+                    stageLen: STAGES[gs.si].len, stages: STAGES.length, // #10856 gap 2: the harness can walk to the last stage's end
                     pedal: gs.pedal, lives: gs.lives, score: gs.score, streak: gs.streak, papers: gs.papers,
                     delivered: gs.delivered, end: gs.end, keys: { ...keys }, lastDir,
                     subs: gs.subs, tips: gs.tips,
@@ -1064,11 +1094,16 @@ const PaperboyGame = () => {
                 start: startPlay,
                 musicState: () => audioController._musicState(), // #10840 the SuperMario precedent — the bed's live state for paperplay
                 musicPeak: () => audioController._peak(),        // #10840 the analyser tap: the harness can hear the engine
+                loopState: () => audioController._loopState(),   // #10856 the wind bed's live gain/cut — the win close's swell is provable, not just heard
                 watching: () => watchingRef.current, // #1637 watchcheck: is the proven line delivering?
                 hash: () => stateHash(gs),
                 proj: (x, dy) => proj(x, dy),
                 setup: (opts = {}) => {
                     if (screenRef.current !== 'play') return false
+                    // #10856 gap 2: a stage jump is a clean makeGame — the win
+                    // gate needs the last stage's geometry, not stage 0's worn
+                    // out with a swapped index. evLog clears with the stage.
+                    if (opts.si !== undefined && opts.si !== gs.si) { gs = makeGame(opts.si); evLog.length = 0 }
                     if (opts.s !== undefined) gs.s = opts.s
                     if (opts.x !== undefined) gs.x = opts.x
                     if (opts.lives !== undefined) gs.lives = opts.lives
