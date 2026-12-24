@@ -272,6 +272,19 @@ export function parseGaps(md) {
     // and only with a `#\d+` in the 400-char head window; the #961 anchor
     // law stands: a bare lead-dash claim names nothing and stays a gap
     // (neverbudrycheck pins both boundaries).
+    // #10666: `**Round 23, slot d's parallel play (…) — corroborates
+    // found: 0.**` — DoubleDragon's zero-findings receipt declares its
+    // count INSIDE the bold heading and carries no claim word and no
+    // `no new <noun>` clause, so nothing above matched and the receipt
+    // slipped through as gap 0 → `KICK DOUBLE DRAGON 0` against a found-0
+    // list (observed 2026-12-23, gpu3090; the #3672/#3813/#7870/#9961/
+    // #9966/#10035/#10136/#10147/#10449/#10509 lineage, twelfth shape).
+    // A count declaration TERMINATING the heading — `found: 0` at the
+    // bold-close — is a receipt, not work. The bold-close is the scope:
+    // a mid-heading mention ("the last audit found: 0 of them measured,
+    // and the gap stands.**") is not terminal and survives. Bounded to
+    // the literal 0 (the #9966 measured law: a nonzero count is never a
+    // receipt), same 400-char head window as the #9710 laws.
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
         && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
@@ -281,6 +294,7 @@ export function parseGaps(md) {
         && !(/\b(?:CLOSED|FIXED|SHIPPED|STRUCK):\s/i.test(g) && /#\d+/.test(g.slice(0, 400)))
         && !(/^\*{0,2}(?:CLOSED|SHIPPED|FIXED|STRUCK)\s*[—–-]\s/.test(g.trim()) && /#\d+/.test(g.slice(0, 400)))
         && !/no new (?:[\w-]+[ -]+){0,2}(?:gap|delta)/i.test(g)
+        && !/\bfound:\s*0\s*\.?\s*\*{2}/i.test(g.slice(0, 400))
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
         && !/^~~/.test(g.trim()))
