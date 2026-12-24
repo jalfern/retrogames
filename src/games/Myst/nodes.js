@@ -395,7 +395,12 @@ export const NODES = {
       // toChanObs at 84.1 (the stair climbs the terrace's east side, not the
       // 62 guess). Both stay listed where the art is: gearChan gains t3,
       // toChanObs keeps t1.
-      { id: 'gearChan', label: 'brass glinting inside the wheel-shelter', yaw: -42, w: 22, h: 22, act: 'takeGearChan', gone: 'gearChannelwood', need: 'wheelBite', needMsg: 'The shelter lid is shut; a stone lock keyed to the axle holds it thrown. The star-wheel above governs it.' },
+      // #10702 — the gear now rides at the shelter mouth's inner side (world az
+      // -50.7 from the terrace camera); authored -48 faces the visible disc the
+      // way the page spot's -50 faces the shelter, and keeps the spot inside
+      // the 52.3° cone at the arrival pose (the mesh centre sits 0.6° past the
+      // frame edge at -52.9 — the inner mount is what frames it).
+      { id: 'gearChan', label: 'brass glinting inside the wheel-shelter', yaw: -48, w: 22, h: 22, act: 'takeGearChan', gone: 'gearChannelwood', need: 'wheelBite', needMsg: 'The shelter lid is shut; a stone lock keyed to the axle holds it thrown. The star-wheel above governs it.' },
       { id: 'toChanObs', label: 'the stair to the observatory', yaw: 84, w: 40, h: 40, to: 'chanObs' },
       { id: 'pageChannelwoodRed', label: 'a red page in the wheel shelter', yaw: -50, w: 24, h: 24, act: 'takePage', page: 'red:channelwood', gone: 'pageRed_channelwood' },
       { id: 'lookFalls2', label: 'the falls, far below', yaw: 30, w: 40, h: 26, msg: 'From the terrace the channels are dark ribbons sewing the island shut, all of them running to the lip.' },
