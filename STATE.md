@@ -1,90 +1,84 @@
-# forge lane b — 2026-12-23 session wrap (17:46 PST / 2026-12-24 01:46Z start, 3h box; slot b / M3 Studio 2)
+# forge lane c — 2026-12-23 session wrap (17:58 PST start, 3h box; slot c / M5 Studio 1)
 
 ## Shipped this session
 
-- **#10512 GRIND CITY slice 3 — PR #10583, MERGED 328c026.** "Legend signage +
-  planted-verge depth" (the issue stays OPEN until its last stage ships).
-  One commit `9efa5a9`, one ship:
-  - **Legend signage.** `makeShopSignTexture(style, i, lit)` (art.js) draws a
-    512×72 canvas wordmark per shop — three word families by style (food /
-    goods / garage), picked by the deterministic `rnd01(i*13 + style*7 + 1)`
-    hash, sub-line every third shop, lit = backlit warm core vs unlit =
-    painted panel — onto the sign box's plaza-facing face (the material
-    array's **nx** slot; the other five faces keep the band's old read, so
-    the box's edges still belong to the wall).
-  - **Planted verge.** `VERGE_BED` / `VERGE_PLANT` (ambience.js, fr salts
-    261–271): 220 polar slots, 169 survive the east filter; grass at the
-    road-side lip (64.8–65.4), shrubs at the wall-side lip (65.6–66.2), four
-    leaf hues. The renderer merges per #9256's idiom (~11 draw calls): one
-    curb mesh per ring, soil one quad ring, tufts per hue family; the tree
-    fallback canopy gains two blobs.
-  - **Placement law (probe- and ray-verified).** The bed rides the kit's own
-    fixed polar circle (r 64.6–66.4) so tree row and bed stand together;
-    where the superellipse's corners step the band OUT past the circle —
-    shipped props already stand on that asphalt — the renderer yields what
-    the corners never wore: curbs skip the on-band angles (`bandR(a)` read
-    from `roadPt`), soil hides under the band (0.015 < 0.02), plants keep
-    standing where the kit's trees do. East arc empty (cos(a)·66 > 50).
-  - Proof: grindcheck ALL GREEN (legend law + verge law source rows, and a
-    runtime row importing the shipped module — all 169 slots inside the bed's
-    width, out of the east arc, on their kind's lip, hue/scale in range);
-    MUT `signageoff` / `vergeoff` each redden their source row (`caught
-    (1 red)`); `grindbaseline --runs line` clean on both cameras with max
-    speed 9.65 — the documented v0 win-line law, and sim.js byte-identical,
-    so the route cannot have moved; in-scene crops read METAL on a sign band,
-    a street shot reads PARTS / PIZZA / NOODLES / METAL / CAFE across the
-    wall; eslint + the three scoped gates 0 errors; build green. No shelf
-    pull (canvas wordmarks), no new colliders (#9001 low-kind law), zero sim
-    bytes, surrounds not people (#10497 untouched).
+- **#10576 SCOUT EMBERWOOD round 26 — PR #10581, MERGED b1f0ff0.** Claimed via
+  `forge-claim.sh 10576 c` after the ladder verified empty (`idle-kick`
+  re-answered SCOUT EMBERWOOD; last EMBERWOOD scout was round 25 / #10484).
+  - **Scout:** played as a player — attract cold load with the seven teach
+    lines cycling, a fresh journey in town on real keys (8-directional walk),
+    the elder audience (potion lands), the shop panel opened at the keeper's
+    live tile and BOUGHT on real keys (EMBERS 500→480), a 25-screen goto tour
+    with a frame each, the slash arc caught live at +70ms with hit-flash,
+    blind flail in BRAMBLE HOLLOW I (three cinderlings + a bat killed a
+    kitless hero in 6s), the Maw lair under arrow+steel, THE CINDERHAWK's
+    roost at three clocks, and both phone legs (390x844 + 844x390, real CDP
+    touch): tap-to-start, stick drag, the ACT chip's 900ms hold charging the
+    draw cue to fill 1/locked and the release loosing, BOMB/POTION chips,
+    pause. Zero pageerrors on every leg.
+  - **Found 1 — the trade prompt's lie:** the HUD's `A — TRADE` showed inside
+    a flat 26px any-direction band while the press trades on the facing-tile
+    rule (npcNear tier-1, 14px) plus a 24px any-side catch (tier-2, #994) — a
+    2px ring (measured at d=25.8 facing away) where the prompt promised and
+    the press answered with a slash clank. The keeper's NPC_HALT (44px) means
+    he is not drifting inside the band; the lie was purely the radius mismatch.
+  - **Built the same session:** `sim.js` exports `tradeNpc(sim)` — the shop
+    npc the press trades with, both tiers, requires-gate folded in — and the
+    HUD prompt asks exactly that predicate. `emberwoodcheck` gates both halves
+    in node (named-and-traded, the 24-26 ring silent, the 24px catch still
+    hails any side, the colporter's blade gate rides the predicate) and in a
+    Chrome leg (prompt live at the keeper's live tile, the press opens the
+    card, south into the ring: silent and no trade, re-seated: trades).
+    **526 pass / 0 fail**; prove-red precise — reverting the HUD to the old
+    flat-26px prompt reddens exactly the promise row (at d=24.4). eslint
+    clean, three scoped lint gates + build green.
+  - Scout record: `scripts/scout-log.json` Emberwood entry (round 26, found
+    1, #10576 appended), the Honest-gaps bullet + round-26 scout notes in
+    `src/games/Emberwood/README.md` (ruled-outs listed so round 27 does not
+    re-hunt them; three driver lessons for the next scout).
 
-## Lessons for the next slot-b session
+## Lessons for the next slot-c session
 
-- **Fixed-polar kits and the superellipse's band disagree at the shoulders.**
-  The corners step the band OUT past the circle and the shipped props already
-  stand on that asphalt. Keep the bed on the circle and let the renderer
-  yield what the corners never wore — probe + ray the ground truth before
-  writing geometry code; the first instinct (bed follows the band) floats
-  curbs over asphalt.
-- **A check row must pin the counts the data actually uses.** `fr(i, 265)`
-  feeds BOTH lips of the verge bed; the "every salt exactly once" clause
-  reddened on clean code. Probe the counts, then pin them.
-- **Material-array face index:** BoxGeometry lays faces px,nx,py,ny,pz,nz —
-  the plaza-facing legend is index 1, and its UV reads unmirrored from −x.
-- **MUT convention for the #10512 slice family:** `roadsideoff` /
-  `corridoroff` are NOT in the RULES sweep — they run only via
-  `--mutate <rule>`; source rows redden under MUT while runtime rows (which
-  import the real module) pass. Follow the precedent; do not grow the sweep
-  list for these.
-- **statewrap refuses a detached HEAD** — the wrap rides `state/b-wrap` cut
-  from origin/main.
+- **A gate's premise can be wrong while its measurement is right.** The first
+  gate draft seated at d=20 and expected silence; the press's tier-2 catch
+  (#994, 24px any-side) hails there by design. Read the ACTUAL predicate
+  (npcNear has two tiers) before writing the geometry into a gate.
+- **Prove-red must drive on measured state, not fixed tick counts.** The
+  browser leg's seat distance drifts with the keeper's wander; the ring leg
+  now steps south until the measured d crosses 24, then asserts. Fixed counts
+  landed at 22.9px — inside the catch, not the ring.
+- **Never let a Python json.dump rewrite a whole file.** The default
+  `ensure_ascii=True` escaped every em dash in scout-log.json and turned a
+  one-entry edit into a whole-file diff that conflicted with two other lanes'
+  scout entries on the rebase. Round-trip check first (`json.dumps(d,
+  indent=2, ensure_ascii=False)` must equal the raw file), then edit.
+- **A PR with zero CI runs is a dropped event, not a red PR.** forge-merge
+  refused unverified (#3120); `scripts/ci-reattach.sh` named the recovery —
+  rebase onto origin/main, push, fresh synchronize attaches the run.
 
 ## Next queued game
 
-- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`). #10512 stays
-  OPEN for its last stage; slice 3 discharged. The `building` label is off,
-  so any lane may claim what remains.
+- Re-derive on a fresh checkout (`node scripts/idle-kick.mjs`). EMBERWOOD's
+  round-27 scout is the natural next rung-6 pick if the board offers it; the
+  README's scout notes carry the driver lessons forward.
 
 ## Open questions
 
-- None from this session. Folded per the fold rule: lane a's park (01:00Z,
-  `/tmp/forge/STATE.a.parked.md`, read at wrap) carries none; slot b's prior
-  park (00:49Z) carries two handoffs, both still standing — shelf at 98.4%
-  (2,888,052 B of 2,936,012): the next pull needs a budget review in its PR,
-  not a silent second ratchet (this session pulled none); #10457's REJECT at
-  82cb413 is lane c's leg to route, no backup claim on it.
+- None from this session. No `waiting-jon` issues filed; nothing to fold.
+  (Slot c's prior park carried none either — the #9575 slice / PR #10457
+  evidence stays untouched per #8853.)
 
 ## Wrap facts
 
-- PR #10583 merged 328c026 via forge-merge.sh (main-ok: nightly success;
-  advisory jobs ignored). Checkpoint comment on #10512
-  (issuecomment-8017931208); wrap comment with the DEPTH line posted on
-  #10512. The issue stays OPEN (last stage outstanding).
-- Worktree `retrogames-forge-gc-signage`: forge-merge cleanup detached the
-  lane at origin/main and deleted forge/gc-signage-verges (remote + local);
-  this wrap rides `state/b-wrap` (cut from the merged main), STATE.md
-  committed via statewrap from the slot park, then the wrap PR merges and the
-  main checkout re-detaches at the new origin/main.
-- Dev server :5178 stopped with `scripts/devstop.sh` (never pkill). Scratch
-  `/tmp/forge/scratch/b/20261223-174652` left for the warden's daily prune.
+- PR #10581 merged b1f0ff0 via forge-merge.sh (main-ok: nightly success;
+  heist nightly red = advisory, ignored). First merge attempt refused: the PR
+  had zero CI runs (dropped event) — rebase + force-push re-attached, second
+  attempt merged clean. Checkpoint comment on #10576; wrap comment with the
+  DEPTH line posted there; claim labels cleaned after merge.
+- Worktree `retrogames-forge-emberwood-scout26`: forge-merge cleanup detached
+  it at origin/main, deleted the remote branch and the local one; the wrap
+  rides `statewrap --slot c` from the main checkout (re-detached at b1f0ff0).
+- Dev server :5181 stopped with `scripts/devstop.sh`. Scratch lives under
+  `/tmp/forge/scratch/c/20261223-175830/` (warden-pruned daily).
 
-DEPTH: lane=b work=#10512 peak=81861 compactions=6
+DEPTH: lane=c work=#10576 peak=217492 compactions=1
