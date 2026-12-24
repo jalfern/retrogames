@@ -497,6 +497,9 @@ if (MUT) {
         // #10049 — the palette returns to plaster: the old near-white veg hex
         // comes back under the 2.0 sun.
         landpale: { file: 'src/games/TidalRush/art.js', from: 'const C_VEG = new THREE.Color(0x1e4634)', to: 'const C_VEG = new THREE.Color(0x2c4f42)', note: 'the headland palette returns to plaster green (#10049)' },
+        // #10585 — the ring line dies: no collectible on the POINTS RUN, the
+        // course rides race water again and the collect gates redden.
+        ringoff: { from: 'if (gs.rings && gs.rings.length && (c.id === 0 || c.human)) {', to: 'if (false && gs.rings && gs.rings.length && (c.id === 0 || c.human)) {', note: 'the ring line dies — the POINTS RUN rides race water again (#10585)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -511,7 +514,7 @@ const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUnifo
 const { makeGame, step, autoPad, attractPad, stateOf, stateHash, fieldRows, rankAt, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, readFall, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, bumpEpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS, BUMP_EP_SINK,
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
-    buildCourse, coursePreview, GATE_JITTER, N_GATES,
+    buildCourse, coursePreview, GATE_JITTER, N_GATES, buildStuntRings, RING_PAY, RING_R,
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
     DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_COURSES,
@@ -6525,6 +6528,58 @@ console.log('\n24. the hull reflection (rung 9)')
     ok('#10272: the pause card teaches the seat verbs (registry names R and C)',
         gamesSrc.includes('R cycles the rider seat') && gamesSrc.includes('C seats a second player'),
         'the registry controls list omits the picker seat verbs')
+}
+
+// §rings — #10585 scout r15: WR64's Stunt Mode is fed by rings; the POINTS
+// RUN course now carries them. The line is course data (two per gate gap on
+// the centerline), the collect law is a pass-through band over the swell, and
+// the ledger reaches the state read the HUD and the sheet both read.
+{
+    const course = buildCourse(12345)
+    const rings = buildStuntRings(course)
+    ok('#10585: the stunt ring line seats two rings per gate gap', rings.length === 2 * N_GATES, `n=${rings.length}`)
+    let offLine = 0
+    for (const r of rings) {
+        let best = Infinity
+        for (const p of course.pts) { const d = (p.x - r.x) ** 2 + (p.z - r.z) ** 2; if (d < best) best = d }
+        if (best > 1.2 * 1.2) offLine++
+    }
+    ok('#10585: every ring sits on the course centerline', offLine === 0, `${offLine} off-line`)
+    let nearGate = 0
+    for (const r of rings) for (const g of course.gates) { if (Math.hypot(r.x - g.x, r.z - g.z) < 5) nearGate++ }
+    ok('#10585: no ring sits on a gate', nearGate === 0, `${nearGate} on a gate`)
+    // the collect law: a skim through the hoop pays and events
+    const gs = makeGame(12345, 'sunny')
+    gs.rings = buildStuntRings(gs.course)
+    const r0 = gs.rings[0]
+    const c0 = gs.crafts[0]
+    c0.x = r0.x; c0.z = r0.z
+    const score0 = gs.score
+    for (let i = 0; i < 6 && !r0.taken; i++) step(gs, autoPad(gs))
+    ok('#10585: a pass-through ring is taken and pays', r0.taken && gs.score === score0 + RING_PAY, `taken=${r0.taken} paid=${gs.score - score0}`)
+    ok('#10585: the ring event rides the drain', gs.events.some((e) => e.type === 'ring' && e.i === 0))
+    ok('#10585: ringsTaken reaches the state read', stateOf(gs).rings === 1, `rings=${stateOf(gs).rings}`)
+    // the band is honest: a crest fly over the hoop takes nothing
+    const gs2 = makeGame(12345, 'sunny')
+    gs2.rings = buildStuntRings(gs2.course)
+    const r1 = gs2.rings[1]
+    const c1 = gs2.crafts[0]
+    c1.x = r1.x; c1.z = r1.z
+    c1.airborne = true; c1.vy = 6
+    c1.y = heightAt(c1.x, c1.z, gs2.t, gs2.seaCur) + 3.5
+    const s1 = gs2.score
+    for (let i = 0; i < 4; i++) step(gs2, autoPad(gs2))
+    ok('#10585: a crest fly over the hoop takes nothing', !r1.taken && gs2.score === s1, `taken=${r1.taken} paid=${gs2.score - s1}`)
+    // and a wide miss stays a miss
+    const gs3 = makeGame(12345, 'sunny')
+    gs3.rings = buildStuntRings(gs3.course)
+    const r2 = gs3.rings[2]
+    const c2 = gs3.crafts[0]
+    c2.x = r2.x + 6; c2.z = r2.z
+    for (let i = 0; i < 4; i++) step(gs3, autoPad(gs3))
+    ok('#10585: six metres wide takes nothing', !r2.taken, `taken=${r2.taken}`)
+    // the race keeps its water: a fresh game carries no collectibles
+    ok('#10585: a fresh game carries no rings', makeGame(777, 'sunny').rings === null && stateOf(makeGame(777, 'sunny')).rings === 0)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
