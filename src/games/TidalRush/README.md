@@ -5052,6 +5052,25 @@ landscape rotation); zero pageerrors on every leg.
    `art.js` (the grep is empty), and the STUNT leg's frame shows gate buoys
    and crest spray only. The air half of the original's feeding exists here
    (crests launch, the trick economy pays); the ring half does not.
+    **BUILT (#10585, same session): the ring line ships.**
+    `buildStuntRings(course)` seats two hoops per gate gap on the course's own
+    arc table (20 rings, none within 5 m of a gate); the sim judges a
+    pass-through band over the swell — a skim or a low hop takes the hoop
+    (+100, the event rides the drain), a crest fly over it takes nothing —
+    and the render side rides the same Gerstner mix the gates bob on, facing
+    the course tangent, swelling and fading once a ring is taken. The HUD's
+    lap chip carries the ledger mid-run (`STUNT · 3/20 RINGS`), the horn
+    sheet counts the rings, and the registry text names the collectible.
+    Gates: tidalcheck §rings 9 pins (the line, the gate clearance, the pay,
+    the event, the state read, the honest band, the wide miss, the fresh
+    race's null water) with the `ringoff` mutant proving the check can fail
+    (716/719 red under it). Live proof: a hull seated on ring 0 by the
+    #6907 `place()` hook collects on real ticks with the `RING +100` pop at
+    the collect moment and the ledger chip on the HUD, 0 pageerrors; shot 14
+    is the hoops standing in the water at the gun. (The scout driver's own
+    throttle held through the reds pays the false-start law — `JUMPED THE
+    GUN` overwrites the pop a heartbeat later, correct game behavior, a
+    driver artifact like the rest of this round's list.)
 
 Ruled out this round (do not re-hunt):
 
