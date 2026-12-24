@@ -455,6 +455,37 @@ export function buildCourse(seed) {
     return { pts, arcs, len, gates, seed: seed >>> 0 }
 }
 
+// #10585 scout r15 — WR64's Stunt Mode is fed by rings and ramp stunts, and
+// the ring half was missing from this cabinet's POINTS RUN: the fixed course
+// carried zero collectibles, so the mode rode race water. The ring line is
+// pure course data — two rings per gate gap, read off the course's own arc
+// table so a ring sits on the line the hull actually rides. The sim holds no
+// mode: index.jsx seats `gs.rings` for a stunt run and the tick judges
+// whatever collectibles ride the game; every other race keeps `rings: null`.
+export const RING_PAY = 100
+export const RING_R = 1.5
+export function buildStuntRings(course) {
+    const rings = []
+    const n = course.gates.length
+    for (let i = 0; i < n; i++) {
+        const a = course.gates[i]
+        const b = course.gates[(i + 1) % n]
+        let gap = b.arc - a.arc
+        if (gap < 0) gap += course.len
+        for (const f of [0.34, 0.68]) {
+            const s = (a.arc + gap * f) % course.len
+            // arc -> polyline sample: the arcs table is cumulative length
+            let j = 0
+            while (j < course.arcs.length - 1 && course.arcs[j + 1] < s) j++
+            const p = course.pts[j % course.pts.length]
+            const q = course.pts[(j + 1) % course.pts.length]
+            const tl = Math.hypot(q.x - p.x, q.z - p.z) || 1
+            rings.push({ x: p.x, z: p.z, tangent: { x: (q.x - p.x) / tl, z: (q.z - p.z) / tl }, i: rings.length, taken: false, fx: 0 })
+        }
+    }
+    return rings
+}
+
 // Unwrapped progress along the course: nearest polyline sample, delta wrapped
 // to (-half, +half] so the loop crossing is continuous. Returns {s, idx}.
 function progressAt(course, prevIdx, prevS, x, z) {
@@ -598,6 +629,7 @@ export function makeGame(seed, stage = 'sunny', out = []) {
         flash: 0, nextFlash: 0,              // storm lightning, sim-owned (seeded)
         rainOn: false,                      // Kai inside the band? drives the rain event (#3191)
         score: 0, done: false, rank: 1,
+        rings: null, ringsTaken: 0,         // #10585: the stunt ring line (null = no collectibles)
         startT: 0, lightPhase: 0,           // false-start lights: 3 reds then GO
         jumpArm: false,                     // #6788: the false-start law reads seat pads only while a seat-started race runs
         events: [],
@@ -1064,6 +1096,25 @@ function stepCraft(gs, c, pad) {
     const hS = (px, pz) => (fr ? mixHeight(px, pz, gs.t, old, next, frontW(px, pz, fr)) : heightAt(px, pz, gs.t, old))
     const surfY = hS(c.x, c.z)
     const surfVy = fr ? mixVy(c.x, c.z, gs.t, old, next, frontW(c.x, c.z, fr)) : surfaceVy(c.x, c.z, gs.t, old)
+    // #10585: the stunt ring line — WR64's points-run collectibles, judged on
+    // the course line (never on the drifting mesh, the gate law). The band is
+    // honest: a skim or a low hop takes the hoop (it stands ~3 m over the
+    // water); a crest fly over it takes nothing.
+    if (gs.rings && gs.rings.length && (c.id === 0 || c.human)) {
+        const above = c.y - surfY
+        if (above > -0.5 && above < 2.6) {
+            for (const r of gs.rings) {
+                if (r.taken) continue
+                const dx = c.x - r.x
+                const dz = c.z - r.z
+                if (dx * dx + dz * dz > RING_R * RING_R) continue
+                r.taken = true
+                gs.ringsTaken += 1
+                gs.score += RING_PAY
+                gs.events.push({ t: gs.tick, type: 'ring', i: r.i, pts: RING_PAY, id: c.id })
+            }
+        }
+    }
     if (c.airborne) {
         c.airT += DT
         c.vy -= G * DT
@@ -1802,6 +1853,7 @@ export function stateOf(gs) {
     const p = gs.crafts[0]
     return {
         tick: gs.tick, score: gs.score, done: gs.done, seed: gs.seed,
+        rings: gs.ringsTaken || 0,          // #10585: rings banked this run
         t: Math.round(gs.t * 100) / 100,
         lap: Math.min(p.lap, LAPS), rank: gs.rank,
         speed: Math.round(p.speed * 100) / 100,

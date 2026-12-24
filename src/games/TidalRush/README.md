@@ -5022,3 +5022,68 @@ Ruled out this round (do not re-hunt):
 - Round 13's ruled-out list stands (off-frame hull mid-trick, `done: false`
   on long drives, the desktop touch pad, `paused screen: play`), and round
   12's with it.
+
+## Honest gaps — scout round, slot d (#10585, 2026-12-24)
+
+Played as a player again across six legs: desktop 1280×720 on real keys —
+attract dwell (tick 11→162, the demo hull and its glow ring live), the picker
+walked with real ▲▼ (four modes, the tagline rows read), a FULL organic RACE
+to the line (70 s of gate-follow steering on real keys with the air verbs
+tried on real air, the pause card paged mid-run over a live race with a
+WRONG SIDE — CHOKED lit, then lap 3 and the finish sheet's field rows —
+P3, an honest driver's place), a 38 s STUNT leg on the fixed course (the REC
+chip, 1:20.7 counting down, points banking on the horn's clock), STORM BAY
+under full rain (rain 1.0), and phone 390×844 + 844×390 on real CDP touch
+(tap-to-start seats, the stick drag paying throttle 0.98 / steer −0.75 on
+the pad the sim reads, BRAKE/BOOST/SPIN chips on the portrait pad, a clean
+landscape rotation); zero pageerrors on every leg.
+
+1. **STUNT RUN HAD NOTHING TO COLLECT — THE RINGS ARE MISSING.** The picker
+   walks to STUNT on a POINTS RUN tagline and the POINTS BOOK row promises a
+   record, but the fixed course carries ZERO collectibles: the water holds
+   only the same buoy gates RACE judges, so the mode's points are fed by the
+   race economy alone. The original this mode is modelled on — WR64's Stunt
+   Mode, which this README's own round 13 (#10438) cites from the
+   world-of-nintendo FAQ as "probably the most popular feature", "fed by
+   rings and ramp stunts" — is built on rings the rider passes through while
+   the clock runs; a player who knows the cabinet rides the POINTS RUN and
+   sees race water: nothing to collect, nothing that marks the mode as its
+   own. Verified two ways: no ring entity exists anywhere in `sim.js` or
+   `art.js` (the grep is empty), and the STUNT leg's frame shows gate buoys
+   and crest spray only. The air half of the original's feeding exists here
+   (crests launch, the trick economy pays); the ring half does not.
+    **BUILT (#10585, same session): the ring line ships.**
+    `buildStuntRings(course)` seats two hoops per gate gap on the course's own
+    arc table (20 rings, none within 5 m of a gate); the sim judges a
+    pass-through band over the swell — a skim or a low hop takes the hoop
+    (+100, the event rides the drain), a crest fly over it takes nothing —
+    and the render side rides the same Gerstner mix the gates bob on, facing
+    the course tangent, swelling and fading once a ring is taken. The HUD's
+    lap chip carries the ledger mid-run (`STUNT · 3/20 RINGS`), the horn
+    sheet counts the rings, and the registry text names the collectible.
+    Gates: tidalcheck §rings 9 pins (the line, the gate clearance, the pay,
+    the event, the state read, the honest band, the wide miss, the fresh
+    race's null water) with the `ringoff` mutant proving the check can fail
+    (716/719 red under it). Live proof: a hull seated on ring 0 by the
+    #6907 `place()` hook collects on real ticks with the `RING +100` pop at
+    the collect moment and the ledger chip on the HUD, 0 pageerrors; shot 14
+    is the hoops standing in the water at the gun. (The scout driver's own
+    throttle held through the reds pays the false-start law — `JUMPED THE
+    GUN` overwrites the pop a heartbeat later, correct game behavior, a
+    driver artifact like the rest of this round's list.)
+
+Ruled out this round (do not re-hunt):
+
+- **The scout driver's air beats landing as `barrel`/`plain`** — driver
+  artifact, not a game law: the steering keys held through an air ARE the
+  full-lock barrel law, and a sub-second air cannot complete a back flip's
+  wind-up; round 13 proved all four verbs pay in real play.
+- **The organic run finishing P3** — the driver's skill, not a rule: the
+  sheet's field rows (MAKO 1:23.4, TUNDRA 1:29.6) are the field's honest
+  times and the finish law is untouched.
+- **The STUNT leg still wearing the RED RIGHT · YELLOW LEFT banner** — round
+  13's design: clean passes bank points in stunt, so the judge stays; the
+  gap is the missing collectible, not the banner.
+- Rounds 12–14's ruled-out lists stand (off-frame hull mid-trick, `done:
+  false` on long drives, the desktop touch pad, `paused screen: play`, the
+  ▼ walk convention, the horn-sheet re-seat).

@@ -19,13 +19,13 @@ import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, fieldRows, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, fieldRows, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B, buildStuntRings, N_GATES, RING_PAY } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
-import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
+import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT, makeStuntRing } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 
@@ -414,6 +414,17 @@ const TidalRushGame = () => {
             scene.add(b)
             buoys.push(b)
         })
+
+        // #10585: the stunt ring line's meshes — invisible until a POINTS RUN
+        // seats gs.rings; the render loop drives the bob, the facing and the
+        // collect FX. Two per gate gap, the sim's own count.
+        const ringMeshes = []
+        for (let ri = 0; ri < 2 * N_GATES; ri++) {
+            const m = makeStuntRing()
+            m.visible = false
+            scene.add(m)
+            ringMeshes.push(m)
+        }
 
         // the moorings (#3159): seeded props in the infield — sloops + a bell
         // buoy so the bay is lived-in. No colliders, no sim: pure decoration.
@@ -920,6 +931,9 @@ const TidalRushGame = () => {
 
         const sfx = {
             pass: () => { audioController.playTone(880, 0.07, 'square', 0.10); audioController.playTone(1320, 0.09, 'square', 0.09, 0.07) },
+            // #10585: the ring chime — a bright sine climb over the pass's square
+            // blip, so a collectible reads as its own voice on the water.
+            ring: () => { audioController.playTone(1046, 0.08, 'sine', 0.10); audioController.playTone(1568, 0.10, 'sine', 0.09, 0.06); audioController.playTone(2093, 0.14, 'sine', 0.07, 0.12) },
             miss: () => audioController.playSweep(240, 110, 0.28, 'sawtooth', 0.12),
             trick: () => { audioController.playSweep(1250, 240, 0.2, 'triangle', 0.06); audioController.playNoise(0.1, 0.04); audioController.playTone(660, 0.07, 'square', 0.12); audioController.playTone(880, 0.07, 'square', 0.12, 0.08); audioController.playTone(1320, 0.14, 'square', 0.12, 0.16) },
             splash: () => audioController.playNoise(0.22, 0.14),
@@ -1074,6 +1088,9 @@ const TidalRushGame = () => {
                 if ('id' in e && e.id !== mine) continue
                 const hud = hudRef.current
                 if (e.type === 'pass') { sfx.pass(); flashPop = 1; if (hud.pop) { hud.pop.textContent = `CLEAN +100`; hud.pop.style.opacity = 1 } }
+                // #10585: the ring line pays on the pass-through — pop and chime
+                // ride the pass idiom; the hoop's swell-and-fade is the render side.
+                if (e.type === 'ring') { sfx.ring(); flashPop = 1; if (hud.pop) { hud.pop.textContent = `RING +${e.pts}`; hud.pop.style.opacity = 1 } }
                 // #6861 item 2: TT split ledger — this run's gate seconds, and
                 // the delta against the book's splits when it has them. Old books
                 // without splits degrade to the raw split number, never a delta.
@@ -1250,7 +1267,7 @@ const TidalRushGame = () => {
             audioController.stopLoopVoice()
             setResult({
                 place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage,
-                stunt: { record, prev, name: course.name, pts, clock: STUNT_CLOCK, early: gs.t < STUNT_CLOCK },
+                stunt: { record, prev, name: course.name, pts, clock: STUNT_CLOCK, early: gs.t < STUNT_CLOCK, rings: gs.ringsTaken || 0, ringsTotal: (gs.rings || []).length },
             })
             setMode('over')
         }
@@ -1982,6 +1999,39 @@ const TidalRushGame = () => {
                 b.scale.setScalar(0.30 + 0.70 * kNear)
             })
 
+            // #10585: the stunt rings ride the same sea Kai rides — height from
+            // the full Gerstner mix (the gate bob's own law), facing the course
+            // tangent; a taken ring swells and fades once, then hides. No gs.rings
+            // (every race but the POINTS RUN) keeps the hoops off the water.
+            if (gs.rings && gs.rings.length) {
+                for (let ri = 0; ri < ringMeshes.length; ri++) {
+                    const m = ringMeshes[ri]
+                    const r = gs.rings[ri]
+                    if (!r) { m.visible = false; continue }
+                    if (r.taken) {
+                        if (m.visible) {
+                            r.fx += DT * 3.2
+                            const k = Math.max(0, 1 - r.fx)
+                            m.scale.setScalar(1 + (1 - k) * 1.4)
+                            m.userData.hoop.material.opacity = k
+                            m.userData.glint.material.opacity = 0.85 * k
+                            if (r.fx >= 1) m.visible = false
+                        }
+                        continue
+                    }
+                    m.visible = true
+                    m.scale.setScalar(1)
+                    m.userData.hoop.material.opacity = 1
+                    m.userData.glint.material.opacity = 0.85
+                    const wb = frontW(r.x, r.z, gs.front)
+                    const w = mixWater(r.x, r.z, t, gs.seaCur, gs.seaTarget, wb)
+                    m.position.set(r.x + w.dx, w.y, r.z + w.dz)
+                    m.rotation.y = Math.atan2(r.tangent.x, r.tangent.z)
+                }
+            } else {
+                for (const m of ringMeshes) m.visible = false
+            }
+
             // moorings (#3159): ride the same sea Kai rides, swing at their
             // anchors, dim storm-side like the gates. A new course seed
             // re-hitches the fleet to new spots — the bay changes with the course.
@@ -2336,7 +2386,9 @@ const TidalRushGame = () => {
             }
             if (hud.score) hud.score.firstChild.nodeValue = String(gs.crafts[mySeat()].score)
             if (hud.speed) hud.speed.firstChild.nodeValue = String(Math.round(p.speed * 3.6))
-            if (hud.lap) hud.lap.textContent = modeRef.current === 'stunt' && !net.active ? 'STUNT' : `LAP ${Math.min(p.lap, LAPS)}/${LAPS}`
+            // #10585: in STUNT the lap chip carries the ring line's ledger —
+            // the collectible economy is visible mid-run, not only on the sheet.
+            if (hud.lap) hud.lap.textContent = modeRef.current === 'stunt' && !net.active ? `STUNT · ${gs.ringsTaken || 0}/${(gs.rings || []).length} RINGS` : `LAP ${Math.min(p.lap, LAPS)}/${LAPS}`
             // #9868 scout: the teachware legend is a start-of-race plate, not a
             // permanent overlay. #9141 hid it on short viewports where the pad bar
             // landed it on the hull; on tall viewports it sat over the water and the
@@ -2763,6 +2815,9 @@ const TidalRushGame = () => {
                 // the universal GO sting rides the lights (#3135); the TT
                 // wind-up stays the trials' own voice — one call site, one pin.
                 startRaceWith(course.seed, course.bay, false, null, [1, 2])
+                // #10585: seat the ring line on the fresh game — the sim judges
+                // whatever collectibles ride gs; every other race leaves null.
+                gs.rings = buildStuntRings(gs.course)
                 return
             }
             // #6168: BAY SERIES — a 4-race season on alternating bays, each
@@ -4183,7 +4238,7 @@ const TidalRushGame = () => {
                                     HORN BLOWN
                                 </span>
                             </div>
-                            <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`${result.stunt.name} · FIXED COURSE · ${result.stunt.clock}s · POINTS`}</p>
+                            <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`${result.stunt.name} · FIXED COURSE · ${result.stunt.clock}s · POINTS · ${result.stunt.rings}/${result.stunt.ringsTotal} RINGS`}</p>
                             <p className="text-3xl font-black tabular-nums mb-3" style={{ textShadow: '2px 2px 0 #000' }}>{result.stunt.pts}</p>
                             {result.stunt.record ? (
                                 <div className="relative mb-3">
