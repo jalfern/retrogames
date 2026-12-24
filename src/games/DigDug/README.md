@@ -73,6 +73,13 @@ player actually gets, in plain Node.
   original's ground holes; the last survivor's corner lap is a simplification
   of the original's re-entry.
 - No 2-player hot-seat, no hi-score table beyond the local 8-entry board.
+- Bonus veggies never expire: the original's two-rock items must be reached
+  before they disappear, and span a 200-8000 point ladder (pineapple from
+  round 17); ours sprout at fixed spots and sit forever at a flat
+  300 + round*100. Staged: #10870.
+- The dig ends at round 3: the original loops forever with escalating waves
+  (four after level 12) and pace (after 36); ours stops at "THE DIG IS
+  DONE". Staged: #10871.
 - Music/SFX are synthesized riffs in the original's rhythm, not the Namco
   melodies (per the no-assets rule).
 - The pilot is the demo, not a promise about player deaths: a fresh human

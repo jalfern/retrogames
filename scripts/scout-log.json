@@ -410,5 +410,15 @@
       "#10841",
       "#10842"
     ]
+  },
+  "DigDug": {
+    "last": "2026-12-24T21:00:00Z",
+    "found": 2,
+    "note": "scout (SCOUT round 2, #10816, slot a — first round for this title): played as a player - desktop 900x760 real keys (attract, round start, dig/harpoon/pump chain, rock columns, ghost window, game over on real keys; zero pageerrors), plus a headless replay of the autopilot proven run through the real sim (plan(0): won, 30 pumpKills, 0 rock events - the win path never touches the bonus layer), screenshots read against the look page. Audited vs the 1982 arcade original from documented sources (Internet Archive arcade_digdug, arcade-history.com, MobyGames): pump chain, ghost mode, rock drops/crush, fygar fire, flee re-entry, 3 lives all present. Found 2, both BIG: bonus veggies never expire and carry a flat single-tier ladder (original: reach them before they disappear; 200-8000 point table, pineapple from round 17) -> staged #10870; the dig ends at round 3 (original loops forever, waves of four after 12, pace up after 36) -> staged #10871. Zero small finds: the README deviation list (air-row spawns, no 2P, synth music) already confesses the rest.",
+    "issues": [
+      "#10816",
+      "#10870",
+      "#10871"
+    ]
   }
 }
