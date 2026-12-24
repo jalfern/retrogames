@@ -79,9 +79,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 14, #10532, slot a): six legs — desktop picker + real STUNT chip-click run to the horn sheet (NEW RECORD 564), pause-card rulebook paging mid-run, re-probed picker walk (functional, ▼ walks backward by convention), rematch-from-sheet, phone portrait/landscape on real CDP touch incl. STUNT chip tap; found 1 — STUNT invisible in the in-game rulebook (registry text), built this session"
   },
   "DoubleDragon": {
-    "last": "2026-12-24T01:25:00Z",
+    "last": "2026-12-24T03:17:40Z",
     "found": 0,
-    "note": "scout round 21 (#10548, slot e): 150s mash-run on real keys (street four waves + champion, site, factory, hideout pair; pickups rock/bird/dynamite/whip/stick; score delta; roster signatures linda/roper/jeff/twins/abobo; ropes cut with held punches marian=free) + phone 390x844 and 844x390 on real CDP touch (tap-to-start, d-pad hold-walk, PUNCH/KICK/JUMP chips, tip strip in pad wording) + zero page errors on six legs; found 0 — setup() fixture accumulation and the tick-0 empty street (curtain law 24/40) ruled out as fixture/law, mid-demo brother order ruled out as dragonBrain footwork",
+    "note": "scout round 22 (#10589, slot b): 100s mash-run on real keys (street waves 0-3 + natural stage-2 advance at 50s; warps site/factory/hideout; closers foreman/vance-flung/duel/mibobo/willy under the BOSS pip bar with the magazine; ropes scene with CUT HER LOOSE and the waiting pose before it; ending tableau; Loop-2 tag) + 2P desktop keyboard seat (first WASD/FGV input takes the red seat, V jumps, nine idle seconds hand it back to the CPU) + phone 390x844 and 844x390 on real CDP touch (tap-to-start seats, pad shows in both orientations); found 0 - setup() closer fixture resets are round 21's DEV-only fixture law, portrait letterbox is the sanctioned fit (#10073/#10367), solo game-over is pinned by ddragoncheck's own legs",
     "issues": [
       "#10275",
       "#10014",
@@ -100,7 +100,8 @@
       "#10324",
       "#10367",
       "#10434",
-      "#10548"
+      "#10548",
+      "#10589"
     ]
   },
   "Emberwood": {
