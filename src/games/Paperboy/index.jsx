@@ -44,6 +44,11 @@ const Z = 1.05                 // lateral px per sim unit at the boy
 // and stop at R=26 rather than spilling dust out to the edge.
 const HALO_R = 26
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+
+// #10856 gap 4: the junction banner's life — 14 ticks sliding in, a hold,
+// 14 sliding out. The street swaps palette the instant the sim loads the
+// next stage; the banner is the beat that lands the swap.
+const BANNER_LIFE = 88
 const haloCache = {}
 const sunHalo = (col) => {
     if (haloCache[col]) return haloCache[col]
@@ -184,6 +189,13 @@ const PaperboyGame = () => {
         // wind — the speed bus with headroom — is the swell lever). Ticks
         // remaining; 0 = off. Shell state only, never enters gs (#2863).
         let winClose = 0
+        // #10856 gap 4: the junction reveal. stageclear used to be a sweep +
+        // a toast while the street cut from day to dusk underneath it — no
+        // reveal at all. Now a newspaper headline banner rides across the
+        // road for the swap: "NEW PAPER" over the new street's name. Ticks
+        // remaining; 0 = off. Shell state only, never enters gs (#2863), and
+        // it holds on pause like the toast does.
+        let banner = 0, bannerName = '', bannerFoot = ''
         const wind = () => {
             const sc = screenRef.current
             if (sc === 'over') return // the sweeps own the beat
@@ -268,7 +280,16 @@ const PaperboyGame = () => {
                 else if (e.type === 'lunge') audioController.playTone(220, 0.08, 'sawtooth', 0.03)
                 else if (e.type === 'stageclear') {
                     audioController.playSweep(400, 1300, 0.5, 'square', 0.07)
-                    say(`${STAGES[e.si].name} COMPLETE +${e.bonus}${e.perfect ? ' — PERFECT ROUTE' : ''}`)
+                    // #10856 gap 4: the headline banner rides the palette swap
+                    // instead of the toast — the retired street's name and the
+                    // bonus become the banner's foot lines, the new street's
+                    // name is the announcement. The final stageclear is the
+                    // win's close (#10856 gap 2) — it gets no banner.
+                    if (e.si + 1 < STAGES.length) {
+                        bannerName = STAGES[e.si + 1].name
+                        bannerFoot = `${STAGES[e.si].name} COMPLETE · +${e.bonus}${e.perfect ? ' · PERFECT ROUTE' : ''}`
+                        banner = BANNER_LIFE
+                    }
                 } else if (e.type === 'win') {
                     // #10856 gap 2: on the player's route the win is a close —
                     // the bed carries, the wind swells, the fanfare lands. The
@@ -824,6 +845,47 @@ const PaperboyGame = () => {
                 ctx.fillRect(cx - 12 * k, cy - 1 * k, 5 * k, 2 * k)
                 ctx.fillRect(cx + 7 * k, cy - 1 * k, 5 * k, 2 * k)
             }
+            drawBanner() // #10856 gap 4: the headline rides over everything — it IS the reveal
+        }
+
+        // #10856 gap 4: the junction banner — an original headline strip that
+        // rides in from the left, holds over the swapped street, and rides out
+        // to the right. Paper stock, ink rules, monospace masthead: the game's
+        // own voice, drawn last so the day/dusk/night swap reads as a beat
+        // instead of a cut. Same deferred-definition shape as drawBoy: paint()
+        // only runs from frame(), after the effect body has initialized this.
+        const drawBanner = () => {
+            if (banner <= 0) return
+            const t = BANNER_LIFE - banner             // elapsed ticks
+            if (t >= 86) return                        // already off the right edge
+            let dx = 0
+            if (t < 14) { const p = 1 - t / 14; dx = -W * p * p }         // slide in, easing out of the edge
+            else if (t >= 72) { const p = (t - 72) / 14; dx = W * p * p } // slide out, easing into the edge
+            const y = 94, h = 44
+            ctx.save()
+            ctx.translate(dx, 0)
+            ctx.fillStyle = 'rgba(16,20,28,0.35)'      // drop shadow under the strip
+            ctx.fillRect(0, y + 3, W, h)
+            ctx.fillStyle = '#f5f2e8'                  // paper stock
+            ctx.fillRect(0, y, W, h)
+            ctx.fillStyle = '#1a1a1a'                  // masthead rules, top and bottom
+            ctx.fillRect(0, y, W, 2)
+            ctx.fillRect(0, y + h - 2, W, 2)
+            ctx.fillStyle = 'rgba(26,26,26,0.45)'     // hairline under the top rule
+            ctx.fillRect(0, y + 4, W, 1)
+            ctx.fillStyle = 'rgba(26,26,26,0.3)'      // fold ticks near both ends
+            ctx.fillRect(7, y + 8, 1, h - 16)
+            ctx.fillRect(W - 8, y + 8, 1, h - 16)
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+            ctx.fillStyle = '#1a1a1a'
+            ctx.font = 'bold 15px monospace'
+            ctx.fillText('NEW PAPER', W / 2, y + 18)
+            ctx.fillStyle = '#4a463c'                 // faded ink for the foot lines
+            ctx.font = 'bold 8px monospace'
+            ctx.fillText(bannerName, W / 2, y + 30)
+            ctx.font = 'bold 7px monospace'
+            ctx.fillText(bannerFoot, W / 2, y + 38)
+            ctx.restore()
         }
 
         // The original rides from BEHIND: one wheel, the rider's back, the
@@ -981,6 +1043,7 @@ const PaperboyGame = () => {
                     while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS }
                 }
             }
+            if (banner > 0 && !pausedRef.current) banner -= 1 // #10856 gap 4: the banner holds on pause, like the toast
             close() // #10856 gap 2: the win carry ticks before the beds — the swell owns the frame
             music() // #10840 the bed follows the screen, the stage and the pause — every frame
             wind() // #10856 the wind follows the pedal — every frame, same cadence
