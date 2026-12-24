@@ -859,6 +859,33 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 23 (2026-12-24, scout #7294, slot c, played as a player) — every
+  surface a player touches played; no new player-visible delta. Found: 0.**
+  Desktop 1280×720 on real keys: the attract cycle with the demo's score
+  climbing on its own, the #2891 movie through its `MARIAN TAKEN!` beat, then
+  a blind mash-run of the whole commission — street waves 0-3 and the
+  champion, the site (a life spent to a grab, another to the meter), the
+  factory (the stick lost on the death, as the cabinet's law says), the
+  hideout with the duel answered and the yard's cast cleared, Marian met tied
+  at the yard's end, the ending tableau and the Loop-2 tag with the score
+  carried (25 150); the pause card; a knife taken up and thrown live with the
+  projectile riding its lane. The CPU seat walked every stage and never lost
+  a life, and cut the ropes on the either-dragon law a moment after the
+  human seat's held punches had not landed. Phone 390×844 AND 844×390 on real
+  CDP touch: tap-to-start seated both orientations (the band published 212px
+  portrait, 0px landscape), the d-pad hold-walk moved the street (x 94→312),
+  the PUNCH / KICK / JUMP chips actuated with the score and states riding,
+  zero page errors on every leg. Ruled out this round, not gaps: the
+  first-timer strip reading `ARROWS WALK Z PUNCH X KICK SPACE JUMP` on the
+  phone leg was THIS DRIVER'S artifact — CDP-injected touch without
+  page-level touch emulation leaves `IS_TOUCH` (#7365 item 4) false at module
+  load, and a real touch device gets the pad-wording strip rounds 20-22
+  measured; the ropes not cutting under 60 s of held punches was
+  `rescueReady`'s yard-clear gate (`enemies.length === 0`) plus the round-20
+  `warp:'marian'` fixture mis-stage, with the CPU seat cutting her free
+  moments later; the portrait dead band above the field is the #9218 pin
+  (round 2 ruled it by design).
+
 - **Round 22 (2026-12-24, scout #7294, slot b, played as a player) — every
   surface a player touches played; no new player-visible delta. Found: 0.**
   Desktop 1280×720 on real keys: the attract cycle, the #2891 movie, a 100 s
