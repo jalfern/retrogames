@@ -1194,6 +1194,20 @@ function hotGuns(gs, e) {
     return !!(gs.p1 && gs.p1.hot && e.on === 'p1')
 }
 
+// #10609 (scout round 28) — the arrival law. Every dreadnought spawns off the
+// right edge (+150/+170) and slides in at 0.9 px/tick, and each of their fight
+// clocks used to count from spawn: Phase-1's first maw gape opened at tick 140
+// while the hull was still a silhouette off-screen (the gape window closed at
+// ~320, the hull arrived at ~333 — the signature fight could be WON, or lost to
+// the hull's guns, before the player ever saw it), Phase-2's first vent gaped
+// at 130 against a ~267-tick arrival, and the tank's first volley at 180
+// against ~233. Each clock below now counts only once the hull's face is in
+// frame — the hull arrives, THEN it fights. The walk/stomp clocks keep running
+// always (the approach is the drama); only the windows wait.
+const p1Awake = (gs) => !!gs.p1 && gs.p1.dyingT <= 0 && gs.p1.x - gs.camX <= W - 40
+const p2Awake = (gs) => !!gs.p2 && gs.p2.dyingT <= 0 && gs.p2.x - gs.camX <= W - 70
+const dkAwake = (gs) => !!gs.dobk && gs.dobk.dyingT <= 0 && gs.dobk.x - gs.camX <= W - 60
+
 function startPhase1(gs) {
     gs.camLock = true
     // the dreadnought's arrival clears the field: stray hull-plates and their
@@ -1279,6 +1293,9 @@ function fireSalvo(gs, ci) {
 }
 
 function vent(core, gs, ci) {
+    // #10609 arrival law: the vents count only once the core column (the face
+    // + 60) is in frame — the first gape used to open off the right edge.
+    if (!p2Awake(gs)) return
     core.mouthT -= core.enraged ? 2 : 1
     if (core.mouthT <= 0) {
         if (core.mouth === 'closed') { core.mouth = 'opening'; core.mouthT = 30; gs.events.push('p2open') }
@@ -1675,14 +1692,18 @@ function beyondBeat(gs, dk) {
     if (dk.flashT > 0) dk.flashT -= 1
     const hot = dk.hp <= dk.max / 2
     if (hot && !dk.raged) { dk.raged = 1; gs.events.push('beyondrage') }
-    dk.mouthT -= 1
-    if (dk.mouthT <= 0) {
-        if (dk.mouth === 'closed') { dk.mouth = 'opening'; dk.mouthT = 26; gs.events.push('dobkopen') }
-        else if (dk.mouth === 'opening') { dk.mouth = 'open'; dk.mouthT = hot ? DOBK_BEYOND.openTFast : DOBK_BEYOND.openT; fireBeyond(gs, dk.verb, hot) }
-        else if (dk.mouth === 'open') { dk.mouth = 'closing'; dk.mouthT = 18; gs.events.push('dobkshut') }
-        else {
-            dk.mouth = 'closed'; dk.mouthT = hot ? DOBK_BEYOND.restTFast : DOBK_BEYOND.restT
-            dk.verb = BEYOND_ROT[dk.beats % 3]; dk.beats += 1 // the rotation turns; no rng
+    // #10609 arrival law: the throat's volley clock waits for the walk-in —
+    // the first volley used to land while the tank was still off the edge.
+    if (dkAwake(gs)) {
+        dk.mouthT -= 1
+        if (dk.mouthT <= 0) {
+            if (dk.mouth === 'closed') { dk.mouth = 'opening'; dk.mouthT = 26; gs.events.push('dobkopen') }
+            else if (dk.mouth === 'opening') { dk.mouth = 'open'; dk.mouthT = hot ? DOBK_BEYOND.openTFast : DOBK_BEYOND.openT; fireBeyond(gs, dk.verb, hot) }
+            else if (dk.mouth === 'open') { dk.mouth = 'closing'; dk.mouthT = 18; gs.events.push('dobkshut') }
+            else {
+                dk.mouth = 'closed'; dk.mouthT = hot ? DOBK_BEYOND.restTFast : DOBK_BEYOND.restT
+                dk.verb = BEYOND_ROT[dk.beats % 3]; dk.beats += 1 // the rotation turns; no rng
+            }
         }
     }
 }
@@ -2333,12 +2354,17 @@ function runWorld(gs, pad, frozen, pad2) {
             gs.events.push('hotspeed')
         }
         // maw cycle: closed -> opening -> open -> closing
-        p1.mouthT -= p1.hot ? 2 : 1
-        if (p1.mouthT <= 0) {
-            if (p1.mouth === 'closed') { p1.mouth = 'opening'; p1.mouthT = 30; gs.events.push('mawopen') }
-            else if (p1.mouth === 'opening') { p1.mouth = 'open'; p1.mouthT = 110 }
-            else if (p1.mouth === 'open') { p1.mouth = 'closing'; p1.mouthT = 30 }
-            else { p1.mouth = 'closed'; p1.mouthT = 170 + Math.floor(rng(gs) * 60); gs.events.push('mawshut') }
+        // (#10609 arrival law: the cycle counts only once the hull's face —
+        // the maw column at +2 — is in frame; the first gape used to open
+        // off-screen, so the fight could be won before it was ever seen)
+        if (p1Awake(gs)) {
+            p1.mouthT -= p1.hot ? 2 : 1
+            if (p1.mouthT <= 0) {
+                if (p1.mouth === 'closed') { p1.mouth = 'opening'; p1.mouthT = 30; gs.events.push('mawopen') }
+                else if (p1.mouth === 'opening') { p1.mouth = 'open'; p1.mouthT = 110 }
+                else if (p1.mouth === 'open') { p1.mouth = 'closing'; p1.mouthT = 30 }
+                else { p1.mouth = 'closed'; p1.mouthT = 170 + Math.floor(rng(gs) * 60); gs.events.push('mawshut') }
+            }
         }
     } else if (p1 && p1.dyingT > 0) {
         p1.dyingT -= 1
@@ -2440,12 +2466,16 @@ function runWorld(gs, pad, frozen, pad2) {
             // chain taut and high (the telegraph), crack slashes it to the
             // impact column, the impact looses the spray, set drapes it home.
             // The mass beyond has no tail and never whips; the wreck is still.
-            dk.whipT -= 1
-            if (dk.whipT <= 0) {
-                if (!dk.whip) { dk.whip = 'rear'; dk.whipT = DOBK.whipRear; gs.events.push('dobkrear') }
-                else if (dk.whip === 'rear') { dk.whip = 'crack'; dk.whipT = DOBK.whipCrack; gs.events.push('dobkcrack') }
-                else if (dk.whip === 'crack') { fireDobkWhip(gs); dk.whip = 'set'; dk.whipT = DOBK.whipSet }
-                else { dk.whip = null; dk.whipT = DOBK.whipRest + ((gs.tick * 13) % 90) }
+            // #10609 arrival law: the tail's clock waits for the walk-in too —
+            // the first rear used to cock while the tank was off the edge.
+            if (dkAwake(gs)) {
+                dk.whipT -= 1
+                if (dk.whipT <= 0) {
+                    if (!dk.whip) { dk.whip = 'rear'; dk.whipT = DOBK.whipRear; gs.events.push('dobkrear') }
+                    else if (dk.whip === 'rear') { dk.whip = 'crack'; dk.whipT = DOBK.whipCrack; gs.events.push('dobkcrack') }
+                    else if (dk.whip === 'crack') { fireDobkWhip(gs); dk.whip = 'set'; dk.whipT = DOBK.whipSet }
+                    else { dk.whip = null; dk.whipT = DOBK.whipRest + ((gs.tick * 13) % 90) }
+                }
             }
         }
     } else if (dk && dk.dyingT > 0) {

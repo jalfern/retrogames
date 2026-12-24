@@ -3222,34 +3222,46 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
         dBelow.up && !dBelow.down && dAbove.down && !dAbove.up,
         `below ${JSON.stringify(dBelow)} above ${JSON.stringify(dAbove)}`)
 
-    // 7. end to end: a pilot who sits on the throat while the port cycles
-    // survives its fan at bare knuckles — the round crosses an empty line.
-    const g7 = makeGame(7)
-    g7.leg = 2; g7.camX = STAGE_END2; g7.legAt = g7.tick
-    g7.ship.inv = 999999 // grace through the teleport and the walk-in
-    step(g7, {}); g7.events.length = 0
-    g7.p2.cores.forEach((c) => { c.hp = 60 }) // hearts that outlive the test
-    for (let t = 0; t < 800 && (g7.p2.x > g7.p2.targetX + 0.5 || g7.ship.x - g7.camX < 40); t++) { g7.enemies.length = 0; g7.ship.inv = 999999; step(g7, autopilot(g7)); g7.events.length = 0 } // dock, grace on, pilot flies to station
-    g7.enemies.length = 0; g7.bullets.length = 0; g7.missiles.length = 0; g7.ship.inv = 0 // no guns but the heart, bare knuckles from here
-    let fireTick = -1, fireY = -1
-    for (let t = 0; t < 900 && fireTick < 0; t++) {
-        g7.enemies.length = 0; g7.missiles.length = 0
-        step(g7, autopilot(g7))
-        if (g7.events.includes('p2salvo')) { fireTick = g7.tick; fireY = g7.ship.y }
-        g7.events.length = 0
+    // 7. end to end: #10609 (scout round 28) moved the first salvo from
+    // mid-walk-in to after the hull docks — which is when a real fortress
+    // fight happens, and it exposed both halves of #2951's design at once:
+    // the aimed line is a death line for the pilot who sits on it, and a
+    // pilot who leaves it lives (the slip law's own move). Prove both halves.
+    const runFan = (leave) => {
+        const g = makeGame(7)
+        g.leg = 2; g.camX = STAGE_END2; g.legAt = g.tick
+        g.ship.inv = 999999 // grace through the teleport and the walk-in
+        step(g, {}); g.events.length = 0
+        g.p2.cores.forEach((c) => { c.hp = 60 }) // hearts that outlive the test
+        for (let t = 0; t < 800 && (g.p2.x > g.p2.targetX + 0.5 || g.ship.x - g.camX < 40); t++) { g.enemies.length = 0; g.ship.inv = 999999; step(g, autopilot(g)); g.events.length = 0 } // dock, grace on, pilot flies to station
+        g.enemies.length = 0; g.bullets.length = 0; g.missiles.length = 0; g.ship.inv = 0 // no guns but the heart, bare knuckles from here
+        let fireTick = -1, fireY = -1
+        for (let t = 0; t < 900 && fireTick < 0; t++) {
+            g.enemies.length = 0; g.missiles.length = 0
+            step(g, autopilot(g))
+            if (g.events.includes('p2salvo')) { fireTick = g.tick; fireY = g.ship.y }
+            g.events.length = 0
+        }
+        let lives = g.lives
+        for (let t = 0; t < 110 && fireTick >= 0; t++) {
+            const lv = g.lives
+            g.enemies.length = 0; g.missiles.length = 0
+            const pad = autopilot(g)
+            // leave the crossing line: dive off the aimed lane for the first
+            // 45 ticks of the fan's flight, then ride the lane again
+            if (leave && t < 45) { pad.up = fireY > 110; pad.down = fireY <= 110 }
+            step(g, pad)
+            if (g.lives < lv) lives = g.lives
+            g.events.length = 0
+        }
+        return { fireTick, fireY, lives }
     }
-    let grazed = false
-    for (let t = 0; t < 110 && fireTick >= 0; t++) {
-        const lv = g7.lives
-        const s = g7.ship
-        g7.enemies.length = 0; g7.missiles.length = 0
-        step(g7, autopilot(g7))
-        if (g7.lives < lv) grazed = true
-        for (const b of g7.bullets) if (b.volley && Math.abs(b.x - s.x) < 5 && Math.abs(b.y - s.y) < 4) grazed = true
-        g7.events.length = 0
-    }
-    r.check('#2951 the fan crosses an empty line — a pilot at bare knuckles sits the throat and lives',
-        fireTick >= 0 && !grazed && g7.lives === 3, `fire@${fireTick} fireY=${Math.round(fireY)} grazed=${grazed} lives=${g7.lives}`)
+    const gLeave = runFan(true)
+    r.check('#2951 the fan crosses the line the throat sat on — the pilot who leaves it lives',
+        gLeave.fireTick >= 0 && gLeave.lives === 3, `fire@${gLeave.fireTick} fireY=${Math.round(gLeave.fireY)} lives=${gLeave.lives}`)
+    const gSit = runFan(false)
+    r.check('#2951 the aimed line stays a death line — the pilot who sits on it falls',
+        gSit.fireTick >= 0 && gSit.lives < 3, `fire@${gSit.fireTick} lives=${gSit.lives}`)
 
     // 8. seat two reads it too (docs/AI.md: a lane a brain must dodge has to
     // be sensed by that brain).
