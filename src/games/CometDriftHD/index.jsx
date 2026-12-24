@@ -1006,6 +1006,16 @@ export default function CometDriftHD() {
         const tmpR = new THREE.Vector3()
         const sightRc = new THREE.Raycaster() // #10580: the sightline law's probe
         const sightDir = new THREE.Vector3()
+        // #10604 scout round 15: the frame-coverage fan — centre plus four
+        // quadrants. The segment law keys on the eye-to-kart line alone and
+        // two off-course poses still bury the frame: the point-blank stall
+        // (kart pinned against the slab, so its face sits inside the far
+        // margin) and the half-frame slab (wall/plateau fills one half while
+        // the kart line clears it). Five rays name the slabs the eye looks
+        // THROUGH at close range; the gates sample the frame, not a line.
+        const FAN_NDC = [{ x: 0, y: 0 }, { x: -0.55, y: 0.35 }, { x: 0.55, y: 0.35 }, { x: -0.55, y: -0.35 }, { x: 0.55, y: -0.35 }]
+        const fanRc = new THREE.Raycaster()
+        fanRc.far = 30
         const UP = new THREE.Vector3(0, 1, 0)
 
         let raf = 0; let acc = 0; let last = performance.now()
@@ -1619,11 +1629,28 @@ export default function CometDriftHD() {
                     sightDir.divideScalar(kartDist)
                     sightRc.set(camera.position, sightDir)
                     sightRc.far = kartDist - 0.9
+                    for (let i = 0; i < FAN_NDC.length; i++) fanRc.setFromCamera(FAN_NDC[i], camera)
                     for (const m of landmarkSight) {
                         // terrain skips the bbox-inside test (its bbox is the
                         // whole runoff); a small slab the eye sits inside culls.
                         const inside = !m.userData.sightTerrain && m.userData.sightBox.containsPoint(camera.position)
-                        m.visible = !inside && sightRc.intersectObject(m, false).length === 0
+                        const seg = sightRc.intersectObject(m, false).length > 0
+                        // #10604: the fan half. A mesh the kart RIDES (its
+                        // wheels stand in the mesh's height band — the runoff
+                        // shelf under the kart) never culls by the fan: the
+                        // eye looks down past the surface the kart stands on
+                        // and popping it would float the kart over a hole.
+                        // A slab the eye looks through while the kart hangs
+                        // beside or below it culls, so the frame keeps kart
+                        // and road instead of half a cliff.
+                        const b = m.userData.sightBox
+                        const rides = !!b && kx >= b.min.x && kx <= b.max.x && kz >= b.min.z && kz <= b.max.z
+                            && ky >= b.min.y - 1.5 && ky <= b.max.y + 1.5
+                        let hit = seg
+                        if (!hit && !rides) {
+                            for (let i = 0; i < FAN_NDC.length && !hit; i++) hit = fanRc.intersectObject(m, false).length > 0
+                        }
+                        m.visible = !inside && !hit
                     }
                 } else {
                     for (const m of landmarkSight) m.visible = true

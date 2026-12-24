@@ -33,6 +33,7 @@ const MUTATE_CULL = args.includes('--mutate-cull')
 const MUTATE_LANDMARK = args.includes('--mutate-landmark')
 const MUTATE_TRACKCULL = args.includes('--mutate-trackcull')
 const MUTATE_SIGHT = args.includes('--mutate-sight')
+const MUTATE_FAN = args.includes('--mutate-fan')
 const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
@@ -167,7 +168,7 @@ if (MUTATE_TRACKCULL) {
 // MUST report a FAIL (the pre-fix build WAS this mutant: the runoff wall/plateau
 // and the arch rode with no law, and a stall in the run-off by the line seated
 // the eye against one slab of rock).
-const SIGHT_L = 'm.visible = !inside && sightRc.intersectObject(m, false).length === 0'
+const SIGHT_L = 'm.visible = !inside && !hit'
 let sightmutat = false
 if (MUTATE_SIGHT) {
     const ssrc = readFileSync(SHARD, 'utf8')
@@ -179,6 +180,27 @@ if (MUTATE_SIGHT) {
         if (sightmutat) {
             pull(SHARD)
             console.log('  ..    sightline mutation restored')
+        }
+    })
+}
+// #10604: the frame-coverage fan — kill the fan branch and the sandbank
+// burial gate MUST report a FAIL. The segment law alone leaves the run-off
+// wall/plateau ribbon point-blank in frame at the seated stall (the eye and
+// the kart sit at the same lateral, the segment runs PARALLEL to the wall and
+// never crosses it): the scout's burial was segment-proof. The fan is the
+// half that culls what the eye looks THROUGH, so killing it reddens the gate.
+const FAN_L = 'if (!hit && !rides) {'
+let fanmutat = false
+if (MUTATE_FAN) {
+    const fsrc = readFileSync(SHARD, 'utf8')
+    if (!fsrc.includes(FAN_L)) { console.error('MUTATE_FAN: fan branch not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, fsrc.replace(FAN_L, 'if (false) {'))
+    fanmutat = true
+    console.log('  ..    mutated: the fan branch is dead — the sandbank burial gate MUST report a FAIL')
+    process.on('exit', () => {
+        if (fanmutat) {
+            pull(SHARD)
+            console.log('  ..    fan mutation restored')
         }
     })
 }
@@ -3774,6 +3796,58 @@ if (!SKIP_BROWSER) {
         ok(line.sights.every((s) => s.vis), `the line pose pops nothing — every arch slab stays visible on the road at the line (${line.sights.filter((s) => !s.vis).map((s) => s.name).join(',') || 'all visible'})`)
     } finally {
         await bSG.close()
+    }
+
+    // #10604 scout round 15: the sandbank burial — the segment law's two
+    // holes. At the seated run-off stall the eye trails 273px behind at the
+    // SAME lateral as the kart, so the eye-to-kart segment runs PARALLEL to
+    // the wall/plateau ribbon and never crosses it: the slab filling the
+    // frame at point-blank survives the segment (measured on the scout's
+    // stall: wallR@3u visible with the kart against it — a half-frame of
+    // rock, the kart behind it). The frame-coverage fan culls what the eye
+    // looks THROUGH instead: five NDC rays (centre + four quadrants) name the
+    // slabs, and the rides guard spares the surface the kart stands on. The
+    // seat is #8285's cullSeat (sandbank, grandstand side) — deterministic,
+    // and the scout's probe measured the fan culled wallR+plateauR there
+    // with the kart in frame. --mutate-fan kills the fan branch and this
+    // gate reddens: the segment alone is segment-proof against this seat.
+    const bSB = await launch()
+    try {
+        const pageSB = await openGame(bSB, { url: URL, viewport: { width: 640, height: 360 }, hook: '__cometHDTest', wait: 500 })
+        await pageSB.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        for (let i = 0; i < 4; i++) {
+            if ((await pageSB.evaluate(() => window.__cometHDTest.course())) === 'sandbank') break
+            await pageSB.keyboard.press('ArrowRight')
+            await pageSB.waitForTimeout(200)
+        }
+        await pageSB.keyboard.press('Space')
+        await pageSB.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 12000 })
+        await pageSB.waitForFunction(() => window.__cometHDTest.probe().phase !== 'count', null, { timeout: 12000 })
+        // the line pose: on the grid the law is gated off the run-off band,
+        // so every sight slab stays visible — the fix never pops on the road.
+        const lineSights = await pageSB.evaluate(() => window.__cometHDTest.landmarkSight())
+        ok(lineSights.length >= 4 && lineSights.every((s) => s.vis),
+            `the line pose pops nothing — all ${lineSights.length} sight slabs stay visible on the road (${lineSights.filter((s) => !s.vis).map((s) => s.name).join(',') || 'all visible'})`)
+        // the burial seat: the run-off stall beside the grandstand
+        const sbSeat = await pageSB.evaluate(() => window.__cometHDTest.cullSeat())
+        ok(sbSeat && sbSeat.ok, `the sandbank run-off seat solves (${sbSeat && sbSeat.ok ? `${sbSeat.id} side ${sbSeat.side}` : JSON.stringify(sbSeat)})`)
+        await pageSB.waitForTimeout(900)
+        const sb = await pageSB.evaluate(() => {
+            const t = window.__cometHDTest
+            const rays = [[0, 0], [-0.55, 0.35], [0.55, 0.35], [-0.55, -0.35], [0.55, -0.35]]
+            const SIGHT = /^(wall|plateau)[LR]$/
+            return {
+                sights: t.landmarkSight(), ndc: t.kartNdc(),
+                near: rays.flatMap(([x, y]) => t.rayAt(x, y))
+                    .filter((h) => h.vis && h.dist < 6 && SIGHT.test(h.chain.split('/').pop())),
+            }
+        })
+        const sbCulled = sb.sights.filter((s) => !s.vis)
+        ok(sbCulled.length > 0, `the seated run-off stall culls its occluders (${sbCulled.map((s) => s.name).join(',') || 'none hidden'})`)
+        ok(Math.abs(sb.ndc.x) < 1 && Math.abs(sb.ndc.y) < 1, `the kart stays in frame at the burial seat (ndc ${sb.ndc.x},${sb.ndc.y})`)
+        ok(sb.near.length === 0, `no sight slab sits point-blank in frame at the burial seat (${sb.near.map((h) => `${h.chain.split('/').pop()}@${h.dist}`).join(',') || 'frame clear'})`)
+    } finally {
+        await bSB.close()
     }
 
     // #8047: the title rides a clean demo race — the four instrument rects are
