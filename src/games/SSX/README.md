@@ -804,6 +804,43 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10689 round 23 (forge slot d, 2026-12-24) — played: the desktop
+### cabinet at FULL quality (1280×720: attract, select, the warmup verbs on
+### real keys, a complete HEAT 1 won P1 — 19 tricks, chain x3, the OVER
+### economy cycling through boost, places 3→2→1, the standings interlude)
+### AND the owed phone run legs (390×844 portrait: tap-to-start → card tap →
+### the full pad → stick-burst steering into a ridden heat; 844×390 landscape
+### taste leg) — found: 1, built this session. Zero page errors on every leg.
+
+**New gap, closed this session — the pack was physical but passive: no swing.**
+The original SSX (EA Canada, 2000) is sold on slamming opponents out of the
+race — MobyGames' own line — and its riders swing: a well-timed right-stick
+punch knocks a rival off their board (Edge's interview; Eurogamer's "Road
+Rash-style jolts"). Our field rode the original's contact law (boards shove,
+#8455/#10232) but nothing let a player strike back: no key, no pad chip, no
+control line, no event — a player racing the field could only watch rivals
+pass. Built: `punchPass` (sim.js) — `inp.punchTap` (the #9829 tap-count law),
+one committed swing per tap (100-tick cooldown; a whiff costs the same as a
+hit), and the nearest grounded rival inside the arm's reach (1.8 m
+longitudinal / 1.3 m lateral — wider than the board overlap, because an arm
+outswings a board) goes over the bars through the very `crash()` a bail uses,
+so the tumble, the spray, the meter dump and the recovery ride existing law.
+Reads: KeyP on the keyboard, PUNCH on the full pad's empty L2 shoulder and on
+the stick/tilt chip rows; a thud + spray burst + camera kick + `PUNCH · <name>
+DOWN` pop. The planner is cold (it never emits punchTap — the #3901 manual
+law): the CPU line, the attract demo and every WATCH replay stay
+byte-identical — pinned by six ssxcheck gates (clean swing, reach inside /
+outside, whiff commits, airborne and down cannot swing, two blind tournaments
+with zero punch events), mutation-proven (punchS 0.1 turns two legs red).
+
+Noted, not shipped: the couch seat-2 keyboard carries no punch key yet (the
+swing rides seat 1's hand; a P2 key on the left half is the follow-up); the
+phone run leg rode rough (four crashes, P6 by the heat's end) on this
+driver's stick-burst steering — the pad answers touch (tricks bank, places
+move, zero errors on both orientations) but a thumb-held stick, not a 320 ms
+burst, is the line a phone player actually has. Logged as a driver lesson,
+not a gap.
+
 ### Scout #10660 round 22 (forge slot c, 2026-12-24) — played: the whole
 ### tournament on desktop (1280×720), and attract + select on phone
 ### (390×844) — the phone run leg was driver-void this session — attract,
