@@ -5166,3 +5166,40 @@ Ruled out this round (do not re-hunt):
 - Rounds 12–15's ruled-out lists stand (off-frame hull mid-trick, `done:
   false` on long drives, the desktop touch pad, `paused screen: play`, the
   ▼ walk convention, the horn-sheet re-seat).
+
+## Honest gaps — scout round 17, slot d (#10663, 2026-12-24)
+
+Played as a player again on the modes round 16 did not tour, real keys,
+real clicks and real CDP touch, zero pageerrors on every leg: desktop
+1280×720 — attract dwell (the demo hull auto-drives, the copy cycles),
+the picker walked with real ▼/▲, a real-key throttle leg, a finished race
+to the finish card, and the finish card's own keys; phone 390×844 — the
+2×2 picker grid (#9848), tap-start into STUNT and into TIME TRIAL, the
+pad on the water, both sims running. The desktop STUNT-horn and TIME-
+TRIAL full runs ride tidaldrive's #10438/#6846 contract legs (green with
+this slice); this round's own STUNT attempt started a BAY SERIES race
+instead — the driver walked ▼ three stops expecting the forward order and
+landed on the backwards one, the same misread rounds 12's first driver
+wrote down.
+
+1. **THE FINISH CARD'S ◀ ▶ WERE THE DEAD KEYS #9267 THOUGHT IT KILLED.**
+   On a plain RACE / TIME TRIAL / STUNT finish card, ◀ and ▶ fell through
+   the `attract || over` key block into the bay-pick law and silently
+   rerolled the preview sim under the still-up card — measured: `gs.t`
+   74.27 → 0.7 with the screen staying `over`. The player pressed ◀ (the
+   universal back) and the screen did nothing. #9267's own comment on the
+   handler — "the finish card was a one-way door — every key but ◀ ▶ raced
+   again and these were dead … Back out to the bay instead" — only ever
+   wired Escape and Backquote to `endToMenu`. **BUILT (#10663):** ◀ ▶ on
+   a plain over card now open the same bay door as Escape; the bay-pick
+   block is gated to the attract screen so a finished card can never
+   reach it. The series sheet keeps its intentional ◀ ▶ death (the GP
+   fixes the bays) and a live room keeps the room's law. `tidaldrive`
+   carries the leg — finish a race, press ◀, the card must fall to the
+   picker — and it fails on the old code: the card stayed.
+
+- Rounds 12–16's ruled-out lists stand (off-frame hull mid-trick, `done:
+  false` on long drives, the desktop touch pad, `paused screen: play`, the
+  ▼ walk convention — re-walked this round and reaffirmed: a direction
+  convention, measured and documented, not dropped keys — the horn-sheet
+  re-seat, the STUNT-Enter anomaly, the dead-season ref leak #10610).

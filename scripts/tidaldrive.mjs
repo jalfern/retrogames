@@ -395,6 +395,25 @@ try {
     const restarted = await page.evaluate(() => window.__tidalTest.probe())
     ok('over → any key restarts', over === 'over' && restarted.screen === 'play', `over=${over} now=${restarted.screen}`)
 
+    // #10663 round 17 — #9267's law, finished: on a PLAIN finish card ◀ ▶
+    // back out to the bay (the same door Escape/Backquote open). Before the
+    // fix they fell through to the bay-pick law and silently rerolled the
+    // preview sim under the still-up card. This leg fails on the old code:
+    // the card stayed up. Finishes the restarted race on the autopilot.
+    {
+        for (let i = 0; i < 40; i++) {
+            const s = await page.evaluate(() => window.__tidalTest.probe().screen)
+            if (s === 'over') break
+            await page.evaluate(() => window.__tidalTest.autoDrive(600))
+            await wait(120)
+        }
+        const card = await page.evaluate(() => window.__tidalTest.probe().screen)
+        await page.keyboard.press('ArrowLeft')
+        await wait(400)
+        const backed = await page.evaluate(() => window.__tidalTest.probe().screen)
+        ok('over card: ◀ backs out to the bay (#9267 law)', card === 'over' && backed === 'attract', `card=${card} now=${backed}`)
+    }
+
     // #6168 BAY SERIES — a full 4-race season in the browser. Real keys pick
     // the mode, the bay and every start; the game's OWN autopilot fast-forwards
     // each race; THE CUT (slice 2) must land at the season midpoint; the
