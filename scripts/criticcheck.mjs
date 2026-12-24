@@ -469,6 +469,15 @@ function sectionA() {
     ok(zeroCallRecord(dir, `${rel}/verdict-art.json`, artSha), 'zeroCallRecord: a zero-call record (33 calls / 33 errors) is proven an artifact (#8462)')
     ok(!zeroCallRecord(dir, `${rel}/verdict-ok.json`, okSha), 'zeroCallRecord: a healthy record (0 errors) is not an artifact — it still gates')
     ok(!zeroCallRecord(dir, `${rel}/verdict-bar.json`, barSha), 'zeroCallRecord: a #8294 barReject record makes no calls BY LAW — never an artifact')
+    // #10733: the judge cache (#10490) — a cache-hot fire rendered judgment
+    // from real cached answers, so the store side reads the fire side's
+    // rendered bar (critic.mjs), not #8462's calls-only law.
+    const hotSha = write('verdict-hot.json', { stamp: 'f', verdict: 'PASS', barReject: null, meta: { calls: 0, secs: 0, errors: 0, cached: 49 } })
+    const mixedSha = write('verdict-mixed.json', { stamp: 'f', verdict: 'PASS', barReject: null, meta: { calls: 3, secs: 0, errors: 3, cached: 2 } })
+    const deadSha = write('verdict-dead.json', { stamp: 'f', verdict: null, barReject: null, meta: { calls: 0, secs: 0, errors: 0, cached: 0 } })
+    ok(!zeroCallRecord(dir, `${rel}/verdict-hot.json`, hotSha), 'zeroCallRecord: a cache-hot record (0 calls, 49 cached, 0 errors) rendered judgment from real cached answers — never an artifact (#10490, #10733)')
+    ok(!zeroCallRecord(dir, `${rel}/verdict-mixed.json`, mixedSha), 'zeroCallRecord: every fresh call errored but cache hits still rendered judgment — not an artifact (the rendered bar, #10733)')
+    ok(zeroCallRecord(dir, `${rel}/verdict-dead.json`, deadSha), 'zeroCallRecord: zero calls AND zero cache hits is still the #8462 artifact')
     ok(!zeroCallRecord(dir, `${rel}/verdict-art.json`, 'a'.repeat(64)), 'zeroCallRecord: a tampered sha is never PROVEN an artifact — the conservative read stands')
     ok(!zeroCallRecord(dir, `${rel}/verdict-missing.json`, artSha), 'zeroCallRecord: a missing record is never proven an artifact')
     ok(!zeroCallRecord(dir, '', ''), 'zeroCallRecord: a marker with no store line is never proven an artifact')
