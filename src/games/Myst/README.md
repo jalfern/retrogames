@@ -360,6 +360,64 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #25, #10562, slot d, 2026-12-24): found: 1
+
+Played as a player on desktop (1280×720, real keys and real mouse) and phone
+(390×844, real touch), plus an 844×390 landscape leg: cold-load attract, the
+island's opening question on real clicks (markers read, the forechamber panel
+opened, the true count dialled and set — Atrus's letter answers), the spine on
+real clicks (dock → cliff path → landing → the palm illusion → stairs → tower
+door → belfry → the Mechanical flight → the cage ride), the cave on both form
+factors at all four turns, and the phone pad / message band / worst-case carry
+row. 0 pageerrors on every leg. The round-24 lead was checked first:
+`mystplay` is 58/58 on the current base — the hub-book / starfield /
+splashdown beats the round-24 driver saw fail are fixed by the #1031/#1035
+linking work that merged after it — while `mysttapcheck`'s cave section was
+still red and crashing (0 plates after its "one left turn", then a TypeError
+on the missing seam). That staleness is the harness half of bullet 1 and is
+fixed with the fix below. Ruled out on this leg, not gaps: the phone rotate
+card is the known dismissible flow (round 22); `ladderUp` answered the ray at
+t2 even before the fix (the shell is `noPick`, so the backfill plane outside
+it was reachable) — the read gap, not an input gap; the `mystviewcheck`
+phone-dots law is a stale metric (it measures the dots div's stretched flex
+box, 66px tall, while the row itself is one line at 151px — reproduced on the
+untouched base commit 8656a2a and filed as its own bug note, not this round's).
+
+1. **The cave never read as a room: the arrival pose stood OUTSIDE the
+   radius-9 shell, so t0 showed the cavern as a cutaway diorama — the rock
+   floor a floating disc with the skirt's hanging rim and stalactite legs in
+   frame over a brown void — and t1–t3 faced empty sky with nothing at all in
+   frame.** The look page owns "the cave is a room, not a dome over sea … a
+   rock skirt closes the shell's hanging rim so the room sits on a base"
+   (#10326 item 3), but the pose (`[0, 1.7, -14.5]`) was authored against the
+   old dome-over-sea build and never re-seated when the room grew: at 14.5
+   units from the shell's centre the camera stood outside a radius-9 sphere,
+   so the near wall was behind the player and every frame looked at the room
+   from outside it. The hub node every playthrough crosses (library ↔ cave ↔
+   the Ages, and the rocket seam) showed a floating model at arrival and four
+   turns of void besides; the star code's dome read as a dark mass seen from
+   without instead of a ceiling overhead. Measured at the old pose: t0 framed
+   the disc + skirt + legs over void; t1/t2/t3 framed nothing (one bare
+   frame, 675×291 css px of invisible plane, on a 1280×720 stage).
+   **SHIPPED (#10562, scout round 25, slot d)**: the pose seats on the rock
+   floor inside the shell — `pos [0, 1.7, 3.4]`, node yaw 180 so t0 faces the
+   content cluster — and every spot yaw is re-measured as the world bearing
+   from the seated pose (starPanel 180, channelwoodDoor 155, rocketDoor −154,
+   the cone's own frame, 0 = +z / 90 = +x). The library ladder is dressed on
+   the +z wall (two rails, five rungs) so `ladderUp` rides real geometry: the
+   bare-spot backfill places its plane 12 units out, outside a radius-9 room,
+   and t2 now frames the climb the caption promises. A cool lamp at the wall
+   puts the climb in light (the interior light law's min fell to 0.109 on the
+   dark rails; it reads 0.495 over three lights after). `mysttapcheck`'s cave
+   section tests the seam at the arrival pose instead of a turn that no
+   longer frames it, and guards the missing-seam path that crashed the run.
+   After: t0 is the room — floor underfoot, the star-chart dome overhead with
+   all four true stars in frame, panel / door / fall / spires seated around —
+   t1 and t3 are walls, t2 the lit ladder; mystcheck 1246/0, mystviewcheck
+   112/113 (the one red is the pre-existing gate-metric bug above, green on
+   the fix's own laws), mysttapcheck 18/18 where it was 9/10 + crash, 0
+   pageerrors, before/after frames in the PR.
+
 Scout notes (SCOUT MYST rotation #24, #7294, slot b, 2026-12-23): found: 1
 
 Played as a player on desktop (1280x720) and phone (390x844), real keys, real

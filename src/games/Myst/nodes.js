@@ -107,19 +107,31 @@ export const NODES = {
     // #8478 — the pose frames the room: the panel reads as a device in the
     // middle distance (not a 40% slab at the lens) and the dome's four true
     // stars ride inside the view cone (#8478 seats them at z -6.6).
-    pos: [0, 1.7, -14.5], yaw: 0, sky: 'interior', amb: 'drip',
+    // Scout round 25 (#10562) — the pose was authored outside the room: the
+    // shell is a radius-9 BackSide sphere and the old pose stood at z -14.5,
+    // so t0 read the cavern as a cutaway diorama (rock disc and skirt hanging
+    // in the void) and t1-t3 faced empty sky — three turns of nothing on the
+    // hub node every playthrough crosses. The pose now stands ON the rock
+    // floor inside the shell, looking at the content cluster; the node yaw
+    // flips to 180 so t0 faces -z, and every spot yaw below is the world
+    // bearing from the new pose (0 = +z, 90 = +x, the cone's own frame).
+    pos: [0, 1.7, 3.4], yaw: 180, sky: 'interior', amb: 'drip',
     caption: 'A cavern beneath the library — star charts glow overhead',
     expect: ['starPanel'],
     spots: [
-      { id: 'ladderUp', label: 'up the ladder', yaw: 180, w: 80, h: 40, to: 'library' },
-      { id: 'starPanel', label: 'a stone panel of star symbols', yaw: 0, w: 40, h: 30, act: 'starPanel' },
-      { id: 'channelwoodDoor', label: 'a wooden door in the rock', yaw: 32, w: 34, h: 40, to: 'channelwood', need: 'starPanel', needMsg: 'The wood door will not budge. Something locks it from within the stone.' },
+      // the ladder is dressed on the +z wall (scene.js) so the spot rides
+      // real geometry: the bare-spot backfill places its plane 12 units out,
+      // outside a radius-9 room, where no ray from inside ever needed it.
+      { id: 'ladderUp', label: 'up the ladder', yaw: 0, w: 80, h: 40, to: 'library' },
+      { id: 'starPanel', label: 'a stone panel of star symbols', yaw: 180, w: 40, h: 30, act: 'starPanel' },
+      { id: 'channelwoodDoor', label: 'a wooden door in the rock', yaw: 155, w: 34, h: 40, to: 'channelwood', need: 'starPanel', needMsg: 'The wood door will not budge. Something locks it from within the stone.' },
       // #10292 — deliberate re-aim of the audit's "large mesh, fine by design"
       // partial: the seam's measured centre bears -30.7, so the spot points at
       // the centre rather than wearing an exemption. The wide seam still spans
       // the old -60 for the mouse; the cone listing moves from t3 (where the
-      // seam sat off-frame) to t0, where it is actually framed.
-      { id: 'rocketDoor', label: 'a seam of metal in the cliff wall', yaw: -31, w: 34, h: 40, reveal: 'rocketSeen', revealMsg: 'Not an illusion — cold riveted metal under the falling water, and beside the seam a reader-plate set into the rock, its sketch worn smooth. The door reads what you bring it.', need: 'obsNote', needMsg: 'Water pours across a seam of metal. Beside it, set into the rock, a reader-plate with a faded sketch: a dome on a ridge, and beneath it one word — AMATEM. The door reads what the observatory knows.', act: 'rocketDoor' },
+      // seam sat off-frame) to t0, where it is actually framed. Round 25
+      // re-measured the centre from the seated pose: bearing -154.
+      { id: 'rocketDoor', label: 'a seam of metal in the cliff wall', yaw: -154, w: 34, h: 40, reveal: 'rocketSeen', revealMsg: 'Not an illusion — cold riveted metal under the falling water, and beside the seam a reader-plate set into the rock, its sketch worn smooth. The door reads what you bring it.', need: 'obsNote', needMsg: 'Water pours across a seam of metal. Beside it, set into the rock, a reader-plate with a faded sketch: a dome on a ridge, and beneath it one word — AMATEM. The door reads what the observatory knows.', act: 'rocketDoor' },
     ],
   },
   towerBase: {
