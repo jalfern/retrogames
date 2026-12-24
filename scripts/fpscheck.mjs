@@ -274,12 +274,23 @@ await call('freeze', false)
 // 2. '?' opens the shared pause overlay (and the gamepad must stay hidden).
 await page.keyboard.press('?')
 await page.waitForTimeout(250)
-await r.check("'?' opens the pause overlay", await page.getByRole('heading', { name: 'CONTROLS' }).isVisible())
+// #4964.5 dropped the heading role from the CONTROLS header — the section is
+// tagged instead. The mirror copy carries the same tags but lives OUTSIDE
+// [data-help-body] (the body's previousElementSibling, aria-hidden), so
+// '[data-help-body] [data-ctl="head"]' matches exactly one element: the
+// visible header. Same reader shape as textfitcheck's #4964.5 gate (#10881).
+const ctlHead = page.locator('[data-help-body] [data-ctl="head"]')
+const overlayOpen = await ctlHead.isVisible().catch(() => false)
+await r.check("'?' opens the pause overlay", overlayOpen)
 await page.keyboard.press('?')
 await page.waitForTimeout(200)
-await r.check("'?' resumes", !(await page.getByRole('heading', { name: 'CONTROLS' }).isVisible().catch(() => false)))
+// Non-vacuous (#10881): the old heading locator matched nothing, so this row
+// passed no matter what. Gate on overlayOpen — if the open row is red, the
+// resumes row is red too, instead of passing on an absent overlay.
+await r.check("'?' resumes", overlayOpen && !(await ctlHead.isVisible().catch(() => false)))
 
-// 3. Start: real keypress leaves attract, music starts, gamepad appears.
+// 3. Start: real keypress leaves attract, music starts. (The gamepad law is
+//    NOT testable on this page — see the phone probe below.)
 await page.keyboard.press('ArrowRight')
 await page.waitForTimeout(500)
 let s = await st()
@@ -287,7 +298,25 @@ await r.check('a key starts the first hall', s.mode === 'play' && s.level === 0,
 await r.check('the demo left no residue in the run', s.score === 0 && s.ammo === 20 && s.health === 100 && s.kills === 0,
     `score=${s.score} ammo=${s.ammo} hp=${s.health} kills=${s.kills}`)
 await r.check('dungeon music is playing', !!s.music?.playing && s.music.track === 'keep', JSON.stringify(s.music))
-await r.check('gamepad shown during play', (await page.locator('span:text-is("A")').count()) > 0)
+// The #290 pad law makes "gamepad shown during play" a PHONE test by
+// construction: this page's own trusted keydowns (the '?' above, the
+// ArrowRight that started the run) hide the pad — that hiding IS the design,
+// so counting the pad on a keyboard-driven page can only ever see 0 (#10881's
+// red row; the section-1 twin passes for the same reason, via visible=false on
+// attract). The law's other half lives on a touch device: openGame's phone
+// driver (hasTouch + isMobile) starts on a bare touchscreen tap — no keyboard
+// is ever used on that page — so the pad must be on screen from the first
+// frame of play. [data-vc="a"] is the sanctioned A-button tag (bdteachpad and
+// cooptakes read it too).
+const ppage = await openGame(browser, { url, hook: '__keepTest', touch: true, start: false, viewport: { width: 390, height: 844 } })
+const cvBox = await ppage.locator('canvas').boundingBox()
+await ppage.touchscreen.tap(cvBox.x + cvBox.width / 2, cvBox.y + cvBox.height / 2)
+await ppage.waitForTimeout(500)
+const pmode = await ppage.evaluate(() => window.__keepTest.state().mode)
+await r.check('a bare tap starts the phone run', pmode === 'play', `mode=${pmode}`)
+const padPhone = await ppage.locator('[data-vc="a"]').count()
+await r.check('gamepad shown during play', padPhone > 0, `A buttons on the phone page: ${padPhone}`)
+await ppage.context().close()
 
 // Audio: same spirit as audcheck — the analyser tap must show signal. Sampled as a
 // max because a chiptune peak is discrete-note sampling luck, not a stable level.
