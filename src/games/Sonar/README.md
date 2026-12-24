@@ -71,10 +71,13 @@ away.
 
 ## Verify
 ```bash
-npm run sonarcheck            # 255 checks: gen, wavefront honesty, determinism,
+npm run sonarcheck            # 281 checks: gen, wavefront honesty, determinism,
                               # eel timelines, distance-cue ring/heat (#2365),
                               # vent signal fresh/ghost/dark boundaries (#2367),
-                              # attract showcase (#2383), vent-win crossings
+                              # attract showcase (#2383), vent-win crossings,
+                              # DESCENT LAW (#10708): no wrap, pressure never
+                              # easier, makeEels reads eelPressure, depths 5-6
+                              # crossed clean by the planner
 DEV_PORT=<p> npm run watchcheck -- --only sonar   # 182: seat pilot + source pins
 DEV_PORT=<p> npm run sonarplay                    # real keys + pixels (#2365/#2367/#2383/#3713)
 ```
@@ -140,7 +143,38 @@ back but editing the URL, and the just-finished seed was display-only. Now:
   outcome). Pinned by `sonarplay` (§SEED LEDGER: pin announced + honored,
   E replay, hold replay, U unpin without start, random after U).
 
+## The descent law (#10708)
+The vent goes ONE depth deeper, forever: `nextDepth(d) = d + 1`, and the shell
+reads that one function instead of wrapping at an old `MAX_DEPTH = 4`. The
+wrap sent a carried run — score and lives riding on — back to depth 1's TWO
+slow eels after depth 4's fast patrols: the promised "next, darker depth"
+turned brighter at the top, and nothing escalated past 4. The eel pressure
+curve is now one function both `makeEels` and the checks read:
+`eelPressure(depth)` = count `min(1+depth, 6)`, step interval
+`max(3, 8-depth)` — strictly never easier per depth, climbing to the map's
+fair ceiling (six patrols at 3-tick steps) and plateauing there rather than
+resetting. `sonarcheck`'s DESCENT LAW section pins no-wrap, monotone pressure,
+the depth-5 escalation over depth 4, the ceiling, `makeEels` reading the
+curve, and ten clean planner crossings at depths 5-6 (prove-red: floor 4
+instead of 3 reddens the escalation pin).
+
 ## Honest gaps
+- **CLOSED by #10708 (scout round 1, slot e):** the descent wrapped at
+  DEPTH 4 — a carried run returned to depth 1's two slow eels while the HUD
+  counted BACKWARDS and the score rode on; the "next, darker depth" promise
+  inverted into an easier depth at the top. Built this session: depth climbs
+  forever and the eel curve compounds to its ceiling (see The descent law).
+- **OPEN (scout round 1):** the phone-portrait HUD row wraps mid-label at
+  390 px — "DEPTH / 1" and "PEARLS / 0/14" split across two lines with the
+  value stranded under the label; the row needs a no-wrap flex or smaller
+  tracking at phone widths.
+- **OPEN (scout round 1):** the all-pearls +150 bonus fires as a silent score
+  jump — `touchCell` adds it with no event, no sound, no toast, so a player
+  who clears the cave's last pearl hears only the ordinary pearl chime and
+  can never tell the bonus exists.
+- **OPEN (scout round 1):** a first death at zero points renders DEEP LOG as
+  an empty framed box — a record header with no records reads as broken
+  chrome; an empty board should say so (or the box should stay hidden).
 - **CLOSED by #2365:** eels telegraph only via contacts; no distance cue on a
   ping's first lit ring — contacts now carry the ring that lit them and
   heat/pitch maps nearness (#2365).
