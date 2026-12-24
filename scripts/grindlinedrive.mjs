@@ -320,8 +320,8 @@ const giftOver = await page.evaluate(() => {
         wallet: t.state().shop.wallet, flowKept: t.state().flow.kept,
     }
 })
-r.check('#3941 live: the over card pays the CARRIED keep — FLOW REDLINE +4 in the chip\'s own red, and the wallet holds the gift',
-    giftOver.txt === 'FLOW REDLINE +4 ◆' && giftOver.color === 'rgb(255, 77, 77)' &&
+r.check('#3941 live: the over card pays the CARRIED keep — YOUR FLOW HELD REDLINE +4 BANKED in the chip\'s own red, and the wallet holds the gift',
+    giftOver.txt === 'YOUR FLOW HELD REDLINE — +4 ◆ BANKED' && giftOver.color === 'rgb(255, 77, 77)' &&
     giftOver.wallet - carryLeg.wallet0 >= 4 && giftOver.flowKept === 3,
     JSON.stringify(giftOver))
 

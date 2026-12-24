@@ -741,9 +741,9 @@ a fixed seed, so every fresh visitor is haunted by the very same pro that
   TIED**, **THE RIVAL LEADS**. The over card
   reports the verdict plus the rival's numbers *as of the tick your run ended*.
 - **Proximity pressure**: within 7 m the chip pulses pink `RIVAL {score} ·
-  {n}/5 · CLOSE` and a two-note ping lands once (throttled 1.5 s) — the rival
+  LETTERS {n}/5 · CLOSE` and a two-note ping lands once (throttled 1.5 s) — the rival
   on your tail is a sound you learn to fear. When the rival's own line finishes,
-  the ghost steps aside and the chip freezes: `RIVAL ✓ {score}`.
+  the ghost steps aside and the chip freezes: `RIVAL FINISHED · {score}`.
 - **Isolation**: the ghost is a *second sim instance* the cabinet steps inside
   `simTick` (gated to run mode, live play — never attract, never replay). The
   player sim gains no field, so `RUN_V` stays **6** (until slice 7's stage
@@ -11558,13 +11558,13 @@ while you skate it.
   Pure arithmetic over the facts shape raceVerdict takes: no DOM, no sim,
   no RNG; frozen inputs answer the same read forever.
 - **THE CHIP'S VOICE.** `raceReadText(rd)` turns the read into text —
-  `▲+150` / `▼-80` on the money axis, `▲+1L` / `▼-1L` when money is tied
-  and the word decides, `=EVEN` on a dead heat — and the ONE rival chip
+  `150 AHEAD` / `80 BEHIND` on the money axis, `1 LETTER AHEAD` / `1 LETTER BEHIND` when money is tied
+  and the word decides, `EVEN` on a dead heat — and the ONE rival chip
   (slice 6's single voice, unchanged) grows that suffix after the rival's
-  own line: `RIVAL 1200 · 3/5 · CLOSE · ▲+150`. The chip wears the lead's
+  own line: `RIVAL 1200 · LETTERS 3/5 · CLOSE · 150 AHEAD`. The chip wears the lead's
   colour: win-green (#7dffb0) ahead, danger-red (#ff6b6b) behind, the
   rival's pink (#ff9de2) on a dead heat — and pink again the moment its own
-  line finishes (`RIVAL ✓`). The arrows only point where the facts point:
+  line finishes (`RIVAL FINISHED`). The words only point where the facts point:
   the chip can never flatter the player.
 - **THE OVERTAKE BEAT.** Crossing from BEHIND to AHEAD fires ONE rising
   call per run — triangle 660→990, a distinct voice from the proximity
@@ -11585,11 +11585,11 @@ while you skate it.
 - **Harness:** grindcheck's ghost block grows eight laws — money-axis
   primacy (AHEAD on score even behind on letters), the word tie-break,
   behind-is-behind (letters never flatter), dead-heat EVEN, purity (frozen
-  facts, same read, no mutation), the text law (`▲+150` / `▼-80` / `▲+1L`
-  / `▼-2L` / `=EVEN`), an exhaustive read×text sweep over 144 fact pairs
+  facts, same read, no mutation), the text law (`150 AHEAD` / `80 BEHIND` / `1 LETTER AHEAD`
+  / `2 LETTERS BEHIND` / `EVEN`), an exhaustive read×text sweep over 144 fact pairs
   (the text always says what the read is), and the cabinet wiring (delta
   voice, lead colours, the one-shot counter, both states carrying the
-  read). RULES grew `racedelta` (flips the up-arrow down — the flattery
+  read). RULES grew `racedelta` (flips AHEAD ↔ BEHIND — the flattery
   law dies, 1 red). gcdrive's chip regex grew the suffix, and the new
   deltaLeg proves the voice against LIVE facts: it re-derives the read
   from `state()` at the same instant it reads the DOM (the sim only steps
@@ -11606,7 +11606,7 @@ law). The overtake beat is once per run by design — being caught and
 overtaking again is silence, and whether a second call is wanted is a
 feel question the gates own, not this slice. And the colour law rides the
 WHOLE chip: pink is the rival's identity even while the chip shouts
-▲+150 in green — a two-tone chip (pink base, coloured delta) would need
+150 AHEAD in green — a two-tone chip (pink base, coloured delta) would need
 child spans the one-chip doctrine never grew.
 
 ## Slice 183 — THE PACE VOICE (#3941)
@@ -11626,8 +11626,8 @@ ticks): silence, never a guess. The ring is `PACE_WINDOW` = 360 ticks
 the front as the window slides.
 
 - **THE WORD IS THE RATE'S SIGN, NEVER THE LEAD.** Gaining while behind
-  is fact — the voice says `GAINING` while the chip is red with `▼-300`.
-  Losing while ahead is a warning — `FALLING BACK` rides a green `▲+150`.
+  is fact — the voice says `GAINING` while the chip is red with `300 BEHIND`.
+  Losing while ahead is a warning — `FALLING BACK` rides a green `150 AHEAD`.
   The honesty doctrine slice 182 wrote for the delta (the chip can never
   flatter) extends to the rate: the voice describes the drift, and the
   drift does not care who is winning. The colour law is untouched — the
@@ -12021,7 +12021,7 @@ slice 16's checkEnd law pins the ONE bank call as
 `bankGems(shop, pendingResult.gems + flowGiftN)`. gcdrive's live leg is
 the slice-186 FORCED WORLD: lock the loop, force REDLINE (speed 9 + the
 full line), hold a frame for the chip block to track the peak, force the
-clock out — the over card reads `FLOW REDLINE +4 ◆` in rgb(255,77,77) and
+clock out — the over card reads `YOUR FLOW HELD REDLINE — +4 ◆ BANKED` in rgb(255,77,77) and
 the wallet moved by at least 4; then a COLD leg (cruise, no line) whose
 card carries NO flow-gift element.
 
@@ -12089,7 +12089,7 @@ the LOWEST kept tier), `keepjunk` (junk guesses a credit) — all seven
 caught. Slice-186/187's pins moved to the kept contract shape, not
 weakened. gcdrive's live legs are the slice-186 FORCED WORLD: giftLeg
 holds REDLINE 70 stepped ticks (10-tick sub-steps re-forcing the bytes)
-→ peak 3 / kept 3 / gift 4 and the card reads `FLOW REDLINE +4 ◆`;
+→ peak 3 / kept 3 / gift 4 and the card reads `YOUR FLOW HELD REDLINE — +4 ◆ BANKED`;
 touchLeg touches REDLINE 3 ticks, falls to WARM and holds 70 → the peak
 stays 3 (the chip's truth) but kept is 1, the gift pays 1, and the card
 reads `FLOW WARM +1 ◆` — the touched summit pays what you kept. The COLD
@@ -12570,7 +12570,7 @@ Proof, three layers:
    pack, not the cabinet's zero. The clock locks the moment the resume lands
    (one frame of granularity, the chip's), so the gift's arithmetic stays
    exact — +4, never a bonus drift from wall-clock reading. Time forced out:
-   the over card pays the CARRIED keep — FLOW REDLINE +4 ◆ in the chip's own
+   the over card pays the CARRIED keep — YOUR FLOW HELD REDLINE — +4 ◆ BANKED in the chip's own
    red, and the wallet holds the gift.
 3. Prove-fail: each of the seven mutants runs the check red on its own law
    (pack ×1; validator ×2; wiring ×4) — caught — and green restored.
@@ -13206,7 +13206,7 @@ rise fired once; the echo added NO call) and the DECAY (cold teleport freezes
 the ticks, 160 banked ticks + one released frame → `flowEcho` null, attribute
 gone, glow cleared, screen still 'play' — the echo's own decay is the sole
 clearer; the hide branch never fires off-'play'). The gift text still reads
-'FLOW REDLINE +4 ◆' exactly; zero page errors. Drive 25/26: the one failure
+'YOUR FLOW HELD REDLINE — +4 ◆ BANKED' exactly; zero page errors. Drive 25/26: the one failure
 is the pre-existing attract-teach MANUAL:0f (the rAF-starved manual window
 the check's own comment warns about — identical before and after this diff,
 which touches no coach code; advisory, documented, not chased).
