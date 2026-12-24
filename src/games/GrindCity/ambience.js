@@ -274,15 +274,26 @@ export const EAST_LOOK = {
     ],
     sunSkyCol: '#d9c08a',              // a dim pale sodium disc through the haze
     glowTint: 0x8a6a38,                // the glow plane's sodium tint (plaza: white)
-    fog: { color: 0x272d29, near: 32, far: 112 },   // night marine haze: dark, the quarry's dust still pulled in harder (#7770)
-    envIntensity: 0.16,                // night IBL: flatter still than the haze's 0.3
-    sunTint: 0xa8905e, sunIntensity: 0.75,          // a dim sodium directional — the light keeps a direction
-    hemiSky: 0x333d48, hemiGround: 0x54402a, hemiIntensity: 0.55,   // night fill + sodium ground bounce
+    // #10529 critic-reject rework — THE NIGHT AIR LAYERS READ THE GRADE. The
+    // cloud bands and the mist bank are ONE mesh across every grade (their
+    // baked textures wear the plaza's day air), so the first night grade left
+    // them painting light-grey daylight over a dim scene: murky, underexposed,
+    // worse than the day it replaced. The grade now tints both materials —
+    // steel-navy cloud masses and dark marine mist — and the scene is made
+    // readable by LAMP light (sodium directional + ground bounce + a cooler
+    // pour that catches the pools), never by an ambient wash.
+    cloudTint: 0x1e2731,               // night cloud masses: a shade above the zenith, never a wash
+    hazeTint: 0x2f3831,                // the mist bank as night marine air, not daylight mist
+    fog: { color: 0x272d29, near: 32, far: 124 },   // night marine haze: dark; far opened a step so the district reads DEEP, not murky (#7770's near stays)
+    envIntensity: 0.3,                 // night IBL: the haze grade's own 0.3 — flatter than the plaza's 0.5, enough that the pour is not black
+    sunTint: 0xa8905e, sunIntensity: 1.35,          // a dim sodium directional — the light keeps a direction AND shapes the frame
+    hemiSky: 0x38444f, hemiGround: 0x54402a, hemiIntensity: 0.95,   // night fill + sodium ground bounce: the lamps' own wash on every face
     // the district footprint (x 56–104, z −48..48 — east of the ring road)
     footprint: { x0: 56, x1: 104, z0: -48, z1: 48 },
     // poured-marine concrete at night: cool grey-green, a step darker than the
-    // haze day so the lamps carry the frame (#10529: deepen, don't replace).
-    concrete: { r: 0.44, g: 0.51, b: 0.50 },
+    // haze day — but lifted off the wash's 0.44 so lamp pools and shadows READ
+    // on it (#10529: a clean night is readable, not merely dark).
+    concrete: { r: 0.52, g: 0.58, b: 0.57 },
     // the drained canal trench reads damp and dark
     canal: { z0: -3.5, z1: -0.5, darken: 0.5 },
     // the loading-dock aprons read oil-stained
