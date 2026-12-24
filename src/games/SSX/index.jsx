@@ -450,7 +450,7 @@ const SSXGame = () => {
         // go mid-air. Its light follows the SIM latch (grabLatchShown sync in
         // the loop), not the finger. FLIP/INV stay held keys (#844/#894): the
         // flip ledger and the invert roll run while the key is held.
-        let grabTapSeq = 0, grabTapSeen = 0, grabLatchShown = false
+        let grabTapSeq = 0, grabTapSeen = 0, grabLatchShown = false, grabPulseAt = -1e9
         const takeGrabTap = () => { const n = grabTapSeq - grabTapSeen; if (n > 0) grabTapSeen = grabTapSeq; return n }
         const pressTrick = (code, down) => {
             if (code === 'KeyX') { if (down) grabTapSeq++; return }
@@ -2134,6 +2134,25 @@ const SSXGame = () => {
                 return
             }
             if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }
+            // #10597 round 21: the FULL pad's trick chips ride VirtualControls'
+            // synthetic keydown/keyup (exBind), and a finger TAP is touchstart+
+            // touchend inside one frame gap — the held-key path never sampled
+            // it, so GRAB never latched on the default phone pad (the #9829
+            // pulse law was wired only to the stick/compact row's own chips).
+            // The pulse belongs to every chip: KeyX pulses the sim latch on the
+            // down edge, trusted key or synthetic; the up edge is a no-op (the
+            // latch law — a second tap lets go, the landing banks). One pulse
+            // per TAP, not per dispatch: a tap can arrive as two down/up pairs
+            // (the touch pair plus the compat-mouse pair some input stacks
+            // still emit ~4 ms after touchend — measured on the phone pad),
+            // and the sim's law toggles twice per two pulses, so the second
+            // pair would cancel the latch. 40 ms is far under any human
+            // second-tap and far over one gesture's dispatch jitter.
+            if (code === 'KeyX' && !e.repeat) {
+                const now = performance.now()
+                if (now - grabPulseAt > 40) { grabPulseAt = now; pressTrick('KeyX', true) }
+                return
+            }
             keys.add(e.code)
         }
         const onUp = (e) => keys.delete(e.code)
