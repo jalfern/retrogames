@@ -353,6 +353,10 @@ export function plan(ev) {
     // old lock dropping with a square clack — distinct from the flood sweep.
     case 'wheel': P.push({ type: 'sweep', f0: 60, f1: 96, dur: 0.55, wave: 'sawtooth', vol: 0.05 }, { type: 'noise', dur: 0.5, vol: 0.045 }); break
     case 'wheelBite': P.push({ type: 'sweep', f0: 70, f1: 210, dur: 0.9, wave: 'sawtooth', vol: 0.08 }, { type: 'noise', dur: 0.8, vol: 0.06 }, { type: 'tone', f: 88, dur: 0.18, wave: 'square', vol: 0.09, delay: 0.75 }, { type: 'noise', dur: 0.3, vol: 0.08, delay: 0.78 }); break
+    // #10727 — the shelter latch's own tell: a wooden groan as the hinge takes
+    // the panel's weight, then the old lock dropping a second time under it.
+    // Distinct from the bite's square clack, which is the wheel's, not the lid's.
+    case 'chanLatch': P.push({ type: 'sweep', f0: 160, f1: 84, dur: 0.4, wave: 'triangle', vol: 0.05 }, { type: 'noise', dur: 0.1, vol: 0.07, delay: 0.28 }, { type: 'tone', f: 132, dur: 0.09, wave: 'square', vol: 0.05, delay: 0.3 }); break
     case 'hum': P.push({ type: 'tone', f: 98, dur: 1.6, wave: 'sine', vol: 0.035 }, { type: 'tone', f: 147, dur: 1.2, wave: 'sine', vol: 0.02, delay: 0.25 }); break
     // THE ROCKET (#1010): each stage of the ride gets its own shape — the
     // seam unseals with a hydraulic hiss and a clack; the saddle takes your

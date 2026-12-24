@@ -290,13 +290,26 @@ const MystGame = () => {
               if (!m.o.userData.glinted && prev < 0.97 && m.o.scale.x >= 0.97) { m.o.userData.glinted = true; m.o.userData.glint = 0.8 }
             } else m.o.userData.glinted = false
             if (m.o.userData.glint > 0) { m.o.userData.glint = Math.max(0, m.o.userData.glint - dt); m.o.material.emissiveIntensity = 2.2 * (m.o.userData.glint / 0.8) ** 2 }
-            else m.o.material.emissiveIntensity = 0
+            // #10727 — after the glint decays the brass kept no light at all and
+            // the offered gear read as a black disc at play distance; a warm
+            // floor holds it readable, and the stamp keeps a brighter one of its
+            // own so the five-spoke star contrasts against the disc.
+            else m.o.material.emissiveIntensity = on > 0.5 ? 0.24 : 0
+            for (const c of m.o.children) if (c.userData.noPick && c.material) c.material.emissiveIntensity = on > 0.5 ? 0.35 : 0
             break
           }
           // #10702 — the bite unlatches the shelter: the hatch swings out past
           // horizontal on its top hinge and stays open — "the opened shelter"
           // is the take message's own word, and the gear rides the mouth.
-          case 'chanLid': m.o.rotation.x += ((F.wheelBite ? 1.75 : 0) - m.o.rotation.x) * k; break
+          case 'chanLid': {
+            const prevLid = m.o.rotation.x
+            m.o.rotation.x += ((F.wheelBite ? 1.75 : 0) - m.o.rotation.x) * k
+            // #10727 — the latch gets its own tell (ART.md bar 4): as the lid
+            // starts to swing the old lock drops a second time under it, once
+            // per opening (the crossing re-arms when the lid shuts).
+            if (F.wheelBite && prevLid < 0.35 && m.o.rotation.x >= 0.35) sfx('chanLatch')
+            break
+          }
           // THE STAR-WHEEL (#1014): the rings turn to the dials (shortest way
           // round), and the hub cover slides clear only when the stars agree.
           case 'chanRing0': case 'chanRing1': case 'chanRing2': {
