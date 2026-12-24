@@ -395,5 +395,17 @@
     "issues": [
       "#10796"
     ]
+  },
+  "Paperboy": {
+    "last": "2026-12-24T19:20:00Z",
+    "found": 5,
+    "note": "scout (SCOUT round 1, #10816, slot a — first round for this title): played as a player - desktop 1280x720 real keys (two full routes: door-step timing lesson held-lean-then-throw, streak 50->125->225, stage-2 dusk banner + restock, zero-papers ride does not soft-lock; crash/dog/throw beats), phone 390x844 (tap-to-start, pad F throw, stick drag), zero pageerrors. Found 5, one BUILT same session: the subscriber economy was entirely absent (no want-signs, no conversion, no money thrown back, every door equal) -> levels.js wants string + import audit, sim conversion + deterministic bill throw/catch, yard signs, bill art, SUBS chip, SUBSCRIBER/TIP toasts, attract messages, seventh mutant (subEcon=false) - PR #10836 merged. Two more big queued staged: silent ride (music seam unused) #10840; lean-and-throw never taught in-route, miss toast carries no cause #10841. Two small: phone WATCH pill overlaps score HUD at 390x844; float-stick invisible until touched - both folded into #10842.",
+    "issues": [
+      "#10816",
+      "#10836",
+      "#10840",
+      "#10841",
+      "#10842"
+    ]
   }
 }
