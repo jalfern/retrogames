@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3810,7 +3810,11 @@ function makeSignTexture(kind) {
 // stays as the fallback until — or if — the GLBs arrive: a failed fetch keeps
 // the boxes, so the street never pops empty. Native pack scale is toy-scale
 // (see the shelf's meters); the street scale below is an art call per prop.
-const STREET_PROP_IDS = ['bench_city', 'trash_a', 'trash_b', 'fire_hydrant']
+const STREET_PROP_IDS = ['bench_city', 'trash_a', 'trash_b', 'fire_hydrant',
+    // #10512 — the roadside kit's seven: the ring road's own furniture (KayKit
+    // City Builder Bits 1.0, CC0, de-draco'd — #8734's law), swapped through
+    // this same loader so a failed fetch keeps the code-drawn boxes
+    'streetlight', 'trafficlight_A', 'car_sedan', 'car_taxi', 'car_hatchback', 'dumpster', 'bush_city']
 // #8351 slice 4 — item 1's trees half: the verge's code-drawn lollipops give
 // way to the shelf's forge-made trees (scripts/build-shelf.mjs, the KayKit
 // voxel idiom — the same stroke language as the curb furniture, but our own
@@ -3825,7 +3829,7 @@ const STREET_TREE_IDS = ['tree_oak', 'tree_pine']
 // park kit rides the same GLB at the same scale, #8930), pulled through the
 // street's loader so the line-side lamps swap like the ring's bins do.
 const STREET_LAMP_IDS = ['lamp_post', 'signpost']   // #9042 — the band's signs ride the shelf's signpost (scenery dir)
-const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6, tree_oak: 1.7, tree_pine: 1.25, lamp_post: 1.4, signpost: 1.2 }
+const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6, tree_oak: 1.7, tree_pine: 1.25, lamp_post: 1.4, signpost: 1.2, streetlight: 5.0, trafficlight_A: 4.4, car_sedan: 4.3, car_taxi: 4.3, car_hatchback: 4.3, dumpster: 4.5, bush_city: 2.6 }
 let streetPropsCache = null
 function loadStreetProps() {
     if (!streetPropsCache) {
@@ -3874,7 +3878,14 @@ function swapStreetProps(entries) {
                         : kind === 'lamp' ? 'lamp_post'   // #8948 — the line-side lamps
                             : kind === 'sign' ? 'signpost' // #9042 — the band's signs ride the shelf
                                 : kind === 'tree' ? ((((i + 1) * 2654435761) >>> 0) % 100 < 60 ? 'tree_oak' : 'tree_pine')
-                                : null
+                                    // #10512 — the roadside kit's kinds: the shelf's own
+                                    // ids, the cars hashed across sedan/taxi/hatchback
+                                    : kind === 'streetlight' ? 'streetlight'
+                                        : kind === 'trafficlight' ? 'trafficlight_A'
+                                            : kind === 'dumpster' ? 'dumpster'
+                                                : kind === 'bush' ? 'bush_city'
+                                                    : kind === 'car' ? (i % 3 === 0 ? 'car_sedan' : i % 3 === 1 ? 'car_taxi' : 'car_hatchback')
+                                                    : null
             if (!id || !props[id]) continue
             while (grp.children.length) grp.remove(grp.children[0])
             const clone = props[id].clone(true)
@@ -4385,9 +4396,38 @@ export function buildCity(scene) {
         }
         const rg = new THREE.BufferGeometry()
         rg.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+        // #10512 — the band's own UVs: roadPt is arc-length parameterised, so a
+        // constant-u-per-step grid tiles the plate evenly around the ring —
+        // 4 m tiles, ~116 around (the band runs ~464 m, peri = 4·RROAD·2) and
+        // 2.75 across the 11 m width. The city floor's planar projection would
+        // shear the plate at the superellipse's diagonals; this does not.
+        const uvA = new Float32Array((N + 1) * 2 * 2)
+        let q = 0
+        for (let i = 0; i <= N; i++) {
+            const u = (i / N) * 116
+            uvA[q++] = u; uvA[q++] = 0
+            uvA[q++] = u; uvA[q++] = (ROAD_OUT - ROAD_IN) / 4
+        }
+        rg.setAttribute('uv', new THREE.BufferAttribute(uvA, 2))
         rg.setIndex(idx)
         rg.computeVertexNormals()
         const road = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x4e5560, roughness: 0.95, side: THREE.DoubleSide }))
+        // #10512 — the plate: Poly Haven's asphalt_02 colour map (CC0, the
+        // shelf's own stylised-use starting point, textures/asphalt_02/README.md)
+        // gives the band its grain under the lamps. The multiplier lifts ONLY
+        // when the plate lands (0x4e5560 × plate would read near-black); a
+        // failed fetch keeps the painted band — the plate is grain, not a
+        // dependency. Normal/rough stay home: the band is seen at speed, the
+        // colour map carries the read (ART.md's own bar).
+        new THREE.TextureLoader().load(
+            `${(import.meta.env && import.meta.env.BASE_URL) || '/'}models/textures/asphalt_02/asphalt_02_color.jpg`,
+            (t) => {
+                t.wrapS = t.wrapT = THREE.RepeatWrapping
+                t.colorSpace = THREE.SRGBColorSpace
+                road.material.map = t
+                road.material.color.setHex(0xa8b0bc)
+                road.material.needsUpdate = true
+            })
         // #8519 — the band is street ground too: lamps, masts and tram cars
         // throw their shadows here or the traffic floats.
         road.receiveShadow = true
@@ -4706,6 +4746,37 @@ export function buildCity(scene) {
         bulb.position.set(x, l.h + 0.1, z)
         g.add(pole, bulb)
     })
+    // #10512 — ROADSIDE: the band's own furniture. The kit's precomputed x/z
+    // (ambience.js ROADSIDE_KIT — ringPt-scaled, ON the band) seat the shelf's
+    // parked cars, signals, streetlights, bins and bushes; the code-drawn box
+    // is the fallback until the fetch lands, so a failed fetch keeps the road
+    // dressed instead of popping it empty. The y switch is STREET_KIT's own
+    // law (r < 52 sits on the sidewalk plane); the swaps ride the street's
+    // loader, tagged like every other library prop.
+    {
+        const RS_FALLBACK = {
+            car: { w: 4.0, h: 1.5, d: 1.8, c: 0x6a6f7e },
+            streetlight: { w: 0.16, h: 4.8, d: 0.16, c: 0x3d424d },
+            trafficlight: { w: 0.2, h: 3.2, d: 0.2, c: 0x3d424d },
+            dumpster: { w: 2.4, h: 1.3, d: 1.4, c: 0x4a6a4a },
+            bush: { w: 0.9, h: 0.9, d: 0.9, c: 0x4a7a3a },
+        }
+        const rsSwaps = []
+        ROADSIDE_KIT.forEach((k, i) => {
+            const y = k.r < 52 ? 0.02 : 0
+            const grp = new THREE.Group()
+            grp.position.set(k.x, y, k.z)
+            grp.rotation.y = k.ry
+            const f = RS_FALLBACK[k.kind] || RS_FALLBACK.bush
+            const fb = new THREE.Mesh(new THREE.BoxGeometry(f.w, f.h, f.d), new THREE.MeshStandardMaterial({ color: f.c, roughness: 0.9 }))
+            fb.position.y = f.h / 2
+            fb.castShadow = true
+            grp.add(fb)
+            g.add(grp)
+            rsSwaps.push({ grp, kind: k.kind, i })
+        })
+        swapStreetProps(rsSwaps)
+    }
     // ── #8320 slice 2 — THE TRAM LINE: rails, sleepers, catenary on the east
     // corridor (district edge 104 → road band 114.5): the fifth sheet's tram,
     // our own line. Static furniture only — the cars ride buildLife/stepLife.

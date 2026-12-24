@@ -253,11 +253,11 @@ export function createRenderer(canvas, { lite = false, width = 480, height = 288
         fragmentShader: 'uniform sampler2D tSrc; uniform vec2 dir; uniform float r; uniform vec2 res; varying vec2 vUv; void main(){ vec2 px=dir*r/res; vec3 s=texture2D(tSrc,vUv).rgb*0.227; s+=texture2D(tSrc,vUv+px*1.384).rgb*0.316; s+=texture2D(tSrc,vUv-px*1.384).rgb*0.316; s+=texture2D(tSrc,vUv+px*3.230).rgb*0.070; s+=texture2D(tSrc,vUv-px*3.230).rgb*0.070; gl_FragColor=vec4(s,1.0); }',
     })
     const compMat = new THREE.ShaderMaterial({
-        uniforms: { tScene: { value: null }, tBloom: { value: null }, tSoft: { value: null }, focus: { value: new THREE.Vector2(0.5, 0.5) }, vig: { value: 0 } },
+        uniforms: { tScene: { value: null }, tBloom: { value: null }, tSoft: { value: null }, focus: { value: new THREE.Vector2(0.5, 0.5) }, vig: { value: 0 }, grade: { value: new THREE.Color(1, 1, 1) }, gradeMix: { value: 0 } },
         vertexShader: VS,
         fragmentShader: `
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSoft;
-uniform vec2 focus; uniform float vig; varying vec2 vUv;
+uniform vec2 focus; uniform float vig; uniform vec3 grade; uniform float gradeMix; varying vec2 vUv;
 vec3 lin2srgb(vec3 c){
   c = clamp(c, 0.0, 1.0);
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
@@ -267,6 +267,11 @@ void main(){
   c += texture2D(tBloom, vUv).rgb * ${POST.bloomMix};
   float f = smoothstep(${POST.softBand[0]}, ${POST.softBand[1]}, distance(vUv, focus));
   c = mix(c, texture2D(tSoft, vUv).rgb, f * ${POST.softMix});
+  // #10504 gap 2: the declared dusk-amber grade, per screen. The vale legs wear
+  // it (amber multiply over the green); town wears its own dusk sky, the dark
+  // legs their torch-orange and the snowline its cold blue-white, so gradeMix
+  // is 0 for everything but the open vale.
+  c = mix(c, c * grade, gradeMix);
   float v = 1.0 - (0.4 + vig) * pow(length(vUv - 0.5) * 1.42, 2.2);
   c *= clamp(v, 0.55, 1.0);
   // The scene RT samples back as linear; the canvas is blitted raw, so encode
@@ -658,6 +663,19 @@ void main(){
         hemi.intensity = town ? 1.05 : summit ? 1.3 : snow ? 0.95 : dark ? 0.62 : 1.15
         sun.color.set(town ? 0xff9e52 : summit ? 0xffd9a0 : snow ? 0xdde6f2 : 0xffc987)
         sun.intensity = town ? 2.1 : summit ? 2.8 : snow ? 0.7 : dark ? 0.12 : 2.4
+        // #10504 gap 2: the look page declares "dusk amber on green", but the
+        // open overworld legs read green-at-midday — warm light alone was
+        // cancelled by the green palette under the noon exposure. The grade
+        // rides the compose shader per screen (linear multiply, components set
+        // raw so no color-space conversion touches it); town wears its own dusk
+        // sky, dark legs their torch-orange, snowline its cold blue-white and
+        // the summit its pale sun, so only the open vale takes the amber.
+        const vale = !town && !dark && !summit
+        const gu = compMat.uniforms.grade.value
+        gu.r = vale ? 1.16 : 1
+        gu.g = vale ? 0.9 : 1
+        gu.b = vale ? 0.68 : 1
+        compMat.uniforms.gradeMix.value = vale ? 0.6 : 0
         // #9644: the cave's hero lantern carries the room — at 4 with decay 1.4
         // its pool never reached the floor, so the diorama read as a black
         // field. Physical falloff (intensity/d^decay) needs tens, not single
