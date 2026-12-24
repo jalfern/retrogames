@@ -486,6 +486,30 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #27, #10582, slot a, 2026-12-24): the
+seat-two leg as a human — rounds 22–26 all played with the CPU wing beside
+them and never sat in seat two, so this round rode the wingman's seat on real
+keys. Drop-in by a real KeyW put the human box on the wing (wingHuman=1) and
+WASD flew it; every verb landed live on a healthy wing: G deployed the pod
+(attached→fly) and recalled it (fly→return→attached), R flipped the wear
+(nose→tail), H threw the docked pair into flight (opts 2f0→0f2), F put rounds
+downrange with the held charge biting on release, and V handed the seat back
+to the CPU (wingHuman 1→0, wing live, still flying) with the next seat-two
+press taking it again. The phone legs held the law the other way — touch keeps
+seat two with the CPU. Mid-run pause with the seat human: the sim froze under
+the card (t=100→100), seat-two presses leaked nothing, resume moved the wing
+again. The attract demo flies co-op from the first frame — the CPU wing live
+beside the demo hull, both silhouettes over the card band. Zero pageerrors on
+every leg, the seat-one run scoring 0→7700. **Found: 0.** Ruled out by code
+and by tight-sampled play: the seat-two verbs read "dead" under loose
+sampling in the first pass (the wing had died mid-probe — `respawnWing`
+strips the orbs on the Object.assign, and presses inside the death window are
+drained unbuffered); that drain is not a gap either — seat one's detectors run
+off the same drained latches every tick (bomb gated `!s.dead`), the standard
+shmup law, identical in both seats; the HI-score persistence question (it is
+localStorage-backed, `HS_KEY`, nothing to build); the pause key-leak question
+(no leak, both directions).
+
 Scout notes (SCOUT R-TYPE rotation #26, #10537, slot e, 2026-12-23): the
 reward-vocabulary audit plus a full player pass — the surface round 25 did
 not touch. Played as a player would: a 12 s attract dwell over the living
