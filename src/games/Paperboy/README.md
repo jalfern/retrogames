@@ -64,6 +64,34 @@ to believe a DP the sim doesn't honour.
   boy rides past after signing the house up. `subEcon=false` is the mutant
   that dies when the economy stops paying.
 
+## The route's bed (#10840)
+
+The ride was silent; the original's driving music carries the route. Three
+ORIGINAL themes live in the shared `MUSIC` table (`AudioController.js`):
+`paperboyDay` (Maple Street — C major, step 0.14, no perc; the morning is
+clean), `paperboyDusk` (Radish Downtown — A minor, step 0.15, driving
+eighths + a dum-tek chug) and `paperboyNight` (Iron Hill — D minor with an
+E7 harmonic pull, step 0.12, off-beat teks; the fastest bed on the route).
+
+A shell-state director in `index.jsx` (the DoubleDragon #8324 shape) runs
+every frame: attract rides the day theme at **half gain** (the original's
+attract had its soundtrack on), play rides the current stage's theme at full,
+a stage change switches the theme, **pause steps the bed back to 0.15**
+(#3047/#8324's law — the bed stays alive underneath, so resume does not
+restart the loop from bar one), over goes silent under the dead/win sweeps,
+and unmount stops it (#2336 — the bed belongs to the mount, not the tab).
+The pedal lifts the tempo through the `setMusicStep` seam (crawl ×1.12,
+cruise ×1.0, mash ×0.86) — the tempo carries the route. The crash ducks the
+bus (Emberwood's law); door blips and tip cha-chings stay readable through
+the bus contract itself (`MUSIC_BUS` 0.16 under the SFX bus), so no per-cue
+duck spam. **The bed never enters `gs`** — `stateHash` stays byte-stable
+(#2863's law) and `papercheck`'s sim purity is untouched.
+
+`paperplay` proves it through the `_musicState`/`_peak` hooks (the
+SuperMario precedent): half-gain attract bed, full-level play with the
+sequencer advancing, an audible engine (peak > 0 on the analyser tap), the
+pause step-back and its restore, and silence on the over screen.
+
 ## Files
 
 - `sim.js` — the pure tick machine. s-forward + lateral x, bang-bang
@@ -79,11 +107,12 @@ to believe a DP the sim doesn't honour.
   cart phase threading, one continuous witnessed run to the win).
 - `index.jsx` — projection: `proj(x, dy)` (quads far→near, sprites scaled by
   the same `k`). paperplay samples THIS function to prove the drawn boy sits
-  where the physics put him.
+  where the physics put him. Also the bed director (#10840): screen/stage/
+  pause → theme, level and tempo, shell state only.
 - `scripts/papercheck.mjs` — route audit (a window a crate/crossing would
   steal is a build failure), engine pins, the proven run, the slack ladder,
   determinism, seven mutants. `scripts/paperplay.mjs` — Chrome, real keys only:
-  timed throws, lean gate, crash ledger, death, restart, pixels vs physics —
+  timed throws, lean gate, crash ledger, death, restart, pixels vs physics, the route's bed (#10840) —
    and the look of 1989, graded in pixels (#186): a column of fully-opaque
    road/grass pixels must stay flat — 3+ luminance edges (Δ≥5) or a 10th–90th
    percentile spread above 5 is the old two-tone banding (its steps are 6.1

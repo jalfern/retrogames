@@ -1125,6 +1125,65 @@ export const MUSIC = {
             1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0,
         ],
     },
+    // PAPERBOY (#10840): the route's bed — three ORIGINAL themes, one per
+    // stage, composed for this build in the table's 8-bit voice (the header
+    // law: never a transcription of the 1985/1989 originals). The ride is the
+    // spec: the tempo carries the route, so each stage gets its own key, its
+    // own step and its own density — day is clean, dusk drives, night burns.
+    // "MAPLE MORNING" — Maple Street at half past six: C major, step 0.14, a
+    // bright root-fifth pump under a bouncing lead that climbs to C6 and
+    // breathes on the turnaround. No perc — the morning is clean; the chug
+    // arrives at dusk.
+    paperboyDay: {
+        step: 0.14,
+        lead: [
+            76, 0, 79, 0, 84, 0, 81, 79, 76, 0, 72, 0, 74, 76, 79, 0,
+            81, 0, 79, 76, 72, 0, 74, 76, 79, 0, 76, 74, 72, 0, 0, 0,
+        ],
+        bass: [
+            48, 0, 55, 0, 48, 0, 55, 0, 43, 0, 50, 0, 43, 0, 50, 0,
+            48, 0, 55, 0, 48, 0, 55, 0, 43, 0, 50, 0, 48, 0, 55, 0,
+        ],
+    },
+    // "DOWNTOWN HEAT" — Radish Downtown at rush: A-minor, step 0.15, bass in
+    // driving eighths (root-fifth, no air) under a lead that falls F->C->G
+    // like traffic lights; a dum-tek chug on every bar keeps the wheels
+    // talking. The city does not slow for the paper route.
+    paperboyDusk: {
+        step: 0.15,
+        lead: [
+            69, 0, 72, 0, 76, 0, 79, 76, 77, 0, 76, 0, 72, 0, 69, 0,
+            72, 0, 76, 0, 79, 0, 84, 79, 83, 0, 81, 0, 79, 0, 74, 0,
+        ],
+        bass: [
+            45, 52, 45, 52, 45, 52, 45, 52, 41, 48, 41, 48, 41, 48, 41, 48,
+            48, 55, 48, 55, 48, 55, 48, 55, 43, 50, 43, 50, 43, 50, 43, 50,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0,
+        ],
+    },
+    // "IRON HILL BURN" — the night run up Iron Hill: D-minor with an E7
+    // harmonic pull in the last bar (the G# is the hill's steep bit), step
+    // 0.12 — the fastest bed on the route. Bass pumps eighths D->Bb->F->E7;
+    // the lead climbs Dm to C6, then the E7 spread E-G#-B-D lifts the loop
+    // back onto its own downbeat. Off-beat teks skip; the night does not walk.
+    paperboyNight: {
+        step: 0.12,
+        lead: [
+            74, 0, 77, 0, 81, 0, 84, 81, 82, 0, 81, 0, 77, 0, 74, 0,
+            77, 0, 81, 0, 84, 0, 81, 77, 76, 0, 80, 0, 83, 0, 86, 0,
+        ],
+        bass: [
+            38, 45, 38, 45, 38, 45, 38, 45, 34, 41, 34, 41, 34, 41, 34, 41,
+            41, 48, 41, 48, 41, 48, 41, 48, 40, 47, 40, 47, 40, 47, 40, 47,
+        ],
+        perc: [
+            1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2,
+            1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2,
+        ],
+    },
 }
 
 class AudioController {

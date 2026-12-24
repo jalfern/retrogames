@@ -6,6 +6,10 @@
 //   1. THE DEMO IS ALIVE — the proven route plays itself and delivers.
 //   1b. THE LOOK OF 1989 (#186) — road and grass stay flat (the two-tone
 //       banding fails), and the bike is rear-view (taller than it is wide).
+//   1c. THE ROUTE HAS A BED (#10840) — attract stages the day theme at half
+//       gain, play rides it at full with the sequencer advancing and the
+//       analyser tap hearing the engine, pause steps the bed back to 0.15
+//       (#3047/#8324's law), over goes silent.
 //   2. THE INPUT PATH — held arrows steer, and the drawn boy is painted at
 //      the exact column proj(x) says he is (projection lies die here).
 //   3. THE DOOR WINDOW IN REAL TIME — wait for s to enter the window, one
@@ -83,6 +87,11 @@ await wait(900)
     }
     r.check('the proven demo is live (ticks advance)', tickGrew, `tick ${t0} -> ${(await probe()).tick}`)
     r.check('the demo actually delivers papers', delivered > 0, `delivered=${delivered}`)
+    // #10840: attract rides the day theme at HALF gain — the original's
+    // attract had its soundtrack on (setMusicLevel's own comment).
+    const am = await page.evaluate(() => window.__paperTest.musicState())
+    r.check('attract stages the route bed at half gain', am.playing && am.track === 'paperboyDay' && am.level === 0.5,
+        `playing=${am.playing} track=${am.track} level=${am.level}`)
 }
 
 // ---- the look of 1989, graded in pixels (#186, #199) ----
@@ -187,6 +196,24 @@ await wait(250)
 let s = await probe()
 r.check('any key starts the route', s.screen === 'play', `screen=${s.screen}`)
 
+// #10840: the route's bed — full level, the sequencer advances, and the
+// analyser tap hears the engine (the harness launches with
+// --autoplay-policy=no-user-gesture-required, so the graph really runs).
+{
+    const m1 = await page.evaluate(() => window.__paperTest.musicState())
+    await wait(600)
+    const m2 = await page.evaluate(() => window.__paperTest.musicState())
+    r.check('play rides the stage theme at full level', m1.playing && m2.playing && m2.track === 'paperboyDay' && m2.level === 1,
+        `playing=${m1.playing}/${m2.playing} track=${m2.track} level=${m2.level}`)
+    r.check('the sequencer advances (step grows)', m2.step > m1.step, `step ${m1.step} -> ${m2.step}`)
+    let peak = 0
+    for (let i = 0; i < 20; i++) {
+        peak = Math.max(peak, await page.evaluate(() => window.__paperTest.musicPeak()))
+        await wait(60)
+    }
+    r.check('the engine is audible through the analyser tap', peak > 0, `max peak=${peak} (0-128)`)
+}
+
 // ---- steering: real held keys move the sim, and the boy is PAINTED there ----
 {
     const a = await probe()
@@ -265,6 +292,9 @@ r.check('any key starts the route', s.screen === 'play', `screen=${s.screen}`)
     await wait(1300)
     let o = await probe()
     r.check('the over screen is up', o.screen === 'over', `screen=${o.screen}`)
+    // #10840: the bed belongs to the run — over goes silent under the sweeps.
+    const om = await page.evaluate(() => window.__paperTest.musicState())
+    r.check('the bed goes silent on the over screen', !om.playing, `playing=${om.playing} track=${om.track}`)
     await page.keyboard.press('KeyZ')
     await wait(400)
     o = await probe()
@@ -280,10 +310,17 @@ r.check('any key starts the route', s.screen === 'play', `screen=${s.screen}`)
     await page.keyboard.press('Shift+Slash')
     await wait(300)
     r.check('? opens the pause overlay', (await page.locator('text=RESUME GAME').count()) > 0)
+    // #10840: the bed STEPS BACK while the help reads (#3047/#8324's law —
+    // Contra, DoubleDragon, Arkanoid): level 0.15, the sequencer still alive
+    // underneath (a hard stop would restart the loop from bar one on resume).
+    const pm = await page.evaluate(() => window.__paperTest.musicState())
+    r.check('the bed steps back to 0.15 while paused', pm.playing && pm.level === 0.15, `playing=${pm.playing} level=${pm.level}`)
     await page.keyboard.press('Shift+Slash')
     await wait(200)
     const back = await probe()
     r.check('? gives the route back', back.screen === 'play')
+    const rm = await page.evaluate(() => window.__paperTest.musicState())
+    r.check('the bed comes back with the route', rm.playing && rm.level === 1, `playing=${rm.playing} level=${rm.level}`)
 }
 
 r.check('zero page errors for the whole ride', errors.length === 0, errors.slice(0, 3).join(' | '))
