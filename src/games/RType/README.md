@@ -486,6 +486,30 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #26, #10537, slot e, 2026-12-23): the
+reward-vocabulary audit plus a full player pass — the surface round 25 did
+not touch. Played as a player would: a 12 s attract dwell over the living
+colony, a 110 s organic desktop run on real keys (seat one's three lives
+burned in the opening pocket, the CPU wing carried the stage through
+Phase-1 into leg 2, one 1UP landed at 20 000, the CONTINUE window taken by
+a real key, Phase-2's cores chipped 8→0 under the wing's fire), the fixture
+tour of all four hearts and the arm family (missiles, options, thrown
+options, double, speed 2, duelist, crawler, bitpod, the road's bridgehead,
+the beyond gate), and both phone legs on real CDP touch (390x844 and
+844x390: the d-pad, the FIRE tap and the WEAR/THROW/BOMB/POD chips all
+landed — the score climbed on both legs). Zero pageerrors on every leg.
+The audit: every `gs.events` name the sim pushes against the sfx table —
+109 handlers, not one event mute. The HUD's speaking rows checked line by
+line against the same table (#2906 HOT, #2919 OPTIONS, #2980 PILOT IN/OUT,
+#8757 PILOT OUT, #8854 the purse). **Found: 0.** Ruled out by code and by
+play: the mute-extension read (the jingle rides — `'1up'` is a quoted key
+and the first cut of this audit misread it as silent until a duplicate-key
+lint caught the lie; the pip row grows, and a capsule-class reward has
+never carried a word in this house, so asking one would invent work); the
+phone pad (both legs played, chips dispatched); the CONTINUE window and the
+dark-seat carry (both live in the run, #7717/#2980 laws holding); the
+finale and road gates (photographed, banners read clean).
+
 Scout notes (SCOUT R-TYPE rotation #25, #10439, slot c, 2026-12-23): the
 first-time-player leg — where round 24 did not look. Played as a player
 would on real input only (real keys on desktop, real CDP touch on both phone
