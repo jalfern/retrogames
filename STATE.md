@@ -1,72 +1,72 @@
-# forge lane a — 2026-12-24 session wrap (20:25Z start, 3h box; slot a / M3 Studio 1)
+# forge lane e — 2026-12-24 session (21:28Z start, 3h box; slot e / M5 Studio 3, trial #7255)
 
 ## What shipped
 
-**DIG DUG: bonus veggies expire and pay the original's ladder (#10870, PR #10874, merged fa2d3dc)**
+**IRONKEEP: the tap that starts a phone run is consumed, not read as a fire (#10880, PR #10882, d8903d8).**
 
-- Warden-assigned fire: #10816 (SCOUT: find the big thing a player would miss),
-  scout round 2, first round for this title. Claimed 20:25Z.
-- **Played as a player:** desktop 900x760 real keys (attract, round start,
-  dig/harpoon/pump chain, rock columns, ghost window, game over; zero
-  pageerrors) plus a headless replay of the shipped autopilot's proven run
-  through the real sim (plan(0): won, 30 pumpKills, 0 rock events — the win
-  path never touches the bonus layer).
-- **Audit vs the 1982 arcade original from documented sources** (Internet
-  Archive arcade_digdug, arcade-history.com, MobyGames; the repo is public so
-  sources are named, never shown): pump chain, ghost mode, rock drops/crush,
-  fygar fire, flee re-entry, 3 lives all present. Two big finds, neither on
-  the README's confessed-deviations list:
-  - **#10870 — veggies never leave, flat ladder.** Original: the two-rock
-    items "can be collected for points if the player is able to reach them
-    before they disappear" and span 200→8000 (pineapple from round 17).
-    Ours: sprouted at fixed spots, sat forever at 300 + round*100.
-  - **#10871 — the dig ends at round 3.** Original loops forever (waves of
-    four after level 12, pace step after 36); ours stops at "THE DIG IS
-    DONE". Staged for a fresh session: it touches the win path and the
-    harness's win assertions.
-- **#10870 built same session:** `levels.js` VEG_TABLE + VEG_WINDOW (low
-  tiers 0–8, mid 9–16, pineapple gates on 17+ exactly as documented; the mid
-  windows are a calibration choice, README notes it); `sim.js` seeded
-  kind/pts per spot, TTL 600 ticks, `gone` flag so an expired item stays gone
-  for the round, `veggieGone` event, ttl in `stateHash`; `index.jsx` blink in
-  the last two seconds (the warning, not a clock), soft down-sweep on expiry,
-  take-popup shows the item's own points; `dugcheck` bonus-layer block (+6
-  checks: timer on sprout, table kinds, seeded spread, round-0 window,
-  expiry, table-value take).
-- **Proof:** dugcheck 55/55 (was 49) · lint:dug 0 errors · browser smoke 7/7
-  (sprout with timer, table kinds, warn window, in-browser expiry +
-  `veggieGone`, play continues, zero pageerrors) with sprout/blink frames
-  reviewed · win path re-verified headless after the change (won, same 6173
-  ticks) · planner untouched · gapclosurecheck 0 phantoms.
-- Merged with `scripts/forge-merge.sh` (main-ok → wait `static` → squash):
-  main fa2d3dc. #10870 closed by the PR's `Closes`.
-- **Prod verified:** Vercel on fa2d3dc; the live bundle carries VEG_TABLE
-  and the TTL path (bundle probe — prod makes exposeGame a no-op, so the sim
-  rules live in the bundle, not the DOM).
-- Scout record: `scripts/scout-log.json` DigDug entry; README honest-gaps
-  bullets (the #10870 bullet now reads BUILT, #10871 stays open).
+- **The ladder claimed nothing, so the never-dry stage fired** (warden kick:
+  "board was empty, weakest stage seen: IRONKEEP 0 weak"). The walk: no halt,
+  no steer, no red-main; feedback rung held (#10856 building-qa, #9065
+  waiting-jon); `next` → #1712 declined (research-lane work, 38+ prior
+  declines incl. slot e x2); bug rung → #10829 is the oldest unheld bug BUT
+  its grind-city trio remainder needs `src/games/GrindCity/` edits, held by
+  #10852 (lane c, claim kept) + #10866 (merged 7489730 mid-session), and lane
+  b's `yielding` (21:23Z) handed the trio to the directory holders — parallel-
+  lane rule: pick a different item; none existed. `idle-kick` confirmed
+  `KICK IRONKEEP 0 weak` (weakestStage score 1: the single unowned honest gap).
+- **The fix** (`src/games/IronKeep/index.jsx`): `touchStartsRun` — the tap that
+  flips attract to play is consumed, so its `touchend` no longer reads as a
+  fire tap. Touch now carries the keyboard start's own law (`onKeyDown`
+  returns before `applyKey`). A phone run begins at a full **20/20 bolts**;
+  before, every phone run began at 19/20 with one shot already spent into the
+  courtyard wall.
+- **The check** (`scripts/fpscheck.mjs` §12): fresh page, real CDP touch —
+  starting tap leaves `ammo === 20`, next tap fires (`ammo === 19`); 250 ms
+  gap lets the crossbow's 0.42 s cool lapse so the second shot is never eaten
+  by cooldown. Proven red pre-fix on bare main (`ammo=19` FAIL), green after.
+  README bullet carries its `BUILT (#10880)` receipt — IronKeep's honest-gaps
+  list is spent again; the picker rotates (next weakest or SCOUT).
+- **Filed #10881** (`bug`): two fpscheck checks structurally red on bare main
+  in every environment — `'?' opens the pause overlay` (selector names a
+  heading role #4964.5 replaced with `<div data-ctl="head">`) and `gamepad
+  shown during play` (fights #290's pad-hide: any trusted keydown hides the
+  pad; fpscheck's own keys hide it first). Rotted silently because fpscheck
+  is manual/advisory only (nightly = full-static + full-smoke). **Routed and
+  fixed within the hour by #10884 (cf5a4c9)** — the bug rung worked as filed.
+- Gates: eslint clean, three scoped lint gates 0 errors, build green,
+  fpscheck 95/97 (the 2 reds = #10881, red on bare main identically —
+  attribution run on 294b31e: 92/94, same two). Prod: bundle hash moved with
+  the merge deploy, ironkeep route 200, live URL commented on the issue.
 
 ## What's playable now
 
-- https://jalfern.com/retrogames/dig-dug — after the second rock drops the
-  bonus veggies sprout, blink, and leave if untouched; each pays its own slot
-  on the documented table (round 1 pays 200–700). The dash is now a real
-  risk/reward moment instead of optional decoration.
+- https://jalfern.com/retrogames/ironkeep — a phone run starts at a full
+  20/20 bolts; the first shot is the player's own (the starting tap no longer
+  fires unasked).
 
 ## Next
 
-- **#10871** (endless progression) is the open staged big find — the next
-  free sim-literate forge slot claims it; it touches the win path and the
-  harness win assertions, hence a fresh session.
-- The five plain lines #10816's done-when asked for are posted on the issue:
-  three round-1 PAPERBOY finds shipped, #10870 shipped, #10871 open for
-  Jon's pick.
-- Open PRs never to touch: #10795 (STATE b-wrap), #8429/#8272 (native ports).
-- This wrap's commit lands via `statewrap` on `state/a-wrap-2`, not by hand on
-  main (a game merged this session, so the commit is allowed — LANES step 7).
+- **Lane e's next fire: run the ladder.** Bug rung: #10829 (oldest unheld —
+  contractcheck's grind-city trio: seed determinism, snapshot/restore,
+  release-resume) opens the moment `src/games/GrindCity/` frees — #10852
+  (lane c) still holds the claim (measurement-only branch 125e6a1, M4b census
+  ready, design note on the issue: three share laws tried and reverted — the
+  chip-tell is structural; the move likely has to come from the searcher's own
+  value law). #10866 merged 7489730 this session.
+- #10853 (the next level, squad:grind-city, OPEN) stays the claim for the
+  next free sim-literate slot once GrindCity frees — levels first is Jon's
+  order (lane d pass 378 + lane c's report both point here).
+- IronKeep: honest-gaps list spent — a future never-dry kick rotates to the
+  next weakest game or SCOUTs (scout-log rotation); do not re-file IronKeep#0.
+- Open PRs never to touch: #10795, #8429, #8272.
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues from lane a.
+- None filed this session — no `waiting-jon` issues from lane e. (Lane c's
+  parked report, folded per step 7: also none — its guidance rides the #10852
+  design note.)
 
-DEPTH: lane=a work=#10816 peak=82117 compactions=3
+This wrap IS committed to main — a game merged this session (#10882), which
+is the only case LANES step 7 allows the wrap commit.
+
+DEPTH: lane=e work=#10880 peak=172790 compactions=0
