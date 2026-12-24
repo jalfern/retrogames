@@ -33,6 +33,8 @@ const MUTATE_CULL = args.includes('--mutate-cull')
 const MUTATE_LANDMARK = args.includes('--mutate-landmark')
 const MUTATE_TRACKCULL = args.includes('--mutate-trackcull')
 const MUTATE_SIGHT = args.includes('--mutate-sight')
+const MUTATE_SEG = args.includes('--mutate-seg')
+const MUTATE_EYE = args.includes('--mutate-eye')
 const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
@@ -167,7 +169,7 @@ if (MUTATE_TRACKCULL) {
 // MUST report a FAIL (the pre-fix build WAS this mutant: the runoff wall/plateau
 // and the arch rode with no law, and a stall in the run-off by the line seated
 // the eye against one slab of rock).
-const SIGHT_L = 'm.visible = !inside && sightRc.intersectObject(m, false).length === 0'
+const SIGHT_L = 'm.visible = !inside && !hit'
 let sightmutat = false
 if (MUTATE_SIGHT) {
     const ssrc = readFileSync(SHARD, 'utf8')
@@ -179,6 +181,49 @@ if (MUTATE_SIGHT) {
         if (sightmutat) {
             pull(SHARD)
             console.log('  ..    sightline mutation restored')
+        }
+    })
+}
+// #10604: the segment half — kill it and the sandbank burial gate MUST report
+// a FAIL. Measured on the scout's field (seed 42, 169 samples across the whole
+// run-off): every slab cull is the EYE-TO-KART SEGMENT crossing the ribbon —
+// the frame-coverage fan never decides one, it is the close-range net for the
+// poses the segment cannot see. The segment is the half with teeth here: at
+// the seated run-off stall and the seated escape the segment culls the
+// wall/plateau slab, so killing it empties both gates' culled sets.
+const SEG_L = 'const seg = sightRc.intersectObject(m, false).length > 0'
+let segmutat = false
+if (MUTATE_SEG) {
+    const gsrc = readFileSync(SHARD, 'utf8')
+    if (!gsrc.includes(SEG_L)) { console.error('MUTATE_SEG: segment line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, gsrc.replace(SEG_L, 'const seg = false'))
+    segmutat = true
+    console.log('  ..    mutated: the segment half is dead — the sandbank burial gate MUST report a FAIL')
+    process.on('exit', () => {
+        if (segmutat) {
+            pull(SHARD)
+            console.log('  ..    segment mutation restored')
+        }
+    })
+}
+
+// #10604: the eye-column half of the seat gate — revert it to the kart-only
+// gate (the pre-fix build WAS this mutant: a kart that drives back out of the
+// run-off turns the law off while the trail camera is still pinned against the
+// slab, and the escape frame is one slab of rock). The escape seat gate MUST
+// report a FAIL on this run.
+const EYE_L = 'const offSight = Math.abs(P.lat) > clampPx || eyeLat > clampPx'
+let eyemutat = false
+if (MUTATE_EYE) {
+    const esrc = readFileSync(SHARD, 'utf8')
+    if (!esrc.includes(EYE_L)) { console.error('MUTATE_EYE: eye-gate line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, esrc.replace(EYE_L, 'const offSight = Math.abs(P.lat) > clampPx'))
+    eyemutat = true
+    console.log('  ..    mutated: the eye-column gate is dead — the escape seat gate MUST report a FAIL')
+    process.on('exit', () => {
+        if (eyemutat) {
+            pull(SHARD)
+            console.log('  ..    eye mutation restored')
         }
     })
 }
@@ -3776,6 +3821,90 @@ if (!SKIP_BROWSER) {
         await bSG.close()
     }
 
+    // #10604 scout round 15: the sandbank burial — two holes, three gates.
+    // Measured across the scout's whole run-off (169 samples on seed 42):
+    // every slab cull is the SEGMENT crossing the ribbon when the eye sits
+    // outside the wall line and the kart inside it; the frame-coverage fan
+    // never decides one on this field — it is the close-range net for the
+    // poses the segment cannot see. So the cullSeat gate witnesses the
+    // segment (the pre-#10604 build WAS this mutant: the wall/plateau ribbons
+    // rode with no law), the stall gate names the rides-guard invariant (the
+    // surface the kart stands on is never culled, or the kart floats over a
+    // hole), and the escape gate witnesses the eye-column half of the gate:
+    // a kart driving back out of the gutter lets its own lat fall under the
+    // clamp while the trail eye is still pinned at the wall skirt — pre-fix
+    // that frame was one slab of rock at 60 km/h. --mutate-seg empties the
+    // cull gates' culled sets; --mutate-eye turns the law off at the escape
+    // seat; --mutate-sight kills the apply line. The fan carries no mutant:
+    // it decides nothing on this field, so there is nothing for one to redden.
+    const bSB = await launch()
+    try {
+        const pageSB = await openGame(bSB, { url: URL + '&seed=42', viewport: { width: 640, height: 360 }, hook: '__cometHDTest', wait: 500 })
+        await pageSB.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        for (let i = 0; i < 4; i++) {
+            if ((await pageSB.evaluate(() => window.__cometHDTest.course())) === 'sandbank') break
+            await pageSB.keyboard.press('ArrowRight')
+            await pageSB.waitForTimeout(200)
+        }
+        await pageSB.keyboard.press('Space')
+        await pageSB.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 12000 })
+        await pageSB.waitForFunction(() => window.__cometHDTest.probe().phase !== 'count', null, { timeout: 12000 })
+        // the line pose: on the grid both lat columns sit under the clamp, so
+        // the law is gated off and every sight slab stays visible — the fix
+        // never pops on the road.
+        const lineSights = await pageSB.evaluate(() => window.__cometHDTest.landmarkSight())
+        ok(lineSights.length >= 4 && lineSights.every((s) => s.vis),
+            `the line pose pops nothing — all ${lineSights.length} sight slabs stay visible on the road (${lineSights.filter((s) => !s.vis).map((s) => s.name).join(',') || 'all visible'})`)
+        // the burial seat: the run-off stall beside the grandstand
+        const sbSeat = await pageSB.evaluate(() => window.__cometHDTest.cullSeat())
+        ok(sbSeat && sbSeat.ok, `the sandbank run-off seat solves (${sbSeat && sbSeat.ok ? `${sbSeat.id} side ${sbSeat.side}` : JSON.stringify(sbSeat)})`)
+        await pageSB.waitForTimeout(900)
+        const sb = await pageSB.evaluate(() => {
+            const t = window.__cometHDTest
+            const rays = [[0, 0], [-0.55, 0.35], [0.55, 0.35], [-0.55, -0.35], [0.55, -0.35]]
+            const SIGHT = /^(wall|plateau)[LR]$/
+            return {
+                sights: t.landmarkSight(), ndc: t.kartNdc(),
+                near: rays.flatMap(([x, y]) => t.rayAt(x, y))
+                    .filter((h) => h.vis && h.dist < 6 && SIGHT.test(h.chain.split('/').pop())),
+            }
+        })
+        const sbCulled = sb.sights.filter((s) => !s.vis)
+        ok(sbCulled.length > 0, `the seated run-off stall culls its occluders (${sbCulled.map((s) => s.name).join(',') || 'none hidden'})`)
+        ok(Math.abs(sb.ndc.x) < 1 && Math.abs(sb.ndc.y) < 1, `the kart stays in frame at the burial seat (ndc ${sb.ndc.x},${sb.ndc.y})`)
+        ok(sb.near.length === 0, `no sight slab sits point-blank in frame at the burial seat (${sb.near.map((h) => `${h.chain.split('/').pop()}@${h.dist}`).join(',') || 'frame clear'})`)
+        // the stall seat: the scout's own run-off stall pose — the law runs on
+        // the KART column, and the surface the kart rides survives it.
+        const stallSeat = await pageSB.evaluate(() => window.__cometHDTest.sightSeat('stall'))
+        ok(stallSeat && stallSeat.ok, `the stall seat solves (${stallSeat && stallSeat.ok ? `track i${stallSeat.i}, surf ${stallSeat.surf}` : JSON.stringify(stallSeat)})`)
+        await pageSB.waitForTimeout(500)
+        const stall = await pageSB.evaluate(() => {
+            const t = window.__cometHDTest
+            return { dg: t.sightDiag(), ndc: t.kartNdc() }
+        })
+        ok(stall.dg.on && stall.dg.offSight,
+            `the law runs at the seated stall — the kart column is past the clamp (kartLat ${stall.dg.kartLat} vs ${stall.dg.clampPx})`)
+        const stallRides = stall.dg.meshes.filter((m) => m.rides)
+        ok(stallRides.length > 0 && stallRides.every((m) => m.vis),
+            `the surface the kart rides is never culled at the stall (${stallRides.map((m) => m.name).join(',') || 'none riding'} — all visible)`)
+        ok(Math.abs(stall.ndc.x) < 1 && Math.abs(stall.ndc.y) < 1,
+            `the kart stays in frame at the stall seat (ndc ${stall.ndc.x},${stall.ndc.y})`)
+        // the escape seat: the kart driving back out — its own lat under the
+        // clamp, the trail eye still at the wall skirt. The law must stay on
+        // on the EYE column alone and cull the slab the eye sits against.
+        const escSeat = await pageSB.evaluate(() => window.__cometHDTest.sightSeat('escape'))
+        ok(escSeat && escSeat.ok, `the escape seat solves (${escSeat && escSeat.ok ? `track i${escSeat.i}, surf ${escSeat.surf}` : JSON.stringify(escSeat)})`)
+        await pageSB.waitForTimeout(500)
+        const esc = await pageSB.evaluate(() => window.__cometHDTest.sightDiag())
+        ok(esc.on && esc.offSight && esc.kartLat <= esc.clampPx && esc.eyeLat > esc.clampPx,
+            `the law runs at the escape seat on the eye column alone (kartLat ${esc.kartLat} on-course, eyeLat ${esc.eyeLat} past the clamp ${esc.clampPx})`)
+        const escCulled = esc.meshes.filter((m) => !m.vis && /^(wall|plateau)[LR]$/.test(m.name))
+        ok(escCulled.length > 0,
+            `the seated escape culls the slab the eye sits against (${escCulled.map((m) => `${m.name}${m.seg ? '(seg)' : m.fan ? '(fan)' : '(?)'}`).join(',') || 'none hidden'})`)
+    } finally {
+        await bSB.close()
+    }
+
     // #8047: the title rides a clean demo race — the four instrument rects are
     // contract geometry (t.hud()), so the gate samples exactly where the POS /
     // speed / LAP / minimap panels ride: a point just inside each rect's top
@@ -4510,5 +4639,5 @@ console.log('floor vs elevation (#718 — nothing drives under the sand):')
 }
 
 console.log(`\ncometdrifthdcheck: ${pass} pass, ${fail} fail`)
-if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat || coursemutat || seataimmutat) process.exit(fail > 0 ? 0 : 1)
+if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat || coursemutat || seataimmutat || sightmutat || segmutat || eyemutat) process.exit(fail > 0 ? 0 : 1)
 process.exit(fail > 0 ? 1 : 0)
