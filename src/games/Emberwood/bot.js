@@ -132,9 +132,9 @@ function tap(b, screen) { b.seq = { kind: 'tap', t: 0, screen } }
 // ---- graceful combat (#874) ----------------------------------------------
 // Hit-and-run, species-aware, deterministic (pure sim + counters). The sim's
 // own rules are the choreography: the tuskroot locks its charge line (dodge
-// perpendicular, punish the rest), the husk's frontal arc deflects steel
-// (toward = d·(-f) > 0.5), so bites come from the diagonal flank; the Maw
-// only opens in its thorn window (strike, then stand off); the Wyrm's maw
+// perpendicular, punish the rest), the husk's front armor is positional (#10667
+// r29: its frozen gaze governs a 60° cone — orbit out of it, strike the nape),
+// the Maw only opens in its thorn window (strike, then stand off); the Wyrm's maw
 // is arrowed from mid range while the hero keeps moving.
 
 const ENGAGE = 46, LEASH = 84, FIGHT_BUDGET = 2400
@@ -247,47 +247,51 @@ export function fightTick(sim, b, inp) {
     }
 
     if (e.type === 'husk') {
-        // frontal steel clanks (toward = dom/r > 0.5) — bite from a steep
-        // diagonal: 4px off the swing axis, 13.5px off the minor (outside the
-        // 12.5px contact band). Axis and side freeze at engage so the pose
-        // doesn't flip as the husk circles.
-        if (f.ax === undefined) {
-            const horiz = Math.abs(dx) >= Math.abs(dy)
-            f.ax = horiz ? 1 : 0
-            f.sx = horiz ? (Math.sign(dx) || 1) : 1
-            f.sy = horiz ? 1 : (Math.sign(dy) || 1)
-            f.mn = ((e.seedOff || 0) % 2) ? 1 : -1
-        }
-        const mx = f.ax, my = 1 - f.ax
-        const s0 = mx ? f.sx : f.sy
-        const poseX = e.x + mx * s0 * 4 + (1 - mx) * f.mn * 13.5
-        const poseY = e.y + my * s0 * 4 + mx * f.mn * 13.5
-        if (f.ph === 'close') {
-            const minorDelta = mx ? (h.y - e.y) : (h.x - e.x)
-            if (minorDelta * f.mn < 0) { // wrong side of the blade line: slip around, never through
-                if (mx) inp.ly = f.mn; else inp.lx = f.mn
-                return true
-            }
-            if (Math.hypot(h.x - poseX, h.y - poseY) > 5) { setMove(inp, poseX - h.x, poseY - h.y); return true }
-            f.ph = 'aim'; f.tt = 0
-            return true
-        }
-        if (f.ph === 'aim') {
-            inp.lx = -mx * s0; inp.ly = -my * s0 // one tick of facing along the swing axis
-            if (f.tt > 0) { f.ph = 'strike'; f.tt = 0; f.hp = e.hp }
-            return true
-        }
-        if (f.ph === 'strike') {
+        // positional front armor (#10667 scout r29): the husk's gaze — frozen
+        // wherever it last looked once it plants its feet — governs a 60° cone
+        // that clanks steel from inside. Close, orbit the rooted husk at sword's
+        // length until out of the cone, face it (dir only turns while moving),
+        // strike the nape. The orbit stays inside 20px: any excursion lets the
+        // husk re-close and re-track its gaze. Wall-aware: a blocked tangent
+        // flips the orbit side rather than pinning the hero.
+        if (f.side === undefined) f.side = ((e.seedOff || 0) % 2) ? 1 : -1
+        if (f.ph === 'tap') {
+            // finish the tap before anything else — an abandoned hold would
+            // strand the bow-draw state (the top-level close check must not
+            // interrupt a press mid-cycle). f.tt is the GLOBAL fight counter
+            // (fightTick increments it every tick) — the old strike phase read
+            // it the same way; a local increment here would double-tick and
+            // skip press/release entirely.
             if (f.tt === 1) inp.aPressed = true
             else if (f.tt === 2) inp.aHeld = true
             else if (f.tt === 3) inp.aReleased = true // short tap = sword, not bow
-            if (f.tt > 4) {
-                if (e.dead) { b.fight = null; return false }
-                if (!(e.hp < f.hp)) f.mn = -f.mn // clanked: new corner
-                f.ph = 'close'; f.tt = 0 // re-orbit between bites, the husk walks
-            }
+            if (f.tt >= 4) { f.ph = 'orbit'; f.tt = 0 }
             return true
         }
+        if (dist > 20) { setMove(inp, dx, dy); return true } // advance: close in (the gaze tracks; aimed steel clanks)
+        const bx = -dx, by = -dy // hero - husk
+        const bl = dist || 1
+        const ux = bx / bl, uy = by / bl
+        const cosCone = ux * e.fx + uy * e.fy
+        if (f.ph === 'face') {
+            setMove(inp, dx, dy) // one tick toward the husk: the facing turns to it
+            f.ph = 'tap'; f.tt = 0
+            return true
+        }
+        if (cosCone <= 0.42 && sim.cool === 0) { f.ph = 'face'; f.tt = 0; return true }
+        // orbit out: tangent + radial band [17.5, 19.5] (the contact rectangle
+        // is ±11.5×±12.5, so 17.5 on the diagonal is clear of it)
+        const step = (side) => {
+            const tx = -uy * side, ty = ux * side
+            let vx = tx, vy = ty
+            if (bl > 19.5) { vx = tx * 0.5 - ux * 0.9; vy = ty * 0.5 - uy * 0.9 }
+            else if (bl < 17.5) { vx = tx * 0.5 + ux * 0.9; vy = ty * 0.5 + uy * 0.9 }
+            return [vx, vy]
+        }
+        let [vx, vy] = step(f.side)
+        if (!freeAt(sim, h.x + Math.sign(vx) * 2, h.y + Math.sign(vy) * 2)) { f.side = -f.side; [vx, vy] = step(f.side) }
+        setMove(inp, vx, vy)
+        f.ph = 'orbit'
         return true
     }
 

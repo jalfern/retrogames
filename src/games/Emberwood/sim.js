@@ -612,9 +612,20 @@ function swordHits(sim) {
 
 function hurtEnemy(sim, e, dmg, dx, dy) {
     if (e.type === 'husk') {
-        // front armor: hit from the direction it faces is deflected
-        const toward = (dx * -e.fx) + (dy * -e.fy) // attacker approaching from front?
-        if (toward > 0.5) { emit(sim, 'clank', e.x, e.y); say(sim, 'THE HUSK\u2019S FRONT DEFLECTS STEEL', 90); return }
+        // front armor, positionally (#10667 scout r29): the husk's gaze — the
+        // direction it last looked — governs a 60° front cone. Steel arriving
+        // from a hero inside that cone clanks; from outside it falls, whatever
+        // the swing's quantized direction was. The old check read the slash
+        // direction, and 4-way facing quantization could bend a clean 79°
+        // flank slash back into the cone (measured: toward 0.65 from a seat
+        // the old rule called safe); with the neck snapping to the hero every
+        // tick, every aimed attack clanked and "kill it from behind" was a
+        // lie. The gaze now freezes in the stare (case 'husk') and the cone is
+        // positional: step out of the sight line and any steel, arrow or bomb
+        // opens the nape.
+        const bx = sim.hero.x - e.x, by = sim.hero.y - e.y
+        const bl = Math.hypot(bx, by) || 1
+        if ((bx / bl) * e.fx + (by / bl) * e.fy > 0.5) { emit(sim, 'clank', e.x, e.y); say(sim, 'THE HUSK\u2019S FRONT DEFLECTS STEEL', 90); return }
     }
     if (e.type === 'maw' && e.open <= 0) { emit(sim, 'clank', e.x, e.y); return }
     if (e.type === 'wyrm' && e.stagger <= 0) { emit(sim, 'clank', e.x, e.y); say(sim, 'THE SCALECLOAK SHRUGS IT OFF — USE ARROWS!', 120); return }
@@ -802,10 +813,10 @@ function stepProjectiles(sim) {
                     }
                     continue
                 }
-                if (e.type === 'husk') {
-                    const fromFront = (p.vx * e.fx + p.vy * e.fy) > 0
-                    if (fromFront && Math.hypot(e.x - p.x, e.y - p.y) < 12) { emit(sim, 'clank', e.x, e.y); gone = true; break }
-                }
+                // the husk's front armor is positional now (#10667 r29) — the
+                // hurtEnemy check below reads the hero's seat against the gaze;
+                // the old projectile-direction special case inverted under the
+                // frozen gaze (it clanked shots from behind). Fall through.
                 if (Math.abs(e.x - p.x) < (e.w + 4) / 2 && Math.abs(e.y - p.y) < (e.h + 4) / 2) {
                     const dx = Math.sign(p.vx) || 0, dy = Math.sign(p.vy) || 0
                     hurtEnemy(sim, e, 1, dx, dy)
@@ -982,8 +993,16 @@ function stepEnemies(sim) {
                 }
                 break
             case 'husk': {
-                const l = dist || 1
-                e.fx = dx / l; e.fy = dy / l
+                // The husk's gaze is its last look (#10667 scout r29). It tracks
+                // the hero only while advancing — moveEnemy snaps the neck there.
+                // In the stare (rooted at dist <= 20) the neck FREEZES at the
+                // approach bearing, so the back the game teaches ("kill it from
+                // behind") exists: step out of the gaze lane and strike. Before
+                // this the neck snapped to the hero every tick, every slash
+                // aimed at the husk drove steel into the front armor, and no
+                // back ever faced the player — the taught rule was a lie. Head-on
+                // steel still clanks while the gaze is on you; the sprite's flip
+                // (render.js) shows where it looks.
                 if (dist > 20) moveEnemy(sim, e, dx, dy, 0.5)
                 break
             }

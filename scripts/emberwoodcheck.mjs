@@ -713,7 +713,7 @@ function arcScript(seed) {
     ok(tk.charged > 0 && tk.hurtInCharge === 0, `tuskroot: sidesteps every telegraph and locked charge line (charges ${tk.charged}, damage taken during windup/charge ${tk.hurtInCharge})`)
     ok(tk.restClose <= 20 && tk.swingsInRest > 0, `tuskroot: punishes the 55-frame rest window (min ${tk.restClose.toFixed(0)}px, ${tk.swingsInRest} swings landed in rest)`)
     const hk = duel('d1-e1', 'husk', 400)
-    ok(hk.left === 0 && hk.hits >= 2, `husk: falls to diagonal flank bites (${hk.hits} landed, ${hk.t} ticks)`)
+    ok(hk.left === 0 && hk.hits >= 2, `husk: falls to orbit-out-of-the-gaze bites (${hk.hits} landed, ${hk.t} ticks)`)
     ok(hk.clanks === 0, `husk: the frontal deflect arc is never head-on-tested (clanks ${hk.clanks})`)
     const cl = duel('d1-e0', 'cinderling', 150)
     ok(cl.left === 0 && cl.hurt === 0, `trash: slash-and-hop kills without a scratch (${cl.hits} hits, ${cl.t} ticks, hurt ${cl.hurt})`)

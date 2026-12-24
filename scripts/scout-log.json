@@ -115,9 +115,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-24T08:50:32Z",
+    "last": "2026-12-24T11:50:00Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 28, #10671, slot d): played as a player - the win path end to end on real keys (Maw killed in its thorn window + heart container maxHp 3->4, Wyrm killed on the arrow law (2 open-maw staggers + 2 carves) + Ember Heart card + CLIMB ASHFELL on N, Hollow King vent (2,2) sealed on a real-key gale, Cinderhawk roost taps 9->3 with stoop dodges, phone tap-to-start + B-chip gale hold); found 1: the Ember Heart win card cleared the save the instant it showed (autosave had a fresh one ready), so the card's own \"ANY OTHER KEY ENDS THE TALE\" turned one fumbled key into total progress loss (attract, no CONTINUE) - the ember card now writes the act-two-ready save instead, CONTINUE resumes where N would have, dawn card keeps the clear.",
+    "note": "scout (SCOUT EMBERWOOD round 29, #10667, slot c): played as a player - desktop legs (attract, act1 walk/doors/chests, wyrm, ashfell, spire, king, hawk) plus the phone leg on the lane server (tap-to-start, stick-drag, BOMB-chip gale hold, '?' pause overlay, 0 pageerrors); found 1, BUILT same session: the husk's taught 'kill it from behind' was unexecutable - the neck snapped to the hero every tick and the deflect read the quantized swing direction, so steel/arrows/gusts/bombs all clanked from any aimed angle (0/8 approach sweep, and even a clean 79deg flank bent back into the cone by 4-way facing) - the rule is now executable: the gaze freezes in the rooted stare (the husk tracks only while advancing) and the front armor is a positional 60deg cone against the hero's seat (inside clanks, outside any steel/arrow/bomb lands), the arrow's inverted fromFront special case removed; strafe-kill player model lands 3/3 with 0 clanks, duel gate green.",
     "issues": [
       "#9799",
       "#10059",
@@ -131,7 +131,8 @@
       "#10484",
       "#10576",
       "#10602",
-      "#10671"
+      "#10671",
+      "#10667"
     ]
   },
   "GrindCity": {

@@ -94,7 +94,10 @@ Bar: **MODERN** (docs/ART.md): pixel art inside a lit 3D diorama.
   draws the bow** (needs arrows), release looses. B bombs (destroys cracks,
   blasts monsters). C drinks. Standing at a shopkeeper and pressing A trades.
 - Keys are consumable currency; one mossy door wants the BIG KEY.
-- The husk deflects frontal hits (arrows and steel) — kill it from behind.
+- The husk's front armor is **positional**: its gaze — frozen wherever it last
+  looked once it plants its feet — guards a 60° cone. Steel, arrows and bombs
+  from a hero inside that cone clank; from outside, any of them opens the nape.
+  Kill it from behind: step out of the sight line while it stares.
 - **#3966 waiting hearts:** a heart drop at full health does **not** vanish.
   `stepPickups` neither magnet-pulls nor collects a heart while
   `hp >= max` — it waits where it fell, pulsing (render.js, the bomb-fuse
@@ -192,11 +195,13 @@ Bar: **MODERN** (docs/ART.md): pixel art inside a lit 3D diorama.
 - **Graceful attract combat (#874)**: `bot.js` grew a hit-and-run layer on top
   of the proof route. A tuskroot telegraph or locked charge pre-empts the macro
   (`dodgeTick` sidesteps perpendicular to the charge line, free-tile checked;
-  the 55-frame rest gets closed and swung at). The husk's frontal deflect
-  (`toward = d·(-f) > 0.5`) is respected geometrically: the pose freezes its
-  swing axis at engage and holds a steep diagonal (4px off the swing axis,
-  13.5px off the minor — outside the 12.5px contact band), so bites land and
-  the front never clanks. Trash mobs run close→slash→hop-back. The Maw gets two
+  the 55-frame rest gets closed and swung at). The husk's positional front
+  armor (#10667 r29: its frozen gaze governs a 60° cone that clanks from
+  inside) is respected spatially: the bot closes, orbits the rooted husk in
+  the band [17.5, 19.5]px — clear of the 12.5px contact band and inside the
+  20px stare, where the neck stays frozen — flips the orbit side when a wall
+  blocks the tangent, and strikes only from outside the cone, so bites land
+  and the front never clanks. Trash mobs run close→slash→hop-back. The Maw gets two
   strikes per thorn window then stands off outside 40px; the Wyrm takes an
   align→face→draw→loose→retreat volley and is only carved while staggered (zero
   clanks on both bosses). Safety rails keep the demo alive: fights only engage
@@ -238,6 +243,35 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 ```
 
 ## Honest gaps (QA polish pass will own these)
+
+- **(scout 2026-12-24, #10667 round 29) The husk's "kill it from behind" was
+  unexecutable — SHIPPED (#10667).** The game taught a rule its own sim made
+  impossible: the neck snapped to the hero every tick (`case 'husk'`), and the
+  deflect read the quantized swing direction (`toward = slashDir·(-e.f) > 0.5`)
+  — so every attack aimed at the husk (steel, arrow, gust, bomb — all four,
+  measured) clanked off the front armor, and a sweep of all eight approach
+  angles landed 0/8. The only hits that ever landed were accidental clips ≥60°
+  off the husk's bearing (7/10 diagonal seats), and even a clean 79° flank
+  could be bent back into the clank cone by the 4-way facing quantization
+  (measured: seat 79° off the frozen gaze, facing west, `toward = 0.65` →
+  CLANK) — a competent player model (band-controlled orbit, 72° margin) went
+  0 hits / 35 clanks before the fix. The taught rule was a lie the player
+  could not discover its way out of. — **CLOSED by this PR**, two minimal
+  laws: (1) *the gaze freeze* — the husk tracks only while advancing
+  (`dist > 20`, where `moveEnemy` snaps the neck); in the rooted stare the
+  neck freezes at the last look, so the back exists. (2) *positional front
+  armor* — `hurtEnemy`'s husk check now reads the hero's seat against the
+  gaze (60° cone: inside → clank, outside → any steel/arrow/bomb lands),
+  immune to facing quantization; the arrow's projectile-direction `fromFront`
+  special case (inverted under a frozen gaze — it clanked shots from behind)
+  is gone, arrows fall through to the positional check. The bot's husk layer
+  orbits out of the cone honestly now (wall-aware side flip; the tap finishes
+  before the cone is re-read; `f.tt` is the global fight counter — a local
+  increment double-ticks and silently skips press/release). Verified: the
+  strafe-kill player model lands 3/3 with 0 clanks and 0 damage in 2.5 s;
+  the duel gate reads `hits=2 clanks=0 hurt=0` at tick 177; advance-phase
+  frontal still clanks; the manual-freeze gate is unchanged; the proof route
+  stays deterministic (`emberwoodcheck` green).
 
 - **(scout 2026-12-24, #10671 round 28) The Ember Heart card ate the save that
   made it resumable — SHIPPED (#10671).** The win loop cleared the save the
