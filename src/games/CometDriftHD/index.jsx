@@ -243,6 +243,7 @@ export default function CometDriftHD() {
     const pausedRef = useRef(false)
     const gameRef = useRef(null)
     const screenRef = useRef('attract')
+    const resetToRef = useRef(null) // effect republishes: the pause sheet's way-out rides the ref (#10560)
     const [watching, setWatching] = useState(false) // #1637 WATCH: mirrors st.plan (the drive flag) for the chrome
     const [attractUi, setAttractUi] = useState(true)
     const keysRef = useRef({})
@@ -432,6 +433,7 @@ export default function CometDriftHD() {
         let landmarkWheel = null // #1867: the Dry Lake windmill's wheel (null on other courses)
         let landmarkGroup = null // #10279: the course landmark group (the gantry carries a band-only skirt record)
         let landmarkTowers = [] // #10279: the gantry's two towers — each carries a band-INDEPENDENT footprint record
+        let landmarkSight = [] // #10580: the Gulch arch's slab class (legs + span + key) — culled by the eye-to-kart sightline, no footprint circle
         let sandMeshes = []
         const sandHints = {}
         // #639: trackside dressing lives in its own group so it can rebuild with
@@ -512,6 +514,20 @@ export default function CometDriftHD() {
             const plateLM = new THREE.Mesh(M.plateauL, plateauMat); plateLM.name = 'plateauL'
             const plateRM = new THREE.Mesh(M.plateauR, plateauMat); plateRM.name = 'plateauR'
             trackGroup.add(wallLM, wallRM, plateLM, plateRM)
+            // #10580: the runoff wall/plateau is the slab class the chase camera
+            // can end up inside of at an off-course stall — the #8542 note records
+            // that nothing culls them. They join the sightline list; the law in
+            // updateCamera culls them only while the KART is off-course, and only
+            // by the eye-to-kart segment (no bbox-inside test — the terrain bbox
+            // is the whole runoff, and the ground the kart stands on is a hit AT
+            // the kart, inside the far margin, so it never culls). On-course
+            // frames are byte-identical: the law is gated off the run-off band.
+            landmarkSight = []
+            for (const m of [wallLM, wallRM, plateLM, plateRM]) {
+                m.userData.sightBox = new THREE.Box3().setFromObject(m)
+                m.userData.sightTerrain = true
+                landmarkSight.push(m)
+            }
             const lm = buildArch(tex(strataTex()))
             trackGroup.add(lm)
             // #1867: Dry Lake's windmill wheel turns off g.tick — presentation
@@ -519,6 +535,20 @@ export default function CometDriftHD() {
             // it (the dune/gantry/arch have no moving parts).
             landmarkWheel = lm.getObjectByName('windmillWheel')
             landmarkGroup = lm
+            // #10580: the arch's slab class carries no footprint record — its
+            // legs stand at ~189px lateral, INSIDE the clamp band, so a circle
+            // centred on one would pop on a clean line pass. The law is the
+            // sightline itself (updateCamera): a slab between eye and kart, or
+            // one the eye sits inside, culls this tick. The gantry keeps #10279's
+            // records; the runoff terrain is in the sight list on every course
+            // (above), so this loop only adds the Gulch arch's own slabs.
+            lm.updateMatrixWorld(true)
+            if (TRACK.landmark !== 'gantry') {
+                for (const n of ['archLegL', 'archLegR', 'archSpan', 'archKey']) {
+                    const m = lm.getObjectByName(n)
+                    if (m) { m.userData.sightBox = new THREE.Box3().setFromObject(m); landmarkSight.push(m) }
+                }
+            }
             // #10279: SANDBANK's gantry straddles the line — towers +/-210px,
             // deck +/-228px at 4.6u — inside the run-off band the chase camera
             // escapes into. It rides trackGroup, outside the props-only cull
@@ -974,6 +1004,8 @@ export default function CometDriftHD() {
 
         const tmpF = new THREE.Vector3()
         const tmpR = new THREE.Vector3()
+        const sightRc = new THREE.Raycaster() // #10580: the sightline law's probe
+        const sightDir = new THREE.Vector3()
         const UP = new THREE.Vector3(0, 1, 0)
 
         let raf = 0; let acc = 0; let last = performance.now()
@@ -1563,6 +1595,42 @@ export default function CometDriftHD() {
                 // clamp the eye culls the slab it rides against.
                 for (const t of trackCullables) t.visible = !landmarkCullHit(cx, cz, t.userData.cull, band)
             }
+            // #10580 scout round 14: the sightline law — the sentence #8285
+            // says for a prop the eye rides against and #10279 says for a
+            // gantry tower's face, for the slab class that has no footprint
+            // circle: a Gulch arch leg or span standing between the eye and
+            // the kart (or the eye sitting inside one) culls this tick, so a
+            // stall in the run-off by the line keeps kart and road in frame
+            // instead of one slab of rock. On the line the eye-to-kart segment
+            // passes under the span and wide of the legs — the look is
+            // byte-identical there, the seat is not.
+            // #10580: gated off the run-off band — on-course the eye-to-kart
+            // segment never crosses the wall/plateau or the arch legs (it runs
+            // over the road, under the span), so the look is byte-identical
+            // there; only a kart stalled in the run-off gets its occluders
+            // culled. The occluders are the runoff terrain (README #8542: nothing
+            // culls them) plus, on the Gulch, the arch slab class.
+            const offSight = Math.abs(P.lat) > clampPx
+            if (landmarkSight.length && offSight) {
+                const kx = P.x * S; const ky = hp + 0.6; const kz = P.y * S
+                sightDir.set(kx - camera.position.x, ky - camera.position.y, kz - camera.position.z)
+                const kartDist = sightDir.length()
+                if (kartDist > 0.9) {
+                    sightDir.divideScalar(kartDist)
+                    sightRc.set(camera.position, sightDir)
+                    sightRc.far = kartDist - 0.9
+                    for (const m of landmarkSight) {
+                        // terrain skips the bbox-inside test (its bbox is the
+                        // whole runoff); a small slab the eye sits inside culls.
+                        const inside = !m.userData.sightTerrain && m.userData.sightBox.containsPoint(camera.position)
+                        m.visible = !inside && sightRc.intersectObject(m, false).length === 0
+                    }
+                } else {
+                    for (const m of landmarkSight) m.visible = true
+                }
+            } else {
+                for (const m of landmarkSight) m.visible = true
+            }
             camera.up.set(0, 1, 0)
             // #9866: the clamp-displacement aim blend — the wall-band clamp's
             // reconstruction (which keeps the along-track offset) can land the
@@ -1656,6 +1724,10 @@ export default function CometDriftHD() {
         // off-road dump; HD owns the band it rides and the look around it.
         const ZIG_TEXT = 'OFF-ROAD! TAP-TAP THE STEER'
         const STUCK_TEXT = 'STALLED — S / STICK-DOWN BACKS OFF'
+        // #10560 scout: the door wording — a touch kart walled onto a plateau
+        // cannot back off its way home, and `?` is a keyboard-only door; while
+        // it is stalled the band persists and this is what it says.
+        const STUCK_TAP_TEXT = 'STALLED — TAP FOR MENU'
         // #10102: the wrong-way band's words — the genre's standing answer,
         // in the cabinet's own voice.
         const WRONG_TEXT = 'WRONG WAY!'
@@ -2116,8 +2188,16 @@ export default function CometDriftHD() {
             // #8751: the stall band — the zig band's blink law, one row under
             // it. The lesson fires once per race in the sim; the band rides the
             // countdown, so it leaves with the same decay the zig band uses.
-            const stuckOn = st.screen !== 'attract' && g.stuckHintT > 0
-            const stuckBlink = stuckOn && (g.stuckHintT > 60 || (g.tick >> 3) % 2 === 0)
+            // #10560 scout: the lesson band (once per race) teaches the way
+            // out — but a kart walled onto a plateau cannot back off, and on
+            // touch there is no `?` for the pause sheet. While a TOUCH kart is
+            // genuinely stalled (off-road, near-stopped, not spinning) the band
+            // stays up, solid, with the door wording. Desktop keeps the lesson
+            // exactly as shipped — `?` is its door.
+            const P0 = g.karts[0]
+            const stallNow = TOUCH && st.screen === 'race' && P0.offroad && P0.v < CFG.stuckV && P0.spinT === 0
+            const stuckOn = st.screen !== 'attract' && (g.stuckHintT > 0 || stallNow)
+            const stuckBlink = stuckOn && (g.stuckHintT <= 0 ? stallNow : (g.stuckHintT > 60 || (g.tick >> 3) % 2 === 0))
             stuckDrawn = stuckBlink
             if (stuckBlink) {
                 const K = hudRects.stuck
@@ -2127,7 +2207,7 @@ export default function CometDriftHD() {
                 hctx.fillStyle = '#f8d040'
                 hctx.shadowColor = 'rgba(240,160,32,0.85)'
                 hctx.shadowBlur = 7 * u
-                hctx.fillText(STUCK_TEXT, Math.round(K.x + K.w / 2), K.base)
+                hctx.fillText(g.stuckHintT > 0 ? STUCK_TEXT : STUCK_TAP_TEXT, Math.round(K.x + K.w / 2), K.base)
                 hctx.shadowBlur = 0
                 hctx.textAlign = 'left'
             }
@@ -2924,6 +3004,7 @@ export default function CometDriftHD() {
             sparks.clear(); dust.clear(); streaks.clear()
             setPadOn(screen === 'race')
         }
+        resetToRef.current = resetTo // #10560 scout: the JSX pause sheet calls ride the ref (TidalRush #9267 law)
 
         // #7660: arm/disarm the COMET CUP from the title (C key or the badge) —
         // GP's #1737 law: toggling resets the cup, the badge keeps its state.
@@ -2988,6 +3069,21 @@ export default function CometDriftHD() {
                 }
                 audioController.init()
                 if (cupOn) startCupRace(); else resetTo('race')
+            }
+            else if (st.screen === 'race') {
+                // #10560 scout: the stall band IS a door — a tap on the drawn
+                // band opens the pause sheet (RESTART RACE / QUIT TO TITLE).
+                // On touch this is the only reachable sheet; the drawn rect is
+                // the contract rect (#7910 law), so only a drawn band taps.
+                const K = hudRects.stuck
+                const rect = glCanvas.getBoundingClientRect()
+                if (stuckDrawn && K && e && rect.width > 0 && rect.height > 0) {
+                    const cx = (e.clientX - rect.left) / rect.width * cssW
+                    const cy = (e.clientY - rect.top) / rect.height * cssH
+                    if (cx >= K.x && cx <= K.x + K.w && cy >= K.y && cy <= K.y + K.h) {
+                        pausedRef.current = true; setPaused(true)
+                    }
+                }
             }
             else if (st.screen === 'end' && performance.now() - (st.endAt || 0) > 400) resetTo('attract')
             // #7660: the cup panels advance on the same 400 ms dismissal law as
@@ -3328,6 +3424,17 @@ export default function CometDriftHD() {
             // #8751: the stall lesson's contract — countdown, AS DRAWN this
             // frame, and the rect the gates sample.
             stuckLesson: () => ({ t: g.stuckHintT, drawn: stuckDrawn, rect: hudRects.stuck }),
+            // #10580: the sightline law's seat read — which arch slabs the
+            // eye-to-kart sightline is hiding this tick (empty off-gulch), with
+            // each slab's world centre so a gate can seat poses off the arch
+            // itself instead of off a remembered number.
+            landmarkSight: () => landmarkSight.map((m) => {
+                const b = m.userData.sightBox
+                return {
+                    name: m.name, vis: m.visible,
+                    c: b ? [(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2] : null,
+                }
+            }),
             // #10102: the wrong-way band's contract — the sim's tick counter,
             // AS DRAWN this frame, and the rect the gates sample (#7910 law).
             wrongLesson: () => ({ t: g.karts[0].wrongT, drawn: wrongDrawn, rect: hudRects.wrong }),
@@ -3700,7 +3807,18 @@ export default function CometDriftHD() {
                 </div>
             )}
             <VirtualControls visible={padOn && !paused && TOUCH} />
-            {paused && <PauseOverlay game={GAMES.find((x) => x.label === 'COMET DRIFT HD')} badge={COURSE.name} onResume={handleResume} />}
+            {paused && <PauseOverlay game={GAMES.find((x) => x.label === 'COMET DRIFT HD')} badge={COURSE.name} onResume={handleResume}
+                // #10560 scout: the one-way door — a race paused had only RESUME,
+                // and a phone kart walled onto the plateau (stick-down backs off
+                // nowhere) had no exit short of a page reload. Same pinned sheet
+                // TidalRush #9267 ships; scoped to a live race — the end screen
+                // already dismisses to the title on its own.
+                actions={screenRef.current === 'race' ? [
+                    { label: 'RESTART RACE', hint: 'from the grid — same course', tone: 'gold', onPick: () => { handleResume(); resetToRef.current?.('race') } },
+                    { label: 'QUIT TO TITLE', hint: 'course picker + COMET CUP', tone: 'mist', onPick: () => { handleResume(); resetToRef.current?.('attract') } },
+                ] : null}
+                actionsTitle="RACE"
+            />}
         </div>
     )
 }

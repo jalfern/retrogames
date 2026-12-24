@@ -74,26 +74,29 @@ if (beach) {
 r.check('sky tap misses everything', (await pickAt(tb.rect.left + tb.rect.width / 2, stageTop + 5)) === null)
 
 // ---- cave: the seam's water plate (#10159's other named spot) --------------
-// goto resets turn to 0; rocketDoor sits at yaw −60, one left turn into view.
+// goto resets turn to 0. Round 25 (#10562) seated the cave pose INSIDE the
+// shell looking at the content cluster, so the seam is framed at the arrival
+// pose itself — the old "one left turn" predates the re-seat and read the
+// room from outside it (0 plates, then a crash on the missing seam).
 await page.evaluate(() => window.__mystTest.goto('cave'))
-await page.evaluate(() => window.__mystTest.action({ t: 'turn', dir: 3 }))
 tb = await tapBoxes()
 const plates = tb.boxes.filter((b) => b.id === 'rocketDoor' && !b.proxy && b.onScreen)
 // The thinnest plate is the seam proper: the 16×16 water plane seen near
 // edge-on, a band a few css px tall. That is the sliver the issue named.
 const seam = plates.slice().sort((a, b) => a.w * a.h - b.w * b.h)[0]
-if (!r.check('rocketDoor: seam drawn and on screen after one left turn', !!seam, `${plates.length} plate(s)`)) {
+if (r.check('rocketDoor: seam drawn and on screen at the arrival pose', !!seam, `${plates.length} plate(s)`)) {
+  r.info('seam size', plates.map((p) => `${p.w}×${p.h}`).join(' and ') + ` css px at 390×844 — the water plate is a ${seam.h}px band; a ${THUMB}px thumb cannot aim it by eye`)
+  const sc = centre(seam)
+  r.check('rocketDoor: tap at drawn centre hits it', (await pickAt(sc.x, sc.y)) === 'rocketDoor')
+  const snm = nearMiss(seam)
+  r.check('rocketDoor: near-miss inside thumb still lands on it', (await pickAt(snm.x, snm.y)) === 'rocketDoor',
+    `offset (${Math.round(snm.x - sc.x)},${Math.round(snm.y - sc.y)}) css px — before the rescue this ray missed every mesh`)
+  // The top of the stage is more than a thumb from every dressed anchor here:
+  // a far tap must stay a miss, not walk the player into the seam.
+  r.check('cave: far tap misses everything', (await pickAt(tb.rect.left + 12, stageTop + 5)) === null)
+} else {
   r.exit(browser)
 }
-r.info('seam size', plates.map((p) => `${p.w}×${p.h}`).join(' and ') + ` css px at 390×844 — the water plate is a ${seam.h}px band; a ${THUMB}px thumb cannot aim it by eye`)
-const sc = centre(seam)
-r.check('rocketDoor: tap at drawn centre hits it', (await pickAt(sc.x, sc.y)) === 'rocketDoor')
-const snm = nearMiss(seam)
-r.check('rocketDoor: near-miss inside thumb still lands on it', (await pickAt(snm.x, snm.y)) === 'rocketDoor',
-  `offset (${Math.round(snm.x - sc.x)},${Math.round(snm.y - sc.y)}) css px — before the rescue this ray missed every mesh`)
-// The top of the stage is more than a thumb from every dressed anchor here:
-// a far tap must stay a miss, not walk the player into the seam.
-r.check('cave: far tap misses everything', (await pickAt(tb.rect.left + 12, stageTop + 5)) === null)
 
 // ---- the real fingers: one touchscreen.tap per interaction ----------------
 await page.evaluate(() => window.__mystTest.goto('dock'))

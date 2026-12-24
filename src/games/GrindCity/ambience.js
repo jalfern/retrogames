@@ -394,6 +394,40 @@ export const STREET_KIT = Array.from({ length: 88 }, (_, i) => {
     }
 }).filter(Boolean)
 
+// ── #10512 slice 3 — PLANTED VERGE: the strip between road and street wall ──
+// The #8320 kit seats the verge's furniture but leaves the ground between the
+// road's outer edge and the wall as bare floor: trees stand in a row with no
+// bed under them and nothing between the row and the storefronts. This slice
+// plants that strip — a raised bed (stone curbs both sides, soil within) with
+// layered groundcover: grass at the road-side lip, shrubs at the wall-side
+// lip, the tree row standing over it. Same laws as the kit it beds: the polar
+// circle the wall and the kit already ride (r 64.6–66.4 — at the cardinals it
+// fills the 63.5→67 verge gap exactly), the east arc empty (cos(a)·66 > 50 —
+// the tram corridor's and the East District's horizon, #8320/#8181's own
+// law), and the fr hash: designed, not scattered. At the superellipse's
+// corners the band steps OUT past this circle — the kit's own roadside props
+// stand on that asphalt in the shipped build too — so the bed keeps the
+// circle and the renderer yields what the corners never wore: the curbs skip
+// the on-band angles, the soil hides under the band (0.015 < 0.02), and the
+// plants keep standing exactly where the kit's trees already do.
+// Draw-only data — the sim never imports this module (#8891); the renderer
+// (art.js) stands the curbs, the soil and the plants from these numbers.
+export const VERGE_BED = { r0: 64.6, r1: 66.4, curbH: 0.26, east: 50 }
+export const VERGE_PLANT = Array.from({ length: 220 }, (_, i) => {
+    const a = (i / 220) * Math.PI * 2 + (fr(i, 261) - 0.5) * 0.05
+    if (Math.cos(a) * 66 > 50) return null   // the east arc belongs to the tram line
+    const grass = fr(i, 263) < 0.72
+    return {
+        kind: grass ? 'grass' : 'shrub',
+        a,
+        // grass at the road-side lip, shrubs at the wall-side lip — the bed's
+        // own layering, low at the kerb and tall at the wall
+        r: grass ? 64.8 + fr(i, 265) * 0.6 : 65.6 + fr(i, 265) * 0.6,
+        hue: Math.floor(fr(i, 267) * 4) % 4,
+        s: grass ? 0.7 + fr(i, 269) * 0.5 : 0.8 + fr(i, 271) * 0.6,
+    }
+}).filter(Boolean)
+
 // ── #8948 — THE STREET WEARS THE LINE: the line-side dressing ────────────────
 // The frozen environment-and-people sheet puts the furniture WITH the line —
 // palms, lamp posts, bins, planted planters and a bus stop hugging the walk

@@ -329,6 +329,31 @@ function sectionA() {
   ok(fxSim.side === 'same' && /byte-identical/.test(fxSim.note || ''), '#8828: byte-identical sim + sim-bound quality -> reads same with a note, never before')
   ok(runPairVerdict([fx0, fx1], { simIdentical: true, qualityKey: 'momentum' }).side === 'same', '#8828: momentum is sim-bound too — the override covers both qualities')
   ok(runPairVerdict([fx0, fx1], { simIdentical: true, qualityKey: 'look' }).side === 'before', '#8828: sheet-bound quality still judges on its sheets — sim identity does not override it')
+  // #10593: evidence-level identity extends the correction to EVERY quality.
+  // The 6a936b5 shape: a sheet-bound quality (camera) whose pair sheets are
+  // byte-identical across the sides, the letters name a side and the texts
+  // confabulate differences — a directional name cannot differ from same on
+  // evidence with zero pixel difference. The trace override (#8828) could not
+  // catch it: camera is not sim-bound.
+  const evCam = { evidenceIdentical: true, qualityKey: 'camera' }
+  ok(runPairVerdict([fx0, fx1], evCam).side === 'same', '#10593: byte-identical pair evidence + a directional name on a sheet-bound quality -> reads same (the 6a936b5 REJECT shape)')
+  ok(/byte-identical/.test(runPairVerdict([fx0, fx1], evCam).note || ''), '#10593: the evidence downgrade carries a note')
+  ok(runPairVerdict([fx0, fx1], { evidenceIdentical: false, qualityKey: 'camera' }).side === 'before', '#10593 fail-able: differing evidence keeps the directional verdict — the correction can fail')
+  ok(runPairVerdict([fx0, fx1], { qualityKey: 'camera' }).side === 'before', '#10593: no evidence flag -> the old path, unchanged (fail-open by construction)')
+  ok(runPairVerdict([mB0, mB1, mB1, mA], { evidenceIdentical: true }).side === 'same', '#10593: the override is quality-blind — no qualityKey or simIdentical needed')
+  ok(runPairVerdict([mB0, mB1, mA, mS], { evidenceIdentical: true }).side === 'cant', '#10593: no strict majority -> cant; the evidence override needs a winner to downgrade (as #8828)')
+  ok(runPairVerdict([mB0, mB1], { evidenceIdentical: true, simIdentical: true, qualityKey: 'effects' }).side === 'same', '#10593+#8828: both overrides agree on same — the evidence path does not disturb the trace path')
+  // The fail-able end-to-end proof for #10593: the 6a936b5 pair leg — camera's
+  // two runs name `before` on byte-identical sheets (zero pixel difference).
+  // Old verdict: REJECT (camera went DOWN). Fixed verdict: PASS.
+  const camRuns10593 = [['NORTH', ['before', 'after']], ['SOUTH', ['after', 'before']]] // both runs -> before
+  const camFix10593 = (evidenceFix) => Object.fromEntries(QUALITIES.map((q) => {
+    const rs = (q.key === 'camera' ? camRuns10593 : [['SAME', ['before', 'after']], ['SAME', ['after', 'before']]]).map(([answer, order]) => ({ answer, order }))
+    const v = runPairVerdict(rs, q.key === 'camera' ? { evidenceIdentical: evidenceFix, qualityKey: 'camera' } : {})
+    return [q.key, { side: v.side }]
+  }))
+  ok(!applyPassRule({ pairVerdicts: camFix10593(false), target: 'camera', strictness: 'low' }).pass, '#10593 fail-able: the 6a936b5 fixture as judged REJECTs (camera before) — the proof can fail')
+  ok(applyPassRule({ pairVerdicts: camFix10593(true), target: 'camera', strictness: 'low' }).pass, '#10593: byte-identical evidence reads camera same -> nothing went down -> PASS')
   // The text-coherence guard: letters name a side while the texts declare identity.
   ok(sameDeclared('Both clips are identical — same layout, same palette.'), 'sameDeclared: "both clips are identical"')
   ok(sameDeclared('The two runs show no difference at all.'), 'sameDeclared: "runs show no difference"')

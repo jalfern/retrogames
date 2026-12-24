@@ -345,7 +345,20 @@ for (const leg of runoffLegs) {
             seat.ok === true && seat.lat > 218, JSON.stringify(seat))
         if (seat.ok) {
             await page.evaluate(() => window.__cometHDTest.spinNow())
+            // #10560 scout: the gap between spinNow() and the first sim tick is
+            // PRE-BLEND — the eye has not yet spent the seat law and reads the
+            // documented pre-law slide (~0.66, #9866's own pre-law number).
+            // Which side of that gap the first rAF lands on is a scheduling
+            // coin flip: round 13 saw an untouched-sim build catch 44->0 (pass)
+            // while another caught 45->0 and got graded at 0.654 on the
+            // pre-blend frame. Grade the window the spin actually STEPS
+            // through: wait for the first tick to land before sampling.
+            const spin0 = await page.evaluate(() => window.__cometHDTest.fx().spinT)
             await page.evaluate(() => window.__game.release())
+            await page.waitForFunction((s0) => {
+                const t = window.__cometHDTest.fx().spinT
+                return t < s0 && t > 0
+            }, spin0, { timeout: 5000 }).catch(() => {})
             const frames = await page.evaluate(async () => {
                 const out = []
                 for (let f = 0; f < 60; f++) {

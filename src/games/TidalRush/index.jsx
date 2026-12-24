@@ -19,13 +19,13 @@ import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, fieldRows, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, fieldRows, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B, buildStuntRings, N_GATES, RING_PAY } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
-import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
+import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT, makeStuntRing } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 
@@ -414,6 +414,17 @@ const TidalRushGame = () => {
             scene.add(b)
             buoys.push(b)
         })
+
+        // #10585: the stunt ring line's meshes — invisible until a POINTS RUN
+        // seats gs.rings; the render loop drives the bob, the facing and the
+        // collect FX. Two per gate gap, the sim's own count.
+        const ringMeshes = []
+        for (let ri = 0; ri < 2 * N_GATES; ri++) {
+            const m = makeStuntRing()
+            m.visible = false
+            scene.add(m)
+            ringMeshes.push(m)
+        }
 
         // the moorings (#3159): seeded props in the infield — sloops + a bell
         // buoy so the bay is lived-in. No colliders, no sim: pure decoration.
@@ -920,6 +931,9 @@ const TidalRushGame = () => {
 
         const sfx = {
             pass: () => { audioController.playTone(880, 0.07, 'square', 0.10); audioController.playTone(1320, 0.09, 'square', 0.09, 0.07) },
+            // #10585: the ring chime — a bright sine climb over the pass's square
+            // blip, so a collectible reads as its own voice on the water.
+            ring: () => { audioController.playTone(1046, 0.08, 'sine', 0.10); audioController.playTone(1568, 0.10, 'sine', 0.09, 0.06); audioController.playTone(2093, 0.14, 'sine', 0.07, 0.12) },
             miss: () => audioController.playSweep(240, 110, 0.28, 'sawtooth', 0.12),
             trick: () => { audioController.playSweep(1250, 240, 0.2, 'triangle', 0.06); audioController.playNoise(0.1, 0.04); audioController.playTone(660, 0.07, 'square', 0.12); audioController.playTone(880, 0.07, 'square', 0.12, 0.08); audioController.playTone(1320, 0.14, 'square', 0.12, 0.16) },
             splash: () => audioController.playNoise(0.22, 0.14),
@@ -1074,6 +1088,9 @@ const TidalRushGame = () => {
                 if ('id' in e && e.id !== mine) continue
                 const hud = hudRef.current
                 if (e.type === 'pass') { sfx.pass(); flashPop = 1; if (hud.pop) { hud.pop.textContent = `CLEAN +100`; hud.pop.style.opacity = 1 } }
+                // #10585: the ring line pays on the pass-through — pop and chime
+                // ride the pass idiom; the hoop's swell-and-fade is the render side.
+                if (e.type === 'ring') { sfx.ring(); flashPop = 1; if (hud.pop) { hud.pop.textContent = `RING +${e.pts}`; hud.pop.style.opacity = 1 } }
                 // #6861 item 2: TT split ledger — this run's gate seconds, and
                 // the delta against the book's splits when it has them. Old books
                 // without splits degrade to the raw split number, never a delta.
@@ -1250,7 +1267,7 @@ const TidalRushGame = () => {
             audioController.stopLoopVoice()
             setResult({
                 place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage,
-                stunt: { record, prev, name: course.name, pts, clock: STUNT_CLOCK, early: gs.t < STUNT_CLOCK },
+                stunt: { record, prev, name: course.name, pts, clock: STUNT_CLOCK, early: gs.t < STUNT_CLOCK, rings: gs.ringsTaken || 0, ringsTotal: (gs.rings || []).length },
             })
             setMode('over')
         }
@@ -1982,6 +1999,39 @@ const TidalRushGame = () => {
                 b.scale.setScalar(0.30 + 0.70 * kNear)
             })
 
+            // #10585: the stunt rings ride the same sea Kai rides — height from
+            // the full Gerstner mix (the gate bob's own law), facing the course
+            // tangent; a taken ring swells and fades once, then hides. No gs.rings
+            // (every race but the POINTS RUN) keeps the hoops off the water.
+            if (gs.rings && gs.rings.length) {
+                for (let ri = 0; ri < ringMeshes.length; ri++) {
+                    const m = ringMeshes[ri]
+                    const r = gs.rings[ri]
+                    if (!r) { m.visible = false; continue }
+                    if (r.taken) {
+                        if (m.visible) {
+                            r.fx += DT * 3.2
+                            const k = Math.max(0, 1 - r.fx)
+                            m.scale.setScalar(1 + (1 - k) * 1.4)
+                            m.userData.hoop.material.opacity = k
+                            m.userData.glint.material.opacity = 0.85 * k
+                            if (r.fx >= 1) m.visible = false
+                        }
+                        continue
+                    }
+                    m.visible = true
+                    m.scale.setScalar(1)
+                    m.userData.hoop.material.opacity = 1
+                    m.userData.glint.material.opacity = 0.85
+                    const wb = frontW(r.x, r.z, gs.front)
+                    const w = mixWater(r.x, r.z, t, gs.seaCur, gs.seaTarget, wb)
+                    m.position.set(r.x + w.dx, w.y, r.z + w.dz)
+                    m.rotation.y = Math.atan2(r.tangent.x, r.tangent.z)
+                }
+            } else {
+                for (const m of ringMeshes) m.visible = false
+            }
+
             // moorings (#3159): ride the same sea Kai rides, swing at their
             // anchors, dim storm-side like the gates. A new course seed
             // re-hitches the fleet to new spots — the bay changes with the course.
@@ -2336,7 +2386,9 @@ const TidalRushGame = () => {
             }
             if (hud.score) hud.score.firstChild.nodeValue = String(gs.crafts[mySeat()].score)
             if (hud.speed) hud.speed.firstChild.nodeValue = String(Math.round(p.speed * 3.6))
-            if (hud.lap) hud.lap.textContent = modeRef.current === 'stunt' && !net.active ? 'STUNT' : `LAP ${Math.min(p.lap, LAPS)}/${LAPS}`
+            // #10585: in STUNT the lap chip carries the ring line's ledger —
+            // the collectible economy is visible mid-run, not only on the sheet.
+            if (hud.lap) hud.lap.textContent = modeRef.current === 'stunt' && !net.active ? `STUNT · ${gs.ringsTaken || 0}/${(gs.rings || []).length} RINGS` : `LAP ${Math.min(p.lap, LAPS)}/${LAPS}`
             // #9868 scout: the teachware legend is a start-of-race plate, not a
             // permanent overlay. #9141 hid it on short viewports where the pad bar
             // landed it on the hull; on tall viewports it sat over the water and the
@@ -2763,6 +2815,9 @@ const TidalRushGame = () => {
                 // the universal GO sting rides the lights (#3135); the TT
                 // wind-up stays the trials' own voice — one call site, one pin.
                 startRaceWith(course.seed, course.bay, false, null, [1, 2])
+                // #10585: seat the ring line on the fresh game — the sim judges
+                // whatever collectibles ride gs; every other race leaves null.
+                gs.rings = buildStuntRings(gs.course)
                 return
             }
             // #6168: BAY SERIES — a 4-race season on alternating bays, each
@@ -3853,18 +3908,29 @@ const TidalRushGame = () => {
                                 <p className="text-[9px] tracking-[0.3em] text-cyan-200/60" data-tt-preview-label>
                                     {`FIXED COURSE ${idx + 1}/${TT_COURSES.length} · ${ttCourse.name} · SAME EVERY ATTEMPT`}
                                 </p>
-                                <div className="flex items-center gap-3 text-[11px] tracking-[0.2em] font-bold">
-                                    <span className="text-cyan-200/55">{mode === 'stunt' ? 'POINTS BOOK' : 'RECORD BOOK'}</span>
+                                {/* #10568: the book reads as a book — a ledger
+                                    card, one ruled row per course, value
+                                    right-aligned in tabular figures, the same
+                                    row idiom as the SERIES standings and the
+                                    GATE SPLITS table. The picker's single
+                                    ticker line gave three bests no spine; same
+                                    data, same fresh read every render, same
+                                    streak chip (#9375). */}
+                                <div className="w-60 border border-cyan-300/15 rounded-sm overflow-hidden text-[11px] tracking-[0.2em] font-bold">
+                                    <div className="px-2 py-0.5 text-[9px] tracking-[0.3em] text-cyan-200/50 bg-cyan-300/5 text-left">{mode === 'stunt' ? 'POINTS BOOK' : 'RECORD BOOK'}</div>
                                     {book.map(({ c, best, streak }) => (
-                                        <span key={c.key} className={`tabular-nums ${ttCourse.key === c.key ? 'text-yellow-200' : 'text-cyan-200/55'}`}>
-                                            {`${c.name} ${best == null ? '—' : mode === 'stunt' ? best : fmtBest(best)}`}
-                                            {/* #9375: the streak reads on the ledger — consecutive
-                                                records get an emerald chip, the way WR64's book
-                                                carried the improvement, not just the time. */}
-                                            {streak >= 2 && (
-                                                <span data-tt-streak={c.key} className="ml-1 px-1 rounded bg-emerald-300/20 text-emerald-200 font-black">{`×${streak}`}</span>
-                                            )}
-                                        </span>
+                                        <div key={c.key} className={`flex items-baseline justify-between gap-2 px-2 py-0.5 tabular-nums border-t border-cyan-300/10 ${ttCourse.key === c.key ? 'text-yellow-200 bg-yellow-300/5' : 'text-cyan-200/55'}`}>
+                                            <span>
+                                                {c.name}
+                                                {/* #9375: the streak reads on the ledger — consecutive
+                                                    records get an emerald chip, the way WR64's book
+                                                    carried the improvement, not just the time. */}
+                                                {streak >= 2 && (
+                                                    <span data-tt-streak={c.key} className="ml-1 px-1 rounded bg-emerald-300/20 text-emerald-200 font-black">{`×${streak}`}</span>
+                                                )}
+                                            </span>
+                                            <span>{best == null ? '—' : mode === 'stunt' ? best : fmtBest(best)}</span>
+                                        </div>
                                     ))}
                                 </div>
                                 {mode === 'time' && (
@@ -4150,15 +4216,43 @@ const TidalRushGame = () => {
                         /* #10438 STUNT MODE: WR64's points sheet — the run named,
                            the points big, the record in the trials' language with
                            points going UP (+N OVER YOUR BEST, no ▼margin: a
-                           stunt record is a number climbed, not a time shaved). */
+                           stunt record is a number climbed, not a time shaved).
+                           #10568: the sheet celebrates at play distance. The
+                           record pill borrows the trials' ceremony (slam-in,
+                           splash ring, droplet fan — the tt-* keyframes live
+                           inside the TT branch's own <style> and do not exist
+                           here, so this sheet carries its own named copies);
+                           the horn — the law that ends the run — gets a rubber
+                           stamp, pressed once as the sheet opens. Presentation
+                           only: settleStunt, the book law and the rematch
+                           contract are untouched. */
                         <>
-                            <h2 className="text-4xl font-black mb-1 text-yellow-300">STUNT</h2>
-                            <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`${result.stunt.name} · FIXED COURSE · ${result.stunt.clock}s · POINTS`}</p>
+                            <style>{`@keyframes stunt-rec { 0%, 100% { background: rgba(52, 211, 153, 0.15) } 50% { background: rgba(52, 211, 153, 0.32) } }
+@keyframes stunt-rec-slam { 0% { transform: scale(2.3); opacity: 0 } 60% { transform: scale(0.92); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+@keyframes stunt-drop { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.95 } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.3); opacity: 0 } }
+@keyframes stunt-ring { 0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.8 } 100% { transform: translate(-50%, -50%) scale(1.7); opacity: 0 } }
+@keyframes stunt-stamp { 0% { transform: rotate(-14deg) scale(2.4); opacity: 0 } 60% { transform: rotate(-8deg) scale(0.94); opacity: 1 } 100% { transform: rotate(-8deg) scale(1); opacity: 1 } }`}</style>
+                            <div className="relative flex items-center gap-3 mb-1">
+                                <h2 className="text-4xl font-black text-yellow-300">STUNT</h2>
+                                <span data-stunt-stamp className="px-2 py-0.5 border-2 border-amber-300/70 rounded-sm text-amber-300/90 text-[11px] font-black tracking-[0.25em]" style={{ animation: 'stunt-stamp 0.45s cubic-bezier(0.19, 1.5, 0.32, 1.1) 0.35s 1 both' }}>
+                                    HORN BLOWN
+                                </span>
+                            </div>
+                            <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`${result.stunt.name} · FIXED COURSE · ${result.stunt.clock}s · POINTS · ${result.stunt.rings}/${result.stunt.ringsTotal} RINGS`}</p>
                             <p className="text-3xl font-black tabular-nums mb-3" style={{ textShadow: '2px 2px 0 #000' }}>{result.stunt.pts}</p>
                             {result.stunt.record ? (
-                                <p className="px-3 py-1 rounded text-sm font-black tracking-[0.2em] text-emerald-200 bg-emerald-300/15 mb-3">
-                                    {result.stunt.prev == null ? 'NEW RECORD — FIRST RUN ON THIS MACHINE' : `NEW RECORD · +${result.stunt.pts - result.stunt.prev} OVER YOUR BEST`}
-                                </p>
+                                <div className="relative mb-3">
+                                    <div data-stunt-burst className="pointer-events-none absolute inset-0" aria-hidden="true">
+                                        <span className="absolute left-1/2 top-1/2 h-10 w-24 rounded-full border border-emerald-300/60" style={{ animation: 'stunt-ring 0.7s ease-out 0.15s 1 both' }} />
+                                        {Array.from({ length: TT_DROPS }, (_, i) => {
+                                            const d = ttDrop(i)
+                                            return <span key={i} className="absolute left-1/2 top-1/2 rounded-full bg-emerald-200" style={{ width: d.size, height: d.size, animation: `stunt-drop 0.65s ease-out ${d.delay}s 1 both`, '--dx': d.dx, '--dy': d.dy }} />
+                                        })}
+                                    </div>
+                                    <p className="relative px-3 py-1 rounded text-sm font-black tracking-[0.2em] text-emerald-200" style={{ animation: 'stunt-rec-slam 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) 1 both, stunt-rec 0.8s ease-in-out 2 0.5s' }}>
+                                        {result.stunt.prev == null ? 'NEW RECORD — FIRST RUN ON THIS MACHINE' : `NEW RECORD · +${result.stunt.pts - result.stunt.prev} OVER YOUR BEST`}
+                                    </p>
+                                </div>
                             ) : (
                                 <p className="text-sm text-cyan-200/80 mb-3">{`BEST ${result.stunt.prev} · YOU ${result.stunt.pts}`}</p>
                             )}

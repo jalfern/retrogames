@@ -719,16 +719,43 @@ const MetroidGame = () => {
                 if (!cr.alive) continue
                 const px = Math.round(cr.x - c.x), py = Math.round(cr.y - c.y)
                 const legs = Math.floor(gs.tick / 6) % 2
-                // #6857: shins + feet as rect runs, body as a pixel blob
-                ctx.fillStyle = '#6d2f8f'
+                // #10588 art pass: the crawler was a flat smear — its #6857
+                // shins sat entirely under the body blob, so only the feet row
+                // ever showed. Now: 1 px outline, a lit-from-above three-tone
+                // dome (dark undercarriage → mid shell → light crown), segment
+                // seams, shins that clear the shell's hem, and the shared
+                // contact shadow. Same 2 frames, same footprint; the body
+                // bobs 1 px on the frame change so the scuttle reads.
+                const bob = legs ? 0 : 1
+                ctx.fillStyle = '#7581'
+                ctx.fillRect(px + 2, py + 11, 11, 1)
+                const stride = legs ? 1 : 0
                 for (let k = 0; k < 3; k++) {
-                    ctx.fillRect(px + 3 + k * 4, py + 6, 1, 4)
-                    ctx.fillRect(px + k * 4 + (legs ? 1 : 0), py + 10, 2, 1)
+                    const lx = px + 3 + k * 4 + (k === 1 ? stride : 0)
+                    ctx.fillStyle = '#1a0b26'
+                    ctx.fillRect(lx, py + 7, 2, 4)
+                    ctx.fillStyle = '#8e44ad'
+                    ctx.fillRect(lx, py + 7, 1, 3)
+                    ctx.fillStyle = '#1a0b26'
+                    ctx.fillRect(lx - (stride ? 0 : 1), py + 11, 3, 1)
                 }
+                ctx.fillStyle = '#1a0b26'
+                pxBlob(ctx, px + 7, py + 4 + bob, 8, 4)
+                ctx.fillStyle = '#5b2478'
+                pxBlob(ctx, px + 7, py + 4 + bob, 7, 4)
                 ctx.fillStyle = '#8e44ad'
-                pxBlob(ctx, px + 7, py + 5, 7, 4.5)
+                pxBlob(ctx, px + 7, py + 3 + bob, 6, 2)
+                ctx.fillStyle = '#b06fd6'
+                ctx.fillRect(px + 3, py + 1 + bob, 4, 1)
+                ctx.fillRect(px + 8, py + 1 + bob, 3, 1)
+                ctx.fillStyle = '#4a1d63'
+                ctx.fillRect(px + 4, py + 2 + bob, 1, 5)
+                ctx.fillRect(px + 7, py + 2 + bob, 1, 6)
+                ctx.fillRect(px + 10, py + 2 + bob, 1, 5)
                 ctx.fillStyle = '#ff4d4d'
-                ctx.fillRect(px + (cr.dir > 0 ? 10 : 2), py + 3, 2, 2)
+                ctx.fillRect(px + (cr.dir > 0 ? 10 : 2), py + 3 + bob, 2, 2)
+                ctx.fillStyle = '#ffb3b3'
+                ctx.fillRect(px + (cr.dir > 0 ? 10 : 3), py + 3 + bob, 1, 1)
             }
             // bombs + booms
             for (const b of gs.bombs) {

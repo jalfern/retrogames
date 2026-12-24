@@ -132,9 +132,9 @@ with code-drawn boxes as the fallback until the fetch lands.
   together — never one pack re-hued (MODELS.md's diversity rule). Shelf budget
   ratcheted 2.6 → 2.8 MB for the seven GLBs (2,888,052 B of 2,936,012 — the
   next pull triggers a review, not a silent second ratchet).
-- **THE HONEST GAPS, NAMED.** The shopfront legends stay code-drawn (the
-  `s.sign` branch keeps its painted faces — invented signage is a later slice's
-  job, and no real logo rides the wall); the ROAD_LAMPS row still places
+- **THE HONEST GAPS, NAMED.** The shopfront legends ride as code-drawn canvas
+  wordmarks (slice 3 — invented signage by design; still no real logo on the
+  wall); the ROAD_LAMPS row still places
   polar (a pre-existing quirk near the east, out of this slice's scope — the
   kit's own pieces do not); buildings were dropped from the pull set (the
   shopfronts are code-drawn, and a building GLB would eat the shelf's last
@@ -192,6 +192,59 @@ mist parts instead of piling, and the light stands on the disc's own vector.
   this slice touches draw only, never sim); eslint clean on the touched
   files; build green. Recorded frames: the ring reads as volumes with
   directional faces and the rider's shadow runs long at the disc's angle.
+
+## NAMES AND GROUNDCOVER (#10512 slice 3 — the look axis: legend signage + the planted verge, lane b)
+
+Two surfaces the shipped street still wore bare: the sign band over every
+shopfront (a plain lightbox or painted hue — the street had no names) and the
+verge strip between the ring road's outer edge and the street wall (bare
+concrete under the kit's tree row). This slice gives the bands their legends
+and the verge its bed — both code-drawn, both draw-only.
+
+- **THE LEGENDS.** `makeShopSignTexture` (art.js) draws a 512×72 canvas
+  wordmark per shop: three word families by style (food — NOODLES, PIZZA,
+  CAFE, RECORDS, DELI, TACOS; goods — BOOKS, VIDEO, PHOTO, TOYS, GIFTS,
+  SHOES; garage — GARAGE, TIRES, PARTS, WELDING, REPAIR, METAL), picked by
+  the deterministic `rnd01(i*13 + style*7 + 1)` hash — zero randomness, the
+  module's own law. A sub-line rides every third shop (`i % 3 === 1`: OPEN 7,
+  EST '79, 24H, CASH, FRESH, USED). Lit shops wear the backlit read (dark
+  frame, warm core, the glyph as silhouette); dark shops wear the painted
+  panel (cream glyph, accent frame from the awning family). The legend rides
+  the sign box's plaza-facing face — the material array's nx slot, the same
+  side as the glass strip under it — while the other five faces keep the
+  band's old read, so the box's edges still belong to the wall.
+- **THE BED.** `VERGE_BED` / `VERGE_PLANT` (ambience.js — pure data, fr
+  salts 261–271) raise the strip into a planted bed: stone curbs both sides
+  (0.26 high), soil within, groundcover layered by the bed's own logic —
+  grass tufts at the road-side lip (r 64.8–65.4, 72% of the slots), shrubs
+  at the wall-side lip (65.6–66.2), four leaf hues, each plant sunk into the
+  soil. 220 polar slots; 169 survive the east filter.
+- **THE PLACEMENT LAW.** The bed rides the kit's own fixed polar circle
+  (r 64.6–66.4) — the wall ring and the lamps ride it too — so at the
+  cardinals it fills the 63.5→67 verge gap exactly and the tree row stands
+  over it. Where the superellipse's corners step the band OUT past the
+  circle (the shipped kit's own props stand on that asphalt too — probe- and
+  ray-verified 2026-12-23), the bed yields what the corners never wore: the
+  curbs skip the on-band angles (the centre-line radius `bandR(a)` read from
+  `roadPt` per segment), the soil hides under the band (y 0.015 < 0.02), and
+  the plants keep standing exactly where the kit's trees do. The east arc
+  stays empty (cos(a)·66 > 50 — the tram corridor's and the East District's
+  horizon, #8320/#8181's own law).
+- **THE COST.** Merged per #9256's idiom — one mesh per curb ring, tufts one
+  mesh per hue family — the whole strip costs ~11 draw calls, not 190.
+  Shadows follow the kit: shrubs cast, grass receives only, curbs both. No
+  new colliders (the bed is sub-lens-height — #9001's low-kind law keeps it
+  out), no shelf pull (canvas wordmarks — the ratchet untouched), draw-only:
+  sim.js hears zero bytes, gameplay/controls/difficulty unchanged (not NPCs,
+  #10497).
+- **THE PROOF.** grindcheck ALL GREEN — the legend law, the verge law (data +
+  renderer join) and the runtime row (all 169 slots inside the bed's width,
+  out of the east arc, on their kind's lip, hue/scale in range) stand; MUT
+  `signageoff` blanks the texture call and `vergeoff` empties the bed — each
+  reddens its source row, prove-red. grindbaseline's `line` records clean on
+  both cameras (draw-only: same trajectory, max speed 9.65). eslint clean on
+  the touched files; build green.
+
 ## THE CROWD — the NPC law (#10497, the fidelity slice's look page)
 
 - **What the player should remember seeing:** a plaza that reacts — a watcher

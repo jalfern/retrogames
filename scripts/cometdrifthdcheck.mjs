@@ -32,6 +32,7 @@ const MUTATE_ZIG = args.includes('--mutate-zig')
 const MUTATE_CULL = args.includes('--mutate-cull')
 const MUTATE_LANDMARK = args.includes('--mutate-landmark')
 const MUTATE_TRACKCULL = args.includes('--mutate-trackcull')
+const MUTATE_SIGHT = args.includes('--mutate-sight')
 const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
@@ -159,6 +160,25 @@ if (MUTATE_TRACKCULL) {
         if (trackcullmutat) {
             pull(SHARD)
             console.log('  ..    trackcull mutation restored')
+        }
+    })
+}
+// #10580: the off-course sightline law — kill the apply line and the seat gate
+// MUST report a FAIL (the pre-fix build WAS this mutant: the runoff wall/plateau
+// and the arch rode with no law, and a stall in the run-off by the line seated
+// the eye against one slab of rock).
+const SIGHT_L = 'm.visible = !inside && sightRc.intersectObject(m, false).length === 0'
+let sightmutat = false
+if (MUTATE_SIGHT) {
+    const ssrc = readFileSync(SHARD, 'utf8')
+    if (!ssrc.includes(SIGHT_L)) { console.error('MUTATE_SIGHT: sightline apply line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, ssrc.replace(SIGHT_L, 'm.visible = true'))
+    sightmutat = true
+    console.log('  ..    mutated: the sightline law is dead — the slab seat gate MUST report a FAIL')
+    process.on('exit', () => {
+        if (sightmutat) {
+            pull(SHARD)
+            console.log('  ..    sightline mutation restored')
         }
     })
 }
@@ -2865,7 +2885,7 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     ok(gantryR >= 300 && gantryR <= 340, `the gantry record's r is the skirt the eye can reach at the line (${gantryR})`)
     ok(landmarkCullHit(0, seatLat, { x: 0, z: 0, r: gantryR }, true) === true, "the scout's seated run-off eye (wallLat-1) culls the gantry with the shipped record's r")
     ok(hd.includes('landmarkGroup.visible = !landmarkCullHit('), 'index.jsx applies the band-only landmark law to the course landmark each frame')
-    ok(hd.includes("if (TRACK.landmark === 'gantry')"), 'only the gantry carries the landmark cull record — the dune notch and the arch legs already clear the run-off band')
+    ok(hd.includes("if (TRACK.landmark === 'gantry')"), 'only the gantry carries the footprint cull record — the arch legs do NOT clear the run-off band (#10580 falsified that claim); the sightline law culls them instead')
     ok(sc.includes('export const landmarkCullHit'), 'scenery.js exports the landmark law (pure data in, pure booleans out)')
     // #10279 second law: the towers' footprint. The scout's disease pose was a
     // wall-hug AT the line (seated sL-i12: 45px from the left tower centre,
@@ -3676,6 +3696,84 @@ if (!SKIP_BROWSER) {
         ok(backend3 === 'webgl2' || backend3 === 'webgl2-legacy', `?renderer=webgl pins the WebGL2 fallback (${backend3})`)
     } finally {
         await b3.close()
+    }
+
+    // #10580 scout round 14: the off-course sightline law. The disease was a
+    // kart stalled in the run-off by the line with the chase frame solid rock —
+    // the occluders are the runoff wall/plateau (nothing culls them, README
+    // #8542) plus, on the Gulch, the arch slab class; the original #b07050 trace
+    // blamed the arch, but the strata material is shared with the walls. The
+    // seat is the scout's pose class (kart off-course by the arch, eye behind
+    // it) plus the line pose that must NOT pop: on the road the law is gated
+    // off the run-off band, so every sight mesh stays visible. Seats are
+    // computed off the arch's own probe centres, not a remembered number;
+    // rivals are parked far so nothing bumps the seated kart mid-gate.
+    // --mutate-sight kills the apply line and the seat half reddens.
+    const bSG = await launch()
+    try {
+        const pageSG = await openGame(bSG, { url: URL, viewport: { width: 640, height: 360 }, hook: '__cometHDTest', wait: 500 })
+        await pageSG.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await pageSG.keyboard.press('Space')
+        await pageSG.waitForFunction(() => window.__cometHDTest.game().phase === 'race', null, { timeout: 12000 })
+        const seat = (mode) => pageSG.evaluate((m) => {
+            const t = window.__cometHDTest
+            const g = t.game()
+            const P = g.karts[0]
+            const sights = t.landmarkSight()
+            const legL = sights.find((s) => s.name === 'archLegL')
+            const legR = sights.find((s) => s.name === 'archLegR')
+            if (!legL || !legR || !legL.c || !legR.c) return { err: `arch slab class missing: ${sights.map((s) => s.name).join(',') || 'empty'}` }
+            // world (three units) → sim px: world = sim / 60
+            const L = { x: legL.c[0] * 60, y: legL.c[2] * 60 }
+            const R = { x: legR.c[0] * 60, y: legR.c[2] * 60 }
+            const M = { x: (L.x + R.x) / 2, y: (L.y + R.y) / 2 }
+            let ix = M.x - L.x
+            let iy = M.y - L.y
+            const il = Math.hypot(ix, iy) || 1
+            ix /= il; iy /= il // inward normal, leg → road centre
+            for (const k of g.karts) if (!k.isPlayer) { k.x = P.x + 4000; k.y = P.y + 4000; k.v = 0 }
+            if (m === 'slab') {
+                // the scout's own band: kart 0.5u (30px) OUTSIDE the left leg
+                // (the measured stall lat 219 vs the leg's 189), nose outward
+                // into the run-off — the eye settles on the road behind and the
+                // segment eye→kart crosses the leg plane mid-way: the witness
+                // order, eye → slab (d4) → kart wheel (d6).
+                P.x = L.x - ix * 30
+                P.y = L.y - iy * 30
+                P.a = Math.atan2(-iy, -ix)
+            } else {
+                // line pose: road centre on the line, travelling along the
+                // tangent — the segment passes under the span, wide of the legs
+                P.x = M.x
+                P.y = M.y
+                P.a = Math.atan2(-ix, iy)
+            }
+            P.v = 0
+            P.spinT = 0
+            return { err: null }
+        }, mode)
+        const settle = () => pageSG.waitForTimeout(900)
+        const read = () => pageSG.evaluate(() => {
+            const t = window.__cometHDTest
+            // rayAt does not skip hidden meshes (#10447's vis flag is the
+            // witness), so the slab read answers only the VISIBLE chain.
+            return { sights: t.landmarkSight(), ray: t.rayAt(0, 0).map((h) => ({ chain: h.chain, vis: h.vis })), ndc: t.kartNdc() }
+        })
+        const slabSeat = await seat('slab')
+        ok(!slabSeat.err, `the seat reads the arch slab class off the probe (${slabSeat.err || 'ok'})`)
+        await settle()
+        const slab = await read()
+        const hidden = slab.sights.filter((s) => !s.vis)
+        ok(hidden.length > 0, `the off-course seat culls an occluder standing between eye and kart (${hidden.map((s) => s.name).join(',') || 'none hidden'})`)
+        ok(Math.abs(slab.ndc.x) < 1 && Math.abs(slab.ndc.y) < 1,
+            `the kart stays in frame at the off-course seat (ndc ${slab.ndc.x},${slab.ndc.y})`)
+        const lineSeat = await seat('line')
+        ok(!lineSeat.err, `the line seat reads the same slab class (${lineSeat.err || 'ok'})`)
+        await settle()
+        const line = await read()
+        ok(line.sights.every((s) => s.vis), `the line pose pops nothing — every arch slab stays visible on the road at the line (${line.sights.filter((s) => !s.vis).map((s) => s.name).join(',') || 'all visible'})`)
+    } finally {
+        await bSG.close()
     }
 
     // #8047: the title rides a clean demo race — the four instrument rects are

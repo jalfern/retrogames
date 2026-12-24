@@ -1560,16 +1560,22 @@ export function buildArch(strataMap) {
     const leg = new THREE.BoxGeometry(0.36, 2.3, 0.36)
     for (const s of [-1, 1]) {
         const m = new THREE.Mesh(leg, strata)
+        // #10580: the naming pass — the legs rode unnamed, so the cull loops
+        // had nothing to address when a stall seated the eye against them.
+        m.name = s < 0 ? 'archLegL' : 'archLegR'
         g.add(m)
         m.position.set(s * 3.15, 1.15, 0)
         const foot = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.6), darker)
+        foot.name = s < 0 ? 'archFootL' : 'archFootR'
         foot.position.set(s * 3.15, 0.11, 0)
         g.add(foot)
     }
     const span = new THREE.Mesh(new THREE.TorusGeometry(3.15, 0.24, 8, 20, Math.PI), strata)
+    span.name = 'archSpan'
     g.add(span)
     span.position.y = 2.3
     const key = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.56), darker)
+    key.name = 'archKey'
     key.position.set(0, 2.3 + 3.15, 0)
     g.add(key)
     // sit it on the line, squared to the road; #518: the line rides the profile

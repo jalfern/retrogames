@@ -106,9 +106,7 @@ const P = {
     sky: '#a8d4ee',
 }
 
-// deterministic texture rng (decoration only)
-let _s = 0x5eed80d1
-const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296 }
+
 
 // #4035 art pass — plank grain for every floor bake (house and wings alike).
 // #9370 art pass — the #4035 version read as a flat brown mass at a glance:
@@ -119,26 +117,45 @@ const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s 
 // The joints are global per course ((gy*13)%32), so boards line up tile to
 // tile across the room. Tile-local hash, NOT the shared rnd — draw-only: sim
 // untouched, and the callers no longer draw seams of their own.
+// #10564 art pass — the floor read as paving, not wood: the #9370 courses carry
+// seams but no grain (the #4035 streaks died with the flat mass), the per-tile
+// tone hash patchworked each course into bricks, and the 2×2 knot vanished at
+// 1×. Three moves inside the palette: grain streaks along the run (two 1px
+// strokes per board, dark and light of the board tone, tile-local hash), the
+// board tone keyed to the COURSE only so a plank keeps one tone across the room
+// (variation now comes from grain, not patchwork), and a knot that reads at 1×
+// (3×2 dark core + lit lip under it). Draw-only: sim untouched.
 const plankGrain = (g, x, y, r, c) => {
     for (let b = 0; b < 4; b++) {
         const gy = r * 4 + b
-        let h = (Math.imul(gy + 1, 374761393) + Math.imul(c + 1, 668265263)) >>> 0
-        const spin = () => { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return h / 4294967296 }
-        const t = spin()
+        let ht = Math.imul(gy + 1, 374761393) >>> 0
+        const spinT = () => { ht = Math.imul(ht ^ (ht >>> 13), 1274126177) >>> 0; return ht / 4294967296 }
+        const t = spinT()
         g.fillStyle = t < 0.34 ? P.floor2 : t < 0.72 ? P.floor : P.floor3
         g.fillRect(x, y + b * 8, TILE, 8)
+        let h = (Math.imul(gy + 1, 374761393) + Math.imul(c + 1, 668265263)) >>> 0
+        const spin = () => { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return h / 4294967296 }
+        for (let s = 0; s < 2; s++) {           // grain streak along the run
+            const gx = x + Math.floor(spin() * (TILE - 14))
+            const gyy = y + b * 8 + 1 + Math.floor(spin() * 6)
+            g.fillStyle = s === 0 ? P.floorSeam : P.floor3
+            g.globalAlpha = s === 0 ? 0.22 : 0.35
+            g.fillRect(gx, gyy, 8 + Math.floor(spin() * 8), 1)
+        }
+        g.globalAlpha = 1
         g.fillStyle = P.floorSeam
         g.globalAlpha = 0.38
         g.fillRect(x, y + b * 8 + 7, TILE, 1)   // course seam
         g.globalAlpha = 0.55
         g.fillRect(x + (gy * 13) % TILE, y + b * 8, 1, 7)   // butt joint, staggered per course
-        if (spin() < 0.16) {                    // rare knot with a lit edge under it
+        if (spin() < 0.16) {                    // rare knot: dark core + lit lip under it
             const kx = x + 4 + Math.floor(spin() * 24), ky = y + b * 8 + 2 + Math.floor(spin() * 4)
-            g.globalAlpha = 0.5
-            g.fillRect(kx, ky, 2, 2)
-            g.globalAlpha = 0.3
-            g.fillStyle = P.floor
-            g.fillRect(kx, ky + 2, 2, 1)
+            g.globalAlpha = 0.6
+            g.fillStyle = P.floorSeam
+            g.fillRect(kx, ky, 3, 2)
+            g.globalAlpha = 0.35
+            g.fillStyle = P.floor3
+            g.fillRect(kx - 1, ky + 2, 5, 1)
         }
         g.globalAlpha = 1
     }

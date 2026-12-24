@@ -11,7 +11,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexp
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { audioController } from '../../utils/AudioController'
 import { currentPad } from '../../utils/onePad'
-import { createSim, stepSim, simState, spawnRoom, saveState, loadState, RISE_AFTER } from './sim.js'
+import { createSim, stepSim, simState, spawnRoom, saveState, loadState, RISE_AFTER, tradeNpc } from './sim.js'
 import { padToInput as padToInputShared } from './input.js'
 import { createRenderer } from './render.js'
 import { makeTextures, battleHeat, musicStepFor, musicBedFor, drawPauseMap } from './art.js'
@@ -278,10 +278,12 @@ export default function Emberwood() {
 
             if (now - hudTick > 120) {
                 hudTick = now
-                // #994 the townsfolk stroll, so the trade hint tracks the
-                // keeper's live position, not his map tile.
-                const shopNpc = (sim.npcs || []).find(n => n.kind === 'shop' && (!n.requires || sim.items[n.requires]) &&
-                    Math.hypot(n.x - sim.hero.x, n.y - sim.hero.y) < 26) || null
+                // #10576 scout round 26: the hint asks the press's OWN predicate
+                // (tradeNpc — the facing-tile shop npc, requires-gated), so it
+                // never promises a trade the A press answers with a slash clank.
+                // #994's live track still holds: npcNear reads the keeper's live
+                // x/y, and the keeper halts inside NPC_HALT before the old band.
+                const shopNpc = tradeNpc(sim)
                 // #1063 the room's unsealed spore vents count up at the HUD edge —
                 // the King's mantle rule in one pulsing amber line.
                 const ventsOpen = (SCREENS[sim.screen]?.vents || []).filter(v => !sim.flags.ventsOff[v.id]).length

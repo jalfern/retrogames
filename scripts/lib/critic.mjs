@@ -206,8 +206,9 @@ export function sameDeclared(text) {
 // behave exactly as before (a majority of two IS unanimity). #8828 adds two
 // honest downgrades on top of the winning side — opts.simIdentical with a
 // sim-bound qualityKey, or every run's text declaring identity while the
-// letters name a side; both read `same` with a note instead of blocking a
-// merge.
+// letters name a side — and #10593 a third: opts.evidenceIdentical, the
+// evidence twin (byte-identical pair sheets downgrade a directional name on
+// ANY quality). All read `same` with a note instead of blocking a merge.
 export function runPairVerdict(runResults, opts = {}) {
   const sides = runResults.map((r) => normalizeRun(r.answer, r.order))
   if (!sides.length) return { side: 'cant', sides }
@@ -224,6 +225,16 @@ export function runPairVerdict(runResults, opts = {}) {
   if (!winner || winner === 'cant') return { side: 'cant', sides }
   if (opts.simIdentical && SIM_BOUND_QUALITIES.includes(opts.qualityKey)) {
     return { side: 'same', sides, note: `sim traces byte-identical — the judge named ${winner}, which cannot differ; reads same (#8828)` }
+  }
+  // #10593: evidence-level identity — the pair leg judges the composed
+  // sheets themselves. When every sheet of the camera is byte-identical
+  // across the two sides, the judge was shown identical bytes on every
+  // call, so a DIRECTIONAL name cannot differ from same on ANY quality
+  // (sheet-bound included): read same with a note. The evidence twin of
+  // #8828's trace override, which covers sim-bound qualities only. Honest
+  // skip: any sheet missing or differing -> the caller passes false/undefined.
+  if (opts.evidenceIdentical && (winner === 'before' || winner === 'after')) {
+    return { side: 'same', sides, note: `pair evidence byte-identical — the judge named ${winner}, which cannot differ; reads same (#10593)` }
   }
   if (winner !== 'same' && runResults.every((r) => sameDeclared(r.text))) {
     return { side: 'same', sides, note: `every text declares the clips identical while the letters name ${winner} — incoherent; reads same (#8828)` }

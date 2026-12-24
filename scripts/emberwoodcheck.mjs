@@ -6,7 +6,7 @@
 //   npm run dev   (in another shell)   then   npm run emberwoodcheck
 //   EMBERWOOD_NO_BROWSER=1 npm run emberwoodcheck   # skip the Chrome leg
 import { SCREENS, TS, SW, SH, tileAt, isSolidTile } from '../src/games/Emberwood/world.js'
-import { createSim, stepSim, simState, hashState, spawnRoom, saveState, loadState, RISE_AFTER, WARP_COOL, interactTarget } from '../src/games/Emberwood/sim.js'
+import { createSim, stepSim, simState, hashState, spawnRoom, saveState, loadState, RISE_AFTER, WARP_COOL, interactTarget, tradeNpc } from '../src/games/Emberwood/sim.js'
 import { proveGame, tilePath } from '../src/games/Emberwood/solver.js'
 import { attractBot, watchSnapshot, watchRestore } from '../src/games/Emberwood/bot.js'
 import { WIND, SHELF_DECOR, POST } from '../src/games/Emberwood/render.js'
@@ -888,6 +888,48 @@ function arcScript(seed) {
         const elderN = a.npcs.find(n => n.id === 'elder')
         const eRange = Math.max(...ePath) - Math.min(...ePath)
         ok(eRange >= 16 || elderN.moving, `the halt is personal — the elder far away keeps his own schedule (moved ${eRange.toFixed(1)}px in 320 ticks)`)
+    }
+
+    {
+        // #10576 scout round 26: ONE law for the trade beat, read by both sides.
+        // The HUD's "A — TRADE" prompt used to be a 26px any-direction proximity
+        // while the press trades with the facing-tile shop npc (npcNear's 14px
+        // window) — a player inside the band facing away was promised a trade
+        // and got a slash clank. tradeNpc is now the press's own predicate and
+        // the prompt asks it; gate both halves of the lie dead.
+        const s = createSim(11)
+        const keeper = s.npcs.find(n => n.id === 'shop')
+        // one tile below him, facing him: the predicate names him, the press trades
+        s.hero.x = keeper.x; s.hero.y = keeper.y + 20; s.hero.dir = 'up'
+        stepSim(s, inp())
+        const named = tradeNpc(s)
+        ok(named && named.id === 'shop', 'facing the keeper from one tile below: tradeNpc names him — the prompt shows exactly there')
+        stepSim(s, inp({ a: true, ap: true })); stepSim(s, inp({ a: true })); stepSim(s, inp({ ar: true }))
+        ok(s.shop.open && s.shop.id === 'shop', 'the press trades with exactly the npc the prompt named')
+        s.shop.open = false
+        for (let i = 0; i < 20; i++) stepSim(s, inp()) // cool-free ticks before the next press
+        // four south ticks from the seat: d lands in the 24-26 ring, facing away —
+        // the band where the old 26px any-direction prompt lied (the press's
+        // close-range catch stops at 24px, #994's law)
+        for (let i = 0; i < 4; i++) stepSim(s, inp({ ly: 1 }))
+        const dRing = Math.hypot(s.hero.x - keeper.x, s.hero.y - keeper.y)
+        const ringPromise = tradeNpc(s)
+        stepSim(s, inp({ a: true, ap: true })); stepSim(s, inp({ a: true })); stepSim(s, inp({ ar: true }))
+        ok(dRing > 24 && dRing < 26 && ringPromise === null && !s.shop.open,
+            `the 24-26 ring facing away (${dRing.toFixed(1)}px): no trade promise (${ringPromise && ringPromise.id}) and no trade — the old prompt lied here`)
+        // and #994's close-range catch still hails from any side inside 24px —
+        // the same predicate carries it
+        s.hero.x = keeper.x + 20; s.hero.y = keeper.y; s.hero.dir = 'right'
+        stepSim(s, inp())
+        ok(tradeNpc(s) && tradeNpc(s).id === 'shop', 'inside the 24px catch the keeper is hailed from any side (the #994 law rides the same predicate)')
+        // and the colporter's blade gate still rides the same predicate
+        const hooded = createSim(11)
+        const col = hooded.npcs.find(n => n.id === 'colporter')
+        hooded.hero.x = col.x; hooded.hero.y = col.y + 20; hooded.hero.dir = 'up'
+        stepSim(hooded, inp())
+        ok(tradeNpc(hooded) === null, 'without the blade the colporter is not a trade target even when faced (requires gate rides the predicate)')
+        hooded.items.blade = true
+        ok(tradeNpc(hooded) && tradeNpc(hooded).id === 'colporter', 'with the blade the faced colporter becomes the trade target')
     }
 
     {
@@ -2848,6 +2890,77 @@ if (!SKIP_BROWSER) {
         await page.waitForTimeout(250)
         const bought = await page.evaluate(() => window.__emberwoodTest.state().score)
         cok(bought === 5, `an affordable row buys and the price lands (score ${bought})`)
+
+        // #10576 scout round 26: the trade prompt asks the press's OWN predicate.
+        // A fresh page so the shared shell's end-state cannot leak into it: seat
+        // one tile below the keeper facing him (prompt shows, press trades), step
+        // eight ticks east so the hero faces away INSIDE the old 26px band (the
+        // prompt must be silent and the press must not trade), then re-seat and
+        // trade again. The away-prompt row is the one that reddens on the old
+        // any-direction proximity — proved red by hand once, restored after.
+        {
+            const p2 = await openGame(browser, { url: URL, viewport: { width: 900, height: 760 }, start: false, hook: '__emberwoodTest' })
+            p2.on('pageerror', e => errors.push('pageerror: ' + e.message))
+            await p2.keyboard.press('Space') // leave attract, start the journey
+            await p2.waitForTimeout(500)
+            const seat = await p2.evaluate(() => {
+                const T = window.__emberwoodTest
+                const k = T.npcs().find(n => n.id === 'shop')
+                T.goto('ow-11', Math.floor(k.x / 16), Math.floor(k.y / 16) + 1)
+                T.step(2, { up: true })
+                return { kx: k.x, ky: k.y }
+            })
+            await p2.waitForTimeout(300)
+            cok(await p2.evaluate(() => !!document.querySelector('[data-trade-prompt]')),
+                `#10576 facing the keeper at his live tile (${seat.kx},${seat.ky}): the trade prompt shows`)
+            await p2.evaluate(() => { const T = window.__emberwoodTest; T.step(1, { a: true, ap: true }); T.step(1, { a: true }); T.step(1, { ar: true }) })
+            await p2.waitForTimeout(250)
+            cok(await p2.evaluate(() => window.__emberwoodTest.state().shop === true),
+                '#10576 and the press opens the card the prompt named')
+            await p2.evaluate(() => window.__emberwoodTest.step(1, { b: true })) // close the card
+            await p2.waitForTimeout(200)
+            // walk south until d lands in the 24-26 ring facing away — the band
+            // where the old 26px any-direction prompt lied (prove-red row). A
+            // fixed tick count drifts (the seat's live distance varies with the
+            // keeper's wander), so drive on the measured distance instead.
+            const ring = await p2.evaluate(() => {
+                const T = window.__emberwoodTest
+                for (let i = 0; i < 16; i++) {
+                    const h = T.heroPos()
+                    const k = T.npcs().find(n => n.id === 'shop')
+                    if (Math.hypot(h.x - k.x, h.y - k.y) > 24.05) break
+                    T.step(1, { down: true })
+                }
+                const h = T.heroPos()
+                const k = T.npcs().find(n => n.id === 'shop')
+                return { d: Math.hypot(h.x - k.x, h.y - k.y), dir: h.dir }
+            })
+            await p2.waitForTimeout(300)
+            const away = await p2.evaluate(() => ({
+                prompt: !!document.querySelector('[data-trade-prompt]'),
+                h: window.__emberwoodTest.heroPos(),
+                k: window.__emberwoodTest.npcs().find(n => n.id === 'shop'),
+            }))
+            const dRing = Math.hypot(away.h.x - away.k.x, away.h.y - away.k.y)
+            cok(!away.prompt && ring.d > 24 && ring.d < 26.5 && away.h.dir === 'down',
+                `#10576 south into the 24-26 ring facing away (${ring.d.toFixed(1)}px, dir ${away.h.dir}): no trade promise (the old 26px prompt showed here)`)
+            await p2.evaluate(() => { const T = window.__emberwoodTest; T.step(1, { a: true, ap: true }); T.step(1, { a: true }); T.step(1, { ar: true }) })
+            await p2.waitForTimeout(300)
+            cok(await p2.evaluate(() => window.__emberwoodTest.state().shop === false),
+                '#10576 and in the ring the press does not trade — promise and verb agree')
+            await p2.evaluate(() => {
+                const T = window.__emberwoodTest
+                const k = T.npcs().find(n => n.id === 'shop')
+                T.goto('ow-11', Math.floor(k.x / 16), Math.floor(k.y / 16) + 1)
+                T.step(2, { up: true })
+                T.step(20, {}) // cool-free ticks before the facing press
+                T.step(1, { a: true, ap: true }); T.step(1, { a: true }); T.step(1, { ar: true })
+            })
+            await p2.waitForTimeout(300)
+            cok(await p2.evaluate(() => window.__emberwoodTest.state().shop === true),
+                '#10576 re-seated and facing him: the press trades with exactly the npc the prompt names')
+            await p2.close()
+        }
 
         const clean = errors.length === 0
         cok(clean, `zero page/console errors across the whole session${clean ? '' : ' -> ' + errors.slice(0, 4).join(' | ')}`)

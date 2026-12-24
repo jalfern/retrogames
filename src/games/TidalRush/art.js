@@ -833,6 +833,27 @@ export function makeBuoy(colorHex) {
     return g
 }
 
+// #10585 scout r15 — WR64's Stunt Mode rings: upright gold hoops standing in
+// the water on the POINTS RUN course, the rider passing THROUGH them. The
+// buoy's family (torus + standard material, additive glint) but standing on
+// its edge: the hoop faces the course tangent and rides the swell's height in
+// the render loop. Render-only — the sim judges the ring's course position,
+// never the mesh.
+export function makeStuntRing() {
+    const g = new THREE.Group()
+    const hoop = new THREE.Mesh(
+        new THREE.TorusGeometry(1.5, 0.13, 8, 28),
+        new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 0.55, roughness: 0.3, emissive: 0x7a4d00, emissiveIntensity: 0.35, transparent: true }),
+    )
+    hoop.position.y = 1.5
+    const glint = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.045, 6, 28), new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }))
+    glint.position.y = 1.5
+    g.add(hoop, glint)
+    g.userData.hoop = hoop
+    g.userData.glint = glint
+    return g
+}
+
 // #10104: THE LINE wears its own identity. The gate that ends the race (and
 // completes every lap) was pixel-identical to every gate since the start —
 // WR64 framed its start/finish with a structure of its own. This is that

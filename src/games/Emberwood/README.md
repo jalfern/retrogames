@@ -239,6 +239,27 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-24, #10576 round 26) The trade prompt promised a trade the
+  press would not keep — SHIPPED (#10576).** The HUD's `A — TRADE AT THE EMBER
+  SHOP` showed inside a **26px** band in ANY direction (#994's live-track
+  proximity), while the press trades with the facing-tile shop npc (`npcNear`'s
+  tier-1: a 14px window on the tile 0.9·TS ahead of the hero) or with any shop
+  npc inside **24px** (the tier-2 close-range catch — "hailed from any side").
+  The two laws left a 2px-wide lying band: a hero 25.8px from the keeper facing
+  away saw the prompt and the press answered with a slash clank (measured live:
+  prompt in the DOM, `shop: false` after the press on the same frame). The
+  keeper's own halt (`NPC_HALT` 44px) means he is not drifting inside the band,
+  so the lie was purely the radius mismatch between prompt and press. —
+  **CLOSED by #10576**: `sim.js` exports `tradeNpc(sim)` — the shop npc the
+  press trades with, both tiers included, requires-gate folded in — and the HUD
+  prompt asks exactly that predicate: it shows where a press trades and stays
+  silent where a press slashes. `emberwoodcheck` gates both halves in node
+  (facing him from one tile below: named and traded; the 24-26 ring facing
+  away: no promise and no trade; inside the 24px catch: hailed from any side;
+  the colporter's blade gate rides the predicate both ways) and in a Chrome leg
+  (prompt live at the keeper's live tile, the press opens the card, four south
+  ticks into the ring: silent and no trade, re-seated: trades).
+
 - **(QA 2026-12-23, #10504) The margin-skirt silhouettes didn't ring the
   screen — SHIPPED (#10504 gap 1).** The look page (#7985) calls for a
   workbench ring around the margin; one circular 26..176 radial budget in
@@ -1258,3 +1279,41 @@ its enemies live — a kitless hero dies mid-tour (THE CLIFFS wore hp 1→0 here
 judge dark rooms after giving kit or under a frozen clock; (5) the death leg
 needs a hostile room the hero cannot walk out of — ow-40's east exit walks a
 wander driver back to town before anything lands a hit.
+
+## Scout notes (SCOUT EMBERWOOD rotation #26, #10576, slot c, 2026-12-24): found: 1
+
+Played as a player would: attract cold load with the seven teach lines cycling
+while the proof-route bot walks behind the card; a fresh journey in town on
+real keys (8-directional walk, the diagonal reads), the elder audience on real
+keys (the smouldering potion lands, POTION x1 in the HUD row), the shop panel
+opened at the keeper's live tile and BOUGHT on real keys (EMBERS 500→480 for
+the selected row, the world dimming behind the card), a 25-screen goto tour
+with a frame per screen (town, fern hollow, the old shrine, ASHFELL's cold
+snowline with its dead-wood skirt, THE CLIFFS, both dungeons' rooms, the
+spire, the roost), the slash arc caught live at +70ms with the hit-flash on
+the foe, blind flail in BRAMBLE HOLLOW I (three cinderlings and a bat killed a
+kitless hero in six seconds — the swarm is real), the Maw lair at rest and
+under arrow+steel, THE CINDERHAWK's roost at three clocks, and two phone legs
+(390x844 portrait + 844x390 landscape, real CDP touch): tap-to-start, the
+fixed-stick drag walking the hero east, the ACT chip's 900ms hold charging the
+draw cue to fill 1 / locked and the release loosing an arrow (the #10396 law
+holds on the chip), the BOMB and POTION chips, the pause button. Zero
+pageerrors on every leg.
+
+found: 1 — the trade prompt's lie (top gap, bullet above; built + shipped the
+same session). Ruled out by play so round 27 does not re-hunt them: the
+lantern-lit stone grid in the dark rooms is the hero's lantern pool reading a
+few tiles around him (render.js), not a hazard or a water slab; the green band
+over the tuskroot in ASHFELL is its mossy mane sprite, not an HP bar (trash
+mobs carry none and bosses neither — the genre's bar); the cave water keeps
+its torch law; the wyrm's spined tail plates read in the lair; the snowline
+and the cliffs read per the look page; the phone pad geometry and chips hold
+in both orientations; the shop panel, its rows and its price law are live.
+Driver lessons for round 27: (1) the keeper WANDERS until the hero steps
+inside NPC_HALT (44px) — a probe that aims at his map tile from far away aims
+at a stale tile; read npcs() live and seat off his live position; (2) the
+trade opens on RELEASE (#3148) and only when sim.cool === 0 — a slash's 16-tick
+cool eats the next release, so step idle ticks between press legs; (3) the
+press's trade rule is TWO tiers (facing tile 14px, plus a 24px any-side catch,
+#994) while the prompt was a flat 26px — gate the 24-26 ring and the catch
+together, never one alone.

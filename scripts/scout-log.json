@@ -33,9 +33,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-23T23:38:49Z",
+    "last": "2026-12-24T03:05:00Z",
     "found": 0,
-    "note": "scout round 26 (#10537, slot e): the reward-vocabulary audit + a full player pass - attract dwell, a 110 s organic desktop run on real keys (dark-seat carry through Phase-1 into leg 2, one 1UP at 20 000, CONTINUE taken by a real key, Phase-2 cores chipped 8->0), the four-hearts/arm-family fixture tour (missiles, options, thrown, double, speed 2, duelist, crawler, bitpod, road bridgehead, beyond gate) and both phone legs on real CDP touch (chips dispatched, score climbed), zero pageerrors. Every sim event checked against the sfx table: 109 handlers, none mute - the extension rings via the quoted '1up' key (the audit's first cut misread it silent until a duplicate-key lint caught the lie); HUD speaking rows checked line by line. found: 0.",
+    "note": "scout round 27 (#10582, slot a): the seat-two leg as a human - rounds 22-26 all played with the CPU wing and never sat in seat two. Drop-in by a real KeyW (wingHuman=1), WASD flew it, every verb landed live on a healthy wing: G deployed (attached->fly) and recalled (fly->return->attached), R flipped the wear (nose->tail), H threw the docked pair (opts 2f0->0f2), F put rounds downrange with the held charge biting on release, V handed the seat back (wingHuman 1->0, wing live) and the next seat-two press took it again; phone legs hold the law the other way (touch keeps seat two with the CPU). Mid-run pause with the seat human: sim froze under the card (t=100->100), seat-two presses leaked nothing, resume moved. Attract demo flies co-op from the first frame (CPU wing live, human=0, x 137->176, hulls over the card band). found: 0. Ruled out: the loose-sampled 'dead verbs' read (the wing had died mid-probe - respawnWing strips the orbs; presses inside the death window drain unbuffered, the same law seat one runs off the same drained latches, bomb gated !s.dead - standard shmup, identical in both seats); HI-score persistence (localStorage-backed, HS_KEY); pause key-leak (no leak, both directions).",
     "issues": [
       "#9996",
       "#10002",
@@ -50,7 +50,8 @@
       "#10374",
       "#10408",
       "#10439",
-      "#10537"
+      "#10537",
+      "#10582"
     ]
   },
   "Arkanoid": {
@@ -59,7 +60,7 @@
     "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets — the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
-    "last": "2026-12-24T00:04:26Z",
+    "last": "2026-12-24T03:02:00Z",
     "found": 1,
     "issues": [
       "#9831",
@@ -74,14 +75,15 @@
       "#10357",
       "#10384",
       "#10438",
-      "#10532"
+      "#10532",
+      "#10585"
     ],
-    "note": "scout (SCOUT TIDAL RUSH round 14, #10532, slot a): six legs \u2014 desktop picker + real STUNT chip-click run to the horn sheet (NEW RECORD 564), pause-card rulebook paging mid-run, re-probed picker walk (functional, \u25bc walks backward by convention), rematch-from-sheet, phone portrait/landscape on real CDP touch incl. STUNT chip tap; found 1 \u2014 STUNT invisible in the in-game rulebook (registry text), built this session"
+    "note": "scout (SCOUT TIDAL RUSH round 15, #10585, slot d): six legs — desktop real-keys attract + picker walk + a FULL organic RACE to the finish sheet (gate-follow steering, air verbs on real air, pause card paged mid-run with a choke lit), a 38 s STUNT fixed-course leg (REC chip, 1:20.7 counting, points banking), STORM under full rain, phone 390x844 + 844x390 on CDP touch (stick drag throttle 0.98 / steer -0.75 on the pad the sim reads, SPIN chip, landscape clean); zero pageerrors. Found 1 — the POINTS RUN course carries no rings: WR64 Stunt Mode is fed by rings and ramp stunts (this README round 13 cites the FAQ) and the fixed course has zero collectibles, so the mode rides race water; BUILT same session (a stunt ring line on the course, +100 a pass-through, the sheet counts rings)."
   },
   "DoubleDragon": {
-    "last": "2026-12-24T01:25:00Z",
+    "last": "2026-12-24T03:17:40Z",
     "found": 0,
-    "note": "scout round 21 (#10548, slot e): 150s mash-run on real keys (street four waves + champion, site, factory, hideout pair; pickups rock/bird/dynamite/whip/stick; score delta; roster signatures linda/roper/jeff/twins/abobo; ropes cut with held punches marian=free) + phone 390x844 and 844x390 on real CDP touch (tap-to-start, d-pad hold-walk, PUNCH/KICK/JUMP chips, tip strip in pad wording) + zero page errors on six legs; found 0 — setup() fixture accumulation and the tick-0 empty street (curtain law 24/40) ruled out as fixture/law, mid-demo brother order ruled out as dragonBrain footwork",
+    "note": "scout round 22 (#10589, slot b): 100s mash-run on real keys (street waves 0-3 + natural stage-2 advance at 50s; warps site/factory/hideout; closers foreman/vance-flung/duel/mibobo/willy under the BOSS pip bar with the magazine; ropes scene with CUT HER LOOSE and the waiting pose before it; ending tableau; Loop-2 tag) + 2P desktop keyboard seat (first WASD/FGV input takes the red seat, V jumps, nine idle seconds hand it back to the CPU) + phone 390x844 and 844x390 on real CDP touch (tap-to-start seats, pad shows in both orientations); found 0 - setup() closer fixture resets are round 21's DEV-only fixture law, portrait letterbox is the sanctioned fit (#10073/#10367), solo game-over is pinned by ddragoncheck's own legs",
     "issues": [
       "#10275",
       "#10014",
@@ -100,13 +102,14 @@
       "#10324",
       "#10367",
       "#10434",
-      "#10548"
+      "#10548",
+      "#10589"
     ]
   },
   "Emberwood": {
-    "last": "2026-12-23T22:00:00Z",
+    "last": "2026-12-24T02:20:00Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 25, #10484, slot d): played as a player - attract dwell + tick motion, desktop town walk, FERN HOLLOW slash burst, bomb cracked ck-00, bow draw cue + loose on real keys, gale sealed v-3b (HUD VENTS BREATHING 3->2), four boss lairs + a 12-screen tour, pause pager all four pages, death->rise at the dungeon entrance, save->reload->CONTINUE, phone 390x844 + 844x390 on real CDP touch (tap-to-start, fixed-stick walk vector, ACT tap slash, ACT 900ms hold charges the draw cue and the release looses - the #10396 law holds -, BOMB/POTION chips, pause button + pager); zero pageerrors on every leg. found 1 - the vent rooms' doorstep: an open vent breathes once a second inside 22px and HOLLOW SPIRE III's entry row lands the hero 20px from v-3c, so arrival cost hearts (3->1 in ~1.4 s live; the spore burst is the tell and arrives after the heart) - the #7392 boss-door entry grace had no vent-room counterpart; BUILT same session (spawnRoom arms every open vent's breath to 60 ticks on spawn and on continue; emberwoodcheck gates the entry grace + the tick-60 bite + the continue round-trip, proved able to fail). ruled out by play: the shop-talk miss was the scout's own probe (it stepped onto the keeper's tile, so the facing target read one tile past him), the Fern Hollow slash burst landing nothing is the sprig's dormant-until-34px law (#10139 adjudicated), phone HUD and pad legible in both orientations, pause-over-death resumes to the death card, continue resumes the saved room alive.",
+    "note": "scout (SCOUT EMBERWOOD round 26, #10576, slot c): played as a player - attract cycle with the proof-route bot behind the card, town walk on real keys, elder audience (potion lands), shop panel opened at the keeper's live tile and bought on real keys (500->480), 25-screen goto tour with a frame each, slash arc live at +70ms with hit-flash, blind flail in the hollow (three cinderlings + a bat killed a kitless hero in 6s), Maw lair under arrow+steel, Cinderhawk roost at three clocks, phone 390x844 + 844x390 real CDP touch (tap-to-start, stick drag, ACT 900ms hold draw fill 1 locked + release looses, BOMB/POTION chips, pause); zero pageerrors. found 1 - the trade prompt's lie: the HUD 'A — TRADE' showed inside a flat 26px any-direction band while the press trades with the facing-tile shop npc (npcNear tier-1, 14px) or any shop npc inside 24px (tier-2 any-side catch, #994) - measured live (prompt in DOM, shop false after the press on the same frame at d=25.8 facing away); the keeper's NPC_HALT 44px means he is not drifting inside the band, so the lie was the 24-26 ring where prompt and press disagree. BUILT same session (sim.js exports tradeNpc - the press's own predicate, requires-gated - and the HUD prompt asks it; emberwoodcheck gates both halves in node and in a Chrome leg, proved able to fail). ruled out by play: the dark-room stone grid is the lantern pool (render.js), the tuskroot's green band is its mossy mane sprite (no HP bars anywhere), cave water torch law holds, the wyrm's tail plates read, snowline/cliffs read per the look page, phone pad + chips hold both orientations.",
     "issues": [
       "#9799",
       "#10059",
@@ -117,7 +120,8 @@
       "#10339",
       "#10370",
       "#10396",
-      "#10484"
+      "#10484",
+      "#10576"
     ]
   },
   "GrindCity": {
@@ -148,9 +152,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-23T19:45:00Z",
+    "last": "2026-12-24T03:10:00Z",
     "found": 1,
-    "note": "scout (SCOUT MYST rotation #24, #10465, slot e): played as a player on desktop (1280x720) and phone (390x844) — forechamber marker count + panel throw (wrong count refused), star terrace rings by real tap, safe + sphere by real taps, SIRrus trap fired and landed by real tap, Atrus ending via solver; 0 pageerrors. Earlier the same day slot b ran a round-24 scout too and shipped the chanChannels float-pointer fix (#10467, a2b927b). Found: 1 — the five-spoke haul (wheelTurn) cannot be tapped: the wheel's dressed ring face steals every ray off its chest-height pick plane, so wheelBite/gearChan are keyboard-only; fix = a visible dressed handle at the plane's bearing (dressed geometry wins by the #10159 law). Ruled out: the library book tap answering the pedestal (probe mid-flight; settled, the trap fires), sub-thumb ring knobs (face→panel path has ≥44px buttons), marker2 phone box (near-miss rescue), shut gear lid (axle lock by design).",
+    "note": "scout (SCOUT MYST rotation #25, #10562, slot d): played as a player - desktop 1280x720 real keys/mouse (attract, opening question, the spine to the cage ride), phone 390x844 real touch, 844x390 landscape leg, the cave at all four turns on both form factors, worst-case carry row; 0 pageerrors. Round-24 lead checked first: mystplay 58/58 on base (the #1031/#1035 linking work fixed the hub-book/starfield/splashdown beats), mysttapcheck cave section still red + crashing. Found 1 - the cave never read as a room: the arrival pose stood outside the radius-9 shell, so t0 was a cutaway diorama (floating rock disc, skirt rim, stalactite legs over void) and t1-t3 faced empty sky. BUILT same session: pose seated inside the shell (pos [0,1.7,3.4], node yaw 180), spot yaws re-measured as world bearings, the library ladder dressed on the +z wall (the bare-spot backfill's 12-unit plane stood outside a radius-9 room), a wall lamp for the climb, tapcheck's cave section fixed + crash guarded. mystcheck 1246/0, mystviewcheck 112/113 (the one red is a pre-existing gate-metric bug on base 8656a2a - the phone-dots law measures the stretched flex box, not the one-line row - filed as its own bug note), mysttapcheck 18/18.",
     "issues": [
       "#10011",
       "#10012",
@@ -159,7 +163,8 @@
       "#10314",
       "#10331",
       "#10390",
-      "#7294"
+      "#7294",
+      "#10562"
     ]
   },
   "BigLoop": {
@@ -168,11 +173,11 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-23T23:10:00Z",
+    "last": "2026-12-24T02:45:00Z",
     "found": 1,
-    "note": "scout (SCOUT COMET DRIFT HD round 12, #10523, slot c): played as a player - a full 4-lap desktop run on real key events driven by the certified brain (P7 to P1, 1:34.90, drift ladder alive: 7 links / 31 tiers / 18 boosts, one spin), the phone legs 390x844 and 844x390 on real CDP touch (tap-to-start, stick-drag leg at v 3.96 with sparks + dust, the labelled DRIFT button, landscape relayout), the COMET CUP armed and ridden to the break panel and into leg 2 on sandbank, and the course tour (sandbank noon / corkscomb dawn / drylake heat all read); zero pageerrors on every leg. Found 1: the attract cycle is ONE fixed message array on every device, so the phone title teaches keyboard keys ('X GAS · S BRAKE', 'HOLD SPACE / B', 'C UP' under a pill that says C / TAP) while the controls the phone actually has - the floating stick and the DRIFT button - get no words on the title, HUD or end card; the device-aware rule list only exists behind the PAUSE tap. Built the same session: pure attractMsgs(touch) in scene.js, drawHud rides the game TOUCH flag, cometdrifthdcheck pins both sets and the touch set went red by hand when a key name rode back into it.",
+    "note": "scout (SCOUT COMET DRIFT HD round 14, #10580, slot e): played as a player - desktop attract + a manual leg on real keys (the first sweeper's run-off stalls the kart at lat 219 inside six seconds) + a full 4-lap certified-brain run to GULCH CHAMPION (P7 to P1, 1:36.95, splits and standings, zero pageerrors), phone 390x844 and 844x390 on real CDP touch (tap-to-start, stick-up gas at 124 km/h, stick-right, DRIFT button, the round-13 stall band and its tap door alive; the luma-zero reads are the documented WebGPU drawImage trap, the compositor frames are the witness). Found 1: a kart stalled in the run-off by the start line left the chase frame solid rock - no kart, no track, no way home. The occluders are the RUNOFF TERRAIN (wallL/R strataMat + plateauL/R), which no cull law touches - #8542 records that nothing culls the wall meshes the camera can end up inside of; the first #b07050 trace blamed the Gulch arch, but the strata material is SHARED between arch and walls, and the round-14 ray census corrected the mis-trace (at the stall the centre pixel reads wallR/plateauR and the arch is never culled). Ruled out by play, not filed: the AHEAD/BEHIND reads (kart lengths per #10102), the landscape stall frame, the attract/selector/cup badge and the end table (complete). Top gap built the same session: an off-course sightline law - updateCamera culls the runoff terrain (and the Gulch arch slab class) when the eye-to-kart segment hits them before the kart, gated off the run-off band so on-course frames are byte-identical; seat gate + --mutate-sight prove it.",
     "issues": [
-      "#10523"
+      "#10580"
     ]
   },
   "ArmorOptional": {

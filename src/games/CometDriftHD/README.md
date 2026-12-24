@@ -302,6 +302,59 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#10580, forge slot e 2026-12-23 — scout round 14's own build):
+  a kart stalled in the run-off by the start line left the chase frame solid
+  rock — no kart, no track, no way home — and the rock was the RUNOFF TERRAIN,
+  not the arch.** Scout play found the pose inside six seconds: hold GAS off the
+  grid and the first sweeper's run-off puts the kart in the sand gutter by the
+  line (measured lat 219), where the chase camera settles against the strata
+  wall / plateau the kart fell onto and the portrait frame comes back one slab
+  (witness: centre pixel a strata surface at d5, no kart in frame). The
+  occluders were in no cull law: #8542 records that the near-camera law only
+  iterates `propsGroup` and "nothing culls the wall meshes (`M.wallL`/`M.wallR`
+  with `strataMat`) the camera can end up inside of", and the plateau likewise.
+  The first trace blamed the Gulch arch (`#b07050`), but the strata material is
+  SHARED between the arch and the walls — the centre-ray occluder was the
+  wall/plateau, a mis-trace the round-14 ray census corrected. The fix is an
+  off-course sightline law, renderer-only: `updateCamera` builds a sight list
+  (runoff wallL/R + plateauL/R on every course, plus the Gulch arch legs/span/
+  key) and, ONLY while the kart is off-course (|lat| > clampPx — the run-off
+  band, so on-course frames are byte-identical), culls a member when the
+  eye-to-kart segment hits it before the kart. Terrain skips the bbox-inside
+  test (its bbox is the whole runoff) and the ground the kart stands on is a hit
+  AT the kart, inside the far margin, so it never culls — no floating kart.
+  Proof: the seat gate seats the off-course pose off the arch's own probe
+  centres (an occluder culled, kart in frame) and the line pose pops nothing;
+  `--mutate-sight` kills the apply line and reddens the seat half.
+- **CLOSED (#10560, forge slot a 2026-12-23 — scout round 13's own build):
+  a kart walled onto the off-course plateau was a dead end for touch
+  players — the race never ends, and pause is keyboard-only.** Scout play
+  found it: the #8751 stall lesson ("STALLED — S / STICK-DOWN BACKS OFF")
+  fires once per race for 240 ticks and then vanishes, backing off cannot
+  walk the kart home off the shelf, `g.end` fires only when the PLAYER
+  finishes (sim.js), and the pause sheet is behind the `?` key —
+  VirtualControls has no pause verb. So a desktop player still had a door
+  (`?`), but a phone kart stuck on the plateau was walled in until a page
+  reload: no exit, no finish, race forever. The fix is the TidalRush #9267
+  one-way door, renderer/JSX only — no sim change, the brain route untouched
+  (the band and door are player-action-gated): (1) the pause sheet grows
+  RESTART RACE / QUIT TO TITLE, scoped to a live race via
+  `screenRef.current === 'race'`, riding a `resetToRef` the loop effect
+  republishes (`resetTo` lives inside it and does not clear pause); (2) on
+  TOUCH the stall band persists SOLID while the kart is genuinely stalled
+  (offroad && v < CFG.stuckV && spinT === 0) with the door wording
+  "STALLED — TAP FOR MENU"; (3) a tap on the drawn band opens the sheet —
+  the drawn rect is the contract rect (#7910 law), so `stuckDrawn` gates
+  tappability. Desktop keeps the lesson exactly as shipped — `?` is its door
+  — and the band is verified NOT to persist there. Proof: the verify-door
+  legs — desktop sheet + RESTART + QUIT green; phone stall → band persists
+  after the lesson countdown expires (`drawn:true, t:0`) → band tap opens
+  the sheet with both actions → RESTART returns the kart to the grid; zero
+  pageerrors on both. Also in this PR: the phonecheck run-off seat-law
+  window was a pre-blend coin flip (the first rAF could land between
+  `spinNow()` and the first sim tick and grade the documented pre-law
+  0.654 slide); the check now waits for the first tick before sampling —
+  harness-only, the worst frame then matches the base exactly.
 - **CLOSED (#10279, forge slot a 2026-12-23 — scout round 10's own build):
   SANDBANK's start gantry was a steel slab — a wall-hug at the line pinned the
   chase camera against a tower face.** A 60-frame drive down the start straight

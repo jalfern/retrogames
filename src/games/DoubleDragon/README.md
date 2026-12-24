@@ -859,6 +859,24 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 22 (2026-12-24, scout #7294, slot b, played as a player) — every
+  surface a player touches played; no new player-visible delta. Found: 0.**
+  Desktop 1280×720 on real keys: the attract cycle, the #2891 movie, a 100 s
+  street run (waves 0–3 and the natural street→site advance at 50 s), the pause
+  card, warps into site / factory / hideout, the on-demand closers fought or
+  watched (the site foreman, Vance `flung` on the factory, the hideout's duel
+  and mibobo answering a spin, Willy under the `BOSS` pip bar with the magazine
+  in hand), the ropes scene with its `CUT HER LOOSE!` prompt and the waiting
+  pose before it, the ending tableau, the Loop-2 tag on the lap; the 2P desktop
+  keyboard seat takes the red seat on the first WASD/FGV input, V leaves the
+  ground, and nine idle seconds hand the seat back to the CPU; phone 390×844
+  AND 844×390 on real CDP touch — tap-to-start seats the run and the pad shows
+  in both orientations (the chips actuated by rounds 20/21). Ruled out this
+  round, not gaps: the field/wave resets the `setup()` closer fixtures
+  accumulate into are round 21's DEV-only fixture law (a player never calls
+  it); the portrait letterbox is the sanctioned fit (#10073, #10367); the solo
+  game-over ceremony is pinned by ddragoncheck's own legs.
+
 - **Round 21 (2026-12-24, scout #7294, slot e, played as a player) — every
   surface a player touches played; no new player-visible delta. Found: 0.**
   Desktop 1280×720 on real keys: the attract cycle, the #2891 movie, and a
