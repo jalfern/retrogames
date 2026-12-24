@@ -473,6 +473,11 @@ and sees when a tap answered.
    fight the controls in front of it (wear the spot on the open door frame's
    visible face, or keep the controls' pick regions off the doorway at phone
    scale). Ladder: rung 3, player-visible feel.
+   **SHIPPED (#10810)** — PR #10817, main `8be115a` (2026-12-24 16:49Z): the
+   open doorway wears its own dressed face at the mechTop bearing, so a real
+   phone tap on the visible opening walks through to mechRoom — `mysttapcheck`
+   grew a phone-cone leg (enterRoom 12/165 → 57/165 cells), prod verified.
+   The prose above is the pre-fix record; this marker is the closure.
 
 Scout notes (SCOUT MYST rotation #28, #10702, slot c, 2026-12-24): found: 1
 
