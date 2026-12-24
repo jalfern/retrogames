@@ -1374,11 +1374,30 @@ const BUILDERS = {
     // (the old 3/18 lit nothing past its own shadow).
     const glow = new THREE.PointLight(0x9db8ff, 14, 26); glow.position.set(0, 4.5, -3); g.add(glow)
     const panelLit = new THREE.PointLight(0xbfd8ff, 5, 10); panelLit.position.set(0, 2.6, -6.6); g.add(panelLit)
+    // Scout round 25 (#10562) — the seated pose turns its back on the +z wall,
+    // so the dressed ladder had no pool of its own and read as a black
+    // silhouette (the interior light law's min fell to 0.109). A cool lamp at
+    // the wall puts the climb in light the way the shell's strata are.
+    const ladderLit = new THREE.PointLight(0x9db8ff, 7, 13); ladderLit.position.set(0, 3.1, 6.4); g.add(ladderLit)
     for (const [sx, sz, sh] of [[-2.6, -3.6, 1.6], [3.4, -3, 1.1], [-1.2, -6, 0.8], [2.2, 2.4, 1.3], [-3.6, 1.2, 1.8], [5.6, -1.6, 0.7]]) {
       const spire = mesh(new THREE.ConeGeometry(0.22 + sh * 0.14, sh, 6), mat(TX.rock), sx, sh / 2, sz, g)
       spire.userData.noPick = true
     }
     boulder(g, TX.rock, -6.4, 0.4, -1.5, 0.7, 0.6)
+    // Scout round 25 (#10562) — the way home is dressed, not announced: the
+    // seated pose turns its back on a +z wall, and the ladder the library
+    // climb starts from stands on it — two rails and five rungs, seated on
+    // the rock floor and leaning into the shell. The spot rides the rails,
+    // so the bare-spot backfill's 12-unit plane (outside a radius-9 room)
+    // is never built for it, and t2 frames the climb the caption promises.
+    for (const rx of [-0.35, 0.35]) {
+      const rail = mesh(new THREE.BoxGeometry(0.12, 3.6, 0.12), mat(TX.wood), rx, 1.8, 8.0, g)
+      rail.userData.spot = 'ladderUp'
+    }
+    for (let i = 0; i < 5; i++) {
+      const rung = mesh(new THREE.BoxGeometry(0.82, 0.09, 0.09), mat(TX.wood), 0, 0.5 + i * 0.68, 8.0, g)
+      rung.userData.noPick = true
+    }
   },
   towerBase(g) {
     const shell = mesh(new THREE.CylinderGeometry(2.6, 3, 8, 12, 1, true), mat(TX.stoneD, { side: THREE.BackSide }), 0, 4, 0, g)

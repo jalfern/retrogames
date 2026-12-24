@@ -148,9 +148,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-23T19:45:00Z",
+    "last": "2026-12-24T03:10:00Z",
     "found": 1,
-    "note": "scout (SCOUT MYST rotation #24, #10465, slot e): played as a player on desktop (1280x720) and phone (390x844) — forechamber marker count + panel throw (wrong count refused), star terrace rings by real tap, safe + sphere by real taps, SIRrus trap fired and landed by real tap, Atrus ending via solver; 0 pageerrors. Earlier the same day slot b ran a round-24 scout too and shipped the chanChannels float-pointer fix (#10467, a2b927b). Found: 1 — the five-spoke haul (wheelTurn) cannot be tapped: the wheel's dressed ring face steals every ray off its chest-height pick plane, so wheelBite/gearChan are keyboard-only; fix = a visible dressed handle at the plane's bearing (dressed geometry wins by the #10159 law). Ruled out: the library book tap answering the pedestal (probe mid-flight; settled, the trap fires), sub-thumb ring knobs (face→panel path has ≥44px buttons), marker2 phone box (near-miss rescue), shut gear lid (axle lock by design).",
+    "note": "scout (SCOUT MYST rotation #25, #10562, slot d): played as a player - desktop 1280x720 real keys/mouse (attract, opening question, the spine to the cage ride), phone 390x844 real touch, 844x390 landscape leg, the cave at all four turns on both form factors, worst-case carry row; 0 pageerrors. Round-24 lead checked first: mystplay 58/58 on base (the #1031/#1035 linking work fixed the hub-book/starfield/splashdown beats), mysttapcheck cave section still red + crashing. Found 1 - the cave never read as a room: the arrival pose stood outside the radius-9 shell, so t0 was a cutaway diorama (floating rock disc, skirt rim, stalactite legs over void) and t1-t3 faced empty sky. BUILT same session: pose seated inside the shell (pos [0,1.7,3.4], node yaw 180), spot yaws re-measured as world bearings, the library ladder dressed on the +z wall (the bare-spot backfill's 12-unit plane stood outside a radius-9 room), a wall lamp for the climb, tapcheck's cave section fixed + crash guarded. mystcheck 1246/0, mystviewcheck 112/113 (the one red is a pre-existing gate-metric bug on base 8656a2a - the phone-dots law measures the stretched flex box, not the one-line row - filed as its own bug note), mysttapcheck 18/18.",
     "issues": [
       "#10011",
       "#10012",
@@ -159,7 +159,8 @@
       "#10314",
       "#10331",
       "#10390",
-      "#7294"
+      "#7294",
+      "#10562"
     ]
   },
   "BigLoop": {
