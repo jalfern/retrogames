@@ -267,13 +267,13 @@ function drawMidArcade(ctx, g, camX) {
             ctx.fillRect(x + 3, wy + 9, 8, 12)
         }
     }
-    // masonry courses over the whole face — bed joints with a lit arris above
-    // and staggered head joints. The flat fill was the court's flattest gap:
-    // courses give the torch pools and the moon something to fall on
+    // masonry courses over the arcade band — bed joints with a lit arris above
+    // and staggered head joints. The fine grid belongs to the arch strip only;
+    // the great face below the frieze gets its own ashlar further down
     const course = 28
     const head = 56
     let row = 0
-    for (let y = top + 8; y < VH; y += course, row++) {
+    for (let y = top + 8; y < top + 214; y += course, row++) {
         ctx.fillStyle = 'rgba(14,14,30,0.40)'
         ctx.fillRect(-80, y, wallW, 1)
         ctx.fillStyle = 'rgba(150,150,190,0.05)'
@@ -340,6 +340,50 @@ function drawMidArcade(ctx, g, camX) {
             ctx.fillRect(x + 10, top + 204, 4, 4)
         }
     }
+    // the great face below the frieze: large ashlar, not the arcade's fine grid
+    // (#10648). Big courses with a seeded per-block tone so the torch pools and
+    // the moon fall on stone, not on a flat navy fill — the out-run lesson of
+    // large-scale structure at court scale. Deterministic hash, no Math.random.
+    const ashTop = top + 214
+    const ashH = 56
+    const ashW = 112
+    let arow = 0
+    for (let y = ashTop; y < VH; y += ashH, arow++) {
+        // bed joint: sunk, with the lit arris the moon catches above each course
+        ctx.fillStyle = 'rgba(10,10,24,0.50)'
+        ctx.fillRect(-80, y, wallW, 2)
+        ctx.fillStyle = 'rgba(150,150,190,0.06)'
+        ctx.fillRect(-80, y + 2, wallW, 1)
+        const off = (arow % 2) * (ashW / 2)
+        for (let x = -80 + off; x < -80 + wallW; x += ashW) {
+            // seeded tone per block: a few sink darker, a few lift lighter, and
+            // the rarest read as repair stones set into the wall
+            const hh = ((arow * 73856093) ^ (Math.round(x) * 19349663)) >>> 0
+            const t = (hh % 997) / 997
+            if (t < 0.30) {
+                ctx.fillStyle = `rgba(8,8,20,${(0.05 + 0.06 * t).toFixed(3)})`
+                ctx.fillRect(x, y + 3, ashW - 2, ashH - 5)
+            } else if (t > 0.72 && t <= 0.94) {
+                ctx.fillStyle = `rgba(255,244,220,${(0.015 + 0.02 * (t - 0.72)).toFixed(3)})`
+                ctx.fillRect(x, y + 3, ashW - 2, ashH - 5)
+            } else if (t > 0.94) {
+                ctx.fillStyle = 'rgba(150,150,190,0.05)'
+                ctx.fillRect(x, y + 3, ashW - 2, ashH - 5)
+                ctx.fillStyle = 'rgba(10,10,24,0.30)'
+                ctx.fillRect(x, y + 3, ashW - 2, 1)
+            }
+            // head joint between blocks
+            ctx.fillStyle = 'rgba(10,10,24,0.38)'
+            ctx.fillRect(x + ashW - 2, y + 2, 2, ashH - 4)
+        }
+    }
+    // the moon's kiss: the top of the great face catches a wash of the sky's
+    // light and sinks back into the wall's own dark by mid-height
+    const kiss = ctx.createLinearGradient(0, ashTop, 0, ashTop + 140)
+    kiss.addColorStop(0, 'rgba(244,236,216,0.05)')
+    kiss.addColorStop(1, 'rgba(244,236,216,0)')
+    ctx.fillStyle = kiss
+    ctx.fillRect(-80, ashTop, wallW, 140)
     // foot shadow: the wall sinks into the court floor, grounding the plane
     const foot = ctx.createLinearGradient(0, GRID_Y - 30, 0, GRID_Y)
     foot.addColorStop(0, 'rgba(6,6,16,0)')
