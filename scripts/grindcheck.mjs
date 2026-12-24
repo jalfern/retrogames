@@ -974,7 +974,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         const t = RM.recapText(rc)
         ok('recap: an untouched run says NO LINES BANKED / NOT YET (never a phantom line)',
             rc.lines === 0 && rc.banked === 0 && rc.bestLine === null && rc.bestAir === null
-            && t[0] === 'THE TAPE — NO LINES BANKED' && t[1] === 'BIGGEST AIR — NOT YET')
+            && t[0] === 'YOUR RUN — NO LINES BANKED' && t[1] === 'BIGGEST AIR — NOT YET')
     }
     // one banked line, incl. repeat merge in the card text
     {
@@ -984,14 +984,14 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         ok('recap: bank commits the line — count, banked, best line, merged chips (#3964 finding 3)',
             rc.lines === 1 && rc.banked === 88 && rc.bankTricks === 2
             && rc.bestLine.pts === 88 && rc.bestLine.n === 2
-            && t[0] === 'THE TAPE — 2 TRICKS · 1 LINE · 88 BANKED'
+            && t[0] === 'YOUR RUN — 2 TRICKS · 1 LINE · 88 PTS BANKED'
             && t[1] === 'BEST LINE 88 — KERRYT×2 +80', t && JSON.stringify(t))
     }
     // singular grammar on a one-trick single line
     {
         const t = RM.recapText(RM.recapSummary(RM.foldRecap(RM.newRecap(), ['trick:KERRYT:40', 'bank:80'], null)))
         ok('recap: grammar matches the facts — one trick, one line',
-            t[0] === 'THE TAPE — 1 TRICK · 1 LINE · 80 BANKED')
+            t[0] === 'YOUR RUN — 1 TRICK · 1 LINE · 80 PTS BANKED')
     }
     // bail eats the tape: tricks without a bank are nobody's line
     {

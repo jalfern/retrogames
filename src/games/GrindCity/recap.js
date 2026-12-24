@@ -97,13 +97,13 @@ export function recapText(rc) {
     if (!rc) return null
     const out = []
     if (rc.bestLine) {
-        out.push(`THE TAPE — ${rc.bankTricks} TRICK${rc.bankTricks === 1 ? '' : 'S'} · ${rc.lines} LINE${rc.lines === 1 ? '' : 'S'} · ${rc.banked} BANKED`)
+        out.push(`YOUR RUN — ${rc.bankTricks} TRICK${rc.bankTricks === 1 ? '' : 'S'} · ${rc.lines} LINE${rc.lines === 1 ? '' : 'S'} · ${rc.banked} PTS BANKED`)
         const merged = mergeTricks(rc.bestLine.tricks)
         const shown = merged.slice(0, RECAP_MAX_SHOWN).map(t => `${t.name}${t.n > 1 ? `×${t.n}` : ''} +${t.pts}`)
         if (merged.length > RECAP_MAX_SHOWN) shown.push(`+${merged.length - RECAP_MAX_SHOWN} MORE`)
         out.push(`BEST LINE ${rc.bestLine.pts} — ${shown.join(' · ')}`)
     } else {
-        out.push('THE TAPE — NO LINES BANKED')
+        out.push('YOUR RUN — NO LINES BANKED')
     }
     out.push(rc.bestAir
         ? `BIGGEST AIR ${rc.bestAir.tier.toUpperCase()} · ${rc.bestAir.rise.toFixed(1)}m`
