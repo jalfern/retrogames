@@ -933,9 +933,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         : MUT === 'ladder' ? cab8.replace(/chainLadder\(sim\.chain\.length\)/g, '{ k: 1, f1: 760, f2: 980 }')
         : cab8
     ok('squash wired: touchdown stamps it, the rig wears it, dust rides the deck (#3964 finding 1)',
-        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, actor\.tick \* DT, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?(, visTuck)?\)/.test(src8)
+        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, actor\.tick \* DT, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?(, visTuck)?(, poseBuf)?\)/.test(src8)
         && /dust\(fx\.dust/.test(src8) && /stepParticles\(fx\.dust/.test(src8)
-        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?(, tuckA = 0)?\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
+        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?(, tuckA = 0)?(, poseFx = null)?\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
         && /dust: mk\(/.test(art8) && /squash:/.test(cab8))
     ok('ladder wired: every trick voice rides it (#3964 finding 2)',
         /chainLadder\(sim\.chain\.length\)/.test(src8) && /f1, f2/.test(src8) && /620 \* k/.test(src8))
@@ -1186,7 +1186,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     }
     const cab10 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the pose library; cabinet + ghost still drive poseSkater (pins frozen)',
-        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, actor\.tick \* DT, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?(, visTuck)?\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, ghostSim\.tick \* DT\)/.test(cab10))
+        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, actor\.tick \* DT, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?(, visTuck)?(, poseBuf)?\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, ghostSim\.tick \* DT\)/.test(cab10))
 }
 
 // ── #4315 — the real skater: Kenney rig on the wind channels, real board ──
@@ -16579,9 +16579,12 @@ const WORDS62 = {
     const simRaw91 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const artRaw91 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const cabRaw91 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    ok('#3941 slice 91 the source carries exactly two side writes and two leans (one law, two verbs; #4675: grind\'s read also feeds the hand-pick below)',
+    // #10563 re-anchor: the exit-lean overlay reads the latched rail side a
+    // THIRD time (`poseFx.side || 0`) — the grammar grows one reader, the
+    // two sim writes and the lean math stay pinned.
+    ok('#3941 slice 91 the source carries exactly two side writes and three leans (one law, two verbs; #4675: grind\'s read also feeds the hand-pick below; #10563: the exit-lean overlay reads the latched side)',
         (simRaw91.match(/side: lat > 0 \? -1 : 1/g) || []).length === 2
-        && (artRaw91.match(/\.side \|\| 0/g) || []).length === 2
+        && (artRaw91.match(/\.side \|\| 0/g) || []).length === 3
         && /export const GRIND_LEAN = ([0-9.]+), STALL_LEAN = ([0-9.]+)/.test(artRaw91),
         `writes=${(simRaw91.match(/side: lat > 0 \? -1 : 1/g) || []).length} leans=${(artRaw91.match(/\.side \|\| 0/g) || []).length}`)
 
@@ -19152,7 +19155,7 @@ const WORDS62 = {
         /export const CARVE_LEAN = [0-9.]+/.test(artRaw115) && /export const CARVE_FULL = [0-9.]+/.test(artRaw115)
         && /export const CARVE_EASE = [0-9.]+/.test(artRaw115)
         && LEAN115 >= 0.05 && LEAN115 <= 0.3 && FULL115 > 1 && FULL115 <= 3 && EASE115 >= 0.05 && EASE115 <= 0.25
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?(, tuckA = 0)?\)/.test(artRaw115)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?(, tuckA = 0)?(, poseFx = null)?\)/.test(artRaw115)
         && /leanZ = carve/.test(artRaw115)
         && /if \(!\(\(s\.manual && s\.manual\.spin\) \|\| s\.stall( \|\| s\.grind)? \|\| s\.phase === 'tumble'\)\) g\.rotation\.z = leanZ/.test(artRaw115)   // slice 149 re-anchor: the rail joins the owner guard — heading is locked on steel, so the tell lean owns the axis there
         && (artRaw115.match(/g\.rotation\.z = leanZ/g) || []).length === 1
@@ -19252,7 +19255,7 @@ const WORDS62 = {
             (cab115.match(/visCarve = carveLean\(carveBuf, sim, sim\.tick \/ 60, carveGate\(sim\)\)/g) || []).length === 1
             && (cab115.match(/visCarve = carveLean\(carveBuf, replaySim, replaySim\.tick \/ 60, carveGate\(replaySim\)\)/g) || []).length === 1
             && /delete carveBuf\.carv; visCarve = 0/.test(cab115)
-            && /poseSkater\(rig, actor, actor\.tick \* DT, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?(, visTuck)?\)/.test(cab115)
+            && /poseSkater\(rig, actor, actor\.tick \* DT, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?(, visTuck)?(, poseBuf)?\)/.test(cab115)
             && /poseSkater\(ghostRig, ghostSim, ghostSim\.tick \* DT\)/.test(cab115)
             && (cab115.match(/carve: Math\.round\(visCarve \* 1000\) \/ 1000/g) || []).length === 2
             && /visCarve, carveH:/.test(cab115) && /visCarve = p\.v\.visCarve/.test(cab115))
@@ -19391,7 +19394,7 @@ const WORDS62 = {
         && Number.isInteger(TRN118) && TRN118 >= 1 && H2118 <= HH118 / 4 && RY118 >= 0.12
         && /export function wreckBoard\(cv, s\)/.test(artRaw118)
         && /export function wreckPose\(s, t, bailT, spin = 0\)/.test(artRaw118)
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0, tuckA = 0\)/.test(artRaw118)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0, tuckA = 0(, poseFx = null)?\)/.test(artRaw118)
         && (artRaw118.match(/if \(deck\.position\) \{/g) || []).length === 1
         && (artRaw118.match(/deck\.position\.set\(0, 0, 0\)/g) || []).length === 1
         && (artRaw118.match(/wreck > 0 && s\.phase === 'tumble'/g) || []).length === 1)
@@ -19548,7 +19551,7 @@ const WORDS62 = {
         const liveCap = /const preFlipDir = sim\.airTrick && sim\.airTrick\.flip \? \(Math\.sign\(sim\.airTrick\.flipDir\) \|\| 1\) : 0/.test(cabRaw4989)
         const repCap = /const preFlipDir = replaySim\.airTrick && replaySim\.airTrick\.flip \? \(Math\.sign\(replaySim\.airTrick\.flipDir\) \|\| 1\) : 0/.test(cabRaw4989)
         const stampCount = (cabRaw4989.match(/if \(prev(?:Wreck|W) === 0 && visWreck > 0\) wreckBuf\.spinSign = preFlipDir/g) || []).length
-        const poseCall = /poseSkater\(rig, actor, actor\.tick \* DT, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose, visCrouch, visTuck\)/.test(cabRaw4989)
+        const poseCall = /poseSkater\(rig, actor, actor\.tick \* DT, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose, visCrouch, visTuck, poseBuf\)/.test(cabRaw4989)
         const carried = /spinSign: wreckBuf\.spinSign \|\| 0/.test(cabRaw4989) && /wreckBuf\.spinSign = p\.v\.spinSign \|\| 0/.test(cabRaw4989)
         const resetCount = (cabRaw4989.match(/wreckBuf\.spinSign = 0/g) || []).length
         ok('#4989 the mirror wiring is honest: both tick paths capture the pre-step flip sign, the stamp fires exactly twice (once per arm edge, never mid-tumble), the pose call spends it, the rewind sidecar carries it, and the two channel resets clear it',
@@ -19605,7 +19608,7 @@ const WORDS62 = {
             && Math.abs((r3D.deck.rotation.y - r0D.deck.rotation.y) - AM118.WRECK_YAW) < 1e-12
             && Math.abs((r3D.deck.rotation.x - r0D.deck.rotation.x) - AM118.WRECK_REST_TILT) < 1e-12
         const cabD = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-        const poseWd = /poseSkater\(rig, actor, actor\.tick \* DT, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose, visCrouch, visTuck\)/.test(cabD)
+        const poseWd = /poseSkater\(rig, actor, actor\.tick \* DT, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose, visCrouch, visTuck, poseBuf\)/.test(cabD)
         const resetWd = (cabD.match(/wreckBuf\.ret = 0/g) || []).length === 2
         const carriedWd = /ret: wreckBuf\.ret \|\| 0/.test(cabD) && /wreckBuf\.ret = p\.v\.ret \|\| 0/.test(cabD)
         const hookWd = /wreckRet: \(\) => wreckBuf\.ret \|\| 0/.test(cabD)
@@ -19702,7 +19705,7 @@ const WORDS62 = {
         && /s\.airTrick\.nollie && s\.airTrick\.flip/.test(artRaw5037)
         && /export function nollieNose\(s\)/.test(artRaw5037)
         && /export function nolliePose\(p\)/.test(artRaw5037)
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0, tuckA = 0\)/.test(artRaw5037)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0, tuckA = 0(, poseFx = null)?\)/.test(artRaw5037)
         && (artRaw5037.match(/deck\.rotation\.z \+= np\.pitch/g) || []).length === 1
         && (artRaw5037.match(/nose > 0 && s\.air \? nolliePose\(nose\) : null/g) || []).length === 1)
     {
@@ -19793,7 +19796,7 @@ const WORDS62 = {
         (cab5037.match(/nose: Math\.round\(visNose \* 1000\) \/ 1000/g) || []).length === 2
         && (cab5037.match(/visNose = nollieNose\(sim\)/g) || []).length === 1
         && (cab5037.match(/visNose = nollieNose\(replaySim\)/g) || []).length === 1
-        && (cab5037.match(/, visNose, visCrouch, visTuck\)/g) || []).length === 1
+        && (cab5037.match(/, visNose, visCrouch, visTuck(, poseBuf)?\)/g) || []).length === 1
         && /poseSkater\(ghostRig, ghostSim, ghostSim\.tick \* DT\)/.test(cab5037) && !/nollieNose\(ghost/i.test(cab5037)
         && /ret: wreckBuf\.ret \|\| 0, visNose,/.test(cab5037)
         && /visNose = p\.v\.visNose \|\| 0/.test(cab5037)
@@ -20807,7 +20810,7 @@ const WORDS62 = {
         // slice-140 re-ground: the eased line now ORs the rail-absorb twin
         // (stompGate, pinned by the slice-140 block below); every literal above stays.
         && /visCrouch = \(crouchGateT \|\| stompGateT\) \? Math\.min\(1, visCrouch \+ DT \* 9\) : Math\.max\(0, visCrouch - DT \* 5\)/.test(cabSrc139)
-        && /visNose, visCrouch, visTuck\)/.test(cabSrc139)
+        && /visNose, visCrouch, visTuck(, poseBuf)?\)/.test(cabSrc139)
         && /1\.2 \+ 2\.8 \* crouchV/.test(cabSrc139)
         && /const crouchV = crouchGate \? Math\.max\(0, Math\.min\(1, \(st\.speed - CROUCH_MIN\) \/ \(11 - CROUCH_MIN\)\)\) : 0/.test(cabSrc139)
         && ART139.crouchPose(0) === null
@@ -24370,7 +24373,7 @@ const WORDS62 = {
     const cabMut166 = MUT === 'groundignore'
         ? cabRaw166.replace('buildGroundMarks(scene)', () => '')
         : MUT === 'tuckforget'
-            ? cabRaw166.replace('visNose, visCrouch, visTuck)', () => 'visNose, visCrouch)')
+            ? cabRaw166.replace('visNose, visCrouch, visTuck, poseBuf)', () => 'visNose, visCrouch)')
             : cabRaw166
     const n166 = (s, x) => s.split(x).length - 1
 
@@ -24383,11 +24386,11 @@ const WORDS62 = {
         && n166(artMut166, 'rg.computeVertexNormals()') === 1)
 
     ok('#5655 slice 166 source and site — the rider\'s pose pair is the speed\'s own: poseSkater takes the tuckA channel and folds slice-139\'s own aero law (crouchPose) into the same symmetric arm pair, balanceOpen opens the arms on slow rolls and hard carves, the cabinet eases visTuck on the world clock beside carve (speed gate × carve-free gate) and hands it to poseSkater, and the state probes report tuck so the harness can prove the channel arms at speed',
-        n166(artMut166, 'nose = 0, low = 0, tuckA = 0)') === 1
+        n166(artMut166, 'nose = 0, low = 0, tuckA = 0, poseFx = null)') === 1
         && n166(artMut166, 'const ca = tuckA > 0 && groundedPose ? crouchPose(tuckA * 0.7) : null') === 1
         && n166(artMut166, "if (ca && s.phase !== 'tumble') { rx[0] += ca.arm; rx[1] += ca.arm; rz[0] += ca.pinch; rz[1] += ca.pinch }") === 1
         && n166(artMut166, 'export function balanceOpen(speed, carve)') === 1
-        && n166(cabMut166, 'visNose, visCrouch, visTuck)') === 1
+        && n166(cabMut166, 'visNose, visCrouch, visTuck, poseBuf)') === 1
         && n166(cabRaw166, 'visTuck += (tuckWant - visTuck) * 0.1') === 1
         && n166(cabRaw166, 'tuck: Math.round(visTuck * 1000) / 1000') === 2)
 
@@ -31694,6 +31697,143 @@ const WORDS62 = {
         has(-4.2, -17.6) && has(0.8, -14.8) && has(-2.6, -19.9)
         && !has(-13, -24.2) && !has(-16, -25),
         `signA=${has(-4.2, -17.6)} signB=${has(0.8, -14.8)} lamp=${has(-2.6, -19.9)} benchOff=${!has(-13, -24.2)} planterOff=${!has(-16, -25)}`)
+}
+
+// ── #10563 — rider grammar: pop beat, deck landing recoil, grind exit lean ──
+// The rider had four silent exits: air entry (the pop — the sim is silent
+// there), touchdown (the rider squashed, the trucks did not), grind exit (the
+// rail lean snapped away with the base key) and… the sim's bail already
+// throws dust; the grammar's third surface is the EASED LEAN, not a fourth
+// throw. All three channels are presentation-only, stepped in the cabinet on
+// the world clock (read = commit, the #7780 discipline — pure functions of
+// the tick sequence) and forwarded as ONE mutated buffer through poseSkater's
+// 13th argument. sim.js hears zero bytes: pins, save schema and RUN_V frozen.
+// null poseFx (the default: ghosts, fake rigs, every old caller, every save)
+// writes nothing — the pre-10563 pose is byte-exact and the hygiene laws
+// never see a byte. Prove-red: MUT popbeat zeroes the pop kick, gleanexit
+// zeroes the group-tilt surface of the exit lean, deckrecoil zeroes the nose
+// dip — each kills its runtime law below.
+{
+    const artRaw10563 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw10563 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw10563 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const artMut10563 = MUT === 'popbeat' ? artRaw10563.replace('deckTilt -= pop * 0.14; armOut += pop * 0.4', 'deckTilt -= 0 * pop; armOut += 0 * pop')
+        : MUT === 'gleanexit' ? artRaw10563.replace('g.rotation.z += gside * 0.10 * gl', 'g.rotation.z += 0 * gl')
+        : MUT === 'deckrecoil' ? artRaw10563.replace('deck.rotation.z -= DECK_DIP * dcomp', 'deck.rotation.z -= 0 * dcomp')
+        : artRaw10563
+    const dataSrc10563 = rerootImports(artMut10563
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))
+    const AM10563 = artMut10563 === artRaw10563
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(dataSrc10563).toString('base64'))
+    // fake rig + sig + states: the #4315 idiom, with trucks so the landing
+    // recoil's squat surface is visible (poseSig never reads them — they are
+    // asserted directly, and carve 0 keeps them at dead zero either way)
+    const fakeRig10563 = () => ({
+        g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+        deck: { rotation: { x: 0, y: 0, z: 0 } },
+        torso: { rotation: { x: 0, y: 0, z: 0 } },
+        head: { rotation: { x: 0, y: 0, z: 0 } },
+        capTop: { rotation: { x: 0, y: 0, z: 0 } },
+        brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+        legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+        arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
+        wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+        trucks: [{ pivot: { rotation: { x: 0 }, position: { y: 0 } } }, { pivot: { rotation: { x: 0 }, position: { y: 0 } } }],
+    })
+    const poseSig10563 = r => JSON.stringify([r.g.rotation, r.deck.rotation, r.torso.rotation, r.head.rotation.y,
+        r.brim.position, r.arms.map(a => [a.rotation.x, a.rotation.y, a.rotation.z, a.position.x, a.position.y]),
+        r.legs.map(l => [l.scale.y, l.position.y])])
+    const air10563 = (o = {}) => ({ x: 0, y: 1, z: 0, heading: 0, speed: 8, vy: 2, phase: 'play', manual: null, grind: null, stall: null, air: true, airTrick: null, sw: false, ...o })
+    const ground10563 = () => ({ ...air10563(), air: false })
+    const FX = (o) => ({ pop: 0, deck: 0, glean: 0, side: 0, ...o })
+    ok('#10563 the cabinet wires the grammar on the world clock: pop stamps ONCE per flight at air entry while the board still rises (a drop off a lip is a fall, not a pop) and decays at 6/s; deck stamps at land: beside the rider’s squash under the SAME impact gate and decays at 5/s; glean charges at 6/s while the board slides — latching the rail side every tick — and eases out at 5/s once off the steel; the draw forwards ONE mutated buffer beside the 12 frozen args (the ghost keeps its 3-arg silence) and the drop-in resets all five channels (prevAir false — the fresh run’s first rise stamps its pop)',
+        (cabRaw10563.match(/!prevAir && sim\.air && sim\.vy > 0/g) || []).length === 1
+        && /if \(airRise10563\) visPop = 1/.test(cabRaw10563)
+        && /visPop = Math\.max\(0, visPop - DT \* 6\)/.test(cabRaw10563)
+        && /visDeck = Math\.max\(0, visDeck - DT \* 5\)/.test(cabRaw10563)
+        && /visSquash = sq\s+visDeck = 1/.test(cabRaw10563)
+        && /visGlean = Math\.min\(1, visGlean \+ DT \* 6\); gleanSide = sim\.grind\.side \|\| 0/.test(cabRaw10563)
+        && /visGlean = Math\.max\(0, visGlean - DT \* 5\)/.test(cabRaw10563)
+        && (cabRaw10563.match(/poseBuf\.pop = visPop; poseBuf\.deck = visDeck; poseBuf\.glean = visGlean; poseBuf\.side = gleanSide/g) || []).length === 1
+        && /visPop = 0; prevAir = false; visDeck = 0; visGlean = 0; gleanSide = 0/.test(cabRaw10563)
+        && !/visPop|visDeck|visGlean|gleanSide|poseBuf|poseFx/.test(simRaw10563))
+    ok('#10563 the rig renders the grammar gated: pop rides the air branch only (roll kick 0.14 + arms 0.4 — the pitch channel belongs to the nollie’s nose load); the exit lean rides the ground resume with the SAME exclusion list as the leanZ guard on THREE surfaces (deck roll GRIND_LEAN, torso 0.14, group tilt 0.10 raw); the landing recoil compresses the trucks past the carve load and dips the nose on the pitch channel — DECK_COMP/DECK_DIP exported and sane (comp strictly heavier than the full carve squat, inside (0, 0.05); dip inside (0.02, 0.2)); every overlay gates on its channel > 0',
+        /const pop = poseFx && poseFx\.pop > 0 && s\.air \? poseFx\.pop : 0/.test(artRaw10563)
+        && /deckTilt -= pop \* 0\.14; armOut \+= pop \* 0\.4/.test(artRaw10563)
+        && /const gl = poseFx && !s\.grind && !s\.stall && !\(s\.manual && s\.manual\.spin\) && s\.phase !== 'tumble' && poseFx\.glean > 0 \? poseFx\.glean : 0/.test(artRaw10563)
+        && /deckTilt \+= gside \* GRIND_LEAN \* gl/.test(artRaw10563)
+        && /lean \+= gside \* 0\.14 \* gl/.test(artRaw10563)
+        && /g\.rotation\.z \+= gside \* 0\.10 \* gl/.test(artRaw10563)
+        && /const dcomp = poseFx && poseFx\.deck > 0 \? poseFx\.deck : 0/.test(artRaw10563)
+        && /if \(dcomp > 0\) tk\.pivot\.position\.y -= DECK_COMP \* dcomp/.test(artRaw10563)
+        && /if \(dcomp > 0\) deck\.rotation\.z -= DECK_DIP \* dcomp/.test(artRaw10563)
+        && AM10563.DECK_COMP > AM10563.CARVE_TRUCK_COMP && AM10563.DECK_COMP > 0 && AM10563.DECK_COMP < 0.05
+        && AM10563.DECK_DIP > 0.02 && AM10563.DECK_DIP < 0.2)
+    {
+        // byte-exactness: the default arg IS the hygiene law — 12 args, null
+        // and an explicit zero object read identical on every pose family
+        const st10563 = [air10563(), ground10563(),
+            { ...ground10563(), grind: { grab: false, side: 1, name: '50-50' } },
+            { ...ground10563(), stall: { bal: 0.5 } },
+            { ...ground10563(), phase: 'tumble' }]
+        ok('#10563 null poseFx is the byte-exact pre-10563 pose: the 12-arg call, the 13-arg null and the 13-arg zero object read identical on air, cruise, grind, stall and tumble (ghosts, fake rigs, every old caller, every save)',
+            st10563.every(s => {
+                const r1 = fakeRig10563(); AM10563.poseSkater(r1, s, 0.5)
+                const r2 = fakeRig10563(); AM10563.poseSkater(r2, s, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, null)
+                const r3 = fakeRig10563(); AM10563.poseSkater(r3, s, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, FX({}))
+                return poseSig10563(r1) === poseSig10563(r2) && poseSig10563(r2) === poseSig10563(r3)
+            }))
+    }
+    {
+        const rA = fakeRig10563(); AM10563.poseSkater(rA, air10563(), 0.5)
+        const rB = fakeRig10563(); AM10563.poseSkater(rB, air10563(), 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, FX({ pop: 1 }))
+        const rC = fakeRig10563(); AM10563.poseSkater(rC, air10563(), 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, FX({ pop: 0.5 }))
+        ok('#10563 the pop beat kicks the air pose: full pop rolls the deck 0.14 off its edge and wind-mills the arm pair ±0.4 out (mirrored — both swing away from the deck; a fresh rig — the air key snaps exact); half pop reads exactly halfway between null and full (monotone, no overshoot — the decay eases the kick down)',
+            Math.abs(rB.deck.rotation.x - (rA.deck.rotation.x - 0.14)) < 1e-12
+            && Math.abs(rC.deck.rotation.x - (rA.deck.rotation.x - 0.07)) < 1e-12
+            && Math.abs(rB.arms[0].rotation.z - (rA.arms[0].rotation.z + 0.4)) < 1e-12
+            && Math.abs(rB.arms[1].rotation.z - (rA.arms[1].rotation.z - 0.4)) < 1e-12
+            && Math.abs(rC.arms[0].rotation.z - (rA.arms[0].rotation.z + 0.2)) < 1e-12
+            && Math.abs(rC.arms[1].rotation.z - (rA.arms[1].rotation.z - 0.2)) < 1e-12)
+    }
+    {
+        const st = ground10563()
+        const rA = fakeRig10563(); AM10563.poseSkater(rA, st, 0.5)
+        const rB = fakeRig10563(); AM10563.poseSkater(rB, st, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, FX({ glean: 1, side: 1 }))
+        const rC = fakeRig10563(); AM10563.poseSkater(rC, st, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, FX({ glean: 1, side: -1 }))
+        const owners = [
+            { ...st, grind: { grab: false, side: 1 } },
+            { ...st, stall: { bal: 0.5 } },
+            { ...st, phase: 'tumble' },
+            { ...st, manual: { t: 0.2, spin: true, steer: 1 } },
+        ]
+        ok('#10563 the grind’s exit lean eases on the ground resume: full glean rolls the deck GRIND_LEAN onto the latched rail side, arches the torso 0.14 and holds the group tilt 0.10 raw past the snapped base key — the three surfaces agree by sign and side -1 mirrors all three exactly; under any pose that owns the body (grind, stall, tumble, manual-180) the overlay writes NOTHING (same exclusion list as the leanZ guard)',
+            Math.abs((rB.deck.rotation.x - rA.deck.rotation.x) - AM10563.GRIND_LEAN) < 1e-12
+            && Math.abs((rB.torso.rotation.x - rA.torso.rotation.x) - 0.14) < 1e-12
+            && Math.abs((rB.g.rotation.z - rA.g.rotation.z) - 0.10) < 1e-12
+            && Math.abs((rC.deck.rotation.x - rA.deck.rotation.x) + AM10563.GRIND_LEAN) < 1e-12
+            && Math.abs((rC.torso.rotation.x - rA.torso.rotation.x) + 0.14) < 1e-12
+            && Math.abs((rC.g.rotation.z - rA.g.rotation.z) + 0.10) < 1e-12
+            && owners.every(s => {
+                const r1 = fakeRig10563(); AM10563.poseSkater(r1, s, 0.5)
+                const r2 = fakeRig10563(); AM10563.poseSkater(r2, s, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, FX({ glean: 1, side: 1 }))
+                return poseSig10563(r1) === poseSig10563(r2)
+            }))
+    }
+    {
+        const st = ground10563()
+        const rA = fakeRig10563(); AM10563.poseSkater(rA, st, 0.5)
+        const rB = fakeRig10563(); AM10563.poseSkater(rB, st, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, FX({ deck: 1 }))
+        const rC = fakeRig10563(); AM10563.poseSkater(rC, st, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, FX({}))
+        ok('#10563 the deck takes the landing: full deck compresses BOTH trucks DECK_COMP past the dead carve squat (a slam, not a lean) and dips the nose DECK_DIP on the pitch channel (negative = nose down, the #5037 axis); an explicit zero object writes the byte-exact old squat and the old pitch',
+            Math.abs((rB.trucks[0].pivot.position.y - rA.trucks[0].pivot.position.y) + AM10563.DECK_COMP) < 1e-12
+            && Math.abs((rB.trucks[1].pivot.position.y - rA.trucks[1].pivot.position.y) + AM10563.DECK_COMP) < 1e-12
+            && Math.abs((rB.deck.rotation.z - rA.deck.rotation.z) + AM10563.DECK_DIP) < 1e-12
+            && rC.trucks[0].pivot.position.y === rA.trucks[0].pivot.position.y
+            && rC.trucks[1].pivot.position.y === rA.trucks[1].pivot.position.y
+            && rC.deck.rotation.z === rA.deck.rotation.z)
+    }
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the

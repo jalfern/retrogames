@@ -2991,6 +2991,13 @@ export const CARVE_TRUCK_COMP = 0.008   // m of squat the board sits into at ful
 export function carveTruckRoll(carve) {
     return Math.max(-1, Math.min(1, carve / CARVE_LEAN)) * CARVE_TRUCK_ROLL
 }
+// #10563 — THE DECK'S LANDING RECOIL: the same impact gate that stamps the
+// rider's squash compresses the trucks past the full carve load (a landing
+// is a slam, not a lean) and dips the nose a beat on the pitch channel
+// (negative = nose down, the #5037 axis). Exported so grindcheck pins them
+// instead of re-typifying the literals. deck 0 (every save, every ghost,
+// every old caller) writes nothing: byte-exact pre-10563 landing.
+export const DECK_COMP = 0.014, DECK_DIP = 0.08
 // The ground-carve gate, exported pure: only the BASE pose (ground cruise)
 // charges; manual, grind, stall, air and tumble already own the body — the
 // air's heading sweep belongs to the spin, not the carve.
@@ -3236,8 +3243,12 @@ export function balanceOpen(speed, carve) {
  *  (#4989) is the failed flip's mirror sign; `wRet` (#4989) is the dash-back
  *  countdown wreckBoard rides beside the channel — 0 keeps every old pose
  *  byte-exact. `nose` (#5037) is nollieNose's flip progress while the air
- *  carries the nollie stamp — 0 keeps every old pose byte-exact. */
-export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0, tuckA = 0) {
+ *  carries the nollie stamp — 0 keeps every old pose byte-exact. `poseFx`
+ *  (#10563) is the rider grammar object {pop, deck, glean, side}: the pop
+ *  beat, the deck's landing recoil and the grind's eased exit lean, all
+ *  stepped in the cabinet on the world clock — null keeps every old pose
+ *  byte-exact. */
+export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0, tuckA = 0, poseFx = null) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -3299,6 +3310,17 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         if (fam === 'flip') tuck = Math.max(tuck, AIR_FLIP_TUCK)
         armOut = fam === 'spin' ? AIR_SPIN_ARM : fam === 'hop' ? AIR_HOP_ARM : 0.9 - hug * 0.32
     }
+    // #10563 — THE POP: air entry is silent in the sim; the eye stamps it.
+    // The beat rides the first ~180 ms of the flight (the cabinet decays the
+    // channel at 6/s): the deck kicks a touch off its edge under the extension
+    // (the roll channel — the pitch channel belongs to the nollie's nose load)
+    // and the arms wind-mill open into balance. The air key is a SNAP_KEY, so
+    // a plain hop's kick lands crisp and a trick air winds it in with the
+    // blend; either way the beat dies on the channel's own clock and the pose
+    // target tracks it down. pop 0 (every save, every ghost, every old
+    // caller) writes nothing: byte-exact pre-10563 air.
+    const pop = poseFx && poseFx.pop > 0 && s.air ? poseFx.pop : 0
+    if (pop > 0) { deckTilt -= pop * 0.14; armOut += pop * 0.4 }
     if (s.grind) {
         deckRoll = Math.sin(t * 40) * 0.05 + 0.1
         // #3941 slice 91 — THE GRIND TILTS TO THE RAIL: the deck leans onto
@@ -3393,6 +3415,25 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // tilt — the tell lean — owns rotation.z while a line stands on steel, and
     // the carve resumes the moment the board is back on ground.
     if (!((s.manual && s.manual.spin) || s.stall || s.grind || s.phase === 'tumble')) g.rotation.z = leanZ
+    // #10563 — THE GRIND'S EXIT LEAN EASES OUT: the rail-side lean used to
+    // snap away the moment the board left the steel (the base key is a
+    // SNAP_KEY — the exit pose renders exact, by law). The glean channel
+    // carries that lean past the exit and eases it home over ~200 ms (the
+    // cabinet charges it while the board slides, latches the rail side, and
+    // decays it once the board is off the steel). Same exclusion list as the
+    // guard above — the overlay only rides where the guard wrote the axis,
+    // so a stall, a manual-180, a fresh grind or a slam keeps its own pose
+    // verbatim. The deck roll and the torso arch ride the wind target (both
+    // feed T below); the group tilt rides raw, like the rail lean itself.
+    // glean 0 (every save, every ghost, every old caller, every line that
+    // never touched steel) writes nothing.
+    const gl = poseFx && !s.grind && !s.stall && !(s.manual && s.manual.spin) && s.phase !== 'tumble' && poseFx.glean > 0 ? poseFx.glean : 0
+    if (gl > 0) {
+        const gside = poseFx.side || 0
+        deckTilt += gside * GRIND_LEAN * gl
+        lean += gside * 0.14 * gl
+        g.rotation.z += gside * 0.10 * gl
+    }
     // #5037 — THE NOSE LOADS: the nollie's compression rides this tick (air +
     // flip + stamp — the channel itself never arms grounded; this belt keeps a
     // fake rig honest). The fold and knee ride the wind targets so BOTH rigs
@@ -3437,6 +3478,9 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         else { const e = POP ? 1 : pw.w * pw.w * (3 - 2 * pw.w); for (let i = 0; i < T.length; i++) pw.cur[i] = pw.from[i] + (T[i] - pw.from[i]) * e }
     }
     const D = pw.cur
+    // #10563 — the deck's landing recoil, read once so the truck squat and
+    // the nose dip below agree by construction (constants: DECK_COMP/DECK_DIP)
+    const dcomp = poseFx && poseFx.deck > 0 ? poseFx.deck : 0
     // #4956 slice 117: the carve rolls the deck ONTO its wheel rails — the
     // deck leads on its own roll axis, the trucks trail a step behind through
     // the kingpins and squat into the load. carve 0 writes roll 0 / squat 0
@@ -3449,9 +3493,17 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         for (const tk of rig.trucks) {
             tk.pivot.rotation.x = tr * (CARVE_TRUCK_FOLLOW - 1)
             tk.pivot.position.y = -CARVE_TRUCK_COMP * load
+            // #10563 — the landing compresses the trucks past the carve load:
+            // additive and gated, so carve 0 + deck 0 keeps the old squat exact
+            if (dcomp > 0) tk.pivot.position.y -= DECK_COMP * dcomp
         }
     }
     deck.rotation.z = D[1]
+    // #10563 — the nose dips a beat under the landing, raw on the pitch
+    // channel exactly like the nollie's nose load below (negative = nose
+    // down). The channel decays at 5/s on the cabinet's clock: the dip is a
+    // beat, not a hold.
+    if (dcomp > 0) deck.rotation.z -= DECK_DIP * dcomp
     // #5037 — the nose-dip rides the pinned pitch channel (negative = nose
     // down; the stall/grind nose-attitude law's axis), raw like deckFlip.
     // np null (every flat flip, every save, the ground) writes nothing: the

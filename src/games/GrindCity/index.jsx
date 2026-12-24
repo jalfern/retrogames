@@ -1521,6 +1521,27 @@ const GrindCityGame = () => {
         // every tick instead of only on the sfx cooldown. The sim never hears
         // about it; pins frozen by construction.
         let visPush = 0
+        // #10563 — the rider grammar: three presentation channels the cabinet
+        // steps on the world clock (read = commit, the #7780 discipline — pure
+        // functions of the tick sequence) and poses through ONE forwarded
+        // object, poseSkater's 13th argument. Every one of them is zero on a
+        // fresh rig, every ghost and every old caller: the pre-10563 pose is
+        // byte-exact and the hygiene laws never see a byte. The sim never
+        // hears about any of them (pins + save schema frozen).
+        // pop   — the pop beat: stamped once at air entry while the board
+        //         still rises (the sim is silent there), decays over ~180 ms
+        //         so the extension reads as a kick, not a hold.
+        // deck  — the deck's landing recoil: stamped at land:, the trucks
+        //         compress and the nose dips a beat under the impact.
+        // glean — the grind's shoulder lean, eased OUT after the board leaves
+        //         the steel instead of snapping with the base key; `side` is
+        //         the rail side latched while the board slid.
+        let visPop = 0
+        let prevAir = false
+        let visDeck = 0
+        let visGlean = 0
+        let gleanSide = 0
+        const poseBuf = { pop: 0, deck: 0, glean: 0, side: 0 }
         // #3941 slice 139 — the long crouch: the eased posture value the rig
         // renders, plus the edge/beat trackers for its voice and its trail.
         let visCrouch = 0
@@ -2750,6 +2771,20 @@ const GrindCityGame = () => {
                 && !sim.manual && Math.abs(sim.lastSlope) < 0.18 && sim.speed < PUSH_CAP
             visPush = pushGate7780 ? Math.min(1, visPush + DT * 11) : Math.max(0, visPush - DT * 4)
             if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
+            // #10563 — the rider grammar rides the same world clock. The pop
+            // stamps ONCE per flight, at air entry while the board still rises
+            // (a drop off a lip is a fall, not a pop), and decays at 6/s so
+            // the extension reads as a kick (~180 ms). The deck decays from
+            // its land: stamp at 5/s (~200 ms). The glean charges while the
+            // board slides (6/s — full lean inside 170 ms, carrying the rail
+            // side) and eases out at 5/s once the board is off the steel.
+            const airRise10563 = !prevAir && sim.air && sim.vy > 0
+            prevAir = sim.air
+            if (airRise10563) visPop = 1
+            else if (visPop > 0) visPop = Math.max(0, visPop - DT * 6)
+            if (visDeck > 0) visDeck = Math.max(0, visDeck - DT * 5)
+            if (sim.grind) { visGlean = Math.min(1, visGlean + DT * 6); gleanSide = sim.grind.side || 0 }
+            else if (visGlean > 0) visGlean = Math.max(0, visGlean - DT * 5)
             const crouchGateT = screenRef.current === 'play' && input.down && !sim.air && !sim.grind
                 && !sim.manual && !sim.stall && Math.abs(sim.lastSlope) < 0.18 && sim.speed >= CROUCH_MIN
             // #3941 slice 140 — RAIL ABSORB: the sim's grind stomp flag (↓ held,
@@ -3570,6 +3605,7 @@ const GrindCityGame = () => {
                     const hx = Math.cos(vst.heading), hz = Math.sin(vst.heading)
                     if (sq > 0) {
                         visSquash = sq
+                        visDeck = 1   // #10563 — the deck takes the landing too: the trucks compress under the same impact gate (the rider's squash is the depth, the deck's recoil is the weight)
                         dust(fx.dust, vst.x, vst.y + 0.02, vst.z, -hx, -hz, lv)
                     }
                     if (plunge) {
@@ -4418,7 +4454,12 @@ const GrindCityGame = () => {
             // #7780 — pose time is the actor's own WORLD clock (tick × DT): the
             // wind-blend settles onto the same target at every recorded mark,
             // whatever wall time the machine spent between draws.
-            poseSkater(rig, actor, actor.tick * DT, visSquash, visPush, visCarve, visWreck, wreckBuf.spinSign, wreckBuf.ret || 0, visNose, visCrouch, visTuck)
+            // #10563 — the rider grammar forwards as ONE mutated buffer (zero
+            // per-frame allocation): the channels stepped on the sim tick, the
+            // draw passes the current values through. The ghost below stays
+            // 3-arg — null poseFx, byte-exact pre-10563 ghost.
+            poseBuf.pop = visPop; poseBuf.deck = visDeck; poseBuf.glean = visGlean; poseBuf.side = gleanSide
+            poseSkater(rig, actor, actor.tick * DT, visSquash, visPush, visCarve, visWreck, wreckBuf.spinSign, wreckBuf.ret || 0, visNose, visCrouch, visTuck, poseBuf)
 
             // #3941 slice 6 — the rival rides beside the player, live play only:
             // attract skates alone, the replay re-lives the player's line solo,
@@ -6257,6 +6298,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     setCoachCard(false)   // the harness drops in on the deck, not the card
                     lastRace = null
                     visSquash = 0; visPush = 0; attractV = style0; attractLoop = 1   // #7780 — visPush rides the sim tick: a fresh drop-in starts uncharged
+                    visPop = 0; prevAir = false; visDeck = 0; visGlean = 0; gleanSide = 0   // #10563 — the rider grammar resets with the drop-in; prevAir false lets the fresh run's first rise stamp its pop
                     visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0; wreckBuf.ret = 0; visNose = 0   // slice 118 — the lobby never rides a wreck; #5037 — nor a nose load
                     // #6854 — total forgetting reaches the camera siblings too.
                     // visCarve/visBank/visTuck/visStreak/visCrouch only advance
