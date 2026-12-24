@@ -486,6 +486,25 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #30, #10773, slot a, 2026-12-24): the
+picker's rotation (the written gap list spent — every flagship gap on the
+shelf owned or held), played as a player on four legs — a desktop 640x480
+organic run on real keys (~13 s: score accruing on real fire-taps, the CPU
+wing holding the second silhouette, armour hull-segments and capsules read
+clean), the Phase-1 dreadnought staged with its maw gaped and flown (the
+core's glow reads through the gape), and both phone legs — 390x844 portrait
+measured with a live DOM probe and 844x390 landscape on free glass. Found: 0.
+Ruled out by probe + play: the ROTATE YOUR PHONE card standing over a live run
+(it answers itself to the first pointerdown, #8732 — a keyboard-only start
+merely bypasses that tap; a real phone's tap-to-start clears it), and the
+portrait black band above the field (the #9183 fit law — the canvas bottom
+rides the pad band's top edge, --vcpad-h 212px putting the band top at
+844−212 = 632 against a measured canvas bottom of 632.5, the pad mounted with
+its controls; landscape rides free glass per #9238). Ruled out by play: the
+organic run's readability (vulcan, pod, capsules and the wing all read at
+640x480) and the Phase-1 gape (the core glow through the open maw, faithful to
+Irem's 1987 cabinet).
+
 Scout notes (SCOUT R-TYPE rotation #29, #10636, slot e, 2026-12-23): played
 as a player on three live legs — desktop 1280x720 on real keys (a 14 s
 attract dwell over the living colony, then an organic run: seat one's three
