@@ -1,3 +1,24 @@
+# BOULDER DASH — look
+
+**What the player should remember seeing:** a quarry face of packed earth —
+every cell of soil a discrete carved block wearing a dark bed and a lit lip —
+that Rockford excavates one block at a time while the shaft light falls off
+toward the deep galleries.
+
+- **Technique:** chunky 16 px screen pixels, hash-placed grain, one earth
+  family; no smoothing, no gradient outside the depth wash.
+- **Palette and light:** one dirt family (#8d5024 base, #5f3517 beds,
+  #a4682e lips) on a near-black cave, white-stone steel frame; light from the
+  shaft above, washing out toward the bottom row.
+- **The one thing that gets real care:** the cut-block lattice — the dark
+  bed / lit lip pair on every interior soil edge. It is the cave's silhouette.
+- **What it must not look like:** DIG DUG (a flat speckled brown field — here
+  every block wears its own bed and lip, so the field reads as masonry, not
+  wallpaper) and CENTIPEDE (neon-on-black glow — here the only glow is the
+  firefly's, and it is diegetic).
+- **Ours.** The cave language is this game's own: dug blocks, rolling
+  boulders, shaft light. No other shelf title's dirt.
+
 # BOULDER DASH — engine notes
 
 The 1984 Origin Systems classic: dig, gather the gem quota, reach the exit —

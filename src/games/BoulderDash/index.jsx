@@ -416,6 +416,26 @@ const DashGame = () => {
                 ctx.fillStyle = '#a4682e'
                 ctx.fillRect(px + 3 + ((h4 * (TS - 6)) | 0), py + 3 + ((h2 * (TS - 6)) | 0), 2, 2)
             }
+            // #10892 art pass: the cut-block lattice. Every interior edge where
+            // this cell's soil meets another terrain cell (DIRT or STEEL — never
+            // an entity, so no seam flickers around a rolling boulder) wears the
+            // face treatment the exposed faces already carry (#6866): a dark bed
+            // where the block overhangs its neighbour, a lit lip where it catches
+            // the shaft light. The field stops reading as one flat speckled wall
+            // and becomes a quarry face of discrete packed-earth blocks Rockford
+            // excavates one at a time — a silhouette Dig Dug's flat field cannot
+            // borrow (ART.md Rule 3, the sameness test). Structural, not tonal:
+            // one earth family, the settled #5159 rules hold — no strata, no
+            // two-tone camo. Renderer only: sim, rules and levels are untouched.
+            const terrainAt = (xx, yy) => {
+                if (xx < 0 || xx >= W || yy < 0 || yy >= H) return false
+                const tt = gs.grid[yy * W + xx]
+                return tt === DIRT || tt === STEEL
+            }
+            if (terrainAt(x, y - 1)) { ctx.fillStyle = 'rgba(164,104,46,0.35)'; ctx.fillRect(px, py, TS, 1) }
+            if (terrainAt(x - 1, y)) { ctx.fillStyle = 'rgba(164,104,46,0.18)'; ctx.fillRect(px, py, 1, TS) }
+            if (terrainAt(x, y + 1)) { ctx.fillStyle = 'rgba(20,9,3,0.50)'; ctx.fillRect(px, py + TS - 1, TS, 1) }
+            if (terrainAt(x + 1, y)) { ctx.fillStyle = 'rgba(20,9,3,0.35)'; ctx.fillRect(px + TS - 1, py, 1, TS) }
             // #7078 art pass: the falloff reads as real shaft depth now —
             // ~0.51 alpha by the bottom row, not the flat 0.05..0.31 haze it
             // was, so deep galleries sit under the light instead of reading
