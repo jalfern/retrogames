@@ -193,3 +193,33 @@ Painters only; `sim.js` untouched (`runnercheck` 321/321 green).
   core stays provable (#7295), and the outline family matches the existing
   rim light.
 
+## Honest gaps (scout round 1 — #10785, slot e, 2026-12-24)
+
+Played as a player: attract dwell, desktop organic runs on real keys (ring
+stagger off the patrol, ringless spike death, valley-loop takes, a drone
+stomp), both phone legs on CDP touch (tap-to-start, floating-stick walk, JUMP
+chip and stick-up jump), zero page errors. Held against Sonic the Hedgehog
+(Sonic Team, 1991) and the bar in `docs/ART.md`.
+
+- **The run has no clock.** The original's HUD triad is SCORE / TIME / RINGS;
+  this cabinet carried the other two. The gate bonus is scored on ticks and
+  the attract sells "fast sectors", yet nothing shows elapsed time — not the
+  HUD, not the goal card, not the run log — so a player cannot race the clock
+  or compare two runs. BUILT this session: the HUD TIME chip, the goal-card
+  time and the run-log time column (#10785).
+- **Portrait phones stacked the HUD chips on each other.** At 390px the left
+  group (SECTOR / rings) and the right group (VELOCITY / score) met
+  mid-screen and the ring count sat under the velocity meter — unreadable
+  mid-run on every portrait phone, before and after the clock chip landed.
+  FIXED in the same PR: below `sm` the right group, the WATCH button and the
+  watch toast stack in rows; desktop and landscape are byte-identical.
+- **Roll is taught only by a cycling attract message.** ↓ / D-pad-down curls
+  the runner into the ball that keeps speed and is the only grounded way to
+  blow a patrol drone away — but the pause controls list (the reference a
+  player actually opens) never mentions it, and nothing in-run teaches the
+  stomp when the first patrol threatens. OPEN.
+- **Every sector reuses the same two drone shapes.** Patrol + hover, all
+  three zones; the original gives each zone its own enemy family. Zones 2–3
+  change palette and tempo, not threat shape. OPEN.
+
+

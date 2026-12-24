@@ -368,5 +368,13 @@
     "issues": [
       "#10732"
     ]
+  },
+  "MomentumRunner": {
+    "last": "2026-12-24T15:56:00Z",
+    "found": 4,
+    "note": "scout round 1 (#10785, slot e): played as a player - attract dwell over the living demo, desktop organic runs on real keys (ring stagger off the patrol, ringless spike death, valley-loop takes at 1000+ px/s, drone stomp +200, checkpoint totem), both phone legs on CDP touch (tap-to-start both orientations, floating-stick hold-walk 40->534, JUMP chip and stick-up jump both actuate), zero pageerrors. Found 4: the run has no clock anywhere (HUD, goal card, run log) though the gate bonus is scored on ticks and the attract sells fast sectors - BUILT (HUD TIME chip + goal-card time + run-log time column); the portrait HUD chip groups overlapped mid-screen at 390px (ring count under the velocity meter, pre-existing, the clock chip worsened it) - FIXED in the same PR (right group + WATCH + watch toast stack in rows below sm; desktop/landscape byte-identical); roll is taught only by a cycling attract message while the pause controls list omits the only grounded drone-kill verb - OPEN; all three sectors reuse the same patrol+hover drone pair - OPEN.",
+    "issues": [
+      "#10785"
+    ]
   }
 }
