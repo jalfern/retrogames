@@ -4140,7 +4140,62 @@ function makeShopSignTexture(style, i, lit) {
     return tex
 }
 
+// ── #10635 — the fingerpost carries its story ────────────────────────────────
+// The shelf's signpost (and the code-drawn kit's sign before the swap) wore
+// blank arms / a blank face strip: signage with no words, the same dead read
+// #10512 slice 3 took off the shopfront bands. This is the prop-face law's
+// slice: every sign-shaped face either carries its story or stops reading as
+// a sign. The board rides the post at arm height and covers the arms' faces —
+// a painted-wood legend, one hash-picked word per anchor from a table of the
+// game's own places (designed, not scattered; deterministic, replays stay
+// byte-exact). Nothing copied, no real brands: the words are this city's.
+const FINGER_WORDS = ['EAST', 'DOCKS', 'PLAZA', 'LOOP', 'LINE', 'PARK',
+    'BOWL', 'YARDS', 'HALL', 'GATE', 'COAST', 'RAIL']
+const fingerWord = (i) => FINGER_WORDS[((i + 1) * 7 + 3) % FINGER_WORDS.length]
+const FINGER_TEX = new Map()
+function makeFingerLegendTexture(word) {
+    if (FINGER_TEX.has(word)) return FINGER_TEX.get(word)
+    const cv = document.createElement('canvas')
+    cv.width = 256; cv.height = 96
+    const g = cv.getContext('2d')
+    // the plank: two boards with a seam, weathered wood, the frame painted on
+    g.fillStyle = '#8a5a33'; g.fillRect(0, 0, 256, 96)
+    g.fillStyle = '#7a4e2c'; g.fillRect(0, 48, 256, 3)
+    g.fillStyle = 'rgba(60,36,18,0.35)'
+    for (let x = 0; x < 256; x += 32) g.fillRect(x, 0, 2, 96)
+    g.strokeStyle = '#ffe98a'; g.lineWidth = 4; g.strokeRect(5, 5, 246, 86)
+    g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.font = 'italic 900 54px sans-serif'
+    g.fillStyle = '#2a1c10'
+    g.fillText(word, 128, 50)
+    const t = new THREE.CanvasTexture(cv)
+    t.colorSpace = THREE.SRGBColorSpace
+    FINGER_TEX.set(word, t)
+    return t
+}
+// the board: a wood core across both arms + two legend faces (back to back so
+// neither side reads mirrored text). Rides the kit's sign anchor, unscaled
+// parent units — the shelf's post is ×1.2 in both kits, the arms land at
+// y 1.5-1.9 and span x -0.96..1.08, so the board seats over both at y 1.68.
+const FINGER_CORE_MAT = () => new THREE.MeshStandardMaterial({ color: 0x6e4526, roughness: 0.8 })
+function addFingerLegend(grp, i) {
+    const word = fingerWord(i)
+    const tex = makeFingerLegendTexture(word)
+    const core = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.78, 0.06), FINGER_CORE_MAT())
+    core.position.set(0.06, 1.68, 0)
+    core.castShadow = true
+    const faceGeo = new THREE.PlaneGeometry(2.02, 0.7)
+    const faceMat = new THREE.MeshBasicMaterial({ map: tex })
+    const f1 = new THREE.Mesh(faceGeo, faceMat)
+    f1.position.set(0.06, 1.68, 0.035)
+    const f2 = new THREE.Mesh(faceGeo, faceMat)
+    f2.position.set(0.06, 1.68, -0.035)
+    f2.rotation.y = Math.PI
+    grp.add(core, f1, f2)
+}
+
 // ── #8320 CC0 pass — library street furniture on the curb line ──────────────
+
 // The asset law (Jon, #7803): surrounds come from public-domain libraries,
 // several sources, recorded per asset in the shelf. KayKit City Builder Bits
 // (CC0, GitHub mirror — the pull path libraries.json sanctions) supplies the
@@ -4241,6 +4296,9 @@ function swapStreetProps(entries) {
             // street, so they sit ON the concrete instead of hovering over it.
             clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             grp.add(clone)
+            // #10635 — the swap lands a blank-armed fingerpost; the board
+            // rides the same anchor so the face the player reads carries a word
+            if (kind === 'sign') addFingerLegend(grp, i)
         }
     })
 }
@@ -4340,6 +4398,9 @@ function swapParkKit(entries) {
             // and catches like everything else it stands in for
             clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             grp.add(clone)
+            // #10635 — same law as the street: the swapped fingerpost's face
+            // carries its word instead of blank arms
+            if (kind === 'sign') addFingerLegend(grp, i)
         }
     })
 }
@@ -4892,7 +4953,9 @@ export function buildCity(scene) {
     // #8729 inc 6 — the strips stop being flat stickers: the glass bakes as a
     // shop INTERIOR (floor glow at the sill, shade at the transom, mullions
     // and shelf silhouettes for structure) and the sign bakes as a LIGHTBOX
-    // (dark frame, warm core, glyph dashes). Flat saturated amber read as a
+    // (dark frame, warm core, glyph dashes — the dashes came off in #10635:
+    // an edge that reads as fake text is signage with no story; a plain warm
+    // core reads as the side of a lit box). Flat saturated amber read as a
     // color grade pasted on the wall; a gradient with mullions reads as a
     // lit room behind glass. Two shared canvases, the facade pattern's law.
     const glassTex = (() => {
@@ -4921,8 +4984,9 @@ export function buildCity(scene) {
         const g = cv.getContext('2d')
         g.fillStyle = '#241a10'; g.fillRect(0, 0, 64, 16)   // dark frame
         g.fillStyle = '#ffd98c'; g.fillRect(3, 3, 58, 10)   // lightbox core
-        g.fillStyle = '#c8863c'                              // glyph dashes
-        for (let x = 8; x < 56; x += 9) g.fillRect(x, 6, 5, 4)
+        // #10635 — the glyph dashes were fake words: a face that reads as
+        // signage with no story. The edge now reads as what it is — the side
+        // of a lit box: warm core, dark frame, nothing pretending to be text.
         const t = new THREE.CanvasTexture(cv)
         t.colorSpace = THREE.SRGBColorSpace
         return t
@@ -6166,7 +6230,12 @@ export function buildCity(scene) {
                 post.position.y = 0.95
                 const panel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.06), ironMat)
                 panel.position.set(0, 1.95, 0)
-                const face = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.42, 0.03), bulbMat)
+                // #10635 — the fallback's face strip was a blank bulb glow;
+                // the law is the same offline as on the swap: the face carries
+                // its word (the strip is 0.03 deep, so the map's side faces
+                // never read)
+                const face = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.42, 0.03),
+                    new THREE.MeshBasicMaterial({ map: makeFingerLegendTexture(fingerWord(ci)) }))
                 face.position.set(0, 1.95, 0.045)
                 grp.add(pad, post, panel, face)
             } else if (c.kind === 'curb') {
