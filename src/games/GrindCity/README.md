@@ -735,9 +735,10 @@ a fixed seed, so every fresh visitor is haunted by the very same pro that
 - **The law** (`ghost.js`): the rival's facts come from the ghost sim's own
   re-simulated state — score, letters, and the exact tick it closed S-K-A-T-E
   (`allTick`). `raceVerdict` is total and never flatters the player:
-  **OUTRAN AND OUTSCORING** (both), **OUTPACED THE RIVAL** (score), **FASTER TO
-  S-K-A-T-E** (letters strictly earlier — a rival that never finished loses the
-  speed leg outright), **DEAD HEAT — TIE**, **RIVAL AHEAD**. The over card
+  **YOU WON BOTH — SCORE AND SPEED** (both), **YOU OUTSCORED THE RIVAL**
+  (score), **YOU FINISHED S-K-A-T-E FIRST** (letters strictly earlier — a
+  rival that never finished loses the speed leg outright), **DEAD HEAT — YOU
+  TIED**, **THE RIVAL LEADS**. The over card
   reports the verdict plus the rival's numbers *as of the tick your run ended*.
 - **Proximity pressure**: within 7 m the chip pulses pink `RIVAL {score} ·
   {n}/5 · CLOSE` and a two-note ping lands once (throttled 1.5 s) — the rival

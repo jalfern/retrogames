@@ -6981,7 +6981,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             tick your run ended + the verdict law's one verdict. */}
                         {result.rival && (
                             <>
-                                <div className={`mt-2 text-lg font-black italic tracking-[0.2em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${result.verdict === 'RIVAL AHEAD' ? 'text-white/70' : result.verdict === 'DEAD HEAT \u2014 TIE' ? 'text-white/90' : 'text-[#ff9de2]'}`}>{result.verdict}</div>
+                                <div className={`mt-2 text-lg font-black italic tracking-[0.2em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${result.verdict === 'THE RIVAL LEADS' ? 'text-white/70' : result.verdict === 'DEAD HEAT \u2014 YOU TIED' ? 'text-white/90' : 'text-[#ff9de2]'}`}>{result.verdict}</div>
                                 <div className="mt-1 text-xs tracking-widest text-white/60">
                                     RIVAL {result.rival.score} · {result.rival.letters}/5 · {result.rival.src}
                                     {result.rival.allTick != null && <> · S-K-A-T-E RIVAL {(result.rival.allTick / 60).toFixed(1)}s</>}

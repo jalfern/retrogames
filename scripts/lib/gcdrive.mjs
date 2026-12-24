@@ -1370,10 +1370,10 @@ try {
     const raceOver = await page.evaluate(() => {
         const t = window.__grindTest
         const txt = document.body.innerText
-        return { race: t.state().race, hasCard: /RIVAL \d+/.test(txt) && /FASTER TO S-K-A-T-E/.test(txt) }
+        return { race: t.state().race, hasCard: /RIVAL \d+/.test(txt) && /FINISHED S-K-A-T-E FIRST/.test(txt) }
     })
     ok('#3941 live: the race card lands on the over screen — the letter-faster verdict reads true',
-        raceOver.race && raceOver.race.verdict === 'FASTER TO S-K-A-T-E' &&
+        raceOver.race && raceOver.race.verdict === 'YOU FINISHED S-K-A-T-E FIRST' &&
         raceOver.race.src === 'THE PRO' && raceOver.race.pAllTick > 0 && raceOver.hasCard,
         JSON.stringify(raceOver.race))
     const backHome = await skipTo('attract')
