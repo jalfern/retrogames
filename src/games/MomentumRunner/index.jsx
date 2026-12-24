@@ -30,6 +30,13 @@ import {
 
 const SIM_MS = 1000 / 60
 const JUMP_KEYS = ['Space', 'KeyZ', 'ArrowUp']
+// the run clock: world ticks -> M:SS. The original's HUD triad is SCORE / TIME /
+// RINGS; this shelf carried the other two and not the clock, while the gate
+// bonus itself is scored on ticks (#10785 scout round 1).
+const fmtClock = (secs) => {
+    const s = Math.max(0, Math.floor(secs))
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
 
 // The hero's signature colour — deliberately NOT used by track, rings or
 // background, so runnerplay's paint-check can prove the body is painted where
@@ -718,8 +725,8 @@ const MomentumGame = () => {
             watchingRef.current = false; setWatching(false); watchPlan = null // #1637 the run ends in your hands
             const sc = gs.score
             audioController.playFanfare()
-            setEnd({ score: sc, deaths: gs.deaths })
-            if (sc > 0) localStorage.setItem('runner.board', JSON.stringify([...board(), { score: sc, deaths: gs.deaths, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+            setEnd({ score: sc, deaths: gs.deaths, secs: Math.round(gs.tick / 60) })
+            if (sc > 0) localStorage.setItem('runner.board', JSON.stringify([...board(), { score: sc, deaths: gs.deaths, secs: Math.round(gs.tick / 60), date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
         }
@@ -1511,6 +1518,7 @@ const MomentumGame = () => {
             const p = gs.p
             const spd = Math.min(1, Math.abs(p.s) / VMAX)
             if (hud.rings) hud.rings.textContent = String(gs.rings).padStart(2, '0')
+            if (hud.time) hud.time.textContent = fmtClock(gs.tick / 60)
             if (hud.score) hud.score.textContent = String(gs.score).padStart(5, '0')
             if (hud.zone) hud.zone.textContent = ZONES[gs.zone].name
             if (hud.meter) hud.meter.style.width = `${(spd * 100).toFixed(0)}%`
@@ -1765,10 +1773,13 @@ const MomentumGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             {/* #1637 WATCH — planRun() drives the sector from the live runner;
-                any input takes over. Pill below the chrome band (#437). */}
-            {play && watching && <WatchToast className="absolute z-50 top-[calc(10.75rem + var(--sat,0px))]" />}
+                any input takes over. Pill below the chrome band (#437). On
+                narrow phones the pill drops below the stacked right HUD group
+                (#10785) — as a translate, so the wrapper's style edges keep
+                riding the safe-area insets watchpillcheck parses. */}
+            {play && watching && <WatchToast className="absolute z-50 top-[calc(10.75rem + var(--sat,0px))] max-sm:top-[calc(14.25rem+var(--sat,0px))]" />}
             {play && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto max-sm:translate-y-14" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
@@ -1782,8 +1793,12 @@ const MomentumGame = () => {
                     <div className="skew-x-[-8deg] border border-amber-300/60 bg-black/50 px-3 py-1.5" style={{ boxShadow: '0 0 12px rgba(255,200,80,0.22)' }}>
                         <span className="text-amber-300 font-bold text-sm">◎ <span ref={setHud('rings')}>00</span></span>
                     </div>
+                    <div className="skew-x-[-8deg] border border-cyan-300/40 bg-black/50 px-3 py-1" style={{ boxShadow: '0 0 12px rgba(102,246,255,0.15), inset 0 0 8px rgba(102,246,255,0.12)' }}>
+                        <span className="block text-[8px] tracking-[0.25em] text-cyan-200/70">TIME</span>
+                        <span ref={setHud('time')} data-clock="1" className="text-cyan-100 font-bold text-sm tracking-wider">0:00</span>
+                    </div>
                 </div>
-                <div className="absolute flex items-center gap-3" style={{ top: 'calc(4.9rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute flex items-center gap-3 top-[calc(4.9rem+var(--sat,0px))] max-sm:top-[calc(7.6rem+var(--sat,0px))]" style={{ right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <div className="flex items-center gap-2 skew-x-[-8deg] border border-cyan-300/40 bg-black/50 px-3 py-1.5" style={{ boxShadow: '0 0 12px rgba(102,246,255,0.15)' }}>
                         <span className="text-[8px] tracking-[0.25em] text-cyan-200/70 font-mono">VELOCITY</span>
                         <div className="w-28 h-2.5 bg-black/60 overflow-hidden border border-cyan-300/30"><div ref={setHud('meter')} className="h-full" style={{ width: '0%' }} /></div>
@@ -1816,11 +1831,11 @@ const MomentumGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className="text-4xl font-black mb-1 text-amber-300">GOAL!</h2>
-                    <p className="text-lg mb-4">{end.score} pts · {end.deaths} deaths</p>
+                    <p className="text-lg mb-4">{end.score} pts · {end.deaths} deaths · {fmtClock(end.secs || 0)}</p>
                     <div className="bg-black/50 border border-amber-500/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-amber-300 font-bold mb-1 tracking-widest">RUN LOG</div>
                         {board().map((r, i) => (
-                            <div key={i} className="flex justify-between gap-2"><span>{i + 1}.</span><span>{r.deaths} deaths</span><span>{r.score}</span></div>
+                            <div key={i} className="flex justify-between gap-2"><span>{i + 1}.</span><span>{r.deaths} deaths</span><span>{r.secs != null ? fmtClock(r.secs) : '—'}</span><span>{r.score}</span></div>
                         ))}
                     </div>
                     <p className="mt-5 animate-pulse font-bold">TAP / PRESS ANY KEY</p>
