@@ -17913,3 +17913,69 @@ carry gap is now CONSTANT (the quiet exemption zeroes both bleeds — the
 clause reads "never narrows"), and #9234's keep route no longer bails
 (the death clauses go dormant; the keeper re-derivation is the follow-up
 bill). grindcheck: ALL GREEN, including `--mutate coastoff` caught.
+
+## THE STACKS ANSWER RE-CUT (#10858 — the YARDS wire rode the roll; the seat-stack pop rides the seat: re-derived off the park's own exports, lane d)
+
+Rung 14 (THE YARDS LINE) never crowned — 5 failures, 204/209, two prior
+repros (heads 26235ba and da69f80, identical failures). The #9768 fromSeat
+wire launches from wherever the drop-in ROLL left the rider at snapshot
+time, and in the yards the rider does not stay put: the drop-in law seats
+him on YARDS_SEAT (292.5, −37) — stack A1's top, 5.2 m up — heading +z at
+3.0 m/s, and FLAT COAST (zero drag below 8 m/s) rolls him off A1's north
+face into the A2/A3 cross-lane within seconds. Measured catch points:
+z −26.28 at y 2.6 (on A2's top) CLEARS — rise 2.01 over MEGA_RISE 1.90;
+z −23.76 at y 0 (mid-fall in the gap — the issue's catch) BOUNDARY-KILLS —
+the first tick crosses A3's footprint below its 5.2 m top, land() fires at
+rise ≈ 0.19 < BIG_RISE 1.30, amp null, the roofMega gate never closes,
+chal pins at 2, and the 8 s stageClear wait expires. The wire was a
+timing coin-flip on where the roll had carried him.
+
+**Probe-first.** The check's ladder leg mirrored exactly (reload → hook →
+ArrowUp ×13 from attract → Space drop-in → chip `👑 STAGE 14/14 · YARDS` →
+wire at chip match, no extra delay), three wire runs on three pages:
+D — fromSeat riding the roll, injected in the issue's z-band (caught at
+z −23.89, y 2.41, mid-fall): FAIL, boundary-land at A3's south face,
+lastAir null, chal 2 forever. C — explicit at the issue's exact position
+(292.5, 0, −23.76), heading +z, vy 7.3: FAIL — reproduces the issue; the
+rider enters A3's footprint below its top, boundary-kills, then crawls
+over the top and wanders the maze. A — seat-pop from A1's top (292.5,
+5.2, −37), heading +z, vy 7.3: CLEAR — Mega Air rise 1.95, chal 3,
+stageClear true. The seat-stack pop — the card's own signature mega
+(levels.js: "the seat-stack pop … feeds the geography-free counter") —
+closes the real gate; the roll does not.
+
+**The derivation (#9234 re-cut law — re-derive, don't retune feel).**
+Every number comes from the park's own exports, measured at re-cut time:
+seat height `groundHeightAt(YARDS_SEAT.x, YARDS_SEAT.z)` = 5.2 (the stack
+tops are terrain — measured 5.2 / 2.6 / 5.2 / 0 at seat / A2 / A3 / gap
+floor); heading +z is the drop-in's own (sim.js DROPIN_OF); vy derived for
+a measured rise with real margin over MEGA_RISE 1.90: 7.3 → rise 1.95
+(margin 0.05 — too thin for a pinned law), 7.6 → 2.12, 7.8 → 2.23
+(margin 0.33; analytic vy²/2G = 2.30, the discrete-tick integration loses
+~0.07). Rise is `airTop − launchY` — surface-independent — so the wire
+clears landing on A3's edge band OR the gap floor, and ±0.1 m of landing
+drift cannot demote the tier.
+
+**What ships.** `LAUNCH_YARDS` in scripts/grindstagesc.mjs — x/z from
+YARDS_SEAT, y/launchY/airTop from groundHeightAt, vy 7.8 — and the rung-14
+entry drops fromSeat. fromSeat stays for TERMINAL (its seat is flat ground;
+the rider does not move), and LAUNCH_ROOF is untouched — rungs 1 and 12
+pass with it. The chal: 2 seed shape is unchanged. Result: `npm run
+grindstagesc` → 209/209 — the wire reads x 292.5, z −37, vy 7.8 (the
+seat itself), the gate law crowns the tour, the crown card speaks, the
+shelf remembers, zero page errors.
+
+**Why grindstagesc stays advisory (the gating half of this slice).** The
+check is browser-only — requireDevServer, live DOM chip text, the crown
+card, the stage store — so it cannot ride the static tier (Node-only; the
+one tier branch protection gates). Adding it to the skate scope's smoke
+(the nightly browser tier) would make it a NEW nightly gate, and rule 5a
+requires a new nightly gate to pass once on CI before its PR merges — a
+2–3 h nightly run does not fit a lane session, and the full ladder walk
+measured ~7 min under three-lane browser contention on this box. The
+sim-level laws the wire depends on (the bigAir tiers, MEGA_RISE, land()'s
+chalCheck) are already pinned by grindcheck — Node-only, riding the skate
+scope's static checks — and grindstagesc is the end-to-end witness (DOM +
+store + crown ceremony), not the law's owner. It stays a lane-run alias:
+`npm run grindstagesc`, run before shipping any change to the stage ladder
+or the wire injection.
