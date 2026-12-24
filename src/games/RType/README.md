@@ -516,7 +516,9 @@ chip reading flat on the phone legs (the death-window purse gate, rounds
 23/24's law); the portrait black band above the field (the #9183 fit law — a
 320x224 field on 390 px glass is width-bound and its bottom rides the pad
 band by law); the continue card's wording (wording is out of the scout
-mandate). Found: 1. Measured: 525/525.
+mandate); the tour's finale probe reading `fin:-1` (my fixture never staged
+the campaign-end chain — the #7372 item-4 browser law waits on
+`mode === 'ending'` and pins `fin >= 0`, and it is green). Found: 1. Measured: 525/525.
 
 Scout notes (SCOUT R-TYPE rotation #28, #10609, slot e, 2026-12-23): the
 arrival-law hunt — legs that went deep instead of wide. Desktop (1280x720,
