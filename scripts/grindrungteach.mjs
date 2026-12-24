@@ -74,8 +74,8 @@ while (Date.now() < deadline) {
     if (banked && maskRung && capClosed) break
     await page.waitForTimeout(20)
 }
-r.check('the plate teaches the climb — with no keys pressed the RUNG chip stands mid-ladder (the coach chip reads HELD STEER CLIMBS — MANUAL 720! while the live manual names 360/540), and dies at the 720 ceiling the text itself names (#3941 slice 133)',
-    rungSeen && /^HELD STEER CLIMBS — MANUAL 720!$/.test(chipTxt || '') && wordOk
+r.check('the plate teaches the climb — with no keys pressed the RUNG chip stands mid-ladder (the coach chip reads IN A MANUAL, HOLD — CLIMB 720! while the live manual names 360/540), and dies at the 720 ceiling the text itself names (#3941 slice 133)',
+    rungSeen && /^IN A MANUAL, HOLD — CLIMB 720!$/.test(chipTxt || '') && wordOk
     && Math.abs(rungTarget || 0) >= 360 && Math.abs(rungTarget || 0) < 720
     && capClosed,
     `rung=${rungSeen}@${rungTarget} text="${chipTxt}" cap=${capClosed}@${capAt}`)

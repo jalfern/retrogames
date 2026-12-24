@@ -41,7 +41,7 @@ await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
 // the DOM normalizes hex colors to rgb() on read-back — grade against that.
 const toRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})` }
 const GREEN = toRgb('#6bff5e')
-const BITE_TXT = 'THAT RAIL BITES BACK — RIDE CLEAN'
+const BITE_TXT = 'A HOT RAIL CAN BITE — RIDE CLEAN'
 // the edge ramp's alpha, read back from the inline borderColor
 const alphaOf = (bc) => { const m = /rgba\(255, 209, 102, ([\d.]+)\)/.exec(bc || ''); return m ? parseFloat(m[1]) : -1 }
 
@@ -74,7 +74,7 @@ const sampleChip = (ticks) => page.evaluate(async (n) => {
         const s = gt.state()
         if (s) maxTell = Math.max(maxTell, s.riskTell || 0)
         const el = document.querySelector('[data-q="coach"]')
-        if (el && Number(el.style.opacity) > 0.5 && el.textContent === 'THAT RAIL BITES BACK — RIDE CLEAN') bites.push({ bc: el.style.borderColor, bs: el.style.boxShadow })
+        if (el && Number(el.style.opacity) > 0.5 && el.textContent === 'A HOT RAIL CAN BITE — RIDE CLEAN') bites.push({ bc: el.style.borderColor, bs: el.style.boxShadow })
         await new Promise((res) => setTimeout(res, 20))
     }
     return { bites, maxTell }

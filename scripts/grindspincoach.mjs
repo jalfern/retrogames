@@ -1,7 +1,7 @@
 // grindspincoach — #3941 slice 39: TEACH THE ASK, PROVEN WITH REAL KEYS.
 // The Node laws pin the manspin gate/read=commit demo-refusal in pure code; this
 // leg proves the PAGE: a first-timer's steered manual gets the coach chip
-// `STEER + HOLD IN A MANUAL — 360!` (data-q=coach, real DOM), a TAP closes the
+// `IN A MANUAL, STEER + HOLD — 360!` (data-q=coach, real DOM), a TAP closes the
 // ask at the commit tick WITHOUT earning it (and the lesson re-arms), a HOLD
 // earns on the paid `manual:extend` and retires the chip, and a third manual is
 // silent while the physics still pays (quiet forever, earned-quiet). Sampling
@@ -46,7 +46,7 @@ const sampleStart = () => page.evaluate(() => {
     }, 16)
 })
 const sampleStop = () => page.evaluate(() => { clearInterval(window.__s39iv); return window.__s39 })
-const ASK = 'STEER + HOLD IN A MANUAL — 360!'
+const ASK = 'IN A MANUAL, STEER + HOLD — 360!'
 
 const manualStart = async (steerKey) => {
     await page.waitForFunction(() => { const s = window.__grindTest.state(); return s.phase === 'play' && !s.air }, null, { timeout: 8000 })
@@ -90,7 +90,7 @@ const tapAsked = tapSamples.some((s) => s.hint === 'manspin' && s.chip === ASK)
 const tailSilent = tapSamples.slice(-12).every((s) => s.hint !== 'manspin')
 const tapEarned = tapSamples.some((s) => s.earned)
 const tapSpoke = tapSamples.some((s) => s.msg === '360!')
-r.check('the chip names the ask in the arm window — real DOM text `STEER + HOLD IN A MANUAL — 360!` while steer can still commit',
+r.check('the chip names the ask in the arm window — real DOM text `IN A MANUAL, STEER + HOLD — 360!` while steer can still commit',
     tapAsked, `asked=${tapAsked} domAlive=${domAlive}`)
 r.check('a tap closes the ask at the commit tick — silent tail, no 360! spoken, the lesson unspent (re-arms, never burns)',
     tailSilent && !tapSpoke && !tapEarned && tapTail, `tail=${tailSilent} spoke=${tapSpoke} earned=${tapEarned} manualStill=${tapTail}`)

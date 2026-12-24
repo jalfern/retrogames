@@ -97,7 +97,7 @@ while (Date.now() < d2 && !shout) {
     await page.waitForTimeout(40)
 }
 r.check('the chip stands on the climb — a real-key manual steered into the ladder answers RUNG between the rungs (the chip naming 360/540 while the word is up) and retires to the eye the tick the ask dies at the 720 ceiling (#3941 slice 132)',
-    started1 && rungSeen && rungWordOk && /^HELD STEER CLIMBS — MANUAL 720!$/.test(rungText || '')
+    started1 && rungSeen && rungWordOk && /^IN A MANUAL, HOLD — CLIMB 720!$/.test(rungText || '')
     && Math.abs(rungTargetSeen || 0) >= 360 && Math.abs(rungTargetSeen || 0) < 720
     && capClosed && Math.abs(capTarget || 0) >= 720,
     `climb=${rungSeen}/${rungTargetSeen} text="${rungText}" capClosed=${capClosed}@${capTarget}`)

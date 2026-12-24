@@ -1,7 +1,7 @@
 // grindflipcoach — #3941 slice 45: TEACH THE FLIP, PROVEN WITH REAL KEYS.
 // The Node laws pin the ask windows and their honesty in pure code; this leg
-// proves the PAGE: a big air names `TAP B IN AIR — FLIP` before the press, a
-// held big air names `HOLD B — DOUBLE FLIP` while the ask is alive, the chips
+// proves the PAGE: a big air names `TAP B IN AIR TO FLIP` before the press, a
+// held big air names `HOLD B IN AIR — DOUBLE FLIP` while the ask is alive, the chips
 // retire ON the banked trick (read = commit — never on the press), and spent
 // lessons stay silent while the flips still pay. Sampling rides the contract's
 // live coach view + the real chip element, in-page at rAF cadence — never
@@ -118,12 +118,12 @@ for (let attempt = 0; attempt < 3 && !flipped1; attempt++) {
 }
 const askUp = s1.some((s) => s.ask && s.air && !s.flip)
 const namedPre = s1.some((s) => s.hint === 'flip' && s.air)
-const chipDom1 = s1.some((s) => s.chip === 'TAP B IN AIR — FLIP')
+const chipDom1 = s1.some((s) => s.chip === 'TAP B IN AIR TO FLIP')
 r.check('the big air names the flip before the money — chip `flip` (real DOM text when caught) while the ask is lit and the beat is still unearned',
     flew1 && flipped1 && askUp && namedPre, `flew=${flew1} flipped=${flipped1} askUp=${askUp} named=${namedPre} chipDom=${chipDom1} domAlive=${domAlive}`)
 
 // ── 2) SECOND BIG AIR, HELD — the retired single never returns (earned-quiet),
-// the live hold names `HOLD B — DOUBLE FLIP`, the 720! announce lands, and the
+// the live hold names `HOLD B IN AIR — DOUBLE FLIP`, the 720! announce lands, and the
 // dflip lesson retires together with the banked double.
 let s2 = null, doubled2 = false
 for (let attempt = 0; attempt < 3 && !doubled2; attempt++) {
@@ -134,9 +134,9 @@ for (let attempt = 0; attempt < 3 && !doubled2; attempt++) {
     s2 = await sampleStop()
     doubled2 = s2.some((s) => s.dflip)
 }
-const noFlipAgain = s2.every((s) => s.hint !== 'flip' && s.chip !== 'TAP B IN AIR — FLIP')
+const noFlipAgain = s2.every((s) => s.hint !== 'flip' && s.chip !== 'TAP B IN AIR TO FLIP')
 const namedHold = s2.some((s) => s.hint === 'dflip' && s.air && s.dask)
-const chipDom2 = s2.some((s) => s.chip === 'HOLD B — DOUBLE FLIP')
+const chipDom2 = s2.some((s) => s.chip === 'HOLD B IN AIR — DOUBLE FLIP')
 const announced = s2.some((s) => /720!/.test(s.msg))
 if (!doubled2) {
     const i0 = s2.findIndex((s) => s.air)
@@ -154,7 +154,7 @@ const flew3 = await bigAir(true)
 await page.waitForTimeout(150)
 s3 = await sampleStop()
 const silentButPaid = s3.every((s) => s.hint !== 'flip' && s.hint !== 'dflip'
-    && s.chip !== 'TAP B IN AIR — FLIP' && s.chip !== 'HOLD B — DOUBLE FLIP')
+    && s.chip !== 'TAP B IN AIR TO FLIP' && s.chip !== 'HOLD B IN AIR — DOUBLE FLIP')
     && s3.some((s) => s.dflip)
 r.check('earned-quiet forever — with both beats spent every later air stays silent while the double still banks',
     flew3 && silentButPaid, `flew=${flew3} silent=${silentButPaid}`)
