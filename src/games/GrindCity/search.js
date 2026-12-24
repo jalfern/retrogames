@@ -188,6 +188,7 @@ export function makeSearchBot(start = {}) {
         wasAir: false, wasGrind: false,
         sched: null, sc: 0,          // committed overlay words
         mDone: false, rDone: false, cDone: false, gDone: false, pDone: false, bpDone: false, bcDone: false,
+        mKind: false,                // #10852 — the committed schedule is the line's manual (re-arm carrier)
     }
 }
 
@@ -491,11 +492,31 @@ const value = (r, base) => r.pts + LETTER_FUTURE * r.letters + (r.grindHit ? 120
     SCRUB_K * burnOwe(r, base)
 export { value as searchValue }
 
+// #10852 — LINE KEEP: the line's manual re-arms when it retires. The hand
+// census (gcstall M4b) read the share at 41.4% against the clip's 55–60%
+// band, and the probe said where the deficit lives: the share WHILE a chain
+// is carried is already 79% — the run is diluted by cruise, because the
+// thinker offers its manual exactly ONCE per run (mDone never re-arms) and
+// every other trigger is a once-per-run flag too. The line's honest answer
+// to "ask for the hands" is the one THPS-true combo verb the sim already
+// has: the manual PAUSES the bank clock (#8789 CHAIN CARRY), so a manual
+// IS combo maintenance — the chain carries through the trick and banks as
+// one line. This law re-arms the manual offer when the line's manual
+// schedule retires (completed OR cut short by a rail/stall), so the next
+// landing asks again; the value law still gates every commit (a manual
+// pays only when it beats the base line by the same +40 as every verb).
+// Nothing here touches sim.js: the coast law, the chip's honesty and the
+// planner's choreography are byte-untouched by construction — the law is
+// the thinker's hands answering its own line.
+const rearmManual = (bot) => {
+    if (bot.mKind) { bot.mDone = false; bot.mKind = false }
+}
+
 /** One tick of the thinking bot. `s` is the RAW sim state (this drives and
  *  rolls the real sim), bot from makeSearchBot. */
 export function searchPad(s, bot) {
     if (s.phase !== 'play') { bot.sched = null; bot.sc = 0; bot.wasAirLanded = false; return drive(s, bot) }
-    if (s.grind || s.stall) { bot.sched = null; bot.sc = 0 }
+    if (s.grind || s.stall) { rearmManual(bot); bot.sched = null; bot.sc = 0 }
     if (bot.rc > 0) bot.rc--
 
     const landedEdge = bot.wasAir && !s.air && !s.grind
@@ -513,7 +534,7 @@ export function searchPad(s, bot) {
             p.down = p.down || w.down
             steerMerge(p, w)
         }
-        if (bot.sc >= bot.sched.length) { bot.sched = null; bot.sc = 0 }
+        if (bot.sc >= bot.sched.length) { bot.sched = null; bot.sc = 0; rearmManual(bot) }
         return p
     }
 
@@ -549,6 +570,7 @@ export function searchPad(s, bot) {
                 if (trig.kind === 'plant') bot.pDone = true
                 if (trig.kind === 'plantb') bot.bpDone = true
                 if (trig.kind === 'plantc') bot.bcDone = true
+                if (trig.kind === 'manual') bot.mKind = true   // #10852 — the retired schedule re-arms the offer
                 if (bot.sched.length <= 1) bot.sched = null
                 const p = drive(s, bot)
                 if (!s.grind && !s.stall) {
