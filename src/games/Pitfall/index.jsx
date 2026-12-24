@@ -2555,18 +2555,6 @@ const PitfallGame = () => {
             // above (roomTreeBits), so each room keeps its own stable rock.
             ctx.fillStyle = '#000000'
             ctx.fillRect(0, 470, SCREEN_WIDTH, 130)
-            // Ceiling — a jagged rock lip at the mouth of the cave (the dirt
-            // band's teeth one luma step down: rock, not masonry).
-            ctx.fillStyle = '#585858'
-            ctx.fillRect(0, 470, SCREEN_WIDTH, 4)
-            let ctX = 0
-            while (ctX < SCREEN_WIDTH) {
-                const cw = 6 + Math.floor(grain() * 10)
-                const ch = 2 + Math.floor(grain() * 7)
-                ctx.fillStyle = grain() < 0.6 ? '#585858' : '#444444'
-                ctx.fillRect(ctX, 474, cw, ch)
-                ctX += cw
-            }
             // Depth gradient — six rock luma steps (#9819 round 4 item 1):
             // round 3's four steps (#404040/#343434/#282828/#1c1c1c, 12 luma
             // apart) collapsed to one dark value at play scale, so the range
@@ -2575,32 +2563,57 @@ const PitfallGame = () => {
             // read survives the capture's downscale. Render-only: the floor
             // line at UNDERGROUND_Y and every law stand.
             const CAVE_STRATA = ['#585858', '#444444', '#303030', '#202020', '#141414', '#0a0a0a']
-            for (let si = 0; si < CAVE_STRATA.length; si++) {
-                ctx.fillStyle = CAVE_STRATA[si]
-                ctx.fillRect(0, 476 + si * 12, SCREEN_WIDTH, 12)
+            // Geology, not masonry (#10779 gap 1): the six full-width flat rows
+            // plus a 2px seam at every chunk edge recreated a mortar grid —
+            // straight courses, regular vertical joints, a brick basement at
+            // play scale. Now the boundaries undulate per 8px column (seeded,
+            // quantized to 2px steps so the stepped pixel register holds,
+            // clamped so adjacent boundaries can pinch a lens out but never
+            // cross), the cave mouth hangs as stepped columns of rock instead
+            // of a straight 4px lip, and the seams become sparse short
+            // fractures inside the bands. Bands keep their luma ramp; only the
+            // shape language changes.
+            const COL = 8
+            const COLS = SCREEN_WIDTH / COL
+            const wobble = []
+            for (let bi = 0; bi < 5; bi++) {
+                const row = []
+                let w = 0
+                for (let c = 0; c < COLS; c++) {
+                    w += grain() < 0.5 ? -2 : 2
+                    w = Math.max(-6, Math.min(6, w))
+                    row.push(w)
+                }
+                wobble.push(row)
             }
-            // Rock texture — seeded chunks per stratum: irregular blocks with
-            // dark seams and jagged crowns. No mortar grid, no brick rows.
-            // Chunks stay inside their 12px band so the widened steps never
-            // bleed across a boundary.
-            for (let si = 0; si < CAVE_STRATA.length; si++) {
+            for (let c = 0; c < COLS; c++) {
+                const x = c * COL
+                // Mouth — stepped columns of rock hanging into the dirt, the
+                // black behind them the cave's own shadow at the lip.
+                const lipH = 6 + Math.floor(grain() * 3) * 2
+                ctx.fillStyle = grain() < 0.6 ? '#585858' : '#444444'
+                ctx.fillRect(x, 470, COL, lipH)
+                let top = 470 + lipH
+                for (let si = 0; si < 6; si++) {
+                    const bottom = si < 5
+                        ? 476 + (si + 1) * 12 + wobble[si][c]
+                        : 548
+                    ctx.fillStyle = CAVE_STRATA[si]
+                    ctx.fillRect(x, top, COL, bottom - top)
+                    top = bottom
+                }
+            }
+            // Fractures — sparse short dark notches inside the bands: rock
+            // cracks, not a joint at every chunk end.
+            for (let si = 0; si < 6; si++) {
                 const sy = 476 + si * 12
                 let rx = -4
                 while (rx < SCREEN_WIDTH) {
-                    const rw = 7 + Math.floor(grain() * 12)
-                    const rh = 5 + Math.floor(grain() * 7)
-                    const ry = sy + Math.floor(grain() * 2)
-                    ctx.fillStyle = grain() < 0.45
-                        ? (si === 0 ? '#6c6c6c' : '#101010')
-                        : CAVE_STRATA[si]
-                    ctx.fillRect(rx, ry, rw, rh)
-                    ctx.fillStyle = '#101010'
-                    ctx.fillRect(rx + rw, ry, 2, Math.min(rh + 1, sy + 12 - ry))
-                    if (si === 0 && grain() < 0.4) {
-                        ctx.fillStyle = '#747474'
-                        ctx.fillRect(rx + 1, ry, Math.max(2, rw - 4), 1)
+                    rx += 9 + Math.floor(grain() * 14)
+                    if (grain() < 0.32) {
+                        ctx.fillStyle = '#101010'
+                        ctx.fillRect(rx, sy + 2 + Math.floor(grain() * 6), 2, 3 + Math.floor(grain() * 3))
                     }
-                    rx += rw + 2
                 }
             }
             // Floor ledge — the law's line stays crisp (2px of $14 so the
