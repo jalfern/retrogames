@@ -262,7 +262,14 @@ check(shelf.totals && Math.abs(shelf.totals.bytes - tBytes) < 8, `totals.bytes m
 // Draco form was never parseable by the plain-GLTFLoader street loader, #8734) adds
 // 6424 B, landing 0.04% over the old cap. Fidelity over threshold: the shared 512²
 // citybits atlas is not downscaled to squeeze under a two-month-old number.
-check(tBytes < 2.6 * 1024 * 1024, `shelf ≤ 2.6 MB (${(tBytes / 1024).toFixed(0)} KB)`)
+// Budget ratcheted 2.6 → 2.8 MB on 2026-12-23 (#10512): the GRIND CITY surrounds
+// slice pulls seven KayKit City Builder Bits props (streetlight, trafficlight_A,
+// three parked cars, dumpster, bush_city — 265,496 B, shared 512² citybits atlas,
+// no Draco) onto the ring-road margins; the shelf sat at 96.5% of the old cap
+// before the pull. Fidelity over threshold, same law as #8734: the props are the
+// slice's point. 98.4% used after — the NEXT pull triggers a review, not a
+// silent second ratchet.
+check(tBytes < 2.8 * 1024 * 1024, `shelf ≤ 2.8 MB (${(tBytes / 1024).toFixed(0)} KB)`)
 
 console.log(`\nshelfcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)

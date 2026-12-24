@@ -32,6 +32,78 @@ the park and every trick name are ours.
 - **Ours:** the stacks, the gantry and the track are our own freight yard.
   The genre named in the brief is the bar for feel, never a model sheet.
 
+## THE ROAD WEARS ITS OWN (#10512 — the look axis: the ring road's band furniture rides the shelf, lane b)
+
+The ring road's band wore nothing but paint between its two travel lanes: no
+parked cars at the curb, no signals at the crossings, no bins for the drivers —
+while the verge outside it wore the kit (#8320) and the street wall stood past
+that. This slice dresses the band itself: `ROADSIDE_KIT` (ambience.js — pure
+data, one hash, zero randomness) seats twenty-one pieces on the band's own
+shoulders, and art.js swaps the shelf's GLBs in through the street's loader
+with code-drawn boxes as the fallback until the fetch lands.
+
+- **THE FURNITURE.** Ten parked cars at the inner curb (r 53.6, the traffic's
+  own tangent heading + hash jitter, sedan/taxi/hatchback alternating by
+  index), eight streetlights on the inner shoulder (r 52.2) with twelve
+  bushes interleaved between them (r 51.9), three signals at the outer-shoulder
+  crossings (r 62.9, π/2 · π · 3π/2 + π/16), five bins past the verge at the
+  street wall's foot (r 65.3). The east arc stays empty (x ≤ 50 — the tram
+  corridor's and the East District's horizon, #8320/#8181's own law); the
+  traffic keeps both lanes clear by ≥ 1.5 m (inner 55.8, outer 60.2).
+- **THE PLACEMENT LAW.** Every piece scales the ring's own centre line
+  radially — `ringPt((a/2π)·peri()) × (r/RROAD)`, #8181's width law — because
+  polar cos/sin placement lands furniture up to 75 m off the band at the
+  superellipse's diagonals (|ringPt| ≈ 75 there, RROAD = 58 at the
+  cardinals). The heading is the -s tangent's own (`atan2` of the ring's
+  forward difference), jittered by one `fr()` hash on unused salts. The
+  renderer's y switch is STREET_KIT's own law (r < 52 sits on the sidewalk
+  plane).
+- **THE SWAP.** The seven GLBs (streetlight, trafficlight_A, car_sedan,
+  car_taxi, car_hatchback, dumpster, bush_city) ride `STREET_PROP_IDS` and the
+  street's own loader: a failed fetch or parse keeps the code-drawn box, the
+  slot never pops empty, clones carry the `userData.library` tag like every
+  other library prop. Scales land the pieces at the colliders' own heights
+  (streetlight 4.8, signal 3.2, car 1.6, bin 1.3, bush 0.9 — the pack's native
+  proportions kept, bench_city's precedent).
+- **THE PLATE.** Poly Haven's asphalt_02 colour map (CC0, the shelf's own
+  stylised-use starting point) gives the band its grain: arc-length UVs tile
+  4 m plates evenly around the ring (the city floor's planar projection would
+  shear at the diagonals), and the material's multiplier lifts ONLY when the
+  plate lands — a failed fetch keeps the painted 0x4e5560 band exactly. The
+  normal/rough maps stay home: the band is seen at speed, colour carries the
+  read.
+- **THE COLLISION LAW.** Tall kinds (≥ 1.5 — cars, streetlights, signals) join
+  `PROP_COLLIDERS` through the existing filter; every piece ALSO joins
+  `BAND_COLLIDERS` so the chase camera's keep-off reads the SAME array that
+  paints it (painted == dodged, #9001's law) — cars as oriented slabs in their
+  tangent frame, poles and low kinds as columns. Draw-only: the sim hears zero
+  bytes, gameplay/controls/difficulty are untouched (not NPCs, #10497; not
+  prop faces, item 14 of the verdict).
+- **THE TALLY — the scene's own sources, named.** KayKit **City Builder Bits
+  1.0** (CC0-1.0, GitHub-org route, de-draco'd through `scripts/blender.sh` —
+  #8734's law): this slice's seven roadside props, beside the shelf's earlier
+  bench_city / fire_hydrant / trash pulls from the same pack. Poly Haven
+  **asphalt_02** (CC0-1.0): the band's colour plate. Kenney **Mini Skate**
+  (CC0-1.0, shelf rig): the riders. Shelf-owned: the forge `scenery/`
+  vertex-colour kit (no new license, no pull). Three index families reading
+  together — never one pack re-hued (MODELS.md's diversity rule). Shelf budget
+  ratcheted 2.6 → 2.8 MB for the seven GLBs (2,888,052 B of 2,936,012 — the
+  next pull triggers a review, not a silent second ratchet).
+- **THE HONEST GAPS, NAMED.** The shopfront legends stay code-drawn (the
+  `s.sign` branch keeps its painted faces — invented signage is a later slice's
+  job, and no real logo rides the wall); the ROAD_LAMPS row still places
+  polar (a pre-existing quirk near the east, out of this slice's scope — the
+  kit's own pieces do not); buildings were dropped from the pull set (the
+  shopfronts are code-drawn, and a building GLB would eat the shelf's last
+  48 KB); the asphalt normal/rough stay home. What the shelf does not carry —
+  crosswalks, lane arrows, manholes — stays paint, drawn to the bar.
+- **THE PROOF.** grindcheck ALL GREEN — the #10512 wire law (five kinds, the
+  radial placement, the east filter, the lane clearance, the renderer's swap
+  chain, the BAND_COLLIDERS join, the sim clean) and its runtime row (every
+  piece on the band's radial, west of the tram line, out of both lanes,
+  dodged by the camera) both stand; MUT `roadsideoff` reddens the wire row
+  (anchors 0/5, kinds 0/5) — prove-red. shelfcheck 380 pass / 0 fail at the
+  ratcheted cap. eslint clean on the touched files, build green.
 ## THE CROWD — the NPC law (#10497, the fidelity slice's look page)
 
 - **What the player should remember seeing:** a plaza that reacts — a watcher

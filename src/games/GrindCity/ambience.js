@@ -449,6 +449,55 @@ export const ROAD_LAMPS = Array.from({ length: 14 }, (_, i) => {
     return { a, r: 63.9, h: 5.6 + fr(i, 97) * 0.8 }
 }).filter(Boolean)
 
+// ── #10512 — ROADSIDE: the band's own furniture ─────────────────────────────
+// The verge kit (#8320) dresses the margin OUTSIDE the road and the street
+// wall stands past it, but the band itself wore nothing but paint between its
+// two travel lanes: no parked cars at the curb, no signals at the crossings,
+// no bins for the drivers. The shelf now carries the pieces (KayKit City
+// Builder Bits 1.0, CC0 — streetlight, trafficlight_A, car_sedan/taxi/
+// hatchback, dumpster, bush_city; de-draco'd through scripts/blender.sh,
+// #8734's law) and art.js swaps them in through the street's own loader; the
+// code-drawn boxes are the fallback until the fetch lands. Placement law:
+// every piece scales the ring's own centre line radially (ringPt × r/RROAD) —
+// the band's #8181 width law — because polar cos/sin placement lands
+// furniture up to 75 m off the band at the superellipse's diagonals
+// (|ringPt| ≈ 75 there, RROAD = 58 at the cardinals). The east arc stays
+// empty (x ≤ 50): that horizon belongs to the East District and the tram
+// corridor, the same law #8320/#8181 wrote for the wall and the lamps.
+// Traffic keeps both lanes clear: the inner lane rides r 55.8, the outer
+// 60.2, and no kind sits within 1.5 m of either (cars at the inner curb
+// 53.6, lamps and bushes at the inner shoulder 51.9–52.2, signals at the
+// outer shoulder 62.9, bins past the verge at 65.3). Pure data: one hash,
+// zero randomness; the camera's keep-off reads the SAME array (BAND_
+// COLLIDERS below) — painted == dodged, #9001's own law. Draw-only: the sim
+// hears zero bytes.
+export const ROADSIDE_KIT = (() => {
+    const kit = []
+    const tan = (a) => {   // the -s tangent's heading — the inner lane's own travel direction
+        const s = (((a / (Math.PI * 2)) % 1 + 1) % 1) * peri()
+        const p = ringPt(s), q = ringPt((s - 1 + peri()) % peri())
+        return Math.atan2(q.x - p.x, q.z - p.z)
+    }
+    const put = (kind, a, r, ry) => {
+        const u = ((a / (Math.PI * 2)) % 1 + 1) % 1
+        const p = ringPt(u * peri())
+        const x = p.x * (r / RROAD), z = p.z * (r / RROAD)
+        if (x > 50) return                       // the east arc belongs to the tram line
+        kit.push({ kind, x, z, ry, r, a })
+    }
+    // parked cars at the inner curb, the traffic's own heading
+    for (let i = 0; i < 10; i++) put('car', (i / 10) * Math.PI * 2 + (fr(i, 151) - 0.5) * 0.3, 53.6, tan((i / 10) * Math.PI * 2) + (fr(i, 153) - 0.5) * 0.12)
+    // streetlights on the inner shoulder, interleaved with the cars' gaps
+    for (let i = 0; i < 8; i++) put('streetlight', (i / 8) * Math.PI * 2 + 0.39, 52.2, tan((i / 8) * Math.PI * 2 + 0.39))
+    // bushes between them, a shade lower and greener
+    for (let i = 0; i < 12; i++) put('bush', (i / 12) * Math.PI * 2 + 0.65 + (fr(i, 157) - 0.5) * 0.2, 51.9, tan((i / 12) * Math.PI * 2 + 0.65))
+    // signals at the three outer-shoulder crossings (west of the tram line)
+    for (const a of [Math.PI / 2 + Math.PI / 16, Math.PI + Math.PI / 16, Math.PI * 1.5 - Math.PI / 16]) put('trafficlight', a, 62.9, tan(a))
+    // bins past the verge, at the street wall's foot
+    for (let i = 0; i < 5; i++) put('dumpster', (i / 5) * Math.PI * 2 + 0.9 + (fr(i, 163) - 0.5) * 0.2, 65.3, tan((i / 5) * Math.PI * 2 + 0.9))
+    return kit
+})()
+
 // ── #8320 — the far ring: skyline depth behind the first ────────────────────
 // A second, slimmer, hazier ring past the first (r 152–178, inside the city
 // floor's 180 and the sky dome's 360): the fog band does the rest. Flat
@@ -2027,6 +2076,21 @@ export const BAND_COLLIDERS = [
         const s = k.s || 1
         const y0 = k.r < 52 ? 0.02 : 0
         return { x, z, kind: k.kind, r: (BAND_FOOTPRINT[k.kind] || 0.5) * s + CAM_WALL_SLACK, y0, y1: y0 + (BAND_TOP[k.kind] || 1.5) * s }
+    }),
+    // #10512 — the roadside kit on the band: the chase camera rides the road,
+    // so the band's own furniture keeps the lens off it like the wall does —
+    // parked cars as oriented slabs in their own tangent frame (radial
+    // half-width, tangential half-length, the shopfronts' own idiom), poles
+    // and low kinds as ROAD_LAMPS's columns. Painted == dodged: these ARE the
+    // kit's placements, read straight off k.x/k.z.
+    ...ROADSIDE_KIT.map((k) => {
+        const y0 = parkHeight(k.x, k.z)
+        if (k.kind === 'car') {
+            return { x: k.x, z: k.z, rot: Math.atan2(k.z, k.x), slab: true, hx: 0.9 + CAM_WALL_SLACK, hz: 2.0 + CAM_WALL_SLACK, y0, y1: y0 + 1.6 }
+        }
+        const r = k.kind === 'streetlight' ? 0.14 : k.kind === 'trafficlight' ? 0.2 : k.kind === 'dumpster' ? 0.7 : 0.5
+        const h = k.kind === 'streetlight' ? 4.8 : k.kind === 'trafficlight' ? 3.2 : k.kind === 'dumpster' ? 1.4 : 1.0
+        return { x: k.x, z: k.z, r: r + CAM_WALL_SLACK, y0, y1: y0 + h }
     }),
 ]
 

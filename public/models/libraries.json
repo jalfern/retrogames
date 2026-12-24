@@ -92,7 +92,7 @@
       "formats": ["glb", "gltf", "fbx", "blend"],
       "physics": false,
       "pull": "GitHub IS CI-allowed: clone the pack repo (or raw.githubusercontent per file); .glb files live under each repo's addons/ tree",
-      "status": "firehydrant pulled 2026-12-17 → shelf props/fire_hydrant.glb (7.3 KB); org verified 2026-12-16 (10 public repos, LICENSE.txt per repo)"
+      "status": "firehydrant pulled 2026-12-17 → shelf props/fire_hydrant.glb (7.3 KB); seven City Builder street props pulled 2026-12-23 (#10512) → streetlight/trafficlight_A/car_sedan/car_taxi/car_hatchback/dumpster/bush_city (265.5 KB, no Draco); org verified 2026-12-16 (10 public repos, LICENSE.txt per repo)"
     },
     {
       "id": "ambientcg",
