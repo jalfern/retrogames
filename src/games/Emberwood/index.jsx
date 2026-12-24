@@ -442,6 +442,8 @@ export default function Emberwood() {
                 state: () => simState(sim),
                 heroPos: () => ({ x: sim.hero.x, y: sim.hero.y, dir: sim.hero.dir }),
                 npcs: () => sim.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, wi: n.wi, moving: n.moving, dwell: n.dwell })), // #8486 gate: the keeper's live tile
+                foes: () => sim.enemies.map(e => ({ type: e.type, x: e.x, y: e.y, hp: e.hp, dead: !!e.dead, open: e.open || 0, stagger: e.stagger || 0, mantle: e.mantle || 0, charging: e.charging || 0, rest: e.rest || 0, st: e.st || 0, lockAxis: e.lockAxis || null })), // #10671 scout: the driver's eyes on the foe — simState carries no enemies, and a player-driven fight leg cannot steer blind
+                msg: () => (sim.msg ? { text: sim.msg, t: sim.msgT } : null), // #10671 scout: the say bubble — round 27 lesson (3): state() carries no message, and a refusal line is player-visible proof
                 reset: (seed) => { const fresh = createSim(seed || 11); Object.assign(sim, fresh); rend.buildScreen(sim.screen, sim.flags, sim.cut); setMode('play'); return simState(sim) },
                 step: (n, pad) => { const p = pad || {}; for (let i = 0; i < n; i++) stepSim(sim, padToInput(p, contractPrev)); return simState(sim) },
                 goto: (id, x, y) => {
