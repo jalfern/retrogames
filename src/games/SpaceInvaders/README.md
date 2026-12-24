@@ -104,6 +104,17 @@ regenerated at **every human start** (the attract demo runs the same sim), and
 (`id: 'invaders'`) ships `reset/tick/state/canvas`; `snapshot/restore`
 omitted — the rand closure can't JSON round-trip (#391).
 
+## Screen kick (#10677)
+
+ART.md bar 5 asks for juice on impact, and the cabinet itself never shook — so
+the kick stays inside the pixel language: integer **game-pixel** offsets cycled
+from `world.tick` (SHAKE_TAB in index.jsx), applied as one translate in
+`drawWorld` so the playfield and the HUD band move as a single frame. Cannon
+death (14 ticks, amp 2), run end (10 ticks, amp 2), saucer down (8 ticks,
+amp 1); the tail half of each window kicks at half amp. Render-only decor —
+sim, seed anchors and the WITNESS pins are untouched, and replays / lite
+captures shake identically because the offset is keyed on the world tick.
+
 ## Verify
 
 ```bash
