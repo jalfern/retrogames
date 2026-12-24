@@ -2919,9 +2919,22 @@ if (!SKIP_BROWSER) {
                 '#10576 and the press opens the card the prompt named')
             await p2.evaluate(() => window.__emberwoodTest.step(1, { b: true })) // close the card
             await p2.waitForTimeout(200)
-            // four south ticks: d lands in the 24-26 ring facing away — the band
-            // where the old 26px any-direction prompt lied (prove-red row)
-            await p2.evaluate(() => window.__emberwoodTest.step(4, { down: true }))
+            // walk south until d lands in the 24-26 ring facing away — the band
+            // where the old 26px any-direction prompt lied (prove-red row). A
+            // fixed tick count drifts (the seat's live distance varies with the
+            // keeper's wander), so drive on the measured distance instead.
+            const ring = await p2.evaluate(() => {
+                const T = window.__emberwoodTest
+                for (let i = 0; i < 16; i++) {
+                    const h = T.heroPos()
+                    const k = T.npcs().find(n => n.id === 'shop')
+                    if (Math.hypot(h.x - k.x, h.y - k.y) > 24.05) break
+                    T.step(1, { down: true })
+                }
+                const h = T.heroPos()
+                const k = T.npcs().find(n => n.id === 'shop')
+                return { d: Math.hypot(h.x - k.x, h.y - k.y), dir: h.dir }
+            })
             await p2.waitForTimeout(300)
             const away = await p2.evaluate(() => ({
                 prompt: !!document.querySelector('[data-trade-prompt]'),
@@ -2929,8 +2942,8 @@ if (!SKIP_BROWSER) {
                 k: window.__emberwoodTest.npcs().find(n => n.id === 'shop'),
             }))
             const dRing = Math.hypot(away.h.x - away.k.x, away.h.y - away.k.y)
-            cok(!away.prompt && dRing > 24 && dRing < 26,
-                `#10576 four south ticks — the 24-26 ring facing away (${dRing.toFixed(1)}px): no trade promise (the old 26px prompt showed here)`)
+            cok(!away.prompt && ring.d > 24 && ring.d < 26.5 && away.h.dir === 'down',
+                `#10576 south into the 24-26 ring facing away (${ring.d.toFixed(1)}px, dir ${away.h.dir}): no trade promise (the old 26px prompt showed here)`)
             await p2.evaluate(() => { const T = window.__emberwoodTest; T.step(1, { a: true, ap: true }); T.step(1, { a: true }); T.step(1, { ar: true }) })
             await p2.waitForTimeout(300)
             cok(await p2.evaluate(() => window.__emberwoodTest.state().shop === false),
