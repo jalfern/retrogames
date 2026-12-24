@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { LINE_AHEAD_MAX } from './sim.js' // #10530 item 4 — the chain law's own cap; its own line so the slice-149 pin's braces stand (the #6045 shape)
-import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -6053,7 +6053,20 @@ export function buildCity(scene) {
         // the kits, one material set, one swap list. #9204 — the plaza line's
         // dressing joins the same walk: the cruise band's families ride the
         // same draw as the mid-ground row's.
-        const STREETLINE_DRESS = [...STREETLINE_KIT, ...PLAZA_BAND_KIT, ...PLAZA_LINE_KIT, ...PLAZA_CORRIDOR_KIT]
+        // #10866 — the mid-band's parallel curb/ledge lines: two low stone
+        // courses jointed like the plaza's own slabs, crossing the band — the
+        // fifth sheet's "parallel curb/ledge lines" on the plaza's flat. The
+        // street continues past the furniture ring instead of ending at it.
+        for (const ledge of PLAZA_MIDBAND_LEDGES) {
+            const n = Math.floor((ledge.x1 - ledge.x0) / 2.85)
+            for (let s = 0; s < n; s++) {
+                const cx = ledge.x0 + s * 2.85 + 1.35
+                const slab = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.26, 0.55), stoneMat)
+                slab.position.set(cx, groundHeightAt(cx, ledge.z) + 0.13, ledge.z)
+                g.add(slab)
+            }
+        }
+        const STREETLINE_DRESS = [...STREETLINE_KIT, ...PLAZA_BAND_KIT, ...PLAZA_LINE_KIT, ...PLAZA_CORRIDOR_KIT, ...PLAZA_MIDBAND_KIT]
         STREETLINE_DRESS.forEach((c, ci) => {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
@@ -7019,7 +7032,7 @@ export function buildFigure(look) {
     }
 }
 export function buildLife(scene) {
-    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [], lotCrowd: [], eastCrowd: [], quarryCrowd: [], terminalCrowd: [], yardsCrowd: [], yardsWalker: [] }
+    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [], lotCrowd: [], eastCrowd: [], quarryCrowd: [], terminalCrowd: [], yardsCrowd: [], yardsWalker: [], midTram: null }
     // #8320 — one figure builder for walkers and standers: same proportions,
     // same wardrobe law, same joints; only the poses differ (stepLife).
     // #9140 — the builder lives at module scope (exported buildFigure); the
@@ -7034,6 +7047,26 @@ export function buildLife(scene) {
         life.walkers.push(fig)
         pedSwaps.push({ fig, i: wi, look })
     })
+    // #10866 — the mid-band's one moving landmark: the streetcar on the chord
+    // behind the ledges. Long axis on z like the east tram (the pose's heading
+    // turns it onto the chord), harbour-blue body, cream roof, glass band,
+    // skirt and a pantograph block — code-drawn, the shelf carries no
+    // streetcar (named here, never silent).
+    const midTram = new THREE.Group()
+    const tramBody = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 4.6), new THREE.MeshStandardMaterial({ color: MIDBAND_TRAM_HUE, roughness: 0.6, metalness: 0.15 }))
+    tramBody.position.y = 1.5
+    const tramRoof = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 4.7), new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.9 }))
+    tramRoof.position.y = 2.72
+    const tramGlass = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.72, 3.7), new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.25, metalness: 0.5 }))
+    tramGlass.position.y = 1.95
+    const tramSkirt = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.42, 4.2), new THREE.MeshStandardMaterial({ color: 0x3a3a38, roughness: 0.8 }))
+    tramSkirt.position.y = 0.36
+    const tramPan = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.9), new THREE.MeshStandardMaterial({ color: 0x4a4a48, roughness: 0.7, metalness: 0.4 }))
+    tramPan.position.y = 3.05
+    midTram.add(tramBody, tramRoof, tramGlass, tramSkirt, tramPan)
+    midTram.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+    scene.add(midTram)
+    life.midTram = midTram
     // #8727 — the commons' own people on their own rounds: the same figures,
     // the same wardrobe law, the green's crowd on the green's circuits.
     COMMONS_WALKERS.forEach((w, wi) => {
@@ -7304,6 +7337,14 @@ export function stepLife(life, t, react) {
         // bands at the far parks (#8858)
         const rp = c.mesh.parent ? c.mesh.parent.position : null
         c.mesh.lookAt(rp ? rp.x : 0, c.alt, rp ? rp.z : 0)
+    }
+    // #10866 — the band's streetcar rides the same world clock (pause freezes
+    // it, like the walkers): shuttle along the chord, sway on the suspension.
+    if (life.midTram) {
+        const mp = midbandTramPose(t)
+        life.midTram.position.set(mp.x, mp.y, mp.z)
+        life.midTram.rotation.y = mp.heading
+        life.midTram.rotation.z = mp.sway
     }
     life.walkers.forEach((w, i) => {
         const p = walkerPose(i, t)

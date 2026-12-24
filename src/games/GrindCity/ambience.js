@@ -148,6 +148,12 @@ export const WALKERS = [
     { path: [[-16, 44], [16, 44]], speed: 1.3, hue: 0 },
     { path: [[44, -30], [44, -2]], speed: 1.4, hue: 3 },
     { path: [[-44, -4], [-44, 20]], speed: 1.25, hue: 1 },
+    // #10866 — the plaza's mid-band wears its street: the walker circuit, two
+    // rounds on the band's own circuits — one crossing the band's near edge
+    // east-west, one walking the band north-south over the curb lines. Same
+    // laws as the rounds above: bounds ±48, seated on parkHeight, doubling back.
+    { path: [[-10, -7.5], [-40, -7.5]], speed: 1.3, hue: 2 },
+    { path: [[-22, -5], [-22, -27]], speed: 1.15, hue: 4 },
 ]
 
 const segLen = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1])
@@ -493,6 +499,72 @@ export const PLAZA_BAND_KIT = [
     { kind: 'lamp', x: -2.6, z: -19.9, ry: 0, s: 1 },
     { kind: 'sign', x: 0.8, z: -14.8, ry: -0.4, s: 1 },
 ]
+
+// ── #10866 — THE MID-BAND WEARS THE STREET: the plaza's own street life ──────
+// The README's OPEN: between the furniture ring (rails, planters, kiosks,
+// lamps) and the skyline ring the band is bare concrete to the horizon (ticks
+// 14/700/1009) — the layer none of the four shipped surrounds slices filled.
+// The fifth sheet (environment-and-people) is the bar for exactly that band:
+// the street continuing — parallel curb/ledge lines, clustered street objects,
+// a tram crossing behind, pedestrians walking and standing near the line. This
+// is that band's fill on the plaza's own flat: two parallel low stone ledges
+// (the curb lines), three clusters of street furniture between and behind
+// them, and one moving landmark for the plaza's park grade — a streetcar
+// shuttling the chord behind the ledges. The walkers' circuit is the WALKERS
+// table's own two newest rounds (#10866 above), so the figures, the gait and
+// the camera's crowd column come free with the plaza's law.
+// Same laws as the kits around it: draw-only (the sim never imports this
+// module, #8891), seated through groundHeightAt, OFF the ridden ground (the
+// recorded flat line runs z 3..13 through x 6..-48; every anchor here sits
+// north of it at r ≤ 48.4, inside the plaza flat and clear of STREETLINE_KIT's
+// and PLAZA_BAND_KIT's shipped anchors), and low-kind only (planter 0.65,
+// bench 0.5, bin 0.92, bollard 0.89, ledge 0.26 — #9001's low-kind law keeps
+// them off every refusal set). The tram is the one moving body: it joins the
+// camera's crowd table at the live clock (crowdKeepOff below) — painted ==
+// dodged. Explicit anchors, zero randomness: the street is designed, not
+// scattered.
+export const PLAZA_MIDBAND_LEDGES = [
+    { z: -14, x0: -40, x1: -10 },
+    { z: -24, x0: -42, x1: -16 },
+]
+export const PLAZA_MIDBAND_KIT = [
+    // cluster one — between the two ledges: trough, bench, bin
+    { kind: 'planter', x: -20.0, z: -18.6, ry: 0.2, s: 1 },
+    { kind: 'bench', x: -17.4, z: -18.0, ry: Math.PI + 0.25, s: 1 },
+    { kind: 'bin', x: -22.4, z: -17.8, ry: 0, s: 1 },
+    // cluster two — on the near edge's shoulder, west of ledge one's reach
+    { kind: 'planter', x: -34.0, z: -10.6, ry: -0.2, s: 1 },
+    { kind: 'bin', x: -31.6, z: -10.2, ry: 0.2, s: 1 },
+    { kind: 'bollard', x: -36.2, z: -11.2, ry: 0, s: 1 },
+    { kind: 'bollard', x: -37.0, z: -10.4, ry: 0, s: 1 },
+    // cluster three — behind ledge two, by the tram chord's west end
+    { kind: 'planter', x: -36.0, z: -28.0, ry: 0.15, s: 1 },
+    { kind: 'bench', x: -33.4, z: -27.4, ry: Math.PI - 0.2, s: 1 },
+    { kind: 'bin', x: -38.2, z: -27.2, ry: 0, s: 1 },
+]
+// the plaza grade's one moving landmark: a streetcar on the chord behind the
+// ledges — the fifth sheet's "a tram crossing behind", at the plaza's own
+// depth. Harbour blue, the same street palette the cars and the east tram wear.
+export const MIDBAND_TRAM = { x0: -30, x1: -8, z: -32, speed: 2.2, phase: 0 }
+export const MIDBAND_TRAM_HUE = 0x3d6e7a
+
+/** Pose of the mid-band tram at world time t: triangle-wave shuttle along the
+ *  chord — the east tram's own doubling-back law — facing its travel direction,
+ *  with a slow suspension sway. Pure function of t. */
+export function midbandTramPose(t) {
+    const c = MIDBAND_TRAM
+    const L = c.x1 - c.x0
+    const u = ((t * c.speed + c.phase) % (2 * L) + 2 * L) % (2 * L)
+    const s = Math.abs(u - L)
+    const dir = u <= L ? 1 : -1
+    return {
+        x: c.x0 + s,
+        z: c.z,
+        y: 0,
+        heading: dir > 0 ? Math.PI / 2 : -Math.PI / 2,
+        sway: Math.sin(t * 2.2) * 0.015,
+    }
+}
 
 // road-side lamps: the ring road's own light line, taller than the plaza's
 export const ROAD_LAMPS = Array.from({ length: 14 }, (_, i) => {
@@ -2212,5 +2284,10 @@ export function crowdKeepOff(t) {
     for (let i = 0; i < STANDERS.length; i++) { const p = standerPose(i, t); out.push(p) }
     for (let i = 0; i < LOT_CROWD.length; i++) { const p = lotCrowdPose(i, t); out.push(p) }
     for (let i = 0; i < COMMONS_WALKERS.length; i++) { const p = commonsWalkerPose(i, t); out.push(p) }
+    // #10866 — the band's tram: three columns along its chord at the live
+    // clock, the crowd table's own law for a moving body (painted == dodged,
+    // #9001) — the sight-line walk stops before the streetcar like any column.
+    const mbTram = midbandTramPose(t)
+    for (let k = -1; k <= 1; k++) out.push({ x: mbTram.x + k * 1.4, z: mbTram.z, y: 0, heading: mbTram.heading, bob: 0, swing: 0, phase: 0 })
     return out
 }
