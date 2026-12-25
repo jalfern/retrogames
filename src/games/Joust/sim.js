@@ -98,6 +98,17 @@ function startWave(gs, w) {
     def.roster.forEach((r) => {
         gs.riders.push(spawn(gs, r.kind, r.x, -14, 0.55, false, r.delay))
     })
+    // #10982: the cabinet's egg wave — the fifth wave fields no roster, just
+    // pre-placed eggs (waves.js). They sit resting on the ledge they are
+    // placed on (y = surface - 6, a dropped egg's rest pose) and ride the
+    // same two-stage hatch a dropped egg does (#10951). Placement is SILENT:
+    // no event, no score, no popup — the cabinet does not announce the eggs
+    // either; the between-rounds letter is the only tell.
+    if (def.eggs) {
+        for (const e of def.eggs) {
+            gs.eggs.push({ kind: e.kind, x: e.x, y: e.y, fall: 0, rest: true, timer: e.hatch || CFG.eggHatch, got: false })
+        }
+    }
     gs.players.forEach((p, i) => {
         const [sx, sy] = def.spawns[i] || def.spawns[0]
         p.respawn = [sx, sy]
@@ -105,7 +116,7 @@ function startWave(gs, w) {
     })
     gs.phase = 'banner'
     gs.phaseT = CFG.banner
-    gs.events.push({ t: 'wave', wave: w, name: def.name })
+    gs.events.push({ t: 'wave', wave: w, name: def.name, letter: def.letter || 'S' })
 }
 
 function makeRider(gs, x, y, isPlayer) {

@@ -492,8 +492,8 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 
 // ------------------------------------------------ waves as data + ledger ----
 r.check('the issue asks five waves', WAVES.length === 5)
-r.check('every wave has ground, spawns and a roster', WAVES.every((w) => w.segs.some((s) => s.y === 204) && w.spawns.length >= 1 && w.roster.length >= 3))
-r.check('later waves bring the crumble and the third hand', WAVES[2].segs.some((s) => s.crumble) && WAVES[2].hands.length === 3 && WAVES[4].roster.some((s) => s.kind === 'shadow'))
+r.check('every wave has ground and spawns; waves 1-4 field a roster of 3+', WAVES.every((w) => w.segs.some((s) => s.y === 204) && w.spawns.length >= 1) && WAVES.slice(0, 4).every((w) => w.roster.length >= 3))
+r.check('later waves bring the crumble, the third hand and the Shadow Lord (wave 5 fields it through hunter eggs)', WAVES[2].segs.some((s) => s.crumble) && WAVES[2].hands.length === 3 && WAVES[4].eggs.some((e) => e.kind === 'hunter'))
 { // pit audit: every wave's pits sit inside the screen and lava is below all ground
     let ok = true
     const SCREEN_W = 256
@@ -585,6 +585,73 @@ r.check('the autopilot run is hash-for-hash deterministic', B.hash === A.hash, `
         gs.events.length = 0
     }
     r.check('eggs left by an egg-blind pilot really do hatch mid-run (the chain is live)', sawHunterFromEgg >= 1, `hatched=${sawHunterFromEgg}`)
+}
+
+// ------------------------------------ special waves: letters + the egg wave (#10982) ----
+{ // the cabinet's between-rounds letters ride the wave event, and wave 5 is
+    // the EGG wave: twelve pre-placed eggs, no roster. The staging below runs
+    // the real autopilot to wave 5, then parks an invulnerable statue on the
+    // top ledge (dx=12 from each shadow egg — one px outside the 12 px
+    // collection radius, so nothing is collected) and watches the wave run
+    // itself against the literal clock: banner 100 + the wave-5 stagger
+    // (ground 240 / crumble 400 / top 560).
+    r.check('every wave carries its cabinet letter — S for the four standard waves, E for the egg wave',
+        WAVES.every((w, i) => w.letter === (i === 4 ? 'E' : 'S')))
+    r.check('wave 5 fields twelve eggs and no roster — six bounder, four hunter, two shadow',
+        WAVES[4].roster.length === 0 && WAVES[4].eggs.length === 12 &&
+        WAVES[4].eggs.filter((e) => e.kind === 'bounder').length === 6 &&
+        WAVES[4].eggs.filter((e) => e.kind === 'hunter').length === 4 &&
+        WAVES[4].eggs.filter((e) => e.kind === 'shadow').length === 2)
+    r.check('the hatch clock is staggered by ledge — ground 240, crumble 400, top 560',
+        WAVES[4].eggs.every((e) => e.hatch === (e.y === 198 ? 240 : e.y === 144 ? 400 : e.y === 90 ? 560 : -1)))
+
+    const gs = makeGame({ players: 1 })
+    const letters = []
+    let t = 0
+    while (gs.wave < 4 && !gs.end && t < 60 * 60 * 15) {
+        step(gs, plan(gs))
+        for (const e of gs.events) if (e.t === 'wave') letters.push(e.letter)
+        gs.events.length = 0
+        t++
+    }
+    r.check('the wave event announces the letter — S four times, then E',
+        letters.length === 5 && letters.slice(0, 4).every((l) => l === 'S') && letters[4] === 'E',
+        `letters=${letters.join(',')}`)
+    r.check('wave 5 starts with twelve resting eggs on the ledge and no riders',
+        gs.wave === 4 && gs.eggs.length === 12 && gs.eggs.every((e) => e.rest) && gs.riders.length === 0,
+        `eggs=${gs.eggs.length} riders=${gs.riders.length}`)
+
+    const rd = gs.players[0].rider
+    let hatches = 0
+    let egggets = 0
+    let snap350 = null
+    let snap510 = null
+    let snap670 = null
+    for (let s = 1; s <= 700 && !gs.end; s++) {
+        // the statue: frozen, invulnerable, one px clear of every egg
+        rd.invuln = 9999
+        Object.assign(rd, { x: 128, y: 86, vx: 0, vy: 0, a: 0 })
+        step(gs, {})
+        for (const e of gs.events) {
+            if (e.t === 'hatch') hatches++
+            if (e.t === 'eggget') egggets++
+        }
+        gs.events.length = 0
+        if (s === 350) snap350 = { eggs: gs.eggs.length, hatchlings: gs.hatchlings.length, hatches }
+        if (s === 510) snap510 = { eggs: gs.eggs.length, hatches }
+        if (s === 670) snap670 = { eggs: gs.eggs.length, hatches }
+    }
+    r.check('the ground eggs crack first — six bounder eggs into six hunter hatchlings by +350',
+        snap350 && snap350.eggs === 6 && snap350.hatchlings === 6 && snap350.hatches === 6,
+        JSON.stringify(snap350))
+    r.check('the crumble-ledge eggs follow at +510 — four hunter eggs into shadow hatchlings',
+        snap510 && snap510.eggs === 2 && snap510.hatches === 10,
+        JSON.stringify(snap510))
+    r.check('the top shadow eggs EXPIRE at +670 — gone, but no hatchling (the chain caps)',
+        snap670 && snap670.eggs === 0 && snap670.hatches === 10,
+        JSON.stringify(snap670))
+    r.check('the statue collected nothing — placement and expiry are silent',
+        egggets === 0, `egggets=${egggets}`)
 }
 
 // ------------------------------------------ wave-3 ambush / look-ahead (#4182) ----

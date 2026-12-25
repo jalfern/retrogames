@@ -1,10 +1,20 @@
 // JOUST — the five waves. Terrain is DATA (segments, hands, rosters) so
 // scripts/joustcheck.mjs can audit it in plain Node before anyone draws it.
 // Ground top is y=204, lava surface y=212, screen 256x224 (the arcade frame).
+//
+// #10982 (gap 0 of #10910) — the cabinet's SPECIAL-WAVE shape: every wave
+// carries its between-rounds `letter` (S = standard, E = egg wave; the
+// cabinet's G and P letters wait on wave types this port has not built), and
+// the fifth wave is the cabinet's EGG WAVE: no roster, twelve pre-placed eggs
+// that ride the same two-stage hatch (#10951) a dropped egg does. The egg
+// kinds are the hatch's input — a bounder egg cracks into a hunter hatchling,
+// a hunter egg into the shadow hatchling — so the Shadow Lord stays reachable
+// on the egg wave even though it fields no riders of its own.
 
 export const WAVES = [
     {
         name: 'WAVE 1',
+        letter: 'S',
         segs: [
             { x0: 0, x1: 104, y: 204, kind: 'ground' },
             { x0: 152, x1: 256, y: 204, kind: 'ground' },
@@ -24,6 +34,7 @@ export const WAVES = [
     },
     {
         name: 'WAVE 2',
+        letter: 'S',
         segs: [
             { x0: 0, x1: 40, y: 204, kind: 'ground' },
             { x0: 88, x1: 168, y: 204, kind: 'ground' },
@@ -44,6 +55,7 @@ export const WAVES = [
     },
     {
         name: 'WAVE 3',
+        letter: 'S',
         segs: [
             { x0: 0, x1: 96, y: 204, kind: 'ground' },
             { x0: 160, x1: 256, y: 204, kind: 'ground' },
@@ -66,6 +78,7 @@ export const WAVES = [
     },
     {
         name: 'WAVE 4',
+        letter: 'S',
         segs: [
             { x0: 0, x1: 32, y: 204, kind: 'ground' },
             { x0: 72, x1: 184, y: 204, kind: 'ground' },
@@ -88,6 +101,7 @@ export const WAVES = [
     },
     {
         name: 'WAVE 5',
+        letter: 'E',
         segs: [
             { x0: 0, x1: 104, y: 204, kind: 'ground' },
             { x0: 152, x1: 256, y: 204, kind: 'ground' },
@@ -100,13 +114,32 @@ export const WAVES = [
             { x: 128, period: 210, phase: 70, outY: 140 },
             { x: 184, period: 210, phase: 140, outY: 140 },
         ],
-        roster: [
-            { kind: 'bounder', x: 64, delay: 60 },
-            { kind: 'bounder', x: 192, delay: 220 },
-            { kind: 'hunter', x: 48, delay: 380 },
-            { kind: 'hunter', x: 208, delay: 540 },
-            { kind: 'shadow', x: 128, delay: 760 },
-            { kind: 'shadow', x: 96, delay: 1000 },
+        // the cabinet's egg wave fields no riders — it fields EGGS (#10982).
+        // Every egg sits at y = its ledge's surface minus 6 (a dropped egg's
+        // rest pose) and rides the same two-stage hatch a dropped egg does
+        // (#10951): crack → hatchling → buzzard mount → the NEXT-stronger
+        // rider. Kinds climb with reachability — the easy ground holds
+        // bounder eggs (they crack into hunters), the risky crumble ledges
+        // hold hunter eggs (into Shadow Lords), and the top ledge's two
+        // shadow eggs are the chain's cap: nextEggKind('shadow') is null,
+        // so they expire with no rider — collect them for the chain's score
+        // or leave them to vanish. The hatch clock is staggered by ledge
+        // (ground 240 → crumble 400 → top 560) so the wave builds in stages
+        // the way the roster waves do, instead of cracking twelve at once.
+        roster: [],
+        eggs: [
+            { kind: 'bounder', x: 20, y: 198, hatch: 240 },
+            { kind: 'bounder', x: 52, y: 198, hatch: 240 },
+            { kind: 'bounder', x: 88, y: 198, hatch: 240 },
+            { kind: 'bounder', x: 164, y: 198, hatch: 240 },
+            { kind: 'bounder', x: 200, y: 198, hatch: 240 },
+            { kind: 'bounder', x: 236, y: 198, hatch: 240 },
+            { kind: 'hunter', x: 56, y: 144, hatch: 400 },
+            { kind: 'hunter', x: 84, y: 144, hatch: 400 },
+            { kind: 'hunter', x: 172, y: 144, hatch: 400 },
+            { kind: 'hunter', x: 196, y: 144, hatch: 400 },
+            { kind: 'shadow', x: 116, y: 90, hatch: 560 },
+            { kind: 'shadow', x: 140, y: 90, hatch: 560 },
         ],
         spawns: [[128, 60], [128, 84]],
     },

@@ -144,9 +144,23 @@ gates (#5200).
   touch-kills it first for chain points. Lava and crumbled ledges claim
   hatchlings (no score), a buzzard whose target is gone flies off empty, and
   a live hatchling blocks the wave clear.
-- **No special waves** (#10910): the cabinet pre-places eggs on every fifth
+- ~~**No special waves** (#10910): the cabinet pre-places eggs on every fifth
   wave, shows S/G/E/P letters between rounds, and fields a pterodactyl as a
-  1000-point enemy; the port has five plain rider waves.
+  1000-point enemy~~ **PARTIALLY CLOSED by #10982**: wave 5 is now the
+  cabinet's egg wave — twelve pre-placed eggs and no roster, sitting at rest
+  on their ledges and riding the same two-stage hatch a dropped egg does
+  (#10951). The kinds climb with reachability: the easy ground holds bounder
+  eggs (they crack into hunters), the crumble ledges hold hunter eggs (into
+  Shadow Lords), and the top ledge's two shadow eggs are the chain's cap —
+  `nextEggKind('shadow')` is null, so they expire silently with no rider. The
+  hatch clock is staggered by ledge (ground 240 / crumble 400 / top 560) so
+  the wave builds in stages the way the roster waves do. Every wave now
+  carries its between-rounds letter (S×4, then E) on the wave event, and the
+  letter paints bottom-right during the banner and the clear→next-wave
+  handoff. **Remainder**: the cabinet's pterodactyl — a killable 1000-point
+  flyer — and the G/P letters, which belong to wave types this port has not
+  built; #10982 stays open for them (the #5200 split-bullet precedent is the
+  shape a remainder PR takes).
 - **The run ends at wave five** (#10911): the cabinet's schedule looped
   forever — the same shape as the open #10871 (DIG DUG).
 - **Seat 2 never mounts, and players can never joust each other** (#10914):
