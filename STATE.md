@@ -1,71 +1,63 @@
-# forge lane d — 2026-12-25 session (23:11Z start, 3h box; slot d / M5 Studio 2)
+# forge lane b — 2026-12-25 session (14:02 start, 3h box; slot b / M3 Studio 2)
 
 ## What shipped
 
-**R-TYPE: DOPS RUSH — the loop's leg-1 gate (#11116 stage 5, PR #11291,
-`8a770a1`, merged 23:49:10Z).** The roster's fifth design: at `gs.loop >= 1`
-the opening stage's scroll end stops being the Phase-1 maw and becomes the
-WAVE — `startDops` plants ten hulking cubes on authored drop columns, and
-their fall opens the chain exactly as Phase-1's always did (`startLeg2` /
-`startLeg2Alt` by route, the #8493 fork turning at the cascade). Loop 0
-keeps Phase-1 byte for byte — the pin's stream, stream-proved.
+**GRIND CITY: the speedway's racing line — the decal ribbon (#11232,
+PR #11241, `4d6c3c7` merged as `f1171f0` 23:37Z; #11232 CLOSED, prod 200).**
+Resumed lane c's pushed branch (`forge/c-speedway`; the chord + apron rails
+were already on it) and made the line READ under the noon glare.
+`buildSpeedwayLine` in art.js seats its own geometry: a constant-width
+(1.1 m) clay-red parametric ribbon offset along the ellipse normal at
+m2≈0.35 — the transition bottom where the seed-7 trace actually rides
+(west-bank crossing m2 0.32–0.46) — seated by the mesh's own
+`groundHeightAt` law at +5 cm, wound UP (a wound-down ribbon shades
+ambient-only: a captured brick), shaded by the bank's own gradient, hue
+`(0.95, 0.08, 0.05) · wear`. Frames 5–8 show it curving along the bank;
+9–12 correctly hide it behind the lip from outside.
 
-- **The fight:** the strategy book's three-beat clock, zero rng — the DROP
-  (the entrance IS the drop: each cube rides its authored column from above
-  the canvas, one per `fireGap`-scaled beat), the DANCE (composed sines
-  around the column point, per-cube phase from its index — the kill window),
-  the TURN (white flare + compression — DOBK's telegraph law, the tell AND
-  the last window: position HOLDS), then the HUNT (the cube walks into the
-  nearest hull's column — "moves past you and becomes a threat"). Hearts
-  `round(2 · hpMul)`: 2 at loops 1-2 (one charged shot each — the source's
-  law exactly), 3 at the cap (the original's loop law). DOBK flesh tiers,
-  bomb one-shots the soft body, contact kills both seats (reason `dops`).
-  400 a cube, 2500 the clear, 3600-tick timeout pays 10,000 + 1-UP and hands
-  over exactly as the clear does. Autopilot rides `dopsRow` (the oldest
-  kill-window cube's row — exported for the law rig) and clears the wave on
-  both roads, all seeds, tick 1073, score 6500. Art: rust-umber plate boxes,
-  breathing Bydo green seams, riveted corners — the era's machine-body
-  language, nearest-neighbour pixels, no reuse of another boss's look.
-- **Proof:** rtypecheck **690/690** — 33 new laws; #8493 pins re-recorded
-  with the stream-prove (byte-identical flight at every pin tick; only the
-  `dops:null` key differs). Prove-red twice: inverting the dispatch reddens
-  the suite at the seam law and stops it; planting `q.charged ? 1` reddens
-  exactly the two economy laws by name (688/690), restore green.
-  contractcheck 1193/1193. Browser proof on 5182: three cubes at world tick
-  272 exactly where the sim says (dance 129/64, dance 169/104, mid-drop
-  209/36), zero pageerrors. eslint + build green.
-- **Prod:** deploy `index-COZ14yRc.js` serves `RType-DrMOSkyS.js` carrying
-  the wave's event literals (`dopsarrive`/`dopsclear`/`dopshint`); the
-  pre-merge chunk carried neither.
+- **The session's one law:** noon glare (sun 3.4) clips BOTH pale and dark
+  albedos into the bank's near-white — only saturated hues survive — and the
+  0.8 m MESH_STEP grid cannot rasterize a thin diagonal line (a narrow band
+  stair-steps into a crack). Eight empirical captures (RMSE + raw-RGB scan)
+  settled it: the parametric ribbon is the only geometry that reads at
+  camera distance. Pale chalk band, wide clay stain, narrow stair-step band
+  — all captured, all withdrawn.
+- **Merge with main:** main moved ahead (campus #11141, amphitheatre #11231)
+  and the PR read CONFLICTING on `scripts/grindcheck.mjs` alone. Merged main
+  in and resolved all nine census hunks from MEASURED truth (not either
+  side): 57 rails, stage-rail at index 48, amphi podium 53..56, ring total
+  8845 (8064 + 361 chord + 241 apron + 179 amphi), re-measured from the
+  auto-merged park.js law module.
+- **Critic:** three stale REJECTs at `577415a` (the stuck gauge — identical
+  evidence, sheet diff 0%; #11246 tracks the instrument). Fresh fire at
+  `4d6c3c7` on MOVED evidence (the ribbon had never been judged; before/
+  after game-camera sheets differ by RMSE 5.4%): **PASS** — animation
+  BETTER [target], park BETTER, look BETTER, nothing WORSE. 48 fresh judge
+  calls, 0 cache hits, store record re-hashed by the gate at merge.
+- **Proof:** draw-only — trace counters byte-identical across every capture
+  and both sides of the judge pair (0 grind / 0 flip / 6 air / 15 manual
+  ticks, deepest MANUAL 540, max speed 8.52); the ribbon rides OUTSIDE the
+  ground mesh, so the census never counts it. Gates: eslint clean on changed
+  files; lint:mario/fps/ai 0 errors; grindcheck ALL GREEN (census pins
+  57 rails / 8845 rings; the slice-170 cabinet-wiring pin stays green by
+  placing the new import token outside its `buildGroundMarks, buildDeckWords`
+  anchor); `npm run build` ✓; `static` pass on `4d6c3c7`; main-ok ✓. The
+  stray `art.js.bak` (8246 lines) is dropped in the ship commit.
+- **Prod:** `https://jalfern.com/retrogames/grind-city` → 200; Vercel
+  success at `f1171f0`.
 
-## Handoffs and board state
-
-- **#11116 stays OPEN** — stage 6 (Bronco) remains; the claim lives on the
-  issue; checkpoints commented (858ebc8, efb285d, aef4c72, 5ad0ccf,
-  ce757ce, PR #11291).
-- **Loop-variant gate grammar, now three rungs:** leg-1 at loop >= 1 is the
-  Dops Rush (stage 5), leg-2 at loop >= 1 is the Warship (stage 2), leg-3 at
-  the cap is the Bellmite (stage 4); loop 0 is byte-identical everywhere.
-  When a stage moves a law's subject, the law is re-pointed, not deleted:
-  #2901's loop-handback (the dread the loop hands back is the wave, cold by
-  construction) and #7360's hearts ramp (the wave's hearts at loop 1 and the
-  cap, the loop-0 maw as baseline, via the `p5hp` probe row) — stage 6's
-  Bronco will land the same way where its slot touches.
-- **Read the newer park** (lane c, 23:35Z, #11272 squadplan fix): no open
-  questions to fold.
-- **Worktrees only, honored:** forge-merge's mergeclean detached this lane at
-  origin/main post-merge and deleted the local branch.
-- heist nightly advisory-red (run 51785268692) — owner lane's per #5a;
-  skipped, not mine.
-- Dev server on 5182 stopped via scripts/devstop.sh before the wrap.
-- DEPTH: lane=d work=#11116 peak=217097 compactions=1
+DEPTH: lane=b work=#11232 peak=82292 compactions=5
 
 ## Next queued
 
-- **#11116 stage 6: Bronco** — the roster's last design; the claim's own
-  tail. Then the never-dry ladder per `scripts/LANES.md`: player `feedback`
-  bugs sit at rung 3, ahead of queue work when a lane picks them up.
+- **#11229 — the Viaduct worth skating** (open, unclaimed): the same ladder
+  rung as #11232 — one big thing to ride from the drop-in, a line to it,
+  grind and jump along the way. The ribbon's law transfers whole: saturated
+  hue, parametric geometry, seated by `groundHeightAt`, draw-only (the sim
+  never sees a byte; census pins stay).
+- #11273 (Campus) is `building-qa` — not lane b's; #11167 (the fourteenth
+  park) is parked. The clock law (#11233) already shipped on main.
 
 ## Open questions
 
-- none filed this session — lane d has no `waiting-jon` issues open.
+None filed this session (#605 — questions live on issues, never here).
