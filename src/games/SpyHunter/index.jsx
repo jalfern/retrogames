@@ -1489,7 +1489,10 @@ const SpyHunterGame = () => {
             for (let i = 0; i < RACKS.length; i++) {
                 const el = h['rack' + i]
                 if (!el) continue
-                el.textContent = rackTxt[i]
+                // the label lives in its own span now (#11059): the chip's
+                // textContent must not wipe the GUN chip's heat strip
+                const lab = h['racktxt' + i]
+                if (lab) lab.textContent = rackTxt[i]
                 const on = gs.rack === i
                 // #11023: a weapon the scene refuses wears its refusal on the
                 // chip, and a dry pull flashes the chip red for a few ticks so
@@ -1502,6 +1505,15 @@ const SpyHunterGame = () => {
                 el.style.borderColor = dry ? '#f87171' : inert ? (on ? 'rgba(253,224,71,0.5)' : 'rgba(255,255,255,0.12)') : on ? '#fde047' : 'rgba(255,255,255,0.3)'
                 el.style.color = dry ? '#fecaca' : inert ? 'rgba(255,255,255,0.35)' : on ? '#fde047' : 'rgba(255,255,255,0.8)'
                 el.style.backgroundColor = on ? 'rgba(0,0,0,0.7)' : inert ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.4)'
+            }
+            // #11059: the phone's heat strip fills with the gun's heat and
+            // reddens in the last quarter, so the cold lock has a warning at
+            // phone width (desktop keeps the labeled HEAT bar above)
+            const gh = h.gunheat
+            if (gh) {
+                const hf = Math.min(1, gs.player.heat / CFG.heatMax)
+                gh.style.width = `${hf * 100}%`
+                gh.style.backgroundColor = hf >= 0.75 ? '#f87171' : '#fb923c'
             }
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) toast--
@@ -1779,9 +1791,16 @@ const SpyHunterGame = () => {
                         {RACKS.map((r, i) => (
                             <span key={r} ref={setHud('rack' + i)}
                                 onPointerDown={() => { pendingRkRef.current = i }}
-                                className="pointer-events-auto border px-1.5 py-0.5 rounded font-mono text-[9px] sm:text-[11px] font-bold cursor-pointer"
+                                className="pointer-events-auto relative overflow-hidden border px-1.5 py-0.5 rounded font-mono text-[9px] sm:text-[11px] font-bold cursor-pointer"
                                 style={{ borderColor: 'rgba(255,255,255,0.3)', color: 'rgba(255,255,255,0.8)', backgroundColor: 'rgba(0,0,0,0.4)' }}>
-                                {r.toUpperCase()}
+                                <span ref={setHud('racktxt' + i)}>{r.toUpperCase()}</span>
+                                {/* #11059: below 640 px the desktop HEAT bar is
+                                    hidden, so the GUN chip wears the heat itself:
+                                    a compact strip that fills as heat climbs and
+                                    reddens before the cold lock — the phone's own
+                                    warning, in the chip-wears-its-state language
+                                    #11023 opened. Desktop keeps the labeled bar. */}
+                                {i === 0 && <span ref={setHud('gunheat')} data-heat-strip className="sm:hidden absolute inset-x-0 bottom-0 h-[2px] bg-orange-400" style={{ width: '0%' }} />}
                             </span>
                         ))}
                     </div>
