@@ -131,6 +131,17 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
   keep the 1983 fall from the same height (`!e.isGuard`); `fallFrom` stays out
   of `stateHash`, so solver routes, replays and receipts are untouched
   (lodecheck 152/152, receipts identical).
+- **No climb audio (#11255 gap 2).** The runner's ladder work was the one
+  silent verb — the climbA/climbB paint cycle moved with no tick, while every
+  other voice was present (dig crack, refill pop, gold ping, unlock sweep).
+  — **SHIPPED (#11255 gap 2)**: the sim now pushes a `climb` event per
+  vertical ladder cell (stand↔climb, climb↔climb, hang→climb — five sites,
+  runner only; a guard's climb-out stays the step() clock's `climbOut`), and
+  the shell answers it with one dry 700 Hz square tick per rung — distinct
+  from the pit clamber (340 triangle) and the rope grab (520). Events stay
+  out of `stateHash`, so solver routes, replays and receipts are untouched;
+  horizontal ladder entry and air-catch-on-ladder are deliberately silent
+  (the original clicked on the climb, not the grab).
 - **The pay scales now (#1959).** A depth-2 grave pays 1000, depth-3 pays
   1500, and one closing brick catching two guards pays the original's double
   (trap ladder 500/1000/3000...). **CLOSED by #1991:** THE ROPE now hunts

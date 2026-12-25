@@ -227,6 +227,11 @@ const LodeRunnerLiteGame = () => {
                     if (gs.lives > 0 && !gs.end) deathBeat = { why: 'BURIED!', lives: gs.lives, t0: performance.now() }   // #2067
                 }
                 else if (e.type === 'pitClimb') audioController.playTone(340, 0.05, 'triangle', 0.05)
+                // #11255 gap 2 — the rung tick: the original clicked away as the
+                // runner climbed. One dry 700 Hz square per cell (the sim emits
+                // per vertical ladder move, ~7/s at held pace); distinct from
+                // the pit clamber (340 triangle) and the rope grab (520).
+                else if (e.type === 'climb') audioController.playTone(700, 0.03, 'square', 0.045)
                 else if (e.type === 'win') audioController.playSweep(400, 1600, 0.9, 'square', 0.09)
                 else if (e.type === 'die') audioController.playSweep(300, 40, 1.1, 'sawtooth', 0.1)
             }
