@@ -279,12 +279,18 @@ const RUNS = [
     // 0.000 — one straight shot), pours off the roof's east end (the run's only
     // air — a 38-tick flight), lands on the apron and rolls through the gate's
     // gap (z −12..−4, centred on the line's own axis) to the east bound (624 =
-    // MESH_EAST = PARK13.x1) by t≈354, then the bound sit through the last tick.
+    // MESH_EAST = PARK13.x1) by t≈358, then the bound sit through the last tick.
     // Zero tumbles, the whole run on the campus' own ground. What the run shows
     // is the card itself — the crown-worn STAGE 20/20 · CAMPUS chip and the
     // card's own tour (ROOF GRAB / POUR ×3 / ROOF ×2) ride the HUD; the mark
-    // window (markFrom 60) seats the 12 frames ON the measured feature span (the
-    // east run's own law — measured, not claimed).
+    // window (markFrom 60 — RE-CUT #11273, the seat confirmed by measurement:
+    // the pour crosses the portal — the gatehouse towers (x 614..618) flanking
+    // the gap — at ticks 289-317, z locked to −8.0, entry speed 8.37, the rider
+    // airborne over the threshold bar through the portal room; the path never
+    // moves, the additions only flank and cross it) seats the 12 frames ON the
+    // measured feature span: the climb and the roof ride (60-270), the pour and
+    // the portal crossing (300), the gate exit (330) and the bound sit
+    // (360-390) — the east run's own law, measured, not claimed.
     { id: 'campus', feature: 'THE CAMPUS — the ladder\'s thirteenth park, the gated quad', seed: 7, stream: 'campus', ticks: 760, markFrom: 60, stage: 19 },
     // #11297 — THE CREST gets its own run (the breadth law's hillside park:
     // one run in every level; the recorder carried no CREST entry until this
