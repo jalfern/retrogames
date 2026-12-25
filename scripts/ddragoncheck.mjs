@@ -5134,14 +5134,12 @@ if (MUTANT) {
             anchor: "    { triggerX: 720, spawns: [{ kind: 'bolo', side: 'right' }] },",
             plant: "    { triggerX: 720, spawns: [{ kind: 'chief', side: 'right', stick: true }] }, /* MUTANT(closer-light): the street closes on a light stickman */",
             harm: async (mod) => {
-                const gs = mod.makeGame(11122)
-                gs.waveIdx = 3; gs.waveActive = false; gs.billy.x = 740; gs.billy.y = 170
-                mod.step(gs, {}); gs.events.length = 0
-                const closer = gs.enemies.find((e) => mod.CLOSERS.includes(e.kind))
-                if (!closer) return 'HARM NAMED: no closer walks the street at all — the fourth wave never announces a man'
-                const heavy = (mod.CFG.knock.mass[closer.kind] || 0) >= 1.45 && mod.ENEMY_DEF[closer.kind].hp >= 14
+                // read the table's own closer, not CLOSERS membership: the plant
+                // swaps the man, and the harm is the WEIGHT CLASS that walks.
+                const kind = mod.WAVES[3].spawns[0].kind
+                const heavy = (mod.CFG.knock.mass[kind] || 0) >= 1.45 && mod.ENEMY_DEF[kind].hp >= 14
                 return heavy ? null
-                    : `HARM NAMED: Walnuts Street closes on ${closer.kind} — a light ${mod.ENEMY_DEF[closer.kind].hp}-HP fighter where the cabinet closes its Mission-1 on BOLO, the strongest strongman on the shelf; the arcade's first mission boss never walks the street and #11122's find stays open in the shipped game`
+                    : `HARM NAMED: Walnuts Street closes on ${kind} — a light ${mod.ENEMY_DEF[kind].hp}-HP fighter where the cabinet closes its Mission-1 on BOLO, the strongest strongman on the shelf; the arcade's first mission boss never walks the street and #11122's find stays open in the shipped game`
             },
         },
     ]
