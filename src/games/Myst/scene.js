@@ -1054,15 +1054,24 @@ function beachedWreck(g, x, z) {
   tip.rotation.z = 0.9
   tip.rotation.x = 0.4
   part(tip, 'stem', true)
+  // #11025 — face-by-face prose: the stem sections answer as `boatStem`
+  // (the first mesh, s1, is the bearing anchor the #10214 law measures);
+  // the bare `boat` plane stays the catch-all for the hull between faces.
+  for (const m of [s1, s2, s3, tip]) m.userData.spot = 'boatStem'
   // breasthook + bow filler close the bow between stem and walls
   part(mesh(new THREE.BoxGeometry(0.55, 0.3, 1.9), timber, -2.42, 0.42, 0, w), 'breasthook', true)
   part(mesh(new THREE.BoxGeometry(0.55, 0.55, 1.7), rotted, -2.45, -0.12, 0, w), 'breasthook', true)
   // stern: transom plate + sternpost raked aft (timber, not rot-black: the
   // stern end sits in shadow and the post must still read as a post)
-  part(mesh(new THREE.BoxGeometry(0.14, 0.8, 1.9), timber, 2.34, 0.2, 0, w), 'transom', true)
+  const tr = mesh(new THREE.BoxGeometry(0.14, 0.8, 1.9), timber, 2.34, 0.2, 0, w)
+  part(tr, 'transom', true)
   const sp = mesh(new THREE.BoxGeometry(0.2, 1.1, 0.24), timber, 2.48, 0.15, 0, w)
   sp.rotation.z = -0.14
   part(sp, 'sternpost', true)
+  // #11025 — the stern end answers as `boatStern` (the transom leads, so it
+  // is the bearing anchor); the sternpost rides the same spot.
+  tr.userData.spot = 'boatStern'
+  sp.userData.spot = 'boatStern'
   // gunwale: the far rail whole, the near rail broken in three
   part(mesh(new THREE.BoxGeometry(4.7, 0.13, 0.17), timber, 0, 0.6, 1.0, w), 'gunwale', true)
   part(mesh(new THREE.BoxGeometry(1.8, 0.12, 0.16), timber, -1.4, 0.36, -1.0, w), 'gunwale', true)
@@ -1070,11 +1079,15 @@ function beachedWreck(g, x, z) {
   const stub = mesh(new THREE.BoxGeometry(0.5, 0.11, 0.15), rot, -0.28, 0.3, -1.0, w)
   stub.rotation.z = 0.18
   part(stub, 'gunwale', true)
-  // five frames stand through the rot — their tops above the broken rail
+  // five frames stand through the rot — their tops above the broken rail.
+  // #11025 — the frames answer as `boatRibs`: pickable now (the first rib,
+  // rx −1.7, is the bearing anchor), still pure dressing otherwise.
   for (const rx of [-1.7, -0.85, 0, 0.85, 1.7]) {
     const rib = mesh(new THREE.TorusGeometry(0.92, 0.06, 6, 12, Math.PI), rotted, rx, -0.12, 0, w)
     rib.rotation.y = Math.PI / 2
     part(rib, 'rib', false)
+    rib.userData.noPick = false
+    rib.userData.spot = 'boatRibs'
   }
   // tholes for the oars — fittings for the rot to grip — and one knee.
   // #11025 — the pins creak on the wind law (the lower seat grips, the free
@@ -1082,8 +1095,13 @@ function beachedWreck(g, x, z) {
   // and stays still — the sway law writes rotation.z, which would tear a
   // quaternion-oriented strut's orientation apart.
   for (const tx of [-1.9, -1.1, 1.0, 1.8]) {
-    part(creak(mesh(new THREE.BoxGeometry(0.16, 0.13, 0.22), rotted, tx, 0.46, -1.0, w), 0, 0.02), 'thole', false)
-    part(creak(mesh(new THREE.BoxGeometry(0.09, 0.07, 0.24), rot, tx, 0.52, -1.0, w), 0, 0.032), 'thole', false)
+    const pinLo = creak(mesh(new THREE.BoxGeometry(0.16, 0.13, 0.22), rotted, tx, 0.46, -1.0, w), 0, 0.02)
+    const pinHi = creak(mesh(new THREE.BoxGeometry(0.09, 0.07, 0.24), rot, tx, 0.52, -1.0, w), 0, 0.032)
+    part(pinLo, 'thole', false)
+    part(pinHi, 'thole', false)
+    // #11025 — the pins answer as `boatTholes`: pickable now (the first pin,
+    // tx −1.9, is the bearing anchor), the creak sway untouched.
+    for (const p of [pinLo, pinHi]) { p.userData.noPick = false; p.userData.spot = 'boatTholes' }
   }
   part(bar(w, rotted, -0.1, -0.02, -0.75, -0.1, 0.5, 0.9, 0.05), 'knee', false)
   // the snapped mast: a stump in the rotted gap, its head splintered
