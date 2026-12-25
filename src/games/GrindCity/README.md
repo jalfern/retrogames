@@ -213,10 +213,12 @@ the park and every trick name are ours.
 - **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
   One analytic height field like every park: the first ELONGATED park — a
   rectangular sunken bowl (the pool), a flat tiled bottom, smooth poured
-  walls and a crisp coping band around the rim (the existing coping law
-  carries the grind and the stall; no new steel ships, the viaduct's
-  precedent). The springboard is a crisp lip the line launches off; nothing
-  is a prop the physics cannot read.
+  walls and a crisp coping band around the rim. The coping rim IS the park's
+  steel: the existing coping law carries the grind and the stall on a rim
+  rail instance of the park's own (no new steel CATEGORY ships — the stage
+  rail's precedent, #10939), plus one bare handrail at the head of the deep
+  end. The springboard is a crisp lip the line launches off, clear of the
+  bar; nothing is a prop the physics cannot read.
 - **Palette and light:** the hour of long shadows — a warm gold sun low in
   the WEST, and the rider skates INTO it: chalk tile and worn turquoise carry
   the bowl, rust-stained coping stone, sun-bleached deck concrete. It never

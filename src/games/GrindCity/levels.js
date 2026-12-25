@@ -86,6 +86,14 @@ export const PARKS = [
     // SECOND LEVEL in the game (the deck band rides 5.4 over the towpath).
     // Its card joins LADDER's VIADUCT branch as it lands (one entry each).
     { id: 'VIADUCT', name: 'THE VIADUCT' },
+    // THE BATHS (#11081, lane b): the twelfth park — the city's drained
+    // municipal bathhouse at its east edge, east of the viaduct. A long
+    // rectangular tank (36 × 18), flat tiled bottom, smooth poured walls and
+    // a crisp coping band at the rim: the first park whose ground goes BELOW
+    // grade, and the first ELONGATED park — the tank's long axis rides the
+    // world's east–west. Its card joins LADDER's BATHS branch as it lands
+    // (one entry each).
+    { id: 'BATHS', name: 'THE BATHS' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -155,6 +163,13 @@ export const LADDER = [
     // Its capstone is the park's own deck (the high line carries the line
     // over the missing span); the branch deepens as the viaduct's ground does.
     { park: 'VIADUCT', branch: 10, cards: [17], capstone: 17 },
+    // THE BATHS (#11081): the descent's twelfth park — the city's drained
+    // municipal bathhouse. One card hangs here — with one card, that card
+    // crowns the branch (the first-card law every prior branch rode). Its
+    // capstone is the park's own rim (the 36 m coping grind along the tank's
+    // lip carries the line, and the pour off its end drops into the tank);
+    // the branch deepens as the baths' ground does.
+    { park: 'BATHS', branch: 11, cards: [18], capstone: 18 },
 ]
 
 export const STAGES = [
@@ -577,6 +592,35 @@ export const STAGES = [
             { id: 'railGrab', name: 'THE LONG RIDE WEST · RAIL GRAB', short: 'WEST GRAB', pts: 3200 },
             { id: 'rev3',     name: 'THREE POURS · 3 REVERTS',        short: 'POUR ×3',   pts: 3800 },
             { id: 'mega2',    name: 'TWO DROPS DOWN · 2 MEGA AIRS',   short: 'DROP MEGA ×2', pts: 4600 },
+        ],
+    },
+    {
+        // #11081 — THE BATHS LINE: the ladder's twelfth park and its capstone
+        // card — the city's drained municipal bathhouse at its east edge. The
+        // park's own ground is the drop-in: the seat rides the concourse's
+        // flat on the tank's north-lip apron, the roll east lands on the rim
+        // rail's start, and the 36 m coping grind along the lip IS the line —
+        // the pour off its east end drops the rider into the tank (or back
+        // onto the concourse), the springboard's lip over the deep end feeding
+        // the air counter. The objectives REUSE established ids (the
+        // OBJ_TARGETS table stays pinned — no new gate ships with a new
+        // park): the grab rides the park's own rim steel (the stage rail's
+        // own precedent, #10939 — the baths DO add steel of its own, two
+        // rails under the existing coping/rail laws), rev3 is the tank's own
+        // lip pours (the established geography-free counter), and mega2 is
+        // the park's own launches — the rim-end pour and the springboard's
+        // lip feed the geography-free counter. The clock keeps descending
+        // (20 — the ladder runs 65/60/55/50/45/40/35/30/28/26/24/22/20).
+        park: 'the-baths',
+        capstone: true,
+        name: 'THE BATHS LINE',
+        short: 'BATHS',
+        time: 20,
+        blurb: 'THE DRAINED TANK — ride the rim, drop in, pop the springboard',
+        objs: [
+            { id: 'railGrab', name: 'HOLD THE RIM · RAIL GRAB',       short: 'RIM GRAB',   pts: 3400 },
+            { id: 'rev3',     name: 'THREE LIP POURS · 3 REVERTS',    short: 'LIP ×3',     pts: 4000 },
+            { id: 'mega2',    name: 'SPRINGBOARD LAUNCHES · 2 MEGA AIRS', short: 'SPRING ×2', pts: 4800 },
         ],
     },
 ]

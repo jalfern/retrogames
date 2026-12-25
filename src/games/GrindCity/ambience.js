@@ -1857,7 +1857,75 @@ export const VIAD_LOOK = {
     hemiSky: 0xcfd4d6, hemiGround: 0x8e9193, hemiIntensity: 1.3,
 }
 
-// #10939 — THE AMPHITHEATRE KIT: the theatre's furniture on the apron's
+// #11081 — THE BATHS's look: the hour of long shadows. Late-afternoon raking
+// light on the drained tank — a warm gold sun low in the WEST (the plaza's own
+// sun, a step later and yellower: the plaza wears the sunset's amber, the
+// baths wear the afternoon's gold while the sky above is STILL pale blue), and
+// the rider skates INTO it — every shadow in the bowl points east. The palette
+// is the baths' own: chalk-white tile, worn turquoise, sun-bleached deck
+// concrete, rust-stained coping stone. It never wears the viaduct's overcast
+// white (the baths' sky HAS a sun, with a direction and shadows that point),
+// the speedway's bleached CLEAR noon, the amphitheatre's dusk or the crest's
+// cool morning (the sameness test, ART.md Rule 3) — nor the plaza's sunset
+// amber: this hour is a step earlier, the gold not yet orange.
+export const BATHS_LOOK = {
+    key: 'baths',
+    parkKey: 'the-baths',           // the stage field #11081 sets to bind
+    sky: [
+        [0, '#a3b8c8'],                 // late-afternoon zenith — pale tin blue, still daylight
+        [0.5, '#c6cec9'],               // the middle sky, thinning warm
+        [0.8, '#e6d8b4'],               // the band above the horizon, gold gathering
+        [1, '#f2e0a8'],                 // horizon — the low sun's own pale-gold band
+    ],
+    sunSkyCol: '#ffd98a',               // the disc — low and YELLOW-gold (the plaza's is amber-orange)
+    glowTint: 0xffe2a8,
+    fog: { color: 0xe8dab6, near: 55, far: 210 },   // the hour's warm haze — the long tank stays
+                                                   // readable end to end (the viaduct closed to 160;
+                                                   // the baths holds the farthest view of the hour)
+    envIntensity: 1.0,                 // the raking gold strikes; the bowl's walls hold their own shade
+    // the baths footprint (x 528–576, z −48..48 — east of the viaduct, the
+    // world's new east edge; mirrors PARK12)
+    footprint: { x0: 528, x1: 576, z0: -48, z1: 48 },
+    // sun-bleached deck chalk: the tank's apron and the bowl's tile share one
+    // family — the bleached concrete the raking light combs. The pool's own
+    // tile pour, its lane stripes and its board read over it (concreteColor's
+    // own structure law + surfaces' baths language). The depth/slope/mottle
+    // laws still ride on top, so the bowl darkens cool through the y law like
+    // every pour. Draw-only — zero sim bytes.
+    concrete: { r: 0.87, g: 0.85, b: 0.78 },
+    // the raking light: a yellow-gold sun one step under the plaza's golden
+    // hour (the bowl holds its own shade; the strike is oblique, not overhead),
+    // the pale tin sky above, the warm tile bounce below — the baths' signature.
+    sunTint: 0xffd494, sunIntensity: 2.7,
+    hemiSky: 0xc8d4dc, hemiGround: 0xb8ac90, hemiIntensity: 1.2,
+}
+
+// #11081 — THE BATHS KIT: the tank's furniture on the apron's flat. One
+// diving tower stands over the deep end's apron (the bathhouse's own —
+// platform, rail and ladder, structure in the raking light, never LIT: the
+// hour is late afternoon, not the theatre's dusk), two lamp standards hold
+// the apron's corners dark, and the entry banner marks the seat's approach.
+// Same laws as AMPH_KIT: anchors sit on flat apron (park12Height 0 at every
+// anchor — the pool's rectangle ends at z ±9 and every anchor stands outside
+// it; the tower stands 5 m north of the rim rail's line) clear of every ridden
+// surface — the pool, its rim rail, the deep bar, the springboard and the
+// seat; one hash, zero randomness; the sim never imports it, so nothing here
+// can touch a rule.
+const BATHS_ANCHORS = [
+    // the diving tower — the deep end's apron, north of the rim rail
+    { kind: 'tower', x: 566, z: -14 },
+    // the lamp standards — the apron's corners, dark at this hour
+    { kind: 'lamp', x: 536, z: -13 },
+    { kind: 'lamp', x: 560, z: 13 },
+    // the entry banner — the seat's approach, west of the tank
+    { kind: 'sign', x: 531, z: -12.5 },
+]
+export const BATHS_KIT = BATHS_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 290) * Math.PI * 2,
+    s: 0.9 + fr(i, 291) * 0.25,
+    hue: Math.floor(fr(i, 292) * 3) % 3,
+}))
 // flat. Four light masts ring the bowl (two at the stage's wings, two
 // north and south of the rim — LIT at dusk, the heads warm against the
 // cooling sky), two entry banners flank the stage's corners, and four

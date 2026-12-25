@@ -25,11 +25,11 @@
 // so a district's palette tints the texture's own speckle and joints with
 // it: brick reads brick, not red concrete.
 
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, SPEEDWAY_LOOK, AMPH_LOOK, COMMONS_WALKERS } from './ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, SPEEDWAY_LOOK, AMPH_LOOK, BATHS_LOOK, COMMONS_WALKERS } from './ambience.js'
 import {
     RAILS, railClosest,
     SPOT, LEDGE_Y, LEDGE4, SHELF3, DECK5, CURB5, BANK2, BERM4, MOUND5, RAMP5,
-    WESTBANK1, DROPIN1, QUARTER1, APRON1,
+    WESTBANK1, DROPIN1, QUARTER1, APRON1, POOL12, SPRING12,
 } from './park.js'
 
 // The ground hash — art.js's n2, single-sourced here so the law module and
@@ -59,11 +59,14 @@ const ss = (a, b, x) => {
 // seam (#10921) the same once more: the seam vertex at x = 384 stands on the
 // oval's chalk, never on the crest's street stone — and the amphitheatre
 // seam (#10939) the same again: the seam vertex at x = 432 stands on the
-// theatre's sandstone, never on the oval's chalk. West of the East
-// District, beyond the footprints' z bounds, or past the amphitheatre's east
+// theatre's sandstone, never on the oval's chalk — and the baths seam (#11081)
+// the same once more: the seam vertex at x = 528 stands on the tank's chalk,
+// never on the viaduct's tarmac. West of the East
+// District, beyond the footprints' z bounds, or past the baths' east
 // edge is the plaza's own ground — the default language, byte-identical to
 // what it was before.
 export function districtAt(x, z) {
+    if (x >= BATHS_LOOK.footprint.x0 && x < BATHS_LOOK.footprint.x1 && z > BATHS_LOOK.footprint.z0 && z < BATHS_LOOK.footprint.z1) return 'baths'
     if (x >= AMPH_LOOK.footprint.x0 && x < AMPH_LOOK.footprint.x1 && z > AMPH_LOOK.footprint.z0 && z < AMPH_LOOK.footprint.z1) return 'amphitheatre'
     if (x >= SPEEDWAY_LOOK.footprint.x0 && x < SPEEDWAY_LOOK.footprint.x1 && z > SPEEDWAY_LOOK.footprint.z0 && z < SPEEDWAY_LOOK.footprint.z1) return 'speedway'
     if (x >= CREST_LOOK.footprint.x0 && x < CREST_LOOK.footprint.x1 && z > CREST_LOOK.footprint.z0 && z < CREST_LOOK.footprint.z1) return 'crest'
@@ -302,6 +305,62 @@ function amphLaw(x, z, rgb) {
     if (agg < 0.1) { const a = (0.1 - agg) * 1.0; rgb.r *= 1 - a * 0.06; rgb.g *= 1 - a * 0.06; rgb.b *= 1 - a * 0.05 }
 }
 
+// ── THE BATHS — the drained tank's own language (#11081) ─────────────────
+// A municipal pool that ran water once and stands drained: the floor's tile
+// grout on a 1.6 m grid (the plaza's joint idiom, one row per line — the
+// grid is 0.8 m, so every joint doubles a mesh row and none aliases), the
+// faded turquoise lane stripes running the tank's length, the cove's damp
+// bleed where the 2.5 m pour meets the floor, and the springboard's scuffed
+// enamel. Every vein keys off the park's OWN geometry (POOL12, SPRING12) so
+// the law moves with the pool; broad strokes only (#3233's law — the stripes
+// are 1.2 m wide over a 0.8 m grid). The apron keeps its base pour: the
+// tank's language IS the tank.
+const BATHS_LANE_HW = 0.6           // half-width of a lane stripe (1.2 m over the 0.8 m grid)
+function bathsLaw(x, z, rgb) {
+    // the tile grout — one darkened vertex row per 1.6 m line, inside the
+    // pool's rectangle only (the apron's chalk has no grout): cool and
+    // slightly darker, the way wet grout reads in shade
+    if (x > POOL12.x0 && x < POOL12.x1 && z > POOL12.z0 && z < POOL12.z1) {
+        const gx = Math.abs((x - POOL12.x0) % 1.6 - 0.8)
+        const gz = Math.abs((z - POOL12.z0) % 1.6 - 0.8)
+        if (gx < 0.41 || gz < 0.41) { rgb.r *= 0.90; rgb.g *= 0.91; rgb.b *= 0.93 }
+        // the lane stripes — five faded turquoise bands at the lane centers
+        // (z = −7.2, −3.6, 0, 3.6, 7.2), worn unevenly along the run by the
+        // ground hash: the paint's own chalky fade where a thousand wet feet
+        // scrubbed it, strongest mid-tank where the lanes were drawn
+        const lanePhase = Math.abs(((z + 9) % 3.6) - 1.8)      // 0 at a lane center
+        if (lanePhase < BATHS_LANE_HW) {
+            const wear = 0.35 + h2(Math.round(x * 1.2) + 173, Math.round(z * 5) + 9) * 0.45
+            const t = (1 - lanePhase / BATHS_LANE_HW) * wear
+            rgb.r = rgb.r * (1 - t) + 0.30 * t
+            rgb.g = rgb.g * (1 - t) + 0.58 * t
+            rgb.b = rgb.b * (1 - t) + 0.60 * t
+        }
+    }
+    // the cove's damp bleed — a darker, wetter halo at the wall-to-floor seam
+    // where the tank's pour meets its floor: every side of the rectangle,
+    // the deep end's halo strongest (the board's spray once fell there)
+    const dCove = Math.min(x - POOL12.x0, POOL12.x1 - x, z - POOL12.z0, POOL12.z1 - z)
+    if (dCove > 0 && dCove < 1.6) {
+        const k = 1 - dCove / 1.6
+        const bleed = 0.20 + h2(Math.round(x * 2) - 131, Math.round(z * 2) + 77) * 0.10
+        rgb.r *= 1 - bleed * k * 0.45
+        rgb.g *= 1 - bleed * k * 0.40
+        rgb.b *= 1 - bleed * k * 0.36
+        if (x > POOL12.x1 - 6) { rgb.r *= 1 - bleed * k * 0.2; rgb.b *= 1 - bleed * k * 0.18 }
+    }
+    // the springboard's scuffed enamel — the board's launch bands wear pale
+    // where the feet planted them: a chalky bloom over the board's own paint
+    // (concreteColor sets the base enamel; this ages it, the law's own order)
+    const bd = Math.min(1, Math.min(x - SPRING12.x0, SPRING12.x1 - x, z - SPRING12.z0, SPRING12.z1 - z) / 0.3)
+    if (bd > 0) {
+        const scuff = 0.16 + h2(Math.round(x * 3) + 59, Math.round(z * 3) + 23) * 0.12
+        rgb.r = rgb.r + (0.84 - rgb.r) * scuff * bd
+        rgb.g = rgb.g + (0.80 - rgb.g) * scuff * bd
+        rgb.b = rgb.b + (0.70 - rgb.b) * scuff * bd
+    }
+}
+
 // ── the transition stain (#8840 item 2) — every district, terminal never ─
 // The arc under a coping's crest is the one every landing walks: the
 // transition face (sloped ground within reach of a coping, below its
@@ -463,6 +522,7 @@ export function surfaceLaw(x, z, y, slope, rgb) {
     else if (key === 'crest') crestLaw(x, z, rgb)
     else if (key === 'speedway') speedLaw(x, z, rgb)
     else if (key === 'amphitheatre') amphLaw(x, z, rgb)
+    else if (key === 'baths') bathsLaw(x, z, rgb)
     featureLaw(x, z, y, slope, rgb)
     transitionStain(x, z, y, slope, rgb)
     return rgb
@@ -494,6 +554,10 @@ export const STEEL_FINISH = {
     crest:    { bar: { color: 0x8a9298, roughness: 0.42, metalness: 0.60 }, coping: { color: 0x79828a, roughness: 0.46, metalness: 0.55 }, cap: 0xcfd6d2 },
     speedway: { bar: { color: 0xd9d5c7, roughness: 0.58, metalness: 0.18 }, coping: { color: 0xc7c3b3, roughness: 0.60, metalness: 0.15 }, cap: 0x9fc8bc },
     amphitheatre: { bar: { color: 0xa8703c, roughness: 0.48, metalness: 0.42 }, coping: { color: 0x96622f, roughness: 0.52, metalness: 0.38 }, cap: 0xd98a6a },
+    // #11081 — the baths' steel: waterworks galvanized over rust-stained
+    // coping stone (the tank's own weathering — the rim rail's kind 'coping'
+    // reads as pale stone gone rust at the joints), the cap the low gold sun
+    baths:      { bar: { color: 0x8a9490, roughness: 0.45, metalness: 0.55 }, coping: { color: 0xb0a184, roughness: 0.62, metalness: 0.20 }, cap: 0xe6c473 },
 }
 
 // steelFor — the finish table's entry for a rail: its district's bar/coping

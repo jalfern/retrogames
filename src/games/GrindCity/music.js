@@ -125,6 +125,19 @@ export const PARK_BEDS = {
         bassD: 0.3, bassG: 0.046, bassType: 'sine',
         riffD: 0.18, riffG: 0.021, riffType: 'triangle',
     },
+    // The drained tank in gold light: F minor, the bass a dry lane-rhythm
+    // pulse (every fourth step — the lane lines' own beat) under even hats,
+    // the riff a sparse descending drip high over the bowl (the empty tank's
+    // ring — each note decaying into the next the way an empty pool carries
+    // sound). No wash: the tank is drained, the hour dry gold, not the
+    // viaduct's wet white — the bass is drier, the riff rings longer.
+    'the-baths': {
+        bass: { 0: 87.31, 4: 87.31, 8: 103.83, 12: 77.78 },
+        riff: { 3: 523.25, 7: 415.30, 11: 349.23, 15: 311.13 },
+        hats: 'even', hatD: 0.022, hatG: 0.008,
+        bassD: 0.2, bassG: 0.045, bassType: 'sine',
+        riffD: 0.24, riffG: 0.018, riffType: 'sine',
+    },
 }
 
 // Voices for eighth-note index i (any integer — wraps into the bar), in the
