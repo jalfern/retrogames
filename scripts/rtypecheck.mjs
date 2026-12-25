@@ -4543,8 +4543,12 @@ if (MUTANT) {
         },
         {
             name: 'cargo-blind',
-            anchor: "if (e.kind === 'bitpod') releaseBits(gs, e) // #2835: the cargo breaks loose",
-            plant: "if (false && e.kind === 'bitpod') releaseBits(gs, e) /* MUTANT(cargo-blind): carriers die empty */",
+            // #11116: the anchor rides the shot-death site's own indent — the
+            // bare comment is a prefix of the explosion site's "here too" line
+            // (#8854), and replace() took that one first: invalid plant, the
+            // --mutant run died here and never reached the plants below.
+            anchor: "                    if (e.kind === 'bitpod') releaseBits(gs, e) // #2835: the cargo breaks loose",
+            plant: "                    if (false && e.kind === 'bitpod') releaseBits(gs, e) /* MUTANT(cargo-blind): carriers die empty */",
             harm: async (mod) => {
                 const gs = mod.makeGame(3)
                 gs.ship.inv = 999999
