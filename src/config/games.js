@@ -644,7 +644,7 @@ export const GAMES = [
     },
     {
         path: '/ten-deep',
-        pad: { layout: 'dpad', buttons: [{ label: 'F', code: 'KeyF' }], analog: false, reason: 'turn-based battle — the arrows pick the target; B is mode-aware (padB in the sim): DESCEND/LEAVE/DRINK/fire-or-GUARD · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', buttons: [{ label: 'F', code: 'KeyF' }], aLabel: 'USE', analog: false, reason: 'turn-based battle — the arrows pick the target; A is mode-aware (padA in the sim): ATTACK/ACCEPT/OPEN/BUY/ENTER/USE — never the arcade FIRE default (#11092) · B is mode-aware (padB in the sim): DESCEND/LEAVE/DRINK/fire-or-GUARD · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'adventure',
         added: '2026-10-26',

@@ -58,6 +58,25 @@ export const padB = (st, dmgId) => {
     return { label: 'DRINK', code: 'KeyP' }
 }
 
+// #11092 — the A face's mode verb, the A-side of #1275's law: the chip must
+// carry what the A key actually performs, never the arcade default FIRE (which
+// fires nothing here). Mirrors the Space handler's own branches in index.jsx
+// exactly: battle → ATTACK; bench open → ACCEPT; building → OPEN on the
+// creation bench, BUY elsewhere; street → ENTER at a door tile, USE off one
+// (the resting verb); corridor → USE (stairs, spring, throne). Pure — one
+// walk in, one label out, no step consumed — so tendeepcheck pins every case
+// without a browser; the chip render is graded in tendeepplay.
+export const padA = (st) => {
+    if (st.mode === 'combat') return 'ATTACK'
+    if (st.mode !== 'town') return 'USE'
+    const t = st.town
+    if (t.b) {
+        if (t.b === 'T' && t.cand) return 'ACCEPT'
+        return SERVICES[t.b]?.[t.svc]?.id === 'create' ? 'OPEN' : 'BUY'
+    }
+    return rimDoorAt(t.tx, t.ty) ? 'ENTER' : 'USE'
+}
+
 // the founding six — every one now a person on paper: race, class, alignment,
 // affinity. The spellbook is whatever the class ladder has unlocked at their
 // level; the preset company starts as the stage-1/2 roster grew it.
