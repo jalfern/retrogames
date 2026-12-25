@@ -5,6 +5,8 @@
 //   npm run ssxmodelcheck   (DEV_PORT overrides the port)
 
 import { launch, requireDevServer, Report } from './lib/harness.mjs'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 const URL = process.env.SSX_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/ssx?lite=1`
 const POSES = ['stand', 'tuck', 'crouch', 'air', 'grab', 'tumble',
@@ -29,12 +31,40 @@ const SETTLE = 900
 
 const chanDiff = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0)
 
+// #11135: the stick pad's verb row is DECLARED once in src/games/SSX/index.jsx
+// and rendered from that one literal (data-ssx-trick={code}). Derive the
+// expected set from the declaration so the next verb join cannot stale these
+// legs silently the way #10692's PUNCH staled them at 5 chips — the DOM is
+// checked against the source, and a declaration the check cannot read fails
+// loud (exit 2), never passes.
+// (import.meta.dirname, not `new URL` — this file shadows the global URL with
+// the dev-server address string.)
+const srcText = readFileSync(join(import.meta.dirname, '..', 'src', 'games', 'SSX', 'index.jsx'), 'utf8')
+const rowMatch = srcText.match(/\[\['JUMP', 'Space'\][^\n]*?\]\]/)
+const padCodes = rowMatch ? [...rowMatch[0].matchAll(/\['[A-Z]+', '([A-Za-z]+)'\]/g)].map((m) => m[1]) : null
+if (!padCodes || padCodes.length === 0) {
+    console.error('ssxmodelcheck: cannot derive the stick-pad verb row from src/games/SSX/index.jsx — the literal moved or changed shape; update the derivation (loud, by design).')
+    process.exit(2)
+}
+
 const r = new Report('ssxmodelcheck')
 await requireDevServer(URL)
 const browser = await launch()
 const page = await browser.newPage({ viewport: { width: 900, height: 640 } })
 let pageErrors = 0
 page.on('pageerror', () => { pageErrors++ })
+// #11135: the board rack (#11055) multiplies a board mod onto the human
+// seats, and a fresh browser's default is the rack's FIRST board — FREESTYLE
+// (top x0.96, "TURNS + TRICK LINES"). The CPU field's pace is ABSOLUTE
+// (sim.js: CFG.top * PACE[seat]), so the hero's 4% top deficit flips the
+// seed-0 tournament from champion to 2nd — 21/30, proven both on the clean
+// state and from this page's live state (none/BX/ALPINE all win, FREESTYLE
+// is the one losing strapping). The rack is a player choice; the witness
+// straps BX — "A BALANCE OF BOTH", gate 0 (rides from the first boot), top
+// x1.01, the closest strapping to the class stats this leg's premise was
+// written against. It rides the saved-pick localStorage — the same door a
+// real player's pick does (progress.js loadBoard).
+await page.addInitScript(() => { try { localStorage.setItem('ssx.board.v1', JSON.stringify('BX')) } catch { /* private mode */ } })
 await page.goto(URL, { waitUntil: 'load' })
 await page.waitForFunction(() => !!window.__ssxTest, null, { timeout: 15000 })
 
@@ -196,6 +226,12 @@ await page.evaluate(() => window.__ssxTest.setPose(null))
 const fps = await page.evaluate(() => window.__ssxTest.fps())
 r.check('six skinned riders hold a renderable frame rate (>= 8 fps under software GL)', fps >= 8, `${fps} fps`)
 
+// #11135 premise, re-recorded: the race is winnable with the hero rider
+// carrying the strap this page sets (BX, above). The leg still guards
+// balance — a sim drift that makes the field unbeatable on BX turns it red
+// again. FREESTYLE (the fresh-browser default) is the one losing strapping
+// on the default venue: a rack trade-off, recorded here so the next rotation
+// does not re-hunt it.
 const prog = await page.evaluate(() => window.__ssxTest.prognose())
 r.check('race still winnable with hero rider', String(prog).startsWith('WINNABLE'), String(prog))
 
@@ -313,8 +349,10 @@ const trBtns = await page2.evaluate(() => Array.from(document.querySelectorAll('
 // #10021 scout round 12: the STICK arm swaps the VC bar for the game-side pad,
 // so the pad itself must carry the ride verbs — registry law "codes are
 // identical across types" (#3108). TILT keeps three (its VC bar owns A/B).
-r.check('stick pad carries JUMP/BST + GRAB/FLIP/INV (FRNT retired — #894 tilt steers flips; verbs joined #10021)',
-    trBtns.join(',') === 'Space,ShiftLeft,KeyX,KeyZ,KeyV', trBtns.join(','))
+// #11135: the expected set is derived from the declared row above, not
+// hardcoded — #10692's PUNCH join staled this leg at 5 chips.
+r.check('stick pad carries JUMP/BST + GRAB/FLIP/INV/PUNCH (FRNT retired — #894 tilt steers flips; verbs joined #10021, PUNCH #10692, set derived #11135)',
+    trBtns.join(',') === padCodes.join(','), trBtns.join(','))
 
 // #894: the physical analogue stick — always-visible base + knob; x is analog
 // steer depth (through the #791 press ramp), y tilt picks body verbs.
@@ -617,8 +655,10 @@ const chipHits = await page3.evaluate(() => Array.from(document.querySelectorAll
     return `${b.dataset.ssxTrick}:${win ? (win.dataset.ssxTrick ? 'chip' : 'vc=' + win.dataset.vc) : 'none'}`
 }))
 const actzoneGone = await page3.evaluate(() => !document.querySelector('[data-vc="actzone"]'))
-r.check('stick chips are TAPPABLE — every chip wins its own hit-test, actzone retired on the arm (#10101)',
-    chipHits.length === 5 && chipHits.every((h) => h.endsWith(':chip')) && actzoneGone, chipHits.join(' '))
+// #11135: the count is derived from the declared row, not hardcoded at 5 —
+// #10692's PUNCH join made the sixth chip stale here.
+r.check('stick chips are TAPPABLE — every chip wins its own hit-test, actzone retired on the arm (#10101; count derived #11135)',
+    chipHits.length === padCodes.length && chipHits.every((h) => h.endsWith(':chip')) && actzoneGone, chipHits.join(' '))
 
 // #10135 — the landscape select column: the outer scrolls, the inner centers.
 // justify-center on an overflow-visible box clipped the header off-screen on a
