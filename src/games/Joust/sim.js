@@ -52,6 +52,13 @@ export const CFG = {
     invuln: 120,
     banner: 100,
     eggV: 1.8,
+    // #10915/Joust#0 — the cabinet's egg BOUNCES off a ledge (Mastering
+    // Joust: "an egg bounces when it hits a ledge"). eggBounce is the
+    // restitution (the fraction of the impact speed returned upward); an
+    // impact under eggBounceMin settles instead, so a point-blank drop does
+    // not jitter and every landing damps to a stop in a couple of hops.
+    eggBounce: 0.55,
+    eggBounceMin: 0.85,
     eggHatch: 240,
     hatchWait: 120, // ticks a hatchling fidgets before the buzzard comes (#10951)
     buzzV: 2.4, // px/tick the riderless buzzard descends
@@ -140,7 +147,7 @@ function startWave(gs, w) {
     // either; the between-rounds letter is the only tell.
     if (def.eggs) {
         for (const e of def.eggs) {
-            gs.eggs.push({ kind: e.kind, x: e.x, y: e.y, fall: 0, rest: true, timer: e.hatch || CFG.eggHatch, got: false })
+            gs.eggs.push({ kind: e.kind, x: e.x, y: e.y, fall: 0, rest: true, touched: true, bounces: 0, timer: e.hatch || CFG.eggHatch, got: false })
         }
     }
     gs.players.forEach((p, i) => {
@@ -413,12 +420,42 @@ export function step(gs, input = {}) {
         egg.fall = Math.min(egg.fall + 0.05, CFG.eggV)
         egg.y += egg.fall
         egg.x = wrapX(egg.x)
-        if (egg.fall >= CFG.eggV - 1e-9) {
+        if (egg.rest) {
+            // The resting bob, kept as the old law: the fall speed keeps
+            // cycling and the terminal-velocity snap puts the egg back on
+            // its surface (the #10951 hatch comment reads this shape — the
+            // egg's y at hatch time can sit below the ledge). A surface
+            // that leaves under the egg (a rider-triggered crumble) stops
+            // snapping, so the egg falls like any other.
+            if (egg.fall >= CFG.eggV - 1e-9) {
+                const g = groundTopAt(gs, egg.x)
+                if (g && egg.y + 6 >= g.y) {
+                    egg.y = g.y - 6
+                    egg.fall = 0
+                }
+            }
+        } else {
+            // #10915/Joust#0 — the cabinet's egg BOUNCES off a ledge
+            // (Mastering Joust: "an egg bounces when it hits a ledge").
+            // Contact is checked every tick of the fall (the old
+            // terminal-velocity-only gate let a short drop tunnel through
+            // the surface and pop back); the first touch sets `touched` —
+            // the +500 catch bonus is a before-it-touches-ground law — and
+            // a touch fast enough returns upward with damped restitution:
+            // the egg rises, falls back, and settles when the bounce drops
+            // under eggBounceMin.
             const g = groundTopAt(gs, egg.x)
             if (g && egg.y + 6 >= g.y) {
+                const impact = egg.fall
                 egg.y = g.y - 6
-                egg.fall = 0
-                egg.rest = true
+                egg.touched = true
+                if (impact >= CFG.eggBounceMin) {
+                    egg.fall = -impact * CFG.eggBounce
+                    egg.bounces++
+                } else {
+                    egg.fall = 0
+                    egg.rest = true
+                }
             }
         }
         if (egg.rest) {
@@ -457,7 +494,10 @@ export function step(gs, input = {}) {
                     // +500 catch bonus on top. A death or a new wave resets
                     // the chain (#10816 round 3).
                     gs.eggChain++
-                    const midair = !egg.rest
+                    // The +500 is a before-it-touches-ground law (#10915):
+                    // an egg that has bounced once has touched the ledge,
+                    // so `touched` — not `rest` — is the mid-air gate.
+                    const midair = !egg.touched
                     const pts = Math.min(gs.eggChain * CFG.eggVal, CFG.eggValMax)
                     const bonus = midair ? CFG.eggCatch : 0
                     pl.score += pts + bonus
@@ -779,7 +819,7 @@ function killRider(gs, e, cause, owner) {
     const nk = nextEggKind(e.kind)
     if (nk && cause !== 'terrain') {
         gs.eggDrops++
-        gs.eggs.push({ kind: e.kind, x: e.x, y: e.y + 6, fall: 0.6, rest: false, timer: CFG.eggHatch, got: false })
+        gs.eggs.push({ kind: e.kind, x: e.x, y: e.y + 6, fall: 0.6, rest: false, touched: false, bounces: 0, timer: CFG.eggHatch, got: false })
         gs.events.push({ t: 'eggdrop', x: e.x, y: e.y + 6, kind: e.kind })
     }
 }
