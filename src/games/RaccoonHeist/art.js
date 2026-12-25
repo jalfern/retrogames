@@ -169,14 +169,19 @@ function buildTex(key, a) {
                 const g = fbm(x / 7, y / 7, 3, 5)
                 // Grain with a roll direction: the fine grit is stretched along x (the
                 // paver pass) instead of isotropic speckle, so even the averaged field
-                // keeps a direction.
-                const grit = hash2(x * 0.9, y * 7.7, 9) * 0.25
+                // keeps a direction. Amplitude 0.14, not 0.25 (#10968): the tile is
+                // 116 texels/m and the play camera lands the ground near 35 px/m, so
+                // per-texel grit at 0.25 folds into a field of dark speckle — static,
+                // not surface. Calmer grit keeps the direction, drops the static.
+                const grit = hash2(x * 0.9, y * 7.7, 9) * 0.14
                 const crack = Math.pow(1 - Math.abs(fbm(x / 22, y / 5.5, 11) - 0.5) * 2.6, 6)
                 // Coarse patch tone so the field breaks into poured patches instead of
                 // one uniform noise — the alley reads at a glance (#5953). The amplitude
                 // is tuned to survive mipping: at chase-camera distance the fine grit
                 // averages away and only these low frequencies remain on screen (#6611).
-                const patch = (fbm(x / 46, y / 46, 31, 3) - 0.5) * 0.4
+                // 0.46, not 0.4 (#10968): with the grit calmed, the patches carry the
+                // mid-scale structure the eye wants on a poured surface.
+                const patch = (fbm(x / 46, y / 46, 31, 3) - 0.5) * 0.46
                 // Oil stains sit darker and a touch warm where the lamps catch them.
                 // Wider and deeper than the old 0.62/2.2 so the stains still read once
                 // the mip chain has averaged the grit out (#6611).
@@ -187,9 +192,13 @@ function buildTex(key, a) {
                 const sheen = (fbm(x / 120, y / 18, 29, 2) - 0.5) * 0.26
                 // The seam in relief, in the brick fix's language (#7316 gap 2): a
                 // recessed dark joint with a bevel highlight on the lit arris and a
-                // compacted halo either side — a joint, not a scratch.
+                // compacted halo either side — a joint, not a scratch. Bands widened
+                // 2/3/7 -> 4/6/14 texels (#10968): at 116 texels/m the old 2px line
+                // was ~1 screen px at play distance and folded sub-pixel, so the
+                // street showed no joint language at all; 4px is the thinnest band
+                // that survives the mip fold as a line.
                 const sd = seamAt(x, y)
-                const joint = sd < 2 ? -0.34 : sd < 3 ? 0.2 : sd < 7 ? -0.08 : 0
+                const joint = sd < 4 ? -0.36 : sd < 6 ? 0.2 : sd < 14 ? -0.09 : 0
                 // Gutter line: the channel the water runs in, parallel to the seam —
                 // darker here, so the street has an edge vocabulary instead of noise.
                 const gutter = Math.abs(sd - 46) < 9 ? (1 - Math.abs(sd - 46) / 9) * 0.16 : 0
