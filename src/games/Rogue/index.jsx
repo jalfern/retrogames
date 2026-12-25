@@ -279,6 +279,12 @@ const PHOS_CORRIDOR = '#2a9c55' // dug corridor: walkable ground, under the wall
 const PHOS_FLOOR = '#2a8a4d'    // room floor, dim — two grain variants
 const PHOS_FLOOR_B = '#217340'
 const PHOS_MEMORY = '#12402a'   // explored ground: phosphor afterglow, deepest tier
+// #11209: a whisper of haze over the void — a near-transparent tint of the
+// memory hue laid across the screen area so the frame reads as a lit tube at
+// play scale instead of a stamp in dead black. Uniform (no glyph, no position
+// in it): fog readability holds — unseen glass, not absence — and the
+// single-hue law (#5925) holds, the haze being the deepest tier's own rgb.
+const PHOS_HAZE = '18, 64, 42'
 function phosphorColor(ch, x, y, dim, blind) {
   if (ch === '@') return blind ? PHOS_FLOOR : PHOS_HERO    // blinded hero: the tube dims
   if (dim) return ch === '.' ? PHOS_MEMORY : PHOS_FLOOR_B // memory: ground sinks deepest
@@ -1105,6 +1111,9 @@ export default function RogueGame() {
         // #5272: centre the grid in the stage, not the window — the rails
         // overlay the outer --rail-w strips of a full-bleed root.
         paddingLeft: 'var(--rail-w, 0px)', paddingRight: 'var(--rail-w, 0px)',
+        // #11209: the screen area carries the phosphor haze — lit glass between
+        // the two terminal lines, so the void reads as "unseen", not "absent".
+        background: `radial-gradient(125% 135% at 50% 50%, rgba(${PHOS_HAZE},0.30) 0%, rgba(${PHOS_HAZE},0.18) 55%, rgba(${PHOS_HAZE},0.06) 100%)`,
       }}>
         <pre key={state.trapFlashTurn || 0}
              className={springCells ? 'rogue-map-jitter' : undefined}
