@@ -54,6 +54,17 @@ CUSTOM — ride the copy stack in the same slate-and-amber family as the
 steppers, and the surface answers a tap on its way out (◀ MARQUEE). A phone
 tap and a desktop key drive the same door, from the first tap to the last.
 
+The door you last went through wears the amber (#11047) — the same
+"you are here" the Custom surface's selected stepper row wears, never a
+different instrument: `border-amber-300/80` + `bg-amber-300/10` +
+`text-amber-300`, the unselected chips one step down in slate. The cue
+rides the run, not the screen visit — opening Custom and backing out
+leaves the last field's chip amber — and a cold cabinet checks COLT,
+the field any key or tap starts, exactly as the original's menu checks
+Beginner. No blink: the cursor's sim-beat pulse is reserved for the cell
+under the cursor; the marquee's answer is the steady amber, like the
+stepper row.
+
 ## The contract that keeps it honest
 
 The solver is the gate, so **the solver must not be its own referee.** That

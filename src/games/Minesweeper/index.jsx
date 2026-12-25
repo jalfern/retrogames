@@ -1398,15 +1398,28 @@ const MinesweeperGame = () => {
                         the amber label are the cabinet's own instrument language
                         (the Custom surface's steppers wear it too), so the row
                         reads as part of the panel, not a form. */}
+                    {/* #11047: the door you last went through wears the amber —
+                        the same "you are here" the Custom surface's selected
+                        stepper row wears, so the row reads as one instrument.
+                        The cue rides the RUN (setDiff at every startPlay /
+                        startCustom), not the screen visit: opening Custom and
+                        backing out leaves the last field's chip amber. A cold
+                        cabinet checks COLT — the field any key or tap starts —
+                        exactly as the original's menu checks Beginner. */}
                     <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
-                        {DOORS.map((d) => (
-                            <button key={d.code} data-door={d.code}
-                                className="pointer-events-auto select-none rounded border-2 border-slate-500/40 bg-black/40 px-3 py-1.5 font-mono text-xs font-black tracking-widest text-amber-200/90 transition-colors hover:border-amber-300/70 hover:text-amber-300 active:bg-amber-300/10"
-                                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); fireDoor(d.code) }}
-                                aria-label={`start ${d.label}`}>
-                                {d.label}
-                            </button>
-                        ))}
+                        {DOORS.map((d, di) => {
+                            const here = diffIdx === di
+                            return (
+                                <button key={d.code} data-door={d.code} data-door-here={here ? '1' : undefined}
+                                    className={`pointer-events-auto select-none rounded border-2 px-3 py-1.5 font-mono text-xs font-black tracking-widest transition-colors ${here
+                                        ? 'border-amber-300/80 bg-amber-300/10 text-amber-300'
+                                        : 'border-slate-500/40 bg-black/40 text-amber-200/90 hover:border-amber-300/70 hover:text-amber-300 active:bg-amber-300/10'}`}
+                                    onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); fireDoor(d.code) }}
+                                    aria-label={`start ${d.label}`} aria-current={here ? 'true' : undefined}>
+                                    {d.label}
+                                </button>
+                            )
+                        })}
                     </div>
                     {/* #4489 watch-in-flow — the pill rides the copy stack (a flow
                         sibling can never cross it at any viewport), with the

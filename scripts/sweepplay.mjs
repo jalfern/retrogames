@@ -1138,6 +1138,73 @@ await page.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
         `screen=${rerun.screen} planted=${rerun.planted} ${rerun.w}x${rerun.h}/${rerun.totalMines}`)
 }
 
+console.log('\nLAST-DOOR CUE — #11047: the marquee wears the door the last run went through — real keys, amber chip + data-door-here')
+{
+    // A cold cabinet (fresh load) checks COLT — the field any first key or tap
+    // takes, exactly as the original's menu checks Beginner.
+    await page.reload({ waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
+    await wait(150)
+    // The cue's proof is DOM state: exactly one chip wears data-door-here, and
+    // that chip carries the stepper row's amber (the class the look page names).
+    const cueAt = () => page.evaluate(() => ({
+        screen: window.__sweepTest.probe().screen,
+        here: Array.from(document.querySelectorAll('[data-door-here="1"]'))
+            .map((b) => ({ door: b.getAttribute('data-door'), amber: b.className.includes('border-amber-300') })),
+    }))
+    let cue = await cueAt()
+    r.check('a cold cabinet checks COLT — the door a first key or tap takes',
+        cue.screen === 'attract' && cue.here.length === 1 && cue.here[0].door === 'Digit1' && cue.here[0].amber,
+        `screen=${cue.screen} here=[${cue.here.map((h) => h.door + (h.amber ? '+amber' : '!amber'))}]`)
+
+    // A real SAPPER run: the door key, a planting dig, then the honest death —
+    // walk the cursor onto a known mine with real arrows and dig it (the first
+    // dig planted the board around itself, so every mine is now a real one).
+    await page.keyboard.press('Digit2')
+    await wait(250)
+    let sp = await probe()
+    r.check('Digit2 opens the SAPPER door from the marquee',
+        sp.screen === 'play' && sp.diff === 'SAPPER', `screen=${sp.screen} diff=${sp.diff}`)
+    await page.keyboard.press('Space') // plants the board around the cursor
+    await page.waitForFunction(() => window.__sweepTest.probe().planted, null, { timeout: 20000 })
+    const mineAt = await page.evaluate(() => {
+        const st = window.__sweepTest.probe()
+        const open = new Set(window.__sweepTest.openCells())
+        const j = window.__sweepTest.mineCells().find((c) => !open.has(c))
+        return { x: j % st.w, y: (j / st.w) | 0 }
+    })
+    let guard = 0
+    while (guard++ < 60) {
+        const c = await probe()
+        if (c.cursor.x === mineAt.x && c.cursor.y === mineAt.y) break
+        if (c.cursor.x < mineAt.x) await page.keyboard.press('ArrowRight')
+        else if (c.cursor.x > mineAt.x) await page.keyboard.press('ArrowLeft')
+        else if (c.cursor.y < mineAt.y) await page.keyboard.press('ArrowDown')
+        else if (c.cursor.y > mineAt.y) await page.keyboard.press('ArrowUp')
+    }
+    await page.keyboard.press('Space') // dig the mine — the honest death path
+    await page.waitForFunction(() => window.__sweepTest.probe().screen === 'over', null, { timeout: 6000 })
+    await wait(900) // the over screen's 800 ms key guard
+    await page.keyboard.press('Escape') // any other key walks home to the marquee
+    await wait(250)
+    cue = await cueAt()
+    r.check('the marquee comes home wearing the last door — SAPPER amber, the rest in slate',
+        cue.screen === 'attract' && cue.here.length === 1 && cue.here[0].door === 'Digit2' && cue.here[0].amber,
+        `screen=${cue.screen} here=[${cue.here.map((h) => h.door + (h.amber ? '+amber' : '!amber'))}]`)
+
+    // The cue rides the RUN, not the screen visit: opening Custom and backing
+    // out leaves the last field's chip amber (setDiff fires at the dig-in, not
+    // at the door).
+    await page.keyboard.press('KeyC')
+    await wait(200)
+    await page.keyboard.press('Escape')
+    await wait(250)
+    cue = await cueAt()
+    r.check('opening Custom and backing out leaves the cue where the run left it',
+        cue.screen === 'attract' && cue.here.length === 1 && cue.here[0].door === 'Digit2',
+        `screen=${cue.screen} here=[${cue.here.map((h) => h.door)}]`)
+}
+
 console.log('\nTOUCH DOORS — #11036: a phone page, real CDP taps — every door reachable by touch; the surface answers a tap on its way out')
 {
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
