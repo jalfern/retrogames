@@ -819,6 +819,31 @@ function botInner(st, bot) {
         return pad
     }
 
+    // #11081 — THE RIM LAW: the baths is the first park whose line rides the
+    // tank's own rim — the seat sits on the north-lip apron (530, −9) facing
+    // east, the rim rail's line runs east from 534 on the same z, and the
+    // drained bowl opens a step to the rider's right. The plaza waypoints
+    // mean nothing here (the nearest sits ~530 m west) and the generic steer
+    // below would turn the rider toward them: a U-turn off the apron and west
+    // onto the viaduct's towpath — the run would leave the park within
+    // seconds. The law: while the rider is on the baths' ground — x ≥ 528
+    // (the seam column; the baths is the world's east edge, so no other park
+    // ever reads this) — the bot holds the rim line: it aims at the lip twelve
+    // metres ahead (the heading stays east along the lip and z converges on
+    // the tank's north edge) and pushes the flat. In the air the law is
+    // silent — the lip has no launch, but the gate keeps the arc honest.
+    // Purely additive: every other choreography and every pinned line reads
+    // zero bytes of this.
+    if (st.x >= 528 && !st.air && !st.grinding && !st.manual) {
+        const err = wrap(Math.atan2(-9 - st.z, 12) - st.heading)
+        const s = Math.max(-1, Math.min(1, err * 2.6))
+        if (s > 0.12) pad.right = true
+        if (s < -0.12) pad.left = true
+        if (Math.abs(st.slope) < 0.18 && st.speed < 5) pad.b = true   // push the flat
+        bot.wasAir = st.air
+        return pad
+    }
+
     // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT, v6 rides WP_RIM)
     if (bot.i < (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP).length) {
         const w = (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP)[bot.i]

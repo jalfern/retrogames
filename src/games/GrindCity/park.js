@@ -1783,7 +1783,24 @@ export const STAGE_RAILS = [
     { id: 'stage-rail', ax: 442, ay: 0.7, az: -14, bx: 442, by: 0.7, bz: 14, kind: 'rail' },
 ]
 
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS]
+// #11081 — THE BATHS's steel: the tank's own coping line and the deep end's
+// own bar — two rail INSTANCES under the existing laws (no new steel CATEGORY;
+// the stage rail's own precedent, #10939, appended LAST so every stored
+// grind.ri index rides untouched). Coordinates are literals over the pool's
+// geometry: the rim rides the tank's north lip (z −9, the pool's edge — the
+// lip line itself reads flat 0, the pour's mouth a step south) 0.72 over the
+// concourse's flat, the plaza's latch height, the house law, kind 'coping' so
+// the stall locks tail-in over the lip; and the deep bar crosses the tank at
+// the HEAD of the deep end (x 562, where the floor's constant −3.2 runs the
+// rail's whole length — 0.72 over it, the same latch geometry every floor
+// rail proved), three and a half metres west of the springboard's launch so
+// the board's lip and the bar never share ground.
+export const BATHS_RAILS = [
+    { id: 'baths-rim', ax: 534, ay: 0.72, az: -9, bx: 570, by: 0.72, bz: -9, kind: 'coping' },
+    { id: 'baths-deep', ax: 562, ay: -2.48, az: -5, bx: 562, by: -2.48, bz: 5, kind: 'rail' },
+]
+
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS]
 
 // #10977 — THE VIADUCT: the eleventh park, east of the amphitheatre. The
 // amphitheatre's edge (480) is the seam; the park's first term (the ramp's
@@ -1839,6 +1856,39 @@ export const SPAN11 = { x0: 500, x1: 512 }
 export const PIERS11 = [494, 500, 512, 518, 524].map((c) => ({
     x0: c - 1.2, x1: c + 1.2, z0: -7, z1: 7, h: 5.4,
 }))
+
+// #11081 — THE BATHS: the twelfth park, east of the viaduct. The viaduct's
+// edge (528) is the seam; the park's first term (the pool's west wall) starts
+// 6 m east of the seam column with the smoothstep's zero grade, so the parks
+// are continuous by construction — the same law every prior park rode. The
+// baths are the city's drained municipal bathhouse at its east edge: a long
+// rectangular tank (36 × 18), flat tiled bottom, smooth poured walls, a crisp
+// coping band at the rim — and a springboard's launch lip over the deep end.
+// DRAINED: the tank is empty (no water — TIDAL RUSH owns the water); the bowl
+// you ride is the tile itself. The first park whose ground goes BELOW grade:
+// the plaza's bowl law (the negative heights ride the field and the mesh — the
+// SECRET floor's own proof) squared into architecture.
+export const PARK12 = {
+    key: 'the-baths',
+    name: 'THE BATHS',
+    x0: 528, x1: 576, z0: -48, z1: 48,
+}
+
+// THE POOL: the tank — the sunken bowl. x 534..570 (36 m, the park's long
+// axis), z −9..9 (18 m). The depth law reads the tank's own profile: a
+// shallow west shelf (2.0) ramping to the flat tiled bottom (3.2) over the
+// first 10 m, then the deep end's own floor (3.8) over the last 8..4 m. The
+// walls are the park's one smooth pour: a 2.5 m smoothstep band on every side
+// (the max grade ≈ 2.3 — under the pipe's 2.4 peak, a transition the board
+// can ride, never a trap). The rim is where the pour meets the concourse:
+// flat 0 to the lip line, then the wall — the coping band the art reads.
+export const POOL12 = { x0: 534, x1: 570, z0: -9, z1: 9, wall: 2.5, shallow: 2.0, floor: 3.2, deep: 3.8 }
+
+// THE SPRINGBOARD: the launch lip over the deep end — a crisp 0.55 rise over
+// the deep-end floor (the band's 0.6 fade IS the crisp edge), 2 × 2.2 at
+// x 565.5..567.5: the board hits it and the lip throws the rider up and back
+// across the tank. The plank's own read as terrain — the deep end's launch.
+export const SPRING12 = { x0: 565.5, x1: 567.5, z0: -1.1, z1: 1.1, rise: 0.55 }
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
  *  a different park: the mezzanine's climb and slab, the bearing wall and
@@ -2205,6 +2255,66 @@ export function park11ShadeAt(x, z) {
         s += park11Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * park11Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
+/** The baths' surface height at (x, z). The same helper laws (ss/band), a
+ *  different park: the pool's smooth poured walls down to the flat tiled
+ *  bottom, the deep end's own floor, the springboard's crisp launch lip —
+ *  everything else the flat concourse. Pure and deterministic like all
+ *  twelve fields; flat 0 at the seam column (528) — the pool's west wall
+ *  starts 6 m east of it — and flat 0 at the park's east edge (the tank ends
+ *  at 570). The first field that goes BELOW grade: the plaza's bowl's own
+ *  negative-height read (the SECRET floor's proof) squared into a tank. */
+export function park12Height(x, z) {
+    let h = 0
+    // The pool — the drained tank: the walls' smoothstep pour (zero grade at
+    // the rim line, steepening inward over the 2.5 m band — the park's one
+    // smooth pour), the depth law's profile (shallow shelf → flat bottom →
+    // deep end), the plaza's bowl's own negative heights. min() against the
+    // field — the tank is the ground's absence, and the concourse reads
+    // through everywhere the pour has not reached.
+    if (x > POOL12.x0 - 1 && x < POOL12.x1 + 1 && z > POOL12.z0 - 1 && z < POOL12.z1 + 1) {
+        const inside = ss(POOL12.x0, POOL12.x0 + POOL12.wall, x) * (1 - ss(POOL12.x1 - POOL12.wall, POOL12.x1, x)) *
+            ss(POOL12.z0, POOL12.z0 + POOL12.wall, z) * (1 - ss(POOL12.z1 - POOL12.wall, POOL12.z1, z))
+        const d = POOL12.shallow + (POOL12.floor - POOL12.shallow) * ss(POOL12.x0, POOL12.x0 + 10, x) +
+            (POOL12.deep - POOL12.floor) * ss(POOL12.x1 - 8, POOL12.x1 - 4, x)
+        h = Math.min(h, -d * inside)
+    }
+    // The springboard — the deep end's launch lip: a crisp rise over the
+    // local floor (the band's 0.6 fade IS the crisp edge), additive over the
+    // tank's own ground — the plank reads as terrain, the lip throws. The
+    // spring's own box sits wholly inside the pool, so the pour below it is
+    // always the deep end's floor when this term wakes.
+    if (x > SPRING12.x0 - 1 && x < SPRING12.x1 + 1 && z > SPRING12.z0 - 1 && z < SPRING12.z1 + 1) {
+        h += SPRING12.rise * band(x, SPRING12.x0 - 0.6, SPRING12.x0, SPRING12.x1, SPRING12.x1 + 0.6) *
+            band(z, SPRING12.z0 - 0.6, SPRING12.z0, SPRING12.z1, SPRING12.z1 + 0.6)
+    }
+    return h
+}
+
+/** The baths' gradient — park11GradAt's central-difference law on
+ *  park12Height. */
+export function park12GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park12Height(x + e, z) - park12Height(x - e, z)) / (2 * e),
+        gz: (park12Height(x, z + e) - park12Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The baths' baked shading — park11ShadeAt's curvature law on park12Height
+ *  (VISUAL ONLY, the sim never sees it): the tank ages by its own curvature,
+ *  the bowl's poured walls and crisp lip reading where the raking light pools
+ *  no colour at all. */
+export function park12ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park12Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park12Height(x, z)) / 8
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
@@ -3355,31 +3465,41 @@ export const MESH_STEP = 0.8
 // columns are added only at the far east, and the seam column at PARK10.x1
 // still reads park10Height (the amphitheatre's tiers end by 473.2, flat 0 —
 // the same height the viaduct's ramp foot pours).
-export const MESH_EAST = PARK11.x1
+// #11081 — THE BATHS extends the same law once more: MESH_EAST is the
+// WORLD's east edge (PARK12.x1), and the seam law gains its twelfth field
+// east of PARK11.x1. Every column west keeps its node heights byte-identical:
+// columns are added only at the far east, and the seam column at PARK11.x1
+// still reads park11Height (the viaduct's deck and piers end by 525.8, flat
+// 0 — the same height the baths' concourse pours; the pool's west wall
+// starts at 534, six metres east of the seam).
+export const MESH_EAST = PARK12.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
  *  east of it, the quarry's east of the district's edge, the commons' east
  *  of the quarry's, the lot's east of the commons', the terminal's east of
  *  the lot's, the yards' east of the terminal's, the crest's east of the
  *  yards', the speedway's east of the crest's, the amphitheatre's east of
- *  the speedway's. Pure and deterministic like all ten fields. */
+ *  the speedway's, the viaduct's east of the amphitheatre's, the baths' east
+ *  of the viaduct's. Pure and deterministic like all twelve fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK10.x1 ? park11Height(x, z) : x > PARK9.x1 ? park10Height(x, z) : x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK11.x1 ? park12Height(x, z) : x > PARK10.x1 ? park11Height(x, z) : x > PARK9.x1 ? park10Height(x, z) : x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
  *  second, park3GradAt third, park4GradAt fourth, park5GradAt fifth,
  *  park6GradAt sixth, park7GradAt east, park8GradAt the crest's,
- *  park9GradAt the speedway's, park10GradAt the amphitheatre's. */
+ *  park9GradAt the speedway's, park10GradAt the amphitheatre's,
+ *  park11GradAt the viaduct's, park12GradAt the baths'. */
 export function groundGradAt(x, z) {
-    return x > PARK10.x1 ? park11GradAt(x, z) : x > PARK9.x1 ? park10GradAt(x, z) : x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK11.x1 ? park12GradAt(x, z) : x > PARK10.x1 ? park11GradAt(x, z) : x > PARK9.x1 ? park10GradAt(x, z) : x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
  *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt
  *  fourth, park5ShadeAt fifth, park6ShadeAt sixth, park7ShadeAt east,
  *  park8ShadeAt the crest's, park9ShadeAt the speedway's, park10ShadeAt the
- *  amphitheatre's — the bowl ages by its own curvature. */
+ *  amphitheatre's, park11ShadeAt the viaduct's, park12ShadeAt the baths' —
+ *  the bowl ages by its own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK10.x1 ? park11ShadeAt(x, z) : x > PARK9.x1 ? park10ShadeAt(x, z) : x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK11.x1 ? park12ShadeAt(x, z) : x > PARK10.x1 ? park11ShadeAt(x, z) : x > PARK9.x1 ? park10ShadeAt(x, z) : x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -3472,6 +3592,17 @@ export const PARK10_SEAT = { x: 444, z: 0 }
 // by construction.
 export const PARK11_BOUND = PARK11.x1
 export const PARK11_SEAT = { x: 497, z: 0 }
+// #11081 — THE BATHS's gate: its own east edge is its bound, and its seat is
+// the concourse's own flat on the tank's north-lip apron (530, −9 — 2 m east
+// of the seam column, 4 m west of the rim rail's start: the pool's west wall
+// starts at 534, so no pool term reaches it, and the concourse's flat 0 is
+// the ground under it), facing +x the ride heading — the rider rolls east off
+// the apron and onto the rim rail's start: the park's hot drop-in is the rim
+// line's own pour, the 36 m coping grind along the tank's lip, and the pour
+// off its east end drops the rider into the tank (or back onto the
+// concourse). The viaduct's seat never moves: byte-identical by construction.
+export const PARK12_BOUND = PARK12.x1
+export const PARK12_SEAT = { x: 530, z: -9 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

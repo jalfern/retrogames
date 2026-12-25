@@ -288,11 +288,39 @@ export const STREAMS = {
   //       line rides clean — no ollie, so the drops pay no rise above launch
   //       (MEGA_RISE reads the apex); what the run proves is the breadth law
   //       — the park's ground, the deck line and its flights ride in front of
-  //       the critic, and the STAGE 18/18 · VIADUCT chip + the card's tour
+  //       the critic, and the STAGE 18/19 · VIADUCT chip + the card's tour
   //       (WEST GRAB / POUR ×3 / DROP MEGA ×2) ride the HUD. The mark window
   //       (markFrom 60) seats the frames ON the measured feature span: the
   //       span flight (60-90), the pocket + the cap climb (120-150), the east
   //       band ride (180-300), the pour-off launch + flight (300-360), the
   //       pour landing at the bound (390).
   viad: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBhhhhhhCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiiiiiiCCCCCCCCCBBBBBBBBBBBBBBBBBBhhhhhBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
+  // baths = #11081 THE BATHS's own run (the breadth law's twelfth park):
+  //       makeBot(0) at seed 7 on the baths stage (18), frozen headless
+  //       against the shipped sim wearing the RIM LAW (planner.js #11081:
+  //       east of the seam — x ≥ 528, on the ground, not grinding, not
+  //       manual — the bot aims at the pool's north rim line twelve metres
+  //       ahead and pushes the flat; in the air and mid-grind the law is
+  //       silent). The frozen v5 pads do NOT hold this park's line: their
+  //       plaza steering drops the rider off the rim into the drained tank
+  //       and wanders the bowl (measured: y to −3.79, the deep floor, z
+  //       crossing the rim line −9 to +9.2, the ride ending mid-tank at
+  //       x 540) — no tumble, but no rim ride either; the rim law is the
+  //       bot learning the band. Measured route, zero tumbles / grind / air:
+  //       the seat (530, −9) rolls east at the cruise floor (6.50 m/s), z
+  //       locked to the rim coping line (−9) and y locked flat (0.00, the
+  //       concourse's own tile), the whole run along the pool's north edge —
+  //       the west shelf (534), the tiled bottom (548-562), the deep end and
+  //       the springboard's lip (565-567) all pass under the rim line — to
+  //       the east bound (576 = MESH_EAST = PARK12.x1) by t≈415, then the
+  //       bound sit through the last tick. The open-loop replay reproduces
+  //       the recorded drive tick-for-tick (0 mismatches over 760). Score 0
+  //       is honest: the rim ride pays no trick — what the run proves is the
+  //       breadth law — the park's ground, the rim coping line and the east
+  //       bound ride in front of the critic, and the crown-worn STAGE 19/19 ·
+  //       BATHS chip + the card's tour (RIM GRAB / LIP ×3 / SPRING ×2) ride
+  //       the HUD. The mark window (markFrom 60) seats the frames ON the
+  //       measured feature span: the rim ride across the pool's north edge
+  //       (60-390, x 536..571).
+  baths: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
 }
