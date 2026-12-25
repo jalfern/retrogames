@@ -142,6 +142,24 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
   out of `stateHash`, so solver routes, replays and receipts are untouched;
   horizontal ladder entry and air-catch-on-ladder are deliberately silent
   (the original clicked on the climb, not the grab).
+- **Guard "sit it out" staging (#11255 gap 4).** A trapped guard was
+  furniture: the trap clock ticked in `sim.js`, but the paint stood frozen on
+  the static stand frame for the whole second and the climb-out had no beat of
+  its own — every other verb had a voice. — **SHIPPED (#11255 gap 4)**: the
+  shell now stages the wait from entity state alone (paint-time, no sim
+  change): a trapped guard rocks between stand and the grip frame on a slow
+  ~1.1 s clock (phase-offset per id, so a pair never rocks in unison), and in
+  the last 15 ticks of the clock it HOLDS the grip frame — the telegraph the
+  climb-out answers. The `climbOut` event (previously unhandled) gets a low
+  175 Hz triangle haul tick — the runner's pit clamber is 340, the rung climb
+  700, the heavier body reads lower — plus lip grit as it pulls up; the
+  attract demo gets the same grit (sound stays live-only, per `demoEvents`).
+  The body is NOT sunk into the hole: the cavity tile is exactly one cell with
+  brick beneath, so sinking would paint legs over the rock below — the dark
+  cavity already frames the body. `trapCount` was already in `stateHash`
+  (read-only here) and events stay out of the hash: lodecheck 152/152,
+  receipts identical. Gap 3 (vault variety) stays open per Jon's rule — a new
+  vault must bring a new mechanic ask, not just more cells.
 - **The pay scales now (#1959).** A depth-2 grave pays 1000, depth-3 pays
   1500, and one closing brick catching two guards pays the original's double
   (trap ladder 500/1000/3000...). **CLOSED by #1991:** THE ROPE now hunts
