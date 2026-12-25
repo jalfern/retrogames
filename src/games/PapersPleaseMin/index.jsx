@@ -2594,6 +2594,7 @@ const PapersPleaseMinGame = () => {
                     beat: search ? search.ticks : 0,
                     pin: searchPin ? { ok: searchPin.ok, witness: searchPin.witness, item: searchPin.item, ticks: searchPin.ticks } : null,
                     item: current(gs).applicant.contraband || null,
+                    idx: gs.idx, qLen: current(gs).day.queue.length, // the walk skips last-head carriers (the night would mask the bounty)
                 }),
                 // #1891 PAPER WEIGHT: the live settle offset (negative while
                 // new papers drop, 0 at rest) + the law's start value, so the
