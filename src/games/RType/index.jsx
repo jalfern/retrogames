@@ -12,7 +12,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal, snakeParts, cystParts } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawWarship, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawWarship, drawCompiler, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -264,6 +264,27 @@ export default function RType() {
             warshiphurt: () => audioController.playTone(120, 0.05, 'square', 0.09),
             warshipdie: () => { audioController.playSweep(120, 20, 1.3, 'sawtooth', 0.18); shake = Math.max(shake, 8) },
             warshiptimeout: () => { audioController.playTone(659, 0.12, 'square', 0.09); audioController.playTone(988, 0.18, 'square', 0.09, 0.12) },
+            // #11116 the Compiler — the printer's brain, where the Warship was
+            // garrison: the same machine dialect pitched sharper and higher. The
+            // arrival a stack settling into place, the lid a dry ratchet, the
+            // open a rising latch, the vent a lower breath of the same latch,
+            // the gun a dry crack, the disc a falling blip. The core's opening
+            // is the deepest tell on the board; its answer a slow pulse. The
+            // seg a segment falling; the die the longest fall; the timeout a
+            // bright latch under the 1up's arpeggio — the machine pays what it
+            // owes.
+            compilerarrive: () => { audioController.playSweep(52, 96, 1.1, 'sawtooth', 0.15); audioController.playTone(66, 0.9, 'square', 0.07); shake = Math.max(shake, 3) },
+            compilerlid: () => { audioController.playNoise(0.06, 0.05); audioController.playTone(220, 0.05, 'square', 0.05) },
+            compileropen: () => { audioController.playSweep(180, 320, 0.18, 'square', 0.06); audioController.playTone(440, 0.08, 'triangle', 0.04, 0.08) },
+            compilervent: () => { audioController.playSweep(120, 220, 0.2, 'square', 0.05); audioController.playNoise(0.06, 0.04) },
+            compilergun: () => { audioController.playTone(240, 0.04, 'square', 0.08); audioController.playNoise(0.02, 0.05) },
+            compilerdisc: () => audioController.playSweep(600, 240, 0.1, 'sine', 0.05),
+            compilercore: () => { audioController.playSweep(80, 200, 0.6, 'sawtooth', 0.12); audioController.playTone(160, 0.4, 'triangle', 0.06, 0.15); shake = Math.max(shake, 4) },
+            compilercorefire: () => { audioController.playTone(90, 0.15, 'sawtooth', 0.09); audioController.playSweep(200, 90, 0.2, 'square', 0.05) },
+            compilerhurt: () => audioController.playTone(150, 0.05, 'square', 0.09),
+            compilerseg: () => { audioController.playSweep(160, 40, 0.5, 'sawtooth', 0.14); audioController.playNoise(0.1, 0.06); shake = Math.max(shake, 5) },
+            compilerdie: () => { audioController.playSweep(140, 18, 1.4, 'sawtooth', 0.18); shake = Math.max(shake, 9) },
+            compilertimeout: () => { audioController.playTone(880, 0.12, 'square', 0.09); audioController.playTone(1174, 0.18, 'square', 0.09, 0.12) },
             // #9199 the wound beyond the gate: its rise is slower and deeper
             // than the walker's arrival — a mass waking, not a machine walking
             // in. Its rage is a fast dissonant pulse over the enrage's shape.
@@ -505,6 +526,7 @@ export default function RType() {
             if (gs.dobk) drawDobk(ctx, gs.dobk, gs.camX, gs.tick, gs.route) // #2911, #8508: the road's gate wears the wound's carapace
             if (gs.cyst) drawCyst(ctx, gs.cyst, gs.camX, gs.tick) // #11116: the cave wall — the taken road's leg-2 gate
             if (gs.warship) drawWarship(ctx, gs.warship, gs.camX, gs.tick, gs.fireMul) // #11116: the loop's gate — the fortress on both roads
+            if (gs.compiler) drawCompiler(ctx, gs.compiler, gs.camX, gs.tick, gs.fireMul) // #11116: the hidden road's escalator — the stack on leg 3 past loop 0
             for (const e of gs.enemies) {
                 if (e.kind === 'hullseg') drawSeg(ctx, e, gs.camX)
             }
@@ -844,6 +866,13 @@ export default function RType() {
                     wx: gs.warship ? Math.round(gs.warship.x - gs.camX) : -1, wHp: gs.warship ? gs.warship.hp : -1,
                     wT: gs.warship ? gs.warship.t : -1, wSpout: gs.warship ? gs.warship.spout : '-',
                     wSpoutT: gs.warship ? gs.warship.spoutT : -1, wDying: gs.warship ? gs.warship.dyingT : -9,
+                    // #11116 stage 3: the Compiler's own truth — QA legs and shots catch the lid/vent mid-cycle
+                    kx: gs.compiler ? Math.round(gs.compiler.x - gs.camX) : -1,
+                    kTop: gs.compiler ? gs.compiler.top.hp : -1, kLid: gs.compiler ? gs.compiler.top.lid : '-',
+                    kMid: gs.compiler ? gs.compiler.mid.hp : -1, kVent: gs.compiler ? gs.compiler.mid.vent : '-',
+                    kBot: gs.compiler ? gs.compiler.bottom.hp : -1,
+                    kCore: gs.compiler && gs.compiler.coreAt ? gs.compiler.coreHp : -1,
+                    kT: gs.compiler ? gs.compiler.t : -1, kDying: gs.compiler ? gs.compiler.dyingT : -9,
                     bombs: gs.bombs, blasts: gs.blasts.length, // #8854 the purse and the live bursts
                     missiles: gs.missiles.length, shots: gs.shots.length,
                     msls: gs.shots.filter((q) => q.kind === 'm').length, // #8957 the pair in flight
