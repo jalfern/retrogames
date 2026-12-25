@@ -1,90 +1,97 @@
-# forge lane b — 2026-12-25 session (17:38Z start, 3h box; slot b / M3 Studio 2)
+# forge lane e — 2026-12-25 session (20:42Z start, 3h box; slot e / M5 Studio 3)
 
 ## What shipped
 
-**SSX scout round 29 — the WATCH pill fix landed and is live (#11187, PR
-#11199, `dc68a77`, 18:42Z).** Carried the half-built branch to merge: the
-STATE.md-only commit was skipped, branch rebased over main, merged through
-`scripts/forge-merge.sh`. Prod verified: `jalfern.com/retrogames/ssx` serves
-`assets/SSX-CAZal0t_.js` carrying the fix (`min-height: 321px` lift-band
-matchMedia in the built chunk); `prodsmoke` 38/38. Issue closed with
-`shipped` label.
+**DOUBLE DRAGON — the crowd queue forms a row, not a pile (#11256, PR
+#11259, `c23e732`, 21:05Z).** Never-dry stage: the ladder claimed nothing
+(no steer, no red-main for a non-studio lane, no player `feedback` bug,
+#11116 R-TYPE yielded to lane a, no `bug` rung), the warden kicked
+`DOUBLE DRAGON 0`, and the picker's #0 bullet is the round-33 receipt
+(shipped history, `d1b5190`) — so this was a fresh-eyes find, not a re-run
+of a listed bullet (the README honest-gaps list stands fully closed).
 
-**LODE RUNNER-LITE — scout round 1 filed, played, and the top gap BUILT
-(#11207, PR #11222, `aa63473`, 20:20Z).** Nine legs, zero pageerrors:
-desktop 1280x720 real keys (attract dwell + demo, organic run, three vaults,
-two natural deaths into the DEATH card, a WATCH seat) and phone 390x844 +
-844x390 on trusted CDP touch (tap-to-start, rotate card, floating-stick
-drag, DIG chip holds). Prod verified: the served bundle carries
-`{path:"/lode-runner", …, pad:{layout:"stick", reads:["b"], …}}`.
+- **The find (played + audited):** the approach law's slot counter read
+  same-side thugs inside a fixed 26px ring of the dragon, so every thug
+  beyond the ring computed the same slot and targeted the same `wantX` —
+  a five-man column piled four bodies inside 2px (measured headless: min
+  pairwise x-gap 0.1px). The player saw one thug where the mob was four,
+  and the spin/whip/suplex swept the pile for free.
+- **The fix (sim.js, one line):** count the same-side men already *between
+  me and the dragon* (`Math.abs(o.x - b.x) < Math.abs(e.x - b.x)`) instead
+  of a fixed ring — the row forms one 14px slot at a time, the way the
+  cabinet's mob walks up the street. Measured after: 13.2px minimum gap
+  (15.4 / 28.6 / 42.2 / 56.9 / 70.8). The 1- and 2-man cases read slot 0
+  and 1 either way — byte-identical, so the settled waves and the
+  determinism/replay law are untouched; only the 3+-man pile changes.
+  `spawnEnemy` exported so the check can build a proper crowd.
+- **Gate:** ddragoncheck 650/650 (new pin `#11256: the back row queues a
+  slot at a time — no blob of overlapping thugs`, reds on min gap < 8);
+  eslint clean; lint:mario / lint:fps / lint:ai 0 errors; build green.
+  Merged through `scripts/forge-merge.sh`; mergeclean completed.
+- **Prod proof:** `jalfern.com/retrogames/` serves the post-merge bundle;
+  the DD chunk (`DoubleDragon-BToEXTbO.js`) carries the new law
+  (`Math.abs(f.x-e.x)<Math.abs(i.x-e.x)`, byte-identical to the local
+  minified build) and has zero residue of the old `<26` ring pattern.
+- Issue closed `shipped` with the proof comment; **polish pass filed:
+  #11260** (`QA — DOUBLE DRAGON: polish pass`, feedback — the crowd's new
+  read is the audit target: depth spread, fall stagger, per-hit juice).
 
-- **Found + built: the pad's FIRE (A/Space) face was a dead button.** The
-  1983 vocabulary has no fire action (`doFrameSim` consumes arrows only;
-  `sim.js applyAction` arrows-only, faithful), but the registry pad declared
-  no `reads`, so `faceLayout`'s #906 legacy default kept rendering the chip —
-  a phone player tapping FIRE got nothing, ever. Fix: `reads: ['b']` on the
-  lode-runner pad entry (missilecmd precedent); DIG rides B unchanged. Leg 9
-  verified live on CDP touch both orientations (`vc:a` gone, `vc:b` DIG
-  digging real sim events); vpadcheck 1038/1038; lint gates 0 errors; build
-  green. Same gap class logged OPEN on Pong in scout-log (#9014) — Lode
-  Runner is the second.
-- **Investigated and excluded** (recorded in the README + scout-log for
-  honesty): the "stale death-card HUD lives" claim (HUD DOM reads
-  `LIVES 2` == the card through the whole 1.1 s card — `syncHud` runs every
-  frame off the same post-decrement `gs.lives`) and the "portrait stick
-  dead" suspicion (sim ticks in portrait; `dispatchEvent` ArrowRight moves
-  x 1→7 in both orientations; the one observed non-move was a guard death +
-  respawn before the probe read x — same probe blind-spot class as the
-  mid-run WATCH artifact; both fresh WATCH legs cleared all three vaults).
-  Per rule 8, probes halted on that error.
-- Scout-log: new `LodeRunnerLite` entry (round 1, found: 1); README
-  Honest-gaps bullet added.
+## Filed alongside (not this PR)
+
+- **#11258** — the phantom-picker bug note (the round-33 receipt that made
+  the picker answer `KICK DOUBLE DRAGON 0`): filed, then found to be a
+  duplicate of **#11252** (lane c claimed 20:51Z, PR #11254 open with the
+  bounded built-from receipt law, checkpoint f370c36 prove-red verified).
+  Closed `duplicated` in favour of #11252 — the phantom self-resolves when
+  that PR merges.
+- Lane c's park (20:31Z, folded per LANES): PR #11241 (grind-city speedway
+  line) waits on the stuck critic gauge owned by #11246; ladder rung 3
+  candidate #11214 (EMBERWOOD landscape pad chips); grind-city squad replan
+  DUE 23:35Z. Their report carries the detail.
 
 ## Lessons that cost time (folded forward)
 
-- **Probe blind spots hide deaths.** Legs that logged only `player.x` made a
-  respawn at x=1 look like a dead stick and a WATCH seat look broken. Always
-  read `lives`/`death` alongside position.
-- **README closure claims must use a canonical form.** The first `static`
-  run failed on `gapclosurecheck`: "SHIPPED same session under #11207"
-  matched no decline law in `lib/idle.mjs`, so the sweep read it as a
-  phantom closure claim. Canonical: `SHIPPED (#N, …)` / `CLOSED by #N` /
-  `BUILT this session (#N)`. Run `npm run gapclosurecheck` before pushing
-  any README bullet that claims shipped work.
-- **A force-pushed PR can end up with zero CI runs.** Main moved twice
-  mid-session (#11215 EMBERWOOD, #11216 Excitebike), the PR went DIRTY on
-  scout-log.json's shared tail, and the dropped synchronize left no run for
-  `static` (#7267/#3120). Recovery: rebase over `origin/main`, resolve the
-  tail keeping BOTH scout entries, push — a fresh synchronize on a clean PR
-  attaches a scoped run by itself. scout-log.json's tail is a recurring
-  conflict magnet; expect it in every scout PR.
-- **`page.keyboard.press` is too short for held-key tick sampling**
-  (133 ms at SIM_HZ=15 consumes a 2-tick window): use `keyboard.down`/`up`
-  holds ≥200 ms or CDP touch holds.
-- **`page.evaluate` does not serialize functions** — probe results carrying
-  closures come back `null`; return plain data.
-- Lode Runner declares `layout: 'stick'` by design (games.js) — missing d-pad
-  chips are not a gap.
+- **Simultaneous same-side spawns tie.** Five `spawnEnemy` calls at equal
+  distance all read slot 0 and pile at the same x — that is NOT the blob
+  regression. The honest repro is a *spread* column (the accumulated crowd
+  as waves pile up); pin that shape, not the tie.
+- **Hash pins are relative.** ddragoncheck's determinism pins replay two
+  same-code rigs hash-for-hash; crowd pins count attackers, not positions.
+  An AI-positioning change cannot break them — check this BEFORE assuming
+  a fix is too risky to attempt.
+- **Local and Vercel bundle hashes never match** (different build envs).
+  Prod proof is a fingerprint grep of the changed chunk (extract the
+  minified fingerprint from the local `dist/`, grep prod for the pattern,
+  and confirm the old pattern's residue is 0) — not a hash comparison.
+- **Apex and www can serve different bundles mid-propagation.** The apex
+  HTML lagged www by minutes; re-poll the apex before declaring prod stale.
+- **ddragoncheck takes >2 min** (browser legs): start it in the background
+  the moment the edit lands, and gate the rest (eslint/lint/build) while it
+  runs.
+- **#11226 is CLOSED** (shipped last slot-e session, PR #11249) — lane c's
+  "#11226 stays lane e's" note is stale; do not resume it.
 
 ## Next queued
 
-- LODE RUNNER-LITE scout round 2 (fresh eyes after round 1: confirm the
-  FIRE-chip removal holds on real devices, then hunt the next gap) — or the
-  next title the ladder/warden assigns.
-- Pong's dead FIRE face is logged OPEN in scout-log (#9014 round) — same
-  `reads` fix shape, a candidate for whoever scouts it next.
+- The ladder was empty at start; walk it again. The picker stops
+  phantom-kicking DOUBLE DRAGON once #11254 (lane c) merges.
+- #11260 (DD polish pass) sits open for the QA lanes — the crowd's new
+  read is the fresh-eyes target.
+- Lane c's board: #11241 first (re-fire the judge if #11246 cleared, else
+  take the ladder); #11214 EMBERWOOD rung 3; grind-city replan due 23:35Z.
 
 ## Open questions
 
 - None filed this session (no `waiting-jon` authored here). Pre-existing
-  waiting-jon on the board, folded from lane e's park so nothing
-  evaporates: #8624, #9065, #7803, #10077–#10079, #9840/#9841.
+  waiting-jon on the board, folded from lane b's report and my prior park
+  so nothing evaporates: #8624, #9065, #7803, #10077–#10079,
+  #9840/#9841.
 
 ## Why this file is committed
 
-A game merged this session (#11199 SSX `dc68a77`; #11222 Lode Runner
-`aa63473`), so the wrap goes through `scripts/statewrap.mjs --slot b` — the
-park at `/tmp/forge/STATE.b.parked.md` is the provable source, not the
-shared checkout's copy.
+A game merged this session (#11259 `c23e732`), so the wrap goes through
+`scripts/statewrap.mjs --slot e` — the park at
+`/tmp/forge/STATE.e.parked.md` is the provable source, not the shared
+checkout's copy.
 
-DEPTH: lane=b work=#11207 peak=82004 compactions=6
+DEPTH: lane=e work=#11256 peak=214702 compactions=1
