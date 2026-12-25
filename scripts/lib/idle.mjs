@@ -330,8 +330,26 @@ export function parseGaps(md) {
     // same PR` declines without a hash, because the PR that carries the
     // bullet IS the anchor (neverbudrycheck pins both edges of both laws and
     // the real MomentumRunner README).
+    // #11252: the receipt family's SEVENTEENTH shape — the BUILD-RECEIPT
+    // idiom. DoubleDragon's Round 33 build receipt (2026-12-25, QA lane
+    // gpu3090, built from #11139 item 3) heads its bullet
+    // `**Round 33 (…) — Bolo's flank walks as an additional wave. Found: 0
+    // (a ladder item, not a scout find). Built: 1.**` — the found-0 law
+    // (#10666) demands `found: 0` at the BOLD-CLOSE and this heading instead
+    // terminates on a build count, and the BUILT laws (#10767/#10800) demand
+    // the `(#\d+` paren the idiom never writes ("built from #11139 item 3"
+    // names its anchor bare). The shipped receipt parsed as gap 0 and
+    // idle-kick answered `KICK DOUBLE DRAGON 0` — two lanes kicked on it in
+    // one tick (slot c 20:30Z, slot b the same evening, 2026-12-25; the
+    // #961/…/#10876 lineage, seventeenth shape). The law is the measured
+    // idiom: `built from` + an optional article + an ADJACENT `#\d+` in the
+    // head window declines — the phrase is build-report vocabulary (the round
+    // names the ladder item it built from), and the #961 anchor law stands:
+    // "built from a ladder item" with no hash names nothing and stays a gap
+    // (neverbudrycheck pins both edges and the real Round 33 bullet).
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
+        && !/\bbuilt from (?:the )?#\d+/i.test(g.slice(0, 400))
         && !/BUILT(?:\s+[A-Za-z][A-Za-z0-9'’-]*){0,4}\s*\(#[0-9]+/i.test(g)
         && !(/\bBUILT (?:this|the same) (?:session|PR|pass)\b/i.test(g) && /#\d+/.test(g))
         && !/\(\s*#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(g)
