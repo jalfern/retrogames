@@ -2359,7 +2359,7 @@ console.log('per-course skin + engine register (#502 items 1+6):')
     const D = tintFor('dusk'); const N = tintFor('noon'); const W = tintFor('dawn')
     ok(D.fog === 0x8a4a3c && Math.abs(D.fogD - 0.0072) < 1e-9, 'the dusk fog is the shipped gulch wash (0x8a4a3c @ 0.0072)')
     ok(D.sun === 0xffc090 && Math.abs(D.sunI - 3.6) < 1e-9 && Math.abs(D.sunElev - 0.12) < 1e-9, 'the dusk sun rides the shipped low-amber law')
-    ok(JSON.stringify(D.sky) === JSON.stringify(['#1a0f24', '#452038', '#7c3030', '#c05830', '#ff9050', '#e07038', '#8a3a28', '#40201a']), 'the dusk dome gradient is the shipped Gulch sky stop for stop')
+    ok(JSON.stringify(D.sky) === JSON.stringify(['#0a1226', '#101a34', '#14203c', '#2c2c56', '#ff9050', '#e07038', '#8a3a28', '#40201a']), 'the dusk dome gradient runs the #11094 ember-to-deep-blue ramp, horizon stops shipped')
     ok(D.mesa === 0x4e222c && D.floor === 0xa87850 && D.starGain === 1 && D.sunWash === 0xffffff, 'dusk keeps mesas, floor, full stars and a colourless sun wash')
     const rgbOf = (v) => [(v >> 16) & 255, (v >> 8) & 255, v & 255]
     const lumOf = (v) => { const [r, g, b] = rgbOf(v); return 0.299 * r + 0.587 * g + 0.114 * b }
@@ -2471,9 +2471,9 @@ console.log('per-course env wash (#511 item 2 — liveries reflect their own lig
         w.stops.every(([c, at], i) => hex6(c) && (i === 0 ? at === 0 : i === 4 ? at === 1 : at > w.stops[i - 1][1])) &&
         hex6(w.sun[0]) && hex6(w.sun[1])), 'every wash is five ordered stops plus a sun core/fade hex pair')
     const D = envWashFor('dusk')
-    ok(JSON.stringify(D.stops) === JSON.stringify([['#241432', 0], ['#7c3a34', 0.36], ['#e07a38', 0.46], ['#8a4428', 0.56], ['#40281c', 1]]) &&
+    ok(JSON.stringify(D.stops) === JSON.stringify([['#101a34', 0], ['#1c2848', 0.36], ['#e07a38', 0.46], ['#8a4428', 0.56], ['#40281c', 1]]) &&
         D.sun.join() === '#ffe6aa,#ff9646' && D.sunX === 88 && D.sunY === 28 && D.sunR === 20,
-        'the dusk wash is the shipped #471 canvas stop for stop (gradient, sun colour, sun at 88/28)')
+        'the dusk wash mirrors the #11094 sky (cool zenith, shipped ember horizon, sun at 88/28)')
     const rgbOf = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]
     const lumOf = (c) => { const [r, g, b] = rgbOf(c); return 0.299 * r + 0.587 * g + 0.114 * b }
     const hor = (w) => w.stops[2][0]
