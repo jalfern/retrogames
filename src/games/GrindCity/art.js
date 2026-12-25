@@ -20,8 +20,10 @@ const RANGE = MESH_RANGE         // a little beyond the walls
 const STEP = MESH_STEP
 // #3941 slice 172 — the rail cylinder's own radius, single-sourced: the bars
 // below AND the polish strips (buildPolishLayers) hug it, so a re-radius moves
-// the steel and its polish together.
-const RAIL_R = 0.055
+// the steel and its polish together. Exported for #10887 — the cabinet throws
+// its grind spray from the steel's crown (the bite), and the crown is this
+// radius off the rail's axis: one source for the steel and the spray's birth.
+export const RAIL_R = 0.055
 
 // hash noise for tint variation (visual only)
 function n2(x, z) {
