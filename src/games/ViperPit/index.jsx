@@ -1562,7 +1562,13 @@ const ViperPitGame = () => {
             {/* #1637 b30 WATCH — seat 1 fights on its fighter's own ladder tier. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {screen === 'play' && !paused && !desync && (
-                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                // #11227 art pass: the docked top-right pill landed on the P2
+                // nameplate (KRAX half-hidden, tagline fully covered) — every
+                // corner anchor is taken by the HUD, so the pill rides the #3982
+                // symmetric top-centre placement under the round timer, the one
+                // zone no corner anchor can express. watchpillcheck's CENTERED
+                // exemption pins the same three parts.
+                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', left: '50%', transform: 'translateX(-50%)' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
