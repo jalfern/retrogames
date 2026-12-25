@@ -156,7 +156,12 @@ const plateAt = (s, tx, ty) => (s.plates || []).find(p => p.x === tx && p.y === 
 // townsfolk walk (#994), so interaction follows the LIVE position: tier 1 is
 // the tile the hero faces (the old rule), tier 2 a close-range catch so a
 // strolling npc can be hailed from any side. `requires` still gates the colporter.
-function npcNear(sim, tx, ty) {
+// #11066 scout round 32: the two tiers answer separately. interactTarget reads
+// the facing tile FIRST (npc, sign, chest, door) and the close-range catch
+// LAST, so a keeper standing beside the hero no longer steals the press from
+// the sign the hero faces — the hug is the fallback when nothing is in front,
+// which keeps #10576's law (the prompt asks the press's own predicate).
+function npcOnFacingTile(sim, tx, ty) {
     const px = tx * TS + 8, py = ty * TS + 8
     let best = null, bd = 14
     for (const n of sim.npcs || []) {
@@ -164,8 +169,10 @@ function npcNear(sim, tx, ty) {
         const d = Math.hypot(n.x - px, n.y - py)
         if (d < bd) { bd = d; best = n }
     }
-    if (best) return best
-    bd = 24
+    return best
+}
+function npcHugging(sim) {
+    let best = null, bd = 24
     for (const n of sim.npcs || []) {
         if (n.requires && !sim.items[n.requires]) continue
         const d = Math.hypot(n.x - sim.hero.x, n.y - sim.hero.y)
@@ -464,7 +471,7 @@ export function interactTarget(sim) {
     const tx = tileOf(h.x + dvx * (TS * 0.9))
     const ty = tileOf(h.y + dvy * (TS * 0.9))
     const s = scr(sim)
-    const npc = npcNear(sim, tx, ty)
+    const npc = npcOnFacingTile(sim, tx, ty)
     if (npc) return { kind: 'npc', npc }
     const sg = (s.signs || []).find(v => v.x === tx && v.y === ty)
     if (sg) return { kind: 'sign', sign: sg }
@@ -472,16 +479,23 @@ export function interactTarget(sim) {
     if (chest && Math.hypot(chest.x * TS + 8 - h.x, chest.y * TS + 8 - h.y) < TS * 1.8) return { kind: 'chest', chest }
     const d = doorAt(s, tx, ty)
     if (d && !doorOpen(sim, d)) return { kind: 'door', door: d }
+    // #11066: the keeper's close-range hug is the LAST resort — it trades only
+    // when the facing tile holds nothing to read, open or talk to.
+    const hug = npcHugging(sim)
+    if (hug) return { kind: 'npc', npc: hug }
     return null
 }
 
 // #10576 scout round 26: ONE law for the trade beat, read by both sides. The
-// press trades with the facing-tile shop npc (npcNear's 14px window on the
-// tile 0.9*TS ahead of the hero, requires-gated); the HUD's "A — TRADE" prompt
-// used to be a separate 26px any-direction proximity, so a player inside that
-// band facing away from the keeper was promised a trade and got a slash clank
-// (measured live: prompt in the DOM, shop false after the press). The prompt
-// now asks the press's own predicate: it shows exactly when A would trade.
+// press trades with the facing-tile shop npc (npcOnFacingTile's 14px window on
+// the tile 0.9*TS ahead of the hero, requires-gated); the HUD's "A — TRADE"
+// prompt used to be a separate 26px any-direction proximity, so a player
+// inside that band facing away from the keeper was promised a trade and got a
+// slash clank (measured live: prompt in the DOM, shop false after the press).
+// The prompt now asks the press's own predicate: it shows exactly when A would
+// trade. #11066 scout round 32 kept that law and fixed the order under it: the
+// facing tile is read first (npc, sign, chest, door) and the 24px hug is the
+// fallback, so a sign in front beats the keeper standing beside it.
 export function tradeNpc(sim) {
     const t = interactTarget(sim)
     return t && t.kind === 'npc' && t.npc.kind === 'shop' ? t.npc : null

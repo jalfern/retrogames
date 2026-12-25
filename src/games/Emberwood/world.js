@@ -124,7 +124,7 @@ export const SCREENS = {
                 wander: [[12, 8], [11, 8], [11, 9], [12, 9]] },
         ],
         signs: [
-            { x: 7, y: 2, msg: 'EMBER SHOP — STAND BY THE KEEPER AND PRESS A. POTION, ARROWS, BOMBS, SHIELD — AND, FOR 150 EMBERS, THE EMBER BLADE.' },
+            { x: 6, y: 2, msg: 'EMBER SHOP — STAND BY THE KEEPER AND PRESS A. POTION, ARROWS, BOMBS, SHIELD — AND, FOR 150 EMBERS, THE EMBER BLADE.' },
             { x: 2, y: 4, msg: 'WEST: FERN HOLLOW — A SHIELD WAITS BEYOND THE FERNS.' },
             { x: 13, y: 3, msg: 'NORTH: THE OLD SHRINE — BEYOND IT, THE WOOD; AND TWO DARK DOORS BELOW.' },
             { x: 1, y: 8, msg: 'A COLPORTER HIDES IN THE SOUTHWEST CORNER — BUT ONLY FOR THOSE WHO CARRY THE EMBER BLADE.' },

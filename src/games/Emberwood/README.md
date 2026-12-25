@@ -83,6 +83,10 @@ Bar: **MODERN** (docs/ART.md): pixel art inside a lit 3D diorama.
   "YE ALREADY CARRY"). HUD shows `EMBER BLADE`; the swipe arc burns orange.
 - **Signposts read:** facing an `I` tile (or a sign-posted floor tile) and
   pressing A shows its `signs` message (`signs` was dead data before).
+  **#11066 scout round 32:** the facing tile is read FIRST — npc, sign, chest,
+  door — and the keeper's 24px close-range hug is the fallback, so the
+  town-centre post (6,2) reads from its own seats instead of the shop stealing
+  the press from whatever the hero faces.
 - **Attract = proof route.** `bot.js` plays the solver's route with real
   inputs: bombs the cracks, unlocks doors with real keys, pushes the block via
   a sokoban-BFS over (hero, block) tiles, arrows the wall-switches, fells the
@@ -243,6 +247,16 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 ```
 
 ## Honest gaps (QA polish pass will own these)
+
+- **(scout 2026-12-25, #11066 round 32) Two town signs read from empty floor
+  tiles — no post in front.** render.js draws the sign graphic only on `I`
+  tiles, so the messages keyed at (13,3) and (1,8) answer a press with a
+  bubble and no visible post; the town-centre post is fixed (#11066: its
+  message moved onto the `I` tile and the facing tile now wins the press), but
+  putting posts on the walkable floor of (13,3)/(1,8) would change town
+  topology (paths, the attract route's seats). Logged for the art pass: draw a
+  post billboard for `signs[]` tiles, or move the two messages onto `I` tiles
+  that block no path.
 
 - **(scout 2026-12-24, #10667 round 29) The husk's "kill it from behind" was
   unexecutable — SHIPPED (#10667).** The game taught a rule its own sim made
@@ -1570,3 +1584,50 @@ death in one phase poisons every later read (watching=false, hp 0/3) because
 `startWatch` refuses a dead hero; (6) judge brightness with numbers, not eyes —
 mean RGB of a fixed box via a dependency-free PNG decode settles "is the town
 dark" in one run.
+
+### Scout round 32 (2026-12-25, #11066, slot c): found: 2
+
+Played as a player on desktop (1280x720, real keys) and phone (390x844, real
+CDP touch). Desktop legs: attract over the live demo; START -> town; the shop
+card open + a HELD B close (an instant key press is shorter than one frame, so
+the B edge never samples — a driver lesson, not a gap); the elder grant then
+the lore line; the town sign read from its seat; tall grass cut (the 30%/tile
+ember drop is real in the sim — the probe just did not collect); FERN HOLLOW on
+real keys (six swings: sword/hit/die/heart fx all fired, a wisp down, the hero
+hurt once); THE MAW's open/close cycle watched at distance (open 1,1,0,0,0,0,0,1);
+act-two staging (ASHFELL ASCENT / HOLLOW SPIRE / HAWKROOST / CLIFFTOP) with a
+clean hero between phases. Phone: tap-to-start on a real tap, stick drag
++88.4 px, ACT chip hold-then-release fired the sword arc. Zero pageerrors on
+every leg.
+
+found: 2. (1) BUILT same session: **the town's signpost spoke in the wrong
+order.** The sign graphic is drawn on the `I` tile (render.js), but the shop's
+message was keyed to the invisible floor tile (7,2) beside it, and
+interactTarget read the keeper's 24px any-direction catch BEFORE the facing
+tile — measured live: at (6,1) facing down at the town-centre post the press
+opened the trade card (shop true, say bubble unchanged), and the post itself
+had no message at all. The fix: the message moves onto the post tile (6,2) and
+interactTarget reads the facing tile first (npc, sign, chest, door) with the
+hug as the fallback — the sign now reads from all three of its seats, the
+facing keeper still trades, and the hug still trades with nothing in front
+(#10576's prompt-asks-the-press law untouched). emberwoodcheck pins all five
+seats; proved red once by planting the old order (gate 1 read npc:shop).
+(2) LOGGED, not built: the messages at (13,3) and (1,8) still answer from
+empty floor tiles — no post in front (see the Honest gaps bullet).
+
+Ruled out by play so round 33 does not re-hunt them: the water's bright rim is
+the intended shore foam (#7754/#7862 strips hugging every water/land boundary),
+not a selection-box artifact; the desktop C drink key is mapped (KeyC); the
+attract's "Y — watch the proven route" is a real key (KeyY); grass cutting
+drops (30% ember / 8% heart per fresh tile); the colporter's blade gate
+refuses the bladeless press and opens with the blade; the shop card closes on
+a held B (the instant-press miss is the driver's, not the game's).
+
+Driver lessons for round 33: (1) an instant key press can be shorter than one
+frame — hold every action key >=80 ms or the edge never samples (the B-close
+and the bow release both); (2) the shopkeeper's 24px hug band covers the tiles
+above and west of the town-centre post — seat legs near the keeper must face
+AWAY from him or the trade answers instead; (3) simState carries no pickups
+array — collect a drop by walking onto its tile, don't probe for it;
+(4) walkTo's BFS must exclude '~' water and 'I' posts: the town-centre post's
+south seat is lake.
