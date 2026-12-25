@@ -506,9 +506,9 @@ function progressAt(course, prevIdx, prevS, x, z) {
 }
 
 // --- craft -------------------------------------------------------------------
-function makeCraft(id, name, color, startArc, skill) {
+function makeCraft(id, name, color, startArc, skill, top = 1) {
     return {
-        id, name, color, skill,
+        id, name, color, skill, top,
         arc: startArc,                 // spawn position along the course
         x: 0, z: 0, y: 0,
         heading: 0,                   // radians; (+x=sin, +z=cos convention)
@@ -574,6 +574,20 @@ const RIVALS = [
     { name: 'TUNDRA', color: 0xffc233, skill: 0.94 },
 ]
 
+// #11108 scout r20 — THE CHAMPIONSHIP FIELDS THREE CLASSES. WR64's spine was
+// the championship tiers: Normal, Hard and Expert each fielded their own
+// field, and the pace climbed with the rung. This port had one field forever
+// — the same MAKO/TUNDRA at the same pace every season — so taking the crown
+// once ended the cabinet. A tier is a SETUP law, not a play law: it scales
+// the rivals' skill and their hulls' speed cap at makeGame. The hero's hull
+// is always the base law; the sea tables, the wire and the hash never see the
+// tier, so a replay of the same seed at the same tier stays byte-identical.
+export const SERIES_TIERS = [
+    { key: 'normal', label: 'NORMAL', skill: [0.985, 0.94], top: 1.0 },
+    { key: 'hard', label: 'HARD', skill: [1.0, 0.975], top: 1.03 },
+    { key: 'expert', label: 'EXPERT', skill: [1.0, 1.0], top: 1.06 },
+]
+
 // Point + travel tangent at a signed arc position on the course line.
 function pointAtArc(course, arc) {
     const L = course.len
@@ -593,7 +607,7 @@ function pointAtArc(course, arc) {
     }
 }
 
-export function makeGame(seed, stage = 'sunny', out = []) {
+export function makeGame(seed, stage = 'sunny', out = [], tier = 0) {
     const course = buildCourse(seed)
     const sea0 = stage === 'storm' ? stormSea(seed >>> 0, 1) : sunnySea()
     // Grid forms BEHIND the start/finish line (gate 0) so every gate is met in
@@ -601,12 +615,13 @@ export function makeGame(seed, stage = 'sunny', out = []) {
     const g0 = course.gates[0].arc
     const spawns = [g0 - 4, g0 - 9, g0 - 14]
     const crafts = [makeCraft(0, 'KAI', 0x2ee6c8, spawns[0], 1)]
+    const tierDef = SERIES_TIERS[tier] || SERIES_TIERS[0]
     for (let i = 0; i < RIVALS.length; i++) {
         // #6168 slice 2 THE CUT: a hull struck from the championship never
         // lines up — but every seat keeps its FIXED spawn slot (spawns[i+1]),
         // so the back-half field is the full grid minus the cut hull.
         if (out.includes(i + 1)) continue
-        crafts.push(makeCraft(i + 1, RIVALS[i].name, RIVALS[i].color, spawns[i + 1], RIVALS[i].skill))
+        crafts.push(makeCraft(i + 1, RIVALS[i].name, RIVALS[i].color, spawns[i + 1], tierDef.skill[i], tierDef.top))
     }
     // snap spawn positions onto the course line
     for (const c of crafts) {
@@ -1052,7 +1067,7 @@ function stepCraft(gs, c, pad) {
     }
 
     c.boosting = pad.b && c.boost > 0 && !c.finished
-    const vCap = V_MAX * (c.boosting ? V_BOOST : 1) * (c.finished ? 0.7 : 1)
+    const vCap = V_MAX * (c.top || 1) * (c.boosting ? V_BOOST : 1) * (c.finished ? 0.7 : 1)
     if (c.boosting) c.boost = Math.max(0, c.boost - BOOST_DRAIN * DT)
 
     // rain is terrain (#3191): heavier air, slower top end

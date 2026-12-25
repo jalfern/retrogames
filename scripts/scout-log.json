@@ -72,8 +72,8 @@
     "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets — the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
-    "last": "2026-12-25T04:47:26Z",
-    "found": 1,
+    "last": "2026-12-25T11:55:00Z",
+    "found": 2,
     "issues": [
       "#9831",
       "#9868",
@@ -93,9 +93,10 @@
       "#10663",
       "#10751",
       "#10755",
-      "#10985"
+      "#10985",
+      "#11108"
     ],
-    "note": "scout (SCOUT TIDAL RUSH round 19, #10985, slot b): fresh ground - four legs of a plain race off the designed line on real keys at desktop 1280x720 (drifting wide of the first gate, spiralling out past reading distance, clipping a headland that bled the hull's speed 15.9->4.8, a full-throttle wrong-way run); zero pageerrors, probe read honest throughout. Found 1, built the same session: off the line the cabinet went silent about the way back - no gate in frame for seconds and the hint chip named the gate's colour and course side, never its direction from the hull - BUILT as the way-home marker (next gate projected through the eye, a chevron wakes at the frame's edge pointing the way with the distance in metres, sleeps while the buoy itself is the guide, read-distance follows the squall like the gates' own dim, wrong-way points behind the hull, render-only so the sim and the hash never see it; tidalcheck 730/730)."
+    "note": "scout (SCOUT TIDAL RUSH round 20, #11108, slot d): played as a player - attract + all four menu modes at desktop 1280x720, a full solo RACE on real keys (3 laps, gates judged clean, air trick paid), the BAY SERIES grid, a STORM BAY run with the squall live (rain 1, swell 2.0), and the 390x844/844x390 phone legs on trusted CDP touch (tap-to-start, stick gas, A-hop airborne, landscape refit); zero pageerrors. Found 2, built the top the same session: the championship fielded one field forever where WR64 ran Normal/Hard/Expert classes - BUILT as the series FIELD row (NORMAL/HARD/EXPERT chips + T key; the tier scales rival skill and hull cap at the grid, a setup law the sea/wire/hash never see, default call byte-equal; tidalcheck 734/734 + tieroff mutant red). Bullet 2 open: the #10985 way-home chevron projects onto the right HUD stack in landscape phone and sits on the SPEED readout."
   },
   "DoubleDragon": {
     "last": "2026-12-25T06:32:00Z",

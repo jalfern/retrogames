@@ -5315,3 +5315,47 @@ round found one gap, and built it the same session.
   marker-visibility rule stays uniform — #3191 hides the markers on purpose,
   and the chevron is direction guidance, not marker visibility. The rounds
   12–18 ruled-out lists stand, untouched where this round did not reach them.
+
+Scouted 2026-12-25 by FORGE slot d (SCOUT TIDAL RUSH, #11108 — the warden's
+rotation kick on a bay that had moved since round 19: the way-home marker
+shipped 04:47Z). Played as a player would: the attract card and all four
+menu modes on desktop 1280×720, a full solo RACE on real keys (three laps,
+gates 0–9 judged clean every lap, one air trick paid and landed plain, the
+over card), the BAY SERIES grid with the field lined up, a STORM BAY run
+with the squall live on the probe (rain 1, swell 2.0), and the 390×844 /
+844×390 phone legs on trusted CDP touch (tap-to-start, stick-held gas to
+11 m/s, the A-button hop airborne, landscape refit); zero pageerrors on
+every leg. Player-visible only.
+
+1. **The championship fields one field forever.** WR64's spine was the
+   championship run in classes — Normal, Hard, Expert — each rung its own
+   field and the pace climbing with it; take the crown and the next rung is
+   waiting. This cabinet's BAY SERIES fielded the same MAKO/TUNDRA at the
+   same skill and the same hull cap every season, so winning once ended the
+   cabinet with nothing left to take. ~~**CLOSED by this PR (slot d)**~~ —
+   the series picker grew a FIELD row (NORMAL / HARD / EXPERT chips, T on
+   the keyboard cycles the same row) and the season's four races are built
+   at the picked class: a tier is a SETUP law read at the grid, scaling the
+   rivals' skill and their hulls' speed cap (`c.top` at `vCap`); the hero's
+   hull is always the base law, the sea tables the wire and the hash never
+   see the tier, and the default call stays the pre-tier field byte-equal.
+   The HUD's series chip names the class for the race. Proof: tidalcheck
+   734/734 with four new pins (default = normal byte-equal, the climb at
+   hard/expert, the expert field outrunning the normal on the same seed,
+   determinism through the tier field) and a `--mutate=tieroff` plant that
+   turns the suite red.
+2. **The way-home chevron lands on the HUD stack in landscape.** #10985's
+   marker projects the next gate to the frame's edge; on an 844×390 phone
+   with the gate off the right, the projected point landed inside the right
+   HUD column and the chevron plus its distance metre sat on top of the
+   SPEED readout — both unread at once (round-20 shot 52). Open: the
+   chevron needs a safe margin that keeps it off the chip columns at
+   landscape aspect, or a fade where the two meet.
+3. Notes, not gaps: reverse courses, engine classes (50/100/150cc) and the
+   training arena stay unmapped WR64 furniture over the documented partial
+   mapping (bay = course, three cosmetic riders — the look page's own law);
+   the `side` choke at gate 0 in the probe's own race log was the probe's
+   line crossing the finish buoy off-side, not a law — a clean line passes
+   gate 0 every lap in the node run (tidalcheck's judgement legs); a key
+   held at the seat being eaten is #7070's law, worked by the probe, not
+   the game.
