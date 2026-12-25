@@ -260,14 +260,21 @@ gates (#5200).
   the wave-5 placement are unchanged; `joustcheck` pins the bounce, the
   damp-out, the point-blank settle and the no-bonus-after-touch, proved red
   once by planting the dead stop.
-- **A resting egg bobs ~31 px into the rock** (#11098): the resting bob's
+- ~~**A resting egg bobs ~31 px into the rock** (#11098): the resting bob's
   sink carries the egg below the ground row — and below the lava line —
   before the terminal-velocity snap puts it back, so the egg reads as
-  buried. Pinning it is not free: the bob's oscillating y is part of the
-  deterministic geometry the attract pilot's egg-chase flies against
-  (#11095 measured pinned rest killing the pilot at wave 3), so the fix owns
-  the pair — a pinned rest plus a planner robustness fix if the shifted run
-  needs one.
+  buried.~~ **CLOSED by #11098**: a resting egg's y is now its rest pose,
+  unchanged while the surface holds — the fall speed no longer cycles under
+  `rest`. A surface that leaves under it (a rider-triggered crumble) drops it
+  to fall like any other, the same law the hatchling follows (#10951). The
+  pin was not free: the bob's oscillating y was part of the deterministic
+  geometry the attract pilot's egg-chase flies against, and the pinned run
+  died early — so the fix owns the pair. The planner gains a momentum-aware
+  threat window (widened by the rider's carry into a diver's column over the
+  reversal horizon) and a single-player carry escape (rider-relative aim, a
+  level ty that flaps the tilt back at rotFast); the pilot now loops to wave
+  42 in 900 s. `joustcheck` pins the resting egg and the crumble drop, proved
+  red once by planting the cycling bob.
 - ~~**Dying pays nothing** (#10913): the cabinet awarded the dying rider 50
   points (GameFAQs war doc, TV Tropes); the port's `hurtPlayer` credits none.~~
   **CLOSED by a083cdc** (#10994): `hurtPlayer` now credits `CFG.score.death`

@@ -417,24 +417,32 @@ export function step(gs, input = {}) {
 
     // ---- eggs ----
     for (const egg of gs.eggs) {
-        egg.fall = Math.min(egg.fall + 0.05, CFG.eggV)
-        egg.y += egg.fall
-        egg.x = wrapX(egg.x)
         if (egg.rest) {
-            // The resting bob, kept as the old law: the fall speed keeps
-            // cycling and the terminal-velocity snap puts the egg back on
-            // its surface (the #10951 hatch comment reads this shape — the
-            // egg's y at hatch time can sit below the ledge). A surface
-            // that leaves under the egg (a rider-triggered crumble) stops
-            // snapping, so the egg falls like any other.
-            if (egg.fall >= CFG.eggV - 1e-9) {
-                const g = groundTopAt(gs, egg.x)
-                if (g && egg.y + 6 >= g.y) {
-                    egg.y = g.y - 6
-                    egg.fall = 0
-                }
+            // #11098 — a resting egg SITS STILL on its surface. The old law
+            // let the fall speed keep cycling under `rest` (gravity added
+            // every tick; the terminal-velocity snap only put the egg back
+            // on its surface once per cycle), so a resting egg sank up to
+            // ~31 px into the rock — below the lava line — and popped back:
+            // it read as an egg buried in the ledge. Now the surface is
+            // re-checked every tick of the rest: the egg stays resting while
+            // its bottom (egg.y + 6) still meets its surface — the half
+            // pixel of slack is float noise, terrain spacing is never that
+            // tight — and a surface that leaves under it (a rider-triggered
+            // crumble, a wrap across a pit edge) stops holding it, so the
+            // egg drops to fall like any other. Same law the hatchling
+            // follows (#10951). The hatch clock, the bounce (#10915) and
+            // the egg-wave placement laws stay.
+            const g = groundTopAt(gs, egg.x)
+            if (g && egg.y + 6 >= g.y - 0.5) {
+                egg.fall = 0 // still resting: no gravity, no sink — y unchanged
+            } else {
+                egg.rest = false
+                egg.fall = 0
             }
-        } else {
+        }
+        if (!egg.rest) {
+            egg.fall = Math.min(egg.fall + 0.05, CFG.eggV)
+            egg.y += egg.fall
             // #10915/Joust#0 — the cabinet's egg BOUNCES off a ledge
             // (Mastering Joust: "an egg bounces when it hits a ledge").
             // Contact is checked every tick of the fall (the old
@@ -458,6 +466,7 @@ export function step(gs, input = {}) {
                 }
             }
         }
+        egg.x = wrapX(egg.x)
         if (egg.rest) {
             egg.timer--
             if (egg.timer <= 0) {
@@ -469,10 +478,10 @@ export function step(gs, input = {}) {
                 // coming) and fires on the same tick the rider used to.
                 const nk = nextEggKind(egg.kind)
                 if (nk) {
-                    // The resting egg bobs (its fall speed keeps cycling), so
-                    // its y at hatch time can sit well below the ledge — the
-                    // hatchling spawns ON the surface the egg rests on, or
-                    // falls with a crumbled ledge like the egg did.
+                    // With the rest pinned (#11098) the egg's y at hatch
+                    // time IS its rest pose on the surface — the hatchling
+                    // spawns ON the surface the egg rests on, or falls with
+                    // a crumbled ledge like the egg did.
                     const g = groundTopAt(gs, egg.x)
                     const hy = g ? g.y - 6 : egg.y
                     gs.hatchlings.push({ kind: nk, x: egg.x, y: hy, vy: 0, onGround: true, fidgetT: 30 + (gs.tick % 2) * 17, mountT: CFG.hatchWait, got: false })

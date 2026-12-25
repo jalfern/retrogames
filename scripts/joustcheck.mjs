@@ -389,6 +389,47 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
         `score=${gs3.players[0].score} ev=${ev3 ? `${ev3.midair}/${ev3.bonus}` : 'none'}`)
 }
 
+// -------------------------------------- the resting egg sits still (#11098) ----
+// The cabinet's egg rests ON the ledge, not inside it. The old law let the
+// fall speed keep cycling under `rest` — gravity added every tick, the
+// terminal-velocity snap only putting the egg back once per cycle — so a
+// resting egg sank up to ~31 px into the rock (below the lava line at 212)
+// and popped back: it read as an egg buried in the ledge. Now a resting
+// egg's y is its rest pose, unchanged while the surface holds, and a surface
+// that leaves under it (a rider-triggered crumble) drops it to fall like any
+// other — the same law the hatchling follows (#10951).
+{
+    // 1. a resting egg sits still: its y is unchanged over 40 ticks
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    Object.assign(gs.players[0].rider, { x: 220, y: 100, invuln: 1e9 })
+    gs.eggs.push({ kind: 'bounder', x: 30, y: 198, fall: 0, rest: true, touched: true, bounces: 0, timer: 1e9, got: false })
+    const y0 = gs.eggs[0].y
+    let sank = 0
+    for (let t = 0; t < 40; t++) {
+        play(gs)
+        Object.assign(gs.players[0].rider, { x: 220, y: 100, invuln: 1e9 })
+        sank = Math.max(sank, gs.eggs[0].y - y0)
+    }
+    r.check('a resting egg sits still on its surface — y unchanged over 40 ticks (#11098)',
+        gs.eggs.length === 1 && gs.eggs[0].rest === true && sank === 0 && gs.eggs[0].y === y0,
+        `y0=${y0} y=${gs.eggs[0].y} sank=${sank.toFixed(1)}px`)
+
+    // 2. a surface that leaves under a resting egg drops it to fall:
+    //    crumble the ground row beneath the egg (seg.gone) and the rest ends
+    const gs2 = makeGame({ players: 1 })
+    toPlay(gs2)
+    Object.assign(gs2.players[0].rider, { x: 220, y: 100, invuln: 1e9 })
+    const seg = gs2.segs.find((s) => !s.gone && 30 >= s.x0 && 30 < s.x1 && s.y === 204)
+    gs2.eggs.push({ kind: 'bounder', x: 30, y: 198, fall: 0, rest: true, touched: true, bounces: 0, timer: 1e9, got: false })
+    seg.gone = true
+    play(gs2)
+    Object.assign(gs2.players[0].rider, { x: 220, y: 100, invuln: 1e9 })
+    r.check('a crumbled ledge drops the resting egg — rest === false and it falls (#11098)',
+        gs2.eggs.length === 1 && gs2.eggs[0].rest === false && gs2.eggs[0].y > 198,
+        `rest=${gs2.eggs[0].rest} y=${gs2.eggs[0].y}`)
+}
+
 // --------------------------------------------- the two-stage hatch (#10951) ----
 // The cabinet: "This hatchling is harmless and may also be destroyed by touch
 // before the knight mounts a new buzzard." A left egg cracks into a hatchling;
