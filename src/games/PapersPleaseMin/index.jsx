@@ -933,7 +933,7 @@ const PapersPleaseMinGame = () => {
                 // floor band: its own value + lit junction so the room has ground
                 ctx.fillStyle = 'rgba(0,0,0,0.26)'
                 ctx.fillRect(264, 352, CW - 264, CHS - STRIP_H - 352)
-                ctx.fillStyle = 'rgba(122,136,172,0.12)'
+                ctx.fillStyle = 'rgba(122,136,172,0.22)'
                 ctx.fillRect(264, 351, CW - 264, 1)
                 ctx.restore()
             }
@@ -1006,7 +1006,7 @@ const PapersPleaseMinGame = () => {
                 // stop of light, the wall's lit-edge language turned horizontal.
                 ctx.fillStyle = '#1d2331'
                 ctx.fillRect(252, 244, CW - 252, 6)
-                ctx.strokeStyle = 'rgba(122,136,172,0.30)'
+                ctx.strokeStyle = 'rgba(122,136,172,0.45)'
                 ctx.beginPath(); ctx.moveTo(252, 244.5); ctx.lineTo(CW, 244.5); ctx.stroke()
                 ctx.strokeStyle = 'rgba(0,0,0,0.30)'
                 ctx.beginPath(); ctx.moveTo(252, 250.5); ctx.lineTo(CW, 250.5); ctx.stroke()
@@ -1027,13 +1027,22 @@ const PapersPleaseMinGame = () => {
                 ctx.fillStyle = 'rgba(0,0,0,0.30)'
                 ctx.fillRect(260, 294, 84, 4)
                 box(256, 218, 92, 74, '#1d2331', '#000')
+                // #10931 art pass — the rack gets the trim rail's lit-edge
+                // language: a hood of light on its top so the pigeonholes read
+                // as a lit fixture at a glance, not a black grid. Forms one
+                // step brighter (the wall's own paper family, +1 tone) so the
+                // filed papers catch the hood. Prop paint only: the rack rect
+                // (256,218,92,74) is in no papersplay-graded rect and clear of
+                // the caption drop band (360,182) — the gates never see it.
+                ctx.strokeStyle = 'rgba(122,136,172,0.34)'
+                ctx.beginPath(); ctx.moveTo(256, 218.5); ctx.lineTo(348, 218.5); ctx.stroke()
                 ctx.strokeStyle = 'rgba(0,0,0,0.40)'
                 for (let c = 1; c < 3; c++) { const x = 256 + c * (92 / 3); ctx.beginPath(); ctx.moveTo(x, 219); ctx.lineTo(x, 291); ctx.stroke() }
                 ctx.beginPath(); ctx.moveTo(257, 255.5); ctx.lineTo(347, 255.5); ctx.stroke()
-                ctx.fillStyle = '#8f8a70'
+                ctx.fillStyle = '#a79f7c'
                 ctx.fillRect(262, 226, 22, 12)
                 ctx.fillRect(296, 262, 22, 12)
-                ctx.fillStyle = '#6f6a52'
+                ctx.fillStyle = '#8a8163'
                 ctx.fillRect(322, 226, 20, 10)
                 ctx.fillRect(262, 264, 18, 10)
                 // carbon stack: yesterday's forms, squared off
