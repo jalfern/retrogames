@@ -299,10 +299,24 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
                 dodging = true
                 hard = true
             } else {
-                const threat = Math.abs(fdx0) < 44 && (
-                    (fdy0 < -6 && fdy0 > -140 && relV > 0.25) ||
-                    Math.abs(fdy0) <= 8
-                )
+                // #11098: the momentum-aware window. The rider's lateral
+                // authority IS its tilt (sin(a)·thrust·thrustX) and the tilt
+                // unwinds at rotSlow 0.026 rad/tick — a rider carrying maxVX
+                // into the foe's column needs ~50 ticks to reverse and covers
+                // the whole 44 px window (and the 22 px column) before the
+                // reflex can move it. That is the climb-into-a-foe-from-below
+                // death: the old window woke on the last tick (measured: gap
+                // 25 px at vx=+1.4, eight ticks before the joust). Widen the
+                // window by the distance the rider carries into the foe over
+                // the reversal horizon — but only when it is actually
+                // carrying (rd.vx pushes the gap closed) and the foe is a
+                // committed diver. A rider not carrying keeps the old 44 px
+                // window, so the hunt is not overridden mid-air (#11041's
+                // lesson stands).
+                const approach = fdx0 === 0 ? 0 : rd.vx * Math.sign(fdx0)
+                const diver = fdy0 < -6 && fdy0 > -140 && relV > 0.25
+                const carry = approach > 0 && diver ? Math.min(approach * 60, 90) : 0
+                const threat = Math.abs(fdx0) < 44 + carry && (diver || Math.abs(fdy0) <= 8)
                 if (threat) {
                     // latch one escape side: flipping tx every tick (an earlier
                     // build's bug) pins the mount in the column it must leave.
@@ -313,10 +327,29 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
                             : Math.abs(foe0.vx) > 0.25
                                 ? -Math.sign(foe0.vx)
                                 : (foe0.x > W / 2 ? -1 : 1)
-                    tx = foe0.x + side * 80
-                    ty = fdy0 < 0
-                        ? ((((gs.tick >> 4) & 1) ? rd.y - 14 : rd.y + 8))
-                        : foe0.y - 40
+                    // #11098: a CARRYING escape is rider-relative and level.
+                    // The old `foe0.x + side*80` only escapes while |fdx0|<80;
+                    // at the carry window's longer reach it lands BETWEEN rider
+                    // and foe and pulls the mount into the very column it must
+                    // leave. And the ty wobble (rd.y-14 / rd.y+8 every 16 ticks)
+                    // flaps only half the time, so the tilt unwinds at a
+                    // rotSlow/rotFast mix and the reversal takes ~70 ticks from
+                    // maxVX — longer than the dive. Rider-relative tx is always
+                    // the open side; a level ty flaps every tick (rotFast doubles
+                    // the unwind and the flap's thrustX doubles the arrest).
+                    // Single-player only: the two-player cabinet has its own
+                    // lane negotiation (#11041 mirror trap) and a rider-relative
+                    // dive-escape there collapses the claimer/yielder split into
+                    // a dead-even meeting.
+                    if (carry > 0 && diver && gs.players.length === 1) {
+                        tx = rd.x + side * 80
+                        ty = rd.y
+                    } else {
+                        tx = foe0.x + side * 80
+                        ty = fdy0 < 0
+                            ? ((((gs.tick >> 4) & 1) ? rd.y - 14 : rd.y + 8))
+                            : foe0.y - 40
+                    }
                     dodging = true
                 }
             }
