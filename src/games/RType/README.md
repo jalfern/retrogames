@@ -37,7 +37,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 525 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate, #scout29 the gear row never fuses)
+node scripts/rtypecheck.mjs       # sim + browser: 533 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate, #10963 the deployed shell wears the rung, #scout29 the gear row never fuses)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf` + `route-deaf` + `bridge-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -485,6 +485,39 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   the hash mix and the sealed hide (fire clanks whole, bombs chip through).
 
 ## Honest gaps (S5+)
+
+Scout notes (SCOUT R-TYPE rotation #31, #10963, slot e, 2026-12-25): the
+rules-vs-sim audit — played as a player on three legs and read the cabinet's
+own law book (shmups.wiki's R-Type strategy page) line against the port.
+Desktop (1280x720, real keys): a 12 s attract dwell over the living colony,
+then a 150 s organic run — seat one's lives burned in the opening pocket,
+the P1 dreadnought closed, gaped and died at play+38 s into leg 2, Phase-2's
+twin cores fought through their enrage, the 20 000 1UP paid, and two
+CONTINUE windows taken by real keys with the purse refilled each time (38
+marks, zero pageerrors). Both phone legs on real CDP touch (390x844
+portrait and 844x390 landscape): tap-to-start, the pad's five directions and
+the T/N/Y/B/FIRE chips all live on the play screen (the attract-time dump is
+empty by law — VirtualControls is `visible={mode === 'play'}`), FIRE holds
+drinking charge, portrait rode the wing to a PHASE-1 kill and the pad band
+and fit law read clean at both sizes (zero pageerrors). The audit's finds,
+ruled out by sim-reading before any bullet: the death-strip law is already
+faithful (killShip burns the attached shell, the bit chain and the options
+with the pilot — the original's "back to the checkpoint with nothing"); the
+loop's Force-at-the-worn-end stands as #8117's shipped law; the charge's
+price stands as #9087's. **The gap:** the deployed shell's stream never
+grew with the rung — the cabinet looses one way forward at every level
+(#7372's single, pinned), while the original scales the detached stream
+with the crystal ladder: L2 fires the V pair, L3 the K — two ways forward,
+one up, one down. **Built this round:** the deployed gun now wears the rung
+it collected (both seats — the wing's shell too), the K's vertical columns
+holding the shell's world column as it drifts and dying with podlost's own
+law when the column falls behind the camera, the cadence untouched
+(POD.fireCd); eight new laws read the shapes off the shot list, and the
+ladder was proven load-bearing by hand — planting `rung >= 49` turned the
+three K-laws red (529/533), restoring turned them green again. Ruled out by
+play: the #4060 hairline law's one red in the mutant run (browser-leg
+timing flake — the fixture's pod never deploys, the mutation is inert for
+it, and the restore run is 533/533). Found: 1. Measured: 533/533.
 
 Scout notes (SCOUT R-TYPE rotation #30, #10773, slot a, 2026-12-24): the
 picker's rotation (the written gap list spent — every flagship gap on the
@@ -1116,6 +1149,21 @@ Bullet 1 is the top gap: built + shipped in #9847. Bullet 2 shipped in
    one pip per rung, and `drawCrystalBolt` gives each bolt its own silhouette.
    Winnability re-measured by the same floors — the ladder's climb replaces
    the spare-bit economy on the capture path, and the floors hold.
+
+- **CLOSED by #10963 (scout round 31, slot e) — the deployed shell's stream
+  scales with the rung:** the cabinet's detached Force grew with the crystal
+  ladder — L1 one way forward, L2 the V pair, L3 the K (two ways forward,
+  one up, one down) — while the port's deployed gun loosed the same single
+  stream at every level (#7372's pinned law). The deployed shell now wears
+  the rung it collected, on both seats: the fan pair diverges from the lane
+  and culls at the field's walls like the bit fan's streams, the K's vertical
+  columns hold the shell's world column as it drifts and die with podlost's
+  own law when the column falls behind the camera, and the cadence is
+  untouched (POD.fireCd — the shell still speaks on #7372's clock). Eight
+  new laws read the shapes off the shot list (V pair, K arms + columns,
+  column-hold, ceiling cull, behind-camera cull, cadence, the wing's K), and
+  the ladder is proven load-bearing: planting `rung >= 49` turned the three
+  K-laws red, the restore green (533/533).
 
 - **CLOSED by #10609 (scout round 28, slot e) — the dreadnoughts fought from
   off-screen:** every hull spawns 150-170 px past the right edge and slides in

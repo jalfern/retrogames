@@ -291,6 +291,10 @@ export const POD = {
     fireCd: 9,          // #7372: the deployed shell's own gun — a hair slower
                         // than the vulcan stream (6) so it reads as its own
                         // voice, not a second barrel of the same gun
+    fanVy: 1.8,         // #10963: the deployed V's half-fan — the pair opens
+                        // ~21° off the lane (vulcanSpeed 4.6)
+    vertVy: 3.0,        // #10963: the K's columns climb and sink at this rate,
+                        // holding the shell's world column as it drifts
     laserMin: 8,        // laser: ticks of hold before a release looses anything
     laserSpeed: 6.2,
     laserTiers: [24, 42, 62],   // lance lengths at charge <25 / <50 / max
@@ -2565,10 +2569,30 @@ function runWorld(gs, pad, frozen, pad2) {
         // on its own cadence, the cabinet's independent attacker: detach it and
         // it streams forward whether or not the throat is held. Attached or
         // flying home it stays a shield; the gun lives only out there.
+        // #10963: the original scales the deployed stream with the rung —
+        // L1 one way forward, L2 the V pair, L3 the cabinet's K: two ways
+        // forward plus one up and one down. The vertical pair holds the
+        // shell's world column (the parked shell drifts with the world and is
+        // lost when the column falls behind the camera — podlost's own law,
+        // extended to what the shell looses); the fan pair diverges from the
+        // lane and culls at the field's walls like the bit fan's streams.
         if (!frozen && sAlive && (pd.state === 'fly' || pd.state === 'park')) {
             pd.cd = (pd.cd ?? 0) - 1
             if (pd.cd <= 0) {
-                gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                const rung = pd.level ?? 1
+                if (rung >= 3) {
+                    // the K: arms straddle the lane (±2), the columns rise and
+                    // sink through it — the letter reads off the shell itself
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 3, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y + 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: -POD.vertVy, vert: true })
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: POD.vertVy, vert: true })
+                } else if (rung >= 2) {
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: -POD.fanVy })
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: POD.fanVy })
+                } else {
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                }
                 pd.cd = POD.fireCd
                 gs.events.push('shot')
             }
@@ -2894,16 +2918,19 @@ function runWorld(gs, pad, frozen, pad2) {
             q.y += Math.sin(q.a) * CFG.mslSpeed
             if (q.y < FIELD_TOP - 4 || q.y > FIELD_BOT + 4 || q.x < gs.camX - 14) { gs.shots.splice(i, 1); continue }
         } else {
-            q.x += q.kind === 'v' ? CFG.vulcanSpeed : q.kind === 'l' ? POD.laserSpeed
+            // #10963: the K's vertical columns hold their world column (the
+            // shell drifts with the world; what it looses rides the same
+            // drift) — every other stream flies forward on its own speed
+            q.x += q.vert ? 0 : q.kind === 'v' ? CFG.vulcanSpeed : q.kind === 'l' ? POD.laserSpeed
                 : q.kind === 'f' ? CRYSTAL.spd[q.crystal ?? 'r'] : CFG.waveSpeed
             if (q.vy) {
-                q.y += q.vy // fanned bit-streams drift outward; gone when they leave the field
+                q.y += q.vy // fanned bit-streams and the pod's V/K drift outward; gone when they leave the field
                 if (q.kind === 'f' && q.crystal === 'b') {
                     // #9855: the blue wave does not leave the field — it rebounds.
                     // The field's walls are its mirrors, and it keeps sailing.
                     if (q.y < FIELD_TOP) { q.y = FIELD_TOP; q.vy = Math.abs(q.vy) }
                     else if (q.y > FIELD_BOT) { q.y = FIELD_BOT; q.vy = -Math.abs(q.vy) }
-                } else if (q.y < FIELD_TOP || q.y > FIELD_BOT) { gs.shots.splice(i, 1); continue }
+                } else if (q.y < FIELD_TOP || q.y > FIELD_BOT || (q.vert && q.x < gs.camX - 6)) { gs.shots.splice(i, 1); continue }
             }
         }
         if (q.x > gs.camX + W + 20) { gs.shots.splice(i, 1); continue }
@@ -3572,10 +3599,23 @@ function runWing(gs, pad2, frozen) {
         // #7372 item 2: the wing's own shell is the same gun — seat two's
         // deployed S.E.E.D. streams forward on the same cadence (#2972's
         // initiative throws now carry teeth, not just a ram)
+        // #10963: the same ladder — the wing's deployed shell wears the rung
+        // it collected: L1 single, L2 the V, L3 the K.
         if (!frozen && (pd.state === 'fly' || pd.state === 'park')) {
             pd.cd = (pd.cd ?? 0) - 1
             if (pd.cd <= 0) {
-                gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                const rung = pd.level ?? 1
+                if (rung >= 3) {
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 3, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y + 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: -POD.vertVy, vert: true })
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: POD.vertVy, vert: true })
+                } else if (rung >= 2) {
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: -POD.fanVy })
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: POD.fanVy })
+                } else {
+                    gs.shots.push({ id: gs.nextId++, x: pd.x + 10, y: pd.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                }
                 pd.cd = POD.fireCd
                 gs.events.push('shot')
             }

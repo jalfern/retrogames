@@ -299,6 +299,77 @@ const vulcanCadence = (i) => i % 11 !== 0
     r.check('recalled, the shell is a shield again — no round from the rail home', fired === 0 && gs.pod && gs.pod.state === 'return', `fired=${fired} state=${gs.pod ? gs.pod.state : 'gone'}`)
 }
 
+{ // #10963 the deployed gun scales with the rung — the cabinet's law (shmups
+  // wiki): L1 one way forward (#7372's single, pinned above), L2 the V pair,
+  // L3 the K — two ways forward plus one up and one down. The vertical pair
+  // holds the shell's world column; the fan pair diverges from the lane.
+    const mkDeployed = (seed, level) => {
+        const gs = makeGame(seed)
+        gs.ship.inv = 999999
+        gs.enemies.length = 0; gs.bullets.length = 0; gs.missiles.length = 0; gs.schedule.length = 0
+        gs.pod = { id: 91, state: 'park', x: gs.camX + W - POD.parkPad, y: gs.ship.y, grace: 1e9, level, crystal: 'r' }
+        return gs
+    }
+    // L2 — the V: two ways forward from one lane, opening as they fly
+    const g2 = mkDeployed(31, 2)
+    step(g2, {}); g2.events.length = 0
+    const v2 = g2.shots.filter((q) => q.kind === 'v')
+    r.check('#10963 rung 2 deploys the V — two ways forward from one lane',
+        v2.length === 2 && v2[0].vy === -POD.fanVy && v2[1].vy === POD.fanVy && v2.every((q) => !q.vert),
+        `shots=${v2.length} vy=${v2.map((q) => q.vy).join('/')}`)
+    const vy0 = v2.map((q) => q.y), vx0 = v2.map((q) => q.x)
+    step(g2, {})
+    r.check('…and the pair diverges as it flies — the V opens, both still advancing',
+        g2.shots[0].y < vy0[0] && g2.shots[1].y > vy0[1] && g2.shots[0].x > vx0[0] && g2.shots[1].x > vx0[1],
+        `y ${vy0.map(Math.round)} -> ${g2.shots.map((q) => Math.round(q.y)).join('/')}`)
+    // L3 — the K: two forward arms straddling the lane, a column up and down
+    const g3 = mkDeployed(32, 3)
+    step(g3, {}); g3.events.length = 0
+    const k3 = g3.shots.filter((q) => q.kind === 'v')
+    const arms = k3.filter((q) => !q.vert), cols = k3.filter((q) => q.vert)
+    r.check('#10963 rung 3 deploys the K — two ways forward, one up, one down',
+        k3.length === 4 && arms.length === 2 && arms.every((q) => q.vy === 0) &&
+        cols.length === 2 && cols[0].vy === -POD.vertVy && cols[1].vy === POD.vertVy,
+        `shots=${k3.length} arms=${arms.length} cols=${cols.length}`)
+    const cx0 = cols.map((q) => q.x), cy0 = cols.map((q) => q.y)
+    for (let i = 0; i < 6; i++) step(g3, {})
+    const live3 = g3.shots.filter((q) => q.vert)
+    r.check('…the K\'s columns hold the shell\'s world column while they climb and sink',
+        live3.length === 2 && live3.every((q, i) => Math.abs(q.x - cx0[i]) < 1e-6) &&
+        live3[0].y < cy0[0] && live3[1].y > cy0[1],
+        `x ${cx0.map(Math.round)} -> ${live3.map((q) => Math.round(q.x)).join('/')}`)
+    // the columns die at the field's wall — the fan's own law, extended
+    const g4 = mkDeployed(33, 3)
+    g4.ship.y = FIELD_TOP + 10; g4.pod.y = g4.ship.y
+    step(g4, {})
+    const up = g4.shots.find((q) => q.vert && q.vy < 0)
+    for (let i = 0; i < 8 && g4.shots.includes(up); i++) step(g4, {})
+    r.check('#10963 the K\'s up-column dies at the ceiling — the field\'s wall stands for everyone',
+        !g4.shots.includes(up) && g4.shots.some((q) => q.vert && q.vy > 0),
+        `up=${g4.shots.includes(up) ? 'alive' : 'gone'} down=${g4.shots.some((q) => q.vert && q.vy > 0) ? 'alive' : 'gone'}`)
+    // a column behind the camera dies with the shell — podlost's law rides it
+    const g5 = mkDeployed(34, 3)
+    g5.pod.x = g5.camX - 20
+    step(g5, {})
+    r.check('…and a column behind the camera dies with the shell — podlost\'s law rides the streams',
+        !g5.shots.some((q) => q.vert) && g5.pod === null, `pod=${g5.pod ? g5.pod.state : 'gone'}`)
+    // the ladder never touches the cadence — the shell speaks on POD.fireCd
+    const g6 = mkDeployed(35, 3)
+    let volleys = 0
+    for (let i = 0; i < 36; i++) { step(g6, {}); volleys += g6.events.filter((e) => e === 'shot').length; g6.events.length = 0 }
+    r.check('#10963 the K keeps the shell\'s cadence — 36 ticks, four volleys (#7372\'s clock)',
+        volleys === 4, `volleys=${volleys}`)
+    // the wing wears the same ladder — seat two's deployed shell fires the K
+    const g7 = makeGame(36)
+    enableCoop(g7)
+    g7.ship.inv = 999999; g7.wing.inv = 999999; g7.wing.human = true
+    g7.wing.pod = { id: 92, state: 'park', x: g7.camX + W - POD.parkPad, y: g7.wing.y, grace: 1e9, level: 3, crystal: 'r' }
+    step(g7, {}, {}); g7.events.length = 0
+    const wk = g7.shots.filter((q) => q.kind === 'v')
+    r.check('#10963 the wing\'s deployed shell wears the same ladder — seat two fires the K too',
+        wk.length === 4 && wk.filter((q) => q.vert).length === 2, `shots=${wk.length}`)
+}
+
 { // THE FORCE — deploy, park, retrieve, and the wall grinds a parked shell
     const gs = makeGame(14)
     gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
