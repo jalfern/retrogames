@@ -14,7 +14,7 @@
 // (the budget, and the slack rule, caps clumsy play at two strikes a day),
 // and legal fill so the booth never runs dry.
 
-import { DAY_RULES, dadd, dnum, FEATURES } from './rules.js'
+import { DAY_RULES, dadd, dnum, FEATURES, isAdult } from './rules.js'
 
 export function mulberry32(seed) {
     let a = seed >>> 0
@@ -314,6 +314,30 @@ export function accFor(pic, country, sex) {
         body: (h >>> 3) % 3,
         post: (h >>> 27) & 1,
     }
+}
+
+// #11285 THE FRISK — the original's search verb: the guards frisk the head
+// for contraband (a gun, drugs, forbidden goods), and the guards' hands are
+// the booth's THIRD WITNESS — the scale reads the weight, the sheet reads the
+// name, the frisk reads the body. Contraband is a PURE FUNCTION of the
+// passport number, the name and the day: zero rnd() draws (the #1989/#2087
+// identity law), so the seed stream keeps its sequence and the same number on
+// the same day keeps its cargo forever. Staged from day 2 — the first day
+// teaches paper, and a day-1 frisk comes back clean and teaches the beat.
+// Roughly one head in five; three items; minors exempt — the neighborhood's
+// children stay innocent (the IDREQ doctrine). Doctrine: contraband is never
+// in FEATURES, never in the verdict path — decide/judge never read it (the
+// frisk is a bounty tool, exactly the original's proactive search); only the
+// witnesses the booth has EARNED (a completed frisk) speak of it.
+export const CONTRABAND = ['GUN', 'DRUGS', 'GOODS']
+export function contrabandFor(person, date, n) {
+    if (n < 2) return null                                   // day 1 teaches paper; its frisks come back clean
+    const pp = person && person.passport
+    if (!pp) return null                                  // a NO PAPERS head carries no papers-borne cargo
+    if (!isAdult(pp.dob, date)) return null               // children stay innocent
+    const h = Math.imul((pp.id ^ 0x5bd1e996) ^ Math.imul(pp.name.length * 31 + pp.country.length, 0x9e3779b1) ^ Math.imul(date.d + 31 * date.m, 0x85ebca6b), 0x27d4eb2f) >>> 0
+    if (h % 5 !== 0) return null                          // ~1 in 5 heads
+    return CONTRABAND[(h >>> 5) % CONTRABAND.length]
 }
 
 // #2087 THE CROWD MURMURS — the original's line grumbles while it waits:
@@ -800,6 +824,11 @@ export function genDay(seed, n, trapIdx, trap2Idx = null) {
     // entrant (the dial is weighed while the person stands on it).
     for (const a of day.queue) a.scale = a.truth.trueWeight
     day.scale = day.queue[0].scale
+    // #11285 THE FRISK: the guards' hands are the third witness — same law as
+    // the scale, on the body: the truth rides the applicant, the booth reads
+    // it only through a completed frisk (sim.js), and the verdict path never
+    // does (decide/judge stay paper-only — the fairness prover is un-re-pinned).
+    for (const a of day.queue) a.contraband = contrabandFor(a.person, date, n)
     const ids = day.queue.map((a) => a.person.passport && a.person.passport.id).filter(Boolean)
     if (new Set(ids).size !== ids.length) throw new Error(`day ${n}: duplicate passport numbers on one day`)
     return day
