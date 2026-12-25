@@ -129,6 +129,20 @@ export const CFG = {
         headbutt: { hit: 6, total: 24, reach: 13, depth: 8, dmg: 2 }, // double-tap — the crown's forward window; the miss's punish is the long recover
         tapWindow: 13,    // two presses of one direction inside this many ticks = the butt
     },
+    // #11139 item 1: the giant-family rag-doll toss — abobo/bolo/mibobo grab
+    // the air and throw you across the floor like baggage. Additive to #7775's
+    // settled hold-and-knee (a separate wind-up → release pair of states, its
+    // own range/cooldown, never touching the grab flow).
+    giantToss: {
+        range: 26,        // reach of the grabbing arms (grab is 15 — no overlap)
+        wind: 26,         // telegraph: arms up, body cocked — the window to jump out
+        dmg: 2,           // the landing blow
+        tumble: 30,       // ticks sprawled on the floor after the landing
+        cool: 240,        // ticks between one giant's tosses
+        lift: 4.2,        // launch vertical (normal jump is 4.7 — a toss is not a jump)
+        speed: 3.4,       // launch horizontal, px/tick, before friction
+        friction: 0.88,   // same cloth as closePlay.throwFriction
+    },
     attackersMax: 2,      // crowd law: never three at once
     lives: 3,
     // #8994 gap 2: the cabinet paid lives by points — the first extra at
@@ -598,8 +612,8 @@ function makeFighter(tag) {
     return {
         tag,
         x: tag === 'billy' ? 24 : 40, y: (DEEP_TOP + DEEP_BOT) / 2 | 0, face: 1, // #10252: P1 left of P2, the 1987 cabinet's own order
-        z: 0, zv: 0,
-        state: 'idle',    // idle|walk|jump|punch|kick|spin|throw|whip|bat|hoist|carry|heave|kickprop|grab|knee|shoulder|uppercut|elbow|grabbed|dying
+        z: 0, zv: 0, vx: 0, // #11139 item 1: vx rides the giant-family rag-doll toss's flight only
+        state: 'idle',    // idle|walk|jump|punch|kick|spin|throw|whip|bat|hoist|carry|heave|kickprop|grab|knee|shoulder|uppercut|elbow|grabbed|dying|tossed|tumble (#11139)
         stateT: 0, anim: 0,
         attackHit: null,  // set of enemy ids hit by the current swing
         inv: CFG.respawnIFrames, // merciful flicker at the start
@@ -770,6 +784,7 @@ function spawnEnemy(gs, kind, side, stick) {
         tgt: null,                          // S4: which dragon this thug works
         attackCooldown: 30 + Math.floor(rng(gs) * 60),
         mirrorCool: 0,                      // #7775: the rival's pace between answers (only Jeff reads it)
+        tossCool: kind === 'abobo' || kind === 'bolo' || kind === 'mibobo' ? CFG.giantToss.cool : 1e9, // #11139 item 1: the giant-family toss — giants' first toss waits out the cool; nobody else has arms for it
         fury: 0,                           // #7775: the survivor's fury clock (only the twins' pair-law reads it)
         inv: 0, spinHit: false,
         lash: 0,                            // #2944: crack-flash ticks on a whip bite (juice)
@@ -1332,7 +1347,10 @@ function fighterAttack(gs, p, kind) {
         // #8314: the tail's committed beats own their own presses too.
         || p.state === 'spinkick' || p.state === 'headbutt'
         // #9355: the suplex's lift-hang-slam owns the seat whole.
-        || p.state === 'suplex') return
+        || p.state === 'suplex'
+        // #11139 item 1: the rag-doll flight and its sprawl are not strikes —
+        // the seat answers nothing until the tumble ends.
+        || p.state === 'tossed' || p.state === 'tumble') return
     // #7775 gap 3: the heavy in hand answers the press first — PUNCH heaves it
     // overhead, KICK shoves it from the hands (the foot's own laws). The carry
     // outranks the spin: a load overhead is committed, and the surround heel is
@@ -1748,6 +1766,26 @@ export function updateFighter(gs, p, pad) {
         return
     }
 
+    // #11139 item 1: the giant-family rag-doll toss — the flight and the
+    // landing. The giant's TOSS release put the seat in the air (z/zv/vx set
+    // there); here the horizontal flight steps and the SHARED z-physics below
+    // flies the vertical arc (no duplicated gravity — this branch falls through
+    // to it on purpose). On the landing tick the z-physics deals the blow and
+    // sprawls the seat (tumble); the tumble beats, then the seat rises. No pad
+    // steering mid-air (canWalk excludes 'tossed'), no attack, no jump out.
+    if (p.state === 'tossed') {
+        // horizontal flight — friction bleeds the launch; a wall stops it dead
+        // and the arc drops straight down (no stuckFree risk, vx just halts).
+        const nx = p.x + p.vx
+        if (blocked(gs, nx, p.y)) p.vx = 0
+        else p.x = nx
+        p.vx *= CFG.giantToss.friction
+    } else if (p.state === 'tumble') {
+        p.stateT += 1
+        p.vx = 0
+        if (p.stateT >= CFG.giantToss.tumble) { p.state = 'idle'; p.stateT = 0 }
+    }
+
     // #8288: the grip — the dragons' close play. The walk-in landed it (the
     // trigger below); from here the grip owns the seat's inputs: PUNCH is
     // the knee (three of them, and then the punch IS the shoulder), KICK is
@@ -1897,7 +1935,10 @@ export function updateFighter(gs, p, pad) {
         && p.state !== 'spinkick' && p.state !== 'headbutt'
         // #9355: no jump out of the suplex — the lift is the commitment, and
         // A already spent itself there (the trigger above outranks this block).
-        && p.state !== 'suplex') {
+        && p.state !== 'suplex'
+        // #11139 item 1: no jump out of the toss's flight or its sprawl — the
+        // giant owns the air; the floor's beat is the seat's to absorb.
+        && p.state !== 'tossed' && p.state !== 'tumble') {
         p.z = 0.001; p.zv = CFG.jumpV
         p.state = 'jump'; p.stateT = 0
         gs.events.push(blue(p.tag, 'jump'))
@@ -1911,7 +1952,23 @@ export function updateFighter(gs, p, pad) {
             // #8314: the spin kick's landing flips the face — consumed here,
             // whatever state the special left the seat in.
             if (p.spinFlip) { p.face = -p.face; p.spinFlip = false }
-            gs.events.push(blue(p.tag, 'land'))
+            // #11139 item 1: the rag-doll landing — the toss ends on the floor
+            // with one blow, then the sprawl. The generic 'land' juice is
+            // suppressed for the toss (the thud IS the landing's sound). The
+            // death guard: hitSeat may end the seat (playerDies sets 'down'),
+            // so the tumble is only claimed while the seat is still 'tossed'.
+            if (p.state === 'tossed') {
+                p.vx = 0
+                hitSeat(gs, p, CFG.giantToss.dmg)
+                // the sprawl is claimed on the state alone: hitSeat may have
+                // ended the seat (playerDies sets 'down' — no tumble), or the
+                // blow may have been eaten by i-frames (false, state stays
+                // 'tossed' — the floor still claims him).
+                if (p.state === 'tossed') { p.state = 'tumble'; p.stateT = 0 }
+                gs.events.push(blue(p.tag, 'thud_heavy'))
+            } else {
+                gs.events.push(blue(p.tag, 'land'))
+            }
         }
     }
 
@@ -1919,7 +1976,7 @@ export function updateFighter(gs, p, pad) {
     // Barrels are solid to grounded bodies — walk round them, hop over them.
     let moving = false
     // #8288: the grip walks the lane — the hold drags the man with it
-    const canWalk = p.z > 0 || p.state === 'idle' || p.state === 'walk' || p.state === 'carry' || p.state === 'grab' // #7775 gap 3: the carry walks the lane
+    const canWalk = (p.z > 0 && p.state !== 'tossed') || p.state === 'idle' || p.state === 'walk' || p.state === 'carry' || p.state === 'grab' // #7775 gap 3: the carry walks the lane; #11139: the toss owns the air, not the pad
     const solid = p.z <= 8
     if (canWalk) {
         let denyL = false
@@ -2192,6 +2249,7 @@ function updateEnemy(gs, e) {
         if (e.attackCooldown > 0) e.attackCooldown -= 1
         if (e.castCooldown > 0) e.castCooldown -= 1
         if (e.mirrorCool > 0) e.mirrorCool -= 1   // #7775: the rival's pace between answers
+        if (e.tossCool > 0) e.tossCool -= 1       // #11139 item 1: the giant's arms between tosses
 
         // Abobo's shoulder charge (#2810 item 3): from mid-distance the giant
         // telegraphs two beats of run-up, then body-checks the lane. Telegraph
@@ -2370,6 +2428,23 @@ function updateEnemy(gs, e) {
             break
         }
 
+        // #11139 item 1: the giant-family rag-doll toss — abobo/bolo/mibobo
+        // throw you across the floor like baggage. ADDITIVE to the settled grip
+        // flow above (grab is a close 15 px hold-and-knee): this is a separate
+        // wind-up → release pair with its own range and cooldown, and its gate
+        // is deliberately stricter than grabOk's — a grounded, unflinching,
+        // idle-or-walking man only. mk()'s old fixtures carry no tossCool, and
+        // `?? 1e9` means no fixture ever tosses: the settled sim is untouched.
+        if ((e.kind === 'abobo' || e.kind === 'bolo' || e.kind === 'mibobo')
+            && (e.tossCool ?? 1e9) <= 0 && b.z === 0 && b.inv <= 0 && gs.mode === 'play'
+            && (b.state === 'idle' || b.state === 'walk')
+            && adx <= CFG.giantToss.range && Math.abs(dy) <= 5
+            && e.attackCooldown <= 0 && attackerCount(gs) < attackerCap(gs)) {
+            e.state = 'tosswind'; e.stateT = 0
+            gs.events.push('tosswind')
+            break
+        }
+
         // attack decision — #2944: carried steel reaches past bare knuckles,
         // and the windup remembers which weapon answers (hashed, not painted).
         const eStick = e.hasStick && !e.stickDropped
@@ -2517,6 +2592,37 @@ function updateEnemy(gs, e) {
             }
         }
         if (e.stateT >= 14) { e.state = 'back'; e.stateT = 0; e.attackCooldown = 50 + Math.floor(rng(gs) * 50) }
+        break
+    }
+    // #11139 item 1: the giant-family rag-doll toss — the two beats after the
+    // tosswind branch above. TOSSWIND is the telegraph (arms up, body cocked):
+    // the window to jump or step out. TOSS is the release: the man leaves the
+    // floor on his first beat, then the giant follows through and cools.
+    case 'tosswind': {
+        e.stateT += 1
+        e.face = Math.sign(b.x - e.x) || e.face
+        // the arms come down empty if the man left the floor, the lane, or the
+        // moment — a toss commits to a grounded, present target.
+        if (b.z > 0 || b.inv > 0 || gs.mode !== 'play' || (b.state !== 'idle' && b.state !== 'walk')
+            || Math.abs(b.x - e.x) > CFG.giantToss.range + 6 || Math.abs(b.y - e.y) > 7) {
+            e.state = 'walk'; e.stateT = 0
+            break
+        }
+        if (e.stateT >= CFG.giantToss.wind) { e.state = 'toss'; e.stateT = 0; gs.events.push('toss') }
+        break
+    }
+    case 'toss': {
+        e.stateT += 1
+        if (e.stateT === 1) {
+            b.state = 'tossed'; b.stateT = 0
+            b.z = 0.001; b.zv = CFG.giantToss.lift
+            b.vx = e.face * CFG.giantToss.speed
+        }
+        if (e.stateT >= 14) {
+            e.state = 'back'; e.stateT = 0
+            e.attackCooldown = 90
+            e.tossCool = CFG.giantToss.cool
+        }
         break
     }
     case 'back': {
@@ -3431,6 +3537,11 @@ export function stateHash(gs) {
         // man in front differs in what comes next (the slam is committed).
         // The man's own render clock never rides it (the juice law).
         mix(p.state === 'suplex' ? 1 : 0)
+        // #11139 item 1: the rag-doll states carry their own bits — 'tossed'
+        // and 'tumble' are six characters each (the length mix alone collides
+        // with 'grabbed'/'walk'), and the air and the sprawl differ in what
+        // comes next at the same pixel.
+        mix(p.state === 'tossed' ? 1 : p.state === 'tumble' ? 2 : 0)
     }
     mixFighter(gs.billy)
     mix(gs.jimmy ? 1 : 0)
@@ -3462,6 +3573,10 @@ export function stateHash(gs) {
         // with a different flight history differs in future. (The hurl's
         // direction rides kb's own sign, mixed above.)
         mix((e.flightHits || []).reduce((s, id) => s + id, 0))
+        // #11139 item 1: the giant's toss beats — 'tosswind' and 'toss' are
+        // eight characters (the length mix alone collides with 'walk'/
+        // 'grab'), and the wind-up and the release differ in what comes next.
+        mix(e.state === 'tosswind' ? 1 : e.state === 'toss' ? 2 : 0)
     }
     // #7775: the rival's buffer is the future — the strike Jeff read, and how
     // long ago, differ in what he answers with (the windup's own law).

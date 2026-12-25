@@ -76,6 +76,7 @@ const mk = (kind, x, y, over = {}) => ({
     hasKnife: !!over.hasKnife, castCooldown: over.castCooldown ?? 0,
     attackCooldown: over.attackCooldown ?? 60,
     mirrorCool: over.mirrorCool ?? 0,   // #7775: the rival's pace between answers (undefined would block every mirror)
+    tossCool: over.tossCool ?? 1e9,     // #11139 item 1: the giant-family toss's arms — 1e9 by default so every old fixture keeps its settled never-toss future; the toss tests opt in with 0
     fury: over.fury ?? 0,               // #7775: the survivor's fury clock (only the twins' pair-law reads it)
     inv: over.inv ?? 0, spinHit: false, ...over.rest,
 })
@@ -646,6 +647,179 @@ const paintFighter = (state, stateT = 3) => ({
     const artSrc = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
     r.check('the boss tell counts a living boss on the third HUD row, from his own HP',
         /label\(ctx, 'BOSS', 108, 34/.test(artSrc) && /ENEMY_DEF\[boss\.kind\]\.hp/.test(artSrc), 'tell row pinned')
+}
+
+// #11139 item 1: the giant-family rag-doll toss — abobo/bolo/mibobo throw a
+// grounded man across the floor. ADDITIVE to the settled grip flow: a
+// telegraphed wind-up, a release that leaves the man airborne, a long cool
+// between tosses. These fixtures pin tossCool: 0 (mk()'s 1e9 default keeps
+// every old fixture out of this law) and stand 20 px off — inside the toss's
+// 26 px reach, outside grab's 15 px grip, so the toss is the only move that
+// can answer an opening like this.
+const tossRig = (kind, seed) => {
+    const gs = makeGame(seed)
+    gs.billy.inv = 0                      // the spawn's mercy flicker would gate the toss out
+    const e = mk(kind, gs.billy.x + 20, gs.billy.y, { attackCooldown: 0, tossCool: 0 })
+    gs.enemies.push(e)
+    return { gs, e }
+}
+{ // the main scenario: one scripted toss, read tick by tick
+    const { gs, e } = tossRig('abobo', 11)
+    let windup = -1, tossEv = -1, release = -1, land = -1, thud = false
+    const x0 = gs.billy.x
+    let hp0 = gs.billy.hp, vx0 = 0, rose = false
+    for (let i = 0; i < 90 && land < 0; i++) {
+        step(gs, {})
+        if (gs.events.includes('tosswind')) windup = i
+        if (gs.events.includes('toss')) tossEv = i
+        if (release >= 0 && gs.events.includes('thud_heavy')) thud = true
+        gs.events.length = 0
+        if (gs.billy.state === 'tossed') {
+            if (release < 0) { release = i; vx0 = gs.billy.vx; hp0 = gs.billy.hp }
+            if (gs.billy.z > 0.01) rose = true
+        }
+        if (release >= 0 && gs.billy.state !== 'tossed' && land < 0) { land = i }
+    }
+    r.check('toss: the giant telegraphs before it throws',
+        windup === 0, `tosswind@${windup} (want 0 — the opening's very first tick)`)
+    r.check('toss: the wind-up runs its full 26 ticks before the release',
+        tossEv === 26 && release === 27, `toss@${tossEv} release@${release} (want 26 / 27)`)
+    r.check('toss: the man leaves the ground and flies',
+        rose && vx0 !== 0 && gs.billy.x < x0, `rose=${rose} vx0=${vx0} x=${gs.billy.x} vs ${x0}`)
+    r.check('toss: the landing hurts and thuds — not a grab',
+        land >= 0 && thud && gs.billy.hp === hp0 - 2 && gs.billy.state !== 'grabbed',
+        `land@${land} thud=${thud} hp=${gs.billy.hp} state=${gs.billy.state}`)
+    const tumbleStart = gs.billy.state
+    r.check('toss: the floor claims the sprawl',
+        tumbleStart === 'tumble', `post-land state=${tumbleStart} (want tumble)`)
+    for (let i = 0; i < 40; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('toss: the tumble recovers to feet',
+        gs.billy.state === 'idle', `after-40 state=${gs.billy.state}`)
+    r.check('toss: a full 240-tick cool guards the next throw',
+        e.tossCool > 0 && e.tossCool <= 240, `tossCool=${e.tossCool}`)
+    // the cool is the ONLY thing holding the next throw: park the giant at
+    // adx 24 — inside the toss's 26, past the punch's 20 and the charge's 40 —
+    // with attackCooldown free. While the cool is armed, nothing comes.
+    e.state = 'walk'; e.stateT = 0; e.face = -1
+    e.attackCooldown = 0
+    let lock = true
+    for (let i = 0; i < 40; i++) {
+        e.x = gs.billy.x + 24; e.y = gs.billy.y
+        step(gs, {})
+        if (gs.events.includes('tosswind')) lock = false
+        gs.events.length = 0
+    }
+    r.check('toss: the cool alone holds the giant — no throw while armed',
+        lock, 'tosswind fired while tossCool was still armed')
+    e.tossCool = 0                            // re-opened by hand; same stance, same range
+    let reToss = false
+    for (let i = 0; i < 20; i++) {
+        e.x = gs.billy.x + 24; e.y = gs.billy.y
+        step(gs, {})
+        if (gs.events.includes('tosswind')) reToss = true
+        gs.events.length = 0
+    }
+    r.check('toss: a re-opened cool lets the giant throw again',
+        reToss, 'no second toswing in 20 ticks with tossCool pinned 0')
+}
+
+{ // #11139 item 1: the toss's aborts, gates, and family coverage
+    // a jump mid-windup empties the arms — the toss commits to a grounded man
+    const { gs: gA, e: eA } = tossRig('abobo', 21)
+    let sawWind = false, aborted = false
+    for (let i = 0; i < 40; i++) {
+        step(gA, {})
+        if (gA.events.includes('tosswind')) { sawWind = true; gA.billy.z = 2; gA.events.length = 0; continue }
+        if (sawWind) { aborted = eA.state !== 'tosswind'; break }
+        gA.events.length = 0
+    }
+    r.check('toss: a jump mid-windup empties the arms',
+        sawWind && aborted && gA.billy.state !== 'tossed' && gA.billy.hp === 5,
+        `saw=${sawWind} aborted=${aborted} state=${gA.billy.state} hp=${gA.billy.hp}`)
+    // stepping off the lane mid-windup does the same — the depth abort
+    const { gs: gB, e: eB } = tossRig('abobo', 22)
+    sawWind = false; aborted = false
+    for (let i = 0; i < 40; i++) {
+        step(gB, {})
+        if (gB.events.includes('tosswind')) { sawWind = true; gB.billy.y += 12; gB.events.length = 0; continue }
+        if (sawWind) { aborted = eB.state !== 'tosswind'; break }
+        gB.events.length = 0
+    }
+    r.check('toss: stepping off the lane mid-windup empties the arms',
+        sawWind && aborted && gB.billy.state !== 'tossed' && gB.billy.hp === 5,
+        `saw=${sawWind} aborted=${aborted} state=${gB.billy.state} hp=${gB.billy.hp}`)
+    // mercy i-frames gate the throw out; the flicker's end reopens it. The
+    // giant is parked at adx 24 — past the punch's 20 — so the cool and the
+    // i-frame are the only things that can hold him.
+    const { gs: gC, e: eC } = tossRig('abobo', 23)
+    gC.billy.inv = 100
+    let wind = false
+    for (let i = 0; i < 40; i++) {
+        eC.x = gC.billy.x + 24; eC.y = gC.billy.y
+        step(gC, {})
+        if (gC.events.includes('tosswind')) wind = true
+        gC.events.length = 0
+    }
+    r.check('toss: mercy i-frames gate the throw out', !wind, 'tosswind fired through inv')
+    gC.billy.inv = 0
+    let reopened = false
+    for (let i = 0; i < 10; i++) {
+        eC.x = gC.billy.x + 24; eC.y = gC.billy.y
+        step(gC, {})
+        if (gC.events.includes('tosswind')) reopened = true
+        gC.events.length = 0
+    }
+    r.check('toss: the flicker ends and the giant throws', reopened, 'no toswing after inv cleared')
+    // the small fry never throw — the toss is the giant family's alone
+    const { gs: gD } = tossRig('williams', 24)
+    wind = false
+    for (let i = 0; i < 40; i++) {
+        step(gD, {})
+        if (gD.events.includes('tosswind')) wind = true
+        gD.events.length = 0
+    }
+    r.check("toss: the small fry never throw — the toss is the giants' alone",
+        !wind, 'a williams wound up a toss')
+    // and the whole family answers: bolo and mibobo wind up on the same opening
+    for (const kind of ['bolo', 'mibobo']) {
+        const { gs: gF } = tossRig(kind, 25)
+        let fired = false
+        for (let i = 0; i < 5; i++) {
+            step(gF, {})
+            if (gF.events.includes('tosswind')) fired = true
+            gF.events.length = 0
+        }
+        r.check(`toss: ${kind} winds up on the same opening`, fired, `no toswing from ${kind}`)
+    }
+}
+
+{ // #11139 item 1: the cool's arithmetic and the toss's determinism
+    // the back-walk sets the clocks exactly at the transition: 240 of cool,
+    // 90 of attack — and nothing decrements them while the back runs
+    const { gs, e } = tossRig('abobo', 31)
+    let released = false, pinned = false, coolAt = -1, atkAt = -1
+    for (let i = 0; i < 80; i++) {
+        step(gs, {})
+        if (gs.events.includes('toss')) released = true
+        if (released && e.state === 'back' && !pinned) {
+            pinned = true; coolAt = e.tossCool; atkAt = e.attackCooldown
+        }
+        gs.events.length = 0
+        if (pinned) break
+    }
+    r.check('toss: the recovery sets the clocks exactly — 240 cool, 90 attack',
+        pinned && coolAt === 240 && atkAt === 90, `cool=${coolAt} atk=${atkAt}`)
+    // determinism law: two identical rigs, one pad stream, hash-for-hash
+    const da = tossRig('abobo', 32)
+    const db = tossRig('abobo', 32)
+    let same = true
+    for (let i = 0; i < 160; i++) {
+        step(da.gs, {}); step(db.gs, {})
+        da.gs.events.length = 0; db.gs.events.length = 0
+        if (stateHash(da.gs) !== stateHash(db.gs)) same = false
+    }
+    r.check('toss: the rag-doll toss replays hash-for-hash',
+        same && stateHash(da.gs) === stateHash(db.gs), `${stateHash(da.gs)} vs ${stateHash(db.gs)}`)
 }
 
 { // the stick: pickup, double reach, lost on death
