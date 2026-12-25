@@ -305,7 +305,13 @@ npm run dev && npm run tendeepplay   # headless Chrome, real key events,
   the column, ember-inked on the automap once sprung, silent on the re-step.
   `tendeepcheck` pins all four laws (off-path, trigger, disarm, rear) with
   red mutants; `tendeepplay` grades one real step end to end (fire, rear
-  bite, booking, disarm, ember pixels).
+  bite, booking, disarm, ember pixels). Each sprung plate now also leaves
+  **one scar in the corridor view** (#11051): the GL floor gets a charred
+  decal on the plate's cell — soot bloom, struck seams, three ember
+  hairlines — painted from a presentation-only `scarred` mask, so the sim
+  stays one-shot and an armed plate stays invisible ink. The wireframe
+  automap marks it too; the atlas grew a fifth row (tile 18) and every
+  sprite UV rescaled ×0.8 v to sample the same pixels on the taller canvas.
 - ~~The deeps still carry no doors, keys or floor treasure~~ **DOORS + KEYS
   CLOSED by #11050**: one locked door per floor — a wall cell with open
   flanks on opposite sides (a true passage, never a false door into rock),
