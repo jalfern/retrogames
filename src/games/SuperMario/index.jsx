@@ -268,6 +268,13 @@ const HILL_GRAIN_BIG = [
     [8, 8, 0], [24, 8, 1], [40, 9, 0], [54, 12, 0],
     [14, 18, 1], [32, 20, 0], [48, 22, 1], [26, 26, 0],
     [30, 34, 1], [36, 38, 0],
+    // #10950 — packing/contrast lift: the ground law is twelve specks per 16 px
+    // tile (#10942); the mound wore 25 over 64 px, so isolated dots read as
+    // scattered noise at play distance. Twelve more packed into the same bands
+    // (every one inside its tier's silhouette) and the light/dark mix lifted
+    // toward the ground's half-and-half, so the stipple reads as texture.
+    [10, 5, 1], [20, 7, 0], [34, 9, 1], [48, 7, 0], [4, 15, 0], [44, 17, 1],
+    [7, 23, 1], [52, 21, 0], [16, 31, 0], [46, 30, 0], [22, 41, 1], [38, 12, 1],
 ]
 const HILL_GRAIN_SMALL = [
     [5, 3, 0], [12, 7, 1], [22, 4, 0], [27, 8, 0], [9, 12, 0], [19, 10, 1],
@@ -275,6 +282,9 @@ const HILL_GRAIN_SMALL = [
     // #7292 round 3 — same density law (base up 1-12 dx 0-32, mid up 12-22
     // within dx 8-24).
     [16, 5, 0], [26, 8, 1], [11, 14, 1], [19, 16, 0],
+    // #10950 — same lift as the big mound: six more packed specks (light/dark
+    // mixed) inside the small dome's bands, so it stipples like the ground law.
+    [8, 4, 1], [24, 12, 0], [12, 9, 1], [20, 6, 0], [16, 15, 1], [24, 16, 0],
 ]
 
 // ---- Sky gradient (#5587 art pass; #7286 polish gap 1; #9378 art pass) -----
@@ -405,7 +415,11 @@ const LEVEL_1 = buildLevel({
     // shows 2-3 at a time and the i%3 variants keep alternating. Adds only, at
     // cols >= 20, so the pinned decor indices (cloud 0 = col 8, hill 0 = col 1)
     // and every spawn-camera probe stay put. Pure decor: drawn behind the tiles.
-    decor: { clouds: [8, 19, 24, 27, 31, 35, 44, 49, 55, 61, 67, 71, 75, 83, 95, 108, 120, 133, 148], bushes: [3, 12, 23, 30, 35, 41, 54, 60, 65, 74, 92, 110, 130, 150],
+    // #10950: the spawn view (cols 0-16) showed ONE cloud (col 8) and the 80-176
+    // tail wore a cloud every ~12 cols — at 0.4 parallax that is one cloud per
+    // view, so the upper frame read empty. Spawn band and tail filled to the same
+    // 4-8 col rhythm as the mid-band; clouds[0] stays col 8. Pure decor data.
+    decor: { clouds: [8, 11, 14, 17, 19, 24, 27, 31, 35, 44, 49, 55, 61, 67, 71, 75, 83, 89, 95, 101, 108, 114, 120, 126, 133, 139, 148, 155, 163, 171], bushes: [3, 12, 23, 30, 35, 41, 54, 60, 65, 74, 92, 110, 130, 150],
         hills: [[1, 1], [15, 0], [24, 1], [40, 0], [52, 1], [70, 0], [82, 1], [100, 0], [118, 1], [138, 0], [150, 1], [168, 0]] },
 })
 
@@ -598,9 +612,13 @@ const LEVEL_3 = buildLevel({
         { type: 'goomba', c: 124 }, { type: 'koopa', c: 138 }, { type: 'goomba', c: 139 },
         { type: 'goomba', c: 152 },
     ],
+    // #10950: 1-3 wore one cloud per view (11-12 col spacing at 0.4 parallax)
+    // and 30-col holes on the ground line. Clouds filled to the 5-6 col rhythm,
+    // bushes and small hills close the ground. Adds only; index 0 of each array
+    // stays put (cloud 0 = col 6, hill 0 = the big hill at col 1). Pure decor.
     decor: {
-        clouds: [6, 17, 28, 39, 50, 61, 72, 84, 95, 106, 118, 129, 141, 152, 164],
-        bushes: [3, 13, 74, 94, 118, 146], hills: [[1, 1], [12, 0], [45, 1], [76, 0], [110, 1], [140, 0], [166, 1]],
+        clouds: [6, 11, 17, 22, 28, 33, 39, 44, 50, 55, 61, 66, 72, 78, 84, 89, 95, 100, 106, 112, 118, 123, 129, 135, 141, 147, 152, 158, 164, 170],
+        bushes: [3, 13, 23, 34, 55, 64, 74, 84, 94, 105, 118, 129, 138, 146, 157], hills: [[1, 1], [12, 0], [27, 0], [45, 1], [60, 0], [76, 0], [92, 0], [110, 1], [125, 0], [140, 0], [155, 0], [166, 1]],
     },
 })
 
@@ -2849,6 +2867,13 @@ const SuperMarioGame = () => {
             ctx.fillRect(x + 7, y + 9, 1, 1); ctx.fillRect(x + 19, y + 8, 1, 1); ctx.fillRect(x + 29, y + 10, 1, 1)
             ctx.fillStyle = C.plantLight
             ctx.fillRect(x + 11, y + 11, 1, 1); ctx.fillRect(x + 25, y + 9, 1, 1)
+            // #10950 — packing lift: five specks read as scattered dots at play
+            // distance; the body band (y+7..y+13, clear of the crown lip and the
+            // dark foot) now wears thirteen in the ground's light/dark mix.
+            ctx.fillStyle = C.plantDark
+            ctx.fillRect(x + 4, y + 10, 1, 1); ctx.fillRect(x + 16, y + 12, 1, 1); ctx.fillRect(x + 23, y + 8, 1, 1); ctx.fillRect(x + 31, y + 12, 1, 1)
+            ctx.fillStyle = C.plantLight
+            ctx.fillRect(x + 8, y + 8, 1, 1); ctx.fillRect(x + 13, y + 10, 1, 1); ctx.fillRect(x + 20, y + 12, 1, 1); ctx.fillRect(x + 28, y + 9, 1, 1)
         }
 
         const drawHill = (x, big) => {
