@@ -840,6 +840,10 @@ export default function RType() {
                     cLid: gs.cyst ? gs.cyst.lid : '-', cSortie: gs.cyst ? gs.cyst.sortie : -1, cDying: gs.cyst ? gs.cyst.dyingT : -9,
                     cSnake: gs.cyst ? gs.cyst.snake.state : '-',
                     cSnakeX: (() => { if (!gs.cyst) return -1; const p = cystParts(gs.cyst); return p.length ? Math.round(p[0].x - gs.camX) : -1 })(),
+                    // #11116 stage 2: the warship's own truth — QA legs and shots catch the spout mid-cycle
+                    wx: gs.warship ? Math.round(gs.warship.x - gs.camX) : -1, wHp: gs.warship ? gs.warship.hp : -1,
+                    wT: gs.warship ? gs.warship.t : -1, wSpout: gs.warship ? gs.warship.spout : '-',
+                    wSpoutT: gs.warship ? gs.warship.spoutT : -1, wDying: gs.warship ? gs.warship.dyingT : -9,
                     bombs: gs.bombs, blasts: gs.blasts.length, // #8854 the purse and the live bursts
                     missiles: gs.missiles.length, shots: gs.shots.length,
                     msls: gs.shots.filter((q) => q.kind === 'm').length, // #8957 the pair in flight
