@@ -244,6 +244,13 @@ function arrive(g, e) {
     else { goldCollect(g, e); checkExit(g, e) }
 }
 
+// #11255 gap 2 — the runner's ladder work was the one silent verb; the
+// original clicked away as he climbed. One rung tick per vertical cell moved
+// on a ladder, runner only (a guard's climb-out is the step() clock's
+// climbOut). Observation only — events stay out of stateHash, so solver
+// routes, replays and receipts are untouched; the click itself is paint-side.
+function climbRung(g, e) { if (!e.isGuard) push(g, { type: 'climb', x: e.x, y: e.y }) }
+
 // ------------------------------------------------------------- the move rules ----
 // ONE generator drives everyone: the player, every guard, and — through the
 // snapshot walk below — the autopilot's search. That is the honesty contract:
@@ -280,7 +287,7 @@ export function applyAction(g, e, act, opts = {}) {
             return false                                // brick/concrete/rope: blocked
         }
         if (act === 'ArrowUp') {
-            if (cellT(g, e.x, e.y - 1) === LADDER) { e.y--; e.mode = 'climb'; arrive(g, e); return true }
+            if (cellT(g, e.x, e.y - 1) === LADDER) { e.y--; e.mode = 'climb'; arrive(g, e); climbRung(g, e); return true }
             if (cellT(g, e.x, e.y - 1) === ROPE) { e.mode = 'hang'; push(g, { type: 'grab', x: e.x, y: e.y }); return true }
             // standing in a live pit: clambers up one cell toward the lip
             if (CFG.pitClimb && liveHole(g, e.x, e.y) && (cellT(g, e.x, e.y - 1) === EMPTY || cellT(g, e.x, e.y - 1) === GOLD)) {
@@ -290,7 +297,7 @@ export function applyAction(g, e, act, opts = {}) {
         }
         if (act === 'ArrowDown') {
             const b = cellT(g, e.x, e.y + 1)
-            if (b === LADDER) { e.y++; e.mode = 'climb'; return true }
+            if (b === LADDER) { e.y++; e.mode = 'climb'; climbRung(g, e); return true }
             if (b === EMPTY || b === GOLD) { e.mode = 'air'; e.vy = 0; e.fallFrom = e.y; return true }   // step off into a hole
             if (allowDig && CFG.dig) {
                 // inside a live pit the shaft goes straight DOWN: dig the brick under foot
@@ -324,7 +331,7 @@ export function applyAction(g, e, act, opts = {}) {
             return true
         }
         if (act === 'ArrowDown') {
-            if (cellT(g, e.x, e.y + 1) === LADDER) { e.y++; e.mode = 'climb'; return true }
+            if (cellT(g, e.x, e.y + 1) === LADDER) { e.y++; e.mode = 'climb'; climbRung(g, e); return true }
             e.mode = 'air'; e.vy = 0; e.fallFrom = e.y                     // let go and fall
             return true
         }
@@ -334,13 +341,13 @@ export function applyAction(g, e, act, opts = {}) {
     if (e.mode === 'climb') {
         if (act === 'ArrowUp') {
             const up = cellT(g, e.x, e.y - 1)
-            if (up === LADDER) { e.y--; arrive(g, e); return true }
+            if (up === LADDER) { e.y--; arrive(g, e); climbRung(g, e); return true }
             if (up === ROPE) { e.mode = 'hang'; push(g, { type: 'grab', x: e.x, y: e.y }); return true }   // top rung under a line: dangle
             e.mode = 'air'; e.vy = 0; e.fallFrom = e.y                     // climbed off the top of a ladder
             return true
         }
         if (act === 'ArrowDown') {
-            if (cellT(g, e.x, e.y + 1) === LADDER) { e.y++; return true }
+            if (cellT(g, e.x, e.y + 1) === LADDER) { e.y++; climbRung(g, e); return true }
             const b = cellT(g, e.x, e.y + 1)
             if (b === EMPTY || b === GOLD) { e.mode = 'air'; e.vy = 0; e.fallFrom = e.y; return true }
             return false
