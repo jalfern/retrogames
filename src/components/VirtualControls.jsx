@@ -46,7 +46,7 @@ const SWIPE_MIN = 24
 // swallows its taps (SSX #10021 moved the chip row into the actzone's lane and
 // buried GRAB/FLIP/INV under it). A game whose pad owns the verbs passes
 // hideActions; every other game keeps the actzone exactly as before.
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null }) => {
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -1300,6 +1300,26 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             <CrossVisual size={dFull} arm={armFull} held={isHeld} />
         </div>
     )
+    // scout r28 (#11129): the opt-in dark well floor for a stick zone. The
+    // skin's idle-ghost law (#7239, refined by #7444 item 1) dims a WHITE
+    // well until a thumb lands — on a game whose own look law makes the snow
+    // the brightest surface on screen (SSX), white/55-on-white is not "a dim
+    // disc a thumb can find", it is no disc. A game that passes `stickWell`
+    // floors the zone with the same dark radial SSX's own always-visible
+    // stick wears (#894, Jon's #873 answer), so the ring and knob keep the
+    // family glass and the zone stays findable at rest on any palette.
+    // Default off: every other game on the shelf is byte-identical.
+    const stickWellFloor = stickWell ? (
+        <div
+            data-stick-well="1"
+            className="absolute inset-0 rounded-full pointer-events-none"
+            style={{
+                background: 'radial-gradient(circle, rgba(8,20,38,0.72) 0%, rgba(8,20,38,0.35) 70%, transparent 100%)',
+                border: '1px solid rgba(103,232,249,0.35)',
+                boxShadow: 'inset 0 0 18px rgba(103,232,249,0.12), 0 4px 14px rgba(0,0,0,0.5)',
+            }}
+        />
+    ) : null
     const fullStickBox = (
         <div
             data-vc="fixedstick"
@@ -1315,6 +1335,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             onMouseUp={fzMU}
             onMouseLeave={fzMU}
         >
+            {stickWellFloor}
             <div
                 className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${STICK_RING}`}
                 style={{ width: STICK_TRAVEL * 2, height: STICK_TRAVEL * 2 }}
@@ -1539,6 +1560,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         onMouseUp={fsMU}
                         onMouseLeave={fsMU}
                     >
+                        {stickWellFloor}
                         <div
                             className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${stickRingCls(fsIdle)}`}
                             style={{ width: STICK_TRAVEL * 2, height: STICK_TRAVEL * 2 }}

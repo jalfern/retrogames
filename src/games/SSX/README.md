@@ -804,6 +804,53 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #11129 round 28 (forge slot d, 2026-12-25) — played as a player:
+### desktop 1280×720 at FULL quality (attract cycle; the 8-card select with the
+### board rack; the warmup slope with its instructor; a ridden warmup→heat
+### chain; the standings interlude; the champion sheet; a SHOWOFF bank ride;
+### FREERIDE to its sheet) AND the phone at 390×844 and 844×390 with trusted
+### CDP touch (tap-to-start, card tap, the analogue fixedstick drag reading
+### press 0.47, the landscape compact HUD) — zero page errors on every leg.
+### Found: 2, built: 1.
+
+**Bullet 1 (top gap), built this session — the phone steer anchor vanished on
+the snow.** The FULL pad's floating stick is the verb the thumb carves with,
+and its well is the skin's white glass (#885) dimmed by the idle-ghost law
+(#7239, refined #7444 item 1: "a dim disc a thumb can find"). On SSX — whose
+own look law makes the snow the brightest surface on the shelf — white/55 on
+`#f4f8ff` is not a dim disc, it is no disc: measured in both phone orientations
+(portrait ride and landscape compact), the anchor the steering rides on was
+the lowest-contrast chrome on screen exactly where the eye lands. SSX's own
+TILT/STICK-mode stick already solves this with an always-visible dark radial
+well (#894, Jon's #873 answer). Built: `VirtualControls` grew an opt-in
+`stickWell` that floors the stick zone with that same dark radial — the ring
+and knob keep the family glass — and SSX passes it; the default is off, so
+every other game on the shelf is byte-identical. Proof: a new `ssxmodelcheck`
+phone leg (the well exists inside the fixed-stick zone and is painted, on the
+phone-default FULL pad) plus the hand mutation (drop the prop → the leg goes
+red on the absent node; restore → green).
+
+**Bullet 2 (logged, not built) — the WATCH pill sits on the shell footer in
+compact landscape.** At 844×390 the bottom-centred WATCH pill (#3960's
+compact placement) paints over the JALFERN.COM / SSX footer line: chrome over
+chrome, both harder to read at a glance than either needs to be. Left for the
+next lane — one ship per session; the fix is placement, SSX-local.
+
+**Struck by play and source, nothing built on them.** The ghost-pop hypothesis
+died mid-session: the trick row over the warmup's opening seconds is the live
+mid-air naming (#1497) of an unbanked trick at score 0, and `startPlay`
+already clears the callout strip per ride (#9288) — no cross-transition leak
+exists, so no fix was filed for one. The scenery cones read as placeholders
+until `shelf()` was probed: models=428 attached, ph=0 — the chunky trees are
+the authored model art, not the primitive fallback. The source check confirms
+the port's mode set is the original's documented set (warmup, race, showoff,
+freeride — Giant Bomb's SSX1 review; Wikipedia's eight riders and medal-earned
+seats), and the slalom line in EA's history-of-ssx cannot be attributed to
+SSX (2000) with confidence, so per the zero-invention bar nothing was built on
+it. The phone bank leg was driver-limited (a 40 ms tap cannot crouch-ollie);
+the phone bank path is already proven end to end by round 26's tapcheck and
+was not re-litigated here.
+
 ### QA #11090 round 27 (node mini, 2026-12-25) — the polish pass's two
 ### verification legs: wall-ride STRUCK with proof, adaptive music VERIFIED
 ### and BUILT. Zero-invention rule held on both legs.
