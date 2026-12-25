@@ -63,6 +63,12 @@ const CentipedeGame = () => {
         // Never read by the sim; cleared on exit/respawn.
         let scorpionTrail = []
 
+        // #11147 — render-only bookkeeping: the dart's spent-casing wake and
+        // the muzzle flare's birth tick. One dart in flight (MAX_BULLETS), so
+        // one trail — the same pattern as the scorpion's venom trail above.
+        let dartTrail = []
+        let dartFlare = null
+
         // #1473 run state: seeded field, arcade lives loop, honest terminal.
         let seed = Math.floor(Math.random() * 1000000)
         let rand = seedRng(seed)
@@ -355,6 +361,10 @@ const CentipedeGame = () => {
                     vx: 0,
                     vy: -BULLET_SPEED
                 })
+                // #11147 — render-only: the muzzle flare is born on the fire
+                // tick; the wake restarts empty (one dart in flight).
+                dartFlare = { x: state.player.x + 8, y: state.player.y, born: tickN }
+                dartTrail.length = 0
                 // #3632 — the zapper: a crack, not a beep. Sharp square crack
                 // falling fast under a static tick, the machine's snap report.
                 audioController.playSweep(1500, 320, 0.09, 'square', 0.07)
@@ -492,6 +502,11 @@ const CentipedeGame = () => {
             // Bullets
             state.bullets.forEach((b, i) => {
                 b.y += b.vy
+
+                // #11147 — render-only wake: a spent-casing dash left at the
+                // dart's tail each tick; the render fades them out by age.
+                dartTrail.push({ x: b.x, y: b.y + 6, born: tickN })
+                if (dartTrail.length > 12) dartTrail.shift()
 
                 // Hit Mushroom?
                 let hitMushroom = -1
@@ -1421,11 +1436,31 @@ const CentipedeGame = () => {
                 }
             })
 
-            // Bullets
-            ctx.fillStyle = 'white'
-            state.bullets.forEach(b => {
-                ctx.fillRect(b.x, b.y, 2, 8)
+            // Bullets — #11147 item #2: the dart carries the frame's
+            // light-from-above ladder (lit tip over body over dark tail, the
+            // ship's own #ffffff/#e8e8f2/#9d9db2) and leaves a dotted
+            // spent-casing wake in the zapper trail's language. Render-only:
+            // the sim sees no bytes change.
+            dartTrail = dartTrail.filter((t) => tickN - t.born < 18)
+            dartTrail.forEach((t) => {
+                const age = (tickN - t.born) / 18
+                ctx.fillStyle = `rgba(157, 157, 178, ${(0.55 * (1 - age)).toFixed(3)})`
+                ctx.fillRect(t.x, t.y, 2, 1)
             })
+            state.bullets.forEach(b => {
+                ctx.fillStyle = '#ffffff'
+                ctx.fillRect(b.x, b.y, 2, 2)      // lit tip — the muzzle glint's colour
+                ctx.fillStyle = '#e8e8f2'
+                ctx.fillRect(b.x, b.y + 2, 2, 4)  // body — the ship's own white
+                ctx.fillStyle = '#9d9db2'
+                ctx.fillRect(b.x, b.y + 6, 1, 2)  // dark tail — tapers into the wake
+            })
+            if (dartFlare && tickN - dartFlare.born < 4) {
+                const f = 1 - (tickN - dartFlare.born) / 4
+                ctx.fillStyle = `rgba(255, 255, 255, ${(0.8 * f).toFixed(3)})`
+                ctx.fillRect(dartFlare.x - 1, dartFlare.y - 1, 4, 1)
+                ctx.fillRect(dartFlare.x, dartFlare.y - 3, 2, 2)
+            }
 
             // Player (Ship) — hidden dark, blinks through the invuln grace
             const blink = tickN < invulnUntil && Math.floor(tickN / 6) % 2 === 0
