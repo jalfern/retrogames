@@ -154,10 +154,12 @@ player-visible gaps; the top one was **built the same session**.
   all): the rock hits you. The branch is gone (#11266) — a rock or spear
   on Link's rail damages him; the sidestep and the sword are the answers,
   as in the 1986 cabinet. Combat is no longer "face the shooter and wait".
-- **A rupee buried in a tree.** WEST FOREST authors a rupee at tile (2,2),
-  which is `#` (tree) — unreachable on foot. The authored 8-rupee route
-  still clears (15+ rupees are reachable), but one authored rupee is
-  decoration inside a tree.
+- **BUILT — a rupee used to be buried in a tree.** WEST FOREST authored
+  a rupee at tile (2,2), which is `#` (tree): unreachable on foot, one
+  authored rupee was decoration inside a tree. It now lives at (3,3),
+  the open tile beside it (#11270) — zeldacheck pins the new home, the
+  impossibility of the old one, and walkability from the screen's exits.
+  The authored 8-rupee route still clears (15+ rupees are reachable).
 - **Aquamentus is optional.** The Triforce pedestal (F at (4,2)) sits in
   the boss room and the win check reads the tile only — never
   `flags.bossDead`. You can walk in, sidestep the dragon, and win without
