@@ -41,9 +41,9 @@
   ]
  },
  "RType": {
-  "last": "2026-12-24T14:09:30Z",
-  "found": 0,
-  "note": "scout round 30 (#10773, slot a): played as a player - an attract dwell over the living colony, a 13 s organic desktop run on real keys (score accruing on real fire-taps, the CPU wing holding the second silhouette, armour hull-segments and capsules read clean), the Phase-1 dreadnought staged with its maw gaped and flown (the core's glow reads through the gape), and both phone legs - 390x844 portrait measured with a live DOM probe (the canvas bottom rides the pad band's top edge per #9183, the pad mounted with its controls, --vcpad-h 212px) and 844x390 landscape on free glass per #9238; ruled out by probe + play: the ROTATE YOUR PHONE card standing over a live run (it answers itself to the first pointerdown, #8732 - a keyboard-only start merely bypasses that tap, a real phone's tap-to-start clears it), the portrait black band above the field (the #9183 letterbox); found: 0.",
+  "last": "2026-12-25T03:42:50Z",
+  "found": 1,
+  "note": "scout round 31 (#10963, slot e): rules-vs-sim audit on three live legs - a 12 s attract dwell + 150 s organic desktop run on real keys (P1 down at play+38s into leg 2, Phase-2 twins through enrage, 1UP at 20k, two CONTINUE windows taken by real keys, 38 marks, zero pageerrors) and both phone legs on real CDP touch (390x844 + 844x390: tap-to-start, pad verbs all live on the play screen, FIRE holds drinking charge, fit laws clean, zero pageerrors); read the cabinet law book (shmups.wiki strategy page) against the sim - death-strip, loop Force and charge-price all ruled out as already faithful (#8117/#9087/killShip); found 1: the deployed shell stream never grew with the rung - the original scales it (L1 single, L2 V pair, L3 K = two forward + up + down) while the port loosed one stream at every level; BUILT same session: the deployed gun wears the rung on both seats (V fans and culls at the walls, K columns hold the shell world column and die with podlost law, cadence untouched), 8 new laws, hand-mutation proof (rung >= 49 plant: 3 K-laws red 529/533, restore green 533/533).",
   "issues": [
    "#9996",
    "#10002",
@@ -62,7 +62,8 @@
    "#10582",
    "#10609",
    "#10636",
-   "#10773"
+   "#10773",
+   "#10963"
   ]
  },
  "Arkanoid": {
