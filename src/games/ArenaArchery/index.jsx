@@ -127,6 +127,10 @@ const ArenaArcheryGame = () => {
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
+    // #10928: the result screen's buttons (phone players have no keyboard)
+    // call into the effect's startPlay closure — arenaIdx lives in there —
+    // so the effect re-seats these thunks on every mount.
+    const overRef = useRef({})
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -967,7 +971,7 @@ const ArenaArcheryGame = () => {
             setMode('over')
         }
 
-        const startPlay = (m, idx = 0) => {
+        const startPlay = (m, idx = 0, nextGround = false) => {
             watchingRef.current = false; setWatching(false) // #1637 a new duel starts in your hands
             mode = m; modeRef.current = m
             arenaIdx = ((idx % ARENAS_COUNT) + ARENAS_COUNT) % ARENAS_COUNT
@@ -976,7 +980,12 @@ const ArenaArcheryGame = () => {
             resetJuice()
             bgDirty = true
             setMode('play')
-            say(m === '2p' ? 'DUEL — FIRST TO 3' : 'YOU vs THE BOT — FIRST TO 3')
+            // #10928 scout: rotating in from the result screen names the new
+            // ground — the HUD's arena chip follows on the next sync, but the
+            // toast is the moment the player learns they are on a new board.
+            say(nextGround
+                ? `NEXT GROUND: ${ARENA_NAMES[arenaIdx] || 'CROSSGLOVE'} — FIRST TO 3`
+                : m === '2p' ? 'DUEL — FIRST TO 3' : 'YOU vs THE BOT — FIRST TO 3')
             if (m === '2p') {
                 // #2565 item 3: the duel is ANNOUNCED, not just started — seat
                 // pings in the seats' own pitches (the #2565 loose split,
@@ -986,6 +995,13 @@ const ArenaArcheryGame = () => {
             } else {
                 audioController.playSweep(220, 660, 0.25, 'square', 0.07)
             }
+        }
+
+        // #10928: the result-screen buttons honour the same 900 ms
+        // accidental-tap guard as the keys (overAtRef is set in gameOver).
+        overRef.current = {
+            rematch: () => { if (performance.now() - overAtRef.current >= 900) startPlay(modeRef.current, arenaIdx) },
+            next: () => { if (performance.now() - overAtRef.current >= 900) startPlay(modeRef.current, arenaIdx + 1, true) },
         }
 
         const buildDemo = (i) => {
@@ -1074,6 +1090,11 @@ const ArenaArcheryGame = () => {
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 900) return
                 if (e.code === 'Enter' || e.code === 'KeyR') { startPlay(modeRef.current, arenaIdx); return }
+                // #10928 scout: arenas 1–2 existed only to the attract demo —
+                // every player entry started arena 0 and R ran the same board
+                // back. N from the result screen rotates to the next ground
+                // (the marquee still starts 0; any other key still returns).
+                if (e.code === 'KeyN') { startPlay(modeRef.current, arenaIdx + 1, true); return }
                 setMode('attract'); return
             }
             if (pausedRef.current) return
@@ -1272,6 +1293,9 @@ const ArenaArcheryGame = () => {
                     {/* #2565 item 3 — the duel's seat keys, discoverable at the
                         marquee (the desktop-keyboard option per AGENTS.md). */}
                     <span className="block mt-2 text-red-300/80 font-mono font-bold tracking-wider">2 DUEL ON ONE KEYBOARD — P1 ARROWS+SPACE · P2 WASD+F</span>
+                    {/* #10928 — the arena rotation is discoverable at the marquee
+                        too (the result screen carries the buttons/keys). */}
+                    <span className="block mt-2 text-amber-200/60 font-mono font-bold tracking-wider">N — NEXT ARENA AFTER A MATCH</span>
                 </div>
             )}
 
@@ -1282,7 +1306,19 @@ const ArenaArcheryGame = () => {
                     </h2>
                     <p className="text-lg mb-1">{end.scores[0]} &mdash; {end.scores[1]} in {(end.time / 30).toFixed(1)}s on {ARENA_NAMES[end.arena] || 'CROSSGLOVE'}</p>
                     <p className="text-sm text-amber-200/80 mb-4">every missed arrow became terrain on that board &middot; the replay reproduces this match hash-for-hash</p>
-                    <p className="text-sm text-amber-100/80 mb-4">R runs it back &middot; any other key returns to the marquee</p>
+                    {/* #10928: phone players have no keyboard — the two
+                        continuations are buttons. stopPropagation on pointerdown
+                        keeps the window-level tap-to-marquee from firing under
+                        the button; the 900 ms guard lives in the thunks. */}
+                    <div className="flex items-center justify-center gap-3 mb-3">
+                        <button type="button" className="px-3 py-1.5 rounded border border-amber-300/60 text-amber-200 text-sm font-mono font-bold bg-black/40 hover:bg-amber-300/10 active:bg-amber-300/20"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => overRef.current.rematch?.()}>R &mdash; RUN IT BACK</button>
+                        <button type="button" className="px-3 py-1.5 rounded border border-emerald-300/60 text-emerald-200 text-sm font-mono font-bold bg-black/40 hover:bg-emerald-300/10 active:bg-emerald-300/20"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => overRef.current.next?.()}>N &mdash; NEXT ARENA</button>
+                    </div>
+                    <p className="text-sm text-amber-100/80 mb-4">any other key returns to the marquee</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}

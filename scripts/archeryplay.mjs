@@ -247,6 +247,26 @@ page.on('pageerror', () => { pageErrors++ })
     await sleep(250)
     const re = await probe()
     r.check('R restarts a fresh duel', re.screen === 'play' && re.scores.join() === '0,0', `${re.screen} ${re.scores.join()}`)
+    r.check('R runs THIS board back — the arena is kept (#10928)', re.arena === ov.arena, `arena=${re.arena} (was ${ov.arena})`)
+
+    // #10928 scout fix — arena rotation. Run the rematched board to its end,
+    // then N from the result screen must take the NEXT ground: arenas 1–2
+    // used to exist only to the attract demo (every player entry started 0).
+    await page.evaluate(async () => {
+        const t = window.__archeryTest
+        for (let k = 0; k < 80 && t.probe().screen === 'play'; k++) t.drive(120)
+    })
+    await sleep(1000) // the 900 ms accidental-tap guard
+    await page.keyboard.press('KeyN')
+    await sleep(250)
+    const rot = await probe()
+    r.check('N from the result screen takes the next arena (#10928)',
+        rot.screen === 'play' && rot.arena === (ov.arena + 1) % 3, `screen=${rot.screen} arena=${rot.arena}`)
+    const announced = await page.evaluate(() => document.body.textContent.includes('NEXT GROUND'))
+    r.check('the rotated duel announces its ground', announced)
+    // hand the next block the arena-0 duel its comments describe
+    await page.evaluate(() => window.__archeryTest.start('1p', 0))
+    await sleep(250)
 }
 
 // ------------------------------------------------- climb juice (#2314) ----
