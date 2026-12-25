@@ -223,7 +223,14 @@ scripts/forge-merge.sh                    # #3013: the whole rule-5 merge — ma
                                           #   the verdict comes from the check-runs API at the
                                           #   current head sha — an explicit conclusion still
                                           #   gates both ways, silence still refuses, and the
-                                          #   log names the source of the verdict.
+                                          #   log names the source of the verdict. #11226:
+                                          #   "the API" means the PR's OWN suite — check-runs
+                                          #   map to run events via check_suite.id and only a
+                                          #   pull_request run's static can satisfy the gate (a
+                                          #   workflow_dispatch run's success is advisory;
+                                          #   #11202 proved the gate refuses it). A base-branch
+                                          #   -policy merge refusal reruns the PR's own run once
+                                          #   and re-waits.
                                           #   worktreepurge keeps main-squatters ('pushed,
                                           #   unmerged'); this is their only exit besides Jon.
 scripts/ci-reattach.sh <pr>              # #7267: recovery for a PR with zero Actions
@@ -238,9 +245,12 @@ scripts/ci-reattach.sh <pr>              # #7267: recovery for a PR with zero Ac
                                           #   #3269 pattern), dispatches ci.yml with the
                                           #   `pr` input — the scope job reads the PR's own
                                           #   file list from the API, so the run is scoped
-                                          #   like a real PR run (docs-only: <1 min), and
-                                          #   forge-merge's #3269 check-runs fallback picks
-                                          #   up the verdict. No-op when runs already exist.
+                                          #   like a real PR run (docs-only: <1 min). The
+                                          #   dispatch buys verdict visibility only: #11226 —
+                                          #   a dispatch run's static never flips the merge
+                                          #   gate, so the PR's own pull_request run must
+                                          #   report (re-push, or gh run rerun <id>). No-op
+                                          #   when runs already exist.
                                           #   forge-merge.sh refuses a dirty PR at once
                                           #   instead of freezing into its timeout.
 scripts/redmain-verify.sh                 # #6271: clear a red main in minutes, not 2-3 h.
@@ -264,11 +274,18 @@ node scripts/mergecheck.mjs               # sandbox replay of the trap: fake gh 
                                           #   merged PR is refused — branch tip must equal the
                                           #   PR's headRefOid, and once the branch is gone a
                                           #   fresh mergedAt must prove the merge — plus the
-                                          #   full-success regression guard).
+                                          #   full-success regression guard). Q-Z extend it:
+                                          #   #7642 superseded-CANCELLED legs (Q-T), #11226
+                                          #   dispatch-run statics never merge on the silence
+                                          #   (X) or CANCELLED (Y) path, and a base-branch-
+                                          #   policy merge refusal reruns the PR's own run and
+                                          #   retries once (Z).
                                           #   Mutate `state !== 'MERGED'` -> C reds; restore
                                           #   the #3120 fall-through -> F+G red (#3120); drop
                                           #   the `// ""` rollup normalize -> I+J red (#3269);
-                                          #   drop the #5713 tie -> M+O red.
+                                          #   drop the #5713 tie -> M+O red; drop the
+                                          #   pull_request suite filter in api_verdict -> X+Y
+                                          #   red (#11226); neuter the retry's rerun -> Z red.
 node scripts/watchcheck.mjs             # the WATCH key, driven in Chrome (#1624; browser suite)
                                         #   --throttle N reproduces nightly tick debt on one pilot (#2036)
 node scripts/watchrespawncheck.mjs      # #2278: respawn recipe survives tmp_cleaner (macOS
