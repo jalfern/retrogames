@@ -794,6 +794,31 @@ function botInner(st, bot) {
     // Slice 128: the MEGA loop rides the SAME table, so it shares the advance.
     if ((bot.v === 8 || bot.v === 9) && bot.i === 7 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 8
 
+    // #10977 — THE DECK LAW: the viaduct is the first park whose line rides a
+    // raised band — the deck 5.4 over the towpath, ten metres wide. The plaza
+    // waypoints mean nothing here (the nearest sits ~500 m west) and the
+    // generic steer below would turn the rider toward them: a carve off the
+    // band's side and down onto the towpath (measured — the frozen v5 pads'
+    // steering presses turned the heading to +z by t=160 and dropped the rider
+    // off the cap's edge at t=208, the tumble at 253). The law: while the
+    // rider is on the viaduct's raised ground — x ≥ 480 (the seam column; the
+    // viaduct is the world's east edge, so no other park ever reads this) and
+    // y > 2.5 (the deck, the climb or a pier cap, never the towpath) — the bot
+    // holds the line: it aims at the centreline twelve metres ahead, so the
+    // heading stays east along the band and z converges on the band's middle.
+    // In the air the law is silent — the launch's own arc carries the flight
+    // over the missing span. Purely additive: every other choreography and
+    // every pinned line reads zero bytes of this.
+    if (st.x >= 480 && st.y > 2.5 && !st.air && !st.grinding && !st.manual) {
+        const err = wrap(Math.atan2(-st.z, 12) - st.heading)
+        const s = Math.max(-1, Math.min(1, err * 2.6))
+        if (s > 0.12) pad.right = true
+        if (s < -0.12) pad.left = true
+        if (Math.abs(st.slope) < 0.18 && st.speed < 5) pad.b = true   // push the flat
+        bot.wasAir = st.air
+        return pad
+    }
+
     // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT, v6 rides WP_RIM)
     if (bot.i < (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP).length) {
         const w = (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP)[bot.i]
