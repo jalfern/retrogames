@@ -4859,8 +4859,8 @@ if (MUTANT) {
         },
         {
             name: 'mibobo-flat',
-            anchor: "if ((e.kind === 'abobo' || e.kind === 'mibobo' || isTwin(e.kind)) && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14",
-            plant: "if ((e.kind === 'abobo' || isTwin(e.kind)) && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14 /* MUTANT(mibobo-flat): the green giant forgets the family charge */",
+            anchor: "if ((e.kind === 'abobo' || e.kind === 'bolo' || e.kind === 'mibobo' || isTwin(e.kind)) && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14",
+            plant: "if ((e.kind === 'abobo' || e.kind === 'bolo' || isTwin(e.kind)) && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14 /* MUTANT(mibobo-flat): the green giant forgets the family charge */",
             harm: async (mod) => {
                 const gs = mod.makeGame(83)
                 gs.billy.inv = 0
