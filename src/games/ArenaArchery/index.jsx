@@ -169,6 +169,11 @@ const ArenaArcheryGame = () => {
         let mode = '1p'
         let raf = 0, last = 0, acc = 0
         let toast = 0, toastMsg = ''
+        // #10967 item 3: the status-flash band. Heat/cool used to share the
+        // announcement row, so "THE ARENA HEATS UP" fired right after
+        // "PLAYER 1 HITS!" cut the hit off (and vice versa). Two bands, two
+        // countdowns — neither can cut the other off.
+        let fbToast = 0, fbMsg = '', fbTint = ''
         const held = new Set()
         let demo = null, demoG = null, demoBy = null
 
@@ -233,6 +238,7 @@ const ArenaArcheryGame = () => {
             warnLatch = 0
             killFx = 0; shake = 0; hitstop = 0
             ceremony = 0; seatPing[0] = 0; seatPing[1] = 0; drawBeat = 0
+            fbToast = 0 // #10967 item 3: a stale heat/cool flash never rides into the next round
         }
 
         const detectJuice = (in1, in2) => {
@@ -289,6 +295,11 @@ const ArenaArcheryGame = () => {
         }
 
         const say = (m) => { toastMsg = m; toast = 110 }
+        // #10967 item 3: the arena's status flashes (heat/cool) speak on their
+        // own band below the announcements — same 110-tick law, same pause
+        // freeze, but a flash never overwrites a hit or a round call, and a
+        // fresh call never cuts a flash off mid-read.
+        const flash = (m, tint) => { fbMsg = m; fbToast = 110; fbTint = tint || '' }
 
         // #3873 art pass — the night vault: deterministic hash (no Math.random)
         // so captures stay reproducible. Stars, moon, distant battlements and
@@ -975,8 +986,10 @@ const ArenaArcheryGame = () => {
                 // #2377 heat: a low rumble climbing out of the floor when
                 // the dry spell bakes the arena; a relieved hiss when blood
                 // finally cools it.
-                else if (e.type === 'heat') { say('THE ARENA HEATS UP'); audioController.playSweep(85, 210, 0.55, 'sawtooth', 0.045) }
-                else if (e.type === 'cool') { say('FIRST BLOOD — COVER COOLS'); audioController.playSweep(560, 170, 0.28, 'triangle', 0.05) }
+                // #10967 item 3: status flashes speak on the feedback band —
+                // the announcement band keeps the hit/call that fired with them.
+                else if (e.type === 'heat') { flash('THE ARENA HEATS UP', '#ff9a4a'); audioController.playSweep(85, 210, 0.55, 'sawtooth', 0.045) }
+                else if (e.type === 'cool') { flash('FIRST BLOOD — COVER COOLS', '#a5f3fc'); audioController.playSweep(560, 170, 0.28, 'triangle', 0.05) }
             }
         }
 
@@ -1065,6 +1078,10 @@ const ArenaArcheryGame = () => {
             if (h.arena) h.arena.textContent = g.name
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) toast--
+            // #10967 item 3: the feedback band ages on its own clock — same
+            // pause freeze as the announcement row, its own countdown.
+            if (h.fb) { h.fb.textContent = fbMsg; h.fb.style.opacity = fbToast > 0 ? '1' : '0'; h.fb.style.color = fbTint }
+            if (fbToast > 0 && !pausedRef.current) fbToast--
         }
 
         // #10967 item 1: the sustained bed under the arena. A torch-lit lists
@@ -1376,6 +1393,13 @@ const ArenaArcheryGame = () => {
                     the pill. 11rem clears the dock by 13.6px; sm+ keeps the
                     quarter-height float. */}
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-[11rem] sm:top-1/4 text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
+                {/* #10967 item 3: the status-flash band rides one step below the
+                    announcement row — heat/cool own this row, so neither cuts the
+                    other off. 13.5rem clears the text-xl announcement (11rem +
+                    1.75rem line + gap); sm+ drops 2.5rem under the quarter float.
+                    The tint is the game's own heat/cool law (the TIME chip's
+                    #ff7a4a/#a5f3fc pair), one step brighter for the night board. */}
+                <div ref={setHud('fb')} className="absolute inset-x-0 top-[13.5rem] sm:top-[calc(25%+2.5rem)] text-center text-amber-200 font-mono font-bold text-base transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 10px #f60' }} />
             </div>
 
             {screen === 'attract' && (
