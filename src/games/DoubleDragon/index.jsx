@@ -14,7 +14,7 @@ import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy }
 import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
-import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3, bedFor, ENDING, skipEnding, endingPages } from './sim.js'
+import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3, wavesFor, bedFor, ENDING, skipEnding, endingPages } from './sim.js'
 import { drawBackground, drawBilly, drawJimmy, drawGrabPrompt, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawBanner, drawContinue, drawScores, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -1047,11 +1047,13 @@ export default function DoubleDragon() {
                         gs.enemies.push({ id: gs.nextId++, kind: 'abobo', x: 640, y: 170, face: -1, hp: 14, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 40, inv: 0, spinHit: false })
                     }
                     // #7354/#11122: the street's closer, on demand — BOLO walks
-                    // in announced, the fourth wave's own man: the cabinet's
+                    // in announced, the last wave's own man: the cabinet's
                     // Mission-1 boss, the strongest strongman on the shelf.
+                    // #11139 item 3: the street carries five waves now — the
+                    // index follows the table, never a hardcoded position.
                     if (opts.bolo) {
                         gs.billy.x = gs.camX + 180
-                        gs.waveIdx = 3; gs.waveActive = true; gs.camLock = true
+                        gs.waveIdx = wavesFor(gs).length - 1; gs.waveActive = true; gs.camLock = true
                         gs.duelIntro = 90
                         gs.enemies.push({ id: gs.nextId++, kind: 'bolo', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
                     }
@@ -1178,7 +1180,7 @@ export default function DoubleDragon() {
             mountDbg({
                 title: 'DOUBLE DRAGON',
                 getState: () => [
-                    `x ${gs.billy.x.toFixed(0)}/960  y ${gs.billy.y}  z ${gs.billy.z.toFixed(0)}  cam ${Math.round(gs.camX)}${gs.camLock ? ' LOCK' : ''}  stage ${gs.stage}  wave ${gs.waveIdx}/3${gs.marian ? `  marian ${gs.marian.freed ? 'FREE' : 'tied (' + gs.marian.cuts + '/' + CFG.rescueCuts + ')'}` : ''}`,
+                    `x ${gs.billy.x.toFixed(0)}/960  y ${gs.billy.y}  z ${gs.billy.z.toFixed(0)}  cam ${Math.round(gs.camX)}${gs.camLock ? ' LOCK' : ''}  stage ${gs.stage}  wave ${gs.waveIdx}/${wavesFor(gs).length}${gs.marian ? `  marian ${gs.marian.freed ? 'FREE' : 'tied (' + gs.marian.cuts + '/' + CFG.rescueCuts + ')'}` : ''}`,
                     `score ${gs.score}  hi ${Math.max(hiscore, gs.hi)}  next 1UP @ ${gs.nextExtra}  lives ${gs.billy.lives}  weapon ${gs.billy.weapon || '-'}  inv ${gs.billy.inv}  mode ${gs.mode}`,
                     gs.jimmy ? `JIMMY ${gs.jimmy.out ? 'DOWN (second wind at the next stage)' : `x ${gs.jimmy.x.toFixed(0)}  y ${gs.jimmy.y}  lives ${gs.jimmy.lives}  ${gs.jimmy.human ? 'HUMAN' : 'CPU'}  weapon ${gs.jimmy.weapon || '-'}`}` : 'SOLO — no partner',
                     `enemies ${gs.enemies.map((e) => `${e.kind} ${e.state}${e.hasStick ? '+stick' : ''}${e.hasKnife ? '+knife' : ''}(${e.hp})`).join(' | ') || 'none'}`,

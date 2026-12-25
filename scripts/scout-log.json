@@ -505,6 +505,14 @@
       "#11153"
     ]
   },
+  "PapersPleaseMin": {
+    "last": "2026-12-25T18:30:00Z",
+    "found": 6,
+    "note": "scout round 1 (slot e, #11195): played as a player — desktop 1280x720 real keys a perfect week (70 correct, 43 turned back, END=win, 0 pageerrors; papersplay 163/163), phone 390x844 REAL touch exposed the top gap: the window-level pointer listener owns the stamp zones, so a pad chip tap fires twice (synthetic key + pointer) and rules two heads — built same session: pointerdown off the canvas is not the counter. Five more open: scale dial switches heads mid-read, no search/contraband verb, no interrogation, the purse has no face, the week ends on one card.",
+    "issues": [
+      "#11195"
+    ]
+  },
   "Dogfight": {
     "last": "2026-12-25T18:05:00Z",
     "found": 6,

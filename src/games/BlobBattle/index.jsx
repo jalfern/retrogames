@@ -493,15 +493,23 @@ const BlobBattleGame = () => {
             for (let i = 0; i < 2; i++) {
                 const w = s.wells[i]
                 if (!w.next || w.over) continue
-                // #9223 — block = 'NEXT' (15px) + the 17px orb pair, now kept
-                // 2px inside the spine panel's chrome instead of biting 1px into
-                // the wells' outlines (old px 124 / 227).
-                const px = i === 0 ? SPINE_X - 3 : SPINE_X + SPINE_W - 14
-                text(ctx, 'NEXT', px, WELL_Y + 4, PALETTE.wall, 1)
-                ctx.globalAlpha = 0.9
-                ctx.drawImage(orbsSmall[w.next[0]], px, WELL_Y + 11, 8, 8)
-                ctx.drawImage(orbsSmall[w.next[1]], px + 9, WELL_Y + 11, 8, 8)
-                ctx.globalAlpha = 1
+                // #11166 item 1 — the previews ride the #11154 lit-plate
+                // language: a small seat-hue plate inside each spine edge,
+                // 'NEXT' at scale 2 (the #4345 lesson — scale-1 HUD labels are
+                // illegible mush once the board upscales; the dim PALETTE.wall
+                // label on the bare slab was the darest information left in
+                // play), the 8px pair under it at full alpha on the lit enamel.
+                // #9223 — the plate stays 2px inside the spine panel's chrome
+                // (old block px 127 / 224 rode the bare chrome edges) and
+                // clear of the wells' outlines; plate 36x26 clears VS (y+40).
+                const hue = i === 0 ? PALETTE.gold : PALETTE.good
+                const pw = 36 // 'NEXT' at scale 2 = 30px + 3px margins
+                const px = i === 0 ? SPINE_X + 2 : SPINE_X + SPINE_W - 2 - pw
+                const py = WELL_Y + 2
+                seatPlate(ctx, px, py, pw, 26, hue)
+                text(ctx, 'NEXT', px + 3, py + 3, hue, 2)
+                ctx.drawImage(orbsSmall[w.next[0]], px + 9, py + 15, 8, 8)
+                ctx.drawImage(orbsSmall[w.next[1]], px + 18, py + 15, 8, 8)
             }
             // #7126 — the round banner owns this slot while it plays: its 92 %
             // panel sat over the live glyphs and VS ghosted through every round
@@ -1023,8 +1031,17 @@ const BlobBattleGame = () => {
                     <AttractWatchButton />
                 </div>
             )}
+            {/* #11166 item 3 — the pill leaves the play field on hover boxes. At
+                narrow viewports (880x840) the 4.75rem top sat over the right
+                well's top chrome and spawn rows while the match ran; the
+                Adventure seat already settled this law — invisible until the
+                pointer or tab lands on it, and always on for touch (the thumb
+                rule keeps the pill findable there, and a phone's letterbox
+                puts it clear of the canvas anyway). The Y key, the attract
+                stack and the pause card's WATCH keep it discoverable without
+                it riding the wells. */}
             {play && !paused && !netUi && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto opacity-0 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
