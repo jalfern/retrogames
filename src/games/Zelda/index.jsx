@@ -311,23 +311,64 @@ const E_COL = {
     dog: '#f8f8f8', aquamentus: '#00b800',
 }
 
+// #11107 art pass: one stroke language across every enemy body — the pair
+// drawTree and drawBrick already wear: a 1px outline in the sprite's own dark
+// shade, a shaded underside and a top-left highlight in a lighter own hue.
+// Per type, so a body never shades in a foreign hue. Presentation only:
+// hitboxes, sim and probes untouched.
+const E_SHADE = {
+    octorok: ['#a00000', '#f87048'], blueoc: ['#003080', '#5890f8'],
+    moblin: ['#503080', '#b088f8'], tektite: ['#006800', '#58d858'],
+    keese: ['#301850', '#7850a8'], zol: ['#009888', '#80f8e8'],
+    gel: ['#007868', '#60e0d0'], stalfos: ['#909088', '#f8f8e8'],
+    dog: ['#989898', '#ffffff'], aquamentus: ['#007800', '#58d858'],
+}
+
 function drawEnemy(ctx, e, t) {
     const x = Math.round(e.x); const y = Math.round(e.y)
     ctx.fillStyle = E_COL[e.type] || '#f8d878'
     if (e.type === 'aquamentus') {
-        const bob = Math.sin(t * 0.05) * 3
-        ctx.fillRect(x - 4, y - 6 + bob, 24, 20)
+        const bob = Math.round(Math.sin(t * 0.05) * 3)
+        ctx.fillStyle = '#007800'; ctx.fillRect(x - 5, y - 7 + bob, 26, 22)   // outline block
+        ctx.fillStyle = E_COL.aquamentus; ctx.fillRect(x - 4, y - 6 + bob, 24, 20)
+        ctx.fillStyle = '#007800'; ctx.fillRect(x - 4, y + 11 + bob, 24, 3)   // shaded underside
+        ctx.fillStyle = '#58d858'; ctx.fillRect(x - 3, y - 5 + bob, 6, 1)     // top-left highlight
         ctx.fillStyle = '#005800'; ctx.fillRect(x + 2, y - 12 + bob, 12, 8)
+        ctx.fillStyle = '#007800'; ctx.fillRect(x + 2, y - 5 + bob, 12, 1)    // head underside
+        ctx.fillStyle = '#58d858'; ctx.fillRect(x + 3, y - 11 + bob, 4, 1)    // head highlight
         ctx.fillStyle = '#f8d800'; ctx.fillRect(x + 4, y - 2 + bob, 2, 2); ctx.fillRect(x + 10, y - 2 + bob, 2, 2)
         ctx.fillStyle = '#d82800'; if (t % 40 < 6) ctx.fillRect(x + 6, y + 4 + bob, 4, 2)
         return
     }
-    if (e.type === 'keese') { const flap = (t >> 2) % 2 ? 3 : 0; ctx.fillRect(x + 1, y + 4, 14, 6); ctx.fillRect(x - 1, y + 2 - flap, 4, 3); ctx.fillRect(x + 13, y + 2 - flap, 4, 3); return }
-    if (e.type === 'tektite') { const hop = Math.round(e.hop * 6); ctx.fillRect(x + 3, y + 3 - hop, 10, 8); ctx.fillStyle = '#f8d800'; ctx.fillRect(x + 5, y + 5 - hop, 2, 2); ctx.fillStyle = '#e8e8a0'; ctx.fillRect(x - 1, y + 12 - Math.round(hop * 0.4), 3, 4); ctx.fillRect(x + 14, y + 12 - Math.round(hop * 0.4), 3, 4); return }
+    if (e.type === 'keese') {
+        const flap = (t >> 2) % 2 ? 3 : 0
+        ctx.fillStyle = '#301850'; ctx.fillRect(x, y + 3, 16, 8)              // outline block
+        ctx.fillStyle = E_COL.keese; ctx.fillRect(x + 1, y + 4, 14, 6)        // body
+        ctx.fillStyle = '#301850'; ctx.fillRect(x + 1, y + 8, 14, 2)          // shaded underside
+        ctx.fillStyle = '#7850a8'; ctx.fillRect(x + 2, y + 5, 4, 1)           // top-left highlight
+        ctx.fillStyle = E_COL.keese; ctx.fillRect(x - 1, y + 2 - flap, 4, 3); ctx.fillRect(x + 13, y + 2 - flap, 4, 3) // wings
+        ctx.fillStyle = '#301850'; ctx.fillRect(x - 1, y + 4 - flap, 4, 1); ctx.fillRect(x + 13, y + 4 - flap, 4, 1) // wing undersides
+        return
+    }
+    if (e.type === 'tektite') {
+        const hop = Math.round(e.hop * 6)
+        ctx.fillStyle = '#006800'; ctx.fillRect(x + 2, y + 2 - hop, 12, 10)   // outline block
+        ctx.fillStyle = E_COL.tektite; ctx.fillRect(x + 3, y + 3 - hop, 10, 8)
+        ctx.fillStyle = '#006800'; ctx.fillRect(x + 3, y + 9 - hop, 10, 2)    // shaded underside
+        ctx.fillStyle = '#58d858'; ctx.fillRect(x + 4, y + 4 - hop, 3, 1)     // top-left highlight
+        ctx.fillStyle = '#f8d800'; ctx.fillRect(x + 5, y + 5 - hop, 2, 2)     // eye
+        ctx.fillStyle = '#e8e8a0'; ctx.fillRect(x - 1, y + 12 - Math.round(hop * 0.4), 3, 4); ctx.fillRect(x + 14, y + 12 - Math.round(hop * 0.4), 3, 4)
+        return
+    }
     if (e.type === 'zol' || e.type === 'gel') {
+        const [dark, light] = E_SHADE[e.type]
         const sq = Math.abs(Math.sin(e.t * 0.12))
         const hh = (e.type === 'zol' ? 12 : 8)
-        ctx.fillRect(x + 2, y + 16 - hh - Math.round(sq * 2), 12, hh + Math.round(sq * 2))
+        const top = y + 16 - hh - Math.round(sq * 2); const bh = hh + Math.round(sq * 2)
+        ctx.fillStyle = dark; ctx.fillRect(x + 1, top - 1, 14, bh + 1)        // outline block
+        ctx.fillStyle = E_COL[e.type]; ctx.fillRect(x + 2, top, 12, bh)
+        ctx.fillStyle = dark; ctx.fillRect(x + 2, top + bh - 2, 12, 2)        // shaded underside
+        ctx.fillStyle = light; ctx.fillRect(x + 3, top + 1, 4, 1)             // top-left highlight
         ctx.fillStyle = '#000'; ctx.fillRect(x + 5, y + 16 - hh, 2, 2); ctx.fillRect(x + 9, y + 16 - hh, 2, 2); return
     }
     // #8839 item 2 (art pass): the octorok family stops being a flat square —
@@ -336,7 +377,7 @@ function drawEnemy(ctx, e, t) {
     // and two stubby feet. Presentation only: hitbox and sim untouched.
     if (e.type === 'octorok' || e.type === 'blueoc') {
         const col = E_COL[e.type]
-        const shade = e.type === 'blueoc' ? '#003080' : '#a00000'
+        const [shade, light] = E_SHADE[e.type]
         const bob = e.run ? Math.round(Math.sin(e.t * 0.4) * 1.5) : 0
         const bx = x + 2; const by = y + 3 + bob // body cell 12 wide, 11 tall
         ctx.fillStyle = col
@@ -344,6 +385,9 @@ function drawEnemy(ctx, e, t) {
         ctx.fillRect(bx + 1, by + 1, 10, 1)       // dome shoulder
         ctx.fillRect(bx, by + 2, 12, 5)           // body core
         ctx.fillRect(bx + 1, by + 7, 10, 2)       // belly
+        ctx.fillStyle = light
+        ctx.fillRect(bx + 2, by, 3, 1)            // crown highlight (#11107)
+        ctx.fillRect(bx + 1, by + 1, 2, 1)
         ctx.fillStyle = shade
         ctx.fillRect(bx + 1, by + 8, 10, 1)       // belly shade
         ctx.fillRect(bx + 1, by + 9, 3, 2); ctx.fillRect(bx + 8, by + 9, 3, 2) // stubby feet
@@ -372,6 +416,9 @@ function drawEnemy(ctx, e, t) {
         ctx.fillRect(x + 4, y + 1, 7, 1)            // crown
         ctx.fillRect(x + 2, y + 1, 2, 2); ctx.fillRect(x + 11, y + 1, 2, 2) // ears
         ctx.fillRect(x + 3, y + 2, 9, 5)            // head
+        ctx.fillStyle = '#b088f8'                   // crown highlight (#11107)
+        ctx.fillRect(x + 4, y + 1, 3, 1)
+        ctx.fillRect(x + 2, y + 1, 1, 1); ctx.fillRect(x + 3, y + 2, 2, 1)
         ctx.fillStyle = '#503080'
         ctx.fillRect(x + 4, y + 7, 7, 1)            // neck shade
         ctx.fillStyle = E_COL.moblin
@@ -394,8 +441,12 @@ function drawEnemy(ctx, e, t) {
         ctx.fillStyle = '#e8e8e8'; ctx.fillRect(x + (e.dir === 'left' ? -5 : 15), y + 6, 6, 1) // sword
         return
     }
+    const [dark, light] = E_SHADE[e.type] || ['#909088', '#f8f8e8']
     const wob = e.run ? Math.round(Math.sin(e.t * 0.4) * 1.5) : 0
-    ctx.fillRect(x + 2, y + 3 + wob, 12, 11)
+    ctx.fillStyle = dark; ctx.fillRect(x + 1, y + 2 + wob, 14, 13)            // outline block (#11107)
+    ctx.fillStyle = E_COL[e.type] || '#f8d878'; ctx.fillRect(x + 2, y + 3 + wob, 12, 11)
+    ctx.fillStyle = dark; ctx.fillRect(x + 2, y + 12 + wob, 12, 2)            // shaded underside
+    ctx.fillStyle = light; ctx.fillRect(x + 3, y + 4 + wob, 4, 1)             // top-left highlight
     ctx.fillStyle = '#000'; ctx.fillRect(x + 4, y + 6, 2, 2); ctx.fillRect(x + 9, y + 6, 2, 2)
 }
 
