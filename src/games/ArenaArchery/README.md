@@ -351,6 +351,21 @@ result screen's R ran the same board back. Now:
 - `archeryplay` pins it: R keeps the arena, N rotates to the next, the toast
   announces, and the suite is handed back an arena-0 duel.
 
+## Ground staging (#10967 item 5 — the TowerFall depth bar)
+
+The swap used to be a teleport: the toast named the new board and the board
+was already live, mid-air with arrows still flying from the old duel. Now the
+rotation is STAGED — the new arena is built and painted under a ground card
+while the world holds ~1.8 s (`STAGE_MS`), the card reads NEXT GROUND / the
+arena name / FIRST TO 3, then the release sweep lets the board go. Ceremony
+(2p duel-start) and stage (between-ground) never ring together — a rotation
+into 2p gets the stage, not the ceremony. Rematch (R) stays instant: the
+stage arms only on the next-ground rotation (`startPlay(..., nextGround)`).
+World-hold law is the ceremony's (#2565): the accumulator spends the frame on
+the freeze, the card's beats fire off the frame clock, pause freezes it, and
+the sim never knows the card existed — the receipts live in the shell
+(`probe().stage = { ms, name, sub, beat }`, mirroring `ceremony`'s shape).
+
 ## WATCH (#1637 batch 5)
 
 Y seats the proven autopilot at seat 1 — `botInput(gs, 0, 1)`, the exact
