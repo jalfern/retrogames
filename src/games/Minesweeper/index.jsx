@@ -905,6 +905,7 @@ const MinesweeperGame = () => {
             if (KEY_SET.has(e.code)) e.preventDefault()
             const sc = screenRef.current
             if (sc === 'attract') {
+                if (e.code === 'Digit1') return startPlay(0)
                 if (e.code === 'Digit2') return startPlay(1)
                 if (e.code === 'Digit3') return startPlay(2)
                 startPlay(diffRef.current); return
@@ -915,6 +916,9 @@ const MinesweeperGame = () => {
                 toAttract(); return
             }
             if (pausedRef.current || sc !== 'play') return
+            // #10934: the keyboard face — R runs the field back mid-play,
+            // the same verb the over screen already offers.
+            if (e.code === 'KeyR') { seed = nextSeed(seed); return startPlay(diffRef.current) }
             if (MOVE_KEYS.has(e.code)) {
                 if (CUR.l.includes(e.code)) moveCursor(-1, 0)
                 if (CUR.r.includes(e.code)) moveCursor(1, 0)
@@ -941,6 +945,15 @@ const MinesweeperGame = () => {
                 toAttract(); return
             }
             if (sc !== 'play' || pausedRef.current || !canvas) return
+            // #10934: the original's smiley IS the New button — the face
+            // answers a click with a fresh field at the same density, mid-play
+            // included (a dead reveal restarts too; the win march skips like
+            // any tap on the field).
+            if (e.target === hudRef.current.face) {
+                if (cascade.length) { cascade = []; cascDone = true; stagger.clear(); toOver(); return }
+                if (gs.end !== 'win') { seed = nextSeed(seed); startPlay(diffRef.current) }
+                return
+            }
             // taps that belong to the virtual pad (or any chrome) must not
             // also dig the cell under them — only the canvas digs
             if (e.target !== canvas) return
@@ -1213,7 +1226,7 @@ const MinesweeperGame = () => {
                     <canvas ref={setHud('mctx')} data-sweep-count="mines" data-adaptive="1" width="64" height="20"
                         className="opacity-90" style={{ imageRendering: 'pixelated' }} />
                     <canvas ref={setHud('face')} data-sweep-face="1" data-adaptive="1" width="28" height="28"
-                        className="opacity-90" style={{ imageRendering: 'pixelated' }} />
+                        className="opacity-90 cursor-pointer" style={{ imageRendering: 'pixelated' }} />
                     <span ref={setHud('diff')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">{DIFFS[diffIdx].name}</span>
                     <canvas ref={setHud('tctx')} data-sweep-count="time" data-adaptive="1" width="64" height="20"
                         className="opacity-90" style={{ imageRendering: 'pixelated' }} />

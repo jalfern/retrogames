@@ -872,6 +872,51 @@ await page.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
         inkAfter >= inkBefore + 8, `slot ink ${inkBefore} -> ${inkAfter}`)
 }
 
+console.log('\nFACE BUTTON — the original\'s smiley IS New: a click mid-play drops a fresh field (#10934)')
+await page.goto(URL, { waitUntil: 'load' })
+await page.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
+{
+    await page.evaluate((sd) => window.__sweepTest.start(0, sd), seed)
+    await wait(120)
+    await plantHere()
+    const before = await probe()
+    r.check('a planted field sits under the face so the click has something to replace',
+        before.planted === true && before.opened > 0, `planted=${before.planted} opened=${before.opened}`)
+    const faceAt = await page.evaluate(() => {
+        const b = document.querySelector('[data-sweep-face="1"]').getBoundingClientRect()
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    })
+    await page.mouse.click(faceAt.x, faceAt.y)
+    await wait(200)
+    const after = await probe()
+    r.check('clicking the smiley drops a fresh field at the same density (#10934 — the face IS New)',
+        after.screen === 'play' && after.planted === false && after.opened === 0 && after.flags === 0 && after.sec === 0,
+        `screen=${after.screen} planted=${after.planted} opened=${after.opened} flags=${after.flags} sec=${after.sec}`)
+    // The keyboard face: R during play is the same verb the over screen offers.
+    await page.evaluate(() => window.__sweepTest.dig())
+    await wait(150)
+    const dug = await probe()
+    r.check('the fresh field takes a dig again (the restart left a playable board)', dug.opened > 0, `opened=${dug.opened}`)
+    await page.keyboard.press('KeyR')
+    await wait(200)
+    const reRun = await probe()
+    r.check('R during play runs the field back — the keyboard face (#10934)',
+        reRun.screen === 'play' && reRun.planted === false && reRun.opened === 0,
+        `screen=${reRun.screen} planted=${reRun.planted} opened=${reRun.opened}`)
+}
+
+console.log('\nMARQUEE 1 — the controls list promised 1/2/3; Digit1 must answer with COLT (#10934)')
+await page.goto(URL, { waitUntil: 'load' })
+await page.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
+{
+    await page.keyboard.press('Digit1')
+    await wait(250)
+    const st = await probe()
+    r.check('Digit1 on the marquee starts COLT — 9x9 with 10 mines',
+        st.screen === 'play' && st.w === 9 && st.h === 9 && st.totalMines === 10,
+        `screen=${st.screen} ${st.w}x${st.h} mines=${st.totalMines}`)
+}
+
 if (errors.length) r.check('no page errors during play', false, errors.slice(0, 4).join(' | '))
 else r.check('no page errors during play', true)
 
