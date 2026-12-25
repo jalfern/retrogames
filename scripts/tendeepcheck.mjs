@@ -440,10 +440,43 @@ for (let fi = 0; fi < FLOORS.length; fi++) {
         ok(!onPath.has(t.y * SIZE + t.x), `floor ${fi}: trap at (${t.x},${t.y}) sits on the solver's proven path — a proof would step on it`)
     }
     ok(d.trapCells.length === (FLOORS[fi].traps || 0), `floor ${fi}: trap count drifted (${d.trapCells.length} placed, ${FLOORS[fi].traps} authored)`)
+    // #11050 — THE DOORS: a locked door is a WALL cell with open cells on
+    // OPPOSITE sides (a true passage, never a false door into rock), at least
+    // 3 paces from the entrance measured through its open flanks, and OFF the
+    // goal-seeded proven line — the solver walks open cells only, so a door
+    // on the line would be stone the proof cannot cross and a key on it would
+    // be a key the witness pockets. Every door gets exactly one key, on an
+    // open cell, unstacked, and reachable with every door CLOSED (a door only
+    // ever ADDS connectivity, so closed-reachable means no soft-lock).
+    ok(d.doorCells.length === (FLOORS[fi].doors || 0), `floor ${fi}: door count drifted (${d.doorCells.length} placed, ${FLOORS[fi].doors} authored)`)
+    const cellOpen = (x, y) => (x < 0 || y < 0 || x >= SIZE || y >= SIZE) ? false : d.grid[y * SIZE + x] === 0
+    for (const dc of d.doorCells) {
+        const dt = dc.y * SIZE + dc.x
+        ok(d.grid[dt] === 1, `floor ${fi}: door (${dc.x},${dc.y}) is not a wall cell — a door is stone until a key turns it`)
+        const ew = cellOpen(dc.x - 1, dc.y) && cellOpen(dc.x + 1, dc.y)
+        const ns = cellOpen(dc.x, dc.y - 1) && cellOpen(dc.x, dc.y + 1)
+        ok(ew || ns, `floor ${fi}: door (${dc.x},${dc.y}) is a false door into rock — no open flanks on opposite sides`)
+        const flank = ew
+            ? Math.min(d.dist[dc.y * SIZE + dc.x - 1], d.dist[dc.y * SIZE + dc.x + 1])
+            : Math.min(d.dist[(dc.y - 1) * SIZE + dc.x], d.dist[(dc.y + 1) * SIZE + dc.x])
+        ok(flank >= 3, `floor ${fi}: door (${dc.x},${dc.y}) sits ${flank} paces from the entrance — the 3-pace law puts it past the first bend`)
+        ok(!onPath.has(dt), `floor ${fi}: door (${dc.x},${dc.y}) sits on the solver's proven path — a proof would walk through stone`)
+    }
+    ok(d.keyCells.length === d.doorCells.length, `floor ${fi}: ${d.keyCells.length} keys for ${d.doorCells.length} doors — every lock must have its key on this floor`)
+    for (const kc of d.keyCells) {
+        const kt = kc.y * SIZE + kc.x
+        ok(d.grid[kt] === 0, `floor ${fi}: key at (${kc.x},${kc.y}) planted inside a wall`)
+        ok(seen.has(kt), `floor ${fi}: key at (${kc.x},${kc.y}) is unreachable with every door closed — a SOFT-LOCK`)
+        ok(!used.has(kt), `floor ${fi}: key stacked on another special tile`)
+        used.add(kt)
+        ok(!onPath.has(kt), `floor ${fi}: key at (${kc.x},${kc.y}) sits on the solver's proven path — the witness would pocket it`)
+    }
     const again = genFloor(fi)
     ok(Buffer.compare(Buffer.from(d.grid), Buffer.from(again.grid)) === 0, `floor ${fi}: the seed does not regenerate identically`)
     ok(JSON.stringify(d.trapCells) === JSON.stringify(again.trapCells), `floor ${fi}: the plates do not regenerate identically`)
-    console.log(`  ..    floor ${fi}: ${openN} open cells, reach ${seen.size}, goal at (${goal.x},${goal.y}), ${d.pots.length} potions, ${d.springs.length} springs, ${d.ambushes.length} ambushes, ${d.trapCells.length} plates`)
+    ok(JSON.stringify(d.doorCells) === JSON.stringify(again.doorCells), `floor ${fi}: the doors do not regenerate identically`)
+    ok(JSON.stringify(d.keyCells) === JSON.stringify(again.keyCells), `floor ${fi}: the keys do not regenerate identically`)
+    console.log(`  ..    floor ${fi}: ${openN} open cells, reach ${seen.size}, goal at (${goal.x},${goal.y}), ${d.pots.length} potions, ${d.springs.length} springs, ${d.ambushes.length} ambushes, ${d.trapCells.length} plates, ${d.doorCells.length} door(s) + ${d.keyCells.length} key(s)`)
 }
 
 // ------------------------------------------------------------------ engine pins ----
@@ -746,6 +779,94 @@ section('ENGINE PINS')
         ok(c5.traps.size === g5.traps.size && [...c5.traps].every((t) => g5.traps.has(t)), 'cloneState lost the armed plates')
         c5.traps.delete([...c5.traps][0])
         ok(g5.traps.size !== c5.traps.size, 'cloneState shares the plate set with the original')
+    }
+    // 12. #11050 — THE DOORS: the keyhole law, whole. A locked door refuses
+    //     the keyless and books nothing; a real step onto a real key pockets
+    //     it; walking into the lock WITH the key turns it ONE SHOT — the door
+    //     leaves doorsLocked forever, the key leaves the satchel, both are
+    //     booked, the column never moves on the opening step, and the next
+    //     step walks through the now-floor cell. cloneState carries the locks
+    //     and re-wraps wall(); stateHash tells pocketed from standing.
+    {
+        // stand on an open neighbour of the tile, facing it
+        const standOn = (g, tile) => {
+            for (let d = 0; d < 4; d++) {
+                const nx = tile.x - DXC[d], ny = tile.y - DYC[d]
+                if (!g.map.wall(nx, ny)) { g.x = nx; g.y = ny; g.dir = d; return true }
+            }
+            return false
+        }
+        // a. enterFloor arms the lock and plants the key on the floor
+        const g = makeRun()
+        step(g, 'down')
+        const door = g.map.doorCells[0]
+        const key = g.map.keyCells[0]
+        const dk = door.y * SIZE + door.x, kk = key.y * SIZE + key.x
+        ok(g.doorsLocked.has(dk), `enterFloor did not lock the floor's door (${g.doorsLocked.size} locks on DEEP 1)`)
+        ok(g.keys.has(kk) && !g.holdsKey, 'enterFloor did not plant the key on the floor with an empty satchel')
+        // b. the keyless refusal: the step is spent, nothing books, the lock stands
+        ok(standOn(g, door), `door (${door.x},${door.y}) has no open flank — a false door is a placement failure`)
+        const evL = run(g, 'fwd')
+        ok(evL.some((e) => e.type === 'doorLocked' && e.x === door.x && e.y === door.y), `the locked door did not refuse: ${JSON.stringify(evL)}`)
+        ok(g.doorsLocked.has(dk) && g.ledger.doorsOpened === 0 && !g.holdsKey, 'the keyless step opened the lock or booked the ledger')
+        ok(g.x === door.x - DXC[g.dir] && g.y === door.y - DYC[g.dir], `the refusal moved the column to (${g.x},${g.y}) — the door never moves it`)
+        // c. the real step pockets the key — one shot, booked
+        ok(standOn(g, key), 'the key has no open neighbour')
+        const evK = run(g, 'fwd')
+        ok(g.x === key.x && g.y === key.y, `the step landed at (${g.x},${g.y}), not on the key (${key.x},${key.y})`)
+        ok(evK.some((e) => e.type === 'key') && g.holdsKey && !g.keys.has(kk), 'the key was not pocketed')
+        ok(g.ledger.keysFound === 1, `ledger booked keysFound=${g.ledger.keysFound} — want exactly 1`)
+        // d. the key turns the lock — one shot, booked, column unmoved
+        ok(standOn(g, door), 'the door flank was lost after the key step')
+        const dirBefore = g.dir
+        const evO = run(g, 'fwd')
+        ok(evO.some((e) => e.type === 'doorOpen' && e.x === door.x && e.y === door.y), `the keyed step did not turn the lock: ${JSON.stringify(evO)}`)
+        ok(!g.doorsLocked.has(dk) && g.ledger.doorsOpened === 1, `the lock stands or the ledger is wrong: locked=${g.doorsLocked.has(dk)} doorsOpened=${g.ledger.doorsOpened}`)
+        ok(!g.holdsKey && g.ledger.keysFound === 1, 'the key was refunded or double-booked')
+        ok(g.x === door.x - DXC[dirBefore] && g.y === door.y - DYC[dirBefore], `the opening step moved the column to (${g.x},${g.y})`)
+        // e. the turned door is floor: the next step walks through; stepping
+        //    back and through again never re-opens and never refunds
+        const evW = run(g, 'fwd')
+        ok(g.x === door.x && g.y === door.y, `the opened door did not admit the column: (${g.x},${g.y})`)
+        ok(!evW.some((e) => e.type === 'doorOpen'), 'the door opened twice — a lock is one-shot')
+        const evB = run(g, 'back')
+        const evW2 = run(g, 'fwd')
+        ok(!evB.some((e) => e.type === 'doorOpen') && !evW2.some((e) => e.type === 'doorOpen'), 'the re-step re-opened the door')
+        ok(g.ledger.doorsOpened === 1 && g.ledger.keysFound === 1 && !g.holdsKey, 'the re-step refunded or double-booked the key')
+        // f. wall() reads the turned door as floor — the grid itself is never mutated
+        ok(!g.map.wall(door.x, door.y), 'the turned door still reads as wall — bindDoors did not unwrap it')
+        ok(g.map.grid[dk] === 1, 'the raw grid was mutated — doors ride a wrap, never the seed')
+        // g. cloneState carries locks/keys/satchel, re-wraps wall(), shares nothing
+        const g6 = makeRun()
+        step(g6, 'down')
+        const c6 = cloneState(g6)
+        ok(c6.doorsLocked.size === g6.doorsLocked.size && [...c6.doorsLocked].every((t) => g6.doorsLocked.has(t)), 'cloneState lost the locks')
+        ok(c6.keys.size === g6.keys.size && [...c6.keys].every((t) => g6.keys.has(t)), 'cloneState lost the floor keys')
+        ok(c6.holdsKey === g6.holdsKey, 'cloneState lost the satchel')
+        ok(c6.map.wall(door.x, door.y), 'the clone reads the standing lock as floor — bindDoors did not re-wrap on clone')
+        c6.doorsLocked.delete([...c6.doorsLocked][0])
+        ok(g6.doorsLocked.size !== c6.doorsLocked.size, 'cloneState shares the lock set with the original')
+        // h. stateHash tells the floor keys, the locks and the satchel
+        const h1 = makeRun(); step(h1, 'down')
+        const h2 = makeRun(); step(h2, 'down')
+        h2.keys.delete([...h2.keys][0])
+        ok(stateHash(h1) !== stateHash(h2), 'stateHash ignores the floor keys')
+        const h3 = makeRun(); step(h3, 'down')
+        const h4 = makeRun(); step(h4, 'down')
+        h4.doorsLocked.delete([...h4.doorsLocked][0])
+        ok(stateHash(h3) !== stateHash(h4), 'stateHash ignores the locks')
+        const h5 = makeRun(); step(h5, 'down')
+        h5.holdsKey = true
+        ok(stateHash(h1) !== stateHash(h5), 'stateHash ignores the satchel')
+        // i. the torch inks the door: seenDoors records what the 5x5 blob met
+        //    (walls never enter explored — this is the automap's record)
+        const g7 = makeRun()
+        step(g7, 'down')
+        const door7 = g7.map.doorCells[0]
+        const dk7 = door7.y * SIZE + door7.x
+        ok(standOn(g7, door7), 'the ink probe lost the door flank')
+        run(g7, 'left')
+        ok(g7.seenDoors.has(dk7), 'the torch met the door and seenDoors did not ink it')
     }
 }
 
@@ -1609,6 +1730,11 @@ section('DETERMINISM')
     // #11034 — the campaign proof never meets a plate: the off-path placement
     // law, witnessed by the proof itself rather than by the mirror that states it
     ok(proven.ledger.trapHits === 0, `the campaign proof stepped on ${proven.ledger.trapHits} plate(s) — the off-path law failed in practice`)
+    // #11050 — and never meets a lock or pockets a key: the proof walks the
+    // closed maze (doors are stone to it), so a turned lock or a found key
+    // here would mean the placement law leaked into the proven path
+    ok(proven.ledger.doorsOpened === 0, `the campaign proof turned ${proven.ledger.doorsOpened} lock(s) with no key in hand — the off-path law failed in practice`)
+    ok(proven.ledger.keysFound === 0, `the campaign proof pocketed ${proven.ledger.keysFound} key(s) — the off-path law failed in practice`)
     // plates ride the hash: armed vs disarmed must not hash alike, and two
     // identical plate-stepping runs must replay to the same hash
     {
@@ -1821,6 +1947,71 @@ if (MUT) {
             pull(simFileT)
             console.log(`  mut ${name}: ${res.status !== 0 ? 'caught by a probe' : 'SURVIVED (BAD)'}`)
             ok(res.status !== 0, `${name} SURVIVED — the ENGINE PINS stopped touching this rule`)
+        }
+    }
+
+    // 9e. #11050 — the door laws are load-bearing: a door is a TRUE passage
+    //     (never rock), its key rides the same floor, and the keyhole is one
+    //     shot — pocket once, turn once, consume, book, never re-lock. Each
+    //     mutant must turn a gate red. Anchors pre-verified unique and live
+    //     (a silent no-op mutant "survives" without existing — #2318).
+    {
+        const dungeonFileD = join(HERE, '..', 'src', 'games', 'TenDeep', 'dungeon.js')
+        const dunOrigD = readFileSync(dungeonFileD, 'utf8')
+        const dunMutantsD = [
+            ['a false door into rock ships (the passage law is dead)',
+                `                if (!ew && !ns) continue
+                const flank = ew ? Math.min(dist[idx(x - 1, y)], dist[idx(x + 1, y)])
+                    : Math.min(dist[idx(x, y - 1)], dist[idx(x, y + 1)])
+                if (flank < 3 || flank < 0) continue`,
+                `                const flank = ew ? Math.min(dist[idx(x - 1, y)], dist[idx(x + 1, y)])
+                    : Math.min(dist[idx(x, y - 1)], dist[idx(x, y + 1)])`],
+            ['the lock ships without its key (a soft-lock)',
+                '    if (doorCells.length) {', '    if (false) {'],
+        ]
+        for (const [name, from, to] of dunMutantsD) {
+            ok(dunOrigD.includes(from), `dungeon door mutant anchor missing: ${name}`)
+            plant(dungeonFileD, dunOrigD.replace(from, to))
+            const res = spawnSync(process.execPath, [join(HERE, 'tendeepcheck.mjs')], { encoding: 'utf8' })
+            pull(dungeonFileD)
+            console.log(`  mut ${name}: ${res.status !== 0 ? 'caught by a probe' : 'SURVIVED (BAD)'}`)
+            ok(res.status !== 0, `${name} SURVIVED — the FLOOR AUDIT door gate stopped touching this rule`)
+        }
+        const simFileD = join(HERE, '..', 'src', 'games', 'TenDeep', 'sim.js')
+        const simOrigD = readFileSync(simFileD, 'utf8')
+        const simMutantsD = [
+            ['the keyhole is dead (the lock refuses the keyholder)',
+                'if (st.doorsLocked.has(dt)) {', 'if (false) {'],
+            ['the key is refunded (the satchel never empties)',
+                `            if (st.holdsKey) {
+                st.holdsKey = false
+                st.doorsLocked.delete(dt)`,
+                `            if (st.holdsKey) {
+                st.doorsLocked.delete(dt)`],
+            ['the lock never shrinks (a turned door re-locks)',
+                `                st.doorsLocked.delete(dt)
+                st.ledger.doorsOpened++`,
+                `                st.ledger.doorsOpened++`],
+            ['the key is never pocketed (the satchel stays empty)',
+                '        st.holdsKey = true', '        void 0'],
+            ['cloneState forgets to re-wrap the doors (the clone walks stone)',
+                'bindDoors(c.map, c.doorsLocked)', 'bindDoors(c.map, new Set())'],
+            ['stateHash ignores the door state (keys, locks, satchel)',
+                `    for (const k of [...st.keys].sort((a, b) => a - b)) mix(k)
+    for (const k of [...st.doorsLocked].sort((a, b) => a - b)) mix(k)
+    mix(st.holdsKey ? 7 : 3)`,
+                '    // mutant: the door state does not ride the hash'],
+            ['the torch never inks the door (seenDoors stays empty)',
+                'if (automapRing(d.x, d.y, st.x, st.y) <= 2) st.seenDoors.add(d.y * SIZE + d.x)',
+                'if (automapRing(d.x, d.y, st.x, st.y) <= -9) st.seenDoors.add(d.y * SIZE + d.x)'],
+        ]
+        for (const [name, from, to] of simMutantsD) {
+            ok(simOrigD.includes(from), `sim door mutant anchor missing: ${name}`)
+            plant(simFileD, simOrigD.replace(from, to))
+            const res = spawnSync(process.execPath, [join(HERE, 'tendeepcheck.mjs')], { encoding: 'utf8' })
+            pull(simFileD)
+            console.log(`  mut ${name}: ${res.status !== 0 ? 'caught by a probe' : 'SURVIVED (BAD)'}`)
+            ok(res.status !== 0, `${name} SURVIVED — the ENGINE PINS door law stopped touching this rule`)
         }
     }
 
