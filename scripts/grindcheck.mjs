@@ -133,10 +133,10 @@
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, ROLL, COAST_TOP, COAST_RAMP, PUSH_GAIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, plantKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS, numWord } from '../src/games/GrindCity/levels.js'
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, CREST_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
-import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, PARK5_RAILS, LOT_SEAT, LOT_BOUND, PARK6, park6Height, MEZZ6, RAMP6, WALL6, WINDOW6, KICKER6, MOUND6, DESKS6, DESK6_H, TERMINAL_RAILS, TERMINAL_SEAT, TERMINAL_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS, PARK7, park7Height, STACKS7, YARDS_SEAT, YARDS_BOUND, YARDS_RAILS, LINE_LINKS } from '../src/games/GrindCity/park.js'
+import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, PARK5_RAILS, LOT_SEAT, LOT_BOUND, PARK6, park6Height, MEZZ6, RAMP6, WALL6, WINDOW6, KICKER6, MOUND6, DESKS6, DESK6_H, TERMINAL_RAILS, TERMINAL_SEAT, TERMINAL_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS, PARK7, park7Height, STACKS7, YARDS_SEAT, YARDS_BOUND, YARDS_RAILS, LINE_LINKS, PARK8, park8Height, TERRACES8, CAPS8, STOOPS8, CREST_RAILS, CREST_SEAT, CREST_BOUND } from '../src/games/GrindCity/park.js'
 import { BAR, PARK_BEDS, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
@@ -244,7 +244,7 @@ if (MUTI > -1 && !MUT) {
         'thinkpush', 'thinkfast', 'linecost',
         'carvehalve', 'carveburn', 'burnfact',
         'helmrows', 'padrows', 'skaterows',
-        'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'bowlgate', 'bowlcgate', 'hoardline', 'plantnofloor', 'floorforall', 'plantkeep', 'planterkeep', 'plantercrest', 'apron', 'rake', 'crestplant', 'roofwp',
+        'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'bowlgate', 'bowlcgate', 'hoardline', 'plantnofloor', 'floorforall', 'plantkeep', 'planterkeep', 'plantercrest', 'apron', 'rake', 'crestplant', 'roofwp', 'crestcap',
         'nocatch', 'noextend', 'holdnope', 'marginflat',
         'grabname', 'grabswap', 'grabscore', 'grabsay',
         'riderclip', 'riderpose', 'boardrig', 'riderskin', 'riderhook',
@@ -5539,11 +5539,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 // pay(), and crowning a tour stamps `stage:<n>:clear` so the cabinet can
 // unlock the next rung and persist the ladder across the page.
 {
-    ok('#3941 levels law: fourteen stages — the yards opens past the terminal (#8858) — descending clocks, every objective has a target',
-        STAGES.length === 14 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
+    ok('#3941 levels law: fifteen stages — the crest opens past the yards (#10853) — descending clocks, every objective has a target',
+        STAGES.length === 15 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
         STAGES[3].time === 90 && STAGES[4].time === 80 && STAGES[5].time === 70 && STAGES[6].time === 65 &&
         STAGES[7].time === 60 && STAGES[8].time === 55 && STAGES[9].time === 50 && STAGES[10].time === 45 &&
-        STAGES[11].time === 40 && STAGES[12].time === 35 && STAGES[13].time === 30 &&
+        STAGES[11].time === 40 && STAGES[12].time === 35 && STAGES[13].time === 30 && STAGES[14].time === 28 &&
         STAGES.every(g => g.name && g.short && g.blurb && g.objs.length === 3 &&
             g.objs.every(o => o.name && o.short && o.pts > 0 && Number.isInteger(OBJ_TARGETS[o.id]) && OBJ_TARGETS[o.id] >= 1)))
     // #7814 slice 2 — the EAST branch's first card: the district's gate is the
@@ -5655,9 +5655,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         makeGame(3, 'run', 12).stage === 12 && Math.abs(makeGame(3, 'run', 12).timeLeft - 35) < 0.01 &&
         // #8858 opened the yards: rung 14 is the freight's own (30s — the
         // ladder keeps descending), and the junk list starts PAST it (13 is
-        // no longer junk — it is the yards' card).
+        // no longer junk — it is the yards' card). #10853 opened the crest:
+        // rung 15 is the hillside's own (28s — the ladder keeps descending),
+        // and the junk list starts PAST it (14 is no longer junk — it is the
+        // crest's card).
         makeGame(3, 'run', 13).stage === 13 && Math.abs(makeGame(3, 'run', 13).timeLeft - 30) < 0.01 &&
-        [14, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
+        makeGame(3, 'run', 14).stage === 14 && Math.abs(makeGame(3, 'run', 14).timeLeft - 28) < 0.01 &&
+        [15, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
         makeGame(3, 'free', 2).stage === 2 && Math.abs(makeGame(3, 'free', 2).timeLeft - 300) < 0.01)
 
     // #7814 slice 2 — the ladder law: the descent is a LADDER, not a line.
@@ -5675,7 +5679,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 if (!STAGES[b.capstone].capstone) return false
             }
             // the cards' own park fields agree with their branch's park
-            const parkOf = { PLAZA: 'PLAZA', EAST: 'east-district', QUARRY: 'the-quarry', COMMONS: 'the-commons', LOT: 'the-lot', TERMINAL: 'the-terminal', YARDS: 'the-yards' }
+            const parkOf = { PLAZA: 'PLAZA', EAST: 'east-district', QUARRY: 'the-quarry', COMMONS: 'the-commons', LOT: 'the-lot', TERMINAL: 'the-terminal', YARDS: 'the-yards', CREST: 'the-crest' }
             return LADDER.every(b => b.cards.every(i => STAGES[i].park === parkOf[b.park])) &&
                 // one crown per branch, never appended past another's:
                 // PLAZA's capstone stays PLAZA's, and the EAST branch's crown
@@ -5695,8 +5699,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 // #8858 opened the YARDS branch: its one card crowns it (the
                 // first-card law every prior branch rode), and the crown never
                 // swallows the next branch (there is none past the freight —
-                // yet).
-                LADDER[6].capstone === 13 && STAGES[13].park === 'the-yards'
+                // yet). #10853 opened the CREST branch: its one card crowns
+                // it the same way — the hillside's climb is the capstone, and
+                // the crown never swallows the next branch (there is none past
+                // the crest — yet).
+                LADDER[6].capstone === 13 && STAGES[13].park === 'the-yards' &&
+                LADDER[7].capstone === 14 && STAGES[14].park === 'the-crest'
         })())
 
     // #8161 — THE GATE: the district's ground is RIDABLE, not just drawn.
@@ -5761,6 +5769,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return g.x === YARDS_SEAT.x && g.z === YARDS_SEAT.z &&
                 g.x > PARK6.x1 && g.y === STACKS7[0].h && g.y === park7Height(g.x, g.z)
         })
+        // #10853 — the crest's card drops on the hillside's own ground: the
+        // first terrace's flat apron (T1, 0.9) east of the yards' edge,
+        // riding park8Height through the seam.
+        const crestSeatOK = [14].every(i => {
+            const g = makeGame(5, 'run', i)
+            return g.x === CREST_SEAT.x && g.z === CREST_SEAT.z &&
+                g.x > PARK7.x1 && g.y === TERRACES8[0].h && g.y === park8Height(g.x, g.z)
+        })
         // clamp law: a rider past any ceiling is held at it — the east stage
         // at the district's own edge, the quarry stage at the quarry's own,
         // every other stage at the plaza's.
@@ -5771,9 +5787,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             step(g, {})
             return g.x
         }
-        ok('#8161 the gate — every park\'s cards drop on its own ground and ride to its own edge (#8780 grew the law to the lot, #8820 to the terminal, #8858 to the yards); the plaza\'s seat and clamp never move',
-            plazaSeatOK && eastSeatOK && quarrySeatOK && commonsSeatOK && lotSeatOK && terminalSeatOK && yardsSeatOK &&
-            EAST_BOUND === PARK2.x1 && MESH_EAST === PARK7.x1 &&
+        ok('#8161 the gate — every park\'s cards drop on its own ground and ride to its own edge (#8780 grew the law to the lot, #8820 to the terminal, #8858 to the yards, #10853 to the crest); the plaza\'s seat and clamp never move',
+            plazaSeatOK && eastSeatOK && quarrySeatOK && commonsSeatOK && lotSeatOK && terminalSeatOK && yardsSeatOK && crestSeatOK &&
+            EAST_BOUND === PARK2.x1 && MESH_EAST === PARK8.x1 &&
             Math.abs(holdAt(7, EAST_BOUND + 5, false) - EAST_BOUND) < 1e-6 &&
             Math.abs(holdAt(7, EAST_BOUND + 5, true) - EAST_BOUND) < 1e-6 &&
             Math.abs(holdAt(9, QUARRY_BOUND + 5, false) - QUARRY_BOUND) < 1e-6 &&
@@ -5786,6 +5802,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             Math.abs(holdAt(12, TERMINAL_BOUND + 5, true) - TERMINAL_BOUND) < 1e-6 &&
             Math.abs(holdAt(13, YARDS_BOUND + 5, false) - YARDS_BOUND) < 1e-6 &&
             Math.abs(holdAt(13, YARDS_BOUND + 5, true) - YARDS_BOUND) < 1e-6 &&
+            Math.abs(holdAt(14, CREST_BOUND + 5, false) - CREST_BOUND) < 1e-6 &&
+            Math.abs(holdAt(14, CREST_BOUND + 5, true) - CREST_BOUND) < 1e-6 &&
             Math.abs(holdAt(0, BOUND + 5, false) - BOUND) < 1e-6 &&
             Math.abs(holdAt(0, BOUND + 5, true) - BOUND) < 1e-6 &&
             // the law's shape: both clamp sites read the stage-aware ceiling,
@@ -5795,9 +5813,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             // fallback, the maps stay beside the clamp sites. #8727 and #8780
             // grow both maps by one entry each; the shape never changes.
             (simSrcGate.match(/Math\.min\(xHiOf\(s\.stage\), s\.x\)/g) || []).length === 2 &&
-            /const X_HI_OF = \{ \[PARK2\.key\]: EAST_BOUND, \[PARK3\.key\]: QUARRY_BOUND, \[PARK4\.key\]: COMMONS_BOUND, \[PARK5\.key\]: LOT_BOUND, \[PARK6\.key\]: TERMINAL_BOUND, \[PARK7\.key\]: YARDS_BOUND \}/.test(simSrcGate) &&
+            /const X_HI_OF = \{ \[PARK2\.key\]: EAST_BOUND, \[PARK3\.key\]: QUARRY_BOUND, \[PARK4\.key\]: COMMONS_BOUND, \[PARK5\.key\]: LOT_BOUND, \[PARK6\.key\]: TERMINAL_BOUND, \[PARK7\.key\]: YARDS_BOUND, \[PARK8\.key\]: CREST_BOUND \}/.test(simSrcGate) &&
             /const xHiOf = \(stage\) => X_HI_OF\[STAGES\[clampStage\(stage\)\]\.park\] \?\? BOUND/.test(simSrcGate) &&
-            /const DROPIN_OF = \{ \[PARK2\.key\]: DISTRICT_SEAT, \[PARK3\.key\]: QUARRY_SEAT, \[PARK4\.key\]: COMMONS_SEAT, \[PARK5\.key\]: LOT_SEAT, \[PARK6\.key\]: TERMINAL_SEAT, \[PARK7\.key\]: YARDS_SEAT \}/.test(simSrcGate) &&
+            /const DROPIN_OF = \{ \[PARK2\.key\]: DISTRICT_SEAT, \[PARK3\.key\]: QUARRY_SEAT, \[PARK4\.key\]: COMMONS_SEAT, \[PARK5\.key\]: LOT_SEAT, \[PARK6\.key\]: TERMINAL_SEAT, \[PARK7\.key\]: YARDS_SEAT, \[PARK8\.key\]: CREST_SEAT \}/.test(simSrcGate) &&
             /const seat = DROPIN_OF\[st\.park\] \?\? \{ x: 6, z: -31\.5 \}/.test(simSrcGate) &&
             /export const EAST_BOUND = PARK2\.x1/.test(parkSrcGate) &&
             /export const DISTRICT_SEAT = \{ x: 68, z: -27 \}/.test(parkSrcGate) &&
@@ -5810,8 +5828,108 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             /export const TERMINAL_BOUND = PARK6\.x1/.test(parkSrcGate) &&
             /export const TERMINAL_SEAT = \{ x: 252, z: -19 \}/.test(parkSrcGate) &&
             /export const YARDS_BOUND = PARK7\.x1/.test(parkSrcGate) &&
-            /export const YARDS_SEAT = \{ x: 292\.5, z: -37 \}/.test(parkSrcGate),
-            `plaza=${plazaSeatOK} east=${eastSeatOK} quarry=${quarrySeatOK} commons=${commonsSeatOK} lot=${lotSeatOK} yards=${yardsSeatOK} holdE=${holdAt(7, EAST_BOUND + 5, false)} holdQ=${holdAt(9, QUARRY_BOUND + 5, false)} holdC=${holdAt(10, COMMONS_BOUND + 5, false)} holdL=${holdAt(11, LOT_BOUND + 5, false)} holdT=${holdAt(12, TERMINAL_BOUND + 5, false)} holdY=${holdAt(13, YARDS_BOUND + 5, false)} holdP=${holdAt(0, BOUND + 5, false)}`)
+            /export const YARDS_SEAT = \{ x: 292\.5, z: -37 \}/.test(parkSrcGate) &&
+            /export const CREST_BOUND = PARK8\.x1/.test(parkSrcGate) &&
+            /export const CREST_SEAT = \{ x: 340, z: -34 \}/.test(parkSrcGate),
+            `plaza=${plazaSeatOK} east=${eastSeatOK} quarry=${quarrySeatOK} commons=${commonsSeatOK} lot=${lotSeatOK} yards=${yardsSeatOK} crest=${crestSeatOK} holdE=${holdAt(7, EAST_BOUND + 5, false)} holdQ=${holdAt(9, QUARRY_BOUND + 5, false)} holdC=${holdAt(10, COMMONS_BOUND + 5, false)} holdL=${holdAt(11, LOT_BOUND + 5, false)} holdT=${holdAt(12, TERMINAL_BOUND + 5, false)} holdY=${holdAt(13, YARDS_BOUND + 5, false)} holdCR=${holdAt(14, CREST_BOUND + 5, false)} holdP=${holdAt(0, BOUND + 5, false)}`)
+    }
+
+    // #10853 — THE CREST GEOMETRY: the hillside is one analytic field like
+    // every park — the terrace shelves the rising staircase, the retaining
+    // caps the crisp ledges the chain pops and stalls, the street\'s
+    // switchback climbs the smoothstep grades, the stoops the crest green\'s
+    // front steps. Probed against park8Height: the seam column (336) pours
+    // flat 0 (the yards\' run-out ends by 332 — continuous by construction),
+    // the shelves stand 0.9/1.8/2.7/3.6, the caps stand crisp at the upper
+    // terrace\'s height, the stoops stand 0.6 over T4, the street climbs on
+    // its own smoothstep mid-grade, and groundHeightAt dispatches the eighth
+    // field east of the yards\' edge. The cap chain is the caps\' own rails
+    // (CREST_RAILS appended LAST — the mount law measures the 0.7, the
+    // census measures the indices). Prove-red: MUT=crestcap replants the cap
+    // loop out of park8Height\'s own source — the retaining walls vanish
+    // from the field and this row reddens on the cap-loop scan.
+    {
+        const parkRaw10853 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+        const parkMut10853 = MUT === 'crestcap'
+            ? parkRaw10853.replace('for (const c of CAPS8) {', 'for (const c of []) {')
+            : parkRaw10853
+        const n10853 = (s, sub) => s.split(sub).length - 1
+        const seamFlat = park8Height(336, 0) === 0 && park8Height(336, 20) === 0
+        const shelves = park8Height(344, 0) === 0.9 && park8Height(355, 20) === 1.8 &&
+            park8Height(366, 20) === 2.7 && park8Height(376, 20) === 3.6
+        const caps = park8Height(350.5, 0) === 1.8 && park8Height(362.5, 0) === 2.7 &&
+            park8Height(372.5, 0) === 3.6
+        const stoops = park8Height(376, -27) === 4.2
+        const climbs = park8Height(348, 0) > 0.9 && park8Height(348, 0) < 1.8
+        const dispatch = groundHeightAt(344, 0) === 0.9 && groundHeightAt(300, 0) === park7Height(300, 0)
+        ok('#10853 the crest is its own field — the seam column pours flat 0, the terraces stand 0.9/1.8/2.7/3.6, the retaining caps stand crisp at the upper terrace\'s height, the stoops stand 0.6 over the crest green, the street climbs on its own smoothstep mid-grade and groundHeightAt dispatches the eighth field east of the yards\' edge; CREST_RAILS appended LAST so every stored grind.ri index rides untouched (the census and the mount law measure them beside this); prove-red: MUT=crestcap replants the cap loop out of park8Height and this row reddens on the cap-loop scan',
+            seamFlat && shelves && caps && stoops && climbs && dispatch &&
+            n10853(parkMut10853, 'for (const c of CAPS8) {') === 1 &&
+            n10853(parkRaw10853, 'for (const s of TERRACES8) {') === 1 &&
+            n10853(parkRaw10853, 'export const CREST_RAILS = [') === 1 &&
+            /export const RAILS = \[[^\]]*\.\.\.CREST_RAILS\]/.test(parkRaw10853) &&
+            MESH_EAST === PARK8.x1 && PARK8.x0 === 336 && PARK8.x1 === 384,
+            `seam=${seamFlat} shelves=${shelves} caps=${caps} stoops=${stoops} climbs=${climbs} dispatch=${dispatch} capLoop=${n10853(parkMut10853, 'for (const c of CAPS8) {')}`)
+    }
+
+    // #10853 — THE CREST CLIMB: the card\'s line rides the hillside\'s own
+    // ground end to end — the terrace staircase is a ROLL line, not an ollie
+    // line: each street climb\'s smoothstep crest hands the rider onto the
+    // retaining cap at the cap\'s own height (the ramp\'s lo IS the lower
+    // terrace\'s height — the foot\'s zero grade the roll-on), the cap hands
+    // onto the upper terrace, and the crest green closes the climb under the
+    // arch. No press needed at any tick — the line is the ground\'s own read
+    // (the frozen set\'s streets clip as the bar: the climb IS the line). No
+    // tumble at any tick, inside the stage\'s own 28 s clock WITH A FULL
+    // SECOND OF SLACK (the lemcheck shape: the winning path consumes the
+    // clock, the harness re-solves it one second under the win — zero slack
+    // is a build failure). Prove-red: MUT=crestflat empties the terrace
+    // shelves out of the shared TERRACES8 instance (the transferdrop
+    // precedent\'s own form — an array op on the shared instance) — the
+    // staircase loses its steps, the climb dies and this row reddens on the
+    // run\'s absence.
+    {
+        if (MUT === 'crestflat') while (TERRACES8.length) TERRACES8.pop()
+        const climbRun = () => {
+            const s = makeGame(7, 'run', 14)
+            s.phase = 'play'
+            s.speed = CRUISE_MIN
+            const wps = [
+                { x: 343, z: -30 }, { x: 345.5, z: -8 }, { x: 349.5, z: 0 },
+                { x: 353, z: 0 }, { x: 357.5, z: -4 }, { x: 361.5, z: -4 },
+                { x: 364.5, z: 0 }, { x: 367.5, z: -8 }, { x: 371.5, z: -8 },
+                { x: 374.5, z: 0 }, { x: 380, z: 0 },
+            ]
+            let wi = 0, t = 0, successSecs = null
+            while (t++ < 60 * 28 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, successSecs, x: s.x }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < CRUISE_MIN + 0.4) pad.b = true
+                }
+                if (!s.air && s.x >= 374.5 && s.y > 3 && successSecs === null) successSecs = +(t / 60).toFixed(2)
+                step(s, pad, dt)
+            }
+            return { tumbled: false, successSecs, x: s.x }
+        }
+        const climb = climbRun()
+        ok('#10853 the crest CLIMB — one continuous roll line on the hillside\'s own ground: the card rides the terrace staircase start to finish — the street\'s smoothstep climbs hand the rider onto each retaining cap at the cap\'s own height (the ramp\'s lo IS the terrace\'s height — the foot\'s zero grade the roll-on), the caps hand onto the upper terraces, and the crest green closes the climb under the arch — no tumble at any tick, no press at any tick (the line is the ground\'s own read), inside the stage\'s own 28 s clock with a full second of slack (the lemcheck shape — the winning path consumes the clock, the harness re-solves it one second under the win); MUT=crestflat empties the shared TERRACES8 instance and the climb dies — this row is red on the staircase\'s absence',
+            !climb.tumbled && climb.successSecs !== null && climb.successSecs < 28 && climb.successSecs < 27,
+            `tumbled=${climb.tumbled} secs=${climb.successSecs} x=${climb.x}`)
     }
 
     // #7770 — THE QUARRY's field law: the park keeps its bounds, the features
@@ -6056,15 +6174,18 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         // the district keys — each footprint owns its own key, mirroring the
         // pours' own bounds EXACTLY (the key and the base pour can never
         // disagree about which ground a vertex stands on)
-        ok('#8840 the district keys — every footprint owns its own key at the same strictness as concreteColor\'s branches: east is strict at BOTH bounds (the seam vertex at x = 56 takes the plaza\'s pour, x = 104 takes the quarry\'s), the quarry/commons/lot/terminal seams take their OWN pour, the yards seam (#8858) takes the yards\' pour the same way, and off-footprint ground (z beyond ±48, x past the yards) is the plaza\'s default',
+        ok('#8840 the district keys — every footprint owns its own key at the same strictness as concreteColor\'s branches: east is strict at BOTH bounds (the seam vertex at x = 56 takes the plaza\'s pour, x = 104 takes the quarry\'s), the quarry/commons/lot/terminal seams take their OWN pour, the yards seam (#8858) takes the yards\' pour the same way, the crest seam (#10853) the crest\'s street stone the same again, and off-footprint ground (z beyond ±48, x past the crest) is the plaza\'s default',
             S.districtAt(0, 0) === 'plaza' && S.districtAt(56, 0) === 'plaza' &&
             S.districtAt(56.8, 0) === 'east' && S.districtAt(70, 0) === 'east' &&
             S.districtAt(104, 0) === 'quarry' && S.districtAt(152, 0) === 'commons' &&
             S.districtAt(196, 0) === 'lot' && S.districtAt(240, 0) === 'terminal' &&
             S.districtAt(287.2, 0) === 'terminal' && S.districtAt(288, 0) === 'yards' &&
-            S.districtAt(312, 0) === 'yards' && S.districtAt(336, 0) === 'plaza' &&
+            S.districtAt(312, 0) === 'yards' && S.districtAt(335.2, 0) === 'yards' &&
+            S.districtAt(336, 0) === 'crest' && S.districtAt(360, 0) === 'crest' &&
+            S.districtAt(383.2, 0) === 'crest' && S.districtAt(384, 0) === 'plaza' &&
+            S.districtAt(360, 48) === 'plaza' && S.districtAt(360, 60) === 'plaza' &&
             S.districtAt(70, 48) === 'plaza' && S.districtAt(70, 60) === 'plaza',
-            `x56=${S.districtAt(56, 0)} x56.8=${S.districtAt(56.8, 0)} x104=${S.districtAt(104, 0)} x288=${S.districtAt(288, 0)} x312=${S.districtAt(312, 0)}`)
+            `x56=${S.districtAt(56, 0)} x56.8=${S.districtAt(56.8, 0)} x104=${S.districtAt(104, 0)} x288=${S.districtAt(288, 0)} x312=${S.districtAt(312, 0)} x336=${S.districtAt(336, 0)} x360=${S.districtAt(360, 0)} x384=${S.districtAt(384, 0)}`)
 
         // the anti-flatten core — five languages on the vertex palette, one
         // neutral pour in, five distinct casts out, the terminal frozen
@@ -6156,22 +6277,24 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 
         // the steel's finish — every rail wears its district's steel, and the
         // two frozen rows are the bytes they replace
-        ok('#8840 the steel\'s finish — STEEL_FINISH carries all seven keys (#8858 grew it to the yards: painted freight steel — oxidized red-oxide primer, the cap a shift-hour sodium amber); the terminal\'s bar and cap are the EXACT material they replace (#8820\'s steel untouched: 0x6e767f/0.5/0.6 bar, 0xf2b13c cap at 0.5/0.4); the plaza\'s bar is its own current civic blue-grey; the six districts\' bars are pairwise distinct (a flattened table is one steel everywhere); steelFor reads the SAME districtAt the ground does (one source — rail steel and ground palette can never disagree); and the art wire holds: the hook site, the import, the terminal\'s skipped contact pass, its original single-segment geometry and the cap recipe the terminal row rides',
-            Object.keys(S.STEEL_FINISH).length === 7 &&
+        ok('#8840 the steel\'s finish — STEEL_FINISH carries all eight keys (#8858 grew it to the yards: painted freight steel — oxidized red-oxide primer, the cap a shift-hour sodium amber; #10853 to the crest: cool grey stone-capped steel, the cap the crest\'s own pale stone); the terminal\'s bar and cap are the EXACT material they replace (#8820\'s steel untouched: 0x6e767f/0.5/0.6 bar, 0xf2b13c cap at 0.5/0.4); the plaza\'s bar is its own current civic blue-grey; the seven districts\' bars are pairwise distinct (a flattened table is one steel everywhere); steelFor reads the SAME districtAt the ground does (one source — rail steel and ground palette can never disagree); and the art wire holds: the hook site, the import, the terminal\'s skipped contact pass, its original single-segment geometry and the cap recipe the terminal row rides',
+            Object.keys(S.STEEL_FINISH).length === 8 &&
             S.STEEL_FINISH.terminal.bar.color === 0x6e767f && S.STEEL_FINISH.terminal.bar.roughness === 0.5 && S.STEEL_FINISH.terminal.bar.metalness === 0.6 &&
             S.STEEL_FINISH.terminal.cap === 0xf2b13c &&
             S.STEEL_FINISH.plaza.bar.color === 0x6e767f && S.STEEL_FINISH.plaza.bar.roughness === 0.5 && S.STEEL_FINISH.plaza.bar.metalness === 0.6 &&
             S.STEEL_FINISH.yards.bar.color === 0x7d4a38 && S.STEEL_FINISH.yards.cap === 0xe89a3c &&
-            new Set(['plaza', 'east', 'quarry', 'commons', 'lot', 'yards'].map((k) => S.STEEL_FINISH[k].bar.color)).size === 6 &&
+            S.STEEL_FINISH.crest.bar.color === 0x8a9298 && S.STEEL_FINISH.crest.cap === 0xcfd6d2 &&
+            new Set(['plaza', 'east', 'quarry', 'commons', 'lot', 'yards', 'crest'].map((k) => S.STEEL_FINISH[k].bar.color)).size === 7 &&
             RAILS.every((r) => S.steelFor(r).key === S.districtAt((r.ax + r.bx) / 2, (r.az + r.bz) / 2)) &&
             TERMINAL_RAILS.every((r) => S.steelFor(r).key === 'terminal') &&
             YARDS_RAILS.every((r) => S.steelFor(r).key === 'yards') &&
+            CREST_RAILS.every((r) => S.steelFor(r).key === 'crest') &&
             n8840(artRaw8840, "import { surfaceLaw, steelFor, STEEL_FINISH, h2 } from './surfaces.js'") === 1 &&
             n8840(artRaw8840, 'surfaceLaw(x, z, y, slope, SUR)') === 1 &&
             n8840(artRaw8840, 'if (!terminal) paintRailSteel(bar, len, r)') === 1 &&
             n8840(artRaw8840, 'terminal ? 1 : Math.max(1, Math.round(len / 0.5))') === 1 &&
             n8840(artRaw8840, '{ color: f.cap, roughness: 0.5, metalness: 0.4 }') === 1,
-            `bars=${['plaza', 'east', 'quarry', 'commons', 'lot', 'yards'].map((k) => S.STEEL_FINISH[k].bar.color.toString(16)).join('/')}`)
+            `bars=${['plaza', 'east', 'quarry', 'commons', 'lot', 'yards', 'crest'].map((k) => S.STEEL_FINISH[k].bar.color.toString(16)).join('/')}`)
     }
 
     // #8820 — THE TERMINAL STREAM: the card's line is architecture, and this
@@ -7311,7 +7434,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             QUARRY_LOOK.footprint.x0 === PARK3.x0 && QUARRY_LOOK.footprint.x1 === PARK3.x1 &&
             QUARRY_LOOK.footprint.z0 === PARK3.z0 && QUARRY_LOOK.footprint.z1 === PARK3.z1 &&
             /stage\.park === QUARRY_LOOK\.parkKey\) return QUARRY_LOOK\.key/.test(artSrcQ) &&
-            /key === 'quarry' \? QUARRY_LOOK : key === 'commons' \? COMMONS_LOOK : key === 'lot' \? LOT_LOOK : key === 'terminal' \? TERMINAL_LOOK : key === 'yards' \? YARDS_LOOK : null/.test(artSrcQ) &&
+            /key === 'quarry' \? QUARRY_LOOK : key === 'commons' \? COMMONS_LOOK : key === 'lot' \? LOT_LOOK : key === 'terminal' \? TERMINAL_LOOK : key === 'yards' \? YARDS_LOOK : key === 'crest' \? CREST_LOOK : null/.test(artSrcQ) &&
             /x >= QUARRY_LOOK\.footprint\.x0/.test(artSrcQ) &&
             EAST_LOOK.concrete.g > EAST_LOOK.concrete.r &&
             QUARRY_LOOK.concrete.r > QUARRY_LOOK.concrete.g && QUARRY_LOOK.concrete.g > QUARRY_LOOK.concrete.b &&
@@ -7333,7 +7456,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             COMMONS_LOOK.footprint.x0 === PARK4.x0 && COMMONS_LOOK.footprint.x1 === PARK4.x1 &&
             COMMONS_LOOK.footprint.z0 === PARK4.z0 && COMMONS_LOOK.footprint.z1 === PARK4.z1 &&
             /stage\.park === COMMONS_LOOK\.parkKey\) return COMMONS_LOOK\.key/.test(artSrcC) &&
-            /key === 'commons' \? COMMONS_LOOK : key === 'lot' \? LOT_LOOK : key === 'terminal' \? TERMINAL_LOOK : key === 'yards' \? YARDS_LOOK : null/.test(artSrcC) &&
+            /key === 'commons' \? COMMONS_LOOK : key === 'lot' \? LOT_LOOK : key === 'terminal' \? TERMINAL_LOOK : key === 'yards' \? YARDS_LOOK : key === 'crest' \? CREST_LOOK : null/.test(artSrcC) &&
             /x >= COMMONS_LOOK\.footprint\.x0/.test(artSrcC) &&
             COMMONS_LOOK.concrete.g > COMMONS_LOOK.concrete.r && COMMONS_LOOK.concrete.g > COMMONS_LOOK.concrete.b &&
             COMMONS_LOOK.fog.color !== QUARRY_LOOK.fog.color && COMMONS_LOOK.fog.far > QUARRY_LOOK.fog.far)
@@ -7353,7 +7476,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             LOT_LOOK.footprint.x0 === PARK5.x0 && LOT_LOOK.footprint.x1 === PARK5.x1 &&
             LOT_LOOK.footprint.z0 === PARK5.z0 && LOT_LOOK.footprint.z1 === PARK5.z1 &&
             /stage\.park === LOT_LOOK\.parkKey\) return LOT_LOOK\.key/.test(artSrcL) &&
-            /key === 'lot' \? LOT_LOOK : key === 'terminal' \? TERMINAL_LOOK : key === 'yards' \? YARDS_LOOK : null/.test(artSrcL) &&
+            /key === 'lot' \? LOT_LOOK : key === 'terminal' \? TERMINAL_LOOK : key === 'yards' \? YARDS_LOOK : key === 'crest' \? CREST_LOOK : null/.test(artSrcL) &&
             /x >= LOT_LOOK\.footprint\.x0/.test(artSrcL) &&
             LOT_LOOK.concrete.b > LOT_LOOK.concrete.g && LOT_LOOK.concrete.g > LOT_LOOK.concrete.r &&
             LOT_LOOK.fog.color !== COMMONS_LOOK.fog.color && LOT_LOOK.fog.far < COMMONS_LOOK.fog.far)
@@ -7375,7 +7498,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             TERMINAL_LOOK.footprint.x0 === PARK6.x0 && TERMINAL_LOOK.footprint.x1 === PARK6.x1 &&
             TERMINAL_LOOK.footprint.z0 === PARK6.z0 && TERMINAL_LOOK.footprint.z1 === PARK6.z1 &&
             /stage\.park === TERMINAL_LOOK\.parkKey\) return TERMINAL_LOOK\.key/.test(artSrcT) &&
-            /key === 'lot' \? LOT_LOOK : key === 'terminal' \? TERMINAL_LOOK : key === 'yards' \? YARDS_LOOK : null/.test(artSrcT) &&
+            /key === 'lot' \? LOT_LOOK : key === 'terminal' \? TERMINAL_LOOK : key === 'yards' \? YARDS_LOOK : key === 'crest' \? CREST_LOOK : null/.test(artSrcT) &&
             /x >= TERMINAL_LOOK\.footprint\.x0/.test(artSrcT) &&
             TERMINAL_LOOK.concrete.r > TERMINAL_LOOK.concrete.g && TERMINAL_LOOK.concrete.g > TERMINAL_LOOK.concrete.b &&
             TERMINAL_LOOK.fog.color !== LOT_LOOK.fog.color && TERMINAL_LOOK.fog.far < LOT_LOOK.fog.far &&
@@ -7403,7 +7526,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             YARDS_LOOK.footprint.x0 === PARK7.x0 && YARDS_LOOK.footprint.x1 === PARK7.x1 &&
             YARDS_LOOK.footprint.z0 === PARK7.z0 && YARDS_LOOK.footprint.z1 === PARK7.z1 &&
             /stage\.park === YARDS_LOOK\.parkKey\) return YARDS_LOOK\.key/.test(artSrcY) &&
-            /key === 'terminal' \? TERMINAL_LOOK : key === 'yards' \? YARDS_LOOK : null/.test(artSrcY) &&
+            /key === 'terminal' \? TERMINAL_LOOK : key === 'yards' \? YARDS_LOOK : key === 'crest' \? CREST_LOOK : null/.test(artSrcY) &&
             /x >= YARDS_LOOK\.footprint\.x0/.test(artSrcY) &&
             // ballast: the neutral pour — all three channels within 0.02 of
             // each other (no district claims neutrality: measured above)
@@ -7411,6 +7534,35 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             Math.abs(YARDS_LOOK.concrete.g - YARDS_LOOK.concrete.b) < 0.02 &&
             YARDS_LOOK.fog.color !== TERMINAL_LOOK.fog.color && YARDS_LOOK.fog.far > TERMINAL_LOOK.fog.far &&
             (YARDS_LOOK.hemiSky >> 16 & 0xff) > (YARDS_LOOK.hemiGround >> 16 & 0xff))
+    }
+
+    // #10853 — THE GRADE BINDING, eighth key: the crest's stage IS what
+    // lookKeyForStage reads, and the registry grows the hillside's morning
+    // with zero new machinery. The #7851 sameness test stays measured: eight
+    // parks, eight climates — the crest pours STUCCO CREAM (red over green
+    // over blue, the warm family a step down from the plaza's — dry and
+    // matte, no glare, no water gloss) under the longest fog of the eight
+    // (the morning haze on the skyline, 165 past the yards' dust 130), and
+    // its hemi splits pale-blue-above / stone-stucco-below — the crest's own
+    // signature; never two parks wearing one sky.
+    {
+        const artSrcCR = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+        ok('#10853 the grade binding — the crest stage binds CREST_LOOK, the registry reads all parks\' keys, the footprint mirrors PARK8, and the pours read as eight climates',
+            CREST_LOOK.parkKey === 'the-crest' && CREST_LOOK.key === 'crest' &&
+            STAGES[14].park === CREST_LOOK.parkKey &&
+            CREST_LOOK.footprint.x0 === PARK8.x0 && CREST_LOOK.footprint.x1 === PARK8.x1 &&
+            CREST_LOOK.footprint.z0 === PARK8.z0 && CREST_LOOK.footprint.z1 === PARK8.z1 &&
+            /stage\.park === CREST_LOOK\.parkKey\) return CREST_LOOK\.key/.test(artSrcCR) &&
+            /key === 'crest' \? CREST_LOOK : null/.test(artSrcCR) &&
+            /x >= CREST_LOOK\.footprint\.x0/.test(artSrcCR) &&
+            // the morning's own pour: stucco cream — red over green over
+            // blue (the warm family), and far paler than the yards' coal bed
+            CREST_LOOK.concrete.r > CREST_LOOK.concrete.g && CREST_LOOK.concrete.g > CREST_LOOK.concrete.b &&
+            CREST_LOOK.concrete.r > YARDS_LOOK.concrete.r + 0.2 &&
+            // the morning's haze: the longest view of the eight, and the
+            // dome's pale blue above the stone below
+            CREST_LOOK.fog.color !== YARDS_LOOK.fog.color && CREST_LOOK.fog.far > YARDS_LOOK.fog.far &&
+            (CREST_LOOK.hemiSky >> 16 & 0xff) > (CREST_LOOK.hemiGround >> 16 & 0xff))
     }
 
     // #8727 — THE COMMONS's people and furniture: the green's crowd rides the
@@ -21308,10 +21460,10 @@ const WORDS62 = {
         && RUN_V === 12)
 
     // L2 — the census: the city the sim prices is the city park builds.
-    ok('#3941 slice 142 the census (#8793 re-anchor — the city grows, the plaza stands) — the latch world now rides FOUR districts\' steel (the East composes: its camera bill is paid — the landing resolves the rail ring, grindcamcheck ALL GREEN) and the terminal joins as the fifth source (#8820), the lot as the sixth (#8871), and the plaza\'s subset is byte-identical to the slice-142 census: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, the spot\'s `ledge` charges STEEL_DECK, the six standard steels (dropin, plaza, stair, link, rim, bar) charge RAIL_TOLL. The other districts ride the same three steels: the East\'s three copings (roof2, bowl-rim, deck-edge) join the lips and its three standard steels (bank-spur, deck-lip, deck-bar — kind bar rides RAIL_TOLL, the plaza bar\'s own precedent) join the standard steel; the quarry\'s pit-rim and the commons\' garden-rim join the lips; the quarry\'s two shelf lines, #8974\'s link rail and #8989\'s south sentence join the standard steel; the commons\' esplanade is the second `deck: true` line (granite, the plaza ledge\'s own precedent), #8999\'s commons link joins the standard steel, and the terminal\'s mezzanine run, gate line and #9052\'s link rail join the standard steel (#8820, #9052); the lot\'s deck-edge line, ramp handrail, foundation beam and link rail join the standard steel (#8871, #8890 — construction steel, kind rail, no lip or deck flags); the yards\' gantry beam and worn yard-track join the standard steel (#8858 — freight steel, kind rail, no lip or deck flags), and #9569\'s quay lead-in and link join it too (the east quay\'s own steel, kind rail, no lip or deck flags), and #10530\'s quay-rise joins it too (the line\'s west continuation off the lead-in\'s tip, kind rail, no lip or deck flags), and #10530\'s LINK tranche joins it too — the line\'s own five steels (quarry-mid, quarry-north, quarry-mid-south, mezz-drop, ramp-line — kind rail, no lip or deck flags, appended LAST as LINE_LINKS so every stored grind.ri index rides untouched). Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
+    ok('#3941 slice 142 the census (#8793 re-anchor — the city grows, the plaza stands) — the latch world now rides FOUR districts\' steel (the East composes: its camera bill is paid — the landing resolves the rail ring, grindcamcheck ALL GREEN) and the terminal joins as the fifth source (#8820), the lot as the sixth (#8871), and the plaza\'s subset is byte-identical to the slice-142 census: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, the spot\'s `ledge` charges STEEL_DECK, the six standard steels (dropin, plaza, stair, link, rim, bar) charge RAIL_TOLL. The other districts ride the same three steels: the East\'s three copings (roof2, bowl-rim, deck-edge) join the lips and its three standard steels (bank-spur, deck-lip, deck-bar — kind bar rides RAIL_TOLL, the plaza bar\'s own precedent) join the standard steel; the quarry\'s pit-rim and the commons\' garden-rim join the lips; the quarry\'s two shelf lines, #8974\'s link rail and #8989\'s south sentence join the standard steel; the commons\' esplanade is the second `deck: true` line (granite, the plaza ledge\'s own precedent), #8999\'s commons link joins the standard steel, and the terminal\'s mezzanine run, gate line and #9052\'s link rail join the standard steel (#8820, #9052); the lot\'s deck-edge line, ramp handrail, foundation beam and link rail join the standard steel (#8871, #8890 — construction steel, kind rail, no lip or deck flags); the yards\' gantry beam and worn yard-track join the standard steel (#8858 — freight steel, kind rail, no lip or deck flags), and #9569\'s quay lead-in and link join it too (the east quay\'s own steel, kind rail, no lip or deck flags), and #10530\'s quay-rise joins it too (the line\'s west continuation off the lead-in\'s tip, kind rail, no lip or deck flags), and #10530\'s LINK tranche joins it too — the line\'s own five steels (quarry-mid, quarry-north, quarry-mid-south, mezz-drop, ramp-line — kind rail, no lip or deck flags, appended LAST as LINE_LINKS so every stored grind.ri index rides untouched), and #10853\'s crest cap chain joins it too — the hillside\'s three cap rails (cap-rail-1/2/3 — the ledge-to-ledge chain over the retaining walls, kind rail, no lip or deck flags, appended LAST as CREST_RAILS so every stored grind.ri index in the eight district sources rides untouched). Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
         RAILS.filter((r) => r.deck === true).map((r) => r.id).join(',') === 'ledge,esplanade'
         && RAILS.filter((r) => r.kind === 'coping').map((r) => r.id).sort().join(',') === 'bowl-rim,deck-edge,deckedge,garden-rim,pipe-far,pipe-near,pit-rim,roof,roof2'
-        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'bank-spur,bar,commons-link,deck-bar,deck-line,deck-lip,dropin,foundation-beam,gantry-beam,gate-line,link,lot-link,mezz-drop,mezz-rail,plaza,quarry-link,quarry-link-south,quarry-mid,quarry-mid-south,quarry-north,quay-link,quay-rail,quay-rise,ramp-handrail,ramp-line,rim,shelf-north,shelf-south,stair,terminal-link,yard-track'
+        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'bank-spur,bar,cap-rail-1,cap-rail-2,cap-rail-3,commons-link,deck-bar,deck-line,deck-lip,dropin,foundation-beam,gantry-beam,gate-line,link,lot-link,mezz-drop,mezz-rail,plaza,quarry-link,quarry-link-south,quarry-mid,quarry-mid-south,quarry-north,quay-link,quay-rail,quay-rise,ramp-handrail,ramp-line,rim,shelf-north,shelf-south,stair,terminal-link,yard-track'
         && RAILS.every((r) => steelToll(r) > 0.85 && steelToll(r) < 1)
         && RAILS.filter((r) => steelOf(r) === 'rail').every((r) => steelToll(r) === RAIL_TOLL)
         && steelToll({ kind: 'coping' }) === STEEL_COPING && steelToll({ kind: 'rail', deck: true }) === STEEL_DECK
@@ -21339,8 +21491,8 @@ const WORDS62 = {
             while (!s.grind && s.air && t++ < 240) step(s, {}, dt)
             return s.grind ? RAILS[s.grind.ri].id : null
         }
-        ok('#8761 the city census — 42 rails across eight sources, seven districts plus the line (#8793 + #8820 + #8871 + #8858 + #8890 + #8974 + #8989 + #8999 + #9052 + #9569 + #10530 re-anchor): the plaza\'s 11 keep indices 0..10 byte-identical (deckedge, dropin, plaza, pipe-near, pipe-far, roof, stair, ledge, link, rim, bar — #7816\'s append law), the East\'s nine ride at 11..19 (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar, #9569\'s quay-rail + quay-link — the east quay\'s first RAIL LINE sentence — and #10530\'s quay-rise — the line\'s west continuation off the lead-in\'s tip, the bill\'s own "a rail that leads to the next rail" — appended LAST inside PARK2_RAILS; the wiring composes PARK2_RAILS between the plaza and the districts, every stored PLAZA grind.ri index stands, and the seam re-pins the quarry below it, #8793\'s own precedent), the quarry\'s five at 20..24 (#8974\'s link rail and #8989\'s south sentence appended LAST inside PARK3_RAILS — the #8761 three keep 20..22 byte-identical, and the seam re-pins the districts below it, #8793\'s own precedent), the commons\' three at 25..27 (#8999\'s commons link appended LAST inside PARK4_RAILS — the #8761 two keep 25..26 byte-identical), the terminal\'s three at 28..30 (mezz-rail, gate-line — #8820, and terminal-link (#9052 — the terminal\'s first RAIL LINE link) appended LAST inside TERMINAL_RAILS — the #8820 two keep 28..29 byte-identical, and the seam re-pins the lot below it, #8793\'s own precedent) and the lot\'s four at 31..34 (deck-line, ramp-handrail, foundation-beam — #8871, and the lot-link (#8890 — the first RAIL LINE link) appended LAST inside PARK5_RAILS) and the yards\' two at 35..36 (gantry-beam, yard-track — #8858, appended LAST after the lot so every stored grind.ri index in the six districts rides untouched), and the line\'s first tranche at 37..41 (#10530 item 4 — quarry-mid, quarry-north and quarry-mid-south answer the quarry corridor\'s dead ends, mezz-drop descends the terminal\'s own slope to the concourse, ramp-line crests the lot\'s ramp out to the deck line\'s steel — LINE_LINKS appended LAST after the yards so every stored grind.ri index in the seven district sources rides untouched, and each link rides inside the district it answers); the East composes the moment the cam keeps off (#8793 — the landing resolves the rail ring, grindcamcheck ALL GREEN), pinned here so the census reddens if any district composes unpriced; every district rail sits inside its own park bounds (x and z), so the city earns its grind spots district by district',
-            RAILS.length === 42
+        ok('#8761 the city census — 45 rails across nine sources, eight districts plus the line (#8793 + #8820 + #8871 + #8858 + #8890 + #8974 + #8989 + #8999 + #9052 + #9569 + #10530 + #10853 re-anchor): the plaza\'s 11 keep indices 0..10 byte-identical (deckedge, dropin, plaza, pipe-near, pipe-far, roof, stair, ledge, link, rim, bar — #7816\'s append law), the East\'s nine ride at 11..19 (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar, #9569\'s quay-rail + quay-link — the east quay\'s first RAIL LINE sentence — and #10530\'s quay-rise — the line\'s west continuation off the lead-in\'s tip, the bill\'s own "a rail that leads to the next rail" — appended LAST inside PARK2_RAILS; the wiring composes PARK2_RAILS between the plaza and the districts, every stored PLAZA grind.ri index stands, and the seam re-pins the quarry below it, #8793\'s own precedent), the quarry\'s five at 20..24 (#8974\'s link rail and #8989\'s south sentence appended LAST inside PARK3_RAILS — the #8761 three keep 20..22 byte-identical, and the seam re-pins the districts below it, #8793\'s own precedent), the commons\' three at 25..27 (#8999\'s commons link appended LAST inside PARK4_RAILS — the #8761 two keep 25..26 byte-identical), the terminal\'s three at 28..30 (mezz-rail, gate-line — #8820, and terminal-link (#9052 — the terminal\'s first RAIL LINE link) appended LAST inside TERMINAL_RAILS — the #8820 two keep 28..29 byte-identical, and the seam re-pins the lot below it, #8793\'s own precedent) and the lot\'s four at 31..34 (deck-line, ramp-handrail, foundation-beam — #8871, and the lot-link (#8890 — the first RAIL LINE link) appended LAST inside PARK5_RAILS) and the yards\' two at 35..36 (gantry-beam, yard-track — #8858, appended LAST after the lot so every stored grind.ri index in the six districts rides untouched), and the line\'s first tranche at 37..41 (#10530 item 4 — quarry-mid, quarry-north and quarry-mid-south answer the quarry corridor\'s dead ends, mezz-drop descends the terminal\'s own slope to the concourse, ramp-line crests the lot\'s ramp out to the deck line\'s steel — LINE_LINKS appended LAST after the yards so every stored grind.ri index in the seven district sources rides untouched, and each link rides inside the district it answers), and the crest\'s cap chain rides at 42..44 (#10853 — cap-rail-1, cap-rail-2 and cap-rail-3 ride the retaining walls\' caps at the house law, 0.7 over each cap, appended LAST as CREST_RAILS after the line\'s tranche so every stored grind.ri index in the eight district sources rides untouched, and each cap rail rides inside the crest it caps); the East composes the moment the cam keeps off (#8793 — the landing resolves the rail ring, grindcamcheck ALL GREEN), pinned here so the census reddens if any district composes unpriced; every district rail sits inside its own park bounds (x and z), so the city earns its grind spots district by district',
+            RAILS.length === 45
             && RAILS.slice(0, 11).map((r) => r.id).join(',') === 'deckedge,dropin,plaza,pipe-near,pipe-far,roof,stair,ledge,link,rim,bar'
             && RAILS.slice(11, 20).map((r) => r.id).join(',') === 'roof2,bank-spur,bowl-rim,deck-lip,deck-edge,deck-bar,quay-rail,quay-link,quay-rise'
             && RAILS.slice(20, 25).map((r) => r.id).join(',') === 'shelf-north,shelf-south,pit-rim,quarry-link,quarry-link-south'
@@ -21348,7 +21500,8 @@ const WORDS62 = {
             && RAILS.slice(28, 31).map((r) => r.id).join(',') === 'mezz-rail,gate-line,terminal-link'
             && RAILS.slice(31, 35).map((r) => r.id).join(',') === 'deck-line,ramp-handrail,foundation-beam,lot-link'
             && RAILS.slice(35, 37).map((r) => r.id).join(',') === 'gantry-beam,yard-track'
-            && RAILS.slice(37).map((r) => r.id).join(',') === 'quarry-mid,quarry-north,quarry-mid-south,mezz-drop,ramp-line'
+            && RAILS.slice(37, 42).map((r) => r.id).join(',') === 'quarry-mid,quarry-north,quarry-mid-south,mezz-drop,ramp-line'
+            && RAILS.slice(42).map((r) => r.id).join(',') === 'cap-rail-1,cap-rail-2,cap-rail-3'
             && LINE_LINKS.every((r) => {
                 const b = r.id.startsWith('quarry-') ? PARK3 : r.id === 'mezz-drop' ? PARK6 : PARK5
                 return Math.min(r.ax, r.bx) >= b.x0 && Math.max(r.ax, r.bx) <= b.x1
@@ -21366,11 +21519,14 @@ const WORDS62 = {
                 && Math.min(r.az, r.bz) >= PARK2.z0 && Math.max(r.az, r.bz) <= PARK2.z1)
             && [...YARDS_RAILS].every((r) => Math.min(r.ax, r.bx) >= PARK7.x0 && Math.max(r.ax, r.bx) <= PARK7.x1
                 && Math.min(r.az, r.bz) >= PARK7.z0 && Math.max(r.az, r.bz) <= PARK7.z1)
+            && [...CREST_RAILS].every((r) => Math.min(r.ax, r.bx) >= PARK8.x0 && Math.max(r.ax, r.bx) <= PARK8.x1
+                && Math.min(r.az, r.bz) >= PARK8.z0 && Math.max(r.az, r.bz) <= PARK8.z1)
             && CITY.every((id) => RAILS.some((r) => r.id === id))
             && PARK2_RAILS.every((r) => RAILS.some((p) => p.id === r.id)))
-        ok('#8761 the mount law — the house law, exact: every NEW district rail (the quarry\'s shelves, pit rim, #8974\'s link rail and #8989\'s south sentence, the commons\' esplanade, garden rim and #8999\'s link rail, the terminal\'s mezzanine run, gate line and #9052\'s link rail, and #8871/#8890 the lot\'s deck-edge line, foundation beam and link rail) sits 0.7 m ±0.02 over the ground it caps at every sample of its span (groundHeightAt dispatches per district, so the probe reads the quarry\'s benches, the commons\' granite and the lot\'s drained pad floor, not the plaza\'s field); the lot\'s ramp handrail stands its own honest law — a straight chord over the ramp\'s faded west flank cannot hold 0.7 mid-span, so it must stand AT LEAST house height everywhere (measured 0.79 min over the samples, the chord opening over the smoothstep) and its foot end caps house 0.7 exactly; the East\'s steel stands above its ground everywhere too (the spur\'s 0.7 and the bar\'s probed 0.45..0.85 are #7816\'s own numbers, sanity-pinned here, never re-cut — #8793 composes it: the export rides the city, and #9569\'s quay lead-in (1.4) and link (house 0.7) ride the same loose law over the flat court, measured, and #10530\'s quay-rise rides the ramp-handrail\'s own law — a measured chord from the court\'s flat (the foot end caps house 0.7 exactly) up over the kicker flank\'s rise to the crest, standing at least house height everywhere (measured 0.729 min over the samples))',
+        ok('#8761 the mount law — the house law, exact: every NEW district rail (the quarry\'s shelves, pit rim, #8974\'s link rail and #8989\'s south sentence, the commons\' esplanade, garden rim and #8999\'s link rail, the terminal\'s mezzanine run, gate line and #9052\'s link rail, and #8871/#8890 the lot\'s deck-edge line, foundation beam and link rail) sits 0.7 m ±0.02 over the ground it caps at every sample of its span (groundHeightAt dispatches per district, so the probe reads the quarry\'s benches, the commons\' granite and the lot\'s drained pad floor, not the plaza\'s field); the lot\'s ramp handrail stands its own honest law — a straight chord over the ramp\'s faded west flank cannot hold 0.7 mid-span, so it must stand AT LEAST house height everywhere (measured 0.79 min over the samples, the chord opening over the smoothstep) and its foot end caps house 0.7 exactly; the East\'s steel stands above its ground everywhere too (the spur\'s 0.7 and the bar\'s probed 0.45..0.85 are #7816\'s own numbers, sanity-pinned here, never re-cut — #8793 composes it: the export rides the city, and #9569\'s quay lead-in (1.4) and link (house 0.7) ride the same loose law over the flat court, measured, and #10530\'s quay-rise rides the ramp-handrail\'s own law — a measured chord from the court\'s flat (the foot end caps house 0.7 exactly) up over the kicker flank\'s rise to the crest, standing at least house height everywhere (measured 0.729 min over the samples); #10853\'s cap chain rides the house law exactly — each cap rail 0.7 over its retaining cap at every sample of its 56 m span, measured)',
             [...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS,
-                ...PARK5_RAILS.filter((r) => r.id !== 'ramp-handrail')].every((r) => {
+                ...PARK5_RAILS.filter((r) => r.id !== 'ramp-handrail'),
+                ...CREST_RAILS].every((r) => {
                 for (let t = 0.05; t <= 0.951; t += 0.05) {
                     const p = railAt(r, t)
                     const d = p.y - groundHeightAt(p.x, p.z)
@@ -25216,14 +25372,15 @@ const WORDS62 = {
             return holds === 0 && span && rN > r0
         })())
 
-    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361 and #8858\'s gantry beam 44 m at 441 — the city\'s longest, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 4776 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — #8793 composed the East\'s six, whose 646 take 2399 → 3045 — #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 3045 → 3307 — and #8871 wired the lot\'s own steel: the deck-edge line\'s 161, the ramp handrail\'s 141 and the foundation beam\'s 161 — 3307 → 3770 — and #8890 spread the line east: the link rail\'s 51 — 3770 → 3821 — and #8974 spread it north: the quarry link\'s 51 — 3821 → 3872 — and #8989 spread it south: the quarry link\'s measured 51 — 3872 → 3923 — and #8999 spread it west: the commons link\'s measured 21 — 3923 → 3944 — and #9052 spread it to the terminal: the link rail\'s measured 31 — 3944 → 3975 — and #8858 wired the yards\' own steel: the gantry beam\'s 441 (the city\'s longest line now — 44 m across the yard) and the worn yard-track\'s 101 — 3975 → 4517; #8932\'s west-end re-cut (the head reaches west to 321 for the roll-on approach, 10 m → 13 m) took the yard-track to 131 rings — 4517 → 4547 — and #9569 spread it to the east quay: the lead-in rail at 81 rings and the link rail at 101 — 4547 → 4729 — and #10530 carried the line west off the lead-in\'s tip: the quay-rise at 47 rings — 4729 → 4776 — and #10530\'s LINK tranche made the line a line: quarry-mid\'s 54, quarry-north\'s 16, quarry-mid-south\'s 16, mezz-drop\'s 36 and ramp-line\'s 77 — 4776 → 4975, all re-measured from the law module; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
+    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361 and #8858\'s gantry beam 44 m at 441 and #10853\'s cap-rail-1 56 m at 561 — the city\'s longest, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 6658 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — #8793 composed the East\'s six, whose 646 take 2399 → 3045 — #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 3045 → 3307 — and #8871 wired the lot\'s own steel: the deck-edge line\'s 161, the ramp handrail\'s 141 and the foundation beam\'s 161 — 3307 → 3770 — and #8890 spread the line east: the link rail\'s 51 — 3770 → 3821 — and #8974 spread it north: the quarry link\'s 51 — 3821 → 3872 — and #8989 spread it south: the quarry link\'s measured 51 — 3872 → 3923 — and #8999 spread it west: the commons link\'s measured 21 — 3923 → 3944 — and #9052 spread it to the terminal: the link rail\'s measured 31 — 3944 → 3975 — and #8858 wired the yards\' own steel: the gantry beam\'s 441 (the city\'s longest line now — 44 m across the yard) and the worn yard-track\'s 101 — 3975 → 4517; #8932\'s west-end re-cut (the head reaches west to 321 for the roll-on approach, 10 m → 13 m) took the yard-track to 131 rings — 4517 → 4547 — and #9569 spread it to the east quay: the lead-in rail at 81 rings and the link rail at 101 — 4547 → 4729 — and #10530 carried the line west off the lead-in\'s tip: the quay-rise at 47 rings — 4729 → 4776 — and #10530\'s LINK tranche made the line a line: quarry-mid\'s 54, quarry-north\'s 16, quarry-mid-south\'s 16, mezz-drop\'s 36 and ramp-line\'s 77 — 4776 → 4975 — and #10853 wired the crest\'s cap chain: the three cap rails at 561 rings each (56 m — the city\'s longest lines now, the ledge-to-ledge chain over the retaining walls) — 4975 → 6658, all re-measured from the law module; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
         P174.POLISH_SEG === 0.1
         && RAILS.every((r) => P174.polishRings(r) === Math.max(2, Math.ceil(Math.hypot(r.bx - r.ax, r.bz - r.az) / 0.1) + 1))
         && P174.polishRings(DECK) === 281
         && P174.polishRings(RAILS.find((r) => r.id === 'esplanade')) === 361
         && P174.polishRings(RAILS.find((r) => r.id === 'gantry-beam')) === 441
         && P174.polishRings(RAILS.find((r) => r.id === 'yard-track')) === 131
-        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 4975)
+        && P174.polishRings(RAILS.find((r) => r.id === 'cap-rail-1')) === 561
+        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 6658)
 
     ok('#3941 slice 174 freeze-dot law — one stall\'s mark is a decimetre dot, not a quarter-metre band: a single stall on the 28 m deckedge paints exactly ONE ring, and that ring\'s cell width — the mark\'s width in metres — is ≤ 0.1 m (slice 173\'s own gap sharpened: the freeze remembers a point; segcoarse widens the dot back to a 0.25 m band — this law is what dies)',
         (() => {
@@ -29382,11 +29539,11 @@ const WORDS62 = {
         !!gM, gM ? gM[0] : 'MISSING')
     const GM = gM ? parseFloat(gM[1]) * parseFloat(gM[2]) : NaN
 
-    ok('#7816 the plaza\'s steel rides byte-untouched — the city\'s eleven plaza rails keep indices 0..10 in the shipped order (#8793 re-anchor: the composition still appends the districts AFTER the plaza — the East between plaza and quarry — so every stored plaza grind.ri index stands byte-where it was) — and PARK2_RAILS stays its OWN export the sim reads through the composition (the wiring #7816 deferred was BUILT and MEASURED by #8761 and rode with #8793\'s camera bill: one array, append-only, the sim never names a district array, and the East now composes — the camera keeps off: the landing resolves the rail ring and grindcamcheck is ALL GREEN with all 28 rails — the terminal\'s furniture steel composes beside it (#8820), the lot\'s own four (#8871, #8890) and the yards\' two ride after them (#8858, appended LAST of the districts so every stored grind.ri index stands), and #10530\'s LINK tranche rides after the yards as the composition\'s seventh source (LINE_LINKS — five rails at 37..41, appended LAST so every stored grind.ri index in the seven district sources rides untouched): 42 rails now, the plaza\'s 0..10 byte-where they were)',
+    ok('#7816 the plaza\'s steel rides byte-untouched — the city\'s eleven plaza rails keep indices 0..10 in the shipped order (#8793 re-anchor: the composition still appends the districts AFTER the plaza — the East between plaza and quarry — so every stored plaza grind.ri index stands byte-where it was) — and PARK2_RAILS stays its OWN export the sim reads through the composition (the wiring #7816 deferred was BUILT and MEASURED by #8761 and rode with #8793\'s camera bill: one array, append-only, the sim never names a district array, and the East now composes — the camera keeps off: the landing resolves the rail ring and grindcamcheck is ALL GREEN with all 28 rails — the terminal\'s furniture steel composes beside it (#8820), the lot\'s own four (#8871, #8890) and the yards\' two ride after them (#8858, appended LAST of the districts so every stored grind.ri index stands), and #10530\'s LINK tranche rides after the yards as the composition\'s seventh source (LINE_LINKS — five rails at 37..41, appended LAST so every stored grind.ri index in the seven district sources rides untouched), and #10853\'s crest cap chain rides after the line as the composition\'s ninth source (CREST_RAILS — three cap rails at 42..44, appended LAST so every stored grind.ri index in the eight district sources rides untouched): 45 rails now, the plaza\'s 0..10 byte-where they were)',
         RAILS.slice(0, 11).map((r) => r.id).join(',') === 'deckedge,dropin,plaza,pipe-near,pipe-far,roof,stair,ledge,link,rim,bar'
-        && RAILS.length === 42
+        && RAILS.length === 45
         && /export const PARK2_RAILS = \[/.test(parkSrc)
-        && /export const RAILS = \[\.\.\.PLAZA_RAILS, \.\.\.PARK2_RAILS, \.\.\.PARK3_RAILS, \.\.\.PARK4_RAILS, \.\.\.TERMINAL_RAILS, \.\.\.PARK5_RAILS, \.\.\.YARDS_RAILS, \.\.\.LINE_LINKS\]/.test(parkSrc)
+        && /export const RAILS = \[\.\.\.PLAZA_RAILS, \.\.\.PARK2_RAILS, \.\.\.PARK3_RAILS, \.\.\.PARK4_RAILS, \.\.\.TERMINAL_RAILS, \.\.\.PARK5_RAILS, \.\.\.YARDS_RAILS, \.\.\.LINE_LINKS, \.\.\.CREST_RAILS\]/.test(parkSrc)
         && !/PARK2_RAILS/.test(simSrc))
 
     const byId = Object.fromEntries(PARK2_RAILS.map((r) => [r.id, r]))
@@ -30917,19 +31074,19 @@ const WORDS62 = {
 // is the sky dome's radius: SphereGeometry(260), origin-centred, and THE
 // TERMINAL stands at x 239.5..288.5 (PARK6 / MESH_EAST) — the rider stood
 // OUTSIDE the sky and the clear colour wore the hall's open side. The fix is
-// the coverage law: SKY_DOME_R = 360 (east of MESH_EAST 288.5 + the chase
-// rig's 8 m margin = 296.5), so every park's open faces meet the dome — a ray
-// from inside a sphere always does — and the hall wears the house gradient to
-// the horizon. Draw-only: sim.js hears zero bytes. Prove-red: MUT=domeoff
-// replants 260 — the terminal stands outside the sky again; the wire row's
-// coverage law and the runtime row's void share (15/15 = 1.000) both redden.
+// the coverage law: SKY_DOME_R = 400 (east of MESH_EAST 384 + the chase rig's
+// 8 m margin = 392 — #10853 grew the shelf east to the crest), so every
+// park's open faces meet the dome — a ray from inside a sphere always does —
+// and the hall wears the house gradient to the horizon. Draw-only: sim.js
+// hears zero bytes. Prove-red: MUT=domeoff replants 260 — the coverage law
+// breaks; the row reddens.
 {
     const artRaw9105 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const simRaw9105 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     // the plant: replant the old radius — the coverage law breaks, the void returns
     const R9105_OF = (s) => { const m = s.match(/export const SKY_DOME_R = (\d+)/); return m ? Number(m[1]) : NaN }
     const artMut9105 = MUT === 'domeoff'
-        ? artRaw9105.replace('export const SKY_DOME_R = 360', 'export const SKY_DOME_R = 260')
+        ? artRaw9105.replace('export const SKY_DOME_R = 400', 'export const SKY_DOME_R = 260')
         : artRaw9105
     const n9105 = (s, sub) => s.split(sub).length - 1
     const R9105 = R9105_OF(artMut9105)
@@ -30937,8 +31094,8 @@ const WORDS62 = {
     // the wire — the fix is one named constant at the dome site and nowhere
     // else: the sphere reads the constant, the old literal is gone, the law
     // stands east of the shelf's farthest ride point, and the sim hears none
-    ok('#9105 the terminal\'s open side wears sky, not the void — the repro camera\'s black slab is NAMED and FIXED: rayAt at the band\'s own pixels is VOID (no geometry within 300 m) because the sky dome (sphere r 260, origin-centred) does not cover THE TERMINAL (x 239.5..288.5 — the rider stood OUTSIDE the sky and the clear colour wore the hall\'s open side as the band between beam and floor); the fix is the coverage law — SKY_DOME_R = 360, east of MESH_EAST 288.5 + the chase rig\'s 8 m margin (296.5) — so every park\'s open faces meet the dome (a ray from inside a sphere always does) and the hall wears the house gradient to the horizon, draw-only (sim.js hears zero bytes); prove-red: MUT=domeoff replants 260 — the coverage law breaks (260 < 296.5) and this row reddens',
-        n9105(artMut9105, 'export const SKY_DOME_R = 360') === 1
+    ok('#9105 the terminal\'s open side wears sky, not the void — the repro camera\'s black slab is NAMED and FIXED: rayAt at the band\'s own pixels is VOID (no geometry within 300 m) because the sky dome (sphere r 260, origin-centred) does not cover THE TERMINAL (x 239.5..288.5 — the rider stood OUTSIDE the sky and the clear colour wore the hall\'s open side as the band between beam and floor); the fix is the coverage law — SKY_DOME_R = 400, east of MESH_EAST 384 + the chase rig\'s 8 m margin (392 — #10853 grew the shelf east to the crest) — so every park\'s open faces meet the dome (a ray from inside a sphere always does) and the hall wears the house gradient to the horizon, draw-only (sim.js hears zero bytes); prove-red: MUT=domeoff replants 260 — the coverage law breaks (260 < 392) and this row reddens',
+        n9105(artMut9105, 'export const SKY_DOME_R = 400') === 1
         && n9105(artMut9105, 'new THREE.SphereGeometry(SKY_DOME_R, 24, 12)') === 1
         && n9105(artMut9105, 'SphereGeometry(260,') === 0
         && R9105 > MESH_EAST + 8

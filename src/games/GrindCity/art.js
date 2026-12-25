@@ -4,10 +4,10 @@
 
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
-import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7, CAPS8, STOOPS8 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { LINE_AHEAD_MAX } from './sim.js' // #10530 item 4 — the chain law's own cap; its own line so the slice-149 pin's braces stand (the #6045 shape)
-import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -214,6 +214,43 @@ function concreteColor(x, z, y, out, worn) {
             const gn = n2(Math.round(x * 0.6) - 13, Math.round(z * 0.6) + 59)
             r *= 0.92 + gn * 0.14; gr *= 0.92 + gn * 0.14; b *= 0.94 + gn * 0.12
             if (gn > 0.8) { const k = 1 - (gn - 0.8) * 0.8; r *= k; gr *= k; b *= k }   // weathered dark
+        }
+    }
+    // #10853 — THE CREST pours the hillside's street stone: the pale
+    // cream-grey ground of the city's residential terraces, east of the
+    // yards. Keyed off CREST_LOOK.footprint (mirrors PARK8; #10853 owns the
+    // geometry) so the look follows the ground — the seam vertex at x = 336
+    // takes the crest's pour (the yards' own branch stops strictly below it).
+    // The mottle is morning weathering on cut stone: a hair pale where the
+    // sun strikes the shelf, a hair cool where the retaining walls hold the
+    // shade — the same n2 the other pours use. Sets the BASE only: the
+    // depth/slope/mottle laws still ride on top, so the terraces darken cool
+    // through the y law below, like every pour.
+    if (x >= CREST_LOOK.footprint.x0 && x < CREST_LOOK.footprint.x1 && z > CREST_LOOK.footprint.z0 && z < CREST_LOOK.footprint.z1) {
+        r = CREST_LOOK.concrete.r; gr = CREST_LOOK.concrete.g; b = CREST_LOOK.concrete.b
+        const sn = n2(Math.round(x * 0.8) + 131, Math.round(z * 0.8) - 67)
+        r *= 0.94 + sn * 0.12; gr *= 0.94 + sn * 0.11; b *= 0.93 + sn * 0.10
+        if (sn > 0.74) { const k = 1 - (sn - 0.74) * 0.5; r *= k; gr *= k; b *= k }   // the walls' shade
+        if (sn < 0.2) { r *= 1.05; gr *= 1.05; b *= 1.03 }                             // the sun's strike
+        // the caps — the retaining walls' tops wear cool grey stone, the
+        // crest's own cap hue over the cream street: crisp, dry, no glare.
+        for (const c of CAPS8) {
+            if (x > c.x0 - 0.6 && x < c.x1 + 0.6 && z > c.z0 - 0.6 && z < c.z1 + 0.6 && y > c.h - 0.18) {
+                r = 0.46; gr = 0.48; b = 0.50
+                const cn = n2(Math.round(x * 1.1) + 13, Math.round(z * 1.1) + 29)
+                r *= 0.93 + cn * 0.13; gr *= 0.93 + cn * 0.13; b *= 0.94 + cn * 0.12
+                break
+            }
+        }
+        // the stoops — the cottages' front steps, a step warmer than the
+        // caps: the stucco family, worn pale where the feet have polished it.
+        for (const s of STOOPS8) {
+            if (x > s.x0 - 0.6 && x < s.x1 + 0.6 && z > s.z0 - 0.6 && z < s.z1 + 0.6 && y > s.h - 0.18) {
+                r = 0.56; gr = 0.53; b = 0.47
+                const st = n2(Math.round(x * 1.4) - 7, Math.round(z * 1.4) + 51)
+                r *= 0.95 + st * 0.1; gr *= 0.95 + st * 0.1; b *= 0.94 + st * 0.1
+                break
+            }
         }
     }
     // #8840 — THE SKATE SURFACES: the district's own ground language rides
@@ -1903,10 +1940,10 @@ export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the do
 // by rayAt at the repro camera: VOID — no geometry within 300 m, while every
 // other district's open face wore pale sky because it sits inside 260). R must
 // stand east of the shelf's farthest ride point plus the chase rig's margin
-// (MESH_EAST 288.5 + 8 = 296.5): every park's open faces then meet the dome —
-// a ray from inside a sphere always does — and the sky the hall wears is the
-// house's own gradient, not the void.
-export const SKY_DOME_R = 360
+// (MESH_EAST 384 + 8 = 392 — #10853 grew the shelf east to the crest): every
+// park's open faces then meet the dome — a ray from inside a sphere always
+// does — and the sky the hall wears is the house's own gradient, not the void.
+export const SKY_DOME_R = 400
 // #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
 // applyLookGrade can repaint the dome in place, and the scene's shipped
 // (plaza) state is captured once as the restore baseline.
@@ -2080,6 +2117,9 @@ export function lookKeyForStage(stage) {
     // #8858 — the yards' stage declares 'the-yards' and grades as the yards:
     // one lookup per park, the plaza stays the floor.
     if (stage.park === YARDS_LOOK.parkKey) return YARDS_LOOK.key
+    // #10853 — the crest's stage declares 'the-crest' and grades as the
+    // crest: one lookup per park, the plaza stays the floor.
+    if (stage.park === CREST_LOOK.parkKey) return CREST_LOOK.key
     return 'plaza'
 }
 
@@ -2112,7 +2152,7 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
     // #8727 — the grade registry grows a fourth key: east keeps its harbour
     // haze, quarry the pit's golden hour, commons the green's early morning,
     // anything else is the plaza's baseline by definition.
-    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : key === 'terminal' ? TERMINAL_LOOK : key === 'yards' ? YARDS_LOOK : null
+    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : key === 'terminal' ? TERMINAL_LOOK : key === 'yards' ? YARDS_LOOK : key === 'crest' ? CREST_LOOK : null
     // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
     const stops = look ? look.sky : LOOK_BASELINE.stops
     SKY_GRAD.length = 0
@@ -6673,6 +6713,36 @@ export function buildCity(scene) {
             m.castShadow = true
             g.add(m)
         }
+    }
+    // ── #10853 — THE CREST ARCH: the one structure in the game the rider
+    // climbs TO — the look page's "one thing that gets real care". Two
+    // stucco-cream piers with oxide-tile caps stand off the crest green's
+    // line (z ±5.5 — the rider passes between them at z 0), and the lintel
+    // carries the hillside's own crest over the top step: the card's tour
+    // closes under it, and from the top step the rider looks back down the
+    // whole descent, terrace by terrace. Presentation only: the sim never
+    // sees it (the piers stand clear of the ridden line, the lintel far
+    // above the body line — the house's furniture law). Seated through
+    // groundHeightAt — the same seam law the mesh rides.
+    {
+        const stuccoMat = new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.85, metalness: 0.05 })
+        const tileMat = new THREE.MeshStandardMaterial({ color: 0xa4553c, roughness: 0.7, metalness: 0.1 })
+        const gy = groundHeightAt(380, 0)   // the crest green's own height
+        for (const sz of [-1, 1]) {
+            const pier = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.4, 0.7), stuccoMat)
+            pier.position.set(380, gy + 1.7, sz * 5.5)
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.95), tileMat)
+            cap.position.set(380, gy + 3.5, sz * 5.5)
+            pier.castShadow = cap.castShadow = true
+            pier.receiveShadow = cap.receiveShadow = true
+            g.add(pier, cap)
+        }
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 12.4), stuccoMat)
+        lintel.position.set(380, gy + 3.85, 0)
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.18, 12.8), tileMat)
+        ridge.position.set(380, gy + 4.18, 0)
+        lintel.castShadow = ridge.castShadow = true
+        g.add(lintel, ridge)
     }
     // ── #9256 — THE STACKS WEAR THEIR OWN CORRUGATION: the look page's
     // promise drawn (the #8858 remaining bar: "painted-steel corrugation").

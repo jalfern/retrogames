@@ -1660,6 +1660,43 @@ export const YARDS_LOOK = {
     concrete: { r: 0.30, g: 0.31, b: 0.325 },
 }
 
+// #10853 — THE CREST's look: the hour BEFORE the plaza's. Clear morning on
+// the hillside — cool white sun high and east, long shadows down the steps,
+// thin haze on the skyline. The palette is the crest's own: stucco cream and
+// sage-green shutters, oxide-red roof tile, cool grey stone caps. It never
+// wears the yards' coal grey, the terminal's terrazzo gold or the lot's warm
+// asphalt (the sameness test, ART.md Rule 3) — the morning is dry stone and
+// stucco, no glare, no water gloss.
+export const CREST_LOOK = {
+    key: 'crest',
+    parkKey: 'the-crest',           // the stage field #10853 sets to bind
+    sky: [
+        [0, '#8fb8dc'],                 // morning zenith, clear pale blue
+        [0.5, '#c4d9e8'],              // the high sky, thinning to white
+        [0.8, '#e6ecea'],              // the haze band, cool white
+        [1, '#f2f0e6'],                // horizon, the morning's pale cream
+    ],
+    sunSkyCol: '#fff8ec',               // the disc, high and cool white
+    glowTint: 0xe9edee,
+    fog: { color: 0xd6dce0, near: 40, far: 165 },   // the morning haze — the
+                                                    // longest view in the game,
+                                                    // the skyline behind the crest
+    envIntensity: 0.8,                  // morning: open air, the bright dome
+    // the crest footprint (x 336–384, z −48..48 — east of the yards, the
+    // world's new east edge; mirrors PARK8)
+    footprint: { x0: 336, x1: 384, z0: -48, z1: 48 },
+    // street stone: the hillside's poured ground — pale cream-grey, dry and
+    // matte, the stucco's own family a step down. The depth/slope/mottle laws
+    // still ride on top, so the terraces darken cool through the y law like
+    // every pour. Draw-only — zero sim bytes.
+    concrete: { r: 0.58, g: 0.56, b: 0.52 },
+    // the morning's light: cool white sun (never the plaza's gold, the
+    // yards' orange or the terminal's amber), the dome's pale blue above,
+    // stone-stucco below — the crest's own signature.
+    sunTint: 0xf6f8f4, sunIntensity: 2.7,
+    hemiSky: 0xbdd4ea, hemiGround: 0x9a9284, hemiIntensity: 1.05,
+}
+
 // #8858 — THE YARDS KIT: the freight yard's furniture on the flat ballast.
 // The yards is a working freight side — the kit is yard light and staged
 // freight, not park furniture: lamp standards hold the maze's south exit and

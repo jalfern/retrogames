@@ -1616,7 +1616,81 @@ export const LINE_LINKS = [
     // north to the deck line's steel — the ramp finally leads somewhere.
     { id: 'ramp-line', ax: 215.5, ay: 2.7, az: -25.0, bx: 215.2, by: 2.7, bz: -17.5, kind: 'rail' },
 ]
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS]
+// #10853 — THE CREST: the eighth park, east of the yards. The yards' edge
+// (336) is the seam; its ballast run-out ends by 332, so the seam column
+// pours flat 0 and the parks are continuous by construction — the same law
+// every prior park rode. The crest is where the city's streets CLIMB out of
+// the freight flats: four terraces in a rising shelf staircase, each step a
+// retaining wall whose crisp cap is the ledge the line pops and stalls, the
+// street climbing through switchback ramps on the lower shelf, stoops on the
+// crest green, and the crest arch over the top step — the only structure in
+// the game the rider climbs TO (the card's tour closes under it). The ledge
+// chain is the caps' own rails (CREST_RAILS, appended LAST so every stored
+// grind.ri index rides untouched): each cap rail rides 0.7 over its cap —
+// the house law — so the line pops terrace-to-cap, grinds the cap's rail
+// north-south, rolls off onto the next terrace and pops the next cap:
+// ledge-to-ledge up the hill, the frozen set's streets clip as the bar.
+export const PARK8 = {
+    key: 'the-crest',
+    name: 'THE CREST',
+    x0: 336, x1: 384, z0: -48, z1: 48,
+}
+
+// THE TERRACES: the rising shelf staircase — banded boxes with crisp edges
+// (the lot's footing law), each shelf a terrace, each step 0.9 m: pop-able,
+// stall-able, never a wall. The shelves run the full north-south span; the
+// climb lives ON the lower shelf (the ramps below), so every terrace stays
+// one continuous ledge.
+export const TERRACES8 = [
+    { x0: 338, x1: 350, z0: -44, z1: 44, h: 0.9 },   // T1 — the seam's landing shelf
+    { x0: 351, x1: 362, z0: -44, z1: 44, h: 1.8 },   // T2
+    { x0: 363, x1: 372, z0: -44, z1: 44, h: 2.7 },   // T3
+    { x0: 373, x1: 382, z0: -44, z1: 44, h: 3.6 },   // T4 — the crest green
+]
+
+// THE RETAINING WALLS' CAPS: the riser's top — a crisp 1 m cap at the upper
+// terrace's height standing on the lower shelf's east edge. The cap is the
+// ledge: pop onto it (0.9), stall its lip, grind its rail (0.7 over, the
+// house law).
+export const CAPS8 = [
+    { x0: 350, x1: 351, z0: -44, z1: 44, h: 1.8 },   // C1 — between T1 and T2
+    { x0: 362, x1: 363, z0: -44, z1: 44, h: 2.7 },   // C2 — between T2 and T3
+    { x0: 372, x1: 373, z0: -44, z1: 44, h: 3.6 },   // C3 — between T3 and T4
+]
+
+// THE STREET: the climb through the hill — RAMP6's smoothstep law facing +x
+// ON the lower shelf (the foot's zero grade the roll-on, the crest's zero
+// grade the hand-off onto the cap): 0.9 m over a 4 m run per step, so the
+// climb rides like a grade and not a wall. The ramp bands shift south-to-
+// north per step so the street switchbacks up the hill instead of running
+// straight.
+export const RAMPS8 = [
+    { x0: 346, x1: 350, z0: -10, z1: 10, lo: 0.9, h: 1.8 },  // the first climb (T1 -> C1)
+    { x0: 358, x1: 362, z0: -14, z1: 6, lo: 1.8, h: 2.7 },   // the second climb (T2 -> C2)
+    { x0: 368, x1: 372, z0: -18, z1: 2, lo: 2.7, h: 3.6 },   // the third climb (T3 -> C3)
+]
+
+// THE STOOPS: the hillside cottages' front steps on the crest green — crisp
+// 0.6 m boxes over T4, the stall lips the card's middle objective closes on.
+export const STOOPS8 = [
+    { x0: 375, x1: 377, z0: -30, z1: -24, h: 4.2 },
+    { x0: 375, x1: 377, z0: -14, z1: -8, h: 4.2 },
+    { x0: 375, x1: 377, z0: 10, z1: 16, h: 4.2 },
+]
+
+// THE CREST'S STEEL: the caps' own rails — furniture that exists nowhere
+// else. Each rides 0.7 over its cap (the house law, the yard's gantry's own
+// read) and runs 56 m of the terrace's north-south span (z −28..28 — the
+// city's longest grinds, the ledge-to-ledge chain the line hops cap to cap):
+// three long grinds splitting the hill. Appended LAST: every stored
+// grind.ri index rides untouched (the deck-bar precedent, #8096).
+export const CREST_RAILS = [
+    { id: 'cap-rail-1', ax: 350.5, ay: 2.5, az: -28, bx: 350.5, by: 2.5, bz: 28, kind: 'rail' },
+    { id: 'cap-rail-2', ax: 362.5, ay: 3.4, az: -28, bx: 362.5, by: 3.4, bz: 28, kind: 'rail' },
+    { id: 'cap-rail-3', ax: 372.5, ay: 4.3, az: -28, bx: 372.5, by: 4.3, bz: 28, kind: 'rail' },
+]
+
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
  *  a different park: the mezzanine's climb and slab, the bearing wall and
@@ -1759,6 +1833,71 @@ export function park7ShadeAt(x, z) {
         s += park7Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * park7Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
+/** The crest's surface height at (x, z). The same helper laws (ss/band),
+ *  a different park: the terrace shelves, the retaining caps, the street's
+ *  switchback climbs and the crest stoops — everything else flat street.
+ *  Pure and deterministic like all eight fields; flat 0 at the seam column
+ *  (336). */
+export function park8Height(x, z) {
+    let h = 0
+    // The terraces — the rising shelves: banded boxes with crisp edges, the
+    // tops the lines, the caps' feet their east edges.
+    for (const s of TERRACES8) {
+        if (x > s.x0 - 0.6 && x < s.x1 + 0.6 && z > s.z0 - 0.6 && z < s.z1 + 0.6) {
+            h = Math.max(h, s.h * band(x, s.x0 - 0.6, s.x0, s.x1, s.x1 + 0.6) *
+                band(z, s.z0 - 0.6, s.z0, s.z1, s.z1 + 0.6))
+        }
+    }
+    // The caps — the retaining walls' tops: crisp 1 m ledges at the upper
+    // terrace's height, the pops and stalls the chain is made of.
+    for (const c of CAPS8) {
+        if (x > c.x0 - 0.6 && x < c.x1 + 0.6 && z > c.z0 - 0.6 && z < c.z1 + 0.6) {
+            h = Math.max(h, c.h * band(x, c.x0 - 0.6, c.x0, c.x1, c.x1 + 0.6) *
+                band(z, c.z0 - 0.6, c.z0, c.z1, c.z1 + 0.6))
+        }
+    }
+    // The street's climbs — smoothstep grades on the lower shelf: the foot's
+    // zero grade the roll-on, the crest's zero grade the hand-off onto the cap.
+    for (const r of RAMPS8) {
+        if (x > r.x0 - 1 && x < r.x1 + 1 && z > r.z0 - 1 && z < r.z1 + 1) {
+            h = Math.max(h, (r.lo + (r.h - r.lo) * ss(r.x0, r.x1, x)) *
+                band(z, r.z0 - 1, r.z0, r.z1, r.z1 + 1))
+        }
+    }
+    // The stoops — the cottages' front steps on the crest green.
+    for (const s of STOOPS8) {
+        if (x > s.x0 - 0.6 && x < s.x1 + 0.6 && z > s.z0 - 0.6 && z < s.z1 + 0.6) {
+            h = Math.max(h, s.h * band(x, s.x0 - 0.6, s.x0, s.x1, s.x1 + 0.6) *
+                band(z, s.z0 - 0.6, s.z0, s.z1, s.z1 + 0.6))
+        }
+    }
+    return h
+}
+
+/** The crest's gradient — park7GradAt's central-difference law on
+ *  park8Height. */
+export function park8GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park8Height(x + e, z) - park8Height(x - e, z)) / (2 * e),
+        gz: (park8Height(x, z + e) - park8Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The crest's baked shading — park7ShadeAt's ring-curvature law on
+ *  park8Height (VISUAL ONLY, the sim never sees it): the terraces age by
+ *  their own curvature, the caps' crisp edges reading darker in the crease. */
+export function park8ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park8Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park8Height(x, z)) / 8
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
@@ -2897,7 +3036,7 @@ export const MESH_STEP = 0.8
 // are added only at the far east, and the seam column at PARK6.x1 still reads
 // park6Height (the terminal's desks and crown end by 284, flat 0 — the same
 // height the yards' ballast pours).
-export const MESH_EAST = PARK7.x1
+export const MESH_EAST = PARK8.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
  *  east of it, the quarry's east of the district's edge, the commons' east
@@ -2905,20 +3044,20 @@ export const MESH_EAST = PARK7.x1
  *  the lot's, the yards' east of the terminal's. Pure and deterministic like
  *  all seven fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
  *  second, park3GradAt third, park4GradAt fourth, park5GradAt fifth,
  *  park6GradAt sixth, park7GradAt east. */
 export function groundGradAt(x, z) {
-    return x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
  *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt
  *  fourth, park5ShadeAt fifth, park6ShadeAt sixth, park7ShadeAt east — the
  *  yards ages by its own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -2976,6 +3115,13 @@ export const TERMINAL_SEAT = { x: 252, z: -19 }
 // dropping on their own ground.
 export const YARDS_BOUND = PARK7.x1
 export const YARDS_SEAT = { x: 292.5, z: -37 }
+// #10853 — THE CREST's gate: its own east edge is its bound, and its seat is
+// the first terrace's flat apron west of cap C1 (2 m east of the seam's
+// flat), facing +x the climb heading — the rider rolls east off the apron
+// and up the terrace staircase. The yards' seat never moves: byte-identical
+// by construction.
+export const CREST_BOUND = PARK8.x1
+export const CREST_SEAT = { x: 340, z: -34 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

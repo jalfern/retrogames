@@ -81,6 +81,17 @@ export const PARK_BEDS = {
         bassD: 0.14, bassG: 0.052, bassType: 'triangle',
         riffD: 0.09, riffG: 0.027, riffType: 'square',
     },
+    // The crest at morning (#10853): the climb's own groove — a walking bass
+    // that RISES with the terraces (each bar a step up the hill), round sine
+    // low end, a bright pentatonic answer on the off-eighths, hats sparse:
+    // the morning is open air, not drive.
+    'the-crest': {
+        bass: { 0: 73.42, 3: 82.41, 6: 92.5, 8: 98.0, 11: 110.0, 14: 123.47 },
+        riff: { 2: 587.33, 7: 659.25, 10: 440.0, 13: 880.0 },
+        hats: 'even', hatD: 0.024, hatG: 0.011,
+        bassD: 0.2, bassG: 0.046, bassType: 'sine',
+        riffD: 0.11, riffG: 0.024, riffType: 'triangle',
+    },
 }
 
 // Voices for eighth-note index i (any integer — wraps into the bar), in the
