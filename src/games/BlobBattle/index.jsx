@@ -1023,8 +1023,17 @@ const BlobBattleGame = () => {
                     <AttractWatchButton />
                 </div>
             )}
+            {/* #11166 item 3 — the pill leaves the play field on hover boxes. At
+                narrow viewports (880x840) the 4.75rem top sat over the right
+                well's top chrome and spawn rows while the match ran; the
+                Adventure seat already settled this law — invisible until the
+                pointer or tab lands on it, and always on for touch (the thumb
+                rule keeps the pill findable there, and a phone's letterbox
+                puts it clear of the canvas anyway). The Y key, the attract
+                stack and the pause card's WATCH keep it discoverable without
+                it riding the wells. */}
             {play && !paused && !netUi && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto opacity-0 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
