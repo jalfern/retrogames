@@ -81,6 +81,14 @@ export const SFX = {
     over: [
         { k: 'death' },
     ],
+    // the wing-beat (#11056 rule 4): the most-frequent action in the game was
+    // silent. A short soft whoosh per flap PRESS — quieter and drier than the
+    // death crash (half the length, a third the volume), a falling triangle
+    // under it like air moved by a wing.
+    flap: [
+        { k: 'noise', d: 0.05, v: 0.045 },
+        { k: 'sweep', f0: 210, f1: 130, d: 0.06, w: 'triangle', v: 0.035 },
+    ],
 }
 
 export const SFX_IDS = Object.keys(SFX)

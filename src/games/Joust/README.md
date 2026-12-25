@@ -247,8 +247,10 @@ gates (#5200).
   the bound to `wipeouts === 0` and adds a mutant that re-arms the trap.
 - **Eggs stop dead on landing** (#10915): Mastering Joust — "an egg bounces
   when it hits a ledge"; the port sets `rest` on first contact.
-- **Dying pays nothing** (#10913): the cabinet awarded the dying rider 50
-  points (GameFAQs war doc, TV Tropes); the port's `hurtPlayer` credits none.
+- ~~**Dying pays nothing** (#10913): the cabinet awarded the dying rider 50
+  points (GameFAQs war doc, TV Tropes); the port's `hurtPlayer` credits none.~~
+  **CLOSED by a083cdc** (#10994): `hurtPlayer` now credits `CFG.score.death`
+  (the cabinet's mercy 50) and the death event carries the credited amount.
 
 ## Joust
 

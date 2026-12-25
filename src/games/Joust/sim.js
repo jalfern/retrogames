@@ -40,6 +40,9 @@ export const CFG = {
     rotFast: 0.052,
     rotSlow: 0.026,
     tiltIdle: 0.87,
+    flapCd: 15, // ticks between wing-beat sounds (#11056): the look-ahead pilot
+    // toggles f every ~2 ticks while hovering — without a cooldown the flap
+    // event (and its whoosh in watch mode) would read as a 20 Hz buzz
     safeTilt: 0.52,
     joustTol: 3,
     foot: 10,
@@ -155,7 +158,7 @@ function makeRider(gs, x, y, isPlayer) {
         x, y, vx: 0, vy: 0, a: 0, onGround: false,
         state: isPlayer ? 'alive' : 'enter',
         deadT: 0, invuln: isPlayer ? CFG.invuln : 0,
-        flapT: 0, kind: null, sitT: 0, delay: 0, entryVY: 0,
+        flapT: 0, flapCd: 0, kind: null, sitT: 0, delay: 0, entryVY: 0,
     }
 }
 
@@ -671,6 +674,7 @@ export function step(gs, input = {}) {
 
 function flyPlayer(gs, p, rd, inp = {}) {
     if (rd.invuln > 0) rd.invuln--
+    if (rd.flapCd > 0) rd.flapCd--
     const flap = !!inp.f
     const rate = flap ? CFG.rotFast : CFG.rotSlow
     if (inp.l) rd.a -= rate
@@ -688,6 +692,16 @@ function flyPlayer(gs, p, rd, inp = {}) {
     let ax = 0
     let ay = CFG.gravity
     if (flap) {
+        // the cabinet's wing-beat (#11056 rule 4): a soft whoosh on the flap
+        // PRESS edge — flapT counts the hold, so 0 here means a fresh press —
+        // rate-limited by CFG.flapCd. The look-ahead pilot toggles f every ~2
+        // ticks while hovering (measured: median gap 2); an uncooled edge
+        // would read as a 20 Hz buzz in watch mode. `!(rd.flapCd > 0)` also
+        // treats the AMBUSH-frozen rider (no flapCd field) as ready.
+        if (rd.flapT === 0 && !(rd.flapCd > 0)) {
+            gs.events.push({ t: 'flap', x: rd.x, y: rd.y })
+            rd.flapCd = CFG.flapCd
+        }
         ax += Math.sin(rd.a) * CFG.thrust * CFG.thrustX
         ay -= Math.cos(rd.a) * CFG.thrust
         rd.flapT++

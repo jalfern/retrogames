@@ -124,6 +124,7 @@ const JoustGame = () => {
                     : e.t === 'hatchkill' ? 'hatchkill'
                     : e.t === 'mount' ? 'mount'
                     : e.t === 'crumble' ? 'crumble'
+                    : e.t === 'flap' ? 'flap'
                     : e.t === 'clear' ? 'clear'
                     : e.t === '1up' ? 'oneup'
                     : e.t === 'over' ? 'over'
