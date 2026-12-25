@@ -194,7 +194,10 @@ const MinesweeperGame = () => {
     // runs, so "run it back" (R, the over screen, the DEV hook) replays the
     // same field. startCustomRef/toAttractRef bridge the effect's closures
     // to the overlay's tap targets.
-    const customSetupRef = useRef({ w: 16, h: 12, mines: 24, row: 0 })
+    // #10954: the default mine count is the cap FOR those dimensions, computed
+    // — a hardcoded 24 went stale when the bounds moved to the proven envelope
+    // (cap 18 at 16x12), and the surface displayed a spec the engine rewrote.
+    const customSetupRef = useRef({ w: 16, h: 12, mines: customMaxMines(16, 12), row: 0 })
     const [, setSetupTick] = useState(0)
     const [customErr, setCustomErr] = useState('')
     const customSpecRef = useRef(null)
@@ -206,6 +209,10 @@ const MinesweeperGame = () => {
         const step = big ? 5 : 1
         if (cu.row === 0) cu.w = Math.max(CUSTOM_BOUNDS.w[0], Math.min(CUSTOM_BOUNDS.w[1], cu.w + dir * step))
         else if (cu.row === 1) cu.h = Math.max(CUSTOM_BOUNDS.h[0], Math.min(CUSTOM_BOUNDS.h[1], cu.h + dir * step))
+        // #10954: the MINES row steps too — the browser leg caught it dead
+        // (arrows played a tone and re-clamped a value they never moved),
+        // and the original's Custom carries an arbitrary mine count.
+        else cu.mines = Math.max(1, cu.mines + dir * step)
         cu.mines = Math.max(1, Math.min(customMaxMines(cu.w, cu.h), cu.mines))
         audioController.playTone(dir > 0 ? 520 : 480, 0.03, 'square', 0.02)
         setCustomErr('')

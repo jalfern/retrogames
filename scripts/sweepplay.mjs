@@ -1030,6 +1030,114 @@ await page.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
     }
 }
 
+console.log('\nCUSTOM DENSITY — door 4 opens the steppers; real arrows set W/H/M; Space plants the asked board (#10954)')
+await page.goto(URL, { waitUntil: 'load' })
+await page.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
+{
+    // Door 4 — a real Digit4 leaves the marquee for the setup surface.
+    await page.keyboard.press('Digit4')
+    await wait(200)
+    let st = await probe()
+    r.check('Digit4 on the marquee opens the custom surface', st.screen === 'custom', `screen=${st.screen}`)
+
+    // The steppers are read one hook away — the leg never re-derives the
+    // spec the surface holds. The default is the probe's own proven case
+    // (16x12/18 at the cap — 8/8 seeds, worst 492 ms, #10954 checkpoint).
+    const setup = () => page.evaluate(() => window.__sweepTest.setup())
+    let cu = await setup()
+    r.check('the surface opens on the proven default — 16x12 at the mine cap',
+        cu.w === 16 && cu.h === 12 && cu.mines === 18 && cu.row === 0,
+        `${cu.w}x${cu.h}/${cu.mines} row=${cu.row}`)
+
+    // Arrows step the selected row; Shift steps by five; up/down walk rows.
+    await page.keyboard.press('ArrowRight')
+    await wait(60)
+    cu = await setup()
+    r.check('ArrowRight steps WIDTH up by one', cu.w === 17 && cu.row === 0, `w=${cu.w} row=${cu.row}`)
+    await page.keyboard.down('Shift')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.up('Shift')
+    await wait(60)
+    cu = await setup()
+    r.check('Shift+ArrowLeft steps by five', cu.w === 12, `w=${cu.w}`)
+    await page.keyboard.press('ArrowDown')
+    await wait(60)
+    cu = await setup()
+    r.check('ArrowDown walks the selection to the HEIGHT row', cu.row === 1, `row=${cu.row}`)
+    await page.keyboard.press('ArrowRight')
+    await wait(60)
+    cu = await setup()
+    r.check('ArrowRight steps the HEIGHT row', cu.h === 13 && cu.row === 1, `h=${cu.h} row=${cu.row}`)
+    await page.keyboard.press('ArrowDown')
+    await wait(60)
+    cu = await setup()
+    r.check('the MINES row follows the walk', cu.row === 2, `row=${cu.row}`)
+    await page.keyboard.press('ArrowLeft')
+    await wait(60)
+    cu = await setup()
+    r.check('ArrowLeft steps the MINES row down', cu.mines === 12, `mines=${cu.mines}`)
+    await page.keyboard.press('ArrowDown')
+    await wait(60)
+    cu = await setup()
+    r.check('the row walk wraps back to WIDTH', cu.row === 0, `row=${cu.row}`)
+
+    // The envelope holds: WIDTH clamps at both ends of the proven bounds.
+    for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowLeft')
+    await wait(80)
+    cu = await setup()
+    r.check('WIDTH cannot leave the envelope — it clamps at four', cu.w === 4, `w=${cu.w}`)
+    for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight')
+    await wait(80)
+    cu = await setup()
+    r.check('and clamps at twenty-four', cu.w === 24, `w=${cu.w}`)
+
+    // Escape returns to the marquee; KeyC is the letter door to the same surface.
+    await page.keyboard.press('Escape')
+    await wait(150)
+    st = await probe()
+    r.check('Escape leaves the surface for the marquee', st.screen === 'attract', `screen=${st.screen}`)
+    await page.keyboard.press('KeyC')
+    await wait(150)
+    st = await probe()
+    r.check('KeyC opens the same surface — the letter door', st.screen === 'custom', `screen=${st.screen}`)
+
+    // Dig in with the keys alone: the board must wear exactly the spec the
+    // steppers held at confirm time — no silent rewrite in between.
+    cu = await setup()
+    await page.keyboard.press('Space')
+    await wait(250)
+    st = await probe()
+    r.check('Space confirms — the play screen wears the asked field',
+        st.screen === 'play' && st.diff === 'CUSTOM' && st.diffIdx === 3 &&
+        st.w === cu.w && st.h === cu.h && st.totalMines === cu.mines,
+        `screen=${st.screen} ${st.w}x${st.h}/${st.totalMines} setup=${cu.w}x${cu.h}/${cu.mines}`)
+
+    // The first real dig plants — at the asked size.
+    await page.keyboard.press('Space')
+    const planted = await page.waitForFunction(() => window.__sweepTest.probe().planted, null, { timeout: 20000 })
+        .then(() => true).catch(() => false)
+    st = await probe()
+    r.check('the first real dig plants the custom board at the asked size',
+        planted && st.planted === true && st.w === cu.w && st.h === cu.h && st.totalMines === cu.mines,
+        `planted=${st.planted} ${st.w}x${st.h}/${st.totalMines} plantMs=${st.plantMs}`)
+
+    // "Run it back" keeps the custom field: R delegates through the custom
+    // door — the same spec returns, unplanted, on a fresh seed. The flood
+    // can win the board inside the same dig (a 4-mine field is one click
+    // from done), so settle first and wait out the over screen's 800 ms
+    // key guard before pressing R.
+    await page.waitForFunction(() => window.__sweepTest.probe().screen === 'over', null, { timeout: 3000 })
+        .catch(() => { })
+    await wait(900)
+    await page.keyboard.press('KeyR')
+    await wait(250)
+    const rerun = await probe()
+    r.check('R runs the custom field back — same spec, unplanted',
+        rerun.screen === 'play' && rerun.planted === false &&
+        rerun.w === cu.w && rerun.h === cu.h && rerun.totalMines === cu.mines,
+        `screen=${rerun.screen} planted=${rerun.planted} ${rerun.w}x${rerun.h}/${rerun.totalMines}`)
+}
+
 if (errors.length) r.check('no page errors during play', false, errors.slice(0, 4).join(' | '))
 else r.check('no page errors during play', true)
 
