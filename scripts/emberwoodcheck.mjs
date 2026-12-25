@@ -9,7 +9,7 @@ import { SCREENS, TS, SW, SH, tileAt, isSolidTile } from '../src/games/Emberwood
 import { createSim, stepSim, simState, hashState, spawnRoom, saveState, loadState, RISE_AFTER, WARP_COOL, interactTarget, tradeNpc } from '../src/games/Emberwood/sim.js'
 import { proveGame, tilePath } from '../src/games/Emberwood/solver.js'
 import { attractBot, watchSnapshot, watchRestore } from '../src/games/Emberwood/bot.js'
-import { WIND, SHELF_DECOR, POST } from '../src/games/Emberwood/render.js'
+import { WIND, SHELF_DECOR, POST, signPostTiles } from '../src/games/Emberwood/render.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 import { MUSIC_STEP, battleHeat, musicStepFor, musicBedFor, pauseMapLayout } from '../src/games/Emberwood/art.js'
 import { readFileSync } from 'node:fs'
@@ -1510,6 +1510,43 @@ const nodeResult = { pass, fail }
     ok(t5 && t5.kind === 'npc' && t5.npc.id === 'colporter', '#11066 with the blade he is the facing npc')
 }
 
+// ---- 6b. #11080: the visible-source law — every sign bubble has a post ----
+// (#11066's law, extended to the whole vale). A sign keyed to an `I` tile
+// wears its post from the tile loop; a sign keyed to walkable floor answered a
+// press with a bubble and nothing on screen — town's (13,3)/(1,8) are the two
+// the scout logged, but the same law covers the vale's gate signs and the
+// dungeons' bossHint boards (11 of 14 signs sat on floor). The renderer now
+// boards every floor-keyed sign with the same 16×16 post billboard the `I`
+// tiles wear — signPostTiles() is the list buildScreen consumes. Gates: the
+// pure list covers every sign in every room exactly once (I seat through the
+// tile loop, floor sign through the billboard), and the sim side is unchanged
+// — the press law (#11066's facing tile wins) still reads the bubble; the
+// post is simply visible now.
+{
+    let bad = 0, boarded = 0
+    for (const [id, scr] of Object.entries(SCREENS)) {
+        const boards = signPostTiles(scr)
+        for (const sg of scr.signs || []) {
+            const onI = tileAt(scr, sg.x, sg.y) === 'I'
+            const hasBoard = boards.some(v => v.x === sg.x && v.y === sg.y)
+            if (onI === hasBoard) { bad++; console.log('  coverage', id, `${sg.x},${sg.y}`, 'tile=' + tileAt(scr, sg.x, sg.y)) }
+            if (hasBoard) boarded++
+        }
+    }
+    ok(bad === 0, '#11080 every sign has exactly one visible source — an `I` tile post or a floor billboard; no bubble from nothing, no double post')
+    const townBoards = signPostTiles(SCREENS['ow-11']).map(v => `${v.x},${v.y}`).sort()
+    ok(townBoards.join(' ') === '1,8 13,3', '#11080 town boards exactly the two floor signs the scout logged (13,3)/(1,8) — the I seats (6,2)/(2,4) stay on the tile loop')
+    ok(boarded >= 10, `#11080 the billboards cover the vale's floor signs too (${boarded} boarded across the registry)`)
+    // the sim side is unchanged: a press facing a floor sign still reads it
+    const s = createSim(11)
+    spawnRoom(s, 'ow-11', [13, 4])
+    s.hero.dir = 'up'
+    const t = interactTarget(s)
+    ok(t && t.kind === 'sign' && t.sign.msg.startsWith('NORTH: THE OLD SHRINE'), '#11080 the (13,4) up press still reads the (13,3) sign — the fix is the post, not the press')
+    stepSim(s, inp({ a: true, ap: true })); stepSim(s, inp({ ar: true })); stepSim(s, inp({}))
+    ok(s.msg === t.sign.msg, '#11080 and the say bubble of that tap carries the shrine text')
+}
+
 // ---- 7. the Chrome leg: start, play, die, restart, zero page errors ----
 const SKIP_BROWSER = process.env.EMBERWOOD_NO_BROWSER === '1'
 let browser = null, page = null, chromePass = 0, chromeFail = 0
@@ -2365,6 +2402,48 @@ if (!SKIP_BROWSER) {
             })
             cok(summit.tree === 0 && summit.boulder === 0 && summit.spire > 0,
                 `the summit stands crags, not the vale's treeline (spire=${summit.spire}, tree=${summit.tree}, boulder=${summit.boulder})`)
+        }
+
+        // #11080: the visible-source law, live — the renderer draws a post at
+        // EVERY sign seat of the screen it built (the #11066 law, whole vale),
+        // and a real press facing a floor sign reads its bubble with the post
+        // on screen at that very tile. The Node gate above proves the pure
+        // coverage list; this leg proves the built renderer consumes it, in
+        // the lit town AND a dark dungeon (the bossHint boards).
+        {
+            const town = await page.evaluate(async () => {
+                const T = window.__emberwoodTest
+                T.goto('ow-11', 13, 5)
+                await new Promise(r => setTimeout(r, 200))
+                const posts = T.signPosts()
+                // walk north until deep in tile (13,4) so the facing tile is the
+                // (13,3) sign, then press A for real: the bubble must carry the
+                // shrine text — and the post list must name the tile it read from
+                for (let i = 0; i < 200; i++) {
+                    T.step(1, { up: true })
+                    const h = T.heroPos()
+                    if (h.y <= 77 && Math.floor(h.x / 16) === 13) break
+                }
+                T.step(1, {})
+                T.step(1, { a: true })
+                const m = T.msg()
+                return { posts, msg: m && m.text, hero: T.heroPos() }
+            })
+            const seats = ['6,2', '2,4', '13,3', '1,8']
+            cok(seats.every(w => town.posts.some(p => `${p.x},${p.y}` === w)),
+                `#11080 the live town renderer draws a post at all four sign seats (${town.posts.map(p => p.x + ',' + p.y + ':' + p.src).join(' ')})`)
+            cok(town.posts.some(p => p.x === 13 && p.y === 3 && p.src === 'board'),
+                '#11080 the (13,3) shrine sign is a floor billboard — the sourceless bubble now has its post')
+            cok(town.msg && town.msg.startsWith('NORTH: THE OLD SHRINE'),
+                `#11080 the real press at (13,4) up reads the shrine bubble (hero y=${town.hero.y.toFixed(1)}) — bubble and post share one tile`)
+            const cave = await page.evaluate(async () => {
+                const T = window.__emberwoodTest
+                T.goto('d1-e2', 7, 5)
+                await new Promise(r => setTimeout(r, 200))
+                return T.signPosts()
+            })
+            cok(cave.some(p => p.x === 7 && p.y === 1 && p.src === 'board'),
+                `#11080 the dark dungeon's bossHint board is drawn too (${cave.map(p => p.x + ',' + p.y + ':' + p.src).join(' ')})`)
         }
 
         // #7844 pond life: the town pond must READ as moving water from play

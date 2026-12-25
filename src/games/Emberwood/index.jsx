@@ -476,6 +476,7 @@ export default function Emberwood() {
                 foliage: () => rend.foliage(),
                 water: () => rend.water(),
                 skirt: () => rend.skirt(), // #7985 per-region margin silhouettes
+                signPosts: () => rend.signPosts(), // #11080 the visible-source law: every sign bubble has a post on screen
                 renderInfo: () => rend.renderInfo(),
                 fxStats: () => ({ ...fxCounts }),
                 tailStats: () => rend.tailStats(),

@@ -107,6 +107,19 @@ export const POST = {
     softRadius: 1.7,
 }
 
+// #11080: the visible-source law (#11066) — every sign message must have a
+// post readable on screen. A sign keyed to an `I` tile wears its post from the
+// tile loop; a sign keyed to walkable floor (town's (13,3)/(1,8), the vale's
+// gate signs, the dungeons' bossHint boards) answered a press with a bubble
+// and no visible source. These are the tiles the object loop boards with the
+// same 16×16 post billboard the `I` tiles wear — the renderer draws exactly
+// this list, and the harness proves it covers every sign in every room.
+// Render-only: the tile stays walkable; topology, paths and the proven route
+// never move.
+export function signPostTiles(s) {
+    return (s.signs || []).filter(v => tileAt(s, v.x, v.y) !== 'I')
+}
+
 export function createRenderer(canvas, { lite = false, width = 480, height = 288 } = {}) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true })
     renderer.setPixelRatio(1)
@@ -331,6 +344,7 @@ void main(){
     const snowStrips = []
     const braziers = []
     const vents = []
+    const signPostsDrawn = [] // #11080: every sign post built for this screen (tile `I` seats + floor billboards)
     const dynamic = { doors: new Map(), cracks: new Map(), chests: new Map(), switches: new Map(), npcs: new Map() }
 
     // #939 shelf state: templates load once; geometry/material maps are shared
@@ -614,6 +628,7 @@ void main(){
         currentScreen = id
         lastScreenArgs = [id, flags, cut]
         const s = SCREENS[id]
+        signPostsDrawn.length = 0 // #11080: rebuilt per screen with the posts themselves
         const dark = !!s.dark
         // #9221 scout round 6: the clifftop is a summit, not more vale — its own
         // floor rock, no canopy on the ring, no brush, crag margins, thin pale sun.
@@ -884,6 +899,7 @@ void main(){
                     sg.quaternion.copy(camera.quaternion)
                     sg.position.set(FX(x * TS + 8), y * TS + 6, 8)
                     screenGroup.add(sg); staticMeshes.push(sg)
+                    signPostsDrawn.push({ x, y, src: 'tile' }) // #11080: the `I` seat is a visible source too
                 }
                 if (id === 'ow-11' && TOWN_STALLS.some(([sx, sy]) => sx === x && sy === y)) putStall(x, y)
                 if (ch === '<') {
@@ -1139,6 +1155,22 @@ void main(){
             nn.userData.face = npcFacing.get(n.id) || 1
             screenGroup.add(nn); staticMeshes.push(nn)
             dynamic.npcs.set(n.id, nn)
+        }
+        // #11080: the visible-source law — every say bubble gets a post
+        // readable on screen. The tile loop boards signs keyed to `I` tiles;
+        // signs keyed to walkable floor answered a press with a bubble and no
+        // visible source (town's (13,3)/(1,8) — the two the scout logged — plus
+        // the vale's gate signs and the dungeons' bossHint boards). Each one
+        // wears the same 16×16 post billboard the `I` tiles wear: same sprite,
+        // same seat, same dusk tint. Render-only: the tile stays walkable, and
+        // topology, paths and the proven route never move.
+        for (const sg of signPostTiles(s)) {
+            const pb = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshLambertMaterial({ map: T('sign'), transparent: true, alphaTest: 0.4 }))
+            if (townPass) duskCast([pb.material])
+            pb.quaternion.copy(camera.quaternion)
+            pb.position.set(FX(sg.x * TS + 8), sg.y * TS + 6, 8)
+            screenGroup.add(pb); staticMeshes.push(pb)
+            signPostsDrawn.push({ x: sg.x, y: sg.y, src: 'board' })
         }
     }
 
@@ -2033,6 +2065,11 @@ void main(){
         // (a cave must grow spires and boulders, never the vale's tree; a
         // snowline stands dead trees and snow stone, never broadleaves).
         skirt: () => ({ ...skirtCounts }),
+        // #11080 sign-post probe: every post drawn on this screen — the tile
+        // loop's `I` seats and the floor-tile billboards — proving the #11066
+        // law live: every sign message has a visible source. Render state only;
+        // the sim, solver and bot never see it.
+        signPosts: () => signPostsDrawn.map(p => ({ ...p })),
         // #7844 pond-life probe: per-tile crest phases (distinct values = the
         // surface is not one slab), the sheen's glide position and opacity
         // (the moving highlight), and the pond bbox in frame pixels — the
