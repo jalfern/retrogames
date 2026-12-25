@@ -209,13 +209,19 @@ export default function MarioKart() {
                     // (square) read as three different sounds. The red shell
                     // (#11170) adds a fourth: the same square family, pitched
                     // higher and sharper than the green shell's — the pursuit
-                    // weapon announces itself.
-                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], banana: [620, 830, 1040] }[ev.item] || [740]
+                    // weapon announces itself. The starman (#11179) adds a
+                    // fifth, the highest voice of all — invincibility
+                    // announces itself from above the pack.
+                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], star: [1046, 1318, 1568, 2093], banana: [620, 830, 1040] }[ev.item] || [740]
                     const type = ev.item === 'banana' ? 'triangle' : 'square'
                     seq.forEach((f, i) => audioController.playTone(f, 0.11, type, 0.12, i * 0.055))
                 }
                 if (ev.e === 'shell') audioController.playSweep(1000, 220, 0.18, 'sawtooth', 0.12)
                 if (ev.e === 'redshell') audioController.playSweep(1500, 320, 0.16, 'sawtooth', 0.12)
+                // the starman (#11179): the launch is a rising shimmer with a
+                // held high note over it; the grass cancel is the fall away.
+                if (ev.e === 'star') { audioController.playSweep(700, 2600, 0.4, 'square', 0.13); audioController.playTone(2093, 0.3, 'square', 0.1, 0.34) }
+                if (ev.e === 'staroff') audioController.playSweep(1400, 260, 0.22, 'sawtooth', 0.1)
                 if (ev.e === 'banana') audioController.playNoise(0.08, 0.1)
                 if (ev.e === 'boost') audioController.playSweep(300, 1100, 0.4, 'square', 0.12)
                 if (ev.e === 'rocket') audioController.playSweep(200, 1200, 0.5, 'sawtooth', 0.14)
@@ -393,6 +399,23 @@ export default function MarioKart() {
                 ctx.translate(sx, sy - h / 2 + bob - lift)
                 if (it.o) ctx.rotate(it.o.a - camA)
                 ctx.drawImage(it.img, -w / 2, -h / 2, w, h)
+                if (it.o && it.o.starT > 0) {
+                    // the star aura on a rival too (#11179): the same
+                    // tick-driven language as the player's — a flickering
+                    // halo and one orbiting sparkle, a pure function of
+                    // g.tick, so a replayed demo glows identically.
+                    const halo = (g.tick >> 2) % 3
+                    const flick = halo === 0 ? 0.18 : 0
+                    const col = halo === 1 ? SNES.kerbWhite : SNES.dash
+                    ctx.globalAlpha = 0.14 + flick
+                    ctx.fillStyle = col
+                    ctx.beginPath(); ctx.ellipse(0, 0, w * 0.56, h * 0.64, 0, 0, 7); ctx.fill()
+                    ctx.globalAlpha = 0.2 + flick
+                    ctx.beginPath(); ctx.ellipse(0, 0, w * 0.38, h * 0.44, 0, 0, 7); ctx.fill()
+                    ctx.globalAlpha = ga
+                    const sa = g.tick * 0.13
+                    ctx.drawImage(S.star, Math.cos(sa) * w * 0.55 - 4, Math.sin(sa) * h * 0.55 - 4, 8, 8)
+                }
                 ctx.restore()
             }
             ctx.restore()
@@ -416,6 +439,27 @@ export default function MarioKart() {
             if (P.boostT > 0) {
                 ctx.fillStyle = (g.tick >> 1) % 2 ? '#f8d800' : '#f85800'
                 ctx.fillRect(-PW * 0.3, PBOT - 8, 12, 10 + (g.tick % 6)); ctx.fillRect(PW * 0.3 - 12, PBOT - 8, 12, 10 + ((g.tick + 3) % 6))
+            }
+            // the star aura (#11179): a flickering gold halo and three
+            // orbiting star sparkles while the window lives. Pure function
+            // of g.tick — a replayed attract demo glows identically (no
+            // Math.random anywhere in the FX layer).
+            if (P.starT > 0) {
+                const halo = (g.tick >> 2) % 3
+                const flick = halo === 0 ? 0.2 : 0
+                const col = halo === 1 ? SNES.kerbWhite : SNES.dash
+                // two-step falloff: a wide soft pool and a tighter bright
+                // core — one flat ellipse read as a muddy disc over the pack
+                ctx.globalAlpha = 0.14 + flick
+                ctx.fillStyle = col
+                ctx.beginPath(); ctx.ellipse(0, PBOT - PH / 2, PW * 0.6, PH * 0.68, 0, 0, 7); ctx.fill()
+                ctx.globalAlpha = 0.2 + flick
+                ctx.beginPath(); ctx.ellipse(0, PBOT - PH / 2, PW * 0.4, PH * 0.46, 0, 0, 7); ctx.fill()
+                ctx.globalAlpha = 1
+                for (let i = 0; i < 3; i++) {
+                    const a = g.tick * 0.13 + (i * Math.PI * 2) / 3
+                    ctx.drawImage(S.star, Math.cos(a) * PW * 0.62 - 6, PBOT - PH / 2 + Math.sin(a) * PH * 0.62 - 6, 12, 12)
+                }
             }
             // the charge tell, attached (#8172): while the mini-turbo charges,
             // exhaust flames lick UP off the pipes. The burst flames point
@@ -464,6 +508,9 @@ export default function MarioKart() {
                 // #7046 gap 1 — the rocket launch: flame burst + screen flash +
                 // camera kick. Live only: the attract replay stays quiet.
                 if (ev.e === 'rocket' && ev.who === 'PLAYER') { fx.burstT = 26; fx.flashT = 16; shake = 14 }
+                // the starman (#11179): a gold flash and a small kick at the
+                // launch, live-only like the rest of the presentation layer
+                if (ev.e === 'star' && ev.who === 'PLAYER') { fx.flashT = 12; shake = 8 }
                 // #7046 gap 4 — the pickup layer: the slot springs once per pickup
                 if (ev.e === 'pickup' && ev.who === 'PLAYER') { fx.itemSpinT = 16 }
                 // #7046 gap 5 — the finish sting: confetti + kick, win only
@@ -640,7 +687,7 @@ export default function MarioKart() {
             ctx.strokeStyle = '#f8d800'; ctx.lineWidth = 2
             ctx.strokeRect(8, PLAY_H + 6, 34, 16)
             if (P.item) {
-                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, mushroom: S.mushroom }[P.item]
+                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom }[P.item]
                 if (fx.itemSpinT > 0) {
                     // #7046 gap 4 — the slot springs: gold flash behind the icon
                     // and a squash-stretch spin (never Math.random; prog derives
@@ -955,7 +1002,7 @@ export default function MarioKart() {
                 return [
                     `screen ${st.screen}  phase ${g.phase}  end ${g.end}`,
                     `pos ${P.place}  lap ${P.lap}/5  item ${P.item || '-'}  v ${P.v.toFixed(2)}`,
-                    `surf ${T.nearest(P.x, P.y, P.hint).surf}  spin ${P.spinT}  boost ${P.boostT}`,
+                    `surf ${T.nearest(P.x, P.y, P.hint).surf}  spin ${P.spinT}  boost ${P.boostT}  star ${P.starT}`,
                     `bananas ${g.bananas.length}  shells ${g.shells.length}  tick ${g.tick}`,
                 ]
             },
@@ -963,6 +1010,7 @@ export default function MarioKart() {
                 { label: 'teleport to grid', run: () => { const P = g.karts[0]; const p = T.pts[4]; P.x = p.x; P.y = p.y; P.idx = 4; P.hint = 4; P.a = p.a; return 'ok' } },
                 { label: 'give shell', run: () => { g.karts[0].item = 'shell'; return 'shell' } },
                 { label: 'give redshell', run: () => { g.karts[0].item = 'redshell'; return 'redshell' } },
+                { label: 'give star', run: () => { g.karts[0].item = 'star'; return 'star' } },
                 { label: 'give banana', run: () => { g.karts[0].item = 'banana'; return 'banana' } },
                 { label: 'boost', run: () => { g.karts[0].boostT = 90; return 'boost' } },
                 { label: 'instant lap', run: () => { const P = g.karts[0]; P.lap = Math.min(5, P.lap + 1); return `lap ${P.lap}` } },
@@ -985,7 +1033,7 @@ export default function MarioKart() {
             probe: () => {
                 const P = g.karts[0]
                 return { tick: g.tick, screen: st.screen, phase: g.phase, place: P.place, lap: P.lap,
-                    v: +P.v.toFixed(3), item: P.item || null, spinT: P.spinT, end: g.end }
+                    v: +P.v.toFixed(3), item: P.item || null, spinT: P.spinT, starT: P.starT, end: g.end }
             },
             best: () => st.best,
             fx: () => {
