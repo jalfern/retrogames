@@ -119,6 +119,26 @@ ceremony lives in the shell, not the sim — archerycheck never seats a duel.
 The manual mutant (ceremony arming removed in `startPlay`) reddens the hold
 and paint gates.
 
+**The arena breathes (#10967 item 1).** A torch-lit lists at night was
+silent between events — a dead mixer, not honesty. The sustained bed rides
+#3300's loop-wind graph (its own slot, opt-in like every bed): night wind
+through the arena — two sines off the SIM tick (a slow breath inside a
+slower drift, so the gusts never march), 240–500 Hz, dark and enclosed —
+and the four sconces spit sparks: per 8-tick bucket each torch may pop one
+short noise burst at its own hashed chance (about one spark every half
+second across the four, #10856's chain voice). The title's determinism law
+holds: every choice is hashed off the tick, no Math.random, so a capture
+stays reproducible. Lifecycle follows the house laws — pause freezes the
+crackle with the stone and steps the wind back to ×0.15 (#10856's chain,
+#3047's step-back), attract rides half (Paperboy's law), the result screen
+goes silent under the winner sweep, and unmount stops the bed (#10856's
+law for the route wind). First-gesture unlock is respected for free: a
+pre-gesture context stays suspended and App.jsx's unlock resumes it.
+Proven in the browser (headless probe): play = bed up, ctx running,
+crackle firing, wind mid-gust; pause = sfx frozen, gain ×0.15; resume =
+crackle returns. archerycheck cannot hear — the same pin shape as the
+seat split above.
+
 **Deliberate climbing (#2307).** The autopilot owns the vertical game. Each
 re-plan window (every 12 ticks) `reachableStep` scans the slab ahead of the
 bot — near-edge, standing span, approach direction — and for each candidate
