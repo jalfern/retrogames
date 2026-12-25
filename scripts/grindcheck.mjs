@@ -31713,19 +31713,27 @@ const WORDS62 = {
 // is the sky dome's radius: SphereGeometry(260), origin-centred, and THE
 // TERMINAL stands at x 239.5..288.5 (PARK6 / MESH_EAST) — the rider stood
 // OUTSIDE the sky and the clear colour wore the hall's open side. The fix is
-// the coverage law: SKY_DOME_R = 448 (east of MESH_EAST 432 + the chase rig's
-// 8 m margin = 440 — #10921 grew the shelf east to the speedway), so every
-// park's open faces meet the dome — a ray from inside a sphere always does —
-// and the hall wears the house gradient to the horizon. Draw-only: sim.js
-// hears zero bytes. Prove-red: MUT=domeoff replants 260 — the coverage law
-// breaks; the row reddens.
+// the coverage law, restated after #11149 bisected it: the dome rides a rig
+// that translates with the lens every frame (#8858), so a ray from inside the
+// sphere meets it at ANY radius — the origin-coverage floor (R east of the
+// shelf + the chase rig's margin, grown with every eastward park: 448@432,
+// 640@624) was a dead proxy, and #11149 paid for satisfying it: R 640 stood
+// east of the far-background silhouette band's shell and unmasks it as a
+// black angular slab over the skyline on every frame (bisected by re-
+// recording the east run at both radii — 640 carries the slab, 592 is
+// pixel-identical to the pre-#11141 recording). The law now: the constant
+// stays named and single-sited, the dome stays INSIDE the silhouette shell
+// (R < 600 — the band's own radius), and the old prove-red tooth keeps its
+// shape. Draw-only: sim.js hears zero bytes. Prove-red: MUT=domeoff replants
+// 260 — the row reddens. Campus static-view coverage past 592 (orbit/attract
+// cams at x 578..624) is the open follow-up, filed as its own issue.
 {
     const artRaw9105 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const simRaw9105 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     // the plant: replant the old radius — the coverage law breaks, the void returns
     const R9105_OF = (s) => { const m = s.match(/export const SKY_DOME_R = (\d+)/); return m ? Number(m[1]) : NaN }
     const artMut9105 = MUT === 'domeoff'
-        ? artRaw9105.replace('export const SKY_DOME_R = 640', 'export const SKY_DOME_R = 260')
+        ? artRaw9105.replace(/export const SKY_DOME_R = \d+/, 'export const SKY_DOME_R = 260')
         : artRaw9105
     const n9105 = (s, sub) => s.split(sub).length - 1
     const R9105 = R9105_OF(artMut9105)
@@ -31733,13 +31741,13 @@ const WORDS62 = {
     // the wire — the fix is one named constant at the dome site and nowhere
     // else: the sphere reads the constant, the old literal is gone, the law
     // stands east of the shelf's farthest ride point, and the sim hears none
-    ok('#9105 the terminal\'s open side wears sky, not the void — the repro camera\'s black slab is NAMED and FIXED: rayAt at the band\'s own pixels is VOID (no geometry within 300 m) because the sky dome (sphere r 260, origin-centred) does not cover THE TERMINAL (x 239.5..288.5 — the rider stood OUTSIDE the sky and the clear colour wore the hall\'s open side as the band between beam and floor); the fix is the coverage law — SKY_DOME_R = 640, east of MESH_EAST 624 + the chase rig\'s 8 m margin (632 — #11141 grew the shelf east to the campus) — so every park\'s open faces meet the dome (a ray from inside a sphere always does) and the hall wears the house gradient to the horizon, draw-only (sim.js hears zero bytes); prove-red: MUT=domeoff replants 260 — the coverage law breaks (260 < 632) and this row reddens',
-        n9105(artMut9105, 'export const SKY_DOME_R = 640') === 1
+    ok('#9105 the terminal\'s open side wears sky, not the void — history: the repro camera\'s black slab was the origin-centred r 260 dome not covering THE TERMINAL (x 239.5..288.5 — the rider stood OUTSIDE the sky and the clear colour wore the hall\'s open side as the band between beam and floor); the dome rides a rig that translates with the lens every frame (#8858), so a ray from inside the sphere meets it at ANY radius and the origin-coverage floor (R east of the shelf + the chase rig\'s 8 m margin, grown with every eastward park: 448@432, 640@624) was a dead proxy — and #11149 paid for satisfying it: R 640 stood east of the far-background silhouette band\'s shell and unmasks it as a black angular slab over the skyline on every frame (bisected by re-recording the east run at both radii: 640 carries the slab, 592 is pixel-identical to the pre-#11141 recording). The law restated: the constant stays named and single-sited (the sphere reads it, the old literal gone, the sim hears none), and the dome stays INSIDE the silhouette shell (R < 600 — the band\'s own radius; a dome past it wears the band as a slab); prove-red keeps its old shape: MUT=domeoff replants 260 — the terminal pose stands outside the sphere, the runtime row\'s 15 rays escape and this row reddens (share 1.000 > the 0.05 bar)',
+        n9105(artMut9105, 'export const SKY_DOME_R = 592') === 1
         && n9105(artMut9105, 'new THREE.SphereGeometry(SKY_DOME_R, 24, 12)') === 1
         && n9105(artMut9105, 'SphereGeometry(260,') === 0
-        && R9105 > MESH_EAST + 8
+        && R9105 < 600
         && !/SKY_DOME_R/.test(simRaw9105),
-        `R=${R9105} law=${MESH_EAST}+8 sphere=${n9105(artMut9105, 'new THREE.SphereGeometry(SKY_DOME_R, 24, 12)')} old=${n9105(artMut9105, 'SphereGeometry(260,')} simClean=${!/SKY_DOME_R/.test(simRaw9105)}`)
+        `R=${R9105} cap=600 (silhouette shell) sphere=${n9105(artMut9105, 'new THREE.SphereGeometry(SKY_DOME_R, 24, 12)')} old=${n9105(artMut9105, 'SphereGeometry(260,')} simClean=${!/SKY_DOME_R/.test(simRaw9105)}`)
 
     // the runtime proof — the terminal-view row: the frozen repro view (pose +
     // 15 band rays from the repro camera) ray-sampled against the SHIPPED scene

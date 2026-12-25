@@ -2070,13 +2070,18 @@ export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the do
 // THE TERMINAL stood OUTSIDE the sky, so the hall's open side wore the clear
 // colour as a black slab (the band between the beam line and the floor, named
 // by rayAt at the repro camera: VOID — no geometry within 300 m, while every
-// other district's open face wore pale sky because it sits inside 260). R must
-// stand east of the shelf's farthest ride point plus the chase rig's margin
-// (MESH_EAST 624 + 8 = 632 — #11141 grew the shelf east to the campus):
-// every park's open faces then meet the dome — a ray from inside a sphere
-// always does — and the sky the hall wears is the house's own gradient, not
-// the void.
-export const SKY_DOME_R = 640
+// other district's open face wore pale sky because it sits inside 260).
+// #11141 grew the shelf east to the campus (MESH_EAST 624) and this constant
+// was raised 592 → 640 "to cover it" — that raise is reverted here: the dome
+// rides a rig that translates with the chase cam every frame (#8858), so a ray
+// from inside the sphere meets the dome at ANY R, and the wider dome bought
+// nothing while unmasking a far-background mass that had always sat beyond the
+// old radius: on the east run's frames it wore as a black angular slab over
+// the skyline (the #11149 critic's REJECT, bisected by re-recording the run at
+// both radii — 640 carries the slab, 592 is pixel-identical to the pre-#11141
+// recording). 592 stays until that mass is named; the coverage argument above
+// never needed a bigger sphere.
+export const SKY_DOME_R = 592
 // #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
 // applyLookGrade can repaint the dome in place, and the scene's shipped
 // (plaza) state is captured once as the restore baseline.
