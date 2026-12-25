@@ -1690,7 +1690,44 @@ export const CREST_RAILS = [
     { id: 'cap-rail-3', ax: 372.5, ay: 4.3, az: -28, bx: 372.5, by: 4.3, bz: 28, kind: 'rail' },
 ]
 
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS]
+// #10921 — THE SPEEDWAY: the ninth park, east of the crest. The crest's edge
+// (384) is the seam; its stoops end by 382 and the top terrace's pour runs
+// flat to the seam column, so the parks are continuous by construction — the
+// same law every prior park rode. The speedway is the city's banked oval:
+// one elliptical ring — flat infield clay, the bank rising on a smoothstep
+// to the lip's crest (zero grade at the apron edge AND at the lip: the lip
+// is a crest, never a wall), the outer pour down to flat (the bail face).
+// It is the only curved ground in the game: the track IS the line — drop on
+// the clay, ride up the bank, carve the transitions, pop the lip's crest for
+// the mega, pour down the outside and run it again. The gate's steel is THE
+// PALING (SPEEDWAY_RAILS, appended LAST so every stored grind.ri index rides
+// untouched): 32 m on the west approach's flat, 0.7 over (the house law) —
+// the fence rail the whole ground turns around.
+export const PARK9 = {
+    key: 'the-speedway',
+    name: 'THE SPEEDWAY',
+    x0: 384, x1: 432, z0: -48, z1: 48,
+}
+
+// THE RING: the oval's own numbers. m2 = ((x−408)/17)² + (z/35)²; the
+// infield is m2 < 0.30 (flat clay), the bank 0.30..1 (2.2 m up the
+// smoothstep — grade 0.29 at the sides, 0.14 at the poles: pumpable, the
+// #8520 hill tier), the lip at m2 = 1 (the crest, zero grade), the pour
+// 1..1.7 (the bail face down to flat). Every bound holds inside the park:
+// the pour reaches x 385.8..430.2 and z ±45.6 — the seam column (384) and
+// the world's edges stay flat 0, continuous by construction.
+export const RING9 = { x: 408, z: 0, rx: 17, rz: 35, h: 2.2, in: 0.30, out: 1.7 }
+
+// THE PALING: the west gate's rail — 32 m on the approach's flat (x = 385
+// stands at m2 ≥ 1.83, strictly past the pour: the ground under every
+// sample is flat 0), 0.7 over (the house law, the cap chain's own read).
+// Appended LAST: every stored grind.ri index rides untouched (the
+// deck-bar and cap-chain precedents, #8096/#10853).
+export const SPEEDWAY_RAILS = [
+    { id: 'paling', ax: 385, ay: 0.7, az: -16, bx: 385, by: 0.7, bz: 16, kind: 'rail' },
+]
+
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
  *  a different park: the mezzanine's climb and slab, the bearing wall and
@@ -1898,6 +1935,43 @@ export function park8ShadeAt(x, z) {
         s += park8Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * park8Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
+/** The speedway's surface height at (x, z). The same helper law (ss), a
+ *  different park: one elliptical ring — the infield flat, the bank on the
+ *  smoothstep up to the lip's crest, the pour down — everything else flat
+ *  approach. Pure and deterministic like all nine fields; flat 0 at the seam
+ *  column (384), where m2 reads 1.99, past the pour's own reach (1.7). */
+export function park9Height(x, z) {
+    const m2 = ((x - RING9.x) / RING9.rx) ** 2 + ((z - RING9.z) / RING9.rz) ** 2
+    if (m2 <= RING9.in) return 0                        // the infield clay — flat
+    if (m2 <= 1) return RING9.h * ss(RING9.in, 1, m2)   // the bank — up to the lip
+    return RING9.h * (1 - ss(1, RING9.out, m2))         // the pour — down to flat
+}
+
+/** The speedway's gradient — park8GradAt's central-difference law on
+ *  park9Height. */
+export function park9GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park9Height(x + e, z) - park9Height(x - e, z)) / (2 * e),
+        gz: (park9Height(x, z + e) - park9Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The speedway's baked shading — park8ShadeAt's ring-curvature law on
+ *  park9Height (VISUAL ONLY, the sim never sees it): the bank ages by its
+ *  own curvature, the lip's crest reading where the noon sun pools on the
+ *  smoothstep's zero grade. */
+export function park9ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park9Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park9Height(x, z)) / 8
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
@@ -3036,28 +3110,37 @@ export const MESH_STEP = 0.8
 // are added only at the far east, and the seam column at PARK6.x1 still reads
 // park6Height (the terminal's desks and crown end by 284, flat 0 — the same
 // height the yards' ballast pours).
-export const MESH_EAST = PARK8.x1
+// #10921 — THE SPEEDWAY extends the same law once more: MESH_EAST is the
+// WORLD's east edge (PARK9.x1), and the seam law gains its ninth field east
+// of PARK8.x1. Every column west keeps its node heights byte-identical:
+// columns are added only at the far east, and the seam column at PARK8.x1
+// still reads park8Height (the crest's stoops end by 382, flat 0 — the same
+// height the speedway's approach pours).
+export const MESH_EAST = PARK9.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
  *  east of it, the quarry's east of the district's edge, the commons' east
  *  of the quarry's, the lot's east of the commons', the terminal's east of
- *  the lot's, the yards' east of the terminal's. Pure and deterministic like
- *  all seven fields. */
+ *  the lot's, the yards' east of the terminal's, the crest's east of the
+ *  yards', the speedway's east of the crest's. Pure and deterministic like
+ *  all nine fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
  *  second, park3GradAt third, park4GradAt fourth, park5GradAt fifth,
- *  park6GradAt sixth, park7GradAt east. */
+ *  park6GradAt sixth, park7GradAt east, park8GradAt the crest's,
+ *  park9GradAt the speedway's. */
 export function groundGradAt(x, z) {
-    return x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
  *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt
- *  fourth, park5ShadeAt fifth, park6ShadeAt sixth, park7ShadeAt east — the
- *  yards ages by its own curvature. */
+ *  fourth, park5ShadeAt fifth, park6ShadeAt sixth, park7ShadeAt east,
+ *  park8ShadeAt the crest's, park9ShadeAt the speedway's — the oval ages by
+ *  its own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -3122,6 +3205,14 @@ export const YARDS_SEAT = { x: 292.5, z: -37 }
 // by construction.
 export const CREST_BOUND = PARK8.x1
 export const CREST_SEAT = { x: 340, z: -34 }
+// #10921 — THE SPEEDWAY's gate: its own east edge is its bound, and its seat
+// is the infield's own clay (404, −14 — the apron inside the ring's inner
+// ellipse, m2 0.22 < 0.30), facing +x the climb heading — the rider rolls
+// east off the clay and up the bank: the line starts with the ground itself,
+// the oval's first rise in the east. The crest's seat never moves:
+// byte-identical by construction.
+export const PARK9_BOUND = PARK9.x1
+export const PARK9_SEAT = { x: 404, z: -14 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

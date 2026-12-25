@@ -72,6 +72,10 @@ export const PARKS = [
     // the freight flats. Its card joins LADDER's CREST branch as it lands
     // (one entry each).
     { id: 'CREST', name: 'THE CREST' },
+    // THE SPEEDWAY — the ninth park (#10921, lane c): the city's banked
+    // oval, east of the crest — the only curved ground in the game. Its card
+    // joins LADDER's SPEEDWAY branch as it lands (one entry each).
+    { id: 'SPEEDWAY', name: 'THE SPEEDWAY' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -123,6 +127,12 @@ export const LADDER = [
     // climb (the cap chain closes the tour above the crest green); the branch
     // deepens as the crest's ground does.
     { park: 'CREST', branch: 7, cards: [14], capstone: 14 },
+    // THE SPEEDWAY (#10921): the descent's ninth park — the banked oval. One
+    // card hangs here — with one card, that card crowns the branch (the
+    // first-card law every prior branch rode). Its capstone is the park's own
+    // ring (the bank carries the line around the oval); the branch deepens as
+    // the speedway's ground does.
+    { park: 'SPEEDWAY', branch: 8, cards: [15], capstone: 15 },
 ]
 
 export const STAGES = [
@@ -459,6 +469,33 @@ export const STAGES = [
             { id: 'railGrab', name: 'HOLD THE CAP LINE · RAIL GRAB', short: 'CAP GRAB', pts: 2600 },
             { id: 'stall3',   name: 'THREE STOOP LOCKS · 3 COPING STALLS', short: 'STALL ×3', pts: 3100 },
             { id: 'mega2',    name: 'TWO DECKS DOWN · 2 MEGA AIRS', short: 'MEGA ×2', pts: 3800 },
+        ],
+    },
+    {
+        // #10921 (lane c — the breadth axis, levels first on Jon's order):
+        // the speedway's first card, and the ladder's descent past the
+        // hillside — the ninth park and the first that is a RING: the banked
+        // oval, the only curved ground in the game. The line is the track
+        // itself: drop on the infield clay, ride up the bank on the
+        // smoothstep (grade 0.29 at the sides — pumpable, the #8520 hill
+        // tier), carve the transitions, pop the lip's crest for the mega,
+        // pour down the outside and run it again. The objectives REUSE
+        // established ids (the OBJ_TARGETS table stays pinned — no new gate
+        // ships with a new park): the paling closes the grab in the park's
+        // own steel (the west gate's rail), rev3 is the bank's own carving
+        // (the established geography-free counter), mega2 is the lip's own
+        // launch. The clock keeps descending (26 — the ladder runs
+        // 65/60/55/50/45/40/35/30/28).
+        park: 'the-speedway',
+        capstone: true,
+        name: 'THE SPEEDWAY LINE',
+        short: 'SPEEDWAY',
+        time: 26,
+        blurb: 'THE OVAL OPENS — ride the bank, carve the ring, pop the lip, close on the gate rail',
+        objs: [
+            { id: 'railGrab', name: 'HOLD THE PALING · RAIL GRAB', short: 'PALING GRAB', pts: 2800 },
+            { id: 'rev3',     name: 'THREE CARVES · 3 REVERTS',    short: 'CARVE ×3',    pts: 3300 },
+            { id: 'mega2',    name: 'TWO LIP LAUNCHES · 2 MEGA AIRS', short: 'LIP MEGA ×2', pts: 4000 },
         ],
     },
 ]
