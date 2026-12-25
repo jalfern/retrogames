@@ -825,23 +825,40 @@ export default function MarioKart() {
 
         const drawEnd = () => {
             const P = g.karts[0]
-            ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 30, W, 116)
+            ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 26, W, 140)
             ctx.textAlign = 'center'
             ctx.font = 'bold 24px monospace'
             ctx.fillStyle = g.end === 'win' ? '#f8d800' : '#f85800'
-            ctx.fillText(g.end === 'win' ? 'YOU WIN!' : `${P.place}TH PLACE`, W / 2, 66)
+            ctx.fillText(g.end === 'win' ? 'YOU WIN!' : `${P.place}TH PLACE`, W / 2, 56)
             ctx.font = 'bold 12px monospace'
             ctx.fillStyle = '#f8f8f8'
-            ctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, 88)
+            ctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, 74)
             if (P.lapTimes.length) {
                 ctx.font = 'bold 8px monospace'
                 ctx.fillStyle = '#a8c8f8'
-                ctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, 102)
+                ctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, 84)
+            }
+            // #11165 item 7 — the flag falls on the whole field (the COMET
+            // DRIFT #10157 family): standings at the moment you crossed. The
+            // sim freezes at g.end and rank() already ran that tick, so
+            // `place` is final for this card — finished karts show their
+            // time, the rest ride on progress (a live leaderboard, not a
+            // guess). Draw-only; no sim change, pinned streams untouched.
+            ctx.font = 'bold 8px monospace'
+            const field = [...g.karts].sort((a, b) => a.place - b.place)
+            for (let i = 0; i < field.length; i++) {
+                const k = field[i]
+                const y = 98 + i * 9
+                const row = `${i + 1}  ${k.name}${k.finished ? `  ${fmtTime(k.finishT)}` : ''}`
+                ctx.fillStyle = '#141428'
+                ctx.fillText(row, W / 2 + 1, y + 1)
+                ctx.fillStyle = i === 0 ? '#f8d800' : k.isPlayer ? '#f8f8f8' : '#8898b8'
+                ctx.fillText(row, W / 2, y)
             }
             ctx.font = 'bold 10px monospace'
             ctx.fillStyle = st.ghost ? '#f8d800' : '#8898b8'
-            ctx.fillText(`GHOST [G]: ${st.ghost ? 'ON' : 'OFF'}`, W / 2, 118)
-            if ((g.tick >> 5) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAP OR ANY KEY', W / 2, 136) }
+            ctx.fillText(`GHOST [G]: ${st.ghost ? 'ON' : 'OFF'}`, W / 2, 148)
+            if ((g.tick >> 5) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAP OR ANY KEY', W / 2, 160) }
             ctx.textAlign = 'left'
         }
 
