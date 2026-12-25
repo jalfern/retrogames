@@ -2991,6 +2991,50 @@ export const ENDING_INK = {
     ],
 }
 
+// #11139 item 2: the 2P ending's drawn scene — the twist card's message,
+// staged. The brothers step in over Marian, trade one punch each her way,
+// hop their tempers out and settle still squabbling: the arcade's own comedy,
+// drawn with the game's own fighters. Synthetic states only — the ending is
+// draw-only (#9299's law), nothing here touches the field. The page's clock
+// is the banner's own countdown: the sim resets it per page, so the beats
+// below run 0..ENDING.duel-1 whatever lap or seat brought them here.
+function drawDuelScene(ctx, gs) {
+    const t = ENDING.duel - Math.max(0, gs.banner)
+    const GY = 150                                    // the tableau's ground line
+    const lerp = (a, b, k) => a + (b - a) * Math.min(1, Math.max(0, k))
+    // beats: step-in 0..59, face-off 60..89, lunge 90..104, spar 105..134,
+    // hop 135..194, settle 195..239.
+    let bx = 56, jx = 264, bst = 'walk', jst = 'walk', bstT = t, jstT = t, bz = 0, jz = 0
+    if (t < 60) {                                    // step in over her
+        bx = lerp(56, 118, t / 60); jx = lerp(264, 202, t / 60)
+    } else if (t < 90) {                            // face-off — the breath before
+        bx = 118; jx = 202; bst = 'idle'; jst = 'idle'
+    } else if (t < 105) {                           // the lunge into range
+        const k = (t - 90) / 15
+        bx = lerp(118, 136, k); jx = lerp(202, 184, k)
+    } else if (t < 135) {                           // one punch each, her between
+        bx = 136; jx = 184; bst = 'punch'; jst = 'punch'; bstT = t - 105; jstT = t - 105
+    } else if (t < 195) {                           // the tempers hop out
+        bx = 136; jx = 184; bst = 'jump'; jst = 'jump'
+        const hz = Math.abs(Math.sin((t - 135) * Math.PI / 30)) * 9
+        bz = hz; jz = hz
+    } else {                                        // settle — still squabbling
+        const k = (t - 195) / 15
+        bx = lerp(136, 124, k); jx = lerp(184, 196, k); bst = 'idle'; jst = 'idle'
+    }
+    // the synthetic seats: every field drawFighter reads, guarded to silence.
+    // face 1 is the keyboard's read — Billy answers right, Jimmy answers left.
+    const mk = (x, face, state, stateT, z) => ({
+        id: -1, x, y: GY, z, face, state, stateT, anim: t,
+        inv: 0, flourish: 0, guard: 0, relief: 0, weapon: null,
+        lash: 0, tag: 0, throwKind: null, hoist: null,
+    })
+    drawFighter(ctx, mk(bx, 1, bst, bstT, bz), 0, PAL.billy)
+    drawFighter(ctx, mk(jx, -1, jst, jstT, jz), 0, PAL.jimmy)
+    // Marian, freed and cheering between them — the prize they squabble over.
+    drawMarian(ctx, { x: 160, y: GY, freed: true, cheer: t }, 0, t)
+}
+
 // wave / banner one-message-at-a-time overlays (never over the HUD)
 export function drawBanner(ctx, gs) {
     if (gs.intro) {
@@ -3025,9 +3069,18 @@ export function drawBanner(ctx, gs) {
             ctx.fillStyle = 'rgba(4,6,14,0.86)'
             ctx.fillRect(0, 17, W, H - 26)
             const pages = endingPages(gs)
-            const page = ENDING_INK[pages[gs.ending.page] || 'closing'] || ENDING_INK.closing
-            for (const ln of page) {
-                labelOut(ctx, ln.s, Math.round((W - textWidth(ln.s, ln.scale)) / 2), ln.y, ln.c, ln.scale)
+            const pageName = pages[gs.ending.page] || 'closing'
+            if (pageName === 'duel') {
+                // #11139 item 2: the 2P scene — the twist message staged, not
+                // told. No ink on this page: the brothers and Marian are the
+                // message. The scene rides the banner's own countdown, so its
+                // beats run 0..ENDING.duel-1 whatever lap or seat got here.
+                drawDuelScene(ctx, gs)
+            } else {
+                const page = ENDING_INK[pageName] || ENDING_INK.closing
+                for (const ln of page) {
+                    labelOut(ctx, ln.s, Math.round((W - textWidth(ln.s, ln.scale)) / 2), ln.y, ln.c, ln.scale)
+                }
             }
             if (gs.ending.t > ENDING.grace) {
                 const hint = 'ANY KEY OR TAP SKIPS'
