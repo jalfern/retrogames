@@ -1,5 +1,24 @@
 # HEXWARDENS (#6167 — rungs 1–20)
 
+## Look (Rule 1 — #10958)
+
+- **Remember seeing:** a lamp-lit hex table — saturated stone plates under one
+  cool light, a chiselled lattice, gold-vs-crimson pucks moving like pieces.
+- **Technique:** flat-shaded vector shapes on a 480×344 canvas, GBA-era tactics
+  language; grain only as deterministic 1px speckle, never noise washes.
+- **Palette and light:** blue-slate plains carry the field; grove emerald, ruin
+  bone-mauve and marsh teal give it identity; gold and crimson are the two army
+  colours that carry the game. Night room, one light: a single additive lamp
+  over the table from above, void falling to near-black at the edges.
+- **Real care:** the plate bevel and elevation walls — every observed cap gets a
+  lit upper rim and a shadowed lower rim, walls are real shades of the plate, so
+  "high ground buys the strike" reads at a glance instead of in the ledger.
+- **Not:** MINESWEEPER's grey-blue grid on black, or IRONKEEP's dark room with a
+  HUD; ours differs in chroma and light — a saturated field lit from above, not
+  grey UI floating on void.
+- **Ours:** the hex field, the wardens, the cart and the mission names are all
+  original; GBA tactics is the bar for feel, never a model sheet.
+
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
 missions rotate by seed (`seed % MISSIONS.length`): **ambush** (slay the
