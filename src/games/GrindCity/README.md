@@ -17698,14 +17698,22 @@ touch at 390x844 + 844x390; zero page errors on every leg):
   (-48, 48), speed 8.44 — the laws hold), the chip lights within the pin, lens
   out-of-box samples 0/5, a 1 s steer still frees him (5.51 m). `edgecheck`
   5/5, prove-red 3/5 (chip threshold + box broken by hand).
-- **LOGGED not filed: the first gap pays a huge line with no input.** Both
-  legs banked +6000 inside the first 7 s of the run — the portrait leg with
-  ZERO input (drop-in coast over the trench), the desktop leg with one ollie
-  tap — msg "+1000 x2 GAP 1-TRICK LINE". RUN 01's score goal is 1200, so a
-  no-input coast clears the goal before the player has done anything; the
-  tricks-and-combos bar (every clip's counter climbs from performed tricks)
-  is the trace. Left to the director: a scoring-economy change moves pinned
-  hashes and the tuned till, and a scout does not manufacture it.
+- **SHIPPED (#10960, grind-city squad slice — QA mini): the first gap pays a
+  performed line — the no-input coast stops clearing the run.** Both legs had
+  banked +6000 inside the first 7 s (portrait with ZERO input — the drop-in
+  coast over the trench; desktop with one ollie tap) — "+1000 x2 GAP 1-TRICK
+  LINE", clearing RUN 01's 1200 goal before the player had done anything. The
+  fix reads the sim's own slice-28 mark: the drop-away launch is "terrain, not
+  a player" (`airTrick.launch`), and the trench now counts only when the
+  player THEMSELVES put the board over it — a thrown ollie, a plant, a named
+  trick (Indy + Gap, as today) still pays; the terrain's coast pays nothing.
+  Measured before/after (seed 1, 8 s window): **+6100 with the score AND gap
+  goals cleared → 100 (letters only), no goal, no bank**. `scorecheck` owns
+  the law (6 rows; prove-red: dropping the gate reddens the coast rows back
+  at the old +6100). The win line is untouched — the autopilot THROWS its
+  ollie at the lip (a player jump, not terrain), so the frozen crossing still
+  banks and the pins hold; the tuned till never moves (the change is the
+  opening's pay, never a performed trick).
 
 Scout round 10 (2026-12-24, slot d — SQUADSCOUT #10461 fix 1: a full player
 session against the frozen five-clip set and Jon's words on #7803: attract on
