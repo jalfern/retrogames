@@ -7,8 +7,11 @@
 //
 // Everything the campaign consumes is PLACED, never rolled: stairs at the
 // far end, potions and MP-springs on real cells, ambushes as NAMED tiles
-// (stepping on one fires a fixed group, once). A slack supply is a placeable
-// tile so the harness can physically remove one and re-prove the win.
+// (stepping on one fires a fixed group, once), and TRAPS as hidden plates
+// (#11034 — one-shot, ledger-booked damage, disarmed on trigger, seeded off
+// the solver's proven path so the campaign and slack proofs ride). A slack
+// supply is a placeable tile so the harness can physically remove one and
+// re-prove the win.
 //
 // The world is ours: TEN DEEPS below a fallen keep, each a seeded maze with
 // its own keeper bestiary, the Hollow King on the last.
@@ -43,58 +46,94 @@ export const MOBS = {
 // spring/potion economy carry a party from 36-hp novices to king-slayers.
 export const FLOORS = [
     {
-        name: 'DEEP 1 — RAT CELLAR', seed: 1337,
+        name: 'DEEP 1 — RAT CELLAR', seed: 1337, traps: 2,
         groups: [['RAT', 'RAT', 'RAT', 'RAT'], ['SNAKE', 'SNAKE', 'SNAKE'], ['GOBLIN', 'GOBLIN', 'RAT', 'RAT'], ['SNAKE', 'SNAKE', 'RAT'], ['GOBLIN', 'SNAKE', 'SNAKE', 'RAT'], ['GOBLIN', 'GOBLIN', 'GOBLIN']],
         ambushes: 7, pots: 3, springs: 1,
     },
     {
-        name: 'DEEP 2 — GOBLIN RENTS', seed: 4711,
+        name: 'DEEP 2 — GOBLIN RENTS', seed: 4711, traps: 2,
         groups: [['SKELET', 'SKELET', 'SKELET'], ['GOBLIN', 'GOBLIN', 'SKELET', 'SNAKE'], ['SNAKE', 'SNAKE', 'SNAKE', 'SNAKE'], ['SKELET', 'WRAITH'], ['GOBLIN', 'SKELET', 'SKELET', 'RAT', 'RAT'], ['WRAITH', 'SNAKE', 'SNAKE'], ['SKELET', 'SKELET', 'SKELET', 'SKELET']],
         ambushes: 8, pots: 3, springs: 2,
     },
     {
-        name: 'DEEP 3 — HALL OF SENTRIES', seed: 90210,
+        name: 'DEEP 3 — HALL OF SENTRIES', seed: 90210, traps: 3,
         groups: [['WRAITH', 'WRAITH'], ['SKELET', 'SKELET', 'WRAITH'], ['WRAITH', 'SNAKE', 'SNAKE', 'SNAKE'], ['SKELET', 'WRAITH', 'GOBLIN', 'GOBLIN'], ['WRAITH', 'WRAITH', 'SNAKE'], ['GHOUL', 'SKELET', 'SKELET']],
         ambushes: 8, pots: 3, springs: 2,
     },
     {
-        name: 'DEEP 4 — THE GNAWING PIT', seed: 20270,
+        name: 'DEEP 4 — THE GNAWING PIT', seed: 20270, traps: 3,
         groups: [['GHOUL', 'GHOUL'], ['GHOUL', 'SKELET', 'SKELET', 'RAT'], ['WRAITH', 'GHOUL'], ['SKELET', 'SKELET', 'SKELET', 'SKELET'], ['GHOUL', 'WRAITH', 'SNAKE', 'SNAKE']],
         ambushes: 9, pots: 3, springs: 2,
     },
     {
-        name: 'DEEP 5 — BOG OF TROLLS', seed: 55513,
+        name: 'DEEP 5 — BOG OF TROLLS', seed: 55513, traps: 3,
         groups: [['TROLL', 'GHOUL'], ['TROLL', 'SKELET', 'SKELET'], ['WRAITH', 'WRAITH', 'GHOUL'], ['GHOUL', 'GHOUL', 'GHOUL'], ['TROLL', 'RAT', 'RAT', 'RAT', 'RAT'], ['WRAITH', 'GHOUL', 'SKELET']],
         ambushes: 9, pots: 3, springs: 2,
     },
     {
-        name: 'DEEP 6 — THE GRINDING GALLERY', seed: 61742,
+        name: 'DEEP 6 — THE GRINDING GALLERY', seed: 61742, traps: 4,
         groups: [['TROLL', 'TROLL'], ['MINOTAUR', 'GHOUL', 'GHOUL'], ['TROLL', 'WRAITH', 'SKELET', 'SKELET'], ['MINOTAUR', 'SKELET', 'SKELET'], ['GHOUL', 'GHOUL', 'WRAITH', 'WRAITH']],
         ambushes: 9, pots: 3, springs: 2,
     },
     {
-        name: 'DEEP 7 — LABYRINTH OF HORNS', seed: 77301,
+        name: 'DEEP 7 — LABYRINTH OF HORNS', seed: 77301, traps: 4,
         groups: [['MINOTAUR', 'TROLL'], ['MINOTAUR', 'WRAITH', 'WRAITH'], ['TROLL', 'TROLL', 'GHOUL', 'GHOUL'], ['MINOTAUR', 'MINOTAUR'], ['WRAITH', 'WRAITH', 'WRAITH', 'SKELET']],
         ambushes: 9, pots: 2, springs: 2,
     },
     {
-        name: 'DEEP 8 — THE MOLT HALL', seed: 80817,
+        name: 'DEEP 8 — THE MOLT HALL', seed: 80817, traps: 4,
         groups: [['WYRM', 'MINOTAUR'], ['WYRM', 'GHOUL', 'GHOUL', 'GHOUL'], ['TROLL', 'TROLL', 'TROLL', 'WRAITH'], ['MINOTAUR', 'WRAITH', 'SKELET', 'SKELET', 'SKELET']],
         ambushes: 10, pots: 2, springs: 2,
     },
     {
-        name: 'DEEP 9 — GATE OF WYRMS', seed: 91919,
+        name: 'DEEP 9 — GATE OF WYRMS', seed: 91919, traps: 5,
         groups: [['WYRM', 'WYRM'], ['WYRM', 'WRAITH', 'WRAITH'], ['MINOTAUR', 'MINOTAUR', 'GHOUL', 'GHOUL'], ['WYRM', 'TROLL', 'SKELET', 'SKELET'], ['WRAITH', 'WRAITH', 'WRAITH', 'WRAITH']],
         ambushes: 10, pots: 2, springs: 3,
     },
     {
-        name: 'DEEP 10 — THRONE OF THE HOLLOW KING', seed: 10010,
+        name: 'DEEP 10 — THRONE OF THE HOLLOW KING', seed: 10010, traps: 5,
         groups: [['WYRM', 'WRAITH', 'WRAITH'], ['MINOTAUR', 'MINOTAUR', 'MINOTAUR'], ['WYRM', 'GHOUL', 'GHOUL', 'GHOUL'], ['WRAITH', 'WRAITH', 'WYRM'], ['TROLL', 'TROLL', 'TROLL', 'TROLL']],
         ambushes: 8, pots: 2, springs: 3,
     },
 ]
 
 const idx = (x, y) => y * SIZE + x
+
+// The solver's own legal walk, stone by stone (solver.js `toward`: BFS seeded
+// AT THE GOALS, direction order DX/DY = E,S,W,N — mirrored here because sim.js
+// owns those vectors and dungeon.js may not import in a circle). The campaign
+// proof and every slack re-proof walk exactly this line; a trap under it would
+// tax a proof that shipped as proof. tendsppcheck re-walks it independently
+// and pins the overlap at zero (#11034).
+function solverPath(grid, gx, gy) {
+    const prev = new Int32Array(SIZE * SIZE).fill(-2)   // -2 = unvisited, -1 = root
+    const s = idx(gx, gy)
+    prev[s] = -1
+    const q = [[gx, gy]]
+    for (let qi = 0; qi < q.length; qi++) {
+        const [cx, cy] = q[qi]
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = cx + dx, ny = cy + dy
+            const t = idx(nx, ny)
+            if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE || grid[t] === 1 || prev[t] !== -2) continue
+            prev[t] = idx(cx, cy)
+            q.push([nx, ny])
+        }
+    }
+    const onPath = new Set()
+    let k = idx(1, 1)                                   // the entrance is the walk's start
+    while (k !== -1 && k !== -2) { onPath.add(k); k = prev[k] }
+    return onPath
+}
+
+// The plate's own bite: deterministic from (seed, cell) — never rolled, never
+// time. 4..12 HP: a real tax the ledger books, never an executioner.
+function trapDmg(seed, x, y) {
+    let h = seed >>> 0
+    h = Math.imul(h ^ (x * 73856093), 2654435761) >>> 0
+    h = Math.imul(h ^ (y * 68649287), 1597334677) >>> 0
+    return 4 + (h % 9)
+}
 
 export function genFloor(fi) {
     const def = FLOORS[fi]
@@ -198,12 +237,28 @@ export function genFloor(fi) {
         ambushes.push({ x: c[0], y: c[1], id: ambushes.length, group: groupPool[ambushes.length % groupPool.length] })
     }
 
+    // #11034 — THE PLATES. Seeded after every other fixture so the existing
+    // rnd() stream (and therefore every shipped layout) is untouched: traps
+    // consume dice LAST. A plate sits on an open cell nothing else claimed,
+    // at least three paces from the entrance, and NEVER on the solver's
+    // proven path — the campaign and slack proofs walk that exact line and
+    // must never meet a plate. One-shot and disarmed on trigger (sim.js).
+    const onPath = solverPath(grid, end[0], end[1])
+    const trapCells = []
+    const tcand = cells.filter(([x, y]) => dist[idx(x, y)] >= 3 && !used.has(idx(x, y)) && !onPath.has(idx(x, y)))
+    for (let i = 0; i < (def.traps || 0) && tcand.length; i++) {
+        const c = tcand[Math.floor(rnd() * tcand.length)]
+        tcand.splice(tcand.indexOf(c), 1)
+        used.add(idx(c[0], c[1]))
+        trapCells.push({ x: c[0], y: c[1], dmg: trapDmg(def.seed, c[0], c[1]) })
+    }
+
     return {
         fi, name: def.name, grid, dist, maxD,
         entrance: { x: 1, y: 1, dir: 0 },
         stairs: throne ? null : { x: end[0], y: end[1] },
         throne: throne ? { x: end[0], y: end[1] } : null,
-        pots, springs, ambushes,
+        pots, springs, ambushes, trapCells,
         wall: (x, y) => x < 0 || y < 0 || x >= SIZE || y >= SIZE || grid[idx(x, y)] === 1,
     }
 }

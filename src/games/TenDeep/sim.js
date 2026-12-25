@@ -96,7 +96,7 @@ export function makeRun(opts = {}) {
         skipPots: new Set(opts.skipPots || []),
         skipSprings: new Set(opts.skipSprings || []),
         // per-floor mutable state, filled by enterFloor
-        pots: new Set(), springs: new Set(), ambushes: new Set(),
+        pots: new Set(), springs: new Set(), ambushes: new Set(), traps: new Set(),
         combat: null, target: 0, ward: 0,
         // THE RIM: street or building interior; wipe = bodies just carried home;
         // cand = the creation bench is open (six papers, chosen alignment).
@@ -105,7 +105,7 @@ export function makeRun(opts = {}) {
         town: freshTown(),
         wipe: false,
         townSeed: opts.townSeed || 0x5EED,
-        ledger: { dealt: 0, taken: 0, casts: 0, potionsUsed: 0, springsUsed: 0, potTiles: [], springTiles: [], goldIn: HEROES0.reduce((n, h) => n + h.gold, 0), goldSpent: 0, tx: [] },
+        ledger: { dealt: 0, taken: 0, casts: 0, potionsUsed: 0, springsUsed: 0, trapHits: 0, potTiles: [], springTiles: [], goldIn: HEROES0.reduce((n, h) => n + h.gold, 0), goldSpent: 0, tx: [] },
         events: [],
     }
     markViewTown(st)
@@ -133,6 +133,9 @@ function enterFloor(st, fi) {
     st.pots = new Set(st.map.pots.filter(p => !st.skipPots.has(`${fi},${p.x},${p.y}`)).map(p => p.y * SIZE + p.x))
     st.springs = new Set(st.map.springs.filter(p => !st.skipSprings.has(`${fi},${p.x},${p.y}`)).map(p => p.y * SIZE + p.x))
     st.ambushes = new Set(st.map.ambushes.map(a => a.y * SIZE + a.x))
+    // #11034 — live plates on this floor. A plate fires once under the rear of
+    // the column and is disarmed (settleTile); the set only ever shrinks.
+    st.traps = new Set(st.map.trapCells.map(t => t.y * SIZE + t.x))
     // #2321 — roaming packs: live tile per pack, keyed by spawn tile. An
     // entry exists only once a pack has left home; sprung packs freeze.
     st.packPos = {}
@@ -141,12 +144,13 @@ function enterFloor(st, fi) {
 }
 
 export function cloneState(st) {
-    const c = JSON.parse(JSON.stringify({ ...st, map: null, explored: [...st.explored], pots: [...st.pots], springs: [...st.springs], ambushes: [...st.ambushes], skipPots: [...st.skipPots], skipSprings: [...st.skipSprings], events: [] }))
+    const c = JSON.parse(JSON.stringify({ ...st, map: null, explored: [...st.explored], pots: [...st.pots], springs: [...st.springs], ambushes: [...st.ambushes], traps: [...st.traps], skipPots: [...st.skipPots], skipSprings: [...st.skipSprings], events: [] }))
     c.map = genFloor(st.floor)   // seeded — identical grid, and the wall() fn survives
     c.explored = new Set(st.explored)
     c.pots = new Set(st.pots)
     c.springs = new Set(st.springs)
     c.ambushes = new Set(st.ambushes)
+    c.traps = new Set(st.traps)
     c.skipPots = new Set(st.skipPots)
     c.skipSprings = new Set(st.skipSprings)
     return c
@@ -738,6 +742,42 @@ function settleTile(st) {
         st.events.push({ type: 'pickup', potions: st.potions })
     }
     if (st.springs.has(t)) st.events.push({ type: 'seeSpring' })
+    // #11034 — THE PLATE FIRES. One-shot: the tile leaves st.traps (disarmed —
+    // stepping back on it is quiet). The bite is the tile's own seeded damage
+    // (dungeon.js trapDmg), capped at what the victim had (the overkill law:
+    // the ledger never books more than the wound), booked into ledger.taken
+    // and ledger.trapHits. It lands on the REAR of the column — the last
+    // living hero in party order — so damage spreads toward the front as the
+    // party shrinks. Plates sit off the solver's proven path (dungeon.js), so
+    // every proof rides; the trap can still end a run like any wound can.
+    if (st.traps.has(t)) {
+        st.traps.delete(t)
+        const tr = st.map.trapCells.find(q => q.y * SIZE + q.x === t)
+        const bite = tr ? tr.dmg : CFG.dmgFloor
+        st.ledger.trapHits++
+        const rear = [...st.party].reverse().find(h => h.alive)
+        const got = rear ? Math.min(bite, rear.hp) : 0
+        if (rear) {
+            rear.hp -= got
+            st.ledger.taken += got
+            st.events.push({ type: 'trap', dmg: got, who: rear.name, x: st.x, y: st.y })
+            if (rear.hp === 0) { rear.alive = false; st.events.push({ type: 'fall', who: rear.name }) }
+        }
+        if (!st.party.some(h => h.alive)) {
+            // the last hero fell to the plate: the run ends like any other wipe
+            if (st.strict) { st.mode = 'over'; st.end = 'dead'; return }
+            st.wipe = true
+            st.mode = 'town'
+            st.town = freshTown()
+            markViewTown(st)
+            let lost = 0
+            for (const h of st.party) { const take = Math.floor(h.gold / CFG.wipeTax); h.gold -= take; lost += take }
+            st.ledger.goldSpent += lost
+            st.events.push({ type: 'wipe', lost })
+            if (purse(st) < CFG.hireCost) { st.mode = 'over'; st.end = 'dead' }
+            return
+        }
+    }
     // #2321 — the ambush springs where the PACK STANDS — and on its POST.
     // st.packPos maps spawn key -> live tile (no entry = at home); a pack
     // that sidesteps as you walk onto its post still lunges (the tether
@@ -842,6 +882,9 @@ export function stateHash(st) {
     // packs stand must not hash alike. Sorted spawn keys keep it order-free.
     for (const k of [...st.ambushes].sort((a, b) => a - b))
         mix(st.packPos && st.packPos[k] != null ? st.packPos[k] : k)
+    // #11034 — live plates are sim truth: a triggered trap must not hash
+    // alike with one still armed. Sorted keys keep it order-free.
+    for (const k of [...st.traps].sort((a, b) => a - b)) mix(k)
     mix(st.ledger.dealt * 131 + st.ledger.taken)
     return (h >>> 0).toString(16)
 }
