@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { TRACK, BOOSTS, BOXES, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
-import { makeGame, step, stateHash, fmtTime, CFG } from '../src/games/MarioKart/sim.js'
+import { makeGame, step, stateHash, fmtTime, CFG, CCS } from '../src/games/MarioKart/sim.js'
 import { decide } from '../src/games/MarioKart/planner.js'
 import { SNES, KART, buildSky, grainShift } from '../src/games/MarioKart/art.js'
 
@@ -189,6 +189,45 @@ console.log('— rules (proven by state, not prose) —')
     const sim7018 = readFileSync(new URL('../src/games/MarioKart/sim.js', import.meta.url), 'utf8')
     check('the marquee promises a HOLD and the sim judges the hold at GO (#7018 coherence)',
         /HOLD X AT 3-2-1 = ROCKET/.test(jsx7018) && /g\.rocket = held/.test(sim7018))
+}
+{
+    // #11165 item 2 — engine classes: the ladder must be a REAL ladder.
+    // 50cc is slower than 100cc is slower than 150cc, and the shipped
+    // default (makeGame()) is the 100cc column the pinned stream hashes.
+    check('engine classes ship in order 50 < 100 < 150',
+        CCS.length === 3 && CCS[0].top < CCS[1].top && CCS[1].top < CCS[2].top
+            && CCS[0].acc < CCS[1].acc && CCS[1].acc < CCS[2].acc,
+        CCS.map((c) => c.name).join(' '))
+    const g0 = makeGame(0), g1 = makeGame(), g2c = makeGame(2)
+    check('default class is the 100cc column (the pinned stream)', g1.cc === 1 && g0.cc === 0 && g2c.cc === 2,
+        `${g0.cc}/${g1.cc}/${g2c.cc}`)
+    for (const [a, b, an, bn, bi] of [[g0, g1, '50cc', '100cc', 1], [g1, g2c, '100cc', '150cc', 2]]) {
+        // both games share the deterministic grid: hold the gas through the
+        // countdown and 1.5 s of the start straight (long enough to separate,
+        // short enough that neither has reached the first corner) — the
+        // slower class must lag, and the faster one must obey its ceiling
+        for (let i = 0; i < CFG.count; i++) { step(a, {}); step(b, {}) }
+        for (let i = 0; i < 90; i++) { step(a, { thr: 1 }); step(b, { thr: 1 }) }
+        const pa = a.karts[0], pb = b.karts[0]
+        // v only: on a curving track a wall brush can flip the heading, so
+        // x is not a reliable yardstick — the speed gap is the honest one
+        check(`${an} is slower than ${bn} over 1.5 s of gas`,
+            pa.v < pb.v,
+            `v ${pa.v.toFixed(2)} vs ${pb.v.toFixed(2)}`)
+        check(`${bn} obeys its own ceiling`, pb.v <= CCS[bi].top + 1e-6, `v ${pb.v.toFixed(2)}`)
+    }
+    // CPU pace scales with the class too — a 50cc phantom must not run the
+    // 100cc pace (planner + cpuInput both read the class). Average the pace
+    // so a stray boost pad can't flip the verdict.
+    const g3 = makeGame(0)
+    for (let i = 0; i < CFG.count; i++) step(g3, {})
+    let sum = 0, n = 0
+    for (let i = 0; i < 60 * 8; i++) {
+        step(g3, decide(g3))
+        if (i % 30 === 29) { sum += Math.max(...g3.karts.map((k) => k.v)); n++ }
+    }
+    check('50cc CPU averages under the 100cc top',
+        sum / n < CCS[1].top, `avg ${(sum / n).toFixed(2)} vs ${CCS[1].top}`)
 }
 {
     // #6997 — the countdown face is 3-2-1 on BOTH sides: the sim's count
