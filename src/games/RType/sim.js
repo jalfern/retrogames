@@ -334,7 +334,7 @@ export const DOPS = {
     // the authored columns and dance rows — a hand-laid rhythm, one entry per
     // cube index, never a roll. Columns span the right two thirds of the
     // locked field; rows spread the dance band mid-field.
-    cols: [-56, -16, 24, 64, 8, -32, 48, -8, 32, 80],
+    cols: [-56, -16, 24, 64, 8, -32, 48, -8, 88, 72],
     rows: [64, 104, 144, 84, 124, 64, 104, 144, 84, 124],
 }
 
