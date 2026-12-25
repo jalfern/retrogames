@@ -393,6 +393,25 @@ function wellInteriorCanvas(cols, rows, cell) {
     foot.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = foot
     g.fillRect(0, h - 14, w, 14)
+    // #11166 item 2 — the well-floor vignette: the arena pool's dark twin. At
+    // low stacks the floor read as a flat indigo expanse; a hard-pixel Bayer
+    // pool at the bottom rows (the stage's own dither language — same /3
+    // threshold, same quadratic falloff, dark instead of violet) gives the
+    // recess depth without a new stroke. Faint by law: the pool peaks at the
+    // bottom edge (centre just below the floor) so the spawn rows stay
+    // untouched, and the darkest alpha stays under the foot shadow's own.
+    // Orbs ride over the plate, so the bottom rows gain contrast, not noise.
+    const vx = w / 2, vy = h + 6, vrx = w * 0.66, vry = 44
+    for (let py = Math.max(0, h - vry + 6); py < h; py++) {
+        for (let px = 0; px < w; px++) {
+            const d = Math.hypot((px - vx) / vrx, (py - vy) / vry)
+            if (d > 1) continue
+            const dens = (1 - d) * 0.85
+            if (BAYER[px & 1][py & 1] / 3 >= dens) continue
+            g.fillStyle = `rgba(2,3,12,${(0.4 * (1 - d * d)).toFixed(3)})`
+            g.fillRect(px, py, 1, 1)
+        }
+    }
     wellPlateCache = c
     wellPlateKey = key
     return c

@@ -488,9 +488,9 @@ console.log('first-timer readability (#4965) — NEXT inside the play area, a ro
     // 1. the NEXT preview is inside the play area — the side gutter is covered chrome
     ok(!/const px = seat === 0 \? x - 20 : x \+ COLS \* CELL \+ 4/.test(src),
         'NEXT no longer rides the side gutter the cabinet panels cover')
-    ok(/const px = i === 0 \? SPINE_X - 3 : SPINE_X \+ SPINE_W - 14/.test(src),
+    ok(/const px = i === 0 \? SPINE_X \+ 2 : SPINE_X \+ SPINE_W - 2 - pw/.test(src),
         "each seat's NEXT rides its own edge of the centre column, above VS")
-    ok(/orbsSmall\[w\.next\[0\]\], px, WELL_Y \+ 11/.test(src),
+    ok(/orbsSmall\[w\.next\[0\]\], px \+ 9, py \+ 15/.test(src),
         'the 8px pair under each label is that wells own next pair')
     // 2. the round end has a visual beat that names the winner
     ok(/roundFx = \{ winner: e\.winner, t: 130 \}/.test(src),
@@ -532,6 +532,22 @@ console.log('#9223 — the centre spine owns a surface: one riveted cabinet face
     ok(/const lbl = '<' \+ w\.pending\n\s+text\(ctx, lbl, x \+ COLS \* CELL - 3 - textWidth\(lbl, 2\)/.test(src)
         && !/x \+ COLS \* CELL \+ 3, WELL_Y/.test(src),
         "each pending counter right-aligns inside its own well, out of the spine")
+}
+
+console.log('#11166 — round 2: the NEXT previews ride lit plates, the well floor has depth')
+{
+    const src = readFileSync(fileURLToPath(new URL('../src/games/BlobBattle/index.jsx', import.meta.url)), 'utf8')
+    const art = readFileSync(fileURLToPath(new URL('../src/games/BlobBattle/art.js', import.meta.url)), 'utf8')
+    // item 1 — the dimmest information left in play got the #11154 treatment:
+    // a seat-hue plate per seat inside the spine edge, label at scale 2
+    ok(/seatPlate\(ctx, px, py, pw, 26, hue\)/.test(src)
+        && /text\(ctx, 'NEXT', px \+ 3, py \+ 3, hue, 2\)/.test(src),
+        'the NEXT previews ride lit seat plates, label at scale 2 (#11154 language)')
+    // item 2 — the floor is not a flat indigo expanse: the arena pool's dark
+    // twin pools at the bottom rows in the stage's own Bayer dither language
+    ok(/const vx = w \/ 2, vy = h \+ 6/.test(art)
+        && /rgba\(2,3,12/.test(art),
+        'the well floor pools dark in the stage dither language (#11166 item 2)')
 }
 
 console.log(`\nblobcheck: ${pass} pass, ${fail} fail`)
