@@ -1186,7 +1186,7 @@ const CentipedeGame = () => {
             g.fillRect(0, 0, w, h)
             let seed = 987654321
             const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
-            const groundH = Math.max(18, Math.round(h * 0.055))
+            const groundH = Math.max(22, Math.round(h * 0.075))
             // art(#7637): the garden's air. #5928 gave the field a floor but its
             // mid-depth stayed pure black at play scale — spores at 1px/alpha
             // ≤0.13 and stalks at ≤0.28 are invisible at 720p, so the caps kept
@@ -1244,25 +1244,59 @@ const CentipedeGame = () => {
             g.fillStyle = glow
             g.fillRect(0, h - groundH - h * 0.1, w, h * 0.1)
             // art(#10121): the floor strip was a whisper — a readable ground
-            // plane now. The earth keeps its dark hue but gains seeded clods
-            // and furrows, the tufts turn two-tone so they catch the soil
-            // light, and the horizon edge doubles into a lit rim. Every tone
-            // stays far below sprite luminance: a floor, never a target.
+            // plane now. art(#11147): one flat fill read as a painted slab at
+            // play distance, so the earth gains strata — topsoil catching the
+            // turf light, mid soil, a deepest band at the frame's foot — with
+            // the seams dithered in 1px checks so the ground reads as geology
+            // with depth. Clods keep their grain; furrows become worked-earth
+            // lines in the mid band only. Every tone stays far below sprite
+            // luminance: a floor, never a target.
             g.fillStyle = '#152a19'
             g.fillRect(0, h - groundH, w, groundH)
+            const soilH = Math.max(4, Math.round(groundH * 0.34))
+            const deepY = h - Math.max(5, Math.round(groundH * 0.3))
+            g.fillStyle = '#1d3a23'
+            g.fillRect(0, h - groundH, w, soilH)
+            g.fillStyle = '#0d1c11'
+            g.fillRect(0, deepY, w, h - deepY)
+            // dithered seams: the band above bleeds one row of checks down
+            g.fillStyle = '#1d3a23'
+            for (let x = 0; x < w; x += 2) g.fillRect(x, h - groundH + soilH, 1, 1)
+            g.fillStyle = '#152a19'
+            for (let x = 1; x < w; x += 2) g.fillRect(x, deepY, 1, 1)
+            // soil clods — grain, kept from #10121
             for (let i = 0; i < Math.round(w / 6); i++) {
                 const x = Math.floor(rnd() * w)
                 const y = h - groundH + 2 + Math.floor(rnd() * Math.max(1, groundH - 4))
                 g.fillStyle = rnd() < 0.7 ? '#1d3a23' : '#0d1c11'
                 g.fillRect(x, y, 1 + Math.floor(rnd() * 2), 1)
             }
-            g.fillStyle = '#1e4527'
+            // furrows: worked earth, two lines in the mid soil only
+            const midH = deepY - (h - groundH + soilH)
+            g.fillStyle = '#0d1c11'
+            for (let i = 0; i < 2; i++) {
+                const y = h - groundH + soilH + 2 + i * Math.max(3, Math.floor(midH / 2))
+                if (y < h - 2) {
+                    for (let x = 0; x < w; x += 6) g.fillRect(x + (i % 2) * 3, y, 3, 1)
+                }
+            }
+            // grass: blades with mass, clustered into tufts (art #11147). The
+            // old row was a 1px hairline every 2px — uniform, weightless, a
+            // comb at play distance. Each blade is now 2px wide with a lit
+            // crest (light-from-above, the chain's #11138 ladder), heights
+            // quantised to 2..5 steps that drift along the frame so blades
+            // group into tufts with soil showing between, and tall blades
+            // light across the full tip.
             for (let x = 0; x < w; x += 2) {
-                const th = 3 + Math.floor(rnd() * 3)
-                g.fillRect(x, h - groundH - th, 1, th)
-                g.fillStyle = '#2a5c35'
-                g.fillRect(x, h - groundH - th, 1, 1)
+                if (rnd() < 0.18) continue // tuft gap: a sliver of soil shows
+                const drift = Math.sin(x * 0.05) * 1.5 + rnd() * 2
+                const bh = Math.max(2, Math.min(5, 2 + Math.round(drift)))
+                const by = h - groundH - bh
                 g.fillStyle = '#1e4527'
+                g.fillRect(x, by, 2, bh)
+                g.fillStyle = '#2a5c35'
+                g.fillRect(x, by, 1, 1) // lit crest
+                if (bh >= 4) g.fillRect(x + 1, by, 1, 1)
             }
             g.fillStyle = 'rgba(96, 190, 156, 0.5)'
             g.fillRect(0, h - groundH - 1, w, 1)
