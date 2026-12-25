@@ -27,7 +27,7 @@ const fnv = (h, s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i
 
 export function stateHash(s) {
     let h = 2166136261
-    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.end}|${[s.flags.sword, s.flags.crack, s.flags.switch, s.flags.bossDead, s.flags.triforce].join(',')}|${s.tick}`)
+    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin
     for (const e of s.enemies) h = fnv(h, `${e.type}${Math.round(e.x * 4)},${Math.round(e.y * 4)},${e.hp},${e.t}`)
     for (const q of s.shots) h = fnv(h, `q${Math.round(q.x * 4)},${Math.round(q.y * 4)}`)
     return h >>> 0
@@ -50,16 +50,20 @@ function findPots(scr) {
     return out
 }
 // pot loot: fixed, per room, in scan order (no rolls anywhere in this game)
-const POT_LOOT = { D0: ['rupee5', 'heart', 'rupee1'], D1: ['heart', 'rupee5', 'rupee1'], D2: ['rupee5', 'heart'] }
+const POT_LOOT = { D0: ['rupee5', 'heart', 'rupee1'], D1: ['heart', 'rupee5', 'rupee1'], D2: ['rupee5', 'heart'], D1W: ['rupee5', 'heart'] }
 
 function doorsOf(id) {
     const scr = screenOf(id)
     const out = []
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-        if (at(scr, c, r) !== 'O') continue
+        const ch = at(scr, c, r)
+        // #11282: 'L' is the locked-door tile (the legend always carried it);
+        // 'O' the open doorway. Both resolve through the screen's edge data.
+        if (ch !== 'O' && ch !== 'L') continue
         let dir = r === 0 ? 'up' : r === ROWS - 1 ? 'down' : c === 0 ? 'west' : 'east'
         const e = scr[dir]
-        out.push({ c, r, to: e.to, dir, locked: !!e.locked })
+        if (!e) continue
+        out.push({ c, r, to: e.to, dir, locked: !!e.locked, key: !!e.key })
     }
     return out
 }
@@ -75,13 +79,13 @@ function makeEnemy(d, i) {
 export function makeGame(opts = {}) {
     const st = {
         tick: 0, scr: '1,1', px: 7 * TILE, py: 5 * TILE, dir: 'up', anim: 0, walk: 0,
-        hearts: 6, maxHearts: 6, rupees: 0, bombs: 0,
+        hearts: 6, maxHearts: 6, rupees: 0, bombs: 0, keys: 0, // #11282: keys join the purse
         inv: 0, swing: 0, swingDir: 'up', prevA: false, prevB: false, hit: [], pushDir: null, pushN: 0, kx: 0,
         trans: null, talk: null, bomb: null, dieT: 0, end: null, noCross: 0,
         emptyT: 0, gotT: 0, // #6946: empty-hand jab + sword-get celebration timers
         enemies: [], items: [], shots: [], parts: [],
         blocks: [], pots: [],
-        flags: { sword: false, crack: false, switch: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, container: {} },
+        flags: { sword: false, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, container: {} }, // #11282: keyDoor — the west L door stays open once a key turns it
         visited: { '1,1': true },
         ledger: { kills: {}, dmgTaken: 0, blocked: 0, rupeeGot: 0, rupeeSpent: 0, bombsUsed: 0, bossHits: 0, pots: 0, swings: 0 },
         events: [], slack: !!opts.slack, price: opts.slack ? 5 : CFG.shopPrice,
@@ -167,9 +171,13 @@ function solid(s, x, y) {
     if (s.blocks.some((b) => b.c === c && b.r === r)) return true
     if (s.pots.some((p) => p.c === c && p.r === r && !p.smashed)) return true
     if (ch === 'T') return !s.flags.crack
-    if (ch === 'O') {
+    if (ch === 'O' || ch === 'L') { // #11282: the L tile is a door, not just a wall
         const d = doorsOf(s.scr).find((q) => q.c === c && q.r === r)
-        if (d && d.locked && !s.flags.switch) return true
+        if (d) {
+            if (d.locked && !s.flags.switch) return true
+            if (d.key && !s.flags.keyDoor && s.keys === 0) return true // the key door holds until a key is in hand
+            return false
+        }
     }
     return isWall(ch, kind)
 }
@@ -206,6 +214,10 @@ function killEnemy(s, e, idx) {
     // octoroks and blue octoroks feed you (NES drop tables leaned heavily on
     // hearts at low levels); keese pay the rent in rupees.
     if (e.type === 'tektite') s.items.push({ kind: 'rupee', worth: 1, x: e.x, y: e.y, t: 0 })
+    // #11282: the moblin carries a key — the 1986 cabinet's dungeon enemies
+    // held the keys on fixed tables (the stalfos already pays rupees, the
+    // chart's C group), and D1's key door is the sink.
+    if (e.type === 'moblin') s.items.push({ kind: 'key', x: e.x, y: e.y, t: 0 })
     if (e.type === 'blueoc' || e.type === 'octorok' || e.type === 'keese' || (e.type === 'gel' && e.i % 3 === 0)) s.items.push({ kind: 'heart', x: e.x, y: e.y, t: 0 })
     if (e.type === 'keese') s.items.push(e.i % 2 === 0 ? { kind: 'heart', x: e.x, y: e.y, t: 0 } : { kind: 'rupee', worth: 1, x: e.x, y: e.y, t: 0 })
     if (e.type === 'aquamentus') { s.flags.bossDead = true; s.events.push({ e: 'bossdown' }) }
@@ -393,6 +405,7 @@ export function step(s, inp) {
         if (Math.abs(it.x - s.px) < 14 && Math.abs(it.y - s.py) < 16) {
             if (it.kind === 'rupee') { s.rupees += it.worth; s.ledger.rupeeGot += it.worth; s.events.push({ e: 'rupee', v: it.worth }) }
             if (it.kind === 'heart') { s.hearts = Math.min(s.maxHearts, s.hearts + 2); s.events.push({ e: 'heart' }) }
+            if (it.kind === 'key') { s.keys++; s.events.push({ e: 'key' }) } // #11282: the key joins the purse
             if (it.kind === 'container') { s.maxHearts += 2; s.hearts = s.maxHearts; s.flags.container[s.scr] = true; s.events.push({ e: 'container' }) }
             s.items.splice(i, 1)
         }
@@ -408,12 +421,19 @@ export function step(s, inp) {
     if (at(scr, cc, cr) === 'C' && scr.secret) { startWipe(s, scr.secret.cave.to, 6, 8, 'down', 'cave'); return drain(s) }
     if (at(scr, cc, cr) === 'D') { startWipe(s, scr.door.to, cc, 1, 'up'); return drain(s) }
     if (at(scr, cc, cr) === 'S') { startWipe(s, scr.shop.to, 5, 2, 'down', 'cave'); return drain(s) }
-    if (at(scr, cc, cr) === 'O') {
+    const tile = at(scr, cc, cr) // #11282: 'L' joins 'O' as a traversable door tile
+    if (tile === 'O' || tile === 'L') {
         const d = doorsOf(s.scr).find((q) => q.c === cc && q.r === cr)
-        if (d && (!d.locked || s.flags.switch)) {
-            const sc = d.dir === 'up' ? [cc, 9] : d.dir === 'down' ? [cc, 1] : d.dir === 'west' ? [1, cr] : [13, cr]
-            startWipe(s, d.to, sc[0], sc[1], d.dir === 'east' ? 'right' : d.dir === 'west' ? 'left' : d.dir)
-            return drain(s)
+        if (d) {
+            if (d.key && !s.flags.keyDoor && s.keys > 0) {
+                s.keys--; s.flags.keyDoor = true; s.events.push({ e: 'keyuse' }) // the 1986 cabinet: one key per lock, the lock vanishes with it
+            }
+            const open = d.key ? s.flags.keyDoor : (!d.locked || s.flags.switch)
+            if (open) {
+                const sc = d.dir === 'up' ? [cc, 9] : d.dir === 'down' ? [cc, 1] : d.dir === 'west' ? [1, cr] : [13, cr]
+                startWipe(s, d.to, sc[0], sc[1], d.dir === 'east' ? 'right' : d.dir === 'west' ? 'left' : d.dir)
+                return drain(s)
+            }
         }
     }
     if (scr.kind === 'shop') {
