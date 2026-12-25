@@ -76,6 +76,11 @@ export const PARKS = [
     // oval, east of the crest — the only curved ground in the game. Its card
     // joins LADDER's SPEEDWAY branch as it lands (one entry each).
     { id: 'SPEEDWAY', name: 'THE SPEEDWAY' },
+    // THE AMPHITHEATRE — the tenth park (#10939, lane c): the city's
+    // open-air theatre, east of the speedway — the only curved STEPPED
+    // ground in the game. Its card joins LADDER's AMPHITHEATRE branch as it
+    // lands (one entry each).
+    { id: 'AMPHITHEATRE', name: 'THE AMPHITHEATRE' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -133,6 +138,12 @@ export const LADDER = [
     // ring (the bank carries the line around the oval); the branch deepens as
     // the speedway's ground does.
     { park: 'SPEEDWAY', branch: 8, cards: [15], capstone: 15 },
+    // THE AMPHITHEATRE (#10939): the descent's tenth park — the open-air
+    // theatre. One card hangs here — with one card, that card crowns the
+    // branch (the first-card law every prior branch rode). Its capstone is
+    // the park's own bowl (the tiers carry the line around the stage); the
+    // branch deepens as the amphitheatre's ground does.
+    { park: 'AMPHITHEATRE', branch: 9, cards: [16], capstone: 16 },
 ]
 
 export const STAGES = [
@@ -496,6 +507,33 @@ export const STAGES = [
             { id: 'railGrab', name: 'HOLD THE PALING · RAIL GRAB', short: 'PALING GRAB', pts: 2800 },
             { id: 'rev3',     name: 'THREE CARVES · 3 REVERTS',    short: 'CARVE ×3',    pts: 3300 },
             { id: 'mega2',    name: 'TWO LIP LAUNCHES · 2 MEGA AIRS', short: 'LIP MEGA ×2', pts: 4000 },
+        ],
+    },
+    {
+        // #10939 (lane c — the breadth axis, levels first on Jon's order):
+        // the amphitheatre's first card, and the ladder's descent past the
+        // oval — the tenth park and the first that is a BOWL OF STEPS: five
+        // curved tiers around a low stage, the only curved stepped ground in
+        // the game. The line is the bowl itself: drop on the apron, pop the
+        // tiers east on the crest's own 0.9 steps laid out on arcs, chain the
+        // reverts down the rounded faces, launch the top rim, and close on
+        // the stage rail every line ends over. The objectives REUSE
+        // established ids (the OBJ_TARGETS table stays pinned — no new gate
+        // ships with a new park): the stage rail closes the grab in the
+        // park's own steel, rev3 is the tiers' own faces (the quarry's
+        // rounded-transition law), mega2 is the rim's own launch. The clock
+        // keeps descending (24 — the ladder runs
+        // 65/60/55/50/45/40/35/30/28/26/24).
+        park: 'the-amphitheatre',
+        capstone: true,
+        name: 'THE AMPHITHEATRE LINE',
+        short: 'AMPHI',
+        time: 24,
+        blurb: 'THE BOWL OPENS — pop the tiers, chain the faces, launch the rim, close on the stage rail',
+        objs: [
+            { id: 'railGrab', name: 'HOLD THE STAGE RAIL · RAIL GRAB', short: 'STAGE GRAB', pts: 3000 },
+            { id: 'rev3',     name: 'THREE FACES · 3 REVERTS',        short: 'FACE ×3',    pts: 3600 },
+            { id: 'mega2',    name: 'TWO RIM LAUNCHES · 2 MEGA AIRS', short: 'RIM MEGA ×2', pts: 4400 },
         ],
     },
 ]
