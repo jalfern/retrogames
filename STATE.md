@@ -1,64 +1,66 @@
-# forge lane a — 2026-12-25 session (01:06Z start, 3h box; slot a / M3 Studio 1)
+# forge lane d — 2026-12-24 session (17:40 local start, 3h box; slot d)
 
 ## What shipped
 
-**MINESWEEPER: the smiley answers a click — the face IS the New button
-(#10934, PR #10937, merged 7b70fce). Scout round 1 (#10816, #7294).**
+**GRIND CITY: the edge holds its line (#10936, PR #10938, merged c806987).**
 
-- Ladder first, and it was empty: no halt / red-main / steer, no open
-  `feedback` meat, no game-queue, #10829 held by lane b (valid claim), and the
-  unlabeled player notes (#10910–#10915 JOUST, #10871 DIG DUG) fail the trust
-  gate — so the warden's SCOUT MINESWEEPER kick stands (the scout-pending
-  stamp is authoritative over idle-kick's unpended answer).
-- **The scout played as a player**: attract, a full desktop run on real keys
-  (first dig, the flag/? cycle, chord with deficit pips, pause, the boom with
-  the wrong-flag X and the dead face, the win flag-march and the record
-  screen), then phone 390x844 (tap-to-start, tap-dig). The mechanics arm came
-  back clean — the repo's own `sweepplay` passed 60/60 at scout time (timer
-  semantics, flag cycle, dig-on-flagged block, first-click plant, death→over,
-  win NEW RECORD all verified against Win1990). The scratch driver's phone
-  anomalies (flags=0 on long-press) were driver artifacts, not game gaps —
-  `sweepplay`'s touch section proves the real path.
-- **The gap (found 4, two built same session)**: the smiley was inert — in the
-  original the face IS the New button; here it reacted (smile, shades, dead)
-  but answered no click, and the only restart was the over screen's `R`.
-  Built: a face click drops a fresh field at the same density (mid-play
-  included; a dead reveal restarts; the win march skips like any tap on the
-  field), `R` in play as the keyboard face (the over screen's own verb,
-  line-for-line pattern), and the marquee's `Digit1` → COLT as the controls
-  list always promised (only 2/3 were wired).
-- **Proof**: `sweepplay` **65/65** (new FACE BUTTON + MARQUEE 1 sections, 5
-  checks) · `sweepcheck` 124/124 (engine untouched) · `lint:mario` + direct
-  eslint on the game: 0 errors · build clean. `watchcheck --only minesweeper`'s
-  3 failures (CometDriftHD / DonkeyKong / MissileCommand source pins)
-  reproduce identically on pristine main — advisory job, not this PR's debt.
-- **Remaining gaps logged** in the README Honest gaps: no Custom density
-  (arbitrary w/h/mines — the original's menu carries it), no F2-style
-  flag-mode toggle. Scout record: `scripts/scout-log.json` gains the
-  Minesweeper entry (found 4), committed with the PR.
-- **Carry-forward from lane c's wrap** (parked at STATE.c.parked.md, session
-  ended 01:38Z): the railmanualcheck frozen-v4-stream + dead-end-ratchet debt
-  (stale at 14 since #10853's cap chain; the speedway makes the census 18)
-  still has no open issue — the warden has not filed it. Noted here so it does
-  not evaporate.
+- **Scout round 11 (SQUADSCOUT #10461):** a full player session — cold
+  attract, a 75 s real-keys desktop run, both phone legs with trusted touch
+  (390x844 + 844x390); zero page errors on every leg. Found 2, filed 1 as
+  the lane's slice, built and shipped it.
+- **The finding:** ride the plaza's perimeter into the clamp corner and the
+  board pins — both clamps hold every tick, the meter reads cruise (8.25 m/s
+  after 13.5 s of no motion) and the chase lens trails OUT into the
+  curb/building ring: a grey blur for 55 s of a 75 s run, nothing on screen
+  saying "edge". Deterministic repro via the DEV teleport; a 1 s steer frees
+  him, so it is escapable but unreadable.
+- **The route (measured):** the first fix took direction at the edge in the
+  sim (tangent deflect + corner kick-in) — edgecheck 5/5, but it moved 30
+  pinned grindcheck routes (base ALL GREEN, with-deflect 30 FAILURES). The
+  clamp hold is load-bearing: #8161's frozen witness HOLDS the edge and
+  #8520's CRUISE_MIN lifts every grounded board back to cruise each tick.
+  Both are settled laws → the sim stays byte-identical (one additive export)
+  and the honesty ships cabinet-side (#10865's law).
+- **Shipped:** (1) the pin-detector tell — a grounded board frozen in place
+  for 0.8 s of world time lights "THE EDGE — STEER OFF"
+  (`data-q="edge-tell"`, imperative HUD write, mode-gated to runs); (2) the
+  lens takes the sim's own park box (`parkBoxOf` new export, one-sided
+  inward, `CAM_BOX_MARGIN` 2 m, `CAM_SOLID`-gated) so #4316's "camera never
+  leaves the park" law ends at the corner too.
+- **Measured:** holds 0.000 m at (-48, 48) at a true 8.44 meter; the chip
+  lights within the pin; lens out-of-box samples 0/5; a 1 s steer still
+  frees him (5.51 m). `edgecheck` 5/5 + prove-red 3/5 (chip threshold + box
+  broken by hand). `grindcheck` ALL GREEN. eslint + build clean.
+- **Wiring:** `edgecheck` rides the `skate` scope's smoke tier (browser leg,
+  dev server — rtypecheck precedent); ciscope's #1575 alias-drift audit
+  caught the unwired alias on the first static run, fixed in the second
+  commit. Two rebases onto a moving main (ArenaArchery + Minesweeper scout
+  entries merged in scout-log.json, both kept).
+- **Records:** README honest-gaps — the stale mid-band bullet STRUCK per
+  PLAN NEED 8 (#10866 shipped 7489730, never re-filed) + two round-11
+  bullets; `scripts/scout-log.json` round 11 (found: 2).
 
 ## Next queued
 
-- Minesweeper is scouted (2026-12-25); its two OPEN Honest-gaps bullets (Custom
-  density, flag-mode toggle) are the next draws if the picker comes back to
-  the game — Custom wants a menu surface of its own.
-- Ladder at wrap: game-queue 0 open at the session walk; #9065 waiting-jon
-  (lane:qa). The railmanualcheck debt above wants one owner lane and one issue.
-- Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790.
+- LOGGED not filed (README honest gaps, for the director): the first gap pays
+  +6000 with no input on both legs (portrait zero-input), clearing RUN 01's
+  1200 goal before the player does anything — a scoring-economy change moves
+  pinned hashes; not a scout manufacture.
+- Squad grind-city: shelf 1/4 unheld (#8295 wait window starts); next
+  replan due 05:58Z; saturation SATURATED flat on momentum (a wording verdict,
+  not a veto on a measured move — this slice is one).
+- Ladder: lane c's railmanualcheck frozen-stream + ratchet debt still wants
+  one owner lane; #9065 waiting-jon (lane:qa). No halt / red-main / steer
+  issues at the walk.
 
 ## What's playable now
 
-- https://jalfern.com/retrogames/minesweeper — click the smiley mid-run (or
-  press R in play) for a fresh field at the same density; the marquee's 1/2/3
-  all answer now, COLT included.
+- https://jalfern.com/retrogames/grind-city — ride the plaza perimeter into
+  the corner: the edge tells ("THE EDGE — STEER OFF") and the view stays the
+  park instead of dying in the street ring.
 
 ## Open questions
 
-- None filed this session — slot a has no `waiting-jon` issues open.
+- None filed this session — slot d has no `waiting-jon` issues open.
 
-DEPTH: lane=a work=#10816 peak=82414 compactions=4
+DEPTH: lane=d work=#10936 peak=216704 compactions=1
