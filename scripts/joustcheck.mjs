@@ -524,6 +524,47 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     play(gs)
     r.check('#4206 a rising rider crosses the column untouched', rd.state === 'alive', `vy=${rd.vy.toFixed(2)} y=${rd.y.toFixed(1)}`)
 }
+{ // #4206 — the planner-side half of the grab rule (#11052): the aim clamp in
+    // safetyTail must hold the planned FEET clear of an outstretched hand's
+    // tip. The sim pins above prove what the hand eats; this proves the pilot
+    // refuses to fly there. Constructed course: rider gliding 40 px off a hand
+    // column (outside the handTarget reflex window, so the clamp's !hard gate
+    // is open), egg inside the clamp's ±30 window. The flap bit is the
+    // observable — steerTo flaps when predict > ty + 4, so the clamp's 12 px
+    // clearance forces the flap where a centre-only revert (feet 6 px from the
+    // tip) does not. This pin replaces the campaign e2e as the mutant's killer:
+    // at b6ed88e "the autopilot wins all five waves" died on the revert, but
+    // the 2026-12 world burst (egg wave, hatch, stall punisher, endless loop,
+    // seat-vs-seat) shifted the dynamics enough that the campaign no longer
+    // notices a 6 px aim difference — a unit pin on the law cannot drift.
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    gs.riders.length = 0 // no foes: the egg is the only task
+    gs.eggs.length = 0
+    gs.hands.length = 0
+    gs.hands.push({ x: 100, y: 100, out: true })
+    gs.eggs.push({ x: 105, y: 120 }) // course ends 30 px INSIDE the hand's column
+    const rd = gs.players[0].rider
+    Object.assign(rd, { x: 140, y: 70, vx: 0, vy: 1, a: 0, invuln: 0, onGround: false })
+    const inp = plan(gs)
+    // tip 100, feet would end at 120 + 10 = 130 (30 past the tip): the clamp
+    // lifts ty to 78 (feet 88, 12 px clear) -> flap at predict 84 > 82. The
+    // centre-only revert clamps to 84 (feet 94, 6 px clear) -> 84 > 88 fails.
+    r.check('#4206 the aim clamp keeps the planned feet 12 px clear of the tip (the flap bit)', inp.l === true && inp.r === false && inp.f === true, `l=${inp.l} r=${inp.r} f=${inp.f}`)
+    // contrast: the same glide aimed 80 px off the column takes no clamp —
+    // the flap above is the clamp's, not the course's.
+    const gs2 = makeGame({ players: 1 })
+    toPlay(gs2)
+    gs2.riders.length = 0
+    gs2.eggs.length = 0
+    gs2.hands.length = 0
+    gs2.hands.push({ x: 100, y: 100, out: true })
+    gs2.eggs.push({ x: 180, y: 120 })
+    const rd2 = gs2.players[0].rider
+    Object.assign(rd2, { x: 140, y: 70, vx: 0, vy: 1, a: 0, invuln: 0, onGround: false })
+    const inp2 = plan(gs2)
+    r.check('#4206 the clamp is selective: a course clear of the column does not flap', inp2.f === false, `f=${inp2.f}`)
+}
 { // #4206 — kill events report what was CREDITED. A bounder walking into lava
     // while the rider is dead/respawning pays nobody; the old event lied +50
     // (popup included) and the ledger audit counted it.
