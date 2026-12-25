@@ -249,13 +249,15 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 ## Honest gaps (QA polish pass will own these)
 
 - **(sweep 2026-12-25, #11203 round 34) The landscape phone floats its face
-  buttons over the diorama — OPEN.** In portrait the pad owns an opaque band
-  under the field; at 844x390 there is no band: the POTION/BOMB/ACT row and
-  the stick hang over black and the POTION chip clips the diorama's bottom-right
-  margin skirt (measured on the live page, shot in the sweep's scratch). The
-  chips eat a corner of the world instead of sitting on chrome of their own.
-  Filed as its own issue; a landscape-offset or a slim band would ground them.
-  Portrait is clean and stays untouched.
+  buttons over the diorama — SHIPPED (#11214).** In portrait the pad owns an
+  opaque band under the field; at 844x390 there was no band: the POTION/BOMB/ACT
+  row and the stick hung over black and the POTION chip clipped the diorama's
+  bottom-right margin skirt. The landscape fit now grounds them with an offset:
+  on a touch landscape page with the pad drawn, the canvas is fitted between
+  the top chrome band and the chip row's top edge (the pure `vpadSize` law,
+  #735), at the buffer's own aspect, and the flex centre lifts clear of the
+  band — every chip sits on chrome of its own, portrait and the stick law
+  (#8854) untouched.
 
 - **(scout 2026-12-25, #11182 round 33) The SHIELD covered the wrong
   hemisphere — SHIPPED (#11182).** The vale's paid defence (shop 80 embers,
