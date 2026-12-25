@@ -365,6 +365,15 @@ export function buildSprites() {
             x.fillStyle = '#a8f8a8'; x.beginPath(); x.ellipse(15, 10, 8, 5, 0, 0, 7); x.fill()
             x.fillStyle = '#186000'; x.fillRect(2, 18, 26, 4)
         }),
+        // the red shell (#11170): the green shell's geometry in the cabinet's
+        // red — the SNES family's #e02020 (the same red as Mario's cap and
+        // the mushroom), a warm highlight, and the cream belly band where the
+        // green one wears its dark rim. Family, not a new object.
+        redshell: sprite('redshell', 30, 26, (x) => {
+            x.fillStyle = '#e02020'; x.beginPath(); x.ellipse(15, 13, 13, 10, 0, 0, 7); x.fill()
+            x.fillStyle = '#f8a8a8'; x.beginPath(); x.ellipse(15, 10, 8, 5, 0, 0, 7); x.fill()
+            x.fillStyle = '#f8e8c8'; x.fillRect(2, 18, 26, 4)
+        }),
         box: sprite('box', 40, 40, (x) => {
             x.fillStyle = '#f8b800'; x.fillRect(2, 2, 36, 36)
             x.fillStyle = '#d87800'; x.fillRect(2, 2, 36, 4); x.fillRect(2, 34, 36, 4); x.fillRect(2, 2, 4, 36); x.fillRect(34, 2, 4, 36)

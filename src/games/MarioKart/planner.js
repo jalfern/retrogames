@@ -8,6 +8,7 @@
 // mushroom the instant it lands.
 
 import { TRACK } from './track.js'
+import { progress } from './sim.js'
 
 const T = TRACK
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
@@ -78,6 +79,14 @@ export function decide(g) {
                 if (o === k || o.finished) continue
                 const dd = Math.hypot(o.x - k.x, o.y - k.y)
                 if (dd < 1200 && Math.abs(wrap(Math.atan2(o.y - k.y, o.x - k.x) - k.a)) < 0.35) { inp.item = true; break }
+            }
+        } else if (k.item === 'redshell') {
+            // the pursuit missile curves after its lock — fire it at whoever
+            // is ahead within the shell's reach; the homing does the aiming
+            // (#11170, same rude-neighbour law as the green shell)
+            for (const o of g.karts) {
+                if (o === k || o.finished) continue
+                if (progress(o) > progress(k) && Math.hypot(o.x - k.x, o.y - k.y) < 1200) { inp.item = true; break }
             }
         } else if (k.item === 'banana' && kmax > 0.0022) inp.item = true
     }

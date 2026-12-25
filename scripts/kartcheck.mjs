@@ -238,17 +238,19 @@ console.log('— rules (proven by state, not prose) —')
 }
 {
     // #7046 gap 4 — the item pickup. A lone tone reads as a generic chirp;
-    // the item identity lives in a three-note layered arpeggio (banana on
-    // triangle), and the HUD slot springs once per PLAYER pickup (the spin
-    // is a squash-stretch illusion on the icon + a gold flash, PLAYER-only).
+    // the item identity lives in a layered arpeggio (banana on triangle), and
+    // the HUD slot springs once per PLAYER pickup (the spin is a
+    // squash-stretch illusion on the icon + a gold flash, PLAYER-only).
+    // #11170: the red shell adds a fourth voice — the same square family
+    // pitched above the green shell's, so the pursuit weapon announces itself.
     const jsx2 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
-    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], banana: \[620, 830, 1040\] \}/.test(jsx2) &&
+    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], banana: \[620, 830, 1040\] \}/.test(jsx2) &&
         /seq\.forEach\(\(f, i\) => audioController\.playTone\(f, 0\.11, type, 0\.12, i \* 0\.055\)\)/.test(jsx2) &&
         /if \(ev\.e === 'pickup' && ev\.who === 'PLAYER'\) \{ fx\.itemSpinT = 16 \}/.test(jsx2) &&
         /const prog = 1 - fx\.itemSpinT \/ 16/.test(jsx2)
-    check('the item pickup is an arpeggio + slot spring, live-gated (#7046)',
+    check('the item pickup is an arpeggio + slot spring, live-gated (#7046, #11170)',
         g2Found,
-        g2Found ? 'recipe: 3-note seq (banana triangle), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
+        g2Found ? 'recipe: 4-note seq (banana triangle, redshell above shell), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
 }
 {
     // #7046 gap 5 — the finish sting. Win-only: the stock playFanfare stays
@@ -296,6 +298,102 @@ console.log('— rules (proven by state, not prose) —')
     g2.bananas.push({ x: k.x + Math.cos(k.a) * 60, y: k.y + Math.sin(k.a) * 60, from: 'PLAYER' })
     for (let i = 0; i < 20; i++) step(g2, {})
     check('banana spun the kart that touched it', k.spinT > 0 || g2.events.some((e) => e.e === 'spin' && e.who === k.name))
+}
+console.log('— the red shell (#11170) —')
+{
+    // The cabinet's pursuit law, proven with a geometry where the CURVE is
+    // load-bearing: the shooter sits 90 px off the start straight's centre
+    // line at pts[4], the lock 180 px down at pts[16] on the centre — three
+    // hit radii of lateral offset. The green shell's straight law sails past
+    // the lock; the red shell's 0.08 rad/tick curve closes and spins her
+    // out. The lock is frozen the honest way: the missile is launched by the
+    // real spendItem in the race phase, then the phase flips to count, which
+    // locks every CPU's throttle (sim.js: `if (locked) ci.u = false`) while
+    // shellsStep keeps steering. Irrelevant karts are parked 3 000 px ahead
+    // so nobody bumps the stage; every box is disarmed so nobody rolls.
+    // Prove-red: CFG.homeTurn to 0 → the red leg fails like the green one,
+    // restore → green.
+    const wrapL = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
+    const stage = (item) => {
+        const g2 = makeGame()
+        g2.phase = 'race'
+        for (const b of g2.boxes) b.taken = 1e9   // no rolls on the stage
+        const k = g2.karts[0]                     // PLAYER — the shooter
+        const t = g2.karts[4]                     // BOWSER — the lock
+        const park = [500, 530, 560]              // the rest, far ahead: unfinished (so the
+        g2.karts.slice(1, 4).forEach((o, n) => {  //  shooter's table stays honest) but irrelevant
+            const p = T.pts[park[n]]
+            o.x = p.x; o.y = p.y; o.a = p.a; o.idx = park[n]; o.hint = park[n]; o.v = 0
+        })
+        const p0 = T.pts[4], p1 = T.pts[16]
+        k.x = p0.x + Math.cos(p0.a + Math.PI / 2) * 90
+        k.y = p0.y + Math.sin(p0.a + Math.PI / 2) * 90
+        k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 0
+        t.x = p1.x; t.y = p1.y
+        t.a = p1.a; t.idx = 16; t.hint = 16; t.v = 0
+        k.item = item
+        step(g2, { item: true })                  // the real spendItem launches it
+        g2.phase = 'count'                        // freeze the CPUs; the missile still flies
+        return g2
+    }
+    const gR = stage('redshell')
+    const s = gR.shells[0]
+    check('the red shell launches with a lock on the kart ahead',
+        !!s && s.red === true && s.home === true && s.target === 'BOWSER' &&
+        gR.events.some((e) => e.e === 'redshell' && e.who === 'PLAYER'),
+        s ? `red ${s.red} home ${s.home} target ${s.target}` : 'no shell in flight')
+    const a1 = s.a
+    const da0 = wrapL(Math.atan2(gR.karts[4].y - s.y, gR.karts[4].x - s.x) - s.a)
+    for (let i = 0; i < 5; i++) step(gR, {})
+    const da5 = wrapL(s.a - a1)
+    check('the missile steers toward its lock (heading turns at homeTurn)',
+        Math.abs(da5) >= 0.25 && Math.sign(da5) === Math.sign(da0),
+        `turn ${da5.toFixed(3)} vs bearing ${da0.toFixed(3)}`)
+    for (let i = 0; i < 90; i++) step(gR, {})
+    const spun = gR.events.some((e) => e.e === 'spin' && e.who === 'BOWSER' && e.why === 'redshell' && e.by === 'PLAYER')
+    check('the homing red shell closed the offset and spun the lock out',
+        spun || gR.karts[4].spinT > 0, `spinT ${gR.karts[4].spinT}`)
+    check('the missile dies on the hit', gR.shells.length === 0, `${gR.shells.length} in flight`)
+    const gG = stage('shell')
+    const sG = gG.shells[0]
+    const aG = sG.a
+    for (let i = 0; i < 40; i++) step(gG, {})
+    check('the same geometry: the straight green shell sails past (the curve is the difference)',
+        gG.karts[4].spinT === 0 && !gG.events.some((e) => e.e === 'spin' && e.who === 'BOWSER') &&
+        sG.a === aG,
+        `spinT ${gG.karts[4].spinT}`)
+}
+{
+    // the back-of-the-grid law: last place's box cycle carries the pursuit
+    // weapon. The player is placed on the start straight rolling at 2.5; the
+    // four rivals are parked 3 000 px ahead (unfinished, so they outrank the
+    // player and ITEM_TABLES[5] is the table that rolls). One box, re-armed
+    // and re-placed 60 px ahead of the player each roll — the full four-item
+    // cycle must come out mushroom, redshell, mushroom, shell.
+    const g2 = makeGame()
+    g2.phase = 'race'
+    for (const b of g2.boxes) b.taken = 1e9
+    const k = g2.karts[0]
+    const park = [500, 530, 560, 590]
+    g2.karts.slice(1).forEach((o, n) => {
+        const p = T.pts[park[n]]
+        o.x = p.x; o.y = p.y; o.a = p.a; o.idx = park[n]; o.hint = park[n]; o.v = 0
+    })
+    const p0 = T.pts[4]
+    k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 2.5
+    step(g2, {})
+    check('the player is last — the table that carries the red shell', k.place === 5, `place ${k.place}`)
+    const seen = []
+    const b = g2.boxes[0]
+    for (let roll = 0; roll < 4; roll++) {
+        b.taken = 0
+        b.x = k.x + Math.cos(k.a) * 60
+        b.y = k.y + Math.sin(k.a) * 60
+        for (let i = 0; i < 90 && !k.item; i++) step(g2, { u: true })
+        if (k.item) { seen.push(k.item); step(g2, { u: true, item: true }) }
+    }
+    check('last place rolls the full comeback cycle: mushroom, redshell, mushroom, shell',
+        seen.join(',') === 'mushroom,redshell,mushroom,shell', `cycle ${seen.join(',')}`)
 }
 {
     const g2 = makeGame()

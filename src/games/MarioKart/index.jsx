@@ -206,12 +206,16 @@ export default function MarioKart() {
                 if (ev.e === 'pickup') {
                     // #7046 gap 4 — the item pickup is a small arpeggio, not a
                     // lone tone: the banana (triangle) and the two arcade items
-                    // (square) read as three different sounds.
-                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], banana: [620, 830, 1040] }[ev.item] || [740]
+                    // (square) read as three different sounds. The red shell
+                    // (#11170) adds a fourth: the same square family, pitched
+                    // higher and sharper than the green shell's — the pursuit
+                    // weapon announces itself.
+                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], banana: [620, 830, 1040] }[ev.item] || [740]
                     const type = ev.item === 'banana' ? 'triangle' : 'square'
                     seq.forEach((f, i) => audioController.playTone(f, 0.11, type, 0.12, i * 0.055))
                 }
                 if (ev.e === 'shell') audioController.playSweep(1000, 220, 0.18, 'sawtooth', 0.12)
+                if (ev.e === 'redshell') audioController.playSweep(1500, 320, 0.16, 'sawtooth', 0.12)
                 if (ev.e === 'banana') audioController.playNoise(0.08, 0.1)
                 if (ev.e === 'boost') audioController.playSweep(300, 1100, 0.4, 'square', 0.12)
                 if (ev.e === 'rocket') audioController.playSweep(200, 1200, 0.5, 'sawtooth', 0.14)
@@ -350,7 +354,7 @@ export default function MarioKart() {
                 items.push({ x: G.x, y: G.y, a: G.a, img: S.mario[1][0], w: KART.w, h: KART.h, o: G, ghost: true })
             }
             for (const b of g.bananas) items.push({ x: b.x, y: b.y, a: 0, img: S.banana, w: 26, h: 20 })
-            for (const s of g.shells) items.push({ x: s.x, y: s.y, a: s.a, img: S.shell, w: 30, h: 26 })
+            for (const s of g.shells) items.push({ x: s.x, y: s.y, a: s.a, img: s.red ? S.redshell : S.shell, w: 30, h: 26 })
             for (const b of g.boxes) if (!b.taken) items.push({ x: b.x, y: b.y, a: 0, img: S.box, w: 40, h: 40, bob: true })
             // trees stay true road sprites at a believable size; the
             // grandstands are no longer grass-standing cards but the far
@@ -636,7 +640,7 @@ export default function MarioKart() {
             ctx.strokeStyle = '#f8d800'; ctx.lineWidth = 2
             ctx.strokeRect(8, PLAY_H + 6, 34, 16)
             if (P.item) {
-                const im = { banana: S.banana, shell: S.shell, mushroom: S.mushroom }[P.item]
+                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, mushroom: S.mushroom }[P.item]
                 if (fx.itemSpinT > 0) {
                     // #7046 gap 4 — the slot springs: gold flash behind the icon
                     // and a squash-stretch spin (never Math.random; prog derives
@@ -958,6 +962,7 @@ export default function MarioKart() {
             actions: [
                 { label: 'teleport to grid', run: () => { const P = g.karts[0]; const p = T.pts[4]; P.x = p.x; P.y = p.y; P.idx = 4; P.hint = 4; P.a = p.a; return 'ok' } },
                 { label: 'give shell', run: () => { g.karts[0].item = 'shell'; return 'shell' } },
+                { label: 'give redshell', run: () => { g.karts[0].item = 'redshell'; return 'redshell' } },
                 { label: 'give banana', run: () => { g.karts[0].item = 'banana'; return 'banana' } },
                 { label: 'boost', run: () => { g.karts[0].boostT = 90; return 'boost' } },
                 { label: 'instant lap', run: () => { const P = g.karts[0]; P.lap = Math.min(5, P.lap + 1); return `lap ${P.lap}` } },

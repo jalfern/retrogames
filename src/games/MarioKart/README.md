@@ -81,6 +81,23 @@ The sfx is a short upward blip at takeoff and a soft thud at landing
 (`land` event), PLAYER-only, like the rest of the mix; the landing dust
 puff is render-only FX, live only.
 
+## The red shell (#11170)
+
+The pursuit missile the back of the grid never sees — until now.
+`ITEM_TABLES[5]` (last place) gives its second slot to the red shell: the
+comeback law of the original's weighted boxes. `spendItem` locks the nearest
+unfinished rival **ahead by progress** (`aheadKart`) and launches from
+`g.shells` with `home: true`. Each tick `shellsStep` steers toward the lock
+by at most `CFG.homeTurn` (0.08 rad) — a curve, not a teleport; 0.08
+rad/tick outruns the track's own curvature at shell speed, so the missile
+can follow the road. Same speed, life and wall law as the green shell; a
+lost lock (target finished, or nobody ahead — the leader fires) rides
+straight. CPUs and the autopilot fire it through the same gate as the green
+shell. `kartcheck` pins it with geometry where the curve is load-bearing:
+the shooter 90 px off the start straight, the lock 180 px down on the
+centre — the green shell sails past, the red one closes and spins the lock
+out; `homeTurn: 0` turns the leg red (prove-red).
+
 ## Gates
 
 - `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win
@@ -109,13 +126,14 @@ puff is render-only FX, live only.
   behind the card, and the keyboard needed 21 presses to leave the TAP OR
   ANY KEY the card itself promised (the phone tap leaves in one). The reset
   is attract-only now; one fresh keypress leaves; `kartplay` pins both legs.
-- **The item roster is a third of the original's** (scout round 1, #11153):
-  the 1992 cart hands out the RED SHELL (a homing missile — the signature
-  pursuit weapon), the STARMAN (invincibility; contact spins rivals; running
-  off-course cancels it), LIGHTNING (shrinks and slows the whole field), the
-  FEATHER (jump over shells and rivals), triple green shells and fake item
-  boxes. Ours cycles banana / green shell / mushroom through the standing-
-  weighted table — the back of the grid never sees a star or a lightning.
+- **The item roster is still a third of the original's** (scout round 1,
+  #11153): the RED SHELL (the signature homing pursuit weapon) **shipped by
+  #11170** — see "The red shell" above. What the 1992 cart still hands out
+  that ours does not: the STARMAN (invincibility; contact spins rivals;
+  running off-course cancels it), LIGHTNING (shrinks and slows the whole
+  field), the FEATHER (jump over shells and rivals), triple green shells and
+  fake item boxes — the back of the grid still never sees a star or a
+  lightning.
 - **No engine classes** (scout round 1): the original opens at 50cc / 100cc /
   150cc and the class scales the pace and the rivals; ours is one fixed pace
   — no difficulty knob, no 150cc rush.

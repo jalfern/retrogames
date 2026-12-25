@@ -28,6 +28,11 @@ export const CFG = {
     // movement code reads it, so the certified stream stays byte-identical.
     hopDur: 16, hopH: 9,
     shellV: 13.5, shellLife: 85, hitR: 30, bananaR: 24,
+    // the red shell (#11170): the cabinet's pursuit missile — same speed,
+    // life and wall law as the green shell, but it STEERS toward the kart
+    // it locked. 0.08 rad/tick outruns the track's own curvature at shell
+    // speed, so the missile can follow the road after its target.
+    homeTurn: 0.08,
     respawnBox: 170, kartR: 27,
     count: 190,
 }
@@ -39,7 +44,10 @@ const ITEM_TABLES = {
     2: ['shell', 'banana', 'shell', 'mushroom'],
     3: ['shell', 'mushroom', 'shell', 'banana'],
     4: ['mushroom', 'shell', 'shell', 'mushroom'],
-    5: ['mushroom', 'shell', 'mushroom', 'shell'],
+    // last place carries the pursuit weapon — the back-of-the-grid comeback
+    // law (#11170): the red shell joins the cycle at slot 2, where the shell
+    // used to be.
+    5: ['mushroom', 'redshell', 'mushroom', 'shell'],
 }
 
 const KART_DEFS = [
@@ -84,7 +92,7 @@ export function makeGame() {
     }
 }
 
-function progress(k) {
+export function progress(k) {
     return k.lap * T.len + (k.finished ? T.len : T.pts[k.idx].s)
 }
 
@@ -93,6 +101,20 @@ function rank(g) {
     const score = (k) => (k.finished ? 1e12 - k.finishT : progress(k))
     const order = [...g.karts].sort((a, b) => score(b) - score(a))
     order.forEach((k, i) => { k.place = i + 1 })
+}
+
+// the kart directly ahead by progress — the red shell's lock (#11170): the
+// nearest unfinished rival whose progress beats the shooter's. Nobody ahead
+// (the leader fires): null, and the missile rides straight like the green one.
+function aheadKart(g, k) {
+    const mine = progress(k)
+    let best = null
+    for (const o of g.karts) {
+        if (o === k || o.finished) continue
+        const p = progress(o)
+        if (p > mine && (!best || p < progress(best))) best = o
+    }
+    return best
 }
 
 function spendItem(g, k) {
@@ -106,6 +128,16 @@ function spendItem(g, k) {
         g.shells.push({ x: k.x + Math.cos(k.a) * 30, y: k.y + Math.sin(k.a) * 30,
             a: k.a, v: CFG.shellV, life: CFG.shellLife, from: k.name })
         g.events.push({ e: 'shell', who: k.name })
+    } else if (it === 'redshell') {
+        // the cabinet's pursuit law (#11170): the missile locks the kart
+        // directly ahead by progress and curves after it — the overtake
+        // weapon of the back of the grid. Same speed, life and wall law as
+        // the green shell; the curve is the whole difference.
+        const tgt = aheadKart(g, k)
+        g.shells.push({ x: k.x + Math.cos(k.a) * 30, y: k.y + Math.sin(k.a) * 30,
+            a: k.a, v: CFG.shellV, life: CFG.shellLife, from: k.name,
+            red: true, home: !!tgt, target: tgt ? tgt.name : null })
+        g.events.push({ e: 'redshell', who: k.name })
     } else if (it === 'banana') {
         g.bananas.push({ x: k.x - Math.cos(k.a) * 34, y: k.y - Math.sin(k.a) * 34, from: k.name })
         // the road is not a landfill: two live peels per kart, five on the
@@ -304,6 +336,14 @@ function cpuInput(g, k) {
                 const dd = Math.hypot(o.x - k.x, o.y - k.y)
                 if (dd < 1000 && Math.abs(wrap(Math.atan2(o.y - k.y, o.x - k.x) - k.a)) < 0.32) { inp.item = true; break }
             }
+        } else if (k.item === 'redshell') {
+            // the pursuit missile needs no steady aim — it curves after its
+            // lock. Fire it at whoever is ahead within the green shell's
+            // reach law; the homing does the aiming (#11170).
+            for (const o of g.karts) {
+                if (o === k || o.finished) continue
+                if (progress(o) > progress(k) && Math.hypot(o.x - k.x, o.y - k.y) < 1000) { inp.item = true; break }
+            }
         } else if (k.item === 'banana' && kmax > 0.0028) inp.item = true
     }
     return inp
@@ -311,6 +351,18 @@ function cpuInput(g, k) {
 
 function shellsStep(g) {
     for (const s of g.shells) {
+        // the red shell steers (#11170): each tick it turns toward its lock
+        // by at most homeTurn rad — the missile curves after the kart ahead,
+        // it does not teleport. homeTurn outruns the track's own curvature at
+        // shell speed, so it can follow the road. A lost lock (target
+        // finished) rides straight, like the green shell.
+        if (s.home && s.target) {
+            const t = g.karts.find((o) => o.name === s.target)
+            if (t && !t.finished) {
+                const da = wrap(Math.atan2(t.y - s.y, t.x - s.x) - s.a)
+                s.a += Math.max(-CFG.homeTurn, Math.min(CFG.homeTurn, da))
+            }
+        }
         s.x += Math.cos(s.a) * s.v
         s.y += Math.sin(s.a) * s.v
         s.life--
@@ -318,7 +370,7 @@ function shellsStep(g) {
         if (near.surf === 'wall') s.life = 0
         for (const k of g.karts) {
             if (k.name === s.from || k.finished || k.spinT > 0) continue
-            if (Math.hypot(k.x - s.x, k.y - s.y) < CFG.hitR) { s.life = 0; spin(k, g, 'shell', s.from) }
+            if (Math.hypot(k.x - s.x, k.y - s.y) < CFG.hitR) { s.life = 0; spin(k, g, s.red ? 'redshell' : 'shell', s.from) }
         }
     }
     g.shells = g.shells.filter((s) => s.life > 0)
