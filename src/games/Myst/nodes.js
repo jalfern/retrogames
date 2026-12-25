@@ -49,6 +49,15 @@ export const NODES = {
     spots: [
       { id: 'backPath', label: 'back up the path', yaw: -45, w: 70, h: 40, to: 'cliffPath' },
       { id: 'boat', label: 'the boat', yaw: 0, w: 60, h: 30, msg: 'A fishing boat, salt-rotted. It will never sail again.' },
+      // #11025 — the wreck's faces answer with their own prose where they
+      // stand; the bare `boat` plane stays the catch-all for the hull body
+      // between the faces. Each yaw IS its first mesh's bearing from the beach
+      // camera (#10214 law, measured on the seated wreck): stem −23.3, stern
+      // +21.6, frames −15.3, thole pins −20.4.
+      { id: 'boatStem', label: 'the boat\u2019s broken stem', yaw: -23, w: 20, h: 40, msg: 'The stem is snapped off short — a clean old break, weathered pale. The bow has no name now.' },
+      { id: 'boatStern', label: 'the transom and sternpost', yaw: 22, w: 24, h: 30, msg: 'The transom stands square and the sternpost raked aft — the end that last kissed the sand. The sea never took it back.' },
+      { id: 'boatRibs', label: 'the bare frames', yaw: -15, w: 50, h: 26, msg: 'Five frames stand through the rot above the broken rail — the boat\u2019s own ribs, counting years without their planking.' },
+      { id: 'boatTholes', label: 'the oar thole pins', yaw: -20, w: 44, h: 20, msg: 'Thole pins for the oars, the rot gripping them fast. No oar has hung from one in a generation.' },
       // #7937 — and three on the beach itself (#7943 — clear of the hull's
       // shadow from the default aim; yaws measured from the beach camera).
       // #10292 — marker4/marker6 were the mirrored round's other sign flips;
