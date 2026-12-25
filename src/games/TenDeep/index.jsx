@@ -1808,7 +1808,7 @@ const TenDeepGame = () => {
                     street cue. The semi-transparent strip over the canvas title
                     read as garbled double text on every interior, so indoors the
                     strip hides and the room's own header carries the frame. */}
-                <div data-deep-hud="row" className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'var(--dt-top, 5rem)', left: 'var(--dt-left, 0.75rem)', right: 'var(--dt-right, 0.75rem)' }}>
+                <div ref={setHud('row')} data-deep-hud="row" className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'var(--dt-top, 5rem)', left: 'var(--dt-left, 0.75rem)', right: 'var(--dt-right, 0.75rem)' }}>
                     {/* #7881: the mode cue rides INSIDE the floor box, on its
                         own line under the map name. As an ml-auto member of
                         the status row it was pushed into the top-right chrome
