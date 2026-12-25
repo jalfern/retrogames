@@ -1880,6 +1880,57 @@ const BUILDERS = {
       }
     }
     fern(4.5, -6.5, 1.4); fern(-5.5, -5, 1.1); fern(8, 6, 1.3); fern(-9, 0.5, 1.2)
+    // #11225 fresh-eyes sweep — the sound-book's own prose promised a tree
+    // stump ("a book bound into a tree stump") while the world wore only the
+    // #9859 invisible backfill plane: the cursor labelled empty air and the
+    // click fell on nothing. The stump now stands at its authored bearing
+    // (102° from the landing camera, #10214's atan2(dx, dz) law), the open
+    // book bound into its crown and tilted at the reader, six painted pages
+    // biggest-to-smallest like the sounding path's stones, sharing their
+    // hum-light. Tagging the meshes retires the bare plane (#9859's tagged
+    // check); the anchor law still holds — the trunk is the first tagged mesh
+    // and its own centre answers the ray.
+    {
+      const ba = THREE.MathUtils.degToRad(102)
+      const bx = Math.sin(ba) * 9.5, bz = -16 + Math.cos(ba) * 9.5
+      // The terrace's concentric bunds (rings of r8/13/18/23, tube 0.7) are
+      // walls between the landing camera and anything past r18: ring-18's crest
+      // (y 1.6) sits 4.3 m out and swallowed a stump standing on the flat
+      // terrace. The stump therefore grows on its own mound (top y 0.9), which
+      // lifts the whole dressing over the crest's sight line from eye 1.7.
+      const L = 0.55
+      const mound = mesh(new THREE.CylinderGeometry(1.1, 1.9, 0.8, 12), mat(TX.selen, { color: 0x8a9a7a }), bx, 0.5, bz, g)
+      mound.userData.noPick = true
+      const trunk = mesh(new THREE.CylinderGeometry(0.52, 0.8, 1.1, 9), mat(TX.wood, { color: 0xb49a78 }), bx, 0.9 + L, bz, g)
+      trunk.userData.spot = 'soundBook'
+      const cut = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.07, 9), mat(TX.wood, { color: 0xd8b878 }), bx, 1.48 + L, bz, g)
+      cut.userData.noPick = true
+      for (const rr of [0.3, 0.18]) { const ring = mesh(new THREE.TorusGeometry(rr, 0.015, 5, 16), new THREE.MeshStandardMaterial({ color: 0x6a4a28, roughness: 1 }), bx, 1.52 + L, bz, g); ring.rotation.x = Math.PI / 2; ring.userData.noPick = true }
+      for (let k = 0; k < 3; k++) { const ra = k * 2.094 + 0.5; const root = mesh(new THREE.ConeGeometry(0.16, 0.7, 5), mat(TX.wood, { color: 0x7a6448 }), bx + Math.sin(ra) * 0.72, 0.42 + L, bz + Math.cos(ra) * 0.72, g); root.rotation.set(Math.cos(ra) * 0.9, 0, -Math.sin(ra) * 0.9); root.userData.noPick = true }
+      const bk = new THREE.Group()
+      bk.position.set(bx, 1.62 + L, bz)
+      // YXZ: yaw to the stump→camera bearing (+102°, the mirror of the bare
+      // plane's own heading), then tilt the crown back around the book's own
+      // axis so the painted pages face the reader.
+      bk.rotation.order = 'YXZ'
+      bk.rotation.set(-0.5, THREE.MathUtils.degToRad(102), 0)
+      const cover = mesh(new THREE.BoxGeometry(0.78, 0.05, 0.54), mat(TX.wood, { color: 0x33200f }), 0, 0, 0, bk)
+      cover.userData.spot = 'soundBook'
+      const pageMat = new THREE.MeshStandardMaterial({ color: 0xd9cfa9, roughness: 0.9, emissive: 0x16281c, emissiveIntensity: 0.35 })
+      for (const sx of [-1, 1]) {
+        const pg = mesh(new THREE.BoxGeometry(0.35, 0.035, 0.48), pageMat, sx * 0.19, 0.045, 0, bk)
+        pg.rotation.z = sx * -0.08
+        pg.userData.spot = 'soundBook'
+      }
+      // six painted pages — each stone of the sounding path, biggest to smallest
+      for (let i = 0; i < 6; i++) {
+        const side = i < 3 ? 1 : -1, j = i % 3
+        const dot = mesh(new THREE.CircleGeometry(0.07 - i * 0.008, 10), new THREE.MeshStandardMaterial({ color: 0x2a7a3a, emissive: 0x3fd07a, emissiveIntensity: 0.9, roughness: 0.8 }), side * 0.19, 0.085, (j - 1) * 0.15, bk)
+        dot.rotation.x = -Math.PI / 2
+        dot.userData.noPick = true
+      }
+      g.add(bk)
+    }
   },
   selSound(g) {
     // camera at [0,1.7,-46], facing +z: the stone field recedes toward a

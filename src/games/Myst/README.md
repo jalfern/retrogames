@@ -2660,3 +2660,38 @@ and fixed three gaps:
 Ruled-out for the next rotation: nothing new — the eight-pose shoot script
 pattern (bite, then turn through the poses, shoot + tapBoxes per pose) is the
 cheap way to re-run this audit after any shelter work.
+
+## Fresh-eyes sweep (#11225, studio, 2026-12-25)
+
+Promise-the-prose-vs-world walk of the Selenitic landing (#10777 class): the
+cursor labelled a spot "a book bound into a tree stump" and the click answered
+"A tree-stump book of six painted pages…" — but the spot wore no mesh at all.
+Its pixels were #9859's invisible backfill plane, so the label hung over empty
+air and the world never answered the prose. The stump now stands at its authored
+bearing (102° from the landing camera, #10214's atan2(dx, dz) law): flared trunk
+on a low mound, cut face with two growth rings, three roots, and the open book
+bound into its crown, tilted at the reader with six painted pages biggest-to-
+smallest — each one a stone of the sounding path — sharing the path's hum-light.
+Trunk and book carry `userData.spot = 'soundBook'`, which retires the backfill
+plane (#9859's tagged check) and puts the anchor ray on real geometry.
+
+- **The terrace bunds eat anything past r18.** The landing's concentric rings
+  (r8/13/18/23, tube 0.7) are walls, not paint: from eye 1.7 the r18 crest
+  (y 1.6) sits 4.3 m out and swallowed a stump standing on the flat terrace at
+  r≈20 — the first photograph showed a labelled nothing and the ray hook showed
+  a noPick torus where the trunk should be. The dressing grows on a mound
+  (top y 0.9) that lifts trunk, cut face and book over the crest's sight line;
+  the silhouette in the frame is the mound doing its job, not the stump alone.
+- **Verify with the ray hook, not the eye.** `ray(x, y)` at the spot's projected
+  NDC (`proj(x, y, z)`) names the first surfaces in order: the stump reads
+  `CylinderGeometry ud=spot` at d≈8.8 with the crest torus ahead of it.
+  `pickSweep` reports the spot `dressed: true, anchorHit: true, reached: true`.
+
+Gates after the fix: eslint clean, `mystcheck` 1249/0, `mystviewcheck` 131/131,
+`npm run build` clean. Photographed at 1280×720 (dsf 1): stump + open book stand
+left of centre on the horizon at turn 1, pages catching the dusk.
+
+Ruled-out for the next rotation: the sounding path's "six stones of decreasing
+size" (the stones exist, scene.js), the shelf Age-stones and the marker steles
+(both laws intact). The dead-first-sweep-clicks and the README do-not-re-hunt
+records were left alone per the issue body.
