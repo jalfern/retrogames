@@ -6,6 +6,7 @@
 
 import { launch, requireDevServer, Report } from './lib/harness.mjs'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 const URL = process.env.SSX_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/ssx?lite=1`
 const POSES = ['stand', 'tuck', 'crouch', 'air', 'grab', 'tumble',
@@ -36,7 +37,9 @@ const chanDiff = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0)
 // legs silently the way #10692's PUNCH staled them at 5 chips — the DOM is
 // checked against the source, and a declaration the check cannot read fails
 // loud (exit 2), never passes.
-const srcText = readFileSync(new URL('../src/games/SSX/index.jsx', import.meta.url), 'utf8')
+// (import.meta.dirname, not `new URL` — this file shadows the global URL with
+// the dev-server address string.)
+const srcText = readFileSync(join(import.meta.dirname, '..', 'src', 'games', 'SSX', 'index.jsx'), 'utf8')
 const rowMatch = srcText.match(/\[\['JUMP', 'Space'\][^\n]*?\]\]/)
 const padCodes = rowMatch ? [...rowMatch[0].matchAll(/\['[A-Z]+', '([A-Za-z]+)'\]/g)].map((m) => m[1]) : null
 if (!padCodes || padCodes.length === 0) {
