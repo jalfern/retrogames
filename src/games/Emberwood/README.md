@@ -249,14 +249,28 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 ## Honest gaps (QA polish pass will own these)
 
 - **(scout 2026-12-25, #11066 round 32) Two town signs read from empty floor
-  tiles — no post in front.** render.js draws the sign graphic only on `I`
-  tiles, so the messages keyed at (13,3) and (1,8) answer a press with a
-  bubble and no visible post; the town-centre post is fixed (#11066: its
-  message moved onto the `I` tile and the facing tile now wins the press), but
-  putting posts on the walkable floor of (13,3)/(1,8) would change town
-  topology (paths, the attract route's seats). Logged for the art pass: draw a
-  post billboard for `signs[]` tiles, or move the two messages onto `I` tiles
-  that block no path.
+  tiles — no post in front — SHIPPED (#11080).** render.js draws the sign
+  graphic only on `I` tiles, so the messages keyed at (13,3) and (1,8) answer
+  a press with a bubble and no visible post; the town-centre post is fixed
+  (#11066: its message moved onto the `I` tile and the facing tile now wins
+  the press), but putting posts on the walkable floor of (13,3)/(1,8) would
+  change town topology (paths, the attract route's seats). — **CLOSED by
+  #11080**, the scout's first logged option: render.js now boards every
+  sign keyed to a walkable floor with the same 16×16 post billboard the `I`
+  tiles wear (`signPostTiles` is the list buildScreen consumes — same sprite,
+  same seat, same dusk tint; the tile stays walkable, so topology, paths and
+  the proven route never move). The law is the whole vale's, not town's: the
+  sweep found 11 floor-keyed signs — the two town ones, the vale's gate
+  signs (ow-10/40/41), the ASHFELL board (ow-20) and the four dungeons'
+  bossHint teaching boards — and every one now has its post. The sim side is
+  untouched (#11066's facing-tile press still reads the bubble; the post is
+  simply visible now). `emberwoodcheck` gates the pure coverage list over
+  every room (exactly one source per sign, no double post), pins the two
+  town seats as billboards, and a Chrome leg proves the live renderer draws
+  all four town posts + a dark dungeon's board, and that a real press at
+  (13,4) up reads the shrine bubble with the post on that same tile. Proved
+  able to fail: `signPostTiles` gutted by hand → the three coverage gates go
+  red (373/3), restored byte-identical.
 
 - **(scout 2026-12-24, #10667 round 29) The husk's "kill it from behind" was
   unexecutable — SHIPPED (#10667).** The game taught a rule its own sim made
@@ -1613,7 +1627,10 @@ facing keeper still trades, and the hug still trades with nothing in front
 (#10576's prompt-asks-the-press law untouched). emberwoodcheck pins all five
 seats; proved red once by planting the old order (gate 1 read npc:shop).
 (2) LOGGED, not built: the messages at (13,3) and (1,8) still answer from
-empty floor tiles — no post in front (see the Honest gaps bullet).
+empty floor tiles — no post in front (see the Honest gaps bullet). — SHIPPED
+(#11080): floor-keyed signs now wear the `I`-tile post billboard, and the
+sweep boarded all 11 floor signs in the registry (the vale's gate signs and
+the dungeons' bossHint boards included).
 
 Ruled out by play so round 33 does not re-hunt them: the water's bright rim is
 the intended shore foam (#7754/#7862 strips hugging every water/land boundary),
