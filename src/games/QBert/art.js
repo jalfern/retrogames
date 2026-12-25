@@ -609,7 +609,12 @@ export function tunnelArch(w, h) {
 // (throat -> wall wash -> floor wash -> lit floor). Paint-only data:
 // qbertcheck pins the step count and the luminance delta so a flat-black ramp
 // goes red.
-export const TUNNEL_RAMP = ['#0a0a1a', '#282450', '#443c78', '#6658a4']
+// #11126 (art pass): at play distance the mouth read as one flat grey-lavender
+// panel — the two middle bands sat within a few values of the frame stone, so
+// frame, shaft and floor merged. The bands now drop a step darker (the qbertcheck
+// delta law still holds: >= 8 per step, four steps) and the frame stone takes the
+// scene's saturation, so the opening reads as a hole in carved violet.
+export const TUNNEL_RAMP = ['#0a0a1a', '#1c1838', '#2e2858', '#6658a4']
 
 // #5638: the slab was the flattest thing in frame — one grey fill, one black
 // fill. Now it speaks the cube's vocabulary (ART.md bar 3): a checker dither
@@ -628,8 +633,10 @@ export function tunnelSprite(side) {
         // frame body: violet stone with a 2px checker dither, like the cube
         // band seams — the frame belongs to the scene's light family, not to
         // a neutral grey
-        px(g, 0, 0, w, h, '#54487a')
-        for (let y = 0; y < h; y++) for (let x = y & 1; x < w; x += 2) px(g, x, y, 1, 1, '#463c66')
+        // #11126: the stone takes the scene's saturation — a grey-violet body
+        // read as a neutral panel beside the saturated cubes at play scale
+        px(g, 0, 0, w, h, '#5e4c92')
+        for (let y = 0; y < h; y++) for (let x = y & 1; x < w; x += 2) px(g, x, y, 1, 1, '#503f80')
         // bevel: bright crown + outer jamb catch the light, dark sill grounds
         // the frame; a 1px recess shadow follows the arch on every row so the
         // opening sits INTO the frame instead of on top of it
@@ -655,9 +662,10 @@ export function tunnelSprite(side) {
             px(g, a - 1, y, 1, 1, '#302a50')
             px(g, b, y, 1, 1, '#302a50')
         }
-        // the mouth's keystone catches the cabinet light
+        // the mouth's keystone catches the cabinet light — a lit lintel over the
+        // darkened throat (#11126: the ramp's old band-2 value, held as the catch)
         const [ka, kb] = arch[1]
-        px(g, ka, 1, kb - ka, 1, TUNNEL_RAMP[2])
+        px(g, ka, 1, kb - ka, 1, '#6658a4')
         // the shaft's end: a lit back wall standing on a floor plane. The wall
         // is the glow at the end of the shaft (lit crown + wash body); the
         // floor brightens toward the viewer in three bands with a lit leading
