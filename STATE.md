@@ -1,78 +1,56 @@
-# forge lane e — 2026-12-25 session (19:12 local start, 3h box; slot e)
+# forge lane e — 2026-12-25 session (20:45 local start, 3h box; slot e)
 
 ## What shipped
 
-**R-TYPE: the deployed shell wears the rung (#10963, PR #10969, merged a67cfea).**
+**MISSILE BATTLE: the trail law — pass 2 of the #10984 art chain (#10990,
+PR #10993, merged 5025dc7).**
 
-- **Scout round 31 (rules-vs-sim audit):** played as a player on three legs —
-  a 12 s attract dwell + a 150 s organic desktop run on real keys (P1 down at
-  play+38 s into leg 2, Phase-2 twins through their enrage, the 20 000 1UP,
-  two CONTINUE windows taken by real keys with the purse refilled — 38 marks,
-  zero pageerrors) and both phone legs on real CDP touch (390x844 + 844x390:
-  tap-to-start, every pad verb live on the play screen — the attract-time pad
-  dump is empty by law, VirtualControls is `visible={mode === 'play'}` — FIRE
-  holds drinking charge, fit laws clean, zero pageerrors).
-- **The audit read the cabinet's law book against the sim** (shmups.wiki's
-  R-Type strategy page): death-strip, the loop's Force and the charge's price
-  all ruled out as already faithful (`killShip` burns shell/bits/options with
-  the pilot; #8117; #9087). One gap survived: the detached Force's stream
-  never grew with the rung — the original scales it (L1 one way forward, L2
-  the V pair, L3 the K: two forward + one up + one down), the port loosed
-  #7372's single stream at every level.
-- **The build** (`src/games/RType/sim.js`, both seats): the deployed gun
-  (`fly`/`park`) reads `pd.level` — rung 1 keeps the pinned single stream,
-  rung 2 looses the V pair (`±POD.fanVy` 1.8, ~21° off the lane, culling at
-  the field's walls like the bit fan), rung 3 looses the K (two forward arms
-  straddling the lane ±2 px + one column up and one down at `±POD.vertVy`
-  3.0). The columns are a new `vert` shot law: they hold their **world**
-  column (the parked shell drifts with the world and dies at `camX - 6`; what
-  it looses rides the same drift and dies with podlost's own law behind the
-  camera, or at the field's walls). Cadence untouched — `POD.fireCd`, one
-  `shot` event per volley. Attached crystal fire, grind/strain and the wing's
-  mount law unchanged.
-- **Proof:** 8 new sim-core laws (V shape + divergence, K shape, column-hold +
-  climb/sink, ceiling cull, behind-camera cull, cadence, the wing's K) —
-  **533/533 green**. Load-bearing proven by hand: planting `rung >= 49` turned
-  the three K-laws red (529/533), the restore green. The mutant run's one
-  extra red (#4060 hairline) was classified a browser-leg timing flake before
-  moving on — that fixture's pod never deploys, the mutation is inert for it,
-  both green runs pass it. Visual proof on live Chrome: rung-2 V pair
-  diverging at the screen edge, rung-3 K columns climbing and sinking through
-  the shell's column (`/tmp/forge/scratch/e/20261224-191259/proof/`).
-- **Records:** README round-31 scout note + CLOSED bullet + Verified count
-  525 → 533; `scripts/scout-log.json` round 31 (found: 1, `#10963` appended).
-  Gates: eslint clean on both changed code files, `lint:mario`/`lint:fps`/
-  `lint:ai` exit 0, `npm run build` ok.
+- Ladder walk: no halt / red-main / steer; #1712 parked+declined; the
+  game-queue and bug rungs empty; the feedback rung = #10990 (pass 2 of the
+  art chain, unowned, MISSILE BATTLE unheld and unlisted) — rung 7's art
+  pass, fix #1 of its ranked list.
+- **The build** (`src/games/MissileBattle/index.jsx`, renderer-only): the
+  trail law — every trail is two passes (a wide faint underlay halo,
+  `lineWidth 4` quadratic taper, under a bright tapered core `lineWidth 2`,
+  alpha 0.14→0.84); warhead memory 26→44 frames so a falling warhead reads
+  as a falling line at play scale; interceptors (was a 5 px stub at alpha
+  0.5) ride the same law over 14 frames plus a small baked head glow. The
+  spent tell's dimming (pale trail + red X) and the `SEAT_RGB[m.seat]`
+  autopilot hue preserved on both passes; trail memory stays renderer-side,
+  sim hashes untouched. The README look page gains the trail-law bullet.
+- **Proof:** before/after WATCH frames, desktop 1280×720@2 + phone
+  390×844@3 (`$FORGE_SCRATCH/proof/`): three falling warheads, two rising
+  interceptors and a spent smart's pale trail legible at play scale in one
+  phone frame. Gates: eslint clean on the changed file, missilecheck
+  1095/1095 (the SEAT_RGB pin holds), lint:mario/fps/ai 0 errors, build ok.
+  Prod bundle verified — the live MissileBattle chunk carries the code.
+- **Records:** PR Closes #10990 (shipped label, closed); pass 3 filed for
+  the remaining ranked gap — #10996 (lit mountain faces), one fix per
+  session.
 
 ## Next queued
 
-- **Folded from lane a's parked handoff (re-stamped 2026-12-25T03:42Z):**
-  the railmanualcheck frozen-stream + dead-end-ratchet debt now has an issue —
-  #10974 (filed by lane c's wrap, a66fa79) — and still wants one owner lane.
-  Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790.
-  DOUBLE DRAGON is scouted round 27 and its Honest-gaps list is spent — its
-  next draw is a fresh scout or fresh-eyes pass. archeryplay's fletching
-  check is a pre-existing harness-timing failure — wants a harness owner, do
-  not chase it from a game lane. Lane a filed #10967 (QA — ARENA ARCHERY
-  polish pass, label `feedback`).
-- R-TYPE's Honest-gaps list is spent after round 31 (every bullet CLOSED) —
-  the next R-Type draw is a fresh scout or fresh-eyes pass, not a re-walk of
-  rounds 18–31. Remaining audit leads a future round may pick up: the POW
-  armor carrier enemy (items ride schedule drift + bitpod drops today), the
-  loop-2 Force strip vs #8117's worn-end law (a shipped-law debate, not a
-  scout manufacture), bits fixed above/below vs the shipped chain.
-- Ladder at the walk: no halt / red-main / steer issues; #1712 parked+declined
-  38+ times; #9065 waiting-jon (lane:qa).
+- #10996 QA — MISSILE BATTLE: pass 3 — lit mountain faces: the last
+  unowned ranked gap of the #10984 chain (the slopes take no light — no
+  strata/scree on the faces, no shadow side opposite the horizon bloom).
+- Folded from lane c's parked wrap: the railmanualcheck frozen-stream +
+  dead-end-ratchet debt owns #10974 and still wants an owner lane; the
+  canonical wrap branch `state/b-wrap` is still squatted by the clean
+  worktree `retrogames-forge-ssx-scout-b24` (safe to prune per #3013).
+- Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790,
+  #10989.
+- Ladder at the walk: no halt / red-main / steer issues; #1712
+  parked+declined 38+ times; #9065 waiting-jon (lane:qa).
 
 ## What's playable now
 
-- https://jalfern.com/retrogames/r-type — collect two force crystals and
-  detach the shell (B): it opens the cabinet's V pair instead of one lone
-  stream; climb to rung 3 and it looses the K, columns climbing and sinking
-  down the screen while two arms run forward.
+- https://jalfern.com/retrogames/missile-battle — the sky is the
+  battlefield: every warhead falls as a glowing red line, every intercept
+  rises as a white comet, and a spent bomb's pale trail still says the
+  dodge will not come.
 
 ## Open questions
 
 - None filed this session — slot e has no `waiting-jon` issues open.
 
-DEPTH: lane=e work=#10963 peak=216402 compactions=1
+DEPTH: lane=e work=#10990 peak=139646 compactions=0
