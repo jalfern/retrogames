@@ -202,6 +202,11 @@ const ArenaArcheryGame = () => {
         // DRAW beat landed. The browser harness grades these + the painted chips.
         const seatPing = [0, 0]
         let drawBeat = 0
+        // #10967 item 1: the arena's sustained bed — night wind through the
+        // lists + the four sconces' crackle. Shell state only, never enters
+        // gs (#2863's law): the bed reads the sim's tick and freezes with it.
+        let bedTick = -1          // last sim tick the crackle scheduler saw
+        let bedBucket = -1        // last 8-tick bucket graded for sparks
 
         const resetJuice = () => {
             puffs.length = 0
@@ -1049,6 +1054,53 @@ const ArenaArcheryGame = () => {
             if (toast > 0 && !pausedRef.current) toast--
         }
 
+        // #10967 item 1: the sustained bed under the arena. A torch-lit lists
+        // at night was silent between events — the wind bed (#3300's loop-wind
+        // graph, its own slot beside every other voice) carries the air, and
+        // the four sconces spit sparks off their own flicker hashes. Both ride
+        // the SIM tick, the title's own law (no Math.random — a capture stays
+        // reproducible): pause freezes the crackle with the stone (#10856's
+        // chain law), attract rides half (Paperboy's law), the result screen
+        // goes silent under the winner sweep, and pause steps the wind back
+        // (#3047/#8324's law). First-gesture unlock is respected for free:
+        // startLoopWind's init() leaves a pre-gesture context suspended, and
+        // App.jsx's unlock resumes it on the first tap/key.
+        const bed = () => {
+            const sc = screenRef.current
+            const g = sc === 'play' ? gs : demoG || gs
+            if (sc === 'over') { audioController.stopLoopWind(); return } // the sweeps own the beat
+            if (!audioController.hasWindBed() && !audioController.startLoopWind(0.03)) return
+            // wind: two sines off the tick — a slow breath inside a slower
+            // drift, so the gusts never march. Dark and enclosed (240–500 Hz):
+            // arena air at night, not open sky.
+            const gust = 0.5 + 0.5 * Math.sin(g.tick * 0.011 + 1.7 * Math.sin(g.tick * 0.0037))
+            let wg = 0.010 + 0.016 * gust
+            let wc = 240 + 260 * gust
+            if (sc === 'attract') { wg *= 0.5; wc *= 0.8 }
+            if (pausedRef.current) wg *= 0.15 // the bed steps back with the world
+            audioController.setLoopWind(wg, wc)
+            // crackle: per 8-tick bucket, each sconce may spit one spark at
+            // its own hashed chance — sparse pops (about one every half second
+            // across the four), each a short quiet noise burst (#10856's chain
+            // voice). Tick-delta driven: a frozen tick (pause, ceremony,
+            // hit-stop) hangs the fire in silence; a catch-up frame re-phases
+            // instead of machine-gunning the past.
+            const dt = g.tick - bedTick
+            if (dt < 0) { bedTick = g.tick; bedBucket = g.tick >> 3; return } // a new match: re-sync
+            bedTick = g.tick
+            if (dt === 0) return // paused / frozen frame — the fire waits in silence
+            if (dt > 20) { bedBucket = g.tick >> 3; return } // background catch-up re-phases
+            const bucket = g.tick >> 3
+            if (bucket === bedBucket) return
+            bedBucket = bucket
+            for (let i = 0; i < 4; i++) {
+                const h = hash2(i * 97 + 3, bucket * 13 + 7)
+                if (h >= 0.05) continue
+                const h2 = hash2(i * 41 + 17, bucket * 29 + 11)
+                audioController.playNoise(0.02 + h2 * 0.035, (sc === 'attract' ? 0.5 : 1) * (0.012 + h2 * 0.014))
+            }
+        }
+
         const frame = (ts) => {
             raf = requestAnimationFrame(frame)
             if (!last) last = ts
@@ -1075,6 +1127,7 @@ const ArenaArcheryGame = () => {
             }
             paint()
             syncHud()
+            bed() // #10967 item 1: the arena breathes — wind + torch crackle
         }
 
         const onDown = (e) => {
@@ -1252,6 +1305,7 @@ const ArenaArcheryGame = () => {
             canvas.removeEventListener('pointerdown', onStagePointer)
             window.removeEventListener('resize', resize)
             cancelAnimationFrame(raf)
+            audioController.stopLoopWind() // #10967: the arena's air leaves with the title (#10856's law for Paperboy's route wind)
             canvas.remove()
             bg.width = 0; bg.height = 0
         }
