@@ -22,9 +22,13 @@
 #      old --all fallback (300+ steps). This only works when the BRANCH's
 #      ci.yml declares the input (a dispatch runs the workflow version on its
 #      ref) — i.e. branches cut after the fix. The dispatched run's check-runs
-#      land at the branch tip; forge-merge's #3269 fallback reads `static`
-#      from the check-runs API at the current head sha, so the merge chain
-#      unblocks itself.
+#      land at the branch tip and answer `static` — but #11226 (2026-12-25,
+#      PR #11202): a workflow_dispatch run's verdict NEVER flips the merge
+#      gate. Branch protection evaluates the PR's OWN check suite, so the
+#      dispatch buys verdict visibility, not mergeability — forge-merge reads
+#      it as advisory and refuses to merge on it. The PR's own pull_request
+#      run must report: re-push (the synchronize re-fires it) or `gh run
+#      rerun <id>` when the PR run exists but was cancelled.
 # This script does 1's diagnosis, and 2 when the branch is current — never a
 # silent --all run.
 set -euo pipefail
@@ -78,5 +82,6 @@ fi
 
 gh workflow run ci.yml --repo "$repo" --ref "$branch" -f "pr=$n"
 echo "ci-reattach: dispatched ci.yml at $branch with pr=$n — scoped to the PR's file list."
-echo "ci-reattach: forge-merge.sh picks the verdict up from the check-runs API (#3269 fallback)."
+echo "ci-reattach: NOTE (#11226): the dispatch run's static is ADVISORY — forge-merge never merges on it; the gate evaluates the PR's own check suite."
+echo "ci-reattach: to unblock the merge the PR's own pull_request run must report: re-push (git commit --allow-empty -m reattach && git push), or gh run rerun <id> if the PR run exists but was cancelled."
 echo "ci-reattach: watch with: gh run list --repo $repo --branch $branch --workflow ci.yml --limit 3"

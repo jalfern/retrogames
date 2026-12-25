@@ -12,7 +12,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal, snakeParts, cystParts } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawWarship, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawWarship, drawCompiler, drawBellmite, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -264,6 +264,44 @@ export default function RType() {
             warshiphurt: () => audioController.playTone(120, 0.05, 'square', 0.09),
             warshipdie: () => { audioController.playSweep(120, 20, 1.3, 'sawtooth', 0.18); shake = Math.max(shake, 8) },
             warshiptimeout: () => { audioController.playTone(659, 0.12, 'square', 0.09); audioController.playTone(988, 0.18, 'square', 0.09, 0.12) },
+            // #11116 the Compiler — the printer's brain, where the Warship was
+            // garrison: the same machine dialect pitched sharper and higher. The
+            // arrival a stack settling into place, the lid a dry ratchet, the
+            // open a rising latch, the vent a lower breath of the same latch,
+            // the gun a dry crack, the disc a falling blip. The core's opening
+            // is the deepest tell on the board; its answer a slow pulse. The
+            // seg a segment falling; the die the longest fall; the timeout a
+            // bright latch under the 1up's arpeggio — the machine pays what it
+            // owes.
+            compilerarrive: () => { audioController.playSweep(52, 96, 1.1, 'sawtooth', 0.15); audioController.playTone(66, 0.9, 'square', 0.07); shake = Math.max(shake, 3) },
+            compilerlid: () => { audioController.playNoise(0.06, 0.05); audioController.playTone(220, 0.05, 'square', 0.05) },
+            compileropen: () => { audioController.playSweep(180, 320, 0.18, 'square', 0.06); audioController.playTone(440, 0.08, 'triangle', 0.04, 0.08) },
+            compilervent: () => { audioController.playSweep(120, 220, 0.2, 'square', 0.05); audioController.playNoise(0.06, 0.04) },
+            compilergun: () => { audioController.playTone(240, 0.04, 'square', 0.08); audioController.playNoise(0.02, 0.05) },
+            compilerdisc: () => audioController.playSweep(600, 240, 0.1, 'sine', 0.05),
+            compilercore: () => { audioController.playSweep(80, 200, 0.6, 'sawtooth', 0.12); audioController.playTone(160, 0.4, 'triangle', 0.06, 0.15); shake = Math.max(shake, 4) },
+            compilercorefire: () => { audioController.playTone(90, 0.15, 'sawtooth', 0.09); audioController.playSweep(200, 90, 0.2, 'square', 0.05) },
+            compilerhurt: () => audioController.playTone(150, 0.05, 'square', 0.09),
+            compilerseg: () => { audioController.playSweep(160, 40, 0.5, 'sawtooth', 0.14); audioController.playNoise(0.1, 0.06); shake = Math.max(shake, 5) },
+            compilerdie: () => { audioController.playSweep(140, 18, 1.4, 'sawtooth', 0.18); shake = Math.max(shake, 9) },
+            compilertimeout: () => { audioController.playTone(880, 0.12, 'square', 0.09); audioController.playTone(1174, 0.18, 'square', 0.09, 0.12) },
+            // #11116 stage 4 the heart's guard: its arrival is a wet, low mass
+            // settling — a deep sweep under a low tone, the field going quiet
+            // around it. The coil is the tell: a rising grind as the nucleus
+            // flares. The burst is the answer: a bright snap under the orb
+            // fans. The fire the dry spit of the drift rounds. The rage a fast
+            // dissonant climb (the BEYOND precedent's shape, one register up —
+            // this is the last boss of the run). The hurt the flesh's flinch;
+            // the die the longest fall yet; the timeout a bright latch under the
+            // 1up's arpeggio — the guard pays what it owes.
+            bellmitearrive: () => { audioController.playSweep(28, 72, 1.4, 'sawtooth', 0.17); audioController.playTone(44, 1.1, 'triangle', 0.09); audioController.playNoise(0.4, 0.05); shake = Math.max(shake, 3) },
+            bellmitecoil: () => { audioController.playSweep(70, 190, 0.42, 'sawtooth', 0.09); audioController.playNoise(0.08, 0.04) },
+            bellmiteburst: () => { audioController.playSweep(520, 180, 0.12, 'square', 0.07); audioController.playNoise(0.04, 0.05) },
+            bellmitefire: () => { audioController.playTone(170, 0.05, 'square', 0.07); audioController.playTone(120, 0.05, 'square', 0.06, 0.05) },
+            bellmiterage: () => { audioController.playTone(988, 0.08, 'square', 0.1); audioController.playTone(932, 0.08, 'square', 0.1, 0.09); audioController.playTone(1046, 0.08, 'square', 0.1, 0.18); audioController.playTone(698, 0.16, 'sawtooth', 0.09, 0.27) },
+            bellmitehurt: () => audioController.playTone(130, 0.06, 'square', 0.09),
+            bellmitedie: () => { audioController.playSweep(150, 14, 1.6, 'sawtooth', 0.2); audioController.playNoise(0.7, 0.13); shake = Math.max(shake, 11) },
+            bellmitetimeout: () => { audioController.playTone(932, 0.12, 'square', 0.09); audioController.playTone(1244, 0.18, 'square', 0.09, 0.12) },
             // #9199 the wound beyond the gate: its rise is slower and deeper
             // than the walker's arrival — a mass waking, not a machine walking
             // in. Its rage is a fast dissonant pulse over the enrage's shape.
@@ -505,6 +543,8 @@ export default function RType() {
             if (gs.dobk) drawDobk(ctx, gs.dobk, gs.camX, gs.tick, gs.route) // #2911, #8508: the road's gate wears the wound's carapace
             if (gs.cyst) drawCyst(ctx, gs.cyst, gs.camX, gs.tick) // #11116: the cave wall — the taken road's leg-2 gate
             if (gs.warship) drawWarship(ctx, gs.warship, gs.camX, gs.tick, gs.fireMul) // #11116: the loop's gate — the fortress on both roads
+            if (gs.compiler) drawCompiler(ctx, gs.compiler, gs.camX, gs.tick, gs.fireMul) // #11116: the hidden road's escalator — the stack on leg 3 past loop 0
+            if (gs.bellmite) drawBellmite(ctx, gs.bellmite, gs.camX, gs.tick) // #11116 stage 4: the heart's guard — the erratic mass on the finale approach
             for (const e of gs.enemies) {
                 if (e.kind === 'hullseg') drawSeg(ctx, e, gs.camX)
             }
@@ -844,6 +884,13 @@ export default function RType() {
                     wx: gs.warship ? Math.round(gs.warship.x - gs.camX) : -1, wHp: gs.warship ? gs.warship.hp : -1,
                     wT: gs.warship ? gs.warship.t : -1, wSpout: gs.warship ? gs.warship.spout : '-',
                     wSpoutT: gs.warship ? gs.warship.spoutT : -1, wDying: gs.warship ? gs.warship.dyingT : -9,
+                    // #11116 stage 3: the Compiler's own truth — QA legs and shots catch the lid/vent mid-cycle
+                    kx: gs.compiler ? Math.round(gs.compiler.x - gs.camX) : -1,
+                    kTop: gs.compiler ? gs.compiler.top.hp : -1, kLid: gs.compiler ? gs.compiler.top.lid : '-',
+                    kMid: gs.compiler ? gs.compiler.mid.hp : -1, kVent: gs.compiler ? gs.compiler.mid.vent : '-',
+                    kBot: gs.compiler ? gs.compiler.bottom.hp : -1,
+                    kCore: gs.compiler && gs.compiler.coreAt ? gs.compiler.coreHp : -1,
+                    kT: gs.compiler ? gs.compiler.t : -1, kDying: gs.compiler ? gs.compiler.dyingT : -9,
                     bombs: gs.bombs, blasts: gs.blasts.length, // #8854 the purse and the live bursts
                     missiles: gs.missiles.length, shots: gs.shots.length,
                     msls: gs.shots.filter((q) => q.kind === 'm').length, // #8957 the pair in flight
@@ -897,6 +944,12 @@ export default function RType() {
                     p3x: gs.dobk ? Math.round(gs.dobk.x - gs.camX) : -1,
                     p3mouth: gs.dobk ? gs.dobk.mouth : '', p3walk: gs.dobk ? gs.dobk.walkT : -1,
                     p3dying: gs.dobk ? gs.dobk.dyingT : 0, p3fire: gs.bullets.filter((b) => b.bounce).length,
+                    // #11116 stage 4 — the heart's guard: is it on the field,
+                    // which phase it holds, whether it races, where its roam is
+                    p4: gs.bellmite ? 'live' : 0, p4hp: gs.bellmite ? gs.bellmite.hp : -1,
+                    p4x: gs.bellmite ? Math.round(gs.bellmite.x - gs.camX) : -1,
+                    p4phase: gs.bellmite ? gs.bellmite.phase : '', p4rage: gs.bellmite ? gs.bellmite.raged : 0,
+                    p4dying: gs.bellmite ? gs.bellmite.dyingT : 0, p4t: gs.bellmite ? gs.bellmite.t : -1,
                     // #9199 — the mass beyond the gate: is it awake, which verb
                     // it holds, what the rotation has turned to
                     p3beyond: gs.dobk && gs.dobk.beyond ? 1 : 0,
@@ -981,6 +1034,14 @@ export default function RType() {
                     }
                     // #2911: jump the leg-3 gate — clear the stage's dreads, roll to the lock, let the tank walk in
                     if (opts.toDobk) { gs.p1 = null; gs.p2 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1' && e.on !== 'p2'); gs.bullets.length = 0; gs.missiles.length = 0; gs.camLock = false; gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
+                    // #11116 stage 4 — the guard's fixture: same jump as toDobk;
+                    // at the cap loop the leg-3 scroll end answers with Bellmite
+                    // instead of the walker (set `loop` BEFORE this rolls). The
+                    // hp knob winds the pool for the enrage/kill laws.
+                    if (opts.toBellmite) { gs.p1 = null; gs.p2 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1' && e.on !== 'p2'); gs.bullets.length = 0; gs.missiles.length = 0; gs.camLock = false; gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
+                    if (typeof opts.bellmiteHp === 'number' && gs.bellmite) gs.bellmite.hp = opts.bellmiteHp
+                    if (opts.compilerCore && gs.compiler) { gs.compiler.top.hp = 0; gs.compiler.mid.hp = 0; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) } // #11116: the last weak point exposed — the cascade's final door (top+mid down, belly standing), for QA legs and shots
+                    if (opts.compilerLid && gs.compiler) { gs.compiler.top.lid = 'open'; gs.compiler.top.lidT = 140 } // #11116: the lid hangs open — the open IS the only door, for QA legs and shots
                     if (opts.openDobk && gs.dobk) { gs.dobk.mouth = 'open'; gs.dobk.mouthT = 10000 }
                     if (opts.noWing && gs.wing) gs.wing = null // #10195: the photo rig — the CPU wing's cover-fire shreds any planted subject; solo semantics are null-safe throughout the sim
                     if (opts.plantDobk && gs.dobk) { gs.dobk.x = gs.dobk.targetX } // #10195: the gate stands at its station at once — QA legs and shots photograph the planted fight, not the walk
@@ -989,7 +1050,19 @@ export default function RType() {
                     if (typeof opts.dobkHp === 'number' && gs.dobk) gs.dobk.hp = opts.dobkHp
                     // #7372 item 4 — the final heart's cascade, already running
                     // (the exact death state: hp 0, the 240-tick wreck stagger)
-                    if (opts.dobkDie && gs.dobk) { gs.dobk.hp = 0; gs.dobk.dyingT = 240 }
+                    // #11116 stage 4: at the cap the curtain's gate stands BEHIND
+                    // the guard — the fixture walks the chain inside one press:
+                    // the guard cascades, the heart plants on the handoff, and
+                    // the heart's own cascade takes it from there (the shell's
+                    // loop carries the rest)
+                    if (opts.dobkDie) {
+                        if (gs.dobk) { gs.dobk.hp = 0; gs.dobk.dyingT = 240 }
+                        else if (gs.bellmite) {
+                            gs.bellmite.hp = 0; gs.bellmite.dyingT = 1
+                            for (let i = 0; i < 260 && !gs.dobk; i++) step(gs, { left: false, right: false, up: false, down: false, a: false, b: false })
+                            if (gs.dobk) { gs.dobk.hp = 0; gs.dobk.dyingT = 240 }
+                        }
+                    }
                     // #9199 — the gate's last tick: the next step's dying branch
                     // hands the field over (route 1 wakes the wound beyond)
                     if (opts.killGate && gs.dobk) gs.dobk.dyingT = 1
@@ -1066,6 +1139,8 @@ export default function RType() {
                     { label: 'TO PHASE-2', run: () => { window.__rTest.setup({ toPhase2: true }); return 'the twin-core fortress looms' } },
                     { label: 'TO DOBK', run: () => { window.__rTest.setup({ toDobk: true }); return 'the bridgehead — something enormous walks in' } },
                     { label: 'ROAD GATE', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ route: 1, toDobk: true }); return "the taken road's bridgehead — the road's own gate walks in on its own flesh" } }, // #8508
+                    { label: 'TO COMPILER', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ loop: 1, route: 1, toDobk: true, inv: 999999 }); return 'the hidden road’s escalator — the stack takes the gate past loop 0' } }, // #11116: the loop’s leg-3 gate on the taken road is the Compiler, not the walker
+                    { label: 'TO BELLMITE', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ loop: 3, toBellmite: true, inv: 999999 }); return "the finale approach — the heart's guard roams the locked field" } }, // #11116 stage 4: at the cap loop the leg-3 approach is guarded, not walked
                     { label: 'TO FINALE', run: () => { window.__rTest.setup({ loop: 3, toDobk: true, dobkDie: true, inv: 999999 }); return 'the final heart stops — the curtain rises' } }, // #7372 item 4
                     { label: 'DOBK MAW', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ openDobk: true }); return 'the maw hangs open' } },
                     { label: 'DOBK WHIP', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ plantDobk: true, whipDobk: true }); return 'the tail cocks high — hover forward of the impact column and it cannot reach you' } }, // #10195

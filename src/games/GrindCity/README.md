@@ -18237,3 +18237,19 @@ scope's static checks — and grindstagesc is the end-to-end witness (DOM +
 store + crown ceremony), not the law's owner. It stays a lane-run alias:
 `npm run grindstagesc`, run before shipping any change to the stage ladder
 or the wire injection.
+
+## THE CLOCK IS NOT THE DIAL — #11233 (Jon's #7803 item 1)
+
+- **SHIPPED (#11233, this slice): every park's run clock is the Plaza's full
+  2:00.** The ladder used to descend second by second — 120/110/100 down to
+  the campus' 18 — and the clock itself was the difficulty dial. Jon answered
+  the feel call (the 70s question filed beside the plaza's SPOT LINE): every
+  park gets a full run; difficulty rides on what the cards ask, never the
+  clock. All twenty rungs in `levels.js` carry `time: 120`; `grindcheck`'s
+  levels law and stage-stamp law re-pin to *every stage is 120* (free skate
+  keeps its 5:00, junk still clamps to rung 0); the viaduct's frozen baseline
+  run re-cut in the recorder (#8294 — the slice's named run). Before/after
+  pictures from the start of the run: viaduct 0:21 → 1:59, campus 0:17 →
+  1:59 (one tick of countdown is `fmt`'s floor; the deterministic proof is
+  `state().timeLeft`, 22/18 → 120). The parks are the same parks with the
+  same cards asked harder — more area does not count.

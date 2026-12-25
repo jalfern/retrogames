@@ -120,6 +120,46 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
 
 ## Honest gaps
 
+- **No slow-motion fall (#11255 gap 1).** The original's signature beat — drop
+  from a great height and time slows so the player can steer the landing — was
+  missing: `sim.js` had no slow-fall state and every fall was instant at any
+  depth. — **SHIPPED (#11255 gap 1)**: a fall of `CFG.slowFallFrom` (3) cells
+  or more enters the slow regime — `vy` pins to `CFG.slowFallV` (1, half the
+  fast-fall cap of 2, a true 2× slow-motion) and the stick comes back for
+  left/right only: each nudge sets a persistent `vx` drift of one cell per
+  tick until landing clears it. Shallow drops stay fast and inputless; guards
+  keep the 1983 fall from the same height (`!e.isGuard`); `fallFrom` stays out
+  of `stateHash`, so solver routes, replays and receipts are untouched
+  (lodecheck 152/152, receipts identical).
+- **No climb audio (#11255 gap 2).** The runner's ladder work was the one
+  silent verb — the climbA/climbB paint cycle moved with no tick, while every
+  other voice was present (dig crack, refill pop, gold ping, unlock sweep).
+  — **SHIPPED (#11255 gap 2)**: the sim now pushes a `climb` event per
+  vertical ladder cell (stand↔climb, climb↔climb, hang→climb — five sites,
+  runner only; a guard's climb-out stays the step() clock's `climbOut`), and
+  the shell answers it with one dry 700 Hz square tick per rung — distinct
+  from the pit clamber (340 triangle) and the rope grab (520). Events stay
+  out of `stateHash`, so solver routes, replays and receipts are untouched;
+  horizontal ladder entry and air-catch-on-ladder are deliberately silent
+  (the original clicked on the climb, not the grab).
+- **Guard "sit it out" staging (#11255 gap 4).** A trapped guard was
+  furniture: the trap clock ticked in `sim.js`, but the paint stood frozen on
+  the static stand frame for the whole second and the climb-out had no beat of
+  its own — every other verb had a voice. — **SHIPPED (#11255 gap 4)**: the
+  shell now stages the wait from entity state alone (paint-time, no sim
+  change): a trapped guard rocks between stand and the grip frame on a slow
+  ~1.1 s clock (phase-offset per id, so a pair never rocks in unison), and in
+  the last 15 ticks of the clock it HOLDS the grip frame — the telegraph the
+  climb-out answers. The `climbOut` event (previously unhandled) gets a low
+  175 Hz triangle haul tick — the runner's pit clamber is 340, the rung climb
+  700, the heavier body reads lower — plus lip grit as it pulls up; the
+  attract demo gets the same grit (sound stays live-only, per `demoEvents`).
+  The body is NOT sunk into the hole: the cavity tile is exactly one cell with
+  brick beneath, so sinking would paint legs over the rock below — the dark
+  cavity already frames the body. `trapCount` was already in `stateHash`
+  (read-only here) and events stay out of the hash: lodecheck 152/152,
+  receipts identical. Gap 3 (vault variety) stays open per Jon's rule — a new
+  vault must bring a new mechanic ask, not just more cells.
 - **The pay scales now (#1959).** A depth-2 grave pays 1000, depth-3 pays
   1500, and one closing brick catching two guards pays the original's double
   (trap ladder 500/1000/3000...). **CLOSED by #1991:** THE ROPE now hunts
@@ -182,6 +222,26 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
   tap-outside-still-vault-1, and each pad's real centre opening its own
   vault with real pointer events (mutant: drop the button guard → pads 2/3
   open vault 1 and the section goes red).
+- **The FIRE face was a dead button (#11207 scout round 1).** — **SHIPPED
+  (#11207, same session)**: the pad's A/FIRE(Space) chip rendered in every
+  layout, but the 1983 vocabulary has no fire action — `doFrameSim` consumes
+  arrows only and `sim.js applyAction` is arrows-only (faithful to the
+  original), so Space sat pushed on `held` and was never read; a phone player
+  tapping FIRE got nothing, ever. The registry pad declared no `reads`, so
+  `faceLayout`'s #906 legacy default kept A alive. Fix: `reads: ['b']` on the
+  lode-runner pad entry (missilecmd precedent) — the FIRE chip is gone in
+  both orientations (leg 9: `vc:a` empty, `vc:b` DIG present and digging on
+  real CDP touch), DIG rides B unchanged, vpadcheck 1038/1038. Same gap class
+  logged OPEN on Pong in scout-log (#9014) — Lode Runner is the second.
+  Investigated and EXCLUDED the same round, for the record: the "stale
+  death-card HUD lives" claim (HUD DOM read `LIVES 2` == the card's
+  `LIVES LEFT 2` through the whole 1.1 s card — `syncHud` runs every frame off
+  the same post-decrement `gs.lives` the card reads) and the "portrait stick
+  dead" suspicion (the sim ticks in portrait, `dispatchEvent` ArrowRight moves
+  x 1→7, and a stick drag did move the player — the one observed non-move was
+  a guard death + respawn before the probe read x, the same probe blind-spot
+  class that made the mid-run WATCH seat look broken; both fresh WATCH legs
+  cleared all three vaults).
 
 ## The death card, the flash and the phone (#2067 polish)
 

@@ -155,15 +155,18 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     ok(/footer:\s*'none'/.test(block), "zelda footer over the canvas bottom band: entry must set footer: 'none' (drops the JALFERN.COM watermark + label off the playfield)")
 }
 
-// ---- 7. death is survivable (respawn contract) -----------------------------
+// ---- 7. death wakes Link at the first house, quest intact (#11212) ---------
 {
     const s = makeGame()
+    s.flags.sword = s.flags.swordTaken = true
+    s.rupees = 5; s.bombs = 3
     s.hearts = 1; s.inv = 0
     const e = s.enemies.find((x) => x.type === 'octorok')
     if (e) { e.x = s.px; e.y = s.py; step(s, {}) }
     s.dieT = 2
     for (let i = 0; i < 200; i++) step(s, {})
-    ok(s.hearts <= 0 && s.dieT >= 0 && !s.scr.startsWith('D2'), 'death runs its animation, screen survives')
+    ok(s.scr === '1,1' && s.hearts === s.maxHearts && !s.end && s.flags.swordTaken && s.rupees === 5 && s.bombs === 3,
+        'death wakes at START with hearts refilled and sword/rupees/bombs kept')
 }
 
 // ---- 8. first-time player pass (#6946) --------------------------------------
@@ -264,6 +267,146 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     const stale = Object.keys(SILENT).filter((e) => !emitted.has(e))
     ok(unaccounted.length === 0 && stale.length === 0,
         `all ${emitted.size} sim events are a decision: ${handled.size} wired, ${Object.keys(SILENT).length} silent by reason${unaccounted.length ? ` — UNACCOUNTED: ${unaccounted.join(', ')}` : ''}${stale.length ? ` — stale silent entries: ${stale.join(', ')}` : ''}`)
+}
+
+// ---- 10. no face-block: a faced rock hits Link (#11266) --------------------
+{
+    // The 1986 cabinet has no face-block for a shieldless Link — the port
+    // carries no shield item — so an octorok rock on his rail damages him
+    // even while he faces it. The old `facing` branch deleted any non-magic
+    // shot Link merely faced (a ding, no swing); these laws pin its absence
+    // so "face the shooter and wait" can never come back.
+    const s = makeGame()
+    s.flags.sword = true
+    s.enemies = [] // only the staged rock — no octorok interference
+    s.inv = 0
+    s.dir = 'left' // facing the incoming rock (vx > 0 on Link's rail)
+    const hearts0 = s.hearts
+    s.shots = [{ kind: 'rock', x: s.px + 8 - 20, y: s.py + 10, vx: 1.2, vy: 0, big: false }]
+    let evs = []
+    for (let i = 0; i < 40 && s.shots.length; i++) evs = evs.concat(step(s, {}))
+    ok(s.shots.length === 0, 'the faced rock reaches Link (it was not deleted mid-rail)')
+    ok(s.hearts === hearts0 - 1 && s.ledger.dmgTaken === 1, 'the rock hits: one small-damage hurt, no face-block')
+    ok(evs.some((e) => e.e === 'hurt') && !evs.some((e) => e.e === 'ding'), 'the hit is heard; the ding is gone with the facing branch')
+    ok(s.ledger.blocked === 0, 'the blocked ledger stays empty — nothing face-blocks anymore')
+}
+
+// ---- 11. no rupee is buried in a tree (#11270) -------------------------------
+{
+    // WEST FOREST used to author its rupee at tile (2,2) — a '#' (tree):
+    // unreachable on foot, the orphan the honest-gap list called "a rupee
+    // buried in a tree". It now lives at (3,3), the open tile beside the
+    // tree. These laws pin the new home, the impossibility of the old one
+    // (so the orphan cannot come back silently), and that the new home is
+    // walkable from the screen's own exits — reachable on foot.
+    const scr = SCREENS['0,1']
+    const rupees = scr.enemies.filter((e) => e.type === 'rupee')
+    ok(rupees.length === 1 && rupees[0].x === 3 && rupees[0].y === 3,
+        'WEST FOREST authors exactly one rupee, at the open tile (3,3)')
+    ok(isWall(scr.rows[2][2], scr.kind), 'the old home (2,2) is still a tree — the orphan cannot come back')
+    ok(!isWall(scr.rows[3][3], scr.kind), 'the new home (3,3) is floor')
+    // reachable on foot: flood from the rupee's tile to any of the screen's exits
+    const seen = new Set(['3,3'])
+    const q = [[3, 3]]
+    while (q.length) {
+        const [c, r] = q.shift()
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nc = c + dx, nr = r + dy
+            if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS || seen.has(nc + ',' + nr) || isWall(scr.rows[nr][nc], scr.kind)) continue
+            seen.add(nc + ',' + nr); q.push([nc, nr])
+        }
+    }
+    // the screen's own edges: up cols [7,13] (row 0), down col [6,6] (row 10),
+    // right rows [3,7] (col 15) — reaching any exit proves the tile is walkable
+    const exits = ['0,7', '0,13', '10,6', '15,3', '15,7']
+    ok(exits.some((e) => seen.has(e)), 'the rupee tile is walkable from the screen exits — reachable on foot')
+}
+
+// ---- 12. the key door: carry, turn, annex (#11282) ---------------------------
+{
+    // (a) the map side: D1 declares the west L door, the annex exists behind it,
+    //     and the planner's wall law still says L is a wall (the proven route
+    //     never enters D1W — the annex is optional content, not the spine).
+    const d1 = screenOf('D1')
+    ok(!!d1.west && d1.west.to === 'D1W' && d1.west.key === true, 'D1 declares a west key door to D1W')
+    ok(d1.rows[4][0] === 'L' && d1.rows[5][0] === 'L', "D1's west wall carries the L tiles on rows 4-5")
+    const d1w = screenOf('D1W')
+    ok(!!d1w && !!d1w.east && d1w.east.to === 'D1', 'D1W exists and declares the east door home')
+    ok(GRAPH.some((e) => e.from === 'D1' && e.dir === 'west' && e.to === 'D1W' && e.lock === 'key'), 'GRAPH carries the key lock on D1 -> D1W')
+    ok(isWall('L', 'dungeon'), "L is still a wall to the planner's BFS — the win proof cannot wander into the annex")
+    ok(d1w.rows.length === ROWS && d1w.rows.every((r) => r.length === COLS), 'D1W is a full 16x11 screen')
+    ok(!isWall(d1w.rows[4][1], 'dungeon') && !isWall(d1w.rows[5][1], 'dungeon'), 'the D1W landing column (1, 4..5) is walkable')
+    {
+        // the annex floor connects the landing column to the east door on foot
+        const seen = new Set(['1,4']); const q = [[1, 4]]
+        while (q.length) {
+            const [c, r] = q.shift()
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const nc = c + dx, nr = r + dy
+                if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS || seen.has(nc + ',' + nr) || isWall(d1w.rows[nr][nc], 'dungeon')) continue
+                seen.add(nc + ',' + nr); q.push([nc, nr])
+            }
+        }
+        ok(seen.has('15,4') || seen.has('15,5'), 'D1W connects its landing column to the east door on foot')
+    }
+
+    // enter a room the way the wipe does — real cast, real pots, real items
+    const goto = (s, id, c, r) => { s.trans = { t: 0, kind: 'wipe', to: id, c, r, dir: 'up' }; for (let i = 0; i < 40; i++) step(s, {}) }
+
+    // (b) without a key the door holds: walking into the L is a wall walk.
+    const s1 = makeGame()
+    goto(s1, 'D1', 6, 6)
+    ok(s1.scr === 'D1', 'the wipe lands in D1 with its authored cast')
+    s1.inv = 9999; s1.px = 16; s1.py = 64; s1.keys = 0; s1.flags.keyDoor = false
+    for (let i = 0; i < 90; i++) { step(s1, { l: true }); s1.enemies.length = 0; s1.shots.length = 0 }
+    ok(s1.scr === 'D1' && !s1.flags.keyDoor, 'without a key the west L door holds Link — no wipe, no flag')
+
+    // (c) the scripted slay: the D1 moblin carries the key (fixed drop table —
+    //     the 1986 cabinet's dungeon enemies held the keys, not the pots).
+    const s2 = makeGame()
+    goto(s2, 'D1', 6, 6)
+    s2.flags.sword = true
+    let dropped = false
+    for (let i = 0; i < 900 && !dropped; i++) {
+        const mob = s2.enemies.find((e) => e.type === 'moblin')
+        if (!mob) break // gone: the drop should now be in items
+        s2.inv = 9999 // no knockback — the swing arc is the experiment
+        s2.px = mob.x + 18; s2.py = mob.y; s2.dir = 'left'
+        step(s2, i % 14 === 0 ? { a: true } : {})
+        dropped = s2.items.some((it) => it.kind === 'key')
+    }
+    ok(dropped, 'the slain moblin drops the key where it fell')
+
+    // (d) pickup: the key joins the purse, and the sim says so out loud.
+    const keyIt = s2.items.find((it) => it.kind === 'key')
+    s2.px = keyIt.x; s2.py = keyIt.y
+    let evs = []
+    for (let i = 0; i < 6; i++) evs = evs.concat(step(s2, {}))
+    ok(s2.keys === 1 && evs.some((e) => e.e === 'key'), 'walking over the key: purse +1, and the pickup is audible')
+
+    // (e) the turn: one key is consumed, the flag is set, the annex opens.
+    s2.px = 16; s2.py = 64; s2.dir = 'left'
+    evs = []
+    for (let i = 0; i < 90 && s2.scr === 'D1' && !s2.trans; i++) { evs = evs.concat(step(s2, { l: true })); s2.enemies.length = 0; s2.shots.length = 0 }
+    ok(s2.flags.keyDoor === true && s2.keys === 0 && evs.some((e) => e.e === 'keyuse'), 'the key turns: keyuse fired, purse -1, flags.keyDoor set')
+    for (let i = 0; i < 40; i++) step(s2, {})
+    ok(s2.scr === 'D1W', 'the door opens into the annex (D1W)')
+
+    // (f) permanence — the 1986 cabinet does not re-lock. East home, then west
+    //     again on an empty purse: the door stands open and does not fire twice.
+    s2.px = 224; s2.py = 64; s2.dir = 'right'
+    for (let i = 0; i < 60 && s2.scr === 'D1W' && !s2.trans; i++) { step(s2, { r: true }); s2.enemies.length = 0 }
+    for (let i = 0; i < 40; i++) step(s2, {})
+    ok(s2.scr === 'D1', 'the east door carries Link back to D1')
+    s2.keys = 0; s2.inv = 9999
+    evs = []
+    for (let i = 0; i < 400 && s2.scr === 'D1' && !s2.trans; i++) { evs = evs.concat(step(s2, { l: true })); s2.enemies.length = 0; s2.shots.length = 0 }
+    for (let i = 0; i < 40; i++) step(s2, {})
+    ok(s2.scr === 'D1W' && !evs.some((e) => e.e === 'keyuse'), 'the key door stays open on an empty purse — and never fires keyuse again')
+
+    // (g) the renderer consumes the drop — the source pin §9(c) uses for sound.
+    const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'index.jsx'), 'utf8')
+    ok(idxSrc.includes("it.kind === 'key'"), 'drawItem has a key branch — the drop is visible, not silent')
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

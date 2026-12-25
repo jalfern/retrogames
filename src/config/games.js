@@ -602,7 +602,10 @@ export const GAMES = [
         // painted semi-transparent over it in both attract and play, so the
         // entry opts the footer out (Frogger #3436 precedent).
         footer: 'none',
-        pad: { layout: 'stick', buttons: [{ label: 'DIG', code: 'ArrowDown' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        // #11207 scout: the game hears arrows only — the 1983 vocabulary has no
+        // fire action — so reads: ['b'] hides the legacy FIRE face (#906 law: the
+        // pad shows only the verbs the game hears). DIG rides B, unchanged.
+        pad: { layout: 'stick', reads: ['b'], buttons: [{ label: 'DIG', code: 'ArrowDown' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         genre: 'platform',
         added: '2026-10-11',
@@ -622,7 +625,7 @@ export const GAMES = [
         label: 'WWI DOGFIGHT',
         theme: 'dark',
         description: 'A fixed-wing scout over the line: altitude is ammunition and speed is the coin you pay it in. The energy model is the game — thrust minus drag minus gravity along the flight path; bank to turn (there is no rudder miracle), and below the ASI\u2019s white arc the wing quits and the nose drops itself. The synchronized Vickers is belt-fed and finite, tracers drop at 400 m/s, and the autopilot that scripts the attract demo only fires rounds its own bullet integrator PROVES will arrive. Two patrols, one honest sky: a Node harness pins trim to the closed form, the stall contract, the zoom ledger, the round count every tick, and re-fights both patrols with 20 fewer rounds and 40 fewer metres of altitude (the slack rule) \u2014 and wins anyway.',
-        controls: ['\u2191/\u2193: pull and push (pulling spends AIRSPEED to buy ALTITUDE \u2014 watch the ASI)', '\u2190/\u2192: bank the wings \u2014 the bank turns you; tighter and slower turns bite harder', 'SPACE: fire the synchronized Vickers \u2014 lead the bandit, the tracers drop', 'Q/E (or the TH button): throttle. Full throttle is not always the fast way home', 'Below the stall arc the nose falls by itself \u2014 push over before the deck does it for you', WATCH_HELP + ' — the autopilot that scripts the attract demo flies it for real', '?: pause and read the instruments']
+        controls: ['\u2191/\u2193: pull and push (pulling spends AIRSPEED to buy ALTITUDE \u2014 watch the ASI)', '\u2190/\u2192: bank the wings \u2014 the bank turns you; tighter and slower turns bite harder', 'SPACE: fire the synchronized Vickers \u2014 lead the bandit, the tracers drop', 'Q/E: throttle up/down — on the phone pad TH raises and the LO button lowers. Full throttle is not always the fast way home', 'Below the stall arc the nose falls by itself \u2014 push over before the deck does it for you', WATCH_HELP + ' — the autopilot that scripts the attract demo flies it for real', '?: pause and read the instruments']
     },
     {
         path: '/paperboy',

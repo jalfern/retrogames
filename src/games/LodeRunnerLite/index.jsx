@@ -227,6 +227,21 @@ const LodeRunnerLiteGame = () => {
                     if (gs.lives > 0 && !gs.end) deathBeat = { why: 'BURIED!', lives: gs.lives, t0: performance.now() }   // #2067
                 }
                 else if (e.type === 'pitClimb') audioController.playTone(340, 0.05, 'triangle', 0.05)
+                // #11255 gap 2 — the rung tick: the original clicked away as the
+                // runner climbed. One dry 700 Hz square per cell (the sim emits
+                // per vertical ladder move, ~7/s at held pace); distinct from
+                // the pit clamber (340 triangle) and the rope grab (520).
+                else if (e.type === 'climb') audioController.playTone(700, 0.03, 'square', 0.045)
+                // #11255 gap 4 — the guard's climb-out gets its own beat: a low
+                // 175 Hz triangle haul tick (the runner's pit clamber is 340,
+                // the rung climb 700 — the heavier body reads lower), plus grit
+                // at the lip as it pulls itself up out of the hole.
+                else if (e.type === 'climbOut') {
+                    audioController.playTone(175, 0.05, 'triangle', 0.05)
+                    const gsrc = screenRef.current === 'attract' && demoG ? demoG : gs
+                    const gd = gsrc.guards.find((q) => q.id === e.id)
+                    if (gd) spawnDust(gd.x, gd.y + 1, 3, 'impact')
+                }
                 else if (e.type === 'win') audioController.playSweep(400, 1600, 0.9, 'square', 0.09)
                 else if (e.type === 'die') audioController.playSweep(300, 40, 1.1, 'sawtooth', 0.1)
             }
@@ -327,6 +342,12 @@ const LodeRunnerLiteGame = () => {
                     spawnDust(e.x, e.y, 5, 'impact')
                 }
                 else if (e.type === 'refillDeath' && demoG) doomed = { x: e.x, y: e.y, t0: performance.now() }
+                else if (e.type === 'climbOut' && demoG) {
+                    // the demo's guard hauls out with the same lip grit — the
+                    // fidget/telegraph frames ride frameOf, sound stays live-only
+                    const gd = demoG.guards.find((q) => q.id === e.id)
+                    if (gd) spawnDust(gd.x, gd.y + 1, 3, 'impact')
+                }
             }
             evts.length = 0
         }
@@ -411,6 +432,17 @@ const LodeRunnerLiteGame = () => {
         // real paint time — a cosmetic, never sim state.
         const frameOf = (set, e, now) => {
             if (e.onLip && e.mode === 'stand') return now % 160 < 80 ? set.climbA : set.climbB   // #2004 lip cling
+            // #11255 gap 4 — the sit-it-out is not furniture: a guard trapped
+            // in a hole rocks between stand and the grip frame on a slow ~1.1 s
+            // clock (the lip cling's 160 ms cycle is 7x faster — this reads as
+            // waiting, not working), phase-offset per id so a pair never rocks
+            // in unison. In the last 15 ticks of the trap clock it HOLDS the
+            // grip frame — the telegraph the climb-out beat answers.
+            if (e.isGuard && e.mode === 'stand' && e.trapCount > 0) {
+                if (e.trapCount >= CFG.guardTrap - 15) return set.climbA
+                const ph = (e.id * 367) % 1100
+                return (now + ph) % 1100 < 550 ? set.stand : set.climbA
+            }
             if (e.mode === 'hang') return set.hang
             if (e.mode === 'air') return set.fall
             if (e.mode === 'climb') return now % 160 < 80 ? set.climbA : set.climbB

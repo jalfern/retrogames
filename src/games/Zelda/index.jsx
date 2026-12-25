@@ -136,7 +136,7 @@ const NES = {
     S: ['#783818', '#a04040'], T: ['#887050', '#584028'],
 }
 
-function drawTile(ctx, ch, x, y, kind, t, c, r, scr) {
+function drawTile(ctx, ch, x, y, kind, t, c, r, scr, g) {
     const over = kind === 'over'
     const bg = over ? GRASS : (kind === 'shop' ? '#382008' : DK_BG)
     ctx.fillStyle = bg
@@ -186,6 +186,17 @@ function drawTile(ctx, ch, x, y, kind, t, c, r, scr) {
     }
     const wc = tileColor(ch, kind, t, c, r)
     if (wc) { ctx.fillStyle = wc; ctx.fillRect(x, y, TILE, TILE) }
+    // #11282: the locked door — the legend's L tile, at last a door. Closed:
+    // the same wood as a D door with a keyhole under the knob (the 1986
+    // cabinet's locked doors read as doors, not walls). Open: nothing — the
+    // open doorway shows the floor, like every other door in the dungeon.
+    if (ch === 'L' && !(g && g.flags.keyDoor)) {
+        ctx.fillStyle = '#783818'; ctx.fillRect(x, y, TILE, TILE)
+        ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 3, 12, 13)
+        ctx.fillStyle = '#f8d878'; ctx.fillRect(x + 7, y + 7, 2, 2)
+        ctx.fillStyle = '#f8d878'; ctx.fillRect(x + 7, y + 10, 2, 1)
+        ctx.fillStyle = '#000'; ctx.fillRect(x + 7, y + 11, 2, 2)
+    }
     // #6946: the old man's tile — 'K' had no entry anywhere, so the cave
     // spoken to a vacancy. He stands here (robe, hood, beard) between two
     // flickering flames; the sword itself is drawn in drawScene (it leaves
@@ -494,10 +505,25 @@ const CONTAINER_ITEM = [
     'OSSSSSSSSSSSSO',
     '.OOOOOOOOOOOO.',
 ]
+// #11282: the key — a ringed bow with a hole, a two-pixel shaft and two
+// teeth, gold on the dungeon's dark wood. Original map, code-generated; the
+// hole is the difference between a key and a gold brick at 8px.
+const KEY_ITEM = [
+    '.OOOO...',
+    'OG..GO..',
+    'OG..GO..',
+    '.OOOO...',
+    '..OG....',
+    '..OG....',
+    '..OGGG..',
+    '..OG....',
+    '..OGGG..',
+]
 const ITEM_PAL = {
     heart: { O: '#500000', X: '#f80000', R: '#a00000', H: '#f8b8b8' },
     rupee: { O: '#004000', G: '#00d800', L: '#78f878', D: '#007800', W: '#f8f8f8' },
     container: { O: '#402000', G: '#f8d800', S: '#a85000', I: '#000000', X: '#f80000', R: '#a00000', H: '#f8b8b8' },
+    key: { O: '#402000', G: '#f8d800' }, // #11282
 }
 function drawMap(ctx, map, x, y, pal) {
     for (let r = 0; r < map.length; r++) for (let c = 0; c < map[r].length; c++) {
@@ -510,6 +536,7 @@ function drawItem(ctx, it, t) {
     if (it.kind === 'heart') drawMap(ctx, HEART_ITEM, x + 3, y + 3, ITEM_PAL.heart)
     else if (it.kind === 'rupee') drawMap(ctx, GEM_ITEM, x + 3, y + 3, ITEM_PAL.rupee)
     else if (it.kind === 'container') drawMap(ctx, CONTAINER_ITEM, x + 1, y, { ...ITEM_PAL.container, W: (t >> 5) % 2 ? '#f8f8f8' : '#f8d800' })
+    else if (it.kind === 'key') drawMap(ctx, KEY_ITEM, x + 4, y + 3, ITEM_PAL.key) // #11282
 }
 
 function drawShot(ctx, q) {
@@ -699,9 +726,12 @@ export default function Zelda() {
                 if (ev.e === 'swing') audioController.playSweep(880, 1600, 0.06, 'square', 0.05)
                 if (ev.e === 'empty') audioController.playTone(150, 0.05, 'square', 0.05) // #6946: dull thud — A is heard even before the sword
                 if (ev.e === 'hurt') audioController.playSweep(300, 90, 0.25, 'sawtooth', 0.1)
+                if (ev.e === 'wake') audioController.playSweep(392, 784, 0.35, 'triangle', 0.08) // #11212: wake-at-home chime — death is a setback, not the end
                 if (ev.e === 'kill') audioController.playNoise(0.1, 0.12)
                 if (ev.e === 'rupee') audioController.playTone(1320, 0.06, 'square', 0.08)
                 if (ev.e === 'heart') audioController.playSweep(660, 990, 0.1, 'square', 0.08)
+                if (ev.e === 'key') audioController.playSweep(660, 1320, 0.12, 'square', 0.08) // #11282: the key joins the purse — brighter than a rupee, it is progress
+                if (ev.e === 'keyuse') audioController.playTone(1568, 0.06, 'square', 0.07) // #11282: the lock turns — a bright click, then the door is history
                 if (ev.e === 'secret' || ev.e === 'boom') audioController.playNoise(0.35, 0.2)
                 if (ev.e === 'ding') audioController.playTone(1760, 0.04, 'triangle', 0.08)
                 if (ev.e === 'give') audioController.playSweep(523, 1046, 0.3, 'square', 0.09)
@@ -764,7 +794,7 @@ export default function Zelda() {
             const scr = screenOf(g.scr)
             c.save(); c.translate(0, HUD) // #3132: scene renders under the top HUD band
             for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-                drawTile(c, scr.rows[r][cc], cc * TILE, r * TILE, scr.kind, t, cc, r, scr)
+                drawTile(c, scr.rows[r][cc], cc * TILE, r * TILE, scr.kind, t, cc, r, scr, g)
             }
             if (scr.blocksState !== false) { for (const b of g.blocks) { c.fillStyle = '#885030'; c.fillRect(b.c * TILE + 1, b.r * TILE + 1, 14, 14); c.fillStyle = '#583018'; c.fillRect(b.c * TILE + 4, b.r * TILE + 4, 8, 8) } }
             for (const p of g.pots) if (!p.smashed) { c.fillStyle = '#c86818'; c.fillRect(p.c * TILE + 3, p.r * TILE + 2, 10, 13); c.fillStyle = '#783808'; c.fillRect(p.c * TILE + 5, p.r * TILE + 4, 6, 3) }
@@ -865,7 +895,7 @@ export default function Zelda() {
         window.__zeldaTest = { game: () => gameRef.current, screen: () => stateRef.current.screen, paused: () => pausedRef.current, keys, press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 120) } }
         window.__zeldaTest.watching = () => watchingRef.current // #1637 WATCH probes
         window.__zeldaTest.watchSfx = watchSfxLog
-        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) })
+        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe
         // #1473: production-safe feedback state, every build. Zelda's sim (sim.js/
         // world.js) is audited zero-Math.random — every screen, enemy script and
         // drop is authored in tables, so there is no per-run seed to report. The

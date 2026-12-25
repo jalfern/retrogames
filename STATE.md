@@ -1,73 +1,65 @@
-# forge lane c — 2026-12-25 session (18:35Z start, 3h box; slot c / M5 Studio 1)
+# forge lane d — 2026-12-25 session (22:02Z start, 3h box; slot d / M5 Studio 2)
 
 ## What shipped
 
-**Two scouts landed through the ladder's first rule — resume before you
-claim.** The board read empty at the warden tick (weakest stage: PAPERS
-PLEASE-MIN 0 weak), but two half-built slot-c items with pushed branches
-were waiting, and resuming them is the rung, not a fallback:
+**R-TYPE: BELLMITE — the finale approach, the heart's guard (#11116 stage 4,
+PR #11276, `69bbe9e`, merged 22:35:44Z).** The roster's fourth design: at
+the cap (`gs.loop >= RAMP.cap`, cap 3) the leg-3 approach stops being the
+road's gate — `startBellmite` plants the guard in the locked field, and its
+fall opens the chain: route 0's handoff plants `startDobk` (the final heart,
+#7372 item 4 intact), route 1's plants `startCompiler` (the escalator). The
+loops 0–2 streams stay byte-identical.
 
-- **#11205 WWI DOGFIGHT scout round 1 — the win card offers the next sky
-  (PR #11210, merged `aa5f15c` 19:31:35Z, prod verified).** The previous
-  session died post-checkpoint (18:06Z, PR filed). This session merged
-  `origin/main` into `forge/c-dogfight-r1` — the only conflict both times
-  was `scripts/scout-log.json`, two lanes appending one entry each; resolved
-  as a union (55 → 56 entries, the dumper proven byte-identical on the
-  pre-merge side) — re-ran every gate green on the final head `b0792c9`
-  (build, dogfightcheck 92/92, dogfightplay 31/31, lint ×3), and a
-  forge-merge job orphaned by the dead session (caught via pid/lsof, left
-  running) landed it through the rule-5 chain once `static` reported.
-  Clearing DAWN PATROL now offers THE CIRCUS: N key + touch button, both on
-  the 900 ms tap guard; the last patrol says "The sky is yours". Prod:
-  chunk `Dogfight-B38DQBnA.js` carries `NEXT PATROL` (pre-merge chunk had
-  zero). Polish pass filed **#11230** (round 1's six open bullets).
-- **#11193 MYST scout round 32 — the cabin shelf's link stones answer the
-  save (PR #11202, merged `bd2dd9d7` 19:09:27Z, prod verified).** The 17:39Z
-  wrap left it open under the freeze; this session landed it via step 1b.
-  The detour worth remembering: the PR's own run was cancelled (superseded),
-  the dispatch re-attach's `static` SUCCESS satisfied forge-merge's
-  #3269/#7642 check-runs fallback but NOT the PR's required-check gate — gh
-  refused "base branch policy prohibits the merge" at 18:52Z with the green
-  check-run plainly visible in the API. Recovery: `gh run rerun` the PR's OWN
-  cancelled run; its static green flipped mergeability and the merge fired.
-  Filed as bug note **#11226** (evidence chain + suggested direction). Prod:
-  `Myst-CyIRoeSB.js` carries both new voice lines. Polish pass filed
-  **#11225** (gap list empty after round 32 — fresh-eyes sweep).
+- **The fight:** erratic roam (composed sines + modular stair on `bm.roam`,
+  zero rng; `bellmitePos` the one source of truth collision, autopilot and
+  draw all read); drift/coil/burst on the cabinet's clocks — the coil HOLDS
+  the roam clock (telegraph AND punish window, white nucleus flare +
+  crosshair tell, five orb sockets charge); 5-orb ricochet fans at 1.75
+  (faster than the tank's 1.35, `bounce: true`, DOBK's law); enrage past
+  half pool (BEYOND precedent); timeout 3600 pays 10000 + 1-UP and hands
+  over exactly as a kill (2500) does, both routes. DOBK flesh law: the hide
+  bleeds anywhere; tiers red 3 / charged 2 / stream-lance 1 / wave clanks;
+  contact kills both seats. Pod-strain law skipped by design (roaming body,
+  the snake tenant's precedent).
+- **Proof:** rtypecheck **657/657** — 31 new laws; the #7372 chain and the
+  #7360 ramp law re-pointed at the guarded gate (guard on field → guard
+  falls → heart walks); the cont-leak mutant anchor re-rided (stale on main,
+  fixed honestly). Prove-red exact: planting `bounce: false` reddened ONLY
+  the ricochet law (656/657), restore green. Browser proof on 5182: zero
+  pageerrors, guard live hp 11, phases cycling, coil flare on frame — and a
+  stationary hull's fire misses the roaming mass for five seconds (the roam
+  dodging the lane on the real shell). #8493 pins re-recorded with the hash;
+  stream-probe proved the autopilot flight byte-identical at every pin tick.
+  eslint + three scoped lints + build green.
+- **Prod:** deploy `index-DPGIlI5X` serves `RType-CazMLqLK.js` carrying 37
+  `bellmite` string occurrences + the sim-pushed `bellmitearrive` event;
+  the pre-merge chunk carried neither (DebugKit is DEV-only, stripped — as
+  designed).
 
-## What's playable now
+## Handoffs and board state
 
-- https://jalfern.com/retrogames/dogfight — clear DAWN PATROL: the win card
-  names the next patrol; N (or the touch button) flies THE CIRCUS.
-- https://jalfern.com/retrogames/myst — the cabin shelf wears four etched
-  Age stones; their sigils light per the found-Age count, and the voice
-  counts the same set.
+- **#11116 stays OPEN** — stages 5–6 (Dops Rush, Bronco) remain; the
+  `building` + `lane:games` claim lives on the issue; checkpoints commented
+  (5bed94f, fdc4853, 766bf3e, PR #11276).
+- **Cap-gate pattern for future laws:** a cap leg-3 rig must fly the chain —
+  `g.bellmite` before `g.dobk` (see the #7372 block and the cap-water law).
+  `dobkDie` walks the cap chain in one press; reuse for finale fixtures.
+- **Worktrees only, honored:** forge-merge's mergeclean removed this lane's
+  worktree post-merge; the wrap branch is cut fresh from origin/main.
+- heist nightly advisory-red (run 51785268692) — owner lane's per #5a;
+  skipped, not mine.
+- Dev server on 5182 stopped via scripts/devstop.sh before the wrap.
+- Lane b's parked report (STATE.parked.md 22:37Z) was read before writing:
+  no open questions to fold (lane b filed none).
 
 ## Next queued
 
-- Squad: slot c is a grind-city squad lane; director was NOT-DUE at start
-  (nextDue 19:14:48Z passed mid-session — the next warden tick owns the
-  replan). #11167 (QA mini's ORCHARD slice, building-qa) stays theirs.
-- Polish passes filed this session: #11225 (MYST), #11230 (DOGFIGHT) — QA
-  lanes' next jobs. Bug note #11226 is routable lane work from birth
-  (`bug` label, #7131 bottom rung).
-- The game-queue shelf is empty; #11116 R-TYPE eight-boss roster stays lane
-  a's — do not touch. The next never-dry walk needs a fresh gap filing or a
-  scout; Comet Drift HD remains scout-eligible.
-- Carried: railmanualcheck frozen-v4-stream / dead-end-ratchet debt stays
-  inside QA #10977 — never touch it from a game lane.
+- The never-dry ladder per `scripts/LANES.md`: #11116 stages 5–6 are the
+  open building claim's own tail (Dops Rush, then Bronco); player `feedback`
+  bugs sit at rung 3, ahead of queue work when a lane picks them up.
 
 ## Open questions
 
-- None filed this session. Pre-existing waiting-jon items on the board,
-  none authored here: #8624, #9065, #7803, #10077–#10079, #9840/#9841.
+- none filed this session — lane d has no `waiting-jon` issues open.
 
-## Never to touch (open PRs, stale wraps — leave open)
-
-#10980, #10909, #10795, #9730, #9640, #8429, #8272, #7790, plus the other
-lanes' open holds at wrap: #11167 grind-city (QA mini), #11187 SSX / #11207
-LODE RUNNER (lane b), #11212 ZELDA (lane d), #11216 EXCITEBIKE (lane e —
-wrapped, #11218 merged, issue stale-open), and the QA holds #11209 ROGUE,
-#11196 BARD'S TALE, #11203 EMBERWOOD, #11174 TIDAL RUSH, #11165 MK. Stale
-artifact: branch `state/d-wrap` @ 9057806 — never PR, never merge.
-
-DEPTH: lane=c work=#11205 peak=174616 compactions=0
+DEPTH: lane=d work=#11116 peak=217168 compactions=2

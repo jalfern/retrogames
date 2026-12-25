@@ -171,14 +171,16 @@ way from where the deflection already aims.
   says the sky is yours and promises nothing behind it. `dogfightplay` flies
   both patrols through synchronous `drive()` chunks and pins the card, the
   button and the N key — red-proved by hand on the unguarded build.
-- **The phone has no throttle-DOWN.** The pad declares one throttle verb
-  (TH = KeyE); Q lives on the keyboard only, and the marquee even teaches
-  "Q/E THROTTLE". A phone pilot is therefore locked at ≥ 0.85 throttle for
-  the whole sortie — the energy-lean half of "throttle is a weapon" (pay km/h
-  to buy degrees in a hard turn) is unreachable on the platform the pad
-  exists for. Measured on the real pad at 390×844: holding TH walks the lever
-  0.85 → 1.0 and nothing walks it back; no padtype's default face carries a
-  KeyQ chip.
+- **CLOSED (#11235 gap 1, QA lane gpu3090, 2026-12-25): the phone pad
+  carries throttle-DOWN.** The pad declared one throttle verb (TH = KeyE)
+  and Q lived on the keyboard only, so a phone pilot was locked at ≥ 0.85
+  for the whole sortie — the energy-lean half of "throttle is a weapon"
+  was unreachable on the platform the pad exists for. The fix is the
+  house shape R-Type set: a `thirdAction={{ label: 'LO', code: 'KeyQ' }}`
+  chip beside the fire zone dispatches the same `KeyboardEvent` a real Q
+  key would, so the lever walks 0.85 → 0 the same way TH walks it up.
+  KeyQ is free in Dogfight (only the lever reads it) and `isTakeoverKey`
+  accepts it, so the chip honestly takes the yoke back from WATCH.
 - **At phone portrait the HUD's right column clips.** At 390×844 the dials,
   the belt panel and the mission/TGT chip row overflow the width: the mission
   chip (which patrol you are on) and the TGT/hp chip land under the WATCH
@@ -190,10 +192,17 @@ way from where the deflection already aims.
   pitch +1.09 up, +35 m, and the wings level on release). SSX's stickWell
   opt-in (#894) is the house answer for a palette that hides the pad;
   DOGFIGHT's bright dawn hides it too.
-- **FUEL is a number with no alarm.** The countdown ticks in the corner and
-  the only warning is the number shrinking; "OUT OF FUEL — the patrol went
-  home without you" arrives with no amber, blink or call in the last thirty
-  seconds. A player locked in a turning merge is not watching the corner.
+- **~~FUEL is a number with no alarm~~ — CLOSED (#11230 bullet 4, QA studio
+  2026-12-25): the tank now calls.** The clock goes amber at T-30 with a
+  two-tone call ("30 SECONDS OF FUEL — HOME OR DOWN HIM") and red-blinking at
+  T-10 with an urgent one ("FUEL CRITICAL — FINISH IT NOW"), each exactly
+  once per sortie — the sim pushes the `fuelow` event at the real seconds
+  threshold, so the call lands with time to act, not with the number already
+  at zero. `dogfightcheck`'s FUEL section flies a sortie to fuel dry and
+  pins both call ticks to the second (`(clock − 30)·30`, `(clock − 10)·30`):
+  a ticks-vs-seconds mixup once made the "T-30" call fire with one second
+  left, and only the tick pin catches that as a failure. Verified in the
+  browser at 1280×720 — amber 30 and red-blinking 10, toasts as above.
 - **The scout's own airframe never shows its wounds.** A bandit at one wound
   trails smoke; the player's story is four HUD crosses, a hit flash and a
   toast. A pilot flying a burning wing sees a pristine plane — the world

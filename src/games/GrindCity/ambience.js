@@ -2030,11 +2030,13 @@ const AMPH_ANCHORS = [
     // the entry banners — flanking the stage's corners at the seam
     { kind: 'sign', x: 433.2, z: -13 },
     { kind: 'sign', x: 433.2, z: 13 },
-    // the spectators — the crowd at the stage wings, past the rail's ends
+    // the spectators — the crowd at the stage wings, past the rail's ends.
+    // The south stand steps west off the podium's first slab (#11231 — the
+    // line is ridden ground now, the kit law keeps the anchors off it).
     { kind: 'stand', x: 438, z: -16 },
     { kind: 'stand', x: 438, z: 16 },
     { kind: 'stand', x: 441.5, z: -20 },
-    { kind: 'stand', x: 441.5, z: 20 },
+    { kind: 'stand', x: 439.5, z: 20 },
 ]
 export const AMPH_KIT = AMPH_ANCHORS.map((a, i) => ({
     ...a,

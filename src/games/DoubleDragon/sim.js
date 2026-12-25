@@ -764,7 +764,7 @@ export function makeGame(seed = 1, opts = {}) {
 // street a trained hand walks, not a wall.
 export const loopSpeedMul = (gs) => 1 + CFG.loopSpeed.mul * Math.min(gs && gs.loop ? gs.loop : 0, CFG.loopSpeed.cap)
 
-function spawnEnemy(gs, kind, side, stick) {
+export function spawnEnemy(gs, kind, side, stick) {
     const def = ENEMY_DEF[kind]
     const e = {
         id: gs.nextId++, kind,
@@ -1026,12 +1026,21 @@ function throwCarton(gs, p) {
 // a graze is a slice and a direct stand is lethal — the cabinet's rule,
 // not a mercy.
 function dynamiteBlast(gs, pr) {
+    // #11260: the blast drops the row one body after another, ranked from the
+    // powder outward — the same stagger the spin rides (negative stateT = the
+    // fall has not started; the art draws him reeling until his tick comes).
+    const victims = []
     for (const e of gs.enemies) {
         if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
         if (Math.abs(pr.x - e.x) <= CFG.dynamite.blast && Math.abs(pr.y - e.y) <= CFG.dynamite.blastDepth) {
-            hurtEnemy(gs, e, CFG.dynamite.dmg, true, undefined, pr.side, 'dynamite')
+            victims.push([Math.abs(pr.x - e.x), e.id, e])
         }
     }
+    victims.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    victims.forEach(([dx, id, e], rank) => {
+        hurtEnemy(gs, e, CFG.dynamite.dmg, true, undefined, pr.side, 'dynamite')
+        if (rank > 0 && e.state === 'down') { e.stateT = -2 * rank; e.wob = 4 }
+    })
     for (const f of activeFighters(gs)) {
         if (Math.abs(pr.x - f.x) <= CFG.dynamite.blast && Math.abs(pr.y - f.y) <= CFG.dynamite.blastDepth) {
             hitSeat(gs, f, CFG.dynamite.dmg)
@@ -1590,6 +1599,17 @@ function applyHeadbutt(gs, p) {
 }
 
 function applySpin(gs, p) {
+    // #11260: the row is mown down, not dropped as one blob. The sweep takes
+    // every man in the ring on the same tick, but the falls are ranked from
+    // the dragon outward: the nearest goes down at once, each body after him
+    // hangs a two-tick stagger behind (negative stateT = the fall has not
+    // started; the art draws him reeling until his tick comes). stateT is
+    // juice and never hashed, the hang rides inside the down case's own
+    // count-up and ends when stateT reaches 0 — total time on the ground is
+    // downTime plus the hang, the settled law untouched. A kill in the sweep
+    // rides killEnemy's dying tumble whole (the guard below only staggers a
+    // body that actually lands 'down').
+    const victims = []
     for (const e of gs.enemies) {
         if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down') continue
         // #8288: the heel sweeps the street, not the grip or the flight
@@ -1597,9 +1617,14 @@ function applySpin(gs, p) {
         const dx = Math.abs(e.x - p.x)
         if (dx <= CFG.spin.reach && Math.abs(e.y - p.y) <= 10) {
             p.attackHit.add(e.id)
-            hurtEnemy(gs, e, CFG.spin.dmg, true, undefined, p.tag, 'spin')
+            victims.push([dx, e.id, e])
         }
     }
+    victims.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    victims.forEach(([dx, id, e], rank) => {
+        hurtEnemy(gs, e, CFG.spin.dmg, true, undefined, p.tag, 'spin')
+        if (rank > 0 && e.state === 'down') { e.stateT = -2 * rank; e.wob = 4 }
+    })
     for (const bar of gs.barrels) {
         const key = 'b' + bar.id
         if (p.attackHit.has(key)) continue
@@ -2463,13 +2488,33 @@ function updateEnemy(gs, e) {
             break
         }
         // approach: close x and match depth; back-row thugs hang slightly off.
+        // The queue law counts the SAME-SIDE men already between me and the
+        // dragon (closer to him than I am), not the men inside a fixed ring —
+        // the old 26px window read the same small slot for every thug beyond
+        // it, so the whole back row converged on one spot and piled into a
+        // single sprite (a blob the spin/whip then swept for free). Counting
+        // who is ahead of me queues the row one body-width at a time: the
+        // front man holds the reach, the next hangs a slot behind, and the
+        // line forms the way the cabinet's mob walks up the street.
         // #7775: the fury — the survivor of a fallen twin walks faster (the
         // pair's answer has legs; the clock is the fury's own).
         const spd = e.fury > 0 ? espd + CFG.twinFury.speedAdd : espd
-        const slot = gs.enemies.filter((o) => o !== e && o.state !== 'dying' && Math.sign(o.x - b.x) === Math.sign(e.x - b.x) && Math.abs(o.x - b.x) < 26).length
+        const slot = gs.enemies.filter((o) => o !== e && o.state !== 'dying' && Math.sign(o.x - b.x) === Math.sign(e.x - b.x) && Math.abs(o.x - b.x) < Math.abs(e.x - b.x)).length
         const wantX = b.x - Math.sign(dx || 1) * (def.reach - 4 + slot * 14)
         const stepX = Math.abs(wantX - e.x) > 3 ? clamp(wantX - e.x, -spd, spd) : 0
-        const stepY = Math.abs(dy) > 2 ? clamp(dy, -spd * 0.8, spd * 0.8) : 0
+        // #11260: the back row now actually hangs off — the queue is a street
+        // mob with depth, not a single-file line at a bus stop. Slot 0 holds
+        // the lane; every body behind rides an alternating half-step near/far
+        // (odd slots near, even slots deep) so the column reads in depth the
+        // way the cabinet's mob walks up the street. The offset is at most
+        // 5px — inside every depth gate in the game (enemy attack |dy|<=6,
+        // giant toss <=5, spin <=10, charge hit <=8) — so the attacker cap and
+        // the turn-taking law (#7526/#2944) pass exactly as before; the x law
+        // above is untouched and #11256's pin reads x only. Deterministic: the
+        // slot is counted from state, no RNG.
+        const wantY = slot === 0 ? b.y : b.y + (slot % 2 ? 5 : -5)
+        const dyW = clamp(wantY, DEEP_TOP, DEEP_BOT) - e.y
+        const stepY = Math.abs(dyW) > 2 ? clamp(dyW, -spd * 0.8, spd * 0.8) : 0
         const px = e.x, py = e.y
         moveEntity(gs, e, stepX, stepY, rad)
         if ((stepX !== 0 && e.x === px) || (stepY !== 0 && e.y === py)) depthSlip(gs, e, rad)

@@ -18,11 +18,12 @@ files, each doing one job:
   (#3132 keeps the bottom edge clear of the VirtualControls pad zone).
 - The overworld is a 3×3 grid of screens keyed `'0,0'…'2,2'`, each a hand-made
   row-string map. Interiors: `CAVE_SWORD`, `CAVE_BOMBS`, `SHOP`, and
-  `D0`/`D1`/`D2` (the three halls, all named LEVEL-1, kind `dungeon`).
+  `D0`/`D1`/`D2` (the three halls, all named LEVEL-1, kind `dungeon`), plus
+  `D1W` — the treasure annex behind D1's key door (#11282).
 - `GRAPH` is built from the data: directional edges (`up/down/left/right`)
   plus special ones — `cave` (mouth → `CAVE_SWORD`), `secret` (cracked wall,
   locked behind flag `crack` → `CAVE_BOMBS`), `shop`, `exit`, and directional
-  dungeon doors (locked behind `switch`).
+  dungeon doors (locked behind `switch`, or behind a `key` — #11282).
 - `screenOf(id)`, `at(scr, c, r)`, `isWall(ch, kind)` are the only tile
   queries. Sim, planner, renderer and the Node checks all read this one source.
 
@@ -35,11 +36,11 @@ files, each doing one job:
   through it.
 - `CFG`: `spd 1.05`, `dmgBig 2` / `dmgSmall 1`, `iframe 72`, `swingDur 12`,
   `bombFuse 70`, `bombR 26`, `shopPrice 8`.
-- Start: hearts 6/6, rupees 0, bombs 0. Flags: `sword, crack, switch,
-  swordTaken, bombsTaken, bought, bossDead, triforce, container{}`.
+- Start: hearts 6/6, rupees 0, bombs 0, keys 0. Flags: `sword, crack, switch,
+  keyDoor, swordTaken, bombsTaken, bought, bossDead, triforce, container{}`.
 - `stateHash` — FNV-1a over screen, position (×4 sub-pixel), dir, hearts,
-  rupees, bombs, end, flags, tick, plus every enemy and shot. The determinism
-  pin: same inputs ⇒ same hash, forever.
+  rupees, bombs, keys, end, flags, tick, plus every enemy and shot. The
+  determinism pin: same inputs ⇒ same hash, forever.
 - Events are pushed per step and drained by the renderer. `sfx()` in
   `index.jsx` branches on event name and synthesizes via `audioController`
   (no assets). The silent-event audit (#6981 item 2) made this a contract:
@@ -57,7 +58,10 @@ files, each doing one job:
   at 5. The shop refuses (and thuds, #6981) when you can't pay.
 - `CAVE_BOMBS` gift: 5 bombs (4 in slack).
 - Pots drop `rupee5` / `heart` / `rupee1` per `POT_LOOT`; enemy drops follow
-  the fixed ledger tables.
+  the fixed ledger tables — the D1 moblin carries the key to its west door
+  (#11282). The key is purse (`s.keys`), not a HUD row: the 1986 cabinet
+  shows no key counter either; the drop, the pickup chime and the keyhole
+  door carry the loop.
 - The planner's proven route earns exactly the 8 rupees it needs before the
   shop phase — income and price are one design, not two.
 - **Fidelity note:** the original NES sold 4 bombs for 20 rupees. This economy
@@ -94,7 +98,7 @@ files, each doing one job:
 
 - `window.__zeldaTest` (DEV only): `game()`, `screen()`, `paused()`, `keys`,
   `press(k)`, `watching()` (#1637), `watchSfx`, and `probe()` →
-  `{tick, px, py, scr, screen, end, rupees, swings, kills}`. Torn down on
+  `{tick, px, py, scr, screen, end, rupees, keys, keyDoor, items, swings, kills}`. Torn down on
   cleanup.
 - `exposeFeedbackState`: `{tick, score: rupeeGot, done, screen, triforce}` —
   the feedback spine's read surface.
@@ -110,6 +114,9 @@ files, each doing one job:
   7. death is survivable (respawn contract)
   8. first-time player pass (#6946)
   9. the failed trade is heard + no silent-event accidents (#6981)
+  10. no face-block: a faced rock hits Link (#11266)
+  11. no rupee is buried in a tree (#11270)
+  12. the key door: carry, turn, annex (#11282)
 
   It never asserts a single lucky victory — it asserts the CONTRACTS the route
   runs on, plus a scripted slay of the crack wall.
@@ -124,11 +131,80 @@ files, each doing one job:
 
 ## Known gaps / next steps
 
-- **Mobile cannot bomb.** The registry entry declares no `pad`, so
-  VirtualControls shows only A (`showB = !!padButton(pad)` → null); the
-  bomb's `KeyX`/`KeyB` is unreachable by touch, which means the crack-wall
-  route cannot be completed on a phone. Fix is a `pad` declaration in
-  `src/config/games.js` (`reads: ['a','b']`, B → `KeyX`) — parked, noted on
-  #6981.
+- **Mobile bombing** — RESOLVED by scout round 1 (#11212): the registry
+  declares the `pad`, and trusted CDP touch with a human-length hold
+  fires both face chips (B: bombs 4→3 + blast; A: the empty-hand jab);
+  sub-frame synthetic taps fall between ticks (the house driver law).
+  The crack-wall route is completable on a phone. (#6981's pad fix is
+  done; the old "declares no pad" claim here went stale.)
 - **The 20-rupee retune** (see The economy) — whole-economy rebuild, parked
   on Jon.
+
+## Honest gaps (scout round 1 — #11212, 2026-12-25)
+
+Played as a player: a desktop run on real keys (sword cave, combat, the
+rupee grind, the shop, the crack wall, Level 1 rooms 0–2, the boss, the
+pedestal) and phone legs at 390×844 and 844×390 (tap-to-start, floating
+stick, face chips). Zero page errors anywhere. These are the
+player-visible gaps; the top one was **built the same session**.
+
+- ~~Death used to wipe the whole quest.~~ — **CLOSED (#11220):** Dying showed
+  GAME OVER, then attract, and a restart reset everything: sword, rupees,
+  bombs, the cracked wall, purchases, heart containers. The original wakes
+  Link at the first house with the quest intact. Death now runs the death
+  animation and wakes at START with hearts refilled and everything kept
+  (`wakeAtHome`); the GAME OVER screen is no longer reachable.
+- ~~Rocks used to deflect by facing alone.~~ — **CLOSED (#11266):** Standing
+  still and facing an incoming octorok rock made it vanish with a *ding* — no
+  swing required (the `facing` branch of the shot loop). The original has no
+  face-block for a shieldless Link (the port carries no shield item at all):
+  the rock hits you. The branch is gone — a rock or spear on Link's rail
+  damages him; the sidestep and the sword are the answers, as in the 1986
+  cabinet. Combat is no longer "face the shooter and wait".
+- ~~A rupee was buried in a tree.~~ — **CLOSED (#11270):** WEST FOREST
+  authored a rupee at tile (2,2), which is `#` (tree): unreachable on foot,
+  one authored rupee was decoration inside a tree. It now lives at (3,3), the
+  open tile beside it — zeldacheck pins the new home, the impossibility of
+  the old one, and walkability from the screen's exits. The authored
+  8-rupee route still clears (15+ rupees are reachable).
+- **SHIPPED (#11282) — keys: the `L` tile is a door at last.** The 1986
+  cabinet gates its locked doors with small keys carried by dungeon enemies;
+  the port's legend always listed `L` but no screen used it. Now: D1's west
+  wall carries two `L` tiles (drawn as wood doors with a keyhole), the D1
+  moblin drops the key on a fixed table, the purse (`s.keys`) takes it with
+  an audible chime, and one key turns the lock (`flags.keyDoor`, `keyuse`
+  click) — the door then stays open, because the cabinet never re-locks.
+  Behind it: `D1W`, a quiet treasure annex (two pots on the loot table + one
+  authored 5-rupee pile). Optional content: `isWall('L')` still walls the
+  planner's BFS, so the proven route never enters — zeldacheck §12 proves the
+  whole loop headless (hold, drop, pickup, turn, annex, permanence).
+- **Aquamentus is optional.** The Triforce pedestal (F at (4,2)) sits in
+  the boss room and the win check reads the tile only — never
+  `flags.bossDead`. You can walk in, sidestep the dragon, and win without
+  a swing.
+- **SHOP YARD's north exit skips WEST FOREST.** `0,1` down → `0,2`, but
+  `0,2` up → `0,0` (LAKE SHORE): the mirror pair is broken, so walking
+  north out of the shop yard lands on the lake shore instead of the forest
+  you came from.
+- **No items beyond sword, bombs and keys.** No bow/arrows, candle, raft,
+  recorder, ladder or boomerang; no sword upgrades (wooden → white →
+  magical); keys are the small key only (#11282) — no big key, no master
+  key, and Level 1's second hall is still gated by the push-block switch
+  alone.
+- **No music.** Synthesized SFX only (swing, hurt, rupee, boom — the
+  face-block's *ding* retired with #11266);
+  the original's overworld and dungeon themes are absent.
+- **The attract is a frozen frame.** A dimmed still of the START screen
+  with a shimmer and the blinking PRESS ANY KEY — no title art, no
+  gameplay demo.
+- **SOUTH SHORE's dog is not an original enemy.** A charging `dog`
+  patrols the south shore; The Legend of Zelda (NES, 1986) has no such
+  enemy.
+
+Ruled out by play, not filed: phone face chips — trusted CDP touch with a
+human-length hold fires both (B: bombs 4→3 and the blast after the fuse;
+A: the empty-hand jab); sub-frame synthetic taps fall between ticks (the
+house driver law, same as MarioKart #11153), so the crack-wall route IS
+completable on a phone. Also ruled out: the sword-cave talk flow, combat
+kills + drops, the pause overlay, tap-to-start, the floating stick
+(portrait and landscape).

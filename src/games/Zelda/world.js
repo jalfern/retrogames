@@ -165,7 +165,9 @@ export const SCREENS = {
             { type: 'zol', x: 8, y: 4, i: 0 },
             { type: 'zol', x: 10, y: 7, i: 1 },
             { type: 'octorok', x: 6, y: 9, i: 2 },
-            { type: 'rupee', x: 2, y: 2, worth: 1 },
+            // (3,3) is the open tile beside the tree at (2,2) — the rupee used
+            // to be authored under that tree, unreachable on foot (#11270).
+            { type: 'rupee', x: 3, y: 3, worth: 1 },
         ],
     },
     '2,1': {
@@ -364,8 +366,8 @@ export const INTERIORS = {
             'xo.....xx.....ox',
             'xp.....xx...p.ox',
             'xo....s.......ox',
-            'xo.............O',
-            'xo....B...xx...O',
+            'Lo.............O',
+            'Lo....B...xx...O',
             'xo........xx..ox',
             'xo...xx.......ox',
             'xp...xx.....p.ox',
@@ -374,10 +376,39 @@ export const INTERIORS = {
         ],
         down: { to: 'D0' },
         east: { to: 'D2', locked: true },
+        // #11282: the west L door — locked behind a key (the 1986 cabinet
+        // gates its locked doors with small keys; the port's switch door
+        // above stays the authored progression gate). The annex is OPTIONAL:
+        // the planner's BFS sees L as a wall and the proven route never
+        // enters D1W.
+        west: { to: 'D1W', key: true },
         enemies: [
             { type: 'stalfos', x: 2, y: 2, i: 0 },
             { type: 'stalfos', x: 9, y: 8, i: 1 },
             { type: 'moblin', x: 2, y: 9, i: 2 },
+        ],
+    },
+    // #11282: the treasure annex west of D1 — behind the key door, fixed
+    // loot only (two pots on the POT_LOOT table + one authored 5-rupee
+    // pile). Quiet by design: the reward IS the door.
+    D1W: {
+        kind: 'dungeon', name: 'LEVEL-1',
+        rows: [
+            'xxxxxxxxxxxxxxxx',
+            'xo............ox',
+            'xo...p......p.ox',
+            'xo............ox',
+            'xo.............O',
+            'xo.............O',
+            'xo............ox',
+            'xo............ox',
+            'xo............ox',
+            'xo............ox',
+            'xxxxxxxxxxxxxxxx',
+        ],
+        east: { to: 'D1' },
+        enemies: [
+            { type: 'rupee', x: 8, y: 5, worth: 5 },
         ],
     },
     D2: {
@@ -415,7 +446,7 @@ for (const [id, s] of Object.entries(SCREENS)) {
 for (const [id, s] of Object.entries(INTERIORS)) {
     if (s.exit) GRAPH.push({ from: id, dir: 'exit', to: s.exit.to, lock: null })
     for (const dir of ['up', 'down', 'left', 'right', 'east', 'west']) {
-        if (s[dir]) GRAPH.push({ from: id, dir, to: s[dir].to, lock: s[dir].locked ? 'switch' : null })
+        if (s[dir]) GRAPH.push({ from: id, dir, to: s[dir].to, lock: s[dir].locked ? 'switch' : s[dir].key ? 'key' : null })
     }
 }
 
