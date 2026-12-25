@@ -1,8 +1,8 @@
 // JOUST — the arcade shell over ./sim.js (the pure, audited simulation) and
 // ./planner.js (the autopilot that scripts the attract demo). 256x224, the
-// cabinet frame: sky gradient, stone ledges over lava, troll hands, five
-// waves. Keyboard and touch share one code path; the sim owns physics, the
-// joust rule and the egg chain — this file only paints and listens.
+// cabinet frame: sky gradient, stone ledges over lava, troll hands, an endless
+// wave schedule. Keyboard and touch share one code path; the sim owns physics,
+// the joust rule and the egg chain — this file only paints and listens.
 // Verify with `npm run joustcheck` (Node, no browser).
 
 import React, { useEffect, useRef, useState } from 'react'
@@ -125,12 +125,10 @@ const JoustGame = () => {
                     : e.t === 'clear' ? 'clear'
                     : e.t === '1up' ? 'oneup'
                     : e.t === 'over' ? 'over'
-                    : e.t === 'win' ? 'win'
                     : null
                 if (sfx) playSfx(sfx)
                 if (e.t === 'clear') { if (e.perfect) say('PERFECT! BONUS ' + e.bonus, '#58f878'); else say('WAVE CLEAR +' + e.bonus) }
                 else if (e.t === 'wave') say(e.name, '#00e8f8')
-                else if (e.t === 'win') say('THE REALMS ARE YOURS!', '#f8d800')
             }
         }
 
@@ -141,7 +139,7 @@ const JoustGame = () => {
                 try { localStorage.setItem('arcade.joust.top', String(topScore)) } catch { /* private mode */ }
             }
             overAtRef.current = performance.now()
-            setFinalInfo({ score: s.total, wave: s.wave, win: s.end === 'win', p2: s.players.length === 2, s1: s.players[0].score, s2: s.players[1] ? s.players[1].score : 0, top: topScore })
+            setFinalInfo({ score: s.total, wave: s.wave, p2: s.players.length === 2, s1: s.players[0].score, s2: s.players[1] ? s.players[1].score : 0, top: topScore })
             setSc('over')
         }
 
@@ -308,19 +306,22 @@ const JoustGame = () => {
             // there; in play the toast never double-draws the same intro.
             const attract = screenRef.current === 'attract'
             if (!attract && screenRef.current !== 'over' && s.phase === 'banner' && !s.pending) {
-                const b = WAVES[s.wave].name
+                // #10911: the counter climbs for ever — the cabinet's run ends
+                // only when the player's lives do, never at a last wave.
+                const b = 'WAVE ' + (s.wave + 1)
                 text5(ctx, b, W / 2 - textWidth(b, 3) / 2, 90, '#00e8f8', 3)
             }
             // #10982: the cabinet's between-rounds letter — S for a standard
-            // wave, E for the egg wave — painted bottom-right while the round
-            // is announced (banner) and through the clear→next-wave handoff
-            // (pending), the cabinet's "what comes next" tell. The G/P letters
-            // wait on wave types this port has not built (README ledger).
+            // wave, G for GLADIATOR, E for the egg wave, P for the ptero wave
+            // — painted bottom-right while the round is announced (banner) and
+            // through the clear→next-wave handoff (pending), the cabinet's
+            // "what comes next" tell. The schedule cycles (#10911), so the
+            // lookup is modulo the wave count.
             if (!attract && screenRef.current !== 'over') {
                 const letter = s.phase === 'banner'
-                    ? WAVES[s.wave].letter
-                    : s.pending && s.pending.reason === 'wave' && WAVES[s.wave + 1]
-                        ? WAVES[s.wave + 1].letter
+                    ? WAVES[s.wave % WAVES.length].letter
+                    : s.pending && s.pending.reason === 'wave'
+                        ? WAVES[(s.wave + 1) % WAVES.length].letter
                         : null
                 if (letter) text5(ctx, letter, W - 6 - textWidth(letter, 3), H - 21, '#f8f8f8', 3)
             }
@@ -571,13 +572,13 @@ const JoustGame = () => {
 
             {screen === 'over' && finalInfo && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-cyan-100 font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-2 ${finalInfo.win ? 'text-yellow-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.win ? 'THE SKY IS YOURS' : 'GAME OVER'}</h2>
+                    <h2 className="text-4xl font-black mb-2 text-red-400" style={{ textShadow: '3px 3px 0 #000' }}>GAME OVER</h2>
                     {finalInfo.p2 ? (
                         <p className="text-lg"><span className="text-sky-300">P1 {String(finalInfo.s1).padStart(6, '0')}</span> &middot; <span className="text-green-300">P2 {String(finalInfo.s2).padStart(6, '0')}</span></p>
                     ) : (
                         <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
                     )}
-                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.win ? 'all five waves conquered' : `fell in wave ${finalInfo.wave + 1}`}</p>
+                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; fell in wave {finalInfo.wave + 1}</p>
                     <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
