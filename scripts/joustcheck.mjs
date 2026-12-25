@@ -159,6 +159,65 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     r.check('respawn invulnerability refuses the joust', gs.players[0].rider.state === 'alive' && gs.players[0].lives === 3)
 }
 
+// --------------------------------------------- seat vs seat (#10914) ----
+{
+    // the two seats joust each other on the SAME rule as foes: the lower
+    // lance loses, dead-even is a wipeout, the unseater banks the manual's
+    // 2000 (3000 in a Gladiator wave). Literal numbers, per the house law.
+    const mk2 = (wave = 0, ay = 100, by = 112, ax = 100, bx = 100) => {
+        const gs = makeGame({ players: 2 })
+        toPlay(gs)
+        gs.wave = wave
+        Object.assign(gs.players[0].rider, { x: ax, y: ay, vx: 0, vy: 0, a: 0, invuln: 0 })
+        Object.assign(gs.players[1].rider, { x: bx, y: by, vx: 0, vy: 0, a: 0, invuln: 0 })
+        return gs
+    }
+    // seat 1 flies higher: it unseats seat 2
+    let gs = mk2()
+    play(gs)
+    r.check('seat 1 above seat 2 unseats it', gs.players[1].rider.state === 'dead' && gs.players[0].rider.state === 'alive')
+    r.check('the unseated seat loses a life', gs.players[1].lives === 2, `lives=${gs.players[1].lives}`)
+    r.check('unseating a player scores 2000', gs.players[0].score === 2000, `score=${gs.players[0].score}`)
+    r.check('the loser keeps only the 50 death mercy', gs.players[1].score === 50, `score=${gs.players[1].score}`)
+    const un = gs.events.find((e) => e.t === 'unseat')
+    r.check('the unseat event names the winner and the price', !!un && un.by === 0 && un.pts === 2000, JSON.stringify(un || null))
+    r.check('the death event carries the joust cause', gs.events.some((e) => e.t === 'death' && e.cause === 'joust' && e.by === 1))
+    r.check('the winner bounces out of the clash', gs.players[0].rider.vy < 0, `vy=${gs.players[0].rider.vy}`)
+    r.check('a player mount drops no egg', gs.eggs.length === 0, `eggs=${gs.eggs.length}`)
+    // seat 2 flies higher
+    gs = mk2(0, 112, 100)
+    play(gs)
+    r.check('seat 2 above seat 1 unseats it', gs.players[0].rider.state === 'dead' && gs.players[0].lives === 2 && gs.players[1].lives === 3, `a=${gs.players[0].rider.state}/${gs.players[0].lives} b=${gs.players[1].lives}`)
+    r.check('seat 2 banks the 2000', gs.players[1].score === 2000 && gs.players[0].score === 50, `${gs.players[1].score}/${gs.players[0].score}`)
+    const un2 = gs.events.find((e) => e.t === 'unseat')
+    r.check('the event names seat 2 as the winner', !!un2 && un2.by === 1 && un2.pts === 2000)
+    // dead even inside the tolerance
+    gs = mk2(0, 110, 111)
+    play(gs)
+    r.check('seat-vs-seat dead-even kills BOTH seats', gs.players[0].rider.state === 'dead' && gs.players[1].rider.state === 'dead')
+    r.check('a wipeout pays nobody the 2000', gs.players[0].score === 50 && gs.players[1].score === 50, `${gs.players[0].score}/${gs.players[1].score}`)
+    r.check('a wipeout costs both seats a life', gs.players[0].lives === 2 && gs.players[1].lives === 2)
+    // the Gladiator wave prices the unseat at 3000 (WAVES[3] is the G wave)
+    gs = mk2(3)
+    play(gs)
+    r.check('an unseat in a Gladiator wave scores 3000', gs.players[0].score === 3000, `score=${gs.players[0].score}`)
+    const ung = gs.events.find((e) => e.t === 'unseat')
+    r.check('the gladiator unseat event carries 3000', !!ung && ung.pts === 3000)
+    // out of reach
+    gs = mk2(0, 100, 140)
+    play(gs)
+    r.check('seats 40px apart in y do not joust', gs.players[0].rider.state === 'alive' && gs.players[1].rider.state === 'alive')
+    // the seam: wrapDelta(2 - 254) is 4px, well inside the 22px reach
+    gs = mk2(0, 100, 112, 2, 254)
+    play(gs)
+    r.check('a joust lands across the screen seam', gs.players[1].rider.state === 'dead' && gs.players[0].score === 2000)
+    // invulnerability refuses the pair, either side
+    gs = mk2()
+    gs.players[1].rider.invuln = 60
+    play(gs)
+    r.check('respawn invulnerability refuses the seat joust', gs.players[0].rider.state === 'alive' && gs.players[1].rider.state === 'alive' && gs.players[1].lives === 3)
+}
+
 // ---------------------------------------------------------- the egg chain ----
 {
     // the rider parks far away and goes invulnerable: nothing collects the
@@ -1075,6 +1134,7 @@ if (process.argv.includes('--mutate')) {
         ['#4206 the feet-clause reaches 8 px too deep (misses the grazing grab)', 'src/games/Joust/sim.js', 'rd.y + CFG.foot > h.y)', 'rd.y + CFG.foot > h.y + 8)'],
         ['#4206 kill events lie about credit again', 'src/games/Joust/sim.js', 'pts: cred ? pts : 0', 'pts: pts'],
         ['#4206 the aim clamp reverts to centre-only, feet dive into the column', 'src/games/Joust/planner.js', 'if (h.out && ty + CFG.foot > h.y - 2 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - CFG.foot - 12)', 'if (h.out && ty > h.y - 12 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - 16)'],
+        ['#10914 the seat-vs-seat unseat pays 1999 instead of 2000', 'src/games/Joust/sim.js', 'unseat: 2000', 'unseat: 1999'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

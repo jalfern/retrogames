@@ -200,10 +200,24 @@ gates (#5200).
   now ride the loop (wave 4 = G per the ROM, wave 8 = P fielding its own
   pterodactyl), and there is no victory state anywhere: the run finishes
   only when the lives do. The same shape as the open #10871 (DIG DUG).
-- **Seat 2 never mounts, and players can never joust each other** (#10914):
-  the sim has a two-seat contract but the tab ships seat 1 only, and the
-  joust rule never tests player-vs-player (the manual prices an unseat at
-  2000/3000).
+- ~~**Seat 2 never mounts, and players can never joust each other**
+  (#10914)~~ **CLOSED**: pressing `2` on the attract screen mounts the
+  second seat (desktop keyboard: seat 1 arrows + `UP`/`X`/`SPACE` flap,
+  seat 2 `A`/`D` turn + `W`/`F` flap — the cabinet's second pair), and the
+  sim now runs the seat-vs-seat joust on the same rule as foes (`sim.js`
+  pair pass): the lower lance loses, dead-even inside `joustTol` is a
+  wipeout, and unseating another PLAYER pays the manual's 2000 — 3000 in a
+  Gladiator wave (AtariAge manual, label 253; the G waves are display waves
+  4 and 9). The 19 new `joustcheck` legs pin win/lose/mutual, both prices,
+  the seam wrap, the invuln refusal and the no-egg rule. **Remainder**: the
+  CPU autopilot's threat model only knows `gs.riders`, so two CPU seats
+  still fly blind at each other (#11035).
+- **The CPU autopilot flies blind at the rival seat** (#11035): `planRider`'s
+  threat model reads `gs.riders` only, and player riders live in `p.rider` —
+  so with both seats on the autopilot (attract, `joust-2p`) each seat treats
+  the other as scenery: the re-recorded joust-2p trace shows two dead-even
+  wipeouts (t≈247, t≈593) instead of one seat winning the clash. Teach the
+  look-ahead the rival seat as a joust threat when `gs.players.length === 2`.
 - **Eggs stop dead on landing** (#10915): Mastering Joust — "an egg bounces
   when it hits a ledge"; the port sets `rest` on first contact.
 - **Dying pays nothing** (#10913): the cabinet awarded the dying rider 50
@@ -213,7 +227,9 @@ gates (#5200).
 
 **JOUST** (`/joust`) is the 1982 Williams lance duel, rebuilt on a pure
 deterministic sim (`sim.js`): flap-vs-glide momentum physics where the
-**lower lance always loses** (dead-even kills both), an endless wave
+**lower lance always loses** (dead-even kills both — foes *and* the other
+seat, which pays the manual's 2000 to unseat a player, 3000 in a Gladiator
+wave), an endless wave
 schedule (ten wave types cycled for ever — Bounder/Hunter/Shadow Lord,
 egg and pterodactyl waves included), and the egg chain — kills drop eggs,
 touch banks them, left resting they hatch into the next-stronger rider.
@@ -257,9 +273,10 @@ tick and field.
 - `joust-1p` — planner autopilot, 1300 ticks: wave-1 clear, the wave-2
   banner and spawn (the level-change shape), kills + the egg chain.
 - `joust-2p` — both seats on the planner, 1100 ticks: the two-seat pad
-  contract (`l/r/f` + `l2/r2/f2`), including seat 1 burning all lives and
-  the wave-2 banner. Note: the tab ships seat 1 only; the 2p trace pins the
-  sim's two-seat contract, which is what the port's local-2P mode must match.
+  contract (`l/r/f` + `l2/r2/f2`), the seats colliding dead-even twice
+  (wipeouts — the planner can't see the rival seat, the gap below) and the
+  wave-2 banner. Re-recorded after #10914 landed the seat-vs-seat joust
+  rule.
 - `joust-death` — real keyboard inputs: scripted lean-right-no-flap slide
   off the ledge into lava (~t245), death, respawn, planner resume.
 
