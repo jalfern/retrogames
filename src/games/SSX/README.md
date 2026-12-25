@@ -804,6 +804,49 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #11187 round 29 (forge slot b, 2026-12-25) — played as a player:
+### desktop 1280×720 at FULL quality (attract reel; the 8-card select; the
+### warmup slope; a ridden three-heat chain to the loss sheet — THE FIELD TOOK
+### IT, 11/30; a 90 s SHOWOFF bank; the sheet) AND the phone at 390×844
+### (tap-to-start, card tap, CDP stick drag reading press 0.69, a 60 s thumb
+### ride) and 844×390 on BOTH pad arms (select cure, ride, chip-row geometry,
+### KeyY watch, ArrowLeft take-back) — zero page errors on every leg.
+### Found: 1, built: 1.
+
+**Bullet 1 (round 28's logged gap, built this session) — the WATCH pill sat on
+the shell footer line in compact landscape.** Re-measured live on both 844×390
+pad arms before touching a line: the bottom-centred corridor pill (#3960's
+compact placement, whose base was the footer's own 2rem anchor) painted
+38×44px over the JALFERN.COM / SSX footer text — chrome over chrome, on the
+FULL and TILT legs alike, visible in both landscape screenshots. Built: with
+lift room (h ≥ 321px — the strip between the footer text's top and the compact
+meter's bottom, measured at 844×390 as 6px above the footer text and 4px
+below the TILT trick row, inside the pad-free corridor) the pill docks at
+5.25rem instead; below 321px (the Safari-toolbar 283px worst case) no bottom
+clears both and the base anchor stays, unchanged. The lift alone traded the
+footer overlap for the pad-type chip: the cycler ("PAD · TILT ▸")
+bottom-docks into the corridor on the TILT arm — measured x361..482,
+y269..291, exactly where the lifted pill lands — while the FULL arm
+top-docks it into the chrome band and it never comes near. So the corridor
+follows the chip's home through the #8898 `chipDocked` store (TidalRush's
+#8898 precedent): centred while the chip top-docks, 9rem right of centre
+while it bottom-docks, into the clear sub-band between chip and A/B cluster
+(27px / 24px gaps at 844×390). Proof: a new `ssxmodelcheck` page6 leg
+(844×390 hasTouch, FULL + TILT arms — footer, trick-row and pad-leaf overlap
+all 0 post-fix, red pre-fix on the exact 38×44 footer overlap) plus a
+re-anchored `watchpillcheck` pin that reads the corridor object itself and
+both anchor consts, so a silent revert to the flat 2rem goes red;
+`padfitcheck` green across its four arms.
+
+**Struck by play, nothing built on it.** The 283px Safari-toolbar landscape
+was probed as a second lift target and struck: there the compact meter's
+bottom (y193) and the footer text's top (y205) leave a 12px gap for a 44px
+pill — no vertical placement clears, so the base anchor there is by design,
+not by omission. The ollie hold-law, the ArrowLeft take-back and the pad-type
+cycle all answered on every leg as the sim promises (hold Space 550 ms →
+airborne, score 0→182, tricks 0→1); no new verb gap surfaced, and the round
+28 strikes (ghost-pop, scenery primitives, slalom) were not re-litigated.
+
 ### Scout #11129 round 28 (forge slot d, 2026-12-25) — played as a player:
 ### desktop 1280×720 at FULL quality (attract cycle; the 8-card select with the
 ### board rack; the warmup slope with its instructor; a ridden warmup→heat
