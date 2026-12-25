@@ -699,6 +699,7 @@ export default function Zelda() {
                 if (ev.e === 'swing') audioController.playSweep(880, 1600, 0.06, 'square', 0.05)
                 if (ev.e === 'empty') audioController.playTone(150, 0.05, 'square', 0.05) // #6946: dull thud — A is heard even before the sword
                 if (ev.e === 'hurt') audioController.playSweep(300, 90, 0.25, 'sawtooth', 0.1)
+                if (ev.e === 'wake') audioController.playSweep(392, 784, 0.35, 'triangle', 0.08) // #11212: wake-at-home chime — death is a setback, not the end
                 if (ev.e === 'kill') audioController.playNoise(0.1, 0.12)
                 if (ev.e === 'rupee') audioController.playTone(1320, 0.06, 'square', 0.08)
                 if (ev.e === 'heart') audioController.playSweep(660, 990, 0.1, 'square', 0.08)
