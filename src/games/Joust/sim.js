@@ -10,8 +10,11 @@
 //   or the lava.
 //   EGG CHAIN — a defeated rider drops an egg; touch collects it (the wave's
 //   chain pays 250→500→750→1000 and caps, +500 caught before it touches
-//   ground; a death or a new wave resets the chain), and a left egg hatches
-//   into the next-stronger rider.
+//   ground; a death or a new wave resets the chain). A left egg hatches into
+//   a HARMLESS HATCHLING (#10951): a riderless buzzard descends to carry it
+//   off into the next-stronger rider — or the player can touch-kill the
+//   hatchling, which pays through the same chain (no catch bonus; that is
+//   egg-only, the cabinet's rule).
 
 import { WAVES, LAVA_TOP, GROUND_Y } from './waves.js'
 
@@ -42,6 +45,8 @@ export const CFG = {
     banner: 100,
     eggV: 1.8,
     eggHatch: 240,
+    hatchWait: 120, // ticks a hatchling fidgets before the buzzard comes (#10951)
+    buzzV: 2.4, // px/tick the riderless buzzard descends
     handRise: 70,
     handHold: 50,
     handDown: 70,
@@ -62,7 +67,7 @@ export function makeGame(opts = {}) {
     const gs = {
         tick: 0, wave: 0, end: null, phase: 'banner', phaseT: CFG.banner,
         pending: null, events: [], total: 0, nextLife: CFG.oneUpEvery,
-        players: [], riders: [], eggs: [], hands: [],
+        players: [], riders: [], eggs: [], hatchlings: [], buzzards: [], hands: [],
         eggDrops: 0, eggsGot: 0, eggChain: 0, deaths: 0, killsThisWave: 0,
         players2: players,
     }
@@ -83,6 +88,8 @@ function startWave(gs, w) {
     gs.hands = def.hands.map((h) => ({ ...h, y: LAVA_TOP + 6, out: false }))
     gs.riders = []
     gs.eggs = []
+    gs.hatchlings = []
+    gs.buzzards = []
     gs.eggDrops = 0
     gs.eggsGot = 0
     gs.eggChain = 0
@@ -319,11 +326,21 @@ export function step(gs, input = {}) {
             egg.timer--
             if (egg.timer <= 0) {
                 egg.got = true
+                // The cabinet's two-stage hatch (#10951): a left egg does NOT
+                // become a rider — it cracks into a harmless hatchling, and a
+                // riderless buzzard comes for it below. The {t:'hatch'} event
+                // keeps its old meaning (the egg is gone, something worse is
+                // coming) and fires on the same tick the rider used to.
                 const nk = nextEggKind(egg.kind)
                 if (nk) {
-                    const r = spawn(gs, nk, egg.x, egg.y - 18, 0.55, true, 0)
-                    gs.riders.push(r)
-                    gs.events.push({ t: 'hatch', kind: nk, x: egg.x, y: egg.y - 18 })
+                    // The resting egg bobs (its fall speed keeps cycling), so
+                    // its y at hatch time can sit well below the ledge — the
+                    // hatchling spawns ON the surface the egg rests on, or
+                    // falls with a crumbled ledge like the egg did.
+                    const g = groundTopAt(gs, egg.x)
+                    const hy = g ? g.y - 6 : egg.y
+                    gs.hatchlings.push({ kind: nk, x: egg.x, y: hy, vy: 0, onGround: true, fidgetT: 30 + (gs.tick % 2) * 17, mountT: CFG.hatchWait, got: false })
+                    gs.events.push({ t: 'hatch', kind: nk, x: egg.x, y: hy })
                 }
             }
         }
@@ -356,6 +373,101 @@ export function step(gs, input = {}) {
         }
     }
     gs.eggs = gs.eggs.filter((e) => !e.got)
+
+    // ---- hatchlings: harmless, fidgeting, waiting for their ride (#10951) ----
+    // Deliberately OUTSIDE gs.riders: the joust loop only ever sees riders, so
+    // a hatchling can neither joust nor be jousted — harmless by construction,
+    // the cabinet's rule ("this hatchling is harmless and may also be destroyed
+    // by touch before the knight mounts a new buzzard").
+    for (const hl of gs.hatchlings) {
+        if (hl.got) continue
+        // deterministic fidget: a small hop every fidgetT ticks, the period
+        // seeded from the tick (the sim's law: zero Math.random anywhere)
+        if (--hl.fidgetT <= 0) {
+            hl.fidgetT = 26 + ((gs.tick + hl.kind.length) % 3) * 13
+            if (hl.onGround) { hl.vy = -0.9; hl.onGround = false }
+        }
+        hl.vy = Math.min(hl.vy + 0.06, 1.6)
+        hl.y += hl.vy
+        hl.x = wrapX(hl.x)
+        // The established landing rule (flyPlayer): scan every segment under
+        // the chick and land on the highest surface the FEET crossed this tick
+        // within the catch window — not groundTopAt's bare "highest column",
+        // which would snap the chick up through a platform from below and
+        // never let it land under one.
+        if (hl.vy >= 0) {
+            const feet = hl.y + 6
+            let land = null
+            for (const s of gs.segs) {
+                if (s.gone) continue
+                const xi = clamp(hl.x, 0, W - 1)
+                if (xi < s.x0 || xi >= s.x1) continue
+                if (feet < s.y || feet - s.y > 12) continue
+                if (land === null || s.y < land.y) land = s
+            }
+            if (land) {
+                hl.y = land.y - 6
+                hl.vy = 0
+                hl.onGround = true
+            } else if (hl.onGround) {
+                hl.onGround = false // the ledge crumbled or hopped off the edge
+            }
+        }
+        // lava and vanished ledges claim a hatchling too — no score: the chain
+        // is for touched kills only
+        if ((inPit(gs, hl.x) && hl.y + 6 >= LAVA_TOP) || hl.y > H + 12) hl.got = true
+        // the wait expires: a riderless buzzard descends toward the spot the
+        // hatchling holds (captured coordinates — no object references, so the
+        // trace flattener stays happy)
+        if (hl.mountT > 0 && --hl.mountT === 0) {
+            gs.buzzards.push({ kind: hl.kind, x: hl.x, y: -8, vy: CFG.buzzV, tx: hl.x, ty: hl.y, got: false })
+        }
+        // touch-kill: the player's rider overlapping the hatchling destroys it
+        // and pays through the wave's egg-chain ladder (250→500→750→1000, cap)
+        // — NO catch bonus, that +500 is egg-only (the cabinet's rule). The
+        // chain resets on death (hurtPlayer) and on a new wave (startWave) for
+        // free, exactly as the cabinet resets it.
+        if (!hl.got) {
+            for (const pl of gs.players) {
+                const p = pl.rider
+                if (!p || p.state !== 'alive') continue
+                if (Math.abs(wrapDelta(p.x - hl.x)) < 12 && Math.abs(p.y - hl.y) < 14) {
+                    hl.got = true
+                    gs.eggChain++
+                    const pts = Math.min(gs.eggChain * CFG.eggVal, CFG.eggValMax)
+                    pl.score += pts
+                    bumpLife(gs, pl)
+                    gs.events.push({ t: 'hatchkill', x: hl.x, y: hl.y, by: pl.id, pts })
+                    break
+                }
+            }
+        }
+    }
+
+    // ---- riderless buzzards: descend to a mount, or fly off empty ----
+    for (const b of gs.buzzards) {
+        if (b.got) continue
+        b.y += b.vy
+        b.x = wrapX(b.x + clamp(wrapDelta(b.tx - b.x), -1.2, 1.2))
+        // the hatchling it came for may already be gone (touch, lava): the
+        // buzzard finds nothing and leaves — no rider, no event
+        const hl = gs.hatchlings.find((h) => !h.got && Math.abs(wrapDelta(h.x - b.tx)) < 16 && Math.abs(h.y - b.ty) < 16)
+        if (!hl) { b.got = true; continue }
+        if (b.y >= b.ty - 2) {
+            b.got = true
+            hl.got = true
+            // the mount happens exactly where the old one-tick hatch spawned
+            // its rider — same spawn call, same event shape plus the mount
+            const r = spawn(gs, b.kind, hl.x, hl.y - 18, 0.55, true, 0)
+            gs.riders.push(r)
+            gs.events.push({ t: 'mount', kind: b.kind, x: hl.x, y: hl.y - 18 })
+        }
+    }
+    gs.buzzards = gs.buzzards.filter((b) => !b.got)
+    // hatchlings are filtered AFTER the buzzard loop: a mount marks its
+    // hatchling got inside this loop, and the list must be clean on the
+    // mount's own tick (the pin and the painter both read it right after)
+    gs.hatchlings = gs.hatchlings.filter((h) => !h.got)
 
     // ---- joust rule: rider vs rider, the LOWER one loses ----
     for (const p of gs.players) {
@@ -399,7 +511,10 @@ export function step(gs, input = {}) {
     // ---- wave end ----
     if (!gs.pending && gs.phase === 'play') {
         const foes = gs.riders.some((e) => e.state !== 'dead')
-        const pendingEgg = gs.eggs.some((e) => e.rest)
+        // a live hatchling or a buzzard in flight blocks the clear: the hatchling
+        // will become a foe or be killed, and the wave is not over while the
+        // cabinet still has something to send at the player (#10951)
+        const pendingEgg = gs.eggs.some((e) => e.rest) || gs.hatchlings.length > 0 || gs.buzzards.length > 0
         if (!foes && !pendingEgg) {
             let bonus = CFG.waveBonus * (gs.wave + 1)
             const perfect = gs.eggsGot === gs.eggDrops && gs.deaths === 0 && gs.eggDrops > 0
@@ -556,10 +671,12 @@ const harvest = (gs) => { if (gs.events.length > 300) gs.events.splice(0, gs.eve
 const RSTATE = { wait: 0, enter: 1, hunt: 2, dead: 3 }
 
 export function stateHash(gs) {
-    const nums = [gs.tick, gs.wave, gs.total, gs.phase === 'play' ? 1 : 0, gs.end ? 1 : 0, gs.pending ? gs.pending.t : 0, gs.eggs.length]
+    const nums = [gs.tick, gs.wave, gs.total, gs.phase === 'play' ? 1 : 0, gs.end ? 1 : 0, gs.pending ? gs.pending.t : 0, gs.eggs.length, gs.hatchlings.length, gs.buzzards.length]
     for (const p of gs.players) nums.push(p.score, p.lives, p.out ? 1 : 0, p.rider ? Math.round(p.rider.x * 8) : -1, p.rider ? Math.round(p.rider.y * 8) : -1, RSTATE[p.rider ? p.rider.state : 'dead'] || 0, p.rider ? Math.round(p.rider.a * 100) : 0, p.rider ? p.rider.invuln : 0)
     for (const e of gs.riders) nums.push(RSTATE[e.state], Math.round(e.x * 8), Math.round(e.y * 8))
     for (const egg of gs.eggs) nums.push(Math.round(egg.x * 8), Math.round(egg.y * 8), egg.rest ? egg.timer : -1)
+    for (const hl of gs.hatchlings) nums.push(Math.round(hl.x * 8), Math.round(hl.y * 8), hl.mountT)
+    for (const b of gs.buzzards) nums.push(Math.round(b.x * 8), Math.round(b.y * 8))
     for (const h of gs.hands) nums.push(Math.round(h.y * 8), h.out ? 1 : 0)
     for (const s of gs.segs) nums.push(s.gone ? 1 : 0, s.rideT)
     let h = 2166136261

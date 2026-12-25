@@ -21,7 +21,7 @@ import { fitFill } from '../../utils/fitCanvas'
 import { makeGame, step, stateHash, WAVES, LAVA_TOP, GROUND_Y, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
-import { riderSprite, eggSprite, handSprite, stoneTile, slabUnderside, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph, paintHandAnchor, paintHandShaft } from './art.js'
+import { riderSprite, buzzardSprite, hatchlingSprite, eggSprite, handSprite, stoneTile, slabUnderside, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph, paintHandAnchor, paintHandShaft } from './art.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
 const SIM_MS = FIXED_DT
@@ -95,10 +95,12 @@ const JoustGame = () => {
         const handleEvents = (s, audible) => {
             while (s.events.length) {
                 const e = s.events.shift()
-                if (e.t === 'kill' || e.t === 'joustwin' || e.t === 'hatch' || e.t === 'eggdrop' || e.t === 'eggget' || e.t === 'crumble' || e.t === 'death') {
+                if (e.t === 'kill' || e.t === 'joustwin' || e.t === 'hatch' || e.t === 'eggdrop' || e.t === 'eggget' || e.t === 'crumble' || e.t === 'death' || e.t === 'hatchkill' || e.t === 'mount') {
                     if (e.t === 'death') { burst(e.x, e.y, '#f8f8f8', 16); shake = 14; flash = 8; rumble(400, 1) }
                     if (e.t === 'kill' || e.t === 'joustwin') burst(e.x, e.y, e.kind === 'shadow' ? '#7058b8' : '#f8a800')
                     if (e.t === 'hatch') burst(e.x, e.y, '#f8f800', 8)
+                    if (e.t === 'hatchkill') burst(e.x, e.y, '#f8f800', 8) // the hatchling pops (#10951)
+                    if (e.t === 'mount') burst(e.x, e.y, '#f8d800', 8) // the buzzard settles onto its prize
                     if (e.t === 'eggget') burst(e.x, e.y, '#58d8f8', 8)
                     if (e.t === 'crumble') burst(e.x, e.y, '#8898a8', 10)
                     if (e.t === 'eggget') {
@@ -116,6 +118,8 @@ const JoustGame = () => {
                     : e.t === 'eggget' ? 'egg-get'
                     : e.t === 'eggdrop' ? 'egg-drop'
                     : e.t === 'hatch' ? 'hatch'
+                    : e.t === 'hatchkill' ? 'hatchkill'
+                    : e.t === 'mount' ? 'mount'
                     : e.t === 'crumble' ? 'crumble'
                     : e.t === 'clear' ? 'clear'
                     : e.t === '1up' ? 'oneup'
@@ -224,6 +228,19 @@ const JoustGame = () => {
             // eggs
             for (const e of s.eggs) {
                 ctx.drawImage(eggSprite(e.kind === 'bounder' ? 'bounder' : e.kind === 'hunter' ? 'hunter' : 'shadow', e.timer < 90), Math.round(e.x - 6), Math.round(e.y - 7))
+            }
+            // hatchlings and riderless buzzards (#10951): the cabinet's
+            // two-stage hatch made visible — the chick fidgets on the ledge,
+            // the buzzard falls onto it and carries it off as the next rider
+            for (const h of s.hatchlings) {
+                ctx.drawImage(hatchlingSprite(h.kind), Math.round(h.x - 7), Math.round(h.y - 6))
+            }
+            for (const b of s.buzzards) {
+                const sp = buzzardSprite(b.kind, Math.floor(t / 5) % 3)
+                ctx.save()
+                ctx.translate(Math.round(b.x), Math.round(b.y))
+                ctx.drawImage(sp, -sp.width / 2, -(sp.height / 2 + 8), sp.width, sp.height)
+                ctx.restore()
             }
             // enemy riders
             for (const e of s.riders) drawRider(e, e.kind, false)

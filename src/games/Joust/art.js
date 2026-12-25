@@ -25,100 +25,107 @@ function sprite(key, w, h, draw) {
 
 const px = (g, x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), w, h) }
 
-// A rider, origin at the mount's centre. Wings vary by flap frame (0 raised,
+// The bare mount — wings, body, head, legs — with no knight. Shared by the
+// rider sprite (knight painted on top) and the riderless buzzard that comes
+// down for a hatchling (#10951). Wings vary by flap frame (0 raised,
 // 1 spread/glide, 2 lowered) drawn as stepped 2-px bands so the flap reads as
-// an arc, leading edge highlighted. Lance held upright — the jousting weapon.
+// an arc, leading edge highlighted. Origin at the mount's centre.
+function mountParts(g, cx, cy, p, frame) {
+    // wing rows as [dy, x0, x1] (left side); the right side mirrors to
+    // [-x1, -x0]. Raised sweeps up-and-out, glide spreads flat, lowered
+    // sweeps down-and-out — three readable beats of one flap.
+    const rows = frame === 0
+        ? [[-4, -8, -4], [-6, -10, -5], [-8, -12, -6], [-10, -14, -7], [-12, -16, -8], [-14, -18, -9], [-16, -20, -10], [-18, -21, -12]]
+        : frame === 2
+            ? [[0, -8, -4], [2, -10, -5], [4, -12, -6], [6, -14, -7], [8, -16, -8], [10, -17, -10]]
+            : [[-3, -14, -5], [-2, -19, -5], [-1, -21, -6]]
+    // Each row is cut into 4 px feather segments with 1 px sky gaps, so a
+    // wing reads as overlapping primaries at play distance instead of one
+    // solid slab; every feather keeps its own lit leading edge.
+    // (#7312: the glide frame was a featureless pancake.)
+    const wing = (s) => {
+        for (const [dy, x0, x1] of rows) {
+            let a = x0
+            while (a <= x1) {
+                const b = Math.min(x1, a + 3)
+                const sa = s < 0 ? a : -b
+                const sb = s < 0 ? b : -a
+                px(g, cx + sa, cy + dy, sb - sa + 1, 2, p.wing)
+                // leading edge catches the light: hi column on the outer tip
+                px(g, cx + (s < 0 ? a : sb), cy + dy, 1, 2, p.wingHi)
+                a = b + 2 // 1 px sky gap between feathers
+            }
+        }
+    }
+    wing(-1)
+    wing(1)
+
+    // Glide underside (#8388): the spread frame was a 6 px fringe — depth-
+    // less at play distance. Give the airfoil a shadow line under the inner
+    // wing and drooped primaries at the tips, so the spread reads as a wing
+    // seen slightly from above instead of a flat slab. Visual only.
+    if (frame === 1) {
+        // shadow line under the inner wing (body paints over the inner end)
+        px(g, cx - 19, cy + 1, 13, 1, p.mountDark)
+        px(g, cx + 7, cy + 1, 13, 1, p.mountDark)
+        // drooped primaries at the tips + a dark trailing edge under them
+        px(g, cx - 22, cy + 1, 4, 2, p.wing)
+        px(g, cx + 19, cy + 1, 4, 2, p.wing)
+        px(g, cx - 21, cy + 3, 3, 1, p.mountDark)
+        px(g, cx + 19, cy + 3, 3, 1, p.mountDark)
+    }
+
+    // tail tapers back from the body (#8388: the old 2-px stubs vanished at
+    // play distance — a longer taper with a dark tip reads as a tail)
+    px(g, cx - 14, cy - 2, 5, 2, p.mount)
+    px(g, cx - 16, cy - 1, 2, 2, p.mountDark)
+
+    // mount body — hi shoulder cap + dark belly line. 8 px tall, not 6:
+    // under the knight's 10 px torso the old body read as a thin plank
+    // (#8388). Hitboxes are the abstract ellipse in sim.js (CFG.rx/ry),
+    // so this is visual mass only.
+    px(g, cx - 9, cy - 3, 18, 8, p.mount)
+    px(g, cx - 9, cy - 3, 18, 1, p.mountHi)
+    px(g, cx - 9, cy + 4, 18, 1, p.mountDark)
+
+    // saddle block + strap: the knight sits ON something, not glued to the
+    // mount's back (#7312)
+    px(g, cx - 6, cy - 3, 12, 2, p.mountDark)
+    px(g, cx - 6, cy - 3, 12, 1, p.knight)
+
+    // head + swept-back crest (faces travel dir; index.jsx mirrors).
+    // Crest steps stay at x >= cx+4 so the knight's torso (x cx-4..cx+3)
+    // never covers them, and each step touches the next orthogonally.
+    px(g, cx + 5, cy - 6, 2, 2, p.mount)
+    px(g, cx + 4, cy - 8, 2, 2, p.mount)
+    px(g, cx + 4, cy - 10, 1, 2, p.mountDark)
+    px(g, cx + 7, cy - 6, 5, 6, p.mount)
+    px(g, cx + 7, cy - 6, 5, 1, p.mountHi)
+    px(g, cx + 9, cy - 4, 2, 2, '#101018')
+    // hooked beak: upper mandible over a dark mouth slit over the lower
+    px(g, cx + 12, cy - 2, 3, 2, p.beak)
+    px(g, cx + 12, cy - 4, 4, 2, p.beak)
+    px(g, cx + 12, cy - 2, 3, 1, '#101018')
+
+    // legs tucked back in flight — short angled thighs with trailing feet,
+    // not straight table-leg posts (#7312)
+    // (legs ride 2 px lower so they stay clear of the taller body, #8388)
+    px(g, cx - 4, cy + 5, 2, 2, p.wing)
+    px(g, cx - 6, cy + 6, 2, 2, p.wing)
+    px(g, cx - 7, cy + 7, 3, 1, p.mountDark)
+    px(g, cx + 2, cy + 5, 2, 2, p.wing)
+    px(g, cx + 1, cy + 7, 2, 2, p.wing)
+    px(g, cx, cy + 8, 3, 1, p.mountDark)
+}
+
+// A rider, origin at the mount's centre: the bare mount with the knight and
+// lance painted on top. Lance held upright — the jousting weapon.
 export function riderSprite(kind, frame) {
     const p = PAL[kind] || PAL.p1
     return sprite(`rider-${kind}-${frame}`, 48, 48, (g, w, h) => {
         const cx = w / 2
         const cy = h / 2 + 8
-
-        // wing rows as [dy, x0, x1] (left side); the right side mirrors to
-        // [-x1, -x0]. Raised sweeps up-and-out, glide spreads flat, lowered
-        // sweeps down-and-out — three readable beats of one flap.
-        const rows = frame === 0
-            ? [[-4, -8, -4], [-6, -10, -5], [-8, -12, -6], [-10, -14, -7], [-12, -16, -8], [-14, -18, -9], [-16, -20, -10], [-18, -21, -12]]
-            : frame === 2
-                ? [[0, -8, -4], [2, -10, -5], [4, -12, -6], [6, -14, -7], [8, -16, -8], [10, -17, -10]]
-                : [[-3, -14, -5], [-2, -19, -5], [-1, -21, -6]]
-        // Each row is cut into 4 px feather segments with 1 px sky gaps, so a
-        // wing reads as overlapping primaries at play distance instead of one
-        // solid slab; every feather keeps its own lit leading edge.
-        // (#7312: the glide frame was a featureless pancake.)
-        const wing = (s) => {
-            for (const [dy, x0, x1] of rows) {
-                let a = x0
-                while (a <= x1) {
-                    const b = Math.min(x1, a + 3)
-                    const sa = s < 0 ? a : -b
-                    const sb = s < 0 ? b : -a
-                    px(g, cx + sa, cy + dy, sb - sa + 1, 2, p.wing)
-                    // leading edge catches the light: hi column on the outer tip
-                    px(g, cx + (s < 0 ? a : sb), cy + dy, 1, 2, p.wingHi)
-                    a = b + 2 // 1 px sky gap between feathers
-                }
-            }
-        }
-        wing(-1)
-        wing(1)
-
-        // Glide underside (#8388): the spread frame was a 6 px fringe — depth-
-        // less at play distance. Give the airfoil a shadow line under the inner
-        // wing and drooped primaries at the tips, so the spread reads as a wing
-        // seen slightly from above instead of a flat slab. Visual only.
-        if (frame === 1) {
-            // shadow line under the inner wing (body paints over the inner end)
-            px(g, cx - 19, cy + 1, 13, 1, p.mountDark)
-            px(g, cx + 7, cy + 1, 13, 1, p.mountDark)
-            // drooped primaries at the tips + a dark trailing edge under them
-            px(g, cx - 22, cy + 1, 4, 2, p.wing)
-            px(g, cx + 19, cy + 1, 4, 2, p.wing)
-            px(g, cx - 21, cy + 3, 3, 1, p.mountDark)
-            px(g, cx + 19, cy + 3, 3, 1, p.mountDark)
-        }
-
-        // tail tapers back from the body (#8388: the old 2-px stubs vanished at
-        // play distance — a longer taper with a dark tip reads as a tail)
-        px(g, cx - 14, cy - 2, 5, 2, p.mount)
-        px(g, cx - 16, cy - 1, 2, 2, p.mountDark)
-
-        // mount body — hi shoulder cap + dark belly line. 8 px tall, not 6:
-        // under the knight's 10 px torso the old body read as a thin plank
-        // (#8388). Hitboxes are the abstract ellipse in sim.js (CFG.rx/ry),
-        // so this is visual mass only.
-        px(g, cx - 9, cy - 3, 18, 8, p.mount)
-        px(g, cx - 9, cy - 3, 18, 1, p.mountHi)
-        px(g, cx - 9, cy + 4, 18, 1, p.mountDark)
-
-        // saddle block + strap: the knight sits ON something, not glued to the
-        // mount's back (#7312)
-        px(g, cx - 6, cy - 3, 12, 2, p.mountDark)
-        px(g, cx - 6, cy - 3, 12, 1, p.knight)
-
-        // head + swept-back crest (faces travel dir; index.jsx mirrors).
-        // Crest steps stay at x >= cx+4 so the knight's torso (x cx-4..cx+3)
-        // never covers them, and each step touches the next orthogonally.
-        px(g, cx + 5, cy - 6, 2, 2, p.mount)
-        px(g, cx + 4, cy - 8, 2, 2, p.mount)
-        px(g, cx + 4, cy - 10, 1, 2, p.mountDark)
-        px(g, cx + 7, cy - 6, 5, 6, p.mount)
-        px(g, cx + 7, cy - 6, 5, 1, p.mountHi)
-        px(g, cx + 9, cy - 4, 2, 2, '#101018')
-        // hooked beak: upper mandible over a dark mouth slit over the lower
-        px(g, cx + 12, cy - 2, 3, 2, p.beak)
-        px(g, cx + 12, cy - 4, 4, 2, p.beak)
-        px(g, cx + 12, cy - 2, 3, 1, '#101018')
-
-        // legs tucked back in flight — short angled thighs with trailing feet,
-        // not straight table-leg posts (#7312)
-        // (legs ride 2 px lower so they stay clear of the taller body, #8388)
-        px(g, cx - 4, cy + 5, 2, 2, p.wing)
-        px(g, cx - 6, cy + 6, 2, 2, p.wing)
-        px(g, cx - 7, cy + 7, 3, 1, p.mountDark)
-        px(g, cx + 2, cy + 5, 2, 2, p.wing)
-        px(g, cx + 1, cy + 7, 2, 2, p.wing)
-        px(g, cx, cy + 8, 3, 1, p.mountDark)
+        mountParts(g, cx, cy, p, frame)
 
         // knight torso with shoulder highlight + belt line (#7312)
         px(g, cx - 4, cy - 13, 7, 10, p.knight)
@@ -144,6 +151,43 @@ export function riderSprite(kind, frame) {
         // fist wrapped over the shaft at grip height (#7312)
         px(g, cx + 6, cy - 12, 2, 2, p.knight)
         px(g, cx + 6, cy - 12, 2, 1, p.knightHi)
+    })
+}
+
+// The riderless buzzard (#10951): the same mount with no knight — it has one
+// job, carrying a hatchling off. Flap frames match riderSprite's so the
+// descent reads as the same creature mid-flight.
+export function buzzardSprite(kind, frame) {
+    const p = PAL[kind] || PAL.p1
+    return sprite(`buzzard-${kind}-${frame}`, 48, 48, (g, w, h) => {
+        mountParts(g, w / 2, h / 2 + 8, p, frame)
+    })
+}
+
+// The hatchling (#10951): the small thing the shell cracked open — a chick
+// buzzard, all eyes and down, no rider and no lance. 14x12, palette from the
+// rider it will become. Feet at the sprite's bottom row (the sim's hatchling
+// origin is its centre, feet +6).
+export function hatchlingSprite(kind) {
+    const p = PAL[kind] || PAL.p1
+    return sprite(`hatchling-${kind}`, 14, 12, (g) => {
+        // downy body: round blob, hi back, dark belly line
+        px(g, 4, 3, 6, 1, p.mount)
+        px(g, 3, 4, 8, 5, p.mount)
+        px(g, 4, 4, 3, 2, p.mountHi)
+        px(g, 4, 9, 6, 1, p.mountDark)
+        // head bump with a fluff tuft + big eye + tiny beak
+        px(g, 8, 2, 4, 4, p.mount)
+        px(g, 9, 1, 2, 1, p.mountHi)
+        px(g, 10, 3, 1, 1, '#101018')
+        px(g, 12, 4, 2, 1, p.beak)
+        // wing nub + tail nub
+        px(g, 2, 5, 2, 3, p.wing)
+        px(g, 1, 6, 1, 2, p.wingHi)
+        px(g, 11, 8, 2, 2, p.mountDark)
+        // feet
+        px(g, 5, 10, 1, 2, p.beak)
+        px(g, 8, 10, 1, 2, p.beak)
     })
 }
 

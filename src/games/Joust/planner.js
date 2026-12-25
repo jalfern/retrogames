@@ -115,7 +115,9 @@ function innerInput(igs, id, tx, ty) {
     if (!rd || rd.state !== 'alive') return null
     const haz = handTarget(igs, rd) || lavaTarget(igs, rd)
     const t = haz || { tx, ty }
-    return steerTo(rd, t.tx, t.ty)
+    // fly the candidate through the real controller's safety tail (#10951):
+    // hand/lava are hard reflexes there too, so `hard` mirrors planRider
+    return safetyTail(igs, rd, { l: false, r: false, f: false }, t.tx, t.ty, !!haz)
 }
 
 function pinInput(id, inp) {
@@ -278,6 +280,17 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
         ty = c.ty
     }
 
+    return safetyTail(gs, rd, out, tx, ty, hard)
+}
+
+// The real controller's safety tail — shared with the look-ahead (#10951):
+// candidate courses must be flown by the SAME hands that fly the real one.
+// The look-ahead's inner pilot used to steer raw, so its verdicts drifted
+// from the controller it judged: wave 2's mutual joust at the wrap seam was
+// an egg-dive glide (no flap, terminal sink) that the look-ahead scored as
+// a clean +1560 "survives" because its model never met the climbing hunter.
+// No recursion: the tail reads only rider state, hands and terrain.
+function safetyTail(gs, rd, out, tx, ty, hard) {
     // never finish a vector with the FEET below an outstretched hand: hold
     // the feet clear of its tip and dive when it sinks (detouring sideways
     // lost eggs; hovering above the column is safe — the hand eats riders
@@ -311,8 +324,7 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
     const gtx = groundTopAt(gs, tx)
     if (gtx && ty > gtx.y - CFG.foot - 2) ty = gtx.y - CFG.foot - 2
 
-    const course = steerTo(rd, tx, ty)
-    return course
+    return steerTo(rd, tx, ty)
 }
 
 export function plan(gs, idlePad = false) {

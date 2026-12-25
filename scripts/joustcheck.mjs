@@ -176,15 +176,21 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     let guard = 0
     while (gs.eggs.length && !gs.eggs[0].rest && guard++ < 400) { play(gs); Object.assign(gs.players[0].rider, { x: 220, y: 100 }) }
     r.check('the egg lands and rests', gs.eggs.length === 1 && gs.eggs[0].rest, `guard=${guard}`)
-    let hatched = null
+    // the two-stage hatch (#10951): the egg cracks into a HATCHLING, not a
+    // rider — the rider comes later, mounted by a riderless buzzard (pinned
+    // in the hatch block below). The wave roster keeps spawning its own
+    // bounders on schedule, so "no rider" means "the hatch ADDED none": the
+    // roster never grows gs.riders, only spawns do.
+    const ridersN = gs.riders.length
+    let hatchling = null
     guard = 0
     while (guard++ < 300) {
         play(gs)
         Object.assign(gs.players[0].rider, { x: 220, y: 100 })
-        hatched = gs.riders.find((e) => e.kind === 'hunter' && e.state === 'hunt')
-        if (hatched) break
+        hatchling = gs.hatchlings[0]
+        if (hatchling) break
     }
-    r.check('a left egg hatches a hunter at 240 ticks', !!hatched && gs.eggs.length === 0, `after ${guard} resting ticks`)
+    r.check('a left egg cracks at 240 ticks into a hatchling — NOT a rider', !!hatchling && gs.riders.length === ridersN && gs.eggs.length === 0, `after ${guard} resting ticks`)
     // collect instead
     const gs2 = makeGame({ players: 1 })
     toPlay(gs2)
@@ -206,6 +212,106 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     Object.assign(sh, { state: 'hunt', x: 30, y: 80, vx: 0, vy: 0 })
     play(gs3)
     r.check('a shadow lord drops NO egg (the chain ends)', sh.state === 'dead' && gs3.eggs.length === 0 && gs3.players[0].score === 800, `score=${gs3.players[0].score}`)
+}
+
+// --------------------------------------------- the two-stage hatch (#10951) ----
+// The cabinet: "This hatchling is harmless and may also be destroyed by touch
+// before the knight mounts a new buzzard." A left egg cracks into a hatchling;
+// a riderless buzzard descends to mount it into the next-stronger rider — or
+// the player touch-kills it first, which pays through the wave's egg chain
+// (NO catch bonus — that +500 is egg-only, the cabinet's rule).
+{
+    // full timeline: egg rests -> hatchling at 240 -> buzzard at +120 -> mount
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    Object.assign(gs.players[0].rider, { x: 30, y: 60, vx: 0, vy: 0, a: 0, invuln: 0 })
+    Object.assign(gs.riders[0], { state: 'hunt', x: 30, y: 80, vx: 0, vy: 0 })
+    play(gs) // joust win, egg drops
+    // freeze the wave roster: the hatch timeline must see ONLY the buzzard's
+    // mount as a new rider (wait-riders still block the wave clear — foes)
+    for (const e of gs.riders) if (e.state === 'wait') e.delay = 1e9
+    Object.assign(gs.players[0].rider, { x: 220, y: 100, invuln: 100000 })
+    let guard = 0
+    while (gs.eggs.length && !gs.eggs[0].rest && guard++ < 400) { play(gs); Object.assign(gs.players[0].rider, { x: 220, y: 100 }) }
+    r.check('the egg banks on the ledge (precondition)', gs.eggs.length === 1 && gs.eggs[0].rest)
+    let hatchEv = null
+    guard = 0
+    while (guard++ < 300) {
+        play(gs)
+        Object.assign(gs.players[0].rider, { x: 220, y: 100 })
+        hatchEv = gs.events.find((e) => e.t === 'hatch')
+        if (hatchEv) break
+    }
+    r.check("the egg cracks into a hatchling — the wave's next rider is NOT on the field yet", !!hatchEv && gs.hatchlings.length === 1 && !gs.riders.some((e) => e.state === 'enter' || e.state === 'hunt'), `hatchEv=${!!hatchEv}`)
+    // harmless + the mount: no joust event ever fires (the joust loop only sees
+    // gs.riders), the player loses no life, and the buzzard's arrival puts the
+    // next rider on the field
+    let joustSeen = false
+    const lives0 = gs.players[0].lives
+    guard = 0
+    while (guard++ < 400) {
+        play(gs)
+        Object.assign(gs.players[0].rider, { x: 220, y: 100 })
+        if (gs.events.some((e) => e.t === 'joust')) joustSeen = true
+        if (gs.riders.some((e) => e.state === 'enter' || e.state === 'hunt')) break
+    }
+    const live = gs.riders.filter((e) => e.state === 'enter' || e.state === 'hunt')
+    r.check('the riderless buzzard mounts the hatchling into the next rider', live.length === 1 && live[0].kind === 'hunter' && live[0].state === 'hunt' && gs.hatchlings.length === 0 && gs.buzzards.length === 0 && !joustSeen && gs.players[0].lives === lives0, `after ${guard} ticks: live=${live.length} hatchlings=${gs.hatchlings.length} joust=${joustSeen}`)
+    r.check('the mount announces itself (a mount event fired)', gs.events.some((e) => e.t === 'mount'), gs.events.map((e) => e.t).join(','))
+}
+{
+    // touch-kill: the player's rider overlapping the hatchling destroys it and
+    // pays through the wave's egg-chain ladder — 250 for the first, no catch
+    // bonus (that +500 is egg-only). The chain then continues into the eggs.
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    gs.players[0].score = 0
+    gs.hatchlings.push({ kind: 'bounder', x: 60, y: 190, vy: 0, onGround: true, fidgetT: 9999, mountT: 9999, got: false })
+    Object.assign(gs.players[0].rider, { x: 60, y: 190, vx: 0, vy: 0, a: 0, invuln: 0 })
+    const lives0 = gs.players[0].lives
+    play(gs)
+    const ev = gs.events.find((e) => e.t === 'hatchkill')
+    r.check('touching a hatchling kills it — 250, no catch bonus, no harm to the player', gs.players[0].score === 250 && gs.hatchlings.length === 0 && !!ev && ev.pts === 250 && gs.players[0].lives === lives0, `score=${gs.players[0].score} ev=${ev ? ev.pts : 'none'}`)
+    // the chain continues: the next egg collect pays 500 (the shared ladder)
+    gs.eggs.push({ kind: 'bounder', x: 60, y: 100, fall: 0, rest: true, timer: 100000, got: false })
+    Object.assign(gs.players[0].rider, { x: 60, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
+    play(gs)
+    r.check('the hatchling kill shares the chain — the next egg pays 500', gs.players[0].score === 750, `score=${gs.players[0].score}`)
+}
+{
+    // lava claims a hatchling too — and pays NOTHING (the chain is for touched
+    // kills only). Wave 1's pit is x in (104, 152), lava top y=212.
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    gs.players[0].score = 0
+    gs.hatchlings.push({ kind: 'bounder', x: 128, y: 200, vy: 1, onGround: false, fidgetT: 9999, mountT: 9999, got: false })
+    Object.assign(gs.players[0].rider, { x: 220, y: 100, invuln: 100000 })
+    let guard = 0
+    while (gs.hatchlings.length && guard++ < 60) play(gs)
+    r.check('lava claims a hatchling — no score, no event', gs.hatchlings.length === 0 && gs.players[0].score === 0 && !gs.events.some((e) => e.t === 'hatchkill'), `guard=${guard} score=${gs.players[0].score}`)
+}
+{
+    // a buzzard whose hatchling is already gone finds nothing and leaves — no
+    // rider, no event (the mount target is captured coordinates, re-checked)
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    const riders0 = gs.riders.length
+    gs.buzzards.push({ kind: 'hunter', x: 200, y: 50, vy: 2.4, tx: 30, ty: 198, got: false })
+    Object.assign(gs.players[0].rider, { x: 220, y: 100, invuln: 100000 })
+    play(gs)
+    r.check('a buzzard with no hatchling to mount flies off empty', gs.buzzards.length === 0 && gs.riders.length === riders0 && !gs.events.some((e) => e.t === 'mount'), `buzzards=${gs.buzzards.length} riders=${gs.riders.length}`)
+}
+{
+    // a live hatchling blocks the wave clear: with every rider dead, the wave
+    // is NOT over while the cabinet still has something to send (#10951)
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    Object.assign(gs.players[0].rider, { x: 220, y: 100, invuln: 100000 })
+    for (const e of gs.riders) e.state = 'dead'
+    gs.hatchlings.push({ kind: 'hunter', x: 60, y: 190, vy: 0, onGround: true, fidgetT: 9999, mountT: 9999, got: false })
+    let guard = 0
+    while (guard++ < 120) { play(gs); if (gs.wave > 0 || gs.pending) break }
+    r.check('a live hatchling blocks the wave clear', gs.wave === 0 && !gs.pending && gs.hatchlings.length === 1, `wave=${gs.wave} pending=${!!gs.pending}`)
 }
 
 // ------------------------------------------------ the egg score chain ----
@@ -422,6 +528,7 @@ function waveRun(maxTick = 60 * 60 * 15) {
             // lava during a respawn pays nobody, popup included).
             if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: 200, hunter: 400, shadow: 800 }[e.kind] || 0)
             if (e.t === 'eggget') { ledger += e.pts; collected++ }
+            if (e.t === 'hatchkill') ledger += e.pts // the touch-kill pays through the chain (#10951)
             if (e.t === 'clear') ledger += e.bonus
             if (e.t === 'hatch') hatched++
         }
@@ -529,7 +636,7 @@ function ambushWorld() {
 // (two events merged to one timbre, a growl deleted, the tinkle flattened) is
 // red, not a shrug.
 {
-    const need = ['joust', 'smite', 'death', 'egg-get', 'egg-drop', 'hatch', 'crumble', 'clear', 'oneup', 'over', 'win']
+    const need = ['joust', 'smite', 'death', 'egg-get', 'egg-drop', 'hatch', 'hatchling', 'mount', 'hatchkill', 'crumble', 'clear', 'oneup', 'over', 'win']
     const PRIMS = ['tone', 'sweep', 'noise', 'fanfare', 'death']
     r.check('the sound table covers every event class that makes a sound', need.every((id) => Array.isArray(SFX[id]) && SFX[id].length >= 1), SFX_IDS.join(','))
     r.check('every recipe voice names a known AudioController primitive', Object.values(SFX).every((rec) => rec.every((v) => PRIMS.includes(v.k))))
@@ -556,6 +663,12 @@ function ambushWorld() {
     r.check('the tinkle is brighter than the drop (egg-get peaks above egg-drop)', peak(SFX['egg-get']) > peak(SFX['egg-drop']), `get=${peak(SFX['egg-get'])} drop=${peak(SFX['egg-drop'])}`)
     // the victory outdoes the wave-clear
     r.check('the victory outdoes the wave-clear (win recipe is longer than clear)', SFX.win.length > SFX.clear.length, `win=${SFX.win.length} clear=${SFX.clear.length}`)
+    // the hatchling trio (#10951): the chirp is two small high square notes,
+    // the wingfall carries noise under a descending sweep, the pop is a dry
+    // snap under a high blip — each distinct from the eggs' voices above
+    r.check('the hatchling chirp is two high square notes (>1000 Hz)', SFX.hatchling.length === 2 && SFX.hatchling.every((v) => v.k === 'tone' && v.w === 'square' && v.f > 1000), JSON.stringify(SFX.hatchling))
+    r.check('the riderless buzzard wingfall carries noise under a descending sweep', SFX.mount.some((v) => v.k === 'noise') && SFX.mount.some((v) => v.k === 'sweep' && v.f0 > v.f1), JSON.stringify(SFX.mount))
+    r.check('the hatchling pop is a dry snap (noise) under a high blip', SFX.hatchkill.some((v) => v.k === 'noise') && SFX.hatchkill.some((v) => v.k === 'tone' && v.f > 1000), JSON.stringify(SFX.hatchkill))
 }
 
 // ------------------------------------------------ attract (rule 6, #365) ----
