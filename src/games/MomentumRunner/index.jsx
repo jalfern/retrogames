@@ -210,12 +210,15 @@ const deckTex = (zone, P) => {
     // #9379: an opaque lit metal face under the plate work. The strip used to be
     // transparent over the void texture, so the ridden band sat DARKER than the
     // sky behind it and the highway read as a neon line over a gap; the face gives
-    // the course its mass (mid-tone between sky and neon) and fades out at the
-    // foot so the void still shows through below. Seeded layout untouched.
+    // the course its mass (mid-tone between sky and neon). #10947: the face holds
+    // opaque to a hard dark foot instead of fading out — the slab ends where the
+    // void begins, so the band reads with mass at play distance. Seeded layout
+    // untouched.
     const face = g.createLinearGradient(0, 0, 0, H)
     face.addColorStop(0, `rgba(${P.deck},0.94)`)
     face.addColorStop(0.72, `rgba(${P.deck},0.86)`)
-    face.addColorStop(1, `rgba(${P.deck},0)`)
+    face.addColorStop(0.92, `rgba(${P.deck},0.78)`)
+    face.addColorStop(1, `rgba(${P.deck},0.55)`)
     g.fillStyle = face; g.fillRect(0, 0, W, H)
     // top bevel: the neon edge catches light on the plate lip, shade sits under it
     g.fillStyle = 'rgba(255,255,255,0.24)'; g.fillRect(0, 0, W, 1)
@@ -259,11 +262,15 @@ const deckTex = (zone, P) => {
         g.fillStyle = 'rgba(0,0,0,0.40)'; g.fillRect(x0, y0, 2, 2)
         g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(x0, y0 - 1, 1, 1)
     }
-    // the strip's foot fades into the void haze the frame already paints
-    const fade = g.createLinearGradient(0, H - 10, 0, H)
-    fade.addColorStop(0, 'rgba(0,0,0,0)')
-    fade.addColorStop(1, 'rgba(0,0,0,0.22)')
-    g.fillStyle = fade; g.fillRect(0, H - 10, W, 10)
+    // #10947: the foot is a hard dark boundary — the slab's underside in its own
+    // shadow — so the void reads BEHIND the track instead of through its lower
+    // half. One stroke language: lit lip, plate rows, dark foot.
+    const foot = g.createLinearGradient(0, H - 8, 0, H)
+    foot.addColorStop(0, 'rgba(0,0,0,0)')
+    foot.addColorStop(0.5, 'rgba(0,0,0,0.34)')
+    foot.addColorStop(1, 'rgba(0,0,0,0.70)')
+    g.fillStyle = foot; g.fillRect(0, H - 8, W, 8)
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, H - 2, W, 2)
     return (texCache[key] = cv)
 }
 
@@ -993,11 +1000,24 @@ const MomentumGame = () => {
                 // phase walks with the tick (deeper rail drifts slower), so the
                 // struts sell speed even when the camera barely crawls. Pure decor
                 // below the deck line — the sim's spatial contract sees none of it.
+                // #10947: the band's foot — the deck tile draws at +2 with H=56,
+                // so the slab ends 58 px under the surface line. Every depth cue
+                // (haze, rails, truss) restarts BELOW the foot, inside the
+                // ground's own contact shadow: the void reads behind the track,
+                // never across it, and the plate band owns its value.
+                const footY = Math.max(py1, py2) + 58
+                // the band's contact shadow: darkest right under the foot,
+                // fading down into the haze — the slab casts onto the void
+                const sh = ctx.createLinearGradient(0, footY, 0, footY + 16)
+                sh.addColorStop(0, 'rgba(0,0,0,0.50)')
+                sh.addColorStop(1, 'rgba(0,0,0,0)')
+                ctx.fillStyle = sh
+                ctx.fillRect(px1, footY, px2 - px1, 16)
                 const depth = botCl - Math.max(py1, py2)
-                if (depth > 52) {
-                    // a soft neon haze fading down from the deck, so the void
-                    // reads as a place, not a flat gap
-                    const hazeTop = Math.max(py1, py2)
+                if (depth > 110) {
+                    // a soft neon haze fading down from below the foot, so the
+                    // void reads as a place, not a flat gap
+                    const hazeTop = footY
                     const haze = ctx.createLinearGradient(0, hazeTop, 0, botCl)
                     haze.addColorStop(0, 'rgba(0,0,0,0)')
                     haze.addColorStop(1, P.glow + '0.18)')
@@ -1019,16 +1039,18 @@ const MomentumGame = () => {
                     // three conduit rows, each drifting slower than the one above:
                     // the phase ladder reads as parallax, so the substructure has
                     // depth instead of a flat slab of tick marks
-                    rail(40, 2, P.glow + '0.42)', -(tick * 1.7) % 42, 16)
-                    rail(62, 1.5, 'rgba(150,165,195,0.30)', -(tick * 0.9) % 42, 16)
-                    if (depth > 96) rail(84, 3, P.glow + '0.10)', -(tick * 0.5) % 48, 18)
+                    rail(74, 2, P.glow + '0.42)', -(tick * 1.7) % 42, 16)
+                    rail(96, 1.5, 'rgba(150,165,195,0.30)', -(tick * 0.9) % 42, 16)
+                    if (depth > 154) rail(118, 3, P.glow + '0.10)', -(tick * 0.5) % 48, 18)
                     ctx.setLineDash([])
                     // pylons become a truss: lit caps + alternating cross-braces,
                     // so the void reads as engineered depth under the deck
                     ctx.strokeStyle = 'rgba(150,180,220,0.26)'; ctx.lineWidth = 1.5
                     let pi = 0
                     for (let wx = Math.ceil(x1 / 56) * 56; wx < x2; wx += 56, pi++) {
-                        const px = wx - dx0, ptop = yAt(wx) - dy0 + 10
+                        // #10947: pylons hang from the foot (58) + 8, not from the
+                        // plate band — the truss is void structure, not deck
+                        const px = wx - dx0, ptop = yAt(wx) - dy0 + 66
                         ctx.beginPath(); ctx.moveTo(px, ptop); ctx.lineTo(px, ptop + 54); ctx.stroke()
                         if (wx + 56 <= x2 + 8) {
                             ctx.beginPath()
