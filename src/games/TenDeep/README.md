@@ -278,3 +278,35 @@ npm run dev && npm run tendeepplay   # headless Chrome, real key events,
   corridor, LEAVE inside a building, DESCEND on the street, fire in battle
   or GUARD when no living hero can work a letter. Heal and flee stay
   keyboard verbs — the pad budget is arrows + A + B.
+- ~~The interior top band was garbled: the DOM street strip (THE RIM chip,
+  FACING EAST) sat over the room's own canvas title + sign~~ **SHIPPED
+  (#11017, scout round 1)**: found by playing as a player — every building
+  screen painted `THE TAVERN` / `THE TEMPLE` and the clerk's sign under the
+  strip, two texts in one line at the semi-transparent box (measured settled,
+  `cut=null`). The strip is redundancy indoors: its cue line already goes
+  empty inside a building (#5368), POTIONS/PURSE repeat the room footer,
+  FACING is a street cue, and the room canvas prints the name. `syncHud`
+  now hides the strip (`data-deep-hud="row"`) whenever `mode === 'town' &&
+  town.b`; street, corridor and combat keep it. tendeepplay pins both halves
+  (hidden indoors, back on the street).
+- **The deeps carry none of the original's dungeon vocabulary.** Wizardry
+  (Apple II, 1981) put traps, locked doors and keys and floor treasure in
+  every corridor; TEN-DEEP's floors hold only walls, torches, roaming packs,
+  springs, potions and the stairs — ten deeps of walking meet nothing to
+  fear, unlock or find but the ambushes, and the corridors read as empty
+  set-dressing beside the original. Next build: traps first (seeded placed
+  tiles, one-shot, ledger-booked damage, disarmed on trigger, placed off the
+  solver's proven path so the campaign and the slack rule stand); then
+  locked doors + keys; then gold piles.
+- **On a phone one tap of the D-pad can walk one tile or two.** The pad's
+  touch handler and its compat-mouse handler both arm `dStart` (VirtualControls'
+  `dMD` carries no touch guard), so a tap that lands both touchstart and the
+  browser's compat mousedown steps twice — measured one tap = two tiles, two
+  taps = one tile, a race the player feels as a stuttering walk. Root cause
+  is the shared pad, not this game; every pad title inherits it.
+- **The pad's A face reads FIRE where nothing fires.** Outside battle the A
+  chip is labelled FIRE (measured on the phone in town and in the corridor)
+  while its verb is ENTER at a door and USE at the stairs, spring and throne
+  — F is the fire verb. The label misleads a first-time player about what A
+  does (same family as OUTPOST's FIRE mislabel); the chip should carry the
+  mode verb the way B does.

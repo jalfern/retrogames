@@ -181,10 +181,24 @@ r.check('the party strip prints HP numbers on the cards', hpLit > 40, `lit px in
     const stripDark = await px(0, 176, 256, 24, 'canvas[data-deep-view]', (R, G, B) => R < 30 && G < 30 && B < 60)
     const stripText = await px(0, 176, 256, 24, 'canvas[data-deep-view]', (R, G, B) => R + G + B > 400)
     r.check('the interior footer (purse + controls) is painted in-canvas above the party strip', stripDark > 3000 && stripText > 60, `dark=${stripDark} text=${stripText}`)
+    // #11017 scout round 1: indoors the DOM street strip yields the top band —
+    // the room paints its own title + sign at y0..16 and the semi-transparent
+    // strip over it read as garbled double text. Indoors it hides; outdoors it
+    // returns (the next two checks pin both halves).
+    const rowHidden = await page.evaluate(() => {
+        const el = document.querySelector('[data-deep-hud="row"]')
+        return { found: !!el, display: el ? getComputedStyle(el).display : '?' }
+    })
+    r.check('the street strip hides indoors so the room header is not garbled', rowHidden.found && rowHidden.display === 'none', JSON.stringify(rowHidden))
     await tap('KeyL')
     const d = await probe()
     r.check('L steps back out to the street', d.town && d.town.b === null, `b=${d.town && d.town.b}`)
     await wait(250)   // #1756: the street washes back in through the door beat — let it settle
+    const rowBack = await page.evaluate(() => {
+        const el = document.querySelector('[data-deep-hud="row"]')
+        return { found: !!el, display: el ? getComputedStyle(el).display : '?' }
+    })
+    r.check('the street strip returns on the street', rowBack.found && rowBack.display !== 'none', JSON.stringify(rowBack))
     // amber windows of the tavern from the street (facade pixels, not stars)
     const amber = await px(12, 60, 232, 60, 'canvas[data-deep-view]', (R, G, B) => R > 180 && G > 110 && B < 110)
     r.check('the street paints lit facades', amber > 10, `amber px=${amber}`)
