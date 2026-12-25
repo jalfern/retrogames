@@ -141,19 +141,33 @@ function drawTile(ctx, ch, x, y, kind, t, c, r, scr) {
     const bg = over ? GRASS : (kind === 'shop' ? '#382008' : DK_BG)
     ctx.fillStyle = bg
     ctx.fillRect(x, y, TILE, TILE)
-    // grass texture (#8839 item 3 art pass): the NES overworld floor is a
-    // REGULAR dot grid — the same 1px dark dots at the same offsets in every
-    // tile, which reads as woven texture. The #7956 pass scattered them by
-    // hash, and the field read as noise; a light centre dot completes the
-    // two-tone weave. Presentation only: no sim, hitbox or probe change.
+    // grass grain (#11104 art pass, rung 7): the #8839 regular dot lattice
+    // read at play scale as a pattern stamped on a flat slab — ART.md Rule 3
+    // wants grain in the ground, and the house grain direction packs it per
+    // tile (art(super-mario) #10949, art(mario) #11086: stipple packs into
+    // clumps). So: two seeded blade clumps (connected 1px blades with a light
+    // tip — tufts, not loose pixels, so the field never reads as noise the
+    // way the #7956 scatter did) plus four packed specks, all from one
+    // integer hash of (c, r). Presentation only: no sim, hitbox or probe
+    // change; palette stays inside the file's three greens.
     if (over) {
+        const h = (c * 131 + r * 197 + ((c * r) & 63)) & 255
+        const h2 = (c * 67 + r * 211 + (((c + r) * 7) & 63)) & 255
+        const clump = (bx, by, lit) => {
+            ctx.fillStyle = GRASS_D
+            ctx.fillRect(x + bx, y + by + 1, 1, 3)
+            ctx.fillRect(x + bx + 2, y + by, 1, 3)
+            ctx.fillStyle = lit ? GRASS_L : GRASS_D
+            ctx.fillRect(x + bx + 2, y + by, 1, 1)
+        }
+        clump(2 + (h % 10), 3 + (h2 % 9), h & 1)
+        clump(8 + (h2 % 6), 8 + (h % 6), (h2 >> 1) & 1)
         ctx.fillStyle = GRASS_D
-        ctx.fillRect(x + 4, y + 4, 1, 1)
-        ctx.fillRect(x + 12, y + 4, 1, 1)
-        ctx.fillRect(x + 4, y + 12, 1, 1)
-        ctx.fillRect(x + 12, y + 12, 1, 1)
+        ctx.fillRect(x + 2 + (h2 % 12), y + 2 + (h % 12), 1, 1)
+        ctx.fillRect(x + 11 - (h % 9), y + 12 - (h2 % 9), 1, 1)
         ctx.fillStyle = GRASS_L
-        ctx.fillRect(x + 8, y + 8, 1, 1)
+        ctx.fillRect(x + 6 + (h % 5), y + 5 + (h2 % 6), 1, 1)
+        ctx.fillRect(x + 3 + (h2 % 8), y + 11 - (h % 7), 1, 1)
     }
     if (ch === 'C') drawCave(ctx, x, y, c, r, scr) // #8839 item 5 art pass
     if (ch === '#') drawTree(ctx, x, y, c, r)      // #8881: the legend's tree, not stone
