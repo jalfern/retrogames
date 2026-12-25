@@ -26,6 +26,9 @@
 //   6. THE STAIRS — real SPACE descends.
 //   7. DEATH, THE OVER SCREEN, ONE KEY BACK.
 //   8. ? pauses. Zero page errors throughout.
+//   9. THE PHONE PAD (#11075) — at 390x844 with a real touchscreen: one tap
+//      of the D-pad walks exactly one tile (the compat-mouse echo is not a
+//      second step), a real mouse click still walks one, the next tap one more.
 // Reachability, the ledger pins, slack and determinism live in tendeepcheck (Node).
 
 import { launch, requireDevServer, Report, relayNoise } from './lib/harness.mjs'
@@ -1098,6 +1101,50 @@ else {
     await wait(200)
     const back = await probe()
     r.check('? gives the Deep back', back.screen === 'play')
+}
+
+// ---- 9. #11075: the phone pad — one tap of the D-pad walks ONE tile ----
+{
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
+    phone.setDefaultTimeout(60000)
+    phone.on('pageerror', (e) => errors.push(`[phone pageerror] ${e.message}`))
+    phone.on('console', (m) => { if (m.type() === 'error' && !relayNoise(m.text(), m.location())) errors.push(`[phone console.error] ${m.text()}`) })
+    await phone.goto(URL, { waitUntil: 'load' })
+    await phone.waitForFunction(() => !!window.__deepTest, null, { timeout: 30000 })
+    await phone.waitForTimeout(600)
+    const pProbe = () => phone.evaluate(() => window.__deepTest.probe())
+    const pWait = (ms) => phone.waitForTimeout(ms)
+    // Attract starts on a tap — mid-screen, clear of where the pad lands.
+    await phone.touchscreen.tap(195, 500)
+    await phone.waitForFunction(() => window.__deepTest.probe().screen === 'play', null, { timeout: 15000 })
+    const dpad = phone.locator('[data-vc="dpad"]').first()
+    r.check('the D-pad is on screen at phone size', await dpad.isVisible())
+    const box = await dpad.boundingBox()
+    const rightArm = { x: box.x + box.width * 0.85, y: box.y + box.height * 0.5 }
+    const x0 = (await pProbe()).town.x
+    // One real tap: touchstart arms the step, touchend releases it, and the
+    // browser's compat mousedown follows within milliseconds (the #8854 echo —
+    // unavoidable, touchstart is passive). The echo must NOT arm a second step:
+    // TEN-DEEP counts every direction pulse, so before #11075 one tap walked
+    // TWO tiles.
+    await phone.touchscreen.tap(rightArm.x, rightArm.y)
+    await pWait(700)
+    const x1 = (await pProbe()).town.x
+    r.check('one tap of the D-pad on a phone walks exactly one tile (#11075)', x1 === x0 + 1, `x ${x0} -> ${x1}`)
+    await pWait(700)
+    r.check('no late second step from the compat echo', (await pProbe()).town.x === x0 + 1, `x=${(await pProbe()).town.x}`)
+    // The real-mouse law is untouched (#8854): a click more than a second
+    // after the last touchend is a click, not an echo.
+    await pWait(1200)
+    await phone.mouse.click(rightArm.x, rightArm.y)
+    await pWait(700)
+    const x2 = (await pProbe()).town.x
+    r.check('a real mouse click still walks one tile', x2 === x0 + 2, `x ${x1} -> ${x2}`)
+    // And the touch path is untouched: the next tap walks one more.
+    await phone.touchscreen.tap(rightArm.x, rightArm.y)
+    await pWait(700)
+    r.check('the next touch tap walks one more tile', (await pProbe()).town.x === x0 + 3, `x=${(await pProbe()).town.x}`)
+    await phone.close()
 }
 
 r.check('zero page errors for the whole crawl', errors.length === 0, errors.slice(0, 3).join(' | '))
