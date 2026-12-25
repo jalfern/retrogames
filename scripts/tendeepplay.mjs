@@ -16,6 +16,9 @@
 //      flank on screen, and a 180° turn flips both (#1293).
 //   4. THE AMBUSH — walking a real step into a named tile starts combat;
 //      the group slides in from the right, plate off its slot mid-slide.
+//   4b. THE PLATES (#11034) — an armed plate is invisible ink; one real step
+//      fires it: the rear-of-column bite, the ledger booking, the one-shot
+//      disarm, and the ember square on the automap.
 //   5. COMBAT PIXELS AND LEDGER — a live mob has its art on screen where the
 //      projection says; swings are booked; the kill ends the fight.
 //   5c. THE CROWN — a real step onto the throne opens the king fight; the
@@ -539,6 +542,92 @@ if (ambush && !mid) {
         await page.keyboard.press(seen.has(cell) || p.view.wallDist === 1 ? 'ArrowRight' : 'ArrowUp')
         seen.add(cell)
         await wait(80)
+    }
+}
+
+// ---- 4b. the plates (#11034): invisible ink until sprung, one real step ----
+// setup()'s greedy walk is not the solver's line and can itself cross a plate,
+// so every baseline (armed list, ledger, rear-hp) is re-read AFTER setup, and
+// the chosen plate is re-checked to still be armed before the real step is
+// graded. The rear hero is set above any bite so the run cannot wipe mid-gate
+// (the overkill cap is pinned in Node; the browser grades what it can see).
+{
+    await page.evaluate(() => window.__deepTest.start())
+    await wait(300)
+    await page.keyboard.press('KeyF')
+    await wait(500)
+    const DXL = [1, 0, -1, 0], DYL = [0, 1, 0, -1]
+    let p = await probe()
+    const rearI = p.party.length - 1
+    await ensureSetup({ party: [{ i: rearI, hp: 30 }] })
+    await wait(120)
+    let plate = null, stand = null
+    for (let tries = 0; tries < 3 && !plate; tries++) {
+        p = await probe()
+        for (const [tx, ty] of p.armedTrapCells) {
+            for (let d = 0; d < 4; d++) {
+                const nx = tx - DXL[d], ny = ty - DYL[d]
+                if (await page.evaluate(([x, y]) => window.__deepTest.wallAt(x, y), [nx, ny])) continue
+                const cell = await page.evaluate(([x, y]) => window.__deepTest.cellAt(x, y), [nx, ny])
+                if (cell && (cell.spring || cell.pot || cell.stair || cell.throne)) continue
+                plate = [tx, ty]
+                stand = { x: nx, y: ny, dir: DXL[d] === 1 ? 0 : DYL[d] === 1 ? 1 : DXL[d] === -1 ? 2 : 3 }
+                break
+            }
+            if (plate) break
+        }
+        if (!plate) break
+        await ensureSetup({ at: [stand.x, stand.y], facing: stand.dir })
+        await wait(120)
+        p = await probe()
+        // the walk may have sprung the very plate we picked — re-check it is
+        // still armed, else fall through and pick the next one
+        if (!p.armedTrapCells.some(([x, y]) => x === plate[0] && y === plate[1])) plate = null
+    }
+    r.check('DEEP 1 exposes an armed plate with an open stand-off', !!plate,
+        `armed=${p.armedTrapCells.length}`)
+    if (plate) {
+        const hitsB = p.ledger.trapHits
+        const takenB = p.ledger.taken
+        const rear = p.party[rearI]
+        const hpB = rear.hp
+        // hidden until sprung: no ember on the map cell before the step
+        // (#e0532f = 224,83,47 — the explored shades and the amber hero
+        // square cannot land in this band)
+        const EMBER = (R, G, B) => R > 180 && G > 50 && G < 130 && B < 90
+        const emberBefore = await px(plate[0] * 6, plate[1] * 6, 6, 6, 'canvas[data-deep-map]', EMBER)
+        await page.keyboard.press('ArrowUp')
+        await wait(150)
+        p = await probe()
+        const tev = p.evLog.find((e) => e.type === 'trap')
+        r.check('a real step onto an armed plate fires it',
+            !!tev && tev.x === plate[0] && tev.y === plate[1] && p.x === plate[0] && p.y === plate[1],
+            `ev=${JSON.stringify(tev)} party at (${p.x},${p.y})`)
+        r.check('the plate bites the REAR of the column',
+            !!tev && tev.who === rear.name && p.party[rearI].hp === hpB - Math.min(tev.dmg, hpB),
+            `who=${tev ? tev.who : '—'} rear=${rear.name} hp ${hpB}->${p.party[rearI].hp}`)
+        r.check('the bite is booked to the ledger once',
+            p.ledger.trapHits === hitsB + 1 && p.ledger.taken === takenB + (tev ? Math.min(tev.dmg, hpB) : 0),
+            `trapHits ${hitsB}->${p.ledger.trapHits} taken ${takenB}->${p.ledger.taken}`)
+        r.check('the plate disarms', !p.armedTrapCells.some(([x, y]) => x === plate[0] && y === plate[1]),
+            `armed=${JSON.stringify(p.armedTrapCells)}`)
+        // step off, then back on: quiet — and the ember ink stays (sampled
+        // with the hero square off the cell, which would paint over it)
+        await tap('ArrowRight', 2)
+        await page.keyboard.press('ArrowUp')
+        await wait(120)
+        await tap('ArrowRight', 2)
+        await page.keyboard.press('ArrowUp')
+        await wait(150)
+        p = await probe()
+        const trapEvs = p.evLog.filter((e) => e.type === 'trap')
+        r.check('the disarmed plate is quiet when stepped on again',
+            trapEvs.length === 1 && p.ledger.trapHits === hitsB + 1,
+            `trap events=${trapEvs.length} trapHits=${p.ledger.trapHits}`)
+        const emberAfter = await px(plate[0] * 6, plate[1] * 6, 6, 6, 'canvas[data-deep-map]', EMBER)
+        r.check('the sprung plate inks ember on the automap',
+            emberBefore === 0 && emberAfter >= 20,
+            `ember px before=${emberBefore} after=${emberAfter}`)
     }
 }
 
