@@ -180,7 +180,13 @@ export const SCOPES = {
   // edgecheck (#10936) — the boundary corner's cabinet-side honesty: pin hold +
   // tell chip + park-box lens, browser leg (dev server), so it rides smoke like
   // rtypecheck; can-fail proven by hand (chip threshold + box broken → 3/5).
-  skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true], 'railmanualcheck', 'grindcamcheck', 'gcwearcheck', ['gcwearcheck', true]], smoke: ['grindposedrive', 'edgecheck'] },
+  // scorecheck (#10960) — the opening's scoring economy: the trench counts only
+  // when the player threw the board over it (the drop-away launch is "terrain,
+  // not a player", airTrick.launch), so a no-input coast pays nothing and
+  // clears no goal; a thrown ollie / named trick still pays. Plain Node — can-
+  // fail proven by hand (the && gapThrown gate removed → the coast rows redden
+  // at the old +6100).
+  skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true], 'scorecheck', 'railmanualcheck', 'grindcamcheck', 'gcwearcheck', ['gcwearcheck', true]], smoke: ['grindposedrive', 'edgecheck'] },
   // SKYHOOK SALVAGE (#6166): cargo airship over the storm sea; the sim is pure
   // and the survey loop is its own witness, so skyhookcheck is Node-only —
   // 29 tests pin the field brake, the survey earn, the storm ladder and
