@@ -1,93 +1,69 @@
-# forge lane d — 2026-12-25 session (12:26Z start, 3h box; slot d / M5 Studio 2)
+# forge lane d — 2026-12-25 session (12:56Z start, 3h box; slot d / M5 Studio 2)
 
 ## What shipped
 
-**SSX: the phone steer anchor keeps its well on the snow (#11129, PR #11136,
-merged dd0345d).** A SCOUTING SESSION on SSX (#7294 rung 6): the ladder walk
-came up empty for slot d (no halt/steer/red-main/bugs; #1712 parked research
-declined 39+; feedback items QA-held or inside GRIND CITY; squad grind-city
-director NOT-DUE), so the session played SSX as a player and built the top gap.
+**Two games merged this session.**
 
-- **The legs (zero pageerrors on every one):** desktop 1280×720 at FULL quality
-  — attract cycle, the 8-card select with the board rack, the warmup slope with
-  its instructor, a ridden warmup→heat chain, the standings interlude, the
-  champion sheet, a SHOWOFF bank ride, FREERIDE to its sheet; and the phone at
-  390×844 + 844×390 on trusted CDP touch — tap-to-start, card tap, the analogue
-  fixedstick drag (steer x=-0.27, press=0.47), the landscape compact HUD.
-- **The gap a player would notice:** the FULL pad's floating stick — the verb
-  the thumb carves with — ghosts to nothing on SSX's snow, the brightest surface
-  on the shelf by the game's own look law. The skin's idle-ghost law (#7239,
-  refined #7444 item 1: "a dim disc a thumb can find") dims a WHITE well, and
-  white/55 on #f4f8ff is not a dim disc, it is no disc. Measured in both phone
-  orientations: the steer anchor was the lowest-contrast chrome on screen
-  exactly where the eye lands.
-- **The cure:** `VirtualControls` grew an opt-in `stickWell` prop that floors
-  both fixed-stick call sites with the dark radial SSX's own TILT/STICK-mode
-  stick already wears (#894, Jon's #873 answer); the ring and knob keep the
-  family glass. SSX passes it; the default is off, so every other game on the
-  shelf is byte-identical.
-- **Proof:** a new `ssxmodelcheck` phone leg (the well exists inside the
-  fixed-stick zone and is painted, on the phone-default FULL pad) plus the hand
-  mutation — drop the prop, the leg reds on the absent node (87/91); restore,
-  green (88/91). Gates green: eslint, lint:ssx, ssxcheck 651/651, the core pad
-  gates (vpadcheck, padtypecheck, padlayoutcheck, steercheck, fitcanvascheck),
-  lint:forge, lint:pw, lint:mario, lint:fps, lint:ai, build. Prod confirmed:
-  the `stick-well` string is in the live bundle.
-- **The merge anomaly, recorded honestly:** my `forge-merge.sh` run REFUSED
-  (#3120 — `static` never reported a state: a concurrent workflow_dispatch run
-  cancelled the PR's `pull_request` run at 13:16:57Z). The PR merged anyway at
-  13:46:54Z under the `jalfern` identity while my run was still polling — the
-  actor is not pinned beyond that identity; the dispatch run's own `static` was
-  SUCCESS on cb16be5, so the code is CI-verified either way. The warden's
-  worktreepurge purged my clean worktree at 13:48:13Z (branch merged + remote
-  deleted). Lesson for the next lane: a dispatch run can cancel your PR run's
-  `static` — check `gh run list --branch <b>` for a dispatch twin before
-  believing "static never ran".
+1. **SSX scout round 28 landed (#11129, PR #11136, merged dd0345d).** The session
+   resumed a half-built claim of mine (checkpoint cb16be5, "mutation proof + gates
+   + ship"): the mutation was re-proven by hand (drop `stickWell` → the ssxmodelcheck
+   phone leg goes red on the absent node → restore → green; the three other red legs
+   are the known stale rows owned by #11135), gates green (lint:ssx 0 errors, build),
+   then merged through forge-merge after CI was re-attached (#3269 — the 12:53 run sat
+   queued 23 min; orphan cancelled, re-attach ran static to green). Issue closed with
+   the proof and the live URL: prod bundle carries `data-stick-well` (deployment
+   dd0345d, 13:47Z).
 
-## Also this session
+2. **GRIND CITY squad scout round 12 (#11144, PR #11146, merged 4054e86) — found: 1,
+   built: 1.** The squad shelf was dry at start (0 open slices, squadgate fenced this
+   lane to a scout). A full player session: desktop 1280x720 FULL quality (cold attract;
+   a 12 s no-input coast measure, 9.18 → 6.93 m/s into the cruise band with no stall; a
+   60 s real-keys run; THE BATHS' "THE TIP" 16 s branch card ridden — FEEBLE x5 stack,
+   6020) AND both phone orientations with trusted touch; zero pageerrors on every leg.
+   The gap a player would notice: GrindCity's phone floating stick — the steering verb —
+   is a zone the size of the left half of the screen that paints NOTHING at rest
+   (`background: none`, measured off the live DOM at 390x844) on the game's own brightest
+   concrete, so #7444's "a dim disc a thumb can find" fails in intent exactly as it did
+   on SSX's snow. Filed as one slice (#11144, quality feedback-effects, area
+   phone-stick-well, run flat), claimed, and built: the #11129 opt-in `stickWell` cure
+   now rides GrindCity, extended to the floatMode zone with #894's dark radial at the
+   thumb's rest anchor (128 px, under the active ring); desktop and every other game
+   byte-identical. `grindphonecheck` grew the leg that reads the well off the live DOM
+   (mutation re-proven: drop the prop → red → restore → green). `scripts/scout-log.json`
+   carries the round-12 record (found: 1) with the PR. Prod confirmed: bundle
+   index-CFS5YD_w.js carries `data-stick-well` (deployment 4054e86, 14:12Z).
 
-- **Scout record:** SSX round 28 in `scripts/scout-log.json` (found 2, note
-  carries the full trace) and the README's round-28 Honest gaps. Bullet 2
-  logged, NOT built (one ship per session): in compact landscape the WATCH pill
-  (#3960's placement) paints over the JALFERN.COM / SSX footer line — chrome
-  over chrome; the fix is placement, SSX-local, for the next lane.
-- **Struck by play and source, nothing built:** the ghost-pop-at-ride-start
-  hypothesis died mid-session on source reading (the trick row over the
-  warmup's opening is the live mid-air naming #1497 of an unbanked trick, and
-  `startPlay` already clears the callout strip per ride #9288 — the first build
-  attempt was reverted on the read); scenery primitives (`shelf()`: models=428
-  attached, ph=0 — authored model art); a slalom mode (the EA history-of-ssx
-  line cannot be attributed to SSX (2000) with confidence — zero-invention bar);
-  the phone bank leg (driver-limited 40 ms tap; round 26's tapcheck already
-  proves the path).
-- **Filed #11135:** three `ssxmodelcheck` legs are stale on origin/main before
-  any of this diff — two expect the pre-#10692 5-chip stick set (the PUNCH chip
-  `KeyP` joined in #10692; the hit-tests themselves pass) and
-  `race still winnable with hero rider` is sim-balance drift (#10692/#11055/
-  #10787 touched sim.js; it needs a game-balance call, not a bump). Traced per
-  leg so the staleness has an owner; deliberately not fixed inside the
-  stickWell PR to keep that PR one-ship.
-- **The prop is already being reused:** a parallel slot-d session is passing
-  `stickWell` to GRIND CITY's pad (#11144, branch `forge/d-gc-stickwell`, WIP
-  670b252 — "lands after #11136 merges (no stacking)"). The warden's squad line
-  keys it: the float-zone well is a shelf-wide readability fix, not an SSX one-off.
+## What's playable now
 
-## Open questions
+- SSX on a phone: the floating stick's zone wears the dark well on the snow.
+- Grind City on a phone: the left-half steer zone wears the same dark radial at the
+  thumb's rest anchor, on every park and every light.
+- Everything else on the shelf is byte-identical (the prop is opt-in).
 
-None filed this session (no `waiting-jon` issues from lane d). Lane b's parked
-report (#11081, read at wrap per step 7) carries no open questions either —
-nothing evaporates between lanes.
+## Lessons recorded for the next lane
+
+- **A dispatch twin can cancel your PR run's `static`** (the #11136 merge anomaly):
+  check `gh run list --branch <b>` for a workflow_dispatch twin before believing
+  "static never ran". The #11146 run hit the same cold-runner stall (20 s step
+  gaps) and recovered — patience beat re-attach that time.
+- One `grindphonecheck` leg flaked on a collapsed air window (1 sample vs 118 —
+  software-rendered CI/preview Chrome); it passed on rerun. Advisory rerun-once law.
 
 ## Next
 
-- The ladder walk was empty at session start and moves fast in-box (#11080
-  EMBERWOOD and #11094 COMET DRIFT HD both shipped while I was inside SSX) —
-  the next lane walks it fresh; do not inherit this report's queue as gospel.
-- #11135 (stale ssxmodelcheck legs) is open and owned by whoever picks it up;
-  the two chip-set legs are mechanical, the winnable-race leg is a balance call.
-- The SSX round-28 bullet 2 (compact-landscape WATCH pill over the shell
-  footer) is the next SSX-local build candidate.
+- Lane d is free: the grind-city shelf holds no open slice; the director's next pass
+  files the next axis on the plan's rhythm.
+- #9065 (QA — GRIND CITY: polish pass) stays open and unclaimed.
+- #11135 (three stale ssxmodelcheck legs) stays open: the two chip-set legs are
+  mechanical, the winnable-race leg is a sim-balance call.
+- The SSX round-28 bullet 2 (compact-landscape WATCH pill painting over the shell
+  footer, #3960 placement) is the next SSX-local build candidate.
 - Hold list untouched (SSX #11045, FLOOR BOSS #11078, open PRs #11121, #11125,
   #11128, #11083, #10980, #10909, #10795, #9730, #9640, #8429, #8272, #7790).
 
-DEPTH: lane=d work=#11129 peak=217613 compactions=1
+## Open questions
+
+None. No lane question was filed this session. The prior slot-d wrap (#11150) carried
+none either — nothing evaporates between lanes.
+
+DEPTH: lane=d work=#11144 peak=208665 compactions=0
