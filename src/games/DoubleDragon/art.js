@@ -1704,6 +1704,11 @@ const PAL = {
     williams: { head: '#d8d8dc', body: '#2f8f74', trim: '#1d6b52', legs: '#3a3f52', shoes: '#22262f', band: '#2f8f74', bulk: 1 },
     amon: { head: '#8a5a34', body: '#8a5a34', trim: '#5f3d22', legs: '#2c2f3c', shoes: '#1c1e26', band: null },
     abobo: { head: '#6a4a2c', body: '#2e3138', trim: '#1c1e24', legs: '#17191f', shoes: '#0e0f13', band: null },
+    // #11122 BOLO — the family resemblance IS the palette (this file's own
+    // law, the green giant's read): the giant's body worn darker and heavier —
+    // oxblood trunks over the same charcoal shadow, a deeper burn on the skin.
+    // The man who closes the street is the giant's cousin, nobody's rank-and-file.
+    bolo: { head: '#5f4026', body: '#402228', trim: '#2a161c', legs: '#20141a', shoes: '#0e0f13', band: null },
     // S3 the duel: Williams the lieutenant — the same green, worn better:
     // deeper shade, tan canvas pants, and the red sweep over the cap.
     duel: { head: '#d8d8dc', body: '#26775d', trim: '#174a38', legs: '#8a7550', shoes: '#22262f', band: '#26775d', sweep: '#b03030' },
@@ -1924,7 +1929,7 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         R(-5 + hx, -31 + bob, 10, 3, pal.band); R(2 + hx, -30 + bob, 5, 2, '#174a38')   // cap + longer brim
         R(-5 + hx, -28 + bob, 10, 2, pal.sweep)                                            // red sweep
     }
-    if (pal === PAL.abobo) { R(-6 + hx, -31 + bob, 12, 2, '#14161b'); R(-5 + hx, -26 + bob, 10, 2, SKIN_D) }   // dark brow band, shadowed face
+    if (pal === PAL.abobo || pal === PAL.bolo) { R(-6 + hx, -31 + bob, 12, 2, '#14161b'); R(-5 + hx, -26 + bob, 10, 2, SKIN_D) }   // dark brow band, shadowed face
     if (pal === PAL.amon) { R(-4 + hx, -26 + bob, 8, 2, SKIN_D) }
     if (pal === PAL.linda) {     // #7775: the whip woman — dark hair cap and
         R(-5 + hx, -32 + bob, 10, 3, '#2a1c14')                       // a ponytail that walks behind her
@@ -2436,7 +2441,7 @@ export function drawEnemy(ctx, e, camX) {
     const sx = Math.round(e.x - camX)
     if (sx < -50 || sx > W + 50) return
     const sy = Math.round(e.y)
-    const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18, chief: 1.22, foreman: 1.15, vance: 1.17, willy: 1.2,
+    const def = { williams: 1, amon: 1.12, abobo: 1.38, bolo: 1.42, duel: 1.18, chief: 1.22, foreman: 1.15, vance: 1.17, willy: 1.2,
         // #7775 the roster: the whip woman a shade above the grunt, the
         // heavy a cut under the giant, the green giant between his two selves
         linda: 1.02, roper: 1.3, mibobo: 1.34,
@@ -2888,7 +2893,7 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // be invisible — the fight's length was a guess; now it is a read. Juice
     // only in feel, truth only in substance: it reads gs.enemies, never gs.r.
     if (playing) {
-        const boss = gs.enemies.find((e) => (e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' || e.kind === 'vance' || e.kind === 'willy') && e.state !== 'dying')
+        const boss = gs.enemies.find((e) => (e.kind === 'duel' || e.kind === 'foreman' || e.kind === 'vance' || e.kind === 'willy' || e.kind === 'bolo') && e.state !== 'dying')
         if (boss) {
             const maxHp = ENEMY_DEF[boss.kind].hp
             label(ctx, 'BOSS', 108, 34, '#ff9a7a', 1)
@@ -3039,12 +3044,12 @@ export function drawBanner(ctx, gs) {
         // and #7354 puts that announcement on EVERY stage now: the
         // lieutenant in the yard, the champion on the street, the foreman
         // (#7365) on the site, the machinist (#7526) on the factory floor.
-        const chief = gs.enemies.some((e) => e.kind === 'chief')
         const foreman = gs.enemies.some((e) => e.kind === 'foreman')
         const vance = gs.enemies.some((e) => e.kind === 'vance')
         const willy = gs.enemies.some((e) => e.kind === 'willy')
-        labelOut(ctx, vance ? 'VANCE' : foreman ? 'MACK' : chief ? 'KANE' : willy ? 'WILLY' : 'WILLIAMS', 112 + (gs.duelIntro % 8 < 4 ? 0 : 1), 78, '#ff5a52', 2)
-        labelOut(ctx, vance ? 'THE MACHINIST' : foreman ? 'THE FOREMAN' : chief ? 'THE CHAMPION' : willy ? 'THE MACHINE GUN' : 'THE LIEUTENANT', vance ? 90 : foreman ? 92 : chief ? 90 : willy ? 82 : 96, 108, '#fff', 1)
+        const bolo = gs.enemies.some((e) => e.kind === 'bolo')
+        labelOut(ctx, vance ? 'VANCE' : foreman ? 'MACK' : willy ? 'WILLY' : bolo ? 'BOLO' : 'WILLIAMS', 112 + (gs.duelIntro % 8 < 4 ? 0 : 1), 78, '#ff5a52', 2)
+        labelOut(ctx, vance ? 'THE MACHINIST' : foreman ? 'THE FOREMAN' : willy ? 'THE MACHINE GUN' : bolo ? 'THE STRONGMAN' : 'THE LIEUTENANT', vance ? 90 : foreman ? 92 : willy ? 82 : bolo ? 90 : 96, 108, '#fff', 1)
     } else if (gs.mode === 'play' && gs.bannerKind === 'stage2' && gs.banner > 0 && (gs.banner > 20 || gs.banner % 6 < 4)) {
         // #7365: each stage names itself on the way in — the site announces
         // its cold light, the floor its molten glow, the yard its ropes.

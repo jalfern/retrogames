@@ -69,7 +69,7 @@ const r = new Report('ddragoncheck')
 const mk = (kind, x, y, over = {}) => ({
     id: 900 + Math.floor(x), kind, x, y,
     face: over.face ?? (x > 40 ? -1 : 1),
-    hp: over.hp ?? ({ williams: 4, amon: 6, abobo: 14, linda: 5, roper: 9, mibobo: 10, zack: 10, jack: 10, jeff: 11 }[kind]),   // #7775: the roster's own cloth
+    hp: over.hp ?? ({ williams: 4, amon: 6, abobo: 14, bolo: 16, linda: 5, roper: 9, mibobo: 10, zack: 10, jack: 10, jeff: 11 }[kind]),   // #7775: the roster's own cloth (#11122: BOLO's)
     state: over.state ?? 'walk', stateT: over.stateT ?? 0, anim: 0,
     hasStick: !!over.hasStick, stickDropped: false,
     hasWhip: !!over.hasWhip, atkKind: over.atkKind ?? null, lash: 0,   // #2944
@@ -587,44 +587,60 @@ const paintFighter = (state, stateT = 3) => ({
     })(), `mode=${gs.mode} stage=${gs.stage} wave=${gs.waveIdx} score=${gs.score}`)
 }
 
-{ // #7354 — the street's closer: the champion walks in alone, announced, held,
-    // lethal on his lane only, and his fall closes the street like any wave's
-    r.check('the street carries four waves and the fourth is the champion, ALONE with his stick',
-        WAVES.length === 4 && WAVES[3].spawns.length === 1 && WAVES[3].spawns[0].kind === 'chief' && WAVES[3].spawns[0].stick === true,
+{ // #7354/#11122 — the street's closer: the strongman walks in alone, announced,
+    // held, lethal on his lane only, and his fall closes the street like any wave's
+    r.check('the street carries four waves and the fourth is BOLO, ALONE — no stick, the cabinet\'s Mission-1 boss',
+        WAVES.length === 4 && WAVES[3].spawns.length === 1 && WAVES[3].spawns[0].kind === 'bolo' && WAVES[3].spawns[0].stick === undefined,
         `waves=${WAVES.length} last=${JSON.stringify((WAVES[3] || {}).spawns)}`)
     const gs = makeGame(7354)
     gs.waveIdx = 3; gs.waveActive = false; gs.billy.x = 740; gs.billy.y = 170
     step(gs, {}); gs.events.length = 0
-    const chief = gs.enemies.find((e) => e.kind === 'chief')
-    r.check('walking past the fourth trigger sends the champion in, stick in hand',
-        !!chief && chief.hasStick === true && gs.duelIntro > 0, `chief=${!!chief} stick=${chief && chief.hasStick} intro=${gs.duelIntro}`)
+    const bolo = gs.enemies.find((e) => e.kind === 'bolo')
+    r.check('walking past the fourth trigger sends BOLO in, announced like any closer',
+        !!bolo && gs.duelIntro > 0 && !bolo.hasStick, `bolo=${!!bolo} stick=${bolo && bolo.hasStick} intro=${gs.duelIntro}`)
     // the announcement hold: he marches IN, then holds his pose at the frame
     // edge while the banner names him — nothing else until the announce is done
-    for (let i = 0; i < 300 && chief.state === 'enter'; i++) { step(gs, {}); gs.events.length = 0 }
-    const hx = chief.x
+    for (let i = 0; i < 300 && bolo.state === 'enter'; i++) { step(gs, {}); gs.events.length = 0 }
+    const hx = bolo.x
     for (let i = 0; i < 12; i++) { step(gs, {}); gs.events.length = 0 }
-    r.check('the champion holds his pose while the banner names him',
-        Math.abs(chief.x - hx) <= 1 && gs.duelIntro > 0, `dx=${(chief.x - hx).toFixed(1)} intro=${gs.duelIntro}`)
-    // and then the duel: his windup resolves to the stick, like any carrier's
+    r.check('BOLO holds his pose while the banner names him',
+        Math.abs(bolo.x - hx) <= 1 && gs.duelIntro > 0, `dx=${(bolo.x - hx).toFixed(1)} intro=${gs.duelIntro}`)
+    // and then the duel: his windup resolves to the fist, the giant's hand —
+    // no stick on this street's closer
     let winded = null
-    for (let i = 0; i < 600 && !winded; i++) { step(gs, {}); gs.events.length = 0; if (chief.state === 'windup') winded = chief.atkKind }
-    r.check('the champion winds up with the stick, like any carrier', winded === 'stick', `atkKind=${winded}`)
-    // the depth law still decides: a stick swung from another lane whooses past
+    for (let i = 0; i < 600 && !winded; i++) { step(gs, {}); gs.events.length = 0; if (bolo.state === 'windup') winded = bolo.atkKind }
+    r.check('BOLO winds up with the fist, like the strongmen of his family', winded === 'punch', `atkKind=${winded}`)
+    // #11122 the find itself: "moves much like Abobo but is slightly stronger"
+    // (arcadequartermaster's stage guide) — heavier than the fat man, and it
+    // shows in the knockback table AND in the HP the player has to chew through
+    r.check('#11122 BOLO is the strongest strongman on the shelf — heavier than the fat man, more HP, more score',
+        CFG.knock.mass.bolo > CFG.knock.mass.abobo && ENEMY_DEF.bolo.hp > ENEMY_DEF.abobo.hp && ENEMY_DEF.bolo.score > ENEMY_DEF.abobo.score,
+        `mass ${CFG.knock.mass.bolo} vs ${CFG.knock.mass.abobo} · hp ${ENEMY_DEF.bolo.hp} vs ${ENEMY_DEF.abobo.hp} · score ${ENEMY_DEF.bolo.score}`)
+    // the giant-family laws are his: the grip is the family's tool (#7775) —
+    // BOLO's hands find an empty seat exactly like the fat man's
+    const gsG = makeGame(11122)
+    gsG.billy.inv = 0
+    gsG.enemies.push(mk('bolo', gsG.billy.x + 12, gsG.billy.y, { attackCooldown: 0 }))
+    let grabbed = false
+    for (let i = 0; i < 30 && !grabbed; i++) { step(gsG, {}); gsG.events.length = 0; grabbed = gsG.billy.state === 'grabbed' }
+    r.check('#11122 BOLO works the grip like the rest of the giant family — the hold is his too',
+        grabbed, `state=${gsG.billy.state}`)
+    // the depth law still decides: a punch swung from another lane whooses past
     const gs2 = makeGame(7355)
     gs2.billy.y = 170; gs2.billy.inv = 0
-    const c2 = mk('chief', gs2.billy.x + 14, gs2.billy.y + 20, { hp: 12, hasStick: true, state: 'windup', stateT: 2, atkKind: 'stick', attackCooldown: 9999 })
+    const c2 = mk('bolo', gs2.billy.x + 14, gs2.billy.y + 20, { hp: 16, state: 'windup', stateT: 2, atkKind: 'punch', attackCooldown: 9999 })
     gs2.enemies.push(c2)
     for (let i = 0; i < 16; i++) { step(gs2, {}); gs2.events.length = 0 }
-    r.check('depth still decides: the stick of the champion whooses past a lane he is not on',
+    r.check('depth still decides: the fist of BOLO whooses past a lane he is not on',
         gs2.billy.lives === 3 && gs2.billy.state !== 'dying', `lives=${gs2.billy.lives} state=${gs2.billy.state}`)
     // his fall closes the street: wave four falls, the banner answers
     const gs3 = makeGame(7356)
     gs3.waveIdx = 3; gs3.waveActive = false; gs3.billy.x = 740; gs3.billy.y = 170
     step(gs3, {}); gs3.events.length = 0
-    const c3 = gs3.enemies.find((e) => e.kind === 'chief')
+    const c3 = gs3.enemies.find((e) => e.kind === 'bolo')
     c3.state = 'dying'; c3.stateT = 0
     for (let i = 0; i < 80 && gs3.mode === 'play'; i++) { step(gs3, {}); gs3.events.length = 0 }
-    r.check('the fall of the champion clears Walnuts Street to the STAGE CLEAR banner',
+    r.check('the fall of BOLO clears Walnuts Street to the STAGE CLEAR banner',
         gs3.mode === 'clear' && gs3.bannerKind === 'stage1' && gs3.waveIdx === 4, `mode=${gs3.mode} banner=${gs3.bannerKind} wave=${gs3.waveIdx}`)
     // the boss tell: the HUD counts a living boss's points on its third row
     const artSrc = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
@@ -810,7 +826,7 @@ const paintFighter = (state, stateT = 3) => ({
     const b2 = makeGame(31); b2.loop = 1; b2.waveIdx = 2; b2.billy.x = 600; step(b2, {}); b2.events.length = 0
     const b3 = makeGame(31); b3.loop = 1; b3.waveIdx = 3; b3.billy.x = 760; step(b3, {}); b3.events.length = 0
     r.check('#8399 the later waves walk a body fuller — and the boss wave stays ONE named man',
-        b2.enemies.length === WAVES[2].spawns.length + 1 && b3.enemies.length === 1 && b3.enemies[0].kind === 'chief',
+        b2.enemies.length === WAVES[2].spawns.length + 1 && b3.enemies.length === 1 && b3.enemies[0].kind === 'bolo',
         `wave3=${b2.enemies.length} (table ${WAVES[2].spawns.length}) · boss wave=${b3.enemies.length} (${b3.enemies[0] && b3.enemies[0].kind})`)
     const hA = makeGame(31); const hB = makeGame(31); hB.loop = 1
     r.check('#8399 the lap rides the hash — same pixel, different lap, different future',
@@ -3077,7 +3093,7 @@ console.log('p2 pad seat (#2860)')
     r.check('#8093 the street stays light — a knocked-down Williams never pushes thud_heavy (the mass line: 1.35 and below stay silent)',
         light.sawDown && light.thuds === 0, `down=${light.sawDown} thuds=${light.thuds}`)
     r.check('#8093 the mass line is authored — the heavy family sits at or above 1.45, the carriers below it',
-        CFG.knock.mass.abobo >= 1.45 && CFG.knock.mass.zack >= 1.45 && CFG.knock.mass.jack >= 1.45
+        CFG.knock.mass.abobo >= 1.45 && CFG.knock.mass.bolo >= 1.45 && CFG.knock.mass.zack >= 1.45 && CFG.knock.mass.jack >= 1.45
         && CFG.knock.mass.roper >= 1.45 && CFG.knock.mass.mibobo >= 1.45
         && CFG.knock.mass.duel < 1.45 && CFG.knock.mass.chief < 1.45 && CFG.knock.mass.williams < 1.45)
     r.check('#8093 the thud rides the sim truth, not the juice — identical heavy landings hash the same, event stream cleared',
@@ -4070,7 +4086,7 @@ console.log('p2 pad seat (#2860)')
     r.check('#8324 bedFor — the opening movie runs on its own voices: silence under the curtain',
         bedFor(movie) === null, `bed=${bedFor(movie)}`)
     const boss = makeGame(43)
-    boss.enemies.push({ kind: 'chief', state: 'walk' })
+    boss.enemies.push({ kind: 'bolo', state: 'walk' })
     const bossBed = bedFor(boss)
     boss.enemies[0].state = 'dying'
     r.check('#8324 bedFor — the named closer shifts the bed, and his fall holds it until the field is clean',
@@ -5108,6 +5124,24 @@ if (MUTANT) {
                 return gs.billy.hp === 3
                     ? "HARM NAMED: the breath never breathes — a bird under a wounded dragon's boots is never eaten; the gauge only ever drains and the single recovery stays the 30,000-point life buy (#8994)"
                     : null
+            },
+        },
+        {
+            // #11122: the street never closes on the cabinet's Mission-1 boss —
+            // the stronger Abobo-type never walks Walnuts Street and the
+            // closer stays the light stickman the scout ruled out.
+            name: 'closer-light',
+            anchor: "    { triggerX: 720, spawns: [{ kind: 'bolo', side: 'right' }] },",
+            plant: "    { triggerX: 720, spawns: [{ kind: 'chief', side: 'right', stick: true }] }, /* MUTANT(closer-light): the street closes on a light stickman */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(11122)
+                gs.waveIdx = 3; gs.waveActive = false; gs.billy.x = 740; gs.billy.y = 170
+                mod.step(gs, {}); gs.events.length = 0
+                const closer = gs.enemies.find((e) => mod.CLOSERS.includes(e.kind))
+                if (!closer) return 'HARM NAMED: no closer walks the street at all — the fourth wave never announces a man'
+                const heavy = (mod.CFG.knock.mass[closer.kind] || 0) >= 1.45 && mod.ENEMY_DEF[closer.kind].hp >= 14
+                return heavy ? null
+                    : `HARM NAMED: Walnuts Street closes on ${closer.kind} — a light ${mod.ENEMY_DEF[closer.kind].hp}-HP fighter where the cabinet closes its Mission-1 on BOLO, the strongest strongman on the shelf; the arcade's first mission boss never walks the street and #11122's find stays open in the shipped game`
             },
         },
     ]
@@ -7027,14 +7061,14 @@ const defuseConsent = async (page) => {
     }, 8000)
     r.check('#8324 browser: the street bed rides under the fight — ddStreet named AND playing in the engine',
         streetBed, streetBed ? 'ddStreet playing' : 'timeout — no street bed')
-    // the closer's walk-in: the champion announces himself and the bed shifts
-    // on the spawn frame (#7354's law gets its shift).
-    await page.evaluate(() => window.__ddTest.setup({ chief: true }))
+    // the closer's walk-in: BOLO announces himself and the bed shifts
+    // on the spawn frame (#7354's law gets its shift, #11122's man).
+    await page.evaluate(() => window.__ddTest.setup({ bolo: true }))
     const bossBed = await waitOr(() => {
         const p = window.__ddTest.probe()
         return p.bed === 'ddBoss' && p.music.track === 'ddBoss'
     }, 8000)
-    r.check('#8324 browser: the closer shifts the bed — the champion\'s walk-in revokes to ddBoss',
+    r.check('#8324 browser: the closer shifts the bed — the strongman\'s walk-in revokes to ddBoss',
         bossBed, bossBed ? 'ddBoss playing' : 'timeout — no shift')
     // the hideout's true closer: Willy, the magazine — same shift, fourth chapter.
     await page.evaluate(() => window.__ddTest.setup({ willy: true }))
