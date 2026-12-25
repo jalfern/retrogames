@@ -50,7 +50,10 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 5. **Credit.** A terrain kill pays 50 **only while a rider is alive** to be
    the hand's target (`targetOf`); the kill event carries the amount actually
    credited, so the popup and the score can never disagree (#4206 — a bounder
-   walking into lava during a respawn used to wave a phantom +50).
+   walking into lava during a respawn used to wave a phantom +50). The
+   player's own death pays the cabinet's mercy 50 (GameFAQs / TV Tropes:
+   "death by lava costs 50 points"); the death event carries the credited
+   amount so the popup and the ledger stay honest (#10913).
 
 ## Honest deviations from the cabinet (ledger)
 
@@ -62,11 +65,11 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
   family; "Shadow Lord" is the Joust 2 name the issue chose).
 - **Waves end at five** with a victory screen; the cabinet looped forever.
   Score keeps its 1UP-every-10k anyway.
-- **Scores** (200/400/800, terrain 50, wave bonus 500·n, PERFECT 1000) are
-  the cabinet's value family, not a ROM-verified table. Eggs are the
-  exception — they now follow the documented chain (250→500→750→1000 per
-  wave, reset on a death or a new wave, +500 caught mid-air); the old flat
-  +100 was never a cabinet value (#10816 round 3).
+- **Scores** (200/400/800, terrain 50, death mercy 50, wave bonus 500·n,
+  PERFECT 1000) are the cabinet's value family, not a ROM-verified table.
+  Eggs are the exception — they now follow the documented chain (250→500→750→
+  1000 per wave, reset on a death or a new wave, +500 caught mid-air); the
+  old flat +100 was never a cabinet value (#10816 round 3).
 - **Crumbling ledges** are the issue's request (the cabinet's are static);
   the ride tolerance is 100 ticks, then the ledge is gone for the wave.
 - **Hands** rise from fixed columns with per-wave periods (360→210 ticks);

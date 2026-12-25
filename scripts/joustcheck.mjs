@@ -353,13 +353,14 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     Object.assign(gs.players[0].rider, { x: h.x, y: h.y + 4, vx: 0, vy: 0, a: 0, invuln: 0 })
     play(gs)
     r.check('the hand takes the rider (the reset test needs a real death)', gs.players[0].rider.state === 'dead', `state=${gs.players[0].rider.state}`)
+    r.check('the death pays the cabinet mercy 50 (#10913)', gs.players[0].score === 300, `score=${gs.players[0].score}`)
     let guard = 0
     while (gs.players[0].rider.state !== 'alive' && guard++ < 400 && !gs.end) play(gs)
     r.check('the rider respawns', gs.players[0].rider.state === 'alive', `guard=${guard}`)
     gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, timer: 100000, got: false })
     Object.assign(gs.players[0].rider, { x: 30, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
     play(gs)
-    r.check('a death resets the egg chain — the next egg pays 250 again', gs.players[0].score === 500, `score=${gs.players[0].score}`)
+    r.check('a death resets the egg chain — the next egg pays 250 again', gs.players[0].score === 550, `score=${gs.players[0].score}`) // 250 egg + 50 death mercy + 250 egg (#10913)
 }
 
 // ------------------------------------------------- hand, lava, terrain ----
@@ -422,12 +423,13 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     const rd = gs.players[0].rider
     Object.assign(rd, { x: 128, y: 205, vx: 0, vy: 1, a: 0, invuln: 0 }) // over the wave-1 pit (96..160)
     play(gs) // rider dies in lava first: nobody aboard from here on
+    const scoreAfterDeath = gs.players[0].score // the death itself paid its mercy 50 (#10913)
     const b = gs.riders.find((e) => e.kind === 'bounder')
     Object.assign(b, { state: 'hunt', x: 128, y: 203, vx: 0, vy: 1 })
     gs.events.length = 0
     play(gs)
     const ev = gs.events.find((e) => e.t === 'kill' && e.cause === 'terrain')
-    r.check('#4206 a terrain kill with no rider aboard credits nobody', ev && ev.pts === 0 && gs.players[0].score === 0, `pts=${ev ? ev.pts : 'no-event'} score=${gs.players[0].score}`)
+    r.check('#4206 a terrain kill with no rider aboard credits nobody', ev && ev.pts === 0 && gs.players[0].score === scoreAfterDeath, `pts=${ev ? ev.pts : 'no-event'} score=${gs.players[0].score}`)
 }
 {
     const gs = makeGame({ players: 1 })
@@ -527,6 +529,7 @@ function waveRun(maxTick = 60 * 60 * 15) {
             // honest amount actually credited (#4206: a bounder walking into
             // lava during a respawn pays nobody, popup included).
             if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: 200, hunter: 400, shadow: 800 }[e.kind] || 0)
+            if (e.t === 'death') ledger += e.pts // the death mercy pays 50 (#10913)
             if (e.t === 'eggget') { ledger += e.pts; collected++ }
             if (e.t === 'hatchkill') ledger += e.pts // the touch-kill pays through the chain (#10951)
             if (e.t === 'clear') ledger += e.bonus
