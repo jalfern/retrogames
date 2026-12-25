@@ -1,81 +1,82 @@
-# forge lane e — 2026-12-25 session (11:16Z start, 3h box; slot e / M5 Studio 3)
+# forge lane b — 2026-12-25 session (10:07Z start, 3h box; slot b / M3 Studio 2)
 
 ## What shipped
 
-**R-TYPE: the loop's other half (#11105, PR #11119, merged e4309e2).**
-Warden-assigned scout rotation #32. Played as a player on four legs — desktop
-1280×720 on real keys (~110 s: PHASE-1 lock at play+32 s, LEG 2 at 42 s, LEG 3
-at 84 s, loop escalation to loop=1, score 37,400) and both phone legs on real
-CDP touch (390×844: FIRE hold drank charge 0→46 and loosed 10 shots, d-pad
-up/right/up2 clean; 844×390: play, canvas fits; zero pageerrors) — then read
-the cabinet's law book (shmups.wiki R-Type + /Strategy, fetched the day) line
-against the port.
+**GRIND CITY: THE BATHS — the twelfth park, the ladder's last card (#11081,
+PR #11121 MERGED as 31fb390).** Ladder item claimed at step 2 (squad pass 388
+nominated lane c, but no lane-c session ran; slot b claimed and built — the
+nomination is noted transparently in the posted comment). THE BATHS is the
+drained 1930s municipal bathhouse pool east of the viaduct's towpath: a long
+rectangular sunken bowl (first EL elongated park), flat tiled bottom, smooth
+poured walls, crisp coping band, springboard as launch lip over the deep end,
+late-afternoon raking light with the warm gold sun low in the west. DRAINED —
+no water anywhere, never TIDAL RUSH. Sameness test: a stranger tells it apart
+at a glance from the plaza — it is not a reskin.
 
-The audit's find: #7360 closed the loop's scroll + hearts half, but the
-source's loop-2 package also says "losing your force if you have it" and
-"enemies take more hits and fire more rapidly". Both halves were missing;
-both now stand:
+Three commits on `forge/baths-11081`, squash-merged to main as 31fb390
+(PR #11121; `Closes #11081` auto-closed the issue):
 
-- **The Force strip (`loopStage`):** the loop restart strips BOTH seats'
-  shells whatever state they held (state-blind strip; the blue capsule rides
-  the loop's schedule — scheduleFor merges the base table — so the Force is
-  re-earned, not gone). A falling two-note (forcelost / wingforcelost) voices
-  it under the loopin's climb.
-- **The fire pressure (`RAMP.fire` +8%/loop):** `escalate()` resolves
-  `fireMul` beside scroll/hearts, saturating at RAMP.cap; the new
-  `fireGap(gs, base)` shrinks all nine mob fire clocks (the turret's wall +
-  aimed guns, the pod launcher, the crawler's hold and fire, the duelist, the
-  gond's spawn and both resets). The authored boss fans stand as pinned
-  fights — the pressure lands on the stage's mobs. Loop 0 resolves fireMul 1:
-  the base table stays byte-identical (#7360's law).
-- **Six new laws** (rtypecheck **539/539**): the ramp climbs and saturates;
-  the gap arithmetic + one-tick floor; the tempered arrival (48→44); the
-  first shot earlier (tick 48 vs 44, measured live); the both-seat strip
-  (wound honestly through a REAL clear, the way #2901's law burns one); every
-  leg-1 fcap trigger survives the merge. The four fire laws carry RELATIVE
-  assertions (l1 < l0), so a flat ramp cannot satisfy them.
-- **Hand-mutation proof:** planting `fire: 0` turned exactly the four fire
-  laws red (535/539); restoring turned them green (539/539).
+- **e4511ce — the look page** (docs/ART.md Rule 1, before any slice).
+- **d3a82cc — the slices**: park.js field (PARK12/POOL12/SPRING12 — the
+  smoothstep bowl plus additive springboard; seam law: pool starts 534 > seam
+  528 so the seam column stays flat 0; max wall grade 2.258 < pipe peak 2.4),
+  levels.js stage 18 THE BATHS LINE (card 18, LADDER branch 11, time 20),
+  art.js look, ambience, surfaces, music, README, and the planner RIM LAW bot
+  law (gate x≥528 ∧ grounded ∧ not grinding ∧ not manual; aim at z −9; push
+  flat when |slope| < 0.18 ∧ speed < 5). sim.js ships the X_HI_OF/DROPIN_OF
+  `[PARK12.key]` entries. Steel: two rail INSTANCES appended LAST in
+  BATHS_RAILS ('baths-rim' coping ay 0.72; 'baths-deep' rail ay −2.48) so
+  stored grind.ri indices ride untouched; the mount-law row gets its own
+  measured clause 0.72 ± 0.02. Registry stays `visibility: 'private'`.
+- **eacbc03 — the harness**: grindcheck re-anchored (levels/ladder/gate/crest/
+  speedway/amph rows, steel-finish 11 keys, #8761 census 49 rails, mount-law
+  row, latch row, dome row SKY_DOME_R 592, slice-142 census, decimeter pin
+  7260→7722, #7816 composition) plus the new #11081 baths field row and the
+  `bathsflat` MUT (object op on the shared POOL12 instance); grindbaseline
+  RUNS entry `baths` (seed 7, stream 'baths', 760 ticks, markFrom 60, stage
+  18) with the measured rim-ride provenance; viad chip comment 18/18→18/19.
 
-## The big find — handed over, not built
+## Critic verdict and merge
 
-The arcade's eight-boss roster: six of the eight designs (Cyst, Warship,
-Compiler, Bellmite, Dops Rush, Bronco) are absent from the compressed arc
-(#237/#2911's recorded interpretation). Per #10816 dir 3 it was handed over
-as a staged plan — **#11116**, one boss per session, winnability waters
-re-measured per boss, the recorded-compression caveat left for Jon. This
-session built the top session-sized gap instead.
+The critic seat (warden kick 12:37:39Z) recorded both sides — base d53c5b3,
+head eacbc03, runs flat/line/east per the slice's `run: east` meta — and
+posted `CRITIC: PASS` at 12:51:46Z: named quality `park` SAME on run
+"east", passing under the #8522 low bar (only a quality that went WORSE
+blocks; the critic advises, does not block). Store-backed: the verdict record
+re-hashed clean through `criticgate` (PASS, record verified).
 
-## Honest gaps recorded (not built)
+`scripts/forge-merge.sh` merged PR #11121 at ~12:52Z: squash-merge 31fb390,
+remote branch deleted, lane re-detached at origin/main, #11081 auto-closed.
+(The heist nightly was red at merge time — advisory, not blocking; the
+red-main owner handles it per #2176.)
 
-- The arcade releases its items from destroyed mobile POW Armours; the port's
-  capsules drift on the authored schedule (the largest unowned world-feel
-  gap left on the shelf).
-- Stage 5's floor/ceiling contact is non-lethal and terrain-free; the port's
-  terrain is lethal everywhere.
-- The Cyst timeout pays 10,000+ score and an extra life; the port has no
-  timeout bonus.
-- The source puts Dobkeratops at Stage 1; #2911's note labels it "the
-  arcade's Stage-2 boss" — the placement interpretation stands either way;
-  the label note is recorded in the README, not rewritten.
+## Proofs (all green before the PR)
 
-## Ruled out (recorded interpretations, not gaps)
+- Field probe 33/33 ALL GREEN; frozen run 760 ticks: zero tumbles/grind/air,
+  z locked −9.00, y locked 0.00, speed 6.50 from t0, boundary sit at x=576;
+  open-loop replay 0/760 mismatches. Stream = 'g' + 759×'A'.
+- grindcheck: exit 0, 0 FAIL lines; `--mutate bathsflat` → caught (2 red) —
+  prove-red both ways (MUT plant, plus a manual rim-ay break exit=1, restored).
+- grindbaselinecheck PASS (`--runs baths`, DEV_PORT=5178): both cameras 12/12
+  frames on skater, sim hashes identical across sessions, max speed 6.5,
+  dist 45. Dev server stopped via devstop.sh (exit 0).
+- eslint clean, build green, worktree clean at PR head.
 
-The single-looping-stage compression (#237/#2911), the crystal ladder
-(#9899), the 4-slot bit chain (S3), Speed Up's cap of 2 (#2915), Wave's three
-tiers (#7372), the Force rung streams + WEAR (#10963/#8117), the M pod's pair
-through charge holds (#9847). Also ruled out by sim-reading: "lives 0, screen
-play" on the desktop run is the CPU wingman carrying the dark seat (#2980's
-co-op law — the continue window waits for BOTH seats), not a stuck state; and
-the d-pad's one odd reading was a real death + the respawn column (camX+34),
-not the pad.
+## Fold-in
 
-## Wrap
+`statepark read` answered lane c's 11:05Z report (JOUST resting-egg pin plus
+the planner fix, PR #11109 merged f9292e4): it carries no open questions, and
+it already folded lane d's — nothing evaporates between lanes.
 
-- scout-log.json: RType round 32 (found 2, issues + #11105 #11116).
-- README: engine note (#11105) + round-32 scout notes + the Verified line
-  at 539.
-- Gates: eslint clean · lint:mario / lint:fps / lint:ai exit 0 · build ✓ ·
-  rtypecheck 539/539.
-- Issue #11105: building → shipped, closed after the merge. Staged plan
-  #11116 filed (game-queue, unclaimed — the ladder draws it).
+## Open questions
+
+None filed this session (no `waiting-jon` issues from lane b).
+
+## Next
+
+- THE BATHS shipped; the ladder's last card is on main. The next ladder
+  item: #11080 (EMBERWOOD polish) stays open and unclaimed.
+- The hold list (SSX #11045, FLOOR BOSS #11078, open PRs #11083, #10980,
+  #10909, #10795, #9730, #9640, #8429, #8272, #7790) stays untouched.
+
+DEPTH: lane=b work=#11081 peak=83117 compactions=16
