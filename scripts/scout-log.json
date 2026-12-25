@@ -492,5 +492,13 @@
     "issues": [
       "#11017"
     ]
+  },
+  "MarioKart": {
+    "last": "2026-12-25T14:37:24Z",
+    "found": 9,
+    "note": "scout (SCOUT SUPER MARIO KART round 1, #11153, slot d): played as a player - desktop 1280x720 on real keys (attract live over the demo, rocket start held through the count, a full 5-lap GP won on a state-reading controller over the real keyboard path: 51 mini / 138 hop / 77 dash / 21 pickup / 10 spin / 5 boost / 4 shell events, lap table banked), the end-card leg (the card mutated 4 s after the flag into a fresh race's standings with a live countdown running behind it, and the keyboard needed 21 presses to leave the TAP OR ANY KEY it promised), the WATCH full-GP win in 54.1 s wall with the same mutation, and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, fixed-stick throttle + steer, phone rocket start, DRIFT/ITEM chips reach the sim on human-length holds - sub-frame synthetic taps fall between ticks, the house driver law); zero pageerrors on every leg. Found 9, built the top: the end-card mutation + 21-press exit (the attract demo's loop reset fired on the end screen; the reset is attract-only and one fresh keypress leaves, kartplay pins both legs). Ruled out by play, not filed: phone pad verbs (stick + both chips live), cabinet memory (top-3 + best persist across the race), WATCH takeover, landscape fit.",
+    "issues": [
+      "#11153"
+    ]
   }
 }

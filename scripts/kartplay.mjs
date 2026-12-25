@@ -464,6 +464,26 @@ await page.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2)
 await page.waitForTimeout(250)
 r.check('tap on the end screen returns to attract', (await state()).screen === 'attract')
 
+// #11153 scout: the results card must STAND STILL. The attract demo's loop
+// reset used to fire on the end screen too (tickWorld(false) is shared), so
+// four seconds after the flag the card mutated into a fresh race's standings
+// over a live countdown running behind it — and the keyboard needed 21
+// presses to leave what TAP OR ANY KEY promises in one. Stage the flag, read
+// the card twice six seconds apart, then leave with one fresh press.
+await page.keyboard.press('Enter')
+await page.waitForTimeout(250)
+await page.evaluate(() => window.__kartTest.finishNow())
+await page.waitForTimeout(400)
+const cardA = await page.evaluate(() => { const g = window.__kartTest.game(); return { screen: window.__kartTest.screen(), end: g.end, place: g.karts[0].place } })
+await page.waitForTimeout(6000)
+const cardB = await page.evaluate(() => { const g = window.__kartTest.game(); return { screen: window.__kartTest.screen(), end: g.end, place: g.karts[0].place } })
+r.check('the end card stands still for 6 s (no demo reset behind it)',
+    cardA.screen === 'end' && !!cardA.end && cardB.screen === 'end' && cardB.end === cardA.end && cardB.place === cardA.place,
+    `${JSON.stringify(cardA)} -> ${JSON.stringify(cardB)}`)
+await page.keyboard.press('KeyX')
+await page.waitForTimeout(300)
+r.check('the end card leaves on ONE fresh keypress', (await state()).screen === 'attract')
+
 // the same race on a desktop box: the touchpad must stay away — the finding
 // was a D-pad and A/B buttons floating over the page at 1280x800.
 const desk = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 })

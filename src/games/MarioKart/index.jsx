@@ -847,7 +847,15 @@ export default function MarioKart() {
                     }
                 }
             }
-            if (!live && g.end) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); clearFx(); st.endT = 0 } }
+            // The attract demo LOOPS: when the replayed GP finishes, reset and
+            // run it again. The END screen shares tickWorld(false), so this
+            // reset used to fire there too — four seconds after the flag the
+            // results card mutated into a fresh race's standings (YOU WIN!
+            // became 5TH PLACE over a live countdown running behind it), and
+            // the card's own TAP OR ANY KEY then needed 21 presses (scout
+            // #11153). Attract only: the end card stands still until it is
+            // left.
+            if (!live && g.end && st.screen === 'attract') { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); clearFx(); st.endT = 0 } }
             if (live && g.end) { st.screen = 'end'; screenRef.current = 'end'; st.endT = 0; setPadOn(false) }
         }
 
@@ -916,8 +924,13 @@ export default function MarioKart() {
                     try { localStorage.setItem(GHOST_KEY, st.ghost ? '1' : '0') } catch { /* private mode */ }
                     return
                 }
-                st.endT++
-                if (st.endT > 20) resetTo('attract')
+                // The card says TAP OR ANY KEY and the phone tap leaves in one
+                // (tapRef): the keyboard now answers the same promise in one
+                // FRESH press. The old counter asked for 21 presses, and a gas
+                // key still held at the flag would have skipped the card on its
+                // key repeats — hence the repeat guard (scout #11153).
+                if (e.repeat) return
+                resetTo('attract')
                 return
             }
             // #1637 WATCH: Y seats the proven autopilot (the same decide that
@@ -977,6 +990,10 @@ export default function MarioKart() {
                     frame: P.v > 0.4 ? ((P.anim >> 2) & 1) : 0, driftT: P.driftT, spinT: P.spinT, hopT: P.hopT, v: P.v }
             },
             forceSpin: () => { g.karts[0].spinT = 90; return g.karts[0].spinT },
+            // #11153 scout leg: stage the flag so the browser suite can read
+            // the end card without driving five laps — the next step() sets
+            // g.end and the screen flips, exactly as crossing the line does.
+            finishNow: () => { const P = g.karts[0]; if (!P.finished) { P.finished = true; P.finishT = g.tick } return g.tick },
             // #3131 tilt drive — wall-clock-free sim proof (the marble-rush
             // convention): reset the live sim and step it n ticks through the
             // very tickWorld the loop uses, with the pad as it is right now.
