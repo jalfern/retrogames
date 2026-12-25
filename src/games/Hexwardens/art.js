@@ -18,30 +18,44 @@ const MAP_W = HEX * Math.sqrt(3) * (COLS + 0.5)
 const OX = (VIEW_W - MAP_W) / 2
 const OY = 38
 
-const VOID = '#0b0e1a'
+const VOID = '#070a13'
 const FOG = '#05070f'
 // #8873 fix 1: unobserved ground is fog over LAND, not dead canvas — one step
 // above the void so the hex field whispers through instead of reading as a
 // missing render at turn 1.
 const FOG_LAND = '#0a0e1a'
-const FOG_LATTICE = 'rgba(126,148,190,0.10)'
+const FOG_LATTICE = 'rgba(126,148,190,0.12)'
 const GOLD = '#ffd23e'
 const CRIMSON = '#e5484d'
-// plate tops by elevation level (lowland slate → highland pale stone)
-const ELEV_TOP = ['#39445c', '#485369', '#5a6478', '#6d7688']
+// plate tops by elevation level (lowland slate → highland pale stone).
+// #10958 gap 1: GBA-era chroma — the field pops out of the void at a glance;
+// the blue-slate hue stays so the gold pucks sit on their complement.
+const ELEV_TOP = ['#3d5070', '#4b6183', '#5b7496', '#6d87aa']
 // #9980 terrain identity: each terrain carries its own hue and value so the
 // field reads at a glance — grove deep green, ruin pale bone-stone, marsh dark
 // wet teal — while plains stay the neutral slate the gold pucks pop on.
-const GROVE_TOP = '#37654a'
-const RUIN_TOP = '#6e6679'
-const MARSH_TOP = '#24414b'
+// #10958 gap 1: same hues, saturated — muted chroma was the sameness gap.
+const GROVE_TOP = '#2e7d4f'
+const RUIN_TOP = '#87798f'
+const MARSH_TOP = '#1f5a66'
 
 // ------------------------------------------------------------ color tools ---
+// #10958 gap 1: shade() accepted '#rrggbb' only, so shading an already-shaded
+// plate top ('rgb(...)') parsed NaN and collapsed to rgb(0,0,0) — the elevation
+// walls had been drawing BLACK all along, which is why high ground never read.
+// It now takes both forms, so walls and bevels get real shades of the plate.
 function shade(hex, d) {
-    const n = parseInt(hex.slice(1), 16)
-    const r = Math.max(0, Math.min(255, ((n >> 16) & 255) + d))
-    const g = Math.max(0, Math.min(255, ((n >> 8) & 255) + d))
-    const b = Math.max(0, Math.min(255, (n & 255) + d))
+    let r, g, b
+    if (hex.charCodeAt(0) === 35) {
+        const n = parseInt(hex.slice(1), 16)
+        r = (n >> 16) & 255; g = (n >> 8) & 255; b = n & 255
+    } else {
+        const m = hex.match(/\d+/g)
+        r = +m[0]; g = +m[1]; b = +m[2]
+    }
+    r = Math.max(0, Math.min(255, r + d))
+    g = Math.max(0, Math.min(255, g + d))
+    b = Math.max(0, Math.min(255, b + d))
     return `rgb(${r},${g},${b})`
 }
 const tileHash = (c, r) => (((c + 1) * 73856093) ^ ((r + 1) * 19349663)) >>> 0
@@ -94,7 +108,7 @@ function paintTerrain(ctx, gs) {
                 ctx.moveTo(x1, y1); ctx.lineTo(x2, y2)
                 ctx.lineTo(x2, y2 + h); ctx.lineTo(x1, y1 + h)
                 ctx.closePath()
-                ctx.fillStyle = seen ? shade(top, a1 === 90 ? -26 : -14) : shade(FOG_LAND, -2)
+                ctx.fillStyle = seen ? shade(top, a1 === 90 ? -34 : -18) : shade(FOG_LAND, -2)
                 ctx.fill()
             }
 
@@ -107,6 +121,27 @@ function paintTerrain(ctx, gs) {
             ctx.strokeStyle = seen ? 'rgba(5,7,15,0.5)' : FOG_LATTICE
             ctx.lineWidth = 1
             ctx.stroke()
+
+            // #10958 gap 1: chiselled bevel — light falls from above, so every
+            // observed plate carries a lit upper rim and a shadowed lower rim.
+            // The lattice itself becomes the signature, and elevation reads:
+            // each raised cap outlines itself against the wall below it.
+            if (seen) {
+                const [ux, uy] = vAt(cx, cy, 210)
+                const [vx, vy] = vAt(cx, cy, 270)
+                const [wx, wy] = vAt(cx, cy, 330)
+                ctx.strokeStyle = shade(top, 44)
+                ctx.beginPath()
+                ctx.moveTo(ux, uy); ctx.lineTo(vx, vy); ctx.lineTo(wx, wy)
+                ctx.stroke()
+                const [lx, ly] = vAt(cx, cy, 30)
+                const [mx, my] = vAt(cx, cy, 90)
+                const [nx, ny] = vAt(cx, cy, 150)
+                ctx.strokeStyle = shade(top, -36)
+                ctx.beginPath()
+                ctx.moveTo(lx, ly); ctx.lineTo(mx, my); ctx.lineTo(nx, ny)
+                ctx.stroke()
+            }
 
             if (!seen) {
                 // unobserved: night land with a whisper of static
@@ -567,6 +602,20 @@ export function paint(ctx, gs, fx, now) {
     }
     ctx.translate(sx, sy)
     ctx.drawImage(fx.cache, 0, 0)
+
+    // #10958 gap 1: the light pool — one lamp over the table, additive: plates
+    // nearest the centre lift, the field falls into the void at the edges and
+    // the fog whispers under the same light. Drawn under the units, so pucks
+    // keep their own clean ink.
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    const pg = ctx.createRadialGradient(VIEW_W / 2, OY + 139, 30, VIEW_W / 2, OY + 139, 250)
+    pg.addColorStop(0, 'rgba(70,88,140,0.22)')
+    pg.addColorStop(0.6, 'rgba(46,60,104,0.10)')
+    pg.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = pg
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+    ctx.restore()
 
     // #6944 item 2 — blood memory on the board: the ground where OUR wardens
     // fell keeps a dark stain. gs.blood[0] is the sim's own map (the CPU's
