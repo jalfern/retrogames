@@ -1073,6 +1073,15 @@ const BUILDERS = {
     // stood buried in the walls and drew nothing).
     markerStele(g, 'cliffPath', -2.2, 13.0, 2, 'marker2', 0)
     markerStele(g, 'cliffPath', 2.4, 14.0, 3, 'marker3', 0)
+    // #10987 scout round 30 — the cut's warm light: the island's outdoor
+    // views each carry the look page's one lantern (the pier's, the stair
+    // foot's, the ship's), and the cliff path was the frame that never got
+    // one — its arrival pose read as a black corridor under a caption that
+    // promises a path, the steles and the treads sunk in shadow. The lantern
+    // stands at the cut's shoulder, between marker3's stele and the first
+    // tread; its wash rides under the #8687 law and breathes on the treads,
+    // the stele and the right wall the arrival frame already carries.
+    lantern(g, 1.8, groundHeight(1.8, 12.4, 'cliffPath'), 12.4)
     isleGullBirds(g, 'cliffPath', [-10, 0.5, 4]) // #838 item 16 — the ring over the water below the cut
   },
   beach(g) {
