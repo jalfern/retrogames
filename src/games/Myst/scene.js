@@ -967,6 +967,133 @@ function mooredHull() {
   return ship
 }
 
+// #11021 — the beach's wreck, built once: the caption promises "a rotted
+// boat" and the cliff path's edge label says "the wrecked boat on the
+// beach", but the world answered with one rotated seven-sided cylinder and
+// a mast stick — a sand-colored lump with no stem, stern, ribs or keel
+// (#10777's prose-vs-world law: the dressing belongs to the world, not
+// only to the message). This is the world's answer: a small fishing hull
+// heeled in the sand with its keel line exposed, a raked stem broken short
+// at the bow, a sternpost and transom at the stern, five frames standing
+// through the rotted-away near planking, tholes and a knee for the rot to
+// grip, a gunwale broken in three, and a snapped mast with its spar fallen
+// on the sand beside the hull. Untagged as a ship — no userData.ship — so
+// dressSea's float pass leaves it beached and the wash law's beach
+// exception (the boat stays dry) keeps holding.
+function beachedWreck(g, x, z) {
+  const w = new THREE.Group()
+  const gy = groundHeight(x, z, 'beach')
+  // the hull body wears the boat landmark (the beach expect law holds it in
+  // frame); every dressing part is decoration, noPick throughout
+  const part = (o, name, hullBody) => {
+    o.userData.wreck = name
+    o.userData.noPick = !hullBody
+    if (hullBody) o.userData.landmark = 'boat'
+    return o
+  }
+  const timber = mat(TX.plank, { roughness: 0.9 })
+  const rotted = mat(TX.wood, { color: 0x3a2a1a, roughness: 0.95 })
+  const rot = mat(TX.wood, { color: 0x241a10, roughness: 0.97 })
+  // hull body: an open trough, not one closed cylinder — a bilge floor, two
+  // far strakes, and near planking broken away midships so the frames stand
+  // in the gap. The section extrudes along its own length, then rolls onto X.
+  const fs = new THREE.Shape()
+  fs.moveTo(-1.0, -0.05)
+  fs.quadraticCurveTo(-1.04, -0.7, -0.42, -0.78)
+  fs.lineTo(0.42, -0.78)
+  fs.quadraticCurveTo(1.04, -0.7, 1.0, -0.05)
+  const floorG = new THREE.ExtrudeGeometry(fs, { depth: 4.6, bevelEnabled: false, curveSegments: 6 })
+  floorG.translate(0, 0, -2.3)
+  const floor = mesh(floorG, rotted, 0, 0, 0, w)
+  floor.rotation.y = Math.PI / 2
+  part(floor, 'floor', true)
+  // far side: two strakes, the lower following the bilge's curve
+  part(mesh(new THREE.BoxGeometry(4.6, 0.5, 0.12), timber, 0, 0.28, 1.0, w), 'strake', true)
+  const lower = mesh(new THREE.BoxGeometry(4.6, 0.42, 0.12), timber, 0, -0.14, 1.02, w)
+  lower.rotation.x = -0.12
+  part(lower, 'strake', true)
+  // near side: two surviving boards and a rotted-away gap between them
+  part(mesh(new THREE.BoxGeometry(1.8, 0.55, 0.12), timber, -1.4, 0.05, -1.0, w), 'plank', true)
+  part(mesh(new THREE.BoxGeometry(2.0, 0.62, 0.12), timber, 1.3, 0.08, -1.0, w), 'plank', true)
+  // jagged broken ends at the gap's edges
+  const endA = mesh(new THREE.BoxGeometry(0.16, 0.4, 0.13), rot, -0.52, 0.02, -1.0, w)
+  endA.rotation.z = 0.3
+  part(endA, 'plank', true)
+  const endB = mesh(new THREE.BoxGeometry(0.16, 0.46, 0.13), rot, 0.32, 0.05, -1.0, w)
+  endB.rotation.z = -0.24
+  part(endB, 'plank', true)
+  // the keel line — the backbone, exposed where the heel lifts the near bilge
+  part(mesh(new THREE.BoxGeometry(5.8, 0.18, 0.26), rot, 0, -0.86, 0, w), 'keel', true)
+  // stem: three tapered segments raked forward, the head broken short — big
+  // enough that the raked silhouette reads against the sky at six units
+  const s1 = mesh(new THREE.BoxGeometry(0.26, 1.1, 0.24), timber, -2.62, -0.3, 0, w)
+  s1.rotation.z = 0.3
+  part(s1, 'stem', true)
+  const s2 = mesh(new THREE.BoxGeometry(0.24, 1.0, 0.22), timber, -2.9, 0.5, 0, w)
+  s2.rotation.z = 0.46
+  part(s2, 'stem', true)
+  const s3 = mesh(new THREE.BoxGeometry(0.18, 0.6, 0.18), timber, -3.1, 1.15, 0, w)
+  s3.rotation.z = 0.6
+  part(s3, 'stem', true)
+  const tip = mesh(new THREE.BoxGeometry(0.14, 0.3, 0.14), timber, -3.26, 1.55, 0, w)
+  tip.rotation.z = 0.9
+  tip.rotation.x = 0.4
+  part(tip, 'stem', true)
+  // breasthook + bow filler close the bow between stem and walls
+  part(mesh(new THREE.BoxGeometry(0.55, 0.3, 1.9), timber, -2.42, 0.42, 0, w), 'breasthook', true)
+  part(mesh(new THREE.BoxGeometry(0.55, 0.55, 1.7), rotted, -2.45, -0.12, 0, w), 'breasthook', true)
+  // stern: transom plate + sternpost raked aft (timber, not rot-black: the
+  // stern end sits in shadow and the post must still read as a post)
+  part(mesh(new THREE.BoxGeometry(0.14, 0.8, 1.9), timber, 2.34, 0.2, 0, w), 'transom', true)
+  const sp = mesh(new THREE.BoxGeometry(0.2, 1.1, 0.24), timber, 2.48, 0.15, 0, w)
+  sp.rotation.z = -0.14
+  part(sp, 'sternpost', true)
+  // gunwale: the far rail whole, the near rail broken in three
+  part(mesh(new THREE.BoxGeometry(4.7, 0.13, 0.17), timber, 0, 0.6, 1.0, w), 'gunwale', true)
+  part(mesh(new THREE.BoxGeometry(1.8, 0.12, 0.16), timber, -1.4, 0.36, -1.0, w), 'gunwale', true)
+  part(mesh(new THREE.BoxGeometry(2.0, 0.12, 0.16), timber, 1.3, 0.42, -1.0, w), 'gunwale', true)
+  const stub = mesh(new THREE.BoxGeometry(0.5, 0.11, 0.15), rot, -0.28, 0.3, -1.0, w)
+  stub.rotation.z = 0.18
+  part(stub, 'gunwale', true)
+  // five frames stand through the rot — their tops above the broken rail
+  for (const rx of [-1.7, -0.85, 0, 0.85, 1.7]) {
+    const rib = mesh(new THREE.TorusGeometry(0.92, 0.06, 6, 12, Math.PI), rotted, rx, -0.12, 0, w)
+    rib.rotation.y = Math.PI / 2
+    part(rib, 'rib', false)
+  }
+  // tholes for the oars — fittings for the rot to grip — and one knee
+  for (const tx of [-1.9, -1.1, 1.0, 1.8]) {
+    part(mesh(new THREE.BoxGeometry(0.16, 0.13, 0.22), rotted, tx, 0.46, -1.0, w), 'thole', false)
+    part(mesh(new THREE.BoxGeometry(0.09, 0.07, 0.24), rot, tx, 0.52, -1.0, w), 'thole', false)
+  }
+  part(bar(w, rotted, -0.1, -0.02, -0.75, -0.1, 0.5, 0.9, 0.05), 'knee', false)
+  // the snapped mast: a stump in the rotted gap, its head splintered
+  part(mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.5, 7), rotted, -0.1, 0.6, 0.15, w), 'mast', false)
+  const jag = mesh(new THREE.ConeGeometry(0.09, 0.3, 5), rot, -0.1, 1.42, 0.15, w)
+  jag.rotation.z = 0.5
+  part(jag, 'mast', false)
+  // rot stains on the far strakes' weather face
+  part(mesh(new THREE.BoxGeometry(0.8, 0.36, 0.03), rot, 0.9, 0.26, 1.08, w), 'rot', false)
+  part(mesh(new THREE.BoxGeometry(0.6, 0.3, 0.03), rot, -1.6, -0.02, 1.08, w), 'rot', false)
+  // the hull heeled in the sand: the keel line seated ON the sand with the
+  // bilge curve above it (the near bilge lifted by the heel), a slight yaw so
+  // the wreck does not sit square to the shore
+  w.position.set(x, gy + 0.9, z)
+  w.rotation.set(0.26, 0.06, 0)
+  g.add(w)
+  // the fallen spar: the mast's brother in the foreground debris field, with
+  // a broken yard crossed near its end — clear of marker4's plinth. Both lie
+  // FLAT on the sand: rotation (0, yaw, PI/2) keeps the cylinder horizontal
+  // (the Z roll lays it down, the Y yaw aims it; any X tilt lifts an end).
+  const spar = mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.0, 6), rotted, x + 0.2, gy + 0.1, z - 3.0, g)
+  spar.rotation.set(0, 0.6, Math.PI / 2)
+  part(spar, 'spar', false)
+  const yard = mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.4, 6), rot, x - 1.1, gy + 0.13, z - 3.6, g)
+  yard.rotation.set(0, 0.2, Math.PI / 2)
+  part(yard, 'yard', false)
+  return w
+}
+
 // #9859's backfill plane as one shared formula: an invisible pick plane 12
 // units out from the node's camera, sized to the spot's own w/h cone — the
 // bare spot's wide angular answer on screen. buildNode wears it for every spot
@@ -1088,11 +1215,12 @@ const BUILDERS = {
     terrainField(g, TX.sand, 'beach')
     seaPlane(g, 0, SEA_EXTENT)
     rocks(g, TX.rock, [[-22, 4, 30, 10, 9, 5, 0.5], [-16, 5.4, 32, 6, 8, 3, 0.2]])
-    const hull = mesh(new THREE.CylinderGeometry(0.9, 1.4, 5.4, 7), mat(TX.wood), -14, 0.7, 24, g)
-    hull.rotation.set(0.15, 0, Math.PI / 2)
-    hull.userData.noPick = false
-    hull.userData.landmark = 'boat'
-    mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.6), mat(TX.wood), -14, 1.6, 24, g).rotation.z = 0.12
+    // #11021 — the caption's rotted boat, dressed: the lump (a seven-sided
+    // cylinder and a mast stick) is gone; the world now answers the caption
+    // with a keel line, a raked stem, a sternpost and transom, frames
+    // standing through the rotted near planking, tholes and a knee, and a
+    // snapped mast with its spar fallen on the sand.
+    beachedWreck(g, -14, 24)
     barrel(g, -12.2, 0.4, 26.2, 0.7); crate(g, -15.6, 0.3, 27, 0.9, 0.5); barrel(g, -16.4, 0.4, 24.6, 1.1)
     tuft(g, -12.5, groundHeight(-12.5, 28.4, 'beach') + 0.06, 28.4, 1.2); tuft(g, -17, groundHeight(-17, 28.6, 'beach') + 0.06, 28.6, 1)
     boulder(g, TX.rock, -9.5, 0.7, 27.5, 0.8, 0.7)
