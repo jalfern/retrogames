@@ -218,13 +218,16 @@ const RUNS = [
     // slab drops it at ~230 (y 0.26, speed holds 6.86), the second slab and
     // its drop ride ~290-330, the third slab carries it to the gate's mouth
     // (~347) and the pour off the gate's head lands the flat at ~400 (speed
-    // 6.5-6.92 the whole way, zero tumbles); the mark window (340) seats the
-    // 12 frames on the gate crossing and the pour — the line's own finale —
-    // with the piers' flanks in frame, then the bound sit at z 48 through the
-    // last tick. What the run shows is the park itself — the STAGE 16 chip
-    // and the card's own tour ride the HUD. ?stage=16 seats the rung on the
-    // harness reset (index.jsx).
-    { id: 'amphitheatre', feature: 'THE AMPHITHEATRE — the ladder\'s tenth park, the stepped bowl', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 16 },
+    // 6.5-6.92 the whole way, zero tumbles). The mark window (150 — re-cut
+    // from 340 per #11231's critic seat: the finale-only window seated the
+    // frames on the gate crossing and the pour's coast while the base side's
+    // window seated the manuals, and the pair leg read that content delta as
+    // an animation regression) seats the 12 frames on the line's own measured
+    // span — 9 of the 12 ride the slabs, the two gaps, the gate and the pour,
+    // the last 3 ride the coast to the bound at z 48. What the run shows is
+    // the park itself — the STAGE 16 chip and the card's own tour ride the
+    // HUD. ?stage=16 seats the rung on the harness reset (index.jsx).
+    { id: 'amphitheatre', feature: 'THE AMPHITHEATRE — the ladder\'s tenth park, the stepped bowl', seed: 7, stream: 'v5', ticks: 760, markFrom: 150, stage: 16 },
     // #10977 — the breadth law rides the eleventh park: THE VIADUCT gets its
     // own run (one run in every level — the amphitheatre's own law, #8294).
     // The viaduct's own frozen stream (viad — makeBot(0) wearing the deck
