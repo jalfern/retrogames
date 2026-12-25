@@ -251,41 +251,12 @@ const CASTLE_GRAIN = [
     [[4, 40, 0], [8, 45, 1], [30, 46, 0], [35, 42, 1], [52, 44, 0], [58, 48, 1], [20, 40, 0], [44, 50, 1]],
 ]
 
-// ---- Hill grain (#6109 art pass) ----------------------------------------
-// The same packed-grain idea as GRAIN, but for the foliage mounds: speckles in
-// the mound's OWN frame ([dx, up-from-base, light?]) so parallax never shimmers
-// them. Each set stays inside the dome silhouette (#8407: the dome is a
-// superset of the old tier stack — base 64/32 wide at the foot, narrowing
-// along the curve to the 24/12 crown), so no speckle floats in sky.
-const HILL_GRAIN_BIG = [
-    [6, 4, 0], [16, 10, 1], [30, 6, 0], [44, 11, 0], [56, 5, 1], [10, 13, 0], [38, 14, 1],
-    [14, 20, 0], [26, 24, 1], [40, 19, 0], [50, 26, 0], [20, 29, 1],
-    [24, 36, 0], [32, 40, 1], [38, 35, 0],
-    // #7292 round 3 — density: the ground band packs 6 speckles per 16px tile,
-    // the mound had 15 over 64px. Each addition stays inside its tier's
-    // silhouette (base up 1-16, mid up 16-32 within dx 8-56, crown up 32-44
-    // within dx 20-44) so no speckle floats in sky.
-    [8, 8, 0], [24, 8, 1], [40, 9, 0], [54, 12, 0],
-    [14, 18, 1], [32, 20, 0], [48, 22, 1], [26, 26, 0],
-    [30, 34, 1], [36, 38, 0],
-    // #10950 — packing/contrast lift: the ground law is twelve specks per 16 px
-    // tile (#10942); the mound wore 25 over 64 px, so isolated dots read as
-    // scattered noise at play distance. Twelve more packed into the same bands
-    // (every one inside its tier's silhouette) and the light/dark mix lifted
-    // toward the ground's half-and-half, so the stipple reads as texture.
-    [10, 5, 1], [20, 7, 0], [34, 9, 1], [48, 7, 0], [4, 15, 0], [44, 17, 1],
-    [7, 23, 1], [52, 21, 0], [16, 31, 0], [46, 30, 0], [22, 41, 1], [38, 12, 1],
-]
-const HILL_GRAIN_SMALL = [
-    [5, 3, 0], [12, 7, 1], [22, 4, 0], [27, 8, 0], [9, 12, 0], [19, 10, 1],
-    [14, 17, 0], [20, 19, 1],
-    // #7292 round 3 — same density law (base up 1-12 dx 0-32, mid up 12-22
-    // within dx 8-24).
-    [16, 5, 0], [26, 8, 1], [11, 14, 1], [19, 16, 0],
-    // #10950 — same lift as the big mound: six more packed specks (light/dark
-    // mixed) inside the small dome's bands, so it stipples like the ground law.
-    [8, 4, 1], [24, 12, 0], [12, 9, 1], [20, 6, 0], [16, 15, 1], [24, 16, 0],
-]
+// ---- Hill grain (#6109 art pass; generated in drawHill since #11086) -------
+// The #6109 table of isolated speckles is gone: two lifts (#7292, #10950)
+// proved that adding more 1px dots never makes a mass read as texture — a lone
+// speckle at 3× play scale is a floating dot. drawHill now packs the stipple
+// into 2x1 leaf clumps on staggered rows inside the same sqrt dome curve the
+// silhouette uses, in the mound's OWN frame so parallax never shimmers them.
 
 // ---- Sky gradient (#5587 art pass; #7286 polish gap 1; #9378 art pass) -----
 // The surface sky was three hard bands (72-88 px each) joined by 2 px checker
@@ -2860,20 +2831,21 @@ const SuperMarioGame = () => {
             ctx.rect(x, y + 12, 1, 4); ctx.rect(x + 35, y + 12, 1, 4)
             ctx.rect(x, y + 14, 36, 2)
             ctx.fill()
-            // #6109 gap 1 — packed grain in the foliage body, the same texture
-            // language the ground band speaks, so the shrub reads as mass and not
-            // a flat stamp. Crowns stay the top lip, base the dark foot.
-            ctx.fillStyle = C.plantDark
-            ctx.fillRect(x + 7, y + 9, 1, 1); ctx.fillRect(x + 19, y + 8, 1, 1); ctx.fillRect(x + 29, y + 10, 1, 1)
-            ctx.fillStyle = C.plantLight
-            ctx.fillRect(x + 11, y + 11, 1, 1); ctx.fillRect(x + 25, y + 9, 1, 1)
-            // #10950 — packing lift: five specks read as scattered dots at play
-            // distance; the body band (y+7..y+13, clear of the crown lip and the
-            // dark foot) now wears thirteen in the ground's light/dark mix.
-            ctx.fillStyle = C.plantDark
-            ctx.fillRect(x + 4, y + 10, 1, 1); ctx.fillRect(x + 16, y + 12, 1, 1); ctx.fillRect(x + 23, y + 8, 1, 1); ctx.fillRect(x + 31, y + 12, 1, 1)
-            ctx.fillStyle = C.plantLight
-            ctx.fillRect(x + 8, y + 8, 1, 1); ctx.fillRect(x + 13, y + 10, 1, 1); ctx.fillRect(x + 20, y + 12, 1, 1); ctx.fillRect(x + 28, y + 9, 1, 1)
+            // #11086 grain-shape lift: the isolated 1px speckles of the #6109 /
+            // #10950 lifts read as noise dots floating on a flat mass at play
+            // scale. The ground's law packs specks into its mortar grid, so the
+            // shrub packs its stipple into 2x1 leaf clumps (cap + opposite-tone
+            // foot) on two staggered rows in the body band — clear of the crown
+            // lips, the junction brow and the dark foot — half-and-half tones.
+            for (const [ry, off] of [[6, 0], [9, 3]]) {
+                for (let cx = x + 3 + off; cx + 2 <= x + 34; cx += 6) {
+                    const light = ((cx * 31 + ry * 17) % 7) < 3
+                    ctx.fillStyle = light ? C.plantLight : C.plantDark
+                    ctx.fillRect(cx, y + ry, 2, 1)
+                    ctx.fillStyle = light ? C.plantDark : C.plantLight
+                    ctx.fillRect(cx + 1, y + ry + 1, 1, 1)
+                }
+            }
         }
 
         const drawHill = (x, big) => {
@@ -2919,9 +2891,22 @@ const SuperMarioGame = () => {
             ctx.fillRect(x + cox + 2, top + 2, crown - 4, 1)
             // seated dark foot where the mound meets the ground
             ctx.fillRect(x, g - 2, W, 2)
-            for (const [dx, up, light] of (big ? HILL_GRAIN_BIG : HILL_GRAIN_SMALL)) {
-                ctx.fillStyle = light ? C.plantLight : C.plantDark
-                ctx.fillRect(x + dx, g - up, 1, 1)
+            // #11086 grain-shape lift: 2x1 leaf clumps (a light-or-dark cap with
+            // an opposite-tone foot) on staggered 5px rows, half-and-half tones
+            // like the ground's mortar law. Row width reuses the silhouette's
+            // sqrt curve, so every clump and foot lands inside the dome and no
+            // stipple floats in sky; rows stop clear of the crown lip and the
+            // seated foot.
+            for (let i = 6; i < H - 5; i += 5) {
+                const w = Math.round((crown + (W - crown) * Math.sqrt(i / (H - 2))) / 2) * 2
+                const ox = (W - w) >> 1
+                for (let cx = ox + 2 + (((i / 5) | 0) % 2) * 3; cx + 2 <= ox + w - 2; cx += 7) {
+                    const light = ((cx * 31 + i * 17) % 7) < 3
+                    ctx.fillStyle = light ? C.plantLight : C.plantDark
+                    ctx.fillRect(x + cx, top + i, 2, 1)
+                    ctx.fillStyle = light ? C.plantDark : C.plantLight
+                    ctx.fillRect(x + cx + 1, top + i + 1, 1, 1)
+                }
             }
         }
 
