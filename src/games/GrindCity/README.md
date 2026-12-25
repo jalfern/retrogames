@@ -203,6 +203,42 @@ the park and every trick name are ours.
   genre named in the brief (the frozen set's second-level bar) is the bar
   for feel and breadth, never a model sheet.
 
+## THE BATHS — the look (#11081, the twelfth park's look page)
+
+- **What the player should remember seeing:** a drained municipal pool at the
+  city's edge in late-afternoon raking light — a long rectangular bowl of
+  chalk-white tile sunk below the ground, faded turquoise lane stripes running
+  its length, the springboard poised over the deep end, the coping rim
+  catching the low sun and throwing the rider's shadow east.
+- **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
+  One analytic height field like every park: the first ELONGATED park — a
+  rectangular sunken bowl (the pool), a flat tiled bottom, smooth poured
+  walls and a crisp coping band around the rim (the existing coping law
+  carries the grind and the stall; no new steel ships, the viaduct's
+  precedent). The springboard is a crisp lip the line launches off; nothing
+  is a prop the physics cannot read.
+- **Palette and light:** the hour of long shadows — a warm gold sun low in
+  the WEST, and the rider skates INTO it: chalk tile and worn turquoise carry
+  the bowl, rust-stained coping stone, sun-bleached deck concrete. It never
+  wears the viaduct's overcast white (the baths' sky HAS a sun, with a
+  direction and shadows that point), the speedway's bleached CLEAR noon, the
+  amphitheatre's dusk or the crest's cool morning (the sameness test,
+  ART.md Rule 3).
+- **The one thing that gets real care:** the tile — lane stripes worn to
+  ghosts, the chalk-and-turquoise grid the raking light combs; every shadow
+  inside the bowl points east, the beat the camera rides.
+- **What it must not look like:** TIDAL RUSH (water and sunset gloss — the
+  baths are DRAINED, no water anywhere, its sheen is dry tile in raking
+  light) and SSX (snow fields and wide fast lines — the baths is a tight
+  civic bowl). Within GRIND CITY it never wears the plaza's secret round
+  bowl (the baths is long and rectangular, ON the map, not a secret east of
+  it) nor the amphitheatre's tiered ring (pool walls are smooth poured
+  concrete, not seating tiers; the dusk belongs to the theatre, not here).
+- **Ours:** the baths, its board, its tower and its lane lines are our own —
+  a drained 1930s municipal bathhouse pool, the city's edge where the water
+  used to be. The genre named in the brief (the reference set's second-level
+  bar) is the bar for feel and breadth, never a model sheet.
+
 ## THE ROAD WEARS ITS OWN (#10512 — the look axis: the ring road's band furniture rides the shelf, lane b)
 
 The ring road's band wore nothing but paint between its two travel lanes: no
