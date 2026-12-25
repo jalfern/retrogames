@@ -33,6 +33,11 @@ export const CFG = {
     // it locked. 0.08 rad/tick outruns the track's own curvature at shell
     // speed, so the missile can follow the road after its target.
     homeTurn: 0.08,
+    // the starman (#11179): the cabinet's invincibility gift — 5 seconds of
+    // star power for the back of the grid. Contact during the window is a
+    // weapon (kartBump), ordnance cannot touch the holder (shellsStep), and
+    // the grass ends it early (drive) — the original's law.
+    starT: 300,
     respawnBox: 170, kartR: 27,
     count: 190,
 }
@@ -46,8 +51,9 @@ const ITEM_TABLES = {
     4: ['mushroom', 'shell', 'shell', 'mushroom'],
     // last place carries the pursuit weapon — the back-of-the-grid comeback
     // law (#11170): the red shell joins the cycle at slot 2, where the shell
-    // used to be.
-    5: ['mushroom', 'redshell', 'mushroom', 'shell'],
+    // used to be. The starman (#11179) extends the cycle to five: the
+    // invincibility gift the 1992 cart hands the back of the grid.
+    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell'],
 }
 
 const KART_DEFS = [
@@ -71,7 +77,7 @@ function mkKart(def, row) {
         x: p.x + Math.cos(p.a + Math.PI / 2) * lat,
         y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
         a: p.a, v: 0, idx: i, hint: i,
-        item: null, boxes: 0, boostT: 0, spinT: 0, driftT: 0, hopT: 0, steerVis: 0,
+        item: null, boxes: 0, boostT: 0, spinT: 0, driftT: 0, hopT: 0, starT: 0, steerVis: 0,
         cp: 0, lap: 0, lapStart: 0, lapTimes: [], place: row + 1,
         finished: false, finishT: 0, bananas: 0,
         offroad: false, bumpCd: 0, anim: 0,
@@ -138,6 +144,13 @@ function spendItem(g, k) {
             a: k.a, v: CFG.shellV, life: CFG.shellLife, from: k.name,
             red: true, home: !!tgt, target: tgt ? tgt.name : null })
         g.events.push({ e: 'redshell', who: k.name })
+    } else if (it === 'star') {
+        // the invincibility gift (#11179): a bounded star window. Contact
+        // during it is a club (kartBump), ordnance cannot touch the holder
+        // (shellsStep), and the grass ends it early (drive) — the original's
+        // three laws, one window.
+        k.starT = CFG.starT
+        g.events.push({ e: 'star', who: k.name })
     } else if (it === 'banana') {
         g.bananas.push({ x: k.x - Math.cos(k.a) * 34, y: k.y - Math.sin(k.a) * 34, from: k.name })
         // the road is not a landfill: two live peels per kart, five on the
@@ -180,6 +193,13 @@ function drive(g, k, inp) {
         const surf = surfaceAt(k.x, k.y, k.hint)
         k.hint = surf.i; k.idx = surf.i
         k.offroad = surf.surf === 'grass' || surf.surf === 'kerb'
+        // the star's off-course law (#11179): the grass ends the window
+        // early — the invincibility is a road gift, not an off-road one.
+        // Kerbs are track furniture; only the grass cancels.
+        if (k.starT > 0 && surf.surf === 'grass') {
+            k.starT = 0
+            g.events.push({ e: 'staroff', who: k.name })
+        }
         const top = surf.surf === 'grass' ? CFG.grassTop : surf.surf === 'kerb' ? CFG.kerbTop : CFG.top
         const cap = top + CFG.boostOver
         const boost = k.boostT > 0
@@ -244,6 +264,7 @@ function drive(g, k, inp) {
     }
     if (k.bumpCd > 0) k.bumpCd--
     if (k.hopT > 0) { k.hopT--; if (k.hopT === 0) g.events.push({ e: 'land', who: k.name }) }
+    if (k.starT > 0) k.starT--
     k.v = Math.max(0, k.v)
     k.x += Math.cos(k.a) * k.v
     k.y += Math.sin(k.a) * k.v
@@ -344,6 +365,11 @@ function cpuInput(g, k) {
                 if (o === k || o.finished) continue
                 if (progress(o) > progress(k) && Math.hypot(o.x - k.x, o.y - k.y) < 1000) { inp.item = true; break }
             }
+        } else if (k.item === 'star') {
+            // the star needs no aim — it is a shield and a club. Spend it
+            // the instant it lands, in the traffic it was rolled in (#11179,
+            // the mushroom's rude-neighbour law).
+            inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0028) inp.item = true
     }
     return inp
@@ -369,14 +395,17 @@ function shellsStep(g) {
         const near = surfaceAt(s.x, s.y, -1)
         if (near.surf === 'wall') s.life = 0
         for (const k of g.karts) {
-            if (k.name === s.from || k.finished || k.spinT > 0) continue
+            // the star aura (#11179): ordnance simply cannot touch the
+            // holder while the window lives — the shell flies on through,
+            // the peel stays for the next kart. Invincible, not absorbing.
+            if (k.name === s.from || k.finished || k.spinT > 0 || k.starT > 0) continue
             if (Math.hypot(k.x - s.x, k.y - s.y) < CFG.hitR) { s.life = 0; spin(k, g, s.red ? 'redshell' : 'shell', s.from) }
         }
     }
     g.shells = g.shells.filter((s) => s.life > 0)
     for (const b of g.bananas) {
         for (const k of g.karts) {
-            if (k.finished || k.spinT > 0) continue
+            if (k.finished || k.spinT > 0 || k.starT > 0) continue   // the star aura (#11179)
             if (Math.hypot(k.x - b.x, k.y - b.y) < CFG.bananaR && k.v > 1.5) {
                 b.gone = true
                 const own = g.karts.find((o) => o.name === b.from)
@@ -406,6 +435,12 @@ function kartBump(g) {
                 // out of traffic — but karts do slow when they rub
                 const dv = Math.abs(a.v - b.v)
                 if (a.v > b.v) a.v -= dv * 0.04; else b.v -= dv * 0.04
+                // the star's contact law (#11179): a star-powered kart spins
+                // any rival it touches out of the race — the invincibility is
+                // a club, not just a shield. Two stars rub: neither spins.
+                // spin() holds its own guards (already-spinning, finished).
+                if (a.starT > 0 && b.starT <= 0) spin(b, g, 'star', a.name)
+                else if (b.starT > 0 && a.starT <= 0) spin(a, g, 'star', b.name)
             }
         }
     }

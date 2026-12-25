@@ -98,13 +98,36 @@ the shooter 90 px off the start straight, the lock 180 px down on the
 centre — the green shell sails past, the red one closes and spins the lock
 out; `homeTurn: 0` turns the leg red (prove-red).
 
+## The starman (#11179)
+
+The invincibility gift the back of the grid never sees — until now.
+`ITEM_TABLES[5]` (last place) extends the comeback cycle to five slots:
+`mushroom, redshell, star, mushroom, shell`. `spendItem` opens a `CFG.starT`
+window (300 ticks = 5 s) and announces it (`star` event). Three laws, one
+window: **the club** — `kartBump` spins any rival the holder touches out of
+the race (`why: 'star'`, `by` the holder); two stars rub, neither spins.
+**The shield** — `shellsStep` lets shells and peels pass through the holder:
+invincible, not absorbing. **The course limit** — `drive` ends the window
+early on GRASS (`staroff` event); kerbs are track furniture and do not
+cancel. CPUs and the certified autopilot spend it through the same gate as
+every item — instantly, the star needs no aim. The renderer owes a SNES-gold
+five-point star sprite (named palette role, outline rim like every sibling),
+the HUD slot icon, a fifth pickup-arpeggio voice pitched above the red
+shell's, a launch shimmer + gold flash, and a tick-driven orbiting-star
+sparkle over the holder — a pure function of `g.tick`, so a replayed attract
+demo glows identically. `kartcheck` pins every law on staged geometry (the
+window opens, contact spins, ordnance passes, grass cancels / kerb does not,
+expiry, two stars rub, both spend gates); the `kartBump` law off by hand
+turns the contact leg red (prove-red). The certified stream is untouched:
+the autopilot never rolls the star slot, so the pinned hash stands.
+
 ## Gates
 
 - `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win
   (and a no-item-boxes slack win), pack pace, a crude-driver human thumb,
   the rules block (#7018 rocket, spin/banana/boost, the mini-turbo section
-  above, the hop section), art palette pins, determinism. `--mutate` must
-  go red.
+  above, the hop section, the red shell and starman sections), art palette
+  pins, determinism. `--mutate` must go red.
 - The renderer half (spark ramp + chirp recipe) is pinned by regex on
   `index.jsx` — the headless sim cannot hear or see.
 - Browser: `npm run dev`, then drive it — drift into a corner, watch pale →
@@ -128,12 +151,12 @@ out; `homeTurn: 0` turns the leg red (prove-red).
   is attract-only now; one fresh keypress leaves; `kartplay` pins both legs.
 - **The item roster is still a third of the original's** (scout round 1,
   #11153): the RED SHELL (the signature homing pursuit weapon) **shipped by
-  #11170** — see "The red shell" above. What the 1992 cart still hands out
-  that ours does not: the STARMAN (invincibility; contact spins rivals;
-  running off-course cancels it), LIGHTNING (shrinks and slows the whole
-  field), the FEATHER (jump over shells and rivals), triple green shells and
-  fake item boxes — the back of the grid still never sees a star or a
-  lightning.
+  #11170** and the STARMAN (invincibility; contact spins rivals; running
+  off-course cancels it) **shipped by #11179** — see "The red shell" and
+  "The starman" above. What the 1992 cart still hands out that ours does
+  not: LIGHTNING (shrinks and slows the whole field), the FEATHER (jump over
+  shells and rivals), triple green shells and fake item boxes — the back of
+  the grid still never sees a lightning.
 - **No engine classes** (scout round 1): the original opens at 50cc / 100cc /
   150cc and the class scales the pace and the rivals; ours is one fixed pace
   — no difficulty knob, no 150cc rush.

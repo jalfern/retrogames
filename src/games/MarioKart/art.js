@@ -374,6 +374,34 @@ export function buildSprites() {
             x.fillStyle = '#f8a8a8'; x.beginPath(); x.ellipse(15, 10, 8, 5, 0, 0, 7); x.fill()
             x.fillStyle = '#f8e8c8'; x.fillRect(2, 18, 26, 4)
         }),
+        // the starman (#11179): the cabinet's invincibility gift as a sprite
+        // in the bank's language — the named SNES gold (the dash-panel role,
+        // never a literal), a sun-lit crown on the top lobe and the outline
+        // rim every sibling wears. Five points, one object, no new palette.
+        star: sprite('star', 30, 26, (x) => {
+            const pt = (cx, cy, ro, ri) => {
+                x.beginPath()
+                for (let i = 0; i < 10; i++) {
+                    const r = i % 2 ? ri : ro
+                    const a = -Math.PI / 2 + (i * Math.PI) / 5
+                    const px = cx + Math.cos(a) * r; const py = cy + Math.sin(a) * r
+                    if (i) x.lineTo(px, py); else x.moveTo(px, py)
+                }
+                x.closePath()
+            }
+            // outline pass first: the rim law of the tree — 2px fat in the dark
+            x.fillStyle = SNES.outline
+            pt(15, 13, 13.5, 6.5)
+            x.fill()
+            // body: the SNES gold
+            x.fillStyle = SNES.dash
+            pt(15, 13, 12, 5.5)
+            x.fill()
+            // the sun-lit crown: a lighter core pulled toward the top point
+            x.fillStyle = shade(SNES.dash, 1.35)
+            pt(15, 11, 6, 3)
+            x.fill()
+        }),
         box: sprite('box', 40, 40, (x) => {
             x.fillStyle = '#f8b800'; x.fillRect(2, 2, 36, 36)
             x.fillStyle = '#d87800'; x.fillRect(2, 2, 36, 4); x.fillRect(2, 34, 36, 4); x.fillRect(2, 2, 4, 36); x.fillRect(34, 2, 4, 36)

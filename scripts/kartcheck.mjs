@@ -243,14 +243,16 @@ console.log('— rules (proven by state, not prose) —')
     // squash-stretch illusion on the icon + a gold flash, PLAYER-only).
     // #11170: the red shell adds a fourth voice — the same square family
     // pitched above the green shell's, so the pursuit weapon announces itself.
+    // #11179: the starman adds a fifth, the highest of all — invincibility
+    // announces itself from above the pack.
     const jsx2 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
-    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], banana: \[620, 830, 1040\] \}/.test(jsx2) &&
+    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], star: \[1046, 1318, 1568, 2093\], banana: \[620, 830, 1040\] \}/.test(jsx2) &&
         /seq\.forEach\(\(f, i\) => audioController\.playTone\(f, 0\.11, type, 0\.12, i \* 0\.055\)\)/.test(jsx2) &&
         /if \(ev\.e === 'pickup' && ev\.who === 'PLAYER'\) \{ fx\.itemSpinT = 16 \}/.test(jsx2) &&
         /const prog = 1 - fx\.itemSpinT \/ 16/.test(jsx2)
-    check('the item pickup is an arpeggio + slot spring, live-gated (#7046, #11170)',
+    check('the item pickup is an arpeggio + slot spring, live-gated (#7046, #11170, #11179)',
         g2Found,
-        g2Found ? 'recipe: 4-note seq (banana triangle, redshell above shell), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
+        g2Found ? 'recipe: 5-note seq (banana triangle, redshell above shell, star highest), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
 }
 {
     // #7046 gap 5 — the finish sting. Win-only: the stock playFanfare stays
@@ -365,11 +367,12 @@ console.log('— the red shell (#11170) —')
 }
 {
     // the back-of-the-grid law: last place's box cycle carries the pursuit
-    // weapon. The player is placed on the start straight rolling at 2.5; the
-    // four rivals are parked 3 000 px ahead (unfinished, so they outrank the
-    // player and ITEM_TABLES[5] is the table that rolls). One box, re-armed
-    // and re-placed 60 px ahead of the player each roll — the full four-item
-    // cycle must come out mushroom, redshell, mushroom, shell.
+    // weapon and the invincibility gift. The player is placed on the start
+    // straight rolling at 2.5; the four rivals are parked 3 000 px ahead
+    // (unfinished, so they outrank the player and ITEM_TABLES[5] is the
+    // table that rolls). One box, re-armed and re-placed 60 px ahead of the
+    // player each roll — the full five-item cycle must come out mushroom,
+    // redshell, star, mushroom, shell (#11179 extended the cycle from four).
     const g2 = makeGame()
     g2.phase = 'race'
     for (const b of g2.boxes) b.taken = 1e9
@@ -385,15 +388,132 @@ console.log('— the red shell (#11170) —')
     check('the player is last — the table that carries the red shell', k.place === 5, `place ${k.place}`)
     const seen = []
     const b = g2.boxes[0]
-    for (let roll = 0; roll < 4; roll++) {
+    for (let roll = 0; roll < 5; roll++) {
         b.taken = 0
         b.x = k.x + Math.cos(k.a) * 60
         b.y = k.y + Math.sin(k.a) * 60
         for (let i = 0; i < 90 && !k.item; i++) step(g2, { u: true })
         if (k.item) { seen.push(k.item); step(g2, { u: true, item: true }) }
     }
-    check('last place rolls the full comeback cycle: mushroom, redshell, mushroom, shell',
-        seen.join(',') === 'mushroom,redshell,mushroom,shell', `cycle ${seen.join(',')}`)
+    check('last place rolls the full comeback cycle: mushroom, redshell, star, mushroom, shell',
+        seen.join(',') === 'mushroom,redshell,star,mushroom,shell', `cycle ${seen.join(',')}`)
+}
+console.log('— the starman (#11179) —')
+{
+    // The cabinet's invincibility gift, proven with staged geometry — the
+    // red shell's honest-freezing pattern: the real spendItem in the race
+    // phase, irrelevant karts parked off-canvas, every box disarmed. The
+    // laws: (1) spending opens a CFG.starT window and announces it;
+    // (2) contact spins a rival out (why 'star', by the holder) and leaves
+    //     the holder untouched; (3) shells and peels cannot touch the
+    //     holder while the window lives; (4) the grass ends the window
+    //     early, the kerb does not; (5) the window expires on its own;
+    // (6) two stars rub — neither spins; (7) the CPU and the certified
+    //     autopilot spend it through the same gate as every item.
+    // Prove-red: the kartBump star law off by hand → the contact leg fails,
+    // restore → green.
+    const stage = (rival) => {
+        const g2 = makeGame()
+        g2.phase = 'race'
+        for (const b of g2.boxes) b.taken = 1e9   // no rolls on the stage
+        const k = g2.karts[0]                     // PLAYER — the holder
+        const p0 = T.pts[4]
+        k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 5
+        if (rival === 'contact') {
+            const r = g2.karts[4]                 // BOWSER — overlapping: the club test
+            r.x = k.x + 10; r.y = k.y; r.a = p0.a; r.idx = 4; r.hint = 4; r.v = 0
+        } else {
+            for (const o of g2.karts.slice(1)) { o.x = -5000; o.y = -5000 }
+        }
+        k.item = 'star'
+        step(g2, { item: true })                  // the real spendItem opens the window
+        return g2
+    }
+    {
+        const g2 = stage('far')
+        const k = g2.karts[0]
+        check('spending the star opens the window and announces it',
+            k.starT === CFG.starT && g2.events.some((e) => e.e === 'star' && e.who === 'PLAYER'),
+            `starT ${k.starT}`)
+    }
+    {
+        const g2 = stage('contact')
+        check('the star is a club: contact spins the rival out',
+            g2.karts[4].spinT > 0 &&
+            g2.events.some((e) => e.e === 'spin' && e.who === 'BOWSER' && e.why === 'star' && e.by === 'PLAYER'),
+            `spinT ${g2.karts[4].spinT}`)
+        check('the holder is untouched by its own club',
+            g2.karts[0].spinT === 0 && g2.karts[0].starT > 0,
+            `spinT ${g2.karts[0].spinT} starT ${g2.karts[0].starT}`)
+    }
+    {
+        const g2 = stage('far')
+        const k = g2.karts[0]
+        g2.shells.push({ x: k.x, y: k.y, a: k.a, v: 0, life: 5, from: 'DAISY' })
+        g2.bananas.push({ x: k.x, y: k.y, from: 'DAISY' })
+        g2.events.length = 0
+        step(g2, {})
+        check('ordnance cannot touch the holder while the window lives',
+            k.spinT === 0 && !g2.events.some((e) => e.e === 'spin' && e.who === 'PLAYER') &&
+            g2.shells.length === 1 && g2.bananas.length === 1,
+            `spinT ${k.spinT} shells ${g2.shells.length} bananas ${g2.bananas.length}`)
+    }
+    {
+        // the off-course law: the grass ends the window; the kerb is track
+        // furniture and does not. Lateral bands of the start straight's
+        // point: kerb (ROAD_R..KERB_R) at 160, grass (KERB_R..WALL_R) at 188.
+        const g2 = stage('far')
+        const k = g2.karts[0]
+        const p0 = T.pts[4]
+        const lat = (d) => { k.x = p0.x + Math.cos(p0.a + Math.PI / 2) * d; k.y = p0.y + Math.sin(p0.a + Math.PI / 2) * d }
+        lat(160)
+        g2.events.length = 0
+        step(g2, {})
+        check('the kerb does not cancel the star', k.starT > 0 && !g2.events.some((e) => e.e === 'staroff'),
+            `starT ${k.starT}`)
+        lat(188)
+        g2.events.length = 0
+        step(g2, {})
+        check('the grass ends the window early',
+            k.starT === 0 && g2.events.some((e) => e.e === 'staroff' && e.who === 'PLAYER'),
+            `starT ${k.starT}`)
+    }
+    {
+        const keep = CFG.starT
+        CFG.starT = 20
+        const g2 = stage('far')
+        CFG.starT = keep
+        const k = g2.karts[0]
+        const px = k.x, py = k.y, pa = k.a
+        for (let i = 0; i < 25; i++) { k.x = px; k.y = py; k.a = pa; step(g2, {}) }
+        check('the window expires on its own', k.starT === 0, `starT ${k.starT}`)
+    }
+    {
+        const g2 = makeGame()
+        g2.phase = 'race'
+        for (const b of g2.boxes) b.taken = 1e9
+        const k = g2.karts[0]; const r = g2.karts[4]
+        const p0 = T.pts[4]
+        k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 5
+        r.x = k.x + 10; r.y = k.y; r.a = p0.a; r.idx = 4; r.hint = 4; r.v = 0
+        k.starT = CFG.starT; r.starT = CFG.starT   // two gifts, both live
+        g2.events.length = 0
+        step(g2, {})
+        check('two stars rub: neither spins',
+            k.spinT === 0 && r.spinT === 0 && !g2.events.some((e) => e.e === 'spin'),
+            `spinT ${k.spinT}/${r.spinT}`)
+    }
+    {
+        const gP = makeGame(); gP.phase = 'race'
+        gP.karts[0].item = 'star'
+        check('the autopilot spends the star the instant it lands', decide(gP).item === true)
+        const gC = makeGame(); gC.phase = 'race'
+        gC.karts[1].item = 'star'
+        step(gC, {})
+        check('a CPU spends it through the same gate',
+            gC.karts[1].item === null && gC.karts[1].starT > 0,
+            `item ${gC.karts[1].item} starT ${gC.karts[1].starT}`)
+    }
 }
 {
     const g2 = makeGame()

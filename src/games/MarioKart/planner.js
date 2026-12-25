@@ -88,6 +88,11 @@ export function decide(g) {
                 if (o === k || o.finished) continue
                 if (progress(o) > progress(k) && Math.hypot(o.x - k.x, o.y - k.y) < 1200) { inp.item = true; break }
             }
+        } else if (k.item === 'star') {
+            // the star is a shield and a club — spend it the instant it
+            // lands, in the traffic it was rolled in (#11179, the same
+            // rude-neighbour law as the mushroom: no aim, no wait)
+            inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0022) inp.item = true
     }
     return inp
