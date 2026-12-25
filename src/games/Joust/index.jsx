@@ -306,6 +306,19 @@ const JoustGame = () => {
                 const b = WAVES[s.wave].name
                 text5(ctx, b, W / 2 - textWidth(b, 3) / 2, 90, '#00e8f8', 3)
             }
+            // #10982: the cabinet's between-rounds letter — S for a standard
+            // wave, E for the egg wave — painted bottom-right while the round
+            // is announced (banner) and through the clear→next-wave handoff
+            // (pending), the cabinet's "what comes next" tell. The G/P letters
+            // wait on wave types this port has not built (README ledger).
+            if (!attract && screenRef.current !== 'over') {
+                const letter = s.phase === 'banner'
+                    ? WAVES[s.wave].letter
+                    : s.pending && s.pending.reason === 'wave' && WAVES[s.wave + 1]
+                        ? WAVES[s.wave + 1].letter
+                        : null
+                if (letter) text5(ctx, letter, W - 6 - textWidth(letter, 3), H - 21, '#f8f8f8', 3)
+            }
             if (toast > 0) {
                 if (!attract && s.phase !== 'banner') {
                     text5(ctx, toastMsg, W / 2 - textWidth(toastMsg, 2) / 2, 118, toastCol, 2)
