@@ -731,7 +731,7 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   back is cold by construction — the heat reset is void where Phase-1 no
   longer runs), the #8493 pins re-recorded with the stream-prove, and a
   `TO DOPS` DebugKit fixture (loop 1 — the cubes take leg 1 at one press) +
-  the `dopsHp` knob. Measured: TBD.
+  the `dopsHp` knob. Measured: 690/690.
 
 ## Honest gaps (S5+)
 
