@@ -37,7 +37,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 533 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate, #10963 the deployed shell wears the rung, #scout29 the gear row never fuses)
+node scripts/rtypecheck.mjs       # sim + browser: 539 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate, #10963 the deployed shell wears the rung, #11105 the loop's other half, #scout29 the gear row never fuses)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf` + `route-deaf` + `bridge-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -485,6 +485,52 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   the hash mix and the sealed hide (fire clanks whole, bombs chip through).
 
 ## Honest gaps (S5+)
+
+Scout notes (SCOUT R-TYPE rotation #32, #11105, slot e, 2026-12-25): played
+as a player on four legs and read the cabinet's own law book (shmups.wiki
+R-Type + /Strategy, fetched the day) line against the port. Desktop
+(1280x720, real keys): a 4 s attract dwell over the living colony (tick
+0→250), then a ~110 s organic run — three deaths in the opening pocket, the
+PHASE-1 hull locking at play+32 s (camX 900, mouth closed), LEG 2 at 42 s,
+LEG 3 at 84 s, the loop escalating to loop=1 and the score reaching 37,400;
+seat one went dark at lives 0 with the CPU wing carrying the clear — the
+continue window waits for BOTH seats (#2980's co-op law), so "lives 0,
+screen play" is the wingman's ride, not a stuck state. Both phone legs on
+real CDP touch: 390x844 portrait (rotate card → tap → play; the pad's chips
+dump live — WEAR/THROW/BOMB row, the d-pad zone, the POD/FIRE action zone,
+the PAD·D-PAD toggle; a FIRE hold drank charge 0→46 and loosed 10 shots on
+release; the d-pad's up/right/up2 read clean at ~138 px/s, one press cut
+short by a real death and the respawn column, not the pad), and 844x390
+landscape (play, canvas fits). Zero pageerrors across all four legs. The
+audit's find: #7360 closed the loop's scroll + hearts half, but the
+cabinet's loop-2 package also says "losing your force if you have it" and
+"enemies ... fire more rapidly" — both halves were missing. **Built this
+round:** the loop's other half — the restart strips both seats' shells
+whatever state they held (the strip is state-blind; the blue capsule rides
+the loop's schedule, so the Force is re-earned, not gone), and mob fire gaps
+shrink +8% per loop across all nine mob clocks (RAMP.fire, resolved by
+escalate() beside scroll/hearts); the authored boss fans stand as pinned
+fights and the loop's pressure lands on the stage's mobs. Six new laws read
+the ramp, the gap arithmetic, the tempered arrival, the earlier first shot
+(tick 48→44 at loop 1), the both-seat strip and the surviving fcap trigger;
+proven load-bearing by hand — planting `fire: 0` turned the four fire laws
+red (535/539), restoring turned them green (539/539). Ruled out as recorded
+interpretations, not gaps: the single-looping-stage compression (#237/#2911),
+the crystal ladder (#9899), the 4-slot bit chain (S3), Speed Up's cap of 2
+(#2915), Wave's three tiers (#7372), the Force rung streams + WEAR
+(#10963/#8117), the M pod's pair through charge holds (#9847). **The big
+find, handed over (#10816 dir 3, #11116):** the arcade's eight-boss roster —
+six of the eight designs (Cyst, Warship, Compiler, Bellmite, Dops Rush,
+Bronco) are absent from the compressed arc; a staged plan is filed, one boss
+per session. Smaller honest-gap notes, recorded not built: the arcade
+releases its items from destroyed mobile POW Armours while the port's
+capsules drift on the authored schedule; Stage 5's floor/ceiling contact is
+non-lethal and terrain-free (the port's terrain is lethal everywhere); the
+Cyst timeout pays 10,000+ score and an extra life (the port has no timeout
+bonus); and the source puts Dobkeratops at Stage 1, where #2911's note
+labels it "the arcade's Stage-2 boss" — the recorded placement interpretation
+(rides at the loop's single stage end) stands either way, the label note is
+recorded here rather than rewriting the note. Found: 2. Measured: 539/539.
 
 Scout notes (SCOUT R-TYPE rotation #31, #10963, slot e, 2026-12-25): the
 rules-vs-sim audit — played as a player on three legs and read the cabinet's
@@ -1510,6 +1556,27 @@ Bullet 1 is the top gap: built + shipped in #9847. Bullet 2 shipped in
   is winnable; loop 0 IS the base table, byte-identical. Measured, not
   assumed: the autopilot's gate-1 fall is 6/6 seeds at loop 0 and 5/6 at
   loop 1 — winnable, and harder.
+- **CLOSED by #11105** — the loop's other half (scout, SCOUT R-TYPE #11105):
+   #7360 closed the scroll + hearts half of the cabinet's loop-2 package, but
+   the named source (shmups.wiki R-Type/Strategy, Basic Strategy) also says
+   "losing your force if you have it" and "enemies take more hits and fire
+   more rapidly". Both halves now stand: `loopStage` strips BOTH seats'
+   shells whatever state they held (the strip is state-blind; the blue
+   capsule still rides the loop's schedule — scheduleFor merges the base
+   table — so the Force is re-earned, not gone), and `RAMP.fire` (+8% per
+   loop, resolved by `escalate()` beside scroll/hearts, saturating at
+   RAMP.cap) shrinks every mob fire gap through `fireGap(gs, base)` — all
+   nine mob clocks (the turret's wall + aimed guns, the pod launcher, the
+   crawler's hold and its fire, the duelist, the gond's spawn and both
+   resets). The authored boss fans (the maw's, the fortress's, Dobkeratops'
+   rotation, the finale) stand as pinned fights — the loop's pressure lands
+   on the stage's mobs, where a player spends their ticks. Loop 0 resolves
+   fireMul 1, so the base table stays byte-identical (#7360's law). The loss
+   is voiced by a falling two-note (forcelost / wingforcelost) under the
+   loopin's climb. Measured: 539/539 — six new laws pin the ramp, the gap
+   arithmetic, the tempered arrival, the earlier first shot (tick 48 → 44 at
+   loop 1), the both-seat strip and the surviving fcap trigger; hand-planting
+   `fire: 0` turned the four fire laws red (535/539), restoring green.
 - **CLOSED by #7372** — the starting arm charges now (scout, SCOUT R-TYPE
   #7294): the cabinet's default shot charges from the first second. Hold the
   trigger and the drink climbs — the HUD's three tier boxes light at the

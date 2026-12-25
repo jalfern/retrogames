@@ -209,6 +209,11 @@ export default function RType() {
             // #7360 the loop's voice: a climb over the leg-3 call — the fleet
             // closes ranks and the run starts hotter.
             loopin: () => { audioController.playTone(262, 0.1, 'square', 0.1); audioController.playTone(392, 0.1, 'square', 0.1, 0.09); audioController.playTone(523, 0.1, 'square', 0.1, 0.18); audioController.playTone(659, 0.18, 'square', 0.1, 0.27) },
+            // #11105 the loop strips the Force ("losing your force if you have
+            // it"): a falling two-note under the loopin's climb — the shell's
+            // own voice walking off. Seat two's is the same gesture, quieter.
+            forcelost: () => { audioController.playTone(392, 0.09, 'square', 0.07); audioController.playTone(262, 0.13, 'square', 0.07, 0.09) },
+            wingforcelost: () => { audioController.playTone(330, 0.09, 'square', 0.045); audioController.playTone(220, 0.13, 'square', 0.045, 0.09) },
             // #8977 the disc takes you: a bright latch, then the pull-down —
             // the road is taken in one heard moment; the banner names it at leg 2
             portalin: () => { audioController.playTone(1046, 0.05, 'square', 0.09); audioController.playTone(1318, 0.06, 'square', 0.08, 0.05); audioController.playSweep(880, 220, 0.24, 'triangle', 0.07, null, 0.08) },
@@ -788,6 +793,7 @@ export default function RType() {
                     weapon: gs.ship.weapon, charge: gs.ship.charge, inv: gs.ship.inv,
                     spd: gs.ship.spd || 0, // #2915 Speed Up level
                     loop: gs.loop, scroll: Math.round(gs.scroll * 1000) / 1000, hpMul: Math.round(gs.hpMul * 100) / 100, // #7360 the ramp's sim truth
+                    fireMul: Math.round(gs.fireMul * 1000) / 1000, // #11105 the loop's fire multiplier — the mob gaps' sim truth
                     mode: gs.mode, cleared: gs.cleared ? 1 : 0,
                     fin: gs.finale ? gs.finale.t : -1, // #7372 item 4: the curtain's clock (-1: no finale)
                     enemies: gs.enemies.length, bullets: gs.bullets.length,
