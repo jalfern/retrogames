@@ -90,8 +90,13 @@ const PLANT_RISE = 22, PLANT_OUT = 72, PLANT_SINK = 22, PLANT_GONE = 64
 // Palette (NES-ish)
 const C = {
     sky: '#5c94fc',
-    skyDeep: '#487ce8',
-    skyLight: '#74a8fc',
+    // #10940: the #9378 gradient's spread (#487ce8→#619bfd over the visible
+    // band) sat under the perceptual threshold at play distance — the sky read
+    // as one flat tone. Same blue family, wider spread: a deeper zenith and a
+    // lifted horizon glow so the depth REGISTERS at a glance. Per-scanline mix
+    // stays (neighbour rows still differ <1/255 — no stripe can return).
+    skyDeep: '#3a64d4',
+    skyLight: '#8cb8ff',
     skyUnder: '#050a28',
     ground: '#c84c0c',
     groundDark: '#88400a',
