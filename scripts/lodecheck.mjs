@@ -365,6 +365,51 @@ section('RULES — the 1983 contract, each pinned by a scenario')
     for (let k = 0; k < 2000 && !g.end; k++) step(g)
     ok(g.end !== 'time', `the vault ended on a clock (${g.end}) — there is no clock`)
 }
+{
+    // SLOW FALL (#11255 gap 1): THE ROPE's let-go is a nine-cell drop — past
+    // slowFallFrom the regime pins vy to slowFallV (half the fast-fall cap)
+    // and the stick comes back for left/right only. Shallow drops stay fast
+    // and inputless; guards keep the 1983 fall from the same height.
+    const b = buildLevel(1); const g = makeGame(b.meta, b.grid); const p = g.player
+    const hx = 12, hy = 6                       // a hang cell under THE ROPE's line (rope row 5)
+    ok(g.grid[5 * W + hx] === ROPE && g.grid[6 * W + hx] === EMPTY, 'fixture: THE ROPE lost its hang row')
+    p.x = hx; p.y = hy; p.mode = 'air'; p.vy = 0; p.fallFrom = hy; p.vx = 0
+    step(g)                                      // tick 1: shallow so far — fast gravity
+    ok(p.mode === 'air' && p.vy === 1, `the first fall tick was not fast gravity (vy=${p.vy})`)
+    ok(!applyAction(g, p, 'ArrowLeft'), 'a shallow fall accepted steering — the regime gate is open to all drops')
+    step(g); step(g)                            // ticks 2-3: the drop passes slowFallFrom
+    ok(p.mode === 'air' && p.y - p.fallFrom >= CFG.slowFallFrom, 'the fall never reached the slow regime')
+    ok(p.vy === CFG.slowFallV, `the deep fall was not slowed (vy=${p.vy} != ${CFG.slowFallV})`)
+    ok(!applyAction(g, p, 'ArrowDown'), 'the slow fall accepted a dig — physics owns everything but the stick')
+    let landed = false
+    for (let k = 0; k < 30 && !landed; k++) { step(g); landed = p.mode === 'stand'; g.events.length = 0 }
+    ok(landed && p.y === 15 && p.alive, `the slow fall never landed on the walk level (y=${p.y}, mode=${p.mode})`)
+    ok(p.fallFrom === null && p.vx === 0, 'landing did not clear the fall state')
+    // the hunter from the same height keeps the fast fall
+    const gd = g.guards[0]
+    gd.x = hx; gd.y = hy; gd.mode = 'air'; gd.vy = 0; gd.fallFrom = hy; gd.vx = 0
+    for (let k = 0; k < 4; k++) { step(g); g.events.length = 0 }
+    ok(gd.mode === 'air' && gd.vy === 2, `a guard's deep fall slowed too (vy=${gd.vy}) — hunters keep the 1983 fall`)
+    ok(!applyAction(g, gd, 'ArrowLeft'), 'a guard accepted steering mid-air')
+}
+{
+    // SLOW-FALL STEERING (#11255 gap 1): inside the regime left/right set the
+    // drift, the drift carries one cell per tick, and the landing clears it.
+    const b = buildLevel(1); const g = makeGame(b.meta, b.grid); const p = g.player
+    const hx = 12, hy = 6
+    p.x = hx; p.y = hy; p.mode = 'air'; p.vy = 0; p.fallFrom = hy; p.vx = 0
+    for (let k = 0; k < 3; k++) step(g)         // into the regime (vy pinned to 1)
+    ok(p.mode === 'air' && p.vy === CFG.slowFallV, 'the steer fixture never entered the slow regime')
+    ok(applyAction(g, p, 'ArrowRight') && p.vx === 1 && p.face === 1, 'the slow fall refused right steering')
+    const x0 = p.x
+    step(g)
+    ok(p.x === x0 + 1, `the drift did not carry the runner east (x=${p.x})`)
+    ok(applyAction(g, p, 'ArrowUp') === false, 'the slow fall accepted an up-act — only the stick answers')
+    let landed = false
+    for (let k = 0; k < 30 && !landed; k++) { step(g); landed = p.mode === 'stand'; g.events.length = 0 }
+    ok(landed && p.y === 15 && p.alive && p.x > hx, `the steered fall never landed east of the drop (x=${p.x}, y=${p.y})`)
+    ok(p.vx === 0 && p.fallFrom === null, 'the steered landing did not clear the fall state')
+}
 
 // ---------------------------------------------------- the shaft, carved live ----
 // #1942 carved the deep shaft; #1952 deepened it to three strata: dig from the

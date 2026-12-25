@@ -67,6 +67,8 @@ export const CFG = {
     deepPay: 1,                              // extra guardPay per stratum below the top — a deeper grave pays deeper
     lives: 3,
     dangerMargin: 8,                         // ticks of guard slack the solver refuses to burn
+    slowFallFrom: 3,                        // #11255: a drop of this many cells or more slows the fall — the original's steer-the-landing beat
+    slowFallV: 1,                           // cells/tick inside the slow regime (the fast fall accelerates to 2)
     // Engine switches. All normal in play; they exist ONLY so
     // `lodecheck --mutate` can prove each rule load-bearing (a child run
     // silences one and the matching check must go red).
@@ -120,7 +122,7 @@ function push(g, e) { if (!g.search) g.events.push(e) }
 // concealed: the run of LADDER cells in the exit column from the top exit cell
 // down to the floor. Reveal = set them back to LADDER once every gold is held.
 export function makeGame(meta, grid) {
-    const mk = (x, y, isGuard, id, home) => ({ x, y, mode: 'stand', vx: 0, vy: 0, face: 1, alive: true, isGuard, id, home, trapCount: 0, carry: false, carryCount: 0, onLip: false })
+    const mk = (x, y, isGuard, id, home) => ({ x, y, mode: 'stand', vx: 0, vy: 0, face: 1, alive: true, isGuard, id, home, trapCount: 0, carry: false, carryCount: 0, onLip: false, fallFrom: null })
     const g = {
         meta,
         grid: Uint8Array.from(grid),
@@ -203,10 +205,10 @@ function loseLife(g, cause) {
     // without a page reload, and what makes lives a real supply.
     const p = g.player
     p.x = g.meta.spawn.x; p.y = g.meta.spawn.y
-    p.mode = 'stand'; p.vx = 0; p.vy = 0; p.alive = true; p.face = 1; p.trapCount = 0; p.onLip = false
+    p.mode = 'stand'; p.vx = 0; p.vy = 0; p.alive = true; p.face = 1; p.trapCount = 0; p.onLip = false; p.fallFrom = null
     for (const gd of g.guards) {
         if (!gd.alive) continue
-        gd.x = gd.home.x; gd.y = gd.home.y; gd.mode = 'stand'; gd.vx = 0; gd.vy = 0; gd.trapCount = 0; gd.onLip = false
+        gd.x = gd.home.x; gd.y = gd.home.y; gd.mode = 'stand'; gd.vx = 0; gd.vy = 0; gd.trapCount = 0; gd.onLip = false; gd.fallFrom = null
     }
 }
 
@@ -249,9 +251,19 @@ function arrive(g, e) {
 // act: 'ArrowLeft|ArrowRight|ArrowUp|ArrowDown'.
 // Returns true when the action changed the world (input was legal).
 export function applyAction(g, e, act, opts = {}) {
-    if (!act || g.end || !e.alive || e.mode === 'air') return false
-    const allowDig = opts.dig !== false && !g.search
+    if (!act || g.end || !e.alive) return false
     const D = act === 'ArrowLeft' ? -1 : act === 'ArrowRight' ? 1 : undefined
+    if (e.mode === 'air') {
+        // #11255 gap 1 — the original's steer-the-landing beat: inside the slow
+        // regime (a deep drop, see airTick) the stick comes back for left/right
+        // only, setting the drift direction. Everything else stays physics'.
+        if (!e.isGuard && D !== undefined && e.fallFrom != null && e.y - e.fallFrom >= CFG.slowFallFrom) {
+            e.vx = D; e.face = D
+            return true
+        }
+        return false      // airborne: physics owns you, not input (the steer above excepted)
+    }
+    const allowDig = opts.dig !== false && !g.search
 
     if (e.mode === 'stand') {
         if (D !== undefined) {
@@ -262,7 +274,7 @@ export function applyAction(g, e, act, opts = {}) {
             if (t === EMPTY || t === GOLD) {
                 if (supportT(cellT(g, nx, e.y + 1))) { e.x = nx; arrive(g, e); return true }
                 // the floor below was dug away: the step over the mouth is a fall into the pit
-                if (CFG.holeFall && liveHole(g, nx, e.y + 1)) { e.x = nx; e.mode = 'air'; e.vy = 0; push(g, { type: 'fallInto', x: nx, y: e.y }); return true }
+                if (CFG.holeFall && liveHole(g, nx, e.y + 1)) { e.x = nx; e.mode = 'air'; e.vy = 0; e.fallFrom = e.y; push(g, { type: 'fallInto', x: nx, y: e.y }); return true }
                 return false                              // an unsupported ledge: still a block
             }
             return false                                // brick/concrete/rope: blocked
@@ -279,7 +291,7 @@ export function applyAction(g, e, act, opts = {}) {
         if (act === 'ArrowDown') {
             const b = cellT(g, e.x, e.y + 1)
             if (b === LADDER) { e.y++; e.mode = 'climb'; return true }
-            if (b === EMPTY || b === GOLD) { e.mode = 'air'; e.vy = 0; return true }   // step off into a hole
+            if (b === EMPTY || b === GOLD) { e.mode = 'air'; e.vy = 0; e.fallFrom = e.y; return true }   // step off into a hole
             if (allowDig && CFG.dig) {
                 // inside a live pit the shaft goes straight DOWN: dig the brick under foot
                 if (CFG.digDeep && liveHole(g, e.x, e.y) && b === BRICK) {
@@ -308,12 +320,12 @@ export function applyAction(g, e, act, opts = {}) {
             if (cellT(g, e.x, e.y - 1) !== ROPE) return false
             e.y--
             if (cellT(g, e.x, e.y - 1) === ROPE) { e.mode = 'hang' }
-            else { e.mode = 'air'; e.vy = 0 }            // climbed to the top of the line: let go
+            else { e.mode = 'air'; e.vy = 0; e.fallFrom = e.y }            // climbed to the top of the line: let go
             return true
         }
         if (act === 'ArrowDown') {
             if (cellT(g, e.x, e.y + 1) === LADDER) { e.y++; e.mode = 'climb'; return true }
-            e.mode = 'air'; e.vy = 0                     // let go and fall
+            e.mode = 'air'; e.vy = 0; e.fallFrom = e.y                     // let go and fall
             return true
         }
         return false
@@ -324,13 +336,13 @@ export function applyAction(g, e, act, opts = {}) {
             const up = cellT(g, e.x, e.y - 1)
             if (up === LADDER) { e.y--; arrive(g, e); return true }
             if (up === ROPE) { e.mode = 'hang'; push(g, { type: 'grab', x: e.x, y: e.y }); return true }   // top rung under a line: dangle
-            e.mode = 'air'; e.vy = 0                     // climbed off the top of a ladder
+            e.mode = 'air'; e.vy = 0; e.fallFrom = e.y                     // climbed off the top of a ladder
             return true
         }
         if (act === 'ArrowDown') {
             if (cellT(g, e.x, e.y + 1) === LADDER) { e.y++; return true }
             const b = cellT(g, e.x, e.y + 1)
-            if (b === EMPTY || b === GOLD) { e.mode = 'air'; e.vy = 0; return true }
+            if (b === EMPTY || b === GOLD) { e.mode = 'air'; e.vy = 0; e.fallFrom = e.y; return true }
             return false
         }
         if (D !== undefined) {
@@ -354,7 +366,12 @@ export function applyAction(g, e, act, opts = {}) {
 // one airborne tick: gravity, drift, landings, catches.
 function airTick(g, e) {
     if (e.mode !== 'air') return
-    e.vy = Math.min(e.vy + 1, 2)
+    // #11255 gap 1: a deep drop (slowFallFrom cells or more) enters the
+    // slow-motion regime — vy pins to slowFallV where the fast fall
+    // accelerates to 2, so the snap into the regime IS the original's beat.
+    // The runner only; guards keep the fast fall.
+    const slow = !e.isGuard && e.fallFrom != null && e.y - e.fallFrom >= CFG.slowFallFrom
+    e.vy = slow ? CFG.slowFallV : Math.min(e.vy + 1, 2)
     if (e.vx) {
         const nx = e.x + Math.sign(e.vx)
         if (inB(nx, e.y) && !solidT(g.grid[idx(nx, e.y)])) e.x = nx
@@ -362,16 +379,16 @@ function airTick(g, e) {
     }
     for (let s = 0; s < Math.abs(e.vy); s++) {
         if (!inB(e.x, e.y)) { killFall(g, e); return }
-        if (supportT(cellT(g, e.x, e.y + 1))) { e.mode = 'stand'; e.vy = 0; arrive(g, e); return }
+        if (supportT(cellT(g, e.x, e.y + 1))) { e.mode = 'stand'; e.vy = 0; e.vx = 0; e.fallFrom = null; arrive(g, e); return }
         if (e.y + 1 >= H || g.grid[idx(e.x, e.y + 1)] === SOLID) { killFall(g, e); return }
         e.y++
         if (!inB(e.x, e.y)) { killFall(g, e); return }
-        if (g.grid[idx(e.x, e.y)] === LADDER) { e.mode = 'climb'; e.vy = 0; arrive(g, e); return }
-        if (CFG.ropeCatch && g.grid[idx(e.x, e.y - 1)] === ROPE) { e.mode = 'hang'; e.vx = 0; e.vy = 0; push(g, { type: 'grab', x: e.x, y: e.y }); return }
+        if (g.grid[idx(e.x, e.y)] === LADDER) { e.mode = 'climb'; e.vy = 0; e.vx = 0; e.fallFrom = null; arrive(g, e); return }
+        if (CFG.ropeCatch && g.grid[idx(e.x, e.y - 1)] === ROPE) { e.mode = 'hang'; e.vx = 0; e.vy = 0; e.fallFrom = null; push(g, { type: 'grab', x: e.x, y: e.y }); return }
         arrive(g, e)
     }
     if (e.mode === 'air' && e.vy <= 0) {
-        if (e.y + 1 < H && supportT(g.grid[idx(e.x, e.y + 1)])) { e.mode = 'stand'; e.onLip = false }
+        if (e.y + 1 < H && supportT(g.grid[idx(e.x, e.y + 1)])) { e.mode = 'stand'; e.onLip = false; e.vx = 0; e.fallFrom = null }
         else if (e.y >= H) killFall(g, e)
     }
 }
