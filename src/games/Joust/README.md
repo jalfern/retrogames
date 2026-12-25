@@ -93,8 +93,11 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 ## Verifying
 
 ```bash
-npm run joustcheck    # Node, no browser: 138 checks — physics literals, joust
-                      # rule, egg chain + egg score chain, wrap, hands (tip kill, sinking feet-grab,
+npm run joustcheck    # Node, no browser: 168 checks — physics literals, joust
+                      # rule, egg chain + egg score chain, the egg's ledge
+                      # bounce (#11095 — damped restitution, damp-out,
+                      # point-blank settle, no mid-air bonus after the touch),
+                      # wrap, hands (tip kill, sinking feet-grab,
                       # feet-clear + rising crossings, terrain credit #4206), lava,
                       # crumble, wave ledger recomputed event-by-event, the
                       # endless-schedule loop audit (#10911 — a forced-clear
@@ -245,8 +248,26 @@ gates (#5200).
   ceiling climb; an altitude gate wakes ~7 ticks out (too late) and no gate
   overrides the mid-air hunt, stalling wave-0 clear. `joustcheck` tightens
   the bound to `wipeouts === 0` and adds a mutant that re-arms the trap.
-- **Eggs stop dead on landing** (#10915): Mastering Joust — "an egg bounces
-  when it hits a ledge"; the port sets `rest` on first contact.
+- ~~**Eggs stop dead on landing** (#10915): Mastering Joust — "an egg bounces
+  when it hits a ledge"; the port sets `rest` on first contact.~~ **CLOSED by
+  #11095**: contact is now checked every tick of the fall (the old
+  terminal-velocity-only gate let a short drop tunnel through the surface and
+  pop back), the first touch sets `touched` — the +500 catch bonus stays a
+  before-it-touches-ground law — and a touch at or above `eggBounceMin`
+  returns upward with `eggBounce` restitution: a kill-drop rises ~9 px and
+  settles after two hops, so the landing is readable the way the manual
+  describes. The resting bob, the crumble law, the hatch clock (#10951) and
+  the wave-5 placement are unchanged; `joustcheck` pins the bounce, the
+  damp-out, the point-blank settle and the no-bonus-after-touch, proved red
+  once by planting the dead stop.
+- **A resting egg bobs ~31 px into the rock** (#11098): the resting bob's
+  sink carries the egg below the ground row — and below the lava line —
+  before the terminal-velocity snap puts it back, so the egg reads as
+  buried. Pinning it is not free: the bob's oscillating y is part of the
+  deterministic geometry the attract pilot's egg-chase flies against
+  (#11095 measured pinned rest killing the pilot at wave 3), so the fix owns
+  the pair — a pinned rest plus a planner robustness fix if the shifted run
+  needs one.
 - ~~**Dying pays nothing** (#10913): the cabinet awarded the dying rider 50
   points (GameFAQs war doc, TV Tropes); the port's `hurtPlayer` credits none.~~
   **CLOSED by a083cdc** (#10994): `hurtPlayer` now credits `CFG.score.death`
