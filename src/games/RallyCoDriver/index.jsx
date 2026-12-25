@@ -1417,13 +1417,24 @@ export default function RallyCoDriver() {
                     const rMax = (carSy - HOR - 2) / (-sinA + 0.7 * Math.abs(Math.cos(angle)))
                     reach = Math.min(reach, Math.max(46, rMax))
                 }
-                // Layered light (#5579 art pass): one flat wedge read as a grey
-                // overlay pasted on the road. Three nested cones — wide/dim to
-                // narrow/bright, each fading along its own length — give the side
-                // falloff that makes a beam read as light. Weather scatters it
-                // (rain/mist widen, cool and dim the cone), a barely-there shimmer
-                // keeps the lamps alive, and a hot pool sits where the beams land.
-                // Reach/lit data untouched: visual only, no gameplay change.
+                // Two beams (#10906 gap 3, look page: "two beams on wet asphalt"):
+                // one centered wedge read as a searchlight. The lamps sit at the
+                // front corners (the #ffe9b0 rects at 5.5, ±1.8), so each beam
+                // starts under its own lamp and yaws sy * 0.12 rad outward — a
+                // parallel pair 3.6 px apart merges into one fan at any usable
+                // cone width, but a slight V separates the ribbons more the
+                // farther they run (real headlight spread), and the split still
+                // follows the car's yaw because the rotation happens in car
+                // space. The crest bloom (reach += down * 900) grows both. Per
+                // beam the layered ladder is kept (#5579: wide/dim halo to
+                // narrow/bright core, each fading along its own length) at
+                // reduced alpha, so the combined read stays a pool of light, not
+                // a searchlight: the dim halos may wash across the middle, but
+                // the bright cores stay two ribbons with dark gravel between
+                // them. Weather scatters it (rain/mist widen, cool and dim the
+                // cones), a barely-there shimmer keeps the lamps alive, and a
+                // hot pool sits mid-reach under each ribbon. Reach/lit data
+                // untouched: visual only, no gameplay change.
                 const wet = g.weather === 'rain' ? 0.35 : g.weather === 'mist' ? 0.7 : 0
                 const spread = 1 + 0.22 * wet
                 const fl = 0.94 + 0.06 * Math.sin(g.tick * 0.31)
@@ -1433,26 +1444,39 @@ export default function RallyCoDriver() {
                 // asphalt. Base alpha roughly doubles (still a pool of light,
                 // not a searchlight); reach/lit gameplay data untouched.
                 const base = (0.15 + Math.min(0.13, down * 0.6)) * fl
-                // four nested cones, widest dimmest: every side-edge step scales
-                // with its own alpha, so the outermost halos the beam instead of
-                // drawing a hard line
-                for (const [w, a0, len] of [[2.2, 0.15, 1], [1.5, 0.3, 0.95], [1, 0.55, 0.8], [0.5, 0.9, 0.55]]) {
-                    const r = reach * len
-                    const sp = 34 * spread * (reach / 130) * w
-                    const grad = ctx.createLinearGradient(6, 0, r, 0)
-                    grad.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * a0).toFixed(3)})`)
-                    grad.addColorStop(0.5, `rgba(${cr},${cg},${cb},${(base * a0 * 0.55).toFixed(3)})`)
-                    grad.addColorStop(1, `rgba(${cr},${cg},${cb},0)`)
-                    ctx.fillStyle = grad
-                    ctx.beginPath()
-                    ctx.moveTo(6, -2.5 * w); ctx.lineTo(r, -sp); ctx.lineTo(r, sp); ctx.lineTo(6, 2.5 * w)
-                    ctx.closePath(); ctx.fill()
+                // per-beam ladder, widest dimmest: every side-edge step scales with
+                // its own alpha, so the outermost halos the beam instead of drawing
+                // a hard line. Spread is narrower than the old single wedge's so the
+                // two ribbons read side by side; the bright cores stay distinct out
+                // to mid-reach, then the washes merge into one pool (light does that
+                // at distance).
+                const layers = [[2.0, 0.11, 1], [1.1, 0.26, 0.85], [0.34, 0.62, 0.6]]
+                for (const sy of [-1, 1]) {
+                    ctx.save()
+                    ctx.translate(5.5, sy * 1.8)
+                    ctx.rotate(sy * 0.12) // outward V: the ribbons separate with reach
+                    for (const [w, a0, len] of layers) {
+                        const r = reach * len
+                        const sp = 17 * spread * (reach / 130) * w
+                        const grad = ctx.createLinearGradient(0, 0, r, 0)
+                        grad.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * a0).toFixed(3)})`)
+                        grad.addColorStop(0.5, `rgba(${cr},${cg},${cb},${(base * a0 * 0.55).toFixed(3)})`)
+                        grad.addColorStop(1, `rgba(${cr},${cg},${cb},0)`)
+                        ctx.fillStyle = grad
+                        ctx.beginPath()
+                        ctx.moveTo(0, -2.5 * w); ctx.lineTo(r, -sp); ctx.lineTo(r, sp); ctx.lineTo(0, 2.5 * w)
+                        ctx.closePath(); ctx.fill()
+                    }
+                    // hot pool mid-reach: two distinct pools with dark gravel
+                    // between them is the read that says "two beams"
+                    const px = reach * 0.5
+                    const pool = ctx.createRadialGradient(px, 0, 2, px, 0, 15)
+                    pool.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * 0.45).toFixed(3)})`)
+                    pool.addColorStop(1, `rgba(${cr},${cg},${cb},0)`)
+                    ctx.fillStyle = pool
+                    ctx.beginPath(); ctx.ellipse(px, 0, 15, 7, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.restore()
                 }
-                const pool = ctx.createRadialGradient(10, 0, 2, 10, 0, 26)
-                pool.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * 0.9).toFixed(3)})`)
-                pool.addColorStop(1, `rgba(${cr},${cg},${cb},0)`)
-                ctx.fillStyle = pool
-                ctx.beginPath(); ctx.ellipse(10, 0, 26, 12, 0, 0, Math.PI * 2); ctx.fill()
             }
             ctx.restore()
             ctx.save()
