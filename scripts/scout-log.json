@@ -522,5 +522,13 @@
     "issues": [
       "#11216"
     ]
+  },
+  "LodeRunnerLite": {
+    "last": "2026-12-25T19:05:00Z",
+    "found": 1,
+    "note": "scout (SCOUT LODE RUNNER-LITE round 1, #11207, slot b — first round for this title): played as a player — desktop 1280x720 on real keys (attract dwell + demo, organic run, three vaults, two natural deaths into the DEATH card with its LIVES LEFT readout, a WATCH seat), and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, rotate card, floating-stick drag, DIG chip holds); zero pageerrors on every leg. Found 1, BUILT same session: the pad's FIRE (A/Space) face was a dead button in play — the 1983 vocabulary has no fire action (doFrameSim consumes arrows only; sim.js applyAction is arrows-only, faithful), but the registry pad declared no reads so faceLayout's #906 legacy default kept rendering the FIRE chip; fix: reads: ['b'] on the lode-runner pad entry (missilecmd precedent), DIG rides B unchanged, vpadcheck 1038/1038 green. Ruled out by play/probe, not filed: the 'stale death-card HUD lives' claim (HUD DOM reads LIVES 2 == the card's LIVES LEFT 2 through the whole 1.1 s card — syncHud runs every frame off the same post-decrement gs.lives); the 'portrait stick dead' suspicion (legs 6–7: sim ticks in portrait, dispatchEvent ArrowRight moves x 1→7, stick drag moved the player — the one observed non-move was a guard death + respawn before the probe read x, same probe blind-spot class that made the mid-run WATCH seat look broken); mid-run WATCH seat deaths (both fresh WATCH legs cleared all three vaults). Same gap class logged OPEN on Pong in this file (#9014 round) — Lode Runner is the second.",
+    "issues": [
+      "#11207"
+    ]
   }
 }
