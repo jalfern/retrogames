@@ -249,3 +249,33 @@ flags — flags are the player's claims, and the win condition never needed them
 
 Verify: `npm run watchcheck -- --only minesweeper` (207 gates incl. 9 source
 pins; mutant: cut the seat feed -> exactly 6 red).
+
+## Honest gaps
+
+Scout round 1 (#10816, slot a, 2026-12-24) — played as a player: attract, a full
+desktop run on real keys (first dig, the flag/? cycle, chord with deficit pips,
+pause, the boom with the wrong-flag X and the dead face, the win flag-march and
+the record screen), then phone 390x844 (tap-to-start, tap-dig; long-press flag
+proven by `sweepplay`'s own touch section). Held against Windows Minesweeper
+(1990) and `docs/ART.md`. The mechanics arm came back clean at scout time
+(`sweepplay` 60/60) — the gaps below are interaction, not rules:
+
+- **SHIPPED (#10934) — the smiley was inert; a board could not be replaced
+  mid-play.** In the original the face IS the New button — click it and a fresh
+  field drops at the same density, mid-run included. Here the face reacted
+  (smile, shades, dead) but answered no click, and the only restart in the game
+  was the over screen's `R`: a player who wanted a new field halfway through a
+  board had to die or win first. Now the face answers a click (mid-play
+  included; a dead reveal restarts too; the win march skips like any tap on the
+  field), `R` runs it back in play as the keyboard face — the same verb the over
+  screen already offered — and the marquee's `1` means COLT like the controls
+  list always promised (only 2/3 were wired). `sweepplay`'s FACE BUTTON and
+  MARQUEE 1 sections prove it (65/65 at ship time).
+- **No Custom density.** The original's menu carries Custom — arbitrary
+  width, height and mine count. This game ships three fixed densities only
+  (COLT/SAPPER/GENERAL), so a player who wants a 30×16 monster or a 4×4
+  warm-up cannot ask. Not built in the scout session — the face was the top
+  gap; Custom wants a menu surface of its own.
+- **No flag-mode toggle.** The original's F2 flips the cursor into flag mode
+  for one-button flagging; here a flag is only a held verb (right-click /
+  long-press / B). Minor convenience, recorded so the list is honest.

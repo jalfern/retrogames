@@ -444,5 +444,13 @@
       "#10914",
       "#10915"
     ]
+  },
+  "Minesweeper": {
+    "last": "2026-12-25T01:49:08Z",
+    "found": 4,
+    "note": "scout (SCOUT MINESWEEPER round 1, #10816, slot a): played as a player - attract on real keys, a full desktop run (first dig, flag/? cycle, chord with deficit pips, pause, the boom with the wrong-flag X and the dead face, the win flag-march and the record screen), then phone 390x844 (tap-to-start, tap-dig; long-press flag proven by sweepplay's own touch section); zero page errors. The mechanics arm came back clean at scout time (sweepplay 60/60 - timer semantics, flag cycle, dig-on-flagged block, first-click plant, death->over, win NEW RECORD all verified against Win1990). Found 4, two BUILT same session (#10934): the smiley was inert - the original's face IS the New button, here it answered no click and the only restart was the over screen's R (face click + mid-play R shipped, win march skips like any tap, dead reveal restarts); and the marquee's Digit1 was unwired although the controls list promised 1/2/3 (now starts COLT 9x9/10). Remaining logged in the README Honest gaps: no Custom density (arbitrary w/h/mines), no F2-style flag-mode toggle.",
+    "issues": [
+      "#10934"
+    ]
   }
 }
