@@ -904,11 +904,21 @@ const CentipedeGame = () => {
         }
         // art(#10089): the garden lights itself. The look page's promise
         // ("the toadstools glow like lamp-light") was draw-code silence — caps
-        // sat as flat colour on a void. Every cap now hangs a soft radial halo
-        // in its own hue (venom red included), pre-rendered per colour into an
-        // offscreen canvas so a frame costs one drawImage per cap. Render-only:
+        // sat as flat colour on a void. Every cap now hangs a halo in its own
+        // hue (venom red included), pre-rendered per colour into an offscreen
+        // canvas so a frame costs one drawImage per cap. #11123: the halo speaks
+        // the frame's pixel language — stepped bands with checker-dithered seams
+        // (the excitebike sun lesson, #11089), not a smooth radial blur; a lamp
+        // in a chunky-pixel garden rings, it does not bokeh. Tighter radius so
+        // clover neighbours stay separate lamps, not one fused mass. Render-only:
         // hitboxes, pace and the sim never see the light.
-        const GLOW_R = 18
+        const GLOW_R = 13
+        const GLOW_BANDS = [
+            { r: 4.5, a: 0.30 },
+            { r: 7.5, a: 0.17 },
+            { r: 10.5, a: 0.09 },
+            { r: GLOW_R, a: 0.045 },
+        ]
         const glowCache = new Map()
         const capGlow = (hex) => {
             let cv = glowCache.get(hex)
@@ -919,12 +929,28 @@ const CentipedeGame = () => {
             const r = parseInt(hex.slice(1, 3), 16)
             const gg = parseInt(hex.slice(3, 5), 16)
             const b = parseInt(hex.slice(5, 7), 16)
-            const grad = g.createRadialGradient(GLOW_R, GLOW_R, 1, GLOW_R, GLOW_R, GLOW_R)
-            grad.addColorStop(0, `rgba(${r},${gg},${b},0.32)`)
-            grad.addColorStop(0.45, `rgba(${r},${gg},${b},0.13)`)
-            grad.addColorStop(1, `rgba(${r},${gg},${b},0)`)
-            g.fillStyle = grad
-            g.fillRect(0, 0, GLOW_R * 2, GLOW_R * 2)
+            // per-pixel bands: the first band whose radius the pixel reaches,
+            // with the boundary jittered +-0.7px on a checker so each seam is a
+            // dither lattice instead of a smooth curve
+            const img = g.createImageData(GLOW_R * 2, GLOW_R * 2)
+            const px = img.data
+            for (let y = 0; y < GLOW_R * 2; y++) {
+                for (let x = 0; x < GLOW_R * 2; x++) {
+                    const dist = Math.hypot(x - GLOW_R + 0.5, y - GLOW_R + 0.5)
+                    const j = (x + y) % 2 === 0 ? 0.7 : -0.7
+                    let a = 0
+                    for (const band of GLOW_BANDS) {
+                        if (dist <= band.r + j) { a = band.a; break }
+                    }
+                    if (!a) continue
+                    const o = (y * GLOW_R * 2 + x) * 4
+                    px[o] = r
+                    px[o + 1] = gg
+                    px[o + 2] = b
+                    px[o + 3] = Math.round(a * 255)
+                }
+            }
+            g.putImageData(img, 0, 0)
             glowCache.set(hex, cv)
             return cv
         }

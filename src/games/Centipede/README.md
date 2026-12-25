@@ -19,7 +19,9 @@ flea answers anyone foolish enough to fire into empty sky.
   clods and furrows, two-tone tufts catching the soil light, a doubled lit rim
   at the horizon (#10121); spore dither and stalk silhouettes give the mid-field
   depth. Every cap hangs its own lamp-glow halo in its hue (#10089 art pass) —
-  the garden lights itself from within, caps included.
+  the garden lights itself from within, caps included. The halo wears stepped
+  bands with checker-dithered seams (#11123): lamp-light in the frame's pixel
+  language, a tight ring so clover neighbours stay separate lamps, not bokeh.
 - **The one thing that gets real care:** the zapper's glide (ART.md rule 2) —
   it leans into travel, a thrust plume flickers under the skirt while moving,
   spent sparks settle and fade after the motion ends; the life pips stay
