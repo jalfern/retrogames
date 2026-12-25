@@ -25,7 +25,7 @@
 // so a district's palette tints the texture's own speckle and joints with
 // it: brick reads brick, not red concrete.
 
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, COMMONS_WALKERS } from './ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, SPEEDWAY_LOOK, COMMONS_WALKERS } from './ambience.js'
 import {
     RAILS, railClosest,
     SPOT, LEDGE_Y, LEDGE4, SHELF3, DECK5, CURB5, BANK2, BERM4, MOUND5, RAMP5,
@@ -55,11 +55,14 @@ const ss = (a, b, x) => {
 // yards seam (#8858) takes the yards' pour the same way — the seam vertex at
 // x = 288 stands on ballast, never on the terminal's terrazzo — and the crest
 // seam (#10853) the same again: the seam vertex at x = 336 stands on the
-// hillside's street stone, never on the yards' ballast. West of the East
-// District, beyond the footprints' z bounds, or past the crest's east edge is
-// the plaza's own ground — the default language, byte-identical to what it was
-// before.
+// hillside's street stone, never on the yards' ballast — and the speedway
+// seam (#10921) the same once more: the seam vertex at x = 384 stands on the
+// oval's chalk, never on the crest's street stone. West of the East
+// District, beyond the footprints' z bounds, or past the speedway's east edge
+// is the plaza's own ground — the default language, byte-identical to what it
+// was before.
 export function districtAt(x, z) {
+    if (x >= SPEEDWAY_LOOK.footprint.x0 && x < SPEEDWAY_LOOK.footprint.x1 && z > SPEEDWAY_LOOK.footprint.z0 && z < SPEEDWAY_LOOK.footprint.z1) return 'speedway'
     if (x >= CREST_LOOK.footprint.x0 && x < CREST_LOOK.footprint.x1 && z > CREST_LOOK.footprint.z0 && z < CREST_LOOK.footprint.z1) return 'crest'
     if (x >= YARDS_LOOK.footprint.x0 && x < YARDS_LOOK.footprint.x1 && z > YARDS_LOOK.footprint.z0 && z < YARDS_LOOK.footprint.z1) return 'yards'
     if (x >= TERMINAL_LOOK.footprint.x0 && x < TERMINAL_LOOK.footprint.x1 && z > TERMINAL_LOOK.footprint.z0 && z < TERMINAL_LOOK.footprint.z1) return 'terminal'
@@ -244,6 +247,32 @@ function crestLaw(x, z, rgb) {
     if (agg < 0.12) { const a = (0.12 - agg) * 1.1; rgb.r *= 1 - a * 0.08; rgb.g *= 1 - a * 0.08; rgb.b *= 1 - a * 0.07 }
 }
 
+// ── SPEEDWAY — the oval's chalk pour at noon (#10921) ────────────────────
+// The speedway's ground is not the crest's stone and not the plaza's civic
+// pour: it is the oval's own chalk — pale, dry, glaring under the high white
+// sun. No expansion joints (the bank is one continuous pour around the ring)
+// and no wear paint (the oval has no court): the law is the cell-scale
+// weathering the noon leaves on chalk — a hair paler toward white where the
+// high sun strikes (the glare cells), a hair cooler where the bank holds its
+// own shade — plus the dust's speckle, the thin dust hanging in the glare
+// reading warm where it settles. Cell-scale only (≥ 2.4 m), the grid law's
+// own bar; the lip's crisp crest reads through park9ShadeAt's curvature,
+// never through the palette.
+function speedLaw(x, z, rgb) {
+    // the noon weathering — one cell per 2.4 m: the glare's strike and the
+    // bank's shade, deterministic from the ground hash
+    const cell = h2(Math.round(x / 2.4) + 337, Math.round(z / 2.4) - 199)
+    const k = 0.95 + cell * 0.10
+    rgb.r *= k; rgb.g *= k; rgb.b *= k * 0.985   // cool a hair in the shade cells
+    // the glare cells push toward white — the noon's own signature: the
+    // brightest cells read chalk-white, not merely bright
+    if (cell > 0.72) { const a = (cell - 0.72) * 0.9; rgb.r += a * 0.07; rgb.g += a * 0.07; rgb.b += a * 0.075 }
+    // the dust speckle — the hang in the glare, warm where it settles
+    const agg = h2(Math.round(x * 1.3) + 61, Math.round(z * 1.3) + 97)
+    if (agg > 0.82) { const a = (agg - 0.82) * 1.1; rgb.r += a * 0.08; rgb.g += a * 0.06; rgb.b += a * 0.03 }
+    if (agg < 0.1) { const a = (0.1 - agg) * 1.0; rgb.r *= 1 - a * 0.06; rgb.g *= 1 - a * 0.06; rgb.b *= 1 - a * 0.05 }
+}
+
 // ── the transition stain (#8840 item 2) — every district, terminal never ─
 // The arc under a coping's crest is the one every landing walks: the
 // transition face (sloped ground within reach of a coping, below its
@@ -403,6 +432,7 @@ export function surfaceLaw(x, z, y, slope, rgb) {
     else if (key === 'commons') commonsLaw(x, z, rgb)
     else if (key === 'lot') lotLaw(x, z, rgb)
     else if (key === 'crest') crestLaw(x, z, rgb)
+    else if (key === 'speedway') speedLaw(x, z, rgb)
     featureLaw(x, z, y, slope, rgb)
     transitionStain(x, z, y, slope, rgb)
     return rgb
@@ -420,6 +450,9 @@ export function surfaceLaw(x, z, y, slope, rgb) {
 // bare (high roughness, low metalness), the cap a shift-hour sodium amber.
 // Distinct from wear.js's run scuffs: this is the park's traffic remembered
 // at build time, never this run's paint.
+// THE SPEEDWAY (#10921) is painted chalk-white: the paling wears the gate's
+// own paint — pale, dry, high-roughness over low-metalness (paint over metal,
+// the yards' own read) — and the cap is the noon sky's pale cyan.
 export const STEEL_FINISH = {
     plaza:    { bar: { color: 0x6e767f, roughness: 0.50, metalness: 0.60 }, coping: { color: 0x8a94a0, roughness: 0.55, metalness: 0.45 }, cap: 0xf2b13c },
     east:     { bar: { color: 0x9aa4ae, roughness: 0.34, metalness: 0.78 }, coping: { color: 0x7d8894, roughness: 0.42, metalness: 0.62 }, cap: 0xb8c2cc },
@@ -429,6 +462,7 @@ export const STEEL_FINISH = {
     terminal: { bar: { color: 0x6e767f, roughness: 0.50, metalness: 0.60 }, coping: { color: 0x6e767f, roughness: 0.50, metalness: 0.60 }, cap: 0xf2b13c },
     yards:    { bar: { color: 0x7d4a38, roughness: 0.62, metalness: 0.22 }, coping: { color: 0x6e4232, roughness: 0.66, metalness: 0.18 }, cap: 0xe89a3c },
     crest:    { bar: { color: 0x8a9298, roughness: 0.42, metalness: 0.60 }, coping: { color: 0x79828a, roughness: 0.46, metalness: 0.55 }, cap: 0xcfd6d2 },
+    speedway: { bar: { color: 0xd9d5c7, roughness: 0.58, metalness: 0.18 }, coping: { color: 0xc7c3b3, roughness: 0.60, metalness: 0.15 }, cap: 0x9fc8bc },
 }
 
 // steelFor — the finish table's entry for a rail: its district's bar/coping

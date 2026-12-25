@@ -92,6 +92,17 @@ export const PARK_BEDS = {
         bassD: 0.2, bassG: 0.046, bassType: 'sine',
         riffD: 0.11, riffG: 0.024, riffType: 'triangle',
     },
+    // The speedway at noon: A minor, the bass a looping ring — the oval's own
+    // two-note cycle (A2–E3 pedal with the C3/G3 passes) under even hats,
+    // square and dry: the bank's grade answers with motion, the clock's
+    // descent with a pulse that never resolves.
+    'the-speedway': {
+        bass: { 0: 110.0, 2: 164.81, 4: 110.0, 6: 130.81, 8: 110.0, 10: 164.81, 12: 130.81, 14: 196.0 },
+        riff: { 1: 440.0, 5: 523.25, 9: 659.25, 13: 587.33 },
+        hats: 'even', hatD: 0.026, hatG: 0.013,
+        bassD: 0.17, bassG: 0.05, bassType: 'square',
+        riffD: 0.1, riffG: 0.026, riffType: 'triangle',
+    },
 }
 
 // Voices for eighth-note index i (any integer — wraps into the bar), in the

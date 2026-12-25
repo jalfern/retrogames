@@ -1697,6 +1697,82 @@ export const CREST_LOOK = {
     hemiSky: 0xbdd4ea, hemiGround: 0x9a9284, hemiIntensity: 1.05,
 }
 
+// #10921 — THE SPEEDWAY's look: the hour the others hide from. Bleached
+// noon on the banked oval — a high white sun straight overhead (short pooled
+// shadows, no long raking light), the palest cyan-white sky in the game,
+// chalk glare off the pour, thin dust in the air. The palette is the
+// speedway's own: chalk-pale bank concrete, dusty warm infield clay, the
+// paling's chalk-white paint. It never wears the lot's grey murk (the lot's
+// sun sits LOW under haze — the speedway's sits OVERHEAD in clear air), the
+// plaza's gold, the yards' orange or the crest's cool morning stone (the
+// sameness test, ART.md Rule 3).
+export const SPEEDWAY_LOOK = {
+    key: 'speedway',
+    parkKey: 'the-speedway',          // the stage field #10921 sets to bind
+    sky: [
+        [0, '#a8c8dc'],                 // noon zenith, the palest cyan-blue
+        [0.5, '#c8dce8'],               // the high sky, bleaching out
+        [0.8, '#e8ece8'],               // the glare band, white
+        [1, '#f4f2e8'],                 // horizon, bleached cream
+    ],
+    sunSkyCol: '#ffffff',               // the disc, overhead and pure white
+    glowTint: 0xf2f4f2,
+    fog: { color: 0xe4e8e6, near: 55, far: 175 },   // noon clarity — thin dust,
+                                                     // the second-longest view in
+                                                     // the game (the crest's 165)
+    envIntensity: 0.95,                 // noon: the bright dome, open air
+    // the speedway footprint (x 384–432, z −48..48 — east of the crest, the
+    // world's new east edge; mirrors PARK9)
+    footprint: { x0: 384, x1: 432, z0: -48, z1: 48 },
+    // bank chalk: the oval's poured ground — pale and dry, a step brighter
+    // than the crest's morning stone. The depth/slope/mottle laws still ride
+    // on top, so the bank darkens cool through the y law like every pour.
+    // Draw-only — zero sim bytes.
+    concrete: { r: 0.64, g: 0.62, b: 0.57 },
+    // the noon's light: pure white sun OVERHEAD (never the plaza's gold, the
+    // yards' orange, the crest's cool white), the dome's pale cyan above,
+    // chalk-dust below — the speedway's own signature.
+    sunTint: 0xffffff, sunIntensity: 3.4,
+    hemiSky: 0xcfe0ea, hemiGround: 0xa89e8c, hemiIntensity: 1.15,
+}
+
+// #10921 — THE SPEEDWAY KIT: the oval's furniture on the flat approach.
+// Four floodlight masts ring the ring (the corners' flats — at noon the
+// lamps stand dark, the masts read as structure, not light), two gate
+// banners and four spectators keep the west approach dressed — the ground's
+// own crowd at the gate. Same laws as YARDS_KIT/TERMINAL_KIT: anchors sit
+// on flat approach (park9Height 0 — every anchor stands at m2 ≥ 1.9, past
+// the pour's own reach at 1.7) clear of every ridden surface — the bank, the
+// infield, the paling and its run-out; one hash, zero randomness; the sim
+// never imports it, so nothing here can touch a rule.
+const SPEEDWAY_ANCHORS = [
+    // the floodlight masts — the four corners of the ground
+    { kind: 'lamp', x: 388, z: -40 },
+    { kind: 'lamp', x: 428, z: -40 },
+    { kind: 'lamp', x: 388, z: 40 },
+    { kind: 'lamp', x: 428, z: 40 },
+    // the gate banners — flanking the approach, north and south
+    { kind: 'sign', x: 387, z: -22 },
+    { kind: 'sign', x: 387, z: 22 },
+    // the spectators — the ground's own crowd at the west gate
+    { kind: 'stand', x: 386.5, z: -30 },
+    { kind: 'stand', x: 386.5, z: 30 },
+    { kind: 'stand', x: 389.5, z: -36 },
+    { kind: 'stand', x: 389.5, z: 36 },
+]
+export const SPEEDWAY_KIT = SPEEDWAY_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 273) * Math.PI * 2,
+    s: 0.9 + fr(i, 274) * 0.25,
+    hue: Math.floor(fr(i, 275) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 276) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 277) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 278) * Math.PI,
+    })),
+    look: STANDER_LOOKS[Math.min(STANDER_LOOKS.length - 1, Math.floor(fr(i, 279) * STANDER_LOOKS.length))],
+}))
+
 // #8858 — THE YARDS KIT: the freight yard's furniture on the flat ballast.
 // The yards is a working freight side — the kit is yard light and staged
 // freight, not park furniture: lamp standards hold the maze's south exit and
