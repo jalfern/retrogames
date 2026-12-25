@@ -1523,3 +1523,50 @@ direction hold >=40 ms also WALKS the hero 1-2 px, so seats budget the drift;
 (4) on death: `clearDeath` -> `goto` -> full respawn -> re-run the kills;
 (5) ACT fires on release — hold ~90 ms for every in-sim action (slash, talk,
 chest, door, bomb, bow).
+
+### Scout round 31 (2026-12-24, #10918, slot d): found: 0
+
+Played as a player on desktop (1280x720, real keys) and both phone viewports
+(390x844 with real CDP touch, then 844x390), shots judged vs docs/ART.md.
+Desktop leg: attract bot alive (tick +90/1.5 s, 0 pageerrors), START -> town,
+the shop card open + "NOT ENOUGH EMBERS" refusal + B-close, the elder's potion
+grant then a lore line on the second press (no repeat grant), FERN HOLLOW's five
+foe placements and its grass tiles, THE MAW's open/close cycle watched at
+distance (OPEN -> closed -> closed -> closed, hp 8 intact), ASHFELL / SPIRE /
+HAWKROOST / the CINDERHAWK roost / CLIFFTOP staged with a clean hero between
+phases, WATCH on the proven route (banner + TAKE chip + kit HUD, any input
+takes over), '?' pause freeze/resume, and death -> "ASH FALLS / TAP, OR PRESS
+A, TO RISE AGAIN" -> rise at hp 3 back in town. Phone leg on real CDP touch:
+tap-to-start, a stick drag on the base centre walked the hero +98.6 px, and a
+held-and-released ACT chip fired the sword arc (sword fx 0->1); the landscape
+frame keeps the #9183 letterbox with a clean stick/chip band. Zero pageerrors
+on every leg.
+
+found: 0 — no player-visible gap survived. Ruled out by play so round 32 does
+not re-hunt them: the town palette is not murky (a mean-luminance probe of a
+fixed grass box reads the start frame and the mid-run frame the same within
+noise — the "dark town" was a misread of the full-frame shot, not a fade or a
+lighting bug); the phone pad is present and playable by default (the stick base
+is a 140x140 `touch-none` div bottom-left and the action chips are verb-labelled
+DIVs — POTION / BOMB / ACT — so a button-text probe finds no "A" chip and a
+touch 100 px above the base moves nothing; neither is a gap); the sprig that
+stands on a grass tile is an enemy-guarded resource, not a bug (the contact
+damage box is law, round 30's seat laws); the elder's second press is lore by
+design; `startWatch` refusing a dead hero is by design.
+
+Driver lessons for round 32 — every failure this round was driver-side, not
+game-side: (1) a naive walkTo walks into walls (the town building row pinned it
+at 125.9, 84.8 for ten iterations) — path with an in-page BFS over world.js's
+static tiles (`window.__w = await import('/retrogames/src/games/Emberwood/world.js')`,
+`isSolidTile(tileAt(...))`) and follow it CLOSED-LOOP (re-read the hero's tile
+after every 120 ms hold); (2) check the legend before goto — `goto('ow-01', 7, 8)`
+drops the hero in the middle of the lake (tile `~` is solid) and every later
+read is garbage; (3) door beats need exact tile seating — one tile short and
+"up" faces the wall at (8,0), not the door at (7,0) (the press consumed nothing
+and the key stayed in the purse); (4) on phone, dump the DOM for the stick base
+centre before touching, and hold the ACT chip ~90 ms then release (a 0 ms tap
+never fires the release law); (5) reset() between staging phases — a Maw contact
+death in one phase poisons every later read (watching=false, hp 0/3) because
+`startWatch` refuses a dead hero; (6) judge brightness with numbers, not eyes —
+mean RGB of a fixed box via a dependency-free PNG decode settles "is the town
+dark" in one run.
