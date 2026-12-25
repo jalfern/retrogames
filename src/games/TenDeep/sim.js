@@ -97,6 +97,13 @@ export function makeRun(opts = {}) {
         skipSprings: new Set(opts.skipSprings || []),
         // per-floor mutable state, filled by enterFloor
         pots: new Set(), springs: new Set(), ambushes: new Set(), traps: new Set(),
+        // #11050 — doorsLocked = the locks still standing (a locked door is
+        // stone); keys = the key tiles STILL ON THE FLOOR (the satchel is
+        // holdsKey — stepping on a key tile pockets it, walking into a lock
+        // spends it); seenDoors = the torch's door record (walls never enter
+        // explored, so the automap inks doors from here). All shrink / reset
+        // per floor.
+        doorsLocked: new Set(), keys: new Set(), holdsKey: false, seenDoors: new Set(),
         combat: null, target: 0, ward: 0,
         // THE RIM: street or building interior; wipe = bodies just carried home;
         // cand = the creation bench is open (six papers, chosen alignment).
@@ -105,7 +112,7 @@ export function makeRun(opts = {}) {
         town: freshTown(),
         wipe: false,
         townSeed: opts.townSeed || 0x5EED,
-        ledger: { dealt: 0, taken: 0, casts: 0, potionsUsed: 0, springsUsed: 0, trapHits: 0, potTiles: [], springTiles: [], goldIn: HEROES0.reduce((n, h) => n + h.gold, 0), goldSpent: 0, tx: [] },
+        ledger: { dealt: 0, taken: 0, casts: 0, potionsUsed: 0, springsUsed: 0, trapHits: 0, doorsOpened: 0, keysFound: 0, potTiles: [], springTiles: [], goldIn: HEROES0.reduce((n, h) => n + h.gold, 0), goldSpent: 0, tx: [] },
         events: [],
     }
     markViewTown(st)
@@ -125,6 +132,23 @@ export function enterDungeon(st) {
     enterFloor(st, 0)
 }
 
+// #11050 — bind a freshly generated map to its LIVE door set. The grid never
+// changes: a locked door cell reads as stone, an opened door cell reads as
+// floor. enterFloor and cloneState both ride this wrap, so a cloned run
+// agrees with the original about which doors stand — and the solver's
+// goal-seeded BFS (which walks raw grid stone) never sees a door at all.
+function bindDoors(map, doorsLocked) {
+    const rawWall = map.wall
+    const doorTiles = map.doorCells.map(d => d.y * SIZE + d.x)
+    map.wall = (x, y) => {
+        const t = y * SIZE + x
+        // a door cell is stone ONLY while its lock stands — once turned it is
+        // floor, whatever the raw grid says (the grid is never mutated).
+        if (doorTiles.includes(t)) return doorsLocked.has(t)
+        return rawWall(x, y)
+    }
+}
+
 function enterFloor(st, fi) {
     st.floor = fi
     st.x = 1; st.y = 1; st.dir = 0
@@ -136,6 +160,15 @@ function enterFloor(st, fi) {
     // #11034 — live plates on this floor. A plate fires once under the rear of
     // the column and is disarmed (settleTile); the set only ever shrinks.
     st.traps = new Set(st.map.trapCells.map(t => t.y * SIZE + t.x))
+    // #11050 — this floor's locks and its key. A locked door is stone: the
+    // wall() wrap below is the only thing that ever lets a door cell be
+    // walked, and only once the lock has turned. Keys live on open cells
+    // (settleTile pockets them); the grid itself is never mutated.
+    st.doorsLocked = new Set(st.map.doorCells.map(d => d.y * SIZE + d.x))
+    st.keys = new Set(st.map.keyCells.map(k => k.y * SIZE + k.x))
+    st.holdsKey = false
+    st.seenDoors = new Set()
+    bindDoors(st.map, st.doorsLocked)
     // #2321 — roaming packs: live tile per pack, keyed by spawn tile. An
     // entry exists only once a pack has left home; sprung packs freeze.
     st.packPos = {}
@@ -144,15 +177,19 @@ function enterFloor(st, fi) {
 }
 
 export function cloneState(st) {
-    const c = JSON.parse(JSON.stringify({ ...st, map: null, explored: [...st.explored], pots: [...st.pots], springs: [...st.springs], ambushes: [...st.ambushes], traps: [...st.traps], skipPots: [...st.skipPots], skipSprings: [...st.skipSprings], events: [] }))
+    const c = JSON.parse(JSON.stringify({ ...st, map: null, explored: [...st.explored], pots: [...st.pots], springs: [...st.springs], ambushes: [...st.ambushes], traps: [...st.traps], doorsLocked: [...st.doorsLocked], keys: [...st.keys], seenDoors: [...st.seenDoors], skipPots: [...st.skipPots], skipSprings: [...st.skipSprings], events: [] }))
     c.map = genFloor(st.floor)   // seeded — identical grid, and the wall() fn survives
     c.explored = new Set(st.explored)
     c.pots = new Set(st.pots)
     c.springs = new Set(st.springs)
     c.ambushes = new Set(st.ambushes)
     c.traps = new Set(st.traps)
+    c.doorsLocked = new Set(st.doorsLocked)
+    c.keys = new Set(st.keys)
+    c.seenDoors = new Set(st.seenDoors)
     c.skipPots = new Set(st.skipPots)
     c.skipSprings = new Set(st.skipSprings)
+    bindDoors(c.map, c.doorsLocked)   // #11050 — the clone's doors stand where the original's do
     return c
 }
 
@@ -163,6 +200,12 @@ function markView(st) {
         for (let dx = -2; dx <= 2; dx++) {
             if (!st.map.wall(st.x + dx, st.y + dy)) st.explored.add((st.y + dy) * SIZE + (st.x + dx))
         }
+    }
+    // #11050 — a door is a WALL cell and never enters explored; the automap
+    // inks it from this record instead. Same 5x5 torch blob as the rooms —
+    // no line of sight was ever claimed, and none is invented here.
+    for (const d of st.map.doorCells) {
+        if (automapRing(d.x, d.y, st.x, st.y) <= 2) st.seenDoors.add(d.y * SIZE + d.x)
     }
     if (st.map.stairs && st.explored.has(st.map.stairs.y * SIZE + st.map.stairs.x) &&
         !st.marks.some(m => m.floor === st.floor && m.kind === 'stairs')) {
@@ -464,6 +507,25 @@ export function step(st, cmd) {
     if (cmd === 'fwd' || cmd === 'back') {
         const s = cmd === 'fwd' ? 0 : 2
         const nx = st.x + HX[(st.dir + s) % 4], ny = st.y + HY[(st.dir + s) % 4]
+        const dt = ny * SIZE + nx
+        // #11050 — THE KEYHOLE. Walking into a locked door while CARRYING a
+        // key (pocketed from a floor key tile in settleTile) turns the lock:
+        // the door leaves doorsLocked forever (one shot — the next step walks
+        // through the now-floor cell), the key leaves the satchel, and both
+        // are booked. Without a key the door refuses and the step is spent.
+        // The door never moves the column. Keys are floor-local: a key left
+        // unspent at the bottom of the stairs is left behind.
+        if (st.doorsLocked.has(dt)) {
+            if (st.holdsKey) {
+                st.holdsKey = false
+                st.doorsLocked.delete(dt)
+                st.ledger.doorsOpened++
+                st.events.push({ type: 'doorOpen', x: nx, y: ny })
+            } else {
+                st.events.push({ type: 'doorLocked', x: nx, y: ny })
+            }
+            return
+        }
         if (!st.map.wall(nx, ny)) { st.x = nx; st.y = ny; markView(st); settleTile(st); patrolPacks(st) }
         else st.events.push({ type: 'bump' })
         return
@@ -741,6 +803,16 @@ function settleTile(st) {
         st.ledger.potTiles.push({ floor: st.floor, x: st.x, y: st.y })
         st.events.push({ type: 'pickup', potions: st.potions })
     }
+    // #11050 — the key lies on an open cell: walking onto it pockets it into
+    // the satchel (holdsKey), one shot, booked to the ledger. The key sits OFF
+    // the solver's proven path like the plates (dungeon.js), so the witness
+    // never pockets it and every shipped ledger total rides.
+    if (st.keys.has(t)) {
+        st.keys.delete(t)
+        st.holdsKey = true
+        st.ledger.keysFound++
+        st.events.push({ type: 'key', x: st.x, y: st.y })
+    }
     if (st.springs.has(t)) st.events.push({ type: 'seeSpring' })
     // #11034 — THE PLATE FIRES. One-shot: the tile leaves st.traps (disarmed —
     // stepping back on it is quiet). The bite is the tile's own seeded damage
@@ -885,6 +957,13 @@ export function stateHash(st) {
     // #11034 — live plates are sim truth: a triggered trap must not hash
     // alike with one still armed. Sorted keys keep it order-free.
     for (const k of [...st.traps].sort((a, b) => a - b)) mix(k)
+    // #11050 — live keys and locks are sim truth: a pocketed key or a turned
+    // lock must not hash alike with one still on the floor / still standing.
+    // Sorted keys keep it order-free; holdsKey rides the satchel.
+    for (const k of [...st.keys].sort((a, b) => a - b)) mix(k)
+    for (const k of [...st.doorsLocked].sort((a, b) => a - b)) mix(k)
+    mix(st.holdsKey ? 7 : 3)
     mix(st.ledger.dealt * 131 + st.ledger.taken)
+    mix(st.ledger.doorsOpened * 131 + st.ledger.keysFound)
     return (h >>> 0).toString(16)
 }

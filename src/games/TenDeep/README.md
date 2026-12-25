@@ -95,7 +95,11 @@ stat you pick at the bench.
   but deliberately OFF the solver's proven path (a goal-seeded BFS mirror of
   `solver.js`), so no plate ever enters a campaign proof; 2–5 plates a floor,
   `trapDmg` = `4 + (imul hash % 9)` — deterministic per cell, a fixed 4..12
-  bite no RNG can inflate.
+  bite no RNG can inflate. Doors (#11050) place the same way: one locked
+  door per floor — a wall cell with open flanks on opposite sides, 3+ paces
+  from the entrance, off the proven path — and one key per door on an open
+  cell, reachable with every door closed. The sim wraps `wall()`
+  (`bindDoors`), so a turned door is floor without the grid ever mutating.
 - `solver.js` — the autopilot AND the proof: BFS-to-stairs, never dodges
   ambushes, drinks only when dry (full party walks on — otherwise a spring
   tile is a deadlock). The attract demo drives this live, so the demo is the
@@ -302,10 +306,22 @@ npm run dev && npm run tendeepplay   # headless Chrome, real key events,
   `tendeepcheck` pins all four laws (off-path, trigger, disarm, rear) with
   red mutants; `tendeepplay` grades one real step end to end (fire, rear
   bite, booking, disarm, ember pixels).
-- **The deeps still carry no doors, keys or floor treasure.** Locked doors +
-  keys and gold piles remain of the original's vocabulary — the corridors
-  have nothing to unlock or find but the ambushes and the plates. Next
-  build: locked doors + keys; then gold piles.
+- ~~The deeps still carry no doors, keys or floor treasure~~ **DOORS + KEYS
+  CLOSED by #11050**: one locked door per floor — a wall cell with open
+  flanks on opposite sides (a true passage, never a false door into rock),
+  at least 3 paces from the entrance, off the solver's proven line; its key
+  on an open cell of the same floor, unstacked, reachable with every door
+  closed (a door only ADDS connectivity, so no seed can soft-lock). Walk
+  into the lock WITH the key and it turns one shot: the door is floor from
+  then on, the key is consumed, both are booked to the ledger; without a
+  key the door refuses and nothing books. `bindDoors` wraps `wall()` — the
+  grid is never mutated, `cloneState` re-wraps; `stateHash` rides locks,
+  floor keys and the satchel. The automap inks a locked door in brass and
+  a turned one in floor ink; the HUD carries a KEY pill; GL gives the
+  unspent key a faint brass glint. `tendeepcheck` pins the keyhole law
+  whole (refusal, pocket, one-shot turn, no refund, no re-lock, clone,
+  hash, ink) with nine red mutants; the campaign witness turns 0 locks and
+  pockets 0 keys. **Gold piles remain** — next build: gold piles.
 - **On a phone one tap of the D-pad can walk one tile or two.** The pad's
   touch handler and its compat-mouse handler both arm `dStart` (VirtualControls'
   `dMD` carries no touch guard), so a tap that lands both touchstart and the
