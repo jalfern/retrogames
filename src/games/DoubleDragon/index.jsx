@@ -197,6 +197,10 @@ export default function DoubleDragon() {
             // flung-man thud, a noise slab under it, and four ticks of
             // hit-stop so the mass reads in the hands. Shell state only.
             thud_heavy: () => { audioController.playTone(48, 0.18, 'square', 0.17); audioController.playNoise(0.09, 0.09); shake = Math.max(shake, 5); hitstop = Math.max(hitstop, 4) },
+            // #11139 item 1: the rag-doll landing, red-seat voice — the same
+            // mass a shade detuned (#2833's law), the shake and hit-stop
+            // identical because the floor reads the same under both dragons.
+            thud_heavy_b: () => { audioController.playTone(51, 0.18, 'square', 0.16); audioController.playNoise(0.09, 0.08); shake = Math.max(shake, 5); hitstop = Math.max(hitstop, 4) },
             // #8314: the tail's own voices — the spin kick is the heel's whoosh
             // with the jump under it, the butt lands with the crown's snap and
             // the shake; the red seat keeps his detuned voice (#2833's law).
@@ -233,6 +237,12 @@ export default function DoubleDragon() {
             seatBack: () => { audioController.playSweep(1175, 587, 0.12, 'square', 0.075); audioController.playTone(440, 0.1, 'square', 0.05, 0.1) },
             wave: () => audioController.playSweep(120, 240, 0.3, 'triangle', 0.12),
             chargewind: () => audioController.playFilteredNoise(0.5, 0.06, 240),
+            // #11139 item 1: the giant-family toss's two voices — the wind-up
+            // is a low filtered rumble (the arms coming up, deeper than the
+            // charger's wind), the release a falling sawtooth whoosh (the man
+            // already airborne by the second beat).
+            tosswind: () => audioController.playFilteredNoise(0.42, 0.07, 180),
+            toss: () => audioController.playSweep(600, 150, 0.2, 'sawtooth', 0.12),
             charge: () => { audioController.playSweep(160, 70, 0.24, 'sawtooth', 0.14); shake = Math.max(shake, 2) },
             stomp: () => { audioController.playTone(70, 0.1, 'square', 0.18); shake = Math.max(shake, 3) },
             throw: () => audioController.playSweep(900, 300, 0.12, 'triangle', 0.10),

@@ -2249,6 +2249,9 @@ function drawFighter(ctx, b, camX, pal, props) {
     // (the heel's own pose, in the air), the butt is the committed punch.
     else if (b.state === 'spinkick') pose = 'spin'
     else if (b.state === 'headbutt') pose = 'punch'
+    // #11139 item 1: the rag-doll — the flight rides the sprawl (the z-lift
+    // carries the body over the floor) and the tumble IS the sprawl itself.
+    else if (b.state === 'tossed' || b.state === 'tumble') pose = 'down'
     else if (b.state === 'down') pose = 'down'   // #2891: the movie leaves them sprawled
     else if (b.state === 'dying') pose = 'dying'
     // #7775 gap 3: the load's own beats — the grab braces, the heave commits
@@ -2462,6 +2465,11 @@ export function drawEnemy(ctx, e, camX) {
     else if (e.state === 'dying') pose = 'dying'
     else if (e.state === 'getup') pose = 'getup'
     else if (e.state === 'grab') pose = 'grab'
+    // #11139 item 1: the giant-family toss — the telegraph braces like any
+    // windup (arms up, the window to step out), the release follows through
+    // like any attack (the man already gone by the second beat).
+    else if (e.state === 'tosswind') pose = 'windup'
+    else if (e.state === 'toss') pose = 'attack'
     // #8288: the held man struggles in the grip; the flung body flies flat
     // #9355: the suplexed man rides inverted over the holder's crown — the
     // render clock is the lift's own; the rise is draw-only (juice law).

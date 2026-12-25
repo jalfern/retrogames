@@ -60,6 +60,19 @@ are all shipped). A run now opens the way the arcade did: the kidnapping movie (
   radial reach — boots both ways.
 - **Grabs** (Amon/Abobo): mash KICK 3× within `grabTimeout` (52 ticks) or the
   knee takes a life.
+- **The rag-doll toss** (#11139 item 1): the giant family (Abobo/Bolo/Mibobo)
+  also TOSS — a second answer beside the grab, never inside it. From point-
+  blank (`adx <= 26`, same depth, a grounded bare-handed seat, the attacker
+  cap and a `tossCool` of 240 ticks all holding) he braces `tosswind` for 26
+  ticks — the window to step out of the lane — then `toss`: the man leaves the
+  floor (`tossed`, lifted 4.2 px/t, flown 3.4 px/t the way he faces, walls
+  zero the flight), takes `CFG.giantToss.dmg` (2 units) on the floor via
+  `hitSeat`, and sprawls `tumble` for 30 ticks before he can move. The grab
+  law (#7775) is untouched — the toss is its own state pair, its own
+  telegraph, its own cooldown; a seat already grabbed is never tossed and a
+  tossing giant never grabs. The flight, the tumble and both enemy states
+  ride the hash (the enemy bit after the flight-Hits mix, the player bit
+  after the suplex mix — the settled anchors stay byte-intact).
 - **The charge** (#2810): from mid-distance Abobo telegraphs 16 ticks of
   run-up (`chargewind`), then body-checks the lane at 2.8px/t until it leaves
   the frame — depth still decides; a committed dash whooses past an empty lane.

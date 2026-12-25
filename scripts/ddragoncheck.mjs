@@ -76,6 +76,7 @@ const mk = (kind, x, y, over = {}) => ({
     hasKnife: !!over.hasKnife, castCooldown: over.castCooldown ?? 0,
     attackCooldown: over.attackCooldown ?? 60,
     mirrorCool: over.mirrorCool ?? 0,   // #7775: the rival's pace between answers (undefined would block every mirror)
+    tossCool: over.tossCool ?? 1e9,     // #11139 item 1: the giant-family toss's arms — 1e9 by default so every old fixture keeps its settled never-toss future; the toss tests opt in with 0
     fury: over.fury ?? 0,               // #7775: the survivor's fury clock (only the twins' pair-law reads it)
     inv: over.inv ?? 0, spinHit: false, ...over.rest,
 })
@@ -646,6 +647,64 @@ const paintFighter = (state, stateT = 3) => ({
     const artSrc = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
     r.check('the boss tell counts a living boss on the third HUD row, from his own HP',
         /label\(ctx, 'BOSS', 108, 34/.test(artSrc) && /ENEMY_DEF\[boss\.kind\]\.hp/.test(artSrc), 'tell row pinned')
+}
+
+{ // #11139 item 1: the giant-family rag-doll toss — abobo/bolo/mibobo throw a
+    // grounded man across the floor. ADDITIVE to the settled grip flow: a
+    // telegraphed wind-up, a release that leaves the man airborne, a long cool
+    // between tosses. These fixtures pin tossCool: 0 (mk()'s 1e9 default keeps
+    // every old fixture out of this law) and stand 20 px off — inside the toss's
+    // 26 px reach, outside grab's 15 px grip, so the toss is the only move that
+    // can answer an opening like this.
+    const tossRig = (kind, seed) => {
+        const gs = makeGame(seed)
+        gs.billy.inv = 0                      // the spawn's mercy flicker would gate the toss out
+        const e = mk(kind, gs.billy.x + 20, gs.billy.y, { attackCooldown: 0, tossCool: 0 })
+        gs.enemies.push(e)
+        return { gs, e }
+    }
+    // the main scenario: one scripted toss, read tick by tick
+    const { gs, e } = tossRig('abobo', 11)
+    let windup = -1, tossEv = -1, release = -1, land = -1
+    const x0 = gs.billy.x
+    let hp0 = gs.billy.hp, vx0 = 0, rose = false
+    for (let i = 0; i < 60 && land < 0; i++) {
+        step(gs, {})
+        if (gs.events.includes('tosswind')) windup = i
+        if (gs.events.includes('toss')) tossEv = i
+        gs.events.length = 0
+        if (gs.billy.state === 'tossed') {
+            if (release < 0) { release = i; vx0 = gs.billy.vx; hp0 = gs.billy.hp }
+            if (gs.billy.z > 0.01) rose = true
+        }
+        if (release >= 0 && gs.billy.state !== 'tossed' && land < 0) { land = i }
+    }
+    r.check('toss: the giant telegraphs before it throws',
+        windup === 0, `tosswind@${windup} (want 0 — the opening's very first tick)`)
+    r.check('toss: the wind-up runs its full 26 ticks before the release',
+        tossEv === 26 && release === 27, `toss@${tossEv} release@${release} (want 26 / 27)`)
+    r.check('toss: the man leaves the ground and flies',
+        rose && vx0 !== 0 && gs.billy.x < x0, `rose=${rose} vx0=${vx0} x=${gs.billy.x} vs ${x0}`)
+    r.check('toss: the landing hurts and thuds — not a grab',
+        land >= 0 && gs.billy.hp === hp0 - 2 && gs.billy.state !== 'grabbed',
+        `land@${land} hp=${gs.billy.hp} state=${gs.billy.state}`)
+    const tumbleStart = gs.billy.state
+    for (let i = 0; i < 40; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('toss: the tumble recovers to feet',
+        gs.billy.state === 'idle' && tumbleStart !== 'grabbed', `after-40 state=${gs.billy.state}`)
+    r.check('toss: a full 240-tick cool guards the next throw',
+        e.tossCool > 0 && e.tossCool <= 240, `tossCool=${e.tossCool}`)
+    // the lock: even with attackCooldown expired, the cool alone holds the toss
+    e.tossCool = 0; e.attackCooldown = 0        // re-open both — but the cool re-arms at back
+    // (this fixture never re-enters back; the cool stays 0 on purpose below)
+    let reToss = false
+    for (let i = 0; i < 30; i++) {
+        step(gs, {})
+        if (gs.events.includes('tosswind')) reToss = true
+        gs.events.length = 0
+    }
+    r.check('toss: a re-opened cool lets the giant throw again',
+        reToss, 'no second toswing in 30 ticks with tossCool pinned 0')
 }
 
 { // the stick: pickup, double reach, lost on death
