@@ -764,7 +764,7 @@ export function makeGame(seed = 1, opts = {}) {
 // street a trained hand walks, not a wall.
 export const loopSpeedMul = (gs) => 1 + CFG.loopSpeed.mul * Math.min(gs && gs.loop ? gs.loop : 0, CFG.loopSpeed.cap)
 
-function spawnEnemy(gs, kind, side, stick) {
+export function spawnEnemy(gs, kind, side, stick) {
     const def = ENEMY_DEF[kind]
     const e = {
         id: gs.nextId++, kind,
@@ -2463,10 +2463,18 @@ function updateEnemy(gs, e) {
             break
         }
         // approach: close x and match depth; back-row thugs hang slightly off.
+        // The queue law counts the SAME-SIDE men already between me and the
+        // dragon (closer to him than I am), not the men inside a fixed ring —
+        // the old 26px window read the same small slot for every thug beyond
+        // it, so the whole back row converged on one spot and piled into a
+        // single sprite (a blob the spin/whip then swept for free). Counting
+        // who is ahead of me queues the row one body-width at a time: the
+        // front man holds the reach, the next hangs a slot behind, and the
+        // line forms the way the cabinet's mob walks up the street.
         // #7775: the fury — the survivor of a fallen twin walks faster (the
         // pair's answer has legs; the clock is the fury's own).
         const spd = e.fury > 0 ? espd + CFG.twinFury.speedAdd : espd
-        const slot = gs.enemies.filter((o) => o !== e && o.state !== 'dying' && Math.sign(o.x - b.x) === Math.sign(e.x - b.x) && Math.abs(o.x - b.x) < 26).length
+        const slot = gs.enemies.filter((o) => o !== e && o.state !== 'dying' && Math.sign(o.x - b.x) === Math.sign(e.x - b.x) && Math.abs(o.x - b.x) < Math.abs(e.x - b.x)).length
         const wantX = b.x - Math.sign(dx || 1) * (def.reach - 4 + slot * 14)
         const stepX = Math.abs(wantX - e.x) > 3 ? clamp(wantX - e.x, -spd, spd) : 0
         const stepY = Math.abs(dy) > 2 ? clamp(dy, -spd * 0.8, spd * 0.8) : 0
