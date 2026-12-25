@@ -25,23 +25,27 @@
 //   H red static     — static FAILURE refuses; gh pr merge never fires.
 //   I dropped event (#3269) — the pull_request event never reached the rollup
 //                    (checks stay silent forever) but the check-runs API at the
-//                    PR's current head sha reports static success: merge, and
-//                    the log names the fallback as the source of the verdict.
+//                    PR's current head sha reports a PR-SUITE static success:
+//                    merge, and the log names the fallback as the source.
+//                    #11226: "the API" means the PR's own suite — a
+//                    workflow_dispatch run's static is advisory (X/Y).
 //   J API red        — same silence, failure conclusion at the API: refuse,
 //                    merge never fires (a verdict from the fallback can block).
 //   L transport red (#4977) — `gh run list` exits 1 (rate-limit 403): main-ok
 //                    fails CLOSED (MAIN UNKNOWN, exit 1) after one retry, the
 //                    advisory read warns "verdict unreadable" instead of
 //                    wedging, and forge-merge refuses before any merge traffic.
-//   Q–T superseded CANCELLED (#7642) — a same-ref dispatch cancelled the
-//                    pull_request `static` run and dispatch runs never reach
-//                    the rollup, so `gh pr checks` answers CANCELLED forever
-//                    while the real verdict lives in the check-runs API at the
-//                    head sha. The fix consults it and only the NEWEST static
-//                    run decides: success merges (Q), dead refuses (R), live
-//                    re-queries until it passes (S); T pins the ordering trap —
-//                    the fallback's `| last` read a superseded SUCCESS over a
-//                    dead newest run, the created_at sort refuses.
+//   Q–T superseded CANCELLED (#7642) — the rollup answers CANCELLED because a
+//                    newer run superseded the PR's `static` run. The fix
+//                    consults the check-runs API at the head sha and only the
+//                    NEWEST PR-SUITE static run decides: the rerun's success
+//                    merges (Q), dead refuses (R), live re-queries until it
+//                    passes (S); T pins the ordering trap — the fallback's
+//                    `| last` read a superseded SUCCESS over a dead newest
+//                    run, the started_at sort refuses. #11226: the verdict's
+//                    SOURCE is law — check-runs map to run events via
+//                    check_suite.id, and only a pull_request run's static can
+//                    satisfy the gate.
 //   U unpushed self (#7928) — the lane's worktree carries a commit the PR
 //                    never got: the witness refuses BEFORE merge traffic; the
 //                    merge would ship a branch that is not what is on disk.
@@ -52,6 +56,20 @@
 //                    #7928 collision shape — a merge over a live session's
 //                    worktree), an unreadable witness fails closed, a clean
 //                    self clears.
+//   X dispatch-only (#11226) — the #11202 shape via the silence path: the
+//                    rollup stays empty while a workflow_dispatch run's static
+//                    SUCCESS stands alone at the head sha. The gate evaluates
+//                    the PR's OWN suite and a dispatch verdict never flips
+//                    mergeable_state: the wait times out refused, the refusal
+//                    names #11226 and the rerun/re-push recovery, merge never
+//                    fires (the old code burned the attempt on a doomed merge).
+//   Y cancelled+dispatch (#11226) — the #11202 shape via the #7642 path:
+//                    CANCELLED rollup, dispatch-run success is the only static
+//                    at the sha: refuses at once with the recovery named.
+//   Z policy refusal (#11226) — the merge itself is refused by the base-branch
+//                    policy after a PR-suite SUCCESS: forge-merge reruns the
+//                    PR's own latest completed pull_request run, re-waits, and
+//                    retries ONCE — the second attempt lands, post completes.
 //npm run mergecheck
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -114,6 +132,12 @@ case "$1" in
     # fail CLOSED on that, not read the silence as "nightly has not run yet".
     # Only these tokens log 'runs' lines to FAKE_LOG (retry-count proof for
     # section L); the verdict tokens stay silent so sections F/K log shapes hold.
+    # #11226 — gh run rerun <id>: the policy-refusal recovery. Log the rerun
+    # (the retry scenario proves the ordering) and succeed.
+    if [[ "\${2:-}" == "rerun" ]]; then
+      [[ -n "$FAKE_LOG" ]] && print -r -- "rerun:\${3:-?}" >> "$FAKE_LOG"
+      exit 0
+    fi
     wf=""
     for ((i=1; i<=$#args; i++)); do [[ "\${args[$i]}" == "--workflow" ]] && wf="\${args[$((i+1))]}"
     done
@@ -195,6 +219,14 @@ case "$1" in
         db=0
         for ((i=1; i<=$#args; i++)); do [[ "\${args[$i]}" == "--delete-branch" ]] && db=1; done
         if [[ $db == 1 && -n "$FAKE_LOG" ]]; then print -r -- deletebranch >> "$FAKE_LOG"; fi
+        if [[ "$FAKE_MERGE" == "policy_once" && ! -f "$FAKE_MARKER" ]]; then
+            # #11226 direction 2 — the gate refuses ONCE with #11202's exact
+            # wording ("not mergeable: the base branch policy prohibits the
+            # merge"); every later call runs the normal flow below.
+            echo "Pull request fake/repo#1 is not mergeable: the base branch policy prohibits the merge." >&2
+            [[ -n "$FAKE_MARKER" ]] && touch "$FAKE_MARKER"
+            exit 1
+        fi
         if [[ "$FAKE_MERGE" == "none" ]]; then
             echo "pull request is not mergeable (simulated)" >&2; exit 1
         fi
@@ -243,37 +275,61 @@ case "$1" in
     # sha taken from the path is logged so a test can prove the wrapper asked
     # about the PR's CURRENT head (never a cached sha).
     # #7642 — FAKE_API_SEQ replays the API across polls (one line per call, the
-    # last token sticks): a superseded CANCELLED rollup whose dispatch run only
+    # last token sticks): a superseded CANCELLED rollup whose live run only
     # passes on a later poll. Without a seq file, FAKE_API answers every call.
+    # #11226 — the verdict consult reads TWO endpoints per consult:
+    # actions/runs?head_sha= (the run EVENTS — the source is law: only a
+    # pull_request run's static can satisfy the gate) and commits/<sha>/check-
+    # runs (the verdicts, mapped to runs via check_suite.id). The seq token is
+    # PEEKED by the runs call and POPPED by the check-runs call — one token is
+    # one consult, so the per-poll replays keep their shape. The runs path logs
+    # runsapi:<sha>:<tok>; the commits log line's meaning is unchanged (#9149:
+    # the critic gate's graphql traffic stays out of the ordering proofs).
     apipath="$2"
-    sha=\${apipath##*/commits/}; sha=\${sha%%/*}
     tok=\${FAKE_API:-none}
+    if [[ "$apipath" == */actions/runs* ]]; then
+      if [[ -n "$FAKE_API_SEQ" && -s "$FAKE_API_SEQ" ]]; then tok=$(head -n1 "$FAKE_API_SEQ"); fi
+      rsha=\${apipath#*head_sha=}; rsha=\${rsha%%&*}
+      [[ -n "$FAKE_LOG" ]] && print -r -- "runsapi:\${rsha}:\${tok}" >> "$FAKE_LOG"
+      case "$tok" in
+        dispatch_success)
+          emit '{"workflow_runs":[{"id":9002,"event":"workflow_dispatch","check_suite_id":7002,"status":"completed","created_at":"2026-12-25T17:59:19Z"}]}' ;;
+        none)
+          emit '{"workflow_runs":[]}' ;;
+        *)
+          emit '{"workflow_runs":[{"id":9001,"event":"pull_request","check_suite_id":7001,"status":"completed","created_at":"2026-12-25T17:37:20Z"}]}' ;;
+      esac
+      exit 0
+    fi
+    sha=\${apipath##*/commits/}; sha=\${sha%%/*}
     if [[ -n "$FAKE_API_SEQ" && -s "$FAKE_API_SEQ" ]]; then
       tok=$(head -n1 "$FAKE_API_SEQ")
       if [[ $(wc -l < "$FAKE_API_SEQ") -gt 1 ]]; then tail -n +2 "$FAKE_API_SEQ" > "$FAKE_API_SEQ.t"; mv "$FAKE_API_SEQ.t" "$FAKE_API_SEQ"; fi
     fi
-    # #9149 — the critic gate now resolves the PR's closing issues through
-    # "api graphql" on EVERY run (the issue-side squad signal), including the
-    # label-less PRs every sandbox here answers. The log's meaning is the
-    # #3269 check-runs consults ("api:<sha>:<tok>"), so only those paths log;
-    # the gate's graphql traffic stays out of the ordering proofs.
     [[ "$apipath" == */commits/* && -n "$FAKE_LOG" ]] && print -r -- "api:\${sha}:\${tok}" >> "$FAKE_LOG"
     case "$tok" in
-      success) emit '{"check_runs":[{"name":"scope","status":"completed","conclusion":"success"},{"name":"static","status":"completed","conclusion":"success"}]}' ;;
-      failure) emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"failure"}]}' ;;
-      pending) emit '{"check_runs":[{"name":"static","status":"in_progress"}]}' ;;
+      success) emit '{"check_runs":[{"name":"scope","status":"completed","conclusion":"success","check_suite":{"id":7001}},{"name":"static","status":"completed","conclusion":"success","check_suite":{"id":7001}}]}' ;;
+      failure) emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"failure","check_suite":{"id":7001}}]}' ;;
+      pending) emit '{"check_runs":[{"name":"static","status":"in_progress","check_suite":{"id":7001}}]}' ;;
       # #7642 — the superseded shape: the list puts the NEWEST run FIRST (the
-      # order that made the old "| last" read the superseded entry). The older
-      # pull_request run was cancelled by the same-ref dispatch.
+      # order that made the old "| last" read the superseded entry). #11226:
+      # both runs are the PR's OWN suite — the newer static is the PR run's
+      # RERUN (a rerun reuses the run and its suite; the newer check-run
+      # decides). A dispatch-run success is its own token (dispatch_success).
       superseded_success)
-        emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"success","created_at":"2026-12-15T09:20:00Z","started_at":"2026-12-15T09:20:04Z"},{"name":"static","status":"completed","conclusion":"cancelled","created_at":"2026-12-15T09:00:00Z","started_at":"2026-12-15T09:00:02Z"}]}' ;;
+        emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"success","created_at":"2026-12-15T09:20:00Z","started_at":"2026-12-15T09:20:04Z","check_suite":{"id":7001}},{"name":"static","status":"completed","conclusion":"cancelled","created_at":"2026-12-15T09:00:00Z","started_at":"2026-12-15T09:00:02Z","check_suite":{"id":7001}}]}' ;;
       superseded_cancelled)
         # newest still dead while an OLDER run passed: the consult must refuse —
         # "| last" over this list would have merged the superseded SUCCESS.
-        emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"cancelled","created_at":"2026-12-15T09:20:00Z"},{"name":"static","status":"completed","conclusion":"success","created_at":"2026-12-15T09:00:00Z"}]}' ;;
+        emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"cancelled","created_at":"2026-12-15T09:20:00Z","started_at":"2026-12-15T09:20:04Z","check_suite":{"id":7001}},{"name":"static","status":"completed","conclusion":"success","created_at":"2026-12-15T09:00:00Z","started_at":"2026-12-15T09:00:02Z","check_suite":{"id":7001}}]}' ;;
       superseded_live)
-        # newest in progress (the dispatch run), older superseded: keep waiting.
-        emit '{"check_runs":[{"name":"static","status":"in_progress","created_at":"2026-12-15T09:20:00Z"},{"name":"static","status":"completed","conclusion":"cancelled","created_at":"2026-12-15T09:00:00Z"}]}' ;;
+        # newest in progress (the PR run's rerun), older superseded: keep waiting.
+        emit '{"check_runs":[{"name":"static","status":"in_progress","created_at":"2026-12-15T09:20:00Z","started_at":"2026-12-15T09:20:04Z","check_suite":{"id":7001}},{"name":"static","status":"completed","conclusion":"cancelled","created_at":"2026-12-15T09:00:00Z","started_at":"2026-12-15T09:00:02Z","check_suite":{"id":7001}}]}' ;;
+      # #11226 — the #11202 shape: the only static at the sha is a
+      # workflow_dispatch run's SUCCESS. The gate evaluates the PR's OWN suite;
+      # this verdict is advisory and must never merge.
+      dispatch_success)
+        emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"success","created_at":"2026-12-25T17:59:50Z","started_at":"2026-12-25T17:59:50Z","check_suite":{"id":7002}}]}' ;;
       *)       emit '{"check_runs":[]}' ;;
     esac ;;
   *) echo "fake gh: unhandled: $*" >&2; exit 1 ;;
@@ -333,6 +389,7 @@ function buildSandbox(tag, { dirtySquat = false, merge = 'trap', withSquat = tru
     env.FAKE_BARE = origin; env.FAKE_SERVER = path.join(root, 'server');
     env.FAKE_BASE = base; env.FAKE_SQUAT = squat; env.FAKE_MERGE = merge;
     env.FAKE_LOG = path.join(root, 'ghlog.txt');   // ordered log of gh calls (#3120)
+    env.FAKE_MARKER = path.join(root, 'policy-done.txt'); // #11226: one-shot policy-refusal marker (FAKE_MERGE=policy_once)
     env.FAKE_HEAD = path.join(root, 'fake-head.txt');           // PR record: head sha at merge time (#5713)
     env.FAKE_MERGED_AT = path.join(root, 'fake-merged-at.txt'); // PR record: merge time (#5713)
     if (checks) { env.FAKE_SEQ = path.join(root, 'seq.txt'); fs.writeFileSync(env.FAKE_SEQ, checks.join('\n') + '\n'); }
@@ -507,9 +564,11 @@ say('H — static FAILURE refuses the merge (red never merges, reported or not)'
 say('I — dropped pull_request event (#3269): rollup stays silent, the check-runs API at the head SHA verifies');
 {
     // Slot b, 2026-11-25: three PRs on two refs got no pull_request run at all
-    // (`gh pr checks` = nothing) while a workflow_dispatch at the same head SHA
-    // passed `static`; dispatch check-runs are invisible to the rollup, so the
-    // #3120 law froze the merge. The fallback reads the verdict off the API.
+    // (`gh pr checks` = nothing) while CI passed `static` at the same head SHA;
+    // dispatch check-runs are invisible to the rollup, so the #3120 law froze
+    // the merge. The fallback reads the verdict off the API — #11226: from the
+    // PR's OWN suite (the sandbox's pull_request run 9001 / suite 7001); a
+    // dispatch-only success is scenario X and must NOT merge.
     const s = buildSandbox('dropped', { withSquat: false, poll: 1, checks: ['error', 'empty'], api: 'success' });
     // Resolve the expected head BEFORE merging: post-merge cleanup prunes the
     // branch's remote-tracking ref out of the shared git dir (#3013).
@@ -697,13 +756,14 @@ say('P — #7487: gh never gets --delete-branch; a worktree holding the merged b
 
 say('Q — superseded CANCELLED rollup (#7642): the check-runs API\'s newest run decides, merge fires on its SUCCESS');
 {
-    // The #7642 wedge, replayed: a same-ref workflow_dispatch cancelled the
-    // pull_request `static` run, so `gh pr checks` answers CANCELLED forever
-    // (the dispatch run is invisible to the rollup — #3269's shape, inverted)
-    // while the dispatch run at the head sha passes. The old code refused at
-    // the rollup verdict and never merged; the fix consults the API and takes
-    // the NEWEST static run — which the sandbox lists FIRST, the order that
-    // made the old `| last` read the superseded entry.
+    // The #7642 wedge, replayed under #11226's law: the rollup answers
+    // CANCELLED (an older PR-suite static was superseded), while the PR's own
+    // suite carries a NEWER passing static — the rerun of the PR run (a rerun
+    // reuses the run and its suite; the sandbox lists the newest FIRST, the
+    // order that made the old `| last` read the superseded entry). The old
+    // code refused at the rollup verdict and never merged; the fix consults
+    // the API and takes the newest PR-SUITE static. A dispatch-run success is
+    // scenario Y — it never merges here.
     const s = buildSandbox('cancelled', { withSquat: false, poll: 1, checks: ['cancelled'], api: 'superseded_success' });
     // Resolve the expected head BEFORE merging: post-merge cleanup prunes the
     // branch's remote-tracking ref out of the shared git dir (#3013).
@@ -739,10 +799,11 @@ say('R — superseded CANCELLED rollup (#7642): the newest API run still dead re
 
 say('S — superseded CANCELLED rollup (#7642): a live dispatch run restarts the clock and re-queries; SUCCESS then merges');
 {
-    // The incident's timeline: rollup CANCELLED, API newest run in_progress
-    // (the dispatch run), and only a later poll sees it pass. The fix must
-    // neither refuse on the superseded verdict nor merge blind — it re-queries
-    // every poll and fires once the newest run succeeds.
+    // The incident's timeline: rollup CANCELLED, the API's newest PR-suite
+    // static in_progress (the PR run's rerun), and only a later poll sees it
+    // pass. The fix must neither refuse on the superseded verdict nor merge
+    // blind — it re-queries every poll and fires once the newest PR-suite run
+    // succeeds.
     const s = buildSandbox('canlive', { withSquat: false, poll: 1, waitTimeout: 3,
         checks: ['cancelled'], apiSeq: ['superseded_live', 'superseded_live', 'superseded_success'] });
     const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
@@ -828,6 +889,73 @@ say('W — #7928 witness unit: the pure decision, pinned without git');
     ok(witness([H('/a')], '/b').hold === false, 'another CLEAN worktree does not hold');
     ok(witness([H('/a', { readable: false })], '/b').hold === true, 'an unreadable witness fails closed');
     ok(witness(null, '/a').hold === true, 'malformed input fails closed');
+}
+
+say('X — #11226: a dispatch run\'s SUCCESS never merges (silence path): the gate evaluates the PR\'s own suite');
+{
+    // The #11202 shape via the #3269 silence path: `gh pr checks` stays empty
+    // (the dropped-event look) while a workflow_dispatch run at the head sha
+    // passed `static`. The old fallback read that as the verdict and fired a
+    // merge GitHub refused ("the base branch policy prohibits the merge").
+    // The consult now maps check-runs to run events: a dispatch-run static is
+    // advisory — the wait times out refused, naming #11226 and the recovery,
+    // and the doomed merge attempt is never burned.
+    const s = buildSandbox('dispatchonly', { withSquat: false, poll: 1, waitTimeout: 3, checks: ['empty'], api: 'dispatch_success' });
+    const head = git(['rev-parse', 'origin/forge/testfix'], s.plumb, s.env).stdout.trim();
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const log = fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim().split('\n');
+    ok(r.status !== 0, `wrapper refuses on a dispatch-only verdict (got ${r.status})`);
+    ok(log.includes(`runsapi:${head}:dispatch_success`), 'the consult asked the run-event source at the CURRENT head sha');
+    ok((r.stderr + r.stdout).includes('#11226'), 'the refusal names #11226: the PR-suite law');
+    ok((r.stderr + r.stdout).includes('gh run rerun'), 'the recovery command is named at the refusal');
+    ok(!log.includes('merge'), 'gh pr merge never fired — the doomed attempt is not burned');
+    ok(remoteHeads(s).includes('forge/testfix'), 'remote branch untouched');
+    ok(git(['rev-parse', 'origin/main'], s.plumb, s.env).stdout.trim() === s.base, 'origin/main untouched');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('Y — #11226: CANCELLED rollup + dispatch-only success refuses at once, naming the recovery (#11202 via the #7642 path)');
+{
+    // The other #11202 leg: the PR's own run was cancelled by the same-ref
+    // dispatch, the rollup answers CANCELLED, and the check-runs API's newest
+    // static is the dispatch run's success. #11226's evidence: that verdict
+    // never flips the gate — refusing here IS the fix (the old code merged and
+    // GitHub refused with a message that named no check).
+    const s = buildSandbox('canceldispatch', { withSquat: false, poll: 1, checks: ['cancelled'], api: 'dispatch_success' });
+    const head = git(['rev-parse', 'origin/forge/testfix'], s.plumb, s.env).stdout.trim();
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const log = fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim().split('\n');
+    ok(r.status !== 0, `wrapper exits non-zero (got ${r.status})`);
+    ok(log.includes(`runsapi:${head}:dispatch_success`), 'the consult mapped the sha\'s run events');
+    ok((r.stderr + r.stdout).includes('#11226'), 'the refusal names #11226');
+    ok((r.stderr + r.stdout).includes('gh run rerun'), 'the recovery command is named at the refusal');
+    ok(!log.includes('merge'), 'gh pr merge never fired');
+    ok(remoteHeads(s).includes('forge/testfix'), 'remote branch untouched');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('Z — #11226 direction 2: a base-branch-policy merge refusal reruns the PR\'s own run and retries once');
+{
+    // The residual wedge: the wait read a PR-suite SUCCESS, the gate still
+    // refuses ("not mergeable: the base branch policy prohibits the merge" —
+    // #11202's exact wording, stubbed by FAKE_MERGE=policy_once for one call).
+    // The recovery: rerun the PR's latest COMPLETED pull_request run at the
+    // head sha, re-wait (the rollup still answers SUCCESS), retry the merge —
+    // the second call lands. A second refusal falls through to post instead
+    // (bounded: one retry per session).
+    const s = buildSandbox('policyrefuse', { withSquat: false, poll: 1, checks: ['success'], api: 'success', merge: 'policy_once' });
+    const head = git(['rev-parse', 'origin/forge/testfix'], s.plumb, s.env).stdout.trim();
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const log = fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim().split('\n');
+    ok(r.status === 0, `wrapper merges on the retry (got ${r.status})`);
+    ok(log.filter(l => l === 'merge').length === 2, `the merge was attempted twice (refusal, then retry) — got ${log.filter(l => l === 'merge').length}`);
+    ok(log.includes('rerun:9001'), "the PR's own run 9001 was rerun between the attempts");
+    ok(log.indexOf('rerun:9001') > log.indexOf('merge') && log.lastIndexOf('merge') > log.indexOf('rerun:9001'),
+        'ordering: refuse → rerun → re-wait → merge');
+    ok(log.includes(`runsapi:${head}:success`), 'the rerun target came from the run-event source at the head sha');
+    ok((r.stdout + r.stderr).includes('#11226'), 'the recovery names #11226');
+    ok(r.stdout.includes('MERGED (server truth)'), 'post completes once the merge lands');
+    fs.rmSync(s.root, { recursive: true, force: true });
 }
 
 say(`mergecheck: ${pass} ok, ${fail} fail`);
