@@ -589,15 +589,23 @@ const paintFighter = (state, stateT = 3) => ({
 }
 
 { // #7354/#11122 — the street's closer: the strongman walks in alone, announced,
-    // held, lethal on his lane only, and his fall closes the street like any wave's
-    r.check('the street carries four waves and the fourth is BOLO, ALONE — no stick, the cabinet\'s Mission-1 boss',
-        WAVES.length === 4 && WAVES[3].spawns.length === 1 && WAVES[3].spawns[0].kind === 'bolo' && WAVES[3].spawns[0].stick === undefined,
-        `waves=${WAVES.length} last=${JSON.stringify((WAVES[3] || {}).spawns)}`)
+    // held, lethal on his lane only, and his fall closes the street like any wave's.
+    // #11139 item 3: the arcade's "flank of goons" arrives as its OWN wave body
+    // just short of the duel — additive by law, never a body around the closer.
+    r.check('#11139 item 3: the closer\'s flank walks as an ADDITIONAL wave just short of the duel — a pair of goons, left and right',
+        WAVES.length === 5 && WAVES[3].spawns.length === 2 &&
+        WAVES[3].spawns[0].kind === 'williams' && WAVES[3].spawns[1].kind === 'williams' &&
+        WAVES[3].spawns[0].side === 'left' && WAVES[3].spawns[1].side === 'right' &&
+        WAVES[3].triggerX < WAVES[4].triggerX,
+        `waves=${WAVES.length} flank=${JSON.stringify(WAVES[3] && WAVES[3].spawns)} triggerX=${WAVES[3] && WAVES[3].triggerX}`)
+    r.check('the street carries five waves and the fifth is BOLO, ALONE — no stick, the cabinet\'s Mission-1 boss',
+        WAVES.length === 5 && WAVES[4].spawns.length === 1 && WAVES[4].spawns[0].kind === 'bolo' && WAVES[4].spawns[0].stick === undefined,
+        `waves=${WAVES.length} last=${JSON.stringify((WAVES[4] || {}).spawns)}`)
     const gs = makeGame(7354)
-    gs.waveIdx = 3; gs.waveActive = false; gs.billy.x = 740; gs.billy.y = 170
+    gs.waveIdx = 4; gs.waveActive = false; gs.billy.x = 740; gs.billy.y = 170
     step(gs, {}); gs.events.length = 0
     const bolo = gs.enemies.find((e) => e.kind === 'bolo')
-    r.check('walking past the fourth trigger sends BOLO in, announced like any closer',
+    r.check('walking past the fifth trigger sends BOLO in, announced like any closer',
         !!bolo && gs.duelIntro > 0 && !bolo.hasStick, `bolo=${!!bolo} stick=${bolo && bolo.hasStick} intro=${gs.duelIntro}`)
     // the announcement hold: he marches IN, then holds his pose at the frame
     // edge while the banner names him — nothing else until the announce is done
@@ -634,15 +642,15 @@ const paintFighter = (state, stateT = 3) => ({
     for (let i = 0; i < 16; i++) { step(gs2, {}); gs2.events.length = 0 }
     r.check('depth still decides: the fist of BOLO whooses past a lane he is not on',
         gs2.billy.lives === 3 && gs2.billy.state !== 'dying', `lives=${gs2.billy.lives} state=${gs2.billy.state}`)
-    // his fall closes the street: wave four falls, the banner answers
+    // his fall closes the street: wave five falls, the banner answers
     const gs3 = makeGame(7356)
-    gs3.waveIdx = 3; gs3.waveActive = false; gs3.billy.x = 740; gs3.billy.y = 170
+    gs3.waveIdx = 4; gs3.waveActive = false; gs3.billy.x = 740; gs3.billy.y = 170
     step(gs3, {}); gs3.events.length = 0
     const c3 = gs3.enemies.find((e) => e.kind === 'bolo')
     c3.state = 'dying'; c3.stateT = 0
     for (let i = 0; i < 80 && gs3.mode === 'play'; i++) { step(gs3, {}); gs3.events.length = 0 }
     r.check('the fall of BOLO clears Walnuts Street to the STAGE CLEAR banner',
-        gs3.mode === 'clear' && gs3.bannerKind === 'stage1' && gs3.waveIdx === 4, `mode=${gs3.mode} banner=${gs3.bannerKind} wave=${gs3.waveIdx}`)
+        gs3.mode === 'clear' && gs3.bannerKind === 'stage1' && gs3.waveIdx === 5, `mode=${gs3.mode} banner=${gs3.bannerKind} wave=${gs3.waveIdx}`)
     // the boss tell: the HUD counts a living boss's points on its third row
     const artSrc = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
     r.check('the boss tell counts a living boss on the third HUD row, from his own HP',
@@ -998,7 +1006,7 @@ const tossRig = (kind, seed) => {
         Math.abs(w1.spd - ENEMY_DEF[w1.kind].speed * (1 + CFG.loopSpeed.mul)) < 1e-9,
         `lap0 spd=${w0 && w0.spd} vs table ${w0 && ENEMY_DEF[w0.kind].speed} · lap1 spd=${w1 && w1.spd}`)
     const b2 = makeGame(31); b2.loop = 1; b2.waveIdx = 2; b2.billy.x = 600; step(b2, {}); b2.events.length = 0
-    const b3 = makeGame(31); b3.loop = 1; b3.waveIdx = 3; b3.billy.x = 760; step(b3, {}); b3.events.length = 0
+    const b3 = makeGame(31); b3.loop = 1; b3.waveIdx = 4; b3.billy.x = 760; step(b3, {}); b3.events.length = 0
     r.check('#8399 the later waves walk a body fuller — and the boss wave stays ONE named man',
         b2.enemies.length === WAVES[2].spawns.length + 1 && b3.enemies.length === 1 && b3.enemies[0].kind === 'bolo',
         `wave3=${b2.enemies.length} (table ${WAVES[2].spawns.length}) · boss wave=${b3.enemies.length} (${b3.enemies[0] && b3.enemies[0].kind})`)
@@ -5310,7 +5318,9 @@ if (MUTANT) {
             harm: async (mod) => {
                 // read the table's own closer, not CLOSERS membership: the plant
                 // swaps the man, and the harm is the WEIGHT CLASS that walks.
-                const kind = mod.WAVES[3].spawns[0].kind
+                // #11139 item 3: the street carries five waves — the closer is
+                // the LAST line of the table, never a fixed index.
+                const kind = mod.WAVES[mod.WAVES.length - 1].spawns[0].kind
                 const heavy = (mod.CFG.knock.mass[kind] || 0) >= 1.45 && mod.ENEMY_DEF[kind].hp >= 14
                 return heavy ? null
                     : `HARM NAMED: Walnuts Street closes on ${kind} — a light ${mod.ENEMY_DEF[kind].hp}-HP fighter where the cabinet closes its Mission-1 on BOLO, the strongest strongman on the shelf; the arcade's first mission boss never walks the street and #11122's find stays open in the shipped game`
