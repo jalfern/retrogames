@@ -979,7 +979,11 @@ function mooredHull() {
 // grip, a gunwale broken in three, and a snapped mast with its spar fallen
 // on the sand beside the hull. Untagged as a ship — no userData.ship — so
 // dressSea's float pass leaves it beached and the wash law's beach
-// exception (the boat stays dry) keeps holding.
+// exception (the boat stays dry) keeps holding. #11025 — and the dressing
+// breathes: the hull never moves, but the wind's phase law (#8681) reaches
+// what the rot has loosened — the fittings creak, two loose boards stand in
+// the sand and answer the gust, and one gull has quit the bay ring for the
+// stem's broken head.
 function beachedWreck(g, x, z) {
   const w = new THREE.Group()
   const gy = groundHeight(x, z, 'beach')
@@ -989,6 +993,17 @@ function beachedWreck(g, x, z) {
     o.userData.wreck = name
     o.userData.noPick = !hullBody
     if (hullBody) o.userData.landmark = 'boat'
+    return o
+  }
+  // #11025 — the wind's phase law on the wreck's dressing: the same
+  // deterministic seat hash as the trees (#8681 — no Math.random, the creak
+  // is pure law the check can replay), at fitting scale — hundredths of a
+  // radian, not a crown's 0.1. `base` is the part's own set rake: the sway
+  // law writes rotation.z outright, so a pre-raked part keeps its rake as
+  // the baseline. The hull body never takes this — it stays still and dry.
+  const creak = (o, base, amp) => {
+    const ph = windPhase(o.position.x, o.position.z)
+    o.userData.sway = { base, amp, hz: 1.05 + (ph / 6.2832) * 0.5, ph }
     return o
   }
   const timber = mat(TX.plank, { roughness: 0.9 })
@@ -1061,17 +1076,21 @@ function beachedWreck(g, x, z) {
     rib.rotation.y = Math.PI / 2
     part(rib, 'rib', false)
   }
-  // tholes for the oars — fittings for the rot to grip — and one knee
+  // tholes for the oars — fittings for the rot to grip — and one knee.
+  // #11025 — the pins creak on the wind law (the lower seat grips, the free
+  // upper pin rides the gust a little wider); the knee is a quaternion bar
+  // and stays still — the sway law writes rotation.z, which would tear a
+  // quaternion-oriented strut's orientation apart.
   for (const tx of [-1.9, -1.1, 1.0, 1.8]) {
-    part(mesh(new THREE.BoxGeometry(0.16, 0.13, 0.22), rotted, tx, 0.46, -1.0, w), 'thole', false)
-    part(mesh(new THREE.BoxGeometry(0.09, 0.07, 0.24), rot, tx, 0.52, -1.0, w), 'thole', false)
+    part(creak(mesh(new THREE.BoxGeometry(0.16, 0.13, 0.22), rotted, tx, 0.46, -1.0, w), 0, 0.02), 'thole', false)
+    part(creak(mesh(new THREE.BoxGeometry(0.09, 0.07, 0.24), rot, tx, 0.52, -1.0, w), 0, 0.032), 'thole', false)
   }
   part(bar(w, rotted, -0.1, -0.02, -0.75, -0.1, 0.5, 0.9, 0.05), 'knee', false)
   // the snapped mast: a stump in the rotted gap, its head splintered
   part(mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.5, 7), rotted, -0.1, 0.6, 0.15, w), 'mast', false)
   const jag = mesh(new THREE.ConeGeometry(0.09, 0.3, 5), rot, -0.1, 1.42, 0.15, w)
   jag.rotation.z = 0.5
-  part(jag, 'mast', false)
+  part(creak(jag, 0.5, 0.07), 'mast', false) // #11025 — the splintered head rides the gust
   // rot stains on the far strakes' weather face
   part(mesh(new THREE.BoxGeometry(0.8, 0.36, 0.03), rot, 0.9, 0.26, 1.08, w), 'rot', false)
   part(mesh(new THREE.BoxGeometry(0.6, 0.3, 0.03), rot, -1.6, -0.02, 1.08, w), 'rot', false)
@@ -1081,6 +1100,53 @@ function beachedWreck(g, x, z) {
   w.position.set(x, gy + 0.9, z)
   w.rotation.set(0.26, 0.06, 0)
   g.add(w)
+  // #11025 — the loose boards: the wind's visible answer on the wreck. Two
+  // boards stand in the sand around the hull, geometry translated so the
+  // origin sits at the stuck end — a creak pivots where the board enters the
+  // sand, not at its middle (a mid-origin rock would read as a seesaw). They
+  // wear the wind law at board scale: a visible few centimetres at the tip,
+  // the fittings' hundredths beneath them. Both are dressing (noPick); the
+  // hull behind them never moves.
+  const lgA = new THREE.BoxGeometry(0.15, 1.7, 0.1)
+  lgA.translate(0, 0.85, 0)
+  const boardA = mesh(lgA, timber, x - 2.7, gy, z - 1.4, g)
+  boardA.rotation.set(-0.14, 0.35, -0.4) // thrown against the bow's rake
+  part(creak(boardA, -0.4, 0.055), 'plank', false)
+  const lgB = new THREE.BoxGeometry(0.13, 1.25, 0.09)
+  lgB.translate(0, 0.625, 0)
+  const boardB = mesh(lgB, rotted, x + 1.5, gy, z - 2.3, g)
+  boardB.rotation.set(0.1, -0.55, 0.32) // leaning hullward in the debris field
+  part(creak(boardB, 0.32, 0.06), 'plank', false)
+  // #11025 — and one gull has quit the bay ring for the stem's broken head:
+  // the harbour's dumb silhouette language (#838 item 15) at rest — wings
+  // folded along the flanks, head up, seated on the tip. It does not wheel;
+  // the perch is the point. Not dead geometry either: a slow breath on the
+  // wind law keeps it alive at bird scale. Seated in the hull group so it
+  // rides the heel; the counter-rotation keeps it level against the tilt.
+  const gullSkin = new THREE.MeshStandardMaterial({ color: 0xe8ecef, emissive: 0x5a646c, emissiveIntensity: 0.55, roughness: 0.6 })
+  const gull = new THREE.Group()
+  const gBody = mesh(new THREE.BoxGeometry(0.16, 0.15, 0.46), gullSkin, 0, 0, 0, gull)
+  gBody.userData.noPick = true
+  const gHead = mesh(new THREE.BoxGeometry(0.11, 0.11, 0.14), gullSkin, 0, 0.11, 0.21, gull)
+  gHead.userData.noPick = true
+  const gTail = mesh(new THREE.BoxGeometry(0.09, 0.045, 0.18), gullSkin, 0, 0.01, -0.29, gull)
+  gTail.rotation.x = 0.18
+  gTail.userData.noPick = true
+  for (const s of [-1, 1]) {
+    // folded wing: a slab ALONG the flank (the body's length), not a bar
+    // across it — a bar reads as a cross on the perch, the slab reads as a
+    // folded wing. Top tucked in, tip kicked slightly out.
+    const fold = mesh(new THREE.BoxGeometry(0.035, 0.1, 0.4), gullSkin, s * 0.095, -0.01, -0.05, gull)
+    fold.rotation.z = s * 0.1
+    fold.userData.noPick = true
+  }
+  gull.position.set(-3.38, 1.74, 0.05) // seated on the stem tip's broken head
+  gull.rotation.set(-0.24, 1.35, 0) // level against the hull's heel, facing the bay
+  gull.userData.wreck = 'gull'
+  gull.userData.noPick = true
+  const gPh = windPhase(-3.4, 0.1)
+  gull.userData.sway = { base: 0, amp: 0.014, hz: 0.4 + (gPh / 6.2832) * 0.2, ph: gPh }
+  w.add(gull)
   // the fallen spar: the mast's brother in the foreground debris field, with
   // a broken yard crossed near its end — clear of marker4's plinth. Both lie
   // FLAT on the sand: rotation (0, yaw, PI/2) keeps the cylinder horizontal

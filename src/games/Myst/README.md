@@ -324,7 +324,13 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   (`index.jsx`), which `mystviewcheck` turns into ten law legs — a promised
   wreck cannot ship as a lump again. Untagged as a ship (no `userData.ship`),
   so `dressSea`'s float pass leaves it beached and the wash law's beach
-  exception keeps holding.
+  exception keeps holding. The dressing breathes (#11025): the hull never
+  moves, but the wind's phase law (#8681, `windPhase` seat hash — no
+  `Math.random`) reaches what the rot loosened — thole pins and the mast's
+  splintered head creak, two loose boards stand in the sand with their
+  origins at the stuck end, and one gull perches on the stem's broken head
+  (folded wings, a slow breath). `mystviewcheck` gates the breath through
+  the `wreckBreath()` probe (>=8 creaking parts).
 
 ## Verify
 ```bash

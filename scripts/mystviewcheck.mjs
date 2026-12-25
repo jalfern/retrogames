@@ -66,6 +66,13 @@ const WRECK_NEED = { keel: 1, stem: 4, sternpost: 1, transom: 1, rib: 4, gunwale
 for (const [k, n] of Object.entries(WRECK_NEED)) {
   r.check(`beach: the wreck carries its ${k} (#11021)`, (wr || {})[k] >= n, `${(wr || {})[k] ?? 0} of ${n}`)
 }
+// #11025 — the frozen-wreck law: the shore breathes (sea swell, the bay's
+// wheeling gulls) and a still wreck reads as frozen scenery beside it. The
+// hull stays still and dry by the wash law's beach exception, so the breath
+// rides the dressing: rot-griped fittings, loose boards and the stem's perch
+// gull on the wind's phase law (#8681). Count the tagged parts that creak.
+const br = await page.evaluate(() => window.__mystTest.wreckBreath())
+r.check('beach: the wreck\u2019s dressing answers the wind (#11025)', br >= 8, `${br} creaking parts`)
 // #8478 — the cave's clue law: the dome's four true stars ARE the star code's
 // only in-world clue, so all four must land inside the arrival frame (they used
 // to ride at 61-65 deg elevation, above every pose the node could produce), and
