@@ -447,6 +447,27 @@ if (MUT) {
     })
 }
 
+section('FUEL — the tank announces itself: T-30 amber, T-10 red, each exactly once (#11230)')
+{
+    const g = newGame(0)
+    g.p.hp = 999   // the witness must live to hear the whole tank run dry
+    const calls = []
+    const cap = g.clock * 30 + 5
+    while (!g.end && g.tick < cap) {
+        const inp = pilotInput(g)
+        step(g, { ...inp, fire: false })   // no kills — the sortie runs to fuel dry
+        for (const e of g.events) if (e.type === 'fuelow') calls.push({ left: e.left, tick: g.tick })
+        g.events.length = 0
+    }
+    ok(g.end === 'time', `fuel: the sortie ended as "${g.end}" — it must run to fuel dry for the alarm to prove itself`)
+    ok(calls.length === 2, `fuel: ${calls.length} fuelow calls (${JSON.stringify(calls.map((c) => c.left))}) — expected exactly [30, 10], one per threshold`)
+    ok(calls[0] && calls[0].left === 30 && calls[1] && calls[1].left === 10, `fuel: the calls were ${JSON.stringify(calls.map((c) => c.left))} — T-30 amber must come before T-10 red`)
+    // the UNITS: T-30 must land with 30 real seconds left, not 30 ticks (a
+    // clock*30-tick mixup once made the "T-30" call fire with 1 second left)
+    ok(calls[0] && calls[0].tick === (g.clock - 30) * 30, `fuel: the T-30 call fired at tick ${calls[0] && calls[0].tick}, expected ${(g.clock - 30) * 30} — the threshold is in SECONDS`)
+    ok(calls[1] && calls[1].tick === (g.clock - 10) * 30, `fuel: the T-10 call fired at tick ${calls[1] && calls[1].tick}, expected ${(g.clock - 10) * 30} — the threshold is in SECONDS`)
+}
+
 console.log(`\ndogfightcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 console.log(`receipts: ${JSON.stringify(receipts)}`)
 fails.forEach((f) => console.log(`  FAIL  ${f}`))

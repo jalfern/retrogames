@@ -192,10 +192,17 @@ way from where the deflection already aims.
   pitch +1.09 up, +35 m, and the wings level on release). SSX's stickWell
   opt-in (#894) is the house answer for a palette that hides the pad;
   DOGFIGHT's bright dawn hides it too.
-- **FUEL is a number with no alarm.** The countdown ticks in the corner and
-  the only warning is the number shrinking; "OUT OF FUEL — the patrol went
-  home without you" arrives with no amber, blink or call in the last thirty
-  seconds. A player locked in a turning merge is not watching the corner.
+- **~~FUEL is a number with no alarm~~ — CLOSED (#11230 bullet 4, QA studio
+  2026-12-25): the tank now calls.** The clock goes amber at T-30 with a
+  two-tone call ("30 SECONDS OF FUEL — HOME OR DOWN HIM") and red-blinking at
+  T-10 with an urgent one ("FUEL CRITICAL — FINISH IT NOW"), each exactly
+  once per sortie — the sim pushes the `fuelow` event at the real seconds
+  threshold, so the call lands with time to act, not with the number already
+  at zero. `dogfightcheck`'s FUEL section flies a sortie to fuel dry and
+  pins both call ticks to the second (`(clock − 30)·30`, `(clock − 10)·30`):
+  a ticks-vs-seconds mixup once made the "T-30" call fire with one second
+  left, and only the tick pin catches that as a failure. Verified in the
+  browser at 1280×720 — amber 30 and red-blinking 10, toasts as above.
 - **The scout's own airframe never shows its wounds.** A bandit at one wound
   trails smoke; the player's story is four HUD crosses, a hit flash and a
   toast. A pilot flying a burning wing sees a pristine plane — the world
