@@ -804,6 +804,43 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #11045 round 26 (forge slot a, 2026-12-25) — played: the desktop
+### cabinet at FULL quality (1280×720: attract; the 8-card select with its
+### earn-locks; the warmup slope; a ridden HEAT 1 with ollies, grabs, spins,
+### flips, tuck, boost and punch; a wall test; the standings and champion
+### sheets) AND the phone at 390×844 with real CDP touch (tap-to-start, the
+### rack's tap path, card tap, a ridden SHOWOFF run), plus board-rack
+### verification legs — found: 1, built: 1. Zero page errors on every leg.
+
+**New gap, closed this session — the board rack.** The original strapped a
+board on before the drop and the board's type moved the ride: IGN's guide
+counts two starter boards and nine unlockable per character up the rank
+ladder, and Prima's official guide splits them three ways — Freestyle for
+routes with sudden turns and trick lines, Alpine for the quick downhill, BX
+between the two. Our roster carried class stats, but nothing between the
+select screen and the hill ever moved the ride beyond the rider's own card.
+Built: `BOARDS` in sim.js — three racks whose mods MULTIPLY onto the picked
+seat's class stats, so rider identity and board choice stack instead of
+replacing each other (the venue law's shape: the sim applies the id it is
+handed, the component owns the gate). The select screen wears the rack in its
+own tile language: the pick in yellow, the locked board in `???` with the
+rank that opens it (ALPINE at ROOKIE — the original's rank ladder opened
+boards), `B` cycling and a tap picking on the phone, a locked tile refusing
+with the blip. The pick persists per device (`ssx.board.v1`, guarded like the
+other books), the picked card's stat bars read the board-stacked stats so the
+rack's promise is visible before the drop, and the board rides warmup, heats,
+showoff and freeride through `makeGame` opts — never online, where a room's
+field is one sim. Verified: 651/651 `ssxcheck`, a clean build, and live legs
+on both devices — cycle FREESTYLE→BX, locked ALPINE refuses, the ride's probe
+wears `board=BX`, the pick survives a reload, and the phone's tap path picks
+and rides.
+
+Two candidates died before the build, on the scout bar. **Wall-ride** is
+unverified for SSX (2000): the searches answered with Tony Hawk's wall-ride —
+another game's law — and our wall crash is deliberate sim law, so nothing was
+built on it. **Adaptive music** is a Tricky feature and uncertain in SSX1;
+our bed is static by authorship and stays so.
+
 ### Scout #10983 round 25 (forge slot c, 2026-12-25) — played: the desktop
 ### cabinet at FULL quality (1280×720: the attract cycle — six distinct
 ### messages, one at a time; the 8-card select with its earn-locks; the

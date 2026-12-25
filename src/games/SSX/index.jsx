@@ -16,8 +16,8 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, crashCallout, PLACE_PTS, push, rankLabel, ROSTER, armOver } from './sim.js'
-import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, payCues, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS } from './progress.js'
+import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, crashCallout, PLACE_PTS, push, rankLabel, ROSTER, armOver, BOARDS, boardById, boardStats } from './sim.js'
+import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, payCues, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS, loadBoard, saveBoard, RANKS } from './progress.js'
 import { decide } from './planner.js'
 import { RiderPortrait } from './portraits.jsx'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
@@ -117,6 +117,35 @@ const SSXGame = () => {
     const [venueOn, setVenueOn] = useState(false)
     const venueOnRef = useRef(false)
     const refuseRef = useRef(null) // the locked-card refusal blip (assigned in the effect)
+    // #11045 scout round 26: the board rack — the original strapped a board on
+    // before the drop and the rack's type moved the ride (Prima's guide:
+    // Freestyle for turns and trick lines, Alpine for the quick downhill, BX
+    // between). One pick per device, remembered across boots (progress.js);
+    // the gate is the original's rank ladder in our three-board shape — two
+    // boards ride from the first boot, the third opens with the rank.
+    const [board, setBoardSel] = useState(loadBoard)
+    const boardRef = useRef(board)
+    const boardCycleRef = useRef(null)
+    const cycleBoard = () => {
+        const rank = RANKS.indexOf(rankFor(career.xp))
+        const pool = BOARDS.filter((b) => rank >= b.gate)
+        const i = pool.findIndex((b) => b.id === boardRef.current)
+        const next = pool[(i + 1) % pool.length] || pool[0]
+        if (!next || next.id === boardRef.current) return
+        boardRef.current = next.id
+        setBoardSel(next.id)
+        saveBoard(next.id)
+    }
+    boardCycleRef.current = cycleBoard
+    const pickBoard = (id) => {
+        boardRef.current = id
+        setBoardSel(id)
+        saveBoard(id)
+    }
+    // #11045: the rank the rack gates on — computed once per render for the
+    // board row and the stat bars (a stale saved pick can never wear a locked
+    // board's mod; cycleBoard only ever walks the open pool).
+    const rankIdx = RANKS.indexOf(rankFor(career.xp))
     const pendingModeRef = useRef('race')
     const startPlayRef = useRef(null)
     const confirmSelRef = useRef(null)
@@ -2039,7 +2068,11 @@ const SSXGame = () => {
             // seats are the humans there); P2's card is the sim's auto-pick.
             // #9023: the earned venue rides as opts too — the sim enforces the
             // mode law itself, so a stale pick here could never desync a ride.
-            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active, venue, touch: TOUCH_PAD })
+            // #11045: the picked board rides as opts too — but never online:
+            // a room's field is one sim, and two clients strapping different
+            // racks would desync the seats (online keeps the byte-identical
+            // no-board ride, the way the warmup stays out of a room).
+            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active, venue, touch: TOUCH_PAD, board: net.active ? null : boardRef.current })
             shownHeat = g.heat
             setCourseVisuals()
             keys.clear()
@@ -2170,6 +2203,10 @@ const SSXGame = () => {
                 // #9022: T flips the couch 2P toggle — the keyboard path to the
                 // same chip the mouse clicks (fine-pointer screens only).
                 if (e.code === 'KeyT') { toggle2PRef.current?.(); return }
+                // #11045: B walks the board rack — the original strapped a board
+                // on before the drop and the type moved the ride; the cycle only
+                // walks the boards the rank has opened.
+                if (e.code === 'KeyB') { boardCycleRef.current?.(); return }
                 // #9170: the card promises "Y — WATCH THE PROVEN ROUTE", and on a
                 // multi-screen boot (attract → select → play) the attract watch
                 // key lands HERE, where the old branch dropped it. Arm the prover
@@ -2340,6 +2377,7 @@ const SSXGame = () => {
                     return {
                         screen: screenRef.current, end: g.end, why: g.why, mode: g.mode, heat: g.heat, tick: g.tick, phase: g.phase,
                         venue: g.venue, // #9023: which secret spine this ride wears (null = the rotation)
+                        board: g.board, // #11045: which rack the human seats strapped on (null = none)
                         p: { s: p.s, x: p.x, y: p.y, v: p.v, air: p.air, spin: p.spin, flip: p.flip, tumble: p.tumble, meter: p.meter, chain: p.chain, score: p.score, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, finished: p.finished, tuck: p.tuck, scrub: p.scrub, manual: p.manual, manualT: p.manualT, boost: p.boost, boostHum: p.boostHum, press: p.press, takeSpin: p.takeSpin, stomp: p.stomp, stompPow: p.stompPow, bobble: p.bobble, grabKind: p.grab, grab: p.grabKind, grabName: p.grab ? GRAB_NAMES[p.grabKind] : null, invert: p.invert, lastTrick: p.lastTrick, liveTrick: trickPreview(p), carves: p.carves.length },
                         standings: [...g.standings], hash: stateHash(g),
                         // #9211 proof hook: how many rigs sit inside the
@@ -3191,6 +3229,33 @@ const SSXGame = () => {
                                 </button>
                             )
                         })()}
+                        {/* #11045 scout round 26: the board rack — the original
+                            strapped a board on before the drop and the type moved
+                            the ride (Prima's guide: Freestyle for routes with
+                            sudden turns and trick lines, Alpine for the quick
+                            downhill, BX between). Three tiles in the select's own
+                            language: the pick wears the yellow border, a locked
+                            one wears ??? and the rank that opens it (the original's
+                            rank ladder opened boards). B cycles on a keyboard, a
+                            tap picks on a phone — the venue chip's path. The bars
+                            on the picked card read the board-stacked stats, so the
+                            rack's promise is visible before the drop. */}
+                        <div className="flex items-center justify-center gap-2 mt-1">
+                            {BOARDS.map((b) => {
+                                const open = rankIdx >= b.gate
+                                const on = open && board === b.id
+                                return (
+                                    <button key={b.id} type="button" data-board={b.id} data-locked={open ? undefined : '1'} data-on={on ? '1' : undefined}
+                                        onPointerDown={(e) => { e.stopPropagation(); if (open) pickBoard(b.id); else refuseRef.current?.() }}
+                                        className={`pointer-events-auto rounded border px-3 py-1.5 text-[10px] tracking-[0.25em] transition-colors ${!open ? 'border-cyan-300/15 bg-black/60 text-cyan-200/40' : on ? 'border-yellow-300 bg-cyan-950/80 text-yellow-200' : 'border-cyan-300/30 bg-black/60 text-cyan-200/80 hover:border-cyan-300/60 hover:text-cyan-50'}`}>
+                                        {open ? b.label : `??? · OPENS AT ${RANKS[b.gate]}`}
+                                    </button>
+                                )
+                            })}
+                        </div>
+                        <div className="text-[9px] tracking-[0.25em] text-cyan-200/60 mt-1">
+                            {`BOARD RACK · ${boardById(board)?.blurb || ''} · ${FINE_POINTER ? 'B CYCLES' : 'TAP PICKS'}`}
+                        </div>
                         {/* #8164 item 1 — the phone leg: the cards cannot fit one
                             390px row, and an accidental wrap made the locked cards
                             taller than their neighbours so the LOCKED — EARN text
@@ -3226,14 +3291,21 @@ const SSXGame = () => {
                                         <span className={`text-[11px] font-bold tracking-wider ${i === selIdx ? 'text-yellow-200' : 'text-cyan-100'}`}>{r.name}</span>
                                     </div>
                                     <div className="text-[8px] tracking-[0.18em] text-cyan-200/60 mt-0.5">{r.klass}</div>
-                                    {[['top', 'SPD'], ['spin', 'SPN'], ['tuck', 'TCK']].map(([k, lab]) => (
-                                        <div key={k} className="flex items-center gap-1 mt-0.5">
-                                            <span className="text-[7px] tracking-widest text-cyan-200/60 w-7 shrink-0">{lab}</span>
-                                            <span className="h-1 flex-1 rounded bg-black/60 overflow-hidden">
-                                                <span className="block h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: `${Math.max(6, Math.min(100, ((r.stats[k] - 0.94) / 0.14) * 100))}%` }} />
-                                            </span>
-                                        </div>
-                                    ))}
+                                    {[['top', 'SPD'], ['spin', 'SPN'], ['tuck', 'TCK']].map(([k, lab]) => {
+                                        // #11045: the picked card's bars read the
+                                        // board-stacked stats — the rack's promise
+                                        // is visible before the drop. A stale saved
+                                        // pick can never stack (the rank gate).
+                                        const eff = i === selIdx && rankIdx >= (boardById(board)?.gate ?? 0) ? boardStats(r.stats, board) : r.stats
+                                        return (
+                                            <div key={k} className="flex items-center gap-1 mt-0.5">
+                                                <span className="text-[7px] tracking-widest text-cyan-200/60 w-7 shrink-0">{lab}</span>
+                                                <span className="h-1 flex-1 rounded bg-black/60 overflow-hidden">
+                                                    <span className="block h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: `${Math.max(6, Math.min(100, ((eff[k] - 0.94) / 0.14) * 100))}%` }} />
+                                                </span>
+                                            </div>
+                                        )
+                                    })}
                                     {locked && <div className="text-[7px] tracking-[0.14em] text-yellow-300/90 mt-auto pt-1">LOCKED — EARN: {r.earn}</div>}
                                 </button>
                                 )
