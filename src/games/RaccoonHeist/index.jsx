@@ -959,7 +959,11 @@ function Hud({ hud, level, onSwap }) {
                 at every width — `…past H[EA]Tnight` at 1280, `…midnightQUIET` on a
                 phone (#5537). */}
             <div className="heist-hud-left absolute w-[42vw] max-w-[300px] pointer-events-none" style={{ top: 'calc(8.35rem + var(--sat, 0px))' }}>
-                <div className="flex justify-between font-mono text-[8px] sm:text-[10px] tracking-[0.25em] mb-1">
+                {/* #10975 gap 3: justify-between parked the state label at the far
+                    rail of a 42vw row, so HEAT and its state read as two unrelated
+                    captions. The state now sits adjacent to the label — one reading,
+                    bar under both. */}
+                <div className="flex items-baseline gap-2 font-mono text-[8px] sm:text-[10px] tracking-[0.25em] mb-1">
                     <span className="text-cyan-200/50">HEAT</span>
                     <span className={hud.alarm ? 'text-red-400 animate-pulse' : 'text-cyan-200/50'}>{hud.alarm ? 'POLICE' : hud.masked ? 'THUNDER' : 'QUIET'}</span>
                 </div>
