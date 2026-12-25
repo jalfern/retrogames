@@ -136,7 +136,7 @@ const SCENARIOS = {
     },
     'joust-2p': {
         seed: 1, players: 2, ticks: 1100, kinds: ['cpu', 'cpu'],
-        why: 'both seats on the planner — the two-seat pad contract; the seats joust dead-even twice (wipeouts #10914) and cross the wave-2 banner',
+        why: 'both seats on the planner — the two-seat pad contract; a seat climbs above, wins the seat joust and banks the unseat (#11035), and the run crosses the wave-2 banner',
         pad: (ctx) => joustPads(ctx.gs),
     },
     'joust-death': {
@@ -370,6 +370,13 @@ function observe(name, ctx, notes) {
     if (name === 'joust-1p' || name === 'joust-2p') {
         if (ctx.gs.wave > 0 && notes.waveBefore === undefined) notes.wave = ctx.gs.wave
     }
+    if (name === 'joust-2p') {
+        // #11035: the shape promise — a seat wins the seat joust. Events
+        // accumulate on gs (harvest trims past 300), so count the surviving
+        // unseats each tick and keep the peak.
+        const un = ctx.gs.events.filter((e) => e.t === 'unseat').length
+        if (un > (notes.unseats || 0)) notes.unseats = un
+    }
     if (name === 'joust-death') {
         if (ctx.gs.players[0].lives < 3) notes.lostLife = true
         if (ctx.gs.players[0].rider && ctx.gs.players[0].lives < 3) notes.respawned = true
@@ -394,7 +401,8 @@ function observe(name, ctx, notes) {
 
 const REQUIRED = {
     'joust-1p': (n) => n.wave !== undefined || 'never reached wave 2 (level change)',
-    'joust-2p': (n) => n.wave !== undefined || 'never reached wave 2 (level change)',
+    'joust-2p': (n) => (n.wave !== undefined && (n.unseats || 0) >= 1) ||
+        `shape: wave=${n.wave === undefined ? 'never' : n.wave} unseats=${n.unseats || 0} — need the wave-2 banner AND a seat winning the seat joust (#11035)`,
     'joust-death': (n) => (n.lostLife && n.respawned) || 'no death + respawn observed',
     'gauntlet-1p': (n) => n.level || 'never cleared hall 1 (level change)',
     'gauntlet-2p': (n) => (n.level && n.partner) || 'no two-seat hall-1 clear',

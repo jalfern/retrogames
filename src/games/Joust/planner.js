@@ -11,6 +11,11 @@
 // So the pilot flies its own next second in a cloned world: candidate
 // courses (hold, climb, side-step) run through the REAL sim and the one that
 // survives the meeting — best still winning it — is the one it takes.
+//
+// #11035 adds the rival seat to the threat model: in a two-player world the
+// other seat jousts back (the sim's pair pass), so the pilot reads an alive
+// rival mount as a foe — dodge it level, climb above it to win the clash,
+// and price the won unseat in the look-ahead.
 
 import { W, LAVA_TOP, CFG, wrapDelta, groundTopAt, step } from './sim.js'
 
@@ -26,14 +31,28 @@ function searchSolid(gs, x, dir) {
     return null
 }
 
-function nearestFoe(gs, rd) {
+// #11035: the rival SEAT is a foe like any other. Player mounts live in
+// players[] and never enter gs.riders, so a pilot that only scans gs.riders
+// flies blind at the other seat: the pair pass (#10914) met the two CPU
+// seats dead-even and wiped out BOTH twice in the recorded joust-2p trace
+// instead of one climbing above and banking the 2000. The scan takes the
+// seat id and folds in the rival's alive mount — the same shape the joust
+// rule reads (alive-or-hunt, x/y distance).
+function nearestFoe(gs, rd, id = null) {
     let best = null
     let bd = 1e9
-    for (const e of gs.riders) {
-        if (e.state !== 'hunt') continue
+    const consider = (e) => {
         const dx = wrapDelta(e.x - rd.x)
         const d = dx * dx + (e.y - rd.y) * (e.y - rd.y)
         if (d < bd) { bd = d; best = e }
+    }
+    for (const e of gs.riders) {
+        if (e.state !== 'hunt') continue
+        consider(e)
+    }
+    if (id !== null && gs.players.length === 2) {
+        const rival = gs.players[1 - id]
+        if (rival && rival.rider && rival.rider.state === 'alive') consider(rival.rider)
     }
     return best
 }
@@ -140,6 +159,12 @@ export function simCourse(gs, id, tx, ty) {
         for (const e of igs.events) {
             if (e.t === 'death' && e.by === id) score -= 1000 + (LOOK - t) // sooner deaths weigh more
             else if (e.t === 'joustwin' && e.by === id) score += 150
+            // #11035: the clash won over the rival seat — the pair pass pays
+            // the unseater an `unseat` event, and the look-ahead must price
+            // it like a joustwin. Before this the event went unread: "climb
+            // above and win the 2000" scored the same 0 as "avoid the seat",
+            // so the courses could not tell a win from a non-meeting.
+            else if (e.t === 'unseat' && e.by === id) score += 150
             else if (e.t === 'eggget' && e.by === id) score += 60
             else if (e.t === 'clear') score += 300
         }
@@ -154,6 +179,15 @@ export function bestCourse(gs, id, rd, tx, ty) {
     for (const e of gs.riders) {
         if (e.state !== 'hunt') continue
         if (Math.abs(wrapDelta(e.x - rd.x)) < 96 && Math.abs(e.y - rd.y) < 96) { near = true; break }
+    }
+    // #11035: the rival seat counts too — the pair pass reaches 22px in x
+    // and 26px in y, so a seat inside this window can arrive at the lance
+    // while the candidate courses are being flown.
+    if (!near && gs.players.length === 2) {
+        const rival = gs.players[1 - id]
+        const rr = rival && rival.rider
+        if (rr && rr.state === 'alive' &&
+            Math.abs(wrapDelta(rr.x - rd.x)) < 96 && Math.abs(rr.y - rd.y) < 96) near = true
     }
     if (!near) return { tx, ty }
     const courses = [
@@ -223,7 +257,7 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
     // A rider below us is not a threat — it is a point on the scoreboard,
     // and dodging away from it is what kept the first builds off the eggs.
     if (!dodging) {
-        const foe0 = nearestFoe(gs, rd)
+        const foe0 = nearestFoe(gs, rd, id)
         if (foe0) {
             const fdx0 = wrapDelta(foe0.x - rd.x)
             const fdy0 = foe0.y - rd.y
@@ -255,7 +289,7 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
     // egg is a next-wave monster on a timer, and collecting every one is
     // the difference between a cleared wave and a hatchery.
     if (!dodging) {
-        const foe = nearestFoe(gs, rd)
+        const foe = nearestFoe(gs, rd, id)
         const egg = nearestEgg(gs, rd)
         if (egg) {
             tx = egg.x

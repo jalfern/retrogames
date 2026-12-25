@@ -218,6 +218,52 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     r.check('respawn invulnerability refuses the seat joust', gs.players[0].rider.state === 'alive' && gs.players[1].rider.state === 'alive' && gs.players[1].lives === 3)
 }
 
+// ------------------------- the autopilot sees the rival seat (#11035) ----
+// The planner's threat model used to scan gs.riders only — and player mounts
+// never enter that list — so two CPU seats flew blind at each other: the
+// recorded joust-2p trace met them dead-even twice (t≈247, t≈593) and wiped
+// out BOTH seats instead of one climbing above and banking the 2000. The
+// fix teaches planRider/bestCourse the rival mount; these pins hold the
+// three laws: the look-ahead prices the clash it WINS, still fears the one
+// it loses, and the two-seat run jousts for real. Wave-1 geometry: the pit
+// is x in (104,152) and the hands ride x=72/184, so x=220 is a clean column.
+{
+    const mkSeat = (ay, by) => {
+        const gs = makeGame({ players: 2 })
+        toPlay(gs)
+        Object.assign(gs.players[0].rider, { x: 220, y: ay, vx: 0, vy: 0, a: 0, invuln: 0 })
+        Object.assign(gs.players[1].rider, { x: 220, y: by, vx: 0, vy: 0, a: 0, invuln: 0 })
+        return gs
+    }
+    // seat 0 ABOVE, flying down at seat 1: the pair pass unseats seat 1 on
+    // the first tick — the won clash must score like a joustwin. Before
+    // #11035 the unseat event went unread, so this scored 0: "win the 2000"
+    // and "avoid the seat" were the same course to the look-ahead.
+    const win = simCourse(mkSeat(90, 110), 0, 220, 110)
+    r.check('the look-ahead prices a clash WON over the rival seat (#11035)', win >= 100, `score=${win}`)
+    // seat 0 BELOW, flying up at seat 1: the lower lance loses — the fear stands
+    const lose = simCourse(mkSeat(130, 100), 0, 220, 100)
+    r.check('the look-ahead fears a clash LOST over the rival seat (#11035)', lose <= -1000, `score=${lose}`)
+    // end to end, the joust-2p shape: both seats on the planner for the
+    // recorded window. A seat must win the clash and bank the unseat; the
+    // dead-even wipeout is bounded (the pre-fix run: 0 unseats, 4 wipeout
+    // deaths — two dead-even meetings). The residual ceiling mirror-trap
+    // meeting is logged in the README, not excused: one is the bound.
+    const gs = makeGame({ players: 2 })
+    let unseats = 0
+    let wipeouts = 0
+    for (let t = 1; t <= 1100 && !gs.end; t++) {
+        step(gs, plan(gs))
+        for (const e of gs.events) {
+            if (e.t === 'unseat') unseats++
+            if (e.t === 'death' && e.cause === 'mutual') wipeouts++
+        }
+        gs.events.length = 0
+    }
+    r.check('two CPU seats joust: a seat climbs above, wins the clash, banks the unseat (#11035)', unseats >= 1, `unseats=${unseats} wipeoutDeaths=${wipeouts} in 1100 ticks`)
+    r.check('the dead-even wipeout is bounded, not the shape of the run (#11035)', wipeouts <= 2, `wipeoutDeaths=${wipeouts}`)
+}
+
 // ---------------------------------------------------------- the egg chain ----
 {
     // the rider parks far away and goes invulnerable: nothing collects the
@@ -1135,6 +1181,8 @@ if (process.argv.includes('--mutate')) {
         ['#4206 kill events lie about credit again', 'src/games/Joust/sim.js', 'pts: cred ? pts : 0', 'pts: pts'],
         ['#4206 the aim clamp reverts to centre-only, feet dive into the column', 'src/games/Joust/planner.js', 'if (h.out && ty + CFG.foot > h.y - 2 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - CFG.foot - 12)', 'if (h.out && ty > h.y - 12 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - 16)'],
         ['#10914 the seat-vs-seat unseat pays 1999 instead of 2000', 'src/games/Joust/sim.js', 'unseat: 2000', 'unseat: 1999'],
+        ['#11035 the pilot flies blind at the rival seat again', 'src/games/Joust/planner.js', 'if (id !== null && gs.players.length === 2) {', 'if (false) {'],
+        ['#11035 the look-ahead cannot price the won seat clash', 'src/games/Joust/planner.js', 'else if (e.t === \'unseat\' && e.by === id) score += 150', ''],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
