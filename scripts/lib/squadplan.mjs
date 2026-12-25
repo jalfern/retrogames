@@ -37,11 +37,15 @@
 // behavioral half is directorcheck's sandbox proof).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-// #11272: the label-shape law lives in lanes.mjs (`has` reads both the string
-// and the REST OBJECT label shapes — #8360: one predicate, two readers, they
-// never disagree). The parked exemption in checkSliceInvariants reads through
-// it, so the filing collector and the shelf/claim predicates agree on shape.
-import { has } from './lanes.mjs';
+
+// #11272: the parked-label read for checkSliceInvariants. lanes.mjs's `has`
+// is the canonical shape law (plain strings AND the REST OBJECT
+// {id,name,...} shape — #8360), but squadplan stays a LEAF module: the
+// forge-merge sandboxes (criticcheck's buildSandbox, mergecheck's replay)
+// copy squadplan.mjs alone, so an in-repo import here would break every
+// sandboxed gate replay. The shape logic is one line and the contract is
+// stable; keep the two in sync if the shape law ever moves.
+const hasLabel = (s, name) => (s.labels || []).some((l) => (typeof l === 'string' ? l : l && l.name) === name);
 
 export const DEFAULT_STORE_ROOT = join(process.env.HOME || '~', 'Dev', 'forge-squads');
 
@@ -156,7 +160,7 @@ export function checkSliceInvariants(slices) {
     for (const s of slices) {
         const lane = norm(s.lane);
         const area = normArea(s.area);
-        if (!has(s, 'parked')) {
+        if (!hasLabel(s, 'parked')) {
             if (byLane.has(lane)) violations.push(`lane "${lane}" holds two open slices: #${byLane.get(lane)} and #${s.number}`);
             else byLane.set(lane, s.number);
         }
