@@ -15,6 +15,11 @@
 //   off into the next-stronger rider — or the player can touch-kill the
 //   hatchling, which pays through the same chain (no catch bonus; that is
 //   egg-only, the cabinet's rule).
+//   STALL PUNISHER (#10982) — a wave that drags on draws the cabinet's
+//   pterodactyl: a riderless flyer, up to three per wave, worth 1000 to the
+//   lance. It jousts like any rider (the LOWER one loses), never lands,
+//   drops no egg, and does not block the wave clear — once the riders and
+//   eggs are done the wave ends and the creature leaves with it.
 
 import { WAVES, LAVA_TOP, GROUND_Y } from './waves.js'
 
@@ -54,7 +59,13 @@ export const CFG = {
     eggVal: 250,
     eggValMax: 1000,
     eggCatch: 500,
-    score: { bounder: 200, hunter: 400, shadow: 800, terrain: 50, death: 50 },
+    score: { bounder: 200, hunter: 400, shadow: 800, ptero: 1000, terrain: 50, death: 50 },
+    // the stall punisher (#10982): the cabinet fields its pterodactyl after a
+    // predetermined time on any wave — 20 s of play, then one more every 10 s,
+    // at most three in one wave (TV Tropes / the arcade FAQs agree on the cap)
+    pteroStall: 1200,
+    pteroMore: 600,
+    pteroMax: 3,
     perfectBonus: 1000,
     waveBonus: 500,
     oneUpEvery: 10000,
@@ -69,6 +80,7 @@ export function makeGame(opts = {}) {
         pending: null, events: [], total: 0, nextLife: CFG.oneUpEvery,
         players: [], riders: [], eggs: [], hatchlings: [], buzzards: [], hands: [],
         eggDrops: 0, eggsGot: 0, eggChain: 0, deaths: 0, killsThisWave: 0,
+        waveTick: 0, pteroN: 0,
         players2: players,
     }
     for (let i = 0; i < players; i++) {
@@ -95,6 +107,8 @@ function startWave(gs, w) {
     gs.eggChain = 0
     gs.deaths = 0
     gs.killsThisWave = 0
+    gs.waveTick = 0
+    gs.pteroN = 0
     def.roster.forEach((r) => {
         gs.riders.push(spawn(gs, r.kind, r.x, -14, 0.55, false, r.delay))
     })
@@ -135,6 +149,27 @@ function spawn(gs, kind, x, y, vy, hunting, delay) {
     r.state = delay > 0 ? 'wait' : 'enter'
     r.delay = delay || 0
     if (hunting) r.state = 'hunt'
+    return r
+}
+
+// The stall punisher (#10982): a riderless pterodactyl that slides in from the
+// screen edge at the player's altitude, already hunting. Deterministic side
+// choice (the half the player is NOT on, so it crosses the player's flight
+// path), no entry descent — it is in the air the moment it appears.
+export function spawnPtero(gs) {
+    const p = targetOf(gs)
+    const px = p ? p.x : W / 2
+    const py = p ? clamp(p.y, 40, H - 40) : 80
+    const fromLeft = px < W / 2 // spawn on the far side, fly inward
+    const x = fromLeft ? W - 8 : 8
+    const r = makeRider(gs, x, py, false)
+    r.kind = 'ptero'
+    r.state = 'hunt'
+    r.vx = fromLeft ? -1.2 : 1.2
+    r.vy = 0
+    gs.riders.push(r)
+    gs.pteroN++
+    gs.events.push({ t: 'ptero', x, y: py })
     return r
 }
 
@@ -203,6 +238,16 @@ export function decide(gs, e) {
         const ay = clamp((ty - e.y) * 0.005, -0.05, 0.05)
         return { mode: 'seek', ax, ay, maxV: 2.7 }
     }
+    if (e.kind === 'ptero') {
+        const p = targetOf(gs)
+        if (!p) return { mode: 'hover' }
+        // the stall punisher tracks the player's BODY, not their wake — and it
+        // flies a shade slower than the player (maxVX 2.3), so altitude is the
+        // escape: climb and it passes under, where the jouster's lance wins.
+        const ax = clamp(wrapDelta(p.x - e.x) * 0.004, -0.04, 0.04)
+        const ay = clamp((p.y - e.y) * 0.004, -0.04, 0.04)
+        return { mode: 'seek', ax, ay, maxV: 2.1 }
+    }
     return { mode: 'hover' }
 }
 
@@ -245,6 +290,18 @@ export function step(gs, input = {}) {
         if (--gs.phaseT > 0) return harvest(gs)
         gs.phase = 'play'
         gs.events.push({ t: 'go' })
+    }
+
+    // ---- the stall punisher (#10982) ----
+    // a wave that drags on draws the cabinet's pterodactyl: the clock runs only
+    // while play is live, and the field cap (3) is per wave.
+    if (gs.phase === 'play' && !gs.end) {
+        gs.waveTick++
+        if (gs.pteroN < CFG.pteroMax) {
+            const due = gs.pteroN === 0 ? CFG.pteroStall : CFG.pteroStall + (gs.pteroN) * CFG.pteroMore
+            const live = gs.riders.some((e) => e.kind === 'ptero' && e.state !== 'dead')
+            if (gs.waveTick >= due && !live) spawnPtero(gs)
+        }
     }
 
     // ---- players ----
@@ -521,7 +578,11 @@ export function step(gs, input = {}) {
 
     // ---- wave end ----
     if (!gs.pending && gs.phase === 'play') {
-        const foes = gs.riders.some((e) => e.state !== 'dead')
+        // the pterodactyl never blocks the clear (#10982): once the riders and
+        // eggs are done the wave ends and the creature leaves with it — the
+        // cabinet's "flies offscreen when the wave is cleared", approximated by
+        // the wave transition wiping gs.riders.
+        const foes = gs.riders.some((e) => e.state !== 'dead' && e.kind !== 'ptero')
         // a live hatchling or a buzzard in flight blocks the clear: the hatchling
         // will become a foe or be killed, and the wave is not over while the
         // cabinet still has something to send at the player (#10951)
@@ -689,7 +750,7 @@ const harvest = (gs) => { if (gs.events.length > 300) gs.events.splice(0, gs.eve
 const RSTATE = { wait: 0, enter: 1, hunt: 2, dead: 3 }
 
 export function stateHash(gs) {
-    const nums = [gs.tick, gs.wave, gs.total, gs.phase === 'play' ? 1 : 0, gs.end ? 1 : 0, gs.pending ? gs.pending.t : 0, gs.eggs.length, gs.hatchlings.length, gs.buzzards.length]
+    const nums = [gs.tick, gs.wave, gs.total, gs.phase === 'play' ? 1 : 0, gs.end ? 1 : 0, gs.pending ? gs.pending.t : 0, gs.eggs.length, gs.hatchlings.length, gs.buzzards.length, gs.waveTick, gs.pteroN]
     for (const p of gs.players) nums.push(p.score, p.lives, p.out ? 1 : 0, p.rider ? Math.round(p.rider.x * 8) : -1, p.rider ? Math.round(p.rider.y * 8) : -1, RSTATE[p.rider ? p.rider.state : 'dead'] || 0, p.rider ? Math.round(p.rider.a * 100) : 0, p.rider ? p.rider.invuln : 0)
     for (const e of gs.riders) nums.push(RSTATE[e.state], Math.round(e.x * 8), Math.round(e.y * 8))
     for (const egg of gs.eggs) nums.push(Math.round(egg.x * 8), Math.round(egg.y * 8), egg.rest ? egg.timer : -1)

@@ -10,6 +10,12 @@
 // kinds are the hatch's input — a bounder egg cracks into a hunter hatchling,
 // a hunter egg into the shadow hatchling — so the Shadow Lord stays reachable
 // on the egg wave even though it fields no riders of its own.
+//
+// The pterodactyl is NOT a roster wave here: it ships as the STALL PUNISHER
+// (#10982) — a riderless 1000-pt flyer the stall clock in sim.js draws into
+// any wave that drags on (up to three per wave). The cabinet's P wave (wave 8,
+// then every fifth — the wave that fields pterodactyls immediately) belongs
+// to the loop #10911 owns.
 
 export const WAVES = [
     {

@@ -528,7 +528,7 @@ function waveRun(maxTick = 60 * 60 * 15) {
             // the target (killRider's cred rule) — the event's pts is the
             // honest amount actually credited (#4206: a bounder walking into
             // lava during a respawn pays nobody, popup included).
-            if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: 200, hunter: 400, shadow: 800 }[e.kind] || 0)
+            if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: 200, hunter: 400, shadow: 800, ptero: 1000 }[e.kind] || 0)
             if (e.t === 'death') ledger += e.pts // the death mercy pays 50 (#10913)
             if (e.t === 'eggget') { ledger += e.pts; collected++ }
             if (e.t === 'hatchkill') ledger += e.pts // the touch-kill pays through the chain (#10951)
@@ -657,6 +657,131 @@ r.check('the autopilot run is hash-for-hash deterministic', B.hash === A.hash, `
         egggets === 0, `egggets=${egggets}`)
 }
 
+// ------------------------------- the stall punisher's pterodactyl (#10982) ----
+{ // the cabinet fields its pterodactyl against a wave that drags on: up to
+    // three per wave, deadly on contact, 1000 to the lance that meets its beak
+    // from above. This port pins the schedule to a literal clock — 1200 ticks
+    // of play for the first, 600 more per ptero after, cap 3. The staging
+    // below runs the REAL clock in a statue world: an invulnerable rider
+    // parked on a pit LIP (x=90 — mid-pit and mid-ground perches both let the
+    // roster crash out within ~1000 ticks and clear the wave early) keeps the
+    // wave alive, and the ptero must appear on the literal tick — never
+    // before, never late, never a fourth.
+    const statue = () => {
+        const gs = makeGame({ players: 1 })
+        toPlay(gs)
+        gs.players[0].rider.invuln = 9999
+        return gs
+    }
+    const hold = (gs) => {
+        const rd = gs.players[0].rider
+        rd.invuln = 9999
+        Object.assign(rd, { x: 90, y: 100, vx: 0, vy: 0, a: 0 })
+    }
+    const pteros = (gs) => gs.riders.filter((e) => e.kind === 'ptero')
+
+    // the first ptero: none at tick 1199, one at tick 1200, one event
+    let gs = statue()
+    let pteroEvents = 0
+    for (let s = 1; s <= 1199 && !gs.end; s++) {
+        hold(gs)
+        step(gs, {})
+        for (const e of gs.events) if (e.t === 'ptero') pteroEvents++
+        gs.events.length = 0
+    }
+    const before = pteros(gs).length
+    hold(gs)
+    step(gs, {})
+    for (const e of gs.events) if (e.t === 'ptero') pteroEvents++
+    gs.events.length = 0
+    const after = pteros(gs).length
+    r.check('a stalled wave draws the pterodactyl at exactly tick 1200 — not before',
+        before === 0 && after === 1 && pteroEvents === 1, `before=${before} after=${after} events=${pteroEvents}`)
+
+    // the field cap: three per wave, and a LIVE ptero holds the queue — the
+    // second is due 600 ticks after the first, so killing it early lets the
+    // next one in on schedule; the fourth never comes
+    gs = statue()
+    gs.waveTick = 1199
+    hold(gs)
+    step(gs, {}) // tick 1200: ptero #1
+    pteros(gs).find((e) => e.state !== 'dead').state = 'dead'
+    gs.waveTick = 1799
+    hold(gs)
+    step(gs, {}) // tick 1800: due for #2 (1200 + 1*600), field clear
+    r.check('the second ptero is due 600 ticks after the first',
+        pteros(gs).filter((e) => e.state !== 'dead').length === 1 && gs.pteroN === 2, `pteroN=${gs.pteroN}`)
+    pteros(gs).find((e) => e.state !== 'dead').state = 'dead'
+    gs.waveTick = 2399
+    hold(gs)
+    step(gs, {}) // tick 2400: due for #3 (1200 + 2*600)
+    r.check('the third ptero is due 1200 ticks after the first', gs.pteroN === 3, `pteroN=${gs.pteroN}`)
+    pteros(gs).find((e) => e.state !== 'dead').state = 'dead'
+    gs.waveTick = 2999
+    for (let s = 0; s < 300 && !gs.end; s++) { // past the fourth due time (3000): the cap holds
+        hold(gs)
+        step(gs, {})
+        gs.events.length = 0
+    }
+    r.check('the field cap is three — the fourth is never drawn',
+        gs.pteroN === 3 && pteros(gs).filter((e) => e.state !== 'dead').length === 0,
+        `pteroN=${gs.pteroN} wave=${gs.wave}`)
+
+    // the kill: the higher rider wins, lance-to-beak pays the cabinet 1000,
+    // and the creature drops no egg (it is not on the egg chain)
+    gs = statue()
+    gs.waveTick = 1199
+    hold(gs)
+    step(gs, {})
+    const pt = pteros(gs)[0]
+    Object.assign(gs.players[0].rider, { x: 100, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
+    Object.assign(pt, { x: 100, y: 112, vx: 0, vy: 0 })
+    let joustwin = null
+    step(gs, {})
+    for (const e of gs.events) if (e.t === 'joustwin' && e.kind === 'ptero') joustwin = e
+    gs.events.length = 0
+    r.check('the lance-to-beak kill pays 1000 and drops no egg',
+        pt.state === 'dead' && gs.players[0].score === 1000 && joustwin !== null && gs.eggs.length === 0,
+        `score=${gs.players[0].score} eggs=${gs.eggs.length}`)
+
+    // the sting: contact from BELOW (or level) kills the rider — cause 'ptero'
+    gs = statue()
+    gs.waveTick = 1199
+    hold(gs)
+    step(gs, {})
+    const pt2 = pteros(gs)[0]
+    Object.assign(gs.players[0].rider, { x: 100, y: 120, vx: 0, vy: 0, a: 0, invuln: 0 })
+    Object.assign(pt2, { x: 100, y: 100, vx: 0, vy: 0 })
+    const lives0 = gs.players[0].lives
+    let deathCause = null
+    step(gs, {})
+    for (const e of gs.events) if (e.t === 'death') deathCause = e.cause
+    gs.events.length = 0
+    r.check('riding low into the ptero kills the rider — the cabinet calls it by name',
+        gs.players[0].rider.state === 'dead' && gs.players[0].lives === lives0 - 1 && deathCause === 'ptero',
+        `lives=${gs.players[0].lives} cause=${deathCause}`)
+
+    // the ptero never blocks the wave clear: with the field wiped to it alone
+    // the wave still ends, and the creature leaves with the transition
+    gs = statue()
+    gs.waveTick = 1199
+    hold(gs)
+    step(gs, {})
+    gs.riders = pteros(gs)
+    gs.eggs.length = 0
+    gs.hatchlings.length = 0
+    gs.buzzards.length = 0
+    let cleared = 0
+    for (let s = 0; s < 260 && !gs.end; s++) {
+        hold(gs)
+        step(gs, {})
+        for (const e of gs.events) if (e.t === 'clear') cleared++
+        gs.events.length = 0
+    }
+    r.check('a live ptero never blocks the wave clear — it leaves with the wave',
+        cleared === 1 && !gs.riders.some((e) => e.kind === 'ptero'), `cleared=${cleared} wave=${gs.wave}`)
+}
+
 // ------------------------------------------ wave-3 ambush / look-ahead (#4182) ----
 // The reactive pilot's fatal flaw, frozen to the frame: this is the live
 // world at tick 2870 of the pilot's own wave-3 run (captured off the
@@ -706,7 +831,7 @@ function ambushWorld() {
 // (two events merged to one timbre, a growl deleted, the tinkle flattened) is
 // red, not a shrug.
 {
-    const need = ['joust', 'smite', 'death', 'egg-get', 'egg-drop', 'hatch', 'hatchling', 'mount', 'hatchkill', 'crumble', 'clear', 'oneup', 'over', 'win']
+    const need = ['joust', 'smite', 'death', 'egg-get', 'egg-drop', 'hatch', 'hatchling', 'mount', 'hatchkill', 'crumble', 'clear', 'oneup', 'over', 'win', 'ptero']
     const PRIMS = ['tone', 'sweep', 'noise', 'fanfare', 'death']
     r.check('the sound table covers every event class that makes a sound', need.every((id) => Array.isArray(SFX[id]) && SFX[id].length >= 1), SFX_IDS.join(','))
     r.check('every recipe voice names a known AudioController primitive', Object.values(SFX).every((rec) => rec.every((v) => PRIMS.includes(v.k))))

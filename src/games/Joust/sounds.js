@@ -46,6 +46,13 @@ export const SFX = {
         { k: 'tone', f: 1568, d: 0.04, w: 'square', v: 0.05 },
         { k: 'tone', f: 2093, d: 0.05, w: 'square', v: 0.04 },
     ],
+    // the pterodactyl's shriek (#10982): a hard RISING cry — two sawtooth
+    // sweeps, the second an octave above the first. A cry, not a growl: it
+    // climbs where every other threat sound falls.
+    ptero: [
+        { k: 'sweep', f0: 620, f1: 1240, d: 0.16, w: 'sawtooth', v: 0.08 },
+        { k: 'sweep', f0: 930, f1: 1860, d: 0.12, w: 'sawtooth', v: 0.05 },
+    ],
     // the riderless buzzard's wingfall: a rushing noise under a falling sweep
     // (the death crash is longer and lands lower — this one is a descent)
     mount: [
