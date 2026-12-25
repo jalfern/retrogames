@@ -468,6 +468,14 @@
    "#11003"
   ]
  },
+ "SpyHunter": {
+  "last": "2026-12-25T07:35:00Z",
+  "found": 2,
+  "note": "scout (SCOUT SPY HUNTER round 1, #11023, slot c): played as a player — attract dwell over the live demo, desktop legs on real keys (road 1 organic to the factory banner, factory line drive, road 2, bridge act, river act, the MISSION COMPLETE card and the loop it feeds, deliberate death into the GAME OVER card and back to attract), and phone 390x844 + 844x390 on real CDP touch (tap-to-start, floating-stick steer both ways, rack cycle via the stick, held FIRE chip fires; sub-frame taps do not — a human tap spans frames); zero pageerrors everywhere. Found 2: (1) the rack refused weapons were silent dead ends — OIL on the moving river and SMOKE/OIL on the factory floor killed the trigger with no event, no spend, no signal; BUILT same session: the chip wears its inert state (rackInert) and a dry pull books one named rackdry per weapon per rack interval (chip flash + blip), throttle p.dryCd never p.rcd so the proven cadence holds; 13 huntercheck pins + mutation proof (5 red with the inRiver guard dropped). (2) the HEAT bar is hidden below 640px (display:none w0 at 390 vs w97 desktop) — a phone player has no continuous heat readout or pre-warning before the lock; logged, not built. Ruled out by play, not filed: phone controls (stick/fire/rack all live on real touch), the boat-on-the-highway gunboat and the rack-for-transform design (settled #7242 law), juice (bursts, shake, toasts all land), the empty HALL OF FAME on a first credit (wording class).",
+  "issues": [
+   "#11023"
+  ]
+ },
  "TenDeep": {
   "last": "2026-12-25T08:20:00Z",
   "found": 4,

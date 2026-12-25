@@ -145,7 +145,7 @@ export function makeGame(stage = 0, loop = 0) {
         rack: 0, smoke: CFG.smokeStart, oilAmmo: CFG.oilStart,
         phase: 'drive',                    // drive | bonus | banner | mission | done
         bonusT: 0, bannerT: 0, missionT: 0,
-        player: { x: 112, spin: 0, spinDrift: 0, offT: 0, dead: 0, invuln: 60, heat: 0, lock: 0, cd: 0, rcd: 0 },
+        player: { x: 112, spin: 0, spinDrift: 0, offT: 0, dead: 0, invuln: 60, heat: 0, lock: 0, cd: 0, rcd: 0, dryCd: { missile: 0, smoke: 0, oil: 0 } },
         shots: [], eshots: [], missilesFly: [], oils: [], smokes: [], crates: [], parts: 0,
         ents: [],
         // the factory's assembly line (#7242 stage 2): weapons in build, and
@@ -271,6 +271,24 @@ function fireMissile(g, p) {
     return true
 }
 
+// A refusal the player should hear about (#11023 scout round 1): the rack
+// names it once per interval instead of the trigger dying in silence. Each
+// weapon keeps its OWN throttle — switching racks must not mute the next
+// weapon's refusal — and the throttle is `p.dryCd`, never `p.rcd`: a dry
+// press must not touch the firing cadence the proven campaign and the slack
+// rule are proved against.
+const rackDry = (g, kind, p) => {
+    if ((p.dryCd[kind] || 0) > 0) return
+    p.dryCd[kind] = CFG.rackCd
+    g.events.push({ type: 'rackdry', kind })
+}
+
+// The weapons a scene refuses outright: the factory floor has no enemy fire
+// for smoke and no wheels for oil, and the river washes a slick away. The
+// chip wears this state before the trigger ever finds out.
+export const rackInert = (g, rack) =>
+    (rack === 2 && isFactory(g)) || (rack === 3 && (isFactory(g) || inRiver(g)))
+
 // The rack fires what it is pointed at. The legacy `m` input bypasses the
 // rack entirely (direct missile) — that is the proven campaign's path, and
 // it stays byte-identical so the attract replay and the slack rule still mean
@@ -281,7 +299,7 @@ function fireRack(g, p) {
     if (p.spin > 0 || p.dead) return
     if (g.rack === 0) { fireGun(g, p); return }
     if (p.rcd > 0) return
-    if (g.rack === 1) { if (fireMissile(g, p)) p.rcd = CFG.rackCd }
+    if (g.rack === 1) { if (fireMissile(g, p)) p.rcd = CFG.rackCd; else if (g.missiles <= 0) rackDry(g, 'missile', p) }
     else if (g.rack === 2) { if (fireSmoke(g, p)) p.rcd = CFG.rackCd }
     else if (g.rack === 3) { if (fireOil(g, p)) p.rcd = CFG.rackCd }
 }
@@ -292,7 +310,8 @@ function fireRack(g, p) {
 // A road weapon: the factory floor has no enemy fire to answer, so it does
 // not fire there — and spends nothing.
 function fireSmoke(g, p) {
-    if (isFactory(g) || g.smoke <= 0) return false
+    if (isFactory(g)) { rackDry(g, 'smoke', p); return false }
+    if (g.smoke <= 0) { rackDry(g, 'smoke', p); return false }
     g.smoke--
     g.smokes.push({ x: p.x, y: PY + 4, r: CFG.smokeR, t: 0 })
     g.events.push({ type: 'smoke', left: g.smoke })
@@ -305,7 +324,8 @@ function fireSmoke(g, p) {
 // and the river washes it away: a slick on moving water is not a trap, so it
 // refuses to fire there and spends nothing.
 function fireOil(g, p) {
-    if (isFactory(g) || inRiver(g) || g.oilAmmo <= 0) return false
+    if (isFactory(g) || inRiver(g)) { rackDry(g, 'oil', p); return false }
+    if (g.oilAmmo <= 0) { rackDry(g, 'oil', p); return false }
     g.oilAmmo--
     g.oils.push({ x: p.x, y: PY + 18, w: 38, vy: CFG.scroll, hit: false, mine: true })
     g.events.push({ type: 'oilpop', left: g.oilAmmo })
@@ -331,13 +351,14 @@ function tickPlayer(g, inp) {
     const p = g.player
     if (p.cd > 0) p.cd--
     if (p.rcd > 0) p.rcd--
+    for (const k in p.dryCd) if (p.dryCd[k] > 0) p.dryCd[k]--
     if (p.lock > 0) p.lock--
     if (p.cd <= 0 && p.lock <= 0) p.heat = Math.max(0, p.heat - CFG.heatCool)
     if (p.invuln > 0) p.invuln--
     if (p.dead > 0) {
         p.dead--
         if (p.dead === 0 && !g.end) {
-            p.x = 112; p.spin = 0; p.offT = 0; p.heat = 0; p.lock = 0; p.rcd = 0
+            p.x = 112; p.spin = 0; p.offT = 0; p.heat = 0; p.lock = 0; p.rcd = 0; p.dryCd = { missile: 0, smoke: 0, oil: 0 }
             p.invuln = CFG.invuln
             g.events.push({ type: 'respawn', x: p.x })
         }
