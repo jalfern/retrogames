@@ -263,4 +263,36 @@ export const STREAMS = {
   //       and the same-lip re-press's mechanisms each carry a measured or
   //       code-derived blocker (PR #8921's table; #8351 owns the second round).
   coping: 'hBBBBAAAAAASAEEEEEEEEEEEEEEEEEEEEEEABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 420
+  // viad = #10977 THE VIADUCT's own run (the breadth law's eleventh park):
+  //       makeBot(0) at seed 7 on the viaduct stage (17), frozen headless
+  //       against the shipped sim wearing the DECK LAW (planner.js #10977:
+  //       while the rider is on the viaduct's raised ground — x ≥ 480, the
+  //       seam column, and y > 2.5, the deck/climb/caps never the towpath —
+  //       the bot holds the line: aims at the centreline twelve metres ahead
+  //       and pushes the flat; in the air the law is silent). The frozen v5
+  //       pads could NOT ride this park: their plaza steering presses turned
+  //       the heading off the ten-metre band's side (measured: hdg +z by
+  //       t=160, off the cap's edge at 208, the tumble at 253) — the deck law
+  //       is the bot learning the band. Measured route, zero tumbles: the
+  //       seat (497, 0) rolls east, launches off cap 500 at t=39 (v 7.89),
+  //       FLIES THE MISSING SPAN (air 39-95), lands clean on the towpath in
+  //       the pocket at 508.7, rolls up onto the standing cap 512 (the
+  //       pocket's own law — never a trap), rides the east band (the law
+  //       converges z onto the centreline), POURS OFF THE DECK'S EAST END at
+  //       t=287 (5.4 over the towpath), lands bound-clamped at 528.0 on
+  //       t=343, carves around the cap row's feet, drops off cap 524's north
+  //       edge at t=462 and rides west along the towpath past the piers
+  //       (z ≈ 16) through the last tick — the whole run on the viaduct's own
+  //       ground. The open-loop replay reproduces the recorded drive
+  //       tick-for-tick (0 hash mismatches over 760). Score 0 is honest: the
+  //       line rides clean — no ollie, so the drops pay no rise above launch
+  //       (MEGA_RISE reads the apex); what the run proves is the breadth law
+  //       — the park's ground, the deck line and its flights ride in front of
+  //       the critic, and the STAGE 18/18 · VIADUCT chip + the card's tour
+  //       (WEST GRAB / POUR ×3 / DROP MEGA ×2) ride the HUD. The mark window
+  //       (markFrom 60) seats the frames ON the measured feature span: the
+  //       span flight (60-90), the pocket + the cap climb (120-150), the east
+  //       band ride (180-300), the pour-off launch + flight (300-360), the
+  //       pour landing at the bound (390).
+  viad: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBhhhhhhCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiiiiiiCCCCCCCCCBBBBBBBBBBBBBBBBBBhhhhhBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
 }

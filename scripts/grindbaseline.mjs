@@ -221,6 +221,22 @@ const RUNS = [
     // STAGE 16 chip and the card's own tour ride the HUD. ?stage=16 seats the
     // rung on the harness reset (index.jsx).
     { id: 'amphitheatre', feature: 'THE AMPHITHEATRE — the ladder\'s tenth park, the stepped bowl', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 16 },
+    // #10977 — the breadth law rides the eleventh park: THE VIADUCT gets its
+    // own run (one run in every level — the amphitheatre's own law, #8294).
+    // The viaduct's own frozen stream (viad — makeBot(0) wearing the deck
+    // law, #10977): the v5 flat cruise could NOT ride this park (its plaza
+    // steering presses turned the rider off the ten-metre band's side — the
+    // tumble at 253), so the run rides the deck law's measured line instead:
+    // the seat rolls east, launches off cap 500, FLIES THE MISSING SPAN
+    // (air 39-95), lands the pocket, climbs the standing cap 512, rides the
+    // east band and POURS OFF THE DECK'S EAST END (air 287-343) onto the
+    // towpath, then rides west past the piers' feet through the last tick —
+    // zero tumbles, the whole run on the viaduct's own ground. What the run
+    // shows is the card itself — the STAGE 18/18 · VIADUCT chip and the
+    // card's own tour (WEST GRAB / POUR ×3 / DROP MEGA ×2) ride the HUD; the
+    // mark window (60) seats the 12 frames ON the measured feature span (the
+    // east run's own law — measured, not claimed).
+    { id: 'viaduct', feature: 'THE VIADUCT — the ladder\'s eleventh park, the second level', seed: 7, stream: 'viad', ticks: 760, markFrom: 60, stage: 17 },
     // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
     // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
     // the DARE hunt's own approach and deck-gate press (@11, a + right one

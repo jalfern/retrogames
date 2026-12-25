@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7, CAPS8, STOOPS8, RING9, ARC10 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { LINE_AHEAD_MAX } from './sim.js' // #10530 item 4 — the chain law's own cap; its own line so the slice-149 pin's braces stand (the #6045 shape)
-import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, AMPH_LOOK, AMPH_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, AMPH_LOOK, AMPH_KIT, VIAD_LOOK, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -299,6 +299,32 @@ function concreteColor(x, z, y, out, worn) {
         r *= 0.95 + an * 0.11; gr *= 0.95 + an * 0.10; b *= 0.94 + an * 0.09
         if (an > 0.76) { const k = 1 - (an - 0.76) * 0.45; r *= k; gr *= k * 0.98; b *= k * 0.94 }   // the bowl's shade
         if (an < 0.18) { r *= 1.04; gr *= 1.03; b *= 1.02 }                             // the dusk strike
+    }
+    // #10977 — THE VIADUCT pours the last street's own ground: wet towpath
+    // tarmac keyed off VIAD_LOOK.footprint (mirrors PARK11) east of the
+    // amphitheatre — the seam vertex at x = 480 takes the viaduct's pour
+    // (the theatre's own branch stops strictly below it). The structure
+    // reads over it: everything above the towpath's plane — the deck's
+    // bands and edges, the climb's face, the pier row's bodies and caps
+    // (PIERS11's own law: every cap a ledge) — wears the viaduct's
+    // soot-dark brick, near-black against the white lid; the towpath
+    // threads the piers in wet tarmac and the missing span reads through
+    // as tarmac under the broken line. The mottle is overcast weathering:
+    // no strike (the sky has no sun), only the wet grain — the same n2 the
+    // other pours use. Sets the BASE only: the depth/slope/mottle laws
+    // still ride on top, so the brick darkens cool through the y law below,
+    // like every pour.
+    if (x >= VIAD_LOOK.footprint.x0 && x < VIAD_LOOK.footprint.x1 && z > VIAD_LOOK.footprint.z0 && z < VIAD_LOOK.footprint.z1) {
+        r = VIAD_LOOK.concrete.r; gr = VIAD_LOOK.concrete.g; b = VIAD_LOOK.concrete.b
+        const vn = n2(Math.round(x * 0.9) + 269, Math.round(z * 0.9) + 37)
+        r *= 0.95 + vn * 0.10; gr *= 0.95 + vn * 0.10; b *= 0.95 + vn * 0.09
+        // the structure — everything above the towpath's plane is brick
+        if (y > 0.35) {
+            r = 0.17; gr = 0.16; b = 0.17
+            const bn = n2(Math.round(x * 1.3) + 17, Math.round(z * 1.3) - 43)
+            r *= 0.94 + bn * 0.12; gr *= 0.94 + bn * 0.12; b *= 0.94 + bn * 0.11
+            if (bn > 0.8) { const k = 1 - (bn - 0.8) * 0.7; r *= k; gr *= k; b *= k }   // the soot's own grain
+        }
     }
     // #8840 — THE SKATE SURFACES: the district's own ground language rides
     // this vertex palette (surfaces.js, the law module — pure, deterministic,
@@ -1987,11 +2013,11 @@ export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the do
 // by rayAt at the repro camera: VOID — no geometry within 300 m, while every
 // other district's open face wore pale sky because it sits inside 260). R must
 // stand east of the shelf's farthest ride point plus the chase rig's margin
-// (MESH_EAST 480 + 8 = 488 — #10939 grew the shelf east to the amphitheatre):
+// (MESH_EAST 528 + 8 = 536 — #10977 grew the shelf east to the viaduct):
 // every park's open faces then meet the dome — a ray from inside a sphere
 // always does — and the sky the hall wears is the house's own gradient, not
 // the void.
-export const SKY_DOME_R = 496
+export const SKY_DOME_R = 544
 // #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
 // applyLookGrade can repaint the dome in place, and the scene's shipped
 // (plaza) state is captured once as the restore baseline.
@@ -2174,6 +2200,9 @@ export function lookKeyForStage(stage) {
     // #10939 — the amphitheatre's stage declares 'the-amphitheatre' and grades
     // as the amphitheatre: one lookup per park, the plaza stays the floor.
     if (stage.park === AMPH_LOOK.parkKey) return AMPH_LOOK.key
+    // #10977 — the viaduct's stage declares 'the-viaduct' and grades as the
+    // viaduct: one lookup per park, the plaza stays the floor.
+    if (stage.park === VIAD_LOOK.parkKey) return VIAD_LOOK.key
     return 'plaza'
 }
 
@@ -2206,7 +2235,7 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
     // #8727 — the grade registry grows a fourth key: east keeps its harbour
     // haze, quarry the pit's golden hour, commons the green's early morning,
     // anything else is the plaza's baseline by definition.
-    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : key === 'terminal' ? TERMINAL_LOOK : key === 'yards' ? YARDS_LOOK : key === 'crest' ? CREST_LOOK : key === 'speedway' ? SPEEDWAY_LOOK : key === 'amphitheatre' ? AMPH_LOOK : null
+    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : key === 'terminal' ? TERMINAL_LOOK : key === 'yards' ? YARDS_LOOK : key === 'crest' ? CREST_LOOK : key === 'speedway' ? SPEEDWAY_LOOK : key === 'amphitheatre' ? AMPH_LOOK : key === 'viaduct' ? VIAD_LOOK : null
     // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
     const stops = look ? look.sky : LOOK_BASELINE.stops
     SKY_GRAD.length = 0
