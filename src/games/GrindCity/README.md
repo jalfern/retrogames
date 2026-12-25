@@ -17637,6 +17637,41 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 11 (2026-12-24/25, slot d — SQUADSCOUT #10461: a full player
+session against the frozen five-clip set, Jon's words on #7803 and the ART.md
+bar: cold attract, a 75 s real-keys desktop run, both phone legs with trusted
+touch at 390x844 + 844x390; zero page errors on every leg):
+
+- **SHIPPED (#10936, this slice): the boundary corner no longer kills the
+  run — the clamp holds, the tell speaks, the lens stays in the park.** Ride
+  the plaza's perimeter into the clamp corner and the board used to pin: both
+  clamps held every tick, the meter read cruise (8.25 m/s after 13.5 s of no
+  motion) while the chase lens trailed OUT into the curb/building ring — a grey
+  blur for as long as the pin lasted (55 s of a 75 s scout run), nothing on
+  screen saying "you are at the edge". The fix is cabinet-side, because the pin
+  itself is settled law: the #8161 frozen witness HOLDS the edge (the clamp is
+  how it rides) and #8520's CRUISE_MIN lifts every grounded board back to
+  cruise each tick — a sim-side response at the clamp moved 30 pinned routes
+  (measured: 30 grindcheck pins red with a deflect, ALL GREEN without), so the
+  sim stays byte-identical and the honesty lives where the pin was invisible:
+  (1) a pin detector — a grounded board frozen in place for 0.8 s of world
+  time lights the "THE EDGE — STEER OFF" chip (`data-q="edge-tell"`, the
+  one read the 55 s pin lacked); (2) the lens takes the sim's own park box
+  (`parkBoxOf`, new export), one-sided and inward (`CAM_BOX_MARGIN` 2 m), so
+  #4316's "camera never leaves the park" law ends at the corner too. Measured
+  after: the board holds the corner at a true cruise meter (0.000 m drift at
+  (-48, 48), speed 8.44 — the laws hold), the chip lights within the pin, lens
+  out-of-box samples 0/5, a 1 s steer still frees him (5.51 m). `edgecheck`
+  5/5, prove-red 3/5 (chip threshold + box broken by hand).
+- **LOGGED not filed: the first gap pays a huge line with no input.** Both
+  legs banked +6000 inside the first 7 s of the run — the portrait leg with
+  ZERO input (drop-in coast over the trench), the desktop leg with one ollie
+  tap — msg "+1000 x2 GAP 1-TRICK LINE". RUN 01's score goal is 1200, so a
+  no-input coast clears the goal before the player has done anything; the
+  tricks-and-combos bar (every clip's counter climbs from performed tricks)
+  is the trace. Left to the director: a scoring-economy change moves pinned
+  hashes and the tuned till, and a scout does not manufacture it.
+
 Scout round 10 (2026-12-24, slot d — SQUADSCOUT #10461 fix 1: a full player
 session against the frozen five-clip set and Jon's words on #7803: attract on
 the live autopilot, takeover on Space, a real-keys manual leg, the frozen win
@@ -17681,20 +17716,12 @@ trusted touch taps on the menu and the pad; zero page errors on every leg):
   landing with Revert stacks BOTH). The roof's quiet law stands: a word paid
   WHILE RIDING the roof stays quiet, ROOF GRIND! owns the moment (in the stack
   now).
-- **OPEN: the plaza's mid-band is empty floor.** Between the furniture ring
+- ~~**OPEN: the plaza's mid-band is empty floor.** Between the furniture ring
   (rails, planters, kiosks, lamps) and the skyline ring the band is bare
-  concrete to the horizon (ticks 14/700/1009). The fifth clip is the bar for
-  exactly that band — CLIPS.md: "what fills the space between the park and the
-  horizon" — and fills it with the street continuing: parallel curb/ledge
-  lines, parked and moving cars, a tram crossing behind, shopfronts and piers
-  at the line's edge, pedestrians walking and standing near the line, all of
-  it moving between frames. Jon's word (2026-12-16): the environment and
-  surrounds are "making slow progress but can be faster". The four shipped
-  surrounds slices each moved a layer; this band is the layer none filled. The
-  fix should add street-life props placed IN the band (a parallel curb/ledge
-  line, clustered street objects), one moving landmark per park grade, and a
-  walker circuit crossing the band's near edge — original, code-drawn, no sim
-  rule change.
+  concrete to the horizon.~~ **SHIPPED — #10866 (7489730): the plaza's mid-band
+  wears street life.** Struck here per PLAN NEED 8 (the ship PR #10929 did not
+  carry the strike); scout round 11 did NOT re-file it — the band is a closed
+  look axis, not an open gap.
 
 Scout round 9 (2026-12-22, slot b — a full player session against the
 THPS PS2-era bar: attract cold load, a desktop real-keys run (kick-push
