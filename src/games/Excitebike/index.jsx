@@ -466,17 +466,38 @@ const ExcitebikeGame = () => {
                     ctx.fillRect(cx - w, cy + dy, w * 2, 1)
                 }
             }
+            // corona: eight ray stubs seated on the pixel grid — axis and
+            // diagonal, chunky 2x2 blocks on two rings — so the sun speaks
+            // the frame's blocky language instead of scattering noise (#11087).
             ctx.fillStyle = '#ffedb0'
             ctx.globalAlpha = 0.7
-            for (let a = 0; a < 34; a++) {
-                const ang = a * 2.39996
-                const rr = 19 + (a % 6) * 2.4
-                ctx.fillRect(Math.round(sunX + Math.cos(ang) * rr), Math.round(sunY + Math.sin(ang) * rr * 0.78), 2, 1)
+            for (let k = 0; k < 8; k++) {
+                const ang = k * Math.PI / 4
+                const rr = k % 2 ? 22 : 19
+                const px = Math.round(sunX + Math.cos(ang) * rr)
+                const py = Math.round(sunY + Math.sin(ang) * rr * 0.8)
+                ctx.fillRect(px - 1, py - 1, 2, 2)
             }
             ctx.globalAlpha = 1
+            // stepped bands with dithered seams — the hills' cartridge-shade
+            // law applied to the sun: hard flat rings read as a sticker.
             ctx.fillStyle = '#ffcf5a'; disc(sunX, sunY, sunR)
             ctx.fillStyle = '#ffe08a'; disc(sunX, sunY, 11)
+            ctx.fillStyle = '#ffcf5a'
+            for (let dy = -13; dy <= 13; dy++) {
+                for (let dx = -13; dx <= 13; dx++) {
+                    const d2 = dx * dx + dy * dy
+                    if (d2 > 121 && d2 <= 169 && ((dx + dy) & 1) === 0) ctx.fillRect(sunX + dx, sunY + dy, 1, 1)
+                }
+            }
             ctx.fillStyle = '#fff3c0'; disc(sunX, sunY, 6)
+            ctx.fillStyle = '#ffe08a'
+            for (let dy = -8; dy <= 8; dy++) {
+                for (let dx = -8; dx <= 8; dx++) {
+                    const d2 = dx * dx + dy * dy
+                    if (d2 > 36 && d2 <= 64 && ((dx + dy) & 1) === 0) ctx.fillRect(sunX + dx, sunY + dy, 1, 1)
+                }
+            }
             // static pixel clouds, slow-parallax with the far hills — chunky
             // enough to read as cloud, with a pale belly shading underneath
             for (let ci = 0; ci < 4; ci++) {
