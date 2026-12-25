@@ -917,6 +917,119 @@ await page.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
         `screen=${st.screen} ${st.w}x${st.h} mines=${st.totalMines}`)
 }
 
+console.log('\nFLAG MODE — F2 arms a flags-only pass: the dig verb claims, the cursor says so (#10944)')
+await page.goto(URL, { waitUntil: 'load' })
+await page.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
+{
+    // F2 is chrome-proof (KEY_SET) and verb-less outside play: on the marquee
+    // it rides the shell's "any key starts" rule, but arms nothing — a fresh
+    // field always begins in dig mode.
+    await page.keyboard.press('F2')
+    await wait(250)
+    const onMarquee = await probe()
+    r.check('F2 on the marquee is just another start key — it arms nothing',
+        onMarquee.screen === 'play' && onMarquee.flagMode === false,
+        `screen=${onMarquee.screen} flagMode=${onMarquee.flagMode}`)
+
+    await page.evaluate((sd) => window.__sweepTest.start(0, sd), seed)
+    await wait(120)
+    await plantHere()
+    const st = await probe()
+    r.check('flag mode starts disarmed on a fresh field', st.flagMode === false && st.planted === true,
+        `flagMode=${st.flagMode} planted=${st.planted}`)
+
+    // A covered cell to claim: the first index the opened region never reached.
+    const target = await page.evaluate(() => {
+        const p = window.__sweepTest.probe()
+        const open = new Set(window.__sweepTest.openCells())
+        for (let i = 0; i < p.w * p.h; i++) if (!open.has(i)) return { x: i % p.w, y: (i / p.w) | 0, i }
+        return null
+    })
+    r.check('a covered cell exists to claim', !!target, target ? `at ${target.x},${target.y}` : 'board fully open?!')
+    const walkTo = async (tx, ty) => {
+        const p = await probe()
+        const dx = tx - p.cursor.x, dy = ty - p.cursor.y
+        for (let k = 0; k < Math.abs(dx); k++) await page.keyboard.press(dx > 0 ? 'ArrowRight' : 'ArrowLeft')
+        for (let k = 0; k < Math.abs(dy); k++) await page.keyboard.press(dy > 0 ? 'ArrowDown' : 'ArrowUp')
+    }
+    await walkTo(target.x, target.y)
+
+    // The cursor names the verb. It blinks (mode colour / white every 8 sim
+    // ticks), so sample across ~5 blink periods and classify by hue: amber
+    // #ffd23e (R255 G210 B62) digs, flag red #ff5d6c (R255 G93 B108) claims;
+    // white is neutral in both legs. The band sits inside the 2px stroke on
+    // the cursor cell's own top edge — no neighbour, no mark, no clue ink.
+    const sampleCursor = () => page.evaluate(() => {
+        const cv = document.querySelector('canvas[data-sweep-stage]')
+        const g = cv.getContext('2d')
+        const p = window.__sweepTest.probe()
+        const c = cv.width / p.w
+        const d = g.getImageData(Math.round(p.cursor.x * c + c / 2 - 2), Math.round(p.cursor.y * c + 1), 5, 1).data
+        const px = []
+        for (let j = 0; j < d.length; j += 4) px.push([d[j], d[j + 1], d[j + 2]])
+        return px
+    })
+    const collect = async (n) => {
+        const seen = []
+        for (let k = 0; k < n; k++) { seen.push(...(await sampleCursor())); await wait(60) }
+        return seen
+    }
+    const isFlagRed = ([R, G, B]) => R >= 200 && G <= 150 && B >= 60 && B <= 170
+    const isAmber = ([R, G, B]) => R >= 200 && G >= 170 && B <= 140
+
+    const digInk = await collect(12)
+    r.check('the disarmed cursor blinks amber — it digs',
+        digInk.some(isAmber) && !digInk.some(isFlagRed),
+        `samples=${digInk.length} amber=${digInk.some(isAmber)} flagRed=${digInk.some(isFlagRed)}`)
+
+    await page.keyboard.press('F2')
+    await wait(150)
+    const armed = await probe()
+    r.check('a real F2 arms flag mode', armed.flagMode === true, `flagMode=${armed.flagMode}`)
+    const flagInk = await collect(12)
+    r.check('the armed cursor blinks flag red — it claims, and never amber',
+        flagInk.some(isFlagRed) && !flagInk.some(isAmber),
+        `samples=${flagInk.length} flagRed=${flagInk.some(isFlagRed)} amber=${flagInk.some(isAmber)}`)
+
+    // The verb reroutes: Space at the cursor flags instead of digging.
+    await page.keyboard.press('Space')
+    await wait(150)
+    const claimed = await probe()
+    const cells = await page.evaluate(() => window.__sweepTest.flagCells())
+    r.check('in flag mode Space claims the cursor cell — flags grow, nothing opens',
+        cells.includes(target.i) && claimed.opened === st.opened && claimed.flags === st.flags + 1,
+        `flagged=${cells.includes(target.i)} opened=${claimed.opened}/${st.opened} flags=${claimed.flags}/${st.flags + 1}`)
+
+    // The original's three-state cycle rides the same verb: flag -> "?" -> empty.
+    await page.keyboard.press('Space')
+    await wait(150)
+    const parked = await probe()
+    r.check('Space again parks the "?" memo — the claim lifts, the counter never moved',
+        parked.marksQ === 1 && parked.flags === st.flags, `marksQ=${parked.marksQ} flags=${parked.flags}/${st.flags}`)
+    await page.keyboard.press('Space')
+    await wait(150)
+    const cleared = await probe()
+    r.check('Space a third time clears the cell back to empty',
+        cleared.marksQ === 0 && cleared.flags === st.flags, `marksQ=${cleared.marksQ} flags=${cleared.flags}`)
+
+    // Disarm, and the dig verb is the dig verb again — on a gate-certified
+    // safe cell (nextSafe is the referee's own plan), so the board survives.
+    await page.keyboard.press('F2')
+    await wait(150)
+    const disarmed = await probe()
+    r.check('F2 again disarms — the field is back to digging', disarmed.flagMode === false, `flagMode=${disarmed.flagMode}`)
+    const safe = await page.evaluate(() => window.__sweepTest.nextSafe())
+    r.check('the referee still names a safe cell to dig', !!safe, safe ? `at ${safe.x},${safe.y}` : 'no plan?!')
+    if (safe) {
+        await walkTo(safe.x, safe.y)
+        await page.keyboard.press('Space')
+        await wait(300)
+        const dug = await probe()
+        r.check('with the mode off, Space digs again — the opened count grows',
+            dug.opened > disarmed.opened, `opened=${dug.opened}/${disarmed.opened}`)
+    }
+}
+
 if (errors.length) r.check('no page errors during play', false, errors.slice(0, 4).join(' | '))
 else r.check('no page errors during play', true)
 
