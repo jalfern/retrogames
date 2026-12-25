@@ -134,6 +134,23 @@ function enterRoom(s, id, spawnC, spawnR, dir, kind = 'wipe') {
     if (id === 'D2') s.events.push({ e: 'bossroom' })
 }
 
+// Death does not end the quest: the original wakes Link at the first house
+// with the sword, rupees, bombs and every persistent flag intact. The old
+// path (end='dead' -> GAME OVER -> attract -> makeGame) wiped the whole run
+// — scout round 1 (#11212) measured it: hearts 6, rupees 0, bombs 0,
+// swordTaken false after a restart. wakeAtHome keeps purse + flags, refills
+// hearts, and rebuilds the START cast like any other room entry. The
+// gameover screen in index.jsx is now unreachable by design; it stays put
+// until a polish pass decides its fate.
+function wakeAtHome(s) {
+    s.hearts = s.maxHearts
+    s.inv = CFG.iframe * 2
+    s.kx = 0
+    s.dieT = 0
+    enterRoom(s, '1,1', 7, 5, 'up')
+    s.events.push({ e: 'wake' })
+}
+
 const startWipe = (s, to, c, r, dir, kind = 'wipe') => {
     s.trans = { t: 0, kind, to, c, r, dir }
     s.events.push({ e: kind === 'cave' ? 'caveOut' : 'wipe' })
@@ -222,7 +239,7 @@ export function step(s, inp) {
 
     if (s.dieT > 0) {
         s.dieT--
-        if (s.dieT === 0) s.end = 'dead'
+        if (s.dieT === 0) wakeAtHome(s)
         return drain(s)
     }
     if (s.end) return drain(s)

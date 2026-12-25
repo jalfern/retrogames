@@ -155,15 +155,18 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     ok(/footer:\s*'none'/.test(block), "zelda footer over the canvas bottom band: entry must set footer: 'none' (drops the JALFERN.COM watermark + label off the playfield)")
 }
 
-// ---- 7. death is survivable (respawn contract) -----------------------------
+// ---- 7. death wakes Link at the first house, quest intact (#11212) ---------
 {
     const s = makeGame()
+    s.flags.sword = s.flags.swordTaken = true
+    s.rupees = 5; s.bombs = 3
     s.hearts = 1; s.inv = 0
     const e = s.enemies.find((x) => x.type === 'octorok')
     if (e) { e.x = s.px; e.y = s.py; step(s, {}) }
     s.dieT = 2
     for (let i = 0; i < 200; i++) step(s, {})
-    ok(s.hearts <= 0 && s.dieT >= 0 && !s.scr.startsWith('D2'), 'death runs its animation, screen survives')
+    ok(s.scr === '1,1' && s.hearts === s.maxHearts && !s.end && s.flags.swordTaken && s.rupees === 5 && s.bombs === 3,
+        'death wakes at START with hearts refilled and sword/rupees/bombs kept')
 }
 
 // ---- 8. first-time player pass (#6946) --------------------------------------
