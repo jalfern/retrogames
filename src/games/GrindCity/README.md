@@ -135,6 +135,41 @@ the park and every trick name are ours.
   genre named in the brief (the frozen set's second-level bar) is the bar
   for feel and breadth, never a model sheet.
 
+## THE AMPHITHEATRE — the look (#10939, the tenth park's look page)
+
+- **What the player should remember seeing:** dusk at the city's open-air
+  theatre — five curved sandstone tiers rising around a low stage, the warm
+  sun raking down the tier faces from the west, the light masts already lit
+  against a violet sky, the crowd at the stage wings.
+- **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
+  The amphitheatre is one analytic height field like every park: the tiers
+  are concentric half-annular bands around the orchestra point — each 0.9 m
+  up, the crest's own step law laid out on arcs — and the stage is a crisp
+  box at the west end. Nothing is a prop the physics cannot read. It is the
+  only curved STEPPED ground in the game (the speedway's curve is a smooth
+  bank; the crest's steps are straight shelves).
+- **Palette and light:** the hour the city performs — dusk: a low warm sun
+  in the west (long raking light down the faces, the tier tops catching the
+  last of it), the sky's violet zenith over an amber horizon band, warm haze
+  closing the view, sandstone pour warm brown (a step warmer and browner
+  than the crest's morning cream and the speedway's bleached chalk), the
+  masts' heads lit warm against the cooling sky. It never wears the
+  speedway's bleached noon (the speedway's sun sits OVERHEAD in clear air;
+  the amphitheatre's sits LOW in warm haze), the crest's cool morning stone
+  or the plaza's gold (the sameness test, ART.md Rule 3).
+- **The one thing that gets real care:** the stage and its proscenium — the
+  jambs, the beam and the marquee the whole ground turns around; every line
+  ends over the stage rail.
+- **What it must not look like:** SSX (snow fields and wide fast lines — the
+  amphitheatre is a tight bowl under a dusk sky) and TIDAL RUSH (water and
+  sunset gloss — the amphitheatre's dusk is dry sandstone and lamplight, no
+  water glare). Within GRIND CITY it never wears the crest's stone as its
+  tiers — the amphitheatre's sandstone is warmer, and the tiers are arcs,
+  not shelves.
+- **Ours:** the bowl, the stage and the rail are our own amphitheatre. The
+  genre named in the brief (the frozen set's second-level bar) is the bar
+  for feel and breadth, never a model sheet.
+
 ## THE ROAD WEARS ITS OWN (#10512 — the look axis: the ring road's band furniture rides the shelf, lane b)
 
 The ring road's band wore nothing but paint between its two travel lanes: no

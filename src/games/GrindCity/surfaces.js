@@ -25,7 +25,7 @@
 // so a district's palette tints the texture's own speckle and joints with
 // it: brick reads brick, not red concrete.
 
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, SPEEDWAY_LOOK, COMMONS_WALKERS } from './ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, SPEEDWAY_LOOK, AMPH_LOOK, COMMONS_WALKERS } from './ambience.js'
 import {
     RAILS, railClosest,
     SPOT, LEDGE_Y, LEDGE4, SHELF3, DECK5, CURB5, BANK2, BERM4, MOUND5, RAMP5,
@@ -55,13 +55,16 @@ const ss = (a, b, x) => {
 // yards seam (#8858) takes the yards' pour the same way — the seam vertex at
 // x = 288 stands on ballast, never on the terminal's terrazzo — and the crest
 // seam (#10853) the same again: the seam vertex at x = 336 stands on the
-// hillside's street stone, never on the yards' ballast — and the speedway
+// hillside's street stone, never on the yards' ballast — the speedway
 // seam (#10921) the same once more: the seam vertex at x = 384 stands on the
-// oval's chalk, never on the crest's street stone. West of the East
-// District, beyond the footprints' z bounds, or past the speedway's east edge
-// is the plaza's own ground — the default language, byte-identical to what it
-// was before.
+// oval's chalk, never on the crest's street stone — and the amphitheatre
+// seam (#10939) the same again: the seam vertex at x = 432 stands on the
+// theatre's sandstone, never on the oval's chalk. West of the East
+// District, beyond the footprints' z bounds, or past the amphitheatre's east
+// edge is the plaza's own ground — the default language, byte-identical to
+// what it was before.
 export function districtAt(x, z) {
+    if (x >= AMPH_LOOK.footprint.x0 && x < AMPH_LOOK.footprint.x1 && z > AMPH_LOOK.footprint.z0 && z < AMPH_LOOK.footprint.z1) return 'amphitheatre'
     if (x >= SPEEDWAY_LOOK.footprint.x0 && x < SPEEDWAY_LOOK.footprint.x1 && z > SPEEDWAY_LOOK.footprint.z0 && z < SPEEDWAY_LOOK.footprint.z1) return 'speedway'
     if (x >= CREST_LOOK.footprint.x0 && x < CREST_LOOK.footprint.x1 && z > CREST_LOOK.footprint.z0 && z < CREST_LOOK.footprint.z1) return 'crest'
     if (x >= YARDS_LOOK.footprint.x0 && x < YARDS_LOOK.footprint.x1 && z > YARDS_LOOK.footprint.z0 && z < YARDS_LOOK.footprint.z1) return 'yards'
@@ -273,6 +276,32 @@ function speedLaw(x, z, rgb) {
     if (agg < 0.1) { const a = (0.1 - agg) * 1.0; rgb.r *= 1 - a * 0.06; rgb.g *= 1 - a * 0.06; rgb.b *= 1 - a * 0.05 }
 }
 
+// ── AMPHITHEATRE — the theatre's sandstone at dusk (#10939) ──────────────
+// The amphitheatre's ground is not the speedway's chalk and not the crest's
+// stone: it is the theatre's own sandstone — warm, dry, catching the last
+// of the low sun. No expansion joints on the tier tops (each crescent is one
+// continuous pour around the bowl) and no wear paint (the theatre has no
+// court): the law is the cell-scale weathering the dusk leaves on sandstone
+// — a hair warm where the low west sun strikes (the lamplit cells), a hair
+// cool where the bowl holds its own shade — plus the dust's speckle, the
+// haze's hang reading warm where it settles. Cell-scale only (≥ 2.4 m), the
+// grid law's own bar; the rims' crisp crests read through park10ShadeAt's
+// curvature, never through the palette.
+function amphLaw(x, z, rgb) {
+    // the dusk weathering — one cell per 2.4 m: the low sun's strike and the
+    // bowl's shade, deterministic from the ground hash
+    const cell = h2(Math.round(x / 2.4) + 349, Math.round(z / 2.4) - 181)
+    const k = 0.95 + cell * 0.10
+    rgb.r *= k; rgb.g *= k * 0.99; rgb.b *= k * 0.97   // cool a hair in the shade cells
+    // the strike cells push warm — the dusk's own signature: the brightest
+    // cells read lamplit sandstone, not merely bright
+    if (cell > 0.72) { const a = (cell - 0.72) * 0.9; rgb.r += a * 0.08; rgb.g += a * 0.05; rgb.b += a * 0.02 }
+    // the dust speckle — the haze's hang, warm where it settles
+    const agg = h2(Math.round(x * 1.3) + 73, Math.round(z * 1.3) + 41)
+    if (agg > 0.82) { const a = (agg - 0.82) * 1.1; rgb.r += a * 0.07; rgb.g += a * 0.05; rgb.b += a * 0.02 }
+    if (agg < 0.1) { const a = (0.1 - agg) * 1.0; rgb.r *= 1 - a * 0.06; rgb.g *= 1 - a * 0.06; rgb.b *= 1 - a * 0.05 }
+}
+
 // ── the transition stain (#8840 item 2) — every district, terminal never ─
 // The arc under a coping's crest is the one every landing walks: the
 // transition face (sloped ground within reach of a coping, below its
@@ -433,6 +462,7 @@ export function surfaceLaw(x, z, y, slope, rgb) {
     else if (key === 'lot') lotLaw(x, z, rgb)
     else if (key === 'crest') crestLaw(x, z, rgb)
     else if (key === 'speedway') speedLaw(x, z, rgb)
+    else if (key === 'amphitheatre') amphLaw(x, z, rgb)
     featureLaw(x, z, y, slope, rgb)
     transitionStain(x, z, y, slope, rgb)
     return rgb
@@ -463,6 +493,7 @@ export const STEEL_FINISH = {
     yards:    { bar: { color: 0x7d4a38, roughness: 0.62, metalness: 0.22 }, coping: { color: 0x6e4232, roughness: 0.66, metalness: 0.18 }, cap: 0xe89a3c },
     crest:    { bar: { color: 0x8a9298, roughness: 0.42, metalness: 0.60 }, coping: { color: 0x79828a, roughness: 0.46, metalness: 0.55 }, cap: 0xcfd6d2 },
     speedway: { bar: { color: 0xd9d5c7, roughness: 0.58, metalness: 0.18 }, coping: { color: 0xc7c3b3, roughness: 0.60, metalness: 0.15 }, cap: 0x9fc8bc },
+    amphitheatre: { bar: { color: 0xa8703c, roughness: 0.48, metalness: 0.42 }, coping: { color: 0x96622f, roughness: 0.52, metalness: 0.38 }, cap: 0xd98a6a },
 }
 
 // steelFor — the finish table's entry for a rail: its district's bar/coping

@@ -4,10 +4,10 @@
 
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
-import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7, CAPS8, STOOPS8, RING9 } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7, CAPS8, STOOPS8, RING9, ARC10 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { LINE_AHEAD_MAX } from './sim.js' // #10530 item 4 — the chain law's own cap; its own line so the slice-149 pin's braces stand (the #6045 shape)
-import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, AMPH_LOOK, AMPH_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -281,6 +281,24 @@ function concreteColor(x, z, y, out, worn) {
         r *= 0.95 + sn * 0.11; gr *= 0.95 + sn * 0.10; b *= 0.94 + sn * 0.09
         if (sn > 0.76) { const k = 1 - (sn - 0.76) * 0.45; r *= k; gr *= k; b *= k }   // the ring's shade
         if (sn < 0.18) { r *= 1.04; gr *= 1.04; b *= 1.03 }                             // the sun's strike
+    }
+    // #10939 — THE AMPHITHEATRE pours the theatre's own ground: sandstone
+    // keyed off AMPH_LOOK.footprint (mirrors PARK10) so the look follows the
+    // ground east of the speedway — the seam vertex at x = 432 takes the
+    // theatre's pour (the speedway's own branch stops strictly below it).
+    // One tone of dry sandstone: the tiers are the theatre's own stone, and
+    // the mottle is dusk weathering — a hair warm where the low west sun
+    // strikes (the lamplit cells), a hair cool where the bowl holds its own
+    // shade — the same n2 the other pours use. Sets the BASE only: the
+    // depth/slope/mottle laws still ride on top, so the tiers darken cool
+    // through the y law below, like every pour.
+    if (x >= AMPH_LOOK.footprint.x0 && x < AMPH_LOOK.footprint.x1 && z > AMPH_LOOK.footprint.z0 && z < AMPH_LOOK.footprint.z1) {
+        r = AMPH_LOOK.concrete.r; gr = AMPH_LOOK.concrete.g; b = AMPH_LOOK.concrete.b
+        // the dusk mottle — warm strike / cool shade, the theatre's own grain
+        const an = n2(Math.round(x * 0.8) + 251, Math.round(z * 0.8) - 57)
+        r *= 0.95 + an * 0.11; gr *= 0.95 + an * 0.10; b *= 0.94 + an * 0.09
+        if (an > 0.76) { const k = 1 - (an - 0.76) * 0.45; r *= k; gr *= k * 0.98; b *= k * 0.94 }   // the bowl's shade
+        if (an < 0.18) { r *= 1.04; gr *= 1.03; b *= 1.02 }                             // the dusk strike
     }
     // #8840 — THE SKATE SURFACES: the district's own ground language rides
     // this vertex palette (surfaces.js, the law module — pure, deterministic,
@@ -1969,11 +1987,11 @@ export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the do
 // by rayAt at the repro camera: VOID — no geometry within 300 m, while every
 // other district's open face wore pale sky because it sits inside 260). R must
 // stand east of the shelf's farthest ride point plus the chase rig's margin
-// (MESH_EAST 432 + 8 = 440 — #10921 grew the shelf east to the speedway):
+// (MESH_EAST 480 + 8 = 488 — #10939 grew the shelf east to the amphitheatre):
 // every park's open faces then meet the dome — a ray from inside a sphere
 // always does — and the sky the hall wears is the house's own gradient, not
 // the void.
-export const SKY_DOME_R = 448
+export const SKY_DOME_R = 496
 // #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
 // applyLookGrade can repaint the dome in place, and the scene's shipped
 // (plaza) state is captured once as the restore baseline.
@@ -2153,6 +2171,9 @@ export function lookKeyForStage(stage) {
     // #10921 — the speedway's stage declares 'the-speedway' and grades as the
     // speedway: one lookup per park, the plaza stays the floor.
     if (stage.park === SPEEDWAY_LOOK.parkKey) return SPEEDWAY_LOOK.key
+    // #10939 — the amphitheatre's stage declares 'the-amphitheatre' and grades
+    // as the amphitheatre: one lookup per park, the plaza stays the floor.
+    if (stage.park === AMPH_LOOK.parkKey) return AMPH_LOOK.key
     return 'plaza'
 }
 
@@ -2185,7 +2206,7 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
     // #8727 — the grade registry grows a fourth key: east keeps its harbour
     // haze, quarry the pit's golden hour, commons the green's early morning,
     // anything else is the plaza's baseline by definition.
-    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : key === 'terminal' ? TERMINAL_LOOK : key === 'yards' ? YARDS_LOOK : key === 'crest' ? CREST_LOOK : key === 'speedway' ? SPEEDWAY_LOOK : null
+    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : key === 'terminal' ? TERMINAL_LOOK : key === 'yards' ? YARDS_LOOK : key === 'crest' ? CREST_LOOK : key === 'speedway' ? SPEEDWAY_LOOK : key === 'amphitheatre' ? AMPH_LOOK : null
     // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
     const stops = look ? look.sky : LOOK_BASELINE.stops
     SKY_GRAD.length = 0
@@ -6879,6 +6900,100 @@ export function buildCity(scene) {
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         }
+    }
+    // ── #10939 — THE AMPHITHEATRE'S FURNITURE AT DUSK: the light masts ring
+    // the bowl (LIT — the heads warm against the cooling sky, the one kit in
+    // the game whose lamps glow: the theatre's hour), the entry banners flank
+    // the stage's corners, and the ground's own crowd waits at the stage
+    // wings. Anchors ambience.js seats on the apron's flats (park10Height 0
+    // at every anchor) clear of every ridden surface — the tiers, the stage,
+    // the stage rail and its run-out, and the seat. Presentation only: the
+    // sim never sees any of it (ambience.js is data, not law).
+    {
+        const mastMat = new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.6, metalness: 0.45 })
+        const litHeadMat = new THREE.MeshStandardMaterial({ color: 0x3a3228, roughness: 0.4, metalness: 0.3, emissive: 0xffb066, emissiveIntensity: 1.6 })
+        const bannerMat = new THREE.MeshStandardMaterial({ color: 0xc8b8a0, roughness: 0.85, metalness: 0.05 })
+        const bannerMat2 = new THREE.MeshStandardMaterial({ color: 0xa87860, roughness: 0.85, metalness: 0.05 })
+        for (const c of AMPH_KIT) {
+            const grp = new THREE.Group()
+            grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
+            grp.rotation.y = c.ry
+            grp.scale.setScalar(c.s)
+            if (c.kind === 'lamp') {
+                // the light mast — base, pole, head bank; LIT at dusk (the
+                // emissive heads are the theatre's hour — every other park's
+                // masts are structure, this one is light)
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.16, 8), mastMat)
+                base.position.y = 0.08
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.4, 6), mastMat)
+                pole.position.y = 2.8
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.4), litHeadMat)
+                head.position.set(0, 5.5, 0.12)
+                grp.add(base, pole, head)
+            } else if (c.kind === 'sign') {
+                // the entry banner — post + the theatre's own banner boards
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.4, 0.1), mastMat)
+                post.position.y = 1.2
+                const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 1.8), c.hue ? bannerMat : bannerMat2)
+                b1.position.set(0, 1.9, 0.6)
+                const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 1.2), bannerMat)
+                b2.position.set(0, 1.45, 0.4)
+                grp.add(post, b1, b2)
+            } else {
+                // the spectators — the crowd at the stage wings, the house's
+                // jointed rig (#7800) in a waiting stance (#9140's idiom):
+                // weight on one leg, head turned toward the stage
+                const fig = buildFigure(c.look)
+                fig.thighL.rotation.x = -0.08
+                fig.kneeL.rotation.x = 0.14
+                fig.torso.rotation.z = 0.04
+                fig.head.rotation.y = -0.3
+                grp.add(fig.g)
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
+        }
+    }
+    // ── #10939 — THE AMPHITHEATRE'S STAGE AND PROSCENIUM: the one structure
+    // the whole ground turns around — the look page's "one thing that gets
+    // real care". Two sandstone jambs stand beside the stage's own wings
+    // (z ±11.5 — clear of the stage's z fades, which end at ±10.6), the beam
+    // spans them over the boards, and the marquee rides the beam's face —
+    // warm-lit, facing the bowl every line climbs toward. The stage (park.js's
+    // box) and the stage rail (its steel) are the ground; this is their
+    // architecture. Presentation only: the sim never sees it (the jambs stand
+    // on the apron's flats, the beam far above the body line — the house's
+    // furniture law). Seated through groundHeightAt — the same seam law the
+    // mesh rides.
+    {
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8a7360, roughness: 0.75, metalness: 0.08 })
+        const steelMat = new THREE.MeshStandardMaterial({ color: 0x3a342e, roughness: 0.55, metalness: 0.45 })
+        const boardMat = new THREE.MeshStandardMaterial({ color: 0x241e1a, roughness: 0.6, metalness: 0.15 })
+        const stripMat = new THREE.MeshBasicMaterial({ color: 0xffc27a })
+        const gy = groundHeightAt(437, 11.5)   // the apron's flat — 0
+        // the jambs — sandstone posts beside the stage's wings, steel caps
+        for (const sz of [-1, 1]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.0, 0.6), stoneMat)
+            post.position.set(437, gy + 2.5, sz * 11.5)
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.8), steelMat)
+            cap.position.set(437, gy + 5.1, sz * 11.5)
+            post.castShadow = cap.castShadow = true
+            post.receiveShadow = cap.receiveShadow = true
+            g.add(post, cap)
+        }
+        // the beam — spans the jambs over the boards
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 23.6), stoneMat)
+        beam.position.set(437, gy + 4.9, 0)
+        beam.castShadow = true
+        g.add(beam)
+        // the marquee — the theatre's own sign on the beam's east face (the
+        // bowl side): a dark board with the warm strip row, lit against the
+        // dusk — every line climbs toward it
+        const board = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.3, 3.2), boardMat)
+        board.position.set(437.28, gy + 3.9, 0)
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.4, 2.8), stripMat)
+        strip.position.set(437.4, gy + 3.9, 0)
+        g.add(board, strip)
     }
     // ── #9256 — THE STACKS WEAR THEIR OWN CORRUGATION: the look page's
     // promise drawn (the #8858 remaining bar: "painted-steel corrugation").

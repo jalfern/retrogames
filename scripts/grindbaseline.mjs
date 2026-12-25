@@ -208,6 +208,19 @@ const RUNS = [
     // run shows is the park itself — the STAGE 15 chip and the card's own tour
     // ride the HUD. ?stage=15 seats the rung on the harness reset (index.jsx).
     { id: 'speedway', feature: 'THE SPEEDWAY — the ladder\'s ninth park, the banked oval', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 15 },
+    // #10939 — THE AMPHITHEATRE: the ladder's tenth park's own run (the breadth
+    // law — one run in every level; the capstone card's ground). The pads are
+    // open-loop v5's flat cruise; the mark window seats on the measured span
+    // (the #9233 idiom, measured headless on the coast sim at seed 7): the
+    // south apron's roll 340-550 at 4.8-6.8 m/s across the theatre's own flat
+    // (south of the stage rail's ends), then the tail crosses the seam column
+    // west at ~570 into the speedway's approach — the city is one continuous
+    // field, so the tail rides the seam's own pour, measured and described
+    // rather than left out (the yards entry's own honesty precedent); zero
+    // tumbles across the 760. What the run shows is the park itself — the
+    // STAGE 16 chip and the card's own tour ride the HUD. ?stage=16 seats the
+    // rung on the harness reset (index.jsx).
+    { id: 'amphitheatre', feature: 'THE AMPHITHEATRE — the ladder\'s tenth park, the stepped bowl', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 16 },
     // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
     // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
     // the DARE hunt's own approach and deck-gate press (@11, a + right one

@@ -1727,7 +1727,63 @@ export const SPEEDWAY_RAILS = [
     { id: 'paling', ax: 385, ay: 0.7, az: -16, bx: 385, by: 0.7, bz: 16, kind: 'rail' },
 ]
 
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS]
+// #10939 — THE AMPHITHEATRE: the tenth park, east of the speedway. The
+// speedway's edge (432) is the seam; its pour ends by 430.2 and the apron's
+// flat runs to the seam column, so the parks are continuous by construction —
+// the same law every prior park rode. The amphitheatre is the city's
+// open-air theatre: five curved tiers rising around a low stage — the only
+// curved STEPPED ground in the game (the speedway's curve is a smooth bank,
+// the crest's steps are straight shelves). The bowl IS the line — drop on
+// the apron, pop the tiers east on the crest's own 0.9 steps laid out on
+// arcs, chain the reverts down the rounded faces, launch the top rim, and
+// close on THE STAGE RAIL (STAGE_RAILS, appended LAST so every stored
+// grind.ri index rides untouched): 28 m on the apron's flat, 0.7 over the
+// house law exact — the steel every line ends over.
+export const PARK10 = {
+    key: 'the-amphitheatre',
+    name: 'THE AMPHITHEATRE',
+    x0: 432, x1: 480, z0: -48, z1: 48,
+}
+
+// THE ORCHESTRA POINT: the tiers' centre — the bowl opens WEST, at the
+// diameter line (x = ARC10.x), toward the stage; the crescents wrap the
+// eastern half. The roll is the diameter line's own law: the tiers ramp up
+// from the flat over 3 m, so the bowl's ends are slopes, never walls (the
+// quarry benches' roll-on read).
+export const ARC10 = { x: 446, z: 0, r0: 6, roll: 3 }
+
+// THE TIERS: the crescents' own numbers — five radial bands, each 4 m wide
+// on top, each 0.9 m up (the crest's step law on arcs): T1 the first step
+// off the apron, T5 the top rim — its outer face (d 26..26.6, 4.5 m down the
+// smoothstep) is the launch. Every bound holds inside the park: the tiers'
+// reach is x 446..472.6, z ±26.6 — the seam column (432) and the world's
+// edges stay flat 0, continuous by construction. The shared radii compose
+// through max(): the upper tier wins each junction the way the terrace
+// chain's caps did.
+export const TIERS10 = [
+    { r0: 6, r1: 10, h: 0.9 },    // T1 — the first step off the apron
+    { r0: 10, r1: 14, h: 1.8 },   // T2
+    { r0: 14, r1: 18, h: 2.7 },   // T3
+    { r0: 18, r1: 22, h: 3.6 },   // T4
+    { r0: 22, r1: 26, h: 4.5 },   // T5 — the top rim, the city's view
+]
+
+// THE STAGE: the theatre's own box at the west end — a crisp 0.9 over the
+// apron's flat (the footings' law, the stoops' own read): pop onto it, stall
+// its lip, and the stage rail waits 2 m east of its face — the pop-off and
+// the steel are one line.
+export const STAGE10 = { x0: 434, x1: 440, z0: -10, z1: 10, h: 0.9 }
+
+// THE STAGE RAIL: the apron's steel — 28 m on the strictly flat apron (x =
+// 442 stands west of the tiers' reach and east of the stage's fade: the
+// ground under every sample is flat 0), 0.7 over (the house law, the paling's
+// own read). Appended LAST: every stored grind.ri index rides untouched (the
+// paling and cap-chain precedents, #10921/#10853).
+export const STAGE_RAILS = [
+    { id: 'stage-rail', ax: 442, ay: 0.7, az: -14, bx: 442, by: 0.7, bz: 14, kind: 'rail' },
+]
+
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
  *  a different park: the mezzanine's climb and slab, the bearing wall and
@@ -1972,6 +2028,65 @@ export function park9ShadeAt(x, z) {
         s += park9Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * park9Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
+/** The amphitheatre's surface height at (x, z). The same helper laws (band/
+ *  ss), a different park: the stage's crisp box at the west end, the tiers'
+ *  radial step bands on the bowl's eastern half — everything else flat
+ *  apron. Pure and deterministic like all ten fields; flat 0 at the seam
+ *  column (432), west of the stage's own fade and the tiers' reach. */
+export function park10Height(x, z) {
+    let h = 0
+    // The stage — the theatre's own box: the crisp 0.9 over the apron's flat
+    // (the footings' law, the stoops' own read): pop onto it, stall its lip.
+    if (x > STAGE10.x0 - 0.6 && x < STAGE10.x1 + 0.6 && z > STAGE10.z0 - 0.6 && z < STAGE10.z1 + 0.6) {
+        h = Math.max(h, STAGE10.h * band(x, STAGE10.x0 - 0.6, STAGE10.x0, STAGE10.x1, STAGE10.x1 + 0.6) *
+            band(z, STAGE10.z0 - 0.6, STAGE10.z0, STAGE10.z1, STAGE10.z1 + 0.6))
+    }
+    // The tiers — the crescents: each a radial band around the orchestra
+    // point on the bowl's eastern half (x ≥ ARC10.x), the crest's own 0.6 m
+    // step fades (the shared radii compose through max() the way the terrace
+    // chain's caps did — the upper tier wins each junction), and the roll-on
+    // law at the diameter line: the crescents ramp up from the flat over 3 m,
+    // so the bowl's ends are slopes, never walls. The top rim's outer face
+    // (d 26..26.6, 4.5 m down) is the launch.
+    if (x >= ARC10.x) {
+        const d = Math.hypot(x - ARC10.x, z - ARC10.z)
+        const roll = ss(ARC10.x, ARC10.x + ARC10.roll, x)
+        if (roll > 0) {
+            for (const t of TIERS10) {
+                if (d > t.r0 - 0.6 && d < t.r1 + 0.6) {
+                    h = Math.max(h, t.h * band(d, t.r0 - 0.6, t.r0, t.r1, t.r1 + 0.6) * roll)
+                }
+            }
+        }
+    }
+    return h
+}
+
+/** The amphitheatre's gradient — park9GradAt's central-difference law on
+ *  park10Height. */
+export function park10GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park10Height(x + e, z) - park10Height(x - e, z)) / (2 * e),
+        gz: (park10Height(x, z + e) - park10Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The amphitheatre's baked shading — park9ShadeAt's curvature law on
+ *  park10Height (VISUAL ONLY, the sim never sees it): the tiers age by their
+ *  own curvature, the rims' crests reading where the dusk sun pools on the
+ *  smoothstep's zero grade. */
+export function park10ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park10Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park10Height(x, z)) / 8
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
@@ -3110,37 +3225,37 @@ export const MESH_STEP = 0.8
 // are added only at the far east, and the seam column at PARK6.x1 still reads
 // park6Height (the terminal's desks and crown end by 284, flat 0 — the same
 // height the yards' ballast pours).
-// #10921 — THE SPEEDWAY extends the same law once more: MESH_EAST is the
-// WORLD's east edge (PARK9.x1), and the seam law gains its ninth field east
-// of PARK8.x1. Every column west keeps its node heights byte-identical:
-// columns are added only at the far east, and the seam column at PARK8.x1
-// still reads park8Height (the crest's stoops end by 382, flat 0 — the same
-// height the speedway's approach pours).
-export const MESH_EAST = PARK9.x1
+// #10939 — THE AMPHITHEATRE extends the same law once more: MESH_EAST is the
+// WORLD's east edge (PARK10.x1), and the seam law gains its tenth field east
+// of PARK9.x1. Every column west keeps its node heights byte-identical:
+// columns are added only at the far east, and the seam column at PARK9.x1
+// still reads park9Height (the speedway's pour ends by 430.2, flat 0 — the
+// same height the amphitheatre's apron pours).
+export const MESH_EAST = PARK10.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
  *  east of it, the quarry's east of the district's edge, the commons' east
  *  of the quarry's, the lot's east of the commons', the terminal's east of
  *  the lot's, the yards' east of the terminal's, the crest's east of the
- *  yards', the speedway's east of the crest's. Pure and deterministic like
- *  all nine fields. */
+ *  yards', the speedway's east of the crest's, the amphitheatre's east of
+ *  the speedway's. Pure and deterministic like all ten fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK9.x1 ? park10Height(x, z) : x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
  *  second, park3GradAt third, park4GradAt fourth, park5GradAt fifth,
  *  park6GradAt sixth, park7GradAt east, park8GradAt the crest's,
- *  park9GradAt the speedway's. */
+ *  park9GradAt the speedway's, park10GradAt the amphitheatre's. */
 export function groundGradAt(x, z) {
-    return x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK9.x1 ? park10GradAt(x, z) : x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
  *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt
  *  fourth, park5ShadeAt fifth, park6ShadeAt sixth, park7ShadeAt east,
- *  park8ShadeAt the crest's, park9ShadeAt the speedway's — the oval ages by
- *  its own curvature. */
+ *  park8ShadeAt the crest's, park9ShadeAt the speedway's, park10ShadeAt the
+ *  amphitheatre's — the bowl ages by its own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK9.x1 ? park10ShadeAt(x, z) : x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -3213,6 +3328,15 @@ export const CREST_SEAT = { x: 340, z: -34 }
 // byte-identical by construction.
 export const PARK9_BOUND = PARK9.x1
 export const PARK9_SEAT = { x: 404, z: -14 }
+// #10939 — THE AMPHITHEATRE's gate: its own east edge is its bound, and its
+// seat is the apron's own flat (444, 0 — the packed dust between the stage
+// rail and the first tier: x < ARC10.x, so no tier term reaches it, and east
+// of the stage's fade), facing +x the climb heading — the rider rolls east
+// off the apron and pops the first tier: the line starts with the bowl's
+// first step in the east. The speedway's seat never moves: byte-identical by
+// construction.
+export const PARK10_BOUND = PARK10.x1
+export const PARK10_SEAT = { x: 444, z: 0 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —
