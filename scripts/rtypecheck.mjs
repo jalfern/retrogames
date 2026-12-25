@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, CYST, CYST_SNAKE, WARSHIP, COMPILER, cystParts, cystRockEdge, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, startWarship, startCompiler, compilerY, snakeParts } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, CYST, CYST_SNAKE, WARSHIP, COMPILER, BELLMITE, cystParts, cystRockEdge, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, startWarship, startCompiler, compilerY, startBellmite, bellmitePos, bellmiteY, snakeParts } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -3980,12 +3980,17 @@ const hudClearRow = (src) => {
         g.schedule = scheduleFor(3, loop)
         g.camX = STAGE_END3 - 4
         g.ship.inv = 999999
-        for (let i = 0; i < 400 && !g.dobk; i++) { step(g, autopilot(g)); g.events.length = 0 }
+        for (let i = 0; i < 400 && !g.dobk && !g.bellmite; i++) { step(g, autopilot(g)); g.events.length = 0 }
         return g
     }
     const kill = (g) => { g.dobk.hp = 0; g.dobk.dyingT = 1 } // the cascade's last tick
     const cap = gateAt(RAMP.cap)
-    r.check("#7372 item 4: the cap's gate walks in — the last heart is on the field", !!cap.dobk, `dobk=${!!cap.dobk}`)
+    r.check("#7372 item 4: the cap's approach is guarded — the heart's guard is on the field, the heart still walks", !!cap.bellmite && !cap.dobk, `bellmite=${!!cap.bellmite} dobk=${!!cap.dobk}`)
+    // #11116 stage 4: the curtain's gate now stands BEHIND the guard — the
+    // honest stream falls it (or the cabinet's clock pays), and the road's
+    // chain plants the heart exactly as the gate's fall always did
+    for (let i = 0; i < 3800 && !cap.dobk; i++) { step(cap, autopilot(cap)); cap.events.length = 0 }
+    r.check("#7372 item 4: the cap's guard falls and the last heart walks in — the curtain's gate stands behind it", !!cap.dobk && !cap.bellmite, `dobk=${!!cap.dobk} bellmite=${!!cap.bellmite}`)
     kill(cap)
     for (let i = 0; i < 40 && cap.mode === 'play'; i++) { step(cap, {}); cap.events.length = 0 }
     r.check('the final heart stops — STAGE CLEAR rolls as always', cap.mode === 'clear' && cap.cleared, `mode=${cap.mode}`)
@@ -5111,8 +5116,11 @@ if (MUTANT) {
         },
         {
             name: 'cont-leak', // #7717: the fallen hearts ride back onto the reopened field
-            // #11116: the cave wall joined the null list — the anchor rides it
-            anchor: "    gs.p1 = null\n    gs.p2 = null\n    gs.dobk = null\n    gs.cyst = null\n    // both seats return whole",
+            // #11116: the cave wall joined the null list — the anchor rides it;
+            // stage 4: the guard joined it too, and the warship/compiler lines
+            // stages 2-3 inserted never followed the anchor here either — the
+            // plant must ride the whole list or --mutant dies at the gate
+            anchor: "    gs.p1 = null\n    gs.p2 = null\n    gs.dobk = null\n    gs.cyst = null\n    gs.warship = null // #11116 the gate resets with the continue\n    gs.compiler = null // #11116 the road's escalator resets with the continue\n    gs.bellmite = null // #11116 stage 4: the guard resets with the continue\n    // both seats return whole",
             plant: "    // MUTANT(cont-leak): the fallen hearts stay on the field\n    // both seats return whole",
             harm: async (mod) => {
                 const gs = mod.makeGame(1)
@@ -5297,6 +5305,10 @@ if (MUTANT) {
     // (one presence mix, loop 0 or not). The stream probe says the autopilot's
     // flight is byte-identical to origin/main at every pin tick — the only
     // shape difference is the compiler:null key; the marks moved with the hash.
+    // #11116 stage 4 re-recorded: Bellmite joined the hash the same way (one
+    // presence mix, cap or not). The stream probe says the autopilot's flight
+    // is byte-identical to origin/main at every pin tick — the only shape
+    // difference is the bellmite:null key; the marks moved with the hash.
     const gs = makeGame(1)
     const marks = {}
     while (gs.tick < 1500 && gs.mode === 'play') {
@@ -5305,8 +5317,8 @@ if (MUTANT) {
         if ([300, 600, 900, 1200, 1500].includes(gs.tick)) marks[gs.tick] = stateHash(gs)
     }
     r.check('#8493 the straight road is byte-identical — the fork leaks nothing into the pinned stream',
-        marks[300] === 3378947057 && marks[600] === 3160824996 && marks[900] === 706549587 &&
-        marks[1200] === 4023389806 && marks[1500] === 2616084925,
+        marks[300] === 4254340195 && marks[600] === 958649900 && marks[900] === 2664150953 &&
+        marks[1200] === 4068914986 && marks[1500] === 891163783,
         JSON.stringify(marks))
 }
 
@@ -6356,8 +6368,8 @@ if (MUTANT) {
         const src = readFileSync(SIM, 'utf8')
         const artSrc = readFileSync(ART, 'utf8')
         const shellSrc = readFileSync(SHELL, 'utf8')
-        r.check('#11116: the splice is the road’s own — the loop’s leg 3 on the taken road is the stack, route 0 and loop 0 keep the walker',
-            /else if \(gs\.leg === 3\) \{ if \(gs\.route === 1 && gs\.loop >= 1\) startCompiler\(gs\); else startDobk\(gs\) \}/.test(src),
+        r.check('#11116: the splice is the road’s own — the cap’s leg 3 is the guard on both roads, the loop’s taken road keeps the stack, route 0 and loop 0 keep the walker',
+            /else if \(gs\.leg === 3\) \{ if \(gs\.loop >= RAMP\.cap\) startBellmite\(gs\); else if \(gs\.route === 1 && gs\.loop >= 1\) startCompiler\(gs\); else startDobk\(gs\) \}/.test(src),
             'leg-3 splice')
         r.check('#11116: what is drawn is what bites — the stack’s guns read fireMul through the sim’s own fireGap',
             /export function drawCompiler/.test(artSrc) &&
@@ -6391,20 +6403,345 @@ if (MUTANT) {
   // guns — and the ship flies podless (the rig never picks one up). If the
   // honest stream cannot kill here, the belly's close-range law is a gate,
   // and the loop is a wall, not a ladder.
+  // #11116 stage 4: at the cap the approach is GUARDED — the guard falls
+  // first and the escalator runs behind it. The water measures the whole
+  // chain: the honest autopilot through both, podless, inside the clocks.
     const g = makeGame(9)
     g.loop = RAMP.cap
     escalate(g)
     g.leg = 3; g.route = 1; g.camX = STAGE_END3; g.legAt = g.tick
     step(g, {}); g.events.length = 0
     g.ship.inv = 999999
-    const topHp = g.compiler.top.max
+    const guardHp = g.bellmite ? g.bellmite.max : -1
+    let topHp = -1
     let t = 0
-    while (t < 3700 && g.compiler) { step(g, autopilot(g)); g.events.length = 0; t++ }
-    r.check('#11116: the cap’s stack is winnable podless — the thickened parts still die to the honest stream',
+    while (t < 7400 && (g.bellmite || g.compiler)) {
+        step(g, autopilot(g)); g.events.length = 0
+        if (g.compiler && topHp < 0) topHp = g.compiler.top.max
+        t++
+    }
+    r.check('#11116: the cap’s chain is winnable podless — the guard and the thickened stack both die to the honest stream',
+        guardHp === Math.round(BELLMITE.hp * g.hpMul) &&
         topHp === Math.round(COMPILER.top.hp * g.hpMul) && g.pod === null &&
-        g.compiler === null && g.dobk && g.dobk.beyond === 1 &&
-        g.score === COMPILER.segScore * 3 + COMPILER.coreScore,
-        `topHp=${topHp} t=${t} score=${g.score}`)
+        g.bellmite === null && g.compiler === null && g.dobk && g.dobk.beyond === 1 &&
+        g.score === BELLMITE.score + COMPILER.segScore * 3 + COMPILER.coreScore,
+        `guardHp=${guardHp} topHp=${topHp} t=${t} score=${g.score}`)
+}
+
+// ------------------------------------------ #11116 the Bellmite ------------
+{ // THE BELLMITE — the heart's guard on the finale approach: at the cap loop
+  // the leg-3 approach is GUARDED, not walked. A roaming Bydo flesh mass —
+  // no face plane, no door: the mass IS the boss, and it roams the locked
+  // field on its own erratic clock (bellmitePos — the one source of truth the
+  // collision law, the autopilot and the draw layer all read). The phase cycle
+  // runs on the spawn's own clocks (drift -> coil -> burst): the coil is both
+  // the telegraph and the punish window (the roam's clock holds), and past
+  // half the pool the core RAGES (the BEYOND precedent — the #1 run killer's
+  // law). The orbs ride the ricochet grammar (bounce: true — faster than the
+  // tank's fan). Zero rng in the whole fight: every law below is tick
+  // arithmetic on the spawn's own counters — the Cyst's and Warship's grammar,
+  // in flesh. Kill the core or run the clock out — both open the road's chain
+  // (route 0: the heart plants; route 1: the escalator runs).
+    const guardAt = (route = 0, loop = RAMP.cap, seed = 5) => { // the plant the gate itself makes: leg 3, at the lock
+        const gs = makeGame(seed)
+        gs.loop = loop
+        gs.leg = 3; gs.route = route
+        escalate(gs) // the ramp re-resolves BEFORE the plant: the cap's hearts spawn thick
+        gs.camX = STAGE_END3; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999 // the rig's hull is pinned; a death pause would freeze the clocks
+        return gs
+    }
+    const guard = (route = 0, seed = 5) => guardAt(route, RAMP.cap, seed)
+    // the slot: at the cap the leg-3 approach is the guard's on BOTH roads;
+    // below the cap the curtain law and the escalator stand byte for byte
+    {
+        const g1 = guard(1)
+        r.check('#11116: the cap’s leg 3 is guarded on the taken road — the escalator yields its gate to the heart’s guard',
+            !!g1.bellmite && !g1.compiler && !g1.dobk && g1.camLock === true && g1.route === 1,
+            `bellmite=${!!g1.bellmite} compiler=${!!g1.compiler} dobk=${!!g1.dobk}`)
+        const g0 = guard(0)
+        r.check('#11116: the cap’s leg 3 is guarded on the straight road too — one guard, both roads',
+            !!g0.bellmite && !g0.dobk && g0.camLock === true && g0.route === 0,
+            `bellmite=${!!g0.bellmite} dobk=${!!g0.dobk}`)
+        const ga = makeGame(5)
+        ga.loop = RAMP.cap; ga.leg = 3; ga.route = 0
+        escalate(ga); ga.camX = STAGE_END3; ga.legAt = ga.tick
+        step(ga, {})
+        r.check('#11116: the guard announces itself — the arrival shakes the field',
+            ga.events.includes('bellmitearrive'), `events=${ga.events.join(',')}`)
+        const gl0 = guardAt(0, 0)
+        r.check('#11116: loop 0 keeps the road’s own fight — the leg-3 approach is unguarded',
+            !!gl0.dobk && !gl0.bellmite, `dobk=${!!gl0.dobk} bellmite=${!!gl0.bellmite}`)
+        const gl1 = guardAt(1, 1)
+        r.check('#11116: the escalator still owns the taken road’s loop-1 gate — the guard yields nothing below the cap',
+            !!gl1.compiler && !gl1.bellmite, `compiler=${!!gl1.compiler} bellmite=${!!gl1.bellmite}`)
+        const gl1b = guardAt(0, 1)
+        r.check('#11116: the curtain law holds below the cap — route 0’s leg 3 is still the walker',
+            !!gl1b.dobk && !gl1b.bellmite, `dobk=${!!gl1b.dobk} bellmite=${!!gl1b.bellmite}`)
+    }
+    // the plant: the roam's anchor where the lock ended, the cabinet's clock
+    // counting from arrival, the drift phase first — the plant step runs the
+    // block once, so the clocks land one tick early (the Cyst's own idiom)
+    {
+        const g = guard()
+        const bm = g.bellmite
+        r.check('#11116: the guard plants where the lock ended — the roam’s anchor on the field',
+            bm.x === STAGE_END3 + BELLMITE.homeX &&
+            bm.hp === Math.round(BELLMITE.hp * g.hpMul) && bm.max === bm.hp &&
+            bm.t === BELLMITE.timeout - 1 && bm.phase === 'drift' && bm.raged === 0,
+            `x-cam=${bm.x - g.camX} hp=${bm.hp}/${bm.max} t=${bm.t} phase=${bm.phase}`)
+        r.check('#11116: the field clears for the guard — the mass arrives alone',
+            g.bullets.length === 0 && g.missiles.length === 0, `b=${g.bullets.length} m=${g.missiles.length}`)
+    }
+    // the phase cycle on the cabinet's clocks — drift 220, coil 46 (the
+    // telegraph), burst 90 (the answer): 356 a turn, the plant step running
+    // the block once so the marks land one tick early
+    {
+        const gl = guard()
+        const marks = []
+        let prev = gl.bellmite.phase
+        for (let i = 0; i < 380; i++) {
+            step(gl, {}); gl.events.length = 0
+            if (gl.bellmite.phase !== prev) { marks.push(`${prev}->${gl.bellmite.phase}@${i + 1}`); prev = gl.bellmite.phase }
+        }
+        r.check('#11116: the guard reads before it speaks — drift, coil, burst on the cabinet’s clocks',
+            marks.join(',') === 'drift->coil@219,coil->burst@265,burst->drift@355',
+            marks.join(','))
+    }
+    // the coil is the punish window: the roam's clock HOLDS while the mass
+    // compresses — the tell and the window are the same law
+    {
+        const g = guard()
+        for (let i = 0; i < 219; i++) { step(g, {}); g.events.length = 0 } // into coil
+        const p1 = bellmitePos(g.bellmite)
+        step(g, {}); g.events.length = 0
+        const p2 = bellmitePos(g.bellmite)
+        r.check('#11116: the coil is the punish window — the roam’s clock holds while the mass compresses',
+            g.bellmite.phase === 'coil' && p1.x === p2.x && p1.y === p2.y,
+            `phase=${g.bellmite.phase} ${p1.x},${p1.y} -> ${p2.x},${p2.y}`)
+    }
+    // the roam is erratic and bounded: the mass wanders the field on composed
+    // sines and a modular stair — never repeated in the fight's length, never
+    // outside it (the y clamp is the field's own law)
+    {
+        const g = guard()
+        let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9
+        for (let i = 0; i < 600; i++) {
+            step(g, {}); g.events.length = 0
+            const p = bellmitePos(g.bellmite)
+            minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x)
+            minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y)
+        }
+        r.check('#11116: the roam is erratic and bounded — the mass wanders and never leaves the field',
+            maxX - minX > 40 && maxY - minY > 20 &&
+            minY >= FIELD_TOP + 14 - 1e-9 && maxY <= FIELD_BOT - 10 + 1e-9 &&
+            minX > g.camX && maxX < g.camX + W,
+            `x ${Math.round(minX - g.camX)}..${Math.round(maxX - g.camX)} y ${Math.round(minY)}..${Math.round(maxY)}`)
+    }
+    // the orbs: the burst looses a fan of orbN ricochet rounds aimed at the
+    // nearer hull — bounce: true (the tank's fan's grammar), faster than it
+    // (the "fast" law), and the rails fold them back
+    {
+        const g = guard()
+        g.ship.y = FIELD_TOP + 20 // the fan aims high — the outer rounds ride into the top rail
+        const bm = g.bellmite
+        bm.phase = 'burst'; bm.phaseT = 90
+        const seen = new Map()
+        let spawned = 0, speedOk = true, flips = 0
+        for (let i = 0; i < 160; i++) {
+            step(g, {}); g.events.length = 0
+            for (const b of g.bullets) {
+                if (!b.bounce) continue
+                if (!seen.has(b.id)) {
+                    seen.set(b.id, b.vy); spawned++
+                    if (Math.abs(Math.hypot(b.vx, b.vy) - BELLMITE.orbSpeed) > 1e-9) speedOk = false
+                } else {
+                    const prev = seen.get(b.id)
+                    if (prev !== 0 && b.vy !== 0 && Math.sign(prev) !== Math.sign(b.vy)) { flips++; seen.set(b.id, b.vy) }
+                }
+            }
+        }
+        r.check('#11116: the orbs ride the ricochet grammar — a fan of fast bounce: true rounds, and the rails fold them',
+            spawned >= BELLMITE.orbN && speedOk && flips >= 1,
+            `spawned=${spawned} speedOk=${speedOk} flips=${flips}`)
+    }
+    // the enrage: past half the pool the core races — once, on the tick the
+    // half falls (the BEYOND precedent), and every clock runs hotter
+    {
+        const g = guard()
+        g.bellmite.hp = 5 // half of the cap's pool (11) falls
+        step(g, {})
+        r.check('#11116: past half the pool the core races — the run killer’s enrage, once on the tick the half falls',
+            g.bellmite.raged === 1 && g.events.includes('bellmiterage'), `raged=${g.bellmite.raged}`)
+        r.check('#11116: the raced guard is hotter on every clock — shorter coil, quicker fans, jerkier path, faster orbs',
+            BELLMITE.rageCoil < BELLMITE.coil && BELLMITE.rageBurstGap < BELLMITE.burstGap &&
+            BELLMITE.rageDriftGap < BELLMITE.driftGap && BELLMITE.rageFreq > 1 &&
+            BELLMITE.orbSpeed > 1.35, // faster than the tank's fan — the "fast" law
+            `coil ${BELLMITE.coil}->${BELLMITE.rageCoil} burst ${BELLMITE.burstGap}->${BELLMITE.rageBurstGap} drift ${BELLMITE.driftGap}->${BELLMITE.rageDriftGap}`)
+    }
+    // the tiers are the strategy book's: the red Helix breaks the hide in
+    // three, the charged beam in two, stream and lance wear it down; the wave
+    // clanks. The mass roams — the rig pins it in coil (the roam's clock
+    // holds), so the strike reads one honest position
+    {
+        const dealt = []
+        let tiersOk = true
+        for (const [shot, want] of [
+            [{ kind: 'f', crystal: 'r', size: 2 }, 3],
+            [{ kind: 'f', charged: true, size: 2 }, 2],
+            [{ kind: 'f', size: 1 }, 1],
+            [{ kind: 'l', size: 1 }, 1],
+            [{ kind: 'w' }, 0],
+        ]) {
+            const g = guard()
+            g.bellmite.phase = 'coil'; g.bellmite.phaseT = 40 // stable through the shot's flight
+            const p = bellmitePos(g.bellmite)
+            const hp0 = g.bellmite.hp
+            g.shots.push({ id: g.nextId++, ...shot, x: p.x - 34, y: p.y, vx: 6, vy: 0 })
+            let clank = false
+            for (let i = 0; i < 12; i++) {
+                step(g, {})
+                if (g.events.includes('clank')) clank = true
+                g.events.length = 0
+                if (clank || (g.bellmite && g.bellmite.hp < hp0)) break
+            }
+            const d = g.bellmite ? hp0 - g.bellmite.hp : hp0 // a kill zeroes the pool
+            dealt.push(`${d}${clank && d === 0 ? 'c' : ''}`)
+            if (d !== want || (want === 0 && !clank)) tiersOk = false
+        }
+        r.check('#11116: the tiers are the strategy book’s — red Helix 3, charged 2, stream/lance 1, wave clanks',
+            tiersOk, `dealt ${dealt.join('/')}`)
+    }
+    // the mass is a body: a hull standing in the roam is ground — and the
+    // reason names it (the cave tenant's own law, on the roaming mass)
+    {
+        const g = guard()
+        g.ship.inv = 0
+        g.bellmite.phase = 'coil'; g.bellmite.phaseT = 200 // the mass holds still for the bite
+        const p = bellmitePos(g.bellmite)
+        g.ship.x = p.x
+        g.ship.y = p.y
+        for (let i = 0; i < 8 && !g.ship.dead; i++) {
+            step(g, {})
+            g.bullets.length = 0 // the guard's fire must not steal the kill: contact only
+            g.events.length = 0
+        }
+        r.check('#11116: the roam bites — a hull in the mass’s path is ground, and the reason names it',
+            g.ship.dead && g.lastDeath === 'bellmite', `dead=${g.ship.dead} why=${g.lastDeath}`)
+    }
+    // the timeout law: the cabinet's clock pays 10000 and a life, and opens the
+    // road's chain exactly like a kill — route 0's heart plants, route 1's
+    // escalator runs
+    {
+        const gt = guard(0)
+        const score0 = gt.score, lives0 = gt.lives
+        gt.bellmite.t = 3
+        for (let i = 0; i < 3; i++) step(gt, {})
+        r.check('#11116: the cabinet’s clock pays — the timeout buys 10000 and a life',
+            gt.score === score0 + BELLMITE.timeoutScore && gt.lives === lives0 + 1 &&
+            gt.events.includes('bellmitetimeout') && gt.events.includes('1up'),
+            `d=${gt.score - score0} lives+${gt.lives - lives0}`)
+        r.check('#11116: the timeout opens the road’s chain like a kill — route 0’s heart plants',
+            gt.bellmite === null && !!gt.dobk && gt.route === 0,
+            `bellmite=${!!gt.bellmite} dobk=${!!gt.dobk}`)
+        const g1 = guard(1)
+        g1.bellmite.t = 3
+        for (let i = 0; i < 3; i++) step(g1, {})
+        r.check('#11116: the taken road’s timeout hands to the escalator — the cap’s chain stands',
+            g1.bellmite === null && !!g1.compiler && g1.route === 1,
+            `bellmite=${!!g1.bellmite} compiler=${!!g1.compiler}`)
+    }
+    // the kill: a stream into the roaming hide starts the death train, and the
+    // train opens the road's chain
+    {
+        const gkd = guard(0)
+        const score0 = gkd.score
+        gkd.bellmite.hp = 1
+        gkd.bellmite.phase = 'coil'; gkd.bellmite.phaseT = 60 // the mass holds still for the strike
+        const p = bellmitePos(gkd.bellmite)
+        gkd.shots.push({ id: gkd.nextId++, kind: 'f', crystal: 'r', size: 1, pierce: false, hit: [], x: p.x - 34, y: p.y, vx: 6, vy: 0 })
+        let hitTick = -1, hitEvents = ''
+        for (let i = 0; i < 12 && hitTick < 0; i++) {
+            step(gkd, {})
+            if (gkd.bellmite && gkd.bellmite.dyingT === 240) { hitTick = i + 1; hitEvents = gkd.events.join(',') }
+            gkd.events.length = 0
+        }
+        r.check('#11116: the stream into the roaming hide kills — the guard pays 2500 and begins to fall',
+            hitTick > 0 && hitEvents.includes('bellmitedie') && hitEvents.includes('bigboom') &&
+            gkd.score === score0 + BELLMITE.score,
+            `@${hitTick} score+${gkd.score - score0} events=${hitEvents}`)
+        for (let i = 0; i < 250; i++) { step(gkd, {}); gkd.events.length = 0 }
+        r.check('#11116: the death train opens the road’s chain — route 0’s heart plants',
+            gkd.bellmite === null && !!gkd.dobk, `bellmite=${!!gkd.bellmite} dobk=${!!gkd.dobk}`)
+    }
+    // the guard spends no rng, and it is sim truth: two identical runs hash
+    // equal step for step, and the mass rides the hash
+    {
+        const run = () => {
+            const g = guard(0, 7)
+            const hashes = []
+            for (let i = 0; i < 400; i++) { step(g, {}); hashes.push(stateHash(g)) }
+            return hashes
+        }
+        const hA = run(), hB = run()
+        r.check('#11116: the guard spends no rng — two identical runs hash equal, step for step',
+            hA.length === 400 && hA.every((h, i) => h === hB[i]), `n=${hA.length}`)
+        const hC = guard(0, 7)
+        hC.bellmite.hp -= 1
+        r.check('#11116: the guard is sim truth — stateHash covers the mass',
+            stateHash(hC) !== stateHash(guard(0, 7)), `${stateHash(hC)}`)
+        const hN = guard(0, 7)
+        hN.bellmite = null
+        r.check('#11116: the guard’s absence is in the hash too — presence is sim truth',
+            stateHash(hN) !== stateHash(guard(0, 7)), `${stateHash(hN)}`)
+    }
+    // the death pause is mercy: the guard's clock waits while the hull burns
+    {
+        const gz = guard()
+        gz.ship.dead = true; gz.dyingT = 30
+        const t0 = gz.bellmite.t
+        for (let i = 0; i < 10; i++) step(gz, {})
+        r.check('#11116: the death pause is mercy — the guard’s clock waits',
+            gz.bellmite.t === t0, `t=${gz.bellmite.t} vs ${t0}`)
+    }
+    // the water at the cap: the honest autopilot flies the guarded approach and
+    // the core dies to the stream — if the honest stream cannot kill here, the
+    // cap's approach is a wall, not a ladder. Both roads answer at the same
+    // guard, so both roads are measured.
+    {
+        let killed = 0
+        for (const route of [0, 1]) {
+            for (let seed = 1; seed <= 4; seed++) {
+                const g = guardAt(route, RAMP.cap, seed)
+                let t = 0
+                while (t < 2500 && g.bellmite) { step(g, autopilot(g)); g.events.length = 0; t++ }
+                const handed = route === 1 ? !!g.compiler : !!g.dobk
+                if (!g.bellmite && handed && g.score >= BELLMITE.score) killed++
+            }
+        }
+        r.check('#11116: the cap’s guard is winnable — the honest autopilot falls the core on every seed of both roads inside the window',
+            killed === 8, `killed ${killed}/8`)
+    }
+    // the wiring (static): what is drawn is what bites — the draw layer, the
+    // collision law and the brain all read the roam through the same line
+    {
+        const src = readFileSync(SIM, 'utf8')
+        const artSrc = readFileSync(ART, 'utf8')
+        const shellSrc = readFileSync(SHELL, 'utf8')
+        r.check('#11116: what is drawn is what bites — the mass, the bite and the shot law all read bellmitePos',
+            /export function drawBellmite/.test(artSrc) &&
+            /const p = bellmitePos\(bm\)/.test(artSrc) &&
+            /const p = bellmitePos\(bm2\)/.test(src) &&
+            /const p = bellmitePos\(bm\)/.test(src),
+            'one source of truth')
+        r.check('#11116: the shell draws the guard through the sim’s own state',
+            /drawBellmite\(ctx, gs\.bellmite, gs\.camX, gs\.tick\)/.test(shellSrc),
+            'shell draw call')
+        r.check('#11116: the autopilot flies the exported row — bellmiteY is the law rig’s line too',
+            /export function bellmiteY/.test(src) && /targetY = bellmiteY\(bellmite\)/.test(src),
+            'autopilot row')
+    }
 }
 
 {
@@ -7144,14 +7481,17 @@ const browser = await launch()
     r.check('#7360 the hearts carry the ramp — loop 1\'s core is fatter than loop 0\'s, the scroll faster',
         loop1p1.p1.endsWith(':13') && loop0p1.p1.endsWith(':12') && loop1p1.scroll === 0.468,
         `l0 ${loop0p1.p1}@${loop0p1.scroll} l1 ${loop1p1.p1}@${loop1p1.scroll}`)
-    await page.evaluate(() => window.__rTest.setup({ loop: 3, toDobk: true }))
+    // #11116 stage 4: at the cap the gate is the GUARD — the ramp rides it the
+    // same way the tank's flesh did (the heart now plants behind the guard's
+    // fall; the tank's own cap ramp is measured by the #7372 chain laws)
+    await page.evaluate(() => window.__rTest.setup({ loop: 3, toBellmite: true }))
     const loop3dk = await page.evaluate(() => window.__rTest.probe())
-    r.check('#7360 the gate carries the ramp — the tank\'s flesh is fatter at loop 3',
-        loop3dk.p3hp === 35, `p3hp ${loop3dk.p3hp}`)
+    r.check('#7360 the gate carries the ramp — the guard\'s flesh is fatter at loop 3',
+        loop3dk.p4hp === 11, `p4hp ${loop3dk.p4hp}`)
 
     // #7372 item 4 — the final heart ends the campaign: the curtain takes the
     // frame in the shell, the card owns it, and a key returns to attract
-    await page.evaluate(() => window.__rTest.setup({ loop: 3, toDobk: true, dobkDie: true, inv: 999999 }))
+    await page.evaluate(() => window.__rTest.setup({ loop: 3, toBellmite: true, dobkDie: true, inv: 999999 }))
     await page.waitForFunction(() => window.__rTest.probe().mode === 'ending', { timeout: 25000 })
     const finProbe = await page.evaluate(() => window.__rTest.probe())
     r.check('#7372 item 4: the shell answers the finale — the curtain takes the frame from play',

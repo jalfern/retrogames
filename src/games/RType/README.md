@@ -671,7 +671,9 @@ the crystal ladder (#9899), the 4-slot bit chain (S3), Speed Up's cap of 2
 find, handed over (#10816 dir 3, #11116):** the arcade's eight-boss roster —
 six of the eight designs (Cyst, Warship, Compiler, Bellmite, Dops Rush,
 Bronco) are absent from the compressed arc; a staged plan is filed, one boss
-per session. Smaller honest-gap notes, recorded not built: the arcade
+per session. **Built since:** stages 1–4 shipped Cyst, Warship, Compiler and
+Bellmite — Dops Rush and Bronco (stages 5–6) remain. Smaller honest-gap
+notes, recorded not built: the arcade
 releases its items from destroyed mobile POW Armours while the port's
 capsules drift on the authored schedule; Stage 5's floor/ceiling contact is
 non-lethal and terrain-free (the port's terrain is lethal everywhere); the
