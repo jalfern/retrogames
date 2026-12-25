@@ -853,6 +853,19 @@ const DogfightGame = () => {
             scene.add(s); puffs.push({ s, t: 0, life: 1.1 + ((puffs.length * 7) % 5) / 10, grow: sc * 3.2 })
         }
 
+        // Wound wisps ride the airframe (#11230). A world-space trail sweeps
+        // past the chase camera in a fifth of a second and reads as nothing
+        // from the pilot's own seat, so two sprites stay glued to the tail
+        // and pulse with the crosses left; the world trail still carries the
+        // story through banks and from outside.
+        const wound = [0, 1].map((i) => {
+            const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 }))
+            s.position.set(i ? -1.15 : 1.15, 0.15, -2.2)
+            s.scale.set(2.4, 2.4, 1)
+            scout.add(s)
+            return s
+        })
+
         // tracers: one Points cloud per faction, recycled from the sim's bullets
         const MAXB = 160
         const mkTracers = (color) => {
@@ -1100,7 +1113,31 @@ const DogfightGame = () => {
                         spawnPuff(q.x - Math.sin(q.yaw) * 2 + Math.cos(a) * 0.6, q.y + 0.3, q.z - Math.cos(q.yaw) * 2 + Math.sin(a) * 0.6, 2.2)
                     }
                 }
+                // ...and the scout answers for itself (#11230): at two of its
+                // four crosses the tail trails the same dirty smoke, and at
+                // one cross left the trail doubles in cadence and weight. The
+                // world used to answer for the enemy and not for the pilot.
+                if (playLive && p.hp <= 2 && gs.tick % (p.hp <= 1 ? 2 : 3) === 0) {
+                    const a = gs.tick * GOLD
+                    const heavy = p.hp <= 1
+                    spawnPuff(p.x - f.x * 2.4 + Math.cos(a) * 0.5, p.y - f.y * 2.4 + 0.3, p.z - f.z * 2.4 + Math.sin(a) * 0.5, heavy ? 2.9 : 2.0)
+                }
             }
+            // wound wisps: severity from the crosses left, a triangle-wave
+            // rise and a slow pulse so they read as smoke, not as a decal
+            const sev = playLive ? (p.hp <= 1 ? 1 : p.hp <= 2 ? 0.7 : 0) : 0
+            wound.forEach((s, i) => {
+                const ph = gs.tick * 0.11 + i * 2.1
+                const r = (gs.tick * 0.03 + i * 0.7) % 2
+                const rise = r < 1 ? r : 2 - r
+                // climb clear of the airframe so the wisp silhouettes against
+                // sky, not against the woodwork behind it — contrast is the
+                // whole read from the chase camera
+                s.material.opacity = sev * (0.5 + 0.2 * Math.sin(ph))
+                const sc = 2.4 + sev * 1.6 + 0.5 * Math.sin(ph * 0.7)
+                s.scale.set(sc, sc, 1)
+                s.position.y = 0.1 + rise * 2.1 * sev
+            })
             for (let i = puffs.length - 1; i >= 0; i--) {
                 const b = puffs[i]
                 b.t += ft / 1000
