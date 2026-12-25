@@ -526,19 +526,26 @@ const AsteroidsGame = () => {
             // warm for the alien gun (particles/bounties' 255,220,150) — the
             // cool ink stays the player's. Draw-time only: the sim's bullets,
             // dice and law are untouched.
+            // #11111 play-scale legibility: at 640x720 the 5 px / 1.3 px
+            // streak fell under the visible threshold a few ticks after the
+            // muzzle — the player's own fire, the element they must track,
+            // read as a faint speck. The cabinet's dash was a BRIGHT short
+            // line: the streak grows to 8 px along the velocity with a 1.8 px
+            // core and a 0.22 halo — length and burn, never a wide tube
+            // (#8632 doctrine holds). Draw-time only.
             gs.bullets.forEach(b => {
                 const sp = Math.hypot(b.vx, b.vy) || 1
                 ctx.save()
                 ctx.translate(b.x, b.y)
                 ctx.rotate(Math.atan2(b.vy / sp, b.vx / sp))
                 ctx.beginPath()
-                ctx.moveTo(-2.5, 0)
-                ctx.lineTo(2.5, 0)
-                ctx.strokeStyle = b.hostile ? 'rgba(255,220,150,0.16)' : 'rgba(207,227,255,0.16)'
-                ctx.lineWidth = 2.6
+                ctx.moveTo(-4, 0)
+                ctx.lineTo(4, 0)
+                ctx.strokeStyle = b.hostile ? 'rgba(255,220,150,0.22)' : 'rgba(207,227,255,0.22)'
+                ctx.lineWidth = 3
                 ctx.stroke()
                 ctx.strokeStyle = b.hostile ? 'rgba(255,220,150,0.95)' : INK_BRIGHT
-                ctx.lineWidth = 1.3
+                ctx.lineWidth = 1.8
                 ctx.stroke()
                 ctx.restore()
             })
