@@ -8,8 +8,10 @@
 //   JOUST — on rider contact the LOWER rider loses; dead-even height kills
 //   both. There are no enemy projectiles: death is always a joust, a hand
 //   or the lava.
-//   EGG CHAIN — a defeated rider drops an egg; touch collects it (+100),
-//   leave it resting and it hatches into the next-stronger rider.
+//   EGG CHAIN — a defeated rider drops an egg; touch collects it (the wave's
+//   chain pays 250→500→750→1000 and caps, +500 caught before it touches
+//   ground; a death or a new wave resets the chain), and a left egg hatches
+//   into the next-stronger rider.
 
 import { WAVES, LAVA_TOP, GROUND_Y } from './waves.js'
 
@@ -44,7 +46,10 @@ export const CFG = {
     handHold: 50,
     handDown: 70,
     crumbleT: 100,
-    score: { bounder: 200, hunter: 400, shadow: 800, egg: 100, terrain: 50 },
+    eggVal: 250,
+    eggValMax: 1000,
+    eggCatch: 500,
+    score: { bounder: 200, hunter: 400, shadow: 800, terrain: 50 },
     perfectBonus: 1000,
     waveBonus: 500,
     oneUpEvery: 10000,
@@ -58,7 +63,7 @@ export function makeGame(opts = {}) {
         tick: 0, wave: 0, end: null, phase: 'banner', phaseT: CFG.banner,
         pending: null, events: [], total: 0, nextLife: CFG.oneUpEvery,
         players: [], riders: [], eggs: [], hands: [],
-        eggDrops: 0, eggsGot: 0, deaths: 0, killsThisWave: 0,
+        eggDrops: 0, eggsGot: 0, eggChain: 0, deaths: 0, killsThisWave: 0,
         players2: players,
     }
     for (let i = 0; i < players; i++) {
@@ -80,6 +85,7 @@ function startWave(gs, w) {
     gs.eggs = []
     gs.eggDrops = 0
     gs.eggsGot = 0
+    gs.eggChain = 0
     gs.deaths = 0
     gs.killsThisWave = 0
     def.roster.forEach((r) => {
@@ -329,9 +335,21 @@ export function step(gs, input = {}) {
                 if (Math.abs(wrapDelta(p.x - egg.x)) < 12 && Math.abs(p.y - egg.y) < 14) {
                     egg.got = true
                     gs.eggsGot++
-                    pl.score += CFG.score.egg
+                    // the cabinet's egg table (Mastering Joust / Coin Slot
+                    // #V8N4): the wave's chain climbs 250→500→750→1000 and
+                    // caps; an egg caught before it touches ground pays a
+                    // +500 catch bonus on top. A death or a new wave resets
+                    // the chain (#10816 round 3).
+                    gs.eggChain++
+                    const midair = !egg.rest
+                    const pts = Math.min(gs.eggChain * CFG.eggVal, CFG.eggValMax)
+                    const bonus = midair ? CFG.eggCatch : 0
+                    pl.score += pts + bonus
                     bumpLife(gs, pl)
-                    gs.events.push({ t: 'eggget', x: egg.x, y: egg.y, by: pl.id })
+                    // pts is what the score actually gained (the #4206 rule);
+                    // bonus splits it for the display (index.jsx draws the
+                    // green catch popup from it)
+                    gs.events.push({ t: 'eggget', x: egg.x, y: egg.y, by: pl.id, pts: pts + bonus, bonus, midair })
                     break
                 }
             }
@@ -505,6 +523,7 @@ function hurtPlayer(gs, p, cause) {
     rd.deadT = CFG.deadT
     p.lives--
     gs.deaths++
+    gs.eggChain = 0 // the cabinet resets the wave's egg chain on a death
     gs.events.push({ t: 'death', cause, x: rd.x, y: rd.y, by: p.id })
     if (p.lives <= 0) checkAllOut(gs)
 }

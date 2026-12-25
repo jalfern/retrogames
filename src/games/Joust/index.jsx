@@ -101,7 +101,13 @@ const JoustGame = () => {
                     if (e.t === 'hatch') burst(e.x, e.y, '#f8f800', 8)
                     if (e.t === 'eggget') burst(e.x, e.y, '#58d8f8', 8)
                     if (e.t === 'crumble') burst(e.x, e.y, '#8898a8', 10)
-                    if (e.pts) popups.push({ x: e.x, y: e.y, msg: `+${e.pts}`, ttl: 50 })
+                    if (e.t === 'eggget') {
+                        // the cabinet split the payout: the regular score, and
+                        // a green +500 above it when the egg was caught
+                        // mid-air (Mastering Joust).
+                        popups.push({ x: e.x, y: e.y, msg: `+${e.pts - e.bonus}`, ttl: 50 })
+                        if (e.bonus) popups.push({ x: e.x, y: e.y - 10, msg: `+${e.bonus}`, ttl: 64, col: '#58f878' })
+                    } else if (e.pts) popups.push({ x: e.x, y: e.y, msg: `+${e.pts}`, ttl: 50 })
                 }
                 if (!audible) continue
                 const sfx = e.t === 'joustwin' ? 'joust'
@@ -268,7 +274,7 @@ const JoustGame = () => {
             popups = popups.filter((p) => p.ttl > 0)
             for (const p of popups) {
                 p.y -= 0.3; p.ttl--
-                text5(ctx, p.msg, p.x - textWidth(p.msg, 1) / 2, p.y, p.ttl > 20 ? '#f8f8f8' : '#787878', 1)
+                text5(ctx, p.msg, p.x - textWidth(p.msg, 1) / 2, p.y, p.ttl > 20 ? (p.col || '#f8f8f8') : '#787878', 1)
             }
             if (flash > 0) {
                 ctx.fillStyle = `rgba(248,56,0,${flash / 24})`
